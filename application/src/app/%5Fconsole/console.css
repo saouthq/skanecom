@@ -229,7 +229,7 @@ html:has(.app-menu[open]) { overflow: hidden; }
 /* --------------------------------------------------------------------------
    EN-TÊTE DE PAGE, SECTIONS
    -------------------------------------------------------------------------- */
-.page-tete { display: grid; gap: .75rem; margin-block-end: 1.5rem; }
+.page-tete { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; margin-block-end: 1.5rem; }
 .page-avant { display: flex; align-items: center; gap: .5rem; font-size: .8125rem; color: var(--ui-texte-3); }
 .page-avant a { display: inline-flex; align-items: center; gap: .375rem; color: var(--ui-texte-2); font-weight: 500; }
 /* « ← Commandes » : 20 px de haut, le geste le plus fréquent au téléphone. La

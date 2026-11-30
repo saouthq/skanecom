@@ -57,8 +57,10 @@ export function BarreComparaison() {
     setVu(lue.length);
   }
 
-  // Ni sur la page de comparaison elle-même, ni dans le tunnel de commande.
-  const masquee = !actif || liste.length === 0 || chemin.startsWith("/comparer") || chemin.startsWith("/commande");
+  // Seulement là où l'on choisit des pièces : l'accueil, les listes, la recherche, une fiche, les
+  // favoris. Joué au téléphone (30/11) : restée sur « Mon compte », elle cachait « Recevoir le code ».
+  const ouLonChoisit = chemin === "/" || /^\/(catalogue|categorie|recherche|produit|favoris)(\/|$)/.test(chemin);
+  const masquee = !actif || liste.length === 0 || !ouLonChoisit;
   return (
     <>
       <p className="sr-only" aria-live="polite">{actif ? annonce : ""}</p>

@@ -146,6 +146,17 @@
 .co-rayon-nom { font-size: 1.0625rem; font-weight: 750; line-height: 1.25; }
 .co-rayon-tete:hover .co-rayon-nom { text-decoration: underline; text-underline-offset: .15em; }
 .co-rayon-compte { font-size: .8125rem; color: var(--theme-encre-doux); }
+/* Au téléphone (joué le 30/11) : une carte par rayon, photo pleine largeur, faisait 2 600 px
+   avant le premier produit. Une rangée par rayon : la vignette à gauche, le nom et le compte
+   à droite, les sous-rayons dessous — tout « Nos rayons » tient sur un écran et demi. */
+@media (max-width: 639px) {
+  .co-rayons { grid-template-columns: minmax(0, 1fr); gap: .625rem; }
+  .co-rayon { padding: .625rem .75rem; }
+  .co-rayon-tete { grid-template-columns: 5rem minmax(0, 1fr); align-items: center; column-gap: .875rem; row-gap: .125rem; }
+  .co-rayon-tete .cadre-image { grid-row: 1 / span 2; margin: 0; aspect-ratio: 1 / 1 !important; }
+  .co-rayon-nom { align-self: end; }
+  .co-rayon-compte { align-self: start; }
+}
 .co-rayon-enfants { display: flex; flex-wrap: wrap; gap: .375rem; margin: .25rem 0 0; padding: 0; list-style: none; }
 .co-rayon-enfants a {
   display: inline-flex; align-items: center; gap: .375rem; padding: .3125rem .625rem; border-radius: 999px;

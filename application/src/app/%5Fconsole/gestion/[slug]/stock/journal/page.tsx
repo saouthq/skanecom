@@ -87,7 +87,8 @@ export default async function Journal({
                   <span>
                     <b>{MOTIFS[m.motif] ?? m.motif}</b>
                     {m.commande ? <> · <Link href={`/gestion/${slug}/commandes/${encodeURIComponent(m.commande)}`}>{m.commande}</Link></> : null}
-                    {m.commentaire && m.commentaire !== MOTIFS[m.motif] ? <span className="discret"> · {m.commentaire}</span> : null}
+                    {/* Le commentaire, s'il dit autre chose que le motif et le numéro de commande déjà affichés. */}
+                    {m.commentaire && m.commentaire !== MOTIFS[m.motif] && !(m.commande && m.commentaire.includes(m.commande)) ? <span className="discret"> · {m.commentaire}</span> : null}
                   </span>
                   <span className="discret">
                     <Link href={`/gestion/${slug}/produits/${m.produit_id}`}>{m.nom}{m.libelle ? ` · ${m.libelle}` : ""}</Link>

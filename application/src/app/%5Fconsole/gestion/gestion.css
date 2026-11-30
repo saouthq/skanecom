@@ -1313,7 +1313,7 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
   .ec-pied .btn { min-block-size: 2.75rem; }
   .ec-reference { grid-column: 1 / -1; }
   .ec-pied .btn { inline-size: 100%; }
-  .ec-groupe-total { font-size: 1.125rem; }
+  .ec-groupe-total { font-size: 1.125rem; justify-items: start; }
 }
 
 .ec-versements { display: grid; margin: 0; padding: 0; list-style: none; }
@@ -2872,7 +2872,7 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .jr-bilan { margin: 0; font-size: .875rem; color: var(--ui-texte-2); }
 .jr-plus { color: var(--ui-vert); font-weight: 600; }
 .jr-moins { color: var(--ui-rouge); font-weight: 600; }
-.console .carte.jr-liste { display: grid; margin: 0; padding: 0; list-style: none; }
+.console .carte.jr-liste { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
 .jr-ligne { display: grid; grid-template-columns: 3.25rem minmax(0, 1fr) auto; align-items: center; gap: .875rem; padding: .625rem 1.25rem; border-block-end: 1px solid var(--ui-bord-leger); font-size: .875rem; }
 .jr-delta { display: inline-grid; place-items: center; block-size: 1.75rem; border-radius: 999px; font-size: .8125rem; font-weight: 700; background: var(--ui-doux); }
 .jr-delta[data-sens="plus"] { background: var(--ui-vert-fond); color: var(--ui-vert); }
@@ -2947,3 +2947,16 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .bo-message { scroll-margin-block-start: 5rem; }
 /* Les gestes d'une étape, au téléphone : chacun sur sa ligne, lisible d'un coup d'œil. */
 @media (max-width: 479px) { .bo-action .bo-formulaire .bo-boutons > .btn { flex: 1 1 100%; justify-content: center; } }
+/* Encaissements au téléphone (joué à l'écran le 30/11) : rien de coché, la saisie
+   et le bouton prenaient la moitié de l'écran, sur la liste même qu'on doit cocher.
+   Rien de coché : une ligne, « Cochez les colis du bordereau ». Un colis coché : la saisie paraît. */
+@media (max-width: 640px) {
+  .ec-form:not([data-actif]) .ec-saisie,
+  .ec-form:not([data-actif]) .ec-pied .btn { display: none; }
+  .ec-form:not([data-actif]) .ec-pied { padding-block: .625rem; }
+  .ec-form:not([data-actif]) .ec-bilan > span:nth-child(2) { display: none; }
+}
+/* Rien de coché, la barre d'onglets du téléphone est là : la ligne se pose au-dessus d'elle. */
+@media screen and (max-width: 1023px) {
+  .ec-form:not([data-actif]) .ec-bas { inset-block-end: calc(4.5rem + env(safe-area-inset-bottom)); }
+}
