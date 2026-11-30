@@ -8,6 +8,7 @@ import { noteLisible } from "@/lib/avis";
 import { urlFichier } from "@/lib/photos";
 import { champ, t } from "@/lib/i18n";
 import type { AvisAccueil, Marque, QuestionsAccueil } from "@/lib/accueil";
+import type { Diapo } from "@/lib/theme";
 
 /* ============================================================================
    LA BIBLIOTHÈQUE DE SECTIONS — communes aux gabarits (migration 59). Le
@@ -129,6 +130,33 @@ export function Marques({ marques, tete, gabarit }: { marques: Marque[]; tete: R
             </Link>
           </li>
         ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Nos partenaires : une rangée de logos (section « partenaires »). Chacun
+ *  porte le nom de sa marque (alt) ; un lien, s'il en a un, mène DANS la
+ *  boutique (le rayon de la marque). Les logos gardent leurs couleurs : une
+ *  marque se reconnaît à elles. Au téléphone, la rangée glisse de côté. */
+export function Partenaires({ logos, tete, chapo, gabarit }: { logos: Diapo[]; tete: ReactNode; chapo?: string; gabarit: Gabarit }) {
+  return (
+    <section className="bi-partenaires" data-gabarit-section={gabarit}>
+      <div className="bi-partenaires-tete">
+        {tete}
+        {chapo ? <p className="bi-partenaires-chapo">{chapo}</p> : null}
+      </div>
+      <ul className="bi-partenaires-liste rail-mobile" role="list">
+        {logos.map((l, i) => {
+          const nom = l.textes.nom_fr?.trim() || "";
+          // eslint-disable-next-line @next/next/no-img-element
+          const logo = <img src={urlFichier(l.image!.chemin)} alt={nom} loading="lazy" decoding="async" />;
+          return (
+            <li key={`${l.image!.chemin}-${i}`}>
+              {l.lien ? <Link href={l.lien} className="bi-partenaire" title={nom || undefined}>{logo}</Link> : <span className="bi-partenaire">{logo}</span>}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

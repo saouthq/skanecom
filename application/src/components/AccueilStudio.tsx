@@ -3,7 +3,7 @@ import { Photo } from "./Photo";
 import { PhotoOuverture } from "./PhotoOuverture";
 import { Engagements } from "./AccueilEditorial";
 import { SectionBannieres, SectionLookbook, SectionPiece } from "./SectionsCommunes";
-import { AvisClients, Marques, QuestionsFrequentes } from "./SectionsBibliotheque";
+import { AvisClients, Marques, Partenaires, QuestionsFrequentes } from "./SectionsBibliotheque";
 import { Lignes, SectionContact, SectionEtapes, SectionServices } from "./SectionsVitrine";
 import { CarteProjet } from "./Projets";
 import { Fleche } from "./Icones";
@@ -80,6 +80,13 @@ export function AccueilStudio({ cadre, donnees }: Props) {
               </div>
             ) : null;
           }
+          case "partenaires":
+            return (
+              <div key={i} className="enveloppe ed-section" data-section={i}>
+                <Partenaires logos={s.diapos} gabarit="editorial" chapo={texte(s.textes, "chapo") || undefined}
+                  tete={<Tete titre={texte(s.textes, "titre", t.accueil.partenairesTitre)} etiquette={texte(s.textes, "etiquette") || undefined} />} />
+              </div>
+            );
           case "marques":
             return donnees.marques.length ? (
               <div key={i} className="enveloppe ed-section" data-section={i}>

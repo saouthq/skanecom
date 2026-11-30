@@ -5,7 +5,7 @@ import { PhotoOuverture } from "./PhotoOuverture";
 import { Rail } from "./Rail";
 import { Engagements } from "./AccueilEditorial";
 import { SectionBannieres, SectionLookbook, SectionPiece } from "./SectionsCommunes";
-import { AvisClients, Marques, QuestionsFrequentes } from "./SectionsBibliotheque";
+import { AvisClients, Marques, Partenaires, QuestionsFrequentes } from "./SectionsBibliotheque";
 import { Fleche } from "./Icones";
 import { descendance, racinesGarnies, type Cadre } from "@/lib/boutique";
 import type { Produit } from "@/lib/catalogue";
@@ -77,6 +77,13 @@ export function AccueilImmersif({ cadre, donnees }: Props) {
               </div>
             ) : null;
           }
+          case "partenaires":
+            return (
+              <div key={i} className="enveloppe ed-section" data-section={i}>
+                <Partenaires logos={s.diapos} gabarit="editorial" chapo={texte(s.textes, "chapo") || undefined}
+                  tete={<Tete titre={texte(s.textes, "titre", t.accueil.partenairesTitre)} etiquette={texte(s.textes, "etiquette") || undefined} />} />
+              </div>
+            );
           case "marques":
             return donnees.marques.length ? (
               <div key={i} className="enveloppe ed-section" data-section={i}>

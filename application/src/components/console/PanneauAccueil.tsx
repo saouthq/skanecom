@@ -9,7 +9,7 @@ import {
 } from "@/lib/gestion/accueil";
 import { REGLES } from "@/lib/console/images-marque";
 import { preparerPhoto } from "@/lib/console/photo-navigateur";
-import { gabaritDe, type Structure, type TypeSection } from "@/lib/theme";
+import { gabaritDe, MAX_PARTENAIRES, type Structure, type TypeSection } from "@/lib/theme";
 import { urlFichier } from "@/lib/photos";
 
 /* ============================================================================
@@ -311,6 +311,10 @@ function resumeReglage(s: SectionBrute, a: Pick<AccueilGestion, "rayons" | "page
       const photos = (s.diapos ?? []).filter((d) => d.image).length;
       return `${n} bannière${n > 1 ? "s" : ""}${photos ? ` · ${photos} avec photo` : ""}`;
     }
+    case "partenaires": {
+      const n = (s.diapos ?? []).filter((d) => d.image).length;
+      return n ? `${n} logo${n > 1 ? "s" : ""}` : "Aucun logo encore";
+    }
     case "piece":
       if (!s.produit && structure === "monoproduit") return "Le premier produit mis en avant, tant qu'aucun n'est choisi";
       return a.catalogue.find((c) => c.slug === s.produit)?.nom ?? "";
@@ -458,6 +462,10 @@ function Reglages({
         <Diapos s={s} destinations={destinations} action={photoAction} ecrit={ecrit} changer={changer} id={id} />
       ) : null}
 
+      {s.type === "partenaires" ? (
+        <Partenaires s={s} destinations={destinations} action={photoAction} ecrit={ecrit} changer={changer} id={id} />
+      ) : null}
+
       {s.type === "lookbook" && s.image ? (
         <PointsLookbook s={s} catalogue={accueil.catalogue} ecrit={ecrit} changer={changer} id={id} />
       ) : null}
@@ -467,7 +475,7 @@ function Reglages({
 
 /** Le dessin de la section, en blocs : on la reconnaît d'un coup d'œil. */
 export function Miniature({ type, photo = null }: { type: TypeSection; photo?: string | null }) {
-  const n = { hero: 3, rayons: 3, selection: 4, editorial: 4, engagements: 4, texte: 3, avis: 3, questions: 4, marques: 6, lookbook: 3, piece: 3, bannieres: 4, services: 4, etapes: 4, contact: 4 }[type];
+  const n = { hero: 3, rayons: 3, selection: 4, editorial: 4, engagements: 4, texte: 3, avis: 3, questions: 4, marques: 6, lookbook: 3, piece: 3, bannieres: 4, services: 4, etapes: 4, contact: 4, partenaires: 5 }[type];
   // Sa photo, s'il en a une : en fond de l'ouverture, à la place de l'image du récit.
   const fond = photo ? { backgroundImage: `url("${photo}")` } : undefined;
   return (
@@ -899,6 +907,132 @@ function Diapos({ s, destinations, action, ecrit, changer, id }: {
         <button type="button" className="btn btn-fantome btn-petit bd-ajouter" disabled={diapos.length >= MAX_DIAPOS}
           onClick={() => { poser([...diapos, { textes: {} }], `diapos.ajouter.${diapos.length}`, `Bannière ${diapos.length + 1} ajoutée.`); viser.current = `[data-cle="${cle}"] [data-diapo="${diapos.length}"] input[type="text"]:not([disabled])`; }}>
           <Icone nom="plus" /> {diapos.length >= MAX_DIAPOS ? `${MAX_DIAPOS} bannières au plus` : "Ajouter une bannière"}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** Les partenaires : une ligne chacun — son logo, son nom (lu par les
+ *  lecteurs d'écran, et montré si le logo manque), où il mène ; on les
+ *  monte, les descend, les retire ; douze au plus. */
+function Partenaires({ s, destinations, action, ecrit, changer, id }: {
+  s: SectionBrute;
+  destinations: { valeur: string; libelle: string }[];
+  action: string;
+  ecrit: boolean;
+  changer: (cle: string, x: Partial<SectionBrute>, champ?: string) => void;
+  id: (champ: string) => string;
+}) {
+  const cle = s.cle ?? "";
+  const logos = s.diapos?.length ? s.diapos : [{ textes: {} }];
+  const [etat, setEtat] = useState<{ i: number; texte: string; erreur?: boolean; enCours?: boolean } | null>(null);
+  const [annonce, setAnnonce] = useState("");
+  const viser = useRef<string | null>(null);
+  useEffect(() => {
+    if (!viser.current) return;
+    document.querySelector<HTMLElement>(viser.current)?.focus();
+    viser.current = null;
+  });
+  const poser = (suivants: typeof logos, champ: string, dit?: string) => {
+    changer(cle, { diapos: suivants }, champ);
+    if (dit) setAnnonce(dit);
+  };
+  const regler = (i: number, x: Partial<(typeof logos)[number]>, champ: string) => poser(logos.map((d, k) => (k === i ? { ...d, ...x } : d)), `diapos.${i}.${champ}`);
+  const nommer = (i: number, nom: string) => regler(i, { textes: { ...(logos[i].textes ?? {}), nom_fr: nom } }, "nom");
+
+  async function choisir(i: number, fichier: File | undefined) {
+    if (!fichier) return;
+    setEtat({ i, texte: "Envoi du logo…", enCours: true });
+    const r = await deposerPhoto(action, "partenaire", fichier);
+    if ("erreur" in r) { setEtat({ i, texte: r.erreur, erreur: true }); return; }
+    // Le nom du fichier propose un nom (« dewalt.png » → « Dewalt ») si la ligne n'en a pas.
+    const propose = fichier.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").replace(/\blogo\b/gi, "").replace(/\d+/g, "").replace(/\s+/g, " ").trim();
+    const textes = logos[i].textes?.nom_fr || !propose ? logos[i].textes : { ...(logos[i].textes ?? {}), nom_fr: propose.charAt(0).toUpperCase() + propose.slice(1) };
+    regler(i, { image: { chemin: r.chemin }, textes }, "logo");
+    setEtat({ i, texte: "Logo posé dans le brouillon : « Publier » le met en ligne." });
+  }
+
+  function deplacer(i: number, sens: -1 | 1) {
+    const j = i + sens;
+    if (j < 0 || j >= logos.length) return;
+    const v = [...logos];
+    [v[i], v[j]] = [v[j], v[i]];
+    poser(v, `diapos.ordre.${i}`, `Partenaire ${i + 1} ${sens < 0 ? "monté" : "descendu"} en ${j + 1}e position.`);
+    viser.current = `[data-cle="${cle}"] [data-diapo="${j}"] [data-geste="${sens < 0 ? (j === 0 ? "descendre" : "monter") : (j === v.length - 1 ? "monter" : "descendre")}"]`;
+  }
+
+  return (
+    <div className="bd pt" aria-describedby={id("partenaires-aide")}>
+      <p className="sr-only" aria-live="polite">{annonce}</p>
+      <div className="pl-tete">
+        <b>Les partenaires</b>
+        <p id={id("partenaires-aide")} className="aide">Dans cet ordre, sur une rangée (elle glisse au téléphone). {REGLES.partenaire.conseil}</p>
+      </div>
+      <ol className="bd-liste" role="list">
+        {logos.map((d, i) => {
+          const lien = d.lien ?? "";
+          const connu = !lien || destinations.some((x) => x.valeur === lien);
+          const etatIci = etat?.i === i ? etat : null;
+          return (
+            <li key={i} className="bd-diapo pt-ligne" data-diapo={i}>
+              <div className="bd-tete">
+                <b>Partenaire {i + 1}</b>
+                {ecrit ? (
+                  <span className="ac-gestes">
+                    {i > 0 ? <button type="button" className="btn-icone" data-geste="monter" aria-label={`Monter le partenaire ${i + 1}`} title="Monter" onClick={() => deplacer(i, -1)}><Icone nom="haut" /></button> : <span className="ac-geste-vide" />}
+                    {i < logos.length - 1 ? <button type="button" className="btn-icone" data-geste="descendre" aria-label={`Descendre le partenaire ${i + 1}`} title="Descendre" onClick={() => deplacer(i, 1)}><Icone nom="bas" /></button> : <span className="ac-geste-vide" />}
+                    <button type="button" className="btn-icone ac-retirer" aria-label={`Retirer le partenaire ${i + 1}`} title="Retirer" disabled={logos.length <= 1}
+                      onClick={() => { poser(logos.filter((_, k) => k !== i), `diapos.retirer.${i}`, `Partenaire ${i + 1} retiré.`); viser.current = `[data-cle="${cle}"] .pt-ajouter`; }}>
+                      <Icone nom="corbeille" />
+                    </button>
+                  </span>
+                ) : null}
+              </div>
+              <div className="pt-corps">
+                <span className="pt-logo" data-vide={d.image ? undefined : ""}>
+                  {d.image ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={urlFichier(d.image.chemin)} alt="" loading="lazy" />
+                  ) : <Icone nom="photo" taille={20} />}
+                </span>
+                <div className="pt-champs">
+                  <label className="btn btn-second btn-petit ac-fichier" data-occupe={etatIci?.enCours ? "" : undefined}>
+                    <input type="file" accept="image/png,image/webp,image/jpeg" className="sr-only" disabled={!ecrit || etat?.enCours}
+                      aria-describedby={etatIci ? id(`p${i}-etat`) : undefined}
+                      onChange={(ev) => { const f = ev.currentTarget.files?.[0]; ev.currentTarget.value = ""; void choisir(i, f); }} />
+                    <Icone nom="photo" /> {d.image ? "Changer le logo" : "Choisir le logo"}
+                  </label>
+                  {etatIci ? (
+                    <p id={id(`p${i}-etat`)} className={etatIci.erreur ? "ac-photo-etat ac-photo-erreur" : "ac-photo-etat"} role={etatIci.erreur ? "alert" : "status"}>
+                      {etatIci.enCours ? <span className="ac-roue" aria-hidden="true" /> : null}{etatIci.texte}
+                    </p>
+                  ) : null}
+                  <div className="ac-deux">
+                    <div className="champ">
+                      <label htmlFor={id(`p${i}-nom`)}>Nom</label>
+                      <input id={id(`p${i}-nom`)} type="text" value={d.textes?.nom_fr ?? ""} maxLength={80} placeholder="DEWALT"
+                        disabled={!ecrit} onChange={(ev) => nommer(i, ev.currentTarget.value)} />
+                    </div>
+                    <div className="champ">
+                      <label htmlFor={id(`p${i}-lien`)}>Le logo mène à</label>
+                      <select id={id(`p${i}-lien`)} value={lien} disabled={!ecrit} onChange={(ev) => regler(i, { lien: ev.currentTarget.value || undefined }, "lien")}>
+                        <option value="">Nulle part</option>
+                        {!connu ? <option value={lien}>{lien}</option> : null}
+                        {destinations.map((x) => <option key={x.valeur} value={x.valeur}>{x.libelle}</option>)}
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      {ecrit ? (
+        <button type="button" className="btn btn-fantome btn-petit pt-ajouter" disabled={logos.length >= MAX_PARTENAIRES}
+          onClick={() => { poser([...logos, { textes: {} }], `diapos.ajouter.${logos.length}`, `Partenaire ${logos.length + 1} ajouté.`); viser.current = `[data-cle="${cle}"] [data-diapo="${logos.length}"] input[type="text"]`; }}>
+          <Icone nom="plus" /> {logos.length >= MAX_PARTENAIRES ? `${MAX_PARTENAIRES} partenaires au plus` : "Ajouter un partenaire"}
         </button>
       ) : null}
     </div>

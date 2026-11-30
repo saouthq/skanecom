@@ -122,6 +122,7 @@ export const fr = {
     avisTitre: "Ce qu'en disent nos clients",
     questionsTitre: "Vos questions",
     toutesLesQuestions: (n: number) => `Les ${n} questions`,
+    partenairesTitre: "Nos partenaires",
     marquesTitre: "Les marques",
     selectionNouveautes: "Les nouveautés",
     /* Structure Bento */

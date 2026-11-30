@@ -1,4 +1,4 @@
-import { gabaritDe, MAX_DIAPOS, MAX_ETAPES, MAX_SERVICES, type CodeTheme, type Structure, type TypeSection } from "@/lib/theme";
+import { gabaritDe, MAX_DIAPOS, MAX_ETAPES, MAX_PARTENAIRES, MAX_SERVICES, type CodeTheme, type Structure, type TypeSection } from "@/lib/theme";
 
 /* ============================================================================
    COMPOSER L'ACCUEIL (backoffice, migration 59) — ce qui se partage entre
@@ -65,8 +65,8 @@ export const MAX_POINTS = 6;
 export const MAX_SECTIONS = 12;
 
 /** Les photos que le backoffice téléverse (règles de la console : images-marque). */
-export type EmplacementAccueil = "ouverture" | "ouverture_portrait" | "recit" | "lookbook" | "banniere";
-export const EMPLACEMENTS_ACCUEIL: EmplacementAccueil[] = ["ouverture", "ouverture_portrait", "recit", "lookbook", "banniere"];
+export type EmplacementAccueil = "ouverture" | "ouverture_portrait" | "recit" | "lookbook" | "banniere" | "partenaire";
+export const EMPLACEMENTS_ACCUEIL: EmplacementAccueil[] = ["ouverture", "ouverture_portrait", "recit", "lookbook", "banniere", "partenaire"];
 
 /** Le chemin d'une photo déposée par le backoffice — les seules qu'il
  *  retire du dépôt quand l'accueil ne les emploie plus (jamais une photo de
@@ -143,6 +143,12 @@ export const BIBLIOTHEQUE: Record<TypeSection, Entree> = {
     resume: "Les premières questions d'une de vos pages, en accordéon, et le lien vers toutes.",
     textes: [ETIQUETTE, { cle: "titre", libelle: "Titre" }],
   },
+  partenaires: {
+    nom: "Partenaires",
+    resume: "Les logos des marques que vous distribuez, de vos partenaires : douze au plus, chacun vers son rayon s'il le faut.",
+    unique: true,
+    textes: [ETIQUETTE, { cle: "titre", libelle: "Titre", aide: "Vide : « Nos partenaires »." }, { cle: "chapo", libelle: "Chapô", long: true }],
+  },
   marques: {
     nom: "Marques",
     resume: "Les marques de votre catalogue, chacune vers ses pièces.",
@@ -206,7 +212,7 @@ export function entreeDe(type: TypeSection, structure: Structure): Entree {
 }
 
 /** L'ordre de la bibliothèque. */
-export const TYPES: TypeSection[] = ["hero", "bannieres", "piece", "selection", "rayons", "editorial", "services", "etapes", "lookbook", "avis", "questions", "marques", "engagements", "texte", "contact"];
+export const TYPES: TypeSection[] = ["hero", "bannieres", "piece", "selection", "rayons", "editorial", "services", "etapes", "lookbook", "avis", "questions", "marques", "partenaires", "engagements", "texte", "contact"];
 
 /** Les titres que la vitrine montre quand la section n'a pas le sien
  *  (selon la structure : le Bento a ses rayons, sur les textes éditoriaux). */
@@ -222,6 +228,7 @@ export function titreParDefaut(type: TypeSection, code: Structure, tri?: string)
     case "avis": return "Ce qu'en disent nos clients";
     case "questions": return "Vos questions";
     case "marques": return "Les marques";
+    case "partenaires": return "Nos partenaires";
     case "lookbook": return "Le lookbook";
     case "engagements": return technique ? "Commander, simplement" : "Nos engagements";
     default: return "";
@@ -239,6 +246,7 @@ export function nouvelleSection(type: TypeSection, cle: string): SectionBrute {
     case "questions": return { cle, type, textes: {}, nombre: 5 };
     case "lookbook": return { cle, type, textes: {}, points: [] };
     case "bannieres": return { cle, type, textes: {}, diapos: [{ textes: {} }] };
+    case "partenaires": return { cle, type, textes: {}, diapos: [{ textes: {} }] };
     default: return { cle, type, textes: {} };
   }
 }
@@ -319,7 +327,8 @@ export function versBase(sections: SectionBrute[]): Record<string, unknown>[] | 
       x.produit = s.produit;
     }
     if (s.diapos !== undefined) {
-      if (s.type !== "bannieres" || !Array.isArray(s.diapos) || s.diapos.length < 1 || s.diapos.length > MAX_DIAPOS) return null;
+      const max = s.type === "partenaires" ? MAX_PARTENAIRES : MAX_DIAPOS;
+      if ((s.type !== "bannieres" && s.type !== "partenaires") || !Array.isArray(s.diapos) || s.diapos.length < 1 || s.diapos.length > max) return null;
       const diapos: Record<string, unknown>[] = [];
       for (const d of s.diapos) {
         if (!d || typeof d !== "object") return null;
@@ -381,6 +390,8 @@ export function sectionMasquee(s: SectionBrute, a: Pick<AccueilGestion, "code" |
     case "lookbook":
       if (!s.image) return "Masquée tant qu'elle n'a pas de photo.";
       return (s.points ?? []).some((p) => a.catalogue.some((c) => c.slug === p.produit)) ? null : "La photo paraît seule : posez un point sur une pièce portée.";
+    case "partenaires":
+      return (s.diapos ?? []).some((d) => d.image) ? null : "Masquée tant qu'aucun partenaire n'a de logo.";
     case "bannieres":
       return (s.diapos ?? []).some((d) => d.image || (d.textes?.titre_fr ?? "").trim()) ? null : "Masquée tant qu'aucune bannière n'a de photo ni de titre.";
     case "services":

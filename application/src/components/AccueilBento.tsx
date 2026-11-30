@@ -4,7 +4,7 @@ import { Photo } from "./Photo";
 import { PhotoOuverture } from "./PhotoOuverture";
 import { TuileFin } from "./TuileFin";
 import { Etoiles } from "./Etoiles";
-import { AvisClients, Marques, QuestionsFrequentes } from "./SectionsBibliotheque";
+import { AvisClients, Marques, Partenaires, QuestionsFrequentes } from "./SectionsBibliotheque";
 import { SectionBannieres, SectionLookbook, SectionPiece } from "./SectionsCommunes";
 import { Billets, Camion, Fleche, Retour, Telephone } from "./Icones";
 import { descendance, racinesGarnies, type Cadre } from "@/lib/boutique";
@@ -96,6 +96,13 @@ export function AccueilBento({ cadre, donnees }: Props) {
               </div>
             ) : null;
           }
+          case "partenaires":
+            return (
+              <div key={i} className="enveloppe bn-section" data-section={i}>
+                <Partenaires logos={s.diapos} gabarit="editorial" chapo={texte(s.textes, "chapo") || undefined}
+                  tete={<Tete titre={texte(s.textes, "titre", t.accueil.partenairesTitre)} etiquette={texte(s.textes, "etiquette") || undefined} />} />
+              </div>
+            );
           case "marques":
             return donnees.marques.length ? (
               <div key={i} className="enveloppe bn-section" data-section={i}>

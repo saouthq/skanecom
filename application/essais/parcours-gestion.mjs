@@ -2206,7 +2206,7 @@ if (section("4bis")) {
     const avant = await plan();
     verifie(avant.includes("Avis clients") && avant.includes("Questions fréquentes"), `l'accueil de haut en bas (${avant.join(" > ")})`);
     await clic(page, page.getByRole("button", { name: "Ajouter une section" }));
-    verifie((await page.locator(".pa-modeles .ac-modele").count()) === 15, "« Ajouter une section » : la bibliothèque, quinze sections (bannières, lookbook, pièce de la saison, services, méthode et contact compris)");
+    verifie((await page.locator(".pa-modeles .ac-modele").count()) === 16, "« Ajouter une section » : la bibliothèque, seize sections (bannières, lookbook, pièce de la saison, services, méthode, contact et partenaires compris)");
     verifie(await page.locator(".pa-modeles .ac-modele", { hasText: "Avis clients" }).isDisabled(), "une section déjà posée ne s'ajoute pas deux fois");
     await clic(page, page.getByRole("button", { name: "Ajouter une section" }));
     await page.getByRole("button", { name: "Monter « Avis clients »" }).focus();
@@ -2313,6 +2313,39 @@ if (section("4bis")) {
     await clic(page, page.getByRole("button", { name: "Retirer « Bannières »" }));
     verifie(!(await plan()).includes("Bannières"), "les bannières retirées de l'accueil");
     verifie(await attendre(async () => (await diaposCadre()).length === 0, 15000), "et de l'aperçu");
+  });
+
+  await etape("nos partenaires, dans l'éditeur : deux logos, leur nom, l'aperçu les montre", async () => {
+    // Un logo « de marque » fait dans la page (PNG, fond transparent autour d'un pavé).
+    const logo = (texte, c) => page.evaluate(([texte, c]) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 420; canvas.height = 140;
+      const g = canvas.getContext("2d");
+      g.fillStyle = c; g.fillRect(20, 20, 380, 100);
+      g.fillStyle = "#111"; g.font = "bold 56px sans-serif"; g.fillText(texte, 40, 92);
+      return canvas.toDataURL("image/png").split(",")[1];
+    }, [texte, c]).then((b64) => Buffer.from(b64, "base64"));
+    const logosCadre = async () => (await cadreSelma()?.evaluate(() => [...document.querySelectorAll(".bi-partenaires img")].map((i) => i.alt)).catch(() => null)) ?? [];
+    await clic(page, page.getByRole("button", { name: "Ajouter une section" }));
+    await clic(page, page.locator(".pa-modeles .ac-modele", { hasText: "Partenaires" }));
+    verifie((await plan()).at(-1) === "Partenaires", "« Partenaires » : ajoutée en bas de l'accueil, ouverte");
+    const section = page.locator(".pa-liste .ac-section[data-ouverte]");
+    const p1 = section.locator(".pt-ligne[data-diapo='0']");
+    await p1.getByLabel("Choisir le logo").setInputFiles({ name: "logo-atelier-lin-2025.png", mimeType: "image/png", buffer: await logo("LIN", "#d8c9a7") });
+    await p1.locator(".pt-logo img").waitFor({ timeout: 20000 });
+    verifie((await p1.getByLabel("Nom").inputValue()) === "Atelier lin", `le nom proposé d'après le fichier, sans « logo » ni chiffres (« ${await p1.getByLabel("Nom").inputValue()} »)`);
+    await clic(page, section.getByRole("button", { name: "Ajouter un partenaire" }));
+    const p2 = section.locator(".pt-ligne[data-diapo='1']");
+    await p2.getByLabel("Choisir le logo").setInputFiles({ name: "tissage.png", mimeType: "image/png", buffer: await logo("TISSAGE", "#b9c4c9") });
+    await p2.locator(".pt-logo img").waitFor({ timeout: 20000 });
+    await p2.getByLabel("Le logo mène à").selectOption("/catalogue");
+    verifie(await brouillonEnregistre(), "le brouillon les garde");
+    verifie(await attendre(async () => JSON.stringify(await logosCadre()) === JSON.stringify(["Atelier lin", "Tissage"]), 15000),
+      `l'aperçu montre les deux logos, leur nom pour les lecteurs d'écran (${JSON.stringify(await logosCadre())})`);
+    await cadreSelma().locator(".bi-partenaires").scrollIntoViewIfNeeded();
+    await capture(page, "editeur-partenaires", true);
+    await clic(page, page.getByRole("button", { name: "Retirer « Partenaires »" }));
+    verifie(await attendre(async () => (await logosCadre()).length === 0, 15000), "retirée : plus de logos dans l'aperçu");
   });
 
   await etape("la photo d'ouverture, depuis l'éditeur : réduite, posée, publiée, puis retirée du dépôt", async () => {

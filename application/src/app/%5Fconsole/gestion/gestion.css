@@ -2631,3 +2631,15 @@ div.rg-verrou { border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-
 /* SAV en cours : la dernière note de l'équipe, en tête de la carte « Clore la demande ». */
 .bo-convenu { margin: 0 0 1rem; padding: .625rem .75rem; border-inline-start: 3px solid var(--ui-ambre-bord, #FDE68A); background: var(--ui-survol); border-radius: var(--ui-r); font-size: .875rem; }
 .bo-convenu-meta { color: var(--ui-texte-3); font-size: .8125rem; }
+
+/* Les partenaires (PanneauAccueil, Partenaires) : la vignette du logo à gauche, ses champs à droite. */
+.pt-corps { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: .875rem; align-items: start; }
+.pt-logo {
+  display: grid; place-items: center; inline-size: 6.5rem; block-size: 4.25rem; padding: .5rem;
+  border: 1px solid var(--ui-bord); border-radius: var(--ui-r); background: #fff; color: var(--ui-texte-3); overflow: hidden;
+}
+.pt-logo[data-vide] { border-style: dashed; background: var(--ui-survol); }
+.pt-logo img { max-inline-size: 100%; max-block-size: 100%; object-fit: contain; }
+.pt-champs { display: grid; gap: .625rem; min-inline-size: 0; }
+.pt-champs .ac-fichier { justify-self: start; }
+@media (max-width: 479px) { .pt-corps { grid-template-columns: 1fr; } }

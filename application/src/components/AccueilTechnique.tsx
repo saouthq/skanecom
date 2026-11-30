@@ -3,7 +3,7 @@ import { CarteProduit } from "./CarteProduit";
 import { Photo } from "./Photo";
 import { PhotoOuverture } from "./PhotoOuverture";
 import { TuileFin } from "./TuileFin";
-import { AvisClients, Marques, QuestionsFrequentes } from "./SectionsBibliotheque";
+import { AvisClients, Marques, Partenaires, QuestionsFrequentes } from "./SectionsBibliotheque";
 import { SectionBannieres, SectionLookbook, SectionPiece } from "./SectionsCommunes";
 import { OuvertureCommerce, RayonsCommerce, ServicesCommerce } from "./AccueilCommerce";
 import { Billets, Bulle, Camion, Fleche, Magasin, Retour } from "./Icones";
@@ -75,6 +75,13 @@ export function AccueilTechnique({ cadre, donnees }: Props) {
               </div>
             ) : null;
           }
+          case "partenaires":
+            return (
+              <div key={i} className="te-section" data-section={i}>
+                <Partenaires logos={s.diapos} gabarit="technique" chapo={texte(s.textes, "chapo") || undefined}
+                  tete={<Tete titre={texte(s.textes, "titre", t.accueil.partenairesTitre)} />} />
+              </div>
+            );
           case "marques":
             return donnees.marques.length ? (
               <div key={i} className="te-section" data-section={i}>

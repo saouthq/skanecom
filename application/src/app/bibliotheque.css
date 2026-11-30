@@ -131,3 +131,26 @@ html[data-gabarit=technique] .bi-marque-nom { font-size: 1.375rem; font-weight: 
   .bi-marques-liste > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
   html[data-gabarit=editorial] .bi-marque { padding-block: 1.5rem; }
 }
+
+/* ---- Partenaires : une rangée de logos (section « partenaires ») ---- */
+.bi-partenaires { display: grid; gap: 1.5rem; }
+.bi-partenaires-chapo { margin: .5rem 0 0; max-inline-size: 42rem; color: var(--theme-encre-doux); }
+.bi-partenaires-liste {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .75rem;
+  margin: 0; padding: 0; list-style: none;
+}
+.bi-partenaire {
+  display: grid; place-items: center; block-size: 6.5rem; padding: 1rem 1.25rem;
+  background: var(--theme-surface); border: 1px solid var(--theme-filet); border-radius: var(--theme-radius-carte);
+  color: inherit; transition: border-color .2s var(--theme-courbe), transform .2s var(--theme-courbe);
+}
+/* Le logo garde ses proportions et ses couleurs, dans une hauteur commune. */
+.bi-partenaire img { max-inline-size: 100%; max-block-size: 3.25rem; inline-size: auto; block-size: auto; object-fit: contain; }
+@media (hover: hover) { a.bi-partenaire:hover { border-color: var(--theme-encre); transform: translateY(-2px); } }
+a.bi-partenaire:focus-visible { outline: 2px solid var(--theme-encre); outline-offset: 2px; }
+html[data-gabarit=editorial] .bi-partenaire { border-radius: var(--theme-radius-doux, 0); }
+@media (max-width: 699px) {
+  html[data-gabarit] .bi-partenaires-liste.rail-mobile { grid-auto-columns: 42%; }
+  .bi-partenaire { block-size: 5.5rem; padding: .75rem 1rem; }
+  .bi-partenaire img { max-block-size: 2.75rem; }
+}

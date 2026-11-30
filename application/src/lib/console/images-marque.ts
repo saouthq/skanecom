@@ -13,7 +13,7 @@ import { definitionDe, gabaritDe } from "@/lib/theme";
      récit) : WebP, réduites avant l'envoi.
    ========================================================================== */
 
-export type Emplacement = "logo" | "monogramme" | "favicon" | "ouverture" | "ouverture_portrait" | "recit" | "lookbook" | "banniere";
+export type Emplacement = "logo" | "monogramme" | "favicon" | "ouverture" | "ouverture_portrait" | "recit" | "lookbook" | "banniere" | "partenaire";
 export const EMPLACEMENTS: Emplacement[] = ["logo", "monogramme", "favicon", "ouverture", "ouverture_portrait", "recit"];
 
 export type Regle = {
@@ -82,6 +82,13 @@ export const REGLES: Record<Emplacement, Regle> = {
     role: "Une bannière de la bande qui défile, sur toute la largeur de la page.",
     conseil: "Paysage, 2 400 px de large idéalement, 1 200 au moins ; le sujet au centre, le texte se pose en bas à gauche.",
     genre: "photo", boite: { largeur: 2400, hauteur: 2400 }, minimum: 1200, fait: "Photo de la bannière enregistrée",
+  },
+  // Le backoffice seul le dépose (section « partenaires ») : la transparence est gardée (WebP).
+  partenaire: {
+    titre: "Logo du partenaire",
+    role: "Dans la rangée des partenaires de l'accueil.",
+    conseil: "PNG à fond transparent de préférence, 300 px de large au moins.",
+    genre: "photo", boite: { largeur: 600, hauteur: 300 }, minimum: 120, fait: "Logo enregistré",
   },
 };
 

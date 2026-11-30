@@ -120,7 +120,10 @@ export type Section =
   // formulaire de la boutique, ses moyens directs).
   | { type: "services"; textes: TextesSection; image?: ImageSection; lien?: string }
   | { type: "etapes"; textes: TextesSection }
-  | { type: "contact"; textes: TextesSection; image?: ImageSection };
+  | { type: "contact"; textes: TextesSection; image?: ImageSection }
+  // Les partenaires (migration …_section_partenaires) : une rangée de logos,
+  // chacun son nom (textes.nom_fr) et, s'il le faut, un lien dans la boutique.
+  | { type: "partenaires"; textes: TextesSection; diapos: Diapo[] };
 
 /** Un point du lookbook : sa place sur la photo (en %), la pièce qu'il montre. */
 export type PointLookbook = { x: number; y: number; produit: string };
@@ -131,6 +134,8 @@ export type Diapo = { textes: TextesSection; image?: ImageSection; lien?: string
 
 /** Cinq bannières au plus (la base tient la même règle, migration 75). */
 export const MAX_DIAPOS = 5;
+/** Les logos d'une section « partenaires ». */
+export const MAX_PARTENAIRES = 12;
 
 /** Six services, cinq étapes au plus : leurs textes numérotés (s1_…, e1_…). */
 export const MAX_SERVICES = 6;
@@ -343,6 +348,7 @@ function sectionsSures(valeur: unknown, defaut: Section[]): Section[] {
       case "piece":
         sections.push({ type: "piece", textes, ...(typeof s.produit === "string" && SLUG.test(s.produit) ? { produit: s.produit } : {}) });
         break;
+      case "partenaires":
       case "bannieres": {
         const diapos = (Array.isArray(s.diapos) ? s.diapos : []).flatMap((brute): Diapo[] => {
           if (!brute || typeof brute !== "object") return [];
@@ -350,8 +356,12 @@ function sectionsSures(valeur: unknown, defaut: Section[]): Section[] {
           const image = imageSure(d.image);
           const lienDiapo = lienSur(d.lien);
           return [{ textes: textesSurs(d.textes), ...(image ? { image } : {}), ...(lienDiapo ? { lien: lienDiapo } : {}) }];
-        }).slice(0, MAX_DIAPOS);
-        sections.push({ type: "bannieres", textes, diapos });
+        });
+        if (s.type === "partenaires") {
+          // Un partenaire sans logo n'a rien à montrer.
+          const logos = diapos.filter((d) => d.image).slice(0, MAX_PARTENAIRES);
+          if (logos.length) sections.push({ type: "partenaires", textes, diapos: logos });
+        } else sections.push({ type: "bannieres", textes, diapos: diapos.slice(0, MAX_DIAPOS) });
         break;
       }
       // « comment_ca_marche » : l'ancien nom des engagements (paiement à la
