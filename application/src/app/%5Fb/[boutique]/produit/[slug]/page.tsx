@@ -19,11 +19,12 @@ import { contactVente } from "@/components/ContactProduit";
 import { cadre as chargeCadre, marqueAffichee, paiementsDe, type Cadre } from "@/lib/boutique";
 import { achetesEnsemble, chargeProduit, listeProduits, lotsDesProduits, prixDepuis, type Produit } from "@/lib/catalogue";
 import type { Lot } from "@/lib/lots";
-import { photosProduit, urlFichier } from "@/lib/photos";
+import { photosProduit } from "@/lib/photos";
 import { chargeAvis, type AvisProduit as Avis } from "@/lib/avis";
 import { formatePrix, prixDecimal } from "@/lib/prix";
 import { lienConseil } from "@/lib/faits";
 import { cheminDePartage, texte } from "@/lib/theme";
+import { imageDePartage } from "@/lib/partage";
 import { champ, localeOgDe, t } from "@/lib/i18n";
 import { TexteDescription } from "@/components/TexteDescription";
 
@@ -71,9 +72,10 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const description =
     produit.meta_description_fr ??
     (prix !== null && !cadre.prixMasques ? t.seo.produitDescription(nom, formatePrix(prix)) : resumeDe(champ(produit, "description") ?? ""));
-  const image = photosProduit(produit)[0];
+  const premiere = (produit.images ?? [])[0];
   // Sans photo encore, la photo d'ouverture de la boutique ; sans description, celle de la boutique.
-  const partage = image ?? (cheminDePartage(cadre.theme) ? { src: urlFichier(cheminDePartage(cadre.theme)!), alt: cadre.boutique.nom } : null);
+  const cheminPartage = premiere?.chemin ?? cheminDePartage(cadre.theme);
+  const partage = cheminPartage ? { ...(imageDePartage(cheminPartage)), alt: photosProduit(produit)[0]?.alt ?? cadre.boutique.nom } : null;
   const resume = description || texte(cadre.theme.textes, "seo_description") || texte(cadre.theme.textes, "resume") || t.seo.descriptionSite(cadre.boutique.nom);
 
   return {
@@ -85,7 +87,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     // Next remplace l'openGraph du layout en entier : le nom de la boutique et la langue sont redits ici.
     openGraph: {
       type: "website", siteName: cadre.boutique.nom, locale: localeOgDe(cadre.boutique.langue_defaut), url: `/produit/${slug}`,
-      title: nom, description: resume, ...(partage ? { images: [{ url: partage.src, alt: partage.alt }] } : {}),
+      title: nom, description: resume, ...(partage ? { images: [partage] } : {}),
     },
   };
 }

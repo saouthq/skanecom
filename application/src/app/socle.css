@@ -1083,8 +1083,9 @@ html[data-gabarit=technique] .vus-photo { aspect-ratio: 1; background: var(--the
   html[data-gabarit] .identification-canal span { min-block-size: 44px; }
   /* Les colonnes du pied (19 px mesurés) : chaque ligne fait 44 px, le
      soulignement reste collé au mot. */
-  html[data-gabarit] :is(.ed-pied, .te-pied-grille) ul { gap: 0; }
-  html[data-gabarit] :is(.ed-pied, .te-pied-grille) li > a { display: inline-block; padding-block: 12px; background-origin: content-box; background-clip: content-box; }
+  /* Les réseaux (ronds) n'en sont pas : leur rangée garde son écart, chaque rond son icône au centre. */
+  html[data-gabarit] :is(.ed-pied, .te-pied-grille) ul:not(.pied-reseaux) { gap: 0; }
+  html[data-gabarit] :is(.ed-pied, .te-pied-grille) li > a:not(.pied-reseaux a) { display: inline-block; padding-block: 12px; background-origin: content-box; background-clip: content-box; }
   /* Le fil d'Ariane (15 px) : la zone grandit par-dessus les marges, la page
      ne bouge pas. */
   html[data-gabarit] .fil a { display: inline-block; padding-block: 14px; margin-block: -14px; }

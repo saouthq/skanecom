@@ -8,6 +8,7 @@ import { notFound } from "next/navigation";
 import "../../globals.css";
 import { chargeCadre } from "@/lib/boutique";
 import { attributsDuStyle, cheminDePartage, feuilleDuTheme, texte } from "@/lib/theme";
+import { imageDePartage } from "@/lib/partage";
 import { urlFichier } from "@/lib/photos";
 import { directionDe, localeOgDe, t } from "@/lib/i18n";
 import { Entete } from "@/components/Entete";
@@ -64,7 +65,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     openGraph: {
       type: "website", siteName: b.nom, locale: localeOgDe(b.langue_defaut), title: titre, description,
       // Un lien de la boutique partagé sur WhatsApp montre sa photo d'ouverture.
-      ...(cheminDePartage(theme) ? { images: [{ url: urlFichier(cheminDePartage(theme)!) }] } : {}),
+      ...(cheminDePartage(theme) ? { images: [{ ...(imageDePartage(cheminDePartage(theme)!)), alt: b.nom }] } : {}),
     },
     robots: cadre.apercu ? { index: false, follow: false } : { index: true, follow: true },
   };

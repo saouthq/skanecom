@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Image from "@/components/ImageFichier";
 import Link from "next/link";
 import { Fleche } from "./Icones";
@@ -18,6 +18,13 @@ import { t } from "@/lib/i18n";
 
 export type PieceLook = { x: number; y: number; slug: string; nom: string; prix: string | null; photo: { src: string; alt: string } | null };
 
+const ECRAN_TELEPHONE = "(max-width: 699px)";
+const abonneEcran = (rappel: () => void) => {
+  const m = window.matchMedia(ECRAN_TELEPHONE);
+  m.addEventListener("change", rappel);
+  return () => m.removeEventListener("change", rappel);
+};
+
 export function Lookbook({ rang, etiquette, titre, image, pieces }: {
   rang: number;
   etiquette: string;
@@ -25,12 +32,18 @@ export function Lookbook({ rang, etiquette, titre, image, pieces }: {
   image: { src: string; alt: string };
   pieces: PieceLook[];
 }) {
-  // La première carte ouverte d'emblée : on voit tout de suite ce que fait un
+  // La première carte ouverte d'emblée (au bureau) : on voit tout de suite ce que fait un
   // point. Elle reste ouverte tant qu'on ne touche pas au lookbook : un geste
   // ailleurs sur la page (fermer le panier, choisir une taille) ne la ferme
   // pas ; une carte ouverte par le visiteur, si.
-  const [ouvert, setOuvert] = useState<number | null>(pieces.length ? 0 : null);
+  const [ouvertChoisi, setOuvert] = useState<number | null>(pieces.length ? 0 : null);
   const [choisie, setChoisie] = useState(false);
+  // Au téléphone, la carte se pose au bas de la photo, souvent sous la barre
+  // d'achat : on ne voyait qu'un « × » au milieu de la robe, sans rien
+  // d'ouvert. Le premier point y reste fermé (un « + » qui respire) tant
+  // qu'on ne l'a pas touché.
+  const telephone = useSyncExternalStore(abonneEcran, () => window.matchMedia(ECRAN_TELEPHONE).matches, () => false);
+  const ouvert = !choisie && telephone ? null : ouvertChoisi;
   const [vise, setVise] = useState<number | null>(null);
   // Les proportions de la photo, lues à son chargement ; d'ici là, un 4:5 :
   // la scène a sa taille d'emblée, les points et la carte aussi.
