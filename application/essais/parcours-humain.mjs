@@ -1146,6 +1146,7 @@ if (section("5")) {
     const dits = await f.locator(".fc-erreur").allInnerTexts();
     verifie(dits.length === 3 && dits.some((x) => x.startsWith("Votre nom")) && dits.some((x) => x.includes("un numéro ou une adresse e-mail")) && dits.some((x) => x.includes("dix caractères")),
       `envoyé vide : les trois manques, chacun sous son champ, d'un coup (${dits.length})`);
+    verifie(!(await f.locator(".fc-aide", { hasText: "Un numéro ou une adresse e-mail" }).isVisible()), "le conseil « un numéro ou une adresse » n'est pas redit sous le manque");
     verifie(await f.getByLabel("Votre nom").evaluate((e) => e === document.activeElement), "le curseur dans le premier");
     await tape(page, "Rania Ben Youssef");
     verifie(await f.locator(".fc-erreur").count() === 2, "son nom tapé : son message s'efface");
@@ -1157,6 +1158,7 @@ if (section("5")) {
     await clic(page, f.getByRole("button", { name: "Envoyer ma demande" }));
     await page.getByRole("heading", { name: "Merci, votre demande est partie." }).waitFor({ timeout: 10000 });
     verifie(await page.evaluate(() => document.activeElement?.textContent?.includes("Merci")), "partie : le remerciement prend le focus");
+    verifie((await page.locator(".fc-merci").innerText()).includes("à rania@exemple.tn"), "et dit par où la réponse viendra (l'adresse tapée)");
     await capture(page, "ocre-contact-envoye");
     // L'étape suivante repart de la page Contact de Selma.
     await page.goto(S + "/contact", { waitUntil: "networkidle" });

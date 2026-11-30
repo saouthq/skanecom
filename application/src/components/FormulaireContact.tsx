@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { Coche, Fleche } from "./Icones";
 import { t } from "@/lib/i18n";
+import { chiffresLatins } from "@/lib/chiffres";
+import { telephoneLisible } from "@/lib/commande";
 import { useControleRobot } from "@/lib/turnstile-navigateur";
 
 /* ============================================================================
@@ -54,6 +56,8 @@ export function FormulaireContact({
   // Les manques vus avant d'envoyer, tous d'un coup (la base, elle, ne dit que le premier).
   const [manques, setManques] = useState<Partial<Record<Champ, string>>>({});
   const [numero, setNumero] = useState<string | null>(null);
+  // Par où la réponse viendra (le numéro, sinon l'adresse) : la confirmation le dit, une faute se voit.
+  const [joindre, setJoindre] = useState<string | null>(null);
   // L'heure où le formulaire paraît : un envoi en moins de deux secondes est un robot.
   const depart = useRef(0);
   useEffect(() => { depart.current = Date.now(); }, []);
@@ -95,6 +99,7 @@ export function FormulaireContact({
       const corps = (await r.json().catch(() => null)) as { ok?: boolean; numero?: string; champ?: string; message?: string } | null;
       if (r.ok && corps?.ok) {
         setNumero(corps.numero ?? null);
+        setJoindre(val("telephone") ? telephoneLisible(chiffresLatins(val("telephone"))).replace(/ /g, "\u00a0") : val("email") || null);
         setEtat("envoyee");
         requestAnimationFrame(() => merci.current?.focus());
         return;
@@ -117,7 +122,7 @@ export function FormulaireContact({
       <div className="fc-merci" id={id}>
         <span className="fc-merci-icone" aria-hidden="true"><Coche taille={22} /></span>
         <h3 ref={merci} tabIndex={-1}>{t.formulaire.merciTitre}</h3>
-        <p>{t.formulaire.merciTexte(boutique, numero)}</p>
+        <p>{t.formulaire.merciTexte(boutique, numero, joindre)}</p>
         <button type="button" className="btn-lien" onClick={() => { setEtat("saisie"); setManques({}); depart.current = Date.now(); }}>
           {t.formulaire.autre}
         </button>
@@ -163,7 +168,8 @@ export function FormulaireContact({
           {aide("email")}
         </div>
       </div>
-      <p className="fc-aide" id={idDe("un-des-deux")}>{t.formulaire.unDesDeux}</p>
+      {/* Le même conseil que le manque affiché sous « Téléphone » : on ne le dit pas deux fois (gardé pour aria-describedby). */}
+      <p className="fc-aide" id={idDe("un-des-deux")} hidden={Boolean(manques.telephone)}>{t.formulaire.unDesDeux}</p>
       {sujets.length ? (
         <div className="fc-champ">
           <label htmlFor={idDe("sujet")}>{t.formulaire.sujet}</label>

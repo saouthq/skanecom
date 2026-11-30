@@ -1572,8 +1572,8 @@ export const fr = {
     mention: (boutique: string) => `Vos coordonnées ne servent qu'à ${boutique} pour vous répondre.`,
     confidentialite: "Confidentialité",
     merciTitre: "Merci, votre demande est partie.",
-    merciTexte: (boutique: string, numero: string | null) =>
-      numero ? `${boutique} l'a reçue (n° ${numero}) et vous répond au plus vite.` : `${boutique} l'a reçue et vous répond au plus vite.`,
+    merciTexte: (boutique: string, numero: string | null, joindre: string | null = null) =>
+      `${boutique} l'a reçue${numero ? ` (n° ${numero})` : ""} et vous répond au plus vite${joindre ? (joindre.includes("@") ? `, à ${joindre}` : `, au ${joindre}`) : ""}.`,
     autre: "Écrire une autre demande",
     erreur: "La demande n'est pas partie. Réessayez dans un instant, ou écrivez-nous sur WhatsApp.",
     ouDirectement: "Ou directement",
