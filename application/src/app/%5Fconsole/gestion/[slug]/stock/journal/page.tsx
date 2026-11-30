@@ -1,0 +1,106 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { EnTetePage } from "@/components/console/Coquille";
+import { EnvoiAuChangement } from "@/components/console/EnvoiAuChangement";
+import { Icone } from "@/components/console/Icone";
+import { clientSession, exigeMembre } from "@/lib/console/session";
+import { quand } from "@/lib/gestion/libelles";
+import { MOTIFS, type JournalStock } from "@/lib/gestion/stock";
+
+export const metadata: Metadata = { title: "Journal du stock" };
+
+const PERIODES: [string, string][] = [["7", "7 jours"], ["30", "30 jours"], ["90", "3 mois"], ["365", "12 mois"]];
+
+/* ============================================================================
+   LE JOURNAL DU STOCK — chaque entrée et chaque sortie, de tout le catalogue :
+   ventes, retours, réceptions, inventaires, casse. Filtré par motif, période
+   et recherche (produit, référence, n° de commande) ; les entrées et les
+   sorties de la période en tête. Cent lignes, puis « Plus anciens ».
+   ========================================================================== */
+export default async function Journal({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ motif?: string; jours?: string; q?: string; decalage?: string }>;
+}) {
+  const [{ slug }, r] = await Promise.all([params, searchParams]);
+  const { boutique } = await exigeMembre(slug);
+  const motif = r.motif && MOTIFS[r.motif] ? r.motif : "";
+  const jours = PERIODES.some(([v]) => v === r.jours) ? r.jours! : "30";
+  const q = (r.q ?? "").trim().slice(0, 80);
+  const decalage = Math.max(0, Number(r.decalage) || 0);
+  const sb = await clientSession();
+  const { data, error } = await sb.rpc("gestion_journal_stock", {
+    p_boutique_id: boutique.boutique_id, p_motif: motif || null, p_jours: Number(jours), p_recherche: q || null, p_decalage: decalage,
+  });
+  if (error) throw new Error(`Journal du stock illisible : ${error.message}`);
+  const j = data as JournalStock;
+  const suite = new URLSearchParams({ ...(motif ? { motif } : {}), jours, ...(q ? { q } : {}), decalage: String(decalage + 100) });
+
+  return (
+    <>
+      <EnTetePage
+        avant={<Link href={`/gestion/${slug}/stock`}><Icone nom="retour" taille={14} /> Stock</Link>}
+        titre="Journal du stock"
+        description="Chaque pièce entrée ou sortie, avec sa raison : vente, retour, réception, inventaire, casse."
+      />
+      <div className="pile">
+        <form className="carte jr-filtres" method="get" data-envoi-auto>
+          <EnvoiAuChangement />
+          <label className="champ">
+            <span>Motif</span>
+            <select name="motif" defaultValue={motif}>
+              <option value="">Tous</option>
+              {Object.entries(MOTIFS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </label>
+          <label className="champ">
+            <span>Période</span>
+            <select name="jours" defaultValue={jours}>
+              {PERIODES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </label>
+          <label className="champ jr-recherche">
+            <span>Produit, référence ou commande</span>
+            <input name="q" type="search" defaultValue={q} placeholder="DCD796, perceuse, DWT-2026-00110…" />
+          </label>
+          <button type="submit" className="btn btn-second">Filtrer</button>
+        </form>
+
+        <p className="jr-bilan tabular-nums">
+          <b>{j.total}</b> mouvement{j.total > 1 ? "s" : ""} · <span className="jr-plus">+{j.entrees} entrée{j.entrees > 1 ? "s" : ""}</span> · <span className="jr-moins">−{j.sorties} sortie{j.sorties > 1 ? "s" : ""}</span>
+        </p>
+
+        {j.lignes.length === 0 ? (
+          <div className="vide">
+            <span className="vide-icone"><Icone nom="journal" taille={20} /></span>
+            <strong>Aucun mouvement</strong>
+            <p>Rien ne correspond à ces filtres sur la période.</p>
+          </div>
+        ) : (
+          <ol className="carte jr-liste">
+            {j.lignes.map((m) => (
+              <li key={m.id} className="jr-ligne">
+                <span className="jr-delta tabular-nums" data-sens={m.delta > 0 ? "plus" : "moins"}>{m.delta > 0 ? "+" : "−"}{Math.abs(m.delta)}</span>
+                <span className="jr-quoi">
+                  <span>
+                    <b>{MOTIFS[m.motif] ?? m.motif}</b>
+                    {m.commande ? <> · <Link href={`/gestion/${slug}/commandes/${encodeURIComponent(m.commande)}`}>{m.commande}</Link></> : null}
+                    {m.commentaire && m.commentaire !== MOTIFS[m.motif] ? <span className="discret"> · {m.commentaire}</span> : null}
+                  </span>
+                  <span className="discret">
+                    <Link href={`/gestion/${slug}/produits/${m.produit_id}`}>{m.nom}{m.libelle ? ` · ${m.libelle}` : ""}</Link>
+                    {m.sku ? ` · ${m.sku}` : ""} · reste {m.stock_apres}
+                  </span>
+                </span>
+                <span className="jr-quand discret">{quand(m.created_at)}{m.auteur ? <><br />{m.auteur}</> : null}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+        {j.total > decalage + 100 ? <Link className="btn btn-second" href={`?${suite}`}>Plus anciens</Link> : null}
+      </div>
+    </>
+  );
+}

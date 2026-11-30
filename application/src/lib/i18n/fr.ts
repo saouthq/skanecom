@@ -1114,7 +1114,16 @@ export const fr = {
       v === "sms"
         ? "Vos commandes passées avec votre numéro et où elles en sont, vos informations, vos adresses de livraison."
         : "Vos commandes et où elles en sont, vos informations, vos adresses de livraison.",
-    connexionTitre: "Retrouvez vos commandes",
+    connexionTitre: "Connexion ou création de compte",
+    /** À côté de la connexion : ce que le compte apporte, et qu'il se crée tout seul. */
+    avantages: {
+      titre: (boutique: string) => `Votre compte ${boutique}`,
+      suivi: ["Suivez vos commandes", "Où en est chaque colis, du coup de fil de confirmation à la livraison."],
+      adresses: ["Commandez plus vite", "Vos adresses enregistrées, proposées à chaque commande."],
+      favoris: ["Gardez vos coups de cœur", "Vos favoris vous suivent d'un appareil à l'autre."],
+      code: ["Rien à retenir", "Un code reçu par SMS ou par e-mail suffit pour entrer."],
+      nouveau: "Pas encore de compte ? Il se crée tout seul à la première connexion : aucune fiche à remplir.",
+    },
     connexionTexte: (v: Verification) =>
       v === "sms"
         ? "Saisissez le numéro avec lequel vous avez commandé : un code vous est envoyé par SMS."

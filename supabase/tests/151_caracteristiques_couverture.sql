@@ -1,0 +1,30 @@
+-- =====================================================================
+-- 151 · Les caractéristiques accompagnées : couverture, série, conversion
+-- =====================================================================
+begin;
+\ir outils.psql
+
+select plan(7);
+
+select is(private.nombre_lu('2 000 W'), 2000::numeric, 'un nombre lu dans « 2 000 W »');
+select is(private.nombre_lu(E'5,4 kg'), 5.4::numeric, 'et dans « 5,4 kg » (espace insécable)');
+select is(private.nombre_lu('Batterie 18 V'), null, 'un texte reste un texte');
+
+insert into public.attributs (boutique_id, cle, label_fr, type) values (tests.id('A'), 'puissance_essai', 'Puissance', 'texte');
+update public.produits set caracteristiques = caracteristiques || '{"puissance_essai": "1 400 W"}'
+ where boutique_id = tests.id('A') and id = (select id from public.produits where boutique_id = tests.id('A') order by created_at limit 1);
+select tests.connecte('proprio_a');
+select ok((select (c ->> 'renseignes')::int = 1 and (c ->> 'concernes')::int >= 1 and (c ->> 'part_nombres')::int = 100 and c ->> 'unite_lue' = 'W'
+             from jsonb_each(public.gestion_attributs_couverture(tests.id('A'))) j(k, c)
+            where k = (select id::text from public.attributs where boutique_id = tests.id('A') and cle = 'puissance_essai')),
+  'la couverture : renseignés sur concernés, part de nombres, unité lue');
+select is((public.gestion_convertir_en_nombre(tests.id('A'), (select id from public.attributs where boutique_id = tests.id('A') and cle = 'puissance_essai'), 'W') ->> 'ok')::boolean, true,
+  'passée en nombre');
+select is((select caracteristiques ->> 'puissance_essai' from public.produits where boutique_id = tests.id('A') and caracteristiques ? 'puissance_essai'), '1400',
+  '« 1 400 W » réécrit 1400, l''unité posée sur la caractéristique');
+select is(public.gestion_completer_caracteristique(tests.id('A'), (select id from public.attributs where boutique_id = tests.id('A') and cle = 'puissance_essai'),
+  jsonb_build_object((select id::text from public.produits where boutique_id = tests.id('A') and not caracteristiques ? 'puissance_essai' order by created_at limit 1), '900 W')), 1,
+  'la saisie en série enregistre ce qui est rempli');
+
+select * from finish();
+rollback;

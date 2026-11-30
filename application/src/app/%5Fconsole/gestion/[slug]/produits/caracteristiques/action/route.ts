@@ -58,6 +58,30 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       const n = Number(data ?? 0);
       return retour(n ? `Caractéristique retirée, et sa valeur de ${n} produit${n > 1 ? "s" : ""}.` : "Caractéristique retirée.", true);
     }
+    case "convertir": {
+      // Un texte qui n'est fait que de nombres (« 2 000 W ») devient un nombre : la vitrine filtre par plage.
+      const { data, error } = await sb.rpc("gestion_convertir_en_nombre", { p_boutique_id: b, p_attribut_id: id, p_unite: texte("unite") || null });
+      if (error) return retour(MESSAGES[error.hint ?? ""] ?? messageCatalogue(error.hint, error.message));
+      const r = data as { ok: boolean; produits?: number; bloquants?: { nom: string; valeur: string }[] };
+      if (!r.ok) {
+        const liste = (r.bloquants ?? []).slice(0, 3).map((x) => `« ${x.valeur} » (${x.nom})`).join(", ");
+        return retour(`Pas encore : ${r.bloquants?.length ?? 0} valeur(s) ne se lisent pas comme un nombre, dont ${liste}. Corrigez-les sur leur fiche, puis réessayez.`);
+      }
+      return retour(`C'est un nombre : ${r.produits} valeur(s) réécrite(s). La vitrine peut maintenant filtrer par plage.`, true);
+    }
+    case "completer": {
+      // La saisie en série : v_<produit> = valeur ; les cases vides sont laissées.
+      const valeurs: Record<string, string> = {};
+      for (const [k, v] of f.entries()) {
+        if (k.startsWith("v_") && String(v).trim()) valeurs[k.slice(2)] = String(v).trim();
+      }
+      const ici = `${page}/completer?a=${encodeURIComponent(id ?? "")}`;
+      if (!Object.keys(valeurs).length) return vers(`${ici}&${new URLSearchParams({ erreur: "Rien à enregistrer : remplissez au moins une case." })}`);
+      const { data, error } = await sb.rpc("gestion_completer_caracteristique", { p_boutique_id: b, p_attribut_id: id, p_valeurs: valeurs });
+      if (error) return vers(`${ici}&${new URLSearchParams({ erreur: MESSAGES[error.hint ?? ""] ?? messageCatalogue(error.hint, error.message) })}`);
+      const n = Number(data ?? 0);
+      return vers(`${ici}&${new URLSearchParams({ ok: `${n} produit${n > 1 ? "s" : ""} complété${n > 1 ? "s" : ""}.` })}`);
+    }
     default:
       return retour("Geste inconnu.");
   }

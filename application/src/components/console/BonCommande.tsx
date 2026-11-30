@@ -1,0 +1,98 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import type { LigneACommander } from "@/lib/gestion/stock";
+
+/* ============================================================================
+   LE BON DE COMMANDE FOURNISSEUR (écran Stock) — les pièces à commander,
+   chacune avec la quantité proposée (45 jours de ventes), modifiable, et une
+   case pour la garder ou non. Trois façons de l'envoyer, sans rien installer :
+   le copier pour WhatsApp (la plupart des fournisseurs en Tunisie), le
+   télécharger en CSV (Excel), l'imprimer. Rien n'est écrit en base : à la
+   livraison, « Réception d'un arrivage » fait entrer le stock.
+   ========================================================================== */
+
+type Ligne = LigneACommander & { vignette: ReactNode; lien: string };
+
+export function BonCommande({ boutique, lignes }: { boutique: string; lignes: Ligne[] }) {
+  const [qte, setQte] = useState<Record<string, number>>(() => Object.fromEntries(lignes.map((l) => [l.variante_id, l.suggere])));
+  const [gardees, setGardees] = useState<Set<string>>(() => new Set(lignes.map((l) => l.variante_id)));
+  const [copie, setCopie] = useState(false);
+  const choisies = lignes.filter((l) => gardees.has(l.variante_id) && (qte[l.variante_id] ?? 0) > 0);
+  const pieces = choisies.reduce((s, l) => s + (qte[l.variante_id] ?? 0), 0);
+  const date = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric" }).format(new Date());
+  const nomDe = (l: Ligne) => `${l.nom}${l.libelle ? ` · ${l.libelle}` : ""}`;
+
+  function texte() {
+    return [`Bon de commande — ${boutique} — ${date}`, "", ...choisies.map((l) => `• ${qte[l.variante_id]} × ${nomDe(l)}${l.sku ? ` (réf. ${l.sku})` : ""}`), "", `Total : ${pieces} pièce${pieces > 1 ? "s" : ""}`].join("\n");
+  }
+  async function copier() {
+    try {
+      await navigator.clipboard.writeText(texte());
+      setCopie(true);
+      window.setTimeout(() => setCopie(false), 2500);
+    } catch { /* presse-papiers refusé : le bon reste à imprimer ou à télécharger */ }
+  }
+  function csv() {
+    const echappe = (x: string) => `"${x.replace(/"/g, '""')}"`;
+    const corps = ["Référence;Produit;Quantité;Stock actuel;Vendus (60 j)", ...choisies.map((l) => [l.sku ?? "", nomDe(l), qte[l.variante_id], l.stock, l.vendus].map((x) => echappe(String(x))).join(";"))].join("\r\n");
+    const url = URL.createObjectURL(new Blob(["﻿" + corps], { type: "text/csv;charset=utf-8" }));
+    const a = Object.assign(document.createElement("a"), { href: url, download: `bon-de-commande-${new Date().toISOString().slice(0, 10)}.csv` });
+    document.body.append(a); a.click(); a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+  function imprimer() {
+    const echappe = (x: string) => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+    const html = `<!doctype html><html lang="fr"><meta charset="utf-8"><title>Bon de commande</title><style>body{font:14px/1.5 system-ui,sans-serif;margin:2rem;color:#111}h1{font-size:1.25rem;margin:0}p{color:#555;margin:.25rem 0 1.5rem}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.5rem;border-bottom:1px solid #ddd}td.n,th.n{text-align:right}tfoot td{font-weight:700;border:0}</style>
+<h1>Bon de commande — ${echappe(boutique)}</h1><p>${date}</p>
+<table><thead><tr><th>Référence</th><th>Produit</th><th class="n">Quantité</th></tr></thead><tbody>${choisies.map((l) => `<tr><td>${echappe(l.sku ?? "")}</td><td>${echappe(nomDe(l))}</td><td class="n">${qte[l.variante_id]}</td></tr>`).join("")}</tbody><tfoot><tr><td></td><td>Total</td><td class="n">${pieces}</td></tr></tfoot></table>
+<script>print()</script></html>`;
+    const w = window.open(URL.createObjectURL(new Blob([html], { type: "text/html" })), "_blank");
+    if (!w) window.alert("La fenêtre d'impression a été bloquée : autorisez les fenêtres pour cette page.");
+  }
+
+  return (
+    <div className="bcf">
+      <ul className="st-liste" role="list">
+        {lignes.map((l) => {
+          const garde = gardees.has(l.variante_id);
+          return (
+            <li key={l.variante_id} className="st-ligne bcf-ligne" data-ecarte={garde ? undefined : ""}>
+              <input type="checkbox" checked={garde} aria-label={`Commander ${nomDe(l)}`}
+                     onChange={() => setGardees((g) => { const n = new Set(g); if (n.has(l.variante_id)) n.delete(l.variante_id); else n.add(l.variante_id); return n; })} />
+              <span className="ss-vignette" aria-hidden="true">{l.vignette}</span>
+              <span className="ss-produit">
+                <a href={l.lien}>{nomDe(l)}</a>
+                <span className="discret">{[l.sku, l.rayon].filter(Boolean).join(" · ")}</span>
+              </span>
+              <span className="bcf-rythme">
+                <b className="tabular-nums" data-urgent={l.stock === 0 || (l.couverture_jours ?? 99) < 7 ? "" : undefined}>
+                  {l.stock === 0 ? "En rupture" : `${l.stock} en stock`}
+                </b>
+                <span className="discret tabular-nums">
+                  {l.vendus} vendu{l.vendus > 1 ? "s" : ""} en 60 j{l.couverture_jours !== null && l.stock > 0 ? ` · ≈ ${l.couverture_jours} j` : ""}
+                  {l.attendent ? ` · ${l.attendent} client${l.attendent > 1 ? "s" : ""} attend${l.attendent > 1 ? "ent" : ""}` : ""}
+                </span>
+              </span>
+              <label className="bcf-qte">
+                <span className="sr-only">Quantité à commander : {nomDe(l)}</span>
+                <input type="number" min={0} max={9999} inputMode="numeric" value={qte[l.variante_id] ?? 0} disabled={!garde}
+                       onChange={(e) => setQte((q) => ({ ...q, [l.variante_id]: Math.max(0, Math.min(9999, Number(e.target.value) || 0)) }))} />
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="bcf-bas">
+        <p className="discret" aria-live="polite">{choisies.length} référence{choisies.length > 1 ? "s" : ""} · {pieces} pièce{pieces > 1 ? "s" : ""}</p>
+        <div className="bcf-gestes">
+          <button type="button" className="btn btn-second btn-petit" onClick={csv} disabled={!choisies.length}>Télécharger (Excel)</button>
+          <button type="button" className="btn btn-second btn-petit" onClick={imprimer} disabled={!choisies.length}>Imprimer</button>
+          <button type="button" className="btn btn-primaire btn-petit" onClick={() => void copier()} disabled={!choisies.length}>
+            {copie ? "Copié : collez-le dans WhatsApp" : "Copier le bon pour WhatsApp"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

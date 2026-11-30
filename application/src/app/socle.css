@@ -1338,3 +1338,21 @@ html[data-gabarit=technique] .lot-piece-photo { aspect-ratio: 1; background: var
 @keyframes sq-miroite { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @keyframes squelette-arrive { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .sq { animation: none; } .squelette { animation: none; } }
+
+/* --- Les listes au téléphone : les produits plus tôt ---------------------------
+   Les rayons en une rangée qui défile (ils prenaient trois lignes), « Filtrer »
+   et « Trier » sur la même ligne, le libellé « Trier » lu mais pas affiché. */
+@media (max-width: 699px) {
+  .sous-rayons {
+    flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
+    margin-inline: calc(var(--theme-marge, 1rem) * -1); padding-inline: var(--theme-marge, 1rem); scroll-padding-inline: var(--theme-marge, 1rem);
+  }
+  .sous-rayons::-webkit-scrollbar { display: none; }
+  .sous-rayons > li { flex: none; }
+  .sous-rayons a { white-space: nowrap; }
+  .listing-outils { flex-wrap: nowrap; gap: .5rem; }
+  .listing-outils .compte { flex: none; }
+  .listing-outils form { flex: 1 1 auto; display: flex; justify-content: flex-end; }
+  .listing-outils form label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .listing-outils form select { max-inline-size: 11rem; }
+}

@@ -1,0 +1,45 @@
+import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session";
+import { memeOrigine, vers } from "@/lib/console/http";
+import { messageCatalogue } from "@/lib/gestion/catalogue";
+
+/* ============================================================================
+   LE STOCK — l'inventaire en série. Un formulaire ordinaire : v_<variante> =
+   quantité comptée ; la base journalise les écarts (gestion_inventaire) et
+   revérifie le rôle. Réponse : la page de l'inventaire, sur le même rayon.
+   ========================================================================== */
+
+export const dynamic = "force-dynamic";
+
+export async function POST(req: Request, { params }: { params: Promise<{ slug: string }> }) {
+  if (!memeOrigine(req)) return new Response("Origine refusée", { status: 403 });
+  const { slug } = await params;
+  const a = await accesEquipe();
+  if (a.etat === "anonyme") return vers(await versConnexion());
+  if (a.etat === "aucune") return vers("/refuse");
+  if (a.etat === "aal1") return vers("/double-authentification");
+  const boutique = a.boutiques.find((b) => b.slug === slug);
+  if (!boutique) return new Response("Boutique introuvable", { status: 404 });
+
+  const f = await req.formData();
+  const rayon = new URL(req.url).searchParams.get("rayon") ?? "";
+  const page = `/gestion/${slug}/stock/inventaire?rayon=${encodeURIComponent(rayon)}`;
+  const retour = (m: string, ok = false) => vers(`${page}&${new URLSearchParams(ok ? { ok: m } : { erreur: m })}`);
+  if (String(f.get("action")) !== "inventaire") return retour("Geste inconnu.");
+
+  const comptes: Record<string, string> = {};
+  for (const [k, v] of f.entries()) {
+    if (k.startsWith("v_") && String(v).trim()) comptes[k.slice(2)] = String(v).trim();
+  }
+  if (!Object.keys(comptes).length) return retour("Rien de compté : tapez au moins une quantité.");
+  const sb = await clientSession();
+  const { data, error } = await sb.rpc("gestion_inventaire", { p_boutique_id: boutique.boutique_id, p_comptes: comptes, p_note: String(f.get("note") ?? "") || null });
+  if (error) return retour(messageCatalogue(error.hint, error.message));
+  const r = data as { ecarts: number; confirmes: number; pieces: number };
+  const pieces = r.pieces ? ` (${r.pieces > 0 ? "+" : "−"}${Math.abs(r.pieces)} pièce${Math.abs(r.pieces) > 1 ? "s" : ""})` : "";
+  return retour(
+    r.ecarts
+      ? `Inventaire enregistré : ${r.ecarts} écart${r.ecarts > 1 ? "s" : ""} corrigé${r.ecarts > 1 ? "s" : ""}${pieces}, ${r.confirmes} confirmé${r.confirmes > 1 ? "s" : ""}. Les corrections sont au journal du stock.`
+      : `Inventaire enregistré : les ${r.confirmes} comptés sont justes, rien à corriger.`,
+    true,
+  );
+}

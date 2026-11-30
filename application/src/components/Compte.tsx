@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "@/components/ImageFichier";
-import { Calendrier, Coche } from "./Icones";
+import { Bouclier, Calendrier, Camion, Coche, Coeur, Maison } from "./Icones";
 import { EspacePro } from "./EspacePro";
 import { MesDevis } from "./MesDevis";
 import { AvisCommande } from "./DonnerAvis";
@@ -244,7 +244,30 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
   }
 
   if (!session) {
-    return <Connexion titre={t.compte.connexionTitre} texte={t.compte.connexionTexte(verification)} verification={verification} motDePasse={motDePasse} />;
+    const av = t.compte.avantages;
+    const avantages: [ReactNode, readonly [string, string]][] = [
+      [<Camion key="c" taille={20} />, av.suivi],
+      [<Maison key="m" taille={20} />, av.adresses],
+      ...(favoris ? [[<Coeur key="f" taille={20} />, av.favoris] as [ReactNode, readonly [string, string]]] : []),
+      [<Bouclier key="b" taille={20} />, av.code],
+    ];
+    return (
+      <div className="compte-entree">
+        <Connexion titre={t.compte.connexionTitre} texte={t.compte.connexionTexte(verification)} verification={verification} motDePasse={motDePasse} />
+        <aside className="compte-avantages" aria-labelledby="compte-avantages-titre">
+          <h2 id="compte-avantages-titre">{av.titre(joindre?.boutique ?? "")}</h2>
+          <ul role="list">
+            {avantages.map(([icone, [titre, texte]]) => (
+              <li key={titre}>
+                <span className="compte-avantage-icone" aria-hidden="true">{icone}</span>
+                <span><b>{titre}</b><span className="legende">{texte}</span></span>
+              </li>
+            ))}
+          </ul>
+          <p className="compte-avantages-nouveau">{av.nouveau}</p>
+        </aside>
+      </div>
+    );
   }
 
   const identifiant = session.telephone ? telephoneLisible(session.telephone) : session.email ?? "";

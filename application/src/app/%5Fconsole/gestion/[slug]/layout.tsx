@@ -209,6 +209,7 @@ export default async function BackofficeBoutique({
     ...lienDevis,
     ...(vitrineSeule ? [] : lienDemandes),
     { href: `/gestion/${slug}/produits`, libelle: "Catalogue", icone: "colis" },
+    ...(vitrineSeule ? [] : [{ href: `/gestion/${slug}/stock`, libelle: "Stock", icone: "jauge" as const }]),
     ...lienReassort,
     { href: `/gestion/${slug}/clients`, libelle: "Clients", icone: "personne", extra: badgePro },
     ...lienPaniers,

@@ -54,11 +54,12 @@ html[data-gabarit="technique"] .btn-filtrer-n { background: var(--theme-accent);
 .te-entete { position: sticky; inset-block-start: 0; z-index: 40; background: var(--theme-encre); color: var(--theme-surface); }
 .te-entete :focus-visible { outline-color: var(--theme-accent); }
 .te-entete-rang {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "menu logo fin" "recherche recherche recherche";
+  /* Au téléphone, le logo au centre, entre le menu et le panier (deux colonnes égales autour). */
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-areas: "menu logo fin" "recherche recherche recherche";
   align-items: center; gap: .5rem .75rem; padding-block: .5rem .75rem;
 }
-.te-menu { grid-area: menu; margin-inline-start: -.625rem; }
-.te-logo { grid-area: logo; --logo-h: 1.375rem; justify-self: start; }
+.te-menu { grid-area: menu; margin-inline-start: -.625rem; justify-self: start; }
+.te-logo { grid-area: logo; --logo-h: 1.375rem; justify-self: center; }
 .te-logo .marque-texte { font-family: var(--theme-font-display); font-weight: 800; font-stretch: 72%; font-size: 1.375rem; text-transform: uppercase; letter-spacing: .01em; }
 .te-entete-fin { grid-area: fin; display: flex; align-items: center; gap: 1.25rem; justify-content: flex-end; }
 .te-recherche {
@@ -192,10 +193,14 @@ html[data-gabarit="technique"] .btn-filtrer-n { background: var(--theme-accent);
 .te-carte-lien { display: flex; flex-direction: column; gap: .3rem; }
 .te-carte-lien .cadre-image { margin-block-end: .375rem; }
 .te-carte-marque { font-size: .75rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--theme-encre-doux); }
+/* Le nom entier autant que possible : trois lignes au téléphone (cartes étroites), deux au-delà ;
+   la hauteur bornée au nombre exact de lignes, pour qu'aucune ligne ne dépasse à moitié (Safari). */
 .te-carte-nom {
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-block-size: 2.5em;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+  min-block-size: calc(1.3em * 2); max-block-size: calc(1.3em * 3);
   font-family: var(--theme-font-texte); font-size: .9375rem; font-weight: 650; font-stretch: 100%; line-height: 1.3; letter-spacing: 0;
 }
+@media (min-width: 900px) { .te-carte-nom { -webkit-line-clamp: 2; max-block-size: calc(1.3em * 2); } }
 .te-carte-lien:hover .te-carte-nom { text-decoration: underline; text-underline-offset: .15em; }
 .te-carte-ref { font-family: var(--theme-font-mono); font-size: .75rem; color: var(--theme-encre-doux); }
 .te-pastilles { display: flex; flex-wrap: wrap; gap: .25rem; margin-block-start: .125rem; }
@@ -242,6 +247,7 @@ html[data-gabarit="technique"] .btn-filtrer-n { background: var(--theme-accent);
 .te-entete-liste { padding-block: 1.25rem .75rem; }
 .te-entete-liste h1 { margin-block-start: .875rem; font-size: calc(clamp(1.875rem, 4vw, 2.75rem) * var(--echelle-titres, 1)); text-transform: uppercase; font-stretch: 76%; }
 .te-entete-liste .chapo { margin-block-start: .5rem; max-inline-size: 70ch; font-size: .9375rem; }
+@media (max-width: 699px) { .te-entete-liste { padding-block: .5rem .25rem; } .te-entete-liste h1 { margin-block-start: .5rem; font-size: calc(1.625rem * var(--echelle-titres, 1)); } .te-entete-liste .chapo { font-size: .875rem; } .te-entete-liste .sous-rayons { margin-block-start: .875rem; } }
 .te-entete-liste .sous-rayons a { border-radius: var(--theme-radius-doux); font-weight: 600; }
 .te-listing { display: grid; gap: 1rem; padding-block-end: 2rem; }
 @media (min-width: 900px) {

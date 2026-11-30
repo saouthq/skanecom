@@ -8,6 +8,7 @@ import { EnTetePage } from "@/components/console/Coquille";
 import { DepotPhotos } from "@/components/console/DepotPhotos";
 import { RedigerDescription } from "@/components/console/RedigerDescription";
 import { Icone } from "@/components/console/Icone";
+import { OngletsFiche } from "@/components/console/OngletsFiche";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { urlFichier, AXES_SANS_ALLURE } from "@/lib/photos";
 import { formateMontant } from "@/lib/prix";
@@ -117,6 +118,49 @@ export default async function FicheProduitBackoffice({
   // Les mouvements : les huit derniers, le reste replié.
   const MOUVEMENTS_VUS = 8;
 
+  // « Fiche complète à N % » : ce qui fait une bonne fiche, chaque manque mène à son onglet.
+  const techRemplies = lignesTechniques.filter((l) => (l as { valeur?: string | null }).valeur).length;
+  const aFaire: { libelle: string; ok: boolean; onglet: string }[] = [
+    { libelle: "Un nom et une description", ok: Boolean(f.nom) && (f.description ?? "").trim().length >= 80, onglet: "general" },
+    { libelle: "Un rayon et une marque", ok: Boolean(f.categorie_id) && Boolean(f.marque), onglet: "general" },
+    { libelle: `Trois photos au moins (${f.images.length})`, ok: f.images.length >= 3, onglet: "photos" },
+    { libelle: "Du stock à vendre", ok: stockTotal > 0, onglet: "prix" },
+    ...(lignesTechniques.length ? [{ libelle: `La fiche technique (${techRemplies} sur ${lignesTechniques.length})`, ok: techRemplies === lignesTechniques.length, onglet: "technique" }] : []),
+  ];
+  const complet = Math.round((100 * aFaire.filter((x) => x.ok).length) / aFaire.length);
+  const depuis60 = maintenant.getTime() - 60 * 86_400_000;
+  const ventes = f.mouvements.filter((m) => m.motif === "vente" && new Date(m.le).getTime() >= depuis60);
+  const vendues = ventes.reduce((n, m) => n - m.delta, 0);
+  const commandes60 = new Set(ventes.map((m) => m.commande).filter(Boolean)).size;
+  const cote = (
+    <>
+      <section className="carte fo-bloc" aria-labelledby="fo-complet">
+        <div className="fo-bloc-tete">
+          <h2 id="fo-complet">Fiche complète à {complet} %</h2>
+          <span className="discret">{aFaire.filter((x) => !x.ok).length ? `${aFaire.filter((x) => !x.ok).length} à faire` : "rien à faire"}</span>
+        </div>
+        <div className="ft-barre" aria-hidden="true"><span style={{ inlineSize: `${complet}%` }} data-complet={complet === 100 ? "" : undefined} /></div>
+        <ul className="fo-afaire" role="list">
+          {aFaire.map((x) => (
+            <li key={x.libelle} data-ok={x.ok ? "" : undefined}>
+              <span className="fo-coche" aria-hidden="true">{x.ok ? "✓" : ""}</span>
+              {x.ok ? <span>{x.libelle}</span> : <a href={`#${x.onglet}`}>{x.libelle}</a>}
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section className="carte fo-bloc" aria-labelledby="fo-ventes">
+        <h2 id="fo-ventes">Sur 60 jours</h2>
+        <div className="fo-chiffres">
+          <p><b className="tabular-nums">{vendues}</b><span className="discret">pièce{vendues > 1 ? "s" : ""} vendue{vendues > 1 ? "s" : ""}</span></p>
+          <p><b className="tabular-nums">{commandes60}</b><span className="discret">commande{commandes60 > 1 ? "s" : ""}</span></p>
+        </div>
+        {stockTotal > 0 && vendues > 0 ? <p className="discret fo-rythme">Au rythme actuel, le stock tient environ {Math.max(1, Math.round(stockTotal / (vendues / 60)))} jours.</p> : null}
+        <Link className="lien" href={`/gestion/${slug}/stock/journal?${new URLSearchParams({ q: f.nom.slice(0, 60), jours: "90" })}`}>Son journal de stock</Link>
+      </section>
+    </>
+  );
+
   return (
     <>
       <EnTetePage
@@ -183,8 +227,70 @@ export default async function FicheProduitBackoffice({
         ) : null}
 
         {/* Une seule colonne, à toute la largeur : chaque déclinaison tient sur une ligne. */}
-        <div className="fp-cadre">
-          <div className="pile">
+        <OngletsFiche
+          produit={f.id}
+          cote={cote}
+          onglets={[
+            { cle: "general", libelle: "Général", alerte: aFaire.filter((x) => !x.ok && x.onglet === "general").length, contenu: (<>
+            {/* ---------------- La fiche ---------------- */}
+            <section className="carte" aria-labelledby="t-fiche">
+              <div className="carte-tete">
+                <div>
+                  <h2 id="t-fiche" className="carte-titre-icone"><Icone nom="note" /> La fiche</h2>
+                  <p>Ce que la vitrine affiche. Le produit n&apos;y paraît que s&apos;il est « en vitrine ».</p>
+                </div>
+              </div>
+              <form action={action} method="post" className="formulaire">
+                <input type="hidden" name="action" value="fiche" />
+                <input type="hidden" name="version" value={f.version} />
+                <fieldset disabled={!modifie} className="formulaire" style={{ border: 0, padding: 0, margin: 0 }}>
+                  <div className="champ">
+                    <label htmlFor="nom">Nom</label>
+                    <input id="nom" name="nom" required maxLength={200} defaultValue={f.nom} />
+                  </div>
+                  <div className="champ">
+                    <label htmlFor="description">Description</label>
+                    <textarea id="description" name="description" maxLength={5000} rows={5} defaultValue={f.description ?? ""}
+                      placeholder="Matière, dimensions, entretien, garantie…" />
+                    {modifie && avecRedaction ? <RedigerDescription action={`/gestion/${slug}/produits/${f.id}/rediger`} champ="description" /> : null}
+                  </div>
+                  <div className="deux-colonnes">
+                    <div className="champ">
+                      <label htmlFor="marque">Marque <span className="facultatif">(facultatif)</span></label>
+                      <input id="marque" name="marque" maxLength={80} defaultValue={f.marque ?? ""} />
+                    </div>
+                    <div className="champ">
+                      <label htmlFor="categorie">Rayon</label>
+                      <select id="categorie" name="categorie_id" defaultValue={f.categorie_id ?? ""}>
+                        <option value="">Sans rayon</option>
+                        {f.categories.map((c) => <option key={c.id} value={c.id}>{c.nom}</option>)}
+                      </select>
+                    </div>
+                  </div>
+                  <div className="choix choix-2">
+                    <label className="choix-carte">
+                      <input type="checkbox" name="publie" value="1" defaultChecked={f.publie} />
+                      <span><b>En vitrine</b><span className="aide">Visible et commandable sur la boutique.</span></span>
+                    </label>
+                    <label className="choix-carte">
+                      <input type="checkbox" name="mis_en_avant" value="1" defaultChecked={f.mis_en_avant} />
+                      <span><b>Mis en avant</b><span className="aide">Parmi les produits de l&apos;accueil.</span></span>
+                    </label>
+                  </div>
+                </fieldset>
+                {modifie ? (
+                  <div className="carte-pied">
+                    <span className="aide">Modifié {quand(f.version, maintenant)}.</span>
+                    <button type="submit" className="btn btn-primaire">Enregistrer la fiche</button>
+                  </div>
+                ) : (
+                  <p className="aide">La fiche se modifie par le propriétaire ou l&apos;administrateur.</p>
+                )}
+              </form>
+            </section>
+
+            </>) },
+            { cle: "photos", libelle: "Photos", alerte: aFaire.filter((x) => !x.ok && x.onglet === "photos").length, contenu: (<>
             {/* ---------------- Photos ---------------- */}
             <section className="carte" aria-labelledby="t-photos">
               <div className="carte-tete">
@@ -318,6 +424,8 @@ export default async function FicheProduitBackoffice({
               )}
             </section>
 
+            </>) },
+            { cle: "prix", libelle: "Prix et stock", alerte: aFaire.filter((x) => !x.ok && x.onglet === "prix").length, contenu: (<>
             {/* ---------------- Déclinaisons et stock ---------------- */}
             <section className="carte" aria-labelledby="t-declinaisons">
               <div className="carte-tete">
@@ -560,63 +668,8 @@ export default async function FicheProduitBackoffice({
               </details>
             ) : null}
 
-            {/* ---------------- La fiche ---------------- */}
-            <section className="carte" aria-labelledby="t-fiche">
-              <div className="carte-tete">
-                <div>
-                  <h2 id="t-fiche" className="carte-titre-icone"><Icone nom="note" /> La fiche</h2>
-                  <p>Ce que la vitrine affiche. Le produit n&apos;y paraît que s&apos;il est « en vitrine ».</p>
-                </div>
-              </div>
-              <form action={action} method="post" className="formulaire">
-                <input type="hidden" name="action" value="fiche" />
-                <input type="hidden" name="version" value={f.version} />
-                <fieldset disabled={!modifie} className="formulaire" style={{ border: 0, padding: 0, margin: 0 }}>
-                  <div className="champ">
-                    <label htmlFor="nom">Nom</label>
-                    <input id="nom" name="nom" required maxLength={200} defaultValue={f.nom} />
-                  </div>
-                  <div className="champ">
-                    <label htmlFor="description">Description</label>
-                    <textarea id="description" name="description" maxLength={5000} rows={5} defaultValue={f.description ?? ""}
-                      placeholder="Matière, dimensions, entretien, garantie…" />
-                    {modifie && avecRedaction ? <RedigerDescription action={`/gestion/${slug}/produits/${f.id}/rediger`} champ="description" /> : null}
-                  </div>
-                  <div className="deux-colonnes">
-                    <div className="champ">
-                      <label htmlFor="marque">Marque <span className="facultatif">(facultatif)</span></label>
-                      <input id="marque" name="marque" maxLength={80} defaultValue={f.marque ?? ""} />
-                    </div>
-                    <div className="champ">
-                      <label htmlFor="categorie">Rayon</label>
-                      <select id="categorie" name="categorie_id" defaultValue={f.categorie_id ?? ""}>
-                        <option value="">Sans rayon</option>
-                        {f.categories.map((c) => <option key={c.id} value={c.id}>{c.nom}</option>)}
-                      </select>
-                    </div>
-                  </div>
-                  <div className="choix choix-2">
-                    <label className="choix-carte">
-                      <input type="checkbox" name="publie" value="1" defaultChecked={f.publie} />
-                      <span><b>En vitrine</b><span className="aide">Visible et commandable sur la boutique.</span></span>
-                    </label>
-                    <label className="choix-carte">
-                      <input type="checkbox" name="mis_en_avant" value="1" defaultChecked={f.mis_en_avant} />
-                      <span><b>Mis en avant</b><span className="aide">Parmi les produits de l&apos;accueil.</span></span>
-                    </label>
-                  </div>
-                </fieldset>
-                {modifie ? (
-                  <div className="carte-pied">
-                    <span className="aide">Modifié {quand(f.version, maintenant)}.</span>
-                    <button type="submit" className="btn btn-primaire">Enregistrer la fiche</button>
-                  </div>
-                ) : (
-                  <p className="aide">La fiche se modifie par le propriétaire ou l&apos;administrateur.</p>
-                )}
-              </form>
-            </section>
-
+            </>) },
+            { cle: "technique", libelle: "Fiche technique", alerte: aFaire.filter((x) => !x.ok && x.onglet === "technique").length, contenu: (<>
             {/* ---------------- La fiche technique ---------------- */}
             <section className="carte" aria-labelledby="t-technique">
               <div className="carte-tete">
@@ -662,6 +715,8 @@ export default async function FicheProduitBackoffice({
               )}
             </section>
 
+            </>) },
+            { cle: "historique", libelle: "Historique", contenu: (<>
             {/* ---------------- Les mouvements ---------------- */}
             <section className="carte" aria-labelledby="t-mouvements">
               <div className="carte-tete">
@@ -724,9 +779,9 @@ export default async function FicheProduitBackoffice({
                 </details>
               ) : null}
             </section>
-          </div>
-
-        </div>
+            </>) },
+          ]}
+        />
       </div>
     </>
   );

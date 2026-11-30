@@ -423,7 +423,7 @@ const SqLignes = () => <span className="sq-pile" aria-hidden="true"><Sq l="70%" 
 
 export function SqueletteCarte() {
   return (
-    <div className="compte-carte sq-carte" aria-hidden="true">
+    <div className="sq-carte" aria-hidden="true">
       <div className="sq-ligne"><span className="sq-pile"><Sq l="9rem" h="1rem" /><Sq l="7rem" h=".75rem" /></span><Sq l="7.5rem" h="1.5rem" rond /></div>
       <Sq l="100%" h=".5rem" />
       <div className="sq-ligne sq-gauche"><Sq l="3rem" h="3rem" /><span className="sq-pile"><Sq l="14rem" h=".875rem" /><Sq l="8rem" h=".75rem" /></span></div>

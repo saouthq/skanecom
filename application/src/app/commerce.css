@@ -156,6 +156,12 @@
 .comparer[aria-pressed="true"] .comparer-case::after { content: ""; inline-size: .25rem; block-size: .5rem; margin-block-start: -.125rem; border: solid currentColor; border-width: 0 2px 2px 0; rotate: 45deg; }
 .comparer:focus-visible { outline: 2px solid var(--theme-encre); outline-offset: 2px; }
 .te-carte-comparer { position: absolute; z-index: 2; inset-block-start: 1.125rem; inset-inline-start: 1.125rem; }
+/* Au toucher, la case seule (le mot « Comparer » couvrait la photo) ; une cible de 36 px. */
+@media (hover: none), (max-width: 640px) {
+  .te-carte-comparer { inset-block-start: .875rem; inset-inline-start: .875rem; display: grid; place-items: center; inline-size: 2.25rem; block-size: 2.25rem; padding: 0; }
+  .te-carte-comparer > span:not(.comparer-case) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .te-carte-comparer .comparer-case { inline-size: 1rem; block-size: 1rem; }
+}
 /* Une remise est déjà posée dans ce coin : la case se range dessous. */
 .te-carte:has(.te-remise) .te-carte-comparer { inset-block-start: 2.875rem; }
 @media (hover: hover) and (pointer: fine) {

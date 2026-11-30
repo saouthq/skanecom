@@ -51,6 +51,11 @@ import { creeTesteur } from "./testeur.mjs";
 
 const t = creeTesteur();
 const { pause, note, verifie, capture, clic, tape, etape } = t;
+// La fiche produit est en onglets (OngletsFiche) : ouvrir le bon avant d'y agir.
+async function onglet(p, nom) {
+  const o = p.getByRole("tab", { name: new RegExp(`^${nom}`) });
+  if ((await o.count()) && (await o.getAttribute("aria-selected")) !== "true") await o.click();
+}
 const C = t.adresse("console.localhost");
 const MDP = "equipe-locale-skanecom";
 const FICHIERS = process.env.NEXT_PUBLIC_FICHIERS_URL ?? `${process.env.RELAIS ?? "http://127.0.0.1:54321"}/fichiers`;
@@ -538,6 +543,7 @@ if (section("2")) {
   let stockAvant = 0;
   await etape("recevoir un arrivage", async () => {
     await fiche("Valise rigide ABS 4 roues");
+    await onglet(page, "Prix et stock");
     const premiere = page.locator(".var").first();
     stockAvant = Number((await premiere.locator(".var-tete").innerText()).match(/(\d+) en stock|Stock bas · (\d+)/)?.slice(1).find(Boolean) ?? 0);
     await capture(page, "gestion-produit", true);
@@ -611,6 +617,7 @@ if (section("2")) {
   });
 
   await etape("ajouter une couleur", async () => {
+    await onglet(page, "Prix et stock");
     await clic(page, page.locator("summary:has(#t-ajouter)"));
     const axes = page.locator("details:has(#t-ajouter) input[name^='axe.']");
     const n = await axes.count();
@@ -702,6 +709,7 @@ if (section("2")) {
       "la réception s'ouvre sur lui seul");
     verifie((await page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? "")).includes("Housse de protection, S"), "le curseur dans sa première quantité");
     await page.goto(nouveau, { waitUntil: "networkidle" });
+    await onglet(page, "Général");
     await clic(page, page.locator(".choix-carte", { hasText: "En vitrine" }));
     await envoie(page.getByRole("button", { name: "Enregistrer la fiche" }));
     verifie((await ok()).includes("en vitrine"), "puis mis en vitrine");
@@ -724,6 +732,7 @@ if (section("2")) {
 
   const cheminsRetires = [];
   await etape("des photos de téléphone, réduites avant l'envoi", async () => {
+    await onglet(page, "Photos");
     verifie((await page.locator("#t-photos").locator("xpath=ancestor::section").innerText()).includes("photo à venir"),
       "sans photo, la fiche dit ce que montre la vitrine");
     const face = await photoDePhone("FACE", "#8a6f4d");
@@ -875,6 +884,7 @@ if (section("2")) {
   // composé des seuls faits de la fiche et dit tel — le geste entier se
   // vérifie, pas le modèle.
   await etape("rédiger la description : un brouillon à relire, puis la vitrine", async () => {
+    await onglet(page, "Général");
     const champ = page.locator("#description");
     const avant = await champ.inputValue();
     const notes = "Coque rigide, fermeture à code.";
@@ -936,6 +946,7 @@ if (section("2")) {
 
   await etape("la fiche technique d'un produit", async () => {
     await page.goto(nouveau.split("?")[0], { waitUntil: "networkidle" });
+    await onglet(page, "Fiche technique");
     const section = page.locator("section:has(#t-technique)");
     verifie(await section.locator("#car-matiere").count() === 1 && await section.locator("#car-volume").count() === 1,
       "la fiche propose les caractéristiques de son rayon");
@@ -973,6 +984,7 @@ if (section("2")) {
     const p2 = await autre.newPage();
     await p2.goto(nouveau.split("?")[0], { waitUntil: "networkidle" });
     await page.goto(nouveau.split("?")[0], { waitUntil: "networkidle" });
+    await onglet(page, "Général");
     await page.locator("#marque").fill("Maymar");
     await envoie(page.getByRole("button", { name: "Enregistrer la fiche" }));
     await page.waitForURL(/ok=/);
