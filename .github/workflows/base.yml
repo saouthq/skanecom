@@ -33,7 +33,9 @@ concurrency:
 jobs:
   supabase:
     name: Tests sur l'image Supabase
-    runs-on: ubuntu-latest
+    # Épinglé : ubuntu-latest est passé à 26.04 (fin 2026), qui n'a ni postgresql-16
+    # en paquet ni de Chromium pour Playwright. À relever quand les deux le suivent.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
@@ -53,7 +55,9 @@ jobs:
 
   base-simulee:
     name: Tests sur la base locale simulée
-    runs-on: ubuntu-latest
+    # Épinglé : ubuntu-latest est passé à 26.04 (fin 2026), qui n'a ni postgresql-16
+    # en paquet ni de Chromium pour Playwright. À relever quand les deux le suivent.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
