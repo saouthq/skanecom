@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
 import Image from "@/components/ImageFichier";
 import Link from "next/link";
+import { Fragment } from "react";
 import { Prix } from "@/components/Prix";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Pagination } from "@/components/console/Pagination";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { urlFichier } from "@/lib/photos";
-import { FILTRES_CATALOGUE, PEUT_MODIFIER, PEUT_STOCKER, type ListeProduits } from "@/lib/gestion/catalogue";
+import { FILTRES_CATALOGUE, PEUT_MODIFIER, PEUT_STOCKER, TRIS_CATALOGUE, type ListeProduits } from "@/lib/gestion/catalogue";
+import { EnvoiAuChangement } from "@/components/console/EnvoiAuChangement";
+import { RayonVisible } from "@/components/console/RayonVisible";
 import { RaccourciRecherche } from "@/components/console/Raccourcis";
 
 export const metadata: Metadata = { title: "Catalogue" };
@@ -17,20 +20,25 @@ const PAR_PAGE = 60;
 /* ============================================================================
    LE CATALOGUE — tous les produits de la boutique, en vitrine ou en
    brouillon ; les filtres « stock bas » et « rupture » disent quoi
-   recommander. Recherche par nom, marque ou référence.
+   recommander. Recherche par nom, marque ou référence. Un gros catalogue se
+   parcourt par rayon (une rangée de rayons, la liste regroupée sous leur
+   nom) et par marque, et se trie.
    ========================================================================== */
 export default async function Catalogue({
   params,
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ filtre?: string; q?: string; page?: string; ok?: string }>;
+  searchParams: Promise<{ filtre?: string; q?: string; page?: string; ok?: string; rayon?: string; marque?: string; tri?: string }>;
 }) {
   const [{ slug }, recherche] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   const filtre = FILTRES_CATALOGUE.find((f) => f.cle === recherche.filtre) ?? FILTRES_CATALOGUE[0];
   const q = (recherche.q ?? "").trim().slice(0, 60);
   const page = Math.max(1, Number.parseInt(recherche.page ?? "1", 10) || 1);
+  const rayon = /^[a-z0-9-]{1,80}$/.test(recherche.rayon ?? "") ? recherche.rayon! : null;
+  const marque = (recherche.marque ?? "").trim().slice(0, 80) || null;
+  const tri = TRIS_CATALOGUE.find((t) => t.cle === recherche.tri)?.cle ?? "rayon";
 
   const sb = await clientSession();
   const [{ data, error }, { data: fav }] = await Promise.all([
@@ -40,6 +48,9 @@ export default async function Catalogue({
       p_recherche: q || null,
       p_limite: PAR_PAGE,
       p_decalage: (page - 1) * PAR_PAGE,
+      p_rayon: rayon,
+      p_marque: marque,
+      p_tri: tri,
     }),
     // Les favoris (réglage catalogue.favoris) : combien de clients aiment chaque pièce.
     sb.rpc("gestion_favoris", { p_boutique_id: boutique.boutique_id }),
@@ -49,7 +60,27 @@ export default async function Catalogue({
   const liste = data as ListeProduits;
   const pages = Math.max(1, Math.ceil(liste.total / PAR_PAGE));
   const base = `/gestion/${slug}/produits`;
-  const lien = (f: string, p = 1) => `${base}?filtre=${f}${q ? `&q=${encodeURIComponent(q)}` : ""}${p > 1 ? `&page=${p}` : ""}`;
+  // Un lien garde tout ce qui est choisi (état, recherche, rayon, marque, tri), sauf ce qu'il change.
+  const lien = (f: string, p = 1, change: { rayon?: string | null; marque?: string | null; q?: string | null } = {}) => {
+    const u = new URLSearchParams({ filtre: f });
+    const vq = "q" in change ? change.q : q;
+    const vr = "rayon" in change ? change.rayon : rayon;
+    const vm = "marque" in change ? change.marque : marque;
+    if (vq) u.set("q", vq);
+    if (vr) u.set("rayon", vr);
+    if (vm) u.set("marque", vm);
+    if (tri !== "rayon") u.set("tri", tri);
+    if (p > 1) u.set("page", String(p));
+    return `${base}?${u}`;
+  };
+  const rayons = liste.rayons ?? [];
+  const racines = rayons.filter((r) => !r.parent && r.compte > 0);
+  const choisi = rayons.find((r) => r.slug === rayon) ?? null;
+  const racineChoisie = choisi ? (choisi.parent ? rayons.find((r) => r.slug === choisi.parent) ?? null : choisi) : null;
+  const sousRayons = racineChoisie ? rayons.filter((r) => r.parent === racineChoisie.slug && r.compte > 0) : [];
+  const marques = liste.marques ?? [];
+  const regrouper = tri === "rayon" && rayons.length > 1;
+  const totalEtat = liste.compteurs[filtre.cle];
   const peutCreer = PEUT_MODIFIER.includes(boutique.role);
   const peutRecevoir = PEUT_STOCKER.includes(boutique.role);
 
@@ -62,6 +93,9 @@ export default async function Catalogue({
           <>
             <form role="search" method="get" action={base} className="bo-recherche">
               <input type="hidden" name="filtre" value={filtre.cle} />
+              {rayon ? <input type="hidden" name="rayon" value={rayon} /> : null}
+              {marque ? <input type="hidden" name="marque" value={marque} /> : null}
+              {tri !== "rayon" ? <input type="hidden" name="tri" value={tri} /> : null}
               <label htmlFor="q" className="sr-only">Chercher un produit</label>
               <span className="bo-recherche-champ">
                 <Icone nom="recherche" />
@@ -71,10 +105,13 @@ export default async function Catalogue({
               <RaccourciRecherche cible="q" />
               <button type="submit" className="btn btn-second">Chercher</button>
             </form>
-            {peutRecevoir ? <Link href={`${base}/reception`} className="btn btn-second"><Icone nom="colis" /> Réception</Link> : null}
-            {peutRecevoir ? <Link href={`${base}/arrivages`} className="btn btn-second"><Icone nom="calendrier" /> Arrivages</Link> : null}
-            <Link href={`${base}/rayons`} className="btn btn-second"><Icone nom="boutique" /> Rayons</Link>
-            <Link href={`${base}/caracteristiques`} className="btn btn-second"><Icone nom="modules" /> Caractéristiques</Link>
+            {/* Au téléphone, les gestes secondaires tiennent sur une ligne qui défile : la liste commence plus haut. */}
+            <div className="cat-actions-sec">
+              {peutRecevoir ? <Link href={`${base}/reception`} className="btn btn-second"><Icone nom="colis" /> Réception</Link> : null}
+              {peutRecevoir ? <Link href={`${base}/arrivages`} className="btn btn-second"><Icone nom="calendrier" /> Arrivages</Link> : null}
+              <Link href={`${base}/rayons`} className="btn btn-second"><Icone nom="boutique" /> Rayons</Link>
+              <Link href={`${base}/caracteristiques`} className="btn btn-second"><Icone nom="modules" /> Caractéristiques</Link>
+            </div>
             {peutCreer ? (
               <Link href={`${base}/nouveau`} className="btn btn-primaire"><Icone nom="plus" /> Nouveau produit</Link>
             ) : null}
@@ -95,10 +132,71 @@ export default async function Catalogue({
         ))}
       </nav>
 
+      {racines.length > 1 || marques.length > 1 ? (
+        <div className="cat-parcours">
+          {racines.length > 1 ? (
+            <nav className="cat-rayons" aria-label="Rayons">
+              <Link href={lien(filtre.cle, 1, { rayon: null })} aria-current={!rayon ? "true" : undefined}>
+                Tous les rayons <span>{totalEtat}</span>
+              </Link>
+              {racines.map((r) => (
+                <Link key={r.slug} href={lien(filtre.cle, 1, { rayon: r.slug })} aria-current={racineChoisie?.slug === r.slug ? "true" : undefined}>
+                  {r.nom} <span>{r.compte}</span>
+                </Link>
+              ))}
+            </nav>
+          ) : null}
+          {sousRayons.length > 1 ? (
+            <nav className="cat-rayons cat-sous-rayons" aria-label={`Sous-rayons de ${racineChoisie?.nom}`}>
+              <Link href={lien(filtre.cle, 1, { rayon: racineChoisie!.slug })} aria-current={choisi?.slug === racineChoisie?.slug ? "true" : undefined}>
+                Tout le rayon <span>{racineChoisie!.compte}</span>
+              </Link>
+              {sousRayons.map((r) => (
+                <Link key={r.slug} href={lien(filtre.cle, 1, { rayon: r.slug })} aria-current={choisi?.slug === r.slug ? "true" : undefined}>
+                  {r.nom} <span>{r.compte}</span>
+                </Link>
+              ))}
+            </nav>
+          ) : null}
+          <form method="get" action={base} className="cat-choix">
+            <input type="hidden" name="filtre" value={filtre.cle} />
+            {q ? <input type="hidden" name="q" value={q} /> : null}
+            {rayon ? <input type="hidden" name="rayon" value={rayon} /> : null}
+            {marques.length > 1 ? (
+              <label>
+                <span>Marque</span>
+                <select name="marque" className="entree" defaultValue={marque ?? ""} data-envoi-auto>
+                  <option value="">Toutes ({totalEtat})</option>
+                  {marques.map((m) => <option key={m.nom} value={m.nom}>{m.nom} ({m.compte})</option>)}
+                </select>
+              </label>
+            ) : null}
+            <label>
+              <span>Trier</span>
+              <select name="tri" className="entree" defaultValue={tri} data-envoi-auto>
+                {TRIS_CATALOGUE.map((t) => <option key={t.cle} value={t.cle}>{t.libelle}</option>)}
+              </select>
+            </label>
+            <noscript><button type="submit" className="btn btn-second">Voir</button></noscript>
+          </form>
+          <EnvoiAuChangement />
+          <RayonVisible />
+        </div>
+      ) : null}
+
+      {(rayon || marque) && !q ? (
+        <p className="bo-resultat" role="status">
+          {liste.total} produit{liste.total > 1 ? "s" : ""}
+          {choisi ? <> dans « {choisi.nom} »</> : null}
+          {marque ? <> de la marque {marque}</> : null}
+          <Link href={lien(filtre.cle, 1, { rayon: null, marque: null })} className="btn btn-fantome btn-petit"><Icone nom="croix" taille={14} /> Tout voir</Link>
+        </p>
+      ) : null}
+
       {q ? (
         <p className="bo-resultat" role="status">
           {liste.total} produit{liste.total > 1 ? "s" : ""} pour « {q} »
-          <Link href={lien(filtre.cle).replace(/&q=[^&]*/, "")} className="btn btn-fantome btn-petit"><Icone nom="croix" taille={14} /> Effacer</Link>
+          <Link href={lien(filtre.cle, 1, { q: null })} className="btn btn-fantome btn-petit"><Icone nom="croix" taille={14} /> Effacer</Link>
         </p>
       ) : null}
 
@@ -110,8 +208,19 @@ export default async function Catalogue({
         </div>
       ) : (
         <ul className="cat-liste" role="list">
-          {liste.produits.map((p) => (
-            <li key={p.id} className="cat-ligne">
+          {liste.produits.map((p, i) => (
+            <Fragment key={p.id}>
+            {regrouper && (i === 0 || liste.produits[i - 1].rayon_slug !== p.rayon_slug) ? (
+              <li className="cat-groupe">
+                {p.rayon_slug ? (
+                  <Link href={lien(filtre.cle, 1, { rayon: p.rayon_slug })}>
+                    {p.rayon_parent ? <span>{p.rayon_parent} ›</span> : null} <strong>{p.categorie}</strong>
+                    <span className="cat-groupe-compte">{rayons.find((r) => r.slug === p.rayon_slug)?.compte}</span>
+                  </Link>
+                ) : <strong>Sans rayon</strong>}
+              </li>
+            ) : null}
+            <li className="cat-ligne">
               <Link href={`${base}/${p.id}`} className="cat-ligne-lien">
                 <span className="cat-vignette">
                   {p.image ? <Image src={urlFichier(p.image)} alt="" fill sizes="48px" /> : <Icone nom="colis" taille={18} />}
@@ -119,7 +228,7 @@ export default async function Catalogue({
                 <span className="cat-ligne-nom">
                   <strong>{p.nom}</strong>
                   <span>
-                    {[p.marque, p.categorie].filter(Boolean).join(" · ") || "Sans rayon"}
+                    {(regrouper ? [p.marque] : [p.marque, p.categorie]).filter(Boolean).join(" · ") || (regrouper ? "" : "Sans rayon")}
                     {favoris[p.id] ? <span className="cat-favoris"> · {favoris[p.id]} favori{favoris[p.id] > 1 ? "s" : ""}</span> : null}
                   </span>
                 </span>
@@ -162,6 +271,7 @@ export default async function Catalogue({
                 </span>
               </Link>
             </li>
+            </Fragment>
           ))}
         </ul>
       )}

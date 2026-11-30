@@ -84,6 +84,15 @@ export async function envoyer(e: Envoi): Promise<Resultat> {
       p_boutique_id: e.boutique ?? null, p_nature: e.nature ?? null,
     });
   } catch { /* un journal indisponible n'empêche pas l'e-mail */ }
+  // L'aperçu en ligne, quand ses e-mails partent vraiment (un fournisseur posé dans les secrets) :
+  // une copie reste pour la console (« Codes de connexion de l'aperçu »), comme avant. Jamais en production.
+  if (process.env.COURRIELS_COPIE_APERCU === "1" && lireEnvoi(process.env.COURRIELS_ENVOI ?? "").fournisseur !== "apercu") {
+    try {
+      await clientService().rpc("console_noter_courriel_apercu", {
+        p_destinataire: e.a, p_code: e.code ?? "", p_expediteur: pret.nom, p_sujet: e.sujet, p_html: e.html, p_texte: e.texte,
+      });
+    } catch { /* la copie n'empêche rien */ }
+  }
   return resultat;
 }
 

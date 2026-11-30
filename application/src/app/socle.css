@@ -250,6 +250,16 @@ picture > img { inline-size: 100%; block-size: 100%; object-fit: cover; }
   -webkit-mask: var(--theme-logo) center / contain no-repeat; mask: var(--theme-logo) center / contain no-repeat;
 }
 .marque-image { display: block; block-size: var(--logo-h, 1.5rem); inline-size: auto; }
+/* Un logo compact (le carré jaune d'une marque, un écusson) se lisait minuscule à la
+   hauteur prévue pour un mot-logo en longueur (rapport 5) : la hauteur grandit quand le
+   rapport diminue, pour une surface comparable — jusqu'au double, pas au-delà. */
+@supports (inline-size: calc(1px * sqrt(4))) {
+  .marque:not(.marque-geante), .marque-image:not(.marque-geante) {
+    --logo-h-vu: clamp(var(--logo-h, 1.5rem), calc(var(--logo-h, 1.5rem) * sqrt(5 / var(--theme-logo-ratio, 5))), calc(var(--logo-h, 1.5rem) * 2));
+    block-size: var(--logo-h-vu);
+  }
+  .marque:not(.marque-geante) { inline-size: calc(var(--logo-h-vu) * var(--theme-logo-ratio, 5)); }
+}
 .marque-texte { display: block; font-family: var(--theme-font-display); font-size: 1.5rem; line-height: 1; white-space: nowrap; }
 .marque.marque-geante { inline-size: 100%; block-size: auto; aspect-ratio: var(--theme-logo-ratio, 5); }
 .marque-image.marque-geante { inline-size: 100%; block-size: auto; }

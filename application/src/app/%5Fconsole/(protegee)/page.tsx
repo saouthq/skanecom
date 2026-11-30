@@ -101,6 +101,10 @@ export default async function Tableau({ searchParams }: { searchParams: Promise<
               <Link href={lienVue(false)} aria-current={enListe ? undefined : "page"}><Icone nom="apercu" taille={14} /> Tuiles</Link>
               <Link href={lienVue(true)} aria-current={enListe ? "page" : undefined}><Icone nom="liste" taille={14} /> Liste</Link>
             </nav>
+            {/* L'aperçu en ligne : les codes demandés sur les vitrines, d'un geste (la carte est tout en bas). */}
+            {codes ? (
+              <a href="#codes-apercu" className="btn btn-second"><Icone nom="cle" /> Codes de l&apos;aperçu{codes.length ? ` (${codes.length})` : ""}</a>
+            ) : null}
             <Link href="/nouvelle-boutique" className="btn btn-primaire"><Icone nom="plus" /> Nouvelle boutique</Link>
           </>
         }
@@ -321,8 +325,8 @@ export default async function Tableau({ searchParams }: { searchParams: Promise<
             <Link href="/" className="btn-lien aide">Actualiser</Link>
           </div>
           <p className="aide">
-            Sur l&apos;aperçu, aucun SMS ni e-mail ne part : le code demandé sur une vitrine s&apos;affiche ici, une heure,
-            avec l&apos;e-mail tel qu&apos;il serait arrivé.
+            Le code demandé sur une vitrine de l&apos;aperçu s&apos;affiche ici une heure, avec l&apos;e-mail tel qu&apos;il est
+            parti. Les SMS ne partent jamais de l&apos;aperçu ; les e-mails, seulement quand un expéditeur est branché.
           </p>
           {codes.length === 0 ? (
             <p className="aide mt-3">Aucun code demandé dans la dernière heure.</p>

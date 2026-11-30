@@ -23,6 +23,9 @@ export type LigneProduit = {
   publie: boolean;
   mis_en_avant: boolean;
   categorie: string | null;
+  /** Le rayon (slug) et, pour un sous-rayon, le nom de son rayon parent : le regroupement de la liste. */
+  rayon_slug?: string | null;
+  rayon_parent?: string | null;
   image: string | null;
   nb_variantes: number;
   stock_total: number;
@@ -39,7 +42,24 @@ export type ListeProduits = {
   total: number;
   compteurs: Record<FiltreCatalogue, number>;
   produits: LigneProduit[];
+  tri?: TriCatalogue;
+  rayon?: string | null;
+  marque?: string | null;
+  /** Les rayons de la boutique dans son ordre, et ce que chacun compte (sous-rayons compris). */
+  rayons?: { slug: string; nom: string; parent: string | null; compte: number }[];
+  marques?: { nom: string; compte: number }[];
 };
+
+/* Les tris du catalogue : par rayon (l'ordre de la boutique, regroupé), ou à plat. */
+export const TRIS_CATALOGUE = [
+  { cle: "rayon", libelle: "Par rayon" },
+  { cle: "nom", libelle: "Nom, de A à Z" },
+  { cle: "prix-asc", libelle: "Prix croissant" },
+  { cle: "prix-desc", libelle: "Prix décroissant" },
+  { cle: "stock", libelle: "Stock, le plus bas d'abord" },
+  { cle: "recent", libelle: "Derniers modifiés" },
+] as const;
+export type TriCatalogue = (typeof TRIS_CATALOGUE)[number]["cle"];
 
 export type Declinaison = {
   id: string;

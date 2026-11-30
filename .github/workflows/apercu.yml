@@ -359,15 +359,27 @@ jobs:
           DEUX_TEMPS: ${{ inputs.deux_temps }}
           # La clé Cloudflare en lecture seule (Account Analytics: Read), posée par Skander le 13/10 : le trafic.
           CLOUDFLARE_LECTURE: ${{ secrets.CLOUDFLARE_LECTURE }}
+          # Un expéditeur réel pour l'aperçu (« brevo:<clé>:<adresse> » ou « resend:<clé>:<adresse> »),
+          # posé par Skander dans les secrets du dépôt : les e-mails partent vraiment (une démo montrée à un
+          # client). Absent : rien ne part, la console garde chaque e-mail, comme avant.
+          APERCU_COURRIELS_ENVOI: ${{ secrets.APERCU_COURRIELS_ENVOI }}
         run: |
           printf '%s' "$SUPABASE_SERVICE_ROLE_KEY" | $WRANGLER secret put SUPABASE_SERVICE_ROLE_KEY --name skanecom-application
           # Le trafic (État technique → Trafic) : lu chez Cloudflare avec la clé en lecture seule ;
           # « aucun » tant qu'elle n'est pas posée dans les secrets du dépôt.
           if [ -n "$CLOUDFLARE_LECTURE" ]; then trafic="compte:$CLOUDFLARE_ACCOUNT_ID:$CLOUDFLARE_LECTURE"; else trafic="aucun"; fi
           printf '%s' "$trafic" | $WRANGLER secret put CLOUDFLARE_TRAFIC --name skanecom-application
-          # Les e-mails : rédigés par l'application, gardés pour la console (rien ne part de l'aperçu).
+          # Les e-mails : rédigés par l'application ; envoyés pour de vrai si un expéditeur est posé
+          # (APERCU_COURRIELS_ENVOI), sinon gardés pour la console. Une copie reste à la console dans les deux cas.
           printf '%s' "$COURRIELS_CROCHET_SECRET" | $WRANGLER secret put COURRIELS_CROCHET_SECRET --name skanecom-application
-          printf '%s' "apercu" | $WRANGLER secret put COURRIELS_ENVOI --name skanecom-application
+          if [[ "$APERCU_COURRIELS_ENVOI" =~ ^(brevo|resend):[^:]+:.+@.+$ ]]; then
+            printf '%s' "$APERCU_COURRIELS_ENVOI" | $WRANGLER secret put COURRIELS_ENVOI --name skanecom-application
+            echo "E-mails de l'aperçu : envoyés par ${APERCU_COURRIELS_ENVOI%%:*}." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            [ -n "$APERCU_COURRIELS_ENVOI" ] && echo "::warning::APERCU_COURRIELS_ENVOI illisible (attendu « brevo:<clé>:<adresse> ») : rien ne part."
+            printf '%s' "apercu" | $WRANGLER secret put COURRIELS_ENVOI --name skanecom-application
+          fi
+          printf '%s' "1" | $WRANGLER secret put COURRIELS_COPIE_APERCU --name skanecom-application
           # Les SMS : l'aperçu les confie à un crochet Postgres (rien ne part) ;
           # le secret, déclaré, est exigé — « aucun », sauf valeur posée à la main.
           printf '%s' "$($WRANGLER secret list --name skanecom-application --format json 2>/dev/null || true)" | grep -q '"SMS_ENVOI"' \

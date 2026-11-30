@@ -37,6 +37,7 @@
   .page-actions:has(.bo-recherche) .btn { min-block-size: 40px; padding-inline: .75rem; font-size: .875rem; gap: .375rem; }
 }
 .bo-resultat { display: flex; align-items: center; gap: .5rem; margin-block: -.5rem 1rem; color: var(--ui-texte-2); }
+.bo-resultat .btn { flex: none; white-space: nowrap; }
 .bo-recherche-champ .entree { background-color: var(--ui-doux); border-color: transparent; box-shadow: none; }
 .bo-recherche-champ .entree:hover { background-color: var(--ui-panneau); border-color: var(--ui-bord-fort); }
 .bo-recherche-champ .entree:focus-visible { background-color: var(--ui-panneau); }
@@ -378,6 +379,48 @@
 /* --- Le catalogue ------------------------------------------------------------ */
 .compte-alerte { background: var(--ui-ambre-fond); color: var(--ui-ambre); box-shadow: inset 0 0 0 1px var(--ui-ambre-bord); }
 a[aria-current="page"] .compte-alerte { background: var(--ui-ambre); color: #fff; box-shadow: none; }
+
+/* Se repérer dans un gros catalogue : les rayons en rangée (au doigt, elle défile),
+   leurs sous-rayons dessous, la marque et le tri à côté ; la liste, regroupée
+   sous le nom de chaque rayon. */
+.cat-actions-sec { display: contents; }
+@media (max-width: 699px) {
+  .cat-actions-sec {
+    display: flex; gap: .5rem; flex-basis: 100%; overflow-x: auto; scrollbar-width: none;
+    margin-inline: -1rem; padding-inline: 1rem;
+  }
+  .cat-actions-sec::-webkit-scrollbar { display: none; }
+  .cat-actions-sec .btn { flex: none; }
+}
+.cat-parcours { display: grid; gap: .75rem; margin-block: -.5rem 1.25rem; }
+.cat-rayons {
+  display: flex; gap: .375rem; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
+  margin-inline: -1rem; padding-inline: 1rem; scroll-padding-inline: 1rem;
+}
+.cat-rayons::-webkit-scrollbar { display: none; }
+@media (min-width: 700px) { .cat-rayons { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding-inline: 0; } }
+.cat-rayons a {
+  flex: none; display: inline-flex; align-items: center; gap: .375rem; min-block-size: 2.25rem; padding: 0 .875rem;
+  border-radius: 999px; border: 1px solid var(--ui-bord); background: var(--ui-panneau); color: var(--ui-texte-2);
+  font-size: .875rem; font-weight: 500; white-space: nowrap; transition: background-color .12s, border-color .12s;
+}
+.cat-rayons a span { font-size: .75rem; color: var(--ui-texte-3); font-variant-numeric: tabular-nums; }
+.cat-rayons a:hover { border-color: var(--ui-bord-fort); color: var(--ui-texte); }
+.cat-rayons a[aria-current="true"] { background: var(--ui-texte); border-color: var(--ui-texte); color: var(--ui-panneau); }
+.cat-rayons a[aria-current="true"] span { color: color-mix(in srgb, var(--ui-panneau) 70%, transparent); }
+.cat-sous-rayons a { min-block-size: 2rem; font-size: .8125rem; background: transparent; }
+.cat-choix { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .5rem .75rem; }
+@media (min-width: 700px) { .cat-choix { display: flex; flex-wrap: wrap; } .cat-choix label { inline-size: 15rem; } }
+.cat-choix label { display: grid; gap: .25rem; font-size: .75rem; font-weight: 500; color: var(--ui-texte-3); }
+.cat-choix select { min-block-size: 2.5rem; font-size: .9375rem; }
+.cat-groupe { background: var(--ui-survol); border-block-end: 1px solid var(--ui-bord-leger); }
+.cat-groupe:not(:first-child) { border-block-start: 1px solid var(--ui-bord); }
+.cat-groupe > a, .cat-groupe > strong {
+  display: flex; align-items: baseline; gap: .375rem; padding: .625rem 1rem; font-size: .8125rem; color: var(--ui-texte-2);
+}
+.cat-groupe strong { color: var(--ui-texte); font-weight: 600; font-size: .875rem; }
+.cat-groupe a:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.cat-groupe-compte { margin-inline-start: auto; font-variant-numeric: tabular-nums; color: var(--ui-texte-3); }
 
 .cat-liste {
   display: grid; background: var(--ui-panneau); border: 1px solid var(--ui-bord); border-radius: var(--ui-r-l);
