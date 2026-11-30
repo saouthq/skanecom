@@ -1334,6 +1334,8 @@ if (section("2")) {
     await page.locator("#note-prise").fill("Elle passe au magasin jeudi avec la valise");
     await envoie(page.getByRole("button", { name: "Prendre en charge" }));
     verifie((await ok()).includes("prise en charge"), `« ${await ok()} »`);
+    verifie((await page.locator(".bo-convenu").innerText()).includes("Elle passe au magasin jeudi avec la valise"),
+      "en cours : ce qui a été convenu se lit en tête de « Clore la demande », sans descendre à l'historique");
     const perime = await posteBrut(ctx, "/gestion/maymar/sav/SAV-00002/action", { geste: "refuser", statut: "nouvelle", issue: "hors_garantie" });
     verifie(perime.status === 303 && (new URLSearchParams(new URL(perime.location, C).search).get("erreur") ?? "").includes("changé entre-temps"),
       "un second écran resté sur « nouvelle » : le geste est refusé, pas rejoué");

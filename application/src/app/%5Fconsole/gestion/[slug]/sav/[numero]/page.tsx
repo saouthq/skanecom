@@ -85,9 +85,10 @@ function Clore({ action, statut }: { action: string; statut: StatutSav }) {
             ))}
           </fieldset>
           <div className="champ">
-            <label htmlFor="note-resolue">Note <span className="facultatif">(obligatoire pour « Autre »)</span></label>
+            <label htmlFor="note-resolue">Note pour l&apos;équipe <span className="facultatif">(obligatoire pour « Autre »)</span></label>
             <input id="note-resolue" name="note" maxLength={1000} placeholder="Roue changée, rendue au client le 3 octobre" />
           </div>
+          <p className="aide">Le client lit « réparé », « échangé »… sur sa page « Mes commandes » ; la note reste à l&apos;équipe.</p>
           <div className="bo-boutons">
             <button type="submit" className="btn btn-succes"><Icone nom="coche" /> Enregistrer : résolue</button>
           </div>
@@ -107,7 +108,7 @@ function Clore({ action, statut }: { action: string; statut: StatutSav }) {
             ))}
           </fieldset>
           <div className="champ">
-            <label htmlFor="note-refusee">Note <span className="facultatif">(obligatoire pour « Autre »)</span></label>
+            <label htmlFor="note-refusee">Note pour l&apos;équipe <span className="facultatif">(obligatoire pour « Autre »)</span></label>
             <input id="note-refusee" name="note" maxLength={1000} placeholder="Chute visible sur la coque : non couvert" />
           </div>
           <p className="aide">Le client lit le motif sur sa page « Mes commandes » ; la note reste à l&apos;équipe.</p>
@@ -233,6 +234,17 @@ export default async function FicheSav({
                     <h2 id="action-titre">Clore la demande</h2>
                   </div>
                 </div>
+                {/* Ce qui a été convenu (la dernière note de l'équipe) : qui reprend la demande le lit ici,
+                    sans descendre à l'historique. */}
+                {(() => {
+                  const convenu = [...f.historique].reverse().find((e) => e.note && !e.par_client);
+                  return convenu ? (
+                    <p className="bo-convenu">
+                      <b>Dernière note :</b> {convenu.note}
+                      <span className="bo-convenu-meta"> — {convenu.auteur ?? "équipe"}, {quand(convenu.le, maintenant)}</span>
+                    </p>
+                  ) : null;
+                })()}
                 {agit ? (
                   <>
                     <p className="bo-action-aide">Une fois le problème réglé (ou la demande écartée), dites comment : le client le lit sur son compte.</p>

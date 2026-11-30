@@ -2627,3 +2627,7 @@ div.rg-verrou { border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-
 .bo-adresse-rang { display: grid; grid-template-columns: minmax(0, 1fr) 8rem; gap: .75rem; align-items: end; }
 .bo-adresse-champs input, .bo-adresse-champs select { inline-size: 100%; }
 @media (max-width: 40rem) { .bo-adresse-rang { grid-template-columns: minmax(0, 1fr) 7rem; } }
+
+/* SAV en cours : la dernière note de l'équipe, en tête de la carte « Clore la demande ». */
+.bo-convenu { margin: 0 0 1rem; padding: .625rem .75rem; border-inline-start: 3px solid var(--ui-ambre-bord, #FDE68A); background: var(--ui-survol); border-radius: var(--ui-r); font-size: .875rem; }
+.bo-convenu-meta { color: var(--ui-texte-3); font-size: .8125rem; }
