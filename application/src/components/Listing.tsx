@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CarteProduit } from "./CarteProduit";
 import { FormulaireFiltres } from "./Filtres";
+import { ordreNaturel, tranches } from "@/lib/ordre-valeurs";
 import { FeuilleFiltres } from "./FeuilleFiltres";
 import { SelecteurTri } from "./SelecteurTri";
 import { Croix } from "./Icones";
@@ -46,13 +47,32 @@ export function Listing({
   /** Réglage `vitrine.prix_masques` d'un site vitrine. */
   prixMasques?: boolean;
 }) {
-  const actifs = nombreFiltresActifs(filtres);
+  let actifs = nombreFiltresActifs(filtres);
   const pages = Math.max(1, Math.ceil(liste.total / liste.par_page));
-  const lesPuces = puces(base, filtres, {
+  let lesPuces = puces(base, filtres, {
     enStock: t.stock.enStock,
     prix: t.catalogue.prixEntre,
     valeur: (cle, v) => valeurAvecUnite(v, liste.facettes.axes.find((a) => a.cle === cle)),
   });
+  // Une tranche cochée (« 1 300 à 1 700 W ») : une puce, un filtre — pas une par valeur.
+  for (const axe of liste.facettes.axes) {
+    const options = ordreNaturel(liste.facettes.options[axe.cle] ?? []);
+    const choisies = filtres.options[axe.cle] ?? [];
+    if (axe.type !== "nombre" || options.length <= 6 || choisies.length < 2) continue;
+    const unite = (v: number) => valeurAvecUnite(String(v), axe);
+    for (const tr of tranches(options)) {
+      const valeurs = tr.options.map((o) => o.valeur);
+      if (valeurs.length < 2 || !valeurs.every((v) => choisies.includes(v))) continue;
+      const libelles = new Set(valeurs.map((v) => valeurAvecUnite(v, axe)));
+      lesPuces = lesPuces.filter((pu) => !libelles.has(pu.libelle));
+      const reste = choisies.filter((v) => !valeurs.includes(v));
+      lesPuces.push({
+        libelle: tr.premiere ? t.catalogue.trancheMoins(unite(tr.a)) : tr.derniere ? t.catalogue.tranchePlus(unite(tr.de)) : t.catalogue.trancheEntre(unite(tr.de), unite(tr.a)),
+        url: cheminFiltres(base, { ...filtres, options: { ...filtres.options, [axe.cle]: reste }, page: 1 }),
+      });
+      actifs -= valeurs.length - 1;
+    }
+  }
   const technique = gabarit === "technique";
   // Les axes cochés suivent la cliente jusqu'à la fiche : filtrée sur « M »,
   // elle y arrive sur la taille M (SelectionVariante).

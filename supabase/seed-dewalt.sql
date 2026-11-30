@@ -1548,5 +1548,25 @@ begin
   perform private.simuler_activite(b, 75);
   -- Les livreurs ont reversé chaque semaine ; le stock est daté comme les commandes (migration simuler_suites).
   perform private.simuler_suites(b);
+  perform private.nommer_paniers_demo(b);
+end
+$$;
+
+-- Les caractéristiques chiffrées de la démo en nombres (puissance en W, poids en kg), filtrables :
+-- la vitrine filtre « de 1 000 à 2 000 W » (lot 89 ; même geste que « Passer en nombre »).
+do $$
+declare
+  b uuid := (select id from plateforme.boutiques where slug = 'dewalt-tunisie');
+  x record;
+begin
+  for x in select * from (values ('puissance', 'W'), ('poids', 'kg')) v(cle, unite) loop
+    if exists (select 1 from public.attributs a where a.boutique_id = b and a.cle = x.cle and a.type = 'texte')
+       and not exists (select 1 from public.produits p where p.boutique_id = b and p.caracteristiques ? x.cle
+                        and private.nombre_lu(p.caracteristiques ->> x.cle) is null) then
+      update public.produits p set caracteristiques = p.caracteristiques || jsonb_build_object(x.cle, private.nombre_lu(p.caracteristiques ->> x.cle)::text)
+       where p.boutique_id = b and p.caracteristiques ? x.cle;
+      update public.attributs set type = 'nombre', unite = x.unite, filtrable = true where boutique_id = b and cle = x.cle;
+    end if;
+  end loop;
 end
 $$;

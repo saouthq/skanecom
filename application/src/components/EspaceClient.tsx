@@ -32,6 +32,8 @@ export type Profil = {
   identifiant: string | null;
   client: { nom: string | null; telephone: string; email: string | null; nb_commandes: number; depuis: string } | null;
   adresses: AdresseMienne[];
+  /** Carnet vide : l'adresse de la dernière commande livrée à domicile, à garder d'un geste. */
+  derniere_adresse?: Omit<AdresseMienne, "id" | "par_defaut"> | null;
 };
 
 type Erreur = { message: string; champ: string | null };
@@ -157,6 +159,17 @@ export function MesAdresses({ boutiqueId, profil, surProfil }: { boutiqueId: str
     } : { ...VIDE, nom_destinataire: profil.client?.nom ?? "", telephone: profil.client?.telephone ? telephoneLisible(profil.client.telephone) : "" });
   }
 
+  // L'adresse de la dernière commande : la fiche s'ouvre déjà remplie, on relit et on enregistre.
+  function reprendre(d: NonNullable<Profil["derniere_adresse"]>) {
+    setErreur(null);
+    setOuverte("nouvelle");
+    setDefaut(true);
+    setChamps({
+      nom_destinataire: d.nom_destinataire ?? "", telephone: d.telephone ? telephoneLisible(d.telephone) : "", ligne1: d.ligne1 ?? "",
+      ligne2: d.ligne2 ?? "", ville: d.ville ?? "", gouvernorat_code: d.gouvernorat_code ?? "", code_postal: d.code_postal ?? "",
+    });
+  }
+
   async function enregistrer(ev: React.FormEvent) {
     ev.preventDefault();
     setEnvoi(true); setErreur(null);
@@ -230,7 +243,22 @@ export function MesAdresses({ boutiqueId, profil, surProfil }: { boutiqueId: str
         ) : null}
       </header>
       {ouverte === "nouvelle" ? <div className="espace-panneau">{fiche}</div> : null}
-      {profil.adresses.length === 0 && ouverte === null ? <p className="espace-vide">{e.aucuneAdresse}</p> : null}
+      {profil.adresses.length === 0 && ouverte === null && profil.derniere_adresse ? (
+        <div className="espace-adresse espace-reprise">
+          <div className="espace-adresse-texte">
+            <p className="legende">{e.derniereAdresse}</p>
+            <p>
+              <b>{profil.derniere_adresse.nom_destinataire}</b><br />
+              {[profil.derniere_adresse.ligne1, profil.derniere_adresse.ligne2].filter(Boolean).join(", ")}<br />
+              {[profil.derniere_adresse.code_postal, profil.derniere_adresse.ville,
+                // « Monastir, Monastir » : la ville qui porte le nom de son gouvernorat ne le répète pas.
+                profil.derniere_adresse.gouvernorat && profil.derniere_adresse.gouvernorat.toLowerCase() !== (profil.derniere_adresse.ville ?? "").toLowerCase()
+                  ? `(${profil.derniere_adresse.gouvernorat})` : null].filter(Boolean).join(" ")}
+            </p>
+          </div>
+          <button type="button" className="btn btn-primaire" onClick={() => reprendre(profil.derniere_adresse!)}>{e.garderAdresse}</button>
+        </div>
+      ) : profil.adresses.length === 0 && ouverte === null ? <p className="espace-vide">{e.aucuneAdresse}</p> : null}
       {erreur && ouverte === null ? <p className="tunnel-alerte" role="alert">{erreur.message}</p> : null}
       <ul className="espace-adresses" role="list">
         {profil.adresses.map((a) => (

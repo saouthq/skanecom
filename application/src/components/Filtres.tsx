@@ -8,6 +8,8 @@ import { couleurDeColoris } from "@/lib/coloris";
 import { champ, t } from "@/lib/i18n";
 import { millimesVersDinars } from "@/lib/prix";
 import { cheminFiltres, nombre, type Filtres } from "@/lib/filtres";
+import { ordreNaturel, tranches } from "@/lib/ordre-valeurs";
+export { ordreNaturel, tranches };
 import { noteReprise, reprends } from "@/lib/reprise";
 import type { Liste, OptionAxe } from "@/lib/catalogue";
 import { valeurAvecUnite } from "@/lib/caracteristiques";
@@ -30,25 +32,6 @@ import { valeurAvecUnite } from "@/lib/caracteristiques";
    leur libellé. Une option qui ne laisserait AUCUN résultat s'affiche éteinte
    et ne se coche pas : on prévient l'erreur au lieu de l'annoncer après.
    ========================================================================== */
-
-const TAILLES = ["XXS", "XS", "XS/S", "S", "S/M", "M", "M/L", "L", "L/XL", "XL", "XXL", "3XL"];
-
-/** Les valeurs d'un axe dans l'ordre où on les lit : les tailles de XS à XL,
- *  les mesures du plus petit au plus grand (4 mm, 6 mm, 10 mm). Un rayon qui
- *  mêle les deux (des robes en S, M, L et un blazer en 46, 48) : les lettres
- *  d'abord, puis les chiffres. Sinon, l'ordre de la base. */
-export function ordreNaturel<T extends { valeur: string }>(options: T[]): T[] {
-  const rang = (v: string) => TAILLES.indexOf(v.trim().toUpperCase());
-  const nombre = (v: string) => Number.parseFloat(v.replace(",", "."));
-  const lettre = (v: string) => rang(v) >= 0;
-  const chiffre = (v: string) => Number.isFinite(nombre(v));
-  if (!options.every((o) => lettre(o.valeur) || chiffre(o.valeur))) return options;
-  return [...options].sort((a, b) => {
-    const la = lettre(a.valeur), lb = lettre(b.valeur);
-    if (la !== lb) return la ? -1 : 1;
-    return la ? rang(a.valeur) - rang(b.valeur) : nombre(a.valeur) - nombre(b.valeur);
-  });
-}
 
 /** Demande de fermeture du tiroir de filtres (« Voir les résultats »). */
 export const FERMER_FEUILLE = "skanecom:filtres-fermer";
@@ -158,6 +141,36 @@ export function FormulaireFiltres({
         if (choisies.length === 0 && options.every((o) => o.compte === 0)) return null;
         const estCouleur = cle === "couleur";
         const axe = facettes.axes.find((a) => a.cle === cle);
+        const chiffrees = axe?.type === "nombre" && options.length > 6
+          && options.every((o) => Number.isFinite(Number.parseFloat(o.valeur.replace(",", "."))));
+        if (chiffrees) {
+          const unite = (v: number) => valeurAvecUnite(String(v), axe);
+          return (
+            <div className="groupe" key={cle}>
+              <h3>{libelleAxe(cle, facettes.axes)}</h3>
+              {tranches(options).map((tr) => {
+                const valeursTr = tr.options.map((o) => o.valeur);
+                const coche = valeursTr.every((v) => choisies.includes(v));
+                const compte = tr.options.reduce((nb, o) => nb + o.compte, 0);
+                const eteint = compte === 0 && !coche;
+                const libelle = tr.premiere ? t.catalogue.trancheMoins(unite(tr.a))
+                  : tr.derniere ? t.catalogue.tranchePlus(unite(tr.de))
+                  : t.catalogue.trancheEntre(unite(tr.de), unite(tr.a));
+                return (
+                  <label key={tr.de} className={`opt${eteint ? " eteint" : ""}`}>
+                    <input type="checkbox" checked={coche} disabled={eteint}
+                      onChange={(e) => {
+                        const reste = choisies.filter((v) => !valeursTr.includes(v));
+                        applique({ ...choix, options: { ...choix.options, [cle]: e.target.checked ? [...reste, ...valeursTr] : reste } }, e.target);
+                      }} />
+                    {libelle}
+                    <span className="n">{compte}</span>
+                  </label>
+                );
+              })}
+            </div>
+          );
+        }
         return (
           <div className="groupe" key={cle}>
             <h3>{libelleAxe(cle, facettes.axes)}</h3>

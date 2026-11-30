@@ -1350,8 +1350,10 @@ html[data-gabarit=technique] .lot-piece-photo { aspect-ratio: 1; background: var
   .sous-rayons::-webkit-scrollbar { display: none; }
   .sous-rayons > li { flex: none; }
   .sous-rayons a { white-space: nowrap; }
-  .listing-outils { flex-wrap: nowrap; gap: .5rem; }
-  .listing-outils .compte { flex: none; }
+  /* « Filtrer » et le tri sur une ligne, le compte dessous : avec un filtre actif
+     (« 3 modèles sur 15 »), le tri se retrouvait coupé (« Nouvea… »). */
+  .listing-outils { flex-wrap: wrap; gap: .25rem .5rem; }
+  .listing-outils .compte { order: 3; flex-basis: 100%; }
   .listing-outils form { flex: 1 1 auto; display: flex; justify-content: flex-end; }
   .listing-outils form label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .listing-outils form select { max-inline-size: 11rem; }

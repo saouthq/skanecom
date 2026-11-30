@@ -2960,3 +2960,7 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 @media screen and (max-width: 1023px) {
   .ec-form:not([data-actif]) .ec-bas { inset-block-end: calc(4.5rem + env(safe-area-inset-bottom)); }
 }
+/* La fiche client : la confiance, repliée derrière son état (« Normal · Changer la confiance »). */
+.cl-pli > summary { list-style: none; cursor: pointer; inline-size: fit-content; }
+.cl-pli > summary::-webkit-details-marker { display: none; }
+.cl-pli[open] > summary { margin-block-end: 1rem; }

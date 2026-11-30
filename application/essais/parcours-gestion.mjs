@@ -1493,6 +1493,8 @@ if (section("2")) {
 
   await etape("bloquer un client, motif à l'appui", async () => {
     const confiance = page.locator("section:has(#t-confiance)");
+    // Un client « normal » : la confiance est repliée derrière son état, on l'ouvre.
+    await clic(page, confiance.locator("summary"));
     await clic(page, confiance.getByText("Bloqué", { exact: true }));
     await envoie(confiance.getByRole("button", { name: "Enregistrer" }));
     verifie((await page.getByRole("alert").innerText()).includes("Dites pourquoi"), "sans motif, pas de blocage");

@@ -106,43 +106,6 @@ export default async function FicheClientBackoffice({
 
         <div className="grille-2">
           <div className="pile">
-            {/* ---------------- Confiance ---------------- */}
-            <section className="carte" aria-labelledby="t-confiance">
-              <div className="carte-tete">
-                <div>
-                  <h2 id="t-confiance" className="carte-titre-icone"><Icone nom="bouclier" /> Confiance</h2>
-                  <p>En paiement à la livraison, un refus coûte l&apos;aller-retour du livreur. Signalez les clients à risque ; bloquez ceux qui abusent.</p>
-                </div>
-              </div>
-              {juge ? (
-                <form action={action} method="post">
-                  <input type="hidden" name="action" value="confiance" />
-                  <fieldset className="choix cl-niveaux">
-                    <legend className="sr-only">Niveau de confiance</legend>
-                    {NIVEAUX.map((n) => (
-                      <label key={n.cle} className="choix-carte" data-niveau={n.cle}>
-                        <input type="radio" name="niveau" value={n.cle} defaultChecked={c.niveau_risque === n.cle} />
-                        <span><b>{n.libelle}</b><span className="aide">{n.aide}</span></span>
-                      </label>
-                    ))}
-                  </fieldset>
-                  <div className="champ mt-4">
-                    <label htmlFor="motif">Pourquoi <span className="discret">(obligatoire pour surveiller ou bloquer)</span></label>
-                    <input id="motif" name="motif" maxLength={300} placeholder="Ex. Deux colis refusés à la porte, ne répond plus" />
-                  </div>
-                  <div className="carte-pied">
-                    <span className="aide">Le changement et son motif restent au journal.</span>
-                    <button className="btn btn-primaire">Enregistrer</button>
-                  </div>
-                </form>
-              ) : (
-                <p className="text-petit">
-                  <b className="font-medium">{LIBELLES_CONFIANCE[c.niveau_risque]}</b> — {NIVEAUX.find((n) => n.cle === c.niveau_risque)?.aide}
-                  <span className="discret"> La confiance d&apos;un client revient à la relation client.</span>
-                </p>
-              )}
-            </section>
-
             {/* ---------------- Commandes ---------------- */}
             <section className="carte carte-plate" aria-labelledby="t-commandes">
               <div className="carte-tete">
@@ -175,6 +138,50 @@ export default async function FicheClientBackoffice({
                 </ul>
               )}
             </section>
+            {/* ---------------- Confiance ---------------- */}
+            <section className="carte" aria-labelledby="t-confiance">
+              <div className="carte-tete">
+                <div>
+                  <h2 id="t-confiance" className="carte-titre-icone"><Icone nom="bouclier" /> Confiance</h2>
+                  <p>En paiement à la livraison, un refus coûte l&apos;aller-retour du livreur. Signalez les clients à risque ; bloquez ceux qui abusent.</p>
+                </div>
+              </div>
+              {juge ? (
+                /* Replié tant que le client est « normal » (le cas courant) : ses commandes passent devant.
+                   Surveillé ou bloqué, il reste ouvert : on vient souvent pour le rétablir. */
+                <details className="cl-pli" open={c.niveau_risque !== "normal" ? true : undefined}>
+                  <summary className="btn btn-second btn-petit">
+                    {LIBELLES_CONFIANCE[c.niveau_risque]} · Changer la confiance
+                  </summary>
+                <form action={action} method="post">
+                  <input type="hidden" name="action" value="confiance" />
+                  <fieldset className="choix cl-niveaux">
+                    <legend className="sr-only">Niveau de confiance</legend>
+                    {NIVEAUX.map((n) => (
+                      <label key={n.cle} className="choix-carte" data-niveau={n.cle}>
+                        <input type="radio" name="niveau" value={n.cle} defaultChecked={c.niveau_risque === n.cle} />
+                        <span><b>{n.libelle}</b><span className="aide">{n.aide}</span></span>
+                      </label>
+                    ))}
+                  </fieldset>
+                  <div className="champ mt-4">
+                    <label htmlFor="motif">Pourquoi <span className="discret">(obligatoire pour surveiller ou bloquer)</span></label>
+                    <input id="motif" name="motif" maxLength={300} placeholder="Ex. Deux colis refusés à la porte, ne répond plus" />
+                  </div>
+                  <div className="carte-pied">
+                    <span className="aide">Le changement et son motif restent au journal.</span>
+                    <button className="btn btn-primaire">Enregistrer</button>
+                  </div>
+                </form>
+                </details>
+              ) : (
+                <p className="text-petit">
+                  <b className="font-medium">{LIBELLES_CONFIANCE[c.niveau_risque]}</b> — {NIVEAUX.find((n) => n.cle === c.niveau_risque)?.aide}
+                  <span className="discret"> La confiance d&apos;un client revient à la relation client.</span>
+                </p>
+              )}
+            </section>
+
           </div>
 
           <aside className="pile">

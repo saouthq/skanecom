@@ -48,6 +48,30 @@ export function ObjectifMois({ o, slug, peutFixer }: { o: Objectif; slug: string
   const restants = o.jours_mois - o.jours_ecoules + 1;
   const max = Math.max(1, ...o.historique.map((h) => Math.max(h.livre, h.objectif ?? 0)));
 
+  // Pas d'objectif et le mois s'achève (cinq jours ou moins) : fixer celui-ci n'a plus de sens,
+  // on prépare le suivant, sur le rythme du mois qui finit (joué le 30 novembre : il proposait novembre).
+  if (o.objectif === null && restants <= 5) {
+    return (
+      <section id="objectif" className="carte ob-carte ob-vide" aria-labelledby="ob-titre">
+        <div className="carte-tete">
+          <div>
+            <h2 id="ob-titre" className="carte-titre-icone"><Icone nom="graphique" /> Objectif {duMois(suivant)}</h2>
+            <p>
+              {nom.charAt(0).toUpperCase() + nom.slice(1)} se termine : {TND(o.livre)} livrés depuis le 1<sup>er</sup>.{" "}
+              {o.objectif_suivant ? <>Objectif {duMois(suivant)} : {TND(o.objectif_suivant)}.</> : <>Préparez le mois qui vient.</>}
+            </p>
+          </div>
+        </div>
+        {peutFixer ? (
+          <Fixer slug={slug} mois={suivant} valeur={o.objectif_suivant ?? suggestion(o.projection)}
+                 libelle={o.objectif_suivant ? "Changer" : `Fixer l'objectif ${duMois(suivant)}`} ouvert={!o.objectif_suivant} propose={!o.objectif_suivant} />
+        ) : (
+          <p className="discret">La direction fixe l&apos;objectif du mois.</p>
+        )}
+      </section>
+    );
+  }
+
   if (o.objectif === null) {
     const propose = suggestion(o.mois_dernier);
     return (

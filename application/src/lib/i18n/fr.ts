@@ -186,6 +186,17 @@ export const fr = {
       prixDecroissant: "Prix décroissant",
       nom: "Nom (A → Z)",
     },
+    /** Au téléphone, le menu de tri est étroit. */
+    /** Les tranches d'une caractéristique chiffrée (la puissance, le poids). */
+    trancheMoins: (a: string) => `Jusqu'à ${a}`,
+    trancheEntre: (de: string, a: string) => `${de} à ${a}`,
+    tranchePlus: (de: string) => `${de} et plus`,
+    trisCourts: {
+      nouveautes: "Nouveautés",
+      prixCroissant: "Prix ↑",
+      prixDecroissant: "Prix ↓",
+      nom: "A → Z",
+    },
     aucuneValeur: "Aucune sélection — tout est affiché",
     videTitre: "Aucune pièce ne correspond.",
     videTexte: "Vos filtres ne laissent passer aucun modèle. Retirez-en un pour élargir la recherche.",
@@ -1026,6 +1037,8 @@ export const fr = {
       adressesTexte: "Celle par défaut est proposée à chaque commande. Dix adresses au plus.",
       aucuneAdresse: "Aucune adresse pour l'instant : celle de votre prochaine commande s'ajoutera ici, ou ajoutez-la maintenant.",
       ajouter: "Ajouter une adresse",
+      derniereAdresse: "L'adresse de votre dernière commande",
+      garderAdresse: "La garder dans mon carnet",
       modifier: "Modifier",
       supprimer: "Retirer",
       supprimerConfirmer: "Retirer cette adresse ?",

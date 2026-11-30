@@ -456,3 +456,7 @@ html[data-gabarit="technique"] .compte-carte { border-width: 2px; }
   .compte-avantages li > span:last-child { font-size: .875rem; }
   .compte-avantage-icone { inline-size: 2.125rem; block-size: 2.125rem; }
 }
+/* Carnet vide : l'adresse de la dernière commande, à garder d'un geste. */
+.espace-reprise { border-style: dashed; align-items: center; }
+.espace-reprise .legende { margin-block-end: .25rem; }
+@media (max-width: 599px) { .espace-reprise { flex-direction: column; align-items: stretch; } .espace-reprise .btn { inline-size: 100%; } }
