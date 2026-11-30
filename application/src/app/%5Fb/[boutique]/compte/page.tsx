@@ -30,6 +30,7 @@ export default async function PageCompte({ params }: { params: Promise<{ boutiqu
         <p className="legende">{t.compte.chapo(verification)}</p>
       </header>
       <Compte boutiqueId={cadre.boutique.id} verification={verification} sav={Boolean(cadre.sav)} pro={cadre.comptesPro} devis={cadre.devis} avis={cadre.avis} avisPhotos={cadre.avisPhotos} annulation={cadre.annulationClient} retractationJours={identiteLegale(cadre).retractationJours}
+        motDePasse={cadre.motDePasse} favoris={cadre.favoris}
         joindre={{ boutique: cadre.boutique.nom, whatsapp: cadre.whatsapp, telephone: contactDe(cadre).telephone?.href ?? null }} />
     </Gabarit>
   );

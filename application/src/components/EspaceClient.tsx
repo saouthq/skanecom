@@ -41,16 +41,19 @@ const erreurDe = (e: { message?: string; hint?: string } | null): Erreur =>
 /** Le profil de la personne connectée, relu sur demande. */
 export function useProfil(boutiqueId: string, actif: boolean) {
   const [profil, setProfil] = useState<Profil | null>(null);
+  const [erreur, setErreur] = useState(false);
   const [relire, setRelire] = useState(0);
   useEffect(() => {
     if (!actif) return;
     let vivant = true;
-    supabaseNavigateur().rpc("mon_profil", { p_boutique_id: boutiqueId }).then(({ data }) => {
-      if (vivant && data) setProfil(data as Profil);
+    supabaseNavigateur().rpc("mon_profil", { p_boutique_id: boutiqueId }).then(({ data, error }) => {
+      if (!vivant) return;
+      if (error || !data) setErreur(true);
+      else { setErreur(false); setProfil(data as Profil); }
     });
     return () => { vivant = false; };
   }, [boutiqueId, actif, relire]);
-  return { profil, setProfil, relire: () => setRelire((n) => n + 1) };
+  return { profil, setProfil, erreur, relire: () => { setErreur(false); setRelire((n) => n + 1); } };
 }
 
 /* --- Mes informations ------------------------------------------------------ */
@@ -79,9 +82,12 @@ export function MesInformations({ boutiqueId, profil, surProfil }: { boutiqueId:
   }
 
   return (
-    <section className="espace-panneau" aria-labelledby={`${id}-titre`}>
-      <h2 id={`${id}-titre`}>{e.infosTitre}</h2>
+    <div className="compte-rubrique">
+    <header className="compte-rubrique-tete">
+      <h2 id="rubrique-titre">{e.infosTitre}</h2>
       <p className="legende">{e.infosTexte}</p>
+    </header>
+    <section className="espace-panneau" aria-labelledby="rubrique-titre">
       <form className="espace-formulaire" onSubmit={enregistrer} noValidate>
         <div className="champ">
           <label htmlFor={`${id}-identifiant`}>{profil.connexion === "sms" ? e.identifiantSms : e.identifiantEmail}</label>
@@ -115,6 +121,7 @@ export function MesInformations({ boutiqueId, profil, surProfil }: { boutiqueId:
         </div>
       </form>
     </section>
+    </div>
   );
 }
 
@@ -212,17 +219,17 @@ export function MesAdresses({ boutiqueId, profil, surProfil }: { boutiqueId: str
   );
 
   return (
-    <section className="espace-panneau" aria-labelledby={`${id}-titre`}>
-      <div className="espace-tete">
+    <div className="compte-rubrique">
+      <header className="compte-rubrique-tete espace-tete">
         <div>
-          <h2 id={`${id}-titre`}>{e.adressesTitre}</h2>
+          <h2 id="rubrique-titre">{e.adressesTitre}</h2>
           <p className="legende">{e.adressesTexte}</p>
         </div>
         {ouverte === null && profil.adresses.length < 10 ? (
           <button type="button" className="btn btn-second" onClick={() => ouvrir(null)}>+ {e.ajouter}</button>
         ) : null}
-      </div>
-      {ouverte === "nouvelle" ? fiche : null}
+      </header>
+      {ouverte === "nouvelle" ? <div className="espace-panneau">{fiche}</div> : null}
       {profil.adresses.length === 0 && ouverte === null ? <p className="espace-vide">{e.aucuneAdresse}</p> : null}
       {erreur && ouverte === null ? <p className="tunnel-alerte" role="alert">{erreur.message}</p> : null}
       <ul className="espace-adresses" role="list">
@@ -254,6 +261,6 @@ export function MesAdresses({ boutiqueId, profil, surProfil }: { boutiqueId: str
           </li>
         ))}
       </ul>
-    </section>
+    </div>
   );
 }

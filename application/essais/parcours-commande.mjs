@@ -256,7 +256,7 @@ console.log("\n== 1. Maison Selma (gabarit éditorial), grand écran ==");
     for (const etat of [{ statut: "confirmee" }, { statut: "expediee", transporteur: "Aramex", numero_suivi: "TN47999002" }, { statut: "livree", statut_paiement: "paye" }]) {
       await rest(`commandes?id=eq.${commande.id}`, "PATCH", etat);
     }
-    await page.goto(S + "/compte", { waitUntil: "networkidle" });
+    await page.goto(S + "/compte#commandes", { waitUntil: "networkidle" });
     const bloc = page.locator(".compte-carte", { hasText: `SEL-${annee}-00991` }).locator(".avis-commande");
     await bloc.waitFor({ timeout: 8000 });
     await clic(page, bloc.getByRole("button", { name: "Donner mon avis" }));
@@ -412,9 +412,9 @@ console.log("\n== 2. Maison Selma, sur téléphone ==");
   });
 
   await etape("mes commandes, connectée par e-mail", async () => {
-    await page.goto(S + "/compte", { waitUntil: "networkidle" });
+    await page.goto(S + "/compte#commandes", { waitUntil: "networkidle" });
     await page.locator(".compte-carte").first().waitFor({ timeout: 8000 });
-    verifie((await page.locator(".compte-identite").innerText()).includes("Connecté avec leila.gharbi@exemple.tn"), "le compte, c'est l'adresse e-mail");
+    verifie((await page.locator(".compte-moi").innerText()).includes("leila.gharbi@exemple.tn"), "le compte, c'est l'adresse e-mail");
     await page.getByRole("button", { name: "Se déconnecter" }).tap();
     await page.locator(".compte-connexion").waitFor();
     verifie((await page.locator(".compte-connexion").innerText()).includes("par SMS ou par e-mail"), "on se reconnecte comme à la commande, par SMS ou par e-mail");
@@ -688,7 +688,7 @@ console.log("\n== 3. Quincaillerie du Sud (gabarit technique), grand écran ==")
 
   await etape("mes commandes : la commande, où la retirer ; puis un autre numéro", async () => {
     await clic(page, page.locator(".merci-actions").getByRole("link", { name: "Suivre mes commandes" }));
-    await page.waitForURL(/\/compte$/);
+    await page.waitForURL(/\/compte#commandes$/);
     await page.locator(".compte-carte").first().waitFor({ timeout: 8000 });
     const carte = await page.locator(".compte-carte").first().innerText();
     verifie(carte.includes(`QDS-${annee}-00001`) && carte.includes("À retirer : Route de Tunis, km 3, Sfax")
@@ -697,7 +697,7 @@ console.log("\n== 3. Quincaillerie du Sud (gabarit technique), grand écran ==")
     const joindre = page.locator(".compte-carte").first().locator(".compte-joindre a");
     verifie(decodeURIComponent((await joindre.getAttribute("href")) ?? "").includes(`ma commande QDS-${annee}-00001`),
       "pas encore partie : « Écrire à la boutique » pour la changer ou l'annuler, le numéro de commande déjà écrit");
-    verifie((await page.locator(".compte-identite").innerText()).includes("+216 98 765 432"), "connecté avec le numéro confirmé au tunnel");
+    verifie((await page.locator(".compte-moi").innerText()).includes("+216 98 765 432"), "connecté avec le numéro confirmé au tunnel");
     const etapeDuMoment = page.locator(".compte-carte").first().locator(".compte-frise [aria-current=step]");
     verifie((await etapeDuMoment.innerText()).trim() === "Reçue", "la frise de suivi marque « Reçue » (retrait : Reçue, Confirmée, Prête, Retirée)");
     await capture(page, "quincaillerie-mes-commandes");
@@ -727,7 +727,7 @@ console.log("\n== 3. Quincaillerie du Sud (gabarit technique), grand écran ==")
     verifie(await joindre.count() === 1 && decodeURIComponent((await joindre.getAttribute("href")) ?? "").includes(`ma commande QDS-${annee}-00001`),
       "suivie par numéro : « Écrire à la boutique » aussi, le numéro de commande déjà écrit");
     await capture(page, "quincaillerie-suivi-joindre");
-    await page.goto(Q + "/compte", { waitUntil: "networkidle" });
+    await page.goto(Q + "/compte#commandes", { waitUntil: "networkidle" });
   });
 
   await etape("retirée : un problème avec un article (service après-vente)", async () => {
@@ -785,7 +785,7 @@ console.log("\n== 3. Quincaillerie du Sud (gabarit technique), grand écran ==")
   });
 
   await etape("retirée : l'avis sur l'article reçu, relu, puis sur la fiche", async () => {
-    await page.goto(Q + "/compte", { waitUntil: "networkidle" });
+    await page.goto(Q + "/compte#commandes", { waitUntil: "networkidle" });
     const bloc = page.locator(".compte-carte").first().locator(".avis-commande");
     await bloc.waitFor({ timeout: 8000 });
     verifie((await bloc.innerText()).includes("Perceuse"), "sous la commande retirée : l'article reçu, à noter");
@@ -848,7 +848,7 @@ console.log("\n== 3. Quincaillerie du Sud (gabarit technique), grand écran ==")
   });
 
   await etape("compte professionnel : demandé, validé, prix pro jusqu'au devis", async () => {
-    await page.goto(Q + "/compte", { waitUntil: "networkidle" });
+    await page.goto(Q + "/compte#commandes", { waitUntil: "networkidle" });
     const espace = page.locator(".pro-espace");
     await espace.waitFor({ timeout: 8000 });
     verifie((await espace.innerText()).includes("Vous êtes un professionnel"), "« Mes commandes » invite à demander un compte pro");
@@ -927,7 +927,7 @@ console.log("\n== 3. Quincaillerie du Sud (gabarit technique), grand écran ==")
       body: JSON.stringify({ statut: "envoye", envoye_le: new Date().toISOString(), valide_jusqu_au: valide, frais_livraison_millimes: 0, note_boutique: "Prix atelier" }) });
     verifie(r.ok, `la boutique l'envoie (${r.status})`);
     // « Mes devis » : prêt, accepté au tunnel, à ses prix.
-    await page.goto(Q + "/compte", { waitUntil: "networkidle" });
+    await page.goto(Q + "/compte#commandes", { waitUntil: "networkidle" });
     const carte = page.locator(".devis-carte", { hasText: numero });
     await carte.waitFor({ timeout: 8000 });
     verifie((await carte.innerText()).includes("Prêt") && (await carte.innerText()).includes("35,000"), "« Mes devis » : prêt, 10 × 3,500 = 35,000 TND");
@@ -977,7 +977,7 @@ console.log("\n== Supprimer mon compte, au téléphone (Maymar) ==");
   const tel = await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "fr-FR" });
   const p = await tel.newPage();
   const connecte = async (lisible, numero) => {
-    await p.goto(M + "/compte", { waitUntil: "networkidle" });
+    await p.goto(M + "/compte#commandes", { waitUntil: "networkidle" });
     await clic(p, p.getByLabel("Téléphone"));
     await tape(p, lisible);
     await clic(p, p.getByRole("button", { name: "Recevoir le code" }));
@@ -985,20 +985,22 @@ console.log("\n== Supprimer mon compte, au téléphone (Maymar) ==");
     await tape(p, await codeRecu(numero));
     await p.locator(".compte-liste, .compte-vide").first().waitFor({ timeout: 10000 });
   };
+  // « Supprimer mon compte » est dans « Mes données » (le menu du compte), confirmé d'un second geste.
   const demande = async () => {
-    await clic(p, p.getByRole("button", { name: "Supprimer mon compte" }));
-    await p.locator(".compte-supprimer-ouvert").waitFor();
+    await clic(p, p.locator(".compte-nav a", { hasText: "Mes données" }));
+    await clic(p, p.getByRole("button", { name: "Supprimer mon compte…" }));
+    await p.locator(".compte-supprimer-confirmer").waitFor();
     await clic(p, p.getByRole("button", { name: "Oui, supprimer mon compte" }));
-    await p.waitForFunction(() => document.querySelector(".compte-supprimer-ouvert [role=alert]") || document.querySelector(".compte-vide[role=status]"), null, { timeout: 10000 });
+    await p.waitForFunction(() => document.querySelector(".compte-supprimer-cadre [role=alert]") || document.querySelector(".compte-vide[role=status]"), null, { timeout: 10000 });
   };
   await etape("une commande encore en cours : la suppression est refusée, et dite", async () => {
     await connecte("22 487 190", "22487190"); // sa commande est « reçue » (jeu de démo)
-    verifie((await p.locator(".compte-supprimer").innerText()).includes("Supprimer mon compte"), "« Supprimer mon compte » au pied de « Mes commandes », discret");
     await demande();
-    verifie((await p.locator(".compte-supprimer-ouvert [role=alert]").innerText()).includes("Une commande est encore en cours"), "refusée : la commande en cours est la raison dite");
+    verifie((await p.locator(".compte-supprimer-cadre").innerText()).includes("C'est définitif"), "« Supprimer mon compte » dans « Mes données », confirmé d'un second geste");
+    verifie((await p.locator(".compte-supprimer-cadre [role=alert]").innerText()).includes("Une commande est encore en cours"), "refusée : la commande en cours est la raison dite");
     await capture(p, "compte-supprimer-refus");
     await clic(p, p.getByRole("button", { name: "Garder mon compte" }));
-    await clic(p, p.getByRole("button", { name: "Se déconnecter" }));
+    await clic(p, p.locator(".compte-sortie"));
     await p.getByLabel("Téléphone").waitFor();
   });
   await etape("plus rien en cours : supprimé, le message sous les yeux", async () => {
@@ -1025,7 +1027,7 @@ console.log("\n== Supprimer mon compte, au téléphone (Maymar) ==");
     });
     await reglage(true);
     // (le compte de l'étape d'avant est supprimé : plus de session à fermer)
-    await p.goto(S + "/compte", { waitUntil: "networkidle" });
+    await p.goto(S + "/compte#commandes", { waitUntil: "networkidle" });
     await clic(p, p.getByLabel("Téléphone"));
     await tape(p, "20 555 123");
     await clic(p, p.getByRole("button", { name: "Recevoir le code" }));

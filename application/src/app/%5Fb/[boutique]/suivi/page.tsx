@@ -34,7 +34,7 @@ export default async function Suivi({ params }: { params: Promise<{ boutique: st
       <SuiviCommande exemple={exemple} joindre={{ boutique: cadre.boutique.nom, whatsapp: cadre.whatsapp, telephone: contactDe(cadre).telephone?.href ?? null }} />
       {avecComptes ? (
         <p className="legende suivi-compte">
-          <Link className="lien-souligne" href="/compte">{t.suivi.compte}</Link>
+          <Link className="lien-souligne" href="/compte#commandes">{t.suivi.compte}</Link>
         </p>
       ) : null}
     </Gabarit>

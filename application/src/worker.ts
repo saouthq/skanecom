@@ -1,5 +1,6 @@
 import entree from "vinext/server/fetch-handler";
 import { oublierJetonInterne, tirerJetonInterne } from "@/lib/console/interne";
+import { pagePanne } from "@/lib/maintenance";
 
 export * from "vinext/server/fetch-handler";
 
@@ -20,9 +21,31 @@ const application = entree as unknown as Gestionnaire;
 /** Le déclencheur du relevé du trafic (cloudflare.config.ts). */
 const CRON_TRAFIC = "17 * * * *";
 
+/** Une page que le navigateur affiche (pas un appel de données, pas la navigation interne en RSC). */
+function pageDemandee(r: Request): boolean {
+  if (r.method !== "GET") return false;
+  if (r.headers.has("rsc") || new URL(r.url).searchParams.has("_rsc")) return false;
+  return (r.headers.get("accept") ?? "").includes("text/html");
+}
+
 const worker = {
   ...(entree as object),
-  fetch: (requete: Request, env: unknown, ctx: Contexte) => application.fetch(requete, env, ctx),
+  // Une page qui casse au rendu : jamais le message technique brut (ni la pile, qui dit les chemins du serveur),
+  // mais la page « Un contretemps », qui réessaie seule.
+  async fetch(requete: Request, env: unknown, ctx: Contexte): Promise<Response> {
+    try {
+      const r = await application.fetch(requete, env, ctx);
+      if (r.status >= 500 && pageDemandee(requete) && !(r.headers.get("content-type") ?? "").includes("text/html")) {
+        console.error(`page en panne (${r.status}) : ${new URL(requete.url).pathname} ${(await r.text().catch(() => "")).slice(0, 200)}`);
+        return pagePanne();
+      }
+      return r;
+    } catch (e) {
+      if (!pageDemandee(requete)) throw e;
+      console.error(`page en panne : ${new URL(requete.url).pathname}`, e);
+      return pagePanne();
+    }
+  },
 
   async scheduled(controleur: { cron: string; scheduledTime: number }, env: unknown, ctx: Contexte) {
     const hote = process.env.NEXT_PUBLIC_CONSOLE_HOTE;

@@ -8,6 +8,7 @@ import { MesDevis } from "./MesDevis";
 import { AvisCommande } from "./DonnerAvis";
 import { Connexion } from "./Connexion";
 import { MesAdresses, MesInformations, useProfil } from "./EspaceClient";
+import { Accueil, ErreurChargement, MenuCompte, MesDonnees, RUBRIQUES, Securite, SqueletteCommandes, SqueletteCompte, SqueletteFormulaire, type Rubrique } from "./TableauCompte";
 import { Prix } from "./Prix";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
 import { lieu, telephoneLisible, type Magasin } from "@/lib/commande";
@@ -79,9 +80,13 @@ export type CommandeMienne = {
 
 const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
 
-export function Compte({ boutiqueId, verification, sav = false, pro = false, devis = false, avis = false, avisPhotos = false, joindre = null, annulation = false, retractationJours = 10 }: {
+export function Compte({ boutiqueId, verification, sav = false, pro = false, devis = false, avis = false, avisPhotos = false, joindre = null, annulation = false, retractationJours = 10, motDePasse = false, favoris = false }: {
   boutiqueId: string;
   verification: Verification;
+  /** Réglage compte.mot_de_passe : le client peut créer un mot de passe et s'en servir pour se connecter. */
+  motDePasse?: boolean;
+  /** Réglage catalogue.favoris : « Mes favoris » au menu du compte. */
+  favoris?: boolean;
   /** Joindre la boutique (son WhatsApp, son téléphone) : sous une commande pas encore partie, pour la changer ou l'annuler. */
   joindre?: { boutique: string; whatsapp: string | null; telephone: string | null } | null;
   sav?: boolean;
@@ -106,23 +111,43 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
   const [relectureAvis, setRelectureAvis] = useState(0);
   const [supprime, setSupprime] = useState(false);
   const [relectureCommandes, setRelectureCommandes] = useState(0);
-  // L'espace client : ses onglets (l'adresse de la page les garde : /compte#adresses), son profil.
-  type Onglet = "commandes" | "informations" | "adresses";
-  const [onglet, setOnglet] = useState<Onglet>("commandes");
-  const { profil, setProfil } = useProfil(boutiqueId, Boolean(session));
+  // Le tableau de bord : la rubrique se garde dans l'adresse (/compte#adresses) ;
+  // le retour du navigateur ramène à la précédente.
+  const [rubrique, setRubrique] = useState<Rubrique>("tableau");
+  const refPrincipal = useRef<HTMLDivElement>(null);
+  const deplace = useRef(false);
   useEffect(() => {
     const lire = () => {
-      const h = window.location.hash.slice(1);
-      setOnglet(h === "informations" || h === "adresses" ? h : "commandes");
+      const h = window.location.hash.slice(1) as Rubrique;
+      setRubrique(RUBRIQUES.includes(h) ? h : "tableau");
     };
     lire();
     window.addEventListener("hashchange", lire);
-    return () => window.removeEventListener("hashchange", lire);
+    window.addEventListener("popstate", lire);
+    return () => { window.removeEventListener("hashchange", lire); window.removeEventListener("popstate", lire); };
   }, []);
-  const choisir = (o: Onglet) => {
-    setOnglet(o);
-    history.replaceState(null, "", o === "commandes" ? window.location.pathname : `#${o}`);
+  const aller = (r: Rubrique) => {
+    if (r !== rubrique) history.pushState(null, "", r === "tableau" ? window.location.pathname : `#${r}`);
+    deplace.current = true;
+    setRubrique(r);
   };
+  // Une rubrique choisie : le focus passe au contenu (le clavier y continue, le lecteur d'écran l'annonce),
+  // et la page remonte jusqu'à lui s'il est hors de vue (au téléphone, sous le menu).
+  useEffect(() => {
+    if (!deplace.current) return;
+    deplace.current = false;
+    const el = refPrincipal.current;
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    // L'en-tête collant de la vitrine masque le haut de la page : on se cale dessous. Au téléphone,
+    // la rangée des rubriques reste en vue, au-dessus du contenu.
+    const collant = [...document.querySelectorAll<HTMLElement>("body header, body [data-collant]")]
+      .filter((h) => /sticky|fixed/.test(getComputedStyle(h).position) && h.getBoundingClientRect().top <= 1)
+      .reduce((bas, h) => Math.max(bas, h.getBoundingClientRect().bottom), 0);
+    const repere = window.matchMedia("(min-width: 900px)").matches ? el : el.parentElement?.querySelector<HTMLElement>(".compte-nav") ?? el;
+    const haut = repere.getBoundingClientRect().top - collant;
+    if (haut < 0 || haut > window.innerHeight * 0.5) window.scrollBy({ top: haut - 12, behavior: "smooth" });
+  }, [rubrique]);
 
   useEffect(() => {
     const { data } = supabaseNavigateur().auth.onAuthStateChange((_evenement, s) => setSession(sessionAcheteur(s?.user)));
@@ -147,6 +172,8 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
     };
   }, [session, boutiqueId]);
   const pret = Boolean(session) && rattache;
+  // Le profil se lit une fois la fiche rattachée : avant, le nom et les adresses manquaient.
+  const { profil, setProfil, erreur: erreurProfil, relire: relireProfil } = useProfil(boutiqueId, pret);
 
   // Les commandes.
   useEffect(() => {
@@ -195,8 +222,8 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
     };
   }, [pret, avis, boutiqueId, relectureAvis]);
 
-  async function deconnecter() {
-    await supabaseNavigateur().auth.signOut();
+  async function deconnecter(partout = false) {
+    await supabaseNavigateur().auth.signOut({ scope: partout ? "global" : "local" });
     setRattache(false);
     setCommandes(null);
   }
@@ -213,64 +240,48 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
   }
 
   if (session === undefined) {
-    return <div className="compte-attente" aria-busy="true">{t.commun.chargement}</div>;
+    return <SqueletteCompte />;
   }
 
   if (!session) {
-    return <Connexion titre={t.compte.connexionTitre} texte={t.compte.connexionTexte(verification)} verification={verification} />;
+    return <Connexion titre={t.compte.connexionTitre} texte={t.compte.connexionTexte(verification)} verification={verification} motDePasse={motDePasse} />;
   }
 
+  const identifiant = session.telephone ? telephoneLisible(session.telephone) : session.email ?? "";
+  const nomBoutique = joindre?.boutique ?? "La boutique";
+  const reessayerCommandes = () => { setRelectureCommandes((n) => n + 1); };
+  const charge = erreurProfil ? <ErreurChargement titre={t.compte.espace.erreurProfil} reessayer={relireProfil} /> : <SqueletteFormulaire />;
   return (
-    <div className="compte">
-      <div className="compte-identite">
-        <p>
-          <Coche taille={18} />{" "}
-          <span>
-            {profil?.client?.nom ? <b>{t.compte.espace.bonjour(profil.client.nom.split(/\s+/)[0])} · </b> : null}
-            {session.telephone ? t.compte.connecte(telephoneLisible(session.telephone)) : t.compte.connecteEmail(session.email ?? "")}
-          </span>
-        </p>
-        <button type="button" className="btn-lien legende" onClick={() => void deconnecter()}>{t.compte.deconnexion}</button>
-      </div>
+    <div className="compte compte-tableau">
+      <MenuCompte rubrique={rubrique} aller={aller} nom={profil?.client?.nom ?? null} identifiant={identifiant}
+        compteCommandes={commandes?.length ?? null} compteAdresses={profil?.adresses.length ?? null}
+        favoris={favoris} deconnecter={() => void deconnecter()} charge={profil !== null || erreurProfil} />
 
-      <div className="compte-onglets" role="tablist" aria-label={t.compte.espace.onglets}>
-        {([
-          ["commandes", t.compte.espace.commandes, commandes?.length ?? null],
-          ["informations", t.compte.espace.informations, null],
-          ["adresses", t.compte.espace.adresses, profil?.adresses.length ?? null],
-        ] as [Onglet, string, number | null][]).map(([cle, libelle, compte]) => (
-          <button key={cle} type="button" role="tab" id={`onglet-${cle}`} aria-controls={`panneau-${cle}`} aria-selected={onglet === cle}
-            tabIndex={onglet === cle ? 0 : -1} onClick={() => choisir(cle)}
-            onKeyDown={(e) => {
-              const ordre: Onglet[] = ["commandes", "informations", "adresses"];
-              const i = ordre.indexOf(cle);
-              const suivant = e.key === "ArrowRight" ? ordre[(i + 1) % 3] : e.key === "ArrowLeft" ? ordre[(i + 2) % 3] : null;
-              if (suivant) { e.preventDefault(); choisir(suivant); document.getElementById(`onglet-${suivant}`)?.focus(); }
-            }}>
-            {libelle}{compte ? <span className="compte-onglet-compte">{compte}</span> : null}
-          </button>
-        ))}
-      </div>
-
-      {onglet === "informations" ? (
-        <div role="tabpanel" id="panneau-informations" aria-labelledby="onglet-informations">
-          {profil ? <MesInformations boutiqueId={boutiqueId} profil={profil} surProfil={setProfil} />
-            : <div className="compte-attente" aria-busy="true">{t.commun.chargement}</div>}
-        </div>
-      ) : onglet === "adresses" ? (
-        <div role="tabpanel" id="panneau-adresses" aria-labelledby="onglet-adresses">
-          {profil ? <MesAdresses boutiqueId={boutiqueId} profil={profil} surProfil={setProfil} />
-            : <div className="compte-attente" aria-busy="true">{t.commun.chargement}</div>}
-        </div>
+      <div className="compte-principal" ref={refPrincipal} tabIndex={-1} aria-labelledby="rubrique-titre">
+      {rubrique === "tableau" ? (
+        <Accueil profil={profil} commandes={commandes} erreur={erreurListe} reessayer={reessayerCommandes} aller={aller} motDePasse={motDePasse} />
+      ) : rubrique === "informations" ? (
+        profil ? <MesInformations boutiqueId={boutiqueId} profil={profil} surProfil={setProfil} /> : charge
+      ) : rubrique === "adresses" ? (
+        profil ? <MesAdresses boutiqueId={boutiqueId} profil={profil} surProfil={setProfil} /> : charge
+      ) : rubrique === "securite" ? (
+        <Securite profil={profil} motDePasse={motDePasse} deconnecter={(partout) => void deconnecter(partout)} />
+      ) : rubrique === "donnees" ? (
+        <MesDonnees profil={profil} commandes={commandes} boutique={nomBoutique} aller={aller}
+          suppression={<SupprimerCompte boutiqueId={boutiqueId} boutique={nomBoutique} surSuppression={() => setSupprime(true)} />} />
       ) : (
-      <div role="tabpanel" id="panneau-commandes" aria-labelledby="onglet-commandes">
+      <div className="compte-rubrique">
+      <header className="compte-rubrique-tete">
+        <h2 id="rubrique-titre">{t.compte.espace.commandes}</h2>
+        <p className="legende">{t.compte.espace.commandesTexte}</p>
+      </header>
       {pro ? <EspacePro boutiqueId={boutiqueId} /> : null}
       {devis ? <MesDevis boutiqueId={boutiqueId} /> : null}
 
       {erreurListe ? (
-        <p className="tunnel-alerte" role="alert">{t.compte.erreur}</p>
+        <ErreurChargement titre={t.compte.erreur} reessayer={reessayerCommandes} />
       ) : commandes === null ? (
-        <div className="compte-attente" aria-busy="true">{t.compte.chargement}</div>
+        <SqueletteCommandes />
       ) : commandes.length === 0 ? (
         <div className="listing-vide compte-vide">
           <h2>{t.compte.aucune}</h2>
@@ -322,7 +333,7 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
       )}
       </div>
       )}
-      <SupprimerCompte boutiqueId={boutiqueId} boutique={joindre?.boutique ?? "La boutique"} surSuppression={() => setSupprime(true)} />
+      </div>
     </div>
   );
 }
@@ -348,24 +359,26 @@ function SupprimerCompte({ boutiqueId, boutique, surSuppression }: { boutiqueId:
     await supabaseNavigateur().auth.signOut({ scope: "local" }).catch(() => {});
     surSuppression();
   }
-  if (!ouvert) {
-    return (
-      <div className="compte-supprimer">
-        <button type="button" className="btn-lien legende" onClick={() => setOuvert(true)}>{t.compte.supprimer.ouvrir}</button>
-      </div>
-    );
-  }
   return (
-    <section className="compte-supprimer compte-supprimer-ouvert" aria-labelledby="compte-supprimer-titre">
-      <h2 id="compte-supprimer-titre">{t.compte.supprimer.ouvrir}</h2>
-      <p>{t.compte.supprimer.texte(boutique)}</p>
+    <section className="espace-panneau compte-supprimer-cadre" aria-labelledby="compte-supprimer-titre">
+      <h3 id="compte-supprimer-titre">{t.compte.supprimer.ouvrir}</h3>
+      <p className="legende">{t.compte.supprimer.texte(boutique)}</p>
       {refus ? <p className="tunnel-alerte" role="alert">{refus}</p> : null}
-      <div className="compte-supprimer-actions">
-        <button type="button" className="btn btn-second compte-supprimer-oui" disabled={envoi} aria-busy={envoi || undefined} onClick={() => void supprimer()}>
-          {envoi ? t.compte.supprimer.enCours : t.compte.supprimer.confirmer}
-        </button>
-        <button type="button" className="btn btn-second" disabled={envoi} onClick={() => { setOuvert(false); setRefus(null); }}>{t.compte.supprimer.annuler}</button>
-      </div>
+      {ouvert ? (
+        <div className="compte-supprimer-confirmer" role="group" aria-labelledby="compte-supprimer-question">
+          <p id="compte-supprimer-question"><b>{t.compte.supprimer.question}</b></p>
+          <div className="compte-supprimer-actions">
+            <button type="button" className="btn btn-second compte-supprimer-oui" autoFocus disabled={envoi} aria-busy={envoi || undefined} onClick={() => void supprimer()}>
+              {envoi ? t.compte.supprimer.enCours : t.compte.supprimer.confirmer}
+            </button>
+            <button type="button" className="btn btn-second" disabled={envoi} onClick={() => { setOuvert(false); setRefus(null); }}>{t.compte.supprimer.annuler}</button>
+          </div>
+        </div>
+      ) : (
+        <div className="espace-actions">
+          <button type="button" className="btn btn-second compte-supprimer-oui" onClick={() => setOuvert(true)}>{t.compte.supprimer.ouvrir}…</button>
+        </div>
+      )}
     </section>
   );
 }

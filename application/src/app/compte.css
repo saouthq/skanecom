@@ -193,3 +193,234 @@ html[data-gabarit="technique"] .compte-carte { border-width: 2px; }
 .compte-annuler-ouvert { display: grid; gap: .625rem; padding: .875rem 1rem; border-radius: var(--theme-radius-doux);
   border: 1px solid color-mix(in srgb, var(--theme-erreur) 30%, var(--theme-filet)); background: color-mix(in srgb, var(--theme-erreur) 4%, var(--theme-surface)); }
 .compte-annuler-ouvert p { margin: 0; font-size: .9375rem; line-height: 1.5; }
+
+/* ============================================================================
+   LE TABLEAU DE BORD (TableauCompte.tsx) — le menu des rubriques à gauche,
+   la rubrique à droite ; au téléphone, le menu passe en tête : l'identité,
+   puis une rangée de rubriques qui défile.
+   ========================================================================== */
+
+.compte-page > .compte-tableau { max-inline-size: none; }
+.compte-page:has(.compte-tableau) .compte-tete { margin-block-end: clamp(1rem, 2.5vw, 1.75rem); }
+.compte-page:has(.compte-tableau) .compte-tete p { display: none; }
+.compte-page:has(.compte-tableau) .compte-tete h1 { font-size: clamp(1.875rem, 3.6vw, 2.75rem); }
+
+.compte-tableau { display: grid; gap: 1.25rem; align-items: start; }
+@media (min-width: 900px) {
+  .compte-tableau { grid-template-columns: 16.5rem minmax(0, 1fr); gap: clamp(1.5rem, 3vw, 2.5rem); }
+}
+
+/* Le menu */
+.compte-menu {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "moi sortie" "nav nav"; gap: .75rem;
+  align-items: center;
+}
+.compte-moi { grid-area: moi; display: flex; align-items: center; gap: .75rem; min-inline-size: 0; }
+.compte-avatar {
+  flex: none; display: grid; place-items: center; inline-size: 2.75rem; block-size: 2.75rem; border-radius: 999px;
+  background: var(--theme-accent); color: var(--color-sur-accent, var(--theme-surface)); font-weight: 700; letter-spacing: .02em;
+}
+.compte-moi-texte { display: grid; min-inline-size: 0; line-height: 1.3; }
+.compte-moi-texte b, .compte-moi-texte .legende { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compte-moi-texte .legende { color: var(--theme-encre-doux); font-size: .8125rem; }
+.compte-sortie {
+  grid-area: sortie; display: inline-flex; align-items: center; gap: .375rem; min-block-size: 2.75rem; padding: 0 .25rem;
+  background: none; border: 0; color: var(--theme-encre-doux); font: inherit; font-size: .875rem; cursor: pointer;
+}
+.compte-sortie:hover { color: var(--theme-encre); }
+.compte-sortie:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.compte-sortie:focus-visible { outline: 2px solid var(--theme-accent); outline-offset: 2px; border-radius: var(--theme-radius-doux); }
+
+.compte-nav { grid-area: nav; min-inline-size: 0; }
+.compte-nav ul {
+  display: flex; gap: .375rem; margin: 0 calc(var(--theme-marge, 1rem) * -1); padding: 0 var(--theme-marge, 1rem) .25rem;
+  list-style: none; overflow-x: auto; scrollbar-width: none; scroll-padding-inline: var(--theme-marge, 1rem);
+}
+.compte-nav ul::-webkit-scrollbar { display: none; }
+.compte-nav a {
+  display: inline-flex; align-items: center; gap: .5rem; min-block-size: 2.75rem; padding: 0 .875rem; white-space: nowrap;
+  border: 1px solid var(--theme-filet); border-radius: 999px; background: var(--theme-surface);
+  color: var(--theme-encre); font-size: .9375rem; font-weight: 600; text-decoration: none;
+}
+.compte-nav a svg { flex: none; color: var(--theme-encre-doux); }
+.compte-nav a:hover { border-color: var(--theme-encre); }
+.compte-nav a[aria-current="page"] { background: var(--theme-encre); border-color: var(--theme-encre); color: var(--theme-fond); }
+.compte-nav a[aria-current="page"] svg { color: currentColor; }
+.compte-nav a:focus-visible { outline: 2px solid var(--theme-accent); outline-offset: 2px; }
+.compte-nav-compte {
+  min-inline-size: 1.375rem; padding: .0625rem .4375rem; border-radius: 999px; background: var(--theme-surface-2);
+  color: var(--theme-encre); font-size: .75rem; font-variant-numeric: tabular-nums; text-align: center;
+}
+.compte-nav a[aria-current="page"] .compte-nav-compte { background: color-mix(in srgb, var(--theme-fond) 22%, transparent); color: inherit; }
+
+@media (min-width: 900px) {
+  .compte-menu {
+    position: sticky; inset-block-start: 1.5rem; grid-template-columns: minmax(0, 1fr); grid-template-areas: "moi" "nav" "sortie";
+    gap: 0; padding: .5rem; background: var(--theme-surface); border: 1px solid var(--theme-filet);
+    border-radius: var(--theme-radius-carte, var(--theme-radius-doux));
+  }
+  .compte-moi { padding: .75rem .75rem 1rem; border-block-end: 1px solid var(--theme-filet); margin-block-end: .5rem; }
+  .compte-nav ul { flex-direction: column; gap: .125rem; margin: 0; padding: 0; overflow: visible; }
+  .compte-nav a {
+    display: flex; inline-size: 100%; padding: 0 .75rem; border: 0; border-radius: var(--theme-radius-doux);
+    background: none; font-weight: 500; position: relative;
+  }
+  .compte-nav a:hover { background: var(--theme-surface-2); }
+  .compte-nav a[aria-current="page"] { background: var(--theme-surface-2); color: var(--theme-encre); font-weight: 700; }
+  .compte-nav a[aria-current="page"]::before {
+    content: ""; position: absolute; inset-block: .5rem; inset-inline-start: 0; inline-size: 3px; border-radius: 3px; background: var(--theme-accent);
+  }
+  .compte-nav a[aria-current="page"] svg { color: var(--theme-encre); }
+  .compte-nav a[aria-current="page"] .compte-nav-compte { background: var(--theme-fond); }
+  .compte-nav a:focus-visible { outline-offset: -2px; }
+  .compte-nav-compte { margin-inline-start: auto; }
+  .compte-nav-externe { margin-block-start: .375rem; padding-block-start: .375rem; border-block-start: 1px solid var(--theme-filet); }
+  .compte-sortie { justify-content: flex-start; padding: 0 .75rem; margin-block-start: .375rem; border-block-start: 1px solid var(--theme-filet); border-radius: 0; }
+}
+
+/* La rubrique */
+.compte-principal { display: grid; gap: 1rem; min-inline-size: 0; }
+.compte-principal:focus { outline: none; }
+.compte-rubrique, .compte-accueil { display: grid; gap: 1rem; }
+.compte-rubrique-tete { display: grid; gap: .25rem; }
+.compte-rubrique-tete h2 { margin: 0; font-size: clamp(1.375rem, 2.4vw, 1.75rem); line-height: 1.15; }
+.compte-rubrique-tete .legende { margin: 0; color: var(--theme-encre-doux); max-inline-size: 78ch; }
+.compte-rubrique-tete.espace-tete { display: flex; }
+.espace-panneau h3 { margin: 0; font-size: 1.125rem; }
+
+/* Le tableau de bord : trois chiffres */
+.compte-chiffres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .625rem; margin: 0; padding: 0; list-style: none; }
+.compte-chiffres a {
+  display: grid; gap: .125rem; block-size: 100%; padding: clamp(.75rem, 2vw, 1.125rem) clamp(.75rem, 2vw, 1.25rem);
+  background: var(--theme-surface); border: 1px solid var(--theme-filet); border-radius: var(--theme-radius-carte, var(--theme-radius-doux));
+  color: var(--theme-encre); text-decoration: none;
+}
+.compte-chiffres a:hover { border-color: var(--theme-encre); }
+.compte-chiffres a:focus-visible { outline: 2px solid var(--theme-accent); outline-offset: 2px; }
+.compte-chiffres a[data-vif] { box-shadow: inset 0 3px 0 var(--theme-accent); }
+.compte-chiffre { font-size: clamp(1.625rem, 3.4vw, 2.25rem); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.compte-chiffre-nom { font-size: .875rem; font-weight: 600; color: var(--theme-encre-doux); }
+.compte-chiffre-nom .legende { font-weight: 400; }
+@media (max-width: 420px) { .compte-chiffre-nom .legende { display: none; } }
+
+/* Les blocs */
+.compte-bloc {
+  display: grid; gap: .75rem; align-content: start; padding: clamp(1rem, 2.5vw, 1.375rem);
+  background: var(--theme-surface); border: 1px solid var(--theme-filet); border-radius: var(--theme-radius-carte, var(--theme-radius-doux));
+}
+.compte-bloc-tete { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem 1rem; }
+.compte-bloc-tete h3 { margin: 0; font-size: 1.0625rem; }
+.compte-bloc-lien {
+  display: inline-flex; align-items: center; gap: .375rem; min-block-size: 2.75rem; margin-block: -.75rem;
+  color: var(--theme-encre); font-size: .9375rem; font-weight: 600; text-decoration: underline; text-underline-offset: 4px;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+}
+.espace-actions .compte-bloc-lien { margin-block: 0; }
+.compte-bloc-lien:hover { text-decoration-color: currentColor; }
+.compte-bloc-lien:focus-visible { outline: 2px solid var(--theme-accent); outline-offset: 2px; }
+.compte-bloc .compte-carte { box-shadow: none; background: var(--theme-fond); }
+.compte-carte-lien { display: grid; gap: .75rem; color: inherit; text-decoration: none; }
+.compte-carte-lien:hover { border-color: var(--theme-encre); }
+.compte-carte-lien:focus-visible { outline: 2px solid var(--theme-accent); outline-offset: 2px; }
+.compte-bloc-vide { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; }
+.compte-bloc-vide p { margin: 0; color: var(--theme-encre-doux); }
+.compte-accueil-grille { display: grid; gap: 1rem; }
+@media (min-width: 640px) { .compte-accueil-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1180px) { .compte-accueil-grille { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.compte-bloc-adresse { display: grid; gap: .125rem; font-style: normal; font-size: .9375rem; line-height: 1.45; }
+.compte-bloc-infos { display: grid; gap: .625rem; margin: 0; font-size: .9375rem; }
+.compte-bloc-infos div { display: grid; gap: .0625rem; }
+.compte-bloc-infos dt { color: var(--theme-encre-doux); font-size: .8125rem; }
+.compte-bloc-infos dd { margin: 0; overflow-wrap: anywhere; }
+.compte-bloc-etat { display: flex; align-items: flex-start; gap: .5rem; margin: 0; font-size: .9375rem; }
+.compte-bloc-etat svg { flex: none; margin-block-start: .125rem; color: var(--theme-succes); }
+.compte-bloc .legende, .espace-panneau .legende { color: var(--theme-encre-doux); }
+
+/* Le mot de passe : le champ et « Afficher » */
+.compte-mdp { position: relative; display: flex; }
+.compte-mdp input { flex: 1; min-inline-size: 0; padding-inline-end: 5.5rem; }
+.compte-mdp-voir {
+  position: absolute; inset-block: 0; inset-inline-end: 0; min-inline-size: 5rem; padding: 0 .875rem;
+  background: none; border: 0; color: var(--theme-encre); font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.compte-mdp-voir:focus-visible { outline: 2px solid var(--theme-accent); outline-offset: -4px; }
+.compte-connexion-mdp { display: grid; gap: .875rem; }
+.compte-connexion-autre { margin: 0; padding-block-start: .75rem; border-block-start: 1px solid var(--theme-filet); font-size: .9375rem; }
+.compte-connexion-autre .btn-lien { min-block-size: 2.75rem; }
+
+/* Mes données : supprimer, en dernier, dans son propre cadre */
+.compte-rubrique > .compte-supprimer { margin-block-start: 0; }
+.compte-supprimer-cadre { border-color: color-mix(in srgb, var(--theme-erreur) 30%, var(--theme-filet)); }
+.compte-supprimer-confirmer { display: grid; gap: .625rem; padding: .875rem 1rem; border-radius: var(--theme-radius-doux); background: color-mix(in srgb, var(--theme-erreur) 7%, var(--theme-surface)); }
+.compte-supprimer-confirmer p { margin: 0; }
+.compte-principal .espace-actions .btn-lien { min-block-size: 2.75rem; }
+.compte-bloc-etat + .compte-bloc-etat { margin-block-start: -.375rem; }
+
+/* --- Pendant le chargement (squelettes), et s'il échoue ---------------------- */
+.compte-tableau.squelette { pointer-events: none; }
+.sq-menu .compte-moi-texte { gap: .375rem; }
+.sq-nav { display: flex; gap: .5rem; overflow: hidden; }
+.sq-nav .sq { block-size: 2.5rem !important; border-radius: 999px; }
+@media (min-width: 900px) {
+  .sq-nav { flex-direction: column; gap: 1.125rem; padding: .75rem; }
+  .sq-nav .sq { block-size: 1rem !important; border-radius: var(--theme-radius-doux); }
+}
+.sq-chiffre { gap: .5rem; padding: 1rem; }
+.sq-carte { display: grid; gap: 1rem; }
+.squelette > .sq-carte + .sq-carte { margin-block-start: .875rem; }
+.sq-ligne { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.sq-ligne.sq-gauche { justify-content: flex-start; }
+.sq-pile { display: grid; gap: .5rem; min-inline-size: 0; }
+.espace-panneau.squelette { gap: .875rem; }
+
+.compte-erreur {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .75rem 1rem;
+  padding: 1rem 1.125rem; border: 1px solid color-mix(in srgb, var(--theme-erreur) 28%, var(--theme-filet));
+  border-radius: var(--theme-radius-carte, var(--theme-radius-doux)); background: color-mix(in srgb, var(--theme-erreur) 5%, var(--theme-surface));
+}
+.compte-erreur-icone {
+  display: grid; place-items: center; inline-size: 2.75rem; block-size: 2.75rem; border-radius: 999px;
+  background: color-mix(in srgb, var(--theme-erreur) 12%, var(--theme-surface)); color: var(--theme-erreur);
+}
+.compte-erreur-texte p { margin: 0; }
+.compte-erreur-texte .legende { color: var(--theme-encre-doux); font-size: .875rem; }
+.compte-erreur .btn { grid-column: 1 / -1; justify-self: start; }
+@media (min-width: 640px) {
+  .compte-erreur { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .compte-erreur .btn { grid-column: auto; }
+}
+
+/* --- Au téléphone : plus serré ---------------------------------------------- */
+@media (max-width: 899px) {
+  .compte-page:has(.compte-tableau) { padding-block-start: 1rem; }
+  .compte-page:has(.compte-tableau) .compte-tete { margin-block-end: .875rem; }
+  .compte-page:has(.compte-tableau) .compte-tete h1 { font-size: 1.5rem; }
+  .compte-tableau { gap: 1rem; }
+  .compte-menu { gap: .625rem; }
+  .compte-avatar { inline-size: 2.375rem; block-size: 2.375rem; font-size: .875rem; }
+  .compte-moi-texte b { font-size: .9375rem; }
+  .compte-moi-texte .legende { font-size: .75rem; }
+  .compte-sortie { font-size: .8125rem; gap: .25rem; }
+  .compte-sortie svg { inline-size: 16px; block-size: 16px; }
+  .compte-nav ul { gap: .375rem; }
+  .compte-nav a { min-block-size: 2.5rem; padding: 0 .75rem; gap: .375rem; font-size: .8125rem; }
+  .compte-nav a svg { inline-size: 16px; block-size: 16px; }
+  .compte-nav-compte { min-inline-size: 1.125rem; padding: 0 .3125rem; font-size: .6875rem; }
+  .compte-principal, .compte-rubrique, .compte-accueil { gap: .75rem; }
+  .compte-rubrique-tete h2 { font-size: 1.25rem; }
+  .compte-rubrique-tete .legende { font-size: .8125rem; }
+  .compte-chiffres { gap: .5rem; }
+  .compte-chiffres a { padding: .625rem .75rem; }
+  .compte-chiffre { font-size: 1.375rem; }
+  .compte-chiffre-nom { font-size: .75rem; }
+  .compte-bloc { padding: .875rem; gap: .625rem; }
+  .compte-bloc-tete h3, .espace-panneau h3 { font-size: 1rem; }
+  .compte-bloc-lien { font-size: .8125rem; }
+  .compte-bloc-adresse, .compte-bloc-infos, .compte-bloc-etat { font-size: .875rem; }
+  .compte-bloc .compte-carte { padding: .75rem; }
+  .compte-bloc .compte-frise { display: none; }
+  .espace-panneau { padding: .875rem; gap: .75rem; }
+  .compte-carte { padding: .875rem; }
+}
+.compte-avatar.sq { background: linear-gradient(90deg, var(--theme-surface-2) 25%, color-mix(in srgb, var(--theme-surface-2) 35%, var(--theme-surface)) 50%, var(--theme-surface-2) 75%); background-size: 300% 100%; }

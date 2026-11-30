@@ -52,3 +52,10 @@ update plateforme.boutiques
    set demonstration = true
  where slug in ('quincaillerie-demo', 'maison-selma', 'yasmine-beaute', 'dar-alia', 'atelier-ocre', 'dewalt-tunisie')
    and not demonstration;
+
+-- La démo DEWALT montre aussi la connexion par mot de passe (réglage
+-- compte.mot_de_passe, coupé par défaut) : son jeu de démo est déjà posé
+-- sur l'aperçu, le réglage s'y ajoute ici.
+insert into public.reglages (boutique_id, cle, valeur)
+select id, 'compte.mot_de_passe', 'true'::jsonb from plateforme.boutiques where slug = 'dewalt-tunisie'
+on conflict (boutique_id, cle) do nothing;

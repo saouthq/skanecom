@@ -325,13 +325,94 @@ export function Identification({
   );
 }
 
-export function Connexion({ titre, texte, verification }: { titre: string; texte: string; verification: Verification }) {
+export function Connexion({ titre, texte, verification, motDePasse = false }: {
+  titre: string;
+  texte: string;
+  verification: Verification;
+  /** Réglage compte.mot_de_passe : « Se connecter avec un mot de passe » en plus du code. */
+  motDePasse?: boolean;
+}) {
   const id = useId();
+  // Le dernier choix de l'acheteur est gardé sur cet appareil (rien de personnel).
+  // (Mon compte ne rend la connexion qu'une fois la session lue, dans le navigateur : rien à hydrater.)
+  const [mode, setMode] = useState<"code" | "mdp">(() => {
+    if (!motDePasse || typeof window === "undefined") return "code";
+    try { return localStorage.getItem("connexion.mode") === "mdp" ? "mdp" : "code"; } catch { return "code"; }
+  });
+  const choisir = (m: "code" | "mdp") => {
+    setMode(m);
+    try { localStorage.setItem("connexion.mode", m); } catch { /* stockage fermé */ }
+  };
+  const parMdp = motDePasse && mode === "mdp";
   return (
     <section className="compte-connexion" aria-labelledby={`${id}-titre`}>
       <h2 id={`${id}-titre`}>{titre}</h2>
-      <p className="legende">{texte}</p>
-      <Identification verification={verification} />
+      <p className="legende">{parMdp ? t.compte.espace.avecMotDePasse + "." : texte}</p>
+      {parMdp ? <ConnexionMotDePasse verification={verification} surCode={() => choisir("code")} /> : <Identification verification={verification} />}
+      {motDePasse && !parMdp ? (
+        <p className="compte-connexion-autre">
+          <button type="button" className="btn-lien" onClick={() => choisir("mdp")}>{t.compte.espace.avecMotDePasse}</button>
+        </p>
+      ) : null}
     </section>
+  );
+}
+
+/* --- Se connecter avec un mot de passe ------------------------------------------------ */
+
+export function ConnexionMotDePasse({ verification, surCode }: { verification: Verification; surCode: () => void }) {
+  const e = t.compte.espace;
+  const id = useId();
+  const [identifiant, setIdentifiant] = useState("");
+  const [mdp, setMdp] = useState("");
+  const [voir, setVoir] = useState(false);
+  const [envoi, setEnvoi] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+  async function connecter(ev: React.FormEvent) {
+    ev.preventDefault();
+    const v = identifiant.trim();
+    const huit = v.includes("@") ? null : chiffresTelephone(v);
+    if (!v.includes("@") && !huit) { setErreur(e.identifiantIllisible); document.getElementById(`${id}-id`)?.focus(); return; }
+    setEnvoi(true);
+    setErreur(null);
+    const { error } = await supabaseNavigateur().auth.signInWithPassword(
+      huit ? { phone: `+216${huit}`, password: mdp } : { email: v.toLowerCase(), password: mdp },
+    );
+    setEnvoi(false);
+    if (error) {
+      setErreur(e.mdpIncorrect);
+      document.getElementById(`${id}-mdp`)?.focus();
+    }
+    // Réussie : la page l'apprend par onAuthStateChange.
+  }
+  return (
+    <form className="identification compte-connexion-mdp" onSubmit={connecter} noValidate>
+      <div className="champ">
+        <label htmlFor={`${id}-id`}>{e.identifiantMdp(verification)}</label>
+        <input id={`${id}-id`} autoFocus type={verification === "sms" ? "tel" : verification === "email" ? "email" : "text"}
+          inputMode={verification === "sms" ? "tel" : verification === "email" ? "email" : undefined}
+          autoComplete="username" autoCapitalize="none" spellCheck={false} value={identifiant}
+          placeholder={verification === "sms" ? "20 123 456" : t.connexion.emailExemple}
+          onChange={(ev) => setIdentifiant(ev.target.value.slice(0, 254))} />
+      </div>
+      <div className="champ">
+        <label htmlFor={`${id}-mdp`}>{e.motDePasse}</label>
+        <div className="compte-mdp">
+          <input id={`${id}-mdp`} type={voir ? "text" : "password"} autoComplete="current-password" value={mdp}
+            aria-invalid={erreur ? true : undefined} aria-describedby={`${id}-erreur`}
+            onChange={(ev) => setMdp(ev.target.value)} />
+          <button type="button" className="compte-mdp-voir" aria-pressed={voir} onClick={() => setVoir((x) => !x)}>
+            {voir ? e.mdpMasquer : e.mdpAfficher}
+          </button>
+        </div>
+      </div>
+      <p id={`${id}-erreur`} className="champ-erreur" role={erreur ? "alert" : undefined}>{erreur}</p>
+      <div className="espace-actions">
+        <button type="submit" className="btn btn-primaire" disabled={envoi} aria-busy={envoi || undefined}>
+          {envoi ? e.connexionEnCours : e.seConnecter}
+        </button>
+        <button type="button" className="btn-lien legende" onClick={surCode}>{e.mdpOublie}</button>
+      </div>
+    </form>
   );
 }

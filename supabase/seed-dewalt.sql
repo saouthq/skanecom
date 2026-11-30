@@ -31,6 +31,7 @@ begin
     (b, 'livraison.frais_fixes_millimes',    '8000'),
     (b, 'livraison.seuil_gratuite_millimes', '500000'),
     (b, 'catalogue.favoris',                 'true'),
+    (b, 'compte.mot_de_passe',               'true'),
     (b, 'catalogue.ajout_carte',             'true'),
     (b, 'vitrine.partage',                   'true'),
     (b, 'vitrine.whatsapp_flottant',         'true'),

@@ -55,7 +55,7 @@ export default async function GarantieEtSav({ params }: { params: Promise<{ bout
               </li>
             ))}
           </ol>
-          <Link href="/compte" className="btn btn-primaire">{t.sav.faireDemande}</Link>
+          <Link href="/compte#commandes" className="btn btn-primaire">{t.sav.faireDemande}</Link>
         </section>
 
         <section className="sav-preparer" aria-labelledby="sav-preparer-titre">

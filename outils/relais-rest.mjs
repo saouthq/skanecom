@@ -242,7 +242,7 @@ http
     // essais depuis un navigateur en local.
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.setHeader("Access-Control-Allow-Headers", "*");
-    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
     if (req.method === "OPTIONS") return res.writeHead(204).end();
     if (req.url.startsWith("/fichiers/") && (req.method === "PUT" || req.method === "DELETE")) return deposeFichier(req, res);
     if (req.url.startsWith("/fichiers/")) return sertFichier(req.url, res);

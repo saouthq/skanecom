@@ -102,7 +102,7 @@
 /* --- Le bouton WhatsApp, sur toutes les pages -------------------------------- */
 .whatsapp-flottant {
   position: fixed; z-index: 44; inset-block-end: calc(1.25rem + env(safe-area-inset-bottom)); inset-inline-end: 1.25rem;
-  display: inline-flex; align-items: center; gap: .625rem; block-size: 3.5rem; min-inline-size: 3.5rem; padding-inline: 14px;
+  display: inline-flex; align-items: center; justify-content: center; block-size: 3.5rem; min-inline-size: 3.5rem; padding-inline: 14px;
   border-radius: 999px; background: #25D366; color: #fff; text-decoration: none;
   box-shadow: 0 10px 28px -8px rgb(0 0 0 / .32), 0 2px 6px rgb(0 0 0 / .12);
   animation: whatsapp-arrive .6s var(--theme-courbe) 1.2s backwards;
@@ -111,13 +111,14 @@
 .whatsapp-flottant:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 16px 34px -10px rgb(0 0 0 / .38), 0 2px 6px rgb(0 0 0 / .12); }
 .whatsapp-flottant:focus-visible { outline: 2px solid var(--theme-encre); outline-offset: 3px; }
 .whatsapp-flottant svg { flex: none; }
-/* Le libellé paraît au survol, sur grand écran seulement. */
+/* Le libellé paraît au survol, sur grand écran seulement. Replié, il ne prend
+   aucune place (ni écart) : le rond reste un rond, le logo en son centre. */
 .whatsapp-flottant-bulle {
   max-inline-size: 0; overflow: hidden; white-space: nowrap; font-size: .9375rem; font-weight: 600;
   transition: max-inline-size .4s var(--theme-courbe), margin .4s var(--theme-courbe);
 }
 @media (hover: hover) and (min-width: 900px) {
-  .whatsapp-flottant:hover .whatsapp-flottant-bulle, .whatsapp-flottant:focus-visible .whatsapp-flottant-bulle { max-inline-size: 14rem; margin-inline-end: .25rem; }
+  .whatsapp-flottant:hover .whatsapp-flottant-bulle, .whatsapp-flottant:focus-visible .whatsapp-flottant-bulle { max-inline-size: 14rem; margin-inline: .625rem .25rem; }
 }
 @keyframes whatsapp-arrive { from { opacity: 0; transform: translateY(12px) scale(.9); } }
 /* Au-dessus de la barre d'achat collante de la fiche (téléphone). */
@@ -284,3 +285,20 @@ html:has(.lettre-page) footer .enveloppe:has(> .lettre) { display: none; }
 .lettre-geste .btn { min-inline-size: 16rem; }
 .lettre-geste-sortie { margin: .25rem 0 0; }
 html:has(.tunnel-page, .merci-page) :is(.lettre, .pied-moyens) { display: none; }
+
+/* --- Une page qui casse (error.tsx) : une carte calme, deux sorties, l'aide ---- */
+.panne-page { display: grid; place-items: center; min-block-size: min(70vh, 44rem); }
+.panne-carte {
+  display: grid; justify-items: center; gap: .875rem; inline-size: min(100%, 36rem); padding: clamp(1.75rem, 5vw, 3rem) clamp(1.25rem, 4vw, 2.5rem);
+  text-align: center; background: var(--theme-surface); border: 1px solid var(--theme-filet); border-radius: var(--theme-radius-carte, var(--theme-radius-doux));
+}
+.panne-icone {
+  display: grid; place-items: center; inline-size: 4rem; block-size: 4rem; margin-block-end: .25rem; border-radius: 999px;
+  background: color-mix(in srgb, var(--theme-accent) 16%, var(--theme-surface)); color: var(--theme-encre);
+}
+.panne-titre { margin: 0; font-size: clamp(1.5rem, 3.6vw, 2.25rem); line-height: 1.1; max-inline-size: 20ch; }
+.panne-carte .chapo { margin: 0; max-inline-size: 46ch; }
+.panne-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; margin-block-start: .5rem; }
+.panne-aide { margin: .25rem 0 0; color: var(--theme-encre-doux); font-size: .875rem; }
+.panne-ref { font-variant-numeric: tabular-nums; }
+@media (max-width: 480px) { .panne-actions > * { flex: 1 1 100%; } }

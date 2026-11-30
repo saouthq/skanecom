@@ -1325,3 +1325,16 @@ html[data-gabarit=technique] .lot-piece-photo { aspect-ratio: 1; background: var
 /* « Vouliez-vous dire amel@gmail.com ? » (SuggestionEmail.tsx) : vide, il ne prend pas de place. */
 .suggestion-email:empty { display: none; }
 .suggestion-email .btn-lien { font-weight: 600; color: var(--theme-encre); overflow-wrap: anywhere; }
+
+/* --- Les squelettes : la forme de ce qui charge, qui miroite doucement ---------
+   Aux couleurs du thème. Le bloc ne paraît qu'après un tiers de seconde : un
+   chargement rapide ne fait rien clignoter. Sans mouvement si on l'a demandé. */
+.squelette { animation: squelette-arrive .25s ease .35s backwards; }
+.sq {
+  display: block; flex: none; max-inline-size: 100%; border-radius: var(--theme-radius-doux, 6px);
+  background: linear-gradient(90deg, var(--theme-surface-2) 25%, color-mix(in srgb, var(--theme-surface-2) 35%, var(--theme-surface)) 50%, var(--theme-surface-2) 75%);
+  background-size: 300% 100%; animation: sq-miroite 1.6s ease-in-out infinite;
+}
+@keyframes sq-miroite { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes squelette-arrive { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sq { animation: none; } .squelette { animation: none; } }

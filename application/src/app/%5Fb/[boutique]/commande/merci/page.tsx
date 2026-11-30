@@ -211,7 +211,7 @@ export default async function Merci({ params, searchParams }: {
             </ol>
             <p className="merci-actions">
               <a className="btn btn-primaire merci-continuer" href="/">{t.commande.continuer}</a>
-              {cadre.reglages["compte.obligatoire"] !== false || suiviInvite ? <a className="btn-lien" href="/compte">{t.compte.suivre}</a> : null}
+              {cadre.reglages["compte.obligatoire"] !== false || suiviInvite ? <a className="btn-lien" href="/compte#commandes">{t.compte.suivre}</a> : null}
             </p>
             {/* Commandée sans compte : elle se retrouve dans « Mes commandes » en s'y
                 connectant avec ce numéro (le code SMS le prouve ; migration

@@ -609,7 +609,7 @@ export function Tunnel({
       <div className="listing-vide tunnel-vide">
         <h2>{t.devis.indisponible}</h2>
         <p>{messagePanne?.texte ?? t.commande.erreur}</p>
-        <a className="btn btn-primaire" href="/compte">{t.devis.voirMesDevis}</a>
+        <a className="btn btn-primaire" href="/compte#commandes">{t.devis.voirMesDevis}</a>
       </div>
     ) : (
       <div className="tunnel-attente" aria-busy="true">{t.commun.chargement}</div>

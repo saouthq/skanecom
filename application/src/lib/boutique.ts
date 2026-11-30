@@ -100,6 +100,8 @@ export type Cadre = {
   achatExpress: boolean;
   /** Réglage `commande.annulation_client` : le client annule lui-même une commande pas encore confirmée. */
   annulationClient: boolean;
+  /** Réglage `compte.mot_de_passe` : le client peut aussi se connecter avec un mot de passe. */
+  motDePasse: boolean;
   /** Réglage `catalogue.prevenir_retour` : « Prévenez-moi de son retour ». */
   prevenirRetour: boolean;
   /** Réglage `commande.relance_paniers`, avec un compte obligatoire : le panier d'un client
@@ -306,6 +308,7 @@ export function cadreDe(brut: CadreBrut): Cadre {
     devis: modules.includes("devis"),
     achatExpress: reglage<boolean>(reglages, "commande.achat_express", false) === true,
     annulationClient: reglage<boolean>(reglages, "commande.annulation_client", false) === true,
+    motDePasse: reglage<boolean>(reglages, "compte.mot_de_passe", false) === true,
     prevenirRetour: reglage<boolean>(reglages, "catalogue.prevenir_retour", false) === true,
     relancePaniers: reglage<boolean>(reglages, "commande.relance_paniers", false) === true
       && reglage<boolean>(reglages, "compte.obligatoire", true) !== false,

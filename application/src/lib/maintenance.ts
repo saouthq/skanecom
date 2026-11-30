@@ -80,7 +80,8 @@ export type MarqueAttente = {
 /** La page d'attente : aux couleurs de la boutique (son fond, son encre, son accent, son logo), ses moyens
  *  de contact pour qui a une question ou une commande en cours, et une page qui se recharge d'elle-même
  *  dès le retour. Sans marque connue (toute la plateforme, base muette) : sobre, claire ou sombre. */
-export function pageMaintenance(nom: string | null, message: string | null, marque?: MarqueAttente | null): Response {
+export function pageMaintenance(nom: string | null, message: string | null, marque?: MarqueAttente | null, genre: "entretien" | "panne" = "entretien"): Response {
+  const panne = genre === "panne";
   const titre = nom ? echappe(nom) : "La boutique";
   const m = marque ?? {};
   const fond = m.fond && HEX.test(m.fond) ? m.fond : null;
@@ -110,7 +111,7 @@ export function pageMaintenance(nom: string | null, message: string | null, marq
     ? `:root{color-scheme:light;--fond:${fond};--encre:${encre};--accent:${accent};--sur-accent:${surAccent};--accent-texte:${accentTexte}}`
     : `:root{color-scheme:light dark;--fond:#f6f5f2;--encre:#16181c;--accent:#16181c;--sur-accent:#ffffff;--accent-texte:#16181c}
 @media (prefers-color-scheme:dark){:root{--fond:#111315;--encre:#f1efe9;--accent:#f1efe9;--sur-accent:#111315;--accent-texte:#f1efe9}}`;
-  const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="${fond ?? "#f6f5f2"}"><title>${titre} — de retour très vite</title><style>
+  const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="${fond ?? "#f6f5f2"}"><title>${panne ? `${titre} — un contretemps` : `${titre} — de retour très vite`}</title><style>
 ${couleurs}
 *{box-sizing:border-box}html,body{min-height:100%}
 body{margin:0;display:grid;grid-template-rows:auto 1fr auto;min-height:100vh;min-height:100dvh;background:var(--fond);color:var(--encre);font:16px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
@@ -129,6 +130,7 @@ h1{margin:1.25rem 0 0;font-size:clamp(2.125rem,7vw,3.5rem);line-height:1.04;font
 .mot b{display:block;font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-texte);margin-bottom:.125rem}
 .barre{margin:2.25rem auto 0;width:min(100%,16rem);height:3px;border-radius:3px;overflow:hidden;background:color-mix(in srgb,var(--encre) 10%,transparent)}
 .barre span{display:block;width:40%;height:100%;border-radius:inherit;background:var(--accent);animation:glisse 1.8s cubic-bezier(.65,0,.35,1) infinite}
+.reessai{margin-top:1.75rem}
 .contact{margin-top:2.75rem;padding-top:2rem;border-top:1px solid color-mix(in srgb,var(--encre) 10%,transparent)}
 .contact p{margin:0 0 1rem;font-size:.9375rem;color:color-mix(in srgb,var(--encre) 72%,var(--fond))}
 .actions{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.625rem 1rem}
@@ -145,21 +147,31 @@ footer{padding-block:0 2rem;text-align:center;font-size:.8125rem;color:color-mix
 </style></head><body>
 <header>${logo}</header>
 <main>
-<span class="etat"><i></i>Pause entretien</span>
-<h1>${titre} revient très vite.</h1>
-<p class="chapo">Nous améliorons la boutique. Votre panier est gardé : cette page se rechargera d'elle-même dès le retour.</p>
+<span class="etat"><i></i>${panne ? "Un contretemps" : "Pause entretien"}</span>
+<h1>${panne ? "Cette page n'a pas pu s'afficher." : `${titre} revient très vite.`}</h1>
+<p class="chapo">${panne
+    ? "Un souci technique de notre côté, déjà signalé. Votre panier est gardé : la page réessaie d'elle-même dans un instant."
+    : "Nous améliorons la boutique. Votre panier est gardé : cette page se rechargera d'elle-même dès le retour."}</p>
+${panne ? `<p class="actions reessai"><a class="btn plein" href="" onclick="location.reload();return false">Réessayer maintenant</a><a class="btn contour" href="/">Revenir à l'accueil</a></p>` : ""}
 ${message ? `<p class="mot"><b>Le mot de la boutique</b>${echappe(message)}</p>` : ""}
 <div class="barre" role="progressbar" aria-label="Retour en cours"><span></span></div>
 ${contacts ? `<div class="contact"><p>Une question, une commande en cours ? On vous répond.</p><div class="actions">${contacts}</div></div>` : ""}
 </main>
-<footer>Merci de votre patience.</footer>
-<script>setInterval(function(){fetch(location.href,{method:"HEAD",cache:"no-store"}).then(function(r){if(r.status!==503)location.reload()}).catch(function(){})},45000)</script>
+<footer>${panne ? "Désolés pour l'attente." : "Merci de votre patience."}</footer>
+<script>setInterval(function(){fetch(location.href,{method:"HEAD",cache:"no-store"}).then(function(r){if(${panne ? "r.status<500" : "r.status!==503"})location.reload()}).catch(function(){})},${panne ? 20000 : 45000})</script>
 </body></html>`;
   return new Response(html, {
     status: 503,
     headers: {
-      "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "retry-after": "600",
-      "x-robots-tag": "noindex", "x-skanecom-maintenance": "1",
+      "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "retry-after": panne ? "30" : "600",
+      "x-robots-tag": "noindex", [panne ? "x-skanecom-panne" : "x-skanecom-maintenance"]: "1",
     },
   });
+}
+
+/** Une page qui casse avant même de s'afficher (le rendu serveur a échoué, la base ne répond plus) :
+ *  au lieu du message technique brut, la même page calme que l'entretien — « Un contretemps »,
+ *  Réessayer, l'accueil — qui se recharge seule dès que ça repart. Rien n'y dépend de la base. */
+export function pagePanne(): Response {
+  return pageMaintenance(null, null, null, "panne");
 }
