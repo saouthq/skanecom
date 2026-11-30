@@ -8,8 +8,10 @@
      local les écrit TOUJOURS, même à zéro : « 189,000 » et jamais « 189 ».
      Les tronquer ferait lire 189 millimes à un Tunisien.
    - Séparateur décimal : la VIRGULE (usage francophone et tunisien).
-   - Séparateur de milliers : U+202F, espace fine insécable — un prix ne se
-     coupe jamais en fin de ligne. ⚠️ C'est un caractère invisible : pour
+   - Séparateur de milliers : U+00A0, espace insécable — un prix ne se
+     coupe jamais en fin de ligne. (L'espace fine U+202F était plus juste,
+     mais certaines polices la dessinent si étroite qu'un prix en gras se
+     lisait « 1962,251 » : Archivo, 1,6 px.) ⚠️ C'est un caractère invisible : pour
      retrouver un prix par grep, chercher les chiffres (`189,000`), pas la
      forme groupée.
    - Devise écrite « TND » et non « DT » : c'est le code ISO, il reste juste
@@ -23,14 +25,14 @@
    ça se décide, ça ne se subit pas (charte §8).
    ========================================================================== */
 
-const ESPACE_FINE_INSECABLE = " ";
+const ESPACE_INSECABLE = "\u00a0";
 const MILLIMES_PAR_DINAR = 1000;
 
 export const DEVISE = "TND";
 
-/** Groupe les milliers : 1249 → « 1 249 » (espace fine insécable). */
+/** Groupe les milliers : 1249 → « 1 249 » (espace insécable). */
 function groupe(entier: string): string {
-  return entier.replace(/\B(?=(\d{3})+(?!\d))/g, ESPACE_FINE_INSECABLE);
+  return entier.replace(/\B(?=(\d{3})+(?!\d))/g, ESPACE_INSECABLE);
 }
 
 /**

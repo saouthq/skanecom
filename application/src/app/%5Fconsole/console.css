@@ -266,6 +266,9 @@ html:has(.app-menu[open]) { overflow: hidden; }
   border-end-start-radius: var(--ui-r-l); border-end-end-radius: var(--ui-r-l);
 }
 @media (min-width: 700px) { .carte-pied { margin-inline: -1.5rem; padding-inline: 1.5rem; } }
+/* Simuler l'activité d'une démonstration : une phrase, le bouton. */
+.pl-simuler { display: grid; gap: .75rem; margin-block-start: 1rem; }
+.pl-simuler p { margin: 0; color: var(--ui-texte-2); font-size: .9375rem; }
 
 .grille-2 { display: grid; gap: 1.25rem; }
 @media (min-width: 1100px) { .grille-2 { grid-template-columns: minmax(0, 1fr) 22rem; align-items: start; } }

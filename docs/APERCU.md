@@ -12,6 +12,7 @@ n'importe quel ordinateur ou téléphone, mises à jour à chaque envoi de code
 | Yasmine Beauté | `https://skanecom-apercu-beaute.<sous-domaine>.workers.dev` |
 | Dar Alia | `https://skanecom-apercu-maison.<sous-domaine>.workers.dev` |
 | Atelier Ocre (site vitrine) | `https://skanecom-apercu-studio.<sous-domaine>.workers.dev` |
+| DEWALT Tunisie (démonstration pour la marque, temporaire) | `https://skanecom-apercu-dewalt.<sous-domaine>.workers.dev` |
 | Console et backoffices | `https://skanecom-apercu-console.<sous-domaine>.workers.dev` |
 
 Le résumé de chaque exécution du workflow donne les adresses exactes.

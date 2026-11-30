@@ -69,6 +69,12 @@
   content: ""; position: absolute; inset: 0;
   background: linear-gradient(to top, color-mix(in srgb, var(--theme-encre) 94%, transparent) 15%, color-mix(in srgb, var(--theme-encre) 60%, transparent) 70%, color-mix(in srgb, var(--theme-encre) 40%, transparent));
 }
+/* Sur grand écran, le texte est à gauche : le voile ne fonce que ce côté, la photo garde ses couleurs à droite. */
+@media (min-width: 900px) {
+  .co-ouverture[data-image] .co-ouverture-fond::after {
+    background: linear-gradient(to right, color-mix(in srgb, var(--theme-encre) 88%, transparent) 0%, color-mix(in srgb, var(--theme-encre) 62%, transparent) 38%, color-mix(in srgb, var(--theme-encre) 8%, transparent) 70%, transparent);
+  }
+}
 .co-ouverture-contenu { display: grid; justify-items: start; gap: 1rem; padding: 2rem 1.25rem; max-inline-size: 48rem; }
 .co-ouverture h1 { margin: 0; font-size: calc(clamp(2rem, 4.6vw, 3.5rem) * var(--echelle-titres, 1)); line-height: 1; letter-spacing: -.01em; }
 .co-ouverture-chapo { margin: 0; max-inline-size: 52ch; color: color-mix(in srgb, var(--theme-surface) 84%, transparent); font-size: 1rem; }

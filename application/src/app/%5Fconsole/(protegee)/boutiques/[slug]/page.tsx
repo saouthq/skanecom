@@ -95,6 +95,10 @@ export default async function FicheBoutique({ params, searchParams }: {
     lecture("console_erreurs_etat", { p_acteur: user.id }),
     lecture("console_maintenance", { p_acteur: user.id }),
   ]);
+  // Une démonstration sans commande peut recevoir une activité simulée.
+  const { count: nbCommandes } = b.demonstration
+    ? await clientService().from("commandes").select("id", { count: "exact", head: true }).eq("boutique_id", b.id)
+    : { count: null };
   const dom = configDomaines();
   const branchements = ((dbr ?? []) as { hote: string; type: string; branchement: Branchement | null }[])
     .filter((x) => x.type === "personnalise" && !hotePlateforme(x.hote) && x.branchement?.statut !== "actif");
@@ -549,6 +553,22 @@ export default async function FicheBoutique({ params, searchParams }: {
                 </p>
               </div>
             </div>
+            {b.demonstration && superAdmin ? (
+              nbCommandes === 0 ? (
+                <form action={`/boutiques/${b.slug}/simuler`} method="post" className="carte-corps pl-simuler">
+                  <input type="hidden" name="boutique_id" value={b.id} />
+                  <p>
+                    Son backoffice est vide. Donnez-lui deux mois et demi de vie tirées de son catalogue : des clients, des commandes à
+                    toutes les étapes (à confirmer, chez le livreur, livrées, refusées, annulées), des visites et des paniers laissés.
+                    Aucun avis client n&apos;est inventé.
+                  </p>
+                  <button type="submit" className="btn btn-primaire btn-bloc" disabled={f.compteurs.publies === 0}>Simuler l&apos;activité</button>
+                  {f.compteurs.publies === 0 ? <p className="champ-aide">Publiez d&apos;abord des produits : l&apos;activité se tire du catalogue.</p> : null}
+                </form>
+              ) : (
+                <p className="carte-corps champ-aide">Activité en place : {nbCommandes} commande{(nbCommandes ?? 0) > 1 ? "s" : ""} dans son backoffice.</p>
+              )
+            ) : null}
             {superAdmin ? (
               <form action={`/boutiques/${b.slug}/demonstration`} method="post" className="carte-pied">
                 <input type="hidden" name="boutique_id" value={b.id} />

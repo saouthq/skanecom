@@ -137,3 +137,7 @@ Images trouvées avec [Openverse](https://openverse.org), sous CC0 ou dans le do
 | `atelier-ocre/produits/cuisine-ennasr-1` | — | CC0 | [rawpixel](https://www.rawpixel.com/image/6042995/photo-image-public-domain-house-kitchen) |
 | `atelier-ocre/produits/cuisine-ennasr-2` | — | CC0 | [rawpixel](https://www.rawpixel.com/image/5924472/photo-image-public-domain-kitchen-room) |
 | `atelier-ocre/produits/cuisine-ennasr-3` | — | CC0 | [rawpixel](https://www.rawpixel.com/image/6043532/photo-image-public-domain-house-living-room) |
+
+## Exception : `dewalt-tunisie/` (boutique de présentation pour la marque)
+
+Les photos des produits et les logos DEWALT, STANLEY et BOSTITCH appartiennent à la marque (Stanley Black & Decker). Ils viennent du site de son distributeur en Tunisie (emg.com.tn), et sont repris **à la demande de la marque, pour lui présenter sa propre boutique**. L'image d'ouverture assemble deux de ces photos. Démonstration **temporaire**, non indexée : ces fichiers ne servent à rien d'autre, et sont remplacés par les fichiers officiels de la marque, ou retirés, à la fin de la présentation. Générés par `outils/demo-dewalt/generer.py`.

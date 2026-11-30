@@ -160,7 +160,7 @@ export async function proxy(request: NextRequest) {
         const m = await etatMaintenance();
         const b = m.boutiques[resolution.slug];
         if ((b || m.plateforme) && !(jeton && (await apercuValide(resolution.slug, jeton)))) {
-          return pageMaintenance(b?.nom ?? m.noms?.[resolution.slug] ?? null, b?.message ?? m.plateforme?.message ?? null);
+          return pageMaintenance(b?.nom ?? m.noms?.[resolution.slug] ?? null, b?.message ?? m.plateforme?.message ?? null, b?.marque ?? m.marques?.[resolution.slug] ?? null);
         }
       }
       const segment = jeton ? `${resolution.slug}~${jeton}` : resolution.slug;
