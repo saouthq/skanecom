@@ -106,7 +106,7 @@ jobs:
     # Épinglé : ubuntu-latest est passé à 26.04 (fin 2026), qui n'a ni postgresql-16
     # en paquet ni de Chromium pour Playwright. À relever quand les deux le suivent.
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
 
@@ -321,13 +321,21 @@ jobs:
             echo "Photos déjà à jour ($VERSION)."
             exit 0
           fi
+          # Seulement ce qui a changé depuis le dernier dépôt (le manifeste : l'empreinte git de chaque
+          # fichier), huit envois à la fois : tout renvoyer, un par un, dépassait la demi-heure du job
+          # depuis les 434 photos de DEWALT Tunisie.
           cd supabase/fichiers-demo
-          find . -type f | sed 's|^\./||' | while read -r f; do
-            $WRANGLER r2 object put "$BUCKET/$f" --file "$f" --remote > /dev/null
-          done
+          { curl -fsS "$NEXT_PUBLIC_FICHIERS_URL/apercu/manifeste.txt" 2>/dev/null || true; } | sort > /tmp/ancien.txt
+          git ls-tree --full-tree -r --format='%(objectname) %(path)' HEAD:supabase/fichiers-demo | sort > /tmp/manifeste.txt
+          comm -13 /tmp/ancien.txt /tmp/manifeste.txt | cut -d' ' -f2- > /tmp/a-envoyer.txt
+          echo "$(wc -l < /tmp/a-envoyer.txt) fichiers à déposer sur $(wc -l < /tmp/manifeste.txt)."
+          if [ -s /tmp/a-envoyer.txt ]; then
+            xargs -a /tmp/a-envoyer.txt -d '\n' -P 8 -I{} $WRANGLER r2 object put "$BUCKET/{}" --file "{}" --remote > /dev/null
+          fi
+          $WRANGLER r2 object put "$BUCKET/apercu/manifeste.txt" --file /tmp/manifeste.txt --content-type text/plain --remote > /dev/null
           echo "$VERSION" > /tmp/version.txt
           $WRANGLER r2 object put "$BUCKET/apercu/version.txt" --file /tmp/version.txt --content-type text/plain --remote > /dev/null
-          echo "$(find . -type f | wc -l) photos déposées."
+          echo "Photos à jour ($VERSION)."
 
       - name: Compiler l'application
         if: env.PRET == '1'
