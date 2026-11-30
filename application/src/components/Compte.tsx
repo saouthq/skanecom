@@ -7,6 +7,7 @@ import { EspacePro } from "./EspacePro";
 import { MesDevis } from "./MesDevis";
 import { AvisCommande } from "./DonnerAvis";
 import { Connexion } from "./Connexion";
+import { MesAdresses, MesInformations, useProfil } from "./EspaceClient";
 import { Prix } from "./Prix";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
 import { lieu, telephoneLisible, type Magasin } from "@/lib/commande";
@@ -105,6 +106,23 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
   const [relectureAvis, setRelectureAvis] = useState(0);
   const [supprime, setSupprime] = useState(false);
   const [relectureCommandes, setRelectureCommandes] = useState(0);
+  // L'espace client : ses onglets (l'adresse de la page les garde : /compte#adresses), son profil.
+  type Onglet = "commandes" | "informations" | "adresses";
+  const [onglet, setOnglet] = useState<Onglet>("commandes");
+  const { profil, setProfil } = useProfil(boutiqueId, Boolean(session));
+  useEffect(() => {
+    const lire = () => {
+      const h = window.location.hash.slice(1);
+      setOnglet(h === "informations" || h === "adresses" ? h : "commandes");
+    };
+    lire();
+    window.addEventListener("hashchange", lire);
+    return () => window.removeEventListener("hashchange", lire);
+  }, []);
+  const choisir = (o: Onglet) => {
+    setOnglet(o);
+    history.replaceState(null, "", o === "commandes" ? window.location.pathname : `#${o}`);
+  };
 
   useEffect(() => {
     const { data } = supabaseNavigateur().auth.onAuthStateChange((_evenement, s) => setSession(sessionAcheteur(s?.user)));
@@ -207,11 +225,45 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
       <div className="compte-identite">
         <p>
           <Coche taille={18} />{" "}
-          <span>{session.telephone ? t.compte.connecte(telephoneLisible(session.telephone)) : t.compte.connecteEmail(session.email ?? "")}</span>
+          <span>
+            {profil?.client?.nom ? <b>{t.compte.espace.bonjour(profil.client.nom.split(/\s+/)[0])} · </b> : null}
+            {session.telephone ? t.compte.connecte(telephoneLisible(session.telephone)) : t.compte.connecteEmail(session.email ?? "")}
+          </span>
         </p>
         <button type="button" className="btn-lien legende" onClick={() => void deconnecter()}>{t.compte.deconnexion}</button>
       </div>
 
+      <div className="compte-onglets" role="tablist" aria-label={t.compte.espace.onglets}>
+        {([
+          ["commandes", t.compte.espace.commandes, commandes?.length ?? null],
+          ["informations", t.compte.espace.informations, null],
+          ["adresses", t.compte.espace.adresses, profil?.adresses.length ?? null],
+        ] as [Onglet, string, number | null][]).map(([cle, libelle, compte]) => (
+          <button key={cle} type="button" role="tab" id={`onglet-${cle}`} aria-controls={`panneau-${cle}`} aria-selected={onglet === cle}
+            tabIndex={onglet === cle ? 0 : -1} onClick={() => choisir(cle)}
+            onKeyDown={(e) => {
+              const ordre: Onglet[] = ["commandes", "informations", "adresses"];
+              const i = ordre.indexOf(cle);
+              const suivant = e.key === "ArrowRight" ? ordre[(i + 1) % 3] : e.key === "ArrowLeft" ? ordre[(i + 2) % 3] : null;
+              if (suivant) { e.preventDefault(); choisir(suivant); document.getElementById(`onglet-${suivant}`)?.focus(); }
+            }}>
+            {libelle}{compte ? <span className="compte-onglet-compte">{compte}</span> : null}
+          </button>
+        ))}
+      </div>
+
+      {onglet === "informations" ? (
+        <div role="tabpanel" id="panneau-informations" aria-labelledby="onglet-informations">
+          {profil ? <MesInformations boutiqueId={boutiqueId} profil={profil} surProfil={setProfil} />
+            : <div className="compte-attente" aria-busy="true">{t.commun.chargement}</div>}
+        </div>
+      ) : onglet === "adresses" ? (
+        <div role="tabpanel" id="panneau-adresses" aria-labelledby="onglet-adresses">
+          {profil ? <MesAdresses boutiqueId={boutiqueId} profil={profil} surProfil={setProfil} />
+            : <div className="compte-attente" aria-busy="true">{t.commun.chargement}</div>}
+        </div>
+      ) : (
+      <div role="tabpanel" id="panneau-commandes" aria-labelledby="onglet-commandes">
       {pro ? <EspacePro boutiqueId={boutiqueId} /> : null}
       {devis ? <MesDevis boutiqueId={boutiqueId} /> : null}
 
@@ -267,6 +319,8 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
             ))}
           </ul>
         </>
+      )}
+      </div>
       )}
       <SupprimerCompte boutiqueId={boutiqueId} boutique={joindre?.boutique ?? "La boutique"} surSuppression={() => setSupprime(true)} />
     </div>

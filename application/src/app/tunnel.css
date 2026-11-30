@@ -435,3 +435,18 @@ html[data-gabarit="technique"] .merci-suite li[data-fait] .merci-puce { backgrou
 .merci-tete > :nth-child(3) { animation-delay: .24s; }
 .merci-grille { animation: merci-monte .9s var(--theme-courbe) .35s backwards; }
 @keyframes merci-monte { from { opacity: 0; transform: translate3d(0, 18px, 0); } }
+
+/* Le carnet d'adresses du compte (Mon compte → Mes adresses) : un geste remplit les champs. */
+.tunnel-carnet { display: grid; gap: .5rem; margin: 0 0 1rem; padding: 0; border: 0; min-inline-size: 0; }
+.tunnel-carnet legend { padding: 0; margin-block-end: .5rem; font-size: .8125rem; font-weight: 500; color: var(--theme-encre); }
+.tunnel-carnet-liste { display: flex; gap: .5rem; overflow-x: auto; scrollbar-width: none; padding-block-end: .125rem; }
+.tunnel-carnet-liste::-webkit-scrollbar { display: none; }
+.tunnel-carnet-adresse {
+  flex: none; display: grid; gap: .125rem; max-inline-size: 15rem; padding: .625rem .875rem; text-align: start;
+  background: var(--theme-surface); border: 1px solid var(--theme-filet); border-radius: var(--theme-radius-doux);
+  color: var(--theme-encre); font: inherit; font-size: .875rem; cursor: pointer;
+}
+.tunnel-carnet-adresse span { color: var(--theme-encre-doux); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tunnel-carnet-adresse:hover { border-color: var(--theme-filet-fort); }
+.tunnel-carnet-adresse[aria-pressed="true"] { border-color: var(--theme-encre); box-shadow: inset 0 0 0 1px var(--theme-encre); }
+.tunnel-carnet-adresse:focus-visible { outline: 2px solid var(--theme-accent); outline-offset: 2px; }

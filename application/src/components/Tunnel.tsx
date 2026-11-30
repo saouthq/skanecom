@@ -93,6 +93,8 @@ const ORDRE_FACTURE: (keyof Facture)[] = ["raison", "matricule", "ligne1", "vill
 /** Le matricule fiscal tunisien : sept chiffres (huit pour les récents), la lettre de contrôle, le reste (1234567A/M/000). */
 const MATRICULE = /^\d{7,8}[A-Z][A-Z0-9]{0,8}$/;
 
+type AdresseCarnet = { id: string; nom_destinataire: string; ligne1: string; ligne2: string | null; ville: string; gouvernorat_code: string; code_postal: string | null };
+
 const CHAMPS_VIDES: Champs = { telephone: "", nom: "", ligne1: "", ligne2: "", ville: "", gouvernorat: "", codePostal: "", note: "" };
 const ORDRE: (keyof Champs)[] = ["telephone", "nom", "ligne1", "ville", "gouvernorat", "codePostal"];
 const JOUR_DEVIS = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" });
@@ -171,6 +173,7 @@ export function Tunnel({
   const router = useRouter();
   const panierLu = usePanierLu();
   const [champs, setChamps] = useState<Champs>(CHAMPS_VIDES);
+  const [carnet, setCarnet] = useState<AdresseCarnet[]>([]);
   const [tentee, setTentee] = useState(false);
   const [alerte, setAlerte] = useState<string | null>(null);
   // Le numéro est refusé par la boutique : l'alerte propose de la joindre.
@@ -358,14 +361,16 @@ export function Tunnel({
     // une seconde fiche, et sa dernière adresse revient.
     sb.rpc("rattacher_mon_client", { p_boutique_id: boutiqueId }).then(() => sb
       .from("adresses")
-      .select("nom_destinataire, ligne1, ligne2, ville, gouvernorat_code, code_postal")
+      .select("id, nom_destinataire, ligne1, ligne2, ville, gouvernorat_code, code_postal")
       .eq("boutique_id", boutiqueId)
       .order("par_defaut", { ascending: false })
       .order("updated_at", { ascending: false })
-      .limit(1))
+      .limit(10))
       .then(({ data }) => {
         const a = data?.[0];
         if (!actif || !a) return;
+        // Le carnet (Mon compte → Mes adresses) : plusieurs adresses, un choix au-dessus des champs.
+        setCarnet((data ?? []) as AdresseCarnet[]);
         setChamps((c) => ({
           ...c,
           nom: c.nom || a.nom_destinataire,
@@ -799,6 +804,24 @@ export function Tunnel({
                 <IconeMagasin taille={22} />
               </label>
             </div>
+          ) : null}
+          {!enRetrait && carnet.length > 1 ? (
+            <fieldset className="tunnel-carnet">
+              <legend>{t.commande.carnet}</legend>
+              <div className="tunnel-carnet-liste">
+                {carnet.map((a) => {
+                  const choisie = champs.ligne1 === a.ligne1 && champs.ville === a.ville && champs.nom === a.nom_destinataire;
+                  return (
+                    <button key={a.id} type="button" className="tunnel-carnet-adresse" aria-pressed={choisie}
+                      onClick={() => setChamps((c) => ({ ...c, nom: a.nom_destinataire, ligne1: a.ligne1, ligne2: a.ligne2 ?? "", ville: a.ville,
+                        gouvernorat: a.gouvernorat_code, codePostal: a.code_postal ?? "" }))}>
+                      <b>{a.nom_destinataire}</b>
+                      <span>{a.ligne1}, {a.ville}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
           ) : null}
           <div className="tunnel-grille">
             <Champ
