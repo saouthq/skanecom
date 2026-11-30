@@ -59,3 +59,7 @@ update plateforme.boutiques
 insert into public.reglages (boutique_id, cle, valeur)
 select id, 'compte.mot_de_passe', 'true'::jsonb from plateforme.boutiques where slug = 'dewalt-tunisie'
 on conflict (boutique_id, cle) do nothing;
+
+-- La démo DEWALT déjà posée sur l'aperçu : les versements des livreurs et le
+-- stock daté (migration simuler_suites ; rien de refait s'il y a déjà des versements).
+select private.simuler_suites(b.id) from plateforme.boutiques b where b.slug = 'dewalt-tunisie' and b.demonstration;

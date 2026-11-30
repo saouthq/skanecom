@@ -115,7 +115,7 @@ export default async function EncaissementsPage({
                     {g.nombre} colis à reverser · livré{g.nombre > 1 ? "s" : ""} depuis le {JOUR.format(g.plus_ancienne ? new Date(g.plus_ancienne) : maintenant)}
                   </p>
                 </div>
-                <p className="ec-groupe-total tabular-nums">{formateMontant(g.total_millimes)} <span className="discret">TND</span></p>
+                <p className="ec-groupe-total tabular-nums"><small>à reverser</small><span>{formateMontant(g.total_millimes)} <span className="discret">TND</span></span></p>
               </div>
               {saisit ? (
                 <FormVersement action={action} transporteur={g.transporteur} commandes={g.commandes} aujourdhui={aujourdhui} maintenant={maintenant.getTime()} />
@@ -141,39 +141,80 @@ export default async function EncaissementsPage({
           {e.versements.length === 0 ? (
             <p className="discret">Aucun versement enregistré pour le moment.</p>
           ) : (
-            <ol className="ec-versements">
-              {e.versements.map((v) => (
-                <li key={v.id} className="ec-versement" data-annule={v.annule_le ? "" : undefined}>
-                  <div className="ec-versement-tete">
-                    <span className="ec-versement-quoi">
-                      <b>{nomTransporteur(v.transporteur)}</b>
-                      <span className="discret">
-                        {JOUR.format(new Date(v.recu_le))}{v.reference ? ` · ${v.reference}` : ""}{v.auteur ? ` · ${v.auteur}` : ""}
+            <>
+              {[e.versements.slice(0, 8), e.versements.slice(8)].map((liste, k) => liste.length === 0 ? null : k === 0 ? (
+                <ol key={k} className="ec-versements">
+              {liste.map((v) => (
+                  <li key={v.id} className="ec-versement" data-annule={v.annule_le ? "" : undefined}>
+                    <div className="ec-versement-tete">
+                      <span className="ec-versement-quoi">
+                        <b>{nomTransporteur(v.transporteur)}</b>
+                        <span className="discret">
+                          {JOUR.format(new Date(v.recu_le))}{v.reference ? ` · ${v.reference}` : ""}{v.auteur ? ` · ${v.auteur}` : ""}
+                        </span>
                       </span>
-                    </span>
-                    <span className="ec-versement-montant tabular-nums">{formateMontant(v.recu_millimes)} <span className="discret">TND</span></span>
-                    {v.annule_le ? <span className="ui-etat">Annulé</span> : <Ecart millimes={v.ecart_millimes} />}
-                  </div>
-                  <details className="ec-versement-colis">
-                    <summary>{v.numeros.length} colis · attendu {formateMontant(v.attendu_millimes)} TND</summary>
-                    <p className="ec-numeros">
-                      {v.numeros.map((n) => (
-                        <Link key={n} href={`/gestion/${slug}/commandes/${encodeURIComponent(n)}`}>{n}</Link>
-                      ))}
-                    </p>
-                    {saisit && !v.annule_le ? (
-                      <form method="post" action={action} className="ec-annuler">
-                        <input type="hidden" name="geste" value="annuler" />
-                        <input type="hidden" name="versement" value={v.id} />
-                        <span className="discret">Une erreur de saisie ? Ses colis redeviendront à recevoir ; il reste au journal.</span>
-                        <button type="submit" className="btn btn-second btn-petit">Annuler ce versement</button>
-                      </form>
-                    ) : null}
-                    {v.annule_le ? <p className="discret">Annulé{v.annule_par ? ` par ${v.annule_par}` : ""}.</p> : null}
-                  </details>
-                </li>
+                      <span className="ec-versement-montant tabular-nums">{formateMontant(v.recu_millimes)} <span className="discret">TND</span></span>
+                      {v.annule_le ? <span className="ui-etat">Annulé</span> : <Ecart millimes={v.ecart_millimes} />}
+                    </div>
+                    <details className="ec-versement-colis">
+                      <summary>{v.numeros.length} colis · attendu {formateMontant(v.attendu_millimes)} TND</summary>
+                      <p className="ec-numeros">
+                        {v.numeros.map((n) => (
+                          <Link key={n} href={`/gestion/${slug}/commandes/${encodeURIComponent(n)}`}>{n}</Link>
+                        ))}
+                      </p>
+                      {saisit && !v.annule_le ? (
+                        <form method="post" action={action} className="ec-annuler">
+                          <input type="hidden" name="geste" value="annuler" />
+                          <input type="hidden" name="versement" value={v.id} />
+                          <span className="discret">Une erreur de saisie ? Ses colis redeviendront à recevoir ; il reste au journal.</span>
+                          <button type="submit" className="btn btn-second btn-petit">Annuler ce versement</button>
+                        </form>
+                      ) : null}
+                      {v.annule_le ? <p className="discret">Annulé{v.annule_par ? ` par ${v.annule_par}` : ""}.</p> : null}
+                    </details>
+                  </li>
+                ))}
+                  </ol>
+              ) : (
+                <details key={k} className="ec-plus-anciens">
+                  <summary>Les {liste.length} versements plus anciens</summary>
+                  <ol className="ec-versements">
+              {liste.map((v) => (
+                    <li key={v.id} className="ec-versement" data-annule={v.annule_le ? "" : undefined}>
+                      <div className="ec-versement-tete">
+                        <span className="ec-versement-quoi">
+                          <b>{nomTransporteur(v.transporteur)}</b>
+                          <span className="discret">
+                            {JOUR.format(new Date(v.recu_le))}{v.reference ? ` · ${v.reference}` : ""}{v.auteur ? ` · ${v.auteur}` : ""}
+                          </span>
+                        </span>
+                        <span className="ec-versement-montant tabular-nums">{formateMontant(v.recu_millimes)} <span className="discret">TND</span></span>
+                        {v.annule_le ? <span className="ui-etat">Annulé</span> : <Ecart millimes={v.ecart_millimes} />}
+                      </div>
+                      <details className="ec-versement-colis">
+                        <summary>{v.numeros.length} colis · attendu {formateMontant(v.attendu_millimes)} TND</summary>
+                        <p className="ec-numeros">
+                          {v.numeros.map((n) => (
+                            <Link key={n} href={`/gestion/${slug}/commandes/${encodeURIComponent(n)}`}>{n}</Link>
+                          ))}
+                        </p>
+                        {saisit && !v.annule_le ? (
+                          <form method="post" action={action} className="ec-annuler">
+                            <input type="hidden" name="geste" value="annuler" />
+                            <input type="hidden" name="versement" value={v.id} />
+                            <span className="discret">Une erreur de saisie ? Ses colis redeviendront à recevoir ; il reste au journal.</span>
+                            <button type="submit" className="btn btn-second btn-petit">Annuler ce versement</button>
+                          </form>
+                        ) : null}
+                        {v.annule_le ? <p className="discret">Annulé{v.annule_par ? ` par ${v.annule_par}` : ""}.</p> : null}
+                      </details>
+                    </li>
+                  ))}
+                      </ol>
+                </details>
               ))}
-            </ol>
+            </>
           )}
         </section>
       </div>

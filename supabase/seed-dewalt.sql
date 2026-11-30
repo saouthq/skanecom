@@ -1544,5 +1544,7 @@ begin
   -- Un backoffice « en production » : deux mois et demi de clients, de commandes à toutes
   -- les étapes, de visites et de paniers (migration simuler_activite ; aucun avis inventé).
   perform private.simuler_activite(b, 75);
+  -- Les livreurs ont reversé chaque semaine ; le stock est daté comme les commandes (migration simuler_suites).
+  perform private.simuler_suites(b);
 end
 $$;

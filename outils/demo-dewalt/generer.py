@@ -661,6 +661,8 @@ def main():
     w("  -- Un backoffice « en production » : deux mois et demi de clients, de commandes à toutes")
     w("  -- les étapes, de visites et de paniers (migration simuler_activite ; aucun avis inventé).")
     w("  perform private.simuler_activite(b, 75);")
+    w("  -- Les livreurs ont reversé chaque semaine ; le stock est daté comme les commandes (migration simuler_suites).")
+    w("  perform private.simuler_suites(b);")
     w("end")
     w("$$;")
     chemin = os.path.join(RACINE, "supabase", "seed-dewalt.sql")

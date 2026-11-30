@@ -237,6 +237,9 @@
   /* Une fiche qui a sa propre barre d'action (appeler le client) la garde
      seule en bas : deux barres empilées mangeraient l'écran. */
   .app-avec-onglets:has(.bo-barre-mobile) .app-onglets { display: none; }
+  /* Un versement en cours de saisie (des colis cochés) : sa barre prend le bas de l'écran. */
+  .app-avec-onglets:has(.ec-form[data-actif], .ss-form) .app-onglets { display: none; }
+  .ec-bas { padding-block-end: env(safe-area-inset-bottom); }
 }
 
 @media print {

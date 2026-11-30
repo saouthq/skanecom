@@ -1,23 +1,42 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { formateMontant } from "@/lib/prix";
 import { millimes } from "@/lib/console/import";
 import { joursDepuis, type ColisARecevoir } from "@/lib/gestion/encaissements";
 
 /* ============================================================================
-   UN VERSEMENT D'UN LIVREUR — les colis qu'il couvre (tous cochés : le cas
-   courant est « il a tout reversé »), le montant reçu (proposé : l'attendu),
-   la date et la référence du virement. L'écart se lit pendant la saisie :
-   « −5,000 TND » en rouge si le livreur a retenu des frais ou oublié un colis.
+   UN VERSEMENT D'UN LIVREUR — rapprocher son bordereau des colis livrés.
 
-   Un formulaire HTML ordinaire (la base recalcule tout) ; sans JavaScript,
-   tout est coché et le montant est à saisir. Envoyé en place (Retours.tsx),
-   le versement enregistré remet le formulaire à l'état du serveur
-   (onReset) : les colis qui restent, tous cochés, et leur montant attendu.
+   On part de rien : aucun colis coché, aucun montant. C'est le contrôle :
+   le commerçant coche ce que couvre le bordereau, tape ce qu'il a reçu, et
+   l'écart se lit (« −15,000 TND » si le livreur a retenu des frais ou
+   oublié un colis). Proposer « tout, le compte est bon » le faisait valider
+   sans rien vérifier.
+
+   Pour aller vite avec beaucoup de colis :
+     · les colis rangés par semaine de livraison, chacune avec son total et
+       sa case (un livreur reverse d'ordinaire « la semaine passée ») ;
+     · « Livrés jusqu'au … » : tout ce qui est livré jusqu'à cette date ;
+     · « Coller les numéros du bordereau » : en une fois ;
+     · la saisie et « Enregistrer » restent au bas de l'écran pendant qu'on
+       descend la liste.
+
+   Un formulaire HTML ordinaire (la base recalcule tout). Envoyé en place
+   (Retours.tsx), le versement enregistré remet le formulaire à zéro.
    ========================================================================== */
 
 const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "Africa/Tunis" });
+const JOUR_LONG = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
+const ISO = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });
+
+/** Le lundi de la semaine d'une date (AAAA-MM-JJ, à l'heure de Tunis). */
+function lundi(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(`${ISO.format(new Date(iso))}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+}
 
 export function FormVersement({
   action,
@@ -35,90 +54,168 @@ export function FormVersement({
   maintenant: number;
 }) {
   const id = useId();
-  const [coches, setCoches] = useState<Set<string>>(() => new Set(commandes.map((c) => c.numero)));
-  const [saisi, setSaisi] = useState<string | null>(null);
+  const [coches, setCoches] = useState<Set<string>>(() => new Set());
+  const [saisi, setSaisi] = useState("");
+  const [jusquAu, setJusquAu] = useState("");
+  const [coller, setColler] = useState<string | null>(null);
+  const [collage, setCollage] = useState<{ trouves: number; inconnus: string[] } | null>(null);
+
+  // Les semaines, la plus ancienne d'abord (l'ordre de la liste).
+  const semaines = useMemo(() => {
+    const m = new Map<string, ColisARecevoir[]>();
+    for (const c of commandes) {
+      const k = lundi(c.livree_le);
+      m.set(k, [...(m.get(k) ?? []), c]);
+    }
+    return [...m.entries()].map(([debut, colis]) => ({ debut, colis, total: colis.reduce((s, c) => s + c.total_millimes, 0) }));
+  }, [commandes]);
+
   const attendu = commandes.filter((c) => coches.has(c.numero)).reduce((s, c) => s + c.total_millimes, 0);
-  const affiche = saisi ?? (attendu > 0 ? formateMontant(attendu) : "");
-  const recu = millimes(affiche);
+  const recu = saisi.trim() ? millimes(saisi) : null;
   const lisible = recu !== null && !Number.isNaN(recu);
   const ecart = lisible ? recu - attendu : null;
   const n = coches.size;
   const tous = n === commandes.length;
 
-  const bascule = (numero: string) =>
+  const poser = (numeros: string[], oui: boolean) =>
     setCoches((avant) => {
       const apres = new Set(avant);
-      if (apres.has(numero)) apres.delete(numero);
-      else apres.add(numero);
+      for (const x of numeros) {
+        if (oui) apres.add(x);
+        else apres.delete(x);
+      }
       return apres;
     });
 
+  function jusqua(date: string) {
+    setJusquAu(date);
+    setCollage(null);
+    if (!date) return;
+    setCoches(new Set(commandes.filter((c) => c.livree_le && ISO.format(new Date(c.livree_le)) <= date).map((c) => c.numero)));
+  }
+
+  function colle(texte: string) {
+    const lus = [...new Set(texte.toUpperCase().match(/[A-Z]{2,6}-\d{4}-\d{3,6}/g) ?? [])];
+    const connus = new Set(commandes.map((c) => c.numero));
+    const trouves = lus.filter((x) => connus.has(x));
+    setCoches(new Set(trouves));
+    setCollage({ trouves: trouves.length, inconnus: lus.filter((x) => !connus.has(x)) });
+    setColler(null);
+  }
+
   return (
-    <form method="post" action={action} className="ec-form"
-          onReset={() => { setCoches(new Set(commandes.map((c) => c.numero))); setSaisi(null); }}>
+    <form method="post" action={action} className="ec-form" data-actif={n > 0 ? "" : undefined}
+          onReset={() => { setCoches(new Set()); setSaisi(""); setJusquAu(""); setCollage(null); }}>
       <input type="hidden" name="transporteur" value={transporteur ?? ""} />
-      <div className="ec-colis-tete">
+
+      <div className="ec-outils" role="group" aria-label="Choisir les colis du versement">
         <label className="ec-tout">
           <input
             type="checkbox"
             checked={tous}
-            ref={(el) => {
-              if (el) el.indeterminate = n > 0 && !tous;
-            }}
+            ref={(el) => { if (el) el.indeterminate = n > 0 && !tous; }}
             onChange={() => setCoches(tous ? new Set() : new Set(commandes.map((c) => c.numero)))}
           />
-          {n} colis sur {commandes.length}
+          Tout cocher
         </label>
-      </div>
-      <ul className="ec-colis">
-        {commandes.map((c) => {
-          const j = joursDepuis(c.livree_le, maintenant);
-          return (
-            <li key={c.numero}>
-              <label className="ec-colis-ligne" data-coche={coches.has(c.numero) ? "" : undefined}>
-                <input type="checkbox" name="numeros" value={c.numero} checked={coches.has(c.numero)} onChange={() => bascule(c.numero)} />
-                <span className="ec-colis-qui">
-                  <b className="tabular-nums">{c.numero}</b>
-                  <span>{c.client}{c.ville ? ` · ${c.ville}` : ""}</span>
-                </span>
-                <span className="ec-colis-quand" data-ancien={j >= 7 ? "" : undefined}>
-                  {c.livree_le ? `livré le ${JOUR.format(new Date(c.livree_le))}` : "livré"}
-                  {j >= 1 ? <span className="discret"> · il y a {j} j</span> : null}
-                </span>
-                <span className="ec-colis-montant tabular-nums">{formateMontant(c.total_millimes)} <span className="discret">TND</span></span>
-              </label>
-            </li>
-          );
-        })}
-      </ul>
-
-      <div className="ec-saisie">
-        <div className="champ">
-          <label htmlFor={`${id}-recu`}>Montant reçu <span className="facultatif">TND</span></label>
-          <input id={`${id}-recu`} className="tabular-nums" name="recu" inputMode="decimal" autoComplete="off" required
-                 value={affiche} onChange={(e) => setSaisi(e.target.value)} aria-describedby={`${id}-bilan`} />
-        </div>
-        <div className="champ">
-          <label htmlFor={`${id}-le`}>Reçu le</label>
-          <input id={`${id}-le`} type="date" name="recu_le" defaultValue={aujourdhui} max={aujourdhui} required />
-        </div>
-        <div className="champ ec-reference">
-          <label htmlFor={`${id}-ref`}>Référence <span className="facultatif">(facultatif)</span></label>
-          <input id={`${id}-ref`} name="reference" maxLength={80} placeholder="N° du virement, du bordereau…" />
-        </div>
-      </div>
-
-      <div className="ec-pied">
-        <p id={`${id}-bilan`} className="ec-bilan" aria-live="polite">
-          <span>Attendu <b className="tabular-nums">{formateMontant(attendu)}</b></span>
-          <span>Reçu <b className="tabular-nums">{lisible ? formateMontant(recu) : "—"}</b></span>
-          <span className="ec-ecart" data-sens={ecart === null || ecart === 0 ? "nul" : ecart < 0 ? "moins" : "plus"}>
-            {ecart === null ? "Écart —" : ecart === 0 ? "Le compte est bon" : `Écart ${ecart > 0 ? "+" : ""}${formateMontant(ecart)} TND`}
-          </span>
-        </p>
-        <button type="submit" className="btn btn-primaire" disabled={n === 0}>
-          Enregistrer le versement{n > 0 ? ` (${n} colis)` : ""}
+        <label className="ec-jusqua">
+          <span>Livrés jusqu&apos;au</span>
+          <input type="date" value={jusquAu} max={aujourdhui} onChange={(e) => jusqua(e.target.value)} />
+        </label>
+        <button type="button" className="btn btn-second btn-petit" aria-expanded={coller !== null}
+                onClick={() => setColler(coller === null ? "" : null)}>
+          Coller les numéros du bordereau
         </button>
+      </div>
+      {coller !== null ? (
+        <div className="ec-coller">
+          <label htmlFor={`${id}-coller`}>Les numéros du bordereau, tels quels : le reste du texte est ignoré.</label>
+          <textarea id={`${id}-coller`} rows={3} value={coller} onChange={(e) => setColler(e.target.value)}
+                    placeholder={`${commandes[0]?.numero ?? "DWT-2026-00128"}, ${commandes[1]?.numero ?? "DWT-2026-00130"}…`} autoFocus />
+          <div className="ec-coller-gestes">
+            <button type="button" className="btn btn-primaire btn-petit" onClick={() => colle(coller)} disabled={!coller.trim()}>Cocher ces colis</button>
+            <button type="button" className="btn btn-second btn-petit" onClick={() => setColler(null)}>Fermer</button>
+          </div>
+        </div>
+      ) : null}
+      {collage ? (
+        <p className={`message ${collage.inconnus.length ? "message-attention" : "message-succes"} ec-collage`} role="status">
+          {collage.trouves} colis coché{collage.trouves > 1 ? "s" : ""}.
+          {collage.inconnus.length ? ` Pas dans la liste de ce livreur : ${collage.inconnus.join(", ")} (déjà rapproché, ou d'un autre livreur).` : ""}
+        </p>
+      ) : null}
+
+      {semaines.map((s) => {
+        const numeros = s.colis.map((c) => c.numero);
+        const nCoches = numeros.filter((x) => coches.has(x)).length;
+        const ancien = joursDepuis(s.colis[0]?.livree_le ?? null, maintenant) >= 14;
+        const nom = `Semaine du ${JOUR_LONG.format(new Date(`${s.debut}T12:00:00Z`))}`;
+        return (
+          <section key={s.debut} className="ec-semaine" aria-label={nom}>
+            <label className="ec-semaine-tete" data-ancien={ancien ? "" : undefined}>
+              <input type="checkbox" checked={nCoches === numeros.length}
+                     ref={(el) => { if (el) el.indeterminate = nCoches > 0 && nCoches < numeros.length; }}
+                     onChange={() => poser(numeros, nCoches !== numeros.length)} />
+              <span className="ec-semaine-nom">
+                <b>{nom}</b>
+                <span className="discret">{s.colis.length} colis{ancien ? " · reversement en retard" : ""}</span>
+              </span>
+              <span className="ec-semaine-total tabular-nums">{formateMontant(s.total)} <span className="discret">TND</span></span>
+            </label>
+            <ul className="ec-colis">
+              {s.colis.map((c) => {
+                const j = joursDepuis(c.livree_le, maintenant);
+                return (
+                  <li key={c.numero}>
+                    <label className="ec-colis-ligne" data-coche={coches.has(c.numero) ? "" : undefined}>
+                      <input type="checkbox" name="numeros" value={c.numero} checked={coches.has(c.numero)} onChange={() => poser([c.numero], !coches.has(c.numero))} />
+                      <span className="ec-colis-qui">
+                        <b className="tabular-nums">{c.numero}</b>
+                        <span>{c.client}{c.ville ? ` · ${c.ville}` : ""}</span>
+                      </span>
+                      <span className="ec-colis-quand" data-ancien={j >= 14 ? "" : undefined}>
+                        {c.livree_le ? `livré le ${JOUR.format(new Date(c.livree_le))}` : "livré"}
+                        {j >= 1 ? <span className="discret"> · il y a {j} j</span> : null}
+                      </span>
+                      <span className="ec-colis-montant tabular-nums">{formateMontant(c.total_millimes)} <span className="discret">TND</span></span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
+
+      <div className="ec-bas">
+        <div className="ec-saisie">
+          <div className="champ">
+            <label htmlFor={`${id}-recu`}>Montant reçu <span className="facultatif">TND, celui du bordereau</span></label>
+            <input id={`${id}-recu`} className="tabular-nums" name="recu" inputMode="decimal" autoComplete="off" required
+                   placeholder={attendu ? `attendu : ${formateMontant(attendu)}` : "cochez d'abord les colis"}
+                   value={saisi} onChange={(e) => setSaisi(e.target.value)} aria-describedby={`${id}-bilan`} />
+          </div>
+          <div className="champ">
+            <label htmlFor={`${id}-le`}>Reçu le</label>
+            <input id={`${id}-le`} type="date" name="recu_le" defaultValue={aujourdhui} max={aujourdhui} required />
+          </div>
+          <div className="champ ec-reference">
+            <label htmlFor={`${id}-ref`}>Référence <span className="facultatif">(facultatif)</span></label>
+            <input id={`${id}-ref`} name="reference" maxLength={80} placeholder="N° du virement, du bordereau…" />
+          </div>
+        </div>
+        <div className="ec-pied">
+          <p id={`${id}-bilan`} className="ec-bilan" aria-live="polite">
+            <span>{n} colis · attendu <b className="tabular-nums">{formateMontant(attendu)}</b></span>
+            <span>Reçu <b className="tabular-nums">{lisible ? formateMontant(recu) : "—"}</b></span>
+            <span className="ec-ecart" data-sens={n === 0 || ecart === null ? "attente" : ecart === 0 ? "nul" : ecart < 0 ? "moins" : "plus"}>
+              {n === 0 ? "Cochez les colis du bordereau" : ecart === null ? "Tapez le montant reçu" : ecart === 0 ? "Le compte est bon" : `Écart ${ecart > 0 ? "+" : ""}${formateMontant(ecart)} TND`}
+            </span>
+          </p>
+          <button type="submit" className="btn btn-primaire" disabled={n === 0 || !lisible}>
+            Enregistrer le versement{n > 0 ? ` (${n} colis)` : ""}
+          </button>
+        </div>
       </div>
     </form>
   );

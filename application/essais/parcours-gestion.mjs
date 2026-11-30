@@ -1409,7 +1409,11 @@ if (section("2")) {
     const colis = await groupe.locator(".ec-colis-ligne").count();
     const total = (await groupe.locator(".ec-groupe-total").innerText()).replace(/[^\d,]/g, "");
     verifie(colis >= 1, `${livreur} : ${colis} colis livré(s), ${total} TND pas encore reversés`);
-    verifie((await groupe.locator(".ec-bilan").innerText()).includes("Le compte est bon"), "tout coché, le montant proposé est l'attendu");
+    verifie((await groupe.locator(".ec-bilan").innerText()).includes("Cochez les colis du bordereau")
+      && await groupe.getByRole("button", { name: /Enregistrer le versement/ }).isDisabled(),
+      "rien de coché ni de montant d'avance : le contrôle se fait, rien ne se valide tout seul");
+    await clic(page, groupe.locator(".ec-tout"));
+    verifie((await groupe.locator(".ec-bilan").innerText()).includes("Tapez le montant reçu"), "« Tout cocher » : l'attendu se lit, le montant reste à taper");
     const moins5 = (Number(total.replace(",", ".")) - 5).toFixed(3).replace(".", ",");
     await groupe.locator("input[name=recu]").fill(moins5);
     verifie((await groupe.locator(".ec-bilan").innerText()).includes("Écart −5,000 TND"), `${moins5} TND reçus : l'écart s'affiche pendant la saisie (−5,000)`);
