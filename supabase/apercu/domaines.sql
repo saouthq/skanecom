@@ -43,3 +43,12 @@ select a.hote, b.id, 'personnalise', true, 'actif'
   from adresses a
   join plateforme.boutiques b on b.slug = a.slug
 on conflict (hote) do update set boutique_id = excluded.boutique_id, principal = true, statut_certificat = 'actif';
+
+-- Les boutiques de démonstration de l'aperçu, marquées comme telles : leurs
+-- jeux de démo ont été installés avant que le drapeau existe (migration
+-- boutiques_demonstration), et la console les rangeait parmi les clientes.
+-- Maymar est une vraie boutique : elle n'en fait pas partie.
+update plateforme.boutiques
+   set demonstration = true
+ where slug in ('quincaillerie-demo', 'maison-selma', 'yasmine-beaute', 'dar-alia', 'atelier-ocre', 'dewalt-tunisie')
+   and not demonstration;
