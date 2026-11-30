@@ -413,7 +413,7 @@ input[type="search"]::-webkit-search-cancel-button:hover { background: var(--the
 }
 .suggestion-photo img { object-fit: cover; }
 .suggestion-texte { display: grid; gap: .125rem; min-inline-size: 0; }
-.suggestion-nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9375rem; line-height: 1.3; }
+.suggestion-nom { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font-size: .9375rem; line-height: 1.3; }
 .suggestion-nom mark { background: none; color: inherit; font-weight: 700; }
 .suggestion-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; color: var(--theme-encre-doux); }
 .suggestion-detail:empty { display: none; }
@@ -1356,3 +1356,23 @@ html[data-gabarit=technique] .lot-piece-photo { aspect-ratio: 1; background: var
   .listing-outils form label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .listing-outils form select { max-inline-size: 11rem; }
 }
+
+/* La recherche : au téléphone, quand l'en-tête porte déjà le champ (gabarit
+   technique) et le terme, le second champ de la page s'efface. */
+@media (max-width: 899px) {
+  html:has(#q-entete) .recherche-page[data-terme] { display: none; }
+}
+/* Trier les résultats, garder l'en-stock : une rangée de puces, au doigt. */
+.recherche-tri {
+  display: flex; gap: .5rem; margin-block-start: 1rem; overflow-x: auto; scrollbar-width: none;
+  margin-inline: calc(var(--gouttiere, 1rem) * -1); padding-inline: var(--gouttiere, 1rem);
+}
+.recherche-tri::-webkit-scrollbar { display: none; }
+.recherche-tri a {
+  flex: none; display: inline-flex; align-items: center; min-block-size: 2.25rem; padding: 0 .875rem; white-space: nowrap;
+  border: 1px solid var(--theme-bord, color-mix(in srgb, var(--theme-encre) 18%, transparent)); border-radius: 999px;
+  font-size: .875rem; font-weight: 500; color: var(--theme-encre); text-decoration: none; background: var(--theme-surface);
+}
+.recherche-tri a[aria-current="true"], .recherche-tri a[aria-pressed="true"] { background: var(--theme-encre); border-color: var(--theme-encre); color: var(--theme-surface); }
+.recherche-tri-stock { margin-inline-start: .25rem; }
+@media (min-width: 900px) { .recherche-tri { margin-inline: 0; padding-inline: 0; flex-wrap: wrap; } }

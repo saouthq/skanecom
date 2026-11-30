@@ -55,7 +55,6 @@ export default async function Caracteristiques({
     ]);
   const action = `/gestion/${slug}/produits/caracteristiques/action`;
   const page = `/gestion/${slug}/produits/caracteristiques`;
-  const racines = rayons.filter((r) => !r.parent).length;
   const idees = suggestions(rayons.map((r) => r.nom), attributs.map((a) => a.label));
   // Une idée choisie (ou « Nouvelle » vide) préremplit le formulaire d'ajout.
   const pre = { label: messages.nom ?? "", unite: messages.unite ?? "", type: messages.type === "texte" ? "texte" : "nombre" };
@@ -190,7 +189,8 @@ export default async function Caracteristiques({
                           <span>{a.type === "nombre" ? "Nombre" : "Texte"}</span>
                           {a.filtrable ? <span className="ui-etat ui-etat-point ui-etat-vert">Filtrable</span> : null}
                           {a.en_carte ? <span className="ui-etat">Sur la carte</span> : null}
-                          <span>{a.rayons.length === 0 || a.rayons.length >= rayons.length || a.rayons.filter((r) => rayons.some((x) => x.id === r.id && !x.parent)).length === racines ? "Tout le catalogue" : a.rayons.map((r) => r.nom).join(", ")}</span>
+                          <span>{/* Les rayons choisis, nommés : « tout le catalogue » seulement sans rayon (un rayon ajouté plus tard n'est pas couvert). */}
+                          {a.rayons.length === 0 ? "Tout le catalogue" : a.rayons.map((r) => r.nom).join(", ")}</span>
                         </p>
                         {(() => {
                           const c = couverture[a.id];

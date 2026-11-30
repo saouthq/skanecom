@@ -195,8 +195,10 @@ export function VenteMonoproduit({
 
             {variante && !disponible ? (
               <div className="fiche-indisponible">
-                <p>{sousMinimum ? t.produit.sousMinimumTitre : t.produit.indisponibleTitre}</p>
-                <p className="legende">{sousMinimum ? t.produit.sousMinimumTexte(stock, minimum) : prevenirRetour ? t.alerte.indisponibleTexte : t.produit.indisponibleTexte}</p>
+                <p>{sousMinimum ? t.produit.sousMinimumTitre : produit.options.length === 0 ? t.produit.epuiseTitre : t.produit.indisponibleTitre}</p>
+                <p className="legende">{sousMinimum ? t.produit.sousMinimumTexte(stock, minimum)
+                  : produit.options.length === 0 ? (prevenirRetour ? t.alerte.epuiseTexte : t.produit.epuiseTexte)
+                  : prevenirRetour ? t.alerte.indisponibleTexte : t.produit.indisponibleTexte}</p>
                 {prevenirRetour ? <AlerteRetour key={variante.id} varianteId={variante.id} /> : null}
               </div>
             ) : (

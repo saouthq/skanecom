@@ -12,6 +12,8 @@
 --         au rythme des 60 derniers jours (ou déjà sous son seuil
 --         d'alerte), avec la quantité suggérée pour tenir 45 jours et
 --         les clients qui attendent son retour ;
+--         (une rupture y est toujours, en fin de liste si rien ne s'en vend) ;
+--       - les colis refusés qui reviennent, stock pas encore rendu ;
 --       - ce qui dort : en stock, aucune vente depuis 60 jours, le plus
 --         d'argent immobilisé d'abord ;
 --   · gestion_inventaire : un comptage, déclinaison par déclinaison,
@@ -66,7 +68,7 @@ begin
           'valeur_millimes', coalesce(sum(stock::bigint * prix_millimes), 0)::bigint,
           'ruptures', count(*) filter (where stock = 0)::int,
           'bas', count(*) filter (where stock > 0 and stock <= seuil)::int,
-          'a_commander', count(*) filter (where (par_jour > 0 and stock / par_jour < 21) or (stock <= seuil and (vendus > 0 or attendent > 0)))::int,
+          'a_commander', count(*) filter (where stock = 0 or (par_jour > 0 and stock / par_jour < 21) or (stock <= seuil and (vendus > 0 or attendent > 0)))::int,
           'dormants', count(*) filter (where stock > 0 and vendus = 0 and cree_le < v_depuis)::int)
         from x),
       'a_commander', coalesce((
@@ -75,12 +77,22 @@ begin
                  'stock', stock, 'seuil', seuil, 'vendus', vendus, 'attendent', attendent,
                  'couverture_jours', case when par_jour > 0 then floor(stock / par_jour)::int end,
                  'suggere', greatest(1, ceil(par_jour * 45)::int - stock, seuil + 1 - stock, attendent - stock),
-                 'prix_millimes', prix_millimes)
-               order by (case when par_jour > 0 then stock / par_jour else 0 end), vendus desc, nom)
+                 'prix_millimes', prix_millimes,
+                 -- En rupture sans vente ni client qui attend : à vous de voir (pas d'urgence chiffrée).
+                 'sans_vente', vendus = 0 and attendent = 0)
+               order by (vendus = 0 and attendent = 0), (case when par_jour > 0 then stock / par_jour else 0 end), vendus desc, nom)
           from (select * from x
-                 where (par_jour > 0 and stock / par_jour < 21) or (stock <= seuil and (vendus > 0 or attendent > 0))
-                 order by (case when par_jour > 0 then stock / par_jour else 0 end), vendus desc
+                 where stock = 0 or (par_jour > 0 and stock / par_jour < 21) or (stock <= seuil and (vendus > 0 or attendent > 0))
+                 order by (vendus = 0 and attendent = 0), (case when par_jour > 0 then stock / par_jour else 0 end), vendus desc
                  limit 200) q), '[]'::jsonb),
+      -- Les colis refusés qui reviennent (réglage stock.retour_au_colis_revenu) : leur stock
+      -- n'est pas encore rendu ; « Colis revenu » sur la commande le rend.
+      'retours', coalesce((
+        select jsonb_agg(jsonb_build_object('numero', c.numero, 'client', c.contact_nom, 'total_millimes', c.total_millimes,
+                 'pieces', (select coalesce(sum(l.quantite), 0)::int from public.commande_lignes l where l.boutique_id = c.boutique_id and l.commande_id = c.id),
+                 'le', c.cloturee_at) order by c.cloturee_at)
+          from public.commandes c
+         where c.boutique_id = p_boutique_id and c.statut = 'refusee' and not c.stock_reintegre), '[]'::jsonb),
       'dormants', coalesce((
         select jsonb_agg(jsonb_build_object(
                  'variante_id', id, 'produit_id', produit_id, 'nom', nom, 'libelle', libelle, 'sku', sku, 'rayon', rayon, 'photo', photo,

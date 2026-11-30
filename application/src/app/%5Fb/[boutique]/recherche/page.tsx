@@ -6,7 +6,7 @@ import { EnteteListe } from "@/components/EnteteListe";
 import { ChampRecherche } from "@/components/ChampRecherche";
 import { Loupe } from "@/components/Icones";
 import { cadre as chargeCadre, descendance, type Cadre } from "@/lib/boutique";
-import { listeProduits, type CriteresSql, type Liste } from "@/lib/catalogue";
+import { listeProduits, type CriteresSql, type Liste, type TriSql } from "@/lib/catalogue";
 import { champ, t } from "@/lib/i18n";
 import { dinarsVersMillimes } from "@/lib/prix";
 import { comprendre, type Comprise } from "@/lib/recherche-phrase";
@@ -60,18 +60,22 @@ export default async function Recherche({
   searchParams,
 }: {
   params: Promise<{ boutique: string }>;
-  searchParams: Promise<{ q?: string; mot?: string }>;
+  searchParams: Promise<{ q?: string; mot?: string; tri?: string; stock?: string }>;
 }) {
-  const [{ boutique }, { q, mot }] = await Promise.all([params, searchParams]);
+  const [{ boutique }, { q, mot, tri: triDemande, stock }] = await Promise.all([params, searchParams]);
+  // Trier, ne garder que l'en-stock : sur les résultats mêmes (joué au téléphone : on cherchait « meuleuse », on voulait la moins chère).
+  const tri: TriSql = (["prix-asc", "prix-desc", "nouveautes"] as const).find((x) => x === triDemande) ?? "pertinence";
+  const enStock = stock === "1";
+  const affine = tri !== "pertinence" || enStock;
   const cadre = await chargeCadre(boutique);
   const requete = (q ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
-  const comprise = requete.length >= 2 && cadre.recherchePhrase && mot !== "1" ? await chercheComprise(cadre, requete) : null;
-  let liste = comprise?.liste ?? (requete.length >= 2 ? await listeProduits(cadre.boutique.id, { q: requete }, "pertinence", 1, 48) : null);
+  const comprise = requete.length >= 2 && cadre.recherchePhrase && mot !== "1" && !affine ? await chercheComprise(cadre, requete) : null;
+  let liste = comprise?.liste ?? (requete.length >= 2 ? await listeProduits(cadre.boutique.id, { q: requete, ...(enStock ? { en_stock: true } : {}) }, tri, 1, 48) : null);
   // Plusieurs mots, rien trouvé (« robe bretelles terracotta », une pièce retirée
   // depuis le partage du lien) : moins de mots — les derniers d'abord, puis
   // chacun seul —, quatre essais au plus. Le bilan dit ce qui est montré.
   let elargie: string | null = null;
-  if (!comprise && liste && liste.total === 0) {
+  if (!comprise && !affine && liste && liste.total === 0) {
     const mots = requete.split(" ").filter((m) => m.length > 1);
     const essais = [...mots.slice(0, -1).map((_, i) => mots.slice(0, mots.length - 1 - i).join(" ")), ...mots.slice(1)]
       .filter((e, i, tous) => e.length >= 2 && e !== requete && tous.indexOf(e) === i).slice(0, 4);
@@ -85,8 +89,9 @@ export default async function Recherche({
 
   return (
     <Gabarit>
-      <EnteteListe gabarit={gabarit} fil={[{ nom: t.recherche.titre }]} titre={t.recherche.titre}>
-        <form action="/recherche" method="get" role="search" className="recherche-page">
+      <EnteteListe gabarit={gabarit} fil={[{ nom: t.recherche.titre }]} titre={requete ? `« ${requete} »` : t.recherche.titre}>
+        {/* Au téléphone, la recherche de l'en-tête porte déjà le terme : ce second champ ne sert qu'à une page vide. */}
+        <form action="/recherche" method="get" role="search" className="recherche-page" data-terme={requete ? "" : undefined}>
           <label htmlFor="q" className="sr-only">
             {t.recherche.champAria}
           </label>
@@ -101,6 +106,16 @@ export default async function Recherche({
         <p className="recherche-bilan" aria-live="polite">
           {elargie ? t.recherche.resultatsElargis(n, requete, elargie) : liste ? t.recherche.resultats(n, requete) : requete ? t.recherche.tropCourt : t.recherche.invite}
         </p>
+        {requete.length >= 2 && (n > 1 || affine) ? (
+          <nav className="recherche-tri" aria-label={t.catalogue.trier}>
+            {([["pertinence", t.recherche.triPertinence], ["prix-asc", t.catalogue.tris.prixCroissant], ["prix-desc", t.catalogue.tris.prixDecroissant], ["nouveautes", t.catalogue.tris.nouveautes]] as const).map(([cle, libelle]) => (
+              <Link key={cle} href={`/recherche?${new URLSearchParams({ q: requete, ...(cle !== "pertinence" ? { tri: cle } : {}), ...(enStock ? { stock: "1" } : {}) })}`}
+                    aria-current={tri === cle ? "true" : undefined} scroll={false}>{libelle}</Link>
+            ))}
+            <Link href={`/recherche?${new URLSearchParams({ q: requete, ...(tri !== "pertinence" ? { tri } : {}), ...(enStock ? {} : { stock: "1" }) })}`}
+                  aria-pressed={enStock} className="recherche-tri-stock" scroll={false}>{t.catalogue.enStockSeulement}</Link>
+          </nav>
+        ) : null}
         {comprise ? (
           <div className="recherche-comprise">
             <span className="recherche-comprise-titre">{t.recherche.compris}</span>

@@ -231,6 +231,8 @@ export const fr = {
       "Le nombre affiché est le stock réel, pas une estimation. Prix toutes taxes comprises, livraison en sus.",
     indisponibleTitre: "Cette déclinaison n'est pas disponible",
     indisponibleTexte: "Choisissez une autre combinaison pour commander.",
+    epuiseTitre: "Épuisé pour le moment",
+    epuiseTexte: "Il revient bientôt : appelez-nous ou écrivez-nous pour savoir quand.",
     minimum: (n: number) => `Se commande par ${n} pièces au moins`,
     ajouterLot: (n: number) => `Ajouter ${n} pièces au panier`,
     sousMinimumTitre: "Pas assez de pièces en stock pour une commande",
@@ -340,6 +342,7 @@ export const fr = {
     champAria: "Rechercher un produit",
     placeholder: "Un produit, une marque, une référence…",
     lancer: "Rechercher",
+    triPertinence: "Pertinence",
     invite: "Tapez ce que vous cherchez : un type de produit, une marque, une référence.",
     /** Une seule lettre : la recherche en attend deux. */
     tropCourt: "Deux lettres au moins : tapez la suite du mot.",
@@ -1476,6 +1479,7 @@ export const fr = {
     saisieTelephone: "Il manque des chiffres : un numéro tunisien en a huit, par exemple 20 123 456.",
     saisieEmail: "Cette adresse e-mail est incomplète : vous@exemple.tn, par exemple.",
     indisponibleTexte: "Choisissez une autre combinaison, ou laissez-nous un moyen de vous prévenir de son retour.",
+    epuiseTexte: "Il revient bientôt.",
     ruptureExpliquee: (valeurs: string) =>
       `${valeurs} : en rupture. Choisissez-la pour qu'on vous prévienne de son retour.`,
   },

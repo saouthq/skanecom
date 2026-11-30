@@ -68,6 +68,15 @@ export function ChampRecherche({
     setActif(-1);
   }
 
+  // Le champ de l'en-tête, sur la page de résultats : il porte le terme cherché (au
+  // téléphone, c'est le seul champ visible — la page ne répète pas le sien).
+  useEffect(() => {
+    if (id !== "q-entete") return;
+    // Ailleurs (la fiche ouverte depuis les résultats), le champ se vide : il ne dit plus ce qu'on regarde.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lu dans l'adresse, après la navigation
+    setQ(chemin === "/recherche" ? new URLSearchParams(window.location.search).get("q") ?? "" : "");
+  }, [id, chemin]);
+
   const terme = q.replace(/\s+/g, " ").trim();
   useEffect(() => {
     if (focusArrivee) champ.current?.focus({ preventScroll: true });

@@ -59,6 +59,14 @@ update plateforme.boutiques
 insert into public.reglages (boutique_id, cle, valeur)
 select id, 'compte.mot_de_passe', 'true'::jsonb from plateforme.boutiques where slug = 'dewalt-tunisie'
 on conflict (boutique_id, cle) do nothing;
+-- … et le stock qui attend le retour du colis refusé (stock.retour_au_colis_revenu).
+insert into public.reglages (boutique_id, cle, valeur)
+select id, 'stock.retour_au_colis_revenu', 'true'::jsonb from plateforme.boutiques where slug = 'dewalt-tunisie'
+on conflict (boutique_id, cle) do nothing;
+-- … et « Prévenez-moi » sur une pièce épuisée (catalogue.prevenir_retour).
+insert into public.reglages (boutique_id, cle, valeur)
+select id, 'catalogue.prevenir_retour', 'true'::jsonb from plateforme.boutiques where slug = 'dewalt-tunisie'
+on conflict (boutique_id, cle) do nothing;
 
 -- La démo DEWALT déjà posée sur l'aperçu : les versements des livreurs et le
 -- stock daté (migration simuler_suites ; rien de refait s'il y a déjà des versements).

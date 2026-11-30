@@ -79,6 +79,10 @@
 .bo-lot .btn { margin-inline-start: auto; }
 @media screen and (max-width: 1023px) { .bo-lot { inset-block-end: calc(4.5rem + env(safe-area-inset-bottom)); } }
 @media (max-width: 639px) { .bo-lot .btn { inline-size: 100%; } }
+/* Rien de coché : la barre ne flotte pas sur la liste (elle cachait une carte au
+   téléphone) ; elle attend en fin de liste. Une case cochée, elle colle en bas. */
+.bo-lot[data-vide] { position: static; box-shadow: none; backdrop-filter: none; background: transparent; }
+@media (max-width: 639px) { .bo-lot[data-vide] .btn { display: none; } }
 .bo-ligne {
   position: relative; display: flex; align-items: stretch; overflow: hidden;
   background: var(--ui-panneau); border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-r-l);
@@ -1330,7 +1334,20 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
    déclinaison ; le total et l'envoi collent en bas de l'écran.
    ========================================================================== */
 .rc-form { display: grid; gap: 1rem; }
-.rc-filtre { max-inline-size: 28rem; }
+.rc-filtre { display: grid; gap: .5rem; }
+.rc-filtre .bo-recherche-champ { max-inline-size: 28rem; }
+.rc-aide { margin: 0; font-size: .8125rem; }
+.rc-aide .lien { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+/* Pendant l'envoi : rien ne se retape, rien ne part deux fois. */
+.rc-form[data-envoi] .rc-produits { opacity: .55; pointer-events: none; transition: opacity .15s; }
+/* Le récapitulatif des lignes saisies, au-dessus du total. */
+.rc-recap { flex: 1 1 100%; font-size: .8125rem; }
+.rc-recap summary { cursor: pointer; font-weight: 500; color: var(--ui-accent); }
+.rc-recap ul { display: grid; gap: .25rem; max-block-size: 14rem; overflow: auto; margin: .5rem 0 0; padding: 0; list-style: none; }
+.rc-recap li { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) auto; gap: .5rem; align-items: baseline; }
+.rc-recap-q { color: #15803D; font-weight: 650; text-align: end; }
+.rc-recap-nom { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc-recap .lien { padding: 0; border: 0; background: none; font: inherit; font-size: .75rem; cursor: pointer; color: var(--ui-texte-3); text-decoration: underline; }
 .rc-produits { display: grid; gap: .875rem; }
 .console .carte.rc-produit { padding: 0; overflow: hidden; }
 .rc-produit[hidden] { display: none; }
@@ -2906,3 +2923,27 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
   position: sticky; inset-block-end: .75rem; z-index: 4; justify-self: center; margin: 0; padding: .625rem 1rem; border-radius: 999px;
   background: var(--ui-action); color: #fff; font-size: .8125rem; box-shadow: 0 8px 24px -10px rgb(0 0 0 / .4);
 }
+
+/* Les colis refusés qui reviennent : pas de vignette, le n° de commande en tête. */
+.st-retour { grid-template-columns: minmax(0, 1fr) auto auto; }
+@media (max-width: 640px) { .st-retour { grid-template-columns: minmax(0, 1fr) auto; } .st-retour .st-dort { grid-column: 1 / -1; } }
+/* Le colis refusé qui revient : le geste qui rend le stock. */
+.bo-retour { display: grid; gap: .75rem; padding-block-start: .875rem; margin-block-start: .25rem; border-block-start: 1px solid var(--ui-bord-leger); }
+.bo-retour-bouton { inline-size: 100%; justify-content: center; min-block-size: 2.75rem; }
+/* La fiche produit : le stock d'une déclinaison, en chiffre, à droite de son nom. */
+.var-qte { margin-inline-start: auto; font-size: .8125rem; color: var(--ui-texte-2); white-space: nowrap; }
+.var-qte b { font-size: 1.125rem; font-weight: 650; color: var(--ui-texte); }
+.var-qte[data-etat="bas"] b { color: #B45309; }
+.var-qte[data-etat="vide"] b { color: #B91C1C; }
+/* L'adresse, dans la carte de l'appel : à relire au client. */
+.bo-adresse-appel {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: .625rem;
+  padding: .75rem .875rem; border-radius: var(--ui-r-m, 10px); background: var(--ui-survol); font-size: .875rem;
+}
+.bo-adresse-appel > svg { margin-block-start: .125rem; color: var(--ui-texte-3); }
+.bo-adresse-appel p { display: grid; margin: 0; }
+.bo-adresse-appel .discret { font-size: .75rem; }
+/* Le message d'un geste, ramené en vue : sous l'en-tête collé du téléphone. */
+.bo-message { scroll-margin-block-start: 5rem; }
+/* Les gestes d'une étape, au téléphone : chacun sur sa ligne, lisible d'un coup d'œil. */
+@media (max-width: 479px) { .bo-action .bo-formulaire .bo-boutons > .btn { flex: 1 1 100%; justify-content: center; } }

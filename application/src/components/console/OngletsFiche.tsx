@@ -34,6 +34,17 @@ export function OngletsFiche({ produit, onglets, cote }: { produit: string; ongl
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- lu une fois, après l'hydratation
     if (depart && cles.includes(depart)) setActif(depart);
+    // Le lien menait à une partie de la fiche (#var-…, une réception déjà ouverte) : son panneau
+    // était caché au chargement, le curseur n'a pas pu s'y poser. Une fois l'onglet montré,
+    // l'écran va à la partie et le curseur dans son premier champ à remplir.
+    if (contenant) {
+      requestAnimationFrame(() => {
+        const cible = document.getElementById(h);
+        if (!cible) return;
+        cible.scrollIntoView({ block: "center" });
+        cible.querySelector<HTMLElement>("details[open] input:not([type=hidden]):not([type=radio]):not([type=checkbox]), details[open] textarea")?.focus({ preventScroll: true });
+      });
+    }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Un lien « #photos » ailleurs sur la page (la liste « à faire ») ouvre l'onglet.

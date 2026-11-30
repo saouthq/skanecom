@@ -568,6 +568,8 @@ def main():
     w("    (b, 'livraison.seuil_gratuite_millimes', '500000'),")
     w("    (b, 'catalogue.favoris',                 'true'),")
     w("    (b, 'compte.mot_de_passe',               'true'),")
+    w("    (b, 'stock.retour_au_colis_revenu',      'true'),")
+    w("    (b, 'catalogue.prevenir_retour',         'true'),")
     w("    (b, 'catalogue.ajout_carte',             'true'),")
     w("    (b, 'vitrine.partage',                   'true'),")
     w("    (b, 'vitrine.whatsapp_flottant',         'true'),")

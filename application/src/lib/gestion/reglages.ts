@@ -61,6 +61,8 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
     { cle: "commande.courriels_client", genre: "booleen" },
     { cle: "commande.courriel_equipe", genre: "booleen" },
     { cle: "commande.max_en_attente", genre: "entier" },
+    { cle: "stock.retour_au_colis_revenu", genre: "booleen" },
+    { cle: "backoffice.accueil", genre: "choix" },
   ],
   livraison: [
     { cle: "livraison.mode_frais", genre: "choix" },
@@ -211,6 +213,8 @@ const LIBELLES_COURTS: Record<string, string> = {
   "compte.obligatoire": "Compte client",
   "compte.verification": "Code de connexion",
   "compte.mot_de_passe": "Mot de passe client",
+  "stock.retour_au_colis_revenu": "Stock rendu au retour du colis",
+  "backoffice.accueil": "Page d'arrivée du backoffice",
   "commande.mode_confirmation": "Confirmation",
   "commande.max_en_attente": "Commandes en attente par numéro",
   "commande.achat_express": "Achat express",
@@ -265,6 +269,7 @@ const LIBELLES_COURTS: Record<string, string> = {
 function lisible(cle: string, v: unknown): string {
   if (cle === "compte.obligatoire") return v ? "obligatoire" : "invité possible";
   if (cle === "compte.verification") return v === "sms" ? "par SMS" : v === "email" ? "par e-mail" : "SMS ou e-mail, au choix";
+  if (cle === "backoffice.accueil") return v === "aujourdhui" ? "Aujourd'hui" : "les commandes";
   if (cle === "commande.mode_confirmation") return v === "automatique" ? "automatique" : "par téléphone";
   if (cle === "livraison.mode_frais") return v === "zone" ? "par zone" : "même tarif partout";
   if (cle === "livraison.seuil_gratuite_millimes") return Number(v) > 0 ? `${formateMontant(Number(v))} TND` : "jamais";

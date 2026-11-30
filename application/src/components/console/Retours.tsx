@@ -351,6 +351,24 @@ export function EnvoiFormulaires() {
         }
       }
 
+      // Un geste qui fait avancer une commande (?fait=) change toute la carte
+      // d'action : le message du résultat, en tête de page, doit se voir.
+      // Joué au téléphone (30/11) : « Confirmée » touché en bas d'écran, le
+      // message restait au-dessus, hors de vue, et l'on ne savait pas si
+      // c'était fait.
+      if (retourUrl.searchParams.has("fait") && !retourUrl.searchParams.has("erreur")) {
+        const m = document.querySelector<HTMLElement>("#principal .bo-message[role=status]");
+        const r = m?.getBoundingClientRect();
+        // L'en-tête collé du téléphone (et du bureau) couvre le haut de l'écran : un message dessous n'est pas « vu ».
+        const haut = document.querySelector<HTMLElement>(".app-haut")?.getBoundingClientRect().bottom ?? 0;
+        if (m && r && (r.top < Math.max(0, haut) || r.bottom > window.innerHeight)) {
+          m.scrollIntoView({ block: "center", behavior: reduit.matches ? "auto" : "smooth" });
+          if (!m.hasAttribute("tabindex")) m.setAttribute("tabindex", "-1");
+          // Un lien du message qui a déjà le focus (« Imprimer le reçu ») le garde.
+          if (!focus && !m.contains(document.activeElement)) focus = m;
+        }
+      }
+
       // Sinon, le focus reste où il était s'il existe encore, ou passe au
       // message (réussite ou refus) que la page vient d'afficher — l'écran
       // défile jusqu'à lui s'il n'est pas en vue.
@@ -359,7 +377,7 @@ export function EnvoiFormulaires() {
         focus = document.querySelector<HTMLElement>("#principal .message, #principal [role=alert], #principal [role=status]");
         if (focus && !focus.hasAttribute("tabindex")) focus.setAttribute("tabindex", "-1");
       }
-      focus?.focus();
+      focus?.focus({ preventScroll: focus.classList.contains("bo-message") });
 
       // Modifié, le formulaire gardait son pied collé en bas de l'écran
       // (form[data-modifie]) ; enregistré, le pied reprend sa place, parfois

@@ -52,7 +52,7 @@ export function BarreLot({ formulaire, geste, transporteur = "" }: { formulaire:
     : `Marquer livrées, payées${n ? ` (${n})` : ""}`;
 
   return (
-    <div className="bo-lot" role="group" aria-label={geste === "expedier" ? "Remettre plusieurs colis au livreur" : "Le point du livreur"}>
+    <div className="bo-lot" data-vide={n === 0 ? "" : undefined} role="group" aria-label={geste === "expedier" ? "Remettre plusieurs colis au livreur" : "Le point du livreur"}>
       <label className="opt bo-lot-tout">
         <input type="checkbox" checked={n === total} ref={(c) => { if (c) c.indeterminate = n > 0 && n < total; }}
                onChange={(e) => tout(e.target.checked)} aria-label="Tout cocher" />

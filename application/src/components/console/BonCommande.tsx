@@ -16,7 +16,8 @@ type Ligne = LigneACommander & { vignette: ReactNode; lien: string };
 
 export function BonCommande({ boutique, lignes }: { boutique: string; lignes: Ligne[] }) {
   const [qte, setQte] = useState<Record<string, number>>(() => Object.fromEntries(lignes.map((l) => [l.variante_id, l.suggere])));
-  const [gardees, setGardees] = useState<Set<string>>(() => new Set(lignes.map((l) => l.variante_id)));
+  const [gardees, setGardees] = useState<Set<string>>(() => new Set(lignes.filter((l) => !l.sans_vente).map((l) => l.variante_id)));
+  // Une rupture qui ne se vend pas part décochée : à vous de voir s'il faut en racheter.
   const [copie, setCopie] = useState(false);
   const choisies = lignes.filter((l) => gardees.has(l.variante_id) && (qte[l.variante_id] ?? 0) > 0);
   const pieces = choisies.reduce((s, l) => s + (qte[l.variante_id] ?? 0), 0);
@@ -72,6 +73,7 @@ export function BonCommande({ boutique, lignes }: { boutique: string; lignes: Li
                 <span className="discret tabular-nums">
                   {l.vendus} vendu{l.vendus > 1 ? "s" : ""} en 60 j{l.couverture_jours !== null && l.stock > 0 ? ` · ≈ ${l.couverture_jours} j` : ""}
                   {l.attendent ? ` · ${l.attendent} client${l.attendent > 1 ? "s" : ""} attend${l.attendent > 1 ? "ent" : ""}` : ""}
+                  {l.sans_vente ? " · à vous de voir" : ""}
                 </span>
               </span>
               <label className="bcf-qte">

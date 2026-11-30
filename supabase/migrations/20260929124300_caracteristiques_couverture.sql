@@ -48,6 +48,7 @@ as $$
           or p.categorie_id in (select id from rayons))
 $$;
 revoke execute on function private.produits_concernes(uuid, uuid) from public, anon, authenticated;
+revoke execute on function private.nombre_lu(text) from public, anon, authenticated;
 
 create function public.gestion_attributs_couverture(p_boutique_id uuid)
 returns jsonb

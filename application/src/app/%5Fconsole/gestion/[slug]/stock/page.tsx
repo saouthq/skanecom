@@ -59,12 +59,12 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
           <Link className="carte tb-chiffre st-chiffre-lien" href="#a-commander" data-alerte={c.a_commander ? "" : undefined}>
             <p className="tb-libelle">À commander</p>
             <p className="tb-valeur tabular-nums">{c.a_commander}</p>
-            <p className="tb-detail">{c.a_commander ? "ne tiendront pas trois semaines" : "rien d'urgent"}</p>
+            <p className="tb-detail">{c.a_commander ? "ruptures et ce qui ne tiendra pas trois semaines" : "rien d'urgent"}</p>
           </Link>
-          <Link className="carte tb-chiffre st-chiffre-lien" href={`${catalogue}?filtre=rupture`} data-alerte={c.ruptures ? "" : undefined}>
+          <Link className="carte tb-chiffre st-chiffre-lien" href="#a-commander" data-alerte={c.ruptures ? "" : undefined}>
             <p className="tb-libelle">En rupture</p>
             <p className="tb-valeur tabular-nums">{c.ruptures}</p>
-            <p className="tb-detail">{c.bas} autre{c.bas > 1 ? "s" : ""} sous le seuil d&apos;alerte</p>
+            <p className="tb-detail">{c.ruptures ? "dans « À commander » · " : ""}{c.bas} autre{c.bas > 1 ? "s" : ""} sous le seuil d&apos;alerte</p>
           </Link>
           <Link className="carte tb-chiffre st-chiffre-lien" href="#dormants">
             <p className="tb-libelle">Ce qui dort</p>
@@ -77,7 +77,7 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
           <div className="carte-tete">
             <div>
               <h2 id="t-a-commander" className="carte-titre-icone"><Icone nom="tendance" /> À commander</h2>
-              <p>Ce qui ne tiendra pas trois semaines au rythme des ventes, ou déjà sous son seuil d&apos;alerte. La quantité proposée couvre 45 jours ; ajustez-la, puis envoyez le bon au fournisseur.</p>
+              <p>Les ruptures, et ce qui ne tiendra pas trois semaines au rythme des ventes ou passe sous son seuil d&apos;alerte. La quantité proposée couvre 45 jours ; ajustez-la, puis envoyez le bon au fournisseur. Une rupture qui ne se vend pas part décochée : à vous de voir.</p>
             </div>
           </div>
           {t.a_commander.length === 0 ? (
@@ -97,6 +97,29 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
             />
           )}
         </section>
+
+        {t.retours.length ? (
+          <section className="carte" id="retours" aria-labelledby="t-retours">
+            <div className="carte-tete">
+              <div>
+                <h2 id="t-retours" className="carte-titre-icone"><Icone nom="refus" /> Colis refusés qui reviennent</h2>
+                <p>Leurs pièces ne sont pas encore en stock. Quand le livreur rapporte le colis, ouvrez la commande et cliquez « Colis revenu ».</p>
+              </div>
+            </div>
+            <ul className="st-liste" role="list">
+              {t.retours.map((r) => (
+                <li key={r.numero} className="st-ligne st-retour">
+                  <span className="ss-produit">
+                    <Link href={`/gestion/${slug}/commandes/${encodeURIComponent(r.numero)}`}>{r.numero}</Link>
+                    <span className="discret">{r.client}{r.le ? ` · refusée le ${JOUR.format(new Date(r.le))}` : ""}</span>
+                  </span>
+                  <span className="st-dort"><b className="tabular-nums">{r.pieces} pièce{r.pieces > 1 ? "s" : ""}</b><span className="discret">à remettre en stock</span></span>
+                  <span className="st-valeur tabular-nums">{formateMontant(r.total_millimes)} <span className="discret">TND</span></span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
         <section className="carte" id="dormants" aria-labelledby="t-dormants">
           <div className="carte-tete">

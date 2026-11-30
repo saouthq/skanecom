@@ -29,5 +29,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   const sb = await clientSession();
   const { data } = await sb.rpc("gestion_demandes_etat", { p_boutique_id: boutique.boutique_id });
   const d = data as { actif: boolean; site_vitrine: boolean; total: number } | null;
-  return vers(d?.site_vitrine && (d.actif || d.total) ? `/gestion/${slug}/demandes` : `/gestion/${slug}`);
+  if (d?.site_vitrine && (d.actif || d.total)) return vers(`/gestion/${slug}/demandes`);
+  // La page d'arrivée choisie par la boutique (réglage backoffice.accueil) : les commandes, ou le travail du jour.
+  const { data: r } = await sb.from("reglages").select("valeur").eq("boutique_id", boutique.boutique_id).eq("cle", "backoffice.accueil").maybeSingle();
+  return vers(r?.valeur === "aujourdhui" ? `/gestion/${slug}/aujourdhui` : `/gestion/${slug}`);
 }

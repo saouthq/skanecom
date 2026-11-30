@@ -121,8 +121,18 @@ export default async function FicheProduitBackoffice({
   // « Fiche complète à N % » : ce qui fait une bonne fiche, chaque manque mène à son onglet.
   const techRemplies = lignesTechniques.filter((l) => (l as { valeur?: string | null }).valeur).length;
   const aFaire: { libelle: string; ok: boolean; onglet: string }[] = [
-    { libelle: "Un nom et une description", ok: Boolean(f.nom) && (f.description ?? "").trim().length >= 80, onglet: "general" },
-    { libelle: "Un rayon et une marque", ok: Boolean(f.categorie_id) && Boolean(f.marque), onglet: "general" },
+    {
+      // Dire ce qui manque, pas seulement que ça manque.
+      libelle: (() => {
+        const n = (f.description ?? "").trim().length;
+        return !f.nom ? "Un nom" : n === 0 ? "Une description" : n < 80 ? `Une description plus longue (${n} caractères sur 80)` : "Un nom et une description";
+      })(),
+      ok: Boolean(f.nom) && (f.description ?? "").trim().length >= 80, onglet: "general",
+    },
+    {
+      libelle: !f.categorie_id && !f.marque ? "Un rayon et une marque" : !f.categorie_id ? "Un rayon" : !f.marque ? "Une marque" : "Un rayon et une marque",
+      ok: Boolean(f.categorie_id) && Boolean(f.marque), onglet: "general",
+    },
     { libelle: `Trois photos au moins (${f.images.length})`, ok: f.images.length >= 3, onglet: "photos" },
     { libelle: "Du stock à vendre", ok: stockTotal > 0, onglet: "prix" },
     ...(lignesTechniques.length ? [{ libelle: `La fiche technique (${techRemplies} sur ${lignesTechniques.length})`, ok: techRemplies === lignesTechniques.length, onglet: "technique" }] : []),
@@ -171,6 +181,10 @@ export default async function FicheProduitBackoffice({
             {f.publie
               ? <span className="ui-etat ui-etat-point ui-etat-vert">En vitrine</span>
               : <span className="ui-etat ui-etat-point">Brouillon</span>}
+            {f.publie && actives.length > 0 && stockTotal <= 0
+              ? <Link href="#prix" className="ui-etat ui-etat-point ui-etat-rouge">En rupture</Link>
+              : f.publie && actives.some((v) => v.stock <= 0)
+                ? <Link href="#prix" className="ui-etat ui-etat-point ui-etat-ambre">Une déclinaison épuisée</Link> : null}
           </>
         }
         description={
@@ -493,12 +507,16 @@ export default async function FicheProduitBackoffice({
                       <div className="var-tete">
                         <span className="var-nom">{v.libelle ?? "Déclinaison unique"}</span>
                         <span className="var-sku">{v.sku}</span>
-                        <span className={etat.classe}>{etat.texte}</span>
+                        {v.stock <= v.seuil || !f.publie ? <span className={etat.classe}>{etat.texte}</span> : null}
                         {v.minimum > 1 ? <span className="ui-etat" title="Quantité minimale d'une commande">Par {v.minimum} au moins</span> : null}
                         {operationDe.has(v.id) ? (
                           <span className="ui-etat ui-etat-violet" title={`Prix barrés : « ${operationDe.get(v.id)!.nom} »`}>−{operationDe.get(v.id)!.pourcentage}&nbsp;%</span>
                         ) : null}
                         {!v.actif ? <span className="ui-etat">Hors vente</span> : null}
+                        {/* Le chiffre qu'on vient chercher ici : combien il en reste. */}
+                        <span className="var-qte tabular-nums" data-etat={v.stock <= 0 ? "vide" : v.stock <= v.seuil ? "bas" : undefined}>
+                          <b>{v.stock}</b> en stock
+                        </span>
                       </div>
                       <div className="var-corps">
                         {modifie ? (

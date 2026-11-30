@@ -455,6 +455,20 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                       { valeur: "1", titre: "Le client l'annule lui-même", aide: "Tant que vous ne l'avez pas confirmée, « Mes commandes » propose « Annuler ma commande » : le stock revient, la liste le montre. Confirmée, il faut vous appeler." },
                     ]}
                   />
+                  <Alternative
+                    nom="stock.retour_au_colis_revenu" legende="Un colis refusé à la livraison" valeur={v("stock.retour_au_colis_revenu") ? "1" : "0"}
+                    options={[
+                      { valeur: "0", titre: "Le stock revient au refus", aide: "Dès que le refus est enregistré, les pièces sont de nouveau en vente. Simple, si le livreur rapporte les colis le jour même." },
+                      { valeur: "1", titre: "Le stock revient avec le colis", aide: "Le refus laisse les pièces de côté ; la page Stock liste les colis qui reviennent, et « Colis revenu » sur la commande les remet en vente. Rien ne se revend avant d'être sur l'étagère." },
+                    ]}
+                  />
+                  <Alternative
+                    nom="backoffice.accueil" legende="En ouvrant le backoffice" valeur={String(v("backoffice.accueil") ?? "commandes")}
+                    options={[
+                      { valeur: "commandes", titre: "Les commandes", aide: "On arrive sur la liste des commandes à confirmer." },
+                      { valeur: "aujourdhui", titre: "Aujourd'hui", aide: "On arrive sur le travail du jour : commandes, colis, encaissements, stock à réassortir." },
+                    ]}
+                  />
                   {ferme("commande.relance_paniers") !== undefined ? (
                     <Verrou element="div" titre="Relance des paniers abandonnés" formule={ferme("commande.relance_paniers")!}
                       aide="Le panier d'un acheteur connecté, relancé une fois par l'équipe, message prêt." />

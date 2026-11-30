@@ -15,6 +15,8 @@ import { PEUT_RELANCER } from "@/lib/gestion/paniers";
 import { duMois, enTnd, PEUT_FIXER, type Objectif } from "@/lib/gestion/objectif";
 import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import { jourArrivageCourt, type EcranArrivages } from "@/lib/gestion/arrivages";
+import { joursDepuis, type Encaissements } from "@/lib/gestion/encaissements";
+import { formateMontant } from "@/lib/prix";
 
 export const metadata: Metadata = { title: "Aujourd'hui" };
 
@@ -99,7 +101,7 @@ export default async function Aujourdhui({ params }: { params: Promise<{ slug: s
   const { boutique } = await exigeMembre(slug);
   const sb = await clientSession();
   const confirme = CONFIRMER.includes(boutique.role);
-  const [{ data, error }, { data: file }, { data: alertes }, { data: paniers }, { data: dob }, { data: arr }, { data: dem }] = await Promise.all([
+  const [{ data, error }, { data: file }, { data: alertes }, { data: paniers }, { data: dob }, { data: arr }, { data: dem }, { data: enc }] = await Promise.all([
     sb.rpc("gestion_aujourdhui", { p_boutique_id: boutique.boutique_id }),
     // La première de la file « à confirmer » : la plus ancienne (gestion_liste_commandes).
     confirme
@@ -117,6 +119,8 @@ export default async function Aujourdhui({ params }: { params: Promise<{ slug: s
     sb.rpc("gestion_arrivages", { p_boutique_id: boutique.boutique_id }),
     // Les demandes du formulaire de contact de la vitrine (réglage vitrine.formulaire_contact).
     sb.rpc("gestion_demandes_etat", { p_boutique_id: boutique.boutique_id }),
+    // L'argent chez les livreurs : la direction le suit chaque jour (Encaissements).
+    DIRECTION.includes(boutique.role) ? sb.rpc("gestion_encaissements", { p_boutique_id: boutique.boutique_id }) : Promise.resolve({ data: null }),
   ]);
   // Référence → la date du premier arrivage attendu qui l'apporte (recette du 05/10).
   const arrivePar = new Map<string, string>();
@@ -133,6 +137,11 @@ export default async function Aujourdhui({ params }: { params: Promise<{ slug: s
   const maintenant = new Date();
   const c = e.commandes;
 
+  const en = enc as Encaissements | null;
+  const encaisse = en ? (() => {
+    const jours = en.a_recevoir.reduce((m, g) => Math.max(m, joursDepuis(g.plus_ancienne, Date.now())), 0);
+    return { colis: en.a_recevoir.reduce((n, g) => n + g.nombre, 0), montant: en.a_recevoir.reduce((n, g) => n + g.total_millimes, 0), jours, enRetard: jours > 10 };
+  })() : null;
   const demandes = dem as { actif: boolean; site_vitrine: boolean; nouvelles: number; total: number } | null;
   const tacheDemandes: Tache[] = demandes?.actif || demandes?.total
     ? [{ cle: "demandes", nombre: demandes.nouvelles, icone: "message", href: `${base}/demandes`,
@@ -176,6 +185,12 @@ export default async function Aujourdhui({ params }: { params: Promise<{ slug: s
           titre: "Prêtes au comptoir", detail: "Le client vient la retirer : la commande l'attend au magasin." }]
       : []),
     ...(vitrineSeule ? [] : tacheDemandes),
+    ...(encaisse && encaisse.colis
+      ? [{ cle: "encaissements", nombre: encaisse.colis, icone: "billet" as NomIcone, href: `${base}/encaissements`, enCours: true, alerte: encaisse.enRetard,
+          titre: "Argent chez les livreurs",
+          detail: `${formateMontant(encaisse.montant)} TND pour ${encaisse.colis} colis livré${encaisse.colis > 1 ? "s" : ""}`
+            + (encaisse.enRetard ? ` · le plus ancien attend depuis ${encaisse.jours} jours : réclamez le versement.` : " : à rapprocher au prochain versement.") }]
+      : []),
     ...(e.modules.sav !== null
       ? [{ cle: "sav", nombre: e.modules.sav, icone: "outil" as const, href: `${base}/sav`,
           titre: "Demandes de SAV", detail: e.modules.sav ? "Nouvelles : le client attend un appel." : "Aucune nouvelle demande." }]
@@ -280,6 +295,9 @@ export default async function Aujourdhui({ params }: { params: Promise<{ slug: s
             ))}
           </ul>
           <div className="jd-stock-gestes">
+            <Link className="btn btn-primaire btn-petit" href={`${base}/stock#a-commander`}>
+              Préparer la commande fournisseur <Icone nom="droite" taille={14} />
+            </Link>
             {/* La liste montre les plus urgentes ; le catalogue, toutes. */}
             {e.stock.ruptures + e.stock.bas > e.stock.pieces.length ? (
               <Link className="btn btn-second btn-petit" href={`${base}/produits?filtre=stock_bas`}>

@@ -133,6 +133,7 @@ const FAIT: Record<string, string> = {
   livrer: "Livraison enregistrée : le paiement est encaissé.",
   skanfact: "C'est fait dans SkanFact.",
   refuser: "Refus enregistré. Le stock est rendu.",
+  "colis-revenu": "Colis revenu : ses pièces sont de nouveau en stock.",
   note: "Note interne enregistrée.",
   modifiee: "Articles modifiés : le stock et le total suivent. Dites le nouveau total au client.",
   adresse: "Adresse changée : les frais de livraison suivent. Dites le nouveau total au client.",
@@ -151,7 +152,8 @@ const SUITE: Record<string, [string, string]> = {
   annuler: ["a_confirmer", "Commandes à confirmer"],
   expedier: ["a_preparer", "Colis à préparer"],
   livrer: ["expediees", "Colis en route"],
-  refuser: ["expediees", "Colis en route"],
+  refuser: ["expediees", "Les autres colis en route"],
+  "colis-revenu": ["expediees", "Les colis en route"],
 };
 
 const REMBOURSER = "Payée en ligne : le remboursement du client se fait depuis votre espace Konnect, l'argent n'est jamais passé par SkanEcom.";
@@ -358,7 +360,22 @@ export default async function FicheCommande({
     ? await sb.from("reglages").select("valeur").eq("boutique_id", boutique.boutique_id).eq("cle", "livraison.transporteur").maybeSingle()
     : { data: null };
   const transporteurParDefaut = typeof transporteurRegle?.valeur === "string" ? transporteurRegle.valeur : "";
+  // Les transporteurs déjà utilisés par la boutique : on choisit au lieu de retaper (et de mal orthographier).
+  const { data: tu } = f.statut === "confirmee"
+    ? await sb.from("commandes").select("transporteur").eq("boutique_id", boutique.boutique_id).not("transporteur", "is", null)
+        .order("expediee_at", { ascending: false }).limit(300)
+    : { data: null };
+  const transporteursConnus = [...new Set([transporteurParDefaut, ...((tu ?? []) as { transporteur: string | null }[]).map((t) => (t.transporteur ?? "").trim())].filter(Boolean))].slice(0, 12);
   const etatSkanFact = sf as EtatFactureSkanFact | null;
+  const { data: rc } = f.statut === "expediee" && f.mode_livraison !== "retrait"
+    ? await sb.from("reglages").select("valeur").eq("boutique_id", boutique.boutique_id).eq("cle", "stock.retour_au_colis_revenu").maybeSingle()
+    : { data: null };
+  const retourAuColis = rc?.valeur === true;
+  // Refusée, colis encore chez le livreur (réglage stock.retour_au_colis_revenu) : le stock attend.
+  const { data: rs } = f.statut === "refusee"
+    ? await sb.from("commandes").select("stock_reintegre").eq("boutique_id", boutique.boutique_id).eq("numero", f.numero).maybeSingle()
+    : { data: null };
+  const colisEnRetour = f.statut === "refusee" && rs?.stock_reintegre === false;
   // La facture au nom d'une société (migration …_facturation_commande) : demandée au tunnel, ou notée ici.
   const { data: fa } = await sb.rpc("gestion_facturation", { p_boutique_id: boutique.boutique_id, p_numero: f.numero });
   const fact = fa as EtatFacturation | null;
@@ -392,6 +409,7 @@ export default async function FicheCommande({
   const fait = messages.fait === "appel-confirmee" && attendArrivage
     ? "Commande confirmée : elle attend son arrivage, puis passe à la préparation."
     : messages.fait === "livrer" && payeeEnLigne ? (retrait ? "Retrait enregistré (payée en ligne)." : "Livraison enregistrée (payée en ligne).")
+    : messages.fait === "refuser" && colisEnRetour ? "Refus enregistré. Le colis revient : son stock sera rendu quand vous cliquerez « Colis revenu »."
     : messages.fait ? ((retrait ? FAIT_RETRAIT[messages.fait] : undefined) ?? FAIT[messages.fait]) : undefined;
 
   const journal = [
@@ -454,14 +472,14 @@ export default async function FicheCommande({
         actions={
           f.statut === "annulee" || f.statut === "refusee" ? null : (
             <>
-              {!retrait && ["confirmee", "expediee"].includes(f.statut) ? (
+              {!retrait && f.statut === "expediee" ? (
                 <Link href={`/gestion/${slug}/bordereaux?n=${encodeURIComponent(f.numero)}`} className="btn btn-second">
                   <Icone nom="fichier" /> Bordereau
                 </Link>
               ) : null}
               {/* Le reçu à remettre au client (au comptoir, dans le colis, au retrait). */}
               <Link href={`/gestion/${slug}/commandes/${f.numero}/recu`} className="btn btn-second">
-                <Icone nom="fichier" /> Reçu
+                <Icone nom="fichier" /> Imprimer le reçu
               </Link>
             </>
           )
@@ -476,7 +494,9 @@ export default async function FicheCommande({
             </span>
             <span className="bo-progression-texte">
               <span>{e.libelle}</span>
-              {e.quand ? <span className="discret">{quand(e.quand, maintenant)}</span> : null}
+              {e.quand ? <span className="discret">{quand(e.quand, maintenant)}</span>
+                /* L'étape surlignée est celle qui vient, pas l'état de la commande (la pastille le dit). */
+                : e.etat === "courant" ? <span className="discret">{e.cle === "livree" && f.statut === "expediee" ? "en route" : "à faire"}</span> : null}
             </span>
           </li>
         ))}
@@ -547,6 +567,18 @@ export default async function FicheCommande({
                         : <>Appelez {prenom} pour confirmer l&apos;adresse et la disponibilité, puis notez le résultat.</>}
                     </p>
                     {f.client ? <ASavoir client={f.client} maintenant={maintenant} titre="À savoir avant d'appeler" /> : null}
+                    {!retrait && !f.sur_place ? (
+                      /* L'adresse à relire au client pendant l'appel : sous les yeux, pas quatre écrans plus bas. */
+                      <div className="bo-adresse-appel">
+                        <Icone nom="lieu" taille={16} />
+                        <p>
+                          <span className="discret">À relire au client</span>
+                          <span>{[f.livraison.ligne1, f.livraison.ligne2].filter(Boolean).join(", ")}</span>
+                          <span>{f.livraison.code_postal ? `${f.livraison.code_postal} ` : ""}{lieu(f.livraison.ville, f.livraison.gouvernorat)}</span>
+                        </p>
+                        {adresseModifiable ? <a href="#livraison-titre" className="lien">Modifier</a> : null}
+                      </div>
+                    ) : null}
                     <div className="bo-contact">
                       <a className="btn btn-primaire btn-grand" href={lienAppel(f.contact.telephone)}>
                         <Icone nom="telephone" /> Appeler le {telephoneLisible(f.contact.telephone)}
@@ -710,7 +742,11 @@ export default async function FicheCommande({
                     <div className="deux-colonnes">
                       <div className="champ">
                         <label htmlFor="transporteur">Transporteur</label>
-                        <input id="transporteur" name="transporteur" maxLength={80} defaultValue={f.transporteur ?? transporteurParDefaut} placeholder="Nom du livreur ou de la société" />
+                        <input id="transporteur" name="transporteur" maxLength={80} defaultValue={f.transporteur ?? transporteurParDefaut} placeholder="Nom du livreur ou de la société"
+                               list={transporteursConnus.length ? "transporteurs-connus" : undefined} autoComplete="off" />
+                        {transporteursConnus.length ? (
+                          <datalist id="transporteurs-connus">{transporteursConnus.map((t) => <option key={t} value={t} />)}</datalist>
+                        ) : null}
                       </div>
                       <div className="champ">
                         <label htmlFor="suivi">
@@ -721,6 +757,9 @@ export default async function FicheCommande({
                     </div>
                     <div className="bo-boutons">
                       <button type="submit" className="btn btn-primaire"><Icone nom="camion" /> Marquer expédiée</button>
+                      <Link href={`/gestion/${slug}/bordereaux?n=${encodeURIComponent(f.numero)}`} className="btn btn-second">
+                        <Icone nom="fichier" /> Imprimer le bordereau
+                      </Link>
                     </div>
                   </form>
                 ) : (
@@ -769,7 +808,7 @@ export default async function FicheCommande({
                           </label>
                           <input id="commentaire" name="commentaire" maxLength={500} placeholder="Absent deux fois, colis revenu" />
                         </div>
-                        <p className="aide">Le stock revient automatiquement. Un refus du client ou un client injoignable compte sur sa fiche.</p>
+                        <p className="aide">{retourAuColis ? "Le stock reviendra quand le colis sera de retour (« Colis revenu »)." : "Le stock revient automatiquement."} Un refus du client ou un client injoignable compte sur sa fiche.</p>
                         {payeeEnLigne ? <p className="aide">{REMBOURSER}</p> : null}
                         <div className="bo-boutons">
                           <button type="submit" className="btn btn-danger bo-danger">Enregistrer le refus</button>
@@ -786,7 +825,7 @@ export default async function FicheCommande({
                 <div className="bo-action-tete">
                   <span className="bo-action-icone"><Icone nom={f.statut === "livree" ? "succes" : f.statut === "refusee" ? "refus" : "croix"} /></span>
                   <div>
-                    <p className="bo-action-sur">Commande clôturée</p>
+                    <p className="bo-action-sur">{colisEnRetour ? "Colis en retour" : "Commande clôturée"}</p>
                     <h2 id="action-titre">{statut}</h2>
                   </div>
                 </div>
@@ -794,10 +833,21 @@ export default async function FicheCommande({
                   {f.statut === "livree"
                     ? `${retrait ? "Retirée" : "Livrée"} ${f.livree_le ? quand(f.livree_le, maintenant) : ""} : ${formatePrix(f.total_millimes)} ${payeeEnLigne ? "payés en ligne" : "encaissés"}.`
                     : f.statut === "refusee"
-                      ? `${(retrait ? LIBELLES_ORIGINE_NON_RETRAIT : LIBELLES_ORIGINE_REFUS)[f.refus_origine ?? ""] ?? statut}${f.refus_commentaire ? ` : ${f.refus_commentaire}` : ""}. Le stock est revenu.`
+                      ? `${(retrait ? LIBELLES_ORIGINE_NON_RETRAIT : LIBELLES_ORIGINE_REFUS)[f.refus_origine ?? ""] ?? statut}${f.refus_commentaire ? ` : ${f.refus_commentaire}` : ""}.${colisEnRetour ? "" : " Le stock est revenu."}`
                       : `Motif : ${f.motif_annulation ?? "non précisé"}. Le stock est revenu.`}
                 </p>
                 {payeeEnLigne && f.statut !== "livree" ? <p className="bo-action-aide">{REMBOURSER}</p> : null}
+                {colisEnRetour ? (
+                  <div className="bo-retour">
+                    <p className="bo-action-aide"><b>Le colis revient.</b> Ses {articles} pièce{articles > 1 ? "s" : ""} ne sont pas encore en stock : le site ne les revend pas tant qu&apos;elles ne sont pas sur l&apos;étagère.</p>
+                    {peut(role, ["proprietaire", "admin", "confirmateur", "preparateur"]) ? (
+                      <form action={action} method="post">
+                        <input type="hidden" name="action" value="colis-revenu" />
+                        <button type="submit" className="btn btn-primaire bo-retour-bouton"><Icone nom="colis" /> Colis revenu : remettre en stock</button>
+                      </form>
+                    ) : null}
+                  </div>
+                ) : null}
               </section>
             )}
 

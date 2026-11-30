@@ -97,6 +97,18 @@
   .co-recherche { display: none; }
   .co-ouverture { min-block-size: 0; }
   .co-ouverture-chapo { font-size: .9375rem; }
+  /* Mobile d'abord (joué au téléphone le 30/11) : les rayons sur quatre lignes
+     poussaient tout produit sous le pli. Une seule ligne qui défile au doigt,
+     jusqu'au bord de l'écran ; un titre et une marge plus serrés. */
+  .co-ouverture-contenu { gap: .75rem; padding: 1.5rem 1.25rem 1.25rem; }
+  .co-ouverture h1 { font-size: calc(clamp(1.875rem, 8.5vw, 2.5rem) * var(--echelle-titres, 1)); }
+  .co-raccourcis {
+    flex-wrap: nowrap; justify-self: stretch; overflow-x: auto; margin-inline-end: -1.25rem; padding-inline-end: 1.25rem;
+    scrollbar-width: none; scroll-snap-type: x proximity; -webkit-mask-image: linear-gradient(to right, #000 85%, transparent);
+    mask-image: linear-gradient(to right, #000 85%, transparent);
+  }
+  .co-raccourcis::-webkit-scrollbar { display: none; }
+  .co-raccourcis a { flex: none; white-space: nowrap; scroll-snap-align: start; }
 }
 .co-lien { display: inline-flex; align-items: center; gap: .375rem; color: var(--theme-surface); text-decoration: underline; text-underline-offset: .25em; }
 @media (min-width: 900px) {

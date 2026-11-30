@@ -106,7 +106,7 @@
   border-radius: 999px; background: #25D366; color: #fff; text-decoration: none;
   box-shadow: 0 10px 28px -8px rgb(0 0 0 / .32), 0 2px 6px rgb(0 0 0 / .12);
   animation: whatsapp-arrive .6s var(--theme-courbe) 1.2s backwards;
-  transition: transform .3s var(--theme-courbe), box-shadow .3s var(--theme-courbe);
+  transition: transform .3s var(--theme-courbe), box-shadow .3s var(--theme-courbe), opacity .2s;
 }
 .whatsapp-flottant:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 16px 34px -10px rgb(0 0 0 / .38), 0 2px 6px rgb(0 0 0 / .12); }
 .whatsapp-flottant:focus-visible { outline: 2px solid var(--theme-encre); outline-offset: 3px; }
@@ -302,3 +302,9 @@ html:has(.tunnel-page, .merci-page) :is(.lettre, .pied-moyens) { display: none; 
 .panne-aide { margin: .25rem 0 0; color: var(--theme-encre-doux); font-size: .875rem; }
 .panne-ref { font-variant-numeric: tabular-nums; }
 @media (max-width: 480px) { .panne-actions > * { flex: 1 1 100%; } }
+
+/* Les suggestions de la recherche ouvertes, ou un champ en cours de saisie au
+   téléphone : la bulle WhatsApp s'écarte (elle couvrait « Voir les N résultats »). */
+html:has(.recherche-suggestions[data-ouvert]) .whatsapp-flottant {
+  opacity: 0; pointer-events: none; transform: translateY(.5rem) scale(.9);
+}

@@ -137,7 +137,7 @@ export default async function DoubleAuthentification({ searchParams }: {
               <div className="champ">
                 <label htmlFor="code">Saisissez le code à six chiffres</label>
                 <input id="code" name="code" className="chiffres" inputMode="numeric" pattern="[0-9]{6}" maxLength={6}
-                  autoComplete="one-time-code" required autoFocus={!secours} placeholder="000000" />
+                  autoComplete="one-time-code" required placeholder="000000" />
               </div>
             </li>
           </ol>

@@ -256,8 +256,18 @@ export function FicheAchat({
         </div>
       ) : variante && !disponible ? (
         <div className="fiche-indisponible">
-          <p>{t.produit.indisponibleTitre}</p>
-          <p className="legende">{prevenirRetour ? t.alerte.indisponibleTexte : t.produit.indisponibleTexte}</p>
+          {/* Un produit sans déclinaison à choisir : rien d'autre à prendre, on ne parle pas de « combinaison ». */}
+          {produit.options.length === 0 ? (
+            <>
+              <p>{t.produit.epuiseTitre}</p>
+              <p className="legende">{prevenirRetour ? t.alerte.epuiseTexte : t.produit.epuiseTexte}</p>
+            </>
+          ) : (
+            <>
+              <p>{t.produit.indisponibleTitre}</p>
+              <p className="legende">{prevenirRetour ? t.alerte.indisponibleTexte : t.produit.indisponibleTexte}</p>
+            </>
+          )}
           {prevenirRetour ? <AlerteRetour key={variante.id} varianteId={variante.id} /> : null}
         </div>
       ) : null}

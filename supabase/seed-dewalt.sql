@@ -32,6 +32,8 @@ begin
     (b, 'livraison.seuil_gratuite_millimes', '500000'),
     (b, 'catalogue.favoris',                 'true'),
     (b, 'compte.mot_de_passe',               'true'),
+    (b, 'stock.retour_au_colis_revenu',      'true'),
+    (b, 'catalogue.prevenir_retour',         'true'),
     (b, 'catalogue.ajout_carte',             'true'),
     (b, 'vitrine.partage',                   'true'),
     (b, 'vitrine.whatsapp_flottant',         'true'),

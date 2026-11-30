@@ -1,3 +1,4 @@
+import type { EcranReassort } from "@/lib/gestion/reassort";
 import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session";
 import { memeOrigine, vers, versAvecErreur } from "@/lib/console/http";
 import { messageReception } from "@/lib/gestion/reception";
@@ -45,5 +46,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   // Venu de la fiche d'un produit : la page de retour le garde (son filtre, et le lien vers la fiche).
   const produit = String(f.get("produit") ?? "");
   const suite: Record<string, string> = /^[0-9a-f-]{36}$/.test(produit) ? { produit, q: String(f.get("filtre") ?? "").slice(0, 120) } : {};
+  // Des pièces attendues (« Prévenez-moi ») reviennent : la suite, c'est prévenir ceux qui les attendaient.
+  const recues = new Set(lignes.map((l) => l.variante_id));
+  const { data: ecran } = await sb.rpc("gestion_alertes_retour", { p_boutique_id: boutique.boutique_id });
+  const prevenir = ((ecran as EcranReassort | null)?.pieces ?? []).filter((x) => recues.has(x.variante_id)).reduce((n, x) => n + x.a_prevenir.length, 0);
+  if (prevenir > 0) suite.prevenir = String(prevenir);
   return vers(`${page}?${new URLSearchParams({ recues: String(r.pieces), declinaisons: String(r.declinaisons), ...suite })}`);
 }

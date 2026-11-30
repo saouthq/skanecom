@@ -49,8 +49,12 @@ export function SpecsVariante({
     );
   }
 
+  // Une caractéristique qui redit la référence (« Référence : DCG405P2 ») : la ligne « Réf. » la dit déjà.
+  const sku = variante.sku.trim().toUpperCase();
+  const redit = (c: { valeur: string | null }) => (c.valeur ?? "").trim().toUpperCase() === sku;
+
   if (mode === "cles") {
-    const propres = (produit.caracteristiques ?? []).filter((c) => !variante.options?.[c.cle] && c.valeur);
+    const propres = (produit.caracteristiques ?? []).filter((c) => !variante.options?.[c.cle] && c.valeur && !redit(c));
     const cles = [...propres.filter((c) => c.en_carte), ...propres.filter((c) => !c.en_carte)].slice(0, 4);
     if (cles.length < 2) return null;
     return (
@@ -72,7 +76,7 @@ export function SpecsVariante({
   const lignes: [string, string][] = [
     // Une caractéristique du même nom qu'un axe de la déclinaison lui cède la place.
     ...(produit.caracteristiques ?? [])
-      .filter((c) => !variante.options?.[c.cle])
+      .filter((c) => !variante.options?.[c.cle] && !redit(c))
       .map((c): [string, string] => [champ(c, "label") || c.cle, valeurAvecUnite(c.valeur, c)]),
     ...produit.options
       .filter((o) => variante.options?.[o.cle])

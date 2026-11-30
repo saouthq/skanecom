@@ -22,7 +22,7 @@ export default async function Reception({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ recues?: string; declinaisons?: string; erreur?: string; q?: string; produit?: string }>;
+  searchParams: Promise<{ recues?: string; declinaisons?: string; erreur?: string; q?: string; produit?: string; prevenir?: string }>;
 }) {
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -47,6 +47,11 @@ export default async function Reception({
         {n > 0 ? (
           <p className="message message-succes" role="status">
             Réception enregistrée : {n} pièce{n > 1 ? "s" : ""} sur {messages.declinaisons} déclinaison{Number(messages.declinaisons) > 1 ? "s" : ""}, au journal du stock.
+            {Number(messages.prevenir) > 0 ? (
+              <>{" "}<Link href={`/gestion/${slug}/reassort`}>
+                {Number(messages.prevenir) > 1 ? `${messages.prevenir} clients attendaient ces produits : les prévenir` : "Un client attendait ce produit : le prévenir"}
+              </Link></>
+            ) : null}
             {origine ? (
               <>{" "}<Link href={`${catalogue}/${origine.id}${origine.publie ? "#t-fiche" : ""}`} autoFocus>{origine.publie ? `Retour à la fiche « ${origine.nom} »` : `« ${origine.nom} » : le mettre en vitrine`}</Link></>
             ) : null}

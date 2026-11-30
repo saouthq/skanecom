@@ -19,7 +19,12 @@ export type LigneACommander = {
   couverture_jours: number | null;
   suggere: number;
   prix_millimes: number;
+  /** En rupture, rien vendu en 60 jours, personne n'attend : à vous de voir. */
+  sans_vente: boolean;
 };
+
+/** Un colis refusé qui revient (réglage stock.retour_au_colis_revenu) : son stock attend. */
+export type RetourAttendu = { numero: string; client: string; total_millimes: number; pieces: number; le: string | null };
 
 export type LigneDormante = {
   variante_id: string;
@@ -37,6 +42,7 @@ export type LigneDormante = {
 export type TableauStock = {
   chiffres: { references: number; pieces: number; valeur_millimes: number; ruptures: number; bas: number; a_commander: number; dormants: number };
   a_commander: LigneACommander[];
+  retours: RetourAttendu[];
   dormants: LigneDormante[];
 };
 

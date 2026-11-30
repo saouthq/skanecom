@@ -3356,7 +3356,7 @@ if (section("8")) {
     verifie(/Remise au client, payée au comptoir/.test(await page.locator("main").innerText()), "l'historique le dit");
     await capture(page, "gestion-saisie-comptoir");
     // Le client attend son papier : « Imprimer le reçu » a le focus, Entrée l'ouvre.
-    const recu = page.getByRole("link", { name: "Imprimer le reçu" });
+    const recu = page.locator(".bo-message").getByRole("link", { name: "Imprimer le reçu" });
     verifie(await recu.evaluate((e) => e === document.activeElement).catch(() => false), "après la vente, le focus est sur « Imprimer le reçu »");
     await page.keyboard.press("Enter");
     await page.locator(".rcu").waitFor({ timeout: 15000 });

@@ -58,6 +58,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
         ...base, p_statut_attendu: statut, p_origine: texte("origine"), p_commentaire: texte("commentaire"),
       }));
       break;
+    case "colis-revenu":
+      ({ error: erreur } = await sb.rpc("gestion_colis_revenu", base));
+      break;
     case "note":
       ({ error: erreur } = await sb.rpc("gestion_note", { ...base, p_note: String(f.get("note") ?? "") }));
       break;
@@ -83,6 +86,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   // Confirmée, livrée, refusée, annulée : ce que la base a mis dans la file du SkanFact
   // du commerçant (module skanfact) part tout de suite — une facture, un paiement, un
   // retour. Ce qui l'empêche reste dans la file ; le geste, lui, est fait.
-  if (!["note", "a-la-livraison", "facturation", "facturation-retirer"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
+  if (!["note", "colis-revenu", "a-la-livraison", "facturation", "facturation-retirer"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
   return vers(`${fiche}?fait=${encodeURIComponent(fait)}`);
 }
