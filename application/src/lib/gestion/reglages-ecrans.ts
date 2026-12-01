@@ -11,7 +11,7 @@ import type { NomIcone } from "@/components/console/Icone";
 
 export type Groupe =
   | "commandes" | "livraison" | "paiement" | "vitrine" | "contact"
-  | "service" | "publicite" | "legal" | "donnees" | "journal";
+  | "service" | "publicite" | "referencement" | "legal" | "donnees" | "journal";
 
 export const GROUPES: { cle: Groupe; titre: string; icone: NomIcone; description: string }[] = [
   { cle: "commandes", titre: "Commandes", icone: "commandes", description: "Qui peut commander, le code de connexion, la confirmation." },
@@ -21,6 +21,7 @@ export const GROUPES: { cle: Groupe; titre: string; icone: NomIcone; description
   { cle: "contact", titre: "Contact et réseaux", icone: "message", description: "WhatsApp, téléphone, horaires, Instagram, Facebook, TikTok." },
   { cle: "service", titre: "Service client", icone: "outil", description: "La garantie annoncée et les avis des clients." },
   { cle: "publicite", titre: "Publicité", icone: "graphique", description: "Les pixels Meta et TikTok de vos campagnes." },
+  { cle: "referencement", titre: "Référencement", icone: "recherche", description: "Être trouvé sur Google, Bing et par les assistants (IA)." },
   { cle: "legal", titre: "Informations légales", icone: "fichier", description: "L'identité de la boutique, pour ses pages légales." },
   { cle: "donnees", titre: "Vos données", icone: "importer", description: "Tout ce que la boutique a enregistré, dans un tableur." },
   { cle: "journal", titre: "Journal", icone: "journal", description: "Chaque changement, avec son auteur et son heure." },
@@ -34,6 +35,7 @@ const SECTION_GROUPE: Record<string, Groupe> = {
   contact: "contact",
   sav: "service", avis: "service",
   publicite: "publicite",
+  referencement: "referencement",
   legal: "legal",
   donnees: "donnees",
   journal: "journal",

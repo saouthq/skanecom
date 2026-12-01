@@ -1,0 +1,135 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { EnTetePage } from "@/components/console/Coquille";
+import { Icone } from "@/components/console/Icone";
+import { clientSession, exigeMembre } from "@/lib/console/session";
+
+export const metadata: Metadata = { title: "Fiches et référencement" };
+
+/* ============================================================================
+   LES FICHES, VUES PAR GOOGLE (migration …_referencement) — ce qui manque aux
+   produits publiés pour être bien lus : par le moteur, par Google Shopping
+   (le flux produits), par les assistants. Trois gravités : ce que Google
+   refuse, ce qui fait mal ressortir la fiche, les conseils.
+   ========================================================================== */
+
+type Probleme = "photo" | "prix" | "description" | "marque" | "doublon" | "titre" | "photo_unique" | "code_barres";
+type Etat = {
+  total: number;
+  pretes: number;
+  manques: Record<Probleme, number>;
+  fiches: { id: string; slug: string; nom: string; problemes: Probleme[] }[];
+};
+
+const PROBLEMES: Record<Probleme, { court: string; titre: string; pourquoi: string; gravite: "bloquant" | "important" | "conseil"; onglet?: string }> = {
+  photo: { court: "Sans photo", titre: "Sans photo", gravite: "bloquant",
+    pourquoi: "Google refuse un produit sans photo dans son flux, et personne ne clique sur une fiche vide." },
+  prix: { court: "Sans prix", titre: "Sans prix", gravite: "bloquant",
+    pourquoi: "Aucune déclinaison en vente n'a de prix : la fiche n'entre pas dans le flux." },
+  description: { court: "Description trop courte", titre: "Description absente ou trop courte", gravite: "important",
+    pourquoi: "Moins de 80 caractères : Google n'a rien à lire, et un assistant n'a rien à citer. Quelques phrases suffisent — la rédaction peut les proposer." },
+  marque: { court: "Sans marque", titre: "Sans marque", gravite: "important",
+    pourquoi: "Google Shopping demande la marque pour reconnaître le produit. Elle s'écrit sur la fiche." },
+  doublon: { court: "Même nom qu'une autre", titre: "Deux fiches du même nom", gravite: "important",
+    pourquoi: "Google ne sait pas laquelle montrer, et n'en montre souvent aucune. Précisez ce qui les distingue (le modèle, la taille)." },
+  titre: { court: "Nom trop long", titre: "Nom de plus de 65 caractères", gravite: "conseil",
+    pourquoi: "Google le coupe dans ses résultats. Un « titre pour Google » plus court s'écrit sur la fiche, sans changer le nom." },
+  photo_unique: { court: "Une seule photo", titre: "Une seule photo", gravite: "conseil",
+    pourquoi: "Deux ou trois photos (de face, de côté, en situation) vendent mieux et ressortent mieux dans Google Images." },
+  code_barres: { court: "Sans code-barres", titre: "Sans code-barres", gravite: "conseil",
+    pourquoi: "Le code-barres du fabricant (EAN) permet à Google de reconnaître le produit à coup sûr. Sans lui, la marque et la référence suffisent." },
+};
+const ORDRE: Probleme[] = ["photo", "prix", "description", "marque", "doublon", "titre", "photo_unique", "code_barres"];
+const TON = { bloquant: "ui-etat-rouge", important: "ui-etat-ambre", conseil: "" } as const;
+const NOM_GRAVITE = { bloquant: "Bloquant", important: "Important", conseil: "Conseil" } as const;
+
+export default async function PageReferencement({ params, searchParams }: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ manque?: string }>;
+}) {
+  const [{ slug }, { manque }] = await Promise.all([params, searchParams]);
+  const { boutique } = await exigeMembre(slug);
+  const sb = await clientSession();
+  const { data, error } = await sb.rpc("gestion_referencement", { p_boutique_id: boutique.boutique_id });
+  if (error) throw new Error(`État du référencement illisible : ${error.message}`);
+  const e = data as Etat;
+  const filtre = ORDRE.includes(manque as Probleme) ? (manque as Probleme) : null;
+  const fiches = filtre ? e.fiches.filter((f) => f.problemes.includes(filtre)) : e.fiches;
+  const pourcent = e.total > 0 ? Math.round((e.pretes / e.total) * 100) : 0;
+  const base = `/gestion/${slug}/produits/referencement`;
+  const presents = ORDRE.filter((p) => (e.manques[p] ?? 0) > 0);
+
+  return (
+    <>
+      <EnTetePage
+        avant={<Link href={`/gestion/${slug}/reglages/referencement`}><Icone nom="retour" taille={14} /> Référencement</Link>}
+        titre="Vos fiches, vues par Google"
+        description="Ce qui manque aux produits en vente pour bien ressortir dans Google, dans Google Shopping et dans les réponses des assistants."
+      />
+      {e.total === 0 ? (
+        <div className="carte"><p className="carte-corps">Aucun produit en vente encore : publiez vos premières fiches, cet écran dira ce qu&apos;il leur manque.</p></div>
+      ) : (
+        <div className="pile">
+          <section className="carte seo-bilan" aria-labelledby="seo-bilan-titre">
+            <div className="seo-bilan-chiffre">
+              <p className="seo-bilan-valeur">{pourcent} %</p>
+              <div className="seo-jauge" role="img" aria-label={`${e.pretes} fiches complètes sur ${e.total}`}><span style={{ inlineSize: `${pourcent}%` }} /></div>
+            </div>
+            <div>
+              <h2 id="seo-bilan-titre">{e.pretes} fiche{e.pretes > 1 ? "s" : ""} sur {e.total} {e.pretes > 1 ? "sont complètes" : "est complète"}</h2>
+              <p className="discret">Une fiche complète a une photo, un prix, une description d&apos;au moins quelques phrases, une marque, et un nom qui n&apos;appartient qu&apos;à elle.</p>
+            </div>
+          </section>
+
+          {presents.length ? (
+            <ul className="seo-manques" role="list">
+              {presents.map((p) => {
+                const d = PROBLEMES[p];
+                const actif = filtre === p;
+                return (
+                  <li key={p}>
+                    <Link href={actif ? base : `${base}?manque=${p}`} className={`carte seo-manque${actif ? " est-actif" : ""}`} aria-current={actif ? "true" : undefined}>
+                      <span className="seo-manque-tete">
+                        <b>{e.manques[p]}</b>
+                        <span className={`ui-etat ui-etat-point ${TON[d.gravite]}`}>{NOM_GRAVITE[d.gravite]}</span>
+                      </span>
+                      <span className="seo-manque-titre">{d.titre}</span>
+                      <span className="aide">{d.pourquoi}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="message message-succes" role="status">Rien à corriger : toutes vos fiches sont complètes.</p>
+          )}
+
+          {fiches.length ? (
+            <section className="carte" aria-labelledby="seo-liste-titre">
+              <div className="carte-tete">
+                <div>
+                  <h2 id="seo-liste-titre">{filtre ? PROBLEMES[filtre].titre : "À compléter d'abord"}</h2>
+                  <p>{filtre ? <><Link href={base}>Tout voir</Link> · </> : null}{fiches.length} fiche{fiches.length > 1 ? "s" : ""}{!filtre && e.fiches.length >= 200 ? " (les 200 premières)" : ""}, les plus urgentes en tête.</p>
+                </div>
+              </div>
+              <ul className="seo-fiches" role="list">
+                {fiches.map((f) => (
+                  <li key={f.id}>
+                    <Link href={`/gestion/${slug}/produits/${f.id}`} className="seo-fiche">
+                      <span className="seo-fiche-nom">{f.nom}</span>
+                      <span className="seo-fiche-manques">
+                        {f.problemes.filter((p) => PROBLEMES[p].gravite !== "conseil" || p === "titre").map((p) => (
+                          <span key={p} className={`ui-etat ${TON[PROBLEMES[p].gravite]}`}>{PROBLEMES[p].court}</span>
+                        ))}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </div>
+      )}
+    </>
+  );
+}

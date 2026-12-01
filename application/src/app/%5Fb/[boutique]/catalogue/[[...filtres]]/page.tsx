@@ -7,6 +7,7 @@ import { EnteteListe } from "@/components/EnteteListe";
 import { cadre as chargeCadre } from "@/lib/boutique";
 import { listeProduits } from "@/lib/catalogue";
 import { cheminFiltres, estCanonique, litSegments, nombreFiltresActifs, versCriteres } from "@/lib/filtres";
+import { critereSeul, filLd, pageFiltree, scriptLd } from "@/lib/seo";
 import { champ, t } from "@/lib/i18n";
 import { texte } from "@/lib/theme";
 
@@ -24,13 +25,14 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { boutique, filtres } = await params;
   const cadre = await chargeCadre(boutique);
   const f = litSegments(filtres);
+  // Une liste filtrée par un seul critère, assez fournie, est une page pour Google (lib/seo.ts) ;
+  // toute autre liste filtrée se partage, mais ne s'indexe pas.
+  const page = critereSeul(f) ? pageFiltree(cadre, f, await listeProduits(cadre.boutique.id, versCriteres(f), f.tri, f.page), null, cadre.boutique.nb_produits) : null;
   return {
-    title: cadre.theme.structure === "studio" ? texte(cadre.theme.textes, "catalogue_titre", t.studio.realisations) : t.catalogue.titre,
-    description: t.seo.catalogueDescription(cadre.boutique.nom),
+    title: page?.titre ?? (cadre.theme.structure === "studio" ? texte(cadre.theme.textes, "catalogue_titre", t.studio.realisations) : t.catalogue.titre),
+    description: page?.description ?? t.seo.catalogueDescription(cadre.boutique.nom),
     alternates: { canonical: cheminFiltres("/catalogue", f) },
-    // Une liste filtrée se partage, elle ne s'indexe pas : Google n'a besoin
-    // que du catalogue et de ses pages.
-    ...(nombreFiltresActifs(f) > 0 ? { robots: { index: false, follow: true } } : {}),
+    ...(nombreFiltresActifs(f) > 0 && !page ? { robots: { index: false, follow: true } } : {}),
   };
 }
 
@@ -52,12 +54,17 @@ export default async function Catalogue({ params }: Params) {
     );
   }
 
+  const page = pageFiltree(cadre, f, liste, null, cadre.boutique.nb_produits);
+  const fil = page ? [{ nom: t.catalogue.titre, href: "/catalogue" }, { nom: page.titre }] : [{ nom: t.catalogue.titre }];
+  const filStructure = filLd(cadre, fil, cheminFiltres("/catalogue", f));
+
   return (
     <Gabarit>
+      {filStructure ? <script type="application/ld+json" dangerouslySetInnerHTML={scriptLd(filStructure)} /> : null}
       <EnteteListe
         gabarit={cadre.theme.code}
-        fil={[{ nom: t.catalogue.titre }]}
-        titre={t.catalogue.titre}
+        fil={fil}
+        titre={page?.titre ?? t.catalogue.titre}
         chapo={cadre.theme.code === "technique" ? t.catalogue.chapo : null}
         sousRayons={cadre.racines.map((c) => ({ slug: c.slug, nom: champ(c, "nom") }))}
       />

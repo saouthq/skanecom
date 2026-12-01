@@ -1,3 +1,4 @@
+import { codeDeValidation } from "@/lib/seo";
 import { millimes } from "@/lib/console/import";
 import { formateMontant } from "@/lib/prix";
 
@@ -43,7 +44,7 @@ export type EtatReglages = {
 };
 
 /** Comment un champ de formulaire devient une valeur de réglage. */
-type Genre = "booleen" | "choix" | "entier" | "montant" | "texte" | "numero" | "pixel";
+type Genre = "booleen" | "choix" | "entier" | "montant" | "texte" | "numero" | "pixel" | "validation";
 
 /** Les champs de chaque section de l'écran, dans l'ordre. */
 export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
@@ -116,12 +117,22 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
     { cle: "pub.pixel_meta", genre: "pixel" },
     { cle: "pub.pixel_tiktok", genre: "pixel" },
   ],
+  referencement: [
+    { cle: "seo.google_verification", genre: "validation" },
+    { cle: "seo.bing_verification", genre: "validation" },
+    { cle: "seo.titre", genre: "texte" },
+    { cle: "seo.description", genre: "texte" },
+    { cle: "seo.flux_google", genre: "booleen" },
+    { cle: "seo.pages_filtres", genre: "choix" },
+    { cle: "seo.robots_ia", genre: "choix" },
+  ],
   sav: [
     { cle: "sav.garantie_mois", genre: "entier" },
   ],
   avis: [
     { cle: "avis.moderation", genre: "choix" },
     { cle: "avis.photos", genre: "booleen" },
+    { cle: "avis.invitation", genre: "booleen" },
   ],
   legal: [
     { cle: "legal.raison_sociale", genre: "texte" },
@@ -145,6 +156,7 @@ export const TITRES_SECTIONS: Record<string, string> = {
   vitrine: "Fonctions de la vitrine",
   contact: "Contact et réseaux",
   publicite: "Publicité",
+  referencement: "Référencement",
   legal: "Informations légales",
 };
 
@@ -189,6 +201,10 @@ export function valeursDe(section: string, f: FormData, modulesActifs: (cle: str
       }
       case "numero":
         valeurs[cle] = numeroInternational(brut);
+        break;
+      case "validation":
+        // Collé depuis Google ou Bing : la balise entière est acceptée, on en garde le code.
+        valeurs[cle] = codeDeValidation(brut);
         break;
       case "pixel":
         // Copié depuis le gestionnaire d'événements : sans espaces, en majuscules (TikTok).
@@ -263,6 +279,14 @@ const LIBELLES_COURTS: Record<string, string> = {
   "contact.tiktok": "TikTok",
   "vitrine.whatsapp_flottant": "Bouton WhatsApp",
   "vitrine.annonce": "Annonce",
+  "seo.google_verification": "Validation Google",
+  "seo.bing_verification": "Validation Bing",
+  "seo.titre": "Titre dans Google",
+  "seo.description": "Description dans Google",
+  "seo.pages_filtres": "Pages par marque et par critère",
+  "avis.invitation": "Invitation à donner son avis",
+  "seo.flux_google": "Flux produits pour Google",
+  "seo.robots_ia": "Robots des assistants",
   "pub.pixel_meta": "Pixel Meta",
   "pub.pixel_tiktok": "Pixel TikTok",
   "legal.raison_sociale": "Raison sociale",
@@ -349,6 +373,8 @@ export function messageReglages(indice: string | undefined, message: string): st
       return "Ce réglage dépend d'un module que la boutique n'a pas encore : demandez-le à SkanEcom.";
     case "trop":
       return "Douze tranches au plus : regroupez-en.";
+    case "seo":
+      return message;
     default:
       return message;
   }

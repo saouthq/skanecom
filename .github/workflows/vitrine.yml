@@ -132,6 +132,10 @@ jobs:
           # rôles, double authentification du gérant, éditeur de la vitrine.
           - { nom: backoffice, script: "parcours:gestion", dossier: gestion }
           - { nom: "aperçu des cinq boutiques", script: apercu, dossier: apercu }
+          # Le référencement : un robot lit chaque vitrine comme Google (titres, descriptions,
+          # adresses canoniques, données structurées, indexation des démonstrations fermée,
+          # un seul domaine, produit retiré redirigé) et refuse une régression.
+          - { nom: "référencement", script: "parcours:seo", dossier: seo }
     steps:
       - uses: actions/checkout@v5
 

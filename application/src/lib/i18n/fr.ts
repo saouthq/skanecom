@@ -1542,9 +1542,27 @@ export const fr = {
     descriptionSite: (nom: string) => `${nom} : stock réel, prix en dinars, paiement à la livraison partout en Tunisie.`,
     catalogueDescription: (nom: string) =>
       `Le catalogue ${nom} : stock réel, prix en dinars, paiement à la livraison partout en Tunisie.`,
+    // Un rayon sans description (ou d'un mot) : son nom, la boutique, et ce qu'elle promet vraiment.
+    rayonDescription: (rayon: string, boutique: string, court: string, cod: boolean | null) =>
+      `${rayon} chez ${boutique}${court ? ` : ${court.replace(/[.\s]+$/, "")}` : ""}.${cod === null ? "" : cod ? " Prix en dinars, paiement à la livraison partout en Tunisie." : " Prix en dinars, livraison partout en Tunisie."}`,
+    // Une liste filtrée devenue page (« Perceuses STANLEY ») : ce qu'elle réunit, chez qui.
+    filtreDescription: (titre: string, boutique: string, n: number, cod: boolean) =>
+      `${titre} chez ${boutique} : ${n} produits, stock réel. Prix en dinars, ${cod ? "paiement à la livraison" : "livraison"} partout en Tunisie.`,
     produitDescription: (nom: string, prix: string) =>
       `${nom} — ${prix}. Paiement à la livraison partout en Tunisie.`,
     rechercheTitre: "Recherche",
+    // llms.txt : la boutique résumée pour les assistants (app/_b/[boutique]/llms.txt).
+    llms: {
+      pays: "Boutique en ligne tunisienne ; prix en dinars tunisiens (TND), toutes taxes comprises.",
+      cod: "Paiement à la livraison, en espèces.",
+      retrait: (ville: string) => `Retrait possible au magasin, à ${ville}.`,
+      catalogue: "Catalogue",
+      nbProduits: (n: number) => `${n} produit${n > 1 ? "s" : ""}`,
+      informations: "Informations",
+      contact: "Contact",
+      plan: "Plan du site (toutes les pages)",
+      flux: "Liste des produits, prix et stock (flux XML)",
+    },
   },
 
   /* Les e-mails : ceux que reçoivent l'acheteur (au nom de la boutique) et
@@ -1624,6 +1642,9 @@ export const fr = {
         apercu: "Elle vous a été remise. Merci de votre confiance.",
         titre: "Merci pour votre commande",
         texte: (numero: string) => `Votre commande ${numero} vous a été remise. Une question, un souci ? Contactez-nous : nous sommes là.`,
+        // L'invitation à donner son avis (réglage avis.invitation).
+        avis: "Ce que vous en pensez aide le prochain acheteur à choisir : deux minutes suffisent, depuis votre compte.",
+        boutonAvis: "Donner mon avis",
       },
       annulee: {
         sujet: (numero: string, marque: string) => `Commande ${numero} annulée — ${marque}`,

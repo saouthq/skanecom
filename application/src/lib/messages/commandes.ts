@@ -24,6 +24,8 @@ export type MessageDu = {
   canal: "sms" | "whatsapp";
   a: string;
   boutique: { id: string; slug: string; nom: string; hote: string | null };
+  /** Le message de livraison invite à donner son avis (réglage avis.invitation) ; posé à l'envoi. */
+  avis?: boolean;
   commande: { numero: string; contact_nom: string; total_millimes: number; mode_paiement: string; mode_livraison: string | null; transporteur: string | null; numero_suivi: string | null };
 };
 
@@ -53,7 +55,9 @@ export function texteMessage(m: MessageDu): string {
     case "expediee": return m.commande.mode_livraison === "retrait"
       ? `${b} : commande ${n} prête. Vous pouvez venir la retirer.`
       : `${b} : commande ${n} remise au livreur${d ? ` (${d})` : ""}.`;
-    case "livree": return `${b} : commande ${n} livrée. Merci de votre confiance !`;
+    case "livree": return m.avis && m.boutique.hote
+      ? `${b} : commande ${n} livrée. Merci ! Votre avis nous aide : https://${m.boutique.hote}/compte`
+      : `${b} : commande ${n} livrée. Merci de votre confiance !`;
     case "annulee": return `${b} : commande ${n} annulée. Une question ? Répondez-nous.`;
   }
 }
@@ -85,8 +89,16 @@ export async function envoyerMessagesCommandes(boutiqueId?: string | null): Prom
   const { data, error } = await service.rpc("messages_commandes_file", { p_boutique_id: boutiqueId ?? null, p_limite: 10 });
   if (error || !Array.isArray(data)) return 0;
   let partis = 0;
+  const invite = new Map<string, boolean>();
   for (const m of data as MessageDu[]) {
     try {
+      if (m.evenement === "livree") {
+        if (!invite.has(m.boutique.id)) {
+          const { data: avis } = await service.rpc("avis_invitation", { p_boutique_id: m.boutique.id });
+          invite.set(m.boutique.id, avis === true);
+        }
+        m.avis = invite.get(m.boutique.id);
+      }
       const r = m.canal === "whatsapp"
         ? await envoyerWhatsApp(m)
         : await envoyerTexteSms({ a: m.a, texte: texteMessage(m), nom: m.boutique.nom, boutique: m.boutique.id, sujet: `Commande ${m.commande.numero} : ${m.evenement}` });

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
@@ -12,6 +13,9 @@ import { GROUPES, groupeDe, type Groupe } from "@/lib/gestion/reglages-ecrans";
 import { CHAMPS_LEGAUX } from "@/lib/legal";
 import { EXPORTS } from "@/lib/gestion/export";
 import { typographie } from "@/lib/typographie";
+import { cadreDeGestion } from "@/lib/gestion/pages";
+import { adresseVitrine } from "@/lib/console/libelles";
+import { descriptionBoutique, titreBoutique } from "@/lib/seo";
 
 /* ============================================================================
    LES RÉGLAGES DE LA BOUTIQUE — « quand t'as un doute, fais les deux et
@@ -222,6 +226,17 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   const promotionsOuvert = groupe === "commandes"
     ? Boolean(((await sb.rpc("gestion_promotions_etat", { p_boutique_id: boutique.boutique_id })).data as { actif?: boolean } | null)?.actif)
     : true;
+  // Le référencement : l'adresse publique de la vitrine, et l'état de ses fiches (migration …_referencement).
+  const [[vitrineSeo, presentationSeo], etatSeo] = groupe === "referencement"
+    ? await Promise.all([
+        Promise.all([cadreDeGestion(sb, boutique.boutique_id), headers().then((h) => h.get("host"))])
+          // L'adresse publique, et ce que la vitrine dit d'elle aujourd'hui (la marque posée par SkanEcom, ou la phrase composée).
+          .then(([c, hote]) => [c?.boutique.hote_principal ? adresseVitrine(c.boutique.hote_principal, hote) : null,
+            c ? { titre: titreBoutique(c), description: descriptionBoutique(c) } : null] as const),
+        sb.rpc("gestion_referencement", { p_boutique_id: boutique.boutique_id })
+          .then(({ data }) => data as { total: number; pretes: number } | null),
+      ])
+    : [[null, null] as const, null];
   const retraitActif = Boolean(r.get("retrait.adresse")?.module_actif);
   const savActif = Boolean(r.get("sav.garantie_mois")?.module_actif);
   const avisActif = Boolean(r.get("avis.moderation")?.module_actif);
@@ -283,6 +298,9 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
     service: [savActif ? (Number(v("sav.garantie_mois") ?? 0) ? `Garantie ${v("sav.garantie_mois")} mois` : "Garantie légale") : null,
       avisActif ? (v("avis.moderation") === "automatique" ? "avis publiés aussitôt" : "avis relus avant publication") : null].filter(Boolean).join(" · "),
     publicite: [texteDe("pub.pixel_meta") ? "Pixel Meta" : null, texteDe("pub.pixel_tiktok") ? "pixel TikTok" : null].filter(Boolean).join(" · ") || "Aucun pixel",
+    referencement: [texteDe("seo.google_verification") ? "Google validé" : null, texteDe("seo.bing_verification") ? "Bing validé" : null,
+      v("seo.flux_google") ? "flux produits" : null, v("seo.robots_ia") === "refuser" ? "assistants refusés" : null]
+      .filter(Boolean).join(" · ") || "À déclarer à Google",
     legal: manquants.length ? `${manquants.length} information${manquants.length > 1 ? "s" : ""} à compléter` : "Complètes",
     donnees: `${exports.length} fichiers à télécharger`,
     journal: e.journal[0] ? `Dernier changement ${quand(e.journal[0].le, maintenant)}${e.journal[0].auteur ? `, par ${e.journal[0].auteur}` : ""}` : "Aucun changement",
@@ -1078,6 +1096,8 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                       <ul className="rg-inters" role="list">
                         <Interrupteur cle="avis.photos" valeur={Boolean(v("avis.photos"))} titre="Photos dans les avis"
                           aide="Avec son avis, le client joint jusqu'à trois photos de l'article reçu ; elles paraissent avec lui, et vous pouvez en retirer une." />
+                        <Interrupteur cle="avis.invitation" valeur={Boolean(v("avis.invitation"))} titre="Inviter à donner son avis"
+                          aide="Le message de livraison — l'e-mail, ou le SMS si vous les envoyez — invite le client à dire ce qu'il pense de sa commande, depuis son compte. Plus d'avis de vrais clients : des étoiles dans Google, et la confiance du prochain acheteur." />
                       </ul>
                       <p className="aide rg-fixe">
                         <Icone nom="etoile" taille={14} /> <span><a href={`/gestion/${slug}/avis`}>Les avis des clients</a> : à relire, publiés, écartés.</span>
@@ -1122,6 +1142,116 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                 <Pied modifie={modifie} retour={retourDe("publicite")} />
               </form>
             </Section>
+          ) : null}
+
+          {/* ---------------- Référencement ---------------- */}
+          {groupe === "referencement" ? (
+            <>
+              <Section id="referencement" titre="Être trouvé"
+                description="Votre vitrine est déjà lisible par Google : son plan, ses fiches avec prix et stock, ses avis. Reste à la lui déclarer — une fois — et à lui donner vos produits.">
+                <form action={action} method="post">
+                  <input type="hidden" name="section" value="referencement" />
+                  <fieldset className="pile rg-corps" disabled={!modifie}>
+                    {etatSeo && etatSeo.total > 0 ? (
+                      <p className="rg-fixe rg-seo-etat">
+                        <Icone nom={etatSeo.pretes === etatSeo.total ? "succes" : "jauge"} taille={15} />
+                        <span><b>{etatSeo.pretes} fiche{etatSeo.pretes > 1 ? "s" : ""} sur {etatSeo.total}</b> {etatSeo.pretes > 1 ? "sont complètes" : "est complète"} pour Google (photo, description, marque).{" "}
+                          <Link href={`/gestion/${slug}/produits/referencement`}>Voir ce qui manque</Link></span>
+                      </p>
+                    ) : null}
+                    <h3 className="rg-sous-titre">Comment la boutique se présente</h3>
+                    <div className="pf-google" aria-label="Aperçu de la boutique dans Google">
+                      <span className="pf-google-adresse">{vitrineSeo?.replace(/^https?:\/\//, "") ?? "votre-boutique.tn"}</span>
+                      <span className="pf-google-titre">{texteDe("seo.titre") || presentationSeo?.titre || boutique.nom}</span>
+                      <span className="pf-google-texte">{texteDe("seo.description") || presentationSeo?.description || ""}</span>
+                    </div>
+                    <div className="champ">
+                      <label htmlFor="seo-titre">Titre dans Google <span className="discret">(facultatif, 60 caractères conseillés)</span></label>
+                      <input id="seo-titre" name="seo.titre" defaultValue={texteDe("seo.titre")} maxLength={70}
+                        placeholder={presentationSeo?.titre || boutique.nom} aria-describedby="seo-titre-aide" />
+                      <span className="aide" id="seo-titre-aide">Le nom de la boutique, et ce qu&apos;elle vend : « Maymar — valises et bagages en Tunisie ».</span>
+                    </div>
+                    <div className="champ">
+                      <label htmlFor="seo-description">Description dans Google <span className="discret">(facultatif, 150 caractères conseillés)</span></label>
+                      <textarea id="seo-description" name="seo.description" rows={2} maxLength={200} defaultValue={texteDe("seo.description")}
+                        placeholder={presentationSeo?.description || ""} aria-describedby="seo-description-aide" />
+                      <span className="aide" id="seo-description-aide">Une ou deux phrases à vous : ce que vous vendez, ce qui vous distingue, où vous livrez. C&apos;est aussi le texte d&apos;un lien partagé sur WhatsApp.</span>
+                    </div>
+                    <h3 className="rg-sous-titre">Prouver que la boutique est à vous</h3>
+                    <div className="grille-champs">
+                      <div className="champ">
+                        <label htmlFor="seo-google">Code de validation Google <span className="discret">(facultatif)</span></label>
+                        <input id="seo-google" name="seo.google_verification" autoComplete="off" spellCheck={false}
+                          defaultValue={texteDe("seo.google_verification")} maxLength={400} placeholder="Collez la balise ou son code" aria-describedby="seo-google-aide" />
+                        <span className="aide" id="seo-google-aide">Google Search Console → Ajouter une propriété → « Préfixe de l&apos;URL » → méthode « Balise HTML ». Collez la balise entière : seul son code est gardé.</span>
+                      </div>
+                      <div className="champ">
+                        <label htmlFor="seo-bing">Code de validation Bing <span className="discret">(facultatif)</span></label>
+                        <input id="seo-bing" name="seo.bing_verification" autoComplete="off" spellCheck={false}
+                          defaultValue={texteDe("seo.bing_verification")} maxLength={400} placeholder="Collez la balise ou son code" aria-describedby="seo-bing-aide" />
+                        <span className="aide" id="seo-bing-aide">Bing Webmaster Tools → méthode « Balise meta ». Bing nourrit aussi ChatGPT et Copilot. Plus simple : « Importer depuis Google Search Console », sans code.</span>
+                      </div>
+                    </div>
+                    <h3 className="rg-sous-titre">Donner vos produits à Google</h3>
+                    <ul className="rg-inters" role="list">
+                      <Interrupteur cle="seo.flux_google" ferme={ferme("seo.flux_google")} valeur={Boolean(v("seo.flux_google"))} titre="Le flux produits pour Google"
+                        aide="La vitrine publie la liste de ses produits en vente (prix, stock, photos, marque, code-barres), mise à jour chaque heure. Donnée à Google Merchant Center, elle fait paraître vos produits dans Google Shopping, gratuitement — et c'est là que le mode IA de Google et Gemini vont chercher les produits qu'ils proposent." />
+                    </ul>
+                    <Alternative
+                      nom="seo.pages_filtres" legende="Les pages par marque et par critère" valeur={String(v("seo.pages_filtres") ?? "auto")}
+                      options={[
+                        { valeur: "auto", titre: "Quand elles sont assez fournies", aide: "Une liste filtrée par un seul critère — une marque, une couleur, une puissance — qui réunit au moins quatre produits devient une page pour Google, avec son titre (« Perceuses STANLEY »). Une boutique d'une seule marque, ou un petit catalogue, n'en ouvre aucune : rien de vide n'est proposé.", conseil: "Conseillé" },
+                        { valeur: "non", titre: "Jamais", aide: "Google ne référence que l'accueil, les rayons et les fiches. Les listes filtrées restent pour vos clients." },
+                      ]}
+                    />
+                    <Alternative
+                      nom="seo.robots_ia" legende="Les assistants (ChatGPT, Gemini, Claude, Perplexity)" valeur={String(v("seo.robots_ia") ?? "autoriser")}
+                      options={[
+                        { valeur: "autoriser", titre: "Ils peuvent lire la vitrine", aide: "Comme tout moteur de recherche : ils peuvent citer la boutique et ses produits dans leurs réponses. La vitrine leur donne aussi un résumé (llms.txt).", conseil: "Conseillé" },
+                        { valeur: "refuser", titre: "Leur interdire la vitrine", aide: "Le fichier robots.txt le leur dit. La boutique ne sera plus citée par ces assistants ; Google et Bing continuent de la référencer." },
+                      ]}
+                    />
+                  </fieldset>
+                  <Pied modifie={modifie} retour={retourDe("referencement")} />
+                </form>
+              </Section>
+
+              <Section id="referencement-gestes" titre="Les quatre gestes, dans l'ordre"
+                description="À faire une fois, avec un compte Google. Comptez une demi-heure ; Google met ensuite de quelques jours à trois semaines à tout lire.">
+                <div className="pile rg-corps">
+                  {!vitrineSeo ? (
+                    <p className="message rg-manque">La boutique n&apos;a pas encore de domaine : ces adresses existeront quand il sera branché.</p>
+                  ) : null}
+                  <ol className="rg-seo-gestes">
+                    <li>
+                      <b>Google Search Console</b>
+                      <span>Ajoutez la boutique{vitrineSeo ? <> (<code>{vitrineSeo}</code>)</> : null}, collez son code ci-dessus, enregistrez, puis cliquez « Valider » chez Google. Ensuite, menu « Sitemaps » : donnez-lui{" "}
+                        {vitrineSeo ? <a href={`${vitrineSeo}/sitemap.xml`} target="_blank" rel="noopener noreferrer"><code>{vitrineSeo}/sitemap.xml</code></a> : <code>/sitemap.xml</code>}.</span>
+                      <a className="rg-seo-lien" href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer">Ouvrir Search Console <Icone nom="externe" taille={13} /></a>
+                    </li>
+                    <li>
+                      <b>Google Merchant Center</b>
+                      <span>Créez le compte de la boutique (pays : Tunisie, devise : TND), allumez le flux ci-dessus, puis « Produits → Sources de données → Ajouter un fichier » avec l&apos;adresse{" "}
+                        {vitrineSeo && v("seo.flux_google") ? <a href={`${vitrineSeo}/flux/google.xml`} target="_blank" rel="noopener noreferrer"><code>{vitrineSeo}/flux/google.xml</code></a> : <code>{vitrineSeo ?? ""}/flux/google.xml</code>}. Google demande aussi vos conditions de retour et de livraison : elles sont dans vos pages légales.</span>
+                      <a className="rg-seo-lien" href="https://merchants.google.com" target="_blank" rel="noopener noreferrer">Ouvrir Merchant Center <Icone nom="externe" taille={13} /></a>
+                    </li>
+                    <li>
+                      <b>Fiche d&apos;établissement Google</b>
+                      <span>Si vous avez un magasin ou un point de retrait : c&apos;est elle qui vous montre sur Google Maps et dans les recherches « près de moi ». Mettez-y le lien de la boutique, vos horaires, des photos — et demandez un avis à chaque client content.</span>
+                      <a className="rg-seo-lien" href="https://business.google.com" target="_blank" rel="noopener noreferrer">Ouvrir la fiche d&apos;établissement <Icone nom="externe" taille={13} /></a>
+                    </li>
+                    <li>
+                      <b>Bing Webmaster Tools</b>
+                      <span>« Importer depuis Google Search Console » : deux clics, et Bing — donc ChatGPT et Copilot — connaît la boutique.</span>
+                      <a className="rg-seo-lien" href="https://www.bing.com/webmasters" target="_blank" rel="noopener noreferrer">Ouvrir Bing Webmaster <Icone nom="externe" taille={13} /></a>
+                    </li>
+                  </ol>
+                  <p className="aide">
+                    Ce qui fait monter ensuite, et qu&apos;aucun réglage ne remplace : des fiches complètes (photos nettes, vraie description, marque), des avis de vrais clients, le lien de la boutique sur vos pages Instagram et Facebook, et une ou deux pages de conseils (« Comment choisir… ») dans l&apos;éditeur de la vitrine. Sur votre nom, la première place vient en quelques semaines ; sur une recherche générale, c&apos;est un travail de plusieurs mois, que personne ne peut garantir.
+                  </p>
+                </div>
+              </Section>
+            </>
           ) : null}
 
           {/* ---------------- Informations légales ---------------- */}

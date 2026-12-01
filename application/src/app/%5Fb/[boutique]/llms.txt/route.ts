@@ -1,0 +1,51 @@
+import { chargeCadre } from "@/lib/boutique";
+import { champ, t } from "@/lib/i18n";
+import { assistantsAutorises, descriptionBoutique, fluxOuvert } from "@/lib/seo";
+
+/* ============================================================================
+   llms.txt — la boutique, résumée pour les assistants (ChatGPT, Gemini,
+   Claude, Perplexity) : qui elle est, ce qu'elle vend, comment elle livre,
+   où lire le détail. Du texte simple, tiré des réglages : rien d'écrit à la
+   main, rien d'inventé. Absent si la boutique refuse ces robots.
+   ========================================================================== */
+export const revalidate = 3600;
+
+export async function GET(_: Request, { params }: { params: Promise<{ boutique: string }> }) {
+  const { boutique } = await params;
+  const cadre = await chargeCadre(boutique);
+  if (!cadre?.boutique.hote_principal || !assistantsAutorises(cadre)) return new Response("", { status: 404 });
+
+  const racine = `https://${cadre.boutique.hote_principal}`;
+  const nom = cadre.boutique.nom;
+  const description = descriptionBoutique(cadre);
+  const faits = [
+    t.seo.llms.pays,
+    cadre.siteVitrine ? null : cadre.livraison.cod ? t.seo.llms.cod : null,
+    cadre.siteVitrine ? null : cadre.livraison.frais,
+    cadre.siteVitrine ? null : cadre.livraison.delai,
+    cadre.retrait ? t.seo.llms.retrait(cadre.retrait.ville) : null,
+    cadre.revendeurOfficiel,
+  ].filter(Boolean);
+  const contact = cadre.telephone || cadre.whatsapp || cadre.email || cadre.formulaire;
+  const lignes = [
+    `# ${nom}`,
+    "",
+    `> ${description.replace(/\s+/g, " ")}`,
+    "",
+    ...faits.map((f) => `- ${f}`),
+    "",
+    `## ${t.seo.llms.catalogue}`,
+    "",
+    `- [${t.commun.toutLeCatalogue}](${racine}/catalogue)${cadre.boutique.nb_produits ? ` : ${t.seo.llms.nbProduits(cadre.boutique.nb_produits)}` : ""}`,
+    ...cadre.racines.map((c) => `- [${champ(c, "nom")}](${racine}/categorie/${c.slug})`),
+    "",
+    `## ${t.seo.llms.informations}`,
+    "",
+    ...cadre.pages.map((p) => `- [${champ(p, "titre")}](${racine}/${p.slug})`),
+    ...(contact ? [`- [${t.seo.llms.contact}](${racine}/contact)`] : []),
+    `- [${t.seo.llms.plan}](${racine}/sitemap.xml)`,
+    ...(fluxOuvert(cadre) ? [`- [${t.seo.llms.flux}](${racine}/flux/google.xml)`] : []),
+    "",
+  ];
+  return new Response(lignes.join("\n"), { headers: { "content-type": "text/plain; charset=utf-8" } });
+}

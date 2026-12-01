@@ -29,6 +29,20 @@ if (!reponse.ok) {
   process.exit(1);
 }
 
+// Le domaine principal de chaque boutique (slug → domaine) : un autre de ses domaines y redirige
+// (src/proxy.ts). application/src/principaux.genere.json.
+const lusPrincipaux = await fetch(`${url}/rest/v1/rpc/annuaire_principaux`, {
+  method: "POST",
+  headers: { apikey: cle, authorization: `Bearer ${cle}`, "content-type": "application/json" },
+  body: "{}",
+});
+if (!lusPrincipaux.ok) {
+  console.error(`Domaines principaux illisibles : HTTP ${lusPrincipaux.status} ${await lusPrincipaux.text()}`);
+  process.exit(1);
+}
+const principaux = Object.fromEntries((await lusPrincipaux.json()).map((l) => [l.slug, l.hote]));
+await writeFile(new URL("../application/src/principaux.genere.json", import.meta.url), JSON.stringify(principaux, null, 2) + "\n");
+
 const enPlus = JSON.parse(process.env.ANNUAIRE_EN_PLUS || "{}");
 const annuaire = { ...Object.fromEntries((await reponse.json()).map((l) => [l.hote, l.slug])), ...enPlus };
 const cible = new URL("../application/src/annuaire.genere.json", import.meta.url);

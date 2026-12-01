@@ -9,6 +9,7 @@ import { listeProduits, rayonDeplace } from "@/lib/catalogue";
 import { cheminFiltres, estCanonique, litSegments, nombreFiltresActifs, versCriteres } from "@/lib/filtres";
 import { champ, t } from "@/lib/i18n";
 import { texte } from "@/lib/theme";
+import { critereSeul, filLd, pageFiltree, racineDe as racineSite, scriptLd } from "@/lib/seo";
 
 /* Un rayon, ses sous-rayons compris (rayons profonds de la quincaillerie :
    Plomberie › Raccords › Laiton). Filtres dans le chemin, comme le catalogue. */
@@ -26,9 +27,18 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const categorie = cadre.categories.find((c) => c.slug === slug);
   if (!categorie) return {};
   const f = litSegments(filtres);
+  // « Perceuses STANLEY » : le rayon filtré par un seul critère, assez fourni, est une page pour Google.
+  const page = critereSeul(f)
+    ? pageFiltree(cadre, f, await listeProduits(cadre.boutique.id, versCriteres(f, slug), f.tri, f.page), champ(categorie, "nom"),
+        descendance(cadre.categories, slug).reduce((n, c) => n + (c.nb_produits ?? 0), 0))
+    : null;
+  if (page) return { title: page.titre, description: page.description, alternates: { canonical: cheminFiltres(`/categorie/${slug}`, f) } };
   return {
     title: champ(categorie, "nom"),
-    description: champ(categorie, "description") || t.seo.catalogueDescription(cadre.boutique.nom),
+    // La description du rayon quand elle dit quelque chose ; sinon composée, propre à ce rayon et à cette boutique.
+    description: champ(categorie, "description").trim().length >= 50
+      ? champ(categorie, "description")
+      : t.seo.rayonDescription(champ(categorie, "nom"), cadre.boutique.nom, champ(categorie, "description").trim(), cadre.siteVitrine ? null : cadre.livraison.cod),
     alternates: { canonical: cheminFiltres(`/categorie/${slug}`, f) },
     ...(nombreFiltresActifs(f) > 0 ? { robots: { index: false, follow: true } } : {}),
   };
@@ -64,8 +74,11 @@ export default async function Rayon({ params }: Params) {
 
   // Le Studio : un domaine de réalisations (components/Projets.tsx).
   if (cadre.theme.structure === "studio") {
+    const filStudio = filLd(cadre, [{ nom: texte(cadre.theme.textes, "catalogue_titre", t.studio.realisations), href: "/catalogue" },
+      ...(parent ? [{ nom: champ(parent, "nom"), href: `/categorie/${parent.slug}` }] : []), { nom }], base);
     return (
       <Gabarit className="flex-1">
+        {filStudio ? <script type="application/ld+json" dangerouslySetInnerHTML={scriptLd(filStudio)} /> : null}
         <ListeProjets cadre={cadre} liste={liste} filtres={f} base={base} titre={nom} chapo={champ(categorie, "description") || null}
           fil={[{ nom: texte(cadre.theme.textes, "catalogue_titre", t.studio.realisations), href: "/catalogue" }, ...(parent ? [{ nom: champ(parent, "nom"), href: `/categorie/${parent.slug}` }] : []), { nom }]}
           rayonActif={racineDe(cadre.categories, categorie).slug} />
@@ -73,16 +86,35 @@ export default async function Rayon({ params }: Params) {
     );
   }
 
+  const page = pageFiltree(cadre, f, liste, nom, famille.reduce((n, c) => n + (c.nb_produits ?? 0), 0));
+  const fil = [
+    { nom: t.commun.toutLeCatalogue, href: "/catalogue" },
+    ...(parent ? [{ nom: champ(parent, "nom"), href: `/categorie/${parent.slug}` }] : []),
+    ...(page ? [{ nom, href: `/categorie/${slug}` }, { nom: page.titre }] : [{ nom }]),
+  ];
+  /* Données structurées du rayon : son fil d'Ariane, et les pièces de la page
+     (la liste que Google et les assistants lisent d'un coup). */
+  const site = racineSite(cadre);
+  const structure = [
+    filLd(cadre, fil, cheminFiltres(base, f)),
+    site && liste.produits.length ? {
+      "@context": "https://schema.org",
+      "@type": "ItemList",
+      name: nom,
+      numberOfItems: liste.produits.length,
+      itemListElement: liste.produits.map((p, i) => ({
+        "@type": "ListItem", position: i + 1, name: champ(p, "nom"), url: `${site}/produit/${p.slug}`,
+      })),
+    } : null,
+  ].filter((x) => x !== null);
+
   return (
     <Gabarit>
+      {structure.length ? <script type="application/ld+json" dangerouslySetInnerHTML={scriptLd(structure)} /> : null}
       <EnteteListe
         gabarit={cadre.theme.code}
-        fil={[
-          { nom: t.commun.toutLeCatalogue, href: "/catalogue" },
-          ...(parent ? [{ nom: champ(parent, "nom"), href: `/categorie/${parent.slug}` }] : []),
-          { nom },
-        ]}
-        titre={nom}
+        fil={fil}
+        titre={page?.titre ?? nom}
         chapo={champ(categorie, "description")}
         sousRayons={sousRayons.map((c) => ({
           slug: c.slug,

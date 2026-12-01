@@ -12,6 +12,7 @@ import { OngletsFiche } from "@/components/console/OngletsFiche";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { urlFichier, AXES_SANS_ALLURE } from "@/lib/photos";
 import { formateMontant } from "@/lib/prix";
+import { texteBrut } from "@/lib/seo";
 import { paliersDe } from "@/lib/paliers";
 import { quand } from "@/lib/gestion/libelles";
 import { etatAchats, libelleTaux, tauxMarge } from "@/lib/gestion/achats";
@@ -132,6 +133,15 @@ export default async function FicheProduitBackoffice({
   // La fiche sur la vitrine : ce que le client voit (un brouillon : l'aperçu n'existe pas encore).
   const hote = cadre?.boutique.hote_principal ?? null;
   const surVitrine = hote && f.publie ? `${adresseVitrine(hote, hoteConsole)}/produit/${f.slug}` : null;
+  // Dans Google (migration …_referencement) : le titre et la description écrits pour lui, sinon ce que la vitrine compose.
+  const { data: luSeo } = await sb.rpc("gestion_referencement_produit", { p_boutique_id: boutique.boutique_id, p_produit_id: id });
+  const seo = luSeo as { titre: string | null; description: string | null } | null;
+  const google = {
+    titre: seo?.titre || `${f.nom} | ${boutique.nom}`,
+    description: seo?.description
+      || (prixMin !== null ? `${f.nom} — ${formateMontant(prixMin)} TND. Paiement à la livraison partout en Tunisie.` : texteBrut(f.description, 160))
+      || "La description de la fiche, quand elle sera écrite.",
+  };
   // Les mouvements : les huit derniers, le reste replié.
   const MOUVEMENTS_VUS = 8;
 
@@ -327,6 +337,41 @@ export default async function FicheProduitBackoffice({
                 ) : (
                   <p className="aide">La fiche se modifie par le propriétaire ou l&apos;administrateur.</p>
                 )}
+              </form>
+            </section>
+
+            {/* ---------------- Dans Google ---------------- */}
+            <section className="carte" aria-labelledby="t-google">
+              <div className="carte-tete">
+                <div>
+                  <h2 id="t-google" className="carte-titre-icone"><Icone nom="recherche" /> Dans Google</h2>
+                  <p>Ce que le moteur affiche de cette fiche. Sans rien écrire, la vitrine le compose d&apos;elle-même ; à reprendre quand le nom est long ou que la description commence mal.</p>
+                </div>
+              </div>
+              <div className="pf-google" aria-label="Aperçu du résultat dans Google">
+                <span className="pf-google-adresse">{hote ?? "votre-boutique.tn"} › produit</span>
+                <span className="pf-google-titre">{google.titre}</span>
+                <span className="pf-google-texte">{google.description}</span>
+              </div>
+              <form action={action} method="post" className="formulaire">
+                <input type="hidden" name="action" value="referencement" />
+                <fieldset disabled={!modifie} className="formulaire" style={{ border: 0, padding: 0, margin: 0 }}>
+                  <div className="champ">
+                    <label htmlFor="meta-titre">Titre pour Google <span className="facultatif">(facultatif, 60 caractères conseillés)</span></label>
+                    <input id="meta-titre" name="meta_titre" maxLength={70} defaultValue={seo?.titre ?? ""} placeholder={f.nom.slice(0, 60)} />
+                  </div>
+                  <div className="champ">
+                    <label htmlFor="meta-description">Description pour Google <span className="facultatif">(facultatif, 150 caractères conseillés)</span></label>
+                    <textarea id="meta-description" name="meta_description" maxLength={200} rows={2} defaultValue={seo?.description ?? ""}
+                      placeholder="Ce qui donne envie de cliquer : à quoi sert le produit, ce qui le distingue." />
+                  </div>
+                </fieldset>
+                {modifie ? (
+                  <div className="carte-pied">
+                    <span className="aide">Google met quelques jours à reprendre un changement.</span>
+                    <button type="submit" className="btn btn-second">Enregistrer</button>
+                  </div>
+                ) : null}
               </form>
             </section>
 

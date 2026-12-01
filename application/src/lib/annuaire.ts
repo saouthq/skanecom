@@ -1,4 +1,5 @@
 import instantane from "../annuaire.genere.json";
+import principaux from "../principaux.genere.json";
 
 /* ============================================================================
    L'ANNUAIRE — quel domaine mène à quelle boutique.
@@ -16,7 +17,8 @@ import instantane from "../annuaire.genere.json";
    ========================================================================== */
 
 export type Resolution =
-  | { etat: "boutique"; slug: string }
+  /** `principal` : le domaine principal de la boutique, quand il est connu (un autre y redirige). */
+  | { etat: "boutique"; slug: string; principal?: string }
   /** Pas servie : en préparation, suspendue (momentané) ou fermée (pour de bon). */
   | { etat: "fermee"; statut?: string; nom?: string | null }
   | { etat: "inconnu" }
@@ -32,6 +34,8 @@ const DUREE_INCONNU = 60_000;
 const DUREE_FERMEE = 10_000;
 const memoire = new Map<string, Entree>();
 const ANNUAIRE = instantane as Record<string, string>;
+/** Le domaine principal de chaque boutique, figé au déploiement (outils/annuaire.mjs). */
+const PRINCIPAUX = principaux as Record<string, string>;
 
 /** Le domaine d'une requête, sans port ni point final, en minuscules. */
 export function hoteDe(entete: string | null): string {
@@ -48,14 +52,16 @@ async function demandeALaBase(hote: string): Promise<Resolution> {
     signal: AbortSignal.timeout(1500),
   });
   if (!reponse.ok) throw new Error(`resoudre_domaine : HTTP ${reponse.status}`);
-  const [ligne] = (await reponse.json()) as { slug: string; nom: string | null; statut: string }[];
+  const [ligne] = (await reponse.json()) as { slug: string; nom: string | null; statut: string; hote_principal?: string | null }[];
   if (!ligne) return { etat: "inconnu" };
-  return ligne.statut === "active" ? { etat: "boutique", slug: ligne.slug } : { etat: "fermee", statut: ligne.statut, nom: ligne.nom };
+  return ligne.statut === "active"
+    ? { etat: "boutique", slug: ligne.slug, ...(ligne.hote_principal ? { principal: ligne.hote_principal } : {}) }
+    : { etat: "fermee", statut: ligne.statut, nom: ligne.nom };
 }
 
 export async function resoudre(hote: string): Promise<Resolution> {
   const slug = ANNUAIRE[hote];
-  if (slug) return { etat: "boutique", slug };
+  if (slug) return { etat: "boutique", slug, ...(PRINCIPAUX[slug] ? { principal: PRINCIPAUX[slug] } : {}) };
 
   const connu = memoire.get(hote);
   if (connu && connu.expire > Date.now()) return connu.resolution;

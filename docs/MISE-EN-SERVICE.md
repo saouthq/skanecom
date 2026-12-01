@@ -44,6 +44,11 @@ déploiement en deux temps).
 7. **Une vraie commande** depuis un téléphone (code SMS, adresse, paiement à la livraison) :
    elle arrive dans le backoffice, « À confirmer ».
 
+8. **Le référencement** (`docs/REFERENCEMENT.md`), avec le compte Google du client : Search
+   Console (le code se colle dans Réglages → Référencement), le plan du site, Merchant Center
+   et son flux, la fiche d'établissement, Bing. Une demi-heure ; Google met ensuite de
+   quelques jours à trois semaines à tout lire.
+
 ## Ce que la répétition a corrigé
 
 - L'invitation cochait « Confirmation » par défaut, même pour le premier membre ; après

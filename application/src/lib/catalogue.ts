@@ -60,6 +60,8 @@ export type Variante = {
   image_chemin: string | null;
   /** La quantité minimale d'une commande (1 = à l'unité ; migration 35). */
   quantite_min?: number;
+  /** Son code-barres (migration …_referencement) : le GTIN des données structurées. */
+  code_barres?: string | null;
   /** Épuisée, elle se précommande sur un arrivage annoncé (réglage
    *  catalogue.precommandes, migration 88) : sa date, ce qui reste à
    *  précommander. null sinon. */
@@ -188,16 +190,59 @@ export async function lotsDesProduits(boutiqueId: string, slugs: string[]): Prom
   return error ? [] : ((data ?? []) as Lot[]);
 }
 
-/** Slugs et dates de tous les produits publiés, pour le plan du site. */
-export async function tousLesSlugs(boutiqueId: string): Promise<{ slug: string; created_at: string }[]> {
-  const { data, error } = await supabase
-    .from("vitrine_produits")
-    .select("slug, created_at")
-    .eq("boutique_id", boutiqueId)
-    .order("position", { ascending: true })
-    .limit(5000);
+/** Un produit retiré de la vitrine (plus publié) : son rayon (`null` : le catalogue), ou `undefined`
+ *  si cette adresse n'a jamais été celle d'un produit (migration …_referencement). */
+export async function produitRetire(boutiqueId: string, slug: string): Promise<{ rayon: string | null } | undefined> {
+  const { data, error } = await supabase.rpc("produit_retire", { p_boutique_id: boutiqueId, p_slug: slug });
+  return error || !data ? undefined : (data as { rayon: string | null });
+}
+
+/** Le plan du site : chaque produit publié, sa dernière modification, sa photo (migration …_referencement). */
+export async function planDuSite(boutiqueId: string): Promise<{ slug: string; nom: string; maj: string; image: string | null }[]> {
+  const { data, error } = await supabase.rpc("vitrine_plan", { p_boutique_id: boutiqueId });
   if (error) throw new Error(`Plan du site illisible : ${error.message}`);
-  return (data ?? []) as { slug: string; created_at: string }[];
+  return (data ?? []) as { slug: string; nom: string; maj: string; image: string | null }[];
+}
+
+/** Les pages de marque à mettre au plan du site (migration …_referencement_boutique) : chaque marque
+ *  assez fournie, dans tout le catalogue (`rayon` null) et dans chaque rayon. Vide si la boutique
+ *  n'a qu'une marque, ou a coupé le réglage. */
+export async function planMarques(boutiqueId: string, seuil: number): Promise<{ rayon: string | null; marque: string; produits: number }[]> {
+  const { data, error } = await supabase.rpc("vitrine_plan_marques", { p_boutique_id: boutiqueId, p_seuil: seuil });
+  return error ? [] : ((data ?? []) as { rayon: string | null; marque: string; produits: number }[]);
+}
+
+/** Une ligne du flux produits (Google Merchant Center) : un produit et ses déclinaisons en vente. */
+export type LigneFlux = {
+  slug: string;
+  nom: string;
+  description: string | null;
+  marque: string | null;
+  rayon: string | null;
+  maj: string;
+  images: string[];
+  variantes: {
+    id: string; sku: string; code_barres: string | null; options: Record<string, string>;
+    prix_millimes: number; prix_barre_millimes: number | null; en_stock: boolean;
+    poids_grammes: number | null; image_chemin: string | null;
+  }[];
+  /** Le libellé de chaque axe (« couleur » → « Couleur »). */
+  options: Record<string, string>;
+  /** La fiche technique (« Matière » → « Lin »). */
+  caracteristiques: Record<string, string>;
+};
+
+/** Le flux produits, page par page (mille produits) ; vide si le réglage est coupé. */
+export async function fluxProduits(boutiqueId: string, max = 5000): Promise<LigneFlux[]> {
+  const tout: LigneFlux[] = [];
+  for (let decalage = 0; decalage < max; decalage += 1000) {
+    const { data, error } = await supabase.rpc("vitrine_flux", { p_boutique_id: boutiqueId, p_limite: 1000, p_decalage: decalage });
+    if (error) throw new Error(`Flux produits illisible : ${error.message}`);
+    const page = (data ?? []) as LigneFlux[];
+    tout.push(...page);
+    if (page.length < 1000) break;
+  }
+  return tout;
 }
 
 /* --------------------------------------------------------------------------

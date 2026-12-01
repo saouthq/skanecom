@@ -147,6 +147,8 @@ export type Cadre = {
   /** La page montre le BROUILLON de l'apparence (aperçu de l'écran
    *  « Apparence ») : ni mesure d'audience ni pixels, un bandeau le dit. */
   apercu?: boolean;
+  /** Une boutique de démonstration (console) : montrée aux prospects, jamais référencée (migration …_referencement). */
+  demonstration: boolean;
 };
 
 /** Ce que rendent public.boutique_publique (la vitrine, boutique ouverte) et
@@ -161,6 +163,7 @@ export type CadreBrut = {
   hors_zone?: boolean;
   tranches_poids: TranchePoids[] | null;
   pages?: PageDeBoutique[];
+  demonstration?: boolean;
 };
 
 /** Les pixels, de la forme que la base exige (migration 63) — relue ici : ils
@@ -324,6 +327,7 @@ export function cadreDe(brut: CadreBrut): Cadre {
     avisPhotos: modules.includes("avis") && reglage<boolean>(reglages, "avis.photos", false) === true,
     promotions: modules.includes("promotions"),
     pages: brut.pages ?? [],
+    demonstration: brut.demonstration === true,
     reseaux: reseauxDe(reglages),
     horaires: texteDe("contact.horaires") || null,
     whatsappFlottant: reglage<boolean>(reglages, "vitrine.whatsapp_flottant", false) === true && whatsapp.length >= 8,

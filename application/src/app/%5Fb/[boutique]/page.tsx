@@ -8,7 +8,7 @@ import { AccueilMonoproduit } from "@/components/AccueilMonoproduit";
 import { AccueilStudio } from "@/components/AccueilStudio";
 import { cadre as chargeCadre } from "@/lib/boutique";
 import { donneesAccueil } from "@/lib/accueil";
-import { texte } from "@/lib/theme";
+import { boutiqueLd, descriptionBoutique, produitLd, scriptLd, titreBoutique } from "@/lib/seo";
 
 /* ============================================================================
    L'ACCUEIL — composé des SECTIONS du thème de la boutique, dans l'ordre
@@ -32,8 +32,7 @@ type Params = { params: Promise<{ boutique: string }> };
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { boutique } = await params;
   const cadre = await chargeCadre(boutique);
-  const titre = texte(cadre.theme.textes, "seo_titre") || cadre.boutique.nom;
-  return { title: { absolute: titre }, alternates: { canonical: "/" } };
+  return { title: { absolute: titreBoutique(cadre) }, alternates: { canonical: "/" } };
 }
 
 export default async function Accueil({ params }: Params) {
@@ -41,9 +40,17 @@ export default async function Accueil({ params }: Params) {
   const cadre = await chargeCadre(boutique);
 
   const donnees = await donneesAccueil(cadre);
+  // Qui est la boutique, pour Google et les assistants : son nom, son logo, ses réseaux, comment la joindre.
+  // Une boutique à produit unique vend sur son accueil : le produit s'y présente aussi à Google.
+  const vendu = cadre.theme.structure === "monoproduit" ? [...donnees.pieces.values()][0] : undefined;
+  const structure = cadre.apercu ? [] : [
+    ...boutiqueLd(cadre, descriptionBoutique(cadre)),
+    ...(vendu ? [produitLd(cadre, vendu, donnees.vente?.avis ?? null)] : []),
+  ];
 
   return (
     <Gabarit className="flex-1">
+      {structure.length ? <script type="application/ld+json" dangerouslySetInnerHTML={scriptLd(structure)} /> : null}
       {cadre.theme.code === "technique" ? (
         <div className="enveloppe">
           <AccueilTechnique cadre={cadre} donnees={donnees} />

@@ -150,6 +150,15 @@ export async function proxy(request: NextRequest) {
   const resolution = await resoudre(hote);
   switch (resolution.etat) {
     case "boutique": {
+      /* Un seul domaine par boutique : un autre de ses domaines (maymar.tn quand le principal est
+         www.maymar.tn) redirige pour de bon vers le principal, même page. Google ne voit alors
+         qu'une adresse par page, et les liens reçus vont tous au même endroit. */
+      const principal = resolution.principal;
+      if (principal && principal !== hote && (request.method === "GET" || request.method === "HEAD")) {
+        const local = principal.endsWith(".localhost") || principal === "localhost";
+        const port = local ? (request.headers.get("host")?.match(/:\d+$/)?.[0] ?? "") : "";
+        return NextResponse.redirect(`${local ? "http" : "https"}://${principal}${port}${pathname}${search}`, 308);
+      }
       const demande = request.nextUrl.searchParams.get("apercu");
       const garde = request.cookies.get(COOKIE_APERCU)?.value ?? null;
       const jeton = demande !== null ? (JETON_APERCU.test(demande) ? demande : null) : garde && JETON_APERCU.test(garde) ? garde : null;

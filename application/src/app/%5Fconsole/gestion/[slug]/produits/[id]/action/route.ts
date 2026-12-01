@@ -58,6 +58,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       return retour(f.get("publie") === "1" ? "Fiche enregistrée. Le produit est en vitrine." : "Fiche enregistrée. Le produit n'est pas en vitrine.", true);
     }
 
+    case "referencement": {
+      // Le titre et la description « pour Google » (migration …_referencement) ; vides : la vitrine les compose.
+      const retour = ici("t-google");
+      const { error } = await sb.rpc("gestion_enregistrer_referencement_produit", {
+        p_boutique_id: b, p_produit_id: id, p_titre: texte("meta_titre"), p_description: texte("meta_description"),
+      });
+      if (error) return retour(messageCatalogue(error.hint, error.message));
+      return retour("Enregistré : Google le lira à son prochain passage.", true);
+    }
+
     case "variante": {
       const vid = texte("variante_id");
       const retour = ici(`var-${vid}`);

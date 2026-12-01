@@ -94,7 +94,7 @@ function encarts(e: CourrielDu): NonNullable<Contenu["encarts"]> {
 }
 
 /** L'e-mail d'une étape, au client ; ou celui de l'équipe. */
-export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string | null; console: string | null }): Courriel {
+export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string | null; console: string | null; avis?: boolean }): Courriel {
   const c = e.commande;
   const n = c.numero;
   const marque = m.nom;
@@ -142,7 +142,13 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
         paragraphes: [tc().expediee.texte(n, retrait)], ...commun,
       });
     case "livree":
-      return rendre(m, { sujet: tc().livree.sujet(n, marque), apercu: tc().livree.apercu, titre: tc().livree.titre, paragraphes: [tc().livree.texte(n)], ...commun, recapitulatif: undefined });
+      // L'invitation à donner son avis (réglage avis.invitation) : à qui a un compte, là où il le donne.
+      return rendre(m, {
+        sujet: tc().livree.sujet(n, marque), apercu: tc().livree.apercu, titre: tc().livree.titre,
+        paragraphes: [tc().livree.texte(n), ...(liens.avis && avecCompte && liens.site ? [tc().livree.avis] : [])],
+        ...commun, recapitulatif: undefined,
+        ...(liens.avis && avecCompte && liens.site ? { bouton: { libelle: tc().livree.boutonAvis, url: `${liens.site}/compte` } } : {}),
+      });
     case "annulee":
       return rendre(m, {
         sujet: tc().annulee.sujet(n, marque), apercu: tc().annulee.apercu, titre: tc().annulee.titre,
@@ -166,7 +172,7 @@ export async function tourCourriels(boutiqueId?: string | null): Promise<{ parti
   if (error || !Array.isArray(data)) return { partis: 0, essayes: 0, raison: null, erreur: error ? `La file ne se lit pas : ${error.message}` : null };
   let derniere: string | null = null;
   const console = adresseHote(process.env.NEXT_PUBLIC_CONSOLE_HOTE);
-  const marques = new Map<string, { marque: Marque; site: string | null }>();
+  const marques = new Map<string, { marque: Marque; site: string | null; avis: boolean }>();
   let partis = 0;
   for (const e of data as CourrielDu[]) {
     try {
@@ -174,10 +180,12 @@ export async function tourCourriels(boutiqueId?: string | null): Promise<{ parti
       if (!m) {
         const c = await chargeCadre(e.boutique.slug);
         const site = adresseHote(c.boutique.hote_principal);
-        m = { marque: marqueDeBoutique(c, site), site };
+        // Le message de livraison invite-t-il à donner son avis ? (module avis et réglage)
+        const { data: avis } = await service.rpc("avis_invitation", { p_boutique_id: e.boutique.id });
+        m = { marque: marqueDeBoutique(c, site), site, avis: avis === true };
         marques.set(e.boutique.slug, m);
       }
-      const courriel = courrielCommande(m.marque, e, { site: m.site, console });
+      const courriel = courrielCommande(m.marque, e, { site: m.site, console, avis: m.avis });
       let ok = true;
       let raison: string | null = null;
       for (const a of e.a) {

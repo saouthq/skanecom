@@ -7,7 +7,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import "../../globals.css";
 import { chargeCadre } from "@/lib/boutique";
-import { attributsDuStyle, cheminDePartage, feuilleDuTheme, texte } from "@/lib/theme";
+import { attributsDuStyle, cheminDePartage, feuilleDuTheme } from "@/lib/theme";
 import { imageDePartage } from "@/lib/partage";
 import { urlFichier } from "@/lib/photos";
 import { directionDe, localeOgDe, t } from "@/lib/i18n";
@@ -24,6 +24,7 @@ import { Suspense } from "react";
 import { ProgressionNavigation } from "@/components/console/Retours";
 import { ApercuApparence } from "@/components/ApercuApparence";
 import { cleSiteTurnstile } from "@/lib/turnstile";
+import { descriptionBoutique, indexable, titreBoutique, validations } from "@/lib/seo";
 
 /* ============================================================================
    LE LAYOUT RACINE D'UNE BOUTIQUE
@@ -52,9 +53,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const cadre = await chargeCadre(boutique);
   if (!cadre) return {};
   const { boutique: b, theme } = cadre;
-  const titre = texte(theme.textes, "seo_titre") || b.nom;
-  const description =
-    texte(theme.textes, "seo_description") || texte(theme.textes, "resume") || t.seo.descriptionSite(b.nom);
+  const titre = titreBoutique(cadre);
+  const description = descriptionBoutique(cadre);
 
   return {
     metadataBase: b.hote_principal ? new URL(`https://${b.hote_principal}`) : undefined,
@@ -67,7 +67,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       // Un lien de la boutique partagé sur WhatsApp montre sa photo d'ouverture.
       ...(cheminDePartage(theme) ? { images: [{ ...(imageDePartage(cheminDePartage(theme)!)), alt: b.nom }] } : {}),
     },
-    robots: cadre.apercu ? { index: false, follow: false } : { index: true, follow: true },
+    robots: indexable(cadre) ? { index: true, follow: true } : { index: false, follow: false },
+    // La propriété de la boutique, prouvée à Google et à Bing (Réglages → Référencement).
+    ...(validations(cadre) ? { verification: validations(cadre) } : {}),
   };
 }
 

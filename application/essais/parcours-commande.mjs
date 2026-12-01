@@ -311,6 +311,8 @@ console.log("\n== 2. Maison Selma, sur téléphone ==");
     await pause(500);
     verifie(await page.evaluate(() => window.scrollY) === 0, "sur téléphone aussi, la page s'ouvre en haut (quittée défilée)");
     verifie(!(await page.locator(".tunnel-recap-corps").isVisible()), "sur téléphone, le récapitulatif est replié");
+    // Le montant est chiffré par la base à l'ouverture : on l'attend (cinq secondes au plus), on ne le devine pas à 500 ms.
+    await page.locator(".tunnel-recap-bascule", { hasText: "TND" }).waitFor({ timeout: 5000 }).catch(() => {});
     verifie(/TND/.test(await page.locator(".tunnel-recap-bascule").innerText()), "le montant reste visible en tête");
     await capture(page, "selma-telephone-commande");
     await page.locator(".tunnel-recap-bascule").tap();

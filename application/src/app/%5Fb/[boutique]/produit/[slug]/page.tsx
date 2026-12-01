@@ -1,7 +1,7 @@
 import { BoutonFavori } from "@/components/BoutonFavori";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Gabarit } from "@/components/Gabarit";
 import { CarteProduit } from "@/components/CarteProduit";
 import { FicheAchat } from "@/components/FicheAchat";
@@ -17,11 +17,12 @@ import { Bulle } from "@/components/Icones";
 import { rassurances } from "@/components/Rassurances";
 import { contactVente } from "@/components/ContactProduit";
 import { cadre as chargeCadre, marqueAffichee, paiementsDe, type Cadre } from "@/lib/boutique";
-import { achetesEnsemble, chargeProduit, listeProduits, lotsDesProduits, prixDepuis, type Produit } from "@/lib/catalogue";
+import { achetesEnsemble, chargeProduit, listeProduits, lotsDesProduits, prixDepuis, produitRetire, type Produit } from "@/lib/catalogue";
 import type { Lot } from "@/lib/lots";
 import { photosProduit } from "@/lib/photos";
+import { filLd, produitLd, scriptLd } from "@/lib/seo";
 import { chargeAvis, type AvisProduit as Avis } from "@/lib/avis";
-import { formatePrix, prixDecimal } from "@/lib/prix";
+import { formatePrix } from "@/lib/prix";
 import { lienConseil } from "@/lib/faits";
 import { cheminDePartage, texte } from "@/lib/theme";
 import { imageDePartage } from "@/lib/partage";
@@ -96,7 +97,12 @@ export default async function FicheProduit({ params }: Params) {
   const { boutique, slug } = await params;
   const cadre = await chargeCadre(boutique);
   const produit = await chargeProduit(cadre.boutique.id, slug);
-  if (!produit) notFound();
+  if (!produit) {
+    // Retiré de la vitrine : son adresse mène à son rayon (Google et les clients la connaissent encore).
+    const retire = await produitRetire(cadre.boutique.id, slug);
+    if (retire) redirect(retire.rayon ? `/categorie/${retire.rayon}` : "/catalogue");
+    notFound();
+  }
 
   const nom = champ(produit, "nom");
   const rayon = produit.categorie;
@@ -140,45 +146,21 @@ export default async function FicheProduit({ params }: Params) {
   ]);
   const dejaProposes = new Set([produit.id, ...ensemble.map((p) => p.id)]);
   const voisins = liste.produits.filter((p) => !dejaProposes.has(p.id)).slice(0, parRang);
-  const note = avis && avis.total > 0 && avis.moyenne !== null ? avis : null;
 
   const fil: Etape[] = [
     ...(rayon ? [{ nom: champ(rayon, "nom"), href: `/categorie/${rayon.slug}` }] : [{ nom: t.commun.toutLeCatalogue, href: "/catalogue" }]),
     { nom },
   ];
 
-  /* Données structurées : ce qui fait apparaître le prix et la disponibilité
-     dans un résultat Google. */
-  const donnees = {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    name: nom,
-    description: champ(produit, "description"),
-    image: photosProduit(produit).map((p) => p.src),
-    brand: produit.marque ? { "@type": "Brand", name: produit.marque } : undefined,
-    category: rayon ? champ(rayon, "nom") : undefined,
-    offers: produit.variantes.map((v) => ({
-      "@type": "Offer",
-      sku: v.sku,
-      price: prixDecimal(v.prix_millimes),
-      priceCurrency: "TND",
-      availability: v.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
-    })),
-    // Des avis vérifiés (clients livrés), publiés par la boutique.
-    aggregateRating: note ? { "@type": "AggregateRating", ratingValue: note.moyenne, reviewCount: note.total, bestRating: 5, worstRating: 1 } : undefined,
-    review: note
-      ? note.avis.slice(0, 5).map((a) => ({
-          "@type": "Review",
-          author: { "@type": "Person", name: a.auteur },
-          datePublished: a.cree_le.slice(0, 10),
-          reviewRating: { "@type": "Rating", ratingValue: a.note, bestRating: 5, worstRating: 1 },
-          ...(a.texte ? { reviewBody: a.texte } : {}),
-        }))
-      : undefined,
-  };
+  /* Données structurées : ce qui fait apparaître le prix, la disponibilité et la note
+     dans un résultat Google (lib/seo.ts). */
+  const donnees = produitLd(cadre, produit, avis);
+
+  const filStructure = filLd(cadre, fil, `/produit/${slug}`);
 
   return (
     <Gabarit className={gabarit === "technique" ? "enveloppe flex-1" : "flex-1"}>
+      {filStructure ? <script type="application/ld+json" dangerouslySetInnerHTML={scriptLd(filStructure)} /> : null}
       {gabarit === "technique" ? (
         <FicheTechnique cadre={cadre} produit={produit} fil={fil} avis={avis} lots={lots} />
       ) : (
@@ -244,7 +226,7 @@ export default async function FicheProduit({ params }: Params) {
         tete={gabarit === "technique" ? "te-section-tete" : "ed-section-tete"}
       />
 
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(donnees).replace(/</g, "\\u003c") }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={scriptLd(donnees)} />
     </Gabarit>
   );
 }
