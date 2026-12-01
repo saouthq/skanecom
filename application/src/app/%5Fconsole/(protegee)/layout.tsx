@@ -2,6 +2,7 @@
 import "../feuille.css";
 import { exigeAdmin } from "@/lib/console/session";
 import { Coquille, LogoSkanEcom } from "@/components/console/Coquille";
+import { ApplicationConsole } from "@/components/console/ApplicationBackoffice";
 import { chargeAccueil } from "@/lib/console/accueil-serveur";
 import { compteAlertes } from "@/lib/console/accueil";
 import { parRequete } from "@/lib/par-requete";
@@ -56,6 +57,9 @@ export default async function ConsoleProtegee({ children }: { children: React.Re
     <span className="app-nav-compte" aria-label={`${relances} prospect${relances > 1 ? "s" : ""} à relancer`}>{relances}</span>
   ) : undefined;
   return (
+    <>
+    {/* La console s'installe sur le téléphone et l'ordinateur (lib/gestion/application.ts). */}
+    <ApplicationConsole />
     <Coquille
       accueil="/"
       titre="SkanEcom"
@@ -106,5 +110,6 @@ export default async function ConsoleProtegee({ children }: { children: React.Re
     >
       {children}
     </Coquille>
+    </>
   );
 }

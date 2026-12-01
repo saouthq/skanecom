@@ -25,7 +25,8 @@ export type DonneesCompte = {
   codes: { restants: number; crees_le: string | null };
   codesNeufs: string[] | null;
   messages: { ok?: string; erreur?: string; carte?: string };
-  /** Le backoffice d'une boutique, entré par sa propre adresse : il s'installe sur le téléphone (son nom). */
+  /** Ce qui s'installe sur le téléphone ou l'ordinateur, en tête de phrase (« Le backoffice de Maymar »,
+   *  « La console SkanEcom ») ; rien pendant un accès support, par la porte de la console. */
   application?: string | null;
 };
 
@@ -49,7 +50,7 @@ export function PageCompte({ d }: { d: DonneesCompte }) {
           </div>
         </section>
 
-        {d.application ? <InstallerApplication nom={d.application} /> : null}
+        {d.application ? <InstallerApplication quoi={d.application} /> : null}
 
         <section className="carte" aria-labelledby="t-mot-de-passe" id="mot-de-passe">
           <div className="carte-tete">

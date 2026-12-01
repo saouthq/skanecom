@@ -4,11 +4,12 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { Icone } from "@/components/console/Icone";
 
 /* ============================================================================
-   LE BACKOFFICE SUR L'ÉCRAN D'ACCUEIL (lib/gestion/application.ts).
+   LE BACKOFFICE ET LA CONSOLE SUR L'ÉCRAN D'ACCUEIL (lib/gestion/application.ts).
 
    · <ApplicationBackoffice> : posé dans la coquille du backoffice, il déclare
      le manifeste et l'icône, et enregistre le service worker (qui ne garde
      aucune page — seulement l'écran « hors connexion »).
+   · <ApplicationConsole> : le même, pour la console de la plateforme.
    · <InstallerApplication> : la carte de « Mon compte ». Sur Android et sur
      ordinateur, le navigateur sait installer : un bouton. Sur iPhone, Safari
      ne le propose pas de lui-même : la carte dit les deux gestes à faire.
@@ -32,16 +33,32 @@ if (typeof window !== "undefined") {
   });
 }
 
-export function ApplicationBackoffice({ slug }: { slug: string | null }) {
+function useServiceWorker(script: string, portee: string) {
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
-    navigator.serviceWorker.register("/gestion/sw.js", { scope: "/gestion/" }).catch(() => { /* sans lui, rien ne manque au backoffice */ });
-  }, []);
+    navigator.serviceWorker.register(script, { scope: portee }).catch(() => { /* sans lui, rien ne manque */ });
+  }, [script, portee]);
+}
+
+export function ApplicationBackoffice({ slug }: { slug: string | null }) {
+  useServiceWorker("/gestion/sw.js", "/gestion/");
   // React hisse ces balises dans l'en-tête de la page.
   return (
     <>
       <link rel="manifest" href={`/gestion/application.webmanifest${slug ? `?b=${encodeURIComponent(slug)}` : ""}`} crossOrigin="use-credentials" />
       <link rel="apple-touch-icon" href="/gestion/icone.png?t=apple" />
+      <meta name="mobile-web-app-capable" content="yes" />
+      <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    </>
+  );
+}
+
+export function ApplicationConsole() {
+  useServiceWorker("/sw.js", "/");
+  return (
+    <>
+      <link rel="manifest" href="/application.webmanifest" />
+      <link rel="apple-touch-icon" href="/icone.png?t=apple" />
       <meta name="mobile-web-app-capable" content="yes" />
       <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     </>
@@ -57,7 +74,8 @@ function lireEtat(): Etat {
   return autonome ? "installee" : iphone ? "iphone" : "autre";
 }
 
-export function InstallerApplication({ nom }: { nom: string }) {
+/** `quoi` : ce qui s'installe, en tête de phrase (« Le backoffice de Maymar », « La console SkanEcom »). */
+export function InstallerApplication({ quoi }: { quoi: string }) {
   // Lu dans le navigateur seulement : le serveur ne sait rien de l'appareil.
   const etat = useSyncExternalStore<Etat>(sabonner, lireEtat, () => "inconnu");
   const installable = useSyncExternalStore(sabonner, () => demande !== null, () => false);
@@ -68,8 +86,8 @@ export function InstallerApplication({ nom }: { nom: string }) {
     <section className="carte" aria-labelledby="t-application" id="application">
       <div className="carte-tete">
         <div>
-          <h2 id="t-application" className="carte-titre-icone"><Icone nom="mobile" /> Sur votre téléphone</h2>
-          <p>Le backoffice de {nom} s&apos;installe comme une application : une icône sur l&apos;écran d&apos;accueil, en plein écran, sans barre d&apos;adresse.</p>
+          <h2 id="t-application" className="carte-titre-icone"><Icone nom="mobile" /> Sur votre téléphone, sur votre ordinateur</h2>
+          <p>{quoi} s&apos;installe comme une application : une icône sur l&apos;écran d&apos;accueil ou dans le Dock, en plein écran, sans barre d&apos;adresse.</p>
         </div>
       </div>
       {etat === "installee" ? (
@@ -102,7 +120,7 @@ export function InstallerApplication({ nom }: { nom: string }) {
         <p className="aide">
           {refusee
             ? "Vous pourrez l'installer plus tard depuis le menu de votre navigateur : « Installer l'application » ou « Ajouter à l'écran d'accueil »."
-            : "Dans le menu de votre navigateur (⋮), choisissez « Installer l'application » ou « Ajouter à l'écran d'accueil »."}
+            : "Dans le menu de votre navigateur (⋮), choisissez « Installer l'application » ou « Ajouter à l'écran d'accueil ». Sur Mac, dans Safari : Fichier, puis « Ajouter au Dock »."}
         </p>
       )}
     </section>

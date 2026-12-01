@@ -1,15 +1,19 @@
 /* ============================================================================
-   LE BACKOFFICE, COMME UNE APPLICATION — sur l'écran d'accueil du téléphone.
+   LE BACKOFFICE ET LA CONSOLE, COMME DES APPLICATIONS — sur l'écran d'accueil
+   du téléphone, dans le Dock de l'ordinateur.
 
    Le commerçant confirme ses commandes au comptoir, sur son téléphone : le
    backoffice s'y installe (une icône, plein écran, sans barre d'adresse).
-   Trois pièces, servies sous /gestion :
+   La console de la plateforme aussi, à son adresse, avec sa propre icône —
+   on ne confond pas les deux. Pour chacune, trois pièces :
    · le manifeste (application.webmanifest) : le nom — celui de la boutique
      pour qui en est membre —, l'icône, l'adresse d'ouverture ;
    · les icônes (icone.png) ;
    · un service worker (sw.js) qui ne garde AUCUNE page : il ne fait que
      montrer « hors connexion » quand le réseau manque. Jamais d'écran
-     périmé — les chiffres du backoffice viennent toujours du serveur.
+     périmé — les chiffres viennent toujours du serveur.
+   Le backoffice les sert sous /gestion ; la console à la racine de son
+   adresse (que la porte des boutiques ne sert pas : lib/console/portes.ts).
 
    Les notifications (« nouvelle commande ») viendront s'y brancher : sur
    iPhone, elles n'existent que pour une application installée.
@@ -40,16 +44,41 @@ export function manifeste(boutique: { slug: string; nom: string } | null) {
   };
 }
 
+/** Le manifeste de la console de la plateforme. */
+export function manifesteConsole() {
+  return {
+    id: "/",
+    name: "Console SkanEcom",
+    short_name: "Console",
+    description: "Les boutiques de la plateforme : les ouvrir, les régler, les accompagner.",
+    lang: "fr",
+    dir: "ltr",
+    start_url: "/",
+    scope: "/",
+    display: "standalone",
+    orientation: "any",
+    background_color: "#F6F6F7",
+    theme_color: "#FFFFFF",
+    icons: [
+      { src: "/icone.png?t=192", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icone.png?t=512", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icone.png?t=masque", sizes: "512x512", type: "image/png", purpose: "maskable" },
+    ],
+  };
+}
+
 /** Le service worker. Sa version change quand son texte change : le navigateur le remplace alors seul. */
-export const SERVICE_WORKER = `/* Backoffice SkanEcom — ne garde aucune page : seulement l'écran « hors connexion ». */
-const CACHE = "skanecom-gestion-1";
-const HORS_LIGNE = "/gestion/hors-ligne.html";
+function serviceWorker(nom: string, prefixe: string, horsLigne: string): string {
+  return `/* ${nom} — ne garde aucune page : seulement l'écran « hors connexion ». */
+const PREFIXE = "${prefixe}";
+const CACHE = PREFIXE + "1";
+const HORS_LIGNE = "${horsLigne}";
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.add(new Request(HORS_LIGNE, { cache: "reload" }))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys()
-    .then((cles) => Promise.all(cles.filter((k) => k.startsWith("skanecom-gestion-") && k !== CACHE).map((k) => caches.delete(k))))
+    .then((cles) => Promise.all(cles.filter((k) => k.startsWith(PREFIXE) && k !== CACHE).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", (e) => {
@@ -57,8 +86,13 @@ self.addEventListener("fetch", (e) => {
   e.respondWith(fetch(e.request).catch(() => caches.match(HORS_LIGNE).then((r) => r || Response.error())));
 });
 `;
+}
 
-export const PAGE_HORS_LIGNE = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Hors connexion</title><style>
+export const SERVICE_WORKER = serviceWorker("Backoffice SkanEcom", "skanecom-gestion-", "/gestion/hors-ligne.html");
+export const SERVICE_WORKER_CONSOLE = serviceWorker("Console SkanEcom", "skanecom-console-", "/hors-ligne.html");
+
+function pageHorsLigne(texte: string): string {
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Hors connexion</title><style>
 :root{color-scheme:light dark;--fond:#f6f6f7;--encre:#18181b;--doux:#52525b;--trait:#e4e4e7;--bouton:#18181b;--sur:#fff}
 @media (prefers-color-scheme:dark){:root{--fond:#121214;--encre:#f4f4f5;--doux:#a1a1aa;--trait:#2a2a31;--bouton:#f4f4f5;--sur:#18181b}}
 *{box-sizing:border-box}html,body{height:100%}body{margin:0;display:grid;place-items:center;padding:2rem 1.25rem;background:var(--fond);color:var(--encre);font:17px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -70,6 +104,10 @@ button{font:inherit;font-weight:600;padding:.75rem 1.5rem;border-radius:12px;bor
 </style></head><body><main>
 <span class="rond" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 4.2-2.7M22 8.8a15 15 0 0 0-9-3.7M5.5 12.6a10 10 0 0 1 3-1.9M18.5 12.6a10 10 0 0 0-4.3-2.3M9 16.3a5 5 0 0 1 6 0M12 20h.01M3 3l18 18"/></svg></span>
 <h1>Pas de connexion</h1>
-<p>Le backoffice a besoin d'Internet : vos commandes et votre stock se lisent toujours en direct. Rien de ce que vous aviez enregistré n'est perdu.</p>
+<p>${texte}</p>
 <button type="button" onclick="location.reload()">Réessayer</button>
 </main><script>addEventListener("online",function(){location.reload()})</script></body></html>`;
+}
+
+export const PAGE_HORS_LIGNE = pageHorsLigne("Le backoffice a besoin d'Internet : vos commandes et votre stock se lisent toujours en direct. Rien de ce que vous aviez enregistré n'est perdu.");
+export const PAGE_HORS_LIGNE_CONSOLE = pageHorsLigne("La console a besoin d'Internet : les boutiques se lisent toujours en direct. Rien de ce que vous aviez enregistré n'est perdu.");

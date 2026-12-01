@@ -24,6 +24,7 @@ export default async function MonCompte({ searchParams }: { searchParams: Promis
       doubleAuth: moi?.aFacteur ?? false,
       codes: (dc ?? { restants: 0, crees_le: null }) as { restants: number; crees_le: string | null },
       codesNeufs, messages,
+      application: "La console SkanEcom",
     }} />
   );
 }

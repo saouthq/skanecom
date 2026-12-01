@@ -7,7 +7,7 @@ import { Porte } from "@/components/console/Porte";
 import { ChampMotDePasse } from "@/components/console/ChampMotDePasse";
 import { LienOublie } from "@/components/console/LienOublie";
 import { suiteSure } from "@/lib/console/suite";
-import { ApplicationBackoffice } from "@/components/console/ApplicationBackoffice";
+import { ApplicationBackoffice, ApplicationConsole } from "@/components/console/ApplicationBackoffice";
 
 export const metadata: Metadata = { title: "Connexion" };
 
@@ -41,7 +41,7 @@ export default async function Connexion({ searchParams }: { searchParams: Promis
           : <>Un second facteur (un code de votre téléphone) peut protéger votre compte : il vous est proposé à la connexion, et exigé si votre boutique ou SkanEcom le demande.</>}
     >
       {/* À l'adresse des boutiques, le backoffice s'installe sur le téléphone dès la connexion. */}
-      {par === "gestion" ? <ApplicationBackoffice slug={null} /> : null}
+      {par === "gestion" ? <ApplicationBackoffice slug={null} /> : par === "console" ? <ApplicationConsole /> : null}
       <form action="/session/ouvrir" method="post" className="carte porte-carte formulaire">
         {erreur ? <p className="message message-erreur" role="alert">{erreur}</p> : null}
         {info && !erreur ? <p className="message message-succes" role="status">{info}</p> : null}

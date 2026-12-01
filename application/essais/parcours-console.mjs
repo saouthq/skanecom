@@ -1394,6 +1394,49 @@ await etape("la console : son nom, en bas de la barre, ouvre « Mon compte »", 
   await capture(page, "console-mon-compte", true);
 });
 
+await etape("la console s'installe : son manifeste, ses icônes, son écran hors connexion — à son adresse seulement", async () => {
+  const carte = page.locator("#application");
+  verifie((await carte.innerText()).includes("La console SkanEcom s'installe"), "« Mon compte » propose d'installer la console");
+  const lien = await page.locator('head link[rel="manifest"]').getAttribute("href");
+  const m = await page.evaluate(async (u) => (await fetch(u)).json(), lien);
+  verifie(lien === "/application.webmanifest" && m.name === "Console SkanEcom" && m.short_name === "Console" && m.display === "standalone" && m.start_url === "/",
+    `la page déclare le manifeste de la console (${m.name}, ${m.start_url})`);
+  verifie(["192x192", "512x512"].every((x) => m.icons.some((i) => i.sizes === x && i.purpose === "any" && i.type === "image/png")) && m.icons.some((i) => i.purpose === "maskable"),
+    "il déclare les icônes de 192 et 512 px, et celle à bords rognés");
+  const icones = await page.evaluate(async () => {
+    const r = {};
+    for (const t of ["192", "512", "masque", "apple"]) {
+      const b = await (await fetch(`/icone.png?t=${t}`)).blob();
+      const i = await createImageBitmap(b);
+      r[t] = `${b.type} ${i.width}x${i.height}`;
+    }
+    // L'icône de la console n'est pas celle du backoffice : on ne les confond pas sur l'écran d'accueil.
+    const octets = async (u) => new Uint8Array(await (await fetch(u)).arrayBuffer()).join(",");
+    r.distincte = (await octets("/icone.png?t=192")) !== (await octets("/gestion/icone.png?t=192"));
+    return r;
+  });
+  verifie(icones["192"] === "image/png 192x192" && icones["512"] === "image/png 512x512" && icones.masque === "image/png 512x512" && icones.apple === "image/png 180x180" && icones.distincte,
+    `les icônes ont la taille qu'elles déclarent, et ne sont pas celles du backoffice (${icones["192"]}, ${icones["512"]}, ${icones.apple})`);
+  const sw = await page.evaluate(async () => {
+    const r = await navigator.serviceWorker.ready;
+    const page = await caches.match("/hors-ligne.html");
+    return { portee: new URL(r.scope).pathname, texte: page ? await page.text() : "", tout: (await caches.keys()).length };
+  });
+  verifie(sw.portee === "/" && sw.texte.includes("Pas de connexion") && sw.texte.includes("La console a besoin d'Internet") && sw.tout === 1,
+    `le service worker tient l'adresse de la console et ne garde que l'écran hors connexion (${sw.tout} cache)`);
+  await carte.scrollIntoViewIfNeeded();
+  await capture(page, "console-application");
+  // À l'adresse des boutiques, rien de tout cela n'existe.
+  const vide = await navigateur.newContext();
+  const servis = [];
+  for (const chemin of ["/application.webmanifest", "/icone.png?t=192", "/sw.js", "/hors-ligne.html"]) {
+    const x = await brut(vide, "GET", chemin, { base: GESTION });
+    if (x.status !== 404) servis.push(`${chemin} → ${x.status}`);
+  }
+  verifie(servis.length === 0, `l'adresse des boutiques ne sert rien de l'application de la console${servis.length ? ` — ${servis.join(", ")}` : ""}`);
+  await vide.close();
+});
+
 let codesGerant = [];
 let bureauGerant;
 await etape("Mon compte du propriétaire : dix codes de secours, montrés une fois", async () => {

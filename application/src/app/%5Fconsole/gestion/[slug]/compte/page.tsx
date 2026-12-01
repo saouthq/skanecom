@@ -29,7 +29,7 @@ export default async function MonCompteBoutique({ params, searchParams }: {
       codes: (dc ?? { restants: 0, crees_le: null }) as { restants: number; crees_le: string | null },
       codesNeufs, messages,
       // L'application s'installe depuis l'adresse du backoffice — pas pendant un accès support, par la console.
-      application: (await porte()) !== "console" ? boutique.nom : null,
+      application: (await porte()) !== "console" ? `Le backoffice de ${boutique.nom}` : null,
     }} />
   );
 }
