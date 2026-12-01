@@ -1,13 +1,20 @@
 import { bindings, defineConfig, defineWorker, triggers } from "cf/config";
 import { createWorkersResponseStoreServiceBindingConfig } from "@vinext/cloudflare/cache/config";
 
+/* Les noms chez Cloudflare. L'aperçu garde ceux d'origine ; la production
+   (.github/workflows/production.yml) pose SKANECOM_WORKER=skanecom-prod et
+   SKANECOM_BUCKET_FICHIERS=skanecom-prod-fichiers : même compte, rien de
+   commun entre les deux (Worker, response store, cache, photos). */
+export const NOM_WORKER = process.env.SKANECOM_WORKER || "skanecom-application";
+const BUCKET_FICHIERS = process.env.SKANECOM_BUCKET_FICHIERS || "skanecom-fichiers";
+
 const responseStore = await createWorkersResponseStoreServiceBindingConfig({
   worker: {
-    name: "skanecom-application-response-store",
+    name: `${NOM_WORKER}-response-store`,
     compatibilityDate: "2026-09-28",
     compatibilityFlags: ["nodejs_compat"],
   },
-  bucket: "skanecom-application-response-store-cache-bodies",
+  bucket: `${NOM_WORKER}-response-store-cache-bodies`,
 });
 
 export const responseStoreServiceBinding = responseStore.serviceBindingWorker;
@@ -15,7 +22,7 @@ export const responseStoreServiceBinding = responseStore.serviceBindingWorker;
 export default defineConfig({
   worker: defineWorker({
     ...responseStore.applicationWorker,
-    name: "skanecom-application",
+    name: NOM_WORKER,
     // vinext, plus le déclencheur planifié de la surveillance (src/worker.ts).
     entrypoint: "./src/worker.ts",
     // Chaque heure : la surveillance des vitrines ouvertes (État technique),
@@ -42,7 +49,7 @@ export default defineConfig({
       // Photos des produits déposées par le backoffice (src/lib/gestion/fichiers.ts),
       // servies au public par le domaine du bucket (NEXT_PUBLIC_FICHIERS_URL).
       // En local, c'est le relais qui en tient lieu.
-      FICHIERS: bindings.r2({ name: "skanecom-fichiers" }),
+      FICHIERS: bindings.r2({ name: BUCKET_FICHIERS }),
       // La clé service_role, pour la console seule (src/lib/console/service.ts).
       // Production : `wrangler secret put SUPABASE_SERVICE_ROLE_KEY` ; local :
       // application/.dev.vars, écrit par outils/api-locale.sh.

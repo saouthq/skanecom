@@ -1,0 +1,285 @@
+# La PRODUCTION de SkanEcom — les vraies boutiques (docs/PRODUCTION.md).
+#
+# Lancée À LA MAIN seulement (Actions → Production → Run workflow), en tapant
+# PRODUCTION : jamais à chaque poussée, comme l'aperçu. Et seulement sur un
+# commit dont la CI est verte (« Base de données » et « Vitrine »).
+#
+# Même compte Cloudflare que l'aperçu, rien de commun avec lui :
+#   Worker skanecom-prod (+ skanecom-prod-response-store), photos dans
+#   skanecom-prod-fichiers (fichiers.<domaine>), base skanecom-prod.
+# Un compte Cloudflare séparé viendra quand la plateforme grandira (Skander, 01/12).
+#
+# La base : les migrations seules — JAMAIS le jeu de démo. Chacune dans sa
+# transaction, notée dans supabase_migrations comme `supabase db push` ;
+# par l'API de gestion de Supabase (jeton du compte), sans mot de passe.
+#
+# Secrets (Settings → Secrets and variables → Actions) :
+#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, SUPABASE_ACCESS_TOKEN — partagés avec l'aperçu
+#   PROD_SUPABASE_SERVICE_ROLE_KEY   la clé service_role (legacy) de skanecom-prod
+#   PROD_COURRIELS_ENVOI             « brevo:<clé>:<adresse> » ou « resend:<clé>:<adresse> »
+#   CLOUDFLARE_LECTURE               facultatif : le trafic (clé en lecture)
+name: Production
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Tapez PRODUCTION pour mettre en ligne"
+        required: true
+        type: string
+      domaines:
+        description: "Domaines des boutiques à brancher sur l'application (séparés par des espaces)"
+        type: string
+        default: "maymar.tn www.maymar.tn"
+      deux_temps:
+        description: "Déployer en deux temps, cache préchauffé (pas au premier déploiement)"
+        type: boolean
+        default: false
+      reinviter:
+        description: "Renvoyer l'invitation de l'administrateur"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+env:
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+  SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.PROD_SUPABASE_SERVICE_ROLE_KEY }}
+  SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+  COURRIELS_ENVOI_PROD: ${{ secrets.PROD_COURRIELS_ENVOI }}
+  PROD_REF: tkblriupcblifhixypdc
+  NEXT_PUBLIC_SUPABASE_URL: https://tkblriupcblifhixypdc.supabase.co
+  # Publique par nature : elle part dans le navigateur.
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRrYmxyaXVwY2JsaWZoaXh5cGRjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMjQyNDUsImV4cCI6MjExMTcwMDI0NX0.OWmuiE_PN1M6Sxr818GKATFnYXKkh06I4exoBFx4RpQ
+  # Le domaine de la plateforme : la console (app.) et les photos (fichiers.).
+  DOMAINE: skanecom.com
+  NEXT_PUBLIC_CONSOLE_HOTE: app.skanecom.com
+  NEXT_PUBLIC_FICHIERS_URL: https://fichiers.skanecom.com
+  SKANECOM_WORKER: skanecom-prod
+  SKANECOM_BUCKET_FICHIERS: skanecom-prod-fichiers
+  ADMIN_EMAIL: skanbenamor12@gmail.com
+  DOMAINES: ${{ inputs.domaines }}
+  WRANGLER: npx -y wrangler@4.169.1
+  CI: "true"
+
+jobs:
+  production:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Garde-fous (confirmation, secrets, CI verte sur ce commit)
+        env:
+          CONFIRMATION: ${{ inputs.confirmation }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$CONFIRMATION" != "PRODUCTION" ]; then echo "::error::Confirmation absente : tapez PRODUCTION."; exit 1; fi
+          if ! [[ "$DOMAINES" =~ ^[a-z0-9.\ -]*$ ]]; then echo "::error::Domaines illisibles (des noms d'hôte séparés par des espaces)."; exit 1; fi
+          manque=""
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID SUPABASE_SERVICE_ROLE_KEY SUPABASE_ACCESS_TOKEN COURRIELS_ENVOI_PROD; do
+            [ -n "${!v}" ] || manque="$manque $v"
+          done
+          if [ -n "$manque" ]; then echo "::error::Il manque :$manque (docs/PRODUCTION.md)."; exit 1; fi
+          if ! [[ "$COURRIELS_ENVOI_PROD" =~ ^(brevo|resend):[^:]+:.+@.+$ ]]; then
+            echo "::error::PROD_COURRIELS_ENVOI illisible (attendu « brevo:<clé>:<adresse> »)."; exit 1
+          fi
+          # La CI de ce commit : chaque workflow de contrôle doit avoir réussi.
+          # Un workflow que ce commit n'a pas déclenché (il ne touche pas ses fichiers) : sa dernière
+          # exécution sur la branche fait foi.
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&per_page=50" > /tmp/runs.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs?branch=$GITHUB_REF_NAME&status=completed&per_page=100" > /tmp/branche.json
+          for w in "Base de données" "Vitrine"; do
+            etat=$(jq -r --arg w "$w" '[.workflow_runs[] | select(.name == $w)] | sort_by(.created_at) | last | .conclusion // "absente"' /tmp/runs.json)
+            if [ "$etat" = "absente" ]; then
+              etat=$(jq -r --arg w "$w" '[.workflow_runs[] | select(.name == $w)] | sort_by(.created_at) | last | .conclusion // "absente"' /tmp/branche.json)
+            fi
+            echo "CI « $w » sur ${GITHUB_SHA::7} : $etat"
+            if [ "$etat" != "success" ]; then echo "::error::CI « $w » non verte sur ce commit ($etat) : rien n'est mis en ligne."; exit 1; fi
+          done
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: La base de production (migrations seules, aucune donnée de démo)
+        run: |
+          requete() {  # $1 : un fichier JSON {"query": …} → la réponse dans /tmp/requete.json
+            local code
+            code=$(curl -sS -o /tmp/requete.json -w '%{http_code}' -X POST "https://api.supabase.com/v1/projects/$PROD_REF/database/query" \
+              -H "authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "content-type: application/json" --data-binary @"$1")
+            [ "$code" = "200" ] || [ "$code" = "201" ] || { echo "::error::Base : HTTP $code $(head -c 600 /tmp/requete.json)"; return 1; }
+          }
+          jq -n '{query: "create schema if not exists supabase_migrations; create table if not exists supabase_migrations.schema_migrations (version text primary key, statements text[], name text); select coalesce(json_agg(version), $$[]$$::json) as v from supabase_migrations.schema_migrations;"}' > /tmp/q.json
+          requete /tmp/q.json
+          jq -r '.[0].v[]?' /tmp/requete.json | sort > /tmp/jouees.txt
+          echo "$(wc -l < /tmp/jouees.txt) migrations déjà jouées."
+          n=0
+          for f in supabase/migrations/*.sql; do
+            b=$(basename "$f" .sql); version="${b%%_*}"; nom="${b#*_}"
+            grep -qx "$version" /tmp/jouees.txt && continue
+            # Une transaction par fichier : une erreur n'installe rien de lui, et arrête tout.
+            jq -n --rawfile sql "$f" --arg v "$version" --arg n "$nom" \
+              '{query: ("begin;\n" + $sql + "\n;insert into supabase_migrations.schema_migrations (version, name) values (" + ($v | @json | gsub("\""; "'"'"'")) + ", " + ($n | @json | gsub("\""; "'"'"'")) + ");\ncommit;")}' > /tmp/q.json
+            requete /tmp/q.json || { echo "::error::Migration $b refusée : la base garde les précédentes."; exit 1; }
+            echo "Migration $b jouée."; n=$((n+1))
+          done
+          echo "Base de production : $n migration(s) jouée(s)." | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Les buckets (photos publiques par fichiers.<domaine>, cache des pages)
+        run: |
+          $WRANGLER r2 bucket create "$SKANECOM_BUCKET_FICHIERS" --location weur 2>&1 | tail -1 || true
+          $WRANGLER r2 bucket create "$SKANECOM_WORKER-response-store-cache-bodies" --location weur 2>&1 | tail -1 || true
+          ZONE=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/zones?name=$DOMAINE" | jq -r '.result[0].id // empty')
+          if [ -z "$ZONE" ]; then echo "::error::Le domaine $DOMAINE n'est pas dans le compte Cloudflare (ou le jeton ne lit pas les zones)."; exit 1; fi
+          echo "ZONE_PLATEFORME=$ZONE" >> "$GITHUB_ENV"
+          $WRANGLER r2 bucket domain list "$SKANECOM_BUCKET_FICHIERS" 2>&1 | grep -q "fichiers.$DOMAINE" \
+            || $WRANGLER r2 bucket domain add "$SKANECOM_BUCKET_FICHIERS" --domain "fichiers.$DOMAINE" --zone-id "$ZONE" -y 2>&1 | tail -2
+          echo '{"rules":[{"allowed":{"origins":["*"],"methods":["GET","HEAD"]},"maxAgeSeconds":86400}]}' > /tmp/cors.json
+          $WRANGLER r2 bucket cors set "$SKANECOM_BUCKET_FICHIERS" --file /tmp/cors.json -y 2>&1 | tail -1
+
+      - name: Compiler l'application (noms et base de production)
+        working-directory: application
+        run: |
+          bun install --frozen-lockfile
+          node ../outils/annuaire.mjs
+          export SKANECOM_VERSION="${GITHUB_SHA::7}"
+          export SKANECOM_TITRE="$(git log -1 --format=%s | cut -c1-300)"
+          export SKANECOM_CONSTRUITE_LE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          export SKANECOM_MIGRATION="$(ls ../supabase/migrations/*.sql | sort | tail -1 | xargs basename | cut -d_ -f1)"
+          for v in SKANECOM_VERSION SKANECOM_TITRE SKANECOM_CONSTRUITE_LE SKANECOM_MIGRATION; do printf '%s=%s\n' "$v" "${!v}" >> "$GITHUB_ENV"; done
+          bun run build
+          # Garde-fou : le Worker compilé porte bien les noms de production.
+          grep -q '"skanecom-prod"' .cloudflare/output/v0/workers/default/worker.config.json \
+            || { echo "::error::La compilation ne vise pas skanecom-prod."; exit 1; }
+
+      - name: Déployer l'application
+        working-directory: application
+        env:
+          DEUX_TEMPS: ${{ inputs.deux_temps }}
+          CLOUDFLARE_LECTURE: ${{ secrets.CLOUDFLARE_LECTURE }}
+        run: |
+          W="$SKANECOM_WORKER"
+          CROCHET="v1,whsec_$(printf '%s' "skanecom-crochet-courriel:$SUPABASE_SERVICE_ROLE_KEY" | sha256sum | cut -c1-64 | xxd -r -p | base64 -w0)"
+          echo "::add-mask::$CROCHET"
+          echo "COURRIELS_CROCHET_SECRET=$CROCHET" >> "$GITHUB_ENV"
+          poser() { printf '%s' "$2" | $WRANGLER secret put "$1" --name "$W" > /dev/null; }
+          poser SUPABASE_SERVICE_ROLE_KEY "$SUPABASE_SERVICE_ROLE_KEY"
+          poser COURRIELS_CROCHET_SECRET "$CROCHET"
+          poser COURRIELS_ENVOI "$COURRIELS_ENVOI_PROD"
+          if [ -n "$CLOUDFLARE_LECTURE" ]; then poser CLOUDFLARE_TRAFIC "compte:$CLOUDFLARE_ACCOUNT_ID:$CLOUDFLARE_LECTURE"; else poser CLOUDFLARE_TRAFIC aucun; fi
+          # Ce qui n'est pas encore branché vaut « aucun » ; posé à la main ensuite, jamais écrasé.
+          deja="$($WRANGLER secret list --name "$W" --format json 2>/dev/null || true)"
+          a() { printf '%s' "$deja" | grep -q "\"$1\"" || poser "$1" "$2"; }
+          a SMS_ENVOI aucun
+          for s in SKANFACT_URL SKANFACT_ENTREPRISE SKANFACT_CLE SKANFACT_AVIS_SECRET TURNSTILE_CLE_SITE TURNSTILE_SECRET; do a "$s" aucune; done
+          for s in CLOUDFLARE_DOMAINES CLOUDFLARE_REGISTRAR; do a "$s" aucun; done
+          # Posés une fois, au hasard : changés, les clés chiffrées des boutiques ne se reliraient plus.
+          printf '%s' "$deja" | grep -q '"SKANFACT_CHIFFRE"' || poser SKANFACT_CHIFFRE "$(openssl rand -base64 32 | tr -d '\n')"
+          printf '%s' "$deja" | grep -q '"SKANFACT_SECRET"' || poser SKANFACT_SECRET "$(openssl rand -hex 32)"
+          bun run deploy:response-store
+          if [ "$DEUX_TEMPS" = "true" ]; then
+            CIBLES=""
+            for d in $DOMAINES; do CIBLES="$CIBLES https://$d"; done
+            WORKER="$W" BUCKET_CACHE="$W-response-store-cache-bodies" CIBLES="$CIBLES" bash ../outils/deployer-deux-temps.sh
+          else
+            bun run deploy -- --skip-build
+          fi
+          # Pas d'adresse workers.dev en production : on n'y entre que par les vrais domaines.
+          curl -fsS -X POST "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$W/subdomain" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "content-type: application/json" -d '{"enabled":false}' > /dev/null \
+            || echo "::warning::L'adresse workers.dev n'a pas pu être coupée."
+          node -e 'const e = process.env; process.stdout.write(JSON.stringify({ p_version: e.SKANECOM_VERSION, p_titre: e.SKANECOM_TITRE, p_construite_le: e.SKANECOM_CONSTRUITE_LE, p_migration: e.SKANECOM_MIGRATION }))' \
+            | curl -fsS -X POST "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/rpc/versions_noter" -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
+                -H "authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" -H "content-type: application/json" --data-binary @- > /dev/null \
+            || echo "::notice::Mise en ligne non notée : l'application la notera à son prochain passage."
+
+      - name: Les domaines (la console, puis chaque boutique dont la zone est chez Cloudflare)
+        run: |
+          brancher() {  # $1 : le nom d'hôte
+            local zone_nom="$1" zone=""
+            # La zone : le nom lui-même, sinon ses parents (www.maymar.tn → maymar.tn ; boutique.com.tn tel quel).
+            while [ -z "$zone" ] && [[ "$zone_nom" == *.* ]]; do
+              zone=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/zones?name=$zone_nom&status=active" | jq -r '.result[0].id // empty')
+              [ -n "$zone" ] || zone_nom="${zone_nom#*.}"
+            done
+            if [ -z "$zone" ]; then echo "::warning::$1 : sa zone n'est pas (encore) active chez Cloudflare, rien n'est branché." | tee -a "$GITHUB_STEP_SUMMARY"; return 0; fi
+            jq -n --arg h "$1" --arg z "$zone" --arg s "$SKANECOM_WORKER" '{hostname: $h, zone_id: $z, service: $s, environment: "production"}' > /tmp/domaine.json
+            code=$(curl -sS -o /tmp/dom.json -w '%{http_code}' -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/domains" \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "content-type: application/json" --data-binary @/tmp/domaine.json)
+            if [ "$code" = "200" ]; then echo "$1 → $SKANECOM_WORKER" | tee -a "$GITHUB_STEP_SUMMARY"
+            else echo "::error::$1 : HTTP $code $(jq -r '.errors[0].message // "?"' /tmp/dom.json)"; return 1; fi
+          }
+          brancher "$NEXT_PUBLIC_CONSOLE_HOTE"
+          for d in $DOMAINES; do brancher "$d"; done
+
+      - name: L'authentification (crochet des e-mails, codes courts, mots de passe divulgués refusés)
+        env:
+          REINVITER: ${{ inputs.reinviter }}
+        run: |
+          reglage() {
+            local code
+            code=$(curl -sS -o /tmp/auth.json -w '%{http_code}' -X PATCH "https://api.supabase.com/v1/projects/$PROD_REF/config/auth" \
+              -H "authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "content-type: application/json" --data-binary @"$1")
+            [ "$code" = "200" ] || { echo "::error::Réglages de l'authentification : HTTP $code $(jq -r '.message // .msg // "?"' /tmp/auth.json 2>/dev/null)"; return 1; }
+          }
+          URLS="https://$NEXT_PUBLIC_CONSOLE_HOTE/**"
+          for d in $DOMAINES; do URLS="$URLS,https://$d/**"; done
+          jq -n --arg site "https://$NEXT_PUBLIC_CONSOLE_HOTE" --arg urls "$URLS" --arg console "$NEXT_PUBLIC_CONSOLE_HOTE" \
+                --arg crochet "$COURRIELS_CROCHET_SECRET" --rawfile invitation supabase/production/invitation.html '{
+            site_url: $site,
+            uri_allow_list: $urls,
+            external_email_enabled: true,
+            external_phone_enabled: false,
+            mailer_otp_length: 6,
+            mailer_otp_exp: 1800,
+            password_min_length: 8,
+            password_hibp_enabled: true,
+            hook_send_email_enabled: true,
+            hook_send_email_uri: ("https://" + $console + "/crochets/courriel"),
+            hook_send_email_secrets: $crochet,
+            mailer_subjects_invite: "Votre accès à la console SkanEcom",
+            mailer_templates_invite_content: $invitation
+          }' > /tmp/reglages.json
+          reglage /tmp/reglages.json
+          sleep 20
+          code=$(curl -sS -o /tmp/u.json -w '%{http_code}' "$NEXT_PUBLIC_SUPABASE_URL/auth/v1/admin/users?per_page=1000" \
+            -H "authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" -H "apikey: $SUPABASE_SERVICE_ROLE_KEY")
+          [ "$code" = "200" ] || { echo "::error::Comptes illisibles : HTTP $code"; exit 1; }
+          if ! jq -e --arg e "$ADMIN_EMAIL" '.users | any(.email == $e)' /tmp/u.json > /dev/null || [ "$REINVITER" = "true" ]; then
+            jq -n --arg e "$ADMIN_EMAIL" '{email: $e}' > /tmp/inv.json
+            code=$(curl -sS -o /tmp/r.json -w '%{http_code}' -X POST "$NEXT_PUBLIC_SUPABASE_URL/auth/v1/invite" \
+              -H "authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "content-type: application/json" --data-binary @/tmp/inv.json)
+            if [ "$code" = "200" ]; then echo "Invitation de l'administrateur envoyée." | tee -a "$GITHUB_STEP_SUMMARY"
+            else echo "::warning::Invitation : HTTP $code $(jq -r '.msg // .message // "?"' /tmp/r.json)"; fi
+          fi
+          [[ "$ADMIN_EMAIL" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$ ]] || { echo "::error::Adresse de l'administrateur illisible"; exit 1; }
+          jq -n --arg e "$ADMIN_EMAIL" '{query: ("insert into plateforme.administrateurs (user_id, role) select u.id, $$super_admin$$ from auth.users u where lower(u.email) = lower(" + ($e | @json | gsub("\""; "'"'"'")) + ") on conflict (user_id) do nothing;")}' > /tmp/q.json
+          curl -fsS -X POST "https://api.supabase.com/v1/projects/$PROD_REF/database/query" -H "authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H "content-type: application/json" --data-binary @/tmp/q.json > /dev/null
+          echo "Administrateur de la plateforme : en place." | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Vérifier en ligne
+        run: |
+          for url in "https://$NEXT_PUBLIC_CONSOLE_HOTE/connexion" $(for d in $DOMAINES; do echo "https://$d/"; done); do
+            code=000
+            for _ in $(seq 1 12); do
+              code=$(curl -s -o /dev/null -w '%{http_code}' "$url" || true)
+              [ "$code" = "200" ] && break
+              sleep 5
+            done
+            echo "$url : HTTP $code" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          code=$(curl -s -o /dev/null -w '%{http_code}' "https://$NEXT_PUBLIC_CONSOLE_HOTE/connexion")
+          [ "$code" = "200" ] || { echo "::error::La console ne répond pas ($code)."; exit 1; }

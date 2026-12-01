@@ -17,7 +17,10 @@
 #   outils/base-locale.sh detruire          arrête le serveur et efface le cluster
 #
 # Variables : BASE_LOCALE_PORT (54322), BASE_LOCALE_DONNEES (dossier du
-# cluster), BASE_LOCALE_NOM (skanecom), PG_BIN (dossier des binaires Postgres).
+# cluster), BASE_LOCALE_NOM (skanecom), PG_BIN (dossier des binaires Postgres),
+# BASE_LOCALE_JUSQUA (une version de migration : les suivantes ne sont pas
+# jouées — l'essai de restauration, outils/sauvegarde.sh, recrée la base au
+# niveau exact de la sauvegarde).
 set -euo pipefail
 
 RACINE=$(cd "$(dirname "$0")/.." && pwd)
@@ -77,8 +80,10 @@ reinit() {
   psql_en supabase_admin -d postgres \
     -c "drop database if exists $BASE with (force)" \
     -c "create database $BASE owner postgres"
-  # Les fichiers déposés en local (le relais tient lieu de R2) suivent la base.
-  rm -rf "$RACINE/.outils/fichiers"
+  # Les fichiers déposés en local (le relais tient lieu de R2) suivent la base
+  # — celle du développement seulement, pas une base d'essai à côté.
+  [ "$BASE" = "skanecom" ] && rm -rf "$RACINE/.outils/fichiers"
+  mkdir -p "$RACINE/.outils"
   psql_en supabase_admin -d "$BASE" -f "$RACINE/outils/supabase-simule.sql"
   # Le schéma auth, par GoTrue lui-même, comme chez Supabase.
   telecharger_gotrue
@@ -87,6 +92,8 @@ reinit() {
     echo "Migrations de GoTrue en échec : voir .outils/gotrue-migrate.log" >&2; exit 1; }
   shopt -s nullglob
   for f in "$RACINE"/supabase/migrations/*.sql; do
+    n="$(basename "$f" .sql)"
+    if [ -n "${BASE_LOCALE_JUSQUA:-}" ] && [ "${n%%_*}" \> "$BASE_LOCALE_JUSQUA" ]; then continue; fi
     echo "  migration $(basename "$f")"
     psql_en postgres -d "$BASE" -f "$f"
     n="$(basename "$f" .sql)"

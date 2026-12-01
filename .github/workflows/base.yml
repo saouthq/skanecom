@@ -40,9 +40,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # Version écrite : « latest » interroge l'API de GitHub à chaque exécution, qui refuse
+      # parfois (« rate limit exceeded », 01/12) — et rien ne change sans qu'on le décide.
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.4.0
 
       - name: Démarrer la base Supabase (migrations et jeu de démo)
         run: supabase db start

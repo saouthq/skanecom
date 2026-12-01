@@ -1,0 +1,139 @@
+# La production
+
+> Écrit le 01/12/2026, à la création de la production. Tenu à jour à chaque changement.
+
+## Ce qui tourne où
+
+| | Aperçu (démos, essais) | **Production (vrais clients)** |
+|---|---|---|
+| Base Supabase | `skanecom-apercu` (`cxvbjwduaisdkvtfjxph`) | **`skanecom-prod`** (`tkblriupcblifhixypdc`), Paris, organisation SkanEcom (Pro) |
+| Application (Worker) | `skanecom-application` | **`skanecom-prod`** (+ `skanecom-prod-response-store`) |
+| Photos (R2) | `skanecom-fichiers` | **`skanecom-prod-fichiers`**, servies par `fichiers.skanecom.com` |
+| Console et backoffices | `skanecom-apercu-console.<sous-domaine>.workers.dev` | **`app.skanecom.com`** |
+| Boutiques | `skanecom-apercu-<nom>.workers.dev` | le domaine de chaque boutique (`maymar.tn`) |
+| Données de démo | oui, rejouées | **jamais** |
+| Mise en ligne | à chaque poussée | **à la main** (`Production` → *Run workflow* → taper `PRODUCTION`) |
+| Sauvegarde hors Supabase | non | chaque nuit, chiffrée, dans `skanecom-prod-sauvegardes` (R2, UE) |
+
+Les deux vivent dans le même compte Cloudflare, sous des noms séparés
+(`SKANECOM_WORKER`, `SKANECOM_BUCKET_FICHIERS`, lus par `application/cloudflare.config.ts`) :
+rien de l'aperçu ne peut écraser la production. **Un compte Cloudflare séparé pour la
+production est prévu quand la plateforme grandira** (décision de Skander, 01/12) : il
+suffira d'un second jeton et d'un second identifiant de compte dans `production.yml`.
+
+## Les secrets (GitHub → Settings → Secrets and variables → Actions)
+
+Jamais dans le dépôt, jamais dans une conversation.
+
+| Secret | Ce que c'est | Pour |
+|---|---|---|
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | déjà là (aperçu). Le jeton doit pouvoir : Workers Scripts, R2, Workers Routes/Domains, lire les zones | déployer |
+| `SUPABASE_ACCESS_TOKEN` | déjà là : le jeton du compte Supabase | jouer les migrations, régler l'authentification |
+| `PROD_SUPABASE_SERVICE_ROLE_KEY` | Supabase → `skanecom-prod` → Project Settings → API Keys → Legacy → `service_role` | l'application |
+| `PROD_COURRIELS_ENVOI` | `brevo:<clé>:<adresse>` (ou `resend:…`), domaine de l'adresse vérifié chez le fournisseur | invitations, codes de connexion, suivi des commandes |
+| `PROD_SUPABASE_DB_PASSWORD` | Supabase → `skanecom-prod` → Project Settings → Database → *Reset database password* | la sauvegarde de nuit |
+| `PROD_SAUVEGARDE_CLE` | une longue phrase, **gardée aussi dans un gestionnaire de mots de passe** | chiffrer les sauvegardes — sans elle, elles sont illisibles |
+| `CLOUDFLARE_LECTURE` | facultatif (déjà là) | le trafic dans la console |
+
+À poser plus tard, directement sur le Worker (`wrangler secret put <NOM> --name skanecom-prod`),
+quand le service est choisi — le déploiement ne les écrase jamais : `SMS_ENVOI`
+(`twilio:<compte>:<jeton>:<expéditeur>`), `TURNSTILE_CLE_SITE` et `TURNSTILE_SECRET`,
+`SKANFACT_URL`, `SKANFACT_ENTREPRISE`, `SKANFACT_CLE`, `SKANFACT_AVIS_SECRET`,
+`CLOUDFLARE_DOMAINES`, `CLOUDFLARE_REGISTRAR`.
+
+## Mettre en ligne
+
+1. La CI du commit est verte (« Base de données », « Vitrine ») : le workflow le vérifie
+   et refuse sinon.
+2. GitHub → Actions → **Production** → *Run workflow* → `PRODUCTION`.
+   - *Domaines* : ceux des boutiques ouvertes (`maymar.tn www.maymar.tn`). Un domaine dont
+     la zone n'est pas encore active chez Cloudflare est laissé de côté, et dit.
+   - *Deux temps* : à cocher dès le deuxième déploiement (cache préchauffé, aucune attente
+     pour les visiteurs — `docs/DEPLOIEMENT.md`). Pas au premier : le Worker doit exister.
+3. Le workflow, dans l'ordre : les migrations manquantes (chacune dans sa transaction ; une
+   erreur arrête tout avant de toucher à l'application), les buckets, la compilation
+   (l'annuaire des domaines y est figé), les secrets, le déploiement, les domaines, les
+   réglages de l'authentification, l'invitation de l'administrateur (la première fois), puis
+   la vérification en ligne.
+
+Ce que le workflow règle dans l'authentification de Supabase : le crochet des e-mails vers
+l'application (aucun e-mail rédigé par Supabase), les codes valables 30 minutes, les mots de
+passe d'au moins 8 caractères, **refusés s'ils figurent dans une fuite connue**, le
+téléphone coupé tant qu'aucun fournisseur de SMS n'est branché.
+
+## Revenir en arrière
+
+- **L'application** : `npx wrangler versions list --name skanecom-prod`, puis
+  `npx wrangler versions deploy <précédente>@100% --name skanecom-prod --yes`. Son cache est
+  encore là (un jour).
+- **La base** : une migration ne se défait pas d'elle-même. Les migrations n'ajoutent que
+  (colonnes, tables, fonctions) : l'application précédente continue de fonctionner sur la
+  base nouvelle. Si des données sont abîmées : la restauration, ci-dessous.
+
+## Sauvegardes et restauration
+
+Trois filets :
+
+1. **Supabase**, chaque jour (offre Pro, 7 jours) : Dashboard → Database → Backups →
+   *Restore*. Le plus rapide ; remet toute la base à la veille.
+2. **Notre sauvegarde de nuit** (`.github/workflows/sauvegarde.yml`, 03 h 40 à Tunis) :
+   lue par `pg_dump`, **restaurée dans une base d'essai et comparée table par table**, puis
+   chiffrée et déposée dans R2 (35 jours). Une sauvegarde qui ne se restaure pas fait
+   échouer la nuit : GitHub prévient par e-mail.
+3. **Les photos** sont dans R2 (`skanecom-prod-fichiers`), pas dans la base.
+
+Essayé le 01/12 sur Postgres 16 et 17 (la version de la production), avec la base de
+démonstration : 118 tables, 13 887 lignes, aucun écart.
+
+### Restaurer notre sauvegarde dans un projet Supabase neuf
+
+```bash
+# 1. Récupérer et déchiffrer (la clé : PROD_SAUVEGARDE_CLE)
+npx wrangler r2 object get skanecom-prod-sauvegardes/<fichier>.tar.gz.gpg -J eu --remote --file s.gpg
+gpg -d s.gpg | tar -xz -C sauvegarde/
+
+# 2. Vérifier d'abord qu'elle se restaure (base locale, rien n'est touché en ligne)
+outils/sauvegarde.sh essayer sauvegarde/
+
+# 3. Dans le projet neuf : les migrations jusqu'à sauvegarde/migration.txt
+#    (le workflow Production, PROD_REF changé — ou `supabase db push`)
+
+# 4. Verser les données (URL du projet neuf, rôle postgres), sans déclencheurs.
+#    Chez Supabase, postgres n'est pas superutilisateur : pas de --disable-triggers,
+#    mais session_replication_role = replica, qu'il a le droit de poser.
+export PGOPTIONS="-c session_replication_role=replica"
+pg_restore -d "$URL" --data-only --no-owner --single-transaction sauvegarde/comptes.dump
+pg_restore -d "$URL" --data-only --no-owner --single-transaction sauvegarde/donnees.dump
+```
+
+Avant l'étape 4, vider les lignes que les migrations posent (réglages, formules, métiers) :
+la requête `truncate` de `outils/sauvegarde.sh` (fonction `essayer`). Puis changer `PROD_REF`,
+l'adresse et la clé publique dans `production.yml`, poser la nouvelle clé `service_role`, et
+remettre en ligne.
+
+Si la version de GoTrue de Supabase ajoute un jour une colonne à `auth.users`, l'essai de
+nuit échouera en le disant : relever `GOTRUE_VERSION` dans `outils/gotrue.sh`.
+
+## Les versions sont verrouillées
+
+L'application tourne chez Cloudflare par **vinext** (1.0) ; le module Vite de Cloudflare et
+l'outil `cf` sont encore en préversion. Toutes les dépendances de `application/package.json`
+sont donc écrites à la version exacte (plus de `^`) : aucune mise à jour n'arrive sans qu'on
+la décide, la teste sur l'aperçu, puis la mette en production. `wrangler` est épinglé dans
+`production.yml` et `sauvegarde.yml`.
+
+**Plan de repli** (décision D1, `cadrage/04-risques-et-decisions.md`) : le code des pages est
+du Next.js standard. Si vinext posait un problème bloquant, l'application se déploie chez
+Vercel, ou chez Cloudflare par l'adaptateur OpenNext ; ce qui est propre à Cloudflare tient
+en quatre endroits — le cache des pages (`vite.config.ts`), les photos (`lib/gestion/fichiers.ts`,
+R2), les images, et le déclencheur horaire (`src/worker.ts`).
+
+## Avant le premier vrai client (hors code)
+
+- Console → Équipe SkanEcom → Sécurité : la double authentification **exigée**.
+- Console → État technique → Alertes par e-mail : les allumer, « Envoyer un essai ».
+- Cloudflare → Workers & Pages → `skanecom-prod` → Settings → Observability : journaux allumés.
+- Cloudflare : **Workers Paid** (5 $/mois).
+- INPDP, conditions de service relues par un avocat (`FEUILLE-DE-ROUTE.md` § I).
+- **Un audit de sécurité externe** (séparation entre boutiques, paiement) avant le deuxième
+  client payant.

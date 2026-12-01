@@ -18,8 +18,10 @@ import { clientService } from "./service";
    ========================================================================== */
 
 export type ModeTrafic = "reel" | "local" | "aucun";
-/** Le Worker de l'application : il sert toutes les boutiques (les autres sont les routeurs de l'aperçu). */
-export const APPLICATION = "skanecom-application";
+/** Le Worker de l'application : il sert toutes les boutiques (les autres sont les routeurs de l'aperçu).
+    Son nom est posé à la construction (vite.config.ts) : skanecom-application sur l'aperçu, skanecom-prod en production. */
+declare const __SKANECOM_WORKER__: string | undefined;
+export const APPLICATION = typeof __SKANECOM_WORKER__ !== "undefined" ? __SKANECOM_WORKER__ : "skanecom-application";
 const API = "https://api.cloudflare.com/client/v4/graphql";
 const ATTENTE = 20_000;
 

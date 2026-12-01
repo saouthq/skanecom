@@ -25,7 +25,11 @@ function versionConstruite() {
 }
 
 export default defineConfig({
-  define: { __SKANECOM_VERSION__: JSON.stringify(versionConstruite()) },
+  define: {
+    __SKANECOM_VERSION__: JSON.stringify(versionConstruite()),
+    // Le nom du Worker de l'application (cloudflare.config.ts) : le trafic le reconnaît parmi les autres.
+    __SKANECOM_WORKER__: JSON.stringify(process.env.SKANECOM_WORKER || "skanecom-application"),
+  },
   // En local seulement : autorise les faux domaines du test de séparation du
   // cache (scripts/test-domaines.sh). Sans effet sur le Worker déployé.
   preview: { allowedHosts: [".localhost"] },

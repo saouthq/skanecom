@@ -45,13 +45,10 @@ du workflow. Sans la case, l'aperçu se déploie comme avant, d'un coup.
 
 ## En production
 
-Le même script, avec `CIBLES` = les domaines des boutiques ouvertes. Ce qui
-manque pour le lancer est hors code :
-
-- le projet Supabase de production (organisation SkanEcom) ;
-- le compte Cloudflare de production et son jeton ;
-- un premier `vinext-cloudflare deploy` ordinaire : `versions upload` exige
-  que le Worker existe déjà.
+Le workflow **Production** (`docs/PRODUCTION.md`) : cocher **deux_temps** dès le
+deuxième déploiement — au premier, le Worker `skanecom-prod` n'existe pas
+encore, et `versions upload` l'exige. Les adresses préchauffées sont les
+domaines donnés au workflow.
 
 Revenir en arrière : `wrangler versions deploy <précédente>@100% --name
-skanecom-application --yes`. Son cache est encore là.
+skanecom-prod --yes`. Son cache est encore là.

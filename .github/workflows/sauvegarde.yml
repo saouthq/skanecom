@@ -1,0 +1,112 @@
+# La sauvegarde de la PRODUCTION, chaque nuit, hors de Supabase — et l'essai de
+# sa restauration (docs/PRODUCTION.md, outils/sauvegarde.sh).
+#
+# En plus des sauvegardes quotidiennes de Supabase : si Supabase lui-même a un
+# problème, ou si un geste efface des données, la base se retrouve ici.
+#   1. la base est lue (pg_dump) ;
+#   2. la sauvegarde est RESTAURÉE dans une base d'essai et comparée table par
+#      table — une sauvegarde qui ne se restaure pas fait échouer la nuit ;
+#   3. chiffrée (AES-256, clé PROD_SAUVEGARDE_CLE), elle part dans R2, bucket
+#      skanecom-prod-sauvegardes, restreint à l'Union européenne ;
+#   4. les sauvegardes de plus de 35 jours s'effacent.
+#
+# Secrets :
+#   PROD_SUPABASE_DB_PASSWORD   le mot de passe de la base de production
+#   PROD_SAUVEGARDE_CLE         la phrase qui chiffre — gardée AUSSI ailleurs
+#                               (gestionnaire de mots de passe) : sans elle,
+#                               les sauvegardes sont illisibles
+#   SUPABASE_ACCESS_TOKEN, CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
+name: Sauvegarde
+
+on:
+  schedule:
+    - cron: "40 2 * * *"   # 03 h 40 à Tunis
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sauvegarde
+  cancel-in-progress: false
+
+env:
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+  SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+  MOT_DE_PASSE: ${{ secrets.PROD_SUPABASE_DB_PASSWORD }}
+  CLE: ${{ secrets.PROD_SAUVEGARDE_CLE }}
+  PROD_REF: tkblriupcblifhixypdc
+  BUCKET: skanecom-prod-sauvegardes
+  WRANGLER: npx -y wrangler@4.169.1
+  PG_BIN: /usr/lib/postgresql/17/bin
+
+jobs:
+  sauvegarde:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Tout est-il là ?
+        run: |
+          manque=""
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID SUPABASE_ACCESS_TOKEN MOT_DE_PASSE CLE; do
+            [ -n "${!v}" ] || manque="$manque $v"
+          done
+          if [ -n "$manque" ]; then
+            # Tant que la production n'est pas configurée, la nuit ne sonne pas pour rien.
+            echo "::notice::Sauvegarde non faite : il manque$manque (docs/PRODUCTION.md)."
+            echo "Sauvegarde non faite : il manque$manque." >> "$GITHUB_STEP_SUMMARY"
+            echo "PRET=0" >> "$GITHUB_ENV"
+          else
+            [ "${#CLE}" -ge 20 ] || { echo "::error::PROD_SAUVEGARDE_CLE trop courte (20 caractères au moins)."; exit 1; }
+            echo "PRET=1" >> "$GITHUB_ENV"
+          fi
+
+      - name: Postgres 17 (comme la production), pgTAP
+        if: env.PRET == '1'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
+          sudo apt-get install -y -q postgresql-17 postgresql-17-pgtap
+          sudo systemctl stop postgresql || true
+          echo "$PG_BIN" >> "$GITHUB_PATH"
+
+      - name: Lire la base de production
+        if: env.PRET == '1'
+        run: |
+          # L'adresse du pooler (IPv4, mode session) : celle que donne Supabase, sinon les deux usuelles.
+          hote=$(curl -fsS "https://api.supabase.com/v1/projects/$PROD_REF/config/database/pooler" -H "authorization: Bearer $SUPABASE_ACCESS_TOKEN" 2> /dev/null \
+            | jq -r '(if type == "array" then .[0] else . end) | .db_host // empty' 2> /dev/null || true)
+          export PGPASSWORD="$MOT_DE_PASSE" PGSSLMODE=require PGCONNECT_TIMEOUT=15
+          SOURCE_URL=""
+          for h in $hote aws-1-eu-west-3.pooler.supabase.com aws-0-eu-west-3.pooler.supabase.com; do
+            u="postgresql://postgres.$PROD_REF@$h:5432/postgres"
+            if psql -X -q -At "$u" -c "select 1" > /dev/null 2>&1; then SOURCE_URL="$u"; echo "Base jointe par $h."; break; fi
+          done
+          if [ -z "$SOURCE_URL" ]; then echo "::error::La base de production ne répond pas (mot de passe, pooler)."; exit 1; fi
+          SOURCE_URL="$SOURCE_URL" outils/sauvegarde.sh sauvegarder "$RUNNER_TEMP/sauvegarde" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Essayer la restauration
+        if: env.PRET == '1'
+        run: |
+          outils/sauvegarde.sh essayer "$RUNNER_TEMP/sauvegarde" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Chiffrer et déposer (R2, Union européenne)
+        if: env.PRET == '1'
+        run: |
+          nom="skanecom-prod-$(date -u +%Y-%m-%d-%H%M)-$(cat "$RUNNER_TEMP/sauvegarde/migration.txt").tar.gz.gpg"
+          rm -f "$RUNNER_TEMP"/sauvegarde/essai-reinit.log
+          tar -czf "$RUNNER_TEMP/s.tar.gz" -C "$RUNNER_TEMP/sauvegarde" .
+          printf '%s' "$CLE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 \
+            -o "$RUNNER_TEMP/$nom" "$RUNNER_TEMP/s.tar.gz"
+          # Relue avant de partir : ce qu'on dépose se déchiffre.
+          printf '%s' "$CLE" | gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 0 -d "$RUNNER_TEMP/$nom" | tar -tz > /dev/null
+          $WRANGLER r2 bucket create "$BUCKET" -J eu 2>&1 | tail -1 || true
+          $WRANGLER r2 bucket lifecycle list "$BUCKET" -J eu 2>&1 | grep -q "trente-cinq-jours" \
+            || $WRANGLER r2 bucket lifecycle add "$BUCKET" trente-cinq-jours "" --expire-days 35 -J eu -y 2>&1 | tail -1
+          $WRANGLER r2 object put "$BUCKET/$nom" --file "$RUNNER_TEMP/$nom" -J eu --remote > /dev/null
+          rm -rf "$RUNNER_TEMP/sauvegarde" "$RUNNER_TEMP/s.tar.gz"
+          echo "Déposée : $nom ($(du -h "$RUNNER_TEMP/$nom" | cut -f1))." | tee -a "$GITHUB_STEP_SUMMARY"
