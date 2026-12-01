@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Compteur } from "@/components/console/Compteur";
 import { Icone } from "@/components/console/Icone";
+import { VitessePages, type Vitesse } from "@/components/console/VitessePages";
 import { LienCampagne } from "@/components/console/LienCampagne";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { cadreDeGestion } from "@/lib/gestion/pages";
@@ -64,11 +65,13 @@ export default async function PageVisites({
   if (!DIRECTION.includes(boutique.role)) redirect(`/gestion/${slug}`);
   const jours = PERIODES.find((p) => String(p) === recherche.jours) ?? 30;
   const sb = await clientSession();
-  const [{ data, error }, { data: dp, error: ep }, cadre, hoteConsole] = await Promise.all([
+  const [{ data, error }, { data: dp, error: ep }, cadre, hoteConsole, { data: vitesse }] = await Promise.all([
     sb.rpc("gestion_visites", { p_boutique_id: boutique.boutique_id, p_jours: jours }),
     sb.rpc("gestion_visites_parcours", { p_boutique_id: boutique.boutique_id, p_jours: jours }),
     cadreDeGestion(sb, boutique.boutique_id),
     headers().then((h) => h.get("host")),
+    // La vitesse réelle des pages, sur la même période (migration …_referencement_vitesse).
+    sb.rpc("gestion_vitesse", { p_boutique_id: boutique.boutique_id, p_jours: jours }),
   ]);
   if (error || ep) throw new Error(`Visites illisibles : ${(error ?? ep)?.message}`);
   const v = data as Visites;
@@ -336,6 +339,8 @@ export default async function PageVisites({
               ) : null}
             </section>
           </div>
+
+          <VitessePages vitesse={vitesse as Vitesse | null} />
 
           <p className="aide vi-methode">
             <Icone nom="bouclier" taille={14} />{" "}

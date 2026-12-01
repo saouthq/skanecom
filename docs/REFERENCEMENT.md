@@ -48,8 +48,9 @@ ordre par défaut, et un filtre qui retire vraiment quelque chose » sont dans `
   l'aperçu du résultat ; vides : ceux de la marque posés par SkanEcom, puis une phrase
   composée), le code de validation Google et celui de Bing (la balise entière se colle, seul
   son code est gardé), le flux produits, les pages par marque et par critère (auto ou jamais),
-  les robots des assistants (autorisés par défaut, comme tout robot), et les quatre gestes à
-  faire chez Google.
+  **votre marque** (pour les produits sans marque d'une boutique qui vend la sienne), les
+  robots des assistants (autorisés par défaut, comme tout robot), et les quatre gestes à faire
+  chez Google.
 - **Réglages → Service client → « Inviter à donner son avis »** (module avis, coupé par
   défaut) : l'e-mail et le SMS de livraison invitent le client à donner son avis depuis son
   compte. Des avis de vrais clients, jamais d'autres.
@@ -74,6 +75,17 @@ ordre par défaut, et un filtre qui retire vraiment quelque chose » sont dans `
 
 Puis : le lien de la boutique sur ses pages Instagram et Facebook, les fiches complétées
 (l'écran dit lesquelles), une ou deux pages de conseils dans l'éditeur de la vitrine.
+
+## La vitesse réelle des pages
+
+Google classe aussi une page sur sa vitesse **mesurée chez les visiteurs** (« Core Web Vitals »).
+La vitrine la mesure elle-même (réglage des statistiques, `vitrine.statistiques`, que le visiteur
+peut refuser) : à chaque page quittée, le navigateur rend l'affichage du plus grand élément (LCP),
+la stabilité (CLS) et la réaction au toucher (INP). Elles sont comptées par tranches
+(`public.vitesse_pages`) : aucune visite n'est gardée. **Backoffice → Visites → « La vitesse de
+vos pages »** : la valeur que trois pages vues sur quatre ne dépassent pas, sur téléphone, avec
+son verdict (rapide, à améliorer, lente — les seuils publics de Google : 2,5 s, 200 ms, 0,10),
+par genre de page, et l'affichage sur ordinateur. Rien ne s'affiche avant vingt pages mesurées.
 
 ## Le garde-fou
 
@@ -102,6 +114,10 @@ caractères, et pas de fil d'Ariane sur les rayons d'un site vitrine.
 
 - **IndexNow** : prévenir Bing à chaque fiche publiée ou prix changé (aujourd'hui : il relit
   le plan du site à son rythme).
-- Le suivi dans la console : boutiques validées ou non, pages indexées (API Search Console).
+- Le suivi dans la console : boutiques validées ou non, pages indexées, recherches et clics
+  (API Search Console, par un compte de service que le client ajoute à sa propriété — pas de
+  validation d'application par Google), et la vitesse de toutes les boutiques d'un coup d'œil.
+- La rédaction assistée du titre et de la description « pour Google », fiche par fiche.
+- Les pages de conseils (« Comment choisir… ») comme genre de page à part.
 - Le titre et la description « pour Google » des rayons et des pages.
 - L'arabe (`hreflang`), avec l'interface en arabe.

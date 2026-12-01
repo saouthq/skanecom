@@ -102,6 +102,12 @@ export function validations(cadre: Cadre): { google?: string; other?: Record<str
   return { ...(google ? { google } : {}), ...(bing ? { other: { "msvalidate.01": bing } } : {}) };
 }
 
+/** La marque d'un produit : la sienne, sinon celle de la boutique quand elle vend sa propre marque
+ *  (réglage seo.marque_boutique) ; `null` si aucune n'est dite. */
+export function marqueDe(cadre: Cadre, marque: string | null | undefined): string | null {
+  return (marque ?? "").trim() || reglage<string>(cadre, "seo.marque_boutique") || null;
+}
+
 /** Le flux produits est-il publié ? (réglage, hors prix masqués) */
 export function fluxOuvert(cadre: Cadre): boolean {
   return reglage<boolean>(cadre, "seo.flux_google") === true && !cadre.prixMasques;
@@ -219,7 +225,7 @@ export function produitLd(cadre: Cadre, produit: Produit, avis: AvisProduit | nu
     name: champ(produit, "nom"),
     description: texteBrut(champ(produit, "description")) || undefined,
     image: photosProduit(produit).map((p) => p.src),
-    brand: produit.marque ? { "@type": "Brand", name: produit.marque } : undefined,
+    brand: marqueDe(cadre, produit.marque) ? { "@type": "Brand", name: marqueDe(cadre, produit.marque) } : undefined,
     category: produit.categorie ? champ(produit.categorie, "nom") : undefined,
     sku: produit.variantes[0]?.sku,
     // Le code-barres, quand c'est un vrai GTIN : Google reconnaît le produit.

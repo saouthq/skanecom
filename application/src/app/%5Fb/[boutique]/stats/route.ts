@@ -36,9 +36,20 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
   const cadre = await chargeCadre(boutique);
   if (!cadre?.statistiques) return rien();
   const corps = (await req.json().catch(() => null)) as
-    { chemin?: unknown; source?: unknown; campagne?: unknown; support?: unknown; evenement?: unknown } | null;
+    { chemin?: unknown; source?: unknown; campagne?: unknown; support?: unknown; evenement?: unknown; lcp?: unknown; inp?: unknown; cls?: unknown } | null;
   const chemin = typeof corps?.chemin === "string" ? corps.chemin.slice(0, 300) : "";
   if (!chemin.startsWith("/")) return rien();
+  if (corps?.evenement === "vitesse") {
+    // La vitesse mesurée par le navigateur (MesureAudience) : rangée par genre de page et par appareil.
+    const nombre = (v: unknown) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
+    const genre = chemin === "/" ? "accueil" : /^\/(categorie|catalogue)(\/|$)/.test(chemin) ? "rayon" : chemin.startsWith("/produit/") ? "fiche" : "autre";
+    const { error } = await supabase.rpc("compter_vitesse", {
+      p_boutique_id: cadre.boutique.id, p_genre: genre, p_appareil: appareilDe(ua),
+      p_lcp: Math.round(nombre(corps.lcp)), p_inp: Math.round(nombre(corps.inp)), p_cls: Math.min(nombre(corps.cls), 99),
+    });
+    if (error) console.error(`compter_vitesse (${boutique}) : ${error.message}`);
+    return rien();
+  }
   if (corps?.evenement === "panier") {
     const cle = await empreinte(`${ipDe(req) ?? "?"}|${ua}`);
     const { error } = await supabase.rpc("compter_ajout_panier", { p_boutique_id: cadre.boutique.id, p_cle: cle });

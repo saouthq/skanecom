@@ -3176,3 +3176,10 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .pf-google-adresse { font-size: .75rem; color: var(--ui-texte-3); overflow-wrap: anywhere; }
 .pf-google-titre { font-size: 1.0625rem; line-height: 1.3; color: #1a0dab; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow: hidden; }
 .pf-google-texte { font-size: .8125rem; line-height: 1.45; color: var(--ui-texte-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+
+/* ---- Visites → La vitesse de vos pages ---- */
+.vi-vitesse { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.vi-vitesse > li { display: grid; gap: .2rem; align-content: start; padding: .875rem 1rem; border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-r-l); background: var(--ui-panneau); }
+.vi-vitesse-tete { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-size: .875rem; }
+.vi-vitesse-valeur { font-size: 1.5rem; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.vi-vitesse .aide { font-size: .8125rem; line-height: 1.4; }

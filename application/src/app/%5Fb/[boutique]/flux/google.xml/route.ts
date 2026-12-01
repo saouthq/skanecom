@@ -2,7 +2,7 @@ import { chargeCadre } from "@/lib/boutique";
 import { fluxProduits } from "@/lib/catalogue";
 import { urlFichier } from "@/lib/photos";
 import { prixDecimal } from "@/lib/prix";
-import { echappeXml, fluxOuvert, fraisPour, gtinDe, texteBrut } from "@/lib/seo";
+import { echappeXml, fluxOuvert, fraisPour, gtinDe, marqueDe, texteBrut } from "@/lib/seo";
 
 /* ============================================================================
    LE FLUX PRODUITS — pour Google Merchant Center (réglage seo.flux_google,
@@ -43,6 +43,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ boutique: 
   for (const p of produits) {
     const lien = `${racine}/produit/${p.slug}`;
     const description = texteBrut(p.description) || p.nom;
+    const marque = marqueDe(cadre, p.marque);
     for (const v of p.variantes) {
       const valeurs = Object.values(v.options ?? {}).filter(Boolean);
       const titre = (valeurs.length ? `${p.nom} — ${valeurs.join(", ")}` : p.nom).slice(0, 150);
@@ -76,10 +77,10 @@ export async function GET(_: Request, { params }: { params: Promise<{ boutique: 
         balise("price", `${prixDecimal(promo ? v.prix_barre_millimes! : v.prix_millimes)} TND`) +
         (promo ? balise("sale_price", `${prixDecimal(v.prix_millimes)} TND`) : "") +
         balise("condition", "new") +
-        balise("brand", p.marque) +
+        balise("brand", marque) +
         balise("gtin", gtin) +
         balise("mpn", v.sku) +
-        (!gtin && !p.marque ? balise("identifier_exists", "no") : "") +
+        (!gtin && !marque ? balise("identifier_exists", "no") : "") +
         balise("product_type", p.rayon) +
         [...attributs].map(([a, valeur]) => balise(a, valeur)).join("") +
         (v.poids_grammes ? balise("shipping_weight", `${v.poids_grammes} g`) : "") +

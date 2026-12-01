@@ -1197,6 +1197,12 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                       <Interrupteur cle="seo.flux_google" ferme={ferme("seo.flux_google")} valeur={Boolean(v("seo.flux_google"))} titre="Le flux produits pour Google"
                         aide="La vitrine publie la liste de ses produits en vente (prix, stock, photos, marque, code-barres), mise à jour chaque heure. Donnée à Google Merchant Center, elle fait paraître vos produits dans Google Shopping, gratuitement — et c'est là que le mode IA de Google et Gemini vont chercher les produits qu'ils proposent." />
                     </ul>
+                    <div className="champ">
+                      <label htmlFor="seo-marque">Votre marque <span className="discret">(facultatif)</span></label>
+                      <input id="seo-marque" name="seo.marque_boutique" defaultValue={texteDe("seo.marque_boutique")} maxLength={70}
+                        placeholder={boutique.nom} aria-describedby="seo-marque-aide" />
+                      <span className="aide" id="seo-marque-aide">Si vous vendez votre propre marque : elle est donnée à Google pour les produits dont la fiche ne dit pas la marque. Laissez vide si vous revendez des marques : écrivez-les sur chaque fiche.</span>
+                    </div>
                     <Alternative
                       nom="seo.pages_filtres" legende="Les pages par marque et par critère" valeur={String(v("seo.pages_filtres") ?? "auto")}
                       options={[

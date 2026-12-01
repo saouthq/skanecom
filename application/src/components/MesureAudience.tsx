@@ -58,5 +58,59 @@ export function MesureAudience() {
     };
   }, []);
 
+  /* La vitesse réelle de la page (migration …_referencement_vitesse) : ce que le navigateur a
+     mesuré pendant cette visite — l'affichage du plus grand élément (LCP), la stabilité (CLS),
+     la réaction au toucher (INP) — envoyé une fois, quand le visiteur quitte la page. Les trois
+     mesures que Google regarde, vues depuis les vrais téléphones. Seulement pour une page
+     chargée pour de bon (pas une navigation interne : le navigateur n'y mesure pas l'affichage). */
+  useEffect(() => {
+    if (!suivi() || typeof PerformanceObserver === "undefined") return;
+    const depart = location.pathname;
+    let lcp = 0;
+    let cls = 0;
+    let fenetre = 0, debutFenetre = 0, dernier = 0;
+    const interactions = new Map<number, number>();
+    const observateurs: PerformanceObserver[] = [];
+    const observe = (type: string, lit: (e: PerformanceEntry) => void, options: PerformanceObserverInit = {}) => {
+      try {
+        const o = new PerformanceObserver((liste) => liste.getEntries().forEach(lit));
+        o.observe({ type, buffered: true, ...options });
+        observateurs.push(o);
+      } catch {
+        // une mesure que ce navigateur ne connaît pas : elle manquera, c'est tout
+      }
+    };
+    observe("largest-contentful-paint", (e) => { lcp = e.startTime; });
+    // La stabilité : la pire « fenêtre » de décalages (une seconde entre deux, cinq au plus), hors ceux qui suivent un geste.
+    observe("layout-shift", (e) => {
+      const d = e as PerformanceEntry & { value: number; hadRecentInput: boolean };
+      if (d.hadRecentInput) return;
+      if (fenetre > 0 && e.startTime - dernier < 1000 && e.startTime - debutFenetre < 5000) fenetre += d.value;
+      else { fenetre = d.value; debutFenetre = e.startTime; }
+      dernier = e.startTime;
+      if (fenetre > cls) cls = fenetre;
+    });
+    // La réaction : la plus lente des interactions (chacune vaut son événement le plus long).
+    observe("event", (e) => {
+      const d = e as PerformanceEntry & { interactionId?: number };
+      if (!d.interactionId) return;
+      interactions.set(d.interactionId, Math.max(interactions.get(d.interactionId) ?? 0, e.duration));
+    }, { durationThreshold: 40 } as PerformanceObserverInit);
+
+    let envoye = false;
+    const envoie = () => {
+      if (envoye || document.visibilityState !== "hidden") return;
+      envoye = true;
+      const inp = interactions.size ? Math.max(...interactions.values()) : 0;
+      if (lcp <= 0 && inp <= 0) return;
+      signale({ chemin: depart, evenement: "vitesse", lcp: String(Math.round(lcp)), inp: String(Math.round(inp)), cls: cls.toFixed(3) });
+    };
+    document.addEventListener("visibilitychange", envoie);
+    return () => {
+      document.removeEventListener("visibilitychange", envoie);
+      observateurs.forEach((o) => o.disconnect());
+    };
+  }, []);
+
   return null;
 }
