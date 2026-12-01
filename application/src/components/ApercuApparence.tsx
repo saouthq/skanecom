@@ -50,12 +50,15 @@ export const MESSAGE_MONTRER = "skanecom:montrer";
 export const MESSAGE_SECTION = "skanecom:section";
 export const MESSAGE_TEXTE = "skanecom:texte";
 
-const HOTE_CONSOLE = (process.env.NEXT_PUBLIC_CONSOLE_HOTE ?? "").toLowerCase();
+const HOTE_CONSOLE = (process.env.NEXT_PUBLIC_CONSOLE_HOTE ?? "").trim().toLowerCase();
+// Le backoffice des boutiques a sa propre adresse (lib/console/portes.ts) : l'aperçu s'y affiche aussi.
+const HOTE_GESTION = (process.env.NEXT_PUBLIC_GESTION_HOTE ?? "").trim().toLowerCase() || HOTE_CONSOLE;
 const JETON = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[0-9]{1,9}$/;
 
 function deLaConsole(origine: string): boolean {
   try {
-    return HOTE_CONSOLE !== "" && new URL(origine).hostname === HOTE_CONSOLE.replace(/:\d+$/, "");
+    const hote = new URL(origine).hostname;
+    return HOTE_CONSOLE !== "" && [HOTE_CONSOLE, HOTE_GESTION].some((h) => hote === h.replace(/:\d+$/, ""));
   } catch {
     return false;
   }

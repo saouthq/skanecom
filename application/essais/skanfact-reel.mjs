@@ -22,7 +22,7 @@ import { chromium } from "playwright-core";
       attend, puis « Renvoyer maintenant », SkanFact relancé, la coupe.
 
    Le serveur d'essai de SkanFact (SKANFACT_ENVIRONNEMENT=test) déclare
-   SkanEcom avec le retour http://console.localhost:4200/skanfact/retour et
+   SkanEcom avec le retour http://gestion.localhost:4200/skanfact/retour et
    l'empreinte SHA-256 du secret de développement (outils/api-locale.sh) ;
    puis, base fraîche :
      SKANFACT_REEL=http://127.0.0.1:8090 outils/api-locale.sh demarrer
@@ -31,7 +31,7 @@ import { chromium } from "playwright-core";
    ========================================================================== */
 
 const SF = process.env.SKANFACT_REEL ?? "http://127.0.0.1:8090";
-const C = `http://console.localhost:${process.env.PORT_VITRINE ?? "4200"}`;
+const C = `http://gestion.localhost:${process.env.PORT_VITRINE ?? "4200"}`;
 const M = "/gestion/maymar";
 const D = process.env.CAPTURES ?? "../.outils/captures/skanfact-reel";
 const arreter = process.env.SKANFACT_REEL_ARRETER;

@@ -10,6 +10,7 @@
 #                                   clés dans .outils/api-locale.env
 #   outils/api-locale.sh arreter    arrête l'API
 #
+# Backoffice des boutiques : http://gestion.localhost:4200 (l'autre porte, lib/console/portes.ts)
 # Console locale : http://console.localhost:4200, administrateur
 # admin@skanecom.test, mot de passe « console-locale-skanecom » (base locale
 # seulement). La double authentification se règle à la première connexion.
@@ -169,6 +170,7 @@ NEXT_PUBLIC_FICHIERS_URL=http://127.0.0.1:54321/fichiers
 NEXT_PUBLIC_SUPABASE_ANON_KEY=$(jeton anon)
 SUPABASE_SERVICE_ROLE_KEY=$(jeton service_role)
 NEXT_PUBLIC_CONSOLE_HOTE=console.localhost
+NEXT_PUBLIC_GESTION_HOTE=gestion.localhost
 NEXT_PUBLIC_DOMAINE_BOUTIQUES=localhost
 NEXT_PUBLIC_CIBLE_DNS=vitrines.skanecom.localhost
 ENV

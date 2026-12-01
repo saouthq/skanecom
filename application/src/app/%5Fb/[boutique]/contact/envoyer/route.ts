@@ -2,7 +2,7 @@ import { chargeCadre } from "@/lib/boutique";
 import { memeOrigine } from "@/lib/origine";
 import { clientService } from "@/lib/console/service";
 import { envoyer } from "@/lib/courriels/envoi";
-import { adresseHote } from "@/lib/courriels/commandes";
+import { adresseGestion } from "@/lib/console/portes";
 import { courrielDemande } from "@/lib/courriels/demandes";
 import { marqueDeBoutique } from "@/lib/courriels/messages";
 import { ipDuVisiteur, verifierTurnstile } from "@/lib/turnstile";
@@ -91,7 +91,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
   const resultat = data as { numero: string; produit: string | null; equipe: string[] };
   // L'équipe prévenue par e-mail ; un envoi manqué ne perd rien : la demande est au backoffice.
   const site = new URL(req.headers.get("origin") ?? "").origin;
-  const adresseConsole = adresseHote(process.env.NEXT_PUBLIC_CONSOLE_HOTE);
+  const adresseConsole = adresseGestion();
   const courriel = courrielDemande(marqueDeBoutique(cadre, site), {
     numero: resultat.numero,
     nom: chaine(corps.nom, 120).trim().replace(/\s+/g, " "),

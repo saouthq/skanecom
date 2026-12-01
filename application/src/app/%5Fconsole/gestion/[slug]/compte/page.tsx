@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { exigeMembre, clientSession } from "@/lib/console/session";
+import { exigeMembre, clientSession, porte } from "@/lib/console/session";
 import { LIBELLES_ROLE } from "@/lib/gestion/libelles";
 import { COOKIE_CODES, sessionCompte } from "@/lib/console/compte";
 import { PageCompte } from "@/components/console/PageCompte";
@@ -28,6 +28,8 @@ export default async function MonCompteBoutique({ params, searchParams }: {
       doubleAuth: moi?.aFacteur ?? false,
       codes: (dc ?? { restants: 0, crees_le: null }) as { restants: number; crees_le: string | null },
       codesNeufs, messages,
+      // L'application s'installe depuis l'adresse du backoffice — pas pendant un accès support, par la console.
+      application: (await porte()) !== "console" ? boutique.nom : null,
     }} />
   );
 }

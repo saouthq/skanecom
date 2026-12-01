@@ -24,6 +24,8 @@ import { creeTesteur } from "./testeur.mjs";
 const t = creeTesteur();
 const { pause, note, verifie, capture, clic, tape, etape, envoie } = t;
 const CONSOLE = t.adresse("console.localhost");
+// L'autre porte (src/lib/console/portes.ts) : les équipes des boutiques entrent par leur propre adresse.
+const GESTION = t.adresse("gestion.localhost");
 const ADMIN = { email: "admin@skanecom.test", mdp: "console-locale-skanecom" };
 const SUFFIXE = Date.now().toString(36).slice(-5);
 const SLUG = `outillage-${SUFFIXE}`;
@@ -109,14 +111,17 @@ const LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 120">
 
 /* Une requête brute vers la console, avec les cookies du navigateur : pour
    lire une redirection sans la suivre, ou poster depuis une « autre origine ». */
-async function brut(contexte, methode, chemin, { entetes = {}, formulaire } = {}) {
-  const cookies = (await contexte.cookies(CONSOLE)).map((c) => `${c.name}=${c.value}`).join("; ");
+async function brut(contexte, methode, chemin, { entetes = {}, formulaire, base } = {}) {
+  // Chaque session vit à l'adresse de sa porte : celle de la console pour l'administrateur, celle des
+  // boutiques pour un commerçant (à défaut de `base`, la porte où ce navigateur a ses cookies).
+  base ??= (await contexte.cookies(CONSOLE)).length ? CONSOLE : GESTION;
+  const cookies = (await contexte.cookies(base)).map((c) => `${c.name}=${c.value}`).join("; ");
   const corps = formulaire ? new URLSearchParams(formulaire).toString() : undefined;
   return new Promise((ok, ko) => {
     const req = http.request({
       host: "127.0.0.1", port: Number(t.port), method: methode, path: chemin,
       headers: {
-        host: new URL(CONSOLE).host, cookie: cookies, ...entetes,
+        host: new URL(base).host, cookie: cookies, ...entetes,
         ...(corps ? { "content-type": "application/x-www-form-urlencoded", "content-length": Buffer.byteLength(corps) } : {}),
       },
     }, (r) => { r.resume(); r.on("end", () => ok({ status: r.statusCode, location: r.headers.location ?? "" })); });
@@ -1146,7 +1151,7 @@ await etape("la liste de l'équipe suit : invitations acceptées, journal", asyn
   appels = await navigateur.newContext(TELEPHONE);
   const p = await appels.newPage();
   t.espion(p, "appels", attendue);
-  await p.goto(CONSOLE + "/connexion", { waitUntil: "networkidle" });
+  await p.goto(GESTION + "/connexion", { waitUntil: "networkidle" });
   await p.locator("#email").fill(APPELS);
   await p.locator("#mot_de_passe").fill("le colis part demain");
   await p.keyboard.press("Enter");
@@ -1315,7 +1320,7 @@ await etape("le propriétaire ferme lui-même l'accès du support", async () => 
   const bureau = await navigateur.newContext({ viewport: { width: 1366, height: 860 }, locale: "fr-FR" });
   const p = await bureau.newPage();
   t.espion(p, "proprietaire", attendue);
-  await p.goto(CONSOLE + "/connexion", { waitUntil: "networkidle" });
+  await p.goto(GESTION + "/connexion", { waitUntil: "networkidle" });
   await p.locator("#email").fill(GERANT);
   await p.locator("#mot_de_passe").fill("la valise est prête");
   await p.keyboard.press("Enter");
@@ -1327,7 +1332,7 @@ await etape("le propriétaire ferme lui-même l'accès du support", async () => 
   await p.keyboard.press("Enter");
   await p.waitForURL(new RegExp(`/gestion/${SLUG}`));
   verifie(await p.locator(".sp-bandeau").count() === 0, "chez lui, pas de bandeau : il est de l'équipe");
-  await p.goto(`${CONSOLE}/gestion/${SLUG}/equipe`, { waitUntil: "networkidle" });
+  await p.goto(`${GESTION}/gestion/${SLUG}/equipe`, { waitUntil: "networkidle" });
   const ouvert = p.locator("section:has(#t-support) .sp-acces[data-ouvert]");
   verifie((await ouvert.innerText()).includes(MOTIF_AGIR), "il voit l'accès du support ouvert, avec son motif");
   await ouvert.scrollIntoViewIfNeeded();
@@ -1359,7 +1364,7 @@ console.log("\n== 3 ter. Les accès de chacun : Mon compte, codes de secours, mo
 async function entreAvecApplication(contexte, email, mdp, secretTotp, nom) {
   const p = await contexte.newPage();
   t.espion(p, nom, attendue);
-  await p.goto(CONSOLE + "/connexion", { waitUntil: "networkidle" });
+  await p.goto(GESTION + "/connexion", { waitUntil: "networkidle" });
   await p.locator("#email").fill(email);
   await p.locator("#mot_de_passe").fill(mdp);
   await p.keyboard.press("Enter");
@@ -1415,7 +1420,7 @@ await etape("téléphone perdu : un code de secours remplace l'application", asy
   const tel = await navigateur.newContext(TELEPHONE);
   const p = await tel.newPage();
   t.espion(p, "code-de-secours", attendue);
-  await p.goto(CONSOLE + "/connexion", { waitUntil: "networkidle" });
+  await p.goto(GESTION + "/connexion", { waitUntil: "networkidle" });
   await p.locator("#email").fill(GERANT);
   await p.locator("#mot_de_passe").fill("la valise est prête");
   await p.keyboard.press("Enter");
@@ -1446,7 +1451,7 @@ await etape("téléphone perdu : un code de secours remplace l'application", asy
   const autre = await navigateur.newContext({ viewport: { width: 1366, height: 860 }, locale: "fr-FR" });
   const q = await autre.newPage();
   t.espion(q, "code-servi", attendue);
-  await q.goto(CONSOLE + "/connexion", { waitUntil: "networkidle" });
+  await q.goto(GESTION + "/connexion", { waitUntil: "networkidle" });
   await q.locator("#email").fill(GERANT);
   await q.locator("#mot_de_passe").fill("la valise est prête");
   await q.keyboard.press("Enter");
@@ -1462,7 +1467,7 @@ await etape("téléphone perdu : un code de secours remplace l'application", asy
 
 await etape("Mon compte : changer son mot de passe (l'actuel d'abord)", async () => {
   const p = bureauGerant.pages()[0];
-  await p.goto(`${CONSOLE}/gestion/${SLUG}/compte`, { waitUntil: "networkidle" });
+  await p.goto(`${GESTION}/gestion/${SLUG}/compte`, { waitUntil: "networkidle" });
   await p.locator("#cp-actuel").fill("pas le bon du tout");
   await p.locator("#cp-nouveau").fill("la valise est partie");
   await p.locator("#cp-confirmation").fill("la valise est partie");
@@ -1480,7 +1485,7 @@ await etape("se déconnecter de tous les appareils : les autres sessions tombent
   const p = await entreAvecApplication(tel, GERANT, "la valise est partie", secretGerant, "deconnexion-partout");
   verifie(true, "le nouveau mot de passe ouvre le backoffice, sur le téléphone");
   const bureau = bureauGerant.pages()[0];
-  await bureau.goto(`${CONSOLE}/gestion/${SLUG}/compte`, { waitUntil: "networkidle" });
+  await bureau.goto(`${GESTION}/gestion/${SLUG}/compte`, { waitUntil: "networkidle" });
   await clic(bureau, bureau.getByRole("button", { name: "Se déconnecter de tous les appareils" }));
   await clic(bureau, bureau.getByRole("button", { name: "Tout déconnecter" }));
   await bureau.waitForURL(/\/connexion\?/);
@@ -1497,7 +1502,7 @@ await etape("« Mot de passe oublié ? » : l'adresse tapée suit, le lien part 
   const p = await autre.newPage();
   t.espion(p, "mot-de-passe-oublie", attendue);
   const avant = jetonDe((await dernierCourriel(APPELS))?.texte);
-  await p.goto(CONSOLE + "/connexion", { waitUntil: "networkidle" });
+  await p.goto(GESTION + "/connexion", { waitUntil: "networkidle" });
   await clic(p, p.locator("#email"));
   await tape(p, APPELS);
   await clic(p, p.getByRole("link", { name: "Mot de passe oublié ?" }));
@@ -1511,7 +1516,7 @@ await etape("« Mot de passe oublié ? » : l'adresse tapée suit, le lien part 
   const jeton = jetonDe(courriel?.texte);
   verifie(courriel?.sujet?.startsWith("Nouveau mot de passe") && jeton && jeton !== avant, `l'e-mail part : « ${courriel?.sujet} »`);
   // Une seconde demande, aussitôt : rien ne repart (une toutes les deux minutes).
-  await p.goto(`${CONSOLE}/mot-de-passe-oublie?email=${encodeURIComponent(APPELS)}`, { waitUntil: "networkidle" });
+  await p.goto(`${GESTION}/mot-de-passe-oublie?email=${encodeURIComponent(APPELS)}`, { waitUntil: "networkidle" });
   await clic(p, p.getByRole("button", { name: "Recevoir le lien" }));
   await p.waitForURL(/envoye=1/);
   verifie(jetonDe((await dernierCourriel(APPELS))?.texte) === jeton, "une seconde demande aussitôt : la même réponse, mais aucun e-mail de plus");
@@ -1542,7 +1547,7 @@ console.log("\n== 3 ter (suite). La double authentification : proposée, ou exig
 await etape("la boutique : son propriétaire l'exige de qui a la main, puis revient à « proposée »", async () => {
   const bureau = await navigateur.newContext({ viewport: { width: 1366, height: 860 }, locale: "fr-FR" });
   const p = await entreAvecApplication(bureau, GERANT, "la valise est partie", secretGerant, "double-auth-boutique");
-  await p.goto(`${CONSOLE}/gestion/${SLUG}/equipe`, { waitUntil: "networkidle" });
+  await p.goto(`${GESTION}/gestion/${SLUG}/equipe`, { waitUntil: "networkidle" });
   const carte = p.locator("#double-auth");
   verifie(await carte.locator('input[name="obligatoire"][value=""]').isChecked(), "par défaut : proposée");
   // Au clavier : la flèche passe de « Proposée » à « Exigée ».
@@ -1667,7 +1672,7 @@ await etape("suspendre en disant pourquoi : l'équipe de la boutique le lit", as
   const tel = await navigateur.newContext(TELEPHONE);
   const p = await tel.newPage();
   t.espion(p, "suspendue", attendue);
-  await p.goto(CONSOLE + "/connexion", { waitUntil: "networkidle" });
+  await p.goto(GESTION + "/connexion", { waitUntil: "networkidle" });
   await p.locator("#email").fill(APPELS);
   await p.locator("#mot_de_passe").fill("oubli du jeudi matin");
   await p.keyboard.press("Enter");
@@ -2482,6 +2487,54 @@ await etape("l'envoi d'une boutique : ses réponses, son domaine (ajouté, véri
   await capture(page, "console-courriels-envoi", true);
 });
 await ctx.close();
+
+await etape("deux portes : la console renvoie un commerçant à son adresse, et n'existe pas à celle des boutiques", async () => {
+  const c = await navigateur.newContext({ viewport: { width: 1366, height: 860 }, locale: "fr-FR" });
+  const p = await c.newPage();
+  t.espion(p, "portes", attendue);
+  // Un commerçant à l'adresse de la console.
+  await p.goto(CONSOLE + "/connexion", { waitUntil: "networkidle" });
+  verifie((await p.locator(".porte-tete").innerText()).includes("réservée à l'équipe SkanEcom") && !(await p.locator(".porte-tete").innerText()).includes("boutique"),
+    "la connexion de la console se dit réservée à l'équipe SkanEcom, sans un mot du backoffice");
+  await capture(p, "portes-console-connexion");
+  await p.locator("#email").fill("gerant@maymar.test");
+  await p.locator("#mot_de_passe").fill("equipe-locale-skanecom");
+  await p.keyboard.press("Enter");
+  await p.waitForURL(/\/refuse/);
+  const lien = await p.getByRole("link", { name: "Ouvrir mon backoffice" }).getAttribute("href");
+  verifie((await p.locator("h1").innerText()) === "Ce n'est pas la bonne adresse" && String(lien).startsWith(`${GESTION}/connexion?`),
+    `un commerçant connecté à la console est refusé, avec l'adresse de son backoffice (${lien})`);
+  await capture(p, "portes-console-commercant");
+  const r = await brut(c, "GET", "/gestion/maymar", { base: CONSOLE });
+  verifie(r.status >= 300 && r.status < 400 && new URL(r.location, CONSOLE).pathname === "/refuse", `son backoffice ne s'ouvre pas par la porte de la console (${r.status} → ${r.location})`);
+  const r0 = await brut(c, "GET", "/", { base: CONSOLE });
+  verifie(r0.status >= 300 && r0.status < 400 && !new URL(r0.location, CONSOLE).pathname.startsWith("/gestion"), `ni la console (${r0.status} → ${r0.location})`);
+  await c.close();
+
+  // L'adresse des boutiques : aucune page de la console.
+  const vide = await navigateur.newContext();
+  const absentes = [];
+  for (const chemin of ["/boutiques", `/boutiques/${SLUG}`, "/etat", "/journal", "/nouvelle-boutique", "/equipe-plateforme", "/compte", "/crochets/courriel", "/export"]) {
+    const x = await brut(vide, "GET", chemin, { base: GESTION });
+    if (x.status !== 404) absentes.push(`${chemin} → ${x.status}`);
+  }
+  verifie(absentes.length === 0, `à l'adresse des boutiques, les pages de la console n'existent pas (404)${absentes.length ? ` — ${absentes.join(", ")}` : ""}`);
+  const x = await brut(vide, "GET", "/etat", { base: GESTION, entetes: { "x-skanecom-porte": "console" } });
+  verifie(x.status === 404, `même en se disant entré par l'autre porte (${x.status})`);
+  const racine = await brut(vide, "GET", "/", { base: GESTION });
+  verifie(racine.status === 307 && racine.location === "/gestion", `la racine mène au backoffice (${racine.status} → ${racine.location})`);
+  await vide.close();
+
+  // Un commerçant à sa propre adresse : sa connexion ne parle que de sa boutique.
+  const g = await navigateur.newContext(TELEPHONE);
+  const q = await g.newPage();
+  t.espion(q, "portes-gestion", attendue);
+  await q.goto(GESTION + "/connexion", { waitUntil: "networkidle" });
+  const tete = await q.locator(".porte-tete").innerText();
+  verifie(tete.includes("Le backoffice de votre boutique.") && !tete.includes("console"), "la connexion des boutiques ne parle que du backoffice");
+  await capture(q, "portes-gestion-connexion");
+  await g.close();
+});
 
 await etape("un compte qui n'est pas administrateur est refusé avant la double authentification", async () => {
   const email = `membre-${SUFFIXE}@skanecom.test`;

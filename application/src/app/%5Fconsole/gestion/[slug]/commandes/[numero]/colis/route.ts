@@ -24,10 +24,22 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const dire = (m: string) => vers(`${fiche}?${new URLSearchParams({ erreur: m })}`);
 
   const sb = await clientSession();
+  // Avant de lire la clé et de créer quoi que ce soit chez le transporteur : la base redit le rôle
+  // (propriétaire, administrateur, préparation), l'étape, et qu'il n'y a pas déjà un colis (migration 126100).
+  // (Un vrai transporteur devra en plus recevoir le numéro de commande comme clé d'unicité : deux
+  // demandes au même instant passent toutes deux ce contrôle.)
+  const { error: refus } = await sb.rpc("gestion_colis_a_creer", { p_boutique_id: boutique.boutique_id, p_numero: numero });
+  if (refus) {
+    return dire(refus.hint === "etat" ? "Cette commande n'est plus à préparer."
+      : refus.hint === "colis" ? "Cette commande a déjà son colis."
+      : refus.hint === "role" ? "Créer le colis revient à la préparation, au propriétaire ou à un administrateur."
+      : "Le colis n'a pas pu être créé : réessayez.");
+  }
   const { data: compte } = await clientService().rpc("transporteur_compte", { p_boutique_id: boutique.boutique_id });
   const c = compte as { transporteur: string; cle_chiffree: string | null; mode: "essai" | "reel" } | null;
   if (!c || !estTransporteur(c.transporteur)) return dire("Aucun transporteur branché (Réglages → Livraison).");
   const t = TRANSPORTEURS[c.transporteur];
+  if (!t.relie) return dire(`${t.nom} n'est pas encore relié à SkanEcom : écrivez le transporteur et le numéro de suivi à la main.`);
   const cle = c.cle_chiffree ? await dechiffrer(c.cle_chiffree, contexteTransporteur(boutique.boutique_id)) : null;
   if (t.cle && !cle) return dire(`La clé ${t.nom} ne se lit plus : rebranchez le compte (Réglages → Livraison).`);
 

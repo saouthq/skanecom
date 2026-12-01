@@ -2,7 +2,7 @@ import { styleAvatar } from "@/components/console/Coquille";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { accesEquipe, estAdministrateur } from "@/lib/console/session";
+import { accesEquipe, estAdministrateur, versLaConsole } from "@/lib/console/session";
 import { LIBELLES_ROLE } from "@/lib/gestion/libelles";
 import { MODES_SUPPORT, type ModeSupport } from "@/lib/console/support";
 import { Porte } from "@/components/console/Porte";
@@ -16,7 +16,7 @@ export default async function MesBoutiques() {
   const a = await accesEquipe();
   if (a.etat === "anonyme") redirect("/connexion");
   // Un administrateur de la plateforme sans accès support ouvert : la console.
-  if (a.etat === "aucune") redirect((await estAdministrateur(a.user.id)) ? "/" : "/refuse");
+  if (a.etat === "aucune") redirect((await estAdministrateur(a.user.id)) ? await versLaConsole("/") : "/refuse");
   if (a.etat === "aal1") redirect("/double-authentification");
   // L'entrée : chacun sur son travail (un site vitrine sur ses Demandes, les autres sur leurs Commandes).
   if (a.boutiques.length === 1) redirect(`/gestion/${a.boutiques[0].slug}/entree`);

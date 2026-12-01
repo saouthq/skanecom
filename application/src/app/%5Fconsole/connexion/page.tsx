@@ -2,17 +2,20 @@
 import "../feuille.css";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { acces, accesEquipe } from "@/lib/console/session";
+import { acces, accesEquipe, porte } from "@/lib/console/session";
 import { Porte } from "@/components/console/Porte";
 import { ChampMotDePasse } from "@/components/console/ChampMotDePasse";
 import { LienOublie } from "@/components/console/LienOublie";
 import { suiteSure } from "@/lib/console/suite";
+import { ApplicationBackoffice } from "@/components/console/ApplicationBackoffice";
 
 export const metadata: Metadata = { title: "Connexion" };
 
-/* La porte commune de la console et du backoffice des boutiques. Un
-   formulaire HTML ordinaire : il marche sans JavaScript, et le mot de passe ne
-   transite que par un POST vers /session. */
+/* La connexion — celle de la console ou celle du backoffice des boutiques,
+   selon l'adresse par laquelle on arrive (lib/console/portes.ts) ; la même
+   page tant que les deux adresses n'en font qu'une. Un formulaire HTML
+   ordinaire : il marche sans JavaScript, et le mot de passe ne transite que
+   par un POST vers /session. */
 export default async function Connexion({ searchParams }: { searchParams: Promise<{ erreur?: string; email?: string; info?: string; suite?: string; geste?: string }> }) {
   const a = await acces();
   if (a.etat === "ok") redirect("/");
@@ -25,13 +28,20 @@ export default async function Connexion({ searchParams }: { searchParams: Promis
   const { erreur, email, info, suite: suiteBrute, geste } = await searchParams;
   // Une session qui a pris fin : on le dit, et l'on reviendra où l'on était.
   const suite = suiteSure(suiteBrute);
+  const par = await porte();
 
   return (
     <Porte
       titre="Connexion"
-      description="Le backoffice de votre boutique, ou la console de la plateforme."
-      pied={<>Un second facteur (un code de votre téléphone) peut protéger votre compte : il vous est proposé à la connexion, et exigé si votre boutique ou SkanEcom le demande.</>}
+      description={par === "console" ? "La console de la plateforme, réservée à l'équipe SkanEcom." : par === "gestion" ? "Le backoffice de votre boutique." : "Le backoffice de votre boutique, ou la console de la plateforme."}
+      pied={par === "console"
+        ? <>Un second facteur (un code de votre téléphone) protège la console : il vous est demandé à chaque connexion dès qu&apos;il est enregistré.</>
+        : par === "gestion"
+          ? <>Un second facteur (un code de votre téléphone) peut protéger votre compte : il vous est proposé à la connexion, et exigé si votre boutique le demande.</>
+          : <>Un second facteur (un code de votre téléphone) peut protéger votre compte : il vous est proposé à la connexion, et exigé si votre boutique ou SkanEcom le demande.</>}
     >
+      {/* À l'adresse des boutiques, le backoffice s'installe sur le téléphone dès la connexion. */}
+      {par === "gestion" ? <ApplicationBackoffice slug={null} /> : null}
       <form action="/session/ouvrir" method="post" className="carte porte-carte formulaire">
         {erreur ? <p className="message message-erreur" role="alert">{erreur}</p> : null}
         {info && !erreur ? <p className="message message-succes" role="status">{info}</p> : null}

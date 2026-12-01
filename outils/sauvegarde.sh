@@ -89,7 +89,9 @@ SQL
     apres=$($admin -c "select count(*) from ${table%%.*}.\"${table#*.}\"" 2> /dev/null || echo "absente")
     printf '%s\t%s\t%s\n' "$table" "$avant" "$apres" >> "$dossier/essai.tsv"
     total=$((total + 1))
-    if [ "$apres" = "absente" ] || { [ "$avant" -gt 0 ] && [ "$apres" -eq 0 ]; }; then
+    # Perdue : absente, revenue vide, ou revenue avec moins de neuf lignes sur dix (une base qui vit
+    # bouge de quelques lignes entre le comptage et la sauvegarde — pas d'un dixième).
+    if [ "$apres" = "absente" ] || { [ "$avant" -gt 0 ] && [ "$apres" -eq 0 ]; } || { [ "$avant" -ge 20 ] && [ $((apres * 10)) -lt $((avant * 9)) ]; }; then
       echo "PERDUE : $table ($avant lignes dans la base, $apres après restauration)" >&2; vides=$((vides + 1))
     elif [ "$apres" != "$avant" ]; then
       ecarts=$((ecarts + 1))

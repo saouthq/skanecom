@@ -89,6 +89,7 @@ lancer() {
   echo "     http://maison.localhost:$PORT          Dar Alia — maison et décoration, gabarit éditorial"
   echo "     http://studio.localhost:$PORT          Atelier Ocre — site vitrine, structure Studio"
   echo "     http://console.localhost:$PORT         Console : admin@skanecom.test / console-locale-skanecom"
+  echo "     http://gestion.localhost:$PORT         Backoffice des boutiques : gerant@maymar.test / equipe-locale-skanecom"
   echo
   echo "     Ctrl+C arrête la vitrine ; ensuite : outils/essayer.sh arreter"
   echo "     (journal complet : .outils/essayer.log)"

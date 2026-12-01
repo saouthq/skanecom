@@ -168,6 +168,11 @@
 
 /* ---- Mon compte (components/console/PageCompte) ---- */
 .cp-grille { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); max-inline-size: 46rem; }
+/* « Sur votre téléphone » : installer le backoffice (components/console/ApplicationBackoffice.tsx). */
+.ap-installer { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; }
+.ap-installer .aide { flex: 1 1 14rem; }
+.ap-gestes { margin: 0; padding-inline-start: 1.25rem; display: grid; gap: .375rem; color: var(--ui-texte-2); }
+.ap-gestes b { color: var(--ui-texte); font-weight: 600; }
 .cp-qui { display: flex; align-items: center; gap: 1rem; }
 .cp-qui p { margin: 0; }
 .cp-email { font-weight: 600; font-size: 1rem; overflow-wrap: anywhere; }

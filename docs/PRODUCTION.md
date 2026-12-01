@@ -9,7 +9,8 @@
 | Base Supabase | `skanecom-apercu` (`cxvbjwduaisdkvtfjxph`) | **`skanecom-prod`** (`tkblriupcblifhixypdc`), Paris, organisation SkanEcom (Pro) |
 | Application (Worker) | `skanecom-application` | **`skanecom-prod`** (+ `skanecom-prod-response-store`) |
 | Photos (R2) | `skanecom-fichiers` | **`skanecom-prod-fichiers`**, servies par `fichiers.skanecom.com` |
-| Console et backoffices | `skanecom-apercu-console.<sous-domaine>.workers.dev` | **`app.skanecom.com`** |
+| Backoffice des boutiques (les commerçants) | `skanecom-apercu-gestion.<sous-domaine>.workers.dev` | **`app.skanecom.com`** |
+| Console de la plateforme (l'équipe SkanEcom) | `skanecom-apercu-console.<sous-domaine>.workers.dev` | **`console.skanecom.com`** |
 | Boutiques | `skanecom-apercu-<nom>.workers.dev` | le domaine de chaque boutique (`maymar.tn`) |
 | Données de démo | oui, rejouées | **jamais** |
 | Mise en ligne | à chaque poussée | **à la main** (`Production` → *Run workflow* → taper `PRODUCTION`) |
@@ -30,6 +31,22 @@ prospect : une fois `skanecom.com` chez Cloudflare, relier aussi un domaine au b
 l'aperçu (`fichiers-apercu.skanecom.com`) et y pointer `NEXT_PUBLIC_FICHIERS_URL` dans
 `apercu.yml`.
 
+**Deux adresses, deux portes** (depuis le 01/12, `application/src/lib/console/portes.ts`) : les
+commerçants entrent par `app.skanecom.com`, où aucune page de la console n'existe (404) ;
+l'équipe SkanEcom par `console.skanecom.com`, qui refuse un commerçant en lui donnant son
+adresse. Les sessions ne se partagent pas. L'accès support (entrer dans le backoffice d'un
+client) se fait depuis la console, sans changer d'adresse. Pour aller plus loin un jour :
+Cloudflare Access (Zero Trust, gratuit jusqu'à 50 personnes) devant `console.skanecom.com`,
+en laissant passer `/crochets/*` (Supabase et SkanFact y écrivent).
+
+**Le backoffice s'installe sur le téléphone** (`application/src/lib/gestion/application.ts`) :
+« Mon compte » → « Sur votre téléphone ». Son service worker ne garde aucune page.
+
+**La veille** (`.github/workflows/veille.yml`) regarde la production du dehors toutes les dix
+minutes — backoffice, console, Supabase, chaque boutique ouverte — et écrit à l'administrateur
+à la panne et au retour. La surveillance de l'application, elle, se tait si l'application ou
+la base tombe : c'est la veille qui prévient alors.
+
 ## Les secrets (GitHub → Settings → Secrets and variables → Actions)
 
 Jamais dans le dépôt, jamais dans une conversation.
@@ -40,6 +57,7 @@ Jamais dans le dépôt, jamais dans une conversation.
 | `SUPABASE_ACCESS_TOKEN` | déjà là : le jeton du compte Supabase | jouer les migrations, régler l'authentification |
 | `PROD_SUPABASE_SERVICE_ROLE_KEY` | Supabase → `skanecom-prod` → Project Settings → API Keys → Legacy → `service_role` | l'application |
 | `PROD_COURRIELS_ENVOI` | `brevo:<clé>:<adresse>` (ou `resend:…`), domaine de l'adresse vérifié chez le fournisseur | invitations, codes de connexion, suivi des commandes |
+| `ADMIN_EMAIL` | l'adresse de l'administrateur de la plateforme (le dépôt est public : elle n'y est plus écrite) | l'inviter (aperçu et production), les alertes de la veille |
 | `PROD_SUPABASE_DB_PASSWORD` | Supabase → `skanecom-prod` → Project Settings → Database → *Reset database password* | la sauvegarde de nuit |
 | `PROD_SAUVEGARDE_CLE` | une longue phrase, **gardée aussi dans un gestionnaire de mots de passe** | chiffrer les sauvegardes — sans elle, elles sont illisibles |
 | `CLOUDFLARE_LECTURE` | facultatif (déjà là) | le trafic dans la console |
@@ -75,9 +93,17 @@ téléphone coupé tant qu'aucun fournisseur de SMS n'est branché.
 - **L'application** : `npx wrangler versions list --name skanecom-prod`, puis
   `npx wrangler versions deploy <précédente>@100% --name skanecom-prod --yes`. Son cache est
   encore là (un jour).
-- **La base** : une migration ne se défait pas d'elle-même. Les migrations n'ajoutent que
-  (colonnes, tables, fonctions) : l'application précédente continue de fonctionner sur la
-  base nouvelle. Si des données sont abîmées : la restauration, ci-dessous.
+- **La base** : une migration ne se défait pas d'elle-même. La plupart n'ajoutent que
+  (colonnes, tables, fonctions), mais **pas toutes** : une quinzaine remplacent une fonction en
+  changeant ses paramètres (`drop function` puis `create`). Revenir à l'application précédente
+  après une telle migration, c'est lui faire appeler une fonction qui n'existe plus. Donc, avant
+  de revenir en arrière : `git diff <version précédente> HEAD -- supabase/migrations | grep -i "drop function"`.
+  Rien : le retour de l'application seule est sûr. Quelque chose : corriger en avant (un
+  nouveau commit, une nouvelle mise en ligne) plutôt que revenir. Si des données sont abîmées :
+  la restauration, ci-dessous.
+- **Pendant la mise en ligne**, les migrations passent quelques minutes avant la nouvelle
+  application : pour une migration qui remplace une fonction, l'ancienne application peut
+  échouer sur ce geste pendant ce temps. Mettre en ligne aux heures creuses.
 
 ## Sauvegardes et restauration
 

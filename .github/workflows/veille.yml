@@ -1,0 +1,117 @@
+# ============================================================================
+# LA VEILLE — la production répond-elle, vue du dehors ?
+#
+# La surveillance de l'application (src/lib/console/surveillance.ts) tourne
+# DANS l'application et lit ses destinataires DANS la base : si le Worker ou
+# la base tombe, elle se tait. Cette veille tourne ailleurs (GitHub), toutes
+# les dix minutes, et ne dépend ni de Cloudflare ni de Supabase :
+#
+#   · le backoffice et la console répondent (HTTP 200) ;
+#   · Supabase répond (authentification et API) ;
+#   · chaque boutique ouverte répond sur son domaine principal.
+#
+# En cas de panne : le workflow échoue (GitHub prévient), ET un e-mail part
+# à l'administrateur par le fournisseur d'e-mails, directement — une fois à
+# la panne, une fois au retour, pas toutes les dix minutes.
+#
+# Tant que la production n'est pas en ligne (app.skanecom.com ne répond pas
+# et n'a jamais répondu), elle ne fait rien.
+#
+# Secrets lus (tous déjà posés pour la production) : PROD_SUPABASE_SERVICE_ROLE_KEY
+# (la liste des boutiques ouvertes), PROD_COURRIELS_ENVOI et ADMIN_EMAIL
+# (l'alerte). Sans eux : la veille tourne, sans la liste ni l'e-mail.
+# ============================================================================
+name: Veille de la production
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: veille
+  cancel-in-progress: false
+
+env:
+  GESTION: https://app.skanecom.com
+  CONSOLE: https://console.skanecom.com
+  SUPABASE: https://tkblriupcblifhixypdc.supabase.co
+  ANON: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRrYmxyaXVwY2JsaWZoaXh5cGRjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMjQyNDUsImV4cCI6MjExMTcwMDI0NX0.OWmuiE_PN1M6Sxr818GKATFnYXKkh06I4exoBFx4RpQ
+  SERVICE: ${{ secrets.PROD_SUPABASE_SERVICE_ROLE_KEY }}
+  ENVOI: ${{ secrets.PROD_COURRIELS_ENVOI }}
+  ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+
+jobs:
+  veille:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: La production répond-elle ?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Une adresse : trois essais espacés (un raté isolé n'est pas une panne).
+          repond() {  # $1 : l'adresse ; le reste : des en-têtes pour curl
+            local url="$1" code=000; shift
+            for _ in 1 2 3; do
+              code=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "$@" "$url" || true)
+              [ "$code" = "200" ] && return 0
+              sleep 10
+            done
+            echo "$code"; return 1
+          }
+          pannes=""
+          noter() { pannes="$pannes$1"$'\n'; echo "::error::$1"; }
+
+          # Avant la première mise en ligne : rien à veiller.
+          precedent=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/veille.yml/runs?status=completed&per_page=1" --jq '.workflow_runs[0].conclusion // "aucune"' 2> /dev/null || echo "aucune")
+          if ! code=$(repond "$GESTION/connexion") && [ "$precedent" != "failure" ] && ! getent hosts app.skanecom.com > /dev/null; then
+            echo "::notice::La production n'est pas encore en ligne (app.skanecom.com n'existe pas) : rien à veiller."
+            exit 0
+          fi
+
+          code=$(repond "$GESTION/connexion") || noter "Le backoffice des boutiques ne répond pas ($GESTION/connexion : HTTP $code)."
+          code=$(repond "$CONSOLE/connexion") || noter "La console ne répond pas ($CONSOLE/connexion : HTTP $code)."
+          code=$(repond "$SUPABASE/auth/v1/health" -H "apikey: $ANON") || noter "L'authentification de Supabase ne répond pas (HTTP $code)."
+          code=$(repond "$SUPABASE/rest/v1/gouvernorats?select=code&limit=1" -H "apikey: $ANON") || noter "La base (API de Supabase) ne répond pas (HTTP $code)."
+
+          # Les boutiques ouvertes, sur leur domaine principal.
+          if [ -n "$SERVICE" ]; then
+            hotes=$(curl -s -m 20 -X POST "$SUPABASE/rest/v1/rpc/annuaire_principaux" -H "apikey: $SERVICE" -H "authorization: Bearer $SERVICE" \
+              -H "content-type: application/json" -d '{}' | jq -r '.[]?.hote // empty' 2> /dev/null | grep -E '^[a-z0-9.-]+$' || true)
+            for h in $hotes; do
+              code=$(repond "https://$h/") || noter "La boutique $h ne répond pas (HTTP $code)."
+            done
+            echo "Boutiques veillées : $(echo "$hotes" | grep -c . || true)"
+          fi
+
+          # L'e-mail : à la panne, puis au retour — pas à chaque passage.
+          courriel() {  # $1 : le sujet ; $2 : le texte
+            [ -n "$ENVOI" ] && [ -n "$ADMIN_EMAIL" ] || { echo "::notice::Pas d'e-mail d'alerte : PROD_COURRIELS_ENVOI ou ADMIN_EMAIL manque."; return 0; }
+            local fournisseur="${ENVOI%%:*}" reste="${ENVOI#*:}"
+            local cle="${reste%%:*}" expediteur="${reste#*:}"
+            case "$fournisseur" in
+              brevo)
+                jq -n --arg de "$expediteur" --arg a "$ADMIN_EMAIL" --arg s "$1" --arg t "$2" \
+                  '{sender: {email: $de, name: "Veille SkanEcom"}, to: [{email: $a}], subject: $s, textContent: $t}' \
+                  | curl -s -o /dev/null -w 'e-mail d’alerte : HTTP %{http_code}\n' -m 20 -X POST https://api.brevo.com/v3/smtp/email \
+                      -H "api-key: $cle" -H "content-type: application/json" --data-binary @- ;;
+              resend)
+                jq -n --arg de "Veille SkanEcom <$expediteur>" --arg a "$ADMIN_EMAIL" --arg s "$1" --arg t "$2" '{from: $de, to: [$a], subject: $s, text: $t}' \
+                  | curl -s -o /dev/null -w 'e-mail d’alerte : HTTP %{http_code}\n' -m 20 -X POST https://api.resend.com/emails \
+                      -H "authorization: Bearer $cle" -H "content-type: application/json" --data-binary @- ;;
+              *) echo "::notice::Fournisseur d'e-mails inconnu : pas d'e-mail d'alerte." ;;
+            esac
+          }
+          lien="https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [ -n "$pannes" ]; then
+            printf '%s' "$pannes" >> "$GITHUB_STEP_SUMMARY"
+            [ "$precedent" = "failure" ] || courriel "SkanEcom : une panne en production" "$(printf 'Vu du dehors, à %s (heure de Tunis) :\n\n%s\nLe détail : %s\n\nUn second e-mail partira au retour à la normale.' "$(TZ=Africa/Tunis date '+%H:%M')" "$pannes" "$lien")"
+            exit 1
+          fi
+          [ "$precedent" != "failure" ] || courriel "SkanEcom : la production répond de nouveau" "$(printf 'Tout répond de nouveau, à %s (heure de Tunis).\n\n%s' "$(TZ=Africa/Tunis date '+%H:%M')" "$lien")"
+          echo "Tout répond." | tee -a "$GITHUB_STEP_SUMMARY"

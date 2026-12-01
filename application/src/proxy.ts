@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { EN_TETE_CHEMIN, EN_TETE_GESTE } from "@/lib/console/suite";
+import { EN_TETE_PORTE, HOTE_CONSOLE, HOTE_GESTION, PORTES_SEPAREES, cheminDeGestion, type Porte } from "@/lib/console/portes";
 import { createServerClient } from "@supabase/ssr";
 import { hoteDe, resoudre } from "@/lib/annuaire";
 import { apercuValide, etatMaintenance, pageMaintenance } from "@/lib/maintenance";
@@ -20,12 +21,12 @@ import { apercuValide, etatMaintenance, pageMaintenance } from "@/lib/maintenanc
    L'adresse interne n'est JAMAIS servie directement : sinon un visiteur de la
    boutique A pourrait afficher les pages de la boutique B sous le domaine A.
 
-   LA CONSOLE (NEXT_PUBLIC_CONSOLE_HOTE, app.skanecom.tn en production) a son
-   propre domaine, réécrit vers /_console/… : jamais servie sous le domaine
-   d'une boutique, jamais mise en cache, jamais affichée dans un cadre.
+   LA CONSOLE (NEXT_PUBLIC_CONSOLE_HOTE) et LE BACKOFFICE des boutiques
+   (NEXT_PUBLIC_GESTION_HOTE) ont chacun leur domaine, réécrits vers
+   /_console/… : jamais servis sous le domaine d'une boutique, jamais mis en
+   cache, jamais affichés dans un cadre. Deux portes (lib/console/portes.ts) :
+   celle des boutiques ne sert AUCUNE page de la console.
    ========================================================================== */
-
-const HOTE_CONSOLE = (process.env.NEXT_PUBLIC_CONSOLE_HOTE ?? "").toLowerCase();
 
 /* L'APERÇU DE L'APPARENCE (écran « Apparence » du backoffice, migration 64)
    — `?apercu=<jeton>.<version>` : la boutique rend le brouillon de son
@@ -42,8 +43,9 @@ const JETON_APERCU = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 /* Qui peut afficher la boutique dans un cadre : elle-même, et la console
    (l'aperçu de l'écran « Apparence »). Personne d'autre (détournement de
    clic sur le tunnel de commande). */
+const cadreDe = (hote: string) => (hote.endsWith(".localhost") || hote === "localhost" ? `http://${hote}:*` : `https://${hote}`);
 const CADRES_PERMIS = HOTE_CONSOLE
-  ? `frame-ancestors 'self' ${HOTE_CONSOLE.endsWith(".localhost") || HOTE_CONSOLE === "localhost" ? `http://${HOTE_CONSOLE}:*` : `https://${HOTE_CONSOLE}`}`
+  ? `frame-ancestors 'self' ${[...new Set([HOTE_CONSOLE, HOTE_GESTION])].map(cadreDe).join(" ")}`
   : "frame-ancestors 'self'";
 
 const interne = (chemin: string) =>
@@ -90,8 +92,10 @@ function pageNonServie(statut: string | undefined, nom: string | null | undefine
 /* La console : réécriture, et rafraîchissement de la session (jetons de
    GoTrue dans les cookies) — une page serveur ne peut pas écrire de cookie,
    le proxy le fait pour elle. */
-async function versConsole(request: NextRequest, pathname: string, search: string): Promise<NextResponse> {
+async function versConsole(request: NextRequest, pathname: string, search: string, porte: Porte): Promise<NextResponse> {
   const cible = new URL(`/_console${pathname === "/" ? "" : pathname}${search}`, request.url);
+  // Par quelle porte : dit par la façade, jamais par le visiteur (lib/console/session.ts le lit).
+  request.headers.set(EN_TETE_PORTE, porte);
   // Où l'on était, pour y revenir après une reconnexion (lib/console/session.ts,
   // versConnexion) : la page demandée ; pour un geste envoyé, la page d'où il part.
   request.headers.delete(EN_TETE_CHEMIN);
@@ -145,7 +149,13 @@ export async function proxy(request: NextRequest) {
   }
 
   const hote = hoteDe(request.headers.get("host"));
-  if (HOTE_CONSOLE && hote === HOTE_CONSOLE) return versConsole(request, pathname, search);
+  if (HOTE_CONSOLE && hote === HOTE_CONSOLE) return versConsole(request, pathname, search, PORTES_SEPAREES ? "console" : "commune");
+  // La porte des boutiques : le backoffice et de quoi y entrer. La console n'y existe pas.
+  if (PORTES_SEPAREES && hote === HOTE_GESTION) {
+    if (pathname === "/") return new NextResponse(null, { status: 307, headers: { location: "/gestion", "cache-control": "no-store" } });
+    if (!cheminDeGestion(pathname)) return page(404, "Page introuvable", "Cette adresse ne mène à aucun écran.", { "x-robots-tag": "noindex, nofollow" });
+    return versConsole(request, pathname, search, "gestion");
+  }
 
   const resolution = await resoudre(hote);
   switch (resolution.etat) {

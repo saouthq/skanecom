@@ -7,6 +7,7 @@ import { formateMontant } from "@/lib/prix";
 import { quand } from "@/lib/gestion/libelles";
 import { PEUT_MODIFIER } from "@/lib/gestion/catalogue";
 import { DIRECTION } from "@/lib/gestion/tableau";
+import { SMS_BRANCHES } from "@/lib/connexion";
 import { TRANSPORTEURS, type CodeTransporteur } from "@/lib/transporteurs";
 import { SECTIONS, kilos, kilosChamp, libelleTranche, lignesJournal, montantChamp, type EtatReglages, type Reglage } from "@/lib/gestion/reglages";
 import { GROUPES, groupeDe, type Groupe } from "@/lib/gestion/reglages-ecrans";
@@ -222,6 +223,8 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   const tr = groupe === "livraison" && ["proprietaire", "admin"].includes(boutique.role)
     ? ((await sb.rpc("gestion_transporteur", { p_boutique_id: boutique.boutique_id })).data as EtatTransporteur | null)
     : undefined;
+  // La simulation (des colis fictifs) : pour une boutique de démonstration seulement (migration 126100).
+  const simulation = tr !== undefined && (await sb.rpc("gestion_simulation_permise", { p_boutique_id: boutique.boutique_id })).data === true;
   // La fidélité donne des codes promo : sans le module Promotions, la vitrine ne les prendrait pas.
   const promotionsOuvert = groupe === "commandes"
     ? Boolean(((await sb.rpc("gestion_promotions_etat", { p_boutique_id: boutique.boutique_id })).data as { actif?: boolean } | null)?.actif)
@@ -440,6 +443,13 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                       { valeur: "0", titre: "Commande en invité", aide: "Plus rapide pour l'acheteur, mais plus de commandes fantaisistes à appeler." },
                     ]}
                   />
+                  {/* Tant que la plateforme n'envoie pas de SMS (lib/connexion.ts), le dire : le choix est gardé pour plus tard. */}
+                  {!SMS_BRANCHES ? (
+                    <p className="message message-attention" role="note">
+                      Pour l&apos;instant, tous les codes de connexion partent <b>par e-mail</b> : les SMS ne sont pas encore branchés sur la plateforme.
+                      Votre choix ci-dessous est gardé, et s&apos;appliquera dès qu&apos;ils le seront.
+                    </p>
+                  ) : null}
                   <Alternative
                     nom="compte.verification" legende="Le code de connexion" valeur={String(v("compte.verification") ?? "les_deux")}
                     options={[
@@ -921,7 +931,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
             <Section id="transporteur" titre="Transporteur connecté" retour={retourDe("transporteur")}
               etat={tr ? <span className={tr.mode === "reel" ? "ui-etat ui-etat-point ui-etat-vert" : "ui-etat ui-etat-point ui-etat-ambre"}>{tr.mode === "reel" ? "Réel" : "Essai"}</span> : null}
               description="Avec votre compte chez un transporteur, « Créer le colis » sur une commande à préparer le crée chez lui et relève le numéro de suivi. Sans transporteur branché, rien ne change : vous l'écrivez à la main.">
-              <CompteTransporteur t={tr} action={`/gestion/${slug}/reglages/transporteur`} />
+              <CompteTransporteur t={tr} simulation={simulation} action={`/gestion/${slug}/reglages/transporteur`} />
             </Section>
           ) : null}
           {groupe === "paiement" && k ? (
@@ -1457,7 +1467,7 @@ function CompteKonnect({ k, action }: { k: EtatKonnect; action: string }) {
 /** Le transporteur connecté de la boutique (public.gestion_transporteur). */
 type EtatTransporteur = { transporteur: string; cle_fin: string | null; mode: "essai" | "reel"; branche_le: string };
 
-function CompteTransporteur({ t, action }: { t: EtatTransporteur | null; action: string }) {
+function CompteTransporteur({ t, simulation, action }: { t: EtatTransporteur | null; simulation: boolean; action: string }) {
   if (t) {
     const a = TRANSPORTEURS[t.transporteur as CodeTransporteur];
     return (
@@ -1478,15 +1488,20 @@ function CompteTransporteur({ t, action }: { t: EtatTransporteur | null; action:
     <form action={action} method="post" className="rg-corps pile">
       <div className="champ">
         <label htmlFor="tr-transporteur">Transporteur</label>
-        <select id="tr-transporteur" name="transporteur" defaultValue="simulation">
-          {(Object.entries(TRANSPORTEURS) as [CodeTransporteur, (typeof TRANSPORTEURS)[CodeTransporteur]][]).map(([code, a]) => (
+        {/* La simulation crée des colis fictifs : jamais proposée à une vraie boutique (son faux suivi partirait chez le client). */}
+        <select id="tr-transporteur" name="transporteur">
+          {(Object.entries(TRANSPORTEURS) as [CodeTransporteur, (typeof TRANSPORTEURS)[CodeTransporteur]][]).filter(([code]) => code !== "simulation" || simulation).map(([code, a]) => (
             <option key={code} value={code}>{a.nom}{a.relie ? "" : " — bientôt"}</option>
           ))}
         </select>
-        <span className="aide">« Simulation » crée des colis fictifs (SIM-…) pour essayer le geste ; les autres attendent la documentation de leur API.</span>
+        <span className="aide">
+          {simulation
+            ? "« Simulation » crée des colis fictifs (SIM-…) pour essayer le geste, sur cette boutique de démonstration ; les autres attendent la documentation de leur API."
+            : "Aucun de ces transporteurs n'est encore relié : notez le vôtre pour être prévenu dès qu'il l'est. D'ici là, le transporteur et le numéro de suivi s'écrivent à la main sur chaque commande."}
+        </span>
       </div>
       <div className="champ">
-        <label htmlFor="tr-cle">Clé d&apos;API <span className="facultatif">(pas pour la simulation)</span></label>
+        <label htmlFor="tr-cle">Clé d&apos;API{simulation ? <> <span className="facultatif">(pas pour la simulation)</span></> : null}</label>
         <input id="tr-cle" name="cle" type="password" autoComplete="off" spellCheck={false} />
       </div>
       <fieldset className="choix">

@@ -55,7 +55,12 @@ jobs:
             [ -n "${!v}" ] || manque="$manque $v"
           done
           if [ -n "$manque" ]; then
-            # Tant que la production n'est pas configurée, la nuit ne sonne pas pour rien.
+            # Tant que la production n'est pas en ligne, la nuit ne sonne pas pour rien. Dès qu'elle
+            # l'est (le backoffice répond), une nuit sans sauvegarde est un échec : GitHub prévient.
+            if curl -fsS -o /dev/null -m 20 "https://app.skanecom.com/connexion"; then
+              echo "::error::La production est en ligne et la sauvegarde n'a pas pu se faire : il manque$manque (docs/PRODUCTION.md)."
+              exit 1
+            fi
             echo "::notice::Sauvegarde non faite : il manque$manque (docs/PRODUCTION.md)."
             echo "Sauvegarde non faite : il manque$manque." >> "$GITHUB_STEP_SUMMARY"
             echo "PRET=0" >> "$GITHUB_ENV"

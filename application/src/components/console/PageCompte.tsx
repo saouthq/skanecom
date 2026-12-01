@@ -5,6 +5,7 @@ import { BoutonImprimer } from "@/components/console/BoutonImprimer";
 import { ChampMotDePasse } from "@/components/console/ChampMotDePasse";
 import { Confirmation } from "@/components/console/Confirmation";
 import { LONGUEUR_MOT_DE_PASSE } from "@/lib/console/equipe";
+import { InstallerApplication } from "@/components/console/ApplicationBackoffice";
 
 /* ============================================================================
    MON COMPTE — la même page pour l'équipe SkanEcom (/compte) et pour celle
@@ -24,6 +25,8 @@ export type DonneesCompte = {
   codes: { restants: number; crees_le: string | null };
   codesNeufs: string[] | null;
   messages: { ok?: string; erreur?: string; carte?: string };
+  /** Le backoffice d'une boutique, entré par sa propre adresse : il s'installe sur le téléphone (son nom). */
+  application?: string | null;
 };
 
 function Retour({ carte, messages }: { carte: string; messages: DonneesCompte["messages"] }) {
@@ -45,6 +48,8 @@ export function PageCompte({ d }: { d: DonneesCompte }) {
             <p className="aide">{d.role}{d.doubleAuth ? <> · <span className="ep-ok"><Icone nom="bouclier" taille={12} /> double authentification</span></> : null}</p>
           </div>
         </section>
+
+        {d.application ? <InstallerApplication nom={d.application} /> : null}
 
         <section className="carte" aria-labelledby="t-mot-de-passe" id="mot-de-passe">
           <div className="carte-tete">

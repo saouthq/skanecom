@@ -7,7 +7,17 @@
    · les_deux : l'acheteur choisit, le SMS proposé d'abord. Par défaut.
    Un compte SMS et un compte e-mail sont deux comptes distincts : on se
    reconnecte comme on s'est inscrit.
+
+   TANT QUE LA PLATEFORME N'ENVOIE PAS DE SMS (aucun fournisseur branché :
+   NEXT_PUBLIC_CODES_SMS=non, posé par production.yml avec la connexion par
+   téléphone coupée chez Supabase), tout code part par e-mail, quel que soit
+   le réglage de la boutique — sinon l'acheteur se voyait proposer d'abord un
+   SMS qui n'arrive jamais. Le réglage est gardé : il reprend son effet le
+   jour où les SMS sont branchés.
    ========================================================================== */
+
+/** La plateforme envoie-t-elle des codes par SMS ? */
+export const SMS_BRANCHES = process.env.NEXT_PUBLIC_CODES_SMS !== "non";
 
 export type Verification = "sms" | "email" | "les_deux";
 export type Canal = "sms" | "email";
@@ -16,6 +26,7 @@ export type Canal = "sms" | "email";
 export type SessionAcheteur = { telephone: string | null; email: string | null };
 
 export function verificationDe(reglages: Record<string, unknown>): Verification {
+  if (!SMS_BRANCHES) return "email";
   const v = reglages["compte.verification"];
   return v === "sms" || v === "email" ? v : "les_deux";
 }

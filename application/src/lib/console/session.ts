@@ -5,11 +5,15 @@ import { createServerClient } from "@supabase/ssr";
 import type { User } from "@supabase/supabase-js";
 import { clientService } from "./service";
 import { EN_TETE_CHEMIN, EN_TETE_GESTE, suiteSure } from "./suite";
+import { EN_TETE_PORTE, PORTES_SEPAREES, adresseConsole, type Porte } from "./portes";
 
 /* ============================================================================
-   LA SESSION — console de la plateforme ET backoffice des boutiques, sur le
-   même domaine (app.skanecom.tn ; docs/cadrage/02-infrastructure.md) : même
-   connexion, deux portes.
+   LA SESSION — console de la plateforme ET backoffice des boutiques : la
+   même application, DEUX ADRESSES et deux portes (lib/console/portes.ts).
+   Par la porte des boutiques, la console ne s'ouvre pour personne ; par
+   celle de la console, un backoffice ne s'ouvre qu'à un administrateur de
+   la plateforme (l'accès support). Tant que les deux adresses n'en font
+   qu'une (porte commune), rien de cela ne joue.
 
    LA CONSOLE (acces, exigeAdmin), dans cet ordre :
    1. une session (connexion par mot de passe, GoTrue) ;
@@ -38,6 +42,19 @@ import { EN_TETE_CHEMIN, EN_TETE_GESTE, suiteSure } from "./suite";
    de double authentification (la base les revérifie) ; échu ou fermé, il
    est renvoyé à la console.
    ========================================================================== */
+
+/** Par quelle porte la requête est entrée (posé par la façade, src/proxy.ts). */
+export async function porte(): Promise<Porte> {
+  if (!PORTES_SEPAREES) return "commune";
+  return (await headers()).get(EN_TETE_PORTE) === "gestion" ? "gestion" : "console";
+}
+
+/** Une page de la console, vue depuis l'une ou l'autre porte : relative par la sienne, entière
+ *  depuis celle des boutiques (où elle n'existe pas). */
+export async function versLaConsole(chemin: string): Promise<string> {
+  if ((await porte()) !== "gestion") return chemin;
+  return `${adresseConsole() ?? ""}${chemin}`;
+}
 
 export async function clientSession() {
   const magasin = await cookies();
@@ -69,6 +86,8 @@ export const acces = parRequete("console.acces", async function acces(): Promise
   const { data } = await sb.auth.getUser();
   const user = data.user;
   if (!user) return { etat: "anonyme" };
+  // Par la porte des boutiques, la console ne s'ouvre pour personne — administrateur compris.
+  if ((await porte()) === "gestion") return { etat: "refuse", user };
 
   const { data: role } = await clientService().rpc("console_administrateur", { p_user_id: user.id });
   if (!role) return { etat: "refuse", user };
@@ -132,8 +151,15 @@ export const accesEquipe = parRequete("console.accesEquipe", async function acce
   const user = data.user;
   if (!user) return { etat: "anonyme" };
 
+  // Par la porte de la console, un backoffice ne s'ouvre qu'à un administrateur de la plateforme
+  // (l'accès support, ou sa propre boutique) : un commerçant y est sans accès, et la page de refus
+  // lui donne son adresse.
+  const par = await porte();
+  if (par === "console" && !(await estAdministrateur(user.id))) return { etat: "aucune", user };
+
   const { data: lignes } = await sb.rpc("mes_acces");
-  const boutiques = (lignes ?? []) as Membre[];
+  // L'accès support se prend depuis la console, et s'exerce par sa porte : jamais par celle des boutiques.
+  const boutiques = ((lignes ?? []) as Membre[]).filter((b) => par !== "gestion" || !b.support_jusqu_a);
   if (boutiques.length === 0) return { etat: "aucune", user };
 
   const { data: niveau } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
@@ -171,7 +197,7 @@ export async function exigeMembre(slug: string): Promise<{ user: User; boutique:
   if (!boutique) {
     // Un administrateur de la plateforme dont l'accès support a pris fin
     // retrouve la page Support de la boutique dans la console.
-    if (await estAdministrateur(a.user.id)) redirect(`/boutiques/${encodeURIComponent(slug)}/support?fin=1`);
+    if (await estAdministrateur(a.user.id)) redirect(await versLaConsole(`/boutiques/${encodeURIComponent(slug)}/support?fin=1`));
     if (a.etat === "aucune") redirect("/refuse");
     notFound();
   }

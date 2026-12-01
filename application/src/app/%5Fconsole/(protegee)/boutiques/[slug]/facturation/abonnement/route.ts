@@ -21,7 +21,9 @@ const TAUX = ["19", "13", "7", "0"];
 export async function POST(req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const retour = `/boutiques/${slug}/facturation`;
-  return ecriture(req, async ({ user, formulaire, ip }) => {
+  return ecriture(req, async ({ user, formulaire, ip, roleAdmin }) => {
+    // Un abonnement engage SkanEcom et son client : le super-administrateur seul (le support aide sans engager).
+    if (roleAdmin !== "super_admin") return versAvecErreur(retour, "Créer, suspendre ou reprendre un abonnement est réservé au super-administrateur.");
     const boutique = await boutiqueDe(slug);
     if (!boutique) return vers("/");
     const config = configSkanFact();

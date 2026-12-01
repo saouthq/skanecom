@@ -93,8 +93,10 @@ env:
   SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.APERCU_SUPABASE_SERVICE_ROLE_KEY }}
   SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
   APERCU_REF: cxvbjwduaisdkvtfjxph
-  # L'administrateur de la plateforme sur l'aperçu : invité par e-mail une fois.
-  APERCU_ADMIN_EMAIL: skanbenamor12@gmail.com
+  # L'administrateur de la plateforme sur l'aperçu : invité par e-mail une fois. Son adresse est un
+  # secret (ADMIN_EMAIL) : le dépôt est public, elle n'a pas à y figurer. Absent, l'administrateur
+  # déjà en place le reste, et personne n'est invité.
+  APERCU_ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
   NEXT_PUBLIC_SUPABASE_URL: https://cxvbjwduaisdkvtfjxph.supabase.co
   NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN4dmJqd2R1YWlzZGt2dGZqeHBoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA3NzA1OTEsImV4cCI6MjEwNjM0NjU5MX0.tpD2NxLa-RZihUeHTnd6R4jdNT6w1uh3PM-rU02gAMA
   WRANGLER: npx -y wrangler@4
@@ -201,6 +203,8 @@ jobs:
           if [ -z "$SOUS" ] || [ "$SOUS" = "null" ]; then echo "::error::Sous-domaine workers.dev introuvable"; exit 1; fi
           echo "SOUS=$SOUS" >> "$GITHUB_ENV"
           echo "NEXT_PUBLIC_CONSOLE_HOTE=skanecom-apercu-console.$SOUS.workers.dev" >> "$GITHUB_ENV"
+          # Le backoffice des boutiques a sa propre adresse (application/src/lib/console/portes.ts).
+          echo "NEXT_PUBLIC_GESTION_HOTE=skanecom-apercu-gestion.$SOUS.workers.dev" >> "$GITHUB_ENV"
           # Le secret du crochet des e-mails (Supabase Auth → /crochets/courriel) :
           # tiré de la clé service_role, il n'a pas à être copié nulle part.
           CROCHET="v1,whsec_$(printf '%s' "skanecom-crochet-courriel:$SUPABASE_SERVICE_ROLE_KEY" | sha256sum | cut -c1-64 | xxd -r -p | base64 -w0)"
@@ -234,6 +238,10 @@ jobs:
           INVITER=0
           if ! jq -e --arg e "$APERCU_ADMIN_EMAIL" '.users | any(.email == $e)' /tmp/utilisateurs.json > /dev/null; then INVITER=1; fi
           if [ "${{ inputs.reinviter }}" = "true" ]; then INVITER=1; fi
+          if [ -z "$APERCU_ADMIN_EMAIL" ]; then
+            INVITER=0
+            echo "::notice::Secret ADMIN_EMAIL absent : l'administrateur n'est ni invité ni réinscrit (celui en place le reste)."
+          fi
           # Les réglages. Le crochet des e-mails attend l'invitation : elle part,
           # elle, par le serveur d'e-mails de Supabase (réservé aux membres de
           # l'organisation — c'est le cas de l'administrateur).
@@ -292,9 +300,11 @@ jobs:
                    hook_send_sms_enabled, hook_send_sms_uri, hook_send_email_enabled, hook_send_email_uri}' | tee -a "$GITHUB_STEP_SUMMARY"
           # Administrateur de la plateforme (la double authentification se règle
           # à sa première connexion à la console).
-          [[ "$APERCU_ADMIN_EMAIL" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$ ]] || { echo "::error::Adresse de l'administrateur illisible"; exit 1; }
-          printf "insert into plateforme.administrateurs (user_id, role)\n  select u.id, 'super_admin' from auth.users u where lower(u.email) = lower('%s')\n  on conflict (user_id) do nothing;\n" "$APERCU_ADMIN_EMAIL" > /tmp/administrateur.sql
-          installe script administrateur.sql /tmp/administrateur.sql
+          if [ -n "$APERCU_ADMIN_EMAIL" ]; then
+            [[ "$APERCU_ADMIN_EMAIL" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$ ]] || { echo "::error::Adresse de l'administrateur illisible"; exit 1; }
+            printf "insert into plateforme.administrateurs (user_id, role)\n  select u.id, 'super_admin' from auth.users u where lower(u.email) = lower('%s')\n  on conflict (user_id) do nothing;\n" "$APERCU_ADMIN_EMAIL" > /tmp/administrateur.sql
+            installe script administrateur.sql /tmp/administrateur.sql
+          fi
 
       - name: Le bucket des photos (R2), public par son adresse r2.dev
         if: env.PRET == '1'
@@ -413,7 +423,7 @@ jobs:
             unset SECRET_PARTENAIRE
             echo "Empreinte (SHA-256) du secret de SkanEcom chez SkanFact : $empreinte" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
-          echo "Adresse de retour de SkanEcom chez SkanFact : https://$NEXT_PUBLIC_CONSOLE_HOTE/skanfact/retour" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Adresse de retour de SkanEcom chez SkanFact : https://$NEXT_PUBLIC_GESTION_HOTE/skanfact/retour" | tee -a "$GITHUB_STEP_SUMMARY"
           bun run deploy:response-store
           # À la main (workflow_dispatch, « deux_temps ») : le déploiement en deux
           # temps de la production, essayé ici sur les adresses de l'aperçu.
@@ -430,10 +440,10 @@ jobs:
                 -H "authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" -H "content-type: application/json" --data-binary @- > /dev/null \
             || echo "::notice::Mise en ligne non notée : l'application la notera à son prochain passage."
 
-      - name: Déployer les routeurs (une adresse par boutique, une pour la console)
+      - name: Déployer les routeurs (une adresse par boutique, une pour la console, une pour le backoffice)
         if: env.PRET == '1'
         run: |
-          for nom in maymar selma quincaillerie beaute maison studio dewalt console; do
+          for nom in maymar selma quincaillerie beaute maison studio dewalt console gestion; do
             d=$(mktemp -d)
             cp outils/apercu/routeur.js "$d/routeur.js"
             cat > "$d/wrangler.jsonc" <<JSON
@@ -463,12 +473,13 @@ jobs:
             echo "| Dar Alia | https://skanecom-apercu-maison.$SOUS.workers.dev |"
             echo "| Atelier Ocre (site vitrine) | https://skanecom-apercu-studio.$SOUS.workers.dev |"
             echo "| DEWALT Tunisie (démonstration pour la marque) | https://skanecom-apercu-dewalt.$SOUS.workers.dev |"
-            echo "| Console et backoffices | https://skanecom-apercu-console.$SOUS.workers.dev |"
+            echo "| Backoffice des boutiques (les commerçants) | https://skanecom-apercu-gestion.$SOUS.workers.dev |"
+            echo "| Console de la plateforme (l'équipe SkanEcom) | https://skanecom-apercu-console.$SOUS.workers.dev |"
           } >> "$GITHUB_STEP_SUMMARY"
           # Une adresse workers.dev toute neuve met quelques secondes à répondre :
           # chaque page a une minute pour le faire.
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          for cible in maymar/ selma/ quincaillerie/ beaute/ maison/ studio/ dewalt/ console/connexion; do
+          for cible in maymar/ selma/ quincaillerie/ beaute/ maison/ studio/ dewalt/ console/connexion gestion/connexion; do
             url="https://skanecom-apercu-${cible%%/*}.$SOUS.workers.dev/${cible#*/}"
             code=000
             for _ in $(seq 1 12); do

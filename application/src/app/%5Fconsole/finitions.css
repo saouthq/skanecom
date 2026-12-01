@@ -117,6 +117,44 @@
   @keyframes ps-pousse { from { transform: scaleY(0); } }
 }
 
+/* La porte de la console : une autre lumière (froide), et son nom dit. */
+.porte-etiquette {
+  font-style: normal; padding: .125rem .5rem; border-radius: 999px; font-size: .6875rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase;
+  background: rgb(255 255 255 / .12); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .22);
+}
+.porte-etiquette-claire { justify-self: center; background: var(--ui-doux); color: var(--ui-texte-2); box-shadow: inset 0 0 0 1px var(--ui-bord); }
+.porte-console .porte-cote { background: radial-gradient(60rem 30rem at 50% -10%, rgb(14 165 233 / .10), transparent 70%), var(--ui-fond); }
+.porte-actions { display: grid; gap: 1rem; }
+@media (min-width: 1000px) {
+  .porte-console .porte-cote { background: var(--ui-panneau); }
+  .porte-console .porte-etiquette-claire { justify-self: start; }
+  .porte-console .porte-marque {
+    background:
+      radial-gradient(38rem 28rem at 12% 8%, rgb(14 165 233 / .42), transparent 62%),
+      radial-gradient(34rem 30rem at 92% 36%, rgb(20 184 166 / .28), transparent 60%),
+      radial-gradient(40rem 26rem at 40% 110%, rgb(59 130 246 / .22), transparent 60%),
+      #070C11;
+  }
+  .porte-console .porte-marque::after {
+    background: radial-gradient(30rem 22rem at 30% 30%, rgb(2 132 199 / .38), transparent 60%),
+                radial-gradient(26rem 20rem at 70% 70%, rgb(13 148 136 / .26), transparent 60%);
+  }
+  .ps-boutiques { inset-block-start: 0; inset-inline-start: 0; inline-size: 21rem; gap: .875rem; animation-delay: .15s, 1s; }
+  .ps-boutiques > .ps-ligne b { font-weight: 500; color: rgb(255 255 255 / .62); }
+  .ps-boutique { display: grid; grid-template-columns: auto minmax(0, 1fr) 4.5rem; align-items: center; gap: .75rem; }
+  .ps-boutique > span:nth-child(2) { display: grid; gap: .0625rem; font-size: .875rem; }
+  .ps-boutique b { font-weight: 600; }
+  .ps-initiale {
+    display: grid; place-items: center; inline-size: 2rem; block-size: 2rem; border-radius: 10px; font-style: normal; font-size: .8125rem; font-weight: 650;
+    background: rgb(255 255 255 / .12); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .18);
+  }
+  .ps-barres-fines { block-size: 1.75rem; gap: 3px; }
+  .porte-console .ps-barres i { background: linear-gradient(180deg, #7DD3FC, rgb(125 211 252 / .3)); }
+  .porte-console .ps-barres i:last-child { background: linear-gradient(180deg, #5EEAD4, rgb(94 234 212 / .4)); }
+  .ps-veille { inset-block-end: 1.5rem; inset-inline-end: 0; display: flex; align-items: center; gap: .75rem; animation-delay: .45s, 1.8s; }
+  .ps-veille > span { display: grid; gap: .0625rem; font-size: .875rem; }
+}
+
 /* Le mot de passe, avec son œil. */
 .champ-mdp { position: relative; display: block; }
 .console .champ .champ-mdp input { padding-inline-end: 2.75rem; }

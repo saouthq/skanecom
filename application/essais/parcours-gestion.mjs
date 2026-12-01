@@ -56,7 +56,8 @@ async function onglet(p, nom) {
   const o = p.getByRole("tab", { name: new RegExp(`^${nom}`) });
   if ((await o.count()) && (await o.getAttribute("aria-selected")) !== "true") await o.click();
 }
-const C = t.adresse("console.localhost");
+// Le backoffice a sa propre adresse (src/lib/console/portes.ts) : les commerçants n'entrent pas par la console.
+const C = t.adresse("gestion.localhost");
 const MDP = "equipe-locale-skanecom";
 const FICHIERS = process.env.NEXT_PUBLIC_FICHIERS_URL ?? `${process.env.RELAIS ?? "http://127.0.0.1:54321"}/fichiers`;
 const annee = new Date().getFullYear();
@@ -1663,6 +1664,61 @@ if (section("3")) {
     const appel = await page.locator(".bo-ligne", { hasText: num(9) }).locator(".bo-appel").getAttribute("href");
     verifie(appel === "tel:+21622487190", `le bouton d'appel compose le numéro (${appel})`);
     await capture(page, "gestion-telephone-liste");
+  });
+
+  await etape("le backoffice s'installe sur le téléphone : manifeste au nom de la boutique, icônes, écran hors connexion", async () => {
+    const lien = await page.locator('link[rel="manifest"]').first().getAttribute("href");
+    verifie(lien === "/gestion/application.webmanifest?b=maymar" && (await page.locator('head link[rel="manifest"]').count()) === 1,
+      `la page déclare son manifeste, dans son en-tête (${lien})`);
+    const m = await page.evaluate(async (u) => (await fetch(u, { credentials: "include" })).json(), lien);
+    verifie(m.name === "Maymar — gestion" && m.short_name === "Maymar" && m.display === "standalone" && m.start_url === "/gestion/maymar/entree" && m.scope === "/",
+      `le manifeste porte le nom de la boutique et ouvre son backoffice (${m.name}, ${m.start_url})`);
+    verifie(["192x192", "512x512"].every((x) => m.icons.some((i) => i.sizes === x && i.purpose === "any" && i.type === "image/png")) && m.icons.some((i) => i.purpose === "maskable"),
+      "il déclare les icônes qu'Android exige (192 et 512 px) et celle à bords rognés");
+    const anonyme = await page.evaluate(async (u) => (await fetch(u, { credentials: "omit" })).json(), lien);
+    verifie(anonyme.name === "Backoffice SkanEcom" && anonyme.start_url === "/gestion", `sans session, le manifeste ne dit pas le nom de la boutique (${anonyme.name})`);
+    const icones = await page.evaluate(async () => {
+      const r = {};
+      for (const t of ["192", "512", "masque", "apple"]) {
+        const b = await (await fetch(`/gestion/icone.png?t=${t}`)).blob();
+        const i = await createImageBitmap(b);
+        r[t] = `${b.type} ${i.width}x${i.height}`;
+      }
+      return r;
+    });
+    verifie(icones["192"] === "image/png 192x192" && icones["512"] === "image/png 512x512" && icones.masque === "image/png 512x512" && icones.apple === "image/png 180x180",
+      `les icônes ont la taille qu'elles déclarent (${Object.values(icones).join(", ")})`);
+    const sw = await page.evaluate(async () => {
+      const r = await navigator.serviceWorker.ready;
+      return { portee: new URL(r.scope).pathname, garde: Boolean(await caches.match("/gestion/hors-ligne.html")), tout: (await caches.keys()).length };
+    });
+    verifie(sw.portee === "/gestion/" && sw.garde && sw.tout === 1, `le service worker tient /gestion/ et ne garde que l'écran hors connexion (${sw.tout} cache)`);
+    // Une page demandée sans réseau : l'écran « Pas de connexion », pas une page d'erreur du navigateur.
+    // Dans un navigateur à part : couper le réseau d'une page (setOffline) ne coupe pas celui de son
+    // service worker, qui irait chercher la page quand même. On coupe donc SA demande à lui — ce que
+    // Playwright ne sait faire que pour un service worker né avec ce réglage.
+    process.env.PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS = "1";
+    const coupe = await navigateur.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "fr-FR" });
+    try {
+      const q = await coupe.newPage();
+      // La page de connexion l'installe déjà : l'écran hors connexion vaut avant même d'être entré.
+      await q.goto(`${C}/connexion`, { waitUntil: "networkidle" });
+      await q.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration("/gestion/"))?.active), null, { timeout: 15000 });
+      await coupe.route("**/gestion/maymar/produits", (r) => r.abort("internetdisconnected"));
+      await q.goto(`${C}/gestion/maymar/produits`, { waitUntil: "domcontentloaded" }).catch(() => {});
+      verifie((await q.locator("h1").innerText().catch(() => "")) === "Pas de connexion" && (await q.getByRole("button", { name: "Réessayer" }).count()) === 1,
+        "sans réseau, une page demandée montre « Pas de connexion » et de quoi réessayer");
+      await capture(q, "gestion-telephone-application-hors-ligne");
+    } finally {
+      delete process.env.PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS;
+      await coupe.close();
+    }
+    await page.goto(`${C}/gestion/maymar/compte`, { waitUntil: "networkidle" });
+    const carte = page.locator("#application");
+    verifie((await carte.innerText()).includes("Sur votre téléphone") && (await carte.innerText()).includes("Maymar"), "« Mon compte » propose d'installer le backoffice sur le téléphone");
+    await carte.scrollIntoViewIfNeeded();
+    await capture(page, "gestion-telephone-application");
+    await entre(page, "maymar");
   });
 
   await etape("« à rappeler », depuis la fiche", async () => {

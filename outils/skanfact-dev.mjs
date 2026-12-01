@@ -71,7 +71,7 @@ export const COMMERCANTS = {
 };
 const PARTENAIRE = {
   code: "skanecom", nom: "SkanEcom",
-  retours: (process.env.SKANFACT_PARTENAIRE_RETOURS ?? "http://console.localhost:4200/skanfact/retour").split(",").map((x) => x.trim()),
+  retours: (process.env.SKANFACT_PARTENAIRE_RETOURS ?? "http://gestion.localhost:4200/skanfact/retour").split(",").map((x) => x.trim()),
   empreinteSecret: process.env.SKANFACT_PARTENAIRE_EMPREINTE ?? "",
   gestes: [["ventes.boutique.facturer", "Facturer les commandes de la boutique"], ["ventes.pieces.voir", "Voir les pièces de vente"]],
 };

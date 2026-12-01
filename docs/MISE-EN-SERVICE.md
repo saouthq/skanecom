@@ -16,7 +16,7 @@ le catalogue et les photos étant prêts.
 | Les e-mails : `COURRIELS_ENVOI` = `resend:<clé>:<adresse>` ou `brevo:<clé>:<adresse>` | secret du Worker, domaine vérifié chez le fournisseur | invitations, suivi des commandes, codes par e-mail |
 | L'anti-robots : `TURNSTILE_CLE_SITE` et `TURNSTILE_SECRET` (Cloudflare → Turnstile, un widget « Managed ») | secrets du Worker ; le domaine de la boutique ajouté au widget | le formulaire de contact et les codes par SMS ; sans elles, rien ne change |
 | **Cloudflare Workers Paid** (5 $/mois : Workers & Pages → Plans) | compte Cloudflare | l'offre gratuite limite chaque requête à 50 appels sortants et 10 ms de calcul : au-delà, l'écran casse (« Too many subrequests », vu sur l'aperçu le 08/11). Les écrans en font 10 à 27 aujourd'hui, la CI refuse au-delà de 40 — la marge ne suffit pas pour du vrai trafic. La surveillance de chaque heure, elle, vérifie toutes les vitrines en un passage (une requête par vitrine, plus fournisseurs et files) : sur l'offre gratuite, elle casserait vers une trentaine de boutiques ; payante, elle tient ses 200 |
-| Les journaux du Worker `skanecom-application` allumés (Settings → Observability : logs, traces, issues) | tableau de bord Cloudflare, à revérifier après chaque déploiement | lire une erreur de production : la configuration `cf` ne sait pas les déclarer |
+| Les journaux du Worker allumés (`skanecom-prod` en production, `skanecom-application` sur l'aperçu) (Settings → Observability : logs, traces, issues) | tableau de bord Cloudflare, à revérifier après chaque déploiement | lire une erreur de production : la configuration `cf` ne sait pas les déclarer |
 
 Le reste du déploiement : `docs/DEPLOIEMENT.md` (premier `vinext-cloudflare deploy`, puis le
 déploiement en deux temps).
@@ -36,13 +36,18 @@ déploiement en deux temps).
    (`VAL55-NOIR.jpg`, `VAL55-NOIR-2.jpg`…) ; elles se rangent seules.
 4. **Équipe → inviter le propriétaire** (le rôle Propriétaire est coché d'office tant que la
    boutique n'en a pas) ; envoyer le lien par WhatsApp. Il sert une fois, 24 heures.
-5. **Le propriétaire**, sur son téléphone : le lien → son mot de passe → la double
-   authentification → le backoffice. Le bandeau « en préparation » mène à **Réglages**, qui
+5. **Le propriétaire**, sur son téléphone : le lien (il mène à `app.skanecom.com`, l'adresse des
+   commerçants — pas à la console) → son mot de passe → la double authentification → le
+   backoffice. Dans « Mon compte » → « Sur votre téléphone », il l'installe sur son écran d'accueil. Le bandeau « en préparation » mène à **Réglages**, qui
    liste ce qui manque avant d'ouvrir : informations légales, un numéro (WhatsApp ou
    téléphone), la livraison.
 6. **Console → Ouvrir la boutique.** La vitrine est servie aussitôt.
-7. **Une vraie commande** depuis un téléphone (code SMS, adresse, paiement à la livraison) :
-   elle arrive dans le backoffice, « À confirmer ».
+   **Puis relancer le workflow « Production »** : l'annuaire des domaines, qui garde la vitrine
+   joignable pendant une panne de la base, est figé à chaque mise en ligne — une boutique créée
+   après la dernière n'y est pas encore (elle marche, mais par la base seulement).
+7. **Une vraie commande** depuis un téléphone (code reçu **par e-mail** — tant qu'aucun fournisseur
+   de SMS n'est branché, tous les codes partent par e-mail, quel que soit le réglage —, adresse,
+   paiement à la livraison) : elle arrive dans le backoffice, « À confirmer ».
 
 8. **Le référencement** (`docs/REFERENCEMENT.md`), avec le compte Google du client : Search
    Console (le code se colle dans Réglages → Référencement), le plan du site, Merchant Center

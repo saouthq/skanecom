@@ -1,3 +1,4 @@
+import { adresseGestion } from "@/lib/console/portes";
 import { cadre as chargeCadre } from "@/lib/boutique";
 import { clientService } from "@/lib/console/service";
 import { t } from "@/lib/i18n";
@@ -171,7 +172,7 @@ export async function tourCourriels(boutiqueId?: string | null): Promise<{ parti
   const { data, error } = await service.rpc("courriels_commandes_file", { p_boutique_id: boutiqueId ?? null, p_limite: 10 });
   if (error || !Array.isArray(data)) return { partis: 0, essayes: 0, raison: null, erreur: error ? `La file ne se lit pas : ${error.message}` : null };
   let derniere: string | null = null;
-  const console = adresseHote(process.env.NEXT_PUBLIC_CONSOLE_HOTE);
+  const console = adresseGestion();
   const marques = new Map<string, { marque: Marque; site: string | null; avis: boolean }>();
   let partis = 0;
   for (const e of data as CourrielDu[]) {

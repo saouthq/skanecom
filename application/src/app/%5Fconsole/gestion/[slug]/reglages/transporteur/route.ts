@@ -55,7 +55,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const { error } = await clientService().rpc("transporteur_brancher", {
     p_boutique_id: b, p_user: u.user?.id ?? null, p_transporteur: code, p_cle_chiffree: chiffre, p_cle_fin: fin, p_mode: mode,
   });
-  if (error) return dire(error.code === "42501" ? "Seuls le propriétaire et les administrateurs branchent un transporteur." : error.message);
+  if (error) {
+    return dire(error.code === "42501" ? "Seuls le propriétaire et les administrateurs branchent un transporteur."
+      : error.hint === "simulation" ? "La simulation est réservée aux boutiques de démonstration : elle écrirait un faux numéro de suivi à vos clients."
+      : error.message);
+  }
   return dire(t.relie
     ? `${t.nom} branché : sur une commande à préparer, « Créer le colis » relève le numéro de suivi.`
     : `${t.nom} est noté, mais pas encore relié à SkanEcom (il nous faut leur documentation d'API) : le suivi reste à écrire à la main d'ici là.`, true);

@@ -58,13 +58,19 @@ env:
   NEXT_PUBLIC_SUPABASE_URL: https://tkblriupcblifhixypdc.supabase.co
   # Publique par nature : elle part dans le navigateur.
   NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRrYmxyaXVwY2JsaWZoaXh5cGRjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMjQyNDUsImV4cCI6MjExMTcwMDI0NX0.OWmuiE_PN1M6Sxr818GKATFnYXKkh06I4exoBFx4RpQ
-  # Le domaine de la plateforme : la console (app.) et les photos (fichiers.).
+  # Le domaine de la plateforme : deux portes (application/src/lib/console/portes.ts) — la console de
+  # l'équipe SkanEcom (console.) et le backoffice des boutiques (app.) — et les photos (fichiers.).
   DOMAINE: skanecom.com
-  NEXT_PUBLIC_CONSOLE_HOTE: app.skanecom.com
+  NEXT_PUBLIC_CONSOLE_HOTE: console.skanecom.com
+  NEXT_PUBLIC_GESTION_HOTE: app.skanecom.com
   NEXT_PUBLIC_FICHIERS_URL: https://fichiers.skanecom.com
+  # Aucun fournisseur de SMS n'est branché (la connexion par téléphone est coupée plus bas) : tous les
+  # codes des acheteurs partent par e-mail (application/src/lib/connexion.ts). À retirer avec le SMS.
+  NEXT_PUBLIC_CODES_SMS: "non"
   SKANECOM_WORKER: skanecom-prod
   SKANECOM_BUCKET_FICHIERS: skanecom-prod-fichiers
-  ADMIN_EMAIL: skanbenamor12@gmail.com
+  # L'adresse de l'administrateur : un secret (le dépôt est public).
+  ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
   DOMAINES: ${{ inputs.domaines }}
   WRANGLER: npx -y wrangler@4.169.1
   CI: "true"
@@ -84,7 +90,7 @@ jobs:
           if [ "$CONFIRMATION" != "PRODUCTION" ]; then echo "::error::Confirmation absente : tapez PRODUCTION."; exit 1; fi
           if ! [[ "$DOMAINES" =~ ^[a-z0-9.\ -]*$ ]]; then echo "::error::Domaines illisibles (des noms d'hôte séparés par des espaces)."; exit 1; fi
           manque=""
-          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID SUPABASE_SERVICE_ROLE_KEY SUPABASE_ACCESS_TOKEN COURRIELS_ENVOI_PROD; do
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID SUPABASE_SERVICE_ROLE_KEY SUPABASE_ACCESS_TOKEN COURRIELS_ENVOI_PROD ADMIN_EMAIL; do
             [ -n "${!v}" ] || manque="$manque $v"
           done
           if [ -n "$manque" ]; then echo "::error::Il manque :$manque (docs/PRODUCTION.md)."; exit 1; fi
@@ -104,6 +110,25 @@ jobs:
             echo "CI « $w » sur ${GITHUB_SHA::7} : $etat"
             if [ "$etat" != "success" ]; then echo "::error::CI « $w » non verte sur ce commit ($etat) : rien n'est mis en ligne."; exit 1; fi
           done
+          # Les PARCOURS (souris, clavier, téléphone : commande, backoffice, console) ne tournent qu'avec
+          # [complet] : « Vitrine » peut être verte sans eux. On exige qu'ils aient tous réussi sur ce
+          # code — ce commit, ou un commit plus ancien depuis lequel ni l'application, ni la base, ni
+          # les outils n'ont changé.
+          essaye=""
+          for ligne in $(jq -r '[.workflow_runs[] | select(.name == "Vitrine" and .conclusion == "success")] | sort_by(.created_at) | reverse | .[:15] | .[] | "\(.id):\(.head_sha)"' /tmp/branche.json); do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/${ligne%%:*}/jobs?per_page=100" > /tmp/jobs.json
+            if jq -e '[.jobs[] | select(.name | startswith("Parcours"))] | length > 0 and all(.conclusion == "success")' /tmp/jobs.json > /dev/null; then
+              essaye="${ligne##*:}"; break
+            fi
+          done
+          if [ -z "$essaye" ]; then echo "::error::Aucun passage récent des parcours complets : poussez un commit marqué [complet], attendez qu'il soit vert, puis relancez."; exit 1; fi
+          if [ "$essaye" != "$GITHUB_SHA" ]; then
+            git fetch -q --depth=200 origin "$GITHUB_REF_NAME"
+            if ! git diff --quiet "$essaye" "$GITHUB_SHA" -- application supabase outils; then
+              echo "::error::Le code a changé depuis les derniers parcours complets (${essaye::7}) : poussez un commit marqué [complet], attendez qu'il soit vert, puis relancez."; exit 1
+            fi
+          fi
+          echo "Parcours complets : réussis sur ${essaye::7}, code inchangé depuis."
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -205,7 +230,7 @@ jobs:
                 -H "authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" -H "content-type: application/json" --data-binary @- > /dev/null \
             || echo "::notice::Mise en ligne non notée : l'application la notera à son prochain passage."
 
-      - name: Les domaines (la console, puis chaque boutique dont la zone est chez Cloudflare)
+      - name: Les domaines (la console, le backoffice, puis chaque boutique dont la zone est chez Cloudflare)
         run: |
           brancher() {  # $1 : le nom d'hôte
             local zone_nom="$1" zone=""
@@ -222,6 +247,7 @@ jobs:
             else echo "::error::$1 : HTTP $code $(jq -r '.errors[0].message // "?"' /tmp/dom.json)"; return 1; fi
           }
           brancher "$NEXT_PUBLIC_CONSOLE_HOTE"
+          brancher "$NEXT_PUBLIC_GESTION_HOTE"
           for d in $DOMAINES; do brancher "$d"; done
 
       - name: L'authentification (crochet des e-mails, codes courts, mots de passe divulgués refusés)
@@ -234,8 +260,13 @@ jobs:
               -H "authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "content-type: application/json" --data-binary @"$1")
             [ "$code" = "200" ] || { echo "::error::Réglages de l'authentification : HTTP $code $(jq -r '.message // .msg // "?"' /tmp/auth.json 2>/dev/null)"; return 1; }
           }
-          URLS="https://$NEXT_PUBLIC_CONSOLE_HOTE/**"
-          for d in $DOMAINES; do URLS="$URLS,https://$d/**"; done
+          URLS="https://$NEXT_PUBLIC_CONSOLE_HOTE/**,https://$NEXT_PUBLIC_GESTION_HOTE/**"
+          # Les domaines des boutiques : ceux de la base (toutes les boutiques déjà créées), plus ceux
+          # saisis au lancement. Une boutique oubliée dans le champ ne perd pas ses liens de connexion.
+          jq -n '{query: "select coalesce(string_agg(hote, $$ $$ order by hote), $$$$) as hotes from plateforme.domaines"}' > /tmp/q.json
+          CONNUS=$(curl -fsS -X POST "https://api.supabase.com/v1/projects/$PROD_REF/database/query" -H "authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H "content-type: application/json" --data-binary @/tmp/q.json | jq -r '.[0].hotes // ""')
+          for d in $(printf '%s\n' $DOMAINES $CONNUS | grep -E '^[a-z0-9.-]+$' | sort -u); do URLS="$URLS,https://$d/**"; done
           jq -n --arg site "https://$NEXT_PUBLIC_CONSOLE_HOTE" --arg urls "$URLS" --arg console "$NEXT_PUBLIC_CONSOLE_HOTE" \
                 --arg crochet "$COURRIELS_CROCHET_SECRET" --rawfile invitation supabase/production/invitation.html '{
             site_url: $site,
@@ -253,6 +284,17 @@ jobs:
             mailer_templates_invite_content: $invitation
           }' > /tmp/reglages.json
           reglage /tmp/reglages.json
+          # Les codes des acheteurs partent par e-mail : la limite de Supabase (quelques e-mails par heure
+          # pour tout le projet tant qu'elle n'est pas réglée) bloquerait le troisième client de l'heure.
+          # Elle se règle à part : si Supabase la refuse, on le sait ici, et rien d'autre n'est perdu.
+          jq -n '{rate_limit_email_sent: 300, rate_limit_otp: 360, rate_limit_verify: 360}' > /tmp/limites.json
+          reglage /tmp/limites.json || echo "::warning::Les limites d'envoi n'ont pas été acceptées telles quelles."
+          LIMITE=$(curl -fsS "https://api.supabase.com/v1/projects/$PROD_REF/config/auth" -H "authorization: Bearer $SUPABASE_ACCESS_TOKEN" | jq -r '.rate_limit_email_sent // 0')
+          echo "E-mails d'authentification permis par heure : $LIMITE" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$LIMITE" -lt 100 ]; then
+            echo "::error::Supabase n'envoie que $LIMITE e-mail(s) d'authentification par heure : les acheteurs ne recevront pas leur code. À régler : Supabase → skanecom-prod → Authentication → Rate Limits → « Rate limit for sending emails »."
+            exit 1
+          fi
           sleep 20
           code=$(curl -sS -o /tmp/u.json -w '%{http_code}' "$NEXT_PUBLIC_SUPABASE_URL/auth/v1/admin/users?per_page=1000" \
             -H "authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" -H "apikey: $SUPABASE_SERVICE_ROLE_KEY")
@@ -272,7 +314,7 @@ jobs:
 
       - name: Vérifier en ligne
         run: |
-          for url in "https://$NEXT_PUBLIC_CONSOLE_HOTE/connexion" $(for d in $DOMAINES; do echo "https://$d/"; done); do
+          for url in "https://$NEXT_PUBLIC_CONSOLE_HOTE/connexion" "https://$NEXT_PUBLIC_GESTION_HOTE/connexion" $(for d in $DOMAINES; do echo "https://$d/"; done); do
             code=000
             for _ in $(seq 1 12); do
               code=$(curl -s -o /dev/null -w '%{http_code}' "$url" || true)
@@ -281,5 +323,10 @@ jobs:
             done
             echo "$url : HTTP $code" | tee -a "$GITHUB_STEP_SUMMARY"
           done
-          code=$(curl -s -o /dev/null -w '%{http_code}' "https://$NEXT_PUBLIC_CONSOLE_HOTE/connexion")
-          [ "$code" = "200" ] || { echo "::error::La console ne répond pas ($code)."; exit 1; }
+          for hote in "$NEXT_PUBLIC_CONSOLE_HOTE" "$NEXT_PUBLIC_GESTION_HOTE"; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "https://$hote/connexion")
+            [ "$code" = "200" ] || { echo "::error::$hote ne répond pas ($code)."; exit 1; }
+          done
+          # Les deux portes : aucune page de la console à l'adresse des boutiques.
+          code=$(curl -s -o /dev/null -w '%{http_code}' "https://$NEXT_PUBLIC_GESTION_HOTE/etat")
+          [ "$code" = "404" ] || { echo "::error::La console répond à l'adresse des boutiques (/etat : $code)."; exit 1; }

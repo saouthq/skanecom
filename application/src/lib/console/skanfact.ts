@@ -1,3 +1,4 @@
+import { HOTE_GESTION } from "./portes";
 import { clientService } from "./service";
 
 /* ============================================================================
@@ -37,9 +38,10 @@ export function secretPartenaire(): string | null {
 /** Le cookie qui garde l'état de « Connecter SkanFact » dans le navigateur du commerçant (dix minutes). */
 export const COOKIE_ETAT_SKANFACT = "skanecom_skanfact_etat";
 
-/** L'adresse exacte (sans paramètres) où SkanFact renvoie le commerçant : la console, /skanfact/retour. */
+/** L'adresse exacte (sans paramètres) où SkanFact renvoie le commerçant : /skanfact/retour, à l'adresse
+ *  de son backoffice (lib/console/portes.ts) — c'est là qu'il a sa session et qu'il a cliqué « Connecter ». */
 export function adresseRetourSkanFact(): string | null {
-  const hote = (process.env.NEXT_PUBLIC_CONSOLE_HOTE ?? "").trim().toLowerCase();
+  const hote = HOTE_GESTION;
   if (!/^[a-z0-9.-]+$/.test(hote)) return null;
   const local = hote === "localhost" || hote.endsWith(".localhost");
   return local ? `http://${hote}:${process.env.PORT || "4200"}/skanfact/retour` : `https://${hote}/skanfact/retour`;

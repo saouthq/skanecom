@@ -1,6 +1,7 @@
 import { parRequete } from "@/lib/par-requete";
 import type { Metadata } from "next";
-import { accesEquipe, clientSession, exigeMembre } from "@/lib/console/session";
+import { accesEquipe, clientSession, exigeMembre, porte } from "@/lib/console/session";
+import { ApplicationBackoffice } from "@/components/console/ApplicationBackoffice";
 import { Coquille, type LienCoquille } from "@/components/console/Coquille";
 import { CompteurCommandes } from "@/components/console/Veille";
 import { LIBELLES_ROLE, PEUT_CONFIRMER } from "@/lib/gestion/libelles";
@@ -257,7 +258,11 @@ export default async function BackofficeBoutique({
       : []),
   ];
 
+  // L'application du backoffice (écran d'accueil du téléphone) : depuis son adresse, pas depuis la console.
+  const application = (await porte()) !== "console";
   return (
+    <>
+    {application ? <ApplicationBackoffice slug={slug} /> : null}
     <Coquille
       accueil={`/gestion/${slug}`}
       titre={boutique.nom}
@@ -300,5 +305,6 @@ export default async function BackofficeBoutique({
       <GardeModifications />
       {children}
     </Coquille>
+    </>
   );
 }

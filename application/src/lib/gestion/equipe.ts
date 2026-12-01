@@ -1,3 +1,4 @@
+import { adresseGestion } from "@/lib/console/portes";
 import { cookies } from "next/headers";
 import { COOKIE_LIEN, DUREE_COOKIE_LIEN, lienBienvenue, type LienRemis, type MembreEquipe, type TypeLien } from "@/lib/console/equipe";
 
@@ -20,7 +21,8 @@ export function cheminEquipeBoutique(slug: string): string {
 export async function deposerLien(req: Request, slug: string, contexte: {
   boutique: string; userId: string; email: string; jeton: string; type: TypeLien;
 }): Promise<void> {
-  const origine = req.headers.get("origin")!; // même origine vérifiée par la route : la console
+  // La porte des boutiques (lib/console/portes.ts) — à défaut, l'origine vérifiée par la route.
+  const origine = adresseGestion() ?? req.headers.get("origin")!;
   const remis: LienRemis = {
     email: contexte.email,
     lien: lienBienvenue(origine, contexte.jeton, contexte.type, contexte.email),

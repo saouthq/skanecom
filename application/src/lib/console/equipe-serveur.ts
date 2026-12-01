@@ -1,3 +1,4 @@
+import { adresseGestion } from "./portes";
 import { cookies } from "next/headers";
 import { parRequete } from "@/lib/par-requete";
 import { clientService } from "./service";
@@ -49,7 +50,8 @@ export async function remettreLien(req: Request, contexte: {
     p_acteur: contexte.acteur, p_boutique_id: contexte.boutique.id, p_user_id: contexte.userId,
   });
   if (error) return error.message;
-  const origine = req.headers.get("origin")!; // vérifiée par ecriture() : c'est la console
+  // Le membre d'une boutique entre par la porte des boutiques, même invité depuis la console.
+  const origine = adresseGestion() ?? req.headers.get("origin")!;
   const remis: LienRemis = {
     email: contexte.email,
     lien: lienBienvenue(origine, contexte.jeton, contexte.type, contexte.email),
