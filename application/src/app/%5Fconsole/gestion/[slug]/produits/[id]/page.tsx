@@ -14,6 +14,7 @@ import { urlFichier, AXES_SANS_ALLURE } from "@/lib/photos";
 import { formateMontant } from "@/lib/prix";
 import { paliersDe } from "@/lib/paliers";
 import { quand } from "@/lib/gestion/libelles";
+import { etatAchats, libelleTaux, tauxMarge } from "@/lib/gestion/achats";
 import { adresseVitrine } from "@/lib/console/libelles";
 import { cadreDeGestion } from "@/lib/gestion/pages";
 import {
@@ -83,6 +84,22 @@ export default async function FicheProduitBackoffice({
   if (!data) notFound();
   const f = data as FicheProduit;
   const lignesTechniques = ((technique as FicheTechnique | null)?.attributs ?? []);
+  // Le prix d'achat de chaque déclinaison (réglage achats.suivi ; propriétaire et administrateur).
+  const achats = await etatAchats(sb, boutique.boutique_id);
+  const { data: lusCouts } = achats.lisible
+    ? await sb.rpc("gestion_couts_produit", { p_boutique_id: boutique.boutique_id, p_produit_id: f.id })
+    : { data: null };
+  const couts = (lusCouts ?? {}) as Record<string, number | null>;
+  // Le code-barres de chaque déclinaison (scanné en réception, en inventaire, en préparation).
+  const { data: lusCodes } = await sb.from("variantes").select("id, code_barres").eq("boutique_id", boutique.boutique_id).eq("produit_id", f.id);
+  const codeDe = new Map(((lusCodes ?? []) as { id: string; code_barres: string | null }[]).map((x) => [x.id, x.code_barres ?? ""]));
+  // L'historique des prix (migration 125100) : « il était à combien le mois dernier ? ».
+  const { data: hp } = f.variantes.length
+    ? await sb.from("prix_historique").select("variante_id, prix_avant, prix_apres, barre_avant, barre_apres, motif, created_at")
+        .eq("boutique_id", boutique.boutique_id).in("variante_id", f.variantes.map((v) => v.id))
+        .order("created_at", { ascending: false }).limit(30)
+    : { data: null };
+  const historiquePrix = (hp ?? []) as { variante_id: string; prix_avant: number | null; prix_apres: number; barre_avant: number | null; barre_apres: number | null; motif: string | null; created_at: string }[];
 
   const modifie = PEUT_MODIFIER.includes(boutique.role);
   const stocke = PEUT_STOCKER.includes(boutique.role);
@@ -196,7 +213,16 @@ export default async function FicheProduitBackoffice({
             {" · "}créé {quand(f.cree_le, maintenant)}
           </>
         }
-        actions={surVitrine ? (
+        actions={<>
+        {modifie ? (
+          <form action={action} method="post" className="fp-dupliquer">
+            <input type="hidden" name="action" value="dupliquer" />
+            <button type="submit" className="btn btn-second" title="Un produit voisin : la copie reprend tout sauf le stock, les photos et le prix barré">
+              <Icone nom="copier" taille={14} /> Dupliquer
+            </button>
+          </form>
+        ) : null}
+        {surVitrine ? (
           <a className="btn btn-second" href={surVitrine} target="_blank" rel="noopener">
             Voir sur la vitrine <Icone nom="externe" taille={14} />
           </a>
@@ -215,7 +241,8 @@ export default async function FicheProduitBackoffice({
             <input type="hidden" name="publie" value="1" />
             <button type="submit" className="btn btn-primaire">Mettre en vitrine</button>
           </form>
-        ) : undefined}
+        ) : null}
+        </>}
       />
 
       <div className="pile">
@@ -541,6 +568,19 @@ export default async function FicheProduitBackoffice({
                                      aria-describedby={`min-aide-${v.id}`} />
                               <span id={`min-aide-${v.id}`} className="sr-only">Quantité minimale par commande, 1 pour vendre à l&apos;unité</span>
                             </div>
+                            {achats.lisible ? (
+                              <div className="champ var-achat">
+                                <label htmlFor={`achat-${v.id}`} title="Ce que la pièce vous coûte (moyenne des arrivages reçus) ; vide : inconnu">
+                                  Prix d&apos;achat <span className="facultatif">TND</span>
+                                </label>
+                                <input id={`achat-${v.id}`} name="prix_achat" inputMode="decimal" placeholder="—"
+                                       defaultValue={couts[v.id] !== null && couts[v.id] !== undefined ? formateMontant(couts[v.id]!) : ""}
+                                       aria-describedby={`marge-${v.id}`} />
+                                <span id={`marge-${v.id}`} className={`var-marge${(tauxMarge(v.prix, couts[v.id]) ?? 1) < 0 ? " var-marge-neg" : ""}`}>
+                                  marge {libelleTaux(tauxMarge(v.prix, couts[v.id]))}
+                                </span>
+                              </div>
+                            ) : null}
                             {avecPrixPro ? (
                               <div className="champ var-pro">
                                 <label htmlFor={`pro-${v.id}`} title="Le prix des comptes professionnels validés ; vide : ils paient le prix public">
@@ -549,6 +589,11 @@ export default async function FicheProduitBackoffice({
                                 <input id={`pro-${v.id}`} name="prix_pro" inputMode="decimal" defaultValue={v.prix_pro ? formateMontant(v.prix_pro) : ""} placeholder="—" />
                               </div>
                             ) : null}
+                            <div className="champ var-code">
+                              <label htmlFor={`code-${v.id}`} title="Le code-barres du fabricant (EAN), lu par la caméra ou une douchette">Code-barres</label>
+                              <input id={`code-${v.id}`} name="code_barres" inputMode="numeric" maxLength={40} autoComplete="off" placeholder="—"
+                                     defaultValue={codeDe.get(v.id) ?? ""} />
+                            </div>
                             <label className="opt var-actif">
                               <input type="checkbox" name="actif" value="1" defaultChecked={v.actif} /> En vente
                             </label>
@@ -649,6 +694,35 @@ export default async function FicheProduitBackoffice({
                 <p className="aide">Aucun prix par quantité.</p>
               )}
             </section>
+
+            {/* ---------------- L'historique des prix ---------------- */}
+            <details className="carte carte-pli fp-histo" id="historique-prix">
+              <summary>
+                <h2 className="carte-titre-icone"><Icone nom="horloge" /> Historique des prix</h2>
+                <span className="discret">{historiquePrix.length ? `${historiquePrix.length}${historiquePrix.length === 30 ? "+" : ""} changement${historiquePrix.length > 1 ? "s" : ""}` : "aucun changement"}</span>
+              </summary>
+              {historiquePrix.length ? (
+                <ul className="fp-histo-liste" role="list">
+                  {historiquePrix.map((h, i) => (
+                    <li key={i}>
+                      <span className="fp-histo-quand discret">{quand(h.created_at, maintenant)}</span>
+                      <span className="fp-histo-quoi">
+                        {f.variantes.length > 1 ? <span className="fp-histo-var">{libelleDe.get(h.variante_id)}</span> : null}
+                        {h.prix_avant !== h.prix_apres ? (
+                          <span className="tabular-nums">
+                            {h.prix_avant !== null ? <><s className="discret"><Prix millimes={h.prix_avant} /></s> → </> : null}<b><Prix millimes={h.prix_apres} /></b>
+                          </span>
+                        ) : null}
+                        {h.barre_avant !== h.barre_apres ? (
+                          <span className="discret">prix barré : {h.barre_apres !== null ? <Prix millimes={h.barre_apres} /> : "retiré"}</span>
+                        ) : null}
+                        {h.motif ? <span className="discret">{h.motif}</span> : null}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="aide">Le premier changement de prix s&apos;inscrira ici, avec sa date.</p>}
+            </details>
 
             {/* ---------------- Une déclinaison de plus ---------------- */}
             {modifie && f.axes.length > 0 ? (

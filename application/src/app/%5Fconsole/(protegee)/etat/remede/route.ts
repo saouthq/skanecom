@@ -2,6 +2,7 @@ import { clientService } from "@/lib/console/service";
 import { ecriture, messageBase, vers } from "@/lib/console/http";
 import { rafraichirVitrine } from "@/lib/console/vitrine-cache";
 import { envoyerCourrielsCommandes } from "@/lib/courriels/commandes";
+import { envoyerMessagesCommandes } from "@/lib/messages/commandes";
 import { envoyerFile } from "@/lib/gestion/skanfact";
 import { oublierMaintenance } from "@/lib/maintenance";
 
@@ -51,6 +52,7 @@ export async function POST(req: Request) {
       if (!n) return retour({ ok: geste === "courriels" ? "Aucun e-mail de commande coincé : rien à relancer." : "Aucun envoi à SkanFact coincé : rien à relancer." });
       if (geste === "courriels") {
         await envoyerCourrielsCommandes(boutique);
+        await envoyerMessagesCommandes(boutique);
         // Ce qu'il est advenu de chacun : parti, sans adresse (le client n'en a pas), ou encore en file.
         const { data: etats } = await service.from("courriels_commandes").select("etat").in("id", ids);
         const compte = (etat: string) => ((etats ?? []) as { etat: string }[]).filter((x) => x.etat === etat).length;

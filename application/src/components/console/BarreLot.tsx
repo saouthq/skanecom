@@ -14,7 +14,8 @@ import { formateMontant } from "@/lib/prix";
    ========================================================================== */
 
 /** `transporteur` : le transporteur habituel de la boutique (Réglages → Livraison), déjà écrit — comme sur la fiche. */
-export function BarreLot({ formulaire, geste, transporteur = "" }: { formulaire: string; geste: "expedier" | "livrer"; transporteur?: string }) {
+/** `connus` : les transporteurs déjà utilisés par la boutique, proposés au lieu de retaper (et de mal orthographier). */
+export function BarreLot({ formulaire, geste, transporteur = "", connus = [] }: { formulaire: string; geste: "expedier" | "livrer"; transporteur?: string; connus?: string[] }) {
   const [n, setN] = useState(0);
   const [total, setTotal] = useState(0);
   // Le point du livreur : ce qu'il doit pour les colis cochés (data-encaisser,
@@ -63,7 +64,11 @@ export function BarreLot({ formulaire, geste, transporteur = "" }: { formulaire:
       </label>
       {geste === "expedier" ? (
         <input form={formulaire} name="transporteur" className="entree bo-lot-transporteur" maxLength={80} autoComplete="off"
-               defaultValue={transporteur} placeholder="Transporteur (facultatif)" aria-label="Transporteur" />
+               defaultValue={transporteur} placeholder="Transporteur (facultatif)" aria-label="Transporteur"
+               list={connus.length ? "lot-transporteurs" : undefined} />
+      ) : null}
+      {geste === "expedier" && connus.length ? (
+        <datalist id="lot-transporteurs">{connus.map((t) => <option key={t} value={t} />)}</datalist>
       ) : null}
       <button type="submit" form={formulaire} className="btn btn-primaire" disabled={n === 0}>
         <Icone nom={geste === "expedier" ? "camion" : "coche"} taille={16} /> {libelle}

@@ -1,0 +1,64 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { ScanCode } from "./ScanCode";
+
+/* ============================================================================
+   LA LISTE DE PRÉPARATION — une ligne par article à sortir des étagères. On
+   coche à la main, ou l'on scanne chaque pièce prise (caméra ou douchette) :
+   « 2 / 3 », puis la ligne se coche d'elle-même.
+   ========================================================================== */
+
+export type ArticleAPreparer = { cle: string; produit: string; declinaison: string | null; reference: string | null; quantite: number; colis: string[]; code: string | null };
+
+export function ListePreparation({ articles }: { articles: ArticleAPreparer[] }) {
+  const [pris, setPris] = useState<Record<string, number>>({});
+  const [lu, setLu] = useState<string | null>(null);
+  const parCode = useMemo(() => {
+    const m = new Map<string, ArticleAPreparer>();
+    for (const a of articles) {
+      if (a.reference) m.set(a.reference.toUpperCase(), a);
+      if (a.code) m.set(a.code.toUpperCase(), a);
+    }
+    return m;
+  }, [articles]);
+  const scanne = (code: string) => {
+    const a = parCode.get(code.toUpperCase());
+    if (!a) { setLu(`« ${code} » : pas dans ces colis.`); return; }
+    const n = Math.min(a.quantite, (pris[a.cle] ?? 0) + 1);
+    setPris((p) => ({ ...p, [a.cle]: n }));
+    setLu(n >= a.quantite ? `${a.produit} : ${n} / ${a.quantite}, complet.` : `${a.produit} : ${n} / ${a.quantite}`);
+  };
+  const faits = articles.filter((a) => (pris[a.cle] ?? 0) >= a.quantite).length;
+
+  return (
+    <>
+      <div className="bdx-liste-scan bdx-ecran">
+        <ScanCode onCode={scanne} continu dernier={lu} libelle="Scanner les pièces" />
+        <span className="discret" aria-live="polite">{faits} / {articles.length} article{articles.length > 1 ? "s" : ""} prêt{faits > 1 ? "s" : ""}</span>
+      </div>
+      <ul className="bdx-liste-lignes" role="list">
+        {articles.map((a) => {
+          const n = pris[a.cle] ?? 0;
+          return (
+            <li key={a.cle}>
+              <label>
+                <input type="checkbox" checked={n >= a.quantite}
+                       onChange={(e) => setPris((p) => ({ ...p, [a.cle]: e.target.checked ? a.quantite : 0 }))} />
+                <b className="bdx-liste-qte tabular-nums">{a.quantite} ×</b>
+                <span className="bdx-liste-quoi">
+                  {a.produit}{a.declinaison ? ` — ${a.declinaison}` : ""}
+                  {a.reference ? <span className="bdx-ref"> {a.reference}</span> : null}
+                  <span className="discret bdx-liste-colis">
+                    pour {a.colis.join(", ")}
+                    {n > 0 && n < a.quantite ? <b className="bdx-liste-pris"> · {n} / {a.quantite} pris</b> : null}
+                  </span>
+                </span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}

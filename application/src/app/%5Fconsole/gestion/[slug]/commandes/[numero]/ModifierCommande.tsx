@@ -1,13 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import type { ProduitSaisie } from "@/lib/gestion/saisie";
 import { Icone } from "@/components/console/Icone";
 import { formatePrix } from "@/lib/prix";
 
 /* ============================================================================
    MODIFIER LES ARTICLES D'UNE COMMANDE PAS ENCORE PARTIE — à l'appel de
-   confirmation : une autre taille, une autre quantité, une ligne en moins.
+   confirmation : une autre taille, une autre quantité, une ligne en moins,
+   un article en plus (cherché dans le catalogue, chargé à la demande).
    « Voir le nouveau total » chiffre sans rien écrire (le calcul de la
    vitrine, le stock vérifié) ; « Enregistrer » écrit au total vu, puis la
    page se relit (route …/modifier → public.gestion_modifier_commande).
@@ -20,6 +22,7 @@ export type LigneModifiable = {
   choix: { variante_id: string; libelle: string; disponible: number; prix_millimes: number }[];
 };
 type Choix = { variante_id: string; quantite: number; retiree: boolean };
+type Ajout = { variante_id: string; quantite: number; nom: string; libelle: string | null; stock: number; prix_millimes: number };
 type Chiffrage = {
   ok: boolean; raison?: string; enregistree?: boolean; total_change?: boolean;
   lignes?: { produit: string; libelle: string | null; quantite: number; total_ligne_millimes: number }[];
@@ -44,6 +47,32 @@ export function ModifierCommande({ slug, numero, lignes }: { slug: string; numer
   const [chiffrage, setChiffrage] = useState<Chiffrage | null>(null);
   const [envoi, setEnvoi] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  // Un article en plus : le catalogue de la saisie, chargé au premier « Ajouter un article ».
+  const [ajouts, setAjouts] = useState<Ajout[]>([]);
+  const [catalogue, setCatalogue] = useState<ProduitSaisie[] | null>(null);
+  const [cherche, setCherche] = useState<string | null>(null);
+  const trouves = useMemo(() => {
+    const q = (cherche ?? "").trim().toLowerCase();
+    if (!catalogue || q.length < 2) return [];
+    return catalogue.flatMap((p) => p.variantes.map((v) => ({ p, v })))
+      .filter(({ p, v }) => [p.nom, p.marque ?? "", v.sku, v.libelle ?? ""].some((x) => x.toLowerCase().includes(q)))
+      .slice(0, 6);
+  }, [catalogue, cherche]);
+  async function ouvrirRecherche() {
+    setCherche("");
+    if (catalogue) return;
+    const r = await fetch(`/gestion/${slug}/commandes/nouvelle/catalogue`, { cache: "no-store" })
+      .then((x) => x.json() as Promise<{ produits: ProduitSaisie[] }>).catch(() => ({ produits: [] }));
+    setCatalogue(r.produits);
+  }
+  function ajoute(p: ProduitSaisie, v: ProduitSaisie["variantes"][number]) {
+    setAjouts((a) => a.some((x) => x.variante_id === v.id)
+      ? a.map((x) => (x.variante_id === v.id ? { ...x, quantite: x.quantite + 1 } : x))
+      : [...a, { variante_id: v.id, quantite: Math.max(1, v.quantite_min), nom: p.nom, libelle: v.libelle, stock: v.stock, prix_millimes: v.prix_millimes }]);
+    setCherche(null);
+    setChiffrage(null);
+    setMessage(null);
+  }
 
   const change = (i: number, c: Partial<Choix>) => {
     setChoix((x) => x.map((v, j) => (j === i ? { ...v, ...c } : v)));
@@ -51,14 +80,20 @@ export function ModifierCommande({ slug, numero, lignes }: { slug: string; numer
     setMessage(null);
   };
   const gardees = choix.filter((c) => !c.retiree);
-  const inchange = choix.every((c, i) => !c.retiree && c.variante_id === lignes[i].variante_id && c.quantite === lignes[i].quantite);
+  const inchange = ajouts.length === 0 && choix.every((c, i) => !c.retiree && c.variante_id === lignes[i].variante_id && c.quantite === lignes[i].quantite);
+  // Les lignes envoyées : celles gardées, plus les ajouts (une déclinaison déjà là voit sa quantité grandir).
+  const envoyees = [...gardees, ...ajouts].reduce<{ variante_id: string; quantite: number }[]>((t, l) => {
+    const deja = t.find((x) => x.variante_id === l.variante_id);
+    if (deja) deja.quantite += l.quantite; else t.push({ variante_id: l.variante_id, quantite: l.quantite });
+    return t;
+  }, []);
 
   async function envoyer(simuler: boolean) {
     setEnvoi(true);
     setMessage(null);
     const r = await fetch(`/gestion/${slug}/commandes/${encodeURIComponent(numero)}/modifier`, {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ lignes: gardees.map(({ variante_id, quantite }) => ({ variante_id, quantite })), simuler, total: chiffrage?.total_millimes ?? null }),
+      body: JSON.stringify({ lignes: envoyees, simuler, total: chiffrage?.total_millimes ?? null }),
     }).then((x) => x.json() as Promise<Chiffrage>).catch(() => ({ ok: false, raison: "erreur" }) as Chiffrage);
     setEnvoi(false);
     if (!r.ok) {
@@ -98,7 +133,7 @@ export function ModifierCommande({ slug, numero, lignes }: { slug: string; numer
               {l.choix.length > 1 ? (
                 <label className="bo-modif-champ">
                   <span className="sr-only">Déclinaison de {l.produit}</span>
-                  <select value={c.variante_id} disabled={c.retiree} onChange={(e) => change(i, { variante_id: e.target.value })}>
+                  <select className="entree" value={c.variante_id} disabled={c.retiree} onChange={(e) => change(i, { variante_id: e.target.value })}>
                     {l.choix.map((x) => (
                       <option key={x.variante_id} value={x.variante_id} disabled={x.disponible <= 0}>
                         {x.libelle} — {x.disponible > 0 ? `${x.disponible} en stock` : "épuisé"}
@@ -109,7 +144,7 @@ export function ModifierCommande({ slug, numero, lignes }: { slug: string; numer
               ) : <span className="text-petit discret">{v?.libelle ?? ""}</span>}
               <label className="bo-modif-champ bo-modif-qte">
                 <span className="sr-only">Quantité de {l.produit}</span>
-                <input type="number" inputMode="numeric" min={1} max={Math.max(1, v?.disponible ?? 1)} value={c.quantite} disabled={c.retiree}
+                <input className="entree" type="number" inputMode="numeric" min={1} max={Math.max(1, v?.disponible ?? 1)} value={c.quantite} disabled={c.retiree}
                   onChange={(e) => change(i, { quantite: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} />
               </label>
               <button type="button" className="btn-lien text-petit" onClick={() => change(i, { retiree: !c.retiree })}>
@@ -118,7 +153,45 @@ export function ModifierCommande({ slug, numero, lignes }: { slug: string; numer
             </li>
           );
         })}
+        {ajouts.map((a, i) => (
+          <li key={a.variante_id} className="bo-modif-ligne bo-modif-ajout">
+            <span className="bo-modif-nom">{a.nom} <span className="ui-etat ui-etat-vert">ajouté</span></span>
+            <span className="text-petit discret">{[a.libelle, formatePrix(a.prix_millimes)].filter(Boolean).join(" · ")}</span>
+            <label className="bo-modif-champ bo-modif-qte">
+              <span className="sr-only">Quantité de {a.nom}</span>
+              <input className="entree" type="number" inputMode="numeric" min={1} max={Math.max(1, a.stock)} value={a.quantite}
+                onChange={(e) => { const q = Math.max(1, Math.floor(Number(e.target.value) || 1)); setAjouts((x) => x.map((y, j) => (j === i ? { ...y, quantite: q } : y))); setChiffrage(null); }} />
+            </label>
+            <button type="button" className="btn-lien text-petit" onClick={() => { setAjouts((x) => x.filter((_, j) => j !== i)); setChiffrage(null); }}>Retirer</button>
+          </li>
+        ))}
       </ul>
+
+      {cherche === null ? (
+        <button type="button" className="btn btn-second btn-petit bo-modif-ajouter" onClick={() => void ouvrirRecherche()}>
+          <Icone nom="plus" taille={14} /> Ajouter un article
+        </button>
+      ) : (
+        <div className="bo-modif-recherche">
+          <label htmlFor={`ajout-${numero}`} className="sr-only">Chercher l&apos;article à ajouter</label>
+          <input id={`ajout-${numero}`} className="entree" type="search" autoFocus value={cherche} onChange={(e) => setCherche(e.target.value)}
+                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (trouves[0]) ajoute(trouves[0].p, trouves[0].v); } if (e.key === "Escape") setCherche(null); }}
+                 placeholder={catalogue ? "Nom, marque ou référence" : "Chargement du catalogue…"} autoComplete="off" />
+          {trouves.length ? (
+            <ul className="bo-modif-trouves" role="list">
+              {trouves.map(({ p, v }) => (
+                <li key={v.id}>
+                  <button type="button" onClick={() => ajoute(p, v)} disabled={v.stock <= 0}>
+                    <span>{p.nom}{v.libelle ? ` · ${v.libelle}` : ""}<span className="discret"> · {v.sku}</span></span>
+                    <span className="tabular-nums">{v.stock > 0 ? formatePrix(v.prix_millimes) : "épuisé"}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (cherche ?? "").trim().length >= 2 && catalogue ? <p className="discret text-petit">Aucun article ne correspond.</p> : null}
+          <button type="button" className="btn-lien text-petit" onClick={() => setCherche(null)}>Fermer la recherche</button>
+        </div>
+      )}
 
       {message ? <p className="bo-modif-refus" role="alert">{message}</p> : null}
       {chiffrage?.ok ? (
@@ -143,14 +216,14 @@ export function ModifierCommande({ slug, numero, lignes }: { slug: string; numer
             <Icone nom="coche" taille={16} /> Enregistrer la modification
           </button>
         ) : (
-          <button type="button" className="btn btn-primaire" disabled={envoi || inchange || gardees.length === 0} aria-busy={envoi || undefined} onClick={() => void envoyer(true)}>
+          <button type="button" className="btn btn-primaire" disabled={envoi || inchange || envoyees.length === 0} aria-busy={envoi || undefined} onClick={() => void envoyer(true)}>
             Voir le nouveau total
           </button>
         )}
         <button type="button" className="btn btn-second" disabled={envoi} onClick={() => { setOuvert(false); setChiffrage(null); setMessage(null);
-          setChoix(lignes.map((l) => ({ variante_id: l.variante_id, quantite: l.quantite, retiree: false }))); }}>Annuler</button>
+          setChoix(lignes.map((l) => ({ variante_id: l.variante_id, quantite: l.quantite, retiree: false }))); setAjouts([]); setCherche(null); }}>Annuler</button>
       </div>
-      {gardees.length === 0 ? <p className="aide">Il faut garder au moins un article : pour tout retirer, annulez la commande.</p> : null}
+      {envoyees.length === 0 ? <p className="aide">Il faut garder au moins un article : pour tout retirer, annulez la commande.</p> : null}
     </div>
   );
 }

@@ -46,6 +46,10 @@ export default async function FicheClientBackoffice({
   // s'il en existe un d'avant (module coupé depuis).
   const { data: pro } = await sb.rpc("gestion_compte_pro", { p_boutique_id: boutique.boutique_id, p_client_id: c.id });
   const fichePro = pro as FicheComptePro | null;
+  // La fidélité (réglage fidelite.actif) : ses bons, ce qui lui manque pour le suivant.
+  const { data: fid } = await sb.rpc("gestion_fidelite_client", { p_boutique_id: boutique.boutique_id, p_client_id: c.id });
+  const fidelite = fid as { actif: boolean; palier?: number; remise?: number; cumul?: number; reste?: number;
+    bons?: { code: string; remise: number; fin: string | null; utilise: boolean; expire: boolean }[] } | null;
 
   const juge = PEUT_JUGER.includes(boutique.role);
   const action = `/gestion/${slug}/clients/${c.id}/action`;
@@ -138,6 +142,30 @@ export default async function FicheClientBackoffice({
                 </ul>
               )}
             </section>
+            {/* ---------------- Fidélité ---------------- */}
+            {fidelite?.actif ? (
+              <section className="carte" aria-labelledby="t-fidelite">
+                <div className="carte-tete">
+                  <div>
+                    <h2 id="t-fidelite" className="carte-titre-icone"><Icone nom="etoile" /> Fidélité</h2>
+                    <p>
+                      <Prix millimes={fidelite.cumul ?? 0} /> d&apos;achats livrés · encore <Prix millimes={fidelite.reste ?? 0} /> pour
+                      le prochain bon de {fidelite.remise} %.
+                    </p>
+                  </div>
+                </div>
+                {fidelite.bons?.length ? (
+                  <ul className="cl-bons" role="list">
+                    {fidelite.bons.map((b) => (
+                      <li key={b.code}>
+                        <code>{b.code}</code> · {b.remise} %
+                        <span className="discret"> · {b.utilise ? "utilisé" : b.expire ? "expiré" : b.fin ? `valable jusqu'au ${new Date(b.fin).toLocaleDateString("fr-FR", { timeZone: "Africa/Tunis" })}` : ""}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="discret">Aucun bon pour le moment.</p>}
+              </section>
+            ) : null}
             {/* ---------------- Confiance ---------------- */}
             <section className="carte" aria-labelledby="t-confiance">
               <div className="carte-tete">

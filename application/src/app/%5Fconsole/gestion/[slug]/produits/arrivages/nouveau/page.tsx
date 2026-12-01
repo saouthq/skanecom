@@ -7,6 +7,7 @@ import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import type { ProduitReception } from "@/lib/gestion/reception";
+import { achatsPourArrivage } from "@/lib/gestion/achats";
 
 export const metadata: Metadata = { title: "Annoncer un arrivage" };
 
@@ -21,7 +22,7 @@ export default async function NouvelArrivage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ erreur?: string }>;
+  searchParams: Promise<{ erreur?: string; l?: string }>;
 }) {
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -31,6 +32,10 @@ export default async function NouvelArrivage({
   const { data, error } = await sb.rpc("gestion_reception_catalogue", { p_boutique_id: boutique.boutique_id });
   if (error) throw new Error(`Catalogue illisible : ${error.message}`);
   const produits = data as ProduitReception[];
+  const achats = await achatsPourArrivage(sb, boutique.boutique_id);
+  // Venu du bon de commande du Stock (?l=<déclinaison>:<quantité>,…) : ses quantités sont reprises.
+  const initiales = Object.fromEntries((messages.l ?? "").split(",").map((x) => x.split(":"))
+    .filter(([v, q]) => /^[0-9a-f-]{36}$/.test(v ?? "") && /^\d{1,6}$/.test(q ?? "")).slice(0, 500));
   const aujourdhui = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date());
 
   return (
@@ -49,7 +54,7 @@ export default async function NouvelArrivage({
             <p>Aucune déclinaison en vente pour le moment : créez d&apos;abord un produit.</p>
           </div>
         ) : (
-          <FormArrivage action={`${catalogue}/arrivages/action`} produits={produits} aujourdhui={aujourdhui} suffixe="nouveau" />
+          <FormArrivage action={`${catalogue}/arrivages/action`} produits={produits} aujourdhui={aujourdhui} suffixe="nouveau" achats={achats} initiales={initiales} />
         )}
       </div>
     </>

@@ -74,7 +74,7 @@ type Etat = {
 };
 
 type Tache = {
-  cle: string; nombre: number; titre: string; detail: string; href: string; icone: NomIcone; action?: { href: string; libelle: string };
+  cle: string; nombre: number; titre: string; detail: string; href: string; icone: NomIcone; action?: { href: string; libelle: string }; action2?: { href: string; libelle: string };
   /** Ce qui suit son cours sans geste de l'équipe (colis en route, précommandes) :
    *  compté, mais sans la couleur « à faire » tant que rien n'est anormal. */
   enCours?: boolean; alerte?: boolean;
@@ -151,6 +151,11 @@ export default async function Aujourdhui({ params }: { params: Promise<{ slug: s
   // Un site vitrine ne prend pas de commande : ses demandes passent devant, et
   // les étapes de commande vides ne se montrent pas.
   const vitrineSeule = Boolean(demandes?.site_vitrine);
+  // Les colis refusés qui reviennent (réglage stock.retour_au_colis_revenu) : à remettre en stock en arrivant.
+  const { count: retours } = PREPARER.includes(boutique.role)
+    ? await sb.from("commandes").select("id", { count: "exact", head: true })
+        .eq("boutique_id", boutique.boutique_id).eq("statut", "refusee").eq("stock_reintegre", false)
+    : { count: 0 };
   const taches: Tache[] = [
     ...(vitrineSeule ? tacheDemandes : []),
     {
@@ -166,6 +171,8 @@ export default async function Aujourdhui({ params }: { params: Promise<{ slug: s
       titre: "Colis à préparer",
       detail: c.a_preparer ? "Confirmés : à emballer et à remettre au transporteur." : "Rien en attente de préparation.",
       action: c.a_preparer && PREPARER.includes(boutique.role) ? { href: `${base}/bordereaux?etape=a_preparer`, libelle: "Imprimer les bordereaux" } : undefined,
+      // Plusieurs colis : ce qu'il faut sortir des étagères, article par article.
+      action2: c.a_preparer > 1 && PREPARER.includes(boutique.role) ? { href: `${base}/bordereaux?etape=a_preparer&vue=liste`, libelle: "Liste de préparation" } : undefined,
     },
     {
       cle: "en_livraison", nombre: c.en_livraison, icone: "camion", href: `${base}?etape=expediees`,
@@ -174,6 +181,11 @@ export default async function Aujourdhui({ params }: { params: Promise<{ slug: s
         ? `${pluriel(c.en_retard, "colis", "colis")} depuis plus de 5 jours : un appel au transporteur.`
         : c.en_livraison ? "Rien d'anormal sur la route." : "Aucun colis en route.",
     },
+    ...(retours
+      ? [{ cle: "retours", nombre: retours, icone: "refus" as NomIcone, href: `/gestion/${slug}/stock#retours`, enCours: true,
+          titre: retours > 1 ? "Colis refusés qui reviennent" : "Colis refusé qui revient",
+          detail: "Leurs pièces ne sont pas en vente : à son arrivée, « Colis revenu » les remet en stock." }]
+      : []),
     ...(c.precommandes
       ? [{ cle: "precommandes", nombre: c.precommandes, icone: "calendrier" as const, href: `${base}?etape=precommandes`,
           titre: c.precommandes > 1 ? "Précommandes en attente" : "Précommande en attente", enCours: true,
@@ -384,6 +396,9 @@ function Carte({ tache, rang }: { tache: Tache; rang: number }) {
       </Link>
       {tache.action ? (
         <Link href={tache.action.href} className="jd-carte-action">{tache.action.libelle}</Link>
+      ) : null}
+      {tache.action2 ? (
+        <Link href={tache.action2.href} className="jd-carte-action">{tache.action2.libelle}</Link>
       ) : null}
     </li>
   );

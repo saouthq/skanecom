@@ -78,6 +78,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     case "facturation-retirer":
       ({ error: erreur } = await sb.rpc("gestion_regler_facturation", { ...base, p_facturation: null }));
       break;
+    case "prendre": {
+      // « moi » : je m'en occupe ; vide : personne ; un identifiant : je la confie (propriétaire, administrateur).
+      const qui = texte("qui");
+      const { data: u } = await sb.auth.getUser();
+      const cible = qui === "moi" ? u.user?.id ?? null : qui && /^[0-9a-f-]{36}$/.test(qui) ? qui : null;
+      ({ error: erreur } = await sb.rpc("gestion_prendre_commande", { ...base, p_user: cible }));
+      fait = cible === null ? "liberee" : cible === u.user?.id ? "prise" : "confiee";
+      break;
+    }
     default:
       return versAvecErreur(fiche, "Geste inconnu.");
   }
@@ -86,6 +95,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   // Confirmée, livrée, refusée, annulée : ce que la base a mis dans la file du SkanFact
   // du commerçant (module skanfact) part tout de suite — une facture, un paiement, un
   // retour. Ce qui l'empêche reste dans la file ; le geste, lui, est fait.
-  if (!["note", "colis-revenu", "a-la-livraison", "facturation", "facturation-retirer"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
+  if (!["note", "colis-revenu", "a-la-livraison", "facturation", "facturation-retirer", "prendre"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
   return vers(`${fiche}?fait=${encodeURIComponent(fait)}`);
 }

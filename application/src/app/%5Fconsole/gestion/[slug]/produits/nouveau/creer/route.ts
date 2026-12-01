@@ -2,6 +2,8 @@ import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session
 import { memeOrigine, vers } from "@/lib/console/http";
 import { millimes, slug as slugDe } from "@/lib/console/import";
 import { combinaisons, messageCatalogue, referenceProposee } from "@/lib/gestion/catalogue";
+import { POIDS_MAX, deposerPhoto, retirerPhoto, typeImage } from "@/lib/gestion/fichiers";
+import { messageReception } from "@/lib/gestion/reception";
 
 /* Créer un produit : les axes saisis deviennent toutes leurs combinaisons,
    chacune avec sa référence proposée ; la base valide et écrit le tout en
@@ -18,9 +20,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const boutique = a.boutiques.find((b) => b.slug === slug);
   if (!boutique) return new Response("Boutique introuvable", { status: 404 });
 
-  const f = await req.formData();
+  let f: FormData;
+  try {
+    f = await req.formData();
+  } catch {
+    return vers(`/gestion/${slug}/produits/nouveau?${new URLSearchParams({ erreur: "Envoi illisible : recommencez." })}`);
+  }
   const saisie: Record<string, string> = {};
-  for (const [cle, valeur] of f.entries()) saisie[cle] = String(valeur);
+  // La photo ne revient pas dans l'adresse (le navigateur ne la rend pas) : seulement le texte.
+  for (const [cle, valeur] of f.entries()) if (typeof valeur === "string") saisie[cle] = valeur;
   const retour = (message: string) => vers(`/gestion/${slug}/produits/nouveau?${new URLSearchParams({ ...saisie, erreur: message })}`);
 
   const nom = (saisie.nom ?? "").trim();
@@ -39,6 +47,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     if (!cle) return retour(`Le nom d'axe « ${label} » n'est pas lisible.`);
     if (axes.some((x) => x.cle === cle)) return retour(`L'axe « ${label} » est en double.`);
     axes.push({ cle, label, valeurs });
+  }
+  const stockDepart = (saisie.stock ?? "").replace(/\s/g, "");
+  if (stockDepart && !/^\d{1,5}$/.test(stockDepart)) return retour("Stock de départ illisible : un nombre de pièces, par exemple 5.");
+  const photo = f.get("photo");
+  let corpsPhoto: ArrayBuffer | null = null;
+  if (photo instanceof File && photo.size > 0) {
+    if (photo.size > POIDS_MAX) return retour(`« ${photo.name} » pèse plus de 10 Mo.`);
+    corpsPhoto = await photo.arrayBuffer();
+    if (!typeImage(new Uint8Array(corpsPhoto, 0, Math.min(16, corpsPhoto.byteLength)))) return retour(`« ${photo.name} » n'est pas une photo JPEG, PNG ou WebP.`);
   }
   const combis = combinaisons(axes);
   if (combis.length > 100) return retour(`${combis.length} déclinaisons : 100 au plus. Retirez des valeurs.`);
@@ -64,7 +81,54 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   });
   if (error) return retour(messageCatalogue(error.hint, error.message));
   const cree = data as { id: string; slug: string };
-  const ok = `Produit créé en brouillon, avec ${variantes.length} déclinaison${variantes.length > 1 ? "s" : ""}. Recevez leur stock, puis mettez-le en vitrine.`;
-  // cree=1 : la fiche propose d'aller recevoir le stock de toutes ses déclinaisons d'un coup.
-  return vers(`/gestion/${slug}/produits/${cree.id}?${new URLSearchParams({ ok, cree: "1" })}`);
+  const fiche = `/gestion/${slug}/produits/${cree.id}`;
+  const d = `${variantes.length} déclinaison${variantes.length > 1 ? "s" : ""}`;
+  // Le produit existe : ce qui suit ne le défait pas. Un pas qui échoue est dit sur la fiche, où il se refait.
+  const manque: string[] = [];
+
+  const marque = (saisie.marque ?? "").trim();
+  if (marque) {
+    const { error: e } = await sb.rpc("gestion_enregistrer_produit", {
+      p_boutique_id: boutique.boutique_id, p_produit_id: cree.id, p_version: null,
+      p_champs: { nom, description: "", marque, categorie_id: saisie.categorie_id || null, publie: false, mis_en_avant: false },
+    });
+    if (e) manque.push("la marque (à écrire dans l'onglet Fiche)");
+  }
+
+  if (corpsPhoto) {
+    let chemin: string | null = null;
+    try {
+      chemin = await deposerPhoto(`${slug}/produits/${cree.id}`, corpsPhoto, null);
+    } catch (e) {
+      console.error("nouveau produit : dépôt de la photo en échec", e);
+    }
+    const { error: e } = chemin
+      ? await sb.rpc("gestion_ajouter_photo", { p_boutique_id: boutique.boutique_id, p_produit_id: cree.id, p_chemin: chemin, p_alt: null })
+      : { error: { message: "dépôt" } };
+    if (e) {
+      if (chemin) await retirerPhoto(chemin).catch(() => {});
+      manque.push("la photo (à ajouter dans l'onglet Photos)");
+    }
+  }
+
+  let recu = 0;
+  if (stockDepart && Number(stockDepart) > 0) {
+    const { data: ids } = await sb.from("variantes").select("id").eq("boutique_id", boutique.boutique_id).eq("produit_id", cree.id);
+    const { error: e } = await sb.rpc("gestion_reception", {
+      p_boutique_id: boutique.boutique_id,
+      p_lignes: ((ids ?? []) as { id: string }[]).map((x) => ({ variante_id: x.id, quantite: stockDepart })),
+      p_commentaire: "Stock de départ (création du produit)",
+    });
+    if (e) manque.push(`le stock de départ (${messageReception(e.hint, e.message)})`);
+    else recu = Number(stockDepart) * (ids?.length ?? 0);
+  }
+
+  const ok = recu > 0
+    ? `Produit créé en brouillon, avec ${d} et ${recu} pièce${recu > 1 ? "s" : ""} en stock. Vérifiez la fiche, puis mettez-le en vitrine.`
+    : `Produit créé en brouillon, avec ${d}. Recevez leur stock, puis mettez-le en vitrine.`;
+  const p = new URLSearchParams({ ok });
+  if (manque.length) p.set("erreur", `Pas enregistré : ${manque.join(", ")}.`);
+  // cree=1 : la fiche propose d'aller recevoir le stock de toutes ses déclinaisons d'un coup (s'il n'est pas déjà là).
+  if (!recu) p.set("cree", "1");
+  return vers(`${fiche}?${p}`);
 }

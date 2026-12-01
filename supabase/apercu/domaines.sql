@@ -63,6 +63,14 @@ on conflict (boutique_id, cle) do nothing;
 insert into public.reglages (boutique_id, cle, valeur)
 select id, 'stock.retour_au_colis_revenu', 'true'::jsonb from plateforme.boutiques where slug = 'dewalt-tunisie'
 on conflict (boutique_id, cle) do nothing;
+-- … et les prix d'achat, les marges, les fournisseurs (achats.suivi), avec des prix d'achat de démonstration.
+insert into public.reglages (boutique_id, cle, valeur)
+select id, 'achats.suivi', 'true'::jsonb from plateforme.boutiques where slug = 'dewalt-tunisie'
+on conflict (boutique_id, cle) do nothing;
+select private.demo_achats(id) from plateforme.boutiques where slug = 'dewalt-tunisie';
+-- … et les vieux refus revenus (seuls ceux des deux derniers jours restent « en retour »).
+select private.rendre_stock_commande(c.boutique_id, c.id) from public.commandes c join plateforme.boutiques b on b.id = c.boutique_id
+ where b.slug = 'dewalt-tunisie' and c.statut = 'refusee' and not c.stock_reintegre and c.cloturee_at < now() - interval '2 days';
 -- … et « Prévenez-moi » sur une pièce épuisée (catalogue.prevenir_retour).
 insert into public.reglages (boutique_id, cle, valeur)
 select id, 'catalogue.prevenir_retour', 'true'::jsonb from plateforme.boutiques where slug = 'dewalt-tunisie'

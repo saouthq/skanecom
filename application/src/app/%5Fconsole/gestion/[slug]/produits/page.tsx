@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "@/components/ImageFichier";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Fragment } from "react";
 import { Prix } from "@/components/Prix";
 import { EnTetePage } from "@/components/console/Coquille";
@@ -11,6 +12,7 @@ import { urlFichier } from "@/lib/photos";
 import { FILTRES_CATALOGUE, PEUT_MODIFIER, PEUT_STOCKER, TRIS_CATALOGUE, type ListeProduits } from "@/lib/gestion/catalogue";
 import { EnvoiAuChangement } from "@/components/console/EnvoiAuChangement";
 import { RayonVisible } from "@/components/console/RayonVisible";
+import { ScanVersFiche } from "@/components/console/ScanVersFiche";
 import { RaccourciRecherche } from "@/components/console/Raccourcis";
 
 export const metadata: Metadata = { title: "Catalogue" };
@@ -29,7 +31,7 @@ export default async function Catalogue({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ filtre?: string; q?: string; page?: string; ok?: string; rayon?: string; marque?: string; tri?: string }>;
+  searchParams: Promise<{ filtre?: string; q?: string; page?: string; ok?: string; rayon?: string; marque?: string; tri?: string; code?: string }>;
 }) {
   const [{ slug }, recherche] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -41,6 +43,13 @@ export default async function Catalogue({
   const tri = TRIS_CATALOGUE.find((t) => t.cle === recherche.tri)?.cle ?? "rayon";
 
   const sb = await clientSession();
+  // Un code-barres scanné (?code=) ou tapé (que des chiffres, 8 à 14) : droit à la fiche de l'article.
+  const code = (recherche.code ?? (/^\d{8,14}$/.test(q) ? q : "")).trim().slice(0, 40);
+  if (code) {
+    const { data: trouve } = await sb.rpc("gestion_trouver_code", { p_boutique_id: boutique.boutique_id, p_code: code });
+    const t = trouve as { produit_id: string; variante_id: string } | null;
+    if (t) redirect(`/gestion/${slug}/produits/${t.produit_id}#var-${t.variante_id}`);
+  }
   const [{ data, error }, { data: fav }] = await Promise.all([
     sb.rpc("gestion_liste_produits", {
       p_boutique_id: boutique.boutique_id,
@@ -105,12 +114,18 @@ export default async function Catalogue({
               <RaccourciRecherche cible="q" />
               <button type="submit" className="btn btn-second">Chercher</button>
             </form>
+            <ScanVersFiche base={base} />
             {/* Au téléphone, les gestes secondaires tiennent sur une ligne qui défile : la liste commence plus haut. */}
             <div className="cat-actions-sec">
               {peutRecevoir ? <Link href={`${base}/reception`} className="btn btn-second"><Icone nom="colis" /> Réception</Link> : null}
               {peutRecevoir ? <Link href={`${base}/arrivages`} className="btn btn-second"><Icone nom="calendrier" /> Arrivages</Link> : null}
               <Link href={`${base}/rayons`} className="btn btn-second"><Icone nom="boutique" /> Rayons</Link>
               <Link href={`${base}/caracteristiques`} className="btn btn-second"><Icone nom="modules" /> Caractéristiques</Link>
+              {peutCreer ? (
+                <Link href={`${base}/prix?${new URLSearchParams(Object.fromEntries(Object.entries({ marque: marque ?? "", rayon: rayon ?? "", q }).filter(([, x]) => x)))}`} className="btn btn-second">
+                  <Icone nom="etiquette" /> Prix en série
+                </Link>
+              ) : null}
             </div>
             {peutCreer ? (
               <Link href={`${base}/nouveau`} className="btn btn-primaire"><Icone nom="plus" /> Nouveau produit</Link>

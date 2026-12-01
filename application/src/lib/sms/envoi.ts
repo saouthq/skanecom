@@ -43,7 +43,22 @@ export async function envoyerSms(s: Sms): Promise<Resultat> {
   return resultat;
 }
 
-async function envoyerSansJournal(s: Sms): Promise<Resultat> {
+/** Un SMS libre (les messages de commande, migration 125400) : même fournisseur, même journal. */
+export async function envoyerTexteSms(m: { a: string; texte: string; nom: string; boutique: string | null; sujet: string }): Promise<Resultat> {
+  const { fournisseur } = lireSms(process.env.SMS_ENVOI ?? "");
+  const resultat = await envoyerSansJournal({ a: m.a, code: "", nom: m.nom, boutique: m.boutique }, m.texte);
+  try {
+    await clientService().rpc("console_noter_envoi", {
+      p_canal: "sms", p_destinataire: m.a, p_expediteur: m.nom, p_sujet: m.sujet,
+      p_fournisseur: fournisseur || "aucun", p_ok: resultat.ok, p_raison: resultat.ok ? null : resultat.raison,
+      p_boutique_id: m.boutique, p_nature: "commande",
+    });
+  } catch { /* un journal indisponible n'empêche pas le SMS */ }
+  return resultat;
+}
+
+async function envoyerSansJournal(s: Sms, texteLibre?: string): Promise<Resultat> {
+  const texte = texteLibre ?? texteSms(s.nom, s.code);
   const { fournisseur, parties } = lireSms(process.env.SMS_ENVOI ?? "");
   try {
     switch (fournisseur) {
@@ -51,7 +66,7 @@ async function envoyerSansJournal(s: Sms): Promise<Resultat> {
         const [compte = "", jeton = "", ...reste] = parties;
         const expediteur = reste.join(":");
         if (!compte || !jeton || !expediteur) return { ok: false, raison: "Twilio : SMS_ENVOI attend « twilio:<compte>:<jeton>:<expéditeur> »" };
-        const corps = new URLSearchParams({ To: s.a, Body: texteSms(s.nom, s.code) });
+        const corps = new URLSearchParams({ To: s.a, Body: texte });
         corps.set(expediteur.startsWith("MG") ? "MessagingServiceSid" : "From", expediteur);
         const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(compte)}/Messages.json`, {
           method: "POST",
@@ -66,7 +81,7 @@ async function envoyerSansJournal(s: Sms): Promise<Resultat> {
         if (!base) return { ok: false, raison: "Relais : NEXT_PUBLIC_SUPABASE_URL attendue" };
         const r = await fetch(`${base.replace(/\/+$/, "")}/sms-dev`, {
           method: "POST", headers: { "content-type": "application/json" },
-          body: JSON.stringify({ user: { phone: s.a.replace(/\D/g, "") }, sms: { otp: s.code }, texte: texteSms(s.nom, s.code) }),
+          body: JSON.stringify({ user: { phone: s.a.replace(/\D/g, "") }, sms: texteLibre ? {} : { otp: s.code }, texte }),
         });
         return r.ok ? { ok: true } : { ok: false, raison: `Relais : HTTP ${r.status}` };
       }

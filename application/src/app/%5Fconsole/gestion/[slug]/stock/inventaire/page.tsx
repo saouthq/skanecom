@@ -40,6 +40,7 @@ export default async function Inventaire({
     if (error) throw new Error(`Inventaire illisible : ${error.message}`);
     lignes = (data ?? []) as LigneInventaire[];
   }
+  const { data: lusCodes } = choisi ? await sb.rpc("gestion_codes_barres", { p_boutique_id: boutique.boutique_id }) : { data: null };
   const nomRayon = choisi === "tout" ? "tout le catalogue" : choisi ? (choisi.nom_fr ?? choisi.nom_ar ?? "ce rayon") : null;
 
   return (
@@ -79,6 +80,7 @@ export default async function Inventaire({
             <p className="discret">{lignes.length} déclinaison{lignes.length > 1 ? "s" : ""} dans {nomRayon}.</p>
             <SaisieInventaire
               key={typeof choisi === "string" ? choisi : choisi.id}
+              codes={(lusCodes ?? {}) as Record<string, string>}
               action={`${stock}/action?rayon=${typeof choisi === "string" ? choisi : choisi.id}`}
               lignes={lignes.map((l) => ({
                 ...l,

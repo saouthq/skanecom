@@ -1011,6 +1011,20 @@ export const fr = {
     titre: "Mon compte",
     lien: "Mon compte",
     meta: "Mon compte",
+    /** La fidélité (réglage fidelite.actif, migration 125600) : les bons, ce qui manque pour le suivant. */
+    fidelite: {
+      titre: "Ma fidélité",
+      prochain: (reste: string, remise: number) => `Encore ${reste} d'achats livrés pour votre prochain bon de ${remise} %.`,
+      cumul: (cumul: string) => `${cumul} d'achats livrés.`,
+      bons: "Vos bons",
+      bon: (remise: number) => `${remise} % de réduction`,
+      jusquau: (date: string) => `valable jusqu'au ${date}`,
+      utilise: "utilisé",
+      expire: "expiré",
+      aide: "Tapez le code au moment de commander, dans « Code promo ».",
+      copier: "Copier",
+      copie: "Copié",
+    },
     /** L'espace client : ses onglets, son profil, son carnet d'adresses (migration …_espace_client). */
     espace: {
       bonjour: (prenom: string | null) => (prenom ? `Bonjour ${prenom}` : "Bonjour"),

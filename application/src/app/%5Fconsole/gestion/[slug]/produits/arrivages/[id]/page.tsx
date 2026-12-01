@@ -8,6 +8,7 @@ import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import type { EcranArrivages } from "@/lib/gestion/arrivages";
 import type { ProduitReception } from "@/lib/gestion/reception";
+import { achatsPourArrivage } from "@/lib/gestion/achats";
 
 export const metadata: Metadata = { title: "Changer un arrivage" };
 
@@ -43,6 +44,7 @@ export default async function ChangerArrivage({
   if (!arrivage) notFound();
   if (arrivage.statut !== "attendu") redirect(`${catalogue}/arrivages#arrivage-${id}`);
   const aujourdhui = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date());
+  const achats = await achatsPourArrivage(sb, boutique.boutique_id, id);
 
   return (
     <>
@@ -54,7 +56,7 @@ export default async function ChangerArrivage({
       <div className="pile">
         {messages.erreur ? <p className="message message-erreur" role="alert">{messages.erreur}</p> : null}
         <FormArrivage action={`${catalogue}/arrivages/action`} produits={cat.data as ProduitReception[]} arrivage={arrivage}
-          aujourdhui={aujourdhui} suffixe={arrivage.id} />
+          aujourdhui={aujourdhui} suffixe={arrivage.id} achats={achats} />
       </div>
     </>
   );

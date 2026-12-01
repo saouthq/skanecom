@@ -5,6 +5,7 @@ import Image from "@/components/ImageFichier";
 import { Bouclier, Calendrier, Camion, Coche, Coeur, Maison } from "./Icones";
 import { EspacePro } from "./EspacePro";
 import { MesDevis } from "./MesDevis";
+import { MaFidelite } from "./MaFidelite";
 import { AvisCommande } from "./DonnerAvis";
 import { Connexion } from "./Connexion";
 import { MesAdresses, MesInformations, useProfil } from "./EspaceClient";
@@ -282,7 +283,10 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
 
       <div className="compte-principal" ref={refPrincipal} tabIndex={-1} aria-labelledby="rubrique-titre">
       {rubrique === "tableau" ? (
-        <Accueil profil={profil} commandes={commandes} erreur={erreurListe} reessayer={reessayerCommandes} aller={aller} motDePasse={motDePasse} />
+        <>
+          <Accueil profil={profil} commandes={commandes} erreur={erreurListe} reessayer={reessayerCommandes} aller={aller} motDePasse={motDePasse} />
+          <MaFidelite boutiqueId={boutiqueId} />
+        </>
       ) : rubrique === "informations" ? (
         profil ? <MesInformations boutiqueId={boutiqueId} profil={profil} surProfil={setProfil} /> : charge
       ) : rubrique === "adresses" ? (

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Prix } from "@/components/Prix";
 import { BoutonImprimer } from "@/components/console/BoutonImprimer";
+import { ListePreparation } from "@/components/console/ListePreparation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
@@ -53,7 +54,7 @@ export default async function Bordereaux({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ n?: string | string[]; etape?: string }>;
+  searchParams: Promise<{ n?: string | string[]; etape?: string; vue?: string }>;
 }) {
   const [{ slug }, q] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -69,26 +70,78 @@ export default async function Bordereaux({
   const exp = d.expediteur;
   const n = d.commandes.length;
   const retour = numeros?.length === 1 ? `/gestion/${slug}/commandes/${numeros[0]}` : `/gestion/${slug}?etape=a_preparer`;
+  // La liste de préparation : tout ce qu'il faut sortir des étagères pour ces colis, regroupé par
+  // article (joué le 30/11 : cinq colis, cinq bordereaux à lire pour remplir un carton).
+  const liste = q.vue === "liste";
+  const adresse = (vue: string) => {
+    const p = new URLSearchParams();
+    for (const x of numeros ?? []) p.append("n", x);
+    if (!numeros?.length && etape) p.set("etape", etape);
+    if (vue === "liste") p.set("vue", "liste");
+    return `/gestion/${slug}/bordereaux?${p}`;
+  };
+  const articles = [...d.commandes.flatMap((c) => c.lignes.map((l) => ({ ...l, numero: c.numero })))
+    .reduce((m, l) => {
+      const cle = `${l.reference ?? ""}|${l.produit}|${l.declinaison ?? ""}`;
+      const a = m.get(cle) ?? { produit: l.produit, declinaison: l.declinaison, reference: l.reference, quantite: 0, colis: [] as string[] };
+      a.quantite += l.quantite;
+      a.colis.push(l.quantite > 1 ? `${l.numero} (×${l.quantite})` : l.numero);
+      return m.set(cle, a);
+    }, new Map<string, { produit: string; declinaison: string | null; reference: string | null; quantite: number; colis: string[] }>()).values()]
+    .sort((a, b) => a.produit.localeCompare(b.produit, "fr"));
+  const pieces = articles.reduce((t, a) => t + a.quantite, 0);
+  // Les codes-barres des références à préparer : scanner une pièce la compte.
+  const { data: lusCodes } = liste && articles.length
+    ? await sb.from("variantes").select("sku, code_barres").eq("boutique_id", boutique.boutique_id)
+        .in("sku", articles.map((a) => a.reference).filter((r): r is string => Boolean(r))).not("code_barres", "is", null)
+    : { data: null };
+  const codeDeRef = new Map(((lusCodes ?? []) as { sku: string; code_barres: string }[]).map((x) => [x.sku.toUpperCase(), x.code_barres]));
+  // « Ben Arous » et « ben-arous » sont le même lieu : sans accents, tirets ni majuscules.
+  const pareil = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[-\s]+/g, " ").trim().toLowerCase();
 
   return (
     <>
       <div className="bdx-ecran">
         <EnTetePage
           avant={<Link href={retour}><Icone nom="retour" taille={14} /> {numeros?.length === 1 ? numeros[0] : "Commandes"}</Link>}
-          titre={n === 1 ? "Bordereau de livraison" : `${n} bordereaux de livraison`}
+          titre={liste ? "Liste de préparation" : n === 1 ? "Bordereau de livraison" : `${n} bordereaux de livraison`}
           description={
             <>
               {n === 0
                 ? "Aucune commande à livrer : rien à imprimer."
-                : "Deux par feuille A4, à découper et coller sur le colis. Dans la boîte d'impression, « Enregistrer en PDF » en fait un fichier."}
+                : liste
+                  ? `Tout ce qu'il faut sortir des étagères pour ${n} colis, article par article. Cochez au fur et à mesure, ou imprimez-la.`
+                  : "Deux par feuille A4, à découper et coller sur le colis. Dans la boîte d'impression, « Enregistrer en PDF » en fait un fichier."}
               {d.retraits > 0
                 ? ` ${d.retraits} commande${d.retraits > 1 ? "s" : ""} à retirer en magasin : pas de bordereau, elle${d.retraits > 1 ? "s" : ""} attend${d.retraits > 1 ? "ent" : ""} au comptoir.`
                 : ""}
             </>
           }
-          actions={n > 0 ? <BoutonImprimer libelle={n === 1 ? "Imprimer le bordereau" : `Imprimer les ${n} bordereaux`} /> : null}
+          actions={n > 0 ? (
+            <>
+              {n > 1 ? (
+                <nav className="segments bdx-vues" aria-label="Ce qu'on imprime">
+                  <Link href={adresse("bordereaux")} aria-current={liste ? undefined : "page"}>Bordereaux</Link>
+                  <Link href={adresse("liste")} aria-current={liste ? "page" : undefined}>Liste de préparation</Link>
+                </nav>
+              ) : null}
+              <BoutonImprimer libelle={liste ? "Imprimer la liste" : n === 1 ? "Imprimer le bordereau" : `Imprimer les ${n} bordereaux`} />
+            </>
+          ) : null}
         />
       </div>
+
+      {liste ? (
+        <section className="carte bdx-liste" aria-label="Liste de préparation">
+          {/* À l'impression, l'en-tête de l'écran disparaît : la feuille garde son titre. */}
+          <h2 className="bdx-liste-imprime">Liste de préparation — {n} colis</h2>
+          <p className="bdx-liste-tete discret">{pieces} pièce{pieces > 1 ? "s" : ""} · {articles.length} article{articles.length > 1 ? "s" : ""} · {n} colis</p>
+          <ListePreparation articles={articles.map((a) => ({
+            cle: `${a.reference}|${a.produit}|${a.declinaison}`, produit: a.produit, declinaison: a.declinaison,
+            reference: a.reference, quantite: a.quantite, colis: a.colis, code: a.reference ? codeDeRef.get(a.reference.toUpperCase()) ?? null : null,
+          }))} />
+        </section>
+      ) : (
 
       <div className="bdx-feuilles">
         {d.commandes.map((c) => {
@@ -119,7 +172,9 @@ export default async function Bordereaux({
                 <p className="bdx-adresse">
                   {c.ligne1}{c.ligne2 ? <><br />{c.ligne2}</> : null}
                   <br />
-                  <b>{[c.code_postal, c.ville].filter(Boolean).join(" ")}</b> — {c.gouvernorat}
+                  <b>{[c.code_postal, c.ville].filter(Boolean).join(" ")}</b>
+                  {/* « Kairouan — Kairouan » : la ville qui porte le nom de son gouvernorat ne le répète pas. */}
+                  {c.gouvernorat && pareil(c.gouvernorat) !== pareil(c.ville ?? "") ? <> — {c.gouvernorat}</> : null}
                 </p>
                 {c.note_client ? <p className="bdx-note">« {c.note_client} »</p> : null}
               </section>
@@ -154,6 +209,7 @@ export default async function Bordereaux({
           );
         })}
       </div>
+      )}
     </>
   );
 }

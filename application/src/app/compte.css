@@ -460,3 +460,24 @@ html[data-gabarit="technique"] .compte-carte { border-width: 2px; }
 .espace-reprise { border-style: dashed; align-items: center; }
 .espace-reprise .legende { margin-block-end: .25rem; }
 @media (max-width: 599px) { .espace-reprise { flex-direction: column; align-items: stretch; } .espace-reprise .btn { inline-size: 100%; } }
+
+/* ---- Ma fidélité (réglage fidelite.actif) : la jauge vers le prochain bon, les bons gagnés ---- */
+.compte-fidelite {
+  display: grid; gap: .5rem; margin-block-start: 1.25rem; padding: 1.125rem 1.25rem;
+  border: 1px solid var(--theme-filet); border-radius: var(--theme-radius-carte); background: var(--theme-surface);
+}
+.compte-fidelite h3 { margin: 0; font-size: 1.05rem; }
+.compte-fidelite h4 { margin: .5rem 0 0; font-size: .9375rem; }
+.compte-fidelite p { margin: 0; }
+.compte-fidelite-jauge { block-size: .5rem; border-radius: 999px; background: var(--theme-filet); overflow: hidden; }
+.compte-fidelite-jauge > span { display: block; block-size: 100%; border-radius: inherit; background: var(--theme-accent); }
+.compte-fidelite-bons { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.compte-fidelite-bons li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: .5rem .75rem; padding: .625rem .75rem; border: 1px dashed var(--theme-filet-fort); border-radius: var(--theme-radius-doux); }
+.compte-fidelite-bons li > span { display: grid; }
+.compte-fidelite-bons code { font-size: .9375rem; font-weight: 700; letter-spacing: .04em; }
+.compte-fidelite-bons li[data-etat] { opacity: .55; }
+.compte-fidelite-bons li[data-etat] code { text-decoration: line-through; }
+@media (max-width: 480px) {
+  .compte-fidelite-bons li { grid-template-columns: minmax(0, 1fr) auto; }
+  .compte-fidelite-bons li > span { grid-column: 1 / -1; }
+}

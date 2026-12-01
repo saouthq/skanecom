@@ -2,6 +2,8 @@ import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session
 import { memeOrigine, vers } from "@/lib/console/http";
 import { rafraichirVitrine } from "@/lib/console/vitrine-cache";
 import { messageArrivage, jourArrivage, type ReceptionArrivage } from "@/lib/gestion/arrivages";
+import { messageAchats } from "@/lib/gestion/achats";
+import { millimes } from "@/lib/console/import";
 
 /* ============================================================================
    LES GESTES SUR LES ARRIVAGES — annoncer ou changer
@@ -65,6 +67,22 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     });
     if (error) return retour(messageArrivage(error.hint, error.message), false, page);
     const r = data as { id: string; nom: string };
+    // Le fournisseur et les prix d'achat (réglage achats.suivi) : seulement si le formulaire les montrait.
+    if (f.has("achats")) {
+      const prixLignes: { variante_id: string; prix_achat: number }[] = [];
+      for (const l of lignes()) {
+        const brut = texte(`p:${l.variante_id}`);
+        if (!brut) continue;
+        const m = millimes(brut);
+        if (m === null || Number.isNaN(m)) return retour(`« ${r.nom} » enregistré, mais un prix d'achat est illisible (écrivez par exemple 120,500) : corrigez-le ici.`, false, `${base}/${r.id}`);
+        prixLignes.push({ variante_id: l.variante_id, prix_achat: m });
+      }
+      const fournisseur = texte("fournisseur_id");
+      const { error: e } = await sb.rpc("gestion_arrivage_achats", {
+        p_boutique_id: boutique.boutique_id, p_arrivage_id: r.id, p_fournisseur_id: UUID.test(fournisseur) ? fournisseur : null, p_prix: prixLignes,
+      });
+      if (e) return retour(`« ${r.nom} » enregistré, mais pas ses prix d'achat : ${messageAchats(e.hint, e.message)}`, false, `${base}/${r.id}`);
+    }
     rafraichirVitrine(slug);
     return retour(
       id ? `« ${r.nom} » enregistré, prévu le ${jourArrivage(date)}.`
@@ -85,7 +103,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       ? ` ${r.servies.length} précommande${r.servies.length > 1 ? "s servies" : " servie"} (${r.servies.join(", ")}) : ${r.servies.length > 1 ? "elles passent" : "elle passe"} « À préparer ».`
       : "";
     const attente = r.en_attente ? ` ${r.en_attente} commande${r.en_attente > 1 ? "s attendent" : " attend"} encore.` : "";
-    return retour(`« ${r.nom} » reçu : ${r.pieces} pièce${r.pieces > 1 ? "s" : ""} au stock.${servies}${attente}`, true);
+    const reliquat = r.reliquat
+      ? ` Il manquait ${r.reliquat.pieces} pièce${r.reliquat.pieces > 1 ? "s" : ""} : « ${r.reliquat.nom} » ${r.reliquat.pieces > 1 ? "les" : "la"} attend, prévu le ${jourArrivage(r.reliquat.date_prevue)}.`
+      : "";
+    return retour(`« ${r.nom} » reçu : ${r.pieces} pièce${r.pieces > 1 ? "s" : ""} au stock.${reliquat}${servies}${attente}`, true, base, r.reliquat ? `arrivage-${r.reliquat.id}` : "");
   }
 
   if (geste === "annuler") {

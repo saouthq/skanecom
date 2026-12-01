@@ -321,6 +321,20 @@ export function FormSaisie({
                     </p>
                   ) : null}
                   {client.pro ? <p className="sc-client-texte">Ses prix pro s&apos;appliquent.</p> : null}
+                  {client.en_attente?.length ? (
+                    <div className="sc-client-ligne sc-client-attente" role="note">
+                      <Icone nom="commandes" taille={16} />
+                      <span>
+                        <strong>{client.en_attente.length > 1 ? "Des commandes pas encore parties" : "Une commande pas encore partie"}</strong>
+                        <span>Ajoutez plutôt l&apos;article à {client.en_attente.length > 1 ? "l'une d'elles" : "celle-ci"} (« Modifier les articles ») : un seul colis, un seul passage du livreur.</span>
+                        {client.en_attente.map((o) => (
+                          <a key={o.numero} className="sc-attente-lien" href={`${base.replace(/\/[^/]+$/, "")}/${encodeURIComponent(o.numero)}`}>
+                            {o.numero} · {o.statut === "confirmee" ? "confirmée" : "à confirmer"} · {formatePrix(o.total_millimes)}
+                          </a>
+                        ))}
+                      </span>
+                    </div>
+                  ) : null}
                   {client.adresse ? (
                     <button type="button" className="btn btn-second btn-petit sc-reprendre" onClick={reprendAdresse}>
                       <Icone nom="lieu" taille={14} /> Livrer à sa dernière adresse : {client.adresse.ligne1}, {client.adresse.ville}

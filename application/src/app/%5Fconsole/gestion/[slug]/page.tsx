@@ -56,12 +56,16 @@ type Ligne = {
   client: { nb_commandes: number; nb_refus: number; niveau_risque: string; compte: boolean } | null;
   /** Elle attend un arrivage (précommande) : la date prévue du dernier. */
   arrivage_prevu?: string | null;
+  /** Qui s'en occupe (migration 125500) : son adresse, et si c'est moi. */
+  pris_par?: string | null;
+  a_moi?: boolean;
+  transporteur?: string | null;
 };
 
 type Liste = {
   etape: Etape;
   total: number;
-  compteurs: Record<"a_confirmer" | "a_preparer" | "precommandes" | "expediees" | "cloturees", number>;
+  compteurs: Record<"a_confirmer" | "a_preparer" | "precommandes" | "expediees" | "cloturees", number> & { a_moi?: number };
   commandes: Ligne[];
 };
 
@@ -90,7 +94,7 @@ export default async function Commandes({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ etape?: string; q?: string; page?: string; fait?: string; n?: string; ignorees?: string; erreur?: string; depuis?: string }>;
+  searchParams: Promise<{ etape?: string; q?: string; page?: string; fait?: string; n?: string; ignorees?: string; erreur?: string; depuis?: string; moi?: string; livreur?: string }>;
 }) {
   const [{ slug }, recherche] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -99,6 +103,8 @@ export default async function Commandes({
   const parDefaut = boutique.role === "preparateur" ? "a_preparer" : "a_confirmer";
   const etape = ETAPES.find((e) => e.cle === (recherche.etape ?? parDefaut)) ?? ETAPES[0];
   const q = (recherche.q ?? "").trim().slice(0, 60);
+  // « À moi » : les commandes dont je m'occupe (la répartition dans l'équipe).
+  const moi = recherche.moi === "1";
   const page = Math.max(1, Number.parseInt(recherche.page ?? "1", 10) || 1);
 
   const sb = await clientSession();
@@ -108,9 +114,14 @@ export default async function Commandes({
     p_recherche: q || null,
     p_limite: PAR_PAGE,
     p_decalage: (page - 1) * PAR_PAGE,
+    p_moi: moi,
   });
   if (error) throw new Error(`Commandes illisibles : ${error.message}`);
-  const liste = data as Liste;
+  const listeBrute = data as Liste;
+  // Le point du livreur se fait livreur par livreur : les colis en route se filtrent par transporteur (sur la page lue).
+  const livreurs = [...new Set(listeBrute.commandes.map((c) => (c.transporteur ?? "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
+  const livreur = etape.cle === "expediees" && livreurs.includes(recherche.livreur ?? "") ? recherche.livreur! : null;
+  const liste: Liste = livreur ? { ...listeBrute, commandes: listeBrute.commandes.filter((c) => (c.transporteur ?? "").trim() === livreur) } : listeBrute;
   // Un client appelle pour une commande déjà partie : rien dans l'onglet ouvert,
   // la recherche passe à toutes les commandes (et le dit).
   if (q && liste.total === 0 && etape.cle !== "toutes") {
@@ -141,8 +152,15 @@ export default async function Commandes({
   const { data: transporteurRegle } = geste === "expedier"
     ? await sb.from("reglages").select("valeur").eq("boutique_id", boutique.boutique_id).eq("cle", "livraison.transporteur").maybeSingle()
     : { data: null };
+  const { data: tu } = geste === "expedier"
+    ? await sb.from("commandes").select("transporteur").eq("boutique_id", boutique.boutique_id).not("transporteur", "is", null)
+        .order("expediee_at", { ascending: false }).limit(300)
+    : { data: null };
+  const transporteurHabituel = typeof transporteurRegle?.valeur === "string" ? transporteurRegle.valeur : "";
+  const transporteursConnus = [...new Set([transporteurHabituel, ...((tu ?? []) as { transporteur: string | null }[]).map((t) => (t.transporteur ?? "").trim())].filter(Boolean))].slice(0, 12);
   const bilan = bilanLot(recherche.fait, recherche.n, recherche.ignorees);
-  const lien = (e: string, p = 1) => `/gestion/${slug}?etape=${e}${q ? `&q=${encodeURIComponent(q)}` : ""}${p > 1 ? `&page=${p}` : ""}`;
+  const lien = (e: string, p = 1, m = moi) => `/gestion/${slug}?etape=${e}${q ? `&q=${encodeURIComponent(q)}` : ""}${p > 1 ? `&page=${p}` : ""}${m ? "&moi=1" : ""}`;
+  const lienLivreur = (l: string | null) => `${lien(etape.cle)}${l ? `&livreur=${encodeURIComponent(l)}` : ""}`;
 
   return (
     <>
@@ -174,6 +192,11 @@ export default async function Commandes({
                 <Icone nom="fichier" /> Bordereaux ({aExpedier})
               </Link>
             ) : null}
+            {etape.cle === "a_preparer" && aExpedier > 1 ? (
+              <Link href={`/gestion/${slug}/bordereaux?etape=a_preparer&vue=liste`} className="btn btn-second">
+                <Icone nom="liste" /> Liste de préparation
+              </Link>
+            ) : null}
           </>
         }
       />
@@ -186,7 +209,26 @@ export default async function Commandes({
           </Link>
         ))}
       </nav>
+      {/* Plusieurs dans l'équipe : « À moi » ne garde que les commandes dont je m'occupe. */}
+      {(liste.compteurs.a_moi ?? 0) > 0 || moi ? (
+        <p className="bo-filtre-moi">
+          <Link href={lien(etape.cle, 1, !moi)} className="ui-puce" aria-pressed={moi}>
+            <Icone nom="personne" taille={14} /> À moi <span className="compte-onglet">{liste.compteurs.a_moi ?? 0}</span>
+          </Link>
+          {moi ? <span className="discret">Seulement les commandes dont vous vous occupez.</span> : null}
+        </p>
+      ) : null}
 
+      {etape.cle === "expediees" && livreurs.length > 1 ? (
+        <nav className="bo-filtre-moi" aria-label="Par livreur">
+          <Link href={lienLivreur(null)} className="ui-puce" aria-pressed={!livreur}>Tous</Link>
+          {livreurs.map((l) => (
+            <Link key={l} href={lienLivreur(l)} className="ui-puce" aria-pressed={livreur === l}>
+              <Icone nom="camion" taille={14} /> {l} <span className="compte-onglet">{listeBrute.commandes.filter((c) => (c.transporteur ?? "").trim() === l).length}</span>
+            </Link>
+          ))}
+        </nav>
+      ) : null}
       {bilan ? <p className="message message-succes bo-message" role="status">{bilan}</p> : null}
       {recherche.erreur ? <p className="message message-erreur bo-message" role="alert">{recherche.erreur}</p> : null}
       {geste ? (
@@ -255,6 +297,9 @@ export default async function Commandes({
                     {c.mode_livraison === "retrait" ? <span className="ui-etat ui-etat-violet"><Icone nom="boutique" taille={12} /> À retirer</span> : null}
                     {/* Le livreur n'encaisse rien pour elle : la liste le dit, la barre du point ne la compte pas. */}
                     {c.payee_en_ligne ? <span className="ui-etat ui-etat-vert"><Icone nom="coche" taille={12} /> Payée en ligne</span> : null}
+                    {c.statut === "expediee" && c.transporteur ? <span className="ui-etat"><Icone nom="camion" taille={12} /> {c.transporteur}</span> : null}
+                    {c.a_moi ? <span className="ui-etat ui-etat-violet"><Icone nom="personne" taille={12} /> À moi</span>
+                      : c.pris_par ? <span className="ui-etat"><Icone nom="personne" taille={12} /> {c.pris_par.split("@")[0]}</span> : null}
                     {c.origine === "manuelle" ? <span className="ui-etat"><Icone nom="crayon" taille={12} /> Saisie par l&apos;équipe</span> : null}
                     {c.client?.compte ? (
                       numeroVerifie.has(c.numero)
@@ -292,7 +337,7 @@ export default async function Commandes({
         </ul>
       )}
 
-      {geste && liste.commandes.length ? <BarreLot formulaire={FORMULAIRE_LOT} geste={geste} transporteur={typeof transporteurRegle?.valeur === "string" ? transporteurRegle.valeur : ""} /> : null}
+      {geste && liste.commandes.length ? <BarreLot formulaire={FORMULAIRE_LOT} geste={geste} transporteur={transporteurHabituel} connus={transporteursConnus} /> : null}
 
       <Pagination page={page} pages={pages} total={liste.total} parPage={PAR_PAGE} lien={(n) => lien(etape.cle, n)} unite={["commande", "commandes"]} />
     </>

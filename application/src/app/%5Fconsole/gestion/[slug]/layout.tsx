@@ -28,6 +28,7 @@ import { BandeauMaintenance } from "@/components/console/BandeauMaintenance";
 import { GardeModifications } from "@/components/console/GardeModifications";
 import type { AnnonceBoutique } from "@/lib/console/annonces";
 import { envoyerCourrielsCommandes } from "@/lib/courriels/commandes";
+import { envoyerMessagesCommandes } from "@/lib/messages/commandes";
 
 /* ============================================================================
    LE BACKOFFICE D'UNE BOUTIQUE — pour son équipe (PRD §6.2), sur téléphone
@@ -52,6 +53,7 @@ const coquilleDe = parRequete("gestion.coquille", async (boutiqueId: string, sus
 const relancerFiles = parRequete("gestion.files", async (boutiqueId: string, skanfact: boolean) => {
   if (skanfact) enFond(envoyerFile(boutiqueId));
   enFond(envoyerCourrielsCommandes(boutiqueId));
+  enFond(envoyerMessagesCommandes(boutiqueId));
 });
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {

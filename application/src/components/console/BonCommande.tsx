@@ -8,13 +8,19 @@ import type { LigneACommander } from "@/lib/gestion/stock";
    chacune avec la quantité proposée (45 jours de ventes), modifiable, et une
    case pour la garder ou non. Trois façons de l'envoyer, sans rien installer :
    le copier pour WhatsApp (la plupart des fournisseurs en Tunisie), le
-   télécharger en CSV (Excel), l'imprimer. Rien n'est écrit en base : à la
-   livraison, « Réception d'un arrivage » fait entrer le stock.
+   télécharger en CSV (Excel), l'imprimer. Rien n'est écrit en base ; « En
+   faire un arrivage annoncé » ouvre l'annonce avec ces quantités (le
+   fournisseur, les prix d'achat s'y ajoutent), et sa réception fait entrer
+   le stock.
    ========================================================================== */
 
 type Ligne = LigneACommander & { vignette: ReactNode; lien: string };
 
-export function BonCommande({ boutique, lignes }: { boutique: string; lignes: Ligne[] }) {
+export function BonCommande({ boutique, lignes, arrivage }: {
+  boutique: string; lignes: Ligne[];
+  /** L'adresse de « Annoncer un arrivage » : le bon envoyé devient l'arrivage attendu, quantités reprises. */
+  arrivage?: string;
+}) {
   const [qte, setQte] = useState<Record<string, number>>(() => Object.fromEntries(lignes.map((l) => [l.variante_id, l.suggere])));
   const [gardees, setGardees] = useState<Set<string>>(() => new Set(lignes.filter((l) => !l.sans_vente).map((l) => l.variante_id)));
   // Une rupture qui ne se vend pas part décochée : à vous de voir s'il faut en racheter.
@@ -90,6 +96,12 @@ export function BonCommande({ boutique, lignes }: { boutique: string; lignes: Li
         <div className="bcf-gestes">
           <button type="button" className="btn btn-second btn-petit" onClick={csv} disabled={!choisies.length}>Télécharger (Excel)</button>
           <button type="button" className="btn btn-second btn-petit" onClick={imprimer} disabled={!choisies.length}>Imprimer</button>
+          {arrivage && choisies.length ? (
+            <a className="btn btn-second btn-petit"
+               href={`${arrivage}?${new URLSearchParams({ l: choisies.map((l) => `${l.variante_id}:${qte[l.variante_id]}`).join(",") })}`}>
+              En faire un arrivage annoncé
+            </a>
+          ) : null}
           <button type="button" className="btn btn-primaire btn-petit" onClick={() => void copier()} disabled={!choisies.length}>
             {copie ? "Copié : collez-le dans WhatsApp" : "Copier le bon pour WhatsApp"}
           </button>

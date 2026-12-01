@@ -6,6 +6,7 @@ import { formateMontant } from "@/lib/prix";
 import { quand } from "@/lib/gestion/libelles";
 import { PEUT_MODIFIER } from "@/lib/gestion/catalogue";
 import { DIRECTION } from "@/lib/gestion/tableau";
+import { TRANSPORTEURS, type CodeTransporteur } from "@/lib/transporteurs";
 import { SECTIONS, kilos, kilosChamp, libelleTranche, lignesJournal, montantChamp, type EtatReglages, type Reglage } from "@/lib/gestion/reglages";
 import { GROUPES, groupeDe, type Groupe } from "@/lib/gestion/reglages-ecrans";
 import { CHAMPS_LEGAUX } from "@/lib/legal";
@@ -213,6 +214,14 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   const k = groupe === "paiement" && konnect?.module_actif
     ? ((await sb.rpc("gestion_konnect", { p_boutique_id: boutique.boutique_id })).data as EtatKonnect | null)
     : null;
+  // Le transporteur connecté (migration 125700) : lu par qui peut le brancher.
+  const tr = groupe === "livraison" && ["proprietaire", "admin"].includes(boutique.role)
+    ? ((await sb.rpc("gestion_transporteur", { p_boutique_id: boutique.boutique_id })).data as EtatTransporteur | null)
+    : undefined;
+  // La fidélité donne des codes promo : sans le module Promotions, la vitrine ne les prendrait pas.
+  const promotionsOuvert = groupe === "commandes"
+    ? Boolean(((await sb.rpc("gestion_promotions_etat", { p_boutique_id: boutique.boutique_id })).data as { actif?: boolean } | null)?.actif)
+    : true;
   const retraitActif = Boolean(r.get("retrait.adresse")?.module_actif);
   const savActif = Boolean(r.get("sav.garantie_mois")?.module_actif);
   const avisActif = Boolean(r.get("avis.moderation")?.module_actif);
@@ -463,6 +472,13 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     ]}
                   />
                   <Alternative
+                    nom="achats.suivi" legende="Les achats" valeur={v("achats.suivi") ? "1" : "0"}
+                    options={[
+                      { valeur: "0", titre: "Seulement les prix de vente", aide: "Le backoffice ne parle ni de prix d'achat ni de marge. Un arrivage reçu en partie se clôt sur ce qui est venu." },
+                      { valeur: "1", titre: "Prix d'achat, marges et fournisseurs", aide: "Un prix d'achat par déclinaison (moyen, recalculé à chaque arrivage), la marge de chaque commande et du mois, la valeur du stock, vos fournisseurs. Un arrivage reçu en partie laisse un reliquat attendu. Visible du propriétaire et de l'administrateur seulement." },
+                    ]}
+                  />
+                  <Alternative
                     nom="backoffice.accueil" legende="En ouvrant le backoffice" valeur={String(v("backoffice.accueil") ?? "commandes")}
                     options={[
                       { valeur: "commandes", titre: "Les commandes", aide: "On arrive sur la liste des commandes à confirmer." },
@@ -487,12 +503,40 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     ]}
                   />
                   <Alternative
+                    nom="commande.messages_client" legende="Les messages au client (SMS, WhatsApp)" valeur={String(v("commande.messages_client") ?? "aucun")}
+                    options={[
+                      { valeur: "aucun", titre: "Aucun message", aide: "Le client suit sa commande sur la vitrine (et par e-mail, si les e-mails sont allumés)." },
+                      { valeur: "sms", titre: "Un SMS à chaque étape", aide: "Reçue, confirmée, remise au livreur (avec le montant à préparer), livrée, annulée. Un SMS court, au numéro de la commande ; jamais pour une vente au comptoir." },
+                      { valeur: "whatsapp", titre: "Un message WhatsApp à chaque étape", aide: "Les mêmes étapes, sur WhatsApp. Il faut un compte WhatsApp Business relié (clé de la boutique) et des modèles de messages validés par Meta : écrivez-nous pour le mettre en place." },
+                    ]}
+                  />
+                  <Alternative
                     nom="commande.courriel_equipe" legende="Prévenir l'équipe" valeur={v("commande.courriel_equipe") ? "1" : "0"}
                     options={[
                       { valeur: "0", titre: "Dans le backoffice", aide: "Les nouvelles commandes attendent dans « Aujourd'hui » et « Commandes »." },
                       { valeur: "1", titre: "Aussi par e-mail", aide: "Chaque commande passée sur la vitrine part au propriétaire et aux administrateurs, avec son contenu et le lien pour l'ouvrir." },
                     ]}
                   />
+                  <Alternative
+                    nom="fidelite.actif" legende="La fidélité" valeur={v("fidelite.actif") ? "1" : "0"}
+                    options={[
+                      { valeur: "0", titre: "Pas de programme de fidélité", aide: "Les codes promo se donnent à la main (Promotions)." },
+                      { valeur: "1", titre: "Un bon à chaque palier d'achats", aide: "Quand les commandes livrées d'un client franchissent le palier ci-dessous, il reçoit un code de réduction personnel, à usage unique, valable 90 jours. Il le voit dans « Mon compte » ; vous, sur sa fiche." },
+                    ]}
+                  />
+                  {!promotionsOuvert ? (
+                    <p className="aide rg-fixe"><Icone nom="cle" taille={14} /> La fidélité donne des codes promo : elle attend le module Promotions, que SkanEcom ouvre sur demande. Allumée sans lui, elle ne fait rien.</p>
+                  ) : null}
+                  <div className="deux-colonnes">
+                    <div className="champ rg-court">
+                      <label htmlFor="fidelite_palier">Palier de fidélité <span className="facultatif">TND d&apos;achats livrés</span></label>
+                      <input id="fidelite_palier" name="fidelite.palier_millimes" inputMode="decimal" defaultValue={montantChamp(v("fidelite.palier_millimes") ?? 500000)} />
+                    </div>
+                    <div className="champ rg-court">
+                      <label htmlFor="fidelite_remise">Remise du bon <span className="facultatif">%</span></label>
+                      <input id="fidelite_remise" name="fidelite.remise_pourcentage" type="number" min={1} max={30} defaultValue={Number(v("fidelite.remise_pourcentage") ?? 5)} />
+                    </div>
+                  </div>
                   <div className="champ rg-court">
                     <label htmlFor="max_en_attente">Commandes en attente par numéro</label>
                     <input id="max_en_attente" name="commande.max_en_attente" type="number" min={0} max={50} defaultValue={Number(v("commande.max_en_attente") ?? 3)} />
@@ -516,6 +560,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                 <a href="#t-gouvernorats">Gouvernorats</a>
                 <a href="#t-poids">Poids</a>
                 {retraitActif ? <a href="#t-retrait">Retrait en magasin</a> : null}
+                {tr !== undefined ? <a href="#t-transporteur">Transporteur</a> : null}
               </nav>
               <Section id="livraison" titre="Le tarif de livraison" description="Ce que paie l'acheteur pour être livré, et par qui.">
                 <form action={action} method="post">
@@ -852,6 +897,13 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                 </fieldset>
                 <Pied modifie={modifie} retour={retourDe("paiement")} />
               </form>
+            </Section>
+          ) : null}
+          {groupe === "livraison" && tr !== undefined ? (
+            <Section id="transporteur" titre="Transporteur connecté" retour={retourDe("transporteur")}
+              etat={tr ? <span className={tr.mode === "reel" ? "ui-etat ui-etat-point ui-etat-vert" : "ui-etat ui-etat-point ui-etat-ambre"}>{tr.mode === "reel" ? "Réel" : "Essai"}</span> : null}
+              description="Avec votre compte chez un transporteur, « Créer le colis » sur une commande à préparer le crée chez lui et relève le numéro de suivi. Sans transporteur branché, rien ne change : vous l'écrivez à la main.">
+              <CompteTransporteur t={tr} action={`/gestion/${slug}/reglages/transporteur`} />
             </Section>
           ) : null}
           {groupe === "paiement" && k ? (
@@ -1263,5 +1315,50 @@ function CompteKonnect({ k, action }: { k: EtatKonnect; action: string }) {
         </form>
       ) : null}
     </>
+  );
+}
+
+/** Le transporteur connecté de la boutique (public.gestion_transporteur). */
+type EtatTransporteur = { transporteur: string; cle_fin: string | null; mode: "essai" | "reel"; branche_le: string };
+
+function CompteTransporteur({ t, action }: { t: EtatTransporteur | null; action: string }) {
+  if (t) {
+    const a = TRANSPORTEURS[t.transporteur as CodeTransporteur];
+    return (
+      <div className="rg-corps rg-konnect">
+        <dl className="rg-konnect-etat">
+          <div><dt>Transporteur</dt><dd>{a?.nom ?? t.transporteur}{a && !a.relie ? " · pas encore relié" : ""}</dd></div>
+          {t.cle_fin ? <div><dt>Clé</dt><dd className="tabular-nums">…{t.cle_fin}</dd></div> : null}
+          <div><dt>Mode</dt><dd>{t.mode === "reel" ? "Réel" : "Essai"}</dd></div>
+        </dl>
+        <form action={action} method="post" className="rg-konnect-retirer">
+          <input type="hidden" name="geste" value="retirer" />
+          <button type="submit" className="btn btn-second">Retirer le transporteur</button>
+        </form>
+      </div>
+    );
+  }
+  return (
+    <form action={action} method="post" className="rg-corps pile">
+      <div className="champ">
+        <label htmlFor="tr-transporteur">Transporteur</label>
+        <select id="tr-transporteur" name="transporteur" defaultValue="simulation">
+          {(Object.entries(TRANSPORTEURS) as [CodeTransporteur, (typeof TRANSPORTEURS)[CodeTransporteur]][]).map(([code, a]) => (
+            <option key={code} value={code}>{a.nom}{a.relie ? "" : " — bientôt"}</option>
+          ))}
+        </select>
+        <span className="aide">« Simulation » crée des colis fictifs (SIM-…) pour essayer le geste ; les autres attendent la documentation de leur API.</span>
+      </div>
+      <div className="champ">
+        <label htmlFor="tr-cle">Clé d&apos;API <span className="facultatif">(pas pour la simulation)</span></label>
+        <input id="tr-cle" name="cle" type="password" autoComplete="off" spellCheck={false} />
+      </div>
+      <fieldset className="choix">
+        <legend>Mode</legend>
+        <label className="opt"><input type="radio" name="mode" value="essai" defaultChecked /> Essai</label>
+        <label className="opt"><input type="radio" name="mode" value="reel" /> Réel</label>
+      </fieldset>
+      <div><button type="submit" className="btn btn-primaire">Brancher</button></div>
+    </form>
   );
 }

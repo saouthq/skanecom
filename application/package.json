@@ -38,6 +38,7 @@
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.112.2",
     "@vinext/cloudflare": "^1.0.0",
+    "barcode-detector": "3.2.3",
     "fflate": "^0.8.3",
     "next": "16.3.0",
     "react": "19.2.8",

@@ -21,7 +21,7 @@ import type { Arrivage } from "@/lib/gestion/arrivages";
 
 const QUANTITE = /^\d{1,6}$/;
 
-export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe }: {
+export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, achats, initiales }: {
   action: string;
   produits: ProduitReception[];
   /** Changer un arrivage attendu : ses champs et ses quantités partent de là. */
@@ -29,12 +29,23 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe }
   /** AAAA-MM-JJ à Tunis : une annonce ne se fait pas pour hier. */
   aujourdhui: string;
   suffixe: string;
+  /** Des quantités déjà connues (le bon de commande du Stock) : { déclinaison: quantité }. */
+  initiales?: Record<string, string>;
+  /** Le suivi des achats (réglage achats.suivi) : le fournisseur, et un prix d'achat par ligne. */
+  achats?: { fournisseurs: { id: string; nom: string }[]; fournisseur_id: string | null; prix: Record<string, number>; couts: Record<string, number | null> };
 }) {
   const [quantites, setQuantites] = useState<Record<string, string>>(
-    () => Object.fromEntries((arrivage?.lignes ?? []).map((l) => [l.variante_id, String(l.quantite)])),
+    () => arrivage ? Object.fromEntries(arrivage.lignes.map((l) => [l.variante_id, String(l.quantite)])) : { ...(initiales ?? {}) },
   );
+  // Le prix d'achat de chaque ligne : celui de l'arrivage, sinon le prix d'achat connu de la déclinaison.
+  const [prix, setPrix] = useState<Record<string, string>>(() => Object.fromEntries([
+    // Venu du bon de commande : le prix d'achat connu, à corriger si le fournisseur a changé le sien.
+    ...Object.keys(initiales ?? {}).flatMap((k) => (achats?.couts[k] ? [[k, achats.couts[k]!] as const] : [])),
+    ...Object.entries(achats?.prix ?? {}),
+  ].map(([k, m]) => [k, (Number(m) / 1000).toFixed(3).replace(".", ",")])));
   const [filtre, setFiltre] = useState("");
-  const [epuisees, setEpuisees] = useState(false);
+  // Venu du bon de commande : on ne montre d'abord que ses lignes (« les épuisées seulement » les garde aussi).
+  const [epuisees, setEpuisees] = useState(Boolean(initiales && Object.keys(initiales).length));
 
   const cherche = filtre.trim().toLowerCase();
   const visibles = useMemo(
@@ -55,6 +66,11 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe }
   const invalides = Object.values(quantites).filter((q) => q !== "" && !QUANTITE.test(q)).length;
   const stockDe = new Map(produits.flatMap((p) => p.variantes.map((v) => [v.id, v.stock] as const)));
   const aPrecommander = saisies.filter(([id]) => (stockDe.get(id) ?? 0) <= 0).length;
+  // Le montant de la commande au fournisseur : les lignes dont le prix est tapé.
+  const montant = achats ? saisies.reduce((t, [vid, q]) => {
+    const p = Number((prix[vid] ?? "").replace(",", "."));
+    return Number.isFinite(p) && p > 0 ? t + p * Number(q) : t;
+  }, 0) : 0;
 
   const suivante = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter") return;
@@ -82,6 +98,16 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe }
           <input id={id("date")} name="date_prevue" type="date" className="entree" required
                  min={arrivage ? undefined : aujourdhui} defaultValue={arrivage?.date_prevue ?? ""} />
         </div>
+        {achats ? (
+          <div className="champ">
+            <input type="hidden" name="achats" value="1" />
+            <label htmlFor={id("fournisseur")}>Fournisseur</label>
+            <select id={id("fournisseur")} name="fournisseur_id" className="entree" defaultValue={achats.fournisseur_id ?? ""}>
+              <option value="">Sans fournisseur</option>
+              {achats.fournisseurs.map((f) => <option key={f.id} value={f.id}>{f.nom}</option>)}
+            </select>
+          </div>
+        ) : null}
         <div className="champ ar-champ-note">
           <label htmlFor={id("note")}>Note <span className="discret">(facultatif)</span></label>
           <input id={id("note")} name="note" className="entree" maxLength={300}
@@ -93,8 +119,10 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe }
         <span className="bo-recherche-champ">
           <Icone nom="recherche" />
           <input type="search" className="entree" value={filtre} onChange={(e) => setFiltre(e.target.value)}
+                 onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
                  placeholder="Filtrer : nom, marque ou référence" aria-label="Filtrer les produits" autoComplete="off" />
         </span>
+        {achats ? <p className="ar-colonnes discret">Sur chaque ligne : le prix d&apos;achat unitaire (TND), puis la quantité attendue.</p> : null}
         <label className="ar-epuisees">
           <input type="checkbox" checked={epuisees} onChange={(e) => setEpuisees(e.target.checked)} />
           Les épuisées seulement
@@ -131,6 +159,20 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe }
                       {epuisee ? "Épuisée" : `${v.stock} en stock`}
                       {lisible && epuisee ? <span className="rc-apres"> · se précommande</span> : null}
                     </span>
+                    {achats ? (
+                      <input
+                        name={`p:${v.id}`}
+                        className="entree ar-prix tabular-nums"
+                        inputMode="decimal"
+                        autoComplete="off"
+                        placeholder={achats.couts[v.id] ? (achats.couts[v.id]! / 1000).toFixed(3).replace(".", ",") : "Prix d'achat"}
+                        value={prix[v.id] ?? ""}
+                        onChange={(e) => setPrix((avant) => ({ ...avant, [v.id]: chiffresLatins(e.target.value).replace(/\s/g, "") }))}
+                        aria-label={`Prix d'achat unitaire, TND : ${p.nom}${v.libelle ? `, ${v.libelle}` : ""}`}
+                        title="Prix d'achat unitaire (TND)"
+                        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); document.getElementById(id(`q-${v.id}`))?.focus(); } }}
+                      />
+                    ) : null}
                     <input
                       id={id(`q-${v.id}`)}
                       name={`q:${v.id}`}
@@ -161,6 +203,7 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe }
           ) : (
             <>
               <b className="tabular-nums">{pieces}</b> pièce{pieces > 1 ? "s" : ""} sur <b className="tabular-nums">{saisies.length}</b> déclinaison{saisies.length > 1 ? "s" : ""}
+              {montant > 0 ? <span> · <b className="tabular-nums">{montant.toLocaleString("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 3 })}</b> TND</span> : null}
               {aPrecommander ? <span className="discret"> · {aPrecommander} épuisée{aPrecommander > 1 ? "s" : ""}</span> : null}
             </>
           )}

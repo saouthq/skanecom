@@ -33,6 +33,7 @@ begin
     (b, 'catalogue.favoris',                 'true'),
     (b, 'compte.mot_de_passe',               'true'),
     (b, 'stock.retour_au_colis_revenu',      'true'),
+    (b, 'achats.suivi',                      'true'),
     (b, 'catalogue.prevenir_retour',         'true'),
     (b, 'catalogue.ajout_carte',             'true'),
     (b, 'vitrine.partage',                   'true'),
@@ -1549,6 +1550,12 @@ begin
   -- Les livreurs ont reversé chaque semaine ; le stock est daté comme les commandes (migration simuler_suites).
   perform private.simuler_suites(b);
   perform private.nommer_paniers_demo(b);
+  -- Les prix d'achat, le fournisseur : la démo montre ses marges (réglage achats.suivi).
+  perform private.demo_achats(b);
+  -- Les vieux refus sont revenus depuis longtemps (réglage stock.retour_au_colis_revenu) :
+  -- seuls ceux des deux derniers jours sont encore « en retour ».
+  perform private.rendre_stock_commande(b, c.id) from public.commandes c
+   where c.boutique_id = b and c.statut = 'refusee' and not c.stock_reintegre and c.cloturee_at < now() - interval '2 days';
 end
 $$;
 

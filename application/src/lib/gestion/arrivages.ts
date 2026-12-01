@@ -42,7 +42,11 @@ export type EcranArrivages = {
   en_attente: number;
 };
 
-export type ReceptionArrivage = { nom: string; pieces: number; declinaisons: number; servies: string[]; en_attente: number };
+export type ReceptionArrivage = {
+  nom: string; pieces: number; declinaisons: number; servies: string[]; en_attente: number;
+  /** Le suivi des achats allumé, et des pièces manquaient : le nouvel arrivage qui les attend. */
+  reliquat: { id: string; nom: string; pieces: number; date_prevue: string } | null;
+};
 
 const MESSAGES: Record<string, string> = {
   role: "Seuls le propriétaire, l'administrateur et la préparation annoncent et reçoivent les arrivages.",

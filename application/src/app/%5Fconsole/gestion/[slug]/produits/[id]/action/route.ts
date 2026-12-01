@@ -3,6 +3,7 @@ import { memeOrigine, vers, versAvecErreur } from "@/lib/console/http";
 import { millimes } from "@/lib/console/import";
 import { formateMontant } from "@/lib/prix";
 import { rafraichirVitrine } from "@/lib/console/vitrine-cache";
+import { messageAchats } from "@/lib/gestion/achats";
 import { messageCatalogue, referenceProposee, type FicheProduit } from "@/lib/gestion/catalogue";
 import type { EcranReassort } from "@/lib/gestion/reassort";
 
@@ -72,6 +73,18 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
         p_quantite_min: minimum,
       });
       if (error) return retour(messageCatalogue(error.hint, error.message));
+      // Le code-barres : vide le retire ; déjà pris par une autre déclinaison, la base le dit.
+      if (f.has("code_barres")) {
+        const { error: e } = await sb.rpc("gestion_enregistrer_code_barres", { p_boutique_id: b, p_variante_id: vid, p_code: texte("code_barres") || null });
+        if (e) return retour(e.hint === "code_double" || e.hint === "code_barres" ? `${e.message}.` : messageCatalogue(e.hint, e.message));
+      }
+      // Le prix d'achat (réglage achats.suivi) : seulement si le champ est à l'écran ; vide le retire.
+      if (f.has("prix_achat")) {
+        const pa = prix(f.get("prix_achat"));
+        if (pa === undefined) return retour("Prix d'achat illisible : écrivez par exemple 120,500, ou laissez vide.");
+        const { error: e } = await sb.rpc("gestion_enregistrer_cout", { p_boutique_id: b, p_variante_id: vid, p_prix_achat: pa });
+        if (e) return retour(messageAchats(e.hint, e.message));
+      }
       // Le prix pro (module comptes_pro) : seulement si le champ est à l'écran ; vide le retire.
       let pro: number | null = null;
       if (f.has("prix_pro")) {
@@ -205,6 +218,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       const { error } = await sb.rpc("gestion_enregistrer_paliers", { p_boutique_id: b, p_produit_id: id, p_paliers: paliers });
       if (error) return retour(error.hint === "role" ? "Seuls la propriétaire et les administrateurs règlent les prix." : error.message);
       return retour(paliers.length ? "Prix par quantité enregistrés : la vitrine et la commande les appliquent." : "Plus de prix par quantité sur ce produit.", true);
+    }
+
+    case "dupliquer": {
+      // Un produit voisin (« la même en 18 V ») : on part de celui-ci au lieu de tout ressaisir.
+      const { data, error } = await sb.rpc("gestion_dupliquer_produit", { p_boutique_id: b, p_produit_id: id });
+      if (error) return ici()(messageCatalogue(error.hint, error.message));
+      const copie = data as { id: string };
+      return vers(`/gestion/${slug}/produits/${copie.id}?${new URLSearchParams({
+        ok: "Copie créée en brouillon. Renommez-la, changez ce qui diffère (prix, caractéristiques), ajoutez ses photos et recevez son stock.",
+      })}#t-fiche`);
     }
 
     default:

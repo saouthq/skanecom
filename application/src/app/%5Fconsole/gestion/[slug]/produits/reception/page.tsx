@@ -32,6 +32,9 @@ export default async function Reception({
   const { data, error } = await sb.rpc("gestion_reception_catalogue", { p_boutique_id: boutique.boutique_id });
   if (error) throw new Error(`Catalogue illisible : ${error.message}`);
   const produits = data as ProduitReception[];
+  // Les codes-barres : un code scanné (caméra ou douchette) compte une pièce.
+  const { data: lusCodes } = await sb.rpc("gestion_codes_barres", { p_boutique_id: boutique.boutique_id });
+  const codes = (lusCodes ?? {}) as Record<string, string>;
   const n = Number(messages.recues ?? 0);
   // Venu de la fiche d'un produit : la réception faite, y revenir (un brouillon s'y met en vitrine).
   const origine = messages.produit ? produits.find((p) => p.id === messages.produit) ?? null : null;
@@ -66,7 +69,7 @@ export default async function Reception({
           </div>
         ) : (
           // ?q= : venu de la fiche d'un produit, la réception s'ouvre filtrée sur lui.
-          <FormReception action={`${catalogue}/reception/action`} produits={produits} filtreInitial={(messages.q ?? "").slice(0, 120)} produit={origine?.id ?? null} />
+          <FormReception action={`${catalogue}/reception/action`} produits={produits} filtreInitial={(messages.q ?? "").slice(0, 120)} produit={origine?.id ?? null} codes={codes} />
         )}
       </div>
     </>

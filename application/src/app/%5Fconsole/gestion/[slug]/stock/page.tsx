@@ -9,6 +9,7 @@ import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import { formateMontant } from "@/lib/prix";
 import { urlFichier } from "@/lib/photos";
 import type { TableauStock } from "@/lib/gestion/stock";
+import { etatAchats } from "@/lib/gestion/achats";
 
 export const metadata: Metadata = { title: "Stock" };
 
@@ -33,6 +34,9 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
   const { data, error } = await sb.rpc("gestion_stock_tableau", { p_boutique_id: boutique.boutique_id });
   if (error) throw new Error(`Stock illisible : ${error.message}`);
   const t = data as TableauStock;
+  const achats = await etatAchats(sb, boutique.boutique_id);
+  const { data: pm } = await sb.rpc("gestion_promotions_etat", { p_boutique_id: boutique.boutique_id });
+  const promotions = Boolean((pm as { actif?: boolean } | null)?.actif);
   const c = t.chiffres;
   const catalogue = `/gestion/${slug}/produits`;
 
@@ -55,6 +59,7 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
             <p className="tb-libelle">En stock</p>
             <p className="tb-valeur tabular-nums">{c.pieces.toLocaleString("fr-FR")} <span>pièces</span></p>
             <p className="tb-detail">{formateMontant(c.valeur_millimes)} TND au prix de vente · {c.references} références</p>
+            {achats.lisible ? <p className="tb-detail"><Link href={`/gestion/${slug}/marges`}>Sa valeur au prix d&apos;achat, les marges</Link></p> : null}
           </article>
           <Link className="carte tb-chiffre st-chiffre-lien" href="#a-commander" data-alerte={c.a_commander ? "" : undefined}>
             <p className="tb-libelle">À commander</p>
@@ -89,6 +94,7 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
           ) : (
             <BonCommande
               boutique={boutique.nom}
+              arrivage={stocke ? `${catalogue}/arrivages/nouveau` : undefined}
               lignes={t.a_commander.map((l) => ({
                 ...l,
                 vignette: l.photo ? <Image src={urlFichier(l.photo)} alt="" width={44} height={44} /> : null,
@@ -103,7 +109,7 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
             <div className="carte-tete">
               <div>
                 <h2 id="t-retours" className="carte-titre-icone"><Icone nom="refus" /> Colis refusés qui reviennent</h2>
-                <p>Leurs pièces ne sont pas encore en stock. Quand le livreur rapporte le colis, ouvrez la commande et cliquez « Colis revenu ».</p>
+                <p>Leurs pièces ne sont pas encore en stock. Quand le livreur rapporte le colis, « Colis revenu » les remet en vente.</p>
               </div>
             </div>
             <ul className="st-liste" role="list">
@@ -115,6 +121,13 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
                   </span>
                   <span className="st-dort"><b className="tabular-nums">{r.pieces} pièce{r.pieces > 1 ? "s" : ""}</b><span className="discret">à remettre en stock</span></span>
                   <span className="st-valeur tabular-nums">{formateMontant(r.total_millimes)} <span className="discret">TND</span></span>
+                  {stocke ? (
+                    /* Le colis est là : un geste, sans ouvrir la commande. */
+                    <form action={`/gestion/${slug}/commandes/${encodeURIComponent(r.numero)}/action`} method="post" className="st-retour-geste">
+                      <input type="hidden" name="action" value="colis-revenu" />
+                      <button type="submit" className="btn btn-second btn-petit"><Icone nom="rendre" taille={14} /> Colis revenu</button>
+                    </form>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -127,7 +140,8 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
               <h2 id="t-dormants" className="carte-titre-icone"><Icone nom="horloge" /> Ce qui dort</h2>
               <p>En stock, rien de vendu depuis 60 jours : le plus d&apos;argent immobilisé d&apos;abord. Une promotion, une mise en avant, ou ne plus en recommander.</p>
             </div>
-            <Link className="btn btn-second btn-petit" href={`/gestion/${slug}/promotions`}>Faire une promotion</Link>
+            {/* Sans le module Promotions, le lien menait à « module fermé ». */}
+            {promotions ? <Link className="btn btn-second btn-petit" href={`/gestion/${slug}/promotions`}>Faire une promotion</Link> : null}
           </div>
           {t.dormants.length === 0 ? (
             <p className="discret">Tout se vend : rien ne dort depuis 60 jours.</p>

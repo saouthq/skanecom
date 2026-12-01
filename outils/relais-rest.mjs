@@ -62,6 +62,7 @@ const TYPES = { ".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/p
 
 const JOURNAL_SMS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../.outils/sms.log");
 const SMS = new Map(); // numéro (chiffres seuls) → dernier code
+const MESSAGES_SMS = new Map();
 const JOURNAL_EMAILS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../.outils/emails.log");
 const EMAILS = new Map(); // adresse (minuscules) → { code, type }
 const RENDUS = new Map(); // adresse (minuscules) → { nom, sujet, html, texte, code }
@@ -99,15 +100,26 @@ function recoitSms(req, res) {
   req.on("data", (morceau) => (corps += morceau));
   req.on("end", async () => {
     try {
-      const { user, sms } = JSON.parse(corps);
+      const { user, sms, texte } = JSON.parse(corps);
       const numero = chiffres(user?.phone);
-      SMS.set(numero, String(sms?.otp ?? ""));
-      await appendFile(JOURNAL_SMS, `${new Date().toISOString()}  +${numero}  code ${sms?.otp}\n`);
+      if (sms?.otp) {
+        SMS.set(numero, String(sms.otp));
+        await appendFile(JOURNAL_SMS, `${new Date().toISOString()}  +${numero}  code ${sms.otp}\n`);
+      } else {
+        // Un SMS libre (les messages de commande) : gardé dans l'ordre, lisible par /sms-dev/messages.
+        MESSAGES_SMS.set(numero, [...(MESSAGES_SMS.get(numero) ?? []), String(texte ?? "")].slice(-20));
+        await appendFile(JOURNAL_SMS, `${new Date().toISOString()}  +${numero}  ${String(texte ?? "").replace(/\s+/g, " ")}\n`);
+      }
       res.writeHead(200, { "content-type": "application/json" }).end("{}");
     } catch {
       res.writeHead(400, { "content-type": "application/json" }).end('{"error":{"http_code":400,"message":"SMS illisible"}}');
     }
   });
+}
+
+function messagesSms(url, res) {
+  const liste = MESSAGES_SMS.get(chiffres(new URL(url, "http://relais").searchParams.get("telephone"))) ?? [];
+  res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ messages: liste }));
 }
 
 function dernierSms(url, res) {
@@ -248,6 +260,7 @@ http
     if (req.url.startsWith("/fichiers/")) return sertFichier(req.url, res);
     if (req.url === "/sms-dev" && req.method === "POST") return recoitSms(req, res);
     if (req.url.startsWith("/sms-dev/dernier") && req.method === "GET") return dernierSms(req.url, res);
+    if (req.url.startsWith("/sms-dev/messages") && req.method === "GET") return messagesSms(req.url, res);
     if (req.url === "/email-dev" && req.method === "POST") return recoitEmail(req, res);
     if (req.url === "/email-dev/rendu" && req.method === "POST") return recoitRendu(req, res);
     if (req.url.startsWith("/email-dev/rendu/dernier") && req.method === "GET") return dernierRendu(req.url, res);

@@ -32,6 +32,8 @@ import { formatePrix } from "@/lib/prix";
 import { canal as canalDe } from "@/lib/gestion/saisie";
 import { jourArrivage } from "@/lib/gestion/arrivages";
 import { pastilleConfiance, type Confiance } from "@/lib/gestion/clients";
+import { etatAchats, libelleTaux, tauxMarge, type MargeCommande } from "@/lib/gestion/achats";
+import { TRANSPORTEURS, type CodeTransporteur } from "@/lib/transporteurs";
 
 /* ============================================================================
    LA FICHE D'UNE COMMANDE — en tête, le geste du moment, selon l'étape :
@@ -140,6 +142,10 @@ const FAIT: Record<string, string> = {
   "a-la-livraison": "Noté : le client paiera à la livraison.",
   facturation: "Facture enregistrée : au nom de la société.",
   "facturation-retirer": "Facture au nom de la personne qui commande.",
+  prise: "C'est noté : vous vous en occupez. Elle paraît dans « À moi ».",
+  confiee: "Commande confiée : elle paraît dans sa liste « À moi ».",
+  liberee: "Plus personne n'est noté sur cette commande.",
+  colis: "Colis créé chez le transporteur : son numéro de suivi est noté ci-dessous. Remettez-le au livreur, puis « Marquer expédiée ».",
 };
 
 /** Après un geste, la liste du travail qui suit : la prochaine à appeler, le prochain colis à
@@ -257,7 +263,9 @@ const LIVRER: Role[] = ["proprietaire", "admin", "confirmateur", "preparateur"];
 /** Ce que l'équipe sait du client — pourquoi il est surveillé ou bloqué, la note de sa fiche : à lire avant d'appeler, de préparer, de livrer. */
 function ASavoir({ client, maintenant, titre }: { client: NonNullable<Fiche["client"]>; maintenant: Date; titre?: string }) {
   const v = client.niveau_risque !== "normal" ? client.vigilance : null;
-  if (!v && !client.note) return null;
+  // Ses refus à la porte : à dire avant d'appeler, pas seulement dans la colonne d'à côté.
+  const refus = client.nb_refus > 0 ? client.nb_refus : 0;
+  if (!v && !client.note && !refus) return null;
   const niveau = client.niveau_risque === "bloque" ? "Bloqué pour la vitrine" : "Surveillé";
   return (
     <div className="bo-a-savoir" role="note" aria-label={titre ?? "À savoir sur ce client"}>
@@ -268,6 +276,15 @@ function ASavoir({ client, maintenant, titre }: { client: NonNullable<Fiche["cli
           <span>
             <strong>{niveau}</strong>{v?.motif ? <> : {v.motif}</> : null}
             {v ? <span className="bo-a-savoir-meta">{v.auteur ? `${v.auteur} · ` : ""}{quand(v.le, maintenant)}</span> : null}
+          </span>
+        </p>
+      ) : null}
+      {refus && client.niveau_risque === "normal" ? (
+        <p className="bo-a-savoir-ligne bo-a-savoir-surveille">
+          <Icone nom="alerte" taille={16} />
+          <span>
+            <strong>{refus} colis refusé{refus > 1 ? "s" : ""} à la porte</strong> sur {client.nb_commandes} commande{client.nb_commandes > 1 ? "s" : ""} :
+            faites-lui confirmer qu&apos;il sera là et qu&apos;il paiera.
           </span>
         </p>
       ) : null}
@@ -333,6 +350,10 @@ export async function generateMetadata({ params }: { params: Promise<{ numero: s
   return { title: (await params).numero };
 }
 
+const LIBELLES_EVENEMENT_MESSAGE: Record<string, string> = {
+  recue: "commande reçue", confirmee: "confirmée", expediee: "remise au livreur", livree: "livrée", annulee: "annulée",
+};
+
 export default async function FicheCommande({
   params,
   searchParams,
@@ -352,6 +373,20 @@ export default async function FicheCommande({
     ? await sb.rpc("gestion_numeros_verifies", { p_boutique_id: boutique.boutique_id, p_commandes: [f.numero] })
     : { data: [] };
   const numeroVerifie = ((verifiees as string[] | null) ?? []).includes(f.numero);
+  // La marge de la commande (réglage achats.suivi ; propriétaire et administrateur).
+  const achats = await etatAchats(sb, boutique.boutique_id);
+  const { data: lueMarge } = achats.lisible
+    ? await sb.rpc("gestion_marge_commande", { p_boutique_id: boutique.boutique_id, p_numero: f.numero })
+    : { data: null };
+  const marge = lueMarge as MargeCommande | null;
+  // Qui s'en occupe (la répartition dans l'équipe, migration 125500).
+  const { data: lusPrise } = await sb.rpc("gestion_prise_en_charge", { p_boutique_id: boutique.boutique_id, p_numero: f.numero });
+  const prise = lusPrise as { pris_par: string | null; pris_le: string | null; moi: string; peut_confier: boolean; equipe: { user_id: string; email: string; role: string }[] } | null;
+  const prisPar = prise?.pris_par ? prise.equipe.find((m) => m.user_id === prise.pris_par) : null;
+  const ouverte = !["livree", "refusee", "annulee"].includes(f.statut);
+  // Les SMS / messages WhatsApp partis au client (réglage commande.messages_client).
+  const { data: lusMessages } = await sb.rpc("gestion_messages_commande", { p_boutique_id: boutique.boutique_id, p_numero: f.numero });
+  const messagesClient = ((lusMessages ?? []) as { evenement: string; canal: string; etat: string; le: string; erreur: string | null }[]);
   // Ce que SkanFact sait de la commande (module skanfact) : sa facture, ses paiements, ses avoirs.
   const { data: sf } = await sb.rpc("gestion_skanfact_commande", { p_boutique_id: boutique.boutique_id, p_numero: f.numero });
   // Le transporteur habituel de la boutique (Réglages → Livraison) : l'expédition
@@ -360,6 +395,9 @@ export default async function FicheCommande({
     ? await sb.from("reglages").select("valeur").eq("boutique_id", boutique.boutique_id).eq("cle", "livraison.transporteur").maybeSingle()
     : { data: null };
   const transporteurParDefaut = typeof transporteurRegle?.valeur === "string" ? transporteurRegle.valeur : "";
+  // Le transporteur connecté (migration 125700) : « Créer le colis » chez lui.
+  const { data: tb } = f.statut === "confirmee" ? await sb.rpc("gestion_transporteur_branche", { p_boutique_id: boutique.boutique_id }) : { data: null };
+  const transporteurBranche = (tb as string | null) ?? null;
   // Les transporteurs déjà utilisés par la boutique : on choisit au lieu de retaper (et de mal orthographier).
   const { data: tu } = f.statut === "confirmee"
     ? await sb.from("commandes").select("transporteur").eq("boutique_id", boutique.boutique_id).not("transporteur", "is", null)
@@ -367,6 +405,11 @@ export default async function FicheCommande({
     : { data: null };
   const transporteursConnus = [...new Set([transporteurParDefaut, ...((tu ?? []) as { transporteur: string | null }[]).map((t) => (t.transporteur ?? "").trim())].filter(Boolean))].slice(0, 12);
   const etatSkanFact = sf as EtatFactureSkanFact | null;
+  // Après un appel : la prochaine commande à appeler, sans repasser par la liste (20 appels le matin).
+  const { data: file } = messages.fait && SUITE[messages.fait]?.[0] === "a_confirmer"
+    ? await sb.rpc("gestion_liste_commandes", { p_boutique_id: boutique.boutique_id, p_etape: "a_confirmer", p_recherche: null, p_limite: 3, p_decalage: 0 })
+    : { data: null };
+  const suivante = (((file as { commandes?: { numero: string; contact_nom: string }[] } | null)?.commandes) ?? []).find((c) => c.numero !== f.numero) ?? null;
   const { data: rc } = f.statut === "expediee" && f.mode_livraison !== "retrait"
     ? await sb.from("reglages").select("valeur").eq("boutique_id", boutique.boutique_id).eq("cle", "stock.retour_au_colis_revenu").maybeSingle()
     : { data: null };
@@ -466,7 +509,11 @@ export default async function FicheCommande({
         description={
           <>
             {f.sur_place ? `Vendue au comptoir${f.saisie_par ? ` par ${f.saisie_par}` : ""}` : saisie ? `Reçue ${saisie.par}, saisie${f.saisie_par ? ` par ${f.saisie_par}` : ""}` : "Passée"} {quand(f.cree_le, maintenant)} · {age(f.cree_le, maintenant)} · {articles} article{articles > 1 ? "s" : ""} ·{" "}
-            <strong className="text-encre">{formatePrix(f.total_millimes)}</strong> {f.sur_place ? "payés au comptoir" : payeeEnLigne ? "payés en ligne" : enLigne ? "à payer en ligne" : retrait ? "au retrait" : "à la livraison"}
+            <strong className="text-encre">{formatePrix(f.total_millimes)}</strong> {f.sur_place ? "payés au comptoir" : payeeEnLigne ? "payés en ligne"
+              // Refusée ou annulée : rien ne sera encaissé (l'en-tête disait encore « à la livraison »).
+              : f.statut === "refusee" || f.statut === "annulee" ? "non encaissés"
+              : f.statut === "livree" ? (retrait ? "encaissés au retrait" : "encaissés à la livraison")
+              : enLigne ? "à payer en ligne" : retrait ? "au retrait" : "à la livraison"}
           </>
         }
         actions={
@@ -502,6 +549,33 @@ export default async function FicheCommande({
         ))}
       </ol>
 
+      {prise && ouverte && prise.equipe.length > 1 ? (
+        <form action={action} method="post" className="bo-prise" data-moi={prise.pris_par === prise.moi ? "" : undefined}>
+          <input type="hidden" name="action" value="prendre" />
+          <Icone nom="personne" taille={16} />
+          <span className="bo-prise-qui">
+            {prise.pris_par === prise.moi ? <b>Vous vous en occupez</b>
+              : prisPar ? <>Pris par <b>{prisPar.email}</b></>
+              : "Personne ne s'en occupe"}
+            {prise.pris_le ? <span className="discret"> · {quand(prise.pris_le, maintenant)}</span> : null}
+          </span>
+          {prise.peut_confier ? (
+            <span className="bo-prise-confier">
+              <label htmlFor="prise-qui" className="sr-only">Confier à</label>
+              <select id="prise-qui" name="qui" defaultValue={prise.pris_par ?? ""}>
+                <option value="">Personne</option>
+                {prise.equipe.map((m) => <option key={m.user_id} value={m.user_id}>{m.user_id === prise.moi ? `Moi (${m.email})` : m.email}</option>)}
+              </select>
+              <button type="submit" className="btn btn-second btn-petit">Confier</button>
+            </span>
+          ) : prise.pris_par === prise.moi ? (
+            <button type="submit" name="qui" value="" className="btn btn-second btn-petit">Ne plus m&apos;en occuper</button>
+          ) : (
+            <button type="submit" name="qui" value="moi" className="btn btn-second btn-petit">Je m&apos;en occupe</button>
+          )}
+        </form>
+      ) : null}
+
       <div className="pile">
         {fait ? (
           <p className="message message-succes bo-message" role="status">
@@ -516,6 +590,10 @@ export default async function FicheCommande({
                   </>
                 : messages.fait === "saisie"
                 ? <Link href={`/gestion/${slug}/commandes/nouvelle`}>Saisir une autre commande</Link>
+                : messages.fait && suivante && SUITE[messages.fait]?.[0] === "a_confirmer"
+                  ? <Link href={`/gestion/${slug}/commandes/${encodeURIComponent(suivante.numero)}`} autoFocus>
+                      Appeler la suivante : {suivante.contact_nom} ({suivante.numero})
+                    </Link>
                 : messages.fait && SUITE[messages.fait]
                   ? <Link href={`/gestion/${slug}?etape=${SUITE[messages.fait][0]}`}>{SUITE[messages.fait][1]}</Link>
                   : null}
@@ -735,6 +813,14 @@ export default async function FicheCommande({
                 <p className="bo-action-aide">
                   Confirmée {f.confirmee_le ? quand(f.confirmee_le, maintenant) : ""}. Préparez les articles ci-dessous, puis remettez le colis au livreur.
                 </p>
+                {peut(role, EXPEDIER) && transporteurBranche && !f.numero_suivi ? (
+                  /* Un transporteur connecté (Réglages → Livraison) : le colis se crée chez lui, le suivi revient tout seul. */
+                  <form action={`/gestion/${slug}/commandes/${encodeURIComponent(f.numero)}/colis`} method="post" className="bo-colis">
+                    <button type="submit" className="btn btn-second">
+                      <Icone nom="colis" /> Créer le colis chez {TRANSPORTEURS[transporteurBranche as CodeTransporteur]?.nom ?? transporteurBranche}
+                    </button>
+                  </form>
+                ) : null}
                 {peut(role, EXPEDIER) ? (
                   <form action={action} method="post" className="bo-formulaire">
                     <input type="hidden" name="action" value="expedier" />
@@ -839,7 +925,9 @@ export default async function FicheCommande({
                 {payeeEnLigne && f.statut !== "livree" ? <p className="bo-action-aide">{REMBOURSER}</p> : null}
                 {colisEnRetour ? (
                   <div className="bo-retour">
-                    <p className="bo-action-aide"><b>Le colis revient.</b> Ses {articles} pièce{articles > 1 ? "s" : ""} ne sont pas encore en stock : le site ne les revend pas tant qu&apos;elles ne sont pas sur l&apos;étagère.</p>
+                    <p className="bo-action-aide"><b>Le colis revient.</b> {articles > 1
+                      ? <>Ses {articles} pièces ne sont pas encore en stock : le site ne les revend pas tant qu&apos;elles ne sont pas sur l&apos;étagère.</>
+                      : <>Sa pièce n&apos;est pas encore en stock : le site ne la revend pas tant qu&apos;elle n&apos;est pas sur l&apos;étagère.</>}</p>
                     {peut(role, ["proprietaire", "admin", "confirmateur", "preparateur"]) ? (
                       <form action={action} method="post">
                         <input type="hidden" name="action" value="colis-revenu" />
@@ -943,6 +1031,23 @@ export default async function FicheCommande({
                   </dt>
                   <dd><Prix millimes={f.total_millimes} fort /></dd>
                 </div>
+                {marge && marge.lignes > 0 && marge.lignes_sans_cout < marge.lignes ? (
+                  <div className="bo-marge">
+                    <dt>
+                      Marge sur les articles
+                      {marge.lignes_sans_cout ? <span className="discret"> ({marge.lignes_sans_cout} sans prix d&apos;achat)</span> : null}
+                    </dt>
+                    <dd>
+                      <Prix millimes={marge.marge} />
+                      <span className="discret"> · {libelleTaux(tauxMarge(marge.ventes_couvertes, marge.ventes_couvertes - marge.marge))}</span>
+                    </dd>
+                  </div>
+                ) : marge && marge.lignes > 0 ? (
+                  <div className="bo-marge">
+                    <dt>Marge</dt>
+                    <dd className="discret">prix d&apos;achat inconnus</dd>
+                  </div>
+                ) : null}
               </dl>
             </section>
 
@@ -967,6 +1072,19 @@ export default async function FicheCommande({
                   </li>
                 ))}
               </ol>
+              {messagesClient.length ? (
+                <ul className="bo-messages-client" role="list" aria-label="Messages au client">
+                  {messagesClient.map((m) => (
+                    <li key={`${m.evenement}-${m.le}`} data-etat={m.etat}>
+                      <Icone nom={m.canal === "whatsapp" ? "telephone" : "courriel"} taille={14} />
+                      {m.canal === "whatsapp" ? "WhatsApp" : "SMS"} « {LIBELLES_EVENEMENT_MESSAGE[m.evenement] ?? m.evenement} »
+                      {" "}<span className="discret">
+                        {m.etat === "fait" ? `envoyé ${quand(m.le, maintenant)}` : m.etat === "a_envoyer" ? "en cours d'envoi" : m.etat === "sans_numero" ? "pas de numéro valable" : `non parti${m.erreur ? ` (${m.erreur})` : ""}`}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </section>
           </div>
 

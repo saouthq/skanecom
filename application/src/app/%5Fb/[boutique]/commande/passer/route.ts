@@ -4,6 +4,7 @@ import { clientAcheteur } from "@/lib/supabase-acheteur";
 import { memeOrigine } from "@/lib/origine";
 import { COOKIE_COMMANDE, NUMERO_DEVIS, SAISIE_CODE, raisonDe, type Raison, type ReponsePasser } from "@/lib/commande";
 import { envoyerCourrielsCommandes } from "@/lib/courriels/commandes";
+import { envoyerMessagesCommandes } from "@/lib/messages/commandes";
 import { enFond } from "@/lib/gestion/skanfact";
 import { ouvrirPourCommande } from "@/lib/paiement/commande";
 
@@ -110,6 +111,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
   }
   // Les e-mails de la commande (au client, à l'équipe), si la boutique les a réglés : en fond.
   if (!resultat.rejouee && cadre) enFond(envoyerCourrielsCommandes(cadre.boutique.id));
+  if (!resultat.rejouee && cadre) enFond(envoyerMessagesCommandes(cadre.boutique.id));
   const securise = (req.headers.get("origin") ?? "").startsWith("https:");
   const origine = devis ? ".devis" : corps.origine === "express" ? ".express" : "";
   magasin.set(COOKIE_COMMANDE, `${resultat.numero}.${resultat.jeton}${origine}`, {

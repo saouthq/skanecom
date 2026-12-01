@@ -10,6 +10,7 @@ import { PEUT_FIXER, type Objectif } from "@/lib/gestion/objectif";
 import { formateMontant } from "@/lib/prix";
 import { DIRECTION, delta, duree, pourcent, type Synthese, type Tableau } from "@/lib/gestion/tableau";
 import { canal as canalDe } from "@/lib/gestion/saisie";
+import { etatAchats } from "@/lib/gestion/achats";
 
 export const metadata: Metadata = { title: "Tableau de bord" };
 
@@ -61,6 +62,7 @@ export default async function TableauDeBord({
   ]);
   if (error || eob) throw new Error(`Tableau de bord illisible : ${(error ?? eob)?.message}`);
   const t = data as Tableau;
+  const achats = await etatAchats(sb, boutique.boutique_id);
   const objectif = dob as Objectif;
   const c: Partial<Synthese> = t.courante;
   const p: Partial<Synthese> = t.precedente;
@@ -78,7 +80,8 @@ export default async function TableauDeBord({
       <EnTetePage
         titre="Tableau de bord"
         description={`Du ${JOUR.format(new Date(t.du))} au ${JOUR.format(new Date(t.au))} : les commandes passées sur la période, et ce qu'elles sont devenues.`}
-        actions={
+        actions={<>
+          {achats.lisible ? <Link className="btn btn-second" href={`/gestion/${slug}/marges`}><Icone nom="tendance" taille={16} /> Marges</Link> : null}
           <nav className="segments tb-periodes" aria-label="Période">
             {PERIODES.map((n) => (
               <Link key={n} href={`/gestion/${slug}/tableau?jours=${n}`} aria-current={n === jours ? "page" : undefined}>
@@ -86,7 +89,7 @@ export default async function TableauDeBord({
               </Link>
             ))}
           </nav>
-        }
+        </>}
       />
 
       {recherche.ok ? <p className="message message-succes mb-4" role="status">{recherche.ok}</p> : null}

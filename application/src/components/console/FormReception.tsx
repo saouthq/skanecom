@@ -4,6 +4,7 @@ import { chiffresLatins } from "@/lib/chiffres";
 import { useMemo, useState, type KeyboardEvent } from "react";
 import Image from "@/components/ImageFichier";
 import { Icone } from "./Icone";
+import { ScanCode } from "./ScanCode";
 import { urlFichier } from "@/lib/photos";
 import type { ProduitReception } from "@/lib/gestion/reception";
 
@@ -24,8 +25,10 @@ const QUANTITE = /^\d{1,6}$/;
 /** Au-delà, la page ne déroule pas tout le catalogue : on cherche, ou on part des stocks bas. */
 const GROS_CATALOGUE = 20;
 
-export function FormReception({ action, produits, filtreInitial = "", produit = null }: {
+export function FormReception({ action, produits, filtreInitial = "", produit = null, codes = {} }: {
   action: string; produits: ProduitReception[]; filtreInitial?: string;
+  /** Les codes-barres de la boutique ({ variante_id: code }) : un code scanné ajoute une pièce à sa ligne. */
+  codes?: Record<string, string>;
   /** Venu de la fiche de ce produit : la réception faite, la page propose d'y revenir. */
   produit?: string | null;
 }) {
@@ -63,6 +66,32 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
     return { id, q: Number(q), nom: p ? `${p.nom}${v?.libelle ? ` · ${v.libelle}` : ""}` : id, sku: v?.sku ?? "" };
   });
 
+  // Scanner : chaque lecture ajoute une pièce à la déclinaison du code (son code-barres, sinon sa référence).
+  const [lu, setLu] = useState<string | null>(null);
+  const parCode = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const p of produits) for (const v of p.variantes) m.set(v.sku.toUpperCase(), v.id);
+    for (const [vid, c] of Object.entries(codes)) m.set(c.toUpperCase(), vid);
+    return m;
+  }, [produits, codes]);
+  const scanne = (code: string) => {
+    const vid = parCode.get(code.toUpperCase());
+    if (!vid) { setLu(`« ${code} » : aucun article avec ce code. Ajoutez-le sur sa fiche (code-barres).`); return; }
+    const p = produits.find((x) => x.variantes.some((v) => v.id === vid))!;
+    const v = p.variantes.find((x) => x.id === vid)!;
+    let total = 0;
+    setQuantites((avant) => {
+      const n = (QUANTITE.test(avant[vid] ?? "") ? Number(avant[vid]) : 0) + 1;
+      total = n;
+      return { ...avant, [vid]: String(n) };
+    });
+    // La ligne paraît (un gros catalogue la cachait) et se voit.
+    window.setTimeout(() => {
+      document.getElementById(`q-${vid}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+      setLu(`${p.nom}${v.libelle ? ` · ${v.libelle}` : ""} : ${total} reçue${total > 1 ? "s" : ""}`);
+    }, 0);
+  };
+
   // Entrée : la déclinaison suivante (on saisit un bon de livraison ligne à ligne).
   const suivante = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter") return;
@@ -78,11 +107,22 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
           onReset={() => { setQuantites({}); setEnvoi(false); }}>
       {produit ? <><input type="hidden" name="produit" value={produit} /><input type="hidden" name="filtre" value={filtreInitial} /></> : null}
       <div className="rc-filtre">
-        <span className="bo-recherche-champ">
-          <Icone nom="recherche" />
-          <input type="search" className="entree" value={filtre} onChange={(e) => setFiltre(e.target.value)}
-                 placeholder="Chercher : nom, marque ou référence du bon" aria-label="Chercher les produits reçus" autoComplete="off" />
+        <span className="rc-filtre-ligne">
+          <span className="bo-recherche-champ">
+            <Icone nom="recherche" />
+            <input type="search" className="entree" value={filtre} onChange={(e) => setFiltre(e.target.value)}
+                   onKeyDown={(e) => {
+                     // Une douchette tape le code puis Entrée : la pièce est comptée, le champ se vide.
+                     // Entrée dans le filtre n'enregistre jamais la réception.
+                     if (e.key !== "Enter") return;
+                     e.preventDefault();
+                     if (parCode.has(filtre.trim().toUpperCase())) { scanne(filtre.trim()); setFiltre(""); }
+                   }}
+                   placeholder="Chercher : nom, marque, référence ou code-barres" aria-label="Chercher les produits reçus" autoComplete="off" />
+          </span>
+          <ScanCode onCode={scanne} continu dernier={lu} />
         </span>
+        {lu ? <p className="rc-lu" role="status">{lu}</p> : null}
         {gros && !cherche ? (
           <p className="rc-aide discret">
             {tout

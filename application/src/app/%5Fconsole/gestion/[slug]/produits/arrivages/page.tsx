@@ -7,6 +7,8 @@ import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import { jourArrivage, joursAvant, type Arrivage, type EcranArrivages } from "@/lib/gestion/arrivages";
 import { quand } from "@/lib/gestion/libelles";
+import { Prix } from "@/components/Prix";
+import { etatAchats, type AchatsArrivages } from "@/lib/gestion/achats";
 
 export const metadata: Metadata = { title: "Arrivages" };
 
@@ -42,6 +44,10 @@ export default async function Arrivages({
   const { data, error } = await sb.rpc("gestion_arrivages", { p_boutique_id: boutique.boutique_id });
   if (error) throw new Error(`Arrivages illisibles : ${error.message}`);
   const ecran = data as EcranArrivages;
+  // Le suivi des achats (réglage achats.suivi) : fournisseur, montant et reliquat de chaque arrivage.
+  const etat = await etatAchats(sb, boutique.boutique_id);
+  const { data: lusAchats } = etat.lisible ? await sb.rpc("gestion_arrivages_achats", { p_boutique_id: boutique.boutique_id }) : { data: null };
+  const achats = lusAchats as AchatsArrivages | null;
   const base = `${catalogue}/arrivages`;
   const action = `${base}/action`;
   const attendus = ecran.arrivages.filter((a) => a.statut === "attendu");
@@ -54,7 +60,10 @@ export default async function Arrivages({
         avant={<Link href={catalogue}><Icone nom="retour" taille={14} /> Catalogue</Link>}
         titre="Arrivages"
         description="Le conteneur commandé, avant qu'il n'arrive : ce qu'il apporte et quand. Ses pièces épuisées se précommandent sur la vitrine ; à la réception, les précommandes sont servies d'abord."
-        actions={<Link href={`${base}/nouveau`} className="btn btn-primaire"><Icone nom="calendrier" /> Annoncer un arrivage</Link>}
+        actions={<>
+          {achats ? <Link href={`${catalogue}/fournisseurs`} className="btn btn-second"><Icone nom="equipe" /> Fournisseurs</Link> : null}
+          <Link href={`${base}/nouveau`} className="btn btn-primaire"><Icone nom="calendrier" /> Annoncer un arrivage</Link>
+        </>}
       />
       <div className="pile">
         {messages.ok ? <p className="message message-succes" role="status">{messages.ok}</p> : null}
@@ -86,7 +95,7 @@ export default async function Arrivages({
             </div>
           ) : (
             <ul className="pm-liste ar-liste" role="list">
-              {attendus.map((a) => <CarteArrivage key={a.id} a={a} base={base} action={action} maintenant={maintenant} />)}
+              {attendus.map((a) => <CarteArrivage key={a.id} a={a} base={base} action={action} maintenant={maintenant} achat={achats?.arrivages[a.id]} />)}
             </ul>
           )}
         </section>
@@ -95,7 +104,7 @@ export default async function Arrivages({
           <section aria-labelledby="t-passes" className="pm-section">
             <h2 id="t-passes" className="pm-titre">Reçus et annulés, ces 60 derniers jours <span className="compte-onglet">{passes.length}</span></h2>
             <ul className="pm-liste ar-liste" role="list">
-              {passes.map((a) => <CarteArrivage key={a.id} a={a} base={base} action={action} maintenant={maintenant} />)}
+              {passes.map((a) => <CarteArrivage key={a.id} a={a} base={base} action={action} maintenant={maintenant} achat={achats?.arrivages[a.id]} />)}
             </ul>
           </section>
         ) : null}
@@ -105,7 +114,12 @@ export default async function Arrivages({
 }
 
 /** Un arrivage : sa date, ce qu'il apporte, ce qui en est précommandé, ses gestes. */
-function CarteArrivage({ a, base, action, maintenant }: { a: Arrivage; base: string; action: string; maintenant: Date }) {
+function CarteArrivage({ a, base, action, maintenant, achat }: {
+  a: Arrivage; base: string; action: string; maintenant: Date;
+  /** Avec le suivi des achats : son fournisseur, ses prix d'achat, son reliquat. */
+  achat?: AchatsArrivages["arrivages"][string];
+}) {
+  const montant = achat ? a.lignes.reduce((t, l) => t + (achat.prix[l.variante_id] ?? 0) * l.quantite, 0) : 0;
   const attendu = a.statut === "attendu";
   const dans = joursAvant(a.date_prevue, maintenant);
   const pieces = a.lignes.reduce((s, l) => s + l.quantite, 0);
@@ -120,6 +134,23 @@ function CarteArrivage({ a, base, action, maintenant }: { a: Arrivage; base: str
         <span className={attendu ? (dans < 0 ? "ui-etat ui-etat-point ui-etat-ambre" : "ui-etat ui-etat-point ui-etat-bleu") : a.statut === "recu" ? "ui-etat ui-etat-point ui-etat-vert" : "ui-etat"}>{etat}</span>
       </div>
       <p className="ar-date"><Icone nom="calendrier" taille={15} /> Prévu le {jourArrivage(a.date_prevue)}</p>
+      {achat && (achat.fournisseur || montant > 0 || achat.reliquat_de_nom) ? (
+        <p className="ar-achat">
+          {achat.fournisseur ? <span><Icone nom="equipe" taille={14} /> {achat.fournisseur}</span> : null}
+          {montant > 0 ? <span>Commande de <Prix millimes={montant} /> au prix d&apos;achat</span> : null}
+          {achat.reliquat_de_nom ? <span className="ar-reliquat">Reliquat de « {achat.reliquat_de_nom} »</span> : null}
+        </p>
+      ) : null}
+      {achat?.reliquat ? (
+        <p className="message ar-reliquat-msg">
+          <span>
+            Reçu en partie : <b className="tabular-nums">{achat.reliquat.pieces}</b> pièce{achat.reliquat.pieces > 1 ? "s" : ""} manquai{achat.reliquat.pieces > 1 ? "ent" : "t"}.{" "}
+            {achat.reliquat.statut === "attendu"
+              ? <><a href={`#arrivage-${achat.reliquat.id}`}>« {achat.reliquat.nom} »</a> les attend encore.</>
+              : <>« {achat.reliquat.nom} » : {achat.reliquat.statut === "recu" ? "reçu depuis" : "annulé"}.</>}
+          </span>
+        </p>
+      ) : null}
       {a.note ? <p className="pm-conditions">{a.note}</p> : null}
       <ul className="ar-lignes" role="list" aria-label="Ce qu'il apporte">
         {a.lignes.map((l) => (
@@ -153,7 +184,10 @@ function CarteArrivage({ a, base, action, maintenant }: { a: Arrivage; base: str
             <form method="post" action={action} className="ar-recevoir">
               <input type="hidden" name="geste" value="recevoir" />
               <input type="hidden" name="arrivage_id" value={a.id} />
-              <p className="aide">Les quantités vraiment reçues (celles annoncées d&apos;abord) : tout passe au journal du stock, les précommandes sont servies d&apos;abord.</p>
+              <p className="aide">
+                Les quantités vraiment reçues (celles annoncées d&apos;abord) : tout passe au journal du stock, les précommandes sont servies d&apos;abord.
+                {achat ? " Ce qui manque reste attendu dans un reliquat." : ""}
+              </p>
               <ul className="rc-lignes" role="list">
                 {a.lignes.map((l) => (
                   <li key={l.variante_id} className="rc-ligne">

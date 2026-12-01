@@ -13,8 +13,10 @@ type Format = "entier" | "montant" | "pourcent";
 /** 2401 → « 2 401 » : les milliers séparés, à la française. */
 const ENTIER = new Intl.NumberFormat("fr-FR");
 
-function texte(v: number, format: Format): string {
-  if (format === "montant") return formateMontant(Math.round(v / 1000) * 1000);
+function texte(v: number, format: Format, fin = true): string {
+  // Pendant la montée, le montant défile au dinar ; arrivé, il est exact au millime
+  // (« 19 728,000 » pour 19 727,684 : faux, vu le 1/12 entre Aujourd'hui et Encaissements).
+  if (format === "montant") return formateMontant(fin ? Math.round(v) : Math.round(v / 1000) * 1000);
   if (format === "pourcent") return pourcent(v);
   return ENTIER.format(Math.round(v));
 }
@@ -28,7 +30,7 @@ export function Compteur({ valeur, format = "entier" }: { valeur: number; format
     let image = 0;
     const pas = (t: number) => {
       const x = Math.min(1, (t - debut) / 900);
-      el.textContent = x < 1 ? texte(valeur * (1 - Math.pow(1 - x, 3)), format) : texte(valeur, format);
+      el.textContent = x < 1 ? texte(valeur * (1 - Math.pow(1 - x, 3)), format, false) : texte(valeur, format);
       if (x < 1) image = requestAnimationFrame(pas);
     };
     image = requestAnimationFrame(pas);

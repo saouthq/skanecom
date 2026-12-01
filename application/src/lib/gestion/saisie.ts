@@ -51,6 +51,8 @@ export type ClientSaisi = {
   vigilance?: { motif: string | null; le: string; auteur: string | null } | null;
   pro?: string | null;
   adresse?: { ligne1: string; ligne2: string | null; ville: string; gouvernorat: string; code_postal: string | null } | null;
+  /** Ses commandes pas encore parties (à confirmer, confirmées) : on y ajoute plutôt l'article. */
+  en_attente?: { numero: string; statut: string; total_millimes: number; created_at: string }[];
 };
 
 export type LigneChiffree = {

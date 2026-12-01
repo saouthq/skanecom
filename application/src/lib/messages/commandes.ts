@@ -1,0 +1,100 @@
+import { clientService } from "@/lib/console/service";
+import { envoyerTexteSms } from "@/lib/sms/envoi";
+import { formatePrix } from "@/lib/prix";
+
+/* ============================================================================
+   LES MESSAGES DE COMMANDE AU CLIENT (migration 125400, réglage
+   commande.messages_client) — un SMS ou un message WhatsApp à chaque étape.
+   La base met chaque message dans une file ; on la vide ici, comme les
+   e-mails : après la commande, après un geste du backoffice, à l'ouverture
+   du backoffice. Le texte s'écrit au moment de partir. Un envoi manqué est
+   retenté (cinq fois).
+
+   WhatsApp (Cloud API de Meta) : un message à l'initiative de la boutique
+   passe par un MODÈLE validé par Meta. Les modèles attendus s'appellent
+   commande_recue, commande_confirmee, commande_expediee, commande_livree,
+   commande_annulee, en français, avec trois paramètres : la boutique, le
+   numéro, le détail (montant, transporteur). Le secret WHATSAPP_ENVOI :
+   « meta:<id du numéro>:<jeton> ». Sans lui : rien ne part, la file le note.
+   ========================================================================== */
+
+export type MessageDu = {
+  id: number;
+  evenement: "recue" | "confirmee" | "expediee" | "livree" | "annulee";
+  canal: "sms" | "whatsapp";
+  a: string;
+  boutique: { id: string; slug: string; nom: string; hote: string | null };
+  commande: { numero: string; contact_nom: string; total_millimes: number; mode_paiement: string; mode_livraison: string | null; transporteur: string | null; numero_suivi: string | null };
+};
+
+const court = (nom: string) => (nom.length > 24 ? `${nom.slice(0, 23).trimEnd()}…` : nom);
+
+/** Le détail d'une étape : ce que le client doit savoir de plus (le montant à préparer, le livreur). */
+export function detailMessage(m: MessageDu): string {
+  const c = m.commande;
+  const aLaPorte = c.mode_paiement === "livraison" || c.mode_paiement === "cod" || c.mode_paiement === "a_la_livraison";
+  switch (m.evenement) {
+    case "recue": return `${formatePrix(c.total_millimes)}`;
+    case "expediee":
+      if (c.mode_livraison === "retrait") return "prête au retrait";
+      return [c.transporteur, c.numero_suivi ? `suivi ${c.numero_suivi}` : null, aLaPorte ? `${formatePrix(c.total_millimes)} à la livraison` : null].filter(Boolean).join(", ");
+    default: return "";
+  }
+}
+
+/** Le SMS d'une étape : court (un SMS accentué tient en 70 caractères ; deux au plus). */
+export function texteMessage(m: MessageDu): string {
+  const b = court(m.boutique.nom);
+  const n = m.commande.numero;
+  const d = detailMessage(m);
+  switch (m.evenement) {
+    case "recue": return `${b} : commande ${n} reçue (${d}). Nous vous appelons pour la confirmer.`;
+    case "confirmee": return `${b} : commande ${n} confirmée. Nous la préparons.`;
+    case "expediee": return m.commande.mode_livraison === "retrait"
+      ? `${b} : commande ${n} prête. Vous pouvez venir la retirer.`
+      : `${b} : commande ${n} remise au livreur${d ? ` (${d})` : ""}.`;
+    case "livree": return `${b} : commande ${n} livrée. Merci de votre confiance !`;
+    case "annulee": return `${b} : commande ${n} annulée. Une question ? Répondez-nous.`;
+  }
+}
+
+async function envoyerWhatsApp(m: MessageDu): Promise<{ ok: true } | { ok: false; raison: string }> {
+  const [fournisseur = "", idNumero = "", ...reste] = (process.env.WHATSAPP_ENVOI ?? "").trim().split(":");
+  const jeton = reste.join(":");
+  if (fournisseur !== "meta" || !idNumero || !jeton) return { ok: false, raison: "WhatsApp : pas de clé (WHATSAPP_ENVOI « meta:<id du numéro>:<jeton> »)" };
+  const r = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(idNumero)}/messages`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${jeton}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      messaging_product: "whatsapp",
+      to: m.a.replace(/\D/g, ""),
+      type: "template",
+      template: {
+        name: `commande_${m.evenement}`,
+        language: { code: "fr" },
+        components: [{ type: "body", parameters: [m.boutique.nom, m.commande.numero, detailMessage(m) || "—"].map((text) => ({ type: "text", text })) }],
+      },
+    }),
+  });
+  return r.ok ? { ok: true } : { ok: false, raison: `WhatsApp : HTTP ${r.status}` };
+}
+
+/** Un tour de la file (dix messages au plus). Ne lève jamais : un envoi manqué reste dans la file. */
+export async function envoyerMessagesCommandes(boutiqueId?: string | null): Promise<number> {
+  const service = clientService();
+  const { data, error } = await service.rpc("messages_commandes_file", { p_boutique_id: boutiqueId ?? null, p_limite: 10 });
+  if (error || !Array.isArray(data)) return 0;
+  let partis = 0;
+  for (const m of data as MessageDu[]) {
+    try {
+      const r = m.canal === "whatsapp"
+        ? await envoyerWhatsApp(m)
+        : await envoyerTexteSms({ a: m.a, texte: texteMessage(m), nom: m.boutique.nom, boutique: m.boutique.id, sujet: `Commande ${m.commande.numero} : ${m.evenement}` });
+      await service.rpc("messages_commandes_noter", { p_id: m.id, p_ok: r.ok, p_erreur: r.ok ? null : r.raison });
+      if (r.ok) partis += 1;
+    } catch (err) {
+      await service.rpc("messages_commandes_noter", { p_id: m.id, p_ok: false, p_erreur: String(err).slice(0, 300) });
+    }
+  }
+  return partis;
+}

@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { ScanCode } from "./ScanCode";
 
 /* ============================================================================
    L'INVENTAIRE EN SÉRIE (Stock › Faire un inventaire) — une ligne par
@@ -13,9 +14,30 @@ import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 
 type Ligne = { variante_id: string; nom: string; libelle: string | null; sku: string | null; stock: number; vignette: ReactNode; lien: string };
 
-export function SaisieInventaire({ action, lignes }: { action: string; lignes: Ligne[] }) {
+export function SaisieInventaire({ action, lignes, codes = {} }: {
+  action: string; lignes: Ligne[];
+  /** Les codes-barres ({ variante_id: code }) : chaque pièce scannée compte un de plus. */
+  codes?: Record<string, string>;
+}) {
   const id = useId();
   const [comptes, setComptes] = useState<Record<string, string>>({});
+  const [lu, setLu] = useState<string | null>(null);
+  const parCode = useMemo(() => {
+    const m = new Map<string, number>();
+    lignes.forEach((l, i) => { if (l.sku) m.set(l.sku.toUpperCase(), i); });
+    lignes.forEach((l, i) => { const c = codes[l.variante_id]; if (c) m.set(c.toUpperCase(), i); });
+    return m;
+  }, [lignes, codes]);
+  // Compter en scannant : chaque pièce passée sous la caméra (ou la douchette) ajoute un.
+  const scanne = (code: string) => {
+    const i = parCode.get(code.toUpperCase());
+    if (i === undefined) { setLu(`« ${code} » : pas dans ce rayon.`); return; }
+    const l = lignes[i];
+    const n = (/^\d+$/.test(comptes[l.variante_id] ?? "") ? Number(comptes[l.variante_id]) : 0) + 1;
+    setComptes((c) => ({ ...c, [l.variante_id]: String(n) }));
+    setLu(`${l.nom}${l.libelle ? ` · ${l.libelle}` : ""} : ${n} compté${n > 1 ? "s" : ""}`);
+    window.setTimeout(() => document.getElementById(`${id}-${i}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 0);
+  };
   const saisis = lignes.filter((l) => /^\d+$/.test(comptes[l.variante_id] ?? ""));
   const ecarts = saisis.filter((l) => Number(comptes[l.variante_id]) !== l.stock);
   const solde = ecarts.reduce((s, l) => s + Number(comptes[l.variante_id]) - l.stock, 0);
@@ -27,6 +49,10 @@ export function SaisieInventaire({ action, lignes }: { action: string; lignes: L
   return (
     <form method="post" action={action} className="carte ss-form inv-form">
       <input type="hidden" name="action" value="inventaire" />
+      <div className="inv-scan">
+        <ScanCode onCode={scanne} continu dernier={lu} libelle="Compter en scannant" />
+        {lu ? <p className="rc-lu" role="status">{lu}</p> : null}
+      </div>
       <ol className="ss-liste">
         {lignes.map((l, i) => {
           const v = comptes[l.variante_id] ?? "";

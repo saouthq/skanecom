@@ -23,5 +23,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const sb = await clientSession();
   const { data, error } = await sb.rpc("gestion_saisie_client", { p_boutique_id: boutique.boutique_id, p_telephone: telephone });
   if (error) return reponse({ client: null, erreur: error.message }, error.code === "42501" ? 403 : 500);
+  // Une commande du même client pas encore partie : au téléphone, on l'ajoute plutôt à celle-ci
+  // (un colis, un passage du livreur) — joué le 30/11 : deux colis pour la même cliente.
+  const c = data as { connu?: boolean; id?: string } | null;
+  if (c?.connu && c.id) {
+    const { data: en } = await sb.from("commandes").select("numero, statut, total_millimes, created_at")
+      .eq("boutique_id", boutique.boutique_id).eq("client_id", c.id).in("statut", ["a_arbitrer", "recue", "confirmee"])
+      .order("created_at", { ascending: false }).limit(3);
+    return reponse({ client: { ...c, en_attente: en ?? [] } });
+  }
   return reponse({ client: data });
 }
