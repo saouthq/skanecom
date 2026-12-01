@@ -46,11 +46,19 @@ for (const [ecran, options] of [
     // Maymar). C'est l'instrument, pas la page : ce qui échoue pendant la
     // capture ne compte pas.
     let enCapture = false;
+    // Ce que la capture a fait demander : son abandon peut arriver après elle (sur la page suivante,
+    // quand le serveur de photos tarde) — il ne compte pas davantage.
+    const demandeesEnCapture = new WeakSet();
+    page.on("request", (r) => { if (enCapture) demandeesEnCapture.add(r); });
     page.on("response", (r) => { if (r.status() >= 400) erreurs.push(`HTTP ${r.status()} ${r.url()}`); });
     // Une requête abandonnée : quand (depuis le début de la page), quoi, et
     // la largeur de l'écran à ce moment — de quoi savoir ce qui l'a demandée.
     page.on("requestfailed", (r) => {
-      if (enCapture) return;
+      if (enCapture || demandeesEnCapture.has(r)) return;
+      // La mesure d'audience part en « ping » quand on quitte la page (sendBeacon : la vitesse réelle,
+      // components/MesureAudience.tsx) : personne n'attend sa réponse, le navigateur la dit
+      // « abandonnée » dès que la page suivante s'ouvre. Ce n'est pas une ressource de la page.
+      if (r.resourceType() === "ping" && r.failure()?.errorText === "net::ERR_ABORTED" && new URL(r.url()).pathname === "/stats") return;
       const largeur = page.viewportSize()?.width;
       erreurs.push(`échec (${r.failure()?.errorText}) ${r.url()} [${r.resourceType()}, à ${Date.now() - depart} ms, écran ${largeur} px]`);
     });
@@ -85,6 +93,14 @@ for (const [ecran, options] of [
         document.documentElement.classList.remove("js-apparitions");
         await document.fonts.ready;
         await new Promise((r) => setTimeout(r, 800));
+        // Les photos que le défilement vient de faire demander : on les attend (dix secondes au plus).
+        // « networkidle » a déjà été atteint une fois : l'attendre de nouveau ne les attendrait pas, et
+        // une photo encore en route serait abandonnée par la page suivante, puis comptée contre elle
+        // (vu le 01/12, le dépôt des photos répondant lentement).
+        await Promise.race([
+          Promise.all([...document.images].filter((i) => !i.complete).map((i) => new Promise((r) => { i.addEventListener("load", r, { once: true }); i.addEventListener("error", r, { once: true }); }))),
+          new Promise((r) => setTimeout(r, 10_000)),
+        ]);
         const polices = [...document.fonts].map((f) => ({ famille: f.family.replace(/"/g, ""), etat: f.status }));
         const titre = document.querySelector("h1");
         const rendu = (el) => (el ? getComputedStyle(el).fontFamily.split(",")[0].replace(/"/g, "").trim() : null);
