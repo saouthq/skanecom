@@ -21,6 +21,15 @@ rien de l'aperçu ne peut écraser la production. **Un compte Cloudflare sépar�
 production est prévu quand la plateforme grandira** (décision de Skander, 01/12) : il
 suffira d'un second jeton et d'un second identifiant de compte dans `production.yml`.
 
+**Les photos de l'aperçu passent par l'adresse `r2.dev` du bucket**, que Cloudflare bride
+(elle n'est pas faite pour la production) : il arrive qu'une photo qui existe ne s'affiche
+pas du premier coup (vu le 01/12 : trois photos sur 42 pages). Le contrôle visuel de l'aperçu
+la redemande et la signale comme « passagère ». La production n'est pas concernée
+(`fichiers.skanecom.com`, domaine propre, mis en cache). Pour les démos montrées à un
+prospect : une fois `skanecom.com` chez Cloudflare, relier aussi un domaine au bucket de
+l'aperçu (`fichiers-apercu.skanecom.com`) et y pointer `NEXT_PUBLIC_FICHIERS_URL` dans
+`apercu.yml`.
+
 ## Les secrets (GitHub → Settings → Secrets and variables → Actions)
 
 Jamais dans le dépôt, jamais dans une conversation.

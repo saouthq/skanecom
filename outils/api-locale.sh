@@ -62,9 +62,8 @@ mkdir -p "$OUTILS"
 telecharger() {
   [ -x "$OUTILS/postgrest" ] && return
   echo "Téléchargement de PostgREST $VERSION…"
-  curl -sSL -o "$OUTILS/postgrest.tar.xz" \
-    "https://github.com/PostgREST/postgrest/releases/download/v$VERSION/postgrest-v$VERSION-linux-static-x64.tar.xz"
-  echo "$EMPREINTE  $OUTILS/postgrest.tar.xz" | sha256sum -c --quiet
+  telecharger_verifie "https://github.com/PostgREST/postgrest/releases/download/v$VERSION/postgrest-v$VERSION-linux-static-x64.tar.xz" \
+    "$OUTILS/postgrest.tar.xz" "$EMPREINTE"
   tar -xJf "$OUTILS/postgrest.tar.xz" -C "$OUTILS" && rm "$OUTILS/postgrest.tar.xz"
 }
 
