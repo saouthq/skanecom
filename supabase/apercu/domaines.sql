@@ -52,6 +52,8 @@ on conflict (hote) do update set boutique_id = excluded.boutique_id, principal =
 -- workers.dev (skanecom-apercu-<identifiant>), servie par un routeur que le workflow déploie à son nom.
 -- Elle devient leur domaine principal (leurs propres domaines restent, en second, tant qu'ils ne mènent
 -- nulle part sur l'aperçu). Les identifiants déjà pris par un routeur des démos d'origine n'en ont pas.
+-- Deux ordres, comme plus haut : l'ancien principal cède d'abord (un seul principal par boutique,
+-- vérifié à chaque ligne : les deux gestes dans un même ordre se heurtaient).
 with neuves as (
   select b.id, 'skanecom-apercu-' || b.slug || '.__SOUS__.workers.dev' as hote
     from plateforme.boutiques b
@@ -60,10 +62,18 @@ with neuves as (
      and b.slug not in ('maymar', 'maison-selma', 'quincaillerie-demo', 'yasmine-beaute', 'dar-alia', 'atelier-ocre',
                         'dewalt-tunisie', 'phone-house-tunis', 'escale-bagages',
                         'selma', 'quincaillerie', 'beaute', 'maison', 'studio', 'dewalt', 'phone', 'valises', 'console', 'gestion')
-), retrait as (
-  update plateforme.domaines d set principal = false
-    from neuves n where d.boutique_id = n.id and d.principal and d.hote <> n.hote
-  returning d.hote
+)
+update plateforme.domaines d set principal = false
+  from neuves n where d.boutique_id = n.id and d.principal and d.hote <> n.hote;
+
+with neuves as (
+  select b.id, 'skanecom-apercu-' || b.slug || '.__SOUS__.workers.dev' as hote
+    from plateforme.boutiques b
+   where b.demonstration
+     and b.slug ~ '^[a-z0-9][a-z0-9-]{0,40}$'
+     and b.slug not in ('maymar', 'maison-selma', 'quincaillerie-demo', 'yasmine-beaute', 'dar-alia', 'atelier-ocre',
+                        'dewalt-tunisie', 'phone-house-tunis', 'escale-bagages',
+                        'selma', 'quincaillerie', 'beaute', 'maison', 'studio', 'dewalt', 'phone', 'valises', 'console', 'gestion')
 )
 insert into plateforme.domaines (hote, boutique_id, type, principal, statut_certificat)
 select n.hote, n.id, 'personnalise', true, 'actif' from neuves n

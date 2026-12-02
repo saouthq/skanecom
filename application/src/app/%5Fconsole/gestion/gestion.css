@@ -3110,7 +3110,28 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .sc-scan-viseur { position: absolute; inset: 30% 12%; border: 2px solid rgb(255 255 255 / .9); border-radius: 8px; box-shadow: 0 0 0 999px rgb(0 0 0 / .25); }
 .sc-scan-sans { margin: 0; padding: 1rem; color: #eee; text-align: center; font-size: .875rem; }
 .sc-scan-etat { margin: 0; min-block-size: 1.25rem; font-size: .875rem; color: var(--ui-texte-2); }
-.sc-scan-etat b { color: var(--ui-vert, #15803D); }
+/* Chaque lecture se voit : le cadre s'éclaire (vert : compté ; ambre : refusé), une coche y passe. */
+.sc-scan-cadre::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 0 transparent; transition: box-shadow .35s ease-out; }
+.sc-scan-cadre[data-eclair="ok"]::after { box-shadow: inset 0 0 0 5px #22C55E; background: rgb(34 197 94 / .16); transition: none; }
+.sc-scan-cadre[data-eclair="non"]::after { box-shadow: inset 0 0 0 5px #F59E0B; background: rgb(245 158 11 / .18); transition: none; }
+.sc-scan-coche {
+  position: absolute; inset: 0; margin: auto; z-index: 1; display: grid; place-items: center; inline-size: 4.5rem; block-size: 4.5rem;
+  border-radius: 50%; background: #fff; color: #15803D; font-size: 2.25rem; font-weight: 700; line-height: 1;
+  box-shadow: 0 8px 24px rgb(0 0 0 / .25); animation: sc-coche .65s ease-out both;
+}
+.sc-scan-cadre[data-eclair="non"] .sc-scan-coche { color: #B45309; }
+@keyframes sc-coche { 0% { opacity: 0; transform: scale(.5); } 20% { opacity: 1; transform: scale(1.06); } 35% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
+/* Les dernières lectures : la plus récente en grand, les précédentes dessous (deux lectures du même article, deux lignes). */
+.sc-lectures { display: grid; gap: .375rem; }
+.sc-lectures-avant { display: grid; gap: .25rem; margin: 0; padding: 0; list-style: none; max-block-size: 7.5rem; overflow-y: auto; }
+.sc-lecture { display: flex; align-items: flex-start; gap: .5rem; margin: 0; font-size: .8125rem; line-height: 1.35; color: var(--ui-texte-2); }
+.sc-lecture-signe { flex: none; display: grid; place-items: center; inline-size: 1.25rem; block-size: 1.25rem; border-radius: 50%; font-size: .75rem; font-weight: 700; background: #FEF3C7; color: #B45309; }
+.sc-lecture[data-ok] .sc-lecture-signe { background: #DCFCE7; color: #15803D; }
+.sc-lecture-derniere { padding: .625rem .75rem; border-radius: var(--ui-r); font-size: .9375rem; font-weight: 600; color: #92400E; background: #FFFBEB; border: 1px solid #FCD34D; animation: sc-arrivee .45s ease-out; }
+.sc-lecture-derniere[data-ok] { color: #14532D; background: #F0FDF4; border-color: #86EFAC; }
+.sc-lecture-derniere .sc-lecture-signe { inline-size: 1.5rem; block-size: 1.5rem; font-size: .875rem; }
+@keyframes sc-arrivee { from { transform: translateY(-4px) scale(.98); box-shadow: 0 0 0 4px rgb(34 197 94 / .35); } to { transform: none; box-shadow: 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .sc-scan-coche, .sc-lecture-derniere { animation-duration: .01s; } }
 .sc-scan-saisie { display: flex; gap: .5rem; }
 .sc-scan-saisie .entree { flex: 1; min-inline-size: 0; }
 .sc-scan-fermer { inline-size: 100%; justify-content: center; }

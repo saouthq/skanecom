@@ -687,7 +687,10 @@ if (section("2")) {
     verifie((await page.locator(".rc-inconnu").innerText()).includes("et la pièce comptée"), "lu pendant l'arrivage : le bandeau propose de le rattacher, et de compter la pièce");
     await clic(page, champ);
     await tape(page, "business");
-    const ligne = page.locator(".rc-produit:not([hidden]) .rc-ligne").first();
+    // La ligne est tenue par sa déclinaison : le filtre vidé, « la première ligne visible » en est une autre.
+    const premiere = page.locator(".rc-produit:not([hidden]) .rc-ligne").first();
+    const idQuantite = await premiere.locator(".rc-quantite").getAttribute("id");
+    const ligne = page.locator(".rc-ligne").filter({ has: page.locator(`[id="${idQuantite}"]`) });
     await clic(page, ligne.getByRole("button", { name: /C'est lui/ }));
     verifie(await attend(async () => (await ligne.locator(".rc-quantite").inputValue()) === "1", 8000), "« C'est lui » : la pièce est comptée sur sa ligne");
     verifie(await attend(async () => (await page.locator(".rc-lu").innerText().catch(() => "")).includes("1 reçue"), 4000), "et le message le dit (1 reçue)");

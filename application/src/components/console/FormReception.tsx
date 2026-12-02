@@ -4,7 +4,7 @@ import { chiffresLatins } from "@/lib/chiffres";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import Image from "@/components/ImageFichier";
 import { Icone } from "./Icone";
-import { ScanCode } from "./ScanCode";
+import { ScanCode, type Lecture } from "./ScanCode";
 import { urlFichier } from "@/lib/photos";
 import type { ProduitReception } from "@/lib/gestion/reception";
 
@@ -86,13 +86,13 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
     for (const [vid, c] of Object.entries({ ...codes, ...rattaches })) m.set(c.toUpperCase(), vid);
     return m;
   }, [produits, codes, rattaches]);
-  const scanne = (code: string, connue?: string) => {
+  const scanne = (code: string, connue?: string): Lecture => {
     const vid = connue ?? parCode.get(code.toUpperCase());
     if (!vid) {
       setLu(null);
       setRattache({ envoi: null, erreur: null });
       setInconnu({ code, compter: true });
-      return;
+      return { ok: false, texte: `« ${code} » n'est sur aucune fiche : touchez « Terminé » pour le rattacher à un article.` };
     }
     const p = produits.find((x) => x.variantes.some((v) => v.id === vid))!;
     const v = p.variantes.find((x) => x.id === vid)!;
@@ -106,6 +106,7 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
       document.getElementById(`q-${vid}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
       setLu(`${p.nom}${v.libelle ? ` · ${v.libelle}` : ""} : ${total} reçue${total > 1 ? "s" : ""}`);
     }, 0);
+    return { ok: true, texte: `${p.nom}${v.libelle ? ` · ${v.libelle}` : ""} : ${total} reçue${total > 1 ? "s" : ""}` };
   };
 
   // « C'est lui » : le code inconnu est enregistré sur la fiche de cette déclinaison, et la pièce comptée.
@@ -160,7 +161,7 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
                    }}
                    placeholder="Chercher : nom, marque, référence ou code-barres" aria-label="Chercher les produits reçus" autoComplete="off" />
           </span>
-          <ScanCode onCode={scanne} continu dernier={lu} />
+          <ScanCode onCode={(c) => scanne(c)} continu />
         </span>
         {lu ? <p className="rc-lu" role="status">{lu}</p> : null}
         {inconnu ? (

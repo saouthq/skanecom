@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ScanCode } from "./ScanCode";
+import { ScanCode, type Lecture } from "./ScanCode";
 
 /* ============================================================================
    LA LISTE DE PRÉPARATION — une ligne par article à sortir des étagères. On
@@ -13,7 +13,7 @@ export type ArticleAPreparer = { cle: string; produit: string; declinaison: stri
 
 export function ListePreparation({ articles }: { articles: ArticleAPreparer[] }) {
   const [pris, setPris] = useState<Record<string, number>>({});
-  const [lu, setLu] = useState<string | null>(null);
+  const [, setLu] = useState<string | null>(null);
   const parCode = useMemo(() => {
     const m = new Map<string, ArticleAPreparer>();
     for (const a of articles) {
@@ -22,19 +22,23 @@ export function ListePreparation({ articles }: { articles: ArticleAPreparer[] })
     }
     return m;
   }, [articles]);
-  const scanne = (code: string) => {
+  const scanne = (code: string): Lecture => {
     const a = parCode.get(code.toUpperCase());
-    if (!a) { setLu(`« ${code} » : pas dans ces colis.`); return; }
-    const n = Math.min(a.quantite, (pris[a.cle] ?? 0) + 1);
+    if (!a) { const texte = `« ${code} » : pas dans ces colis.`; setLu(texte); return { ok: false, texte }; }
+    const deja = pris[a.cle] ?? 0;
+    if (deja >= a.quantite) { const texte = `${a.produit} : déjà ${a.quantite} / ${a.quantite}, une pièce de trop.`; setLu(texte); return { ok: false, texte }; }
+    const n = deja + 1;
     setPris((p) => ({ ...p, [a.cle]: n }));
-    setLu(n >= a.quantite ? `${a.produit} : ${n} / ${a.quantite}, complet.` : `${a.produit} : ${n} / ${a.quantite}`);
+    const texte = n >= a.quantite ? `${a.produit} : ${n} / ${a.quantite}, complet.` : `${a.produit} : ${n} / ${a.quantite}`;
+    setLu(texte);
+    return { ok: true, texte };
   };
   const faits = articles.filter((a) => (pris[a.cle] ?? 0) >= a.quantite).length;
 
   return (
     <>
       <div className="bdx-liste-scan bdx-ecran">
-        <ScanCode onCode={scanne} continu dernier={lu} libelle="Scanner les pièces" />
+        <ScanCode onCode={scanne} continu libelle="Scanner les pièces" />
         <span className="discret" aria-live="polite">{faits} / {articles.length} article{articles.length > 1 ? "s" : ""} prêt{faits > 1 ? "s" : ""}</span>
       </div>
       <ul className="bdx-liste-lignes" role="list">

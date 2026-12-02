@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ScanCode } from "./ScanCode";
+import { ScanCode, type Lecture } from "./ScanCode";
 
 /* ============================================================================
    L'INVENTAIRE EN SÉRIE (Stock › Faire un inventaire) — une ligne par
@@ -29,14 +29,16 @@ export function SaisieInventaire({ action, lignes, codes = {} }: {
     return m;
   }, [lignes, codes]);
   // Compter en scannant : chaque pièce passée sous la caméra (ou la douchette) ajoute un.
-  const scanne = (code: string) => {
+  const scanne = (code: string): Lecture => {
     const i = parCode.get(code.toUpperCase());
-    if (i === undefined) { setLu(`« ${code} » : pas dans ce rayon.`); return; }
+    if (i === undefined) { const texte = `« ${code} » : pas dans ce rayon.`; setLu(texte); return { ok: false, texte }; }
     const l = lignes[i];
     const n = (/^\d+$/.test(comptes[l.variante_id] ?? "") ? Number(comptes[l.variante_id]) : 0) + 1;
     setComptes((c) => ({ ...c, [l.variante_id]: String(n) }));
-    setLu(`${l.nom}${l.libelle ? ` · ${l.libelle}` : ""} : ${n} compté${n > 1 ? "s" : ""}`);
+    const texte = `${l.nom}${l.libelle ? ` · ${l.libelle}` : ""} : ${n} compté${n > 1 ? "s" : ""}`;
+    setLu(texte);
     window.setTimeout(() => document.getElementById(`${id}-${i}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 0);
+    return { ok: true, texte };
   };
   const saisis = lignes.filter((l) => /^\d+$/.test(comptes[l.variante_id] ?? ""));
   const ecarts = saisis.filter((l) => Number(comptes[l.variante_id]) !== l.stock);
@@ -50,7 +52,7 @@ export function SaisieInventaire({ action, lignes, codes = {} }: {
     <form method="post" action={action} className="carte ss-form inv-form">
       <input type="hidden" name="action" value="inventaire" />
       <div className="inv-scan">
-        <ScanCode onCode={scanne} continu dernier={lu} libelle="Compter en scannant" />
+        <ScanCode onCode={scanne} continu libelle="Compter en scannant" />
         {lu ? <p className="rc-lu" role="status">{lu}</p> : null}
       </div>
       <ol className="ss-liste">
