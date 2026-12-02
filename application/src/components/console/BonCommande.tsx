@@ -25,13 +25,20 @@ export function BonCommande({ boutique, lignes, arrivage }: {
   const [gardees, setGardees] = useState<Set<string>>(() => new Set(lignes.filter((l) => !l.sans_vente).map((l) => l.variante_id)));
   // Une rupture qui ne se vend pas part décochée : à vous de voir s'il faut en racheter.
   const [copie, setCopie] = useState(false);
-  const choisies = lignes.filter((l) => gardees.has(l.variante_id) && (qte[l.variante_id] ?? 0) > 0);
+  // Un bon par fournisseur (celui du dernier arrivage de la pièce), sinon par marque : on choisit à qui l'on écrit.
+  const origineDe = (l: Ligne) => l.fournisseur ?? l.marque ?? "";
+  const origines = [...new Set(lignes.map(origineDe).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
+  const parFournisseur = lignes.some((l) => l.fournisseur);
+  const sansOrigine = lignes.filter((l) => !origineDe(l)).length;
+  const [origine, setOrigine] = useState<string | null>(null);
+  const montrees = origine === null ? lignes : lignes.filter((l) => origineDe(l) === origine);
+  const choisies = montrees.filter((l) => gardees.has(l.variante_id) && (qte[l.variante_id] ?? 0) > 0);
   const pieces = choisies.reduce((s, l) => s + (qte[l.variante_id] ?? 0), 0);
   const date = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric" }).format(new Date());
   const nomDe = (l: Ligne) => `${l.nom}${l.libelle ? ` · ${l.libelle}` : ""}`;
 
   function texte() {
-    return [`Bon de commande — ${boutique} — ${date}`, "", ...choisies.map((l) => `• ${qte[l.variante_id]} × ${nomDe(l)}${l.sku ? ` (réf. ${l.sku})` : ""}`), "", `Total : ${pieces} pièce${pieces > 1 ? "s" : ""}`].join("\n");
+    return [`Bon de commande — ${boutique}${origine ? ` — ${origine}` : ""} — ${date}`, "", ...choisies.map((l) => `• ${qte[l.variante_id]} × ${nomDe(l)}${l.sku ? ` (réf. ${l.sku})` : ""}`), "", `Total : ${pieces} pièce${pieces > 1 ? "s" : ""}`].join("\n");
   }
   async function copier() {
     try {
@@ -51,7 +58,7 @@ export function BonCommande({ boutique, lignes, arrivage }: {
   function imprimer() {
     const echappe = (x: string) => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
     const html = `<!doctype html><html lang="fr"><meta charset="utf-8"><title>Bon de commande</title><style>body{font:14px/1.5 system-ui,sans-serif;margin:2rem;color:#111}h1{font-size:1.25rem;margin:0}p{color:#555;margin:.25rem 0 1.5rem}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.5rem;border-bottom:1px solid #ddd}td.n,th.n{text-align:right}tfoot td{font-weight:700;border:0}</style>
-<h1>Bon de commande — ${echappe(boutique)}</h1><p>${date}</p>
+<h1>Bon de commande — ${echappe(boutique)}</h1><p>${origine ? `${echappe(origine)} · ` : ""}${date}</p>
 <table><thead><tr><th>Référence</th><th>Produit</th><th class="n">Quantité</th></tr></thead><tbody>${choisies.map((l) => `<tr><td>${echappe(l.sku ?? "")}</td><td>${echappe(nomDe(l))}</td><td class="n">${qte[l.variante_id]}</td></tr>`).join("")}</tbody><tfoot><tr><td></td><td>Total</td><td class="n">${pieces}</td></tr></tfoot></table>
 <script>print()</script></html>`;
     const w = window.open(URL.createObjectURL(new Blob([html], { type: "text/html" })), "_blank");
@@ -60,8 +67,21 @@ export function BonCommande({ boutique, lignes, arrivage }: {
 
   return (
     <div className="bcf">
+      {origines.length > 1 || (origines.length === 1 && sansOrigine > 0) ? (
+        <div className="bcf-origines" role="group" aria-label={parFournisseur ? "Un bon par fournisseur" : "Un bon par marque"}>
+          <span className="discret">{parFournisseur ? "Un bon par fournisseur :" : "Un bon par marque :"}</span>
+          <button type="button" className="es-etat" aria-pressed={origine === null} aria-current={origine === null ? "true" : undefined} onClick={() => setOrigine(null)}>
+            Tout <span className="tabular-nums bcf-origine-n">{lignes.length}</span>
+          </button>
+          {origines.map((o) => (
+            <button key={o} type="button" className="es-etat" aria-pressed={origine === o} aria-current={origine === o ? "true" : undefined} onClick={() => setOrigine(o)}>
+              {o} <span className="tabular-nums bcf-origine-n">{lignes.filter((l) => origineDe(l) === o).length}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
       <ul className="st-liste" role="list">
-        {lignes.map((l) => {
+        {montrees.map((l) => {
           const garde = gardees.has(l.variante_id);
           return (
             <li key={l.variante_id} className="st-ligne bcf-ligne" data-ecarte={garde ? undefined : ""}>
@@ -70,7 +90,7 @@ export function BonCommande({ boutique, lignes, arrivage }: {
               <span className="ss-vignette" aria-hidden="true">{l.vignette}</span>
               <span className="ss-produit">
                 <a href={l.lien}><span className="ss-nom">{l.nom}</span>{l.libelle ? <b className="ss-decl">{l.libelle}</b> : null}</a>
-                <span className="discret">{[l.sku, l.rayon].filter(Boolean).join(" · ")}</span>
+                <span className="discret">{[l.sku, l.rayon, origine === null ? origineDe(l) : null].filter(Boolean).join(" · ")}</span>
               </span>
               <span className="bcf-rythme">
                 <b className="tabular-nums" data-urgent={l.stock === 0 || (l.couverture_jours ?? 99) < 7 ? "" : undefined}>
@@ -100,7 +120,7 @@ export function BonCommande({ boutique, lignes, arrivage }: {
         })}
       </ul>
       <div className="bcf-bas">
-        <p className="discret" aria-live="polite">{choisies.length} référence{choisies.length > 1 ? "s" : ""} · {pieces} pièce{pieces > 1 ? "s" : ""}</p>
+        <p className="discret" aria-live="polite">{origine ? `${origine} : ` : ""}{choisies.length} référence{choisies.length > 1 ? "s" : ""} · {pieces} pièce{pieces > 1 ? "s" : ""}</p>
         <div className="bcf-gestes">
           <button type="button" className="btn btn-second btn-petit" onClick={csv} disabled={!choisies.length}>Télécharger (Excel)</button>
           <button type="button" className="btn btn-second btn-petit" onClick={imprimer} disabled={!choisies.length}>Imprimer</button>

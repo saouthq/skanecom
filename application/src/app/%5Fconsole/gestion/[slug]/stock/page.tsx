@@ -42,6 +42,11 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
   const lieuxActifs = Boolean((rl as { actif?: boolean } | null)?.actif);
   const { data: pm } = await sb.rpc("gestion_promotions_etat", { p_boutique_id: boutique.boutique_id });
   const promotions = Boolean((pm as { actif?: boolean } | null)?.actif);
+  // D'où vient chaque pièce à commander (son fournisseur, sinon sa marque) : un bon par fournisseur.
+  const { data: lusOrigines } = t.a_commander.length
+    ? await sb.rpc("gestion_origine_variantes", { p_boutique_id: boutique.boutique_id })
+    : { data: null };
+  const origines = (lusOrigines ?? {}) as Record<string, { fournisseur?: string; marque?: string }>;
   const c = t.chiffres;
   const reserve = c.reserve ?? 0;
   const rupturesACommander = c.ruptures_a_commander ?? Math.min(c.ruptures, c.a_commander);
@@ -101,12 +106,16 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
           <div className="carte-tete">
             <div>
               <h2 id="t-a-commander" className="carte-titre-icone"><Icone nom="tendance" /> À commander</h2>
-              <p>
-                Les ruptures, et ce qui ne tiendra pas trois semaines au rythme des ventes. Chaque quantité proposée dit sa raison : 45 jours de ventes,
-                repasser au-dessus du seuil d&apos;alerte, ou servir les clients qui attendent. Ce qui est déjà commandé (un arrivage annoncé) est déduit.
-                Ajustez, puis envoyez le bon au fournisseur. Une rupture qui ne se vend pas part décochée : à vous de voir.
-                {c.bas > bientot ? ` ${pl(c.bas - bientot, "autre référence est", "autres références sont")} sous ${c.bas - bientot > 1 ? "leur" : "son"} seuil d'alerte sans vente récente : pas proposée${c.bas - bientot > 1 ? "s" : ""}.` : ""}
-              </p>
+              <p>Les ruptures, et ce qui ne tiendra pas trois semaines au rythme des ventes. Ajustez les quantités, puis envoyez le bon au fournisseur.</p>
+              {/* Le détail du calcul, pour qui le veut : replié, la liste commence plus haut (au téléphone surtout). */}
+              <details className="st-calcul">
+                <summary>Comment c&apos;est calculé</summary>
+                <p>
+                  Chaque quantité proposée dit sa raison : 45 jours de ventes, repasser au-dessus du seuil d&apos;alerte, ou servir les clients qui attendent.
+                  Ce qui est déjà commandé (un arrivage annoncé) est déduit. Une rupture qui ne se vend pas part décochée : à vous de voir.
+                  {c.bas > bientot ? ` ${pl(c.bas - bientot, "autre référence est", "autres références sont")} sous ${c.bas - bientot > 1 ? "leur" : "son"} seuil d'alerte sans vente récente : pas proposée${c.bas - bientot > 1 ? "s" : ""}.` : ""}
+                </p>
+              </details>
             </div>
           </div>
           {t.a_commander.length === 0 ? (
@@ -121,6 +130,7 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
               arrivage={stocke ? `${catalogue}/arrivages/nouveau` : undefined}
               lignes={t.a_commander.map((l) => ({
                 ...l,
+                ...(origines[l.variante_id] ?? {}),
                 vignette: l.photo ? <Image src={urlFichier(l.photo)} alt="" width={44} height={44} /> : null,
                 lien: `${catalogue}/${l.produit_id}`,
               }))}

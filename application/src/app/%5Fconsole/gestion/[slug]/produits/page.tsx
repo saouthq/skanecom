@@ -119,7 +119,7 @@ export default async function Catalogue({
               <RaccourciRecherche cible="q" />
               <button type="submit" className="btn btn-second">Chercher</button>
             </form>
-            <ScanVersFiche base={base} />
+            {siteVitrine ? null : <ScanVersFiche base={base} />}
             {/* Au téléphone, les gestes secondaires tiennent sur une ligne qui défile : la liste commence plus haut. */}
             <div className="cat-actions-sec">
               {peutRecevoir ? <Link href={`${base}/reception`} className="btn btn-second"><Icone nom="colis" /> Réception</Link> : null}

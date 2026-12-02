@@ -3497,3 +3497,12 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
   .tb-periode-form .champ { flex: 1 1 8rem; }
   .tb-periode-form input[type="date"] { inline-size: 100%; }
 }
+
+/* Le bon de commande, fournisseur par fournisseur (ou marque par marque) : on choisit à qui l'on écrit. */
+.bcf-origines { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; padding: .75rem 1.25rem; border-block-end: 1px solid var(--ui-bord-leger); }
+.bcf-origines .es-etat { cursor: pointer; font: inherit; font-size: .8125rem; }
+.bcf-origine-n { margin-inline-start: .375rem; opacity: .7; font-size: .75rem; }
+@media (max-width: 640px) { .bcf-origines { padding-inline: 1rem; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .bcf-origines > * { flex: none; } }
+.st-calcul { margin-block-start: .25rem; font-size: .8125rem; color: var(--ui-texte-2); }
+.st-calcul > summary { cursor: pointer; inline-size: fit-content; color: var(--ui-texte-2); text-decoration: underline; text-underline-offset: 3px; }
+.st-calcul > p { margin: .375rem 0 0; }

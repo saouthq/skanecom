@@ -5,6 +5,9 @@
    ========================================================================== */
 
 export type LigneACommander = {
+  /** D'où elle vient d'ordinaire (gestion_origine_variantes) : le fournisseur de son dernier arrivage, sinon sa marque. */
+  fournisseur?: string | null;
+  marque?: string | null;
   variante_id: string;
   produit_id: string;
   nom: string;
