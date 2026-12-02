@@ -18,7 +18,7 @@ const DOSSIER = path.join(import.meta.dirname, "../../supabase/fichiers-demo/may
 // Des photos portées sur fond clair : le remplissage mordrait sur un vêtement
 // clair. Elles restent telles quelles.
 const PORTEES = ["ballerines-molly-schutz-imprime-animal-2", "escarpins-duchess-steve-madden-noir-2",
-  "sandales-a-talon-elodie-schutz-rouge-2", "sandales-a-talon-maxine-schutz-noir-2"];
+  "sandales-a-talon-elodie-schutz-rouge-2", "sandales-a-talon-maxine-schutz-noir-2", "escarpins-claudia-schutz-noir-2"];
 let faites = 0, laissees = 0, blanches = 0, degrades = 0;
 for (const f of fs.readdirSync(DOSSIER).filter((x) => /-(1200|600)\.webp$/.test(x) && !x.startsWith("accueil-")).sort()) {
   const chemin = path.join(DOSSIER, f);
