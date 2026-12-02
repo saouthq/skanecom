@@ -77,6 +77,7 @@ export default async function Catalogue({ params }: Params) {
         gabarit={cadre.theme.code}
         prixBarres={cadre.prixBarres}
         prixMasques={cadre.prixMasques}
+        filtresRapides={cadre.filtresRapides}
       />
     </Gabarit>
   );

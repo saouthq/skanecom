@@ -1532,6 +1532,15 @@ export const fr = {
   },
 
   /* L'aperçu d'un brouillon d'apparence, ouvert hors du backoffice. */
+  /** Le guide des pointures de la fiche d'un soulier (components/GuidePointures.tsx). */
+  pointures: {
+    titre: "Guide des pointures",
+    mesurer: "Posez le pied sur une feuille, le talon contre un mur, et mesurez du mur au bout de l'orteil le plus long. Mesurez les deux pieds, en fin de journée, et gardez le plus grand.",
+    pointure: "Pointure",
+    pied: "Longueur du pied",
+    indicatif: "Un repère : chaque marque chausse un peu différemment. Entre deux pointures, prenez la plus grande.",
+  },
+
   /** Le ruban des boutiques de démonstration (components/RubanDemonstration.tsx). */
   demonstration: {
     titre: "Boutique de démonstration",

@@ -22,7 +22,7 @@ export default async function Reception({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ recues?: string; declinaisons?: string; erreur?: string; q?: string; produit?: string; prevenir?: string }>;
+  searchParams: Promise<{ recues?: string; declinaisons?: string; erreur?: string; q?: string; produit?: string; prevenir?: string; code?: string }>;
 }) {
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -69,7 +69,10 @@ export default async function Reception({
           </div>
         ) : (
           // ?q= : venu de la fiche d'un produit, la réception s'ouvre filtrée sur lui.
-          <FormReception action={`${catalogue}/reception/action`} produits={produits} filtreInitial={(messages.q ?? "").slice(0, 120)} produit={origine?.id ?? null} codes={codes} />
+          <FormReception action={`${catalogue}/reception/action`} produits={produits} filtreInitial={(messages.q ?? "").slice(0, 120)} produit={origine?.id ?? null} codes={codes}
+            associer={`${catalogue}/code`}
+            // ?code= : un code-barres inconnu, venu de la recherche du catalogue — on le rattache ici.
+            codeInconnu={/^[0-9A-Za-z.-]{4,40}$/.test(messages.code ?? "") && !Object.values(codes).some((c) => c.toUpperCase() === (messages.code ?? "").toUpperCase()) ? messages.code : ""} />
         )}
       </div>
     </>

@@ -1378,3 +1378,16 @@ html[data-gabarit=technique] .lot-piece-photo { aspect-ratio: 1; background: var
 .recherche-tri a[aria-current="true"], .recherche-tri a[aria-pressed="true"] { background: var(--theme-encre); border-color: var(--theme-encre); color: var(--theme-surface); }
 .recherche-tri-stock { margin-inline-start: .25rem; }
 @media (min-width: 900px) { .recherche-tri { margin-inline: 0; padding-inline: 0; flex-wrap: wrap; } }
+
+/* --- Le guide des pointures (components/GuidePointures.tsx) ------------------- */
+.guide-pointures { margin-block-start: .25rem; font-size: .875rem; }
+.guide-pointures summary { display: inline-flex; align-items: center; gap: .375rem; cursor: pointer; text-decoration: underline; text-underline-offset: .25em; list-style: none; }
+.guide-pointures summary::-webkit-details-marker { display: none; }
+.guide-pointures summary::after { content: "+"; font-size: 1rem; line-height: 1; }
+.guide-pointures[open] summary::after { content: "−"; }
+.guide-pointures-corps { display: grid; gap: .75rem; margin-block-start: .875rem; padding: 1rem; border: 1px solid var(--theme-filet); border-radius: var(--theme-radius-doux); color: var(--theme-encre-doux); line-height: 1.5; }
+.guide-pointures-corps p { margin: 0; }
+.guide-pointures table { inline-size: 100%; border-collapse: collapse; color: var(--theme-encre); font-variant-numeric: tabular-nums; }
+.guide-pointures :is(th, td) { padding: .4375rem .25rem; border-block-end: 1px solid var(--theme-filet); text-align: start; font-weight: 400; }
+.guide-pointures thead th { font-size: .75rem; color: var(--theme-encre-doux); }
+.guide-pointures tbody tr:last-child :is(th, td) { border-block-end: 0; }

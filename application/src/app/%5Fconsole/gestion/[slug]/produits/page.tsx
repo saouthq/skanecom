@@ -50,6 +50,8 @@ export default async function Catalogue({
     const t = trouve as { produit_id: string; variante_id: string } | null;
     if (t) redirect(`/gestion/${slug}/produits/${t.produit_id}#var-${t.variante_id}`);
   }
+  // Un code-barres qu'aucune fiche ne porte : on le dit, et on propose de le rattacher.
+  const codeInconnu = /^\d{8,14}$/.test(code) ? code : "";
   const [{ data, error }, { data: fav }] = await Promise.all([
     sb.rpc("gestion_liste_produits", {
       p_boutique_id: boutique.boutique_id,
@@ -135,6 +137,13 @@ export default async function Catalogue({
       />
 
       {recherche.ok ? <p className="message message-succes mb-4" role="status">{recherche.ok}</p> : null}
+      {codeInconnu ? (
+        <p className="message mb-4" role="status">
+          <b>Le code-barres « {codeInconnu} » n&apos;est encore sur aucune fiche.</b>{" "}
+          <Link href={`/gestion/${slug}/produits/reception?code=${encodeURIComponent(codeInconnu)}`}>Le rattacher à un article</Link>
+          {" "}(ou ouvrez la fiche de l&apos;article : chaque déclinaison a son champ « Code-barres »).
+        </p>
+      ) : null}
 
       <nav className="onglets" aria-label="Filtres du catalogue">
         {FILTRES_CATALOGUE.map((f) => (

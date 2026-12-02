@@ -261,7 +261,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   // Ce qui manque avant d'ouvrir : en tête de l'accueil, et sur sa tuile.
   const fonctions = [
     "catalogue.afficher_prix_barres", "catalogue.prevenir_retour", "catalogue.precommandes", "catalogue.favoris", "vitrine.partage",
-    "vitrine.lettre", "vitrine.statistiques", "catalogue.achetes_ensemble", "catalogue.ajout_carte", "catalogue.marque_carte", "catalogue.recherche_phrase",
+    "vitrine.lettre", "vitrine.statistiques", "catalogue.achetes_ensemble", "catalogue.ajout_carte", "catalogue.marque_carte", "catalogue.filtres_rapides", "catalogue.guide_pointures", "catalogue.recherche_phrase",
   ];
   const allumees = fonctions.filter((c) => Boolean(v(c))).length;
   const reseaux = ["contact.instagram", "contact.facebook", "contact.tiktok"].filter((c) => texteDe(c)).length;
@@ -962,6 +962,10 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                       aide="Un « + » sur la photo de chaque carte met la pièce au panier sans ouvrir sa fiche ; s'il y a un choix (taille, couleur, format : huit au plus), il se fait sur la photo." />
                     <Interrupteur cle="catalogue.marque_carte" ferme={ferme("catalogue.marque_carte")} valeur={Boolean(v("catalogue.marque_carte"))} titre="Marque sur les cartes"
                       aide="La marque de chaque pièce, en petit au-dessus de son nom, dans les rayons et sur l'accueil. Pour une boutique qui vend plusieurs marques." />
+                    <Interrupteur cle="catalogue.filtres_rapides" ferme={ferme("catalogue.filtres_rapides")} valeur={Boolean(v("catalogue.filtres_rapides"))} titre="Filtre rapide au-dessus des listes"
+                      aide="La pointure, la taille ou le format, en pastilles au-dessus de chaque rayon : un geste pour ne voir que sa pointure, sans ouvrir les filtres. (Les structures Éditoriale, Bento, Immersif.)" />
+                    <Interrupteur cle="catalogue.guide_pointures" ferme={ferme("catalogue.guide_pointures")} valeur={Boolean(v("catalogue.guide_pointures"))} titre="Guide des pointures"
+                      aide="Sur la fiche d'un soulier (une déclinaison « pointure »), sous le choix de la pointure : la longueur de pied de chaque pointure, et comment se mesurer." />
                     <Interrupteur cle="catalogue.achetes_ensemble" ferme={ferme("catalogue.achetes_ensemble")} valeur={Boolean(v("catalogue.achetes_ensemble"))} titre="Souvent achetés ensemble"
                       aide="Sous la fiche et dans le tiroir du panier, les pièces que vos clients prennent avec celle-ci, d'après les commandes des six derniers mois." />
                     <Interrupteur cle="catalogue.favoris" ferme={ferme("catalogue.favoris")} valeur={Boolean(v("catalogue.favoris"))} titre="Les favoris"

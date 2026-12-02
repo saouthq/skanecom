@@ -131,6 +131,7 @@ export default async function Rayon({ params }: Params) {
         gabarit={cadre.theme.code}
         prixBarres={cadre.prixBarres}
         prixMasques={cadre.prixMasques}
+        filtresRapides={cadre.filtresRapides}
       />
     </Gabarit>
   );

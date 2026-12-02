@@ -671,6 +671,40 @@ if (section("2")) {
     await capture(page, "gestion-reception-enregistree");
   });
 
+  await etape("un code-barres inconnu, rattaché pendant l'arrivage", async () => {
+    await page.goto(`${C}/gestion/maymar/produits?q=3219110456789`, { waitUntil: "networkidle" });
+    verifie((await page.locator(".message", { hasText: "aucune fiche" }).count()) === 1, "la recherche du catalogue dit qu'aucune fiche ne porte ce code, et propose de le rattacher");
+    await clic(page, page.getByRole("link", { name: "Le rattacher à un article" }));
+    await page.waitForURL(/produits\/reception\?code=3219110456789/);
+    await page.waitForLoadState("networkidle");
+    verifie((await page.locator(".rc-inconnu").innerText()).includes("n'est encore sur aucune fiche"), "la réception s'ouvre sur ce code à rattacher");
+    await clic(page, page.getByRole("button", { name: "Ne pas le rattacher" }));
+    // La douchette : le code tapé, puis Entrée.
+    const champ = page.locator(".rc-filtre input");
+    await clic(page, champ);
+    await tape(page, "3219110456789");
+    await page.keyboard.press("Enter");
+    verifie((await page.locator(".rc-inconnu").innerText()).includes("et la pièce comptée"), "lu pendant l'arrivage : le bandeau propose de le rattacher, et de compter la pièce");
+    await clic(page, champ);
+    await tape(page, "business");
+    const ligne = page.locator(".rc-produit:not([hidden]) .rc-ligne").first();
+    await clic(page, ligne.getByRole("button", { name: /C'est lui/ }));
+    verifie(await attend(async () => (await ligne.locator(".rc-quantite").inputValue()) === "1", 8000), "« C'est lui » : la pièce est comptée sur sa ligne");
+    verifie(await attend(async () => (await page.locator(".rc-lu").innerText().catch(() => "")).includes("1 reçue"), 4000), "et le message le dit (1 reçue)");
+    await clic(page, champ);
+    await page.keyboard.press("Control+a");
+    await tape(page, "3219110456789");
+    await page.keyboard.press("Enter");
+    verifie(await attend(async () => (await ligne.locator(".rc-quantite").inputValue()) === "2", 5000), "relu : une pièce de plus, le code est désormais connu");
+    await capture(page, "gestion-reception-code-rattache");
+    // Rien n'est reçu pour de bon (les stocks des étapes suivantes restent ceux du jeu de démo) : la ligne est vidée.
+    await clic(page, ligne.locator(".rc-quantite"));
+    await page.keyboard.press("Control+a");
+    await page.keyboard.press("Backspace");
+    await page.goto(`${C}/gestion/maymar/produits?q=3219110456789`, { waitUntil: "networkidle" });
+    verifie(/\/produits\/[0-9a-f-]{36}#var-/.test(page.url()), `le code est sur la fiche : la recherche y mène droit (${page.url().split("/gestion/maymar")[1]})`);
+  });
+
   await etape("un produit neuf, puis en vitrine", async () => {
     await page.goto(`${C}/gestion/maymar/produits`, { waitUntil: "networkidle" });
     await clic(page, page.getByRole("link", { name: "Nouveau produit" }));

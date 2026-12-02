@@ -19,7 +19,9 @@
 #   appels@maymar.test (confirmation), prepa@quincaillerie.test (préparation),
 #   gerant@quincaillerie.test (propriétaire, double authentification : les
 #   comptes pro, les devis), gerant@selma.test (propriétaire),
-#   gerant@dar-alia.test (propriétaire : l'apparence de la vitrine).
+#   gerant@dar-alia.test (propriétaire : l'apparence de la vitrine),
+#   demo@skanecom.test (le compte de démonstration : propriétaire d'Escale Bagages et de
+#   Phone House, sans proposition de double authentification).
 # Clients à compte de la quincaillerie (code SMS, affiché en local) :
 #   98 765 001 (le plombier, compte pro en attente, devis à chiffrer),
 #   22 345 002 (l'électricienne, pro validée, devis prêt à accepter).
@@ -223,6 +225,7 @@ ENV
        curl -sf -o /dev/null "http://127.0.0.1:54321/auth/v1/health"; then
       admin_de_developpement
       equipe_de_developpement
+      compte_de_demonstration
       clients_de_developpement
       echo "API locale prête : http://127.0.0.1:54321 (clés dans .outils/api-locale.env)"
       return
@@ -266,6 +269,20 @@ equipe_de_developpement() {
       where b.slug = '$slug' and u.email = '$email'
       on conflict do nothing;" > /dev/null
   done
+}
+
+# Le compte de démonstration : celui qu'on donne à un commerçant pour qu'il voie le backoffice d'une
+# démonstration (app_metadata.demonstration : la double authentification ne lui est pas proposée).
+compte_de_demonstration() {
+  local cle; cle=$(jeton service_role)
+  curl -s -o /dev/null -X POST "http://127.0.0.1:54321/auth/v1/admin/users" \
+    -H "apikey: $cle" -H "authorization: Bearer $cle" -H "content-type: application/json" \
+    -d "{\"email\":\"demo@skanecom.test\",\"password\":\"$EQUIPE_MDP\",\"email_confirm\":true,\"app_metadata\":{\"demonstration\":true}}"
+  psql -X -q -h 127.0.0.1 -p "$PORT_BASE" -U postgres -d "$BASE" -v ON_ERROR_STOP=1 -c "
+    insert into plateforme.membres (boutique_id, user_id, role)
+    select b.id, u.id, 'proprietaire' from plateforme.boutiques b, auth.users u
+    where b.slug in ('escale-bagages', 'phone-house-tunis') and u.email = 'demo@skanecom.test'
+    on conflict do nothing;" > /dev/null
 }
 
 # Les clients à compte du jeu de démo (comptes pro, devis) : leur numéro

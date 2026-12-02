@@ -183,6 +183,9 @@ export const REGLAGES_STYLE = {
   // « fondus », les fonds clairs (blanc, gris de studio) prennent la teinte
   // de la carte : des photos de plusieurs marques font une seule grille.
   fonds: ["tels", "fondus"],
+  // La galerie de la fiche (éditoriale, sur ordinateur) : « mosaique », les photos deux par deux,
+  // toutes du même poids ; « vedette », la première en grand et les autres en vignettes à côté.
+  galerie: ["mosaique", "vedette"],
 } as const;
 export type CleStyle = keyof typeof REGLAGES_STYLE;
 export type Style = { [K in CleStyle]: (typeof REGLAGES_STYLE)[K][number] };
@@ -223,7 +226,7 @@ const DEFINITIONS: Record<CodeTheme, Definition> = {
     },
     angles: ANGLES.droits,
     polices: { titres: "instrument-serif", texte: "instrument-sans" },
-    style: { coins: "droits", boutons: "pleins", teinte: "encre", cartes: "nues", photos: "4-5", titres: "ample", casse: "normale", densite: "normale", mode: "clair", animations: "oui", allure: "classique", fonds: "tels" },
+    style: { coins: "droits", boutons: "pleins", teinte: "encre", cartes: "nues", photos: "4-5", titres: "ample", casse: "normale", densite: "normale", mode: "clair", animations: "oui", allure: "classique", fonds: "tels", galerie: "mosaique" },
     sections: [
       { type: "hero", textes: {} },
       { type: "rayons", textes: {} },
@@ -242,7 +245,7 @@ const DEFINITIONS: Record<CodeTheme, Definition> = {
     },
     angles: ANGLES.doux,
     polices: { titres: "archivo", texte: "archivo" },
-    style: { coins: "doux", boutons: "pleins", teinte: "accent", cartes: "cadre", photos: "1-1", titres: "ample", casse: "majuscules", densite: "normale", mode: "clair", animations: "oui", allure: "classique", fonds: "tels" },
+    style: { coins: "doux", boutons: "pleins", teinte: "accent", cartes: "cadre", photos: "1-1", titres: "ample", casse: "majuscules", densite: "normale", mode: "clair", animations: "oui", allure: "classique", fonds: "tels", galerie: "mosaique" },
     sections: [
       { type: "hero", textes: {} },
       { type: "rayons", textes: {} },

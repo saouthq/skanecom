@@ -1,7 +1,7 @@
 "use client";
 
 import { chiffresLatins } from "@/lib/chiffres";
-import { useMemo, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import Image from "@/components/ImageFichier";
 import { Icone } from "./Icone";
 import { ScanCode } from "./ScanCode";
@@ -25,8 +25,12 @@ const QUANTITE = /^\d{1,6}$/;
 /** Au-delà, la page ne déroule pas tout le catalogue : on cherche, ou on part des stocks bas. */
 const GROS_CATALOGUE = 20;
 
-export function FormReception({ action, produits, filtreInitial = "", produit = null, codes = {} }: {
+export function FormReception({ action, produits, filtreInitial = "", produit = null, codes = {}, associer, codeInconnu = "" }: {
   action: string; produits: ProduitReception[]; filtreInitial?: string;
+  /** Où rattacher un code-barres inconnu à une déclinaison (produits/code/route.ts). */
+  associer?: string;
+  /** Un code que la boutique ne connaît pas, apporté par l'adresse (?code=, depuis la recherche du catalogue). */
+  codeInconnu?: string;
   /** Les codes-barres de la boutique ({ variante_id: code }) : un code scanné ajoute une pièce à sa ligne. */
   codes?: Record<string, string>;
   /** Venu de la fiche de ce produit : la réception faite, la page propose d'y revenir. */
@@ -67,29 +71,63 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
   });
 
   // Scanner : chaque lecture ajoute une pièce à la déclinaison du code (son code-barres, sinon sa référence).
+  // Les quantités telles qu'elles viennent d'être saisies ou lues, sans attendre le rendu.
+  const dernieres = useRef<Record<string, string>>({});
+  useEffect(() => { dernieres.current = quantites; }, [quantites]);
   const [lu, setLu] = useState<string | null>(null);
+  // Un code que la boutique ne connaît pas : on le rattache sur place à l'article qu'on a en main
+  // (« C'est lui », sur sa ligne). `compter` : il vient d'être scanné, la pièce est là — elle est comptée.
+  const [inconnu, setInconnu] = useState<{ code: string; compter: boolean } | null>(codeInconnu ? { code: codeInconnu, compter: false } : null);
+  const [rattaches, setRattaches] = useState<Record<string, string>>({});
+  const [rattache, setRattache] = useState<{ envoi: string | null; erreur: string | null }>({ envoi: null, erreur: null });
   const parCode = useMemo(() => {
     const m = new Map<string, string>();
     for (const p of produits) for (const v of p.variantes) m.set(v.sku.toUpperCase(), v.id);
-    for (const [vid, c] of Object.entries(codes)) m.set(c.toUpperCase(), vid);
+    for (const [vid, c] of Object.entries({ ...codes, ...rattaches })) m.set(c.toUpperCase(), vid);
     return m;
-  }, [produits, codes]);
-  const scanne = (code: string) => {
-    const vid = parCode.get(code.toUpperCase());
-    if (!vid) { setLu(`« ${code} » : aucun article avec ce code. Ajoutez-le sur sa fiche (code-barres).`); return; }
+  }, [produits, codes, rattaches]);
+  const scanne = (code: string, connue?: string) => {
+    const vid = connue ?? parCode.get(code.toUpperCase());
+    if (!vid) {
+      setLu(null);
+      setRattache({ envoi: null, erreur: null });
+      setInconnu({ code, compter: true });
+      return;
+    }
     const p = produits.find((x) => x.variantes.some((v) => v.id === vid))!;
     const v = p.variantes.find((x) => x.id === vid)!;
-    let total = 0;
-    setQuantites((avant) => {
-      const n = (QUANTITE.test(avant[vid] ?? "") ? Number(avant[vid]) : 0) + 1;
-      total = n;
-      return { ...avant, [vid]: String(n) };
-    });
+    // Le compte part du dernier état connu (deux lectures coup sur coup, ou une lecture au retour
+    // d'un rattachement, n'attendent pas le rendu).
+    const total = (QUANTITE.test(dernieres.current[vid] ?? "") ? Number(dernieres.current[vid]) : 0) + 1;
+    dernieres.current = { ...dernieres.current, [vid]: String(total) };
+    setQuantites((avant) => ({ ...avant, [vid]: String(total) }));
     // La ligne paraît (un gros catalogue la cachait) et se voit.
     window.setTimeout(() => {
       document.getElementById(`q-${vid}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
       setLu(`${p.nom}${v.libelle ? ` · ${v.libelle}` : ""} : ${total} reçue${total > 1 ? "s" : ""}`);
     }, 0);
+  };
+
+  // « C'est lui » : le code inconnu est enregistré sur la fiche de cette déclinaison, et la pièce comptée.
+  const rattacher = async (vid: string) => {
+    if (!inconnu || !associer || rattache.envoi) return;
+    setRattache({ envoi: vid, erreur: null });
+    try {
+      const r = await fetch(associer, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ variante: vid, code: inconnu.code }) });
+      const corps = (await r.json().catch(() => null)) as { ok?: boolean; message?: string } | null;
+      if (!r.ok || !corps?.ok) { setRattache({ envoi: null, erreur: corps?.message ?? "Le code n'a pas pu être enregistré. Réessayez." }); return; }
+      setRattaches((avant) => ({ ...avant, [vid]: inconnu.code }));
+      setRattache({ envoi: null, erreur: null });
+      setInconnu(null);
+      if (inconnu.compter) scanne(inconnu.code, vid);
+      else {
+        const p = produits.find((x) => x.variantes.some((v) => v.id === vid));
+        const v = p?.variantes.find((x) => x.id === vid);
+        setLu(`Code « ${inconnu.code} » enregistré sur ${p?.nom ?? "l'article"}${v?.libelle ? ` · ${v.libelle}` : ""}. Scannez-le pour compter les pièces reçues.`);
+      }
+    } catch {
+      setRattache({ envoi: null, erreur: "Le code n'a pas pu être enregistré (réseau coupé ?). Réessayez." });
+    }
   };
 
   // Entrée : la déclinaison suivante (on saisit un bon de livraison ligne à ligne).
@@ -117,12 +155,26 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
                      if (e.key !== "Enter") return;
                      e.preventDefault();
                      if (parCode.has(filtre.trim().toUpperCase())) { scanne(filtre.trim()); setFiltre(""); }
+                     // Un code-barres (que des chiffres) que la boutique ne connaît pas : on propose de le rattacher.
+                     else if (/^\d{8,14}$/.test(filtre.trim())) { scanne(filtre.trim()); setFiltre(""); }
                    }}
                    placeholder="Chercher : nom, marque, référence ou code-barres" aria-label="Chercher les produits reçus" autoComplete="off" />
           </span>
           <ScanCode onCode={scanne} continu dernier={lu} />
         </span>
         {lu ? <p className="rc-lu" role="status">{lu}</p> : null}
+        {inconnu ? (
+          <div className="rc-inconnu" role="alert">
+            <p>
+              <b>« {inconnu.code} » n&apos;est encore sur aucune fiche.</b>{" "}
+              {associer
+                ? <>Cherchez l&apos;article qu&apos;il désigne, puis touchez <b>C&apos;est lui</b> sur sa ligne : le code est enregistré sur sa fiche{inconnu.compter ? ", et la pièce comptée" : ""}.</>
+                : <>Ouvrez la fiche de l&apos;article (Catalogue), champ « Code-barres » de sa déclinaison.</>}
+            </p>
+            {rattache.erreur ? <p className="rc-inconnu-erreur">{rattache.erreur}</p> : null}
+            <button type="button" className="lien" onClick={() => { setInconnu(null); setRattache({ envoi: null, erreur: null }); }}>Ne pas le rattacher</button>
+          </div>
+        ) : null}
         {gros && !cherche ? (
           <p className="rc-aide discret">
             {tout
@@ -157,6 +209,12 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
                       <b>{v.libelle || "Modèle unique"}</b>
                       <span className="discret tabular-nums">{v.sku}</span>
                     </label>
+                    {inconnu && associer ? (
+                      <button type="button" className="btn btn-second btn-petit rc-cest-lui" disabled={rattache.envoi !== null} onClick={() => rattacher(v.id)}
+                              aria-label={`C'est lui : rattacher le code ${inconnu.code} à ${p.nom}${v.libelle ? `, ${v.libelle}` : ""}`}>
+                        {rattache.envoi === v.id ? "…" : "C'est lui"}
+                      </button>
+                    ) : null}
                     <span className={`rc-stock tabular-nums${bas ? " rc-stock-bas" : ""}`}>
                       {v.stock} en stock
                       {lisible ? <span className="rc-apres"> → {v.stock + Number(q)}</span> : null}

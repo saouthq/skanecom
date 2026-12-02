@@ -5,7 +5,7 @@ import { ordreNaturel, tranches } from "@/lib/ordre-valeurs";
 import { FeuilleFiltres } from "./FeuilleFiltres";
 import { SelecteurTri } from "./SelecteurTri";
 import { Croix } from "./Icones";
-import { t } from "@/lib/i18n";
+import { champ, t } from "@/lib/i18n";
 import { cheminFiltres, nombreFiltresActifs, puces, type Filtres } from "@/lib/filtres";
 import type { Liste } from "@/lib/catalogue";
 import { valeurAvecUnite } from "@/lib/caracteristiques";
@@ -34,6 +34,7 @@ export function Listing({
   gabarit,
   prixBarres = false,
   prixMasques = false,
+  filtresRapides = false,
 }: {
   liste: Liste;
   filtres: Filtres;
@@ -46,6 +47,8 @@ export function Listing({
   prixBarres?: boolean;
   /** Réglage `vitrine.prix_masques` d'un site vitrine. */
   prixMasques?: boolean;
+  /** Réglage `catalogue.filtres_rapides` : la pointure, la taille… en pastilles au-dessus de la grille. */
+  filtresRapides?: boolean;
 }) {
   let actifs = nombreFiltresActifs(filtres);
   const pages = Math.max(1, Math.ceil(liste.total / liste.par_page));
@@ -79,6 +82,25 @@ export function Listing({
   const parametres = new URLSearchParams();
   for (const [cle, valeurs] of Object.entries(filtres.options)) for (const v of valeurs) parametres.append(cle, v);
   const choix = parametres.size ? `?${parametres}` : "";
+
+  // Le filtre rapide (réglage catalogue.filtres_rapides, cartes éditoriales) : le premier axe de
+  // mesure qui tient en une rangée — la pointure d'un soulier, la taille d'une valise.
+  // Chaque pastille coche ou décoche sa valeur, comme dans la feuille des filtres.
+  // Ni la couleur (elle a ses pastilles) ni la marque (elle a ses pages) : une mesure de la pièce.
+  const COULEURS = ["couleur", "coloris", "teinte", "marque"];
+  const clesAxes = [
+    ...liste.facettes.axes.map((a) => a.cle).filter((c) => c in liste.facettes.options),
+    ...Object.keys(liste.facettes.options).filter((c) => !liste.facettes.axes.some((a) => a.cle === c)),
+  ];
+  const cleRapide = !technique && filtresRapides
+    ? clesAxes.find((c) => !COULEURS.includes(c) && liste.facettes.options[c].length >= 2 && liste.facettes.options[c].length <= 16)
+    : undefined;
+  const axeRapide = cleRapide ? liste.facettes.axes.find((a) => a.cle === cleRapide) : undefined;
+  // Son nom, comme dans la feuille des filtres (dont le module est réservé au navigateur).
+  const rapide = cleRapide ? {
+    cle: cleRapide, axe: axeRapide,
+    nom: (axeRapide && champ(axeRapide, "label")) || t.catalogue.axes[cleRapide] || cleRapide.charAt(0).toUpperCase() + cleRapide.slice(1).replace(/_/g, " "),
+  } : undefined;
 
   const formulaire = (prefixe: string) => (
     <FormulaireFiltres base={base} facettes={liste.facettes} valeurs={filtres} prefixe={prefixe} avecRayons={avecRayons} resultats={liste.total} />
@@ -114,6 +136,27 @@ export function Listing({
           </p>
           <SelecteurTri base={base} valeurs={filtres} />
         </div>
+
+        {rapide ? (
+          <div className="filtres-rapides" role="group" aria-label={rapide.nom}>
+            <span className="filtres-rapides-nom">{rapide.nom}</span>
+            <ul>
+              {ordreNaturel(liste.facettes.options[rapide.cle] ?? []).map((o) => {
+                const choisies = filtres.options[rapide.cle] ?? [];
+                const actif = choisies.includes(o.valeur);
+                const suivantes = actif ? choisies.filter((v) => v !== o.valeur) : [...choisies, o.valeur];
+                return (
+                  <li key={o.valeur}>
+                    <Link className="filtre-rapide" aria-current={actif ? "true" : undefined} scroll={false}
+                      href={cheminFiltres(base, { ...filtres, options: { ...filtres.options, [rapide.cle]: suivantes }, page: 1 })}>
+                      {valeurAvecUnite(o.valeur, rapide.axe)}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : null}
 
         {lesPuces.length > 0 ? (
           <div className="puces listing-puces">

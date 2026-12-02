@@ -1372,6 +1372,11 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .rc-filtre-ligne .bo-recherche-champ { flex: 1; min-inline-size: 0; max-inline-size: 28rem; }
 .sc-scan-bouton { flex: none; }
 .rc-lu { margin: 0; font-size: .875rem; font-weight: 500; color: var(--ui-vert, #15803D); }
+/* Un code-barres inconnu, à rattacher sur place : le bandeau dit quoi faire, chaque ligne offre « C'est lui ». */
+.rc-inconnu { display: grid; gap: .375rem; justify-items: start; padding: .75rem .875rem; border: 1px solid var(--ui-ambre-bord, #F3D9A4); border-radius: var(--ui-rayon, 10px); background: var(--ui-ambre-fond, #FFF8EB); font-size: .875rem; line-height: 1.45; }
+.rc-inconnu p { margin: 0; }
+.rc-inconnu-erreur { color: var(--ui-rouge, #B42318); font-weight: 500; }
+.rc-cest-lui { flex: none; white-space: nowrap; }
 .rc-aide { margin: 0; font-size: .8125rem; }
 .rc-aide .lien { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 /* Pendant l'envoi : rien ne se retape, rien ne part deux fois. */

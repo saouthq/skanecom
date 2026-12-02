@@ -43,7 +43,11 @@ export default async function DoubleAuthentification({ searchParams }: {
     suite = "/gestion";
     tenu = e.etat === "aal1";
     // Proposée à qui a la main sur une boutique ; aux autres, seulement s'ils la demandent.
-    if (e.etat === "ok" && !activer && !e.boutiques.some((b) => ROLES_AAL2.includes(b.role))) redirect("/gestion");
+    // Jamais d'office à un compte de démonstration (app_metadata.demonstration, que SkanEcom seule
+    // pose) : c'est l'accès qu'on montre à un commerçant, il entre sans détour. Une boutique ou la
+    // plateforme qui l'EXIGE garde le dernier mot (« tenu », plus haut).
+    const compteDemo = a.user.app_metadata?.demonstration === true;
+    if (e.etat === "ok" && !activer && (compteDemo || !e.boutiques.some((b) => ROLES_AAL2.includes(b.role)))) redirect("/gestion");
   }
   if (!tenu) {
     // Déjà en double authentification, ou reportée (« Plus tard ») : rien à proposer.

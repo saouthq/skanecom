@@ -19,6 +19,7 @@ import { useSelection } from "./SelectionVariante";
 import { etatVariante, jourPrevu, minimumVariante, precommandeDe, type Produit } from "@/lib/catalogue";
 import { AlerteRetour } from "./AlerteRetour";
 import { AxesDeclinaison } from "./AxesDeclinaison";
+import { GuidePointures } from "./GuidePointures";
 import { ContactProduit, lienWhatsappPiece, type ContactVente } from "./ContactProduit";
 import { OffresQuantite } from "./OffresQuantite";
 import { ChampQuantite } from "./ChampQuantite";
@@ -60,6 +61,7 @@ export function FicheAchat({
   delaiJours = null,
   achatExpress = false,
   prevenirRetour = false,
+  guidePointures = false,
   partage = null,
   contact = null,
   paiement = "livraison",
@@ -74,6 +76,8 @@ export function FicheAchat({
   /** Réglage `catalogue.prevenir_retour` : sur une déclinaison indisponible,
    *  « Prévenez-moi de son retour » ; une valeur épuisée reste alors choisissable. */
   prevenirRetour?: boolean;
+  /** Réglage `catalogue.guide_pointures` : le guide sous le choix de la pointure. */
+  guidePointures?: boolean;
   /** Réglage `vitrine.partage` : « Partager », avec le nom de la boutique pour le message. */
   partage?: { boutique: string } | null;
   /** Un site vitrine (réglage vitrine.site_vitrine) : ni quantité ni panier,
@@ -245,6 +249,7 @@ export function FicheAchat({
       ) : null}
 
       <AxesDeclinaison produit={produit} choix={choix} setChoix={setChoix} prixPros={prixPros} prevenirRetour={prevenirRetour} />
+      {guidePointures ? <GuidePointures pointures={produit.variantes.map((v) => v.options?.pointure).filter((p): p is string => typeof p === "string")} /> : null}
 
       {variante && precommande ? (
         <div className="fiche-precommande" data-precommande={precommande.date_prevue}>

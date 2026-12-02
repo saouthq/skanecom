@@ -8,8 +8,9 @@ import { BoutonComparer } from "./Comparaison";
 import { PrixCarte } from "./PrixCarte";
 import { NoteCarte } from "./NoteCarte";
 import { couleurDeColoris } from "@/lib/coloris";
+import { ColorisCarte } from "./ColorisCarte";
 import { champ, t } from "@/lib/i18n";
-import { cheminDeDeclinaison, photoSurvol, urlPhoto } from "@/lib/photos";
+import { cheminDeDeclinaison, photoSurvol, urlFichier, urlPhoto } from "@/lib/photos";
 import { formatePrix } from "@/lib/prix";
 import { valeurAvecUnite } from "@/lib/caracteristiques";
 import { paliersDe } from "@/lib/paliers";
@@ -150,18 +151,19 @@ function CarteEditoriale({ produit, tailles, prixBarres = false, prioritaire = f
           {prix !== null ? <PrixCarte classe="ed-carte-prix" produitId={produit.id} variantes={produit.variantes} /> : null}
         </span>
         <NoteCarte note={produit.note} classe="ed-carte-note" />
-        {couleurs.length > 1 ? (
-          <span className="ed-coloris" aria-label={couleurs.join(", ")}>
-            {couleurs.slice(0, 5).map((c) => (
-              <i key={c} style={{ background: couleurDeColoris(c) }} aria-hidden="true" />
-            ))}
-            {couleurs.length > 5 ? <span aria-hidden="true">+{couleurs.length - 5}</span> : null}
-          </span>
-        ) : couleurs.length === 1 || autres.length > 0 ? (
+        {couleurs.length === 1 || (couleurs.length === 0 && autres.length > 0) ? (
           <span className="ed-carte-detail">{[couleurs[0], ...autres].filter(Boolean).join(" · ")}</span>
         ) : null}
       </span>
     </Link>
+    {/* Plusieurs couleurs : leurs pastilles, hors du lien — elles montrent la pièce dans leur couleur. */}
+    {couleurs.length > 1 ? (
+      <ColorisCarte reste={Math.max(0, couleurs.length - 5)} couleurs={couleurs.slice(0, 5).map((c) => {
+        const v = produit.variantes.find((x) => x.options?.couleur === c && cheminDeDeclinaison(produit, x));
+        const chemin = v ? cheminDeDeclinaison(produit, v) : undefined;
+        return { nom: c, teinte: couleurDeColoris(c), ...(chemin ? { image: urlFichier(chemin) } : {}) };
+      })} />
+    ) : null}
     <BoutonFavori slug={produit.slug} nom={champ(produit, "nom")} className="carte-favori" />
     {ajout && !prixMasques ? (
       <AjoutCarte produitId={produit.id} slug={produit.slug} nom={champ(produit, "nom")} axe={ajout.axe} choix={ajout.choix}
