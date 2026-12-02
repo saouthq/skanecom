@@ -1,11 +1,11 @@
 "use client";
 
-import { problemesReglages, type CleReglageEditeur, type ReglagesVitrine } from "@/lib/apparence";
+import { problemesReglages, type CleBascule, type CleReglageEditeur, type ReglagesVitrine } from "@/lib/apparence";
 
 /* ============================================================================
    L'EN-TÊTE ET LE PIED DE PAGE, DANS L'ÉDITEUR DE LA VITRINE — l'annonce en
-   tête de toutes les pages, les réseaux et le bouton WhatsApp du pied de
-   page, les horaires du service client (page Contact). Chaque geste remonte
+   tête de toutes les pages, les réseaux, le bouton WhatsApp et le nom en
+   grand du pied de page, les horaires du service client (page Contact). Chaque geste remonte
    à l'éditeur (`regler`), qui l'inscrit dans le brouillon : l'aperçu suit,
    « Publier » met le tout en ligne. Une valeur que la base refuserait est
    dite sous son champ et ne part pas.
@@ -14,13 +14,16 @@ import { problemesReglages, type CleReglageEditeur, type ReglagesVitrine } from 
 const LIMITE_ANNONCE = 140;
 
 export function PanneauCadre({
-  reglages, ecrit, whatsapp, lienReglages, regler,
+  reglages, ecrit, whatsapp, signature, lienReglages, regler,
 }: {
   /** Les réglages tels que l'éditeur les montre (publiés, ou changés). */
   reglages: ReglagesVitrine;
   ecrit: boolean;
   /** La boutique a-t-elle un numéro WhatsApp (écran Réglages) ? */
   whatsapp: boolean;
+  /** La structure a-t-elle un pied de page qui peut finir par le nom en
+   *  très grand (toutes, sauf Technique, Commerce et Studio) ? */
+  signature: boolean;
   /** L'écran Réglages, où se règle le numéro WhatsApp. */
   lienReglages: string;
   regler: <K extends CleReglageEditeur>(cle: K, valeur: ReglagesVitrine[K]) => void;
@@ -28,7 +31,7 @@ export function PanneauCadre({
   const problemes = problemesReglages(reglages);
   const annonce = reglages["vitrine.annonce"];
 
-  const champ = (cle: Exclude<CleReglageEditeur, "vitrine.whatsapp_flottant">, libelle: string, aide: string, placeholder: string, max = 200) => {
+  const champ = (cle: Exclude<CleReglageEditeur, CleBascule>, libelle: string, aide: string, placeholder: string, max = 200) => {
     const erreur = problemes[cle];
     const id = `pc-${cle.replace(".", "-")}`;
     return (
@@ -79,6 +82,18 @@ export function PanneauCadre({
               </span>
             </span>
           </label>
+          {signature ? (
+            <label className="pc-bascule">
+              <input type="checkbox" checked={reglages["vitrine.signature_pied"]}
+                onChange={(e) => regler("vitrine.signature_pied", e.currentTarget.checked)} aria-describedby="pc-signature-aide" />
+              <span>
+                <b>Nom en grand au bas de la page</b>
+                <span id="pc-signature-aide" className="aide">
+                  Votre nom (ou votre logo) sur toute la largeur, sous les colonnes. À réserver à un logo dessiné : un nom simplement écrit répète le haut de la page.
+                </span>
+              </span>
+            </label>
+          ) : null}
           {champ("contact.horaires", "Horaires du service client", "Sur la page Contact (« Du lundi au samedi, de 9 h à 19 h »).", "Du lundi au samedi, de 9 h à 19 h", 180)}
         </fieldset>
       </section>

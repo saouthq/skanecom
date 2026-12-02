@@ -39,12 +39,15 @@ export type ContenuApparence = {
 /* ---- L'en-tête et le pied de page ------------------------------------------ */
 
 /** Les réglages de la vitrine que l'éditeur règle (private.reglages_editeur). */
-export const REGLAGES_EDITEUR = ["vitrine.annonce", "contact.instagram", "contact.facebook", "contact.tiktok", "contact.horaires", "vitrine.whatsapp_flottant"] as const;
+export const REGLAGES_EDITEUR = ["vitrine.annonce", "contact.instagram", "contact.facebook", "contact.tiktok", "contact.horaires", "vitrine.whatsapp_flottant", "vitrine.signature_pied"] as const;
 export type CleReglageEditeur = (typeof REGLAGES_EDITEUR)[number];
-export type ReglagesVitrine = { [K in CleReglageEditeur]: K extends "vitrine.whatsapp_flottant" ? boolean : string };
+/** Ceux qui s'allument ou s'éteignent ; les autres sont des textes. */
+export const REGLAGES_BASCULES = ["vitrine.whatsapp_flottant", "vitrine.signature_pied"] as const;
+export type CleBascule = (typeof REGLAGES_BASCULES)[number];
+export type ReglagesVitrine = { [K in CleReglageEditeur]: K extends CleBascule ? boolean : string };
 
 const DEFAUTS_REGLAGES: ReglagesVitrine = {
-  "vitrine.annonce": "", "contact.instagram": "", "contact.facebook": "", "contact.tiktok": "", "contact.horaires": "", "vitrine.whatsapp_flottant": false,
+  "vitrine.annonce": "", "contact.instagram": "", "contact.facebook": "", "contact.tiktok": "", "contact.horaires": "", "vitrine.whatsapp_flottant": false, "vitrine.signature_pied": false,
 };
 
 /** Les réglages lus (en vigueur, ou changés dans un brouillon) : les clés de
@@ -57,7 +60,7 @@ export function reglagesLus(brut: unknown, complets = false): Partial<ReglagesVi
   const sortie: Record<string, string | boolean> = complets ? { ...DEFAUTS_REGLAGES } : {};
   for (const cle of REGLAGES_EDITEUR) {
     const v = b[cle];
-    if (cle === "vitrine.whatsapp_flottant" ? typeof v === "boolean" : typeof v === "string") sortie[cle] = v as string | boolean;
+    if ((REGLAGES_BASCULES as readonly string[]).includes(cle) ? typeof v === "boolean" : typeof v === "string") sortie[cle] = v as string | boolean;
   }
   return sortie as Partial<ReglagesVitrine>;
 }

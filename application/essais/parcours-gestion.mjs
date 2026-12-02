@@ -2964,6 +2964,14 @@ if (section("6")) {
     verifie(await attend(async () => (await page.getByRole("tab", { name: "En-tête et pied" }).getAttribute("aria-selected")) === "true", 4000),
       "un clic sur le pied de page de l'aperçu : le panneau de l'en-tête et du pied s'ouvre");
     verifie(await attend(async () => (await cadre().locator("footer a[href*='instagram.com/atelier.alia']").count()) === 1, 12000), "le nouveau compte Instagram est au pied de la vitrine du cadre");
+    // Le nom en grand au bas de la page : éteint par défaut, il se coche et l'aperçu le montre.
+    const geant = () => cadre().locator(".ed-pied-marque").count();
+    verifie((await geant()) === 0, "le pied de page finit sans le nom en grand (éteint par défaut)");
+    await clic(page, page.getByLabel("Nom en grand au bas de la page"));
+    verifie(await attend(async () => (await geant()) === 1, 12000), "coché : le nom en grand paraît au bas de la vitrine du cadre");
+    await capture(page, "editeur-nom-en-grand");
+    await clic(page, page.getByLabel("Nom en grand au bas de la page"));
+    verifie(await attend(async () => (await geant()) === 0, 12000), "décoché : il disparaît");
     await clic(page, page.getByRole("button", { name: "Publier" }));
     verifie(await attend(async () => (await page.locator(".ap-retour").first().innerText().catch(() => "")).includes("publiée"), 10000), "publiés avec le reste de la vitrine");
     const r = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/rpc/boutique_publique`, {

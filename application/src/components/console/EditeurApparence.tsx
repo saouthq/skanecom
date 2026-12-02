@@ -18,7 +18,7 @@ import {
 import { MAX_SECTIONS, entreeDe, nouvelleSection, type SectionBrute } from "@/lib/gestion/accueil";
 import { estHex } from "@/lib/couleur";
 import {
-  JETONS_COULEUR, POLICES_INFO, pilePolice, REGLAGES_STYLE, STRUCTURES, styleConseille,
+  gabaritDe, JETONS_COULEUR, POLICES_INFO, pilePolice, REGLAGES_STYLE, STRUCTURES, styleConseille,
   type CleStyle, type JetonCouleur, type Police, type Structure, type Style,
 } from "@/lib/theme";
 
@@ -590,6 +590,8 @@ export function EditeurApparence({
     const suivants: Partial<ReglagesVitrine> = { ...contenu.reglages, [cle]: valeur };
     if (valeur === reglagesPublies[cle]) delete suivants[cle];
     change({ ...contenu, reglages: Object.keys(suivants).length ? suivants : undefined }, typeof valeur === "string" ? `texte.reglage.${cle}` : `reglage.${cle}`);
+    // Le nom en grand se joue tout en bas de la page : l'aperçu y descend, pour qu'on voie ce qu'on vient de régler.
+    if (cle === "vitrine.signature_pied" && origine) cadre.current?.contentWindow?.postMessage({ type: MESSAGE_MONTRER, zone: "pied" }, origine);
   };
 
   const modifierAccueil = (suivantes: SectionBrute[] | null, cle: string, dit?: string) =>
@@ -973,7 +975,7 @@ export function EditeurApparence({
                 teintes={{ fond: contenu.couleurs.fond, encre: contenu.couleurs.encre, surface: contenu.couleurs.surface }}
                 surChangement={(im) => { setImagesLogo(im); setVersion(im.version); recharger(brouillon ? `${brouillon.jeton}.${brouillon.version}` : null); }} />
             ) : null}
-            <PanneauCadre reglages={reglages} ecrit={ecrit} whatsapp={whatsapp} lienReglages={lienRetour + "/reglages/contact"} regler={reglerReglage} />
+            <PanneauCadre reglages={reglages} ecrit={ecrit} whatsapp={whatsapp} signature={gabaritDe(contenu.code) === "editorial" && contenu.code !== "studio"} lienReglages={lienRetour + "/reglages/contact"} regler={reglerReglage} />
           </div>
 
           <div className="ap-panneau" role="tabpanel" id="ap-panneau-pages" aria-labelledby="ap-onglet-pages" hidden={panneau !== "pages"}>

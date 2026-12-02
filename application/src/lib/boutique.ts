@@ -142,6 +142,9 @@ export type Cadre = {
   horaires: string | null;
   /** Réglage `vitrine.whatsapp_flottant` : le bouton WhatsApp sur toutes les pages. */
   whatsappFlottant: boolean;
+  /** Réglage `vitrine.signature_pied` : le nom (ou le logo) en très grand au
+   *  bas du pied de page éditorial. Éteint par défaut. */
+  signaturePied: boolean;
   /** Réglage `vitrine.annonce` : une phrase en tête du site, avant les faits de service. */
   annonce: string | null;
   /** La page montre le BROUILLON de l'apparence (aperçu de l'écran
@@ -331,6 +334,7 @@ export function cadreDe(brut: CadreBrut): Cadre {
     reseaux: reseauxDe(reglages),
     horaires: texteDe("contact.horaires") || null,
     whatsappFlottant: reglage<boolean>(reglages, "vitrine.whatsapp_flottant", false) === true && whatsapp.length >= 8,
+    signaturePied: reglage<boolean>(reglages, "vitrine.signature_pied", false) === true,
     annonce: texteDe("vitrine.annonce") || null,
   };
 }

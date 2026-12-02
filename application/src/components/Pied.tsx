@@ -230,7 +230,9 @@ function PiedEditorial({ cadre }: { cadre: Cadre }) {
           </div>
         )}
       </div>
-      {studio ? null : (
+      {/* Le nom en très grand : un choix de la boutique (réglage
+          vitrine.signature_pied, éteint par défaut), jamais au Studio. */}
+      {studio || !cadre.signaturePied ? null : (
         <div className="enveloppe ed-pied-marque" aria-hidden="true">
           {cadre.theme.logo ? <Logo cadre={cadre} className="marque-geante" /> : <MarqueGeante nom={cadre.boutique.nom} />}
         </div>

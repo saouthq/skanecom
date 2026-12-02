@@ -270,7 +270,7 @@ export function ApercuApparence({ code, structure }: { code: CodeTheme; structur
 
   const surMessage = useEffectEvent((e: MessageEvent) => {
     if (e.source !== window.parent || !deLaConsole(e.origin)) return;
-    const m = e.data as { type?: unknown; contenu?: unknown; apercu?: unknown; actif?: unknown; zones?: unknown; noms?: unknown; choisie?: unknown; section?: unknown; defiler?: unknown } | null;
+    const m = e.data as { type?: unknown; contenu?: unknown; apercu?: unknown; actif?: unknown; zones?: unknown; noms?: unknown; choisie?: unknown; section?: unknown; defiler?: unknown; zone?: unknown } | null;
     if (!m || typeof m !== "object") return;
 
     if (m.type === MESSAGE_APPARENCE && m.contenu && typeof m.contenu === "object") {
@@ -314,6 +314,17 @@ export function ApercuApparence({ code, structure }: { code: CodeTheme; structur
     }
 
     if (m.type === MESSAGE_MONTRER) {
+      // Le bas du pied de page (son nom en grand vient d'être réglé) : la page
+      // y descend, et y reste le temps que le nouveau rendu la rallonge.
+      if (m.zone === "pied") {
+        const doux = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const auBas = (d: boolean) => scrollTo({ top: document.documentElement.scrollHeight, behavior: d ? "smooth" : "auto" });
+        auBas(doux);
+        const veille = new ResizeObserver(() => auBas(false));
+        veille.observe(document.body);
+        window.setTimeout(() => veille.disconnect(), 4000);
+        return;
+      }
       const n = Number.isInteger(m.section) ? (m.section as number) : null;
       viser(n ?? accueil.current.choisie, m.defiler === true && n !== null, accueil.current.noms);
     }
