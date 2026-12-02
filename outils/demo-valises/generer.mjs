@@ -168,35 +168,8 @@ for (const [collection, type, rayon, nomCollection, genre] of CHOIX) {
 
 fs.writeFileSync(path.join(CACHE, "produits.json"), JSON.stringify(produits, null, 1));
 
-// ---- L'ouverture de l'accueil : trois valises de la marque, côte à côte, sur un fond clair ----
-// (un montage des photos elles-mêmes : leur fond blanc se fond dans la teinte par « multiply »).
-{
-  const { chromium } = await import(path.join(RACINE, "application/node_modules/playwright-core/index.mjs"));
-  const accueil = path.join(RACINE, "supabase/fichiers-demo", SLUG, "accueil");
-  fs.mkdirSync(accueil, { recursive: true });
-  // Chaque photo détourée (le blanc du fond, depuis les quatre coins) puis rognée à sa valise : des valises
-  // sombres, que le détourage ne mord pas. Le fond nuit porte le titre blanc de l'ouverture.
-  const trio = ["valise-rigide-chatelet-air-2-0-marron", "valise-rigide-shadow-5-0-rose-cendre", "valise-rigide-carrousel-2-bleu"].map((n) => {
-    const rogne = path.join(CACHE, `${n}-detoure.png`);
-    execFileSync("convert", [path.join(PHOTOS, `${n}-1200.webp`), "-alpha", "set", "-fuzz", "5%", "-fill", "none",
-      "-draw", "matte 0,0 floodfill", "-draw", "matte 1199,0 floodfill", "-draw", "matte 0,1199 floodfill", "-draw", "matte 1199,1199 floodfill",
-      // Le blanc enfermé (entre les tubes de la poignée, sous la valise) : il ne touche pas les coins.
-      "-fuzz", "13%", "-transparent", "white", "-trim", "+repage", rogne]);
-    return `data:image/png;base64,${fs.readFileSync(rogne).toString("base64")}`;
-  });
-  const navigateur = await chromium.launch({ executablePath: process.env.CHROMIUM ?? "/opt/pw-browsers/chromium" });
-  const page = await navigateur.newPage();
-  for (const [nom, l, h, haut, ecart, bas] of [["ouverture-nuit", 2000, 1125, 610, 40, 110], ["ouverture-nuit-portrait", 1200, 1500, 520, 20, 70]]) {
-    await page.setViewportSize({ width: l, height: h });
-    await page.setContent(`<body style="margin:0;height:100vh;overflow:hidden;background:radial-gradient(120% 90% at ${nom === "ouverture-nuit" ? "72% 60%" : "50% 78%"},#3A5068 0%,#22303F 45%,#141C25 100%);display:flex;align-items:flex-end;justify-content:${nom === "ouverture-nuit" ? "flex-end" : "center"};padding:0 ${nom === "ouverture-nuit" ? 120 : 0}px ${bas}px;box-sizing:border-box">
-      <div style="position:absolute;left:0;right:0;bottom:0;height:${bas + 26}px;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0))"></div>
-      ${trio.map((src, i) => `<img src="${src}" style="height:${i === 1 ? haut * 1.12 : haut}px;margin-left:${i ? ecart : 0}px;position:relative;filter:drop-shadow(0 26px 22px rgba(0,0,0,.5))">`).join("")}</body>`);
-    const png = path.join(CACHE, `${nom}.png`);
-    await page.screenshot({ path: png });
-    for (const largeur of [l, l / 2]) execFileSync("convert", [png, "-resize", `${largeur}x`, "-quality", "84", "-define", "webp:method=6", path.join(accueil, `${nom}-${largeur}.webp`)]);
-  }
-  await navigateur.close();
-}
+// ---- L'ouverture de l'accueil : trois valises de la marque sur un fond nuit ----
+// Elle se fabrique à part (outils/demo-valises/ouverture.mjs : photos en 2400 px, détourage soigné).
 
 // ---- Le jeu de démo -------------------------------------------------------------------------
 const idRayon = (i) => `00000000-0000-4000-8002-0000000009${String(i + 1).padStart(2, "0")}`;
@@ -295,7 +268,7 @@ ${produits.flatMap((p, i) => p.images.map((im, j) => `      (${sql(idProduit(i))
                    "chapo_fr": "De la cabine à la très grande soute : ${produits.length} modèles, payés à la livraison, partout en Tunisie.",
                    "cta_fr": "Voir les valises",
                    "image_alt_fr": "Trois valises rigides côte à côte : marron, rose et bleue"},
-        "image": {"chemin": "${SLUG}/accueil/ouverture-nuit-2000.webp", "chemin_portrait": "${SLUG}/accueil/ouverture-nuit-portrait-1200.webp"}},
+        "image": {"chemin": "${SLUG}/accueil/ouverture-valises-2000.webp", "chemin_portrait": "${SLUG}/accueil/ouverture-valises-portrait-1200.webp"}},
        {"type": "selection", "nombre": 8, "textes": {"titre_fr": "Les modèles phares"}},
        {"type": "rayons"},
        {"type": "selection", "nombre": 6, "rayon": "valises-souples", "textes": {"titre_fr": "Les valises souples"}},

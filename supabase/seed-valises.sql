@@ -445,7 +445,7 @@ begin
                    "chapo_fr": "De la cabine à la très grande soute : 20 modèles, payés à la livraison, partout en Tunisie.",
                    "cta_fr": "Voir les valises",
                    "image_alt_fr": "Trois valises rigides côte à côte : marron, rose et bleue"},
-        "image": {"chemin": "escale-bagages/accueil/ouverture-nuit-2000.webp", "chemin_portrait": "escale-bagages/accueil/ouverture-nuit-portrait-1200.webp"}},
+        "image": {"chemin": "escale-bagages/accueil/ouverture-valises-2000.webp", "chemin_portrait": "escale-bagages/accueil/ouverture-valises-portrait-1200.webp"}},
        {"type": "selection", "nombre": 8, "textes": {"titre_fr": "Les modèles phares"}},
        {"type": "rayons"},
        {"type": "selection", "nombre": 6, "rayon": "valises-souples", "textes": {"titre_fr": "Les valises souples"}},

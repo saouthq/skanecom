@@ -153,6 +153,9 @@ Les photos de `escale-bagages/` sont celles de DELSEY PARIS (delsey.com), repris
 `outils/demo-valises/generer.mjs`. Elles restent la propriété de la marque : démonstration temporaire, à
 retirer à sa demande.
 
+L'ouverture de l'accueil (`accueil/ouverture-valises-*.webp`) est un montage de trois photos de la
+marque, détourées (`outils/demo-valises/detoure.sh`, `outils/demo-valises/ouverture.mjs`).
+
 ## Maymar, chaussures de ville
 
 Les photos de `maymar/chaussures/` sont celles des marques (Repetto, Carel, Steve Madden, Schutz, Finsbury,
