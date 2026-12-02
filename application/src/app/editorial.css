@@ -316,6 +316,8 @@ html[data-marque-carte] .ed-carte-marque { display: block; }
   .ed-carte-nom { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-block-size: 2.8em; }
 }
 .ed-carte-prix { font-size: var(--ed-texte-ui); color: var(--theme-encre); white-space: nowrap; }
+/* Les millimes d'une carte : toujours là, un ton en dessous — l'œil lit « 1 579 » d'abord. */
+.ed-carte-prix .mil { font-size: .8em; font-weight: 400; color: var(--theme-encre-doux); }
 .ed-carte-prix .dès { margin-inline-end: .3rem; font-size: .8125rem; color: var(--theme-encre-doux); }
 .ed-carte-nom { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size .35s var(--theme-courbe); align-self: flex-start; }
 .ed-carte:hover .ed-carte-nom { background-size: 100% 1px; }
@@ -493,6 +495,12 @@ main:has(> .ed-engagements:last-child, > :last-child > .ed-engagements:last-chil
   }
   .ed-entete-liste .sous-rayons::-webkit-scrollbar { display: none; }
   .ed-entete-liste .sous-rayons > li { flex: none; }
+  /* Le rayon au téléphone : resserré, pour que ses premières pièces se voient dès l'arrivée
+     (le titre tenait la moitié de l'écran, la description trois lignes). */
+  .ed-entete-liste { padding-block: 1rem 1.25rem; }
+  .ed-entete-liste h1 { margin-block-start: .75rem; font-size: calc(clamp(2.25rem, 11vw, 3rem) * var(--echelle-titres, 1)); }
+  .ed-entete-liste .chapo { margin-block-start: .625rem; font-size: .9375rem; line-height: 1.45; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .ed-entete-liste .sous-rayons { margin-block-start: 1rem; }
   /* Filtrer à gauche, le tri à droite ; le compte reste lu, pas affiché. */
   .ed-listing .listing-outils { flex-wrap: nowrap; }
   .ed-listing .listing-outils .compte {

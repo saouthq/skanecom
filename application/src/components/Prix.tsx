@@ -16,9 +16,12 @@ export function Prix({
   fort?: boolean;
   className?: string;
 }) {
+  // Les millimes dans leur propre <span> : toujours écrits (l'usage tunisien),
+  // une feuille peut les composer plus petit (les cartes du catalogue).
+  const [dinars, millimesDits] = formateMontant(millimes).split(",");
   return (
     <bdi className={["prix", fort ? "prix-fort" : "", className].filter(Boolean).join(" ")}>
-      {formateMontant(millimes)}
+      {dinars}<span className="mil">,{millimesDits}</span>
       <span className="dev">{DEVISE}</span>
     </bdi>
   );

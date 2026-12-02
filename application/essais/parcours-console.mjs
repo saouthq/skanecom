@@ -2133,6 +2133,36 @@ await etape("perdu : un motif est demandé", async () => {
   verifie(lignes.some((l) => l.includes("Prospect gagné")) && lignes.some((l) => l.includes("Prospect : étape changée")), "le journal garde les gestes des prospects");
 });
 
+await etape("une démonstration qui vend : « Vous voulez la même ? » laisse un prospect dans la console", async () => {
+  const demo = await ctx.newPage();
+  await demo.goto(t.adresse("maymar.localhost") + "/", { waitUntil: "networkidle" });
+  verifie((await demo.locator(".ruban-demo").count()) === 0, "une boutique cliente n'a pas de ruban");
+  await demo.goto(t.adresse("valises.localhost") + "/", { waitUntil: "networkidle" });
+  verifie((await demo.locator(".ruban-demo").innerText()).includes("Boutique de démonstration"), "la vitrine d'une démonstration le dit, en tête de page");
+  await clic(demo, demo.getByRole("button", { name: "Vous voulez la même ?" }));
+  await clic(demo, demo.getByLabel("Votre commerce"));
+  await tape(demo, `Bagagerie ${SUFFIXE}`);
+  await clic(demo, demo.getByLabel("Votre téléphone"));
+  await tape(demo, "12");
+  await clic(demo, demo.getByRole("button", { name: "Être rappelé" }));
+  verifie((await demo.locator(".ruban-demo-feuille .fc-erreur").innerText()).includes("huit chiffres"), "un numéro trop court : dit sous le champ, rien ne part");
+  await clic(demo, demo.getByLabel("Votre téléphone"));
+  await demo.keyboard.press("Control+a");
+  await tape(demo, "22 345 678");
+  await demo.waitForTimeout(2100); // un envoi en moins de deux secondes passerait pour un robot
+  await clic(demo, demo.getByRole("button", { name: "Être rappelé" }));
+  const note = await demo.locator(".ruban-demo-feuille h2", { hasText: "C'est noté" }).waitFor({ timeout: 10_000 }).then(() => true, () => false);
+  verifie(note, "la demande part : « C'est noté », nous vous rappelons");
+  await capture(demo, "vitrine-demonstration-demande");
+  await demo.close();
+  await page.goto(`${CONSOLE}/prospects`, { waitUntil: "networkidle" });
+  const ligne = page.locator(".pr-ligne", { hasText: `Bagagerie ${SUFFIXE}` });
+  verifie((await ligne.count()) === 1, "elle arrive dans les prospects de la console");
+  const texte = (await ligne.count()) ? await ligne.first().innerText() : "";
+  verifie(texte.includes("22 345 678") || texte.includes("22345678"), `avec son numéro, à rappeler (${texte.replace(/\s+/g, " ").slice(0, 90)})`);
+  await capture(page, "console-prospect-de-demonstration");
+});
+
 /* ------------------------------------------------------------------ */
 console.log("\n== 3 sexies. L'état technique : ce qui répond, ce qui est branché, ce qui attend ==");
 

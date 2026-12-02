@@ -131,6 +131,8 @@ export type Membre = {
   /** Un accès support (C7) : son échéance et son motif ; null pour l'équipe. */
   support_jusqu_a: string | null;
   support_motif: string | null;
+  /** Une boutique de démonstration : ses commandes et ses clients sont fictifs. */
+  demonstration?: boolean;
 };
 
 /** Les rôles à qui la double authentification est proposée à la connexion

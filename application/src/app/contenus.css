@@ -308,3 +308,46 @@ html:has(.tunnel-page, .merci-page) :is(.lettre, .pied-moyens) { display: none; 
 html:has(.recherche-suggestions[data-ouvert]) .whatsapp-flottant {
   opacity: 0; pointer-events: none; transform: translateY(.5rem) scale(.9);
 }
+
+/* --- Le ruban des boutiques de démonstration (components/RubanDemonstration.tsx) ---
+   En tête de page, dans le flux : il part avec le défilement, l'en-tête
+   collant garde sa place. Sombre et neutre, quel que soit le thème. */
+.ruban-demo {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .25rem .875rem;
+  padding: .5rem 1rem; background: #17171A; color: #F4F4F5;
+  font-family: var(--theme-font-texte); font-size: .8125rem; line-height: 1.4; text-align: center;
+}
+.ruban-demo-etat { display: inline-flex; align-items: center; gap: .4375rem; font-weight: 600; }
+.ruban-demo-etat::before { content: ""; inline-size: .4375rem; block-size: .4375rem; border-radius: 50%; background: #FBBF24; }
+.ruban-demo-texte { color: #A1A1AA; }
+.ruban-demo-bouton {
+  padding: .3125rem .875rem; border-radius: 999px; background: #FFFFFF; color: #17171A;
+  font: inherit; font-weight: 600; cursor: pointer; transition: transform .2s var(--theme-courbe), background .2s;
+}
+.ruban-demo-bouton:hover { background: #FBBF24; transform: translateY(-1px); }
+.ruban-demo-bouton:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
+/* Au téléphone : une seule ligne, l'état et le bouton. */
+@media (max-width: 599.98px) {
+  .ruban-demo { flex-wrap: nowrap; justify-content: space-between; gap: .5rem; padding: .4375rem var(--theme-marge, 1rem); font-size: .75rem; }
+  .ruban-demo-texte { display: none; }
+  .ruban-demo-bouton { flex: none; padding: .25rem .75rem; }
+}
+/* Dans le cadre de l'éditeur de la vitrine : on règle, on ne démarche pas. */
+html[data-dans-cadre] .ruban-demo { display: none; }
+
+.ruban-demo-feuille {
+  inline-size: min(28rem, calc(100vw - 2rem)); max-block-size: calc(100dvh - 2rem); margin: auto; padding: 0; border: 0;
+  border-radius: max(var(--theme-radius-bloc), 12px); background: var(--theme-fond); color: var(--theme-encre);
+  box-shadow: 0 30px 80px -20px rgb(0 0 0 / .45);
+}
+.ruban-demo-feuille::backdrop { background: rgb(10 10 12 / .55); backdrop-filter: blur(3px); }
+.ruban-demo-corps { position: relative; display: grid; gap: 1rem; padding: 1.75rem 1.5rem 1.5rem; }
+.ruban-demo-corps h2 { margin: 0; padding-inline-end: 2rem; font-family: var(--theme-font-display); font-size: 1.625rem; line-height: 1.15; }
+.ruban-demo-corps p { margin: 0; color: var(--theme-encre-doux); line-height: 1.55; }
+.ruban-demo-corps form { display: grid; gap: .875rem; }
+.ruban-demo-corps input { inline-size: 100%; }
+.ruban-demo-fermer {
+  position: absolute; inset-block-start: .75rem; inset-inline-end: .75rem; inline-size: 2.5rem; block-size: 2.5rem; border-radius: 50%;
+  font-size: 1.5rem; line-height: 1; color: var(--theme-encre-doux); cursor: pointer;
+}
+.ruban-demo-fermer:hover { background: var(--theme-surface-2); color: var(--theme-encre); }

@@ -8,6 +8,7 @@ import { notFound } from "next/navigation";
 import "../../globals.css";
 import { chargeCadre } from "@/lib/boutique";
 import { attributsDuStyle, cheminDePartage, feuilleDuTheme } from "@/lib/theme";
+import { RubanDemonstration } from "@/components/RubanDemonstration";
 import { imageDePartage } from "@/lib/partage";
 import { urlFichier } from "@/lib/photos";
 import { directionDe, localeOgDe, t } from "@/lib/i18n";
@@ -107,6 +108,8 @@ export default async function RacineBoutique({ children, params }: Props) {
         </a>
         {/* Le bandeau des pixels, fixé en bas de l'écran mais premier au clavier : on y répond sans traverser la page. */}
         {cadre.pixels && !cadre.apercu ? <PixelsPub boutique={cadre.boutique.slug} nom={cadre.boutique.nom} pixels={cadre.pixels} /> : null}
+        {/* Une boutique de démonstration le dit, et propose la même au commerçant qui la visite. */}
+        {cadre.demonstration ? <RubanDemonstration /> : null}
         {/* L'aperçu d'un brouillon d'apparence, ouvert hors du backoffice (un téléphone) : il le dit, et s'en sort. */}
         {cadre.apercu ? (
           <p className="bandeau-apercu" role="status">

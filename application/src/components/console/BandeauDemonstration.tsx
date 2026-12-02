@@ -1,0 +1,16 @@
+import { Icone } from "./Icone";
+
+/* Le backoffice d'une boutique de démonstration : dit, en tête de chaque
+   page, que ce qu'on y voit est fictif — on peut tout essayer. */
+export function BandeauDemonstration() {
+  return (
+    <div className="ann-pile" role="region" aria-label="Boutique de démonstration">
+      <div className="ann ann-preparation">
+        <Icone nom="oeil" taille={16} />
+        <p className="ann-texte">
+          <b>Boutique de démonstration.</b> Les commandes, les clients et les chiffres sont fictifs : essayez tout, rien ne part chez un vrai client.
+        </p>
+      </div>
+    </div>
+  );
+}

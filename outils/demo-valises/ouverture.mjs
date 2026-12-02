@@ -41,12 +41,15 @@ for (const [nom, url] of TRIO) {
 const { chromium } = await import(path.join(RACINE, "application/node_modules/playwright-core/index.mjs"));
 const navigateur = await chromium.launch({ executablePath: process.env.CHROMIUM ?? "/opt/pw-browsers/chromium" });
 const page = await navigateur.newPage();
-// [nom, largeur, hauteur, hauteur d'une valise, écart, distance au bas, placement, foyer de la lumière]
+// [nom, largeur, hauteur, hauteur d'une valise, écart, distance au bas, placement, foyer de la lumière, voile]
+// Le voile : au téléphone le texte de l'ouverture passe devant les valises — elles s'effacent dans la
+// nuit là où il s'écrit, et ressortent vers le sol.
 const FORMATS = [
-  ["ouverture-valises", 2000, 1125, 552, 30, 130, "flex-end;padding-right:64px", "76% 58%"],
-  ["ouverture-valises-portrait", 1200, 1500, 560, 22, 130, "center", "50% 74%"],
+  ["ouverture-valises", 2000, 1125, 552, 30, 130, "flex-end;padding-right:64px", "76% 58%", ""],
+  ["ouverture-valises-portrait", 1200, 1500, 600, 22, 110, "center", "50% 74%",
+    "linear-gradient(180deg,rgba(20,28,37,0) 30%,rgba(20,28,37,.6) 52%,rgba(20,28,37,.56) 72%,rgba(20,28,37,.14) 94%,rgba(20,28,37,0) 100%)"],
 ];
-for (const [nom, l, h, haut, ecart, bas, placement, foyer] of FORMATS) {
+for (const [nom, l, h, haut, ecart, bas, placement, foyer, voile] of FORMATS) {
   await page.setViewportSize({ width: l, height: h });
   await page.setContent(`<body style="margin:0;height:100vh;overflow:hidden;box-sizing:border-box;display:flex;align-items:flex-end;justify-content:${placement};padding-bottom:${bas}px;
       background:radial-gradient(120% 90% at ${foyer},#3A5068 0%,#22303F 45%,#141C25 100%)">
@@ -54,7 +57,8 @@ for (const [nom, l, h, haut, ecart, bas, placement, foyer] of FORMATS) {
     <div style="position:absolute;left:0;right:0;bottom:0;height:${bas + Math.round(haut * 0.2)}px;background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.015) 70%,rgba(0,0,0,.12))"></div>
     ${valises.map((src, i) => `<div style="position:relative;margin-left:${i ? ecart : 0}px;line-height:0">
       <div style="position:absolute;left:-2%;right:-2%;bottom:-16px;height:40px;background:radial-gradient(closest-side,rgba(0,0,0,.62),rgba(0,0,0,0));filter:blur(5px)"></div>
-      <img src="${src}" style="position:relative;height:${Math.round(i === 1 ? haut * 1.12 : haut)}px"></div>`).join("")}</body>`);
+      <img src="${src}" style="position:relative;height:${Math.round(i === 1 ? haut * 1.12 : haut)}px"></div>`).join("")}
+    ${voile ? `<div style="position:absolute;inset:0;background:${voile}"></div>` : ""}</body>`);
   await page.waitForTimeout(400);
   const png = path.join(CACHE, `${nom}.png`);
   await page.screenshot({ path: png });

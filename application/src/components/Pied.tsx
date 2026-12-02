@@ -3,6 +3,7 @@ import { Logo } from "./Entete";
 import { Billets, Bouclier, Bulle, Camion, CarteBancaire, Facebook, Instagram, LogoWhatsApp, Magasin, Retour, TikTok } from "./Icones";
 import { LettreInscription } from "./LettreInscription";
 import { MarqueGeante } from "./MarqueGeante";
+import { OuvrirDemonstration } from "./RubanDemonstration";
 import { OuvrirConsentementPub } from "./PixelsPub";
 import { champ, t } from "@/lib/i18n";
 import { texte } from "@/lib/theme";
@@ -183,6 +184,8 @@ function Droits({ cadre }: { cadre: Cadre }) {
         ))}
         {/* Changer d'avis sur les pixels publicitaires, à tout moment. */}
         {cadre.pixels ? <OuvrirConsentementPub className="pied-legal-bouton" /> : null}
+        {/* Une démonstration : le commerçant qui la visite peut demander la sienne. */}
+        {cadre.demonstration ? <OuvrirDemonstration className="pied-legal-bouton" /> : null}
       </nav>
       {/* Des prix masqués : aucune devise à annoncer. */}
       {cadre.prixMasques ? null : <span>{t.pied.devise}</span>}

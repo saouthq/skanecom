@@ -1532,6 +1532,27 @@ export const fr = {
   },
 
   /* L'aperçu d'un brouillon d'apparence, ouvert hors du backoffice. */
+  /** Le ruban des boutiques de démonstration (components/RubanDemonstration.tsx). */
+  demonstration: {
+    titre: "Boutique de démonstration",
+    fictif: "Rien n'est livré : les commandes sont fictives.",
+    appel: "Vous voulez la même ?",
+    piedAppel: "Demander ma boutique",
+    feuilleTitre: "Votre boutique, comme celle-ci",
+    feuilleTexte: "Ce site est une démonstration SkanEcom : une vraie boutique en ligne, son catalogue, ses commandes payées à la livraison, son backoffice. Laissez-nous votre numéro, nous vous rappelons pour parler de la vôtre.",
+    commerce: "Votre commerce",
+    contact: "Votre nom (facultatif)",
+    telephone: "Votre téléphone",
+    envoyer: "Être rappelé",
+    mention: "Votre numéro sert à vous rappeler, rien d'autre.",
+    manqueCommerce: "Le nom de votre commerce, pour savoir qui rappeler.",
+    manqueTelephone: "Un numéro à huit chiffres, pour vous rappeler.",
+    merciTitre: "C'est noté",
+    merciTexte: "Nous vous rappelons très vite pour parler de votre boutique.",
+    continuer: "Continuer la visite",
+    fermer: "Fermer",
+  },
+
   apercu: {
     bandeau: "Aperçu du brouillon : les visiteurs voient encore la version publiée.",
     quitter: "Quitter l'aperçu",

@@ -23,6 +23,7 @@ import { Brouillons } from "@/components/console/Brouillons";
 import { Suspense } from "react";
 import { BandeauAnnonces } from "@/components/console/BandeauAnnonces";
 import { BandeauPreparation } from "@/components/console/BandeauPreparation";
+import { BandeauDemonstration } from "@/components/console/BandeauDemonstration";
 import { BandeauSuspension } from "@/components/console/BandeauSuspension";
 import { BandeauConditions } from "@/components/console/BandeauConditions";
 import { BandeauMaintenance } from "@/components/console/BandeauMaintenance";
@@ -285,13 +286,14 @@ export default async function BackofficeBoutique({
       recherche={<OuvrirPalette />}
       rechercheCompacte={<OuvrirPalette compact />}
       palette={<><Palette source={`/gestion/${slug}/palette`} pages={pages} /><Suspense fallback={null}><Brouillons /></Suspense></>}
-      bandeau={boutique.support_jusqu_a || annonces.length || suspension || enPreparation || conditionsAAccepter || pause ? (
+      bandeau={boutique.support_jusqu_a || annonces.length || suspension || enPreparation || conditionsAAccepter || pause || boutique.demonstration ? (
         <>
           {pause ? <BandeauMaintenance plateforme={pause.plateforme} message={pause.message} depuis={pause.depuis} /> : null}
           {suspension ? <BandeauSuspension s={suspension} /> : null}
           {conditionsAAccepter ? (
             <BandeauConditions slug={slug} version={conditions!.version!} peutAccepter={Boolean(conditions!.peut_accepter)} proprietaire={conditions!.proprietaire ?? null} />
           ) : null}
+          {boutique.demonstration && !enPreparation ? <BandeauDemonstration /> : null}
           {enPreparation ? (
             <BandeauPreparation nom={boutique.nom} reglages={PEUT_MODIFIER.includes(boutique.role) ? `/gestion/${slug}/reglages` : null} />
           ) : null}
