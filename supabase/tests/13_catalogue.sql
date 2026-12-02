@@ -99,10 +99,11 @@ select results_eq(format($$ select delta, stock_apres, motif::text, commentaire,
                             where variante_id = %L order by created_at desc limit 1 $$, tests.id('variante_a')),
   format($$ values (10, 13, 'reception'::text, 'Arrivage Sfax'::text, %L::uuid) $$, tests.id('prepa_a')),
   'la réception entre au journal, avec son auteur');
-select is(public.gestion_mouvement_stock(tests.id('A'), tests.id('variante_a'), 'inventaire', 12), 12, 'l''inventaire ramène le stock à 12');
+-- L'inventaire compte l'étagère : deux pièces y sont promises à des commandes pas encore parties (migration stock_juste).
+select is(public.gestion_mouvement_stock(tests.id('A'), tests.id('variante_a'), 'inventaire', 14), 12, 'l''inventaire : 14 sur l''étagère dont 2 promises, 12 à vendre');
 select is((select motif::text || ' ' || delta from public.stock_mouvements where variante_id = tests.id('variante_a') order by created_at desc limit 1),
   'correction -1', 'en écart d''inventaire (−1)');
-select is(public.gestion_mouvement_stock(tests.id('A'), tests.id('variante_a'), 'inventaire', 12), 12, 'un inventaire juste');
+select is(public.gestion_mouvement_stock(tests.id('A'), tests.id('variante_a'), 'inventaire', 14), 12, 'un inventaire juste');
 select is((select count(*)::int from public.stock_mouvements where variante_id = tests.id('variante_a')), 5,
   'n''écrit rien de plus (stock initial, deux ventes, réception, correction)');
 select throws_like(format($$ select public.gestion_mouvement_stock(%L, %L, 'casse', 20) $$, tests.id('A'), tests.id('variante_a')),
