@@ -483,7 +483,24 @@ jobs:
       - name: Déployer les routeurs (une adresse par boutique, une pour la console, une pour le backoffice)
         if: env.PRET == '1'
         run: |
-          for nom in maymar selma quincaillerie beaute maison studio dewalt phone valises console gestion; do
+          # Plus un routeur par boutique de démonstration créée depuis la console (son adresse :
+          # supabase/apercu/domaines.sql) — lue dans la base de l'aperçu, avec le jeton d'accès Supabase.
+          FIXES="maymar selma quincaillerie beaute maison studio dewalt phone valises console gestion"
+          NEUVES=""
+          if [ -n "$SUPABASE_ACCESS_TOKEN" ]; then
+            printf '%s' "select slug from plateforme.boutiques where demonstration and slug ~ '^[a-z0-9][a-z0-9-]{0,40}\$' and slug not in ('maymar','maison-selma','quincaillerie-demo','yasmine-beaute','dar-alia','atelier-ocre','dewalt-tunisie','phone-house-tunis','escale-bagages') order by slug" > /tmp/demos.sql
+            jq -n --rawfile q /tmp/demos.sql '{query: $q}' > /tmp/demos.json
+            if curl -fsS -X POST "https://api.supabase.com/v1/projects/$APERCU_REF/database/query" \
+                 -H "authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "content-type: application/json" --data-binary @/tmp/demos.json > /tmp/demos-lues.json; then
+              for s in $(jq -r '.[].slug' /tmp/demos-lues.json); do
+                case " $FIXES " in *" $s "*) echo "::notice::Démonstration « $s » : son nom est pris par un routeur d'origine, pas d'adresse workers.dev.";; *) NEUVES="$NEUVES $s";; esac
+              done
+            else
+              echo "::warning::Boutiques de démonstration illisibles : pas de routeur pour celles créées depuis la console."
+            fi
+          fi
+          echo "Routeurs des démonstrations créées depuis la console :${NEUVES:- aucun}"
+          for nom in $FIXES $NEUVES; do
             d=$(mktemp -d)
             cp outils/apercu/routeur.js "$d/routeur.js"
             cat > "$d/wrangler.jsonc" <<JSON

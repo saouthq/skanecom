@@ -48,6 +48,27 @@ select a.hote, b.id, 'personnalise', true, 'actif'
   join plateforme.boutiques b on b.slug = a.slug
 on conflict (hote) do update set boutique_id = excluded.boutique_id, principal = true, statut_certificat = 'actif';
 
+-- Les boutiques de démonstration créées depuis la console : chacune a, comme les autres, son adresse
+-- workers.dev (skanecom-apercu-<identifiant>), servie par un routeur que le workflow déploie à son nom.
+-- Elle devient leur domaine principal (leurs propres domaines restent, en second, tant qu'ils ne mènent
+-- nulle part sur l'aperçu). Les identifiants déjà pris par un routeur des démos d'origine n'en ont pas.
+with neuves as (
+  select b.id, 'skanecom-apercu-' || b.slug || '.__SOUS__.workers.dev' as hote
+    from plateforme.boutiques b
+   where b.demonstration
+     and b.slug ~ '^[a-z0-9][a-z0-9-]{0,40}$'
+     and b.slug not in ('maymar', 'maison-selma', 'quincaillerie-demo', 'yasmine-beaute', 'dar-alia', 'atelier-ocre',
+                        'dewalt-tunisie', 'phone-house-tunis', 'escale-bagages',
+                        'selma', 'quincaillerie', 'beaute', 'maison', 'studio', 'dewalt', 'phone', 'valises', 'console', 'gestion')
+), retrait as (
+  update plateforme.domaines d set principal = false
+    from neuves n where d.boutique_id = n.id and d.principal and d.hote <> n.hote
+  returning d.hote
+)
+insert into plateforme.domaines (hote, boutique_id, type, principal, statut_certificat)
+select n.hote, n.id, 'personnalise', true, 'actif' from neuves n
+on conflict (hote) do update set boutique_id = excluded.boutique_id, principal = true, statut_certificat = 'actif';
+
 -- Les boutiques de démonstration de l'aperçu, marquées comme telles : leurs
 -- jeux de démo ont été installés avant que le drapeau existe (migration
 -- boutiques_demonstration), et la console les rangeait parmi les clientes.

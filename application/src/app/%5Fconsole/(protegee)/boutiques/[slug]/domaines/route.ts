@@ -1,3 +1,4 @@
+import annuaireEmbarque from "@/annuaire.genere.json";
 import { clientService } from "@/lib/console/service";
 import { ecriture, messageBase, versCarte } from "@/lib/console/http";
 import { brancherDomaine, etatDomaine, hotePlateforme, type Branchement } from "@/lib/console/domaines-cloudflare";
@@ -61,6 +62,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       return r.valeur.statut === "actif" ? dire({ ok: ETATS.actif(hote) })
         : r.valeur.statut === "refuse" ? dire({ erreur: `${ETATS.refuse(hote)}${r.valeur.erreurs[0] ? ` — ${r.valeur.erreurs[0]}` : ""}.` })
         : dire({ ok: geste === "brancher" ? `${hote} branché chez Cloudflare : posez ses enregistrements chez le registrar, puis « Relire ».` : ETATS.a_poser(hote) });
+    }
+    // Une adresse en .workers.dev n'existe que si un routeur porte ce nom (les boutiques de démonstration
+    // installées avec l'aperçu, .github/workflows/apercu.yml) : en taper une autre ne mène nulle part, et
+    // aucun registrar n'y peut rien. On le dit tout de suite plutôt que de laisser « En attente » pour toujours.
+    // Les routeurs existants sont dans l'annuaire embarqué au déploiement (un Worker ne peut pas appeler
+    // par fetch un autre Worker du même sous-domaine : on ne le vérifie pas en ligne).
+    if (hote.endsWith(".workers.dev")) {
+      if (!(hote in (annuaireEmbarque as Record<string, string>))) {
+        return dire({ erreur: `${hote} n'existe pas : une adresse en .workers.dev ne se crée pas depuis la console : une boutique de démonstration reçoit la sienne (skanecom-apercu-<identifiant>) au déploiement suivant de l'aperçu, toute boutique son adresse gratuite (identifiant-apercu.skanecom.com) dès que skanecom.com est chez Cloudflare.` });
+      }
     }
     // Demandé principal : seulement s'il mène déjà à la vitrine (une adresse de la plateforme, un domaine
     // déjà posé). Sinon il entre en second, et se rend principal d'un geste une fois branché.
