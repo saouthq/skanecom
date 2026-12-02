@@ -1,5 +1,7 @@
 import { ModifierCommande, type LigneModifiable } from "./ModifierCommande";
 import { ModifierAdresse } from "./ModifierAdresse";
+import { RetourClient, type RetoursCommande } from "./RetourClient";
+import { Confirmation } from "@/components/console/Confirmation";
 import type { Metadata } from "next";
 import Image from "@/components/ImageFichier";
 import Link from "next/link";
@@ -136,6 +138,8 @@ const FAIT: Record<string, string> = {
   skanfact: "C'est fait dans SkanFact.",
   refuser: "Refus enregistré. Le stock est rendu.",
   "colis-revenu": "Colis revenu : ses pièces sont de nouveau en stock.",
+  "colis-perdu": "Colis perdu : il quitte la liste des colis attendus, son stock n'est pas remis.",
+  "retour-client": "Retour enregistré : les pièces remises en vente sont de nouveau en stock.",
   note: "Note interne enregistrée.",
   modifiee: "Articles modifiés : le stock et le total suivent. Dites le nouveau total au client.",
   adresse: "Adresse changée : les frais de livraison suivent. Dites le nouveau total au client.",
@@ -416,9 +420,16 @@ export default async function FicheCommande({
   const retourAuColis = rc?.valeur === true;
   // Refusée, colis encore chez le livreur (réglage stock.retour_au_colis_revenu) : le stock attend.
   const { data: rs } = f.statut === "refusee"
-    ? await sb.from("commandes").select("stock_reintegre").eq("boutique_id", boutique.boutique_id).eq("numero", f.numero).maybeSingle()
+    ? await sb.from("commandes").select("stock_reintegre, colis_perdu_le").eq("boutique_id", boutique.boutique_id).eq("numero", f.numero).maybeSingle()
     : { data: null };
-  const colisEnRetour = f.statut === "refusee" && rs?.stock_reintegre === false;
+  // Perdu ou détruit par le livreur : il ne reviendra pas, son stock n'est pas remis.
+  const colisPerdu = (rs as { colis_perdu_le?: string | null } | null)?.colis_perdu_le ?? null;
+  const colisEnRetour = f.statut === "refusee" && rs?.stock_reintegre === false && !colisPerdu;
+  // Livrée : les pièces que le client rapporte (…_motifs_retour_client.sql).
+  const { data: lr } = f.statut === "livree"
+    ? await sb.rpc("gestion_retours_commande", { p_boutique_id: boutique.boutique_id, p_numero: f.numero })
+    : { data: null };
+  const retoursClient = lr as RetoursCommande | null;
   // La facture au nom d'une société (migration …_facturation_commande) : demandée au tunnel, ou notée ici.
   const { data: fa } = await sb.rpc("gestion_facturation", { p_boutique_id: boutique.boutique_id, p_numero: f.numero });
   const fact = fa as EtatFacturation | null;
@@ -934,7 +945,23 @@ export default async function FicheCommande({
                         <button type="submit" className="btn btn-primaire bo-retour-bouton"><Icone nom="colis" /> Colis revenu : remettre en stock</button>
                       </form>
                     ) : null}
+                    {peut(role, ["proprietaire", "admin"]) ? (
+                      <Confirmation
+                        id="colis-perdu"
+                        declencheur="Il ne reviendra pas (perdu, détruit)"
+                        classeDeclencheur="btn btn-second btn-petit bo-colis-perdu"
+                        titre="Le colis ne reviendra pas ?"
+                        texte="Il quitte la liste des colis attendus. Ses pièces ne sont pas remises en stock : elles sont perdues."
+                        action={action}
+                        champs={{ action: "colis-perdu" }}
+                        bouton="Colis perdu"
+                      />
+                    ) : null}
                   </div>
+                ) : null}
+                {colisPerdu ? <p className="bo-action-aide">Colis perdu, constaté {quand(colisPerdu, maintenant)} : ses pièces n&apos;ont pas été remises en stock.</p> : null}
+                {retoursClient ? (
+                  <RetourClient action={action} retours={retoursClient} peutRetourner={peut(role, ["proprietaire", "admin", "confirmateur", "preparateur"])} />
                 ) : null}
               </section>
             )}

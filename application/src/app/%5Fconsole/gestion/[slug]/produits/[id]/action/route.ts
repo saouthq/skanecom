@@ -161,17 +161,26 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
         vers(`${fiche}?${new URLSearchParams(ok ? { ok: m } : { erreur: m, stock: vid })}#var-${vid}`);
       const quantite = Number.parseInt(texte("quantite"), 10);
       if (!Number.isFinite(quantite) || quantite < 0) return retour("Quantité illisible.");
-      const mode = texte("mode");
+      // « Autre… » : le mouvement choisi dans la liste (retour d'un client, perte, défectueux…).
+      const mode = texte("mode") === "autre" ? texte("motif") : texte("mode");
       const { data, error } = await sb.rpc("gestion_mouvement_stock", {
         p_boutique_id: b, p_variante_id: vid, p_mode: mode, p_quantite: quantite, p_commentaire: texte("commentaire") || null,
       });
       if (error) return retour(messageCatalogue(error.hint, error.message));
       const pieces = `${quantite} pièce${quantite > 1 ? "s" : ""}`;
-      const libelle = mode === "reception" ? `Réception de ${pieces} enregistrée` : mode === "casse" ? `Casse de ${pieces} enregistrée` : "Inventaire enregistré";
+      const AUTRES: Record<string, string> = {
+        retour_client: `Retour d'un client : ${pieces} remise${quantite > 1 ? "s" : ""} en vente`,
+        perte: `Perte de ${pieces} enregistrée`,
+        defectueux: `${pieces} défectueuse${quantite > 1 ? "s" : ""} mise${quantite > 1 ? "s" : ""} de côté`,
+        retour_fournisseur: `Retour au fournisseur de ${pieces} enregistré`,
+        interne: `Sortie de ${pieces} (échantillon, usage interne) enregistrée`,
+      };
+      const libelle = mode === "reception" ? `Réception de ${pieces} enregistrée` : mode === "casse" ? `Casse de ${pieces} enregistrée`
+        : mode === "inventaire" ? "Inventaire enregistré" : (AUTRES[mode] ?? "Mouvement enregistré");
       // Revenue en stock, la pièce attendue (« Prévenez-moi ») : la suite est de
       // prévenir ceux qui l'attendaient — le message le propose (?prevenir=n).
       let prevenir = 0;
-      if (mode !== "casse" && Number(data) > 0) {
+      if (["reception", "retour_client", "inventaire"].includes(mode) && Number(data) > 0) {
         const { data: ecran } = await sb.rpc("gestion_alertes_retour", { p_boutique_id: b });
         prevenir = (ecran as EcranReassort | null)?.pieces.find((x) => x.variante_id === vid)?.a_prevenir.length ?? 0;
       }

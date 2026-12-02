@@ -113,12 +113,27 @@ export const LIBELLES_MOTIF: Record<string, string> = {
   annulation: "Retour (commande annulée)",
   correction: "Inventaire",
   casse: "Casse",
+  retour_client: "Retour d'un client",
+  perte: "Perte ou vol",
+  defectueux: "Défectueux (mis de côté)",
+  retour_fournisseur: "Retour au fournisseur",
+  interne: "Échantillon ou usage interne",
 };
 
 export const MODES_STOCK = [
   { cle: "reception", libelle: "Réception", aide: "Ajouter les pièces reçues" },
   { cle: "inventaire", libelle: "Inventaire", aide: "Le nombre compté en rayon" },
-  { cle: "casse", libelle: "Casse", aide: "Retirer des pièces abîmées ou perdues" },
+  { cle: "casse", libelle: "Casse", aide: "Retirer des pièces abîmées" },
+  { cle: "autre", libelle: "Autre…", aide: "Un retour, une perte, un défaut, un échantillon" },
+] as const;
+
+/** Les autres mouvements du métier (« Autre… ») : une entrée, quatre sorties. */
+export const AUTRES_MOUVEMENTS = [
+  { cle: "retour_client", libelle: "Retour d'un client (remis en vente)", sens: "+" },
+  { cle: "perte", libelle: "Perte ou vol", sens: "−" },
+  { cle: "defectueux", libelle: "Défectueux, mis de côté", sens: "−" },
+  { cle: "retour_fournisseur", libelle: "Retour au fournisseur", sens: "−" },
+  { cle: "interne", libelle: "Échantillon ou usage interne", sens: "−" },
 ] as const;
 
 /** Qui modifie la fiche et les prix ; qui tient le stock. */

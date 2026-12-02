@@ -65,7 +65,33 @@ export type TableauStock = {
   dormants: LigneDormante[];
   /** Du stock que la vitrine ne propose pas (déclinaison désactivée, produit retiré de la vitrine). */
   hors_vente?: LigneHorsVente[];
+  /** Les commandes pas encore confirmées qui retiennent des pièces depuis plus de trois jours. */
+  bloquees?: { numero: string; client: string; statut: string; pieces: number; le: string }[];
 };
+
+/** L'état du stock (…_etat_stock.sql) : article par article, chaque déclinaison dans sa case. */
+export type VarianteEtat = {
+  variante_id: string; libelle: string | null; sku: string | null; code_barres: string | null;
+  /** À vendre. */
+  stock: number;
+  /** Promis à des commandes pas encore parties : encore sur l'étagère. */
+  reserve: number;
+  /** Ce qu'un arrivage annoncé apporte. */
+  attendu: number;
+  seuil: number; actif: boolean;
+};
+export type ProduitEtat = {
+  produit_id: string; nom: string; marque: string | null; rayon: string | null; photo: string | null; publie: boolean;
+  stock: number; reserve: number; attendu: number; valeur_millimes: number; variantes: VarianteEtat[];
+};
+export type EtatStock = { total: number; pieces: number; reserve: number; attendu: number; valeur_millimes: number; produits: ProduitEtat[] };
+export const FILTRES_ETAT = [
+  { cle: "tout", libelle: "Tout" },
+  { cle: "rupture", libelle: "En rupture" },
+  { cle: "bas", libelle: "Stock bas" },
+  { cle: "promis", libelle: "Pièces promises" },
+  { cle: "hors_vente", libelle: "Hors vente" },
+] as const;
 
 export type LigneInventaire = {
   variante_id: string;
@@ -105,4 +131,9 @@ export const MOTIFS: Record<string, string> = {
   annulation: "Annulation",
   correction: "Inventaire",
   casse: "Casse",
+  retour_client: "Retour d'un client",
+  perte: "Perte ou vol",
+  defectueux: "Défectueux",
+  retour_fournisseur: "Retour au fournisseur",
+  interne: "Échantillon, usage interne",
 };

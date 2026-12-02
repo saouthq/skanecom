@@ -61,6 +61,18 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     case "colis-revenu":
       ({ error: erreur } = await sb.rpc("gestion_colis_revenu", base));
       break;
+    case "colis-perdu":
+      ({ error: erreur } = await sb.rpc("gestion_colis_perdu", base));
+      break;
+    case "retour-client": {
+      // q_<ligne> : la quantité qui revient ; v_<ligne> coché : remise en vente.
+      const lignes = [...f.entries()]
+        .filter(([k, v]) => k.startsWith("q_") && Number.parseInt(String(v), 10) > 0)
+        .map(([k, v]) => ({ ligne_id: k.slice(2), quantite: Number.parseInt(String(v), 10), remettre: f.get(`v_${k.slice(2)}`) !== null }));
+      if (!lignes.length) return versAvecErreur(fiche, "Indiquez au moins une pièce qui revient.");
+      ({ error: erreur } = await sb.rpc("gestion_retour_client", { ...base, p_lignes: lignes, p_raison: texte("raison"), p_note: texte("note_retour") }));
+      break;
+    }
     case "note":
       ({ error: erreur } = await sb.rpc("gestion_note", { ...base, p_note: String(f.get("note") ?? "") }));
       break;
@@ -95,6 +107,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   // Confirmée, livrée, refusée, annulée : ce que la base a mis dans la file du SkanFact
   // du commerçant (module skanfact) part tout de suite — une facture, un paiement, un
   // retour. Ce qui l'empêche reste dans la file ; le geste, lui, est fait.
-  if (!["note", "colis-revenu", "a-la-livraison", "facturation", "facturation-retirer", "prendre"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
+  if (!["note", "colis-revenu", "colis-perdu", "retour-client", "a-la-livraison", "facturation", "facturation-retirer", "prendre"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
   return vers(`${fiche}?fait=${encodeURIComponent(fait)}`);
 }

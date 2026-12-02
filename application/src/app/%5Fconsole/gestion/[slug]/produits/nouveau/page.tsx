@@ -40,6 +40,11 @@ export default async function NouveauProduit({ params, searchParams }: {
     return parent ? `${parent.nom_fr} › ${c.nom_fr}` : (c.nom_fr ?? "");
   };
   const axes = [0, 1, 2];
+  // Ce qui change déjà d'un article à l'autre dans cette boutique, du plus employé au moins employé.
+  const { data: dejaAxes } = await sb.from("produit_options").select("label_fr").eq("boutique_id", boutique.boutique_id).limit(2000);
+  const compte = new Map<string, number>();
+  for (const o of (dejaAxes ?? []) as { label_fr: string | null }[]) if (o.label_fr) compte.set(o.label_fr, (compte.get(o.label_fr) ?? 0) + 1);
+  const axesDeLaBoutique = [...compte.entries()].sort((x, y) => y[1] - x[1]).map(([n]) => n).slice(0, 3);
 
   return (
     <div className="max-w-[46rem]">
@@ -80,7 +85,7 @@ export default async function NouveauProduit({ params, searchParams }: {
         </div>
 
         <ChoixDeclinaisons
-          exemples={{ axes: [...ex.axes], valeurs: [...ex.valeurs] }}
+          exemples={{ axes: [...axesDeLaBoutique, ...ex.axes.filter((n) => !axesDeLaBoutique.some((x) => x.toLowerCase() === n.toLowerCase()))], valeurs: [...axesDeLaBoutique.map(() => ""), ...ex.valeurs] }}
           defauts={axes.map((i) => ({ nom: v[`axe_nom_${i}`] ?? "", valeurs: v[`axe_valeurs_${i}`] ?? "" }))}
         />
         <ApercuDeclinaisons />

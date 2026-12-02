@@ -578,6 +578,47 @@ if (section("2")) {
     verifie(/Inventaire enregistré : 4 (en stock|sur l'étagère)/.test(await ok()), `l'inventaire ramène le stock au compté (« ${await ok()} »)`);
   });
 
+  await etape("une perte, sous son nom au journal ; tout le stock en un écran", async () => {
+    const fiche = page.url().split(/[?#]/)[0];
+    const premiere = page.locator(".var").first();
+    if (!(await premiere.locator(".var-pli").evaluate((d) => d.open))) await clic(page, premiere.locator("summary", { hasText: "Mouvement de stock" }));
+    verifie(!(await premiere.locator(".var-autre").isVisible()), "le choix du mouvement reste caché tant qu'on n'a pas choisi « Autre… »");
+    await clic(page, premiere.getByLabel("Autre…"));
+    verifie((await premiere.locator(".var-autre option").count()) === 5, "« Autre… » : un retour de client, une perte, un défaut, un retour au fournisseur, un échantillon");
+    await premiere.locator(".var-autre select").selectOption("perte");
+    await clic(page, premiere.locator("input[name=quantite]"));
+    await page.keyboard.press("Control+A");
+    await tape(page, "1");
+    await envoie(premiere.getByRole("button", { name: "Valider" }));
+    verifie((await ok()).includes("Perte de 1 pièce enregistrée"), `la perte est enregistrée (« ${await ok()} »)`);
+    await page.goto(`${C}/gestion/maymar/stock/journal?motif=perte`, { waitUntil: "networkidle" });
+    verifie((await page.locator(".jr-ligne").first().innerText()).includes("Perte ou vol"), "le journal la nomme « Perte ou vol », pas « Casse »");
+    // Tout le stock : article par article, à vendre et promis ; la recherche et les filtres.
+    await page.goto(`${C}/gestion/maymar/stock`, { waitUntil: "networkidle" });
+    await clic(page, page.getByRole("link", { name: /Tout le stock/ }).first());
+    await page.waitForURL(/\/stock\/etat/);
+    await page.waitForLoadState("networkidle");
+    verifie((await page.locator(".es-article").count()) > 0 && /pièces? à vendre/.test(await page.locator(".jr-bilan").innerText()),
+      `« Tout le stock » : ${(await page.locator(".jr-bilan").innerText()).replace(/\s+/g, " ")}`);
+    await clic(page, page.getByRole("link", { name: "En rupture", exact: true }));
+    await page.waitForLoadState("networkidle");
+    verifie((await page.locator(".es-etat[aria-current]").innerText()) === "En rupture"
+      && (await page.locator(".es-article").count()) === (await page.locator(".es-article:has(.es-case[data-etat=rupture]), .es-article:not(:has(.es-cases))").count()),
+      "le filtre « En rupture » ne garde que les articles qui ont une rupture");
+    await capture(page, "gestion-tout-le-stock");
+    // La pièce est retrouvée : elle rentre comme le retour d'un client (le stock des étapes suivantes reste celui d'avant).
+    await page.goto(fiche, { waitUntil: "networkidle" });
+    await page.getByRole("tab", { name: /Prix et stock/ }).click();
+    const encore = page.locator(".var").first();
+    await clic(page, encore.locator("summary", { hasText: "Mouvement de stock" }));
+    await clic(page, encore.getByLabel("Autre…"));
+    await encore.locator(".var-autre select").selectOption("retour_client");
+    await clic(page, encore.locator("input[name=quantite]"));
+    await tape(page, "1");
+    await envoie(encore.getByRole("button", { name: "Valider" }));
+    verifie((await ok()).includes("Retour d'un client : 1 pièce remise en vente"), `un retour de client rentre la pièce (« ${await ok()} »)`);
+  });
+
   await etape("changer un prix", async () => {
     const champ = page.locator(".var").first().locator("input[name=prix]");
     await champ.fill("");

@@ -55,6 +55,7 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
         actions={stocke ? (
           <>
             <ScanVersFiche base={catalogue} />
+            <Link className="btn btn-second" href={`/gestion/${slug}/stock/etat`}><Icone nom="colis" taille={16} /> Tout le stock</Link>
             <Link className="btn btn-second" href={`/gestion/${slug}/stock/journal`}><Icone nom="journal" taille={16} /> Journal</Link>
             <Link className="btn btn-second" href={`/gestion/${slug}/stock/inventaire`}><Icone nom="coche" taille={16} /> Faire un inventaire</Link>
             <Link className="btn btn-primaire" href={`${catalogue}/reception`}><Icone nom="colis" taille={16} /> Réception d&apos;un arrivage</Link>
@@ -63,13 +64,13 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
       />
       <div className="pile">
         <section className="tb-chiffres st-chiffres" aria-label="Le stock en un coup d'œil">
-          <article className="carte tb-chiffre tb-chiffre-fort">
+          <Link className="carte tb-chiffre tb-chiffre-fort st-chiffre-lien" href={`/gestion/${slug}/stock/etat`}>
             <p className="tb-libelle">En stock</p>
             <p className="tb-valeur tabular-nums">{c.pieces.toLocaleString("fr-FR")} <span>pièces</span></p>
             <p className="tb-detail">à vendre · {formateMontant(c.valeur_millimes)} TND au prix de vente · {c.references} références</p>
             {reserve > 0 ? <p className="tb-detail">+ {pl(reserve, "pièce promise", "pièces promises")} à des commandes pas encore parties : encore sur l&apos;étagère</p> : null}
-            {achats.lisible ? <p className="tb-detail"><Link href={`/gestion/${slug}/marges`}>Sa valeur au prix d&apos;achat, les marges</Link></p> : null}
-          </article>
+            <p className="tb-detail st-voir">Voir tout le stock, article par article</p>
+          </Link>
           <Link className="carte tb-chiffre st-chiffre-lien" href="#a-commander" data-alerte={c.a_commander ? "" : undefined}>
             <p className="tb-libelle">À commander</p>
             <p className="tb-valeur tabular-nums">{c.a_commander}</p>
@@ -91,6 +92,8 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
             <p className="tb-detail">{c.trop_tot ? "trop tôt pour le dire : aucun article n'a encore 60 jours de stock" : "en stock depuis 60 jours, sans une vente"}</p>
           </Link>
         </section>
+
+        {achats.lisible ? <p className="discret st-marges"><Link className="lien" href={`/gestion/${slug}/marges`}>La valeur du stock au prix d&apos;achat, les marges</Link></p> : null}
 
         <section className="carte" id="a-commander" aria-labelledby="t-a-commander">
           <div className="carte-tete">
@@ -147,6 +150,29 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
                       <button type="submit" className="btn btn-second btn-petit"><Icone nom="rendre" taille={14} /> Colis revenu</button>
                     </form>
                   ) : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {(t.bloquees ?? []).length ? (
+          <section className="carte" id="bloquees" aria-labelledby="t-bloquees">
+            <div className="carte-tete">
+              <div>
+                <h2 id="t-bloquees" className="carte-titre-icone"><Icone nom="horloge" /> Des commandes retiennent du stock</h2>
+                <p>Ni confirmées ni annulées depuis plus de trois jours : leurs pièces ne se vendent plus à personne. Rappelez le client, ou annulez pour les remettre en vente.</p>
+              </div>
+            </div>
+            <ul className="st-liste" role="list">
+              {(t.bloquees ?? []).map((b) => (
+                <li key={b.numero} className="st-ligne st-retour">
+                  <span className="ss-produit">
+                    <Link href={`/gestion/${slug}/commandes/${encodeURIComponent(b.numero)}`}>{b.numero}</Link>
+                    <span className="discret">{b.client} · reçue le {JOUR.format(new Date(b.le))}</span>
+                  </span>
+                  <span className="st-dort"><b className="tabular-nums">{pl(b.pieces, "pièce retenue", "pièces retenues")}</b></span>
+                  <Link className="btn btn-second btn-petit" href={`/gestion/${slug}/commandes/${encodeURIComponent(b.numero)}`}>Ouvrir</Link>
                 </li>
               ))}
             </ul>

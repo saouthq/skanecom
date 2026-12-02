@@ -23,6 +23,7 @@ import { Confirmation } from "@/components/console/Confirmation";
 import {
   LIBELLES_MOTIF,
   MODES_STOCK,
+  AUTRES_MOUVEMENTS,
   PEUT_MODIFIER,
   PEUT_STOCKER,
   etatStock,
@@ -726,6 +727,13 @@ export default async function FicheProduitBackoffice({
                                 </label>
                               ))}
                             </fieldset>
+                            {/* « Autre… » : le mouvement se choisit ; il porte son nom au journal. */}
+                            <div className="champ var-autre">
+                              <label htmlFor={`motif-${v.id}`} className="sr-only">Quel mouvement</label>
+                              <select id={`motif-${v.id}`} name="motif" defaultValue="retour_client">
+                                {AUTRES_MOUVEMENTS.map((m) => <option key={m.cle} value={m.cle}>{m.sens} {m.libelle}</option>)}
+                              </select>
+                            </div>
                             <div className="champ var-qte">
                               <label htmlFor={`qte-${v.id}`} className="sr-only">Quantité</label>
                               {/* Ouvert pour elle (« Réceptionner un arrivage » du réassort, ou après une
