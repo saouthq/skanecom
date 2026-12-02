@@ -47,6 +47,11 @@ html[data-gabarit] :is(.ed-carte, .te-carte) .cadre-image { border-radius: var(-
 /* Le fond des photos « fondus » : les fonds clairs des photos de studio
    prennent la teinte de la carte (le plus sombre des deux gagne). */
 html[data-fonds="fondus"] :is(.ed-carte, .te-carte) .cadre-image img { mix-blend-mode: darken; }
+/* Au survol, la seconde photo REMPLACE la première : fondues toutes deux dans la carte, elles se
+   lisaient l'une à travers l'autre (vu le 02/12 sur la démonstration de chaussures). */
+@media (hover: hover) {
+  html[data-fonds="fondus"] :is(.ed-carte, .te-carte):hover .cadre-image:has(.photo-survol) .photo-principale { opacity: 0; }
+}
 html[data-cartes="cadre"] .ed-carte,
 html[data-cartes="ombre"] .ed-carte {
   padding: .625rem .625rem 1rem; background: var(--theme-surface); border-radius: var(--theme-radius-carte);
