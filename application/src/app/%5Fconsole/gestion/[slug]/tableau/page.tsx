@@ -8,7 +8,7 @@ import { ObjectifMois } from "@/components/console/ObjectifMois";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_FIXER, type Objectif } from "@/lib/gestion/objectif";
 import { formateMontant } from "@/lib/prix";
-import { DIRECTION, delta, duree, pourcent, type Synthese, type Tableau } from "@/lib/gestion/tableau";
+import { DIRECTION, delta, duree, pourcent, type ChiffresPeriode, type Synthese, type Tableau } from "@/lib/gestion/tableau";
 import { canal as canalDe } from "@/lib/gestion/saisie";
 import { etatAchats } from "@/lib/gestion/achats";
 
@@ -30,6 +30,7 @@ const PERIODES = [7, 30, 90] as const;
 /** D'où vient un refus, en un mot (les jauges sont étroites). */
 const ORIGINES: Record<string, string> = { client: "Le client", livreur: "Le livreur", injoignable: "Injoignable", autre: "Autre raison" };
 const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
+const JOUR_ENTIER = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const JOUR_LONG = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
 function Evolution({ maintenant, avant, inverse = false, points = false }: { maintenant: number | null | undefined; avant: number | null | undefined; inverse?: boolean; points?: boolean }) {
@@ -49,7 +50,7 @@ export default async function TableauDeBord({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ jours?: string; ok?: string; erreur?: string }>;
+  searchParams: Promise<{ jours?: string; du?: string; au?: string; ok?: string; erreur?: string }>;
 }) {
   const [{ slug }, recherche] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -62,6 +63,14 @@ export default async function TableauDeBord({
   ]);
   if (error || eob) throw new Error(`Tableau de bord illisible : ${(error ?? eob)?.message}`);
   const t = data as Tableau;
+  // Une période précise (« du 1er au 15 ») : ses chiffres, en bas de page, sans toucher au reste.
+  const DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const du = DATE.test(recherche.du ?? "") ? recherche.du! : "";
+  const au = DATE.test(recherche.au ?? "") ? recherche.au! : "";
+  const { data: lusPeriode, error: refusPeriode } = du && au
+    ? await sb.rpc("gestion_chiffres_periode", { p_boutique_id: boutique.boutique_id, p_du: du, p_au: au })
+    : { data: null, error: null };
+  const periode = lusPeriode as ChiffresPeriode | null;
   const achats = await etatAchats(sb, boutique.boutique_id);
   const objectif = dob as Objectif;
   const c: Partial<Synthese> = t.courante;
@@ -275,6 +284,48 @@ export default async function TableauDeBord({
           ) : null}
         </div>
       )}
+
+      {/* ---------------- Une période précise ---------------- */}
+      <section className="carte tb-periode" id="periode" aria-labelledby="tb-periode">
+        <div className="carte-tete">
+          <div>
+            <h2 id="tb-periode" className="carte-titre-icone"><Icone nom="calendrier" /> Une période précise</h2>
+            <p>Les commandes passées entre deux dates, et ce qu&apos;elles sont devenues : pour le comptable, pour un bilan de quinzaine.</p>
+          </div>
+        </div>
+        <form method="get" action={`/gestion/${slug}/tableau#periode`} className="tb-periode-form">
+          {jours !== 30 ? <input type="hidden" name="jours" value={jours} /> : null}
+          <label className="champ"><span>Du</span><input type="date" name="du" required defaultValue={du} max={t.au} /></label>
+          <label className="champ"><span>Au</span><input type="date" name="au" required defaultValue={au} max={t.au} /></label>
+          <button type="submit" className="btn btn-second">Voir ces chiffres</button>
+        </form>
+        {refusPeriode ? <p className="message message-erreur" role="alert">{refusPeriode.hint === "periode" ? `${refusPeriode.message}.` : "Ces dates n'ont pas pu être lues."}</p> : null}
+        {periode ? (
+          <div className="tb-periode-resultat" role="status">
+            <p className="tb-periode-titre">
+              Du {JOUR_ENTIER.format(new Date(periode.du))} au {JOUR_ENTIER.format(new Date(periode.au))}
+              <span className="discret"> · {periode.jours.toLocaleString("fr-FR")} jour{periode.jours > 1 ? "s" : ""}</span>
+            </p>
+            {periode.recues === 0 ? (
+              <p className="discret">Aucune commande passée sur cette période.</p>
+            ) : (
+              <>
+                <dl className="tb-periode-chiffres">
+                  <div><dt>Encaissé</dt><dd className="tabular-nums">{formateMontant(periode.encaisse_millimes)} <span>TND</span></dd><dd className="discret">{periode.livrees} commande{periode.livrees > 1 ? "s" : ""} livrée{periode.livrees > 1 ? "s" : ""}</dd></div>
+                  <div><dt>Commandes passées</dt><dd className="tabular-nums">{periode.recues.toLocaleString("fr-FR")}</dd><dd className="discret">panier moyen {formateMontant(periode.panier_moyen_millimes)} TND</dd></div>
+                  <div><dt>Encore en cours</dt><dd className="tabular-nums">{periode.en_cours}</dd><dd className="discret">{periode.en_cours ? `${formateMontant(periode.en_cours_millimes)} TND à venir` : "tout est arrivé au bout"}</dd></div>
+                  <div><dt>Refusées · annulées</dt><dd className="tabular-nums">{periode.refusees} · {periode.annulees}</dd><dd className="discret">{periode.refusees ? `${formateMontant(periode.perdu_millimes)} TND refusés à la livraison` : "aucun refus"}</dd></div>
+                </dl>
+                {PEUT_FIXER.includes(boutique.role) ? (
+                  <a className="btn btn-second btn-petit" href={`/gestion/${slug}/export/commandes?${new URLSearchParams({ du: periode.du, au: periode.au })}`} download>
+                    <Icone nom="fichier" taille={14} /> Exporter ces commandes (CSV)
+                  </a>
+                ) : null}
+              </>
+            )}
+          </div>
+        ) : null}
+      </section>
     </>
   );
 }

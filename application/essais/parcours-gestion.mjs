@@ -909,6 +909,21 @@ if (section("2")) {
     await page.waitForURL(/\/produits\/[0-9a-f-]{36}\?ok=/);
     const fiche = page.url().split(/[?#]/)[0];
     await page.getByRole("tab", { name: /Prix et stock/ }).click();
+    // Deux tailles modifiées : un seul « Enregistrer » pour les deux, sans que le navigateur demande s'il faut perdre l'autre.
+    let fenetre = null;
+    const ecoute = (d) => { fenetre = d.message() || d.type(); d.accept(); };
+    page.on("dialog", ecoute);
+    const alerte = (i) => page.locator(".var").nth(i).locator("input[name=seuil]");
+    await alerte(0).fill("4");
+    verifie(await page.locator(".var-tout[data-visible]").count() === 0, "une seule déclinaison modifiée : son bouton suffit, pas de bandeau");
+    await alerte(1).fill("5");
+    verifie(await attend(async () => (await page.locator(".var-tout").innerText()).includes("2 déclinaisons modifiées")) && !(await page.locator(".fo-rappel").isVisible()),
+      "deux modifiées : le bandeau « Enregistrer les 2 » paraît, le rappel flottant se tait");
+    await envoie(page.locator(".var-tout").getByRole("button", { name: /Enregistrer les 2/ }));
+    page.off("dialog", ecoute);
+    verifie((await ok()).includes("2 déclinaisons enregistrées") && fenetre === null, `les deux sont enregistrées d'un geste (« ${await ok()} »${fenetre ? `, fenêtre : ${fenetre}` : ""})`);
+    await page.getByRole("tab", { name: /Prix et stock/ }).click();
+    verifie((await alerte(0).inputValue()) === "4" && (await alerte(1).inputValue()) === "5", "leurs deux alertes de stock sont gardées");
     const xxl = page.locator(".var", { has: page.locator(".var-nom", { hasText: /^XXL$/ }) });
     await clic(page, xxl.getByRole("button", { name: "Supprimer", exact: true }));
     const demande = xxl.getByRole("dialog");
@@ -2512,6 +2527,25 @@ if (section("4bis")) {
     await t.envoie(page, page.locator(".pn-fait").getByRole("button", { name: "Annuler" }));
     verifie((await page.locator(".message-succes").first().innerText()).includes("de retour dans la liste") && await page.locator(`#${idAutre}`).count() === 1,
       "« Annuler » : il revient parmi ceux à relancer");
+  });
+
+  await etape("le tableau de bord, une période précise : du… au…, ses chiffres et son export", async () => {
+    const jour = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+    await page.goto(`${C}/gestion/maison-selma/tableau`, { waitUntil: "networkidle" });
+    await page.locator(".tb-periode-form input[name=du]").fill(jour(30));
+    await page.locator(".tb-periode-form input[name=au]").fill(jour(0));
+    await clic(page, page.locator(".tb-periode-form").getByRole("button", { name: "Voir ces chiffres" }));
+    await page.waitForURL(/[?&]du=\d{4}-\d{2}-\d{2}/);
+    await page.waitForLoadState("networkidle");
+    const chiffres = (await page.locator(".tb-periode-resultat").innerText()).replace(/\s+/g, " ");
+    verifie(/^Du \d+ \S+ \d{4} au \d+ \S+ \d{4} · 31 jours/.test(chiffres) && /Encaissé [\d  ]+,\d{3} TND/.test(chiffres) && /Commandes passées \d+/.test(chiffres),
+      `la période choisie donne ses chiffres (${chiffres.slice(0, 150)})`);
+    const lien = (await page.getByRole("link", { name: /Exporter ces commandes/ }).getAttribute("href")) ?? "";
+    verifie(new RegExp(`/export/commandes\\?du=${jour(30)}&au=${jour(0)}$`).test(lien), `l'export des commandes porte la période (${lien})`);
+    await capture(page, "gestion-tableau-periode");
+    await page.goto(`${C}/gestion/maison-selma/tableau?du=${jour(0)}&au=${jour(30)}`, { waitUntil: "networkidle" });
+    verifie((await page.locator("#periode .message-erreur").innerText().catch(() => "")).includes("finit avant de commencer"),
+      "deux dates inversées : refusé, avec la raison");
   });
 
   await etape("les visites de la vitrine : combien, d'où, sur quoi, et la conversion", async () => {

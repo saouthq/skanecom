@@ -10,7 +10,7 @@ import { EXPORTS, versCsv } from "@/lib/gestion/export";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(_req: Request, { params }: { params: Promise<{ slug: string; quoi: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ slug: string; quoi: string }> }) {
   const { slug, quoi } = await params;
   if (!EXPORTS[quoi]) return new Response("Export inconnu", { status: 404 });
   const a = await accesEquipe();
@@ -21,16 +21,23 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   if (!boutique) return new Response("Boutique introuvable", { status: 404 });
 
   const sb = await clientSession();
-  const { data, error } = await sb.rpc("gestion_export", { p_boutique_id: boutique.boutique_id, p_quoi: quoi });
+  // Les commandes d'une période (tableau de bord, « Une période précise ») : ?du=AAAA-MM-JJ&au=AAAA-MM-JJ.
+  const u = new URL(req.url);
+  const DATE = /^\d{4}-\d{2}-\d{2}$/;
+  const du = u.searchParams.get("du") ?? "", au = u.searchParams.get("au") ?? "";
+  const periode = quoi === "commandes" && DATE.test(du) && DATE.test(au);
+  const { data, error } = periode
+    ? await sb.rpc("gestion_export_commandes_periode", { p_boutique_id: boutique.boutique_id, p_du: du, p_au: au })
+    : await sb.rpc("gestion_export", { p_boutique_id: boutique.boutique_id, p_quoi: quoi });
   if (error) {
-    const message = error.hint === "role" ? "Seuls le propriétaire et l'administrateur exportent les données." : error.message;
+    const message = error.hint === "role" ? "Seuls le propriétaire et l'administrateur exportent les données." : error.hint === "periode" ? `${error.message}.` : error.message;
     return vers(`/gestion/${slug}/reglages/donnees?${new URLSearchParams({ erreur: message, dans: "donnees" })}#t-donnees`);
   }
   const jour = new Intl.DateTimeFormat("fr-CA", { timeZone: "Africa/Tunis" }).format(new Date());
   return new Response(versCsv(quoi, (data ?? []) as Record<string, unknown>[]), {
     headers: {
       "content-type": "text/csv; charset=utf-8",
-      "content-disposition": `attachment; filename="${slug}-${quoi}-${jour}.csv"`,
+      "content-disposition": `attachment; filename="${slug}-${quoi}-${periode ? `${du}_${au}` : jour}.csv"`,
       "cache-control": "private, no-store",
     },
   });

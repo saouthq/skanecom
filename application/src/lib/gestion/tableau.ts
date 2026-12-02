@@ -71,3 +71,10 @@ export function delta(maintenant: number | null | undefined, avant: number | nul
   const arrondi = Math.round(r * 100);
   return { sens: arrondi > 0 ? 1 : arrondi < 0 ? -1 : 0, texte: arrondi === 0 ? "stable" : `${Math.abs(arrondi)} %` };
 }
+
+/** Les commandes passées entre deux dates (gestion_chiffres_periode) et ce qu'elles sont devenues. */
+export type ChiffresPeriode = {
+  du: string; au: string; jours: number;
+  recues: number; livrees: number; refusees: number; annulees: number; en_cours: number;
+  encaisse_millimes: number; en_cours_millimes: number; perdu_millimes: number; panier_moyen_millimes: number;
+};

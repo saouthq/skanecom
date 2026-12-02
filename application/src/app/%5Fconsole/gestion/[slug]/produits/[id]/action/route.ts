@@ -45,6 +45,48 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const b = boutique.boutique_id;
   const sb = await clientSession();
 
+  /** Enregistre une déclinaison (prix, prix barré, alerte, minimum, mise en vente, et — s'ils sont à
+   *  l'écran — code-barres, prix d'achat, prix pro). `lit` et `a` lisent ses champs dans le formulaire. */
+  const enregistreVariante = async (
+    vid: string, lit: (k: string) => FormDataEntryValue | null, a: (k: string) => boolean,
+  ): Promise<{ ok: string } | { erreur: string }> => {
+    const txt = (k: string) => String(lit(k) ?? "").trim();
+    const p = prix(lit("prix"));
+    const pb = prix(lit("prix_barre"));
+    if (!p) return { erreur: "Prix illisible : écrivez par exemple 189,000." };
+    if (pb === undefined) return { erreur: "Prix barré illisible : écrivez par exemple 229,000, ou laissez vide." };
+    // Le minimum : absent du formulaire, il reste tel quel en base.
+    const minimum = txt("minimum") ? Number.parseInt(txt("minimum"), 10) : null;
+    if (minimum !== null && !(minimum >= 1 && minimum <= 999)) return { erreur: "Minimum illisible : de 1 (à l'unité) à 999 pièces." };
+    const { error } = await sb.rpc("gestion_enregistrer_variante", {
+      p_boutique_id: b, p_variante_id: vid, p_prix: p, p_prix_barre: pb, p_seuil: Number.parseInt(txt("seuil"), 10), p_actif: lit("actif") === "1",
+      p_quantite_min: minimum,
+    });
+    if (error) return { erreur: messageCatalogue(error.hint, error.message) };
+    // Le code-barres : vide le retire ; déjà pris par une autre déclinaison, la base le dit.
+    if (a("code_barres")) {
+      const { error: e } = await sb.rpc("gestion_enregistrer_code_barres", { p_boutique_id: b, p_variante_id: vid, p_code: txt("code_barres") || null });
+      if (e) return { erreur: e.hint === "code_double" || e.hint === "code_barres" ? `${e.message}.` : messageCatalogue(e.hint, e.message) };
+    }
+    // Le prix d'achat (réglage achats.suivi) : seulement si le champ est à l'écran ; vide le retire.
+    if (a("prix_achat")) {
+      const pa = prix(lit("prix_achat"));
+      if (pa === undefined) return { erreur: "Prix d'achat illisible : écrivez par exemple 120,500, ou laissez vide." };
+      const { error: e } = await sb.rpc("gestion_enregistrer_cout", { p_boutique_id: b, p_variante_id: vid, p_prix_achat: pa });
+      if (e) return { erreur: messageAchats(e.hint, e.message) };
+    }
+    // Le prix pro (module comptes_pro) : seulement si le champ est à l'écran ; vide le retire.
+    let pro: number | null = null;
+    if (a("prix_pro")) {
+      const pp = prix(lit("prix_pro"));
+      if (pp === undefined) return { erreur: "Prix pro illisible : écrivez par exemple 166,000, ou laissez vide. Le reste est enregistré." };
+      const { error: e } = await sb.rpc("gestion_enregistrer_prix_pro", { p_boutique_id: b, p_variante_id: vid, p_prix_pro: pp });
+      if (e) return { erreur: `${messageCatalogue(e.hint, e.message)}. Le reste est enregistré.` };
+      pro = pp;
+    }
+    return { ok: `Déclinaison enregistrée : ${formateMontant(p)} TND${pro ? `, ${formateMontant(pro)} TND aux pros` : ""}${minimum && minimum > 1 ? `, ${minimum} pièces au moins par commande` : ""}${lit("actif") === "1" ? "" : ", hors vente"}.` };
+  };
+
   switch (texte("action")) {
     case "fiche": {
       const retour = ici("t-fiche");
@@ -72,43 +114,24 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     case "variante": {
       const vid = texte("variante_id");
       const retour = ici(`var-${vid}`);
-      const p = prix(f.get("prix"));
-      const pb = prix(f.get("prix_barre"));
-      if (!p) return retour("Prix illisible : écrivez par exemple 189,000.");
-      if (pb === undefined) return retour("Prix barré illisible : écrivez par exemple 229,000, ou laissez vide.");
-      // Le minimum : absent du formulaire, il reste tel quel en base.
-      const minimum = texte("minimum") ? Number.parseInt(texte("minimum"), 10) : null;
-      if (minimum !== null && !(minimum >= 1 && minimum <= 999)) return retour("Minimum illisible : de 1 (à l'unité) à 999 pièces.");
-      const { error } = await sb.rpc("gestion_enregistrer_variante", {
-        p_boutique_id: b, p_variante_id: vid, p_prix: p, p_prix_barre: pb, p_seuil: Number.parseInt(texte("seuil"), 10), p_actif: f.get("actif") === "1",
-        p_quantite_min: minimum,
-      });
-      if (error) return retour(messageCatalogue(error.hint, error.message));
-      // Le code-barres : vide le retire ; déjà pris par une autre déclinaison, la base le dit.
-      if (f.has("code_barres")) {
-        const { error: e } = await sb.rpc("gestion_enregistrer_code_barres", { p_boutique_id: b, p_variante_id: vid, p_code: texte("code_barres") || null });
-        if (e) return retour(e.hint === "code_double" || e.hint === "code_barres" ? `${e.message}.` : messageCatalogue(e.hint, e.message));
+      const r = await enregistreVariante(vid, (k) => f.get(k), (k) => f.has(k));
+      return "erreur" in r ? retour(r.erreur) : retour(r.ok, true);
+    }
+
+    case "variantes": {
+      // Plusieurs déclinaisons modifiées, un seul « Enregistrer » : les champs de chacune sont préfixés
+      // par son identifiant (« <id>.prix »). La première qui refuse arrête la série et dit où.
+      const ids = f.getAll("v").map(String).filter((x) => /^[0-9a-f-]{36}$/.test(x)).slice(0, 200);
+      if (!ids.length) return ici("t-declinaisons")("Rien à enregistrer.");
+      let faites = 0;
+      for (const vid of ids) {
+        const r = await enregistreVariante(vid, (k) => f.get(`${vid}.${k}`), (k) => f.has(`${vid}.${k}`));
+        if ("erreur" in r) {
+          return ici(`var-${vid}`)(`${r.erreur}${faites ? ` ${faites} autre${faites > 1 ? "s" : ""} déclinaison${faites > 1 ? "s sont enregistrées" : " est enregistrée"}.` : ""}`);
+        }
+        faites += 1;
       }
-      // Le prix d'achat (réglage achats.suivi) : seulement si le champ est à l'écran ; vide le retire.
-      if (f.has("prix_achat")) {
-        const pa = prix(f.get("prix_achat"));
-        if (pa === undefined) return retour("Prix d'achat illisible : écrivez par exemple 120,500, ou laissez vide.");
-        const { error: e } = await sb.rpc("gestion_enregistrer_cout", { p_boutique_id: b, p_variante_id: vid, p_prix_achat: pa });
-        if (e) return retour(messageAchats(e.hint, e.message));
-      }
-      // Le prix pro (module comptes_pro) : seulement si le champ est à l'écran ; vide le retire.
-      let pro: number | null = null;
-      if (f.has("prix_pro")) {
-        const pp = prix(f.get("prix_pro"));
-        if (pp === undefined) return retour("Prix pro illisible : écrivez par exemple 166,000, ou laissez vide. Le reste est enregistré.");
-        const { error: e } = await sb.rpc("gestion_enregistrer_prix_pro", { p_boutique_id: b, p_variante_id: vid, p_prix_pro: pp });
-        if (e) return retour(`${messageCatalogue(e.hint, e.message)}. Le reste est enregistré.`);
-        pro = pp;
-      }
-      return retour(
-        `Déclinaison enregistrée : ${formateMontant(p)} TND${pro ? `, ${formateMontant(pro)} TND aux pros` : ""}${minimum && minimum > 1 ? `, ${minimum} pièces au moins par commande` : ""}${f.get("actif") === "1" ? "" : ", hors vente"}.`,
-        true,
-      );
+      return ici("t-declinaisons")(`${faites} déclinaison${faites > 1 ? "s enregistrées" : " enregistrée"}.`, true);
     }
 
     case "afficher_prix_barres": {

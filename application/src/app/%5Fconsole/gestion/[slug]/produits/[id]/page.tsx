@@ -20,6 +20,7 @@ import { adresseVitrine } from "@/lib/console/libelles";
 import { cadreDeGestion } from "@/lib/gestion/pages";
 import { ChampCodeBarres } from "@/components/console/ChampCodeBarres";
 import { Confirmation } from "@/components/console/Confirmation";
+import { EnregistrerDeclinaisons } from "@/components/console/EnregistrerDeclinaisons";
 import { lieuxDe } from "@/lib/gestion/stock";
 import {
   LIBELLES_MOTIF,
@@ -826,6 +827,8 @@ export default async function FicheProduitBackoffice({
                   );
                 })}
               </ul>
+              {/* Plusieurs déclinaisons modifiées : un seul « Enregistrer » pour toutes. */}
+              {modifie && f.variantes.length > 1 ? <EnregistrerDeclinaisons action={action} /> : null}
             </section>
 
             {/* ---------------- Les prix par quantité ---------------- */}

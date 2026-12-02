@@ -1700,6 +1700,9 @@ form:has(.mt-choix input[name="metier"]:checked:not([value=""])) .nb-structure-m
   background: var(--ui-panneau); color: var(--ui-texte); box-shadow: 0 24px 64px rgb(0 0 0 / .18);
 }
 .console .confirmation:popover-open { display: grid; gap: .625rem; }
+/* Fermée, elle ne se voit JAMAIS — même là où les formulaires d'une rangée de gestes sont mis à plat
+   (« .pm-gestes > form { display: contents } » l'aurait laissée s'afficher dans la carte). */
+.console .confirmation:not(:popover-open) { display: none !important; }
 .console .confirmation::backdrop { background: rgb(15 23 42 / .18); }
 .confirmation-titre { margin: 0; font-weight: 600; font-size: .9375rem; line-height: 1.35; overflow-wrap: anywhere; }
 .confirmation-texte { margin: 0; font-size: .8125rem; line-height: 1.5; color: var(--ui-texte-2); }
