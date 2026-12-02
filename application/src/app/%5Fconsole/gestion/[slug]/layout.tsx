@@ -24,6 +24,7 @@ import { Suspense } from "react";
 import { BandeauAnnonces } from "@/components/console/BandeauAnnonces";
 import { BandeauPreparation } from "@/components/console/BandeauPreparation";
 import { BandeauDemonstration } from "@/components/console/BandeauDemonstration";
+import { mesVitrines } from "@/lib/gestion/vitrines";
 import { BandeauSuspension } from "@/components/console/BandeauSuspension";
 import { BandeauConditions } from "@/components/console/BandeauConditions";
 import { BandeauMaintenance } from "@/components/console/BandeauMaintenance";
@@ -293,7 +294,7 @@ export default async function BackofficeBoutique({
           {conditionsAAccepter ? (
             <BandeauConditions slug={slug} version={conditions!.version!} peutAccepter={Boolean(conditions!.peut_accepter)} proprietaire={conditions!.proprietaire ?? null} />
           ) : null}
-          {boutique.demonstration && !enPreparation ? <BandeauDemonstration /> : null}
+          {boutique.demonstration && !enPreparation ? <BandeauDemonstration vitrine={(await mesVitrines()).get(boutique.boutique_id)} /> : null}
           {enPreparation ? (
             <BandeauPreparation nom={boutique.nom} reglages={PEUT_MODIFIER.includes(boutique.role) ? `/gestion/${slug}/reglages` : null} />
           ) : null}

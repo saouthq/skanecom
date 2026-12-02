@@ -2658,6 +2658,8 @@ div.rg-verrou { border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-
 .ann-texte b { color: var(--ui-texte); margin-inline-end: .25rem; }
 /* La boutique pas encore ouverte : le bandeau mène à ce qui reste à régler. */
 .ann-preparation, .ann-conditions { flex-wrap: wrap; align-items: center; }
+.ann-pile-demonstration .ann { flex-wrap: wrap; align-items: center; }
+.ann-vitrine { flex: none; margin-inline-start: auto; }
 .ann-preparation > .icone, .ann-conditions > .icone { align-self: flex-start; margin-block-start: .125rem; }
 .ann-preparation .ann-texte, .ann-conditions .ann-texte { flex: 1 1 16rem; }
 .ann-preparation .btn { flex: none; }

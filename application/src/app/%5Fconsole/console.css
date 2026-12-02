@@ -674,6 +674,14 @@ a[aria-current="page"] .compte-onglet { background: var(--ui-texte); color: #fff
 .choix-boutique { display: flex; align-items: center; gap: .75rem; padding: .625rem .75rem; border-radius: var(--ui-r); }
 .choix-boutique:hover { background: var(--ui-survol); }
 .choix-boutique-texte { display: grid; flex: 1; min-inline-size: 0; line-height: 1.35; }
+/* La vitrine de chaque boutique, à côté de son backoffice. */
+.choix-boutique-ligne { display: flex; align-items: center; gap: .25rem; }
+.choix-boutique-ligne > .choix-boutique { flex: 1; min-inline-size: 0; }
+.choix-boutique-vitrine {
+  flex: none; display: inline-flex; align-items: center; gap: .375rem; min-block-size: 2.75rem; padding-inline: .75rem;
+  border-radius: var(--ui-r); font-size: .8125rem; font-weight: 500; color: var(--ui-texte-2); white-space: nowrap;
+}
+.choix-boutique-vitrine:hover { background: var(--ui-survol); color: var(--ui-texte); }
 
 /* Une carte qui n'est qu'un tableau, bord à bord. */
 .console .carte-plate { padding: 0; overflow: hidden; }
