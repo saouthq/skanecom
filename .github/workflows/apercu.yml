@@ -347,7 +347,8 @@ jobs:
       - name: Les photos de démonstration (seulement quand elles changent)
         if: env.PRET == '1'
         run: |
-          VERSION=$(git rev-parse HEAD:supabase/fichiers-demo)
+          # « -t1 » : chaque fichier part désormais avec son type (voir plus bas) — les SVG repartent une fois.
+          VERSION="$(git rev-parse HEAD:supabase/fichiers-demo)-t1"
           if curl -fsS "$NEXT_PUBLIC_FICHIERS_URL/apercu/version.txt" 2>/dev/null | grep -qx "$VERSION"; then
             echo "Photos déjà à jour ($VERSION)."
             exit 0
@@ -357,11 +358,21 @@ jobs:
           # depuis les 434 photos de DEWALT Tunisie.
           cd supabase/fichiers-demo
           { curl -fsS "$NEXT_PUBLIC_FICHIERS_URL/apercu/manifeste.txt" 2>/dev/null || true; } | sort > /tmp/ancien.txt
-          git ls-tree --full-tree -r --format='%(objectname) %(path)' HEAD:supabase/fichiers-demo | sort > /tmp/manifeste.txt
+          git ls-tree --full-tree -r --format='%(objectname) %(path)' HEAD:supabase/fichiers-demo | sed '/\.svg$/s/^/t1-/' | sort > /tmp/manifeste.txt
           comm -13 /tmp/ancien.txt /tmp/manifeste.txt | cut -d' ' -f2- > /tmp/a-envoyer.txt
           echo "$(wc -l < /tmp/a-envoyer.txt) fichiers à déposer sur $(wc -l < /tmp/manifeste.txt)."
           if [ -s /tmp/a-envoyer.txt ]; then
-            xargs -a /tmp/a-envoyer.txt -d '\n' -P 8 -I{} $WRANGLER r2 object put "$BUCKET/{}" --file "{}" --remote > /dev/null
+            # Chaque fichier avec son type : sans lui, un logo SVG (maymar/marque/logo.svg) arrive sans
+            # Content-Type et le navigateur refuse de l'afficher (vu le 02/12 : l'en-tête de Maymar sans logo).
+            envoyer() {
+              case "$1" in
+                *.svg) t=image/svg+xml ;; *.webp) t=image/webp ;; *.png) t=image/png ;; *.jpg|*.jpeg) t=image/jpeg ;;
+                *.md|*.txt) t=text/plain ;; *) t=application/octet-stream ;;
+              esac
+              $WRANGLER r2 object put "$BUCKET/$1" --file "$1" --content-type "$t" --remote > /dev/null
+            }
+            export -f envoyer
+            xargs -a /tmp/a-envoyer.txt -d '\n' -P 8 -I{} bash -c 'envoyer "$1"' _ {}
           fi
           $WRANGLER r2 object put "$BUCKET/apercu/manifeste.txt" --file /tmp/manifeste.txt --content-type text/plain --remote > /dev/null
           echo "$VERSION" > /tmp/version.txt
