@@ -563,6 +563,39 @@ a[aria-current="page"] .compte-alerte { background: var(--ui-ambre); color: #fff
 
 /* Nouveau produit : un axe par ligne */
 .axe-ligne { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: .5rem; }
+/* Les déclinaisons d'un produit neuf (ChoixDeclinaisons) : ce qui change en cartes, ses valeurs en pastilles. */
+.decl { gap: .75rem; }
+.decl-axe { display: grid; gap: .625rem; padding: .75rem; border: 1px solid var(--ui-bord); border-radius: var(--ui-r-m); background: var(--ui-panneau); }
+.decl-tete { display: flex; align-items: center; gap: .5rem; }
+.console .decl-nom { flex: 1; min-inline-size: 0; block-size: 36px; font-weight: 600; border-color: transparent; background: transparent; padding-inline: .375rem; box-shadow: none; }
+.console .decl-nom:hover { border-color: var(--ui-bord); }
+.console .decl-nom:focus { border-color: var(--ui-accent); background: var(--ui-panneau); }
+.decl-series, .decl-ajouts { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; margin: 0; font-size: .8125rem; }
+.decl-serie, .decl-ajout, .decl-teinte, .decl-valeur {
+  display: inline-flex; align-items: center; gap: .375rem; min-block-size: 32px; padding: .25rem .75rem;
+  border: 1px solid var(--ui-bord); border-radius: 999px; background: var(--ui-panneau); color: var(--ui-texte);
+  font: inherit; font-size: .8125rem; cursor: pointer; transition: background .12s, border-color .12s, transform .12s;
+}
+.decl-serie:hover, .decl-ajout:hover, .decl-teinte:hover { background: var(--ui-doux); border-color: var(--ui-bord-fort, var(--ui-bord)); }
+.decl-serie:active, .decl-ajout:active, .decl-teinte:active, .decl-valeur:active { transform: scale(.97); }
+.decl-ajout { border-style: dashed; font-weight: 500; }
+.decl-ajout-libre { color: var(--ui-texte-2); }
+.decl-teinte[aria-pressed="true"] { border-color: var(--ui-accent); background: color-mix(in srgb, var(--ui-accent) 8%, var(--ui-panneau)); font-weight: 500; }
+.decl-pastille { inline-size: 14px; block-size: 14px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .14); }
+.decl-valeurs {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; min-block-size: 44px; padding: .375rem;
+  border: 1px solid var(--ui-bord); border-radius: var(--ui-r-s, 10px); background: var(--ui-fond, var(--ui-doux)); cursor: text;
+}
+.decl-valeurs:focus-within { border-color: var(--ui-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-accent) 16%, transparent); }
+.decl-valeur { background: var(--ui-panneau); font-weight: 500; animation: decl-entre .16s cubic-bezier(.2, .7, .2, 1); }
+.decl-valeur svg { color: var(--ui-texte-3); }
+.decl-valeur:hover { border-color: var(--ui-rouge-bord, #FCA5A5); }
+.decl-valeur:hover svg { color: var(--ui-rouge); }
+.console .decl-saisie { flex: 1; min-inline-size: 9rem; block-size: 32px; border: 0; background: transparent; box-shadow: none; padding-inline: .375rem; }
+.console .decl-saisie:focus { outline: none; box-shadow: none; }
+@keyframes decl-entre { from { opacity: 0; transform: scale(.9); } }
+@media (prefers-reduced-motion: reduce) { .decl-valeur { animation: none; } .decl-serie, .decl-ajout, .decl-teinte, .decl-valeur { transition: none; } }
+@media (max-width: 640px) { .decl-serie, .decl-ajout, .decl-teinte, .decl-valeur { min-block-size: 38px; font-size: .875rem; } .console .decl-saisie { font-size: 1rem; } }
 
 /* Photos */
 /* ---- Photos du produit : vignettes, feuille d'édition, dépôt ---- */
@@ -2858,6 +2891,14 @@ div.rg-verrou { border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-
 .ss-produit { display: grid; min-inline-size: 0; font-size: .875rem; }
 .ss-produit a { color: var(--ui-texte); font-weight: 500; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ss-produit a:hover { text-decoration: underline; }
+/* « Derby Arthuro gris foncé · 45 » : au téléphone le nom se coupe, jamais la pointure (deux lignes se
+   ressemblaient au point de ne plus se distinguer). */
+.ss-produit a:has(.ss-nom) { display: flex; gap: .375rem; align-items: baseline; }
+.ss-nom { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ss-decl { flex: none; font-weight: 600; }
+.ss-decl::before { content: "· "; font-weight: 400; color: var(--ui-texte-3); }
+.bcf-raison { font-size: .75rem; }
+.inv-reserve { display: block; font-size: .6875rem; }
 .ss-produit .discret { font-size: .75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ss-case input { min-block-size: 2.5rem; }
 .ss-bas {

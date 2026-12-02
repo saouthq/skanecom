@@ -7,6 +7,7 @@ import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_MODIFIER } from "@/lib/gestion/catalogue";
 import { exemplesProduit } from "@/lib/gestion/exemples";
+import { ChoixDeclinaisons } from "@/components/console/ChoixDeclinaisons";
 import { ChampCodeBarres } from "@/components/console/ChampCodeBarres";
 
 export const metadata: Metadata = { title: "Nouveau produit" };
@@ -78,25 +79,11 @@ export default async function NouveauProduit({ params, searchParams }: {
           </div>
         </div>
 
-        <fieldset className="choix">
-          <legend>Déclinaisons <span className="facultatif">(facultatif)</span></legend>
-          <p className="aide">Un axe par ligne, ses valeurs séparées par des virgules. Deux tailles et trois couleurs donnent six déclinaisons.</p>
-          {axes.map((i) => (
-            <div key={i} className="axe-ligne">
-              <div className="champ">
-                <label htmlFor={`axe-nom-${i}`} className="sr-only">Axe {i + 1}</label>
-                <input id={`axe-nom-${i}`} name={`axe_nom_${i}`} maxLength={40} defaultValue={v[`axe_nom_${i}`] ?? ""}
-                  placeholder={ex.axes[i]} />
-              </div>
-              <div className="champ">
-                <label htmlFor={`axe-val-${i}`} className="sr-only">Valeurs de l&apos;axe {i + 1}</label>
-                <input id={`axe-val-${i}`} name={`axe_valeurs_${i}`} maxLength={600} defaultValue={v[`axe_valeurs_${i}`] ?? ""}
-                  placeholder={ex.valeurs[i]} />
-              </div>
-            </div>
-          ))}
-          <ApercuDeclinaisons />
-        </fieldset>
+        <ChoixDeclinaisons
+          exemples={{ axes: [...ex.axes], valeurs: [...ex.valeurs] }}
+          defauts={axes.map((i) => ({ nom: v[`axe_nom_${i}`] ?? "", valeurs: v[`axe_valeurs_${i}`] ?? "" }))}
+        />
+        <ApercuDeclinaisons />
 
         <div className="champ">
           <label htmlFor="photo">Photo principale <span className="facultatif">(facultatif)</span></label>

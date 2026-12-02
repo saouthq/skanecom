@@ -178,6 +178,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       if (prevenir > 0) {
         return vers(`${fiche}?${new URLSearchParams({ ok: `${libelle} : ${data} en stock.`, prevenir: String(prevenir) })}#var-${vid}`);
       }
+      // L'inventaire compte l'étagère : les pièces promises à des commandes pas encore parties n'y sont plus à vendre.
+      const promises = mode === "inventaire" ? quantite - Number(data) : 0;
+      if (promises > 0) {
+        return retour(`${libelle} : ${quantite} sur l'étagère, dont ${promises} promise${promises > 1 ? "s" : ""} à des commandes en cours — ${data} à vendre.`, true);
+      }
       return retour(`${libelle} : ${data} en stock.`, true);
     }
 

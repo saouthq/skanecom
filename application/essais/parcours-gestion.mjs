@@ -574,7 +574,8 @@ if (section("2")) {
     await page.keyboard.press("Control+A");
     await tape(page, "4");
     await envoie(page.locator(".var").first().getByRole("button", { name: "Valider" }));
-    verifie((await ok()).includes("Inventaire enregistré : 4 en stock"), "l'inventaire ramène le stock au compté");
+    // (on compte l'étagère : des pièces promises à une commande en cours y sont encore, plus à vendre)
+    verifie(/Inventaire enregistré : 4 (en stock|sur l'étagère)/.test(await ok()), `l'inventaire ramène le stock au compté (« ${await ok()} »)`);
   });
 
   await etape("changer un prix", async () => {
@@ -769,10 +770,21 @@ if (section("2")) {
     await page.locator("#categorie").selectOption({ label: "Valises" }).catch(() => {});
     await clic(page, page.locator("#prix"));
     await tape(page, "39");
-    await clic(page, page.locator("#axe-nom-0"));
-    await tape(page, "Taille");
+    // Les déclinaisons : on touche ce qui change (« Taille »), une série toute prête pose ses pastilles,
+    // une pastille se retire d'un geste ; on peut aussi taper ses valeurs (la virgule ferme chacune).
+    const declinaisons = page.locator("fieldset.decl");
+    await clic(page, declinaisons.getByRole("button", { name: "Taille", exact: true }));
+    verifie((await page.locator("#axe-nom-0").inputValue()) === "Taille" && (await page.evaluate(() => document.activeElement?.id)) === "axe-val-0",
+      "« Taille » touchée : l'axe est posé, le curseur attend ses valeurs");
+    await clic(page, declinaisons.getByRole("button", { name: "XS → XL" }));
+    verifie((await declinaisons.locator(".decl-valeur").count()) === 5, "« XS → XL » : cinq pastilles d'un geste");
+    for (const v of ["XS", "XL", "S", "M", "L"]) await clic(page, declinaisons.getByRole("button", { name: `Retirer ${v}`, exact: true }));
+    verifie((await declinaisons.locator(".decl-valeur").count()) === 0, "toucher une pastille la retire");
     await clic(page, page.locator("#axe-val-0"));
     await tape(page, "S, M, L");
+    verifie((await declinaisons.locator(".decl-valeur").count()) === 2 && (await page.locator("#axe-val-0").inputValue()).trim() === "L",
+      "tapées : la virgule ferme chaque valeur en pastille, la dernière attend");
+    await capture(page, "gestion-nouveau-declinaisons");
     const apercu = (await page.locator(".apercu-declinaisons").innerText()).replace(/\s+/g, " ");
     verifie(apercu.includes("3 déclinaisons") && apercu.includes("S, M, L") && apercu.includes("HOUSSE-DE-PROTECTION-S"),
       `pendant la saisie, l'aperçu : « ${apercu} »`);

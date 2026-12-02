@@ -5,14 +5,22 @@ import { ScanCode, type Lecture } from "./ScanCode";
 
 /* ============================================================================
    L'INVENTAIRE EN SÉRIE (Stock › Faire un inventaire) — une ligne par
-   déclinaison du rayon : le stock que la boutique croit avoir, la case de ce
+   déclinaison du rayon : ce qui doit être SUR L'ÉTAGÈRE (le stock à vendre,
+   plus les pièces promises à des commandes pas encore parties), la case de ce
    qu'on a compté. L'écart se lit à la frappe (+2 en vert, −1 en rouge) ;
    Entrée passe à la ligne suivante ; une case vide n'est pas comptée. Un
    seul envoi : chaque écart passe au journal (« Inventaire »), le reste est
    confirmé sans rien écrire.
    ========================================================================== */
 
-type Ligne = { variante_id: string; nom: string; libelle: string | null; sku: string | null; stock: number; vignette: ReactNode; lien: string };
+type Ligne = {
+  variante_id: string; nom: string; libelle: string | null; sku: string | null; stock: number;
+  /** Promis à des commandes en cours : encore sur l'étagère. */
+  reserve?: number; hors_vente?: boolean;
+  vignette: ReactNode; lien: string;
+};
+/** Ce qu'on doit trouver sur l'étagère. */
+const attendu = (l: Ligne) => l.stock + (l.reserve ?? 0);
 
 export function SaisieInventaire({ action, lignes, codes = {} }: {
   action: string; lignes: Ligne[];
@@ -41,8 +49,8 @@ export function SaisieInventaire({ action, lignes, codes = {} }: {
     return { ok: true, texte };
   };
   const saisis = lignes.filter((l) => /^\d+$/.test(comptes[l.variante_id] ?? ""));
-  const ecarts = saisis.filter((l) => Number(comptes[l.variante_id]) !== l.stock);
-  const solde = ecarts.reduce((s, l) => s + Number(comptes[l.variante_id]) - l.stock, 0);
+  const ecarts = saisis.filter((l) => Number(comptes[l.variante_id]) !== attendu(l));
+  const solde = ecarts.reduce((s, l) => s + Number(comptes[l.variante_id]) - attendu(l), 0);
   const suivant = (e: KeyboardEvent<HTMLInputElement>, i: number) => {
     if (e.key !== "Enter") return;
     const prochain = document.getElementById(`${id}-${i + 1}`) as HTMLInputElement | null;
@@ -58,15 +66,18 @@ export function SaisieInventaire({ action, lignes, codes = {} }: {
       <ol className="ss-liste">
         {lignes.map((l, i) => {
           const v = comptes[l.variante_id] ?? "";
-          const ecart = /^\d+$/.test(v) ? Number(v) - l.stock : null;
+          const ecart = /^\d+$/.test(v) ? Number(v) - attendu(l) : null;
           return (
             <li key={l.variante_id} className="ss-ligne inv-ligne">
               <span className="ss-vignette" aria-hidden="true">{l.vignette}</span>
               <span className="ss-produit">
-                <a href={l.lien} target="_blank" rel="noopener">{l.nom}{l.libelle ? ` · ${l.libelle}` : ""}</a>
-                <span className="discret">{l.sku ?? ""}</span>
+                <a href={l.lien} target="_blank" rel="noopener"><span className="ss-nom">{l.nom}</span>{l.libelle ? <b className="ss-decl">{l.libelle}</b> : null}</a>
+                <span className="discret">{[l.sku, l.hors_vente ? "hors vente" : null].filter(Boolean).join(" · ")}</span>
               </span>
-              <span className="inv-attendu tabular-nums"><span className="discret">en base</span> <b>{l.stock}</b></span>
+              <span className="inv-attendu tabular-nums">
+                <span className="discret">sur l&apos;étagère</span> <b>{attendu(l)}</b>
+                {l.reserve ? <span className="discret inv-reserve">dont {l.reserve} promise{l.reserve > 1 ? "s" : ""}</span> : null}
+              </span>
               <span className="inv-compte">
                 <input id={`${id}-${i}`} name={`v_${l.variante_id}`} inputMode="numeric" pattern="[0-9]*" autoComplete="off"
                        aria-label={`Compté : ${l.nom}${l.libelle ? ` ${l.libelle}` : ""}`} placeholder="compté" value={v}

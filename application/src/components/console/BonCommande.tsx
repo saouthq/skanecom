@@ -69,7 +69,7 @@ export function BonCommande({ boutique, lignes, arrivage }: {
                      onChange={() => setGardees((g) => { const n = new Set(g); if (n.has(l.variante_id)) n.delete(l.variante_id); else n.add(l.variante_id); return n; })} />
               <span className="ss-vignette" aria-hidden="true">{l.vignette}</span>
               <span className="ss-produit">
-                <a href={l.lien}>{nomDe(l)}</a>
+                <a href={l.lien}><span className="ss-nom">{l.nom}</span>{l.libelle ? <b className="ss-decl">{l.libelle}</b> : null}</a>
                 <span className="discret">{[l.sku, l.rayon].filter(Boolean).join(" · ")}</span>
               </span>
               <span className="bcf-rythme">
@@ -79,8 +79,16 @@ export function BonCommande({ boutique, lignes, arrivage }: {
                 <span className="discret tabular-nums">
                   {l.vendus} vendu{l.vendus > 1 ? "s" : ""} en 60 j{l.couverture_jours !== null && l.stock > 0 ? ` · ≈ ${l.couverture_jours} j` : ""}
                   {l.attendent ? ` · ${l.attendent} client${l.attendent > 1 ? "s" : ""} attend${l.attendent > 1 ? "ent" : ""}` : ""}
+                  {l.attendu ? ` · ${l.attendu} déjà commandée${l.attendu > 1 ? "s" : ""}` : ""}
                   {l.sans_vente ? " · à vous de voir" : ""}
                 </span>
+                {l.raison ? (
+                  <span className="discret bcf-raison">
+                    {l.raison === "ventes" ? "proposé : 45 jours de ventes"
+                      : l.raison === "attente" ? "proposé : servir ceux qui attendent"
+                        : `proposé : repasser au-dessus du seuil (${l.seuil})`}
+                  </span>
+                ) : null}
               </span>
               <label className="bcf-qte">
                 <span className="sr-only">Quantité à commander : {nomDe(l)}</span>

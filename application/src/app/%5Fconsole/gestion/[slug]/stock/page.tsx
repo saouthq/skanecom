@@ -39,6 +39,12 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
   const { data: pm } = await sb.rpc("gestion_promotions_etat", { p_boutique_id: boutique.boutique_id });
   const promotions = Boolean((pm as { actif?: boolean } | null)?.actif);
   const c = t.chiffres;
+  const reserve = c.reserve ?? 0;
+  const rupturesACommander = c.ruptures_a_commander ?? Math.min(c.ruptures, c.a_commander);
+  const bientot = Math.max(0, c.a_commander - rupturesACommander);
+  const enCommande = c.en_commande ?? 0;
+  const horsVente = t.hors_vente ?? [];
+  const pl = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`;
   const catalogue = `/gestion/${slug}/produits`;
 
   return (
@@ -60,23 +66,29 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
           <article className="carte tb-chiffre tb-chiffre-fort">
             <p className="tb-libelle">En stock</p>
             <p className="tb-valeur tabular-nums">{c.pieces.toLocaleString("fr-FR")} <span>pièces</span></p>
-            <p className="tb-detail">{formateMontant(c.valeur_millimes)} TND au prix de vente · {c.references} références</p>
+            <p className="tb-detail">à vendre · {formateMontant(c.valeur_millimes)} TND au prix de vente · {c.references} références</p>
+            {reserve > 0 ? <p className="tb-detail">+ {pl(reserve, "pièce promise", "pièces promises")} à des commandes pas encore parties : encore sur l&apos;étagère</p> : null}
             {achats.lisible ? <p className="tb-detail"><Link href={`/gestion/${slug}/marges`}>Sa valeur au prix d&apos;achat, les marges</Link></p> : null}
           </article>
           <Link className="carte tb-chiffre st-chiffre-lien" href="#a-commander" data-alerte={c.a_commander ? "" : undefined}>
             <p className="tb-libelle">À commander</p>
             <p className="tb-valeur tabular-nums">{c.a_commander}</p>
-            <p className="tb-detail">{c.a_commander ? "ruptures et ce qui ne tiendra pas trois semaines" : "rien d'urgent"}</p>
+            <p className="tb-detail">
+              {c.a_commander
+                ? [rupturesACommander ? pl(rupturesACommander, "rupture", "ruptures") : null, bientot ? `${bientot} qui ne tiendr${bientot > 1 ? "ont" : "a"} pas trois semaines` : null].filter(Boolean).join(" + ")
+                : "rien d'urgent"}
+            </p>
+            {enCommande ? <p className="tb-detail">{pl(enCommande, "autre déjà commandée", "autres déjà commandées")} (arrivage annoncé)</p> : null}
           </Link>
           <Link className="carte tb-chiffre st-chiffre-lien" href="#a-commander" data-alerte={c.ruptures ? "" : undefined}>
             <p className="tb-libelle">En rupture</p>
             <p className="tb-valeur tabular-nums">{c.ruptures}</p>
-            <p className="tb-detail">{c.ruptures ? "dans « À commander » · " : ""}{c.bas} autre{c.bas > 1 ? "s" : ""} sous le seuil d&apos;alerte</p>
+            <p className="tb-detail">{c.ruptures ? `${c.ruptures > 1 ? "références" : "référence"} sans une pièce à vendre` : "tout est disponible"}</p>
           </Link>
           <Link className="carte tb-chiffre st-chiffre-lien" href="#dormants">
             <p className="tb-libelle">Ce qui dort</p>
-            <p className="tb-valeur tabular-nums">{c.dormants}</p>
-            <p className="tb-detail">rien de vendu depuis 60 jours</p>
+            <p className="tb-valeur tabular-nums">{c.trop_tot ? "—" : c.dormants}</p>
+            <p className="tb-detail">{c.trop_tot ? "trop tôt pour le dire : aucun article n'a encore 60 jours de stock" : "en stock depuis 60 jours, sans une vente"}</p>
           </Link>
         </section>
 
@@ -84,7 +96,12 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
           <div className="carte-tete">
             <div>
               <h2 id="t-a-commander" className="carte-titre-icone"><Icone nom="tendance" /> À commander</h2>
-              <p>Les ruptures, et ce qui ne tiendra pas trois semaines au rythme des ventes ou passe sous son seuil d&apos;alerte. La quantité proposée couvre 45 jours ; ajustez-la, puis envoyez le bon au fournisseur. Une rupture qui ne se vend pas part décochée : à vous de voir.</p>
+              <p>
+                Les ruptures, et ce qui ne tiendra pas trois semaines au rythme des ventes. Chaque quantité proposée dit sa raison : 45 jours de ventes,
+                repasser au-dessus du seuil d&apos;alerte, ou servir les clients qui attendent. Ce qui est déjà commandé (un arrivage annoncé) est déduit.
+                Ajustez, puis envoyez le bon au fournisseur. Une rupture qui ne se vend pas part décochée : à vous de voir.
+                {c.bas > bientot ? ` ${pl(c.bas - bientot, "autre référence est", "autres références sont")} sous ${c.bas - bientot > 1 ? "leur" : "son"} seuil d'alerte sans vente récente : pas proposée${c.bas - bientot > 1 ? "s" : ""}.` : ""}
+              </p>
             </div>
           </div>
           {t.a_commander.length === 0 ? (
@@ -140,20 +157,20 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
           <div className="carte-tete">
             <div>
               <h2 id="t-dormants" className="carte-titre-icone"><Icone nom="horloge" /> Ce qui dort</h2>
-              <p>En stock, rien de vendu depuis 60 jours : le plus d&apos;argent immobilisé d&apos;abord. Une promotion, une mise en avant, ou ne plus en recommander.</p>
+              <p>En stock depuis plus de 60 jours, sans une vente depuis : le plus d&apos;argent immobilisé d&apos;abord. Une promotion, une mise en avant, ou ne plus en recommander.</p>
             </div>
             {/* Sans le module Promotions, le lien menait à « module fermé ». */}
             {promotions ? <Link className="btn btn-second btn-petit" href={`/gestion/${slug}/promotions`}>Faire une promotion</Link> : null}
           </div>
           {t.dormants.length === 0 ? (
-            <p className="discret">Tout se vend : rien ne dort depuis 60 jours.</p>
+            <p className="discret">{c.trop_tot ? "Trop tôt pour le dire : aucun article n'a encore 60 jours de stock. Revenez dans quelques semaines." : "Tout se vend : rien ne dort depuis 60 jours."}</p>
           ) : (
             <ul className="st-liste" role="list">
               {t.dormants.map((d) => (
                 <li key={d.variante_id} className="st-ligne">
                   <span className="ss-vignette" aria-hidden="true">{d.photo ? <Image src={urlFichier(d.photo)} alt="" width={44} height={44} /> : null}</span>
                   <span className="ss-produit">
-                    <Link href={`${catalogue}/${d.produit_id}`}>{d.nom}{d.libelle ? ` · ${d.libelle}` : ""}</Link>
+                    <Link href={`${catalogue}/${d.produit_id}`}><span className="ss-nom">{d.nom}</span>{d.libelle ? <b className="ss-decl">{d.libelle}</b> : null}</Link>
                     <span className="discret">{[d.sku, d.rayon].filter(Boolean).join(" · ")}</span>
                   </span>
                   <span className="st-dort">
@@ -166,6 +183,33 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
             </ul>
           )}
         </section>
+
+        {horsVente.length ? (
+          <section className="carte" id="hors-vente" aria-labelledby="t-hors-vente">
+            <div className="carte-tete">
+              <div>
+                <h2 id="t-hors-vente" className="carte-titre-icone"><Icone nom="colis" /> Du stock que la vitrine ne propose pas</h2>
+                <p>
+                  {pl(c.hors_vente_pieces ?? horsVente.reduce((n, h) => n + h.stock, 0), "pièce", "pièces")} sur {pl(c.hors_vente_references ?? horsVente.length, "référence", "références")} :
+                  une déclinaison mise hors vente, ou un produit retiré de la vitrine. Elles ne comptent pas dans les chiffres du haut.
+                </p>
+              </div>
+            </div>
+            <ul className="st-liste" role="list">
+              {horsVente.map((h) => (
+                <li key={h.variante_id} className="st-ligne">
+                  <span className="ss-vignette" aria-hidden="true">{h.photo ? <Image src={urlFichier(h.photo)} alt="" width={44} height={44} /> : null}</span>
+                  <span className="ss-produit">
+                    <Link href={`${catalogue}/${h.produit_id}`}><span className="ss-nom">{h.nom}</span>{h.libelle ? <b className="ss-decl">{h.libelle}</b> : null}</Link>
+                    <span className="discret">{[h.sku, h.raison === "produit" ? "produit hors vitrine" : "déclinaison hors vente"].filter(Boolean).join(" · ")}</span>
+                  </span>
+                  <span className="st-dort"><b className="tabular-nums">{h.stock} en stock</b></span>
+                  <span className="st-valeur tabular-nums">{formateMontant(h.valeur_millimes)} <span className="discret">TND</span></span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
       </div>
     </>
   );

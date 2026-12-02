@@ -34,12 +34,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const sb = await clientSession();
   const { data, error } = await sb.rpc("gestion_inventaire", { p_boutique_id: boutique.boutique_id, p_comptes: comptes, p_note: String(f.get("note") ?? "") || null });
   if (error) return retour(messageCatalogue(error.hint, error.message));
-  const r = data as { ecarts: number; confirmes: number; pieces: number };
+  const r = data as { ecarts: number; confirmes: number; pieces: number; manquent?: { sku: string | null; manque: number }[] };
+  // Moins sur l'étagère que de pièces promises : une commande en cours ne partira pas entière.
+  const manquent = (r.manquent ?? []).length
+    ? ` Attention : il manque ${(r.manquent ?? []).map((m) => `${m.manque} pièce${m.manque > 1 ? "s" : ""} promise${m.manque > 1 ? "s" : ""} de ${m.sku ?? "une référence"}`).join(", ")} — vérifiez les commandes en cours.`
+    : "";
   const pieces = r.pieces ? ` (${r.pieces > 0 ? "+" : "−"}${Math.abs(r.pieces)} pièce${Math.abs(r.pieces) > 1 ? "s" : ""})` : "";
   return retour(
-    r.ecarts
+    (r.ecarts
       ? `Inventaire enregistré : ${r.ecarts} écart${r.ecarts > 1 ? "s" : ""} corrigé${r.ecarts > 1 ? "s" : ""}${pieces}, ${r.confirmes} confirmé${r.confirmes > 1 ? "s" : ""}. Les corrections sont au journal du stock.`
-      : `Inventaire enregistré : les ${r.confirmes} comptés sont justes, rien à corriger.`,
+      : `Inventaire enregistré : les ${r.confirmes} comptés sont justes, rien à corriger.`) + manquent,
     true,
   );
 }
