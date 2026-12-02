@@ -41,7 +41,10 @@ déploiement en deux temps).
    backoffice. Dans « Mon compte » → « Sur votre téléphone », il l'installe sur son écran d'accueil. Le bandeau « en préparation » mène à **Réglages**, qui
    liste ce qui manque avant d'ouvrir : informations légales, un numéro (WhatsApp ou
    téléphone), la livraison.
-6. **Console → Ouvrir la boutique.** La vitrine est servie aussitôt.
+6. **Console → Ouvrir la boutique.** Deux choix : **pour l'équipe seulement** (ses visiteurs voient
+   une page « Ouverture prochaine » avec ses contacts ; son équipe voit la vitrine dans Apparence →
+   Aperçu et finit de la régler), puis **Ouvrir au public**, en haut de sa fiche, le jour venu — ou
+   au public d'emblée. La vitrine est servie aussitôt.
    **Puis relancer le workflow « Production »** : l'annuaire des domaines, qui garde la vitrine
    joignable pendant une panne de la base, est figé à chaque mise en ligne — une boutique créée
    après la dernière n'y est pas encore (elle marche, mais par la base seulement).

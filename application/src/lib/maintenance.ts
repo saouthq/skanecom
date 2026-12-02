@@ -80,8 +80,13 @@ export type MarqueAttente = {
 /** La page d'attente : aux couleurs de la boutique (son fond, son encre, son accent, son logo), ses moyens
  *  de contact pour qui a une question ou une commande en cours, et une page qui se recharge d'elle-même
  *  dès le retour. Sans marque connue (toute la plateforme, base muette) : sobre, claire ou sombre. */
+/** Le mot que la console pose quand elle ouvre une boutique « pour l'équipe seulement » : une
+ *  boutique qui n'a jamais ouvert ne « revient » pas — la page d'attente parle alors d'ouverture. */
+export const MOT_OUVERTURE = "Ouverture prochaine : la boutique se prépare.";
+
 export function pageMaintenance(nom: string | null, message: string | null, marque?: MarqueAttente | null, genre: "entretien" | "panne" = "entretien"): Response {
   const panne = genre === "panne";
+  const ouverture = !panne && (message ?? "").trim() === MOT_OUVERTURE;
   const titre = nom ? echappe(nom) : "La boutique";
   const m = marque ?? {};
   const fond = m.fond && HEX.test(m.fond) ? m.fond : null;
@@ -111,7 +116,7 @@ export function pageMaintenance(nom: string | null, message: string | null, marq
     ? `:root{color-scheme:light;--fond:${fond};--encre:${encre};--accent:${accent};--sur-accent:${surAccent};--accent-texte:${accentTexte}}`
     : `:root{color-scheme:light dark;--fond:#f6f5f2;--encre:#16181c;--accent:#16181c;--sur-accent:#ffffff;--accent-texte:#16181c}
 @media (prefers-color-scheme:dark){:root{--fond:#111315;--encre:#f1efe9;--accent:#f1efe9;--sur-accent:#111315;--accent-texte:#f1efe9}}`;
-  const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="${fond ?? "#f6f5f2"}"><title>${panne ? `${titre} — un contretemps` : `${titre} — de retour très vite`}</title><style>
+  const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="${fond ?? "#f6f5f2"}"><title>${panne ? `${titre} — un contretemps` : ouverture ? `${titre} — ouverture prochaine` : `${titre} — de retour très vite`}</title><style>
 ${couleurs}
 *{box-sizing:border-box}html,body{min-height:100%}
 body{margin:0;display:grid;grid-template-rows:auto 1fr auto;min-height:100vh;min-height:100dvh;background:var(--fond);color:var(--encre);font:16px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
@@ -147,17 +152,19 @@ footer{padding-block:0 2rem;text-align:center;font-size:.8125rem;color:color-mix
 </style></head><body>
 <header>${logo}</header>
 <main>
-<span class="etat"><i></i>${panne ? "Un contretemps" : "Pause entretien"}</span>
-<h1>${panne ? "Cette page n'a pas pu s'afficher." : `${titre} revient très vite.`}</h1>
+<span class="etat"><i></i>${panne ? "Un contretemps" : ouverture ? "Ouverture prochaine" : "Pause entretien"}</span>
+<h1>${panne ? "Cette page n'a pas pu s'afficher." : ouverture ? `${titre} ouvre bientôt.` : `${titre} revient très vite.`}</h1>
 <p class="chapo">${panne
     ? "Un souci technique de notre côté, déjà signalé. Votre panier est gardé : la page réessaie d'elle-même dans un instant."
-    : "Nous améliorons la boutique. Votre panier est gardé : cette page se rechargera d'elle-même dès le retour."}</p>
+    : ouverture
+      ? "La boutique en ligne se prépare : les derniers rayons se rangent. Cette page s'ouvrira d'elle-même le jour venu."
+      : "Nous améliorons la boutique. Votre panier est gardé : cette page se rechargera d'elle-même dès le retour."}</p>
 ${panne ? `<p class="actions reessai"><a class="btn plein" href="" onclick="location.reload();return false">Réessayer maintenant</a><a class="btn contour" href="/">Revenir à l'accueil</a></p>` : ""}
-${message ? `<p class="mot"><b>Le mot de la boutique</b>${echappe(message)}</p>` : ""}
-<div class="barre" role="progressbar" aria-label="Retour en cours"><span></span></div>
-${contacts ? `<div class="contact"><p>Une question, une commande en cours ? On vous répond.</p><div class="actions">${contacts}</div></div>` : ""}
+${message && !ouverture ? `<p class="mot"><b>Le mot de la boutique</b>${echappe(message)}</p>` : ""}
+<div class="barre" role="progressbar" aria-label="${ouverture ? "Ouverture en préparation" : "Retour en cours"}"><span></span></div>
+${contacts ? `<div class="contact"><p>${ouverture ? "Une question, une commande dès maintenant ? On vous répond." : "Une question, une commande en cours ? On vous répond."}</p><div class="actions">${contacts}</div></div>` : ""}
 </main>
-<footer>${panne ? "Désolés pour l'attente." : "Merci de votre patience."}</footer>
+<footer>${panne ? "Désolés pour l'attente." : ouverture ? "À très bientôt." : "Merci de votre patience."}</footer>
 <script>setInterval(function(){fetch(location.href,{method:"HEAD",cache:"no-store"}).then(function(r){if(${panne ? "r.status<500" : "r.status!==503"})location.reload()}).catch(function(){})},${panne ? 20000 : 45000})</script>
 </body></html>`;
   return new Response(html, {

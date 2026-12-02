@@ -64,6 +64,9 @@ env:
   NEXT_PUBLIC_CONSOLE_HOTE: console.skanecom.com
   NEXT_PUBLIC_GESTION_HOTE: app.skanecom.com
   NEXT_PUBLIC_FICHIERS_URL: https://fichiers.skanecom.com
+  # L'adresse gratuite de chaque boutique : <identifiant>.skanecom.com, servie d'office (plus bas :
+  # « Les adresses gratuites »). Son propre domaine s'ajoute ensuite depuis sa fiche.
+  NEXT_PUBLIC_DOMAINE_BOUTIQUES: skanecom.com
   # Aucun fournisseur de SMS n'est branché (la connexion par téléphone est coupée plus bas) : tous les
   # codes des acheteurs partent par e-mail (application/src/lib/connexion.ts). À retirer avec le SMS.
   NEXT_PUBLIC_CODES_SMS: "non"
@@ -250,6 +253,34 @@ jobs:
           brancher "$NEXT_PUBLIC_GESTION_HOTE"
           for d in $DOMAINES; do brancher "$d"; done
 
+      # <identifiant>.skanecom.com pour toute boutique, sans rien acheter ni brancher : un enregistrement
+      # DNS générique (*, sans serveur derrière : la route le prend avant) et une route générique vers
+      # l'application. Une route SANS Worker sur fichiers.skanecom.com : les photos restent servies par
+      # leur bucket, pas par l'application. Le jeton doit pouvoir écrire le DNS et les routes de la zone.
+      - name: Les adresses gratuites des boutiques (*.skanecom.com)
+        run: |
+          zone=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/zones?name=$DOMAINE&status=active" | jq -r '.result[0].id // empty')
+          if [ -z "$zone" ]; then echo "::error::La zone $DOMAINE n'est pas active chez Cloudflare : pas d'adresse gratuite pour les boutiques."; exit 1; fi
+          api() { curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "content-type: application/json" "$@"; }
+          if [ "$(api "https://api.cloudflare.com/client/v4/zones/$zone/dns_records?name=*.$DOMAINE" | jq '.result | length')" = "0" ]; then
+            jq -n '{type: "AAAA", name: "*", content: "100::", proxied: true, comment: "Adresses gratuites des boutiques (route Workers)"}' > /tmp/dns.json
+            api -X POST "https://api.cloudflare.com/client/v4/zones/$zone/dns_records" --data-binary @/tmp/dns.json | jq -e '.success' > /dev/null \
+              || { echo "::error::L'enregistrement DNS « * » n'a pas pu être créé (le jeton peut-il écrire le DNS de $DOMAINE ?)."; exit 1; }
+            echo "DNS : *.$DOMAINE créé." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          api "https://api.cloudflare.com/client/v4/zones/$zone/workers/routes" > /tmp/routes.json
+          route() {  # $1 : le motif ; $2 : le Worker (vide : aucun, la route exclut)
+            local id corps
+            id=$(jq -r --arg p "$1" '.result[] | select(.pattern == $p) | .id' /tmp/routes.json | head -1)
+            corps=$(jq -n --arg p "$1" --arg s "$2" 'if $s == "" then {pattern: $p} else {pattern: $p, script: $s} end')
+            if [ -n "$id" ]; then api -X PUT "https://api.cloudflare.com/client/v4/zones/$zone/workers/routes/$id" --data-binary "$corps" > /tmp/route.json
+            else api -X POST "https://api.cloudflare.com/client/v4/zones/$zone/workers/routes" --data-binary "$corps" > /tmp/route.json; fi
+            jq -e '.success' /tmp/route.json > /dev/null || { echo "::error::Route $1 : $(jq -r '.errors[0].message // "?"' /tmp/route.json)"; return 1; }
+            echo "Route $1 → ${2:-aucun Worker}" | tee -a "$GITHUB_STEP_SUMMARY"
+          }
+          route "*.$DOMAINE/*" "$SKANECOM_WORKER"
+          route "$(echo "$NEXT_PUBLIC_FICHIERS_URL" | sed -E 's|^https?://||; s|/.*$||')/*" ""
+
       - name: L'authentification (crochet des e-mails, codes courts, mots de passe divulgués refusés)
         env:
           REINVITER: ${{ inputs.reinviter }}
@@ -260,7 +291,7 @@ jobs:
               -H "authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "content-type: application/json" --data-binary @"$1")
             [ "$code" = "200" ] || { echo "::error::Réglages de l'authentification : HTTP $code $(jq -r '.message // .msg // "?"' /tmp/auth.json 2>/dev/null)"; return 1; }
           }
-          URLS="https://$NEXT_PUBLIC_CONSOLE_HOTE/**,https://$NEXT_PUBLIC_GESTION_HOTE/**"
+          URLS="https://$NEXT_PUBLIC_CONSOLE_HOTE/**,https://$NEXT_PUBLIC_GESTION_HOTE/**,https://*.$DOMAINE/**"
           # Les domaines des boutiques : ceux de la base (toutes les boutiques déjà créées), plus ceux
           # saisis au lancement. Une boutique oubliée dans le champ ne perd pas ses liens de connexion.
           jq -n '{query: "select coalesce(string_agg(hote, $$ $$ order by hote), $$$$) as hotes from plateforme.domaines"}' > /tmp/q.json
@@ -327,6 +358,11 @@ jobs:
             code=$(curl -s -o /dev/null -w '%{http_code}' "https://$hote/connexion")
             [ "$code" = "200" ] || { echo "::error::$hote ne répond pas ($code)."; exit 1; }
           done
+          # Les adresses gratuites : un nom que personne n'a pris arrive bien à l'application, qui répond
+          # « Adresse inconnue » (404) — et les photos restent servies par leur bucket, pas par elle.
+          corps=$(curl -s -m 20 "https://verification-adresse-libre.$DOMAINE/" || true)
+          echo "$corps" | grep -q "Adresse inconnue" || { echo "::error::Les adresses gratuites (*.$DOMAINE) n'arrivent pas à l'application."; exit 1; }
+          if curl -s -m 20 "$NEXT_PUBLIC_FICHIERS_URL/" | grep -q "Adresse inconnue"; then echo "::error::Les photos ($NEXT_PUBLIC_FICHIERS_URL) sont servies par l'application au lieu de leur bucket."; exit 1; fi
           # Les deux portes : aucune page de la console à l'adresse des boutiques.
           code=$(curl -s -o /dev/null -w '%{http_code}' "https://$NEXT_PUBLIC_GESTION_HOTE/etat")
           [ "$code" = "404" ] || { echo "::error::La console répond à l'adresse des boutiques (/etat : $code)."; exit 1; }

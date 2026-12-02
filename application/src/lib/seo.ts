@@ -31,8 +31,10 @@ export function racineDe(cadre: Cadre): string | null {
 
 /** La boutique se référence-t-elle ? Jamais dans l'aperçu d'un brouillon, jamais une boutique de
  *  démonstration (un catalogue montré à un prospect n'est pas le sien), jamais sur une adresse
- *  workers.dev (l'aperçu en ligne, un Worker sans son domaine). */
+ *  workers.dev (l'aperçu en ligne, un Worker sans son domaine), et jamais sur un environnement
+ *  d'essai tout entier (NEXT_PUBLIC_SANS_INDEX=1 : l'aperçu en ligne, même sous un vrai domaine). */
 export function indexable(cadre: Cadre): boolean {
+  if (process.env.NEXT_PUBLIC_SANS_INDEX === "1") return false;
   if (cadre.apercu || cadre.demonstration) return false;
   return !/\.workers\.dev$/.test(cadre.boutique.hote_principal ?? "");
 }

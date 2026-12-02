@@ -34,6 +34,8 @@ const BOUTIQUES = [
   { nom: "Dar Alia (démonstration, bento)", hote: "maison.localhost", indexable: false, vend: true },
   { nom: "Atelier Ocre (démonstration, site vitrine)", hote: "studio.localhost", indexable: false, vend: false },
   { nom: "DEWALT Tunisie (démonstration, technique)", hote: "dewalt.localhost", indexable: false, vend: true },
+  { nom: "Phone House Tunis (démonstration, téléphonie)", hote: "phone.localhost", indexable: false, vend: true },
+  { nom: "Escale Bagages (démonstration, valises)", hote: "valises.localhost", indexable: false, vend: true },
 ];
 const PAR_GENRE = Number(process.env.SEO_PAR_GENRE ?? 6);
 

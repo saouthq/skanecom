@@ -20,7 +20,9 @@ with adresses (hote, slug) as (
     ('skanecom-apercu-beaute.__SOUS__.workers.dev', 'yasmine-beaute'),
     ('skanecom-apercu-maison.__SOUS__.workers.dev', 'dar-alia'),
     ('skanecom-apercu-studio.__SOUS__.workers.dev', 'atelier-ocre'),
-    ('skanecom-apercu-dewalt.__SOUS__.workers.dev', 'dewalt-tunisie')
+    ('skanecom-apercu-dewalt.__SOUS__.workers.dev', 'dewalt-tunisie'),
+    ('skanecom-apercu-phone.__SOUS__.workers.dev', 'phone-house-tunis'),
+    ('skanecom-apercu-valises.__SOUS__.workers.dev', 'escale-bagages')
 )
 update plateforme.domaines d
    set principal = false
@@ -36,7 +38,9 @@ with adresses (hote, slug) as (
     ('skanecom-apercu-beaute.__SOUS__.workers.dev', 'yasmine-beaute'),
     ('skanecom-apercu-maison.__SOUS__.workers.dev', 'dar-alia'),
     ('skanecom-apercu-studio.__SOUS__.workers.dev', 'atelier-ocre'),
-    ('skanecom-apercu-dewalt.__SOUS__.workers.dev', 'dewalt-tunisie')
+    ('skanecom-apercu-dewalt.__SOUS__.workers.dev', 'dewalt-tunisie'),
+    ('skanecom-apercu-phone.__SOUS__.workers.dev', 'phone-house-tunis'),
+    ('skanecom-apercu-valises.__SOUS__.workers.dev', 'escale-bagages')
 )
 insert into plateforme.domaines (hote, boutique_id, type, principal, statut_certificat)
 select a.hote, b.id, 'personnalise', true, 'actif'
@@ -47,10 +51,11 @@ on conflict (hote) do update set boutique_id = excluded.boutique_id, principal =
 -- Les boutiques de démonstration de l'aperçu, marquées comme telles : leurs
 -- jeux de démo ont été installés avant que le drapeau existe (migration
 -- boutiques_demonstration), et la console les rangeait parmi les clientes.
--- Maymar est une vraie boutique : elle n'en fait pas partie.
+-- Maymar est une vraie boutique : elle n'en fait pas partie ici (en démonstration pour l'instant, c'est
+-- supabase/seed-maymar-chaussures.sql qui la marque).
 update plateforme.boutiques
    set demonstration = true
- where slug in ('quincaillerie-demo', 'maison-selma', 'yasmine-beaute', 'dar-alia', 'atelier-ocre', 'dewalt-tunisie')
+ where slug in ('quincaillerie-demo', 'maison-selma', 'yasmine-beaute', 'dar-alia', 'atelier-ocre', 'dewalt-tunisie', 'phone-house-tunis', 'escale-bagages')
    and not demonstration;
 
 -- La démo DEWALT montre aussi la connexion par mot de passe (réglage

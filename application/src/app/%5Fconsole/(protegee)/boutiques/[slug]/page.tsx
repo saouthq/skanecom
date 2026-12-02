@@ -281,7 +281,7 @@ export default async function FicheBoutique({ params, searchParams }: {
               <input type="hidden" name="boutique_id" value={b.id} />
               <div className="champ bt-domaine-champ">
                 <label htmlFor="hote" className="sr-only">Ajouter un domaine</label>
-                <input id="hote" name="hote" required placeholder="www.maboutique.tn" />
+                <input id="hote" name="hote" required placeholder="www.maboutique.tn" aria-label="Le domaine à ajouter" />
               </div>
               <label className="opt"><input type="checkbox" name="principal" value="1" /> Principal</label>
               <button type="submit" className="btn btn-second"><Icone nom="plus" /> Ajouter un domaine</button>

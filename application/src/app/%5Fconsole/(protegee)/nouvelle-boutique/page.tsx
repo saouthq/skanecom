@@ -12,7 +12,7 @@ import { LIBELLES_THEME } from "@/lib/console/libelles";
 import { STRUCTURES_CONSOLE } from "@/lib/console/structures";
 import { SANS_FORMULE, type DonneesFormules } from "@/lib/console/formules";
 import { formateMontant } from "@/lib/prix";
-import { configDomaines } from "@/lib/console/domaines-cloudflare";
+import { gabaritProvisoire, configDomaines } from "@/lib/console/domaines-cloudflare";
 
 export const metadata: Metadata = { title: "Nouvelle boutique" };
 
@@ -47,7 +47,10 @@ export default async function NouvelleBoutique({ searchParams }: {
   const modules = donneesFormules.droits.filter((d) => d.genre === "module" && d.disponible);
   const dom = configDomaines();
   const achatPossible = role === "super_admin" && dom.registrar.mode !== "aucun";
-  const mode = ["sien", "provisoire", "acheter"].includes(v.domaine_mode ?? "") ? v.domaine_mode! : "sien";
+  // D'office, l'adresse gratuite de la plateforme : on crée la boutique tout de suite, son domaine
+  // s'ajoute quand il existe (sa fiche → Domaines) et devient alors le principal.
+  const gabarit = gabaritProvisoire();
+  const mode = ["sien", "provisoire", "acheter"].includes(v.domaine_mode ?? "") && (v.domaine_mode !== "provisoire" || gabarit) ? v.domaine_mode! : gabarit ? "provisoire" : "sien";
   return (
     <div className="max-w-[48rem]">
       <EnTetePage
@@ -98,6 +101,14 @@ export default async function NouvelleBoutique({ searchParams }: {
                 pattern="[0-9+ .\(\)\-]{8,20}" title="Huit chiffres au moins, par exemple 20 123 456" autoComplete="off" placeholder="20 123 456" />
             </div>
           </div>
+          {/* Dit dès la première étape : une démonstration ne se prépare pas comme une cliente. */}
+          <label className="choix-carte">
+            <input type="checkbox" name="demonstration" value="1" defaultChecked={v.demonstration === "1"} />
+            <span>
+              <b>C&apos;est une boutique de démonstration</b>
+              <span className="aide">Pour la montrer à un prospect, pas un client : jamais facturée, jamais référencée dans Google, ses commandes hors de la synthèse de la console. Cela se change ensuite sur sa page.</span>
+            </span>
+          </label>
           <div className="nb-nav"><span /><button type="button" data-suivant className="btn btn-primaire">Continuer <Icone nom="droite" taille={14} /></button></div>
         </fieldset>
 
@@ -105,6 +116,16 @@ export default async function NouvelleBoutique({ searchParams }: {
           <legend className="nb-etape-titre" tabIndex={-1}>2. Le domaine</legend>
           <fieldset className="choix nb-domaines">
             <legend className="sr-only">D&apos;où vient son adresse</legend>
+            {gabarit ? (
+              <label className="choix-carte">
+                <input type="radio" name="domaine_mode" value="provisoire" defaultChecked={mode === "provisoire"} />
+                <span>
+                  <b>Une adresse gratuite, tout de suite</b> <span className="ui-etat ui-etat-vert">Conseillé pour commencer</span>
+                  <b className="nb-adresse" data-adresse-provisoire data-gabarit={gabarit}>{gabarit.replace("*", v.slug || "l'identifiant")}</b>
+                  <span className="aide">Rien à acheter, rien à brancher. Son propre domaine s&apos;ajoutera plus tard, depuis sa fiche.</span>
+                </span>
+              </label>
+            ) : null}
             <label className="choix-carte">
               <input type="radio" name="domaine_mode" value="sien" defaultChecked={mode === "sien"} />
               <span>
@@ -112,18 +133,6 @@ export default async function NouvelleBoutique({ searchParams }: {
                 <span className="aide">Un .tn ou un .com acheté chez un registrar. Il y posera deux enregistrements ; sa fiche les donnera, tout prêts.</span>
               </span>
             </label>
-            {dom.racine ? (
-              <label className="choix-carte">
-                <input type="radio" name="domaine_mode" value="provisoire" defaultChecked={mode === "provisoire"} />
-                <span>
-                  <b>Une adresse pour commencer</b>
-                  <span className="aide">
-                    <span data-adresse-provisoire data-racine={dom.racine}>{v.slug ? `${v.slug}.${dom.racine}` : `l'identifiant.${dom.racine}`}</span>, tout de suite,
-                    le temps d&apos;avoir le sien (il s&apos;ajoute ensuite et devient principal).
-                  </span>
-                </span>
-              </label>
-            ) : null}
             <label className="choix-carte" data-indisponible={achatPossible ? undefined : ""}>
               <input type="radio" name="domaine_mode" value="acheter" defaultChecked={mode === "acheter" && achatPossible} disabled={!achatPossible} />
               <span>
@@ -261,13 +270,6 @@ export default async function NouvelleBoutique({ searchParams }: {
           ) : null}
           {/* « Hors formule », en direct : selon la formule cochée (sur mesure ouvre tout). */}
           <style>{formules.map((f) => `.nb-formulaire:has(input[name="formule"][value="${f.code}"]:checked) .nb-module:not([data-formules~="${f.code}"]):has(input:checked) .nb-hors { display: inline-flex; }`).join("\n")}</style>
-          <label className="choix-carte">
-            <input type="checkbox" name="demonstration" value="1" defaultChecked={v.demonstration === "1"} />
-            <span>
-              <b>Boutique de démonstration</b>
-              <span className="aide">Pour la montrer aux prospects, pas un client : ses commandes ne compteront pas dans la synthèse de la console. Cela se change ensuite sur sa page.</span>
-            </span>
-          </label>
           {/* Le récapitulatif, rempli par l'assistant avant de créer. */}
           <div className="nb-recap">
             <p className="nb-recap-titre">Avant de créer</p>

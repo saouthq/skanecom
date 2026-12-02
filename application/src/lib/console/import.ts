@@ -182,6 +182,9 @@ export function lisLignes(tableau: Lignes, attributs: AttributImport[] = []): Le
   if (erreurs.length > 0) return { lignes: [], axes, caracteristiques, erreurs };
 
   const lignes: LigneImport[] = [];
+  // Ce que chaque ligne dit, tel quel, sous une colonne de caractéristique (voir plus bas : une
+  // caractéristique qui change d'une ligne à l'autre d'un produit est une déclinaison).
+  const telQuel = new Map<LigneImport, Record<string, string>>();
   for (let r = iEntete + 1; r < tableau.length; r++) {
     const cellules = tableau[r];
     if (!cellules.some((c) => (c ?? "").trim() !== "")) continue;
@@ -199,6 +202,7 @@ export function lisLignes(tableau: Lignes, attributs: AttributImport[] = []): Le
       if ("axe" in col) { if (v) l.options[col.axe.cle] = v.slice(0, 80); return; }
       if ("attribut" in col) {
         if (!v) return;
+        telQuel.set(l, { ...(telQuel.get(l) ?? {}), [col.attribut.cle]: v });
         const valeur = valeurCaracteristique(v, col.attribut);
         if (valeur === undefined) l.erreurs.push(`« ${col.attribut.label} » : un nombre est attendu, pas « ${v} »`);
         else if (valeur) l.caracteristiques[col.attribut.cle] = valeur;
@@ -255,6 +259,49 @@ export function lisLignes(tableau: Lignes, attributs: AttributImport[] = []): Le
     if (l.prix_millimes === null && !l.erreurs.some((e) => e.startsWith("Prix illisible"))) l.erreurs.push("Prix manquant");
     l.produit_slug = slug(l.produit) || slug(l.reference);
     lignes.push(l);
+  }
+  /* Une caractéristique de la boutique vaut pour tout le produit (sa fiche technique). Mais la même
+     colonne peut être, dans ce fichier, ce qui distingue les déclinaisons d'un produit — le stockage
+     d'un téléphone (128 Go, 256 Go), la contenance d'un parfum. Quand ses valeurs changent d'une ligne
+     à l'autre d'un même produit, on la lit donc comme un axe de variante, pour tout le fichier, au
+     lieu de refuser l'import (le métier « High-tech » pose « Stockage » en caractéristique : le
+     premier catalogue de téléphones butait dessus). */
+  for (const a of [...caracteristiques]) {
+    const valeurs = new Map<string, Set<string>>();
+    for (const l of lignes) {
+      const v = telQuel.get(l)?.[a.cle];
+      if (!v) continue;
+      if (!valeurs.has(l.produit_slug)) valeurs.set(l.produit_slug, new Set());
+      // La valeur lue (« 710 W » et « 710 » disent la même puissance), à défaut ce qui est écrit.
+      const lue = l.caracteristiques[a.cle];
+      valeurs.get(l.produit_slug)!.add(lue != null && lue !== "" ? JSON.stringify(lue) : v.toLowerCase());
+    }
+    if (![...valeurs.values()].some((x) => x.size > 1)) continue;
+    const cle = cleAxe(a.label);
+    if (!cle || axes.some((x) => x.cle === cle) || axes.length >= 6) continue;
+    axes.push({ cle, label: a.label, position: axes.length });
+    caracteristiques.splice(caracteristiques.indexOf(a), 1);
+    for (const l of lignes) {
+      const v = telQuel.get(l)?.[a.cle];
+      if (v) l.options[cle] = v.slice(0, 80);
+      delete l.caracteristiques[a.cle];
+      l.erreurs = l.erreurs.filter((e) => !e.startsWith(`« ${a.label} » : un nombre est attendu`));
+    }
+  }
+  // Le même nom de sous-rayon sous deux parents — « Femme > Mocassins », « Homme > Mocassins », l'ordinaire
+  // d'une boutique de mode : le premier garde son adresse (« mocassins »), les suivants y ajoutent leur
+  // parent (« mocassins-homme »). Sans cela les deux rayons n'en faisaient qu'un, et l'import refusait.
+  const parentVu = new Map<string, string>();
+  for (const l of lignes) {
+    l.rayon.forEach((r, i) => {
+      if (i === 0) return;
+      const parent = l.rayon[i - 1];
+      const vu = parentVu.get(r.slug);
+      if (vu === undefined) { parentVu.set(r.slug, parent.slug); return; }
+      if (vu === parent.slug) return;
+      r.slug = slug(`${r.nom} ${parent.nom}`, 60);
+      if (!parentVu.has(r.slug)) parentVu.set(r.slug, parent.slug);
+    });
   }
   if (lignes.length === 0 && erreurs.length === 0) erreurs.push("Aucune ligne de produit sous les en-têtes.");
   return { lignes, axes, caracteristiques, erreurs };

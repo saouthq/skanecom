@@ -78,6 +78,10 @@ export function imageDeDeclinaison(produit: Produit, variante: Variante): Image 
   });
 }
 
+/** L'événement que le bloc d'achat envoie quand la déclinaison choisie a sa photo (`detail.src`) :
+ *  la galerie de la fiche la met en tête (components/Galerie.tsx). */
+export const PHOTO_DE_DECLINAISON = "skanecom:photo-declinaison";
+
 /** Le chemin de la photo d'une déclinaison (la photo portée par la
  *  déclinaison elle-même d'abord), ou rien. */
 export function cheminDeDeclinaison(produit: Produit, variante: Variante): string | undefined {

@@ -1,0 +1,15 @@
+Produit;Référence;Prix;Prix barré;Stock;Rayon;Marque;Description;Couleur;Stockage
+Galaxy A55 5G;SAM-A55-128-NOIR;1499;1649;12;Smartphones;Samsung;Écran Super AMOLED 6,6 pouces, triple capteur 50 Mpx, batterie 5 000 mAh.;Noir;128 Go
+Galaxy A55 5G;SAM-A55-256-NOIR;1699;;8;Smartphones;Samsung;Écran Super AMOLED 6,6 pouces, triple capteur 50 Mpx, batterie 5 000 mAh.;Noir;256 Go
+Galaxy A55 5G;SAM-A55-128-BLEU;1499;1649;5;Smartphones;Samsung;Écran Super AMOLED 6,6 pouces, triple capteur 50 Mpx, batterie 5 000 mAh.;Bleu;128 Go
+Redmi Note 13 Pro;XIA-RN13P-256-NOIR;1199;;20;Smartphones;Xiaomi;Capteur 200 Mpx, charge rapide 67 W, écran 120 Hz.;Noir;256 Go
+Redmi Note 13 Pro;XIA-RN13P-256-VERT;1199;;0;Smartphones;Xiaomi;Capteur 200 Mpx, charge rapide 67 W, écran 120 Hz.;Vert;256 Go
+iPhone 15;APL-IP15-128-NOIR;3899;;4;Smartphones;Apple;Puce A16 Bionic, Dynamic Island, USB-C.;Noir;128 Go
+iPhone 15;APL-IP15-128-ROSE;3899;;3;Smartphones;Apple;Puce A16 Bionic, Dynamic Island, USB-C.;Rose;128 Go
+Écouteurs Buds FE;SAM-BUDSFE-BLANC;349;399;25;Audio;Samsung;Réduction de bruit active, 30 heures d'autonomie avec le boîtier.;Blanc;
+Enceinte Flip 6;JBL-FLIP6-NOIR;459;;14;Audio;JBL;Étanche IP67, 12 heures d'autonomie.;Noir;
+Enceinte Flip 6;JBL-FLIP6-ROUGE;459;;6;Audio;JBL;Étanche IP67, 12 heures d'autonomie.;Rouge;
+Chargeur rapide 25 W;SAM-CH25W;69;;60;Accessoires;Samsung;USB-C, charge ultra rapide.;;
+Coque silicone Galaxy A55;SAM-COQ-A55-NOIR;39;;40;Accessoires;Samsung;Silicone doux, intérieur microfibre.;Noir;
+Câble USB-C vers USB-C 1 m;XIA-CAB-USBC;25;;100;Accessoires;Xiaomi;Charge et données, 60 W.;;
+Verre trempé iPhone 15;GEN-VT-IP15;29;;80;Accessoires;;Dureté 9H, pose sans bulles.;;

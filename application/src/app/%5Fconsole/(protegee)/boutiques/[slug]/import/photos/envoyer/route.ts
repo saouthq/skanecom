@@ -3,6 +3,7 @@ import { boutiqueDe } from "@/lib/console/equipe-serveur";
 import { acces } from "@/lib/console/session";
 import { ipDe, memeOrigine } from "@/lib/console/http";
 import { POIDS_MAX, deposerPhoto, retirerPhoto, typeImage } from "@/lib/gestion/fichiers";
+import { AXES_SANS_ALLURE } from "@/lib/photos";
 
 /* ============================================================================
    C5 · UNE PHOTO À L'IMPORT — appelée par la page des photos (fetch), une
@@ -65,12 +66,20 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     console.error("photos à l'import : dépôt en échec", e);
     return reponse({ ok: false, message: "le dépôt a échoué, réessayez" }, 502);
   }
+  // Nommée d'après une référence qui ne change pas l'allure de la pièce (une pointure, une taille) : c'est
+  // la photo du PRODUIT, pas celle « du 38 » — elle vaut pour toutes ses déclinaisons.
+  let attitree = variante;
+  if (variante) {
+    const { data: v } = await clientService(ipDe(req)).from("variantes").select("options").eq("boutique_id", boutique.id).eq("id", variante).maybeSingle();
+    const cles = Object.keys((v?.options ?? {}) as Record<string, unknown>);
+    if (cles.length > 0 && cles.every((k) => AXES_SANS_ALLURE.test(k))) attitree = "";
+  }
   const { error } = await clientService(ipDe(req)).rpc("console_ajouter_photo", {
     p_acteur: a.user.id,
     p_boutique_id: boutique.id,
     p_lot: lot,
     p_produit_id: produit,
-    p_variante_id: variante || null,
+    p_variante_id: attitree || null,
     p_chemin: chemin,
     p_alt: String(f.get("alt") ?? "").slice(0, 200),
   });

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Icone } from "./Icone";
 import { dateJournal } from "@/lib/console/libelles";
+import { MOT_OUVERTURE } from "@/lib/maintenance";
 
 /* ============================================================================
    LE DÉPANNAGE — les gestes quand quelque chose casse, au même endroit :
@@ -125,6 +126,7 @@ export function DepannageBoutique({ b, pause, superAdmin, message }: {
   b: { id: string; slug: string }; pause: DonneesMaintenance["boutiques"][number] | null; superAdmin: boolean; message: React.ReactNode;
 }) {
   const valeur = `${b.id}:${b.slug}`;
+  const ouverture = (pause?.message ?? "").trim() === MOT_OUVERTURE;
   return (
     <section className="carte" aria-labelledby="t-depannage" id="depannage">
       <div className="carte-tete">
@@ -134,10 +136,17 @@ export function DepannageBoutique({ b, pause, superAdmin, message }: {
             {" "}<Link href={`/boutiques/${b.slug}/diagnostic`}>Son diagnostic</Link> dit d&apos;abord ce qui bloque.</p>
           <p className="aide">Ce qui a changé autour d&apos;elle — mises en ligne, réglages, pannes, erreurs : <Link href={`/etat?pour=${b.slug}&periode=7#t-chronologie`}>sa chronologie technique</Link>.</p>
         </div>
-        {pause ? <span className="ui-etat ui-etat-point ui-etat-ambre">En maintenance</span> : null}
+        {pause ? <span className="ui-etat ui-etat-point ui-etat-ambre">{ouverture ? "Pour l'équipe seulement" : "En maintenance"}</span> : null}
       </div>
       {message}
-      {pause ? (
+      {pause && ouverture ? (
+        <form action="/etat/remede" method="post" className="dp-ligne" data-pause="">
+          <input type="hidden" name="boutique" value={valeur} />
+          <input type="hidden" name="retour" value="fiche" />
+          <p><b>Ouverte pour son équipe seulement</b> <Pause {...pause} />. Ses visiteurs voient la page « Ouverture prochaine ».</p>
+          {superAdmin ? <button type="submit" name="geste" value="rouvrir" className="btn btn-primaire btn-petit">Ouvrir au public</button> : null}
+        </form>
+      ) : pause ? (
         <form action="/etat/remede" method="post" className="dp-ligne" data-pause="">
           <input type="hidden" name="boutique" value={valeur} />
           <input type="hidden" name="retour" value="fiche" />

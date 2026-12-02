@@ -2,7 +2,7 @@ import { STRUCTURES } from "@/lib/theme";
 import { clientService } from "@/lib/console/service";
 import { ecriture, messageBase, vers, versAvecErreur } from "@/lib/console/http";
 import { messageMetier } from "@/lib/console/metiers";
-import { acheterDomaine, adresseProvisoire, brancherDomaine, hotePlateforme, verifierAchat } from "@/lib/console/domaines-cloudflare";
+import { acheterDomaine, adresseProvisoire, brancherDomaine, hotePlateforme, provisoireReservee, verifierAchat } from "@/lib/console/domaines-cloudflare";
 
 const NOM_DOMAINE = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
 
@@ -31,6 +31,7 @@ export async function POST(req: Request) {
     if (valeurs.domaine_mode === "provisoire") {
       const a = adresseProvisoire(valeurs.slug);
       if (!a) return auDomaine("Aucune adresse provisoire n'est réglée sur la plateforme : donnez son domaine.");
+      if (provisoireReservee(valeurs.slug)) return auDomaine(`L'adresse ${a} est gardée par la plateforme : changez l'identifiant de la boutique (étape 1), ou donnez son domaine.`);
       hote = a;
       type = "sous_domaine";
     }

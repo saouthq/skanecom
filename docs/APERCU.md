@@ -6,13 +6,15 @@ n'importe quel ordinateur ou téléphone, mises à jour à chaque envoi de code
 
 | | Adresse |
 |---|---|
-| Maymar | `https://skanecom-apercu-maymar.<sous-domaine>.workers.dev` |
+| Maymar (en démonstration pour l'instant : chaussures de ville de sept marques — sur l'aperçu seulement, `supabase/seed-maymar-chaussures.sql`) | `https://skanecom-apercu-maymar.<sous-domaine>.workers.dev` |
 | Maison Selma | `https://skanecom-apercu-selma.<sous-domaine>.workers.dev` |
 | Quincaillerie du Sud | `https://skanecom-apercu-quincaillerie.<sous-domaine>.workers.dev` |
 | Yasmine Beauté | `https://skanecom-apercu-beaute.<sous-domaine>.workers.dev` |
 | Dar Alia | `https://skanecom-apercu-maison.<sous-domaine>.workers.dev` |
 | Atelier Ocre (site vitrine) | `https://skanecom-apercu-studio.<sous-domaine>.workers.dev` |
 | DEWALT Tunisie (démonstration pour la marque, temporaire) | `https://skanecom-apercu-dewalt.<sous-domaine>.workers.dev` |
+| Phone House Tunis (démonstration téléphonie : « voilà le site que je peux vous créer ») | `https://skanecom-apercu-phone.<sous-domaine>.workers.dev` |
+| Escale Bagages (démonstration valises, catalogue et photos DELSEY PARIS, temporaire) | `https://skanecom-apercu-valises.<sous-domaine>.workers.dev` |
 | Backoffice des boutiques (les commerçants) | `https://skanecom-apercu-gestion.<sous-domaine>.workers.dev` |
 | Console de la plateforme (l'équipe SkanEcom) | `https://skanecom-apercu-console.<sous-domaine>.workers.dev` |
 

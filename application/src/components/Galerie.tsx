@@ -1,9 +1,27 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Photo, type PhotoAffichable } from "./Photo";
 import { Visionneuse } from "./Visionneuse";
 import { t } from "@/lib/i18n";
+import { PHOTO_DE_DECLINAISON } from "@/lib/photos";
+
+/** La photo de la déclinaison choisie (le bloc d'achat l'annonce) : `surPhoto` reçoit son rang, si la
+ *  galerie la porte. */
+function useDeclinaison(photos: PhotoAffichable[], surPhoto: (rang: number) => void) {
+  const sources = photos.map((p) => p?.src ?? "").join("|");
+  const rappel = useRef(surPhoto);
+  useEffect(() => { rappel.current = surPhoto; });
+  useEffect(() => {
+    const liste = sources.split("|");
+    const ecoute = (e: Event) => {
+      const rang = liste.indexOf((e as CustomEvent<{ src?: string }>).detail?.src ?? "");
+      if (rang >= 0) rappel.current(rang);
+    };
+    window.addEventListener(PHOTO_DE_DECLINAISON, ecoute);
+    return () => window.removeEventListener(PHOTO_DE_DECLINAISON, ecoute);
+  }, [sources]);
+}
 
 /* ============================================================================
    LES GALERIES DE LA FICHE
@@ -17,10 +35,20 @@ import { t } from "@/lib/i18n";
      des détails (mandrin, embout, boîtier), on ne feuillette pas un magazine.
    ========================================================================== */
 
-export function GalerieEditoriale({ photos, nom }: { photos: PhotoAffichable[]; nom?: string }) {
+export function GalerieEditoriale({ photos: toutes, nom }: { photos: PhotoAffichable[]; nom?: string }) {
   const piste = useRef<HTMLDivElement>(null);
   const [vue, setVue] = useState(0);
   const [agrandie, setAgrandie] = useState<number | null>(null);
+  // La photo de la déclinaison choisie passe en tête (les autres gardent leur ordre) ; la bande du
+  // téléphone revient à son début.
+  const [tete, setTete] = useState(0);
+  useDeclinaison(toutes, setTete);
+  // Après le rendu : le navigateur garde sinon à l'écran la photo qui y était (elle a changé de rang).
+  // (le compteur suit de lui-même : revenir au début fait défiler la bande, `suit` le relit)
+  useEffect(() => {
+    piste.current?.scrollTo({ left: 0, behavior: "auto" });
+  }, [tete]);
+  const photos = tete > 0 && tete < toutes.length ? [toutes[tete], ...toutes.filter((_, i) => i !== tete)] : toutes;
 
   if (photos.length === 0) {
     return (
@@ -73,6 +101,7 @@ export function GalerieEditoriale({ photos, nom }: { photos: PhotoAffichable[]; 
 
 export function GalerieVignettes({ photos }: { photos: PhotoAffichable[] }) {
   const [vue, setVue] = useState(0);
+  useDeclinaison(photos, setVue);
   const [agrandie, setAgrandie] = useState<number | null>(null);
   const principale = photos[vue] ?? null;
   return (

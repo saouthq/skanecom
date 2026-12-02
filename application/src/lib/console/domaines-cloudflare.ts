@@ -34,21 +34,53 @@ export function configDomaines() {
     registrar: lire(process.env.CLOUDFLARE_REGISTRAR, "compte"),
     /** Le CNAME que le commerçant pose (www.maymar.tn → cette cible). */
     cible: (process.env.NEXT_PUBLIC_CIBLE_DNS ?? "").trim().toLowerCase() || null,
-    /** Les adresses provisoires : <identifiant>.<racine> (skanecom.tn ; localhost en local). */
+    /** Les adresses provisoires, gratuites, que la plateforme sert d'elle-même : « skanecom.com »
+     *  (maymar.skanecom.com ; localhost en local), ou un gabarit avec une étoile à la place de
+     *  l'identifiant — « *-apercu.skanecom.com » sur l'aperçu en ligne (maymar-apercu.skanecom.com),
+     *  qui partage le domaine de la production sans jamais prendre une de ses adresses. */
     racine: (process.env.NEXT_PUBLIC_DOMAINE_BOUTIQUES ?? "").trim().toLowerCase() || null,
   };
 }
 
-/** L'adresse provisoire d'une boutique (maymar.skanecom.tn), ou null sans racine réglée. */
-export function adresseProvisoire(slug: string): string | null {
+/** Le gabarit des adresses provisoires (« *.skanecom.com »), ou null sans réglage. */
+export function gabaritProvisoire(): string | null {
   const { racine } = configDomaines();
-  return racine && slug ? `${slug}.${racine}` : null;
+  if (!racine) return null;
+  return racine.includes("*") ? racine : `*.${racine}`;
+}
+
+/** Les premiers noms que la plateforme garde pour elle sous son domaine : la console, le backoffice,
+ *  les photos, et ceux qu'on attend d'un site (www, api, mail…). Une boutique ne les prend pas. */
+const NOMS_RESERVES = new Set([
+  "www", "app", "console", "gestion", "admin", "api", "fichiers", "photos", "cdn", "static", "assets", "mail", "smtp", "email",
+  "ftp", "ns1", "ns2", "status", "statut", "blog", "docs", "aide", "support", "apercu", "demo", "test", "dev", "staging", "skanecom",
+]);
+
+/** L'adresse provisoire d'une boutique (maymar.skanecom.com), ou null sans gabarit réglé. */
+export function adresseProvisoire(slug: string): string | null {
+  const g = gabaritProvisoire();
+  return g && slug ? g.replace("*", slug) : null;
+}
+
+/** Cette adresse provisoire est-elle gardée par la plateforme (app.skanecom.com, www…) ? */
+export function provisoireReservee(slug: string): boolean {
+  const a = adresseProvisoire(slug);
+  if (!a) return false;
+  const propres = [process.env.NEXT_PUBLIC_CONSOLE_HOTE, process.env.NEXT_PUBLIC_GESTION_HOTE].map((h) => (h ?? "").trim().toLowerCase());
+  let photos = "";
+  try { photos = new URL(process.env.NEXT_PUBLIC_FICHIERS_URL ?? "").hostname; } catch { /* pas d'adresse de photos réglée */ }
+  // « quelquechose-apercu » : la forme des adresses de l'aperçu en ligne, sur le même domaine.
+  return propres.includes(a) || a === photos || NOMS_RESERVES.has(a.split(".")[0]) || (!gabaritProvisoire()!.startsWith("*-") && slug.endsWith("-apercu"));
 }
 
 /** Un hôte que la plateforme sert elle-même (adresse provisoire, .localhost) : rien à brancher. */
 export function hotePlateforme(hote: string): boolean {
-  const { racine } = configDomaines();
-  return hote.endsWith(".localhost") || hote === "localhost" || Boolean(racine && hote.endsWith(`.${racine}`));
+  if (hote.endsWith(".localhost") || hote === "localhost") return true;
+  const g = gabaritProvisoire();
+  if (!g) return false;
+  const [avant, apres] = g.split("*");
+  const milieu = hote.startsWith(avant) && hote.endsWith(apres) ? hote.slice(avant.length, hote.length - apres.length) : "";
+  return /^[a-z0-9]([a-z0-9-]{0,46}[a-z0-9])?$/.test(milieu);
 }
 
 function base(mode: Mode): string {

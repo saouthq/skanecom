@@ -23,6 +23,9 @@ export default async function Import({ params, searchParams }: {
   const { data } = await clientService().rpc("console_boutique", { p_slug: slug });
   if (!data) notFound();
   const { boutique } = data as { boutique: { id: string; nom: string } };
+  // Les rayons déjà là (le métier en pose) : les dire, pour que le fichier reprenne leurs noms au lieu d'en créer de presque pareils.
+  const { data: rayons } = await clientService().from("categories").select("nom_fr, parent_id").eq("boutique_id", boutique.id).is("parent_id", null).order("position").limit(40);
+  const dejaLa = ((rayons ?? []) as { nom_fr: string | null }[]).map((r) => r.nom_fr).filter(Boolean) as string[];
 
   return (
     <div className="max-w-[48rem]">
@@ -71,7 +74,7 @@ export default async function Import({ params, searchParams }: {
             <tr><td><b>Prix</b> *</td><td>En dinars : 189 · 189,000 · 1 234,500.</td></tr>
             <tr><td>Prix barré</td><td>L&apos;ancien prix, supérieur au prix (affiché si la boutique le permet).</td></tr>
             <tr><td>Stock</td><td>Pièces disponibles. Pour une variante existante, l&apos;écart passe au journal du stock.</td></tr>
-            <tr><td>Rayon</td><td>« Outillage &gt; Perceuses » : le rayon et son parent, créés s&apos;ils n&apos;existent pas.</td></tr>
+            <tr><td>Rayon</td><td>« Outillage &gt; Perceuses » : le rayon et son parent, créés s&apos;ils n&apos;existent pas.{dejaLa.length ? <> Déjà dans la boutique, à reprendre tels quels : <b>{dejaLa.join(", ")}</b>.</> : null}</td></tr>
             <tr><td>Marque, Description</td><td>Texte libre.</td></tr>
             <tr><td>Poids</td><td>En grammes, ou en kg si la colonne s&apos;appelle « Poids (kg) ».</td></tr>
             <tr><td>Publié</td><td>« non » pour garder un produit hors de la vitrine ; les nouveaux produits sont publiés sinon.</td></tr>

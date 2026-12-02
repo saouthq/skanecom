@@ -11,6 +11,7 @@ import type { ContenuPage, PageEditeur } from "@/components/console/PanneauPages
 import { DIRECTION } from "@/lib/gestion/tableau";
 import type { AccueilGestion } from "@/lib/gestion/accueil";
 import { contenuDe, reglagesLus } from "@/lib/apparence";
+import { etatMaintenance } from "@/lib/maintenance";
 import "../../apparence.css";
 
 export const metadata: Metadata = { title: "Éditeur de la vitrine" };
@@ -70,6 +71,12 @@ export default async function Apparence({
   const infos = accueil.data as AccueilGestion;
   const hote = cadre?.boutique.hote_principal ?? null;
   const ouverte = boutique.statut === "active";
+  // Derrière une page d'attente (ouverte pour l'équipe seulement, maintenance) : le jeton de regard de
+  // l'équipe, pour que l'aperçu montre la vitrine même sans brouillon.
+  const attente = await etatMaintenance();
+  const regard = ouverte && (attente.plateforme || attente.boutiques[slug])
+    ? (((await sb.rpc("gestion_jeton_regard", { p_boutique_id: boutique.boutique_id })).data as string | null) ?? null)
+    : null;
   const message = q.ok ? { ok: true, texte: q.ok } : q.erreur ? { ok: false, texte: q.erreur } : null;
   const publie = contenuDe(a.publie ?? { sections: null });
   // Un brouillon d'avant l'accueil dans l'éditeur : l'accueil publié le complète.
@@ -84,6 +91,7 @@ export default async function Apparence({
 
   return (
     <EditeurApparence
+      regard={regard}
       key={`${a.version ?? 0}-${a.brouillon?.version ?? 0}`}
       action={`/gestion/${slug}/apparence/action`}
       photoAction={`/gestion/${slug}/accueil/photo`}

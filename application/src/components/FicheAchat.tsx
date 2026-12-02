@@ -11,7 +11,7 @@ import { LivraisonEstimee } from "./LivraisonEstimee";
 import { formatePrix } from "@/lib/prix";
 import { ajouteAuPanier, annonceAjout } from "@/lib/panier";
 import { photoVisible } from "@/lib/envol";
-import { cheminDeDeclinaison } from "@/lib/photos";
+import { PHOTO_DE_DECLINAISON, cheminDeDeclinaison, urlFichier } from "@/lib/photos";
 import { evenementPub } from "@/lib/pixels";
 import { usePrixPro } from "@/lib/prix-pro";
 import { champ, t } from "@/lib/i18n";
@@ -148,6 +148,13 @@ export function FicheAchat({
     observateur.observe(cible);
     return () => observateur.disconnect();
   }, []);
+
+  // La galerie suit la déclinaison choisie : la valise bleue quand on touche « Bleu » (components/Galerie.tsx).
+  // Dès l'arrivée aussi — la déclinaison présélectionnée n'est pas toujours celle de la première photo.
+  const photoChoisie = variante ? cheminDeDeclinaison(produit, variante) : undefined;
+  useEffect(() => {
+    if (photoChoisie) window.dispatchEvent(new CustomEvent(PHOTO_DE_DECLINAISON, { detail: { src: urlFichier(photoChoisie) } }));
+  }, [photoChoisie]);
 
   // Les pixels publicitaires, s'ils sont chargés (lib/pixels.ts) : la fiche regardée, une fois par produit.
   const vue = useRef<string | null>(null);

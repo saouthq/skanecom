@@ -11,7 +11,7 @@
 | Photos (R2) | `skanecom-fichiers` | **`skanecom-prod-fichiers`**, servies par `fichiers.skanecom.com` |
 | Backoffice des boutiques (les commerçants) | `skanecom-apercu-gestion.<sous-domaine>.workers.dev` | **`app.skanecom.com`** |
 | Console de la plateforme (l'équipe SkanEcom) | `skanecom-apercu-console.<sous-domaine>.workers.dev` | **`console.skanecom.com`** |
-| Boutiques | `skanecom-apercu-<nom>.workers.dev` | le domaine de chaque boutique (`maymar.tn`) |
+| Boutiques | `skanecom-apercu-<nom>.workers.dev` (les démos fixes) ; `<nom>-apercu.skanecom.com` pour celles créées dans la console, une fois `skanecom.com` chez Cloudflare | **`<nom>.skanecom.com`** d'office (gratuite), puis le domaine de chaque boutique (`maymar.tn`) |
 | Données de démo | oui, rejouées | **jamais** |
 | Mise en ligne | à chaque poussée | **à la main** (`Production` → *Run workflow* → taper `PRODUCTION`) |
 | Sauvegarde hors Supabase | non | chaque nuit, chiffrée, dans `skanecom-prod-sauvegardes` (R2, UE) |
@@ -38,6 +38,25 @@ adresse. Les sessions ne se partagent pas. L'accès support (entrer dans le back
 client) se fait depuis la console, sans changer d'adresse. Pour aller plus loin un jour :
 Cloudflare Access (Zero Trust, gratuit jusqu'à 50 personnes) devant `console.skanecom.com`,
 en laissant passer `/crochets/*` (Supabase et SkanFact y écrivent).
+
+**Chaque boutique naît avec une adresse gratuite** (depuis le 02/12, `NEXT_PUBLIC_DOMAINE_BOUTIQUES`,
+`application/src/lib/console/domaines-cloudflare.ts`) : `<identifiant>.skanecom.com`, proposée
+d'office par l'assistant de création — rien à acheter, rien à brancher. Son propre domaine
+s'ajoute plus tard depuis sa fiche, et ne devient principal que lorsqu'il mène vraiment à la
+vitrine (sinon la boutique serait injoignable). Le workflow « Production » pose ce qu'il faut
+chez Cloudflare : un enregistrement DNS générique `*` (proxifié), la route
+`*.skanecom.com/*` vers le Worker, et une route sans Worker sur `fichiers.skanecom.com/*` pour
+que les photos ne passent pas par l'application. **Le jeton Cloudflare doit donc pouvoir
+écrire le DNS et les routes de la zone** (« Zone → DNS → Edit », « Zone → Workers Routes →
+Edit »). Les noms réservés (`www`, `app`, `console`, `fichiers`, `api`…) sont refusés comme
+identifiant de boutique. Sur l'aperçu, le gabarit est `*-apercu.skanecom.com` : pas vérifié en
+ligne tant que le domaine n'est pas chez Cloudflare (la priorité entre les deux routes
+génériques reste à constater au premier déploiement).
+
+**Ouvrir une boutique : pour son équipe d'abord, ou au public** (fiche de la boutique → « Ouvrir
+la boutique »). « Pour l'équipe seulement » la passe active derrière une page « Ouverture
+prochaine » (ses contacts y sont) ; son équipe voit la vitrine dans Apparence → Aperçu (jeton de
+regard, migration `…_regard_equipe`). « Ouvrir au public », en haut de la fiche, lève la page.
 
 **Le backoffice s'installe sur le téléphone** (`application/src/lib/gestion/application.ts`) :
 « Mon compte » → « Sur votre téléphone ». Son service worker ne garde aucune page.

@@ -19,6 +19,7 @@ import { FichesReflexes } from "@/components/console/Reflexes";
 import { CarteFournisseurs, pointsFournisseurs, type DonneesFournisseurs } from "@/components/console/Fournisseurs";
 import { CarteTrafic, pointsTrafic, type DonneesTrafic } from "@/components/console/Trafic";
 import { configTrafic } from "@/lib/console/trafic";
+import { MOT_OUVERTURE } from "@/lib/maintenance";
 
 export const metadata: Metadata = { title: "État technique" };
 
@@ -133,7 +134,9 @@ export default async function EtatTechnique({ searchParams }: { searchParams: Pr
   // ---- Le dépannage ---------------------------------------------------------
   const pointsDepannage: Point[] = [
     ...(pause.plateforme ? [{ niveau: "panne" as const, texte: `Toute la plateforme est en maintenance depuis le ${dateJournal(pause.plateforme.depuis)} : chaque vitrine montre la page d'attente.` }] : []),
-    ...pause.boutiques.map((b) => ({ niveau: "attention" as const, texte: `${b.nom} est en maintenance depuis le ${dateJournal(b.depuis)}.` })),
+    // Une boutique ouverte « pour son équipe seulement » n'est pas une panne : elle ne pèse pas ici.
+    ...pause.boutiques.filter((b) => (b.message ?? "").trim() !== MOT_OUVERTURE)
+      .map((b) => ({ niveau: "attention" as const, texte: `${b.nom} est en maintenance depuis le ${dateJournal(b.depuis)}.` })),
   ];
 
   // ---- La version en ligne ---------------------------------------------------

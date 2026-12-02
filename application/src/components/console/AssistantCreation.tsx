@@ -59,7 +59,7 @@ export function AssistantCreation({ etapeInitiale = 0 }: { etapeInitiale?: numbe
     };
     const disAdresse = () => {
       const cible = form.querySelector<HTMLElement>("[data-adresse-provisoire]");
-      if (cible) cible.textContent = `${valeur("slug") || "l'identifiant"}.${cible.dataset.racine ?? ""}`;
+      if (cible) cible.textContent = (cible.dataset.gabarit ?? "").replace("*", valeur("slug") || "l'identifiant");
     };
     const verifierAchat = async () => {
       if (!achat || !achatEtat) return;

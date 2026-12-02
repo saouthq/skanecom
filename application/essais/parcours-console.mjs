@@ -376,6 +376,19 @@ await etape("trier les boutiques, exporter ce qu'on voit", async () => {
   await page.goto(CONSOLE + "/", { waitUntil: "networkidle" });
 });
 
+await etape("sur une fiche à couleurs, la galerie suit la couleur choisie (démonstration valises)", async () => {
+  const fiche = await ctx.newPage();
+  await fiche.goto(t.adresse("valises.localhost") + "/produit/valise-rigide-chatelet-air-2-0", { waitUntil: "networkidle" });
+  const tete = () => fiche.locator(".ed-galerie-vue img").first().evaluate((i) => decodeURIComponent(i.currentSrc || i.src));
+  const couleur = async (nom) => { await clic(fiche, fiche.getByRole("button", { name: nom, exact: true }).first()); await fiche.waitForTimeout(400); return tete(); };
+  const marron = await couleur("Marron");
+  const angora = await couleur("Angora");
+  verifie(/chatelet-air-2-0-marron/.test(marron) && /chatelet-air-2-0-angora/.test(angora),
+    `la photo de tête suit la couleur : Marron → ${marron.split("/").pop().slice(0, 44)}, Angora → ${angora.split("/").pop().slice(0, 44)}`);
+  await capture(fiche, "vitrine-galerie-suit-la-couleur");
+  await fiche.close();
+});
+
 await etape("la galerie des modèles : chaque structure, sa démonstration en aperçu vivant", async () => {
   const stats = [];
   const compte = (r) => { if (new URL(r.url()).pathname === "/stats") stats.push(r.url()); };
@@ -384,10 +397,10 @@ await etape("la galerie des modèles : chaque structure, sa démonstration en ap
   await page.waitForURL(/\/modeles$/);
   await page.waitForLoadState("networkidle");
   const titres = await page.locator(".mo-modele h2").allInnerTexts();
-  verifie(titres.length === 7 && titres.slice(0, 5).every((x) => ["Bento", "Immersif", "Commerce", "Monoproduit", "Studio"].includes(x)),
+  verifie(titres.length === 7 && titres.slice(0, 6).every((x) => ["Éditorial", "Bento", "Immersif", "Commerce", "Monoproduit", "Studio"].includes(x)),
     `sept structures, celles qui ont leur démonstration d'abord : ${titres.join(", ")}`);
-  verifie((await page.locator(".mo-cadre iframe").count()) === 5 && (await page.locator(".mo-sans-demo").count()) === 2,
-    "cinq aperçus vivants (le Studio d'Atelier Ocre compris) ; l'Éditorial et la Technique disent qu'ils n'ont pas encore de démonstration");
+  verifie((await page.locator(".mo-cadre iframe").count()) === 6 && (await page.locator(".mo-sans-demo").count()) === 1,
+    "six aperçus vivants (l'Éditorial d'Escale Bagages, le Studio d'Atelier Ocre compris) ; la Technique dit qu'elle n'a pas encore de démonstration");
   const bento = page.locator(".mo-modele", { has: page.locator("h2", { hasText: /^Bento$/ }) });
   await bento.scrollIntoViewIfNeeded();
   // Les aperçus se chargent à l'approche (loading="lazy") : on attend que chacun ait son titre.
@@ -457,7 +470,10 @@ await etape("créer la boutique : l'assistant en cinq étapes", async () => {
   // Entrée dans un champ : l'étape suivante (le formulaire ne part pas).
   await page.keyboard.press("Enter");
   verifie((await etapeVisible()) === "2. Le domaine" && page.url().includes("/nouvelle-boutique"), "Entrée : l'étape du domaine, rien n'est créé");
-  verifie(await page.getByLabel(/Il a déjà son domaine/).isChecked(), "par défaut : il a déjà son domaine");
+  // D'office : l'adresse gratuite de la plateforme (son domaine se pose plus tard, depuis sa fiche).
+  verifie(await page.getByLabel(/Une adresse gratuite/).isChecked() && (await page.locator("[data-adresse-provisoire]").innerText()) === `${SLUG}.localhost`,
+    "par défaut : une adresse gratuite, qui suit l'identifiant");
+  await clic(page, page.getByLabel(/Il a déjà son domaine/));
   await continuer();
   verifie((await etapeVisible()) === "2. Le domaine", "sans son domaine, l'étape ne passe pas");
   await clic(page, page.locator("#hote")); await tape(page, HOTE);
@@ -488,6 +504,7 @@ await etape("un identifiant déjà pris est refusé, la saisie gardée", async (
   await clic(page, page.locator("#nom")); await tape(page, "Doublon");
   await clic(page, page.locator("#slug")); await page.keyboard.press("ControlOrMeta+a"); await tape(page, SLUG);
   await continuer();
+  await clic(page, page.getByLabel(/Il a déjà son domaine/));
   await clic(page, page.locator("#hote")); await tape(page, `autre-${SUFFIXE}.localhost`);
   await continuer(3);
   await clic(page, page.getByRole("button", { name: "Créer la boutique" }));
@@ -502,6 +519,7 @@ await etape("un domaine qui mène déjà à une boutique ramène à l'étape du 
   await page.goto(CONSOLE + "/nouvelle-boutique", { waitUntil: "networkidle" });
   await clic(page, page.locator("#nom")); await tape(page, `Doublon de domaine ${SUFFIXE}`);
   await continuer();
+  await clic(page, page.getByLabel(/Il a déjà son domaine/));
   await clic(page, page.locator("#hote")); await tape(page, "maymar.localhost");
   await continuer(3);
   await clic(page, page.getByRole("button", { name: "Créer la boutique" }));
@@ -520,7 +538,7 @@ await etape("un métier pose rayons, caractéristiques, palette et accueil d'un 
   await clic(page, page.locator("#slug")); await page.keyboard.press("ControlOrMeta+a"); await tape(page, `bijoux-${SUFFIXE}`);
   await continuer();
   // Pas encore de domaine : l'adresse provisoire de la plateforme (en local, <identifiant>.localhost).
-  await clic(page, page.getByLabel(/Une adresse pour commencer/));
+  await clic(page, page.getByLabel(/Une adresse gratuite/));
   verifie((await page.locator("[data-adresse-provisoire]").innerText()) === `bijoux-${SUFFIXE}.localhost` && await page.locator("#hote").isDisabled(),
     "une adresse pour commencer : elle suit l'identifiant, son domaine n'est plus demandé");
   await capture(page, "console-nouvelle-boutique-domaine");
@@ -606,12 +624,27 @@ await etape("ouvrir la boutique", async () => {
     const panneau = await page.locator(".bt-confirmer-panneau").innerText();
     verifie(panneau.includes("mise en place n'est pas finie") && (await page.locator(".bt-manques li").count()) > 0,
       `l'ouverture dit d'abord ce qui manque (${(await page.locator(".bt-manques li b").allInnerTexts()).join(", ")})`);
-    await envoie(page, page.getByRole("button", { name: "Ouvrir quand même" }));
+    // D'abord pour son équipe seulement : ouverte, mais ses visiteurs voient « Ouverture prochaine ».
+    await envoie(page, page.getByRole("button", { name: "Ouvrir pour l'équipe seulement" }));
+    await page.waitForURL(/ok=/);
+    verifie((await page.getByRole("status").innerText()).includes("pour son équipe seulement") && (await page.locator(".page-tete .statut").innerText()) === "Ouverte pour l'équipe",
+      "ouverte pour son équipe seulement : la console le dit, son état aussi");
+    const attente = await ctx.newPage();
+    const ra = await attendsVitrine(attente, VITRINE + "/", 503);
+    const texteAttente = await attente.locator("main").innerText();
+    verifie(ra.status() === 503 && texteAttente.includes("ouvre bientôt") && !texteAttente.includes("revient"),
+      `ses visiteurs voient « Ouverture prochaine » (HTTP ${ra.status()}), pas une page d'entretien`);
+    await capture(attente, "vitrine-ouverture-prochaine");
+    await attente.close();
+    // Puis au public : un geste, en haut de sa fiche.
+    await envoie(page, page.locator(".page-actions").getByRole("button", { name: "Ouvrir au public" }));
+    await page.waitForURL(/ouverte\+au\+public/);
   } else {
-    note("mise en place complète : « Ouvrir la boutique » ouvre d'un geste");
-    await envoie(page, page.getByRole("button", { name: "Ouvrir la boutique" }));
+    note("mise en place complète : « Ouvrir la boutique » propose l'ouverture au public");
+    await clic(page, page.locator("summary", { hasText: "Ouvrir la boutique" }));
+    await envoie(page, page.getByRole("button", { name: "Ouvrir au public" }));
   }
-  await page.waitForURL(/ok=/);
+  await page.waitForURL(/ok=La\+boutique\+est\+ouverte/);
   verifie((await page.getByRole("status").innerText()).includes("ouverte"), "la console confirme l'ouverture");
   const vitrine = await ctx.newPage();
   const debut = Date.now();
@@ -1304,6 +1337,39 @@ await etape("le support définit une caractéristique ; l'import remplit la fich
   verifie(liste.includes("Perceuse à percussion 18 V") && /Puissance/i.test(liste) && /710\sW/.test(liste),
     "la vitrine filtre sur la puissance importée");
   await vitrine.close();
+  // La même colonne, mais deux puissances pour les deux lignes d'un même produit : c'est une
+  // déclinaison (un téléphone en 128 Go et en 256 Go), pas une fiche technique. Vérifié, pas importé.
+  await page.goto(`${CONSOLE}/boutiques/${SLUG}/import`, { waitUntil: "networkidle" });
+  const deux = { "PP18-SEULE": "710 W", "PP18-KIT": "850 W" };
+  await page.locator("#fichier").setInputFiles({
+    name: "catalogue-outillage-deux-puissances.xlsx",
+    mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    buffer: classeur([[...ENTETES, "Puissance (W)"], ...CATALOGUE.map((l) => [...l, deux[l[1]] ?? ""])]),
+  });
+  await clic(page, page.getByRole("button", { name: "Vérifier le fichier" }));
+  await page.waitForURL(/\/import\/[0-9a-f-]{36}$/);
+  await page.waitForLoadState("networkidle");
+  const rapport = await page.locator("main").innerText();
+  const colonnes = await page.locator("section:has(#t-apercu) th").allInnerTexts();
+  verifie(!/Fiche technique : Puissance/.test(rapport) && colonnes.some((c) => /^Puissance$/i.test(c.trim())) && /850\sW/.test(rapport),
+    `deux valeurs pour un même produit : la colonne devient une déclinaison (colonnes : ${colonnes.join(", ")})`);
+  // Le même nom de sous-rayon sous deux parents (« Femme > Mocassins », « Homme > Mocassins ») : l'ordinaire
+  // d'une boutique de mode. L'import l'accepte (il le refusait), et garde deux rayons. Vérifié, pas importé.
+  await page.goto(`${CONSOLE}/boutiques/${SLUG}/import`, { waitUntil: "networkidle" });
+  await page.locator("#fichier").setInputFiles({
+    name: "catalogue-deux-mocassins.xlsx",
+    mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    buffer: classeur([["Produit", "Référence", "Prix", "Rayon", "Pointure"],
+      ["Mocassin Dame", "MOC-F-38", 189, "Femme > Mocassins", 38], ["Mocassin Dame", "MOC-F-39", 189, "Femme > Mocassins", 39],
+      ["Mocassin Monsieur", "MOC-H-42", 219, "Homme > Mocassins", 42], ["Mocassin Monsieur", "MOC-H-43", 219, "Homme > Mocassins", 43]]),
+  });
+  await clic(page, page.getByRole("button", { name: "Vérifier le fichier" }));
+  await page.waitForURL(/\/import\/[0-9a-f-]{36}$/);
+  await page.waitForLoadState("networkidle");
+  const mode = await page.locator("main").innerText();
+  verifie(!/apparaît sous deux rayons/.test(mode) && /Rayons créés[^\n]*Femme[^\n]*Homme/.test(mode) && (await page.getByRole("button", { name: /^Importer 2 produits/ }).count()) === 1
+    && /Homme\s*›\s*Mocassins/.test(mode),
+    "« Femme > Mocassins » et « Homme > Mocassins » dans le même fichier : accepté, deux rayons distincts");
 });
 
 await etape("la console montre l'accès ouvert", async () => {
@@ -1725,7 +1791,7 @@ await etape("suspendre en disant pourquoi : l'équipe de la boutique le lit", as
   verifie(bandeau.includes("suspendue par SkanEcom") && bandeau.includes("Abonnement impayé") && bandeau.includes("appelez-nous"),
     `au backoffice, en tête : « ${bandeau.replace(/\s+/g, " ").slice(0, 110)}… »`);
   await capture(p, "backoffice-suspendu-telephone");
-  await envoie(page, page.getByRole("button", { name: "Ouvrir la boutique" }));
+  await envoie(page, page.getByRole("button", { name: "Rouvrir la boutique" }));
   await p.reload({ waitUntil: "networkidle" });
   verifie(await p.locator(".ann-suspension").count() === 0, "rouverte : le bandeau s'en va");
   await tel.close();
@@ -1949,6 +2015,7 @@ await etape("le cycle de vie : renommer, cloner la configuration, fermer", async
   await clic(page, page.locator("#nom")); await tape(page, "Outillage Clone");
   await clic(page, page.locator("#slug")); await page.keyboard.press("ControlOrMeta+a"); await tape(page, CLONE);
   await continuer();
+  await clic(page, page.getByLabel(/Il a déjà son domaine/));
   await clic(page, page.locator("#hote")); await tape(page, `${CLONE}.localhost`);
   await continuer();
   verifie((await page.locator(".nb-modele").innerText()).includes("Outillage Pro Démo Sud"), "le formulaire dit de quelle boutique on part");
@@ -2035,6 +2102,7 @@ await etape("l'étape avance d'un choix ; « Créer sa boutique » ouvre l'assis
   verifie((await page.locator("#nom").inputValue()) === `Parfumerie ${SUFFIXE}` && (await page.locator("#slug").inputValue()) === `parfumerie-${SUFFIXE}`
     && (await page.locator("#contact_telephone").inputValue()) === "+216 20 555 111", "l'assistant reprend son nom, l'identifiant suit, son téléphone");
   await continuer();
+  await clic(page, page.getByLabel(/Il a déjà son domaine/));
   await clic(page, page.locator("#hote")); await tape(page, `parfumerie-${SUFFIXE}.localhost`);
   await continuer();
   verifie(await page.locator('input[name="metier"][value="beaute"]').isChecked(), "son métier, déjà choisi");

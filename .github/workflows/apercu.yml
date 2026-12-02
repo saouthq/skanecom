@@ -8,6 +8,8 @@
 #   https://skanecom-apercu-maison.<sous-domaine>.workers.dev       Dar Alia
 #   https://skanecom-apercu-studio.<sous-domaine>.workers.dev       Atelier Ocre (site vitrine)
 #   https://skanecom-apercu-dewalt.<sous-domaine>.workers.dev       DEWALT Tunisie (démonstration pour la marque)
+#   https://skanecom-apercu-phone.<sous-domaine>.workers.dev        Phone House Tunis (démonstration téléphonie)
+#   https://skanecom-apercu-valises.<sous-domaine>.workers.dev      Escale Bagages (démonstration valises)
 #   https://skanecom-apercu-console.<sous-domaine>.workers.dev      console et backoffices
 #
 # Une seule application (skanecom-application) ; devant elle, un petit
@@ -63,6 +65,9 @@ on:
       - "supabase/seed-studio.sql"
       - "supabase/seed-studio-2026.sql"
       - "supabase/seed-dewalt.sql"
+      - "supabase/seed-phone-house.sql"
+      - "supabase/seed-valises.sql"
+      - "supabase/seed-maymar-chaussures.sql"
       - "supabase/apercu/**"
       - "supabase/functions/apercu-installer/**"
       - "supabase/fichiers-demo/**"
@@ -193,6 +198,11 @@ jobs:
           installe graines seed-studio.sql supabase/seed-studio.sql
           installe graines seed-studio-2026.sql supabase/seed-studio-2026.sql
           installe graines seed-dewalt.sql supabase/seed-dewalt.sql
+          installe graines seed-phone-house.sql supabase/seed-phone-house.sql
+          installe graines seed-valises.sql supabase/seed-valises.sql
+          # Sur l'aperçu seulement : Maymar y devient une démonstration de chaussures de ville (le jeu local
+          # garde le Maymar des valises, sur lequel s'appuient les parcours automatiques).
+          installe graines seed-maymar-chaussures.sql supabase/seed-maymar-chaussures.sql
           installe script codes-demo.sql supabase/apercu/codes-demo.sql
 
       - name: Les adresses de l'aperçu
@@ -205,12 +215,23 @@ jobs:
           echo "NEXT_PUBLIC_CONSOLE_HOTE=skanecom-apercu-console.$SOUS.workers.dev" >> "$GITHUB_ENV"
           # Le backoffice des boutiques a sa propre adresse (application/src/lib/console/portes.ts).
           echo "NEXT_PUBLIC_GESTION_HOTE=skanecom-apercu-gestion.$SOUS.workers.dev" >> "$GITHUB_ENV"
+          # L'aperçu ne se référence jamais, même sous un vrai domaine (application/src/lib/seo.ts).
+          echo "NEXT_PUBLIC_SANS_INDEX=1" >> "$GITHUB_ENV"
+          # Comme en production tant qu'aucun fournisseur de SMS n'est branché : le code de connexion se
+          # reçoit par e-mail seulement (application/src/lib/connexion.ts). À retirer le jour où les SMS partent.
+          echo "NEXT_PUBLIC_CODES_SMS=non" >> "$GITHUB_ENV"
+          # L'adresse gratuite des boutiques créées dans la console de l'aperçu : <identifiant>-apercu.skanecom.com,
+          # dès que le domaine de la plateforme est chez Cloudflare (sinon : pas d'adresse gratuite ici, la
+          # création demande un domaine). Le suffixe la sépare des adresses de la production.
+          ZONE_PLATEFORME=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/zones?name=skanecom.com&status=active" | jq -r '.result[0].id // empty' || true)
+          echo "ZONE_PLATEFORME=$ZONE_PLATEFORME" >> "$GITHUB_ENV"
+          if [ -n "$ZONE_PLATEFORME" ]; then echo "NEXT_PUBLIC_DOMAINE_BOUTIQUES=*-apercu.skanecom.com" >> "$GITHUB_ENV"; fi
           # Le secret du crochet des e-mails (Supabase Auth → /crochets/courriel) :
           # tiré de la clé service_role, il n'a pas à être copié nulle part.
           CROCHET="v1,whsec_$(printf '%s' "skanecom-crochet-courriel:$SUPABASE_SERVICE_ROLE_KEY" | sha256sum | cut -c1-64 | xxd -r -p | base64 -w0)"
           echo "::add-mask::$CROCHET"
           echo "COURRIELS_CROCHET_SECRET=$CROCHET" >> "$GITHUB_ENV"
-          echo "ANNUAIRE_EN_PLUS={\"skanecom-apercu-maymar.$SOUS.workers.dev\":\"maymar\",\"skanecom-apercu-selma.$SOUS.workers.dev\":\"maison-selma\",\"skanecom-apercu-quincaillerie.$SOUS.workers.dev\":\"quincaillerie-demo\",\"skanecom-apercu-beaute.$SOUS.workers.dev\":\"yasmine-beaute\",\"skanecom-apercu-maison.$SOUS.workers.dev\":\"dar-alia\",\"skanecom-apercu-studio.$SOUS.workers.dev\":\"atelier-ocre\",\"skanecom-apercu-dewalt.$SOUS.workers.dev\":\"dewalt-tunisie\"}" >> "$GITHUB_ENV"
+          echo "ANNUAIRE_EN_PLUS={\"skanecom-apercu-maymar.$SOUS.workers.dev\":\"maymar\",\"skanecom-apercu-selma.$SOUS.workers.dev\":\"maison-selma\",\"skanecom-apercu-quincaillerie.$SOUS.workers.dev\":\"quincaillerie-demo\",\"skanecom-apercu-beaute.$SOUS.workers.dev\":\"yasmine-beaute\",\"skanecom-apercu-maison.$SOUS.workers.dev\":\"dar-alia\",\"skanecom-apercu-studio.$SOUS.workers.dev\":\"atelier-ocre\",\"skanecom-apercu-dewalt.$SOUS.workers.dev\":\"dewalt-tunisie\",\"skanecom-apercu-phone.$SOUS.workers.dev\":\"phone-house-tunis\",\"skanecom-apercu-valises.$SOUS.workers.dev\":\"escale-bagages\"}" >> "$GITHUB_ENV"
 
       - name: Les adresses workers.dev, domaines principaux des boutiques (« Voir la vitrine », e-mails, partage)
         if: env.PRET == '1'
@@ -247,7 +268,7 @@ jobs:
           # l'organisation — c'est le cas de l'administrateur).
           jq -n --arg site "$CONSOLE" --arg sous "$SOUS" --arg console "$NEXT_PUBLIC_CONSOLE_HOTE" --arg crochet "$COURRIELS_CROCHET_SECRET" --rawfile invitation supabase/apercu/invitation.html --argjson crochet_email "$([ $INVITER = 1 ] && echo false || echo true)" '{
             site_url: $site,
-            uri_allow_list: ("https://*." + $sous + ".workers.dev/**"),
+            uri_allow_list: ("https://*." + $sous + ".workers.dev/**,https://*-apercu.skanecom.com/**"),
             external_email_enabled: true,
             external_phone_enabled: true,
             sms_provider: "twilio",
@@ -429,7 +450,7 @@ jobs:
           # temps de la production, essayé ici sur les adresses de l'aperçu.
           if [ "$DEUX_TEMPS" = "true" ]; then
             CIBLES=""
-            for nom in maymar selma quincaillerie beaute maison studio dewalt; do CIBLES="$CIBLES https://skanecom-apercu-$nom.$SOUS.workers.dev"; done
+            for nom in maymar selma quincaillerie beaute maison studio dewalt phone valises; do CIBLES="$CIBLES https://skanecom-apercu-$nom.$SOUS.workers.dev"; done
             CIBLES="$CIBLES" bash ../outils/deployer-deux-temps.sh
           else
             bun run deploy -- --skip-build
@@ -443,7 +464,7 @@ jobs:
       - name: Déployer les routeurs (une adresse par boutique, une pour la console, une pour le backoffice)
         if: env.PRET == '1'
         run: |
-          for nom in maymar selma quincaillerie beaute maison studio dewalt console gestion; do
+          for nom in maymar selma quincaillerie beaute maison studio dewalt phone valises console gestion; do
             d=$(mktemp -d)
             cp outils/apercu/routeur.js "$d/routeur.js"
             cat > "$d/wrangler.jsonc" <<JSON
@@ -457,6 +478,28 @@ jobs:
           JSON
             (cd "$d" && $WRANGLER deploy > /dev/null)
           done
+
+      - name: Les adresses gratuites de l'aperçu (*-apercu.skanecom.com)
+        if: env.PRET == '1' && env.ZONE_PLATEFORME != ''
+        run: |
+          api() { curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "content-type: application/json" "$@"; }
+          if [ "$(api "https://api.cloudflare.com/client/v4/zones/$ZONE_PLATEFORME/dns_records?name=*.skanecom.com" | jq '.result | length')" = "0" ]; then
+            jq -n '{type: "AAAA", name: "*", content: "100::", proxied: true, comment: "Adresses gratuites des boutiques (route Workers)"}' > /tmp/dns.json
+            api -X POST "https://api.cloudflare.com/client/v4/zones/$ZONE_PLATEFORME/dns_records" --data-binary @/tmp/dns.json | jq -e '.success' > /dev/null \
+              || { echo "::warning::L'enregistrement DNS « * » n'a pas pu être créé (le jeton peut-il écrire le DNS de skanecom.com ?)."; exit 0; }
+          fi
+          motif="*-apercu.skanecom.com/*"
+          id=$(api "https://api.cloudflare.com/client/v4/zones/$ZONE_PLATEFORME/workers/routes" | jq -r --arg p "$motif" '.result[] | select(.pattern == $p) | .id' | head -1)
+          corps=$(jq -n --arg p "$motif" '{pattern: $p, script: "skanecom-application"}')
+          if [ -n "$id" ]; then api -X PUT "https://api.cloudflare.com/client/v4/zones/$ZONE_PLATEFORME/workers/routes/$id" --data-binary "$corps" > /tmp/route.json
+          else api -X POST "https://api.cloudflare.com/client/v4/zones/$ZONE_PLATEFORME/workers/routes" --data-binary "$corps" > /tmp/route.json; fi
+          if jq -e '.success' /tmp/route.json > /dev/null; then echo "Route $motif → skanecom-application" | tee -a "$GITHUB_STEP_SUMMARY"
+          else echo "::warning::Route $motif : $(jq -r '.errors[0].message // "?"' /tmp/route.json)"; fi
+          # Une adresse que personne n'a prise arrive-t-elle bien à l'application de l'APERÇU ?
+          sleep 20
+          curl -s -m 20 "https://verification-adresse-libre-apercu.skanecom.com/" | grep -q "Adresse inconnue" \
+            && echo "Adresses gratuites de l'aperçu : en service." | tee -a "$GITHUB_STEP_SUMMARY" \
+            || echo "::warning::Les adresses *-apercu.skanecom.com n'arrivent pas (encore) à l'application de l'aperçu."
 
       - name: Les liens
         if: env.PRET == '1'
@@ -473,13 +516,15 @@ jobs:
             echo "| Dar Alia | https://skanecom-apercu-maison.$SOUS.workers.dev |"
             echo "| Atelier Ocre (site vitrine) | https://skanecom-apercu-studio.$SOUS.workers.dev |"
             echo "| DEWALT Tunisie (démonstration pour la marque) | https://skanecom-apercu-dewalt.$SOUS.workers.dev |"
+            echo "| Phone House Tunis (démonstration téléphonie) | https://skanecom-apercu-phone.$SOUS.workers.dev |"
+            echo "| Escale Bagages (démonstration valises) | https://skanecom-apercu-valises.$SOUS.workers.dev |"
             echo "| Backoffice des boutiques (les commerçants) | https://skanecom-apercu-gestion.$SOUS.workers.dev |"
             echo "| Console de la plateforme (l'équipe SkanEcom) | https://skanecom-apercu-console.$SOUS.workers.dev |"
           } >> "$GITHUB_STEP_SUMMARY"
           # Une adresse workers.dev toute neuve met quelques secondes à répondre :
           # chaque page a une minute pour le faire.
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          for cible in maymar/ selma/ quincaillerie/ beaute/ maison/ studio/ dewalt/ console/connexion gestion/connexion; do
+          for cible in maymar/ selma/ quincaillerie/ beaute/ maison/ studio/ dewalt/ phone/ valises/ console/connexion gestion/connexion; do
             url="https://skanecom-apercu-${cible%%/*}.$SOUS.workers.dev/${cible#*/}"
             code=000
             for _ in $(seq 1 12); do
@@ -507,6 +552,8 @@ jobs:
           SITES="$SITES,maison=https://skanecom-apercu-maison.$SOUS.workers.dev"
           SITES="$SITES,studio=https://skanecom-apercu-studio.$SOUS.workers.dev"
           SITES="$SITES,dewalt=https://skanecom-apercu-dewalt.$SOUS.workers.dev"
+          SITES="$SITES,phone=https://skanecom-apercu-phone.$SOUS.workers.dev"
+          SITES="$SITES,valises=https://skanecom-apercu-valises.$SOUS.workers.dev"
           SITES="$SITES" node essais/controle-en-ligne.mjs
 
       - name: Captures de l'aperçu

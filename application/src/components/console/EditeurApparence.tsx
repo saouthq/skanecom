@@ -130,8 +130,11 @@ const empreinteRendu = (b: { sections?: unknown; reglages?: unknown }) => JSON.s
 export function EditeurApparence({
   action, photoAction, logo, retour: lienRetour, vitrine, ecrit, nom, fiche, panneau: panneauInitial, infos, reglages: reglagesInitiaux, whatsapp,
   pages: pagesInitiales, pageOuverte, modeles, office, affichee,
-  version: versionInitiale, publie: publieInitial, brouillon: brouillonInitial, message,
+  version: versionInitiale, publie: publieInitial, brouillon: brouillonInitial, message, regard,
 }: {
+  /** Derrière une page d'attente (boutique ouverte pour son équipe seulement, maintenance) : le jeton de
+   *  regard de l'équipe — sans brouillon, l'aperçu montre quand même la vitrine, pas la page d'attente. */
+  regard?: string | null;
   action: string;
   /** Où téléverser une photo de l'accueil. */
   photoAction: string;
@@ -209,11 +212,13 @@ export function EditeurApparence({
   const indexDe = (cle: string | null) => (cle === null ? null : sections.findIndex((s) => s.cle === cle));
 
   /* --- Le cadre d'aperçu. */
+  // Sans brouillon : la version publiée (« fin ») — ou, derrière une page d'attente, le regard de l'équipe.
+  const sansBrouillon = regard ? `${regard}.0` : "fin";
   const origine = useMemo(() => (vitrine ? new URL(vitrine).origin : null), [vitrine]);
   // Une page ouverte d'emblée (l'ancienne adresse de l'écran « Pages ») : l'aperçu y va.
   const pageDepart = pagesInitiales.find((p) => p.id === pageOuverte) ?? null;
   const [src, setSrc] = useState<string | null>(() =>
-    vitrine ? `${vitrine}/${pageDepart?.slug ?? ""}?apercu=${brouillonInitial ? `${brouillonInitial.jeton}.${brouillonInitial.version}` : "fin"}` : null);
+    vitrine ? `${vitrine}/${pageDepart?.slug ?? ""}?apercu=${brouillonInitial ? `${brouillonInitial.jeton}.${brouillonInitial.version}` : sansBrouillon}` : null);
   const [recharge, setRecharge] = useState(0);
   const [chemin, setChemin] = useState("/");
   const [gabaritCadre, setGabaritCadre] = useState<Structure | null>(null);
@@ -331,7 +336,7 @@ export function EditeurApparence({
     if (!vitrine) return;
     const page = pageVoulue ?? chemin;
     const sep = page.includes("?") ? "&" : "?";
-    setSrc(`${vitrine}${page}${sep}apercu=${jeton ?? "fin"}`);
+    setSrc(`${vitrine}${page}${sep}apercu=${jeton ?? sansBrouillon}`);
     setRecharge((n) => n + 1);
   };
 
@@ -1206,7 +1211,7 @@ export function EditeurApparence({
               <div className="ap-sans-vitrine">
                 <Icone nom="boutique" taille={28} />
                 <p><b>La vitrine n&apos;est pas encore ouverte.</b></p>
-                <p className="aide">L&apos;aperçu en direct apparaîtra dès son ouverture. Vos réglages, eux, s&apos;enregistrent et se publient dès maintenant.</p>
+                <p className="aide">L&apos;aperçu en direct apparaît dès qu&apos;elle est ouverte — au public, ou <b>pour votre équipe seulement</b> : demandez-le à SkanEcom, vos visiteurs verront une page d&apos;attente pendant que vous la finissez ici. Vos réglages, eux, s&apos;enregistrent et se publient dès maintenant.</p>
               </div>
             )}
           </div>

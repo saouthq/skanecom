@@ -148,6 +148,11 @@ export async function proxy(request: NextRequest) {
     return new NextResponse(null, { status: 404 });
   }
 
+  // « Cette adresse arrive-t-elle bien à l'application ? » — la console le demande avant de rendre un
+  // domaine principal (app/_console/…/domaines/route.ts). Rien d'autre n'est dit.
+  if (pathname === "/.well-known/skanecom") {
+    return new NextResponse("skanecom", { status: 200, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+  }
   const hote = hoteDe(request.headers.get("host"));
   if (HOTE_CONSOLE && hote === HOTE_CONSOLE) return versConsole(request, pathname, search, PORTES_SEPAREES ? "console" : "commune");
   // La porte des boutiques : le backoffice et de quoi y entrer. La console n'y existe pas.

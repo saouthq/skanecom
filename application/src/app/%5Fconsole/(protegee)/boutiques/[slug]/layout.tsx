@@ -10,6 +10,7 @@ import { Icone } from "@/components/console/Icone";
 import { Onglets } from "@/components/console/Onglets";
 import { themeDeLaBoutique } from "@/lib/theme";
 import { urlFichier } from "@/lib/photos";
+import { MOT_OUVERTURE, etatMaintenance } from "@/lib/maintenance";
 import { ETAPES_MISE_EN_PLACE, detailEtape, type CleEtape, type MiseEnPlace } from "@/lib/console/mise-en-place";
 
 /** Ce sans quoi une vitrine ouverte déçoit ou trompe : rien à vendre, personne pour répondre, ni mentions ni conditions, ni livreur. */
@@ -43,6 +44,8 @@ export default async function Boutique({ children, params }: {
     // Ouvrir pour la première fois : ce qui manque encore, dit avant (une boutique vide s'ouvrait d'un toucher).
     enPreparation ? clientService().rpc("console_mise_en_place", { p_boutique_id: b.id }) : Promise.resolve({ data: null }),
   ]);
+  // Ouverte « pour l'équipe seulement » : active, mais ses visiteurs voient la page « Ouverture prochaine ».
+  const equipeSeule = b.statut === "active" && ((await etatMaintenance()).boutiques[b.slug]?.message ?? "").trim() === MOT_OUVERTURE;
   const actifs = equipe.filter((m) => m.actif).length;
   const modulesActifs = ((modules ?? []) as { actif: boolean }[]).filter((m) => m.actif).length;
   const base = `/boutiques/${b.slug}`;
@@ -66,7 +69,9 @@ export default async function Boutique({ children, params }: {
             <span>
               <h1>
                 {b.nom}
-                <span className={`statut statut-${b.statut}`}>{LIBELLES_STATUT[b.statut] ?? b.statut}</span>
+                {equipeSeule
+                  ? <span className="statut statut-en_preparation">Ouverte pour l&apos;équipe</span>
+                  : <span className={`statut statut-${b.statut}`}>{LIBELLES_STATUT[b.statut] ?? b.statut}</span>}
                 {b.demonstration ? <span className="pl-demo">Démonstration</span> : null}
               </h1>
               <span className="discret">
@@ -82,6 +87,12 @@ export default async function Boutique({ children, params }: {
               </a>
             ) : null}
             {/* Ouvrir ou suspendre engage la boutique : le super-administrateur seul (la base le redit). */}
+            {role === "super_admin" && equipeSeule ? (
+              <form action={`${base}/statut`} method="post">
+                <input type="hidden" name="boutique_id" value={b.id} />
+                <button type="submit" name="statut" value="public" className="btn btn-primaire"><Icone nom="alimentation" taille={16} /> Ouvrir au public</button>
+              </form>
+            ) : null}
             {role === "super_admin" ? <form action={`${base}/statut`} method="post">
               <input type="hidden" name="boutique_id" value={b.id} />
               {b.statut === "active" ? (
@@ -106,6 +117,22 @@ export default async function Boutique({ children, params }: {
                     <button type="submit" name="statut" value="suspendue" className="btn btn-danger btn-petit">Suspendre maintenant</button>
                   </div>
                 </details>
+              ) : b.statut === "suspendue" || b.statut === "fermee" ? (
+                // Déjà ouverte un jour : elle se rouvre d'un geste, telle qu'elle était.
+                <button type="submit" name="statut" value="active" className="btn btn-primaire"><Icone nom="alimentation" taille={16} /> Rouvrir la boutique</button>
+              ) : b.demonstration ? (
+                // Une démonstration n'a ni mentions légales ni livreur à régler : elle s'ouvre telle quelle.
+                <details className="bt-confirmer" data-reste-ouvert>
+                  <summary className="btn btn-primaire"><Icone nom="alimentation" taille={16} /> Ouvrir la boutique</summary>
+                  <div className="bt-confirmer-panneau" role="group" aria-label="Ouvrir la démonstration">
+                    <p><b>Boutique de démonstration.</b> Elle s&apos;ouvre telle quelle : jamais référencée dans Google, jamais facturée.
+                      Ses mentions légales, son livreur et son équipe peuvent attendre.</p>
+                    <div className="bt-ouvrir-choix">
+                      <button type="submit" name="statut" value="active" className="btn btn-primaire btn-petit">Ouvrir au public</button>
+                      <button type="submit" name="statut" value="active-equipe" className="btn btn-second btn-petit">Pour l&apos;équipe seulement</button>
+                    </div>
+                  </div>
+                </details>
               ) : manques.length ? (
                 // Sa mise en place n'est pas finie : ce qui manque, dit avant d'ouvrir (ouvrir quand même reste possible).
                 <details className="bt-confirmer" data-reste-ouvert>
@@ -115,13 +142,25 @@ export default async function Boutique({ children, params }: {
                     <ul className="bt-manques">
                       {manques.map((m) => <li key={m.cle}><b>{m.titre}</b>{m.detail ? <> : {m.detail}</> : null}</li>)}
                     </ul>
-                    <button type="submit" name="statut" value="active" className="btn btn-primaire btn-petit">Ouvrir quand même</button>
+                    <div className="bt-ouvrir-choix">
+                      <button type="submit" name="statut" value="active-equipe" className="btn btn-primaire btn-petit">Ouvrir pour l&apos;équipe seulement</button>
+                      <button type="submit" name="statut" value="active" className="btn btn-second btn-petit">Ouvrir au public quand même</button>
+                    </div>
+                    <p className="aide">« Pour l&apos;équipe seulement » : les visiteurs voient une page d&apos;attente ; l&apos;équipe voit la vitrine dans son éditeur et finit de la régler.</p>
                   </div>
                 </details>
               ) : (
-                <button type="submit" name="statut" value="active" className="btn btn-primaire">
-                  <Icone nom="alimentation" taille={16} /> Ouvrir la boutique
-                </button>
+                <details className="bt-confirmer" data-reste-ouvert>
+                  <summary className="btn btn-primaire"><Icone nom="alimentation" taille={16} /> Ouvrir la boutique</summary>
+                  <div className="bt-confirmer-panneau" role="group" aria-label="Ouvrir la boutique">
+                    <p><b>Tout est prêt.</b> Ouverte au public, sa vitrine est servie à tous dès maintenant.</p>
+                    <div className="bt-ouvrir-choix">
+                      <button type="submit" name="statut" value="active" className="btn btn-primaire btn-petit">Ouvrir au public</button>
+                      <button type="submit" name="statut" value="active-equipe" className="btn btn-second btn-petit">Pour l&apos;équipe seulement</button>
+                    </div>
+                    <p className="aide">« Pour l&apos;équipe seulement » : les visiteurs voient une page d&apos;attente, le temps d&apos;un dernier regard sur la vitrine.</p>
+                  </div>
+                </details>
               )}
             </form> : null}
           </div>

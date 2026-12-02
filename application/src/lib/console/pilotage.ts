@@ -1,4 +1,5 @@
 import { themeDeLaBoutique } from "@/lib/theme";
+import { MOT_OUVERTURE } from "@/lib/maintenance";
 import { ETAPES_MISE_EN_PLACE, type CleEtape } from "./mise-en-place";
 import { SEUIL_RETARD_JOURS, joursDepuis, type SituationSkanFact } from "./skanfact";
 
@@ -256,7 +257,13 @@ export function vigilances(
       out.push({ cle: `${b.id}:suspendue`, niveau: "info", boutique: b, href: `/boutiques/${b.slug}`, texte: "suspendue : sa vitrine est fermée" });
     }
     const pauseB = pauses.get(b.id);
-    if (pauseB) {
+    if (pauseB && (pauseB.message ?? "").trim() === MOT_OUVERTURE) {
+      // Ouverte pour son équipe seulement : voulu, pas une panne — un rappel, pas une alerte.
+      out.push({
+        cle: `${b.id}:maintenance`, niveau: "info", boutique: b, href: `/boutiques/${b.slug}`,
+        texte: `ouverte pour son équipe seulement depuis ${depuis(pauseB.depuis, maintenant)} : ses visiteurs voient « Ouverture prochaine »`, court: "pour l'équipe",
+      });
+    } else if (pauseB) {
       out.push({
         cle: `${b.id}:maintenance`, niveau: "attention", boutique: b, href: `/boutiques/${b.slug}#t-depannage`,
         texte: `vitrine en maintenance depuis ${depuis(pauseB.depuis, maintenant)} : ses clients voient la page d'attente`, court: "en maintenance",
