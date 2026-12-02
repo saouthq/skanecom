@@ -154,6 +154,11 @@
 .ap-vignette[data-cle="photos"][data-valeur="4-5"] i { inline-size: 2rem; }
 .ap-vignette[data-cle="photos"][data-valeur="1-1"] i { inline-size: 2.5rem; }
 .ap-vignette[data-cle="photos"][data-valeur="3-4"] i { inline-size: 1.875rem; }
+/* Le fond des photos : la carte (grise) et sa photo — « tels », la photo garde
+   son fond blanc ; « fondus », il n'y a plus que la pièce sur la carte. */
+.ap-vignette[data-cle="fonds"] i { position: relative; inline-size: 2rem; block-size: 2.5rem; border-radius: 2px; background: var(--ui-bord); }
+.ap-vignette[data-cle="fonds"][data-valeur="tels"] i { box-shadow: inset 0 0 0 5px var(--ui-bord); background: #fff; }
+.ap-vignette[data-cle="fonds"] i::after { content: ""; position: absolute; inset-inline: 30%; inset-block: 38% 30%; border-radius: 50% 50% 3px 3px; background: var(--ui-texte); opacity: .55; }
 .ap-v-titre { font-family: var(--ui-police); font-weight: 600; line-height: 1; letter-spacing: -.01em; }
 .ap-vignette[data-cle="titres"][data-valeur="sobre"] .ap-v-titre { font-size: 1rem; }
 .ap-vignette[data-cle="titres"][data-valeur="ample"] .ap-v-titre { font-size: 1.5rem; }

@@ -111,6 +111,9 @@ export type Cadre = {
   favoris: boolean;
   /** Réglage `catalogue.ajout_carte` : le « + » sur la photo des cartes éditoriales. */
   ajoutCarte: boolean;
+  /** Réglage `catalogue.marque_carte` : la marque au-dessus du nom, sur les
+   *  cartes éditoriales (une boutique de plusieurs marques). */
+  marqueCarte: boolean;
   /** Réglage `catalogue.achetes_ensemble` : les pièces que les commandes réunissent,
    *  sur la fiche et dans le tiroir du panier. */
   achetesEnsemble: boolean;
@@ -320,6 +323,7 @@ export function cadreDe(brut: CadreBrut): Cadre {
       && reglage<boolean>(reglages, "compte.obligatoire", true) !== false,
     favoris: reglage<boolean>(reglages, "catalogue.favoris", false) === true,
     ajoutCarte: reglage<boolean>(reglages, "catalogue.ajout_carte", false) === true,
+    marqueCarte: reglage<boolean>(reglages, "catalogue.marque_carte", false) === true,
     achetesEnsemble: reglage<boolean>(reglages, "catalogue.achetes_ensemble", false) === true,
     statistiques: reglage<boolean>(reglages, "vitrine.statistiques", false) === true,
     partage: reglage<boolean>(reglages, "vitrine.partage", false) === true,

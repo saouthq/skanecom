@@ -68,6 +68,7 @@ on:
       - "supabase/seed-phone-house.sql"
       - "supabase/seed-valises.sql"
       - "supabase/seed-maymar-chaussures.sql"
+      - "supabase/seed-maymar-chaussures-2.sql"
       - "supabase/apercu/**"
       - "supabase/functions/apercu-installer/**"
       - "supabase/fichiers-demo/**"
@@ -203,6 +204,7 @@ jobs:
           # Sur l'aperçu seulement : Maymar y devient une démonstration de chaussures de ville (le jeu local
           # garde le Maymar des valises, sur lequel s'appuient les parcours automatiques).
           installe graines seed-maymar-chaussures.sql supabase/seed-maymar-chaussures.sql
+          installe graines seed-maymar-chaussures-2.sql supabase/seed-maymar-chaussures-2.sql
           installe script codes-demo.sql supabase/apercu/codes-demo.sql
 
       - name: Les adresses de l'aperçu

@@ -44,6 +44,9 @@ html[data-boutons="pilule"] .btn { padding-inline: max(1.25rem, 1em); }
 /* La photo d'une carte suit les coins (un peu moins arrondie que la carte). */
 html[data-gabarit] :is(.ed-carte, .te-carte) .cadre-image { border-radius: var(--theme-radius-carte); }
 
+/* Le fond des photos « fondus » : les fonds clairs des photos de studio
+   prennent la teinte de la carte (le plus sombre des deux gagne). */
+html[data-fonds="fondus"] :is(.ed-carte, .te-carte) .cadre-image img { mix-blend-mode: darken; }
 html[data-cartes="cadre"] .ed-carte,
 html[data-cartes="ombre"] .ed-carte {
   padding: .625rem .625rem 1rem; background: var(--theme-surface); border-radius: var(--theme-radius-carte);

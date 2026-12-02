@@ -143,6 +143,8 @@ function CarteEditoriale({ produit, tailles, prixBarres = false, prioritaire = f
         {marqueur ? <span className="ed-marqueur" data-etat={precommande ? "precommande" : etat}>{marqueur}</span> : null}
       </Photo>
       <span className="ed-carte-corps">
+        {/* La marque (réglage catalogue.marque_carte : la feuille la montre). */}
+        {produit.marque ? <span className="ed-carte-marque">{produit.marque}</span> : null}
         <span className="ed-carte-ligne">
           <h3 className="ed-carte-nom">{champ(produit, "nom")}</h3>
           {prix !== null ? <PrixCarte classe="ed-carte-prix" produitId={produit.id} variantes={produit.variantes} /> : null}

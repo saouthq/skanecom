@@ -307,6 +307,14 @@ html[data-gabarit="editorial"] .puce { border-color: color-mix(in srgb, var(--th
 .ed-carte-corps { display: flex; flex-direction: column; gap: .5rem; }
 .ed-carte-ligne { display: flex; flex-direction: column; gap: .1875rem; }
 .ed-carte-nom { font-family: var(--theme-font-texte); font-size: var(--ed-texte-ui); font-weight: 400; line-height: 1.4; letter-spacing: 0; }
+/* La marque, au-dessus du nom : montrée par le réglage catalogue.marque_carte. */
+.ed-carte-marque { display: none; margin-block-end: -.25rem; font-size: .6875rem; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--theme-encre-doux); }
+html[data-marque-carte] .ed-carte-marque { display: block; }
+/* Au téléphone le nom et le prix s'empilent : le nom tient deux lignes, pas
+   plus, et les garde même court — les prix d'une rangée restent alignés. */
+@media (max-width: 699.98px) {
+  .ed-carte-nom { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-block-size: 2.8em; }
+}
 .ed-carte-prix { font-size: var(--ed-texte-ui); color: var(--theme-encre); white-space: nowrap; }
 .ed-carte-prix .dès { margin-inline-end: .3rem; font-size: .8125rem; color: var(--theme-encre-doux); }
 .ed-carte-nom { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size .35s var(--theme-courbe); align-self: flex-start; }

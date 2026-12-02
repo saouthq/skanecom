@@ -179,6 +179,10 @@ export const REGLAGES_STYLE = {
   // les cases du gabarit ; « contemporaine », des commandes pleines et
   // arrondies, des titres de page alignés, des barres d'outils en verre.
   allure: ["classique", "contemporaine"],
+  // Le fond des photos des cartes : « tels », chaque photo garde le sien ;
+  // « fondus », les fonds clairs (blanc, gris de studio) prennent la teinte
+  // de la carte : des photos de plusieurs marques font une seule grille.
+  fonds: ["tels", "fondus"],
 } as const;
 export type CleStyle = keyof typeof REGLAGES_STYLE;
 export type Style = { [K in CleStyle]: (typeof REGLAGES_STYLE)[K][number] };
@@ -219,7 +223,7 @@ const DEFINITIONS: Record<CodeTheme, Definition> = {
     },
     angles: ANGLES.droits,
     polices: { titres: "instrument-serif", texte: "instrument-sans" },
-    style: { coins: "droits", boutons: "pleins", teinte: "encre", cartes: "nues", photos: "4-5", titres: "ample", casse: "normale", densite: "normale", mode: "clair", animations: "oui", allure: "classique" },
+    style: { coins: "droits", boutons: "pleins", teinte: "encre", cartes: "nues", photos: "4-5", titres: "ample", casse: "normale", densite: "normale", mode: "clair", animations: "oui", allure: "classique", fonds: "tels" },
     sections: [
       { type: "hero", textes: {} },
       { type: "rayons", textes: {} },
@@ -238,7 +242,7 @@ const DEFINITIONS: Record<CodeTheme, Definition> = {
     },
     angles: ANGLES.doux,
     polices: { titres: "archivo", texte: "archivo" },
-    style: { coins: "doux", boutons: "pleins", teinte: "accent", cartes: "cadre", photos: "1-1", titres: "ample", casse: "majuscules", densite: "normale", mode: "clair", animations: "oui", allure: "classique" },
+    style: { coins: "doux", boutons: "pleins", teinte: "accent", cartes: "cadre", photos: "1-1", titres: "ample", casse: "majuscules", densite: "normale", mode: "clair", animations: "oui", allure: "classique", fonds: "tels" },
     sections: [
       { type: "hero", textes: {} },
       { type: "rayons", textes: {} },

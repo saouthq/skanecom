@@ -90,6 +90,7 @@ export default async function RacineBoutique({ children, params }: Props) {
       data-gabarit={cadre.theme.code}
       data-structure={cadre.theme.structure}
       data-monogramme={cadre.theme.monogramme ? "" : undefined}
+      data-marque-carte={cadre.marqueCarte ? "" : undefined}
       {...attributsDuStyle(cadre.theme.style)}
       className="h-full"
     >

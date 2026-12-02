@@ -158,3 +158,7 @@ retirer à sa demande.
 Les photos de `maymar/chaussures/` sont celles des marques (Repetto, Carel, Steve Madden, Schutz, Finsbury,
 Velasca, Meermin), reprises avec leurs catalogues publics par `outils/demo-chaussures/generer.mjs`. Elles
 restent la propriété de chaque marque : démonstration temporaire, à retirer à sa demande.
+
+Les fonds de studio (blanc cassé, gris) des photos de produit ont été ramenés au blanc par
+`outils/demo-chaussures/fonds.mjs`, pour que les photos de plusieurs marques fassent une seule
+grille ; les souliers eux-mêmes ne sont pas retouchés.

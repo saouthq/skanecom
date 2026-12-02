@@ -68,6 +68,7 @@ const LIBELLES: { [K in CleStyle]: { titre: string; choix: Record<Style[K], stri
   mode: { titre: "Mode", choix: { clair: "Clair", sombre: "Sombre" } },
   animations: { titre: "Animations", choix: { oui: "Sobres", expressives: "Expressives", non: "Aucune" } },
   allure: { titre: "Allure de l'interface", choix: { classique: "Classique", contemporaine: "Contemporaine" } },
+  fonds: { titre: "Fond des photos", choix: { tels: "Chacune le sien", fondus: "Un seul fond" } },
 };
 
 const PAGES_FIXES: { chemin: string; nom: string }[] = [
@@ -1143,6 +1144,7 @@ export function EditeurApparence({
             <Groupe cle="teinte" valeur={contenu.style.teinte} regler={reglerStyle} couleurs={c} />
             <Groupe cle="cartes" valeur={contenu.style.cartes} regler={reglerStyle} />
             <Groupe cle="photos" valeur={contenu.style.photos} regler={reglerStyle} />
+            <Groupe cle="fonds" valeur={contenu.style.fonds} regler={reglerStyle} />
           </section>
 
           {/* 5. Le rythme */}
