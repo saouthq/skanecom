@@ -12,6 +12,7 @@ import { MODES_SUPPORT, type ModeSupport } from "./support";
 export const ACTIONS: Record<string, string> = {
   "boutique.creer": "Boutique créée",
   "boutique.metier": "Préréglage du métier posé",
+  "demonstration.remplir": "Démonstration remplie depuis une autre",
   "boutique.statut": "Statut changé",
   "boutique.demonstration": "Cliente ou démonstration",
   "domaine.ajouter": "Domaine ajouté",

@@ -145,6 +145,11 @@ export default async function FicheBoutique({ params, searchParams }: {
   const codeFormule = formules.boutiques.find((x) => x.id === b.id)?.formule ?? null;
   const formule = formules.formules.find((x) => x.code === codeFormule) ?? null;
   const metiers = (dm ?? []) as Metier[];
+  // Une démonstration vide : les démonstrations dont elle peut prendre le catalogue (même métier d'abord).
+  const sourcesDemo = b.demonstration && superAdmin && f.compteurs.produits === 0
+    ? (((await clientService().rpc("console_sources_demonstration", { p_cible: b.id })).data ?? []) as
+        { id: string; slug: string; nom: string; nb_produits: number; rayons_communs: number }[])
+    : [];
   const nomsFormules = new Map(formules.formules.map((x) => [x.code, x.nom]));
   const nomsMetiers = new Map(metiers.map((m) => [m.code, m.nom]));
   const actifs = equipe.filter((m) => m.actif);
@@ -512,6 +517,26 @@ export default async function FicheBoutique({ params, searchParams }: {
               <div><dt>Variantes</dt><dd>{f.compteurs.variantes}</dd></div>
               <div><dt>Rayons</dt><dd>{f.compteurs.categories}</dd></div>
             </dl>
+            {sourcesDemo.length ? (
+              <form action={`/boutiques/${b.slug}/remplir`} method="post" className="carte-corps pile">
+                <input type="hidden" name="boutique_id" value={b.id} />
+                <p className="aide">
+                  Une démonstration vide ne montre rien. Prenez le catalogue d&apos;une démonstration du même métier : ses articles,
+                  leurs déclinaisons et leurs photos, et son accueil, au nom de cette boutique. Tout se change ensuite.
+                </p>
+                <label className="champ">
+                  <span>Catalogue de</span>
+                  <select name="source" className="entree" defaultValue={sourcesDemo[0].id}>
+                    {sourcesDemo.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.nom} — {d.nb_produits} article{d.nb_produits > 1 ? "s" : ""}{d.rayons_communs ? " · mêmes rayons" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button type="submit" className="btn btn-primaire btn-bloc"><Icone nom="colis" /> Remplir la démonstration</button>
+              </form>
+            ) : null}
             <div className="carte-pied">
               <Link href={`/boutiques/${b.slug}/import`} className="btn btn-second btn-bloc">
                 <Icone nom="importer" /> Importer un catalogue
