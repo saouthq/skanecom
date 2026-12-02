@@ -5,6 +5,7 @@ import { ApplicationBackoffice } from "@/components/console/ApplicationBackoffic
 import { Coquille, type LienCoquille } from "@/components/console/Coquille";
 import { CompteurCommandes } from "@/components/console/Veille";
 import { LIBELLES_ROLE, PEUT_CONFIRMER } from "@/lib/gestion/libelles";
+import { AvisReserve } from "@/components/console/AvisReserve";
 import { MODES_SUPPORT, type ModeSupport } from "@/lib/console/support";
 import { BandeauSupport } from "@/components/console/AccesSupport";
 import { enFond, envoyerFile } from "@/lib/gestion/skanfact";
@@ -187,6 +188,13 @@ export default async function BackofficeBoutique({
       }]
     : [];
   const vitrineSeule = Boolean(etatDemandes?.site_vitrine && lienDemandes.length);
+  // Un site vitrine qui n'a jamais pris de commande : rien de ce qui compte des ventes (Commandes,
+  // Tableau de bord, Encaissements) n'a à paraître au menu. Une première commande saisie les ramène.
+  let sansVente = false;
+  if (vitrineSeule) {
+    const { count } = await (await clientSession()).from("commandes").select("id", { count: "exact", head: true }).eq("boutique_id", boutique.boutique_id);
+    sansVente = (count ?? 0) === 0;
+  }
   const lienCommandes = {
     href: `/gestion/${slug}`, libelle: "Commandes", icone: "commandes" as const, exact: true, aussi: [`/gestion/${slug}/commandes/`],
     extra: <CompteurCommandes slug={slug} muet={!PEUT_CONFIRMER.includes(boutique.role)} />,
@@ -195,10 +203,10 @@ export default async function BackofficeBoutique({
   const liens: LienCoquille[] = [
     { href: `/gestion/${slug}/aujourdhui`, libelle: "Aujourd'hui", icone: "horloge" },
     ...(vitrineSeule ? lienDemandes : []),
-    lienCommandes,
+    ...(sansVente ? [] : [lienCommandes]),
     ...(DIRECTION.includes(boutique.role)
       ? [
-          { href: `/gestion/${slug}/tableau`, libelle: "Tableau de bord", icone: "graphique" as const },
+          ...(sansVente ? [] : [{ href: `/gestion/${slug}/tableau`, libelle: "Tableau de bord", icone: "graphique" as const }]),
           // Les visites de la vitrine, si la boutique les mesure (ou les a mesurées).
           ...((vi as { actif: boolean; compte: boolean } | null)?.actif || (vi as { compte: boolean } | null)?.compte
             ? [{ href: `/gestion/${slug}/visites`, libelle: "Visites", icone: "oeil" as const }]
@@ -207,7 +215,7 @@ export default async function BackofficeBoutique({
           ...((lt as { actif: boolean; inscrits: number } | null)?.actif || (lt as { inscrits: number } | null)?.inscrits
             ? [{ href: `/gestion/${slug}/lettre`, libelle: "Lettre", icone: "courriel" as const }]
             : []),
-          { href: `/gestion/${slug}/encaissements`, libelle: "Encaissements", icone: "billet" as const },
+          ...(sansVente ? [] : [{ href: `/gestion/${slug}/encaissements`, libelle: "Encaissements", icone: "billet" as const }]),
           ...lienSkanFact,
         ]
       : []),
@@ -266,7 +274,7 @@ export default async function BackofficeBoutique({
     <>
     {application ? <ApplicationBackoffice slug={slug} /> : null}
     <Coquille
-      accueil={`/gestion/${slug}`}
+      accueil={vitrineSeule ? `/gestion/${slug}/demandes` : `/gestion/${slug}`}
       titre={boutique.nom}
       sousTitre="Backoffice"
       logo={boutique.nom.trim().charAt(0).toUpperCase()}
@@ -306,6 +314,7 @@ export default async function BackofficeBoutique({
       ) : undefined}
     >
       <GardeModifications />
+      <Suspense fallback={null}><AvisReserve role={LIBELLES_ROLE[boutique.role] ?? ""} /></Suspense>
       {children}
     </Coquille>
     </>

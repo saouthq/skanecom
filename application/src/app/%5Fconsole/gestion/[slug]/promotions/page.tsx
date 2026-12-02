@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
+import { Confirmation } from "@/components/console/Confirmation";
 import { Icone } from "@/components/console/Icone";
 import { BoutonCopier } from "@/components/console/BoutonCopier";
 import { OuvrirDetails } from "@/components/console/OuvrirDetails";
@@ -187,12 +188,16 @@ function CarteCode({ x, boutique, vitrine, maintenant, regle, action }: {
             ) : null}
             {!x.a_servi ? (
               // Un code peut déjà circuler (une carte dans les colis, une story) : on demande d'abord.
-              <form action={action} method="post"
-                    data-confirmer={`Retirer le code ${x.code} ? Il disparaît : un client qui l'a encore (une carte, une story) le verra refusé. « Couper » le suspend sans le perdre.`}>
-                <input type="hidden" name="geste" value="retirer" />
-                <input type="hidden" name="code_id" value={x.id} />
-                <button className="btn btn-danger"><Icone nom="corbeille" taille={14} /> Retirer</button>
-              </form>
+              <Confirmation
+                id={`retirer-code-${x.id}`}
+                declencheur={<><Icone nom="corbeille" taille={14} /> Retirer</>}
+                classeDeclencheur="btn btn-danger"
+                titre={`Retirer le code ${x.code} ?`}
+                texte="Il disparaît : un client qui l'a encore (une carte, une story) le verra refusé. « Couper » le suspend sans le perdre."
+                action={action}
+                champs={{ geste: "retirer", code_id: x.id }}
+                bouton="Oui, retirer le code"
+              />
             ) : null}
           </>
         ) : null}

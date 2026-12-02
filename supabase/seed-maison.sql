@@ -36,7 +36,7 @@ begin
     -- Les réglages du préréglage maison.
     (b, 'catalogue.favoris',                 'true'),
     (b, 'vitrine.partage',                   'true'),
-    (b, 'contact.telephone',                 '"+216 70 000 005"'),
+    (b, 'contact.telephone',                 '"21670000005"'),
     (b, 'contact.whatsapp',                  '"21670000005"'),
     (b, 'contact.instagram',                 '"@dar.alia"'),
     (b, 'contact.horaires',                  '"Du lundi au samedi, de 9 h à 19 h"'),

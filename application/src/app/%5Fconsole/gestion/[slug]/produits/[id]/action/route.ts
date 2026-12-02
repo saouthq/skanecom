@@ -282,6 +282,17 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       })}#t-fiche`);
     }
 
+    case "supprimer-declinaison": {
+      // Une déclinaison créée par erreur : elle quitte le produit. Refusée pour la dernière, ou tant
+      // qu'une commande ou un devis en cours la porte (la base dit pourquoi).
+      const { data, error } = await sb.rpc("gestion_supprimer_declinaison", { p_boutique_id: b, p_variante_id: texte("variante_id") });
+      if (error) return ici("t-declinaisons")(error.hint === "retenu" ? `${error.message}.` : messageCatalogue(error.hint, error.message));
+      const fait = data as { libelle: string; stock: number; fichiers: string[] };
+      await Promise.all((fait.fichiers ?? []).map((chemin) =>
+        retirerPhoto(chemin).catch((e) => console.error("déclinaison supprimée : retrait du fichier en échec", chemin, e))));
+      return ici("t-declinaisons")(`« ${fait.libelle} » est supprimée${fait.stock > 0 ? ` : ${fait.stock} pièce${fait.stock > 1 ? "s" : ""} en moins au stock` : ""}.`, true);
+    }
+
     case "supprimer": {
       // Le produit quitte le catalogue ; ses commandes passées gardent leurs lignes. Refusé tant qu'il
       // est dans une commande ou un devis en cours, ou dans un lot (la base dit pourquoi).

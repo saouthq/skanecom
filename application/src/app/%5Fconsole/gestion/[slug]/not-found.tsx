@@ -32,6 +32,7 @@ const ECRANS: Record<string, Raison> = {
   visites: { titre: "Visites : fonction coupée", icone: "graphique", ...PAR_REGLAGE("Mesure d'audience", "vitrine", "Fonctions de la vitrine") },
   lettre: { titre: "Lettre d'information : fonction coupée", icone: "courriel", ...PAR_REGLAGE("Lettre d'information", "vitrine", "Fonctions de la vitrine") },
   paniers: { titre: "Paniers : fonction coupée", icone: "panier", ...PAR_REGLAGE("Relance des paniers", "commandes", "Commandes") },
+  demandes: { titre: "Demandes : fonction coupée", icone: "message", ...PAR_REGLAGE("Formulaire de contact", "contact", "Contact et réseaux") },
   promotions: { titre: "Promotions : module fermé", icone: "etiquette", ...PAR_MODULE("Promotions") },
   devis: { titre: "Devis : module fermé", icone: "fichier", ...PAR_MODULE("Devis") },
   sav: { titre: "Service après-vente : module fermé", icone: "outil", ...PAR_MODULE("Service après-vente") },

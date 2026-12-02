@@ -6,6 +6,7 @@ import { BonCommande } from "@/components/console/BonCommande";
 import { Icone } from "@/components/console/Icone";
 import { ScanVersFiche } from "@/components/console/ScanVersFiche";
 import { clientSession, exigeMembre } from "@/lib/console/session";
+import { NavStock } from "@/components/console/NavStock";
 import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import { formateMontant } from "@/lib/prix";
 import { urlFichier } from "@/lib/photos";
@@ -58,15 +59,12 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
         actions={stocke ? (
           <>
             <ScanVersFiche base={catalogue} />
-            <Link className="btn btn-second" href={`/gestion/${slug}/stock/etat`}><Icone nom="colis" taille={16} /> Tout le stock</Link>
-            {lieuxActifs ? <Link className="btn btn-second" href={`/gestion/${slug}/stock/lieux`}><Icone nom="lieu" taille={16} /> Lieux</Link> : null}
-            <Link className="btn btn-second" href={`/gestion/${slug}/stock/journal`}><Icone nom="journal" taille={16} /> Journal</Link>
-            <Link className="btn btn-second" href={`/gestion/${slug}/stock/inventaire`}><Icone nom="coche" taille={16} /> Faire un inventaire</Link>
             <Link className="btn btn-primaire" href={`${catalogue}/reception`}><Icone nom="colis" taille={16} /> Réception d&apos;un arrivage</Link>
           </>
         ) : null}
       />
       <div className="pile">
+        <NavStock slug={slug} actif="apercu" lieux={lieuxActifs} saisie={stocke} />
         <section className="tb-chiffres st-chiffres" aria-label="Le stock en un coup d'œil">
           <Link className="carte tb-chiffre tb-chiffre-fort st-chiffre-lien" href={`/gestion/${slug}/stock/etat`}>
             <p className="tb-libelle">En stock</p>

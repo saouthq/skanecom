@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EnTetePage } from "@/components/console/Coquille";
+import { NavStock } from "@/components/console/NavStock";
 import { Confirmation } from "@/components/console/Confirmation";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
@@ -45,6 +46,7 @@ export default async function Lieux({
           : undefined}
       />
       <div className="pile">
+        <NavStock slug={slug} actif="lieux" lieux={e.actif} saisie={PEUT_STOCKER.includes(boutique.role)} />
         {messages.ok ? <p className="message message-succes" role="status">{messages.ok}</p> : null}
         {messages.erreur ? <p className="message message-erreur" role="alert">{messages.erreur}</p> : null}
 

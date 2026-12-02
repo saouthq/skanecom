@@ -202,7 +202,7 @@ export default async function Caracteristiques({
                                 <span style={{ inlineSize: `${part}%` }} data-complet={part === 100 ? "" : undefined} />
                               </div>
                               <p className="ft-couverture-texte tabular-nums">
-                                <b>{c.renseignes}</b> sur {c.concernes} produit{c.concernes > 1 ? "s" : ""} renseigné{c.renseignes > 1 ? "s" : ""} · {part} %
+                                <b>{c.renseignes}</b> sur {c.concernes} produit{c.concernes > 1 ? "s" : ""} renseigné{c.concernes > 1 ? "s" : ""} · {part} %
                                 {c.valeurs.length ? <span className="ft-valeurs">{c.valeurs.map((v) => <span key={v.valeur} className="ft-valeur">{lisible(v.valeur, a)} <span className="discret">×{v.n}</span></span>)}</span> : null}
                               </p>
                             </div>

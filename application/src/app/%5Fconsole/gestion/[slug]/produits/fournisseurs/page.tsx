@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Prix } from "@/components/Prix";
 import { EnTetePage } from "@/components/console/Coquille";
+import { Confirmation } from "@/components/console/Confirmation";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { etatAchats, type Fournisseur } from "@/lib/gestion/achats";
@@ -92,6 +93,21 @@ export default async function Fournisseurs({ params, searchParams }: {
                 <Champs f={f} suffixe={f.id} />
                 <div className="carte-pied"><button type="submit" className="btn btn-primaire">Enregistrer</button></div>
               </form>
+              {/* Créé en double, par erreur : il se retire tant qu'aucun arrivage n'est à son nom. */}
+              {f.attendus + f.recus === 0 ? (
+                <Confirmation
+                  id={`retirer-fournisseur-${f.id}`}
+                  declencheur={<><Icone nom="corbeille" taille={14} /> Retirer ce fournisseur</>}
+                  classeDeclencheur="btn btn-danger btn-petit frn-retirer"
+                  titre={`Retirer « ${f.nom} » ?`}
+                  texte="Aucun arrivage n'est à son nom : il quitte la liste, sans rien changer à vos achats."
+                  action={action}
+                  champs={{ geste: "retirer", id: f.id }}
+                  bouton="Oui, retirer le fournisseur"
+                />
+              ) : (
+                <p className="aide frn-retirer">Il a des arrivages à son nom : l&apos;historique de vos achats le garde. Vous pouvez le renommer.</p>
+              )}
             </details>
           </section>
         ))}

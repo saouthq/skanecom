@@ -5,7 +5,9 @@ import { EnvoiAuChangement } from "@/components/console/EnvoiAuChangement";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { quand } from "@/lib/gestion/libelles";
-import { MOTIFS, type JournalStock } from "@/lib/gestion/stock";
+import { NavStock } from "@/components/console/NavStock";
+import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
+import { MOTIFS, lieuxActifs, type JournalStock } from "@/lib/gestion/stock";
 import { articleDuCodeBarres } from "@/lib/gestion/codes";
 import { ScanDansChamp } from "@/components/console/ScanDansChamp";
 
@@ -50,6 +52,7 @@ export default async function Journal({
         description="Chaque pièce entrée ou sortie, avec sa raison : vente, retour, réception, inventaire, casse."
       />
       <div className="pile">
+        <NavStock slug={slug} actif="journal" lieux={await lieuxActifs(sb, boutique.boutique_id)} saisie={PEUT_STOCKER.includes(boutique.role)} />
         <form className="carte jr-filtres" method="get" data-envoi-auto>
           <EnvoiAuChangement />
           <label className="champ">

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Confirmation } from "@/components/console/Confirmation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Compteur } from "@/components/console/Compteur";
 import { FormVersement } from "@/components/console/FormVersement";
@@ -43,7 +44,7 @@ export default async function EncaissementsPage({
 }) {
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
-  if (!DIRECTION.includes(boutique.role)) redirect(`/gestion/${slug}`);
+  if (!DIRECTION.includes(boutique.role)) redirect(`/gestion/${slug}?reserve=encaissements`);
   const sb = await clientSession();
   const { data, error } = await sb.rpc("gestion_encaissements", { p_boutique_id: boutique.boutique_id });
   if (error) throw new Error(`Encaissements illisibles : ${error.message}`);
@@ -164,12 +165,18 @@ export default async function EncaissementsPage({
                         ))}
                       </p>
                       {saisit && !v.annule_le ? (
-                        <form method="post" action={action} className="ec-annuler">
-                          <input type="hidden" name="geste" value="annuler" />
-                          <input type="hidden" name="versement" value={v.id} />
+                        <div className="ec-annuler">
                           <span className="discret">Une erreur de saisie ? Ses colis redeviendront à recevoir ; il reste au journal.</span>
-                          <button type="submit" className="btn btn-second btn-petit">Annuler ce versement</button>
-                        </form>
+                          <Confirmation
+                            id={`annuler-versement-${v.id}`}
+                            declencheur="Annuler ce versement"
+                            titre="Annuler ce versement ?"
+                            texte={<>Le versement de <b>{nomTransporteur(v.transporteur)}</b> est annulé : ses colis redeviennent « à recevoir », et il reste au journal, barré. Vous pourrez le ressaisir.</>}
+                            action={action}
+                            champs={{ geste: "annuler", versement: v.id }}
+                            bouton="Oui, annuler le versement"
+                          />
+                        </div>
                       ) : null}
                       {v.annule_le ? <p className="discret">Annulé{v.annule_par ? ` par ${v.annule_par}` : ""}.</p> : null}
                     </details>
@@ -200,12 +207,18 @@ export default async function EncaissementsPage({
                           ))}
                         </p>
                         {saisit && !v.annule_le ? (
-                          <form method="post" action={action} className="ec-annuler">
-                            <input type="hidden" name="geste" value="annuler" />
-                            <input type="hidden" name="versement" value={v.id} />
+                          <div className="ec-annuler">
                             <span className="discret">Une erreur de saisie ? Ses colis redeviendront à recevoir ; il reste au journal.</span>
-                            <button type="submit" className="btn btn-second btn-petit">Annuler ce versement</button>
-                          </form>
+                            <Confirmation
+                              id={`annuler-versement-${v.id}`}
+                              declencheur="Annuler ce versement"
+                              titre="Annuler ce versement ?"
+                              texte={<>Le versement de <b>{nomTransporteur(v.transporteur)}</b> est annulé : ses colis redeviennent « à recevoir », et il reste au journal, barré. Vous pourrez le ressaisir.</>}
+                              action={action}
+                              champs={{ geste: "annuler", versement: v.id }}
+                              bouton="Oui, annuler le versement"
+                            />
+                          </div>
                         ) : null}
                         {v.annule_le ? <p className="discret">Annulé{v.annule_par ? ` par ${v.annule_par}` : ""}.</p> : null}
                       </details>

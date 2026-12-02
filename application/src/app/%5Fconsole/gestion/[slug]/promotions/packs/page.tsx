@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "@/components/ImageFichier";
 import { notFound } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
+import { Confirmation } from "@/components/console/Confirmation";
 import { Icone } from "@/components/console/Icone";
 import { FormLot } from "@/components/console/FormLot";
 import { OngletsPromotions } from "@/components/console/OngletsPromotions";
@@ -166,12 +167,16 @@ function CarteLot({ lot, regle, action, produits }: {
             <input type="hidden" name="lot_id" value={lot.id} />
             <button className="btn btn-second">{lot.actif ? "Couper" : "Remettre en vente"}</button>
           </form>
-          <form action={action} method="post"
-                data-confirmer={`Retirer le pack « ${lot.nom} » ? Il disparaît et ne reviendra pas. « Couper » le retire de la vente sans le perdre.`}>
-            <input type="hidden" name="geste" value="retirer" />
-            <input type="hidden" name="lot_id" value={lot.id} />
-            <button className="btn btn-danger"><Icone nom="corbeille" taille={14} /> Retirer</button>
-          </form>
+          <Confirmation
+            id={`retirer-pack-${lot.id}`}
+            declencheur={<><Icone nom="corbeille" taille={14} /> Retirer</>}
+            classeDeclencheur="btn btn-danger"
+            titre={`Retirer le pack « ${lot.nom} » ?`}
+            texte="Il disparaît et ne reviendra pas. « Couper » le retire de la vente sans le perdre."
+            action={action}
+            champs={{ geste: "retirer", lot_id: lot.id }}
+            bouton="Oui, retirer le pack"
+          />
         </div>
       ) : null}
     </li>

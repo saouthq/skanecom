@@ -53,7 +53,7 @@ export default async function TableauDeBord({
 }) {
   const [{ slug }, recherche] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
-  if (!DIRECTION.includes(boutique.role)) redirect(`/gestion/${slug}`);
+  if (!DIRECTION.includes(boutique.role)) redirect(`/gestion/${slug}?reserve=tableau`);
   const jours = PERIODES.find((p) => String(p) === recherche.jours) ?? 30;
   const sb = await clientSession();
   const [{ data, error }, { data: dob, error: eob }] = await Promise.all([

@@ -9,6 +9,7 @@ import { quand, telephoneLisible } from "@/lib/gestion/libelles";
 import { FILTRES_CLIENTS, pastilleConfiance, type ListeClients } from "@/lib/gestion/clients";
 import { RaccourciRecherche } from "@/components/console/Raccourcis";
 import { PEUT_DECIDER_PRO } from "@/lib/gestion/pro";
+import { PEUT_SAISIR } from "@/lib/gestion/saisie";
 
 export const metadata: Metadata = { title: "Clients" };
 
@@ -60,6 +61,7 @@ export default async function Clients({
           ? `dont ${liste.compteurs.fideles} fidèle${liste.compteurs.fideles > 1 ? "s" : ""}`
           : "aucun fidèle encore"} (livré${liste.compteurs.fideles > 1 ? "s" : ""} au moins deux fois).`}
         actions={
+          <>
           <form role="search" method="get" action={base} className="bo-recherche">
             <input type="hidden" name="filtre" value={filtre.cle} />
             <label htmlFor="q" className="sr-only">Chercher un client</label>
@@ -71,6 +73,11 @@ export default async function Clients({
             <RaccourciRecherche cible="q" />
             <button type="submit" className="btn btn-second">Chercher</button>
           </form>
+          {/* Un client rencontré au magasin, au téléphone : sa fiche avant sa première commande. */}
+          {PEUT_SAISIR.includes(boutique.role) ? (
+            <Link className="btn btn-primaire" href={`${base}/nouveau`}><Icone nom="plus" taille={16} /> Nouveau client</Link>
+          ) : null}
+          </>
         }
       />
 

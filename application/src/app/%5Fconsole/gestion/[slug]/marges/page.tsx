@@ -63,7 +63,7 @@ export default async function PageMarges({ params }: { params: Promise<{ slug: s
           <section className="carte mg-tuile" aria-labelledby="mg-stock">
             <h2 id="mg-stock" className="mg-tuile-titre">Le stock vaut</h2>
             <p className="mg-tuile-valeur"><Prix millimes={m.stock.valeur_achat} fort /></p>
-            <p className="discret">au prix d&apos;achat · <Prix millimes={m.stock.valeur_vente} /> au prix de vente · {m.stock.pieces} pièces</p>
+            <p className="discret">au prix d&apos;achat · <Prix millimes={m.stock.valeur_vente} /> au prix de vente · {m.stock.pieces.toLocaleString("fr-FR")} pièce{m.stock.pieces > 1 ? "s" : ""}</p>
           </section>
         </div>
 

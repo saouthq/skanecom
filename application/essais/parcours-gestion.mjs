@@ -595,6 +595,11 @@ if (section("2")) {
     verifie((await page.locator(".jr-ligne").first().innerText()).includes("Perte ou vol"), "le journal la nomme « Perte ou vol », pas « Casse »");
     // Tout le stock : article par article, à vendre et promis ; la recherche et les filtres.
     await page.goto(`${C}/gestion/maymar/stock`, { waitUntil: "networkidle" });
+    // Le chiffre de la carte sombre se lit (il a été noir sur noir : le lien éteignait la couleur de la carte).
+    const lisible = await page.locator(".tb-chiffre-fort .tb-valeur").evaluate((e) => getComputedStyle(e).color !== getComputedStyle(e.closest(".tb-chiffre-fort")).backgroundColor);
+    verifie(lisible && /^\d/.test(await page.locator(".tb-chiffre-fort .tb-valeur").innerText()), "le nombre de pièces en stock se lit sur sa carte sombre");
+    verifie((await page.locator(".st-nav [aria-current]").innerText()).trim() === "Vue d'ensemble" && await page.locator(".st-nav a").count() >= 5,
+      `les écrans du stock en onglets : ${(await page.locator(".st-nav").innerText()).replace(/\s+/g, " ")}`);
     await clic(page, page.getByRole("link", { name: /Tout le stock/ }).first());
     await page.waitForURL(/\/stock\/etat/);
     await page.waitForLoadState("networkidle");
@@ -889,6 +894,45 @@ if (section("2")) {
     verifie((await page.locator(".message-succes").innerText()).includes("« Cadenas d'essai » est supprimé"), "supprimé : retour au catalogue, le message le dit");
     // (demandée hors de la page : un 404 voulu n'est pas un défaut du parcours)
     verifie((await litBrut(page.context(), new URL(fiche).pathname)) === 404, "sa fiche n'existe plus");
+  });
+
+  await etape("une taille créée par erreur se supprime ; jamais la dernière", async () => {
+    await page.goto(`${C}/gestion/maymar/produits/nouveau`, { waitUntil: "networkidle" });
+    await clic(page, page.locator("#nom"));
+    await tape(page, "Gourde d'essai");
+    await clic(page, page.locator("#prix"));
+    await tape(page, "25");
+    await clic(page, page.locator("fieldset.decl").getByRole("button", { name: "Taille", exact: true }));
+    await clic(page, page.locator("#axe-val-0"));
+    await tape(page, "S, M, XXL");
+    await envoie(page.getByRole("button", { name: "Créer le produit" }));
+    await page.waitForURL(/\/produits\/[0-9a-f-]{36}\?ok=/);
+    const fiche = page.url().split(/[?#]/)[0];
+    await page.getByRole("tab", { name: /Prix et stock/ }).click();
+    const xxl = page.locator(".var", { has: page.locator(".var-nom", { hasText: /^XXL$/ }) });
+    await clic(page, xxl.getByRole("button", { name: "Supprimer", exact: true }));
+    const demande = xxl.getByRole("dialog");
+    verifie(await demande.isVisible() && (await demande.innerText()).includes("Supprimer « XXL » ?") && (await demande.innerText()).includes("décochez « En vente »"),
+      "supprimer une déclinaison demande d'abord, et rappelle qu'on peut seulement ne plus la vendre");
+    await capture(page, "gestion-supprimer-declinaison");
+    await envoie(demande.getByRole("button", { name: "Oui, supprimer la déclinaison" }));
+    verifie((await ok()).includes("« XXL » est supprimée"), `la taille en trop est supprimée (« ${await ok()} »)`);
+    await page.getByRole("tab", { name: /Prix et stock/ }).click();
+    verifie((await page.locator(".var-nom").allInnerTexts()).join(" ") === "S M", `il reste S et M (${(await page.locator(".var-nom").allInnerTexts()).join(", ")})`);
+    // La dernière déclinaison d'un produit ne se supprime pas : la base le refuse, même postée à la main.
+    const m = await page.locator(".var", { has: page.locator(".var-nom", { hasText: /^M$/ }) }).getAttribute("id");
+    await clic(page, page.locator(".var", { has: page.locator(".var-nom", { hasText: /^S$/ }) }).getByRole("button", { name: "Supprimer", exact: true }));
+    await envoie(page.locator(".var", { has: page.locator(".var-nom", { hasText: /^S$/ }) }).getByRole("button", { name: "Oui, supprimer la déclinaison" }));
+    await page.getByRole("tab", { name: /Prix et stock/ }).click();
+    verifie(await page.locator(".var").count() === 1 && await page.locator(".var-supprimer").count() === 0, "une seule déclinaison : plus de « Supprimer » sur elle");
+    const r = await posteBrut(ctx, `${new URL(fiche).pathname}/action`, { action: "supprimer-declinaison", variante_id: (m ?? "").replace("var-", "") });
+    verifie(r.status === 303 && decodeURIComponent(r.location.replace(/\+/g, " ")).includes("seule déclinaison de ce produit"),
+      `postée à la main, la suppression de la dernière est refusée (${r.status})`);
+    // Le produit d'essai quitte le catalogue.
+    await page.goto(fiche, { waitUntil: "networkidle" });
+    await clic(page, page.locator(".fo-supprimer").getByRole("button", { name: /Supprimer le produit/ }));
+    await clic(page, page.locator("#supprimer-produit").getByRole("button", { name: "Supprimer définitivement" }));
+    await page.waitForURL(/\/produits\?ok=/, { timeout: 20000 });
   });
 
   await etape("un produit neuf, puis en vitrine", async () => {
@@ -1669,7 +1713,10 @@ if (section("2")) {
     const saisi = page.locator(".ec-versement", { hasText: "VIR-PARCOURS" });
     verifie((await saisi.innerText()).includes("−5,000 TND") && (await saisi.innerText()).includes("gerant@maymar.test"), "il entre au journal, avec son auteur");
     await clic(page, saisi.locator("summary"));
-    await envoie(saisi.getByRole("button", { name: "Annuler ce versement" }));
+    // Un geste lourd : il demande d'abord (la même confirmation que tous les retraits).
+    await clic(page, saisi.getByRole("button", { name: "Annuler ce versement" }));
+    verifie(await saisi.getByRole("dialog").isVisible() && (await saisi.getByRole("dialog").innerText()).includes("Annuler ce versement ?"), "annuler un versement demande d'abord");
+    await envoie(saisi.getByRole("button", { name: "Oui, annuler le versement" }));
     await page.waitForURL(/fait=annule/);
     verifie((await page.locator(".ec-versement", { hasText: "VIR-PARCOURS" }).innerText()).includes("Annulé"), "une saisie erronée s'annule : elle reste au journal, barrée");
     verifie((await page.locator(".ec-groupe").first().locator(".ec-colis-ligne").count()) === colis, "ses colis redeviennent à recevoir");
@@ -1706,6 +1753,39 @@ if (section("2")) {
     verifie(refus >= 1 && lignes === refus && (await page.locator(".cl-liste").innerText()).includes("refus"),
       `l'onglet « Avec refus » : ${refus} client(s), dont celui du colis refusé tout à l'heure, chacun avec son compte de refus`);
     await capture(page, "gestion-clients");
+  });
+
+  await etape("un client rencontré au magasin : sa fiche avant sa première commande, ses coordonnées corrigées", async () => {
+    await page.goto(`${C}/gestion/maymar/clients`, { waitUntil: "networkidle" });
+    await clic(page, page.getByRole("link", { name: "Nouveau client" }));
+    await page.waitForURL(/\/clients\/nouveau$/);
+    await clic(page, page.locator("#nom"));
+    await tape(page, "Lina Mejri");
+    await clic(page, page.locator("#telephone"));
+    await tape(page, "20 999 001");
+    await envoie(page.getByRole("button", { name: "Créer le client" }));
+    await page.waitForURL(/\/clients\/[0-9a-f-]{36}\?ok=/);
+    const tete = (await page.locator(".page-tete").innerText()).replace(/\s+/g, " ");
+    verifie((await ok()).includes("« Lina Mejri » est créé") && tete.includes("Lina Mejri") && tete.includes("+216 20 999 001"),
+      `le client est créé, sa fiche s'ouvre (« ${await ok()} »)`);
+    // Un numéro ne sert qu'à un client.
+    const double = await posteBrut(ctx, "/gestion/maymar/clients/nouveau/action", { nom: "Une autre", telephone: "+216 20 999 001", email: "" });
+    verifie(double.status === 303 && decodeURIComponent(double.location.replace(/\+/g, " ")).includes("déjà celui d'un client de la boutique : Lina Mejri"),
+      `le même numéro une seconde fois : refusé, en nommant le client (${double.status})`);
+    // Son nom mal orthographié, son numéro qui change.
+    const coordonnees = page.locator("details:has(#t-coordonnees)");
+    await clic(page, coordonnees.locator("summary"));
+    await coordonnees.locator("#cl-nom").fill("");
+    await clic(page, coordonnees.locator("#cl-nom"));
+    await tape(page, "Lina Mejri-Ayari");
+    await coordonnees.locator("#cl-telephone").fill("");
+    await clic(page, coordonnees.locator("#cl-telephone"));
+    await tape(page, "20 999 002");
+    await envoie(coordonnees.getByRole("button", { name: "Enregistrer" }));
+    const apres = (await page.locator(".page-tete").innerText()).replace(/\s+/g, " ");
+    verifie((await ok()).includes("Coordonnées enregistrées") && apres.includes("Lina Mejri-Ayari") && apres.includes("+216 20 999 002"),
+      `ses coordonnées sont corrigées (${apres.slice(0, 90)})`);
+    await capture(page, "gestion-client-coordonnees");
   });
 
   let ficheClient = "";
@@ -1811,7 +1891,9 @@ if (section("2")) {
     await entre(p, "maymar");
     verifie(true, "son mot de passe choisi, il entre dans le backoffice de Maymar");
     await p.goto(`${C}/gestion/maymar/equipe`, { waitUntil: "networkidle" });
-    verifie(/\/gestion\/maymar$/.test(p.url()), "la page de l'équipe n'est pas pour la préparation");
+    const reserve = (await p.locator(".avis-reserve").innerText().catch(() => "")).replace(/\s+/g, " ");
+    verifie(/\/gestion\/maymar\?reserve=equipe$/.test(p.url()) && reserve.includes("« Équipe » n'est pas ouvert à votre rôle"),
+      `la page de l'équipe n'est pas pour ce rôle : le renvoi le dit (« ${reserve.slice(0, 90)} »)`);
     await page.reload({ waitUntil: "networkidle" });
     verifie((await page.locator(".membre", { hasText: vendeur }).innerText()).includes("Actif"), "chez le propriétaire, l'invitation est acceptée");
     verifie(await page.locator("#lien-acces").count() === 0, "le lien qui a servi n'est plus affiché");
@@ -1821,7 +1903,10 @@ if (section("2")) {
     await page.locator(".membre", { hasText: vendeur }).locator("select[name=role]").selectOption("confirmateur");
     await envoie(page.locator(".membre", { hasText: vendeur }).getByRole("button", { name: "Changer" }));
     verifie((await ok()).includes("passe en « Confirmation »"), `« ${await ok()} »`);
-    await envoie(page.locator(".membre", { hasText: vendeur }).getByRole("button", { name: "Retirer l'accès" }));
+    await clic(page, page.locator(".membre", { hasText: vendeur }).getByRole("button", { name: "Retirer l'accès", exact: true }));
+    const demande = page.locator(".membre", { hasText: vendeur }).getByRole("dialog");
+    verifie(await demande.isVisible() && (await demande.innerText()).includes(`Retirer l'accès de ${vendeur} ?`), "retirer l'accès demande d'abord, en nommant la personne");
+    await envoie(demande.getByRole("button", { name: "Oui, retirer l'accès" }));
     verifie((await ok()).includes("n'a plus accès"), `« ${await ok()} »`);
     // Sur son téléphone, toujours connecté : la page suivante ne s'ouvre plus.
     if (pageVendeur) {
@@ -2262,14 +2347,15 @@ if (section("4bis")) {
       return Boolean(e?.textContent?.includes("existe déjà") && r && r.top >= 0 && r.bottom <= innerHeight);
     });
     verifie(rappel, "le refus, affiché en tête de page hors de l'écran, est redit près du bouton");
-    // Retirer ne se défait pas (le code peut circuler) : la page demande ; « Annuler » le garde, « OK » le retire.
-    let question = null;
-    page.once("dialog", (d) => { question = d.message(); d.dismiss(); });
-    await clic(page, carte("RENTREE15").getByRole("button", { name: "Retirer" }));
-    await pause(600);
-    verifie(/Retirer le code RENTREE15 \?/.test(question ?? "") && (await carte("RENTREE15").count()) === 1, `retirer demande d'abord (« ${question} ») ; « Annuler » le garde`);
-    page.once("dialog", (d) => d.accept());
-    await t.envoie(page, carte("RENTREE15").getByRole("button", { name: "Retirer" }));
+    // Retirer ne se défait pas (le code peut circuler) : la page demande ; « Annuler » le garde, « Oui, retirer le code » le retire.
+    await clic(page, carte("RENTREE15").getByRole("button", { name: "Retirer", exact: true }));
+    const question = await carte("RENTREE15").getByRole("dialog").innerText().catch(() => "");
+    await clic(page, carte("RENTREE15").getByRole("dialog").getByRole("button", { name: "Annuler" }));
+    await pause(300);
+    verifie(/Retirer le code RENTREE15 \?/.test(question) && (await carte("RENTREE15").count()) === 1 && !(await carte("RENTREE15").getByRole("dialog").isVisible()),
+      `retirer demande d'abord (« ${question.replace(/\s+/g, " ").slice(0, 60)} ») ; « Annuler » le garde`);
+    await clic(page, carte("RENTREE15").getByRole("button", { name: "Retirer", exact: true }));
+    await t.envoie(page, carte("RENTREE15").getByRole("button", { name: "Oui, retirer le code" }));
     verifie((await carte("RENTREE15").count()) === 0 && (await page.locator(".message-succes").first().innerText()).includes("retiré"), "jamais servi : il se retire");
     const r = await posteBrut(ctx, "/gestion/maison-selma/promotions/action", { geste: "enregistrer", code: "ENORME", type: "pourcentage", valeur: "95" });
     verifie(r.status === 303 && decodeURIComponent(r.location.replace(/\+/g, " ")).includes("1 à 90"), `95 % posté à la main : la base refuse (${r.status})`);
@@ -2417,6 +2503,15 @@ if (section("4bis")) {
     await tel.locator(".tunnel-ligne").first().waitFor({ state: "attached" });
     verifie((await tel.locator(".tunnel-ligne").count()) === 2, "« Reprendre ma commande » : le tunnel s'ouvre, le panier dedans");
     await autre.close();
+    // « Ignorer » cliqué par erreur : le message propose d'y revenir.
+    const autrePanier = aRelancer.first();
+    const idAutre = await autrePanier.getAttribute("id");
+    await t.envoie(page, autrePanier.getByRole("button", { name: "Ignorer" }));
+    verifie((await page.locator(".message-succes").first().innerText()).includes("Panier ignoré") && await page.locator(`#${idAutre}`).count() === 0,
+      "« Ignorer » : le panier quitte la liste");
+    await t.envoie(page, page.locator(".pn-fait").getByRole("button", { name: "Annuler" }));
+    verifie((await page.locator(".message-succes").first().innerText()).includes("de retour dans la liste") && await page.locator(`#${idAutre}`).count() === 1,
+      "« Annuler » : il revient parmi ceux à relancer");
   });
 
   await etape("les visites de la vitrine : combien, d'où, sur quoi, et la conversion", async () => {

@@ -48,6 +48,20 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       return r(effet, true);
     }
 
+    case "coordonnees": {
+      // Un nom mal orthographié, un numéro qui a changé. Un client qui a un compte garde son numéro et son e-mail.
+      const { data, error } = await sb.rpc("gestion_enregistrer_client", {
+        p_boutique_id: boutique.boutique_id, p_client_id: id, p_nom: texte("nom"), p_telephone: texte("telephone"), p_email: texte("email"),
+      });
+      if (error) {
+        return vers(`${fiche}?${new URLSearchParams({
+          erreur: ["nom", "telephone", "email", "double", "compte"].includes(error.hint ?? "") ? `${error.message}.` : messageClients(error.hint, error.message),
+          coordonnees: "1",
+        })}#t-coordonnees`);
+      }
+      return retour("t-coordonnees")((data as { inchange?: boolean }).inchange ? "Rien à changer : ses coordonnées sont déjà celles-là." : "Coordonnées enregistrées.", true);
+    }
+
     case "note": {
       const r = retour("t-note");
       const { error } = await sb.rpc("gestion_note_client", { p_boutique_id: boutique.boutique_id, p_client_id: id, p_note: texte("note") });

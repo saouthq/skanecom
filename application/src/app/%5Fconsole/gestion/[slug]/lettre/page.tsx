@@ -41,7 +41,7 @@ export default async function PageLettre({
 }) {
   const [{ slug }, recherche] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
-  if (!DIRECTION.includes(boutique.role)) redirect(`/gestion/${slug}`);
+  if (!DIRECTION.includes(boutique.role)) redirect(`/gestion/${slug}?reserve=lettre`);
   const q = (recherche.q ?? "").trim().slice(0, 80);
   const page = Math.max(1, Number.parseInt(recherche.page ?? "1", 10) || 1);
   const sb = await clientSession();
@@ -61,7 +61,7 @@ export default async function PageLettre({
     <>
       <EnTetePage
         titre="Lettre"
-        description="Ceux qui ont accepté de recevoir la lettre de la boutique, au pied de la vitrine, et l'ont confirmé par le lien reçu par e-mail."
+        description="Ceux qui ont accepté de recevoir la lettre de la boutique, au pied de la vitrine, et l'ont confirmé par le lien reçu par e-mail. La lettre elle-même s'écrit et s'envoie depuis votre messagerie ou votre outil d'e-mailing : cet écran tient la liste, la preuve de chaque accord et les désinscriptions."
         actions={
           <form role="search" method="get" action={base} className="bo-recherche">
             <label htmlFor="q" className="sr-only">Chercher une adresse</label>

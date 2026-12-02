@@ -9,7 +9,9 @@ import { ScanDansChamp } from "@/components/console/ScanDansChamp";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { formateMontant } from "@/lib/prix";
 import { urlFichier } from "@/lib/photos";
-import { FILTRES_ETAT, lieuxDe, type EtatStock } from "@/lib/gestion/stock";
+import { NavStock } from "@/components/console/NavStock";
+import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
+import { FILTRES_ETAT, lieuxActifs, lieuxDe, type EtatStock } from "@/lib/gestion/stock";
 
 export const metadata: Metadata = { title: "Tout le stock" };
 
@@ -68,6 +70,7 @@ export default async function ToutLeStock({
         actions={<Link className="btn btn-second" href={`/gestion/${slug}/stock/inventaire`}><Icone nom="coche" taille={16} /> Faire un inventaire</Link>}
       />
       <div className="pile">
+        <NavStock slug={slug} actif="etat" lieux={await lieuxActifs(sb, boutique.boutique_id)} saisie={PEUT_STOCKER.includes(boutique.role)} />
         <form className="carte jr-filtres es-filtres" method="get" data-envoi-auto>
           <EnvoiAuChangement />
           {filtre !== "tout" ? <input type="hidden" name="filtre" value={filtre} /> : null}

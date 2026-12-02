@@ -62,7 +62,7 @@ export default async function PageVisites({
 }) {
   const [{ slug }, recherche] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
-  if (!DIRECTION.includes(boutique.role)) redirect(`/gestion/${slug}`);
+  if (!DIRECTION.includes(boutique.role)) redirect(`/gestion/${slug}?reserve=visites`);
   const jours = PERIODES.find((p) => String(p) === recherche.jours) ?? 30;
   const sb = await clientSession();
   const [{ data, error }, { data: dp, error: ep }, cadre, hoteConsole, { data: vitesse }] = await Promise.all([

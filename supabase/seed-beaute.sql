@@ -40,7 +40,7 @@ begin
     (b, 'catalogue.favoris',                 'true'),
     (b, 'vitrine.partage',                   'true'),
     (b, 'catalogue.prevenir_retour',         'true'),
-    (b, 'contact.telephone',                 '"+216 70 000 004"'),
+    (b, 'contact.telephone',                 '"21670000004"'),
     (b, 'contact.whatsapp',                  '"21670000004"'),
     (b, 'contact.instagram',                 '"@yasmine.beaute"'),
     (b, 'contact.horaires',                  '"Du lundi au samedi, de 9 h à 18 h"'),

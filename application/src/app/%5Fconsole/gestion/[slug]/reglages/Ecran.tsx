@@ -4,7 +4,7 @@ import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { formateMontant } from "@/lib/prix";
-import { quand } from "@/lib/gestion/libelles";
+import { quand, telephoneLisible } from "@/lib/gestion/libelles";
 import { PEUT_MODIFIER } from "@/lib/gestion/catalogue";
 import { DIRECTION } from "@/lib/gestion/tableau";
 import { SMS_BRANCHES } from "@/lib/connexion";
@@ -1033,7 +1033,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     </div>
                     <div className="champ">
                       <label htmlFor="telephone">Téléphone de la boutique</label>
-                      <input id="telephone" name="contact.telephone" inputMode="tel" defaultValue={texteDe("contact.telephone")} placeholder="21671234567" />
+                      <input id="telephone" name="contact.telephone" inputMode="tel" defaultValue={telephoneLisible(texteDe("contact.telephone"))} placeholder="71 234 567" />
                       <span className="aide">Affiché sur la vitrine.</span>
                     </div>
                   </div>
@@ -1041,7 +1041,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     <Interrupteur cle="vitrine.whatsapp_flottant" ferme={ferme("vitrine.whatsapp_flottant")} valeur={Boolean(v("vitrine.whatsapp_flottant"))} titre="Bouton WhatsApp sur toutes les pages"
                       aide="Un rond vert en bas de l'écran ouvre la conversation avec votre numéro WhatsApp (jamais pendant la commande)." />
                     <Interrupteur cle="vitrine.formulaire_contact" ferme={ferme("vitrine.formulaire_contact")} valeur={Boolean(v("vitrine.formulaire_contact"))} titre="Formulaire de contact"
-                      aide="Sur la page Contact, dans la section « Contact » de l'accueil et sur chaque fiche d'un site vitrine : nom, téléphone ou e-mail, le message. Chaque demande arrive dans Demandes, et par e-mail au propriétaire et aux administrateurs.">
+                      aide="Sur la page Contact, dans la section « Contact » de l'accueil et sur chaque fiche d'un site vitrine : nom, téléphone ou e-mail, le message. Allumé, l'écran « Demandes » paraît au menu : chaque demande y arrive, et par e-mail au propriétaire et aux administrateurs.">
                       <div className="champ rg-inter-suite">
                         <label htmlFor="contact-sujets">Objets proposés <span className="discret">(facultatif)</span></label>
                         <textarea id="contact-sujets" name="vitrine.contact_sujets" rows={6} defaultValue={texteDe("vitrine.contact_sujets")}

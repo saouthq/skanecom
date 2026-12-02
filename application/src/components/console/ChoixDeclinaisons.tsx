@@ -64,9 +64,15 @@ export function ChoixDeclinaisons({ exemples, defauts = [] }: {
     change(i, (a) => ({ ...a, valeurs: [...new Set([...a.valeurs, ...nouvelles.map((x) => x.trim().slice(0, 80)).filter(Boolean)])].slice(0, 40) }));
   const bascule = (i: number, valeur: string) =>
     change(i, (a) => ({ ...a, valeurs: a.valeurs.some((x) => sansAccent(x) === sansAccent(valeur)) ? a.valeurs.filter((x) => sansAccent(x) !== sansAccent(valeur)) : [...a.valeurs, valeur] }));
-  const valide = (i: number) => change(i, (a) => {
-    const morceaux = a.saisie.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
-    return morceaux.length ? { ...a, valeurs: [...new Set([...a.valeurs, ...morceaux.map((x) => x.slice(0, 80))])].slice(0, 40), saisie: "" } : a;
+  /** Pose en pastilles ce qui est tapé. `tout` (Entrée, sortie du champ) : tout ce qui est dans le champ.
+   *  Sinon (une virgule vient d'être tapée) : seulement les valeurs FERMÉES par une virgule — ce qui se
+   *  tape déjà derrière reste dans le champ (« S, M, XXL » tapé vite ne se coupe pas en « X » et « XL »). */
+  const valide = (i: number, tout = true) => change(i, (a) => {
+    const parts = a.saisie.split(/[,;\n]/);
+    const reste = tout ? "" : (parts.pop() ?? "").replace(/^\s+/, "");
+    const morceaux = parts.map((x) => x.trim()).filter(Boolean);
+    if (!morceaux.length) return tout || reste === a.saisie ? a : { ...a, saisie: reste };
+    return { ...a, valeurs: [...new Set([...a.valeurs, ...morceaux.map((x) => x.slice(0, 80))])].slice(0, 40), saisie: reste };
   });
   const clavier = (e: KeyboardEvent<HTMLInputElement>, i: number) => {
     // Entrée ajoute la valeur ; elle n'envoie jamais le formulaire à moitié rempli.
@@ -145,7 +151,7 @@ export function ChoixDeclinaisons({ exemples, defauts = [] }: {
                      onChange={(e) => {
                        const t = e.target.value;
                        // Une virgule ferme la valeur : « S, M, L » se pose en trois pastilles au fil de la frappe.
-                       if (/[,;]\s*$/.test(t)) { change(i, (x) => ({ ...x, saisie: t })); window.setTimeout(() => valide(i), 0); }
+                       if (/[,;]\s*$/.test(t)) { change(i, (x) => ({ ...x, saisie: t })); window.setTimeout(() => valide(i, false), 0); }
                        else change(i, (x) => ({ ...x, saisie: t }));
                      }}
                      onKeyDown={(e) => clavier(e, i)} onBlur={() => valide(i)} />

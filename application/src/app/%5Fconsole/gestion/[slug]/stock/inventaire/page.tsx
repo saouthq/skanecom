@@ -9,7 +9,8 @@ import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import { urlFichier } from "@/lib/photos";
 import type { LigneInventaire } from "@/lib/gestion/stock";
-import { lieuxDe } from "@/lib/gestion/stock";
+import { NavStock } from "@/components/console/NavStock";
+import { lieuxActifs, lieuxDe } from "@/lib/gestion/stock";
 
 export const metadata: Metadata = { title: "Inventaire" };
 
@@ -29,7 +30,7 @@ export default async function Inventaire({
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   const stock = `/gestion/${slug}/stock`;
-  if (!PEUT_STOCKER.includes(boutique.role)) redirect(stock);
+  if (!PEUT_STOCKER.includes(boutique.role)) redirect(`${stock}?reserve=inventaire`);
   const sb = await clientSession();
   const { data: categories } = await sb.from("categories").select("id, nom_fr, nom_ar, parent_id, position").eq("boutique_id", boutique.boutique_id).order("position");
   const rayons = ((categories ?? []) as { id: string; nom_fr: string | null; nom_ar: string | null; parent_id: string | null }[]);
@@ -58,6 +59,7 @@ export default async function Inventaire({
         description="Comptez rayon par rayon : tapez ce qu'il y a vraiment sur l'étagère. Les écarts passent au journal du stock, le reste est confirmé."
       />
       <div className="pile">
+        <NavStock slug={slug} actif="inventaire" lieux={await lieuxActifs(sb, boutique.boutique_id)} />
         {messages.ok ? <p className="message message-succes" role="status">{messages.ok}</p> : null}
         {messages.erreur ? <p className="message message-erreur" role="alert">{messages.erreur}</p> : null}
         {lieux.length > 1 ? (

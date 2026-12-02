@@ -29,7 +29,7 @@ export default async function NouvelleCommande({
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   const commandes = `/gestion/${slug}`;
-  if (!PEUT_SAISIR.includes(boutique.role)) redirect(commandes);
+  if (!PEUT_SAISIR.includes(boutique.role)) redirect(`${commandes}?reserve=saisie`);
 
   const sb = await clientSession();
   const [{ data, error }, { data: gouvernorats }] = await Promise.all([

@@ -35,7 +35,7 @@ begin
     (b, 'catalogue.ajout_carte',             'true'),
     (b, 'vitrine.partage',                   'true'),
     (b, 'vitrine.whatsapp_flottant',         'true'),
-    (b, 'contact.telephone',                 '"+216 70 000 009"'),
+    (b, 'contact.telephone',                 '"21670000009"'),
     (b, 'contact.whatsapp',                  '"21670000009"'),
     (b, 'contact.horaires',                  '"Du lundi au samedi, de 9 h à 19 h"'),
     (b, 'legal.email',                       '"bonjour@escale-bagages.exemple.tn"'),

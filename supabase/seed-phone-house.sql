@@ -41,7 +41,7 @@ begin
     (b, 'catalogue.ajout_carte',             'true'),
     (b, 'vitrine.partage',                   'true'),
     (b, 'vitrine.whatsapp_flottant',         'true'),
-    (b, 'contact.telephone',                 '"+216 70 000 008"'),
+    (b, 'contact.telephone',                 '"21670000008"'),
     (b, 'contact.whatsapp',                  '"21670000008"'),
     (b, 'contact.horaires',                  '"Du lundi au samedi, de 9 h à 19 h"'),
     (b, 'legal.email',                       '"bonjour@phone-house.exemple.tn"'),

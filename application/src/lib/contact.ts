@@ -1,4 +1,4 @@
-import { identiteLegale, numeroLisible } from "./legal";
+import { identiteLegale, lienTel, numeroLisible } from "./legal";
 import type { Cadre } from "./boutique";
 import type { Magasin } from "./commande";
 import type { Reseau } from "./reseaux";
@@ -24,7 +24,7 @@ export function contactDe(cadre: Cadre, messageWhatsapp?: string): Contact {
   const id = identiteLegale(cadre);
   const tel = id.telephone ? id.telephone.replace(/[^\d+]/g, "") : "";
   return {
-    telephone: tel.length >= 8 ? { href: `tel:${tel}`, lisible: numeroLisible(tel) } : null,
+    telephone: tel.length >= 8 ? { href: lienTel(tel), lisible: numeroLisible(tel) } : null,
     whatsapp: cadre.whatsapp
       ? { href: `https://wa.me/${cadre.whatsapp}${messageWhatsapp ? `?text=${encodeURIComponent(messageWhatsapp)}` : ""}`, lisible: numeroLisible(cadre.whatsapp) }
       : null,

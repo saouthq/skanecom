@@ -1,5 +1,6 @@
 import { LogoWhatsApp, Telephone } from "./Icones";
 import { t } from "@/lib/i18n";
+import { lienTel, numeroLisible } from "@/lib/legal";
 
 /* ============================================================================
    « CETTE PIÈCE VOUS INTÉRESSE ? » — à la place du panier, sur la fiche d'un
@@ -23,7 +24,7 @@ export function lienWhatsappPiece(contact: ContactVente, piece: string, referenc
 
 export function ContactProduit({ contact, piece, reference }: { contact: ContactVente; piece: string; reference: string | null }) {
   const whatsapp = lienWhatsappPiece(contact, piece, reference);
-  const tel = contact.telephone ? contact.telephone.replace(/[^\d+]/g, "") : null;
+  const tel = contact.telephone ? lienTel(contact.telephone) : null;
   const courriel = contact.email
     ? `mailto:${contact.email}?subject=${encodeURIComponent(t.siteVitrine.sujet(piece))}&body=${encodeURIComponent(t.siteVitrine.message(contact.boutique, piece, reference))}`
     : null;
@@ -38,8 +39,8 @@ export function ContactProduit({ contact, piece, reference }: { contact: Contact
           </a>
         ) : null}
         {tel ? (
-          <a className={whatsapp ? "btn btn-second" : "btn btn-primaire"} href={`tel:${tel}`}>
-            <Telephone taille={18} /> {t.siteVitrine.appeler(contact.telephone ?? "")}
+          <a className={whatsapp ? "btn btn-second" : "btn btn-primaire"} href={tel}>
+            <Telephone taille={18} /> {t.siteVitrine.appeler(numeroLisible(contact.telephone ?? ""))}
           </a>
         ) : null}
         {courriel ? <a className="lien-souligne fiche-contact-email" href={courriel}>{t.siteVitrine.email}</a> : null}

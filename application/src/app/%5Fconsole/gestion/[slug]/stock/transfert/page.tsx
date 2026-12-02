@@ -29,7 +29,7 @@ export default async function Transfert({
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   const stock = `/gestion/${slug}/stock`;
-  if (!PEUT_STOCKER.includes(boutique.role)) redirect(stock);
+  if (!PEUT_STOCKER.includes(boutique.role)) redirect(`${stock}?reserve=transfert`);
   const sb = await clientSession();
   const lieux = await lieuxDe(sb, boutique.boutique_id);
   if (lieux.length < 2) redirect(`${stock}/lieux`);

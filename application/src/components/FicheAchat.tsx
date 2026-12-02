@@ -9,6 +9,7 @@ import { EtatStock } from "./EtatStock";
 import { Calendrier, Coche, Lot, Panier } from "./Icones";
 import { LivraisonEstimee } from "./LivraisonEstimee";
 import { formatePrix } from "@/lib/prix";
+import { lienTel } from "@/lib/legal";
 import { ajouteAuPanier, annonceAjout } from "@/lib/panier";
 import { photoVisible } from "@/lib/envol";
 import { PHOTO_DE_DECLINAISON, cheminDeDeclinaison, urlFichier } from "@/lib/photos";
@@ -352,7 +353,7 @@ export function FicheAchat({
             <p className="legende truncate">{declinaison() || champ(produit, "nom")}</p>
             {variante && !prixMasques ? <Prix millimes={prixApplique} /> : null}
           </div>
-          <a className="btn btn-primaire" href={lienWhatsappPiece(contact, libelle(), variante?.sku ?? null) ?? (contact.telephone ? `tel:${contact.telephone.replace(/[^\d+]/g, "")}` : "/contact")}
+          <a className="btn btn-primaire" href={lienWhatsappPiece(contact, libelle(), variante?.sku ?? null) ?? (contact.telephone ? lienTel(contact.telephone) : "/contact")}
             target={contact.whatsapp ? "_blank" : undefined} rel={contact.whatsapp ? "noopener noreferrer" : undefined}>
             {contact.whatsapp ? t.siteVitrine.whatsapp : contact.telephone ? t.contact.appeler : t.siteVitrine.contact}
           </a>

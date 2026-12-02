@@ -45,7 +45,7 @@ export default async function PageConditions({ params, searchParams }: { params:
       {v.ok ? <p className="message message-succes" role="status">{v.ok}</p> : null}
       {v.erreur ? <p className="message message-erreur" role="alert">{v.erreur}</p> : null}
       {!d.conditions ? (
-        <section className="carte"><p>SkanEcom n&apos;a pas encore publié ses conditions de service : rien à accepter pour l&apos;instant.</p></section>
+        <section className="carte"><p>Les conditions de service de SkanEcom s&apos;affichent ici dès leur publication, avec leur date. <b>Rien à accepter pour l&apos;instant</b> : vous serez prévenu, et vous les lirez avant de les accepter.</p></section>
       ) : (
         <div className="cdt-page">
           <section className="carte cdt-accord-carte" aria-labelledby="t-accord">

@@ -27,7 +27,7 @@ export default async function NouvelArrivage({
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   const catalogue = `/gestion/${slug}/produits`;
-  if (!PEUT_STOCKER.includes(boutique.role)) redirect(catalogue);
+  if (!PEUT_STOCKER.includes(boutique.role)) redirect(`${catalogue}?reserve=arrivages`);
   const sb = await clientSession();
   const { data, error } = await sb.rpc("gestion_reception_catalogue", { p_boutique_id: boutique.boutique_id });
   if (error) throw new Error(`Catalogue illisible : ${error.message}`);

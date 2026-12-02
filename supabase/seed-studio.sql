@@ -43,7 +43,7 @@ begin
     -- Le formulaire de contact et les objets qu'il propose.
     (b, 'vitrine.formulaire_contact',  'true'),
     (b, 'vitrine.contact_sujets',      '"Appartement ou villa\nCuisine ou salle de bains\nCafé, restaurant ou hôtel\nBureaux ou commerce\nAutre projet"'),
-    (b, 'contact.telephone',           '"+216 70 000 006"'),
+    (b, 'contact.telephone',           '"21670000006"'),
     (b, 'contact.whatsapp',            '"21670000006"'),
     (b, 'contact.instagram',           '"@atelier.ocre"'),
     (b, 'contact.horaires',            '"Du lundi au vendredi, de 9 h à 18 h ; le samedi sur rendez-vous"'),

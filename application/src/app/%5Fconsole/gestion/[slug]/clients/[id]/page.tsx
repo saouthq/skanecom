@@ -29,7 +29,7 @@ export default async function FicheClientBackoffice({
   searchParams,
 }: {
   params: Promise<{ slug: string; id: string }>;
-  searchParams: Promise<{ ok?: string; erreur?: string }>;
+  searchParams: Promise<{ ok?: string; erreur?: string; coordonnees?: string }>;
 }) {
   const [{ slug, id }, messages] = await Promise.all([params, searchParams]);
   const cle = decodeURIComponent(id);
@@ -71,7 +71,7 @@ export default async function FicheClientBackoffice({
         description={
           <>
             <span className="tabular-nums">{telephoneLisible(c.telephone)}</span>
-            {" · "}{c.compte ? "compte client" : "commande en invité"}
+            {" · "}{c.compte ? "compte client" : c.nb_commandes ? "commande en invité" : "pas encore de commande"}
             {c.email ? <> · {c.email}</> : null}
             {" · client depuis "}{quand(c.depuis, maintenant).replace(/ à .*/, "")}
           </>
@@ -242,6 +242,37 @@ export default async function FicheClientBackoffice({
                 </ul>
               )}
             </section>
+
+            {/* ---------------- Coordonnées ---------------- */}
+            {PEUT_SAISIR.includes(boutique.role) ? (
+              <details className="carte carte-pli" aria-labelledby="t-coordonnees" open={messages.coordonnees ? true : undefined}>
+                <summary>
+                  <h2 id="t-coordonnees" className="carte-titre-icone"><Icone nom="crayon" /> Corriger ses coordonnées</h2>
+                  <span className="discret">Un nom mal orthographié, un numéro qui a changé.</span>
+                </summary>
+                <form action={action} method="post" className="formulaire cl-coordonnees">
+                  <input type="hidden" name="action" value="coordonnees" />
+                  <div className="champ">
+                    <label htmlFor="cl-nom">Nom</label>
+                    <input id="cl-nom" name="nom" required minLength={2} maxLength={80} defaultValue={c.nom ?? ""} autoComplete="off" />
+                  </div>
+                  <div className="champ">
+                    <label htmlFor="cl-telephone">Téléphone</label>
+                    <input id="cl-telephone" name="telephone" inputMode="tel" defaultValue={telephoneLisible(c.telephone)} readOnly={c.compte} aria-describedby={c.compte ? "cl-compte-aide" : undefined} autoComplete="off" />
+                  </div>
+                  <div className="champ">
+                    <label htmlFor="cl-email">E-mail <span className="facultatif">(facultatif)</span></label>
+                    <input id="cl-email" name="email" type="email" maxLength={254} defaultValue={c.email ?? ""} readOnly={c.compte} aria-describedby={c.compte ? "cl-compte-aide" : undefined} autoComplete="off" />
+                  </div>
+                  {c.compte ? (
+                    <p className="aide" id="cl-compte-aide">Ce client a un compte sur votre vitrine : il se connecte avec ce numéro, et change lui-même son numéro et son e-mail dans « Mon compte ». Vous corrigez son nom.</p>
+                  ) : (
+                    <p className="aide">Ses commandes déjà passées gardent les coordonnées de leur jour.</p>
+                  )}
+                  <div className="carte-pied"><button type="submit" className="btn btn-primaire">Enregistrer</button></div>
+                </form>
+              </details>
+            ) : null}
 
             {/* ---------------- Note ---------------- */}
             <section className="carte" aria-labelledby="t-note">

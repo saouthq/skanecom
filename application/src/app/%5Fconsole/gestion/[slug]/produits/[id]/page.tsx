@@ -803,6 +803,24 @@ export default async function FicheProduitBackoffice({
                             </details>
                           ) : null}
                         </>) : null}
+                        {/* Une taille créée par erreur : elle se retire (jamais la dernière — on supprime alors le produit). */}
+                        {modifie && f.variantes.length > 1 ? (
+                          <span className="var-supprimer">
+                            <Confirmation
+                              id={`supprimer-var-${v.id}`}
+                              declencheur={<><Icone nom="corbeille" taille={14} /> Supprimer</>}
+                              classeDeclencheur="btn btn-second btn-petit"
+                              titre={`Supprimer « ${v.libelle ?? v.sku} » ?`}
+                              texte={<>
+                                Cette déclinaison quitte le produit pour de bon{v.stock > 0 ? <>, avec <b>{v.stock === 1 ? "sa pièce" : `ses ${v.stock} pièces`} en stock</b></> : null} et son code-barres.
+                                Les commandes déjà passées la gardent. Pour seulement ne plus la vendre, décochez « En vente ».
+                              </>}
+                              action={action}
+                              champs={{ action: "supprimer-declinaison", variante_id: v.id }}
+                              bouton="Oui, supprimer la déclinaison"
+                            />
+                          </span>
+                        ) : null}
                       </div>
                     </li>
                   );

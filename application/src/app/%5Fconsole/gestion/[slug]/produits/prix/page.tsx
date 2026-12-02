@@ -40,7 +40,7 @@ export default async function PrixEnSerie({ params, searchParams }: {
 }) {
   const [{ slug }, v] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
-  if (!PEUT_MODIFIER.includes(boutique.role)) redirect(`/gestion/${slug}/produits`);
+  if (!PEUT_MODIFIER.includes(boutique.role)) redirect(`/gestion/${slug}/produits?reserve=prix`);
   const sb = await clientSession();
   const [{ data: cats }, { data: mq }] = await Promise.all([
     sb.from("categories").select("id, slug, nom_fr, parent_id").eq("boutique_id", boutique.boutique_id).order("position"),

@@ -98,6 +98,12 @@ export async function lieuxDe(sb: { rpc: (f: string, a: Record<string, unknown>)
   return e?.actif ? e.lieux : [];
 }
 
+/** Le réglage « plusieurs lieux » est-il allumé (même sans lieu encore) : l'onglet « Lieux » du stock. */
+export async function lieuxActifs(sb: { rpc: (f: string, a: Record<string, unknown>) => PromiseLike<{ data: unknown }> }, boutiqueId: string): Promise<boolean> {
+  const { data } = await sb.rpc("gestion_lieux", { p_boutique_id: boutiqueId });
+  return Boolean((data as EtatLieux | null)?.actif);
+}
+
 export const FILTRES_ETAT = [
   { cle: "tout", libelle: "Tout" },
   { cle: "rupture", libelle: "En rupture" },

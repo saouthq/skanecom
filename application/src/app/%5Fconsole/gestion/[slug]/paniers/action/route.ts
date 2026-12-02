@@ -29,14 +29,21 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   // L'ancre deux fois : en fragment (sans script) et en paramètre (le geste en place).
   const retour = (champs: Record<string, string>, ancre = "") =>
     vers(`/gestion/${slug}/paniers?${new URLSearchParams({ ...champs, ...(ancre ? { ancre } : {}) })}${ancre ? `#${ancre}` : ""}`);
-  if (!UUID.test(panier) || !["relance", "ignore"].includes(geste)) return retour({ erreur: "Geste inconnu." });
+  if (!UUID.test(panier) || !["relance", "ignore", "reprendre"].includes(geste)) return retour({ erreur: "Geste inconnu." });
 
   const sb = await clientSession();
+  if (geste === "reprendre") {
+    // « Ignorer » cliqué par erreur : le panier revient parmi ceux à relancer.
+    const { error: refus } = await sb.rpc("gestion_reprendre_panier", { p_boutique_id: boutique.boutique_id, p_panier_id: panier });
+    if (refus) return retour({ erreur: messagePaniers(refus.hint, refus.message) });
+    return retour({ ok: "Le panier est de retour dans la liste, à relancer." }, `panier-${panier}`);
+  }
   const { data, error } = await sb.rpc("gestion_geste_panier", { p_boutique_id: boutique.boutique_id, p_panier_id: panier, p_geste: geste });
   if (error) return retour({ erreur: messagePaniers(error.hint, error.message) }, `panier-${panier}`);
   const nom = (data as { nom?: string | null } | null)?.nom;
   const ok = geste === "relance"
     ? `Relancé${nom ? ` : ${nom}` : ""}. Une commande qui suit s'affichera ici.`
     : "Panier ignoré : il ne sera pas relancé.";
-  return retour({ ok }, geste === "relance" ? `panier-${panier}` : "");
+  // Ignoré : le message propose d'y revenir (un clic par erreur se rattrape).
+  return retour(geste === "ignore" ? { ok, ignore: panier } : { ok }, geste === "relance" ? `panier-${panier}` : "");
 }

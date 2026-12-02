@@ -9,7 +9,8 @@ import { jourArrivage, joursAvant, type Arrivage, type EcranArrivages } from "@/
 import { quand } from "@/lib/gestion/libelles";
 import { Prix } from "@/components/Prix";
 import { etatAchats, type AchatsArrivages } from "@/lib/gestion/achats";
-import { lieuxDe, type Lieu } from "@/lib/gestion/stock";
+import { NavStock } from "@/components/console/NavStock";
+import { lieuxActifs, lieuxDe, type Lieu } from "@/lib/gestion/stock";
 
 export const metadata: Metadata = { title: "Arrivages" };
 
@@ -40,7 +41,7 @@ export default async function Arrivages({
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   const catalogue = `/gestion/${slug}/produits`;
-  if (!PEUT_STOCKER.includes(boutique.role)) redirect(catalogue);
+  if (!PEUT_STOCKER.includes(boutique.role)) redirect(`${catalogue}?reserve=arrivages`);
   const sb = await clientSession();
   const { data, error } = await sb.rpc("gestion_arrivages", { p_boutique_id: boutique.boutique_id });
   if (error) throw new Error(`Arrivages illisibles : ${error.message}`);
@@ -69,6 +70,7 @@ export default async function Arrivages({
         </>}
       />
       <div className="pile">
+        <NavStock slug={slug} actif="arrivages" lieux={await lieuxActifs(sb, boutique.boutique_id)} />
         {messages.ok ? <p className="message message-succes" role="status">{messages.ok}</p> : null}
         {messages.erreur ? <p className="message message-erreur" role="alert">{messages.erreur}</p> : null}
         {!ecran.actif ? (

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { BoutonCopier } from "@/components/console/BoutonCopier";
+import { Confirmation } from "@/components/console/Confirmation";
 import { EnTetePage, initiales, styleAvatar } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
@@ -42,7 +43,7 @@ export default async function EquipeBoutique({
 }) {
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
-  if (boutique.role !== "proprietaire" && boutique.role !== "admin") redirect(`/gestion/${slug}`);
+  if (boutique.role !== "proprietaire" && boutique.role !== "admin") redirect(`/gestion/${slug}?reserve=equipe`);
   const gere = boutique.role === "proprietaire";
 
   const sb = await clientSession();
@@ -164,13 +165,24 @@ export default async function EquipeBoutique({
                             <span className="aide eq-ailleurs" title="Ce compte sert aussi dans une autre boutique">Lien : par SkanEcom</span>
                           )
                         ) : null}
-                        {!m.vous ? (
+                        {!m.vous && m.actif ? (
+                          // Un des gestes les plus lourds de l'écran : il demande d'abord, comme tous les retraits.
+                          <Confirmation
+                            id={`retirer-acces-${m.user_id}`}
+                            declencheur={<><Icone nom="retirer" taille={14} /> Retirer l&apos;accès</>}
+                            classeDeclencheur="btn btn-petit btn-danger"
+                            titre={`Retirer l'accès de ${qui} ?`}
+                            texte="Cette personne ne pourra plus ouvrir le backoffice de la boutique. Ce qu'elle a fait reste à l'historique, et « Rendre l'accès » le lui rouvre quand vous voulez."
+                            action={`${action}/modifier`}
+                            champs={{ user_id: m.user_id, actif: "0" }}
+                            bouton="Oui, retirer l'accès"
+                          />
+                        ) : !m.vous ? (
                           <form action={`${action}/modifier`} method="post">
                             <input type="hidden" name="user_id" value={m.user_id} />
-                            <input type="hidden" name="actif" value={m.actif ? "0" : "1"} />
-                            <button type="submit" className={`btn btn-petit ${m.actif ? "btn-danger" : "btn-second"}`}>
-                              <Icone nom={m.actif ? "retirer" : "rendre"} taille={14} />
-                              {m.actif ? "Retirer l'accès" : "Rendre l'accès"}
+                            <input type="hidden" name="actif" value="1" />
+                            <button type="submit" className="btn btn-petit btn-second">
+                              <Icone nom="rendre" taille={14} /> Rendre l&apos;accès
                             </button>
                           </form>
                         ) : null}

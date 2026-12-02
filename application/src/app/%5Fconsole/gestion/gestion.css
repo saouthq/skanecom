@@ -2918,6 +2918,8 @@ div.rg-verrou { border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-
 /* --- Le stock : tableau, bon de commande, inventaire, journal ---------------------- */
 .st-chiffres { grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
 a.st-chiffre-lien { color: inherit; text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+/* (la carte sombre garde son texte clair : « color: inherit » du lien ne doit pas l'éteindre) */
+a.st-chiffre-lien.tb-chiffre-fort { color: var(--ui-panneau); }
 a.st-chiffre-lien:hover { border-color: var(--ui-bord-fort); box-shadow: 0 2px 8px -4px rgb(0 0 0 / .15); }
 a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .st-liste { display: grid; margin: 0 -1.25rem; padding: 0; list-style: none; border-block-start: 1px solid var(--ui-bord-leger); }
@@ -3441,3 +3443,19 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
   .inv-form .ss-bas .inv-note, .inv-form .ss-bas .tr-vers { flex: none; min-inline-size: 0; }
   .tr-note { padding-inline: 1rem; }
 }
+
+/* Les onglets du stock : la même rangée en tête de chaque écran (elle défile au téléphone). */
+.st-nav { margin-block-end: -.25rem; }
+
+/* Un écran réservé à un autre rôle : le renvoi le dit, en tête de l'écran d'arrivée. */
+.avis-reserve { margin-block-end: 1rem; }
+
+/* Supprimer une déclinaison : discret, en fin de carte, à droite. */
+.var-supprimer { display: flex; justify-content: flex-end; flex: 1 0 auto; }
+.var-supprimer > .btn { color: var(--ui-texte-2); }
+.frn-retirer { margin-block-start: .75rem; }
+
+/* Un nouveau client, ses coordonnées corrigées : un formulaire étroit, lisible au téléphone. */
+.cl-nouveau { max-inline-size: 34rem; }
+.cl-coordonnees { padding-block-start: .75rem; }
+.pn-fait { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }

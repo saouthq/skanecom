@@ -38,7 +38,7 @@ begin
     (b, 'catalogue.ajout_carte',             'true'),
     (b, 'vitrine.partage',                   'true'),
     (b, 'vitrine.whatsapp_flottant',         'true'),
-    (b, 'contact.telephone',                 '"+216 70 000 007"'),
+    (b, 'contact.telephone',                 '"21670000007"'),
     (b, 'contact.whatsapp',                  '"21670000007"'),
     (b, 'contact.horaires',                  '"Du lundi au samedi, de 8 h à 18 h"'),
     (b, 'legal.email',                       '"contact@dewalt-tunisie.exemple.tn"'),

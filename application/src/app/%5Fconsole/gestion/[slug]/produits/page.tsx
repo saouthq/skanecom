@@ -52,7 +52,9 @@ export default async function Catalogue({
   }
   // Un code-barres qu'aucune fiche ne porte : on le dit, et on propose de le rattacher.
   const codeInconnu = /^\d{8,14}$/.test(code) ? code : "";
-  const [{ data, error }, { data: fav }] = await Promise.all([
+  const [{ data: dem }, { data, error }, { data: fav }] = await Promise.all([
+    // Un site vitrine ne vend pas : son catalogue ne parle ni de stock ni d'arrivages.
+    sb.rpc("gestion_demandes_etat", { p_boutique_id: boutique.boutique_id }),
     sb.rpc("gestion_liste_produits", {
       p_boutique_id: boutique.boutique_id,
       p_filtre: filtre.cle,
@@ -93,7 +95,8 @@ export default async function Catalogue({
   const regrouper = tri === "rayon" && rayons.length > 1;
   const totalEtat = liste.compteurs[filtre.cle];
   const peutCreer = PEUT_MODIFIER.includes(boutique.role);
-  const peutRecevoir = PEUT_STOCKER.includes(boutique.role);
+  const siteVitrine = Boolean((dem as { site_vitrine?: boolean } | null)?.site_vitrine);
+  const peutRecevoir = PEUT_STOCKER.includes(boutique.role) && !siteVitrine;
 
   return (
     <>
@@ -146,7 +149,7 @@ export default async function Catalogue({
       ) : null}
 
       <nav className="onglets" aria-label="Filtres du catalogue">
-        {FILTRES_CATALOGUE.map((f) => (
+        {FILTRES_CATALOGUE.filter((f) => !siteVitrine || (f.cle !== "stock_bas" && f.cle !== "rupture")).map((f) => (
           <Link key={f.cle} href={lien(f.cle)} aria-current={f.cle === filtre.cle ? "page" : undefined}>
             {f.libelle}
             <span className={`compte-onglet${(f.cle === "stock_bas" || f.cle === "rupture") && liste.compteurs[f.cle] > 0 ? " compte-alerte" : ""}`}>
@@ -265,7 +268,7 @@ export default async function Catalogue({
                   {p.nb_variantes} déclinaison{p.nb_variantes > 1 ? "s" : ""}
                 </span>
                 <span className="cat-ligne-stock">
-                  {p.stock_total === 0 ? (
+                  {siteVitrine ? null : p.stock_total === 0 ? (
                     <span className="ui-etat ui-etat-point ui-etat-rouge">Rupture</span>
                   ) : p.variantes_bas > 0 || (p.variantes_epuisees ?? 0) > 0 ? (
                     <span className="cat-stock-bas">

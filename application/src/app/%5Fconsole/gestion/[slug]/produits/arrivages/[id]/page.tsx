@@ -32,7 +32,7 @@ export default async function ChangerArrivage({
   if (!UUID.test(id)) notFound();
   const { boutique } = await exigeMembre(slug);
   const catalogue = `/gestion/${slug}/produits`;
-  if (!PEUT_STOCKER.includes(boutique.role)) redirect(catalogue);
+  if (!PEUT_STOCKER.includes(boutique.role)) redirect(`${catalogue}?reserve=arrivages`);
   const sb = await clientSession();
   const [ecran, cat] = await Promise.all([
     sb.rpc("gestion_arrivages", { p_boutique_id: boutique.boutique_id }),

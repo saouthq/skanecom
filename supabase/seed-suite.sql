@@ -17,14 +17,14 @@
 
 insert into public.reglages (boutique_id, cle, valeur) values
   -- Quincaillerie du Sud (gabarit technique)
-  ('00000000-0000-4000-8000-000000000002', 'contact.telephone',          '"+216 70 000 002"'),
+  ('00000000-0000-4000-8000-000000000002', 'contact.telephone',          '"21670000002"'),
   ('00000000-0000-4000-8000-000000000002', 'legal.email',                '"contact@quincaillerie-du-sud.exemple.tn"'),
   ('00000000-0000-4000-8000-000000000002', 'contact.horaires',           '"Du lundi au samedi, de 8 h à 18 h ; le vendredi jusqu''à 12 h 30"'),
   ('00000000-0000-4000-8000-000000000002', 'contact.facebook',           '"quincaillerie.du.sud"'),
   ('00000000-0000-4000-8000-000000000002', 'contact.instagram',          '"@quincaillerie.du.sud"'),
   ('00000000-0000-4000-8000-000000000002', 'vitrine.whatsapp_flottant',  'true'),
   -- Maison Selma (gabarit éditorial)
-  ('00000000-0000-4000-8000-000000000003', 'contact.telephone',          '"+216 70 000 003"'),
+  ('00000000-0000-4000-8000-000000000003', 'contact.telephone',          '"21670000003"'),
   ('00000000-0000-4000-8000-000000000003', 'contact.whatsapp',           '"21670000003"'),
   ('00000000-0000-4000-8000-000000000003', 'legal.email',                '"bonjour@maison-selma.exemple.tn"'),
   ('00000000-0000-4000-8000-000000000003', 'contact.horaires',           '"Du lundi au samedi, de 10 h à 19 h"'),

@@ -59,7 +59,7 @@ export function messageRelance(p: Pick<PanierSuivi, "nom" | "lignes" | "sous_tot
   return [
     `Bonjour${qui ? ` ${qui}` : ""}, vous aviez laissé un panier chez ${boutique} : ${liste} (${formateMontant(p.sous_total_millimes)} TND).`,
     lien ? `Il vous attend ici : ${lien}` : null,
-    "Une question sur une taille, la livraison ? Répondez simplement à ce message.",
+    "Une question sur un article ou sur la livraison ? Répondez simplement à ce message.",
   ].filter(Boolean).join(" ");
 }
 

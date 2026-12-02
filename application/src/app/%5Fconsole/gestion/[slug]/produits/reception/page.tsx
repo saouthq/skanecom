@@ -28,7 +28,7 @@ export default async function Reception({
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   const catalogue = `/gestion/${slug}/produits`;
-  if (!PEUT_STOCKER.includes(boutique.role)) redirect(catalogue);
+  if (!PEUT_STOCKER.includes(boutique.role)) redirect(`${catalogue}?reserve=reception`);
   const sb = await clientSession();
   const lieux = await lieuxDe(sb, boutique.boutique_id);
   const { data, error } = await sb.rpc("gestion_reception_catalogue", { p_boutique_id: boutique.boutique_id });

@@ -184,7 +184,9 @@ export default async function Aujourdhui({ params }: { params: Promise<{ slug: s
     ...(retours
       ? [{ cle: "retours", nombre: retours, icone: "refus" as NomIcone, href: `/gestion/${slug}/stock#retours`, enCours: true,
           titre: retours > 1 ? "Colis refusés qui reviennent" : "Colis refusé qui revient",
-          detail: "Leurs pièces ne sont pas en vente : à son arrivée, « Colis revenu » les remet en stock." }]
+          detail: retours > 1
+            ? "Leurs pièces ne sont pas en vente : à l'arrivée de chaque colis, « Colis revenu » les remet en stock."
+            : "Ses pièces ne sont pas en vente : à son arrivée, « Colis revenu » les remet en stock." }]
       : []),
     ...(c.precommandes
       ? [{ cle: "precommandes", nombre: c.precommandes, icone: "calendrier" as const, href: `${base}?etape=precommandes`,

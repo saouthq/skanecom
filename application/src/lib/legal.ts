@@ -72,6 +72,13 @@ export const CHAMPS_LEGAUX = [
 ] as const;
 
 /** « +216 71 234 567 » pour un numéro enregistré en « 21671234567 ». */
+/** Le lien d'appel d'un numéro : « tel:+21670000007 ». Le réglage garde des chiffres seuls, indicatif
+ *  compris (« 21670000007 ») : sans le « + », un téléphone ne compose pas l'international. */
+export function lienTel(n: string): string {
+  const brut = n.replace(/[^\d+]/g, "").replace(/^00/, "+");
+  return `tel:${brut.startsWith("+") || brut.length <= 8 ? brut : `+${brut}`}`;
+}
+
 export function numeroLisible(n: string): string {
   const huit = n.replace(/\D/g, "").replace(/^216(?=\d{8}$)/, "");
   return /^\d{8}$/.test(huit) ? `+216 ${huit.slice(0, 2)} ${huit.slice(2, 5)} ${huit.slice(5)}` : n;

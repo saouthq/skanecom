@@ -39,7 +39,7 @@ export function ListePreparation({ articles }: { articles: ArticleAPreparer[] })
     <>
       <div className="bdx-liste-scan bdx-ecran">
         <ScanCode onCode={scanne} continu libelle="Scanner les pièces" />
-        <span className="discret" aria-live="polite">{faits} / {articles.length} article{articles.length > 1 ? "s" : ""} prêt{faits > 1 ? "s" : ""}</span>
+        <span className="discret" aria-live="polite">{faits} / {articles.length} article{articles.length > 1 ? "s" : ""} prêt{articles.length > 1 ? "s" : ""}</span>
       </div>
       <ul className="bdx-liste-lignes" role="list">
         {articles.map((a) => {

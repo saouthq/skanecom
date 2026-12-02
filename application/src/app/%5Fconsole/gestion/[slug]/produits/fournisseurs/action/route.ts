@@ -23,6 +23,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const page = `/gestion/${slug}/produits/fournisseurs`;
   if (id && !UUID.test(id)) return vers(`${page}?${new URLSearchParams({ erreur: "Fournisseur inconnu." })}`);
   const sb = await clientSession();
+  if (t("geste") === "retirer") {
+    // Créé en double : il se retire tant qu'aucun arrivage n'est à son nom (la base revérifie).
+    const { data: fait, error: refus } = await sb.rpc("gestion_supprimer_fournisseur", { p_boutique_id: boutique.boutique_id, p_fournisseur_id: id });
+    if (refus) return vers(`${page}?${new URLSearchParams({ erreur: refus.hint === "retenu" ? `${refus.message}.` : messageAchats(refus.hint, refus.message), f: id })}#fournisseur-${id}`);
+    return vers(`${page}?${new URLSearchParams({ ok: `« ${(fait as { nom: string }).nom} » est retiré.` })}`);
+  }
   const { data, error } = await sb.rpc("gestion_enregistrer_fournisseur", {
     p_boutique_id: boutique.boutique_id, p_id: id || null, p_nom: t("nom"), p_telephone: t("telephone"), p_email: t("email"), p_note: t("note"),
   });

@@ -29,7 +29,7 @@ export default async function Paniers({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ ok?: string; erreur?: string }>;
+  searchParams: Promise<{ ok?: string; erreur?: string; ignore?: string }>;
 }) {
   const [{ slug }, recherche] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -59,7 +59,19 @@ export default async function Paniers({
         description="Des clients connectés ont rempli leur panier sans commander. Une relance, une seule, message prêt : souvent, il manquait un détail — une taille, la livraison, un doute."
       />
 
-      {recherche.ok ? <p className="message message-succes mb-4" role="status">{recherche.ok}</p> : null}
+      {recherche.ok ? (
+        <div className="message message-succes mb-4 pn-fait" role="status">
+          <span>{recherche.ok}</span>
+          {/* « Ignorer » par erreur : un geste pour y revenir, tant que le message est là. */}
+          {recherche.ignore && /^[0-9a-f-]{36}$/.test(recherche.ignore) ? (
+            <form action={`/gestion/${slug}/paniers/action`} method="post">
+              <input type="hidden" name="geste" value="reprendre" />
+              <input type="hidden" name="panier" value={recherche.ignore} />
+              <button type="submit" className="btn btn-second btn-petit"><Icone nom="defaire" taille={14} /> Annuler</button>
+            </form>
+          ) : null}
+        </div>
+      ) : null}
       {recherche.erreur ? <p className="message message-erreur mb-4" role="alert">{recherche.erreur}</p> : null}
       {ecran.invites ? (
         <p className="message mb-4">
