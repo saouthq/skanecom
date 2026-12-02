@@ -20,6 +20,8 @@ export function RubanDemonstration() {
   const base = useId();
   const feuille = useRef<HTMLDialogElement>(null);
   const merci = useRef<HTMLHeadingElement>(null);
+  // Fermée, la feuille est vide : ses champs n'existent que le temps de la demande.
+  const [ouverte, setOuverte] = useState(false);
   const [etat, setEtat] = useState<"saisie" | "envoi" | "envoyee">("saisie");
   const [erreur, setErreur] = useState<{ champ: Champ | null; message: string } | null>(null);
   // L'heure où la feuille s'ouvre : un envoi en moins de deux secondes est un robot.
@@ -28,12 +30,12 @@ export function RubanDemonstration() {
 
   // Le lien du pied de page ouvre la même feuille.
   useEffect(() => {
-    const ouvrir = () => { depart.current = Date.now(); feuille.current?.showModal(); };
+    const ouvrir = () => { depart.current = Date.now(); setOuverte(true); feuille.current?.showModal(); };
     window.addEventListener("skanecom:demonstration", ouvrir);
     return () => window.removeEventListener("skanecom:demonstration", ouvrir);
   }, []);
 
-  const ouvrir = () => { depart.current = Date.now(); feuille.current?.showModal(); };
+  const ouvrir = () => { depart.current = Date.now(); setOuverte(true); feuille.current?.showModal(); };
   const fermer = () => feuille.current?.close();
 
   async function envoyer(e: React.FormEvent<HTMLFormElement>) {
@@ -78,8 +80,9 @@ export function RubanDemonstration() {
         <span className="ruban-demo-texte">{t.demonstration.fictif}</span>
         <button type="button" className="ruban-demo-bouton" onClick={ouvrir}>{t.demonstration.appel}</button>
       </aside>
-      <dialog ref={feuille} className="ruban-demo-feuille" aria-labelledby={`${base}-titre`}
+      <dialog ref={feuille} className="ruban-demo-feuille" aria-labelledby={`${base}-titre`} onClose={() => setOuverte(false)}
         onClick={(e) => { if (e.target === e.currentTarget) fermer(); }}>
+        {ouverte ? (
         <div className="ruban-demo-corps">
           <button type="button" className="ruban-demo-fermer" onClick={fermer} aria-label={t.demonstration.fermer}>×</button>
           {etat === "envoyee" ? (
@@ -124,6 +127,7 @@ export function RubanDemonstration() {
             </>
           )}
         </div>
+        ) : null}
       </dialog>
     </>
   );

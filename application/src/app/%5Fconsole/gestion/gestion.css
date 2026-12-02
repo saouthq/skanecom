@@ -2638,6 +2638,9 @@ div.rg-verrou { border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-
 /* Hors du contenu (comme le bandeau du support) : mêmes marges que lui. */
 .ann-pile { display: grid; gap: .5rem; inline-size: 100%; max-inline-size: 76rem; margin-inline: auto; padding: 1rem 1rem 0; }
 @media (min-width: 64rem) { .ann-pile { padding: 1.5rem 2.5rem 0; } }
+/* L'éditeur de la vitrine tient tout l'écran : le rappel « démonstration » n'y paraît pas
+   (au-dessus de lui, il poussait l'éditeur et lui coupait le bas). */
+.app:has(.ap-editeur) .ann-pile-demonstration { display: none; }
 .ann { display: flex; align-items: flex-start; gap: .625rem; padding: .625rem .75rem .625rem 1rem; border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-r); background: var(--ui-panneau); box-shadow: inset 3px 0 0 var(--ui-accent); font-size: .875rem; }
 .ann > .icone { flex: none; margin-block-start: .1875rem; color: var(--ui-accent); }
 .ann[data-niveau="maintenance"] { box-shadow: inset 3px 0 0 var(--ui-ambre, #B45309); background: var(--ui-ambre-fond, #FFFBEB); }

@@ -1,10 +1,12 @@
 import { Icone } from "./Icone";
 
 /* Le backoffice d'une boutique de démonstration : dit, en tête de chaque
-   page, que ce qu'on y voit est fictif — on peut tout essayer. */
+   page, que ce qu'on y voit est fictif — on peut tout essayer. Pas dans
+   l'éditeur de la vitrine : il tient tout l'écran, un bandeau au-dessus
+   lui coupait le bas (gestion.css). */
 export function BandeauDemonstration() {
   return (
-    <div className="ann-pile" role="region" aria-label="Boutique de démonstration">
+    <div className="ann-pile ann-pile-demonstration" role="region" aria-label="Boutique de démonstration">
       <div className="ann ann-preparation">
         <Icone nom="oeil" taille={16} />
         <p className="ann-texte">
