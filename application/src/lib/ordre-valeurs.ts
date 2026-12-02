@@ -10,7 +10,14 @@ const TAILLES = ["XXS", "XS", "XS/S", "S", "S/M", "M", "M/L", "L", "L/XL", "XL",
  *  les mesures du plus petit au plus grand (4 mm, 6 mm, 10 mm). Un rayon qui
  *  mêle les deux (des robes en S, M, L et un blazer en 46, 48) : les lettres
  *  d'abord, puis les chiffres. Sinon, l'ordre de la base. */
+/** Les formats d'un bagage, du plus petit au plus grand. */
+const FORMATS = ["SOUS-SIÈGE", "CABINE", "SOUTE S", "SOUTE M", "SOUTE L", "SOUTE XL"];
+
 export function ordreNaturel<T extends { valeur: string }>(options: T[]): T[] {
+  const format = (v: string) => FORMATS.indexOf(v.trim().toUpperCase());
+  if (options.length && options.every((o) => format(o.valeur) >= 0)) {
+    return [...options].sort((a, b) => format(a.valeur) - format(b.valeur));
+  }
   const rang = (v: string) => TAILLES.indexOf(v.trim().toUpperCase());
   const nombre = (v: string) => Number.parseFloat(v.replace(",", "."));
   const lettre = (v: string) => rang(v) >= 0;

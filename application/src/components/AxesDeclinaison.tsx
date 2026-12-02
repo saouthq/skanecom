@@ -35,9 +35,35 @@ export function AxesDeclinaison({ produit, choix, setChoix, prixPros, prevenirRe
       .filter((d): d is string => Boolean(d))
       .sort()[0] ?? null;
 
-  return produit.options.map((axe) => {
-    const valeurs = valeursAxe(produit, axe.cle);
-    const epuiseesAxe = epuisees(axe.cle);
+  /* Un choix qui ne mène à aucune déclinaison (la cabine choisie, puis la Soute M dont la seule
+     taille est 66 cm) : la valeur touchée est gardée, les autres axes prennent la déclinaison la plus
+     proche — celle qui garde le plus des choix en cours, en stock d'abord. Jamais un bouton
+     « Ajouter » éteint sans qu'on sache pourquoi. */
+  const choisir = (cle: string, valeur: string) => setChoix((c) => {
+    const voulu = { ...c, [cle]: valeur };
+    const existe = produit.variantes.some((v) => produit.options.every((o) => !voulu[o.cle] || v.options?.[o.cle] === voulu[o.cle]));
+    if (existe) return voulu;
+    const candidates = produit.variantes.filter((v) => v.options?.[cle] === valeur);
+    if (candidates.length === 0) return voulu;
+    const note = (v: (typeof candidates)[number]) =>
+      produit.options.filter((o) => o.cle !== cle && v.options?.[o.cle] === c[o.cle]).length * 2 + (v.stock > 0 ? 1 : 0);
+    const meilleure = [...candidates].sort((a, b) => note(b) - note(a))[0];
+    return { ...voulu, ...Object.fromEntries(produit.options.map((o) => [o.cle, meilleure.options?.[o.cle] ?? voulu[o.cle]])) };
+  });
+  /* Les valeurs d'un axe qui existent avec les choix des axes AU-DESSUS (le format choisi : ses
+     seules tailles). La couleur garde toutes les siennes : une teinte d'une autre taille se voit,
+     et la toucher change la taille. */
+  const compatibles = (rang: number, cle: string) => {
+    const avant = produit.options.slice(0, rang).filter((o) => choix[o.cle]);
+    return valeursAxe(produit, cle).filter((valeur) => produit.variantes.some((v) =>
+      v.options?.[cle] === valeur && avant.every((o) => v.options?.[o.cle] === choix[o.cle])));
+  };
+
+  return produit.options.map((axe, rang) => {
+    const toutes = valeursAxe(produit, axe.cle);
+    const filtrees = axe.cle === "couleur" ? toutes : compatibles(rang, axe.cle);
+    const valeurs = filtrees.length ? filtrees : toutes;
+    const epuiseesAxe = epuisees(axe.cle).filter((v) => valeurs.includes(v));
     const aPrecommander = epuiseesAxe.filter((v) => precommande(axe.cle, v));
     const horsStock = epuiseesAxe.filter((v) => !aPrecommander.includes(v));
     const estCouleur = axe.cle === "couleur";
@@ -79,7 +105,7 @@ export function AxesDeclinaison({ produit, choix, setChoix, prixPros, prevenirRe
                 disabled={epuise && !prevenirRetour}
                 data-epuise={epuise && prevenirRetour ? "" : undefined}
                 data-precommande={enPrecommande ? "" : undefined}
-                onClick={() => setChoix((c) => ({ ...c, [axe.cle]: valeur }))}
+                onClick={() => choisir(axe.cle, valeur)}
               >
                 {estCouleur ? (
                   <i style={{ background: couleurDeColoris(valeur) }} aria-hidden="true" />
