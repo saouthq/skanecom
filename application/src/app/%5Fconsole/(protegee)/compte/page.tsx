@@ -12,7 +12,8 @@ export const metadata: Metadata = { title: "Mon compte" };
 export default async function MonCompte({ searchParams }: { searchParams: Promise<{ ok?: string; erreur?: string; carte?: string }> }) {
   const { user, role } = await exigeAdmin();
   const [messages, moi, jar] = await Promise.all([searchParams, sessionCompte(), cookies()]);
-  const { data: dc } = await (await clientSession()).rpc("compte_codes_secours");
+  const sb = await clientSession();
+  const [{ data: dc }, { data: profil }] = await Promise.all([sb.rpc("compte_codes_secours"), sb.rpc("mon_profil")]);
   let codesNeufs: string[] | null = null;
   try {
     const v = JSON.parse(decodeURIComponent(jar.get(COOKIE_CODES)?.value ?? "")) as { pour: string; codes: string[] };
@@ -20,7 +21,7 @@ export default async function MonCompte({ searchParams }: { searchParams: Promis
   } catch { /* pas de codes tout juste créés */ }
   return (
     <PageCompte d={{
-      email: user.email ?? "", role: LIBELLES_ROLE_PLATEFORME[role] ?? role, retour: "/compte",
+      email: user.email ?? "", nom: (profil as { nom: string | null } | null)?.nom ?? null, role: LIBELLES_ROLE_PLATEFORME[role] ?? role, retour: "/compte",
       doubleAuth: moi?.aFacteur ?? false,
       codes: (dc ?? { restants: 0, crees_le: null }) as { restants: number; crees_le: string | null },
       codesNeufs, messages,

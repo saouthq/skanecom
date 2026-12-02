@@ -1,3 +1,4 @@
+import { nomsEquipe } from "@/lib/gestion/noms";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EnTetePage } from "@/components/console/Coquille";
@@ -30,6 +31,7 @@ export default async function Journal({
 }) {
   const [{ slug }, r] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
+  const nomDe = await nomsEquipe(boutique.boutique_id);
   const motif = r.motif && MOTIFS[r.motif] ? r.motif : "";
   const jours = PERIODES.some(([v]) => v === r.jours) ? r.jours! : "30";
   const q = (r.q ?? "").trim().slice(0, 80);
@@ -105,7 +107,7 @@ export default async function Journal({
                     {m.sku ? ` · ${m.sku}` : ""} · reste {m.stock_apres}
                   </span>
                 </span>
-                <span className="jr-quand discret">{quand(m.created_at)}{m.lieu ? <><br />{m.lieu}</> : null}{m.auteur ? <><br />{m.auteur}</> : null}</span>
+                <span className="jr-quand discret">{quand(m.created_at)}{m.lieu ? <><br />{m.lieu}</> : null}{m.auteur ? <><br />{nomDe(m.auteur)}</> : null}</span>
               </li>
             ))}
           </ol>

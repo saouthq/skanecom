@@ -16,7 +16,8 @@ export default async function MonCompteBoutique({ params, searchParams }: {
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const { user, boutique } = await exigeMembre(slug);
   const [moi, jar] = await Promise.all([sessionCompte(), cookies()]);
-  const { data: dc } = await (await clientSession()).rpc("compte_codes_secours");
+  const sb = await clientSession();
+  const [{ data: dc }, { data: profil }] = await Promise.all([sb.rpc("compte_codes_secours"), sb.rpc("mon_profil")]);
   let codesNeufs: string[] | null = null;
   try {
     const v = JSON.parse(decodeURIComponent(jar.get(COOKIE_CODES)?.value ?? "")) as { pour: string; codes: string[] };
@@ -24,7 +25,7 @@ export default async function MonCompteBoutique({ params, searchParams }: {
   } catch { /* pas de codes tout juste créés */ }
   return (
     <PageCompte d={{
-      email: user.email ?? "", role: `${LIBELLES_ROLE[boutique.role] ?? boutique.role} · ${boutique.nom}`, retour: `/gestion/${slug}/compte`,
+      email: user.email ?? "", nom: (profil as { nom: string | null } | null)?.nom ?? null, role: `${LIBELLES_ROLE[boutique.role] ?? boutique.role} · ${boutique.nom}`, retour: `/gestion/${slug}/compte`,
       doubleAuth: moi?.aFacteur ?? false,
       codes: (dc ?? { restants: 0, crees_le: null }) as { restants: number; crees_le: string | null },
       codesNeufs, messages,

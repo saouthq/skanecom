@@ -1,3 +1,4 @@
+import { nomsEquipe } from "@/lib/gestion/noms";
 import { ModifierCommande, type LigneModifiable } from "./ModifierCommande";
 import { ModifierAdresse } from "./ModifierAdresse";
 import { RetourClient, type RetoursCommande } from "./RetourClient";
@@ -367,6 +368,7 @@ export default async function FicheCommande({
 }) {
   const [{ slug, numero }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
+  const nomDe = await nomsEquipe(boutique.boutique_id);
   const sb = await clientSession();
   const { data, error } = await sb.rpc("gestion_commande", { p_boutique_id: boutique.boutique_id, p_numero: numero });
   if (error) throw new Error(`Commande illisible : ${error.message}`);
@@ -472,14 +474,14 @@ export default async function FicheCommande({
       texte: libelleEvenement(e, retrait, f),
       detail: e.commentaire,
       // Sans auteur : la commande passée par l'acheteur, ou un geste du système.
-      auteur: e.auteur ?? (e.avant === null ? (f.origine === "vitrine" ? "boutique en ligne" : "saisie") : "système"),
+      auteur: nomDe(e.auteur) ?? (e.avant === null ? (f.origine === "vitrine" ? "boutique en ligne" : "saisie") : "système"),
       cle: `e-${e.le}`,
     })),
     ...f.appels.map((a) => ({
       le: a.le,
       texte: `${LIBELLES_CANAL[a.canal] ?? a.canal} · ${LIBELLES_RESULTAT[a.resultat] ?? a.resultat}`,
       detail: a.note,
-      auteur: a.auteur ?? "équipe",
+      auteur: nomDe(a.auteur) ?? "équipe",
       cle: `a-${a.le}`,
     })),
   ].sort((x, y) => x.le.localeCompare(y.le));
@@ -519,7 +521,7 @@ export default async function FicheCommande({
         }
         description={
           <>
-            {f.sur_place ? `Vendue au comptoir${f.saisie_par ? ` par ${f.saisie_par}` : ""}` : saisie ? `Reçue ${saisie.par}, saisie${f.saisie_par ? ` par ${f.saisie_par}` : ""}` : "Passée"} {quand(f.cree_le, maintenant)} · {age(f.cree_le, maintenant)} · {articles} article{articles > 1 ? "s" : ""} ·{" "}
+            {f.sur_place ? `Vendue au comptoir${f.saisie_par ? ` par ${nomDe(f.saisie_par)}` : ""}` : saisie ? `Reçue ${saisie.par}, saisie${f.saisie_par ? ` par ${nomDe(f.saisie_par)}` : ""}` : "Passée"} {quand(f.cree_le, maintenant)} · {age(f.cree_le, maintenant)} · {articles} article{articles > 1 ? "s" : ""} ·{" "}
             <strong className="text-encre">{formatePrix(f.total_millimes)}</strong> {f.sur_place ? "payés au comptoir" : payeeEnLigne ? "payés en ligne"
               // Refusée ou annulée : rien ne sera encaissé (l'en-tête disait encore « à la livraison »).
               : f.statut === "refusee" || f.statut === "annulee" ? "non encaissés"

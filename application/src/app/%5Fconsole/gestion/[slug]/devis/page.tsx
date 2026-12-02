@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Prix } from "@/components/Prix";
 import { EnTetePage, initiales, styleAvatar } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
@@ -28,6 +28,8 @@ export default async function Devis({
   const filtre = FILTRES_DEVIS.find((f) => f.cle === recherche.filtre) ?? FILTRES_DEVIS[0];
   const sb = await clientSession();
   const { data, error } = await sb.rpc("gestion_liste_devis", { p_boutique_id: boutique.boutique_id, p_filtre: filtre.cle });
+  // La boutique a fermé cet écran au rôle Préparation (réglage equipe.preparation_restreinte).
+  if (error?.hint === "role") redirect(`/gestion/${slug}/aujourdhui?reserve=devis`);
   if (error) throw new Error(`Devis illisibles : ${error.message}`);
   const liste = data as ListeDevis;
   const total = Object.values(liste.compteurs).reduce((a, b) => a + b, 0);

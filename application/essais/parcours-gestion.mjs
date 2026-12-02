@@ -4063,6 +4063,94 @@ if (section("10")) {
   await ctx.close();
 }
 
+// ---------------------------------------------------------------------
+// L'assistance SkanEcom (les tickets) et le nom que chacun se donne
+// ---------------------------------------------------------------------
+{
+  await sansDoubleAuthentification("gerant@maymar.test");
+  const ctx = await navigateur.newContext({ viewport: { width: 1366, height: 860 }, locale: "fr-FR" });
+  const page = await ctx.newPage();
+  t.espion(page, "assistance");
+  const A = `${C}/gestion/maymar/assistance`;
+  let numero = "";
+
+  await etape("connexion du gérant de Maymar", async () => {
+    await connexion(page, "gerant@maymar.test");
+    await page.waitForURL(/double-authentification/, { timeout: 15000 });
+    const secret = (await page.locator("[data-secret-totp]").textContent()).trim();
+    await clic(page, page.locator("#code"));
+    await tape(page, totp(secret));
+    await page.keyboard.press("Enter");
+    await entre(page, "maymar");
+    verifie(true, "le gérant entre dans son backoffice");
+  });
+
+  await etape("l'assistance : le gérant ouvre un ticket ; un message trop court est refusé sans rien perdre", async () => {
+    await page.goto(A, { waitUntil: "networkidle" });
+    verifie(await page.locator(".app-nav a", { hasText: "Assistance" }).count() > 0, "« Assistance » est au menu du backoffice");
+    await clic(page, page.getByRole("link", { name: /Nouveau ticket|Ouvrir mon premier ticket/ }).first());
+    await page.waitForURL(/assistance\/nouveau/);
+    verifie(await page.locator(".tk-choix .choix-carte").count() === 4, "le gérant choisit parmi quatre catégories, dont son abonnement");
+    await clic(page, page.getByLabel("Le sujet, en une ligne")); await tape(page, "L'export des commandes s'ouvre mal dans Excel");
+    await clic(page, page.getByLabel("Ce qui se passe")); await tape(page, "Bof");
+    await page.evaluate(() => document.querySelector("#tk-texte").removeAttribute("minlength"));
+    await clic(page, page.getByRole("button", { name: "Envoyer à SkanEcom" }));
+    await page.waitForURL(/erreur=/);
+    verifie((await page.getByRole("alert").first().innerText()).includes("Décrivez ce qui se passe"), "trois lettres : refusé, la raison dite");
+    verifie(await page.getByLabel("Le sujet, en une ligne").inputValue() === "L'export des commandes s'ouvre mal dans Excel", "le sujet saisi est gardé");
+    await clic(page, page.getByLabel("Ce qui se passe")); await page.keyboard.press("ControlOrMeta+a");
+    await tape(page, "Depuis hier, les accents de l'export des commandes sortent en signes bizarres dans Excel.");
+    await clic(page, page.getByText("Ça m'empêche de travailler"));
+    await clic(page, page.getByRole("button", { name: "Envoyer à SkanEcom" }));
+    await page.waitForURL(/assistance\/\d+\?ok/);
+    numero = page.url().match(/assistance\/(\d+)/)[1];
+    verifie((await page.getByRole("status").first().innerText()).includes(`Ticket n° ${numero} envoyé`), `le ticket part, son numéro est dit (n° ${numero})`);
+    verifie((await page.locator(".tk-meta").innerText()).includes("Envoyé") && (await page.locator(".tk-meta").innerText()).includes("Bloquant"), "il est « Envoyé », « Bloquant »");
+    verifie(await page.locator(".tk-msg[data-notre]").count() === 1, "son message ouvre le fil");
+    await capture(page, "gestion-assistance-ticket");
+  });
+
+  await etape("il ajoute une précision, le clôt (« C'est réglé »), puis le rouvre en répondant", async () => {
+    await clic(page, page.getByLabel("Votre message")); await tape(page, "C'est avec Excel 2016, sur Windows.");
+    await clic(page, page.getByRole("button", { name: "Envoyer", exact: true }));
+    await page.waitForURL(/ok=Message/);
+    verifie(await attend(async () => await page.locator(".tk-msg[data-notre]").count() === 2), "la précision s'ajoute au fil");
+    await clic(page, page.getByRole("button", { name: /C'est réglé/ }));
+    await page.waitForURL(/ok=Ticket/);
+    verifie(await attend(async () => (await page.locator(".tk-meta").innerText()).includes("Résolu")
+      && (await page.locator(".tk-fil").innerText()).includes("a marqué le ticket résolu")), "résolu : l'état le dit, et le fil garde l'étape");
+    await page.goto(`${A}?vue=resolus`, { waitUntil: "networkidle" });
+    verifie((await page.locator(".tk-liste").innerText()).includes(`n° ${numero}`), "il est rangé parmi les résolus");
+    await clic(page, page.locator(".tk-carte", { hasText: `n° ${numero}` }));
+    await page.waitForURL(new RegExp(`assistance/${numero}`));
+    await clic(page, page.getByLabel(/Répondez pour rouvrir/)); await tape(page, "Ça recommence avec l'export des clients.");
+    await clic(page, page.getByRole("button", { name: "Rouvrir et envoyer" }));
+    await page.waitForURL(/ok=Ticket\+rouvert|ok=Ticket%20rouvert/);
+    verifie(await attend(async () => (await page.locator(".tk-meta").innerText()).includes("Envoyé") && (await page.locator(".tk-fil").innerText()).includes("a rouvert le ticket")),
+      "répondre à un ticket résolu le rouvre, et le fil le dit");
+  });
+
+  await etape("son nom, dit dans « Mon compte », se lit dans l'équipe et dans l'assistance ; effacé, l'adresse revient", async () => {
+    await page.goto(`${C}/gestion/maymar/compte`, { waitUntil: "networkidle" });
+    await clic(page, page.getByLabel("Prénom et nom")); await tape(page, "Sami Maymar");
+    await page.keyboard.press("Enter");
+    await page.waitForURL(/carte=nom/);
+    verifie((await page.locator("#nom").innerText()).includes("vous apparaissez maintenant comme « Sami Maymar »"), "le nom est enregistré, dit sur sa carte");
+    verifie((await page.locator(".app-cote .app-compte-email").innerText()) === "Sami Maymar", "la pastille du compte porte son nom");
+    await page.goto(`${C}/gestion/maymar/equipe`, { waitUntil: "networkidle" });
+    const moi = page.locator(".membre", { has: page.locator(".eq-vous") });
+    verifie((await moi.locator(".membre-nom").innerText()).includes("Sami Maymar") && (await moi.innerText()).includes("gerant@maymar.test"), "l'équipe le lit par son nom, l'adresse dessous");
+    await page.goto(`${A}/${numero}`, { waitUntil: "networkidle" });
+    verifie((await page.locator(".tk-meta").innerText()).includes("par Sami Maymar"), "le ticket dit qui l'a ouvert, par son nom");
+    await page.goto(`${C}/gestion/maymar/compte`, { waitUntil: "networkidle" });
+    await clic(page, page.getByLabel("Prénom et nom")); await page.keyboard.press("ControlOrMeta+a"); await page.keyboard.press("Backspace");
+    await page.keyboard.press("Enter");
+    await page.waitForURL(/carte=nom/);
+    verifie((await page.locator(".app-cote .app-compte-email").innerText()) === "gerant@maymar.test", "effacé : l'adresse revient");
+  });
+  await ctx.close();
+}
+
 await navigateur.close();
 await pause(10);
 process.exit(t.bilan());

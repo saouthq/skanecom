@@ -379,3 +379,115 @@
 
 /* Le bouton « Scanner » de la recherche globale du backoffice : discret, à côté du champ. */
 .palette-champ .sc-scan-bouton { flex: none; min-block-size: 2.25rem; padding-inline: .625rem; font-size: .8125rem; }
+
+/* ============================================================================
+   L'ASSISTANCE — les tickets entre une boutique et SkanEcom : les mêmes
+   pièces dans le backoffice et dans la console (la liste, le fil, la réponse).
+   ========================================================================== */
+.tk-annonce { margin-block: 0 1rem; }
+.tk-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: .625rem; }
+.tk-carte {
+  display: grid; gap: .4375rem; padding: .9375rem 1.125rem; color: inherit; text-decoration: none;
+  border-inline-start: 3px solid transparent; transition: box-shadow .15s, border-color .15s;
+}
+.tk-carte:hover { box-shadow: var(--ui-ombre-m); }
+.tk-carte:focus-visible { outline: none; box-shadow: var(--ui-anneau); }
+.tk-carte[data-etat="attente"] { border-inline-start-color: var(--ui-violet); }
+.tk-carte[data-etat="ouvert"] { border-inline-start-color: var(--ui-ambre); }
+.tk-carte[data-etat="en_cours"] { border-inline-start-color: var(--ui-bleu); }
+.tk-carte[data-bloquant] { border-inline-start-color: var(--ui-rouge); }
+.tk-carte-tete, .tk-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .5rem; }
+.tk-numero { font-size: .8125rem; font-weight: 600; color: var(--ui-texte-2); }
+.tk-boutique { font-weight: 600; }
+.tk-sujet { font-weight: 600; font-size: 1rem; overflow-wrap: anywhere; }
+.tk-carte[data-non-lu] .tk-sujet::after {
+  content: ""; display: inline-block; inline-size: .5rem; block-size: .5rem; margin-inline-start: .5rem;
+  border-radius: 50%; background: var(--ui-accent); vertical-align: middle;
+}
+.tk-extrait {
+  color: var(--ui-texte-2); font-size: .875rem; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+}
+.tk-extrait b { font-weight: 600; color: var(--ui-texte); }
+.tk-carte-pied { display: flex; flex-wrap: wrap; gap: .25rem .875rem; }
+.tk-a-lire { color: var(--ui-accent); font-weight: 600; }
+.tk-filtre { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-block: 0 .875rem; font-size: .875rem; }
+.tk-filtre .ui-etat { display: inline-flex; align-items: center; gap: .3125rem; }
+
+/* Le formulaire d'un nouveau ticket. */
+.tk-formulaire { max-inline-size: 46rem; }
+.tk-categories { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.tk-categories > legend, .tk-apres > legend { padding: 0; font-size: .875rem; font-weight: 500; margin-block-end: .375rem; }
+.tk-choix { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr)); }
+.tk-bloquant:has(input:checked) { border-color: var(--ui-rouge); box-shadow: 0 0 0 1px var(--ui-rouge); background: var(--ui-rouge-fond); }
+
+/* Un ticket : l'état dit en une phrase, le fil, la réponse. */
+.tk-page { display: grid; gap: 1rem; align-content: start; min-inline-size: 0; max-inline-size: 46rem; }
+.tk-page > .message { margin: 0; }
+.tk-suite {
+  margin: 0; display: flex; align-items: flex-start; gap: .5rem; padding: .625rem .875rem; border-radius: var(--ui-r);
+  font-size: .875rem; color: var(--ui-texte-2); background: var(--ui-doux);
+}
+.tk-suite svg { flex: none; margin-block-start: .125rem; }
+.tk-suite[data-etat="attente"] { color: var(--ui-violet); background: var(--ui-violet-fond); box-shadow: inset 0 0 0 1px var(--ui-violet-bord); }
+.tk-suite[data-etat="resolu"] { color: var(--ui-vert); background: var(--ui-vert-fond); box-shadow: inset 0 0 0 1px var(--ui-vert-bord); }
+.tk-fil { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+.tk-msg {
+  justify-self: start; max-inline-size: min(100%, 38rem); display: grid; gap: .375rem; padding: .75rem .9375rem;
+  background: var(--ui-panneau); border-radius: var(--ui-r-l); border-end-start-radius: var(--ui-r-s);
+  box-shadow: inset 0 0 0 1px var(--ui-bord); scroll-margin-block-start: 5rem;
+}
+.tk-msg[data-notre] { justify-self: end; background: var(--ui-accent-doux); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-accent) 18%, transparent); border-end-start-radius: var(--ui-r-l); border-end-end-radius: var(--ui-r-s); }
+.tk-msg[data-interne] { background: var(--ui-ambre-fond); box-shadow: inset 0 0 0 1px var(--ui-ambre-bord); }
+.tk-msg-tete { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; font-size: .8125rem; color: var(--ui-texte-2); }
+.tk-msg-tete strong { color: var(--ui-texte); font-weight: 600; overflow-wrap: anywhere; }
+.tk-msg[data-interne] .tk-msg-tete, .tk-msg[data-interne] .tk-msg-tete strong { color: var(--ui-ambre); }
+.tk-msg-texte { margin: 0; white-space: pre-line; overflow-wrap: anywhere; line-height: 1.5; }
+.tk-capture { display: block; inline-size: fit-content; max-inline-size: 100%; border-radius: var(--ui-r); overflow: hidden; box-shadow: inset 0 0 0 1px var(--ui-bord); }
+.tk-capture img { display: block; max-inline-size: min(100%, 20rem); max-block-size: 14rem; object-fit: contain; background: var(--ui-doux); }
+.tk-evt { display: flex; align-items: center; gap: .75rem; font-size: .8125rem; color: var(--ui-texte-2); text-align: center; }
+.tk-evt::before, .tk-evt::after { content: ""; flex: 1; block-size: 1px; background: var(--ui-bord); }
+.tk-evt[data-evenement="resolu"] { color: var(--ui-vert); }
+.tk-repondre { display: grid; gap: .875rem; padding: 1rem 1.125rem; }
+.tk-repondre .champ { margin: 0; }
+.tk-repondre textarea, .tk-formulaire textarea, .tk-ouvrir textarea { resize: vertical; min-block-size: 6rem; }
+.tk-repondre-pied { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .625rem; }
+.tk-joindre { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .375rem .5rem; font-size: .875rem; color: var(--ui-texte-2); min-inline-size: 0; }
+.tk-joindre input[type="file"] { max-inline-size: 100%; font-size: .8125rem; }
+.tk-apres { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.tk-apres-choix { display: flex; flex-wrap: wrap; gap: .125rem 1.25rem; }
+.tk-repondre:has(.tk-interne input:checked) { background: var(--ui-ambre-fond); box-shadow: inset 0 0 0 1px var(--ui-ambre-bord); }
+.tk-repondre:has(.tk-interne input:checked) .tk-apres { opacity: .45; pointer-events: none; }
+.tk-clore { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .625rem; font-size: .875rem; }
+.tk-gestes { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+/* Côté console : le fil, et la fiche du ticket à côté. */
+.tk-cadre { display: grid; gap: 1.25rem; align-items: start; }
+@media (min-width: 1100px) { .tk-cadre { grid-template-columns: minmax(0, 46rem) minmax(15rem, 20rem); } }
+.tk-fiche { padding: 1rem 1.125rem; display: grid; gap: .875rem; font-size: .875rem; }
+.tk-fiche dl { margin: 0; display: grid; gap: .5rem; }
+.tk-fiche dl > div { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: .5rem; }
+.tk-fiche dt { color: var(--ui-texte-2); }
+.tk-fiche dd { margin: 0; min-inline-size: 0; }
+.tk-coupe { overflow-wrap: anywhere; }
+.tk-fiche-liens { margin: 0; padding-block-start: .75rem; border-block-start: 1px solid var(--ui-bord-leger); display: grid; gap: .375rem; }
+.tk-ouvrir { padding: 0; margin-block-end: 1rem; }
+.tk-ouvrir > summary { list-style: none; cursor: pointer; padding: .8125rem 1.125rem; display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .5rem; font-weight: 500; }
+.tk-ouvrir > summary::-webkit-details-marker { display: none; }
+.tk-ouvrir > summary .discret { font-weight: 400; }
+.tk-ouvrir > form { padding: 0 1.125rem 1.125rem; max-inline-size: 46rem; }
+.tk-ouvrir-rang { display: grid; gap: .875rem; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
+@media (max-width: 640px) {
+  /* Quatre catégories en deux rangées : le titre suffit, l'explication reste pour les écrans larges. */
+  .tk-choix { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tk-choix .choix-carte .aide { display: none; }
+  .tk-msg { max-inline-size: 94%; }
+  .tk-clore { justify-content: space-between; }
+  .tk-repondre-pied .btn { flex: 1 1 100%; }
+}
+/* Au téléphone, le bouton du menu porte un point quand une rubrique hors de la barre du bas attend. */
+.app-haut summary.btn-icone[data-signal] { position: relative; }
+.app-haut summary.btn-icone[data-signal]::after {
+  content: ""; position: absolute; inset-block-start: .3125rem; inset-inline-end: .3125rem; inline-size: .5625rem; block-size: .5625rem;
+  border-radius: 50%; background: var(--ui-rouge); box-shadow: 0 0 0 2px var(--ui-panneau);
+}

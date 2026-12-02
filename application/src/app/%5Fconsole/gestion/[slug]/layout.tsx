@@ -81,10 +81,14 @@ export default async function BackofficeBoutique({
   // En une lecture (public.gestion_coquille), partagée par l'essai du layout
   // et son rendu : un Worker gratuit ne permet que 50 appels par requête.
   const c = await coquilleDe(boutique.boutique_id, boutique.statut === "suspendue");
-  const [sav, pro, dv, av, pm, ra, pn, vi, lt, sf, an, su, dc, cg, mt] = (["gestion_sav_etat", "gestion_pro_etat", "gestion_devis_etat",
+  const [sav, pro, dv, av, pm, ra, pn, vi, lt, sf, an, su, dc, cg, mt, tk, ac] = (["gestion_sav_etat", "gestion_pro_etat", "gestion_devis_etat",
     "gestion_avis_etat", "gestion_promotions_etat", "gestion_alertes_etat", "gestion_paniers_etat", "gestion_visites_etat",
     "gestion_lettre_etat", "gestion_skanfact_etat", "gestion_annonces", "gestion_suspension", "gestion_demandes_etat",
-    "gestion_conditions_etat", "maintenance_etat"] as const).map((k) => c?.[k] ?? null);
+    "gestion_conditions_etat", "maintenance_etat", "gestion_tickets_etat", "gestion_acces_etat"] as const).map((k) => c?.[k] ?? null);
+  // Clients et Devis : fermés au rôle Préparation si la boutique l'a réglé ainsi (la base refuse aussi).
+  const fichierClients = (ac as { fichier_clients?: boolean } | null)?.fichier_clients !== false;
+  // L'assistance SkanEcom (les tickets) : une réponse pas encore lue se signale au menu.
+  const etatTickets = tk as { a_lire: number; en_cours: number } | null;
   // Les conditions de service de SkanEcom en vigueur, pas encore acceptées : le bandeau le dit.
   // (pendant un accès support, rien : SkanEcom n'accepte jamais à la place du commerçant)
   const conditions = (cg ?? null) as { version: number | null; a_accepter: boolean; peut_accepter?: boolean; proprietaire?: string | null } | null;
@@ -128,7 +132,7 @@ export default async function BackofficeBoutique({
   const badgeDevis = etatDevis?.a_chiffrer && PEUT_CHIFFRER.includes(boutique.role)
     ? <span className="app-nav-compte" aria-label={`${etatDevis.a_chiffrer} à chiffrer`}>{etatDevis.a_chiffrer}</span>
     : undefined;
-  const lienDevis = etatDevis?.actif || etatDevis?.a_chiffrer
+  const lienDevis = fichierClients && (etatDevis?.actif || etatDevis?.a_chiffrer)
     ? [{ href: `/gestion/${slug}/devis`, libelle: "Devis", icone: "fichier" as const, extra: badgeDevis }]
     : [];
   // Les avis clients, si la boutique a le module : ceux à relire.
@@ -224,7 +228,7 @@ export default async function BackofficeBoutique({
     { href: `/gestion/${slug}/produits`, libelle: "Catalogue", icone: "colis" },
     ...(vitrineSeule ? [] : [{ href: `/gestion/${slug}/stock`, libelle: "Stock", icone: "jauge" as const }]),
     ...lienReassort,
-    { href: `/gestion/${slug}/clients`, libelle: "Clients", icone: "personne", extra: badgePro },
+    ...(fichierClients ? [{ href: `/gestion/${slug}/clients`, libelle: "Clients", icone: "personne" as const, extra: badgePro }] : []),
     ...lienPaniers,
     ...lienAvis,
     ...lienPromo,
@@ -240,6 +244,13 @@ export default async function BackofficeBoutique({
       : []),
     // L'abonnement s'ouvre depuis les réglages (sa tuile) : « Réglages » reste allumé.
     { href: `/gestion/${slug}/reglages`, libelle: "Réglages", icone: "reglages", aussi: [`/gestion/${slug}/abonnement`] },
+    // L'assistance SkanEcom : toute l'équipe peut y écrire.
+    {
+      href: `/gestion/${slug}/assistance`, libelle: "Assistance", icone: "support",
+      extra: etatTickets?.a_lire
+        ? <span className="app-nav-compte" aria-label={`${etatTickets.a_lire} réponse${etatTickets.a_lire > 1 ? "s" : ""} de SkanEcom à lire`}>{etatTickets.a_lire}</span>
+        : undefined,
+    },
   ];
   // La palette (⌘K) : les pages, puis ce que la recherche trouve.
   const pages: ElementPalette[] = [
@@ -254,6 +265,7 @@ export default async function BackofficeBoutique({
       ? [{ groupe: "Aller à", icone: "colis" as const, href: `/gestion/${slug}/produits/nouveau`, titre: "Nouveau produit" }]
       : []),
     { groupe: "Aller à", icone: "boutique" as const, href: `/gestion/${slug}/produits/rayons`, titre: "Rayons et sous-rayons" },
+    ...(boutique.support_jusqu_a ? [] : [{ groupe: "Aller à", icone: "support" as const, href: `/gestion/${slug}/assistance/nouveau`, titre: "Nouveau ticket (écrire à SkanEcom)" }]),
     ...(DIRECTION.includes(boutique.role)
       ? [{ groupe: "Aller à", icone: "cle" as const, href: `/gestion/${slug}/abonnement`, titre: "Abonnement SkanEcom" }]
       : []),
@@ -284,14 +296,18 @@ export default async function BackofficeBoutique({
         ...(vitrineSeule ? lienDemandes : [lienCommandes]),
         { href: `/gestion/${slug}/produits`, libelle: "Catalogue", icone: "colis" },
         ...(etatSav?.actif ? [{ href: `/gestion/${slug}/sav`, libelle: "SAV", icone: "outil" as const, extra: badgeSav }] : []),
-        { href: `/gestion/${slug}/clients`, libelle: "Clients", icone: "personne", extra: badgePro },
+        // (fermé à la préparation : le stock prend sa place dans la barre du téléphone)
+        fichierClients ? { href: `/gestion/${slug}/clients`, libelle: "Clients", icone: "personne" as const, extra: badgePro }
+          : { href: `/gestion/${slug}/stock`, libelle: "Stock", icone: "jauge" as const },
         { href: `/gestion/${slug}/reglages`, libelle: "Réglages", icone: "reglages", aussi: [`/gestion/${slug}/abonnement`] },
       ]}
       email={user.email ?? ""}
+      nom={(c?.mon_profil as { nom?: string | null } | null)?.nom ?? null}
       compte={boutique.support_jusqu_a ? undefined : `/gestion/${slug}/compte`}
       role={boutique.support_jusqu_a
         ? `Support · ${MODES_SUPPORT[boutique.role as ModeSupport]?.court ?? boutique.role}`
         : (LIBELLES_ROLE[boutique.role] ?? boutique.role)}
+      signalMenu={etatTickets?.a_lire ? "une réponse de SkanEcom à lire dans Assistance" : null}
       recherche={<OuvrirPalette />}
       rechercheCompacte={<OuvrirPalette compact />}
       palette={<><Palette source={`/gestion/${slug}/palette`} pages={pages} scanner /><Suspense fallback={null}><Brouillons /></Suspense></>}

@@ -74,6 +74,7 @@ on:
       - "supabase/seed-maymar-chaussures-2.sql"
       - "supabase/seed-maymar-chaussures-3.sql"
       - "supabase/seed-maymar-chaussures-4.sql"
+      - "supabase/seed-maymar-chaussures-5.sql"
       - "supabase/apercu/**"
       - "supabase/functions/apercu-installer/**"
       - "supabase/fichiers-demo/**"
@@ -230,6 +231,7 @@ jobs:
           installe graines seed-maymar-chaussures-2.sql supabase/seed-maymar-chaussures-2.sql
           installe graines seed-maymar-chaussures-3.sql supabase/seed-maymar-chaussures-3.sql
           installe graines seed-maymar-chaussures-4.sql supabase/seed-maymar-chaussures-4.sql
+          installe graines seed-maymar-chaussures-5.sql supabase/seed-maymar-chaussures-5.sql
           installe script codes-demo.sql supabase/apercu/codes-demo.sql
 
       - name: Les adresses de l'aperçu

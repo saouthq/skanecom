@@ -1,3 +1,4 @@
+import { nomsEquipe } from "@/lib/gestion/noms";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -44,6 +45,7 @@ export default async function EncaissementsPage({
 }) {
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
+  const nomDe = await nomsEquipe(boutique.boutique_id);
   if (!DIRECTION.includes(boutique.role)) redirect(`/gestion/${slug}?reserve=encaissements`);
   const sb = await clientSession();
   const { data, error } = await sb.rpc("gestion_encaissements", { p_boutique_id: boutique.boutique_id });
@@ -151,7 +153,7 @@ export default async function EncaissementsPage({
                       <span className="ec-versement-quoi">
                         <b>{nomTransporteur(v.transporteur)}</b>
                         <span className="discret">
-                          {JOUR.format(new Date(v.recu_le))}{v.reference ? ` · ${v.reference}` : ""}{v.auteur ? ` · ${v.auteur}` : ""}
+                          {JOUR.format(new Date(v.recu_le))}{v.reference ? ` · ${v.reference}` : ""}{v.auteur ? ` · ${nomDe(v.auteur)}` : ""}
                         </span>
                       </span>
                       <span className="ec-versement-montant tabular-nums">{formateMontant(v.recu_millimes)} <span className="discret">TND</span></span>
@@ -193,7 +195,7 @@ export default async function EncaissementsPage({
                         <span className="ec-versement-quoi">
                           <b>{nomTransporteur(v.transporteur)}</b>
                           <span className="discret">
-                            {JOUR.format(new Date(v.recu_le))}{v.reference ? ` · ${v.reference}` : ""}{v.auteur ? ` · ${v.auteur}` : ""}
+                            {JOUR.format(new Date(v.recu_le))}{v.reference ? ` · ${v.reference}` : ""}{v.auteur ? ` · ${nomDe(v.auteur)}` : ""}
                           </span>
                         </span>
                         <span className="ec-versement-montant tabular-nums">{formateMontant(v.recu_millimes)} <span className="discret">TND</span></span>

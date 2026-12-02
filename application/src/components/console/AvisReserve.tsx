@@ -14,6 +14,8 @@ import { useSearchParams } from "next/navigation";
 
 export const ECRANS_RESERVES: Record<string, { nom: string; qui: string }> = {
   equipe: { nom: "Équipe", qui: "au propriétaire et à l'administrateur" },
+  clients: { nom: "Clients", qui: "au propriétaire, à l'administrateur et à la confirmation" },
+  devis: { nom: "Devis", qui: "au propriétaire, à l'administrateur et à la confirmation" },
   encaissements: { nom: "Encaissements", qui: "au propriétaire et à l'administrateur" },
   tableau: { nom: "Tableau de bord", qui: "au propriétaire et à l'administrateur" },
   visites: { nom: "Visites", qui: "au propriétaire et à l'administrateur" },

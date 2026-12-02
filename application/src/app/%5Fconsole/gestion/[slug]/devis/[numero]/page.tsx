@@ -1,6 +1,7 @@
+import { nomsEquipe } from "@/lib/gestion/noms";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Prix } from "@/components/Prix";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
@@ -32,8 +33,11 @@ export default async function FicheDevisBackoffice({
   const [{ slug, numero }, messages] = await Promise.all([params, searchParams]);
   if (!/^DEV-\d{5,}$/.test(numero)) notFound();
   const { boutique } = await exigeMembre(slug);
+  const nomDe = await nomsEquipe(boutique.boutique_id);
   const sb = await clientSession();
   const { data, error } = await sb.rpc("gestion_devis", { p_boutique_id: boutique.boutique_id, p_numero: numero });
+  // La boutique a fermé cet écran au rôle Préparation (réglage equipe.preparation_restreinte).
+  if (error?.hint === "role") redirect(`/gestion/${slug}/aujourdhui?reserve=devis`);
   if (error) throw new Error(`Devis illisible : ${error.message}`);
   if (!data) notFound();
   const d = data as FicheDevis;
@@ -157,7 +161,7 @@ export default async function FicheDevisBackoffice({
                   <span className="bo-journal-texte">
                     {j.action === "devis.envoyer" ? `Envoyé : ${formateMontant(j.apres?.total ?? 0)} TND` : `Annulé${j.apres?.motif ? ` — ${j.apres.motif}` : ""}`}
                   </span>
-                  <span className="bo-journal-meta">{j.auteur ?? "SkanEcom"} · {quand(j.le, maintenant)}</span>
+                  <span className="bo-journal-meta">{nomDe(j.auteur) ?? "SkanEcom"} · {quand(j.le, maintenant)}</span>
                 </li>
               ))}
             </ol>

@@ -1,3 +1,4 @@
+import { nomsEquipe } from "@/lib/gestion/noms";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { lieu } from "@/lib/commande";
@@ -36,8 +37,11 @@ export default async function FicheClientBackoffice({
   const parId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(cle);
   if (!parId && !/^\+?[\d\s]{8,20}$/.test(cle)) notFound();
   const { boutique } = await exigeMembre(slug);
+  const nomDe = await nomsEquipe(boutique.boutique_id);
   const sb = await clientSession();
   const { data, error } = await sb.rpc("gestion_client", { p_boutique_id: boutique.boutique_id, p_cle: cle });
+  // La boutique a fermé cet écran au rôle Préparation (réglage equipe.preparation_restreinte).
+  if (error?.hint === "role") redirect(`/gestion/${slug}/aujourdhui?reserve=clients`);
   if (error) throw new Error(`Client illisible : ${error.message}`);
   if (!data) notFound();
   const c = data as FicheClient;
@@ -307,7 +311,7 @@ export default async function FicheClientBackoffice({
                         {LIBELLES_CONFIANCE[j.avant?.niveau ?? "normal"]} → {LIBELLES_CONFIANCE[j.apres?.niveau ?? "normal"]}
                         {j.apres?.motif ? <span className="bo-journal-detail"> — {j.apres.motif}</span> : null}
                       </span>
-                      <span className="bo-journal-meta">{j.auteur ?? "SkanEcom"} · {quand(j.le, maintenant)}</span>
+                      <span className="bo-journal-meta">{nomDe(j.auteur) ?? "SkanEcom"} · {quand(j.le, maintenant)}</span>
                     </li>
                   ))}
                 </ol>

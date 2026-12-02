@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { EnTetePage, initiales, styleAvatar } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
@@ -29,6 +29,8 @@ export default async function ComptesPro({
   const filtre = FILTRES_PRO.find((f) => f.cle === recherche.filtre) ?? FILTRES_PRO[0];
   const sb = await clientSession();
   const { data, error } = await sb.rpc("gestion_comptes_pro", { p_boutique_id: boutique.boutique_id, p_filtre: filtre.cle });
+  // La boutique a fermé cet écran au rôle Préparation (réglage equipe.preparation_restreinte).
+  if (error?.hint === "role") redirect(`/gestion/${slug}/aujourdhui?reserve=clients`);
   if (error) throw new Error(`Comptes professionnels illisibles : ${error.message}`);
   const liste = data as ListeComptesPro;
   if (!liste.actif && liste.compteurs.demandes + liste.compteurs.valides + liste.compteurs.refuses === 0) notFound();

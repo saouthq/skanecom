@@ -1,3 +1,4 @@
+import { nomsEquipe } from "@/lib/gestion/noms";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -134,6 +135,7 @@ export default async function FicheSav({
 }) {
   const [{ slug, numero }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
+  const nomDe = await nomsEquipe(boutique.boutique_id);
   const sb = await clientSession();
   const { data, error } = await sb.rpc("gestion_sav", { p_boutique_id: boutique.boutique_id, p_numero: numero });
   if (error) throw new Error(`Demande illisible : ${error.message}`);
@@ -336,7 +338,7 @@ export default async function FicheSav({
                       {e.note ? <span className="bo-journal-detail"> — {e.note}</span> : null}
                     </span>
                     <span className="bo-journal-meta">
-                      <span className="bo-journal-auteur">{e.par_client ? "le client" : (e.auteur ?? "équipe")}</span> ·{" "}
+                      <span className="bo-journal-auteur">{e.par_client ? "le client" : (nomDe(e.auteur) ?? "équipe")}</span> ·{" "}
                       <span className="bo-journal-quand">{quand(e.le, maintenant)}</span>
                     </span>
                   </li>

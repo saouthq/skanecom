@@ -54,7 +54,7 @@ export function adresseGestion(): string | null {
  *  SkanFact, le signalement d'une page cassée. Tout le reste est la console : il n'y existe pas. */
 const CHEMINS_GESTION = [
   "/gestion", "/connexion", "/session", "/double-authentification", "/mot-de-passe-oublie", "/bienvenue", "/refuse",
-  "/compte/mot-de-passe", "/compte/codes-secours", "/compte/deconnexion", "/skanfact", "/erreur", "/favicon.ico",
+  "/compte/mot-de-passe", "/compte/nom", "/compte/codes-secours", "/compte/deconnexion", "/skanfact", "/erreur", "/favicon.ico",
 ];
 
 export function cheminDeGestion(chemin: string): boolean {

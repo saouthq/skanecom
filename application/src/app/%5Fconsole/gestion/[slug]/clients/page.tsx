@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Prix } from "@/components/Prix";
@@ -45,6 +46,8 @@ export default async function Clients({
     }),
     sb.rpc("gestion_pro_etat", { p_boutique_id: boutique.boutique_id }),
   ]);
+  // La boutique a fermé cet écran au rôle Préparation (réglage equipe.preparation_restreinte).
+  if (error?.hint === "role") redirect(`/gestion/${slug}/aujourdhui?reserve=clients`);
   if (error) throw new Error(`Clients illisibles : ${error.message}`);
   const liste = data as ListeClients;
   const etatPro = pro as { actif: boolean; demandes: number } | null;

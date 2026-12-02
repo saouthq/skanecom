@@ -65,12 +65,12 @@ function Navigation({ groupes }: { groupes: GroupeCoquille[] }) {
   );
 }
 
-function Compte({ email, role, compte }: { email: string; role: string; compte?: string }) {
+function Compte({ email, nom, role, compte }: { email: string; nom?: string | null; role: string; compte?: string }) {
   const qui = (
     <>
-      <span className="avatar" style={styleAvatar(email)} aria-hidden="true">{initiales(email)}</span>
+      <span className="avatar" style={styleAvatar(email)} aria-hidden="true">{initiales(nom || email)}</span>
       <span className="app-compte-texte">
-        <span className="app-compte-email" title={email}>{email}</span>
+        <span className="app-compte-email" title={email}>{nom || email}</span>
         <span className="app-compte-role">{role}</span>
       </span>
     </>
@@ -103,7 +103,9 @@ function Onglets({ liens }: { liens: LienCoquille[] }) {
   );
 }
 
-export function Coquille({ accueil, titre, sousTitre, logo, changer, groupes, onglets, email, role, compte, bandeau, recherche, rechercheCompacte, palette, children }: {
+export function Coquille({ accueil, titre, sousTitre, logo, changer, groupes, onglets, email, nom, role, compte, bandeau, recherche, rechercheCompacte, palette, signalMenu, children }: {
+  /** Au téléphone, un point sur le bouton du menu : une rubrique qui n'est pas dans la barre du bas attend (dit en clair). */
+  signalMenu?: string | null;
   accueil: string;
   titre: string;
   sousTitre: string;
@@ -114,6 +116,8 @@ export function Coquille({ accueil, titre, sousTitre, logo, changer, groupes, on
   /** Sur téléphone, les quatre ou cinq destinations du quotidien, en bas. */
   onglets?: LienCoquille[];
   email: string;
+  /** Le nom que le membre s'est donné (Mon compte) : lu à la place de son adresse. */
+  nom?: string | null;
   role: string;
   /** La page « Mon compte » (un clic sur son adresse y mène). */
   compte?: string;
@@ -150,19 +154,19 @@ export function Coquille({ accueil, titre, sousTitre, logo, changer, groupes, on
         </div>
         {recherche ? <div className="app-cote-recherche">{recherche}</div> : null}
         <Navigation groupes={groupes} />
-        <Compte email={email} role={role} compte={compte} />
+        <Compte email={email} nom={nom} role={role} compte={compte} />
       </aside>
 
       <header className="app-haut">
         {marque}
         {rechercheCompacte ? <span className="app-haut-recherche">{rechercheCompacte}</span> : null}
         <MenuMobile>
-          <summary className="btn-icone" aria-label="Menu">
+          <summary className="btn-icone" aria-label={signalMenu ? `Menu (${signalMenu})` : "Menu"} data-signal={signalMenu ? "" : undefined}>
             <Icone nom="menu" taille={20} />
           </summary>
           <div className="app-menu-feuille">
             <Navigation groupes={changer ? [...groupes, { liens: [{ href: changer.href, libelle: changer.libelle, icone: "selecteur", exact: true }] }] : groupes} />
-            <Compte email={email} role={role} compte={compte} />
+            <Compte email={email} nom={nom} role={role} compte={compte} />
           </div>
         </MenuMobile>
       </header>

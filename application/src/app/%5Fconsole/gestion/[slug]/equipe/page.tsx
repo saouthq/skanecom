@@ -1,3 +1,4 @@
+import { nomsEquipe } from "@/lib/gestion/noms";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -43,6 +44,7 @@ export default async function EquipeBoutique({
 }) {
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
+  const nomDe = await nomsEquipe(boutique.boutique_id);
   if (boutique.role !== "proprietaire" && boutique.role !== "admin") redirect(`/gestion/${slug}?reserve=equipe`);
   const gere = boutique.role === "proprietaire";
 
@@ -117,7 +119,8 @@ export default async function EquipeBoutique({
             <ul className="equipe" role="list">
               {equipe.map((m) => {
                 const etat = etatDe(m);
-                const qui = m.email ?? m.telephone ?? "compte sans adresse";
+                const adresse = m.email ?? m.telephone ?? "compte sans adresse";
+                const qui = nomDe(m.email) ?? adresse;
                 const aal2 = m.role === "proprietaire" || m.role === "admin";
                 return (
                   <li key={m.user_id} className={`membre${m.actif ? "" : " membre-inactif"}`}>
@@ -125,6 +128,7 @@ export default async function EquipeBoutique({
                       <span className="avatar" style={styleAvatar(qui)} aria-hidden="true">{initiales(qui)}</span>
                       <div>
                         <p className="membre-nom">{qui}{m.vous ? <span className="ui-etat eq-vous">Vous</span> : null}</p>
+                        {qui !== adresse ? <p className="membre-infos">{adresse}</p> : null}
                         <p className="membre-infos">
                           <span className={etat.classe}>{etat.texte}</span>
                           {!gere || !m.actif ? <span>{LIBELLES_ROLE[m.role] ?? m.role}</span> : null}

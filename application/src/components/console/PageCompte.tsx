@@ -18,6 +18,8 @@ const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", y
 
 export type DonneesCompte = {
   email: string;
+  /** Le nom que l'on s'est donné (lu à la place de l'adresse), s'il y en a un. */
+  nom: string | null;
   role: string;
   retour: string;
   /** Une application enregistrée (un facteur validé). */
@@ -43,14 +45,35 @@ export function PageCompte({ d }: { d: DonneesCompte }) {
       <EnTetePage titre="Mon compte" description={`Ce que vous réglez pour vous seul : votre mot de passe, ${d.doubleAuth ? "vos codes de secours" : "votre double authentification"}, vos appareils.`} />
       <div className="cp-grille">
         <section className="carte cp-qui" aria-label="Vous">
-          <span className="avatar avatar-grand" style={styleAvatar(d.email)} aria-hidden="true">{initiales(d.email)}</span>
+          <span className="avatar avatar-grand" style={styleAvatar(d.email)} aria-hidden="true">{initiales(d.nom ?? d.email)}</span>
           <div>
-            <p className="cp-email">{d.email}</p>
-            <p className="aide">{d.role}{d.doubleAuth ? <> · <span className="ep-ok"><Icone nom="bouclier" taille={12} /> double authentification</span></> : null}</p>
+            <p className="cp-email">{d.nom ?? d.email}</p>
+            <p className="aide">{d.nom ? <>{d.email} · </> : null}{d.role}{d.doubleAuth ? <> · <span className="ep-ok"><Icone nom="bouclier" taille={12} /> double authentification</span></> : null}</p>
           </div>
         </section>
 
         {d.application ? <InstallerApplication quoi={d.application} /> : null}
+
+        <section className="carte" aria-labelledby="t-nom" id="nom">
+          <div className="carte-tete">
+            <div>
+              <h2 id="t-nom" className="carte-titre-icone"><Icone nom="personne" /> Votre nom</h2>
+              <p>Il se lit à la place de votre adresse e-mail : dans l&apos;équipe, dans l&apos;historique des commandes et du stock, dans l&apos;assistance.</p>
+            </div>
+          </div>
+          <Retour carte="nom" messages={d.messages} />
+          <form action="/compte/nom" method="post" className="formulaire cp-nom">
+            <input type="hidden" name="retour" value={d.retour} />
+            <div className="champ">
+              <label htmlFor="cp-nom">Prénom et nom</label>
+              <input id="cp-nom" name="nom" maxLength={60} defaultValue={d.nom ?? ""} autoComplete="name" placeholder="Karim Ben Salah" aria-describedby="cp-nom-aide" />
+              <span className="aide" id="cp-nom-aide">Laissez vide pour apparaître par votre adresse.</span>
+            </div>
+            <div className="carte-pied">
+              <button type="submit" className="btn btn-primaire">Enregistrer</button>
+            </div>
+          </form>
+        </section>
 
         <section className="carte" aria-labelledby="t-mot-de-passe" id="mot-de-passe">
           <div className="carte-tete">

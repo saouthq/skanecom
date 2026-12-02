@@ -2627,6 +2627,44 @@ await etape("l'envoi d'une boutique : ses réponses, son domaine (ajouté, véri
     "la page Envoi : l'expéditeur de la plateforme, et chaque boutique");
   await capture(page, "console-courriels-envoi", true);
 });
+await etape("l'assistance : un ticket ouvert pour une boutique, une note interne, une réponse, résolu puis rouvert", async () => {
+  await page.goto(`${CONSOLE}/assistance`, { waitUntil: "networkidle" });
+  verifie(await page.locator(".app-nav a", { hasText: "Assistance" }).count() > 0, "« Assistance » est au menu de la console");
+  await clic(page, page.getByText("Ouvrir un ticket pour une boutique"));
+  await page.getByLabel("Boutique").selectOption("maymar");
+  await clic(page, page.getByLabel("Le sujet, en une ligne")); await tape(page, "Appel du gérant : export Excel");
+  await clic(page, page.getByLabel("Ce qui a été dit ou constaté")); await tape(page, "Il a appelé : les accents de son export sortent mal. Nous regardons.");
+  await clic(page, page.getByRole("button", { name: "Ouvrir le ticket" }));
+  await page.waitForURL(/assistance\/\d+\?ok/);
+  const numero = page.url().match(/assistance\/(\d+)/)[1];
+  verifie((await page.getByRole("status").first().innerText()).includes("ouvert pour Maymar"), `le ticket n° ${numero} est ouvert pour Maymar`);
+  verifie((await page.locator(".tk-meta").innerText()).includes("En cours") && (await page.locator(".tk-fiche").innerText()).includes("à l'ouverture"),
+    "il naît en cours, pris par celui qui l'écrit");
+  await clic(page, page.getByLabel(/Votre réponse à/)); await tape(page, "Vu avec le développeur : encodage du fichier.");
+  await clic(page, page.getByText("Note interne", { exact: true }));
+  await clic(page, page.getByRole("button", { name: "Envoyer", exact: true }));
+  await page.waitForURL(/ok=Note/);
+  verifie(await page.locator(".tk-msg[data-interne]").count() === 1 && (await page.locator(".tk-meta").innerText()).includes("En cours"),
+    "la note interne entre au fil, l'état ne change pas");
+  await clic(page, page.getByLabel(/Votre réponse à/)); await tape(page, "C'est corrigé : l'export s'ouvre maintenant avec ses accents.");
+  await clic(page, page.getByLabel("C'est résolu"));
+  await clic(page, page.getByRole("button", { name: "Envoyer", exact: true }));
+  await page.waitForURL(/ok=R/);
+  verifie((await page.locator(".tk-meta").innerText()).includes("Résolu") && (await page.locator(".tk-fil").innerText()).includes("a marqué le ticket résolu"),
+    "résolu en répondant : l'état et le fil le disent");
+  await capture(page, "console-assistance-ticket", true);
+  await page.goto(`${CONSOLE}/assistance?vue=resolus`, { waitUntil: "networkidle" });
+  verifie((await page.locator(".tk-liste").innerText()).includes(`n° ${numero}`) && (await page.locator(".tk-liste").innerText()).includes("Maymar"), "il est dans les résolus, avec sa boutique");
+  await clic(page, page.locator(".tk-carte", { hasText: `n° ${numero}` }));
+  await page.waitForURL(new RegExp(`assistance/${numero}`));
+  await clic(page, page.getByRole("button", { name: "Rouvrir" }));
+  await page.waitForURL(/ok=/);
+  verifie((await page.locator(".tk-meta").innerText()).includes("En cours"), "« Rouvrir » le ramène en cours");
+  await page.goto(`${CONSOLE}/journal`, { waitUntil: "networkidle" });
+  const journal = await page.locator("main").innerText();
+  verifie(journal.includes("Ticket d'assistance ouvert") && journal.includes("Note interne sur un ticket") && journal.includes("Ticket rouvert"), "le journal garde chaque geste, en français");
+});
+
 await ctx.close();
 
 await etape("deux portes : la console renvoie un commerçant à son adresse, et n'existe pas à celle des boutiques", async () => {

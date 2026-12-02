@@ -23,6 +23,7 @@ const PAGES: ElementPalette[] = [
   { groupe: "Aller à", icone: "personne", href: "/prospects", titre: "Prospects" },
   { groupe: "Aller à", icone: "plus", href: "/prospects#nouveau", titre: "Nouveau prospect" },
   { groupe: "Aller à", icone: "cloche", href: "/annonces", titre: "Annonces" },
+  { groupe: "Aller à", icone: "support", href: "/assistance", titre: "Assistance (les tickets des boutiques)" },
   { groupe: "Aller à", icone: "courriel", href: "/courriels", titre: "E-mails" },
   { groupe: "Aller à", icone: "equipe", href: "/equipe-plateforme", titre: "Équipe SkanEcom" },
   { groupe: "Aller à", icone: "journal", href: "/journal", titre: "Journal" },
@@ -43,6 +44,11 @@ const relancesDe = parRequete("console.relances", (acteur: string) =>
   Promise.resolve(clientService().rpc("console_prospects", { p_acteur: acteur }))
     .then(({ data }) => aRelancer((data ?? []) as Prospect[]), () => 0));
 
+/** Les tickets qui attendent SkanEcom, lus une fois par requête. */
+const ticketsDe = parRequete("console.tickets", (acteur: string) =>
+  Promise.resolve(clientService().rpc("console_tickets_etat", { p_acteur: acteur }))
+    .then(({ data }) => (data ?? null) as { a_traiter: number; bloquants: number } | null, () => null));
+
 export default async function ConsoleProtegee({ children }: { children: React.ReactNode }) {
   const { user, role } = await exigeAdmin();
   // Le compteur de « Boutiques » : ce qui presse dans « À surveiller » (hors
@@ -56,6 +62,12 @@ export default async function ConsoleProtegee({ children }: { children: React.Re
   const badgeProspects = relances ? (
     <span className="app-nav-compte" aria-label={`${relances} prospect${relances > 1 ? "s" : ""} à relancer`}>{relances}</span>
   ) : undefined;
+  // Le compteur d'« Assistance » : les tickets qui attendent SkanEcom, rouge s'il y a du bloquant.
+  const tickets = await ticketsDe(user.id);
+  const badgeTickets = tickets?.a_traiter ? (
+    <span className="app-nav-compte" data-urgent={tickets.bloquants ? "" : undefined}
+          aria-label={`${tickets.a_traiter} ticket${tickets.a_traiter > 1 ? "s" : ""} à traiter${tickets.bloquants ? `, dont ${tickets.bloquants} bloquant${tickets.bloquants > 1 ? "s" : ""}` : ""}`}>{tickets.a_traiter}</span>
+  ) : undefined;
   return (
     <>
     {/* La console s'installe sur le téléphone et l'ordinateur (lib/gestion/application.ts). */}
@@ -65,6 +77,7 @@ export default async function ConsoleProtegee({ children }: { children: React.Re
       titre="SkanEcom"
       sousTitre="Console de la plateforme"
       logo={<LogoSkanEcom />}
+      signalMenu={tickets?.a_traiter ? `${tickets.a_traiter} ticket${tickets.a_traiter > 1 ? "s" : ""} à traiter` : null}
       recherche={<OuvrirPalette />}
       rechercheCompacte={<OuvrirPalette compact />}
       palette={<Palette source="/recherche" pages={PAGES} invite="Une boutique, un client, un prospect, une page…" />}
@@ -90,6 +103,7 @@ export default async function ConsoleProtegee({ children }: { children: React.Re
         {
           titre: "Communiquer",
           liens: [
+            { href: "/assistance", libelle: "Assistance", icone: "support", extra: badgeTickets },
             { href: "/annonces", libelle: "Annonces", icone: "cloche" },
             { href: "/courriels", libelle: "E-mails", icone: "courriel" },
           ],
