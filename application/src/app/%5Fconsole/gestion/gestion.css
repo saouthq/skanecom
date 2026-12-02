@@ -3333,3 +3333,27 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 /* Le champ de recherche du journal et son bouton « Scanner ». */
 .jr-recherche-ligne { display: flex; gap: .5rem; align-items: stretch; }
 .jr-recherche-ligne input { flex: 1; min-inline-size: 0; }
+
+/* --------------------------------------------------------------------------
+   LES DÉCLINAISONS EN CASES (réception, commande fournisseur) — un modèle et
+   ses pointures tenaient sept lignes ; ils tiennent une rangée de cases : la
+   taille, le stock, la quantité à taper. La référence se lit au survol.
+   -------------------------------------------------------------------------- */
+.rc-lignes[data-grille] { grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 0; }
+.rc-lignes[data-grille] .rc-ligne {
+  grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; gap: .25rem;
+  padding: .625rem .5rem .75rem; text-align: center;
+  border-block-start: 0; border-inline-end: 1px solid var(--ui-bord-leger); border-block-end: 1px solid var(--ui-bord-leger);
+}
+.rc-lignes[data-grille] .rc-quoi { justify-items: center; }
+.rc-lignes[data-grille] .rc-quoi b { font-size: .9375rem; font-weight: 600; }
+.rc-lignes[data-grille] .rc-quoi .discret { display: none; }
+.rc-lignes[data-grille] .rc-stock { grid-column: auto; grid-row: auto; font-size: .75rem; }
+.console .rc-lignes[data-grille] .entree.rc-quantite { grid-column: auto; grid-row: auto; inline-size: 4.5rem; text-align: center; }
+@media (max-width: 640px) {
+  .rc-lignes[data-grille] { grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr)); }
+  .rc-lignes[data-grille] .rc-ligne { padding-inline: .25rem; }
+  .console .rc-lignes[data-grille] .entree.rc-quantite { inline-size: 4rem; }
+  /* « 6 → 8 » : dans une case étroite, la quantité tapée prend la place de « en stock ». */
+  .rc-lignes[data-grille] .rc-ligne[data-saisie] .rc-unite { display: none; }
+}

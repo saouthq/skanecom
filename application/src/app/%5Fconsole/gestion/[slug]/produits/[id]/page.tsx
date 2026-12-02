@@ -665,11 +665,11 @@ export default async function FicheProduitBackoffice({
                               <input id={`barre-${v.id}`} name="prix_barre" inputMode="decimal" defaultValue={v.prix_barre ? formateMontant(v.prix_barre) : ""} placeholder="—" />
                             </div>
                             <div className="champ var-seuil">
-                              <label htmlFor={`seuil-${v.id}`}>Alerte sous</label>
+                              <label htmlFor={`seuil-${v.id}`} title="En dessous de ce stock, la déclinaison passe en « stock bas » et se propose à la commande">Alerte de stock sous</label>
                               <input id={`seuil-${v.id}`} name="seuil" type="number" min={0} max={10000} required defaultValue={v.seuil} />
                             </div>
                             <div className="champ var-seuil">
-                              <label htmlFor={`min-${v.id}`} title="La plus petite quantité qu'un client peut commander (1 = à l'unité)">Minimum</label>
+                              <label htmlFor={`min-${v.id}`} title="La plus petite quantité qu'un client peut commander (1 = à l'unité)">Min. par commande</label>
                               <input id={`min-${v.id}`} name="minimum" type="number" min={1} max={999} required defaultValue={v.minimum ?? 1}
                                      aria-describedby={`min-aide-${v.id}`} />
                               <span id={`min-aide-${v.id}`} className="sr-only">Quantité minimale par commande, 1 pour vendre à l&apos;unité</span>
@@ -705,7 +705,7 @@ export default async function FicheProduitBackoffice({
                           <dl className="var-lecture">
                             <div><dt>Prix</dt><dd><Prix millimes={v.prix} /></dd></div>
                             {v.prix_barre ? <div><dt>Prix barré</dt><dd><Prix millimes={v.prix_barre} /></dd></div> : null}
-                            {v.minimum > 1 ? <div><dt>Minimum</dt><dd>{v.minimum} pièces</dd></div> : null}
+                            {v.minimum > 1 ? <div><dt>Min. par commande</dt><dd>{v.minimum} pièces</dd></div> : null}
                             {avecPrixPro && v.prix_pro ? <div><dt>Prix pro</dt><dd><Prix millimes={v.prix_pro} /></dd></div> : null}
                           </dl>
                         )}

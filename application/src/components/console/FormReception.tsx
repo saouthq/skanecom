@@ -199,14 +199,16 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
               </h2>
               {!p.publie ? <span className="ui-etat">Brouillon</span> : null}
             </div>
-            <ul className="rc-lignes">
+            {/* Des pointures, des tailles : en cases côte à côte, pas une ligne chacune (sept fois moins haut).
+                Un code à rattacher (« C'est lui ») garde les lignes : le bouton y a sa place. */}
+            <ul className="rc-lignes" data-grille={!inconnu && p.variantes.length >= 4 && p.variantes.every((x) => (x.libelle ?? "").length > 0 && (x.libelle ?? "").length <= 14) ? "" : undefined}>
               {p.variantes.map((v) => {
                 const q = quantites[v.id] ?? "";
                 const lisible = QUANTITE.test(q) && Number(q) > 0;
                 const bas = v.seuil !== null && v.stock <= v.seuil;
                 return (
                   <li key={v.id} className="rc-ligne" data-saisie={lisible ? "" : undefined} data-invalide={q && !QUANTITE.test(q) ? "" : undefined}>
-                    <label htmlFor={`q-${v.id}`} className="rc-quoi">
+                    <label htmlFor={`q-${v.id}`} className="rc-quoi" title={v.sku ?? undefined}>
                       <b>{v.libelle || "Modèle unique"}</b>
                       <span className="discret tabular-nums">{v.sku}</span>
                     </label>
@@ -217,7 +219,7 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
                       </button>
                     ) : null}
                     <span className={`rc-stock tabular-nums${bas ? " rc-stock-bas" : ""}`}>
-                      {v.stock} en stock
+                      {v.stock} <span className="rc-unite">en stock</span>
                       {lisible ? <span className="rc-apres"> → {v.stock + Number(q)}</span> : null}
                     </span>
                     <input

@@ -175,7 +175,8 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
               </h3>
               {!p.publie ? <span className="ui-etat">Brouillon</span> : null}
             </div>
-            <ul className="rc-lignes">
+            {/* Des pointures, des tailles : en cases côte à côte (sans prix d'achat à taper sur chaque ligne). */}
+            <ul className="rc-lignes" data-grille={!achats && p.variantes.length >= 4 && p.variantes.every((x) => (x.libelle ?? "").length > 0 && (x.libelle ?? "").length <= 14) ? "" : undefined}>
               {p.variantes.map((v) => {
                 const q = quantites[v.id] ?? "";
                 const lisible = QUANTITE.test(q) && Number(q) > 0;
@@ -184,7 +185,7 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
                 return (
                   <li key={v.id} className="rc-ligne" hidden={epuisees && !epuisee && !q}
                       data-saisie={lisible ? "" : undefined} data-invalide={q && !QUANTITE.test(q) ? "" : undefined}>
-                    <label htmlFor={id(`q-${v.id}`)} className="rc-quoi">
+                    <label htmlFor={id(`q-${v.id}`)} className="rc-quoi" title={v.sku ?? undefined}>
                       <b>{v.libelle || "Modèle unique"}</b>
                       <span className="discret tabular-nums">{v.sku}</span>
                     </label>
