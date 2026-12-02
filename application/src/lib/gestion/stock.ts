@@ -79,12 +79,25 @@ export type VarianteEtat = {
   /** Ce qu'un arrivage annoncé apporte. */
   attendu: number;
   seuil: number; actif: boolean;
+  /** { lieu: quantité à vendre } quand la boutique range son stock en plusieurs lieux. */
+  lieux?: Record<string, number>;
 };
 export type ProduitEtat = {
   produit_id: string; nom: string; marque: string | null; rayon: string | null; photo: string | null; publie: boolean;
   stock: number; reserve: number; attendu: number; valeur_millimes: number; variantes: VarianteEtat[];
 };
 export type EtatStock = { total: number; pieces: number; reserve: number; attendu: number; valeur_millimes: number; produits: ProduitEtat[] };
+/** Les lieux de stock (réglage stock.lieux, …_lieux_stock.sql). */
+export type Lieu = { id: string; nom: string; sert_les_commandes: boolean; recoit_les_arrivages: boolean; pieces: number; references: number };
+export type EtatLieux = { actif: boolean; lieux: Lieu[] };
+
+/** Les lieux d'une boutique, si elle range son stock en plusieurs endroits ; sinon aucun (un seul stock). */
+export async function lieuxDe(sb: { rpc: (f: string, a: Record<string, unknown>) => PromiseLike<{ data: unknown }> }, boutiqueId: string): Promise<Lieu[]> {
+  const { data } = await sb.rpc("gestion_lieux", { p_boutique_id: boutiqueId });
+  const e = data as EtatLieux | null;
+  return e?.actif ? e.lieux : [];
+}
+
 export const FILTRES_ETAT = [
   { cle: "tout", libelle: "Tout" },
   { cle: "rupture", libelle: "En rupture" },
@@ -120,6 +133,8 @@ export type MouvementJournal = {
   produit_id: string;
   libelle: string | null;
   auteur: string | null;
+  /** Le lieu de la ligne, quand la boutique en a plusieurs. */
+  lieu?: string | null;
 };
 
 export type JournalStock = { total: number; entrees: number; sorties: number; lignes: MouvementJournal[] };
@@ -136,4 +151,5 @@ export const MOTIFS: Record<string, string> = {
   defectueux: "Défectueux",
   retour_fournisseur: "Retour au fournisseur",
   interne: "Échantillon, usage interne",
+  transfert: "Transfert entre lieux",
 };

@@ -163,9 +163,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       if (!Number.isFinite(quantite) || quantite < 0) return retour("Quantité illisible.");
       // « Autre… » : le mouvement choisi dans la liste (retour d'un client, perte, défectueux…).
       const mode = texte("mode") === "autre" ? texte("motif") : texte("mode");
-      const { data, error } = await sb.rpc("gestion_mouvement_stock", {
-        p_boutique_id: b, p_variante_id: vid, p_mode: mode, p_quantite: quantite, p_commentaire: texte("commentaire") || null,
-      });
+      // Plusieurs lieux de stock : le mouvement se fait dans le lieu choisi.
+      const lieu = /^[0-9a-f-]{36}$/.test(texte("lieu")) ? texte("lieu") : null;
+      const { data, error } = lieu
+        ? await sb.rpc("gestion_mouvement_stock_lieu", {
+          p_boutique_id: b, p_variante_id: vid, p_lieu_id: lieu, p_mode: mode, p_quantite: quantite, p_commentaire: texte("commentaire") || null,
+        })
+        : await sb.rpc("gestion_mouvement_stock", {
+          p_boutique_id: b, p_variante_id: vid, p_mode: mode, p_quantite: quantite, p_commentaire: texte("commentaire") || null,
+        });
       if (error) return retour(messageCatalogue(error.hint, error.message));
       const pieces = `${quantite} pièce${quantite > 1 ? "s" : ""}`;
       const AUTRES: Record<string, string> = {
@@ -193,6 +199,20 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
         return retour(`${libelle} : ${quantite} sur l'étagère, dont ${promises} promise${promises > 1 ? "s" : ""} à des commandes en cours — ${data} à vendre.`, true);
       }
       return retour(`${libelle} : ${data} en stock.`, true);
+    }
+
+    case "transferer": {
+      const vid = texte("variante_id");
+      const retour = (m: string, ok = false) =>
+        vers(`${fiche}?${new URLSearchParams(ok ? { ok: m } : { erreur: m, transfert: vid })}#var-${vid}`);
+      const quantite = Number.parseInt(texte("quantite"), 10);
+      if (!Number.isFinite(quantite) || quantite <= 0) return retour("Quantité illisible.");
+      const { data, error } = await sb.rpc("gestion_transferer_stock", {
+        p_boutique_id: b, p_variante_id: vid, p_de: texte("de") || null, p_vers: texte("vers") || null, p_quantite: quantite, p_note: texte("commentaire") || null,
+      });
+      if (error) return retour(["lieu", "stock", "quantite"].includes(error.hint ?? "") ? `${error.message}.` : messageCatalogue(error.hint, error.message));
+      const t = data as { de: string; vers: string; quantite: number; reste: number; la_bas: number };
+      return retour(`${t.quantite} pièce${t.quantite > 1 ? "s" : ""} transférée${t.quantite > 1 ? "s" : ""} : il en reste ${t.reste} à « ${t.de} », ${t.la_bas} à « ${t.vers} ».`, true);
     }
 
     case "ajouter": {

@@ -118,6 +118,7 @@ export const LIBELLES_MOTIF: Record<string, string> = {
   defectueux: "Défectueux (mis de côté)",
   retour_fournisseur: "Retour au fournisseur",
   interne: "Échantillon ou usage interne",
+  transfert: "Transfert entre lieux",
 };
 
 export const MODES_STOCK = [

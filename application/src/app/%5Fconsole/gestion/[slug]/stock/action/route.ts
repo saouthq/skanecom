@@ -22,7 +22,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
 
   const f = await req.formData();
   const rayon = new URL(req.url).searchParams.get("rayon") ?? "";
-  const page = `/gestion/${slug}/stock/inventaire?rayon=${encodeURIComponent(rayon)}`;
+  const lieuDit = new URL(req.url).searchParams.get("lieu") ?? "";
+  const lieu = /^[0-9a-f-]{36}$/.test(lieuDit) ? lieuDit : null;
+  const page = `/gestion/${slug}/stock/inventaire?rayon=${encodeURIComponent(rayon)}${lieu ? `&lieu=${lieu}` : ""}`;
   const retour = (m: string, ok = false) => vers(`${page}&${new URLSearchParams(ok ? { ok: m } : { erreur: m })}`);
   if (String(f.get("action")) !== "inventaire") return retour("Geste inconnu.");
 
@@ -32,7 +34,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   }
   if (!Object.keys(comptes).length) return retour("Rien de compté : tapez au moins une quantité.");
   const sb = await clientSession();
-  const { data, error } = await sb.rpc("gestion_inventaire", { p_boutique_id: boutique.boutique_id, p_comptes: comptes, p_note: String(f.get("note") ?? "") || null });
+  // Plusieurs lieux de stock : on a compté un lieu.
+  const { data, error } = lieu
+    ? await sb.rpc("gestion_inventaire_lieu", { p_boutique_id: boutique.boutique_id, p_lieu_id: lieu, p_comptes: comptes, p_note: String(f.get("note") ?? "") || null })
+    : await sb.rpc("gestion_inventaire", { p_boutique_id: boutique.boutique_id, p_comptes: comptes, p_note: String(f.get("note") ?? "") || null });
   if (error) return retour(messageCatalogue(error.hint, error.message));
   const r = data as { ecarts: number; confirmes: number; pieces: number; manquent?: { sku: string | null; manque: number }[] };
   // Moins sur l'étagère que de pièces promises : une commande en cours ne partira pas entière.

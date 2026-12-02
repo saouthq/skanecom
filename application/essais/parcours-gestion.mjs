@@ -619,6 +619,95 @@ if (section("2")) {
     verifie((await ok()).includes("Retour d'un client : 1 pièce remise en vente"), `un retour de client rentre la pièce (« ${await ok()} »)`);
   });
 
+  await etape("plusieurs lieux de stock : le réglage, deux lieux, un transfert, le réassort en série — puis retour à un seul stock", async () => {
+    const fiche = page.url().split(/[?#]/)[0];
+    const commandes = page.locator("section:has(#t-commandes)");
+    // Coupé au départ : la page Stock ne parle pas de lieux, la fiche non plus.
+    await page.goto(`${C}/gestion/maymar/stock`, { waitUntil: "networkidle" });
+    verifie(await page.getByRole("link", { name: "Lieux", exact: true }).count() === 0, "réglage coupé : la page Stock ne parle pas de lieux");
+    await page.goto(`${C}/gestion/maymar/stock/lieux`, { waitUntil: "networkidle" });
+    verifie((await page.locator(".vide").innerText()).includes("Un seul stock aujourd'hui"), "la page des lieux dit « Un seul stock aujourd'hui » et mène au réglage");
+    await clic(page, page.locator(".vide").getByRole("link", { name: "Ouvrir les réglages" }));
+    await page.waitForURL(/\/reglages\/commandes/);
+    await page.waitForLoadState("networkidle");
+    await clic(page, commandes.getByText("Plusieurs lieux (dépôt, magasin, réserve)"));
+    await envoie(commandes.getByRole("button", { name: "Enregistrer" }));
+    verifie((await ok()).includes("Réglages enregistrés"), `le réglage s'allume (« ${await ok()} »)`);
+    // Le premier lieu reçoit tout le stock présent ; il sert les commandes et reçoit les arrivages.
+    await page.goto(`${C}/gestion/maymar/stock`, { waitUntil: "networkidle" });
+    await clic(page, page.getByRole("link", { name: "Lieux", exact: true }));
+    await page.waitForURL(/\/stock\/lieux/);
+    await page.waitForLoadState("networkidle");
+    verifie((await page.locator("main").innerText()).includes("toutes vos pièces y seront rangées"), "aucun lieu encore : la page dit que le premier reçoit tout le stock");
+    for (const nom of ["Magasin", "Dépôt"]) {
+      await clic(page, page.locator(".lx-nouveau input[name=nom]"));
+      await tape(page, nom);
+      await envoie(page.locator(".lx-nouveau").getByRole("button", { name: /Ajouter le lieu|Créer le lieu/ }));
+      verifie((await ok()).includes(`« ${nom} » est créé`), `« ${nom} » est créé (« ${await ok()} »)`);
+    }
+    const lignes = (await page.locator(".lx-lieu").allInnerTexts()).map((x) => x.replace(/\s+/g, " "));
+    verifie(lignes.length === 2 && /Sert les commandes/.test(lignes[0]) && /Reçoit les arrivages/.test(lignes[0]) && !/^Magasin 0 pièce/.test(lignes[0]) && /0 pièce à vendre/.test(lignes[1]),
+      `le premier lieu a tout le stock et les deux rôles, le second est vide (${lignes.map((x) => x.slice(0, 60)).join(" | ")})`);
+    await capture(page, "gestion-lieux-de-stock");
+    // Sur la fiche : où sont les pièces, et le transfert.
+    await page.goto(fiche, { waitUntil: "networkidle" });
+    await page.getByRole("tab", { name: /Prix et stock/ }).click();
+    const premiere = page.locator(".var").first();
+    const repartition = async () => (await page.locator(".var").first().locator(".var-lieux").innerText()).replace(/\s+/g, " ");
+    // (3 à vendre : la quatrième pièce de l'étagère est promise à une commande en cours)
+    verifie(/Magasin 3 Dépôt 0/.test(await repartition()), `la fiche dit où sont les pièces à vendre (${await repartition()})`);
+    await clic(page, premiere.locator("summary", { hasText: "Transférer" }));
+    await clic(page, premiere.locator(".var-transfert input[name=quantite]"));
+    await tape(page, "2");
+    await envoie(premiere.locator(".var-transfert").getByRole("button", { name: "Transférer" }));
+    verifie((await ok()).includes("2 pièces transférées : il en reste 1 à « Magasin », 2 à « Dépôt »"), `le transfert est fait, et dit (« ${await ok()} »)`);
+    await page.getByRole("tab", { name: /Prix et stock/ }).click();
+    verifie(/Magasin 1 Dépôt 2/.test(await repartition()) && (await page.locator(".var").first().locator(".var-qte b").first().innerText()) === "3",
+      `la fiche montre la nouvelle répartition, le stock à vendre n'a pas bougé (${await repartition()})`);
+    // On ne transfère pas ce qu'un lieu n'a pas.
+    await clic(page, page.locator(".var").first().locator("summary", { hasText: "Transférer" }));
+    await page.locator(".var").first().locator(".var-transfert select[name=de]").selectOption({ index: 0 });
+    await page.locator(".var").first().locator(".var-transfert select[name=vers]").selectOption({ index: 1 });
+    await clic(page, page.locator(".var").first().locator(".var-transfert input[name=quantite]"));
+    await tape(page, "5");
+    await envoie(page.locator(".var").first().locator(".var-transfert").getByRole("button", { name: "Transférer" }));
+    const refus = await page.getByRole("alert").first().innerText().catch(() => "");
+    verifie(/« Magasin » n'a qu'une pièce à vendre de cet article/.test(refus), `cinq pièces d'un lieu qui n'en a qu'une : refusé, avec le nombre (« ${refus.slice(0, 90)} »)`);
+    // Le journal nomme le lieu ; un transfert n'est ni une entrée ni une sortie.
+    await page.goto(`${C}/gestion/maymar/stock/journal?motif=transfert`, { waitUntil: "networkidle" });
+    const journalLieux = (await page.locator(".jr-ligne").allInnerTexts()).map((x) => x.replace(/\s+/g, " "));
+    verifie(journalLieux.length === 2 && journalLieux.some((x) => /^\+2 Transfert entre lieux · Depuis Magasin/.test(x) && x.includes("Dépôt"))
+      && journalLieux.some((x) => /^[−-]2 Transfert entre lieux · Vers Dépôt/.test(x)),
+      `le journal garde le transfert en deux lignes, chacune dans son lieu (${journalLieux.map((x) => x.slice(0, 50)).join(" | ")})`);
+    // Le réassort en série : « Transférer des pièces » part du dépôt, liste ce qu'il contient, et tout revient au magasin en un envoi.
+    await page.goto(`${C}/gestion/maymar/stock/lieux`, { waitUntil: "networkidle" });
+    await clic(page, page.getByRole("link", { name: "Transférer des pièces" }));
+    await page.waitForURL(/\/stock\/transfert/);
+    await page.waitForLoadState("networkidle");
+    verifie((await page.locator(".tr-de [aria-current]").innerText()).replace(/\s+/g, " ") === "Dépôt 2" && await page.locator(".tr-case").count() === 1,
+      `le transfert en série part du dépôt, et ne liste que ce qu'il contient (${(await page.locator(".tr-de").innerText()).replace(/\s+/g, " ")})`);
+    await clic(page, page.locator(".tr-case input").first());
+    await tape(page, "5");
+    verifie(await page.getByRole("button", { name: /^Transférer/ }).isDisabled() && /dépasse ce que « Dépôt » contient/.test(await page.locator(".tr-bas").innerText()),
+      "plus que le dépôt ne contient : le bouton s'éteint, le pied dit pourquoi");
+    await clic(page, page.locator(".inv-groupe").first().getByRole("button", { name: "Tout", exact: true }));
+    verifie((await page.locator(".tr-case input").first().inputValue()) === "2" && (await page.getByRole("button", { name: /^Transférer/ }).innerText()).includes("Transférer 2 pièces"),
+      "« Tout » prend ce que le lieu a du modèle ; le bouton dit le nombre");
+    await capture(page, "gestion-transfert-en-serie");
+    await envoie(page.getByRole("button", { name: /^Transférer 2 pièces/ }));
+    verifie((await ok()).includes("2 pièces (1 déclinaison) transférées de « Dépôt » vers « Magasin »"), `le lot est transféré (« ${await ok()} »)`);
+    verifie((await page.locator(".vide").innerText().catch(() => "")).includes("« Dépôt » est vide") && (await page.locator(".tr-de").innerText()).replace(/\s+/g, " ").includes("Dépôt 0"),
+      "le dépôt est vide : la page le dit, et propose un autre lieu de départ");
+    await page.goto(`${C}/gestion/maymar/reglages/commandes`, { waitUntil: "networkidle" });
+    await clic(page, commandes.getByText("Un seul stock", { exact: true }));
+    await envoie(commandes.getByRole("button", { name: "Enregistrer" }));
+    verifie((await ok()).includes("Réglages enregistrés"), "le réglage se coupe");
+    await page.goto(fiche, { waitUntil: "networkidle" });
+    await page.getByRole("tab", { name: /Prix et stock/ }).click();
+    verifie(await page.locator(".var-lieux").count() === 0 && await page.locator(".var summary", { hasText: "Transférer" }).count() === 0,
+      "réglage coupé : la fiche ne parle plus de lieux, rien n'a changé pour le stock");
+  });
+
   await etape("changer un prix", async () => {
     const champ = page.locator(".var").first().locator("input[name=prix]");
     await champ.fill("");

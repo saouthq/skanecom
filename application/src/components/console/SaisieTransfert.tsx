@@ -1,0 +1,183 @@
+"use client";
+
+import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Icone } from "./Icone";
+import { ScanCode, type Lecture } from "./ScanCode";
+
+/* ============================================================================
+   LE TRANSFERT EN SÉRIE (Stock › Lieux › Transférer des pièces) — réassortir
+   le magasin depuis le dépôt en un envoi : la liste de ce que le lieu de
+   départ contient, une case par déclinaison (les tailles d'un modèle côte à
+   côte), la quantité qui part. On cherche, on scanne (chaque lecture ajoute
+   une pièce), « Tout » prend tout ce que le lieu a d'un modèle. Le stock à
+   vendre ne bouge pas : seules les pièces changent de lieu.
+
+   Un formulaire ordinaire (q:<variante> = quantité) ; la base revérifie
+   tout, et refuse le lot entier si un lieu n'a pas assez d'une pièce.
+   ========================================================================== */
+
+type Ligne = {
+  variante_id: string; nom: string; libelle: string | null; sku: string | null;
+  /** Ce que le lieu de départ en contient, à vendre. */
+  stock: number;
+  vignette: ReactNode; lien: string;
+};
+type Groupe = { debut: number; lignes: Ligne[] };
+const QUANTITE = /^\d{1,6}$/;
+
+export function SaisieTransfert({ action, lignes, de, vers, autres, codes = {} }: {
+  action: string; lignes: Ligne[];
+  de: { id: string; nom: string };
+  /** Le lieu d'arrivée proposé d'abord, et les autres lieux possibles. */
+  vers: string; autres: { id: string; nom: string }[];
+  codes?: Record<string, string>;
+}) {
+  const id = useId();
+  const [quantites, setQuantites] = useState<Record<string, string>>({});
+  const [filtre, setFiltre] = useState("");
+  const [lu, setLu] = useState<string | null>(null);
+
+  const cherche = filtre.trim().toLowerCase();
+  const groupes = useMemo(() => {
+    const g: Groupe[] = [];
+    lignes.forEach((l, i) => {
+      const dernier = g[g.length - 1];
+      if (dernier && dernier.lignes[0].lien === l.lien) dernier.lignes.push(l);
+      else g.push({ debut: i, lignes: [l] });
+    });
+    return g;
+  }, [lignes]);
+  const visibles = groupes.filter((g) => !cherche
+    || g.lignes[0].nom.toLowerCase().includes(cherche)
+    || g.lignes.some((l) => `${l.sku ?? ""} ${l.libelle ?? ""} ${codes[l.variante_id] ?? ""}`.toLowerCase().includes(cherche)));
+  const montrees = new Set(visibles.flatMap((g) => g.lignes.map((l) => l.variante_id)));
+  const parCode = useMemo(() => {
+    const m = new Map<string, Ligne>();
+    lignes.forEach((l) => { if (l.sku) m.set(l.sku.toUpperCase(), l); });
+    lignes.forEach((l) => { const c = codes[l.variante_id]; if (c) m.set(c.toUpperCase(), l); });
+    return m;
+  }, [lignes, codes]);
+
+  const pose = (l: Ligne, brut: string) => setQuantites((q) => ({ ...q, [l.variante_id]: brut.replace(/\D/g, "").slice(0, 6) }));
+  // Chaque lecture ajoute une pièce, jamais plus que le lieu n'en contient.
+  const scanne = (code: string): Lecture => {
+    const l = parCode.get(code.toUpperCase());
+    if (!l) { const texte = `« ${code} » : rien de tel dans « ${de.nom} ».`; setLu(texte); return { ok: false, texte }; }
+    const deja = QUANTITE.test(quantites[l.variante_id] ?? "") ? Number(quantites[l.variante_id]) : 0;
+    if (deja >= l.stock) {
+      const texte = `${l.nom}${l.libelle ? ` · ${l.libelle}` : ""} : « ${de.nom} » n'en a que ${l.stock}.`;
+      setLu(texte);
+      return { ok: false, texte };
+    }
+    pose(l, String(deja + 1));
+    const texte = `${l.nom}${l.libelle ? ` · ${l.libelle}` : ""} : ${deja + 1} à transférer`;
+    setLu(texte);
+    return { ok: true, texte };
+  };
+
+  const saisies = lignes.filter((l) => QUANTITE.test(quantites[l.variante_id] ?? "") && Number(quantites[l.variante_id]) > 0);
+  const pieces = saisies.reduce((n, l) => n + Number(quantites[l.variante_id]), 0);
+  const trop = saisies.filter((l) => Number(quantites[l.variante_id]) > l.stock);
+  const suivant = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Enter") return;
+    // Entrée passe à la case suivante ; elle n'envoie jamais un transfert à moitié saisi.
+    e.preventDefault();
+    const cases = [...(e.currentTarget.form?.querySelectorAll<HTMLInputElement>("input.tr-quantite") ?? [])];
+    const prochain = cases[cases.indexOf(e.currentTarget) + 1];
+    if (prochain) { prochain.focus(); prochain.select(); }
+  };
+
+  const champ = (l: Ligne, i: number) => {
+    const v = quantites[l.variante_id] ?? "";
+    const excede = QUANTITE.test(v) && Number(v) > l.stock;
+    return (
+      <input id={`${id}-${i}`} name={`q:${l.variante_id}`} className="tr-quantite" inputMode="numeric" pattern="[0-9]*" autoComplete="off"
+             aria-label={`À transférer : ${l.nom}${l.libelle ? ` ${l.libelle}` : ""} (${l.stock} dans ${de.nom})`} aria-invalid={excede || undefined}
+             placeholder="0" value={v} onChange={(e) => pose(l, e.target.value)} onKeyDown={suivant} />
+    );
+  };
+
+  return (
+    <form method="post" action={action} className="carte ss-form inv-form tr-form">
+      <input type="hidden" name="de" value={de.id} />
+      <div className="inv-scan tr-outils">
+        <label className="tr-cherche">
+          <span className="sr-only">Chercher un article dans {de.nom}</span>
+          <Icone nom="recherche" taille={15} />
+          <input type="search" value={filtre} onChange={(e) => setFiltre(e.target.value)} placeholder="Chercher : nom, référence ou code-barres" autoComplete="off"
+                 onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
+        </label>
+        <ScanCode onCode={scanne} continu libelle="Scanner les pièces" />
+        {lu ? <p className="rc-lu" role="status">{lu}</p> : null}
+      </div>
+      {visibles.length === 0 ? (
+        <p className="discret tr-rien">Rien ne correspond à « {filtre.trim()} » dans « {de.nom} ».</p>
+      ) : (
+        <ol className="ss-liste">
+          {visibles.map((g) => {
+            const t = g.lignes[0];
+            const total = g.lignes.reduce((n, l) => n + l.stock, 0);
+            const tout = g.lignes.every((l) => (quantites[l.variante_id] ?? "") === String(l.stock));
+            return (
+              <li key={t.variante_id} className="inv-groupe">
+                <div className="inv-groupe-tete tr-tete">
+                  <span className="ss-vignette" aria-hidden="true">{t.vignette}</span>
+                  <span className="ss-produit">
+                    <a href={t.lien} target="_blank" rel="noopener"><span className="ss-nom">{t.nom}</span></a>
+                    <span className="discret tabular-nums">{total} pièce{total > 1 ? "s" : ""} dans « {de.nom} »</span>
+                  </span>
+                  <button type="button" className="btn btn-second btn-petit" aria-pressed={tout}
+                          onClick={() => setQuantites((q) => ({ ...q, ...Object.fromEntries(g.lignes.map((l) => [l.variante_id, tout ? "" : String(l.stock)])) }))}>
+                    {tout ? "Rien" : "Tout"}
+                  </button>
+                </div>
+                <ul className="inv-cases" role="list">
+                  {g.lignes.map((l, k) => {
+                    const v = quantites[l.variante_id] ?? "";
+                    const reste = QUANTITE.test(v) ? l.stock - Number(v) : null;
+                    return (
+                      <li key={l.variante_id} className="inv-ligne inv-case tr-case" title={l.sku ?? undefined}>
+                        <b className="ss-decl inv-taille">{l.libelle ?? "Unique"}</b>
+                        <span className="inv-attendu tabular-nums"><span className="discret">ici</span> <b>{l.stock}</b></span>
+                        <span className="inv-compte">
+                          {champ(l, g.debut + k)}
+                          <span className="inv-ecart tabular-nums" data-sens={reste === null || Number(v) === 0 ? undefined : reste < 0 ? "moins" : "nul"} aria-live="polite">
+                            {reste === null || Number(v) === 0 ? "" : reste < 0 ? `${l.stock} max` : `reste ${reste}`}
+                          </span>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {/* Saisi puis caché par la recherche : ça part quand même. */}
+      {saisies.filter((l) => !montrees.has(l.variante_id)).map((l) => (
+        <input key={l.variante_id} type="hidden" name={`q:${l.variante_id}`} value={quantites[l.variante_id]} />
+      ))}
+      <div className="champ tr-note">
+        <label htmlFor={`${id}-note`}>Note <span className="facultatif">(facultatif)</span></label>
+        <input id={`${id}-note`} name="note" maxLength={120} placeholder="Réassort du samedi, réserve d'hiver…" />
+      </div>
+      <div className="ss-bas tr-bas">
+        <label className="champ tr-vers">
+          <span>De « {de.nom} » vers</span>
+          <select name="vers" defaultValue={vers}>
+            {autres.map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}
+          </select>
+        </label>
+        <p className="discret" aria-live="polite">
+          {trop.length
+            ? `${trop.length} quantité${trop.length > 1 ? "s dépassent" : " dépasse"} ce que « ${de.nom} » contient.`
+            : saisies.length ? `${pieces} pièce${pieces > 1 ? "s" : ""} · ${saisies.length} déclinaison${saisies.length > 1 ? "s" : ""}` : "Tapez ce qui part ; une case vide ne bouge pas."}
+        </p>
+        <button type="submit" className="btn btn-primaire" disabled={!saisies.length || trop.length > 0}>
+          <Icone nom="echange" taille={15} /> {saisies.length && !trop.length ? `Transférer ${pieces} pièce${pieces > 1 ? "s" : ""}` : "Transférer"}
+        </button>
+      </div>
+    </form>
+  );
+}

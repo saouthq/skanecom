@@ -7,6 +7,7 @@ import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import type { ProduitReception } from "@/lib/gestion/reception";
+import { lieuxDe } from "@/lib/gestion/stock";
 
 export const metadata: Metadata = { title: "Réception d'un arrivage" };
 
@@ -29,6 +30,7 @@ export default async function Reception({
   const catalogue = `/gestion/${slug}/produits`;
   if (!PEUT_STOCKER.includes(boutique.role)) redirect(catalogue);
   const sb = await clientSession();
+  const lieux = await lieuxDe(sb, boutique.boutique_id);
   const { data, error } = await sb.rpc("gestion_reception_catalogue", { p_boutique_id: boutique.boutique_id });
   if (error) throw new Error(`Catalogue illisible : ${error.message}`);
   const produits = data as ProduitReception[];
@@ -70,6 +72,7 @@ export default async function Reception({
         ) : (
           // ?q= : venu de la fiche d'un produit, la réception s'ouvre filtrée sur lui.
           <FormReception action={`${catalogue}/reception/action`} produits={produits} filtreInitial={(messages.q ?? "").slice(0, 120)} produit={origine?.id ?? null} codes={codes}
+            lieux={lieux}
             associer={`${catalogue}/code`}
             // ?code= : un code-barres inconnu, venu de la recherche du catalogue — on le rattache ici.
             codeInconnu={/^[0-9A-Za-z.-]{4,40}$/.test(messages.code ?? "") && !Object.values(codes).some((c) => c.toUpperCase() === (messages.code ?? "").toUpperCase()) ? messages.code : ""} />

@@ -102,7 +102,7 @@ export default async function Journal({
                     {m.sku ? ` · ${m.sku}` : ""} · reste {m.stock_apres}
                   </span>
                 </span>
-                <span className="jr-quand discret">{quand(m.created_at)}{m.auteur ? <><br />{m.auteur}</> : null}</span>
+                <span className="jr-quand discret">{quand(m.created_at)}{m.lieu ? <><br />{m.lieu}</> : null}{m.auteur ? <><br />{m.auteur}</> : null}</span>
               </li>
             ))}
           </ol>

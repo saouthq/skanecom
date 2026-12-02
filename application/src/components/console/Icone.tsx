@@ -299,6 +299,14 @@ const TRACES = {
       <path d="m16 11 2 2 4-4" />
     </>
   ),
+  echange: (
+    <>
+      <path d="M8 3 4 7l4 4" />
+      <path d="M4 7h16" />
+      <path d="m16 21 4-4-4-4" />
+      <path d="M20 17H4" />
+    </>
+  ),
   graphique: (
     <>
       <path d="M3 3v16a2 2 0 0 0 2 2h16" />

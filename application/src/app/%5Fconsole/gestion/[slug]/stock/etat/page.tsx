@@ -9,7 +9,7 @@ import { ScanDansChamp } from "@/components/console/ScanDansChamp";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { formateMontant } from "@/lib/prix";
 import { urlFichier } from "@/lib/photos";
-import { FILTRES_ETAT, type EtatStock } from "@/lib/gestion/stock";
+import { FILTRES_ETAT, lieuxDe, type EtatStock } from "@/lib/gestion/stock";
 
 export const metadata: Metadata = { title: "Tout le stock" };
 
@@ -46,6 +46,9 @@ export default async function ToutLeStock({
   });
   if (error) throw new Error(`Stock illisible : ${error.message}`);
   const e = data as EtatStock;
+  // Plusieurs lieux de stock : chaque case dit où sont ses pièces.
+  const lieux = await lieuxDe(sb, boutique.boutique_id);
+  const initiale = new Map(lieux.map((l) => [l.id, l.nom] as const));
   const base = `/gestion/${slug}/stock/etat`;
   const adresse = (plus: Record<string, string>) => {
     const p = new URLSearchParams({ ...(q ? { q } : {}), ...(rayon ? { rayon } : {}), ...(filtre !== "tout" ? { filtre } : {}), ...plus });
@@ -141,6 +144,9 @@ export default async function ToutLeStock({
                             <b className="tabular-nums">{v.stock}</b>
                             {v.reserve ? <span className="es-case-plus es-promis tabular-nums">+{v.reserve} promise{v.reserve > 1 ? "s" : ""}</span> : null}
                             {v.attendu ? <span className="es-case-plus tabular-nums">{v.attendu} attendue{v.attendu > 1 ? "s" : ""}</span> : null}
+                            {lieux.length > 1 && v.lieux ? Object.entries(v.lieux).map(([id, n]) => (
+                              initiale.has(id) ? <span key={id} className="es-case-lieu tabular-nums">{initiale.get(id)} {n}</span> : null
+                            )) : null}
                             <span className="sr-only">{etat === "rupture" ? "en rupture" : etat === "bas" ? "stock bas" : etat === "hors" ? "hors vente" : ""}</span>
                           </li>
                         );

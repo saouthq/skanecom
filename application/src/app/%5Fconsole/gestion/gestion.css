@@ -3025,6 +3025,34 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .es-case[data-etat="bas"] b { color: var(--ui-ambre, #B45309); }
 .es-case[data-etat="hors"] { border-style: dashed; background: var(--ui-doux); color: var(--ui-texte-3); }
 .es-legende { margin: 0; font-size: .75rem; }
+.es-case-lieu { font-size: .6875rem; color: var(--ui-texte-2); white-space: nowrap; max-inline-size: 8rem; overflow: hidden; text-overflow: ellipsis; }
+/* Les lieux de stock (stock/lieux). */
+.console .carte.lx-liste { display: grid; margin: 0; padding: 0; list-style: none; }
+.lx-lieu { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: .875rem; padding: 1rem 1.25rem; border-block-end: 1px solid var(--ui-bord-leger); }
+.lx-lieu:last-child { border-block-end: 0; }
+.lx-icone { display: grid; place-items: center; inline-size: 38px; block-size: 38px; border-radius: 10px; background: var(--ui-doux); color: var(--ui-texte-2); }
+.lx-quoi { display: grid; gap: .25rem; min-inline-size: 0; }
+.lx-quoi b { font-size: .9375rem; }
+.lx-quoi .discret { font-size: .8125rem; }
+.lx-roles { display: flex; flex-wrap: wrap; gap: .375rem; }
+.lx-pli > summary { list-style: none; cursor: pointer; inline-size: fit-content; margin-inline-start: auto; }
+.lx-pli > summary::-webkit-details-marker { display: none; }
+.lx-pli[open] { grid-column: 1 / -1; }
+.lx-pli[open] > summary { margin-block-end: .625rem; }
+.lx-form { display: grid; gap: .625rem; padding: .875rem; margin-block-end: .625rem; border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-r); background: var(--ui-survol); }
+.lx-form .champ { margin: 0; display: grid; gap: .25rem; font-size: .8125rem; max-inline-size: 24rem; }
+.lx-case { display: flex; align-items: center; gap: .5rem; font-size: .875rem; }
+.lx-gestes { display: flex; gap: .5rem; }
+.console .carte.lx-nouveau { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; }
+.lx-nouveau-nom { flex: 1 1 16rem; margin: 0; display: grid; gap: .25rem; font-size: .8125rem; }
+.lx-aide { margin: 0; font-size: .8125rem; }
+/* Sur la fiche : où sont les pièces d'une déclinaison, et le transfert. */
+.var-lieux { display: flex; flex-wrap: wrap; gap: .375rem; margin: 0; padding: 0; list-style: none; font-size: .75rem; }
+.var-lieux li { display: inline-flex; gap: .375rem; align-items: baseline; padding: .125rem .5rem; border: 1px solid var(--ui-bord-leger); border-radius: 999px; background: var(--ui-panneau); color: var(--ui-texte-2); }
+.var-lieux b { color: var(--ui-texte); }
+.var-transfert { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem .625rem; padding: .625rem; border-radius: var(--ui-r); background: var(--ui-survol); border: 1px solid var(--ui-bord-leger); }
+.var-transfert .champ { margin: 0; display: grid; gap: .25rem; font-size: .75rem; }
+.var-lieu { margin: 0; }
 .es-point { display: inline-block; inline-size: 9px; block-size: 9px; border-radius: 3px; margin-inline: .5rem .25rem; vertical-align: baseline; border: 1px solid var(--ui-bord); }
 .es-point[data-etat="rupture"] { background: var(--ui-rouge-fond, #FEF2F2); border-color: var(--ui-rouge-bord, #FCA5A5); }
 .es-point[data-etat="bas"] { background: color-mix(in srgb, var(--ui-ambre, #B45309) 18%, var(--ui-panneau)); border-color: color-mix(in srgb, var(--ui-ambre, #B45309) 40%, var(--ui-bord)); }
@@ -3356,4 +3384,60 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
   .console .rc-lignes[data-grille] .entree.rc-quantite { inline-size: 4rem; }
   /* « 6 → 8 » : dans une case étroite, la quantité tapée prend la place de « en stock ». */
   .rc-lignes[data-grille] .rc-ligne[data-saisie] .rc-unite { display: none; }
+}
+.console .entree.rc-lieu { inline-size: auto; max-inline-size: 14rem; }
+.ar-lieu { display: grid; gap: .25rem; justify-items: start; font-size: .8125rem; }
+
+/* L'inventaire d'un modèle à tailles : ses déclinaisons en cases côte à côte (sept pointures sur une
+   rangée), chacune avec ce qui doit être sur l'étagère, la case du compté, l'écart. */
+.inv-groupe { display: grid; gap: .625rem; padding: .75rem 1.25rem .875rem; border-block-end: 1px solid var(--ui-bord-leger); }
+.inv-groupe-tete { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: .875rem; }
+.inv-cases { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.75rem, 1fr)); gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.inv-ligne.inv-case { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; gap: .25rem; padding: .5rem .375rem .375rem; border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-r-s); background: var(--ui-panneau); }
+.inv-ligne.inv-case:focus-within { border-color: var(--ui-action); background: var(--ui-accent-doux); }
+.inv-ligne.inv-case[data-hors-vente] { background: var(--ui-doux); }
+.inv-case .inv-taille { font-size: .9375rem; font-weight: 600; }
+.inv-case .inv-attendu { justify-items: center; text-align: center; }
+.inv-case .inv-compte { grid-column: auto; grid-template-columns: minmax(0, 4.75rem); justify-content: center; justify-items: stretch; gap: .25rem; }
+.inv-case .inv-compte input { text-align: center; min-inline-size: 0; }
+.inv-case .inv-ecart { min-block-size: 1.375rem; }
+@media (max-width: 640px) {
+  .inv-groupe { padding-inline: 1rem; }
+  .inv-groupe-tete { grid-template-columns: 40px minmax(0, 1fr); }
+  .inv-cases { grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: .375rem; }
+}
+
+/* Le transfert en série : les cases de l'inventaire, la quantité qui part au lieu du compté. */
+.tr-de { align-items: center; }
+.tr-de .tr-compte { margin-inline-start: .375rem; opacity: .7; font-size: .75rem; }
+.tr-outils { gap: .5rem .75rem; }
+.tr-cherche { display: flex; align-items: center; gap: .5rem; flex: 1 1 16rem; min-inline-size: 0; padding: 0 .75rem; min-block-size: 2.5rem; border: 1px solid var(--ui-champ); border-radius: var(--ui-r-s); background: var(--ui-panneau); color: var(--ui-texte-2); }
+.tr-cherche:focus-within { border-color: var(--ui-action); box-shadow: 0 0 0 3px var(--ui-accent-doux); }
+.tr-cherche input { flex: 1; min-inline-size: 0; border: 0; outline: 0; background: none; font: inherit; color: var(--ui-texte); }
+.tr-rien { margin: 0; padding: 1.25rem; }
+.tr-tete { grid-template-columns: 44px minmax(0, 1fr) auto; }
+.tr-case .tr-quantite[aria-invalid] { border-color: var(--ui-rouge); }
+.tr-case .inv-ecart { font-weight: 500; font-size: .6875rem; color: var(--ui-texte-2); }
+.tr-case .inv-ecart[data-sens="nul"] { color: var(--ui-texte-2); }
+.tr-bas { align-items: flex-end; }
+.tr-vers { margin: 0; display: grid; gap: .25rem; font-size: .75rem; }
+.tr-vers select { min-block-size: 2.5rem; }
+@media (max-width: 640px) {
+  .tr-tete { grid-template-columns: 40px minmax(0, 1fr) auto; }
+  .tr-vers { flex: 1 1 100%; }
+}
+
+/* Les cases : la taille seule (sans le point de liaison), le contour de la case active à la couleur d'accent. */
+.inv-case .ss-decl::before { content: none; }
+.inv-ligne.inv-case:focus-within { border-color: var(--ui-accent); }
+.tr-note { margin: 0; padding: .75rem 1.25rem; display: grid; gap: .25rem; font-size: .8125rem; border-block-start: 1px solid var(--ui-bord-leger); }
+.tr-note input { min-block-size: 2.5rem; max-inline-size: 32rem; }
+.tr-bas .tr-vers { flex: 0 1 14rem; }
+/* Au téléphone, le pied collant reste bas : le compté d'abord, la note et le bouton sur une ligne. */
+@media (max-width: 640px) {
+  .inv-form .ss-bas { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .375rem .625rem; padding: .625rem 1rem calc(.625rem + env(safe-area-inset-bottom)); }
+  .inv-form .ss-bas p { grid-column: 1 / -1; grid-row: 1; font-size: .8125rem; }
+  .inv-form .ss-bas .btn { inline-size: auto; min-block-size: 2.75rem; }
+  .inv-form .ss-bas .inv-note, .inv-form .ss-bas .tr-vers { flex: none; min-inline-size: 0; }
+  .tr-note { padding-inline: 1rem; }
 }

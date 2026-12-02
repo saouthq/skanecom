@@ -9,6 +9,7 @@ import { jourArrivage, joursAvant, type Arrivage, type EcranArrivages } from "@/
 import { quand } from "@/lib/gestion/libelles";
 import { Prix } from "@/components/Prix";
 import { etatAchats, type AchatsArrivages } from "@/lib/gestion/achats";
+import { lieuxDe, type Lieu } from "@/lib/gestion/stock";
 
 export const metadata: Metadata = { title: "Arrivages" };
 
@@ -48,6 +49,8 @@ export default async function Arrivages({
   const etat = await etatAchats(sb, boutique.boutique_id);
   const { data: lusAchats } = etat.lisible ? await sb.rpc("gestion_arrivages_achats", { p_boutique_id: boutique.boutique_id }) : { data: null };
   const achats = lusAchats as AchatsArrivages | null;
+  // Plusieurs lieux de stock (réglage stock.lieux) : la réception dit où entrent les pièces.
+  const lieux = await lieuxDe(sb, boutique.boutique_id);
   const base = `${catalogue}/arrivages`;
   const action = `${base}/action`;
   const attendus = ecran.arrivages.filter((a) => a.statut === "attendu");
@@ -95,7 +98,7 @@ export default async function Arrivages({
             </div>
           ) : (
             <ul className="pm-liste ar-liste" role="list">
-              {attendus.map((a) => <CarteArrivage key={a.id} a={a} base={base} action={action} maintenant={maintenant} achat={achats?.arrivages[a.id]} />)}
+              {attendus.map((a) => <CarteArrivage key={a.id} a={a} base={base} action={action} maintenant={maintenant} achat={achats?.arrivages[a.id]} lieux={lieux} />)}
             </ul>
           )}
         </section>
@@ -104,7 +107,7 @@ export default async function Arrivages({
           <section aria-labelledby="t-passes" className="pm-section">
             <h2 id="t-passes" className="pm-titre">Reçus et annulés, ces 60 derniers jours <span className="compte-onglet">{passes.length}</span></h2>
             <ul className="pm-liste ar-liste" role="list">
-              {passes.map((a) => <CarteArrivage key={a.id} a={a} base={base} action={action} maintenant={maintenant} achat={achats?.arrivages[a.id]} />)}
+              {passes.map((a) => <CarteArrivage key={a.id} a={a} base={base} action={action} maintenant={maintenant} achat={achats?.arrivages[a.id]} lieux={lieux} />)}
             </ul>
           </section>
         ) : null}
@@ -114,7 +117,8 @@ export default async function Arrivages({
 }
 
 /** Un arrivage : sa date, ce qu'il apporte, ce qui en est précommandé, ses gestes. */
-function CarteArrivage({ a, base, action, maintenant, achat }: {
+function CarteArrivage({ a, base, action, maintenant, achat, lieux }: {
+  lieux: Lieu[];
   a: Arrivage; base: string; action: string; maintenant: Date;
   /** Avec le suivi des achats : son fournisseur, ses prix d'achat, son reliquat. */
   achat?: AchatsArrivages["arrivages"][string];
@@ -205,6 +209,14 @@ function CarteArrivage({ a, base, action, maintenant, achat }: {
                   </li>
                 ))}
               </ul>
+              {lieux.length > 1 ? (
+                <label className="champ ar-lieu">
+                  <span>Les pièces entrent dans</span>
+                  <select name="lieu" className="entree rc-lieu" defaultValue={lieux.find((l) => l.recoit_les_arrivages)?.id ?? lieux[0].id}>
+                    {lieux.map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}
+                  </select>
+                </label>
+              ) : null}
               <button type="submit" className="btn btn-primaire"><Icone nom="colis" taille={15} /> Enregistrer la réception</button>
             </form>
           </details>

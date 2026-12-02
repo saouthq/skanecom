@@ -9,6 +9,7 @@ import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import { urlFichier } from "@/lib/photos";
 import type { LigneInventaire } from "@/lib/gestion/stock";
+import { lieuxDe } from "@/lib/gestion/stock";
 
 export const metadata: Metadata = { title: "Inventaire" };
 
@@ -23,7 +24,7 @@ export default async function Inventaire({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ rayon?: string; ok?: string; erreur?: string }>;
+  searchParams: Promise<{ rayon?: string; lieu?: string; ok?: string; erreur?: string }>;
 }) {
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -34,9 +35,15 @@ export default async function Inventaire({
   const rayons = ((categories ?? []) as { id: string; nom_fr: string | null; nom_ar: string | null; parent_id: string | null }[]);
   const racines = rayons.filter((r) => !r.parent_id);
   const choisi = messages.rayon === "tout" ? "tout" : rayons.find((r) => r.id === messages.rayon) ?? null;
+  // Plusieurs lieux de stock : on compte un lieu à la fois (celui qui sert les commandes, d'abord).
+  const lieux = await lieuxDe(sb, boutique.boutique_id);
+  const lieu = lieux.find((l) => l.id === messages.lieu) ?? lieux.find((l) => l.sert_les_commandes) ?? lieux[0] ?? null;
+  const avecLieu = (rayon: string) => `?${new URLSearchParams({ rayon, ...(lieu ? { lieu: lieu.id } : {}) })}`;
   let lignes: LigneInventaire[] = [];
   if (choisi) {
-    const { data, error } = await sb.rpc("gestion_inventaire_liste", { p_boutique_id: boutique.boutique_id, p_rayon: choisi === "tout" ? null : choisi.id });
+    const { data, error } = lieu
+      ? await sb.rpc("gestion_inventaire_liste_lieu", { p_boutique_id: boutique.boutique_id, p_lieu_id: lieu.id, p_rayon: choisi === "tout" ? null : choisi.id })
+      : await sb.rpc("gestion_inventaire_liste", { p_boutique_id: boutique.boutique_id, p_rayon: choisi === "tout" ? null : choisi.id });
     if (error) throw new Error(`Inventaire illisible : ${error.message}`);
     lignes = (data ?? []) as LigneInventaire[];
   }
@@ -53,19 +60,27 @@ export default async function Inventaire({
       <div className="pile">
         {messages.ok ? <p className="message message-succes" role="status">{messages.ok}</p> : null}
         {messages.erreur ? <p className="message message-erreur" role="alert">{messages.erreur}</p> : null}
+        {lieux.length > 1 ? (
+          <nav className="es-etats" aria-label="Le lieu à compter">
+            {lieux.map((l) => (
+              <Link key={l.id} className="es-etat" aria-current={l.id === lieu?.id ? "true" : undefined}
+                    href={`?${new URLSearchParams({ ...(messages.rayon ? { rayon: messages.rayon } : {}), lieu: l.id })}`}>{l.nom}</Link>
+            ))}
+          </nav>
+        ) : null}
         <nav className="inv-rayons" aria-label="Le rayon à compter">
           {racines.map((r) => {
             const sous = rayons.filter((s) => s.parent_id === r.id);
             return (
               <div key={r.id} className="inv-rayon">
-                <Link href={`?rayon=${r.id}`} aria-current={choisi !== "tout" && choisi?.id === r.id ? "page" : undefined}>{r.nom_fr ?? r.nom_ar}</Link>
+                <Link href={avecLieu(r.id)} aria-current={choisi !== "tout" && choisi?.id === r.id ? "page" : undefined}>{r.nom_fr ?? r.nom_ar}</Link>
                 {sous.map((s) => (
-                  <Link key={s.id} className="inv-sous" href={`?rayon=${s.id}`} aria-current={choisi !== "tout" && choisi?.id === s.id ? "page" : undefined}>{s.nom_fr ?? s.nom_ar}</Link>
+                  <Link key={s.id} className="inv-sous" href={avecLieu(s.id)} aria-current={choisi !== "tout" && choisi?.id === s.id ? "page" : undefined}>{s.nom_fr ?? s.nom_ar}</Link>
                 ))}
               </div>
             );
           })}
-          <Link className="inv-tout" href="?rayon=tout" aria-current={choisi === "tout" ? "page" : undefined}>Tout le catalogue</Link>
+          <Link className="inv-tout" href={avecLieu("tout")} aria-current={choisi === "tout" ? "page" : undefined}>Tout le catalogue</Link>
         </nav>
         {!choisi ? (
           <div className="vide">
@@ -77,11 +92,11 @@ export default async function Inventaire({
           <p className="discret">Aucun produit dans {nomRayon}.</p>
         ) : (
           <>
-            <p className="discret">{lignes.length} déclinaison{lignes.length > 1 ? "s" : ""} dans {nomRayon}.</p>
+            <p className="discret">{lignes.length} déclinaison{lignes.length > 1 ? "s" : ""} dans {nomRayon}{lieux.length > 1 && lieu ? <>, à compter dans <b>{lieu.nom}</b></> : null}.</p>
             <SaisieInventaire
-              key={typeof choisi === "string" ? choisi : choisi.id}
+              key={`${typeof choisi === "string" ? choisi : choisi.id}-${lieu?.id ?? ""}`}
               codes={(lusCodes ?? {}) as Record<string, string>}
-              action={`${stock}/action?rayon=${typeof choisi === "string" ? choisi : choisi.id}`}
+              action={`${stock}/action?rayon=${typeof choisi === "string" ? choisi : choisi.id}${lieu ? `&lieu=${lieu.id}` : ""}`}
               lignes={lignes.map((l) => ({
                 ...l,
                 vignette: l.photo ? <Image src={urlFichier(l.photo)} alt="" width={44} height={44} /> : null,

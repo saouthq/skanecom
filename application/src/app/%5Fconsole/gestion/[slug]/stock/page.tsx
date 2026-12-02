@@ -36,6 +36,9 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
   if (error) throw new Error(`Stock illisible : ${error.message}`);
   const t = data as TableauStock;
   const achats = await etatAchats(sb, boutique.boutique_id);
+  // Plusieurs lieux de stock (réglage stock.lieux) : l'entrée « Lieux » paraît.
+  const { data: rl } = await sb.rpc("gestion_lieux", { p_boutique_id: boutique.boutique_id });
+  const lieuxActifs = Boolean((rl as { actif?: boolean } | null)?.actif);
   const { data: pm } = await sb.rpc("gestion_promotions_etat", { p_boutique_id: boutique.boutique_id });
   const promotions = Boolean((pm as { actif?: boolean } | null)?.actif);
   const c = t.chiffres;
@@ -56,6 +59,7 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
           <>
             <ScanVersFiche base={catalogue} />
             <Link className="btn btn-second" href={`/gestion/${slug}/stock/etat`}><Icone nom="colis" taille={16} /> Tout le stock</Link>
+            {lieuxActifs ? <Link className="btn btn-second" href={`/gestion/${slug}/stock/lieux`}><Icone nom="lieu" taille={16} /> Lieux</Link> : null}
             <Link className="btn btn-second" href={`/gestion/${slug}/stock/journal`}><Icone nom="journal" taille={16} /> Journal</Link>
             <Link className="btn btn-second" href={`/gestion/${slug}/stock/inventaire`}><Icone nom="coche" taille={16} /> Faire un inventaire</Link>
             <Link className="btn btn-primaire" href={`${catalogue}/reception`}><Icone nom="colis" taille={16} /> Réception d&apos;un arrivage</Link>

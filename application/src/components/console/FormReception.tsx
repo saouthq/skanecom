@@ -25,8 +25,10 @@ const QUANTITE = /^\d{1,6}$/;
 /** Au-delà, la page ne déroule pas tout le catalogue : on cherche, ou on part des stocks bas. */
 const GROS_CATALOGUE = 20;
 
-export function FormReception({ action, produits, filtreInitial = "", produit = null, codes = {}, associer, codeInconnu = "" }: {
+export function FormReception({ action, produits, filtreInitial = "", produit = null, codes = {}, associer, codeInconnu = "", lieux = [] }: {
   action: string; produits: ProduitReception[]; filtreInitial?: string;
+  /** Plusieurs lieux de stock : où entrent les pièces reçues (celui qui reçoit les arrivages, d'abord). */
+  lieux?: { id: string; nom: string; recoit_les_arrivages: boolean }[];
   /** Où rattacher un code-barres inconnu à une déclinaison (produits/code/route.ts). */
   associer?: string;
   /** Un code que la boutique ne connaît pas, apporté par l'adresse (?code=, depuis la recherche du catalogue). */
@@ -272,6 +274,11 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
           )}
           {invalides ? <span className="rc-invalide"> · {invalides} quantité{invalides > 1 ? "s" : ""} illisible{invalides > 1 ? "s" : ""}</span> : null}
         </p>
+        {lieux.length > 0 ? (
+          <select name="lieu" className="entree rc-lieu" aria-label="Le lieu où entrent les pièces" defaultValue={lieux.find((l) => l.recoit_les_arrivages)?.id ?? lieux[0].id}>
+            {lieux.map((l) => <option key={l.id} value={l.id}>Dans : {l.nom}</option>)}
+          </select>
+        ) : null}
         <input name="note" className="entree rc-note" maxLength={300} placeholder="Note : n° du bon de livraison, fournisseur…" aria-label="Note de la réception" />
         <button type="submit" className="btn btn-primaire" disabled={envoi || saisies.length === 0 || invalides > 0} aria-busy={envoi || undefined}>
           <Icone nom="colis" taille={16} /> {envoi ? "Enregistrement…" : "Enregistrer la réception"}

@@ -34,8 +34,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   }
 
   const sb = await clientSession();
-  const { data, error } = await sb.rpc("gestion_reception", {
+  // Plusieurs lieux de stock : les pièces entrent dans le lieu choisi.
+  const lieuDit = String(f.get("lieu") ?? "");
+  const lieu = /^[0-9a-f-]{36}$/.test(lieuDit) ? lieuDit : null;
+  const { data, error } = await sb.rpc(lieu ? "gestion_reception_lieu" : "gestion_reception", {
     p_boutique_id: boutique.boutique_id,
+    ...(lieu ? { p_lieu_id: lieu } : {}),
     p_lignes: lignes,
     p_commentaire: String(f.get("note") ?? "").trim() || null,
   });

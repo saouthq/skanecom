@@ -93,9 +93,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   if (!UUID.test(id)) return retour("Arrivage inconnu.", false);
 
   if (geste === "recevoir") {
-    const { data, error } = await sb.rpc("gestion_recevoir_arrivage", {
-      p_boutique_id: boutique.boutique_id, p_arrivage_id: id, p_lignes: lignes(),
-    });
+    // Un lieu choisi (réglage stock.lieux) : les pièces y entrent ; sinon, le lieu qui reçoit les arrivages.
+    const lieu = UUID.test(texte("lieu")) ? texte("lieu") : null;
+    const { data, error } = lieu
+      ? await sb.rpc("gestion_recevoir_arrivage_lieu", { p_boutique_id: boutique.boutique_id, p_lieu_id: lieu, p_arrivage_id: id, p_lignes: lignes() })
+      : await sb.rpc("gestion_recevoir_arrivage", { p_boutique_id: boutique.boutique_id, p_arrivage_id: id, p_lignes: lignes() });
     if (error) return retour(messageArrivage(error.hint, error.message), false, base, `arrivage-${id}`);
     const r = data as ReceptionArrivage;
     rafraichirVitrine(slug);

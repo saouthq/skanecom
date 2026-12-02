@@ -20,6 +20,7 @@ import { adresseVitrine } from "@/lib/console/libelles";
 import { cadreDeGestion } from "@/lib/gestion/pages";
 import { ChampCodeBarres } from "@/components/console/ChampCodeBarres";
 import { Confirmation } from "@/components/console/Confirmation";
+import { lieuxDe } from "@/lib/gestion/stock";
 import {
   LIBELLES_MOTIF,
   MODES_STOCK,
@@ -54,7 +55,7 @@ export default async function FicheProduitBackoffice({
   searchParams,
 }: {
   params: Promise<{ slug: string; id: string }>;
-  searchParams: Promise<{ ok?: string; erreur?: string; stock?: string; toutes?: string; prevenir?: string; cree?: string }>;
+  searchParams: Promise<{ ok?: string; erreur?: string; stock?: string; transfert?: string; toutes?: string; prevenir?: string; cree?: string }>;
 }) {
   const [{ slug, id }, messages] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) notFound();
@@ -172,6 +173,13 @@ export default async function FicheProduitBackoffice({
   const ventes = f.mouvements.filter((m) => m.motif === "vente" && new Date(m.le).getTime() >= depuis60);
   const vendues = ventes.reduce((n, m) => n - m.delta, 0);
   const commandes60 = new Set(ventes.map((m) => m.commande).filter(Boolean)).size;
+  // Plusieurs lieux de stock (réglage stock.lieux) : où sont les pièces de chaque déclinaison.
+  const lieux = await lieuxDe(sb, boutique.boutique_id);
+  const { data: rp } = lieux.length
+    ? await sb.rpc("gestion_stock_lieux_produit", { p_boutique_id: boutique.boutique_id, p_produit_id: f.id })
+    : { data: null };
+  const parLieu = (rp ?? {}) as Record<string, Record<string, number>>;
+  const lieuArrivages = lieux.find((l) => l.recoit_les_arrivages)?.id ?? lieux[0]?.id ?? "";
   // Supprimer le produit (propriétaire, administrateur) : ce qui partira, ce qui le retient.
   const { data: luSuppression } = modifie
     ? await sb.rpc("gestion_suppression_produit", { p_boutique_id: boutique.boutique_id, p_produit_id: f.id })
@@ -709,9 +717,14 @@ export default async function FicheProduitBackoffice({
                             {avecPrixPro && v.prix_pro ? <div><dt>Prix pro</dt><dd><Prix millimes={v.prix_pro} /></dd></div> : null}
                           </dl>
                         )}
-                        {stocke ? (
-                          /* Le mouvement de stock, plié : on l'ouvre pour une réception, un
-                             inventaire, une casse. Resté ouvert après une erreur. */
+                        {lieux.length > 1 ? (
+                          <ul className="var-lieux" role="list" aria-label="Où sont ses pièces">
+                            {lieux.map((l) => <li key={l.id}>{l.nom} <b className="tabular-nums">{parLieu[v.id]?.[l.id] ?? 0}</b></li>)}
+                          </ul>
+                        ) : null}
+                        {stocke ? (<>
+                          {/* Le mouvement de stock, plié : on l'ouvre pour une réception, un
+                              inventaire, une casse. Resté ouvert après une erreur. */}
                           <details className="var-pli" open={messages.stock === v.id ? true : undefined}>
                             <summary className="btn btn-second btn-petit var-pli-bouton">
                               <Icone nom="colis" taille={14} /> Mouvement de stock
@@ -734,6 +747,14 @@ export default async function FicheProduitBackoffice({
                                 {AUTRES_MOUVEMENTS.map((m) => <option key={m.cle} value={m.cle}>{m.sens} {m.libelle}</option>)}
                               </select>
                             </div>
+                            {lieux.length > 0 ? (
+                              <div className="champ var-lieu">
+                                <label htmlFor={`lieu-${v.id}`} className="sr-only">Dans quel lieu</label>
+                                <select id={`lieu-${v.id}`} name="lieu" defaultValue={lieuArrivages} title="Le lieu où se fait le mouvement">
+                                  {lieux.map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}
+                                </select>
+                              </div>
+                            ) : null}
                             <div className="champ var-qte">
                               <label htmlFor={`qte-${v.id}`} className="sr-only">Quantité</label>
                               {/* Ouvert pour elle (« Réceptionner un arrivage » du réassort, ou après une
@@ -748,7 +769,40 @@ export default async function FicheProduitBackoffice({
                             <button type="submit" className="btn btn-primaire btn-petit">Valider</button>
                           </form>
                           </details>
-                        ) : null}
+                          {/* D'un lieu à l'autre : le stock à vendre ne bouge pas. */}
+                          {lieux.length > 1 ? (
+                            <details className="var-pli" open={messages.transfert === v.id ? true : undefined}>
+                              <summary className="btn btn-second btn-petit var-pli-bouton">
+                                <Icone nom="echange" taille={14} /> Transférer
+                              </summary>
+                              <form action={action} method="post" className="var-transfert">
+                                <input type="hidden" name="action" value="transferer" />
+                                <input type="hidden" name="variante_id" value={v.id} />
+                                <label className="champ">
+                                  <span>De</span>
+                                  <select name="de" defaultValue={lieux.find((l) => (parLieu[v.id]?.[l.id] ?? 0) > 0)?.id ?? lieux[0].id}>
+                                    {lieux.map((l) => <option key={l.id} value={l.id}>{l.nom} ({parLieu[v.id]?.[l.id] ?? 0})</option>)}
+                                  </select>
+                                </label>
+                                <label className="champ">
+                                  <span>Vers</span>
+                                  <select name="vers" defaultValue={lieux.find((l) => l.id !== (lieux.find((x) => (parLieu[v.id]?.[x.id] ?? 0) > 0)?.id ?? lieux[0].id))?.id}>
+                                    {lieux.map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}
+                                  </select>
+                                </label>
+                                <label className="champ var-qte">
+                                  <span>Pièces</span>
+                                  <input name="quantite" type="number" min={1} max={100000} required placeholder="Qté" autoFocus={messages.transfert === v.id} />
+                                </label>
+                                <label className="champ var-note">
+                                  <span>Note <span className="facultatif">(facultatif)</span></span>
+                                  <input name="commentaire" maxLength={300} placeholder="Réassort du magasin…" />
+                                </label>
+                                <button type="submit" className="btn btn-primaire btn-petit">Transférer</button>
+                              </form>
+                            </details>
+                          ) : null}
+                        </>) : null}
                       </div>
                     </li>
                   );

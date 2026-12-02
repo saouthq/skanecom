@@ -16,7 +16,7 @@ create temp table e on commit drop as select public.gestion_etat_stock(tests.id(
 select ok((select (t ->> 'total')::int from e) >= 2, 'tous les articles de la boutique, brouillons compris');
 select is((select (t ->> 'reserve')::int from e), 2, 'le total des pièces promises');
 select is((select (t ->> 'attendu')::int from e), 6, 'le total des pièces attendues d''un arrivage');
-select is((select v - 'variante_id' - 'libelle' - 'stock' - 'seuil'
+select is((select v - 'variante_id' - 'libelle' - 'stock' - 'seuil' - 'lieux'
              from e, jsonb_array_elements(t -> 'produits') p, jsonb_array_elements(p -> 'variantes') v
             where v ->> 'variante_id' = tests.id('variante_a')::text),
   '{"sku": "VAL-55-NOIR", "code_barres": "6191234500016", "reserve": 2, "attendu": 6, "actif": true}'::jsonb,

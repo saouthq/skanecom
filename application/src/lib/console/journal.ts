@@ -102,6 +102,7 @@ export const ACTIONS: Record<string, string> = {
   "accueil.modifier": "Accueil de la vitrine modifié",
   "produit.supprimer": "Produit supprimé",
   "commande.retour_client": "Retour d'un client", "commande.colis_perdu": "Colis refusé perdu",
+  "lieu.creer": "Lieu de stock créé", "lieu.modifier": "Lieu de stock modifié", "lieu.retirer": "Lieu de stock retiré",
   "rayon.creer": "Rayon créé", "rayon.modifier": "Rayon modifié", "rayon.ordonner": "Rayons réordonnés",
   "rayon.image": "Image d'un rayon", "rayon.retirer": "Rayon retiré",
   "apparence.publier": "Apparence de la vitrine publiée",

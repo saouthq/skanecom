@@ -500,6 +500,13 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     ]}
                   />
                   <Alternative
+                    nom="stock.lieux" legende="Où est rangé le stock" valeur={v("stock.lieux") ? "1" : "0"}
+                    options={[
+                      { valeur: "0", titre: "Un seul stock", aide: "Tout est au même endroit : une quantité par déclinaison, rien de plus à tenir." },
+                      { valeur: "1", titre: "Plusieurs lieux (dépôt, magasin, réserve)", aide: "Vous nommez vos lieux dans Stock → Lieux. Chaque réception, inventaire ou casse se fait dans un lieu, et vous transférez des pièces de l'un à l'autre. La vitrine vend toujours le total." },
+                    ]}
+                  />
+                  <Alternative
                     nom="achats.suivi" legende="Les achats" valeur={v("achats.suivi") ? "1" : "0"}
                     options={[
                       { valeur: "0", titre: "Seulement les prix de vente", aide: "Le backoffice ne parle ni de prix d'achat ni de marge. Un arrivage reçu en partie se clôt sur ce qui est venu." },
