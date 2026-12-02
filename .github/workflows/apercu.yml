@@ -172,6 +172,17 @@ jobs:
         if: env.PRET == '1'
         run: |
           . outils/apercu/installe.sh
+          # Ce que la base a déjà reçu, lu en une requête : seuls les fichiers nouveaux partent.
+          if [ -n "$SUPABASE_ACCESS_TOKEN" ]; then
+            jq -n '{query: "select '"'"'m:'"'"' || version as cle from supabase_migrations.schema_migrations union all select '"'"'g:'"'"' || path from supabase_migrations.seed_files"}' > /tmp/deja.json
+            if curl -fsS -X POST "https://api.supabase.com/v1/projects/$APERCU_REF/database/query" \
+                 -H "authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "content-type: application/json" --data-binary @/tmp/deja.json > /tmp/deja-lu.json; then
+              DEJA_INSTALLES=$(jq -r '.[].cle' /tmp/deja-lu.json)
+              echo "Déjà installés : $(printf '%s\n' "$DEJA_INSTALLES" | grep -c .)"
+            else
+              echo "::notice::Liste de ce qui est installé illisible : chaque fichier est envoyé (plus lent)."
+            fi
+          fi
           for f in supabase/migrations/*.sql; do
             b=$(basename "$f" .sql)
             installe migration "${b#*_}" "$f" "${b%%_*}"
