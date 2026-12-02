@@ -509,7 +509,11 @@ a[aria-current="page"] .compte-alerte { background: var(--ui-ambre); color: #fff
 .var-prix, .var-stock { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem .625rem; }
 .var-prix .champ { inline-size: 7.5rem; }
 .var-prix .var-seuil { inline-size: 5.5rem; }
-.var-prix .var-code { inline-size: 9.5rem; }
+.var-prix .var-code { flex: 1 1 100%; inline-size: auto; margin-block-start: .5rem; }
+.var-code-ligne { display: flex; gap: .5rem; align-items: stretch; }
+.var-code-ligne input { flex: 1; min-inline-size: 0; }
+.var-code-ligne .sc-scan-bouton { min-block-size: var(--ui-h); }
+@media (min-width: 700px) { .var-prix .var-code { flex: 0 1 21rem; } }
 .var-prix .champ > label { font-size: .75rem; color: var(--ui-texte-2); font-weight: 500; }
 .var-actif { min-block-size: var(--ui-h); }
 .var-stock { padding: .625rem; border-radius: var(--ui-r); background: var(--ui-survol); border: 1px solid var(--ui-bord-leger); }

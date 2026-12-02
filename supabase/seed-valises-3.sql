@@ -21,8 +21,11 @@ begin
   on conflict (boutique_id, cle) do update set valeur = excluded.valeur;
 
   -- La fiche : une photo de présentation en grand, les autres en vignettes (la couleur choisie passe en tête).
+  -- Les fonds blancs des photos de studio prennent la teinte de leur cadre (style « fonds » : fondus).
   update public.themes
-     set style = coalesce(style, '{}'::jsonb) || '{"galerie": "vedette"}'::jsonb
+     set style = coalesce(style, '{}'::jsonb) || '{"galerie": "vedette", "fonds": "fondus"}'::jsonb,
+         -- Le cadre des photos, gris froid comme le fond de la page (le crème du gabarit jurait avec lui).
+         couleurs = coalesce(couleurs, '{}'::jsonb) || '{"surface_2": "#EBEDF0"}'::jsonb
    where boutique_id = b;
 
   insert into public.pages_boutique (boutique_id, slug, genre, titre_fr, corps_fr, publie, dans_pied, position)

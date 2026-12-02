@@ -169,7 +169,7 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
               <b>« {inconnu.code} » n&apos;est encore sur aucune fiche.</b>{" "}
               {associer
                 ? <>Cherchez l&apos;article qu&apos;il désigne, puis touchez <b>C&apos;est lui</b> sur sa ligne : le code est enregistré sur sa fiche{inconnu.compter ? ", et la pièce comptée" : ""}.</>
-                : <>Ouvrez la fiche de l&apos;article (Catalogue), champ « Code-barres » de sa déclinaison.</>}
+                : <>Ouvrez la fiche de l&apos;article (Catalogue), onglet « Prix et stock » : chaque déclinaison a son champ « Code-barres ».</>}
             </p>
             {rattache.erreur ? <p className="rc-inconnu-erreur">{rattache.erreur}</p> : null}
             <button type="button" className="lien" onClick={() => { setInconnu(null); setRattache({ envoi: null, erreur: null }); }}>Ne pas le rattacher</button>

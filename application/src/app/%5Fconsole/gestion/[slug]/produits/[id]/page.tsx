@@ -18,6 +18,7 @@ import { quand } from "@/lib/gestion/libelles";
 import { etatAchats, libelleTaux, tauxMarge } from "@/lib/gestion/achats";
 import { adresseVitrine } from "@/lib/console/libelles";
 import { cadreDeGestion } from "@/lib/gestion/pages";
+import { ChampCodeBarres } from "@/components/console/ChampCodeBarres";
 import {
   LIBELLES_MOTIF,
   MODES_STOCK,
@@ -634,11 +635,7 @@ export default async function FicheProduitBackoffice({
                                 <input id={`pro-${v.id}`} name="prix_pro" inputMode="decimal" defaultValue={v.prix_pro ? formateMontant(v.prix_pro) : ""} placeholder="—" />
                               </div>
                             ) : null}
-                            <div className="champ var-code">
-                              <label htmlFor={`code-${v.id}`} title="Le code-barres du fabricant (EAN), lu par la caméra ou une douchette">Code-barres</label>
-                              <input id={`code-${v.id}`} name="code_barres" inputMode="numeric" maxLength={40} autoComplete="off" placeholder="—"
-                                     defaultValue={codeDe.get(v.id) ?? ""} />
-                            </div>
+                            <ChampCodeBarres id={`code-${v.id}`} defaut={codeDe.get(v.id) ?? ""} />
                             <label className="opt var-actif">
                               <input type="checkbox" name="actif" value="1" defaultChecked={v.actif} /> En vente
                             </label>

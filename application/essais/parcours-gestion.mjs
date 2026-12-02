@@ -703,6 +703,20 @@ if (section("2")) {
     await page.keyboard.press("Backspace");
     await page.goto(`${C}/gestion/maymar/produits?q=3219110456789`, { waitUntil: "networkidle" });
     verifie(/\/produits\/[0-9a-f-]{36}#var-/.test(page.url()), `le code est sur la fiche : la recherche y mène droit (${page.url().split("/gestion/maymar")[1]})`);
+    // Sur la fiche, onglet « Prix et stock » : le champ de la déclinaison et son bouton « Scanner ».
+    // Le navigateur d'essai n'a pas de caméra : le code se tape dans la feuille, comme le ferait une douchette.
+    const declinaison = page.locator(`[id="${page.url().split("#")[1]}"]`);
+    await page.getByRole("tab", { name: /Prix et stock/ }).click();
+    verifie(await attend(async () => (await declinaison.locator(".var-code input").inputValue().catch(() => "")) === "3219110456789", 5000), "la déclinaison montre son code, dans l'onglet « Prix et stock »");
+    await clic(page, declinaison.getByRole("button", { name: "Scanner" }));
+    await clic(page, page.locator("dialog.sc-scan[open]").getByPlaceholder("Ou tapez le code"));
+    await tape(page, "3700000000017");
+    await page.keyboard.press("Enter");
+    await page.waitForURL(/[?&]ok=/, { timeout: 15000 });
+    await page.waitForLoadState("networkidle");
+    verifie((await declinaison.locator(".var-code input").inputValue()) === "3700000000017", "« Scanner » sur la fiche : le code lu remplace l'ancien et s'enregistre seul");
+    await page.getByRole("tab", { name: /Prix et stock/ }).click();
+    await capture(page, "gestion-fiche-code-scanne");
   });
 
   await etape("un produit neuf, puis en vitrine", async () => {

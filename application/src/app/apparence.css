@@ -45,8 +45,23 @@ html[data-boutons="pilule"] .btn { padding-inline: max(1.25rem, 1em); }
 html[data-gabarit] :is(.ed-carte, .te-carte) .cadre-image { border-radius: var(--theme-radius-carte); }
 
 /* Le fond des photos « fondus » : les fonds clairs des photos de studio
-   prennent la teinte de la carte (le plus sombre des deux gagne). */
-html[data-fonds="fondus"] :is(.ed-carte, .te-carte) .cadre-image img { mix-blend-mode: darken; }
+   prennent la teinte de leur cadre (le plus sombre des deux gagne). Partout où
+   une photo de produit paraît — carte, fiche et ses vignettes, panier, raccourci
+   de rayon — : un seul rectangle blanc resté sur la page et tout paraît collé. */
+html[data-fonds="fondus"] :is(
+  .cadre-image, .sous-rayon-photo, .menu-rayon-image, .gm-photo, .suggestion-photo, .vus-photo,
+  .panier-vignette, .confirmation-vignette, .tunnel-vignette, .panier-ensemble-photo, .lot-piece-photo,
+  .devis-vignette, .bc-vignette, .lk-carte-photo, .lk-piece-photo
+) img { mix-blend-mode: darken; }
+/* Le récapitulatif de commande posait ses vignettes sur du blanc cerclé : même teinte que les autres. */
+html[data-fonds="fondus"] .tunnel-vignette { background: var(--theme-surface-2); box-shadow: none; }
+/* La visionneuse : une photo sur fond blanc posée sur du noir, c'est le même rectangle en pire.
+   Avec les fonds fondus, la scène prend la teinte des cadres et la photo s'y fond. */
+html[data-fonds="fondus"] .visionneuse { background: var(--theme-surface-2); color: var(--theme-encre); }
+html[data-fonds="fondus"] .visionneuse-vue img { mix-blend-mode: darken; }
+html[data-fonds="fondus"] :is(.visionneuse-fermer, .visionneuse-fleche) { background: color-mix(in srgb, var(--theme-encre) 8%, transparent); color: var(--theme-encre); }
+html[data-fonds="fondus"] :is(.visionneuse-fermer, .visionneuse-fleche:not(:disabled)):hover { background: color-mix(in srgb, var(--theme-encre) 15%, transparent); }
+html[data-fonds="fondus"] .visionneuse :focus-visible { outline-color: var(--theme-encre); }
 /* Au survol, la seconde photo REMPLACE la première : fondues toutes deux dans la carte, elles se
    lisaient l'une à travers l'autre (vu le 02/12 sur la démonstration de chaussures). */
 @media (hover: hover) {

@@ -141,7 +141,7 @@ export default async function Catalogue({
         <p className="message mb-4" role="status">
           <b>Le code-barres « {codeInconnu} » n&apos;est encore sur aucune fiche.</b>{" "}
           <Link href={`/gestion/${slug}/produits/reception?code=${encodeURIComponent(codeInconnu)}`}>Le rattacher à un article</Link>
-          {" "}(ou ouvrez la fiche de l&apos;article : chaque déclinaison a son champ « Code-barres »).
+          {" "}(ou ouvrez la fiche de l&apos;article, onglet « Prix et stock » : chaque déclinaison a son champ « Code-barres »).
         </p>
       ) : null}
 
