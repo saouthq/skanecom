@@ -756,7 +756,8 @@ if (section("2")) {
     await page.waitForURL(/\/produits\?ok=/, { timeout: 20000 });
     await page.waitForLoadState("networkidle");
     verifie((await page.locator(".message-succes").innerText()).includes("« Cadenas d'essai » est supprimé"), "supprimé : retour au catalogue, le message le dit");
-    verifie((await page.goto(fiche, { waitUntil: "load" })).status() === 404, "sa fiche n'existe plus");
+    // (demandée hors de la page : un 404 voulu n'est pas un défaut du parcours)
+    verifie((await page.context().request.get(fiche)).status() === 404, "sa fiche n'existe plus");
   });
 
   await etape("un produit neuf, puis en vitrine", async () => {
