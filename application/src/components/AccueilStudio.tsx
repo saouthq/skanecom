@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Photo } from "./Photo";
 import { PhotoOuverture } from "./PhotoOuverture";
 import { Engagements } from "./AccueilEditorial";
-import { SectionBannieres, SectionLookbook, SectionPiece } from "./SectionsCommunes";
+import { SectionBannieres, SectionEntrees, SectionLookbook, SectionPiece } from "./SectionsCommunes";
 import { AvisClients, Marques, Partenaires, QuestionsFrequentes } from "./SectionsBibliotheque";
 import { Lignes, SectionContact, SectionEtapes, SectionServices } from "./SectionsVitrine";
 import { CarteProjet } from "./Projets";
@@ -62,6 +62,8 @@ export function AccueilStudio({ cadre, donnees }: Props) {
             return <SectionLookbook key={i} rang={i} section={s} donnees={donnees} cadre={cadre} />;
           case "bannieres":
             return <SectionBannieres key={i} rang={i} section={s} cadre={cadre} />;
+          case "entrees":
+            return <SectionEntrees key={i} rang={i} section={s} />;
           case "engagements":
             return <Engagements key={i} rang={i} section={s} cadre={cadre} />;
           case "avis":

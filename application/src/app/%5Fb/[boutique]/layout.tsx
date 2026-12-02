@@ -62,7 +62,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: { default: titre, template: t.seo.gabaritTitre(b.nom) },
     description,
     applicationName: b.nom,
-    icons: theme.favicon ? { icon: urlFichier(theme.favicon) } : undefined,
+    icons: theme.favicon ? { icon: urlFichier(theme.favicon), apple: urlFichier(theme.favicon) } : undefined,
+    // Sur l'écran d'accueil du téléphone (réglage vitrine.installable) : le manifeste, et pour Safari le plein écran.
+    ...(cadre.installable && theme.favicon
+      ? { manifest: "/manifest.webmanifest", appleWebApp: { capable: true, title: b.nom, statusBarStyle: "default" as const } }
+      : {}),
     openGraph: {
       type: "website", siteName: b.nom, locale: localeOgDe(b.langue_defaut), title: titre, description,
       // Un lien de la boutique partagé sur WhatsApp montre sa photo d'ouverture.

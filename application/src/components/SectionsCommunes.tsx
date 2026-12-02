@@ -1,5 +1,7 @@
 import { Lookbook } from "./Lookbook";
 import { Bannieres } from "./Bannieres";
+import Link from "next/link";
+import Image from "@/components/ImageFichier";
 import { PieceSaison } from "./PieceSaison";
 import { urlFichier, urlPhoto } from "@/lib/photos";
 import { prixDepuis } from "@/lib/catalogue";
@@ -53,6 +55,39 @@ export function SectionPiece({ rang, section, donnees, cadre, gabarit }: {
 
 /** Les bannières : celles qui ont une photo ou un titre (une diapo vide ne
  *  se montre pas) ; sans aucune, la section ne s'affiche pas. */
+/** Les entrées : deux à quatre portes en grille (une photo, un titre, un lien). Au téléphone,
+ *  deux par rangée ; sur ordinateur, toutes sur une ligne. Le titre est posé sur la photo, sous un
+ *  voile qui ne le laisse jamais illisible. */
+export function SectionEntrees({ rang, section }: { rang: number; section: Extract<Section, { type: "entrees" }> }) {
+  const titre = texte(section.textes, "titre");
+  const etiquette = texte(section.textes, "etiquette");
+  return (
+    <section className="enveloppe entrees" data-section={rang} data-nombre={section.diapos.length} aria-label={titre || undefined}>
+      {titre || etiquette ? (
+        <div className="entrees-tete">
+          {etiquette ? <p className="etiquette" data-texte="etiquette">{etiquette}</p> : null}
+          {titre ? <h2 data-texte="titre">{titre}</h2> : null}
+        </div>
+      ) : null}
+      <ul className="entrees-liste" role="list">
+        {section.diapos.map((d, i) => (
+          <li key={i}>
+            <Link href={d.lien!} className="entree-porte">
+              <span className="entree-photo">
+                <Image src={urlFichier(d.image!.chemin)} alt="" fill sizes="(min-width: 900px) 25vw, 50vw" />
+              </span>
+              <span className="entree-texte">
+                <span className="entree-titre">{texte(d.textes, "titre")}</span>
+                {texte(d.textes, "cta") ? <span className="entree-cta">{texte(d.textes, "cta")}</span> : null}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function SectionBannieres({ rang, section, cadre }: {
   rang: number;
   section: Extract<Section, { type: "bannieres" }>;

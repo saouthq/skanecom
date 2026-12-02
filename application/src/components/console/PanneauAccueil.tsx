@@ -9,7 +9,7 @@ import {
 } from "@/lib/gestion/accueil";
 import { REGLES } from "@/lib/console/images-marque";
 import { preparerPhoto } from "@/lib/console/photo-navigateur";
-import { gabaritDe, MAX_PARTENAIRES, type Structure, type TypeSection } from "@/lib/theme";
+import { gabaritDe, MAX_ENTREES, MAX_PARTENAIRES, type Structure, type TypeSection } from "@/lib/theme";
 import { urlFichier } from "@/lib/photos";
 
 /* ============================================================================
@@ -311,6 +311,10 @@ function resumeReglage(s: SectionBrute, a: Pick<AccueilGestion, "rayons" | "page
       const photos = (s.diapos ?? []).filter((d) => d.image).length;
       return `${n} bannière${n > 1 ? "s" : ""}${photos ? ` · ${photos} avec photo` : ""}`;
     }
+    case "entrees": {
+      const n = (s.diapos ?? []).filter((d) => d.image && d.lien).length;
+      return `${n} entrée${n > 1 ? "s" : ""} prête${n > 1 ? "s" : ""}`;
+    }
     case "partenaires": {
       const n = (s.diapos ?? []).filter((d) => d.image).length;
       return n ? `${n} logo${n > 1 ? "s" : ""}` : "Aucun logo encore";
@@ -458,7 +462,7 @@ function Reglages({
         <Photos s={s} action={photoAction} ecrit={ecrit} changer={changer} texte={texte} id={id} />
       ) : null}
 
-      {s.type === "bannieres" ? (
+      {s.type === "bannieres" || s.type === "entrees" ? (
         <Diapos s={s} destinations={destinations} action={photoAction} ecrit={ecrit} changer={changer} id={id} />
       ) : null}
 
@@ -475,7 +479,7 @@ function Reglages({
 
 /** Le dessin de la section, en blocs : on la reconnaît d'un coup d'œil. */
 export function Miniature({ type, photo = null }: { type: TypeSection; photo?: string | null }) {
-  const n = { hero: 3, rayons: 3, selection: 4, editorial: 4, engagements: 4, texte: 3, avis: 3, questions: 4, marques: 6, lookbook: 3, piece: 3, bannieres: 4, services: 4, etapes: 4, contact: 4, partenaires: 5 }[type];
+  const n = { hero: 3, rayons: 3, selection: 4, editorial: 4, engagements: 4, texte: 3, avis: 3, questions: 4, marques: 6, lookbook: 3, piece: 3, bannieres: 4, services: 4, etapes: 4, contact: 4, partenaires: 5, entrees: 4 }[type];
   // Sa photo, s'il en a une : en fond de l'ouverture, à la place de l'image du récit.
   const fond = photo ? { backgroundImage: `url("${photo}")` } : undefined;
   return (
@@ -765,6 +769,11 @@ function Diapos({ s, destinations, action, ecrit, changer, id }: {
   id: (champ: string) => string;
 }) {
   const cle = s.cle ?? "";
+  // Les entrées : la même forme, deux à quatre portes, chacune son lien (sans lien, elle n'ouvre sur rien).
+  const entrees = s.type === "entrees";
+  const nom = entrees ? "Entrée" : "Bannière";
+  const min = entrees ? 2 : 1;
+  const max = entrees ? MAX_ENTREES : MAX_DIAPOS;
   const diapos = s.diapos?.length ? s.diapos : [{ textes: {} }];
   const [etat, setEtat] = useState<{ i: number; e: EmplacementAccueil; texte: string; erreur?: boolean; enCours?: boolean } | null>(null);
   const [annonce, setAnnonce] = useState("");
@@ -820,8 +829,12 @@ function Diapos({ s, destinations, action, ecrit, changer, id }: {
     <div className="bd" aria-describedby={id("diapos-aide")}>
       <p className="sr-only" aria-live="polite">{annonce}</p>
       <div className="pl-tete">
-        <b>Les bannières</b>
-        <p id={id("diapos-aide")} className="aide">Elles défilent dans cet ordre, une toutes les six secondes ; le visiteur peut aussi les faire glisser. Une bannière sans photo s&apos;affiche sur un aplat.</p>
+        <b>{entrees ? "Les entrées" : "Les bannières"}</b>
+        <p id={id("diapos-aide")} className="aide">
+          {entrees
+            ? "Deux à quatre portes, dans cet ordre : chacune sa photo, son titre et le rayon où elle mène. Au téléphone, deux par rangée."
+            : "Elles défilent dans cet ordre, une toutes les six secondes ; le visiteur peut aussi les faire glisser. Une bannière sans photo s'affiche sur un aplat."}
+        </p>
       </div>
       <ol className="bd-liste" role="list">
         {diapos.map((d, i) => {
@@ -831,13 +844,13 @@ function Diapos({ s, destinations, action, ecrit, changer, id }: {
           return (
             <li key={i} className="bd-diapo" data-diapo={i}>
               <div className="bd-tete">
-                <b>Bannière {i + 1}</b>
+                <b>{nom} {i + 1}</b>
                 {ecrit ? (
                   <span className="ac-gestes">
-                    {i > 0 ? <button type="button" className="btn-icone" data-geste="monter" aria-label={`Monter la bannière ${i + 1}`} title="Monter" onClick={() => deplacer(i, -1)}><Icone nom="haut" /></button> : <span className="ac-geste-vide" />}
-                    {i < diapos.length - 1 ? <button type="button" className="btn-icone" data-geste="descendre" aria-label={`Descendre la bannière ${i + 1}`} title="Descendre" onClick={() => deplacer(i, 1)}><Icone nom="bas" /></button> : <span className="ac-geste-vide" />}
-                    <button type="button" className="btn-icone ac-retirer" aria-label={`Retirer la bannière ${i + 1}`} title="Retirer" disabled={diapos.length <= 1}
-                      onClick={() => { poser(diapos.filter((_, k) => k !== i), `diapos.retirer.${i}`, `Bannière ${i + 1} retirée.`); viser.current = `[data-cle="${cle}"] .bd-ajouter`; }}>
+                    {i > 0 ? <button type="button" className="btn-icone" data-geste="monter" aria-label={`Monter : ${nom.toLowerCase()} ${i + 1}`} title="Monter" onClick={() => deplacer(i, -1)}><Icone nom="haut" /></button> : <span className="ac-geste-vide" />}
+                    {i < diapos.length - 1 ? <button type="button" className="btn-icone" data-geste="descendre" aria-label={`Descendre : ${nom.toLowerCase()} ${i + 1}`} title="Descendre" onClick={() => deplacer(i, 1)}><Icone nom="bas" /></button> : <span className="ac-geste-vide" />}
+                    <button type="button" className="btn-icone ac-retirer" aria-label={`Retirer : ${nom.toLowerCase()} ${i + 1}`} title="Retirer" disabled={diapos.length <= min}
+                      onClick={() => { poser(diapos.filter((_, k) => k !== i), `diapos.retirer.${i}`, `${nom} ${i + 1} retirée.`); viser.current = `[data-cle="${cle}"] .bd-ajouter`; }}>
                       <Icone nom="corbeille" />
                     </button>
                   </span>
@@ -849,8 +862,8 @@ function Diapos({ s, destinations, action, ecrit, changer, id }: {
                   <img src={urlFichier(d.image.chemin)} alt="" loading="lazy" />
                 ) : <span className="ac-photo-vide" aria-hidden="true"><Icone nom="photo" taille={22} /></span>}
                 <div className="ac-photo-corps">
-                  <b>{REGLES.banniere.titre}</b>
-                  <p className="aide">{REGLES.banniere.conseil}</p>
+                  <b>{entrees ? "Photo de l'entrée" : REGLES.banniere.titre}</b>
+                  <p className="aide">{entrees ? "En hauteur (portrait), 1 000 px de haut au moins : le sujet au centre, le titre se pose en bas." : REGLES.banniere.conseil}</p>
                   <span className="ac-photo-gestes">
                     {fichier(i, "banniere", d.image ? "Changer la photo" : "Choisir une photo")}
                     {d.image ? (
@@ -858,7 +871,7 @@ function Diapos({ s, destinations, action, ecrit, changer, id }: {
                         <Icone nom="croix" /> Retirer la photo
                       </button>
                     ) : null}
-                    {d.image ? fichier(i, "ouverture_portrait", d.image.chemin_portrait ? "Changer le cadrage téléphone" : "Cadrage pour téléphone") : null}
+                    {d.image && !entrees ? fichier(i, "ouverture_portrait", d.image.chemin_portrait ? "Changer le cadrage téléphone" : "Cadrage pour téléphone") : null}
                   </span>
                   {etatIci ? (
                     <p id={id(`b${i}-etat`)} className={etatIci.erreur ? "ac-photo-etat ac-photo-erreur" : "ac-photo-etat"} role={etatIci.erreur ? "alert" : "status"}>
@@ -879,22 +892,22 @@ function Diapos({ s, destinations, action, ecrit, changer, id }: {
                 <input id={id(`b${i}-titre`)} type="text" value={d.textes?.titre_fr ?? ""} maxLength={LONGUEUR_TEXTE + 50}
                   aria-invalid={(d.textes?.titre_fr ?? "").length > LONGUEUR_TEXTE || undefined} onChange={(ev) => ecrire(i, "titre", ev.currentTarget.value)} />
               </div>
-              <div className="champ">
+              {entrees ? null : <div className="champ">
                 <label htmlFor={id(`b${i}-texte`)}>Texte</label>
                 <textarea id={id(`b${i}-texte`)} rows={2} value={d.textes?.texte_fr ?? ""}
                   aria-invalid={(d.textes?.texte_fr ?? "").length > LONGUEUR_TEXTE || undefined} onChange={(ev) => ecrire(i, "texte", ev.currentTarget.value)} />
-              </div>
+              </div>}
               <div className="ac-deux">
                 <div className="champ">
-                  <label htmlFor={id(`b${i}-lien`)}>Le bouton mène à</label>
+                  <label htmlFor={id(`b${i}-lien`)}>{entrees ? "Elle mène à" : "Le bouton mène à"}</label>
                   <select id={id(`b${i}-lien`)} value={lien} onChange={(ev) => regler(i, { lien: ev.currentTarget.value || undefined }, "lien")}>
-                    <option value="">Pas de bouton</option>
+                    <option value="">{entrees ? "Choisir un rayon ou une page" : "Pas de bouton"}</option>
                     {!connu ? <option value={lien}>{lien}</option> : null}
                     {destinations.map((x) => <option key={x.valeur} value={x.valeur}>{x.libelle}</option>)}
                   </select>
                 </div>
                 <div className="champ">
-                  <label htmlFor={id(`b${i}-cta`)}>Texte du bouton</label>
+                  <label htmlFor={id(`b${i}-cta`)}>{entrees ? "Petit texte sous le titre" : "Texte du bouton"}</label>
                   <input id={id(`b${i}-cta`)} type="text" value={d.textes?.cta_fr ?? ""} placeholder="Découvrir" disabled={!lien}
                     maxLength={LONGUEUR_TEXTE + 50} onChange={(ev) => ecrire(i, "cta", ev.currentTarget.value)} />
                 </div>
@@ -904,9 +917,9 @@ function Diapos({ s, destinations, action, ecrit, changer, id }: {
         })}
       </ol>
       {ecrit ? (
-        <button type="button" className="btn btn-fantome btn-petit bd-ajouter" disabled={diapos.length >= MAX_DIAPOS}
-          onClick={() => { poser([...diapos, { textes: {} }], `diapos.ajouter.${diapos.length}`, `Bannière ${diapos.length + 1} ajoutée.`); viser.current = `[data-cle="${cle}"] [data-diapo="${diapos.length}"] input[type="text"]:not([disabled])`; }}>
-          <Icone nom="plus" /> {diapos.length >= MAX_DIAPOS ? `${MAX_DIAPOS} bannières au plus` : "Ajouter une bannière"}
+        <button type="button" className="btn btn-fantome btn-petit bd-ajouter" disabled={diapos.length >= max}
+          onClick={() => { poser([...diapos, { textes: {} }], `diapos.ajouter.${diapos.length}`, `${nom} ${diapos.length + 1} ajoutée.`); viser.current = `[data-cle="${cle}"] [data-diapo="${diapos.length}"] input[type="text"]:not([disabled])`; }}>
+          <Icone nom="plus" /> {diapos.length >= max ? `${max} ${entrees ? "entrées" : "bannières"} au plus` : entrees ? "Ajouter une entrée" : "Ajouter une bannière"}
         </button>
       ) : null}
     </div>

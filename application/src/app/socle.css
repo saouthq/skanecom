@@ -1397,3 +1397,34 @@ html[data-gabarit=technique] .lot-piece-photo { aspect-ratio: 1; background: var
 .sous-rayons a.avec-photo { display: inline-flex; align-items: center; gap: .625rem; padding-block: .3125rem; padding-inline: .3125rem 1.125rem; }
 .sous-rayon-photo { position: relative; flex: none; inline-size: 2.5rem; block-size: 2.5rem; border-radius: 50%; overflow: hidden; background: var(--theme-surface-2); }
 .sous-rayon-photo img { object-fit: cover; }
+
+/* --- Les entrées (section « entrees ») -----------------------------------
+   Deux à quatre portes en grille : une photo, un titre posé dessus sous un
+   voile, un petit texte. Au téléphone deux par rangée ; sur ordinateur, une
+   seule ligne. La photo grandit doucement au survol. */
+.entrees { margin-block: calc(clamp(3.5rem, 7vw, 6.5rem) * var(--echelle-espace, 1)); }
+.entrees-tete { margin-block-end: 1.5rem; }
+.entrees-tete h2 { font-family: var(--theme-font-display); font-size: calc(clamp(2rem, 3.4vw, 3rem) * var(--echelle-titres, 1)); line-height: 1.05; margin: .375rem 0 0; }
+.entrees-liste { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .625rem; list-style: none; margin: 0; padding: 0; }
+@media (min-width: 900px) {
+  .entrees-liste { gap: 1rem; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); }
+  .entrees[data-nombre="2"] .entrees-liste { --n: 2; }
+  .entrees[data-nombre="3"] .entrees-liste { --n: 3; }
+}
+.entree-porte {
+  position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden; color: #fff; text-decoration: none;
+  border-radius: var(--theme-radius-carte); background: var(--theme-surface-2); isolation: isolate;
+}
+.entree-photo { position: absolute; inset: 0; }
+/* Un peu agrandie : une photo de studio garde parfois un liseré de fond sur un bord. */
+.entree-photo img { object-fit: cover; transform: scale(1.06); transition: transform 1.1s var(--theme-courbe); }
+@media (hover: hover) { .entree-porte:hover .entree-photo img { transform: scale(1.1); } }
+.entree-porte::after {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(to top, rgb(0 0 0 / .62) 0%, rgb(0 0 0 / .18) 42%, rgb(0 0 0 / 0) 64%);
+}
+.entree-texte { position: absolute; inset-inline: 0; inset-block-end: 0; z-index: 2; display: grid; gap: .25rem; padding: clamp(.875rem, 2vw, 1.5rem); }
+.entree-titre { font-family: var(--theme-font-display); font-size: clamp(1.25rem, 2.2vw, 1.875rem); line-height: 1.1; text-wrap: balance; }
+.entree-cta { font-size: .8125rem; letter-spacing: .02em; opacity: .92; text-decoration: underline; text-underline-offset: .25em; text-decoration-thickness: 1px; }
+.entree-porte:focus-visible { outline: 2px solid var(--theme-encre); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .entree-photo img { transition: none; } }

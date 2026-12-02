@@ -261,7 +261,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   // Ce qui manque avant d'ouvrir : en tête de l'accueil, et sur sa tuile.
   const fonctions = [
     "catalogue.afficher_prix_barres", "catalogue.prevenir_retour", "catalogue.precommandes", "catalogue.favoris", "vitrine.partage",
-    "vitrine.lettre", "vitrine.statistiques", "catalogue.achetes_ensemble", "catalogue.ajout_carte", "catalogue.marque_carte", "catalogue.filtres_rapides", "catalogue.guide_pointures", "catalogue.recherche_phrase",
+    "vitrine.lettre", "vitrine.statistiques", "vitrine.installable", "catalogue.achetes_ensemble", "catalogue.ajout_carte", "catalogue.marque_carte", "catalogue.filtres_rapides", "catalogue.guide_pointures", "catalogue.recherche_phrase",
   ];
   const allumees = fonctions.filter((c) => Boolean(v(c))).length;
   const reseaux = ["contact.instagram", "contact.facebook", "contact.tiktok"].filter((c) => texteDe(c)).length;
@@ -992,6 +992,8 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     </Interrupteur>
                     <Interrupteur cle="vitrine.statistiques" ferme={ferme("vitrine.statistiques")} valeur={Boolean(v("vitrine.statistiques"))} titre="Mesure d'audience"
                       aide="Les visites dans l'écran Visites : combien, d'où, sur quel appareil, et combien commandent. Sans cookie ni donnée personnelle : rien à faire accepter." />
+                    <Interrupteur cle="vitrine.installable" ferme={ferme("vitrine.installable")} valeur={Boolean(v("vitrine.installable"))} titre="Installable sur le téléphone"
+                      aide="Vos clients ajoutent la boutique à l'écran d'accueil de leur téléphone, avec votre icône, comme une application. Il faut l'icône d'onglet (Éditeur de la vitrine → Marque)." />
                   </ul>
                   <h3 className="rg-sous-titre">En tête du site</h3>
                   <div className="champ">

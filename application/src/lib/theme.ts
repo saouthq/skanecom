@@ -123,7 +123,10 @@ export type Section =
   | { type: "contact"; textes: TextesSection; image?: ImageSection }
   // Les partenaires (migration …_section_partenaires) : une rangée de logos,
   // chacun son nom (textes.nom_fr) et, s'il le faut, un lien dans la boutique.
-  | { type: "partenaires"; textes: TextesSection; diapos: Diapo[] };
+  | { type: "partenaires"; textes: TextesSection; diapos: Diapo[] }
+  // Les entrées (migration …_section_entrees) : deux à quatre portes en grille,
+  // chacune sa photo, son titre et son lien (« Pour une soirée », « Au bureau »).
+  | { type: "entrees"; textes: TextesSection; diapos: Diapo[] };
 
 /** Un point du lookbook : sa place sur la photo (en %), la pièce qu'il montre. */
 export type PointLookbook = { x: number; y: number; produit: string };
@@ -134,6 +137,8 @@ export type Diapo = { textes: TextesSection; image?: ImageSection; lien?: string
 
 /** Cinq bannières au plus (la base tient la même règle, migration 75). */
 export const MAX_DIAPOS = 5;
+/** Les portes d'une section « entrées ». */
+export const MAX_ENTREES = 4;
 /** Les logos d'une section « partenaires ». */
 export const MAX_PARTENAIRES = 12;
 
@@ -356,6 +361,7 @@ function sectionsSures(valeur: unknown, defaut: Section[]): Section[] {
         sections.push({ type: "piece", textes, ...(typeof s.produit === "string" && SLUG.test(s.produit) ? { produit: s.produit } : {}) });
         break;
       case "partenaires":
+      case "entrees":
       case "bannieres": {
         const diapos = (Array.isArray(s.diapos) ? s.diapos : []).flatMap((brute): Diapo[] => {
           if (!brute || typeof brute !== "object") return [];
@@ -364,7 +370,11 @@ function sectionsSures(valeur: unknown, defaut: Section[]): Section[] {
           const lienDiapo = lienSur(d.lien);
           return [{ textes: textesSurs(d.textes), ...(image ? { image } : {}), ...(lienDiapo ? { lien: lienDiapo } : {}) }];
         });
-        if (s.type === "partenaires") {
+        if (s.type === "entrees") {
+          // Une entrée sans photo ou sans lien n'ouvre sur rien : deux au moins, sinon pas de section.
+          const portes = diapos.filter((d) => d.image && d.lien).slice(0, MAX_ENTREES);
+          if (portes.length >= 2) sections.push({ type: "entrees", textes, diapos: portes });
+        } else if (s.type === "partenaires") {
           // Un partenaire sans logo n'a rien à montrer.
           const logos = diapos.filter((d) => d.image).slice(0, MAX_PARTENAIRES);
           if (logos.length) sections.push({ type: "partenaires", textes, diapos: logos });

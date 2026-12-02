@@ -4,7 +4,7 @@ import { Photo } from "./Photo";
 import { PhotoOuverture } from "./PhotoOuverture";
 import { Rail } from "./Rail";
 import { Engagements } from "./AccueilEditorial";
-import { SectionBannieres, SectionLookbook, SectionPiece } from "./SectionsCommunes";
+import { SectionBannieres, SectionEntrees, SectionLookbook, SectionPiece } from "./SectionsCommunes";
 import { AvisClients, Marques, Partenaires, QuestionsFrequentes } from "./SectionsBibliotheque";
 import { Fleche } from "./Icones";
 import { descendance, racinesGarnies, type Cadre } from "@/lib/boutique";
@@ -49,6 +49,8 @@ export function AccueilImmersif({ cadre, donnees }: Props) {
             return <SectionLookbook key={i} rang={i} section={s} donnees={donnees} cadre={cadre} />;
           case "bannieres":
             return <SectionBannieres key={i} rang={i} section={s} cadre={cadre} />;
+          case "entrees":
+            return <SectionEntrees key={i} rang={i} section={s} />;
           case "services":
             return <SectionServices key={i} rang={i} section={s} />;
           case "etapes":

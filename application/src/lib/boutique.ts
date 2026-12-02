@@ -123,6 +123,8 @@ export type Cadre = {
   achetesEnsemble: boolean;
   /** Réglage `vitrine.statistiques` : la mesure d'audience, sans cookie. */
   statistiques: boolean;
+  /** Réglage `vitrine.installable` : la vitrine s'installe sur l'écran d'accueil du téléphone. */
+  installable: boolean;
   /** Réglage `vitrine.partage` : « Partager » sur la fiche. */
   partage: boolean;
   /** Réglages `pub.pixel_meta`, `pub.pixel_tiktok` : les pixels publicitaires
@@ -332,6 +334,7 @@ export function cadreDe(brut: CadreBrut): Cadre {
     guidePointures: reglage<boolean>(reglages, "catalogue.guide_pointures", false) === true,
     achetesEnsemble: reglage<boolean>(reglages, "catalogue.achetes_ensemble", false) === true,
     statistiques: reglage<boolean>(reglages, "vitrine.statistiques", false) === true,
+    installable: reglage<boolean>(reglages, "vitrine.installable", false) === true,
     partage: reglage<boolean>(reglages, "vitrine.partage", false) === true,
     pixels: pixelsDe(texteDe("pub.pixel_meta"), texteDe("pub.pixel_tiktok")),
     lettre: reglage<boolean>(reglages, "vitrine.lettre", false) === true ? { accroche: texteDe("vitrine.lettre_accroche") || null } : null,

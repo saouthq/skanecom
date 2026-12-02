@@ -5,7 +5,7 @@ import { PhotoOuverture } from "./PhotoOuverture";
 import { TuileFin } from "./TuileFin";
 import { Etoiles } from "./Etoiles";
 import { AvisClients, Marques, Partenaires, QuestionsFrequentes } from "./SectionsBibliotheque";
-import { SectionBannieres, SectionLookbook, SectionPiece } from "./SectionsCommunes";
+import { SectionBannieres, SectionEntrees, SectionLookbook, SectionPiece } from "./SectionsCommunes";
 import { Billets, Camion, Fleche, Retour, Telephone } from "./Icones";
 import { descendance, racinesGarnies, type Cadre } from "@/lib/boutique";
 import { prixDepuis, type Produit } from "@/lib/catalogue";
@@ -59,6 +59,8 @@ export function AccueilBento({ cadre, donnees }: Props) {
             return <SectionLookbook key={i} rang={i} section={s} donnees={donnees} cadre={cadre} />;
           case "bannieres":
             return <SectionBannieres key={i} rang={i} section={s} cadre={cadre} />;
+          case "entrees":
+            return <SectionEntrees key={i} rang={i} section={s} />;
           case "services":
             return <SectionServices key={i} rang={i} section={s} />;
           case "etapes":
