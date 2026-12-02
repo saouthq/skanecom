@@ -81,11 +81,14 @@ begin
    where c.boutique_id = p_source and c.parent_id is null
      and not exists (select 1 from public.categories d where d.boutique_id = p_cible and d.slug = c.slug);
 
+  -- (deux remplissages dans la même transaction : la table du premier est encore là)
+  drop table if exists pg_temp.copie_produits;
   create temporary table copie_produits on commit drop as
   select p.id as ancien, gen_random_uuid() as nouveau,
          (select d.id from public.categories c join public.categories d on d.boutique_id = p_cible and d.slug = c.slug
            where c.id = p.categorie_id) as categorie
     from public.produits p where p.boutique_id = p_source;
+  drop table if exists pg_temp.copie_variantes;
   create temporary table copie_variantes on commit drop as
   select v.id as ancien, gen_random_uuid() as nouveau from public.variantes v where v.boutique_id = p_source;
 
@@ -119,7 +122,9 @@ begin
 
   -- L'accueil de la source (ses photos, ses sections), au nom de la cible.
   update public.themes t
-     set sections = replace(s.sections::text, v_source.nom, v_cible.nom)::jsonb,
+     set sections = case when char_length(btrim(v_source.nom)) >= 4
+                         then replace(s.sections::text, btrim(to_jsonb(v_source.nom)::text, '"'), btrim(to_jsonb(v_cible.nom)::text, '"'))::jsonb
+                         else s.sections end,
          version = t.version + 1
     from public.themes s
    where t.boutique_id = p_cible and s.boutique_id = p_source and s.sections is not null;

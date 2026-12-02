@@ -4,6 +4,7 @@ import Link from "next/link";
 import { EnTetePage } from "@/components/console/Coquille";
 import { BonCommande } from "@/components/console/BonCommande";
 import { Icone } from "@/components/console/Icone";
+import { ScanVersFiche } from "@/components/console/ScanVersFiche";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import { formateMontant } from "@/lib/prix";
@@ -47,6 +48,7 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
         description="Ce que vous avez, ce qu'il faut commander, ce qui ne part pas. Calculé sur les ventes des 60 derniers jours."
         actions={stocke ? (
           <>
+            <ScanVersFiche base={catalogue} />
             <Link className="btn btn-second" href={`/gestion/${slug}/stock/journal`}><Icone nom="journal" taille={16} /> Journal</Link>
             <Link className="btn btn-second" href={`/gestion/${slug}/stock/inventaire`}><Icone nom="coche" taille={16} /> Faire un inventaire</Link>
             <Link className="btn btn-primaire" href={`${catalogue}/reception`}><Icone nom="colis" taille={16} /> Réception d&apos;un arrivage</Link>

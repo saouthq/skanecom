@@ -269,6 +269,9 @@
   }
   .console .app-onglets .app-nav-compte { position: absolute; inset-block-start: 3px; inset-inline-start: calc(50% + 6px); margin: 0; }
   .app-avec-onglets .app-contenu { padding-block-end: calc(6rem + env(safe-area-inset-bottom)); }
+  /* Le menu s'arrête au-dessus de la barre d'onglets : sans cela sa fin (le compte, « Se déconnecter »)
+     restait cachée derrière elle — l'en-tête qui le porte passe sous la barre. */
+  .app-avec-onglets .app-menu-feuille { max-block-size: calc(100dvh - 60px - .5rem - 64px - env(safe-area-inset-bottom, 0px)); }
   /* Le focus et les ancres s'arrêtent sous l'en-tête et au-dessus de la
      barre d'onglets : rien ne s'y cache. */
   html:has(.app-avec-onglets) { scroll-padding-block: 4.5rem calc(5.5rem + env(safe-area-inset-bottom)); }
@@ -372,3 +375,6 @@
   .palette-touche, .palette-pied { display: none; }
   .palette-fermer-tactile { display: inline-block; }
 }
+
+/* Le bouton « Scanner » de la recherche globale du backoffice : discret, à côté du champ. */
+.palette-champ .sc-scan-bouton { flex: none; min-block-size: 2.25rem; padding-inline: .625rem; font-size: .8125rem; }

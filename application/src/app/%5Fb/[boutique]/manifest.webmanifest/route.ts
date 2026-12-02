@@ -24,7 +24,10 @@ export async function GET(_: Request, { params }: { params: Promise<{ boutique: 
     display: "standalone",
     background_color: cadre.theme.couleurs.fond,
     theme_color: cadre.theme.couleurs.fond,
-    icons: [{ src: icone, sizes: "any", purpose: "any" }],
+    // L'icône d'onglet : un tracé (SVG, toute taille) ou une image carrée de 256 px (lib/console/images-marque.ts).
+    icons: [/\.svg$/i.test(cadre.theme.favicon)
+      ? { src: icone, sizes: "any", type: "image/svg+xml", purpose: "any" }
+      : { src: icone, sizes: "256x256", purpose: "any" }],
   };
   return new Response(JSON.stringify(manifeste), {
     headers: { "content-type": "application/manifest+json; charset=utf-8", "cache-control": "public, max-age=300" },

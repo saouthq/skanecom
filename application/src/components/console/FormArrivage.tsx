@@ -1,9 +1,11 @@
 "use client";
 
 import { chiffresLatins } from "@/lib/chiffres";
-import { useMemo, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import Image from "@/components/ImageFichier";
 import { Icone } from "./Icone";
+import { ScanCode, type Lecture } from "./ScanCode";
+import { adresseDesCodes, useArticleDuCode } from "./CodesBarres";
 import { urlFichier } from "@/lib/photos";
 import type { ProduitReception } from "@/lib/gestion/reception";
 import type { Arrivage } from "@/lib/gestion/arrivages";
@@ -44,21 +46,43 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
     ...Object.entries(achats?.prix ?? {}),
   ].map(([k, m]) => [k, (Number(m) / 1000).toFixed(3).replace(".", ",")])));
   const [filtre, setFiltre] = useState("");
+  const [lu, setLu] = useState<Lecture | null>(null);
+  // Scanner les articles commandés : chaque lecture ajoute une pièce à la ligne (le code-barres, sinon la référence).
+  const references = useMemo(
+    () => new Map(produits.flatMap((p) => p.variantes.map((v) => [v.sku.toUpperCase(), v.id] as const))),
+    [produits],
+  );
+  const articleDuCode = useArticleDuCode(adresseDesCodes(action), references);
+  const dernieres = useRef(quantites);
+  useEffect(() => { dernieres.current = quantites; }, [quantites]);
+  const scanne = (code: string): Lecture => {
+    const vid = articleDuCode(code);
+    const p = vid ? produits.find((x) => x.variantes.some((v) => v.id === vid)) : undefined;
+    const v = p?.variantes.find((x) => x.id === vid);
+    if (!p || !v) return { ok: false, texte: `« ${code} » : aucun article ne porte ce code. Rattachez-le d'abord (Catalogue → Arrivage, ou la fiche de l'article).` };
+    const total = (QUANTITE.test(dernieres.current[v.id] ?? "") ? Number(dernieres.current[v.id]) : 0) + 1;
+    const suivantes = { ...dernieres.current, [v.id]: String(total) };
+    dernieres.current = suivantes;
+    setQuantites(suivantes);
+    return { ok: true, texte: `${p.nom}${v.libelle ? ` · ${v.libelle}` : ""} : ${total} attendue${total > 1 ? "s" : ""}` };
+  };
   // Venu du bon de commande : on ne montre d'abord que ses lignes (« les épuisées seulement » les garde aussi).
   const [epuisees, setEpuisees] = useState(Boolean(initiales && Object.keys(initiales).length));
 
   const cherche = filtre.trim().toLowerCase();
+  // Un code-barres tapé en entier dans le filtre montre son article.
+  const duCode = cherche ? articleDuCode(cherche) : null;
   const visibles = useMemo(
     () =>
       produits.filter(
         (p) =>
           (!epuisees || p.variantes.some((v) => v.stock <= 0 || quantites[v.id])) &&
-          (!cherche ||
+          (!cherche || p.variantes.some((v) => v.id === duCode) ||
             [p.nom, p.marque ?? "", ...p.variantes.map((v) => `${v.sku} ${v.libelle ?? ""}`)].some((x) => x.toLowerCase().includes(cherche))),
       ),
     // Les quantités ne refont pas la liste : une valeur tapée n'escamote pas sa ligne.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [produits, cherche, epuisees],
+    [produits, cherche, epuisees, duCode],
   );
 
   const saisies = Object.entries(quantites).filter(([, q]) => QUANTITE.test(q) && Number(q) > 0);
@@ -119,9 +143,18 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
         <span className="bo-recherche-champ">
           <Icone nom="recherche" />
           <input type="search" className="entree" value={filtre} onChange={(e) => setFiltre(e.target.value)}
-                 onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
-                 placeholder="Filtrer : nom, marque ou référence" aria-label="Filtrer les produits" autoComplete="off" />
+                 onKeyDown={(e) => {
+                   // Entrée dans le filtre n'enregistre jamais la commande. Une douchette tape le code puis
+                   // Entrée : une pièce de plus sur la ligne de l'article, le champ se vide.
+                   if (e.key !== "Enter") return;
+                   e.preventDefault();
+                   const code = filtre.trim();
+                   if (articleDuCode(code) || /^\d{8,14}$/.test(code)) { setLu(scanne(code)); setFiltre(""); }
+                 }}
+                 placeholder="Filtrer : nom, marque, référence ou code-barres" aria-label="Filtrer les produits" autoComplete="off" />
         </span>
+        <ScanCode onCode={scanne} continu libelle="Scanner" />
+        {lu ? <p className={lu.ok ? "rc-lu" : "rc-lu rc-lu-refus"} role="status">{lu.texte}</p> : null}
         {achats ? <p className="ar-colonnes discret">Sur chaque ligne : le prix d&apos;achat unitaire (TND), puis la quantité attendue.</p> : null}
         <label className="ar-epuisees">
           <input type="checkbox" checked={epuisees} onChange={(e) => setEpuisees(e.target.checked)} />

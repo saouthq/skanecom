@@ -17,6 +17,7 @@ type Rapport = {
   /** Les caractéristiques reconnues dans le fichier (B9) ; absentes des rapports d'avant. */
   caracteristiques?: { cle: string; label: string; unite: string | null; type: "texte" | "nombre" }[];
   fiches_techniques?: number;
+  codes_barres?: number;
 };
 type Import = {
   id: string; fichier: string; statut: "pret" | "applique"; created_at: string; applique_le: string | null;
@@ -75,6 +76,9 @@ export default async function RapportImport({ params }: { params: Promise<{ slug
         </div>
         {r.rayons_nouveaux.length > 0 ? (
           <p className="text-encre-doux">Rayons créés : <span className="text-encre">{r.rayons_nouveaux.join(", ")}</span></p>
+        ) : null}
+        {r.codes_barres ? (
+          <p className="text-encre-doux">Codes-barres : <span className="text-encre">{r.codes_barres} article{r.codes_barres > 1 ? "s" : ""}</span>, lisibles ensuite à la douchette et à la caméra.</p>
         ) : null}
         {caracteristiques.length > 0 ? (
           <p className="text-encre-doux">

@@ -7,6 +7,7 @@ import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_MODIFIER } from "@/lib/gestion/catalogue";
 import { exemplesProduit } from "@/lib/gestion/exemples";
+import { ChampCodeBarres } from "@/components/console/ChampCodeBarres";
 
 export const metadata: Metadata = { title: "Nouveau produit" };
 
@@ -107,6 +108,8 @@ export default async function NouveauProduit({ params, searchParams }: {
           <input id="sku" name="sku" maxLength={40} defaultValue={v.sku ?? ""} placeholder={ex.sku} />
           <p className="aide">Chaque déclinaison reçoit la sienne : la base, puis trois lettres par valeur ({ex.skuDeclinaison}).</p>
         </div>
+        <ChampCodeBarres id="code_barres" defaut={v.code_barres ?? ""} envoyer={false}
+          aide="Facultatif. Scannez l'étiquette du fabricant : l'article se retrouvera d'un scan à l'arrivage, à l'inventaire, à la préparation. Avec plusieurs déclinaisons, chacune a le sien : il se scanne sur la fiche." />
         <div className="carte-pied">
           <span className="aide">Tout se modifie ensuite sur la fiche.</span>
           <button type="submit" className="btn btn-primaire">Créer le produit</button>

@@ -100,6 +100,7 @@ export const ACTIONS: Record<string, string> = {
   "konnect.retirer": "Compte Konnect retiré",
   // Les gestes des back-offices (tracés par la boutique elle-même)
   "accueil.modifier": "Accueil de la vitrine modifié",
+  "produit.supprimer": "Produit supprimé",
   "rayon.creer": "Rayon créé", "rayon.modifier": "Rayon modifié", "rayon.ordonner": "Rayons réordonnés",
   "rayon.image": "Image d'un rayon", "rayon.retirer": "Rayon retiré",
   "apparence.publier": "Apparence de la vitrine publiée",

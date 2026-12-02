@@ -19,6 +19,7 @@ import { etatAchats, libelleTaux, tauxMarge } from "@/lib/gestion/achats";
 import { adresseVitrine } from "@/lib/console/libelles";
 import { cadreDeGestion } from "@/lib/gestion/pages";
 import { ChampCodeBarres } from "@/components/console/ChampCodeBarres";
+import { Confirmation } from "@/components/console/Confirmation";
 import {
   LIBELLES_MOTIF,
   MODES_STOCK,
@@ -170,6 +171,23 @@ export default async function FicheProduitBackoffice({
   const ventes = f.mouvements.filter((m) => m.motif === "vente" && new Date(m.le).getTime() >= depuis60);
   const vendues = ventes.reduce((n, m) => n - m.delta, 0);
   const commandes60 = new Set(ventes.map((m) => m.commande).filter(Boolean)).size;
+  // Supprimer le produit (propriétaire, administrateur) : ce qui partira, ce qui le retient.
+  const { data: luSuppression } = modifie
+    ? await sb.rpc("gestion_suppression_produit", { p_boutique_id: boutique.boutique_id, p_produit_id: f.id })
+    : { data: null };
+  const suppression = luSuppression as {
+    supprimable: boolean; commandes: string[]; devis: string[]; lots: string[];
+    declinaisons: number; stock: number; photos: number; avis: number; vendues: number;
+  } | null;
+  const pluriel = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`;
+  // « sa déclinaison », « ses 7 déclinaisons » : ce qui part avec lui.
+  const avec = (n: number, un: string, plusieurs: string) => (n > 1 ? `ses ${n} ${plusieurs}` : un);
+  const partent = suppression ? [
+    avec(suppression.declinaisons, "sa déclinaison", "déclinaisons"),
+    suppression.photos ? avec(suppression.photos, "sa photo", "photos") : null,
+    suppression.stock ? avec(suppression.stock, "sa pièce en stock", "pièces en stock") : null,
+    suppression.avis ? avec(suppression.avis, "son avis", "avis") : null,
+  ].filter(Boolean).join(", ") : "";
   const cote = (
     <>
       <section className="carte fo-bloc" aria-labelledby="fo-complet">
@@ -193,9 +211,50 @@ export default async function FicheProduitBackoffice({
           <p><b className="tabular-nums">{vendues}</b><span className="discret">pièce{vendues > 1 ? "s" : ""} vendue{vendues > 1 ? "s" : ""}</span></p>
           <p><b className="tabular-nums">{commandes60}</b><span className="discret">commande{commandes60 > 1 ? "s" : ""}</span></p>
         </div>
-        {stockTotal > 0 && vendues > 0 ? <p className="discret fo-rythme">Au rythme actuel, le stock tient environ {Math.max(1, Math.round(stockTotal / (vendues / 60)))} jours.</p> : null}
+        {stockTotal > 0 && vendues > 0 ? (
+          // Au-delà d'un an, un nombre de jours ne dit plus rien (« 1 320 jours »).
+          <p className="discret fo-rythme">
+            {Math.round(stockTotal / (vendues / 60)) > 365
+              ? "Au rythme actuel, le stock tient plus d'un an."
+              : `Au rythme actuel, le stock tient environ ${Math.max(1, Math.round(stockTotal / (vendues / 60)))} jours.`}
+          </p>
+        ) : null}
         <Link className="lien" href={`/gestion/${slug}/stock/journal?${new URLSearchParams({ q: f.nom.slice(0, 60), jours: "90" })}`}>Son journal de stock</Link>
       </section>
+      {suppression ? (
+        <section className="carte fo-bloc fo-supprimer" aria-labelledby="fo-supprimer">
+          <h2 id="fo-supprimer">Supprimer ce produit</h2>
+          {suppression.supprimable ? (
+            <>
+              <p className="discret">
+                Il quitte le catalogue pour de bon, avec {partent}.
+                {suppression.vendues > 1 ? ` Les ${suppression.vendues} pièces déjà vendues restent dans leurs commandes.` : suppression.vendues === 1 ? " La pièce déjà vendue reste dans sa commande." : ""}
+                {f.publie ? " Pour seulement ne plus le vendre, décochez « En vitrine »." : ""}
+              </p>
+              <Confirmation
+                id="supprimer-produit"
+                declencheur={<><Icone nom="corbeille" taille={14} /> Supprimer le produit</>}
+                classeDeclencheur="btn btn-danger btn-petit"
+                titre={`Supprimer « ${f.nom} » ?`}
+                texte={<>Partent avec lui : {partent}. {suppression.vendues > 0 ? "Les commandes passées gardent leurs lignes. " : ""}C&apos;est définitif.</>}
+                action={action}
+                champs={{ action: "supprimer" }}
+                bouton="Supprimer définitivement"
+              />
+            </>
+          ) : (
+            <p className="discret">
+              Pas maintenant : il est
+              {suppression.commandes.length ? ` dans ${pluriel(suppression.commandes.length, "commande en cours", "commandes en cours")} (${suppression.commandes.slice(0, 3).join(", ")}${suppression.commandes.length > 3 ? "…" : ""})` : ""}
+              {suppression.commandes.length && (suppression.devis.length || suppression.lots.length) ? "," : ""}
+              {suppression.devis.length ? ` dans ${pluriel(suppression.devis.length, "devis en cours", "devis en cours")} (${suppression.devis.slice(0, 3).join(", ")})` : ""}
+              {suppression.devis.length && suppression.lots.length ? "," : ""}
+              {suppression.lots.length ? ` dans le lot « ${suppression.lots[0]} »` : ""}.
+              {" "}{f.publie ? "Pour ne plus le vendre dès maintenant, décochez « En vitrine »." : "Il n'est pas en vitrine : personne ne peut plus le commander."}
+            </p>
+          )}
+        </section>
+      ) : null}
     </>
   );
 
@@ -212,7 +271,7 @@ export default async function FicheProduitBackoffice({
             {f.publie && actives.length > 0 && stockTotal <= 0
               ? <Link href="#prix" className="ui-etat ui-etat-point ui-etat-rouge">En rupture</Link>
               : f.publie && actives.some((v) => v.stock <= 0)
-                ? <Link href="#prix" className="ui-etat ui-etat-point ui-etat-ambre">Une déclinaison épuisée</Link> : null}
+                ? <Link href="#prix" className="ui-etat ui-etat-point ui-etat-ambre">{actives.filter((v) => v.stock <= 0).length > 1 ? `${actives.filter((v) => v.stock <= 0).length} déclinaisons épuisées` : "Une déclinaison épuisée"}</Link> : null}
           </>
         }
         description={
@@ -793,6 +852,7 @@ export default async function FicheProduitBackoffice({
                       <label htmlFor="nouveau-prix">Prix <span className="facultatif">TND</span></label>
                       <input id="nouveau-prix" name="prix" inputMode="decimal" required defaultValue={prixMin !== null ? formateMontant(prixMin) : ""} />
                     </div>
+                    <ChampCodeBarres id="nouveau-code" envoyer={false} />
                   </div>
                   <div className="carte-pied">
                     <span className="aide">Valeurs déjà utilisées proposées à la saisie.</span>

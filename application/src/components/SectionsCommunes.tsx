@@ -53,8 +53,6 @@ export function SectionPiece({ rang, section, donnees, cadre, gabarit }: {
   return produit ? <PieceSaison rang={rang} section={section} produit={produit} cadre={cadre} gabarit={gabarit} /> : null;
 }
 
-/** Les bannières : celles qui ont une photo ou un titre (une diapo vide ne
- *  se montre pas) ; sans aucune, la section ne s'affiche pas. */
 /** Les entrées : deux à quatre portes en grille (une photo, un titre, un lien). Au téléphone,
  *  deux par rangée ; sur ordinateur, toutes sur une ligne. Le titre est posé sur la photo, sous un
  *  voile qui ne le laisse jamais illisible. */
@@ -88,6 +86,8 @@ export function SectionEntrees({ rang, section }: { rang: number; section: Extra
   );
 }
 
+/** Les bannières : celles qui ont une photo ou un titre (une diapo vide ne
+ *  se montre pas) ; sans aucune, la section ne s'affiche pas. */
 export function SectionBannieres({ rang, section, cadre }: {
   rang: number;
   section: Extract<Section, { type: "bannieres" }>;

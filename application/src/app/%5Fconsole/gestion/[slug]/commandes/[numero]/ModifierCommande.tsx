@@ -1,9 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ProduitSaisie } from "@/lib/gestion/saisie";
 import { Icone } from "@/components/console/Icone";
+import { ScanCode, type Lecture } from "@/components/console/ScanCode";
+import { useArticleDuCode } from "@/components/console/CodesBarres";
 import { formatePrix } from "@/lib/prix";
 
 /* ============================================================================
@@ -51,13 +53,45 @@ export function ModifierCommande({ slug, numero, lignes }: { slug: string; numer
   const [ajouts, setAjouts] = useState<Ajout[]>([]);
   const [catalogue, setCatalogue] = useState<ProduitSaisie[] | null>(null);
   const [cherche, setCherche] = useState<string | null>(null);
+  // Les codes-barres de la boutique : lus par la caméra (« Scanner ») ou tapés par une douchette dans la recherche.
+  const references = useMemo(
+    () => new Map((catalogue ?? []).flatMap((p) => p.variantes.map((v) => [v.sku.toUpperCase(), v.id] as const))),
+    [catalogue],
+  );
+  const articleDuCode = useArticleDuCode(`/gestion/${slug}/produits/code`, references);
   const trouves = useMemo(() => {
     const q = (cherche ?? "").trim().toLowerCase();
     if (!catalogue || q.length < 2) return [];
-    return catalogue.flatMap((p) => p.variantes.map((v) => ({ p, v })))
-      .filter(({ p, v }) => [p.nom, p.marque ?? "", v.sku, v.libelle ?? ""].some((x) => x.toLowerCase().includes(q)))
+    const tous = catalogue.flatMap((p) => p.variantes.map((v) => ({ p, v })));
+    // Un code-barres en entier : son article, en tête.
+    const duCode = articleDuCode(q);
+    const lui = duCode ? tous.filter(({ v }) => v.id === duCode) : [];
+    return [...lui, ...tous.filter(({ p, v }) => v.id !== duCode && [p.nom, p.marque ?? "", v.sku, v.libelle ?? ""].some((x) => x.toLowerCase().includes(q)))]
       .slice(0, 6);
-  }, [catalogue, cherche]);
+  }, [catalogue, cherche, articleDuCode]);
+  // Scanner l'article à ajouter : son code-barres, sinon sa référence.
+  const ajoutsLus = useRef<Ajout[]>(ajouts);
+  useEffect(() => { ajoutsLus.current = ajouts; }, [ajouts]);
+  const scanne = (code: string): Lecture => {
+    if (!catalogue) return { ok: false, texte: "Le catalogue se charge : scannez de nouveau dans un instant." };
+    const vid = articleDuCode(code);
+    const p = vid ? catalogue.find((x) => x.variantes.some((v) => v.id === vid)) : undefined;
+    const v = p?.variantes.find((x) => x.id === vid);
+    if (!p || !v) return { ok: false, texte: `« ${code} » : aucun article ne porte ce code.` };
+    const nomLu = `${p.nom}${v.libelle ? ` · ${v.libelle}` : ""}`;
+    // Déjà dans la commande : sa quantité se change sur sa ligne, pas par un ajout en double.
+    if (lignes.some((l) => l.choix.some((c) => c.variante_id === v.id))) return { ok: false, texte: `${nomLu} est déjà dans la commande : changez sa quantité sur sa ligne.` };
+    const deja = ajoutsLus.current.find((x) => x.variante_id === v.id);
+    const n = deja ? deja.quantite + 1 : Math.max(1, v.quantite_min);
+    if (v.stock <= 0 || n > v.stock) return { ok: false, texte: v.stock <= 0 ? `${nomLu} : épuisé, pas ajouté.` : `${nomLu} : ${v.stock} en stock seulement.` };
+    const suivants = deja
+      ? ajoutsLus.current.map((x) => (x === deja ? { ...x, quantite: n } : x))
+      : [...ajoutsLus.current, { variante_id: v.id, quantite: n, nom: p.nom, libelle: v.libelle, stock: v.stock, prix_millimes: v.prix_millimes }];
+    ajoutsLus.current = suivants;
+    setAjouts(suivants);
+    setChiffrage(null);
+    return { ok: true, texte: `${nomLu} : ${n} ajouté${n > 1 ? "s" : ""}` };
+  };
   async function ouvrirRecherche() {
     setCherche("");
     if (catalogue) return;
@@ -174,9 +208,12 @@ export function ModifierCommande({ slug, numero, lignes }: { slug: string; numer
       ) : (
         <div className="bo-modif-recherche">
           <label htmlFor={`ajout-${numero}`} className="sr-only">Chercher l&apos;article à ajouter</label>
+          <span className="bo-modif-recherche-ligne">
           <input id={`ajout-${numero}`} className="entree" type="search" autoFocus value={cherche} onChange={(e) => setCherche(e.target.value)}
                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (trouves[0]) ajoute(trouves[0].p, trouves[0].v); } if (e.key === "Escape") setCherche(null); }}
-                 placeholder={catalogue ? "Nom, marque ou référence" : "Chargement du catalogue…"} autoComplete="off" />
+                 placeholder={catalogue ? "Nom, marque, référence ou code-barres" : "Chargement du catalogue…"} autoComplete="off" />
+          <ScanCode onCode={scanne} continu libelle="Scanner" />
+          </span>
           {trouves.length ? (
             <ul className="bo-modif-trouves" role="list">
               {trouves.map(({ p, v }) => (

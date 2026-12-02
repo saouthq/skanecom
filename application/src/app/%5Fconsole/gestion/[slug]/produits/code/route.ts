@@ -15,6 +15,20 @@ export const dynamic = "force-dynamic";
 const reponse = (corps: unknown, statut = 200) =>
   Response.json(corps, { status: statut, headers: { "cache-control": "private, no-store" } });
 
+/** Les codes-barres de la boutique ({ variante_id: code }) : les écrans qui scannent (saisie d'une
+ *  commande, commande fournisseur…) y retrouvent l'article d'un code lu. Réservé à l'équipe. */
+export async function GET(_: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const a = await accesEquipe();
+  if (a.etat !== "ok") return reponse({ ok: false, codes: {} }, 401);
+  const boutique = a.boutiques.find((b) => b.slug === slug);
+  if (!boutique) return reponse({ ok: false, codes: {} }, 404);
+  const sb = await clientSession();
+  const { data, error } = await sb.rpc("gestion_codes_barres", { p_boutique_id: boutique.boutique_id });
+  if (error) console.error(`gestion_codes_barres (${slug}) : ${error.code} ${error.message}`);
+  return reponse({ ok: !error, codes: (data ?? {}) as Record<string, string> });
+}
+
 export async function POST(req: Request, { params }: { params: Promise<{ slug: string }> }) {
   if (!memeOrigine(req)) return reponse({ ok: false, message: "Origine refusée." }, 403);
   const { slug } = await params;

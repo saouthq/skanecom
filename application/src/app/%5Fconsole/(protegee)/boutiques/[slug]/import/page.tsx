@@ -71,6 +71,7 @@ export default async function Import({ params, searchParams }: {
           <tbody>
             <tr><td><b>Produit</b> *</td><td>Le nom affiché. Même nom = même produit.</td></tr>
             <tr><td><b>Référence</b> *</td><td>La référence de la variante (unique dans la boutique).</td></tr>
+            <tr><td>Code-barres</td><td>Le code du fabricant (EAN, UPC), unique dans la boutique : la douchette et la caméra le lisent ensuite partout, Google le reprend. Dans Excel, passez la colonne en « Texte » pour qu&apos;il ne soit pas arrondi.</td></tr>
             <tr><td><b>Prix</b> *</td><td>En dinars : 189 · 189,000 · 1 234,500.</td></tr>
             <tr><td>Prix barré</td><td>L&apos;ancien prix, supérieur au prix (affiché si la boutique le permet).</td></tr>
             <tr><td>Stock</td><td>Pièces disponibles. Pour une variante existante, l&apos;écart passe au journal du stock.</td></tr>

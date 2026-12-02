@@ -6,6 +6,8 @@ import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { quand } from "@/lib/gestion/libelles";
 import { MOTIFS, type JournalStock } from "@/lib/gestion/stock";
+import { articleDuCodeBarres } from "@/lib/gestion/codes";
+import { ScanDansChamp } from "@/components/console/ScanDansChamp";
 
 export const metadata: Metadata = { title: "Journal du stock" };
 
@@ -31,8 +33,10 @@ export default async function Journal({
   const q = (r.q ?? "").trim().slice(0, 80);
   const decalage = Math.max(0, Number(r.decalage) || 0);
   const sb = await clientSession();
+  // Un code-barres scanné : les mouvements de l'article qui le porte.
+  const parCode = q ? await articleDuCodeBarres(sb, boutique.boutique_id, q) : null;
   const { data, error } = await sb.rpc("gestion_journal_stock", {
-    p_boutique_id: boutique.boutique_id, p_motif: motif || null, p_jours: Number(jours), p_recherche: q || null, p_decalage: decalage,
+    p_boutique_id: boutique.boutique_id, p_motif: motif || null, p_jours: Number(jours), p_recherche: (parCode?.sku ?? q) || null, p_decalage: decalage,
   });
   if (error) throw new Error(`Journal du stock illisible : ${error.message}`);
   const j = data as JournalStock;
@@ -63,7 +67,10 @@ export default async function Journal({
           </label>
           <label className="champ jr-recherche">
             <span>Produit, référence ou commande</span>
-            <input name="q" type="search" defaultValue={q} placeholder="DCD796, perceuse, DWT-2026-00110…" />
+            <span className="jr-recherche-ligne">
+              <input id="jr-q" name="q" type="search" defaultValue={q} placeholder="DCD796, perceuse, DWT-2026-00110…" />
+              <ScanDansChamp cible="jr-q" />
+            </span>
           </label>
           <button type="submit" className="btn btn-second">Filtrer</button>
         </form>

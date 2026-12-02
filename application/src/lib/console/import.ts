@@ -1,4 +1,5 @@
 import { chiffresLatins } from "@/lib/chiffres";
+import { CODE_BARRES } from "@/lib/gestion/codes";
 import type { Lignes } from "./tableur";
 
 /* ============================================================================
@@ -9,8 +10,11 @@ import type { Lignes } from "./tableur";
    sur chaque ligne de ses variantes. Les en-têtes sont reconnus sous leurs
    noms usuels, accents et majuscules indifférents :
 
-     Produit · Référence · Prix · Prix barré · Stock · Rayon · Marque ·
-     Description · Poids · Publié
+     Produit · Référence · Code-barres · Prix · Prix barré · Stock · Rayon ·
+     Marque · Description · Poids · Publié
+
+   Le code-barres (« EAN », « GTIN », « UPC ») est celui du fabricant : la
+   douchette et la caméra du backoffice le lisent, le flux Google le reprend.
 
    Une colonne qui porte le nom d'une CARACTÉRISTIQUE de la boutique (B9 :
    « Puissance », « Puissance (W) ») remplit la fiche technique du produit :
@@ -32,6 +36,8 @@ export type LigneImport = {
   produit: string;
   produit_slug: string;
   reference: string;
+  /** Le code-barres du fabricant (EAN, UPC…), s'il est dans le fichier. */
+  code_barres: string | null;
   prix_millimes: number | null;
   prix_barre_millimes: number | null;
   stock: number | null;
@@ -55,11 +61,12 @@ export type Lecture = { lignes: LigneImport[]; axes: Axe[]; caracteristiques: At
 
 export const LIMITE_LIGNES = 5000;
 
-type Champ = "produit" | "reference" | "prix" | "prix_barre" | "stock" | "rayon" | "marque" | "description" | "poids" | "publie";
+type Champ = "produit" | "reference" | "code_barres" | "prix" | "prix_barre" | "stock" | "rayon" | "marque" | "description" | "poids" | "publie";
 
 const SYNONYMES: Record<Champ, string[]> = {
   produit: ["produit", "nom", "nom du produit", "designation", "article", "libelle"],
   reference: ["reference", "ref", "sku", "code", "code article", "reference article"],
+  code_barres: ["code-barres", "code barres", "code-barre", "code barre", "codebarre", "codes-barres", "ean", "ean13", "ean-13", "ean 13", "gtin", "upc", "barcode"],
   prix: ["prix", "prix ttc", "prix tnd", "prix de vente", "prix (tnd)", "prix ttc (tnd)"],
   prix_barre: ["prix barre", "ancien prix", "prix avant remise", "prix barre (tnd)"],
   stock: ["stock", "quantite", "qte", "quantite en stock"],
@@ -193,7 +200,7 @@ export function lisLignes(tableau: Lignes, attributs: AttributImport[] = []): Le
       break;
     }
     const l: LigneImport = {
-      ligne: r + 1, produit: "", produit_slug: "", reference: "", prix_millimes: null, prix_barre_millimes: null,
+      ligne: r + 1, produit: "", produit_slug: "", reference: "", code_barres: null, prix_millimes: null, prix_barre_millimes: null,
       stock: null, rayon: [], marque: null, description: null, poids_grammes: null, publie: null, options: {}, caracteristiques: {}, erreurs: [],
     };
     colonnes.forEach((col, i) => {
@@ -211,6 +218,15 @@ export function lisLignes(tableau: Lignes, attributs: AttributImport[] = []): Le
       switch (col.champ) {
         case "produit": l.produit = v.slice(0, 200); break;
         case "reference": l.reference = v.slice(0, 64); break;
+        case "code_barres": {
+          // Un tableur garde parfois un EAN en nombre : « 3,22061E+12 » ou « 3220610012345.0 ».
+          const code = v.replace(/\s+/g, "").replace(/\.0+$/, "");
+          if (!code) break;
+          if (/^\d+([.,]\d+)?E\+?\d+$/i.test(code)) l.erreurs.push(`Code-barres « ${v} » : le tableur l'a arrondi. Passez la colonne en « Texte » et recollez les codes`);
+          else if (!CODE_BARRES.test(code)) l.erreurs.push(`Code-barres illisible : « ${v} » (4 à 40 chiffres ou lettres)`);
+          else l.code_barres = code;
+          break;
+        }
         case "prix": {
           const p = millimes(v);
           if (Number.isNaN(p)) l.erreurs.push(`Prix illisible : « ${v} »`);
@@ -310,8 +326,8 @@ export function lisLignes(tableau: Lignes, attributs: AttributImport[] = []): Le
 /** Le modèle à télécharger : les en-têtes et deux exemples. */
 export function modeleCsv(): string {
   return [
-    "Produit;Référence;Prix;Prix barré;Stock;Rayon;Marque;Description;Poids (kg);Couleur;Taille",
-    "Valise rigide 4 roues;VAL-55-NOIR;189,000;;12;Bagages > Valises;Maymar;Coque ABS, roues 360°;2,6;Noir;Cabine 55 cm",
-    "Valise rigide 4 roues;VAL-65-NOIR;259,000;289,000;6;Bagages > Valises;Maymar;;3,4;Noir;Moyenne 65 cm",
+    "Produit;Référence;Code-barres;Prix;Prix barré;Stock;Rayon;Marque;Description;Poids (kg);Couleur;Taille",
+    "Valise rigide 4 roues;VAL-55-NOIR;6191234500016;189,000;;12;Bagages > Valises;Maymar;Coque ABS, roues 360°;2,6;Noir;Cabine 55 cm",
+    "Valise rigide 4 roues;VAL-65-NOIR;6191234500023;259,000;289,000;6;Bagages > Valises;Maymar;;3,4;Noir;Moyenne 65 cm",
   ].join("\r\n") + "\r\n";
 }

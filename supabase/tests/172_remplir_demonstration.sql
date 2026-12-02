@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(10);
+select plan(11);
 
 select tests.cree_utilisateur('admin172');
 insert into plateforme.administrateurs (user_id, role) values (tests.id('admin172'), 'super_admin');
@@ -40,6 +40,13 @@ select throws_ok(format($$ insert into public.produit_images (boutique_id, produ
   '23514', null, 'une boutique cliente ne montre jamais les photos d''une autre');
 select throws_ok(format($$ select public.console_remplir_demonstration(%L, %L, (select id from plateforme.boutiques where slug = 'dar-alia')) $$,
   tests.id('cible172'), tests.id('cible172')), '42501', null, 'réservé aux administrateurs de la plateforme');
+
+-- Un nom à guillemet et à barre oblique : l'accueil copié reste du JSON valide, au nom de la cible.
+insert into plateforme.boutiques (id, slug, nom, statut, demonstration)
+  values (tests.nouvel_id('guillemet172'), 'guillemet-172', 'L"atelier \ 172', 'en_preparation', true);
+insert into public.themes (boutique_id, code, version) values (tests.id('guillemet172'), 'editorial', 1) on conflict do nothing;
+select lives_ok(format($$ select public.console_remplir_demonstration(%L, %L, (select id from plateforme.boutiques where slug = 'dar-alia')) $$,
+  tests.id('admin172'), tests.id('guillemet172')), 'un nom avec un guillemet : l''accueil copié reste valide');
 
 select * from finish();
 rollback;

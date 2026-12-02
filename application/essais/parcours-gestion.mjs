@@ -722,6 +722,43 @@ if (section("2")) {
     await capture(page, "gestion-fiche-code-scanne");
   });
 
+  await etape("un produit créé avec son code-barres scanné, puis supprimé", async () => {
+    await page.goto(`${C}/gestion/maymar/produits/nouveau`, { waitUntil: "networkidle" });
+    await clic(page, page.locator("#nom"));
+    await tape(page, "Cadenas d'essai");
+    await clic(page, page.locator("#prix"));
+    await tape(page, "9");
+    // Le navigateur d'essai n'a pas de caméra : le code se tape dans la feuille, comme le ferait une douchette.
+    await clic(page, page.locator(".var-code").getByRole("button", { name: "Scanner" }));
+    await clic(page, page.locator("dialog.sc-scan[open]").getByPlaceholder("Ou tapez le code"));
+    await tape(page, "6191234500016");
+    await page.keyboard.press("Enter");
+    verifie(await attend(async () => (await page.locator("#code_barres").inputValue()) === "6191234500016", 5000) && /produits\/nouveau$/.test(page.url()),
+      "nouveau produit : le code scanné se pose dans le champ, rien n'est envoyé");
+    await clic(page, page.getByRole("button", { name: "Créer le produit" }));
+    await page.waitForURL(/produits\/[0-9a-f-]{36}/, { timeout: 20000 });
+    await page.waitForLoadState("networkidle");
+    const fiche = page.url().split(/[?#]/)[0];
+    await page.getByRole("tab", { name: /Prix et stock/ }).click();
+    verifie(await attend(async () => (await page.locator(".var-code input[name=code_barres]").first().inputValue().catch(() => "")) === "6191234500016", 5000),
+      "le produit naît avec son code-barres");
+    // Supprimer : la carte dit ce qui part, la confirmation nomme le produit, « Annuler » ne fait rien.
+    const carte = page.locator(".fo-supprimer");
+    verifie((await carte.innerText()).includes("sa déclinaison"), `la carte « Supprimer ce produit » dit ce qui part (« ${(await carte.innerText()).replace(/\s+/g, " ").slice(0, 90)} »)`);
+    await clic(page, carte.getByRole("button", { name: /Supprimer le produit/ }));
+    const confirmation = page.locator("#supprimer-produit");
+    verifie((await confirmation.innerText()).includes("Cadenas d'essai"), "la confirmation nomme le produit");
+    await capture(page, "gestion-supprimer-produit");
+    await clic(page, confirmation.getByRole("button", { name: "Annuler" }));
+    verifie(!(await confirmation.isVisible()) && page.url().startsWith(fiche), "« Annuler » referme sans rien supprimer");
+    await clic(page, carte.getByRole("button", { name: /Supprimer le produit/ }));
+    await clic(page, confirmation.getByRole("button", { name: "Supprimer définitivement" }));
+    await page.waitForURL(/\/produits\?ok=/, { timeout: 20000 });
+    await page.waitForLoadState("networkidle");
+    verifie((await page.locator(".message-succes").innerText()).includes("« Cadenas d'essai » est supprimé"), "supprimé : retour au catalogue, le message le dit");
+    verifie((await page.goto(fiche, { waitUntil: "load" })).status() === 404, "sa fiche n'existe plus");
+  });
+
   await etape("un produit neuf, puis en vitrine", async () => {
     await page.goto(`${C}/gestion/maymar/produits`, { waitUntil: "networkidle" });
     await clic(page, page.getByRole("link", { name: "Nouveau produit" }));
@@ -2331,7 +2368,7 @@ if (section("4bis")) {
     const avant = await plan();
     verifie(avant.includes("Avis clients") && avant.includes("Questions fréquentes"), `l'accueil de haut en bas (${avant.join(" > ")})`);
     await clic(page, page.getByRole("button", { name: "Ajouter une section" }));
-    verifie((await page.locator(".pa-modeles .ac-modele").count()) === 16, "« Ajouter une section » : la bibliothèque, seize sections (bannières, lookbook, pièce de la saison, services, méthode, contact et partenaires compris)");
+    verifie((await page.locator(".pa-modeles .ac-modele").count()) === 17, "« Ajouter une section » : la bibliothèque, dix-sept sections (entrées, bannières, lookbook, pièce de la saison, services, méthode, contact et partenaires compris)");
     verifie(await page.locator(".pa-modeles .ac-modele", { hasText: "Avis clients" }).isDisabled(), "une section déjà posée ne s'ajoute pas deux fois");
     await clic(page, page.getByRole("button", { name: "Ajouter une section" }));
     await page.getByRole("button", { name: "Monter « Avis clients »" }).focus();

@@ -3,6 +3,7 @@ import { memeOrigine, vers, versAvecErreur } from "@/lib/console/http";
 import { millimes } from "@/lib/console/import";
 import { formateMontant } from "@/lib/prix";
 import { rafraichirVitrine } from "@/lib/console/vitrine-cache";
+import { retirerPhoto } from "@/lib/gestion/fichiers";
 import { messageAchats } from "@/lib/gestion/achats";
 import { messageCatalogue, referenceProposee, type FicheProduit } from "@/lib/gestion/catalogue";
 import type { EcranReassort } from "@/lib/gestion/reassort";
@@ -198,8 +199,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
         p_boutique_id: b, p_produit_id: id, p_options: options, p_sku: sku, p_prix: p,
       });
       if (error) return retour(messageCatalogue(error.hint, error.message));
+      // Son code-barres, scanné dans le même geste : un refus (code déjà pris) ne défait pas la déclinaison.
+      const code = texte("code_barres").slice(0, 40);
+      const refusCode = code
+        ? (await sb.rpc("gestion_enregistrer_code_barres", { p_boutique_id: b, p_variante_id: vid, p_code: code })).error
+        : null;
       rafraichirVitrine(slug);
-      return vers(`${fiche}?${new URLSearchParams({ ok: `Déclinaison ajoutée (${sku.toUpperCase()}). Faites la réception de son stock.` })}#var-${vid}`);
+      const suite = new URLSearchParams({ ok: `Déclinaison ajoutée (${sku.toUpperCase()}). Faites la réception de son stock.` });
+      if (refusCode) suite.set("erreur", `Son code-barres n'a pas été enregistré : ${refusCode.hint === "code_double" || refusCode.hint === "code_barres" ? refusCode.message : "scannez-le sur sa ligne"}.`);
+      return vers(`${fiche}?${suite}#var-${vid}`);
     }
 
     case "technique": {
@@ -238,6 +246,19 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       return vers(`/gestion/${slug}/produits/${copie.id}?${new URLSearchParams({
         ok: "Copie créée en brouillon. Renommez-la, changez ce qui diffère (prix, caractéristiques), ajoutez ses photos et recevez son stock.",
       })}#t-fiche`);
+    }
+
+    case "supprimer": {
+      // Le produit quitte le catalogue ; ses commandes passées gardent leurs lignes. Refusé tant qu'il
+      // est dans une commande ou un devis en cours, ou dans un lot (la base dit pourquoi).
+      const { data, error } = await sb.rpc("gestion_supprimer_produit", { p_boutique_id: b, p_produit_id: id });
+      if (error) return ici()(error.hint === "retenu" ? `${error.message}.` : messageCatalogue(error.hint, error.message));
+      const fait = data as { nom: string; fichiers: string[] };
+      // Ses photos que plus rien n'emploie quittent le dépôt (un échec ne défait pas la suppression).
+      await Promise.all((fait.fichiers ?? []).map((chemin) =>
+        retirerPhoto(chemin).catch((e) => console.error("produit supprimé : retrait du fichier en échec", chemin, e))));
+      rafraichirVitrine(slug);
+      return vers(`/gestion/${slug}/produits?${new URLSearchParams({ ok: `« ${fait.nom} » est supprimé.` })}`);
     }
 
     default:

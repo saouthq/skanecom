@@ -286,7 +286,7 @@ export default async function BackofficeBoutique({
         : (LIBELLES_ROLE[boutique.role] ?? boutique.role)}
       recherche={<OuvrirPalette />}
       rechercheCompacte={<OuvrirPalette compact />}
-      palette={<><Palette source={`/gestion/${slug}/palette`} pages={pages} /><Suspense fallback={null}><Brouillons /></Suspense></>}
+      palette={<><Palette source={`/gestion/${slug}/palette`} pages={pages} scanner /><Suspense fallback={null}><Brouillons /></Suspense></>}
       bandeau={boutique.support_jusqu_a || annonces.length || suspension || enPreparation || conditionsAAccepter || pause || boutique.demonstration ? (
         <>
           {pause ? <BandeauMaintenance plateforme={pause.plateforme} message={pause.message} depuis={pause.depuis} /> : null}

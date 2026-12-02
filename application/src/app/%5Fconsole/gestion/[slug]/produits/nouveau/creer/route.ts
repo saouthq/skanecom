@@ -111,6 +111,20 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     }
   }
 
+  // Le code-barres scanné à la création : celui de la déclinaison, quand il n'y en a qu'une.
+  const codeBarres = (saisie.code_barres ?? "").trim().slice(0, 40);
+  if (codeBarres) {
+    if (variantes.length > 1) manque.push("le code-barres (plusieurs déclinaisons : scannez celui de chacune, onglet Prix et stock)");
+    else {
+      const { data: seule } = await sb.from("variantes").select("id").eq("boutique_id", boutique.boutique_id).eq("produit_id", cree.id).limit(1);
+      const vid = ((seule ?? []) as { id: string }[])[0]?.id;
+      const { error: e } = vid
+        ? await sb.rpc("gestion_enregistrer_code_barres", { p_boutique_id: boutique.boutique_id, p_variante_id: vid, p_code: codeBarres })
+        : { error: { message: "déclinaison introuvable", hint: null } };
+      if (e) manque.push(`le code-barres (${e.hint === "code_double" || e.hint === "code_barres" ? e.message : "à scanner sur la fiche, onglet Prix et stock"})`);
+    }
+  }
+
   let recu = 0;
   if (stockDepart && Number(stockDepart) > 0) {
     const { data: ids } = await sb.from("variantes").select("id").eq("boutique_id", boutique.boutique_id).eq("produit_id", cree.id);

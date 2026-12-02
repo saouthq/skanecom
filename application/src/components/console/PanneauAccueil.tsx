@@ -772,6 +772,7 @@ function Diapos({ s, destinations, action, ecrit, changer, id }: {
   // Les entrées : la même forme, deux à quatre portes, chacune son lien (sans lien, elle n'ouvre sur rien).
   const entrees = s.type === "entrees";
   const nom = entrees ? "Entrée" : "Bannière";
+  const la = entrees ? "l'entrée" : "la bannière";
   const min = entrees ? 2 : 1;
   const max = entrees ? MAX_ENTREES : MAX_DIAPOS;
   const diapos = s.diapos?.length ? s.diapos : [{ textes: {} }];
@@ -847,9 +848,9 @@ function Diapos({ s, destinations, action, ecrit, changer, id }: {
                 <b>{nom} {i + 1}</b>
                 {ecrit ? (
                   <span className="ac-gestes">
-                    {i > 0 ? <button type="button" className="btn-icone" data-geste="monter" aria-label={`Monter : ${nom.toLowerCase()} ${i + 1}`} title="Monter" onClick={() => deplacer(i, -1)}><Icone nom="haut" /></button> : <span className="ac-geste-vide" />}
-                    {i < diapos.length - 1 ? <button type="button" className="btn-icone" data-geste="descendre" aria-label={`Descendre : ${nom.toLowerCase()} ${i + 1}`} title="Descendre" onClick={() => deplacer(i, 1)}><Icone nom="bas" /></button> : <span className="ac-geste-vide" />}
-                    <button type="button" className="btn-icone ac-retirer" aria-label={`Retirer : ${nom.toLowerCase()} ${i + 1}`} title="Retirer" disabled={diapos.length <= min}
+                    {i > 0 ? <button type="button" className="btn-icone" data-geste="monter" aria-label={`Monter ${la} ${i + 1}`} title="Monter" onClick={() => deplacer(i, -1)}><Icone nom="haut" /></button> : <span className="ac-geste-vide" />}
+                    {i < diapos.length - 1 ? <button type="button" className="btn-icone" data-geste="descendre" aria-label={`Descendre ${la} ${i + 1}`} title="Descendre" onClick={() => deplacer(i, 1)}><Icone nom="bas" /></button> : <span className="ac-geste-vide" />}
+                    <button type="button" className="btn-icone ac-retirer" aria-label={`Retirer ${la} ${i + 1}`} title="Retirer" disabled={diapos.length <= min}
                       onClick={() => { poser(diapos.filter((_, k) => k !== i), `diapos.retirer.${i}`, `${nom} ${i + 1} retirée.`); viser.current = `[data-cle="${cle}"] .bd-ajouter`; }}>
                       <Icone nom="corbeille" />
                     </button>

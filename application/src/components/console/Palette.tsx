@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } f
 import { usePathname, useRouter } from "next/navigation";
 import { Icone } from "./Icone";
 import type { ElementPalette } from "@/lib/gestion/palette";
+import { ScanCode } from "./ScanCode";
 
 /* ============================================================================
    LA PALETTE (⌘K, ou Ctrl+K) — le réflexe des outils qu'on ouvre vingt fois
@@ -22,8 +23,10 @@ export const PALETTE_OUVRIR = "palette:ouvrir";
 
 const plat = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function Palette({ source, pages, invite = "Une commande, un client, un produit, une page…" }: {
+export function Palette({ source, pages, invite = "Une commande, un client, un produit, une page…", scanner = false }: {
   source: string; pages: ElementPalette[];
+  /** Le backoffice : un bouton « Scanner » — le code-barres d'un article l'ouvre. */
+  scanner?: boolean;
   /** Ce que l'on peut chercher ici (le backoffice et la console ne cherchent pas la même chose). */
   invite?: string;
 }) {
@@ -155,6 +158,7 @@ export function Palette({ source, pages, invite = "Une commande, un client, un p
             spellCheck={false}
           />
           {cherche ? <span className="palette-attente" aria-hidden="true" /> : null}
+          {scanner ? <ScanCode libelle="Scanner" onCode={(code) => { setQ(code); setActif(0); champ.current?.focus(); }} /> : null}
           {/* Échap au clavier ; au doigt, un vrai bouton « Fermer » (pas de touche Échap sur un téléphone). */}
           <button type="button" className="palette-fermer" onClick={() => dialogue.current?.close()} aria-label="Fermer la recherche">
             <kbd className="palette-touche">Échap</kbd>

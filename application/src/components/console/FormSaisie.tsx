@@ -3,6 +3,8 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import Image from "@/components/ImageFichier";
 import { Icone } from "./Icone";
+import { ScanCode, type Lecture } from "./ScanCode";
+import { adresseDesCodes, useArticleDuCode } from "./CodesBarres";
 import { urlFichier } from "@/lib/photos";
 import { formatePrix } from "@/lib/prix";
 import { millimes } from "@/lib/console/import";
@@ -141,13 +143,27 @@ export function FormSaisie({
   const chiffrage = requete === null ? null : (reponse?.chiffrage ?? null);
   const erreurChiffrage = aJour ? reponse.erreur : null;
 
-  // La recherche d'articles : nom, marque, référence, déclinaison.
+  // Les codes-barres de la boutique : lus par la caméra (« Scanner ») ou tapés par une douchette dans la recherche.
+  const references = useMemo(
+    () => new Map(saisie.produits.flatMap((p) => p.variantes.map((d) => [d.sku.toUpperCase(), d.id] as const))),
+    [saisie.produits],
+  );
+  const articleDuCode = useArticleDuCode(adresseDesCodes(base), references);
+  // La recherche d'articles : nom, marque, référence, déclinaison — ou son code-barres, en entier.
   const mots = normalise(recherche.trim()).split(/\s+/).filter(Boolean);
   const resultats = useMemo(() => {
     if (mots.length === 0) return [] as Trouvee[];
     const r: Trouvee[] = [];
+    const duCode = mots.length === 1 ? articleDuCode(recherche) : null;
+    if (duCode) {
+      for (const p of saisie.produits) {
+        const d = p.variantes.find((x) => x.id === duCode);
+        if (d) { r.push({ produit: p, declinaison: d }); break; }
+      }
+    }
     for (const p of saisie.produits) {
       for (const d of p.variantes) {
+        if (d.id === duCode) continue;
         const texte = normalise(`${p.nom} ${p.marque ?? ""} ${d.sku} ${d.libelle ?? ""}`);
         if (mots.every((m) => texte.includes(m))) r.push({ produit: p, declinaison: d });
         if (r.length >= 8) return r;
@@ -168,6 +184,26 @@ export function FormSaisie({
     setRecherche("");
     setActive(0);
     document.getElementById(`${id}-recherche`)?.focus();
+  };
+  // Scanner les articles : chaque lecture ajoute une pièce à la commande (le code-barres, sinon la référence).
+  const dernieres = useRef<Ligne[]>(lignes);
+  useEffect(() => { dernieres.current = lignes; }, [lignes]);
+  const scanne = (code: string): Lecture => {
+    const vid = articleDuCode(code);
+    const produit = vid ? saisie.produits.find((p) => p.variantes.some((d) => d.id === vid)) : undefined;
+    const declinaison = produit?.variantes.find((d) => d.id === vid);
+    if (!produit || !declinaison) return { ok: false, texte: `« ${code} » : aucun article ne porte ce code.` };
+    const nomLu = `${produit.nom}${declinaison.libelle ? ` · ${declinaison.libelle}` : ""}`;
+    if (declinaison.stock <= 0) return { ok: false, texte: `${nomLu} : épuisé, pas ajouté.` };
+    const deja = dernieres.current.find((l) => l.variante_id === declinaison.id);
+    const n = deja ? deja.quantite + 1 : Math.max(1, declinaison.quantite_min);
+    if (n > declinaison.stock) return { ok: false, texte: `${nomLu} : ${declinaison.stock} en stock seulement, pas une de plus.` };
+    const suivantes = deja
+      ? dernieres.current.map((l) => (l === deja ? { ...l, quantite: n } : l))
+      : [...dernieres.current, { variante_id: declinaison.id, quantite: n }];
+    dernieres.current = suivantes;
+    setLignes(suivantes);
+    return { ok: true, texte: `${nomLu} : ${n} dans la commande` };
   };
   const quantite = (varianteId: string, q: number) =>
     setLignes((avant) => avant.map((l) => (l.variante_id === varianteId ? { ...l, quantite: Math.min(999, Math.max(1, q)) } : l)));
@@ -364,13 +400,14 @@ export function FormSaisie({
                 aria-autocomplete="list"
                 aria-activedescendant={ouverte && resultats[active] ? `${id}-r-${resultats[active].declinaison.id}` : undefined}
                 aria-label="Chercher un article"
-                placeholder="Nom, marque ou référence"
+                placeholder="Nom, marque, référence ou code-barres"
                 autoComplete="off"
                 value={recherche}
                 onChange={(e) => { setRecherche(e.target.value); setActive(0); }}
                 onKeyDown={clavierRecherche}
               />
             </span>
+            <ScanCode onCode={scanne} continu libelle="Scanner" />
             {ouverte ? (
               <ul id={`${id}-resultats`} role="listbox" className="sc-resultats" aria-label="Articles trouvés">
                 {resultats.length === 0 ? (
