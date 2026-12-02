@@ -452,16 +452,39 @@ html[data-gabarit="editorial"] .listing-outils select { border-color: transparen
      laissaient un grand vide sous elles, à côté du panneau d'achat. */
   .ed-galerie-piste:has(> :nth-child(2):last-child) { grid-template-columns: minmax(0, 1fr); }
 }
-/* La galerie « vedette » (style « galerie ») : la photo de présentation en grand, les autres en
-   vignettes à côté d'elle — la couleur choisie passe en tête, on voit laquelle c'est. La grande
-   tient trois colonnes sur cinq et trois rangs : six vignettes à sa droite, les suivantes dessous. */
+/* La galerie « vedette » (style « galerie ») : UNE photo à la fois, en grand, et les autres en
+   vignettes dans une colonne à sa gauche — un clic amène la sienne, la couleur choisie passe en tête.
+   La grande photo tient dans l'écran (sa largeur se règle sur la hauteur disponible). Au téléphone,
+   rien ne change : la bande qu'on fait glisser, déjà une photo à la fois. */
+.ed-galerie-vignettes { display: none; }
 @media (min-width: 900px) {
+  html[data-galerie="vedette"] .ed-galerie {
+    display: grid; grid-template-columns: 4.75rem minmax(0, min(100%, calc((100dvh - 13rem) * .8))); gap: 1rem;
+    justify-content: center; align-items: start; padding: 2rem var(--theme-marge) 0;
+  }
   html[data-galerie="vedette"] .ed-galerie-piste,
-  html[data-galerie="vedette"] .ed-galerie-piste:has(> :nth-child(2):last-child) { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-flow: dense; align-content: start; }
-  html[data-galerie="vedette"] .ed-galerie-piste > :first-child,
-  html[data-galerie="vedette"] .ed-galerie-piste[data-impair] > :first-child { grid-column: 1 / span 3; grid-row: 1 / span 3; }
-  /* Une seule photo : elle garde toute la place. */
-  html[data-galerie="vedette"] .ed-galerie-piste > :only-child { grid-column: 1 / -1; grid-row: auto; }
+  html[data-galerie="vedette"] .ed-galerie-piste:has(> :nth-child(2):last-child) {
+    display: flex; grid-template-columns: none; gap: 0; overflow-x: auto; grid-column: 2; grid-row: 1;
+  }
+  html[data-galerie="vedette"] .ed-galerie-piste > .ed-galerie-vue { flex: 0 0 100%; grid-column: auto; }
+  html[data-galerie="vedette"] .ed-galerie-vignettes {
+    display: grid; gap: .5rem; align-content: start; grid-column: 1; grid-row: 1;
+    max-block-size: calc(100dvh - 13rem); overflow-y: auto; scrollbar-width: none;
+  }
+  html[data-galerie="vedette"] .ed-galerie-vignettes::-webkit-scrollbar { display: none; }
+  html[data-galerie="vedette"] .ed-galerie-vignettes button {
+    position: relative; display: block; padding: 0; cursor: pointer; opacity: .6;
+    border-radius: var(--theme-radius-net); overflow: hidden; transition: opacity .2s var(--theme-courbe);
+  }
+  /* Celle qu'on regarde : un filet tout autour, posé sur la photo (rien ne déborde de la colonne). */
+  html[data-galerie="vedette"] .ed-galerie-vignettes button::after { content: ""; position: absolute; inset: 0; border: 1.5px solid transparent; border-radius: inherit; transition: border-color .2s var(--theme-courbe); }
+  html[data-galerie="vedette"] .ed-galerie-vignettes button:hover { opacity: 1; }
+  html[data-galerie="vedette"] .ed-galerie-vignettes button[aria-pressed="true"] { opacity: 1; }
+  html[data-galerie="vedette"] .ed-galerie-vignettes button[aria-pressed="true"]::after { border-color: var(--theme-encre); }
+  html[data-galerie="vedette"] .ed-galerie-vignettes button:focus-visible { opacity: 1; outline: 2px solid var(--theme-encre); outline-offset: -2px; }
+  /* Une seule photo : pas de colonne de vignettes. */
+  html[data-galerie="vedette"] .ed-galerie:not(:has(.ed-galerie-vignettes)) { grid-template-columns: minmax(0, min(100%, calc((100dvh - 13rem) * .8))); }
+  html[data-galerie="vedette"] .ed-galerie:not(:has(.ed-galerie-vignettes)) .ed-galerie-piste { grid-column: 1; }
 }
 .ed-fiche-panneau { padding: 1.75rem var(--theme-marge) 0; }
 .ed-fiche-collant { display: flex; flex-direction: column; gap: 1.25rem; }

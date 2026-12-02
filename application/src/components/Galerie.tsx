@@ -81,6 +81,21 @@ export function GalerieEditoriale({ photos: toutes, nom }: { photos: PhotoAffich
           </div>
         ))}
       </div>
+      {/* Les vignettes (style « galerie : vedette », sur ordinateur) : une photo à la fois, en grand,
+          et toutes les autres en petit à côté d'elle — un clic amène la sienne. */}
+      {photos.length > 1 ? (
+        <div className="ed-galerie-vignettes">
+          {photos.map((p, i) => (
+            <button key={p.src} type="button" aria-pressed={i === vue} aria-label={t.produit.photoN(i + 1, photos.length)}
+              onClick={() => {
+                const el = piste.current;
+                if (el) el.scrollTo({ left: (getComputedStyle(el).direction === "rtl" ? -1 : 1) * i * el.clientWidth, behavior: "smooth" });
+              }}>
+              <Photo photo={p} ratio="4 / 5" tailles="84px" />
+            </button>
+          ))}
+        </div>
+      ) : null}
       {photos.length > 1 ? (
         <p className="ed-galerie-compteur cache-desktop" aria-hidden="true">
           {vue + 1} / {photos.length}

@@ -1391,3 +1391,9 @@ html[data-gabarit=technique] .lot-piece-photo { aspect-ratio: 1; background: var
 .guide-pointures :is(th, td) { padding: .4375rem .25rem; border-block-end: 1px solid var(--theme-filet); text-align: start; font-weight: 400; }
 .guide-pointures thead th { font-size: .75rem; color: var(--theme-encre-doux); }
 .guide-pointures tbody tr:last-child :is(th, td) { border-block-end: 0; }
+
+/* --- Les sous-rayons d'une liste : des raccourcis vers d'autres rayons, avec la photo du rayon en
+   vignette — on ne les prend pas pour des filtres de la liste (components/EnteteListe.tsx). --- */
+.sous-rayons a.avec-photo { display: inline-flex; align-items: center; gap: .625rem; padding-block: .3125rem; padding-inline: .3125rem 1.125rem; }
+.sous-rayon-photo { position: relative; flex: none; inline-size: 2.5rem; block-size: 2.5rem; border-radius: 50%; overflow: hidden; background: var(--theme-surface-2); }
+.sous-rayon-photo img { object-fit: cover; }

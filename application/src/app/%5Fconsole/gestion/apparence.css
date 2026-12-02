@@ -162,7 +162,7 @@
 /* Les photos de la fiche : quatre du même poids, ou une grande et ses vignettes. */
 .ap-vignette[data-cle="galerie"] i { inline-size: 2.75rem; block-size: 2.25rem; border-radius: 2px; }
 .ap-vignette[data-cle="galerie"][data-valeur="mosaique"] i { background: linear-gradient(90deg, var(--ui-bord) 0 48%, transparent 48% 52%, var(--ui-bord) 52%) 0 0 / 100% 46% no-repeat, linear-gradient(90deg, var(--ui-bord) 0 48%, transparent 48% 52%, var(--ui-bord) 52%) 0 100% / 100% 46% no-repeat; }
-.ap-vignette[data-cle="galerie"][data-valeur="vedette"] i { background: linear-gradient(var(--ui-bord), var(--ui-bord)) 0 0 / 60% 100% no-repeat, linear-gradient(var(--ui-bord), var(--ui-bord)) 100% 0 / 34% 30% no-repeat, linear-gradient(var(--ui-bord), var(--ui-bord)) 100% 50% / 34% 30% no-repeat, linear-gradient(var(--ui-bord), var(--ui-bord)) 100% 100% / 34% 30% no-repeat; }
+.ap-vignette[data-cle="galerie"][data-valeur="vedette"] i { background: linear-gradient(var(--ui-bord), var(--ui-bord)) 100% 0 / 74% 100% no-repeat, linear-gradient(var(--ui-bord), var(--ui-bord)) 0 0 / 18% 28% no-repeat, linear-gradient(var(--ui-bord), var(--ui-bord)) 0 50% / 18% 28% no-repeat, linear-gradient(var(--ui-bord), var(--ui-bord)) 0 100% / 18% 28% no-repeat; }
 .ap-v-titre { font-family: var(--ui-police); font-weight: 600; line-height: 1; letter-spacing: -.01em; }
 .ap-vignette[data-cle="titres"][data-valeur="sobre"] .ap-v-titre { font-size: 1rem; }
 .ap-vignette[data-cle="titres"][data-valeur="ample"] .ap-v-titre { font-size: 1.5rem; }

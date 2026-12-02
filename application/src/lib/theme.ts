@@ -184,7 +184,7 @@ export const REGLAGES_STYLE = {
   // de la carte : des photos de plusieurs marques font une seule grille.
   fonds: ["tels", "fondus"],
   // La galerie de la fiche (éditoriale, sur ordinateur) : « mosaique », les photos deux par deux,
-  // toutes du même poids ; « vedette », la première en grand et les autres en vignettes à côté.
+  // toutes du même poids ; « vedette », une seule en grand et les autres en vignettes, une colonne à sa gauche.
   galerie: ["mosaique", "vedette"],
 } as const;
 export type CleStyle = keyof typeof REGLAGES_STYLE;

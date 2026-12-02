@@ -120,6 +120,7 @@ export default async function Rayon({ params }: Params) {
           slug: c.slug,
           nom: champ(c, "nom"),
           compte: descendance(cadre.categories, c.slug).reduce((n, d) => n + (d.nb_produits ?? 0), 0),
+          image: c.image_chemin ?? null,
         })).filter((r) => r.compte > 0) /* un sous-rayon encore vide (créé au backoffice) n'est pas une impasse pour le client */}
       />
       <Listing
