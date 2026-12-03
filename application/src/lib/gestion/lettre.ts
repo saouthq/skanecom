@@ -26,3 +26,33 @@ export function messageLettre(indice: string | undefined, message: string): stri
       return message;
   }
 }
+
+/** Une lettre écrite aux inscrits (migration …_lettre_envoi.sql). */
+export type Campagne = {
+  id: string; sujet: string; texte: string; lien: string | null; lien_libelle: string | null;
+  statut: "brouillon" | "en_cours" | "envoyee" | "arretee";
+  cree_le: string; modifie_le: string; lancee_le: string | null; finie_le: string | null; par: string | null;
+  destinataires: number; partis: number; echecs: number;
+};
+
+export type EcranCampagnes = {
+  inscrits: number;
+  /** Le quota d'e-mails du mois (null : aucun plafond fixé), ce qui est parti, ce qui reste. */
+  quota: number | null; envoyes: number; reste: number | null;
+  /** Une lettre par jour : quand la prochaine pourra partir (null : maintenant). */
+  prochaine_le: string | null;
+  campagnes: Campagne[];
+};
+
+/** Écrire et envoyer la lettre : propriétaire, administrateur. */
+export const PEUT_ECRIRE_LETTRE: Role[] = ["proprietaire", "admin"];
+
+export function messageCampagne(indice: string | undefined, message: string): string {
+  switch (indice) {
+    case "role": return "Seuls le propriétaire et l'administrateur écrivent et envoient la lettre.";
+    case "sujet": case "texte": case "lien": case "lien_libelle": case "nombre":
+    case "trop": case "inscrits": case "quota": case "volume": case "boutique": case "campagne":
+      return `${message}.`;
+    default: return message;
+  }
+}

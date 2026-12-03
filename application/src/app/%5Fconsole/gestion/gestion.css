@@ -3506,3 +3506,35 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .st-calcul { margin-block-start: .25rem; font-size: .8125rem; color: var(--ui-texte-2); }
 .st-calcul > summary { cursor: pointer; inline-size: fit-content; color: var(--ui-texte-2); text-decoration: underline; text-underline-offset: 3px; }
 .st-calcul > p { margin: .375rem 0 0; }
+
+/* ============================================================================
+   LA LETTRE — écrire à ses inscrits : le formulaire, l'aperçu de l'e-mail dans
+   son cadre, l'envoi en cours, les lettres parties.
+   ========================================================================== */
+.lt-ecrire { display: grid; gap: 1rem; scroll-margin-block-start: 5rem; }
+.lt-ecrire > .message { margin: 0; }
+.lt-lettre textarea { resize: vertical; min-block-size: 10rem; line-height: 1.55; }
+.lt-envoi { display: grid; gap: .5rem; padding: .875rem 1rem; border-radius: var(--ui-r); background: var(--ui-bleu-fond); box-shadow: inset 0 0 0 1px var(--ui-bleu-bord); justify-items: start; }
+.lt-envoi-titre { margin: 0; }
+.lt-avancement { inline-size: 100%; block-size: .5rem; accent-color: var(--ui-bleu); }
+.lt-gestes { flex-wrap: wrap; }
+.lt-pret { display: grid; gap: .875rem; }
+.lt-apercu > summary { cursor: pointer; display: inline-flex; align-items: center; gap: .4375rem; font-weight: 500; padding-block: .25rem; }
+.lt-apercu-cadre { display: block; inline-size: 100%; block-size: 34rem; margin-block-start: .625rem; border: 1px solid var(--ui-bord); border-radius: var(--ui-r-l); background: #fff; }
+.lt-envoyer { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem; }
+.lt-envoyer > .message, .lt-envoyer > p { margin: 0; flex: 1 1 18rem; }
+/* La lettre changée et pas encore enregistrée : on n'envoie pas l'ancienne version. */
+.console .lt-ecrire p.lt-a-enregistrer { display: none; margin: 0; }
+.console .lt-ecrire:has(.lt-lettre[data-modifie]) p.lt-a-enregistrer { display: flex; }
+.lt-ecrire:has(.lt-lettre[data-modifie]) :is(.lt-envoyer, .lt-apercu) { display: none; }
+.lt-brouillons { margin: 0; }
+.lt-parties { list-style: none; margin: 0; padding: 0; display: grid; }
+.lt-parties > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .375rem 1rem; padding-block: .75rem; border-block-start: 1px solid var(--ui-bord-leger); }
+.lt-parties > li:first-child { border-block-start: 0; }
+.lt-parties > li > div { display: grid; gap: .125rem; min-inline-size: 0; }
+.lt-parties strong { font-weight: 600; overflow-wrap: anywhere; }
+.lt-parties-chiffres { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .5rem; font-size: .875rem; }
+@media (max-width: 640px) {
+  .lt-apercu-cadre { block-size: 28rem; }
+  .lt-gestes .btn { flex: 1 1 100%; }
+}

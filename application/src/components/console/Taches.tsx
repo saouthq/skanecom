@@ -11,7 +11,7 @@ import { ilYa } from "@/lib/console/pilotage";
    ========================================================================== */
 
 type Tour = { debut: string; fin: string; ok: boolean; faits: number; echecs: number; restants: number; detail: string | null; declencheur: "heure" | "console" };
-type TacheLue = { tache: "courriels" | "skanfact"; dernier: Tour | null; derniere_heure: string | null; tours_24h: number; faits_24h: number; echecs_24h: number; en_file: number; dus: number };
+type TacheLue = { tache: "courriels" | "skanfact" | "lettres"; dernier: Tour | null; derniere_heure: string | null; tours_24h: number; faits_24h: number; echecs_24h: number; en_file: number; dus: number };
 export type DonneesTaches = {
   taches: TacheLue[];
   surveillance: { debut: string; fin: string | null; declencheur: string; verifies: number; defauts: number } | null;
@@ -21,6 +21,7 @@ type Niveau = "ok" | "attention" | "panne" | "neutre";
 const NOMS: Record<TacheLue["tache"], { nom: string; rythme: string; unite: [string, string] }> = {
   courriels: { nom: "E-mails de commande", rythme: "chaque heure, et à chaque commande", unite: ["e-mail", "e-mails"] },
   skanfact: { nom: "Envois à SkanFact", rythme: "chaque heure, et à chaque geste du backoffice", unite: ["envoi", "envois"] },
+  lettres: { nom: "Lettres aux inscrits", rythme: "à l'envoi, puis chaque heure et à chaque page du backoffice de la boutique", unite: ["e-mail", "e-mails"] },
 };
 const PASTILLE: Record<Niveau, string> = {
   ok: "ui-etat ui-etat-point ui-etat-vert", attention: "ui-etat ui-etat-point ui-etat-ambre",

@@ -60,6 +60,8 @@ export type Contenu = {
   /** Sous le code ou le bouton : la consigne, la sécurité. */
   notes: string[];
   raison: string;
+  /** En pied, sous la raison : le lien pour ne plus recevoir (une lettre d'information). */
+  desinscription?: { texte: string; url: string };
   propulse?: string;
 };
 
@@ -121,8 +123,9 @@ export function rendre(m: Marque, c: Contenu): Courriel {
     : `<span style="font:${m.titres === "serif" ? "400 28px/1.1" : "800 21px/1.1"} ${titres};letter-spacing:${m.capitales ? "2px" : "-0.2px"};color:${k.encre};">${nom}</span>`;
   const entete = site ? `<a href="${echappe(site)}" style="text-decoration:none;color:${k.encre};">${signe}</a>` : signe;
 
+  // (un retour à la ligne dans un paragraphe reste un retour à la ligne : la signature d'une lettre)
   const paragraphe = (x: string) =>
-    `<p style="margin:0 0 16px;font:400 16px/1.65 ${texte};color:${k.encreDoux};">${echappe(x)}</p>`;
+    `<p style="margin:0 0 16px;font:400 16px/1.65 ${texte};color:${k.encreDoux};">${echappe(x).replace(/\n/g, "<br>")}</p>`;
 
   const recap = c.recapitulatif
     ? `<tr><td class="c-marge" style="padding:4px 44px 8px;">
@@ -226,6 +229,7 @@ export function rendre(m: Marque, c: Contenu): Courriel {
         <p style="margin:0 0 6px;font:600 13px/1.5 ${texte};color:${k.encre};">${site ? `<a href="${echappe(site)}" style="color:${k.encre};text-decoration:none;">${echappe(m.nom)}</a>` : echappe(m.nom)}</p>
         ${m.contact ? `<p style="margin:0 0 14px;font:400 13px/1.55 ${texte};color:${k.encreDoux};">${echappe(m.contact)}</p>` : ""}
         <p style="margin:0 0 6px;font:400 12px/1.6 ${texte};color:${k.encreDoux};">${echappe(c.raison)}</p>
+        ${c.desinscription && /^https?:\/\//.test(c.desinscription.url) ? `<p style="margin:0 0 6px;font:400 12px/1.6 ${texte};color:${k.encreDoux};"><a href="${echappe(c.desinscription.url)}" style="color:${k.encreDoux};text-decoration:underline;">${echappe(c.desinscription.texte)}</a></p>` : ""}
         ${c.propulse ? `<p style="margin:10px 0 0;font:400 11px/1.6 ${texte};letter-spacing:0.2px;color:${melange(k.encreDoux, k.fond, 0.75)};">${echappe(c.propulse)}</p>` : ""}
       </td></tr>
     </table>
@@ -254,6 +258,7 @@ export function rendre(m: Marque, c: Contenu): Courriel {
     "—",
     ...(m.contact ? [m.contact] : []),
     c.raison,
+    ...(c.desinscription ? [`${c.desinscription.texte} : ${c.desinscription.url}`] : []),
     ...(c.propulse ? [c.propulse] : []),
   ];
   return { sujet: c.sujet, html, texte: lignes.join("\n") };

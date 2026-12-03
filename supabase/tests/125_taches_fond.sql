@@ -28,7 +28,7 @@ select lives_ok($$ select public.taches_noter('skanfact', 'console', now(), fals
 select is(public.taches_skanfact_dues(30), '{}'::uuid[], 'rien de dû à SkanFact au départ');
 
 -- 3. La console : le dernier tour de chaque tâche, sa journée, sa file.
-select is(jsonb_array_length(public.console_taches(tests.id('support_taches')) -> 'taches'), 2, 'le support lit les deux tâches');
+select is(jsonb_array_length(public.console_taches(tests.id('support_taches')) -> 'taches'), 3, 'le support lit les trois tâches (e-mails de commande, SkanFact, lettres)');
 select is((select x #>> '{dernier,faits}' from jsonb_array_elements(public.console_taches(tests.id('admin_plateforme')) -> 'taches') x where x ->> 'tache' = 'courriels'), '3',
   'le dernier tour des e-mails');
 select ok((select (x ->> 'dus')::int >= 1 from jsonb_array_elements(public.console_taches(tests.id('admin_plateforme')) -> 'taches') x where x ->> 'tache' = 'courriels'),

@@ -1,3 +1,4 @@
+import { tourLettres } from "@/lib/courriels/lettre";
 import { parRequete } from "@/lib/par-requete";
 import type { Metadata } from "next";
 import { accesEquipe, clientSession, exigeMembre, porte } from "@/lib/console/session";
@@ -54,8 +55,10 @@ const coquilleDe = parRequete("gestion.coquille", async (boutiqueId: string, sus
 });
 
 /** Ce qui attendait une panne repart, en fond — une fois par requête. */
-const relancerFiles = parRequete("gestion.files", async (boutiqueId: string, skanfact: boolean) => {
+const relancerFiles = parRequete("gestion.files", async (boutiqueId: string, skanfact: boolean, lettre: boolean) => {
   if (skanfact) enFond(envoyerFile(boutiqueId));
+  // Une lettre en cours d'envoi : un lot de plus part.
+  if (lettre) enFond(tourLettres(boutiqueId));
   enFond(envoyerCourrielsCommandes(boutiqueId));
   enFond(envoyerMessagesCommandes(boutiqueId));
 });
@@ -106,7 +109,7 @@ export default async function BackofficeBoutique({
                                dus: number; refuses: number } | null;
   // Les e-mails de commande restés dans leur file (une panne passée) repartent, en fond.
   // (une fois par requête : l'essai du layout ne les relance pas une seconde fois)
-  await relancerFiles(boutique.boutique_id, Boolean(etatSkanFact?.dus));
+  await relancerFiles(boutique.boutique_id, Boolean(etatSkanFact?.dus), Boolean((lt as { envoi_en_cours?: boolean } | null)?.envoi_en_cours));
   const alerteSkanFact = etatSkanFact?.coupee ? "connexion coupée" : etatSkanFact?.a_regler ? "taux de TVA à choisir"
     : etatSkanFact?.expire_bientot ? "connexion à renouveler" : null;
   const lienSkanFact = DIRECTION.includes(boutique.role) && (etatSkanFact?.actif || etatSkanFact?.connecte)

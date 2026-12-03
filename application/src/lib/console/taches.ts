@@ -1,13 +1,15 @@
 import { clientService } from "./service";
 import { tourCourriels } from "@/lib/courriels/commandes";
 import { envoyerFile } from "@/lib/gestion/skanfact";
+import { tourLettres } from "@/lib/courriels/lettre";
 
 /* ============================================================================
    LES TÂCHES DE FOND — vider les files d'envoi de toutes les boutiques.
 
    Chaque heure (le passage de la surveillance, avant de vérifier), ou à la
    demande (État technique → Tâches de fond) : les e-mails de commande dus,
-   puis les envois à SkanFact dus, boutique par boutique, dans un temps
+   les envois à SkanFact dus, boutique par boutique, puis les lettres que
+   les boutiques envoient à leurs inscrits, dans un temps
    borné — ce qui n'a pas eu le temps part au tour suivant. Chaque tour est
    noté (public.taches_noter) : quand, ce qui est parti, ce qui reste.
    Ne lève jamais : une file qui casse n'empêche pas l'autre, ni le passage.
@@ -17,6 +19,7 @@ export type Declencheur = "heure" | "console";
 export type BilanTaches = {
   courriels: { faits: number; echecs: number; raison: string | null };
   skanfact: { faits: number; echecs: number; plus_tard: number; boutiques: number; raison: string | null };
+  lettres: { faits: number; echecs: number; raison: string | null };
 };
 
 const enClair = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 300);
@@ -27,6 +30,7 @@ export async function viderFiles(declencheur: Declencheur, budgetMs = 25_000): P
   const bilan: BilanTaches = {
     courriels: { faits: 0, echecs: 0, raison: null },
     skanfact: { faits: 0, echecs: 0, plus_tard: 0, boutiques: 0, raison: null },
+    lettres: { faits: 0, echecs: 0, raison: null },
   };
 
   // 1. Les e-mails de commande : dix par tour de file, tant qu'il en reste de dus.
@@ -74,5 +78,31 @@ export async function viderFiles(declencheur: Declencheur, budgetMs = 25_000): P
     p_tache: "skanfact", p_declencheur: declencheur, p_debut: debutS, p_ok: okS,
     p_faits: bilan.skanfact.faits, p_echecs: bilan.skanfact.echecs, p_detail: bilan.skanfact.raison,
   });
+
+  // 3. Les lettres que les boutiques écrivent à leurs inscrits : des lots de cent, tant qu'il en reste
+  //    de dus et que le temps du tour le permet. Rien de dû : aucun tour n'est noté.
+  const debutL = new Date().toISOString();
+  let okL = true;
+  let essayesL = 0;
+  try {
+    for (let i = 0; i < 6 && fin - Date.now() > 3000; i++) {
+      const r = await tourLettres(null);
+      essayesL += r.essayes;
+      bilan.lettres.faits += r.partis;
+      bilan.lettres.echecs += r.essayes - r.partis;
+      if (r.raison) bilan.lettres.raison = r.raison;
+      if (r.erreur) { okL = false; bilan.lettres.raison = r.erreur; break; }
+      if (r.essayes === 0 || r.partis === 0) break;
+    }
+  } catch (e) {
+    okL = false;
+    bilan.lettres.raison = enClair(e);
+  }
+  if (essayesL > 0 || !okL) {
+    await service.rpc("taches_noter", {
+      p_tache: "lettres", p_declencheur: declencheur, p_debut: debutL, p_ok: okL,
+      p_faits: bilan.lettres.faits, p_echecs: bilan.lettres.echecs, p_detail: bilan.lettres.raison,
+    });
+  }
   return bilan;
 }

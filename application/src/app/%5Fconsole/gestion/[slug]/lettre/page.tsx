@@ -9,7 +9,13 @@ import { Pagination } from "@/components/console/Pagination";
 import { RaccourciRecherche } from "@/components/console/Raccourcis";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { DIRECTION } from "@/lib/gestion/tableau";
-import { PEUT_RETIRER, type EcranLettre } from "@/lib/gestion/lettre";
+import { PEUT_ECRIRE_LETTRE, PEUT_RETIRER, type EcranCampagnes, type EcranLettre } from "@/lib/gestion/lettre";
+import { Confirmation } from "@/components/console/Confirmation";
+import { cadre as chargeCadre } from "@/lib/boutique";
+import { adresseHote } from "@/lib/courriels/commandes";
+import { courrielCampagne } from "@/lib/courriels/lettre";
+import { marqueDeBoutique } from "@/lib/courriels/messages";
+import { quand } from "@/lib/gestion/libelles";
 import { nomPage } from "@/lib/gestion/visites";
 
 export const metadata: Metadata = { title: "Lettre" };
@@ -19,8 +25,10 @@ export const metadata: Metadata = { title: "Lettre" };
    l'accord au pied de la vitrine puis confirmé par le lien reçu : combien,
    depuis quand, semaine par semaine ; la liste, une recherche ; les
    adresses à copier, l'export (avec la preuve de l'accord) ; retirer une
-   adresse à la demande de la personne (elle est effacée). Pour la
-   direction ; la base revérifie le rôle.
+   adresse à la demande de la personne (elle est effacée). Et leur écrire :
+   la lettre (un sujet, un texte, un bouton vers une page de la vitrine),
+   son aperçu tel qu'il arrivera, un essai à soi, puis l'envoi à tous, suivi
+   ici. Pour la direction ; la base revérifie le rôle.
    ========================================================================== */
 
 const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Tunis" });
@@ -37,7 +45,8 @@ export default async function PageLettre({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ q?: string; page?: string; ok?: string; erreur?: string }>;
+  searchParams: Promise<{ q?: string; page?: string; ok?: string; erreur?: string; carte?: string; brouillon?: string;
+                          sujet?: string; texte?: string; lien?: string; lien_libelle?: string; champ?: string }>;
 }) {
   const [{ slug }, recherche] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -45,8 +54,36 @@ export default async function PageLettre({
   const q = (recherche.q ?? "").trim().slice(0, 80);
   const page = Math.max(1, Number.parseInt(recherche.page ?? "1", 10) || 1);
   const sb = await clientSession();
-  const { data, error } = await sb.rpc("gestion_lettre", { p_boutique_id: boutique.boutique_id, p_recherche: q || null, p_decalage: (page - 1) * PAR_PAGE });
+  const [{ data, error }, { data: dc }] = await Promise.all([
+    sb.rpc("gestion_lettre", { p_boutique_id: boutique.boutique_id, p_recherche: q || null, p_decalage: (page - 1) * PAR_PAGE }),
+    sb.rpc("gestion_lettre_campagnes", { p_boutique_id: boutique.boutique_id }),
+  ]);
   if (error) throw new Error(`Lettre illisible : ${error.message}`);
+  // Écrire aux inscrits : les lettres, ce que le mois permet encore.
+  const ec = (dc ?? null) as EcranCampagnes | null;
+  const peutEcrire = PEUT_ECRIRE_LETTRE.includes(boutique.role);
+  const enCours = ec?.campagnes.find((x) => x.statut === "en_cours") ?? null;
+  const brouillons = ec?.campagnes.filter((x) => x.statut === "brouillon") ?? [];
+  const passees = ec?.campagnes.filter((x) => x.statut === "envoyee" || x.statut === "arretee") ?? [];
+  // Le brouillon ouvert : celui de l'adresse, sinon le dernier touché ; « nouvelle » : une page blanche.
+  const brouillon = recherche.brouillon === "nouvelle" ? null : brouillons.find((x) => x.id === recherche.brouillon) ?? brouillons[0] ?? null;
+  // Ce qui était saisi revient après un refus (sinon : le brouillon tel qu'enregistré).
+  const saisi = {
+    sujet: recherche.sujet ?? brouillon?.sujet ?? "", texte: recherche.texte ?? brouillon?.texte ?? "",
+    lien: recherche.lien ?? brouillon?.lien ?? "", lien_libelle: recherche.lien_libelle ?? brouillon?.lien_libelle ?? "",
+  };
+  // L'aperçu : l'e-mail lui-même, aux couleurs de la boutique, tel qu'un inscrit le recevra.
+  let apercu: string | null = null;
+  if (brouillon && peutEcrire) {
+    try {
+      const cadre = await chargeCadre(slug);
+      const site = adresseHote(cadre.boutique.hote_principal);
+      apercu = courrielCampagne(marqueDeBoutique(cadre, site), brouillon, site, site).html;
+    } catch { /* pas d'aperçu : le formulaire reste */ }
+  }
+  const maintenant = new Date();
+  const manque = ec && ec.reste !== null && ec.inscrits > ec.reste;
+  const messageCarte = (carte: string | null) => (recherche.carte ?? null) === carte;
   const l = data as EcranLettre;
   const c = l.compteurs;
   if (!l.actif && c.inscrits === 0) notFound();
@@ -61,7 +98,7 @@ export default async function PageLettre({
     <>
       <EnTetePage
         titre="Lettre"
-        description="Ceux qui ont accepté de recevoir la lettre de la boutique, au pied de la vitrine, et l'ont confirmé par le lien reçu par e-mail. La lettre elle-même s'écrit et s'envoie depuis votre messagerie ou votre outil d'e-mailing : cet écran tient la liste, la preuve de chaque accord et les désinscriptions."
+        description="Ceux qui ont accepté de recevoir la lettre de la boutique, au pied de la vitrine, et l'ont confirmé par le lien reçu par e-mail. Écrivez-leur d'ici : chaque e-mail porte son lien de désinscription."
         actions={
           <form role="search" method="get" action={base} className="bo-recherche">
             <label htmlFor="q" className="sr-only">Chercher une adresse</label>
@@ -76,8 +113,8 @@ export default async function PageLettre({
         }
       />
 
-      {recherche.ok ? <p className="message message-succes mb-4" role="status">{recherche.ok}</p> : null}
-      {recherche.erreur ? <p className="message message-erreur mb-4" role="alert">{recherche.erreur}</p> : null}
+      {recherche.ok && messageCarte(null) ? <p className="message message-succes mb-4" role="status">{recherche.ok}</p> : null}
+      {recherche.erreur && messageCarte(null) ? <p className="message message-erreur mb-4" role="alert">{recherche.erreur}</p> : null}
       {!l.actif ? (
         <p className="message mb-4">
           La lettre est coupée : le pied de page ne propose plus l&apos;inscription. Les inscrits restent ici.{" "}
@@ -109,6 +146,154 @@ export default async function PageLettre({
             <p className="tb-detail">ces 30 derniers jours, adresses effacées</p>
           </article>
         </section>
+
+        {/* ---------------- Écrire à ses inscrits ---------------- */}
+        {ec && peutEcrire ? (
+          <section className="carte lt-ecrire" aria-labelledby="t-ecrire" id="ecrire">
+            <div className="carte-tete">
+              <div>
+                <h2 id="t-ecrire" className="carte-titre-icone"><Icone nom="crayon" /> Écrire à vos inscrits</h2>
+                <p>
+                  {ec.inscrits === 0 ? "Personne n'est encore inscrit : préparez votre lettre, elle partira quand il y aura quelqu'un pour la lire."
+                    : `Votre lettre partira à ${ec.inscrits} inscrit${ec.inscrits > 1 ? "s" : ""}, à vos couleurs, chacun avec son lien pour se désinscrire.`}
+                  {ec.quota !== null ? ` Ce mois-ci : ${ec.envoyes} e-mail${ec.envoyes > 1 ? "s" : ""} parti${ec.envoyes > 1 ? "s" : ""} sur les ${ec.quota} de votre formule.` : ""}
+                </p>
+              </div>
+              {brouillon ? <Link className="btn btn-second btn-petit" href={`${base}?brouillon=nouvelle#ecrire`}><Icone nom="plus" taille={14} /> Nouvelle lettre</Link> : null}
+            </div>
+            {recherche.ok && messageCarte("ecrire") ? <p className="message message-succes" role="status">{recherche.ok}</p> : null}
+            {recherche.erreur && messageCarte("ecrire") ? <p className="message message-erreur" role="alert">{recherche.erreur}</p> : null}
+
+            {enCours ? (
+              <div className="lt-envoi" role="status">
+                <p className="lt-envoi-titre"><strong>« {enCours.sujet} »</strong> s&apos;envoie : {enCours.partis} sur {enCours.destinataires} parti{enCours.partis > 1 ? "s" : ""}{enCours.echecs ? `, ${enCours.echecs} en échec` : ""}.</p>
+                <progress className="lt-avancement" max={Math.max(1, enCours.destinataires)} value={enCours.partis + enCours.echecs} aria-label="Avancement de l'envoi" />
+                <p className="discret text-petit">
+                  Lancée {enCours.lancee_le ? quand(enCours.lancee_le, maintenant) : ""}{enCours.par ? ` par ${enCours.par}` : ""}. L&apos;envoi se fait par lots, en fond : vous pouvez quitter cette page.{" "}
+                  <Link href={`${base}#ecrire`}>Actualiser</Link>
+                </p>
+                <Confirmation
+                  id="arreter-lettre"
+                  declencheur="Arrêter l'envoi"
+                  titre="Arrêter l'envoi de cette lettre ?"
+                  texte={`Les ${enCours.partis} e-mails déjà partis le restent ; les ${Math.max(0, enCours.destinataires - enCours.partis - enCours.echecs)} autres ne partiront pas.`}
+                  action={`${base}/campagne`}
+                  champs={{ geste: "arreter", id: enCours.id }}
+                  bouton="Oui, arrêter l'envoi"
+                />
+              </div>
+            ) : null}
+
+            <form action={`${base}/campagne`} method="post" className="formulaire lt-lettre">
+              {brouillon ? <input type="hidden" name="id" value={brouillon.id} /> : null}
+              <div className="champ">
+                <label htmlFor="lt-sujet">Sujet</label>
+                <input id="lt-sujet" name="sujet" required minLength={3} maxLength={120} defaultValue={saisi.sujet} autoComplete="off"
+                       aria-invalid={recherche.champ === "sujet" || undefined} placeholder="Les nouveautés de la semaine" aria-describedby="lt-sujet-aide" />
+                <span className="aide" id="lt-sujet-aide">La ligne que l&apos;inscrit voit dans sa boîte, avant d&apos;ouvrir.</span>
+              </div>
+              <div className="champ">
+                <label htmlFor="lt-texte">Votre lettre</label>
+                <textarea id="lt-texte" name="texte" required minLength={20} maxLength={5000} rows={9} defaultValue={saisi.texte}
+                          aria-invalid={recherche.champ === "texte" || undefined} aria-describedby="lt-texte-aide"
+                          placeholder={"Bonjour,\n\nCette semaine en boutique…"} />
+                <span className="aide" id="lt-texte-aide">Écrivez comme à un client. Une ligne vide sépare deux paragraphes.</span>
+              </div>
+              <div className="grille-champs lt-bouton">
+                <div className="champ">
+                  <label htmlFor="lt-libelle">Un bouton <span className="facultatif">(facultatif)</span></label>
+                  <input id="lt-libelle" name="lien_libelle" maxLength={40} defaultValue={saisi.lien_libelle} autoComplete="off" placeholder="Voir les nouveautés"
+                         aria-invalid={recherche.champ === "lien_libelle" || undefined} />
+                </div>
+                <div className="champ">
+                  <label htmlFor="lt-lien">La page de votre vitrine où il mène</label>
+                  <input id="lt-lien" name="lien" maxLength={300} defaultValue={saisi.lien} autoComplete="off" placeholder="/categorie/nouveautes" inputMode="url"
+                         aria-invalid={recherche.champ === "lien" || undefined} aria-describedby="lt-lien-aide" />
+                  <span className="aide" id="lt-lien-aide">Ce qui suit le nom de votre site, à partir de « / ». « / » seul : l&apos;accueil.</span>
+                </div>
+              </div>
+              <div className="carte-pied lt-gestes">
+                <button type="submit" name="geste" value="essai" className="btn btn-second"><Icone nom="courriel" taille={15} /> Enregistrer et m&apos;envoyer un essai</button>
+                <button type="submit" name="geste" value="enregistrer" className="btn btn-primaire">Enregistrer le brouillon</button>
+              </div>
+            </form>
+
+            {brouillon ? (
+              <div className="lt-pret">
+                {apercu ? (
+                  <details className="lt-apercu" open={messageCarte("ecrire") || undefined}>
+                    <summary><Icone nom="oeil" taille={15} /> L&apos;aperçu : ce que l&apos;inscrit recevra</summary>
+                    <iframe className="lt-apercu-cadre" title="Aperçu de la lettre" sandbox="" srcDoc={apercu} loading="lazy" />
+                  </details>
+                ) : null}
+                <p className="lt-a-enregistrer message message-attention">Vous avez changé la lettre : enregistrez le brouillon avant de l&apos;envoyer.</p>
+                <div className="lt-envoyer">
+                  {enCours ? <p className="discret">Une lettre est en cours d&apos;envoi : la suivante partira ensuite.</p>
+                    : ec.prochaine_le ? <p className="discret">Une lettre par jour au plus : la prochaine pourra partir {quand(ec.prochaine_le, maintenant)}.</p>
+                    : ec.inscrits === 0 ? <p className="discret">Personne à qui l&apos;envoyer pour l&apos;instant.</p>
+                    : manque ? <p className="message message-attention">Il reste {ec.reste} e-mail{(ec.reste ?? 0) > 1 ? "s" : ""} ce mois-ci dans votre formule, pour {ec.inscrits} inscrits. Écrivez à SkanEcom depuis <Link href={`/gestion/${slug}/assistance/nouveau?categorie=abonnement`}>Assistance</Link> pour en ajouter.</p>
+                    : (
+                      <Confirmation
+                        id="envoyer-lettre"
+                        declencheur={<><Icone nom="courriel" taille={15} /> Envoyer à {ec.inscrits} inscrit{ec.inscrits > 1 ? "s" : ""}</>}
+                        classeDeclencheur="btn btn-primaire"
+                        titre={`Envoyer « ${brouillon.sujet} » à ${ec.inscrits} inscrit${ec.inscrits > 1 ? "s" : ""} ?`}
+                        texte="Une lettre partie ne se rattrape pas : relisez l'aperçu, envoyez-vous un essai. Vous pourrez arrêter l'envoi en cours, pas rappeler ce qui est parti."
+                        action={`${base}/campagne`}
+                        champs={{ geste: "envoyer", id: brouillon.id }}
+                        bouton={`Oui, envoyer à ${ec.inscrits} inscrit${ec.inscrits > 1 ? "s" : ""}`}
+                      />
+                    )}
+                  <Confirmation
+                    id="supprimer-brouillon"
+                    declencheur={<><Icone nom="corbeille" taille={14} /> Supprimer le brouillon</>}
+                    titre="Supprimer ce brouillon ?"
+                    texte="La lettre est effacée ; rien n'est parti."
+                    action={`${base}/campagne`}
+                    champs={{ geste: "supprimer", id: brouillon.id }}
+                    bouton="Oui, supprimer le brouillon"
+                  />
+                </div>
+              </div>
+            ) : null}
+
+            {brouillons.length > 1 ? (
+              <p className="lt-brouillons discret text-petit">
+                Vos autres brouillons :{" "}
+                {brouillons.filter((x) => x.id !== brouillon?.id).map((x, i) => (
+                  <span key={x.id}>{i ? " · " : ""}<Link href={`${base}?brouillon=${x.id}#ecrire`}>{x.sujet}</Link></span>
+                ))}
+              </p>
+            ) : null}
+          </section>
+        ) : null}
+
+        {/* ---------------- Les lettres parties ---------------- */}
+        {passees.length ? (
+          <section className="carte" aria-labelledby="t-lettres-parties">
+            <div className="carte-tete">
+              <div>
+                <h2 id="t-lettres-parties" className="carte-titre-icone"><Icone nom="journal" /> Les lettres parties</h2>
+                <p>Ce que vous avez écrit à vos inscrits, la plus récente d&apos;abord.</p>
+              </div>
+            </div>
+            <ul className="lt-parties" role="list">
+              {passees.map((x) => (
+                <li key={x.id}>
+                  <div>
+                    <strong>{x.sujet}</strong>
+                    <span className="discret text-petit">{x.lancee_le ? quand(x.lancee_le, maintenant) : ""}{x.par ? ` · ${x.par}` : ""}</span>
+                  </div>
+                  <span className="lt-parties-chiffres tabular-nums">
+                    {x.statut === "arretee" ? <span className="ui-etat ui-etat-ambre">Arrêtée</span> : null}
+                    <span>{x.partis} sur {x.destinataires} parti{x.partis > 1 ? "s" : ""}</span>
+                    {x.echecs ? <span className="ui-etat ui-etat-rouge">{x.echecs} en échec</span> : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
         {/* ---------------- Semaine par semaine ---------------- */}
         <section className="carte" aria-labelledby="lt-semaines">
@@ -143,7 +328,7 @@ export default async function PageLettre({
                   : "Les plus récents d'abord, avec la page où ils se sont inscrits."}
                 {pages > 1 ? " Toutes les adresses sont dans l'export." : ""}
                 {/* Collées en « À », chaque inscrit verrait l'adresse de tous les autres. */}
-                {l.abonnes.length > 1 ? " Pour leur écrire, collez les adresses en « Cci » : chacun ne voit que la sienne." : ""}
+                {l.abonnes.length > 1 && !peutEcrire ? " Pour leur écrire ailleurs, collez les adresses en « Cci » : chacun ne voit que la sienne." : ""}
               </p>
             </div>
             {l.abonnes.length ? (

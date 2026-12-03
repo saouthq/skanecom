@@ -104,6 +104,7 @@ export const ACTIONS: Record<string, string> = {
   "commande.retour_client": "Retour d'un client", "commande.colis_perdu": "Colis refusé perdu",
   "lieu.creer": "Lieu de stock créé", "lieu.modifier": "Lieu de stock modifié", "lieu.retirer": "Lieu de stock retiré",
   "declinaison.supprimer": "Déclinaison supprimée", "fournisseur.supprimer": "Fournisseur retiré",
+  "lettre.envoyer": "Lettre envoyée aux inscrits", "lettre.arreter": "Envoi d'une lettre arrêté",
   "ticket.ouvrir": "Ticket d'assistance ouvert", "ticket.repondre": "Réponse à un ticket", "ticket.note": "Note interne sur un ticket",
   "ticket.prendre": "Ticket pris en charge", "ticket.resoudre": "Ticket résolu", "ticket.rouvrir": "Ticket rouvert",
   "client.creer": "Client créé", "client.modifier": "Coordonnées d'un client corrigées", "panier.reprendre": "Panier ignoré repris",

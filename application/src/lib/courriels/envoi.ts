@@ -24,6 +24,8 @@ export type NatureEnvoi = "code" | "commande" | "equipe" | "lettre" | "essai";
 
 export type Envoi = {
   a: string; nom: string; sujet: string; html: string; texte: string; code?: string | null;
+  /** Le lien de désinscription d'une lettre : il part aussi en en-tête (List-Unsubscribe), pour le bouton des messageries. */
+  desinscription?: string | null;
   /** La boutique pour qui l'e-mail part (son id) ; absente : SkanEcom elle-même. */
   boutique?: string | null;
   nature?: NatureEnvoi;
@@ -96,6 +98,57 @@ export async function envoyer(e: Envoi): Promise<Resultat> {
   return resultat;
 }
 
+/** Un lot d'e-mails d'une même boutique (une lettre à ses inscrits), sans journal : c'est la file
+ *  qui note chaque résultat, en une écriture (public.lettre_file_noter). Les réglages d'envoi de
+ *  la boutique sont lus une fois ; chez Resend le lot part en un appel (cent e-mails au plus),
+ *  ailleurs un par un. Rend un résultat par e-mail, dans l'ordre, d'où ils sont partis, et `lot`
+ *  quand c'est le lot entier que le fournisseur a refusé (une panne, pas une adresse). */
+export async function envoyerLot(boutique: string, envois: Envoi[]): Promise<{ resultats: Resultat[]; expediteur: string; fournisseur: string; lot: boolean }> {
+  const x = await expediteurDe(boutique);
+  const { fournisseur, cle, expediteur: plateforme } = lireEnvoi(process.env.COURRIELS_ENVOI ?? "");
+  const prets: Pret[] = envois.map((e) => ({ ...e, nom: x?.nom || e.nom, de: x?.adresse ?? null, reponse_a: x?.reponse_a ?? null }));
+  const nom = prets[0]?.nom ?? "";
+  const dit = (de: string | null | undefined) => (de ? `${nom} <${de}>` : nom);
+  if (!prets.length) return { resultats: [], expediteur: nom, fournisseur: fournisseur || "aucun", lot: false };
+
+  if (fournisseur === "resend" && cle && (prets[0].de || plateforme)) {
+    const lot = async (de: string) => {
+      const r = await fetch("https://api.resend.com/emails/batch", {
+        method: "POST",
+        headers: { authorization: `Bearer ${cle}`, "content-type": "application/json" },
+        body: JSON.stringify(prets.slice(0, 100).map((e) => ({
+          from: `${guillemets(e.nom)} <${de}>`, to: [e.a], subject: e.sujet, html: e.html, text: e.texte,
+          ...(e.reponse_a ? { reply_to: e.reponse_a } : {}),
+          ...(e.desinscription ? { headers: { "List-Unsubscribe": `<${e.desinscription}>` } } : {}),
+        }))),
+      });
+      return r.ok ? null : `Resend : HTTP ${r.status}`;
+    };
+    try {
+      let de = prets[0].de || plateforme;
+      let refus = await lot(de);
+      // Le domaine de la boutique refusé : le lot repart de l'adresse de la plateforme.
+      if (refus && prets[0].de && plateforme) { de = plateforme; refus = await lot(de); }
+      const resultat: Resultat = refus ? { ok: false, raison: refus } : { ok: true };
+      return {
+        resultats: prets.map((_, i) => (i < 100 ? resultat : { ok: false, raison: "Lot trop grand : cent e-mails au plus" })),
+        expediteur: dit(de === plateforme ? null : de), fournisseur, lot: Boolean(refus),
+      };
+    } catch (err) {
+      const raison = `Envoi impossible : ${err instanceof Error ? err.message : String(err)}`;
+      return { resultats: prets.map(() => ({ ok: false, raison })), expediteur: dit(prets[0].de), fournisseur, lot: true };
+    }
+  }
+  // Les autres fournisseurs (Brevo, le relais local, l'aperçu) : un par un.
+  const resultats: Resultat[] = [];
+  for (const e of prets) {
+    let r = await envoyerSansJournal(e);
+    if (!r.ok && e.de) r = await envoyerSansJournal({ ...e, de: null });
+    resultats.push(r);
+  }
+  return { resultats, expediteur: dit(prets[0].de), fournisseur: fournisseur || "aucun", lot: false };
+}
+
 async function envoyerSansJournal(e: Pret): Promise<Resultat> {
   const { fournisseur, cle, expediteur: plateforme } = lireEnvoi(process.env.COURRIELS_ENVOI ?? "");
   const expediteur = e.de || plateforme;
@@ -109,6 +162,7 @@ async function envoyerSansJournal(e: Pret): Promise<Resultat> {
           body: JSON.stringify({
             from: `${guillemets(e.nom)} <${expediteur}>`, to: [e.a], subject: e.sujet, html: e.html, text: e.texte,
             ...(e.reponse_a ? { reply_to: e.reponse_a } : {}),
+            ...(e.desinscription ? { headers: { "List-Unsubscribe": `<${e.desinscription}>` } } : {}),
           }),
         });
         return r.ok ? { ok: true } : { ok: false, raison: `Resend : HTTP ${r.status}` };
@@ -122,6 +176,7 @@ async function envoyerSansJournal(e: Pret): Promise<Resultat> {
             sender: { name: e.nom, email: expediteur }, to: [{ email: e.a }],
             subject: e.sujet, htmlContent: e.html, textContent: e.texte,
             ...(e.reponse_a ? { replyTo: { email: e.reponse_a } } : {}),
+            ...(e.desinscription ? { headers: { "List-Unsubscribe": `<${e.desinscription}>` } } : {}),
           }),
         });
         return r.ok ? { ok: true } : { ok: false, raison: `Brevo : HTTP ${r.status}` };

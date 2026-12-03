@@ -4151,6 +4151,107 @@ if (section("10")) {
   await ctx.close();
 }
 
+// ---------------------------------------------------------------------
+// Écrire à ses inscrits (Maison Selma a une lettre et des inscrits)
+// ---------------------------------------------------------------------
+{
+  await sansDoubleAuthentification("gerant@selma.test");
+  const ctx = await navigateur.newContext({ viewport: { width: 1366, height: 860 }, locale: "fr-FR" });
+  const page = await ctx.newPage();
+  t.espion(page, "lettre-envoi");
+  const L = `${C}/gestion/maison-selma/lettre`;
+  const carte = page.locator("#ecrire");
+  const relais = process.env.RELAIS ?? "http://127.0.0.1:54321";
+  const recu = async (adresse) => (await fetch(`${relais}/email-dev/rendu/dernier?email=${encodeURIComponent(adresse)}`)).json().catch(() => null);
+  let inscrits = 0;
+  let abonne = "";
+
+  await etape("connexion de la gérante de Maison Selma", async () => {
+    await connexion(page, "gerant@selma.test");
+    await page.waitForURL(/double-authentification/, { timeout: 15000 });
+    const secret = (await page.locator("[data-secret-totp]").textContent()).trim();
+    await clic(page, page.locator("#code"));
+    await tape(page, totp(secret));
+    await page.keyboard.press("Enter");
+    await entre(page, "maison-selma");
+    verifie(true, "la gérante entre dans son backoffice");
+  });
+
+  await etape("la lettre s'écrit : un bouton vers un autre site est refusé, le brouillon s'enregistre, l'aperçu est l'e-mail lui-même", async () => {
+    await page.goto(L, { waitUntil: "networkidle" });
+    inscrits = Number((await carte.locator(".carte-tete p").innerText()).match(/partira à (\d+) inscrits?/)?.[1] ?? 0);
+    verifie(inscrits > 1, `la carte dit à combien d'inscrits la lettre partira (${inscrits})`);
+    abonne = (await page.locator("main").innerText()).match(/[a-z]+\.\d+@exemple\.tn/)?.[0] ?? "";
+    verifie(Boolean(abonne), `un inscrit de la liste servira de témoin (${abonne})`);
+    await clic(page, carte.getByLabel("Sujet")); await tape(page, "Les nouveautés de la semaine");
+    await clic(page, carte.getByLabel("Votre lettre")); await tape(page, "Bonjour,");
+    await page.keyboard.press("Enter"); await page.keyboard.press("Enter");
+    await tape(page, "Trois nouvelles robes sont arrivées à l'atelier, en petites séries.");
+    await clic(page, carte.getByLabel(/Un bouton/)); await tape(page, "Voir les nouveautés");
+    await clic(page, carte.getByLabel("La page de votre vitrine où il mène")); await tape(page, "https://ailleurs.example/promo");
+    await clic(page, carte.getByRole("button", { name: "Enregistrer le brouillon" }));
+    await page.waitForURL(/erreur=/);
+    verifie((await carte.getByRole("alert").innerText()).includes("page de votre vitrine"), "un bouton vers un autre site : refusé, la raison dite");
+    verifie(await carte.getByLabel("Sujet").inputValue() === "Les nouveautés de la semaine" && (await carte.getByLabel("Votre lettre").inputValue()).includes("Trois nouvelles robes"),
+      "ce qui était écrit est gardé");
+    await clic(page, carte.getByLabel("La page de votre vitrine où il mène")); await page.keyboard.press("ControlOrMeta+a"); await tape(page, "/catalogue");
+    await clic(page, carte.getByRole("button", { name: "Enregistrer le brouillon" }));
+    await page.waitForURL(/ok=Brouillon/);
+    verifie((await carte.getByRole("status").first().innerText()).includes("Brouillon enregistré"), "le brouillon est enregistré");
+    const apercu = await carte.locator("iframe.lt-apercu-cadre").getAttribute("srcdoc");
+    verifie(Boolean(apercu?.includes("Les nouveautés de la semaine") && apercu.includes("Trois nouvelles robes") && apercu.includes("Voir les nouveautés")
+      && apercu.includes("Ne plus recevoir cette lettre") && apercu.includes("/catalogue")),
+      "l'aperçu porte le sujet, le texte, le bouton vers la vitrine et le lien de désinscription");
+    verifie((await carte.locator("iframe.lt-apercu-cadre").getAttribute("sandbox")) === "", "l'aperçu est dans un cadre fermé (rien ne s'y exécute)");
+    verifie(!(await carte.locator(".lt-a-enregistrer").isVisible()) && await carte.locator(".lt-envoyer").isVisible(), "enregistrée : l'envoi est proposé, sans avertissement");
+    // Changée sans être enregistrée : on n'envoie pas l'ancienne version.
+    await clic(page, carte.getByLabel("Sujet")); await tape(page, " !");
+    verifie(await attend(async () => await carte.locator(".lt-a-enregistrer").isVisible() && !(await carte.locator(".lt-envoyer").isVisible())),
+      "la lettre changée : « enregistrez d'abord », l'envoi se cache");
+    await capture(page, "gestion-lettre-ecrire", true);
+  });
+
+  await etape("un essai part à soi ; l'envoi part à tous, chacun avec son lien ; une lettre par jour", async () => {
+    await clic(page, carte.getByRole("button", { name: /m'envoyer un essai/ }));
+    await page.waitForURL(/ok=Brouillon/, { timeout: 20000 });
+    verifie((await carte.getByRole("status").first().innerText()).includes("un essai est parti à gerant@selma.test"), "l'essai part à celle qui écrit");
+    let essai = null;
+    verifie(await attend(async () => { essai = await recu("gerant@selma.test"); return Boolean(essai?.sujet?.startsWith("[Essai] Les nouveautés de la semaine !")); }, 15000),
+      `elle le reçoit : « ${essai?.sujet} »`);
+    await clic(page, carte.getByRole("button", { name: new RegExp(`Envoyer à ${inscrits} inscrits`) }));
+    await clic(page, page.locator("#envoyer-lettre").getByRole("button", { name: /Oui, envoyer à/ }));
+    await page.waitForURL(/ok=C/, { timeout: 20000 });
+    verifie((await carte.getByRole("status").first().innerText()).includes(`s'envoie à ${inscrits} inscrits`), "« C'est parti », le nombre d'inscrits dit");
+    let lettre = null;
+    verifie(await attend(async () => { lettre = await recu(abonne); return lettre?.sujet === "Les nouveautés de la semaine !"; }, 30000),
+      `l'inscrit témoin la reçoit : « ${lettre?.sujet} »`);
+    verifie(lettre?.nom === "Maison Selma" && /Ne plus recevoir cette lettre[^:]*: http\S+\/lettre\?j=[0-9a-f]{64}&a=desinscrire/.test(lettre?.texte ?? ""),
+      "au nom de Maison Selma, avec son lien de désinscription");
+    verifie(await attend(async () => {
+      await page.goto(L, { waitUntil: "networkidle" });
+      return (await page.locator(".lt-parties").innerText().catch(() => "")).includes(`${inscrits} sur ${inscrits} partis`);
+    }, 45000), `la lettre est rangée parmi les parties : ${inscrits} sur ${inscrits} partis`);
+    // Le lien de la lettre désinscrit, et efface l'adresse.
+    const lien = (lettre?.texte ?? "").match(/http\S+\/lettre\?j=[0-9a-f]{64}&a=desinscrire/)?.[0];
+    const visiteur = await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "fr-FR" });
+    const v = await visiteur.newPage();
+    await v.goto(lien, { waitUntil: "networkidle" });
+    await v.getByRole("button", { name: "Me désinscrire" }).tap();
+    verifie(await attend(async () => (await v.locator("main").innerText()).includes("Vous êtes désinscrit")), "le lien reçu désinscrit, d'un geste");
+    await visiteur.close();
+    await page.goto(L, { waitUntil: "networkidle" });
+    verifie(!(await page.locator("main").innerText()).includes(abonne), "son adresse a quitté la liste");
+    // Une deuxième lettre le même jour : le brouillon s'écrit, l'envoi attend demain.
+    await clic(page, carte.getByLabel("Sujet")); await tape(page, "Une deuxième lettre");
+    await clic(page, carte.getByLabel("Votre lettre")); await tape(page, "Bonjour, encore des nouvelles de l'atelier.");
+    await clic(page, carte.getByRole("button", { name: "Enregistrer le brouillon" }));
+    await page.waitForURL(/ok=Brouillon/);
+    verifie((await carte.locator(".lt-envoyer").innerText()).includes("Une lettre par jour au plus"), "une lettre par jour au plus : la suivante attend, et le dit");
+    verifie(await carte.getByRole("button", { name: /Envoyer à \d+ inscrit/ }).count() === 0, "pas de bouton d'envoi d'ici là");
+  });
+  await ctx.close();
+}
+
 await navigateur.close();
 await pause(10);
 process.exit(t.bilan());
