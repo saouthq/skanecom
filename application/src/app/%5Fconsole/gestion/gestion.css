@@ -543,7 +543,7 @@ a[aria-current="page"] .compte-alerte { background: var(--ui-ambre); color: #fff
 /* Le choix du mouvement ne paraît que sous « Autre… ». */
 .var-stock .var-autre { display: none; }
 .var-stock:has(input[name="mode"][value="autre"]:checked) .var-autre { display: block; }
-.var-qte { inline-size: 5.5rem; }
+.var-nombre { inline-size: 5.5rem; }
 .var-note { flex: 1 1 12rem; }
 .var-lecture { display: flex; gap: 1.5rem; }
 .var-lecture dt { font-size: .75rem; color: var(--ui-texte-3); }
@@ -3450,8 +3450,7 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 /* Un écran réservé à un autre rôle : le renvoi le dit, en tête de l'écran d'arrivée. */
 .avis-reserve { margin-block-end: 1rem; }
 
-/* Supprimer une déclinaison : discret, en fin de carte, à droite. */
-.var-supprimer { display: flex; justify-content: flex-end; flex: 1 0 auto; }
+/* Supprimer une déclinaison : discret, en fin de rangée, à droite. */
 .var-supprimer > .btn { color: var(--ui-texte-2); }
 .frn-retirer { margin-block-start: .75rem; }
 
@@ -3538,3 +3537,59 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
   .lt-apercu-cadre { block-size: 28rem; }
   .lt-gestes .btn { flex: 1 1 100%; }
 }
+
+/* ----------------------------------------------------------------------------
+   LE STOCK D'UNE DÉCLINAISON (fiche produit) : où sont ses pièces, puis ses
+   gestes — mouvement, transfert, suppression — sur une même rangée. Ouvert,
+   un geste prend toute la largeur ; les autres restent à leur place.
+   -------------------------------------------------------------------------- */
+.var-corps > .var-prix { flex: 1 1 100%; min-inline-size: 0; }
+.var-fin { display: flex; align-items: center; gap: .625rem; }
+.var-marques { display: contents; }
+.var-stockage { flex: 1 1 100%; min-inline-size: 0; display: grid; gap: .5rem; }
+.var-ou { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .75rem; }
+.var-lieux-lien { font-size: .8125rem; color: var(--ui-texte-2); text-decoration: underline; text-decoration-color: var(--ui-bord-fort); text-underline-offset: 3px; white-space: nowrap; }
+.var-lieux-lien:hover { color: var(--ui-texte); text-decoration-color: currentColor; }
+.var-gestes { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .5rem; min-inline-size: 0; }
+.var-gestes .var-pli { flex: 0 0 auto; justify-content: flex-start; }
+.var-gestes .var-pli[open] { flex: 1 1 100%; }
+.var-gestes .var-supprimer { flex: 0 0 auto; margin-inline-start: auto; }
+/* Les champs d'un geste : chacun son libellé, comme au transfert. */
+.var-stock .champ:not(.var-autre) { display: grid; }
+.var-stock .champ { margin: 0; gap: .25rem; font-size: .75rem; }
+/* « Alerte de stock sous », « Min. par commande » : leur libellé tient sur une ligne. */
+.var-corps > .var-prix .var-seuil { inline-size: 7.5rem; }
+.var-stock .champ > label, .var-transfert .champ > span { color: var(--ui-texte-2); font-weight: 500; }
+.var-stock .segments { min-inline-size: 0; }
+.var-stock .var-lieu, .var-transfert .champ:has(select) { flex: 0 1 11rem; min-inline-size: 0; }
+.var-stock .var-lieu select, .var-transfert select { inline-size: 100%; }
+.var-stock .var-autre { flex: 0 1 15rem; min-inline-size: 0; }
+.var-stock .var-autre select { inline-size: 100%; }
+@media (max-width: 699px) {
+  /* Le nom, le stock à sa droite ; la référence et les états dessous. */
+  .var-tete { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: .125rem .75rem; }
+  .var-tete .var-qte { grid-area: 1 / 2; }
+  .var-marques { grid-area: 2 / 1 / 3 / 3; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; }
+  /* Les prix deux par deux, le code-barres sur sa ligne, « Enregistrer » au bout de la sienne. */
+  .var-corps > .var-prix { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: .625rem; }
+  .var-corps > .var-prix .champ { inline-size: auto; }
+  .var-corps > .var-prix .var-code, .var-corps > .var-prix .var-fin { grid-column: 1 / -1; }
+  .var-corps > .var-prix .var-code { margin-block-start: 0; }
+  .var-fin { justify-content: space-between; }
+  .var-stockage { padding-block-start: .75rem; border-block-start: 1px solid var(--ui-bord-leger); gap: .625rem; }
+  /* Deux gestes : ils se partagent la rangée, à portée de pouce. */
+  .var-gestes .var-pli > summary { min-block-size: 2.5rem; white-space: nowrap; }
+  .var-gestes:has(.var-pli + .var-pli) .var-pli:not([open]) { flex: 1 1 auto; }
+  .var-gestes:has(.var-pli + .var-pli) .var-pli > summary { flex: 1 1 auto; justify-content: center; }
+  /* Supprimer : rare, il s'efface — un texte à droite, sans cadre. */
+  .var-gestes .var-supprimer > .btn { min-block-size: 2.25rem; padding-inline: .375rem; border-color: transparent; background: none; box-shadow: none; }
+  /* Les quatre mouvements tiennent dans la carte, à parts égales. */
+  .var-stock .segments { display: flex; flex: 1 1 100%; }
+  .var-stock .segments label { flex: 1 1 auto; justify-content: center; padding-inline: .25rem; min-block-size: 2.25rem; font-size: .8125rem; }
+  .var-stock .var-lieu, .var-transfert .champ:has(select) { flex: 1 1 7rem; }
+  .var-stock .var-autre { flex: 1 1 100%; }
+  .var-stock .var-nombre, .var-transfert .var-nombre { flex: 0 0 5.5rem; }
+  .var-stock .var-note, .var-transfert .var-note { flex: 1 1 100%; }
+  .var-stock > .btn, .var-transfert > .btn { flex: 1 1 100%; min-block-size: 2.75rem; justify-content: center; }
+}
+.lx-role-aide { margin: 0; font-size: .8125rem; color: var(--ui-texte-2); }

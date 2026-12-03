@@ -282,6 +282,9 @@
   /* (de même le bandeau « Enregistrer les N déclinaisons » d'une fiche : son bouton ne passe pas sous les onglets) */
   .app-avec-onglets:has(.ec-form[data-actif], .ss-form, .var-tout[data-visible]) .app-onglets { display: none; }
   .ec-bas { padding-block-end: env(safe-area-inset-bottom); }
+  /* Le rappel « Modifié, pas encore enregistré » d'une fiche flotte au-dessus de la barre d'onglets
+     (il restait caché derrière elle, seul son bord dépassait). */
+  .app-avec-onglets .fo-rappel { inset-block-end: calc(4.25rem + env(safe-area-inset-bottom) + .625rem); border-radius: 14px; text-align: center; text-wrap: balance; }
 }
 
 @media print {

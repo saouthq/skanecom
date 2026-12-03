@@ -661,6 +661,14 @@ if (section("2")) {
     const repartition = async () => (await page.locator(".var").first().locator(".var-lieux").innerText()).replace(/\s+/g, " ");
     // (3 à vendre : la quatrième pièce de l'étagère est promise à une commande en cours)
     verifie(/Magasin 3 Dépôt 0/.test(await repartition()), `la fiche dit où sont les pièces à vendre (${await repartition()})`);
+    verifie((await premiere.getByRole("link", { name: "Gérer les lieux" }).getAttribute("href"))?.endsWith("/stock/lieux"),
+      "à côté des lieux, « Gérer les lieux » mène à l'écran où on les règle");
+    // Choisir le type d'un mouvement n'est pas encore une saisie : pas de rappel « pas encore enregistré ».
+    await clic(page, premiere.locator("summary", { hasText: "Mouvement de stock" }));
+    await clic(page, premiere.locator(".var-stock .segments label", { hasText: "Inventaire" }));
+    verifie(await premiere.locator(".var-stock").getByLabel("Lieu").isVisible() && await page.locator(".fo-rappel").count() === 0,
+      "le mouvement nomme ses champs (Lieu, Quantité) ; choisir « Inventaire » ne dit pas « modifié »");
+    await clic(page, premiere.locator("summary", { hasText: "Mouvement de stock" }));
     await clic(page, premiere.locator("summary", { hasText: "Transférer" }));
     await clic(page, premiere.locator(".var-transfert input[name=quantite]"));
     await tape(page, "2");

@@ -86,6 +86,10 @@ export default async function Lieux({
                           </label>
                           <label className="lx-case"><input type="checkbox" name="sert" defaultChecked={l.sert_les_commandes} disabled={l.sert_les_commandes} /> Les commandes partent d&apos;abord d&apos;ici</label>
                           <label className="lx-case"><input type="checkbox" name="recoit" defaultChecked={l.recoit_les_arrivages} disabled={l.recoit_les_arrivages} /> Les arrivages entrent ici</label>
+                          {/* Une case grisée ne se décoche pas ici : le rôle se donne à un autre lieu. */}
+                          {l.sert_les_commandes || l.recoit_les_arrivages ? (
+                            <p className="aide lx-role-aide">Une case grisée : ce lieu tient ce rôle. Pour le changer, cochez-la sur un autre lieu.</p>
+                          ) : null}
                           <div className="lx-gestes">
                             <button type="submit" className="btn btn-primaire btn-petit">Enregistrer</button>
                           </div>

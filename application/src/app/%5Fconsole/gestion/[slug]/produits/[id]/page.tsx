@@ -650,13 +650,16 @@ export default async function FicheProduitBackoffice({
                     <li key={v.id} id={`var-${v.id}`} className="var" data-inactive={v.actif ? undefined : ""}>
                       <div className="var-tete">
                         <span className="var-nom">{v.libelle ?? "Déclinaison unique"}</span>
-                        <span className="var-sku">{v.sku}</span>
-                        {v.stock <= v.seuil || !f.publie ? <span className={etat.classe}>{etat.texte}</span> : null}
-                        {v.minimum > 1 ? <span className="ui-etat" title="Quantité minimale d'une commande">Par {v.minimum} au moins</span> : null}
-                        {operationDe.has(v.id) ? (
-                          <span className="ui-etat ui-etat-violet" title={`Prix barrés : « ${operationDe.get(v.id)!.nom} »`}>−{operationDe.get(v.id)!.pourcentage}&nbsp;%</span>
-                        ) : null}
-                        {!v.actif ? <span className="ui-etat">Hors vente</span> : null}
+                        {/* Au téléphone, la référence et les états passent sous le nom : le stock reste à sa droite. */}
+                        <span className="var-marques">
+                          <span className="var-sku">{v.sku}</span>
+                          {v.stock <= v.seuil || !f.publie ? <span className={etat.classe}>{etat.texte}</span> : null}
+                          {v.minimum > 1 ? <span className="ui-etat" title="Quantité minimale d'une commande">Par {v.minimum} au moins</span> : null}
+                          {operationDe.has(v.id) ? (
+                            <span className="ui-etat ui-etat-violet" title={`Prix barrés : « ${operationDe.get(v.id)!.nom} »`}>−{operationDe.get(v.id)!.pourcentage}&nbsp;%</span>
+                          ) : null}
+                          {!v.actif ? <span className="ui-etat">Hors vente</span> : null}
+                        </span>
                         {/* Le chiffre qu'on vient chercher ici : combien il en reste. */}
                         <span className="var-qte tabular-nums" data-etat={v.stock <= 0 ? "vide" : v.stock <= v.seuil ? "bas" : undefined}>
                           <b>{v.stock}</b> en stock
@@ -707,10 +710,12 @@ export default async function FicheProduitBackoffice({
                               </div>
                             ) : null}
                             <ChampCodeBarres id={`code-${v.id}`} defaut={codeDe.get(v.id) ?? ""} />
-                            <label className="opt var-actif">
-                              <input type="checkbox" name="actif" value="1" defaultChecked={v.actif} /> En vente
-                            </label>
-                            <button type="submit" className="btn btn-second btn-petit">Enregistrer</button>
+                            <div className="var-fin">
+                              <label className="opt var-actif">
+                                <input type="checkbox" name="actif" value="1" defaultChecked={v.actif} /> En vente
+                              </label>
+                              <button type="submit" className="btn btn-second btn-petit">Enregistrer</button>
+                            </div>
                           </form>
                         ) : (
                           <dl className="var-lecture">
@@ -720,11 +725,22 @@ export default async function FicheProduitBackoffice({
                             {avecPrixPro && v.prix_pro ? <div><dt>Prix pro</dt><dd><Prix millimes={v.prix_pro} /></dd></div> : null}
                           </dl>
                         )}
+                        {lieux.length > 1 || stocke || (modifie && f.variantes.length > 1) ? (
+                        <div className="var-stockage">
                         {lieux.length > 1 ? (
-                          <ul className="var-lieux" role="list" aria-label="Où sont ses pièces">
-                            {lieux.map((l) => <li key={l.id}>{l.nom} <b className="tabular-nums">{parLieu[v.id]?.[l.id] ?? 0}</b></li>)}
-                          </ul>
+                          <div className="var-ou">
+                            <ul className="var-lieux" role="list" aria-label="Où sont ses pièces">
+                              {lieux.map((l) => (
+                                <li key={l.id} title={l.recoit_les_arrivages ? "Les arrivages entrent ici" : l.sert_les_commandes ? "Les commandes partent d'abord d'ici" : undefined}>
+                                  {l.nom} <b className="tabular-nums">{parLieu[v.id]?.[l.id] ?? 0}</b>
+                                </li>
+                              ))}
+                            </ul>
+                            {/* D'où viennent ces lieux, et où on les change : l'écran des lieux. */}
+                            <a className="var-lieux-lien" href={`/gestion/${slug}/stock/lieux`}>{modifie ? "Gérer les lieux" : "Voir les lieux"}</a>
+                          </div>
                         ) : null}
+                        <div className="var-gestes">
                         {stocke ? (<>
                           {/* Le mouvement de stock, plié : on l'ouvre pour une réception, un
                               inventaire, une casse. Resté ouvert après une erreur. */}
@@ -732,7 +748,7 @@ export default async function FicheProduitBackoffice({
                             <summary className="btn btn-second btn-petit var-pli-bouton">
                               <Icone nom="colis" taille={14} /> Mouvement de stock
                             </summary>
-                          <form action={action} method="post" className="var-stock">
+                          <form action={action} method="post" className="var-stock" data-geste="">
                             <input type="hidden" name="action" value="stock" />
                             <input type="hidden" name="variante_id" value={v.id} />
                             <fieldset className="segments">
@@ -752,22 +768,22 @@ export default async function FicheProduitBackoffice({
                             </div>
                             {lieux.length > 0 ? (
                               <div className="champ var-lieu">
-                                <label htmlFor={`lieu-${v.id}`} className="sr-only">Dans quel lieu</label>
+                                <label htmlFor={`lieu-${v.id}`}>Lieu</label>
                                 <select id={`lieu-${v.id}`} name="lieu" defaultValue={lieuArrivages} title="Le lieu où se fait le mouvement">
                                   {lieux.map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}
                                 </select>
                               </div>
                             ) : null}
-                            <div className="champ var-qte">
-                              <label htmlFor={`qte-${v.id}`} className="sr-only">Quantité</label>
+                            <div className="champ var-nombre">
+                              <label htmlFor={`qte-${v.id}`}>Quantité</label>
                               {/* Ouvert pour elle (« Réceptionner un arrivage » du réassort, ou après une
                                   erreur) : le focus y est, on tape le nombre reçu. */}
-                              <input id={`qte-${v.id}`} name="quantite" type="number" min={0} max={100000} required placeholder="Qté"
+                              <input id={`qte-${v.id}`} name="quantite" type="number" inputMode="numeric" min={0} max={100000} required placeholder="0"
                                      autoFocus={messages.stock === v.id} />
                             </div>
                             <div className="champ var-note">
-                              <label htmlFor={`note-${v.id}`} className="sr-only">Commentaire</label>
-                              <input id={`note-${v.id}`} name="commentaire" maxLength={300} placeholder="Commentaire (fournisseur, bon…)" />
+                              <label htmlFor={`note-${v.id}`}>Commentaire <span className="facultatif">(facultatif)</span></label>
+                              <input id={`note-${v.id}`} name="commentaire" maxLength={300} placeholder="Fournisseur, bon de livraison…" />
                             </div>
                             <button type="submit" className="btn btn-primaire btn-petit">Valider</button>
                           </form>
@@ -778,7 +794,7 @@ export default async function FicheProduitBackoffice({
                               <summary className="btn btn-second btn-petit var-pli-bouton">
                                 <Icone nom="echange" taille={14} /> Transférer
                               </summary>
-                              <form action={action} method="post" className="var-transfert">
+                              <form action={action} method="post" className="var-transfert" data-geste="">
                                 <input type="hidden" name="action" value="transferer" />
                                 <input type="hidden" name="variante_id" value={v.id} />
                                 <label className="champ">
@@ -793,9 +809,9 @@ export default async function FicheProduitBackoffice({
                                     {lieux.map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}
                                   </select>
                                 </label>
-                                <label className="champ var-qte">
+                                <label className="champ var-nombre">
                                   <span>Pièces</span>
-                                  <input name="quantite" type="number" min={1} max={100000} required placeholder="Qté" autoFocus={messages.transfert === v.id} />
+                                  <input name="quantite" type="number" inputMode="numeric" min={1} max={100000} required placeholder="0" autoFocus={messages.transfert === v.id} />
                                 </label>
                                 <label className="champ var-note">
                                   <span>Note <span className="facultatif">(facultatif)</span></span>
@@ -823,6 +839,9 @@ export default async function FicheProduitBackoffice({
                               bouton="Oui, supprimer la déclinaison"
                             />
                           </span>
+                        ) : null}
+                        </div>
+                        </div>
                         ) : null}
                       </div>
                     </li>

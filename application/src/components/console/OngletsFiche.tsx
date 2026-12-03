@@ -73,7 +73,11 @@ export function OngletsFiche({ produit, onglets, cote }: { produit: string; ongl
     const el = panneaux.current;
     if (!el) return;
     const marque = (e: Event) => {
-      const p = (e.target as HTMLElement).closest<HTMLElement>("[data-onglet]");
+      // Dans un geste (mouvement de stock, transfert), choisir son type ou son lieu n'est pas encore
+      // une saisie : rien n'est « à enregistrer » tant qu'aucun nombre ni commentaire n'est tapé.
+      const c = e.target as HTMLElement;
+      if (c.closest("form[data-geste]") && (c instanceof HTMLSelectElement || (c instanceof HTMLInputElement && c.type === "radio"))) return;
+      const p = c.closest<HTMLElement>("[data-onglet]");
       if (p?.dataset.onglet) setModifies((m) => (m.has(p.dataset.onglet!) ? m : new Set(m).add(p.dataset.onglet!)));
     };
     const envoye = (e: Event) => {
