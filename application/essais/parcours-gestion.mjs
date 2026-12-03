@@ -4200,7 +4200,7 @@ if (section("10")) {
     await clic(page, carte.getByLabel("La page de votre vitrine où il mène")); await page.keyboard.press("ControlOrMeta+a"); await tape(page, "/catalogue");
     await clic(page, carte.getByRole("button", { name: "Enregistrer le brouillon" }));
     await page.waitForURL(/ok=Brouillon/);
-    verifie((await carte.getByRole("status").first().innerText()).includes("Brouillon enregistré"), "le brouillon est enregistré");
+    verifie(await attend(async () => (await carte.locator(".message-succes").innerText()).includes("Brouillon enregistré")), "le brouillon est enregistré");
     const apercu = await carte.locator("iframe.lt-apercu-cadre").getAttribute("srcdoc");
     verifie(Boolean(apercu?.includes("Les nouveautés de la semaine") && apercu.includes("Trois nouvelles robes") && apercu.includes("Voir les nouveautés")
       && apercu.includes("Ne plus recevoir cette lettre") && apercu.includes("/catalogue")),
@@ -4217,14 +4217,14 @@ if (section("10")) {
   await etape("un essai part à soi ; l'envoi part à tous, chacun avec son lien ; une lettre par jour", async () => {
     await clic(page, carte.getByRole("button", { name: /m'envoyer un essai/ }));
     await page.waitForURL(/ok=Brouillon/, { timeout: 20000 });
-    verifie((await carte.getByRole("status").first().innerText()).includes("un essai est parti à gerant@selma.test"), "l'essai part à celle qui écrit");
+    verifie(await attend(async () => (await carte.locator(".message-succes").innerText()).includes("un essai est parti à gerant@selma.test"), 15000), "l'essai part à celle qui écrit");
     let essai = null;
     verifie(await attend(async () => { essai = await recu("gerant@selma.test"); return Boolean(essai?.sujet?.startsWith("[Essai] Les nouveautés de la semaine !")); }, 15000),
       `elle le reçoit : « ${essai?.sujet} »`);
     await clic(page, carte.getByRole("button", { name: new RegExp(`Envoyer à ${inscrits} inscrits`) }));
     await clic(page, page.locator("#envoyer-lettre").getByRole("button", { name: /Oui, envoyer à/ }));
     await page.waitForURL(/ok=C/, { timeout: 20000 });
-    verifie((await carte.getByRole("status").first().innerText()).includes(`s'envoie à ${inscrits} inscrits`), "« C'est parti », le nombre d'inscrits dit");
+    verifie(await attend(async () => (await carte.locator(".message-succes").innerText()).includes(`s'envoie à ${inscrits} inscrits`), 15000), "« C'est parti », le nombre d'inscrits dit");
     let lettre = null;
     verifie(await attend(async () => { lettre = await recu(abonne); return lettre?.sujet === "Les nouveautés de la semaine !"; }, 30000),
       `l'inscrit témoin la reçoit : « ${lettre?.sujet} »`);

@@ -328,7 +328,7 @@ export default async function PageLettre({
                   : "Les plus récents d'abord, avec la page où ils se sont inscrits."}
                 {pages > 1 ? " Toutes les adresses sont dans l'export." : ""}
                 {/* Collées en « À », chaque inscrit verrait l'adresse de tous les autres. */}
-                {l.abonnes.length > 1 && !peutEcrire ? " Pour leur écrire ailleurs, collez les adresses en « Cci » : chacun ne voit que la sienne." : ""}
+                {l.abonnes.length > 1 ? " Pour leur écrire depuis votre messagerie, collez les adresses en « Cci » : chacun ne voit que la sienne." : ""}
               </p>
             </div>
             {l.abonnes.length ? (
