@@ -399,6 +399,8 @@
 .tk-carte-tete, .tk-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .5rem; }
 .tk-numero { font-size: .8125rem; font-weight: 600; color: var(--ui-texte-2); }
 .tk-boutique { font-weight: 600; }
+a.tk-boutique { color: var(--ui-texte); text-decoration: none; }
+a.tk-boutique:hover { text-decoration: underline; }
 .tk-sujet { font-weight: 600; font-size: 1rem; overflow-wrap: anywhere; }
 .tk-carte[data-non-lu] .tk-sujet::after {
   content: ""; display: inline-block; inline-size: .5rem; block-size: .5rem; margin-inline-start: .5rem;
@@ -417,7 +419,7 @@
 /* Le formulaire d'un nouveau ticket. */
 .tk-formulaire { max-inline-size: 46rem; }
 .tk-categories { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
-.tk-categories > legend, .tk-apres > legend { padding: 0; font-size: .875rem; font-weight: 500; margin-block-end: .375rem; }
+.tk-categories > legend { padding: 0; font-size: .875rem; font-weight: 500; margin-block-end: .375rem; }
 .tk-choix { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr)); }
 .tk-bloquant:has(input:checked) { border-color: var(--ui-rouge); box-shadow: 0 0 0 1px var(--ui-rouge); background: var(--ui-rouge-fond); }
 
@@ -430,7 +432,6 @@
 }
 .tk-suite svg { flex: none; margin-block-start: .125rem; }
 .tk-suite[data-etat="attente"] { color: var(--ui-violet); background: var(--ui-violet-fond); box-shadow: inset 0 0 0 1px var(--ui-violet-bord); }
-.tk-suite[data-etat="resolu"] { color: var(--ui-vert); background: var(--ui-vert-fond); box-shadow: inset 0 0 0 1px var(--ui-vert-bord); }
 .tk-fil { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
 .tk-msg {
   justify-self: start; max-inline-size: min(100%, 38rem); display: grid; gap: .375rem; padding: .75rem .9375rem;
@@ -449,15 +450,64 @@
 .tk-evt::before, .tk-evt::after { content: ""; flex: 1; block-size: 1px; background: var(--ui-bord); }
 .tk-evt[data-evenement="resolu"] { color: var(--ui-vert); }
 .tk-repondre { display: grid; gap: .875rem; padding: 1rem 1.125rem; }
-.tk-repondre .champ { margin: 0; }
-.tk-repondre textarea, .tk-formulaire textarea, .tk-ouvrir textarea { resize: vertical; min-block-size: 6rem; }
+.tk-repondre .champ, .tk-note-form .champ { margin: 0; }
+.tk-repondre textarea, .tk-formulaire textarea, .tk-ouvrir textarea, .tk-note-form textarea { resize: vertical; min-block-size: 6rem; }
 .tk-repondre-pied { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .625rem; }
-.tk-joindre { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .375rem .5rem; font-size: .875rem; color: var(--ui-texte-2); min-inline-size: 0; }
-.tk-joindre input[type="file"] { max-inline-size: 100%; font-size: .8125rem; }
+.tk-repondre-pied > .btn { margin-inline-start: auto; }
+
+/* Joindre une capture : un bouton, le nom du fichier choisi, de quoi le retirer. */
+.tk-joindre { position: relative; display: inline-flex; flex-wrap: wrap; align-items: center; gap: .375rem .5rem; min-inline-size: 0; max-inline-size: 100%; }
+/* Le champ du navigateur, caché mais bien là (il part avec le formulaire, le clavier l'atteint) : un point, dans son bouton —
+   jamais à sa largeur de champ, qui élargirait la page au téléphone. */
+.console .tk-joindre > input.tk-joindre-champ {
+  position: absolute; inset-block-start: 0; inset-inline-start: 0; inline-size: 1px !important; min-inline-size: 0; block-size: 1px !important;
+  padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); opacity: 0;
+}
+.tk-joindre:has(.tk-joindre-champ:focus-visible) > label { box-shadow: var(--ui-anneau); }
+.tk-joindre > label { cursor: pointer; }
+.tk-joindre-nom {
+  display: inline-flex; align-items: center; gap: .125rem; min-inline-size: 0; max-inline-size: 100%; padding-inline-start: .5rem;
+  font-size: .8125rem; color: var(--ui-texte-2); background: var(--ui-doux); border-radius: var(--ui-r-s);
+}
+.tk-joindre-nom > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-inline-size: 14rem; }
+.tk-joindre-nom .btn-icone { inline-size: 1.75rem; block-size: 1.75rem; }
+
+/* Côté console : ce qu'on écrit (réponse ou note interne), et ce qui suit. */
+.tk-mode { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; padding: .25rem; border-radius: var(--ui-r); background: var(--ui-doux); }
+.tk-mode > label {
+  display: flex; align-items: center; justify-content: center; gap: .4375rem; min-block-size: var(--ui-h-s); padding: 0 .5rem;
+  border-radius: var(--ui-r-s); font-size: .875rem; font-weight: 500; color: var(--ui-texte-2); cursor: pointer; text-align: center;
+}
+.tk-mode > label > input { position: absolute; opacity: 0; inline-size: 1px; block-size: 1px; }
+.tk-mode > label:has(input:checked) { background: var(--ui-panneau); color: var(--ui-texte); box-shadow: var(--ui-ombre-xs), inset 0 0 0 1px var(--ui-bord); }
+.tk-mode > label:has(input:focus-visible) { box-shadow: var(--ui-anneau); }
+.tk-repondre .tk-si-note { display: none; }
+.tk-repondre:has(.tk-mode input[value="1"]:checked) .tk-si-note { display: revert; }
+.tk-repondre:has(.tk-mode input[value="1"]:checked) .tk-si-reponse { display: none; }
+.tk-repondre:has(.tk-mode input[value="1"]:checked) { background: var(--ui-ambre-fond); box-shadow: inset 0 0 0 1px var(--ui-ambre-bord); }
+.tk-repondre:has(.tk-mode input[value="1"]:checked) .tk-mode { background: color-mix(in srgb, var(--ui-ambre) 10%, transparent); }
 .tk-apres { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
-.tk-apres-choix { display: flex; flex-wrap: wrap; gap: .125rem 1.25rem; }
-.tk-repondre:has(.tk-interne input:checked) { background: var(--ui-ambre-fond); box-shadow: inset 0 0 0 1px var(--ui-ambre-bord); }
-.tk-repondre:has(.tk-interne input:checked) .tk-apres { opacity: .45; pointer-events: none; }
+.tk-apres > legend { padding: 0; font-size: .875rem; font-weight: 500; margin-block-end: .375rem; }
+.tk-apres-choix { display: flex; flex-wrap: wrap; gap: .5rem; }
+.tk-puce {
+  display: flex; align-items: center; gap: .5rem; min-block-size: var(--ui-h); padding: 0 .75rem; border-radius: var(--ui-r);
+  font-size: .875rem; cursor: pointer; background: var(--ui-panneau); box-shadow: inset 0 0 0 1px var(--ui-bord);
+}
+.tk-puce:hover { box-shadow: inset 0 0 0 1px var(--ui-bord-fort); }
+.tk-puce:has(input:checked) { box-shadow: inset 0 0 0 1.5px var(--ui-texte); font-weight: 500; }
+.tk-puce:has(input:focus-visible) { box-shadow: var(--ui-anneau); }
+
+/* Un ticket résolu : un état clos, pas un formulaire. On le rouvre d'un geste (et, côté console, on peut y noter). */
+.tk-clos { display: grid; gap: .875rem; padding: 1rem 1.125rem; background: var(--ui-vert-fond); box-shadow: inset 0 0 0 1px var(--ui-vert-bord); }
+.tk-clos-etat { margin: 0; display: flex; align-items: flex-start; gap: .5625rem; color: #14532D; }
+.tk-clos-etat svg { flex: none; margin-block-start: .125rem; color: var(--ui-vert); }
+.tk-clos-gestes { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .5rem; }
+.tk-plus > summary { list-style: none; cursor: pointer; inline-size: fit-content; }
+.tk-plus > summary::-webkit-details-marker { display: none; }
+.tk-plus[open] { flex: 1 1 100%; }
+.tk-plus[open] > summary { display: none; }
+.tk-note-form { display: grid; gap: .75rem; padding: .875rem 1rem; border-radius: var(--ui-r); background: var(--ui-panneau); box-shadow: inset 0 0 0 1px var(--ui-bord); }
+.tk-note-form > .btn { justify-self: end; }
 .tk-clore { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .625rem; font-size: .875rem; }
 .tk-gestes { display: flex; flex-wrap: wrap; gap: .5rem; }
 
@@ -466,7 +516,7 @@
 @media (min-width: 1100px) { .tk-cadre { grid-template-columns: minmax(0, 46rem) minmax(15rem, 20rem); } }
 .tk-fiche { padding: 1rem 1.125rem; display: grid; gap: .875rem; font-size: .875rem; }
 .tk-fiche dl { margin: 0; display: grid; gap: .5rem; }
-.tk-fiche dl > div { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: .5rem; }
+.tk-fiche dl > div { display: grid; grid-template-columns: 7.25rem minmax(0, 1fr); gap: .5rem; }
 .tk-fiche dt { color: var(--ui-texte-2); }
 .tk-fiche dd { margin: 0; min-inline-size: 0; }
 .tk-coupe { overflow-wrap: anywhere; }
@@ -483,7 +533,12 @@
   .tk-choix .choix-carte .aide { display: none; }
   .tk-msg { max-inline-size: 94%; }
   .tk-clore { justify-content: space-between; }
-  .tk-repondre-pied .btn { flex: 1 1 100%; }
+  .tk-repondre-pied > .btn { flex: 1 1 100%; }
+  .tk-apres-choix { display: grid; grid-template-columns: 1fr; }
+  .tk-mode-long { display: none; }
+  .tk-fiche dl > div { grid-template-columns: 9.5rem minmax(0, 1fr); }
+  .tk-clos-gestes > form, .tk-clos-gestes > form > .btn, .tk-plus:not([open]), .tk-plus > summary { inline-size: 100%; }
+  .tk-note-form > .btn { justify-self: stretch; }
 }
 /* Au téléphone, le bouton du menu porte un point quand une rubrique hors de la barre du bas attend. */
 .app-haut summary.btn-icone[data-signal] { position: relative; }

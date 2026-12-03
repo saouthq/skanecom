@@ -4123,7 +4123,10 @@ if (section("10")) {
     verifie((await page.locator(".tk-liste").innerText()).includes(`n° ${numero}`), "il est rangé parmi les résolus");
     await clic(page, page.locator(".tk-carte", { hasText: `n° ${numero}` }));
     await page.waitForURL(new RegExp(`assistance/${numero}`));
-    await clic(page, page.getByLabel(/Répondez pour rouvrir/)); await tape(page, "Ça recommence avec l'export des clients.");
+    // Résolu : plus de formulaire à l'écran, un état clos ; on le rouvre en disant ce qui se passe.
+    verifie(await page.locator(".tk-clos").isVisible() && !(await page.locator("#tk-texte").isVisible()), "résolu : un état clos, pas de formulaire de réponse");
+    await clic(page, page.getByText("Ça recommence ? Rouvrir le ticket"));
+    await clic(page, page.getByLabel("Ce qui se passe de nouveau")); await tape(page, "Ça recommence avec l'export des clients.");
     await clic(page, page.getByRole("button", { name: "Rouvrir et envoyer" }));
     await page.waitForURL(/ok=Ticket\+rouvert|ok=Ticket%20rouvert/);
     verifie(await attend(async () => (await page.locator(".tk-meta").innerText()).includes("Envoyé") && (await page.locator(".tk-fil").innerText()).includes("a rouvert le ticket")),

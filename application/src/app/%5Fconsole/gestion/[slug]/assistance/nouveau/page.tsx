@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
+import { ChampCapture } from "@/components/console/ChampCapture";
 import { exigeMembre } from "@/lib/console/session";
 import { CATEGORIES } from "@/lib/assistance";
 import { PEUT_MODIFIER } from "@/lib/gestion/catalogue";
@@ -69,7 +70,7 @@ export default async function NouveauTicket({
           </div>
           <div className="champ">
             <label htmlFor="tk-capture">Une capture d&apos;écran <span className="facultatif">(facultatif)</span></label>
-            <input id="tk-capture" name="capture" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="tk-capture-aide" />
+            <ChampCapture id="tk-capture" libelle="Choisir une image" />
             <span className="aide" id="tk-capture-aide">Une image de l&apos;écran où ça se passe (10 Mo au plus). Seuls votre équipe et SkanEcom la voient.</span>
           </div>
           <label className="choix-carte tk-bloquant">

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { FilTicket } from "@/components/console/FilTicket";
+import { ChampCapture } from "@/components/console/ChampCapture";
 import { clientService } from "@/lib/console/service";
 import { exigeAdmin } from "@/lib/console/session";
 import { adresseGestion } from "@/lib/console/portes";
@@ -57,21 +58,20 @@ export default async function TicketConsole({
         titre={t.sujet}
         description={
           <span className="tk-meta">
+            <Link className="tk-boutique" href={`/boutiques/${boutique.slug}`}>{boutique.nom}</Link>
             <span className="tk-numero tabular-nums">Ticket n° {t.numero}</span>
             <span className={`ui-etat ui-etat-point ${etat.classe}`}>{etat.libelle}</span>
             {t.bloquant && !resolu ? <span className="ui-etat ui-etat-rouge">Bloquant</span> : null}
             <span className="ui-etat">{LIBELLE_CATEGORIE[t.categorie]}</span>
           </span>
         }
-        actions={
+        actions={resolu ? undefined : (
           <form action="/assistance/etat" method="post" className="tk-gestes">
             <input type="hidden" name="numero" value={t.numero} />
             {t.etat === "ouvert" ? <button type="submit" name="geste" value="pris" className="btn btn-second"><Icone nom="personne" taille={15} /> Je m&apos;en occupe</button> : null}
-            {resolu
-              ? <button type="submit" name="geste" value="rouvert" className="btn btn-second"><Icone nom="defaire" taille={15} /> Rouvrir</button>
-              : <button type="submit" name="geste" value="resolu" className="btn btn-second"><Icone nom="coche" taille={15} /> Marquer résolu</button>}
+            <button type="submit" name="geste" value="resolu" className="btn btn-second"><Icone nom="coche" taille={15} /> Marquer résolu</button>
           </form>
-        }
+        )}
       />
       <div className="tk-cadre">
         <div className="tk-page">
@@ -80,38 +80,75 @@ export default async function TicketConsole({
 
           <FilTicket messages={messages} pour="skanecom" maintenant={maintenant} />
 
-          <form action="/assistance/repondre" method="post" encType="multipart/form-data" className="carte tk-repondre" id="repondre">
-            <input type="hidden" name="numero" value={t.numero} />
-            <input type="hidden" name="boutique" value={boutique.slug} />
-            <div className="champ">
-              <label htmlFor="tk-texte">Votre réponse à {boutique.nom}</label>
-              <textarea id="tk-texte" name="texte" rows={5} maxLength={4000} required defaultValue={v.texte ?? ""} />
-            </div>
-            <fieldset className="champ tk-apres">
-              <legend>Après l&apos;envoi</legend>
-              <div className="tk-apres-choix">
-                <label className="opt"><input type="radio" name="etat" value="attente" defaultChecked /> À la boutique de répondre</label>
-                <label className="opt"><input type="radio" name="etat" value="en_cours" /> Je continue à m&apos;en occuper</label>
-                <label className="opt"><input type="radio" name="etat" value="resolu" /> C&apos;est résolu</label>
+          {resolu ? (
+            /* Résolu : plus rien à écrire à la boutique. On rouvre pour lui répondre ; une note interne reste possible. */
+            <section className="carte tk-clos" aria-label="Ticket résolu" id="repondre">
+              <p className="tk-clos-etat">
+                <Icone nom="succes" taille={18} />
+                <span><strong>Ticket résolu.</strong> {boutique.nom} peut le rouvrir en y répondant ; pour lui écrire, rouvrez-le.</span>
+              </p>
+              <div className="tk-clos-gestes">
+                <form action="/assistance/etat" method="post">
+                  <input type="hidden" name="numero" value={t.numero} />
+                  <button type="submit" name="geste" value="rouvert" className="btn btn-second"><Icone nom="defaire" taille={15} /> Rouvrir le ticket</button>
+                </form>
+                <details className="tk-plus" open={Boolean(v.texte) || undefined}>
+                  <summary className="btn btn-second"><Icone nom="cle" taille={14} /> Ajouter une note interne</summary>
+                  <form action="/assistance/repondre" method="post" className="tk-note-form">
+                    <input type="hidden" name="numero" value={t.numero} />
+                    <input type="hidden" name="boutique" value={boutique.slug} />
+                    <input type="hidden" name="interne" value="1" />
+                    <div className="champ">
+                      <label htmlFor="tk-texte">Votre note pour l&apos;équipe SkanEcom</label>
+                      <textarea id="tk-texte" name="texte" rows={3} maxLength={4000} required defaultValue={v.texte ?? ""} aria-describedby="tk-note-aide" />
+                      <span className="aide" id="tk-note-aide">La boutique ne la voit pas et n&apos;est pas prévenue ; le ticket reste résolu.</span>
+                    </div>
+                    <button type="submit" className="btn btn-primaire">Enregistrer la note</button>
+                  </form>
+                </details>
               </div>
-            </fieldset>
-            <label className="choix-carte tk-interne">
-              <input type="checkbox" name="interne" value="1" />
-              <span><b>Note interne</b><span className="aide">Pour l&apos;équipe SkanEcom : la boutique ne la voit pas, n&apos;est pas prévenue, et l&apos;état ne change pas.</span></span>
-            </label>
-            <div className="tk-repondre-pied">
-              <label className="tk-joindre">
-                <Icone nom="photo" taille={15} /> <span>Joindre une capture</span>
-                <input name="capture" type="file" accept="image/jpeg,image/png,image/webp" />
-              </label>
-              <button type="submit" className="btn btn-primaire">Envoyer</button>
-            </div>
-          </form>
+            </section>
+          ) : (
+            <form action="/assistance/repondre" method="post" encType="multipart/form-data" className="carte tk-repondre" id="repondre">
+              <input type="hidden" name="numero" value={t.numero} />
+              <input type="hidden" name="boutique" value={boutique.slug} />
+              {/* Ce qu'on écrit : une réponse que la boutique lit, ou une note qui reste chez SkanEcom. */}
+              <div className="tk-mode" role="radiogroup" aria-label="Ce que vous écrivez">
+                <label><input type="radio" name="interne" value="" defaultChecked /><Icone nom="message" taille={15} /> <span>Réponse<span className="tk-mode-long"> à la boutique</span></span></label>
+                <label><input type="radio" name="interne" value="1" /><Icone nom="cle" taille={15} /> <span>Note interne</span></label>
+              </div>
+              <div className="champ">
+                <label htmlFor="tk-texte">
+                  <span className="tk-si-reponse">Votre réponse à {boutique.nom}</span>
+                  <span className="tk-si-note">Votre note pour l&apos;équipe SkanEcom</span>
+                </label>
+                <textarea id="tk-texte" name="texte" rows={5} maxLength={4000} required defaultValue={v.texte ?? ""} aria-describedby="tk-texte-aide" />
+                <span className="aide" id="tk-texte-aide">
+                  <span className="tk-si-reponse">{boutique.nom} la lit dans son backoffice et reçoit un e&#8209;mail.</span>
+                  <span className="tk-si-note">La boutique ne la voit pas et n&apos;est pas prévenue ; l&apos;état du ticket ne change pas.</span>
+                </span>
+              </div>
+              <fieldset className="tk-apres tk-si-reponse">
+                <legend>Ensuite</legend>
+                <div className="tk-apres-choix">
+                  <label className="tk-puce"><input type="radio" name="etat" value="attente" defaultChecked /> <span>À la boutique de répondre</span></label>
+                  <label className="tk-puce"><input type="radio" name="etat" value="en_cours" /> <span>Je continue à m&apos;en occuper</span></label>
+                  <label className="tk-puce"><input type="radio" name="etat" value="resolu" /> <span>C&apos;est résolu</span></label>
+                </div>
+              </fieldset>
+              <div className="tk-repondre-pied">
+                <span className="tk-si-reponse"><ChampCapture /></span>
+                <button type="submit" className="btn btn-primaire">
+                  <span className="tk-si-reponse">Envoyer à la boutique</span>
+                  <span className="tk-si-note">Enregistrer la note</span>
+                </button>
+              </div>
+            </form>
+          )}
         </div>
 
         <aside className="carte tk-fiche" aria-label="Le ticket en bref">
           <dl>
-            <div><dt>Boutique</dt><dd><Link href={`/boutiques/${boutique.slug}`}>{boutique.nom}</Link></dd></div>
             <div><dt>Ouvert</dt><dd>{quand(t.ouvert_le, maintenant)}{t.origine === "skanecom" ? " par SkanEcom" : ""}</dd></div>
             <div><dt>Par</dt><dd className="tk-coupe">{t.ouvert_par ?? "un ancien membre"}</dd></div>
             {t.page ? (

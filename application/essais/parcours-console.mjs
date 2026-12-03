@@ -2642,16 +2642,20 @@ await etape("l'assistance : un ticket ouvert pour une boutique, une note interne
     "il naît en cours, pris par celui qui l'écrit");
   await clic(page, page.getByLabel(/Votre réponse à/)); await tape(page, "Vu avec le développeur : encodage du fichier.");
   await clic(page, page.getByText("Note interne", { exact: true }));
-  await clic(page, page.getByRole("button", { name: "Envoyer", exact: true }));
+  await page.waitForTimeout(200);
+  verifie(!(await page.locator(".tk-apres").isVisible()), "en note interne, « Ensuite » disparaît : l'état ne change pas");
+  await clic(page, page.getByRole("button", { name: "Enregistrer la note" }));
   await page.waitForURL(/ok=Note/);
   verifie(await page.locator(".tk-msg[data-interne]").count() === 1 && (await page.locator(".tk-meta").innerText()).includes("En cours"),
     "la note interne entre au fil, l'état ne change pas");
   await clic(page, page.getByLabel(/Votre réponse à/)); await tape(page, "C'est corrigé : l'export s'ouvre maintenant avec ses accents.");
   await clic(page, page.getByLabel("C'est résolu"));
-  await clic(page, page.getByRole("button", { name: "Envoyer", exact: true }));
+  await clic(page, page.getByRole("button", { name: "Envoyer à la boutique" }));
   await page.waitForURL(/ok=R/);
   verifie((await page.locator(".tk-meta").innerText()).includes("Résolu") && (await page.locator(".tk-fil").innerText()).includes("a marqué le ticket résolu"),
     "résolu en répondant : l'état et le fil le disent");
+  verifie(await page.locator(".tk-clos").isVisible() && await page.locator(".tk-mode").count() === 0,
+    "résolu : un état clos (rouvrir, noter), plus de formulaire de réponse");
   await capture(page, "console-assistance-ticket", true);
   await page.goto(`${CONSOLE}/assistance?vue=resolus`, { waitUntil: "networkidle" });
   verifie((await page.locator(".tk-liste").innerText()).includes(`n° ${numero}`) && (await page.locator(".tk-liste").innerText()).includes("Maymar"), "il est dans les résolus, avec sa boutique");
