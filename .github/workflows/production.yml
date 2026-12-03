@@ -91,6 +91,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ "$CONFIRMATION" != "PRODUCTION" ]; then echo "::error::Confirmation absente : tapez PRODUCTION."; exit 1; fi
+          # La production ne part que de « main » : ce qui y est a été vu sur l'aperçu (branche « dev »), puis promu.
+          if [ "$GITHUB_REF_NAME" != "main" ]; then echo "::error::La production se met en ligne depuis la branche « main » (ici : « $GITHUB_REF_NAME »). Promouvez d'abord dev vers main (docs/DEPLOIEMENT.md)."; exit 1; fi
           if ! [[ "$DOMAINES" =~ ^[a-z0-9.\ -]*$ ]]; then echo "::error::Domaines illisibles (des noms d'hôte séparés par des espaces)."; exit 1; fi
           manque=""
           for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID SUPABASE_SERVICE_ROLE_KEY SUPABASE_ACCESS_TOKEN COURRIELS_ENVOI_PROD ADMIN_EMAIL; do

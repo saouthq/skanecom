@@ -13,7 +13,8 @@
 | Console de la plateforme (l'équipe SkanEcom) | `skanecom-apercu-console.<sous-domaine>.workers.dev` | **`console.skanecom.com`** |
 | Boutiques | `skanecom-apercu-<nom>.workers.dev` (les démos fixes) ; `<nom>-apercu.skanecom.com` pour celles créées dans la console, une fois `skanecom.com` chez Cloudflare | **`<nom>.skanecom.com`** d'office (gratuite), puis le domaine de chaque boutique (`maymar.tn`) |
 | Données de démo | oui, rejouées | **jamais** |
-| Mise en ligne | à chaque poussée | **à la main** (`Production` → *Run workflow* → taper `PRODUCTION`) |
+| Branche | `dev` | **`main`** (branche par défaut ; on y arrive par une *pull request* depuis `dev`, voir [`DEPLOIEMENT.md`](DEPLOIEMENT.md)) |
+| Mise en ligne | à chaque poussée sur `dev` | **à la main**, depuis `main` (`Production` → *Run workflow* → taper `PRODUCTION`) |
 | Sauvegarde hors Supabase | non | chaque nuit, chiffrée, dans `skanecom-prod-sauvegardes` (R2, UE) |
 
 Les deux vivent dans le même compte Cloudflare, sous des noms séparés

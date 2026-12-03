@@ -45,7 +45,7 @@ Sur Debian 12, `postgresql-16` vient du dépôt de Postgres (apt.postgresql.org)
 ```bash
 git clone https://github.com/saouthq/skanecom.git
 cd skanecom
-git checkout claude/gallant-hawking-gi9xv0
+git checkout dev
 outils/essayer.sh
 ```
 

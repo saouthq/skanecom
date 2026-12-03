@@ -1,7 +1,7 @@
 # Passation : démarrer le développement de SkanEcom
 
 > Écrit le 29/09/2026 à la fin de la session de cadrage, pour que la session suivante démarre sans rien reperdre.
-> Branche de travail : `claude/gallant-hawking-gi9xv0` (seule branche du dépôt, donc branche par défaut).
+> Branches (depuis le 03/12/2026) : `dev` (le travail, mis en ligne sur l'aperçu) et `main` (la production, branche par défaut) — voir [`DEPLOIEMENT.md`](DEPLOIEMENT.md).
 > **La suite, dans l'ordre : [`FEUILLE-DE-ROUTE.md`](FEUILLE-DE-ROUTE.md)** (écrite le 30/09, quand Skander a confié la direction du projet).
 
 ## Où on en est

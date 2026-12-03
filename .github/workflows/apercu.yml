@@ -35,7 +35,9 @@ name: Aperçu en ligne
 
 on:
   push:
-    branches: [main, claude/gallant-hawking-gi9xv0]
+    # L'aperçu (démos, essais) suit la branche « dev » : chaque poussée y est mise en ligne.
+    # « main » est la branche de la production, qui se met en ligne à la main (production.yml).
+    branches: [dev]
     paths:
       - "application/**"
       - "supabase/migrations/**"

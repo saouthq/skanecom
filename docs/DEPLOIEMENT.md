@@ -1,3 +1,24 @@
+# Les deux environnements : dev et main
+
+> Posé le 03/12/2026, à la demande de Skander.
+
+| | **dev** | **main** |
+|---|---|---|
+| Ce que c'est | le travail en cours, vu en ligne | ce qui est en production, ou prêt à l'être |
+| Environnement | **l'aperçu** : démos, essais, base `skanecom-apercu`, adresses `skanecom-apercu-*.workers.dev` | **la production** : vrais clients, base `skanecom-prod`, `app.skanecom.com`, `console.skanecom.com`, `<boutique>.skanecom.com` |
+| Mise en ligne | **à chaque poussée** sur `dev` (workflow « Aperçu en ligne ») | **à la main**, depuis `main` seulement : « Production » → *Run workflow* → branche `main` → taper `PRODUCTION` |
+| Contrôles | tests de la base et vérification rapide à chaque poussée ; tous les parcours avec `[complet]` dans le message | **tous les parcours à chaque poussée** ; le workflow « Production » refuse un commit dont la CI n'est pas verte |
+| Données | démonstrations, rejouées | jamais de démonstration |
+
+**Le chemin d'un changement**
+
+1. Il arrive sur `dev` (poussée directe, ou fusion d'une branche de travail). L'aperçu se met à jour en une dizaine de minutes.
+2. On le regarde sur l'aperçu : c'est là qu'on montre, qu'on essaie, qu'on corrige.
+3. Quand `dev` est bon, on le **promeut** : une *pull request* `dev` → `main` sur GitHub (« Compare & pull request »), fusionnée quand ses contrôles sont verts. Rien ne va sur `main` autrement.
+4. La production se met en ligne à la main depuis `main` (voir [`PRODUCTION.md`](PRODUCTION.md)). Un correctif urgent suit le même chemin, en plus court.
+
+`main` est la branche par défaut du dépôt : les tâches planifiées (« Sauvegarde », « Veille de la production ») tournent sur son code. `main` et `dev` sont protégées contre l'effacement et la réécriture d'historique.
+
 # Le déploiement en deux temps
 
 Une version neuve de l'application démarre avec un cache de pages vide : le
