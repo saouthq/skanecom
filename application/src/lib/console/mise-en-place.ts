@@ -61,7 +61,14 @@ export function detailEtape(e: EtapeBrute): string | null {
     case "branchements": {
       const manque = [d.transporteur ? null : "le transporteur", d.whatsapp ? null : "le WhatsApp"].filter(Boolean);
       const base = manque.length ? `Manque ${manque.join(" et ")}.` : `Livreur : ${String(d.transporteur)}.`;
-      return `${base}${d.konnect ? " Paiement en ligne actif." : ""}`;
+      // L'état réel du paiement en ligne (G9) : le module allumé n'est pas un paiement actif.
+      const konnect: Record<string, string> = {
+        a_brancher: " Paiement en ligne : compte Konnect à brancher.",
+        eteint: " Paiement en ligne : compte branché, pas encore allumé par la boutique.",
+        actif_essai: " Paiement en ligne actif, en mode essai (aucun argent réel).",
+        actif: " Paiement en ligne actif.",
+      };
+      return `${base}${konnect[String(d.konnect)] ?? ""}`;
     }
     case "legal": {
       // Dans l'ordre du formulaire du backoffice (la base les rend triés par clé).

@@ -31,6 +31,7 @@ const ECRANS: Record<string, Raison> = {
   reassort: { titre: "Réassort : fonction coupée", icone: "cloche", ...PAR_REGLAGE("Prévenir du retour d'une pièce épuisée", "vitrine", "Fonctions de la vitrine") },
   visites: { titre: "Visites : fonction coupée", icone: "graphique", ...PAR_REGLAGE("Mesure d'audience", "vitrine", "Fonctions de la vitrine") },
   lettre: { titre: "Lettre d'information : fonction coupée", icone: "courriel", ...PAR_REGLAGE("Lettre d'information", "vitrine", "Fonctions de la vitrine") },
+  marges: { titre: "Marges : fonction coupée", icone: "graphique", ...PAR_REGLAGE("Prix d'achat, marges et fournisseurs", "stock", "Stock et achats") },
   paniers: { titre: "Paniers : fonction coupée", icone: "panier", ...PAR_REGLAGE("Relance des paniers", "commandes", "Commandes") },
   demandes: { titre: "Demandes : fonction coupée", icone: "message", ...PAR_REGLAGE("Formulaire de contact", "contact", "Contact et réseaux") },
   promotions: { titre: "Promotions : module fermé", icone: "etiquette", ...PAR_MODULE("Promotions") },
@@ -48,6 +49,9 @@ const FICHES: Record<string, Raison> = {
 function raisonDe(chemin: string): { base: string; raison: Raison } {
   const [, gestion, boutique, ecran, suite] = chemin.split("/");
   const base = gestion === "gestion" && boutique ? `/gestion/${boutique}` : "/gestion";
+  // Les fournisseurs (sous Catalogue) et le transfert (sous Stock) : une fonction coupée, pas une fiche introuvable.
+  if (ecran === "produits" && suite === "fournisseurs") return { base, raison: { titre: "Fournisseurs : fonction coupée", icone: "equipe", ...PAR_REGLAGE("Prix d'achat, marges et fournisseurs", "stock", "Stock et achats") } };
+  if (ecran === "stock" && suite === "transfert") return { base, raison: { titre: "Transfert : un seul lieu de stock", icone: "colis", ...PAR_REGLAGE("Plusieurs lieux de stock", "stock", "Stock et achats") } };
   // Les comptes pros : un module, sous Clients.
   if (ecran === "clients" && suite === "pros") return { base, raison: { titre: "Comptes professionnels : module fermé", icone: "personne", ...PAR_MODULE("Comptes professionnels") } };
   const raison = (suite ? FICHES[ecran] : undefined) ?? ECRANS[ecran] ?? {

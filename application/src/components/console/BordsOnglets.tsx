@@ -10,7 +10,12 @@ import { useEffect } from "react";
    (aria-current) est ramené en vue une fois, s'il était derrière le bord.
    À la souris, la molette fait glisser la rangée tant qu'il en reste à voir
    (puis la page reprend) : sans pavé tactile, les derniers restaient hors
-   d'atteinte. */
+   d'atteinte.
+   Revue de Luna n° 2 : les autres rangées qui défilent au téléphone (les
+   actions du catalogue « Arrivag… », les onglets d'une fiche, les rayons…)
+   n'avaient pas ce bord estompé ; elles l'ont (RANGEES, console.css). */
+const RANGEES = ".onglets, .fo-onglets, .cat-actions-sec, .cat-rayons, .bcf-origines";
+
 export function BordsOnglets() {
   useEffect(() => {
     let image = 0;
@@ -28,7 +33,7 @@ export function BordsOnglets() {
     const marque = () => {
       cancelAnimationFrame(image);
       image = requestAnimationFrame(() => {
-        for (const nav of document.querySelectorAll<HTMLElement>(".onglets")) {
+        for (const nav of document.querySelectorAll<HTMLElement>(RANGEES)) {
           if (!ecoutees.has(nav)) { ecoutees.add(nav); nav.addEventListener("wheel", roue, { passive: false }); }
           const actif = nav.querySelector<HTMLElement>('[aria-current="page"]');
           const cle = actif?.getAttribute("href") ?? "";
@@ -40,15 +45,18 @@ export function BordsOnglets() {
             }
           }
           const fin = nav.scrollWidth - nav.clientWidth;
-          const gauche = nav.scrollLeft > 4;
-          const droite = nav.scrollLeft < fin - 4;
+          // En arabe (RTL), scrollLeft va de 0 à −fin : le début est à droite.
+          const rtl = getComputedStyle(nav).direction === "rtl";
+          const pos = rtl ? fin + nav.scrollLeft : nav.scrollLeft;
+          const gauche = fin > 0 && pos > 4;
+          const droite = fin > 0 && pos < fin - 4;
           const suite = gauche && droite ? "deux" : gauche ? "gauche" : droite ? "droite" : "";
           if (nav.dataset.suite !== suite) nav.dataset.suite = suite;
         }
       });
     };
     marque();
-    const defile = (e: Event) => { if (e.target instanceof HTMLElement && e.target.classList.contains("onglets")) marque(); };
+    const defile = (e: Event) => { if (e.target instanceof HTMLElement && e.target.matches(RANGEES)) marque(); };
     document.addEventListener("scroll", defile, { capture: true, passive: true });
     window.addEventListener("resize", marque);
     const observe = new MutationObserver(marque);

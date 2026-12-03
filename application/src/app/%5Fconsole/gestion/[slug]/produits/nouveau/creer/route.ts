@@ -34,6 +34,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const nom = (saisie.nom ?? "").trim();
   if (!nom) return retour("Donnez un nom au produit.");
   const prix = millimes(saisie.prix ?? "");
+  if (prix === 0) return retour("Le prix doit être supérieur à zéro.");
   if (!prix || Number.isNaN(prix)) return retour("Prix illisible : écrivez par exemple 189,000.");
 
   const axes: { cle: string; label: string; valeurs: string[] }[] = [];

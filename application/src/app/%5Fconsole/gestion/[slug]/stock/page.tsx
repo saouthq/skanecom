@@ -74,7 +74,7 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
           <Link className="carte tb-chiffre tb-chiffre-fort st-chiffre-lien" href={`/gestion/${slug}/stock/etat`}>
             <p className="tb-libelle">En stock</p>
             <p className="tb-valeur tabular-nums">{c.pieces.toLocaleString("fr-FR")} <span>pièces</span></p>
-            <p className="tb-detail">à vendre · {formateMontant(c.valeur_millimes)} TND au prix de vente · {c.references} références</p>
+            <p className="tb-detail">à vendre · {formateMontant(c.valeur_millimes)} TND au prix de vente · {c.references} référence{c.references > 1 ? "s" : ""}</p>
             {reserve > 0 ? <p className="tb-detail">+ {pl(reserve, "pièce promise", "pièces promises")} à des commandes pas encore parties : encore sur l&apos;étagère</p> : null}
             <p className="tb-detail st-voir">Voir tout le stock, article par article</p>
           </Link>

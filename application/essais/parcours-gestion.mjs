@@ -629,14 +629,14 @@ if (section("2")) {
 
   await etape("plusieurs lieux de stock : le réglage, deux lieux, un transfert, le réassort en série — puis retour à un seul stock", async () => {
     const fiche = page.url().split(/[?#]/)[0];
-    const commandes = page.locator("section:has(#t-commandes)");
+    const commandes = page.locator("section:has(#t-stock)");
     // Coupé au départ : la page Stock ne parle pas de lieux, la fiche non plus.
     await page.goto(`${C}/gestion/maymar/stock`, { waitUntil: "networkidle" });
     verifie(await page.getByRole("link", { name: "Lieux", exact: true }).count() === 0, "réglage coupé : la page Stock ne parle pas de lieux");
     await page.goto(`${C}/gestion/maymar/stock/lieux`, { waitUntil: "networkidle" });
     verifie((await page.locator(".vide").innerText()).includes("Un seul stock aujourd'hui"), "la page des lieux dit « Un seul stock aujourd'hui » et mène au réglage");
     await clic(page, page.locator(".vide").getByRole("link", { name: "Ouvrir les réglages" }));
-    await page.waitForURL(/\/reglages\/commandes/);
+    await page.waitForURL(/\/reglages\/stock/);
     await page.waitForLoadState("networkidle");
     await clic(page, commandes.getByText("Plusieurs lieux (dépôt, magasin, réserve)"));
     await envoie(commandes.getByRole("button", { name: "Enregistrer" }));
@@ -714,7 +714,7 @@ if (section("2")) {
     verifie((await ok()).includes("2 pièces (1 déclinaison) transférées de « Dépôt » vers « Magasin »"), `le lot est transféré (« ${await ok()} »)`);
     verifie((await page.locator(".vide").innerText().catch(() => "")).includes("« Dépôt » est vide") && (await page.locator(".tr-de").innerText()).replace(/\s+/g, " ").includes("Dépôt 0"),
       "le dépôt est vide : la page le dit, et propose un autre lieu de départ");
-    await page.goto(`${C}/gestion/maymar/reglages/commandes`, { waitUntil: "networkidle" });
+    await page.goto(`${C}/gestion/maymar/reglages/stock`, { waitUntil: "networkidle" });
     await clic(page, commandes.getByText("Un seul stock", { exact: true }));
     await envoie(commandes.getByRole("button", { name: "Enregistrer" }));
     verifie((await ok()).includes("Réglages enregistrés"), "le réglage se coupe");

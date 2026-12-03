@@ -60,7 +60,7 @@ export async function Porte({ titre, description, qui, large = false, pied, chil
         <p className="porte-marque-nom"><span className="app-logo"><LogoSkanEcom /></span> SkanEcom</p>
         <div className="porte-scene">
           <div className="ps-carte ps-commande">
-            <span className="ps-ligne"><b>MAY-2026-00012</b><i className="ps-pastille">À confirmer</i></span>
+            <span className="ps-ligne"><b>CMD-2026-00012</b><i className="ps-pastille">À confirmer</i></span>
             <span className="ps-ligne ps-doux">Amel B. · Tunis<b>236,000 TND</b></span>
             <span className="ps-boutons"><i className="ps-bouton ps-bouton-plein">Appeler</i><i className="ps-bouton">WhatsApp</i></span>
           </div>

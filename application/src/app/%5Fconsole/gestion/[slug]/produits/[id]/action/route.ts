@@ -53,6 +53,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const txt = (k: string) => String(lit(k) ?? "").trim();
     const p = prix(lit("prix"));
     const pb = prix(lit("prix_barre"));
+    if (p === 0) return { erreur: "Le prix doit être supérieur à zéro." };
     if (!p) return { erreur: "Prix illisible : écrivez par exemple 189,000." };
     if (pb === undefined) return { erreur: "Prix barré illisible : écrivez par exemple 229,000, ou laissez vide." };
     // Le minimum : absent du formulaire, il reste tel quel en base.
@@ -153,6 +154,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       };
       const p = prix(f.get("prix"));
       const pb = prix(f.get("prix_barre"));
+      if (p === 0) return retour("Le prix doit être supérieur à zéro.");
       if (!p) return retour("Prix illisible : écrivez par exemple 189,000.");
       if (pb === undefined) return retour("Prix barré illisible : écrivez par exemple 229,000, ou laissez vide.");
       // Le même pour toutes : vérifié une fois, avant d'en toucher aucune — le
@@ -245,6 +247,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
         if (cle.startsWith("axe.")) options[cle.slice(4)] = String(valeur).trim();
       }
       const p = prix(f.get("prix"));
+      if (p === 0) return retour("Le prix doit être supérieur à zéro.");
       if (!p) return retour("Prix illisible : écrivez par exemple 189,000.");
       let sku = texte("sku");
       if (!sku) {

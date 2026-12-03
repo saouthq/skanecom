@@ -166,6 +166,12 @@ const SUITE: Record<string, [string, string]> = {
   refuser: ["expediees", "Les autres colis en route"],
   "colis-revenu": ["expediees", "Les colis en route"],
 };
+/** Un retrait au magasin : les mots du comptoir (revue de Luna n° 2, G5). */
+const SUITE_RETRAIT: Record<string, string> = {
+  expedier: "Commandes à préparer",
+  livrer: "Commandes à retirer",
+  refuser: "Les autres commandes à retirer",
+};
 
 const REMBOURSER = "Payée en ligne : le remboursement du client se fait depuis votre espace Konnect, l'argent n'est jamais passé par SkanEcom.";
 
@@ -556,7 +562,7 @@ export default async function FicheCommande({
               <span>{e.libelle}</span>
               {e.quand ? <span className="discret">{quand(e.quand, maintenant)}</span>
                 /* L'étape surlignée est celle qui vient, pas l'état de la commande (la pastille le dit). */
-                : e.etat === "courant" ? <span className="discret">{e.cle === "livree" && f.statut === "expediee" ? "en route" : "à faire"}</span> : null}
+                : e.etat === "courant" ? <span className="discret">{e.cle === "livree" && f.statut === "expediee" ? (f.mode_livraison === "retrait" ? "attend le client" : "en route") : "à faire"}</span> : null}
             </span>
           </li>
         ))}
@@ -608,7 +614,7 @@ export default async function FicheCommande({
                       Appeler la suivante : {suivante.contact_nom} ({suivante.numero})
                     </Link>
                 : messages.fait && SUITE[messages.fait]
-                  ? <Link href={`/gestion/${slug}?etape=${SUITE[messages.fait][0]}`}>{SUITE[messages.fait][1]}</Link>
+                  ? <Link href={`/gestion/${slug}?etape=${SUITE[messages.fait][0]}`}>{(f.mode_livraison === "retrait" ? SUITE_RETRAIT[messages.fait] : null) ?? SUITE[messages.fait][1]}</Link>
                   : null}
             </span>
           </p>

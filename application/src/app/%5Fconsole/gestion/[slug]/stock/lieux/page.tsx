@@ -55,7 +55,7 @@ export default async function Lieux({
             <span className="vide-icone"><Icone nom="lieu" taille={20} /></span>
             <strong>Un seul stock aujourd&apos;hui</strong>
             <p>Tout votre stock est compté au même endroit. Si vous le rangez en plusieurs lieux, allumez « Plusieurs lieux » dans les réglages : rien ne change pour vos clients.</p>
-            {modifie ? <Link className="btn btn-primaire" href={`/gestion/${slug}/reglages/commandes`}>Ouvrir les réglages</Link> : null}
+            {modifie ? <Link className="btn btn-primaire" href={`/gestion/${slug}/reglages/stock`}>Ouvrir les réglages</Link> : null}
           </div>
         ) : (
           <>

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import Image from "@/components/ImageFichier";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
@@ -32,7 +32,8 @@ export default async function Transfert({
   if (!PEUT_STOCKER.includes(boutique.role)) redirect(`${stock}?reserve=transfert`);
   const sb = await clientSession();
   const lieux = await lieuxDe(sb, boutique.boutique_id);
-  if (lieux.length < 2) redirect(`${stock}/lieux`);
+  // Un seul lieu : rien à transférer — l'écran le dit, et où allumer plusieurs lieux (revue de Luna n° 2, G3).
+  if (lieux.length < 2) notFound();
 
   // Le départ : celui de l'adresse ; sinon le lieu plein qui ne sert pas les commandes (le dépôt), sinon le plus plein.
   const de = lieux.find((l) => l.id === messages.de)

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { Prix } from "@/components/Prix";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
@@ -23,7 +23,8 @@ export default async function PageMarges({ params }: { params: Promise<{ slug: s
   const { boutique } = await exigeMembre(slug);
   const sb = await clientSession();
   const achats = await etatAchats(sb, boutique.boutique_id);
-  if (!achats.lisible) redirect(`/gestion/${slug}/tableau`);
+  // Le suivi des achats coupé : l'écran « fonction coupée » dit où l'allumer (revue de Luna n° 2, G3).
+  if (!achats.lisible) notFound();
   const { data, error } = await sb.rpc("gestion_marges", { p_boutique_id: boutique.boutique_id });
   if (error) throw new Error(`Marges illisibles : ${error.message}`);
   const m = data as Marges;
@@ -63,7 +64,9 @@ export default async function PageMarges({ params }: { params: Promise<{ slug: s
           <section className="carte mg-tuile" aria-labelledby="mg-stock">
             <h2 id="mg-stock" className="mg-tuile-titre">Le stock vaut</h2>
             <p className="mg-tuile-valeur"><Prix millimes={m.stock.valeur_achat} fort /></p>
-            <p className="discret">au prix d&apos;achat · <Prix millimes={m.stock.valeur_vente} /> au prix de vente · {m.stock.pieces.toLocaleString("fr-FR")} pièce{m.stock.pieces > 1 ? "s" : ""}</p>
+            {/* Le DERNIER prix d'achat connu de chaque déclinaison, appliqué à toutes ses pièces (revue de Luna
+                n° 2, G7) : le dire, plutôt que de laisser croire à une valeur au centime près. */}
+            <p className="discret">au dernier prix d&apos;achat connu · <Prix millimes={m.stock.valeur_vente} /> au prix de vente · {m.stock.pieces.toLocaleString("fr-FR")} pièce{m.stock.pieces > 1 ? "s" : ""}</p>
           </section>
         </div>
 

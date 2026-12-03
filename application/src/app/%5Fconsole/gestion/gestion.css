@@ -2707,16 +2707,19 @@ div.rg-verrou { border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-
 .ann-vitrine { flex: none; margin-inline-start: auto; }
 /* Au téléphone : deux lignes, le bouton à côté — le bandeau est en tête de CHAQUE écran. */
 .ann-court { display: none; }
-@media (max-width: 39.99rem) {
-  .ann-pile-demonstration { padding-block-start: .625rem; }
-  .ann-pile-demonstration .ann { flex-wrap: nowrap; padding-block: .5rem; }
-  .ann-pile-demonstration .ann-texte { flex: 1 1 auto; font-size: .8125rem; line-height: 1.35; }
-  .ann-pile-demonstration .ann-long { display: none; }
-  .ann-pile-demonstration .ann-court { display: inline; }
-}
 .ann-preparation > .icone, .ann-conditions > .icone { align-self: flex-start; margin-block-start: .125rem; }
 .ann-preparation .ann-texte, .ann-conditions .ann-texte { flex: 1 1 16rem; }
 .ann-preparation .btn { flex: none; }
+/* Démonstration et préparation (revue de Luna n° 2) : une ligne et le bouton,
+   l'icône centrée — le bandeau prenait un quart de chaque écran. */
+@media (max-width: 39.99rem) {
+  .ann-pile-compacte { padding-block-start: .625rem; }
+  .ann-pile-compacte .ann { flex-wrap: nowrap; align-items: center; gap: .625rem; padding-block: .5rem; }
+  .ann-pile-compacte .ann > .icone { align-self: center; margin-block-start: 0; }
+  .ann-pile-compacte .ann-texte { flex: 1 1 auto; font-size: .8125rem; line-height: 1.35; }
+  .ann-pile-compacte .ann-long { display: none; }
+  .ann-pile-compacte .ann-court { display: inline; }
+}
 .ann-fermer { flex: none; display: inline-grid; place-items: center; min-inline-size: 2rem; min-block-size: 2rem; padding: 0; margin: -.25rem -.25rem -.25rem 0; }
 @media (pointer: coarse) { .ann-fermer { min-inline-size: 2.75rem; min-block-size: 2.75rem; margin-block: -.625rem; } }
 

@@ -583,9 +583,11 @@ export const fr = {
     /** Le seuil de la livraison offerte atteint : le pied le dit comme la jauge. */
     livraisonComprise: "Livraison offerte.",
     continuer: "Continuer mes achats",
-    /** L'adresse /panier : le tiroir s'y ouvre, la page le propose encore. */
-    ouvrirLePanier: "Ouvrir mon panier",
-    pageChapo: "Il s'ouvre sur le côté : vos pièces, leur total, puis « Commander ».",
+    /** L'adresse /panier : le tiroir s'y ouvre ; derrière, le panier en lecture. */
+    pageChapo: "Vos pièces, prêtes à commander. Le total, livraison comprise, s'affiche à la commande.",
+    modifier: "Modifier les quantités",
+    voirCatalogue: "Voir le catalogue",
+    quantiteCourte: (n: number) => `Quantité : ${n}`,
     fermer: "Fermer le panier",
     ajoute: "Ajouté au panier",
     /** La confirmation légère qui suit un ajout (au lieu du tiroir). */

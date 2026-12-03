@@ -47,7 +47,7 @@ export type AchatsArrivages = {
 
 const MESSAGES: Record<string, string> = {
   role: "Seuls le propriétaire et l'administrateur voient et changent les prix d'achat.",
-  coupe: "Le suivi des achats est coupé : allumez-le dans Réglages → Commandes.",
+  coupe: "Le suivi des achats est coupé : allumez-le dans Réglages → Stock et achats.",
   prix_achat: "Prix d'achat illisible : écrivez par exemple 120,500.",
   nom: "Le nom du fournisseur : de 2 à 80 caractères.",
   double: "Un fournisseur porte déjà ce nom.",

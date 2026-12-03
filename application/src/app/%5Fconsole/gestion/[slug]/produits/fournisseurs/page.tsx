@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { Prix } from "@/components/Prix";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Confirmation } from "@/components/console/Confirmation";
@@ -50,7 +50,8 @@ export default async function Fournisseurs({ params, searchParams }: {
   const sb = await clientSession();
   const achats = await etatAchats(sb, boutique.boutique_id);
   const catalogue = `/gestion/${slug}/produits`;
-  if (!achats.lisible) redirect(catalogue);
+  // Le suivi des achats coupé : l'écran « fonction coupée » dit où l'allumer (revue de Luna n° 2, G3).
+  if (!achats.lisible) notFound();
   const { data, error } = await sb.rpc("gestion_fournisseurs", { p_boutique_id: boutique.boutique_id });
   if (error) throw new Error(`Fournisseurs illisibles : ${error.message}`);
   const liste = data as Fournisseur[];

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Icone } from "@/components/console/Icone";
+import { formateMontant } from "@/lib/prix";
 import { duMois, enTnd, moisSuivant, nomMois, nomMoisCourt, suggestion, type Objectif } from "@/lib/gestion/objectif";
 
 /* ============================================================================
@@ -12,6 +13,10 @@ import { duMois, enTnd, moisSuivant, nomMois, nomMoisCourt, suggestion, type Obj
    ========================================================================== */
 
 const TND = enTnd;
+/** Ce qui est livré, au millime près : à côté de « Encaissé 35,500 TND », le
+ *  tableau ne peut pas dire « 36 TND » (revue de Luna n° 2). Les objectifs, le
+ *  rythme et la projection restent en dinars ronds : ce sont des estimations. */
+const EXACT = (millimes: number) => `${formateMontant(millimes)} TND`;
 const PART = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 0 });
 
 /** « 1 500 000 » millimes → « 1500 » : le champ s'écrit en dinars. */
@@ -57,7 +62,7 @@ export function ObjectifMois({ o, slug, peutFixer }: { o: Objectif; slug: string
           <div>
             <h2 id="ob-titre" className="carte-titre-icone"><Icone nom="graphique" /> Objectif {duMois(suivant)}</h2>
             <p>
-              {nom.charAt(0).toUpperCase() + nom.slice(1)} se termine : {TND(o.livre)} livrés depuis le 1<sup>er</sup>.{" "}
+              {nom.charAt(0).toUpperCase() + nom.slice(1)} se termine : {EXACT(o.livre)} livrés depuis le 1<sup>er</sup>.{" "}
               {o.objectif_suivant ? <>Objectif {duMois(suivant)} : {TND(o.objectif_suivant)}.</> : <>Préparez le mois qui vient.</>}
             </p>
           </div>
@@ -80,8 +85,8 @@ export function ObjectifMois({ o, slug, peutFixer }: { o: Objectif; slug: string
           <div>
             <h2 id="ob-titre" className="carte-titre-icone"><Icone nom="graphique" /> Objectif {duMois(o.mois)}</h2>
             <p>
-              Pas encore de chiffre visé. {TND(o.livre)} livrés depuis le 1<sup>er</sup>
-              {o.mois_dernier > 0 ? ` ; ${TND(o.mois_dernier)} le mois dernier.` : "."}
+              Pas encore de chiffre visé. {EXACT(o.livre)} livrés depuis le 1<sup>er</sup>
+              {o.mois_dernier > 0 ? ` ; ${EXACT(o.mois_dernier)} le mois dernier.` : "."}
             </p>
           </div>
         </div>
@@ -109,18 +114,18 @@ export function ObjectifMois({ o, slug, peutFixer }: { o: Objectif; slug: string
       </div>
 
       <p className="ob-chiffres">
-        <span className="ob-livre">{TND(o.livre)}</span>
+        <span className="ob-livre">{EXACT(o.livre)}</span>
         <span className="ob-sur"> livrés sur {TND(o.objectif)}</span>
         <span className="ob-part">{PART.format(o.livre / o.objectif)}</span>
       </p>
       <div className="ob-jauge" role="img"
-        aria-label={`${PART.format(o.livre / o.objectif)} de l'objectif livrés${o.en_route ? `, ${TND(o.en_route)} en route` : ""}`}>
+        aria-label={`${PART.format(o.livre / o.objectif)} de l'objectif livrés${o.en_route ? `, ${EXACT(o.en_route)} en route` : ""}`}>
         <span className="ob-jauge-livre" style={{ inlineSize: `${partLivre * 100}%` }} />
         <span className="ob-jauge-route" style={{ inlineSize: `${partRoute * 100}%` }} />
       </div>
       <ul className="ob-faits" role="list">
         {o.en_route > 0 ? (
-          <li><span className="ob-pastille ob-pastille-route" aria-hidden="true" /> {TND(o.en_route)} en route (confirmées ou expédiées, pas encore livrées)</li>
+          <li><span className="ob-pastille ob-pastille-route" aria-hidden="true" /> {EXACT(o.en_route)} en route (confirmées ou expédiées, pas encore livrées)</li>
         ) : null}
         {atteint ? (
           <li className="ob-bravo"><Icone nom="succes" taille={14} /> Objectif atteint, avec {restants > 1 ? `${restants - 1} jour${restants - 1 > 1 ? "s" : ""} d'avance` : "le dernier jour"}.</li>
@@ -141,14 +146,14 @@ export function ObjectifMois({ o, slug, peutFixer }: { o: Objectif; slug: string
       <div className="ob-bas">
         <ol className="ob-histoire" aria-label="Les six mois d'avant : visé et livré">
           {o.historique.map((h) => (
-            <li key={h.mois} title={`${nomMois(h.mois)} : ${TND(h.livre)} livrés${h.objectif ? ` sur ${TND(h.objectif)} visés` : ""}`}>
+            <li key={h.mois} title={`${nomMois(h.mois)} : ${EXACT(h.livre)} livrés${h.objectif ? ` sur ${TND(h.objectif)} visés` : ""}`}>
               <span className="ob-histoire-barre">
                 <span className="ob-histoire-livre" style={{ blockSize: `${(h.livre / max) * 100}%` }}
                   data-atteint={h.objectif && h.livre >= h.objectif ? "" : undefined} />
                 {h.objectif ? <span className="ob-histoire-vise" style={{ insetBlockEnd: `${(h.objectif / max) * 100}%` }} /> : null}
               </span>
               <span className="ob-histoire-mois">{nomMoisCourt(h.mois)}</span>
-              <span className="sr-only">{nomMois(h.mois)} : {TND(h.livre)} livrés{h.objectif ? `, ${TND(h.objectif)} visés` : ""}</span>
+              <span className="sr-only">{nomMois(h.mois)} : {EXACT(h.livre)} livrés{h.objectif ? `, ${TND(h.objectif)} visés` : ""}</span>
             </li>
           ))}
         </ol>

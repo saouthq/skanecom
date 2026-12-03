@@ -63,14 +63,19 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
     { cle: "commande.courriel_equipe", genre: "booleen" },
     { cle: "commande.messages_client", genre: "choix" },
     { cle: "commande.max_en_attente", genre: "entier" },
-    { cle: "stock.retour_au_colis_revenu", genre: "booleen" },
-    { cle: "stock.lieux", genre: "booleen" },
-    { cle: "backoffice.accueil", genre: "choix" },
-    { cle: "achats.suivi", genre: "booleen" },
-    { cle: "equipe.preparation_restreinte", genre: "booleen" },
     { cle: "fidelite.actif", genre: "booleen" },
     { cle: "fidelite.palier_millimes", genre: "montant" },
     { cle: "fidelite.remise_pourcentage", genre: "entier" },
+  ],
+  // Revue de Luna n° 2, G4 : sortis de « Commandes », où personne ne les cherchait.
+  stock: [
+    { cle: "stock.retour_au_colis_revenu", genre: "booleen" },
+    { cle: "stock.lieux", genre: "booleen" },
+    { cle: "achats.suivi", genre: "booleen" },
+  ],
+  equipe: [
+    { cle: "equipe.preparation_restreinte", genre: "booleen" },
+    { cle: "backoffice.accueil", genre: "choix" },
   ],
   livraison: [
     { cle: "livraison.mode_frais", genre: "choix" },

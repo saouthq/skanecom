@@ -295,15 +295,18 @@ export default async function BackofficeBoutique({
       logo={boutique.nom.trim().charAt(0).toUpperCase()}
       changer={boutiques.length > 1 ? { href: "/gestion", libelle: "Changer de boutique" } : undefined}
       groupes={[{ titre: "Boutique", liens }]}
+      // La barre du téléphone, construite selon les modules et le rôle (revue de
+      // Luna n° 2) : Stock y est dès que la boutique vend ; SAV et Clients quand la boutique et
+      // le rôle les ouvrent ; Réglages prend la cinquième place s'il en reste une
+      // (sinon il est dans le menu, comme tout le reste).
       onglets={[
         ...(vitrineSeule ? lienDemandes : [lienCommandes]),
-        { href: `/gestion/${slug}/produits`, libelle: "Catalogue", icone: "colis" },
+        { href: `/gestion/${slug}/produits`, libelle: "Catalogue", icone: "colis" as const },
+        ...(vitrineSeule ? [] : [{ href: `/gestion/${slug}/stock`, libelle: "Stock", icone: "jauge" as const, aussi: [`/gestion/${slug}/reassort`] }]),
         ...(etatSav?.actif ? [{ href: `/gestion/${slug}/sav`, libelle: "SAV", icone: "outil" as const, extra: badgeSav }] : []),
-        // (fermé à la préparation : le stock prend sa place dans la barre du téléphone)
-        fichierClients ? { href: `/gestion/${slug}/clients`, libelle: "Clients", icone: "personne" as const, extra: badgePro }
-          : { href: `/gestion/${slug}/stock`, libelle: "Stock", icone: "jauge" as const },
-        { href: `/gestion/${slug}/reglages`, libelle: "Réglages", icone: "reglages", aussi: [`/gestion/${slug}/abonnement`] },
-      ]}
+        ...(fichierClients ? [{ href: `/gestion/${slug}/clients`, libelle: "Clients", icone: "personne" as const, extra: badgePro }] : []),
+        { href: `/gestion/${slug}/reglages`, libelle: "Réglages", icone: "reglages" as const, aussi: [`/gestion/${slug}/abonnement`] },
+      ].slice(0, 5)}
       email={user.email ?? ""}
       nom={(c?.mon_profil as { nom?: string | null } | null)?.nom ?? null}
       compte={boutique.support_jusqu_a ? undefined : `/gestion/${slug}/compte`}

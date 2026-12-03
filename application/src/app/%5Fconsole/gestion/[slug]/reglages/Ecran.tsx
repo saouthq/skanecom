@@ -289,6 +289,11 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
         v("commande.facture_societe") ? "facture société" : null,
         v("commande.annulation_client") ? "annulation par le client" : null,
         v("commande.courriels_client") ? "e-mails au client" : null].filter(Boolean).join(" · "),
+    stock: [v("stock.lieux") ? "Plusieurs lieux de stock" : "Un seul stock",
+      v("stock.retour_au_colis_revenu") ? "le stock revient avec le colis" : "le stock revient au refus",
+      v("achats.suivi") ? "prix d'achat et marges suivis" : null].filter(Boolean).join(" · "),
+    equipe: [v("equipe.preparation_restreinte") ? "Préparation : commandes, catalogue et stock" : "Préparation : tout le backoffice",
+      v("backoffice.accueil") === "aujourdhui" ? "on arrive sur Aujourd'hui" : "on arrive sur les commandes"].join(" · "),
     livraison: [
       parZone ? `${e.zones.filter((z) => z.actif).length} zone${e.zones.length > 1 ? "s" : ""} de tarif` : `${formateMontant(Number(v("livraison.frais_fixes_millimes") ?? 0))} TND partout`,
       Number(v("livraison.seuil_gratuite_millimes") ?? 0) ? `offerte dès ${formateMontant(Number(v("livraison.seuil_gratuite_millimes")))} TND` : null,
@@ -495,41 +500,6 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                       { valeur: "1", titre: "Le client l'annule lui-même", aide: "Tant que vous ne l'avez pas confirmée, « Mes commandes » propose « Annuler ma commande » : le stock revient, la liste le montre. Confirmée, il faut vous appeler." },
                     ]}
                   />
-                  <Alternative
-                    nom="stock.retour_au_colis_revenu" legende="Un colis refusé à la livraison" valeur={v("stock.retour_au_colis_revenu") ? "1" : "0"}
-                    options={[
-                      { valeur: "0", titre: "Le stock revient au refus", aide: "Dès que le refus est enregistré, les pièces sont de nouveau en vente. Simple, si le livreur rapporte les colis le jour même." },
-                      { valeur: "1", titre: "Le stock revient avec le colis", aide: "Le refus laisse les pièces de côté ; la page Stock liste les colis qui reviennent, et « Colis revenu » sur la commande les remet en vente. Rien ne se revend avant d'être sur l'étagère." },
-                    ]}
-                  />
-                  <Alternative
-                    nom="stock.lieux" legende="Où est rangé le stock" valeur={v("stock.lieux") ? "1" : "0"}
-                    options={[
-                      { valeur: "0", titre: "Un seul stock", aide: "Tout est au même endroit : une quantité par déclinaison, rien de plus à tenir." },
-                      { valeur: "1", titre: "Plusieurs lieux (dépôt, magasin, réserve)", aide: "Vous nommez vos lieux dans Stock → Lieux. Chaque réception, inventaire ou casse se fait dans un lieu, et vous transférez des pièces de l'un à l'autre. La vitrine vend toujours le total." },
-                    ]}
-                  />
-                  <Alternative
-                    nom="achats.suivi" legende="Les achats" valeur={v("achats.suivi") ? "1" : "0"}
-                    options={[
-                      { valeur: "0", titre: "Seulement les prix de vente", aide: "Le backoffice ne parle ni de prix d'achat ni de marge. Un arrivage reçu en partie se clôt sur ce qui est venu." },
-                      { valeur: "1", titre: "Prix d'achat, marges et fournisseurs", aide: "Un prix d'achat par déclinaison (moyen, recalculé à chaque arrivage), la marge de chaque commande et du mois, la valeur du stock, vos fournisseurs. Un arrivage reçu en partie laisse un reliquat attendu. Visible du propriétaire et de l'administrateur seulement." },
-                    ]}
-                  />
-                  <Alternative
-                    nom="equipe.preparation_restreinte" legende="Ce que voit le rôle Préparation" valeur={v("equipe.preparation_restreinte") ? "1" : "0"}
-                    options={[
-                      { valeur: "0", titre: "Tout, comme le reste de l'équipe", aide: "La préparation ouvre aussi la liste des clients et les devis. Pour une petite équipe où chacun fait un peu tout." },
-                      { valeur: "1", titre: "Les commandes, le catalogue et le stock seulement", aide: "La préparation n'ouvre ni la liste des clients ni les devis. Elle garde, sur chaque commande à préparer, le nom, le numéro et l'adresse du client." },
-                    ]}
-                  />
-                  <Alternative
-                    nom="backoffice.accueil" legende="En ouvrant le backoffice" valeur={String(v("backoffice.accueil") ?? "commandes")}
-                    options={[
-                      { valeur: "commandes", titre: "Les commandes", aide: "On arrive sur la liste des commandes à confirmer." },
-                      { valeur: "aujourdhui", titre: "Aujourd'hui", aide: "On arrive sur le travail du jour : commandes, colis, encaissements, stock à réassortir." },
-                    ]}
-                  />
                   {ferme("commande.relance_paniers") !== undefined ? (
                     <Verrou element="div" titre="Relance des paniers abandonnés" formule={ferme("commande.relance_paniers")!}
                       aide="Le panier d'un acheteur connecté, relancé une fois par l'équipe, message prêt." />
@@ -592,6 +562,65 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                   </p>
                 </fieldset>
                 <Pied modifie={modifie} retour={retourDe("commandes")} />
+              </form>
+            </Section>
+          ) : null}
+
+          {/* ---------------- Stock et achats (revue de Luna n° 2, G4) ---------------- */}
+          {groupe === "stock" ? (
+            <Section id="stock" titre="Le stock et les achats" description="Où sont rangées les pièces, quand un colis refusé revient en vente, et si le backoffice suit vos prix d'achat.">
+              <form action={action} method="post">
+                <input type="hidden" name="section" value="stock" />
+                <fieldset className="pile rg-corps" disabled={!modifie}>
+                  <Alternative
+                    nom="stock.retour_au_colis_revenu" legende="Un colis refusé à la livraison" valeur={v("stock.retour_au_colis_revenu") ? "1" : "0"}
+                    options={[
+                      { valeur: "0", titre: "Le stock revient au refus", aide: "Dès que le refus est enregistré, les pièces sont de nouveau en vente. Simple, si le livreur rapporte les colis le jour même." },
+                      { valeur: "1", titre: "Le stock revient avec le colis", aide: "Le refus laisse les pièces de côté ; la page Stock liste les colis qui reviennent, et « Colis revenu » sur la commande les remet en vente. Rien ne se revend avant d'être sur l'étagère." },
+                    ]}
+                  />
+                  <Alternative
+                    nom="stock.lieux" legende="Où est rangé le stock" valeur={v("stock.lieux") ? "1" : "0"}
+                    options={[
+                      { valeur: "0", titre: "Un seul stock", aide: "Tout est au même endroit : une quantité par déclinaison, rien de plus à tenir." },
+                      { valeur: "1", titre: "Plusieurs lieux (dépôt, magasin, réserve)", aide: "Vous nommez vos lieux dans Stock → Lieux. Chaque réception, inventaire ou casse se fait dans un lieu, et vous transférez des pièces de l'un à l'autre. La vitrine vend toujours le total." },
+                    ]}
+                  />
+                  <Alternative
+                    nom="achats.suivi" legende="Les achats" valeur={v("achats.suivi") ? "1" : "0"}
+                    options={[
+                      { valeur: "0", titre: "Seulement les prix de vente", aide: "Le backoffice ne parle ni de prix d'achat ni de marge. Un arrivage reçu en partie se clôt sur ce qui est venu." },
+                      { valeur: "1", titre: "Prix d'achat, marges et fournisseurs", aide: "Un prix d'achat par déclinaison (moyen, recalculé à chaque arrivage), la marge de chaque commande et du mois, la valeur du stock, vos fournisseurs. Un arrivage reçu en partie laisse un reliquat attendu. Visible du propriétaire et de l'administrateur seulement." },
+                    ]}
+                  />
+                </fieldset>
+                <Pied modifie={modifie} retour={retourDe("stock")} />
+              </form>
+            </Section>
+          ) : null}
+
+          {/* ---------------- Équipe (G4) ---------------- */}
+          {groupe === "equipe" ? (
+            <Section id="equipe" titre="L'équipe dans le backoffice" description="Ce que voit chaque rôle, et l'écran sur lequel on arrive. Les membres eux-mêmes s'invitent dans Équipe.">
+              <form action={action} method="post">
+                <input type="hidden" name="section" value="equipe" />
+                <fieldset className="pile rg-corps" disabled={!modifie}>
+                  <Alternative
+                    nom="equipe.preparation_restreinte" legende="Ce que voit le rôle Préparation" valeur={v("equipe.preparation_restreinte") ? "1" : "0"}
+                    options={[
+                      { valeur: "0", titre: "Tout, comme le reste de l'équipe", aide: "La préparation ouvre aussi la liste des clients et les devis. Pour une petite équipe où chacun fait un peu tout." },
+                      { valeur: "1", titre: "Les commandes, le catalogue et le stock seulement", aide: "La préparation n'ouvre ni la liste des clients ni les devis. Elle garde, sur chaque commande à préparer, le nom, le numéro et l'adresse du client." },
+                    ]}
+                  />
+                  <Alternative
+                    nom="backoffice.accueil" legende="En ouvrant le backoffice" valeur={String(v("backoffice.accueil") ?? "commandes")}
+                    options={[
+                      { valeur: "commandes", titre: "Les commandes", aide: "On arrive sur la liste des commandes à confirmer." },
+                      { valeur: "aujourdhui", titre: "Aujourd'hui", aide: "On arrive sur le travail du jour : commandes, colis, encaissements, stock à réassortir." },
+                    ]}
+                  />
+                </fieldset>
+                <Pied modifie={modifie} retour={retourDe("equipe")} />
               </form>
             </Section>
           ) : null}

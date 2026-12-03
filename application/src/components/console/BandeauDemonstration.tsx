@@ -8,7 +8,7 @@ import { Icone } from "./Icone";
    de chaque écran. */
 export function BandeauDemonstration({ vitrine }: { vitrine?: string | null }) {
   return (
-    <div className="ann-pile ann-pile-demonstration" role="region" aria-label="Boutique de démonstration">
+    <div className="ann-pile ann-pile-demonstration ann-pile-compacte" role="region" aria-label="Boutique de démonstration">
       <div className="ann ann-preparation">
         <Icone nom="oeil" taille={16} />
         <p className="ann-texte">
