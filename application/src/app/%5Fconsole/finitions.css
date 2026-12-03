@@ -549,3 +549,7 @@ a.tk-boutique:hover { text-decoration: underline; }
   content: ""; position: absolute; inset-block-start: .3125rem; inset-inline-end: .3125rem; inline-size: .5625rem; block-size: .5625rem;
   border-radius: 50%; background: var(--ui-rouge); box-shadow: 0 0 0 2px var(--ui-panneau);
 }
+
+/* Le message d'un champ que le navigateur refuse (MessagesChamps, revue de Luna n° 2, G1). */
+.champ-erreur { margin: .25rem 0 0; font-size: .8125rem; font-weight: 500; color: var(--ui-rouge, #B91C1C); }
+:is(input, select, textarea)[aria-invalid="true"] { border-color: var(--ui-rouge, #B91C1C) !important; }

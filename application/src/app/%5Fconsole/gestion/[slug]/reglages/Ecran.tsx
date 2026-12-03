@@ -273,6 +273,9 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
     ...(!enVitrine ? [{ groupe: null, href: `/gestion/${slug}/produits`, texte: "Aucun produit en vitrine : ajoutez vos premiers produits au catalogue" }] : []),
     ...(manquants.length ? [{ groupe: "legal" as Groupe, texte: `Informations légales : ${manquants.join(", ")}` }] : []),
     ...(sansContact ? [{ groupe: "contact" as Groupe, texte: "Aucun numéro pour vous joindre : ni WhatsApp, ni téléphone" }] : []),
+    // Une formule qui ouvre tout, et rien d'allumé : le dire ici (revue de Luna n° 2, P6) — les fonctions
+    // restent coupées tant que la boutique ne les choisit pas (rien ne s'allume à sa place).
+    ...(allumees === 0 ? [{ groupe: "vitrine" as Groupe, texte: `Aucune fonction de la vitrine allumée (0 sur ${fonctions.length}) : choisissez celles qui servent votre métier` }] : []),
     ...(retraitIncomplet ? [{ groupe: "livraison" as Groupe, ancre: "retrait", texte: "Retrait en magasin : l'adresse ou la ville du magasin manque" }] : []),
     ...(parZone && sansZone ? [{ groupe: "livraison" as Groupe, ancre: "gouvernorats", texte: `${sansZone} gouvernorat${sansZone > 1 ? "s" : ""} sans zone, au tarif fixe` }] : []),
     ...(auPoids && sansPoids ? [{ groupe: "livraison" as Groupe, ancre: "poids", texte: `${sansPoids} déclinaison${sansPoids > 1 ? "s" : ""} sans poids : 0 kg dans le supplément` }] : []),

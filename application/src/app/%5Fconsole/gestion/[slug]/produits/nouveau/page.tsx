@@ -80,7 +80,7 @@ export default async function NouveauProduit({ params, searchParams }: {
           </div>
           <div className="champ">
             <label htmlFor="stock">Stock de départ <span className="facultatif">pièces, par déclinaison</span></label>
-            <input id="stock" name="stock" inputMode="numeric" pattern="[0-9]*" maxLength={5} defaultValue={v.stock ?? ""} placeholder="0" />
+            <input id="stock" name="stock" inputMode="numeric" pattern="[0-9]*" title="Un nombre de pièces : zéro ou plus, en chiffres." maxLength={5} defaultValue={v.stock ?? ""} placeholder="0" />
           </div>
         </div>
 

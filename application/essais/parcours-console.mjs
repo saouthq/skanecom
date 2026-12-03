@@ -636,8 +636,12 @@ await etape("ouvrir la boutique", async () => {
       `ses visiteurs voient « Ouverture prochaine » (HTTP ${ra.status()}), pas une page d'entretien`);
     await capture(attente, "vitrine-ouverture-prochaine");
     await attente.close();
-    // Puis au public : un geste, en haut de sa fiche.
-    await envoie(page, page.locator(".page-actions").getByRole("button", { name: "Ouvrir au public" }));
+    // Puis au public, en haut de sa fiche : le même pli redit ce qui manque encore (revue de Luna n° 2, P5).
+    await clic(page, page.locator(".page-actions summary", { hasText: "Ouvrir au public" }));
+    const rappel = await page.locator(".page-actions .bt-confirmer-panneau").innerText();
+    verifie(rappel.includes("mise en place n'est pas finie") || rappel.includes("Tout est prêt"),
+      `avant le public, le pli redit l'état de la mise en place (« ${rappel.replace(/\s+/g, " ").slice(0, 70)}… »)`);
+    await envoie(page, page.locator(".page-actions").getByRole("button", { name: /^Ouvrir au public/ }));
     await page.waitForURL(/ouverte\+au\+public/);
   } else {
     note("mise en place complète : « Ouvrir la boutique » propose l'ouverture au public");

@@ -38,14 +38,15 @@ export default async function Boutique({ children, params }: {
   const principal = domaines.find((d) => d.principal)?.hote;
   const hoteConsole = (await headers()).get("host");
   const enPreparation = b.statut === "en_preparation";
+  // Ouverte « pour l'équipe seulement » : active, mais ses visiteurs voient la page « Ouverture prochaine ».
+  const equipeSeule = b.statut === "active" && ((await etatMaintenance()).boutiques[b.slug]?.message ?? "").trim() === MOT_OUVERTURE;
   const [equipe, { data: modules }, { data: mep }] = await Promise.all([
     equipeDe(b.id),
     clientService().rpc("console_modules", { p_boutique_id: b.id }),
-    // Ouvrir pour la première fois : ce qui manque encore, dit avant (une boutique vide s'ouvrait d'un toucher).
-    enPreparation ? clientService().rpc("console_mise_en_place", { p_boutique_id: b.id }) : Promise.resolve({ data: null }),
+    // Ouvrir pour la première fois, ou au public après l'équipe : ce qui manque encore, dit avant
+    // (revue de Luna n° 2, P5 — depuis « pour l'équipe », le public s'ouvrait d'un clic, sans rappel).
+    enPreparation || equipeSeule ? clientService().rpc("console_mise_en_place", { p_boutique_id: b.id }) : Promise.resolve({ data: null }),
   ]);
-  // Ouverte « pour l'équipe seulement » : active, mais ses visiteurs voient la page « Ouverture prochaine ».
-  const equipeSeule = b.statut === "active" && ((await etatMaintenance()).boutiques[b.slug]?.message ?? "").trim() === MOT_OUVERTURE;
   const actifs = equipe.filter((m) => m.actif).length;
   const modulesActifs = ((modules ?? []) as { actif: boolean }[]).filter((m) => m.actif).length;
   const base = `/boutiques/${b.slug}`;
@@ -90,7 +91,25 @@ export default async function Boutique({ children, params }: {
             {role === "super_admin" && equipeSeule ? (
               <form action={`${base}/statut`} method="post">
                 <input type="hidden" name="boutique_id" value={b.id} />
-                <button type="submit" name="statut" value="public" className="btn btn-primaire"><Icone nom="alimentation" taille={16} /> Ouvrir au public</button>
+                {/* Le même pli qu'à la première ouverture : ce qui manque, puis le geste. */}
+                <details className="bt-confirmer" data-reste-ouvert>
+                  <summary className="btn btn-primaire"><Icone nom="alimentation" taille={16} /> Ouvrir au public</summary>
+                  <div className="bt-confirmer-panneau" role="group" aria-label="Confirmer l'ouverture au public">
+                    {manques.length ? (
+                      <>
+                        <p><b>Sa mise en place n&apos;est pas finie.</b> Ouverte au public, sa vitrine est servie à tous, telle quelle :</p>
+                        <ul className="bt-manques">
+                          {manques.map((m) => <li key={m.cle}><b>{m.titre}</b>{m.detail ? <> : {m.detail}</> : null}</li>)}
+                        </ul>
+                      </>
+                    ) : <p><b>Tout est prêt.</b> Sa page d&apos;attente se lève : la vitrine est servie à tous.</p>}
+                    <div className="bt-ouvrir-choix">
+                      <button type="submit" name="statut" value="public" className={manques.length ? "btn btn-second btn-petit" : "btn btn-primaire btn-petit"}>
+                        {manques.length ? "Ouvrir au public quand même" : "Ouvrir au public"}
+                      </button>
+                    </div>
+                  </div>
+                </details>
               </form>
             ) : null}
             {role === "super_admin" ? <form action={`${base}/statut`} method="post">

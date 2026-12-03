@@ -1,3 +1,4 @@
+import { MessagesChamps } from "@/components/console/MessagesChamps";
 import type { Metadata } from "next";
 import "../globals.css";
 /* La feuille de la console (feuille.css : console.css, ses finitions, son
@@ -59,6 +60,7 @@ export default function RacineConsole({ children }: { children: React.ReactNode 
       <body className="console min-h-full flex flex-col bg-fond text-encre">
         <Suspense fallback={null}><ProgressionNavigation /></Suspense>
         <EnvoiFormulaires />
+        <MessagesChamps />
         <FermeConfirmations />
         <EnvoiAuChangement />
         <BordsOnglets />
