@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(7);
+select plan(9);
 
 select is(private.nombre_lu('2 000 W'), 2000::numeric, 'un nombre lu dans « 2 000 W »');
 select is(private.nombre_lu(E'5,4 kg'), 5.4::numeric, 'et dans « 5,4 kg » (espace insécable)');
@@ -22,9 +22,19 @@ select is((public.gestion_convertir_en_nombre(tests.id('A'), (select id from pub
   'passée en nombre');
 select is((select caracteristiques ->> 'puissance_essai' from public.produits where boutique_id = tests.id('A') and caracteristiques ? 'puissance_essai'), '1400',
   '« 1 400 W » réécrit 1400, l''unité posée sur la caractéristique');
-select is(public.gestion_completer_caracteristique(tests.id('A'), (select id from public.attributs where boutique_id = tests.id('A') and cle = 'puissance_essai'),
-  jsonb_build_object((select id::text from public.produits where boutique_id = tests.id('A') and not caracteristiques ? 'puissance_essai' order by created_at limit 1), '900 W')), 1,
+select is((public.gestion_completer_caracteristique(tests.id('A'), (select id from public.attributs where boutique_id = tests.id('A') and cle = 'puissance_essai'),
+  jsonb_build_object((select id::text from public.produits where boutique_id = tests.id('A') and not caracteristiques ? 'puissance_essai' order by created_at limit 1), '900 W')) ->> 'faits')::int, 1,
   'la saisie en série enregistre ce qui est rempli');
+
+-- Une case fausse ne fait plus perdre les justes (revue de Luna, C11).
+create temp table r as select public.gestion_completer_caracteristique(tests.id('A'),
+  (select id from public.attributs where boutique_id = tests.id('A') and cle = 'puissance_essai'),
+  (select jsonb_object_agg(id::text, case when n = 1 then '650' else 'abc' end)
+     from (select id, row_number() over (order by created_at) n from public.produits
+            where boutique_id = tests.id('A') order by created_at limit 2) x)) as j;
+select is(((select j from r) ->> 'faits')::int, 1, 'la valeur juste (650) est gardée');
+select ok(jsonb_array_length((select j from r) -> 'refusees') = 1 and ((select j from r) -> 'refusees' -> 0 ->> 'message') like '%attend un nombre%',
+  'la fausse (« abc ») revient seule, avec sa raison');
 
 select * from finish();
 rollback;

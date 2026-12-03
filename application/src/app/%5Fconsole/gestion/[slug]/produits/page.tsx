@@ -304,6 +304,19 @@ export default async function Catalogue({
       )}
 
       <Pagination page={page} pages={pages} total={liste.total} parPage={PAR_PAGE} lien={(n) => lien(filtre.cle, n)} unite={["produit", "produits"]} />
+
+      {/* L'import en masse se fait avec SkanEcom (accompagnement) : le dire ici, où on le cherche (revue de Luna, C9). */}
+      {peutCreer ? (
+        <p className="aide cat-import">
+          <Icone nom="importer" taille={14} /> Un fichier Excel de votre fournisseur, des centaines de références ?{" "}
+          <Link href={`/gestion/${slug}/assistance/nouveau?${new URLSearchParams({
+            categorie: "question",
+            sujet: "Importer un fichier de catalogue",
+            texte: "Bonjour, j'ai un fichier de catalogue à importer (nom, référence, prix, stock…). Comment vous l'envoyer ? Merci.",
+            depuis: `/gestion/${slug}/produits`,
+          })}`}>SkanEcom l&apos;importe pour vous</Link>, en une fois, après vérification ligne par ligne.
+        </p>
+      ) : null}
     </>
   );
 }

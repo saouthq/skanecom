@@ -137,7 +137,7 @@ export function EspacePro({ boutiqueId }: { boutiqueId: string }) {
   );
 
   return (
-    <section className="pro-espace" data-statut={compte?.statut ?? "aucun"} aria-labelledby="pro-titre">
+    <section id="pro" className="pro-espace" data-statut={compte?.statut ?? "aucun"} aria-labelledby="pro-titre">
       <div className="pro-tete">
         <span className="pro-icone" aria-hidden="true">
           {compte?.statut === "valide" ? <Coche taille={18} /> : <Lot taille={18} />}

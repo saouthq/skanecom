@@ -101,6 +101,8 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
   const saisies = Object.entries(quantites).filter(([, q]) => QUANTITE.test(q) && Number(q) > 0);
   const pieces = saisies.reduce((s, [, q]) => s + Number(q), 0);
   const invalides = Object.values(quantites).filter((q) => q !== "" && !QUANTITE.test(q)).length;
+  // « -3 » n'est pas illisible : c'est une quantité négative, et le dire aide à corriger (revue de Luna).
+  const negatives = Object.values(quantites).filter((q) => /^\s*[-−]\s*\d+\s*$/.test(q)).length;
   const stockDe = new Map(produits.flatMap((p) => p.variantes.map((v) => [v.id, v.stock] as const)));
   const aPrecommander = saisies.filter(([id]) => (stockDe.get(id) ?? 0) <= 0).length;
   // Le montant de la commande au fournisseur : les lignes dont le prix est tapé.
@@ -262,7 +264,8 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
               {aPrecommander ? <span className="discret"> · {aPrecommander} épuisée{aPrecommander > 1 ? "s" : ""}</span> : null}
             </>
           )}
-          {invalides ? <span className="rc-invalide"> · {invalides} quantité{invalides > 1 ? "s" : ""} illisible{invalides > 1 ? "s" : ""}</span> : null}
+          {negatives ? <span className="rc-invalide"> · {negatives} quantité{negatives > 1 ? "s" : ""} négative{negatives > 1 ? "s" : ""} : on reçoit des pièces, en chiffres positifs</span> : null}
+          {invalides - negatives ? <span className="rc-invalide"> · {invalides - negatives} quantité{invalides - negatives > 1 ? "s" : ""} illisible{invalides - negatives > 1 ? "s" : ""}</span> : null}
         </p>
         <button type="submit" className="btn btn-primaire" disabled={saisies.length === 0 || invalides > 0}>
           <Icone nom="calendrier" taille={16} /> {arrivage ? "Enregistrer les changements" : "Annoncer l'arrivage"}

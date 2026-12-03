@@ -142,6 +142,11 @@
 html:has(.whatsapp-flottant) footer[data-zone="pied"] { padding-block-end: calc(4.5rem + env(safe-area-inset-bottom)); }
 /* Pendant la commande et sur sa page de fin : rien ne détourne de « Confirmer ». */
 html:has(.tunnel-page, .merci) .whatsapp-flottant { display: none; }
+/* Au bout d'une liste (un devis, ses commandes), la dernière ligne ne finit
+   plus sous la bulle : la page garde sa hauteur en réserve (revue de Luna). */
+@media (max-width: 699px) {
+  html:has(.whatsapp-flottant) main { padding-block-end: 4.5rem; }
+}
 /* La confirmation d'un ajout, en bas du téléphone : il s'efface le temps qu'elle est là. */
 @media (max-width: 699px) {
   .whatsapp-flottant { transition: transform .3s var(--theme-courbe), box-shadow .3s var(--theme-courbe), opacity .2s; }

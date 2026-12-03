@@ -61,6 +61,7 @@ export function FormLot({ action, produits, lot, suffixe }: {
           <div className="champ" key={i}>
             <label htmlFor={id(`produit-${i}`)}>Produit {i + 1}{i < 2 ? "" : " (facultatif)"}</label>
             <select id={id(`produit-${i}`)} name="produit" required={i < 2} value={choix[i]}
+                    title={i === 1 ? "Un pack réunit au moins 2 produits : choisissez le deuxième." : i === 0 ? "Choisissez le premier produit du pack." : undefined}
                     onChange={(e) => setChoix((c) => c.map((x, j) => (j === i ? e.target.value : x)))}>
               <option value="">{i < 2 ? "Choisir un produit…" : "Aucun"}</option>
               {rayons.map((r) => (

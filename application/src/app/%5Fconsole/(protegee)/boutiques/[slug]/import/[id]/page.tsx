@@ -1,3 +1,4 @@
+import { messageLigneImport } from "@/lib/console/import";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -94,7 +95,7 @@ export default async function RapportImport({ params }: { params: Promise<{ slug
               <thead><tr><th>Ligne</th><th>Problème</th></tr></thead>
               <tbody>
                 {r.erreurs.map((e, i) => (
-                  <tr key={i}><td className="tabular-nums">{e.ligne}</td><td>{e.message}</td></tr>
+                  <tr key={i}><td className="tabular-nums">{e.ligne}</td><td>{messageLigneImport(e.message)}</td></tr>
                 ))}
               </tbody>
             </table>

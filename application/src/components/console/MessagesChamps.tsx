@@ -29,6 +29,9 @@ export function messageDuChamp(champ: HTMLInputElement | HTMLSelectElement | HTM
   const v = champ.validity;
   const nom = libelleDe(champ);
   if (v.valueMissing) {
+    // Une phrase posée sur le champ (title) dit mieux que la règle générale :
+    // « Un pack réunit au moins 2 produits » plutôt que « Choisissez : produit 2 ».
+    if (champ.title) return champ.title;
     if (champ instanceof HTMLInputElement && (champ.type === "radio" || champ.type === "checkbox")) {
       return champ.type === "radio" ? "Choisissez une des options." : "Cochez cette case pour continuer.";
     }

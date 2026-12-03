@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "@/components/ImageFichier";
 import Link from "next/link";
+import { Confirmation } from "@/components/console/Confirmation";
 import { notFound } from "next/navigation";
 import { Etoiles } from "@/components/Etoiles";
 import { EnTetePage } from "@/components/console/Coquille";
@@ -113,13 +114,17 @@ export default async function Avis({
                         <Image src={urlFichier(ph.chemin)} alt="" fill sizes="112px" />
                       </a>
                       {modere ? (
-                        <form action={action} method="post">
-                          <input type="hidden" name="avis" value={a.id} />
-                          <input type="hidden" name="photo" value={ph.id} />
-                          <input type="hidden" name="geste" value="retirer_photo" />
-                          <input type="hidden" name="filtre" value={filtre.cle} />
-                          <button className="btn-lien av-photo-retirer" aria-label={`Retirer la photo ${i + 1} de cet avis`}>Retirer</button>
-                        </form>
+                        // « Retirer » à côté de « Retirer » l'avis : la photo partait en un clic (revue de Luna).
+                        <Confirmation
+                          id={`retirer-photo-${ph.id}`}
+                          declencheur="Retirer la photo"
+                          classeDeclencheur="btn-lien av-photo-retirer"
+                          titre="Retirer cette photo de l'avis ?"
+                          texte="La photo disparaît de l'avis, sur la vitrine comme ici. Le texte et la note restent."
+                          action={action}
+                          champs={{ avis: a.id, photo: ph.id, geste: "retirer_photo", filtre: filtre.cle }}
+                          bouton="Oui, retirer la photo"
+                        />
                       ) : null}
                     </li>
                   ))}

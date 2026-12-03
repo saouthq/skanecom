@@ -65,6 +65,8 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
   const saisies = Object.entries(quantites).filter(([, q]) => QUANTITE.test(q) && Number(q) > 0);
   const pieces = saisies.reduce((s, [, q]) => s + Number(q), 0);
   const invalides = Object.values(quantites).filter((q) => q !== "" && !QUANTITE.test(q)).length;
+  // « -3 » n'est pas illisible : c'est une quantité négative, et le dire aide à corriger (revue de Luna).
+  const negatives = Object.values(quantites).filter((q) => /^\s*[-−]\s*\d+\s*$/.test(q)).length;
   // Le récapitulatif : chaque ligne saisie, même cachée par le filtre.
   const recap = saisies.map(([id, q]) => {
     const p = produits.find((x) => x.variantes.some((v) => v.id === id));
@@ -272,7 +274,8 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
               <b className="tabular-nums">{pieces}</b> pièce{pieces > 1 ? "s" : ""} sur <b className="tabular-nums">{saisies.length}</b> déclinaison{saisies.length > 1 ? "s" : ""}
             </>
           )}
-          {invalides ? <span className="rc-invalide"> · {invalides} quantité{invalides > 1 ? "s" : ""} illisible{invalides > 1 ? "s" : ""}</span> : null}
+          {negatives ? <span className="rc-invalide"> · {negatives} quantité{negatives > 1 ? "s" : ""} négative{negatives > 1 ? "s" : ""} : on reçoit des pièces, en chiffres positifs</span> : null}
+          {invalides - negatives ? <span className="rc-invalide"> · {invalides - negatives} quantité{invalides - negatives > 1 ? "s" : ""} illisible{invalides - negatives > 1 ? "s" : ""}</span> : null}
         </p>
         {lieux.length > 0 ? (
           <select name="lieu" className="entree rc-lieu" aria-label="Le lieu où entrent les pièces" defaultValue={lieux.find((l) => l.recoit_les_arrivages)?.id ?? lieux[0].id}>

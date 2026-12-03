@@ -98,6 +98,13 @@ export default async function TableauDeBord({
               </Link>
             ))}
           </nav>
+          {/* L'export sur la période affichée aussi, pas seulement « Une période précise » (revue de Luna, C4). */}
+          {PEUT_FIXER.includes(boutique.role) ? (
+            <a className="btn btn-second" href={`/gestion/${slug}/export/commandes?${new URLSearchParams({ du: String(t.du).slice(0, 10), au: String(t.au).slice(0, 10) })}`} download
+               title={`Les commandes des ${jours} derniers jours, dans un tableur`}>
+              <Icone nom="fichier" taille={16} /> Exporter
+            </a>
+          ) : null}
         </>}
       />
 

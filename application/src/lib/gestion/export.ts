@@ -1,4 +1,7 @@
 import { formateMontant } from "@/lib/prix";
+import { LIBELLES_ORIGINE_REFUS, LIBELLES_STATUT } from "@/lib/gestion/libelles";
+import { LIBELLES_MOTIF } from "@/lib/gestion/catalogue";
+import { LIBELLES_STATUT_SAV } from "@/lib/gestion/sav";
 
 /* ============================================================================
    L'EXPORT DES DONNÉES (B8) — les jeux que la base rend
@@ -10,24 +13,35 @@ import { formateMontant } from "@/lib/prix";
    ========================================================================== */
 
 type Format = "texte" | "montant" | "date" | "jour" | "oui_non" | "nombre";
-type Colonne = { cle: string; titre: string; format?: Format };
+/** Une colonne codée (« cod », « livree ») s'écrit avec les mots de l'écran
+ *  (revue de Luna, C3) : le comptable lit « Paiement à la livraison ». */
+type Colonne = { cle: string; titre: string; format?: Format; mots?: Record<string, string> };
+
+const ORIGINES: Record<string, string> = { vitrine: "Vitrine", differee: "Vitrine", manuelle: "Saisie par l'équipe", import: "Import" };
+const CANAUX: Record<string, string> = {
+  telephone: "Téléphone", whatsapp: "WhatsApp", instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", magasin: "Magasin", autre: "Autre",
+};
+const LIVRAISONS: Record<string, string> = { domicile: "À domicile", retrait: "Retrait en magasin" };
+const PAIEMENTS: Record<string, string> = { cod: "Paiement à la livraison", konnect: "En ligne (Konnect)", flouci: "En ligne (Flouci)" };
+const STATUTS_PAIEMENT: Record<string, string> = { en_attente: "En attente", paye: "Payé", echoue: "Échoué", rembourse: "Remboursé" };
+const CONFIANCES: Record<string, string> = { normal: "Normale", surveille: "À surveiller", bloque: "Bloqué" };
 
 export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Colonne[]; module?: string; reglage?: string }> = {
   commandes: {
     titre: "Commandes",
     aide: "Une ligne par commande : client, adresse, montants, étapes.",
     colonnes: [
-      { cle: "numero", titre: "Numéro" }, { cle: "date", titre: "Date", format: "date" }, { cle: "statut", titre: "Statut" },
-      { cle: "origine", titre: "Origine" }, { cle: "canal", titre: "Canal" }, { cle: "saisie_par", titre: "Saisie par" },
+      { cle: "numero", titre: "Numéro" }, { cle: "date", titre: "Date", format: "date" }, { cle: "statut", titre: "Statut", mots: LIBELLES_STATUT },
+      { cle: "origine", titre: "Origine", mots: ORIGINES }, { cle: "canal", titre: "Canal", mots: CANAUX }, { cle: "saisie_par", titre: "Saisie par" },
       { cle: "nom", titre: "Nom" }, { cle: "telephone", titre: "Téléphone" },
-      { cle: "email", titre: "E-mail" }, { cle: "mode_livraison", titre: "Livraison" },
+      { cle: "email", titre: "E-mail" }, { cle: "mode_livraison", titre: "Livraison", mots: LIVRAISONS },
       { cle: "adresse", titre: "Adresse" }, { cle: "complement", titre: "Complément" },
       { cle: "ville", titre: "Ville" }, { cle: "gouvernorat", titre: "Gouvernorat" }, { cle: "code_postal", titre: "Code postal" },
       { cle: "zone", titre: "Zone" }, { cle: "sous_total", titre: "Sous-total", format: "montant" },
       { cle: "frais_livraison", titre: "Frais de livraison", format: "montant" }, { cle: "remise", titre: "Remise", format: "montant" }, { cle: "code_promo", titre: "Code promo" },
-      { cle: "total", titre: "Total", format: "montant" }, { cle: "paiement", titre: "Paiement" },
-      { cle: "statut_paiement", titre: "Statut du paiement" }, { cle: "transporteur", titre: "Transporteur" },
-      { cle: "suivi", titre: "Numéro de suivi" }, { cle: "refus_origine", titre: "Refus : origine" },
+      { cle: "total", titre: "Total", format: "montant" }, { cle: "paiement", titre: "Paiement", mots: PAIEMENTS },
+      { cle: "statut_paiement", titre: "Statut du paiement", mots: STATUTS_PAIEMENT }, { cle: "transporteur", titre: "Transporteur" },
+      { cle: "suivi", titre: "Numéro de suivi" }, { cle: "refus_origine", titre: "Refus : origine", mots: LIBELLES_ORIGINE_REFUS },
       { cle: "refus_commentaire", titre: "Refus : commentaire" }, { cle: "motif_annulation", titre: "Motif d'annulation" },
       { cle: "note_client", titre: "Note du client" }, { cle: "confirmee_le", titre: "Confirmée le", format: "date" },
       { cle: "expediee_le", titre: "Expédiée le", format: "date" }, { cle: "livree_le", titre: "Livrée le", format: "date" },
@@ -38,7 +52,7 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
     titre: "Articles des commandes",
     aide: "Une ligne par article commandé, pour compter ce qui se vend.",
     colonnes: [
-      { cle: "numero", titre: "Commande" }, { cle: "date", titre: "Date", format: "date" }, { cle: "statut", titre: "Statut" },
+      { cle: "numero", titre: "Commande" }, { cle: "date", titre: "Date", format: "date" }, { cle: "statut", titre: "Statut", mots: LIBELLES_STATUT },
       { cle: "produit", titre: "Produit" }, { cle: "declinaison", titre: "Déclinaison" }, { cle: "reference", titre: "Référence" },
       { cle: "quantite", titre: "Quantité", format: "nombre" }, { cle: "prix_unitaire", titre: "Prix unitaire", format: "montant" },
       { cle: "total", titre: "Total", format: "montant" },
@@ -50,7 +64,7 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
     colonnes: [
       { cle: "nom", titre: "Nom" }, { cle: "telephone", titre: "Téléphone" }, { cle: "email", titre: "E-mail" },
       { cle: "compte", titre: "Compte", format: "oui_non" }, { cle: "commandes", titre: "Commandes", format: "nombre" },
-      { cle: "refus", titre: "Refus", format: "nombre" }, { cle: "confiance", titre: "Confiance" },
+      { cle: "refus", titre: "Refus", format: "nombre" }, { cle: "confiance", titre: "Confiance", mots: CONFIANCES },
       { cle: "depuis", titre: "Client depuis", format: "date" }, { cle: "note", titre: "Note de l'équipe" },
     ],
   },
@@ -71,7 +85,7 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
     aide: "Chaque réception, vente, retour, inventaire et casse.",
     colonnes: [
       { cle: "date", titre: "Date", format: "date" }, { cle: "reference", titre: "Référence" }, { cle: "produit", titre: "Produit" },
-      { cle: "motif", titre: "Motif" }, { cle: "mouvement", titre: "Mouvement", format: "nombre" },
+      { cle: "motif", titre: "Motif", mots: LIBELLES_MOTIF }, { cle: "mouvement", titre: "Mouvement", format: "nombre" },
       { cle: "stock_apres", titre: "Stock après", format: "nombre" }, { cle: "commande", titre: "Commande" },
       { cle: "auteur", titre: "Auteur" }, { cle: "commentaire", titre: "Commentaire" },
     ],
@@ -81,7 +95,7 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
     aide: "Une ligne par demande : l'article, ce qu'a dit le client, comment elle s'est close.",
     module: "sav",
     colonnes: [
-      { cle: "numero", titre: "Demande" }, { cle: "date", titre: "Date", format: "date" }, { cle: "statut", titre: "Statut" },
+      { cle: "numero", titre: "Demande" }, { cle: "date", titre: "Date", format: "date" }, { cle: "statut", titre: "Statut", mots: LIBELLES_STATUT_SAV },
       { cle: "issue", titre: "Issue" }, { cle: "commande", titre: "Commande" }, { cle: "nom", titre: "Nom" },
       { cle: "telephone", titre: "Téléphone" }, { cle: "produit", titre: "Produit" }, { cle: "declinaison", titre: "Déclinaison" },
       { cle: "reference", titre: "Référence" }, { cle: "numero_serie", titre: "Numéro de série" },
@@ -152,6 +166,9 @@ export function tableurCsv(titres: string[], lignes: string[][]): string {
 export function versCsv(quoi: string, lignes: Record<string, unknown>[]): string {
   const { colonnes } = EXPORTS[quoi];
   const tete = colonnes.map((c) => cellule(c.titre)).join(";");
-  const corps = lignes.map((l) => colonnes.map((c) => cellule(valeur(l[c.cle], c.format))).join(";"));
+  const corps = lignes.map((l) => colonnes.map((c) => {
+    const brut = l[c.cle];
+    return cellule(c.mots && typeof brut === "string" ? (c.mots[brut] ?? brut) : valeur(brut, c.format));
+  }).join(";"));
   return "﻿" + [tete, ...corps].join("\r\n") + "\r\n";
 }

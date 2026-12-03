@@ -589,7 +589,8 @@ export default async function FicheCommande({
             </span>
           ) : prise.pris_par === prise.moi ? (
             <button type="submit" name="qui" value="" className="btn btn-second btn-petit">Ne plus m&apos;en occuper</button>
-          ) : (
+          ) : role === "lecture" ? null : (
+            // Le rôle Lecture seule ne prend rien en charge : le bouton ne lui est plus proposé pour être refusé (revue de Luna, C7).
             <button type="submit" name="qui" value="moi" className="btn btn-second btn-petit">Je m&apos;en occupe</button>
           )}
         </form>

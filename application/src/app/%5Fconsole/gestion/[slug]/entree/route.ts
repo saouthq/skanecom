@@ -32,6 +32,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   const { data } = await sb.rpc("gestion_demandes_etat", { p_boutique_id: boutique.boutique_id });
   const d = data as { actif: boolean; site_vitrine: boolean; total: number } | null;
   if (d?.site_vitrine && (d.actif || d.total)) return vers(`/gestion/${slug}/demandes`);
+  // Un site vitrine sans formulaire : son quotidien est le catalogue, pas une liste de commandes vide (revue de Luna, E3).
+  if (d?.site_vitrine) return vers(`/gestion/${slug}/produits`);
   // La page d'arrivée choisie par la boutique (réglage backoffice.accueil) : les commandes, ou le travail du jour.
   const { data: r } = await sb.from("reglages").select("valeur").eq("boutique_id", boutique.boutique_id).eq("cle", "backoffice.accueil").maybeSingle();
   return vers(r?.valeur === "aujourdhui" ? `/gestion/${slug}/aujourdhui` : `/gestion/${slug}`);

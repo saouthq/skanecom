@@ -42,6 +42,12 @@ function ListeBoutique({ cadre }: { cadre: Cadre }) {
           <Link href="/garantie-et-sav">{t.sav.lienPied}</Link>
         </li>
       ) : null}
+      {/* Rien ne disait à un artisan qu'il peut avoir des prix pro (revue de Luna) : le compte l'explique. */}
+      {cadre.comptesPro && !cadre.siteVitrine ? (
+        <li>
+          <Link href="/compte#pro">{t.pied.professionnels}</Link>
+        </li>
+      ) : null}
     </ul>
   );
 }

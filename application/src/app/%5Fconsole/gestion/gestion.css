@@ -417,6 +417,8 @@ a[aria-current="page"] .compte-alerte { background: var(--ui-ambre); color: #fff
   .cat-actions-sec .btn { flex: none; }
 }
 .cat-parcours { display: grid; gap: .75rem; margin-block: -.5rem 1.25rem; }
+.cat-import { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .375rem; margin-block-start: 1.5rem; }
+.cat-import > .icone { color: var(--ui-texte-3); }
 .cat-rayons {
   display: flex; gap: .375rem; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
   margin-inline: -1rem; padding-inline: 1rem; scroll-padding-inline: 1rem;

@@ -229,7 +229,9 @@ export function lisLignes(tableau: Lignes, attributs: AttributImport[] = []): Le
         }
         case "prix": {
           const p = millimes(v);
-          if (Number.isNaN(p)) l.erreurs.push(`Prix illisible : « ${v} »`);
+          // « -4 » n'est pas illisible : il est négatif, et le dire aide à corriger (revue de Luna, C8).
+          if (/^\s*[-−]/.test(v)) l.erreurs.push(`Prix négatif : « ${v} » — le prix doit être positif`);
+          else if (Number.isNaN(p)) l.erreurs.push(`Prix illisible : « ${v} » (écrivez par exemple 189,000)`);
           else l.prix_millimes = p;
           break;
         }
@@ -272,7 +274,7 @@ export function lisLignes(tableau: Lignes, attributs: AttributImport[] = []): Le
     });
     if (!l.produit) l.erreurs.push("Nom du produit manquant");
     if (!l.reference) l.erreurs.push("Référence manquante");
-    if (l.prix_millimes === null && !l.erreurs.some((e) => e.startsWith("Prix illisible"))) l.erreurs.push("Prix manquant");
+    if (l.prix_millimes === null && !l.erreurs.some((e) => e.startsWith("Prix illisible") || e.startsWith("Prix négatif"))) l.erreurs.push("Prix manquant");
     l.produit_slug = slug(l.produit) || slug(l.reference);
     lignes.push(l);
   }
@@ -330,4 +332,14 @@ export function modeleCsv(): string {
     "Valise rigide 4 roues;VAL-55-NOIR;6191234500016;189,000;;12;Bagages > Valises;Maymar;Coque ABS, roues 360°;2,6;Noir;Cabine 55 cm",
     "Valise rigide 4 roues;VAL-65-NOIR;6191234500023;259,000;289,000;6;Bagages > Valises;Maymar;;3,4;Noir;Moyenne 65 cm",
   ].join("\r\n") + "\r\n";
+}
+
+/** Un message de la base, dit pour l'équipe qui corrige le fichier (revue de
+ *  Luna, C8) : « Même combinaison () que la ligne 2 » ne disait pas quoi faire. */
+export function messageLigneImport(message: string): string {
+  const m = /^Même combinaison \(\s*\) que la ligne (\d+)/.exec(message);
+  if (m) return `Le même produit qu'à la ligne ${m[1]}, sans option qui les distingue : ajoutez une colonne d'option (Taille, Couleur…) et remplissez-la, ou fusionnez les deux lignes.`;
+  const n = /^Même combinaison \((.+)\) que la ligne (\d+)/.exec(message);
+  if (n) return `Le même produit, avec les mêmes options (${n[1]}), qu'à la ligne ${n[2]} : une des deux lignes est en double.`;
+  return message;
 }

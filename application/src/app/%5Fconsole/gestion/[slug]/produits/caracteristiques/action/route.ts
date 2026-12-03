@@ -79,8 +79,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       if (!Object.keys(valeurs).length) return vers(`${ici}&${new URLSearchParams({ erreur: "Rien à enregistrer : remplissez au moins une case." })}`);
       const { data, error } = await sb.rpc("gestion_completer_caracteristique", { p_boutique_id: b, p_attribut_id: id, p_valeurs: valeurs });
       if (error) return vers(`${ici}&${new URLSearchParams({ erreur: MESSAGES[error.hint ?? ""] ?? messageCatalogue(error.hint, error.message) })}`);
-      const n = Number(data ?? 0);
-      return vers(`${ici}&${new URLSearchParams({ ok: `${n} produit${n > 1 ? "s" : ""} complété${n > 1 ? "s" : ""}.` })}`);
+      // Les cases justes sont gardées ; les refusées reviennent nommées (revue de Luna, C11).
+      const r = data as { faits: number; refusees: { nom: string | null; valeur: string; message: string }[] };
+      const n = r.faits;
+      const ok = n ? `${n} produit${n > 1 ? "s" : ""} complété${n > 1 ? "s" : ""}.` : "";
+      if (!r.refusees.length) return vers(`${ici}&${new URLSearchParams({ ok })}`);
+      const raisons = r.refusees.slice(0, 5).map((x) => `${x.nom ?? "un produit"} (« ${x.valeur} ») : ${x.message.replace(/^« [^»]+ » /, "")}`).join(" ; ");
+      const reste = r.refusees.length > 5 ? ` ; et ${r.refusees.length - 5} autre${r.refusees.length - 5 > 1 ? "s" : ""}` : "";
+      const erreur = `${r.refusees.length} valeur${r.refusees.length > 1 ? "s" : ""} refusée${r.refusees.length > 1 ? "s" : ""}, les autres sont gardées — ${raisons}${reste}.`;
+      return vers(`${ici}&${new URLSearchParams(ok ? { ok, erreur } : { erreur })}`);
     }
     default:
       return retour("Geste inconnu.");
