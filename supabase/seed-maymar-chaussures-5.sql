@@ -36,8 +36,10 @@ begin
   select b, depot, v.id, v.stock - 2 from public.variantes v where v.boutique_id = b and v.stock > 2;
 
   -- Les tickets d'exemple (s'il y a quelqu'un pour les avoir écrits)
-  select m.user_id into gerant from plateforme.membres m
-   where m.boutique_id = b and m.actif and m.role = 'proprietaire' order by m.user_id limit 1;
+  -- Qui les a écrits : le compte de démonstration commun (« demo@… »), jamais le compte d'une personne
+  -- (son adresse se lirait dans le ticket, que tout visiteur de la démonstration peut ouvrir).
+  select m.user_id into gerant from plateforme.membres m join auth.users u on u.id = m.user_id
+   where m.boutique_id = b and m.actif and m.role = 'proprietaire' and u.email like 'demo@%' order by m.user_id limit 1;
   select a.user_id into support from plateforme.administrateurs a order by a.user_id limit 1;
   if gerant is null or exists (select 1 from plateforme.tickets where boutique_id = b) then
     return;
