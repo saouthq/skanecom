@@ -22,5 +22,6 @@ export function valeurAvecUnite(valeur: string, a: { unite?: string | null; type
   const dejaDite = !!a.unite && n === null && v.trim().toLowerCase().endsWith(a.unite.toLowerCase());
   // « 1 an », « 1 jour » : l'unité s'accorde quand il n'y en a qu'un (« mois » ne bouge pas).
   const unite = a.unite && n !== null && Math.abs(n) <= 1 ? (SINGULIERS[a.unite.toLowerCase()] ?? a.unite) : a.unite;
-  return unite && !dejaDite ? `${v} ${unite}` : v;
+  // (une espace insécable : la valeur et son unité ne se séparent pas en fin de ligne)
+  return unite && !dejaDite ? `${v}\u00a0${unite}` : v;
 }
