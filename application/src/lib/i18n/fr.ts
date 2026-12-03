@@ -219,6 +219,9 @@ export const fr = {
   },
 
   produit: {
+    /** « Ajouter » sans taille choisie (revue de Luna, R4) : rien n'entre au panier avant. */
+    choisirAxe: (axe: string) => `Choisissez d'abord votre ${axe}.`,
+    choisirLaTaille: "Choisir ma taille",
     offresTitre: "Prix par quantité",
     offrePieces: (n: number) => (n > 1 ? `${n} pièces` : "1 pièce"),
     offreUnite: (prix: string) => `${prix} l'unité`,

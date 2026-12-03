@@ -96,7 +96,18 @@ export function FicheAchat({
   /* L'état de la déclinaison est PARTAGÉ (SelectionVariante.tsx) : le pavé de
      caractéristiques vit ailleurs dans la page et doit suivre le même choix,
      sans quoi il afficherait la référence d'une autre variante. */
-  const { choix, setChoix, variante } = useSelection();
+  const { choix, setChoix, variante, aChoisir, marqueChoisi } = useSelection();
+  // La taille que « Ajouter » réclame (revue de Luna, R4) : rien n'entre au panier sans elle.
+  const [manque, setManque] = useState<string | null>(null);
+  const exigeChoix = (e: React.MouseEvent) => {
+    if (aChoisir.length === 0) return false;
+    e.preventDefault();
+    setManque(aChoisir[0]);
+    const zone = document.getElementById(`axe-${aChoisir[0]}`);
+    zone?.scrollIntoView({ block: "center", behavior: "smooth" });
+    zone?.querySelector<HTMLButtonElement>("button:not([disabled])")?.focus({ preventScroll: true });
+    return true;
+  };
   // Le minimum de commande de la déclinaison (des vis par dix) : la quantité
   // part de là et n'y redescend pas en dessous.
   const minimum = minimumVariante(variante);
@@ -173,7 +184,7 @@ export function FicheAchat({
   /** La seule déclinaison — pour la barre collante, où le nom du produit est
    *  déjà connu : la taille et la couleur sont ce qu'on vérifie avant de
    *  confirmer. */
-  const declinaison = () => produit.options.map((o) => choix[o.cle]).filter(Boolean).join(", ");
+  const declinaison = () => produit.options.filter((o) => !aChoisir.includes(o.cle)).map((o) => choix[o.cle]).filter(Boolean).join(", ");
 
   /** Le libellé complet — pour le panier, où le produit doit être
    *  identifiable hors de sa page. */
@@ -183,6 +194,7 @@ export function FicheAchat({
   };
 
   const auPanier = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (exigeChoix(e)) return;
     if (!variante || !achetable) return;
     const image = cheminDeDeclinaison(produit, variante) ?? produit.images.find((i) => i.variante_id === null)?.chemin;
     ajouteAuPanier(
@@ -249,7 +261,8 @@ export function FicheAchat({
           onChoisir={(q) => setQuantite(q)} />
       ) : null}
 
-      <AxesDeclinaison produit={produit} choix={choix} setChoix={setChoix} prixPros={prixPros} prevenirRetour={prevenirRetour} />
+      <AxesDeclinaison produit={produit} choix={choix} setChoix={setChoix} prixPros={prixPros} prevenirRetour={prevenirRetour}
+        aChoisir={aChoisir} manque={manque} surChoix={(cle) => { marqueChoisi(cle); if (manque === cle) setManque(null); }} />
       {guidePointures ? <GuidePointures pointures={produit.variantes.map((v) => v.options?.pointure).filter((p): p is string => typeof p === "string")} /> : null}
 
       {variante && precommande ? (
@@ -329,7 +342,7 @@ export function FicheAchat({
       {achatExpress ? (
         <div className="fiche-express">
           {lienExpress ? (
-            <Link className="btn btn-second btn-express" href={lienExpress} prefetch={false}>
+            <Link className="btn btn-second btn-express" href={lienExpress} prefetch={false} onClick={exigeChoix}>
               {t.produit.commanderMaintenant}
             </Link>
           ) : (
@@ -372,7 +385,7 @@ export function FicheAchat({
                 title={precommande ? t.precommande.bouton : t.produit.ajouterAuPanier}>
                 {ajoute ? <Coche taille={18} /> : <Panier taille={18} />}
               </button>
-              <Link className="btn btn-primaire" href={lienExpress} prefetch={false}>{t.produit.commanderMaintenant}</Link>
+              <Link className="btn btn-primaire" href={lienExpress} prefetch={false} onClick={exigeChoix}>{t.produit.commanderMaintenant}</Link>
             </>
           ) : (
             <button type="button" className="btn btn-primaire" data-ajoute={ajoute ? "" : undefined} disabled={!achetable} onClick={auPanier}>

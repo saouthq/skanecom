@@ -58,7 +58,18 @@ export function VenteMonoproduit({
   /** Un site vitrine (sans commande en ligne) : ni offres ni formulaire, les moyens de joindre la boutique. */
   contact?: ContactVente | null;
 }) {
-  const { choix, setChoix, variante } = useSelection();
+  const { choix, setChoix, variante, aChoisir, marqueChoisi } = useSelection();
+  // La taille que « Commander » ou « Ajouter » réclame (revue de Luna, R4).
+  const [manque, setManque] = useState<string | null>(null);
+  const exigeChoix = (e: { preventDefault: () => void }) => {
+    if (aChoisir.length === 0) return false;
+    e.preventDefault();
+    setManque(aChoisir[0]);
+    const zone = document.getElementById(`axe-${aChoisir[0]}`);
+    zone?.scrollIntoView({ block: "center", behavior: "smooth" });
+    zone?.querySelector<HTMLButtonElement>("button:not([disabled])")?.focus({ preventScroll: true });
+    return true;
+  };
   const minimum = minimumVariante(variante);
   const [quantite, setQuantite] = useState(minimum);
   const [ajoute, setAjoute] = useState(false);
@@ -118,6 +129,7 @@ export function VenteMonoproduit({
 
   /** Au formulaire : la section à l'écran, le focus sur son premier champ. */
   const versCommande = (e: MouseEvent<HTMLAnchorElement | HTMLButtonElement>) => {
+    if (exigeChoix(e)) return;
     e.preventDefault();
     const section = commande.current;
     if (!section) return;
@@ -128,12 +140,13 @@ export function VenteMonoproduit({
   };
 
   const libelle = () => {
-    const declinaison = produit.options.map((o) => choix[o.cle]).filter(Boolean).join(", ");
+    const declinaison = produit.options.filter((o) => !aChoisir.includes(o.cle)).map((o) => choix[o.cle]).filter(Boolean).join(", ");
     const nom = champ(produit, "nom");
     return declinaison ? `${nom} · ${declinaison}` : nom;
   };
 
   const auPanier = (e: MouseEvent<HTMLButtonElement>) => {
+    if (exigeChoix(e)) return;
     if (!variante || !disponible) return;
     const image =
       variante.image_chemin ??
@@ -191,7 +204,8 @@ export function VenteMonoproduit({
                 onChoisir={(q) => setQuantite(q)} />
             ) : null}
 
-            <AxesDeclinaison produit={produit} choix={choix} setChoix={setChoix} prixPros={prixPros} prevenirRetour={prevenirRetour} />
+            <AxesDeclinaison produit={produit} choix={choix} setChoix={setChoix} prixPros={prixPros} prevenirRetour={prevenirRetour}
+              aChoisir={aChoisir} manque={manque} surChoix={(cle) => { marqueChoisi(cle); if (manque === cle) setManque(null); }} />
 
             {variante && !disponible ? (
               <div className="fiche-indisponible">
@@ -254,7 +268,13 @@ export function VenteMonoproduit({
               {offre ? <b>{t.vente.offreChoisie(offre)}</b> : null} {rappel ? t.vente.commandeChapoRappel : t.vente.commandeChapo}
             </p>
           </header>
-          {variante && disponible ? (
+          {variante && disponible && aChoisir.length ? (
+            // La taille d'abord (revue de Luna, R4) : le formulaire ne s'ouvre pas sur une taille que le client n'a pas choisie.
+            <div className="listing-vide tunnel-vide">
+              <p>{t.produit.choisirAxe(champ(produit.options.find((o) => o.cle === aChoisir[0]) ?? produit.options[0], "label").toLowerCase())}</p>
+              <button type="button" className="btn btn-primaire" onClick={(e) => exigeChoix(e)}>{t.produit.choisirLaTaille}</button>
+            </div>
+          ) : variante && disponible ? (
             <Tunnel {...tunnel} express={{ varianteId: variante.id, quantite }} integre />
           ) : (
             <div className="listing-vide tunnel-vide">

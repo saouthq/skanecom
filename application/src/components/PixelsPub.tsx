@@ -104,6 +104,19 @@ export function PixelsPub({ boutique, nom, pixels }: { boutique: string; nom: st
   }
 
   const visible = !enCadre && (rouvert || (choix === null && !chemin.startsWith("/commande")));
+  // Tant qu'il est là, la page garde sa hauteur en réserve en bas (revue de Luna, R5) : le pied
+  // de page (liens légaux, « Cookies publicitaires ») remonte au-dessus et reste cliquable.
+  useEffect(() => {
+    const racine = document.documentElement;
+    if (!visible) { racine.style.removeProperty("--reserve-consentement"); return; }
+    const bandeau = document.querySelector<HTMLElement>(".pub-consentement");
+    if (!bandeau) return;
+    const mesure = () => racine.style.setProperty("--reserve-consentement", `${Math.ceil(bandeau.getBoundingClientRect().height) + 24}px`);
+    mesure();
+    const ro = new ResizeObserver(mesure);
+    ro.observe(bandeau);
+    return () => { ro.disconnect(); racine.style.removeProperty("--reserve-consentement"); };
+  }, [visible]);
   if (!visible) return null;
 
   const plateformes = t.pixels.plateformes(Boolean(pixels.meta), Boolean(pixels.tiktok));

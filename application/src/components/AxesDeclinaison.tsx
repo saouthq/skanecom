@@ -18,12 +18,17 @@ import { jourPrevu, precommandeDe, stockPourValeur, valeursAxe, type Produit } f
    par valeur ne s'affiche que sur l'axe qui le fait varier.
    ========================================================================== */
 
-export function AxesDeclinaison({ produit, choix, setChoix, prixPros, prevenirRetour }: {
+export function AxesDeclinaison({ produit, choix, setChoix, prixPros, prevenirRetour, aChoisir = [], surChoix, manque = null }: {
   produit: Produit;
   choix: Record<string, string>;
   setChoix: (maj: (c: Record<string, string>) => Record<string, string>) => void;
   prixPros: PrixPro;
   prevenirRetour: boolean;
+  /** Les axes (taille, pointure) qu'aucun bouton ne montre choisi tant que le client n'y a pas touché. */
+  aChoisir?: string[];
+  surChoix?: (cle: string) => void;
+  /** L'axe à choisir que « Ajouter » a réclamé : son message, sous lui. */
+  manque?: string | null;
 }) {
   /* Les valeurs entièrement épuisées d'un axe : barrées, jamais cachées. */
   const epuisees = (cle: string) => valeursAxe(produit, cle).filter((v) => stockPourValeur(produit, cle, v) === 0);
@@ -88,9 +93,10 @@ export function AxesDeclinaison({ produit, choix, setChoix, prixPros, prevenirRe
       <fieldset className="axe" key={axe.cle}>
         <legend>
           <span>{champ(axe, "label")}</span>
-          <span className="choisi">{choix[axe.cle]}</span>
+          <span className="choisi">{aChoisir.includes(axe.cle) ? "" : choix[axe.cle]}</span>
         </legend>
-        <div className={estCouleur ? "valeurs valeurs-couleur" : "valeurs"}>
+        <div className={estCouleur ? "valeurs valeurs-couleur" : "valeurs"} data-a-choisir={aChoisir.includes(axe.cle) ? "" : undefined}
+             data-manque={manque === axe.cle ? "" : undefined} id={`axe-${axe.cle}`}>
           {valeurs.map((valeur) => {
             const epuise = horsStock.includes(valeur);
             const enPrecommande = aPrecommander.includes(valeur);
@@ -99,13 +105,13 @@ export function AxesDeclinaison({ produit, choix, setChoix, prixPros, prevenirRe
                 key={valeur}
                 type="button"
                 className={estCouleur ? "valeur valeur-couleur" : "valeur"}
-                aria-pressed={choix[axe.cle] === valeur}
+                aria-pressed={!aChoisir.includes(axe.cle) && choix[axe.cle] === valeur}
                 aria-label={estCouleur ? valeur : undefined}
                 title={estCouleur ? valeur : undefined}
                 disabled={epuise && !prevenirRetour}
                 data-epuise={epuise && prevenirRetour ? "" : undefined}
                 data-precommande={enPrecommande ? "" : undefined}
-                onClick={() => choisir(axe.cle, valeur)}
+                onClick={() => { choisir(axe.cle, valeur); surChoix?.(axe.cle); }}
               >
                 {estCouleur ? (
                   <i style={{ background: couleurDeColoris(valeur) }} aria-hidden="true" />
@@ -119,6 +125,7 @@ export function AxesDeclinaison({ produit, choix, setChoix, prixPros, prevenirRe
             );
           })}
         </div>
+        {manque === axe.cle ? <p className="axe-manque" role="alert">{t.produit.choisirAxe(champ(axe, "label").toLowerCase())}</p> : null}
         {/* Une phrase par date d'arrivée : deux arrivages, deux dates dites. */}
         {[...new Set(aPrecommander.map((v) => precommande(axe.cle, v)!))].sort().map((date) => (
           <p key={date} className="legende axe-note axe-note-precommande">

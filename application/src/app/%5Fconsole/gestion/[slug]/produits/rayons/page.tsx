@@ -189,11 +189,11 @@ export default async function Rayons({
                                     <label htmlFor={`slug-${r.id}`}>Adresse</label>
                                     <span className="ry-prefixe">
                                       <span aria-hidden="true">/categorie/</span>
-                                      <input id={`slug-${r.id}`} name="slug" required maxLength={80} defaultValue={r.slug} pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                                      <input id={`slug-${r.id}`} name="slug" required maxLength={80} defaultValue={r.slug}
                                         aria-describedby={`aide-slug-${r.id}`} />
                                     </span>
                                     <span className="aide" id={`aide-slug-${r.id}`}>
-                                      Des minuscules, des chiffres et des tirets. Changée, l&apos;ancienne adresse mène toujours ici.
+                                      Écrivez-la comme vous voulez : elle est mise en minuscules, sans accent ni espace (« Robes d&apos;été » → robes-d-ete). Changée, l&apos;ancienne adresse mène toujours ici.
                                       {r.anciennes_adresses.length ? ` Mènent déjà ici : ${r.anciennes_adresses.map((x) => `/categorie/${x}`).join(", ")}.` : ""}
                                     </span>
                                   </div>
@@ -302,8 +302,9 @@ export default async function Rayons({
                   <label htmlFor="nouveau-slug">Adresse <span className="facultatif">(tirée du nom si vide)</span></label>
                   <span className="ry-prefixe">
                     <span aria-hidden="true">/categorie/</span>
-                    <input id="nouveau-slug" name="slug" maxLength={80} placeholder="automatique" pattern="[a-z0-9]+(-[a-z0-9]+)*" />
+                    <input id="nouveau-slug" name="slug" maxLength={80} placeholder="automatique" aria-describedby="aide-nouveau-slug" />
                   </span>
+                  <span className="aide" id="aide-nouveau-slug">Mise en minuscules, sans accent ni espace : « Robes d&apos;été » donne robes-d-ete.</span>
                 </div>
                 <button type="submit" className="btn btn-primaire btn-bloc">Créer le rayon</button>
               </form>

@@ -365,3 +365,12 @@ html[data-dans-cadre] .ruban-demo { display: none; }
   font-size: 1.5rem; line-height: 1; color: var(--theme-encre-doux); cursor: pointer;
 }
 .ruban-demo-fermer:hover { background: var(--theme-surface-2); color: var(--theme-encre); }
+
+/* Un champ refusé par le navigateur (MessagesChamps, revue de Luna R1) : le bord le dit, la phrase est dessous. */
+:is(input, select, textarea)[aria-invalid="true"]:not([type="checkbox"]):not([type="radio"]) { border-color: var(--theme-erreur); }
+:is(input[type="checkbox"], input[type="radio"])[aria-invalid="true"] { outline: 2px solid var(--theme-erreur); outline-offset: 2px; }
+p.champ-erreur[role="alert"] { margin-block-start: .25rem; }
+
+/* La taille à choisir (revue de Luna, R4) : aucune présélectionnée ; réclamée par « Ajouter ». */
+.axe-manque { margin: .375rem 0 0; font-size: .875rem; font-weight: 500; color: var(--theme-erreur); }
+.valeurs[data-manque] .valeur:not([disabled]) { box-shadow: 0 0 0 2px var(--theme-erreur); }

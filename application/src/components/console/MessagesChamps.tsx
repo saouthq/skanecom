@@ -36,6 +36,7 @@ export function messageDuChamp(champ: HTMLInputElement | HTMLSelectElement | HTM
       return champ.type === "radio" ? "Choisissez une des options." : "Cochez cette case pour continuer.";
     }
     if (champ instanceof HTMLSelectElement) return nom ? `Choisissez : ${nom.toLowerCase()}.` : "Choisissez une option.";
+    if (champ instanceof HTMLInputElement && champ.type === "file") return "Choisissez un fichier.";
     if (champ instanceof HTMLInputElement && champ.type === "date") return nom ? `${nom} : choisissez une date.` : "Choisissez une date.";
     return nom ? `${nom} : à remplir.` : "Ce champ est à remplir.";
   }

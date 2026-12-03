@@ -90,7 +90,14 @@ export function DepannagePlateforme({ m, boutiques, choisie, superAdmin, message
             <>
               <button type="submit" name="geste" value="courriels" className="btn btn-second btn-petit"><Icone nom="courriel" taille={14} /> Relancer ses e-mails coincés</button>
               <button type="submit" name="geste" value="skanfact" className="btn btn-second btn-petit"><Icone nom="billet" taille={14} /> Relancer ses envois à SkanFact</button>
-              <button type="submit" name="geste" value="maintenance" className="btn btn-second btn-petit"><Icone nom="outil" taille={14} /> Mettre sa vitrine en maintenance</button>
+              {/* Ses clients voient aussitôt la page d'attente : un second geste le confirme, comme pour toute la plateforme (revue de Luna, K2). */}
+              <details className="bt-confirmer dp-confirmer" data-reste-ouvert>
+                <summary className="btn btn-second btn-petit"><Icone nom="outil" taille={14} /> Mettre sa vitrine en maintenance…</summary>
+                <div className="bt-confirmer-panneau" role="group" aria-label="Confirmer la maintenance de cette vitrine">
+                  <p>Ses clients voient aussitôt la page d&apos;attente (HTTP 503), le tunnel de commande compris. Le backoffice reste ouvert ; l&apos;aperçu de l&apos;équipe passe toujours.</p>
+                  <button type="submit" name="geste" value="maintenance" className="btn btn-danger btn-petit">Confirmer : sa vitrine en pause</button>
+                </div>
+              </details>
             </>
           ) : null}
         </div>

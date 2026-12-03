@@ -416,7 +416,7 @@ export default async function FicheBoutique({ params, searchParams }: {
                   </span>
                 </form>
               ) : (
-                <p className="aide">Fermée : sa vitrine n&apos;est plus servie. « Ouvrir la boutique », en haut, la rouvre.</p>
+                <p className="aide">Fermée : sa vitrine n&apos;est plus servie. « Rouvrir la boutique », en haut, la rouvre.</p>
               )}
             </div>
           </section>

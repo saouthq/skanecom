@@ -123,7 +123,7 @@ export function BonCommande({ boutique, lignes, arrivage }: {
         <p className="discret" aria-live="polite">{origine ? `${origine} : ` : ""}{choisies.length} référence{choisies.length > 1 ? "s" : ""} · {pieces} pièce{pieces > 1 ? "s" : ""}</p>
         <div className="bcf-gestes">
           <button type="button" className="btn btn-second btn-petit" onClick={csv} disabled={!choisies.length}>Télécharger (Excel)</button>
-          <button type="button" className="btn btn-second btn-petit" onClick={imprimer} disabled={!choisies.length}>Imprimer</button>
+          <button type="button" className="btn btn-second btn-petit" onClick={imprimer} disabled={!choisies.length} title="Dans la fenêtre qui s'ouvre : imprimer, ou « Enregistrer en PDF » pour l'envoyer au fournisseur">Imprimer ou PDF</button>
           {arrivage && choisies.length ? (
             <a className="btn btn-second btn-petit"
                href={`${arrivage}?${new URLSearchParams({ l: choisies.map((l) => `${l.variante_id}:${qte[l.variante_id]}`).join(",") })}`}>

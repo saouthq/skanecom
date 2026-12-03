@@ -128,3 +128,6 @@ html[data-gabarit="technique"] .legal-num { color: var(--theme-encre-doux); }
 /* Dans le cadre de l'éditeur de la vitrine, le bandeau ne cache pas ce qu'on règle
    (l'aperçu ne mesure rien, il ne pose aucun témoin). */
 html[data-dans-cadre] .pub-consentement { display: none; }
+
+/* Le bandeau des pixels ne couvre plus le pied de page : la page lui garde sa hauteur (revue de Luna, R5). */
+html:has(.pub-consentement) body { padding-block-end: var(--reserve-consentement, 0px); }

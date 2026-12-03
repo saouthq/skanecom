@@ -560,7 +560,11 @@ if (section("2")) {
 
   await etape("fiche, déclinaison et panier au clavier", async () => {
     await page.goto(M + "/produit/valise-souple-extensible", { waitUntil: "networkidle" });
-    verifie(await tabJusqua((f) => f.nom.startsWith("button « Gris")), "Tab atteint le coloris « Gris »");
+    // La taille n'est jamais choisie à la place du client (revue de Luna, R4) : au clavier aussi, on la choisit
+    // (elle vient avant la couleur).
+    verifie(await tabJusqua((f) => f.nom.includes("Cabine 55 cm")), "Tab atteint la taille « Cabine 55 cm »");
+    await page.keyboard.press("Enter");
+    verifie(await tabJusqua((f) => f.nom.startsWith("button « Gris"), 12), "Tab atteint le coloris « Gris »");
     await page.keyboard.press("Enter");
     verifie(await tabJusqua((f) => f.nom.includes("Ajouter au panier"), 12), "Tab atteint « Ajouter au panier »");
     await capture(page, "clavier-focus-ajouter");
@@ -720,6 +724,12 @@ if (section("3")) {
   await etape("Maymar : fiche et barre collante", async () => {
     await page.goto(M + "/produit/valise-rigide-abs-4-roues", { waitUntil: "networkidle" });
     await capture(page, "mobile-fiche");
+    // Aucune taille choisie d'avance (revue de Luna, R4) : « Ajouter » la réclame, sans rien mettre au panier.
+    await page.locator(".achat .btn-ajout").tap();
+    verifie((await page.locator(".axe-manque").innerText().catch(() => "")).includes("Choisissez d'abord votre taille") && (await compte(page)) === "0",
+      "sans taille choisie : « Choisissez d'abord votre taille », le panier reste vide");
+    await page.locator(".valeur", { hasText: "Cabine 55 cm" }).first().tap();
+    await pause(200);
     verifie((await page.locator(".partage").count()) === 0, "Maymar n'a pas le réglage : pas de bouton « Partager »");
     // Un saut, pas un défilement : le bloc d'achat passe de sous l'écran à
     // au-dessus sans jamais le croiser (la touche Fin, une ancre).

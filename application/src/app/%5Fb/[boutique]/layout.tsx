@@ -23,6 +23,7 @@ import { TransitionsVue } from "@/components/TransitionsVue";
 import { AncresDouces } from "@/components/AncresDouces";
 import { Suspense } from "react";
 import { ProgressionNavigation } from "@/components/console/Retours";
+import { MessagesChamps } from "@/components/console/MessagesChamps";
 import { ApercuApparence } from "@/components/ApercuApparence";
 import { cleSiteTurnstile } from "@/lib/turnstile";
 import { descriptionBoutique, indexable, titreBoutique, validations } from "@/lib/seo";
@@ -137,6 +138,9 @@ export default async function RacineBoutique({ children, params }: Props) {
         </FavorisActifs>
         </FournisseurCommande>
         {cadre.whatsappFlottant && cadre.whatsapp ? <BoutonWhatsApp numero={cadre.whatsapp} nom={cadre.boutique.nom} /> : null}
+        {/* Un champ que le navigateur refuse dit pourquoi, en français, sous le champ (revue de Luna, R1) :
+            « Please fill out this field » paraissait sur un téléphone réglé en anglais. */}
+        <MessagesChamps />
         {cadre.statistiques && !cadre.apercu ? <MesureAudience /> : null}
         <Apparitions />
         <TransitionsVue />

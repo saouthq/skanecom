@@ -638,7 +638,7 @@ await etape("ouvrir la boutique", async () => {
     await attente.close();
     // Puis au public, en haut de sa fiche : le même pli redit ce qui manque encore (revue de Luna n° 2, P5).
     await clic(page, page.locator(".page-actions summary", { hasText: "Ouvrir au public" }));
-    const rappel = await page.locator(".page-actions .bt-confirmer-panneau").innerText();
+    const rappel = await page.locator(".page-actions details[open] .bt-confirmer-panneau").innerText();
     verifie(rappel.includes("mise en place n'est pas finie") || rappel.includes("Tout est prêt"),
       `avant le public, le pli redit l'état de la mise en place (« ${rappel.replace(/\s+/g, " ").slice(0, 70)}… »)`);
     await envoie(page, page.locator(".page-actions").getByRole("button", { name: /^Ouvrir au public/ }));
@@ -1078,7 +1078,8 @@ let lienGerant = "";
 let lienAppels = "";
 await etape("inviter le propriétaire : la console rend un lien à lui envoyer", async () => {
   await page.locator("#email").fill(GERANT);
-  await clic(page, page.locator(".role-choix", { hasText: "Propriétaire" }));
+  // Le rôle lui-même (son input), pas l'aide d'un autre qui cite « le propriétaire ».
+  await clic(page, page.locator(".role-choix:has(input[value='proprietaire'])"));
   await envoie(page, page.getByRole("button", { name: "Inviter" }));
   await page.waitForURL(new RegExp(`/equipe\\?ok=`));
   await page.waitForLoadState("networkidle");
@@ -2306,7 +2307,9 @@ await etape("le dépannage : une vitrine en maintenance, sa page d'attente, l'ap
   const etat = () => carte.locator(".et-tete .ui-etat").innerText();
   verifie((await etat()) === "Tout est ouvert", "au départ : « Tout est ouvert »");
   await carte.locator("#dp-boutique").selectOption({ label: "Maymar" });
-  await clic(page, carte.getByRole("button", { name: "Mettre sa vitrine en maintenance" }));
+  // Un second geste le confirme (revue de Luna, K2).
+  await clic(page, carte.locator("summary", { hasText: "Mettre sa vitrine en maintenance" }));
+  await clic(page, carte.getByRole("button", { name: "Confirmer : sa vitrine en pause" }));
   await page.waitForURL(/carte=depannage/);
   verifie((await etat()) === "1 en maintenance" && (await carte.locator(".dp-liste").innerText()).includes("Maymar"), "Maymar en maintenance : la carte la liste, avec « Rouvrir »");
   await capture(page, "console-depannage", true);

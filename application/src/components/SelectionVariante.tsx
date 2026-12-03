@@ -26,7 +26,18 @@ type Selection = {
   setChoix: (maj: (c: Record<string, string>) => Record<string, string>) => void;
   /** `null` = la combinaison choisie n'existe pas au catalogue. */
   variante: Variante | null;
+  /** Les axes de taille que le client n'a pas encore choisis (revue de Luna, R4) : la fiche
+   *  garde une déclinaison pour le prix et le stock, mais n'ajoute rien au panier avant le choix. */
+  aChoisir: string[];
+  marqueChoisi: (cle: string) => void;
 };
+
+/** Les axes qui se choisissent toujours à la main : une taille, une pointure (au moins deux valeurs). */
+const AXES_A_CHOISIR = new Set(["taille", "pointure"]);
+export function axesAChoisir(produit: Produit): string[] {
+  return produit.options.map((o) => o.cle).filter((cle) =>
+    AXES_A_CHOISIR.has(cle) && new Set(produit.variantes.map((v) => v.options?.[cle]).filter(Boolean)).size > 1);
+}
 
 const Contexte = createContext<Selection | null>(null);
 
@@ -55,6 +66,7 @@ export function FournisseurSelection({
   const [choix, setChoix] = useState<Record<string, string>>(() => ({
     ...(varianteParDefaut(produit)?.options ?? {}),
   }));
+  const [aChoisir, setAChoisir] = useState<string[]>(() => axesAChoisir(produit));
 
   // Arrivée depuis une liste filtrée (« ?taille=M », CarteProduit) : la
   // déclinaison cherchée, si elle existe — en stock d'abord. Lue une fois le
@@ -64,14 +76,18 @@ export function FournisseurSelection({
   if (recherche !== rechercheVue) {
     setRechercheVue(recherche);
     const trouvee = varianteCherchee(produit, recherche);
-    if (trouvee) setChoix({ ...trouvee.options });
+    if (trouvee) {
+      setChoix({ ...trouvee.options });
+      // Nommée par l'adresse (une liste filtrée « ?taille=M », un message de réassort) : déjà choisie.
+      setAChoisir([]);
+    }
   }
 
   const variante = useMemo(() => trouveVariante(produit, choix), [produit, choix]);
 
   const valeur = useMemo(
-    () => ({ produit, choix, setChoix, variante }),
-    [produit, choix, variante],
+    () => ({ produit, choix, setChoix, variante, aChoisir, marqueChoisi: (cle: string) => setAChoisir((a) => a.filter((x) => x !== cle)) }),
+    [produit, choix, variante, aChoisir],
   );
 
   return <Contexte.Provider value={valeur}>{children}</Contexte.Provider>;
