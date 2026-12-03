@@ -465,6 +465,13 @@ export function EditeurApparence({
   // Ouvrir une page (ou la liste, « nouvelle », un modèle) : l'aperçu va sur la page.
   const ouvrirPage = async (id: string | null) => {
     setPageCourante(id);
+    // L'adresse suit la page ouverte : après la création, elle ne garde plus « page=nouvelle »
+    // (un rechargement rouvrait un formulaire vide — revue de Luna).
+    try {
+      const u = new URL(location.href);
+      if (id) u.searchParams.set("page", id); else u.searchParams.delete("page");
+      if (u.href !== location.href) history.replaceState(history.state, "", u);
+    } catch { /* l'adresse reste telle quelle */ }
     const p = id ? pagesEtat.find((x) => x.id === id) : undefined;
     if (!p || !vitrine) return;
     let b = brouillon;

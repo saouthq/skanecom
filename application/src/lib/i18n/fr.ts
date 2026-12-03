@@ -1218,6 +1218,21 @@ export const fr = {
     ecrireRetractation: "Écrire à la boutique",
     appelerRetractation: "Appeler la boutique",
     voirRetractation: "Comment faire",
+    /** La rétractation suivie (migration …_retractation_suivie) : déposée depuis le compte. */
+    demanderRetractation: "Demander ma rétractation",
+    retractationTexte: "La boutique reçoit votre demande et vous recontacte pour reprendre les articles. Vous êtes remboursé du prix payé à leur retour.",
+    retractationMot: "Un mot pour la boutique (facultatif)",
+    retractationConfirmer: "Envoyer ma demande",
+    retractationEnCours: "Envoi…",
+    retractationEnvoyee: (le: string) => `Demande de rétractation envoyée le ${le} : la boutique vous recontacte pour reprendre les articles.`,
+    retractationTraitee: (le: string, traitee: string) => `Rétractation demandée le ${le}, traitée par la boutique le ${traitee}.`,
+    retractationRefus: {
+      pas_livree: "Cette commande n'est pas encore livrée : la rétractation se demande après la réception.",
+      delai: "Le délai de rétractation est passé : écrivez à la boutique.",
+      anonyme: "Votre session a expiré : reconnectez-vous pour envoyer la demande.",
+      introuvable: "Cette commande n'est pas trouvée sur votre compte.",
+      erreur: "La demande n'est pas partie. Réessayez dans un instant.",
+    } as Record<string, string>,
     /** Un colis revenu sans que le client l'ait refusé (absent, livreur), une commande pas retirée : la reprendre. */
     laVeutToujours: "Vous la voulez toujours ?",
     messageRenvoi: (numero: string) => `Bonjour, ma commande ${numero} n'a pas pu m'être livrée : pouvez-vous me la renvoyer ?`,

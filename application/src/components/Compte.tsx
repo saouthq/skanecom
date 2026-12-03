@@ -70,6 +70,9 @@ export type CommandeMienne = {
   /** Livrée (ou retirée) le ; vendue au comptoir (pas une vente à distance). */
   livree_le?: string | null;
   sur_place?: boolean;
+  /** La rétractation demandée depuis le compte, puis traitée par la boutique (migration …_retractation_suivie). */
+  retractation_demandee_le?: string | null;
+  retractation_traitee_le?: string | null;
   /** Refusée : d'où vient le refus (client, livreur, injoignable, autre — migration …_refus_acheteur). */
   refus_origine?: string | null;
   /** Elle attend un arrivage (précommande, migration 88) : sa date prévue. */
@@ -472,25 +475,73 @@ function finRetractation(livree: Date, jours: number): Date {
  *  quoi l'exercer. Pas de date exacte : les fêtes religieuses, mobiles, la
  *  décaleraient ; le délai se dit en jours ouvrables, et se montre trois
  *  jours de plus, pour la marge. */
-function Retractation({ c, joindre, jours }: { c: CommandeMienne; joindre: Joindre | null; jours: number }) {
+function Retractation({ c, joindre, jours, boutiqueId, surDemande }: {
+  c: CommandeMienne; joindre: Joindre | null; jours: number; boutiqueId: string; surDemande: () => void;
+}) {
   // L'heure, lue une fois (le rendu reste pur).
   const [maintenant] = useState(() => Date.now());
+  const [ouvert, setOuvert] = useState(false);
+  const [mot, setMot] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+  const [refus, setRefus] = useState<string | null>(null);
   if (c.statut !== "livree" || !c.livree_le || c.sur_place) return null;
+  const jour = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" });
+  // Déjà demandée : elle se dit, avec la suite (revue de Luna : la demande vivait dans WhatsApp, rien au backoffice).
+  if (c.retractation_demandee_le) {
+    return (
+      <p className="compte-joindre legende compte-retractation" data-demandee="">
+        {c.retractation_traitee_le
+          ? t.compte.retractationTraitee(jour(c.retractation_demandee_le), jour(c.retractation_traitee_le))
+          : t.compte.retractationEnvoyee(jour(c.retractation_demandee_le))}
+      </p>
+    );
+  }
   const livree = new Date(c.livree_le);
   const fin = finRetractation(livree, jours);
   fin.setDate(fin.getDate() + 3);
   if (maintenant > fin.getTime()) return null;
-  const recue = livree.toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" });
+  const recue = jour(c.livree_le);
+  async function demander() {
+    setEnvoi(true);
+    setRefus(null);
+    const { data, error } = await supabaseNavigateur().rpc("demander_retractation", { p_boutique_id: boutiqueId, p_numero: c.numero, p_message: mot || null });
+    const r = data as { ok?: boolean; raison?: string } | null;
+    setEnvoi(false);
+    if (error || !r?.ok) {
+      setRefus(t.compte.retractationRefus[r?.raison ?? "erreur"] ?? t.compte.retractationRefus.erreur);
+      return;
+    }
+    surDemande();
+  }
   return (
-    <p className="compte-joindre legende compte-retractation">
-      {t.compte.retractation(jours, recue)}{" "}
-      {joindre?.whatsapp ? (
-        <a href={`https://wa.me/${joindre.whatsapp}?text=${encodeURIComponent(t.compte.messageRetractation(c.numero))}`} target="_blank" rel="noopener noreferrer">
-          {t.compte.ecrireRetractation}
-        </a>
-      ) : joindre?.telephone ? <a href={joindre.telephone}>{t.compte.appelerRetractation}</a>
-        : <a href="/conditions-de-vente#retractation">{t.compte.voirRetractation}</a>}
-    </p>
+    <div className="compte-joindre legende compte-retractation">
+      <p>
+        {t.compte.retractation(jours, recue)}{" "}
+        {!ouvert ? <button type="button" className="btn-lien" onClick={() => setOuvert(true)}>{t.compte.demanderRetractation}</button> : null}
+        {joindre?.whatsapp ? (
+          <>{" · "}<a href={`https://wa.me/${joindre.whatsapp}?text=${encodeURIComponent(t.compte.messageRetractation(c.numero))}`} target="_blank" rel="noopener noreferrer">
+            {t.compte.ecrireRetractation}
+          </a></>
+        ) : joindre?.telephone ? <>{" · "}<a href={joindre.telephone}>{t.compte.appelerRetractation}</a></>
+          : <>{" · "}<a href="/conditions-de-vente#retractation">{t.compte.voirRetractation}</a></>}
+      </p>
+      {ouvert ? (
+        <div className="compte-annuler compte-annuler-ouvert" role="group" aria-label={t.compte.demanderRetractation}>
+          <p>{t.compte.retractationTexte}</p>
+          <label className="compte-retractation-mot">
+            <span>{t.compte.retractationMot}</span>
+            <textarea rows={2} maxLength={500} value={mot} onChange={(e) => setMot(e.target.value)} />
+          </label>
+          {refus ? <p className="tunnel-alerte" role="alert">{refus}</p> : null}
+          <div className="compte-supprimer-actions">
+            <button type="button" className="btn btn-primaire" disabled={envoi} aria-busy={envoi || undefined} onClick={() => void demander()}>
+              {envoi ? t.compte.retractationEnCours : t.compte.retractationConfirmer}
+            </button>
+            <button type="button" className="btn btn-second" onClick={() => setOuvert(false)}>{t.compte.annuler.garder}</button>
+          </div>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -635,7 +686,7 @@ function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mes
         ? <AnnulerMaCommande boutiqueId={boutiqueId} numero={c.numero} surAnnulation={surAnnulation} />
         : null}
       <JoindreBoutique c={c} joindre={joindre} />
-      <Retractation c={c} joindre={joindre} jours={retractationJours} />
+      <Retractation c={c} joindre={joindre} jours={retractationJours} boutiqueId={boutiqueId} surDemande={surAnnulation} />
       {c.statut === "livree" ? <Recommander boutiqueId={boutiqueId} numero={c.numero} /> : null}
       {sav && c.statut === "livree" ? (
         <div className="sav-carte">

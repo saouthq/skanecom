@@ -150,6 +150,8 @@ const FAIT: Record<string, string> = {
   prise: "C'est noté : vous vous en occupez. Elle paraît dans « À moi ».",
   confiee: "Commande confiée : elle paraît dans sa liste « À moi ».",
   liberee: "Plus personne n'est noté sur cette commande.",
+  "retractation-traitee": "Rétractation notée traitée : le client le lit dans son compte.",
+  "retractation-rouverte": "Rétractation rouverte : elle attend de nouveau d'être traitée.",
   colis: "Colis créé chez le transporteur : son numéro de suivi est noté ci-dessous. Remettez-le au livreur, puis « Marquer expédiée ».",
 };
 
@@ -385,6 +387,11 @@ export default async function FicheCommande({
     ? await sb.rpc("gestion_numeros_verifies", { p_boutique_id: boutique.boutique_id, p_commandes: [f.numero] })
     : { data: [] };
   const numeroVerifie = ((verifiees as string[] | null) ?? []).includes(f.numero);
+  // La rétractation demandée par le client depuis son compte (migration …_retractation_suivie).
+  const { data: lueRetractation } = await sb.from("commandes")
+    .select("retractation_demandee_le, retractation_message, retractation_traitee_le")
+    .eq("boutique_id", boutique.boutique_id).eq("numero", f.numero).maybeSingle();
+  const retractation = lueRetractation as { retractation_demandee_le: string | null; retractation_message: string | null; retractation_traitee_le: string | null } | null;
   // La marge de la commande (réglage achats.suivi ; propriétaire et administrateur).
   const achats = await etatAchats(sb, boutique.boutique_id);
   const { data: lueMarge } = achats.lisible
@@ -597,6 +604,34 @@ export default async function FicheCommande({
       ) : null}
 
       <div className="pile">
+        {/* La rétractation demandée par le client : en tête, tant qu'elle n'est pas traitée (revue de Luna). */}
+        {retractation?.retractation_demandee_le ? (
+          <section className="carte bo-retractation" data-traitee={retractation.retractation_traitee_le ? "" : undefined} aria-labelledby="t-retractation">
+            <span className="bo-retractation-icone" aria-hidden="true"><Icone nom="rendre" /></span>
+            <div className="bo-retractation-texte">
+              <h2 id="t-retractation">
+                {retractation.retractation_traitee_le ? "Rétractation traitée" : "Le client demande à se rétracter"}
+              </h2>
+              <p className="discret">
+                Demandée {quand(retractation.retractation_demandee_le, maintenant)} depuis son compte
+                {retractation.retractation_traitee_le ? ` · traitée ${quand(retractation.retractation_traitee_le, maintenant)}` : ""}.
+              </p>
+              {retractation.retractation_message ? <p className="bo-retractation-mot">« {retractation.retractation_message} »</p> : null}
+              {!retractation.retractation_traitee_le ? (
+                <p className="aide">Convenez du retour avec lui ; à l&apos;arrivée des articles, <a href="#retour">enregistrez le retour</a> (le stock et le montant rendu suivent), puis marquez-la traitée.</p>
+              ) : null}
+            </div>
+            {CONFIRMER.includes(role) ? (
+              <form action={action} method="post">
+                <input type="hidden" name="action" value="retractation" />
+                <input type="hidden" name="traitee" value={retractation.retractation_traitee_le ? "0" : "1"} />
+                <button type="submit" className={retractation.retractation_traitee_le ? "btn btn-second btn-petit" : "btn btn-primaire btn-petit"}>
+                  {retractation.retractation_traitee_le ? "Rouvrir" : <><Icone nom="coche" taille={14} /> Marquer traitée</>}
+                </button>
+              </form>
+            ) : null}
+          </section>
+        ) : null}
         {fait ? (
           <p className="message message-succes bo-message" role="status">
             <span>

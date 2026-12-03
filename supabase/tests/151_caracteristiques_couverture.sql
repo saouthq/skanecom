@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(9);
+select plan(10);
 
 select is(private.nombre_lu('2 000 W'), 2000::numeric, 'un nombre lu dans « 2 000 W »');
 select is(private.nombre_lu(E'5,4 kg'), 5.4::numeric, 'et dans « 5,4 kg » (espace insécable)');
@@ -35,6 +35,20 @@ create temp table r as select public.gestion_completer_caracteristique(tests.id(
 select is(((select j from r) ->> 'faits')::int, 1, 'la valeur juste (650) est gardée');
 select ok(jsonb_array_length((select j from r) -> 'refusees') = 1 and ((select j from r) -> 'refusees' -> 0 ->> 'message') like '%attend un nombre%',
   'la fausse (« abc ») revient seule, avec sa raison');
+
+-- « Sans objet » : le produit sort des concernés (revue de Luna, C11).
+reset role;
+create temp table so as select id from public.produits
+ where boutique_id = tests.id('A') and id in (select private.produits_concernes(tests.id('A'),
+       (select id from public.attributs where boutique_id = tests.id('A') and cle = 'puissance_essai'))) order by created_at limit 1;
+grant select on so to authenticated;
+select tests.connecte('proprio_a');
+select public.gestion_caracteristique_sans_objet(tests.id('A'), (select id from public.attributs where boutique_id = tests.id('A') and cle = 'puissance_essai'),
+  array[(select id from so)]);
+reset role;
+select ok(not exists (select 1 from private.produits_concernes(tests.id('A'), (select id from public.attributs where boutique_id = tests.id('A') and cle = 'puissance_essai')) x(id)
+                       where x.id = (select id from so)),
+  'marqué sans objet : il ne compte plus parmi les produits concernés');
 
 select * from finish();
 rollback;

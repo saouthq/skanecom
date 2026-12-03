@@ -74,6 +74,8 @@ type Etat = {
   };
 };
 
+const CONFIRMER_RETRACTATION: Role[] = ["proprietaire", "admin", "confirmateur"];
+
 type Tache = {
   cle: string; nombre: number; titre: string; detail: string; href: string; icone: NomIcone; action?: { href: string; libelle: string }; action2?: { href: string; libelle: string };
   /** Ce qui suit son cours sans geste de l'équipe (colis en route, précommandes) :
@@ -157,6 +159,11 @@ export default async function Aujourdhui({ params }: { params: Promise<{ slug: s
     ? await sb.from("commandes").select("id", { count: "exact", head: true })
         .eq("boutique_id", boutique.boutique_id).eq("statut", "refusee").eq("stock_reintegre", false)
     : { count: 0 };
+  // Les rétractations demandées depuis les comptes, pas encore traitées (revue de Luna) : la plus ancienne d'abord.
+  const { data: retr, count: nbRetractations } = await sb.from("commandes").select("numero", { count: "exact" })
+    .eq("boutique_id", boutique.boutique_id).not("retractation_demandee_le", "is", null).is("retractation_traitee_le", null)
+    .order("retractation_demandee_le").limit(1);
+  const premiereRetractation = ((retr ?? []) as { numero: string }[])[0]?.numero ?? null;
   const taches: Tache[] = [
     ...(vitrineSeule ? tacheDemandes : []),
     {
@@ -227,6 +234,11 @@ export default async function Aujourdhui({ params }: { params: Promise<{ slug: s
       ? [{ cle: "paniers", nombre: relances.a_relancer, icone: "panier" as const, href: `${base}/paniers`, roles: PEUT_RELANCER,
           titre: relances.a_relancer > 1 ? "Paniers à relancer" : "Panier à relancer",
           detail: relances.a_relancer ? "Laissés sans commande depuis plus d'une heure : le message est prêt." : "Aucun panier laissé en route." }]
+      : []),
+    ...(nbRetractations && premiereRetractation
+      ? [{ cle: "retractations", nombre: nbRetractations, icone: "rendre" as const, href: `${base}/commandes/${premiereRetractation}#t-retractation`, roles: CONFIRMER_RETRACTATION,
+          titre: nbRetractations > 1 ? "Rétractations à traiter" : "Rétractation à traiter",
+          detail: "Le client a changé d'avis, dans le délai légal : convenez du retour, puis marquez-la traitée." }]
       : []),
     ...(e.modules.comptes_pro !== null
       ? [{ cle: "pros", nombre: e.modules.comptes_pro, icone: "personne" as const, href: `${base}/clients/pros`, roles: PEUT_DECIDER_PRO,

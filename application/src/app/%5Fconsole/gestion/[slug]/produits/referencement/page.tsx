@@ -113,7 +113,15 @@ export default async function PageReferencement({ params, searchParams }: {
                 );
               })}
             </ul>
-          ) : (
+          ) : null}
+          {/* Une boutique qui vend sa propre marque n'a pas à l'écrire sur chaque fiche (revue de Luna, C10). */}
+          {e.manques.marque ? (
+            <p className="aide seo-marque-astuce">
+              <Icone nom="etiquette" taille={14} /> Vous vendez votre propre marque ? Écrivez-la une fois dans{" "}
+              <Link href={`/gestion/${slug}/reglages/referencement#t-referencement`}>Réglages → Référencement</Link> : elle vaut pour toutes les fiches sans marque, auprès de Google comme sur la vitrine.
+            </p>
+          ) : null}
+          {presents.length ? null : (
             <p className="message message-succes" role="status">Rien à corriger : toutes vos fiches sont complètes.</p>
           )}
 

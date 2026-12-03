@@ -2922,7 +2922,7 @@ div.rg-verrou { border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-
 /* La saisie en série */
 .console .carte.ss-form { padding: 0; overflow: clip; }
 .ss-liste { display: grid; margin: 0; padding: 0; list-style: none; }
-.ss-ligne { display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(8rem, 14rem); align-items: center; gap: .875rem; padding: .625rem 1.25rem; border-block-end: 1px solid var(--ui-bord-leger); }
+.ss-ligne { display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(8rem, 14rem) auto; align-items: center; gap: .875rem; padding: .625rem 1.25rem; border-block-end: 1px solid var(--ui-bord-leger); }
 .ss-ligne:focus-within { background: var(--ui-accent-doux); }
 .ss-vignette { inline-size: 44px; block-size: 44px; border-radius: 8px; overflow: hidden; background: var(--ui-doux); border: 1px solid var(--ui-bord-leger); }
 .ss-vignette img { inline-size: 100%; block-size: 100%; object-fit: contain; background: #fff; }
@@ -2949,6 +2949,8 @@ div.rg-verrou { border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-
   .ss-produit a .ss-decl { margin-inline-start: .25rem; }
 }
 .ss-case input { min-block-size: 2.5rem; }
+.ss-case input:disabled { opacity: .45; }
+.ss-sans-objet { display: inline-flex; align-items: center; gap: .375rem; min-block-size: 2.5rem; font-size: .8125rem; color: var(--ui-texte-2); white-space: nowrap; cursor: pointer; }
 .ss-bas {
   position: sticky; inset-block-end: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem;
   padding: .75rem 1.25rem calc(.75rem + env(safe-area-inset-bottom)); background: var(--ui-panneau); border-block-start: 1px solid var(--ui-bord); box-shadow: 0 -8px 20px -14px rgb(0 0 0 / .25);
@@ -2957,6 +2959,7 @@ div.rg-verrou { border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-
 @media (max-width: 640px) {
   .ss-ligne { grid-template-columns: 40px minmax(0, 1fr); padding-inline: 1rem; }
   .ss-case { grid-column: 1 / -1; }
+  .ss-sans-objet { grid-column: 1 / -1; justify-self: start; min-block-size: 2rem; }
   .ss-bas .btn { inline-size: 100%; }
 }
 
@@ -3384,6 +3387,7 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .seo-jauge { block-size: .375rem; border-radius: 1rem; background: var(--ui-doux); overflow: hidden; }
 .seo-jauge span { display: block; block-size: 100%; border-radius: inherit; background: var(--ui-accent); }
 .seo-manques { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.seo-marque-astuce { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .375rem; margin: .75rem 0 0; }
 .seo-manque { display: grid; gap: .3rem; align-content: start; block-size: 100%; color: inherit; text-decoration: none; }
 .seo-manque:hover { border-color: var(--ui-bord); }
 .seo-manque.est-actif { border-color: var(--ui-accent); box-shadow: 0 0 0 1px var(--ui-accent); }
@@ -3691,3 +3695,12 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 }
 /* L'éditeur sans aperçu (boutique en préparation) : « Demander l'aperçu », au-dessus de l'explication. */
 .ap-sans-vitrine > .btn { margin-block: .25rem .5rem; }
+
+/* --- La rétractation demandée par le client (fiche de commande, revue de Luna) --- */
+.bo-retractation { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .75rem 1rem; padding: 1rem 1.25rem; box-shadow: inset 3px 0 0 var(--ui-ambre, #B45309); background: var(--ui-ambre-fond, #FFFBEB); }
+.bo-retractation[data-traitee] { box-shadow: inset 3px 0 0 var(--ui-vert, #15803D); background: var(--ui-panneau); }
+.bo-retractation-icone { flex: none; display: inline-grid; place-items: center; inline-size: 2.25rem; block-size: 2.25rem; border-radius: 999px; background: var(--ui-panneau); color: var(--ui-ambre, #B45309); }
+.bo-retractation-texte { flex: 1 1 16rem; display: grid; gap: .25rem; min-inline-size: 0; }
+.bo-retractation-texte h2 { margin: 0; font-size: 1rem; font-weight: 600; }
+.bo-retractation-texte p { margin: 0; }
+.bo-retractation-mot { font-style: italic; color: var(--ui-texte); }

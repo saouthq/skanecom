@@ -49,5 +49,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   if (error) return versAvecErreur(fiche, erreurSav(error.hint, error.message));
   // Un article remboursé : son retour (un avoir, l'argent rendu) part au SkanFact du commerçant (module skanfact).
   if (geste === "resoudre" && texte("issue") === "remboursement") await envoyerApres(boutique.boutique_id);
-  return vers(`${fiche}?fait=${geste}`);
+  // Échangé ou remboursé : la fiche propose d'enregistrer le retour sur la commande (stock, argent).
+  const issue = texte("issue");
+  return vers(`${fiche}?fait=${geste}${geste === "resoudre" && (issue === "echange" || issue === "remboursement") ? `&issue=${issue}` : ""}`);
 }

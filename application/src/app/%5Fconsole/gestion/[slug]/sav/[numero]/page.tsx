@@ -89,7 +89,7 @@ function Clore({ action, statut }: { action: string; statut: StatutSav }) {
             <label htmlFor="note-resolue">Note pour l&apos;équipe <span className="facultatif">(obligatoire pour « Autre »)</span></label>
             <input id="note-resolue" name="note" maxLength={1000} placeholder="Roue changée, rendue au client le 3 octobre" />
           </div>
-          <p className="aide">Le client lit « réparé », « échangé »… sur sa page « Mes commandes » ; la note reste à l&apos;équipe.</p>
+          <p className="aide">Le client lit « réparé », « échangé »… sur sa page « Mes commandes » ; la note reste à l&apos;équipe. Échangé ou remboursé : la fiche vous mène ensuite au retour sur la commande, pour le stock et l&apos;argent.</p>
           <div className="bo-boutons">
             <button type="submit" className="btn btn-succes"><Icone nom="coche" /> Enregistrer : résolue</button>
           </div>
@@ -131,7 +131,7 @@ export default async function FicheSav({
   searchParams,
 }: {
   params: Promise<{ slug: string; numero: string }>;
-  searchParams: Promise<{ fait?: string; erreur?: string }>;
+  searchParams: Promise<{ fait?: string; erreur?: string; issue?: string }>;
 }) {
   const [{ slug, numero }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -176,6 +176,18 @@ export default async function FicheSav({
         {messages.fait && FAIT[messages.fait] ? (
           <p className="message message-succes bo-message" role="status">
             <span>{FAIT[messages.fait]} <Link href={`/gestion/${slug}/sav`}>Nouvelles demandes</Link></span>
+          </p>
+        ) : null}
+        {/* Échangé, remboursé : le SAV ne bouge ni le stock ni l'argent ; le retour sur la commande, si
+            (revue de Luna) — la pièce revenue, ce qui est rendu au client, au même endroit que tout retour. */}
+        {messages.fait === "resoudre" && (messages.issue === "echange" || messages.issue === "remboursement") ? (
+          <p className="message bo-message sav-suite">
+            <Icone nom="rendre" taille={16} />
+            <span>
+              {messages.issue === "echange" ? "La pièce défectueuse revient, une autre part ?" : "La pièce revient, l'argent est rendu ?"}{" "}
+              <Link href={`/gestion/${slug}/commandes/${f.commande.numero}#retour`}>Enregistrez le retour sur la commande {f.commande.numero}</Link>
+              {messages.issue === "echange" ? " : le stock suit ; l'échange se saisit ensuite comme une commande." : " : le stock et le montant rendu suivent, au tableau de bord comme sur la fiche du client."}
+            </span>
           </p>
         ) : null}
         {messages.erreur ? <p className="message message-erreur bo-message" role="alert">{messages.erreur}</p> : null}

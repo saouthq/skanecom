@@ -72,17 +72,29 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     case "completer": {
       // La saisie en série : v_<produit> = valeur ; les cases vides sont laissées.
       const valeurs: Record<string, string> = {};
+      const sansObjet: string[] = [];
       for (const [k, v] of f.entries()) {
         if (k.startsWith("v_") && String(v).trim()) valeurs[k.slice(2)] = String(v).trim();
+        if (k.startsWith("so_") && /^[0-9a-f-]{36}$/.test(k.slice(3))) sansObjet.push(k.slice(3));
       }
+      for (const s of sansObjet) delete valeurs[s];
       const ici = `${page}/completer?a=${encodeURIComponent(id ?? "")}`;
-      if (!Object.keys(valeurs).length) return vers(`${ici}&${new URLSearchParams({ erreur: "Rien à enregistrer : remplissez au moins une case." })}`);
-      const { data, error } = await sb.rpc("gestion_completer_caracteristique", { p_boutique_id: b, p_attribut_id: id, p_valeurs: valeurs });
+      if (!Object.keys(valeurs).length && !sansObjet.length) return vers(`${ici}&${new URLSearchParams({ erreur: "Rien à enregistrer : remplissez au moins une case." })}`);
+      // « Sans objet » (revue de Luna, C11) : ces produits sortent de la liste pour cette caractéristique.
+      let so = 0;
+      if (sansObjet.length) {
+        const { data: n, error: e } = await sb.rpc("gestion_caracteristique_sans_objet", { p_boutique_id: b, p_attribut_id: id, p_produits: sansObjet });
+        if (e) return vers(`${ici}&${new URLSearchParams({ erreur: MESSAGES[e.hint ?? ""] ?? messageCatalogue(e.hint, e.message) })}`);
+        so = Number(n ?? 0);
+      }
+      const { data, error } = Object.keys(valeurs).length
+        ? await sb.rpc("gestion_completer_caracteristique", { p_boutique_id: b, p_attribut_id: id, p_valeurs: valeurs })
+        : { data: { faits: 0, refusees: [] }, error: null };
       if (error) return vers(`${ici}&${new URLSearchParams({ erreur: MESSAGES[error.hint ?? ""] ?? messageCatalogue(error.hint, error.message) })}`);
       // Les cases justes sont gardées ; les refusées reviennent nommées (revue de Luna, C11).
       const r = data as { faits: number; refusees: { nom: string | null; valeur: string; message: string }[] };
       const n = r.faits;
-      const ok = n ? `${n} produit${n > 1 ? "s" : ""} complété${n > 1 ? "s" : ""}.` : "";
+      const ok = [n ? `${n} produit${n > 1 ? "s" : ""} complété${n > 1 ? "s" : ""}.` : "", so ? `${so} marqué${so > 1 ? "s" : ""} sans objet.` : ""].filter(Boolean).join(" ");
       if (!r.refusees.length) return vers(`${ici}&${new URLSearchParams({ ok })}`);
       const raisons = r.refusees.slice(0, 5).map((x) => `${x.nom ?? "un produit"} (« ${x.valeur} ») : ${x.message.replace(/^« [^»]+ » /, "")}`).join(" ; ");
       const reste = r.refusees.length > 5 ? ` ; et ${r.refusees.length - 5} autre${r.refusees.length - 5 > 1 ? "s" : ""}` : "";

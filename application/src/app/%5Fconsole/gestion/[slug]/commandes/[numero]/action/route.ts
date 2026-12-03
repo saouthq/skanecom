@@ -112,6 +112,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       fait = cible === null ? "liberee" : cible === u.user?.id ? "prise" : "confiee";
       break;
     }
+    case "retractation": {
+      // La rétractation demandée par le client : traitée (ou rouverte).
+      const traitee = texte("traitee") !== "0";
+      ({ error: erreur } = await sb.rpc("gestion_retractation_traitee", { ...base, p_traitee: traitee }));
+      fait = traitee ? "retractation-traitee" : "retractation-rouverte";
+      break;
+    }
     default:
       return versAvecErreur(fiche, "Geste inconnu.");
   }
@@ -123,6 +130,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   // Confirmée, livrée, refusée, annulée : ce que la base a mis dans la file du SkanFact
   // du commerçant (module skanfact) part tout de suite — une facture, un paiement, un
   // retour. Ce qui l'empêche reste dans la file ; le geste, lui, est fait.
-  if (!["note", "colis-revenu", "colis-perdu", "retour-client", "a-la-livraison", "facturation", "facturation-retirer", "prendre"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
+  if (!["note", "colis-revenu", "colis-perdu", "retour-client", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
   return vers(`${fiche}?fait=${encodeURIComponent(fait)}`);
 }
