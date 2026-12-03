@@ -50,6 +50,10 @@ export function FormDevis({ action, lignes, frais, note, version, envoye }: {
 
   const lus = lignes.map((l) => ({ l, m: millimes(prix[l.id] ?? "") }));
   const illisibles = lus.filter(({ m }) => m === null || Number.isNaN(m)).length;
+  // Une ligne à 0 TND ne part pas (revue de Luna, V3) : une faute de frappe
+  // offrait l'article. La base refuse aussi l'envoi.
+  const aZero = lus.filter(({ m }) => m === 0).length;
+  const avecPro = lignes.some((l) => l.prix_pro_millimes);
   const sousTotal = lus.reduce((s, { l, m }) => s + (m && !Number.isNaN(m) ? m * l.quantite : 0), 0);
   const catalogue = lignes.reduce((s, l) => s + l.prix_actuel_millimes * l.quantite, 0);
   const fraisLus = modeFrais === "montant" ? millimes(montantFrais) : modeFrais === "offerte" ? 0 : null;
@@ -59,7 +63,9 @@ export function FormDevis({ action, lignes, frais, note, version, envoye }: {
   const appliqueRemise = () => {
     const r = Number(remise.replace(",", "."));
     if (!Number.isFinite(r) || r < 0 || r >= 100) return;
-    setPrix(Object.fromEntries(lignes.map((l) => [l.id, formateMontant(arrondi(l.prix_actuel_millimes * (1 - r / 100)))])));
+    // Sur le prix proposé : le prix pro s'il y en a un (revue de Luna) — une
+    // « remise » sur le catalogue faisait payer un pro plus cher que son prix.
+    setPrix(Object.fromEntries(lignes.map((l) => [l.id, formateMontant(arrondi((l.prix_pro_millimes ?? l.prix_actuel_millimes) * (1 - r / 100)))])));
   };
 
   return (
@@ -68,7 +74,7 @@ export function FormDevis({ action, lignes, frais, note, version, envoye }: {
       <input type="hidden" name="version" value={version} />
 
       <div className="dv-remise">
-        <label htmlFor="dv-remise">Remise sur le catalogue</label>
+        <label htmlFor="dv-remise">{avecPro ? "Remise sur le prix proposé" : "Remise sur le catalogue"}</label>
         <span className="dv-remise-champ">
           <input id="dv-remise" className="entree tabular-nums" inputMode="decimal" value={remise} placeholder="0"
                  onChange={(e) => setRemise(e.target.value.replace(/[^\d,.]/g, "").slice(0, 5))}
@@ -76,12 +82,13 @@ export function FormDevis({ action, lignes, frais, note, version, envoye }: {
           <span aria-hidden="true">%</span>
         </span>
         <button type="button" className="btn btn-second btn-petit" onClick={appliqueRemise}>Appliquer à toutes les lignes</button>
+        {avecPro ? <p className="aide dv-remise-aide">Le prix pro pour les lignes qui en ont un, le prix du catalogue pour les autres.</p> : null}
       </div>
 
       <ul className="dv-lignes" role="list">
         {lignes.map((l) => {
           const m = millimes(prix[l.id] ?? "");
-          const invalide = m === null || Number.isNaN(m);
+          const invalide = m === null || Number.isNaN(m) || m === 0;
           const manque = l.stock < l.quantite;
           return (
             <li key={l.id} className="dv-ligne" data-invalide={invalide ? "" : undefined}>
@@ -151,7 +158,8 @@ export function FormDevis({ action, lignes, frais, note, version, envoye }: {
         </dl>
         <span className="dv-gestes">
           <button type="submit" name="envoyer" value="0" className="btn btn-second">Enregistrer le brouillon</button>
-          <button type="submit" name="envoyer" value="1" className="btn btn-primaire" disabled={illisibles > 0}>
+          {aZero ? <span className="dv-zero" role="status"><Icone nom="alerte" taille={14} /> {aZero > 1 ? `${aZero} lignes sont` : "Une ligne est"} à 0 TND : donnez-lui un prix avant d&apos;envoyer.</span> : null}
+          <button type="submit" name="envoyer" value="1" className="btn btn-primaire" disabled={illisibles > 0 || aZero > 0}>
             <Icone nom="message" taille={16} /> {envoye ? "Renvoyer le devis" : "Envoyer le devis"}
           </button>
         </span>

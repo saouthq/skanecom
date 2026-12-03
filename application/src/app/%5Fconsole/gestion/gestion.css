@@ -1798,6 +1798,8 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .dv-ecart dd { color: var(--ui-vert); font-weight: 600; }
 .dv-ecart[data-hausse] dd { color: var(--ui-ambre); }
 .dv-gestes { display: inline-flex; flex-wrap: wrap; gap: .5rem; }
+.dv-remise-aide { flex-basis: 100%; margin: 0; font-size: .75rem; }
+.dv-zero { display: inline-flex; align-items: center; gap: .375rem; flex-basis: 100%; font-size: .8125rem; font-weight: 500; color: var(--ui-rouge, #B91C1C); }
 
 .dv-annuler { padding: 1rem 1.125rem; }
 .dv-annuler > summary { cursor: pointer; font-weight: 600; list-style: none; }
@@ -3223,6 +3225,12 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .ps-prix { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: .25rem .4rem; white-space: nowrap; }
 .ps-fleche { color: var(--ui-texte-3); }
 .ps-appliquer { flex-wrap: wrap; }
+/* Le dernier changement, annulable 24 heures ; les prix pro au choix (C1, C2). */
+.ps-derniere { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; padding: .875rem 1.25rem; }
+.ps-derniere-texte { display: grid; gap: .125rem; min-inline-size: 0; }
+.ps-pro { flex-basis: 100%; text-align: end; font-size: .75rem; }
+.ps-avec-pro { flex-basis: 100%; display: flex; gap: .625rem; align-items: flex-start; }
+.ps-avec-pro > span { display: grid; gap: .125rem; }
 @media (max-width: 639px) {
   .ps-lignes li { grid-template-columns: minmax(0, 1fr); }
   .ps-prix { justify-content: start; }

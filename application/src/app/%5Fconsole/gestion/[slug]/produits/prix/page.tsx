@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Prix } from "@/components/Prix";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
+import { Confirmation } from "@/components/console/Confirmation";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_MODIFIER } from "@/lib/gestion/catalogue";
 
@@ -14,10 +15,21 @@ export const metadata: Metadata = { title: "Prix en série" };
    marque, un rayon ou une recherche, un pourcentage, un arrondi ; l'aperçu
    d'abord (rien ne change), puis « Appliquer ». Chaque prix changé reste
    dans l'historique de sa déclinaison (onglet Prix de la fiche).
+   Revue de Luna (doc. 3, C1, C2) : le dernier changement s'annule pendant
+   24 heures, depuis cette page ; les prix pro suivent si on le demande (la
+   case dit combien en ont un), et sinon l'écran dit qu'ils ne bougent pas.
    ========================================================================== */
 
-type Ligne = { produit_id: string; produit: string; sku: string; options: Record<string, string>; avant: number; apres: number; barre_efface: boolean };
-type Apercu = { declinaisons: number; produits: number; total_avant: number; total_apres: number; lignes: Ligne[] };
+type Ligne = { produit_id: string; produit: string; sku: string; options: Record<string, string>; avant: number; apres: number; barre_efface: boolean; pro_avant: number | null; pro_apres: number | null };
+type Apercu = { declinaisons: number; produits: number; avec_prix_pro: number; total_avant: number; total_apres: number; lignes: Ligne[] };
+type Serie = { id: string; motif: string; declinaisons: number; produits: number; avec_pro: boolean; created_at: string };
+
+const DEPUIS = new Intl.RelativeTimeFormat("fr", { numeric: "auto" });
+function ilYa(iso: string, maintenant: Date): string {
+  const min = Math.round((maintenant.getTime() - new Date(iso).getTime()) / 60000);
+  if (min < 1) return "à l'instant";
+  return min < 60 ? DEPUIS.format(-Math.max(min, 0), "minute") : DEPUIS.format(-Math.round(min / 60), "hour");
+}
 
 const ARRONDIS = [
   { cle: "aucun", libelle: "Au millime près" },
@@ -42,10 +54,16 @@ export default async function PrixEnSerie({ params, searchParams }: {
   const { boutique } = await exigeMembre(slug);
   if (!PEUT_MODIFIER.includes(boutique.role)) redirect(`/gestion/${slug}/produits?reserve=prix`);
   const sb = await clientSession();
-  const [{ data: cats }, { data: mq }] = await Promise.all([
+  const maintenant = new Date();
+  const [{ data: cats }, { data: mq }, { data: series }] = await Promise.all([
     sb.from("categories").select("id, slug, nom_fr, parent_id").eq("boutique_id", boutique.boutique_id).order("position"),
     sb.from("produits").select("marque").eq("boutique_id", boutique.boutique_id).not("marque", "is", null).limit(2000),
+    // Le dernier changement encore annulable (24 heures).
+    sb.from("prix_series").select("id, motif, declinaisons, produits, avec_pro, created_at").eq("boutique_id", boutique.boutique_id)
+      .is("annulee_le", null).gt("created_at", new Date(maintenant.getTime() - 24 * 3600 * 1000).toISOString())
+      .order("created_at", { ascending: false }).limit(1),
   ]);
+  const derniere = ((series ?? []) as Serie[])[0] ?? null;
   const categories = (cats ?? []) as { id: string; slug: string; nom_fr: string | null; parent_id: string | null }[];
   const marques = [...new Set(((mq ?? []) as { marque: string | null }[]).map((m) => (m.marque ?? "").trim()).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b, "fr"));
@@ -66,7 +84,7 @@ export default async function PrixEnSerie({ params, searchParams }: {
   if (pourcent !== null) {
     const { data, error } = await sb.rpc("gestion_prix_en_serie", {
       p_boutique_id: boutique.boutique_id, p_marque: marque || null, p_categorie_id: rayon?.id ?? null,
-      p_recherche: q || null, p_produits: null, p_pourcent: pourcent, p_arrondi: arrondi, p_appliquer: false,
+      p_recherche: q || null, p_produits: null, p_pourcent: pourcent, p_arrondi: arrondi, p_appliquer: false, p_avec_pro: true,
     });
     if (error) erreur = error.message;
     else apercu = data as Apercu;
@@ -85,6 +103,27 @@ export default async function PrixEnSerie({ params, searchParams }: {
       <div className="pile">
         {v.ok ? <p className="message message-succes" role="status">{v.ok}</p> : null}
         {erreur ? <p className="message message-erreur" role="alert">{erreur}</p> : null}
+
+        {derniere ? (
+          <section className="carte ps-derniere" aria-label="Le dernier changement de prix">
+            <span className="ps-derniere-texte">
+              <b>{derniere.motif}</b>
+              <span className="discret">
+                {derniere.declinaisons} déclinaison{derniere.declinaisons > 1 ? "s" : ""} de {derniere.produits} produit{derniere.produits > 1 ? "s" : ""}
+                {derniere.avec_pro ? ", prix pro compris" : ""} · {ilYa(derniere.created_at, maintenant)} · annulable pendant 24 heures
+              </span>
+            </span>
+            <Confirmation
+              id="annuler-serie"
+              declencheur={<><Icone nom="defaire" taille={14} /> Annuler ce changement</>}
+              titre="Annuler ce changement de prix ?"
+              texte={<>Chaque déclinaison revient à son prix d&apos;avant{derniere.avec_pro ? ", prix pro compris" : ""}. Un prix retouché depuis à la main reste tel quel. L&apos;historique de chaque fiche garde les deux.</>}
+              action={`/gestion/${slug}/produits/prix/annuler`}
+              champs={{ serie: derniere.id }}
+              bouton="Oui, revenir aux anciens prix"
+            />
+          </section>
+        ) : null}
 
         <form method="get" className="carte formulaire ps-choix" aria-label="Quels prix, et de combien">
           <div className="deux-colonnes">
@@ -153,6 +192,9 @@ export default async function PrixEnSerie({ params, searchParams }: {
                         <span aria-hidden="true" className="ps-fleche">→</span>
                         <b><Prix millimes={l.apres} /></b>
                         {l.barre_efface ? <span className="ui-etat ui-etat-ambre">prix barré retiré</span> : null}
+                        {l.pro_avant !== null && l.pro_apres !== null ? (
+                          <span className="ps-pro discret">pro <Prix millimes={l.pro_avant} /> → <Prix millimes={l.pro_apres} /> si coché</span>
+                        ) : null}
                       </span>
                     </li>
                   ))}
@@ -166,7 +208,16 @@ export default async function PrixEnSerie({ params, searchParams }: {
                   <input type="hidden" name="q" value={q} />
                   <input type="hidden" name="pourcent" value={String(pourcent)} />
                   <input type="hidden" name="arrondi" value={arrondi} />
-                  <span className="aide">Chaque ancien prix reste dans l&apos;historique de sa fiche.</span>
+                  {apercu.avec_prix_pro ? (
+                    <label className="opt ps-avec-pro">
+                      <input type="checkbox" name="pro" value="1" />
+                      <span>
+                        Changer aussi les prix pro <span className="discret">({apercu.avec_prix_pro} déclinaison{apercu.avec_prix_pro > 1 ? "s" : ""} en {apercu.avec_prix_pro > 1 ? "ont" : "a"} un)</span>
+                        <span className="aide">Décoché, les prix pro ne bougent pas : l&apos;écart avec le prix public change.</span>
+                      </span>
+                    </label>
+                  ) : null}
+                  <span className="aide">Chaque ancien prix reste dans l&apos;historique de sa fiche ; le changement s&apos;annule pendant 24 heures.</span>
                   <button type="submit" className="btn btn-primaire">
                     Appliquer à {apercu.declinaisons} déclinaison{apercu.declinaisons > 1 ? "s" : ""}
                   </button>

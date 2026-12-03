@@ -2181,9 +2181,10 @@ if (section("4")) {
     await clic(page, page.locator("#dv-remise"));
     await tape(page, "10");
     await clic(page, page.getByRole("button", { name: "Appliquer à toutes les lignes" }));
-    verifie((await premier.inputValue()) === "19,800", "10 % sous le catalogue, sur chaque ligne (22,000 → 19,800)");
+    // Sur le prix proposé, pro compris (revue de Luna) : une « remise » ne fait plus payer un pro plus cher.
+    verifie((await premier.inputValue()) === "17,100", "10 % sous le prix proposé, le prix pro ici (19,000 → 17,100)");
     await clic(page, page.locator("input[name=frais_mode][value=offerte]"));
-    verifie((await page.locator(".dv-ecart dd").innerText()).includes("−10"), "l'écart au catalogue se lit pendant la saisie");
+    verifie((await page.locator(".dv-ecart dd").innerText()).startsWith("−"), "l'écart au catalogue se lit pendant la saisie");
     await capture(page, "gestion-devis-chiffrage");
     await t.envoie(page, page.getByRole("button", { name: "Envoyer le devis" }));
     await page.waitForURL(/ok=/, { timeout: 15000 });

@@ -20,6 +20,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const choix = { marque: t("marque"), rayon: t("rayon"), q: t("q"), arrondi: t("arrondi") || "aucun" };
   const page = (p: Record<string, string>) => vers(`/gestion/${slug}/produits/prix?${new URLSearchParams(Object.fromEntries(Object.entries(p).filter(([, x]) => x)))}`);
   const pourcent = Number(t("pourcent"));
+  const avecPro = t("pro") === "1";
   if (!Number.isFinite(pourcent) || pourcent === 0) return page({ ...choix, erreur: "Pourcentage illisible." });
 
   const sb = await clientSession();
@@ -31,13 +32,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   }
   const { data, error } = await sb.rpc("gestion_prix_en_serie", {
     p_boutique_id: boutique.boutique_id, p_marque: choix.marque || null, p_categorie_id: categorie,
-    p_recherche: choix.q || null, p_produits: null, p_pourcent: pourcent, p_arrondi: choix.arrondi, p_appliquer: true,
+    p_recherche: choix.q || null, p_produits: null, p_pourcent: pourcent, p_arrondi: choix.arrondi, p_appliquer: true, p_avec_pro: avecPro,
   });
   if (error) return page({ ...choix, pourcent: t("pourcent"), erreur: error.hint === "role" ? "Seuls la propriétaire et les administrateurs changent les prix." : error.message });
-  const r = data as { declinaisons: number; produits: number };
+  const r = data as { declinaisons: number; produits: number; avec_prix_pro: number };
   rafraichirVitrine(slug);
   return page({
     ...choix,
-    ok: `${r.declinaisons} prix changé${r.declinaisons > 1 ? "s" : ""} sur ${r.produits} produit${r.produits > 1 ? "s" : ""} (${pourcent > 0 ? "+" : ""}${String(pourcent).replace(".", ",")} %). La vitrine les montre dès maintenant ; les anciens prix restent dans l'historique de chaque fiche.`,
+    ok: `${r.declinaisons} prix changé${r.declinaisons > 1 ? "s" : ""} sur ${r.produits} produit${r.produits > 1 ? "s" : ""} (${pourcent > 0 ? "+" : ""}${String(pourcent).replace(".", ",")} %). ${avecPro && r.avec_prix_pro ? " Les prix pro ont suivi." : r.avec_prix_pro ? " Les prix pro n'ont pas changé." : ""} La vitrine les montre dès maintenant ; « Annuler ce changement » reste possible 24 heures.`,
   });
 }

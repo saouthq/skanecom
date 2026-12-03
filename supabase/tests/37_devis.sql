@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(66);
+select plan(67);
 
 create function tests.indice(p_sql text) returns text
 language plpgsql as $$
@@ -106,6 +106,11 @@ select throws_ok($$ select public.gestion_devis(tests.id('A'), 'DEV-00001') $$, 
 
 reset role; select tests.connecte('proprio_a');
 select is(tests.indice($$ select pg_temp.chiffre('DEV-00001', true, 0, '{}'::jsonb) $$), 'incomplet', 'envoyer sans chiffrer chaque ligne : non');
+-- Une ligne à 0 TND ne part pas (revue de Luna, V3).
+select is(tests.indice($$ select pg_temp.chiffre('DEV-00001', true, 0,
+  (select jsonb_object_agg(k, case when n = 1 then 0 else v::bigint end) from (
+     select k, v, row_number() over (order by k) n from jsonb_each_text(pg_temp.lignes('DEV-00001')) as e(k, v)) x)) $$),
+  'zero', 'envoyer avec une ligne à 0 TND : non');
 select is(tests.indice(format($$ select pg_temp.chiffre('DEV-00001', false, 0, '{"%s": 1000}'::jsonb) $$, tests.id('variante_a'))), 'prix',
   'un prix pour une ligne d''un autre devis : non');
 select is(tests.indice($$ select pg_temp.chiffre('DEV-00001', false, 0, (select jsonb_object_agg(k, -5) from jsonb_object_keys(pg_temp.lignes('DEV-00001')) k)) $$),
