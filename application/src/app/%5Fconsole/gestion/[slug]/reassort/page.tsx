@@ -41,6 +41,15 @@ export default async function Reassort({
   if (error) throw new Error(`Réassort illisible : ${error.message}`);
   const ecran = data as EcranReassort;
   if (!ecran.actif && ecran.pieces.length === 0) notFound();
+  // Un arrivage déjà annoncé pour une pièce attendue : le dire, au lieu de proposer d'en recevoir un (revue de Luna).
+  const { data: lus } = ecran.pieces.length
+    ? await sb.from("arrivage_lignes").select("variante_id, quantite, arrivages!inner(id, nom, date_prevue, statut)")
+        .eq("boutique_id", boutique.boutique_id).eq("arrivages.statut", "attendu").in("variante_id", ecran.pieces.map((p) => p.variante_id))
+    : { data: [] };
+  const annonces = new Map<string, Annonce>();
+  for (const l of (lus ?? []) as unknown as { variante_id: string; quantite: number; arrivages: { id: string; nom: string | null; date_prevue: string | null } }[]) {
+    if (!annonces.has(l.variante_id)) annonces.set(l.variante_id, { id: l.arrivages.id, nom: l.arrivages.nom, date: l.arrivages.date_prevue, quantite: l.quantite });
+  }
   const hote = cadre?.boutique.hote_principal ?? null;
   const vitrine = hote ? adresseVitrine(hote, hoteConsole) : null;
 
@@ -89,7 +98,7 @@ export default async function Reassort({
           </div>
         ) : (
           <ul className="ra-liste" role="list">
-            {revenues.map((p) => <CartePiece key={p.variante_id} p={p} boutique={boutique.nom} vitrine={vitrine} slug={slug}
+            {revenues.map((p) => <CartePiece key={p.variante_id} p={p} annonce={annonces.get(p.variante_id)} boutique={boutique.nom} vitrine={vitrine} slug={slug}
                                               maintenant={maintenant} previent={previent} action={action} />)}
           </ul>
         )}
@@ -99,7 +108,7 @@ export default async function Reassort({
         <section aria-labelledby="t-attendues" className="pm-section">
           <h2 id="t-attendues" className="pm-titre">Attendues <span className="compte-onglet">{attendues.length}</span></h2>
           <ul className="ra-liste" role="list">
-            {attendues.map((p) => <CartePiece key={p.variante_id} p={p} boutique={boutique.nom} vitrine={vitrine} slug={slug}
+            {attendues.map((p) => <CartePiece key={p.variante_id} p={p} annonce={annonces.get(p.variante_id)} boutique={boutique.nom} vitrine={vitrine} slug={slug}
                                                maintenant={maintenant} previent={previent} action={action} />)}
           </ul>
         </section>
@@ -109,8 +118,11 @@ export default async function Reassort({
 }
 
 /** Une pièce demandée : ce qu'il en reste, qui l'attend, les gestes. */
-function CartePiece({ p, boutique, vitrine, slug, maintenant, previent, action }: {
-  p: PieceAttendue; boutique: string; vitrine: string | null; slug: string; maintenant: Date; previent: boolean; action: string;
+type Annonce = { id: string; nom: string | null; date: string | null; quantite: number };
+const JOUR_ANNONCE = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+
+function CartePiece({ p, boutique, vitrine, slug, maintenant, previent, action, annonce }: {
+  p: PieceAttendue; boutique: string; vitrine: string | null; slug: string; maintenant: Date; previent: boolean; action: string; annonce?: Annonce;
 }) {
   const revenue = p.a_prevenir.length > 0;
   // La fiche ouverte sur la déclinaison attendue (la taille M, pas la première en stock).
@@ -182,9 +194,16 @@ function CartePiece({ p, boutique, vitrine, slug, maintenant, previent, action }
 
       {!revenue ? (
         <div className="pm-gestes">
-          <Link className="btn btn-second" href={`/gestion/${slug}/produits/${p.produit_id}?stock=${p.variante_id}#var-${p.variante_id}`}>
-            <Icone nom="colis" /> Réceptionner un arrivage
-          </Link>
+          {annonce ? (
+            <Link className="btn btn-second" href={`/gestion/${slug}/produits/arrivages/${annonce.id}`}>
+              <Icone nom="camion" /> Arrivage annoncé : {annonce.quantite} pièce{annonce.quantite > 1 ? "s" : ""}
+              {annonce.date ? `, ${JOUR_ANNONCE.format(new Date(`${annonce.date.slice(0, 10)}T00:00:00Z`))}` : ""}
+            </Link>
+          ) : (
+            <Link className="btn btn-second" href={`/gestion/${slug}/produits/${p.produit_id}?stock=${p.variante_id}#var-${p.variante_id}`}>
+              <Icone nom="colis" /> Réceptionner un arrivage
+            </Link>
+          )}
           {previent ? (
             <details className="pm-pli">
               <summary className="btn btn-second">Ne reviendra pas</summary>

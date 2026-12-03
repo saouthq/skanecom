@@ -550,7 +550,9 @@ export const fr = {
     contenu: (n: number) => `Le pack · ${n} articles`,
     choisir: (nom: string) => `Taille ou couleur — ${nom}`,
     choisirOption: "Choisir…",
-    epuisee: "épuisée",
+    /** Une pièce sans stock : le pack ne la prend pas, même si sa fiche la propose en
+     *  précommande (« épuisée » contredisait la fiche, revue de Luna). */
+    epuisee: "pas en stock pour le pack",
     epuise: "Une pièce du pack n'est plus en stock.",
     ligne: (nom: string, fois: number) => (fois > 1 ? `Pack « ${nom} » × ${fois}` : `Pack « ${nom} »`),
     /** Le tiroir : un pack entamé, ce qui manque pour l'avoir. */
