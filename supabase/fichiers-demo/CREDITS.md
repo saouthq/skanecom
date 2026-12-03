@@ -165,3 +165,15 @@ restent la propriété de chaque marque : démonstration temporaire, à retirer 
 Les fonds de studio (blanc cassé, gris) des photos de produit ont été ramenés au blanc par
 `outils/demo-chaussures/fonds.mjs`, pour que les photos de plusieurs marques fassent une seule
 grille ; les souliers eux-mêmes ne sont pas retouchés.
+
+## Comptoir Triphasé (démonstration de la structure Technique)
+
+Les photos de `comptoir-triphase/produits/` sont celles des fabricants — Legrand, Schneider Electric, Nexans,
+Miguélez, Philips, Sefram, Expert by Facom, Knipex, Wago, GGK — et, pour l'éclairage sans marque, celles du
+marchand (Phase Neutre). Elles ont été reprises du catalogue public de 123elec.com avec les références et
+les codes-barres des fabricants, par `outils/demo-triphase/generer.mjs`. Elles restent la propriété des
+marques : démonstration temporaire, à remplacer par les photos du client le jour où la structure sert une
+vraie boutique.
+
+L'ouverture de l'accueil (`accueil/ouverture-*.webp`) est un montage de six de ces photos, détourées
+(`outils/demo-triphase/ouverture.mjs`). Aucune image n'est dessinée ni générée.

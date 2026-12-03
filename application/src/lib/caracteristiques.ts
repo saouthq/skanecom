@@ -11,6 +11,8 @@ export function poidsLisible(grammes: number): string {
   return grammes < 1000 ? `${grammes} g` : `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 }).format(grammes / 1000)} kg`;
 }
 
+const SINGULIERS: Record<string, string> = { ans: "an", jours: "jour", heures: "heure", pouces: "pouce", litres: "litre", pièces: "pièce" };
+
 /** La valeur d'une caractéristique, à la française, avec son unité. */
 export function valeurAvecUnite(valeur: string, a: { unite?: string | null; type?: string | null } | undefined): string {
   if (!a) return valeur;
@@ -18,5 +20,7 @@ export function valeurAvecUnite(valeur: string, a: { unite?: string | null; type
   const v = n !== null ? NOMBRE.format(n) : valeur;
   // Une valeur qui dit déjà son unité (« Environ 15 ml ») ne la reçoit pas une seconde fois.
   const dejaDite = !!a.unite && n === null && v.trim().toLowerCase().endsWith(a.unite.toLowerCase());
-  return a.unite && !dejaDite ? `${v} ${a.unite}` : v;
+  // « 1 an », « 1 jour » : l'unité s'accorde quand il n'y en a qu'un (« mois » ne bouge pas).
+  const unite = a.unite && n !== null && Math.abs(n) <= 1 ? (SINGULIERS[a.unite.toLowerCase()] ?? a.unite) : a.unite;
+  return unite && !dejaDite ? `${v} ${unite}` : v;
 }

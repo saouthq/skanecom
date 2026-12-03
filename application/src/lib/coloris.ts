@@ -29,6 +29,8 @@ const COLORIS: Record<string, string> = {
   marron: "#5A3A22",
   "vert olive": "#5A6340",
   vert: "#3E6B4B",
+  // le conducteur de terre : un seul aplat, entre ses deux couleurs
+  "vert-jaune": "#7FA82E",
   jaune: "#E8A413",
   orange: "#D2732B",
   turquoise: "#2E8B96",
