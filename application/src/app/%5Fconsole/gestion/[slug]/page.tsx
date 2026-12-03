@@ -108,6 +108,16 @@ export default async function Commandes({
   const page = Math.max(1, Number.parseInt(recherche.page ?? "1", 10) || 1);
 
   const sb = await clientSession();
+  // Un site vitrine qui ne vend pas (aucune commande) : son travail, ce sont les demandes de
+  // contact — c'est là qu'il arrive (revue de Luna, doc. 6). Une commande saisie ramène ici.
+  if (!recherche.etape && !q) {
+    const { data: dem } = await sb.rpc("gestion_demandes_etat", { p_boutique_id: boutique.boutique_id });
+    const d = dem as { actif: boolean; site_vitrine: boolean; total: number } | null;
+    if (d?.site_vitrine && (d.actif || d.total)) {
+      const { count } = await sb.from("commandes").select("id", { count: "exact", head: true }).eq("boutique_id", boutique.boutique_id);
+      if ((count ?? 0) === 0) redirect(`/gestion/${slug}/demandes`);
+    }
+  }
   const { data, error } = await sb.rpc("gestion_liste_commandes", {
     p_boutique_id: boutique.boutique_id,
     p_etape: etape.cle,

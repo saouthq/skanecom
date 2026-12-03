@@ -1671,8 +1671,9 @@ if (section("2")) {
     await page.waitForURL(/\/gestion\/maymar\/tableau/);
     await page.locator(".tb-chiffres").waitFor();
     const chiffres = await page.locator(".tb-chiffres").innerText();
-    verifie(["Encaissé", "Commandes reçues", "Taux de confirmation", "Refus à la livraison"].every((x) => chiffres.includes(x)),
-      "quatre chiffres : l'encaissé, les commandes, la confirmation, les refus");
+    // « Livré » depuis la vérité de l'argent (revue de Luna n° 2, P2) : le livré, ventilé en reçu, chez les livreurs, retenu.
+    verifie(["Livré", "Commandes reçues", "Taux de confirmation", "Refus à la livraison"].every((x) => chiffres.includes(x)),
+      `quatre chiffres : le livré, les commandes, la confirmation, les refus (${chiffres.replace(/\s+/g, " ").slice(0, 160)})`);
     verifie(await page.locator(".tb-barres li").count() === 30, "sur 30 jours, un point par jour");
     verifie((await page.locator("section:has(#tb-refus)").innerText()).includes("Le client"), "les refus disent d'où ils viennent");
     await capture(page, "gestion-tableau-de-bord", true);
@@ -2551,7 +2552,7 @@ if (section("4bis")) {
     await page.waitForURL(/[?&]du=\d{4}-\d{2}-\d{2}/);
     await page.waitForLoadState("networkidle");
     const chiffres = (await page.locator(".tb-periode-resultat").innerText()).replace(/\s+/g, " ");
-    verifie(/^Du \d+ \S+ \d{4} au \d+ \S+ \d{4} · 31 jours/.test(chiffres) && /Encaissé [\d  ]+,\d{3} TND/.test(chiffres) && /Commandes passées \d+/.test(chiffres),
+    verifie(/^Du \d+ \S+ \d{4} au \d+ \S+ \d{4} · 31 jours/.test(chiffres) && /Livré [\d  ]+,\d{3} TND/.test(chiffres) && /Commandes passées \d+/.test(chiffres),
       `la période choisie donne ses chiffres (${chiffres.slice(0, 150)})`);
     const lien = (await page.getByRole("link", { name: /Exporter ces commandes/ }).getAttribute("href")) ?? "";
     verifie(new RegExp(`/export/commandes\\?du=${jour(30)}&au=${jour(0)}$`).test(lien), `l'export des commandes porte la période (${lien})`);
@@ -2888,7 +2889,10 @@ if (section("4bis")) {
     const avis = page.locator(".av-carte", { hasText: "Le cuir est épais" });
     verifie((await avis.locator(".av-photo").count()) === 2, "l'avis du sac montre ses deux photos");
     await capture(page, "gestion-avis-photos");
-    await t.envoie(page, avis.getByRole("button", { name: "Retirer la photo 2 de cet avis" }));
+    // Retirer une photo se confirme (revue de Luna, doc. 2) : « Retirer la photo », puis « Oui, retirer la photo ».
+    const deuxieme = avis.locator(".av-photo").nth(1);
+    await clic(page, deuxieme.getByRole("button", { name: "Retirer la photo" }));
+    await t.envoie(page, deuxieme.getByRole("button", { name: "Oui, retirer la photo" }));
     verifie((await page.locator(".message-succes").first().innerText()).includes("Photo retirée"), "« Photo retirée » : la page le dit");
     verifie((await page.locator(".av-carte", { hasText: "Le cuir est épais" }).locator(".av-photo").count()) === 1, "l'avis reste, avec une photo");
     const fichier = await fetch(`${FICHIERS}/maison-selma/avis/sac-poche.webp`);
@@ -3609,8 +3613,10 @@ if (section("7")) {
     await capture(page, "gestion-skanfact-connectee");
   });
 
+  let livreeFacturee = null;
   await etape("une commande livrée : sa facture naît dans le SkanFact du gérant", async () => {
     const [k] = await aLivrer(maymar.id);
+    livreeFacturee = k;
     verifie(!!k, `une commande à livrer : ${k?.numero} (${k?.statut})`);
     await livrer(k);
     const f = (await facturesSF()).find((x) => x.reference === k.numero);
@@ -3618,6 +3624,36 @@ if (section("7")) {
       `SkanFact a reçu ${f?.numero} (${f?.net} DT) : la livraison à 7 %, encaissée en espèces`);
     verifie((await page.locator("#t-skanfact").innerText()).includes(f?.numero ?? "?"), "la fiche de la commande dit sa facture, « Voir la facture dans SkanFact »");
     await capture(page, "gestion-skanfact-commande");
+  });
+
+  // Revue de Luna, doc. 6, S2 : une pièce rapportée et remboursée part en avoir chez SkanFact.
+  await etape("le client rapporte une pièce, remboursée en espèces : l'avoir part chez SkanFact", async () => {
+    const k = livreeFacturee;
+    if (!k) { verifie(false, "pas de commande livrée et facturée pour le retour"); return; }
+    await page.goto(`${C}/gestion/maymar/commandes/${k.numero}`, { waitUntil: "networkidle" });
+    await clic(page, page.locator("#retour summary"));
+    const qtes = page.locator(".bo-retour-lignes input[type=number]");
+    for (let i = 0; i < await qtes.count(); i++) await qtes.nth(i).fill(i === 0 ? "1" : "0");
+    const nom = (await qtes.first().getAttribute("aria-label")).replace("Pièces qui reviennent : ", "");
+    const avant = (await facturesSF()).find((x) => x.reference === k.numero);
+    const ligne = avant?.lignes.find((l) => l.designation.startsWith(nom));
+    verifie(!!ligne, `la pièce rapportée est sur la facture ${avant?.numero} : ${ligne?.designation} à ${ligne?.prixUnitaireTTC}`);
+    await page.locator(".bo-retour-form select[name=raison]").selectOption("taille");
+    await page.locator(".bo-retour-form select[name=mode_remboursement]").selectOption("especes");
+    await page.locator(".bo-retour-form input[name=montant_rendu]").fill(String(ligne?.prixUnitaireTTC ?? "").replace(".", ","));
+    await clic(page, page.getByRole("button", { name: "Enregistrer le retour" }));
+    await page.waitForURL(/fait=/);
+    let f = null;
+    for (let i = 0; i < 20 && !f?.retours?.length; i++) {
+      f = (await facturesSF()).find((x) => x.reference === k.numero);
+      if (!f?.retours?.length) await pause(250);
+    }
+    const r = f?.retours?.[0];
+    verifie(!!r && /^AVO/.test(r.numero) && r.net === ligne?.prixUnitaireTTC && r.lignes?.[0]?.quantite === "1",
+      `SkanFact a reçu l'avoir ${r?.numero} de ${r?.net} DT (la pièce rapportée, à son prix facturé)`);
+    verifie(f?.paiements?.some((p) => p.id === `remb-${r?.id}` && p.montant === `-${ligne?.prixUnitaireTTC}` && p.mode === "especes") && f?.reste === "0.000",
+      `l'argent rendu en espèces y est noté ; la facture reste soldée (reste ${f?.reste})`);
+    await capture(page, "gestion-skanfact-avoir-retour");
   });
 
   await etape("SkanFact en panne : la livraison se fait, la facture repart à l'identique", async () => {

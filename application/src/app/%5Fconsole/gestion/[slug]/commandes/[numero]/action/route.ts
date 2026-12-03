@@ -130,6 +130,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   // Confirmée, livrée, refusée, annulée : ce que la base a mis dans la file du SkanFact
   // du commerçant (module skanfact) part tout de suite — une facture, un paiement, un
   // retour. Ce qui l'empêche reste dans la file ; le geste, lui, est fait.
-  if (!["note", "colis-revenu", "colis-perdu", "retour-client", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
+  if (!["note", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
   return vers(`${fiche}?fait=${encodeURIComponent(fait)}`);
 }

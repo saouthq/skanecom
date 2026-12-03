@@ -337,6 +337,8 @@ def description(p, nom):
             continue
         if not lignes and (semblable(l, p["name"]) or semblable(l, nom)):
             continue
+        # Les émojis du site source (✅…) n'ont rien à faire dans une fiche (revue de Luna, doc. 6).
+        l = re.sub(r"[\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F]", "", l)
         l = l.lstrip("•·*").strip()
         puce = l.startswith("- ")
         l = l[2:].strip() if puce else l
@@ -615,8 +617,10 @@ def main():
     w("  insert into public.variantes (boutique_id, produit_id, sku, options, prix_millimes, prix_barre_millimes, stock, position) values")
     lignes = []
     for f in produits:
-        prix = int(f["p"]["prices"]["price"])
-        normal = int(f["p"]["prices"]["regular_price"] or prix)
+        # Au dinar près à 100 millimes : un prix au millime (1 962,251) ne se rend pas en espèces au
+        # livreur (revue de Luna, doc. 6).
+        prix = int(round(int(f["p"]["prices"]["price"]) / 100) * 100)
+        normal = int(round(int(f["p"]["prices"]["regular_price"] or prix) / 100) * 100)
         stock = (6 + int(hashlib.sha1(f["slug"].encode()).hexdigest(), 16) % 19) if f["p"]["is_in_stock"] else 0
         lignes.append(f"    (b, '{f['id']}', {sql(f['sku'])}, '{{}}', {prix}, {normal if normal > prix else 'null'}, {stock}, 1)")
     w(",\n".join(lignes) + ";")

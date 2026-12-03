@@ -307,7 +307,8 @@ jobs:
             external_email_enabled: true,
             external_phone_enabled: false,
             mailer_otp_length: 6,
-            mailer_otp_exp: 1800,
+            mailer_otp_exp: 600,
+            sms_otp_exp: 600,
             password_min_length: 8,
             password_hibp_enabled: true,
             hook_send_email_enabled: true,
@@ -320,7 +321,10 @@ jobs:
           # Les codes des acheteurs partent par e-mail : la limite de Supabase (quelques e-mails par heure
           # pour tout le projet tant qu'elle n'est pas réglée) bloquerait le troisième client de l'heure.
           # Elle se règle à part : si Supabase la refuse, on le sait ici, et rien d'autre n'est perdu.
-          jq -n '{rate_limit_email_sent: 300, rate_limit_otp: 360, rate_limit_verify: 360}' > /tmp/limites.json
+          # Les essais de code (revue de Luna, doc. 6, S1) : un code à 6 chiffres, valable 10 minutes,
+          # 60 essais par adresse IP et par 5 minutes — assez pour les clients derrière une même
+          # adresse d'opérateur mobile, trop peu pour deviner un code (120 essais sur un million).
+          jq -n '{rate_limit_email_sent: 300, rate_limit_otp: 360, rate_limit_verify: 60}' > /tmp/limites.json
           reglage /tmp/limites.json || echo "::warning::Les limites d'envoi n'ont pas été acceptées telles quelles."
           LIMITE=$(curl -fsS "https://api.supabase.com/v1/projects/$PROD_REF/config/auth" -H "authorization: Bearer $SUPABASE_ACCESS_TOKEN" | jq -r '.rate_limit_email_sent // 0')
           echo "E-mails d'authentification permis par heure : $LIMITE" | tee -a "$GITHUB_STEP_SUMMARY"

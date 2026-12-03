@@ -25,7 +25,7 @@ export type Resolution =
   /** `principal` : le domaine principal de la boutique, quand il est connu (un autre y redirige). */
   | { etat: "boutique"; slug: string; principal?: string }
   /** Pas servie : en préparation, suspendue (momentané) ou fermée (pour de bon). */
-  | { etat: "fermee"; statut?: string; nom?: string | null }
+  | { etat: "fermee"; statut?: string; nom?: string | null; slug?: string }
   | { etat: "inconnu" }
   | { etat: "injoignable" };
 
@@ -66,7 +66,7 @@ async function etatDeLaBoutique(slug: string): Promise<Resolution> {
   if (!ligne) return { etat: "inconnu" };
   return ligne.statut === "active"
     ? { etat: "boutique", slug, ...(PRINCIPAUX[slug] ? { principal: PRINCIPAUX[slug] } : {}) }
-    : { etat: "fermee", statut: ligne.statut, nom: ligne.nom };
+    : { etat: "fermee", statut: ligne.statut, nom: ligne.nom, slug };
 }
 
 async function demandeALaBase(hote: string): Promise<Resolution> {
@@ -83,7 +83,7 @@ async function demandeALaBase(hote: string): Promise<Resolution> {
   if (!ligne) return { etat: "inconnu" };
   return ligne.statut === "active"
     ? { etat: "boutique", slug: ligne.slug, ...(ligne.hote_principal ? { principal: ligne.hote_principal } : {}) }
-    : { etat: "fermee", statut: ligne.statut, nom: ligne.nom };
+    : { etat: "fermee", statut: ligne.statut, nom: ligne.nom, slug: ligne.slug };
 }
 
 export async function resoudre(hote: string): Promise<Resolution> {

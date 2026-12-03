@@ -22,8 +22,9 @@ import { envoyerMessagesCommandes } from "@/lib/messages/commandes";
      totalAttendu, le total payé : SkanFact refuse une facture qui ne le
      ferait pas, sans prendre de numéro ;
    · B3 le paiement à la livraison ;
-   · B4 le retour : toute la commande (refusée, annulée), ou l'article
-     remboursé au SAV, avec l'argent rendu.
+   · B4 le retour : toute la commande (refusée, annulée), l'article
+     remboursé au SAV, ou les pièces qu'un client rapporte (l'argent rendu,
+     revue de Luna doc. 6, S2), avec l'argent rendu.
    Ce qui part se limite au contrat : le client (nom, ref, e-mail,
    téléphone, adresse, matricule), les lignes, les paiements. Rien d'autre.
 
@@ -49,6 +50,8 @@ type EnvoiFile = {
   id: string; genre: "facture" | "paiement" | "retour"; cle: string; corps: Corps | null; essais: number; motif: string | null;
   facture: { etat: string; corps: Corps | null } | null; paiement_a_part: boolean;
   commande: Commande; lignes: Ligne[]; sav_ligne: string | null;
+  // Un retour du client après la livraison : l'argent rendu, son mode, et les pièces.
+  retour_client?: { montant: number; mode: string; lignes: { ligne_id: string; quantite: number }[] } | null;
 };
 
 type File = {
@@ -119,6 +122,39 @@ function client(c: Commande) {
 
 const modeDe = (c: Commande) => (c.mode_paiement === "cod" ? "especes" : "en_ligne");
 
+/**
+ * Les lignes de l'avoir d'un retour client. Les pièces rendues à leur prix
+ * facturé (une ligne coupée en deux au millime se reprend dans l'ordre) ;
+ * si l'argent rendu est exactement ce prix — ou ce prix et la livraison —,
+ * ce sont ces lignes. Sinon (un geste commercial, une retenue), une seule
+ * ligne au montant rendu : l'avoir dit ce qui a vraiment été rendu.
+ */
+export function lignesDuRetour(
+  facturees: LigneSkanFact[], sources: (string | null)[], rendues: { ligne_id: string; quantite: number }[],
+  montant: number, c: Pick<Commande, "numero" | "frais">, tvaProduits: string,
+): { lignes: LigneSkanFact[] } | { erreur: string } {
+  if (!(montant > 0)) return { erreur: "Rien n'a été rendu au client : pas d'avoir" };
+  const millimes = (t: string) => Math.round(Number(t) * 1000);
+  const lignes: LigneSkanFact[] = [];
+  let valeur = 0;
+  for (const r of rendues) {
+    let reste = r.quantite;
+    sources.forEach((src, i) => {
+      if (src !== r.ligne_id || reste <= 0 || !facturees[i]) return;
+      const q = Math.min(reste, Number(facturees[i].quantite));
+      if (q <= 0) return;
+      lignes.push({ ...facturees[i], quantite: String(q) });
+      valeur += q * millimes(facturees[i].prixUnitaireTTC);
+      reste -= q;
+    });
+    if (reste > 0) return { erreur: "Une pièce rapportée n'est pas sur la facture de la commande" };
+  }
+  if (valeur === montant) return { lignes };
+  const livraison = facturees.find((l, i) => sources[i] === null && l.designation === "Livraison");
+  if (livraison && c.frais > 0 && valeur + c.frais === montant) return { lignes: [...lignes, livraison] };
+  return { lignes: [{ designation: `Retour sur la commande ${c.numero}`.slice(0, 300), quantite: "1", prixUnitaireTTC: texte(montant), tauxTva: tvaProduits }] };
+}
+
 type Construit = { corps: Corps } | { erreur: string } | { rien: true };
 
 /** Le corps d'un envoi, la première fois qu'il part (ensuite, c'est le corps figé). */
@@ -142,8 +178,25 @@ export function construire(e: EnvoiFile, f: Pick<File, "connexion" | "jour">, fa
     if (c.total <= 0) return { rien: true };
     return { corps: { id: e.cle, mode: "especes", montant: texte(c.total), date: f.jour, reference: "" } };
   }
-  // Un retour : celui de l'article remboursé au SAV, ou toute la commande.
+  // Un retour : les pièces rapportées par le client, l'article remboursé au SAV, ou toute la commande.
   const facture = factureFaite ?? {};
+  if (e.retour_client) {
+    const plan = lignesDeFacture(e.lignes, c.remise, c.frais, f.connexion.tva_produits, f.connexion.tva_livraison);
+    if ("erreur" in plan) return { erreur: plan.erreur };
+    const facturees = Array.isArray(facture.lignes) ? (facture.lignes as LigneSkanFact[]) : plan.lignes;
+    const r = lignesDuRetour(facturees, plan.sources, e.retour_client.lignes, e.retour_client.montant, c, f.connexion.tva_produits);
+    if ("erreur" in r) return { erreur: r.erreur };
+    const mode = e.retour_client.mode === "virement" ? "virement" : e.retour_client.mode === "especes" ? "especes" : null;
+    // Un avoir (bon d'achat) : le client garde son crédit, rien ne sort de la caisse.
+    const paye = mode !== null && c.statut_paiement === "paye";
+    return {
+      corps: {
+        id: e.cle, date: f.jour, motif: e.motif ?? "Retour", timbre: false, lignes: r.lignes,
+        ...(paye ? { remboursement: { mode, montant: texte(e.retour_client.montant), reference: "" } } : {}),
+        totalAttendu: texte(e.retour_client.montant),
+      },
+    };
+  }
   if (e.sav_ligne) {
     // L'article tel qu'il a été facturé (son prix remisé, son taux) : une unité rendue, et l'argent.
     const plan = lignesDeFacture(e.lignes, c.remise, c.frais, f.connexion.tva_produits, f.connexion.tva_livraison);

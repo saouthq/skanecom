@@ -4,6 +4,7 @@ import { EN_TETE_PORTE, HOTE_CONSOLE, HOTE_GESTION, PORTES_SEPAREES, cheminDeGes
 import { createServerClient } from "@supabase/ssr";
 import { hoteDe, resoudre } from "@/lib/annuaire";
 import { apercuValide, etatMaintenance, pageMaintenance } from "@/lib/maintenance";
+import { echappe, htmlSobre } from "@/lib/page-sobre";
 
 /* ============================================================================
    LA FAÇADE — une application, toutes les boutiques.
@@ -49,25 +50,12 @@ const CADRES_PERMIS = HOTE_CONSOLE
   : "frame-ancestors 'self'";
 
 const interne = (chemin: string) =>
-  chemin === "/_b" || chemin.startsWith("/_b/") || chemin === "/_console" || chemin.startsWith("/_console/");
+  chemin === "/_b" || chemin.startsWith("/_b/") || chemin === "/_console" || chemin.startsWith("/_console/")
+  || chemin === "/_fermee" || chemin.startsWith("/_fermee/");
 
-const echappe = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-/** La page sobre d'une adresse qu'on ne sert pas — l'allure de la page de
- *  maintenance (lib/maintenance.ts) : centrée, l'initiale de la boutique
- *  quand on la connaît, le mode sombre suivi. */
+/** La page sobre d'une adresse qu'on ne sert pas (lib/page-sobre.ts). */
 function page(statut: number, titre: string, texte: string, entetes: Record<string, string> = {}, nom: string | null = null): NextResponse {
-  const initiale = nom ? `<span class="initiale" aria-hidden="true">${echappe(nom.trim().charAt(0).toUpperCase())}</span>` : "";
-  const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${echappe(titre)}</title><style>
-:root{color-scheme:light dark;--fond:#f7f6f3;--encre:#1b1f24;--doux:#5d6470;--trait:#e4e1da}
-@media (prefers-color-scheme:dark){:root{--fond:#121416;--encre:#f1efe9;--doux:#a5abb4;--trait:#2a2e33}}
-*{box-sizing:border-box}html,body{height:100%}body{margin:0;display:grid;place-items:center;padding:2rem 1.25rem;background:var(--fond);color:var(--encre);font:17px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:30rem;text-align:center}
-.initiale{display:inline-grid;place-items:center;width:3.25rem;height:3.25rem;border-radius:999px;border:1px solid var(--trait);font-weight:600;font-size:1.25rem;margin-bottom:1.5rem}
-h1{margin:0;font-size:clamp(1.5rem,5vw,2rem);font-weight:600;letter-spacing:-.02em;line-height:1.2;text-wrap:balance}
-p{margin:.875rem 0 0;color:var(--doux);text-wrap:pretty}
-</style></head><body><main>${initiale}<h1>${echappe(titre)}</h1><p>${echappe(texte)}</p></main></body></html>`;
-  return new NextResponse(html, {
+  return new NextResponse(htmlSobre(titre, `<h1>${echappe(titre)}</h1><p>${echappe(texte)}</p>`, nom), {
     status: statut,
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", ...entetes },
   });
@@ -215,6 +203,17 @@ export async function proxy(request: NextRequest) {
       return reponse;
     }
     case "fermee":
+      // Suspendue ou fermée : sa page dit comment la joindre, et laisse suivre une commande
+      // passée (revue de Luna, doc. 6, S3) — app/_fermee/[boutique]/route.ts. Toute adresse y
+      // mène ; seul l'envoi du suivi (POST /suivi) est accepté.
+      if (resolution.slug && (resolution.statut === "suspendue" || resolution.statut === "fermee")
+          && (request.method === "GET" || request.method === "HEAD" || (request.method === "POST" && pathname === "/suivi"))) {
+        const r = NextResponse.rewrite(new URL(`/_fermee/${resolution.slug}`, request.url));
+        r.headers.set("x-robots-tag", "noindex, nofollow");
+        r.headers.set("content-security-policy", "frame-ancestors 'none'");
+        r.headers.set("referrer-policy", "same-origin");
+        return r;
+      }
       return pageNonServie(resolution.statut, resolution.nom);
     case "injoignable":
       return page(503, "Boutique momentanément indisponible", "Revenez dans quelques minutes.");

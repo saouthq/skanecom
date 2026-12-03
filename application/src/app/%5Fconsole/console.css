@@ -25,7 +25,7 @@
   --ui-champ: #8E8E98;         /* bord de champ : 3,2:1 sur blanc (WCAG 1.4.11) */
   --ui-texte: #18181B;
   --ui-texte-2: #52525B;
-  --ui-texte-3: #71717A;
+  --ui-texte-3: #67676F;       /* 5,2:1 sur le fond, 5:1 sur les panneaux doux (WCAG 1.4.3 ; revue de Luna, doc. 6) */
   --ui-action: #18181B;
   --ui-action-survol: #2E2E33;
   --ui-accent: #4F46E5;
