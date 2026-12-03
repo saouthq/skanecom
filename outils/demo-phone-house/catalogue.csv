@@ -1,15 +1,15 @@
 Produit;Référence;Prix;Prix barré;Stock;Rayon;Marque;Description;Couleur;Stockage
-Galaxy A55 5G;SAM-A55-128-NOIR;1499;1649;12;Smartphones;Samsung;Écran Super AMOLED 6,6 pouces, triple capteur 50 Mpx, batterie 5 000 mAh.;Noir;128 Go
-Galaxy A55 5G;SAM-A55-256-NOIR;1699;;8;Smartphones;Samsung;Écran Super AMOLED 6,6 pouces, triple capteur 50 Mpx, batterie 5 000 mAh.;Noir;256 Go
-Galaxy A55 5G;SAM-A55-128-BLEU;1499;1649;5;Smartphones;Samsung;Écran Super AMOLED 6,6 pouces, triple capteur 50 Mpx, batterie 5 000 mAh.;Bleu;128 Go
-Redmi Note 13 Pro;XIA-RN13P-256-NOIR;1199;;20;Smartphones;Xiaomi;Capteur 200 Mpx, charge rapide 67 W, écran 120 Hz.;Noir;256 Go
-Redmi Note 13 Pro;XIA-RN13P-256-VERT;1199;;0;Smartphones;Xiaomi;Capteur 200 Mpx, charge rapide 67 W, écran 120 Hz.;Vert;256 Go
-iPhone 15;APL-IP15-128-NOIR;3899;;4;Smartphones;Apple;Puce A16 Bionic, Dynamic Island, USB-C.;Noir;128 Go
-iPhone 15;APL-IP15-128-ROSE;3899;;3;Smartphones;Apple;Puce A16 Bionic, Dynamic Island, USB-C.;Rose;128 Go
-Écouteurs Buds FE;SAM-BUDSFE-BLANC;349;399;25;Audio;Samsung;Réduction de bruit active, 30 heures d'autonomie avec le boîtier.;Blanc;
-Enceinte Flip 6;JBL-FLIP6-NOIR;459;;14;Audio;JBL;Étanche IP67, 12 heures d'autonomie.;Noir;
-Enceinte Flip 6;JBL-FLIP6-ROUGE;459;;6;Audio;JBL;Étanche IP67, 12 heures d'autonomie.;Rouge;
-Chargeur rapide 25 W;SAM-CH25W;69;;60;Accessoires;Samsung;USB-C, charge ultra rapide.;;
-Coque silicone Galaxy A55;SAM-COQ-A55-NOIR;39;;40;Accessoires;Samsung;Silicone doux, intérieur microfibre.;Noir;
-Câble USB-C vers USB-C 1 m;XIA-CAB-USBC;25;;100;Accessoires;Xiaomi;Charge et données, 60 W.;;
-Verre trempé iPhone 15;GEN-VT-IP15;29;;80;Accessoires;;Dureté 9H, pose sans bulles.;;
+Galaxy A57 5G;SM-A576BZABEUB;1938;;10;Smartphones;Samsung;Écran Super AMOLED Plus 6,7 pouces à 120 Hz, 8 Go de mémoire vive, batterie 5 000 mAh. Étanche IP68, double SIM, 5G.;Gris;128 Go
+Galaxy A57 5G;SM-A576BZADEUB;2244;;10;Smartphones;Samsung;Écran Super AMOLED Plus 6,7 pouces à 120 Hz, 8 Go de mémoire vive, batterie 5 000 mAh. Étanche IP68, double SIM, 5G.;Gris;256 Go
+Galaxy A57 5G;SM-A576BDBBEUB;1938;;10;Smartphones;Samsung;Écran Super AMOLED Plus 6,7 pouces à 120 Hz, 8 Go de mémoire vive, batterie 5 000 mAh. Étanche IP68, double SIM, 5G.;Bleu;128 Go
+Redmi Note 17 Pro 5G;MZB0OVIEU;1292;;10;Smartphones;Xiaomi;Écran 6,83 pouces à 120 Hz, 6 Go de mémoire vive, 256 Go. Étanche IP68, double SIM, 5G.;Noir;
+Redmi Note 17 Pro 5G;MZB0OY2EU;1292;;10;Smartphones;Xiaomi;Écran 6,83 pouces à 120 Hz, 6 Go de mémoire vive, 256 Go. Étanche IP68, double SIM, 5G.;Bleu;
+iPhone 17;MG6J4F-A;3805;;10;Smartphones;Apple;Puce A19, écran Super Retina XDR OLED 6,3 pouces, 256 Go. Étanche IP68, double SIM, 5G.;Noir;
+iPhone 17;MG6M4F-A;3805;;10;Smartphones;Apple;Puce A19, écran Super Retina XDR OLED 6,3 pouces, 256 Go. Étanche IP68, double SIM, 5G.;Lavande;
+Écouteurs Tune Buds 2;JBLTBUDS2BLK;204;;10;Audio;JBL;Sans fil, réduction de bruit adaptative, IP54. 12 heures d'autonomie, 36 de plus avec le boîtier.;;
+Enceinte Flip 7;JBLFLIP7BLK;306;;10;Audio;JBL;Enceinte portable de 35 W, étanche IP68, 16 heures d'autonomie.;Noir;
+Enceinte Flip 7;JBLFLIP7RED;306;;10;Audio;JBL;Enceinte portable de 35 W, étanche IP68, 16 heures d'autonomie.;Rouge;
+Chargeur secteur USB-C 25 W;ALTACGF25WH;44;;10;Accessoires;Akashi;Chargeur secteur USB-C, 25 W.;;
+Coque silicone Galaxy A57 5G;ALTCSTSA57BLK;37,3;;10;Accessoires;Akashi;Silicone au toucher gomme, pour le Samsung Galaxy A57 5G.;;
+Câble USB-C vers USB-C 1 m;ALTECOTCBLK;33,8;;10;Accessoires;Akashi;Charge et synchronisation, fabriqué en matériaux recyclés.;;
+Verre trempé iPhone 17;ALTVTI17GLA;37,2;;10;Accessoires;Akashi;Film de protection intégral en verre trempé, pour l'iPhone 17.;;

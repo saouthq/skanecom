@@ -8,9 +8,11 @@
 -- Commerce, accent bleu, Archivo — sans passer par lui (l'aperçu en ligne
 -- installe ses jeux de démo avant qu'un administrateur n'existe).
 --
--- Visuels : des appareils DESSINÉS (outils/demo-phone-house/photos.mjs),
--- aucune photo de marque, aucun logo. Les noms de produits et les prix
--- sont ceux d'un catalogue d'exemple ; l'enseigne est fictive.
+-- Ce premier jeu posait un catalogue d'exemple et des appareils dessinés.
+-- La deuxième passe (seed-phone-house-2.sql) le met à jour sur place :
+-- produits réels d'aujourd'hui et VRAIES photos des marques (règle de
+-- Skander : jamais d'illustration) — les fichiers nommés ici n'existent
+-- plus, ceux de la deuxième passe les remplacent. L'enseigne est fictive.
 -- Aucun avis client inventé.
 --
 -- Un fichier à part : l'aperçu en ligne joue chaque jeu une fois

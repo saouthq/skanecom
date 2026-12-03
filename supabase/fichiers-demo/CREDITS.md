@@ -144,8 +144,13 @@ Les photos des produits et les logos DEWALT, STANLEY et BOSTITCH appartiennent �
 
 ## Phone House Tunis
 
-Aucune photo : les visuels de `phone-house-tunis/` (produits et ouverture de l'accueil) sont des
-appareils dessinés par `outils/demo-phone-house/photos.mjs`, sans logo ni image de marque.
+Les photos de `phone-house-tunis/produits/` sont celles des marques — Samsung, Xiaomi, Apple, JBL,
+Akashi — telles que le catalogue public de LDLC (ldlc.com) les présente, reprises avec le nom, la
+référence et le code-barres du fabricant par `outils/demo-phone-house/generer.mjs`. Elles restent la
+propriété des marques : démonstration temporaire, à remplacer par les photos du commerçant le jour où
+une vraie boutique s'ouvre. L'ouverture de l'accueil (`accueil/ouverture-photos-*`) est un montage de
+trois de ces photos, détourées (`outils/demo-phone-house/ouverture.mjs`). L'enseigne est fictive ; les
+prix sont des prix d'exemple (le prix public en euros, converti). Aucun visuel dessiné.
 
 ## Escale Bagages
 

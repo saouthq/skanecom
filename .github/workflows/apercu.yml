@@ -68,6 +68,7 @@ on:
       - "supabase/seed-studio-2026.sql"
       - "supabase/seed-dewalt.sql"
       - "supabase/seed-phone-house.sql"
+      - "supabase/seed-phone-house-2.sql"
       - "supabase/seed-valises.sql"
       - "supabase/seed-valises-2.sql"
       - "supabase/seed-valises-3.sql"
@@ -226,6 +227,7 @@ jobs:
           installe graines seed-studio-2026.sql supabase/seed-studio-2026.sql
           installe graines seed-dewalt.sql supabase/seed-dewalt.sql
           installe graines seed-phone-house.sql supabase/seed-phone-house.sql
+          installe graines seed-phone-house-2.sql supabase/seed-phone-house-2.sql
           installe graines seed-valises.sql supabase/seed-valises.sql
           installe graines seed-valises-2.sql supabase/seed-valises-2.sql
           installe graines seed-valises-3.sql supabase/seed-valises-3.sql
