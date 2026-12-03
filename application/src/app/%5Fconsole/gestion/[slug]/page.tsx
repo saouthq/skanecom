@@ -82,7 +82,7 @@ function bilanLot(fait: string | undefined, n: string | undefined, ignorees: str
   const s = k > 1 ? "s" : "";
   const fait_ = fait === "lot-expedier"
     ? (k ? `${k} commande${s} remise${s} au livreur.` : "Aucune commande remise au livreur.")
-    : (k ? `${k} colis livré${s}, paiement encaissé.` : "Aucun colis marqué livré.");
+    : (k ? `${k} colis livré${s} : le livreur a encaissé.` : "Aucun colis marqué livré.");
   const cote = (ignorees ?? "").split(",").filter(Boolean);
   return cote.length
     ? `${fait_} Laissée${cote.length > 1 ? "s" : ""} de côté (elle${cote.length > 1 ? "s avaient" : " avait"} bougé entre-temps, ou ne va pas au livreur) : ${cote.join(", ")}.`

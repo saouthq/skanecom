@@ -181,7 +181,7 @@ await g.locator("#t-skanfact").scrollIntoViewIfNeeded();
 await photo(g, "03-facturee");
 await g.getByRole("button", { name: "Marquer expédiée" }).click();
 await g.waitForURL(/fait=expedier/);
-await g.getByRole("button", { name: /Livrée, paiement encaissé/ }).click();
+await g.getByRole("button", { name: /Livrée, le livreur a encaissé/ }).click();
 await g.waitForURL(/fait=livrer/);
 await pret(g, "Paiement à la livraison");
 c9 = await commande(numero(9));

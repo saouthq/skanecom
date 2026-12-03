@@ -8,7 +8,7 @@ import { ObjectifMois } from "@/components/console/ObjectifMois";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_FIXER, type Objectif } from "@/lib/gestion/objectif";
 import { formateMontant } from "@/lib/prix";
-import { DIRECTION, delta, duree, pourcent, type ChiffresPeriode, type Synthese, type Tableau } from "@/lib/gestion/tableau";
+import { DIRECTION, delta, duree, pourcent, ventilation, type ChiffresPeriode, type Synthese, type Tableau } from "@/lib/gestion/tableau";
 import { canal as canalDe } from "@/lib/gestion/saisie";
 import { etatAchats } from "@/lib/gestion/achats";
 
@@ -119,9 +119,16 @@ export default async function TableauDeBord({
           {/* ---------------- Les quatre chiffres ---------------- */}
           <section className="tb-chiffres" aria-label="Les chiffres de la période">
             <article className="carte tb-chiffre tb-chiffre-fort">
-              <p className="tb-libelle">Encaissé</p>
+              {/* Livré, pas « encaissé » : le livreur a l'argent d'un colis livré tant qu'il ne l'a pas reversé
+                  (revue de Luna n° 2, P2). Dessous, ce qui en est vraiment arrivé. */}
+              <p className="tb-libelle">Livré</p>
               <p className="tb-valeur"><Compteur valeur={c.encaisse_millimes ?? 0} format="montant" /> <span>TND</span></p>
               <p className="tb-detail">{c.livrees} commande{(c.livrees ?? 0) > 1 ? "s" : ""} livrée{(c.livrees ?? 0) > 1 ? "s" : ""}</p>
+              {ventilation(t.argent).length > 1 ? (
+                <ul className="tb-ventilation" role="list" aria-label="Ce qu'est devenu le livré">
+                  {ventilation(t.argent).map(([l, m]) => <li key={l}><span>{l}</span><b className="tabular-nums">{formateMontant(m)}</b></li>)}
+                </ul>
+              ) : null}
               <Evolution maintenant={c.encaisse_millimes} avant={p.encaisse_millimes} />
             </article>
             <article className="carte tb-chiffre">
@@ -311,7 +318,7 @@ export default async function TableauDeBord({
             ) : (
               <>
                 <dl className="tb-periode-chiffres">
-                  <div><dt>Encaissé</dt><dd className="tabular-nums">{formateMontant(periode.encaisse_millimes)} <span>TND</span></dd><dd className="discret">{periode.livrees} commande{periode.livrees > 1 ? "s" : ""} livrée{periode.livrees > 1 ? "s" : ""}</dd></div>
+                  <div><dt>Livré</dt><dd className="tabular-nums">{formateMontant(periode.encaisse_millimes)} <span>TND</span></dd><dd className="discret">{periode.livrees} commande{periode.livrees > 1 ? "s" : ""} livrée{periode.livrees > 1 ? "s" : ""}</dd>{ventilation(periode.argent).length > 1 ? <dd className="discret">{ventilation(periode.argent).map(([l, m]) => `${l.toLowerCase()} ${formateMontant(m)}`).join(" · ")}</dd> : null}</div>
                   <div><dt>Commandes passées</dt><dd className="tabular-nums">{periode.recues.toLocaleString("fr-FR")}</dd><dd className="discret">panier moyen {formateMontant(periode.panier_moyen_millimes)} TND</dd></div>
                   <div><dt>Encore en cours</dt><dd className="tabular-nums">{periode.en_cours}</dd><dd className="discret">{periode.en_cours ? `${formateMontant(periode.en_cours_millimes)} TND à venir` : "tout est arrivé au bout"}</dd></div>
                   <div><dt>Refusées · annulées</dt><dd className="tabular-nums">{periode.refusees} · {periode.annulees}</dd><dd className="discret">{periode.refusees ? `${formateMontant(periode.perdu_millimes)} TND refusés à la livraison` : "aucun refus"}</dd></div>

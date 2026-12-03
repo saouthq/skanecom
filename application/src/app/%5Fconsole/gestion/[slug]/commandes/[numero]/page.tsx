@@ -44,7 +44,7 @@ import { TRANSPORTEURS, type CodeTransporteur } from "@/lib/transporteurs";
      résultat — confirmée, injoignable, à rappeler, refus du client ;
    · confirmée : préparer (les références, les quantités, le stock restant)
      et expédier ;
-   · expédiée : livrée (paiement encaissé) ou refusée à la livraison, avec
+   · expédiée : livrée (le livreur a encaissé) ou refusée à la livraison, avec
      son origine (client, livreur, injoignable) — le stock revient seul.
    Puis les articles, le client (ses commandes, ses refus), la livraison,
    la note interne et l'historique complet.
@@ -319,7 +319,7 @@ function libelleEvenement(e: Fiche["historique"][number], retrait: boolean, f: P
   switch (e.apres) {
     case "confirmee": return "Confirmée";
     case "expediee": return retrait ? "Prête au retrait" : "Expédiée";
-    case "livree": return retrait ? "Retirée, paiement encaissé" : "Livrée, paiement encaissé";
+    case "livree": return retrait ? "Retirée et payée au comptoir" : "Livrée, le livreur a encaissé";
     case "refusee":
       return retrait
         ? `Non retirée — ${(LIBELLES_ORIGINE_NON_RETRAIT[e.origine_refus ?? ""] ?? "").toLowerCase()}`
@@ -364,7 +364,7 @@ export default async function FicheCommande({
   searchParams,
 }: {
   params: Promise<{ slug: string; numero: string }>;
-  searchParams: Promise<{ fait?: string; erreur?: string }>;
+  searchParams: Promise<{ fait?: string; erreur?: string; geste?: string }>;
 }) {
   const [{ slug, numero }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -525,7 +525,7 @@ export default async function FicheCommande({
             <strong className="text-encre">{formatePrix(f.total_millimes)}</strong> {f.sur_place ? "payés au comptoir" : payeeEnLigne ? "payés en ligne"
               // Refusée ou annulée : rien ne sera encaissé (l'en-tête disait encore « à la livraison »).
               : f.statut === "refusee" || f.statut === "annulee" ? "non encaissés"
-              : f.statut === "livree" ? (retrait ? "encaissés au retrait" : "encaissés à la livraison")
+              : f.statut === "livree" ? (retrait ? "encaissés au retrait" : "encaissés par le livreur")
               : enLigne ? "à payer en ligne" : retrait ? "au retrait" : "à la livraison"}
           </>
         }
@@ -613,7 +613,7 @@ export default async function FicheCommande({
             </span>
           </p>
         ) : null}
-        {messages.erreur ? <p className="message message-erreur bo-message" role="alert">{messages.erreur}</p> : null}
+        {messages.erreur && messages.geste !== "retour" ? <p className="message message-erreur bo-message" role="alert">{messages.erreur}</p> : null}
         {attendArrivage ? (
           <p className="message ar-attente bo-message">
             <span>
@@ -762,7 +762,7 @@ export default async function FicheCommande({
                         </a>
                       ) : null}
                       <button type="submit" className="btn btn-succes">
-                        <Icone nom="coche" /> Retirée, paiement encaissé
+                        <Icone nom="coche" /> Retirée et payée au comptoir
                       </button>
                     </form>
                     <details className="bo-pli">
@@ -885,7 +885,7 @@ export default async function FicheCommande({
                       <input type="hidden" name="action" value="livrer" />
                       <input type="hidden" name="statut" value={f.statut} />
                       <button type="submit" className="btn btn-succes">
-                        <Icone nom="coche" /> {payeeEnLigne ? "Livrée" : "Livrée, paiement encaissé"}
+                        <Icone nom="coche" /> {payeeEnLigne ? "Livrée" : "Livrée, le livreur a encaissé"}
                       </button>
                     </form>
                     <details className="bo-pli">
@@ -930,7 +930,7 @@ export default async function FicheCommande({
                 </div>
                 <p className="bo-action-aide">
                   {f.statut === "livree"
-                    ? `${retrait ? "Retirée" : "Livrée"} ${f.livree_le ? quand(f.livree_le, maintenant) : ""} : ${formatePrix(f.total_millimes)} ${payeeEnLigne ? "payés en ligne" : "encaissés"}.`
+                    ? `${retrait ? "Retirée" : "Livrée"} ${f.livree_le ? quand(f.livree_le, maintenant) : ""} : ${formatePrix(f.total_millimes)} ${payeeEnLigne ? "payés en ligne" : retrait ? "encaissés au comptoir" : "encaissés par le livreur"}.`
                     : f.statut === "refusee"
                       ? `${(retrait ? LIBELLES_ORIGINE_NON_RETRAIT : LIBELLES_ORIGINE_REFUS)[f.refus_origine ?? ""] ?? statut}${f.refus_commentaire ? ` : ${f.refus_commentaire}` : ""}.${colisEnRetour ? "" : " Le stock est revenu."}`
                       : `Motif : ${f.motif_annulation ?? "non précisé"}. Le stock est revenu.`}
@@ -963,7 +963,8 @@ export default async function FicheCommande({
                 ) : null}
                 {colisPerdu ? <p className="bo-action-aide">Colis perdu, constaté {quand(colisPerdu, maintenant)} : ses pièces n&apos;ont pas été remises en stock.</p> : null}
                 {retoursClient ? (
-                  <RetourClient action={action} retours={retoursClient} peutRetourner={peut(role, ["proprietaire", "admin", "confirmateur", "preparateur"])} />
+                  <RetourClient action={action} retours={retoursClient} peutRetourner={peut(role, ["proprietaire", "admin", "confirmateur", "preparateur"])}
+                                erreur={messages.geste === "retour" ? messages.erreur ?? null : null} />
                 ) : null}
               </section>
             )}
@@ -1054,7 +1055,7 @@ export default async function FicheCommande({
                     {f.sur_place ? "Payé au comptoir"
                       : payeeEnLigne ? "Payé en ligne"
                       : enLigne && !["refusee", "annulee"].includes(f.statut) ? "À payer en ligne"
-                      : f.statut === "livree" ? (retrait ? "Encaissé au retrait" : "Encaissé à la livraison")
+                      : f.statut === "livree" ? (retrait ? "Encaissé au retrait" : "Encaissé par le livreur")
                       : f.statut === "refusee" || f.statut === "annulee" ? "Non encaissé"
                       : retrait ? "À encaisser au retrait" : "À encaisser à la livraison"}
                   </dt>

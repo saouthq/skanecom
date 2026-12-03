@@ -107,7 +107,7 @@ export default async function FicheClientBackoffice({
               <span><b className="tabular-nums">{c.nb_commandes}</b> commande{c.nb_commandes > 1 ? "s" : ""}</span>
               <span><b className="tabular-nums">{c.chiffres.livrees}</b> livrée{c.chiffres.livrees > 1 ? "s" : ""}</span>
               <span><b className="tabular-nums">{c.nb_refus}</b> refus</span>
-              <span><b><Prix millimes={c.chiffres.encaisse} /></b> encaissés</span>
+              <span><b><Prix millimes={c.chiffres.encaisse} /></b> {c.chiffres.rembourse ? <>gardés, <Prix millimes={c.chiffres.rembourse} /> rendus</> : "encaissés"}</span>
             </span>
           </p>
         </section>

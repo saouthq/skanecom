@@ -6,7 +6,7 @@ import { envoyerApres } from "@/lib/gestion/skanfact";
    LES GESTES GROUPÉS DE LA LISTE — les cases cochées (`n`, un numéro chacune)
    et le geste : « expedier » (remettre au livreur, avec le transporteur
    tapé, sinon celui de chaque commande) ou « livrer » (le point du livreur :
-   livrées, paiement encaissé). La base fait chaque commande comme un geste
+   livrées, le livreur a encaissé). La base fait chaque commande comme un geste
    de sa fiche et nomme celles qu'elle laisse de côté (…_gestes_groupes.sql) ;
    puis les factures SkanFact partent, et la liste revient avec le bilan.
    ========================================================================== */

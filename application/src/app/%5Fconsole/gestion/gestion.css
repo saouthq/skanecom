@@ -3623,3 +3623,18 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
   .var-stock > .btn, .var-transfert > .btn { flex: 1 1 100%; min-block-size: 2.75rem; justify-content: center; }
 }
 .lx-role-aide { margin: 0; font-size: .8125rem; color: var(--ui-texte-2); }
+
+/* ==========================================================================
+   LA VÉRITÉ DE L'ARGENT (revue de Luna n° 2, P1 et P2)
+   ========================================================================== */
+/* Sous « Livré » : ce qui en est vraiment arrivé (reçu, chez les livreurs, retenu, rendu). */
+.tb-ventilation { display: grid; gap: .1875rem; margin: .625rem 0 .25rem; padding: .5rem 0 0; list-style: none; border-block-start: 1px solid color-mix(in srgb, currentColor 18%, transparent); font-size: .75rem; }
+.tb-ventilation li { display: flex; justify-content: space-between; gap: .75rem; }
+.tb-ventilation span { opacity: .78; }
+.tb-ventilation b { font-weight: 600; white-space: nowrap; }
+/* Le retour d'un client : ce qui lui est rendu. */
+.bo-retour-montant { flex: 1 1 11rem; }
+.bo-retour-montant input { font-variant-numeric: tabular-nums; }
+.bo-retour-montant .aide { font-size: .75rem; }
+.bo-rendu b { color: var(--ui-texte); }
+.bo-rendu-total { margin: .5rem 0 0; font-size: .8125rem; }

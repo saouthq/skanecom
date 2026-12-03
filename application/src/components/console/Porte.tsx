@@ -66,7 +66,7 @@ export async function Porte({ titre, description, qui, large = false, pied, chil
           </div>
           <div className="ps-carte ps-livree">
             <i className="ps-coche" />
-            <span><b>Livrée</b><span className="ps-doux">paiement encaissé</span></span>
+            <span><b>Livrée</b><span className="ps-doux">le livreur a encaissé</span></span>
           </div>
           <div className="ps-carte ps-mois">
             <span className="ps-doux">Encaissé ce mois-ci</span>

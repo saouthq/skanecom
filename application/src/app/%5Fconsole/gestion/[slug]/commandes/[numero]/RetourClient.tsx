@@ -1,22 +1,38 @@
 import { Icone } from "@/components/console/Icone";
+import { formateMontant } from "@/lib/prix";
 
 /* ============================================================================
    LE RETOUR D'UN CLIENT — sur une commande livrée : les pièces qui reviennent,
    pourquoi, et si elles sont remises en vente. Remise en vente : le stock
    remonte, au journal, lié à la commande. Abîmée : on le note, le stock ne
-   bouge pas. Le remboursement ou l'échange restent l'affaire de la boutique.
+   bouge pas. Et ce qui est rendu au client (espèces, virement, avoir ; ou
+   rien, pour un échange) : déduit du livré partout — tableau de bord,
+   marges, fiche du client (revue de Luna n° 2, P1).
    Un formulaire ordinaire (il marche sans JavaScript) : q_<ligne> la quantité
    qui revient, v_<ligne> coché si elle est remise en vente.
    ========================================================================== */
 
 export type RetoursCommande = {
   possible: boolean;
-  lignes: { ligne_id: string; nom: string; libelle: string | null; sku: string | null; quantite: number; retournees: number; en_catalogue: boolean }[];
+  total_millimes: number;
+  rembourse_millimes: number;
+  lignes: { ligne_id: string; nom: string; libelle: string | null; sku: string | null; quantite: number; prix_unitaire_millimes: number; retournees: number; en_catalogue: boolean }[];
   retours: { nom: string; libelle: string | null; quantite: number; remis_en_stock: boolean; raison: string; note: string | null; le: string; auteur: string | null }[];
+  remboursements: { montant_millimes: number; mode: string; le: string; auteur: string | null }[];
 };
 
+/** Ce qui est rendu au client avec le retour. */
+export const MODES_REMBOURSEMENT: [string, string][] = [
+  ["especes", "Remboursé en espèces"],
+  ["virement", "Remboursé par virement"],
+  ["avoir", "Un avoir (bon d'achat)"],
+  ["echange", "Échangé contre une autre pièce"],
+  ["aucun", "Rien n'est rendu"],
+];
+const RENDU = { especes: "en espèces", virement: "par virement", avoir: "en avoir" } as Record<string, string>;
+
 export const RAISONS_RETOUR: [string, string][] = [
-  ["taille", "La taille ne va pas"],
+  ["taille", "La taille ou le modèle ne va pas"],
   ["defaut", "Un défaut, une pièce abîmée"],
   ["erreur", "Ce n'est pas le bon article"],
   ["avis", "Le client a changé d'avis"],
@@ -25,8 +41,11 @@ export const RAISONS_RETOUR: [string, string][] = [
 
 const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" });
 
-export function RetourClient({ action, retours, peutRetourner }: { action: string; retours: RetoursCommande; peutRetourner: boolean }) {
+export function RetourClient({ action, retours, peutRetourner, erreur = null }: { action: string; retours: RetoursCommande; peutRetourner: boolean; erreur?: string | null }) {
   const restantes = retours.lignes.filter((l) => l.quantite - l.retournees > 0);
+  const resteARendre = retours.total_millimes - retours.rembourse_millimes;
+  // Un seul article qui revient : sa valeur est proposée comme montant rendu.
+  const propose = restantes.length === 1 ? Math.min(restantes[0].prix_unitaire_millimes, resteARendre) : null;
   return (
     <div className="bo-retour-client">
       {retours.retours.length ? (
@@ -44,14 +63,29 @@ export function RetourClient({ action, retours, peutRetourner }: { action: strin
               </span>
             </li>
           ))}
+          {retours.remboursements.filter((r) => r.montant_millimes > 0 || r.mode === "echange").map((r, i) => (
+            <li key={`r${i}`} className="bo-rendu">
+              <Icone nom="billet" taille={14} />
+              <span>
+                {r.mode === "echange" ? <b>Échangé contre une autre pièce</b> : <><b>{formateMontant(r.montant_millimes)} TND rendus</b> {RENDU[r.mode] ?? ""}</>}
+                <span className="discret">{" · "}{JOUR.format(new Date(r.le))}{r.auteur ? `, ${r.auteur}` : ""}</span>
+              </span>
+            </li>
+          ))}
         </ul>
       ) : null}
+      {retours.rembourse_millimes > 0 ? (
+        <p className="aide bo-rendu-total">
+          {formateMontant(retours.rembourse_millimes)} TND rendus au client sur {formateMontant(retours.total_millimes)} : le tableau de bord, les marges et sa fiche comptent {formateMontant(resteARendre)} TND.
+        </p>
+      ) : null}
       {peutRetourner && retours.possible && restantes.length ? (
-        <details className="bo-pli bo-retour-pli">
+        <details className="bo-pli bo-retour-pli" id="retour" open={erreur ? true : undefined}>
           <summary className="btn btn-second"><Icone nom="rendre" taille={15} /> Le client rapporte {retours.retours.length ? "une autre pièce" : "une pièce"}</summary>
           <form action={action} method="post" className="bo-retour-form">
             <input type="hidden" name="action" value="retour-client" />
-            <p className="aide">Indiquez ce qui revient. Une pièce remise en vente retourne au stock ; une pièce abîmée est notée sans y revenir. Le remboursement ou l&apos;échange se règlent avec le client.</p>
+            {erreur ? <p className="message message-erreur" role="alert">{erreur}</p> : null}
+            <p className="aide">Indiquez ce qui revient, puis ce que vous rendez au client. Une pièce remise en vente retourne au stock ; une pièce abîmée est notée sans y revenir. Ce que vous rendez sort de vos chiffres (tableau de bord, marges, fiche du client).</p>
             <ul className="bo-retour-lignes" role="list">
               {restantes.map((l) => {
                 const max = l.quantite - l.retournees;
@@ -76,9 +110,23 @@ export function RetourClient({ action, retours, peutRetourner }: { action: strin
             <div className="bo-retour-bas">
               <label className="champ">
                 <span>Pourquoi</span>
-                <select name="raison" defaultValue="taille" required>
+                <select name="raison" defaultValue="" required>
+                  <option value="" disabled>Choisir un motif…</option>
                   {RAISONS_RETOUR.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
                 </select>
+              </label>
+              <label className="champ">
+                <span>Rendu au client</span>
+                <select name="mode_remboursement" defaultValue="especes">
+                  {MODES_REMBOURSEMENT.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
+                </select>
+              </label>
+              <label className="champ bo-retour-montant">
+                <span>Montant rendu <span className="facultatif">(TND)</span></span>
+                <input name="montant_rendu" inputMode="decimal" autoComplete="off" maxLength={14}
+                       defaultValue={propose !== null ? formateMontant(propose) : ""}
+                       placeholder={`au plus ${formateMontant(resteARendre)}`} aria-describedby="bo-retour-montant-aide" />
+                <span id="bo-retour-montant-aide" className="aide">Espèces, virement ou avoir. Laissé de côté pour un échange ou quand rien n&apos;est rendu.</span>
               </label>
               <label className="champ bo-retour-note">
                 <span>Note <span className="facultatif">(facultatif)</span></span>

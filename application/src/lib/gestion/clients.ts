@@ -49,7 +49,7 @@ export type FicheClient = {
   niveau_risque: Confiance;
   note_interne: string | null;
   depuis: string;
-  chiffres: { livrees: number; refusees: number; annulees: number; en_cours: number; encaisse: number };
+  chiffres: { livrees: number; refusees: number; annulees: number; en_cours: number; encaisse: number; rembourse?: number };
   commandes: { numero: string; statut: string; cree_le: string; total_millimes: number; refus_origine: string | null; ville: string | null; articles: number }[];
   adresses: { nom: string; telephone: string; ligne1: string; ligne2: string | null; ville: string; gouvernorat: string; code_postal: string | null; par_defaut: boolean }[];
   livraisons: { ligne1: string; ville: string | null; gouvernorat: string | null; fois: number; derniere: string }[];

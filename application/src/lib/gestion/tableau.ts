@@ -25,8 +25,19 @@ export type Synthese = {
   confirmation_minutes: number | null;
 };
 
+/** Le livré d'une période, ventilé (private.argent_livre) : livré = reçu + chez les livreurs + retenu.
+ *  Le remboursé aux clients est déjà déduit du livré et du reçu. */
+export type ArgentLivre = {
+  livre_millimes: number;
+  recu_millimes: number;
+  chez_livreurs_millimes: number;
+  retenu_millimes: number;
+  rembourse_millimes: number;
+};
+
 export type Tableau = {
   jours: number;
+  argent?: ArgentLivre;
   du: string;
   au: string;
   courante: Partial<Synthese>;
@@ -77,4 +88,16 @@ export type ChiffresPeriode = {
   du: string; au: string; jours: number;
   recues: number; livrees: number; refusees: number; annulees: number; en_cours: number;
   encaisse_millimes: number; en_cours_millimes: number; perdu_millimes: number; panier_moyen_millimes: number;
+  argent?: ArgentLivre;
 };
+
+/** [libellé, millimes] : reçu, chez les livreurs, retenu, rendu — seulement ce qui n'est pas nul. */
+export function ventilation(a: ArgentLivre | undefined): [string, number][] {
+  if (!a) return [];
+  return ([
+    ["Reçu", a.recu_millimes],
+    ["Chez les livreurs", a.chez_livreurs_millimes],
+    ["Retenu par les livreurs", a.retenu_millimes],
+    ["Rendu aux clients", a.rembourse_millimes],
+  ] as [string, number][]).filter(([, m]) => Number(m) !== 0);
+}

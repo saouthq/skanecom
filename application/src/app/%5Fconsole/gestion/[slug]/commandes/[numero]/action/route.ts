@@ -1,6 +1,10 @@
 import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session";
 import { memeOrigine, vers, versAvecErreur } from "@/lib/console/http";
 import { messageRefus } from "@/lib/gestion/libelles";
+import { millimes } from "@/lib/console/import";
+
+/** Une erreur du retour d'un client : la fiche rouvre son formulaire, le message dedans, et y descend. */
+const auRetour = (fiche: string, message: string) => vers(`${fiche}?${new URLSearchParams({ geste: "retour", erreur: message, ancre: "retour" })}#retour`);
 import { envoyerApres } from "@/lib/gestion/skanfact";
 
 /* ============================================================================
@@ -69,8 +73,17 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       const lignes = [...f.entries()]
         .filter(([k, v]) => k.startsWith("q_") && Number.parseInt(String(v), 10) > 0)
         .map(([k, v]) => ({ ligne_id: k.slice(2), quantite: Number.parseInt(String(v), 10), remettre: f.get(`v_${k.slice(2)}`) !== null }));
-      if (!lignes.length) return versAvecErreur(fiche, "Indiquez au moins une pièce qui revient.");
-      ({ error: erreur } = await sb.rpc("gestion_retour_client", { ...base, p_lignes: lignes, p_raison: texte("raison"), p_note: texte("note_retour") }));
+      // Une erreur rouvre le formulaire du retour, le message dedans (« retour » dans l'adresse).
+      if (!lignes.length) return auRetour(fiche, "Indiquez au moins une pièce qui revient.");
+      if (!texte("raison")) return auRetour(fiche, "Dites pourquoi la pièce revient.");
+      // Ce qui est rendu au client : un montant pour les espèces, le virement, l'avoir ; rien pour un échange.
+      const mode = texte("mode_remboursement") ?? "aucun";
+      const rendu = ["especes", "virement", "avoir"].includes(mode) ? millimes(texte("montant_rendu") ?? "") : 0;
+      if (rendu === null) return auRetour(fiche, "Indiquez le montant rendu au client, par exemple 28,500.");
+      if (Number.isNaN(rendu)) return auRetour(fiche, "Montant rendu illisible : écrivez par exemple 28,500.");
+      ({ error: erreur } = await sb.rpc("gestion_retour_client", {
+        ...base, p_lignes: lignes, p_raison: texte("raison"), p_note: texte("note_retour"), p_rembourse_millimes: rendu, p_mode: mode,
+      }));
       break;
     }
     case "note":
@@ -103,7 +116,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       return versAvecErreur(fiche, "Geste inconnu.");
   }
 
-  if (erreur) return versAvecErreur(fiche, messageRefus(erreur.hint, erreur.message));
+  if (erreur) {
+    const message = messageRefus(erreur.hint, erreur.message);
+    return geste === "retour-client" ? auRetour(fiche, message) : versAvecErreur(fiche, message);
+  }
   // Confirmée, livrée, refusée, annulée : ce que la base a mis dans la file du SkanFact
   // du commerçant (module skanfact) part tout de suite — une facture, un paiement, un
   // retour. Ce qui l'empêche reste dans la file ; le geste, lui, est fait.

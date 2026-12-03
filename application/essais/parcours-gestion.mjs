@@ -468,7 +468,7 @@ if (section("2")) {
     verifie((await statut(page)) === "Expédiée", "la commande est expédiée");
     verifie((await page.locator(".bo-action").innerText()).includes("suivi TN77001"), "le numéro de suivi est gardé");
     await capture(page, "gestion-fiche-expediee");
-    await envoie(page.getByRole("button", { name: /Livrée, paiement encaissé/ }));
+    await envoie(page.getByRole("button", { name: /Livrée, le livreur a encaissé/ }));
     await page.waitForURL(/fait=livrer/);
     verifie((await statut(page)) === "Livrée", "livrée : le paiement est encaissé");
   });
@@ -3074,7 +3074,7 @@ if (section("5")) {
       "le message WhatsApp « c'est prêt » : le numéro, le magasin, le montant");
     verifie((await page.locator(".bo-progression").innerText()).includes("Prête"), "la frise dit « prête »");
     await capture(page, "gestion-retrait-prete");
-    await t.envoie(page, page.getByRole("button", { name: "Retirée, paiement encaissé" }));
+    await t.envoie(page, page.getByRole("button", { name: "Retirée et payée au comptoir" }));
     await page.waitForURL(/fait=livrer/);
     verifie((await page.getByRole("status").innerText()).includes("Retrait enregistré") && (await page.locator(".bo-fiche-tete").innerText()).includes("Retirée"),
       "retirée : le paiement est encaissé");
@@ -3557,9 +3557,9 @@ if (section("7")) {
     await page.goto(`${C}/gestion/maymar/commandes/${k.numero}`, { waitUntil: "networkidle" });
     if (k.statut === "confirmee") {
       await clic(page, page.getByRole("button", { name: /Marquer expédiée/ }));
-      await page.getByRole("button", { name: /Livrée, paiement encaissé/ }).waitFor();
+      await page.getByRole("button", { name: /Livrée, le livreur a encaissé/ }).waitFor();
     }
-    await clic(page, page.getByRole("button", { name: /Livrée, paiement encaissé/ }));
+    await clic(page, page.getByRole("button", { name: /Livrée, le livreur a encaissé/ }));
     await page.getByText("Livraison enregistrée", { exact: false }).first().waitFor();
     await page.locator("#t-skanfact").waitFor();
   };
