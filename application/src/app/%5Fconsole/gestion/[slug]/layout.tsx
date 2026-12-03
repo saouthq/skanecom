@@ -323,7 +323,7 @@ export default async function BackofficeBoutique({
           ) : null}
           {boutique.demonstration && !enPreparation ? <BandeauDemonstration vitrine={(await mesVitrines()).get(boutique.boutique_id)} /> : null}
           {enPreparation ? (
-            <BandeauPreparation nom={boutique.nom} reglages={PEUT_MODIFIER.includes(boutique.role) ? `/gestion/${slug}/reglages` : null} />
+            <BandeauPreparation nom={boutique.nom} reglages={`/gestion/${slug}/aujourdhui`} />
           ) : null}
           {boutique.support_jusqu_a ? (
             <BandeauSupport slug={slug} mode={boutique.role as ModeSupport} jusqua={boutique.support_jusqu_a} motif={boutique.support_motif} />

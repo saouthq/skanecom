@@ -18,6 +18,7 @@ import { jourArrivageCourt, type EcranArrivages } from "@/lib/gestion/arrivages"
 import { joursDepuis, type Encaissements } from "@/lib/gestion/encaissements";
 import { formateMontant } from "@/lib/prix";
 
+import { PremiersPas, etapesPremiersPas } from "@/components/console/PremiersPas";
 export const metadata: Metadata = { title: "Aujourd'hui" };
 
 /* ============================================================================
@@ -243,6 +244,8 @@ export default async function Aujourdhui({ params }: { params: Promise<{ slug: s
   // Ce qui attend un geste : pas ce qui suit son cours (les colis en route, les
   // précommandes) — seulement les colis en retard, qui demandent un appel.
   const total = aFaire.reduce((n, x) => n + (x.enCours ? 0 : x.nombre), 0) + c.en_retard;
+  // En préparation : les premiers pas en tête (revue de Luna n° 2, P7).
+  const premiersPas = boutique.statut === "en_preparation" ? await etapesPremiersPas(sb, boutique.boutique_id, slug) : null;
 
   return (
     <>
@@ -258,6 +261,8 @@ export default async function Aujourdhui({ params }: { params: Promise<{ slug: s
           </>
         }
       />
+
+      {premiersPas ? <PremiersPas etapes={premiersPas} /> : null}
 
       {prochaine ? <ProchainAppel commande={prochaine} base={base} boutique={boutique.nom} maintenant={maintenant} /> : null}
 

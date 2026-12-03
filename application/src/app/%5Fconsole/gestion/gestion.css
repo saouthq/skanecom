@@ -3638,3 +3638,31 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .bo-retour-montant .aide { font-size: .75rem; }
 .bo-rendu b { color: var(--ui-texte); }
 .bo-rendu-total { margin: .5rem 0 0; font-size: .8125rem; }
+
+/* ==========================================================================
+   LES PREMIERS PAS (revue de Luna n° 2, P7) — en tête d'Aujourd'hui, tant que
+   la boutique est en préparation. La prochaine étape porte le bouton plein.
+   ========================================================================== */
+.pp { display: grid; gap: .875rem; }
+.pp-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.pp-tete h2 { margin: 0 0 .25rem; font-size: 1.0625rem; }
+.pp-tete .aide { margin: 0; }
+.pp-compte { flex: none; margin: 0; font-size: .875rem; color: var(--ui-texte-2); font-variant-numeric: tabular-nums; }
+.pp-compte b { font-size: 1.375rem; color: var(--ui-texte); }
+.pp-jauge { block-size: 6px; border-radius: 999px; background: var(--ui-doux); overflow: hidden; }
+.pp-jauge span { display: block; block-size: 100%; border-radius: inherit; background: var(--ui-vert, #16A34A); transition: inline-size .4s; }
+.pp-etapes { display: grid; margin: 0; padding: 0; list-style: none; }
+.pp-etape { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto; align-items: center; gap: .75rem; padding: .75rem 0; border-block-start: 1px solid var(--ui-bord-leger); }
+.pp-coche { display: grid; place-items: center; inline-size: 1.5rem; block-size: 1.5rem; border-radius: 999px; border: 1.5px solid var(--ui-bord); color: #fff; }
+.pp-etape[data-fait] .pp-coche { border-color: var(--ui-vert, #16A34A); background: var(--ui-vert, #16A34A); }
+.pp-etape[data-suivante] .pp-coche { border-color: var(--ui-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-accent) 18%, transparent); }
+.pp-texte { display: grid; gap: .125rem; min-inline-size: 0; }
+.pp-texte b { font-size: .9375rem; }
+.pp-texte .aide { font-size: .8125rem; }
+.pp-etape[data-fait] .pp-texte b { color: var(--ui-texte-2); }
+@media (max-width: 640px) {
+  .pp-etape { grid-template-columns: 1.5rem minmax(0, 1fr); }
+  .pp-etape > .btn { grid-column: 2; justify-self: start; }
+}
+/* L'éditeur sans aperçu (boutique en préparation) : « Demander l'aperçu », au-dessus de l'explication. */
+.ap-sans-vitrine > .btn { margin-block: .25rem .5rem; }

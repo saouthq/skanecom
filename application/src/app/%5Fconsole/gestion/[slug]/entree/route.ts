@@ -26,6 +26,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
     r.cookies.set(COOKIE_SUITE, "", { path: "/", maxAge: 0 });
     return r;
   }
+  // En préparation : Aujourd'hui, et ses premiers pas (revue de Luna n° 2, P7) — pas « Commandes : rien ici ».
+  if (boutique.statut === "en_preparation") return vers(`/gestion/${slug}/aujourdhui`);
   const sb = await clientSession();
   const { data } = await sb.rpc("gestion_demandes_etat", { p_boutique_id: boutique.boutique_id });
   const d = data as { actif: boolean; site_vitrine: boolean; total: number } | null;

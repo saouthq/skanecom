@@ -130,7 +130,7 @@ const heureTunis = () => new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", min
 const empreinteRendu = (b: { sections?: unknown; reglages?: unknown }) => JSON.stringify({ sections: b.sections ?? null, reglages: b.reglages ?? null });
 
 export function EditeurApparence({
-  action, photoAction, logo, retour: lienRetour, vitrine, ecrit, nom, fiche, panneau: panneauInitial, infos, reglages: reglagesInitiaux, whatsapp,
+  action, photoAction, logo, retour: lienRetour, vitrine, demandeApercu = null, apercuDemande = false, ecrit, nom, fiche, panneau: panneauInitial, infos, reglages: reglagesInitiaux, whatsapp,
   pages: pagesInitiales, pageOuverte, modeles, office, affichee,
   version: versionInitiale, publie: publieInitial, brouillon: brouillonInitial, message, regard,
 }: {
@@ -145,6 +145,10 @@ export function EditeurApparence({
   /** Le backoffice, d'où l'on vient (l'éditeur prend tout l'écran). */
   retour: string;
   vitrine: string | null;
+  /** En préparation : l'adresse du ticket « Demander l'aperçu » (la vitrine s'ouvre alors à l'équipe). */
+  demandeApercu?: string | null;
+  /** La demande est déjà partie : le dire, au lieu d'un bouton de plus. */
+  apercuDemande?: boolean;
   ecrit: boolean;
   nom: string;
   /** Une fiche produit de la boutique, à regarder dans l'aperçu. */
@@ -1217,6 +1221,8 @@ export function EditeurApparence({
               <div className="ap-sans-vitrine">
                 <Icone nom="boutique" taille={28} />
                 <p><b>La vitrine n&apos;est pas encore ouverte.</b></p>
+                {demandeApercu && apercuDemande ? <p className="message message-succes">Aperçu demandé : SkanEcom l&apos;ouvre à votre équipe, il apparaîtra ici.</p>
+                  : demandeApercu ? <a className="btn btn-primaire" href={demandeApercu}><Icone nom="support" taille={15} /> Demander l&apos;aperçu</a> : null}
                 <p className="aide">L&apos;aperçu en direct apparaît dès qu&apos;elle est ouverte — au public, ou <b>pour votre équipe seulement</b> : demandez-le à SkanEcom, vos visiteurs verront une page d&apos;attente pendant que vous la finissez ici. Vos réglages, eux, s&apos;enregistrent et se publient dès maintenant.</p>
               </div>
             )}
