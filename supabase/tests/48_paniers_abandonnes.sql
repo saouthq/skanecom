@@ -165,7 +165,7 @@ select is((select count(*)::integer from public.paniers_suivis where boutique_id
 select is((select count(*)::integer from plateforme.journal_audit where boutique_id = tests.id('A') and action like 'panier.%'), 2,
   'relancé et ignoré, au journal');
 select ok(not has_function_privilege('anon', 'public.garder_panier(uuid, jsonb)', 'execute')
-          and not has_function_privilege('anon', 'public.gestion_paniers(uuid)', 'execute')
+          and not has_function_privilege('anon', 'public.gestion_paniers(uuid, integer, integer)', 'execute')
           and not has_function_privilege('anon', 'public.gestion_paniers_etat(uuid)', 'execute'),
   'rien pour un visiteur');
 select ok(not has_table_privilege('authenticated', 'public.paniers_suivis', 'insert')

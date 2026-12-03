@@ -3,11 +3,14 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { EnTetePage, initiales, styleAvatar } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
+import { Pagination } from "@/components/console/Pagination";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { quand, telephoneLisible } from "@/lib/gestion/libelles";
 import { CLASSES_STATUT_PRO, FILTRES_PRO, LIBELLES_STATUT_PRO, PEUT_DECIDER_PRO, type ListeComptesPro } from "@/lib/gestion/pro";
 
 export const metadata: Metadata = { title: "Comptes professionnels" };
+
+const PAR_PAGE = 50;
 
 /* ============================================================================
    LES COMPTES PROFESSIONNELS (module comptes_pro) — les demandes arrivées
@@ -22,13 +25,16 @@ export default async function ComptesPro({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ filtre?: string; ok?: string; erreur?: string }>;
+  searchParams: Promise<{ filtre?: string; page?: string; ok?: string; erreur?: string }>;
 }) {
   const [{ slug }, recherche] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   const filtre = FILTRES_PRO.find((f) => f.cle === recherche.filtre) ?? FILTRES_PRO[0];
+  const page = Math.max(1, Number.parseInt(recherche.page ?? "1", 10) || 1);
   const sb = await clientSession();
-  const { data, error } = await sb.rpc("gestion_comptes_pro", { p_boutique_id: boutique.boutique_id, p_filtre: filtre.cle });
+  const { data, error } = await sb.rpc("gestion_comptes_pro", {
+    p_boutique_id: boutique.boutique_id, p_filtre: filtre.cle, p_limite: PAR_PAGE, p_decalage: (page - 1) * PAR_PAGE,
+  });
   // La boutique a fermé cet écran au rôle Préparation (réglage equipe.preparation_restreinte).
   if (error?.hint === "role") redirect(`/gestion/${slug}/aujourdhui?reserve=clients`);
   if (error) throw new Error(`Comptes professionnels illisibles : ${error.message}`);
@@ -37,6 +43,9 @@ export default async function ComptesPro({
 
   const decide = PEUT_DECIDER_PRO.includes(boutique.role);
   const base = `/gestion/${slug}/clients`;
+  const pages = Math.max(1, Math.ceil(liste.total / PAR_PAGE));
+  // Une page au-delà de la dernière (la dernière demande de la page vient d'être décidée) : la dernière.
+  if (page > pages) redirect(`${base}/pros?filtre=${filtre.cle}${pages > 1 ? `&page=${pages}` : ""}`);
   const maintenant = new Date();
 
   return (
@@ -122,6 +131,8 @@ export default async function ComptesPro({
           ))}
         </ul>
       )}
+      <Pagination page={page} pages={pages} total={liste.total} parPage={PAR_PAGE}
+                  lien={(n) => `${base}/pros?filtre=${filtre.cle}${n > 1 ? `&page=${n}` : ""}`} unite={["compte", "comptes"]} />
     </>
   );
 }

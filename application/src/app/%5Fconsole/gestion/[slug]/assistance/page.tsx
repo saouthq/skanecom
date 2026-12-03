@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
+import { Pagination } from "@/components/console/Pagination";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { age, quand } from "@/lib/gestion/libelles";
 import { ETAT_BOUTIQUE, LIBELLE_CATEGORIE, type ResumeTicket } from "@/lib/assistance";
 
 export const metadata: Metadata = { title: "Assistance" };
+
+const PAR_PAGE = 50;
 
 /* ============================================================================
    L'ASSISTANCE — les tickets de la boutique avec SkanEcom : un problème, une
@@ -16,7 +20,7 @@ export const metadata: Metadata = { title: "Assistance" };
    ceux de l'abonnement, la direction seulement (migration …_tickets.sql).
    ========================================================================== */
 
-type Liste = { direction: boolean; peut_ecrire: boolean; compteurs: { en_cours: number; resolus: number }; tickets: ResumeTicket[] };
+type Liste = { direction: boolean; peut_ecrire: boolean; compteurs: { en_cours: number; resolus: number }; total: number; tickets: ResumeTicket[] };
 
 const VUES = [
   { cle: "en_cours", libelle: "En cours" },
@@ -28,16 +32,21 @@ export default async function Assistance({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ vue?: string; ok?: string; erreur?: string }>;
+  searchParams: Promise<{ vue?: string; page?: string; ok?: string; erreur?: string }>;
 }) {
   const [{ slug }, recherche] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   const vue = VUES.find((v) => v.cle === recherche.vue) ?? VUES[0];
-  const { data, error } = await (await clientSession()).rpc("gestion_tickets", { p_boutique_id: boutique.boutique_id, p_vue: vue.cle });
+  const page = Math.max(1, Number.parseInt(recherche.page ?? "1", 10) || 1);
+  const { data, error } = await (await clientSession()).rpc("gestion_tickets", {
+    p_boutique_id: boutique.boutique_id, p_vue: vue.cle, p_limite: PAR_PAGE, p_decalage: (page - 1) * PAR_PAGE,
+  });
   if (error) throw new Error(`Assistance illisible : ${error.message}`);
   const liste = data as Liste;
   const base = `/gestion/${slug}/assistance`;
   const maintenant = new Date();
+  const pages = Math.max(1, Math.ceil(liste.total / PAR_PAGE));
+  if (page > pages) redirect(`${base}?vue=${vue.cle}${pages > 1 ? `&page=${pages}` : ""}`);
   const jamais = liste.compteurs.en_cours + liste.compteurs.resolus === 0;
 
   return (
@@ -107,6 +116,8 @@ export default async function Assistance({
               })}
             </ul>
           )}
+          <Pagination page={page} pages={pages} total={liste.total} parPage={PAR_PAGE}
+                      lien={(n) => `${base}?vue=${vue.cle}${n > 1 ? `&page=${n}` : ""}`} unite={["ticket", "tickets"]} />
         </>
       )}
     </>

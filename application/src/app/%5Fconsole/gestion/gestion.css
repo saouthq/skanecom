@@ -921,6 +921,9 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .bdx-adresse { font-size: 11.5pt; }
 .bdx-note { margin-block-start: 1.5mm !important; font-style: italic; color: #333; }
 .bdx-bas { display: grid; grid-template-columns: minmax(0, 1fr) 58mm; gap: 5mm; align-items: start; }
+/* À l'écran d'un téléphone (l'impression garde ses deux colonnes) : le contenu au-dessus du montant —
+   à côté, il se lisait un mot par ligne. */
+@media screen and (max-width: 640px) { .bdx-bas { grid-template-columns: minmax(0, 1fr); gap: 3mm; } }
 .bdx-contenu ul { display: grid; gap: .75mm; margin: 0; padding: 0; list-style: none; font-size: 9.5pt; }
 .bdx-ref { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 8pt; color: #555; }
 .bdx-montant { padding: 3mm 4mm; background: #111; color: #fff; border-radius: 2mm; }
@@ -1476,6 +1479,10 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
   .rc-quantite { grid-column: 2; grid-row: 1 / span 2; }
   .rc-produit-tete { padding-inline: 1rem; }
   .rc-barre .btn { inline-size: 100%; }
+  /* Rien de saisi : la barre tient en une ligne (le bouton éteint, la note et le lieu attendent la
+     première quantité) — entière, elle couvrait un cinquième de l'écran, sur les champs qu'on remplit. */
+  .rc-barre[data-vide] { padding-block: .5rem; }
+  .rc-barre[data-vide] :is(.btn, .rc-note, .rc-lieu) { display: none; }
 }
 
 /* ==========================================================================
@@ -2698,6 +2705,15 @@ div.rg-verrou { border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-
 .ann-preparation, .ann-conditions { flex-wrap: wrap; align-items: center; }
 .ann-pile-demonstration .ann { flex-wrap: wrap; align-items: center; }
 .ann-vitrine { flex: none; margin-inline-start: auto; }
+/* Au téléphone : deux lignes, le bouton à côté — le bandeau est en tête de CHAQUE écran. */
+.ann-court { display: none; }
+@media (max-width: 39.99rem) {
+  .ann-pile-demonstration { padding-block-start: .625rem; }
+  .ann-pile-demonstration .ann { flex-wrap: nowrap; padding-block: .5rem; }
+  .ann-pile-demonstration .ann-texte { flex: 1 1 auto; font-size: .8125rem; line-height: 1.35; }
+  .ann-pile-demonstration .ann-long { display: none; }
+  .ann-pile-demonstration .ann-court { display: inline; }
+}
 .ann-preparation > .icone, .ann-conditions > .icone { align-self: flex-start; margin-block-start: .125rem; }
 .ann-preparation .ann-texte, .ann-conditions .ann-texte { flex: 1 1 16rem; }
 .ann-preparation .btn { flex: none; }
@@ -2903,6 +2919,16 @@ div.rg-verrou { border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-
 .bcf-raison { font-size: .75rem; }
 .inv-reserve { display: block; font-size: .6875rem; }
 .ss-produit .discret { font-size: .75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Au téléphone, le nom tient sur deux lignes : sur une seule, « Adaptateur vissage et boul… » se lisait
+   deux fois de suite pour deux articles différents (état du stock, à commander, inventaire, transfert). */
+@media (max-width: 640px) {
+  .ss-produit a, .ss-produit a:has(.ss-nom) {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+    white-space: normal; overflow-wrap: anywhere; line-height: 1.3;
+  }
+  .ss-produit a .ss-nom { display: inline; white-space: normal; overflow: visible; }
+  .ss-produit a .ss-decl { margin-inline-start: .25rem; }
+}
 .ss-case input { min-block-size: 2.5rem; }
 .ss-bas {
   position: sticky; inset-block-end: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem;
@@ -3073,7 +3099,11 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .jr-quoi { display: grid; min-inline-size: 0; }
 .jr-quoi .discret { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .jr-quand { font-size: .75rem; text-align: end; }
-@media (max-width: 640px) { .jr-ligne { grid-template-columns: 3rem minmax(0, 1fr); padding-inline: 1rem; } .jr-quand { grid-column: 2; text-align: start; } }
+@media (max-width: 640px) {
+  .jr-ligne { grid-template-columns: 3rem minmax(0, 1fr); padding-inline: 1rem; } .jr-quand { grid-column: 2; text-align: start; }
+  /* L'article du mouvement : deux lignes au téléphone, pas une seule coupée. */
+  .jr-quoi .discret { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+}
 
 /* --- La fiche produit en onglets ------------------------------------------------- */
 .fo { display: grid; gap: 1.25rem; }

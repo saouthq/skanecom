@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
+import { Pagination } from "@/components/console/Pagination";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 
 export const metadata: Metadata = { title: "Fiches et référencement" };
+
+const PAR_PAGE = 50;
 
 /* ============================================================================
    LES FICHES, VUES PAR GOOGLE (migration …_referencement) — ce qui manque aux
@@ -18,6 +22,8 @@ type Etat = {
   total: number;
   pretes: number;
   manques: Record<Probleme, number>;
+  /** Combien de fiches la liste compte (elle en rend une page). */
+  a_corriger: number;
   fiches: { id: string; slug: string; nom: string; problemes: Probleme[] }[];
 };
 
@@ -45,16 +51,23 @@ const NOM_GRAVITE = { bloquant: "Bloquant", important: "Important", conseil: "Co
 
 export default async function PageReferencement({ params, searchParams }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ manque?: string }>;
+  searchParams: Promise<{ manque?: string; page?: string }>;
 }) {
-  const [{ slug }, { manque }] = await Promise.all([params, searchParams]);
+  const [{ slug }, { manque, page: pageDemandee }] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   const sb = await clientSession();
-  const { data, error } = await sb.rpc("gestion_referencement", { p_boutique_id: boutique.boutique_id });
+  const filtre = ORDRE.includes(manque as Probleme) ? (manque as Probleme) : null;
+  const page = Math.max(1, Number.parseInt(pageDemandee ?? "1", 10) || 1);
+  const { data, error } = await sb.rpc("gestion_referencement", {
+    p_boutique_id: boutique.boutique_id, p_manque: filtre, p_limite: PAR_PAGE, p_decalage: (page - 1) * PAR_PAGE,
+  });
   if (error) throw new Error(`État du référencement illisible : ${error.message}`);
   const e = data as Etat;
-  const filtre = ORDRE.includes(manque as Probleme) ? (manque as Probleme) : null;
-  const fiches = filtre ? e.fiches.filter((f) => f.problemes.includes(filtre)) : e.fiches;
+  const fiches = e.fiches;
+  const pages = Math.max(1, Math.ceil(e.a_corriger / PAR_PAGE));
+  const lienPage = (n: number) => `/gestion/${slug}/produits/referencement${filtre || n > 1 ? `?${new URLSearchParams({ ...(filtre ? { manque: filtre } : {}), ...(n > 1 ? { page: String(n) } : {}) })}` : ""}#seo-liste-titre`;
+  // Une page au-delà de la dernière (des fiches viennent d'être complétées) : la dernière.
+  if (page > pages) redirect(lienPage(pages));
   const pourcent = e.total > 0 ? Math.round((e.pretes / e.total) * 100) : 0;
   const base = `/gestion/${slug}/produits/referencement`;
   const presents = ORDRE.filter((p) => (e.manques[p] ?? 0) > 0);
@@ -109,7 +122,7 @@ export default async function PageReferencement({ params, searchParams }: {
               <div className="carte-tete">
                 <div>
                   <h2 id="seo-liste-titre">{filtre ? PROBLEMES[filtre].titre : "À compléter d'abord"}</h2>
-                  <p>{filtre ? <><Link href={base}>Tout voir</Link> · </> : null}{fiches.length} fiche{fiches.length > 1 ? "s" : ""}{!filtre && e.fiches.length >= 200 ? " (les 200 premières)" : ""}, les plus urgentes en tête.</p>
+                  <p>{filtre ? <><Link href={base}>Tout voir</Link> · </> : null}{e.a_corriger} fiche{e.a_corriger > 1 ? "s" : ""}, les plus urgentes en tête.</p>
                 </div>
               </div>
               <ul className="seo-fiches" role="list">
@@ -118,7 +131,7 @@ export default async function PageReferencement({ params, searchParams }: {
                     <Link href={`/gestion/${slug}/produits/${f.id}`} className="seo-fiche">
                       <span className="seo-fiche-nom">{f.nom}</span>
                       <span className="seo-fiche-manques">
-                        {f.problemes.filter((p) => PROBLEMES[p].gravite !== "conseil" || p === "titre").map((p) => (
+                        {f.problemes.filter((p) => PROBLEMES[p].gravite !== "conseil" || p === "titre" || p === filtre).map((p) => (
                           <span key={p} className={`ui-etat ${TON[PROBLEMES[p].gravite]}`}>{PROBLEMES[p].court}</span>
                         ))}
                       </span>
@@ -126,6 +139,7 @@ export default async function PageReferencement({ params, searchParams }: {
                   </li>
                 ))}
               </ul>
+              <Pagination page={page} pages={pages} total={e.a_corriger} parPage={PAR_PAGE} lien={lienPage} unite={["fiche", "fiches"]} />
             </section>
           ) : null}
         </div>

@@ -39,6 +39,8 @@ export type EcranPaniers = {
   /** La commande en invité est ouverte : plus aucun panier n'arrive. */
   invites: boolean;
   compteurs: { a_relancer: number; relances: number; commandes_apres_relance: number; en_cours: number };
+  /** Combien de paniers à relancer ou relancés (la liste en rend une page). */
+  total: number;
   paniers: PanierSuivi[];
 };
 

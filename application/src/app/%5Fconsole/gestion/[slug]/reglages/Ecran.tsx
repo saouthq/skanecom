@@ -236,7 +236,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
           // L'adresse publique, et ce que la vitrine dit d'elle aujourd'hui (la marque posée par SkanEcom, ou la phrase composée).
           .then(([c, hote]) => [c?.boutique.hote_principal ? adresseVitrine(c.boutique.hote_principal, hote) : null,
             c ? { titre: titreBoutique(c), description: descriptionBoutique(c) } : null] as const),
-        sb.rpc("gestion_referencement", { p_boutique_id: boutique.boutique_id })
+        sb.rpc("gestion_referencement", { p_boutique_id: boutique.boutique_id, p_limite: 1 })
           .then(({ data }) => data as { total: number; pretes: number } | null),
       ])
     : [[null, null] as const, null];

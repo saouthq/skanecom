@@ -35,6 +35,8 @@ export type ListeDevis = {
   filtre: FiltreDevis;
   actif: boolean;
   compteurs: Record<FiltreDevis, number>;
+  /** Combien de devis sous ce filtre (la liste en rend une page). */
+  total: number;
   devis: LigneListeDevis[];
 };
 

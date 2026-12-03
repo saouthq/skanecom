@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
+import { Pagination } from "@/components/console/Pagination";
 import { clientService } from "@/lib/console/service";
 import { exigeAdmin } from "@/lib/console/session";
 import type { DonneesFormules } from "@/lib/console/formules";
@@ -9,6 +11,8 @@ import { age, quand } from "@/lib/gestion/libelles";
 import { CATEGORIES, ETAT_CONSOLE, LIBELLE_CATEGORIE, type ResumeTicket } from "@/lib/assistance";
 
 export const metadata: Metadata = { title: "Assistance" };
+
+const PAR_PAGE = 50;
 
 /* ============================================================================
    L'ASSISTANCE, CÔTÉ SKANECOM — la file des tickets de toutes les boutiques.
@@ -19,7 +23,7 @@ export const metadata: Metadata = { title: "Assistance" };
    ========================================================================== */
 
 type Ligne = ResumeTicket & { boutique: { slug: string; nom: string }; pris_par: string | null };
-type File = { boutique: { slug: string; nom: string } | null; compteurs: Record<"a_traiter" | "attente" | "resolus", number>; tickets: Ligne[] };
+type File = { boutique: { slug: string; nom: string } | null; compteurs: Record<"a_traiter" | "attente" | "resolus", number>; total: number; tickets: Ligne[] };
 
 const VUES = [
   { cle: "a_traiter", libelle: "À traiter", vide: "Rien n'attend : aucune boutique n'a de ticket en cours chez nous." },
@@ -30,14 +34,15 @@ const VUES = [
 export default async function AssistanceConsole({
   searchParams,
 }: {
-  searchParams: Promise<{ vue?: string; boutique?: string; ok?: string; erreur?: string; sujet?: string; texte?: string; pour?: string; categorie?: string }>;
+  searchParams: Promise<{ vue?: string; boutique?: string; page?: string; ok?: string; erreur?: string; sujet?: string; texte?: string; pour?: string; categorie?: string }>;
 }) {
   const { user } = await exigeAdmin();
   const v = await searchParams;
   const vue = VUES.find((x) => x.cle === v.vue) ?? VUES[0];
+  const page = Math.max(1, Number.parseInt(v.page ?? "1", 10) || 1);
   const service = clientService();
   const [{ data, error }, { data: df }] = await Promise.all([
-    service.rpc("console_tickets", { p_acteur: user.id, p_vue: vue.cle, p_boutique: v.boutique || null }),
+    service.rpc("console_tickets", { p_acteur: user.id, p_vue: vue.cle, p_boutique: v.boutique || null, p_limite: PAR_PAGE, p_decalage: (page - 1) * PAR_PAGE }),
     service.rpc("console_formules", { p_acteur: user.id }),
   ]);
   if (error) throw new Error(`Assistance illisible : ${error.message}`);
@@ -46,7 +51,9 @@ export default async function AssistanceConsole({
     .filter((b) => b.statut !== "fermee")
     .sort((a, b) => Number(a.demonstration) - Number(b.demonstration) || a.nom.localeCompare(b.nom, "fr"));
   const maintenant = new Date();
-  const lien = (cle: string) => `/assistance?${new URLSearchParams({ ...(cle === "a_traiter" ? {} : { vue: cle }), ...(file.boutique ? { boutique: file.boutique.slug } : {}) })}`.replace(/\?$/, "");
+  const lien = (cle: string, n = 1) => `/assistance?${new URLSearchParams({ ...(cle === "a_traiter" ? {} : { vue: cle }), ...(file.boutique ? { boutique: file.boutique.slug } : {}), ...(n > 1 ? { page: String(n) } : {}) })}`.replace(/\?$/, "");
+  const pages = Math.max(1, Math.ceil(file.total / PAR_PAGE));
+  if (page > pages) redirect(lien(vue.cle, pages));
   const formulaireOuvert = Boolean(v.pour || v.sujet || v.texte);
 
   return (
@@ -145,6 +152,7 @@ export default async function AssistanceConsole({
           })}
         </ul>
       )}
+      <Pagination page={page} pages={pages} total={file.total} parPage={PAR_PAGE} lien={(n) => lien(vue.cle, n)} unite={["ticket", "tickets"]} />
     </>
   );
 }

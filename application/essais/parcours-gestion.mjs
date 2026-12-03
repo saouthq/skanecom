@@ -593,6 +593,7 @@ if (section("2")) {
     verifie((await ok()).includes("Perte de 1 pièce enregistrée"), `la perte est enregistrée (« ${await ok()} »)`);
     await page.goto(`${C}/gestion/maymar/stock/journal?motif=perte`, { waitUntil: "networkidle" });
     verifie((await page.locator(".jr-ligne").first().innerText()).includes("Perte ou vol"), "le journal la nomme « Perte ou vol », pas « Casse »");
+    verifie(/\d+ mouvements?/.test((await page.locator(".pagination-compte").innerText()).replace(/\s+/g, " ")), "et dit combien de mouvements il compte, comme les autres listes du backoffice");
     // Tout le stock : article par article, à vendre et promis ; la recherche et les filtres.
     await page.goto(`${C}/gestion/maymar/stock`, { waitUntil: "networkidle" });
     // Le chiffre de la carte sombre se lit (il a été noir sur noir : le lien éteignait la couleur de la carte).

@@ -248,7 +248,7 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
         ) : null}
       </div>
 
-      <div className="rc-barre">
+      <div className="rc-barre" data-vide={saisies.length === 0 && !invalides ? "" : undefined}>
         {recap.length ? (
           <details className="rc-recap">
             <summary>{recap.length > 1 ? `Voir les ${recap.length} lignes saisies` : "Voir la ligne saisie"}</summary>

@@ -40,6 +40,8 @@ export type ListeComptesPro = {
   filtre: FiltrePro;
   actif: boolean;
   compteurs: Record<FiltrePro, number>;
+  /** Combien de comptes sous ce filtre (la liste en rend une page). */
+  total: number;
   comptes: LigneComptePro[];
 };
 

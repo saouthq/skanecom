@@ -1,9 +1,11 @@
 import { nomsEquipe } from "@/lib/gestion/noms";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { EnvoiAuChangement } from "@/components/console/EnvoiAuChangement";
 import { Icone } from "@/components/console/Icone";
+import { Pagination } from "@/components/console/Pagination";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { quand } from "@/lib/gestion/libelles";
 import { NavStock } from "@/components/console/NavStock";
@@ -14,20 +16,22 @@ import { ScanDansChamp } from "@/components/console/ScanDansChamp";
 
 export const metadata: Metadata = { title: "Journal du stock" };
 
+const PAR_PAGE = 100;
+
 const PERIODES: [string, string][] = [["7", "7 jours"], ["30", "30 jours"], ["90", "3 mois"], ["365", "12 mois"]];
 
 /* ============================================================================
    LE JOURNAL DU STOCK — chaque entrée et chaque sortie, de tout le catalogue :
    ventes, retours, réceptions, inventaires, casse. Filtré par motif, période
    et recherche (produit, référence, n° de commande) ; les entrées et les
-   sorties de la période en tête. Cent lignes, puis « Plus anciens ».
+   sorties de la période en tête. Cent lignes par page.
    ========================================================================== */
 export default async function Journal({
   params,
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ motif?: string; jours?: string; q?: string; decalage?: string }>;
+  searchParams: Promise<{ motif?: string; jours?: string; q?: string; page?: string; decalage?: string }>;
 }) {
   const [{ slug }, r] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -35,7 +39,9 @@ export default async function Journal({
   const motif = r.motif && MOTIFS[r.motif] ? r.motif : "";
   const jours = PERIODES.some(([v]) => v === r.jours) ? r.jours! : "30";
   const q = (r.q ?? "").trim().slice(0, 80);
-  const decalage = Math.max(0, Number(r.decalage) || 0);
+  // « decalage » : l'adresse d'avant les pages (un lien gardé continue de mener au même endroit).
+  const page = Math.max(1, Number.parseInt(r.page ?? "", 10) || Math.floor(Math.max(0, Number(r.decalage) || 0) / PAR_PAGE) + 1);
+  const decalage = (page - 1) * PAR_PAGE;
   const sb = await clientSession();
   // Un code-barres scanné : les mouvements de l'article qui le porte.
   const parCode = q ? await articleDuCodeBarres(sb, boutique.boutique_id, q) : null;
@@ -44,7 +50,9 @@ export default async function Journal({
   });
   if (error) throw new Error(`Journal du stock illisible : ${error.message}`);
   const j = data as JournalStock;
-  const suite = new URLSearchParams({ ...(motif ? { motif } : {}), jours, ...(q ? { q } : {}), decalage: String(decalage + 100) });
+  const pages = Math.max(1, Math.ceil(j.total / PAR_PAGE));
+  const lienPage = (n: number) => `?${new URLSearchParams({ ...(motif ? { motif } : {}), jours, ...(q ? { q } : {}), ...(n > 1 ? { page: String(n) } : {}) })}`;
+  if (page > pages) redirect(lienPage(pages));
 
   return (
     <>
@@ -112,7 +120,7 @@ export default async function Journal({
             ))}
           </ol>
         )}
-        {j.total > decalage + 100 ? <Link className="btn btn-second" href={`?${suite}`}>Plus anciens</Link> : null}
+        <Pagination page={page} pages={pages} total={j.total} parPage={PAR_PAGE} lien={lienPage} unite={["mouvement", "mouvements"]} />
       </div>
     </>
   );

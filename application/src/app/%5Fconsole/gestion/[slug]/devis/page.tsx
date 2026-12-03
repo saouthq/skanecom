@@ -4,11 +4,14 @@ import { notFound, redirect } from "next/navigation";
 import { Prix } from "@/components/Prix";
 import { EnTetePage, initiales, styleAvatar } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
+import { Pagination } from "@/components/console/Pagination";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { quand, telephoneLisible } from "@/lib/gestion/libelles";
 import { CLASSES_STATUT_DEVIS, FILTRES_DEVIS, LIBELLES_STATUT_DEVIS, type ListeDevis } from "@/lib/gestion/devis";
 
 export const metadata: Metadata = { title: "Devis" };
+
+const PAR_PAGE = 50;
 
 /* ============================================================================
    LES DEVIS (module devis) — les demandes arrivées du panier de la boutique
@@ -21,13 +24,16 @@ export default async function Devis({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ filtre?: string }>;
+  searchParams: Promise<{ filtre?: string; page?: string }>;
 }) {
   const [{ slug }, recherche] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   const filtre = FILTRES_DEVIS.find((f) => f.cle === recherche.filtre) ?? FILTRES_DEVIS[0];
+  const page = Math.max(1, Number.parseInt(recherche.page ?? "1", 10) || 1);
   const sb = await clientSession();
-  const { data, error } = await sb.rpc("gestion_liste_devis", { p_boutique_id: boutique.boutique_id, p_filtre: filtre.cle });
+  const { data, error } = await sb.rpc("gestion_liste_devis", {
+    p_boutique_id: boutique.boutique_id, p_filtre: filtre.cle, p_limite: PAR_PAGE, p_decalage: (page - 1) * PAR_PAGE,
+  });
   // La boutique a fermé cet écran au rôle Préparation (réglage equipe.preparation_restreinte).
   if (error?.hint === "role") redirect(`/gestion/${slug}/aujourdhui?reserve=devis`);
   if (error) throw new Error(`Devis illisibles : ${error.message}`);
@@ -35,6 +41,9 @@ export default async function Devis({
   const total = Object.values(liste.compteurs).reduce((a, b) => a + b, 0);
   if (!liste.actif && total === 0) notFound();
   const base = `/gestion/${slug}/devis`;
+  const pages = Math.max(1, Math.ceil(liste.total / PAR_PAGE));
+  // Une page au-delà de la dernière (un lien gardé, la liste a raccourci) : la dernière.
+  if (page > pages) redirect(`${base}?filtre=${filtre.cle}${pages > 1 ? `&page=${pages}` : ""}`);
   const maintenant = new Date();
 
   return (
@@ -97,6 +106,8 @@ export default async function Devis({
           ))}
         </ul>
       )}
+      <Pagination page={page} pages={pages} total={liste.total} parPage={PAR_PAGE}
+                  lien={(n) => `${base}?filtre=${filtre.cle}${n > 1 ? `&page=${n}` : ""}`} unite={["devis", "devis"]} />
     </>
   );
 }

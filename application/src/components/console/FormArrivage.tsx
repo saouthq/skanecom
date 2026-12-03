@@ -22,6 +22,9 @@ import type { Arrivage } from "@/lib/gestion/arrivages";
    ========================================================================== */
 
 const QUANTITE = /^\d{1,6}$/;
+/** Au-delà, la liste s'ouvre sur ce qui manque (comme la réception) : aligner deux cents produits
+ *  au téléphone, c'était des dizaines d'écrans à faire défiler avant le bouton. */
+const GROS_CATALOGUE = 20;
 
 export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, achats, initiales }: {
   action: string;
@@ -47,6 +50,8 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
   ].map(([k, m]) => [k, (Number(m) / 1000).toFixed(3).replace(".", ",")])));
   const [filtre, setFiltre] = useState("");
   const [lu, setLu] = useState<Lecture | null>(null);
+  // Les produits qu'un scan a touchés : ils restent à l'écran, même quand la liste ne montre que les stocks bas.
+  const [montres, setMontres] = useState<Set<string>>(() => new Set());
   // Scanner les articles commandés : chaque lecture ajoute une pièce à la ligne (le code-barres, sinon la référence).
   const references = useMemo(
     () => new Map(produits.flatMap((p) => p.variantes.map((v) => [v.sku.toUpperCase(), v.id] as const))),
@@ -64,26 +69,34 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
     const suivantes = { ...dernieres.current, [v.id]: String(total) };
     dernieres.current = suivantes;
     setQuantites(suivantes);
+    setMontres((m) => (m.has(p.id) ? m : new Set(m).add(p.id)));
     return { ok: true, texte: `${p.nom}${v.libelle ? ` · ${v.libelle}` : ""} : ${total} attendue${total > 1 ? "s" : ""}` };
   };
   // Venu du bon de commande : on ne montre d'abord que ses lignes (« les épuisées seulement » les garde aussi).
   const [epuisees, setEpuisees] = useState(Boolean(initiales && Object.keys(initiales).length));
 
+  const [tout, setTout] = useState(false);
   const cherche = filtre.trim().toLowerCase();
   // Un code-barres tapé en entier dans le filtre montre son article.
   const duCode = cherche ? articleDuCode(cherche) : null;
+  const gros = produits.length > GROS_CATALOGUE;
+  // Un gros catalogue s'ouvre sur ce qu'il faut recommander (rupture, sous le seuil) et sur ce qui est déjà saisi.
+  const prioritaire = (p: ProduitReception) => p.variantes.some((v) => v.stock <= 0 || (v.seuil !== null && v.stock <= v.seuil) || quantites[v.id]);
   const visibles = useMemo(
     () =>
       produits.filter(
         (p) =>
           (!epuisees || p.variantes.some((v) => v.stock <= 0 || quantites[v.id])) &&
-          (!cherche || p.variantes.some((v) => v.id === duCode) ||
-            [p.nom, p.marque ?? "", ...p.variantes.map((v) => `${v.sku} ${v.libelle ?? ""}`)].some((x) => x.toLowerCase().includes(cherche))),
+          (cherche
+            ? p.variantes.some((v) => v.id === duCode) ||
+              [p.nom, p.marque ?? "", ...p.variantes.map((v) => `${v.sku} ${v.libelle ?? ""}`)].some((x) => x.toLowerCase().includes(cherche))
+            : !gros || tout || epuisees || prioritaire(p) || montres.has(p.id)),
       ),
     // Les quantités ne refont pas la liste : une valeur tapée n'escamote pas sa ligne.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [produits, cherche, epuisees, duCode],
+    [produits, cherche, epuisees, duCode, gros, tout, montres],
   );
+  const caches = produits.length - visibles.length;
 
   const saisies = Object.entries(quantites).filter(([, q]) => QUANTITE.test(q) && Number(q) > 0);
   const pieces = saisies.reduce((s, [, q]) => s + Number(q), 0);
@@ -160,6 +173,14 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
           <input type="checkbox" checked={epuisees} onChange={(e) => setEpuisees(e.target.checked)} />
           Les épuisées seulement
         </label>
+        {gros && !cherche && !epuisees ? (
+          <p className="rc-aide discret">
+            {tout
+              ? <>Tout le catalogue ({produits.length} produits). </>
+              : <>En tête : les ruptures et les stocks bas ({visibles.length}). Pour le reste, cherchez un nom ou une référence, ou scannez{caches ? ` (${caches} autres produits)` : ""}. </>}
+            <button type="button" className="lien" onClick={() => setTout((t) => !t)}>{tout ? "Ne montrer que les stocks bas" : "Tout afficher"}</button>
+          </p>
+        ) : null}
       </div>
 
       <div className="rc-produits">
@@ -226,11 +247,11 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
           </section>
         ))}
         {visibles.length === 0 ? (
-          <p className="discret rc-rien">{cherche ? `Aucun produit ne correspond à « ${filtre} ».` : "Aucune déclinaison épuisée."}</p>
+          <p className="discret rc-rien">{cherche ? `Aucun produit ne correspond à « ${filtre} ».` : epuisees ? "Aucune déclinaison épuisée." : "Aucune rupture ni stock bas : cherchez les produits attendus par leur nom ou leur référence."}</p>
         ) : null}
       </div>
 
-      <div className="rc-barre">
+      <div className="rc-barre" data-vide={saisies.length === 0 && !invalides ? "" : undefined}>
         <p className="rc-total" aria-live="polite">
           {saisies.length === 0 ? (
             "Tapez les quantités attendues."

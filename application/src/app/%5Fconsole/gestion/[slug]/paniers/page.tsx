@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Image from "@/components/ImageFichier";
 import Link from "next/link";
 import { headers } from "next/headers";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
+import { Pagination } from "@/components/console/Pagination";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { age, quand, telephoneLisible } from "@/lib/gestion/libelles";
 import { adresseVitrine } from "@/lib/console/libelles";
@@ -14,6 +15,8 @@ import { urlFichier } from "@/lib/photos";
 import { PEUT_RELANCER, messageRelance, type EcranPaniers, type PanierSuivi } from "@/lib/gestion/paniers";
 
 export const metadata: Metadata = { title: "Paniers abandonnés" };
+
+const PAR_PAGE = 30;
 
 /* ============================================================================
    LES PANIERS ABANDONNÉS — des clients connectés ont rempli leur panier sans
@@ -29,19 +32,23 @@ export default async function Paniers({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ ok?: string; erreur?: string; ignore?: string }>;
+  searchParams: Promise<{ ok?: string; erreur?: string; ignore?: string; page?: string }>;
 }) {
   const [{ slug }, recherche] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
+  const page = Math.max(1, Number.parseInt(recherche.page ?? "1", 10) || 1);
   const sb = await clientSession();
   const [{ data, error }, cadre, hoteConsole] = await Promise.all([
-    sb.rpc("gestion_paniers", { p_boutique_id: boutique.boutique_id }),
+    sb.rpc("gestion_paniers", { p_boutique_id: boutique.boutique_id, p_limite: PAR_PAGE, p_decalage: (page - 1) * PAR_PAGE }),
     cadreDeGestion(sb, boutique.boutique_id),
     headers().then((h) => h.get("host")),
   ]);
   if (error) throw new Error(`Paniers illisibles : ${error.message}`);
   const ecran = data as EcranPaniers;
-  if (!ecran.actif && ecran.paniers.length === 0) notFound();
+  if (!ecran.actif && ecran.total === 0) notFound();
+  const pages = Math.max(1, Math.ceil(ecran.total / PAR_PAGE));
+  // Une page au-delà de la dernière (le dernier panier de la page vient d'être ignoré) : la dernière.
+  if (page > pages) redirect(`/gestion/${slug}/paniers${pages > 1 ? `?page=${pages}` : ""}`);
   const hote = cadre?.boutique.hote_principal ?? null;
   const vitrine = hote ? adresseVitrine(hote, hoteConsole) : null;
 
@@ -93,9 +100,11 @@ export default async function Paniers({
         </p>
       </section>
 
+      {/* Les pages suivantes peuvent ne montrer que des relancés : la rubrique « À relancer » ne s'y répète pas vide. */}
+      {aRelancer.length > 0 || ecran.compteurs.a_relancer === 0 ? (
       <section aria-labelledby="t-a-relancer" className="pm-section">
-        <h2 id="t-a-relancer" className="pm-titre">À relancer <span className="compte-onglet">{aRelancer.length}</span></h2>
-        {aRelancer.length === 0 ? (
+        <h2 id="t-a-relancer" className="pm-titre">À relancer <span className="compte-onglet">{ecran.compteurs.a_relancer}</span></h2>
+        {ecran.compteurs.a_relancer === 0 ? (
           <div className="vide cat-vide">
             <span className="vide-icone"><Icone nom="panier" taille={20} /></span>
             <strong>Aucun panier à relancer</strong>
@@ -108,16 +117,19 @@ export default async function Paniers({
           </ul>
         )}
       </section>
+      ) : null}
 
       {relances.length > 0 ? (
         <section aria-labelledby="t-relances" className="pm-section">
-          <h2 id="t-relances" className="pm-titre">Relancés <span className="compte-onglet">{relances.length}</span></h2>
+          <h2 id="t-relances" className="pm-titre">Relancés <span className="compte-onglet">{ecran.compteurs.relances}</span></h2>
           <ul className="ra-liste" role="list">
             {relances.map((p) => <CartePanier key={p.id} p={p} boutique={boutique.nom} vitrine={vitrine} slug={slug}
                                               maintenant={maintenant} relance={relance} action={action} />)}
           </ul>
         </section>
       ) : null}
+      <Pagination page={page} pages={pages} total={ecran.total} parPage={PAR_PAGE}
+                  lien={(n) => `/gestion/${slug}/paniers${n > 1 ? `?page=${n}` : ""}`} unite={["panier", "paniers"]} />
     </>
   );
 }
