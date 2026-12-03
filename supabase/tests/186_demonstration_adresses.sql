@@ -5,7 +5,7 @@
 begin;
 \ir outils.psql
 
-select plan(8);
+select plan(10);
 
 create function tests.masque(p text) returns text language sql as $f$ select left(split_part(p, '@', 1), 1) || '•••@' || split_part(p, '@', 2) $f$;
 grant execute on function tests.masque(text) to authenticated;
@@ -45,6 +45,16 @@ select is(public.gestion_ticket(tests.id('A'), (select n from tk)) -> 'messages'
 select public.mon_profil_enregistrer('Karim Ben Salah');
 select tests.connecte('proprio_a');
 select is(public.gestion_ticket(tests.id('A'), (select n from tk)) -> 'ticket' ->> 'ouvert_par', 'Karim Ben Salah', 'un nom donné se lit, démonstration ou non');
+
+-- Les accès support ouverts par SkanEcom : l'adresse de l'administrateur est masquée en démonstration, pas ailleurs.
+reset role;
+insert into plateforme.acces_support (boutique_id, user_id, role, motif, expire_le)
+values (tests.id('A'), tests.id('admin_plateforme'), 'lecture', 'essai', now() + interval '1 hour'),
+       (tests.id('B'), tests.id('admin_plateforme'), 'lecture', 'essai', now() + interval '1 hour');
+select tests.connecte('proprio_a');
+select ok((public.gestion_acces_support(tests.id('A')) -> 0 ->> 'qui') like '_•••@%', 'démonstration : l''adresse de qui a ouvert un accès support est masquée');
+select tests.connecte('proprio_b');
+select ok((public.gestion_acces_support(tests.id('B')) -> 0 ->> 'qui') not like '%•%', 'boutique cliente : elle lit qui est entré chez elle');
 
 select * from finish();
 rollback;

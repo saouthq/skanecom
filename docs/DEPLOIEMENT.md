@@ -17,7 +17,9 @@
 3. Quand `dev` est bon, on le **promeut** : une *pull request* `dev` → `main` sur GitHub (« Compare & pull request »), fusionnée quand ses contrôles sont verts. Rien ne va sur `main` autrement.
 4. La production se met en ligne à la main depuis `main` (voir [`PRODUCTION.md`](PRODUCTION.md)). Un correctif urgent suit le même chemin, en plus court.
 
-`main` est la branche par défaut du dépôt : les tâches planifiées (« Sauvegarde », « Veille de la production ») tournent sur son code. `main` et `dev` sont protégées contre l'effacement et la réécriture d'historique.
+**Deux réglages du dépôt, à faire une fois sur GitHub par son propriétaire** (Settings) : `main` en branche par défaut (*General → Default branch*) — les tâches planifiées (« Sauvegarde », « Veille de la production ») tournent sur le code de la branche par défaut ; et une règle de protection sur `main` et `dev` (*Branches → Add rule* : pas d'effacement, pas de réécriture d'historique ; sur `main`, « Require a pull request before merging » et les contrôles verts).
+
+Une branche créée sur un commit déjà poussé ne lance aucun workflow : l'aperçu se relance alors à la main (« Aperçu en ligne » → *Run workflow* → branche `dev`).
 
 # Le déploiement en deux temps
 
