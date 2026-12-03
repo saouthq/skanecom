@@ -514,7 +514,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     nom="commande.courriels_client" legende="Les e-mails au client" valeur={v("commande.courriels_client") ? "1" : "0"}
                     options={[
                       { valeur: "0", titre: "Pas d'e-mail", aide: "Le client suit sa commande sur la vitrine (« Mes commandes », « Suivre ma commande ») ; l'équipe l'appelle." },
-                      { valeur: "1", titre: "Un e-mail à chaque étape", aide: "Reçue, confirmée, expédiée (le transporteur, le numéro de suivi), livrée, annulée : aux couleurs de la boutique, s'il a une adresse — celle de son compte, ou celle que l'équipe a notée. Jamais pour une vente au comptoir." },
+                      { valeur: "1", titre: "Un e-mail à chaque étape", aide: "Reçue, confirmée, expédiée (le transporteur, le numéro de suivi), livrée, annulée : aux couleurs de la boutique, s'il a une adresse — celle de son compte, celle qu'il a donnée dans « Mes informations » (un client connecté par SMS), ou celle de la commande. Jamais pour une vente au comptoir." },
                     ]}
                   />
                   <Alternative

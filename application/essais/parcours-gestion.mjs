@@ -309,7 +309,8 @@ if (section("1")) {
     await autre.goto(`${C}/gestion/maymar/commandes/${num(10)}`, { waitUntil: "networkidle" });
     await t.envoie(autre, autre.getByRole("button", { name: /Confirmée/ }));
     await autre.waitForURL(/fait=appel-confirmee/);
-    await t.envoie(page, page.getByRole("button", { name: "Refus du client" }));
+    await page.locator(".bo-refus > summary").click();
+    await t.envoie(page, page.getByRole("button", { name: /Oui, le client refuse/ }));
     await page.waitForURL(/erreur=/);
     const texte = await page.locator(".message-erreur").innerText();
     verifie(texte.includes("entre-temps") || texte.includes("n'attend plus"), `le geste périmé est refusé : « ${texte.slice(0, 90)}… »`);

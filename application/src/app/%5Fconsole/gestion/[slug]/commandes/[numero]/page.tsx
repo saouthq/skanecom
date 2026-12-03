@@ -706,7 +706,15 @@ export default async function FicheCommande({
                         </button>
                         <button type="submit" name="resultat" value="injoignable" className="btn btn-second">Injoignable</button>
                         <button type="submit" name="resultat" value="rappeler" className="btn btn-second">À rappeler</button>
-                        <button type="submit" name="resultat" value="refus" className="btn btn-danger bo-danger">Refus du client</button>
+                        {/* Le refus annule la commande : un pli d'abord (revue de Luna, V1) —
+                            visé « Confirmée », touché le dernier bouton, la commande était perdue. */}
+                        <details className="bo-refus">
+                          <summary className="btn btn-danger bo-danger">Refus du client</summary>
+                          <div className="bo-refus-corps">
+                            <p>La commande sera <b>annulée</b> et ses pièces remises en vente. Le client devra repasser commande s&apos;il change d&apos;avis.</p>
+                            <button type="submit" name="resultat" value="refus" className="btn btn-danger">Oui, le client refuse : annuler</button>
+                          </div>
+                        </details>
                       </div>
                     </form>
                     {f.appels.length > 0 ? (
