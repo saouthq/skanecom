@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
 import { telephoneLisible } from "@/lib/commande";
+import { GOUVERNORATS_SECOURS, gouvernoratsOuSecours } from "@/lib/gouvernorats";
 import { t } from "@/lib/i18n";
 
 /* ============================================================================
@@ -146,7 +147,8 @@ export function MesAdresses({ boutiqueId, profil, surProfil }: { boutiqueId: str
 
   useEffect(() => {
     supabaseNavigateur().from("gouvernorats").select("code, nom_fr").order("position")
-      .then(({ data }) => setGouvernorats((data as Gouvernorat[] | null) ?? []));
+      .then(({ data }) => setGouvernorats(gouvernoratsOuSecours(data).map((g) => ({ code: g.code, nom_fr: g.nom }))),
+        () => setGouvernorats(GOUVERNORATS_SECOURS.map((g) => ({ code: g.code, nom_fr: g.nom }))));
   }, []);
 
   function ouvrir(a: AdresseMienne | null) {

@@ -4,7 +4,7 @@
 
    Deux secrets du Worker : TURNSTILE_CLE_SITE (publique, elle part dans la
    page) et TURNSTILE_SECRET. Les deux posés : la vérification est active
-   (le formulaire de contact, les codes par SMS) ; l'un ou l'autre absent, ou
+   (le formulaire de contact, les codes par SMS et par e-mail) ; l'un ou l'autre absent, ou
    « aucune » : rien ne change. Le widget de Cloudflare doit connaître le
    domaine de chaque boutique (son tableau de bord, « Hostname management »).
 

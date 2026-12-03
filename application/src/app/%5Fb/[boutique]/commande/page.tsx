@@ -9,6 +9,7 @@ import { contactDe } from "@/lib/contact";
 import { supabase } from "@/lib/supabase";
 import { t } from "@/lib/i18n";
 import { NUMERO_DEVIS } from "@/lib/commande";
+import { gouvernoratsOuSecours } from "@/lib/gouvernorats";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -80,7 +81,7 @@ export default async function Commande({
         cod={cadre.livraison.cod}
         konnect={cadre.konnectActif}
         factureSociete={cadre.factureSociete}
-        gouvernorats={(gouvernorats ?? []).map((g) => ({ code: g.code as string, nom: g.nom_fr as string }))}
+        gouvernorats={gouvernoratsOuSecours(gouvernorats)}
         retractationJours={identiteLegale(cadre).retractationJours}
         retrait={cadre.retrait}
         devisNumero={devis}

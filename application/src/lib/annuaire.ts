@@ -4,14 +4,19 @@ import principaux from "../principaux.genere.json";
 /* ============================================================================
    L'ANNUAIRE — quel domaine mène à quelle boutique.
 
-   Trois sources, dans cet ordre :
-   1. l'INSTANTANÉ embarqué au déploiement (outils/annuaire.mjs) : aucune
-      requête, il répond même quand la base est en panne. C'est ce qui garde
-      les pages en cache joignables pendant une panne ;
-   2. la MÉMOIRE du Worker : les réponses de la base, gardées 5 minutes, et
+   Trois sources :
+   1. la MÉMOIRE du Worker : les réponses de la base, gardées 5 minutes, et
       gardées au-delà si la base ne répond plus ;
-   3. la BASE (public.resoudre_domaine), pour un domaine ajouté depuis le
-      dernier déploiement.
+   2. la BASE : elle seule sait qu'une boutique a été suspendue ou fermée
+      depuis le dernier déploiement (public.etat_boutique, pour un domaine de
+      l'instantané), et connaît un domaine ajouté depuis
+      (public.resoudre_domaine) ;
+   3. l'INSTANTANÉ embarqué au déploiement (outils/annuaire.mjs) : la réponse
+      quand la base ne répond pas. C'est ce qui garde les pages en cache
+      joignables pendant une panne.
+   L'instantané ne passe plus devant la base : une boutique suspendue après
+   un déploiement restait servie (ses pages en cache) ou tombait en « page
+   introuvable » au lieu de « momentanément fermée ».
    Plus tard, un annuaire dans Workers KV remplacera l'instantané
    (docs/cadrage/02-infrastructure.md §2) : même rôle, sans redéploiement.
    ========================================================================== */
@@ -32,6 +37,8 @@ const DUREE_INCONNU = 60_000;
 // ouvrir depuis la console : on la redemande vite, pour qu'elle apparaisse
 // dans les secondes qui suivent l'ouverture, pas cinq minutes plus tard.
 const DUREE_FERMEE = 10_000;
+// La base ne répond pas : l'instantané sert, et on ne la redemande pas à chaque page.
+const DUREE_SECOURS = 30_000;
 const memoire = new Map<string, Entree>();
 const ANNUAIRE = instantane as Record<string, string>;
 /** Le domaine principal de chaque boutique, figé au déploiement (outils/annuaire.mjs). */
@@ -40,6 +47,26 @@ const PRINCIPAUX = principaux as Record<string, string>;
 /** Le domaine d'une requête, sans port ni point final, en minuscules. */
 export function hoteDe(entete: string | null): string {
   return (entete ?? "").trim().toLowerCase().replace(/:\d+$/, "").replace(/\.$/, "");
+}
+
+/** Un domaine de l'instantané : sa boutique est-elle toujours ouverte ? Par le nom court — les
+ *  adresses de l'aperçu (workers.dev) sont dans l'instantané sans être dans la base. Le domaine
+ *  principal reste celui de l'instantané. */
+async function etatDeLaBoutique(slug: string): Promise<Resolution> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const cle = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
+  const reponse = await fetch(`${url}/rest/v1/rpc/etat_boutique`, {
+    method: "POST",
+    headers: { apikey: cle, authorization: `Bearer ${cle}`, "content-type": "application/json" },
+    body: JSON.stringify({ p_slug: slug }),
+    signal: AbortSignal.timeout(1200),
+  });
+  if (!reponse.ok) throw new Error(`etat_boutique : HTTP ${reponse.status}`);
+  const [ligne] = (await reponse.json()) as { slug: string; nom: string | null; statut: string }[];
+  if (!ligne) return { etat: "inconnu" };
+  return ligne.statut === "active"
+    ? { etat: "boutique", slug, ...(PRINCIPAUX[slug] ? { principal: PRINCIPAUX[slug] } : {}) }
+    : { etat: "fermee", statut: ligne.statut, nom: ligne.nom };
 }
 
 async function demandeALaBase(hote: string): Promise<Resolution> {
@@ -60,11 +87,23 @@ async function demandeALaBase(hote: string): Promise<Resolution> {
 }
 
 export async function resoudre(hote: string): Promise<Resolution> {
-  const slug = ANNUAIRE[hote];
-  if (slug) return { etat: "boutique", slug, ...(PRINCIPAUX[slug] ? { principal: PRINCIPAUX[slug] } : {}) };
-
   const connu = memoire.get(hote);
   if (connu && connu.expire > Date.now()) return connu.resolution;
+
+  // Un domaine de l'instantané : la base dit son état d'aujourd'hui (une seule
+  // demande, courte) ; si elle ne répond pas, l'instantané reste la réponse.
+  const slug = ANNUAIRE[hote];
+  if (slug) {
+    try {
+      const resolution = await etatDeLaBoutique(slug);
+      memoire.set(hote, { resolution, expire: Date.now() + (resolution.etat === "boutique" ? DUREE_CONNU : resolution.etat === "inconnu" ? DUREE_INCONNU : DUREE_FERMEE) });
+      return resolution;
+    } catch {
+      const resolution: Resolution = connu?.resolution ?? { etat: "boutique", slug, ...(PRINCIPAUX[slug] ? { principal: PRINCIPAUX[slug] } : {}) };
+      memoire.set(hote, { resolution, expire: Date.now() + DUREE_SECOURS });
+      return resolution;
+    }
+  }
 
   try {
     // Une base lente une fois (le Worker qui démarre rend plusieurs pages

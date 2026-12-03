@@ -1,6 +1,8 @@
 import { composer, type EvenementCourriel } from "@/lib/courriels/composer";
 import { signatureValide } from "@/lib/courriels/crochet";
 import { envoyer } from "@/lib/courriels/envoi";
+import { clientService } from "@/lib/console/service";
+import { turnstileActif } from "@/lib/turnstile";
 
 /* ============================================================================
    LE CROCHET « SEND EMAIL » DE SUPABASE AUTH — Supabase ne rédige plus nos
@@ -8,6 +10,11 @@ import { envoyer } from "@/lib/courriels/envoi";
    rédigeons aux couleurs de la boutique (lib/courriels) et nous envoyons
    (lib/courriels/envoi.ts). Signé par Supabase (secret
    COURRIELS_CROCHET_SECRET) : sans signature valide, rien ne part.
+   Avec l'anti-robots (Turnstile) actif, un code de connexion ne part que si
+   la vitrine a annoncé l'adresse après avoir vérifié le visiteur
+   (/compte/code-email) : un robot qui appelle Supabase Auth en direct ne
+   fait rien envoyer. Les e-mails de l'équipe (invitation, mot de passe) et
+   ceux d'un client déjà connecté ne sont pas concernés.
    Réponses au format attendu par Supabase Auth ({ error: { http_code, message } }).
    ========================================================================== */
 
@@ -33,6 +40,18 @@ export async function POST(req: Request) {
   }
   const pret = await composer(evenement);
   if ("erreur" in pret) return erreur(400, pret.erreur);
+
+  if (pret.connexion && turnstileActif()) {
+    let verifiee = false;
+    try {
+      const { data } = await clientService().rpc("console_annonce_du_courriel", { p_email: pret.a });
+      verifiee = (data as { verifiee?: boolean } | null)?.verifiee === true;
+    } catch { /* annonce illisible : pas de code */ }
+    if (!verifiee) {
+      console.error("Crochet des e-mails : code refusé, l'adresse n'a pas été annoncée par une vitrine après vérification (anti-robots)");
+      return erreur(403, "Vérification anti-robots absente");
+    }
+  }
 
   const r = await envoyer({ a: pret.a, nom: pret.nom, ...pret.courriel, code: pret.code, boutique: pret.boutique, nature: pret.nature });
   if (!r.ok) {

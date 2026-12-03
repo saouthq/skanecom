@@ -8,7 +8,7 @@ import { Prix } from "@/components/Prix";
 import { cadre as chargeCadre } from "@/lib/boutique";
 import { jourPrevu } from "@/lib/catalogue";
 import { supabase } from "@/lib/supabase";
-import { COOKIE_COMMANDE, lieu, prenomDe, telephoneLisible, type CommandeSuivie } from "@/lib/commande";
+import { COOKIE_COMMANDE, coordonneesDiscretes, lieu, prenomDe, telephoneDiscret, telephoneLisible, type CommandeSuivie } from "@/lib/commande";
 import { urlFichier } from "@/lib/photos";
 import { lignesPub } from "@/lib/pixels";
 import { formatePrix } from "@/lib/prix";
@@ -83,6 +83,10 @@ export default async function Merci({ params, searchParams }: {
     const { data } = await supabase.rpc("vitrine_facturation", { p_boutique_id: cadre.boutique.id, p_numero: numero, p_jeton: jeton });
     facture = (data as Facturation | null) ?? null;
   }
+  // Passé un jour, la page ne redonne plus les coordonnées (lib/commande.ts) : ni la facturation.
+  const discret = commande ? coordonneesDiscretes(commande.cree_le) : false;
+  if (discret) facture = null;
+  const telephone = commande ? (discret ? telephoneDiscret(commande.contact.telephone) : telephoneLisible(commande.contact.telephone)) : "";
   const enLigne = paiement?.mode_paiement === "konnect";
   const payee = enLigne && paiement?.statut_paiement === "paye";
   const enAttente = enLigne && !payee && paiement?.paiement?.statut === "en_attente";
@@ -115,7 +119,7 @@ export default async function Merci({ params, searchParams }: {
     ...(cadre.livraison.rappel && aConfirmer
       ? [{
           titre: t.commande.suiteAppel,
-          texte: (retrait ? t.commande.suiteAppelTexteRetrait : t.commande.suiteAppelTexte)(telephoneLisible(commande.contact.telephone)),
+          texte: (retrait ? t.commande.suiteAppelTexteRetrait : t.commande.suiteAppelTexte)(telephone),
           fait: false,
         }]
       : []),
@@ -217,7 +221,7 @@ export default async function Merci({ params, searchParams }: {
                 connectant avec ce numéro (le code SMS le prouve ; migration
                 …_rattacher_client). Avant, rien ne disait comment la suivre. */}
             {suiviInvite && cadre.reglages["compte.obligatoire"] === false ? (
-              <p className="legende merci-suivre">{t.commande.suivreInvite(telephoneLisible(commande.contact.telephone))}</p>
+              <p className="legende merci-suivre">{t.commande.suivreInvite(telephone)}</p>
             ) : null}
           </div>
 
@@ -294,9 +298,11 @@ export default async function Merci({ params, searchParams }: {
                       <br />
                     </>
                   ) : null}
-                  {commande.contact.nom} · <bdi>{telephoneLisible(commande.contact.telephone)}</bdi>
+                  {discret ? null : <>{commande.contact.nom} · <bdi>{telephone}</bdi></>}
                 </address>
               </>
+            ) : discret ? (
+              <p className="legende merci-discret">{t.commande.coordonneesMasquees}</p>
             ) : (
               <>
                 <h3>{t.commande.livreeA}</h3>
@@ -314,7 +320,7 @@ export default async function Merci({ params, searchParams }: {
                   {l.code_postal ? `${l.code_postal} ` : ""}
                   {lieu(l.ville, l.gouvernorat)}
                   <br />
-                  <bdi>{telephoneLisible(commande.contact.telephone)}</bdi>
+                  <bdi>{telephone}</bdi>
                 </address>
               </>
             )}

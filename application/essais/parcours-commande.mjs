@@ -202,6 +202,28 @@ console.log("\n== 1. Maison Selma (gabarit éditorial), grand écran ==");
     verifie(envois === 0, "rien n'a été renvoyé");
   });
 
+  await etape("un jour plus tard, sur le même appareil : la commande se relit, plus ses coordonnées", async () => {
+    const numero = (await page.locator(".merci").innerText()).match(/SEL-\d{4}-\d{5}/)?.[0];
+    const cle = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const dater = (le) => fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/commandes?numero=eq.${numero}`, {
+      method: "PATCH", headers: { apikey: cle, authorization: `Bearer ${cle}`, "content-type": "application/json", prefer: "return=minimal" },
+      body: JSON.stringify({ created_at: le }),
+    });
+    const adresse = (await page.locator(".merci-adresse").first().innerText()).replace(/\s+/g, " ");
+    const telephone = adresse.match(/\+216 \d{2} \d{3} \d{3}/)?.[0];
+    verifie(Boolean(telephone), `le jour même, la page redonne l'adresse et le téléphone (${telephone})`);
+    const r = await dater(new Date(Date.now() - 25 * 3600 * 1000).toISOString());
+    verifie(r.ok, `la commande vieillie de vingt-cinq heures (HTTP ${r.status})`);
+    await page.reload({ waitUntil: "networkidle" });
+    const apres = (await page.locator(".merci").innerText()).replace(/\s+/g, " ");
+    verifie(apres.includes(numero) && apres.includes("ne s'affichent plus ici"), "la commande se relit toujours, et la page dit pourquoi les coordonnées n'y sont plus");
+    verifie(await page.locator(".merci-adresse").count() === 0 && !apres.includes(telephone), "ni adresse, ni téléphone entier : quiconque reprend ce téléphone ne les relit pas");
+    await capture(page, "selma-merci-un-jour-apres");
+    await dater(new Date().toISOString());
+    await page.reload({ waitUntil: "networkidle" });
+    verifie(await page.locator(".merci-adresse").count() > 0, "remise à aujourd'hui pour la suite du parcours");
+  });
+
   await etape("les pages légales, depuis le pied de page", async () => {
     await page.goto(S + "/", { waitUntil: "networkidle" });
     const pied = page.locator("footer .pied-legal");

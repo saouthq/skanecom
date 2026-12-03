@@ -606,6 +606,8 @@ if (section("2")) {
     verifie((await page.locator(".es-article").count()) > 0 && /pièces? à vendre/.test(await page.locator(".jr-bilan").innerText()),
       `« Tout le stock » : ${(await page.locator(".jr-bilan").innerText()).replace(/\s+/g, " ")}`);
     await clic(page, page.getByRole("link", { name: "En rupture", exact: true }));
+    // (la liste filtrée, pas l'écran d'avant : on attend l'adresse du filtre avant de lire)
+    await page.waitForURL(/filtre=rupture/);
     await page.waitForLoadState("networkidle");
     verifie((await page.locator(".es-etat[aria-current]").innerText()) === "En rupture"
       && (await page.locator(".es-article").count()) === (await page.locator(".es-article:has(.es-case[data-etat=rupture]), .es-article:not(:has(.es-cases))").count()),

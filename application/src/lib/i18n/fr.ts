@@ -820,6 +820,7 @@ export const fr = {
     suiteLivraison: "Livraison et paiement",
     suiteLivraisonTexte: (montant: string) => `Vous réglez ${montant} en espèces au livreur. Vous pouvez refuser le colis à la remise.`,
     livreeA: "Livraison à",
+    coordonneesMasquees: "Par discrétion, votre adresse et votre téléphone ne s'affichent plus ici un jour après la commande. Vous les retrouvez dans votre compte.",
     aRetirerA: "À retirer au magasin",
     suitePreparation: "Préparation",
     suitePreparationTexte: (pret: string) => `La boutique prépare la commande après confirmation. ${pret}.`,
@@ -1151,7 +1152,8 @@ export const fr = {
       suivi: ["Suivez vos commandes", "Où en est chaque colis, du coup de fil de confirmation à la livraison."],
       adresses: ["Commandez plus vite", "Vos adresses enregistrées, proposées à chaque commande."],
       favoris: ["Gardez vos coups de cœur", "Vos favoris vous suivent d'un appareil à l'autre."],
-      code: ["Rien à retenir", "Un code reçu par SMS ou par e-mail suffit pour entrer."],
+      code: (v: Verification): [string, string] => ["Rien à retenir",
+        v === "sms" ? "Un code reçu par SMS suffit pour entrer." : v === "email" ? "Un code reçu par e-mail suffit pour entrer." : "Un code reçu par SMS ou par e-mail suffit pour entrer."],
       nouveau: "Pas encore de compte ? Il se crée tout seul à la première connexion : aucune fiche à remplir.",
     },
     connexionTexte: (v: Verification) =>

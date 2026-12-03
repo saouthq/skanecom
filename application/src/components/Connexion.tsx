@@ -69,8 +69,9 @@ export function Identification({
   // Le réglage a changé sous nos pieds (rare) : le canal suit.
   const canalActif: Canal = canaux.includes(canal) ? canal : canaux[0];
   const parSms = canalActif === "sms";
-  // Par SMS, la vérification anti-robots (Turnstile, avec les clés de la plateforme) : un SMS coûte.
-  const { zone: zoneRobot, jeton: jetonRobot } = useControleRobot(parSms ? etape : false);
+  // La vérification anti-robots (Turnstile, avec les clés de la plateforme) : un SMS coûte, et des codes
+  // par e-mail envoyés en rafale au nom de la boutique fermeraient la porte aux vrais clients.
+  const { zone: zoneRobot, jeton: jetonRobot } = useControleRobot(etape);
 
   useEffect(() => {
     if (attente <= 0) return;
@@ -116,10 +117,13 @@ export function Identification({
     // Par SMS, le numéro annoncé d'abord : le crochet des SMS saura pour
     // quelle boutique le code part (compté à son mois). Il ne bloque que
     // l'anti-robots : sans vérification (clés posées), le crochet n'envoie rien.
-    if (cible.canal === "sms") {
+    // Par e-mail, l'adresse annoncée de même (/compte/code-email) : avec l'anti-robots, le crochet des
+    // e-mails n'envoie un code de connexion que pour une adresse dont l'annonce a été vérifiée.
+    {
       const turnstile = await jetonRobot();
-      const r = await fetch("/compte/code-sms", {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ telephone: cible.valeur, turnstile }),
+      const r = await fetch(cible.canal === "sms" ? "/compte/code-sms" : "/compte/code-email", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify(cible.canal === "sms" ? { telephone: cible.valeur, turnstile } : { email: cible.valeur, turnstile }),
       }).catch(() => null);
       if (r?.status === 403 && ((await r.json().catch(() => null)) as { raison?: string } | null)?.raison === "robot") {
         setEnvoi(false);

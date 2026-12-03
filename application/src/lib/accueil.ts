@@ -4,6 +4,7 @@ import { chargePage } from "./pages";
 import { questions as questionsDe } from "./texte-riche";
 import { chargeAvis, type AvisProduit } from "./avis";
 import type { Cadre } from "./boutique";
+import { gouvernoratsOuSecours } from "./gouvernorats";
 
 /* ============================================================================
    CE QUE L'ACCUEIL MONTRE — lu en parallèle, section par section : chaque
@@ -134,7 +135,7 @@ export async function donneesAccueil(cadre: Cadre): Promise<DonneesAccueil> {
       cadre.avis ? chargeAvis(cadre.boutique.id, vendu.id) : Promise.resolve(null),
       supabase.from("gouvernorats").select("code, nom_fr").order("position"),
     ]);
-    vente = { avis: avisVendu, gouvernorats: (gouvernorats ?? []).map((g) => ({ code: g.code as string, nom: g.nom_fr as string })) };
+    vente = { avis: avisVendu, gouvernorats: gouvernoratsOuSecours(gouvernorats) };
   }
 
   const premiere = sections.findIndex((s) => s.type === "selection");

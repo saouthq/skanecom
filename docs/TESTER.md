@@ -163,6 +163,13 @@ La CI a deux niveaux, pour ne pas attendre vingt minutes à chaque envoi :
 
 Un nouvel envoi sur la même branche annule la vérification encore en cours du précédent.
 
+**Le rythme (règle de Skander, 03/12/2026)** : tant qu'on développe, on avance vite.
+
+- **En journée, on vérifie ciblé** : les tests de la base touchés, le ou les parcours du domaine modifié, et l'essai à l'écran de ce qu'on a changé. On ne rejoue pas tout en local (une heure, pendant laquelle rien d'autre ne peut tourner), et on n'écrit pas `[complet]` à chaque envoi.
+- **Le soir, tout est rejoué une fois** : GitHub lance les parcours complets sur `dev` chaque soir à 21 h 17 (Tunis), tout seul. Le lendemain, on commence par lire son résultat (Actions → Vitrine, la ligne « schedule ») et on corrige ce qu'il a trouvé avant d'ajouter du neuf.
+- **Avant la production, rien ne change** : `main` exige toujours tous les parcours verts.
+- `[complet]` reste pour un lot qui touche tout (une migration des droits, le proxy, le tunnel de commande) ou quand on veut le verdict sans attendre le soir.
+
 Pendant le développement d'un lot, on vise juste — la section touchée, pas tout :
 
 ```bash

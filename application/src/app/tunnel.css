@@ -350,6 +350,8 @@ html:has(.tunnel-page, .compte-page, .pv-commande) { scroll-padding-block: calc(
 .merci-recap { padding: 1.5rem; background: var(--theme-surface-2); border: 1px solid color-mix(in srgb, var(--theme-filet) 70%, transparent); border-radius: var(--theme-radius-carte); }
 .merci-recap h3 { margin-block: 1.5rem .5rem; font-family: var(--theme-font-texte); font-size: .8125rem; font-weight: 500; letter-spacing: 0; color: var(--theme-encre-doux); }
 .merci-adresse { font-style: normal; font-size: .9375rem; line-height: 1.6; margin-block-end: .75rem; }
+/* Passé un jour, la phrase qui remplace les coordonnées : détachée du total, comme l'était l'adresse. */
+.merci-discret { margin-block: 1.25rem .75rem; padding-block-start: 1rem; border-block-start: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
 .merci-aucune { max-inline-size: 36rem; margin-inline: auto; }
 
 /* --- Gabarit éditorial ------------------------------------------------------ */

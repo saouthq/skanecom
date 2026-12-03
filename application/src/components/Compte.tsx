@@ -250,7 +250,7 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
       [<Camion key="c" taille={20} />, av.suivi],
       [<Maison key="m" taille={20} />, av.adresses],
       ...(favoris ? [[<Coeur key="f" taille={20} />, av.favoris] as [ReactNode, readonly [string, string]]] : []),
-      [<Bouclier key="b" taille={20} />, av.code],
+      [<Bouclier key="b" taille={20} />, av.code(verification)],
     ];
     return (
       <div className="compte-entree">

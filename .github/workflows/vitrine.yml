@@ -8,6 +8,10 @@ name: Vitrine
 #   seulement quand on les demande : « [complet] » dans le message du
 #   dernier commit envoyé, le bouton « Run workflow », une pull request, ou
 #   un envoi sur main. Un nouvel envoi annule la vérification du précédent.
+# · Chaque soir (21 h 17 à Tunis), les parcours complets tournent tout seuls
+#   sur « dev » : en journée on ne vérifie que ce qu'on touche, le soir tout
+#   est rejoué (règle de Skander, 03/12 — docs/TESTER.md). GitHub ne lance un
+#   horaire que depuis la branche par défaut : le fichier doit y être.
 on:
   push:
     paths:
@@ -22,6 +26,8 @@ on:
       - "outils/**"
       - ".github/workflows/vitrine.yml"
   workflow_dispatch:
+  schedule:
+    - cron: "17 20 * * *"
 
 permissions:
   contents: read
@@ -39,6 +45,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+        with:
+          # Le soir, c'est « dev » qu'on rejoue, quelle que soit la branche par défaut.
+          ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -108,7 +117,7 @@ jobs:
   parcours:
     name: Parcours — ${{ matrix.nom }}
     if: >-
-      github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' ||
+      github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.event_name == 'schedule' ||
       github.ref == 'refs/heads/main' || contains(github.event.head_commit.message, '[complet]')
     # Épinglé : ubuntu-latest est passé à 26.04 (fin 2026), qui n'a ni postgresql-16
     # en paquet ni de Chromium pour Playwright. À relever quand les deux le suivent.
@@ -138,6 +147,9 @@ jobs:
           - { nom: "référencement", script: "parcours:seo", dossier: seo }
     steps:
       - uses: actions/checkout@v5
+        with:
+          # Le soir, c'est « dev » qu'on rejoue, quelle que soit la branche par défaut.
+          ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}
 
       - uses: oven-sh/setup-bun@v2
         with:

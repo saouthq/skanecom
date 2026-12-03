@@ -203,6 +203,21 @@ export function telephoneLisible(numero: string): string {
   return `+216 ${huit.slice(0, 2)} ${huit.slice(2, 5)} ${huit.slice(5)}`;
 }
 
+/** Le numéro sans ce qui permet d'appeler : « +216 •• ••• •78 ». */
+export function telephoneDiscret(numero: string): string {
+  const chiffres = numero.replace(/\D/g, "");
+  return chiffres.length >= 4 ? `+216 •• ••• •${chiffres.slice(-2)}` : "••";
+}
+
+/** La page de fin de commande reste ouverte trente jours sur l'appareil (le paiement, l'état de la
+ *  commande) ; ses coordonnées — nom, adresse, téléphone, facturation — un jour seulement : au-delà,
+ *  quiconque reprend ce téléphone ne les relit plus. Elles restent dans le compte, derrière un code. */
+export const COORDONNEES_VISIBLES_MS = 24 * 3600 * 1000;
+export function coordonneesDiscretes(creeLe: string, maintenant = Date.now()): boolean {
+  const le = Date.parse(creeLe);
+  return Number.isFinite(le) && maintenant - le > COORDONNEES_VISIBLES_MS;
+}
+
 /** « Sfax » plutôt que « Sfax, Sfax » quand la ville porte le nom de son
  *  gouvernorat ; « La Marsa, Tunis » sinon. */
 export function lieu(ville: string | null, gouvernorat: string | null): string {
