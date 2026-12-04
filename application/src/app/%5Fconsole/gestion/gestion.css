@@ -3755,3 +3755,9 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .bo-defaire-texte p { margin: 0; }
 .bo-defaire .btn { flex: none; }
 @media (max-width: 40rem) { .bo-defaire .btn { inline-size: 100%; justify-content: center; } }
+
+/* Annuler le dernier retour client (migration …_annuler_retour) : une ligne discrète sous les pièces revenues. */
+.bo-retour-annuler { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: .625rem 0 0; padding-block-start: .625rem; border-block-start: 1px dashed var(--ui-bord-leger); }
+.bo-retour-annuler .aide { margin: 0; flex: 1 1 14rem; }
+p.bo-retour-annuler { font-size: .8125rem; }
+@media (max-width: 40rem) { .bo-retour-annuler .btn { inline-size: 100%; justify-content: center; } }

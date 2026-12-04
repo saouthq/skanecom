@@ -57,6 +57,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     case "livrer":
       ({ error: erreur } = await sb.rpc("gestion_livrer", { ...base, p_statut_attendu: statut }));
       break;
+    case "annuler-retour":
+      // Le dernier retour, enregistré par erreur (24 heures, rien d'engagé après) : la base dit pourquoi sinon.
+      ({ error: erreur } = await sb.rpc("gestion_annuler_retour", { ...base, p_retour_id: texte("retour_id") }));
+      break;
     case "defaire":
       // Le dernier geste, fait par erreur (24 heures, rien d'engagé après) : la base dit pourquoi sinon.
       ({ error: erreur } = await sb.rpc("gestion_defaire_geste", { ...base, p_statut_attendu: statut }));
@@ -134,6 +138,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   // Confirmée, livrée, refusée, annulée : ce que la base a mis dans la file du SkanFact
   // du commerçant (module skanfact) part tout de suite — une facture, un paiement, un
   // retour. Ce qui l'empêche reste dans la file ; le geste, lui, est fait.
-  if (!["note", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation", "defaire"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
+  if (!["note", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation", "defaire", "annuler-retour"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
   return vers(`${fiche}?fait=${encodeURIComponent(fait)}`);
 }

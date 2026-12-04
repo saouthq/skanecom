@@ -1,7 +1,7 @@
 import { nomsEquipe } from "@/lib/gestion/noms";
 import { ModifierCommande, type LigneModifiable } from "./ModifierCommande";
 import { ModifierAdresse } from "./ModifierAdresse";
-import { RetourClient, type RetoursCommande } from "./RetourClient";
+import { RetourClient, type RetoursCommande, type RetourAnnulable } from "./RetourClient";
 import { Confirmation } from "@/components/console/Confirmation";
 import type { Metadata } from "next";
 import Image from "@/components/ImageFichier";
@@ -140,6 +140,7 @@ const HEURE = new Intl.DateTimeFormat("fr-FR", { weekday: "long", hour: "2-digit
 
 const FAIT: Record<string, string> = {
   defaire: "Geste défait : la commande est revenue à l'étape d'avant.",
+  "annuler-retour": "Retour annulé : les pièces et l'argent sont revenus comme avant.",
   saisie: "Commande enregistrée.",
   comptoir: "Vente enregistrée : remise et payée au comptoir.",
   "appel-confirmee": "Commande confirmée : elle passe à la préparation.",
@@ -461,6 +462,11 @@ export default async function FicheCommande({
     ? await sb.rpc("gestion_retours_commande", { p_boutique_id: boutique.boutique_id, p_numero: f.numero })
     : { data: null };
   const retoursClient = lr as RetoursCommande | null;
+  // Le dernier retour, s'il s'annule encore (migration …_annuler_retour).
+  const { data: la } = retoursClient?.retours.length
+    ? await sb.rpc("gestion_retour_annulable", { p_boutique_id: boutique.boutique_id, p_numero: f.numero })
+    : { data: null };
+  const retourAnnulable = la as RetourAnnulable | null;
   // La facture au nom d'une société (migration …_facturation_commande) : demandée au tunnel, ou notée ici.
   const { data: fa } = await sb.rpc("gestion_facturation", { p_boutique_id: boutique.boutique_id, p_numero: f.numero });
   const fact = fa as EtatFacturation | null;
@@ -1055,7 +1061,7 @@ export default async function FicheCommande({
                 ) : null}
                 {colisPerdu ? <p className="bo-action-aide">Colis perdu, constaté {quand(colisPerdu, maintenant)} : ses pièces n&apos;ont pas été remises en stock.</p> : null}
                 {retoursClient ? (
-                  <RetourClient action={action} retours={retoursClient} peutRetourner={peut(role, ["proprietaire", "admin", "confirmateur", "preparateur"])}
+                  <RetourClient action={action} retours={retoursClient} peutRetourner={peut(role, ["proprietaire", "admin", "confirmateur", "preparateur"])} annulable={retourAnnulable}
                                 erreur={messages.geste === "retour" ? messages.erreur ?? null : null} />
                 ) : null}
               </section>

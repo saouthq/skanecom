@@ -1,4 +1,5 @@
 import { Icone } from "@/components/console/Icone";
+import { Confirmation } from "@/components/console/Confirmation";
 import { formateMontant } from "@/lib/prix";
 
 /* ============================================================================
@@ -40,8 +41,45 @@ export const RAISONS_RETOUR: [string, string][] = [
 ];
 
 const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" });
+const HEURE = new Intl.DateTimeFormat("fr-FR", { weekday: "long", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
 
-export function RetourClient({ action, retours, peutRetourner, erreur = null }: { action: string; retours: RetoursCommande; peutRetourner: boolean; erreur?: string | null }) {
+/** Le dernier retour, s'il s'annule encore (24 heures, rien d'engagé après ; migration …_annuler_retour). */
+export type RetourAnnulable = {
+  possible: boolean; raison?: string | null; id?: string; jusqu_a?: string;
+  pieces?: number; remises?: number; rendu_millimes?: number; mode?: string;
+};
+
+/** Enregistré par erreur : l'annuler, ou dire pourquoi on ne peut plus. */
+function AnnulerRetour({ action, a }: { action: string; a: RetourAnnulable }) {
+  if (!a.id || (!a.possible && (!a.raison || a.raison.startsWith("Plus de 24 heures")))) return null;
+  if (!a.possible) return <p className="aide bo-retour-annuler">Le dernier retour ne s&apos;annule plus : {a.raison}</p>;
+  const pieces = a.pieces ?? 0;
+  const remises = a.remises ?? 0;
+  const rendu = a.rendu_millimes ?? 0;
+  return (
+    <div className="bo-retour-annuler">
+      <p className="aide">Enregistré par erreur ? Le dernier retour s&apos;annule jusqu&apos;à {a.jusqu_a ? HEURE.format(new Date(a.jusqu_a)) : "demain"}.</p>
+      <Confirmation
+        id="annuler-retour"
+        declencheur={<><Icone nom="defaire" taille={14} /> Annuler ce retour</>}
+        classeDeclencheur="btn btn-second btn-petit"
+        titre="Annuler le dernier retour ?"
+        texte={<>
+          {pieces} pièce{pieces > 1 ? "s" : ""} ne compte{pieces > 1 ? "nt" : ""} plus comme revenue{pieces > 1 ? "s" : ""}
+          {remises ? <>, {remises > 1 ? `les ${remises} remises en vente ressortent` : "celle remise en vente ressort"} du stock</> : null}
+          {rendu ? <> ; les {formateMontant(rendu)} TND rendus reviennent dans le livré</> : null}.
+          {" "}Un avoir SkanFact pas encore parti s&apos;efface avec lui. L&apos;historique de la commande le garde.
+          {rendu ? <> Si l&apos;argent a vraiment été donné au client, il ne revient pas tout seul : seul votre registre est corrigé.</> : null}
+        </>}
+        action={action}
+        champs={{ action: "annuler-retour", retour_id: a.id }}
+        bouton="Oui, annuler le retour"
+      />
+    </div>
+  );
+}
+
+export function RetourClient({ action, retours, peutRetourner, annulable = null, erreur = null }: { action: string; retours: RetoursCommande; peutRetourner: boolean; annulable?: RetourAnnulable | null; erreur?: string | null }) {
   const restantes = retours.lignes.filter((l) => l.quantite - l.retournees > 0);
   const resteARendre = retours.total_millimes - retours.rembourse_millimes;
   // Un seul article qui revient : sa valeur est proposée comme montant rendu.
@@ -74,6 +112,7 @@ export function RetourClient({ action, retours, peutRetourner, erreur = null }: 
           ))}
         </ul>
       ) : null}
+      {annulable ? <AnnulerRetour action={action} a={annulable} /> : null}
       {retours.rembourse_millimes > 0 ? (
         <p className="aide bo-rendu-total">
           {formateMontant(retours.rembourse_millimes)} TND rendus au client sur {formateMontant(retours.total_millimes)} : le tableau de bord, les marges et sa fiche comptent {formateMontant(resteARendre)} TND.
