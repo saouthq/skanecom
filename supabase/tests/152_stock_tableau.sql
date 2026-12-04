@@ -23,7 +23,7 @@ select is(public.gestion_inventaire(tests.id('A'),
   jsonb_build_object((select id::text from v order by id limit 1), (select stock + reserve + 2 from v order by id limit 1),
                      (select id::text from v order by id offset 1 limit 1), (select stock + reserve from v order by id offset 1 limit 1)), 'Fin de mois'),
   '{"ecarts": 1, "pieces": 2, "confirmes": 1, "manquent": []}'::jsonb, 'un écart corrigé (+2), un stock confirmé sans rien écrire');
-select is((select stock from public.variantes where id = (select id from v order by id limit 1)), (select stock + 2 from v order by id limit 1),
+select is(tests.stock((select id from v order by id limit 1)), (select stock + 2 from v order by id limit 1),
   'le stock suit le comptage');
 select ok((public.gestion_journal_stock(tests.id('A'), 'correction', 1, null, 0) -> 'lignes' -> 0 ->> 'commentaire') like 'Fin de mois%',
   'le journal garde l''inventaire et sa note');

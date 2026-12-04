@@ -29,7 +29,7 @@ create function pg_temp.recoit(p_lignes jsonb, p_note text default 'BL 2026-114'
   select public.gestion_reception(tests.id('A'), p_lignes, p_note)
 $$;
 create function pg_temp.stock(p_nom text) returns integer language sql as $$
-  select stock from public.variantes where id = tests.id(p_nom)
+  select tests.stock(tests.id(p_nom))
 $$;
 
 -- ---------------------------------------------------------------------

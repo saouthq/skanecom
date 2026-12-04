@@ -121,7 +121,7 @@ select throws_like(format($$ select public.gestion_ajouter_variante(%L, %L, '{"c
   '%référence VAL-55-NOIR existe déjà%', 'une référence déjà prise aussi');
 select isnt(public.gestion_ajouter_variante(tests.id('A'), tests.id('produit_a'), '{"couleur": " Bleu nuit "}', 'val-55-bleu', 189000), null,
   'le propriétaire ajoute la couleur Bleu nuit');
-select results_eq(format($$ select sku, options ->> 'couleur', stock from public.variantes where produit_id = %L and sku = 'VAL-55-BLEU' $$, tests.id('produit_a')),
+select results_eq(format($$ select sku, options ->> 'couleur', tests.stock(id) from public.variantes where produit_id = %L and sku = 'VAL-55-BLEU' $$, tests.id('produit_a')),
   $$ values ('VAL-55-BLEU'::text, 'Bleu nuit'::text, 0) $$, 'référence en capitales, valeur nettoyée, sans stock');
 
 select is(public.gestion_creer_produit(tests.id('A'), 'Valise cabine', 'valise-cabine', tests.id('cat_a'), 159000,

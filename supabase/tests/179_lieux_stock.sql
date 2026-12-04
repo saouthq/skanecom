@@ -6,7 +6,7 @@ begin;
 
 select plan(31);
 
-create function pg_temp.stock() returns integer language sql as $$ select stock from public.variantes where id = tests.id('variante_a') $$;
+create function pg_temp.stock() returns integer language sql as $$ select tests.stock(tests.id('variante_a')) $$;
 create function pg_temp.dans(p_nom text) returns integer language sql as $$
   select coalesce((select s.quantite from public.stock_lieux s join public.lieux_stock x on x.id = s.lieu_id
                     where x.boutique_id = tests.id('A') and x.nom = p_nom and s.variante_id = tests.id('variante_a')), 0)

@@ -270,6 +270,33 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       return vers(`${fiche}?${suite}#var-${vid}`);
     }
 
+    case "ajouter-premiere": {
+      // Une déclinaison unique en reçoit une deuxième : le premier axe, le nom de celle qui existe, la nouvelle.
+      const retour = ici("t-ajouter");
+      const p = prix(f.get("prix"));
+      if (p === 0) return retour("Le prix doit être supérieur à zéro.");
+      if (!p) return retour("Prix illisible : écrivez par exemple 189,000.");
+      const nouvelle = texte("valeur_nouvelle");
+      let sku = texte("sku");
+      if (!sku) {
+        const { data } = await sb.rpc("gestion_produit", { p_boutique_id: b, p_produit_id: id });
+        sku = referenceProposee((data as FicheProduit | null)?.nom ?? "REF", [nouvelle]);
+      }
+      const { data: vid, error } = await sb.rpc("gestion_ajouter_premiere_declinaison", {
+        p_boutique_id: b, p_produit_id: id, p_axe: texte("axe"), p_valeur_existante: texte("valeur_existante"),
+        p_valeur_nouvelle: nouvelle, p_sku: sku, p_prix: p,
+      });
+      if (error) return retour(messageCatalogue(error.hint, error.message));
+      const code = texte("code_barres").slice(0, 40);
+      const refusCode = code
+        ? (await sb.rpc("gestion_enregistrer_code_barres", { p_boutique_id: b, p_variante_id: vid, p_code: code })).error
+        : null;
+      rafraichirVitrine(slug);
+      const suite = new URLSearchParams({ ok: `Déclinaison « ${nouvelle} » ajoutée (${sku.toUpperCase()}). Faites la réception de son stock.` });
+      if (refusCode) suite.set("erreur", `Son code-barres n'a pas été enregistré : ${refusCode.hint === "code_double" || refusCode.hint === "code_barres" ? refusCode.message : "scannez-le sur sa ligne"}.`);
+      return vers(`${fiche}?${suite}#var-${vid}`);
+    }
+
     case "technique": {
       const retour = ici("t-technique");
       const valeurs: Record<string, string> = {};

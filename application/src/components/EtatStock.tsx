@@ -33,10 +33,12 @@ export function EtatStock({
   // force aux deux états qui méritent un cadre.
   if (discret) return null;
 
+  // Au-dessus du seuil d'alerte, le public ne lit plus le chiffre (revue de Luna, doc. 6 : un
+  // concurrent suivait les ventes) : « En stock », sans nombre. Le chiffre revient quand il en reste peu.
   return (
     <span className="dispo">
       <Coche taille={14} />
-      {t.stock.enStockN(restant)}
+      {t.stock.enStock}
     </span>
   );
 }

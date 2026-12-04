@@ -908,6 +908,39 @@ if (section("2")) {
     verifie((await litBrut(page.context(), new URL(fiche).pathname)) === 404, "sa fiche n'existe plus");
   });
 
+  // Demandé par Skander (04/12) : un produit à déclinaison unique en reçoit une deuxième, sur la même fiche.
+  await etape("une deuxième déclinaison sur un produit qui n'en avait qu'une", async () => {
+    await page.goto(`${C}/gestion/maymar/produits/nouveau`, { waitUntil: "networkidle" });
+    await clic(page, page.locator("#nom"));
+    await tape(page, "Sangle d'essai");
+    await clic(page, page.locator("#prix"));
+    await tape(page, "15");
+    await clic(page, page.getByRole("button", { name: "Créer le produit" }));
+    await page.waitForURL(/produits\/[0-9a-f-]{36}/, { timeout: 20000 });
+    await page.waitForLoadState("networkidle");
+    await onglet(page, "Prix et stock");
+    verifie(await page.locator(".var").count() === 1 && (await page.locator(".var-nom").first().innerText()).includes("Déclinaison unique"), "le produit naît avec une déclinaison unique");
+    await clic(page, page.locator("summary:has(#t-ajouter)"));
+    await clic(page, page.locator("#premier-axe"));
+    await tape(page, "Couleur");
+    await clic(page, page.locator("#premiere-existante"));
+    await tape(page, "Noire");
+    await clic(page, page.locator("#premiere-nouvelle"));
+    await tape(page, "Rouge");
+    await capture(page, "gestion-premiere-declinaison", true);
+    await envoie(page.getByRole("button", { name: "Ajouter la déclinaison" }));
+    verifie((await ok()).includes("Déclinaison « Rouge » ajoutée"), `« ${await ok()} »`);
+    const noms = (await page.locator(".var-nom").allInnerTexts()).map((x) => x.trim());
+    verifie(noms.length === 2 && noms.some((x) => x.includes("Noire")) && noms.some((x) => x.includes("Rouge")), `deux déclinaisons nommées : ${noms.join(", ")}`);
+    await clic(page, page.locator("summary:has(#t-ajouter)"));
+    verifie(await page.locator("details:has(#t-ajouter) input[name='axe.couleur']").count() === 1, "ensuite, « Ajouter une déclinaison » demande la couleur");
+    // Rendu au catalogue tel qu'il était : le produit d'essai s'en va.
+    const carte = page.locator(".fo-supprimer");
+    await clic(page, carte.getByRole("button", { name: /Supprimer le produit/ }));
+    await clic(page, page.locator("#supprimer-produit").getByRole("button", { name: "Supprimer définitivement" }));
+    await page.waitForURL(/\/produits\?ok=/, { timeout: 20000 });
+  });
+
   await etape("une taille créée par erreur se supprime ; jamais la dernière", async () => {
     await page.goto(`${C}/gestion/maymar/produits/nouveau`, { waitUntil: "networkidle" });
     await clic(page, page.locator("#nom"));

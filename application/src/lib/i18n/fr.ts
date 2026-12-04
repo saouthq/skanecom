@@ -63,7 +63,7 @@ export const fr = {
 
   accueil: {
     /** Chapô par défaut, quand la boutique n'a pas écrit le sien. */
-    chapoHero: "Vous voyez le stock réel, vous payez au livreur.",
+    chapoHero: "Ce qui est en ligne est en boutique, et vous payez au livreur.",
     parcourirParRayon: "Parcourir par rayon",
     faitPaiementLivraison: "Paiement à la livraison",
     faitToutePartout: "Toute la Tunisie",
@@ -156,7 +156,7 @@ export const fr = {
   catalogue: {
     titre: "Tout le catalogue",
     etiquette: "Toutes les pièces en boutique",
-    chapo: "Le nombre indiqué sous chaque pièce est le stock réel, pas une estimation.",
+    chapo: "Ce qui est en ligne est en boutique : quand il en reste peu, on vous le dit au chiffre près.",
     filtres: "Filtres",
     affiner: "Affiner",
     filtrer: "Filtrer",
@@ -242,7 +242,7 @@ export const fr = {
     ajouterUnArticle: "Ajouter un article",
     galerieAria: "Photos du produit",
     stockReel:
-      "Le nombre affiché est le stock réel, pas une estimation. Prix toutes taxes comprises, livraison en sus.",
+      "Quand il en reste peu, le nombre affiché est le stock réel. Prix toutes taxes comprises, livraison en sus.",
     indisponibleTitre: "Cette déclinaison n'est pas disponible",
     indisponibleTexte: "Choisissez une autre combinaison pour commander.",
     epuiseTitre: "Épuisé pour le moment",
@@ -316,10 +316,6 @@ export const fr = {
 
   stock: {
     enStock: "En stock",
-    /** La fiche PROMET « le nombre affiché est le stock réel » : il faut donc
-     *  qu'un nombre s'affiche (juge visuel, 11/08 — la promesse était écrite
-     *  au-dessus d'un badge sans chiffre). */
-    enStockN: (n: number) => (n > 1 ? `En stock — ${n} pièces` : "En stock — dernière pièce"),
     rupture: "Rupture",
     /** n <= seuil d'alerte de la variante */
     faible: (n: number) => (n > 1 ? `Plus que ${n}` : "Dernière pièce"),

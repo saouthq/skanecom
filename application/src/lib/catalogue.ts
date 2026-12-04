@@ -55,7 +55,9 @@ export type Variante = {
   prix_millimes: number;
   prix_barre_millimes: number | null;
   stock: number;
-  seuil_alerte_stock: number;
+  /** Bientôt épuisée (au seuil d'alerte ou en dessous) : le public ne lit plus le seuil, ni le stock
+   *  exact au-dessus (50 = « assez ») — revue de Luna, doc. 6. */
+  faible: boolean;
   poids_grammes: number | null;
   image_chemin: string | null;
   /** La quantité minimale d'une commande (1 = à l'unité ; migration 35). */
@@ -253,7 +255,7 @@ export type EtatStock = "en-stock" | "faible" | "rupture";
 
 export function etatVariante(v: Variante): EtatStock {
   if (v.stock <= 0) return "rupture";
-  if (v.stock <= v.seuil_alerte_stock) return "faible";
+  if (v.faible) return "faible";
   return "en-stock";
 }
 
@@ -261,15 +263,12 @@ export function stockTotal(p: Produit): number {
   return p.variantes.reduce((somme, v) => somme + Math.max(0, v.stock), 0);
 }
 
-/** Seuil d'alerte du produit = le plus haut de ses variantes. */
-export function seuilProduit(p: Produit): number {
-  return p.variantes.reduce((m, v) => Math.max(m, v.seuil_alerte_stock), 0);
-}
-
+/** Bientôt épuisé : chaque déclinaison qui reste l'est. Leur stock est alors exact, et la somme
+ *  (« Plus que 3 ») aussi ; une seule au-dessus de son seuil, et le produit est « en stock ». */
 export function etatProduit(p: Produit): EtatStock {
   const total = stockTotal(p);
   if (total <= 0) return "rupture";
-  if (total <= seuilProduit(p)) return "faible";
+  if (p.variantes.every((v) => v.stock <= 0 || v.faible)) return "faible";
   return "en-stock";
 }
 

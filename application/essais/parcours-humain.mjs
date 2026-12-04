@@ -1401,7 +1401,9 @@ if (section("beaute")) {
     await page.goto(B + "/produit/huile-figue-de-barbarie", { waitUntil: "networkidle" });
     await clic(page, page.locator(".valeur", { hasText: "30 ml" }));
     const panneau = (await page.locator(".ed-fiche-panneau").innerText()).replace(/\s+/g, " ");
-    verifie(panneau.includes("119,000") && panneau.includes("5 pièces"), "119,000 TND, et le stock de ce flacon-là (5 pièces)");
+    // Au-dessus du seuil d'alerte, « En stock » sans chiffre : le public ne lit plus le stock exact (revue de Luna, doc. 6).
+    verifie(panneau.includes("119,000") && panneau.includes("En stock") && !/\d+ pièces/.test(panneau),
+      "119,000 TND, et ce flacon-là « En stock », sans dire combien");
   });
 
   await etape("les teintes du vernis : des pastilles, choisies au clavier", async () => {

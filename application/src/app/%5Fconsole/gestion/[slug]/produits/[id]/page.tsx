@@ -964,6 +964,49 @@ export default async function FicheProduitBackoffice({
                   </div>
                 </form>
               </details>
+            ) : modifie ? (
+              // Une déclinaison unique en reçoit une deuxième : ce qui les distingue, le nom de celle-ci, la
+              // nouvelle (demandé par Skander, 04/12). Celle qui existe garde son stock, son prix, ses ventes.
+              <details className="carte carte-pli" aria-labelledby="t-ajouter" open={messages.erreur ? true : undefined}>
+                <summary className="carte-pli-tete">
+                  <span id="t-ajouter" className="carte-titre-icone"><Icone nom="plus" /> Ajouter une déclinaison</span>
+                  <span className="aide">Une autre couleur, taille ou longueur de ce produit, sur la même fiche. Elle arrive sans stock : faites ensuite la réception.</span>
+                </summary>
+                <form action={action} method="post" className="formulaire">
+                  <input type="hidden" name="action" value="ajouter-premiere" />
+                  <div className="champ">
+                    <label htmlFor="premier-axe">Ce qui les distingue</label>
+                    <input id="premier-axe" name="axe" required maxLength={40} list="axes-courants" placeholder="Couleur, Taille, Longueur…" aria-describedby="premier-axe-aide" />
+                    <datalist id="axes-courants">
+                      {["Couleur", "Taille", "Pointure", "Format", "Longueur", "Capacité", "Contenance", "Puissance", "Modèle"].map((a) => <option key={a} value={a} />)}
+                    </datalist>
+                    <span id="premier-axe-aide" className="aide">Le client choisira par ce mot sur la fiche.</span>
+                  </div>
+                  <div className="deux-colonnes">
+                    <div className="champ">
+                      <label htmlFor="premiere-existante">Celle-ci{f.variantes[0]?.sku ? <span className="facultatif"> ({f.variantes[0].sku})</span> : null}</label>
+                      <input id="premiere-existante" name="valeur_existante" required maxLength={60} placeholder="Jaune" />
+                    </div>
+                    <div className="champ">
+                      <label htmlFor="premiere-nouvelle">La nouvelle</label>
+                      <input id="premiere-nouvelle" name="valeur_nouvelle" required maxLength={60} placeholder="Noire" />
+                    </div>
+                    <div className="champ">
+                      <label htmlFor="premiere-sku">Référence <span className="facultatif">(proposée si vide)</span></label>
+                      <input id="premiere-sku" name="sku" maxLength={60} placeholder={`Ex. ${referenceProposee(f.nom, ["NOIR"])}`} />
+                    </div>
+                    <div className="champ">
+                      <label htmlFor="premiere-prix">Prix <span className="facultatif">TND</span></label>
+                      <input id="premiere-prix" name="prix" inputMode="decimal" required defaultValue={prixMin !== null ? formateMontant(prixMin) : ""} />
+                    </div>
+                    <ChampCodeBarres id="premiere-code" envoyer={false} />
+                  </div>
+                  <div className="carte-pied">
+                    <span className="aide">Celle-ci garde son stock, son prix, ses ventes et son code-barres.</span>
+                    <button type="submit" className="btn btn-primaire">Ajouter la déclinaison</button>
+                  </div>
+                </form>
+              </details>
             ) : null}
 
             </>) },

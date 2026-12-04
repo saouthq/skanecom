@@ -99,6 +99,12 @@ begin
 end;
 $$;
 
+-- Le vrai stock d'une déclinaison : le visiteur, le client et l'équipe ne lisent plus la colonne
+-- (migration …_stock_public) ; l'équipe le voit par ses fonctions, les tests par celle-ci.
+create function tests.stock(p_variante uuid) returns integer
+language sql stable security definer set search_path = '' as $$
+  select stock from public.variantes where id = p_variante
+$$;
 grant execute on all functions in schema tests to anon, authenticated, service_role;
 
 

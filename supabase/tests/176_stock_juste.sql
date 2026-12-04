@@ -8,7 +8,7 @@ begin;
 select plan(17);
 
 -- La valise A (VAL-55-NOIR) : son stock à vendre (s0), et deux commandes reçues d'une pièce chacune.
-create temp table depart on commit drop as select stock as s0 from public.variantes where id = tests.id('variante_a');
+create temp table depart on commit drop as select tests.stock(tests.id('variante_a')) as s0;
 grant select on depart to authenticated;
 select is((select reserve from private.stock_reserve(tests.id('A')) where variante_id = tests.id('variante_a')), 2,
   'deux pièces promises à des commandes pas encore parties : réservées');
@@ -20,17 +20,17 @@ select is((select (l ->> 'reserve')::int from jsonb_array_elements(public.gestio
 -- On compte l'étagère : le stock à vendre + 2 promises. Avant, taper ce nombre ajoutait 2 pièces fantômes.
 select is(public.gestion_inventaire(tests.id('A'), jsonb_build_object(tests.id('variante_a')::text, (select s0 + 2 from depart))),
   '{"ecarts": 0, "pieces": 0, "confirmes": 1, "manquent": []}'::jsonb, 'compter l''étagère (à vendre + 2 promises) confirme le stock');
-select is((select stock from public.variantes where id = tests.id('variante_a')), (select s0 from depart), 'aucune pièce fantôme : le stock à vendre ne bouge pas');
+select is(tests.stock(tests.id('variante_a')), (select s0 from depart), 'aucune pièce fantôme : le stock à vendre ne bouge pas');
 
 -- Une pièce de moins sur l'étagère : le stock à vendre baisse d'une.
 select is(public.gestion_inventaire(tests.id('A'), jsonb_build_object(tests.id('variante_a')::text, (select s0 + 1 from depart))) - 'manquent',
   '{"ecarts": 1, "pieces": -1, "confirmes": 0}'::jsonb, 'une pièce de moins sur l''étagère : corrigée');
-select is((select stock from public.variantes where id = tests.id('variante_a')), (select s0 - 1 from depart), 'le stock à vendre baisse d''une pièce');
+select is(tests.stock(tests.id('variante_a')), (select s0 - 1 from depart), 'le stock à vendre baisse d''une pièce');
 
 -- Moins sur l'étagère que de pièces promises : plus rien à vendre, et la base le dit.
 select is(public.gestion_inventaire(tests.id('A'), jsonb_build_object(tests.id('variante_a')::text, 1)) -> 'manquent' -> 0 ->> 'manque', '1',
   'une seule pièce pour deux promises : il en manque une, signalée');
-select is((select stock from public.variantes where id = tests.id('variante_a')), 0, 'le stock à vendre tombe à zéro, jamais en dessous');
+select is(tests.stock(tests.id('variante_a')), 0, 'le stock à vendre tombe à zéro, jamais en dessous');
 
 -- « Mouvement de stock → Inventaire » sur la fiche compte l'étagère aussi.
 select is(public.gestion_mouvement_stock(tests.id('A'), tests.id('variante_a'), 'inventaire', 8), 6,

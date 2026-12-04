@@ -28,7 +28,7 @@ if [ -z "${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}" ] && [ -f "$(dirname "$0")/../.outi
   set -a; . "$(dirname "$0")/../.outils/api-locale.env"; set +a
 fi
 API=${NEXT_PUBLIC_SUPABASE_URL:-http://127.0.0.1:54321}
-VARIANTE_SELMA=$(curl -s "$API/rest/v1/variantes?select=id&boutique_id=eq.00000000-0000-4000-8000-000000000003&stock=gt.0&limit=1" \
+VARIANTE_SELMA=$(curl -s "$API/rest/v1/variantes?select=id&boutique_id=eq.00000000-0000-4000-8000-000000000003&stock_public=gt.0&limit=1" \
   -H "apikey: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}" | grep -o '[0-9a-f]\{8\}-[0-9a-f-]\{27\}' | head -1)
 PANIER_SELMA="{\"lignes\":[{\"variante_id\":\"$VARIANTE_SELMA\",\"quantite\":1}],\"gouvernorat\":\"tunis\"}"
 verifie() {

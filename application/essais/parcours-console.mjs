@@ -925,7 +925,9 @@ await etape("la vitrine montre le catalogue importé", async () => {
   await clic(vitrine, vitrine.getByRole("button", { name: /^Kit 2 batteries/ }));
   const fiche = await vitrine.locator("main").innerText();
   verifie(fiche.includes("529,000") && fiche.includes("599,000") === false, "la fiche : le kit à 529,000 TND (prix barré masqué : réglage de la boutique)");
-  verifie(/3 pièces/.test(fiche), "la fiche montre le stock importé du kit (3 pièces)");
+  // Le stock importé (3 pièces) : « Plus que 3 » s'il est au seuil d'alerte, « En stock » sinon — jamais le
+  // chiffre au-dessus du seuil (revue de Luna, doc. 6).
+  verifie(/Plus que 3|En stock/.test(fiche) && !/\d+ pièces/.test(fiche), "la fiche dit le stock importé du kit, sans chiffre au-dessus du seuil");
   await capture(vitrine, "vitrine-fiche-importee");
   await vitrine.close();
 });

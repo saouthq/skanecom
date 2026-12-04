@@ -50,7 +50,7 @@ update public.commandes set statut = 'livree' where id = tests.id('commande_a');
 select tests.connecte('proprio_a');
 select is(public.gestion_suppression_produit(tests.id('A'), tests.id('produit_a')) - 'commandes' - 'devis' - 'lots',
   jsonb_build_object('supprimable', true, 'declinaisons', 2, 'photos', 1, 'avis', 0, 'vendues', 1,
-                     'stock', (select sum(v.stock) from public.variantes v where v.produit_id = tests.id('produit_a'))),
+                     'stock', (select sum(tests.stock(v.id)) from public.variantes v where v.produit_id = tests.id('produit_a'))),
   'commandes closes : supprimable ; ce qui partira et ce qui a été vendu sont comptés');
 create temp table fait on commit drop as
   select public.gestion_supprimer_produit(tests.id('A'), tests.id('produit_a')) as r;

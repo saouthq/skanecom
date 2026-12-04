@@ -7,10 +7,10 @@ begin;
 
 select plan(20);
 
-create temp table depart on commit drop as select stock as s0 from public.variantes where id = tests.id('variante_a');
+create temp table depart on commit drop as select tests.stock(tests.id('variante_a')) as s0;
 grant select on depart to authenticated;
 create function pg_temp.numero(p_nom text) returns text language sql as $$ select numero from public.commandes where id = tests.id(p_nom) $$;
-create function pg_temp.stock() returns integer language sql as $$ select stock from public.variantes where id = tests.id('variante_a') $$;
+create function pg_temp.stock() returns integer language sql as $$ select tests.stock(tests.id('variante_a')) $$;
 
 -- ---------------------------------------------------------------------
 -- Les motifs
