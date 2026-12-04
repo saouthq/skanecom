@@ -48,7 +48,7 @@ function pourcentLu(brut: string | undefined): number | null {
 
 export default async function PrixEnSerie({ params, searchParams }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ marque?: string; rayon?: string; q?: string; pourcent?: string; arrondi?: string; ok?: string; erreur?: string }>;
+  searchParams: Promise<{ marque?: string; rayon?: string; q?: string; produits?: string; pourcent?: string; arrondi?: string; ok?: string; erreur?: string }>;
 }) {
   const [{ slug }, v] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -72,9 +72,11 @@ export default async function PrixEnSerie({ params, searchParams }: {
     return parent ? `${parent.nom_fr} › ${c.nom_fr}` : (c.nom_fr ?? "");
   };
 
-  const marque = (v.marque ?? "").trim().slice(0, 80);
-  const rayon = categories.find((c) => c.slug === v.rayon) ?? null;
-  const q = (v.q ?? "").trim().slice(0, 60);
+  // Des produits cochés dans le catalogue (geste groupé « Changer les prix ») : ceux-là seulement.
+  const choisis = (v.produits ?? "").split(",").filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 200);
+  const marque = choisis.length ? "" : (v.marque ?? "").trim().slice(0, 80);
+  const rayon = choisis.length ? null : categories.find((c) => c.slug === v.rayon) ?? null;
+  const q = choisis.length ? "" : (v.q ?? "").trim().slice(0, 60);
   const arrondi = ARRONDIS.find((a) => a.cle === v.arrondi)?.cle ?? "aucun";
   const pourcent = pourcentLu(v.pourcent);
   const demande = v.pourcent !== undefined && v.pourcent !== "";
@@ -84,12 +86,12 @@ export default async function PrixEnSerie({ params, searchParams }: {
   if (pourcent !== null) {
     const { data, error } = await sb.rpc("gestion_prix_en_serie", {
       p_boutique_id: boutique.boutique_id, p_marque: marque || null, p_categorie_id: rayon?.id ?? null,
-      p_recherche: q || null, p_produits: null, p_pourcent: pourcent, p_arrondi: arrondi, p_appliquer: false, p_avec_pro: true,
+      p_recherche: q || null, p_produits: choisis.length ? choisis : null, p_pourcent: pourcent, p_arrondi: arrondi, p_appliquer: false, p_avec_pro: true,
     });
     if (error) erreur = error.message;
     else apercu = data as Apercu;
   }
-  const cible = [marque ? `la marque ${marque}` : null, rayon ? `le rayon ${nomDe(rayon)}` : null, q ? `« ${q} »` : null].filter(Boolean).join(", ") || "tout le catalogue";
+  const cible = choisis.length ? `les ${choisis.length} produit${choisis.length > 1 ? "s" : ""} choisi${choisis.length > 1 ? "s" : ""}` : [marque ? `la marque ${marque}` : null, rayon ? `le rayon ${nomDe(rayon)}` : null, q ? `« ${q} »` : null].filter(Boolean).join(", ") || "tout le catalogue";
   const signe = (n: number) => `${n > 0 ? "+" : ""}${String(n).replace(".", ",")} %`;
 
   return (
@@ -126,6 +128,13 @@ export default async function PrixEnSerie({ params, searchParams }: {
         ) : null}
 
         <form method="get" className="carte formulaire ps-choix" aria-label="Quels prix, et de combien">
+          {choisis.length ? (
+            <div className="ps-choisis">
+              <input type="hidden" name="produits" value={choisis.join(",")} />
+              <span><Icone nom="coche" taille={16} /><span><b>{choisis.length} produit{choisis.length > 1 ? "s" : ""}</b> choisi{choisis.length > 1 ? "s" : ""} dans le catalogue</span></span>
+              <Link href={`/gestion/${slug}/produits/prix`} className="btn-lien">Choisir plutôt par marque ou rayon</Link>
+            </div>
+          ) : (<>
           <div className="deux-colonnes">
             <div className="champ">
               <label htmlFor="ps-marque">Marque</label>
@@ -146,6 +155,7 @@ export default async function PrixEnSerie({ params, searchParams }: {
             <label htmlFor="ps-q">Nom ou référence contient <span className="facultatif">(facultatif)</span></label>
             <input id="ps-q" name="q" type="search" defaultValue={q} maxLength={60} placeholder="18V, XR, DCD…" autoComplete="off" />
           </div>
+          </>)}
           <div className="deux-colonnes">
             <div className="champ">
               <label htmlFor="ps-pourcent">Variation</label>
@@ -206,6 +216,7 @@ export default async function PrixEnSerie({ params, searchParams }: {
                   <input type="hidden" name="marque" value={marque} />
                   <input type="hidden" name="rayon" value={rayon?.slug ?? ""} />
                   <input type="hidden" name="q" value={q} />
+                  <input type="hidden" name="produits" value={choisis.join(",")} />
                   <input type="hidden" name="pourcent" value={String(pourcent)} />
                   <input type="hidden" name="arrondi" value={arrondi} />
                   {apercu.avec_prix_pro ? (

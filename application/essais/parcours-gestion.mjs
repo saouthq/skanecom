@@ -561,6 +561,29 @@ if (section("2")) {
     verifie(await page.locator(".cat-ligne").count() === 1, "la recherche trouve la valise cabine");
   });
 
+  await etape("des gestes groupés au catalogue : cocher, retirer de la vitrine, annuler", async () => {
+    await page.goto(`${C}/gestion/maymar/produits`, { waitUntil: "networkidle" });
+    const cases = page.locator('input[form="lot-catalogue"][name="p"]');
+    verifie(await page.locator(".cl-barre").isHidden(), "rien de coché : pas de barre de gestes");
+    await clic(page, cases.nth(0));
+    await page.keyboard.down("Shift"); await clic(page, cases.nth(1)); await page.keyboard.up("Shift");
+    verifie((await page.locator(".cl-barre").innerText()).includes("2 produits cochés"), "deux cochés : la barre le dit");
+    await capture(page, "gestion-catalogue-lot");
+    await envoie(page.locator(".cl-barre").getByRole("button", { name: "Brouillon" }));
+    await page.waitForURL(/ok=/);
+    verifie((await page.locator(".cl-message").innerText()).includes("2 produits retirés de la vitrine"), "les deux sont retirés de la vitrine");
+    verifie((await page.locator(".onglets").innerText()).includes("Brouillons\n2") || (await page.locator(".onglets a", { hasText: "Brouillons" }).innerText()).includes("2"), "l'onglet « Brouillons » en compte deux");
+    await envoie(page.locator(".cl-message").getByRole("button", { name: "Annuler" }));
+    await page.waitForURL(/ok=Annul/);
+    verifie((await page.locator(".message-succes").innerText()).includes("Annulé : 2 produits revenus comme avant"), "le geste s'annule : ils reviennent en vitrine");
+    // Les prix des produits cochés : « Prix en série » sur eux seuls.
+    await clic(page, page.locator('input[form="lot-catalogue"][name="p"]').first());
+    await clic(page, page.locator(".cl-barre").getByRole("button", { name: /^Plus/ }));
+    await envoie(page.getByRole("menuitem", { name: /Changer les prix/ }));
+    await page.waitForURL(/\/produits\/prix\?produits=/);
+    verifie((await page.locator(".ps-choisis").innerText()).includes("1 produit choisi dans le catalogue"), "« Prix en série » ne prend que le produit coché");
+  });
+
   let stockAvant = 0;
   await etape("recevoir un arrivage", async () => {
     await fiche("Valise rigide ABS 4 roues");
@@ -3108,6 +3131,10 @@ if (section("5")) {
     await page.goto(`${C}/gestion/quincaillerie-demo/produits`, { waitUntil: "networkidle" });
     verifie(await page.getByRole("link", { name: "Nouveau produit" }).count() === 0, "pas de bouton « Nouveau produit »");
     verifie(await page.getByRole("link", { name: "Réception" }).count() === 1, "mais la réception d'un arrivage, oui : c'est lui qui déballe");
+    verifie(await page.locator(".cat-coche").count() === 0, "ni case à cocher pour les gestes groupés");
+    const lot = await posteBrut(ctx, `/gestion/quincaillerie-demo/produits/lot`, { geste: "brouillon", tous: "1" });
+    verifie(lot.status === 303 && decodeURIComponent(lot.location.replace(/\+/g, " ")).includes("Seuls la propriétaire et les administrateurs"),
+      `un geste groupé posté à la main : refusé (${lot.status})`);
     await clic(page, page.locator(".cat-ligne-lien").first());
     await page.waitForURL(/\/produits\/[0-9a-f-]{36}/);
     await page.waitForLoadState("networkidle");

@@ -14,10 +14,12 @@ import { EnvoiAuChangement } from "@/components/console/EnvoiAuChangement";
 import { RayonVisible } from "@/components/console/RayonVisible";
 import { ScanVersFiche } from "@/components/console/ScanVersFiche";
 import { RaccourciRecherche } from "@/components/console/Raccourcis";
+import { BarreCatalogue } from "@/components/console/BarreCatalogue";
 
 export const metadata: Metadata = { title: "Catalogue" };
 
 const PAR_PAGE = 60;
+const FORMULAIRE_LOT = "lot-catalogue";
 
 /* ============================================================================
    LE CATALOGUE — tous les produits de la boutique, en vitrine ou en
@@ -31,7 +33,7 @@ export default async function Catalogue({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ filtre?: string; q?: string; page?: string; ok?: string; rayon?: string; marque?: string; tri?: string; code?: string }>;
+  searchParams: Promise<{ filtre?: string; q?: string; page?: string; ok?: string; erreur?: string; info?: string; lot?: string; rayon?: string; marque?: string; tri?: string; code?: string }>;
 }) {
   const [{ slug }, recherche] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -98,6 +100,35 @@ export default async function Catalogue({
   const siteVitrine = Boolean((dem as { site_vitrine?: boolean } | null)?.site_vitrine);
   const peutRecevoir = PEUT_STOCKER.includes(boutique.role) && !siteVitrine;
 
+  const maintenant = new Date();
+  // Les gestes groupés (…_catalogue_lot) : les rayons et marques à proposer, le dernier geste encore annulable.
+  const [{ data: cats }, { data: mq }, { data: lots }] = peutCreer
+    ? await Promise.all([
+        sb.from("categories").select("id, nom_fr, parent_id").eq("boutique_id", boutique.boutique_id).order("position"),
+        sb.from("produits").select("marque").eq("boutique_id", boutique.boutique_id).not("marque", "is", null).limit(3000),
+        sb.from("catalogue_lots").select("id, libelle, created_at").eq("boutique_id", boutique.boutique_id).is("annule_le", null)
+          .gt("created_at", new Date(maintenant.getTime() - 24 * 3600 * 1000).toISOString()).order("created_at", { ascending: false }).limit(1),
+      ])
+    : [{ data: null }, { data: null }, { data: null }];
+  const categories = (cats ?? []) as { id: string; nom_fr: string | null; parent_id: string | null }[];
+  const rayonsChoix = categories.map((c) => {
+    const parent = c.parent_id ? categories.find((x) => x.id === c.parent_id) : null;
+    return { id: c.id, nom: parent ? `${parent.nom_fr} › ${c.nom_fr}` : (c.nom_fr ?? "") };
+  });
+  const marquesChoix = [...new Set(((mq ?? []) as { marque: string | null }[]).map((m) => (m.marque ?? "").trim()).filter(Boolean))]
+    .sort((x, y) => x.localeCompare(y, "fr"));
+  const dernierLot = ((lots ?? []) as { id: string; libelle: string; created_at: string }[])[0] ?? null;
+  // Un geste d'annulation garde la liste telle qu'elle est.
+  const vue = { filtre: filtre.cle, q, rayon: rayon ?? "", marque: marque ?? "", tri: tri === "rayon" ? "" : tri, page: page > 1 ? String(page) : "" };
+  const annulerLot = (id: string, texte: string) => (
+    <form method="post" action={`${base}/lot`} className="cl-annuler">
+      {Object.entries(vue).filter(([, x]) => x).map(([k, x]) => <input key={k} type="hidden" name={k} value={x} />)}
+      <input type="hidden" name="geste" value="annuler" />
+      <input type="hidden" name="lot" value={id} />
+      <button type="submit" className="btn-lien"><Icone nom="defaire" taille={14} /> {texte}</button>
+    </form>
+  );
+
   return (
     <>
       <EnTetePage
@@ -139,7 +170,14 @@ export default async function Catalogue({
         }
       />
 
-      {recherche.ok ? <p className="message message-succes mb-4" role="status">{recherche.ok}</p> : null}
+      {recherche.ok ? (
+        <div className="message message-succes mb-4 cl-message" role="status">
+          <span>{recherche.ok}</span>
+          {recherche.lot && dernierLot?.id === recherche.lot ? annulerLot(recherche.lot, "Annuler") : null}
+        </div>
+      ) : null}
+      {recherche.erreur ? <p className="message message-erreur mb-4" role="alert">{recherche.erreur}</p> : null}
+      {recherche.info ? <p className="message mb-4" role="status">{recherche.info}</p> : null}
       {codeInconnu ? (
         <p className="message mb-4" role="status">
           <b>Le code-barres « {codeInconnu} » n&apos;est encore sur aucune fiche.</b>{" "}
@@ -227,6 +265,20 @@ export default async function Catalogue({
         </p>
       ) : null}
 
+      {/* Le dernier geste groupé, annulable 24 heures (sauf s'il vient d'être fait : le message le propose). */}
+      {dernierLot && dernierLot.id !== recherche.lot ? (
+        <div className="aide cl-dernier">
+          <span>Dernier geste groupé : {dernierLot.libelle.charAt(0).toLowerCase() + dernierLot.libelle.slice(1)}.</span>
+          {annulerLot(dernierLot.id, "Annuler")}
+        </div>
+      ) : null}
+
+      {peutCreer && liste.produits.length ? (
+        <form id={FORMULAIRE_LOT} method="post" action={`${base}/lot`} hidden>
+          {Object.entries(vue).filter(([, x]) => x).map(([k, x]) => <input key={k} type="hidden" name={k} value={x} />)}
+        </form>
+      ) : null}
+
       {liste.produits.length === 0 ? (
         <div className="vide cat-vide">
           <span className="vide-icone"><Icone nom={q ? "recherche" : "colis"} taille={20} /></span>
@@ -248,6 +300,11 @@ export default async function Catalogue({
               </li>
             ) : null}
             <li className="cat-ligne">
+              {peutCreer ? (
+                <label className="cat-coche">
+                  <input type="checkbox" form={FORMULAIRE_LOT} name="p" value={p.id} aria-label={`Cocher « ${p.nom} »`} />
+                </label>
+              ) : null}
               <Link href={`${base}/${p.id}`} className="cat-ligne-lien">
                 <span className="cat-vignette">
                   {p.image ? <Image src={urlFichier(p.image)} alt="" fill sizes="48px" /> : <Icone nom="colis" taille={18} />}
@@ -302,6 +359,10 @@ export default async function Catalogue({
           ))}
         </ul>
       )}
+
+      {peutCreer && liste.produits.length ? (
+        <BarreCatalogue formulaire={FORMULAIRE_LOT} total={liste.total} rayons={rayonsChoix} marques={marquesChoix} />
+      ) : null}
 
       <Pagination page={page} pages={pages} total={liste.total} parPage={PAR_PAGE} lien={(n) => lien(filtre.cle, n)} unite={["produit", "produits"]} />
 

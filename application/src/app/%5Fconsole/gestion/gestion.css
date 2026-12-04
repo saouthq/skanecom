@@ -3761,3 +3761,75 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .bo-retour-annuler .aide { margin: 0; flex: 1 1 14rem; }
 p.bo-retour-annuler { font-size: .8125rem; }
 @media (max-width: 40rem) { .bo-retour-annuler .btn { inline-size: 100%; justify-content: center; } }
+
+/* ---- Les gestes groupés du catalogue (BarreCatalogue, migration …_catalogue_lot) ----
+   Une case par ligne, à gauche de la vignette ; cochée, la ligne se teinte. Une case cochée :
+   la barre colle en bas (au-dessus de la navigation au téléphone) — le compte, puis les gestes. */
+.cat-ligne:has(.cat-coche) { display: flex; align-items: stretch; }
+.cat-ligne:has(.cat-coche) .cat-ligne-lien { flex: 1 1 auto; min-inline-size: 0; padding-inline-start: .625rem; }
+.cat-coche { display: grid; place-items: center; flex: none; padding-inline-start: 1rem; cursor: pointer; }
+.console .cat-coche input { inline-size: 18px; block-size: 18px; cursor: pointer; accent-color: var(--ui-texte); }
+@media (pointer: coarse) { .console .cat-coche input { inline-size: 22px; block-size: 22px; } }
+@media (min-width: 900px) { .cat-coche { padding-inline-start: 1.25rem; } .cat-ligne:has(.cat-coche) .cat-ligne-lien { padding-inline-start: .875rem; } }
+.cat-ligne:has(.cat-coche input:checked) { background: color-mix(in srgb, var(--ui-accent-doux) 70%, var(--ui-panneau)); }
+.cat-ligne:has(.cat-coche input:checked) .cat-ligne-lien:hover { background: transparent; }
+
+.cl-barre {
+  position: sticky; inset-block-end: 1rem; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem;
+  margin-block-start: .875rem; padding: .5rem .5rem .5rem 1rem; border: 1px solid var(--ui-bord); border-radius: var(--ui-r-l);
+  background: color-mix(in srgb, var(--ui-panneau) 94%, transparent); box-shadow: var(--ui-ombre-l, 0 12px 32px -12px rgb(0 0 0 / .18));
+  backdrop-filter: saturate(1.6) blur(12px);
+}
+.cl-barre[hidden] { display: none; }
+.cl-compte { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .875rem; flex: 1 1 auto; min-inline-size: 0; font-size: .875rem; }
+.cl-tout b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.cl-compte .btn-lien { font-size: .8125rem; }
+.console .cl-compte .cl-vider { color: var(--ui-texte-3); }
+.cl-gestes { display: flex; gap: .5rem; flex: none; }
+.cl-plus-btn .icone { transition: rotate .15s; }
+@media screen and (max-width: 1023px) { .cl-barre { inset-block-end: calc(4.5rem + env(safe-area-inset-bottom)); } }
+@media (max-width: 639px) {
+  .cl-barre { padding: .625rem; gap: .5rem; }
+  .cl-gestes { flex: 1 1 100%; }
+  .cl-gestes .btn { flex: 1 1 0; justify-content: center; padding-inline: .5rem; }
+}
+
+/* « Plus » : un menu au-dessus de la barre ; au téléphone, une feuille qui monte du bas. */
+.console .cl-menu {
+  position: fixed; inset: auto 2rem 5.5rem auto; margin: 0; inline-size: 17.5rem; padding: .375rem;
+  border: 1px solid var(--ui-bord); border-radius: var(--ui-r-l); background: var(--ui-panneau); color: var(--ui-texte);
+  box-shadow: 0 24px 64px rgb(0 0 0 / .18);
+}
+.console .cl-menu:popover-open { display: grid; gap: .125rem; }
+.console .cl-menu:not(:popover-open) { display: none !important; }
+.console .cl-menu::backdrop { background: transparent; }
+.cl-menu-titre { margin: 0; padding: .375rem .75rem .25rem; font-size: .75rem; font-weight: 600; color: var(--ui-texte-3); text-transform: uppercase; letter-spacing: .04em; }
+.console .cl-menu button {
+  display: flex; align-items: center; gap: .625rem; inline-size: 100%; min-block-size: 40px; padding: .5rem .75rem;
+  border: 0; border-radius: var(--ui-r); background: none; color: inherit; font: inherit; font-size: .875rem; text-align: start; cursor: pointer;
+}
+.console .cl-menu button .icone { color: var(--ui-texte-3); flex: none; }
+.console .cl-menu button:hover, .console .cl-menu button:focus-visible { background: var(--ui-survol); outline: none; }
+.console .cl-menu .cl-menu-danger, .console .cl-menu .cl-menu-danger .icone { color: var(--ui-rouge); }
+.cl-menu hr { margin: .25rem .5rem; border: 0; border-block-start: 1px solid var(--ui-bord-leger); }
+@media (max-width: 639px) {
+  .console .cl-menu {
+    inset: auto 0 0 0; inline-size: 100%; max-inline-size: none; padding: .5rem .5rem calc(.75rem + env(safe-area-inset-bottom));
+    border-radius: 18px 18px 0 0; border-block-end: 0;
+  }
+  .console .cl-menu::backdrop { background: rgb(15 23 42 / .28); }
+  .console .cl-menu button { min-block-size: 48px; font-size: .9375rem; }
+}
+.console .confirmation .champ { display: grid; gap: .25rem; }
+
+/* Le message d'un geste groupé, et son « Annuler » ; le dernier geste encore annulable. */
+.cl-message { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .375rem 1rem; }
+.cl-annuler { display: inline-flex; }
+.cl-annuler .btn-lien { display: inline-flex; align-items: center; gap: .3rem; font-size: .8125rem; white-space: nowrap; }
+.cl-dernier { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; margin: 0 0 .75rem; font-size: .8125rem; }
+
+/* « Prix en série » sur les produits cochés au catalogue. */
+.ps-choisis { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem;
+  padding: .75rem 1rem; border-radius: var(--ui-r); background: var(--ui-doux); font-size: .875rem; }
+.ps-choisis > span { display: inline-flex; align-items: center; gap: .5rem; }
+.console .confirmation .cl-avertir { color: var(--ui-texte); font-weight: 500; }
