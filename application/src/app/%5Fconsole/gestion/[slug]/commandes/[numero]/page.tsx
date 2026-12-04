@@ -126,7 +126,20 @@ type Fiche = {
   autres: { numero: string; statut: string; cree_le: string; total_millimes: number }[];
 };
 
+/** Défaire un geste : le nom des étapes, et ce que le retour en arrière remet en place. */
+const ETAPE_DEFAITE: Record<string, string> = {
+  recue: "À confirmer", a_arbitrer: "À confirmer", confirmee: "Confirmée", expediee: "Expédiée", livree: "Livrée", refusee: "Refusée",
+};
+const CONSEQUENCE_DEFAIRE: Record<string, string> = {
+  confirmee: "Elle revient dans « À confirmer » ; une facture SkanFact pas encore partie est annulée.",
+  expediee: "Elle revient dans « À préparer ».",
+  livree: "Elle revient « expédiée » : l'argent redevient à encaisser chez le livreur, et le bon de fidélité qu'elle a fait gagner, s'il y en a un, est retiré.",
+  refusee: "Elle revient « expédiée » : les pièces revenues en stock ressortent, et le refus ne compte plus au client.",
+};
+const HEURE = new Intl.DateTimeFormat("fr-FR", { weekday: "long", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
+
 const FAIT: Record<string, string> = {
+  defaire: "Geste défait : la commande est revenue à l'étape d'avant.",
   saisie: "Commande enregistrée.",
   comptoir: "Vente enregistrée : remise et payée au comptoir.",
   "appel-confirmee": "Commande confirmée : elle passe à la préparation.",
@@ -387,6 +400,9 @@ export default async function FicheCommande({
     ? await sb.rpc("gestion_numeros_verifies", { p_boutique_id: boutique.boutique_id, p_commandes: [f.numero] })
     : { data: [] };
   const numeroVerifie = ((verifiees as string[] | null) ?? []).includes(f.numero);
+  // Le dernier geste, s'il se défait encore (24 heures, rien d'engagé après ; migration …_defaire_geste).
+  const { data: lueDefaire } = await sb.rpc("gestion_geste_defaisable", { p_boutique_id: boutique.boutique_id, p_numero: f.numero });
+  const defaire = (lueDefaire ?? null) as { possible: boolean; raison?: string | null; de?: string; vers?: string; jusqu_a?: string } | null;
   // La rétractation demandée par le client depuis son compte (migration …_retractation_suivie).
   const { data: lueRetractation } = await sb.from("commandes")
     .select("retractation_demandee_le, retractation_message, retractation_traitee_le")
@@ -656,6 +672,32 @@ export default async function FicheCommande({
           </p>
         ) : null}
         {messages.erreur && messages.geste !== "retour" ? <p className="message message-erreur bo-message" role="alert">{messages.erreur}</p> : null}
+        {/* Un geste fait par erreur (« Livrée » sur la mauvaise commande) : il se défait, juste sous le message du geste. */}
+        {defaire?.de && (defaire.possible || (defaire.raison && !defaire.raison.startsWith("Plus de 24 heures"))) ? (
+          <section className="carte bo-defaire" aria-labelledby="t-defaire" data-possible={defaire.possible ? "" : undefined}>
+            <span className="bo-defaire-icone" aria-hidden="true"><Icone nom="defaire" /></span>
+            <div className="bo-defaire-texte">
+              <h2 id="t-defaire">{defaire.possible ? `« ${ETAPE_DEFAITE[defaire.de] ?? defaire.de} » par erreur ?` : `« ${ETAPE_DEFAITE[defaire.de] ?? defaire.de} » ne se défait plus`}</h2>
+              <p className="aide">
+                {defaire.possible
+                  ? <>Vous pouvez revenir à « {ETAPE_DEFAITE[defaire.vers ?? ""] ?? defaire.vers} » jusqu&apos;à {defaire.jusqu_a ? HEURE.format(new Date(defaire.jusqu_a)) : "demain"}.</>
+                  : defaire.raison}
+              </p>
+            </div>
+            {defaire.possible ? (
+              <Confirmation
+                id="defaire-geste"
+                declencheur={<><Icone nom="defaire" taille={14} /> Défaire</>}
+                classeDeclencheur="btn btn-second btn-petit"
+                titre={`Défaire « ${ETAPE_DEFAITE[defaire.de] ?? defaire.de} » ?`}
+                texte={<>{CONSEQUENCE_DEFAIRE[defaire.de] ?? ""} Le client n&apos;est pas prévenu de nouveau. L&apos;historique garde le geste et son annulation.</>}
+                action={action}
+                champs={{ action: "defaire", statut: defaire.de }}
+                bouton={`Oui, revenir à « ${ETAPE_DEFAITE[defaire.vers ?? ""] ?? defaire.vers} »`}
+              />
+            ) : null}
+          </section>
+        ) : null}
         {attendArrivage ? (
           <p className="message ar-attente bo-message">
             <span>

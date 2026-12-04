@@ -474,6 +474,25 @@ if (section("2")) {
     verifie((await statut(page)) === "Livrée", "livrée : le paiement est encaissé");
   });
 
+  await etape("« Livrée » par erreur : défaire le dernier geste", async () => {
+    const bandeau = page.locator(".bo-defaire");
+    verifie(await bandeau.isVisible() && (await bandeau.innerText()).includes("« Livrée » par erreur ?")
+      && (await bandeau.innerText()).includes("revenir à « Expédiée »"), "la fiche propose de défaire « Livrée », jusqu'à une heure dite");
+    await capture(page, "gestion-defaire");
+    await clic(page, bandeau.getByRole("button", { name: "Défaire" }));
+    const demande = page.locator("#defaire-geste");
+    verifie((await demande.innerText()).includes("l'argent redevient à encaisser"), "la demande dit ce que le retour en arrière remet en place");
+    await envoie(demande.getByRole("button", { name: "Oui, revenir à « Expédiée »" }));
+    await page.waitForURL(/fait=defaire/);
+    verifie((await statut(page)) === "Expédiée", "la commande est revenue « Expédiée »");
+    verifie((await page.locator(".bo-action").innerText()).includes("suivi TN77001"), "le numéro de suivi est toujours là");
+    verifie((await page.locator("body").innerText()).includes("Geste défait : « Livrée » par erreur"), "l'historique garde le geste et son annulation");
+    verifie(await page.locator(".bo-defaire").count() === 0, "pas de cascade : le geste défait était le dernier, rien d'autre ne se défait");
+    await envoie(page.getByRole("button", { name: /Livrée, le livreur a encaissé/ }));
+    await page.waitForURL(/fait=livrer/);
+    verifie((await statut(page)) === "Livrée", "livrée de nouveau, comme il fallait");
+  });
+
   await etape("refusée à la livraison, avec son origine", async () => {
     await ouvre(page, 6);
     await clic(page, page.locator("summary", { hasText: "Refusée à la livraison" }));
