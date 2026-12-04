@@ -18,11 +18,11 @@ import { couleurDeColoris } from "@/lib/coloris";
 type Axe = { nom: string; valeurs: string[]; saisie: string };
 
 const MAX_AXES = 3;
-const sansAccent = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+export const sansAccent = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 const suite = (de: number, a: number, pas = 1) => Array.from({ length: Math.floor((a - de) / pas) + 1 }, (_, i) => String(de + i * pas));
 
 /** Les séries prêtes d'un axe, d'après son nom : une touche pose toute la série. */
-function series(nom: string): { libelle: string; valeurs: string[] }[] {
+export function series(nom: string): { libelle: string; valeurs: string[] }[] {
   const n = sansAccent(nom);
   if (/pointure/.test(n)) return [
     { libelle: "35 → 41", valeurs: suite(35, 41) },
@@ -38,8 +38,8 @@ function series(nom: string): { libelle: string; valeurs: string[] }[] {
   return [];
 }
 
-const COULEURS = ["Noir", "Blanc", "Gris", "Beige", "Camel", "Marron", "Bleu marine", "Bleu", "Rouge", "Bordeaux", "Vert olive", "Rose"];
-const estCouleur = (nom: string) => /couleur|coloris|teinte/.test(sansAccent(nom));
+export const COULEURS = ["Noir", "Blanc", "Gris", "Beige", "Camel", "Marron", "Bleu marine", "Bleu", "Rouge", "Bordeaux", "Vert olive", "Rose"];
+export const estCouleur = (nom: string) => /couleur|coloris|teinte/.test(sansAccent(nom));
 
 export function ChoixDeclinaisons({ exemples, defauts = [] }: {
   /** Les axes que le métier de la boutique emploie d'ordinaire, et des valeurs d'exemple pour chacun. */

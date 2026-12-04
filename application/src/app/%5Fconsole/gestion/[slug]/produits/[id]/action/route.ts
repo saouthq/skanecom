@@ -240,61 +240,80 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       return retour(`${t.quantite} pièce${t.quantite > 1 ? "s" : ""} transférée${t.quantite > 1 ? "s" : ""} : il en reste ${t.reste} à « ${t.de} », ${t.la_bas} à « ${t.vers} ».`, true);
     }
 
-    case "ajouter": {
+    case "ajouter-declinaisons": {
+      // Une ou plusieurs déclinaisons, et peut-être un axe de plus (components/console/AjoutDeclinaisons).
       const retour = ici("t-ajouter");
-      const options: Record<string, string> = {};
-      for (const [cle, valeur] of f.entries()) {
-        if (cle.startsWith("axe.")) options[cle.slice(4)] = String(valeur).trim();
-      }
       const p = prix(f.get("prix"));
       if (p === 0) return retour("Le prix doit être supérieur à zéro.");
       if (!p) return retour("Prix illisible : écrivez par exemple 189,000.");
-      let sku = texte("sku");
-      if (!sku) {
-        const { data } = await sb.rpc("gestion_produit", { p_boutique_id: b, p_produit_id: id });
-        const produit = data as FicheProduit | null;
-        sku = referenceProposee(produit?.nom ?? "REF", (produit?.axes ?? []).map((ax) => options[ax.cle] ?? ""));
-      }
-      const { data: vid, error } = await sb.rpc("gestion_ajouter_variante", {
-        p_boutique_id: b, p_produit_id: id, p_options: options, p_sku: sku, p_prix: p,
+      let lignes: { options: Record<string, string> }[] = [];
+      try { lignes = JSON.parse(texte("lignes") || "[]"); } catch { lignes = []; }
+      if (!Array.isArray(lignes) || !lignes.length) return retour("Touchez au moins une nouvelle valeur.");
+      const { data } = await sb.rpc("gestion_produit", { p_boutique_id: b, p_produit_id: id });
+      const produit = data as FicheProduit | null;
+      // Les références : à partir de celle qui existe (DT7508-QZ → DT7508-QZ-ROU), sinon de leur début
+      // commun, sinon du nom du produit ; jamais une référence déjà prise dans la boutique.
+      const skus = (produit?.variantes ?? []).map((v) => v.sku);
+      // Le début commun des références existantes, morceau par morceau (VAL-ABS-CAB-NOI, VAL-ABS-MOY-NOI → VAL-ABS).
+      const morceaux = skus.map((x) => x.split("-"));
+      const communs: string[] = [];
+      for (let i = 0; morceaux.length && morceaux.every((m) => m[i] !== undefined && m[i] === morceaux[0][i]); i++) communs.push(morceaux[0][i]);
+      const commun = skus.length === 1 ? skus[0] : communs.join("-");
+      const base = commun.length >= 3 ? commun : (produit?.nom ?? "REF");
+      const ordre = [...(produit?.axes ?? []).map((a) => a.cle), "__nouvel"];
+      const tete = referenceProposee(base, []);
+      const { data: prises } = await sb.from("variantes").select("sku").eq("boutique_id", b).ilike("sku", `${tete}%`).limit(5000);
+      const vues = new Set(((prises ?? []) as { sku: string }[]).map((x) => x.sku.toUpperCase()));
+      const avecSku = lignes.map((l) => {
+        const vals = ordre.filter((k) => l.options?.[k]).map((k) => String(l.options[k]));
+        // Pour une déclinaison unique, la queue ne reprend que ce qui la distingue (la nouvelle valeur).
+        let sku = referenceProposee(base, skus.length <= 1 ? vals.slice(-1) : vals);
+        for (let n = 2; vues.has(sku.toUpperCase()); n++) sku = `${referenceProposee(base, skus.length <= 1 ? vals.slice(-1) : vals)}-${n}`;
+        vues.add(sku.toUpperCase());
+        return { options: l.options, sku };
+      });
+      const { data: n, error } = await sb.rpc("gestion_ajouter_declinaisons", {
+        p_boutique_id: b, p_produit_id: id, p_nouvel_axe: texte("nouvel_axe"), p_valeur_actuelle: texte("valeur_actuelle"),
+        p_lignes: avecSku, p_prix: p,
       });
       if (error) return retour(messageCatalogue(error.hint, error.message));
-      // Son code-barres, scanné dans le même geste : un refus (code déjà pris) ne défait pas la déclinaison.
-      const code = texte("code_barres").slice(0, 40);
-      const refusCode = code
-        ? (await sb.rpc("gestion_enregistrer_code_barres", { p_boutique_id: b, p_variante_id: vid, p_code: code })).error
-        : null;
       rafraichirVitrine(slug);
-      const suite = new URLSearchParams({ ok: `Déclinaison ajoutée (${sku.toUpperCase()}). Faites la réception de son stock.` });
-      if (refusCode) suite.set("erreur", `Son code-barres n'a pas été enregistré : ${refusCode.hint === "code_double" || refusCode.hint === "code_barres" ? refusCode.message : "scannez-le sur sa ligne"}.`);
-      return vers(`${fiche}?${suite}#var-${vid}`);
+      const k = Number(n ?? avecSku.length);
+      const ok = k > 1
+        ? `${k} déclinaisons ajoutées (${avecSku.slice(0, 3).map((x) => x.sku).join(", ")}${k > 3 ? "…" : ""}). Faites la réception de leur stock.`
+        : `Déclinaison ajoutée (${avecSku[0].sku}). Faites la réception de son stock.`;
+      return vers(`${fiche}?${new URLSearchParams({ ok })}#t-declinaisons`);
     }
 
-    case "ajouter-premiere": {
-      // Une déclinaison unique en reçoit une deuxième : le premier axe, le nom de celle qui existe, la nouvelle.
-      const retour = ici("t-ajouter");
-      const p = prix(f.get("prix"));
-      if (p === 0) return retour("Le prix doit être supérieur à zéro.");
-      if (!p) return retour("Prix illisible : écrivez par exemple 189,000.");
-      const nouvelle = texte("valeur_nouvelle");
-      let sku = texte("sku");
-      if (!sku) {
-        const { data } = await sb.rpc("gestion_produit", { p_boutique_id: b, p_produit_id: id });
-        sku = referenceProposee((data as FicheProduit | null)?.nom ?? "REF", [nouvelle]);
-      }
-      const { data: vid, error } = await sb.rpc("gestion_ajouter_premiere_declinaison", {
-        p_boutique_id: b, p_produit_id: id, p_axe: texte("axe"), p_valeur_existante: texte("valeur_existante"),
-        p_valeur_nouvelle: nouvelle, p_sku: sku, p_prix: p,
-      });
-      if (error) return retour(messageCatalogue(error.hint, error.message));
-      const code = texte("code_barres").slice(0, 40);
-      const refusCode = code
-        ? (await sb.rpc("gestion_enregistrer_code_barres", { p_boutique_id: b, p_variante_id: vid, p_code: code })).error
-        : null;
+    case "corriger-declinaison": {
+      // Ses valeurs et sa référence (une faute dans une taille, une référence fausse).
+      const vid = texte("variante_id");
+      const options: Record<string, string> = {};
+      for (const [cle, valeur] of f.entries()) if (cle.startsWith("axe.")) options[cle.slice(4)] = String(valeur).trim();
+      const { error } = await sb.rpc("gestion_corriger_declinaison", { p_boutique_id: b, p_variante_id: vid, p_options: options, p_sku: texte("sku") });
+      // Refusé : le formulaire se rouvre sur elle, le message en tête.
+      if (error) return vers(`${fiche}?${new URLSearchParams({ erreur: messageCatalogue(error.hint, error.message), corriger: vid })}#var-${vid}`);
       rafraichirVitrine(slug);
-      const suite = new URLSearchParams({ ok: `Déclinaison « ${nouvelle} » ajoutée (${sku.toUpperCase()}). Faites la réception de son stock.` });
-      if (refusCode) suite.set("erreur", `Son code-barres n'a pas été enregistré : ${refusCode.hint === "code_double" || refusCode.hint === "code_barres" ? refusCode.message : "scannez-le sur sa ligne"}.`);
-      return vers(`${fiche}?${suite}#var-${vid}`);
+      return vers(`${fiche}?${new URLSearchParams({ ok: "Déclinaison corrigée." })}#var-${vid}`);
+    }
+
+    case "renommer-axe": {
+      // Le nom d'un axe et de ses valeurs, sur toutes les déclinaisons (« Noir » → « Noir mat » partout).
+      const cle = texte("cle");
+      const valeurs: Record<string, string> = {};
+      for (const [k, v] of f.entries()) if (k.startsWith("val.")) valeurs[k.slice(4)] = String(v).trim();
+      const { error } = await sb.rpc("gestion_renommer_axe", { p_boutique_id: b, p_produit_id: id, p_cle: cle, p_label: texte("label"), p_valeurs: valeurs });
+      if (error) return versAvecErreur(`${fiche}#t-noms`, messageCatalogue(error.hint, error.message));
+      rafraichirVitrine(slug);
+      return vers(`${fiche}?${new URLSearchParams({ ok: `« ${texte("label")} » : les noms sont à jour, partout sur le produit.` })}#t-declinaisons`);
+    }
+
+    case "deplacer-declinaison": {
+      const vid = texte("variante_id");
+      const { error } = await sb.rpc("gestion_deplacer_declinaison", { p_boutique_id: b, p_variante_id: vid, p_sens: texte("sens") });
+      if (error) return versAvecErreur(`${fiche}#var-${vid}`, messageCatalogue(error.hint, error.message));
+      rafraichirVitrine(slug);
+      return vers(`${fiche}#var-${vid}`);
     }
 
     case "technique": {

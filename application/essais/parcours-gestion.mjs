@@ -765,18 +765,22 @@ if (section("2")) {
       `le prix barré retiré ; l'avertissement ${encore ? "reste pour l'autre déclinaison qui en a un" : "aussi"}`);
   });
 
-  await etape("ajouter une couleur", async () => {
+  await etape("ajouter une couleur, dans une seule taille", async () => {
     await onglet(page, "Prix et stock");
     await clic(page, page.locator("summary:has(#t-ajouter)"));
-    const axes = page.locator("details:has(#t-ajouter) input[name^='axe.']");
-    const n = await axes.count();
-    verifie(n === 2, `un champ par axe du produit (taille, couleur) : ${n}`);
-    for (let i = 0; i < n; i++) {
-      const nom = await axes.nth(i).getAttribute("name");
-      await clic(page, axes.nth(i));
-      await tape(page, nom === "axe.couleur" ? "Vert sauge" : "Cabine 55 cm");
+    const bloc = page.locator("details:has(#t-ajouter)");
+    // Les valeurs du produit sont déjà cochées ; on décoche les tailles qu'on ne veut pas, on tape la nouvelle couleur.
+    const tailles = bloc.locator("fieldset.ad-axe", { has: page.locator("legend", { hasText: "Taille" }) });
+    verifie(await tailles.locator("[aria-pressed=true]").count() >= 2, "les tailles du produit sont déjà cochées");
+    for (const t of await tailles.locator("[aria-pressed=true]").allInnerTexts()) {
+      if (!t.includes("Cabine")) await clic(page, tailles.getByRole("button", { name: t.trim(), exact: true }));
     }
-    await envoie(page.getByRole("button", { name: "Ajouter la déclinaison" }));
+    const couleurs = bloc.locator("fieldset.ad-axe", { has: page.locator("legend", { hasText: "Couleur" }) });
+    await clic(page, couleurs.locator(".decl-saisie"));
+    await tape(page, "Vert sauge");
+    await page.keyboard.press("Enter");
+    verifie((await bloc.locator(".ad-apercu").innerText()).includes("1 déclinaison à créer"), `l'aperçu : « ${(await bloc.locator(".ad-apercu").innerText()).replace(/\s+/g, " ")} »`);
+    await envoie(bloc.getByRole("button", { name: "Ajouter la déclinaison" }));
     verifie((await ok()).includes("Déclinaison ajoutée"), `« ${await ok()} »`);
     verifie((await page.locator(".var", { hasText: "Vert sauge" }).innerText()).includes("Épuisée"), "la nouvelle couleur arrive sans stock");
   });
@@ -908,8 +912,9 @@ if (section("2")) {
     verifie((await litBrut(page.context(), new URL(fiche).pathname)) === 404, "sa fiche n'existe plus");
   });
 
-  // Demandé par Skander (04/12) : un produit à déclinaison unique en reçoit une deuxième, sur la même fiche.
-  await etape("une deuxième déclinaison sur un produit qui n'en avait qu'une", async () => {
+  // Demandé par Skander (04/12) : un produit à déclinaison unique en reçoit d'autres, sur la même fiche — en
+  // touchant dans la bibliothèque ; puis on corrige, on change l'ordre, on renomme.
+  await etape("une déclinaison unique en reçoit d'autres ; corriger, monter, renommer", async () => {
     await page.goto(`${C}/gestion/maymar/produits/nouveau`, { waitUntil: "networkidle" });
     await clic(page, page.locator("#nom"));
     await tape(page, "Sangle d'essai");
@@ -921,22 +926,42 @@ if (section("2")) {
     await onglet(page, "Prix et stock");
     verifie(await page.locator(".var").count() === 1 && (await page.locator(".var-nom").first().innerText()).includes("Déclinaison unique"), "le produit naît avec une déclinaison unique");
     await clic(page, page.locator("summary:has(#t-ajouter)"));
-    await clic(page, page.locator("#premier-axe"));
-    await tape(page, "Couleur");
-    await clic(page, page.locator("#premiere-existante"));
-    await tape(page, "Noire");
-    await clic(page, page.locator("#premiere-nouvelle"));
-    await tape(page, "Rouge");
+    const bloc = page.locator("details:has(#t-ajouter)");
+    verifie((await bloc.locator(".ad-apercu").innerText()).includes("Touchez ce qui change"), "d'abord : « Qu'est-ce qui change ? »");
+    await clic(page, bloc.getByRole("button", { name: /^\s*Couleur$/ }));
+    await clic(page, bloc.getByRole("radio", { name: "Noir" }));
+    await clic(page, bloc.locator(".ad-nouvel").getByRole("button", { name: "Rouge", exact: true }));
+    await clic(page, bloc.locator(".ad-nouvel").getByRole("button", { name: "Bleu", exact: true }));
+    verifie((await bloc.locator(".ad-apercu").innerText()).includes("2 déclinaisons à créer"), `trois touches : « ${(await bloc.locator(".ad-apercu").innerText()).replace(/\s+/g, " ")} »`);
     await capture(page, "gestion-premiere-declinaison", true);
-    await envoie(page.getByRole("button", { name: "Ajouter la déclinaison" }));
-    verifie((await ok()).includes("Déclinaison « Rouge » ajoutée"), `« ${await ok()} »`);
+    await envoie(bloc.getByRole("button", { name: "Ajouter les 2 déclinaisons" }));
+    verifie((await ok()).includes("2 déclinaisons ajoutées"), `« ${await ok()} »`);
     const noms = (await page.locator(".var-nom").allInnerTexts()).map((x) => x.trim());
-    verifie(noms.length === 2 && noms.some((x) => x.includes("Noire")) && noms.some((x) => x.includes("Rouge")), `deux déclinaisons nommées : ${noms.join(", ")}`);
-    await clic(page, page.locator("summary:has(#t-ajouter)"));
-    verifie(await page.locator("details:has(#t-ajouter) input[name='axe.couleur']").count() === 1, "ensuite, « Ajouter une déclinaison » demande la couleur");
+    verifie(noms.join(",") === "Noir,Rouge,Bleu", `trois déclinaisons nommées : ${noms.join(", ")}`);
+
+    // Corriger une valeur et sa référence.
+    const rouge = page.locator(".var", { hasText: "Rouge" });
+    await clic(page, rouge.locator("summary", { hasText: "Corriger" }));
+    await rouge.locator("input[name='axe.couleur']").fill("Rouge vif");
+    await rouge.locator("input[name=sku]").fill("sangle-rouge");
+    await envoie(rouge.getByRole("button", { name: "Enregistrer" }).last());
+    verifie((await ok()).includes("Déclinaison corrigée") && (await page.locator(".var", { hasText: "Rouge vif" }).innerText()).includes("SANGLE-ROUGE"),
+      "corrigée : « Rouge vif », référence SANGLE-ROUGE");
+
+    // L'ordre : Bleu monte d'une place.
+    await envoie(page.getByRole("button", { name: "Monter Bleu" }));
+    verifie((await page.locator(".var-nom").allInnerTexts()).map((x) => x.trim()).join(",") === "Noir,Bleu,Rouge vif", "Bleu monte d'une place");
+
+    // Renommer l'axe et une valeur, partout.
+    await clic(page, page.locator("#t-noms > summary"));
+    const noms2 = page.locator("#t-noms form").first();
+    await noms2.locator("input[name=label]").fill("Coloris");
+    await noms2.locator("input[name='val.Noir']").fill("Noir mat");
+    await envoie(noms2.getByRole("button", { name: "Renommer" }));
+    verifie((await ok()).includes("« Coloris »") && (await page.locator(".var-nom").first().innerText()).includes("Noir mat"), "« Coloris », et « Noir mat » partout");
+
     // Rendu au catalogue tel qu'il était : le produit d'essai s'en va.
-    const carte = page.locator(".fo-supprimer");
-    await clic(page, carte.getByRole("button", { name: /Supprimer le produit/ }));
+    await clic(page, page.locator(".fo-supprimer").getByRole("button", { name: /Supprimer le produit/ }));
     await clic(page, page.locator("#supprimer-produit").getByRole("button", { name: "Supprimer définitivement" }));
     await page.waitForURL(/\/produits\?ok=/, { timeout: 20000 });
   });

@@ -535,9 +535,9 @@ a[aria-current="page"] .compte-alerte { background: var(--ui-ambre); color: #fff
    mouvement de stock replié à droite ; ouvert, il passe dessous. */
 .var { gap: .5rem; padding-block: .875rem; }
 .var-corps { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem 1rem; }
-.var-pli { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; flex: 1 0 auto; }
-.var-pli > summary { list-style: none; }
-.var-pli > summary::-webkit-details-marker { display: none; }
+.var-pli, .var-pli-corriger { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; flex: 1 0 auto; }
+.var-pli > summary, .var-pli-corriger > summary { list-style: none; }
+.var-pli > summary::-webkit-details-marker, .var-pli-corriger > summary::-webkit-details-marker { display: none; }
 /* « Même prix pour toutes » : replié au-dessus de la liste, ouvert il pose
    ses deux prix dans un encadré. */
 .var-toutes { margin-block-end: 1rem; }
@@ -546,13 +546,13 @@ a[aria-current="page"] .compte-alerte { background: var(--ui-ambre); color: #fff
 .var-toutes[open] > summary { margin-block-end: .625rem; }
 .var-toutes .var-prix { padding: .75rem; border-radius: var(--ui-r); background: var(--ui-survol); border: 1px solid var(--ui-bord-leger); scroll-margin-block-start: 5rem; }
 .var-toutes-aide { flex-basis: 100%; margin: 0; }
-.var-pli[open] > summary { background: var(--ui-doux); border-color: var(--ui-bord-fort); }
-.var-pli > form { flex-basis: 100%; animation: ui-monte .3s cubic-bezier(.2, .8, .2, 1) backwards; }
+.var-pli[open] > summary, .var-pli-corriger[open] > summary { background: var(--ui-doux); border-color: var(--ui-bord-fort); }
+.var-pli > form, .var-pli-corriger > form { flex-basis: 100%; animation: ui-monte .3s cubic-bezier(.2, .8, .2, 1) backwards; }
 /* Ouvert, le pli prend toute la ligne, le formulaire sous son bouton — et
    jamais hors de la carte. (Chrome range le contenu d'un <details> dans
    ::details-content : c'est lui qui passe dessous, pas le formulaire.) */
-.var-pli[open] { flex-basis: 100%; min-inline-size: 0; }
-.var-pli::details-content { flex-basis: 100%; min-inline-size: 0; }
+.var-pli[open], .var-pli-corriger[open] { flex-basis: 100%; min-inline-size: 0; }
+.var-pli::details-content, .var-pli-corriger::details-content { flex-basis: 100%; min-inline-size: 0; }
 .var-stock .segments { background: var(--ui-panneau); }
 /* Le choix du mouvement ne paraît que sous « Autre… ». */
 .var-stock .var-autre { display: none; }
@@ -597,7 +597,7 @@ a[aria-current="page"] .compte-alerte { background: var(--ui-ambre); color: #fff
 .decl-serie:active, .decl-ajout:active, .decl-teinte:active, .decl-valeur:active { transform: scale(.97); }
 .decl-ajout { border-style: dashed; font-weight: 500; }
 .decl-ajout-libre { color: var(--ui-texte-2); }
-.decl-teinte[aria-pressed="true"] { border-color: var(--ui-accent); background: color-mix(in srgb, var(--ui-accent) 8%, var(--ui-panneau)); font-weight: 500; }
+.decl-teinte[aria-pressed="true"], .decl-teinte[aria-checked="true"] { border-color: var(--ui-accent); background: color-mix(in srgb, var(--ui-accent) 8%, var(--ui-panneau)); font-weight: 500; }
 .decl-pastille { inline-size: 14px; block-size: 14px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .14); }
 .decl-valeurs {
   display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; min-block-size: 44px; padding: .375rem;
@@ -3610,8 +3610,8 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .var-lieux-lien { font-size: .8125rem; color: var(--ui-texte-2); text-decoration: underline; text-decoration-color: var(--ui-bord-fort); text-underline-offset: 3px; white-space: nowrap; }
 .var-lieux-lien:hover { color: var(--ui-texte); text-decoration-color: currentColor; }
 .var-gestes { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .5rem; min-inline-size: 0; }
-.var-gestes .var-pli { flex: 0 0 auto; justify-content: flex-start; }
-.var-gestes .var-pli[open] { flex: 1 1 100%; }
+.var-gestes .var-pli, .var-gestes .var-pli-corriger { flex: 0 0 auto; justify-content: flex-start; }
+.var-gestes .var-pli[open], .var-gestes .var-pli-corriger[open] { flex: 1 1 100%; }
 .var-gestes .var-supprimer { flex: 0 0 auto; margin-inline-start: auto; }
 /* Les champs d'un geste : chacun son libellé, comme au transfert. */
 .var-stock .champ:not(.var-autre) { display: grid; }
@@ -3637,9 +3637,9 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
   .var-fin { justify-content: space-between; }
   .var-stockage { padding-block-start: .75rem; border-block-start: 1px solid var(--ui-bord-leger); gap: .625rem; }
   /* Deux gestes : ils se partagent la rangée, à portée de pouce. */
-  .var-gestes .var-pli > summary { min-block-size: 2.5rem; white-space: nowrap; }
-  .var-gestes:has(.var-pli + .var-pli) .var-pli:not([open]) { flex: 1 1 auto; }
-  .var-gestes:has(.var-pli + .var-pli) .var-pli > summary { flex: 1 1 auto; justify-content: center; }
+  .var-gestes .var-pli > summary, .var-gestes .var-pli-corriger > summary { min-block-size: 2.5rem; white-space: nowrap; }
+  .var-gestes:has(.var-pli + .var-pli, .var-pli + .var-pli-corriger) :is(.var-pli, .var-pli-corriger):not([open]) { flex: 1 1 auto; }
+  .var-gestes:has(.var-pli + .var-pli, .var-pli + .var-pli-corriger) :is(.var-pli, .var-pli-corriger) > summary { flex: 1 1 auto; justify-content: center; }
   /* Supprimer : rare, il s'efface — un texte à droite, sans cadre. */
   .var-gestes .var-supprimer > .btn { min-block-size: 2.25rem; padding-inline: .375rem; border-color: transparent; background: none; box-shadow: none; }
   /* Les quatre mouvements tiennent dans la carte, à parts égales. */
@@ -3704,3 +3704,42 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .bo-retractation-texte h2 { margin: 0; font-size: 1rem; font-weight: 600; }
 .bo-retractation-texte p { margin: 0; }
 .bo-retractation-mot { font-style: italic; color: var(--ui-texte); }
+
+/* ---------------------------------------------------------------------------
+   AJOUTER DES DÉCLINAISONS (components/console/AjoutDeclinaisons) — on touche
+   dans la bibliothèque de la boutique ; l'aperçu dit ce qui sera créé.
+   ------------------------------------------------------------------------- */
+.ad { padding: 1rem 1.25rem 0; gap: 1rem; }
+.ad-axe { display: grid; gap: .625rem; margin: 0; padding: .875rem; border: 1px solid var(--ui-bord); border-radius: var(--ui-r-m, var(--ui-r)); background: var(--ui-panneau); min-inline-size: 0; }
+.ad-axe > legend { padding: 0 .25rem; font-weight: 600; font-size: .9375rem; }
+.ad-legende { display: flex; align-items: center; gap: .5rem; inline-size: 100%; }
+.ad-legende > span { flex: 1; }
+.ad-nouvel { border-color: color-mix(in srgb, var(--ui-accent) 35%, var(--ui-bord)); }
+.ad-biblio { row-gap: .5rem; }
+.ad-saisie { display: flex; border: 1px dashed var(--ui-bord); border-radius: var(--ui-r); padding: 0 .25rem; }
+.ad-saisie:focus-within { border-style: solid; border-color: var(--ui-accent); }
+.ad-sous-titre { margin: .25rem 0 0; font-size: .8125rem; font-weight: 600; color: var(--ui-texte-2); }
+.ad-pied { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-inline: -1.25rem; }
+.ad-apercu { margin: 0; flex: 1 1 18rem; font-size: .875rem; color: var(--ui-texte-2); }
+.ad-apercu b { color: var(--ui-texte); }
+.ad-pied .btn[disabled] { opacity: .5; cursor: not-allowed; }
+@media (max-width: 640px) {
+  .ad { padding-inline: 1rem; }
+  .ad-pied { margin-inline: -1rem; }
+  .ad-pied .btn { inline-size: 100%; justify-content: center; }
+}
+
+/* Corriger une déclinaison, son ordre ; renommer un axe et ses valeurs. */
+.var-corriger { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .625rem; }
+.var-corriger .champ { flex: 1 1 9rem; min-inline-size: 0; }
+.var-ordre { display: inline-flex; gap: .25rem; }
+.var-ordre form { display: contents; }
+.btn-icone-seul { padding-inline: .5rem; }
+.btn-icone-seul[disabled] { opacity: .35; cursor: default; }
+.var-noms { margin-block-start: .75rem; }
+.var-noms > summary { list-style: none; cursor: pointer; }
+.var-noms > summary::-webkit-details-marker { display: none; }
+.var-noms-axe { margin-block-start: .75rem; padding: .875rem; border: 1px solid var(--ui-bord); border-radius: var(--ui-r); }
+.var-noms-valeurs { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; padding: 0; border: 0; }
+.var-noms-valeurs > legend { margin-block-end: .375rem; font-size: .8125rem; font-weight: 500; }
+.console .var-noms-valeurs input { inline-size: 9rem; flex: 1 1 8rem; }

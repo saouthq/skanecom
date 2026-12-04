@@ -23,6 +23,8 @@ import { ChampCodeBarres } from "@/components/console/ChampCodeBarres";
 import { Confirmation } from "@/components/console/Confirmation";
 import { EnregistrerDeclinaisons } from "@/components/console/EnregistrerDeclinaisons";
 import { lieuxDe } from "@/lib/gestion/stock";
+import { AjoutDeclinaisons } from "@/components/console/AjoutDeclinaisons";
+import { propositionsDeclinaisons } from "@/lib/gestion/propositions";
 import {
   LIBELLES_MOTIF,
   MODES_STOCK,
@@ -30,7 +32,6 @@ import {
   PEUT_MODIFIER,
   PEUT_STOCKER,
   etatStock,
-  referenceProposee,
   valeurSaisie,
   type FicheProduit,
   type FicheTechnique,
@@ -57,7 +58,7 @@ export default async function FicheProduitBackoffice({
   searchParams,
 }: {
   params: Promise<{ slug: string; id: string }>;
-  searchParams: Promise<{ ok?: string; erreur?: string; stock?: string; transfert?: string; toutes?: string; prevenir?: string; cree?: string }>;
+  searchParams: Promise<{ ok?: string; erreur?: string; stock?: string; transfert?: string; toutes?: string; prevenir?: string; cree?: string; corriger?: string }>;
 }) {
   const [{ slug, id }, messages] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) notFound();
@@ -112,6 +113,8 @@ export default async function FicheProduitBackoffice({
   const modifie = PEUT_MODIFIER.includes(boutique.role);
   const stocke = PEUT_STOCKER.includes(boutique.role);
   const action = `/gestion/${slug}/produits/${f.id}/action`;
+  // La bibliothèque des déclinaisons : ce que la boutique emploie déjà, le même rayon d'abord.
+  const propositions = modifie ? await propositionsDeclinaisons(sb, boutique.boutique_id, f) : { axes: [], valeurs: {} };
   const actionPhotos = `/gestion/${slug}/produits/${f.id}/photos`;
   const libelleDe = new Map(f.variantes.map((v) => [v.id, v.libelle ?? v.sku]));
   // « Montrée pour » : une photo vaut pour une allure — la couleur, toutes
@@ -644,7 +647,7 @@ export default async function FicheProduitBackoffice({
                 </details>
               ) : null}
               <ul className="var-liste" role="list">
-                {f.variantes.map((v) => {
+                {f.variantes.map((v, i) => {
                   const etat = etatStock(v.stock, v.seuil, !f.publie);
                   return (
                     <li key={v.id} id={`var-${v.id}`} className="var" data-inactive={v.actif ? undefined : ""}>
@@ -725,7 +728,7 @@ export default async function FicheProduitBackoffice({
                             {avecPrixPro && v.prix_pro ? <div><dt>Prix pro</dt><dd><Prix millimes={v.prix_pro} /></dd></div> : null}
                           </dl>
                         )}
-                        {lieux.length > 1 || stocke || (modifie && f.variantes.length > 1) ? (
+                        {lieux.length > 1 || stocke || modifie ? (
                         <div className="var-stockage">
                         {lieux.length > 1 ? (
                           <div className="var-ou">
@@ -822,6 +825,44 @@ export default async function FicheProduitBackoffice({
                             </details>
                           ) : null}
                         </>) : null}
+                        {/* Une faute dans une taille, une référence fausse : elle se corrige sans perdre son stock ni ses ventes. */}
+                        {modifie ? (
+                          <details className="var-pli-corriger" open={messages.corriger === v.id ? true : undefined}>
+                            <summary className="btn btn-second btn-petit var-pli-bouton"><Icone nom="crayon" taille={14} /> Corriger</summary>
+                            <form action={action} method="post" className="var-corriger">
+                              <input type="hidden" name="action" value="corriger-declinaison" />
+                              <input type="hidden" name="variante_id" value={v.id} />
+                              {f.axes.map((a) => (
+                                <label key={a.cle} className="champ">
+                                  <span>{a.label}</span>
+                                  <input name={`axe.${a.cle}`} required maxLength={60} defaultValue={v.options?.[a.cle] ?? ""} />
+                                </label>
+                              ))}
+                              <label className="champ">
+                                <span>Référence</span>
+                                <input name="sku" required maxLength={60} defaultValue={v.sku} autoCapitalize="characters" spellCheck={false} />
+                              </label>
+                              <button type="submit" className="btn btn-primaire btn-petit">Enregistrer</button>
+                            </form>
+                          </details>
+                        ) : null}
+                        {/* L'ordre de la vitrine : monter, descendre. */}
+                        {modifie && f.variantes.length > 1 ? (
+                          <span className="var-ordre">
+                            <form action={action} method="post">
+                              <input type="hidden" name="action" value="deplacer-declinaison" />
+                              <input type="hidden" name="variante_id" value={v.id} />
+                              <input type="hidden" name="sens" value="haut" />
+                              <button type="submit" className="btn btn-second btn-petit btn-icone-seul" disabled={i === 0} aria-label={`Monter ${v.libelle ?? v.sku}`} title="Monter"><Icone nom="haut" taille={14} /></button>
+                            </form>
+                            <form action={action} method="post">
+                              <input type="hidden" name="action" value="deplacer-declinaison" />
+                              <input type="hidden" name="variante_id" value={v.id} />
+                              <input type="hidden" name="sens" value="bas" />
+                              <button type="submit" className="btn btn-second btn-petit btn-icone-seul" disabled={i === f.variantes.length - 1} aria-label={`Descendre ${v.libelle ?? v.sku}`} title="Descendre"><Icone nom="bas" taille={14} /></button>
+                            </form>
+                          </span>
+                        ) : null}
                         {/* Une taille créée par erreur : elle se retire (jamais la dernière — on supprime alors le produit). */}
                         {modifie && f.variantes.length > 1 ? (
                           <span className="var-supprimer">
@@ -850,6 +891,29 @@ export default async function FicheProduitBackoffice({
               </ul>
               {/* Plusieurs déclinaisons modifiées : un seul « Enregistrer » pour toutes. */}
               {modifie && f.variantes.length > 1 ? <EnregistrerDeclinaisons action={action} /> : null}
+              {/* Les noms : un axe et ses valeurs se renomment partout d'un coup (« Noir » → « Noir mat »). */}
+              {modifie && f.axes.length ? (
+                <details className="var-noms" id="t-noms">
+                  <summary className="btn btn-lien btn-petit"><Icone nom="crayon" taille={14} /> Renommer {f.axes.map((a) => `« ${a.label} »`).join(" ou ")}</summary>
+                  {f.axes.map((a) => (
+                    <form key={a.cle} action={action} method="post" className="formulaire var-noms-axe">
+                      <input type="hidden" name="action" value="renommer-axe" />
+                      <input type="hidden" name="cle" value={a.cle} />
+                      <label className="champ">
+                        <span>Le nom</span>
+                        <input name="label" required maxLength={40} defaultValue={a.label} />
+                      </label>
+                      <fieldset className="var-noms-valeurs">
+                        <legend>Ses valeurs <span className="facultatif">(changées sur toutes les déclinaisons)</span></legend>
+                        {a.valeurs.map((val) => (
+                          <input key={val} name={`val.${val}`} required maxLength={60} defaultValue={val} aria-label={`Nouveau nom de « ${val} »`} />
+                        ))}
+                      </fieldset>
+                      <button type="submit" className="btn btn-second btn-petit">Renommer</button>
+                    </form>
+                  ))}
+                </details>
+              ) : null}
             </section>
 
             {/* ---------------- Les prix par quantité ---------------- */}
@@ -929,83 +993,32 @@ export default async function FicheProduitBackoffice({
               ) : <p className="aide">Le premier changement de prix s&apos;inscrira ici, avec sa date.</p>}
             </details>
 
-            {/* ---------------- Une déclinaison de plus ---------------- */}
-            {modifie && f.axes.length > 0 ? (
+            {/* ---------------- Une ou plusieurs déclinaisons de plus ----------------
+                 Le parcours le plus simple, pré-proposé selon le cas (Skander, 04/12) : on touche
+                 ce qui s'ajoute dans la bibliothèque de la boutique (components/console/AjoutDeclinaisons). */}
+            {modifie ? (
               <details className="carte carte-pli" aria-labelledby="t-ajouter" open={messages.erreur ? true : undefined}>
                 <summary className="carte-pli-tete">
                   <span id="t-ajouter" className="carte-titre-icone"><Icone nom="plus" /> Ajouter une déclinaison</span>
-                  <span className="aide">Une couleur ou une taille de plus. Elle arrive sans stock : faites ensuite la réception.</span>
+                  <span className="aide">
+                    {f.axes.length
+                      ? `Une ${f.axes.map((a) => a.label.toLowerCase()).join(" ou une ")} de plus, ou autre chose qui change. Touchez, c'est créé.`
+                      : "Une autre couleur, taille ou longueur de ce produit, sur la même fiche."}
+                  </span>
                 </summary>
-                <form action={action} method="post" className="formulaire">
-                  <input type="hidden" name="action" value="ajouter" />
-                  <div className="deux-colonnes">
-                    {f.axes.map((a) => (
-                      <div key={a.cle} className="champ">
-                        <label htmlFor={`axe-${a.cle}`}>{a.label}</label>
-                        <input id={`axe-${a.cle}`} name={`axe.${a.cle}`} required maxLength={60} list={`valeurs-${a.cle}`} placeholder={a.valeurs[0] ?? ""} />
-                        <datalist id={`valeurs-${a.cle}`}>
-                          {a.valeurs.map((val) => <option key={val} value={val} />)}
-                        </datalist>
-                      </div>
-                    ))}
-                    <div className="champ">
-                      <label htmlFor="nouveau-sku">Référence <span className="facultatif">(proposée si vide)</span></label>
-                      <input id="nouveau-sku" name="sku" maxLength={60} placeholder={`Ex. ${referenceProposee(f.nom, f.axes.map((a) => a.valeurs[0] ?? ""))}`} />
-                    </div>
-                    <div className="champ">
-                      <label htmlFor="nouveau-prix">Prix <span className="facultatif">TND</span></label>
-                      <input id="nouveau-prix" name="prix" inputMode="decimal" required defaultValue={prixMin !== null ? formateMontant(prixMin) : ""} />
-                    </div>
-                    <ChampCodeBarres id="nouveau-code" envoyer={false} />
-                  </div>
-                  <div className="carte-pied">
-                    <span className="aide">Valeurs déjà utilisées proposées à la saisie.</span>
-                    <button type="submit" className="btn btn-primaire">Ajouter la déclinaison</button>
-                  </div>
-                </form>
-              </details>
-            ) : modifie ? (
-              // Une déclinaison unique en reçoit une deuxième : ce qui les distingue, le nom de celle-ci, la
-              // nouvelle (demandé par Skander, 04/12). Celle qui existe garde son stock, son prix, ses ventes.
-              <details className="carte carte-pli" aria-labelledby="t-ajouter" open={messages.erreur ? true : undefined}>
-                <summary className="carte-pli-tete">
-                  <span id="t-ajouter" className="carte-titre-icone"><Icone nom="plus" /> Ajouter une déclinaison</span>
-                  <span className="aide">Une autre couleur, taille ou longueur de ce produit, sur la même fiche. Elle arrive sans stock : faites ensuite la réception.</span>
-                </summary>
-                <form action={action} method="post" className="formulaire">
-                  <input type="hidden" name="action" value="ajouter-premiere" />
-                  <div className="champ">
-                    <label htmlFor="premier-axe">Ce qui les distingue</label>
-                    <input id="premier-axe" name="axe" required maxLength={40} list="axes-courants" placeholder="Couleur, Taille, Longueur…" aria-describedby="premier-axe-aide" />
-                    <datalist id="axes-courants">
-                      {["Couleur", "Taille", "Pointure", "Format", "Longueur", "Capacité", "Contenance", "Puissance", "Modèle"].map((a) => <option key={a} value={a} />)}
-                    </datalist>
-                    <span id="premier-axe-aide" className="aide">Le client choisira par ce mot sur la fiche.</span>
-                  </div>
-                  <div className="deux-colonnes">
-                    <div className="champ">
-                      <label htmlFor="premiere-existante">Celle-ci{f.variantes[0]?.sku ? <span className="facultatif"> ({f.variantes[0].sku})</span> : null}</label>
-                      <input id="premiere-existante" name="valeur_existante" required maxLength={60} placeholder="Jaune" />
-                    </div>
-                    <div className="champ">
-                      <label htmlFor="premiere-nouvelle">La nouvelle</label>
-                      <input id="premiere-nouvelle" name="valeur_nouvelle" required maxLength={60} placeholder="Noire" />
-                    </div>
-                    <div className="champ">
-                      <label htmlFor="premiere-sku">Référence <span className="facultatif">(proposée si vide)</span></label>
-                      <input id="premiere-sku" name="sku" maxLength={60} placeholder={`Ex. ${referenceProposee(f.nom, ["NOIR"])}`} />
-                    </div>
-                    <div className="champ">
-                      <label htmlFor="premiere-prix">Prix <span className="facultatif">TND</span></label>
-                      <input id="premiere-prix" name="prix" inputMode="decimal" required defaultValue={prixMin !== null ? formateMontant(prixMin) : ""} />
-                    </div>
-                    <ChampCodeBarres id="premiere-code" envoyer={false} />
-                  </div>
-                  <div className="carte-pied">
-                    <span className="aide">Celle-ci garde son stock, son prix, ses ventes et son code-barres.</span>
-                    <button type="submit" className="btn btn-primaire">Ajouter la déclinaison</button>
-                  </div>
-                </form>
+                <AjoutDeclinaisons
+                  // Les valeurs dans l'ordre du produit (celui de ses déclinaisons), pas l'alphabet.
+                  axes={f.axes.map((a) => ({ ...a, valeurs: [...new Set([...f.variantes.map((v) => v.options?.[a.cle]).filter((x): x is string => Boolean(x)), ...a.valeurs])] }))}
+                  existantes={f.variantes.map((v) => v.options ?? {})}
+                  propositions={propositions}
+                  indices={{
+                    nom: f.nom,
+                    caracteristiques: Object.fromEntries(lignesTechniques.filter((l) => l.valeur).map((l) => [l.label, valeurSaisie(l) + (l.unite ? ` ${l.unite}` : "")])),
+                    reference: f.variantes.length === 1 ? f.variantes[0].sku : null,
+                  }}
+                  prix={prixMin !== null ? formateMontant(prixMin) : ""}
+                  action={action}
+                />
               </details>
             ) : null}
 
