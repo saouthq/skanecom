@@ -270,7 +270,7 @@ await etape("SkanEcom ouvre la boutique au public", async () => {
    5. Les premières clientes commandent, au téléphone
    ====================================================================== */
 console.log("\n== 5. Les premières commandes ==");
-async function commande({ nom, numero, lisible, produit, couleur, quantite = 1, adresse, ville, gouvernorat, capturer }) {
+async function commande({ nom, numero, lisible, produit, couleur, quantite = 1, adresse, ville, gouvernorat, capturer, code }) {
   const ctx = await navigateur.newContext(TELEPHONE);
   const p = await ctx.newPage();
   t.espion(p, `cliente-${numero}`);
@@ -299,21 +299,33 @@ async function commande({ nom, numero, lisible, produit, couleur, quantite = 1, 
   await p.getByLabel("Code reçu par SMS").waitFor();
   await tape(p, await codeRecu(numero));
   await p.locator(".tunnel-identite").waitFor({ timeout: 8000 });
-  await clic(p, p.getByLabel("Nom et prénom")); await tape(p, nom);
-  await clic(p, p.getByLabel(/^Adresse/)); await tape(p, adresse);
-  await clic(p, p.getByLabel("Ville ou délégation")); await tape(p, ville);
+  // Une cliente qui revient : le tunnel a repris son nom et son adresse ; on la corrige comme elle le ferait (tout sélectionner, retaper).
+  for (const [champ, valeur] of [[p.getByLabel("Nom et prénom"), nom], [p.getByLabel(/^Adresse/), adresse], [p.getByLabel("Ville ou délégation"), ville]]) {
+    await clic(p, champ);
+    if ((await champ.inputValue()).trim() === valeur) continue;
+    await champ.press("ControlOrMeta+a"); await champ.press("Backspace");
+    await tape(p, valeur);
+  }
   await p.getByLabel("Gouvernorat", { exact: true }).selectOption({ label: gouvernorat });
   await p.locator(".tunnel-livraison").waitFor({ timeout: 8000 });
+  // Un code (promo ou avoir) : derrière « Vous avez un code promo ? ».
+  if (code) {
+    await clic(p, p.getByRole("button", { name: "Vous avez un code promo ?" }));
+    await clic(p, p.getByLabel("Code promo")); await tape(p, code);
+    await clic(p, p.getByRole("button", { name: "Appliquer", exact: true }));
+    await p.locator(".tunnel-promo-applique").waitFor({ timeout: 8000 });
+  }
   await clic(p, p.locator(".tunnel-conditions input[type=checkbox]"));
   if (capturer) await capture(p, capturer, true);
   const total = (await p.locator(".tunnel-total").innerText()).replace(/\s+/g, " ");
+  const promo = code ? (await p.locator(".tunnel-promo-applique").innerText()).replace(/\s+/g, " ") : "";
   await clic(p, p.locator(".tunnel-bouton"));
   await p.waitForURL(/\/commande\/merci$/, { timeout: 20000 });
   const merci = await p.locator(".merci").innerText();
   const numeroCommande = (merci.match(/[A-Z]{2,5}-\d{4}-\d{5}/) ?? [""])[0];
   await capture(p, `${capturer ?? "vie-merci"}-merci`);
   await ctx.close();
-  return { numeroCommande, total, merci };
+  return { numeroCommande, total, merci, promo };
 }
 
 let c1 = null;
@@ -397,14 +409,26 @@ await etape("le livreur reverse l'argent : il le pointe", async () => {
   verifie((await ok(nabil)).toLowerCase().includes("versement"), `le versement est enregistré (« ${await ok(nabil)} »)`);
 });
 
-await etape("Amel rapporte sa valise (la couleur ne lui va pas) : remboursée", async () => {
+let avoirAmel = "";
+await etape("Amel rapporte sa valise (la couleur ne lui va pas) : un avoir", async () => {
   await ficheCommande(c1.numeroCommande);
   await clic(nabil, nabil.locator("#retour summary"));
   await nabil.locator(".bo-retour-form select[name=raison]").selectOption("taille");
-  await nabil.locator(".bo-retour-form select[name=mode_remboursement]").selectOption("especes");
+  await nabil.locator(".bo-retour-form select[name=mode_remboursement]").selectOption("avoir");
   await capture(nabil, "vie-retour");
   await envoie(nabil, nabil.getByRole("button", { name: "Enregistrer le retour" }));
   verifie((await nabil.locator(".bo-retours").innerText().catch(() => "")).includes("Valise cabine Ennour"), "la pièce revenue est notée sur la commande");
+  avoirAmel = (await nabil.locator(".bo-avoir-code").first().innerText().catch(() => "")).trim();
+  verifie(/^AVOIR-[0-9A-F]{10}$/.test(avoirAmel), `un code d'avoir à lui donner (« ${avoirAmel} »)`);
+  await capture(nabil, "vie-avoir", true);
+});
+
+await etape("Amel revient, avec son avoir : une trousse, payée par l'avoir", async () => {
+  // La boutique n'a pas le module Promotions : le champ du code s'ouvre quand même, pour un avoir.
+  const c = await commande({ nom: "Amel Ben Salah", numero: "20111222", lisible: "20 111 222", produit: "Trousse de toilette",
+    adresse: "12 rue de Marseille", ville: "Tunis", gouvernorat: "Tunis", code: avoirAmel, capturer: "vie-avoir-tunnel" });
+  verifie(/(^|\D)7,000\s*TND/.test(c.total), `la trousse effacée par l'avoir, reste la livraison (${c.total})`);
+  verifie(/159,500/.test(c.promo), `le tunnel dit ce qui reste de l'avoir (« ${c.promo} »)`);
 });
 
 /* ======================================================================
@@ -543,6 +567,9 @@ await etape("le tableau de bord : ce qui a été vendu, net du refus et du retou
   const texte = (await bureau.locator("main").innerText()).replace(/\s+/g, " ");
   note("INFO  ", `tableau de bord : ${texte.slice(0, 220)}…`);
   verifie(!/Erreur|introuvable/i.test(texte.slice(0, 200)), "le tableau de bord s'affiche");
+  // Deux valises livrées, celle d'Amel rapportée : une seule vendue (…_restes_relecture, G).
+  const vend = (await bureau.locator("#tb-produits").locator("xpath=ancestor::section[1]").innerText().catch(() => "")).replace(/\s+/g, " ");
+  verifie(/Valise cabine Ennour.*1 vendu\b/.test(vend) && !/2 vendus/.test(vend), `« Ce qui se vend » sans la valise rapportée (« ${vend.slice(0, 160)} »)`);
   await capture(bureau, "vie-tableau-de-bord", true);
 });
 

@@ -83,6 +83,7 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
     { cle: "livraison.seuil_gratuite_millimes", genre: "montant" },
     { cle: "livraison.transporteur", genre: "texte" },
     { cle: "livraison.supplement_poids", genre: "booleen" },
+    { cle: "livraison.seuil_apres_remise", genre: "booleen" },
   ],
   retrait: [
     { cle: "retrait.adresse", genre: "texte" },
@@ -268,6 +269,7 @@ const LIBELLES_COURTS: Record<string, string> = {
   "livraison.seuil_gratuite_millimes": "Livraison offerte dès",
   "livraison.transporteur": "Transporteur",
   "livraison.supplement_poids": "Supplément au poids",
+  "livraison.seuil_apres_remise": "Seuil de la livraison offerte après le code promo",
   "paiement.cod_actif": "Paiement à la livraison",
   "paiement.konnect_actif": "Paiement en ligne",
   "catalogue.afficher_prix_barres": "Prix barrés",

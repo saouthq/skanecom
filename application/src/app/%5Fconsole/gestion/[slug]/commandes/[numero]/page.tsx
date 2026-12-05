@@ -141,6 +141,7 @@ const HEURE = new Intl.DateTimeFormat("fr-FR", { weekday: "long", hour: "2-digit
 const FAIT: Record<string, string> = {
   defaire: "Geste défait : la commande est revenue à l'étape d'avant.",
   "annuler-retour": "Retour annulé : les pièces et l'argent sont revenus comme avant.",
+  "paiement-rembourse": "Remboursement noté : la commande est soldée.",
   saisie: "Commande enregistrée.",
   comptoir: "Vente enregistrée : remise et payée au comptoir.",
   "appel-confirmee": "Commande confirmée : elle passe à la préparation.",
@@ -548,6 +549,8 @@ export default async function FicheCommande({
             {f.mode_paiement === "konnect" ? (
               f.statut_paiement === "paye"
                 ? <span className="ui-etat ui-etat-vert"><Icone nom="coche" taille={12} /> Payée en ligne</span>
+                : f.statut_paiement === "rembourse"
+                  ? <span className="ui-etat">Paiement en ligne remboursé</span>
                 : f.statut_paiement === "echoue"
                   ? <span className="ui-etat ui-etat-rouge">Paiement en ligne non abouti</span>
                   : <span className="ui-etat ui-etat-ambre">Paiement en ligne en attente</span>
@@ -1034,7 +1037,26 @@ export default async function FicheCommande({
                       ? `${(retrait ? LIBELLES_ORIGINE_NON_RETRAIT : LIBELLES_ORIGINE_REFUS)[f.refus_origine ?? ""] ?? statut}${f.refus_commentaire ? ` : ${f.refus_commentaire}` : ""}.${colisEnRetour ? "" : " Le stock est revenu."}`
                       : `Motif : ${f.motif_annulation ?? "non précisé"}. Le stock est revenu.`}
                 </p>
-                {payeeEnLigne && f.statut !== "livree" ? <p className="bo-action-aide">{REMBOURSER}</p> : null}
+                {/* Payée en ligne, puis annulée ou refusée (le paiement a pu arriver après) : à rembourser, puis le noter. */}
+                {payeeEnLigne && f.statut !== "livree" ? (
+                  <div className="message message-attention bo-a-rembourser" role="note" id="a-rembourser">
+                    <p><b>{formatePrix(f.total_millimes)} payés en ligne : à rembourser au client.</b> {REMBOURSER}</p>
+                    {peut(role, ["proprietaire", "admin"]) ? (
+                      <Confirmation
+                        id="paiement-rembourse"
+                        declencheur="Remboursement fait"
+                        classeDeclencheur="btn btn-second btn-petit"
+                        titre="Le client est remboursé ?"
+                        texte={`Les ${formatePrix(f.total_millimes)} lui ont été rendus depuis votre espace Konnect. Noté au journal de la commande.`}
+                        action={action}
+                        champs={{ action: "paiement-rembourse" }}
+                        bouton="Oui, remboursé"
+                      />
+                    ) : null}
+                  </div>
+                ) : enLigne && f.statut_paiement === "rembourse" ? (
+                  <p className="bo-action-aide"><Icone nom="coche" taille={14} /> Paiement en ligne remboursé au client.</p>
+                ) : null}
                 {colisEnRetour ? (
                   <div className="bo-retour">
                     <p className="bo-action-aide"><b>Le colis revient.</b> {articles > 1

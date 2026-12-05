@@ -252,7 +252,7 @@ export default async function TableauDeBord({
               <div className="carte-tete">
                 <div>
                   <h2 id="tb-produits" className="carte-titre-icone"><Icone nom="colis" /> Ce qui se vend</h2>
-                  <p>Les articles livrés sur la période, par quantité.</p>
+                  <p>Les articles livrés sur la période, par quantité, sans ceux que les clients ont rapportés.</p>
                 </div>
               </div>
               {t.produits.length === 0 ? (

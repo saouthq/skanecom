@@ -3667,6 +3667,10 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .bo-retour-montant .aide { font-size: .75rem; }
 .bo-rendu b { color: var(--ui-texte); }
 .bo-rendu-total { margin: .5rem 0 0; font-size: .8125rem; }
+/* L'avoir : le code à donner au client, lisible et facile à recopier. */
+.bo-avoir { display: block; margin-block-start: .375rem; }
+.bo-avoir-code { display: inline-block; padding: .0625rem .5rem; border: 1px dashed var(--ui-bord-fort, currentColor); border-radius: .375rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .875rem; letter-spacing: .04em; user-select: all; }
 
 /* ==========================================================================
    LES PREMIERS PAS (revue de Luna n° 2, P7) — en tête d'Aujourd'hui, tant que

@@ -164,6 +164,13 @@ export default async function Aujourdhui({ params }: { params: Promise<{ slug: s
     .eq("boutique_id", boutique.boutique_id).not("retractation_demandee_le", "is", null).is("retractation_traitee_le", null)
     .order("retractation_demandee_le").limit(1);
   const premiereRetractation = ((retr ?? []) as { numero: string }[])[0]?.numero ?? null;
+  // Payées en ligne puis annulées ou refusées (le paiement a pu arriver après) : le client attend son argent.
+  const { data: arem, count: nbARembourser } = DIRECTION.includes(boutique.role)
+    ? await sb.from("commandes").select("numero", { count: "exact" })
+        .eq("boutique_id", boutique.boutique_id).eq("mode_paiement", "konnect").eq("statut_paiement", "paye")
+        .in("statut", ["annulee", "refusee"]).order("created_at").limit(1)
+    : { data: null, count: 0 };
+  const premiereARembourser = ((arem ?? []) as { numero: string }[])[0]?.numero ?? null;
   const taches: Tache[] = [
     ...(vitrineSeule ? tacheDemandes : []),
     {
@@ -234,6 +241,11 @@ export default async function Aujourdhui({ params }: { params: Promise<{ slug: s
       ? [{ cle: "paniers", nombre: relances.a_relancer, icone: "panier" as const, href: `${base}/paniers`, roles: PEUT_RELANCER,
           titre: relances.a_relancer > 1 ? "Paniers à relancer" : "Panier à relancer",
           detail: relances.a_relancer ? "Laissés sans commande depuis plus d'une heure : le message est prêt." : "Aucun panier laissé en route." }]
+      : []),
+    ...(nbARembourser && premiereARembourser
+      ? [{ cle: "a_rembourser", nombre: nbARembourser, icone: "billet" as NomIcone, href: `${base}/commandes/${premiereARembourser}#a-rembourser`, alerte: true,
+          titre: nbARembourser > 1 ? "Paiements en ligne à rembourser" : "Paiement en ligne à rembourser",
+          detail: "Payée en ligne, puis annulée ou refusée : remboursez le client depuis Konnect, puis « Remboursement fait »." }]
       : []),
     ...(nbRetractations && premiereRetractation
       ? [{ cle: "retractations", nombre: nbRetractations, icone: "rendre" as const, href: `${base}/commandes/${premiereRetractation}#t-retractation`, roles: CONFIRMER_RETRACTATION,

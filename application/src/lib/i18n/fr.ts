@@ -882,8 +882,12 @@ export const fr = {
     economie: (montant: string) => `Vous économisez ${montant}.`,
     /** Un montant fixe : il se lit déjà sur la pastille. */
     deduit: "Déduits de vos articles.",
+    /** Un avoir : la commande en prend ce qu'il faut, le reste demeure. */
+    avoirReste: (reste: string) => `Pris sur votre avoir : il vous restera ${reste} pour une prochaine commande.`,
+    avoirUtilise: "Pris sur votre avoir : il sera utilisé en entier.",
     livraisonOfferte: "La livraison vous est offerte.",
     livraisonAttente: "La livraison vous sera offerte : il reste à choisir votre gouvernorat.",
+    livraisonReprise: "Avec la remise, la commande passe sous le seuil de la livraison offerte : les frais de livraison s'ajoutent.",
     raisons: {
       inconnu: "Ce code n'existe pas dans cette boutique : vérifiez qu'il est bien écrit.",
       coupe: "Ce code n'est plus valable.",

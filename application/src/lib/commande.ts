@@ -84,6 +84,8 @@ export type Devis = {
   code?: CodeDevis | null;
   /** Ce que le code retire (déjà déduit de total_millimes). */
   remise_millimes?: number;
+  /** Réglage livraison.seuil_apres_remise : la remise fait repasser sous le seuil de la livraison offerte. */
+  livraison_reprise?: boolean;
   total_millimes: number | null;
 };
 
@@ -101,6 +103,10 @@ export type CodeDevis = {
   manque_millimes: number | null;
   debut: string | null;
   fin: string | null;
+  /** Un avoir rendu sur un retour : un solde, dont la commande prend ce qu'il faut. */
+  avoir?: boolean;
+  /** Ce qui reste de l'avoir avant cette commande. */
+  solde_millimes?: number | null;
 };
 
 /** Les raisons de refus de la base, plus deux de la vitrine. */

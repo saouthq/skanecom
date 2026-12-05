@@ -19,14 +19,16 @@ export type RetoursCommande = {
   rembourse_millimes: number;
   lignes: { ligne_id: string; nom: string; libelle: string | null; sku: string | null; quantite: number; prix_unitaire_millimes: number; retournees: number; en_catalogue: boolean }[];
   retours: { nom: string; libelle: string | null; quantite: number; remis_en_stock: boolean; raison: string; note: string | null; le: string; auteur: string | null }[];
-  remboursements: { montant_millimes: number; mode: string; le: string; auteur: string | null }[];
+  remboursements: { montant_millimes: number; mode: string; le: string; auteur: string | null;
+    /** Le code donné au client pour un avoir (…_restes_relecture) : à taper au moment de commander. */
+    avoir?: { code: string; fin: string | null; solde_millimes: number } | null }[];
 };
 
 /** Ce qui est rendu au client avec le retour. */
 export const MODES_REMBOURSEMENT: [string, string][] = [
   ["especes", "Remboursé en espèces"],
   ["virement", "Remboursé par virement"],
-  ["avoir", "Un avoir à remettre au client (noté ici)"],
+  ["avoir", "Un avoir : un code à donner au client, valable un an, en une ou plusieurs commandes"],
   ["echange", "Échangé contre une autre pièce"],
   ["aucun", "Rien n'est rendu"],
 ];
@@ -41,6 +43,7 @@ export const RAISONS_RETOUR: [string, string][] = [
 ];
 
 const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" });
+const JOUR_AN = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
 const HEURE = new Intl.DateTimeFormat("fr-FR", { weekday: "long", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
 
 /** Le dernier retour, s'il s'annule encore (24 heures, rien d'engagé après ; migration …_annuler_retour). */
@@ -107,6 +110,15 @@ export function RetourClient({ action, retours, peutRetourner, annulable = null,
               <span>
                 {r.mode === "echange" ? <b>Échangé contre une autre pièce</b> : <><b>{formateMontant(r.montant_millimes)} TND rendus</b> {RENDU[r.mode] ?? ""}</>}
                 <span className="discret">{" · "}{JOUR.format(new Date(r.le))}{r.auteur ? `, ${r.auteur}` : ""}</span>
+                {r.avoir ? (
+                  <span className="bo-avoir">
+                    Code à donner au client : <b className="bo-avoir-code">{r.avoir.code}</b>
+                    <span className="discret">
+                      {r.avoir.solde_millimes <= 0 ? " · utilisé en entier"
+                        : ` · à taper au moment de commander${r.avoir.solde_millimes < r.montant_millimes ? ` · il reste ${formateMontant(r.avoir.solde_millimes)} TND` : ""}${r.avoir.fin ? ` · valable jusqu'au ${JOUR_AN.format(new Date(r.avoir.fin))}` : ""}`}
+                    </span>
+                  </span>
+                ) : null}
               </span>
             </li>
           ))}

@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { clientSession } from "@/lib/console/session";
-import { memeOrigine, vers } from "@/lib/console/http";
+import { clientService } from "@/lib/console/service";
+import { ipDe, memeOrigine, vers } from "@/lib/console/http";
 import { LONGUEUR_MOT_DE_PASSE } from "@/lib/console/equipe";
 import { retourCompte, sessionCompte } from "@/lib/console/compte";
 
@@ -20,11 +21,18 @@ export async function POST(req: Request) {
   if (nouveau.length < LONGUEUR_MOT_DE_PASSE) return dit("erreur", `Le nouveau mot de passe doit faire ${LONGUEUR_MOT_DE_PASSE} caractères au moins.`);
   if (nouveau !== String(f.get("confirmation") ?? "")) return dit("erreur", "Les deux saisies du nouveau mot de passe ne sont pas identiques.");
 
+  // Les essais comptent comme ceux de la connexion : une session laissée ouverte ne sert pas à deviner le mot de passe.
+  const ip = ipDe(req);
+  const service = clientService(ip);
+  const { data: attente } = await service.rpc("connexion_attente", { p_email: moi.email, p_ip: ip });
+  if (Number(attente) > 0) return dit("erreur", `Trop d'essais : réessayez dans ${Number(attente)} minute${Number(attente) > 1 ? "s" : ""}.`);
+
   // L'actuel, vérifié par une connexion à part, aussitôt refermée.
   const verif = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const { error: faux } = await verif.auth.signInWithPassword({ email: moi.email, password: actuel });
+  await service.rpc("connexion_noter", { p_email: moi.email, p_ip: ip, p_reussie: !faux }).then(() => null, () => null);
   if (faux) return dit("erreur", "Le mot de passe actuel n'est pas le bon.");
   await verif.auth.signOut({ scope: "local" });
 

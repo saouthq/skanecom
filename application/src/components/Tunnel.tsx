@@ -1270,12 +1270,20 @@ function ChampCode({ id, code, devis, onAppliquer, onRetirer }: {
     return (
       <div className="tunnel-promo tunnel-promo-applique" ref={refApplique} tabIndex={-1} role="status">
         <span className="tunnel-promo-puce">
-          <Coche taille={14} /> <b>{info.code}</b> <span>{t.promo.offre(info.type, info.valeur, formatePrix)}</span>
+          <Coche taille={14} /> <b>{info.code}</b>{" "}
+          {/* Un montant plus grand que les articles (un avoir surtout) : ce qui est vraiment déduit. */}
+          <span>{info.type === "montant" && devis?.remise_millimes != null && devis.remise_millimes < (info.valeur ?? 0)
+            ? `−${formatePrix(devis.remise_millimes)}` : t.promo.offre(info.type, info.valeur, formatePrix)}</span>
         </span>
         <span className="legende">
           {offerte
             ? devis?.frais_livraison_millimes === null ? t.promo.livraisonAttente : t.promo.livraisonOfferte
+            : info.avoir && info.solde_millimes != null
+              ? info.solde_millimes - (devis?.remise_millimes ?? 0) > 0
+                ? t.promo.avoirReste(formatePrix(info.solde_millimes - (devis?.remise_millimes ?? 0)))
+                : t.promo.avoirUtilise
             : info.type === "montant" ? t.promo.deduit : t.promo.economie(formatePrix(devis?.remise_millimes ?? 0))}
+          {devis?.livraison_reprise ? <> {t.promo.livraisonReprise}</> : null}
         </span>
         <button type="button" className="btn-lien legende" aria-label={t.promo.retirer}
           onClick={() => { aFocaliser.current = "saisie"; setSaisie(""); setOuvert(true); onRetirer(); }}>

@@ -40,6 +40,18 @@ const DUREE_FERMEE = 10_000;
 // La base ne répond pas : l'instantané sert, et on ne la redemande pas à chaque page.
 const DUREE_SECOURS = 30_000;
 const memoire = new Map<string, Entree>();
+// Bornée : un robot qui essaie des milliers de domaines inventés ne fait pas grossir le Worker
+// sans fin. La Map garde l'ordre d'insertion : la première entrée est la moins récemment servie.
+const MEMOIRE_MAX = 2000;
+function garder(hote: string, entree: Entree) {
+  memoire.delete(hote);
+  memoire.set(hote, entree);
+  while (memoire.size > MEMOIRE_MAX) {
+    const plusVieux = memoire.keys().next().value;
+    if (plusVieux === undefined) break;
+    memoire.delete(plusVieux);
+  }
+}
 const ANNUAIRE = instantane as Record<string, string>;
 /** Le domaine principal de chaque boutique, figé au déploiement (outils/annuaire.mjs). */
 const PRINCIPAUX = principaux as Record<string, string>;
@@ -88,7 +100,10 @@ async function demandeALaBase(hote: string): Promise<Resolution> {
 
 export async function resoudre(hote: string): Promise<Resolution> {
   const connu = memoire.get(hote);
-  if (connu && connu.expire > Date.now()) return connu.resolution;
+  if (connu && connu.expire > Date.now()) {
+    garder(hote, connu);
+    return connu.resolution;
+  }
 
   // Un domaine de l'instantané : la base dit son état d'aujourd'hui (une seule
   // demande, courte) ; si elle ne répond pas, l'instantané reste la réponse.
@@ -96,11 +111,11 @@ export async function resoudre(hote: string): Promise<Resolution> {
   if (slug) {
     try {
       const resolution = await etatDeLaBoutique(slug);
-      memoire.set(hote, { resolution, expire: Date.now() + (resolution.etat === "boutique" ? DUREE_CONNU : resolution.etat === "inconnu" ? DUREE_INCONNU : DUREE_FERMEE) });
+      garder(hote, { resolution, expire: Date.now() + (resolution.etat === "boutique" ? DUREE_CONNU : resolution.etat === "inconnu" ? DUREE_INCONNU : DUREE_FERMEE) });
       return resolution;
     } catch {
       const resolution: Resolution = connu?.resolution ?? { etat: "boutique", slug, ...(PRINCIPAUX[slug] ? { principal: PRINCIPAUX[slug] } : {}) };
-      memoire.set(hote, { resolution, expire: Date.now() + DUREE_SECOURS });
+      garder(hote, { resolution, expire: Date.now() + DUREE_SECOURS });
       return resolution;
     }
   }
@@ -113,7 +128,7 @@ export async function resoudre(hote: string): Promise<Resolution> {
       if (!["TimeoutError", "AbortError"].includes((e as Error)?.name)) throw e;
       return demandeALaBase(hote);
     });
-    memoire.set(hote, {
+    garder(hote, {
       resolution,
       expire: Date.now() + (resolution.etat === "inconnu" ? DUREE_INCONNU : resolution.etat === "fermee" ? DUREE_FERMEE : DUREE_CONNU),
     });

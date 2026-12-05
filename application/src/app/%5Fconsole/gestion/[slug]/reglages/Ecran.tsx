@@ -670,6 +670,9 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     <ul className="rg-inters" role="list">
                       <Interrupteur cle="livraison.supplement_poids" valeur={auPoids} titre="Supplément selon le poids du colis"
                         aide="Le supplément de sa tranche (plus bas) s'ajoute au tarif. La livraison offerte reste offerte, supplément compris." />
+                      <Interrupteur cle="livraison.seuil_apres_remise" valeur={Boolean(v("livraison.seuil_apres_remise"))}
+                        titre="La livraison offerte se juge après le code promo"
+                        aide="Éteint : le seuil compte les articles avant la remise d'un code (310 TND d'articles, 20 TND de remise : livraison offerte dès 300). Allumé : il compte ce que le client paie (290 TND : la livraison est payée)." />
                     </ul>
                   </fieldset>
                   <Pied modifie={modifie} retour={retourDe("livraison")} />
