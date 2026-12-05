@@ -190,6 +190,7 @@ bun run parcours                               # le testeur « humain » : souri
 bun run parcours:console                       # la console SkanEcom : créer, régler, importer une boutique
 bun run parcours:commande                      # une vraie commande dans chaque gabarit (base fraîche : outils/essayer.sh)
 bun run parcours:gestion                       # l'équipe de Maymar traite ses commandes au backoffice
+bun run parcours:vie                           # la vie d'un commerçant, d'une traite, sur une boutique neuve (base fraîche)
 bun run apercu                                 # captures des pages clés des boutiques
 bun run essai:skanfact-reel                    # contre un VRAI SkanFact d'essai (cadrage 06, § 4 ter : SKANFACT_REEL)
 ```

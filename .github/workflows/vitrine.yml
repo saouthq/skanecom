@@ -140,6 +140,11 @@ jobs:
           # Le backoffice : l'équipe confirme, expédie, livre, refuse, annule ;
           # rôles, double authentification du gérant, éditeur de la vitrine.
           - { nom: backoffice, script: "parcours:gestion", dossier: gestion }
+          # La vie d'un commerçant, d'une traite, sur une boutique neuve : la console la
+          # crée, le propriétaire entre au téléphone, livraison, produits, ouverture,
+          # trois clientes, la journée (confirmer, livrer, refus, versement, retour),
+          # une préparatrice, puis la boutique grandit (rayons, gestes groupés, prix).
+          - { nom: "la vie d'un commerçant", script: "parcours:vie", dossier: vie }
           - { nom: "aperçu des cinq boutiques", script: apercu, dossier: apercu }
           # Le référencement : un robot lit chaque vitrine comme Google (titres, descriptions,
           # adresses canoniques, données structurées, indexation des démonstrations fermée,
