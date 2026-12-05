@@ -137,7 +137,9 @@ function valeur(v: unknown, format: Format = "texte"): string {
   if (v === null || v === undefined || v === "") return "";
   switch (format) {
     case "montant":
-      return formateMontant(Number(v));
+      // Le moins d'écran (U+2212) n'est pas un signe pour Excel : un écart
+      // négatif deviendrait du texte, ignoré par SOMME(). Le tableur veut « - ».
+      return formateMontant(Number(v)).replace("−", "-");
     case "date":
       return DATE.format(new Date(String(v))).replace(",", "");
     case "jour":
@@ -153,8 +155,9 @@ function valeur(v: unknown, format: Format = "texte"): string {
  *  guillemet ou un retour à la ligne ; et jamais interprétée comme une
  *  formule par le tableur (=, +, -, @ en tête : injection de formule). */
 function cellule(texte: string): string {
-  // (un nombre, un téléphone « +216… » ou un mouvement « -2 » ne sont pas des formules)
-  const sure = /^[=+\-@\t\r]/.test(texte) && !/^[-+]?\d[\d ]*([,.]\d+)?$/.test(texte) ? `'${texte}` : texte;
+  // (un nombre, un téléphone « +216… », un mouvement « -2 » ou un écart
+  // « -1 249,000 » — milliers à l'espace insécable — ne sont pas des formules)
+  const sure = /^[=+\-@\t\r]/.test(texte) && !/^[-+]?\d[\d  ]*([,.]\d+)?$/.test(texte) ? `'${texte}` : texte;
   return /[";\r\n]/.test(sure) ? `"${sure.replace(/"/g, '""')}"` : sure;
 }
 

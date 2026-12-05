@@ -106,7 +106,13 @@ export function pageMaintenance(nom: string | null, message: string | null, marq
   const chiffres = (t?: string) => (t ?? "").replace(/[^0-9+]/g, "");
   const wa = chiffres(m.whatsapp).replace(/^\+/, "");
   const tel = chiffres(m.telephone);
-  const insta = (m.instagram ?? "").replace(/^@/, "").replace(/[^A-Za-z0-9._]/g, "");
+  // Le compte (« @maison.selma ») ou l'adresse du profil (« https://instagram.com/maison.selma »,
+  // admise par la base) : d'une adresse, on garde le compte, premier segment du chemin.
+  const instaBrut = (m.instagram ?? "").trim();
+  const instaCompte = /^https?:\/\//i.test(instaBrut)
+    ? (/^https?:\/\/(?:[a-z0-9-]+\.)*instagram\.com\/([^/?#]*)/i.exec(instaBrut)?.[1] ?? "")
+    : instaBrut;
+  const insta = instaCompte.replace(/^@/, "").replace(/[^A-Za-z0-9._]/g, "");
   const contacts = [
     wa.length >= 8 ? `<a class="btn plein" href="https://wa.me/${wa}" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3Zm0 2a7 7 0 1 1-3.6 13l-.3-.2-2.7.7.7-2.6-.2-.3A7 7 0 0 1 12 5Zm-3 3.5c-.2 0-.5 0-.7.3-.3.3-.9.9-.9 2.1s.9 2.4 1 2.6c.1.2 1.8 2.8 4.4 3.8 2.1.8 2.6.7 3 .6.5 0 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.5-.3-1.8-.8c-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1-.3-.1-1.1-.4-2.1-1.3-.8-.7-1.3-1.5-1.4-1.8-.2-.3 0-.4.1-.5l.4-.5.3-.4v-.5l-.8-2c-.2-.5-.4-.5-.6-.5H9Z"/></svg>Écrire sur WhatsApp</a>` : "",
     tel.length >= 8 ? `<a class="btn contour" href="tel:${tel}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 3h2.8l1.4 4.2-2 1.4a12 12 0 0 0 6.6 6.6l1.4-2 4.2 1.4v2.8A2.6 2.6 0 0 1 18.4 20 15.4 15.4 0 0 1 4 5.6 2.6 2.6 0 0 1 6.6 3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Appeler</a>` : "",

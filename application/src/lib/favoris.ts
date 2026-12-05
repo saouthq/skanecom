@@ -20,20 +20,39 @@ const SLUG = /^[a-z0-9-]{1,120}$/;
 
 const cle = () => `skanecom.favoris.${document.documentElement.dataset.boutique ?? "boutique"}.v1`;
 
-function lit(): string[] {
+/** Ce que le navigateur garde sous cette clé ; `undefined` : lecture refusée. */
+function brutDe(c: string): string | null | undefined {
   try {
-    const brut = JSON.parse(window.localStorage.getItem(cle()) ?? "[]");
-    return Array.isArray(brut) ? brut.filter((s): s is string => typeof s === "string" && SLUG.test(s)).slice(0, MAX) : VIDE;
+    return window.localStorage.getItem(c);
+  } catch {
+    return undefined;
+  }
+}
+
+function lit(brut: string | null | undefined): string[] {
+  if (brut == null) return VIDE;
+  try {
+    const v = JSON.parse(brut);
+    return Array.isArray(v) ? v.filter((s): s is string => typeof s === "string" && SLUG.test(s)).slice(0, MAX) : VIDE;
   } catch {
     return VIDE;
   }
 }
 
+/* La liste que la page garde quand le stockage a refusé de l'écrire, avec ce
+   que le stockage tenait alors : elle vaut tant qu'il n'a pas bougé (un
+   autre onglet qui écrit reprend la main). */
+let memoire: { cle: string; brut: string | null | undefined; liste: string[] } | null = null;
+
 function ecrit(liste: string[]): void {
+  const c = cle();
+  const gardee = liste.slice(0, MAX);
   try {
-    window.localStorage.setItem(cle(), JSON.stringify(liste.slice(0, MAX)));
+    window.localStorage.setItem(c, JSON.stringify(gardee));
+    memoire = null;
   } catch {
-    /* stockage refusé */
+    /* stockage refusé : la page garde la liste */
+    memoire = { cle: c, brut: brutDe(c), liste: gardee };
   }
   window.dispatchEvent(new CustomEvent(EVENEMENT));
 }
@@ -57,7 +76,7 @@ export function estFavori(liste: string[], slug: string): boolean {
 
 /** Le cœur touché : ajoute en tête, ou retire. */
 export function basculeFavori(slug: string): boolean {
-  const liste = lit();
+  const liste = instantane();
   const aime = !liste.includes(slug);
   ecrit(aime ? [slug, ...liste.filter((s) => s !== slug)] : liste.filter((s) => s !== slug));
   void garde(aime ? [slug] : [], aime ? [] : [slug]);
@@ -67,21 +86,22 @@ export function basculeFavori(slug: string): boolean {
 /** À la connexion (ou au premier passage connecté) : la liste du navigateur
  *  rejoint celle du compte, et le navigateur reprend la liste fusionnée. */
 export async function fusionneFavoris(): Promise<void> {
-  const fusion = await garde(lit(), []);
+  const fusion = await garde(instantane(), []);
   if (fusion) ecrit(fusion);
 }
 
 let dernierBrut: string | null | undefined;
 let dernier: string[] = VIDE;
 
+/** La liste en cours : celle du navigateur, ou celle que la page garde. */
 function instantane(): string[] {
-  let brut: string | null = null;
-  try {
-    brut = window.localStorage.getItem(cle());
-  } catch {}
+  const c = cle();
+  const brut = brutDe(c);
+  if (memoire && memoire.cle === c && memoire.brut === brut) return memoire.liste;
+  memoire = null;
   if (brut !== dernierBrut) {
     dernierBrut = brut;
-    dernier = lit();
+    dernier = lit(brut);
   }
   return dernier;
 }

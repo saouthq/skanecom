@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const page = critereSeul(f) ? pageFiltree(cadre, f, await listeProduits(cadre.boutique.id, versCriteres(f), f.tri, f.page), null, cadre.boutique.nb_produits) : null;
   return {
     title: page?.titre ?? (cadre.theme.structure === "studio" ? texte(cadre.theme.textes, "catalogue_titre", t.studio.realisations) : t.catalogue.titre),
-    description: page?.description ?? t.seo.catalogueDescription(cadre.boutique.nom),
+    description: page?.description ?? t.seo.catalogueDescription(cadre.boutique.nom, cadre.siteVitrine ? null : cadre.livraison.cod),
     alternates: { canonical: cheminFiltres("/catalogue", f) },
     ...(nombreFiltresActifs(f) > 0 && !page ? { robots: { index: false, follow: true } } : {}),
   };

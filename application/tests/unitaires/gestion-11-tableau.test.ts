@@ -1,0 +1,158 @@
+import { describe, expect, test } from "bun:test";
+import { DIRECTION, delta, duree, pourcent, ventilation, type ArgentLivre } from "@/lib/gestion/tableau";
+
+/* Le tableau de bord : qui le lit, les pourcentages à la française, les
+   durées (espaces insécables), les évolutions d'une période à l'autre et la
+   ventilation de l'argent livré. */
+
+const INS = "\u00a0";
+// Devant « % », Intl met une espace insécable : U+00A0 ou U+202F selon la version d'ICU du moteur.
+const pc = (n: string) => new RegExp(`^${n}[\\u00a0\\u202f]%$`);
+
+describe("DIRECTION : qui lit le tableau de bord", () => {
+  test("le propriétaire, l'administrateur et la lecture seule ; pas les employés", () => {
+    expect(DIRECTION).toEqual(["proprietaire", "admin", "lecture"]);
+    expect(DIRECTION).not.toContain("confirmateur");
+    expect(DIRECTION).not.toContain("preparateur");
+  });
+});
+
+describe("pourcent : des pourcentages à la française", () => {
+  test("0,724 → « 72 % », arrondi à l'unité, espace insécable avant « % »", () => {
+    expect(pourcent(0.724)).toMatch(pc("72"));
+    expect(pourcent(0.725)).toMatch(pc("73"));
+    expect(pourcent(0)).toMatch(pc("0"));
+    expect(pourcent(1)).toMatch(pc("100"));
+  });
+
+  test("au-delà de 100 % et en négatif, le nombre reste juste", () => {
+    expect(pourcent(1.5)).toMatch(pc("150"));
+    expect(pourcent(-0.12)).toMatch(pc("-12"));
+  });
+
+  test("sans valeur : un tiret cadratin", () => {
+    expect(pourcent(null)).toBe("—");
+    expect(pourcent(undefined)).toBe("—");
+  });
+});
+
+describe("duree : des minutes en mots courts", () => {
+  test("sous l'heure : « 45 min », jamais « 0 min »", () => {
+    expect(duree(45)).toBe(`45${INS}min`);
+    expect(duree(1)).toBe(`1${INS}min`);
+    expect(duree(0)).toBe(`1${INS}min`);
+    expect(duree(0.3)).toBe(`1${INS}min`);
+    expect(duree(59)).toBe(`59${INS}min`);
+  });
+
+  test("de une à 48 heures : « 2 h 10 », minutes sur deux chiffres", () => {
+    expect(duree(130)).toBe(`2${INS}h${INS}10`);
+    expect(duree(65)).toBe(`1${INS}h${INS}05`);
+    expect(duree(2879)).toBe(`47${INS}h${INS}59`);
+  });
+
+  test("une heure ronde : « 2 h », sans « 00 »", () => {
+    expect(duree(60)).toBe(`1${INS}h`);
+    expect(duree(120)).toBe(`2${INS}h`);
+  });
+
+  test("à partir de 48 heures : en jours arrondis (3000 min → « 2 j »)", () => {
+    expect(duree(2880)).toBe(`2${INS}j`);
+    expect(duree(3000)).toBe(`2${INS}j`);
+    expect(duree(5040)).toBe(`4${INS}j`);
+    expect(duree(10 * 1440)).toBe(`10${INS}j`);
+  });
+
+  test("le nombre ne se sépare jamais de son unité : aucune espace ordinaire", () => {
+    for (const m of [1, 45, 65, 130, 3000]) expect(duree(m)).not.toContain(" ");
+  });
+
+  test("une durée non entière est arrondie avant d'être découpée : jamais « 1 h 60 » ni « 60 min »", () => {
+    expect(duree(119.6)).toBe(`2${INS}h`);
+    expect(duree(59.6)).toBe(`1${INS}h`);
+    expect(duree(119.4)).toBe(`1${INS}h${INS}59`);
+    expect(duree(59.4)).toBe(`59${INS}min`);
+    expect(duree(2879.6)).toBe(`2${INS}j`);
+  });
+});
+
+describe("delta : l'évolution d'un chiffre d'une période à l'autre", () => {
+  test("relative : 100 → 112 se lit « 12 % » en hausse", () => {
+    expect(delta(112, 100)).toEqual({ sens: 1, texte: "12 %" });
+  });
+
+  test("relative : 100 → 97 se lit « 3 % » en baisse (la valeur absolue, le sens dit la flèche)", () => {
+    expect(delta(97, 100)).toEqual({ sens: -1, texte: "3 %" });
+  });
+
+  test("moins d'un demi-pour-cent d'écart : « stable »", () => {
+    expect(delta(100.4, 100)).toEqual({ sens: 0, texte: "stable" });
+    expect(delta(100, 100)).toEqual({ sens: 0, texte: "stable" });
+  });
+
+  test("le double se lit « 100 % », de 0 vers rien « 100 % » en baisse", () => {
+    expect(delta(200, 100)).toEqual({ sens: 1, texte: "100 %" });
+    expect(delta(0, 50)).toEqual({ sens: -1, texte: "100 %" });
+  });
+
+  test("la période précédente à 0 : pas d'évolution relative (division par zéro)", () => {
+    expect(delta(12, 0)).toBeNull();
+  });
+
+  test("une valeur manquante d'un côté ou de l'autre : rien", () => {
+    expect(delta(null, 10)).toBeNull();
+    expect(delta(10, null)).toBeNull();
+    expect(delta(undefined, 10)).toBeNull();
+    expect(delta(10, undefined)).toBeNull();
+  });
+
+  test("en points pour un taux : 0,70 → 0,75 se lit « 5 pts »", () => {
+    expect(delta(0.75, 0.7, true)).toEqual({ sens: 1, texte: "5 pts" });
+    expect(delta(0.6, 0.72, true)).toEqual({ sens: -1, texte: "12 pts" });
+  });
+
+  test("un seul point : « 1 pt », au singulier", () => {
+    expect(delta(0.31, 0.3, true)).toEqual({ sens: 1, texte: "1 pt" });
+    expect(delta(0.3, 0.31, true)).toEqual({ sens: -1, texte: "1 pt" });
+  });
+
+  test("en points, un écart de moins d'un demi-point : « stable »", () => {
+    expect(delta(0.304, 0.3, true)).toEqual({ sens: 0, texte: "stable" });
+  });
+
+  test("en points, une période précédente à 0 se compare quand même", () => {
+    expect(delta(0.2, 0, true)).toEqual({ sens: 1, texte: "20 pts" });
+  });
+});
+
+describe("ventilation : où est l'argent livré", () => {
+  const argent = (autres: Partial<ArgentLivre> = {}): ArgentLivre => ({
+    livre_millimes: 500000, recu_millimes: 300000, chez_livreurs_millimes: 150000, retenu_millimes: 50000, rembourse_millimes: 20000, ...autres,
+  });
+
+  test("reçu, chez les livreurs, retenu, rendu : dans cet ordre", () => {
+    expect(ventilation(argent())).toEqual([
+      ["Reçu", 300000],
+      ["Chez les livreurs", 150000],
+      ["Retenu par les livreurs", 50000],
+      ["Rendu aux clients", 20000],
+    ]);
+  });
+
+  test("ce qui est nul n'est pas listé", () => {
+    expect(ventilation(argent({ chez_livreurs_millimes: 0, retenu_millimes: 0, rembourse_millimes: 0 }))).toEqual([["Reçu", 300000]]);
+  });
+
+  test("le livré lui-même n'est pas une ligne de la ventilation", () => {
+    expect(ventilation(argent()).map(([l]) => l)).not.toContain("Livré");
+  });
+
+  test("un montant négatif (une correction) reste visible", () => {
+    expect(ventilation(argent({ recu_millimes: -1000, chez_livreurs_millimes: 0, retenu_millimes: 0, rembourse_millimes: 0 }))).toEqual([["Reçu", -1000]]);
+  });
+
+  test("tout à zéro, ou rien : une liste vide", () => {
+    expect(ventilation(argent({ recu_millimes: 0, chez_livreurs_millimes: 0, retenu_millimes: 0, rembourse_millimes: 0 }))).toEqual([]);
+    expect(ventilation(undefined)).toEqual([]);
+  });
+});

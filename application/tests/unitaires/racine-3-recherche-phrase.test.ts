@@ -1,0 +1,320 @@
+import { describe, expect, test } from "bun:test";
+import { comprendre, normalise, type ContexteRecherche } from "@/lib/recherche-phrase";
+
+/* « valise cabine noire à moins de 200 dinars » devient : le rayon Valises,
+   la taille Cabine 55 cm, la couleur Noir, au plus 200 TND. Ne se comprend
+   que ce que la boutique a : ses rayons, les valeurs de ses déclinaisons. */
+
+const boutique: ContexteRecherche = {
+  rayons: [
+    { slug: "valises", nom: "Valises" },
+    { slug: "sacs-a-dos", nom: "Sacs à dos" },
+    { slug: "linge", nom: "Linge de maison" },
+  ],
+  axes: [
+    { cle: "taille", nom: "Taille", valeurs: ["Cabine 55 cm", "Soute M", "Soute L"] },
+    { cle: "couleur", nom: "Couleur", valeurs: ["Noir", "Bleu marine", "Gris", "Blanc"] },
+  ],
+};
+
+describe("normalise — la phrase ramenée à sa plus simple écriture", () => {
+  test("minuscules et sans accents", () => {
+    expect(normalise("ÉCRU Été À Noël")).toBe("ecru ete a noel");
+  });
+
+  test("l'apostrophe typographique devient droite et détache le mot qui suit", () => {
+    expect(normalise("L’été d'Aïcha")).toBe("l' ete d' aicha");
+  });
+
+  test("la ponctuation autre que , . ' - devient une espace, les espaces se resserrent", () => {
+    expect(normalise("  valise !!  (cabine) ?? ")).toBe("valise cabine");
+  });
+
+  test("les chiffres, la virgule et le point des montants sont gardés", () => {
+    expect(normalise("199,5 DT")).toBe("199,5 dt");
+    expect(normalise("Sous-siège")).toBe("sous-siege");
+  });
+
+  test("une phrase vide reste vide", () => {
+    expect(normalise("")).toBe("");
+    expect(normalise("   ")).toBe("");
+  });
+
+  test("la virgule et le point collés à un mot sont de la ponctuation (« valise, noire. »)", () => {
+    expect(normalise("Valise, noire.")).toBe("valise noire");
+    expect(normalise("cabine,noire")).toBe("cabine noire");
+    // Entre deux chiffres, ils restent : c'est un montant.
+    expect(normalise("moins de 199,5. Noire")).toBe("moins de 199,5 noire");
+    expect(normalise("199.5")).toBe("199.5");
+  });
+});
+
+describe("comprendre — une phrase ponctuée", () => {
+  test("« valise cabine, noire. » se comprend comme la même phrase sans ponctuation", () => {
+    const c = comprendre("valise cabine, noire.", boutique)!;
+    expect(c.rayon).toBe("valises");
+    expect(c.options).toEqual({ taille: ["Cabine 55 cm"], couleur: ["Noir"] });
+    expect(c.reste).toBe("");
+    expect(comprendre("valise, cabine", boutique)!.rayon).toBe("valises");
+  });
+
+  test("le montant décimal suivi d'un point reste lu", () => {
+    expect(comprendre("valise à moins de 199,5.", boutique)!.prixMax).toBe(200);
+  });
+
+  test("la virgule après un montant le termine : « moins de 200, 4 roues » ne lit pas 2004", () => {
+    const ctx: ContexteRecherche = { ...boutique, axes: [...boutique.axes, { cle: "roues", nom: "Roues", valeurs: ["2 roues", "4 roues"] }] };
+    const c = comprendre("valise moins de 200, 4 roues", ctx)!;
+    expect(c.prixMax).toBe(200);
+    expect(c.options).toEqual({ roues: ["4 roues"] });
+    expect(c.morceaux).toContainEqual({ genre: "prix", libelle: "200 TND au plus" });
+    expect(c.reste).toBe("");
+    expect(comprendre("valise moins de 150, 55 cm", boutique)!.prixMax).toBe(150);
+    expect(comprendre("entre 100 et 200, 4 roues", ctx)).toMatchObject({ prixMin: 100, prixMax: 200, options: { roues: ["4 roues"] } });
+    expect(comprendre("valise <200, 4 roues", ctx)!.prixMax).toBe(200);
+  });
+});
+
+describe("comprendre — la phrase type", () => {
+  test("« valise cabine noire à moins de 200 dinars » : rayon, taille, couleur, plafond", () => {
+    expect(comprendre("Valise cabine noire à moins de 200 dinars", boutique)).toEqual({
+      rayon: "valises",
+      options: { taille: ["Cabine 55 cm"], couleur: ["Noir"] },
+      prixMin: null,
+      prixMax: 200,
+      enStock: false,
+      reste: "",
+      morceaux: [
+        { genre: "rayon", libelle: "Valises" },
+        { genre: "prix", libelle: "200 TND au plus" },
+        { genre: "option", libelle: "Taille Cabine 55 cm" },
+        { genre: "option", libelle: "Couleur Noir" },
+      ],
+    });
+  });
+
+  test("une phrase dont rien n'est compris rend null (cherchée mot pour mot, comme avant)", () => {
+    expect(comprendre("bonjour", boutique)).toBeNull();
+    expect(comprendre("", boutique)).toBeNull();
+    expect(comprendre("valise", { rayons: [], axes: [] })).toBeNull();
+  });
+
+  test("les mots non compris restent, cherchés en texte ; les mots vides et les nombres seuls tombent", () => {
+    const c = comprendre("je cherche une valise noire rigide de 4 roues", boutique)!;
+    expect(c.rayon).toBe("valises");
+    expect(c.reste).toBe("rigide roues");
+  });
+});
+
+describe("comprendre — les accords", () => {
+  test("« noire », « noirs » et « Noir » se retrouvent", () => {
+    for (const mot of ["noire", "noirs", "noires", "NOIR"]) {
+      expect(comprendre(mot, boutique)!.options).toEqual({ couleur: ["Noir"] });
+    }
+  });
+
+  test("« grises » et « Gris », « blanche » et « Blanc » se retrouvent", () => {
+    expect(comprendre("grises", boutique)!.options).toEqual({ couleur: ["Gris"] });
+    expect(comprendre("blanche", boutique)!.options).toEqual({ couleur: ["Blanc"] });
+    expect(comprendre("blanches", boutique)!.options).toEqual({ couleur: ["Blanc"] });
+  });
+
+  test("le singulier trouve le rayon au pluriel : « valise » → Valises", () => {
+    expect(comprendre("valise", boutique)!.rayon).toBe("valises");
+  });
+
+  test("un mot tronqué ne coche pas une valeur : « gri » ne coche pas Gris, « noi » ne coche pas Noix", () => {
+    expect(comprendre("gri", boutique)).toBeNull();
+    const ctx: ContexteRecherche = { rayons: [], axes: [{ cle: "couleur", nom: "Couleur", valeurs: ["Noir", "Noix", "Gris"] }] };
+    expect(comprendre("noi", ctx)).toBeNull();
+    expect(comprendre("noix", ctx)!.options).toEqual({ couleur: ["Noix"] });
+    expect(comprendre("gris", ctx)!.options).toEqual({ couleur: ["Gris"] });
+  });
+
+  test("une valeur au féminin se retrouve par son masculin : « grand » → Grande, « huilé » → Huilée", () => {
+    const ctx: ContexteRecherche = {
+      rayons: [],
+      axes: [
+        { cle: "format", nom: "Format", valeurs: ["Petite", "Grande"] },
+        { cle: "finition", nom: "Finition", valeurs: ["Huilée", "Vernie"] },
+        { cle: "couleur", nom: "Couleur", valeurs: ["Noire", "Blanche"] },
+      ],
+    };
+    expect(comprendre("grand", ctx)!.options).toEqual({ format: ["Grande"] });
+    expect(comprendre("petites", ctx)!.options).toEqual({ format: ["Petite"] });
+    expect(comprendre("plateau huilé", ctx)).toMatchObject({ options: { finition: ["Huilée"] }, reste: "plateau" });
+    expect(comprendre("verni", ctx)!.options).toEqual({ finition: ["Vernie"] });
+    expect(comprendre("noir", ctx)!.options).toEqual({ couleur: ["Noire"] });
+    expect(comprendre("blanc", ctx)!.options).toEqual({ couleur: ["Blanche"] });
+  });
+
+  test("un mot tronqué ne trouve pas un rayon : « valis » ne donne pas Valises", () => {
+    expect(comprendre("valis", boutique)).toBeNull();
+    expect(comprendre("valises", boutique)!.rayon).toBe("valises");
+    const ctx: ContexteRecherche = { rayons: [{ slug: "bijoux", nom: "Bijoux" }], axes: [] };
+    expect(comprendre("bijou", ctx)!.rayon).toBe("bijoux");
+  });
+});
+
+describe("comprendre — les rayons", () => {
+  test("le nom entier d'un rayon de plusieurs mots : « linge de maison »", () => {
+    const c = comprendre("linge de maison blanc", boutique)!;
+    expect(c.rayon).toBe("linge");
+    expect(c.options).toEqual({ couleur: ["Blanc"] });
+    expect(c.morceaux[0]).toEqual({ genre: "rayon", libelle: "Linge de maison" });
+  });
+
+  test("le premier mot d'un rayon suffit s'il ne désigne que lui : « sac » → Sacs à dos", () => {
+    expect(comprendre("sac bleu marine", boutique)!.rayon).toBe("sacs-a-dos");
+  });
+
+  test("un premier mot partagé par deux rayons ne choisit ni l'un ni l'autre", () => {
+    const ctx: ContexteRecherche = {
+      rayons: [
+        { slug: "sacs-a-dos", nom: "Sacs à dos" },
+        { slug: "sacs-voyage", nom: "Sacs de voyage" },
+      ],
+      axes: [],
+    };
+    expect(comprendre("sac", ctx)).toBeNull();
+    expect(comprendre("sacs de voyage", ctx)!.rayon).toBe("sacs-voyage");
+  });
+
+  test("le nom le plus long l'emporte (« Linge de maison » avant « Linge »)", () => {
+    const ctx: ContexteRecherche = {
+      rayons: [
+        { slug: "linge", nom: "Linge" },
+        { slug: "linge-maison", nom: "Linge de maison" },
+      ],
+      axes: [],
+    };
+    expect(comprendre("linge de maison", ctx)!.rayon).toBe("linge-maison");
+    expect(comprendre("linge", ctx)!.rayon).toBe("linge");
+  });
+
+  test("un seul rayon est retenu", () => {
+    const c = comprendre("valise sac", boutique)!;
+    expect(c.morceaux.filter((m) => m.genre === "rayon")).toHaveLength(1);
+  });
+});
+
+describe("comprendre — les valeurs des déclinaisons", () => {
+  test("la valeur entière de plusieurs mots : « bleu marine »", () => {
+    expect(comprendre("bleu marine", boutique)!.options).toEqual({ couleur: ["Bleu marine"] });
+  });
+
+  test("le premier mot d'une valeur suffit s'il n'en désigne qu'une : « cabine » → Cabine 55 cm", () => {
+    expect(comprendre("cabine", boutique)!.options).toEqual({ taille: ["Cabine 55 cm"] });
+  });
+
+  test("un premier mot partagé (« soute » : M et L) ne choisit rien ; la valeur entière, si", () => {
+    expect(comprendre("soute", boutique)).toBeNull();
+    expect(comprendre("soute m", boutique)!.options).toEqual({ taille: ["Soute M"] });
+  });
+
+  test("une valeur qui commence par un nombre ne se devine pas par ce nombre", () => {
+    const ctx: ContexteRecherche = { rayons: [], axes: [{ cle: "capacite", nom: "Capacité", valeurs: ["40 L"] }] };
+    expect(comprendre("40", ctx)).toBeNull();
+    expect(comprendre("40 l", ctx)!.options).toEqual({ capacite: ["40 L"] });
+  });
+
+  test("plusieurs valeurs d'un même axe se cumulent", () => {
+    expect(comprendre("noir ou gris", boutique)!.options).toEqual({ couleur: ["Noir", "Gris"] });
+  });
+
+  test("un mot déjà pris par le rayon n'est pas repris par une valeur", () => {
+    const ctx: ContexteRecherche = { rayons: [{ slug: "noir", nom: "Noir" }], axes: [{ cle: "couleur", nom: "Couleur", valeurs: ["Noir"] }] };
+    const c = comprendre("noir", ctx)!;
+    expect(c.rayon).toBe("noir");
+    expect(c.options).toEqual({});
+  });
+});
+
+describe("comprendre — les prix", () => {
+  const prix = (phrase: string) => {
+    const c = comprendre(phrase, { rayons: [], axes: [] });
+    return c && [c.prixMin, c.prixMax];
+  };
+
+  test("les plafonds : moins de, sous, max, maximum, pas plus de, jusqu'à, inférieur à", () => {
+    for (const p of ["moins de 300", "sous 300", "max 300", "maximum 300", "pas plus de 300", "jusqu'à 300", "jusqu’à 300", "inférieur à 300"]) {
+      expect(prix(p)).toEqual([null, 300]);
+    }
+  });
+
+  test("les planchers : plus de, à partir de, au moins, minimum, supérieur à", () => {
+    for (const p of ["plus de 50", "à partir de 50", "au moins 50", "min 50", "minimum 50", "supérieur à 50"]) {
+      expect(prix(p)).toEqual([50, null]);
+    }
+  });
+
+  test("une fourchette « entre … et … », dans n'importe quel ordre", () => {
+    expect(prix("entre 100 et 300 dinars")).toEqual([100, 300]);
+    expect(prix("entre 300 et 100")).toEqual([100, 300]);
+  });
+
+  test("un plancher et un plafond dans la même phrase font une fourchette", () => {
+    expect(prix("plus de 100 et pas plus de 300 dt")).toEqual([100, 300]);
+  });
+
+  test("un plancher au-dessus du plafond est remis dans l'ordre", () => {
+    expect(prix("plus de 300 et moins de 100")).toEqual([100, 300]);
+  });
+
+  test("les écritures du montant : 200dt, 200 tnd, 200 d, 1 200, 199,5", () => {
+    expect(prix("moins de 200dt")).toEqual([null, 200]);
+    expect(prix("moins de 200 tnd")).toEqual([null, 200]);
+    expect(prix("moins de 200 d")).toEqual([null, 200]);
+    expect(prix("moins de 1 200 dinars")).toEqual([null, 1200]);
+    expect(prix("moins de 12 500 dt")).toEqual([null, 12500]);
+    expect(prix("moins de 199,5")).toEqual([null, 200]);
+  });
+
+  test("le morceau affiché dit la borne : « 200 TND au plus », « 50 TND au moins », « 100 à 300 TND »", () => {
+    expect(comprendre("moins de 200", boutique)!.morceaux).toEqual([{ genre: "prix", libelle: "200 TND au plus" }]);
+    expect(comprendre("plus de 50", boutique)!.morceaux).toEqual([{ genre: "prix", libelle: "50 TND au moins" }]);
+    expect(comprendre("entre 100 et 300", boutique)!.morceaux).toEqual([{ genre: "prix", libelle: "100 à 300 TND" }]);
+  });
+
+  test("le montant compris ne reste pas dans le texte cherché", () => {
+    expect(comprendre("valise rigide moins de 200 dinars", boutique)!.reste).toBe("rigide");
+  });
+
+  test("« pas cher » n'est pas un prix : ces mots sont simplement vides", () => {
+    expect(comprendre("valise pas chère", boutique)).toMatchObject({ prixMin: null, prixMax: null, reste: "" });
+  });
+
+  test("les signes : « valise <200 » donne un plafond, « >50 » un plancher", () => {
+    const c = comprendre("valise <200", boutique)!;
+    expect(c.prixMax).toBe(200);
+    expect(c.morceaux).toContainEqual({ genre: "prix", libelle: "200 TND au plus" });
+    expect(c.reste).toBe("");
+    for (const p of ["<300", "< 300", "<=300", "≤ 300"]) expect(prix(p)).toEqual([null, 300]);
+    for (const p of [">50", "> 50", ">=50", "≥ 50"]) expect(prix(p)).toEqual([50, null]);
+    expect(prix(">50 <300 dt")).toEqual([50, 300]);
+  });
+
+  test("un signe sans montant derrière n'est pas un prix", () => {
+    expect(comprendre("valise < noire", boutique)).toMatchObject({ prixMin: null, prixMax: null, reste: "" });
+  });
+});
+
+describe("comprendre — le stock", () => {
+  test("« en stock », « disponible(s) », « dispo » : seulement ce qui est en stock", () => {
+    for (const p of ["valise en stock", "valises disponibles", "valise disponible", "valise dispo"]) {
+      const c = comprendre(p, boutique)!;
+      expect(c.enStock).toBe(true);
+      expect(c.morceaux).toContainEqual({ genre: "stock", libelle: "En stock" });
+      expect(c.reste).toBe("");
+    }
+  });
+
+  test("le stock seul suffit à comprendre la phrase", () => {
+    expect(comprendre("dispo", { rayons: [], axes: [] })).toMatchObject({ enStock: true, rayon: null, morceaux: [{ genre: "stock", libelle: "En stock" }] });
+  });
+
+  test("l'ordre des morceaux : le rayon d'abord, puis prix, stock, options", () => {
+    const c = comprendre("sac à dos bleu marine dispo moins de 90 dt", boutique)!;
+    expect(c.morceaux.map((m) => m.genre)).toEqual(["rayon", "prix", "stock", "option"]);
+  });
+});

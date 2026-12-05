@@ -12,12 +12,15 @@
     "deploy": "vinext-cloudflare deploy",
     "parcours": "node essais/parcours-humain.mjs",
     "lint": "eslint src essais",
+    "test:unitaires": "bun test tests/unitaires",
+    "test:unitaires:couverture": "bun test tests/unitaires --coverage",
     "parcours:console": "node essais/parcours-console.mjs",
     "apercu": "node essais/apercu.mjs",
     "parcours:commande": "node essais/parcours-commande.mjs",
     "parcours:gestion": "node essais/parcours-gestion.mjs",
     "parcours:vie": "node essais/parcours-vie.mjs",
     "parcours:seo": "node essais/parcours-seo.mjs",
+    "parcours:roles": "node essais/parcours-roles.mjs",
     "essai:skanfact-reel": "node essais/skanfact-reel.mjs"
   },
   "dependencies": {

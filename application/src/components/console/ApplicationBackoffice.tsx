@@ -36,7 +36,11 @@ if (typeof window !== "undefined") {
 function useServiceWorker(script: string, portee: string) {
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
-    navigator.serviceWorker.register(script, { scope: portee }).catch(() => { /* sans lui, rien ne manque */ });
+    // Un navigateur qui les interdit (cadre isolé, réglage de confidentialité) lève dès qu'on lit
+    // navigator.serviceWorker, avant même la promesse : sans lui, rien ne manque.
+    try {
+      navigator.serviceWorker.register(script, { scope: portee }).catch(() => {});
+    } catch { /* idem */ }
   }, [script, portee]);
 }
 

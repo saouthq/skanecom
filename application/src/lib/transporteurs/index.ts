@@ -61,7 +61,8 @@ export const TRANSPORTEURS: Record<CodeTransporteur, Adaptateur> = {
   aramex: { nom: "Aramex", cle: true, relie: false, creerColis: pasEncore("Aramex") },
 };
 
-export const estTransporteur = (x: string): x is CodeTransporteur => x in TRANSPORTEURS;
+// Object.hasOwn, pas `in` : « constructor » ou « toString » viennent du prototype, ce ne sont pas des codes.
+export const estTransporteur = (x: string): x is CodeTransporteur => Object.hasOwn(TRANSPORTEURS, x);
 
 /** Le contexte du chiffrement de la clé : lié à la boutique (une clé ne se déchiffre pas ailleurs). */
 export const contexteTransporteur = (boutiqueId: string) => `transporteur:${boutiqueId}`;

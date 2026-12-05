@@ -56,9 +56,40 @@ export function demande(f: Faits): string {
   return lignes.join("\n");
 }
 
+/** Le guillemet qui ferme chaque ouvrant, et l'inverse (le droit se ferme lui-même). */
+const FERMANT: Record<string, string> = { "«": "»", "“": "”", '"': '"' };
+const OUVRANT: Record<string, string> = { "»": "«", "”": "“", '"': '"' };
+
+/** L'indice du guillemet qui répond à celui posé en `i` (en avançant pour un
+ *  ouvrant, en reculant pour un fermant), ou -1 s'il reste seul. */
+function partenaire(t: string, i: number, sens: 1 | -1): number {
+  const lui = t[i];
+  const autre = sens === 1 ? FERMANT[lui] : OUVRANT[lui];
+  let niveau = 1;
+  for (let j = i + sens; j >= 0 && j < t.length; j += sens) {
+    if (t[j] === autre) { if (--niveau === 0) return j; }
+    else if (t[j] === lui) niveau++;
+  }
+  return -1;
+}
+
+/** Ôte les guillemets d'enveloppe : la paire qui ouvre ET ferme le texte
+ *  entier, ou le guillemet qu'une réponse coupée a laissé seul à un bout.
+ *  Ceux d'un nom cité restent : « Cabine » est une valise… garde les siens. */
+function sansEnveloppe(texte: string): string {
+  let t = texte;
+  for (;;) {
+    const fin = FERMANT[t.charAt(0)] ? partenaire(t, 0, 1) : null;
+    if (fin !== null && fin === t.length - 1) t = t.slice(1, -1).trim();
+    else if (fin === -1) t = t.slice(1).trim();
+    else if (OUVRANT[t.charAt(t.length - 1)] && partenaire(t, t.length - 1, -1) === -1) t = t.slice(0, -1).trim();
+    else return t;
+  }
+}
+
 /** Le texte rendu, propre : sans mise en forme, sans point d'exclamation, sans guillemets d'enveloppe. */
 export function nettoie(brut: string): string {
-  return brut
+  return sansEnveloppe(brut
     .replace(/\r\n?/g, "\n")
     .replace(/^\s*(?:description\s*:)\s*/i, "")
     .replace(/\*\*|__|^#{1,6}\s*/gm, "")
@@ -67,8 +98,7 @@ export function nettoie(brut: string): string {
     .replace(/\.{2,}/g, ".")
     .replace(/[ \t]+\n/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
-    .trim()
-    .replace(/^["«»“”]+\s*|\s*["«»“”]+$/g, "")
+    .trim())
     .slice(0, 2000)
     .trim();
 }

@@ -62,8 +62,10 @@ type File = {
 
 export type LigneSkanFact = { designation: string; code?: string; quantite: string; prixUnitaireTTC: string; tauxTva: string };
 
-/** Des millimes en texte décimal (« 29.900 »), sans nombre à virgule. */
-export const texte = (millimes: number) => `${Math.trunc(millimes / 1000)}.${String(Math.abs(millimes % 1000)).padStart(3, "0")}`;
+/** Des millimes en texte décimal (« 29.900 »), sans nombre à virgule. Le signe
+ *  est posé à part : sinon -500 perdrait le sien (« 0.500 », la partie entière valant 0). */
+export const texte = (millimes: number) =>
+  `${millimes < 0 ? "-" : ""}${Math.trunc(Math.abs(millimes) / 1000)}.${String(Math.abs(millimes) % 1000).padStart(3, "0")}`;
 
 /** Les lignes de la facture : la remise répartie au millime près, la livraison à part ; `sources` dit de quelle ligne de la commande vient chacune. */
 export function lignesDeFacture(

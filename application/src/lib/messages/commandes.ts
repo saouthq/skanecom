@@ -55,9 +55,13 @@ export function texteMessage(m: MessageDu): string {
     case "expediee": return m.commande.mode_livraison === "retrait"
       ? `${b} : commande ${n} prête. Vous pouvez venir la retirer.`
       : `${b} : commande ${n} remise au livreur${d ? ` (${d})` : ""}.`;
-    case "livree": return m.avis && m.boutique.hote
-      ? `${b} : commande ${n} livrée. Merci ! Votre avis nous aide : https://${m.boutique.hote}/compte`
-      : `${b} : commande ${n} livrée. Merci de votre confiance !`;
+    case "livree": {
+      // Pour un retrait, l'étape « livree » se dit « retirée » (fr.ts : statutRetrait, etatRetrait, friseRetrait).
+      const fin = m.commande.mode_livraison === "retrait" ? "retirée" : "livrée";
+      return m.avis && m.boutique.hote
+        ? `${b} : commande ${n} ${fin}. Merci. Votre avis nous aide : https://${m.boutique.hote}/compte`
+        : `${b} : commande ${n} ${fin}. Merci de votre confiance.`;
+    }
     case "annulee": return `${b} : commande ${n} annulée. Une question ? Répondez-nous.`;
   }
 }

@@ -86,6 +86,16 @@ jobs:
         working-directory: application
         run: bun run lint
 
+      # La logique TypeScript (src/lib) : chaque fonction essayée, sans réseau ni base.
+      - name: Tests unitaires
+        working-directory: application
+        run: bun run test:unitaires
+
+      # Chaque réglage du catalogue : lu par le code, réglable à un écran, essayé par un test.
+      - name: Matrice des réglages
+        working-directory: application
+        run: node essais/couverture-reglages.mjs --strict
+
       - name: Compilation
         working-directory: application
         run: |

@@ -1,5 +1,35 @@
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import http from "node:http";
+import { syncBuiltinESMExports } from "node:module";
 import { chromium } from "playwright-core";
+
+// COUVERTURE=fichier : les envois faits hors du navigateur (http.request, fetch) vers l'application —
+// crochets, robots.txt, formulaires postés « à la main » — comptent aussi (essais/couverture-routes.mjs).
+if (process.env.COUVERTURE) {
+  const trace = (methode, hote, chemin) => {
+    if (/\.localhost$/.test(hote)) appendFileSync(process.env.COUVERTURE, `${String(methode).toUpperCase()} brut ${hote} ${String(chemin).split("?")[0]}\n`);
+  };
+  const requete = http.request;
+  http.request = function (options, ...reste) {
+    try {
+      if (options && typeof options === "object" && !(options instanceof URL)) {
+        const entetes = options.headers ?? {};
+        trace(options.method ?? "GET", String(entetes.host ?? entetes.Host ?? options.host ?? "").replace(/:\d+$/, ""), options.path ?? "/");
+      }
+    } catch { /* la trace ne gêne jamais l'envoi */ }
+    return requete.call(this, options, ...reste);
+  };
+  syncBuiltinESMExports(); // `import { request } from "node:http"` voit aussi la version tracée
+  const recupere = globalThis.fetch;
+  globalThis.fetch = (entree, init = {}) => {
+    try {
+      const u = new URL(typeof entree === "string" || entree instanceof URL ? entree : entree.url);
+      const h = new Headers(init.headers ?? (entree instanceof Request ? entree.headers : undefined));
+      trace(init.method ?? (entree instanceof Request ? entree.method : "GET"), (h.get("host") ?? u.hostname).replace(/:\d+$/, ""), u.pathname);
+    } catch { /* idem */ }
+    return recupere(entree, init);
+  };
+}
 
 /* ============================================================================
    LE TESTEUR — ce que partagent les parcours humains (vitrine, console) :
@@ -105,7 +135,9 @@ export function creeTesteur() {
       });
       const nouveau = nav.newContext.bind(nav);
       nav.newContext = async ({ consentementPub = "refuse", ...options } = {}) => {
-        const ctx = await nouveau(options);
+        // Mesure de couverture : le service worker du backoffice et de la console sert lui-même les
+        // envois de formulaire, que le navigateur ne rapporte alors pas — on l'écarte le temps de la mesure.
+        const ctx = await nouveau(process.env.COUVERTURE ? { serviceWorkers: "block", ...options } : options);
         if (consentementPub) {
           await ctx.addInitScript((choix) => {
             try {
@@ -118,6 +150,17 @@ export function creeTesteur() {
         }
         await ctx.route(/^https:\/\/(connect\.facebook\.net|analytics\.tiktok\.com)\//, (r) =>
           r.fulfill({ status: 200, contentType: "application/javascript", body: "/* bouchon du pixel */" }));
+        // COUVERTURE=fichier : chaque page ouverte et chaque envoi à l'application (méthode, hôte, chemin),
+        // pour mesurer quelles pages et quelles routes les parcours touchent (outils/couverture-routes.mjs).
+        if (process.env.COUVERTURE) {
+          ctx.on("request", (r) => {
+            const u = new URL(r.url());
+            if (!/\.localhost$/.test(u.hostname) || /^\/(_next|assets|_vinext|favicon)/.test(u.pathname)) return;
+            const genre = r.isNavigationRequest() ? "page" : r.resourceType();
+            if (!["page", "fetch", "xhr", "document"].includes(genre) && r.method() === "GET") return;
+            appendFileSync(process.env.COUVERTURE, `${r.method()} ${genre} ${u.hostname} ${u.pathname}\n`);
+          });
+        }
         return ctx;
       };
       return nav;

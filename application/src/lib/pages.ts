@@ -33,8 +33,11 @@ export const chargePage = cache(async (boutiqueId: string, slug: string, segment
   return (data as Page | null) ?? null;
 });
 
-/** Le premier paragraphe, sans ses marques : la description de la page (SEO). */
+/** Le premier paragraphe, sans ses marques : la description de la page (SEO).
+ *  Comme à l'écran (texte-riche, blocs()), un paragraphe finit à une ligne
+ *  vide ou à un intertitre (« ## », « ### » en début de ligne) : le texte
+ *  écrit juste sous son intertitre compte. */
 export function resumePage(corps: string): string {
-  const premier = corps.replace(/\r\n?/g, "\n").split(/\n\s*\n/).map((b) => b.trim()).find((b) => b && !/^#{2,3}\s/.test(b)) ?? "";
+  const premier = corps.replace(/\r\n?/g, "\n").split(/\n\s*\n|^[^\S\n]*#{2,3}[^\S\n]+\S.*$/m).map((b) => b.trim()).find(Boolean) ?? "";
   return premier.replace(/\*\*?|\[([^\]]+)\]\([^)]*\)/g, (m, lien) => lien ?? "").replace(/\s+/g, " ").slice(0, 180);
 }

@@ -1,8 +1,7 @@
 import { clientService } from "@/lib/console/service";
 import { ecriture, memeOrigine, messageBase, vers } from "@/lib/console/http";
-import { EMPLACEMENTS, REGLES, defautImage, imagesDuTheme, type Emplacement } from "@/lib/console/images-marque";
+import { EMPLACEMENTS, REGLES, defautImage, imagesDuTheme, sectionsParDefaut, type Emplacement } from "@/lib/console/images-marque";
 import { POIDS_MAX, deposerFichier, dimensionsImage, retirerFichier, typeImage } from "@/lib/gestion/fichiers";
-import { definitionDe, gabaritDe } from "@/lib/theme";
 
 /* ============================================================================
    LE LOGO ET LES IMAGES DE LA MARQUE — déposer, retirer, décrire, et le mode
@@ -50,7 +49,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const [geste, e] = String(formulaire.get("geste") ?? "").split(":") as [string, Emplacement];
     if (!EMPLACEMENTS.includes(e)) return reponse(false, "Emplacement d'image inconnu.");
     const regle = REGLES[e];
-    const sectionsGabarit = e === "logo" || e === "monogramme" || e === "favicon" ? null : definitionDe(gabaritDe(fiche.theme.code)).sections;
+    // Un accueil pas encore composé : celui de sa structure, que la vitrine rend.
+    const sectionsGabarit = e === "logo" || e === "monogramme" || e === "favicon" ? null : sectionsParDefaut(fiche.theme.code);
 
     let image: Record<string, unknown>;
     let depose: string | null = null;

@@ -1,0 +1,371 @@
+import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { formatePrix } from "@/lib/prix";
+
+/* Les messages de commande au client (migration 125400) : un SMS ou un
+   message WhatsApp à chaque étape. Le texte (court : deux SMS accentués au
+   plus), le détail d'une étape (le montant à préparer, le livreur), le
+   modèle WhatsApp validé par Meta, puis un tour de la file. La base est un
+   faux client de service, le réseau un faux `fetch` : rien ne sort. Le SMS
+   passe par le vrai lib/sms/envoi (fournisseur Twilio, faux réseau). */
+
+const ENV = ["SMS_ENVOI", "WHATSAPP_ENVOI", "NEXT_PUBLIC_SUPABASE_URL"] as const;
+const envAvant = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
+const fetchAvant = globalThis.fetch;
+
+const vraiService = { ...(await import("@/lib/console/service")) };
+
+type Rpc = { nom: string; args: Record<string, unknown> };
+let rpcs: Rpc[] = [];
+let reponses: Record<string, (args: Record<string, unknown>) => { data: unknown; error: { message: string } | null }> = {};
+
+mock.module("@/lib/console/service", () => ({
+  ...vraiService,
+  clientService: () => ({
+    rpc: async (nom: string, args: Record<string, unknown>) => {
+      rpcs.push({ nom, args });
+      return reponses[nom]?.(args) ?? { data: null, error: null };
+    },
+  }),
+}));
+
+type Appel = { url: string; methode: string; entetes: Record<string, string>; corps: Record<string, unknown> | null };
+let appels: Appel[] = [];
+let repondre: (a: Appel) => Response | Promise<Response> = () => new Response("{}", { status: 200 });
+globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+  const b = init?.body;
+  const a: Appel = {
+    url: String(url),
+    methode: init?.method ?? "GET",
+    entetes: Object.fromEntries(new Headers(init?.headers).entries()),
+    corps: b instanceof URLSearchParams ? Object.fromEntries(b.entries()) : typeof b === "string" ? JSON.parse(b) : null,
+  };
+  appels.push(a);
+  return repondre(a);
+}) as typeof fetch;
+
+const { detailMessage, envoyerMessagesCommandes, texteMessage } = await import("@/lib/messages/commandes");
+type MessageDu = Parameters<typeof texteMessage>[0];
+
+afterAll(() => {
+  mock.module("@/lib/console/service", () => vraiService);
+  globalThis.fetch = fetchAvant;
+  for (const k of ENV) {
+    if (envAvant[k] === undefined) delete process.env[k];
+    else process.env[k] = envAvant[k];
+  }
+});
+
+beforeEach(() => {
+  rpcs = [];
+  reponses = {};
+  appels = [];
+  repondre = () => new Response("{}", { status: 200 });
+  process.env.SMS_ENVOI = "twilio:AC123:jeton:+21670000000";
+  process.env.WHATSAPP_ENVOI = "meta:1098765432:EAAG-jeton";
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://projet.supabase.co";
+});
+
+const message = (p: Partial<Omit<MessageDu, "commande">> & { commande?: Partial<MessageDu["commande"]> } = {}): MessageDu => {
+  const { commande, ...reste } = p;
+  return {
+    id: 7,
+    evenement: "recue",
+    canal: "sms",
+    a: "+21620123456",
+    boutique: { id: "b-maymar", slug: "maymar", nom: "Maymar", hote: "maymar.tn" },
+    ...reste,
+    commande: {
+      numero: "CMD-2026-00042", contact_nom: "Amel Ben Salah", total_millimes: 189000, mode_paiement: "cod",
+      mode_livraison: "domicile", transporteur: null, numero_suivi: null, ...commande,
+    },
+  };
+};
+
+const ESP = " ";
+
+describe("detailMessage — ce que le client doit savoir de plus", () => {
+  test("commande reçue : le montant, écrit à la tunisienne (189,000 TND)", () => {
+    expect(detailMessage(message())).toBe("189,000 TND");
+  });
+  test("un montant au-delà de mille dinars garde l'espace insécable des milliers", () => {
+    expect(detailMessage(message({ commande: { total_millimes: 1249500 } }))).toBe(`1${ESP}249,500 TND`);
+  });
+  test("une commande à zéro millime s'écrit 0,000 TND", () => {
+    expect(detailMessage(message({ commande: { total_millimes: 0 } }))).toBe("0,000 TND");
+  });
+  test("expédiée, payée à la livraison : le transporteur, le suivi, puis le montant à préparer", () => {
+    const m = message({ evenement: "expediee", commande: { transporteur: "Aramex", numero_suivi: "AX123456" } });
+    expect(detailMessage(m)).toBe("Aramex, suivi AX123456, 189,000 TND à la livraison");
+  });
+  test.each(["cod", "livraison", "a_la_livraison"])("le mode de paiement « %s » se règle à la porte : le montant est rappelé", (mode) => {
+    expect(detailMessage(message({ evenement: "expediee", commande: { mode_paiement: mode } }))).toBe("189,000 TND à la livraison");
+  });
+  test("expédiée, payée en ligne : aucun montant à préparer", () => {
+    const m = message({ evenement: "expediee", commande: { mode_paiement: "konnect", transporteur: "Intigo", numero_suivi: null } });
+    expect(detailMessage(m)).toBe("Intigo");
+  });
+  test("expédiée, payée en ligne, sans transporteur ni suivi : rien à ajouter", () => {
+    expect(detailMessage(message({ evenement: "expediee", commande: { mode_paiement: "konnect" } }))).toBe("");
+  });
+  test("une commande à retirer : « prête au retrait », sans montant ni livreur", () => {
+    const m = message({ evenement: "expediee", commande: { mode_livraison: "retrait", transporteur: "Aramex" } });
+    expect(detailMessage(m)).toBe("prête au retrait");
+  });
+  test.each(["confirmee", "livree", "annulee"] as const)("« %s » : aucun détail", (evenement) => {
+    expect(detailMessage(message({ evenement }))).toBe("");
+  });
+});
+
+describe("texteMessage — le SMS de chaque étape", () => {
+  test("reçue : le montant entre parenthèses et l'appel de confirmation annoncé", () => {
+    expect(texteMessage(message())).toBe("Maymar : commande CMD-2026-00042 reçue (189,000 TND). Nous vous appelons pour la confirmer.");
+  });
+  test("confirmée", () => {
+    expect(texteMessage(message({ evenement: "confirmee" }))).toBe("Maymar : commande CMD-2026-00042 confirmée. Nous la préparons.");
+  });
+  test("expédiée : remise au livreur, avec le détail entre parenthèses", () => {
+    const m = message({ evenement: "expediee", commande: { transporteur: "First Delivery", numero_suivi: "FD-778899" } });
+    expect(texteMessage(m)).toBe("Maymar : commande CMD-2026-00042 remise au livreur (First Delivery, suivi FD-778899, 189,000 TND à la livraison).");
+  });
+  test("expédiée sans rien à ajouter : pas de parenthèses vides", () => {
+    expect(texteMessage(message({ evenement: "expediee", commande: { mode_paiement: "konnect" } }))).toBe("Maymar : commande CMD-2026-00042 remise au livreur.");
+  });
+  test("à retirer : prête, le client peut venir", () => {
+    expect(texteMessage(message({ evenement: "expediee", commande: { mode_livraison: "retrait" } }))).toBe("Maymar : commande CMD-2026-00042 prête. Vous pouvez venir la retirer.");
+  });
+  test("livrée, avec l'invitation à l'avis : le lien vers le compte, sur le domaine de la boutique", () => {
+    expect(texteMessage(message({ evenement: "livree", avis: true }))).toBe("Maymar : commande CMD-2026-00042 livrée. Merci. Votre avis nous aide : https://maymar.tn/compte");
+  });
+  test("livrée, sans invitation : le remerciement seul", () => {
+    expect(texteMessage(message({ evenement: "livree" }))).toBe("Maymar : commande CMD-2026-00042 livrée. Merci de votre confiance.");
+  });
+  test("livrée avec invitation mais sans domaine : pas de lien cassé, le remerciement seul", () => {
+    const m = message({ evenement: "livree", avis: true, boutique: { id: "b", slug: "b", nom: "Maymar", hote: null } });
+    expect(texteMessage(m)).toBe("Maymar : commande CMD-2026-00042 livrée. Merci de votre confiance.");
+  });
+  test("une commande retirée au magasin : « retirée », jamais « livrée » (comme partout ailleurs pour un retrait)", () => {
+    const m = message({ evenement: "livree", commande: { mode_livraison: "retrait" } });
+    expect(texteMessage(m)).toBe("Maymar : commande CMD-2026-00042 retirée. Merci de votre confiance.");
+    expect(texteMessage(m)).not.toContain("livrée");
+    expect(texteMessage({ ...m, avis: true })).toBe("Maymar : commande CMD-2026-00042 retirée. Merci. Votre avis nous aide : https://maymar.tn/compte");
+  });
+  test("aucun point d'exclamation dans les SMS (charte §4, en tête de fr.ts)", () => {
+    const etapes = ["recue", "confirmee", "expediee", "livree", "annulee"] as const;
+    for (const evenement of etapes) {
+      for (const mode_livraison of ["domicile", "retrait"]) {
+        for (const avis of [false, true]) expect(texteMessage(message({ evenement, avis, commande: { mode_livraison } }))).not.toContain("!");
+      }
+    }
+  });
+  test("annulée", () => {
+    expect(texteMessage(message({ evenement: "annulee" }))).toBe("Maymar : commande CMD-2026-00042 annulée. Une question ? Répondez-nous.");
+  });
+  test("un nom de boutique de plus de 24 caractères est coupé à 23, sans espace avant « … »", () => {
+    const m = message({ evenement: "confirmee", boutique: { id: "b", slug: "b", nom: "Maroquinerie et Bagages de Sousse", hote: null } });
+    expect(texteMessage(m)).toStartWith("Maroquinerie et Bagages… : commande");
+    const m2 = message({ evenement: "confirmee", boutique: { id: "b", slug: "b", nom: "Maison du Voyage Tunis  Centre", hote: null } });
+    expect(texteMessage(m2)).toStartWith("Maison du Voyage Tunis… :");
+  });
+  test("un nom de 24 caractères est gardé entier", () => {
+    const m = message({ evenement: "confirmee", boutique: { id: "b", slug: "b", nom: "Bagagerie de la Médina A", hote: null } });
+    expect(texteMessage(m)).toStartWith("Bagagerie de la Médina A : commande");
+  });
+  test("chaque étape tient en deux SMS accentués (2 × 67 caractères) pour une commande ordinaire", () => {
+    const boutique = { id: "b", slug: "b", nom: "Maroquinerie et Bagages de Sousse", hote: "maroquinerie-sousse.tn" };
+    const cas: MessageDu[] = [
+      message({ boutique, commande: { total_millimes: 1249000 } }),
+      message({ boutique, evenement: "confirmee" }),
+      message({ boutique, evenement: "expediee", commande: { transporteur: "Aramex", numero_suivi: "AX12345678" } }),
+      message({ boutique, evenement: "expediee", commande: { mode_livraison: "retrait" } }),
+      message({ boutique, evenement: "livree", avis: true }),
+      message({ boutique, evenement: "livree", avis: true, commande: { mode_livraison: "retrait" } }),
+      message({ boutique, evenement: "annulee" }),
+    ];
+    for (const m of cas) expect(texteMessage(m).length).toBeLessThanOrEqual(134);
+  });
+});
+
+describe("envoyerMessagesCommandes — un tour de la file", () => {
+  const file = (messages: MessageDu[]) => { reponses.messages_commandes_file = () => ({ data: messages, error: null }); };
+  const notes = () => rpcs.filter((r) => r.nom === "messages_commandes_noter").map((r) => r.args);
+
+  test("la file est lue pour la boutique donnée, dix messages au plus", async () => {
+    file([]);
+    expect(await envoyerMessagesCommandes("b-maymar")).toBe(0);
+    expect(rpcs[0]).toEqual({ nom: "messages_commandes_file", args: { p_boutique_id: "b-maymar", p_limite: 10 } });
+  });
+
+  test("sans boutique (ou null) : toute la file", async () => {
+    file([]);
+    await envoyerMessagesCommandes();
+    await envoyerMessagesCommandes(null);
+    expect(rpcs.map((r) => r.args.p_boutique_id)).toEqual([null, null]);
+  });
+
+  test("une file illisible (erreur, ou autre chose qu'une liste) : zéro envoi, rien ne part", async () => {
+    reponses.messages_commandes_file = () => ({ data: null, error: { message: "permission denied" } });
+    expect(await envoyerMessagesCommandes()).toBe(0);
+    reponses.messages_commandes_file = () => ({ data: { pas: "une liste" }, error: null });
+    expect(await envoyerMessagesCommandes()).toBe(0);
+    expect(appels).toHaveLength(0);
+  });
+
+  test("un SMS part par le fournisseur de SMS, au numéro du client, et il est noté parti", async () => {
+    file([message()]);
+    expect(await envoyerMessagesCommandes()).toBe(1);
+    expect(appels).toHaveLength(1);
+    expect(appels[0].url).toStartWith("https://api.twilio.com/");
+    expect(appels[0].corps).toMatchObject({ To: "+21620123456", Body: texteMessage(message()) });
+    expect(notes()).toEqual([{ p_id: 7, p_ok: true, p_erreur: null }]);
+  });
+
+  test("le SMS est journalisé au nom de la boutique, sujet « Commande <numéro> : <étape> »", async () => {
+    file([message({ evenement: "confirmee" })]);
+    await envoyerMessagesCommandes();
+    expect(rpcs.find((r) => r.nom === "console_noter_envoi")?.args).toMatchObject({
+      p_expediteur: "Maymar", p_boutique_id: "b-maymar", p_sujet: "Commande CMD-2026-00042 : confirmee", p_nature: "commande",
+    });
+  });
+
+  test("un SMS manqué reste dans la file, avec sa raison ; il n'est pas compté", async () => {
+    file([message()]);
+    repondre = () => new Response("", { status: 503 });
+    expect(await envoyerMessagesCommandes()).toBe(0);
+    expect(notes()).toEqual([{ p_id: 7, p_ok: false, p_erreur: "Twilio : HTTP 503" }]);
+  });
+
+  test("WhatsApp : le modèle validé de l'étape, en français, avec la boutique, le numéro et le détail", async () => {
+    file([message({ canal: "whatsapp", a: "+216 20 123 456" })]);
+    expect(await envoyerMessagesCommandes()).toBe(1);
+    expect(appels[0].url).toBe("https://graph.facebook.com/v21.0/1098765432/messages");
+    expect(appels[0].methode).toBe("POST");
+    expect(appels[0].entetes.authorization).toBe("Bearer EAAG-jeton");
+    expect(appels[0].corps).toEqual({
+      messaging_product: "whatsapp",
+      to: "21620123456",
+      type: "template",
+      template: {
+        name: "commande_recue",
+        language: { code: "fr" },
+        components: [{ type: "body", parameters: [
+          { type: "text", text: "Maymar" }, { type: "text", text: "CMD-2026-00042" }, { type: "text", text: "189,000 TND" },
+        ] }],
+      },
+    });
+    expect(notes()).toEqual([{ p_id: 7, p_ok: true, p_erreur: null }]);
+  });
+
+  test("WhatsApp sans détail à donner : un tiret, jamais un paramètre vide (Meta le refuse)", async () => {
+    file([message({ canal: "whatsapp", evenement: "annulee" })]);
+    await envoyerMessagesCommandes();
+    const corps = appels[0].corps as { template: { name: string; components: { parameters: { text: string }[] }[] } };
+    expect(corps.template.name).toBe("commande_annulee");
+    expect(corps.template.components[0].parameters[2].text).toBe("—");
+  });
+
+  test("WhatsApp : le nom entier de la boutique part dans le modèle (pas de coupe à 24)", async () => {
+    const boutique = { id: "b", slug: "b", nom: "Maroquinerie et Bagages de Sousse", hote: null };
+    file([message({ canal: "whatsapp", evenement: "confirmee", boutique })]);
+    await envoyerMessagesCommandes();
+    const corps = appels[0].corps as { template: { components: { parameters: { text: string }[] }[] } };
+    expect(corps.template.components[0].parameters[0].text).toBe("Maroquinerie et Bagages de Sousse");
+  });
+
+  test("le jeton peut contenir des « : » : tout ce qui suit l'identifiant du numéro est le jeton", async () => {
+    process.env.WHATSAPP_ENVOI = "  meta:1098765432:EAAG:avec:deux-points ";
+    file([message({ canal: "whatsapp" })]);
+    await envoyerMessagesCommandes();
+    expect(appels[0].entetes.authorization).toBe("Bearer EAAG:avec:deux-points");
+  });
+
+  test("l'identifiant du numéro est encodé dans l'adresse", async () => {
+    process.env.WHATSAPP_ENVOI = "meta:12/34:jeton";
+    file([message({ canal: "whatsapp" })]);
+    await envoyerMessagesCommandes();
+    expect(appels[0].url).toBe("https://graph.facebook.com/v21.0/12%2F34/messages");
+  });
+
+  test.each([
+    ["absent", undefined],
+    ["vide", ""],
+    ["un autre fournisseur", "twilio:1098765432:jeton"],
+    ["sans jeton", "meta:1098765432"],
+    ["sans identifiant", "meta::jeton"],
+  ])("WhatsApp sans clé valable (%s) : rien ne part, la file note pourquoi", async (_cas, valeur) => {
+    if (valeur === undefined) delete process.env.WHATSAPP_ENVOI;
+    else process.env.WHATSAPP_ENVOI = valeur;
+    file([message({ canal: "whatsapp" })]);
+    expect(await envoyerMessagesCommandes()).toBe(0);
+    expect(appels).toHaveLength(0);
+    expect(notes()).toEqual([{ p_id: 7, p_ok: false, p_erreur: "WhatsApp : pas de clé (WHATSAPP_ENVOI « meta:<id du numéro>:<jeton> »)" }]);
+  });
+
+  test("Meta refuse : « WhatsApp : HTTP 400 » est noté", async () => {
+    file([message({ canal: "whatsapp" })]);
+    repondre = () => new Response("{}", { status: 400 });
+    expect(await envoyerMessagesCommandes()).toBe(0);
+    expect(notes()).toEqual([{ p_id: 7, p_ok: false, p_erreur: "WhatsApp : HTTP 400" }]);
+  });
+
+  test("une panne réseau pendant un envoi ne lève pas : le message est noté manqué (300 caractères au plus) et la file continue", async () => {
+    file([message({ id: 1, canal: "whatsapp" }), message({ id: 2 })]);
+    let n = 0;
+    repondre = () => {
+      n += 1;
+      if (n === 1) throw new Error(`réseau coupé ${"x".repeat(500)}`);
+      return new Response("{}", { status: 201 });
+    };
+    expect(await envoyerMessagesCommandes()).toBe(1);
+    const [premier, second] = notes();
+    expect(premier.p_id).toBe(1);
+    expect(premier.p_ok).toBe(false);
+    expect(String(premier.p_erreur)).toStartWith("Error: réseau coupé");
+    expect(String(premier.p_erreur)).toHaveLength(300);
+    expect(second).toEqual({ p_id: 2, p_ok: true, p_erreur: null });
+  });
+
+  test("livrée : l'invitation à l'avis est demandée une fois par boutique, et le lien part dans le SMS", async () => {
+    reponses.avis_invitation = () => ({ data: true, error: null });
+    file([message({ id: 1, evenement: "livree" }), message({ id: 2, evenement: "livree", commande: { numero: "CMD-2026-00043" } })]);
+    expect(await envoyerMessagesCommandes()).toBe(2);
+    expect(rpcs.filter((r) => r.nom === "avis_invitation")).toEqual([{ nom: "avis_invitation", args: { p_boutique_id: "b-maymar" } }]);
+    expect(appels.map((a) => a.corps?.Body)).toEqual([
+      "Maymar : commande CMD-2026-00042 livrée. Merci. Votre avis nous aide : https://maymar.tn/compte",
+      "Maymar : commande CMD-2026-00043 livrée. Merci. Votre avis nous aide : https://maymar.tn/compte",
+    ]);
+  });
+
+  test("livrée, invitation coupée (ou réponse autre que true) : le remerciement seul", async () => {
+    reponses.avis_invitation = () => ({ data: "oui", error: null });
+    file([message({ evenement: "livree" })]);
+    await envoyerMessagesCommandes();
+    expect(appels[0].corps?.Body).toBe("Maymar : commande CMD-2026-00042 livrée. Merci de votre confiance.");
+  });
+
+  test("deux boutiques dans le même tour : chacune son réglage d'invitation", async () => {
+    reponses.avis_invitation = (args) => ({ data: args.p_boutique_id === "b-maymar", error: null });
+    const autre = { id: "b-autre", slug: "autre", nom: "Dar Alia", hote: "daralia.tn" };
+    file([message({ id: 1, evenement: "livree" }), message({ id: 2, evenement: "livree", boutique: autre })]);
+    await envoyerMessagesCommandes();
+    expect(rpcs.filter((r) => r.nom === "avis_invitation").map((r) => r.args.p_boutique_id)).toEqual(["b-maymar", "b-autre"]);
+    expect(appels[0].corps?.Body).toContain("https://maymar.tn/compte");
+    expect(appels[1].corps?.Body).toBe("Dar Alia : commande CMD-2026-00042 livrée. Merci de votre confiance.");
+  });
+
+  test("les autres étapes ne demandent pas le réglage d'invitation", async () => {
+    file([message({ evenement: "recue" }), message({ evenement: "annulee" })]);
+    await envoyerMessagesCommandes();
+    expect(rpcs.some((r) => r.nom === "avis_invitation")).toBe(false);
+  });
+
+  test("les messages partent dans l'ordre de la file, et le compte dit combien sont partis", async () => {
+    file([message({ id: 1 }), message({ id: 2, canal: "whatsapp", evenement: "confirmee" }), message({ id: 3, evenement: "annulee" })]);
+    expect(await envoyerMessagesCommandes()).toBe(3);
+    expect(notes().map((n) => n.p_id)).toEqual([1, 2, 3]);
+    expect(appels.map((a) => new URL(a.url).hostname)).toEqual(["api.twilio.com", "graph.facebook.com", "api.twilio.com"]);
+  });
+});
+
+test("le montant du message est celui de lib/prix (une seule façon d'écrire un prix)", () => {
+  expect(detailMessage(message({ commande: { total_millimes: 75500 } }))).toBe(formatePrix(75500));
+});

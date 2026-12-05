@@ -141,12 +141,18 @@ export async function envoyerLot(boutique: string, envois: Envoi[]): Promise<{ r
   }
   // Les autres fournisseurs (Brevo, le relais local, l'aperçu) : un par un.
   const resultats: Resultat[] = [];
+  // Un e-mail reparti de la plateforme (le domaine de la boutique refusé) : c'est
+  // la plateforme qui est notée, comme chez Resend, pour que le repli se voie.
+  let repli = false;
   for (const e of prets) {
     let r = await envoyerSansJournal(e);
-    if (!r.ok && e.de) r = await envoyerSansJournal({ ...e, de: null });
+    if (!r.ok && e.de) {
+      r = await envoyerSansJournal({ ...e, de: null });
+      if (r.ok) repli = true;
+    }
     resultats.push(r);
   }
-  return { resultats, expediteur: dit(prets[0].de), fournisseur: fournisseur || "aucun", lot: false };
+  return { resultats, expediteur: dit(repli ? null : prets[0].de), fournisseur: fournisseur || "aucun", lot: false };
 }
 
 async function envoyerSansJournal(e: Pret): Promise<Resultat> {

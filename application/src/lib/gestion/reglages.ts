@@ -320,6 +320,10 @@ const LIBELLES_COURTS: Record<string, string> = {
   "legal.retractation_jours": "Rétractation",
   "legal.retour_frais": "Frais de retour",
   "legal.inpdp_reference": "Déclaration INPDP",
+  "retrait.adresse": "Adresse du magasin",
+  "retrait.ville": "Ville du magasin",
+  "retrait.horaires": "Horaires du magasin",
+  "retrait.delai_heures": "Délai de préparation du retrait",
 };
 
 function lisible(cle: string, v: unknown): string {
@@ -333,6 +337,7 @@ function lisible(cle: string, v: unknown): string {
   if (cle === "commande.max_en_attente") return Number(v) > 0 ? String(v) : "sans limite";
   if (cle === "legal.retractation_jours") return `${v} jours ouvrables`;
   if (cle === "sav.garantie_mois") return Number(v) > 0 ? `${v} mois` : "aucune durée";
+  if (cle === "retrait.delai_heures" && Number(v) > 0) return `${v} heure${Number(v) > 1 ? "s" : ""}`;
   if (cle === "legal.retour_frais") return v === "boutique" ? "offerts par la boutique" : "à la charge du client";
   if (typeof v === "boolean") return v ? "oui" : "non";
   return v === "" || v === null || v === undefined ? "vide" : String(v);

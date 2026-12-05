@@ -72,12 +72,12 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const prix = prixDepuis(produit);
   const description =
     produit.meta_description_fr ??
-    (prix !== null && !cadre.prixMasques ? t.seo.produitDescription(nom, formatePrix(prix)) : resumeDe(champ(produit, "description") ?? ""));
+    (prix !== null && !cadre.prixMasques ? t.seo.produitDescription(nom, formatePrix(prix), cadre.siteVitrine ? null : cadre.livraison.cod) : resumeDe(champ(produit, "description") ?? ""));
   const premiere = (produit.images ?? [])[0];
   // Sans photo encore, la photo d'ouverture de la boutique ; sans description, celle de la boutique.
   const cheminPartage = premiere?.chemin ?? cheminDePartage(cadre.theme);
   const partage = cheminPartage ? { ...(imageDePartage(cheminPartage)), alt: photosProduit(produit)[0]?.alt ?? cadre.boutique.nom } : null;
-  const resume = description || texte(cadre.theme.textes, "seo_description") || texte(cadre.theme.textes, "resume") || t.seo.descriptionSite(cadre.boutique.nom);
+  const resume = description || texte(cadre.theme.textes, "seo_description") || texte(cadre.theme.textes, "resume") || t.seo.descriptionSite(cadre.boutique.nom, cadre.siteVitrine ? null : cadre.livraison.cod);
 
   return {
     // Un titre SEO saisi au backoffice est gardé tel quel, sans le gabarit du

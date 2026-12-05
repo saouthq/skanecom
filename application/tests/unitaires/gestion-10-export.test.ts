@@ -1,0 +1,297 @@
+import { describe, expect, test } from "bun:test";
+import { EXPORTS, tableurCsv, versCsv } from "@/lib/gestion/export";
+
+/* L'export des données (B8) : un CSV qu'Excel ouvre tel quel en français —
+   point-virgule, montants « 189,000 », dates à l'heure de Tunis, BOM UTF-8,
+   CRLF, et jamais de formule interprétée par le tableur. */
+
+const BOM = "﻿";
+const NBSP = " ";
+
+/** Un lecteur CSV minimal (guillemets doublés, « ; », CRLF) : ce que fait le tableur. */
+function lireCsv(texte: string): string[][] {
+  expect(texte.startsWith(BOM)).toBe(true);
+  const corps = texte.slice(1);
+  const lignes: string[][] = [];
+  let ligne: string[] = [];
+  let cellule = "";
+  let entreGuillemets = false;
+  for (let i = 0; i < corps.length; i++) {
+    const c = corps[i];
+    if (entreGuillemets) {
+      if (c === '"' && corps[i + 1] === '"') { cellule += '"'; i++; }
+      else if (c === '"') entreGuillemets = false;
+      else cellule += c;
+    } else if (c === '"') entreGuillemets = true;
+    else if (c === ";") { ligne.push(cellule); cellule = ""; }
+    else if (c === "\r" && corps[i + 1] === "\n") { ligne.push(cellule); lignes.push(ligne); ligne = []; cellule = ""; i++; }
+    else cellule += c;
+  }
+  expect(ligne).toEqual([]);
+  expect(cellule).toBe("");
+  return lignes;
+}
+
+/** La cellule d'une colonne (par sa clé) dans la première ligne de données. */
+function cellule(quoi: string, ligne: Record<string, unknown>, cle: string): string {
+  const [, donnees] = lireCsv(versCsv(quoi, [ligne]));
+  const rang = EXPORTS[quoi].colonnes.findIndex((c) => c.cle === cle);
+  expect(rang).toBeGreaterThanOrEqual(0);
+  return donnees[rang];
+}
+
+describe("EXPORTS — les jeux proposés au téléchargement", () => {
+  test("les huit jeux de l'écran « Vos données » existent, chacun avec un titre et une aide", () => {
+    expect(Object.keys(EXPORTS)).toEqual(["commandes", "articles", "clients", "catalogue", "stock", "sav", "lettre", "versements"]);
+    for (const jeu of Object.values(EXPORTS)) {
+      expect(jeu.titre.length).toBeGreaterThan(0);
+      expect(jeu.aide.length).toBeGreaterThan(0);
+      expect(jeu.colonnes.length).toBeGreaterThan(0);
+    }
+  });
+
+  test("dans un même jeu, deux colonnes ne lisent jamais la même clé ni ne portent le même titre", () => {
+    for (const jeu of Object.values(EXPORTS)) {
+      expect(new Set(jeu.colonnes.map((c) => c.cle)).size).toBe(jeu.colonnes.length);
+      expect(new Set(jeu.colonnes.map((c) => c.titre)).size).toBe(jeu.colonnes.length);
+    }
+  });
+
+  test("le SAV dépend de son module, la lettre de son réglage ; les autres sont toujours là", () => {
+    expect(EXPORTS.sav.module).toBe("sav");
+    expect(EXPORTS.lettre.reglage).toBe("vitrine.lettre");
+    for (const cle of ["commandes", "articles", "clients", "catalogue", "stock", "versements"]) {
+      expect(EXPORTS[cle].module).toBeUndefined();
+      expect(EXPORTS[cle].reglage).toBeUndefined();
+    }
+  });
+});
+
+describe("versCsv — la forme du fichier", () => {
+  test("le fichier commence par le BOM UTF-8 et chaque ligne finit par CRLF, la dernière comprise", () => {
+    const csv = versCsv("articles", [{ numero: "SK-1" }]);
+    expect(csv.startsWith(BOM)).toBe(true);
+    expect(csv.endsWith("\r\n")).toBe(true);
+    expect(csv.split("\r\n")).toHaveLength(3);
+    expect(csv.replace(/\r\n/g, "")).not.toContain("\n");
+  });
+
+  test("la première ligne donne les titres des colonnes, séparés par des points-virgules", () => {
+    const [tete] = lireCsv(versCsv("commandes", []));
+    expect(tete).toEqual(EXPORTS.commandes.colonnes.map((c) => c.titre));
+    expect(versCsv("articles", [])).toBe(`${BOM}Commande;Date;Statut;Produit;Déclinaison;Référence;Quantité;Prix unitaire;Total\r\n`);
+  });
+
+  test("sans ligne, il reste les titres seuls", () => {
+    expect(lireCsv(versCsv("stock", []))).toHaveLength(1);
+  });
+
+  test("une ligne de données par enregistrement, dans l'ordre rendu par la base", () => {
+    const lignes = lireCsv(versCsv("articles", [{ numero: "SK-2" }, { numero: "SK-1" }, { numero: "SK-3" }]));
+    expect(lignes.slice(1).map((l) => l[0])).toEqual(["SK-2", "SK-1", "SK-3"]);
+    for (const l of lignes) expect(l).toHaveLength(EXPORTS.articles.colonnes.length);
+  });
+
+  test("les accents restent des accents (aucune translittération)", () => {
+    expect(cellule("clients", { nom: "Amel Ben Salah — Sfax, Ksar Hellal, Ariana, Béja, Médenine" }, "nom"))
+      .toBe("Amel Ben Salah — Sfax, Ksar Hellal, Ariana, Béja, Médenine");
+  });
+});
+
+describe("versCsv — les valeurs, au format français", () => {
+  test("un montant de 189000 millimes s'écrit 189,000", () => {
+    expect(cellule("commandes", { total: 189000 }, "total")).toBe("189,000");
+  });
+
+  test("les milliers d'un montant sont séparés par une espace insécable : 1 249,000", () => {
+    expect(cellule("commandes", { total: 1249000 }, "total")).toBe(`1${NBSP}249,000`);
+  });
+
+  test("un montant nul s'écrit 0,000 (et non une cellule vide)", () => {
+    expect(cellule("commandes", { remise: 0 }, "remise")).toBe("0,000");
+  });
+
+  test("un montant venu de la base en texte (« 7500 ») est lu comme un nombre : 7,500", () => {
+    expect(cellule("commandes", { frais_livraison: "7500" }, "frais_livraison")).toBe("7,500");
+  });
+
+  test("les millimes ne sont jamais tronqués : 5 millimes s'écrivent 0,005", () => {
+    expect(cellule("articles", { prix_unitaire: 5 }, "prix_unitaire")).toBe("0,005");
+  });
+
+  test("une date s'écrit à l'heure de Tunis, jour/mois/année heure:minute, sans virgule", () => {
+    expect(cellule("commandes", { date: "2026-09-15T13:30:00Z" }, "date")).toBe("15/09/2026 14:30");
+  });
+
+  test("une commande passée à 23 h 30 UTC est datée du lendemain à Tunis (00:30)", () => {
+    expect(cellule("commandes", { livree_le: "2026-09-15T23:30:00Z" }, "livree_le")).toBe("16/09/2026 00:30");
+  });
+
+  test("un horodatage déjà exprimé à l'heure de Tunis garde son heure", () => {
+    expect(cellule("clients", { depuis: "2026-01-02T09:05:00+01:00" }, "depuis")).toBe("02/01/2026 09:05");
+  });
+
+  test("un jour sans heure (« 2026-09-15 ») s'écrit 15/09/2026, sans décalage de fuseau", () => {
+    expect(cellule("versements", { recu_le: "2026-09-15" }, "recu_le")).toBe("15/09/2026");
+  });
+
+  test("un jour donné avec une heure tardive reste ce jour-là (seuls ses dix premiers caractères comptent)", () => {
+    expect(cellule("versements", { recu_le: "2026-09-15T23:59:00Z" }, "recu_le")).toBe("15/09/2026");
+  });
+
+  test("oui/non : vrai s'écrit « oui », faux « non », y compris venus en texte", () => {
+    expect(cellule("clients", { compte: true }, "compte")).toBe("oui");
+    expect(cellule("clients", { compte: "true" }, "compte")).toBe("oui");
+    expect(cellule("clients", { compte: false }, "compte")).toBe("non");
+    expect(cellule("clients", { compte: "false" }, "compte")).toBe("non");
+    expect(cellule("catalogue", { en_vente: 0 }, "en_vente")).toBe("non");
+  });
+
+  test("un nombre nul s'écrit 0 : un stock à zéro n'est pas une cellule vide", () => {
+    expect(cellule("catalogue", { stock: 0 }, "stock")).toBe("0");
+    expect(cellule("articles", { quantite: 3 }, "quantite")).toBe("3");
+  });
+
+  test("une valeur absente, nulle ou vide donne une cellule vide, quel que soit son format", () => {
+    for (const v of [null, undefined, ""]) {
+      expect(cellule("commandes", { total: v }, "total")).toBe("");
+      expect(cellule("commandes", { date: v }, "date")).toBe("");
+      expect(cellule("versements", { recu_le: v }, "recu_le")).toBe("");
+      expect(cellule("clients", { compte: v }, "compte")).toBe("");
+      expect(cellule("commandes", { statut: v }, "statut")).toBe("");
+      expect(cellule("commandes", { nom: v }, "nom")).toBe("");
+    }
+  });
+});
+
+describe("versCsv — les codes s'écrivent avec les mots de l'écran", () => {
+  test("le comptable lit « Paiement à la livraison », pas « cod »", () => {
+    expect(cellule("commandes", { paiement: "cod" }, "paiement")).toBe("Paiement à la livraison");
+    expect(cellule("commandes", { paiement: "konnect" }, "paiement")).toBe("En ligne (Konnect)");
+    expect(cellule("commandes", { paiement: "flouci" }, "paiement")).toBe("En ligne (Flouci)");
+  });
+
+  test("le statut d'une commande : « livree » → Livrée, « recue » → À confirmer", () => {
+    expect(cellule("commandes", { statut: "livree" }, "statut")).toBe("Livrée");
+    expect(cellule("commandes", { statut: "recue" }, "statut")).toBe("À confirmer");
+    expect(cellule("articles", { statut: "a_arbitrer" }, "statut")).toBe("À vérifier");
+  });
+
+  test("une commande différée vient de la vitrine, une saisie manuelle de l'équipe", () => {
+    expect(cellule("commandes", { origine: "vitrine" }, "origine")).toBe("Vitrine");
+    expect(cellule("commandes", { origine: "differee" }, "origine")).toBe("Vitrine");
+    expect(cellule("commandes", { origine: "manuelle" }, "origine")).toBe("Saisie par l'équipe");
+    expect(cellule("commandes", { origine: "import" }, "origine")).toBe("Import");
+  });
+
+  test("le canal, la livraison, le statut du paiement et l'origine d'un refus ont leurs mots", () => {
+    expect(cellule("commandes", { canal: "whatsapp" }, "canal")).toBe("WhatsApp");
+    expect(cellule("commandes", { canal: "tiktok" }, "canal")).toBe("TikTok");
+    expect(cellule("commandes", { mode_livraison: "retrait" }, "mode_livraison")).toBe("Retrait en magasin");
+    expect(cellule("commandes", { mode_livraison: "domicile" }, "mode_livraison")).toBe("À domicile");
+    expect(cellule("commandes", { statut_paiement: "rembourse" }, "statut_paiement")).toBe("Remboursé");
+    expect(cellule("commandes", { statut_paiement: "echoue" }, "statut_paiement")).toBe("Échoué");
+    expect(cellule("commandes", { refus_origine: "client" }, "refus_origine")).toBe("Le client a refusé le colis");
+    expect(cellule("commandes", { refus_origine: "injoignable" }, "refus_origine")).toBe("Client injoignable à la livraison");
+  });
+
+  test("la confiance d'un client, le motif d'un mouvement de stock et le statut d'une demande SAV", () => {
+    expect(cellule("clients", { confiance: "surveille" }, "confiance")).toBe("À surveiller");
+    expect(cellule("clients", { confiance: "bloque" }, "confiance")).toBe("Bloqué");
+    expect(cellule("stock", { motif: "retour_refus" }, "motif")).toBe("Retour (refus à la livraison)");
+    expect(cellule("stock", { motif: "correction" }, "motif")).toBe("Inventaire");
+    expect(cellule("sav", { statut: "en_cours" }, "statut")).toBe("En cours");
+  });
+
+  test("un code que les mots ne connaissent pas passe tel quel, plutôt que de disparaître", () => {
+    expect(cellule("commandes", { paiement: "virement" }, "paiement")).toBe("virement");
+  });
+});
+
+describe("versCsv / tableurCsv — une cellule ne casse jamais le tableau", () => {
+  test("un point-virgule dans un texte met la cellule entre guillemets", () => {
+    const csv = versCsv("commandes", [{ note_client: "Appelez après 18 h; merci" }]);
+    expect(csv).toContain(`"Appelez après 18 h; merci"`);
+    expect(cellule("commandes", { note_client: "Appelez après 18 h; merci" }, "note_client")).toBe("Appelez après 18 h; merci");
+  });
+
+  test("un guillemet est doublé, et la cellule mise entre guillemets", () => {
+    const texte = `J'accepte de recevoir "la lettre" de la boutique`;
+    expect(versCsv("lettre", [{ consentement: texte }])).toContain(`"J'accepte de recevoir ""la lettre"" de la boutique"`);
+    expect(cellule("lettre", { consentement: texte }, "consentement")).toBe(texte);
+  });
+
+  test("un retour à la ligne dans une adresse reste dans sa cellule", () => {
+    const adresse = "12 rue de la Liberté\nImmeuble B\r\n2e étage";
+    expect(cellule("commandes", { adresse }, "adresse")).toBe(adresse);
+  });
+
+  test("un texte qui commence par =, +, - ou @ est désamorcé d'une apostrophe (injection de formule)", () => {
+    expect(cellule("commandes", { nom: "=HYPERLINK(\"http://x\")" }, "nom")).toBe(`'=HYPERLINK("http://x")`);
+    expect(cellule("commandes", { nom: "@SOMME(A1:A9)" }, "nom")).toBe("'@SOMME(A1:A9)");
+    expect(cellule("commandes", { nom: "+cmd|' /C calc'!A0" }, "nom")).toBe("'+cmd|' /C calc'!A0");
+    expect(cellule("commandes", { nom: "-2+3" }, "nom")).toBe("'-2+3");
+    expect(cellule("commandes", { nom: "-" }, "nom")).toBe("'-");
+  });
+
+  test("une tabulation ou un retour chariot en tête est aussi désamorcé", () => {
+    expect(tableurCsv(["A"], [["\t=1"]])).toBe(`${BOM}A\r\n'\t=1\r\n`);
+    expect(tableurCsv(["A"], [["\r=1"]])).toBe(`${BOM}A\r\n"'\r=1"\r\n`);
+  });
+
+  test("un téléphone « +216… » n'est pas une formule : il reste tel quel", () => {
+    expect(cellule("commandes", { telephone: "+21655666777" }, "telephone")).toBe("+21655666777");
+    expect(cellule("commandes", { telephone: "+216 55 666 777" }, "telephone")).toBe("+216 55 666 777");
+  });
+
+  test("un mouvement de stock « -2 » reste un nombre négatif, sans apostrophe", () => {
+    expect(cellule("stock", { mouvement: -2 }, "mouvement")).toBe("-2");
+    expect(cellule("stock", { mouvement: 15 }, "mouvement")).toBe("15");
+  });
+
+  test("un nombre décimal signé (« -12,5 », « +1.5 ») n'est pas pris pour une formule", () => {
+    expect(tableurCsv(["A", "B"], [["-12,5", "+1.5"]])).toBe(`${BOM}A;B\r\n-12,5;+1.5\r\n`);
+  });
+
+  test("désamorcé puis entre guillemets quand la formule contient un séparateur", () => {
+    expect(tableurCsv(["A"], [["=1;2"]])).toBe(`${BOM}A\r\n"'=1;2"\r\n`);
+  });
+
+  test("un écart de versement positif s'écrit comme un montant", () => {
+    expect(cellule("versements", { ecart: 5000 }, "ecart")).toBe("5,000");
+  });
+
+  test("un écart négatif (versement manquant) s'écrit « -5,000 » avec un trait d'union, comme le mouvement « -2 », pour que le tableur le lise comme un nombre", () => {
+    // Avant : « −5,000 » (U+2212, le signe moins typographique de formateMontant) : Excel le lit comme du texte
+    // et la somme de la colonne « Écart » l'ignore.
+    expect(cellule("versements", { ecart: -5000 }, "ecart")).toBe("-5,000");
+    expect(versCsv("versements", [{ ecart: -5000 }])).not.toContain("−");
+  });
+
+  test("un écart négatif à milliers (« -1 249,000 ») reste un nombre, sans apostrophe de désamorçage", () => {
+    expect(cellule("versements", { ecart: -1249000 }, "ecart")).toBe(`-1${NBSP}249,000`);
+  });
+
+  test("le désamorçage tient toujours : une formule à espace insécable n'est pas prise pour un nombre", () => {
+    expect(tableurCsv(["A"], [[`-1${NBSP}A1`]])).toBe(`${BOM}A\r\n'-1${NBSP}A1\r\n`);
+  });
+});
+
+describe("tableurCsv — un tableau quelconque (console : journal, tableau de bord)", () => {
+  test("même format : BOM, points-virgules, CRLF final", () => {
+    expect(tableurCsv(["Boutique", "Chiffre (TND)"], [["Maymar", "1 249,000"], ["Dar Alia", "0,000"]]))
+      .toBe(`${BOM}Boutique;Chiffre (TND)\r\nMaymar;1 249,000\r\nDar Alia;0,000\r\n`);
+  });
+
+  test("sans ligne, il reste les titres", () => {
+    expect(tableurCsv(["A", "B"], [])).toBe(`${BOM}A;B\r\n`);
+  });
+
+  test("les titres sont protégés comme les cellules", () => {
+    expect(tableurCsv(["Note; détail", "=titre"], [])).toBe(`${BOM}"Note; détail";'=titre\r\n`);
+  });
+
+  test("une cellule vide reste vide", () => {
+    expect(tableurCsv(["A", "B", "C"], [["", "x", ""]])).toBe(`${BOM}A;B;C\r\n;x;\r\n`);
+  });
+});

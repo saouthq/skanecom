@@ -54,7 +54,10 @@ export function moisSuivant(mois: string): string {
  *  300, « plus 10 % » qui en faisaient 53). Rien sans mois dernier. */
 export function suggestion(moisDernier: number): number | null {
   if (moisDernier <= 0) return null;
-  const vise = moisDernier * 1.1;
+  // × 11 / 10 et non × 1,1 : en flottant, 100 000 × 1,1 vaut 110 000,00000000001,
+  // et l'arrondi au-dessus proposait 120 TND. Sur des millimes entiers, ce
+  // calcul est exact dès que le résultat tombe rond.
+  const vise = (moisDernier * 11) / 10;
   const pas = vise >= 10_000_000 ? 1_000_000 : vise >= 1_000_000 ? 100_000 : 10_000;
   return Math.ceil(vise / pas) * pas;
 }

@@ -4,7 +4,14 @@
    et les tranches d'une caractéristique chiffrée.
    ========================================================================== */
 
-const TAILLES = ["XXS", "XS", "XS/S", "S", "S/M", "M", "M/L", "L", "L/XL", "XL", "XXL", "3XL"];
+/** L'échelle des tailles, de la plus petite à la plus grande. Les X répétés
+ *  s'y écrivent en chiffre : « XXL » et « 2XL » sont la même taille, comme
+ *  « XXXL » et « 3XL » ou « XXS » et « 2XS » (voir `enChiffre`). */
+const TAILLES = ["4XS", "3XS", "2XS", "XS", "XS/S", "S", "S/M", "M", "M/L", "L", "L/XL", "XL", "2XL", "3XL", "4XL", "5XL", "6XL"];
+
+/** Une taille telle que l'échelle l'écrit : « xxl » → « 2XL », « 3xl » → « 3XL ». */
+const enChiffre = (v: string) =>
+  v.trim().toUpperCase().replace(/^(X{2,})([SL])$/, (_, x: string, t: string) => `${x.length}X${t}`);
 
 /** Les valeurs d'un axe dans l'ordre où on les lit : les tailles de XS à XL,
  *  les mesures du plus petit au plus grand (4 mm, 6 mm, 10 mm). Un rayon qui
@@ -18,7 +25,7 @@ export function ordreNaturel<T extends { valeur: string }>(options: T[]): T[] {
   if (options.length && options.every((o) => format(o.valeur) >= 0)) {
     return [...options].sort((a, b) => format(a.valeur) - format(b.valeur));
   }
-  const rang = (v: string) => TAILLES.indexOf(v.trim().toUpperCase());
+  const rang = (v: string) => TAILLES.indexOf(enChiffre(v));
   const nombre = (v: string) => Number.parseFloat(v.replace(",", "."));
   const lettre = (v: string) => rang(v) >= 0;
   const chiffre = (v: string) => Number.isFinite(nombre(v));

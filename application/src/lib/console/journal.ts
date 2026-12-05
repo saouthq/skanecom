@@ -133,14 +133,21 @@ export const ACTIONS: Record<string, string> = {
   "vigilance.reprise": "Signal repris",
 };
 
-/** Les genres de gestes, pour filtrer le journal (le préfixe de l'action). */
+/** Les genres de gestes, pour filtrer le journal (le préfixe de l'action) :
+ *  un par préfixe de ACTIONS, car la base filtre sur le préfixe exact. D'où
+ *  deux genres de clients, « client.* » et « clients.* ». */
 export const GENRES_JOURNAL: { cle: string; titre: string }[] = [
   { cle: "boutique", titre: "Boutiques" },
+  { cle: "demonstration", titre: "Démonstrations" },
   { cle: "formule", titre: "Formules" },
   { cle: "module", titre: "Modules" },
   { cle: "domaine", titre: "Domaines" },
   { cle: "theme", titre: "Marque" },
   { cle: "catalogue", titre: "Catalogue" },
+  { cle: "produit", titre: "Produits" },
+  { cle: "declinaison", titre: "Déclinaisons" },
+  { cle: "fournisseur", titre: "Fournisseurs" },
+  { cle: "lieu", titre: "Lieux de stock" },
   { cle: "rayon", titre: "Rayons" },
   { cle: "equipe", titre: "Équipes des boutiques" },
   { cle: "support", titre: "Accès support" },
@@ -164,7 +171,9 @@ export const GENRES_JOURNAL: { cle: string; titre: string }[] = [
   { cle: "lot", titre: "Packs" },
   { cle: "arrivage", titre: "Arrivages" },
   { cle: "devis", titre: "Devis" },
-  { cle: "clients", titre: "Clients" },
+  { cle: "client", titre: "Clients (création, coordonnées)" },
+  { cle: "clients", titre: "Clients (compte pro, confiance)" },
+  { cle: "ticket", titre: "Tickets d'assistance" },
   { cle: "objectif", titre: "Objectif du mois" },
   { cle: "lettre", titre: "Lettre d'information" },
   { cle: "konnect", titre: "Paiement en ligne (Konnect)" },
@@ -226,7 +235,8 @@ export function jourValide(v: string | null | undefined): string | null {
 }
 
 /** Ce qu'un signal d'« À surveiller » mis à plus tard ou repris désigne
- *  (sa clé : « <boutique>:<genre>[:<détail>] »), lisible au journal. */
+ *  (sa clé : « <boutique>:<genre>[:<détail>] », lib/console/pilotage.ts),
+ *  lisible au journal. */
 const SIGNAUX: Record<string, string> = {
   attente: "Commandes à confirmer", refus: "Refus à la livraison", silence: "Aucune commande récente",
   formule: "Ouverte sans formule", sav: "SAV sans réponse", devis: "Devis à chiffrer", avis: "Avis à relire",
@@ -235,10 +245,20 @@ const SIGNAUX: Record<string, string> = {
   rappel: "Rappel d'une note", "quota-email": "Quota d'e-mails", "quota-sms": "Quota de SMS",
   "forfait-email": "Forfait d'e-mails du fournisseur", "forfait-sms": "Forfait de SMS du fournisseur",
   erreurs: "Erreurs de l'application", maintenance: "En maintenance",
+  conditions: "Conditions de service non acceptées", envois: "E-mails refusés",
+  // La surveillance horaire
+  lente: "Vitrine lente", panne: "Vitrine qui ne s'ouvre pas",
+  "courriels-coinces": "E-mails de commande qui ne partent pas", "skanfact-coince": "Factures qui n'arrivent pas dans SkanFact",
+  "domaine-envoi": "Domaine d'envoi éteint", surveillance: "Surveillance horaire arrêtée",
 };
+/** Le même genre, quand c'est la plateforme elle-même qu'il désigne. */
+const SIGNAUX_PLATEFORME: Record<string, string> = { conditions: "Conditions de service pas encore publiées" };
 export function libelleSignal(cle: string | null): string {
   if (!cle) return "";
-  const [, genre = "", detail] = cle.split(":");
+  const [qui, genre = "", detail] = cle.split(":");
   if (genre === "certificat" && detail) return `Certificat de ${detail}`;
+  // (une vitrine lente ou qui ne s'ouvre pas porte son adresse en détail)
+  if ((genre === "lente" || genre === "panne") && detail) return `${SIGNAUX[genre]} sur ${detail}`;
+  if (qui === "plateforme" && SIGNAUX_PLATEFORME[genre]) return SIGNAUX_PLATEFORME[genre];
   return SIGNAUX[genre] ?? genre;
 }

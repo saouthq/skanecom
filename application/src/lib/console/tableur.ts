@@ -26,7 +26,9 @@ function entites(texte: string): string {
     if (k === "quot") return '"';
     if (k === "apos") return "'";
     const code = k.startsWith("#x") ? parseInt(k.slice(2), 16) : parseInt(k.slice(1), 10);
-    return Number.isFinite(code) ? String.fromCodePoint(code) : "";
+    // Un code hors d'Unicode (au-delà de U+10FFFF) est ignoré comme les autres entités illisibles :
+    // String.fromCodePoint lèverait et ferait échouer tout l'import.
+    return Number.isFinite(code) && code <= 0x10ffff ? String.fromCodePoint(code) : "";
   });
 }
 
@@ -77,8 +79,10 @@ export function litXlsx(octets: Uint8Array): Lignes {
   if (sst) for (const m of sst.matchAll(/<si>([\s\S]*?)<\/si>/g)) partagees.push(texteDe(m[1]));
 
   const lignes: Lignes = [];
-  for (const rang of feuille.matchAll(/<row\b([^>]*)>([\s\S]*?)<\/row>|<row\b([^>]*)\/>/g)) {
-    const attributs = rang[1] ?? rang[3] ?? "";
+  // Une ligne vide peut s'écrire <row r="2"/> : ses attributs s'arrêtent au premier « /> » ou « > »
+  // (comme pour les cellules), sinon elle avalait la ligne suivante, qui remontait d'un numéro.
+  for (const rang of feuille.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
+    const attributs = rang[1] ?? "";
     const numero = Number(/\br="(\d+)"/.exec(attributs)?.[1] ?? lignes.length + 1);
     const cellules: string[] = [];
     for (const c of (rang[2] ?? "").matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {

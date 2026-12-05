@@ -12,6 +12,7 @@
      son usage (texte 4,5:1, contours 3:1 — WCAG 2.2 AA).
    ========================================================================== */
 
+import { caracteres } from "./caracteres";
 import { contraste, estFoncee, estHex, melange, versContraste } from "./couleur";
 import { BIBLIOTHEQUE, MAX_SECTIONS, versBase as accueilVersBase, type SectionBrute } from "./gestion/accueil";
 import {
@@ -70,8 +71,8 @@ export function reglagesLus(brut: unknown, complets = false): Partial<ReglagesVi
 export function problemesReglages(r: Partial<ReglagesVitrine> | undefined): Partial<Record<CleReglageEditeur, string>> {
   const p: Partial<Record<CleReglageEditeur, string>> = {};
   const v = (cle: CleReglageEditeur) => String(r?.[cle] ?? "").trim();
-  if (v("vitrine.annonce").length > 140) p["vitrine.annonce"] = "140 caractères au plus.";
-  if (v("contact.horaires").length > 160) p["contact.horaires"] = "160 caractères au plus.";
+  if (caracteres(v("vitrine.annonce")) > 140) p["vitrine.annonce"] = "140 caractères au plus.";
+  if (caracteres(v("contact.horaires")) > 160) p["contact.horaires"] = "160 caractères au plus.";
   const ig = v("contact.instagram");
   if (ig && !/^@?[A-Za-z0-9._]{1,30}$/.test(ig) && !/^https:\/\/(www\.)?instagram\.com\/[A-Za-z0-9._]{1,30}\/?$/i.test(ig)) p["contact.instagram"] = "Le compte (« @maison.selma ») ou l'adresse du profil (https://instagram.com/…).";
   const tk = v("contact.tiktok");
@@ -125,7 +126,7 @@ export function memeContenu(a: ContenuApparence, b: ContenuApparence): boolean {
 function sectionsLues(valeur: unknown): SectionBrute[] | null {
   if (!Array.isArray(valeur)) return null;
   return valeur
-    .filter((s): s is SectionBrute => Boolean(s) && typeof s === "object" && typeof (s as { type?: unknown }).type === "string" && (s as { type: string }).type in BIBLIOTHEQUE)
+    .filter((s): s is SectionBrute => Boolean(s) && typeof s === "object" && typeof (s as { type?: unknown }).type === "string" && Object.hasOwn(BIBLIOTHEQUE, (s as { type: string }).type))
     .map((s, i) => ({ ...s, cle: `s${i}` }));
 }
 

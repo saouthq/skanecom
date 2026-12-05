@@ -86,20 +86,21 @@ export function indexer(produits: ProduitReference[]): Map<string, Cible> {
   return index;
 }
 
-/** Le produit d'un fichier, et son rang parmi les photos du même produit. */
-export function cibleDe(chemin: string, index: Map<string, Cible>): { cible: Cible; rang: number } | null {
+/** Le produit d'un fichier, et son rang parmi les photos du même produit. `rang: null` : le fichier
+ *  est trouvé par son dossier ; son rang est sa place dans ce dossier, que `rapprocher` calcule. */
+export function cibleDe(chemin: string, index: Map<string, Cible>): { cible: Cible; rang: number | null } | null {
   const morceaux = chemin.split("/").filter(Boolean);
   const nom = (morceaux[morceaux.length - 1] ?? "").replace(EXTENSIONS_PHOTO, "");
   const dossier = morceaux.length > 1 ? morceaux[morceaux.length - 2] : null;
-  const essais: { cle: string; rang: number }[] = [{ cle: cle(nom), rang: 0 }];
+  const essais: { cle: string; rang: number | null }[] = [{ cle: cle(nom), rang: 0 }];
   const r = sansRang(nom);
   if (r) essais.push({ cle: r.base, rang: r.rang });
   if (dossier) {
-    // Un dossier par référence : les fichiers y sont rangés par leur nom (1.jpg, 2.jpg…).
-    const rangDansDossier = Number(nom.match(/(\d{1,2})$/)?.[1] ?? 0);
-    essais.push({ cle: cle(dossier), rang: rangDansDossier });
+    // Un dossier par référence : les fichiers y sont rangés par leur nom (1.jpg, 2.jpg… 10.jpg, ou
+    // IMG_1298 … IMG_1301 d'un appareil photo). Le rang ne se lit donc pas dans le nom seul.
+    essais.push({ cle: cle(dossier), rang: null });
     const rd = sansRang(dossier);
-    if (rd) essais.push({ cle: rd.base, rang: rangDansDossier });
+    if (rd) essais.push({ cle: rd.base, rang: null });
   }
   for (const e of essais) {
     const cible = e.cle ? index.get(e.cle) : undefined;
@@ -113,7 +114,9 @@ export function cibleDe(chemin: string, index: Map<string, Cible>): { cible: Cib
  *  en reçoivent — un second envoi du même dossier ne double rien). */
 export function rapprocher(fichiers: FichierPhoto[], produits: ProduitReference[], completer: boolean): Rapport {
   const index = indexer(produits);
-  const parProduit = new Map<string, { produit: ProduitReference; photos: { index: number; rang: number; nom: string; varianteId: string | null; libelle: string | null }[] }>();
+  type Photo = { index: number; rang: number; nom: string; varianteId: string | null; libelle: string | null };
+  const parProduit = new Map<string, { produit: ProduitReference; photos: Photo[] }>();
+  const parDossier = new Map<string, Photo[]>();
   const sansProduit: number[] = [];
   const ignores: number[] = [];
   const vus = new Set<string>();
@@ -132,9 +135,23 @@ export function rapprocher(fichiers: FichierPhoto[], produits: ProduitReference[
     }
     const { cible, rang } = trouve;
     const g = parProduit.get(cible.produit.id) ?? { produit: cible.produit, photos: [] };
-    g.photos.push({ index: i, rang, nom: f.chemin, varianteId: cible.varianteId, libelle: cible.libelle });
+    const photo: Photo = { index: i, rang: rang ?? 0, nom: f.chemin, varianteId: cible.varianteId, libelle: cible.libelle };
+    g.photos.push(photo);
     parProduit.set(cible.produit.id, g);
+    if (rang === null) {
+      const dossier = f.chemin.split("/").filter(Boolean).slice(0, -1).join("/");
+      const duDossier = parDossier.get(dossier) ?? [];
+      duDossier.push(photo);
+      parDossier.set(dossier, duDossier);
+    }
   });
+
+  // Dans un dossier par référence, le rang d'une photo est sa place dans l'ordre des noms (1, 2, 3…,
+  // comme « -2 », « -3 » à côté de la référence) : IMG_1298 … IMG_1301 partent dans cet ordre.
+  for (const photos of parDossier.values()) {
+    photos.sort((a, b) => a.nom.localeCompare(b.nom, "fr", { numeric: true }));
+    photos.forEach((p, n) => { p.rang = n + 1; });
+  }
 
   const groupes: Groupe[] = [...parProduit.values()]
     .map(({ produit, photos }) => {

@@ -1,6 +1,7 @@
 "use client";
 
 import { problemesReglages, type CleBascule, type CleReglageEditeur, type ReglagesVitrine } from "@/lib/apparence";
+import { caracteres } from "@/lib/caracteres";
 
 /* ============================================================================
    L'EN-TÊTE ET LE PIED DE PAGE, DANS L'ÉDITEUR DE LA VITRINE — l'annonce en
@@ -58,7 +59,7 @@ export function PanneauCadre({
               onChange={(e) => regler("vitrine.annonce", e.currentTarget.value)} />
             <p id="pc-annonce-aide" className={problemes["vitrine.annonce"] ? "aide pc-erreur" : "aide"}>
               <span>{problemes["vitrine.annonce"] ?? "Une phrase courte, sur toutes les pages. Vide : vos faits de service (livraison, paiement à la livraison)."}</span>
-              <span className="pc-compte" aria-live="polite">{annonce.trim().length}/{LIMITE_ANNONCE}</span>
+              <span className="pc-compte" aria-live="polite">{caracteres(annonce.trim())}/{LIMITE_ANNONCE}</span>
             </p>
           </div>
         </fieldset>

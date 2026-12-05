@@ -334,6 +334,12 @@ export const fr = {
     /** Au tarif par zone, la fourchette réelle (min null : offerte dans une zone). */
     fraisSelonRegion: (min: string | null, max: string, seuil?: string) =>
       `Toute la Tunisie — ${min ? `frais de ${min} à ${max} selon votre région` : `offerte dans certaines régions, jusqu'à ${max} ailleurs`}${seuil ? `, ${min ? "offerts" : "et partout"} dès ${seuil} d'achat` : ""}.`,
+    /** Frais fixes à zéro, ou toutes les zones à zéro : rien à payer, nulle part —
+     *  sauf le supplément au poids s'il est réglé (offert, lui, dès le seuil). */
+    offertePartout: (poids: boolean, seuil?: string) =>
+      poids
+        ? `Toute la Tunisie — livraison offerte ; seuls les colis lourds paient un supplément selon leur poids${seuil ? `, offert dès ${seuil} d'achat` : ""}.`
+        : "Toute la Tunisie — livraison offerte.",
     fraisParZone: (seuil?: string) =>
       `Les frais dépendent de votre région, calculés au moment de la commande${seuil ? ` ; livraison offerte dès ${seuil} d'achat` : ""}.`,
     delai: (min: number, max: number) =>
@@ -414,8 +420,8 @@ export const fr = {
     vosArticles: "Vos articles : votre avis aide le prochain acheteur",
     noter: "Donner mon avis",
     statut: { en_attente: "En relecture", publie: "Publié", ecarte: "Non publié" } as Record<string, string>,
-    merciPublie: "Merci ! Votre avis paraît sur la fiche d'ici quelques minutes.",
-    merciRelu: "Merci ! Votre avis paraîtra après relecture par la boutique.",
+    merciPublie: "Merci pour votre avis : il paraît sur la fiche d'ici quelques minutes.",
+    merciRelu: "Merci pour votre avis : il paraîtra après relecture par la boutique.",
     noteRequise: "Choisissez une note, de 1 à 5 étoiles.",
     erreur: "L'avis n'a pas pu être envoyé. Réessayez dans un instant.",
     formulaireTitre: (nom: string) => `Votre avis sur ${nom}`,
@@ -1252,7 +1258,7 @@ export const fr = {
       recue: "La boutique vous appelle pour la confirmer.",
       confirmee: "Confirmée : elle est en préparation.",
       expediee: "En route : le livreur vous appelle avant de passer.",
-      livree: "Livrée. Merci !",
+      livree: "Livrée. Merci de votre confiance.",
       annulee: "",
     } as Record<string, string>,
     /** Revenue sans être livrée, selon d'où vient le refus (l'équipe le note) : le client n'est accusé de rien
@@ -1267,7 +1273,7 @@ export const fr = {
     etatRetrait: {
       confirmee: "Confirmée : la boutique la prépare.",
       expediee: "Prête : elle vous attend au magasin.",
-      livree: "Retirée. Merci !",
+      livree: "Retirée. Merci de votre confiance.",
       refusee: "Elle n'est plus réservée au magasin.",
     } as Record<string, string>,
     commander: "Voir le catalogue",
@@ -1597,17 +1603,24 @@ export const fr = {
 
   seo: {
     gabaritTitre: (nom: string) => `%s | ${nom}`,
-    descriptionSite: (nom: string) => `${nom} : stock réel, prix en dinars, paiement à la livraison partout en Tunisie.`,
-    catalogueDescription: (nom: string) =>
-      `Le catalogue ${nom} : stock réel, prix en dinars, paiement à la livraison partout en Tunisie.`,
+    // La boutique sans description réglée : ce qu'elle promet vraiment, comme un rayon
+    // (cod : le paiement à la livraison ; null : un site vitrine, sans commande en ligne).
+    descriptionSite: (nom: string, cod: boolean | null) =>
+      cod === null
+        ? `${nom} : le catalogue en ligne. Pour commander, contactez la boutique.`
+        : `${nom} : stock réel, prix en dinars, ${cod === false ? "livraison" : "paiement à la livraison"} partout en Tunisie.`,
+    catalogueDescription: (nom: string, cod: boolean | null) =>
+      cod === null
+        ? `Le catalogue ${nom}. Pour commander, contactez la boutique.`
+        : `Le catalogue ${nom} : stock réel, prix en dinars, ${cod ? "paiement à la livraison" : "livraison"} partout en Tunisie.`,
     // Un rayon sans description (ou d'un mot) : son nom, la boutique, et ce qu'elle promet vraiment.
     rayonDescription: (rayon: string, boutique: string, court: string, cod: boolean | null) =>
       `${rayon} chez ${boutique}${court ? ` : ${court.replace(/[.\s]+$/, "")}` : ""}.${cod === null ? "" : cod ? " Prix en dinars, paiement à la livraison partout en Tunisie." : " Prix en dinars, livraison partout en Tunisie."}`,
     // Une liste filtrée devenue page (« Perceuses STANLEY ») : ce qu'elle réunit, chez qui.
     filtreDescription: (titre: string, boutique: string, n: number, cod: boolean) =>
       `${titre} chez ${boutique} : ${n} produits, stock réel. Prix en dinars, ${cod ? "paiement à la livraison" : "livraison"} partout en Tunisie.`,
-    produitDescription: (nom: string, prix: string) =>
-      `${nom} — ${prix}. Paiement à la livraison partout en Tunisie.`,
+    produitDescription: (nom: string, prix: string, cod: boolean | null) =>
+      `${nom} — ${prix}.${cod === null ? " Pour le commander, contactez la boutique." : cod ? " Paiement à la livraison partout en Tunisie." : " Livraison partout en Tunisie."}`,
     rechercheTitre: "Recherche",
     // llms.txt : la boutique résumée pour les assistants (app/_b/[boutique]/llms.txt).
     llms: {
@@ -1675,7 +1688,7 @@ export const fr = {
     commande: {
       recue: {
         sujet: (numero: string, marque: string) => `Commande ${numero} reçue — ${marque}`,
-        apercu: "Merci ! Nous vous appelons pour la confirmer, puis nous la préparons.",
+        apercu: "Merci. Nous vous appelons pour la confirmer, puis nous la préparons.",
         titre: "Merci, votre commande est reçue",
         texte: (numero: string) => `Votre commande ${numero} est bien arrivée. Nous vous appelons très vite pour la confirmer, puis nous la préparons.`,
       },
@@ -1696,7 +1709,7 @@ export const fr = {
           : `Votre commande ${numero} a été remise au livreur. Il vous appellera avant de passer.`,
       },
       livree: {
-        sujet: (numero: string, marque: string) => `Commande ${numero} : merci ! — ${marque}`,
+        sujet: (numero: string, marque: string) => `Commande ${numero} : merci — ${marque}`,
         apercu: "Elle vous a été remise. Merci de votre confiance.",
         titre: "Merci pour votre commande",
         texte: (numero: string) => `Votre commande ${numero} vous a été remise. Une question, un souci ? Contactez-nous : nous sommes là.`,

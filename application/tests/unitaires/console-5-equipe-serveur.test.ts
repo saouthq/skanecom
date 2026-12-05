@@ -1,0 +1,245 @@
+import { afterAll, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
+
+/* Côté serveur de l'équipe : la boutique par son identifiant d'adresse, son
+   équipe, le jeton à usage unique demandé à GoTrue, le lien remis (tracé,
+   puis déposé dans un cookie limité à la page de l'équipe) et l'e-mail qui
+   le porte. La base et GoTrue sont un faux `fetch` ; les cookies, le cadre
+   de la boutique et l'envoi d'e-mail sont simulés (et rendus à la fin). */
+
+const ENV = ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "NEXT_PUBLIC_SUPABASE_ANON_KEY"] as const;
+const envAvant = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
+const fetchAvant = globalThis.fetch;
+const BASE = "http://base-essai.invalid";
+process.env.NEXT_PUBLIC_SUPABASE_URL = BASE;
+process.env.SUPABASE_SERVICE_ROLE_KEY = "cle-service-de-test";
+process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??= "cle-anon-de-test";
+
+// Importés après l'environnement (lib/supabase.ts le lit à l'import), et copiés :
+// mock.module remplace les exports en place (l'espace de noms importé compris).
+const vraisEntetes = { ...(await import("next/headers")) };
+const vraieBoutique = { ...(await import("@/lib/boutique")) };
+const vraiEnvoi = { ...(await import("@/lib/courriels/envoi")) };
+
+type CookiePose = { nom: string; valeur: string; options: Record<string, unknown> };
+let cookiesPoses: CookiePose[] = [];
+let cadreRendu: (slug: string) => Promise<unknown> = async () => { throw new Error("introuvable"); };
+let courrielsEnvoyes: Record<string, unknown>[] = [];
+
+mock.module("next/headers", () => ({
+  ...vraisEntetes,
+  cookies: async () => ({ set: (nom: string, valeur: string, options: Record<string, unknown>) => cookiesPoses.push({ nom, valeur, options }) }),
+}));
+mock.module("@/lib/boutique", () => ({ ...vraieBoutique, cadre: (slug: string) => cadreRendu(slug) }));
+mock.module("@/lib/courriels/envoi", () => ({
+  ...vraiEnvoi,
+  envoyer: async (e: Record<string, unknown>) => {
+    courrielsEnvoyes.push(e);
+    return { ok: true };
+  },
+}));
+
+const { boutiqueDe, envoyerLienParCourriel, equipeDe, jetonAcces, remettreLien } = await import("@/lib/console/equipe-serveur");
+const { adresseGestion } = await import("@/lib/console/portes");
+const { COOKIE_LIEN, DUREE_COOKIE_LIEN } = await import("@/lib/console/equipe");
+const { MARQUE_PLATEFORME } = await import("@/lib/courriels/messages");
+
+afterAll(() => {
+  mock.module("next/headers", () => vraisEntetes);
+  mock.module("@/lib/boutique", () => vraieBoutique);
+  mock.module("@/lib/courriels/envoi", () => vraiEnvoi);
+  globalThis.fetch = fetchAvant;
+  for (const k of ENV) {
+    if (envAvant[k] === undefined) delete process.env[k];
+    else process.env[k] = envAvant[k];
+  }
+});
+
+type Envoi = { url: string; corps: Record<string, unknown>; entetes: Headers };
+let envois: Envoi[] = [];
+let reponses: Record<string, () => Response> = {};
+
+beforeEach(() => {
+  process.env.NEXT_PUBLIC_SUPABASE_URL = BASE;
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "cle-service-de-test";
+  envois = [];
+  reponses = {};
+  cookiesPoses = [];
+  courrielsEnvoyes = [];
+  cadreRendu = async () => { throw new Error("introuvable"); };
+  globalThis.fetch = mock(async (url: string | URL | Request, init?: RequestInit) => {
+    const u = String(url);
+    envois.push({ url: u, corps: JSON.parse(String(init?.body ?? "{}")), entetes: new Headers(init?.headers) });
+    const cle = Object.keys(reponses).find((c) => u.endsWith(c));
+    return cle ? reponses[cle]() : Response.json(null);
+  }) as unknown as typeof fetch;
+});
+
+const erreurBase = (message: string, status = 400) => () => Response.json({ code: "P0001", message, details: null, hint: null }, { status });
+const BOUTIQUE = { id: "b1", slug: "maymar", nom: "Maymar" };
+
+describe("boutiqueDe — la boutique par son identifiant d'adresse", () => {
+  test("elle lit public.console_boutique et en rend la boutique", async () => {
+    reponses["/rpc/console_boutique"] = () => Response.json({ boutique: BOUTIQUE, theme: {} });
+    expect(await boutiqueDe("maymar")).toEqual(BOUTIQUE);
+    expect(envois[0].url).toBe(`${BASE}/rest/v1/rpc/console_boutique`);
+    expect(envois[0].corps).toEqual({ p_slug: "maymar" });
+  });
+
+  test("une boutique inconnue (ou une erreur) : null", async () => {
+    expect(await boutiqueDe("inconnue")).toBeNull();
+    reponses["/rpc/console_boutique"] = erreurBase("refusé", 403);
+    expect(await boutiqueDe("maymar")).toBeNull();
+  });
+});
+
+describe("equipeDe — l'équipe d'une boutique", () => {
+  test("les membres rendus par public.console_equipe", async () => {
+    const membre = { user_id: "u1", email: "sana@maymar.tn", telephone: null, role: "proprietaire", actif: true, depuis: "2026-10-01", derniere_connexion: null, en_attente: false, double_auth: true };
+    reponses["/rpc/console_equipe"] = () => Response.json([membre]);
+    expect(await equipeDe("b1")).toEqual([membre]);
+    expect(envois[0].corps).toEqual({ p_boutique_id: "b1" });
+  });
+
+  test("aucun membre : une liste vide", async () => {
+    expect(await equipeDe("b1")).toEqual([]);
+  });
+
+  test("une équipe illisible fait échouer la page, avec le message de la base", async () => {
+    reponses["/rpc/console_equipe"] = erreurBase("accès refusé");
+    await expect(equipeDe("b1")).rejects.toThrow("Équipe illisible : accès refusé");
+  });
+});
+
+describe("jetonAcces — le jeton à usage unique demandé à GoTrue", () => {
+  const lienGenere = (p: Record<string, unknown> = {}) => () => Response.json({
+    id: "u-neuf", aud: "authenticated", email: "sana@maymar.tn",
+    action_link: "http://base-essai.invalid/auth/v1/verify?token=x", email_otp: "123456", hashed_token: "jeton-haché", redirect_to: "", verification_type: "invite",
+    ...p,
+  });
+
+  test("une invitation crée le compte au besoin et rend l'utilisateur et le jeton haché", async () => {
+    reponses["/admin/generate_link"] = lienGenere();
+    expect(await jetonAcces("197.2.1.4", "sana@maymar.tn", "invite")).toEqual({ ok: true, userId: "u-neuf", jeton: "jeton-haché" });
+    expect(envois[0].url).toBe(`${BASE}/auth/v1/admin/generate_link`);
+    expect(envois[0].corps).toMatchObject({ type: "invite", email: "sana@maymar.tn" });
+  });
+
+  test("un mot de passe à rechoisir demande un lien « recovery »", async () => {
+    reponses["/admin/generate_link"] = lienGenere({ verification_type: "recovery" });
+    expect((await jetonAcces(null, "sana@maymar.tn", "recovery")).ok).toBe(true);
+    expect(envois[0].corps).toMatchObject({ type: "recovery", email: "sana@maymar.tn" });
+  });
+
+  test("l'IP de l'administrateur accompagne l'appel (journal d'audit)", async () => {
+    reponses["/admin/generate_link"] = lienGenere();
+    await jetonAcces("197.2.1.4", "sana@maymar.tn", "invite");
+    expect(envois[0].entetes.get("x-console-ip")).toBe("197.2.1.4");
+  });
+
+  test("GoTrue refuse : un message à réessayer pour l'administrateur, le détail au journal du serveur", async () => {
+    const journal = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      reponses["/admin/generate_link"] = () => Response.json({ code: 422, error_code: "email_address_invalid", msg: "Email address is invalid" }, { status: 422 });
+      expect(await jetonAcces(null, "pas-une-adresse", "invite")).toEqual({ ok: false, message: "Le serveur d'authentification n'a pas pu créer le lien : réessayez dans un instant." });
+      expect(journal).toHaveBeenCalledTimes(1);
+      expect(String(journal.mock.calls[0][0])).toStartWith("generateLink (invite) : 422");
+    } finally {
+      journal.mockRestore();
+    }
+  });
+
+  test("une réponse sans jeton haché est incomplète : refusée de même", async () => {
+    const journal = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      reponses["/admin/generate_link"] = lienGenere({ hashed_token: undefined });
+      expect((await jetonAcces(null, "sana@maymar.tn", "recovery")).ok).toBe(false);
+      expect(String(journal.mock.calls[0][0])).toBe("generateLink (recovery) :  réponse incomplète");
+    } finally {
+      journal.mockRestore();
+    }
+  });
+});
+
+describe("remettreLien — tracé, puis déposé dans un cookie limité à la page de l'équipe", () => {
+  const contexte = { acteur: "admin-1", ip: "197.2.1.4", boutique: BOUTIQUE, userId: "u-neuf", email: "sana@maymar.tn", jeton: "jeton-haché", type: "invite" as const };
+  const requete = (origin = "https://console.skanecom.com") => new Request("https://console.skanecom.com/boutiques/maymar/equipe/inviter", { method: "POST", headers: { origin } });
+
+  test("le lien est d'abord tracé (acteur, boutique, utilisateur)", async () => {
+    await remettreLien(requete(), contexte);
+    expect(envois[0].url).toEndWith("/rpc/console_tracer_lien");
+    expect(envois[0].corps).toEqual({ p_acteur: "admin-1", p_boutique_id: "b1", p_user_id: "u-neuf" });
+  });
+
+  test("un traçage refusé : le message de la base, et aucun cookie", async () => {
+    reponses["/rpc/console_tracer_lien"] = erreurBase("Seul un super-administrateur peut inviter.");
+    expect(await remettreLien(requete(), contexte)).toBe("Seul un super-administrateur peut inviter.");
+    expect(cookiesPoses).toEqual([]);
+  });
+
+  test("tracé : un cookie HttpOnly, strict, limité à la page de l'équipe, un quart d'heure", async () => {
+    const avant = Date.now();
+    expect(await remettreLien(requete(), contexte)).toBeNull();
+    expect(cookiesPoses).toHaveLength(1);
+    const c = cookiesPoses[0];
+    const origine = adresseGestion() ?? "https://console.skanecom.com";
+    expect(c.nom).toBe(COOKIE_LIEN);
+    expect(c.options).toEqual({ httpOnly: true, sameSite: "strict", secure: origine.startsWith("https:"), path: "/boutiques/maymar/equipe", maxAge: DUREE_COOKIE_LIEN });
+    const remis = JSON.parse(decodeURIComponent(c.valeur));
+    expect(remis).toMatchObject({ email: "sana@maymar.tn", type: "invite", boutique: "Maymar", userId: "u-neuf" });
+    expect(remis.lien).toBe(`${origine}/bienvenue?jeton=jeton-hach%C3%A9&type=invite&e=sana%40maymar.tn`);
+    expect(Date.parse(remis.emis)).toBeGreaterThanOrEqual(avant - 1000);
+  });
+
+  test("le lien mène à la porte des boutiques si elle est réglée, sinon à l'origine de la requête ; en http, le cookie n'est pas « secure »", async () => {
+    await remettreLien(requete("http://console.localhost:4200"), { ...contexte, type: "recovery" });
+    const remis = JSON.parse(decodeURIComponent(cookiesPoses[0].valeur));
+    const origine = adresseGestion() ?? "http://console.localhost:4200";
+    expect(new URL(remis.lien).origin).toBe(new URL(origine).origin);
+    expect(new URL(remis.lien).searchParams.get("type")).toBe("recovery");
+    expect(cookiesPoses[0].options.secure).toBe(origine.startsWith("https:"));
+  });
+});
+
+describe("envoyerLienParCourriel — le lien, envoyé aussi par e-mail", () => {
+  const brut = {
+    boutique: { id: "b1", slug: "maymar", nom: "Maymar Valises", langue_defaut: "fr" as const, langues_actives: ["fr" as const], devise: "TND", hote_principal: "maymar.tn", nb_produits: 0 },
+    configuration: { reglages: {}, modules: [] },
+    theme: { code: "editorial" },
+    categories: [],
+    zones: [],
+    tranches_poids: null,
+  };
+
+  test("pour l'équipe d'une boutique : au nom de la boutique, rattaché à elle, nature « equipe »", async () => {
+    cadreRendu = async () => vraieBoutique.cadreDe(brut);
+    expect(await envoyerLienParCourriel({ email: "sana@maymar.tn", lien: "https://app.skanecom.com/bienvenue?jeton=j", type: "invite" }, "maymar")).toEqual({ ok: true });
+    expect(courrielsEnvoyes).toHaveLength(1);
+    const e = courrielsEnvoyes[0];
+    expect(e).toMatchObject({ a: "sana@maymar.tn", nom: "Maymar Valises", sujet: "Votre accès à Maymar Valises", boutique: "b1", nature: "equipe" });
+    expect(String(e.html)).toContain("https://app.skanecom.com/bienvenue?jeton=j");
+    expect(String(e.texte)).toContain("https://app.skanecom.com/bienvenue?jeton=j");
+  });
+
+  test("un mot de passe à rechoisir : l'e-mail du nouveau mot de passe", async () => {
+    cadreRendu = async () => vraieBoutique.cadreDe(brut);
+    await envoyerLienParCourriel({ email: "sana@maymar.tn", lien: "https://x/bienvenue", type: "recovery" }, "maymar");
+    expect(courrielsEnvoyes[0].sujet).toBe("Nouveau mot de passe — Maymar Valises");
+  });
+
+  test("sans type, c'est une invitation", async () => {
+    cadreRendu = async () => vraieBoutique.cadreDe(brut);
+    await envoyerLienParCourriel({ email: "sana@maymar.tn", lien: "https://x/bienvenue" }, "maymar");
+    expect(courrielsEnvoyes[0].sujet).toBe("Votre accès à Maymar Valises");
+  });
+
+  test("pour l'équipe SkanEcom (sans boutique) : au nom de la plateforme, sans boutique", async () => {
+    await envoyerLienParCourriel({ email: "luna@skanecom.com", lien: "https://console.skanecom.com/bienvenue", type: "invite" });
+    expect(courrielsEnvoyes[0]).toMatchObject({ a: "luna@skanecom.com", nom: MARQUE_PLATEFORME.nom, sujet: `Votre accès à ${MARQUE_PLATEFORME.nom}`, boutique: null, nature: "equipe" });
+  });
+
+  test("une boutique suspendue ou introuvable : la plateforme écrit à sa place", async () => {
+    cadreRendu = async () => { throw new Error("Boutique maymar introuvable ou inactive"); };
+    await envoyerLienParCourriel({ email: "sana@maymar.tn", lien: "https://x/bienvenue", type: "recovery" }, "maymar");
+    expect(courrielsEnvoyes[0]).toMatchObject({ nom: MARQUE_PLATEFORME.nom, boutique: null, sujet: `Nouveau mot de passe — ${MARQUE_PLATEFORME.nom}` });
+  });
+});

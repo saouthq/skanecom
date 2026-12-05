@@ -148,7 +148,11 @@ function concatene(morceaux: Uint8Array[]): Uint8Array {
 function depotLocal(): string | null {
   const base = process.env.NEXT_PUBLIC_FICHIERS_URL;
   if (!base) return null;
-  return ["127.0.0.1", "localhost"].includes(new URL(base).hostname) ? base : null;
+  // Une adresse illisible n'est pas celle du relais local (et ne fait pas
+  // tomber l'état technique, qui vient justement la diagnostiquer).
+  let hote: string;
+  try { hote = new URL(base).hostname; } catch { return null; }
+  return ["127.0.0.1", "localhost"].includes(hote) ? base : null;
 }
 
 /** Où partent les fichiers : le relais local, le bucket R2 lié au Worker, ou

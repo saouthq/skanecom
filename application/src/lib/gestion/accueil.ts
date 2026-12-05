@@ -226,7 +226,8 @@ export function titreParDefaut(type: TypeSection, code: Structure, tri?: string)
   switch (type) {
     case "hero": return "Le nom de la boutique";
     case "rayons": return technique ? "Nos rayons" : code === "bento" ? "Les rayons" : code === "studio" ? "Nos domaines" : "Les collections";
-    case "selection": return tri === "nouveautes" ? "Les nouveautés" : technique ? "Les références du moment" : code === "studio" ? "Réalisations" : "La sélection";
+    // Le Studio titre ses réalisations « Réalisations », quel que soit le tri (AccueilStudio).
+    case "selection": return code === "studio" ? "Réalisations" : tri === "nouveautes" ? "Les nouveautés" : technique ? "Les références du moment" : "La sélection";
     case "services": return "Ce que nous faisons";
     case "etapes": return "Notre méthode";
     case "contact": return "Parlons de votre projet.";
@@ -281,7 +282,8 @@ function textesVersBase(source: Record<string, string> | undefined): Record<stri
 export function versBase(sections: SectionBrute[]): Record<string, unknown>[] | null {
   const sortie: Record<string, unknown>[] = [];
   for (const s of sections) {
-    if (!s || !(s.type in BIBLIOTHEQUE)) return null;
+    // Object.hasOwn, pas `in` : un type hérité du prototype (« constructor ») n'est pas une section.
+    if (!s || !Object.hasOwn(BIBLIOTHEQUE, s.type)) return null;
     const x: Record<string, unknown> = { type: s.type };
     const textes = textesVersBase(s.textes);
     if (!textes) return null;
@@ -414,7 +416,8 @@ export function sectionMasquee(s: SectionBrute, a: Pick<AccueilGestion, "code" |
       if (!s.produit) return structure === "monoproduit" ? null : "Masquée tant qu'aucune pièce n'est choisie.";
       return a.catalogue.some((c) => c.slug === s.produit) ? null : "Masquée : cette pièce n'est plus publiée.";
     case "selection": {
-      if (a.produits === 0) return "Aucun produit publié : la vitrine dit « Le catalogue arrive » (une fois).";
+      // L'accueil Studio n'a pas d'état vide : sans produit, sa sélection est simplement masquée.
+      if (a.produits === 0) return structure === "studio" ? "Masquée : aucun produit n'est encore publié." : "Aucun produit publié : la vitrine dit « Le catalogue arrive » (une fois).";
       const rayon = s.rayon ? a.rayons.find((r) => r.slug === s.rayon) : null;
       return rayon && rayon.produits === 0 ? `Masquée : le rayon « ${rayon.nom} » n'a pas encore de produit publié.` : null;
     }

@@ -99,6 +99,11 @@ export default async function FicheBoutique({ params, searchParams }: {
   const { count: nbCommandes } = b.demonstration
     ? await clientService().from("commandes").select("id", { count: "exact", head: true }).eq("boutique_id", b.id)
     : { count: null };
+  // Le préfixe des numéros de commande : réglé ici seulement (la boutique ne le change pas).
+  const { data: prefixeReglage } = await clientService().from("reglages").select("valeur")
+    .eq("boutique_id", b.id).eq("cle", "commande.prefixe_numero").maybeSingle();
+  const prefixe = typeof prefixeReglage?.valeur === "string" ? prefixeReglage.valeur.trim().toUpperCase() : "";
+  const prefixeDefaut = b.slug.replace(/[^a-z0-9]/g, "").slice(0, 3).toUpperCase();
   const dom = configDomaines();
   const branchements = ((dbr ?? []) as { hote: string; type: string; branchement: Branchement | null }[])
     .filter((x) => x.type === "personnalise" && !hotePlateforme(x.hote) && x.branchement?.statut !== "actif");
@@ -396,6 +401,17 @@ export default async function FicheBoutique({ params, searchParams }: {
                 <input id="bt-nom" className="entree" name="nom" defaultValue={b.nom} required minLength={2} maxLength={80} />
                 <button type="submit" className="btn btn-second btn-petit">Renommer</button>
                 <span className="aide">L&apos;adresse ({b.slug}) ne change pas : les liens déjà partagés marchent toujours.</span>
+              </form>
+              <form action={`/boutiques/${b.slug}/prefixe`} method="post" className="bt-vie-ligne">
+                <input type="hidden" name="boutique_id" value={b.id} />
+                <label htmlFor="bt-prefixe">Numéros</label>
+                <input id="bt-prefixe" className="entree bt-prefixe" name="prefixe" defaultValue={prefixe} placeholder={prefixeDefaut}
+                  maxLength={6} pattern="[A-Za-z0-9]{2,6}" autoCapitalize="characters" spellCheck={false} aria-describedby="bt-prefixe-aide" />
+                <button type="submit" className="btn btn-second btn-petit">Changer le préfixe</button>
+                <span className="aide" id="bt-prefixe-aide">
+                  Les commandes sont numérotées {prefixe || prefixeDefaut}-{new Date().getFullYear()}-00001. De 2 à 6 lettres ou chiffres ; vide, les trois
+                  premières lettres de l&apos;adresse ({prefixeDefaut}). Les commandes déjà passées gardent leur numéro.
+                </span>
               </form>
               <div className="bt-vie-ligne">
                 <span className="bt-vie-titre">Cloner</span>

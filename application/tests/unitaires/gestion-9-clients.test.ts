@@ -1,0 +1,143 @@
+import { describe, expect, test } from "bun:test";
+import {
+  FILTRES_CLIENTS, LIBELLES_CONFIANCE, NIVEAUX, PEUT_JUGER, messageClients, pastilleConfiance, tauxRefus, verdictClient,
+  type FicheClient,
+} from "@/lib/gestion/clients";
+
+/* Les clients au backoffice : ce qu'on dit d'un client avant de l'appeler
+   (le verdict, son taux de refus), sa pastille de confiance, et les mots
+   des refus. */
+
+const fiche = (nb_refus: number, livrees: number, en_cours = 0): Pick<FicheClient, "nb_refus" | "chiffres"> => ({
+  nb_refus,
+  chiffres: { livrees, refusees: nb_refus, annulees: 0, en_cours, encaisse: 0 },
+});
+
+describe("verdictClient : la réponse d'abord", () => {
+  describe("nouveau : aucune livraison tentée", () => {
+    test("sans commande en cours", () => {
+      expect(verdictClient(fiche(0, 0))).toEqual({ niveau: "neuf", texte: "Aucune livraison tentée pour l'instant." });
+    });
+
+    test("une commande en cours : « sa première commande est en cours »", () => {
+      expect(verdictClient(fiche(0, 0, 1))).toEqual({ niveau: "neuf", texte: "Nouveau client : sa première commande est en cours, rien de livré encore." });
+    });
+
+    test("plusieurs en cours : leur nombre", () => {
+      expect(verdictClient(fiche(0, 0, 3)).texte).toBe("Nouveau client : 3 commandes en cours, rien de livré encore.");
+    });
+  });
+
+  describe("fiable : livré, jamais refusé", () => {
+    test("une livraison, au singulier", () => {
+      expect(verdictClient(fiche(0, 1))).toEqual({ niveau: "fiable", texte: "Fiable : 1 livraison, aucun refus." });
+    });
+
+    test("plusieurs livraisons, au pluriel", () => {
+      expect(verdictClient(fiche(0, 12)).texte).toBe("Fiable : 12 livraisons, aucun refus.");
+    });
+
+    test("les commandes en cours ne changent rien au verdict d'un client déjà livré", () => {
+      expect(verdictClient(fiche(0, 2, 5)).niveau).toBe("fiable");
+    });
+  });
+
+  describe("prudence et risque", () => {
+    test("un refus sur trois livraisons tentées (33 %) : prudence", () => {
+      expect(verdictClient(fiche(1, 2))).toEqual({ niveau: "prudence", texte: "1 refus sur 3 livraisons tentées (33 %)." });
+    });
+
+    test("un refus sur quatre (25 %) : prudence", () => {
+      expect(verdictClient(fiche(1, 3))).toEqual({ niveau: "prudence", texte: "1 refus sur 4 livraisons tentées (25 %)." });
+    });
+
+    test("la moitié des livraisons tentées refusée : à risque", () => {
+      expect(verdictClient(fiche(1, 1))).toEqual({ niveau: "risque", texte: "1 refus sur 2 livraisons tentées (50 %)." });
+    });
+
+    test("un seul refus, sans aucune livraison : à risque, au singulier (100 %)", () => {
+      expect(verdictClient(fiche(1, 0))).toEqual({ niveau: "risque", texte: "1 refus sur 1 livraison tentée (100 %)." });
+    });
+
+    test("deux refus suffisent, même noyés dans beaucoup de livraisons", () => {
+      expect(verdictClient(fiche(2, 30))).toEqual({ niveau: "risque", texte: "2 refus sur 32 livraisons tentées (6 %)." });
+    });
+
+    test("le pourcentage est arrondi à l'unité", () => {
+      expect(verdictClient(fiche(1, 5)).texte).toBe("1 refus sur 6 livraisons tentées (17 %).");
+      expect(verdictClient(fiche(2, 1)).texte).toBe("2 refus sur 3 livraisons tentées (67 %).");
+    });
+  });
+
+  test("le texte du verdict reprend celui du taux de refus", () => {
+    for (const [r, l] of [[1, 2], [1, 0], [3, 7]]) {
+      expect(verdictClient(fiche(r, l)).texte.startsWith(tauxRefus(r, l)!)).toBe(true);
+    }
+  });
+});
+
+describe("tauxRefus : « 1 refus sur 3 livraisons tentées »", () => {
+  test("rien de tenté : null", () => {
+    expect(tauxRefus(0, 0)).toBeNull();
+  });
+
+  test("au singulier pour une seule livraison tentée", () => {
+    expect(tauxRefus(1, 0)).toBe("1 refus sur 1 livraison tentée");
+    expect(tauxRefus(0, 1)).toBe("0 refus sur 1 livraison tentée");
+  });
+
+  test("au pluriel au-delà", () => {
+    expect(tauxRefus(1, 2)).toBe("1 refus sur 3 livraisons tentées");
+    expect(tauxRefus(0, 10)).toBe("0 refus sur 10 livraisons tentées");
+  });
+});
+
+describe("la confiance posée par l'équipe", () => {
+  test("rien pour un client normal", () => {
+    expect(pastilleConfiance("normal")).toBeNull();
+  });
+
+  test("surveillé en ambre, bloqué en rouge, avec le même mot que le libellé", () => {
+    expect(pastilleConfiance("surveille")).toEqual({ texte: "Surveillé", classe: "ui-etat ui-etat-point ui-etat-ambre" });
+    expect(pastilleConfiance("bloque")).toEqual({ texte: "Bloqué", classe: "ui-etat ui-etat-point ui-etat-rouge" });
+    expect(pastilleConfiance("surveille")!.texte).toBe(LIBELLES_CONFIANCE.surveille);
+    expect(pastilleConfiance("bloque")!.texte).toBe(LIBELLES_CONFIANCE.bloque);
+  });
+
+  test("les trois niveaux, dans l'ordre, avec les mêmes libellés et une aide chacun", () => {
+    expect(NIVEAUX.map((n) => n.cle)).toEqual(["normal", "surveille", "bloque"]);
+    for (const n of NIVEAUX) {
+      expect(n.libelle).toBe(LIBELLES_CONFIANCE[n.cle]);
+      expect(n.aide.length).toBeGreaterThan(0);
+    }
+  });
+
+  test("la relation client juge : propriétaire, administrateur, confirmation — pas la préparation", () => {
+    expect(PEUT_JUGER).toEqual(["proprietaire", "admin", "confirmateur"]);
+    expect(PEUT_JUGER).not.toContain("preparateur");
+  });
+});
+
+describe("les filtres de la liste des clients", () => {
+  test("cinq filtres, chacun avec sa phrase pour la liste vide", () => {
+    expect(FILTRES_CLIENTS.map((f) => f.cle)).toEqual(["tous", "fideles", "refus", "surveilles", "bloques"]);
+    for (const f of FILTRES_CLIENTS) expect(f.vide.length).toBeGreaterThan(0);
+  });
+
+  test("les filtres « Surveillés » et « Bloqués » reprennent les libellés de confiance", () => {
+    expect(FILTRES_CLIENTS.find((f) => f.cle === "surveilles")!.libelle).toBe(`${LIBELLES_CONFIANCE.surveille}s`);
+    expect(FILTRES_CLIENTS.find((f) => f.cle === "bloques")!.libelle).toBe(`${LIBELLES_CONFIANCE.bloque}s`);
+  });
+});
+
+describe("messageClients : les mots des refus", () => {
+  test("chaque indice connu a sa phrase", () => {
+    expect(messageClients("role", "x")).toBe("Votre rôle dans l'équipe ne permet pas ce geste : la confiance d'un client revient à la relation client.");
+    expect(messageClients("client", "x")).toBe("Ce client n'existe pas dans cette boutique.");
+  });
+
+  test("un indice inconnu ou absent rend le message brut", () => {
+    expect(messageClients(undefined, "Brut")).toBe("Brut");
+    expect(messageClients("autre", "Brut")).toBe("Brut");
+  });
+});

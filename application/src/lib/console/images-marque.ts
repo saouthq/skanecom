@@ -1,4 +1,4 @@
-import { definitionDe, gabaritDe } from "@/lib/theme";
+import { definitionDe, structureDe } from "@/lib/theme";
 
 /* ============================================================================
    LE LOGO ET LES IMAGES DE LA MARQUE — ce que la console téléverse, et les
@@ -126,9 +126,16 @@ export type ImagesMarque = {
 
 type SectionBrute = { type?: string; image?: { chemin?: string; chemin_portrait?: string }; textes?: Record<string, string> };
 
+/** L'accueil d'un thème qui n'a pas composé le sien (sections null) : celui
+ *  de sa STRUCTURE, que la vitrine rend (lib/theme.ts, themeDeLaBoutique) —
+ *  pas celui de son gabarit : un monoproduit n'a pas d'ouverture. */
+export function sectionsParDefaut(code: unknown) {
+  return definitionDe(structureDe(code)).sections;
+}
+
 /** Les images d'un thème tel que la base le rend (public.themes). */
 export function imagesDuTheme(t: Record<string, unknown>): ImagesMarque {
-  const sections = (Array.isArray(t.sections) ? t.sections : definitionDe(gabaritDe(t.code)).sections) as SectionBrute[];
+  const sections = (Array.isArray(t.sections) ? t.sections : sectionsParDefaut(t.code)) as SectionBrute[];
   const photo = (type: string): PhotoAccueil | null => {
     const s = sections.find((x) => x?.type === type);
     if (!s) return null;

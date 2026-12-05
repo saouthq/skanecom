@@ -30,7 +30,9 @@ export type Comprise = {
   morceaux: Morceau[];
 };
 
-/** Minuscules, sans accents, apostrophes droites, ponctuation en espaces. */
+/** Minuscules, sans accents, apostrophes droites, ponctuation en espaces. La
+ *  virgule et le point ne restent qu'entre deux chiffres, dans un montant
+ *  (« 199,5 ») : collés à un mot (« cabine, », « noire. »), ils ponctuent. */
 export function normalise(texte: string): string {
   return texte
     .toLowerCase()
@@ -39,27 +41,52 @@ export function normalise(texte: string): string {
     .replace(/[’`]/g, "'")
     .replace(/([a-z])'/g, "$1' ")
     .replace(/[^a-z0-9'.,\s-]/g, " ")
+    .replace(/\d[.,](?=\d)|[.,]/g, (signe) => (signe.length > 1 ? signe : " "))
     .replace(/\s+/g, " ")
     .trim();
 }
 
-/** Les formes qu'un mot peut prendre selon l'accord : « grises » → grise,
- *  gris ; « blanche » → blanc ; « noire » → noir. Deux mots s'accordent s'ils
- *  ont une forme en commun (« gris » et « grises », pas « gris » et « gri »). */
-function formes(mot: string): Set<string> {
-  const f = new Set([mot]);
-  if (mot.length > 3 && /es$/.test(mot)) f.add(mot.slice(0, -2));
-  if (mot.length > 2 && /[sx]$/.test(mot)) f.add(mot.slice(0, -1));
+/** Ajoute le masculin de chaque forme : « blanche » → blanc, « grande » → grand. */
+function auMasculin(f: Set<string>): Set<string> {
   for (const m of [...f]) {
     if (m.length > 3 && /che$/.test(m)) f.add(`${m.slice(0, -3)}c`);
     if (m.length > 2 && /e$/.test(m)) f.add(m.slice(0, -1));
   }
   return f;
 }
+
+/** Les formes d'où un mot lu peut venir selon l'accord : « grises » → grise,
+ *  gris ; « blanche » → blanc ; « noire » → noir. Sans dictionnaire, elles ne
+ *  savent pas qu'un mot est déjà au singulier : « gris » donne aussi « gri ».
+ *  Seul le mot lu se réduit donc de toutes ces façons ; ce que la boutique
+ *  écrit ne se réduit que de l'accord qu'il porte (`baseRayon`, `baseValeur`). */
+function formes(mot: string): Set<string> {
+  const f = new Set([mot]);
+  if (mot.length > 3 && /es$/.test(mot)) f.add(mot.slice(0, -2));
+  if (mot.length > 2 && /[sx]$/.test(mot)) f.add(mot.slice(0, -1));
+  return auMasculin(f);
+}
+
+/** Deux mots s'accordent s'ils ont une forme en commun. Sert à comparer les
+ *  rayons entre eux : « Sacs à dos » et « Sac de voyage » commencent pareil. */
 const accorde = (a: string, b: string) => {
   const fb = formes(b);
   return [...formes(a)].some((x) => fb.has(x));
 };
+
+/* Un mot de la boutique ne se réduit que de l'accord qu'il porte, et le mot
+   lu doit y ramener. Un mot lu amputé de sa fin ne trouve donc plus ce qu'il
+   abrège : « gri » ne coche pas Gris, « noi » pas Noix, « valis » ne donne
+   pas Valises. */
+
+/** Le nom d'un rayon est souvent au pluriel : « Valises » se lit aussi
+ *  valise, « Bijoux » bijou. */
+const baseRayon = (m: string) => new Set(m.length > 2 && /[sx]$/.test(m) ? [m, m.slice(0, -1)] : [m]);
+
+/** Une valeur de déclinaison est au singulier, parfois au féminin : « Grande »
+ *  se lit aussi grand, « Huilée » huilé, « Blanche » blanc. Une valeur écrite
+ *  au pluriel (« 4 roues ») ne se trouve que par son pluriel. */
+const baseValeur = (m: string) => auMasculin(new Set([m]));
 
 const mots = (texte: string) => normalise(texte).split(" ").filter(Boolean);
 
@@ -70,12 +97,19 @@ const VIDES = new Set([
   "qui", "que", "pas", "trop", "cher", "chere", "chers", "cheres", "prix", "taille", "couleur", "dt", "dinar", "dinars", "tnd",
 ]);
 
-/** Les montants : « 200 », « 200dt », « 1 200 », « 199,5 ». */
-const MONTANT = String.raw`(\d[\d ]{0,6}(?:[.,]\d{1,3})?)\s*(?:dt|tnd|dinars?|d)?\b`;
+/** Les montants : « 200 », « 200dt », « 1 200 », « 199,5 ». Une espace ne
+ *  sépare les milliers que devant trois chiffres : « moins de 200, 4 roues »
+ *  s'arrête à 200, et non à 2004. */
+const MONTANT = String.raw`((?:\d{1,3}(?: \d{3})+|\d+)(?:[.,]\d{1,3})?)\s*(?:dt|tnd|dinars?|d)?\b`;
 const enDinars = (brut: string) => Math.round(Number(brut.replace(/\s/g, "").replace(",", ".")));
 
+/** « <200 », « <= 200 », « ≥ 50 » : normalise efface ces signes, ils sont
+ *  donc lus avant elle, en « max » et « min », quand un montant les suit. */
+const signesEnMots = (phrase: string) =>
+  phrase.replace(/[<≤]=?\s*(?=\d)/g, " max ").replace(/[>≥]=?\s*(?=\d)/g, " min ");
+
 export function comprendre(phrase: string, contexte: ContexteRecherche): Comprise | null {
-  let texte = ` ${normalise(phrase)} `;
+  let texte = ` ${normalise(signesEnMots(phrase))} `;
   const morceaux: Morceau[] = [];
   let prixMin: number | null = null;
   let prixMax: number | null = null;
@@ -87,12 +121,12 @@ export function comprendre(phrase: string, contexte: ContexteRecherche): Compris
     [prixMin, prixMax] = [enDinars(entre[1]), enDinars(entre[2])].sort((a, b) => a - b);
     texte = texte.replace(entre[0], " ");
   }
-  const plafond = texte.match(new RegExp(String.raw`(?:\bmoins\s+de|\bsous|\bmax(?:imum)?|\bpas\s+plus\s+de|\bjusqu'?\s?a|\binferieur\s+a|<=?)\s*${MONTANT}`));
+  const plafond = texte.match(new RegExp(String.raw`(?:\bmoins\s+de|\bsous|\bmax(?:imum)?|\bpas\s+plus\s+de|\bjusqu'?\s?a|\binferieur\s+a)\s*${MONTANT}`));
   if (plafond && prixMax === null) {
     prixMax = enDinars(plafond[1]);
     texte = texte.replace(plafond[0], " ");
   }
-  const plancher = texte.match(new RegExp(String.raw`(?:\bplus\s+de|\ba\s+partir\s+de|\bau\s+moins|\bmin(?:imum)?|\bsuperieur\s+a|>=?)\s*${MONTANT}`));
+  const plancher = texte.match(new RegExp(String.raw`(?:\bplus\s+de|\ba\s+partir\s+de|\bau\s+moins|\bmin(?:imum)?|\bsuperieur\s+a)\s*${MONTANT}`));
   if (plancher && prixMin === null) {
     prixMin = enDinars(plancher[1]);
     texte = texte.replace(plancher[0], " ");
@@ -115,11 +149,13 @@ export function comprendre(phrase: string, contexte: ContexteRecherche): Compris
 
   // Les mots qui restent, comparés par leurs formes ; un mot compris est retiré.
   const lus = texte.split(" ").filter(Boolean);
+  const formesLues = lus.map(formes);
   const pris = new Set<number>();
-  const trouve = (cible: string[]): number[] | null => {
+  const trouve = (cible: string[], base: (m: string) => Set<string>): number[] | null => {
     // Tous les mots de la cible, à la suite dans la phrase.
+    const bases = cible.map(base);
     for (let i = 0; i + cible.length <= lus.length; i++) {
-      if (cible.every((m, j) => !pris.has(i + j) && accorde(lus[i + j], m))) return cible.map((_, j) => i + j);
+      if (bases.every((b, j) => !pris.has(i + j) && [...formesLues[i + j]].some((x) => b.has(x)))) return cible.map((_, j) => i + j);
     }
     return null;
   };
@@ -131,7 +167,7 @@ export function comprendre(phrase: string, contexte: ContexteRecherche): Compris
     const entier = mots(r.nom);
     const premier = premierMot(r.nom);
     const seul = premier && contexte.rayons.filter((x) => accorde(premierMot(x.nom), premier)).length === 1;
-    const places = (entier.length ? trouve(entier) : null) ?? (entier.length > 1 && seul ? trouve([premier]) : null);
+    const places = (entier.length ? trouve(entier, baseRayon) : null) ?? (entier.length > 1 && seul ? trouve([premier], baseRayon) : null);
     if (places) {
       rayon = r.slug;
       places.forEach((p) => pris.add(p));
@@ -151,8 +187,8 @@ export function comprendre(phrase: string, contexte: ContexteRecherche): Compris
   for (const axe of contexte.axes) {
     for (const v of [...axe.valeurs].sort((a, b) => b.length - a.length)) {
       const entiere = mots(v);
-      let places = entiere.length ? trouve(entiere) : null;
-      if (!places && entiere.length > 1 && premiers.get(entiere[0]) === 1 && !/^\d/.test(entiere[0])) places = trouve([entiere[0]]);
+      let places = entiere.length ? trouve(entiere, baseValeur) : null;
+      if (!places && entiere.length > 1 && premiers.get(entiere[0]) === 1 && !/^\d/.test(entiere[0])) places = trouve([entiere[0]], baseValeur);
       if (places) {
         places.forEach((p) => pris.add(p));
         (options[axe.cle] ??= []).push(v);

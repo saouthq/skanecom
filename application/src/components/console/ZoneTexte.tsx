@@ -2,6 +2,7 @@
 
 import { useRef, useSyncExternalStore } from "react";
 import { Icone, type NomIcone } from "@/components/console/Icone";
+import { caracteres } from "@/lib/caracteres";
 import { LIMITES } from "@/lib/pages-forme";
 
 /* ============================================================================
@@ -108,7 +109,7 @@ export function ZoneTexte({
     if (outil) { e.preventDefault(); appliquer(outil); }
   }
 
-  const signes = valeur.length;
+  const signes = caracteres(valeur);
   return (
     <div className="champ pg-corps">
       <div className="pg-corps-tete">

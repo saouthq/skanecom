@@ -307,18 +307,26 @@ export function lisLignes(tableau: Lignes, attributs: AttributImport[] = []): Le
     }
   }
   // Le même nom de sous-rayon sous deux parents — « Femme > Mocassins », « Homme > Mocassins », l'ordinaire
-  // d'une boutique de mode : le premier garde son adresse (« mocassins »), les suivants y ajoutent leur
-  // parent (« mocassins-homme »). Sans cela les deux rayons n'en faisaient qu'un, et l'import refusait.
+  // d'une boutique de mode : le premier garde son adresse (« mocassins »), les suivants y ajoutent l'adresse
+  // de leur parent (« mocassins-homme »). Sans cela les deux rayons n'en faisaient qu'un, et l'import refusait.
+  // L'adresse du parent, pas son nom : à trois niveaux, « Homme > Chaussures » et « Enfant > Chaussures » sont
+  // déjà devenus « chaussures-homme » et « chaussures-enfant », et leurs « Mocassins » doivent rester deux
+  // rayons (« mocassins-chaussures-homme », « mocassins-chaussures-enfant »). Une adresse déjà prise sous un
+  // autre parent (un nom très long coupé à 60 caractères, un rayon qui s'appelle déjà ainsi) reçoit un numéro.
   const parentVu = new Map<string, string>();
   for (const l of lignes) {
     l.rayon.forEach((r, i) => {
       if (i === 0) return;
       const parent = l.rayon[i - 1];
-      const vu = parentVu.get(r.slug);
-      if (vu === undefined) { parentVu.set(r.slug, parent.slug); return; }
-      if (vu === parent.slug) return;
-      r.slug = slug(`${r.nom} ${parent.nom}`, 60);
-      if (!parentVu.has(r.slug)) parentVu.set(r.slug, parent.slug);
+      const base = `${r.nom} ${parent.slug}`;
+      let adresse = r.slug;
+      for (let n = 1; ; n++) {
+        const vu = parentVu.get(adresse);
+        if (vu === undefined) { parentVu.set(adresse, parent.slug); break; }
+        if (vu === parent.slug) break;
+        adresse = n === 1 ? slug(base, 60) : `${slug(base, 60 - 1 - String(n).length)}-${n}`;
+      }
+      r.slug = adresse;
     });
   }
   if (lignes.length === 0 && erreurs.length === 0) erreurs.push("Aucune ligne de produit sous les en-têtes.");

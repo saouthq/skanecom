@@ -27,17 +27,27 @@ export function estControle(e: unknown): boolean {
   return (typeof o?.digest === "string" && CONTROLE.test(o.digest)) || (typeof o?.message === "string" && CONTROLE.test(o.message));
 }
 
+/** Un segment d'adresse décodé ; mal encodé (« %E0 »), il est gardé tel quel :
+ *  noter une erreur ne doit jamais en lever une autre. */
+function segment(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
+
 /** La surface et la boutique d'une adresse, réécrite (/_b/<boutique>/…,
  *  /_console/gestion/<boutique>/…) ou telle que tapée (/gestion/<boutique>/…). */
 export function lieuDe(chemin: string, route?: string | null): { surface: Surface; slug: string | null } {
   const c = (chemin.split(/[?#]/)[0] || "/").replace(/^\/_console(?=\/|$)/, "");
   const r = route ?? "";
   const vitrine = c.match(/^\/_b\/([^/]+)/);
-  if (vitrine || r.startsWith("/_b/")) return { surface: "vitrine", slug: vitrine ? decodeURIComponent(vitrine[1]) : null };
+  if (vitrine || r.startsWith("/_b/")) return { surface: "vitrine", slug: vitrine ? segment(vitrine[1]) : null };
   const gestion = c.match(/^\/gestion\/([^/]+)/);
-  if (gestion || r.includes("/gestion/")) return { surface: "backoffice", slug: gestion ? decodeURIComponent(gestion[1]) : null };
+  if (gestion || r.includes("/gestion/")) return { surface: "backoffice", slug: gestion ? segment(gestion[1]) : null };
   const fiche = c.match(/^\/boutiques\/([^/]+)/);
-  if (r.startsWith("/_console") || fiche) return { surface: "console", slug: fiche ? decodeURIComponent(fiche[1]) : null };
+  if (r.startsWith("/_console") || fiche) return { surface: "console", slug: fiche ? segment(fiche[1]) : null };
   return { surface: "serveur", slug: null };
 }
 

@@ -64,7 +64,12 @@ export function dinarsVersMillimes(dinars: number): number {
   return Math.round(dinars * MILLIMES_PAR_DINAR);
 }
 
-/** Millimes → dinars entiers, pour pré-remplir les bornes d'un filtre. */
+/** Millimes → dinars, sans arrondi (189500 → 189,5), pour pré-remplir les
+ *  bornes d'un filtre. C'est l'appelant qui arrondit, et dans le bon sens :
+ *  vers le bas pour le minimum, vers le haut pour le maximum. Arrondi ici au
+ *  plus proche, un article à 189,500 TND proposerait un minimum de 190 et
+ *  sortirait de la fourchette. Le résultat est un nombre à virgule : il ne
+ *  sert qu'à proposer une borne, aucun montant n'en est tiré. */
 export function millimesVersDinars(millimes: number): number {
-  return Math.round(millimes / MILLIMES_PAR_DINAR);
+  return millimes / MILLIMES_PAR_DINAR;
 }

@@ -100,6 +100,8 @@ export type Sante = {
   livrees_30j: number;
   refusees_30j: number;
   derniere_commande: string | null;
+  /** La dernière mise « active » (journal de la console) ; absente pour une boutique ouverte dès sa création. */
+  ouverte_le?: string | null;
   sav: { n: number; depuis: string | null };
   devis: { n: number; depuis: string | null };
   avis: { n: number; depuis: string | null };
@@ -308,7 +310,8 @@ function signesDeSante(b: LignePilotage, sa: Sante, maintenant: number): Omit<Vi
   {
     const derniere = sa.derniere_commande ? new Date(sa.derniere_commande).getTime() : null;
     const jours = derniere === null ? null : Math.floor((maintenant - derniere) / 86_400_000);
-    const ouverteDepuis = Math.floor((maintenant - new Date(b.creee_le).getTime()) / 86_400_000);
+    // Depuis l'ouverture, pas la création : une boutique préparée trois semaines n'est pas « silencieuse » le jour où elle ouvre.
+    const ouverteDepuis = Math.floor((maintenant - new Date(sa.ouverte_le ?? b.creee_le).getTime()) / 86_400_000);
     if (jours !== null && jours >= SEUILS.joursSansCommande) pousse("silence", "attention", `aucune commande depuis ${jours} jours`);
     else if (jours === null && ouverteDepuis >= SEUILS.joursSansCommande) pousse("silence", "attention", `ouverte depuis ${ouverteDepuis} jours, aucune commande encore`);
     if (sa.formule === null) pousse("formule", "info", "ouverte sans formule : tout lui est ouvert", `/boutiques/${b.slug}#t-formule`);

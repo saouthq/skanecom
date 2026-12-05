@@ -56,12 +56,14 @@ export function duree(debut: string, fin: string): string {
 }
 
 const qui = (i: IncidentAlerte) => i.boutique?.nom ?? "La plateforme";
+/** La phrase après « : », son initiale seule en minuscule (« SkanFact » garde les siennes). */
+const apresDeuxPoints = (phrase: string) => `${phrase.charAt(0).toLowerCase()}${phrase.slice(1)}`;
 
 /** Le sujet dit le plus grave d'abord : « Maymar : la vitrine ne répond plus ». */
 function sujet(ouverts: IncidentAlerte[], retablis: IncidentAlerte[]): string {
-  if (ouverts.length === 1 && !retablis.length) return `Alerte · ${qui(ouverts[0])} : ${QUOI[ouverts[0].genre].toLowerCase()}`;
+  if (ouverts.length === 1 && !retablis.length) return `Alerte · ${qui(ouverts[0])} : ${apresDeuxPoints(QUOI[ouverts[0].genre])}`;
   if (ouverts.length) return `Alerte · ${ouverts.length} incident${ouverts.length > 1 ? "s" : ""}${retablis.length ? `, ${retablis.length} rétabli${retablis.length > 1 ? "s" : ""}` : ""}`;
-  if (retablis.length === 1) return `Rétabli · ${qui(retablis[0])} : ${RETOUR[retablis[0].genre].toLowerCase()}`;
+  if (retablis.length === 1) return `Rétabli · ${qui(retablis[0])} : ${apresDeuxPoints(RETOUR[retablis[0].genre])}`;
   return `Rétabli · ${retablis.length} incidents`;
 }
 
@@ -79,7 +81,7 @@ export function courrielAlerte(ouverts: IncidentAlerte[], retablis: IncidentAler
   const s = sujet(ouverts, retablis);
   return rendre(MARQUE_PLATEFORME, {
     sujet: essai ? `[Essai] ${s}` : s,
-    apercu: ouverts.length ? `${qui(ouverts[0])} : ${QUOI[ouverts[0].genre].toLowerCase()}.` : "Tout ce qui était cassé répond de nouveau.",
+    apercu: ouverts.length ? `${qui(ouverts[0])} : ${apresDeuxPoints(QUOI[ouverts[0].genre])}.` : "Tout ce qui était cassé répond de nouveau.",
     titre: ouverts.length ? (ouverts.length > 1 ? "Des incidents sur la plateforme" : "Un incident sur la plateforme") : "C'est rétabli",
     paragraphes: [
       essai ? "Ceci est un essai : rien n'est cassé. Voici à quoi ressemble une alerte de la surveillance." : null,

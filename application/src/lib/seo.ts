@@ -51,10 +51,11 @@ export function titreBoutique(cadre: Cadre): string {
   return reglage<string>(cadre, "seo.titre") || texte(cadre.theme.textes, "seo_titre") || cadre.boutique.nom;
 }
 
-/** La description de la boutique dans Google, dans le même ordre ; à défaut, une phrase composée. */
+/** La description de la boutique dans Google, dans le même ordre ; à défaut, une phrase composée,
+ *  qui ne promet le paiement à la livraison qu'à une boutique qui l'offre (ni à un site vitrine). */
 export function descriptionBoutique(cadre: Cadre): string {
   return reglage<string>(cadre, "seo.description") || texte(cadre.theme.textes, "seo_description")
-    || texte(cadre.theme.textes, "resume") || t.seo.descriptionSite(cadre.boutique.nom);
+    || texte(cadre.theme.textes, "resume") || t.seo.descriptionSite(cadre.boutique.nom, cadre.siteVitrine ? null : cadre.livraison.cod);
 }
 
 /* ---- Les listes filtrées qui deviennent des pages (réglage seo.pages_filtres) ----
@@ -265,6 +266,14 @@ export function filLd(cadre: Cadre, etapes: { nom: string; href?: string }[], ch
   };
 }
 
+/** Un numéro en chiffres seuls, indicatif compris : « 71 234 567 » → « 21671234567 ».
+ *  Même règle que numeroInternational (lib/gestion/reglages.ts), recopiée : ce
+ *  module-là importe celui-ci, et l'importer ici tirerait le backoffice dans la vitrine. */
+function enInternational(n: string): string {
+  const chiffres = n.replace(/\D/g, "").replace(/^00/, "");
+  return chiffres.length === 8 ? `216${chiffres}` : chiffres;
+}
+
 /** La boutique elle-même (schema.org/OnlineStore) et son site : sur l'accueil. */
 export function boutiqueLd(cadre: Cadre, description: string): Ld[] {
   const racine = racineDe(cadre);
@@ -287,7 +296,7 @@ export function boutiqueLd(cadre: Cadre, description: string): Ld[] {
       contactPoint: {
         "@type": "ContactPoint",
         contactType: "customer service",
-        ...(cadre.telephone || cadre.whatsapp ? { telephone: `+${(cadre.telephone ?? cadre.whatsapp)!.replace(/\D/g, "")}` } : {}),
+        ...(cadre.telephone || cadre.whatsapp ? { telephone: `+${enInternational((cadre.telephone ?? cadre.whatsapp)!)}` } : {}),
         ...(cadre.email ? { email: cadre.email } : {}),
         areaServed: "TN",
         availableLanguage: cadre.boutique.langues_actives,

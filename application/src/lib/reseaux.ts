@@ -19,7 +19,10 @@ function lien(reseau: Reseau["reseau"], brut: string): Reseau | null {
       const hotes = { instagram: /(^|\.)instagram\.com$/i, facebook: /(^|\.)facebook\.com$/i, tiktok: /(^|\.)tiktok\.com$/i };
       if (!hotes[reseau].test(u.hostname)) return null;
       const chemin = u.pathname.replace(/\/+$/, "").split("/").filter(Boolean);
-      const compte = (chemin[chemin.length - 1] ?? "").replace(/^@/, "");
+      // « profile.php?id=… » : une page Facebook sans nom d'utilisateur. Un script n'est pas un
+      // compte ; faute de compte, l'hôte est affiché.
+      const dernier = chemin[chemin.length - 1] ?? "";
+      const compte = /\.php$/i.test(dernier) ? "" : dernier.replace(/^@/, "");
       return { reseau, url: u.toString(), compte: compte ? `@${compte}` : u.hostname };
     } catch {
       return null;

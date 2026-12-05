@@ -52,13 +52,16 @@ export function modelesDePages(cadre: Cadre): Modele[] {
   // Le texte des frais dit déjà le seuil de la livraison offerte : ne le redire que sans lui.
   const seuil = cadre.seuilGratuiteMillimes && !livraison.frais ? t.annonce.livraisonOfferte(formatePrix(cadre.seuilGratuiteMillimes)) : null;
   const retractation = `Vous pouvez vous rétracter dans les ${id.retractationJours} jours ouvrables qui suivent la réception (loi n° 2000-83), article non utilisé, dans son emballage ; les frais de retour sont ${id.retourOffert ? "offerts par la boutique" : "à votre charge"}.`;
+  // pretSous ouvre une phrase (« Prête sous 24 heures ») ; ici il suit un deux-points : en minuscule.
+  const pretSous = cadre.retrait ? t.commande.pretSous(cadre.retrait.delai_heures) : "";
+  const pret = `${pretSous.charAt(0).toLowerCase()}${pretSous.slice(1)}`;
 
   const questions = [
     livraison.cod ? `### Comment payer ?\n${t.produit.payezALaLivraisonTexte}` : null,
     livraison.delai ? `### Quels sont les délais de livraison ?\n${livraison.delai}, partout en Tunisie.${livraison.frais ? ` ${livraison.frais}` : ""}${seuil ? ` ${seuil}.` : ""}` : null,
     livraison.cod && livraison.rappel ? `### Vous m'appelez avant d'expédier ?\n${t.produit.confirmationTelephoniqueTexte}` : null,
     `### Puis-je refuser le colis ?\n${t.produit.refusPossibleTexte}`,
-    cadre.retrait ? `### Puis-je retirer ma commande au magasin ?\nOui, gratuitement, au magasin de ${cadre.retrait.ville} (${cadre.retrait.adresse}) : ${t.commande.pretSous(cadre.retrait.delai_heures)}.${cadre.retrait.horaires ? ` Horaires : ${cadre.retrait.horaires}.` : ""}` : null,
+    cadre.retrait ? `### Puis-je retirer ma commande au magasin ?\nOui, gratuitement, au magasin de ${cadre.retrait.ville} (${cadre.retrait.adresse}) : ${pret}.${cadre.retrait.horaires ? ` Horaires : ${cadre.retrait.horaires}.` : ""}` : null,
     `### Comment suivre ma commande ?\nAvec son numéro et votre téléphone, sur la page [Suivre ma commande](/suivi) — sans compte.`,
     `### Puis-je retourner un article ?\n${[retour, retractation].filter(Boolean).join(" ")}`,
     cadre.sav?.garantieMois ? `### Mes articles sont-ils garantis ?\n${t.annonce.garantie(cadre.sav.garantieMois)}. Un souci ? Signalez-le depuis « Mes commandes » : la boutique vous rappelle. Le détail : [Garantie et SAV](/garantie-et-sav).` : null,
@@ -68,7 +71,7 @@ export function modelesDePages(cadre: Cadre): Modele[] {
     "## Livraison",
     [livraison.delai ? `${livraison.delai}, partout en Tunisie.` : "Partout en Tunisie.", livraison.frais, seuil ? `${seuil}.` : null].filter(Boolean).join(" "),
     livraison.cod && livraison.rappel ? t.produit.confirmationTelephoniqueTexte : null,
-    cadre.retrait ? `## Retrait en magasin\nGratuit, au magasin de ${cadre.retrait.ville} (${cadre.retrait.adresse}) : ${t.commande.pretSous(cadre.retrait.delai_heures)}.` : null,
+    cadre.retrait ? `## Retrait en magasin\nGratuit, au magasin de ${cadre.retrait.ville} (${cadre.retrait.adresse}) : ${pret}.` : null,
     livraison.cod ? `## Paiement\n${t.produit.payezALaLivraisonTexte}` : null,
     `## Refus à la livraison\n${t.produit.refusPossibleTexte}`,
     `## Retours\n${[retour, retractation].filter(Boolean).join(" ")}`,

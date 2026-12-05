@@ -2132,30 +2132,35 @@ if (section("3")) {
     });
     verifie(icones["192"] === "image/png 192x192" && icones["512"] === "image/png 512x512" && icones.masque === "image/png 512x512" && icones.apple === "image/png 180x180",
       `les icônes ont la taille qu'elles déclarent (${Object.values(icones).join(", ")})`);
-    const sw = await page.evaluate(async () => {
-      const r = await navigator.serviceWorker.ready;
-      return { portee: new URL(r.scope).pathname, garde: Boolean(await caches.match("/gestion/hors-ligne.html")), tout: (await caches.keys()).length };
-    });
-    verifie(sw.portee === "/gestion/" && sw.garde && sw.tout === 1, `le service worker tient /gestion/ et ne garde que l'écran hors connexion (${sw.tout} cache)`);
-    // Une page demandée sans réseau : l'écran « Pas de connexion », pas une page d'erreur du navigateur.
-    // Dans un navigateur à part : couper le réseau d'une page (setOffline) ne coupe pas celui de son
-    // service worker, qui irait chercher la page quand même. On coupe donc SA demande à lui — ce que
-    // Playwright ne sait faire que pour un service worker né avec ce réglage.
-    process.env.PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS = "1";
-    const coupe = await navigateur.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "fr-FR" });
-    try {
-      const q = await coupe.newPage();
-      // La page de connexion l'installe déjà : l'écran hors connexion vaut avant même d'être entré.
-      await q.goto(`${C}/connexion`, { waitUntil: "networkidle" });
-      await q.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration("/gestion/"))?.active), null, { timeout: 15000 });
-      await coupe.route("**/gestion/maymar/produits", (r) => r.abort("internetdisconnected"));
-      await q.goto(`${C}/gestion/maymar/produits`, { waitUntil: "domcontentloaded" }).catch(() => {});
-      verifie((await q.locator("h1").innerText().catch(() => "")) === "Pas de connexion" && (await q.getByRole("button", { name: "Réessayer" }).count()) === 1,
-        "sans réseau, une page demandée montre « Pas de connexion » et de quoi réessayer");
-      await capture(q, "gestion-telephone-application-hors-ligne");
-    } finally {
-      delete process.env.PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS;
-      await coupe.close();
+    // La mesure de couverture (COUVERTURE) coupe les service workers pour voir chaque envoi de
+    // formulaire : ces contrôles-là se font dans les passages ordinaires.
+    if (process.env.COUVERTURE) console.log("  (mesure de couverture : service worker coupé, contrôles hors connexion sautés)");
+    else {
+      const sw = await page.evaluate(async () => {
+        const r = await navigator.serviceWorker.ready;
+        return { portee: new URL(r.scope).pathname, garde: Boolean(await caches.match("/gestion/hors-ligne.html")), tout: (await caches.keys()).length };
+      });
+      verifie(sw.portee === "/gestion/" && sw.garde && sw.tout === 1, `le service worker tient /gestion/ et ne garde que l'écran hors connexion (${sw.tout} cache)`);
+      // Une page demandée sans réseau : l'écran « Pas de connexion », pas une page d'erreur du navigateur.
+      // Dans un navigateur à part : couper le réseau d'une page (setOffline) ne coupe pas celui de son
+      // service worker, qui irait chercher la page quand même. On coupe donc SA demande à lui — ce que
+      // Playwright ne sait faire que pour un service worker né avec ce réglage.
+      process.env.PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS = "1";
+      const coupe = await navigateur.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "fr-FR" });
+      try {
+        const q = await coupe.newPage();
+        // La page de connexion l'installe déjà : l'écran hors connexion vaut avant même d'être entré.
+        await q.goto(`${C}/connexion`, { waitUntil: "networkidle" });
+        await q.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration("/gestion/"))?.active), null, { timeout: 15000 });
+        await coupe.route("**/gestion/maymar/produits", (r) => r.abort("internetdisconnected"));
+        await q.goto(`${C}/gestion/maymar/produits`, { waitUntil: "domcontentloaded" }).catch(() => {});
+        verifie((await q.locator("h1").innerText().catch(() => "")) === "Pas de connexion" && (await q.getByRole("button", { name: "Réessayer" }).count()) === 1,
+          "sans réseau, une page demandée montre « Pas de connexion » et de quoi réessayer");
+        await capture(q, "gestion-telephone-application-hors-ligne");
+      } finally {
+        delete process.env.PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS;
+        await coupe.close();
+      }
     }
     await page.goto(`${C}/gestion/maymar/compte`, { waitUntil: "networkidle" });
     const carte = page.locator("#application");

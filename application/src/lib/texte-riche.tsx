@@ -54,7 +54,13 @@ export function blocs(source: string): Bloc[] {
 /** Une adresse qu'un lien peut prendre : une page de la boutique, https, mailto, tel. */
 function adresseSure(url: string): { href: string; interne: boolean } | null {
   if (/^\/(?!\/)[A-Za-z0-9\-._~%/?=&#]*$/.test(url)) return { href: url, interne: true };
-  if (/^(mailto:[^\s<>"]+|tel:\+?[0-9 ]{6,20})$/i.test(url)) return { href: url.replace(/\s+/g, ""), interne: false };
+  if (/^mailto:[^\s<>"]+$/i.test(url)) return { href: url, interne: false };
+  // Un numéro s'écrit souvent espacé (« +216 71 234 567 ») : les espaces tombent, et il reste
+  // de six à vingt chiffres.
+  if (/^tel:/i.test(url)) {
+    const numero = url.replace(/\s+/g, "");
+    return /^tel:\+?[0-9]{6,20}$/i.test(numero) ? { href: numero, interne: false } : null;
+  }
   try {
     const u = new URL(url);
     return u.protocol === "https:" || u.protocol === "http:" ? { href: u.toString(), interne: false } : null;
@@ -66,7 +72,8 @@ function adresseSure(url: string): { href: string; interne: boolean } | null {
 /** Le gras, l'italique, les liens d'une ligne. */
 export function enLigne(texte: string, cle = "l"): ReactNode[] {
   const sortie: ReactNode[] = [];
-  const motif = /\*\*([^*]+)\*\*|\*([^*\s][^*]*)\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
+  // Une adresse n'a pas d'espace, sauf un numéro de téléphone écrit à la tunisienne (« tel:+216 71 234 567 »).
+  const motif = /\*\*([^*]+)\*\*|\*([^*\s][^*]*)\*|\[([^\]]+)\]\((tel:[+0-9 \u00a0\u202f]+|[^)\s]+)\)/gi;
   let dernier = 0;
   let n = 0;
   for (const m of texte.matchAll(motif)) {

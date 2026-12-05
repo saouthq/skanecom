@@ -195,12 +195,13 @@ function reglage<T>(reglages: Record<string, unknown>, cle: string, defaut: T): 
  *  écrit à la main. Sans zone lisible, on n'annonce rien. */
 /** Au tarif par zone, ce que la livraison peut coûter : du moins cher au plus
  *  cher des zones actives — et le tarif fixe, si un gouvernorat n'est dans
- *  aucune. */
+ *  aucune. Tout à zéro : { min: 0, max: 0 }, la livraison offerte partout.
+ *  Un montant illisible, ou le tarif fixe absent quand il compte : `null`. */
 function fourchette(zones: Zone[], horsZone: boolean, fixe: number): { min: number; max: number } | null {
   const frais = zones.map((z) => z.frais_millimes);
   if (horsZone || frais.length === 0) frais.push(fixe);
   const max = Math.max(...frais);
-  return max > 0 ? { min: Math.min(...frais), max } : null;
+  return Number.isFinite(max) ? { min: Math.min(...frais), max } : null;
 }
 
 function delai(zones: Zone[]): { min: number; max: number } | null {
@@ -260,11 +261,22 @@ export function cadreDe(brut: CadreBrut): Cadre {
   const seuil = Number(reglage(reglages, "livraison.seuil_gratuite_millimes", 0));
   const seuilTexte = seuil > 0 ? formatePrix(seuil) : undefined;
   const bornes = delai(brut.zones);
-  const zone = modeFrais === "zone" ? fourchette(brut.zones, brut.hors_zone === true, fraisMillimes) : null;
+  // Ce que la livraison coûte : le tarif fixe, ou la fourchette des zones. Un
+  // tarif fixe ABSENT n'est pas un tarif à 0 : public.configuration_publique ne
+  // rend rien pour une boutique pas encore ouverte (le backoffice, en
+  // préparation) — on n'y annonce pas la livraison offerte.
+  const fixe = Number(reglage<unknown>(reglages, "livraison.frais_fixes_millimes", NaN));
+  const tarif = modeFrais === "zone"
+    ? fourchette(brut.zones, brut.hors_zone === true, fixe)
+    : Number.isFinite(fixe) ? { min: fixe, max: fixe } : null;
   const whatsapp = String(reglage(reglages, "contact.whatsapp", "")).replace(/\D/g, "");
   const texteDe = (cle: string) => String(reglage(reglages, cle, "")).trim();
   const modules = brut.configuration?.modules ?? [];
   const auPoids = Boolean(brut.tranches_poids?.some((x) => x.supplement_millimes > 0));
+  // Rien à payer nulle part, pas même au poids : un seuil de gratuité n'y change rien,
+  // on ne l'annonce pas (« Plus que … pour la livraison offerte » serait faux).
+  const touteOfferte = tarif !== null && tarif.max <= 0;
+  const seuilUtile = seuil > 0 && !(touteOfferte && !auPoids);
 
   // La navigation (en-têtes, menu, pied, puces du catalogue) ne mène pas à un
   // rayon vide — un rayon tout juste créé au backoffice y entre avec sa
@@ -282,16 +294,17 @@ export function cadreDe(brut: CadreBrut): Cadre {
     zones: brut.zones,
     tranchesPoids: auPoids ? brut.tranches_poids : null,
     fraisMillimes: modeFrais === "fixe" ? fraisMillimes : null,
-    seuilGratuiteMillimes: seuil > 0 ? seuil : null,
+    seuilGratuiteMillimes: seuilUtile ? seuil : null,
     livraison: {
-      frais:
-        (modeFrais === "fixe" && fraisMillimes > 0
-          ? t.livraison.fraisFixes(formatePrix(fraisMillimes), seuilTexte)
-          : zone && zone.min === zone.max
-            ? t.livraison.fraisFixes(formatePrix(zone.max), seuilTexte)
-            : zone
-              ? t.livraison.fraisSelonRegion(zone.min > 0 ? formatePrix(zone.min) : null, formatePrix(zone.max), seuilTexte)
-              : t.livraison.fraisParZone(seuilTexte)) + (auPoids ? ` ${t.livraison.supplementPoids}` : ""),
+      frais: touteOfferte
+        // Offerte partout : le supplément au poids (et son seuil) se dit dans la même phrase.
+        ? t.livraison.offertePartout(auPoids, auPoids ? seuilTexte : undefined)
+        : (!tarif
+          ? t.livraison.fraisParZone(seuilTexte)
+          : tarif.min === tarif.max
+            ? t.livraison.fraisFixes(formatePrix(tarif.max), seuilTexte)
+            : t.livraison.fraisSelonRegion(tarif.min > 0 ? formatePrix(tarif.min) : null, formatePrix(tarif.max), seuilTexte))
+          + (auPoids ? ` ${t.livraison.supplementPoids}` : ""),
       delai: bornes ? t.livraison.delai(bornes.min, bornes.max) : null,
       delaiJours: bornes,
       cod: reglage(reglages, "paiement.cod_actif", true),

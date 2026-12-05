@@ -1586,6 +1586,7 @@ form:has(.mt-choix input[name="metier"]:checked:not([value=""])) .nb-structure-m
 .bt-vie-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding-block-end: 1rem; border-block-end: 1px solid var(--ui-bord-leger); }
 .bt-vie-ligne:last-child { padding-block-end: 0; border-block-end: 0; }
 .bt-vie-ligne > label:first-of-type, .bt-vie-titre { min-inline-size: 4.5rem; font-weight: 500; font-size: .875rem; }
+.bt-prefixe { inline-size: 7rem; text-transform: uppercase; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
 .bt-vie-ligne input[name="nom"] { flex: 1 1 12rem; min-inline-size: 0; }
 .bt-vie-ligne > .aide { flex-basis: 100%; margin: 0; }
 .bt-vie-fermer .opt { font-size: .875rem; }

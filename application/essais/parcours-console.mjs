@@ -1490,13 +1490,18 @@ await etape("la console s'installe : son manifeste, ses icônes, son écran hors
   });
   verifie(icones["192"] === "image/png 192x192" && icones["512"] === "image/png 512x512" && icones.masque === "image/png 512x512" && icones.apple === "image/png 180x180" && icones.distincte,
     `les icônes ont la taille qu'elles déclarent, et ne sont pas celles du backoffice (${icones["192"]}, ${icones["512"]}, ${icones.apple})`);
-  const sw = await page.evaluate(async () => {
-    const r = await navigator.serviceWorker.ready;
-    const page = await caches.match("/hors-ligne.html");
-    return { portee: new URL(r.scope).pathname, texte: page ? await page.text() : "", tout: (await caches.keys()).length };
-  });
-  verifie(sw.portee === "/" && sw.texte.includes("Pas de connexion") && sw.texte.includes("La console a besoin d'Internet") && sw.tout === 1,
-    `le service worker tient l'adresse de la console et ne garde que l'écran hors connexion (${sw.tout} cache)`);
+  // La mesure de couverture (COUVERTURE) coupe les service workers pour voir chaque envoi de
+  // formulaire : ce contrôle-là se fait dans les passages ordinaires.
+  if (process.env.COUVERTURE) console.log("  (mesure de couverture : service worker coupé, contrôle sauté)");
+  else {
+    const sw = await page.evaluate(async () => {
+      const r = await navigator.serviceWorker.ready;
+      const page = await caches.match("/hors-ligne.html");
+      return { portee: new URL(r.scope).pathname, texte: page ? await page.text() : "", tout: (await caches.keys()).length };
+    });
+    verifie(sw.portee === "/" && sw.texte.includes("Pas de connexion") && sw.texte.includes("La console a besoin d'Internet") && sw.tout === 1,
+      `le service worker tient l'adresse de la console et ne garde que l'écran hors connexion (${sw.tout} cache)`);
+  }
   await carte.scrollIntoViewIfNeeded();
   await capture(page, "console-application");
   // À l'adresse des boutiques, rien de tout cela n'existe.

@@ -49,6 +49,22 @@ export function nomSource(source: string | null): string {
   return SOURCES.find(([motif]) => motif.test(source))?.[1] ?? source.replace(/^www\./, "");
 }
 
+// Un caractère encodé en entier (UTF-8, un à quatre octets « %XX »).
+const CARACTERE_ENCODE = /%[0-7][0-9a-f]|%[c-d][0-9a-f]%[89ab][0-9a-f]|%e[0-9a-f](?:%[89ab][0-9a-f]){2}|%f[0-7](?:%[89ab][0-9a-f]){3}/gi;
+
+/** « r%C3%A9cepteurs » → « récepteurs ». Les statistiques gardent le chemin tel
+ *  qu'il arrive : un « % » forgé, ou un « %C3%A9 » coupé à 200 signes, reste
+ *  écrit tel quel au lieu de faire tomber l'écran (decodeURIComponent lève). */
+function decodeChemin(s: string): string {
+  return s.replace(CARACTERE_ENCODE, (c) => {
+    try {
+      return decodeURIComponent(c);
+    } catch {
+      return c;
+    }
+  });
+}
+
 /** « /categorie/robes » → « Rayon : Robes » (le nom que donne la base, sinon
  *  l'adresse) ; « / » → « Accueil ». */
 export function nomPage(chemin: string, nom: string | null = null): string {
@@ -56,7 +72,7 @@ export function nomPage(chemin: string, nom: string | null = null): string {
   if (nom && chemin.startsWith("/produit/")) return nom;
   if (nom && chemin.startsWith("/categorie/")) return `Rayon : ${nom}`;
   const [, genre, reste] = /^\/([^/]+)\/?(.*)$/.exec(chemin) ?? [];
-  const lisible = (s: string) => decodeURIComponent(s).replace(/-/g, " ");
+  const lisible = (s: string) => decodeChemin(s).replace(/-/g, " ");
   switch (genre) {
     case "categorie": return `Rayon ${lisible(reste)}`;
     case "produit": return `Fiche ${lisible(reste)}`;

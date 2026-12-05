@@ -1,3 +1,4 @@
+import { LIBELLES_STATUT } from "./libelles";
 import type { Releve } from "./surveillance";
 
 /* ============================================================================
@@ -75,9 +76,12 @@ export function constats(d: DonneesDiagnostic, essai: Releve | null, maintenant:
 
   // 3. Son statut, ses conditions de service.
   if (d.boutique.statut !== "active") {
+    const enPreparation = d.boutique.statut === "en_preparation";
     out.push({ cle: "statut", titre: "Son statut", niveau: "panne",
-      vu: d.boutique.statut === "suspendue" ? "Suspendue : sa vitrine n'est plus servie." : `« ${d.boutique.statut} » : sa vitrine n'est pas servie.`,
-      faire: "La rouvrir depuis l'en-tête de sa fiche, si le motif est levé.", lien: { href: fiche, libelle: "Sa fiche" } });
+      vu: d.boutique.statut === "suspendue" ? "Suspendue : sa vitrine n'est plus servie." : `${LIBELLES_STATUT[d.boutique.statut] ?? d.boutique.statut} : sa vitrine n'est pas servie.`,
+      // Une boutique en préparation n'a jamais ouvert : rien à rouvrir, aucun motif à lever.
+      faire: enPreparation ? "L'ouvrir depuis l'en-tête de sa fiche, une fois sa mise en place faite." : "La rouvrir depuis l'en-tête de sa fiche, si le motif est levé.",
+      lien: { href: fiche, libelle: "Sa fiche" } });
   } else {
     out.push({ cle: "statut", titre: "Son statut", niveau: "ok", vu: d.boutique.demonstration ? "Ouverte (boutique de démonstration)." : "Ouverte." });
   }

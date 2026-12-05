@@ -108,7 +108,9 @@ async function lireUneFois(c: ReturnType<typeof configTrafic>, maintenant: Date)
   } catch (e) {
     const nom = (e as { name?: string })?.name;
     const attente = nom === "TimeoutError" || nom === "AbortError";
-    return { mode: c.mode, ok: false, detail: attente ? `Pas de réponse en ${ATTENTE / 1000} secondes` : `Cloudflare injoignable (après ${((Date.now() - debut) / 1000).toFixed(1)} s)`, heures: [], reessayer: true };
+    // La durée à la française (« 0,4 s »), comme les autres durées de la console.
+    const ecoule = ((Date.now() - debut) / 1000).toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    return { mode: c.mode, ok: false, detail: attente ? `Pas de réponse en ${ATTENTE / 1000} secondes` : `Cloudflare injoignable (après ${ecoule} s)`, heures: [], reessayer: true };
   }
 }
 

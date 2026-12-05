@@ -1,0 +1,148 @@
+import { describe, expect, test } from "bun:test";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { achatsPourArrivage, etatAchats, libelleTaux, messageAchats, tauxMarge } from "@/lib/gestion/achats";
+
+/* Les achats (prix d'achat, marges, fournisseurs) : le taux de marge et son
+   libellé, les messages des refus, et ce que l'écran d'un arrivage reçoit.
+   La base est un faux client qui ne connaît que `rpc`. */
+
+type Appel = { nom: string; args: Record<string, unknown> };
+function fauxClient(reponses: Record<string, unknown>) {
+  const appels: Appel[] = [];
+  const sb = {
+    rpc: async (nom: string, args: Record<string, unknown>) => {
+      appels.push({ nom, args });
+      return { data: nom in reponses ? reponses[nom] : null, error: null };
+    },
+  } as unknown as SupabaseClient;
+  return { sb, appels };
+}
+
+describe("tauxMarge : la marge en % du prix de vente", () => {
+  test("une valise vendue 189,000 TND achetée 128,520 TND laisse 32 % de marge", () => {
+    expect(tauxMarge(189_000, 128_520)).toBe(32);
+  });
+
+  test("le taux est arrondi au dixième de point", () => {
+    expect(tauxMarge(100_000, 66_666)).toBe(33.3);
+    expect(tauxMarge(3_000, 1_000)).toBe(66.7);
+    expect(tauxMarge(1_000, 999)).toBe(0.1);
+  });
+
+  test("un article donné (coût nul) a 100 % de marge ; vendu à prix coûtant, 0 %", () => {
+    expect(tauxMarge(50_000, 0)).toBe(100);
+    expect(tauxMarge(50_000, 50_000)).toBe(0);
+  });
+
+  test("vendu à perte, la marge est négative", () => {
+    expect(tauxMarge(100_000, 120_000)).toBe(-20);
+  });
+
+  test("sans coût connu, ou sans prix de vente positif, on ne sait pas : null", () => {
+    expect(tauxMarge(189_000, null)).toBeNull();
+    expect(tauxMarge(189_000, undefined)).toBeNull();
+    expect(tauxMarge(0, 1_000)).toBeNull();
+    expect(tauxMarge(-5_000, 1_000)).toBeNull();
+  });
+
+  test("de très grands montants restent exacts", () => {
+    expect(tauxMarge(9_999_999_000, 4_999_999_500)).toBe(50);
+  });
+});
+
+describe("libelleTaux : le taux à la française", () => {
+  test("32 s'écrit « 32 % », 33,3 avec une virgule", () => {
+    expect(libelleTaux(32)).toBe("32 %");
+    expect(libelleTaux(33.3)).toBe("33,3 %");
+    expect(libelleTaux(0)).toBe("0 %");
+    expect(libelleTaux(-12.5)).toBe("-12,5 %");
+  });
+
+  test("un taux inconnu s'écrit d'un tiret long", () => {
+    expect(libelleTaux(null)).toBe("—");
+  });
+
+  test("le libellé d'un taux calculé : 128,520 sur 189,000 → « 32 % »", () => {
+    expect(libelleTaux(tauxMarge(189_000, 128_520))).toBe("32 %");
+    expect(libelleTaux(tauxMarge(100_000, 66_666))).toBe("33,3 %");
+    expect(libelleTaux(tauxMarge(0, 1))).toBe("—");
+  });
+});
+
+describe("messageAchats : les mots des refus de la base", () => {
+  test("chaque indice connu a sa phrase", () => {
+    expect(messageAchats("role", "x")).toBe("Seuls le propriétaire et l'administrateur voient et changent les prix d'achat.");
+    expect(messageAchats("coupe", "x")).toBe("Le suivi des achats est coupé : allumez-le dans Réglages → Stock et achats.");
+    expect(messageAchats("prix_achat", "x")).toBe("Prix d'achat illisible : écrivez par exemple 120,500.");
+    expect(messageAchats("nom", "x")).toBe("Le nom du fournisseur : de 2 à 80 caractères.");
+    expect(messageAchats("double", "x")).toBe("Un fournisseur porte déjà ce nom.");
+    expect(messageAchats("etat", "x")).toBe("Cet arrivage est déjà reçu ou annulé.");
+  });
+
+  test("« introuvable » et « fournisseur » disent la même chose : le fournisseur n'existe plus", () => {
+    expect(messageAchats("introuvable", "x")).toBe("Ce fournisseur n'existe plus.");
+    expect(messageAchats("fournisseur", "x")).toBe(messageAchats("introuvable", "y"));
+  });
+
+  test("un indice inconnu, absent ou vide rend le message brut", () => {
+    expect(messageAchats(undefined, "Brut")).toBe("Brut");
+    expect(messageAchats("autre", "Brut")).toBe("Brut");
+    expect(messageAchats("", "Brut")).toBe("Brut");
+  });
+});
+
+describe("etatAchats : le réglage achats.suivi et le droit de lire", () => {
+  test("rend ce que dit la base, pour la boutique demandée", async () => {
+    const { sb, appels } = fauxClient({ gestion_achats_etat: { actif: true, lisible: true } });
+    expect(await etatAchats(sb, "b-1")).toEqual({ actif: true, lisible: true });
+    expect(appels).toEqual([{ nom: "gestion_achats_etat", args: { p_boutique_id: "b-1" } }]);
+  });
+
+  test("une réponse vide ou partielle : coupé et illisible par défaut", async () => {
+    expect(await etatAchats(fauxClient({}).sb, "b")).toEqual({ actif: false, lisible: false });
+    expect(await etatAchats(fauxClient({ gestion_achats_etat: { actif: true } }).sb, "b")).toEqual({ actif: true, lisible: false });
+  });
+});
+
+describe("achatsPourArrivage : ce que le formulaire d'un arrivage reçoit", () => {
+  const achats = {
+    fournisseurs: [{ id: "f1", nom: "Delsey Tunisie" }, { id: "f2", nom: "Import Sfax" }],
+    arrivages: {
+      a1: { fournisseur_id: "f1", fournisseur: "Delsey Tunisie", reliquat_de: null, reliquat_de_nom: null, reliquat: null, prix: { v1: 120_500 } },
+    },
+  };
+
+  test("illisible pour ce rôle (ou coupé) : rien, et aucune autre lecture", async () => {
+    const { sb, appels } = fauxClient({ gestion_achats_etat: { actif: true, lisible: false } });
+    expect(await achatsPourArrivage(sb, "b-1", "a1")).toBeUndefined();
+    expect(appels.map((a) => a.nom)).toEqual(["gestion_achats_etat"]);
+  });
+
+  test("un arrivage connu : ses fournisseurs, le sien, ses prix et les coûts de la boutique", async () => {
+    const { sb, appels } = fauxClient({
+      gestion_achats_etat: { actif: true, lisible: true },
+      gestion_arrivages_achats: achats,
+      gestion_couts: { v1: 118_000, v2: null },
+    });
+    expect(await achatsPourArrivage(sb, "b-1", "a1")).toEqual({
+      fournisseurs: achats.fournisseurs,
+      fournisseur_id: "f1",
+      prix: { v1: 120_500 },
+      couts: { v1: 118_000, v2: null },
+    });
+    expect(appels.map((a) => a.nom).sort()).toEqual(["gestion_achats_etat", "gestion_arrivages_achats", "gestion_couts"]);
+    expect(appels.every((a) => a.args.p_boutique_id === "b-1")).toBe(true);
+  });
+
+  test("un nouvel arrivage (sans identifiant) : les fournisseurs, aucun choisi, aucun prix", async () => {
+    const { sb } = fauxClient({ gestion_achats_etat: { lisible: true }, gestion_arrivages_achats: achats, gestion_couts: {} });
+    expect(await achatsPourArrivage(sb, "b-1")).toEqual({ fournisseurs: achats.fournisseurs, fournisseur_id: null, prix: {}, couts: {} });
+  });
+
+  test("un arrivage inconnu, ou une base muette : des valeurs vides, jamais une erreur", async () => {
+    const { sb } = fauxClient({ gestion_achats_etat: { lisible: true }, gestion_arrivages_achats: achats });
+    expect(await achatsPourArrivage(sb, "b-1", "inconnu")).toEqual({ fournisseurs: achats.fournisseurs, fournisseur_id: null, prix: {}, couts: {} });
+    const muette = fauxClient({ gestion_achats_etat: { lisible: true } });
+    expect(await achatsPourArrivage(muette.sb, "b-1", "a1")).toEqual({ fournisseurs: [], fournisseur_id: null, prix: {}, couts: {} });
+  });
+});
