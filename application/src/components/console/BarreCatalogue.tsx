@@ -149,13 +149,15 @@ export function BarreCatalogue({ formulaire, total, rayons, marques }: {
         <p id="cl-marque-titre" className="confirmation-titre">La marque de {produits}</p>
         <label className="champ">
           <span className="sr-only">Marque</span>
-          <input name="valeur_marque" form={formulaire} className="entree" maxLength={80} autoComplete="off" list="cl-marques" placeholder="DeWalt, Samsonite…" />
+          <input name="valeur_marque" form={formulaire} className="entree" maxLength={80} autoComplete="off" list="cl-marques" placeholder="DeWalt, Samsonite…"
+                 enterKeyHint="done"
+                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); document.getElementById("cl-marque-poser")?.click(); } }} />
           <datalist id="cl-marques">{marques.map((m) => <option key={m} value={m} />)}</datalist>
         </label>
         <p className="confirmation-texte">Une marque déjà connue garde son écriture. Laissée vide, la marque est retirée. Le geste s&apos;annule pendant 24 heures.</p>
         <div className="confirmation-gestes">
           <button type="button" className="btn btn-second btn-petit" onClick={() => fermer("cl-marque")}>Annuler</button>
-          <button type="submit" form={formulaire} name="geste" value="marque" className="btn btn-primaire btn-petit">Poser la marque</button>
+          <button type="submit" id="cl-marque-poser" form={formulaire} name="geste" value="marque" className="btn btn-primaire btn-petit">Poser la marque</button>
         </div>
       </div>
 

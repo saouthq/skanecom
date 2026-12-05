@@ -15,3 +15,7 @@ export function suiteSure(chemin: string | null | undefined): string | null {
   if (!chemin || chemin.length > 300 || chemin.includes("//") || chemin.includes("\\")) return null;
   return /^\/gestion\/[a-z0-9-]+(\/[^\s]*)?(\?[^\s]*)?$/.test(chemin) ? chemin : null;
 }
+
+/** Posé par /bienvenue/valider quand le nouveau mot de passe attend la double authentification :
+ *  le code vérifié, on revient choisir le mot de passe (/bienvenue?reprise=1). */
+export const COOKIE_REPRISE_MDP = "skanecom_reprise_mdp";

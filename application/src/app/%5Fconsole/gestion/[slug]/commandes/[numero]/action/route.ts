@@ -95,7 +95,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       break;
     }
     case "note":
-      ({ error: erreur } = await sb.rpc("gestion_note", { ...base, p_note: String(f.get("note") ?? "") }));
+      ({ error: erreur } = await sb.rpc("gestion_note", { ...base, p_note: String(f.get("note") ?? ""),
+        // La note lue à l'ouverture de la page : si un collègue l'a changée depuis, la base refuse plutôt que l'écraser.
+        p_note_avant: f.has("note_avant") ? String(f.get("note_avant") ?? "") : null }));
       break;
     case "a-la-livraison":
       ({ error: erreur } = await sb.rpc("gestion_payer_a_la_livraison", base));

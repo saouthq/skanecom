@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { COOKIE_REPRISE_MDP } from "@/lib/console/suite";
 import { clientSession } from "@/lib/console/session";
 import { memeOrigine, vers } from "@/lib/console/http";
 import { LONGUEUR_MOT_DE_PASSE } from "@/lib/console/equipe";
@@ -37,6 +39,12 @@ export async function POST(req: Request) {
   }
 
   const { error } = await sb.auth.updateUser({ password: motDePasse });
+  // Un compte en double authentification : GoTrue ne change le mot de passe qu'en session aal2.
+  // On passe par son code, puis on revient ici choisir le mot de passe (le jeton a servi, la session reste).
+  if (error?.code === "insufficient_aal") {
+    (await cookies()).set(COOKIE_REPRISE_MDP, "1", { httpOnly: true, sameSite: "lax", secure: true, path: "/", maxAge: 15 * 60 });
+    return vers(`/double-authentification?${new URLSearchParams({ erreur: "Votre compte est protégé par la double authentification : saisissez d'abord le code de votre application, puis choisissez votre nouveau mot de passe." })}`);
+  }
   if (error) {
     // Le jeton a servi, la session est ouverte : on redemande seulement le mot de passe.
     const message = error.code === "weak_password"

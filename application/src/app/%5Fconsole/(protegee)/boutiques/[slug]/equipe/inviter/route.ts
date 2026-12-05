@@ -50,7 +50,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const libelle = LIBELLES_ROLE[role] ?? role;
     if (!jeton) {
       return vers(`${retour}?${new URLSearchParams({
-        ok: `${email} a rejoint l'équipe (${libelle}). Cette personne a déjà un compte : elle se connecte avec son mot de passe habituel.`,
+        ok: `${email} a rejoint l'équipe (${libelle}). Cette personne a déjà un compte : elle se connecte avec son mot de passe. Si elle n'en a pas encore (un compte client, par exemple) ou l'a oublié, « Mot de passe oublié » sur la page de connexion lui en fait choisir un, par e-mail.`,
       })}`);
     }
     const echec = await remettreLien(req, { acteur: user.id, ip, boutique, userId: userId!, email, jeton, type: "invite" });

@@ -61,6 +61,14 @@ export function DepotPhotos({ action, restantes, large }: { action: string; rest
       if (e.lengthComputable) setEtat({ phase: "envoi", pourcent: Math.round((e.loaded / e.total) * 100), total });
     };
     xhr.onload = () => {
+      // Une réponse sans redirection (403, 404, 413, 5xx) : le dire, ne pas ouvrir l'adresse d'envoi.
+      if (xhr.status >= 400 || !xhr.responseURL || new URL(xhr.responseURL).pathname === new URL(action, window.location.href).pathname) {
+        setEtat({ phase: "repos" });
+        setNote(xhr.status === 413
+          ? "Les photos sont trop lourdes pour un seul envoi : envoyez-les en deux fois."
+          : "L'envoi n'a pas abouti (le serveur a refusé). Rechargez la page, puis recommencez.");
+        return;
+      }
       // La réponse a suivi la redirection vers la fiche (message compris).
       // Même adresse que la page (même message) : recharger, sinon le
       // navigateur ne ferait que défiler.

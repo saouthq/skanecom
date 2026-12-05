@@ -104,7 +104,7 @@ quand le service est choisi — le déploiement ne les écrase jamais : `SMS_ENV
    la vérification en ligne.
 
 Ce que le workflow règle dans l'authentification de Supabase : le crochet des e-mails vers
-l'application (aucun e-mail rédigé par Supabase), les codes valables 30 minutes, les mots de
+l'application (aucun e-mail rédigé par Supabase), les codes et liens d'accès valables une heure, les mots de
 passe d'au moins 8 caractères, **refusés s'ils figurent dans une fuite connue**, le
 téléphone coupé tant qu'aucun fournisseur de SMS n'est branché.
 

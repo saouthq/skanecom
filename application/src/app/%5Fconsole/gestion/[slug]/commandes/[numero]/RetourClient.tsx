@@ -26,7 +26,7 @@ export type RetoursCommande = {
 export const MODES_REMBOURSEMENT: [string, string][] = [
   ["especes", "Remboursé en espèces"],
   ["virement", "Remboursé par virement"],
-  ["avoir", "Un avoir (bon d'achat)"],
+  ["avoir", "Un avoir à remettre au client (noté ici)"],
   ["echange", "Échangé contre une autre pièce"],
   ["aucun", "Rien n'est rendu"],
 ];

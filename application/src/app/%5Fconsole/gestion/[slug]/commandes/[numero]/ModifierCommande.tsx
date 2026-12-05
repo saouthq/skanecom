@@ -33,6 +33,9 @@ type Chiffrage = {
 
 const REFUS: Record<string, string> = {
   stock: "Pas assez de stock pour une des lignes : baissez la quantité ou choisissez une autre déclinaison.",
+  facturee: "Elle est déjà facturée dans SkanFact : la modifier changerait la facture. Annulez-la et ressaisissez-la.",
+  devis: "Elle vient d'un devis accepté (prix et frais négociés) : la modifier les remettrait au tarif du jour. Annulez-la et ressaisissez-la.",
+  ligne_retiree: "Un article de la commande n'est plus au catalogue : la modifier le ferait disparaître. Annulez-la et ressaisissez-la.",
   partie: "La commande est partie entre-temps : elle ne se modifie plus.",
   payee: "Payée en ligne : le montant reçu ne change pas. Annulez-la et ressaisissez-la si besoin.",
   code_promo: "Un code promo s'y applique : annulez-la et ressaisissez-la pour la changer.",

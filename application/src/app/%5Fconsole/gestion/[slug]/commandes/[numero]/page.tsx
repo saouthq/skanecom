@@ -386,7 +386,7 @@ export default async function FicheCommande({
   searchParams,
 }: {
   params: Promise<{ slug: string; numero: string }>;
-  searchParams: Promise<{ fait?: string; erreur?: string; geste?: string }>;
+  searchParams: Promise<{ fait?: string; erreur?: string; geste?: string; info?: string }>;
 }) {
   const [{ slug, numero }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -678,6 +678,7 @@ export default async function FicheCommande({
           </p>
         ) : null}
         {messages.erreur && messages.geste !== "retour" ? <p className="message message-erreur bo-message" role="alert">{messages.erreur}</p> : null}
+        {messages.info ? <p className="message bo-message" role="status">{messages.info}</p> : null}
         {/* Un geste fait par erreur (« Livrée » sur la mauvaise commande) : il se défait, juste sous le message du geste. */}
         {defaire?.de && (defaire.possible || (defaire.raison && !defaire.raison.startsWith("Plus de 24 heures"))) ? (
           <section className="carte bo-defaire" aria-labelledby="t-defaire" data-possible={defaire.possible ? "" : undefined}>
@@ -1334,6 +1335,7 @@ export default async function FicheCommande({
               {role !== "lecture" ? (
                 <form action={action} method="post" className="bo-formulaire mt-3">
                   <input type="hidden" name="action" value="note" />
+                  <input type="hidden" name="note_avant" value={f.note_interne ?? ""} />
                   <div className="champ">
                     <label htmlFor="note-interne" className="sr-only">Note interne</label>
                     <textarea id="note-interne" name="note" maxLength={2000} rows={3} defaultValue={f.note_interne ?? ""}

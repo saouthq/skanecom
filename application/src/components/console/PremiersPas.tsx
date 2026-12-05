@@ -59,7 +59,7 @@ export async function etapesPremiersPas(sb: Client, boutiqueId: string, slug: st
       detail: (rayons ?? 0) >= 2 ? `${rayons} rayons : le menu de la vitrine et l'accueil s'en servent.`
         : rayons ? "Un seul pour l'instant : le menu de la vitrine et l'accueil s'en servent." : "Le menu de la vitrine et l'accueil s'en servent." },
     { cle: "produit", titre: "Votre premier produit en vitrine", fait: (produits ?? 0) > 0, href: `${base}/produits/nouveau`, geste: "Ajouter un produit",
-      detail: (produits ?? 0) ? `${produits} en vitrine.` : "Son nom, son prix, une photo : il s'affiche aussitôt." },
+      detail: (produits ?? 0) ? `${produits} en vitrine.` : "Son nom, son prix, une photo ; puis « Mettre en vitrine » sur sa fiche." },
     { cle: "ouverture", titre: "La photo d'ouverture de l'accueil", fait: ouverture, href: `${base}/apparence?panneau=accueil`, geste: "La choisir",
       detail: "La première chose que voit un visiteur : une vraie photo de vos produits." },
     { cle: "fonctions", titre: "Les fonctions de votre vitrine", fait: fonctions > 0, href: `${base}/reglages/vitrine`, geste: "Les choisir",

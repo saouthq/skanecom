@@ -50,7 +50,8 @@ export async function reduireEnDeux(fichier: File, coteMax = 2000, avecDemi = tr
   let blob = await versBlob(canvas, "image/webp", 0.86);
   if (!blob || blob.type !== "image/webp") blob = await versBlob(canvas, "image/jpeg", 0.88);
   // Déjà petite et déjà compressée : on garde l'originale si elle est plus légère.
-  const photo = !blob ? fichier : echelle === 1 && blob.size >= fichier.size && fichier.type !== "image/png" ? fichier : blob;
+  // (Jamais pour un JPEG : son sens peut tenir à une indication que le serveur retire — redessinée, elle est droite.)
+  const photo = !blob ? fichier : echelle === 1 && blob.size >= fichier.size && fichier.type === "image/webp" ? fichier : blob;
   let demi: Blob | null = null;
   if (avecDemi && largeur >= LARGEUR_MIN_DOUBLEE && ["image/webp", "image/jpeg"].includes(photo.type)) {
     const petit = dessin(Math.floor(largeur / 2), Math.max(1, Math.round(hauteur / 2)));

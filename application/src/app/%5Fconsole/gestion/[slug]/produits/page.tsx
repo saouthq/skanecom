@@ -275,6 +275,9 @@ export default async function Catalogue({
 
       {peutCreer && liste.produits.length ? (
         <form id={FORMULAIRE_LOT} method="post" action={`${base}/lot`} hidden>
+          {/* Le bouton par défaut du formulaire, désactivé : Entrée dans un champ (la marque…) n'envoie
+              jamais le premier geste de la barre (« En vitrine ») à la place de celui qu'on voulait. */}
+          <button type="submit" disabled tabIndex={-1} aria-hidden="true" />
           {Object.entries(vue).filter(([, x]) => x).map(([k, x]) => <input key={k} type="hidden" name={k} value={x} />)}
         </form>
       ) : null}

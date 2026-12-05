@@ -64,7 +64,7 @@ export function messageEquipe(indice: string | undefined, message: string): stri
     case "role":
       return "Seul le propriétaire de la boutique gère son équipe.";
     case "ailleurs":
-      return "Ce compte sert aussi dans une autre boutique : son lien d'accès se demande à SkanEcom.";
+      return "Ce compte sert aussi ailleurs (une autre boutique, ou un compte client) : aucun lien ne se fabrique pour lui ici. La personne choisit son mot de passe elle-même avec « Mot de passe oublié » sur la page de connexion, ou demandez à SkanEcom.";
     case "membre":
     case "proprietaire":
       return message;

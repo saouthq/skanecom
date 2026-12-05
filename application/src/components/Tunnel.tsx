@@ -288,6 +288,8 @@ export function Tunnel({
           }
         } else {
           setDevisEnPanne(true);
+          // Le récapitulatif d'avant ne vaut plus (une quantité refusée…) : on ne le montre plus comme bon.
+          setDevis(null);
           setMessagePanne({ raison: rep.raison, texte: rep.message });
         }
       })
@@ -539,7 +541,10 @@ export function Tunnel({
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          cle: cleDeCommande(boutique, cleDevis),
+          // La clé ne change pas pour un renvoi à l'identique (réponse perdue) ; elle change si le client
+          // a corrigé son adresse, son mode de livraison, son téléphone ou son paiement : sinon la base
+          // rendrait l'ancienne commande, à l'ancienne adresse, sans rien dire.
+          cle: cleDeCommande(boutique, [cleDevis, telephone, enRetrait ? "retrait" : [champs.gouvernorat, champs.ville.trim(), champs.ligne1.trim(), champs.ligne2.trim(), champs.codePostal.trim()].join("|"), enLigne ? "konnect" : "cod", code ?? ""].join("§")),
           ...(devisNumero ? { devis: devisNumero } : {}),
           ...(express ? { origine: "express" } : {}),
           lignes,

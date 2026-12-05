@@ -9,6 +9,7 @@ import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_MODIFIER } from "@/lib/gestion/catalogue";
 import { cadreDeGestion } from "@/lib/gestion/pages";
 import { urlFichier } from "@/lib/photos";
+import { PhotoRedressee } from "@/components/console/PhotoRedressee";
 
 export const metadata: Metadata = { title: "Rayons" };
 
@@ -217,7 +218,7 @@ export default async function Rayons({
                                   <input type="hidden" name="id" value={r.id} />
                                   <div className="champ">
                                     <label htmlFor={`image-${r.id}`}>Image du rayon <span className="facultatif">(menu, accueil)</span></label>
-                                    <input id={`image-${r.id}`} name="image" type="file" accept="image/jpeg,image/png,image/webp" required />
+                                    <PhotoRedressee id={`image-${r.id}`} name="image" required />
                                   </div>
                                   <button type="submit" className="btn btn-second btn-petit"><Icone nom="photo" taille={14} /> {r.image_chemin ? "Changer l'image" : "Poser l'image"}</button>
                                 </form>

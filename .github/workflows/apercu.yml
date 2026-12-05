@@ -324,7 +324,7 @@ jobs:
             sms_twilio_message_service_sid: "apercu",
             sms_otp_length: 6,
             mailer_otp_length: 6,
-            mailer_otp_exp: 86400,
+            mailer_otp_exp: 3600,
             hook_send_sms_enabled: true,
             hook_send_sms_uri: "pg-functions://postgres/private/crochet_sms_apercu",
             hook_send_email_enabled: $crochet_email,

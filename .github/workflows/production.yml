@@ -307,7 +307,7 @@ jobs:
             external_email_enabled: true,
             external_phone_enabled: false,
             mailer_otp_length: 6,
-            mailer_otp_exp: 600,
+            mailer_otp_exp: 3600,
             sms_otp_exp: 600,
             password_min_length: 8,
             password_hibp_enabled: true,

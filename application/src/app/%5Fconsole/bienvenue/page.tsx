@@ -32,7 +32,7 @@ export default async function Bienvenue({ searchParams }: {
       <Porte
         titre="Ce lien ne marche plus"
         description={p.perime
-          ? "Il a déjà servi, ou il a expiré (un lien d'accès vaut 24 heures). Demandez-en un nouveau à la personne qui vous l'a envoyé."
+          ? "Il a déjà servi, ou il a expiré (un lien d'accès vaut une heure). Demandez-en un nouveau à la personne qui vous l'a envoyé."
           : "Il est incomplet : ouvrez-le tel qu'il vous a été envoyé, ou demandez-en un nouveau."}
       >
         <div className="text-center">

@@ -47,12 +47,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const { error } = await sb.rpc("gestion_ajouter_membre", { p_boutique_id: b, p_user_id: existant.user_id, p_role: role });
     if (error) return versAvecErreur(retour, messageEquipe(error.hint, error.message), saisie);
     return vers(`${retour}?${new URLSearchParams({
-      ok: `${email} a rejoint l'équipe (${libelle}). Cette personne a déjà un compte : elle se connecte avec son mot de passe habituel.`,
+      ok: `${email} a rejoint l'équipe (${libelle}). Cette personne a déjà un compte : elle se connecte avec son mot de passe. Si elle n'en a pas encore (un compte client, par exemple) ou l'a oublié, « Mot de passe oublié » sur la page de connexion lui en fait choisir un, par e-mail.`,
     })}`);
   }
   // Une invitation en attente ailleurs : son lien fixerait son mot de passe.
   if (existant && !existant.lien_possible) {
-    return versAvecErreur(retour, "Cette adresse a déjà une invitation en attente dans une autre boutique : demandez à SkanEcom.", saisie);
+    return versAvecErreur(retour, "Cette adresse sert déjà ailleurs sur SkanEcom (une autre boutique, ou un compte client en attente) : demandez à SkanEcom de l'ajouter.", saisie);
   }
 
   const j = await jetonAcces(null, email, "invite");

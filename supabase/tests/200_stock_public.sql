@@ -1,11 +1,13 @@
 -- =====================================================================
 -- 200 · Le stock public (migration …_stock_public, revue de Luna, doc. 6) :
---       exact au seuil d'alerte ou en dessous, 50 au-dessus, le seuil caché.
+--       exact au seuil d'alerte ou en dessous, « assez » (999) au-dessus, le seuil caché
+--       (…_stock_public_assez : 999, le plafond d'une ligne, pour que la vitrine ne bride
+--       ni la quantité ni un minimum de commande).
 -- =====================================================================
 begin;
 \ir outils.psql
 
-select plan(9);
+select plan(11);
 
 create function pg_temp.stock(p integer) returns void language plpgsql as $$
 begin
@@ -19,7 +21,15 @@ update public.produits set publie = true where id = (select produit_id from publ
 
 select pg_temp.stock(40);
 set role anon;
-select is(pg_temp.vu() ->> 'stock', '50', 'au-dessus du seuil : 50, pas le vrai chiffre');
+select is(pg_temp.vu() ->> 'stock', '999', 'au-dessus du seuil : « assez » (999), pas le vrai chiffre');
+reset role;
+update public.variantes set quantite_min = 100 where id = tests.id('variante_a');
+set role anon;
+select ok(pg_temp.vu() -> 'precommande' is null or jsonb_typeof(pg_temp.vu() -> 'precommande') = 'null', 'vendue par 100 : en stock, pas proposée en précommande');
+select ok((pg_temp.vu() ->> 'stock')::int >= (pg_temp.vu() ->> 'quantite_min')::int, 'et la vitrine voit assez pour son minimum');
+reset role;
+update public.variantes set quantite_min = 1 where id = tests.id('variante_a');
+set role anon;
 select is(pg_temp.vu() ->> 'faible', 'false', 'et pas « bientôt épuisée »');
 select ok(not (pg_temp.vu() ? 'seuil_alerte_stock'), 'le seuil d''alerte ne se lit plus');
 reset role;

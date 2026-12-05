@@ -4,6 +4,7 @@ import { useMemo, useState, type KeyboardEvent } from "react";
 import { Icone } from "./Icone";
 import { COULEURS, estCouleur, sansAccent, series } from "./ChoixDeclinaisons";
 import { couleurDeColoris } from "@/lib/coloris";
+import { valeursSaisies } from "@/lib/gestion/valeurs";
 
 /* ============================================================================
    AJOUTER DES DÉCLINAISONS — le parcours le plus simple, pré-proposé selon le
@@ -74,7 +75,7 @@ export function AjoutDeclinaisons({ axes, existantes, propositions, indices, pri
   const ajoute = (cle: string, vals: string[]) => setChoix((c) => ({ ...c, [cle]: unique([...(c[cle] ?? []), ...vals.map((v) => v.trim().slice(0, 60)).filter(Boolean)]) }));
   const valideSaisie = (cle: string) => {
     const t = saisie[cle] ?? "";
-    ajoute(cle, t.split(/[,;\n]/));
+    ajoute(cle, valeursSaisies(t));
     setSaisie((s) => ({ ...s, [cle]: "" }));
   };
   const clavier = (e: KeyboardEvent<HTMLInputElement>, cle: string) => {

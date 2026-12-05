@@ -21,7 +21,9 @@ export function vers(chemin: string): Response {
 /** `/chemin?erreur=…` : le message s'affiche sur la page de retour. */
 export function versAvecErreur(chemin: string, message: string, valeurs: Record<string, string> = {}): Response {
   const params = new URLSearchParams({ ...valeurs, erreur: message });
-  return vers(`${chemin}?${params}`);
+  // Une ancre (`/fiche#t-noms`) reste à la fin : avant elle, le message serait dans le fragment, jamais lu.
+  const [base, ancre] = chemin.split("#", 2);
+  return vers(`${base}${base.includes("?") ? "&" : "?"}${params}${ancre ? `#${ancre}` : ""}`);
 }
 
 /** `/chemin?ok=…&carte=x#t-x` : le message s'affiche dans la carte du geste,

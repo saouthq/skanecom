@@ -36,8 +36,10 @@ export const ROLES_EQUIPE = [
 
 /** Durée de validité d'un lien : l'expiration des jetons de GoTrue
  *  (GOTRUE_MAILER_OTP_EXP en local, « Email OTP Expiration » chez Supabase),
- *  réglée à 24 heures. */
-export const VALIDITE_LIEN = "24 heures";
+ *  réglée à une heure (aperçu et production : apercu.yml, production.yml — une
+ *  heure suffit à ouvrir un lien reçu par WhatsApp ; les codes à 6 chiffres
+ *  des acheteurs partagent ce réglage). Passé l'heure : « Nouveau lien ». */
+export const VALIDITE_LIEN = "une heure";
 
 /** Le cookie qui porte le dernier lien créé jusqu'à la page de l'équipe
  *  (HttpOnly, limité à cette page, un quart d'heure). */

@@ -39,7 +39,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const depuis = texte("retour");
   const fiche = depuis && /^\/gestion\/[a-z0-9-]+\/commandes\/[A-Za-z0-9-]+$/.test(depuis) && depuis.startsWith(`/gestion/${slug}/`) ? depuis : null;
   const retour = (m: string, ok = false) => {
-    const p = new URLSearchParams(ok ? (fiche ? { fait: "skanfact" } : { ok: m }) : { erreur: m });
+    // Vers la fiche : « C'est fait » seulement si quelque chose est vraiment parti ; sinon ce qui s'est passé.
+    const p = new URLSearchParams(ok ? (fiche ? (m === "Fait dans SkanFact." ? { fait: "skanfact" } : { info: m }) : { ok: m }) : { erreur: m });
     return vers(`${fiche ?? `/gestion/${slug}/skanfact`}?${p}${fiche ? "#t-skanfact" : ""}`);
   };
   const sb = await clientSession();

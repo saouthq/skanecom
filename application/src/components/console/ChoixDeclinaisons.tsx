@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Icone } from "./Icone";
 import { couleurDeColoris } from "@/lib/coloris";
+import { valeursSaisies } from "@/lib/gestion/valeurs";
 
 /* ============================================================================
    LES DÉCLINAISONS D'UN PRODUIT NEUF — on ne tape plus « 35, 36, 37 » dans un
@@ -49,7 +50,7 @@ export function ChoixDeclinaisons({ exemples, defauts = [] }: {
 }) {
   const [axes, setAxes] = useState<Axe[]>(() => defauts
     .filter((d) => d.nom.trim() || d.valeurs.trim())
-    .map((d) => ({ nom: d.nom, valeurs: [...new Set(d.valeurs.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean))], saisie: "" })));
+    .map((d) => ({ nom: d.nom, valeurs: [...new Set(valeursSaisies(d.valeurs))], saisie: "" })));
   const racine = useRef<HTMLFieldSetElement>(null);
   const viser = useRef<string | null>(null);
 
@@ -68,7 +69,8 @@ export function ChoixDeclinaisons({ exemples, defauts = [] }: {
    *  Sinon (une virgule vient d'être tapée) : seulement les valeurs FERMÉES par une virgule — ce qui se
    *  tape déjà derrière reste dans le champ (« S, M, XXL » tapé vite ne se coupe pas en « X » et « XL »). */
   const valide = (i: number, tout = true) => change(i, (a) => {
-    const parts = a.saisie.split(/[,;\n]/);
+    // (une virgule décimale, « 38,5 » ou « 1,5 m », reste dans sa valeur)
+    const parts = a.saisie.replace(/(\d),(\d)(?!\d)/g, "$1\u0000$2").split(/[,;\n]/).map((x) => x.replace(/\u0000/g, ","));
     const reste = tout ? "" : (parts.pop() ?? "").replace(/^\s+/, "");
     const morceaux = parts.map((x) => x.trim()).filter(Boolean);
     if (!morceaux.length) return tout || reste === a.saisie ? a : { ...a, saisie: reste };
@@ -101,7 +103,7 @@ export function ChoixDeclinaisons({ exemples, defauts = [] }: {
         const prets = series(a.nom);
         const couleur = estCouleur(a.nom);
         // La saisie en cours compte déjà : « S, M, L » tapé sans Entrée part quand même.
-        const envoyees = [...new Set([...a.valeurs, ...a.saisie.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean)])];
+        const envoyees = [...new Set([...a.valeurs, ...valeursSaisies(a.saisie)])];
         const exemple = exemples.valeurs[exemples.axes.findIndex((n) => sansAccent(n) === sansAccent(a.nom))];
         return (
           <div key={i} className="decl-axe" data-axe={i}>
@@ -151,7 +153,7 @@ export function ChoixDeclinaisons({ exemples, defauts = [] }: {
                      onChange={(e) => {
                        const t = e.target.value;
                        // Une virgule ferme la valeur : « S, M, L » se pose en trois pastilles au fil de la frappe.
-                       if (/[,;]\s*$/.test(t)) { change(i, (x) => ({ ...x, saisie: t })); window.setTimeout(() => valide(i, false), 0); }
+                       if (/[,;]\s*$/.test(t) && !/\d,$/.test(t)) { change(i, (x) => ({ ...x, saisie: t })); window.setTimeout(() => valide(i, false), 0); }
                        else change(i, (x) => ({ ...x, saisie: t }));
                      }}
                      onKeyDown={(e) => clavier(e, i)} onBlur={() => valide(i)} />

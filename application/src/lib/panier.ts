@@ -115,7 +115,8 @@ export function ramenePanier(varianteId: string, quantite: number): void {
 export function changeQuantitePanier(varianteId: string, quantite: number): void {
   // Le plafond de stock est reposé à l'ajout ; ici on borne à ce qui est déjà
   // dans la ligne, la vérification réelle appartient au tunnel (contrat).
-  ecrit(changeQuantite(lit(), varianteId, quantite, Number.MAX_SAFE_INTEGER));
+  // 999 : le plafond d'une ligne en base (au-delà, le tunnel refusait tout le panier).
+  ecrit(changeQuantite(lit(), varianteId, quantite, 999));
 }
 
 /** Le panier complet, réactif. Même mécanique que le compteur : lu au montage

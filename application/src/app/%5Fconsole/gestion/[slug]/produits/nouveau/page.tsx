@@ -9,6 +9,7 @@ import { PEUT_MODIFIER } from "@/lib/gestion/catalogue";
 import { exemplesProduit } from "@/lib/gestion/exemples";
 import { ChoixDeclinaisons } from "@/components/console/ChoixDeclinaisons";
 import { ChampCodeBarres } from "@/components/console/ChampCodeBarres";
+import { PhotoRedressee } from "@/components/console/PhotoRedressee";
 
 export const metadata: Metadata = { title: "Nouveau produit" };
 
@@ -92,7 +93,7 @@ export default async function NouveauProduit({ params, searchParams }: {
 
         <div className="champ">
           <label htmlFor="photo">Photo principale <span className="facultatif">(facultatif)</span></label>
-          <input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" className="entree-fichier" />
+          <PhotoRedressee id="photo" name="photo" className="entree-fichier" />
           <p className="aide">JPEG, PNG ou WebP, 10 Mo au plus. Les autres photos s&apos;ajoutent sur la fiche.</p>
         </div>
         <div className="champ">

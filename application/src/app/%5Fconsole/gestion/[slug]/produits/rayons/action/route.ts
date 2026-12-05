@@ -87,7 +87,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       if (!genre) return retour("Ce fichier n'est pas une image JPEG, PNG ou WebP.", false, ligne);
       const propre = sansMetadonnees(octets);
       const chemin = `${slug}/rayons/${id}/${nomAuHasard()}.${genre.extension}`;
-      await deposerFichier(chemin, propre.buffer.slice(propre.byteOffset, propre.byteOffset + propre.byteLength) as ArrayBuffer, genre.type);
+      try {
+        await deposerFichier(chemin, propre.buffer.slice(propre.byteOffset, propre.byteOffset + propre.byteLength) as ArrayBuffer, genre.type);
+      } catch (e) {
+        console.error("image de rayon : dépôt en échec", e);
+        return retour("L'image n'a pas pu être enregistrée : réessayez dans un instant.", false, ligne);
+      }
       const { data: ancien, error } = await sb.rpc("gestion_image_rayon", { p_boutique_id: b, p_rayon_id: id, p_chemin: chemin });
       if (error) {
         await retirerFichier(chemin).catch(() => {});

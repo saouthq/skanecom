@@ -4,6 +4,7 @@ import { millimes, slug as slugDe } from "@/lib/console/import";
 import { combinaisons, messageCatalogue, referenceProposee } from "@/lib/gestion/catalogue";
 import { POIDS_MAX, deposerPhoto, retirerPhoto, typeImage } from "@/lib/gestion/fichiers";
 import { messageReception } from "@/lib/gestion/reception";
+import { valeursSaisies } from "@/lib/gestion/valeurs";
 
 /* Créer un produit : les axes saisis deviennent toutes leurs combinaisons,
    chacune avec sa référence proposée ; la base valide et écrit le tout en
@@ -40,7 +41,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const axes: { cle: string; label: string; valeurs: string[] }[] = [];
   for (const i of [0, 1, 2]) {
     const label = (saisie[`axe_nom_${i}`] ?? "").trim();
-    const valeurs = [...new Set((saisie[`axe_valeurs_${i}`] ?? "").split(/[,;\n]/).map((x) => x.trim()).filter(Boolean))];
+    const valeurs = valeursSaisies(saisie[`axe_valeurs_${i}`] ?? "");
     if (!label && valeurs.length === 0) continue;
     if (!label) return retour("Nommez chaque axe (Taille, Couleur…).");
     if (valeurs.length === 0) return retour(`Donnez au moins une valeur à l'axe « ${label} ».`);
@@ -62,15 +63,19 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   if (combis.length > 100) return retour(`${combis.length} déclinaisons : 100 au plus. Retirez des valeurs.`);
 
   const base = (saisie.sku ?? "").trim() || nom;
-  const vues = new Set<string>();
+  const sb = await clientSession();
+  // Jamais une référence déjà prise dans la boutique (« Valise rigide ABS 4 roues cabine » et
+  // « … moyenne » commencent pareil) : on suffixe -2, -3, comme l'ajout de déclinaisons.
+  const { data: prises } = await sb.from("variantes").select("sku").eq("boutique_id", boutique.boutique_id)
+    .ilike("sku", `${referenceProposee(base, [])}%`).limit(5000);
+  const vues = new Set(((prises ?? []) as { sku: string }[]).map((x) => x.sku.toUpperCase()));
   const variantes = combis.map((options) => {
     let sku = referenceProposee(base, axes.map((x) => options[x.cle]));
-    for (let n = 2; vues.has(sku); n++) sku = `${referenceProposee(base, axes.map((x) => options[x.cle]))}-${n}`;
-    vues.add(sku);
+    for (let n = 2; vues.has(sku.toUpperCase()); n++) sku = `${referenceProposee(base, axes.map((x) => options[x.cle]))}-${n}`;
+    vues.add(sku.toUpperCase());
     return { options, sku };
   });
 
-  const sb = await clientSession();
   const { data, error } = await sb.rpc("gestion_creer_produit", {
     p_boutique_id: boutique.boutique_id,
     p_nom: nom,

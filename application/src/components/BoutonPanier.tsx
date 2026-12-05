@@ -301,7 +301,7 @@ export function BoutonPanier({
                               onClick={() => (ligne.quantite <= 1 ? retirer(ligne) : changeQuantitePanier(ligne.varianteId, ligne.quantite - 1))}>
                         −
                       </button>
-                      <ChampQuantite valeur={ligne.quantite} minimum={Math.max(1, minimum)} libelle={t.panier.quantiteDe(ligne.libelle)}
+                      <ChampQuantite valeur={ligne.quantite} minimum={Math.max(1, minimum)} maximum={999} libelle={t.panier.quantiteDe(ligne.libelle)}
                         onChange={(q) => changeQuantitePanier(ligne.varianteId, q)} />
                       <button type="button" aria-label={t.produit.ajouterUnArticle} onClick={() => changeQuantitePanier(ligne.varianteId, ligne.quantite + 1)}>
                         +

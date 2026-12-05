@@ -22,6 +22,8 @@ const REFUS: Record<string, string> = {
   code_postal: "Le code postal tunisien a quatre chiffres.",
   trop_long: "Une ligne est trop longue : 200 caractères au plus (100 pour la ville).",
   gouvernorat: "Choisissez le gouvernorat dans la liste.",
+  facturee: "Elle est déjà facturée dans SkanFact : changer l'adresse changerait les frais facturés. Annulez-la et ressaisissez-la.",
+  devis: "Elle vient d'un devis accepté (frais négociés) : changer l'adresse les remettrait au tarif de la zone.",
   partie: "La commande est partie entre-temps : son adresse ne change plus.",
   payee: "Payée en ligne : annulez-la et ressaisissez-la si besoin.",
   retrait: "Elle se retire au magasin : pas d'adresse de livraison.",

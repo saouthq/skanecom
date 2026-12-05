@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { combinaisons, referenceProposee } from "@/lib/gestion/catalogue";
+import { valeursSaisies } from "@/lib/gestion/valeurs";
 
 /* ============================================================================
    L'APERÇU DES DÉCLINAISONS — pendant qu'on tape les axes d'un produit neuf :
@@ -17,7 +18,7 @@ function lit(form: HTMLFormElement): Etat {
   const axes = [0, 1, 2]
     .map((i) => ({
       label: String(f.get(`axe_nom_${i}`) ?? "").trim(),
-      valeurs: [...new Set(String(f.get(`axe_valeurs_${i}`) ?? "").split(/[,;\n]/).map((x) => x.trim()).filter(Boolean))],
+      valeurs: valeursSaisies(String(f.get(`axe_valeurs_${i}`) ?? "")),
     }))
     .filter((a) => a.valeurs.length > 0);
   return { axes, base: String(f.get("sku") ?? "").trim() || String(f.get("nom") ?? "").trim() };

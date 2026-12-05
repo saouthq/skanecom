@@ -1121,7 +1121,7 @@ await etape("une personne qui a déjà un compte entre avec son mot de passe, sa
   await clic(page, page.locator(".role-choix", { hasText: "Préparation" }));
   await envoie(page, page.getByRole("button", { name: "Inviter" }));
   await page.waitForURL(/ok=/);
-  verifie((await page.getByRole("status").innerText()).includes("se connecte avec son mot de passe habituel"),
+  verifie((await page.getByRole("status").innerText()).includes("se connecte avec son mot de passe. Si elle n"),
     `« ${await page.getByRole("status").innerText()} »`);
   verifie((await ligneDe(email).innerText()).includes("Actif"), "elle est dans l'équipe, active");
 });

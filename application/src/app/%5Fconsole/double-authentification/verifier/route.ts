@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { COOKIE_REPRISE_MDP } from "@/lib/console/suite";
 import { acces, accesEquipe, clientSession } from "@/lib/console/session";
 import { memeOrigine, vers, versAvecErreur } from "@/lib/console/http";
 import { retourCompte } from "@/lib/console/compte";
@@ -31,6 +33,13 @@ export async function POST(req: Request) {
   const sb = await clientSession();
   const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: facteur, code });
   if (error) return reponse(req, false, "Code incorrect ou expiré : réessayez avec le code suivant.", retour);
+  // Un nouveau mot de passe attendait ce code (« Mot de passe oublié » d'un compte protégé) : on y retourne.
+  const jarre = await cookies();
+  if (jarre.get(COOKIE_REPRISE_MDP)) {
+    jarre.delete(COOKIE_REPRISE_MDP);
+    if (req.headers.get("accept")?.includes("application/json")) return Response.json({ ok: true, suite: "/bienvenue?reprise=1" }, { headers: { "cache-control": "no-store" } });
+    return vers("/bienvenue?reprise=1");
+  }
   return reponse(req, true, undefined, retour ?? (f.get("premiere") ? await compteDe() : null));
 }
 
