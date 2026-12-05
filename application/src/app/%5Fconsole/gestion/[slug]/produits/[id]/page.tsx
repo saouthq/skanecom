@@ -462,7 +462,9 @@ export default async function FicheProduitBackoffice({
                   </h2>
                   <p>
                     {f.images.length
-                      ? `La première est celle des listes de la vitrine.${modifie ? " Touchez une photo pour la légender ou l'attitrer à une déclinaison." : ""}`
+                      ? `La première est celle des listes de la vitrine.${modifie ? avecStudio
+                        ? " Touchez une photo pour la légender, l'attitrer à une déclinaison, ou la passer au studio (l'objet détouré, sur le fond de votre vitrine)."
+                        : " Touchez une photo pour la légender ou l'attitrer à une déclinaison." : ""}`
                       : "Sans photo, la vitrine affiche « photo à venir » avec le nom du produit."}
                   </p>
                 </div>

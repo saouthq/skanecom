@@ -40,6 +40,12 @@ export type ListeCodes = {
   actif: boolean;
   compteurs: { vivants: number; termines: number; utilisations: number; remises_millimes: number; ventes_millimes: number };
   codes: CodePromo[];
+  /** Les avoirs rendus sur des retours (…_modules_prets) : à part, avec leur solde. */
+  avoirs?: AvoirClient[];
+};
+
+export type AvoirClient = {
+  id: string; code: string; valeur: number; solde_millimes: number; fin: string | null; actif: boolean; note: string | null; cree_le: string;
 };
 
 /** Qui crée, règle, coupe et retire un code : c'est un prix. */

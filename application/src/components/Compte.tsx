@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "@/components/ImageFichier";
-import { Bouclier, Calendrier, Camion, Coche, Coeur, Maison } from "./Icones";
+import { Bouclier, Calendrier, Camion, Coche, Coeur, Etiquette, Maison } from "./Icones";
 import { EspacePro } from "./EspacePro";
 import { MesDevis } from "./MesDevis";
 import { MaFidelite } from "./MaFidelite";
@@ -120,10 +120,35 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
   const [rubrique, setRubrique] = useState<Rubrique>("tableau");
   const refPrincipal = useRef<HTMLDivElement>(null);
   const deplace = useRef(false);
+  // Un bloc à rejoindre une fois la rubrique affichée (#pro, #devis) : il paraît après le chargement.
+  const ancre = useRef<string | null>(null);
+  // Venu de « Vous êtes un professionnel ? » : l'écran de connexion le dit d'abord.
+  const [venuPro, setVenuPro] = useState(false);
+  useEffect(() => {
+    if (!ancre.current) return;
+    const cible = ancre.current;
+    let essais = 0;
+    const minuterie = window.setInterval(() => {
+      const el = document.getElementById(cible);
+      if (el || ++essais > 40) {
+        window.clearInterval(minuterie);
+        if (el) { el.scrollIntoView({ block: "start" }); ancre.current = null; }
+      }
+    }, 100);
+    return () => window.clearInterval(minuterie);
+    // La session aussi : le bloc n'existe qu'une fois connecté (le code reçu peut prendre une minute).
+  }, [rubrique, session]);
   useEffect(() => {
     const lire = () => {
-      const h = window.location.hash.slice(1) as Rubrique;
-      setRubrique(RUBRIQUES.includes(h) ? h : "tableau");
+      const h = window.location.hash.slice(1);
+      // « Vous êtes un professionnel ? » (pied de page) et « Mes devis » mènent à leur bloc, dans « Mes commandes ».
+      if (h === "pro" || h === "devis") {
+        setRubrique("commandes");
+        ancre.current = h === "devis" ? "mes-devis" : "pro";
+        if (h === "pro") setVenuPro(true);
+        return;
+      }
+      setRubrique(RUBRIQUES.includes(h as Rubrique) ? (h as Rubrique) : "tableau");
     };
     lire();
     window.addEventListener("hashchange", lire);
@@ -255,6 +280,12 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
       ...(favoris ? [[<Coeur key="f" taille={20} />, av.favoris] as [ReactNode, readonly [string, string]]] : []),
       [<Bouclier key="b" taille={20} />, av.code(verification)],
     ];
+    // Les comptes pro (module) : venu de « Vous êtes un professionnel ? », il lit d'abord pourquoi il est là.
+    if (pro) {
+      const ligne: [ReactNode, readonly [string, string]] = [<Etiquette key="p" taille={20} />, [t.pro.invitationTitre, t.pro.connexionPro]];
+      if (venuPro) avantages.unshift(ligne);
+      else avantages.push(ligne);
+    }
     return (
       <div className="compte-entree">
         <Connexion titre={t.compte.connexionTitre} texte={t.compte.connexionTexte(verification)} verification={verification} motDePasse={motDePasse} />

@@ -43,7 +43,8 @@ export default async function Promotions({
   if (error) throw new Error(`Codes promo illisibles : ${error.message}`);
   const liste = data as ListeCodes;
   // Module coupé, sans code : il reste peut-être des prix barrés à rendre.
-  if (!liste.actif && liste.codes.length === 0) redirect(`/gestion/${slug}/promotions/prix-barres`);
+  const avoirs = liste.avoirs ?? [];
+  if (!liste.actif && liste.codes.length === 0 && avoirs.length === 0) redirect(`/gestion/${slug}/promotions/prix-barres`);
   // L'adresse de la vitrine, pour le message à partager.
   const hote = cadre?.boutique.hote_principal ?? null;
   const vitrine = hote ? adresseVitrine(hote, hoteConsole) : null;
@@ -114,6 +115,42 @@ export default async function Promotions({
         )}
       </section>
 
+      {/* Les avoirs rendus aux clients sur un retour : leur argent, pas une promotion — ni réglés ni retirés. */}
+      {avoirs.length > 0 ? (
+        <section aria-labelledby="t-avoirs" className="pm-section">
+          <h2 id="t-avoirs" className="pm-titre">Avoirs rendus aux clients <span className="compte-onglet">{avoirs.length}</span></h2>
+          <p className="aide pm-aide-avoirs">Donnés sur un retour (fiche de la commande). Le client les tape au moment de commander ; chaque commande y prend ce qu&apos;il faut, le reste demeure.</p>
+          <ul className="pm-liste" role="list">
+            {avoirs.map((a) => {
+              const fini = a.solde_millimes <= 0 || (a.fin !== null && new Date(a.fin) <= maintenant);
+              return (
+                <li key={a.id} className="carte pm-carte" data-etat={fini || !a.actif ? "termine" : "actif"} id={`code-${a.id}`}>
+                  <div className="pm-tete">
+                    <span className="pm-ticket">{a.code}</span>
+                    <span className={fini ? "ui-etat" : a.actif ? "ui-etat ui-etat-point ui-etat-vert" : "ui-etat"}>
+                      {a.solde_millimes <= 0 ? "Utilisé" : fini ? "Expiré" : a.actif ? "Actif" : "Coupé"}
+                    </span>
+                  </div>
+                  <p className="pm-offre">{formateMontant(a.solde_millimes)} TND <span className="discret">restants sur {formateMontant(a.valeur)}</span></p>
+                  {a.fin ? <p className="pm-conditions">Valable jusqu&apos;au {JOUR_AN.format(new Date(a.fin))}</p> : null}
+                  {a.note ? <p className="aide pm-note"><Icone nom="note" taille={13} /> {a.note}</p> : null}
+                  <div className="pm-gestes">
+                    {!fini && a.actif ? <BoutonCopier texte={a.code} libelle="Copier" classe="btn btn-second" /> : null}
+                    {PEUT_PROMOUVOIR.includes(boutique.role) && !fini ? (
+                      <form action={action} method="post">
+                        <input type="hidden" name="geste" value={a.actif ? "couper" : "reactiver"} />
+                        <input type="hidden" name="code_id" value={a.id} />
+                        <button className="btn btn-second">{a.actif ? "Couper" : "Réactiver"}</button>
+                      </form>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+
       {finis.length > 0 ? (
         <section aria-labelledby="t-finis" className="pm-section">
           <h2 id="t-finis" className="pm-titre">Terminés, épuisés ou coupés <span className="compte-onglet">{finis.length}</span></h2>
@@ -125,6 +162,8 @@ export default async function Promotions({
     </>
   );
 }
+
+const JOUR_AN = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
 
 /** Un code : ce qu'il offre, ses conditions, ce qu'il a rapporté, ses gestes. */
 function CarteCode({ x, boutique, vitrine, maintenant, regle, action }: {

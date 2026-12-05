@@ -81,13 +81,16 @@ function Reseaux({ cadre, classe }: { cadre: Cadre; classe: string }) {
 /** Comment on paie, comment on reçoit : ce que les réglages disent, en
  *  pastilles (jamais le logo d'une marque : son nom). */
 function Moyens({ cadre }: { cadre: Cadre }) {
+  // Un site vitrine ne vend pas en ligne : ni paiement ni livraison à annoncer.
+  if (cadre.siteVitrine) return null;
   const paiement = [
     cadre.livraison.cod ? { cle: "especes", icone: <Billets taille={16} />, texte: t.pied.especes } : null,
     cadre.konnectActif ? { cle: "carte", icone: <CarteBancaire taille={16} />, texte: t.pied.carte, note: t.pied.enLigne } : null,
     cadre.konnectActif ? { cle: "edinar", icone: <CarteBancaire taille={16} />, texte: t.pied.edinar, note: t.pied.enLigne } : null,
   ].filter((m) => m !== null);
   const livraison = [
-    cadre.transporteur ? { cle: "transporteur", icone: <Camion taille={16} />, texte: t.pied.livrePar(cadre.transporteur) } : null,
+    // À domicile : par le transporteur nommé, sinon partout (sans ce rappel, le retrait seul laissait croire qu'il faut venir).
+    { cle: "domicile", icone: <Camion taille={16} />, texte: cadre.transporteur ? t.pied.livrePar(cadre.transporteur) : t.pied.partout },
     cadre.retrait ? { cle: "retrait", icone: <Magasin taille={16} />, texte: t.pied.retraitA(cadre.retrait.ville) } : null,
   ].filter((m) => m !== null);
   if (paiement.length === 0 && livraison.length === 0) return null;

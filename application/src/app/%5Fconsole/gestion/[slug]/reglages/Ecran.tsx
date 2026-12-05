@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { lienModule, phraseModule, type ModuleAFinir } from "@/lib/gestion/modules";
 import { headers } from "next/headers";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
@@ -269,6 +270,9 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   // Le premier jour d'une boutique : rien à vendre encore — la liste n'en disait rien (ce n'est pas un réglage).
   const { count: enVitrine } = await sb.from("produits").select("id", { count: "exact", head: true })
     .eq("boutique_id", boutique.boutique_id).eq("publie", true);
+  // Les autres modules activés qui attendent la boutique (le retrait a déjà sa ligne, plus précise).
+  const { data: maf } = await sb.rpc("gestion_modules_a_finir", { p_boutique_id: boutique.boutique_id });
+  const modulesAFinir = ((maf ?? []) as ModuleAFinir[]).filter((m) => m.module !== "retrait_magasin");
   const attentions: { groupe: Groupe | null; ancre?: string; href?: string; texte: string }[] = [
     ...(!enVitrine ? [{ groupe: null, href: `/gestion/${slug}/produits`, texte: "Aucun produit en vitrine : ajoutez vos premiers produits au catalogue" }] : []),
     ...(manquants.length ? [{ groupe: "legal" as Groupe, texte: `Informations légales : ${manquants.join(", ")}` }] : []),
@@ -277,6 +281,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
     // restent coupées tant que la boutique ne les choisit pas (rien ne s'allume à sa place).
     ...(allumees === 0 ? [{ groupe: "vitrine" as Groupe, texte: `Aucune fonction de la vitrine allumée (0 sur ${fonctions.length}) : choisissez celles qui servent votre métier` }] : []),
     ...(retraitIncomplet ? [{ groupe: "livraison" as Groupe, ancre: "retrait", texte: "Retrait en magasin : l'adresse ou la ville du magasin manque" }] : []),
+    ...modulesAFinir.map((m) => ({ groupe: null, href: lienModule(slug, m.module), texte: phraseModule(m) })),
     ...(parZone && sansZone ? [{ groupe: "livraison" as Groupe, ancre: "gouvernorats", texte: `${sansZone} gouvernorat${sansZone > 1 ? "s" : ""} sans zone, au tarif fixe` }] : []),
     ...(auPoids && sansPoids ? [{ groupe: "livraison" as Groupe, ancre: "poids", texte: `${sansPoids} déclinaison${sansPoids > 1 ? "s" : ""} sans poids : 0 kg dans le supplément` }] : []),
   ];
@@ -349,7 +354,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
           {bandeauFormule}
           {attentions.length ? (
             <section className="rg-attention" aria-labelledby="t-attention">
-              <h2 id="t-attention"><Icone nom="alerte" /> À régler avant d&apos;ouvrir</h2>
+              <h2 id="t-attention"><Icone nom="alerte" /> {boutique.statut === "en_preparation" ? "À régler avant d'ouvrir" : "À régler"}</h2>
               <ul role="list">
                 {attentions.map((a) => (
                   <li key={a.texte}><Link href={a.href ?? lien(a.groupe!, a.ancre)}>{a.texte}</Link></li>

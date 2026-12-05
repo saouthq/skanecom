@@ -7,6 +7,7 @@ import { clientSession, exigeMembre, type Role } from "@/lib/console/session";
 import { lieu } from "@/lib/commande";
 import { LIBELLES_RESULTAT, lienAppel, lienWhatsApp, messageConfirmation, telephoneLisible } from "@/lib/gestion/libelles";
 import { DIRECTION } from "@/lib/gestion/tableau";
+import { lienModule, phraseModule, type ModuleAFinir } from "@/lib/gestion/modules";
 import { PEUT_DECIDER_PRO } from "@/lib/gestion/pro";
 import { PEUT_CHIFFRER } from "@/lib/gestion/devis";
 import { PEUT_MODERER } from "@/lib/gestion/avis";
@@ -171,6 +172,11 @@ export default async function Aujourdhui({ params }: { params: Promise<{ slug: s
         .in("statut", ["annulee", "refusee"]).order("created_at").limit(1)
     : { data: null, count: 0 };
   const premiereARembourser = ((arem ?? []) as { numero: string }[])[0]?.numero ?? null;
+  // Un module activé par SkanEcom qui attend encore la boutique (adresse du magasin, numéro WhatsApp, compte Konnect…).
+  const { data: maf } = DIRECTION.includes(boutique.role)
+    ? await sb.rpc("gestion_modules_a_finir", { p_boutique_id: boutique.boutique_id })
+    : { data: null };
+  const aFinir = (maf ?? []) as ModuleAFinir[];
   const taches: Tache[] = [
     ...(vitrineSeule ? tacheDemandes : []),
     {
@@ -241,6 +247,13 @@ export default async function Aujourdhui({ params }: { params: Promise<{ slug: s
       ? [{ cle: "paniers", nombre: relances.a_relancer, icone: "panier" as const, href: `${base}/paniers`, roles: PEUT_RELANCER,
           titre: relances.a_relancer > 1 ? "Paniers à relancer" : "Panier à relancer",
           detail: relances.a_relancer ? "Laissés sans commande depuis plus d'une heure : le message est prêt." : "Aucun panier laissé en route." }]
+      : []),
+    ...(aFinir.length
+      ? [{ cle: "modules", nombre: aFinir.length, icone: "modules" as NomIcone, href: lienModule(slug, aFinir[0].module),
+          titre: aFinir.length > 1 ? "Modules à terminer" : `${aFinir[0].libelle} à terminer`,
+          detail: aFinir.length > 1
+            ? `${aFinir.map(phraseModule).join(" · ")}.`
+            : `Activé pour vous, il ne se montre pas encore : il manque ${aFinir[0].manque}.` }]
       : []),
     ...(nbARembourser && premiereARembourser
       ? [{ cle: "a_rembourser", nombre: nbARembourser, icone: "billet" as NomIcone, href: `${base}/commandes/${premiereARembourser}#a-rembourser`, alerte: true,

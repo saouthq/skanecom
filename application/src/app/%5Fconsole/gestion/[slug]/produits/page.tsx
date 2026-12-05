@@ -372,13 +372,15 @@ export default async function Catalogue({
       {/* L'import en masse se fait avec SkanEcom (accompagnement) : le dire ici, où on le cherche (revue de Luna, C9). */}
       {peutCreer ? (
         <p className="aide cat-import">
-          <Icone nom="importer" taille={14} /> Un fichier Excel de votre fournisseur, des centaines de références ?{" "}
+          <Icone nom="importer" taille={14} />
+          {/* Une seule phrase : en flex, chaque morceau de texte devenait un bloc et la virgule partait seule à la ligne. */}
+          <span>Un fichier Excel de votre fournisseur, des centaines de références ?{" "}
           <Link href={`/gestion/${slug}/assistance/nouveau?${new URLSearchParams({
             categorie: "question",
             sujet: "Importer un fichier de catalogue",
             texte: "Bonjour, j'ai un fichier de catalogue à importer (nom, référence, prix, stock…). Comment vous l'envoyer ? Merci.",
             depuis: `/gestion/${slug}/produits`,
-          })}`}>SkanEcom l&apos;importe pour vous</Link>, en une fois, après vérification ligne par ligne.
+          })}`}>SkanEcom l&apos;importe pour vous</Link>, en une fois, après vérification ligne par ligne.</span>
         </p>
       ) : null}
     </>
