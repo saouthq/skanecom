@@ -3211,8 +3211,12 @@ if (section("5")) {
   await etape("l'abonnement, pas pour lui", async () => {
     await page.goto(`${C}/gestion/quincaillerie-demo/reglages`, { waitUntil: "networkidle" });
     verifie(await page.locator(".rg-tuile", { hasText: "Abonnement" }).count() === 0, "pas de tuile « Abonnement »");
-    const r = await litBrut(ctx, "/gestion/quincaillerie-demo/abonnement");
-    verifie(r === 404, `l'adresse tapée à la main n'existe pas pour le préparateur (HTTP ${r})`);
+    // L'adresse tapée à la main : renvoyé aux Réglages, avec l'avis « réservé » (jamais une page « introuvable » muette).
+    await page.goto(`${C}/gestion/quincaillerie-demo/abonnement`, { waitUntil: "networkidle" });
+    const arrivee = new URL(page.url());
+    verifie(arrivee.pathname === "/gestion/quincaillerie-demo/reglages" && arrivee.searchParams.get("reserve") === "abonnement"
+      && (await page.locator(".avis-reserve").count()) === 1,
+      `l'adresse tapée à la main : renvoyé aux Réglages, et l'écran dit pourquoi (${arrivee.pathname}${arrivee.search})`);
   });
 
   await etape("l'export des données, pas pour lui", async () => {

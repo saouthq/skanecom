@@ -106,6 +106,13 @@ describe("joindreKonnect — l'API répond-elle ?", () => {
     repondre = () => { throw null; };
     expect(await joindreKonnect()).toMatchObject({ statut: null, raison: "Injoignable" });
   });
+  test("elle répond puis la connexion tombe : le statut est rendu, l'abandon du corps qui échoue est sans effet", async () => {
+    // Le corps est en erreur : son annulation (cancel) échoue — ce n'est pas une panne de Konnect.
+    repondre = () => new Response(new ReadableStream({ start(c) { c.error(new TypeError("connexion coupée")); } }), { status: 401 });
+    const r = await joindreKonnect();
+    expect(r).toMatchObject({ statut: 401, raison: null });
+    expect(r.duree).toBeGreaterThanOrEqual(0);
+  });
 });
 
 describe("verifierCle — la clé est-elle acceptée ?", () => {

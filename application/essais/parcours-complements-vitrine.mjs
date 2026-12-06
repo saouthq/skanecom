@@ -1014,6 +1014,8 @@ console.log("\n== 9. Une boutique fermée, puis suspendue : la joindre, suivre s
     verifie(await page.locator('a[href="tel:+21671340200"]').count() === 1 && await page.locator('a[href="https://wa.me/21671340200"]').count() === 1,
       "le téléphone s'appelle d'un geste, le WhatsApp s'ouvre");
     await capture(page, "cv-boutique-fermee");
+    // Cette page n'est servie que par app/_fermee (le proxy la cache derrière l'adresse de la boutique) : on le note.
+    t.couvre("GET", `/_fermee/${SLUG}`);
   });
 
   await etape("le suivi : un mauvais téléphone, puis le bon", async () => {
@@ -1035,6 +1037,7 @@ console.log("\n== 9. Une boutique fermée, puis suspendue : la joindre, suivre s
     verifie(texte.includes(`Commande ${NUMERO}`) && texte.includes("Expédiée") && texte.includes("Aramex") && texte.includes("125,000 TND"),
       `la commande se lit : « ${texte.slice(0, 180)} »`);
     await capture(page, "cv-boutique-fermee-suivi");
+    t.couvre("POST", `/_fermee/${SLUG}`);
   });
 
   await etape("envoyé vide (à la main) : la page le dit, rien d'autre n'est accepté", async () => {

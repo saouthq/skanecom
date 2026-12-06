@@ -364,6 +364,14 @@ describe("sansMetadonnees — le lieu, l'appareil et la date retirés, sans rée
     const o = ascii("GIF89a");
     expect(sansMetadonnees(o)).toBe(o);
   });
+
+  test("une panne au milieu (ce que l'image seule ne provoque jamais) : la photo d'origine part telle quelle, l'envoi n'est jamais bloqué", () => {
+    // Ce filet n'est atteint par aucune image, même abîmée (1,3 million d'essais au hasard, 06/12) ;
+    // il garantit qu'une erreur future du découpage ne refuse pas la photo d'un commerçant.
+    const avec = jpeg(800, 600, [APP0, EXIF]);
+    avec.subarray = () => { throw new RangeError("panne simulée"); };
+    expect(sansMetadonnees(avec)).toBe(avec);
+  });
 });
 
 /* ---- Où partent les fichiers ------------------------------------------------------- */

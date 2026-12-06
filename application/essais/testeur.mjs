@@ -182,6 +182,12 @@ export function creeTesteur() {
     clic,
     envoie,
 
+    /** Mesure de couverture : une adresse interne que le parcours sait avoir servie (le proxy la cache derrière
+     *  l'adresse publique, comme /_fermee/<boutique>) — notée seulement après l'avoir vérifiée à l'écran. */
+    couvre(methode, cheminInterne) {
+      if (process.env.COUVERTURE) appendFileSync(process.env.COUVERTURE, `${methode} interne - ${cheminInterne}\n`);
+    },
+
     async tape(page, texte) {
       for (const c of texte) { await page.keyboard.type(c); await pause(60 + Math.random() * 80); }
     },
@@ -190,7 +196,12 @@ export function creeTesteur() {
      *  4xx/5xx — sauf celles que le parcours provoque exprès (`attendue`). */
     espion(page, nom, attendue = () => false) {
       page.on("console", (m) => { if (m.type() === "error" && !attendue(page.url(), m.text())) note("DÉFAUT", `${nom} console : ${m.text().slice(0, 160)} (${page.url()})`); });
-      page.on("pageerror", (e) => note("DÉFAUT", `${nom} erreur JS : ${String(e).slice(0, 160)}`));
+      page.on("pageerror", (e) => {
+        // Mesure de couverture : Playwright, qui y coupe les service workers, lève dans les cadres isolés
+        // (sandbox : l'aperçu d'un e-mail) — ce n'est pas une erreur de la page.
+        if (process.env.COUVERTURE && String(e).includes("Failed to read the 'serviceWorker' property")) return;
+        note("DÉFAUT", `${nom} erreur JS : ${String(e).slice(0, 160)}`);
+      });
       page.on("response", (r) => { if (r.status() >= 400 && !attendue(r.url(), String(r.status()))) note("DÉFAUT", `${nom} HTTP ${r.status()} ${r.url()}`); });
     },
 

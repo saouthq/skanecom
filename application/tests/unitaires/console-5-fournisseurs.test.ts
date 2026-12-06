@@ -50,6 +50,10 @@ const de = (essais: Essai[], cle: Essai["cle"]) => essais.find((e) => e.cle === 
 const envoiVers = (debut: string) => envois.find((e) => e.url.startsWith(debut))!;
 const coupure = (nom: string) => () => { throw new DOMException("coupé", nom); };
 const injoignable = () => { throw new TypeError("fetch failed"); };
+/** La connexion tombe juste après les en-têtes : le statut est arrivé, mais le
+ *  corps ne se lit plus (text() échoue) ni ne s'abandonne (cancel() échoue). */
+const corpsCoupe = (status: number) => () =>
+  new Response(new ReadableStream({ start(c) { c.error(new TypeError("connexion coupée")); } }), { status });
 
 describe("essayerFournisseurs — rien de branché", () => {
   test("les cinq fournisseurs, dans l'ordre ; chacun dit pourquoi il ne répond pas", async () => {
@@ -148,6 +152,24 @@ describe("les e-mails", () => {
     expect(de(await essayerFournisseurs(), "courriels").detail).toBe("Pas de réponse en 8 secondes");
     routes["https://api.brevo.com/v3/account"] = injoignable;
     expect(de(await essayerFournisseurs(), "courriels")).toMatchObject({ ok: false, detail: "Injoignable" });
+  });
+
+  test("Resend répond mais son corps se coupe : illisible, il ne prouve pas une clé « envoi seul » — le statut seul parle", async () => {
+    process.env.COURRIELS_ENVOI = "resend:re_envoi";
+    routes["https://api.resend.com/domains"] = corpsCoupe(401);
+    expect(de(await essayerFournisseurs(), "courriels")).toMatchObject({ mode: "reel", ok: false, detail: "Clé refusée (HTTP 401)" });
+    routes["https://api.resend.com/domains"] = corpsCoupe(200);
+    expect(de(await essayerFournisseurs(), "courriels")).toMatchObject({ mode: "reel", ok: true, detail: null });
+  });
+
+  test("un corps qui ne se laisse pas abandonner (connexion tombée) n'empêche pas de lire le statut", async () => {
+    process.env.COURRIELS_ENVOI = "brevo:xkeysib-1";
+    routes["https://api.brevo.com/v3/account"] = corpsCoupe(200);
+    const e = de(await essayerFournisseurs(), "courriels");
+    expect(e).toMatchObject({ mode: "reel", ok: true, detail: null });
+    expect(e.duree_ms).toBeGreaterThanOrEqual(0);
+    routes["https://api.brevo.com/v3/account"] = corpsCoupe(403);
+    expect(de(await essayerFournisseurs(), "courriels")).toMatchObject({ ok: false, detail: "Clé refusée (HTTP 403)" });
   });
 });
 

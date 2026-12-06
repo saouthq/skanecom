@@ -49,7 +49,10 @@ const cibles = fichiers(RACINE).map((f) => {
 }).sort((a, b) => b.fixes - a.fixes || a.dynamiques - b.dynamiques);
 
 // Une requête tracée → l'adresse interne, comme src/proxy.ts la réécrit.
-function interne(hote, chemin) {
+function interne(hote, chemin, genre) {
+  // Un parcours qui sait quelle adresse interne il a servie le dit lui-même (t.couvre) : une boutique fermée,
+  // que le proxy sert à l'adresse même de la boutique (/_fermee/<boutique>).
+  if (genre === "interne") return chemin;
   if (hote === "console.localhost" || hote === "gestion.localhost") return `/_console${chemin === "/" ? "" : chemin}`;
   const boutique = hote.replace(/\.localhost$/, "");
   return `/_b/${boutique}${chemin === "/" ? "" : chemin}`;
@@ -60,7 +63,7 @@ for (const trace of traces) {
   for (const ligne of readFileSync(trace, "utf8").split("\n")) {
     const [methode, genre, hote, chemin] = ligne.split(" ");
     if (!chemin) continue;
-    const adresse = interne(hote, decodeURIComponent(chemin));
+    const adresse = interne(hote, decodeURIComponent(chemin), genre);
     // Une page s'ouvre par GET (navigation) ; une route reçoit tout le reste (formulaires, fetch).
     const candidates = cibles.filter((c) => c.motif.test(adresse));
     const choisie = candidates.find((c) => (methode === "GET" && genre === "page" ? c.genre === "page" : c.genre === "route")) ?? candidates[0];

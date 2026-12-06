@@ -979,4 +979,39 @@ await etape("l'administrateur du parcours et la recrue quittent la plateforme", 
 });
 
 await navigateur.close();
+/* Les portes de service, appelées hors du navigateur : le crochet du passage de l'heure (src/worker.ts l'appelle dans
+   le même isolat, avec un jeton tiré pour l'appel), l'icône de la console, les fichiers des applications installables. */
+function porte(base, methode, chemin, entetes = {}) {
+  return new Promise((ok, ko) => {
+    const req = http.request({ host: "127.0.0.1", port: Number(t.port), method: methode, path: chemin, headers: { host: new URL(base).host, ...entetes } }, (r) => {
+      let texte = "";
+      r.on("data", (m) => (texte += m));
+      r.on("end", () => ok({ status: r.statusCode, type: r.headers["content-type"] ?? "", cache: r.headers["cache-control"] ?? "", texte }));
+    });
+    req.on("error", ko);
+    req.end();
+  });
+}
+
+await etape("les portes de service : le crochet de surveillance muet de l'extérieur, l'icône, les fichiers des applications installables", async () => {
+  const sans = await porte(CONSOLE, "POST", "/crochets/surveillance");
+  const faux = await porte(CONSOLE, "POST", "/crochets/surveillance?quoi=trafic", { "x-surveillance": "un-jeton-invente" });
+  verifie(sans.status === 404 && sans.texte === "" && faux.status === 404 && faux.texte === "",
+    `le crochet de surveillance ne répond rien de l'extérieur, sans jeton ni avec un faux (${sans.status}, ${faux.status})`);
+  const icone = await porte(CONSOLE, "GET", "/favicon.ico");
+  verifie(icone.status === 200 && icone.type.startsWith("image/svg+xml") && icone.texte.includes(">S</text>") && /^public, max-age=86400/.test(icone.cache),
+    `l'icône d'onglet de la console : le « S » de la console, gardée un jour (${icone.status}, ${icone.type}, ${icone.cache})`);
+  for (const [base, prefixe, cache, horsLigne, phrase] of [
+    [GESTION, "/gestion", "skanecom-gestion-", "/gestion/hors-ligne.html", "Pas de connexion"],
+    [CONSOLE, "", "skanecom-console-", "/hors-ligne.html", "La console a besoin d'Internet"],
+  ]) {
+    const sw = await porte(base, "GET", `${prefixe}/sw.js`);
+    verifie(sw.status === 200 && sw.type.startsWith("text/javascript") && sw.texte.includes(cache) && sw.texte.includes(horsLigne) && /no-cache/.test(sw.cache),
+      `${new URL(base).hostname} : le service worker est servi, jamais figé en cache, et garde son écran hors connexion (${sw.status}, ${sw.type})`);
+    const page = await porte(base, "GET", horsLigne);
+    verifie(page.status === 200 && page.type.startsWith("text/html") && page.texte.includes(phrase),
+      `${new URL(base).hostname} : l'écran hors connexion dit « ${phrase} » (${page.status})`);
+  }
+});
+
 process.exit(t.bilan());

@@ -158,8 +158,8 @@ outils/essayer.sh
 
 La CI a deux niveaux, pour ne pas attendre vingt minutes à chaque envoi :
 
-- **À chaque envoi** (quelques minutes) : les tests de la base, puis la vérification rapide de la vitrine — types, relecture (eslint), compilation, essais de cache et d'isolation.
-- **La vérification complète** (les parcours « humains » avec leurs captures) : les cinq parcours tournent **en parallèle**, chacun sur une base neuve. Elle part sur une demande de fusion, sur `main`, à la main (Actions → Vitrine → **Run workflow**), ou quand le dernier message d'envoi contient **`[complet]`** — à mettre après un très gros lot. Les captures sont à télécharger dans les artefacts du passage (`captures-humain`, `captures-gestion`…).
+- **À chaque envoi** (quelques minutes) : les tests de la base, puis la vérification rapide de la vitrine — types, relecture (eslint), **tests unitaires**, **matrice des réglages**, compilation, essais de cache et d'isolation.
+- **La vérification complète** (les parcours « humains » avec leurs captures) : les douze parcours tournent **en parallèle**, chacun sur une base neuve. Elle part sur une demande de fusion, sur `main`, à la main (Actions → Vitrine → **Run workflow**), ou quand le dernier message d'envoi contient **`[complet]`** — à mettre après un très gros lot. Les captures sont à télécharger dans les artefacts du passage (`captures-humain`, `captures-gestion`…).
 
 Un nouvel envoi sur la même branche annule la vérification encore en cours du précédent.
 
@@ -182,7 +182,7 @@ SECTIONS=4bis,6 bun run parcours:gestion       # idem au backoffice
 Tout, à la main (avant un `[complet]`, ou pour reproduire la CI). Les tests de la base se suffisent à eux-mêmes ; le reste demande la vitrine lancée par `outils/essayer.sh` dans un autre terminal, et une base neuve entre deux parcours (certains publient des modifications) :
 
 ```bash
-outils/base-locale.sh tester                   # 3424 tests de la base (isolation des boutiques, vitrine, console, import, commande, backoffice, équipes, catalogue, photos, réglages, clients, pages légales, modules, accès support, devis, avis clients, sections de l'accueil, facturation SkanFact, saisie des commandes, vente au comptoir, gestes groupés, packs, précommandes, listes paginées…)
+outils/base-locale.sh tester                   # 3521 tests de la base (isolation des boutiques, vitrine, console, import, commande, backoffice, équipes, catalogue, photos, réglages, clients, pages légales, modules, accès support, devis, avis clients, sections de l'accueil, facturation SkanFact, saisie des commandes, vente au comptoir, gestes groupés, packs, précommandes, listes paginées…)
 outils/essai-vitrine.sh                        # les boutiques ne se mélangent jamais, le tunnel et le compte ne sont jamais en cache
 cd application
 bunx playwright-core install --with-deps chromium   # une fois (demande sudo)
@@ -191,11 +191,40 @@ bun run parcours:console                       # la console SkanEcom : créer, r
 bun run parcours:commande                      # une vraie commande dans chaque gabarit (base fraîche : outils/essayer.sh)
 bun run parcours:gestion                       # l'équipe de Maymar traite ses commandes au backoffice
 bun run parcours:vie                           # la vie d'un commerçant, d'une traite, sur une boutique neuve (base fraîche)
+bun run parcours:seo                           # un robot lit chaque vitrine comme Google
+bun run parcours:roles                         # chaque écran du backoffice × les cinq rôles (matrice dans les captures)
+bun run parcours:complements-vitrine           # les écrans et routes qu'aucun autre parcours ne touchait :
+bun run parcours:complements-achats            #   vitrine, achats et stock, outils de la boutique,
+bun run parcours:complements-boutique          #   console d'une boutique, console de la plateforme
+bun run parcours:complements-console-boutique
+bun run parcours:complements-console-plateforme
 bun run apercu                                 # captures des pages clés des boutiques
 bun run essai:skanfact-reel                    # contre un VRAI SkanFact d'essai (cadrage 06, § 4 ter : SKANFACT_REEL)
 ```
 
 Les captures arrivent dans `.outils/captures/` (à la racine du dépôt).
+
+### Ce que les tests couvrent, et comment le mesurer
+
+Cinq couches, chacune mesurée (mesure du 06/12/2026) :
+
+| Couche | Outil | Couverture |
+|---|---|---|
+| Base (fonctions, droits, isolation) | pgTAP, `supabase/tests` | 729 fonctions SQL sur 729 appelées (pgTAP et parcours réunis) |
+| Logique TypeScript (`src/lib`) | `bun run test:unitaires` (`tests/unitaires`) | 4 504 tests, 100 % des lignes et des fonctions (`bun run test:unitaires:couverture`) |
+| Réglages | `node essais/couverture-reglages.mjs --strict` | 85 réglages : chacun lu par le code, réglable à un écran, essayé par un test |
+| Rôles | `bun run parcours:roles` | chaque écran du backoffice ouvert par chacun des cinq rôles (837 contrôles) |
+| Écrans et routes | les douze parcours, avec `COUVERTURE=` | 311 sur 311 : chaque page.tsx ouverte, chaque route.ts appelée (vitrine, backoffice, console) |
+
+Mesurer les écrans et routes touchés : lancer chaque parcours avec `COUVERTURE=<fichier>` (chaque page ouverte, chaque envoi du navigateur et chaque envoi brut — crochets, robots.txt — y est noté ; les service workers sont coupés le temps de la mesure), puis :
+
+```bash
+node essais/couverture-routes.mjs trace-*.txt   # par zone : pages et routes touchées, puis la liste de celles qui ne le sont jamais
+```
+
+Une adresse que le proxy sert derrière l'adresse publique (une boutique fermée : `/_fermee/<boutique>`) se note par `t.couvre("GET", "/_fermee/…")`, juste après avoir vérifié la page qu'elle seule sert.
+
+Un test qui documente un comportement voulu le dit dans son titre et son commentaire ; un défaut se corrige, il ne reste jamais en `test.todo`.
 
 ## En cas de souci
 
