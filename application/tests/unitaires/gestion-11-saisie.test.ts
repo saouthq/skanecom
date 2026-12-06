@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { CANAUX, PEUT_SAISIR, canal, messageSaisie } from "@/lib/gestion/saisie";
+import { CANAUX, PEUT_SAISIR, canal, messageSaisie, saisieFermee } from "@/lib/gestion/saisie";
 
 /* Saisir une commande au backoffice : qui la saisit, d'où elle vient (le
    canal : téléphone, WhatsApp, réseaux, magasin) et les mots des refus de
@@ -74,7 +74,7 @@ describe("messageSaisie : le refus de la base, en mots pour l'équipe", () => {
 
   test("chaque indice connu donne sa phrase, jamais le message technique", () => {
     const indices = ["role", "ajustement", "remise", "canal", "telephone", "nom", "email", "adresse", "ville", "gouvernorat",
-      "code_postal", "retrait", "comptoir", "panier", "stock", "precommande", "total", "note", "cle"];
+      "code_postal", "retrait", "comptoir", "panier", "stock", "precommande", "total", "note", "cle", "suspendue", "fermee"];
     for (const i of indices) {
       const m = messageSaisie(i, "MESSAGE TECHNIQUE");
       expect(m).not.toBe("MESSAGE TECHNIQUE");
@@ -90,9 +90,32 @@ describe("messageSaisie : le refus de la base, en mots pour l'équipe", () => {
     expect(messageSaisie(undefined, "Le client est bloqué.")).toBe("Le client est bloqué.");
   });
 
+  test("une boutique suspendue ou fermée : le refus le dit, jamais « Boutique introuvable »", () => {
+    expect(messageSaisie("suspendue", "La boutique est suspendue")).toBe(
+      "La boutique est suspendue : une nouvelle commande ne s'enregistre pas. Les commandes en cours restent à traiter.");
+    expect(messageSaisie("fermee", "La boutique est fermée")).toBe("La boutique est fermée : une nouvelle commande ne s'enregistre plus.");
+  });
+
   test("sans indice ni message : une phrase par défaut, jamais un écran vide", () => {
     expect(messageSaisie(undefined, "")).toBe("La commande n'a pas pu être enregistrée.");
     expect(messageSaisie("inconnu", "")).toBe("La commande n'a pas pu être enregistrée.");
     expect(messageSaisie("", "")).toBe("La commande n'a pas pu être enregistrée.");
+  });
+});
+
+describe("saisieFermee : l'écran de saisie selon l'état de la boutique", () => {
+  test("ouverte ou en préparation : la saisie marche (seule la vitrine attend l'ouverture)", () => {
+    expect(saisieFermee("active")).toBeNull();
+    expect(saisieFermee("en_preparation")).toBeNull();
+  });
+
+  test("suspendue ou fermée : la phrase du refus de la base, à la place du formulaire", () => {
+    expect(saisieFermee("suspendue")).toBe(messageSaisie("suspendue", ""));
+    expect(saisieFermee("fermee")).toBe(messageSaisie("fermee", ""));
+  });
+
+  test("un état inconnu ne ferme pas l'écran : la base tranche", () => {
+    expect(saisieFermee("")).toBeNull();
+    expect(saisieFermee("autre")).toBeNull();
   });
 });

@@ -152,7 +152,7 @@ function CarteArrivage({ a, base, action, maintenant, achat, lieux }: {
           <span>
             Reçu en partie : <b className="tabular-nums">{achat.reliquat.pieces}</b> pièce{achat.reliquat.pieces > 1 ? "s" : ""} manquai{achat.reliquat.pieces > 1 ? "ent" : "t"}.{" "}
             {achat.reliquat.statut === "attendu"
-              ? <><a href={`#arrivage-${achat.reliquat.id}`}>« {achat.reliquat.nom} »</a> les attend encore.</>
+              ? <><a href={`#arrivage-${achat.reliquat.id}`}>« {achat.reliquat.nom} »</a> {achat.reliquat.pieces > 1 ? "les attend" : "l'attend"} encore.</>
               : <>« {achat.reliquat.nom} » : {achat.reliquat.statut === "recu" ? "reçu depuis" : "annulé"}.</>}
           </span>
         </p>

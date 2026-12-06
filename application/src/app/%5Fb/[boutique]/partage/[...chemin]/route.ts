@@ -1,5 +1,6 @@
 import { chargeCadre } from "@/lib/boutique";
 import { urlFichier } from "@/lib/photos";
+import { avecCachePublic } from "@/lib/cache-public";
 
 /* ============================================================================
    L'IMAGE D'APERÇU D'UN LIEN PARTAGÉ — /partage/<chemin d'une photo>
@@ -32,7 +33,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ boutique
   const cache = typeof caches !== "undefined" ? (caches as unknown as { default?: Cache }).default : undefined;
   const cle = new Request(new URL(req.url).toString(), { method: "GET" });
   const garde = await cache?.match(cle).catch(() => undefined);
-  if (garde) return garde;
+  // Une copie gardée avant le 06/12 n'a pas l'en-tête que lit le Worker (lib/cache-public.ts) : on le remet.
+  if (garde) return new Response(garde.body, { status: garde.status, headers: { ...Object.fromEntries(garde.headers), ...avecCachePublic(GARDE) } });
 
   const source = await fetch(urlFichier(chemin)).catch(() => null);
   if (!source?.ok) return new Response("Introuvable", { status: 404 });
@@ -57,11 +59,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ boutique
     cadree.free();
   } catch (e) {
     console.error(`partage (${boutique}) : ${chemin} illisible`, e);
-    return new Response(null, { status: 302, headers: { location: urlFichier(chemin), "cache-control": "public, max-age=300" } });
+    return new Response(null, { status: 302, headers: avecCachePublic("public, max-age=300", { location: urlFichier(chemin) }) });
   }
 
   const reponse = new Response(jpeg as unknown as BodyInit, {
-    headers: { "content-type": "image/jpeg", "cache-control": GARDE, "content-length": String(jpeg.byteLength) },
+    headers: avecCachePublic(GARDE, { "content-type": "image/jpeg", "content-length": String(jpeg.byteLength) }),
   });
   await cache?.put(cle, reponse.clone()).catch(() => {});
   return reponse;

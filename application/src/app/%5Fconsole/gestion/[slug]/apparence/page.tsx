@@ -1,7 +1,7 @@
 import { imagesDuTheme } from "@/lib/console/images-marque";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { EditeurApparence } from "@/components/console/EditeurApparence";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { adresseVitrine } from "@/lib/console/libelles";
@@ -49,7 +49,8 @@ export default async function Apparence({
 }) {
   const [{ slug }, q] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
-  if (!DIRECTION.includes(boutique.role)) notFound();
+  // Les autres rôles (un lien reçu, une ancienne adresse : accueil, pages) : l'avis « réservé », pas « introuvable ».
+  if (!DIRECTION.includes(boutique.role)) redirect(`/gestion/${slug}?reserve=apparence`);
   const sb = await clientSession();
   const [{ data, error }, accueil, cadre, hoteConsole, { data: piece }, { data: numero }, { data: themeImages }] = await Promise.all([
     sb.rpc("gestion_apparence", { p_boutique_id: boutique.boutique_id }),

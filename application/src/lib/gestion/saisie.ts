@@ -107,7 +107,15 @@ const MESSAGES: Record<string, string> = {
   total: "Un prix a changé pendant la saisie : le total est à jour, vérifiez-le avec le client avant d'enregistrer.",
   note: "La note compte 500 caractères au plus.",
   cle: "La saisie a expiré : rechargez la page.",
+  suspendue: "La boutique est suspendue : une nouvelle commande ne s'enregistre pas. Les commandes en cours restent à traiter.",
+  fermee: "La boutique est fermée : une nouvelle commande ne s'enregistre plus.",
 };
+
+/** Suspendue ou fermée, la boutique n'enregistre plus de nouvelle commande (la base refuse aussi) :
+ *  l'écran le dit à la place du formulaire. En préparation, la saisie marche : seule la vitrine attend. */
+export function saisieFermee(statut: string): string | null {
+  return statut === "suspendue" || statut === "fermee" ? MESSAGES[statut] : null;
+}
 
 export function messageSaisie(indice: string | undefined, message: string): string {
   return (indice && MESSAGES[indice]) || message || "La commande n'a pas pu être enregistrée.";

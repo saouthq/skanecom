@@ -1,6 +1,7 @@
 import { chargeCadre } from "@/lib/boutique";
 import { champ, t } from "@/lib/i18n";
 import { assistantsAutorises, descriptionBoutique, fluxOuvert } from "@/lib/seo";
+import { avecCachePublic } from "@/lib/cache-public";
 
 /* ============================================================================
    llms.txt — la boutique, résumée pour les assistants (ChatGPT, Gemini,
@@ -47,5 +48,5 @@ export async function GET(_: Request, { params }: { params: Promise<{ boutique: 
     ...(fluxOuvert(cadre) ? [`- [${t.seo.llms.flux}](${racine}/flux/google.xml)`] : []),
     "",
   ];
-  return new Response(lignes.join("\n"), { headers: { "content-type": "text/plain; charset=utf-8" } });
+  return new Response(lignes.join("\n"), { headers: avecCachePublic("public, max-age=3600", { "content-type": "text/plain; charset=utf-8" }) });
 }

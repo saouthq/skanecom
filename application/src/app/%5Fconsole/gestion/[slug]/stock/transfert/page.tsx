@@ -29,11 +29,12 @@ export default async function Transfert({
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   const stock = `/gestion/${slug}/stock`;
-  if (!PEUT_STOCKER.includes(boutique.role)) redirect(`${stock}?reserve=transfert`);
   const sb = await clientSession();
   const lieux = await lieuxDe(sb, boutique.boutique_id);
   // Un seul lieu : rien à transférer — l'écran le dit, et où allumer plusieurs lieux (revue de Luna n° 2, G3).
+  // Avant le rôle : pour chacun, le même « introuvable », pas un avis « réservé » d'un écran qui n'existe pas.
   if (lieux.length < 2) notFound();
+  if (!PEUT_STOCKER.includes(boutique.role)) redirect(`${stock}?reserve=transfert`);
 
   // Le départ : celui de l'adresse ; sinon le lieu plein qui ne sert pas les commandes (le dépôt), sinon le plus plein.
   const de = lieux.find((l) => l.id === messages.de)

@@ -63,6 +63,7 @@ export async function reduireEnDeux(fichier: File, coteMax = 2000, avecDemi = tr
 }
 
 export function nomPour(fichier: File, blob: Blob): string {
-  const base = fichier.name.replace(/\.[^.]+$/, "") || "photo";
+  // Un fichier sans nom n'a parfois pas de « name » du tout (bun 1.3) : « photo » aussi.
+  const base = (fichier.name ?? "").replace(/\.[^.]+$/, "") || "photo";
   return blob === fichier ? fichier.name : `${base}.${blob.type === "image/webp" ? "webp" : "jpg"}`;
 }

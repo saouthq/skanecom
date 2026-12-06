@@ -60,6 +60,12 @@ describe("messageLien — le message WhatsApp, lien compris", () => {
     expect(m).toContain(`pendant ${VALIDITE_LIEN}`);
   });
 
+  test("devant un nom qui commence par une voyelle, « de » s'élide", () => {
+    expect(messageLien(remis({ boutique: "Escale Bagages" }))).toStartWith("Bonjour, voici votre accès au backoffice d'Escale Bagages.");
+    expect(messageLien(remis({ type: "recovery", boutique: "Atelier Ocre" })))
+      .toStartWith("Bonjour, voici le lien pour choisir un nouveau mot de passe du backoffice d'Atelier Ocre.");
+  });
+
   test("le lien est seul sur sa ligne (WhatsApp le rend cliquable)", () => {
     expect(messageLien(remis()).split("\n")[1]).toBe(remis().lien);
   });

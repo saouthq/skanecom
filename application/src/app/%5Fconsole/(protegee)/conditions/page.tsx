@@ -87,7 +87,7 @@ export default async function Conditions({ searchParams }: { searchParams: Promi
                 <h2 id="t-cdt-vigueur" className="carte-titre-icone"><Icone nom="fichier" /> En vigueur : version {enVigueur.version}</h2>
                 <p>Publiée le {dateJournal(enVigueur.publie_le)}{enVigueur.publie_par ? ` par ${enVigueur.publie_par}` : ""} · acceptée par {enVigueur.acceptations} boutique{enVigueur.acceptations > 1 ? "s" : ""}.</p>
               </div>
-              {superAdmin && !d.brouillon ? <Link className="btn btn-second btn-petit" href="/conditions?nouvelle=1#t-cdt-brouillon">Écrire la version {enVigueur.version + 1}</Link> : null}
+              {superAdmin && !d.brouillon ? <Link className="btn btn-second btn-petit" href="/conditions?nouvelle=1#cdt-brouillon">Écrire la version {enVigueur.version + 1}</Link> : null}
             </div>
             {enVigueur.changements ? <div className="message"><p className="cdt-champs"><b>Ce qui change :</b> {enVigueur.changements}</p></div> : null}
             <details className="cdt-lire">
@@ -98,7 +98,7 @@ export default async function Conditions({ searchParams }: { searchParams: Promi
         ) : null}
 
         {brouillon ? (
-          <section className="carte cdt-brouillon" aria-labelledby="t-cdt-brouillon" id="t-cdt-brouillon">
+          <section className="carte cdt-brouillon" aria-labelledby="t-cdt-brouillon" id="cdt-brouillon">
             <div className="carte-tete">
               <div>
                 <h2 id="t-cdt-brouillon" className="carte-titre-icone"><Icone nom="crayon" /> Brouillon de la version {brouillon.version}</h2>

@@ -11,6 +11,9 @@ import type { Liste } from "@/lib/catalogue";
 import { valeurAvecUnite } from "@/lib/caracteristiques";
 import type { CodeTheme } from "@/lib/theme";
 
+/** Le formulaire de filtres sans JavaScript, ouvert par « Filtrer » (popover HTML). */
+const SANS_SCRIPT = "filtres-sans-script";
+
 /* ============================================================================
    LE LISTING — partagé par « tout le catalogue » et par chaque rayon.
 
@@ -102,8 +105,10 @@ export function Listing({
     nom: (axeRapide && champ(axeRapide, "label")) || t.catalogue.axes[cleRapide] || cleRapide.charAt(0).toUpperCase() + cleRapide.slice(1).replace(/_/g, " "),
   } : undefined;
 
-  const formulaire = (prefixe: string) => (
-    <FormulaireFiltres base={base} facettes={liste.facettes} valeurs={filtres} prefixe={prefixe} avecRayons={avecRayons} resultats={liste.total} />
+  // `avecCompte` : « Voir les 12 résultats » sur le bouton. Pas sans script : le
+  // nombre ne suit pas les cases cochées avant l'envoi.
+  const formulaire = (prefixe: string, avecCompte = true) => (
+    <FormulaireFiltres base={base} facettes={liste.facettes} valeurs={filtres} prefixe={prefixe} avecRayons={avecRayons} resultats={avecCompte ? liste.total : undefined} />
   );
 
   /* Rien à filtrer : la boutique (ou le rayon) n'a encore aucune pièce
@@ -128,7 +133,7 @@ export function Listing({
 
       <section className="listing-corps" aria-label={t.catalogue.compte(liste.total, corpus)}>
         <div className="listing-outils">
-          <FeuilleFiltres actifs={actifs} className={technique ? "cache-desktop" : undefined}>
+          <FeuilleFiltres actifs={actifs} className={technique ? "cache-desktop" : undefined} sansScript={SANS_SCRIPT}>
             {formulaire("feuille")}
           </FeuilleFiltres>
           <p className="compte" aria-live="polite">
@@ -136,6 +141,30 @@ export function Listing({
           </p>
           <SelecteurTri base={base} valeurs={filtres} />
         </div>
+
+        {/* Sans JavaScript, le tiroir n'existe pas (Tiroir.tsx ne rend rien
+            côté serveur) : le même formulaire est rendu ici, en popover HTML,
+            que le bouton « Filtrer » ouvre sans script. Un navigateur sans
+            popover le montre dans la page. Avec JavaScript, le navigateur n'y
+            lit que du texte et React ne l'hydrate pas. Hors de .listing-outils,
+            dont les règles visent tout formulaire. */}
+        <noscript>
+          <div
+            id={SANS_SCRIPT}
+            popover="auto"
+            role="dialog"
+            aria-labelledby={`${SANS_SCRIPT}-titre`}
+            className={`feuille-sans-script tiroir-filtres${technique ? " cache-desktop" : ""}`}
+          >
+            <div className="tiroir-tete">
+              <h2 id={`${SANS_SCRIPT}-titre`} className="tiroir-titre">{t.catalogue.filtres}</h2>
+              <button type="button" className="icone-btn" popoverTarget={SANS_SCRIPT} popoverTargetAction="hide" aria-label={t.catalogue.fermer}>
+                <Croix taille={18} />
+              </button>
+            </div>
+            <div className="tiroir-corps">{formulaire("sans-script", false)}</div>
+          </div>
+        </noscript>
 
         {rapide ? (
           <div className="filtres-rapides" role="group" aria-label={rapide.nom}>

@@ -156,9 +156,11 @@ export function FormulaireFiltres({
                 const libelle = tr.premiere ? t.catalogue.trancheMoins(unite(tr.a))
                   : tr.derniere ? t.catalogue.tranchePlus(unite(tr.de))
                   : t.catalogue.trancheEntre(unite(tr.de), unite(tr.a));
+                // Sans script, la tranche part en un seul champ, ses valeurs liées
+                // par « ~ » comme dans l'adresse : /filtrer les sépare (lib/filtres.ts).
                 return (
                   <label key={tr.de} className={`opt${eteint ? " eteint" : ""}`}>
-                    <input type="checkbox" checked={coche} disabled={eteint}
+                    <input type="checkbox" name={`a.${cle}`} value={valeursTr.join("~")} checked={coche} disabled={eteint}
                       onChange={(e) => {
                         const reste = choisies.filter((v) => !valeursTr.includes(v));
                         applique({ ...choix, options: { ...choix.options, [cle]: e.target.checked ? [...reste, ...valeursTr] : reste } }, e.target);

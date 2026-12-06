@@ -455,6 +455,8 @@ html[data-gabarit="editorial"]:not([data-allure="contemporaine"]) .ed-entete-lis
 }
 .pastilles-couleur .pc i { inline-size: 26px; block-size: 26px; border-radius: 50%; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--theme-encre) 16%, transparent); }
 .pastilles-couleur .pc-active { box-shadow: inset 0 0 0 2px var(--theme-encre); }
+/* Sans JavaScript, la classe ne suit pas la case : la case cochée suffit. */
+.pastilles-couleur .pc:has(input:checked) { box-shadow: inset 0 0 0 2px var(--theme-encre); }
 .pastilles-couleur .pc.eteint { opacity: .3; cursor: not-allowed; }
 .pastilles-couleur .pc:has(input:focus-visible) { outline: 2px solid var(--theme-encre); outline-offset: 2px; }
 .prix-bornes { display: flex; align-items: center; gap: .5rem; }
@@ -463,12 +465,24 @@ html[data-gabarit="editorial"]:not([data-allure="contemporaine"]) .ed-entete-lis
   border: 1px solid var(--theme-contour-champ); border-radius: var(--theme-radius-doux); background: var(--theme-surface);
 }
 .filtres-actions { display: grid; gap: .5rem; padding-block: 1.25rem; }
-.tiroir .filtres-actions {
+.tiroir .filtres-actions, .feuille-sans-script .filtres-actions {
   position: sticky; inset-block-end: 0; z-index: 1; margin-inline: calc(-1 * var(--theme-marge));
   padding: 1rem var(--theme-marge) calc(1rem + env(safe-area-inset-bottom)); background: var(--theme-fond);
   border-block-start: 1px solid var(--theme-filet);
 }
 .tiroir-filtres .tiroir-corps { padding-block-end: 0; }
+/* Les filtres sans JavaScript (Listing.tsx) : la même feuille, en popover HTML,
+   que « Filtrer » ouvre sans script. Sa mise en page tient sous :popover-open :
+   un navigateur sans popover la laisse dans la page, sans la croix inutile. */
+.feuille-sans-script:popover-open {
+  inset-block: 0; inset-inline: auto 0; margin: 0; padding: 0; border: 0; overflow: hidden;
+  display: flex; flex-direction: column; inline-size: min(28rem, 100%); block-size: 100%;
+  background: var(--theme-fond); color: var(--theme-encre); box-shadow: var(--theme-shadow-releve);
+  animation: tiroir-droite .32s var(--theme-courbe);
+}
+[dir="rtl"] .feuille-sans-script:popover-open { animation-name: tiroir-gauche; }
+.feuille-sans-script::backdrop { background: color-mix(in srgb, var(--theme-encre, #000) 42%, transparent); }
+@supports not selector(:popover-open) { .feuille-sans-script .tiroir-tete .icone-btn { display: none; } }
 
 /* --- Tiroirs : contenus ------------------------------------------------------ */
 .tiroir-titre { font-size: 1.25rem; line-height: 1.2; }

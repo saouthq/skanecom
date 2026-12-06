@@ -62,9 +62,16 @@ export default async function PageVisites({
 }) {
   const [{ slug }, recherche] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
-  if (!DIRECTION.includes(boutique.role)) redirect(`/gestion/${slug}?reserve=visites`);
-  const jours = PERIODES.find((p) => String(p) === recherche.jours) ?? 30;
   const sb = await clientSession();
+  if (!DIRECTION.includes(boutique.role)) {
+    // La mesure d'abord : coupée et jamais faite, l'écran n'existe pour aucun rôle, le même « introuvable »
+    // que la direction ; sinon, il est réservé à la direction, et l'avis le dit.
+    const { data: etat } = await sb.rpc("gestion_visites_etat", { p_boutique_id: boutique.boutique_id });
+    const e = etat as { actif: boolean; compte: boolean } | null;
+    if (e && !e.actif && !e.compte) notFound();
+    redirect(`/gestion/${slug}?reserve=visites`);
+  }
+  const jours = PERIODES.find((p) => String(p) === recherche.jours) ?? 30;
   const [{ data, error }, { data: dp, error: ep }, cadre, hoteConsole, { data: vitesse }] = await Promise.all([
     sb.rpc("gestion_visites", { p_boutique_id: boutique.boutique_id, p_jours: jours }),
     sb.rpc("gestion_visites_parcours", { p_boutique_id: boutique.boutique_id, p_jours: jours }),

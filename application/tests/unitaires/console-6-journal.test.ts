@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   ACTIONS,
   CANAL_JOURNAL,
@@ -38,6 +41,82 @@ describe("libelleAction", () => {
     for (const [code, nom] of Object.entries(ACTIONS)) {
       expect({ code, initiale: nom.charAt(0) === nom.charAt(0).toUpperCase() }).toEqual({ code, initiale: true });
     }
+  });
+});
+
+/* Chaque geste que la base trace (private.console_trace, toutes migrations)
+   a un nom : sans lui, le journal écrivait le code sans accents
+   (« Boutiques : prefixe commandes »). Les codes composés dans la base
+   (« 'export.' || p_quoi ») ont leurs suites ici, et toute nouvelle famille
+   doit y venir. */
+const SUITES: Record<string, string[]> = {
+  "export.": ["journal", "tableau", "boutiques", "commandes", "articles", "clients", "catalogue", "stock", "sav", "lettre", "versements"],
+  "compte.": ["mot_de_passe", "deconnexion_partout"],
+  "note.": ["epingler", "detacher", "rappel_fait", "supprimer"],
+  "code_promo.": ["couper", "reactiver"],
+  "lot.": ["couper", "rallumer"],
+  "panier.": ["relance", "ignore"],
+  "alerte_retour.": ["prevenue", "annulee"],
+  "facturation.abonnement_": ["suspendu", "repris"],
+};
+
+/** Le troisième argument de chaque appel à private.console_trace dans les migrations. */
+function actionsTracees(): { codes: Set<string>; familles: Set<string> } {
+  const dossier = fileURLToPath(new URL("../../../supabase/migrations/", import.meta.url));
+  const codes = new Set<string>();
+  const familles = new Set<string>();
+  for (const nom of readdirSync(dossier).filter((f) => f.endsWith(".sql"))) {
+    const sql = readFileSync(join(dossier, nom), "utf8");
+    for (const m of sql.matchAll(/console_trace\s*\(/g)) {
+      if (/function\s+[\w.]*$/.test(sql.slice(Math.max(0, m.index - 40), m.index))) continue;
+      const args: string[] = [];
+      let prof = 1, cour = "", chaine = false;
+      for (let i = m.index + m[0].length; i < sql.length; i++) {
+        const c = sql[i];
+        if (chaine) { cour += c; if (c === "'") chaine = false; continue; }
+        if (c === "'") { chaine = true; cour += c; continue; }
+        if (c === "(") prof++;
+        if (c === ")" && --prof === 0) break;
+        if (c === "," && prof === 1) { args.push(cour); cour = ""; continue; }
+        cour += c;
+      }
+      args.push(cour);
+      const action = args[2] ?? "";
+      for (const f of action.matchAll(/'([a-z_]+\.[a-z_]*)'\s*\|\|/g)) familles.add(f[1]);
+      for (const c of action.replace(/'[a-z_]+\.[a-z_]*'\s*\|\|/g, "").matchAll(/'([a-z_]+\.[a-z_]+)'/g)) codes.add(c[1]);
+    }
+  }
+  return { codes, familles };
+}
+
+describe("chaque geste tracé par la base a un nom", () => {
+  const { codes, familles } = actionsTracees();
+  test("les migrations tracent bien des gestes (le relevé n'est pas vide)", () => {
+    expect(codes.size).toBeGreaterThan(100);
+    expect(codes.has("boutique.prefixe_commandes")).toBe(true);
+    expect(codes.has("boutique.activite_simulee")).toBe(true);
+    expect(familles.has("export.")).toBe(true);
+  });
+  test("chaque code écrit en toutes lettres a son nom dans ACTIONS", () => {
+    expect([...codes].filter((c) => !ACTIONS[c]).sort()).toEqual([]);
+  });
+  test("chaque code composé dans la base a ses suites connues, et chacune a son nom", () => {
+    expect([...familles].filter((f) => !SUITES[f]).sort()).toEqual([]);
+    const sansNom = Object.entries(SUITES).flatMap(([f, suites]) => suites.map((s) => f + s)).filter((c) => !ACTIONS[c]);
+    expect(sansNom).toEqual([]);
+  });
+  test("les gestes récents de la console se lisent en mots, pas par leur code", () => {
+    expect(libelleAction("boutique.prefixe_commandes")).toBe("Préfixe des numéros de commande changé");
+    expect(libelleAction("boutique.activite_simulee")).toBe("Activité simulée");
+    expect(libelleAction("transporteur.brancher")).toBe("Transporteur branché");
+    expect(libelleAction("export.stock")).toBe("Journal du stock exporté");
+  });
+  test("un geste groupé sur le catalogue dit son geste comme le bouton, pas son code", () => {
+    expect(detailJournal("catalogue.geste_groupe", "pas_avant")).toBe("Plus mis en avant");
+    expect(detailJournal("catalogue.geste_groupe", "publier")).toBe("En vitrine");
+    expect(detailJournal("catalogue.geste_groupe_annule", "rayon")).toBe("Rangés dans un rayon");
+    expect(detailJournal("catalogue.geste_groupe", "inconnu")).toBe("inconnu");
+    expect(detailJournal("boutique.prefixe_commandes", "KBL3")).toBe("KBL3");
   });
 });
 

@@ -106,7 +106,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       : "";
     const attente = r.en_attente ? ` ${r.en_attente} commande${r.en_attente > 1 ? "s attendent" : " attend"} encore.` : "";
     const reliquat = r.reliquat
-      ? ` Il manquait ${r.reliquat.pieces} pièce${r.reliquat.pieces > 1 ? "s" : ""} : « ${r.reliquat.nom} » ${r.reliquat.pieces > 1 ? "les" : "la"} attend, prévu le ${jourArrivage(r.reliquat.date_prevue)}.`
+      ? ` Il manquait ${r.reliquat.pieces} pièce${r.reliquat.pieces > 1 ? "s" : ""} : « ${r.reliquat.nom} » ${r.reliquat.pieces > 1 ? "les " : "l'"}attend, prévu le ${jourArrivage(r.reliquat.date_prevue)}.`
       : "";
     return retour(`« ${r.nom} » reçu : ${r.pieces} pièce${r.pieces > 1 ? "s" : ""} au stock.${reliquat}${servies}${attente}`, true, base, r.reliquat ? `arrivage-${r.reliquat.id}` : "");
   }

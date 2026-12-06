@@ -452,7 +452,8 @@ export function Tunnel({
   const gouvernoratDevine = useRef<string | null>(null);
 
   async function changerCompte() {
-    await supabaseNavigateur().auth.signOut();
+    // Cet appareil seulement : par défaut, auth-js fermerait aussi les autres sessions du client.
+    await supabaseNavigateur().auth.signOut({ scope: "local" });
     window.setTimeout(() => amene(refs.current.telephone), 0);
   }
 

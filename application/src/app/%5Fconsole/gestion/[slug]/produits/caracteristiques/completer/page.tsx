@@ -35,7 +35,9 @@ export default async function Completer({
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   const retour = `/gestion/${slug}/produits/caracteristiques`;
-  if (!PEUT_MODIFIER.includes(boutique.role) || !messages.a) redirect(retour);
+  // Les rôles qui ne modifient pas le catalogue (un lien reçu du gérant) : l'avis « réservé », pas un renvoi muet.
+  if (!PEUT_MODIFIER.includes(boutique.role)) redirect(`${retour}?reserve=completer`);
+  if (!messages.a) redirect(retour);
   const sb = await clientSession();
   const [{ data, error }, { data: couv }] = await Promise.all([
     sb.rpc("gestion_a_completer", { p_boutique_id: boutique.boutique_id, p_attribut_id: messages.a, p_limite: 100 }),

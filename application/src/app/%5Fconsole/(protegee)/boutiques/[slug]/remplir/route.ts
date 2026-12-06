@@ -1,5 +1,6 @@
 import { clientService } from "@/lib/console/service";
 import { ecriture, messageBase, vers, versAvecErreur } from "@/lib/console/http";
+import { deNom } from "@/lib/console/libelles";
 
 /* Remplir une démonstration vide avec le catalogue d'une autre (public.console_remplir_demonstration :
    la base revérifie l'administrateur, les deux démonstrations, la cible vide, et trace le geste). */
@@ -14,7 +15,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     });
     if (error) return versAvecErreur(`${retour}#t-catalogue`, error.hint === "demonstration" ? (error.message ?? "") : messageBase(error));
     const r = (data ?? {}) as { produits?: number; variantes?: number; source?: string };
-    const ok = `Catalogue de ${r.source ?? "la démonstration"} posé : ${r.produits ?? 0} articles, ${r.variantes ?? 0} déclinaisons, leurs photos et l'accueil. Simulez maintenant son activité, plus bas.`;
+    const ok = `Catalogue ${r.source ? deNom(r.source) : "de la démonstration"} posé : ${r.produits ?? 0} articles, ${r.variantes ?? 0} déclinaisons, leurs photos et l'accueil. Simulez maintenant son activité, plus bas.`;
     return vers(`${retour}?${new URLSearchParams({ ok })}#t-catalogue`);
   });
 }

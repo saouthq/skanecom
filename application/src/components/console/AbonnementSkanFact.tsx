@@ -2,6 +2,7 @@ import {
   PERIODES, jourLisible, lienEcran, montant, objetLisible, prixHT,
   type ConfigSkanFact, type ContratSkanFact, type Lecture,
 } from "@/lib/console/skanfact";
+import { deNom } from "@/lib/console/libelles";
 import { Icone } from "./Icone";
 
 /* L'ABONNEMENT D'UNE BOUTIQUE (onglet Facturation, brique 130 de SkanFact) —
@@ -84,7 +85,7 @@ export function AbonnementSkanFact({ base, config, nom, suivi, contrats, valeurs
           <p>
             {suivi
               ? "Le contrat de Facturation récurrente de ce client, dans SkanFact."
-              : `L'abonnement de ${nom} : un contrat de Facturation récurrente au nom de son client, dans SkanFact.`}
+              : `L'abonnement ${deNom(nom)} : un contrat de Facturation récurrente au nom de son client, dans SkanFact.`}
           </p>
         </div>
       </div>

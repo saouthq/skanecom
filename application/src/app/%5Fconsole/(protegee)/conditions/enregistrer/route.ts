@@ -12,7 +12,7 @@ export async function POST(req: Request) {
       p_texte: String(formulaire.get("texte") ?? "").replace(/^\s*\n|\s+$/g, ""),
       p_changements: String(formulaire.get("changements") ?? ""),
     });
-    const retour = (m: Record<string, string>) => vers(`/conditions?${new URLSearchParams(m)}#t-cdt-brouillon`);
+    const retour = (m: Record<string, string>) => vers(`/conditions?${new URLSearchParams(m)}#cdt-brouillon`);
     if (error) {
       const message = error.code === "23514" && /texte|titre/.test(error.message ?? "")
         ? "Le titre (3 à 120 caractères) et le texte (200 caractères au moins) sont attendus." : messageBase(error);

@@ -1,6 +1,7 @@
 import entree from "vinext/server/fetch-handler";
 import { oublierJetonInterne, tirerJetonInterne } from "@/lib/console/interne";
 import { pagePanne } from "@/lib/maintenance";
+import { politiquePublique } from "@/lib/cache-public";
 
 export * from "vinext/server/fetch-handler";
 
@@ -39,7 +40,8 @@ const worker = {
         console.error(`page en panne (${r.status}) : ${new URL(requete.url).pathname} ${(await r.text().catch(() => "")).slice(0, 200)}`);
         return pagePanne();
       }
-      return r;
+      // Les routes publiques de la vitrine retrouvent leur politique de cache (lib/cache-public.ts).
+      return politiquePublique(requete, r);
     } catch (e) {
       if (!pageDemandee(requete)) throw e;
       console.error(`page en panne : ${new URL(requete.url).pathname}`, e);

@@ -1,5 +1,6 @@
 import { chargeCadre } from "@/lib/boutique";
 import { urlFichier } from "@/lib/photos";
+import { avecCachePublic } from "@/lib/cache-public";
 
 /* La vitrine sur l'écran d'accueil du téléphone (réglage vitrine.installable,
    éteint par défaut) : son nom, son icône (celle de l'onglet), ses couleurs.
@@ -30,6 +31,6 @@ export async function GET(_: Request, { params }: { params: Promise<{ boutique: 
       : { src: icone, sizes: "256x256", purpose: "any" }],
   };
   return new Response(JSON.stringify(manifeste), {
-    headers: { "content-type": "application/manifest+json; charset=utf-8", "cache-control": "public, max-age=300" },
+    headers: avecCachePublic("public, max-age=300", { "content-type": "application/manifest+json; charset=utf-8" }),
   });
 }

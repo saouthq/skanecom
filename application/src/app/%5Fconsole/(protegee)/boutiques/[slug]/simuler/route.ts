@@ -14,7 +14,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       p_boutique_id: String(formulaire.get("boutique_id") ?? ""),
       p_jours: 75,
     });
-    if (error) return versAvecErreur(`${retour}#t-demonstration`, messageBase(error));
+    // Les refus écrits pour l'administrateur (démonstration seule, boutique neuve, catalogue en vente) : tels quels.
+    if (error) return versAvecErreur(`${retour}#t-demonstration`, error.hint === "demonstration" ? (error.message ?? "") : messageBase(error));
     const r = (data ?? {}) as { commandes?: number; clients?: number };
     const ok = `Deux mois et demi d'activité : ${r.commandes ?? 0} commandes de ${r.clients ?? 0} clients, des visites et des paniers. Le backoffice de la boutique les montre dès maintenant.`;
     return vers(`${retour}?${new URLSearchParams({ ok })}#t-demonstration`);

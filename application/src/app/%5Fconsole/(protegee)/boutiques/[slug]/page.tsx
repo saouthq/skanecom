@@ -406,10 +406,10 @@ export default async function FicheBoutique({ params, searchParams }: {
                 <input type="hidden" name="boutique_id" value={b.id} />
                 <label htmlFor="bt-prefixe">Numéros</label>
                 <input id="bt-prefixe" className="entree bt-prefixe" name="prefixe" defaultValue={prefixe} placeholder={prefixeDefaut}
-                  maxLength={6} pattern="[A-Za-z0-9]{2,6}" autoCapitalize="characters" spellCheck={false} aria-describedby="bt-prefixe-aide" />
+                  maxLength={6} pattern="[A-Za-z0-9]{2,6}" title="De 2 à 6 lettres ou chiffres, sans espace ni accent." autoCapitalize="characters" spellCheck={false} aria-describedby="bt-prefixe-aide" />
                 <button type="submit" className="btn btn-second btn-petit">Changer le préfixe</button>
                 <span className="aide" id="bt-prefixe-aide">
-                  Les commandes sont numérotées {prefixe || prefixeDefaut}-{new Date().getFullYear()}-00001. De 2 à 6 lettres ou chiffres ; vide, les trois
+                  Les commandes sont numérotées {prefixe || prefixeDefaut}-{new Date().getFullYear()}-00001. De 2 à 6 lettres ou chiffres, sans espace ni accent ; vide, les trois
                   premières lettres de l&apos;adresse ({prefixeDefaut}). Les commandes déjà passées gardent leur numéro.
                 </span>
               </form>

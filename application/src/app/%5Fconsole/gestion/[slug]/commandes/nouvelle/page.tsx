@@ -5,7 +5,7 @@ import { EnTetePage } from "@/components/console/Coquille";
 import { FormSaisie } from "@/components/console/FormSaisie";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
-import { PEUT_SAISIR, type Saisie } from "@/lib/gestion/saisie";
+import { PEUT_SAISIR, saisieFermee, type Saisie } from "@/lib/gestion/saisie";
 
 export const metadata: Metadata = { title: "Saisir une commande" };
 
@@ -30,6 +30,8 @@ export default async function NouvelleCommande({
   const { boutique } = await exigeMembre(slug);
   const commandes = `/gestion/${slug}`;
   if (!PEUT_SAISIR.includes(boutique.role)) redirect(`${commandes}?reserve=saisie`);
+  // En préparation, la saisie marche ; suspendue ou fermée, l'écran le dit au lieu d'offrir « Enregistrer ».
+  const fermee = saisieFermee(boutique.statut);
 
   const sb = await clientSession();
   const [{ data, error }, { data: gouvernorats }] = await Promise.all([
@@ -47,7 +49,13 @@ export default async function NouvelleCommande({
         description="Reçue par téléphone, sur WhatsApp, sur les réseaux ou au magasin : le prix de la vitrine, le stock réservé, puis la confirmation et la livraison comme les autres."
       />
       {messages.erreur ? <p className="message message-erreur sc-erreur" role="alert">{messages.erreur}</p> : null}
-      {saisie.produits.length === 0 ? (
+      {fermee ? (
+        <div className="vide bo-vide">
+          <span className="vide-icone"><Icone nom="alerte" taille={20} /></span>
+          <strong>Pas de nouvelle commande</strong>
+          <p>{fermee}</p>
+        </div>
+      ) : saisie.produits.length === 0 ? (
         <div className="vide bo-vide">
           <span className="vide-icone"><Icone nom="colis" taille={20} /></span>
           <strong>Rien à vendre pour le moment</strong>

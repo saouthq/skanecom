@@ -21,6 +21,11 @@
     "parcours:vie": "node essais/parcours-vie.mjs",
     "parcours:seo": "node essais/parcours-seo.mjs",
     "parcours:roles": "node essais/parcours-roles.mjs",
+    "parcours:complements-vitrine": "node essais/parcours-complements-vitrine.mjs",
+    "parcours:complements-achats": "node essais/parcours-complements-achats.mjs",
+    "parcours:complements-boutique": "node essais/parcours-complements-boutique.mjs",
+    "parcours:complements-console-boutique": "node essais/parcours-complements-console-boutique.mjs",
+    "parcours:complements-console-plateforme": "node essais/parcours-complements-console-plateforme.mjs",
     "essai:skanfact-reel": "node essais/skanfact-reel.mjs"
   },
   "dependencies": {

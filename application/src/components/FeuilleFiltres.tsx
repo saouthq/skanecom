@@ -17,11 +17,26 @@ import { t } from "@/lib/i18n";
    Cocher une case change d'adresse, donc de page : la feuille se rouvre
    d'elle-même sur la nouvelle liste, sans animation, le focus sur la case
    (lib/reprise.ts). « Voir les résultats » la referme.
+
+   Sans JavaScript, le bouton ouvre le formulaire que Listing.tsx rend dans
+   un <noscript>, en popover HTML (`sansScript`, son identifiant). Avec
+   JavaScript, cet élément n'existe pas : l'attribut ne fait rien.
    ========================================================================== */
 
 const NOM = "filtres";
 
-export function FeuilleFiltres({ actifs, className = "", children }: { actifs: number; className?: string; children: React.ReactNode }) {
+export function FeuilleFiltres({
+  actifs,
+  className = "",
+  sansScript,
+  children,
+}: {
+  actifs: number;
+  className?: string;
+  /** L'identifiant du formulaire sans JavaScript (popover). */
+  sansScript?: string;
+  children: React.ReactNode;
+}) {
   const [instantane, setInstantane] = useState(() => feuilleARouvrir(NOM));
   const [ouvert, setOuvert] = useState(instantane);
   const bouton = useRef<HTMLButtonElement>(null);
@@ -40,6 +55,7 @@ export function FeuilleFiltres({ actifs, className = "", children }: { actifs: n
         className={`btn-filtrer ${className}`}
         aria-haspopup="dialog"
         aria-expanded={ouvert}
+        popoverTarget={sansScript}
         onClick={() => setOuvert(true)}
       >
         <Filtre />

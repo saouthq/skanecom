@@ -11,6 +11,8 @@
    que WhatsApp fabrique en visitant le lien ne le grille donc pas.
    ========================================================================== */
 
+import { deNom } from "./libelles";
+
 export type TypeLien = "invite" | "recovery";
 
 export type MembreEquipe = {
@@ -61,8 +63,8 @@ export function cheminEquipe(slug: string): string {
 /** Le message à envoyer par WhatsApp, lien compris. */
 export function messageLien(l: LienRemis): string {
   const debut = l.type === "invite"
-    ? `Bonjour, voici votre accès au backoffice de ${l.boutique}.`
-    : `Bonjour, voici le lien pour choisir un nouveau mot de passe du backoffice de ${l.boutique}.`;
+    ? `Bonjour, voici votre accès au backoffice ${deNom(l.boutique)}.`
+    : `Bonjour, voici le lien pour choisir un nouveau mot de passe du backoffice ${deNom(l.boutique)}.`;
   return `${debut} Ouvrez-le pour choisir votre mot de passe (il sert une seule fois, pendant ${VALIDITE_LIEN}) :\n${l.lien}\nVotre identifiant : ${l.email}`;
 }
 

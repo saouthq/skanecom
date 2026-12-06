@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
@@ -45,7 +45,8 @@ const nombre = (n: number) => n.toLocaleString("fr-FR");
 export default async function PageAbonnement({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const { boutique } = await exigeMembre(slug);
-  if (!DIRECTION.includes(boutique.role)) notFound();
+  // Les autres rôles : vers les Réglages (sa place au menu), avec l'avis « réservé ».
+  if (!DIRECTION.includes(boutique.role)) redirect(`/gestion/${slug}/reglages?reserve=abonnement`);
   const { data, error } = await (await clientSession()).rpc("gestion_abonnement", { p_boutique_id: boutique.boutique_id });
   if (error) throw new Error(`Abonnement illisible : ${error.message}`);
   const a = data as Abonnement;

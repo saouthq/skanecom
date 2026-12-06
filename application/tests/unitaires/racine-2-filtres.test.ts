@@ -213,6 +213,11 @@ describe("depuisFormulaire : les paramètres envoyés à /filtrer", () => {
   test("un paramètre inconnu est ignoré", () => {
     expect(depuisFormulaire(new URLSearchParams("couleur=Noir&page=3")).options).toEqual({});
   });
+  test("une tranche cochée sans script (valeurs liées par « ~ ») est dépliée", () => {
+    const p = new URLSearchParams("a.puissance=1300~1500~1700&a.puissance=2000");
+    expect(depuisFormulaire(p).options).toEqual({ puissance: ["1300", "1500", "1700", "2000"] });
+    expect(cheminFiltres("/catalogue", depuisFormulaire(p))).toBe("/catalogue/puissance=1300~1500~1700~2000");
+  });
 });
 
 describe("versCriteres : les critères de public.liste_produits", () => {

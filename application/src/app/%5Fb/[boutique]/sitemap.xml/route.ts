@@ -3,6 +3,7 @@ import { planDuSite, planMarques } from "@/lib/catalogue";
 import { FILTRES_VIDES, cheminFiltres } from "@/lib/filtres";
 import { urlFichier } from "@/lib/photos";
 import { SEUIL_PAGE_FILTREE, echappeXml } from "@/lib/seo";
+import { avecCachePublic } from "@/lib/cache-public";
 
 /* Plan du site de CHAQUE boutique : accueil, catalogue, rayons, pages de la
    boutique, fiches — chaque fiche avec la date de sa dernière modification et
@@ -33,5 +34,5 @@ export async function GET(_: Request, { params }: { params: Promise<{ boutique: 
       (p.image ? `<image:image><image:loc>${echappeXml(urlFichier(p.image))}</image:loc></image:image>` : "") +
       `</url>`).join("\n") +
     `\n</urlset>\n`;
-  return new Response(xml, { headers: { "content-type": "application/xml; charset=utf-8" } });
+  return new Response(xml, { headers: avecCachePublic("public, max-age=3600", { "content-type": "application/xml; charset=utf-8" }) });
 }

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Icone, type NomIcone } from "./Icone";
-import { dateJournal } from "@/lib/console/libelles";
+import { dateJournal, deNom } from "@/lib/console/libelles";
 import { detailJournal, libelleAction } from "@/lib/console/journal";
 import { VERSION } from "@/lib/version";
 
@@ -170,7 +170,7 @@ export function CarteChronologie({ d, boutiques, pour, maintenant }: { d: Donnee
         </div>
         <button type="submit" className="btn btn-second">Afficher</button>
       </form>
-      {pour ? <p className="aide ch-pour">Autour de <b>{pour.nom}</b> : ses changements, ses pannes, ses erreurs, et ce qui touche toute la plateforme. <Link href="/etat?periode=7#t-chronologie">Toute la plateforme</Link></p> : null}
+      {pour ? <p className="aide ch-pour">Autour {deNom(pour.nom).slice(0, -pour.nom.length)}<b>{pour.nom}</b> : ses changements, ses pannes, ses erreurs, et ce qui touche toute la plateforme. <Link href="/etat?periode=7#t-chronologie">Toute la plateforme</Link></p> : null}
       {d.fil.length ? (
         <div className="ch-fil">
           {[...jours.entries()].map(([jour, liste]) => (
@@ -181,7 +181,7 @@ export function CarteChronologie({ d, boutiques, pour, maintenant }: { d: Donnee
           ))}
           {d.total > d.fil.length ? <p className="aide">Les {d.fil.length} plus récents sur {d.total.toLocaleString("fr-FR")} : resserrer la période ou choisir une boutique.</p> : null}
         </div>
-      ) : <p className="discret ch-vide">Rien n&apos;a bougé sur {periode}{pour ? ` autour de ${pour.nom}` : ""}.</p>}
+      ) : <p className="discret ch-vide">Rien n&apos;a bougé sur {periode}{pour ? ` autour ${deNom(pour.nom)}` : ""}.</p>}
     </section>
   );
 }

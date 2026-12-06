@@ -12,16 +12,24 @@ import { useSearchParams } from "next/navigation";
    backoffice que ce qui est prévu ici.
    ========================================================================== */
 
+/** La direction (DIRECTION de lib/gestion/tableau) : la lecture seule regarde ces écrans. */
+const LA_DIRECTION = "au propriétaire, à l'administrateur et à la lecture seule";
+
 export const ECRANS_RESERVES: Record<string, { nom: string; qui: string }> = {
   equipe: { nom: "Équipe", qui: "au propriétaire et à l'administrateur" },
-  clients: { nom: "Clients", qui: "au propriétaire, à l'administrateur et à la confirmation" },
-  devis: { nom: "Devis", qui: "au propriétaire, à l'administrateur et à la confirmation" },
-  encaissements: { nom: "Encaissements", qui: "au propriétaire et à l'administrateur" },
-  tableau: { nom: "Tableau de bord", qui: "au propriétaire et à l'administrateur" },
-  visites: { nom: "Visites", qui: "au propriétaire et à l'administrateur" },
-  lettre: { nom: "Lettre", qui: "au propriétaire et à l'administrateur" },
+  // Fermés à la préparation seule, quand la boutique l'a réglé ainsi (equipe.preparation_restreinte).
+  clients: { nom: "Clients", qui: "au propriétaire, à l'administrateur, à la confirmation et à la lecture seule" },
+  devis: { nom: "Devis", qui: "au propriétaire, à l'administrateur, à la confirmation et à la lecture seule" },
+  encaissements: { nom: "Encaissements", qui: LA_DIRECTION },
+  tableau: { nom: "Tableau de bord", qui: LA_DIRECTION },
+  visites: { nom: "Visites", qui: LA_DIRECTION },
+  lettre: { nom: "Lettre", qui: LA_DIRECTION },
+  skanfact: { nom: "Facturation SkanFact", qui: LA_DIRECTION },
+  abonnement: { nom: "Abonnement", qui: LA_DIRECTION },
+  apparence: { nom: "Éditeur de la vitrine", qui: LA_DIRECTION },
   produit: { nom: "Nouveau produit", qui: "au propriétaire et à l'administrateur" },
   prix: { nom: "Prix en série", qui: "au propriétaire et à l'administrateur" },
+  completer: { nom: "Compléter une caractéristique", qui: "au propriétaire et à l'administrateur" },
   saisie: { nom: "Saisir une commande", qui: "au propriétaire, à l'administrateur et à la confirmation" },
   client: { nom: "Nouveau client", qui: "au propriétaire, à l'administrateur et à la confirmation" },
   reception: { nom: "Réception d'un arrivage", qui: "au propriétaire, à l'administrateur et à la préparation" },

@@ -3,6 +3,7 @@ import { fluxProduits } from "@/lib/catalogue";
 import { urlFichier } from "@/lib/photos";
 import { prixDecimal } from "@/lib/prix";
 import { echappeXml, fluxOuvert, fraisPour, gtinDe, marqueDe, texteBrut } from "@/lib/seo";
+import { avecCachePublic } from "@/lib/cache-public";
 
 /* ============================================================================
    LE FLUX PRODUITS — pour Google Merchant Center (réglage seo.flux_google,
@@ -94,5 +95,5 @@ export async function GET(_: Request, { params }: { params: Promise<{ boutique: 
     `<title>${echappeXml(cadre.boutique.nom)}</title>\n<link>${racine}/</link>\n` +
     `<description>${echappeXml(`${cadre.boutique.nom} — produits`)}</description>\n` +
     lignes.join("\n") + `\n</channel>\n</rss>\n`;
-  return new Response(xml, { headers: { "content-type": "application/xml; charset=utf-8" } });
+  return new Response(xml, { headers: avecCachePublic("public, max-age=3600", { "content-type": "application/xml; charset=utf-8" }) });
 }

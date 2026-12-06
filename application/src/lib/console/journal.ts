@@ -13,6 +13,8 @@ export const ACTIONS: Record<string, string> = {
   "boutique.creer": "Boutique créée",
   "boutique.metier": "Préréglage du métier posé",
   "demonstration.remplir": "Démonstration remplie depuis une autre",
+  "boutique.activite_simulee": "Activité simulée",
+  "boutique.prefixe_commandes": "Préfixe des numéros de commande changé",
   "boutique.statut": "Statut changé",
   "boutique.demonstration": "Cliente ou démonstration",
   "domaine.ajouter": "Domaine ajouté",
@@ -98,6 +100,8 @@ export const ACTIONS: Record<string, string> = {
   "plateforme.courriels": "E-mails de l'équipe : adresse de réponse",
   "konnect.brancher": "Compte Konnect branché (paiement en ligne)",
   "konnect.retirer": "Compte Konnect retiré",
+  "transporteur.brancher": "Transporteur branché",
+  "transporteur.retirer": "Transporteur retiré",
   // Les gestes des back-offices (tracés par la boutique elle-même)
   "accueil.modifier": "Accueil de la vitrine modifié",
   "produit.supprimer": "Produit supprimé",
@@ -127,6 +131,15 @@ export const ACTIONS: Record<string, string> = {
   "objectif.fixer": "Objectif du mois fixé",
   "lettre.retirer": "Inscrit à la lettre retiré",
   "export.commandes": "Commandes exportées", "export.lettre": "Inscrits à la lettre exportés",
+  "export.articles": "Articles des commandes exportés", "export.clients": "Clients exportés",
+  "export.catalogue": "Catalogue exporté", "export.stock": "Journal du stock exporté",
+  "export.sav": "Demandes de SAV exportées", "export.versements": "Versements des livreurs exportés",
+  "catalogue.geste_groupe": "Geste groupé sur le catalogue", "catalogue.geste_groupe_annule": "Geste groupé sur le catalogue annulé",
+  "prix.annuler_serie": "Prix en série annulés",
+  "produit.premiere_declinaison": "Deuxième déclinaison ajoutée", "produit.declinaisons_ajoutees": "Déclinaisons ajoutées",
+  "produit.axe_renomme": "Noms des déclinaisons changés", "variante.corrigee": "Déclinaison corrigée",
+  "commande.geste_defait": "Dernier geste sur une commande défait", "commande.retour_annule": "Retour d'un client annulé",
+  "commande.retractation_traitee": "Rétractation traitée", "commande.retractation_rouverte": "Rétractation rouverte",
   "reglages.zone": "Zone de livraison", "reglages.zone_supprimee": "Zone de livraison supprimée", "reglages.gouvernorats": "Gouvernorats livrés",
   "reglages.tranche_poids": "Tranche de poids", "reglages.tranche_poids_supprimee": "Tranche de poids supprimée",
   "vigilance.reportee": "Signal mis à plus tard",
@@ -177,6 +190,9 @@ export const GENRES_JOURNAL: { cle: string; titre: string }[] = [
   { cle: "objectif", titre: "Objectif du mois" },
   { cle: "lettre", titre: "Lettre d'information" },
   { cle: "konnect", titre: "Paiement en ligne (Konnect)" },
+  { cle: "transporteur", titre: "Transporteurs connectés" },
+  { cle: "prix", titre: "Prix en série" },
+  { cle: "variante", titre: "Déclinaisons corrigées" },
   { cle: "panier", titre: "Paniers abandonnés" },
   { cle: "alerte_retour", titre: "Retours en stock" },
   { cle: "commande", titre: "Commandes" },
@@ -197,6 +213,12 @@ function tranchePoids(c: string): string {
   const g = Number(c);
   return `Jusqu'à ${g >= 1000 ? `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(g / 1000)} kg` : `${g} g`}`;
 }
+
+/** Un geste groupé sur le catalogue (sa cible est le geste), dit comme ses boutons. */
+const GESTES_CATALOGUE: Record<string, string> = {
+  publier: "En vitrine", brouillon: "En brouillon", avant: "Mis en avant", pas_avant: "Plus mis en avant",
+  rayon: "Rangés dans un rayon", marque: "Marque posée",
+};
 
 /** Le canal d'un geste sur les envois (crédit, forfait du fournisseur), au journal. */
 export const CANAL_JOURNAL: Record<string, string> = { email: "E-mails", sms: "SMS" };
@@ -223,6 +245,7 @@ export function detailJournal(action: string, cible: string | null, noms: { form
   if (action.startsWith("reglages.tranche_poids")) return tranchePoids(cible);
   if (estGesteEnvois(action)) return CANAL_JOURNAL[cible] ?? cible;
   if (action === "boutique.file_relancee") return cible === "courriels" ? "E-mails de commande" : cible === "skanfact" ? "Envois à SkanFact" : cible;
+  if (action.startsWith("catalogue.geste_groupe")) return GESTES_CATALOGUE[cible] ?? cible;
   return cibleLisible(cible);
 }
 

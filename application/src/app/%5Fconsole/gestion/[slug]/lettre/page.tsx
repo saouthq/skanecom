@@ -50,10 +50,17 @@ export default async function PageLettre({
 }) {
   const [{ slug }, recherche] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
-  if (!DIRECTION.includes(boutique.role)) redirect(`/gestion/${slug}?reserve=lettre`);
+  const sb = await clientSession();
+  if (!DIRECTION.includes(boutique.role)) {
+    // La fonction d'abord : coupée (sans inscrit), l'écran n'existe pour aucun rôle, le même « introuvable »
+    // que la direction ; allumée, il est réservé à la direction, et l'avis le dit.
+    const { data: etat } = await sb.rpc("gestion_lettre_etat", { p_boutique_id: boutique.boutique_id });
+    const e = etat as { actif: boolean; inscrits: number } | null;
+    if (e && !e.actif && !e.inscrits) notFound();
+    redirect(`/gestion/${slug}?reserve=lettre`);
+  }
   const q = (recherche.q ?? "").trim().slice(0, 80);
   const page = Math.max(1, Number.parseInt(recherche.page ?? "1", 10) || 1);
-  const sb = await clientSession();
   const [{ data, error }, { data: dc }] = await Promise.all([
     sb.rpc("gestion_lettre", { p_boutique_id: boutique.boutique_id, p_recherche: q || null, p_decalage: (page - 1) * PAR_PAGE }),
     sb.rpc("gestion_lettre_campagnes", { p_boutique_id: boutique.boutique_id }),

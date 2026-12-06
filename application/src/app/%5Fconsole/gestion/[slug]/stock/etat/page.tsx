@@ -67,7 +67,10 @@ export default async function ToutLeStock({
         avant={<Link href={`/gestion/${slug}/stock`}><Icone nom="retour" taille={14} /> Stock</Link>}
         titre="Tout le stock"
         description="Ce que vous avez, article par article : à vendre, promis à des commandes pas encore parties, attendu d'un arrivage."
-        actions={<Link className="btn btn-second" href={`/gestion/${slug}/stock/inventaire`}><Icone nom="coche" taille={16} /> Faire un inventaire</Link>}
+        // Seuls ceux qui comptent le stock (comme l'onglet « Inventaire ») : pas un bouton qui mène à un refus.
+        actions={PEUT_STOCKER.includes(boutique.role)
+          ? <Link className="btn btn-second" href={`/gestion/${slug}/stock/inventaire`}><Icone nom="coche" taille={16} /> Faire un inventaire</Link>
+          : undefined}
       />
       <div className="pile">
         <NavStock slug={slug} actif="etat" lieux={await lieuxActifs(sb, boutique.boutique_id)} saisie={PEUT_STOCKER.includes(boutique.role)} />

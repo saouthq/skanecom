@@ -11,7 +11,7 @@ export async function POST(req: Request) {
     });
     if (error) {
       const lisible = ["a_completer", "changements", "version"].includes(error.hint ?? "");
-      return vers(`/conditions?${new URLSearchParams({ erreur: lisible ? `${error.message}.` : messageBase(error) })}#t-cdt-brouillon`);
+      return vers(`/conditions?${new URLSearchParams({ erreur: lisible ? `${error.message}.` : messageBase(error) })}#cdt-brouillon`);
     }
     return vers(`/conditions?${new URLSearchParams({ ok: `Version ${data} publiée : chaque propriétaire la trouve dans son backoffice, à accepter.` })}`);
   });

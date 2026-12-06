@@ -160,6 +160,17 @@ jobs:
           # adresses canoniques, données structurées, indexation des démonstrations fermée,
           # un seul domaine, produit retiré redirigé) et refuse une régression.
           - { nom: "référencement", script: "parcours:seo", dossier: seo }
+          # Qui ouvre quoi : chaque écran du backoffice ouvert par chacun des cinq rôles
+          # (jamais d'écran d'erreur, un refus toujours expliqué, le menu fidèle aux droits).
+          - { nom: "rôles × écrans", script: "parcours:roles", dossier: roles }
+          # Les écrans et routes qu'aucun autre parcours ne touchait (mesure de couverture du
+          # 05/12) : vitrine (panier, filtres sans script, partage, Konnect, boutique fermée),
+          # achats et stock, outils de la boutique, console d'une boutique, console de la plateforme.
+          - { nom: "compléments · vitrine", script: "parcours:complements-vitrine", dossier: complements-vitrine }
+          - { nom: "compléments · achats et stock", script: "parcours:complements-achats", dossier: complements-achats }
+          - { nom: "compléments · outils de la boutique", script: "parcours:complements-boutique", dossier: complements-boutique }
+          - { nom: "compléments · console d'une boutique", script: "parcours:complements-console-boutique", dossier: complements-console-boutique }
+          - { nom: "compléments · console de la plateforme", script: "parcours:complements-console-plateforme", dossier: complements-console-plateforme }
     steps:
       - uses: actions/checkout@v5
         with:

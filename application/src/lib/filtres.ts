@@ -125,11 +125,13 @@ export function estCanonique(base: string, segments: string[] | undefined, f: Fi
   return recu.length === attendu.length && recu.every((s, i) => s === attendu[i]);
 }
 
-/** Les filtres envoyés par un formulaire (GET vers /filtrer). */
+/** Les filtres envoyés par un formulaire (GET vers /filtrer). « ~ » sépare
+ *  des valeurs, comme dans le chemin : une tranche cochée (« 1 300 à 1 700 W »)
+ *  les envoie toutes dans un seul champ. */
 export function depuisFormulaire(params: URLSearchParams): Filtres {
   const f: Filtres = { ...FILTRES_VIDES, options: {} };
   for (const [nom, valeur] of params) {
-    if (nom.startsWith("a.")) f.options[nom.slice(2)] = [...(f.options[nom.slice(2)] ?? []), valeur];
+    if (nom.startsWith("a.")) f.options[nom.slice(2)] = [...(f.options[nom.slice(2)] ?? []), ...valeur.split("~")];
   }
   f.enStock = params.get("stock") === "1";
   f.minDinars = nombre(params.get("min"));
