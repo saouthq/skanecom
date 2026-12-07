@@ -229,6 +229,20 @@ Une adresse que le proxy sert derrière l'adresse publique (une boutique fermée
 
 Un test qui documente un comportement voulu le dit dans son titre et son commentaire ; un défaut se corrige, il ne reste jamais en `test.todo`.
 
+### Les captures comparées (avant un changement de styles)
+
+Une règle de CSS perdue — un ordre de chargement changé, une feuille découpée, un sélecteur renommé — ne se voit dans aucun parcours. Avant de toucher aux feuilles de la vitrine, photographier chaque page des neuf vitrines (une vingtaine chacune : accueil, catalogue, rayon, fiche, recherche, panier vide et rempli, commande, compte, suivi, contact, pages légales, page introuvable…), au téléphone et au bureau ; après, photographier de nouveau et comparer pixel à pixel :
+
+```bash
+node essais/captures-comparees.mjs prendre /tmp/avant     # la vitrine lancée (4200), environ vingt minutes
+# … le changement, l'application recompilée et relancée, la même base …
+node essais/captures-comparees.mjs prendre /tmp/apres
+node essais/captures-comparees.mjs comparer /tmp/avant /tmp/apres   # rapport.txt et ecarts/ (en rouge), erreur si une page diffère
+BOUTIQUES=maymar,dewalt node essais/captures-comparees.mjs prendre /tmp/a   # quelques vitrines seulement
+```
+
+Animations et transitions coupées, polices attendues, images paresseuses chargées : deux prises sans rien changer donnent 0 page différente sur 80 (mesuré le 07/12). Une page différente n'est pas forcément un défaut (un changement voulu) : l'image des écarts dit où regarder.
+
 ### La base sous la concurrence
 
 Les tests pgTAP tournent dans une seule session : aucun ne prouve qu'une course est gagnée par un seul. `outils/concurrence.sh` lance de **vraies sessions simultanées** : pour chaque scénario, 2 à 8 connexions Postgres attendent derrière une barrière (un verrou consultatif tenu par un coordinateur, relâché d'un coup quand toutes sont en file) et partent ensemble, chacune jouant l'API comme PostgREST — connectée en `authenticator`, rôle `anon`, `authenticated` (le jeton d'une session ouverte par le mot de passe) ou `service_role`, `request.jwt.claims` et `request.headers` posés, puis l'appel RPC. Ensuite il vérifie les invariants. Chaque course est rejouée 20 fois pour couvrir les entrelacements.

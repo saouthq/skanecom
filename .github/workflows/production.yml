@@ -289,6 +289,27 @@ jobs:
           route "*.$DOMAINE/*" "$SKANECOM_WORKER"
           route "$(echo "$NEXT_PUBLIC_FICHIERS_URL" | sed -E 's|^https?://||; s|/.*$||')/*" ""
 
+          # Early Hints (103) : l'application annonce sa feuille de style et ses polices dans l'en-tête
+          # « Link » de chaque page ; Cloudflare les renvoie au navigateur AVANT la page, qui les charge pendant
+          # que le Worker la prépare (07/12 : la feuille, 69 Ko compressés, bloque le premier affichage).
+          # Gratuit, sur chaque zone : celle de la plateforme, puis celle de chaque domaine de boutique que le
+          # jeton voit (un domaine dont la zone est ailleurs : à allumer là-bas). Jamais bloquant.
+          hints() {  # $1 : l'identifiant de la zone ; $2 : son nom
+            if api -X PATCH "https://api.cloudflare.com/client/v4/zones/$1/settings/early_hints" --data '{"value":"on"}' | jq -e '.success' > /dev/null; then
+              echo "Early Hints : allumés sur $2" | tee -a "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning::Early Hints refusés sur $2 (le jeton peut-il modifier les réglages de la zone ?) : Speed → Optimization → Content Optimization → Early Hints."
+            fi
+          }
+          hints "$zone" "$DOMAINE"
+          for d in $DOMAINES; do
+            nom="$d"; z=""
+            while [ -z "$z" ] && [ "$(echo "$nom" | tr -cd '.' | wc -c)" -ge 1 ]; do
+              z=$(api "https://api.cloudflare.com/client/v4/zones?name=$nom" | jq -r '.result[0].id // empty'); [ -n "$z" ] || nom="${nom#*.}"
+            done
+            if [ -n "$z" ] && [ "$z" != "$zone" ]; then hints "$z" "$nom"; fi
+          done
+
       - name: L'authentification (crochet des e-mails, codes courts, mots de passe divulgués refusés)
         env:
           REINVITER: ${{ inputs.reinviter }}
