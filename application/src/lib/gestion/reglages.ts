@@ -65,6 +65,8 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
     { cle: "commande.max_en_attente", genre: "entier" },
     // Audit du 07/12 (…_audit_abus) : les garde-fous contre les commandes de robots.
     { cle: "commande.max_par_visiteur", genre: "entier" },
+    // Les codes de connexion par e-mail, par connexion et par heure (…_codes_par_visiteur).
+    { cle: "compte.max_codes_par_visiteur", genre: "entier" },
     { cle: "commande.max_par_article", genre: "entier" },
     { cle: "commande.max_pieces", genre: "entier" },
     // Les commandes jamais confirmées rendent leur stock (…_expiration_commandes) : 0 = jamais.
@@ -265,6 +267,7 @@ const LIBELLES_COURTS: Record<string, string> = {
   "commande.mode_confirmation": "Confirmation",
   "commande.max_en_attente": "Commandes en attente par numéro",
   "commande.max_par_visiteur": "Commandes par heure depuis une même connexion",
+  "compte.max_codes_par_visiteur": "Codes par e-mail par heure depuis une même connexion",
   "commande.max_par_article": "Pièces par article dans une commande",
   "commande.max_pieces": "Pièces par commande",
   "commande.expiration_heures": "Annulation des commandes non confirmées",
@@ -344,7 +347,7 @@ function lisible(cle: string, v: unknown): string {
   if (cle === "livraison.mode_frais") return v === "zone" ? "par zone" : "même tarif partout";
   if (cle === "livraison.seuil_gratuite_millimes") return Number(v) > 0 ? `${formateMontant(Number(v))} TND` : "jamais";
   if (cle.endsWith("_millimes")) return `${formateMontant(Number(v ?? 0))} TND`;
-  if (cle === "commande.max_en_attente" || cle === "commande.max_par_visiteur") return Number(v) > 0 ? String(v) : "sans limite";
+  if (cle === "commande.max_en_attente" || cle === "commande.max_par_visiteur" || cle === "compte.max_codes_par_visiteur") return Number(v) > 0 ? String(v) : "sans limite";
   if (cle === "commande.max_par_article") return Number(v) > 0 ? String(v) : "999 (la limite technique)";
   if (cle === "commande.max_pieces") return Number(v) > 0 ? String(v) : "sans plafond";
   if (cle === "commande.expiration_heures") return Number(v) > 0 ? `après ${v} heure${Number(v) > 1 ? "s" : ""}` : "jamais";

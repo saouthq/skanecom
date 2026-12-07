@@ -233,6 +233,22 @@
         ]
       }
     },
+    "compte.max_codes_par_visiteur": {
+      "effet": "les codes de connexion par e-mail d'une même connexion dans l'heure",
+      "borne": "0 : sans limite",
+      "etats": {
+        "défaut": [
+          "supabase/tests/224_codes_par_visiteur.sql » compte.max_codes_par_visiteur par défaut (10) : dix adresses annoncées dans l'heure, toutes passent",
+          "supabase/tests/224_codes_par_visiteur.sql » compte.max_codes_par_visiteur par défaut (10) : la onzième depuis la même connexion est refusée"
+        ],
+        "autre": [
+          "supabase/tests/224_codes_par_visiteur.sql » compte.max_codes_par_visiteur à 2 : la troisième adresse de la même connexion est refusée"
+        ],
+        "borne": [
+          "supabase/tests/224_codes_par_visiteur.sql » compte.max_codes_par_visiteur à 0 : sans limite"
+        ]
+      }
+    },
     "compte.mot_de_passe": {
       "effet": "la connexion par mot de passe proposée à côté du code (le cadre de la vitrine)",
       "etats": {

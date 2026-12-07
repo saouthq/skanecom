@@ -620,6 +620,8 @@ export const fr = {
    *  de la base (devis_commande, commande_suivie). */
   connexion: {
     robot: "La vérification anti-robots n'a pas abouti : rechargez la page et réessayez.",
+    /** Trop de codes par e-mail demandés depuis une même connexion dans l'heure (compte.max_codes_par_visiteur). */
+    tropDeCodes: "Trop de codes demandés depuis cette connexion : réessayez dans une heure, ou appelez la boutique.",
     canaux: "Recevoir le code par",
     parSms: "SMS",
     parEmail: "E-mail",

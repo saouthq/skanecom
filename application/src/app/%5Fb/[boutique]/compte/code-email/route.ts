@@ -2,6 +2,7 @@ import { chargeCadre } from "@/lib/boutique";
 import { memeOrigine } from "@/lib/origine";
 import { clientService } from "@/lib/console/service";
 import { ipDuVisiteur, turnstileActif, verifierTurnstile } from "@/lib/turnstile";
+import { empreinteVisiteur } from "@/lib/empreinte";
 
 /* Avant de demander un code par e-mail (components/Connexion.tsx), la vitrine
    annonce l'adresse, comme elle annonce un numéro avant un SMS (/code-sms).
@@ -30,7 +31,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
   }
   try {
     const cadre = await chargeCadre(boutique);
-    if (cadre) await clientService().rpc("vitrine_annoncer_courriel", { p_boutique_id: cadre.boutique.id, p_email: email, p_verifiee: actif });
+    if (cadre) {
+      // Avec l'empreinte du visiteur (lib/empreinte.ts) : au plus compte.max_codes_par_visiteur annonces par
+      // heure depuis une même connexion (…_codes_par_visiteur) ; au-delà, le client le lit, aucun code ne part.
+      const { error } = await clientService().rpc("vitrine_annoncer_courriel", {
+        p_boutique_id: cadre.boutique.id, p_email: email, p_verifiee: actif, p_empreinte: await empreinteVisiteur(req, "code-email"),
+      });
+      if (error?.hint === "essais") return Response.json({ raison: "essais" }, { status: 429, headers: { "cache-control": "private, no-store" } });
+    }
   } catch { /* l'annonce n'a pas pu s'écrire : le crochet refusera, le client redemande son code */ }
   return reponse();
 }

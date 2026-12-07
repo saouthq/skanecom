@@ -130,6 +130,12 @@ export function Identification({
         setErreur(t.connexion.robot);
         return;
       }
+      // Trop de codes par e-mail depuis cette connexion dans l'heure (compte.max_codes_par_visiteur) : aucun ne partirait.
+      if (r?.status === 429) {
+        setEnvoi(false);
+        setErreur(t.connexion.tropDeCodes);
+        return;
+      }
     }
     // Par e-mail, l'adresse de la boutique en lien de retour : l'e-mail part
     // à son nom et à ses couleurs (le crochet des e-mails, lib/courriels).

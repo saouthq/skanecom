@@ -70,6 +70,7 @@ export const ACTIONS: Record<string, string> = {
   "export.boutiques": "Liste des boutiques exportée",
   "boutique.contact": "Coordonnées du client",
   "administrateur.double_auth_exigee": "Double authentification de l'équipe SkanEcom : réglage changé",
+  "administrateur.double_auth_boutiques": "Double authentification de toutes les boutiques : réglage changé",
   "administrateur.lien_affiche": "Liens d'accès : montrés à qui invite, ou envoyés par e-mail seulement",
   "plateforme.alertes": "Alertes de la surveillance : réglage changé",
   "plateforme.erreurs_reglees": "Erreurs de l'application marquées réglées",

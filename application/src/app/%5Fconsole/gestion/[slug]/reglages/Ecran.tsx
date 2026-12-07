@@ -567,6 +567,11 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     <input id="max_par_visiteur" name="commande.max_par_visiteur" type="number" min={0} max={1000} defaultValue={Number(v("commande.max_par_visiteur") ?? 10)} />
                     <span className="aide">Contre les robots qui réservent votre stock. Une box ou un réseau mobile se partagent entre plusieurs clients : restez large. 0 = sans limite.</span>
                   </div>
+                  <div className="champ rg-court">
+                    <label htmlFor="max_codes_par_visiteur">Codes de connexion par e-mail, par heure <span className="facultatif">depuis une même connexion</span></label>
+                    <input id="max_codes_par_visiteur" name="compte.max_codes_par_visiteur" type="number" min={0} max={1000} defaultValue={Number(v("compte.max_codes_par_visiteur") ?? 10)} />
+                    <span className="aide">Contre les robots qui font écrire à des boîtes au nom de votre boutique. Un client en demande un ou deux ; une box ou un réseau mobile se partagent : restez large. 0 = sans limite.</span>
+                  </div>
                   <div className="deux-colonnes">
                     <div className="champ rg-court">
                       <label htmlFor="max_par_article">Pièces par article <span className="facultatif">dans une commande</span></label>
