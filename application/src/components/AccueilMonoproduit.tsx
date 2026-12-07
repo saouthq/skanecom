@@ -8,11 +8,11 @@ import { contactVente } from "./ContactProduit";
 import { Coche } from "./Icones";
 import type { Cadre } from "@/lib/boutique";
 import type { DonneesAccueil } from "@/lib/accueil";
-import { prixDepuis, type Produit } from "@/lib/catalogue";
+import { prixDepuis, varianteParDefaut, type Produit } from "@/lib/catalogue";
 import { formatePrix } from "@/lib/prix";
 import { verificationDe } from "@/lib/connexion";
 import { identiteLegale } from "@/lib/legal";
-import { photosProduit } from "@/lib/photos";
+import { photosDeLaFiche } from "@/lib/photos";
 import { texte, type Section } from "@/lib/theme";
 import { champ, t } from "@/lib/i18n";
 
@@ -119,7 +119,7 @@ function PageVente({ rang, section, produit, cadre, donnees, premiere }: {
       <FournisseurSelection produit={produit}>
         <VenteMonoproduit
           produit={produit}
-          galerie={<GalerieEditoriale photos={photosProduit(produit)} nom={nom} />}
+          galerie={<GalerieEditoriale photos={photosDeLaFiche(produit, varianteParDefaut(produit))} nom={nom} />}
           tete={tete}
           assurances={assurances}
           prixBarres={cadre.prixBarres}

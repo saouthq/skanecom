@@ -211,10 +211,13 @@ Cinq couches, chacune mesurée (mesure du 06/12/2026) :
 | Couche | Outil | Couverture |
 |---|---|---|
 | Base (fonctions, droits, isolation) | pgTAP, `supabase/tests` | 729 fonctions SQL sur 729 appelées (pgTAP et parcours réunis) |
-| Logique TypeScript (`src/lib`) | `bun run test:unitaires` (`tests/unitaires`) | 4 504 tests, 100 % des lignes et des fonctions (`bun run test:unitaires:couverture`) |
-| Réglages | `node essais/couverture-reglages.mjs --strict` | 85 réglages : chacun lu par le code, réglable à un écran, essayé par un test |
+| Logique TypeScript (`src/lib`) | `bun run test:unitaires` (`tests/unitaires`) | 4 627 tests (07/12/2026), 100 % des lignes et des fonctions (`bun run test:unitaires:couverture`) |
+| Réglages | `node essais/couverture-reglages.mjs --strict` | 89 réglages : chacun lu par le code, réglable à un écran, essayé par un test ; les 67 qui changent un comportement, prouvés dans leurs deux états (07/12/2026) |
 | Rôles | `bun run parcours:roles` | chaque écran du backoffice ouvert par chacun des cinq rôles (837 contrôles) |
 | Écrans et routes | les douze parcours, avec `COUVERTURE=` | 311 sur 311 : chaque page.tsx ouverte, chaque route.ts appelée (vitrine, backoffice, console) |
+
+La colonne **deux états** de la matrice des réglages : un test qui nomme un réglage ne suffit plus, chaque état (allumé et éteint ; chaque valeur d'un choix ; le défaut, une autre valeur et la borne 0 d'un entier) doit être prouvé par une assertion sur son effet, citée dans `application/essais/couverture-reglages-etats.json` (le fichier, et un extrait du titre de l'assertion) ; un texte sans effet y est déclaré « libellé ».
+Le script vérifie chaque citation (le test existe, nomme la clé, contient l'extrait) et `--strict` échoue sur un état sans preuve : un réglage ajouté au catalogue s'y inscrit avec ses preuves (souvent dans `supabase/tests/220_reglages_deux_etats.sql`).
 
 Mesurer les écrans et routes touchés : lancer chaque parcours avec `COUVERTURE=<fichier>` (chaque page ouverte, chaque envoi du navigateur et chaque envoi brut — crochets, robots.txt — y est noté ; les service workers sont coupés le temps de la mesure), puis :
 
@@ -225,6 +228,20 @@ node essais/couverture-routes.mjs trace-*.txt   # par zone : pages et routes tou
 Une adresse que le proxy sert derrière l'adresse publique (une boutique fermée : `/_fermee/<boutique>`) se note par `t.couvre("GET", "/_fermee/…")`, juste après avoir vérifié la page qu'elle seule sert.
 
 Un test qui documente un comportement voulu le dit dans son titre et son commentaire ; un défaut se corrige, il ne reste jamais en `test.todo`.
+
+### La base sous la concurrence
+
+Les tests pgTAP tournent dans une seule session : aucun ne prouve qu'une course est gagnée par un seul. `outils/concurrence.sh` lance de **vraies sessions simultanées** : pour chaque scénario, 2 à 8 connexions Postgres attendent derrière une barrière (un verrou consultatif tenu par un coordinateur, relâché d'un coup quand toutes sont en file) et partent ensemble, chacune jouant l'API comme PostgREST — connectée en `authenticator`, rôle `anon`, `authenticated` (le jeton d'une session ouverte par le mot de passe) ou `service_role`, `request.jwt.claims` et `request.headers` posés, puis l'appel RPC. Ensuite il vérifie les invariants. Chaque course est rejouée 20 fois pour couvrir les entrelacements.
+
+Ce qu'il prouve (38 scénarios, `--liste`) : la dernière pièce et la dernière place d'un arrivage ne partent qu'une fois, les autres clients reçoivent « stock » ; le double clic rend la même commande (`rejouee`) ; un passage, un code à usage unique, un code « une fois par client », un avoir ne servent qu'une fois ; `commande.max_en_attente`, `commande.max_par_visiteur`, les cinq inscriptions à la lettre et demandes de contact par visiteur et les limites horaires de la boutique tiennent sous la rafale ; deux employés sur la même commande (confirmer et annuler, annuler, expédier, livrer, refuser, en lot ou à l'unité ; le client qui annule pendant qu'on confirme) : un seul gagne, l'autre reçoit « change », l'historique et le stock (le retour en stock, une fois) restent justes ; « Je m'en occupe » touché par trois personnes à la fois : une seule a la commande, les deux autres l'apprennent (« prise ») ; un devis accepté deux fois, un retour Konnect reçu trois fois, un arrivage reçu deux fois, un retour client saisi deux fois, une saisie au backoffice envoyée deux fois ; un ajustement ou un inventaire pendant des commandes (aucune mise à jour perdue : le journal du stock reste une chaîne, chaque mouvement part du stock que le précédent a laissé) ; les numéros de commandes et de devis, sans doublon ni trou ; la file des e-mails prise par plusieurs envoyeurs ; les bons de fidélité.
+
+```bash
+outils/concurrence.sh                         # tout, sur une base neuve « skanecom_concurrence » (trois minutes environ)
+outils/concurrence.sh piece fidelite          # quelques scénarios (outils/concurrence.sh --liste)
+CONCURRENCE_REINIT=0 CONCURRENCE_TOURS=50 outils/concurrence.sh code   # sans recréer la base, plus de courses
+```
+
+Il travaille dans sa propre base (jamais `skanecom`) et sort en erreur au moindre invariant violé, en disant lequel, tour par tour ; `CONCURRENCE_GARDER=1` garde ce que chaque session a reçu. La préparation et les invariants de chaque scénario sont en SQL, dans `outils/concurrence.sql` ; ce qui se vérifie dans une seule session (chaque correction prend son verrou, le refus de celui qui passe après) l'est aussi par `supabase/tests/219_concurrence.sql`. La CI de la base (`.github/workflows/base.yml`, tâche « base locale simulée ») le joue à chaque envoi, trois tours par scénario.
 
 ## En cas de souci
 

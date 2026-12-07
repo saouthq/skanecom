@@ -17,9 +17,9 @@ import { Bulle } from "@/components/Icones";
 import { rassurances } from "@/components/Rassurances";
 import { contactVente } from "@/components/ContactProduit";
 import { cadre as chargeCadre, marqueAffichee, paiementsDe, type Cadre } from "@/lib/boutique";
-import { achetesEnsemble, chargeProduit, listeProduits, lotsDesProduits, prixDepuis, produitRetire, type Produit } from "@/lib/catalogue";
+import { achetesEnsemble, chargeProduit, listeProduits, lotsDesProduits, prixDepuis, produitRetire, varianteParDefaut, type Produit } from "@/lib/catalogue";
 import type { Lot } from "@/lib/lots";
-import { photosProduit } from "@/lib/photos";
+import { photosDeLaFiche, photosProduit } from "@/lib/photos";
 import { filLd, produitLd, scriptLd } from "@/lib/seo";
 import { chargeAvis, type AvisProduit as Avis } from "@/lib/avis";
 import { formatePrix } from "@/lib/prix";
@@ -243,7 +243,7 @@ function FicheEditoriale({ cadre, produit, fil, avis, lots }: { cadre: Cadre; pr
     <FournisseurSelection produit={produit}>
       {/* data-fiche : la photo d'une carte y atterrit (TransitionsVue), l'envol vers le panier en part. */}
       <div className="ed-fiche" data-fiche={produit.slug}>
-        <GalerieEditoriale photos={photosProduit(produit)} nom={champ(produit, "nom")} />
+        <GalerieEditoriale photos={photosDeLaFiche(produit, varianteParDefaut(produit))} nom={champ(produit, "nom")} />
         {/* Au téléphone, le cœur se pose sur la photo (la rangée d'achat n'a pas la place). */}
         <BoutonFavori slug={produit.slug} nom={champ(produit, "nom")} className="carte-favori fiche-favori-photo" />
 
@@ -324,7 +324,7 @@ function FicheTechnique({ cadre, produit, fil, avis, lots }: { cadre: Cadre; pro
     <FournisseurSelection produit={produit}>
       <FilAriane etapes={fil} />
       <div className="te-fiche" data-fiche={produit.slug}>
-        <GalerieVignettes photos={photosProduit(produit)} />
+        <GalerieVignettes photos={photosDeLaFiche(produit, varianteParDefaut(produit))} />
         <BoutonFavori slug={produit.slug} nom={champ(produit, "nom")} className="carte-favori fiche-favori-photo" />
 
         <div className="te-fiche-achat">

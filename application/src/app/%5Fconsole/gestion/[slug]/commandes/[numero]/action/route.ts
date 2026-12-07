@@ -122,7 +122,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       const qui = texte("qui");
       const { data: u } = await sb.auth.getUser();
       const cible = qui === "moi" ? u.user?.id ?? null : qui && /^[0-9a-f-]{36}$/.test(qui) ? qui : null;
-      ({ error: erreur } = await sb.rpc("gestion_prendre_commande", { ...base, p_user: cible }));
+      // Qui l'avait à l'écran ('' : personne) : la base refuse le geste si un collègue l'a prise ou
+      // libérée entre-temps (…_prise_commande), au lieu d'écraser son choix sans le dire.
+      const vu = f.get("vu");
+      ({ error: erreur } = await sb.rpc("gestion_prendre_commande", {
+        ...base, p_user: cible, ...(typeof vu === "string" && /^([0-9a-f-]{36})?$/.test(vu) ? { p_vu: vu } : {}),
+      }));
       fait = cible === null ? "liberee" : cible === u.user?.id ? "prise" : "confiee";
       break;
     }

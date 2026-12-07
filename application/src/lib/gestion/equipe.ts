@@ -1,6 +1,7 @@
 import { adresseGestion } from "@/lib/console/portes";
 import { cookies } from "next/headers";
 import { COOKIE_LIEN, DUREE_COOKIE_LIEN, lienBienvenue, type LienRemis, type MembreEquipe, type TypeLien } from "@/lib/console/equipe";
+import { origineLocale } from "@/lib/origine";
 
 /* ============================================================================
    L'ÉQUIPE AU BACKOFFICE (B7) — le propriétaire invite, change un rôle,
@@ -17,12 +18,15 @@ export function cheminEquipeBoutique(slug: string): string {
 }
 
 /** Le lien remis, déposé dans un cookie HttpOnly limité à la page de
- *  l'équipe du backoffice, qui l'affiche avec de quoi le copier ou l'envoyer. */
+ *  l'équipe du backoffice, qui l'affiche avec de quoi le copier ou l'envoyer.
+ *  Rend le message d'un refus, ou null. */
 export async function deposerLien(req: Request, slug: string, contexte: {
   boutique: string; userId: string; email: string; jeton: string; type: TypeLien;
-}): Promise<void> {
-  // La porte des boutiques (lib/console/portes.ts) — à défaut, l'origine vérifiée par la route.
-  const origine = adresseGestion() ?? req.headers.get("origin")!;
+}): Promise<string | null> {
+  // La porte des boutiques (lib/console/portes.ts), à son adresse réglée — jamais l'en-tête Origin, que
+  // le client écrit (en local seulement, à défaut : lib/origine.ts).
+  const origine = adresseGestion() ?? origineLocale(req);
+  if (!origine) return "L'adresse du backoffice n'est pas réglée : aucun lien ne peut être fabriqué.";
   const remis: LienRemis = {
     email: contexte.email,
     lien: lienBienvenue(origine, contexte.jeton, contexte.type, contexte.email),
@@ -38,6 +42,7 @@ export async function deposerLien(req: Request, slug: string, contexte: {
     path: cheminEquipeBoutique(slug),
     maxAge: DUREE_COOKIE_LIEN,
   });
+  return null;
 }
 
 export function lienRemis(valeur: string | undefined): LienRemis | null {
@@ -64,7 +69,8 @@ export function messageEquipe(indice: string | undefined, message: string): stri
     case "role":
       return "Seul le propriétaire de la boutique gère son équipe.";
     case "ailleurs":
-      return "Ce compte sert aussi ailleurs (une autre boutique, ou un compte client) : aucun lien ne se fabrique pour lui ici. La personne choisit son mot de passe elle-même avec « Mot de passe oublié » sur la page de connexion, ou demandez à SkanEcom.";
+      // Audit de sécurité du 07/12 : un lien ne se remet qu'à un compte né de l'invitation de cette boutique, jamais connecté.
+      return "Aucun lien ne se fabrique pour ce compte : il s'est déjà connecté, ou n'est pas né d'une invitation de votre boutique. La personne choisit son mot de passe elle-même, avec « Mot de passe oublié » sur la page de connexion.";
     case "membre":
     case "proprietaire":
       return message;

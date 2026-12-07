@@ -28,8 +28,12 @@ export type Pret = {
   /** La boutique qui écrit (son id), pour compter l'envoi ; null : SkanEcom. */
   boutique: string | null;
   nature: "code" | "equipe";
-  /** Un code de connexion demandé sans session (la porte d'une vitrine) : celui que l'anti-robots garde. */
+  /** Un code de connexion demandé sans session (la porte d'une vitrine) : il ne part que pour une adresse
+   *  annoncée par une vitrine, cinq par heure au plus (le crochet, /crochets/courriel). */
   connexion: boolean;
+  /** Un lien d'accès que GoTrue envoie lui-même (POST /invite, /recover) : il ne part que s'il a été annoncé
+   *  (public.console_annoncer_lien) ; l'application fabrique les siens et les envoie elle-même. */
+  lien: "invite" | "recovery" | null;
 };
 
 async function qui(redirection: string | undefined): Promise<{ marque: Marque; boutique: string | null }> {
@@ -66,22 +70,22 @@ export async function composer(ev: EvenementCourriel): Promise<Pret | { erreur: 
     case "email":
     case "reauthentication": {
       if (!email || !d.token) return { erreur: "code ou adresse absents" };
-      return { a: email, nom: marque.nom, courriel: courrielCode(marque, d.token, !boutique), code: d.token, boutique, nature: "code", connexion: type !== "reauthentication" };
+      return { a: email, nom: marque.nom, courriel: courrielCode(marque, d.token, !boutique), code: d.token, boutique, nature: "code", connexion: type !== "reauthentication", lien: null };
     }
     case "invite": {
       if (!email || !d.token_hash || !site) return { erreur: "invitation incomplète" };
-      return { a: email, nom: marque.nom, courriel: courrielInvitation(marque, lienBienvenue(site, d.token_hash, "invite", email)), code: null, boutique, nature: "equipe", connexion: false };
+      return { a: email, nom: marque.nom, courriel: courrielInvitation(marque, lienBienvenue(site, d.token_hash, "invite", email)), code: null, boutique, nature: "equipe", connexion: false, lien: "invite" };
     }
     case "recovery": {
       if (!email || !d.token_hash || !site) return { erreur: "lien de mot de passe incomplet" };
-      return { a: email, nom: marque.nom, courriel: courrielMotDePasse(marque, lienBienvenue(site, d.token_hash, "recovery", email)), code: null, boutique, nature: "equipe", connexion: false };
+      return { a: email, nom: marque.nom, courriel: courrielMotDePasse(marque, lienBienvenue(site, d.token_hash, "recovery", email)), code: null, boutique, nature: "equipe", connexion: false, lien: "recovery" };
     }
     case "email_change": {
       // La nouvelle adresse reçoit son code ; l'ancienne, si Supabase en envoie un aussi, le sien.
       const a = ev.user?.new_email || email;
       const code = ev.user?.new_email ? d.token_new || d.token : d.token;
       if (!a || !code) return { erreur: "changement d'adresse incomplet" };
-      return { a, nom: marque.nom, courriel: courrielChangementEmail(marque, code, !boutique), code, boutique, nature: "code", connexion: false };
+      return { a, nom: marque.nom, courriel: courrielChangementEmail(marque, code, !boutique), code, boutique, nature: "code", connexion: false, lien: null };
     }
     default:
       return { erreur: `type d'e-mail inconnu : ${type || "aucun"}` };

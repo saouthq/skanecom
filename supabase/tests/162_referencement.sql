@@ -37,7 +37,10 @@ select is((select count(*) from public.vitrine_flux(tests.id('A')) f
 select throws_ok($$ select public.gestion_referencement(tests.id('A')) $$, '42501', null, 'l''état du référencement : réservé à l''équipe');
 reset role;
 
--- Un site vitrine aux prix masqués ne publie pas de flux.
+-- Un site vitrine aux prix masqués ne publie pas de flux (les prix masqués
+-- n'existent qu'en site vitrine : …_reglages_deux_etats, test 220).
+insert into public.reglages (boutique_id, cle, valeur) values (tests.id('A'), 'vitrine.site_vitrine', 'true')
+  on conflict (boutique_id, cle) do update set valeur = excluded.valeur;
 insert into public.reglages (boutique_id, cle, valeur) values (tests.id('A'), 'vitrine.prix_masques', 'true')
   on conflict (boutique_id, cle) do update set valeur = excluded.valeur;
 select tests.anonyme();

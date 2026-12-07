@@ -21,6 +21,7 @@ const {
   jeuDePhoto,
   nomsDePhoto,
   photoSurvol,
+  photosDeLaFiche,
   photosProduit,
   urlFichier,
   urlPhoto,
@@ -261,6 +262,27 @@ describe("photosProduit / photoSurvol — la galerie et la photo du survol", () 
 
   test("un produit sans photos : une galerie vide", () => {
     expect(photosProduit({ id: "p" } as unknown as Produit)).toEqual([]);
+  });
+
+  test("la fiche s'ouvre sur la photo de la déclinaison présélectionnée, les autres dans leur ordre", () => {
+    const platine = variante("v1", { couleur: "Platine" }, { stock: 0 });
+    const ivoire = variante("v2", { couleur: "Ivoire" });
+    const p = produit([image("v/platine.webp", "v1"), image("v/dos.webp"), image("v/rose.webp", "v3"), image("v/ivoire.webp", "v2")], [platine, ivoire]);
+    expect(photosDeLaFiche(p, ivoire).map((x) => x.src)).toEqual(
+      ["v/ivoire.webp", "v/platine.webp", "v/dos.webp", "v/rose.webp"].map(urlFichier),
+    );
+    // Les mêmes photos, toutes : seule la tête change.
+    expect(new Set(photosDeLaFiche(p, ivoire))).toEqual(new Set(photosProduit(p)));
+  });
+
+  test("déjà en tête, sans photo à elle, ou sans présélection : l'ordre du backoffice", () => {
+    const platine = variante("v1", { couleur: "Platine" });
+    const p = produit([image("v/platine.webp", "v1"), image("v/dos.webp")], [platine]);
+    expect(photosDeLaFiche(p, platine)).toEqual(photosProduit(p));
+    expect(photosDeLaFiche(p, variante("v9", { couleur: "Noir" }))).toEqual(photosProduit(p));
+    expect(photosDeLaFiche(p, null)).toEqual(photosProduit(p));
+    // La photo portée par la déclinaison elle-même, absente de la galerie : rien ne bouge.
+    expect(photosDeLaFiche(p, variante("v8", {}, { image_chemin: "v/ailleurs.webp" }))).toEqual(photosProduit(p));
   });
 
   test("le survol révèle la deuxième photo commune, sans texte (décorative)", () => {

@@ -3,10 +3,11 @@ import "../feuille.css";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
-import { ROLES_AAL2, acces, accesEquipe, clientSession } from "@/lib/console/session";
+import { ROLES_AAL2, acces, accesEquipe, clientSession, repriseMotDePasse, type Acces } from "@/lib/console/session";
 import { COOKIE_PLUS_TARD, retourCompte } from "@/lib/console/compte";
 import { FormulaireCode } from "./FormulaireCode";
 import { Porte } from "@/components/console/Porte";
+import { messageDoubleAuth } from "@/lib/console/messages-porte";
 
 export const metadata: Metadata = { title: "Double authentification" };
 
@@ -22,15 +23,21 @@ export const metadata: Metadata = { title: "Double authentification" };
      clé à saisir à la main ; le premier code le valide.
    · Un facteur validé : on demande le code du moment.
    Le code valide fait passer la session en « aal2 » : la console s'ouvre.
+   Le message d'un refus arrive en code (?erreur=), traduit ici : un lien ne
+   fait rien écrire d'autre sur la page (lib/console/messages-porte.ts).
    ========================================================================== */
 
 export default async function DoubleAuthentification({ searchParams }: {
-  searchParams: Promise<{ erreur?: string; secours?: string; remplace?: string; activer?: string; retour?: string }>;
+  searchParams: Promise<{ erreur?: string; attente?: string; secours?: string; remplace?: string; activer?: string; retour?: string }>;
 }) {
-  const { erreur, secours, remplace, activer, retour: retourBrut } = await searchParams;
+  const { erreur: codeErreur, attente, secours, remplace, activer, retour: retourBrut } = await searchParams;
+  const erreur = messageDoubleAuth(codeErreur, attente) ?? undefined;
   // Activée de son plein gré, depuis « Mon compte » : on y revient.
   const retour = activer ? retourCompte(retourBrut) : null;
-  const a = await acces();
+  // Un nouveau mot de passe attend ce code (bienvenue/valider) : la session du lien, ouverte par un code
+  // et que la console ne reconnaît donc pas (lib/console/methodes.ts), donne d'abord celui de son application.
+  const reprise = await repriseMotDePasse();
+  const a: Acces = reprise ? { etat: "aal1", user: reprise, role: "" } : await acces();
   if (a.etat === "anonyme") redirect("/connexion");
   // Où l'on va ensuite : la console, ou le backoffice.
   let suite = "/";

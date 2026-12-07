@@ -33,8 +33,8 @@ reset role;
 select results_eq($$ select cle, type_valeur, defaut, public from plateforme.reglages_catalogue where cle like 'vitrine.lettre%' order by cle $$,
   $$ values ('vitrine.lettre'::text, 'booleen'::text, 'false'::jsonb, true), ('vitrine.lettre_accroche', 'texte', '""', true) $$,
   'les réglages : la lettre coupée par défaut, son accroche, lus par la vitrine');
-select ok(not has_function_privilege('anon', 'public.lettre_inscrire(uuid, text, text, text)', 'execute')
-          and not has_function_privilege('authenticated', 'public.lettre_inscrire(uuid, text, text, text)', 'execute'),
+select ok(not has_function_privilege('anon', 'public.lettre_inscrire(uuid, text, text, text, text)', 'execute')
+          and not has_function_privilege('authenticated', 'public.lettre_inscrire(uuid, text, text, text, text)', 'execute'),
   'le navigateur n''inscrit personne lui-même : le jeton ne lui revient jamais');
 select ok(has_function_privilege('anon', 'public.lettre_confirmer(uuid, text)', 'execute')
           and has_function_privilege('anon', 'public.lettre_desinscrire(uuid, text)', 'execute'),

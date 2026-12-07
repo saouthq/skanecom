@@ -8,7 +8,10 @@ import * as sessionModule from "@/lib/console/session";
 
 // Une copie : mock.module remplace les exports du module en place (l'espace de noms importé compris).
 const vraieSession = { ...sessionModule };
-type Niveau = { currentLevel: string | null; nextLevel: string | null } | null;
+type Niveau = { currentLevel: string | null; nextLevel: string | null; currentAuthenticationMethods?: unknown[] } | null;
+// Comme GoTrue les écrit dans le jeton (amr) : le mot de passe, puis le code de l'application.
+const MDP = [{ method: "password" }];
+const MDP_TOTP = [{ method: "password" }, { method: "totp" }];
 let utilisateur: { id: string; email?: string } | null = null;
 let niveau: Niveau = null;
 mock.module("@/lib/console/session", () => ({
@@ -121,7 +124,7 @@ describe("les cookies du compte", () => {
 describe("sessionCompte — la personne connectée et sa double authentification", () => {
   beforeEach(() => {
     utilisateur = { id: "u1", email: "sana@maymar.tn" };
-    niveau = { currentLevel: "aal1", nextLevel: "aal1" };
+    niveau = { currentLevel: "aal1", nextLevel: "aal1", currentAuthenticationMethods: MDP };
   });
   afterEach(() => {
     utilisateur = null;
@@ -143,17 +146,29 @@ describe("sessionCompte — la personne connectée et sa double authentification
   });
 
   test("un facteur enregistré, session aal1 : le second pas manque", async () => {
-    niveau = { currentLevel: "aal1", nextLevel: "aal2" };
+    niveau = { currentLevel: "aal1", nextLevel: "aal2", currentAuthenticationMethods: MDP };
     expect(await sessionCompte()).toMatchObject({ aal2: false, aFacteur: true, doitConfirmer: true });
   });
 
   test("un facteur enregistré, session aal2 : en double authentification, rien à confirmer", async () => {
-    niveau = { currentLevel: "aal2", nextLevel: "aal2" };
+    niveau = { currentLevel: "aal2", nextLevel: "aal2", currentAuthenticationMethods: MDP_TOTP };
     expect(await sessionCompte()).toMatchObject({ aal2: true, aFacteur: true, doitConfirmer: false });
   });
 
-  test("un niveau illisible ne prête aucun facteur", async () => {
+  test("aal2 sans le code de l'application dans le jeton : le second pas manque encore", async () => {
+    niveau = { currentLevel: "aal2", nextLevel: "aal2", currentAuthenticationMethods: MDP };
+    expect(await sessionCompte()).toMatchObject({ aal2: false, aFacteur: true, doitConfirmer: true });
+  });
+
+  test("une session ouverte par un code (vitrine, lien d'accès) n'est pas une session de « Mon compte » : null", async () => {
+    niveau = { currentLevel: "aal1", nextLevel: "aal1", currentAuthenticationMethods: [{ method: "otp" }] };
+    expect(await sessionCompte()).toBeNull();
+    niveau = { currentLevel: "aal2", nextLevel: "aal2", currentAuthenticationMethods: [{ method: "otp" }, { method: "totp" }] };
+    expect(await sessionCompte()).toBeNull();
+  });
+
+  test("un niveau illisible : on ne sait pas comment la session s'est ouverte, null", async () => {
     niveau = null;
-    expect(await sessionCompte()).toMatchObject({ aal2: false, aFacteur: false, doitConfirmer: false });
+    expect(await sessionCompte()).toBeNull();
   });
 });

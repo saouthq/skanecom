@@ -107,6 +107,19 @@ export function urlPhoto(produit: Produit, variante?: Variante | null): PhotoAff
   };
 }
 
+/** La galerie de la fiche telle qu'elle s'ouvre : la photo de la déclinaison
+ *  présélectionnée (varianteParDefaut, celle que le bloc d'achat choisit
+ *  d'office) en tête, dès la page servie. Sinon le navigateur l'y remontait
+ *  après coup (components/Galerie.tsx) : au téléphone, deux grandes photos
+ *  chargées au lieu d'une, et la plus grande image affichée après le reste
+ *  (mesure Lighthouse du 07/12 : 5,6 s sur une valise à quatre coloris). */
+export function photosDeLaFiche(produit: Produit, preselection: Variante | null): { src: string; alt: string }[] {
+  const toutes = photosProduit(produit);
+  const chemin = preselection ? cheminDeDeclinaison(produit, preselection) : undefined;
+  const rang = chemin ? toutes.findIndex((p) => p.src === urlFichier(chemin)) : -1;
+  return rang > 0 ? [toutes[rang], ...toutes.filter((_, i) => i !== rang)] : toutes;
+}
+
 /** Toutes les photos d'un produit, pour la galerie de la fiche. */
 export function photosProduit(produit: Produit): { src: string; alt: string }[] {
   return (produit.images ?? []).map((image) => ({

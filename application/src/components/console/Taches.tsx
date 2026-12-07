@@ -11,18 +11,22 @@ import { ilYa } from "@/lib/console/pilotage";
    ========================================================================== */
 
 type Tour = { debut: string; fin: string; ok: boolean; faits: number; echecs: number; restants: number; detail: string | null; declencheur: "heure" | "console" };
-type TacheLue = { tache: "courriels" | "skanfact" | "lettres"; dernier: Tour | null; derniere_heure: string | null; tours_24h: number; faits_24h: number; echecs_24h: number; en_file: number; dus: number };
+type TacheLue = { tache: "courriels" | "skanfact" | "lettres" | "expirations"; dernier: Tour | null; derniere_heure: string | null; tours_24h: number; faits_24h: number; echecs_24h: number; en_file: number; dus: number };
 export type DonneesTaches = {
   taches: TacheLue[];
   surveillance: { debut: string; fin: string | null; declencheur: string; verifies: number; defauts: number } | null;
 };
 type Niveau = "ok" | "attention" | "panne" | "neutre";
 
-const NOMS: Record<TacheLue["tache"], { nom: string; rythme: string; unite: [string, string] }> = {
+const NOMS: Record<TacheLue["tache"], { nom: string; rythme: string; unite: [string, string]; feminin?: boolean }> = {
   courriels: { nom: "E-mails de commande", rythme: "chaque heure, et à chaque commande", unite: ["e-mail", "e-mails"] },
   skanfact: { nom: "Envois à SkanFact", rythme: "chaque heure, et à chaque geste du backoffice", unite: ["envoi", "envois"] },
   lettres: { nom: "Lettres aux inscrits", rythme: "à l'envoi, puis chaque heure et à chaque page du backoffice de la boutique", unite: ["e-mail", "e-mails"] },
+  // Le réglage commande.expiration_heures des boutiques (éteint par défaut) : rien à faire tant qu'aucune ne l'allume.
+  expirations: { nom: "Commandes non confirmées annulées d'office", rythme: "chaque heure, pour les boutiques qui l'ont réglé", unite: ["commande", "commandes"], feminin: true },
 };
+/** « dû », « dus », « due », « dues » : l'accord avec l'unité de la tâche. */
+const du = (t: TacheLue) => (NOMS[t.tache].feminin ? (t.dus > 1 ? "dues" : "due") : t.dus > 1 ? "dus" : "dû");
 const PASTILLE: Record<Niveau, string> = {
   ok: "ui-etat ui-etat-point ui-etat-vert", attention: "ui-etat ui-etat-point ui-etat-ambre",
   panne: "ui-etat ui-etat-point ui-etat-rouge", neutre: "ui-etat ui-etat-point",
@@ -37,7 +41,7 @@ export function pointsTaches(d: DonneesTaches, maintenant: number): { niveau: "a
     const nom = NOMS[t.tache].nom;
     if (t.dernier && !t.dernier.ok) out.push({ niveau: "attention", texte: `${nom} : le dernier tour a cassé (« ${t.dernier.detail ?? "sans détail"} »).` });
     if (t.dus && t.derniere_heure && maintenant - new Date(t.derniere_heure).getTime() > DEUX_HEURES) {
-      out.push({ niveau: "attention", texte: `${nom} : ${n(t.dus, NOMS[t.tache].unite)} ${t.dus > 1 ? "dus" : "dû"}, et le tour de l'heure ne passe plus.` });
+      out.push({ niveau: "attention", texte: `${nom} : ${n(t.dus, NOMS[t.tache].unite)} ${du(t)}, et le tour de l'heure ne passe plus.` });
     }
     if (t.echecs_24h) out.push({ niveau: "attention", texte: `${nom} : ${n(t.echecs_24h, ["échec", "échecs"])} ces 24 heures.` });
   }
@@ -102,7 +106,7 @@ export function CarteTaches({ d, maintenant, superAdmin, message }: { d: Donnees
                 ) : <span className="discret">aucun tour encore</span>}
                 <span className="tf-jour aide">
                   Ces 24 heures : {n(t.tours_24h, ["tour", "tours"])}, {n(t.faits_24h, ["parti", "partis"])}{t.echecs_24h ? `, ${t.echecs_24h} en échec` : ""}
-                  {" · "}en file : {t.en_file ? <b>{n(t.en_file, nom.unite)}{t.dus ? ` (${t.dus} ${t.dus > 1 ? "dus" : "dû"} maintenant)` : ""}</b> : "rien"}
+                  {" · "}en file : {t.en_file ? <b>{n(t.en_file, nom.unite)}{t.dus ? ` (${t.dus} ${du(t)} maintenant)` : ""}</b> : "rien"}
                 </span>
               </div>
               <div className="tf-etat"><span className={PASTILLE[e.niveau]}>{e.mot}</span></div>

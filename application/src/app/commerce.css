@@ -247,7 +247,7 @@ html:has(.barre-comparaison) .whatsapp-flottant { inset-block-end: calc(5.5rem +
 .bo-pastille {
   position: absolute; inset-block-start: .25rem; inset-inline-start: calc(50% + .375rem);
   min-inline-size: 1.125rem; block-size: 1.125rem; padding-inline: .25rem; border-radius: 999px;
-  background: var(--theme-accent); color: var(--theme-encre); font-size: .6875rem; font-weight: 800; line-height: 1.125rem; text-align: center;
+  background: var(--theme-accent); color: var(--theme-sur-accent); font-size: .6875rem; font-weight: 800; line-height: 1.125rem; text-align: center;
 }
 /* La barre prend le bas de l'écran : la page garde de quoi finir au-dessus, et ce qui
    flotte en bas (WhatsApp, le bandeau des pixels, la barre de comparaison) se range dessus. */

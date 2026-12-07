@@ -44,10 +44,24 @@ language sql as $$
   select public.gestion_chiffrer_devis(tests.id('A'), p_numero, coalesce(p_prix, pg_temp.lignes(p_numero)), p_frais, 10,
                                        'Prix pour 10 perceuses, livraison offerte', p_envoyer)
 $$;
-create function pg_temp.accepte(p_numero text, p_cle text) returns jsonb language sql as $$
-  select public.accepter_devis(tests.id('A'), p_numero, p_cle,
-    jsonb_build_object('nom', 'Client A', 'telephone', '20 000 001', 'accepte_conditions', true),
-    jsonb_build_object('ligne1', '1 rue de Rome', 'ville', 'Tunis', 'gouvernorat', 'tunis'))
+-- Accepter comme la vitrine : par l'API (PostgREST pose request.headers), sans le passage du tunnel
+-- (…_audit_abus l'exige de passer_commande appelée par l'API — pas de l'acceptation d'un devis).
+create function pg_temp.accepte(p_numero text, p_cle text) returns jsonb language plpgsql as $$
+declare
+  v jsonb;
+begin
+  perform set_config('request.headers', '{"x-forwarded-for": "198.51.100.37"}', true);
+  begin
+    v := public.accepter_devis(tests.id('A'), p_numero, p_cle,
+      jsonb_build_object('nom', 'Client A', 'telephone', '20 000 001', 'accepte_conditions', true),
+      jsonb_build_object('ligne1', '1 rue de Rome', 'ville', 'Tunis', 'gouvernorat', 'tunis'));
+  exception when others then
+    perform set_config('request.headers', '', true);
+    raise;
+  end;
+  perform set_config('request.headers', '', true);
+  return v;
+end;
 $$;
 create function pg_temp.mien(p_numero text) returns jsonb language sql as $$
   select x from jsonb_array_elements(public.mes_devis(tests.id('A'))) x where x ->> 'numero' = p_numero

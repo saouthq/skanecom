@@ -7,7 +7,10 @@ import { tourLettres } from "@/lib/courriels/lettre";
    LES TÂCHES DE FOND — vider les files d'envoi de toutes les boutiques.
 
    Chaque heure (le passage de la surveillance, avant de vérifier), ou à la
-   demande (État technique → Tâches de fond) : les e-mails de commande dus,
+   demande (État technique → Tâches de fond) : d'abord les commandes jamais
+   confirmées dont le délai de leur boutique est passé, annulées d'office
+   (réglage commande.expiration_heures, éteint par défaut) — leurs e-mails
+   partent ainsi dans le même passage ; puis les e-mails de commande dus,
    les envois à SkanFact dus, boutique par boutique, puis les lettres que
    les boutiques envoient à leurs inscrits, dans un temps
    borné — ce qui n'a pas eu le temps part au tour suivant. Chaque tour est
@@ -20,6 +23,7 @@ export type BilanTaches = {
   courriels: { faits: number; echecs: number; raison: string | null };
   skanfact: { faits: number; echecs: number; plus_tard: number; boutiques: number; raison: string | null };
   lettres: { faits: number; echecs: number; raison: string | null };
+  expirations: { faits: number; raison: string | null };
 };
 
 const enClair = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 300);
@@ -31,7 +35,27 @@ export async function viderFiles(declencheur: Declencheur, budgetMs = 25_000): P
     courriels: { faits: 0, echecs: 0, raison: null },
     skanfact: { faits: 0, echecs: 0, plus_tard: 0, boutiques: 0, raison: null },
     lettres: { faits: 0, echecs: 0, raison: null },
+    expirations: { faits: 0, raison: null },
   };
+
+  // 0. Les commandes reçues et jamais confirmées dans le délai de leur boutique : annulées d'office,
+  //    leurs pièces rendues au stock (public.commandes_expirer). Noté seulement s'il y a eu à faire.
+  const debutX = new Date().toISOString();
+  let okX = true;
+  try {
+    const { data, error } = await service.rpc("commandes_expirer", { p_limite: 500 });
+    if (error) throw new Error(error.message);
+    bilan.expirations.faits = Number(data ?? 0);
+  } catch (e) {
+    okX = false;
+    bilan.expirations.raison = enClair(e);
+  }
+  if (bilan.expirations.faits > 0 || !okX) {
+    await service.rpc("taches_noter", {
+      p_tache: "expirations", p_declencheur: declencheur, p_debut: debutX, p_ok: okX,
+      p_faits: bilan.expirations.faits, p_echecs: 0, p_detail: bilan.expirations.raison,
+    });
+  }
 
   // 1. Les e-mails de commande : dix par tour de file, tant qu'il en reste de dus.
   const debutC = new Date().toISOString();

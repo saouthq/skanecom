@@ -235,6 +235,8 @@ describe("pageFiltree : la page d'une liste filtrée", () => {
 
   test("réglage coupé (seo.pages_filtres = non), site vitrine, ou plusieurs critères : pas de page", () => {
     const f = filtres({ options: { marque: ["Delsey"] } });
+    // Les deux valeurs du choix, sur la même liste : « auto » (le défaut) la référence, « non » pas.
+    expect(pageFiltree(cadre({ reglages: { "seo.pages_filtres": "auto" } }), f, liste(8), null, 40)).not.toBeNull();
     expect(pageFiltree(cadre({ reglages: { "seo.pages_filtres": "non" } }), f, liste(8), null, 40)).toBeNull();
     expect(pageFiltree(cadre({ siteVitrine: true }), f, liste(8), null, 40)).toBeNull();
     expect(pageFiltree(cadre(), filtres({ options: { marque: ["Delsey", "Samsonite"] } }), liste(8), null, 40)).toBeNull();

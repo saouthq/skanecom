@@ -71,6 +71,8 @@ type Rpc = { fn: string; args: Record<string, unknown> };
 let rpcs: Rpc[] = [];
 let dues: unknown = [];
 let erreurDues: string | null = null;
+let expirees: unknown = 0;
+let erreurExpirer: string | null = null;
 
 beforeEach(() => {
   process.env.NEXT_PUBLIC_SUPABASE_URL = BASE;
@@ -78,6 +80,8 @@ beforeEach(() => {
   rpcs = [];
   dues = [];
   erreurDues = null;
+  expirees = 0;
+  erreurExpirer = null;
   toursCourriels = [];
   toursLettres = [];
   envoisSf = [];
@@ -87,6 +91,9 @@ beforeEach(() => {
   globalThis.fetch = mock(async (url: string | URL | Request, init?: RequestInit) => {
     const fn = String(url).replace(`${BASE}/rest/v1/rpc/`, "");
     rpcs.push({ fn, args: JSON.parse(String(init?.body ?? "{}")) });
+    if (fn === "commandes_expirer") {
+      return erreurExpirer ? Response.json({ code: "P0001", message: erreurExpirer, details: null, hint: null }, { status: 400 }) : Response.json(expirees);
+    }
     if (fn === "taches_skanfact_dues") {
       return erreurDues ? Response.json({ code: "P0001", message: erreurDues, details: null, hint: null }, { status: 400 }) : Response.json(dues);
     }
@@ -105,8 +112,9 @@ describe("viderFiles — rien de dû", () => {
       courriels: { faits: 0, echecs: 0, raison: null },
       skanfact: { faits: 0, echecs: 0, plus_tard: 0, boutiques: 0, raison: null },
       lettres: { faits: 0, echecs: 0, raison: null },
+      expirations: { faits: 0, raison: null },
     });
-    expect(rpcs.map((r) => r.fn)).toEqual(["taches_noter", "taches_skanfact_dues", "taches_noter"]);
+    expect(rpcs.map((r) => r.fn)).toEqual(["commandes_expirer", "taches_noter", "taches_skanfact_dues", "taches_noter"]);
     expect(notes().map((n) => n.p_tache)).toEqual(["courriels", "skanfact"]);
   });
 
@@ -310,5 +318,29 @@ describe("viderFiles — sans temps ni base", () => {
     expect(appelsLettres).toHaveLength(0);
     expect(b.courriels).toEqual({ faits: 0, echecs: 0, raison: null });
     expect(notes().map((n) => n.p_tache)).toEqual(["courriels", "skanfact"]);
+  });
+});
+
+describe("viderFiles — les commandes jamais confirmées (commande.expiration_heures)", () => {
+  test("d'abord, avant les e-mails (ceux des annulations partent dans le même passage) ; cinq cents au plus", async () => {
+    expirees = 3;
+    const b = await viderFiles("heure");
+    expect(rpcs[0]).toEqual({ fn: "commandes_expirer", args: { p_limite: 500 } });
+    expect(b.expirations).toEqual({ faits: 3, raison: null });
+    expect(notes("expirations")[0]).toMatchObject({ p_tache: "expirations", p_declencheur: "heure", p_ok: true, p_faits: 3, p_echecs: 0, p_detail: null });
+    expect(notes().map((n) => n.p_tache)).toEqual(["expirations", "courriels", "skanfact"]);
+  });
+
+  test("rien d'annulé : aucun tour noté", async () => {
+    await viderFiles("heure");
+    expect(notes("expirations")).toHaveLength(0);
+  });
+
+  test("la base refuse : noté en échec, et les autres files passent quand même", async () => {
+    erreurExpirer = "délai dépassé";
+    const b = await viderFiles("console");
+    expect(b.expirations).toEqual({ faits: 0, raison: "délai dépassé" });
+    expect(notes("expirations")[0]).toMatchObject({ p_ok: false, p_faits: 0, p_detail: "délai dépassé" });
+    expect(notes().map((n) => n.p_tache)).toEqual(["expirations", "courriels", "skanfact"]);
   });
 });

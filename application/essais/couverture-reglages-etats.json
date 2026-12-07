@@ -1,0 +1,922 @@
+{
+  "lisez-moi": [
+    "LES DEUX ÉTATS DE CHAQUE RÉGLAGE — tenus à la main, vérifiés par essais/couverture-reglages.mjs (colonne « deux états »).",
+    "Pour chaque réglage du catalogue : soit « libelle » (un texte affiché tel quel, qui ne change aucun comportement : on dit pourquoi),",
+    "soit « effet » (ce que le réglage change) et « etats » : pour chaque état, les tests qui le PROUVENT par une assertion sur l'effet.",
+    "États attendus : un booléen « oui » et « non » ; un choix, chacune de ses valeurs ; un entier « défaut » et « autre »,",
+    "plus « borne » quand l'entrée déclare une borne (0 = sans limite, jamais, aucune…) ; un texte de comportement « vide » et « rempli ».",
+    "Une preuve s'écrit « chemin depuis la racine du dépôt » + « » » + un extrait du titre de l'assertion (ou du test bun) :",
+    "le fichier doit exister, nommer la clé, et contenir l'extrait (les '' du SQL comptent pour une apostrophe).",
+    "Un état prouvé seulement par un test qui ne touche pas au réglage (le défaut) ne compte que si l'assertion dépend de lui."
+  ],
+  "reglages": {
+    "achats.suivi": {
+      "effet": "les prix d'achat, les marges et les fournisseurs : fermés, ou ouverts",
+      "etats": {
+        "non": [
+          "supabase/tests/157_achats_marges.sql » coupé : pas de prix d'achat",
+          "supabase/tests/209_fonctions_sans_essai.sql » coupé : pas de coûts"
+        ],
+        "oui": [
+          "supabase/tests/157_achats_marges.sql » allumé : le propriétaire lit",
+          "supabase/tests/209_fonctions_sans_essai.sql » les coûts : le prix d'achat posé, par déclinaison"
+        ]
+      }
+    },
+    "avis.invitation": {
+      "effet": "le message de livraison invite à laisser un avis",
+      "etats": {
+        "non": [
+          "supabase/tests/163_referencement_boutique.sql » sans le réglage : pas d'invitation"
+        ],
+        "oui": [
+          "supabase/tests/163_referencement_boutique.sql » le module avis et le réglage : le message de livraison invite"
+        ]
+      }
+    },
+    "avis.photos": {
+      "effet": "les photos jointes aux avis : refusées et cachées, ou acceptées et montrées",
+      "etats": {
+        "non": [
+          "supabase/tests/52_avis_photos.sql » réglage coupé : pas de photo",
+          "supabase/tests/52_avis_photos.sql » réglage coupé : l'avis reste, ses photos ne paraissent plus"
+        ],
+        "oui": [
+          "supabase/tests/52_avis_photos.sql » publié : ses trois photos, dans leur ordre"
+        ]
+      }
+    },
+    "catalogue.achetes_ensemble": {
+      "effet": "« Souvent achetés ensemble » sur la fiche",
+      "etats": {
+        "non": [
+          "supabase/tests/51_achetes_ensemble.sql » réglage coupé : rien",
+          "application/tests/unitaires/racine-1-boutique.test.ts » éteints par défaut"
+        ],
+        "oui": [
+          "supabase/tests/51_achetes_ensemble.sql » un visiteur voit la housse, achetée deux fois avec la valise",
+          "application/tests/unitaires/racine-1-boutique.test.ts » allumés par true"
+        ]
+      }
+    },
+    "catalogue.afficher_prix_barres": {
+      "effet": "l'ancien prix barré à côté du prix (le cadre de la vitrine, lib/boutique.ts)",
+      "etats": {
+        "non": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » éteints par défaut"
+        ],
+        "oui": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » Konnect, la facture société et les prix barrés suivent leur réglage"
+        ]
+      }
+    },
+    "catalogue.ajout_carte": {
+      "effet": "« Ajouter » directement depuis la carte d'un produit (le cadre de la vitrine)",
+      "etats": {
+        "non": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » éteints par défaut"
+        ],
+        "oui": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » allumés par true"
+        ]
+      }
+    },
+    "catalogue.favoris": {
+      "effet": "les favoris : rien n'est gardé, ou la liste rejoint le compte",
+      "etats": {
+        "non": [
+          "supabase/tests/50_favoris.sql » réglage coupé : rien n'est gardé",
+          "application/tests/unitaires/racine-1-boutique.test.ts » éteints par défaut"
+        ],
+        "oui": [
+          "supabase/tests/50_favoris.sql » connectée : la liste du navigateur rejoint le compte",
+          "application/tests/unitaires/racine-1-boutique.test.ts » allumés par true"
+        ]
+      }
+    },
+    "catalogue.filtres_rapides": {
+      "effet": "les filtres rapides en tête du catalogue (le cadre de la vitrine)",
+      "etats": {
+        "non": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » éteints par défaut"
+        ],
+        "oui": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » allumés par true"
+        ]
+      }
+    },
+    "catalogue.guide_pointures": {
+      "effet": "le guide des pointures sur la fiche (le cadre de la vitrine)",
+      "etats": {
+        "non": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » éteints par défaut"
+        ],
+        "oui": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » allumés par true"
+        ]
+      }
+    },
+    "catalogue.marque_carte": {
+      "effet": "la marque sur les cartes produit (le cadre de la vitrine)",
+      "etats": {
+        "non": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » éteints par défaut"
+        ],
+        "oui": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » allumés par true"
+        ]
+      }
+    },
+    "catalogue.precommandes": {
+      "effet": "une pièce épuisée annoncée en arrivage : refusée, ou commandée en précommande",
+      "etats": {
+        "non": [
+          "supabase/tests/88_precommandes.sql » réglage coupé : la pièce épuisée ne se commande pas, même annoncée"
+        ],
+        "oui": [
+          "supabase/tests/88_precommandes.sql » deux valises rouges, épuisées : en précommande, arrivée prévue dans dix jours"
+        ]
+      }
+    },
+    "catalogue.prevenir_retour": {
+      "effet": "« Prévenez-moi du retour » d'une pièce épuisée",
+      "etats": {
+        "non": [
+          "supabase/tests/47_alertes_retour.sql » réglage coupé : la boutique ne propose pas l'alerte",
+          "application/tests/unitaires/racine-1-boutique.test.ts » éteints par défaut"
+        ],
+        "oui": [
+          "supabase/tests/47_alertes_retour.sql » la valise épuisée : la demande est notée",
+          "application/tests/unitaires/racine-1-boutique.test.ts » allumés par true"
+        ]
+      }
+    },
+    "catalogue.recherche_phrase": {
+      "effet": "la recherche par phrase (le cadre de la vitrine)",
+      "etats": {
+        "non": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » éteints par défaut"
+        ],
+        "oui": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » allumés par true"
+        ]
+      }
+    },
+    "commande.achat_express": {
+      "effet": "« Commander maintenant » sur la fiche (le cadre de la vitrine)",
+      "etats": {
+        "non": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » éteints par défaut"
+        ],
+        "oui": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » allumés par true"
+        ]
+      }
+    },
+    "commande.annulation_client": {
+      "effet": "le client annule lui-même une commande reçue, ou doit appeler la boutique",
+      "etats": {
+        "non": [
+          "supabase/tests/142_annulation_client.sql » réglage coupé (par défaut) : il appelle la boutique"
+        ],
+        "oui": [
+          "supabase/tests/142_annulation_client.sql » réglage allumé, commande reçue : il l'annule"
+        ]
+      }
+    },
+    "commande.courriel_equipe": {
+      "effet": "l'équipe reçoit un e-mail à chaque commande de la vitrine et à chaque annulation par le client",
+      "etats": {
+        "non": [
+          "supabase/tests/220_reglages_deux_etats.sql » commande.courriel_equipe coupé (défaut) : une commande de la vitrine prévient le client, pas l'équipe",
+          "supabase/tests/220_reglages_deux_etats.sql » commande.courriel_equipe coupé : l'annulation par le client ne part pas à l'équipe"
+        ],
+        "oui": [
+          "supabase/tests/220_reglages_deux_etats.sql » commande.courriel_equipe allumé : l'équipe est prévenue de la commande de la vitrine",
+          "supabase/tests/220_reglages_deux_etats.sql » commande.courriel_equipe allumé : l'annulation par le client part à l'équipe",
+          "supabase/tests/100_courriels_commandes.sql » commande de la vitrine : « reçue » au client, et l'équipe prévenue"
+        ]
+      }
+    },
+    "commande.courriels_client": {
+      "effet": "le client reçoit un e-mail à chaque étape de sa commande",
+      "etats": {
+        "non": [
+          "supabase/tests/100_courriels_commandes.sql » par défaut, aucun e-mail de commande",
+          "supabase/tests/100_courriels_commandes.sql » la boutique B, réglage coupé : rien"
+        ],
+        "oui": [
+          "supabase/tests/100_courriels_commandes.sql » expédiée : un e-mail au client part dans la file"
+        ]
+      }
+    },
+    "commande.facture_societe": {
+      "effet": "la facture au nom d'une société, demandée depuis la vitrine",
+      "etats": {
+        "non": [
+          "supabase/tests/107_facturation_commande.sql » réglage coupé (par défaut) : la vitrine ne la demande pas"
+        ],
+        "oui": [
+          "supabase/tests/107_facturation_commande.sql » avec son jeton : la facture est demandée"
+        ]
+      }
+    },
+    "commande.relance_paniers": {
+      "effet": "le panier d'un client connecté est gardé pour la relance",
+      "etats": {
+        "non": [
+          "supabase/tests/48_paniers_abandonnes.sql » réglage coupé : rien n'est gardé",
+          "supabase/tests/48_paniers_abandonnes.sql » le réglage coupé : les paniers gardés s'effacent"
+        ],
+        "oui": [
+          "supabase/tests/48_paniers_abandonnes.sql » connectée : le panier est gardé"
+        ]
+      }
+    },
+    "compte.mot_de_passe": {
+      "effet": "la connexion par mot de passe proposée à côté du code (le cadre de la vitrine)",
+      "etats": {
+        "non": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » éteints par défaut"
+        ],
+        "oui": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » allumés par true"
+        ]
+      }
+    },
+    "compte.obligatoire": {
+      "effet": "commander exige un compte, ou se fait en invité",
+      "etats": {
+        "oui": [
+          "supabase/tests/10_tunnel.sql » par défaut, un visiteur sans compte ne commande pas : il se connecte"
+        ],
+        "non": [
+          "supabase/tests/10_tunnel.sql » quand la boutique l'autorise, un visiteur commande en invité"
+        ]
+      }
+    },
+    "equipe.preparation_restreinte": {
+      "effet": "la préparation ne lit plus le fichier clients ni les devis",
+      "etats": {
+        "non": [
+          "supabase/tests/216_audit_donnees.sql » restriction éteinte : la préparation lit le fichier clients, comme avant"
+        ],
+        "oui": [
+          "supabase/tests/216_audit_donnees.sql » attaque : allumée, la préparation ne lit plus les clients par l'API",
+          "supabase/tests/184_preparation_restreinte.sql » allumé : plus de liste des clients"
+        ]
+      }
+    },
+    "fidelite.actif": {
+      "effet": "chaque palier d'achats livrés donne un bon de fidélité",
+      "etats": {
+        "non": [
+          "supabase/tests/220_reglages_deux_etats.sql » fidelite.actif coupé (défaut) : 600 TND livrés, Promotions ouvert, aucun bon",
+          "supabase/tests/220_reglages_deux_etats.sql » fidelite.actif coupé : la cliente ne voit aucun programme"
+        ],
+        "oui": [
+          "supabase/tests/220_reglages_deux_etats.sql » fidelite.actif allumé : 600 TND livrés franchissent le palier par défaut",
+          "supabase/tests/160_repartition_fidelite.sql » 25 TND livrés, palier de 10 : un bon (au plus un par livraison)"
+        ]
+      }
+    },
+    "livraison.seuil_apres_remise": {
+      "effet": "le seuil de la livraison offerte se juge avant, ou après, la remise du code",
+      "etats": {
+        "non": [
+          "supabase/tests/206_restes_relecture.sql » réglage éteint (par défaut) : le seuil se juge avant la remise, la livraison reste offerte"
+        ],
+        "oui": [
+          "supabase/tests/206_restes_relecture.sql » réglage allumé : 278 TND payés, sous le seuil, les frais reviennent"
+        ]
+      }
+    },
+    "livraison.supplement_poids": {
+      "effet": "le supplément des colis lourds (les tranches de poids) s'ajoute aux frais",
+      "etats": {
+        "non": [
+          "supabase/tests/220_reglages_deux_etats.sql » livraison.supplement_poids coupé (défaut) : une tranche existe, le colis de 9 kg ne paie rien de plus",
+          "supabase/tests/30_livraison_poids.sql » réglage coupé : la vitrine n'annonce plus de tranches"
+        ],
+        "oui": [
+          "supabase/tests/220_reglages_deux_etats.sql » livraison.supplement_poids allumé : la tranche s'ajoute aux frais de la zone",
+          "supabase/tests/30_livraison_poids.sql » le devis pèse le panier (3 × 3 kg) et dit son supplément"
+        ]
+      }
+    },
+    "paiement.cod_actif": {
+      "effet": "le paiement à la livraison : ouvert, ou fermé",
+      "etats": {
+        "oui": [
+          "supabase/tests/10_tunnel.sql » quand la boutique l'autorise, un visiteur commande en invité",
+          "application/tests/unitaires/racine-1-boutique.test.ts » le paiement à la livraison est actif par défaut, et peut être coupé"
+        ],
+        "non": [
+          "supabase/tests/10_tunnel.sql » sans paiement à la livraison ni paiement en ligne, rien ne se commande",
+          "application/tests/unitaires/racine-1-boutique.test.ts » le paiement à la livraison est actif par défaut, et peut être coupé"
+        ]
+      }
+    },
+    "paiement.konnect_actif": {
+      "effet": "le paiement en ligne (Konnect), compte branché et module ouvert",
+      "etats": {
+        "non": [
+          "supabase/tests/220_reglages_deux_etats.sql » paiement.konnect_actif coupé (défaut) : le compte branché ne suffit pas, Konnect n'est pas prêt",
+          "supabase/tests/220_reglages_deux_etats.sql » paiement.konnect_actif coupé, paiement à la livraison coupé : rien ne se commande"
+        ],
+        "oui": [
+          "supabase/tests/220_reglages_deux_etats.sql » paiement.konnect_actif allumé : Konnect est prêt",
+          "supabase/tests/220_reglages_deux_etats.sql » paiement.konnect_actif allumé : la commande part, payée en ligne ensuite",
+          "supabase/tests/106_konnect.sql » Konnect est prêt pour A"
+        ]
+      }
+    },
+    "seo.flux_google": {
+      "effet": "le flux produits pour Google Merchant Center",
+      "etats": {
+        "non": [
+          "supabase/tests/162_referencement.sql » réglage coupé : le flux est vide",
+          "application/tests/unitaires/racine-4-seo.test.ts » le flux Google est publié seulement si le réglage vaut vrai"
+        ],
+        "oui": [
+          "supabase/tests/162_referencement.sql » réglage ouvert : le flux liste les produits en vente",
+          "application/tests/unitaires/racine-4-seo.test.ts » le flux Google est publié seulement si le réglage vaut vrai"
+        ]
+      }
+    },
+    "stock.lieux": {
+      "effet": "plusieurs lieux de stock : l'onglet « Lieux » et la répartition (gestion_lieux.actif, lib/gestion/stock.ts)",
+      "etats": {
+        "non": [
+          "supabase/tests/179_lieux_stock.sql » le réglage est coupé par défaut",
+          "supabase/tests/220_reglages_deux_etats.sql » stock.lieux coupé (défaut) : un seul stock, pas d'onglet « Lieux »",
+          "application/essais/parcours-complements-achats.mjs » les lieux recoupés : l'onglet « Lieux » s'en va"
+        ],
+        "oui": [
+          "supabase/tests/220_reglages_deux_etats.sql » stock.lieux allumé : les lieux s'ouvrent, l'onglet « Lieux » paraît",
+          "application/essais/parcours-complements-achats.mjs » l'onglet « Lieux » paraît dans les écrans du stock"
+        ]
+      }
+    },
+    "stock.retour_au_colis_revenu": {
+      "effet": "un colis refusé rend son stock au refus, ou quand il revient (« Colis revenu »)",
+      "etats": {
+        "non": [
+          "supabase/tests/220_reglages_deux_etats.sql » stock.retour_au_colis_revenu coupé (défaut) : le refus rend la pièce au stock aussitôt"
+        ],
+        "oui": [
+          "supabase/tests/153_retour_colis.sql » réglage allumé : le colis est chez le livreur, le stock n'est pas encore rendu"
+        ]
+      }
+    },
+    "vitrine.formulaire_contact": {
+      "effet": "le formulaire de contact de la vitrine prend des demandes",
+      "etats": {
+        "non": [
+          "supabase/tests/119_demandes_contact.sql » formulaire coupé (par défaut) : refusé"
+        ],
+        "oui": [
+          "supabase/tests/119_demandes_contact.sql » la demande reçoit son numéro"
+        ]
+      }
+    },
+    "vitrine.installable": {
+      "effet": "la vitrine s'installe comme une application (le cadre de la vitrine)",
+      "etats": {
+        "non": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » éteints par défaut"
+        ],
+        "oui": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » allumés par true"
+        ]
+      }
+    },
+    "vitrine.lettre": {
+      "effet": "l'inscription à la lettre d'information",
+      "etats": {
+        "non": [
+          "supabase/tests/55_lettre.sql » réglage coupé : pas d'inscription",
+          "application/tests/unitaires/racine-1-boutique.test.ts » la lettre et son accroche ; sans accroche, null ; sans lettre, rien"
+        ],
+        "oui": [
+          "supabase/tests/55_lettre.sql » le serveur reçoit le jeton du lien, pour l'e-mail",
+          "application/tests/unitaires/racine-1-boutique.test.ts » la lettre et son accroche ; sans accroche, null ; sans lettre, rien"
+        ]
+      }
+    },
+    "vitrine.partage": {
+      "effet": "les boutons de partage sur la fiche (le cadre de la vitrine)",
+      "etats": {
+        "non": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » éteints par défaut"
+        ],
+        "oui": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » allumés par true"
+        ]
+      }
+    },
+    "vitrine.prix_masques": {
+      "effet": "en site vitrine seulement : ni prix ni flux Google",
+      "etats": {
+        "non": [
+          "supabase/tests/220_reglages_deux_etats.sql » vitrine.prix_masques coupé (défaut) : le flux Google liste les produits",
+          "supabase/tests/220_reglages_deux_etats.sql » vitrine.prix_masques coupé en site vitrine : les prix se voient, le flux est publié"
+        ],
+        "oui": [
+          "supabase/tests/220_reglages_deux_etats.sql » vitrine.prix_masques allumé en site vitrine : ni prix ni flux",
+          "supabase/tests/220_reglages_deux_etats.sql » vitrine.prix_masques allumé sur une boutique en ligne : sans effet",
+          "application/tests/unitaires/racine-1-boutique.test.ts » les prix masqués n'existent qu'en site vitrine"
+        ]
+      }
+    },
+    "vitrine.signature_pied": {
+      "effet": "le nom de la boutique en grand au pied de page (le cadre de la vitrine)",
+      "etats": {
+        "non": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » éteints par défaut"
+        ],
+        "oui": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » allumés par true"
+        ]
+      }
+    },
+    "vitrine.site_vitrine": {
+      "effet": "un site vitrine : la base refuse toute commande",
+      "etats": {
+        "non": [
+          "supabase/tests/73_site_vitrine.sql » une boutique en ligne : la commande passe"
+        ],
+        "oui": [
+          "supabase/tests/73_site_vitrine.sql » en site vitrine : la base refuse la commande"
+        ]
+      }
+    },
+    "vitrine.statistiques": {
+      "effet": "la mesure d'audience de la vitrine compte les visites",
+      "etats": {
+        "non": [
+          "supabase/tests/53_visites.sql » réglage coupé : rien n'est compté"
+        ],
+        "oui": [
+          "supabase/tests/53_visites.sql » un visiteur : une visite"
+        ]
+      }
+    },
+    "vitrine.whatsapp_flottant": {
+      "effet": "le bouton WhatsApp flottant (avec un numéro)",
+      "etats": {
+        "non": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » le bouton WhatsApp flottant demande le réglage ET un numéro"
+        ],
+        "oui": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » le bouton WhatsApp flottant demande le réglage ET un numéro"
+        ]
+      }
+    },
+    "avis.moderation": {
+      "effet": "un avis attend sa relecture, ou paraît aussitôt",
+      "etats": {
+        "a_priori": [
+          "supabase/tests/39_avis.sql » l'avis part, en attente de relecture (réglage par défaut)"
+        ],
+        "automatique": [
+          "supabase/tests/39_avis.sql » publication automatique : l'avis paraît aussitôt, même sans texte"
+        ]
+      }
+    },
+    "backoffice.accueil": {
+      "effet": "la page où l'équipe arrive dans le backoffice (route gestion/[slug]/entree)",
+      "etats": {
+        "commandes": [
+          "application/tests/unitaires/gestion-11-reglages-arrivee.test.ts » backoffice.accueil absent (défaut « commandes ») : les commandes",
+          "application/tests/unitaires/gestion-11-reglages-arrivee.test.ts » backoffice.accueil = commandes : les commandes"
+        ],
+        "aujourdhui": [
+          "application/tests/unitaires/gestion-11-reglages-arrivee.test.ts » backoffice.accueil = aujourdhui : le travail du jour"
+        ]
+      }
+    },
+    "commande.messages_client": {
+      "effet": "les messages au client à chaque étape : aucun, par SMS, par WhatsApp",
+      "etats": {
+        "aucun": [
+          "supabase/tests/159_messages_client.sql » coupé : aucun message",
+          "supabase/tests/220_reglages_deux_etats.sql » commande.messages_client = aucun, choisi : l'étape suivante ne part plus"
+        ],
+        "sms": [
+          "supabase/tests/159_messages_client.sql » allumé (sms) : « remise au livreur » part en SMS"
+        ],
+        "whatsapp": [
+          "supabase/tests/220_reglages_deux_etats.sql » commande.messages_client = whatsapp : « confirmée » part par WhatsApp"
+        ]
+      }
+    },
+    "commande.mode_confirmation": {
+      "effet": "la commande attend l'appel de confirmation, ou se confirme seule",
+      "etats": {
+        "telephonique": [
+          "supabase/tests/220_reglages_deux_etats.sql » commande.mode_confirmation = telephonique (défaut) : la commande attend l'appel, reçue",
+          "application/tests/unitaires/racine-1-boutique.test.ts » la confirmation par téléphone est celle par défaut"
+        ],
+        "automatique": [
+          "supabase/tests/10_tunnel.sql » elle passe seule en confirmée, horodatée, sans auteur dans l'historique",
+          "application/tests/unitaires/racine-1-boutique.test.ts » « automatique » coupe le rappel"
+        ]
+      }
+    },
+    "compte.verification": {
+      "effet": "le canal du code de connexion de l'acheteur (lib/connexion.ts, verificationDe)",
+      "etats": {
+        "sms": [
+          "application/tests/unitaires/racine-2-connexion.test.ts » SMS branchés : « sms » et « email » sont repris tels quels"
+        ],
+        "email": [
+          "application/tests/unitaires/racine-2-connexion.test.ts » SMS branchés : « sms » et « email » sont repris tels quels"
+        ],
+        "les_deux": [
+          "application/tests/unitaires/racine-2-connexion.test.ts » SMS branchés : par défaut, ou pour une valeur inconnue, les deux"
+        ]
+      }
+    },
+    "legal.retour_frais": {
+      "effet": "les frais de retour à la charge du client, ou de la boutique (pages légales, données structurées)",
+      "etats": {
+        "client": [
+          "application/tests/unitaires/racine-2-legal.test.ts » le retour n'est offert que si le réglage dit « boutique »",
+          "application/tests/unitaires/racine-4-seo.test.ts » le retour réglé (jours de rétractation) : sa politique, frais à la charge de la boutique ou du client"
+        ],
+        "boutique": [
+          "application/tests/unitaires/racine-2-legal.test.ts » chaque réglage legal.* et le téléphone sont repris",
+          "application/tests/unitaires/racine-4-seo.test.ts » le retour réglé (jours de rétractation) : sa politique, frais à la charge de la boutique ou du client"
+        ]
+      }
+    },
+    "livraison.mode_frais": {
+      "effet": "les frais de livraison : le même tarif partout, ou celui de la zone",
+      "etats": {
+        "fixe": [
+          "supabase/tests/220_reglages_deux_etats.sql » livraison.mode_frais = fixe (défaut) : le tarif fixe partout, même là où une zone existe",
+          "application/tests/unitaires/racine-1-boutique.test.ts » le mode fixe est celui par défaut"
+        ],
+        "zone": [
+          "supabase/tests/220_reglages_deux_etats.sql » livraison.mode_frais = zone : le tarif de la zone",
+          "application/tests/unitaires/racine-1-boutique.test.ts » au tarif par zone, la fourchette réelle du moins cher au plus cher"
+        ]
+      }
+    },
+    "seo.pages_filtres": {
+      "effet": "une liste filtrée par un seul critère devient une page référencée",
+      "etats": {
+        "auto": [
+          "application/tests/unitaires/racine-4-seo.test.ts » réglage coupé (seo.pages_filtres = non), site vitrine, ou plusieurs critères : pas de page",
+          "application/tests/unitaires/racine-4-seo.test.ts » produits) la page se référence ; en dessous, non"
+        ],
+        "non": [
+          "application/tests/unitaires/racine-4-seo.test.ts » réglage coupé (seo.pages_filtres = non), site vitrine, ou plusieurs critères : pas de page"
+        ]
+      }
+    },
+    "seo.robots_ia": {
+      "effet": "les robots des assistants (IA) autorisés ou refusés dans robots.txt",
+      "etats": {
+        "autoriser": [
+          "application/tests/unitaires/racine-4-seo.test.ts » les robots des assistants sont bienvenus par défaut ; refusés seulement sur « refuser »"
+        ],
+        "refuser": [
+          "application/tests/unitaires/racine-4-seo.test.ts » les robots des assistants sont bienvenus par défaut ; refusés seulement sur « refuser »"
+        ]
+      }
+    },
+    "commande.max_en_attente": {
+      "effet": "les commandes en attente par numéro de téléphone",
+      "borne": "0 : sans limite",
+      "etats": {
+        "défaut": [
+          "supabase/tests/10_tunnel.sql » troisième commande en attente pour ce numéro : acceptée (limite par défaut : 3)",
+          "supabase/tests/10_tunnel.sql » la quatrième attend que les trois premières aient été confirmées ou annulées"
+        ],
+        "autre": [
+          "supabase/tests/220_reglages_deux_etats.sql » commande.max_en_attente = 1 : une commande attend déjà pour ce numéro, la deuxième est refusée"
+        ],
+        "borne": [
+          "supabase/tests/10_tunnel.sql » réglée à 0, la limite disparaît"
+        ]
+      }
+    },
+    "commande.max_par_article": {
+      "effet": "le plafond de pièces d'un article par commande en ligne",
+      "borne": "0 : sans plafond (la limite technique d'une ligne reste 999)",
+      "etats": {
+        "défaut": [
+          "supabase/tests/217_audit_abus.sql » par défaut, 500 vis à l'unité passent",
+          "supabase/tests/217_audit_abus.sql » et un gros chantier aussi : 999 vis et 999 forets"
+        ],
+        "autre": [
+          "supabase/tests/217_audit_abus.sql » une boutique qui plafonne à 5 par article : 5 passent",
+          "supabase/tests/217_audit_abus.sql » 6 sont refusés"
+        ],
+        "borne": [
+          "supabase/tests/217_audit_abus.sql » 0 : sans plafond (la limite technique d'une ligne reste 999)"
+        ]
+      }
+    },
+    "commande.max_par_visiteur": {
+      "effet": "les commandes d'un même visiteur dans l'heure",
+      "borne": "0 : sans limite",
+      "etats": {
+        "défaut": [
+          "supabase/tests/220_reglages_deux_etats.sql » commande.max_par_visiteur par défaut (10) : neuf commandes dans l'heure, la dixième passe",
+          "supabase/tests/220_reglages_deux_etats.sql » commande.max_par_visiteur par défaut (10) : la onzième du même visiteur est refusée"
+        ],
+        "autre": [
+          "supabase/tests/217_audit_abus.sql » troisième commande du même visiteur dans l'heure : refusée"
+        ],
+        "borne": [
+          "supabase/tests/217_audit_abus.sql » 0 : sans limite"
+        ]
+      }
+    },
+    "commande.max_pieces": {
+      "effet": "le plafond de pièces par commande en ligne",
+      "borne": "0 : sans plafond",
+      "etats": {
+        "défaut": [
+          "supabase/tests/217_audit_abus.sql » au-delà de 2 000 pièces par commande (défaut) : refusé"
+        ],
+        "autre": [
+          "supabase/tests/217_audit_abus.sql » plafond de la commande à 30 : 31 pièces sont refusées"
+        ],
+        "borne": [
+          "supabase/tests/217_audit_abus.sql » 0 : sans plafond (la limite technique d'une ligne reste 999)"
+        ]
+      }
+    },
+    "fidelite.palier_millimes": {
+      "effet": "le montant d'achats livrés qui donne un bon",
+      "etats": {
+        "défaut": [
+          "supabase/tests/220_reglages_deux_etats.sql » fidelite.actif allumé : 600 TND livrés franchissent le palier par défaut (fidelite.palier_millimes, 500 TND)",
+          "supabase/tests/220_reglages_deux_etats.sql » la cliente lit le palier par défaut (500 TND)"
+        ],
+        "autre": [
+          "supabase/tests/160_repartition_fidelite.sql » 25 TND livrés, palier de 10 : un bon (au plus un par livraison)"
+        ]
+      }
+    },
+    "fidelite.remise_pourcentage": {
+      "effet": "la remise du bon de fidélité",
+      "etats": {
+        "défaut": [
+          "supabase/tests/220_reglages_deux_etats.sql » un bon de 5 % (fidelite.remise_pourcentage par défaut)"
+        ],
+        "autre": [
+          "supabase/tests/209_fonctions_sans_essai.sql » la remise de fidélité réglée (12 %) est celle annoncée à la cliente"
+        ]
+      }
+    },
+    "legal.retractation_jours": {
+      "effet": "le délai de rétractation (pages légales, données structurées, fin du délai d'une commande)",
+      "borne": "le plancher légal : jamais moins de 10 jours ouvrables",
+      "etats": {
+        "défaut": [
+          "application/tests/unitaires/racine-2-legal.test.ts » une durée illisible revient aux dix jours"
+        ],
+        "autre": [
+          "supabase/tests/205_relecture.sql » 30 jours ouvrables : une livraison d'il y a 35 jours est encore dans le délai",
+          "application/tests/unitaires/racine-2-legal.test.ts » une durée écrite en texte se lit"
+        ],
+        "borne": [
+          "application/tests/unitaires/racine-2-legal.test.ts » la rétractation ne descend jamais sous dix jours"
+        ]
+      }
+    },
+    "livraison.frais_fixes_millimes": {
+      "effet": "le tarif fixe de la livraison (partout en mode fixe, hors zone en mode zone)",
+      "borne": "0 : livraison offerte",
+      "etats": {
+        "défaut": [
+          "supabase/tests/220_reglages_deux_etats.sql » livraison.frais_fixes_millimes par défaut : 7,000 TND"
+        ],
+        "autre": [
+          "supabase/tests/220_reglages_deux_etats.sql » livraison.frais_fixes_millimes = 8 000 : 8,000 TND hors zone",
+          "application/tests/unitaires/racine-1-boutique.test.ts » des frais fixes de 7 dinars s'annoncent"
+        ],
+        "borne": [
+          "supabase/tests/220_reglages_deux_etats.sql » livraison.frais_fixes_millimes = 0 : la livraison au tarif fixe est offerte",
+          "application/tests/unitaires/racine-1-boutique.test.ts » une livraison offerte partout (frais fixes à 0)"
+        ]
+      }
+    },
+    "livraison.seuil_gratuite_millimes": {
+      "effet": "le montant d'achats à partir duquel la livraison est offerte",
+      "borne": "0 : jamais offerte (c'est le défaut)",
+      "etats": {
+        "défaut": [
+          "supabase/tests/220_reglages_deux_etats.sql » livraison.seuil_gratuite_millimes par défaut (0) : jamais offerte"
+        ],
+        "autre": [
+          "supabase/tests/220_reglages_deux_etats.sql » livraison.seuil_gratuite_millimes = 300 000 : la zone se paie sous le seuil, offerte dès le seuil",
+          "supabase/tests/10_tunnel.sql » au-dessus du seuil de la boutique, la livraison est offerte dans le devis"
+        ],
+        "borne": [
+          "supabase/tests/220_reglages_deux_etats.sql » livraison.seuil_gratuite_millimes par défaut (0) : jamais offerte",
+          "application/tests/unitaires/racine-1-boutique.test.ts » un seuil nul ou négatif veut dire « jamais offerte »"
+        ]
+      }
+    },
+    "retrait.delai_heures": {
+      "effet": "le temps de préparation annoncé pour un retrait en magasin",
+      "etats": {
+        "défaut": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » 24 h de préparation par défaut"
+        ],
+        "autre": [
+          "supabase/tests/24_retrait.sql » le devis en retrait : gratuit, avec le magasin et son temps de préparation"
+        ]
+      }
+    },
+    "sav.garantie_mois": {
+      "effet": "la garantie annoncée, et si une demande de SAV est sous garantie",
+      "borne": "0 : sans garantie (c'est le défaut)",
+      "etats": {
+        "défaut": [
+          "supabase/tests/31_sav.sql » sans garantie annoncée : rien à dire"
+        ],
+        "autre": [
+          "supabase/tests/31_sav.sql » livrée il y a deux mois, garantie un an : sous garantie"
+        ],
+        "borne": [
+          "supabase/tests/31_sav.sql » sans garantie annoncée : rien à dire",
+          "application/tests/unitaires/racine-1-boutique.test.ts » le service après-vente annonce sa garantie en mois ; sans durée, 0"
+        ]
+      }
+    },
+    "commande.prefixe_numero": {
+      "effet": "le début des numéros de commande",
+      "etats": {
+        "vide": [
+          "supabase/tests/220_reglages_deux_etats.sql » commande.prefixe_numero vide : les trois premières lettres de la boutique"
+        ],
+        "rempli": [
+          "supabase/tests/220_reglages_deux_etats.sql » commande.prefixe_numero rempli (« MAY ») : MAY-2026-00…"
+        ]
+      }
+    },
+    "contact.whatsapp": {
+      "effet": "le numéro WhatsApp ouvre le bouton WhatsApp (flottant, et sur les fiches d'un site vitrine)",
+      "etats": {
+        "vide": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » un numéro de moins de huit chiffres n'est pas un WhatsApp",
+          "application/tests/unitaires/racine-1-boutique.test.ts » le bouton WhatsApp flottant demande le réglage ET un numéro"
+        ],
+        "rempli": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » le WhatsApp ne garde que les chiffres",
+          "application/tests/unitaires/racine-1-boutique.test.ts » le bouton WhatsApp flottant demande le réglage ET un numéro"
+        ]
+      }
+    },
+    "pub.pixel_meta": {
+      "effet": "le pixel Meta chargé dans la page (mesure publicitaire)",
+      "etats": {
+        "vide": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » un identifiant mal formé ne s'écrit jamais dans la page"
+        ],
+        "rempli": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » un pixel Meta de 10 à 20 chiffres",
+          "application/tests/unitaires/racine-1-boutique.test.ts » un seul pixel lisible suffit"
+        ]
+      }
+    },
+    "pub.pixel_tiktok": {
+      "effet": "le pixel TikTok chargé dans la page (mesure publicitaire)",
+      "etats": {
+        "vide": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » un identifiant mal formé ne s'écrit jamais dans la page"
+        ],
+        "rempli": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » un pixel TikTok de 16 à 24 capitales ou chiffres",
+          "application/tests/unitaires/racine-1-boutique.test.ts » un seul pixel lisible suffit"
+        ]
+      }
+    },
+    "retrait.adresse": {
+      "effet": "sans adresse du magasin, le retrait n'est pas proposé",
+      "etats": {
+        "vide": [
+          "supabase/tests/24_retrait.sql » module actif, mais le magasin sans adresse : pas encore",
+          "application/tests/unitaires/racine-1-boutique.test.ts » le retrait en magasin demande le module, l'adresse et la ville"
+        ],
+        "rempli": [
+          "supabase/tests/24_retrait.sql » le devis en retrait : gratuit, avec le magasin et son temps de préparation"
+        ]
+      }
+    },
+    "retrait.ville": {
+      "effet": "sans ville du magasin, le retrait n'est pas proposé",
+      "etats": {
+        "vide": [
+          "supabase/tests/24_retrait.sql » module actif, mais le magasin sans adresse : pas encore",
+          "application/tests/unitaires/racine-1-boutique.test.ts » le retrait en magasin demande le module, l'adresse et la ville"
+        ],
+        "rempli": [
+          "supabase/tests/24_retrait.sql » le devis en retrait : gratuit, avec le magasin et son temps de préparation"
+        ]
+      }
+    },
+    "vitrine.contact_sujets": {
+      "effet": "les objets proposés au formulaire de contact : seuls eux sont acceptés",
+      "etats": {
+        "vide": [
+          "supabase/tests/220_reglages_deux_etats.sql » vitrine.contact_sujets vide : la boutique ne propose aucun objet, un objet envoyé est refusé",
+          "supabase/tests/220_reglages_deux_etats.sql » vitrine.contact_sujets vide : la demande sans objet part"
+        ],
+        "rempli": [
+          "supabase/tests/220_reglages_deux_etats.sql » vitrine.contact_sujets rempli : un objet de la liste part",
+          "supabase/tests/220_reglages_deux_etats.sql » vitrine.contact_sujets rempli : un objet hors de la liste est refusé",
+          "supabase/tests/119_demandes_contact.sql » un objet hors des choix de la boutique : refusé"
+        ]
+      }
+    },
+    "catalogue.revendeur_officiel": {
+      "libelle": "une mention affichée sur les fiches (« Revendeur officiel … »), recopiée telle quelle"
+    },
+    "contact.facebook": {
+      "libelle": "un lien vers la page Facebook, au pied de page"
+    },
+    "contact.horaires": {
+      "libelle": "les horaires affichés au pied de page et sur la page contact"
+    },
+    "contact.instagram": {
+      "libelle": "un lien vers le compte Instagram, au pied de page"
+    },
+    "contact.telephone": {
+      "libelle": "le numéro affiché (pied de page, pages légales, e-mails, reçus)"
+    },
+    "contact.tiktok": {
+      "libelle": "un lien vers le compte TikTok, au pied de page"
+    },
+    "legal.adresse": {
+      "libelle": "l'adresse des mentions légales et des reçus"
+    },
+    "legal.email": {
+      "libelle": "l'adresse électronique des mentions légales (sa forme est contrôlée à la saisie : test 193)"
+    },
+    "legal.forme_juridique": {
+      "libelle": "la forme juridique des mentions légales"
+    },
+    "legal.identifiant_rne": {
+      "libelle": "l'identifiant RNE des mentions légales (sa forme est contrôlée à la saisie : test 193)"
+    },
+    "legal.inpdp_reference": {
+      "libelle": "la référence de la déclaration INPDP, dans la politique de confidentialité"
+    },
+    "legal.matricule_fiscal": {
+      "libelle": "le matricule fiscal des mentions légales et des reçus (sa forme est contrôlée à la saisie : test 193)"
+    },
+    "legal.raison_sociale": {
+      "libelle": "la raison sociale des mentions légales et des reçus"
+    },
+    "livraison.transporteur": {
+      "libelle": "le nom du transporteur, recopié sur la commande et annoncé à l'acheteur"
+    },
+    "retrait.horaires": {
+      "libelle": "les horaires du magasin, annoncés pour un retrait"
+    },
+    "seo.bing_verification": {
+      "libelle": "un code recopié dans une balise de validation Bing (sa forme est contrôlée à la saisie : test 162)"
+    },
+    "seo.description": {
+      "libelle": "la description de l'accueil pour les moteurs"
+    },
+    "seo.google_verification": {
+      "libelle": "un code recopié dans une balise de validation Google (sa forme est contrôlée à la saisie : test 162)"
+    },
+    "seo.marque_boutique": {
+      "libelle": "la marque écrite dans les données structurées d'un produit qui n'en a pas"
+    },
+    "seo.titre": {
+      "libelle": "le titre de l'accueil pour les moteurs"
+    },
+    "vitrine.annonce": {
+      "libelle": "la phrase du bandeau d'annonce, en tête de la vitrine (vide : pas de bandeau)"
+    },
+    "vitrine.lettre_accroche": {
+      "libelle": "la phrase d'accroche de l'inscription à la lettre"
+    },
+    "commande.expiration_heures": {
+      "effet": "les commandes de la vitrine jamais confirmées, annulées d'office passé le délai (leur stock rendu)",
+      "borne": "0 : jamais (le défaut) ; 720 heures au plus",
+      "etats": {
+        "défaut": [
+          "supabase/tests/222_expiration_commandes.sql » éteint : aucune commande annulée, même reçue il y a cent heures"
+        ],
+        "autre": [
+          "supabase/tests/222_expiration_commandes.sql » la tâche de l'heure l'annule"
+        ],
+        "borne": [
+          "supabase/tests/222_expiration_commandes.sql » trente jours au plus (720 heures)"
+        ]
+      }
+    }
+  }
+}

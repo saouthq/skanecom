@@ -168,6 +168,21 @@ async function annonceSms(hoteVitrine, telephone) {
   });
 }
 
+/* De même pour un code par e-mail (/compte/code-email) : sans cette annonce,
+   le crochet des e-mails n'envoie aucun code (audit de sécurité du 07/12). */
+async function annonceCourriel(hoteVitrine, email) {
+  const corps = JSON.stringify({ email });
+  const vitrine = new URL(t.adresse(hoteVitrine));
+  return new Promise((ok, ko) => {
+    const req = http.request({
+      host: "127.0.0.1", port: Number(t.port), method: "POST", path: "/compte/code-email",
+      headers: { host: vitrine.host, origin: vitrine.origin, "content-type": "application/json", "content-length": Buffer.byteLength(corps) },
+    }, (r) => { r.resume(); r.on("end", () => ok(r.statusCode)); });
+    req.on("error", ko);
+    req.end(corps);
+  });
+}
+
 /* Attend qu'une page réponde comme prévu (l'annuaire de la vitrine
    redemande une boutique fermée toutes les 10 s). */
 async function attendsVitrine(p, url, statut, delaiMs = 20_000) {
@@ -1218,17 +1233,19 @@ await etape("retirer l'accès : elle est dehors aussitôt ; le rendre", async ()
   verifie(r2.status === 200, `accès rendu : son backoffice s'ouvre de nouveau (HTTP ${r2.status})`);
 });
 
-await etape("mot de passe oublié : un nouveau lien, le même compte", async () => {
-  await envoie(page, ligneDe(APPELS).getByRole("button", { name: "Lien de mot de passe" }));
-  await page.waitForURL(/ok=/);
-  await page.waitForLoadState("networkidle");
-  const lien = await lienAffiche();
-  verifie(new URL(lien).searchParams.get("type") === "recovery" && (await page.locator("#t-lien").innerText()).includes("choisir un mot de passe"),
-    "un lien pour choisir un nouveau mot de passe");
-  const { tel, p } = await ouvreLien(lien, "nouvelle phrase du mardi", "nouveau-mdp");
-  await p.waitForURL(new RegExp(`/gestion/${SLUG}`));
-  verifie(true, "nouveau mot de passe enregistré, elle est dans le backoffice");
-  await tel.close();
+// Audit de sécurité du 07/12 (…_comptes_et_codes) : un lien d'accès ne se remet qu'à un compte né d'une
+// invitation de la boutique et jamais connecté. Elle s'est connectée : plus de lien pour elle, de personne —
+// elle choisit son mot de passe elle-même, par « Mot de passe oublié » (plus bas, « 3 ter »).
+await etape("connectée une fois, plus personne ne lui remet de lien : « Mot de passe oublié »", async () => {
+  const ligne = ligneDe(APPELS);
+  verifie(await ligne.getByRole("button", { name: "Lien de mot de passe" }).count() === 0 && (await ligne.innerText()).includes("Mot de passe oublié"),
+    "sa ligne ne propose plus de lien : « Lien : « Mot de passe oublié » »");
+  const userId = await ligne.locator("input[name=user_id]").first().getAttribute("value");
+  const r = await brut(page.context(), "POST", `/boutiques/${SLUG}/equipe/lien`, { entetes: { origin: CONSOLE }, formulaire: { user_id: userId } });
+  const refus = new URL(r.location || "/", CONSOLE).searchParams.get("erreur") ?? "";
+  verifie(r.status === 303 && refus.includes("Aucun lien ne se fabrique pour ce compte"),
+    `le formulaire forgé : la console refuse, sans rien fabriquer (${r.status} : « ${refus.slice(0, 80)}… »)`);
+  verifie(await page.locator("#lien-acces").count() === 0, "aucun lien affiché");
   await appels.close();
 });
 
@@ -1651,15 +1668,69 @@ await etape("« Mot de passe oublié ? » : l'adresse tapée suit, le lien part 
   await autre.close();
 });
 
+// (Le lien affiché — réglage « invitations.lien_affiche » allumé, comme dans le jeu de démo — s'envoie aussi
+// par e-mail d'un clic. Depuis l'audit du 07/12, plus pour un compte déjà connecté : une invitation neuve.)
 await etape("le lien remis s'envoie aussi par e-mail, au nom de la boutique", async () => {
+  const email = `magasin-${SUFFIXE}@outillage.test`;
   await page.goto(`${CONSOLE}/boutiques/${SLUG}/equipe`, { waitUntil: "networkidle" });
-  await envoie(page, ligneDe(APPELS).getByRole("button", { name: "Lien de mot de passe" }));
+  await page.locator("#email").fill(email);
+  await clic(page, page.locator(".role-choix", { hasText: "Préparation" }));
+  await envoie(page, page.getByRole("button", { name: "Inviter" }));
   const lien = await lienAffiche();
   await envoie(page, page.getByRole("button", { name: "Envoyer par e-mail" }));
-  verifie((await page.getByRole("status").first().innerText()).includes(`Lien envoyé par e-mail à ${APPELS}`), "« Lien envoyé par e-mail »");
-  const courriel = await dernierCourriel(APPELS);
+  verifie((await page.getByRole("status").first().innerText()).includes(`Lien envoyé par e-mail à ${email}`), "« Lien envoyé par e-mail »");
+  const courriel = await dernierCourriel(email);
   verifie(courriel?.nom === "Outillage Pro Démo" && courriel.texte.includes(lien),
     `au nom de la boutique (« ${courriel?.nom} »), avec le lien affiché`);
+});
+
+// Audit de sécurité du 07/12 : le réglage éteint (par défaut en production), le lien n'est plus montré à qui
+// invite — il pourrait l'ouvrir lui-même et « réserver » le compte d'autrui —, il part par e-mail à la personne.
+await etape("le réglage « liens montrés » éteint : l'invitation part par e-mail, le lien n'est montré à personne d'autre", async () => {
+  const email = `vendeuse-${SUFFIXE}@outillage.test`;
+  await page.goto(`${CONSOLE}/equipe-plateforme`, { waitUntil: "networkidle" });
+  const liens = page.locator("#liens");
+  verifie(await liens.locator('input[name="lien_affiche"][value="1"]').isChecked(), "le jeu de démo montre les liens (réglage allumé)");
+  verifie((await liens.innerText()).includes("choisir le mot de passe du compte à la place de la personne"), "la carte dit le risque de les montrer");
+  await clic(page, liens.locator("label.choix-carte", { hasText: "Envoyés par e-mail à la personne" }));
+  await envoie(page, liens.getByRole("button", { name: "Enregistrer les liens" }));
+  verifie((await page.locator("#liens [role=status]").innerText()).includes("qui invite ne les voit plus"), `« ${await page.locator("#liens [role=status]").innerText()} »`);
+  await page.locator("#liens").scrollIntoViewIfNeeded();
+  await capture(page, "console-equipe-liens-envoyes", true);
+
+  await page.goto(`${CONSOLE}/boutiques/${SLUG}/equipe`, { waitUntil: "networkidle" });
+  verifie((await page.locator("section:has(#t-inviter)").innerText()).includes("lui envoie son lien par e-mail, à elle seule"), "la carte d'invitation le dit");
+  await page.locator("#email").fill(email);
+  await clic(page, page.locator(".role-choix", { hasText: "Préparation" }));
+  await envoie(page, page.getByRole("button", { name: "Inviter" }));
+  await page.waitForURL(/ok=/);
+  verifie((await page.getByRole("status").first().innerText()).includes(`Invitation envoyée par e-mail à ${email}`), `« ${await page.getByRole("status").first().innerText()} »`);
+  verifie(await page.locator("#lien-acces").count() === 0 && !(await page.locator("main").innerText()).includes("/bienvenue?"), "le lien n'est montré nulle part");
+  const courriel = await dernierCourriel(email);
+  const lien = courriel?.texte.match(/https?:\/\/\S+bienvenue\S+/)?.[0] ?? "";
+  verifie(courriel?.nom === "Outillage Pro Démo" && new URL(lien || "http://x").host === new URL(GESTION).host,
+    `l'e-mail part à la personne, au nom de la boutique, avec son lien vers le backoffice (« ${courriel?.sujet} »)`);
+  // Un compte qui existe déjà : la même phrase à l'écran (rien n'apprend qu'il existe), un e-mail sans lien.
+  const ancienne = `ancienne-${SUFFIXE}@outillage.test`;
+  await gotrue("POST", "/admin/users", { email: ancienne, password: "mot-de-passe-habituel", email_confirm: true });
+  await page.locator("#email").fill(ancienne);
+  await clic(page, page.locator(".role-choix", { hasText: "Lecture seule" }));
+  await envoie(page, page.getByRole("button", { name: "Inviter" }));
+  await page.waitForURL(/ok=/);
+  verifie((await page.getByRole("status").first().innerText()).includes(`Invitation envoyée par e-mail à ${ancienne}`), "un compte existant : la même phrase");
+  const acces = await dernierCourriel(ancienne);
+  verifie(acces?.texte.includes("/connexion") && !acces.texte.includes("/bienvenue"), "son e-mail mène à la connexion, sans lien d'accès");
+  // La personne ouvre son e-mail, choisit son mot de passe, entre.
+  const { tel, p } = await ouvreLien(lien, "la vendeuse du samedi", "vendeuse-courriel");
+  await p.waitForURL(new RegExp(`/gestion/${SLUG}`));
+  verifie(true, "le lien de l'e-mail : son mot de passe choisi, elle est dans le backoffice");
+  await tel.close();
+
+  // Le réglage rendu au jeu de démo.
+  await page.goto(`${CONSOLE}/equipe-plateforme`, { waitUntil: "networkidle" });
+  await clic(page, page.locator("#liens label.choix-carte", { hasText: "Montrés aussi à qui invite" }));
+  await envoie(page, page.locator("#liens").getByRole("button", { name: "Enregistrer les liens" }));
+  verifie((await page.locator("#liens [role=status]").innerText()).startsWith("Liens montrés"), "rallumé : les liens se montrent de nouveau");
 });
 
 /* ------------------------------------------------------------------ */
@@ -1688,6 +1759,58 @@ await etape("la boutique : son propriétaire l'exige de qui a la main, puis revi
   const journal = await page.locator("section:has(#t-journal) .bt-journal > li").allInnerTexts();
   verifie(journal.filter((l) => l.includes("Double authentification de l'équipe de la boutique")).length === 2,
     "le journal de la boutique garde les deux changements");
+});
+
+// La reprise (audit de sécurité du 07/12) : la session d'un lien d'accès est ouverte par un code (« otp ») —
+// le backoffice ne l'accepte pas. Un compte protégé par une application donne d'abord son code, choisit son
+// nouveau mot de passe, puis la session est rouverte PAR CE MOT DE PASSE : il redonne son code.
+await etape("« Mot de passe oublié » d'un compte protégé : le code, le nouveau mot de passe, la session rouverte par lui", async () => {
+  const autre = await navigateur.newContext({ viewport: { width: 1366, height: 860 }, locale: "fr-FR" });
+  const p = await autre.newPage();
+  t.espion(p, "reprise-protegee", attendue);
+  await p.goto(`${GESTION}/mot-de-passe-oublie?email=${encodeURIComponent(GERANT)}`, { waitUntil: "networkidle" });
+  await clic(p, p.getByRole("button", { name: "Recevoir le lien" }));
+  await p.waitForURL(/envoye=1/);
+  const lien = (await dernierCourriel(GERANT))?.texte.match(/https?:\/\/\S+bienvenue\S+/)?.[0] ?? "";
+  verifie(lien.includes("type=recovery"), "le lien part par e-mail, dans sa boîte");
+  await p.goto(lien, { waitUntil: "networkidle" });
+  await p.locator("#mot_de_passe").fill("la valise est rentrée");
+  await p.locator("#confirmation").fill("la valise est rentrée");
+  await clic(p, p.getByRole("button", { name: "Enregistrer et entrer" }));
+  await p.waitForURL(/double-authentification/);
+  await p.waitForLoadState("networkidle");
+  verifie((await p.getByRole("alert").innerText()).includes("saisissez d'abord le code de votre application")
+      && await p.locator("#code").count() === 1 && await p.getByRole("button", { name: "Plus tard" }).count() === 0,
+    "protégé par une application : son code d'abord, sans « Plus tard »");
+  // La session du lien (un code, pas le mot de passe) n'ouvre pas le backoffice : la connexion, sans boucle.
+  const r = await brut(autre, "GET", `/gestion/${SLUG}`, { base: GESTION });
+  verifie((r.status === 307 || r.status === 303) && r.location.includes("/connexion"), `la session du lien n'ouvre pas le backoffice (${r.status} → ${r.location})`);
+  const c = await brut(autre, "GET", "/connexion", { base: GESTION });
+  verifie(c.status === 200, `la page de connexion montre son formulaire, sans boucle (HTTP ${c.status})`);
+  await p.locator("#code").fill(totp(secretGerant));
+  await p.keyboard.press("Enter");
+  await p.waitForURL(/bienvenue\?reprise=1/);
+  await p.waitForLoadState("networkidle");
+  verifie((await p.locator("#email").inputValue()) === GERANT, "le code donné : il choisit son nouveau mot de passe");
+  await p.locator("#mot_de_passe").fill("la valise est rentrée");
+  await p.locator("#confirmation").fill("la valise est rentrée");
+  await clic(p, p.getByRole("button", { name: "Enregistrer et entrer" }));
+  await p.waitForURL(/double-authentification/);
+  await p.waitForLoadState("networkidle");
+  // La session rouverte par le nouveau mot de passe : son code, une seconde fois (le même, dans sa demi-minute, ou le suivant).
+  let entre = false;
+  for (let essai = 0; essai < 2 && !entre; essai++) {
+    if (essai) await pause(31_000);
+    await p.locator("#code").fill(totp(secretGerant));
+    await p.keyboard.press("Enter");
+    entre = await p.waitForURL(new RegExp(`/gestion/${SLUG}`), { timeout: 8000 }).then(() => true, () => false);
+  }
+  verifie(entre, "rouverte par le mot de passe choisi, puis son code : il est dans le backoffice");
+  await autre.close();
+  const tel = await navigateur.newContext(TELEPHONE);
+  await (await entreAvecApplication(tel, GERANT, "la valise est rentrée", secretGerant, "reprise-reconnexion")).close();
+  verifie(true, "le nouveau mot de passe ouvre le backoffice, ailleurs aussi");
+  await tel.close();
 });
 
 await etape("l'équipe SkanEcom : exigée, une recrue l'enregistre avant d'entrer ; proposée, elle passe, puis l'active depuis « Mon compte »", async () => {
@@ -2460,6 +2583,11 @@ await etape("le crochet des SMS : la boutique retrouvée par l'annonce de la vit
   await page.goto(CONSOLE + "/journal?vue=envois", { waitUntil: "networkidle" });
   const ligne = await page.locator("tbody tr").first().innerText();
   verifie(ligne.includes("•••417") && ligne.includes("Maymar") && !ligne.includes("29000417"), "au journal des envois : le numéro masqué, au nom de Maymar");
+  // Audit de sécurité du 07/12 : un robot qui appelle Supabase Auth en direct ne fait partir aucun SMS.
+  const etranger = await crochetCourriel({ user: { phone: "882123456789" }, sms: { otp: "111222" } }, { chemin: "/crochets/sms" });
+  verifie(etranger.status === 403, `vers un numéro étranger (surtaxé) : rien ne part (HTTP ${etranger.status})`);
+  const muet = await crochetCourriel({ user: { phone: "21629000999" }, sms: { otp: "111222" } }, { chemin: "/crochets/sms" });
+  verifie(muet.status === 403, `un numéro tunisien qu'aucune vitrine n'a annoncé : rien ne part (HTTP ${muet.status})`);
 });
 
 /* ------------------------------------------------------------------ */
@@ -2579,8 +2707,13 @@ await etape("le crochet de Supabase : l'e-mail de la boutique, signé ou rien", 
   verifie(sans.status === 401, `sans la bonne signature : refusé (HTTP ${sans.status})`);
   const vieux = await crochetCourriel(evenement, { decalageS: 3600 });
   verifie(vieux.status === 401, `signé il y a une heure (rejoué) : refusé (HTTP ${vieux.status})`);
+  // Audit de sécurité du 07/12 : un code ne part que pour une adresse qu'une vitrine vient d'annoncer
+  // (un robot qui appelle Supabase Auth en direct ne fait rien partir), même sans anti-robots.
+  const muet = await crochetCourriel(evenement);
+  verifie(muet.status === 403, `signé, mais aucune vitrine n'a annoncé l'adresse (un appel direct à /otp) : rien ne part (HTTP ${muet.status})`);
+  verifie((await annonceCourriel("mode.localhost", adresse)) === 204, "la vitrine de Maison Selma annonce l'adresse (204, la même réponse dans tous les cas)");
   const r = await crochetCourriel(evenement);
-  verifie(r.status === 200, `signé : accepté (HTTP ${r.status} ${r.texte})`);
+  verifie(r.status === 200, `annoncée, signé : accepté (HTTP ${r.status} ${r.texte})`);
   const rendu = await (await fetch(`${RELAIS}/email-dev/rendu/dernier?email=${encodeURIComponent(adresse)}`)).json();
   verifie(rendu.nom === "Maison Selma" && rendu.sujet === "Votre code de connexion — Maison Selma",
     `au nom de la boutique du lien de retour : « ${rendu.nom} », « ${rendu.sujet} »`);
@@ -2591,6 +2724,19 @@ await etape("le crochet de Supabase : l'e-mail de la boutique, signé ou rien", 
   await vue.close();
   const inconnu = await crochetCourriel({ user: { email: adresse }, email_data: { email_action_type: "inconnu" } });
   verifie(inconnu.status === 400, `un type d'e-mail inconnu : rien ne part (HTTP ${inconnu.status})`);
+  // Cinq codes par adresse et par heure, annonce ou non : le sixième ne part pas.
+  const statuts = [];
+  for (let i = 0; i < 5; i++) {
+    await annonceCourriel("mode.localhost", adresse);
+    statuts.push((await crochetCourriel(evenement)).status);
+  }
+  verifie(statuts.join(" ") === "200 200 200 200 429", `cinq codes dans l'heure pour cette adresse, puis refusé : ${statuts.join(", ")}`);
+  // Une invitation ou un mot de passe que GoTrue enverrait lui-même (POST /invite, /recover avec la clé
+  // publique) : sans annonce de l'application, rien ne part — elle fabrique et envoie les siens.
+  for (const type of ["recovery", "invite"]) {
+    const lien = await crochetCourriel({ user: { email: adresse }, email_data: { token_hash: "jeton", email_action_type: type, site_url: CONSOLE } });
+    verifie(lien.status === 403, `un e-mail « ${type} » que personne n'a demandé (un appel direct à GoTrue) : rien ne part (HTTP ${lien.status})`);
+  }
 });
 
 await etape("l'envoi d'une boutique : ses réponses, son domaine (ajouté, vérifié, allumé), l'essai qui en part, puis tout retiré", async () => {

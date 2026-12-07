@@ -603,6 +603,8 @@ export default async function FicheCommande({
       {prise && ouverte && prise.equipe.length > 1 ? (
         <form action={action} method="post" className="bo-prise" data-moi={prise.pris_par === prise.moi ? "" : undefined}>
           <input type="hidden" name="action" value="prendre" />
+          {/* Ce que la fiche montre : si un collègue a pris ou libéré la commande entre-temps, le geste est refusé. */}
+          <input type="hidden" name="vu" value={prise.pris_par ?? ""} />
           <Icone nom="personne" taille={16} />
           <span className="bo-prise-qui">
             {prise.pris_par === prise.moi ? <b>Vous vous en occupez</b>

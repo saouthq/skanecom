@@ -541,7 +541,8 @@ describe("menu et compte client", () => {
     expect(fr.compte.espace.depuis("12/03/2026", 1)).toBe("Client depuis le 12/03/2026 · 1 commande");
     expect(fr.compte.espace.depuis("12/03/2026", 5)).toBe("Client depuis le 12/03/2026 · 5 commandes");
     expect(fr.compte.espace.parCode(true, "+216 20 123 456")).toBe("Par un code à six chiffres, envoyé par SMS au +216 20 123 456.");
-    expect(fr.compte.espace.parCode(false, "amel@exemple.tn")).toBe("Par un code à six chiffres, envoyé à amel@exemple.tn.");
+    // Huit chiffres par e-mail (mailer_otp_length, audit de sécurité du 07/12), six par SMS.
+    expect(fr.compte.espace.parCode(false, "amel@exemple.tn")).toBe("Par un code à huit chiffres, envoyé à amel@exemple.tn.");
     expect(fr.compte.espace.mdpActif(null)).toStartWith("Mot de passe en place. Oublié ?");
     expect(fr.compte.espace.mdpActif("02/05/2026")).toStartWith("Mot de passe en place depuis le 02/05/2026. Oublié ?");
     expect(fr.compte.espace.donneesTexte("Maymar")).toContain("Ce que Maymar garde sur vous");

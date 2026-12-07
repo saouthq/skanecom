@@ -45,7 +45,8 @@ create temp table tk on commit drop as
     E'  Depuis ce matin, le scanner de la réception ne lit plus rien.\n\n\n\n\nLe téléphone vibre mais rien ne s''affiche.  ', true, '/gestion/a/produits/reception') as r;
 grant select on tk to service_role;
 select is((select r ->> 'bloquant' from tk), 'true', 'la préparation ouvre un ticket, marqué bloquant');
-select ok((select jsonb_array_length(r -> 'prevenir') >= 1 from tk), 'il rend à qui l''annoncer chez SkanEcom');
+select ok((select not (r ? 'prevenir') from tk),
+  'il ne rend plus les adresses de l''équipe SkanEcom : le serveur les lit avec sa clé (migration …_audit_donnees)');
 select is((select r ->> 'auteur' from tk), 'Karim Ben Salah', 'et qui l''a écrit, par son nom');
 reset role;
 select is((select array[t.sujet, t.etat, t.dernier_cote, t.page] from plateforme.tickets t where t.numero = (select (r ->> 'numero')::int from tk)),

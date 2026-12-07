@@ -2,6 +2,7 @@ import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session
 import { memeOrigine, vers } from "@/lib/console/http";
 import { deposeCapture } from "@/lib/assistance-serveur";
 import { annoncerASkanEcom } from "@/lib/courriels/tickets";
+import { clientService } from "@/lib/console/service";
 import { retirerFichier } from "@/lib/gestion/fichiers";
 
 /* ============================================================================
@@ -10,14 +11,27 @@ import { retirerFichier } from "@/lib/gestion/fichiers";
    base revérifie tout (gestion_ouvrir_ticket, gestion_repondre_ticket,
    gestion_resoudre_ticket) avec la session du membre. La capture est déposée
    d'abord, et retirée si la base refuse le message. SkanEcom est prévenue
-   par e-mail, en fond.
+   par e-mail, en fond : les adresses de son équipe sont lues ici, avec la clé
+   de service, et jamais rendues au membre (migration …_audit_donnees).
    ========================================================================== */
 
 export const dynamic = "force-dynamic";
 
 const ENVOI_MAX = 12 * 1024 * 1024;
 
-type Rendu = { numero: number; sujet?: string; bloquant: boolean; rouvert?: boolean; prevenir: string[]; boutique: { slug: string; nom: string }; auteur: string | null };
+type Rendu = { numero: number; sujet?: string; bloquant: boolean; rouvert?: boolean; boutique: { slug: string; nom: string }; auteur: string | null };
+
+/** Qui prévenir chez SkanEcom. Sans réponse, personne : le ticket est en base, et la console le compte. */
+async function destinatairesSkanEcom(): Promise<unknown> {
+  try {
+    const { data, error } = await clientService().rpc("ticket_destinataires_skanecom");
+    if (error) console.error(`assistance : les adresses de SkanEcom n'ont pas été lues (${error.code})`);
+    return data ?? [];
+  } catch {
+    console.error("assistance : les adresses de SkanEcom n'ont pas été lues (clé de service absente)");
+    return [];
+  }
+}
 
 function lisible(hint: string | undefined, message: string): string {
   switch (hint) {
@@ -78,7 +92,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     return refus(lisible(error.hint, error.message), error.hint === "sujet" || error.hint === "texte" ? error.hint : undefined);
   }
   const r = data as Rendu;
-  annoncerASkanEcom(r.prevenir, {
+  annoncerASkanEcom(await destinatairesSkanEcom(), {
     numero: r.numero, sujet: r.sujet ?? texte("sujet", 140).trim(), boutique: r.boutique, auteur: r.auteur, texte: message.trim() || null,
     bloquant: r.bloquant, nouveau: geste === "ouvrir", rouvert: r.rouvert, capture: Boolean(depot.chemin),
   });

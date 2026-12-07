@@ -306,11 +306,12 @@ jobs:
             uri_allow_list: $urls,
             external_email_enabled: true,
             external_phone_enabled: false,
-            mailer_otp_length: 6,
+            mailer_otp_length: 8,
             mailer_otp_exp: 3600,
             sms_otp_exp: 600,
             password_min_length: 8,
             password_hibp_enabled: true,
+            security_update_password_require_reauthentication: true,
             hook_send_email_enabled: true,
             hook_send_email_uri: ("https://" + $console + "/crochets/courriel"),
             hook_send_email_secrets: $crochet,
@@ -321,11 +322,21 @@ jobs:
           # Les codes des acheteurs partent par e-mail : la limite de Supabase (quelques e-mails par heure
           # pour tout le projet tant qu'elle n'est pas réglée) bloquerait le troisième client de l'heure.
           # Elle se règle à part : si Supabase la refuse, on le sait ici, et rien d'autre n'est perdu.
-          # Les essais de code (revue de Luna, doc. 6, S1) : un code à 6 chiffres, valable 10 minutes,
-          # 60 essais par adresse IP et par 5 minutes — assez pour les clients derrière une même
-          # adresse d'opérateur mobile, trop peu pour deviner un code (120 essais sur un million).
+          # Les essais de code (revue de Luna, doc. 6, S1 ; audit de sécurité du 07/12) : par e-mail, un
+          # code à 8 chiffres valable UNE HEURE (mailer_otp_length=8, mailer_otp_exp=3600, que partagent
+          # les liens d'accès de l'équipe) ; par SMS, 6 chiffres valables 10 minutes (sms_otp_exp=600).
+          # 60 essais par adresse IP et par 5 minutes — assez pour les clients derrière une même adresse
+          # d'opérateur mobile ; en une heure, 720 essais sur cent millions de codes par adresse IP. Le
+          # crochet des e-mails ne fait partir que cinq codes par adresse et par heure.
           jq -n '{rate_limit_email_sent: 300, rate_limit_otp: 360, rate_limit_verify: 60}' > /tmp/limites.json
           reglage /tmp/limites.json || echo "::warning::Les limites d'envoi n'ont pas été acceptées telles quelles."
+          # Le crochet « MFA Verification Attempt » (audit du 07/12) : les essais du code de la double
+          # authentification faits directement contre Supabase Auth comptent avec ceux de la console
+          # (public.crochet_essai_double_auth). Selon l'offre Supabase, ce crochet peut être refusé : on le
+          # dit, rien d'autre n'est perdu (la console compte déjà les siens).
+          jq -n '{hook_mfa_verification_attempt_enabled: true, hook_mfa_verification_attempt_uri: "pg-functions://postgres/public/crochet_essai_double_auth"}' > /tmp/crochet-mfa.json
+          reglage /tmp/crochet-mfa.json \
+            || echo "::warning::Le crochet « MFA Verification Attempt » n'a pas été accepté : à poser dans Supabase → Authentication → Hooks (fonction public.crochet_essai_double_auth)."
           LIMITE=$(curl -fsS "https://api.supabase.com/v1/projects/$PROD_REF/config/auth" -H "authorization: Bearer $SUPABASE_ACCESS_TOKEN" | jq -r '.rate_limit_email_sent // 0')
           echo "E-mails d'authentification permis par heure : $LIMITE" | tee -a "$GITHUB_STEP_SUMMARY"
           if [ "$LIMITE" -lt 100 ]; then
@@ -337,6 +348,12 @@ jobs:
             -H "authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" -H "apikey: $SUPABASE_SERVICE_ROLE_KEY")
           [ "$code" = "200" ] || { echo "::error::Comptes illisibles : HTTP $code"; exit 1; }
           if ! jq -e --arg e "$ADMIN_EMAIL" '.users | any(.email == $e)' /tmp/u.json > /dev/null || [ "$REINVITER" = "true" ]; then
+            # Le crochet des e-mails n'envoie une invitation partie de GoTrue que si elle a été annoncée
+            # (public.console_annoncer_lien, …_comptes_et_codes) : un appel direct ne fait rien partir.
+            jq -n --arg e "$ADMIN_EMAIL" '{p_email: $e, p_type: "invite"}' > /tmp/annonce.json
+            curl -fsS -X POST "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/rpc/console_annoncer_lien" -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
+              -H "authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" -H "content-type: application/json" --data-binary @/tmp/annonce.json > /dev/null \
+              || echo "::warning::L'invitation de l'administrateur n'a pas pu être annoncée : le crochet des e-mails la refusera."
             jq -n --arg e "$ADMIN_EMAIL" '{email: $e}' > /tmp/inv.json
             code=$(curl -sS -o /tmp/r.json -w '%{http_code}' -X POST "$NEXT_PUBLIC_SUPABASE_URL/auth/v1/invite" \
               -H "authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "content-type: application/json" --data-binary @/tmp/inv.json)

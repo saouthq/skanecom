@@ -21,10 +21,9 @@ export async function POST(req: Request) {
   const ip = ipDe(req);
   const service = clientService(ip);
   const { data: attente } = await service.rpc("connexion_attente", { p_email: email, p_ip: ip });
+  // Des codes, que la page traduit (lib/console/messages-porte.ts) : jamais une phrase dans l'adresse.
   if (Number(attente) > 0) {
-    const m = Number(attente);
-    return versAvecErreur("/connexion",
-      `Trop d'essais : réessayez dans ${m} minute${m > 1 ? "s" : ""}, ou choisissez « Mot de passe oublié ».`, garde);
+    return versAvecErreur("/connexion", "essais", { ...garde, attente: String(Math.min(60, Math.ceil(Number(attente)))) });
   }
 
   const sb = await clientSession();
@@ -33,7 +32,7 @@ export async function POST(req: Request) {
   await service.rpc("connexion_noter", { p_email: email, p_ip: ip, p_reussie: !error }).then(() => null, () => null);
   // Un seul message pour « inconnu » et « mauvais mot de passe » : on ne dit
   // pas quelles adresses ont un compte.
-  if (error) return versAvecErreur("/connexion", "Adresse ou mot de passe incorrect.", garde);
+  if (error) return versAvecErreur("/connexion", "identifiants", garde);
   const reponse = vers("/double-authentification");
   // La page d'où la session avait pris fin : l'entrée du backoffice y ramène (quart d'heure).
   if (suite) {

@@ -25,7 +25,13 @@ export type MembreEquipe = {
   derniere_connexion: string | null;
   en_attente: boolean;
   double_auth: boolean;
+  /** Un lien d'accès peut-il lui être remis ? Seulement à un compte né d'une invitation de cette
+   *  boutique, jamais connecté (migration …_comptes_et_codes) ; sinon « Mot de passe oublié ». */
+  lien_possible?: boolean;
 };
+
+/** Pourquoi la liste ne propose pas de lien (le titre de la mention « Mot de passe oublié »). */
+export const SANS_LIEN = "Ce compte s'est déjà connecté, ou n'est pas né d'une invitation de cette boutique : personne ne lui remet de lien, la personne choisit son mot de passe elle-même (« Mot de passe oublié », sur la page de connexion).";
 
 /** Les rôles, dans l'ordre du formulaire, avec ce qu'ils permettent. */
 export const ROLES_EQUIPE = [
@@ -70,6 +76,51 @@ export function messageLien(l: LienRemis): string {
 
 export function lienWhatsAppPartage(texte: string): string {
   return `https://wa.me/?${new URLSearchParams({ text: texte })}`;
+}
+
+/* ---------------------------------------------------------------------------
+   CE QUE L'ÉCRAN DIT D'UNE INVITATION (audit de sécurité du 07/12) — le lien
+   part par e-mail à la personne, et n'est montré à qui invite que si la
+   plateforme le permet (réglage « invitations.lien_affiche ») ; sans e-mails
+   branchés, l'invitation est enregistrée et attend. Par e-mail, l'écran dit
+   la même chose qu'un compte existe déjà ou non : il n'apprend rien à qui
+   invite (public.gestion_compte non plus).
+   ------------------------------------------------------------------------- */
+
+export type RemiseLien = "afficher" | "courriel" | "impossible";
+
+/** Le dernier mot pour la console : où montrer le lien quand aucun e-mail ne part. */
+export const ALLUMER_LIEN = "ou montrez le lien à qui invite (Équipe SkanEcom → Sécurité)";
+
+/** Sans fournisseur d'e-mails : ce qui attend, et comment le faire partir. */
+export function texteSansCourriel(quoi: string, console = false): string {
+  return `${quoi} Aucun e-mail ne part encore de la plateforme : elle partira quand l'envoi des e-mails sera branché, avec « Nouvelle invitation »${console ? ` — ${ALLUMER_LIEN}` : ""}.`;
+}
+
+/** Après « Inviter » : { ok } ou { erreur }, selon la remise, le lien fabriqué ou non, l'e-mail parti ou non. */
+export function texteInvitation(r: { email: string; libelle: string; remise: RemiseLien; lien: boolean; envoi?: { ok: boolean; raison?: string }; console?: boolean }):
+  { ok: string } | { erreur: string } {
+  const qui = `${r.email} (${r.libelle})`;
+  if (r.remise === "afficher") {
+    return r.lien
+      ? { ok: `Invitation prête pour ${qui} : envoyez-lui le lien ci-dessous.` }
+      : { ok: `${r.email} a rejoint l'équipe (${r.libelle}). Cette personne a déjà un compte : elle se connecte avec son mot de passe. Si elle n'en a pas encore (un compte client, par exemple) ou l'a oublié, « Mot de passe oublié » sur la page de connexion lui en fait choisir un, par e-mail.` };
+  }
+  if (r.remise === "impossible") return { ok: texteSansCourriel(`Invitation enregistrée pour ${qui}.`, r.console) };
+  if (r.envoi?.ok) return { ok: `Invitation envoyée par e-mail à ${qui} : elle y trouvera de quoi entrer.` };
+  return { erreur: `Invitation enregistrée pour ${qui}, mais l'e-mail n'est pas parti${r.envoi?.raison ? ` (${r.envoi.raison})` : ""} : réessayez avec « Nouvelle invitation ».` };
+}
+
+/** « Nouvelle invitation » ou « Lien de mot de passe », envoyé par e-mail. */
+export function texteLienEnvoye(type: TypeLien, email: string): string {
+  return type === "invite"
+    ? `Nouvelle invitation envoyée par e-mail à ${email} : l'ancien lien ne marche plus.`
+    : `Lien pour choisir un nouveau mot de passe envoyé par e-mail à ${email}. Son mot de passe actuel reste valable tant que le lien n'a pas servi.`;
+}
+
+/** Sans e-mails ni lien montré : rien ne se fabrique. */
+export function texteLienImpossible(console = false): string {
+  return `Aucun e-mail ne part encore de la plateforme : ce lien ne peut pas être envoyé. Il le sera quand l'envoi des e-mails sera branché${console ? ` — ${ALLUMER_LIEN}` : ""}.`;
 }
 
 /** Longueur minimale d'un mot de passe de l'équipe (GoTrue en exige moins). */

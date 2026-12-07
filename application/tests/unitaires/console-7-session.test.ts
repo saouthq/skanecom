@@ -21,7 +21,7 @@ const envAvant = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
 /* ---- l'état simulé ---- */
 
 type Utilisateur = { id: string; email: string };
-type Niveau = { currentLevel: string | null; nextLevel: string | null } | null;
+type Niveau = { currentLevel: string | null; nextLevel: string | null; currentAuthenticationMethods?: unknown[] } | null;
 type Ligne = {
   boutique_id: string; slug: string; nom: string; statut: string; role: string;
   support_jusqu_a: string | null; support_motif: string | null;
@@ -54,6 +54,7 @@ mock.module("next/headers", () => ({
   headers: async () => entetes,
   cookies: async () => ({
     getAll: () => cookiesLus,
+    get: (nom: string) => cookiesLus.find((c) => c.name === nom),
     set: (name: string, value: string, options: unknown) => {
       if (ecritureInterdite) throw new Error("Cookies can only be modified in a Server Action or Route Handler");
       cookiesPoses.push({ name, value, options });
@@ -110,7 +111,7 @@ function portes(separees: boolean) {
 portes(false);
 
 const session = await import("@/lib/console/session");
-const { ROLES_AAL2, acces, accesEquipe, clientSession, estAdministrateur, exigeAdmin, exigeMembre, porte, versConnexion, versLaConsole } = session;
+const { ROLES_AAL2, acces, accesEquipe, clientSession, estAdministrateur, exigeAdmin, exigeMembre, porte, repriseMotDePasse, versConnexion, versLaConsole } = session;
 
 afterAll(() => {
   mock.module("next/headers", () => vraisEntetes);
@@ -126,9 +127,14 @@ afterAll(() => {
 
 const SKANDER: Utilisateur = { id: "u-admin", email: "skander@skanecom.tn" };
 const SELMA: Utilisateur = { id: "u-selma", email: "selma@maymar.tn" };
-const AAL1: Niveau = { currentLevel: "aal1", nextLevel: "aal1" };
-const AAL1_APPLI: Niveau = { currentLevel: "aal1", nextLevel: "aal2" };
-const AAL2: Niveau = { currentLevel: "aal2", nextLevel: "aal2" };
+// Comme GoTrue les écrit dans le jeton (amr) : une session ouverte par le mot de passe, puis le code de l'application.
+const MDP = [{ method: "password", timestamp: 1 }];
+const MDP_TOTP = [...MDP, { method: "totp", timestamp: 2 }];
+const AAL1: Niveau = { currentLevel: "aal1", nextLevel: "aal1", currentAuthenticationMethods: MDP };
+const AAL1_APPLI: Niveau = { currentLevel: "aal1", nextLevel: "aal2", currentAuthenticationMethods: MDP };
+const AAL2: Niveau = { currentLevel: "aal2", nextLevel: "aal2", currentAuthenticationMethods: MDP_TOTP };
+// Une session ouverte par un code (vitrine, lien d'accès) : la méthode « otp ».
+const CODE: Niveau = { currentLevel: "aal1", nextLevel: "aal1", currentAuthenticationMethods: [{ method: "otp", timestamp: 1 }] };
 
 const ligne = (slug: string, role: string, support: string | null = null): Ligne => ({
   boutique_id: `b-${slug}`, slug, nom: slug[0].toUpperCase() + slug.slice(1), statut: "ouverte", role,
@@ -297,10 +303,37 @@ describe("acces — qui entre dans la console", () => {
     expect((await acces()).etat).toBe("ok");
   });
 
-  test("un niveau d'authentification illisible compte comme aal1 sans application", async () => {
+  test("un niveau d'authentification illisible : on ne sait pas comment la session s'est ouverte, elle ne vaut rien", async () => {
     utilisateur = SKANDER;
     niveau = null;
     exigeePlateforme = true;
+    expect(await acces()).toEqual({ etat: "anonyme" });
+    expect(appelsService).toEqual([]);
+  });
+
+  test("une session ouverte par un code de vitrine (otp) : comme sans session, administrateur compris", async () => {
+    utilisateur = SKANDER;
+    niveau = CODE;
+    expect(await acces()).toEqual({ etat: "anonyme" });
+    expect(appelsService).toEqual([]);
+  });
+
+  test("un code de vitrine puis le code de l'application (aal2) : toujours rien sans le mot de passe", async () => {
+    utilisateur = SKANDER;
+    niveau = { currentLevel: "aal2", nextLevel: "aal2", currentAuthenticationMethods: [{ method: "otp" }, { method: "totp" }] };
+    expect(await acces()).toEqual({ etat: "anonyme" });
+  });
+
+  test("la forme courte des méthodes ([\"password\"]) vaut aussi", async () => {
+    utilisateur = SKANDER;
+    niveau = { currentLevel: "aal1", nextLevel: "aal1", currentAuthenticationMethods: ["password"] };
+    exigeePlateforme = false;
+    expect((await acces()).etat).toBe("ok");
+  });
+
+  test("aal2 sans le code de l'application dans le jeton : le code manque encore", async () => {
+    utilisateur = SKANDER;
+    niveau = { currentLevel: "aal2", nextLevel: "aal2", currentAuthenticationMethods: MDP };
     expect((await acces()).etat).toBe("aal1");
   });
 
@@ -360,6 +393,14 @@ describe("exigeAdmin — les pages protégées de la console", () => {
 describe("accesEquipe — qui entre dans le backoffice", () => {
   test("sans session : anonyme", async () => {
     expect(await accesEquipe()).toEqual({ etat: "anonyme" });
+  });
+
+  test("une session ouverte par un code de vitrine : comme sans session, sans demander ses boutiques", async () => {
+    utilisateur = SELMA;
+    niveau = CODE;
+    lignesAcces = [ligne("maymar", "proprietaire")];
+    expect(await accesEquipe()).toEqual({ etat: "anonyme" });
+    expect(appelsSession).not.toContain("mes_acces");
   });
 
   test("membre d'aucune boutique : aucune", async () => {
@@ -559,5 +600,33 @@ describe("estAdministrateur — un administrateur de la plateforme", () => {
 describe("ROLES_AAL2 — à qui la double authentification est proposée", () => {
   test("le propriétaire et l'administrateur, eux seuls", () => {
     expect(ROLES_AAL2).toEqual(["proprietaire", "admin"]);
+  });
+});
+
+describe("repriseMotDePasse — le code de l'application avant un nouveau mot de passe", () => {
+  test("sans le cookie de la reprise : personne, et rien n'est lu", async () => {
+    utilisateur = SELMA;
+    niveau = CODE;
+    expect(await repriseMotDePasse()).toBeNull();
+    expect(appelsSession).toEqual([]);
+  });
+
+  test("le cookie, et la session du lien (un code) : elle donne le code de son application", async () => {
+    cookiesLus = [{ name: "skanecom_reprise_mdp", value: "1" }];
+    utilisateur = SELMA;
+    niveau = { ...CODE!, nextLevel: "aal2" };
+    expect(await repriseMotDePasse()).toEqual(SELMA as never);
+  });
+
+  test("le cookie, sans session : personne", async () => {
+    cookiesLus = [{ name: "skanecom_reprise_mdp", value: "1" }];
+    expect(await repriseMotDePasse()).toBeNull();
+  });
+
+  test("le cookie resté d'une reprise finie, en double authentification : plus rien à demander", async () => {
+    cookiesLus = [{ name: "skanecom_reprise_mdp", value: "1" }];
+    utilisateur = SELMA;
+    niveau = AAL2;
+    expect(await repriseMotDePasse()).toBeNull();
   });
 });

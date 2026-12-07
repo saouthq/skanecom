@@ -26,6 +26,13 @@
 -- aucune n'est présentée comme la photo d'un produit de Maymar.
 -- =====================================================================
 
+-- Les liens d'accès de l'équipe (invitations, mots de passe à rechoisir) : montrés
+-- à qui invite, comme avant l'audit de sécurité du 07/12 — pour l'aperçu et les
+-- parcours. En production, faux par défaut : ils partent par e-mail à la personne
+-- seule (migration …_comptes_et_codes ; la console le règle, Équipe SkanEcom).
+insert into plateforme.reglages_plateforme (cle, valeur) values ('invitations.lien_affiche', 'true')
+on conflict (cle) do update set valeur = excluded.valeur;
+
 -- Maymar est un client ; la Quincaillerie du Sud et Maison Selma, des boutiques
 -- de démonstration (migration 78 : la console les distingue des clients).
 insert into plateforme.boutiques (id, slug, nom, statut, langues_actives, demonstration) values

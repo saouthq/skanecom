@@ -131,7 +131,8 @@ describe("courrielCode — le code de connexion de l'acheteur", () => {
     expect(c.html).toContain(">482913</span>");
     expect(c.texte).toContain("482913\nÀ usage unique · ne le communiquez à personne\n");
     expect(c.texte).toContain("Voici le code pour vous connecter à Maymar et suivre vos commandes.");
-    expect(c.texte).toContain("Tapez ces six chiffres sur la page où vous l'avez demandé.");
+    // Le nombre de chiffres n'y est plus : huit par e-mail depuis l'audit du 07/12 (mailer_otp_length).
+    expect(c.texte).toContain("Tapez ce code sur la page où vous l'avez demandé.");
   });
   test("à l'acheteur : la raison dit son adresse saisie sur la boutique, et « propulsée par SkanEcom »", () => {
     const { texte } = courrielCode(maymar, "482913");

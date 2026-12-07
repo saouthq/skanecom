@@ -4,14 +4,14 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Enveloppe, Telephone } from "./Icones";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
 import { chiffresTelephone, estFixe, telephoneLisible } from "@/lib/commande";
-import { canauxDe, emailValide, suggestionEmail, type Canal, type Verification } from "@/lib/connexion";
+import { CHIFFRES_CODE, canauxDe, emailValide, suggestionEmail, type Canal, type Verification } from "@/lib/connexion";
 import { SuggestionEmail } from "./SuggestionEmail";
 import { t } from "@/lib/i18n";
 import { useControleRobot } from "@/lib/turnstile-navigateur";
 
 /* ============================================================================
-   LA CONNEXION DE L'ACHETEUR — un code à six chiffres, reçu par SMS ou par
-   e-mail selon le réglage de la boutique (compte.verification) : le numéro
+   LA CONNEXION DE L'ACHETEUR — un code reçu par SMS (six chiffres) ou par
+   e-mail (huit) selon le réglage de la boutique (compte.verification) : le numéro
    ou l'adresse, puis le code — tapé, il vaut confirmation, sans autre clic.
    Avec « les deux », l'acheteur choisit d'un geste ; le SMS vient d'abord.
 
@@ -152,8 +152,9 @@ export function Identification({
 
   async function validerCode(saisie = code) {
     if (verificationEnCours || !envoye) return;
-    if (!/^\d{6}$/.test(saisie)) {
-      setErreur(t.commande.codeAttendu);
+    const chiffres = CHIFFRES_CODE[envoye.canal];
+    if (saisie.length !== chiffres || !/^\d+$/.test(saisie)) {
+      setErreur(t.commande.codeAttendu(chiffres));
       return;
     }
     setVerificationEnCours(true);
@@ -188,6 +189,7 @@ export function Identification({
 
   if (etape === "code" && envoye) {
     const sms = envoye.canal === "sms";
+    const chiffres = CHIFFRES_CODE[envoye.canal];
     return (
       <div className="champ">
         <p className="legende" aria-live="polite">
@@ -205,14 +207,14 @@ export function Identification({
             autoFocus
             inputMode="numeric"
             autoComplete="one-time-code"
-            maxLength={6}
+            maxLength={chiffres}
             value={code}
             aria-invalid={erreurMontree ? true : undefined}
             aria-describedby={`${id}-erreur`}
             onChange={(e) => {
-              const chiffres = e.target.value.replace(/\D/g, "").slice(0, 6);
-              setCode(chiffres);
-              if (chiffres.length === 6) void validerCode(chiffres);
+              const saisie = e.target.value.replace(/\D/g, "").slice(0, chiffres);
+              setCode(saisie);
+              if (saisie.length === chiffres) void validerCode(saisie);
             }}
             onKeyDown={(e: KeyboardEvent) => {
               if (e.key === "Enter") {

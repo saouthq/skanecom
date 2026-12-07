@@ -3,8 +3,8 @@ import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { exigeAdmin } from "@/lib/console/session";
 import { dateJournal, deNom } from "@/lib/console/libelles";
-import { COOKIE_LIEN, ROLES_EQUIPE, VALIDITE_LIEN, cheminEquipe, lienWhatsAppPartage, messageLien, type LienRemis, type MembreEquipe } from "@/lib/console/equipe";
-import { boutiqueDe, equipeDe } from "@/lib/console/equipe-serveur";
+import { COOKIE_LIEN, ROLES_EQUIPE, SANS_LIEN, VALIDITE_LIEN, cheminEquipe, lienWhatsAppPartage, messageLien, type LienRemis, type MembreEquipe } from "@/lib/console/equipe";
+import { boutiqueDe, equipeDe, modeRemise } from "@/lib/console/equipe-serveur";
 import { LIBELLES_ROLE } from "@/lib/gestion/libelles";
 import { BoutonCopier } from "@/components/console/BoutonCopier";
 import { initiales, styleAvatar } from "@/components/console/Coquille";
@@ -43,9 +43,13 @@ function etatDe(m: MembreEquipe): { texte: string; classe: string } {
 }
 
 /* C4 · L'équipe d'une boutique : qui entre dans son backoffice, avec quel
-   rôle. L'administrateur invite par adresse e-mail et transmet lui-même le
-   lien (WhatsApp) ; il change un rôle, retire ou rend un accès, remet un
-   nouveau lien (invitation expirée, mot de passe oublié). */
+   rôle. L'administrateur invite par adresse e-mail ; le lien part par e-mail
+   à la personne (audit de sécurité du 07/12), ou s'affiche ici pour qu'il le
+   transmette lui-même si la plateforme le permet (réglage
+   « invitations.lien_affiche »). Il change un rôle, retire ou rend un accès,
+   remet un nouveau lien à un compte né de l'invitation de cette boutique et
+   jamais connecté (invitation expirée) ; les autres passent par « Mot de
+   passe oublié ». */
 export default async function Equipe({ params, searchParams }: {
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ erreur?: string; ok?: string; email?: string; role?: string }>;
@@ -58,10 +62,12 @@ export default async function Equipe({ params, searchParams }: {
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const boutique = await boutiqueDe(slug);
   if (!boutique) notFound();
-  const equipe = await equipeDe(boutique.id);
+  const [equipe, remise] = await Promise.all([equipeDe(boutique.id), modeRemise()]);
   // Une boutique sans propriétaire : c'est lui qu'on invite d'abord.
   const roleParDefaut = equipe.some((m) => m.role === "proprietaire") ? "confirmateur" : "proprietaire";
-  const lien = lienEncoreUtile(lienRemis((await cookies()).get(COOKIE_LIEN)?.value), equipe);
+  // Un lien remis s'affiche seulement si la plateforme le permet (réglage « invitations.lien_affiche ») :
+  // éteint, même celui d'avant (son cookie vit un quart d'heure) ne se montre plus.
+  const lien = remise === "afficher" ? lienEncoreUtile(lienRemis((await cookies()).get(COOKIE_LIEN)?.value), equipe) : null;
   const actifs = equipe.filter((m) => m.actif).length;
   const action = cheminEquipe(slug);
 
@@ -154,7 +160,7 @@ export default async function Equipe({ params, searchParams }: {
                       ) : (
                         <span className="ui-etat">{LIBELLES_ROLE[m.role] ?? m.role}</span>
                       )}
-                      {m.actif ? (
+                      {m.actif && m.lien_possible !== false ? (
                         <form action={`${action}/lien`} method="post">
                           <input type="hidden" name="user_id" value={m.user_id} />
                           <button type="submit" className="btn btn-second btn-petit">
@@ -162,6 +168,8 @@ export default async function Equipe({ params, searchParams }: {
                             {m.en_attente ? "Nouvelle invitation" : "Lien de mot de passe"}
                           </button>
                         </form>
+                      ) : m.actif ? (
+                        <span className="aide eq-ailleurs" title={SANS_LIEN}>Lien : « Mot de passe oublié »</span>
                       ) : null}
                       <form action={`${action}/modifier`} method="post">
                         <input type="hidden" name="user_id" value={m.user_id} />
@@ -194,14 +202,20 @@ export default async function Equipe({ params, searchParams }: {
           <div className="carte-tete">
             <div>
               <h2 id="t-inviter" className="carte-titre-icone"><Icone nom="plus" /> Inviter une personne</h2>
-              <p>La console crée son compte et vous donne un lien à lui envoyer : elle y choisit son mot de passe, puis arrive dans le backoffice.</p>
+              <p>{remise === "afficher"
+                ? "La console crée son compte et vous donne un lien à lui envoyer : elle y choisit son mot de passe, puis arrive dans le backoffice."
+                : remise === "courriel"
+                  ? "La console crée son compte et lui envoie son lien par e-mail, à elle seule : elle y choisit son mot de passe, puis arrive dans le backoffice."
+                  : "Aucun e-mail ne part encore de la plateforme : l'invitation est enregistrée, et partira quand l'envoi sera branché (ou montrez les liens : Équipe SkanEcom → Sécurité)."}</p>
             </div>
           </div>
           <form action={`${action}/inviter`} method="post" className="formulaire">
             <div className="champ">
               <label htmlFor="email">Adresse e-mail</label>
               <input id="email" name="email" type="email" required autoComplete="off" defaultValue={messages.email ?? ""} placeholder="prenom@exemple.tn" />
-              <p className="aide">Son identifiant. Le lien d&apos;invitation s&apos;affiche ensuite : vous l&apos;envoyez par e-mail d&apos;un clic, ou le transmettez vous-même (WhatsApp, SMS).</p>
+              <p className="aide">{remise === "afficher"
+                ? "Son identifiant. Le lien d'invitation s'affiche ensuite : vous l'envoyez par e-mail d'un clic, ou le transmettez vous-même (WhatsApp, SMS)."
+                : "Son identifiant : l'invitation part à cette adresse, et à elle seule."}</p>
             </div>
             <fieldset className="choix">
               <legend>Rôle</legend>

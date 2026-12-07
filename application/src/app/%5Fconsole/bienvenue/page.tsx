@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { clientSession } from "@/lib/console/session";
 import { LONGUEUR_MOT_DE_PASSE } from "@/lib/console/equipe";
+import { messageBienvenue } from "@/lib/console/messages-porte";
 import { Porte } from "@/components/console/Porte";
 import { ChampMotDePasse } from "@/components/console/ChampMotDePasse";
 
@@ -26,6 +27,8 @@ export default async function Bienvenue({ searchParams }: {
   const type = p.type === "recovery" ? "recovery" : "invite";
   const utilisable = Boolean(reprise || (p.jeton && !p.perime));
   const email = reprise ? (connecte.email ?? "") : (p.e ?? "");
+  // Un code (?erreur=longueur), traduit ici : un lien ne fait rien écrire d'autre sur la page (lib/console/messages-porte.ts).
+  const erreur = messageBienvenue(p.erreur);
 
   if (!utilisable) {
     return (
@@ -59,7 +62,7 @@ export default async function Bienvenue({ searchParams }: {
       {/* Sans la bulle du navigateur (dans sa langue, à son style) : le message
           vient du serveur, en clair (« 10 caractères au moins »). */}
       <form action="/bienvenue/valider" method="post" className="carte porte-carte formulaire" noValidate>
-        {p.erreur ? <p className="message message-erreur" role="alert">{p.erreur}</p> : null}
+        {erreur ? <p className="message message-erreur" role="alert">{erreur}</p> : null}
         {reprise ? <input type="hidden" name="reprise" value="1" /> : (
           <>
             <input type="hidden" name="jeton" value={p.jeton} />

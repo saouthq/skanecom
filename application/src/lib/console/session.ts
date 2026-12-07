@@ -4,7 +4,8 @@ import { parRequete } from "@/lib/par-requete";
 import { createServerClient } from "@supabase/ssr";
 import type { User } from "@supabase/supabase-js";
 import { clientService } from "./service";
-import { EN_TETE_CHEMIN, EN_TETE_GESTE, suiteSure } from "./suite";
+import { COOKIE_REPRISE_MDP, EN_TETE_CHEMIN, EN_TETE_GESTE, suiteSure } from "./suite";
+import { enDoubleAuthentification, ouverteParMotDePasse } from "./methodes";
 import { EN_TETE_PORTE, PORTES_SEPAREES, adresseConsole, type Porte } from "./portes";
 
 /* ============================================================================
@@ -16,12 +17,15 @@ import { EN_TETE_PORTE, PORTES_SEPAREES, adresseConsole, type Porte } from "./po
    qu'une (porte commune), rien de cela ne joue.
 
    LA CONSOLE (acces, exigeAdmin), dans cet ordre :
-   1. une session (connexion par mot de passe, GoTrue) ;
+   1. une session OUVERTE PAR LE MOT DE PASSE (GoTrue) — une session ouverte
+      par un code de vitrine (e-mail ou SMS, « otp ») compte comme aucune :
+      la page de connexion montre son formulaire (lib/console/methodes.ts,
+      audit de sécurité du 07/12) ;
    2. un ADMINISTRATEUR de la plateforme (plateforme.administrateurs) ;
    3. la DOUBLE AUTHENTIFICATION (aal2) — voir plus bas.
 
    LE BACKOFFICE (accesEquipe, exigeMembre) :
-   1. une session ;
+   1. une session ouverte par le mot de passe, de même ;
    2. un MEMBRE actif d'au moins une boutique (public.mes_acces, lu avec la
       session de l'utilisateur : la base ne rend que SES boutiques) ;
    3. la double authentification — voir plus bas.
@@ -59,6 +63,11 @@ export async function versLaConsole(chemin: string): Promise<string> {
 export async function clientSession() {
   const magasin = await cookies();
   return createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    // Les cookies de session de la console et du backoffice (audit du 07/12) : illisibles du navigateur
+    // (aucun de leurs écrans ne lit la session côté client), en https seulement (l'adresse de la console :
+    // en local, on est en http), jamais envoyés par un formulaire d'un autre site. Le proxy pose les mêmes
+    // en rafraîchissant la session (src/proxy.ts). Leur nom ne change pas : les sessions ouvertes le restent.
+    cookieOptions: { httpOnly: true, secure: (adresseConsole() ?? "").startsWith("https:"), sameSite: "lax" },
     cookies: {
       getAll: () => magasin.getAll(),
       setAll: (liste) => {
@@ -86,14 +95,17 @@ export const acces = parRequete("console.acces", async function acces(): Promise
   const { data } = await sb.auth.getUser();
   const user = data.user;
   if (!user) return { etat: "anonyme" };
+  // Ouverte par un code (celle d'une vitrine, ou d'un lien d'accès pas encore suivi de son mot de passe) :
+  // comme sans session (lu dans le jeton, sans appel de plus).
+  const { data: niveau } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (!ouverteParMotDePasse(niveau?.currentAuthenticationMethods)) return { etat: "anonyme" };
   // Par la porte des boutiques, la console ne s'ouvre pour personne — administrateur compris.
   if ((await porte()) === "gestion") return { etat: "refuse", user };
 
   const { data: role } = await clientService().rpc("console_administrateur", { p_user_id: user.id });
   if (!role) return { etat: "refuse", user };
 
-  const { data: niveau } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (niveau?.currentLevel !== "aal2") {
+  if (!enDoubleAuthentification(niveau)) {
     // Une application enregistrée : son code, toujours.
     if (niveau?.nextLevel === "aal2") return { etat: "aal1", user, role: role as string };
     // Aucune : seulement si la plateforme l'exige de son équipe.
@@ -102,6 +114,20 @@ export const acces = parRequete("console.acces", async function acces(): Promise
   }
   return { etat: "ok", user, role: role as string };
 });
+
+/** « Mot de passe oublié » d'un compte protégé par une application (bienvenue/valider, ou « Mon compte »
+ *  quand GoTrue veut une preuve récente) : la session donne d'abord le code de son application, puis le
+ *  nouveau mot de passe se choisit (cookie COOKIE_REPRISE_MDP, un quart d'heure). Seule exception à la
+ *  règle du mot de passe — la session du lien, ouverte par un code, peut la donner — et seulement tant
+ *  qu'elle n'est pas en double authentification. Rend la personne, ou null. */
+export async function repriseMotDePasse(): Promise<User | null> {
+  if (!(await cookies()).get(COOKIE_REPRISE_MDP)) return null;
+  const sb = await clientSession();
+  const { data } = await sb.auth.getUser();
+  if (!data.user) return null;
+  const { data: niveau } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  return niveau?.currentLevel === "aal2" ? null : data.user;
+}
 
 /** Pour les pages protégées : renvoie l'administrateur, ou redirige vers la
  *  bonne porte. */
@@ -152,6 +178,9 @@ export const accesEquipe = parRequete("console.accesEquipe", async function acce
   const { data } = await sb.auth.getUser();
   const user = data.user;
   if (!user) return { etat: "anonyme" };
+  // Ouverte par un code : comme sans session (la base refuserait de même, private.session_membre_suffisante).
+  const { data: niveau } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (!ouverteParMotDePasse(niveau?.currentAuthenticationMethods)) return { etat: "anonyme" };
 
   // Par la porte de la console, un backoffice ne s'ouvre qu'à un administrateur de la plateforme
   // (l'accès support, ou sa propre boutique) : un commerçant y est sans accès, et la page de refus
@@ -164,8 +193,7 @@ export const accesEquipe = parRequete("console.accesEquipe", async function acce
   const boutiques = ((lignes ?? []) as Membre[]).filter((b) => par !== "gestion" || !b.support_jusqu_a);
   if (boutiques.length === 0) return { etat: "aucune", user };
 
-  const { data: niveau } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (niveau?.currentLevel !== "aal2") {
+  if (!enDoubleAuthentification(niveau)) {
     // Une application enregistrée (quel que soit le rôle) : son code, toujours.
     if (niveau?.nextLevel === "aal2") return { etat: "aal1", user, boutiques };
     // Aucune : seulement si une boutique (ou la plateforme, pour l'accès

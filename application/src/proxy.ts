@@ -99,6 +99,9 @@ async function versConsole(request: NextRequest, pathname: string, search: strin
   }
   let reponse = NextResponse.rewrite(cible, { request });
   const sb = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    // Comme lib/console/session.ts (clientSession) : des cookies de session illisibles du navigateur, en
+    // https seulement (en local, on est en http). Pas sur les vitrines : le navigateur y lit la session.
+    cookieOptions: { httpOnly: true, secure: request.nextUrl.protocol === "https:", sameSite: "lax" },
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (liste) => {
@@ -130,7 +133,28 @@ async function versConsole(request: NextRequest, pathname: string, search: strin
   return reponse;
 }
 
+/* LES EN-TÊTES DE SÉCURITÉ (audit du 07/12), sur toute réponse de la façade : le navigateur ne devine
+   pas le type d'un contenu (nosniff) ; l'adresse d'une page ne part chez un autre site que réduite à
+   son domaine, et jamais vers du http — sauf règle plus stricte déjà posée (same-origin : console,
+   tunnel de commande) ; en https, le navigateur n'y revient qu'en https pendant un an, sans
+   includeSubDomains ni preload (les domaines des boutiques sont à leurs propriétaires). Les
+   frame-ancestors de chaque réponse restent les siens. */
+const REFERRERS_PLUS_STRICTS = new Set(["no-referrer", "same-origin", "strict-origin", "strict-origin-when-cross-origin"]);
+
+function securisee(reponse: Response, https: boolean): Response {
+  reponse.headers.set("x-content-type-options", "nosniff");
+  if (!REFERRERS_PLUS_STRICTS.has(reponse.headers.get("referrer-policy") ?? "")) {
+    reponse.headers.set("referrer-policy", "strict-origin-when-cross-origin");
+  }
+  if (https) reponse.headers.set("strict-transport-security", "max-age=31536000");
+  return reponse;
+}
+
 export async function proxy(request: NextRequest) {
+  return securisee(await aiguiller(request), request.nextUrl.protocol === "https:");
+}
+
+async function aiguiller(request: NextRequest): Promise<Response> {
   const { pathname, search } = request.nextUrl;
   if (interne(pathname)) {
     return new NextResponse(null, { status: 404 });

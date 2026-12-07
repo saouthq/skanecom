@@ -237,6 +237,8 @@ html:has(.tunnel-page, .compte-page, .pv-commande) { scroll-padding-block: calc(
 }
 
 .tunnel-envoi { display: grid; gap: .75rem; padding-block-start: 1.25rem; border-block-start: 1px solid var(--theme-filet); }
+/* L'anti-robots au-dessus du bouton : invisible, il ne creuse pas d'écart. */
+.tunnel-envoi > .controle-robot { margin-block-end: -.75rem; }
 
 /* L'accord aux conditions de vente : une case franche, les liens lisibles. */
 .tunnel-conditions { display: grid; gap: .375rem; margin-block-end: .25rem; }
@@ -375,7 +377,7 @@ html[data-gabarit="technique"] .tunnel-etape > legend {
   font-family: var(--theme-font-texte); font-size: 1.0625rem; font-weight: 800; text-transform: uppercase; letter-spacing: .02em;
 }
 html[data-gabarit="technique"] .tunnel-num {
-  border: 0; border-radius: var(--theme-radius-doux); background: var(--theme-accent); color: var(--theme-encre); font-weight: 800;
+  border: 0; border-radius: var(--theme-radius-doux); background: var(--theme-accent); color: var(--theme-sur-accent); font-weight: 800;
 }
 html[data-gabarit="technique"] .tunnel-etape[data-faite] .tunnel-num { background: var(--theme-succes); color: var(--theme-surface); }
 html[data-gabarit="technique"] .tunnel-etape { padding-inline: 1.25rem; background: var(--theme-surface); border: 1px solid var(--theme-filet); border-radius: var(--theme-radius-carte); margin-block-end: .75rem; }

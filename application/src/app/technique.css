@@ -29,7 +29,7 @@ html[data-gabarit="technique"] .tiroir-titre { font-size: 1.125rem; text-transfo
 html[data-gabarit="technique"] .menu-rayon-nom { font-family: var(--theme-font-texte); font-size: 1.375rem; font-weight: 700; letter-spacing: -.015em; }
 html[data-gabarit="technique"] .menu-marque .marque-texte { font-weight: 800; font-stretch: 72%; font-size: 1.25rem; text-transform: uppercase; letter-spacing: .01em; }
 html[data-gabarit="technique"] .jauge > span { background: var(--theme-succes); }
-html[data-gabarit="technique"] .btn-filtrer-n { background: var(--theme-accent); color: var(--theme-encre); font-weight: 700; }
+html[data-gabarit="technique"] .btn-filtrer-n { background: var(--theme-accent); color: var(--theme-sur-accent); font-weight: 700; }
 
 /* --- Barre de services ------------------------------------------------------ */
 .te-utilitaire { background: var(--theme-encre); color: color-mix(in srgb, var(--theme-surface) 76%, transparent); border-block-end: 1px solid color-mix(in srgb, var(--theme-surface) 12%, transparent); }
@@ -72,7 +72,7 @@ html[data-gabarit="technique"] .btn-filtrer-n { background: var(--theme-accent);
 .te-recherche input:focus-visible { outline: none; }
 .te-recherche input::placeholder { color: var(--theme-encre-doux); }
 .te-recherche button {
-  display: grid; place-items: center; inline-size: 52px; border: 0; background: var(--theme-accent); color: var(--theme-encre); cursor: pointer;
+  display: grid; place-items: center; inline-size: 52px; border: 0; background: var(--theme-accent); color: var(--theme-sur-accent); cursor: pointer;
   border-start-end-radius: var(--theme-radius-doux); border-end-end-radius: var(--theme-radius-doux);
 }
 .te-recherche button:hover { background: color-mix(in srgb, var(--theme-accent) 86%, var(--theme-encre)); }
@@ -88,7 +88,7 @@ html[data-gabarit="technique"] .btn-filtrer-n { background: var(--theme-accent);
 .bouton-panier[data-gabarit-panier="technique"] .bouton-panier-texte { display: none; }
 .bouton-panier[data-gabarit-panier="technique"] .bouton-panier-compte {
   position: absolute; inset-block-start: 2px; inset-inline-start: 22px; min-inline-size: 18px; block-size: 18px; padding-inline: 4px;
-  display: grid; place-items: center; border-radius: 999px; background: var(--theme-accent); color: var(--theme-encre);
+  display: grid; place-items: center; border-radius: 999px; background: var(--theme-accent); color: var(--theme-sur-accent);
   font-size: .6875rem; font-weight: 800; font-variant-numeric: tabular-nums;
 }
 .bouton-panier[data-gabarit-panier="technique"] .bouton-panier-compte[data-compte="0"] { display: none; }
@@ -118,7 +118,7 @@ html[data-gabarit="technique"] .btn-filtrer-n { background: var(--theme-accent);
 }
 .te-banniere-contenu { padding: 1.75rem 1.25rem; max-inline-size: 42rem; }
 .te-surtitre {
-  display: inline-block; margin: 0; padding: .25rem .5rem; background: var(--theme-accent); color: var(--theme-encre);
+  display: inline-block; margin: 0; padding: .25rem .5rem; background: var(--theme-accent); color: var(--theme-sur-accent);
   border-radius: var(--theme-radius-net); font-size: .75rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
 }
 .te-banniere h1 { margin-block: 1rem .75rem; font-size: calc(clamp(2.375rem, 6vw, 4.75rem) * var(--echelle-titres, 1)); font-stretch: 72%; line-height: .94; text-transform: uppercase; letter-spacing: 0; }
@@ -170,7 +170,7 @@ html[data-gabarit="technique"] .btn-filtrer-n { background: var(--theme-accent);
   display: flex; flex-direction: column; align-items: flex-start; gap: .375rem; padding: 1.25rem;
   background: var(--theme-surface); border: 1px solid var(--theme-filet); border-radius: var(--theme-radius-carte);
 }
-.te-services svg, .te-pied-services svg { box-sizing: content-box; padding: .5rem; margin-block-end: .375rem; border-radius: 50%; background: var(--theme-accent); color: var(--theme-encre); flex: none; }
+.te-services svg, .te-pied-services svg { box-sizing: content-box; padding: .5rem; margin-block-end: .375rem; border-radius: 50%; background: var(--theme-accent); color: var(--theme-sur-accent); flex: none; }
 .te-services b { font-size: 1rem; font-weight: 800; }
 .te-services span { font-size: .875rem; color: var(--theme-encre-doux); }
 .te-services .te-lien-fleche { margin-block-start: .25rem; }
@@ -378,7 +378,7 @@ html[data-gabarit="technique"] .te-fiche-details h2 { border-block-end-width: 1p
 .te-tuile-fin .tuile-fin-compte { font-size: .875rem; color: color-mix(in srgb, var(--theme-surface) 70%, transparent); }
 .te-tuile-fin .tuile-fin-lien {
   display: inline-flex; align-items: center; gap: .375rem; margin-block-start: 1rem; padding: .625rem 1rem;
-  border-radius: var(--theme-radius-doux); background: var(--theme-accent); color: var(--theme-encre); font-size: .875rem; font-weight: 700;
+  border-radius: var(--theme-radius-doux); background: var(--theme-accent); color: var(--theme-sur-accent); font-size: .875rem; font-weight: 700;
 }
 .te-tuile-fin:hover .icone-fleche { transform: translateX(3px); }
 .te-grille > .tuile-fin:nth-child(2n+1) { display: none; }

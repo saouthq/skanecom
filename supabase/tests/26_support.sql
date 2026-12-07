@@ -12,7 +12,8 @@ create function tests.connecte_admin(p_aal text) returns void language plpgsql a
 begin
   perform set_config('role', 'authenticated', true);
   perform set_config('request.jwt.claims',
-    json_build_object('sub', tests.id('admin_plateforme'), 'role', 'authenticated', 'aal', p_aal)::text, true);
+    json_build_object('sub', tests.id('admin_plateforme'), 'role', 'authenticated', 'aal', p_aal,
+      'amr', case when p_aal = 'aal2' then json_build_array(json_build_object('method', 'password'), json_build_object('method', 'totp')) else json_build_array(json_build_object('method', 'password')) end)::text, true);
 end;
 $$;
 create function tests.commandes_vues(p_nom text) returns bigint language sql as $$

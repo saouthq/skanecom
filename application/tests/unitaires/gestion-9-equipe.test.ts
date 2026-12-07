@@ -54,7 +54,7 @@ describe("deposerLien : le lien remis, dans un cookie limité à la page de l'é
   test("à l'adresse du backoffice : un cookie HttpOnly, strict, sécurisé, limité à la page, un quart d'heure", async () => {
     adresse = "https://app.skanecom.com";
     const avant = Date.now();
-    await deposerLien(new Request("https://autre.exemple/x", { headers: { origin: "https://autre.exemple" } }), "dar-alia", contexte);
+    expect(await deposerLien(new Request("https://autre.exemple/x", { headers: { origin: "https://autre.exemple" } }), "dar-alia", contexte)).toBeNull();
     expect(cookiesPoses).toHaveLength(1);
     const c = cookiesPoses[0];
     expect(c.nom).toBe(COOKIE_LIEN);
@@ -70,7 +70,16 @@ describe("deposerLien : le lien remis, dans un cookie limité à la page de l'é
     expect(Date.parse(relu.emis)).toBeGreaterThanOrEqual(avant - 1000);
   });
 
-  test("sans adresse du backoffice réglée : l'origine de la requête ; en http local, le cookie n'est pas « secure »", async () => {
+  test("sans adresse du backoffice réglée, un en-tête Origin qui n'est pas local : aucun lien, et le refus est dit", async () => {
+    for (const origin of ["https://piege.exemple", "http://app.skanecom.com", "https://localhost.piege.exemple"]) {
+      expect(await deposerLien(new Request(`${origin}/x`, { headers: { origin } }), "b", contexte))
+        .toBe("L'adresse du backoffice n'est pas réglée : aucun lien ne peut être fabriqué.");
+    }
+    expect(await deposerLien(new Request("https://app.skanecom.com/x"), "b", contexte)).not.toBeNull();
+    expect(cookiesPoses).toEqual([]);
+  });
+
+  test("sans adresse du backoffice réglée, en local : l'origine de la requête ; en http, le cookie n'est pas « secure »", async () => {
     await deposerLien(new Request("http://gestion.localhost:4200/x", { headers: { origin: "http://gestion.localhost:4200" } }), "b", { ...contexte, type: "recovery" });
     const c = cookiesPoses[0];
     expect(c.options.secure).toBe(false);
@@ -146,10 +155,13 @@ describe("messageEquipe : les mots des refus", () => {
     expect(messageEquipe("role", "x")).toBe("Seul le propriétaire de la boutique gère son équipe.");
   });
 
-  test("un compte qui sert ailleurs : aucun lien, et la marche à suivre", () => {
+  test("un compte déjà connecté, ou né ailleurs : aucun lien, et la marche à suivre (audit du 07/12)", () => {
     const m = messageEquipe("ailleurs", "x");
-    expect(m).toContain("aucun lien ne se fabrique pour lui ici");
+    expect(m).toContain("Aucun lien ne se fabrique pour ce compte");
+    expect(m).toContain("il s'est déjà connecté, ou n'est pas né d'une invitation de votre boutique");
     expect(m).toContain("« Mot de passe oublié »");
+    // SkanEcom n'en remet pas davantage : le message ne renvoie plus vers elle.
+    expect(m).not.toContain("SkanEcom");
   });
 
   test("« membre » et « propriétaire » gardent le message précis de la base", () => {

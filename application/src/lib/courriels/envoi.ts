@@ -34,6 +34,15 @@ export type Resultat = { ok: true; note?: string } | { ok: false; raison: string
 
 const guillemets = (x: string) => `"${x.replace(/["\\\r\n]/g, "")}"`;
 
+/** La plateforme sait-elle envoyer des e-mails (un fournisseur réglé dans COURRIELS_ENVOI) ? Sans lui,
+ *  un lien d'accès ne peut arriver à la personne que si la plateforme le montre à qui l'a demandé
+ *  (réglage « invitations.lien_affiche », lib/console/equipe-serveur.ts). */
+export function courrielsBranches(): boolean {
+  const { fournisseur, cle, expediteur } = lireEnvoi(process.env.COURRIELS_ENVOI ?? "");
+  if (fournisseur === "resend" || fournisseur === "brevo") return Boolean(cle && expediteur);
+  return fournisseur === "apercu" || fournisseur === "relais";
+}
+
 /** « resend:re_123:bonjour@maymar.tn » → le fournisseur, sa clé, l'adresse d'expédition. */
 export function lireEnvoi(valeur: string): { fournisseur: string; cle: string; expediteur: string } {
   const [fournisseur = "", cle = "", ...reste] = valeur.trim().split(":");

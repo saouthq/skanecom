@@ -12,6 +12,8 @@ $$;
 create function pg_temp.client() returns jsonb language sql as $$
   select public.gestion_commande(tests.id('A'), pg_temp.numero()) -> 'client'
 $$;
+-- Client A s'est connecté par SMS : la saisie le reconnaît à son numéro, prouvé (migration …_audit_donnees).
+update auth.users set phone = '21620000001', phone_confirmed_at = now() where id = tests.id('client_a');
 
 select tests.connecte('confirm_a');
 select is(pg_temp.client() -> 'note', 'null'::jsonb, 'sans note sur sa fiche : rien');

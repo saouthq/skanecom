@@ -40,6 +40,10 @@ grant execute on function tests.saisir(text, text, integer, bigint, text, boolea
 grant execute on function tests.chiffrer(text, jsonb) to authenticated;
 create function pg_temp.stock() returns integer language sql as $$ select stock from public.variantes where id = tests.id('variante_a') $$;
 
+-- Client A s'est connecté par SMS : son compte a prouvé son numéro. La saisie ne retient la fiche
+-- d'un compte que sur un numéro prouvé (migration …_audit_donnees ; l'attaque : 216).
+update auth.users set phone = '21620000001', phone_confirmed_at = now() where id = tests.id('client_a');
+
 -- Ce que l'écran lit : le catalogue en vente, le client d'un numéro.
 select tests.connecte('confirm_a');
 select ok((select bool_and(p ->> 'nom' = 'Valise cabine') and count(*) = 1

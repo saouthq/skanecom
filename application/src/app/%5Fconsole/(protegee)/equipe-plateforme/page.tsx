@@ -8,6 +8,7 @@ import { dateJournal } from "@/lib/console/libelles";
 import { clientService } from "@/lib/console/service";
 import { exigeAdmin } from "@/lib/console/session";
 import { COOKIE_LIEN_ADMIN, LIBELLES_ROLE_PLATEFORME, ROLES_PLATEFORME, type AdministrateurPlateforme } from "@/lib/console/equipe-plateforme";
+import { courrielsBranches } from "@/lib/courriels/envoi";
 
 export const metadata: Metadata = { title: "Équipe SkanEcom" };
 
@@ -19,13 +20,17 @@ export const metadata: Metadata = { title: "Équipe SkanEcom" };
 export default async function EquipePlateforme({ searchParams }: { searchParams: Promise<{ ok?: string; erreur?: string; email?: string; role?: string; carte?: string }> }) {
   const { user, role: monRole } = await exigeAdmin();
   const v = await searchParams;
-  const [{ data, error }, { data: exigee }] = await Promise.all([
+  const [{ data, error }, { data: exigee }, { data: lienAffiche }] = await Promise.all([
     clientService().rpc("console_administrateurs", { p_acteur: user.id }),
     clientService().rpc("console_double_auth_exigee"),
+    clientService().rpc("console_lien_affiche"),
   ]);
   const obligatoire = exigee === true;
-  // Le retour du réglage de la double authentification s'affiche dans sa carte.
-  const dansSecurite = v.carte === "securite";
+  // Les liens d'accès : montrés à qui invite (réglage), ou envoyés par e-mail à la personne seule.
+  const affiche = lienAffiche === true;
+  const branches = courrielsBranches();
+  // Le retour d'un réglage de sécurité s'affiche dans sa carte.
+  const dansSecurite = v.carte === "securite" || v.carte === "liens";
   if (error) throw new Error(`Équipe illisible : ${error.message}`);
   const equipe = (data ?? []) as AdministrateurPlateforme[];
   const peutModifier = monRole === "super_admin";
@@ -34,8 +39,9 @@ export default async function EquipePlateforme({ searchParams }: { searchParams:
     const brut = (await cookies()).get(COOKIE_LIEN_ADMIN)?.value;
     lien = brut ? JSON.parse(decodeURIComponent(brut)) : null;
   } catch { lien = null; }
-  // Le lien d'une invitation retirée, ou déjà acceptée, ne se montre plus.
-  if (lien && !equipe.some((a) => a.email === lien?.email && !a.confirme)) lien = null;
+  // Le lien d'une invitation retirée, ou déjà acceptée, ne se montre plus ; ni aucun, si la plateforme ne
+  // montre plus les liens (réglage « invitations.lien_affiche »).
+  if (lien && (!affiche || !equipe.some((a) => a.email === lien?.email && !a.confirme))) lien = null;
   const sansDoubleAuth = equipe.filter((a) => !a.double_auth && a.confirme).length;
   const enAttente = equipe.filter((a) => !a.confirme).length;
   const etat = [
@@ -120,7 +126,11 @@ export default async function EquipePlateforme({ searchParams }: { searchParams:
             <div className="carte-tete">
               <div>
                 <h2 id="t-inviter-plateforme" className="carte-titre-icone"><Icone nom="plus" /> Inviter dans l&apos;équipe</h2>
-                <p>La console lui crée son compte et vous remet un lien : envoyez-le par e-mail d&apos;un clic, ou transmettez-le vous-même.</p>
+                <p>{affiche
+                  ? "La console lui crée son compte et vous remet un lien : envoyez-le par e-mail d'un clic, ou transmettez-le vous-même."
+                  : branches
+                    ? "La console lui crée son compte et lui envoie son lien par e-mail, à elle seule : à l'ouverture, le mot de passe, puis la double authentification."
+                    : "Aucun e-mail ne part encore de la plateforme : l'invitation attendra qu'il soit branché, sauf à montrer les liens (plus bas)."}</p>
               </div>
             </div>
             <form action="/equipe-plateforme/inviter" method="post" className="formulaire">
@@ -154,8 +164,8 @@ export default async function EquipePlateforme({ searchParams }: { searchParams:
                 : "Proposée à la connexion, chacun peut la reporter et l'activer depuis « Mon compte ». Qui l'a activée donne toujours son code."}</p>
             </div>
           </div>
-          {dansSecurite && v.ok ? <p className="message message-succes" role="status">{v.ok}</p> : null}
-          {dansSecurite && v.erreur ? <p className="message message-erreur" role="alert">{v.erreur}</p> : null}
+          {v.carte === "securite" && v.ok ? <p className="message message-succes" role="status">{v.ok}</p> : null}
+          {v.carte === "securite" && v.erreur ? <p className="message message-erreur" role="alert">{v.erreur}</p> : null}
           {peutModifier ? (
             <form action="/equipe-plateforme/securite" method="post" className="formulaire">
               <fieldset className="choix">
@@ -170,6 +180,38 @@ export default async function EquipePlateforme({ searchParams }: { searchParams:
                 </label>
               </fieldset>
               <div><button type="submit" className="btn btn-primaire">Enregistrer</button></div>
+            </form>
+          ) : <p className="aide">Un super-administrateur règle cela.</p>}
+        </section>
+
+        {/* Les liens d'accès (audit de sécurité du 07/12) : un réglage, « envoyés par e-mail » par défaut. */}
+        <section className="carte" aria-labelledby="t-liens" id="liens">
+          <div className="carte-tete">
+            <div>
+              <h2 id="t-liens" className="carte-titre-icone"><Icone nom="lien" /> Liens d&apos;accès</h2>
+              <p>{affiche
+                ? "Montrés à qui invite (la console, le propriétaire d'une boutique), qui les transmet lui-même."
+                : branches
+                  ? "Invitations et mots de passe à rechoisir partent par e-mail à la personne, et à elle seule."
+                  : "Envoyés par e-mail à la personne seule — mais aucun e-mail ne part encore de la plateforme : les invitations attendent qu'il soit branché."}</p>
+            </div>
+          </div>
+          {v.carte === "liens" && v.ok ? <p className="message message-succes" role="status">{v.ok}</p> : null}
+          {v.carte === "liens" && v.erreur ? <p className="message message-erreur" role="alert">{v.erreur}</p> : null}
+          {peutModifier ? (
+            <form action="/equipe-plateforme/securite" method="post" className="formulaire">
+              <fieldset className="choix">
+                <legend className="sr-only">Les liens d&apos;accès</legend>
+                <label className="choix-carte">
+                  <input type="radio" name="lien_affiche" value="" defaultChecked={!affiche} />
+                  <span><b>Envoyés par e-mail à la personne</b><span className="aide">Le plus sûr : personne d&apos;autre ne voit le lien.</span></span>
+                </label>
+                <label className="choix-carte">
+                  <input type="radio" name="lien_affiche" value="1" defaultChecked={affiche} />
+                  <span><b>Montrés aussi à qui invite</b><span className="aide">Un risque : qui voit le lien peut l&apos;ouvrir lui-même, choisir le mot de passe du compte à la place de la personne, et le garder. Pour les essais, ou tant que les e-mails ne partent pas.</span></span>
+                </label>
+              </fieldset>
+              <div><button type="submit" className="btn btn-primaire">Enregistrer les liens</button></div>
             </form>
           ) : <p className="aide">Un super-administrateur règle cela.</p>}
         </section>

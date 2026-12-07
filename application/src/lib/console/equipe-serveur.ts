@@ -3,10 +3,11 @@ import { cookies } from "next/headers";
 import { parRequete } from "@/lib/par-requete";
 import { clientService } from "./service";
 import { COOKIE_LIEN, DUREE_COOKIE_LIEN, cheminEquipe, lienBienvenue, type LienRemis, type MembreEquipe, type TypeLien } from "./equipe";
-import { MARQUE_PLATEFORME, courrielInvitation, courrielMotDePasse, marqueDeBoutique } from "@/lib/courriels/messages";
+import { MARQUE_PLATEFORME, courrielAcces, courrielInvitation, courrielMotDePasse, marqueDeBoutique } from "@/lib/courriels/messages";
 import type { Marque } from "@/lib/courriels/modele";
 import { cadre } from "@/lib/boutique";
-import { envoyer } from "@/lib/courriels/envoi";
+import { courrielsBranches, envoyer } from "@/lib/courriels/envoi";
+import { origineLocale } from "@/lib/origine";
 
 /* Côté serveur de la console : fabriquer un lien d'accès, et le faire
    arriver jusqu'à la page de l'équipe. */
@@ -26,9 +27,12 @@ export const equipeDe = parRequete("console.equipeDe", async function equipeDe(b
   return (data ?? []) as MembreEquipe[];
 });
 
-/** Demande à GoTrue un jeton à usage unique pour cette adresse. `invite` crée
- *  le compte s'il n'existe pas encore. */
-export async function jetonAcces(ip: string | null, email: string, type: TypeLien):
+/** Demande à GoTrue un jeton à usage unique pour cette adresse (generateLink : GoTrue n'envoie rien).
+ *  `invite` crée le compte s'il n'existe pas encore : il NAÎT alors de l'invitation de cette boutique
+ *  (`boutique` ; null : de l'équipe SkanEcom), ce que la base note (public.console_noter_invitation) —
+ *  seule cette boutique pourra lui remettre un lien, tant qu'il ne s'est jamais connecté (audit de
+ *  sécurité du 07/12, migration …_comptes_et_codes). */
+export async function jetonAcces(ip: string | null, email: string, type: TypeLien, naissance?: { boutique: string | null }):
   Promise<{ ok: true; userId: string; jeton: string } | { ok: false; message: string }> {
   const admin = clientService(ip).auth.admin;
   const { data, error } = type === "invite"
@@ -38,7 +42,29 @@ export async function jetonAcces(ip: string | null, email: string, type: TypeLie
     console.error(`generateLink (${type}) : ${error?.status ?? ""} ${error?.message ?? "réponse incomplète"}`);
     return { ok: false, message: "Le serveur d'authentification n'a pas pu créer le lien : réessayez dans un instant." };
   }
+  if (type === "invite" && naissance) {
+    // La base ne note qu'un compte tout neuf, une seule fois ; sans réponse, aucun lien ne lui sera remis plus tard.
+    const { error: e } = await clientService(ip).rpc("console_noter_invitation", { p_user_id: data.user.id, p_boutique_id: naissance.boutique });
+    if (e) console.error(`console_noter_invitation : ${e.message}`);
+  }
   return { ok: true, userId: data.user.id, jeton: data.properties.hashed_token };
+}
+
+/** Comment un lien d'accès arrive à la personne (audit de sécurité du 07/12, sessions.md constat 1) :
+ *  · « courriel » : par e-mail, à elle seule — jamais montré à qui l'a demandé, qui pourrait l'ouvrir
+ *    lui-même et choisir le mot de passe à sa place (« réserver » le compte d'autrui) ;
+ *  · « afficher » : montré aussi à qui l'a demandé, comme avant, si la plateforme le permet (réglage
+ *    « invitations.lien_affiche », Équipe SkanEcom → Sécurité ; le jeu de démo l'allume) ;
+ *  · « impossible » : ni l'un ni l'autre — aucun fournisseur d'e-mails n'est branché. */
+export type Remise = "afficher" | "courriel" | "impossible";
+
+export async function modeRemise(): Promise<Remise> {
+  let affiche = false;
+  try {
+    affiche = (await clientService().rpc("console_lien_affiche")).data === true;
+  } catch { /* réglage illisible : le lien n'est pas montré */ }
+  if (affiche) return "afficher";
+  return courrielsBranches() ? "courriel" : "impossible";
 }
 
 /** Trace le lien remis, et le dépose dans un cookie HttpOnly limité à la page
@@ -46,12 +72,14 @@ export async function jetonAcces(ip: string | null, email: string, type: TypeLie
 export async function remettreLien(req: Request, contexte: {
   acteur: string; ip: string | null; boutique: Boutique; userId: string; email: string; jeton: string; type: TypeLien;
 }): Promise<string | null> {
+  // Le membre d'une boutique entre par la porte des boutiques, même invité depuis la console : à son
+  // adresse réglée, jamais à l'en-tête Origin (en local seulement, à défaut : lib/origine.ts).
+  const origine = adresseGestion() ?? origineLocale(req);
+  if (!origine) return "L'adresse du backoffice n'est pas réglée : aucun lien ne peut être fabriqué.";
   const { error } = await clientService(contexte.ip).rpc("console_tracer_lien", {
     p_acteur: contexte.acteur, p_boutique_id: contexte.boutique.id, p_user_id: contexte.userId,
   });
   if (error) return error.message;
-  // Le membre d'une boutique entre par la porte des boutiques, même invité depuis la console.
-  const origine = adresseGestion() ?? req.headers.get("origin")!;
   const remis: LienRemis = {
     email: contexte.email,
     lien: lienBienvenue(origine, contexte.jeton, contexte.type, contexte.email),
@@ -70,22 +98,33 @@ export async function remettreLien(req: Request, contexte: {
   return null;
 }
 
-/** Le lien remis (invitation ou mot de passe), envoyé aussi par e-mail : au
- *  nom de la boutique et à ses couleurs pour l'équipe d'une boutique (c'est
- *  le nom que l'employé connaît), au nom de SkanEcom pour la sienne. L'envoi
- *  entre au journal des envois, réussi ou refusé. */
-export async function envoyerLienParCourriel(l: { email: string; lien: string; type?: TypeLien }, boutique?: string): Promise<{ ok: true } | { ok: false; raison: string }> {
-  let m: Marque = MARQUE_PLATEFORME;
-  let id: string | null = null;
+/** Qui écrit : la boutique (son nom, ses couleurs) pour son équipe, SkanEcom pour la sienne. */
+async function marqueEquipe(boutique?: string): Promise<{ m: Marque; id: string | null }> {
   if (boutique) {
     try {
       const c = await cadre(boutique);
-      m = marqueDeBoutique(c, null);
-      id = c.boutique.id;
+      return { m: marqueDeBoutique(c, null), id: c.boutique.id };
     } catch {
       // boutique suspendue ou introuvable : la plateforme écrit
     }
   }
+  return { m: MARQUE_PLATEFORME, id: null };
+}
+
+/** Le lien remis (invitation ou mot de passe), envoyé par e-mail : au
+ *  nom de la boutique et à ses couleurs pour l'équipe d'une boutique (c'est
+ *  le nom que l'employé connaît), au nom de SkanEcom pour la sienne. L'envoi
+ *  entre au journal des envois, réussi ou refusé. */
+export async function envoyerLienParCourriel(l: { email: string; lien: string; type?: TypeLien }, boutique?: string): Promise<{ ok: true } | { ok: false; raison: string }> {
+  const { m, id } = await marqueEquipe(boutique);
   const c = l.type === "recovery" ? courrielMotDePasse(m, l.lien) : courrielInvitation(m, l.lien);
   return envoyer({ a: l.email, nom: m.nom, sujet: c.sujet, html: c.html, texte: c.texte, boutique: id, nature: "equipe" });
+}
+
+/** Un compte qui existe déjà, ajouté à une équipe : un e-mail le lui dit, avec la page de connexion
+ *  (`connexion`) — sans lien d'accès : personne d'autre que son titulaire n'en obtient pour lui. */
+export async function envoyerAccesParCourriel(email: string, connexion: string, boutique?: string): Promise<{ ok: true } | { ok: false; raison: string }> {
+  const { m, id } = await marqueEquipe(boutique);
+  const c = courrielAcces(m, connexion);
+  return envoyer({ a: email, nom: m.nom, sujet: c.sujet, html: c.html, texte: c.texte, boutique: id, nature: "equipe" });
 }

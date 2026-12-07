@@ -57,17 +57,18 @@ select is_empty(format('select * from public.reglages_boutique(%L)', tests.id('A
   'une autre équipe ne voit pas les réglages de A');
 
 -- ---------------------------------------------------------------------
--- Inscription d'un acheteur
+-- Inscription d'un acheteur : l'ancienne inscrire_client est fermée (migration
+-- …_audit_donnees) — elle écrasait le numéro de la fiche, même prouvé par SMS.
 -- ---------------------------------------------------------------------
 reset role; select tests.connecte('inconnu');
-select public.inscrire_client(tests.id('A'), 'Nouveau client', '+21620000009') as fiche_id \gset
-select is(public.inscrire_client(tests.id('A'), 'Nouveau nom', '+21620000009'), :'fiche_id'::uuid,
-  'une deuxième inscription dans la même boutique met à jour la même fiche');
-select throws_ok(format($$ select public.inscrire_client(%L, 'x', 'x') $$, tests.id('C')), 'P0002', null,
-  'on ne devient pas client d''une boutique suspendue');
+select throws_ok(format($$ select public.inscrire_client(%L, 'Nouveau client', '+21620000009') $$, tests.id('A')), '42501', null,
+  'un compte connecté n''appelle plus inscrire_client');
+reset role; select tests.service();
+select throws_ok(format($$ select public.inscrire_client(%L, 'Nouveau client', '+21620000009') $$, tests.id('A')), '42501', null,
+  'la clé de service non plus (plus rien ne l''appelle)');
 reset role;
-select results_eq(format('select nom, nb_commandes from public.clients where id = %L', :'fiche_id'), $$ values ('Nouveau nom'::text, 0) $$,
-  'la fiche porte le nouveau nom (l''acheteur ne la lit plus lui-même : migration 23)');
+select is_empty($$ select 1 from public.clients where telephone = '+21620000009' $$,
+  'aucune fiche n''a été créée ni réécrite');
 
 -- ---------------------------------------------------------------------
 -- Mouvements de stock

@@ -6,13 +6,16 @@ import { usePathname } from "next/navigation";
 import { Coche } from "./Icones";
 import { SuggestionEmail } from "./SuggestionEmail";
 import { t } from "@/lib/i18n";
+import { useControleRobot } from "@/lib/turnstile-navigateur";
 
 /* ============================================================================
    LA LETTRE, AU PIED DE PAGE (réglage vitrine.lettre) — l'adresse, une case
    à cocher (jamais cochée d'avance : c'est l'accord de la personne, gardé
    tel qu'écrit), « S'inscrire ». Rien ne part avant la confirmation par le
    lien reçu : la réponse le dit, et la même, que l'adresse soit déjà
-   inscrite ou non. Un refus s'affiche sous le champ en cause.
+   inscrite ou non. Un refus s'affiche sous le champ en cause. Avec les clés
+   Turnstile de la plateforme, Cloudflare vérifie aussi le visiteur, sans
+   énigme pour un humain (lib/turnstile-navigateur.ts).
    ========================================================================== */
 
 type Reponse = { ok: true } | { ok: false; raison: string; message?: string };
@@ -29,6 +32,9 @@ export function LettreInscription({ boutique, accroche, classe }: { boutique: st
   const champEmail = useRef<HTMLInputElement>(null);
   const caseAccord = useRef<HTMLInputElement>(null);
   const merci = useRef<HTMLParagraphElement>(null);
+  // Le widget ne se charge qu'au premier geste dans le formulaire : il est au pied de chaque page.
+  const [touche, setTouche] = useState(false);
+  const { zone: zoneRobot, jeton: jetonRobot } = useControleRobot(touche && !envoyee);
 
   // La réponse prend le focus quand elle remplace le formulaire (posé quand
   // React l'attache : un requestAnimationFrame pouvait passer avant).
@@ -53,10 +59,11 @@ export function LettreInscription({ boutique, accroche, classe }: { boutique: st
     setEnCours(true);
     setErreur(null);
     try {
+      const turnstile = await jetonRobot();
       const r = await fetch("/lettre/inscription", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: adresse, accepte, page: chemin }),
+        body: JSON.stringify({ email: adresse, accepte, page: chemin, ...(turnstile ? { turnstile } : {}) }),
       });
       const d = (await r.json()) as Reponse;
       if (d.ok) {
@@ -88,7 +95,7 @@ export function LettreInscription({ boutique, accroche, classe }: { boutique: st
       ) : (
         // L'ordre du clavier : l'adresse, l'accord, puis « S'inscrire » (que la
         // grille pose à côté du champ sur un écran large).
-        <form className="lettre-form" onSubmit={inscrire} noValidate>
+        <form className="lettre-form" onSubmit={inscrire} onFocus={() => setTouche(true)} noValidate>
           <label htmlFor={`${id}-email`} className="sr-only">{t.lettre.champNom}</label>
           <input
             ref={champEmail}
@@ -125,6 +132,8 @@ export function LettreInscription({ boutique, accroche, classe }: { boutique: st
             </span>
           </label>
           {erreur ? <p id={`${id}-erreur`} className="lettre-erreur" role="alert">{erreur.texte}</p> : null}
+          {/* La vérification anti-robots (Turnstile) : vide pour un visiteur ordinaire, sa case s'il le faut. */}
+          <div ref={zoneRobot} className="controle-robot" />
           <button type="submit" className="btn btn-primaire lettre-bouton" disabled={enCours} aria-busy={enCours || undefined}>
             {enCours ? t.lettre.envoi : t.lettre.bouton}
           </button>

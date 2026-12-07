@@ -323,7 +323,9 @@ jobs:
             sms_twilio_auth_token: "apercu",
             sms_twilio_message_service_sid: "apercu",
             sms_otp_length: 6,
-            mailer_otp_length: 6,
+            # Huit chiffres par e-mail, comme en production : la vitrine attend huit chiffres pour un code
+            # e-mail (lib/connexion.ts, audit de sécurité du 07/12).
+            mailer_otp_length: 8,
             mailer_otp_exp: 3600,
             hook_send_sms_enabled: true,
             hook_send_sms_uri: "pg-functions://postgres/private/crochet_sms_apercu",
@@ -395,7 +397,8 @@ jobs:
         if: env.PRET == '1'
         run: |
           # « -t1 » : chaque fichier part désormais avec son type (voir plus bas) — les SVG repartent une fois.
-          VERSION="$(git rev-parse HEAD:supabase/fichiers-demo)-t1"
+          # « -c1 » : et avec sa durée de cache (voir plus bas) — tout repart une fois.
+          VERSION="$(git rev-parse HEAD:supabase/fichiers-demo)-t1-c1"
           if curl -fsS "$NEXT_PUBLIC_FICHIERS_URL/apercu/version.txt" 2>/dev/null | grep -qx "$VERSION"; then
             echo "Photos déjà à jour ($VERSION)."
             exit 0
@@ -405,7 +408,7 @@ jobs:
           # depuis les 434 photos de DEWALT Tunisie.
           cd supabase/fichiers-demo
           { curl -fsS "$NEXT_PUBLIC_FICHIERS_URL/apercu/manifeste.txt" 2>/dev/null || true; } | sort > /tmp/ancien.txt
-          git ls-tree --full-tree -r --format='%(objectname) %(path)' HEAD:supabase/fichiers-demo | sed '/\.svg$/s/^/t1-/' | sort > /tmp/manifeste.txt
+          git ls-tree --full-tree -r --format='%(objectname) %(path)' HEAD:supabase/fichiers-demo | sed '/\.svg$/s/^/t1-/; s/^/c1-/' | sort > /tmp/manifeste.txt
           comm -13 /tmp/ancien.txt /tmp/manifeste.txt | cut -d' ' -f2- > /tmp/a-envoyer.txt
           echo "$(wc -l < /tmp/a-envoyer.txt) fichiers à déposer sur $(wc -l < /tmp/manifeste.txt)."
           if [ -s /tmp/a-envoyer.txt ]; then
@@ -416,7 +419,9 @@ jobs:
                 *.svg) t=image/svg+xml ;; *.webp) t=image/webp ;; *.png) t=image/png ;; *.jpg|*.jpeg) t=image/jpeg ;;
                 *.md|*.txt) t=text/plain ;; *) t=application/octet-stream ;;
               esac
-              $WRANGLER r2 object put "$BUCKET/$1" --file "$1" --content-type "$t" --remote > /dev/null
+              # Un jour en cache chez le visiteur (mesure Lighthouse du 07/12 : les photos repartaient à
+              # chaque page, sans Cache-Control) ; pas « immutable » : une photo de démo refaite garde son nom.
+              $WRANGLER r2 object put "$BUCKET/$1" --file "$1" --content-type "$t" --cache-control "public, max-age=86400" --remote > /dev/null
             }
             export -f envoyer
             xargs -a /tmp/a-envoyer.txt -d '\n' -P 8 -I{} bash -c 'envoyer "$1"' _ {}

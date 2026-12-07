@@ -109,7 +109,7 @@ export type CodeDevis = {
   solde_millimes?: number | null;
 };
 
-/** Les raisons de refus de la base, plus deux de la vitrine. */
+/** Les raisons de refus de la base, plus trois de la vitrine (reseau, inconnue, robot). */
 export type Raison =
   | "boutique" | "cle" | "panier" | "contact" | "adresse" | "compte" | "stock" | "total"
   | "en_attente" | "bloque" | "paiement" | "conditions" | "retrait" | "reseau" | "inconnue"
@@ -118,11 +118,15 @@ export type Raison =
   // Le code promo, refusé à la commande alors que l'acheteur l'avait vu appliqué.
   | "code"
   // La facture au nom d'une société, illisible pour la base.
-  | "facturation";
+  | "facturation"
+  // Audit du 07/12 (…_audit_abus) : trop de commandes d'un même visiteur dans l'heure, le passage
+  // remis par le serveur absent ou déjà servi, une quantité au-delà des plafonds de la boutique ;
+  // et, de la vitrine, l'anti-robots (Turnstile) qui n'a pas reconnu l'acheteur.
+  | "essais" | "passage" | "quantite" | "robot";
 
 const RAISONS: Raison[] = [
   "boutique", "cle", "panier", "contact", "adresse", "compte", "stock", "total", "en_attente", "bloque", "paiement", "conditions", "retrait",
-  "devis", "expire", "deja", "module", "code", "facturation",
+  "devis", "expire", "deja", "module", "code", "facturation", "essais", "passage", "quantite",
 ];
 
 export function raisonDe(indice: string | null | undefined): Raison {

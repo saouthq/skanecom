@@ -12,5 +12,6 @@ export async function POST(req: Request) {
   const sb = await clientSession();
   await sb.rpc("compte_tracer", { p_geste: "deconnexion_partout" });
   await sb.auth.signOut({ scope: "global" });
-  return vers(`/connexion?${new URLSearchParams({ email: moi.email, info: "Déconnecté de tous vos appareils. Reconnectez-vous ici." })}`);
+  // Un code, que la page traduit (lib/console/messages-porte.ts) : jamais une phrase dans l'adresse.
+  return vers(`/connexion?${new URLSearchParams({ email: moi.email, info: "deconnecte" })}`);
 }

@@ -10,7 +10,8 @@ select plan(15);
 create function tests.connecte_aal(p_nom text, p_aal text) returns void language plpgsql as $$
 begin
   perform set_config('role', 'authenticated', true);
-  perform set_config('request.jwt.claims', json_build_object('sub', tests.id(p_nom), 'role', 'authenticated', 'aal', p_aal)::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', tests.id(p_nom), 'role', 'authenticated', 'aal', p_aal,
+    'amr', case when p_aal = 'aal2' then json_build_array(json_build_object('method', 'password'), json_build_object('method', 'totp')) else json_build_array(json_build_object('method', 'password')) end)::text, true);
 end;
 $$;
 grant execute on function tests.connecte_aal(text, text) to authenticated, service_role;

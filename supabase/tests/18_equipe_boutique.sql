@@ -32,7 +32,7 @@ select is((select (e ->> 'vous')::boolean from jsonb_array_elements(public.gesti
   true, 'le propriétaire se reconnaît dans la liste');
 select is((select (e ->> 'lien_possible')::boolean from jsonb_array_elements(public.gestion_equipe(tests.id('A'))) e where e ->> 'user_id' = tests.id('multi')::text),
   false, 'un membre qui appartient aussi à une autre boutique : pas de lien depuis ce backoffice');
-select is(public.gestion_compte(tests.id('A'), 'personne@nulle-part.test'), null, 'une adresse sans compte');
+select is(public.gestion_compte(tests.id('A'), 'personne@nulle-part.test'), '{"membre": false}'::jsonb, 'une adresse sans compte : « pas membre », rien de plus (…_comptes_et_codes)');
 
 select lives_ok(format($$ select public.gestion_ajouter_membre(%L, %L, 'preparateur') $$, tests.id('A'), tests.id('inconnu')),
   'le propriétaire ajoute une personne à son équipe');
@@ -45,8 +45,12 @@ select lives_ok(format($$ select public.gestion_modifier_membre(%L, %L, 'confirm
 select throws_like(format($$ select public.gestion_modifier_membre(%L, %L, 'admin', true) $$, tests.id('A'), tests.id('proprio_a')),
   '%au moins un propriétaire actif%', 'le seul propriétaire ne se rétrograde pas');
 
+-- Un lien ne se remet qu'à un compte né d'une invitation de la boutique, jamais connecté (…_comptes_et_codes) : prepa_a l'est.
+reset role;
+insert into plateforme.comptes_invites (user_id, boutique_id) values (tests.id('prepa_a'), tests.id('A'));
+select tests.connecte('proprio_a');
 select isnt(public.gestion_lien_membre(tests.id('A'), tests.id('prepa_a')) ->> 'email', null,
-  'un lien d''accès pour un membre qui n''appartient qu''à cette boutique');
+  'un lien d''accès pour un membre né de l''invitation de cette boutique, qui n''appartient qu''à elle');
 select throws_ok(format($$ select public.gestion_lien_membre(%L, %L) $$, tests.id('A'), tests.id('multi')),
   '42501', null, 'jamais pour un compte qui sert aussi ailleurs (il se ferait prendre son mot de passe)');
 select throws_ok(format($$ select public.gestion_lien_membre(%L, %L) $$, tests.id('A'), tests.id('client_a')),

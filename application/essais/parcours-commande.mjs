@@ -405,9 +405,12 @@ console.log("\n== 2. Maison Selma, sur téléphone ==");
     await page.getByLabel("Code reçu par e-mail").waitFor();
     verifie((await page.locator(".tunnel-etape").first().innerText()).includes("Code envoyé à leila.gharbi@exemple.tn"), "l'e-mail est annoncé, à l'adresse en minuscules");
     await capture(page, "selma-telephone-code-email");
-    await tape(page, await codeEmail("leila.gharbi@exemple.tn"));
+    // Huit chiffres par e-mail (mailer_otp_length, audit de sécurité du 07/12) ; six par SMS.
+    const code = await codeEmail("leila.gharbi@exemple.tn");
+    verifie(/^\d{8}$/.test(code), `un code à huit chiffres par e-mail (${code.length})`);
+    await tape(page, code);
     await page.locator(".tunnel-identite").waitFor({ timeout: 8000 });
-    verifie((await page.locator(".tunnel-identite").innerText()).includes("E-mail confirmé : leila.gharbi@exemple.tn"), "six chiffres tapés : l'e-mail est confirmé");
+    verifie((await page.locator(".tunnel-identite").innerText()).includes("E-mail confirmé : leila.gharbi@exemple.tn"), "huit chiffres tapés : l'e-mail est confirmé");
     const numero = page.getByLabel("Téléphone");
     verifie(await numero.isVisible() && (await numero.inputValue()) === "", "reste le numéro du livreur, à saisir : un compte e-mail n'en a pas");
     // Le formulaire garde l'adresse saisie avant le changement de compte : on la réécrit.

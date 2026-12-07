@@ -125,7 +125,11 @@ select lives_ok(format($$ select public.console_modifier_membre(%L, %L, %L, 'pro
                        tests.id('admin_plateforme'), tests.id('A'), tests.id('proprio_a')),
   'une fois un autre propriétaire nommé, l''ancien peut changer de rôle');
 
--- Le lien d'accès remis
+-- Le lien d'accès remis — pour un compte né d'une invitation de la boutique, jamais connecté
+-- (…_comptes_et_codes) : « inconnu » l'est.
+reset role;
+insert into plateforme.comptes_invites (user_id, boutique_id) values (tests.id('inconnu'), tests.id('A'));
+select tests.service();
 select lives_ok(format($$ select public.console_tracer_lien(%L, %L, %L) $$,
                        tests.id('admin_plateforme'), tests.id('A'), tests.id('inconnu')),
   'chaque lien d''accès remis est tracé');

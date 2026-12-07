@@ -135,6 +135,16 @@ CONF
     # passe à rechoisir) valent 24 heures — chez Supabase, « Email OTP
     # Expiration » à 86400.
     export GOTRUE_MAILER_OTP_EXP=3600
+    # Les codes par e-mail des vitrines : huit chiffres (six par SMS), comme en production
+    # (mailer_otp_length, production.yml — audit de sécurité du 07/12).
+    export GOTRUE_MAILER_OTP_LENGTH=8
+    # Un nouveau mot de passe demande une connexion de moins d'un jour, ou une preuve (comme en
+    # production : security_update_password_require_reauthentication).
+    export GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION=true
+    # Le crochet « MFA Verification Attempt » : les essais du code de l'application faits directement
+    # contre GoTrue comptent avec ceux de la console (public.crochet_essai_double_auth, …_comptes_et_codes).
+    export GOTRUE_HOOK_MFA_VERIFICATION_ATTEMPT_ENABLED=true
+    export GOTRUE_HOOK_MFA_VERIFICATION_ATTEMPT_URI=pg-functions://postgres/public/crochet_essai_double_auth
     # Acheteurs : connexion par numéro de téléphone et code. Le « fournisseur
     # de SMS » est le relais, qui note les codes dans .outils/sms.log.
     export GOTRUE_EXTERNAL_PHONE_ENABLED=true GOTRUE_SMS_AUTOCONFIRM=false

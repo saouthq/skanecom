@@ -1,4 +1,5 @@
 import { clientSession } from "./session";
+import { enDoubleAuthentification, ouverteParMotDePasse } from "./methodes";
 
 /* ============================================================================
    MON COMPTE — ce que chacun règle pour soi, qu'il soit de l'équipe SkanEcom
@@ -39,13 +40,16 @@ export function retourCompte(valeur: unknown): string {
 
 /** La personne connectée : sa session est-elle en double authentification
  *  (aal2), le compte en a-t-il une (un facteur validé), et lui manque-t-il
- *  ce second pas (un facteur, mais une session aal1) ? */
+ *  ce second pas (un facteur, mais une session aal1) ? Une session ouverte
+ *  par un code (vitrine, lien d'accès) n'est pas une session de « Mon
+ *  compte » : null, comme sans session (lib/console/methodes.ts). */
 export async function sessionCompte(): Promise<{ id: string; email: string; aal2: boolean; aFacteur: boolean; doitConfirmer: boolean } | null> {
   const sb = await clientSession();
   const { data } = await sb.auth.getUser();
   if (!data.user?.email) return null;
   const { data: niveau } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
-  const aal2 = niveau?.currentLevel === "aal2";
+  if (!ouverteParMotDePasse(niveau?.currentAuthenticationMethods)) return null;
+  const aal2 = enDoubleAuthentification(niveau);
   const aFacteur = niveau?.nextLevel === "aal2";
   return { id: data.user.id, email: data.user.email, aal2, aFacteur, doitConfirmer: aFacteur && !aal2 };
 }

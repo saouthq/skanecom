@@ -14,6 +14,14 @@ const fichiers = process.env.NEXT_PUBLIC_FICHIERS_URL ? new URL(process.env.NEXT
 const fichiersLocaux = fichiers !== null && ["127.0.0.1", "localhost"].includes(fichiers.hostname);
 
 const nextConfig: NextConfig = {
+  /* Le titre, la description et les balises de partage toujours dans le <head>,
+     pour tous. Par défaut, seuls les robots reconnus les reçoivent là ; les
+     autres les ont en fin de page (« streaming metadata »). Or la page mise en
+     cache sert ensuite tout le monde : un robot pouvait recevoir la version
+     faite pour un humain, la description hors du <head> (mesure Lighthouse du
+     07/12 : « Document does not have a meta description »). Les pages
+     attendent déjà leurs données : rien n'est retardé. */
+  htmlLimitedBots: /.*/,
   images: {
     ...(fichiersLocaux ? { dangerouslyAllowLocalIP: true } : {}),
     remotePatterns: fichiers

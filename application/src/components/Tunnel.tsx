@@ -37,6 +37,7 @@ import { formatePrix } from "@/lib/prix";
 import { poidsLisible } from "@/lib/caracteristiques";
 import { t } from "@/lib/i18n";
 import type { CodeTheme } from "@/lib/theme";
+import { useControleRobot } from "@/lib/turnstile-navigateur";
 
 /* ============================================================================
    LE TUNNEL DE COMMANDE — une page, trois temps : vos coordonnées, la
@@ -179,6 +180,9 @@ export function Tunnel({
   // Le numéro est refusé par la boutique : l'alerte propose de la joindre.
   const [bloque, setBloque] = useState(false);
   const [envoi, setEnvoi] = useState(false);
+  // L'anti-robots (Turnstile, avec les clés de la plateforme) : sa zone vit dans le formulaire
+  // (ControleRobot, plus bas), qui dépose ici de quoi demander le jeton au moment d'envoyer.
+  const jetonRobot = useRef<(() => Promise<string | null>) | null>(null);
   // Le moyen de paiement choisi : à la livraison d'abord, quand la boutique le prend.
   const [paiement, setPaiement] = useState<"cod" | "konnect">(cod || !konnect ? "cod" : "konnect");
   const enLigne = konnect && (paiement === "konnect" || !cod);
@@ -497,6 +501,15 @@ export function Tunnel({
         changeCode(null);
         setRecapOuvert(true);
         return setAlerte(t.promo.refuseCommande(message));
+      case "quantite":
+        // Au-delà des plafonds de la boutique : sa phrase (combien, quel article), le récapitulatif ouvert.
+        setRecapOuvert(true);
+        return setAlerte(message);
+      case "essais":
+      case "passage":
+      case "robot":
+        // Trop de commandes d'ici dans l'heure, ou l'anti-robots : la phrase de la base ou du serveur.
+        return setAlerte(message);
       default:
         return setAlerte(t.commande.erreur);
     }
@@ -538,6 +551,8 @@ export function Tunnel({
     setBloque(false);
     const telephone = session?.telephone ?? `+216${chiffresTelephone(champs.telephone)}`;
     try {
+      // Le jeton de Turnstile (null sans les clés de la plateforme), demandé au moment d'envoyer.
+      const turnstile = devisNumero || !jetonRobot.current ? null : await jetonRobot.current();
       const r = await fetch("/commande/passer", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -576,6 +591,7 @@ export function Tunnel({
                 },
               }
             : {}),
+          ...(turnstile ? { turnstile } : {}),
         }),
       });
       const rep = (await r.json()) as ReponsePasser;
@@ -1112,6 +1128,9 @@ export function Tunnel({
               {tentee ? t.commande.conditionsManquantes : ""}
             </p>
           </div>
+          {/* La vérification anti-robots (Turnstile) : vide pour un acheteur ordinaire, sa case s'il le faut.
+              L'acceptation d'un devis, rédigé par l'équipe pour ce client, n'en a pas besoin. */}
+          {devisNumero ? null : <ControleRobot demandeRef={jetonRobot} />}
           <button type="submit" className="btn btn-primaire btn-bloc tunnel-bouton" disabled={envoi || !peutPayer} aria-busy={envoi || undefined}>
             <span>{envoi ? (enLigne ? t.commande.konnectVers : t.commande.envoi) : enLigne ? t.commande.confirmerEtPayer : t.commande.confirmer}</span>
             {devis?.total_millimes != null && !envoi ? <Prix millimes={devis.total_millimes} /> : null}
@@ -1183,6 +1202,17 @@ function Champ({
       <p id={`${id}-erreur`} className="champ-erreur">{erreur}</p>
     </div>
   );
+}
+
+/** La zone de Turnstile, montée avec le formulaire (la page attend d'abord le panier) : elle
+ *  dépose dans `demandeRef` de quoi obtenir le jeton au moment d'envoyer, et le retire en partant. */
+function ControleRobot({ demandeRef }: { demandeRef: React.RefObject<(() => Promise<string | null>) | null> }) {
+  const { zone, jeton } = useControleRobot();
+  useEffect(() => {
+    demandeRef.current = jeton;
+    return () => { demandeRef.current = null; };
+  }, [demandeRef, jeton]);
+  return <div ref={zone} className="controle-robot" />;
 }
 
 /** La livraison offerte par un code promo appliqué. */

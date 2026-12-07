@@ -203,6 +203,7 @@ export function Listing({
 
         {liste.produits.length > 0 ? (
           <>
+            <h2 className="sr-only">{t.catalogue.grilleTitre}</h2>
             <div className={technique ? "te-grille" : "ed-grille"}>
               {liste.produits.map((p, i) => (
                 <CarteProduit key={p.id} produit={p} gabarit={gabarit} prixBarres={prixBarres} prixMasques={prixMasques} prioritaire={i < 4} choix={choix} />

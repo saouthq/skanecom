@@ -7,6 +7,10 @@ import { envoyerCourrielsCommandes } from "@/lib/courriels/commandes";
 import { envoyerMessagesCommandes } from "@/lib/messages/commandes";
 import { enFond } from "@/lib/gestion/skanfact";
 import { ouvrirPourCommande } from "@/lib/paiement/commande";
+import { clientService } from "@/lib/console/service";
+import { ipDuVisiteur, verifierTurnstile } from "@/lib/turnstile";
+import { empreinteVisiteur } from "@/lib/empreinte";
+import { t } from "@/lib/i18n";
 
 /* ============================================================================
    PASSER COMMANDE — la page envoie le panier, le contact, l'adresse et le
@@ -18,6 +22,13 @@ import { ouvrirPourCommande } from "@/lib/paiement/commande";
      session, la commande part en invité — si la boutique l'autorise.
    · Réussite : « numéro.jeton » dans un cookie HttpOnly, limité à
      /commande, pour la page de fin. Le jeton n'apparaît dans aucune adresse.
+   · Contre les robots (audit du 07/12, …_audit_abus) : Turnstile quand la
+     plateforme a ses clés, puis un passage demandé à la base avec
+     l'empreinte du visiteur (son adresse signée, jamais l'adresse). La base
+     exige ce passage de tout appel par l'API : appeler passer_commande en
+     direct ne contourne ni l'anti-robots ni la limite de commandes par
+     visiteur (réglage commande.max_par_visiteur). L'acceptation d'un devis,
+     rédigé par l'équipe pour ce client, n'en a pas besoin.
    ========================================================================== */
 
 export const dynamic = "force-dynamic";
@@ -25,6 +36,7 @@ export const dynamic = "force-dynamic";
 const STATUTS: Partial<Record<Raison, number>> = {
   boutique: 404, compte: 401, bloque: 403, en_attente: 429, stock: 409, total: 409, cle: 409,
   devis: 404, expire: 410, deja: 409, module: 404, code: 409,
+  essais: 429, passage: 403, quantite: 422, robot: 422,
 };
 
 function reponse(corps: ReponsePasser, statut = 200): Response {
@@ -48,6 +60,8 @@ type Corps = {
   paiement?: unknown;
   /** La facture au nom d'une société (réglage commande.facture_societe, migration …_facturation_commande). */
   facturation?: unknown;
+  /** Le jeton de Turnstile (lib/turnstile-navigateur.ts), quand la plateforme a ses clés. */
+  turnstile?: unknown;
 };
 
 export async function POST(req: Request, { params }: { params: Promise<{ boutique: string }> }) {
@@ -65,12 +79,28 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
   const sb = await clientAcheteur();
 
   const devis = typeof corps.devis === "string" && NUMERO_DEVIS.test(corps.devis) ? corps.devis : null;
+  // Turnstile (les clés de la plateforme posées) : un acheteur que Cloudflare n'a pas vérifié ne commande pas.
+  if (!devis && !(await verifierTurnstile(corps.turnstile, ipDuVisiteur(req)))) {
+    return reponse({ ok: false, raison: "robot", message: t.commande.robot }, 422);
+  }
   // La facture demandée : relue par la base avant la commande (un champ mal
   // rempli se corrige sans qu'une commande soit déjà passée).
   const facturation = cadre.factureSociete && corps.facturation && typeof corps.facturation === "object" ? corps.facturation : null;
   if (facturation) {
     const { error: illisible } = await sb.rpc("facturation_lisible", { p_facturation: facturation });
     if (illisible) return reponse({ ok: false, raison: "facturation", message: illisible.message }, 422);
+  }
+  // Le passage de cette commande, qui porte l'empreinte du visiteur (la base y compte ses commandes de l'heure).
+  let passage: string | null = null;
+  if (!devis) {
+    const { data: p, error: refus } = await clientService().rpc("commande_passage", {
+      p_boutique_id: cadre.boutique.id, p_empreinte: await empreinteVisiteur(req, "commande"),
+    });
+    if (refus || typeof p !== "string") {
+      console.error(`commande_passage (${boutique}) : ${refus?.code ?? ""} ${refus?.message ?? "passage absent"}`);
+      return reponse({ ok: false, raison: "inconnue", message: "Erreur du serveur" }, 500);
+    }
+    passage = p;
   }
   const { data, error } = devis
     ? await sb.rpc("accepter_devis", {
@@ -89,6 +119,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
         p_total_attendu_millimes: Math.round(corps.total),
         p_note: typeof corps.note === "string" ? corps.note : null,
         p_code: typeof corps.code === "string" && SAISIE_CODE.test(corps.code) ? corps.code : null,
+        p_passage: passage,
       });
   if (error) {
     const raison = raisonDe(error.hint);

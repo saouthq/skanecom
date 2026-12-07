@@ -191,12 +191,17 @@ export const fr = {
     trancheMoins: (a: string) => `Jusqu'à ${a}`,
     trancheEntre: (de: string, a: string) => `${de} à ${a}`,
     tranchePlus: (de: string) => `${de} et plus`,
+    /** Chaque libellé court reprend un mot du long, qui reste le nom lu à voix haute (axe :
+     *  label-content-name-mismatch — « A → Z » seul était refusé). */
     trisCourts: {
       nouveautes: "Nouveautés",
       prixCroissant: "Prix ↑",
       prixDecroissant: "Prix ↓",
-      nom: "A → Z",
+      nom: "Nom",
     },
+    /** Le titre caché de la grille des produits : la page passe de son titre (h1) aux noms des
+     *  cartes (h3) par un niveau h2, comme sur l'accueil (axe : heading-order). */
+    grilleTitre: "Les produits",
     aucuneValeur: "Aucune sélection — tout est affiché",
     videTitre: "Aucune pièce ne correspond.",
     videTexte: "Vos filtres ne laissent passer aucun modèle. Retirez-en un pour élargir la recherche.",
@@ -508,6 +513,7 @@ export const fr = {
     attente: (email: string) => `Presque fini : ouvrez l'e-mail envoyé à ${email} et confirmez. Rien ne vous sera envoyé avant.`,
     erreur: "L'inscription n'a pas pu partir. Réessayez dans un instant.",
     indisponible: "L'inscription est momentanément indisponible. Réessayez plus tard.",
+    robot: "La vérification anti-robots n'a pas abouti : rechargez la page et réessayez.",
     page: {
       confirmerTitre: "Confirmez votre inscription",
       confirmerTexte: (boutique: string) => `Un geste encore : confirmez, et la lettre de ${boutique} vous arrivera.`,
@@ -687,7 +693,7 @@ export const fr = {
     connecte: (telephone: string) => `Numéro confirmé : ${telephone}`,
     changerNumero: "Changer de numéro",
     codeIncorrect: "Code incorrect ou expiré. Vérifiez le SMS, ou demandez un nouveau code.",
-    codeAttendu: "Saisissez les 6 chiffres du code.",
+    codeAttendu: (chiffres: number) => `Saisissez les ${chiffres} chiffres du code.`,
     telephoneInvalide: "Numéro tunisien à 8 chiffres attendu, par exemple 20 123 456.",
     telephoneFixe: "Un numéro fixe ne reçoit pas de SMS : donnez votre numéro de portable.",
     smsTropTot: "Un code vient de partir. Patientez un peu avant d'en demander un autre.",
@@ -803,6 +809,8 @@ export const fr = {
     minimumNonAtteint: "Un article se commande par lot : sa quantité est sous le minimum. Ajustez le récapitulatif.",
     enAttente: "Ce numéro a déjà des commandes en attente de confirmation. La boutique vous appelle ; vous pourrez commander de nouveau ensuite.",
     bloque: "Ce numéro ne peut pas commander en ligne. Contactez la boutique.",
+    /** L'anti-robots (Turnstile, quand la plateforme a ses clés) n'a pas reconnu l'acheteur. */
+    robot: "La vérification anti-robots n'a pas abouti : rechargez la page et réessayez, ou appelez la boutique.",
     erreur: "La commande n'a pas pu être passée. Réessayez dans un instant.",
 
     merciMeta: "Commande reçue",
@@ -1111,7 +1119,7 @@ export const fr = {
       securiteTexte: "Comment vous entrez dans votre compte, et sur quels appareils il reste ouvert.",
       connexionTitre: "Votre connexion",
       parCode: (sms: boolean, identifiant: string) =>
-        `Par un code à six chiffres, envoyé ${sms ? "par SMS au" : "à"} ${identifiant}.`,
+        `Par un code à ${sms ? "six" : "huit"} chiffres, envoyé ${sms ? "par SMS au" : "à"} ${identifiant}.`,
       erreurTexte: "La connexion a peut-être sauté. Rien n'est perdu : réessayez.",
       erreurProfil: "Vos informations n'ont pas pu être chargées.",
       reessai: "Nouvel essai…",
@@ -1134,6 +1142,8 @@ export const fr = {
       mdpFaible: "Ce mot de passe est trop courant : choisissez-en un autre.",
       mdpFait: "C'est fait : votre mot de passe est enregistré.",
       mdpErreur: "Le mot de passe n'a pas pu être enregistré. Réessayez dans un instant.",
+      /** Supabase Auth veut une connexion récente (moins d'un jour) avant un nouveau mot de passe. */
+      mdpReconnexion: "Par sécurité, reconnectez-vous d'abord avec un code : votre connexion date de plus d'un jour.",
       appareilsTitre: "Appareils connectés",
       appareilsTexte: "Un téléphone perdu, un ordinateur partagé ? Fermez votre compte partout d'un geste : il faudra se reconnecter sur chaque appareil.",
       deconnecterPartout: "Me déconnecter de tous les appareils",
@@ -1646,8 +1656,17 @@ export const fr = {
       apercu: (code: string) => `${code} : votre code pour vous connecter.`,
       titre: "Votre code de connexion",
       texte: (marque: string) => `Voici le code pour vous connecter à ${marque} et suivre vos commandes.`,
-      consigne: "Tapez ces six chiffres sur la page où vous l'avez demandé.",
+      consigne: "Tapez ce code sur la page où vous l'avez demandé.",
       legende: "À usage unique · ne le communiquez à personne",
+    },
+    /** Un compte qui existe déjà, ajouté à une équipe : pas de lien, son mot de passe à lui. */
+    acces: {
+      sujet: (marque: string) => `Votre accès à ${marque}`,
+      apercu: "Entrez avec votre adresse et votre mot de passe.",
+      titre: (marque: string) => `Votre accès à ${marque}`,
+      texte: "Un accès à l'équipe vient de vous être ouvert. Entrez avec votre adresse e-mail et votre mot de passe. Pas encore de mot de passe, ou oublié ? « Mot de passe oublié », sur la page de connexion, vous en fait choisir un par e-mail.",
+      bouton: "Ouvrir la page de connexion",
+      ignorer: "Cet accès ne vous dit rien ? Ignorez ce message : sans votre mot de passe, personne n'entre à votre place.",
     },
     invitation: {
       sujet: (marque: string) => `Votre accès à ${marque}`,

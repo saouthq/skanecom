@@ -47,6 +47,7 @@ export default async function Favoris({
     <Gabarit>
       <EnteteListe gabarit={cadre.theme.code} fil={[{ nom: t.favoris.titre }]} titre={t.favoris.titre} chapo={t.favoris.chapo} />
       <ListeFavoris demandes={demandes}>
+        {produits.length ? <h2 className="sr-only">{t.catalogue.grilleTitre}</h2> : null}
         {produits.length ? (
           <div className={technique ? "te-grille" : "ed-grille"}>
             {produits.map((p, i) => (

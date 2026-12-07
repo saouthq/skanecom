@@ -1,18 +1,30 @@
 import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session";
 import { memeOrigine, vers, versAvecErreur } from "@/lib/console/http";
-import { ROLES_EQUIPE } from "@/lib/console/equipe";
-import { jetonAcces } from "@/lib/console/equipe-serveur";
+import { ROLES_EQUIPE, lienBienvenue, texteInvitation } from "@/lib/console/equipe";
+import { clientService } from "@/lib/console/service";
+import { envoyerAccesParCourriel, envoyerLienParCourriel, jetonAcces, modeRemise } from "@/lib/console/equipe-serveur";
+import { adresseGestion } from "@/lib/console/portes";
+import { origineLocale } from "@/lib/origine";
 import { cheminEquipeBoutique, deposerLien, messageEquipe } from "@/lib/gestion/equipe";
 import { LIBELLES_ROLE } from "@/lib/gestion/libelles";
 
 /* ============================================================================
-   INVITER UNE PERSONNE DANS L'ÉQUIPE (le propriétaire, B7). Compte confirmé
-   déjà existant : elle entre avec son mot de passe habituel, sans lien.
-   Sinon : un lien d'invitation, à transmettre par WhatsApp.
+   INVITER UNE PERSONNE DANS L'ÉQUIPE (le propriétaire, B7).
+
+   Audit de sécurité du 07/12 (migration …_comptes_et_codes) :
+   · la base ne dit plus au propriétaire si l'adresse a un compte ailleurs
+     sur la plateforme (gestion_compte : membre de l'équipe ou non, rien
+     d'autre) ; le serveur le lit lui-même, et l'écran répond pareil ;
+   · un lien d'accès ne se fabrique que pour un compte NÉ de l'invitation de
+     cette boutique et jamais connecté — un compte neuf. Un compte qui existe
+     déjà entre avec son mot de passe, ou en choisit un par « Mot de passe
+     oublié », dans sa propre boîte ;
+   · le lien part par e-mail à la personne : il n'est montré au propriétaire
+     que si la plateforme le permet (réglage « invitations.lien_affiche »).
 
    L'ordre compte : la base vérifie le propriétaire AVANT que GoTrue ne crée
    le moindre compte (gestion_compte), puis inscrit le membre, puis trace le
-   lien.
+   lien (gestion_lien_membre, qui redit la règle).
    ========================================================================== */
 
 export const dynamic = "force-dynamic";
@@ -39,29 +51,56 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const b = boutique.boutique_id;
   const { data: compte, error: e1 } = await sb.rpc("gestion_compte", { p_boutique_id: b, p_email: email });
   if (e1) return versAvecErreur(retour, messageEquipe(e1.hint, e1.message), saisie);
-  const existant = compte as { user_id: string; confirme: boolean; lien_possible: boolean } | null;
+  const membre = compte as { membre?: boolean; actif?: boolean } | null;
+  if (membre?.membre && membre.actif) {
+    return versAvecErreur(retour, `${email} fait déjà partie de l'équipe : changez son rôle dans la liste.`, saisie);
+  }
   const libelle = LIBELLES_ROLE[role] ?? role;
+  const remise = await modeRemise();
 
-  // Un compte déjà confirmé : il entre avec son mot de passe, sans lien.
-  if (existant?.confirme) {
-    const { error } = await sb.rpc("gestion_ajouter_membre", { p_boutique_id: b, p_user_id: existant.user_id, p_role: role });
-    if (error) return versAvecErreur(retour, messageEquipe(error.hint, error.message), saisie);
-    return vers(`${retour}?${new URLSearchParams({
-      ok: `${email} a rejoint l'équipe (${libelle}). Cette personne a déjà un compte : elle se connecte avec son mot de passe. Si elle n'en a pas encore (un compte client, par exemple) ou l'a oublié, « Mot de passe oublié » sur la page de connexion lui en fait choisir un, par e-mail.`,
-    })}`);
+  // Le compte de cette adresse, s'il en a un : lu par le serveur, jamais rendu au propriétaire.
+  const { data: lu } = await clientService().rpc("console_compte", { p_email: email });
+  const existant = lu as { user_id: string; confirme: boolean } | null;
+  let userId = existant?.user_id;
+  let jeton: string | null = null;
+  if (!existant) {
+    // Un compte neuf, né de cette invitation : le seul à qui un lien se remet.
+    const j = await jetonAcces(null, email, "invite", { boutique: b });
+    if (!j.ok) return versAvecErreur(retour, j.message, saisie);
+    userId = j.userId;
+    jeton = j.jeton;
   }
-  // Une invitation en attente ailleurs : son lien fixerait son mot de passe.
-  if (existant && !existant.lien_possible) {
-    return versAvecErreur(retour, "Cette adresse sert déjà ailleurs sur SkanEcom (une autre boutique, ou un compte client en attente) : demandez à SkanEcom de l'ajouter.", saisie);
-  }
-
-  const j = await jetonAcces(null, email, "invite");
-  if (!j.ok) return versAvecErreur(retour, j.message, saisie);
-  const { error: e2 } = await sb.rpc("gestion_ajouter_membre", { p_boutique_id: b, p_user_id: j.userId, p_role: role });
+  const { error: e2 } = await sb.rpc("gestion_ajouter_membre", { p_boutique_id: b, p_user_id: userId, p_role: role });
   if (e2) return versAvecErreur(retour, messageEquipe(e2.hint, e2.message), saisie);
-  const { error: e3 } = await sb.rpc("gestion_lien_membre", { p_boutique_id: b, p_user_id: j.userId });
-  if (e3) return versAvecErreur(retour, messageEquipe(e3.hint, e3.message));
 
-  await deposerLien(req, slug, { boutique: boutique.nom, userId: j.userId, email, jeton: j.jeton, type: "invite" });
-  return vers(`${retour}?${new URLSearchParams({ ok: `Invitation prête pour ${email} (${libelle}) : envoyez-lui le lien ci-dessous.` })}`);
+  // Sans e-mails ni lien montré, rien à remettre : l'invitation attend (« Nouvelle invitation »).
+  if (remise === "impossible") jeton = null;
+  else if (jeton || (existant && !existant.confirme)) {
+    // La base dit si un lien se remet (un compte né de cette invitation, jamais connecté), et le trace. Un
+    // compte existant qui ne l'est pas (invité ailleurs, créé par une vitrine) entre sans lien.
+    const { error: e3 } = await sb.rpc("gestion_lien_membre", { p_boutique_id: b, p_user_id: userId });
+    if (e3 && !existant) return versAvecErreur(retour, messageEquipe(e3.hint, e3.message));
+    if (e3) jeton = null;
+    else if (!jeton) {
+      // Une invitation pas encore acceptée, de cette boutique (un membre retiré avant d'avoir répondu) : elle repart.
+      const j = await jetonAcces(null, email, "invite", { boutique: b });
+      if (!j.ok) return versAvecErreur(retour, j.message);
+      jeton = j.jeton;
+    }
+  }
+
+  let envoi: { ok: boolean; raison?: string } | undefined;
+  if (remise === "afficher" && jeton) {
+    const echec = await deposerLien(req, slug, { boutique: boutique.nom, userId: userId!, email, jeton, type: "invite" });
+    if (echec) return versAvecErreur(retour, echec);
+  } else if (remise === "courriel") {
+    // La porte des boutiques, à son adresse réglée (en local seulement, à défaut : lib/origine.ts).
+    const origine = adresseGestion() ?? origineLocale(req);
+    if (!origine) return versAvecErreur(retour, "L'adresse du backoffice n'est pas réglée : aucun e-mail ne peut partir.");
+    envoi = jeton
+      ? await envoyerLienParCourriel({ email, lien: lienBienvenue(origine, jeton, "invite", email), type: "invite" }, slug)
+      : await envoyerAccesParCourriel(email, `${origine}/connexion`, slug);
+  }
+  const t = texteInvitation({ email, libelle, remise, lien: Boolean(jeton), envoi });
+  return "ok" in t ? vers(`${retour}?${new URLSearchParams({ ok: t.ok })}`) : versAvecErreur(retour, t.erreur);
 }

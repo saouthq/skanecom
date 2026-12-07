@@ -216,7 +216,7 @@ select lives_ok(format($$ select public.gestion_geste_code(tests.id('A'), %L, 'r
 select ok(exists (select 1 from jsonb_array_elements(public.gestion_export(tests.id('A'), 'commandes')) l where l ->> 'code_promo' = 'BIENVENUE10'),
   'l''export des commandes porte le code');
 
-select ok(has_function_privilege('anon', 'public.passer_commande(uuid, text, jsonb, jsonb, jsonb, bigint, text, text)', 'execute')
+select ok(has_function_privilege('anon', 'public.passer_commande(uuid, text, jsonb, jsonb, jsonb, bigint, text, text, text)', 'execute')
           and has_function_privilege('anon', 'public.devis_commande(uuid, jsonb, text, text, text)', 'execute')
           and not has_function_privilege('anon', 'private.applique_code(uuid, jsonb, text, uuid, text)', 'execute')
           and not has_function_privilege('authenticated', 'private.utilisations_code(uuid, uuid)', 'execute'),

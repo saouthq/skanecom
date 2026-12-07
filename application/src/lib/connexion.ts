@@ -22,6 +22,11 @@ export const SMS_BRANCHES = process.env.NEXT_PUBLIC_CODES_SMS !== "non";
 export type Verification = "sms" | "email" | "les_deux";
 export type Canal = "sms" | "email";
 
+/** Les chiffres du code : six par SMS, huit par e-mail (Supabase Auth : sms_otp_length et
+ *  mailer_otp_length — .github/workflows/production.yml, outils/api-locale.sh). Huit par e-mail : un
+ *  code qui se devine cent fois moins vite (audit de sécurité du 07/12). */
+export const CHIFFRES_CODE: Record<Canal, number> = { sms: 6, email: 8 };
+
 /** L'acheteur connecté : son numéro (compte SMS) ou son adresse (compte e-mail). */
 export type SessionAcheteur = { telephone: string | null; email: string | null };
 

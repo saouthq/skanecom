@@ -102,8 +102,8 @@ select ok((
   'un brouillon et une variante désactivée sont indisponibles, sans fuite de leur nom');
 select ok((
   with d as (select public.devis_commande(tests.id('A'), tests.panier(tests.id('variante_a'), 5), 'tunis') as r)
-  select not (r ->> 'complet')::boolean and (r -> 'lignes' -> 0 ->> 'quantite_disponible')::int = 3 from d),
-  'au-delà du stock, le devis dit ce qui reste (3) et le panier n''est pas complet');
+  select not (r ->> 'complet')::boolean and (r -> 'lignes' -> 0 ->> 'quantite_disponible')::int = 5 from d),
+  'au-delà du stock, le panier n''est pas complet ; au-dessus du seuil d''alerte, le devis ne dit pas ce qui reste (3) : le stock public, migration …_audit_donnees');
 select is((
   select jsonb_array_length(r -> 'lignes') || '×' || (r -> 'lignes' -> 0 ->> 'quantite')
   from (select public.devis_commande(tests.id('A'),
@@ -372,7 +372,7 @@ select is((select e.auteur_id from public.commande_evenements e join public.comm
   tests.id('confirm_a'), 'la confirmation par un membre de l''équipe porte son nom');
 
 select ok(
-  has_function_privilege('anon', 'public.passer_commande(uuid, text, jsonb, jsonb, jsonb, bigint, text, text)', 'execute')
+  has_function_privilege('anon', 'public.passer_commande(uuid, text, jsonb, jsonb, jsonb, bigint, text, text, text)', 'execute')
   and has_function_privilege('anon', 'public.devis_commande(uuid, jsonb, text, text, text)', 'execute')
   and not has_function_privilege('anon', 'private.chiffre_commande(uuid, jsonb, text, boolean)', 'execute')
   and not has_function_privilege('authenticated', 'private.telephone_tunisien(text)', 'execute'),

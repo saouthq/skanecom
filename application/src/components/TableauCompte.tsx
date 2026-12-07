@@ -279,7 +279,9 @@ function MotDePasse({ depuis, surDepuis: setDepuis }: { depuis: string | null | 
     if (error) {
       const faible = error.code === "weak_password" || /weak|pwned|leak/i.test(error.message);
       const meme = error.code === "same_password";
-      setErreur({ texte: faible ? e.mdpFaible : meme ? e.mdpFait : e.mdpErreur, champ: 1 });
+      // Une connexion de plus d'un jour : Supabase Auth veut une preuve récente (production.yml).
+      const ancienne = error.code === "reauthentication_needed";
+      setErreur({ texte: faible ? e.mdpFaible : meme ? e.mdpFait : ancienne ? e.mdpReconnexion : e.mdpErreur, champ: 1 });
       if (meme) { setErreur(null); setFait(true); }
       return;
     }

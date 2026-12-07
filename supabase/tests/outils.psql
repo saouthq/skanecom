@@ -49,12 +49,15 @@ language sql as $$
   returning id
 $$;
 
+-- Une session ouverte par le mot de passe, comme GoTrue l'écrit dans le
+-- jeton (amr) : le backoffice n'en accepte pas d'autre (…_comptes_et_codes).
 create function tests.connecte(p_nom text) returns void
 language plpgsql as $$
 begin
   perform set_config('role', 'authenticated', true);
   perform set_config('request.jwt.claims',
-    json_build_object('sub', tests.id(p_nom), 'role', 'authenticated')::text, true);
+    json_build_object('sub', tests.id(p_nom), 'role', 'authenticated',
+                      'amr', json_build_array(json_build_object('method', 'password', 'timestamp', 1)))::text, true);
 end;
 $$;
 

@@ -63,6 +63,12 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
     { cle: "commande.courriel_equipe", genre: "booleen" },
     { cle: "commande.messages_client", genre: "choix" },
     { cle: "commande.max_en_attente", genre: "entier" },
+    // Audit du 07/12 (…_audit_abus) : les garde-fous contre les commandes de robots.
+    { cle: "commande.max_par_visiteur", genre: "entier" },
+    { cle: "commande.max_par_article", genre: "entier" },
+    { cle: "commande.max_pieces", genre: "entier" },
+    // Les commandes jamais confirmées rendent leur stock (…_expiration_commandes) : 0 = jamais.
+    { cle: "commande.expiration_heures", genre: "entier" },
     { cle: "fidelite.actif", genre: "booleen" },
     { cle: "fidelite.palier_millimes", genre: "montant" },
     { cle: "fidelite.remise_pourcentage", genre: "entier" },
@@ -258,6 +264,10 @@ const LIBELLES_COURTS: Record<string, string> = {
   "backoffice.accueil": "Page d'arrivée du backoffice",
   "commande.mode_confirmation": "Confirmation",
   "commande.max_en_attente": "Commandes en attente par numéro",
+  "commande.max_par_visiteur": "Commandes par heure depuis une même connexion",
+  "commande.max_par_article": "Pièces par article dans une commande",
+  "commande.max_pieces": "Pièces par commande",
+  "commande.expiration_heures": "Annulation des commandes non confirmées",
   "commande.achat_express": "Achat express",
   "commande.facture_societe": "Facture au nom d'une société",
   "commande.annulation_client": "Annulation par le client",
@@ -334,7 +344,10 @@ function lisible(cle: string, v: unknown): string {
   if (cle === "livraison.mode_frais") return v === "zone" ? "par zone" : "même tarif partout";
   if (cle === "livraison.seuil_gratuite_millimes") return Number(v) > 0 ? `${formateMontant(Number(v))} TND` : "jamais";
   if (cle.endsWith("_millimes")) return `${formateMontant(Number(v ?? 0))} TND`;
-  if (cle === "commande.max_en_attente") return Number(v) > 0 ? String(v) : "sans limite";
+  if (cle === "commande.max_en_attente" || cle === "commande.max_par_visiteur") return Number(v) > 0 ? String(v) : "sans limite";
+  if (cle === "commande.max_par_article") return Number(v) > 0 ? String(v) : "999 (la limite technique)";
+  if (cle === "commande.max_pieces") return Number(v) > 0 ? String(v) : "sans plafond";
+  if (cle === "commande.expiration_heures") return Number(v) > 0 ? `après ${v} heure${Number(v) > 1 ? "s" : ""}` : "jamais";
   if (cle === "legal.retractation_jours") return `${v} jours ouvrables`;
   if (cle === "sav.garantie_mois") return Number(v) > 0 ? `${v} mois` : "aucune durée";
   if (cle === "retrait.delai_heures" && Number(v) > 0) return `${v} heure${Number(v) > 1 ? "s" : ""}`;

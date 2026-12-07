@@ -1,7 +1,8 @@
 import { chargeCadre } from "@/lib/boutique";
-import { memeOrigine } from "@/lib/origine";
+import { memeOrigine, origineLocale } from "@/lib/origine";
 import { clientService } from "@/lib/console/service";
 import { envoyer } from "@/lib/courriels/envoi";
+import { adresseHote } from "@/lib/courriels/commandes";
 import { adresseGestion } from "@/lib/console/portes";
 import { courrielDemande } from "@/lib/courriels/demandes";
 import { marqueDeBoutique } from "@/lib/courriels/messages";
@@ -90,7 +91,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
 
   const resultat = data as { numero: string; produit: string | null; equipe: string[] };
   // L'équipe prévenue par e-mail ; un envoi manqué ne perd rien : la demande est au backoffice.
-  const site = new URL(req.headers.get("origin") ?? "").origin;
+  // Le lien de la boutique dans l'e-mail : son domaine principal, jamais l'en-tête Origin, que le client
+  // écrit (en local seulement, à défaut : lib/origine.ts).
+  const site = adresseHote(cadre.boutique.hote_principal) ?? origineLocale(req);
   const adresseConsole = adresseGestion();
   const courriel = courrielDemande(marqueDeBoutique(cadre, site), {
     numero: resultat.numero,

@@ -60,7 +60,7 @@ jobs:
     # Épinglé : ubuntu-latest est passé à 26.04 (fin 2026), qui n'a ni postgresql-16
     # en paquet ni de Chromium pour Playwright. À relever quand les deux le suivent.
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
 
@@ -77,3 +77,12 @@ jobs:
 
       - name: Tests pgTAP
         run: outils/base-locale.sh tester
+
+      # Les courses : de vraies sessions simultanées (la dernière pièce, le double clic, deux
+      # employés sur la même commande…), trois tours chacune ici ; vingt à la main
+      # (docs/TESTER.md, « La base sous la concurrence »).
+      - name: La base sous la concurrence
+        env:
+          PG_BIN: /usr/lib/postgresql/16/bin
+          CONCURRENCE_TOURS: "3"
+        run: outils/concurrence.sh

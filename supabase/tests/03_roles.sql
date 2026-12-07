@@ -79,8 +79,8 @@ select is((select niveau_risque from public.clients where id = tests.id('fiche_i
 -- ---------------------------------------------------------------------
 reset role; select tests.connecte('proprio_a');
 select lives_ok(
-  format($$ insert into public.reglages (boutique_id, cle, valeur) values (%L, 'livraison.frais_fixes_millimes', '8000') $$, tests.id('A')),
-  'le propriétaire règle sa boutique');
+  format($$ select public.gestion_enregistrer_reglages(%L, '{"livraison.frais_fixes_millimes": 8000}') $$, tests.id('A')),
+  'le propriétaire règle sa boutique (par gestion_enregistrer_reglages : l''écriture directe est fermée, migration …_audit_donnees)');
 select lives_ok(
   format($$ update public.produits set publie = false where id = %L $$, tests.id('produit_a')),
   'le propriétaire modifie son catalogue');

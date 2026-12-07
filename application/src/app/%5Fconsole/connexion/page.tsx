@@ -8,6 +8,7 @@ import { ChampMotDePasse } from "@/components/console/ChampMotDePasse";
 import { LienOublie } from "@/components/console/LienOublie";
 import { suiteSure } from "@/lib/console/suite";
 import { ApplicationBackoffice, ApplicationConsole } from "@/components/console/ApplicationBackoffice";
+import { infoConnexion, messageConnexion } from "@/lib/console/messages-porte";
 
 export const metadata: Metadata = { title: "Connexion" };
 
@@ -15,8 +16,10 @@ export const metadata: Metadata = { title: "Connexion" };
    selon l'adresse par laquelle on arrive (lib/console/portes.ts) ; la même
    page tant que les deux adresses n'en font qu'une. Un formulaire HTML
    ordinaire : il marche sans JavaScript, et le mot de passe ne transite que
-   par un POST vers /session. */
-export default async function Connexion({ searchParams }: { searchParams: Promise<{ erreur?: string; email?: string; info?: string; suite?: string; geste?: string }> }) {
+   par un POST vers /session. Les messages arrivent en codes (?erreur=,
+   ?info=), traduits ici : un lien ne fait rien écrire d'autre sur la page
+   (lib/console/messages-porte.ts). */
+export default async function Connexion({ searchParams }: { searchParams: Promise<{ erreur?: string; attente?: string; email?: string; info?: string; suite?: string; geste?: string }> }) {
   const a = await acces();
   if (a.etat === "ok") redirect("/");
   if (a.etat === "aal1") redirect("/double-authentification");
@@ -25,7 +28,9 @@ export default async function Connexion({ searchParams }: { searchParams: Promis
     if (e.etat === "ok") redirect("/gestion");
     if (e.etat === "aal1") redirect("/double-authentification");
   }
-  const { erreur, email, info, suite: suiteBrute, geste } = await searchParams;
+  const { erreur: codeErreur, attente, email, info: codeInfo, suite: suiteBrute, geste } = await searchParams;
+  const erreur = messageConnexion(codeErreur, attente);
+  const info = infoConnexion(codeInfo);
   // Une session qui a pris fin : on le dit, et l'on reviendra où l'on était.
   const suite = suiteSure(suiteBrute);
   const par = await porte();

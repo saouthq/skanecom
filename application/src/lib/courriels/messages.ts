@@ -100,6 +100,23 @@ export function courrielInvitation(m: Marque, lien: string): Courriel {
   });
 }
 
+/** Un compte qui existe déjà, ajouté à une équipe (audit de sécurité du 07/12) : aucun lien — personne
+ *  d'autre que son titulaire n'en obtient pour lui —, la page de connexion, où « Mot de passe oublié » lui
+ *  en fait choisir un s'il n'en a pas. */
+export function courrielAcces(m: Marque, connexion: string): Courriel {
+  const c = t.courriels;
+  return rendre(m, {
+    sujet: c.acces.sujet(m.nom),
+    apercu: c.acces.apercu,
+    titre: c.acces.titre(m.nom),
+    paragraphes: [c.acces.texte],
+    bouton: { libelle: c.acces.bouton, url: connexion },
+    lienSecours: c.lienSecours,
+    notes: [c.acces.ignorer],
+    raison: c.raisonEquipe(m.nom),
+  });
+}
+
 export function courrielMotDePasse(m: Marque, lien: string): Courriel {
   const c = t.courriels;
   return rendre(m, {

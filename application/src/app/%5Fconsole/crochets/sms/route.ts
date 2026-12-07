@@ -1,5 +1,4 @@
 import { signatureValide } from "@/lib/courriels/crochet";
-import { MARQUE_PLATEFORME } from "@/lib/courriels/messages";
 import { clientService } from "@/lib/console/service";
 import { envoyerSms } from "@/lib/sms/envoi";
 import { turnstileActif } from "@/lib/turnstile";
@@ -38,18 +37,31 @@ export async function POST(req: Request) {
   const chiffres = (evenement.user?.phone ?? "").replace(/\D/g, "");
   const code = evenement.sms?.otp ?? "";
   if (!chiffres || !/^\d{4,10}$/.test(code)) return erreur(400, "numéro ou code absents");
+  // Les vitrines servent la Tunisie : un code ne part que vers un numéro tunisien (+216, huit chiffres).
+  // Sans cela, un robot qui appelle Supabase Auth en direct ferait partir des SMS vers des numéros
+  // surtaxés à l'étranger, aux frais de la plateforme (audit de sécurité du 07/12).
+  if (!/^216\d{8}$/.test(chiffres)) {
+    console.error("Crochet des SMS : code refusé, le numéro n'est pas tunisien");
+    return erreur(403, "Les codes par SMS ne partent que vers les numéros tunisiens");
+  }
 
   let boutique: { id: string; nom: string; verifiee?: boolean } | null = null;
   try {
     const { data } = await clientService().rpc("console_boutique_du_sms", { p_telephone: chiffres });
     boutique = (data as { id: string; nom: string; verifiee?: boolean } | null) ?? null;
-  } catch { /* sans boutique retrouvée, SkanEcom signe le SMS */ }
-  if (turnstileActif() && boutique?.verifiee !== true) {
+  } catch { /* base injoignable : rien ne part (plus bas) */ }
+  // Un code part seulement si une vitrine a annoncé ce numéro juste avant (/compte/code-sms, limité par
+  // adresse IP et par numéro) : un appel direct à Supabase Auth, sans annonce, ne fait rien partir.
+  if (!boutique) {
+    console.error("Crochet des SMS : code refusé, aucune vitrine n'a annoncé ce numéro");
+    return erreur(403, "Numéro non annoncé par une vitrine");
+  }
+  if (turnstileActif() && boutique.verifiee !== true) {
     console.error("Crochet des SMS : code refusé, l'annonce du numéro n'a pas été vérifiée (anti-robots)");
     return erreur(403, "Vérification anti-robots absente");
   }
 
-  const r = await envoyerSms({ a: `+${chiffres}`, code, nom: boutique?.nom ?? MARQUE_PLATEFORME.nom, boutique: boutique?.id ?? null });
+  const r = await envoyerSms({ a: `+${chiffres}`, code, nom: boutique.nom, boutique: boutique.id });
   if (!r.ok) {
     console.error(`Crochet des SMS : ${r.raison}`);
     return erreur(502, "Le SMS n'a pas pu partir");

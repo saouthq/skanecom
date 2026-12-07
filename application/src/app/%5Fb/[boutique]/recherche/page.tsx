@@ -113,7 +113,7 @@ export default async function Recherche({
                     aria-current={tri === cle ? "true" : undefined} scroll={false}>{libelle}</Link>
             ))}
             <Link href={`/recherche?${new URLSearchParams({ q: requete, ...(tri !== "pertinence" ? { tri } : {}), ...(enStock ? {} : { stock: "1" }) })}`}
-                  aria-pressed={enStock} className="recherche-tri-stock" scroll={false}>{t.catalogue.enStockSeulement}</Link>
+                  aria-current={enStock ? "true" : undefined} className="recherche-tri-stock" scroll={false}>{t.catalogue.enStockSeulement}</Link>
           </nav>
         ) : null}
         {comprise ? (
@@ -133,6 +133,7 @@ export default async function Recherche({
         ) : null}
       </EnteteListe>
 
+      {liste && liste.produits.length > 0 ? <h2 className="sr-only">{t.catalogue.grilleTitre}</h2> : null}
       {liste && liste.produits.length > 0 ? (
         <div className={`${gabarit === "technique" ? "te-grille" : "ed-grille"} recherche-resultats`}>
           {liste.produits.map((p, i) => (

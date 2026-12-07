@@ -8,7 +8,8 @@ import { EnTetePage, initiales, styleAvatar } from "@/components/console/Coquill
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { deNom } from "@/lib/console/libelles";
-import { COOKIE_LIEN, ROLES_EQUIPE, VALIDITE_LIEN, lienWhatsAppPartage, messageLien } from "@/lib/console/equipe";
+import { COOKIE_LIEN, ROLES_EQUIPE, SANS_LIEN, VALIDITE_LIEN, lienWhatsAppPartage, messageLien } from "@/lib/console/equipe";
+import { modeRemise } from "@/lib/console/equipe-serveur";
 import { cheminEquipeBoutique, lienEncoreUtile, lienRemis, type MembreBoutique } from "@/lib/gestion/equipe";
 import { LIBELLES_ROLE, quand } from "@/lib/gestion/libelles";
 import type { AccesSupport } from "@/lib/console/support";
@@ -24,8 +25,10 @@ function etatDe(m: MembreBoutique): { texte: string; classe: string } {
 
 /* ============================================================================
    L'ÉQUIPE DE LA BOUTIQUE (B7) — le propriétaire invite ses employés, change
-   leur rôle, retire ou rend un accès, remet un lien (invitation expirée, mot
-   de passe oublié). L'administrateur voit l'équipe sans la changer ; les
+   leur rôle, retire ou rend un accès, remet un lien à un compte né de son
+   invitation et jamais connecté (invitation expirée). Le lien part par e-mail
+   à la personne (audit de sécurité du 07/12) ; il ne s'affiche ici que si la
+   plateforme le permet. L'administrateur voit l'équipe sans la changer ; les
    autres rôles n'ont pas cette page. En bas, les accès du support SkanEcom
    (C7) : qui est entré, quand, dans quel mode et pourquoi.
    ========================================================================== */
@@ -49,10 +52,11 @@ export default async function EquipeBoutique({
   const gere = boutique.role === "proprietaire";
 
   const sb = await clientSession();
-  const [{ data, error }, { data: dataSupport, error: erreurSupport }, { data: da }] = await Promise.all([
+  const [{ data, error }, { data: dataSupport, error: erreurSupport }, { data: da }, remise] = await Promise.all([
     sb.rpc("gestion_equipe", { p_boutique_id: boutique.boutique_id }),
     sb.rpc("gestion_acces_support", { p_boutique_id: boutique.boutique_id }),
     sb.rpc("gestion_double_auth", { p_boutique_id: boutique.boutique_id }),
+    modeRemise(),
   ]);
   // La double authentification des propriétaires et administrateurs : exigée ou proposée (réglage du propriétaire).
   const obligatoire = (da as { obligatoire?: boolean } | null)?.obligatoire === true;
@@ -62,7 +66,9 @@ export default async function EquipeBoutique({
   if (erreurSupport) throw new Error(`Accès du support illisibles : ${erreurSupport.message}`);
   const equipe = (data ?? []) as MembreBoutique[];
   const support = (dataSupport ?? []) as AccesSupport[];
-  const lien = gere ? lienEncoreUtile(lienRemis((await cookies()).get(COOKIE_LIEN)?.value), equipe) : null;
+  // Un lien remis s'affiche seulement si la plateforme le permet (réglage « invitations.lien_affiche ») :
+  // éteint, même celui d'avant (son cookie vit un quart d'heure) ne se montre plus.
+  const lien = gere && remise === "afficher" ? lienEncoreUtile(lienRemis((await cookies()).get(COOKIE_LIEN)?.value), equipe) : null;
   const actifs = equipe.filter((m) => m.actif).length;
   const action = cheminEquipeBoutique(slug);
 
@@ -166,7 +172,7 @@ export default async function EquipeBoutique({
                               </button>
                             </form>
                           ) : (
-                            <span className="aide eq-ailleurs" title="Ce compte sert aussi dans une autre boutique">Lien : par SkanEcom</span>
+                            <span className="aide eq-ailleurs" title={SANS_LIEN}>Lien : « Mot de passe oublié »</span>
                           )
                         ) : null}
                         {!m.vous && m.actif ? (
@@ -202,14 +208,20 @@ export default async function EquipeBoutique({
               <div className="carte-tete">
                 <div>
                   <h2 id="t-inviter" className="carte-titre-icone"><Icone nom="plus" /> Inviter une personne</h2>
-                  <p>Son compte est créé et vous recevez un lien à lui envoyer : elle y choisit son mot de passe, puis arrive dans le backoffice.</p>
+                  <p>{remise === "afficher"
+                    ? "Son compte est créé et vous recevez un lien à lui envoyer : elle y choisit son mot de passe, puis arrive dans le backoffice."
+                    : remise === "courriel"
+                      ? "Elle reçoit son invitation par e-mail, à elle seule : elle y choisit son mot de passe, puis arrive dans le backoffice."
+                      : "Aucun e-mail ne part encore de la plateforme : l'invitation est enregistrée, et partira quand SkanEcom aura branché l'envoi."}</p>
                 </div>
               </div>
               <form action={`${action}/inviter`} method="post" className="formulaire">
                 <div className="champ">
                   <label htmlFor="email">Adresse e-mail</label>
                   <input id="email" name="email" type="email" required autoComplete="off" defaultValue={messages.email ?? ""} placeholder="prenom@exemple.tn" />
-                  <p className="aide">Son identifiant. Le lien d&apos;invitation s&apos;affiche ensuite : vous l&apos;envoyez par e-mail d&apos;un clic, ou le transmettez vous-même (WhatsApp, SMS).</p>
+                  <p className="aide">{remise === "afficher"
+                    ? "Son identifiant. Le lien d'invitation s'affiche ensuite : vous l'envoyez par e-mail d'un clic, ou le transmettez vous-même (WhatsApp, SMS)."
+                    : "Son identifiant : l'invitation part à cette adresse, et à elle seule."}</p>
                 </div>
                 <fieldset className="choix">
                   <legend>Rôle</legend>

@@ -562,6 +562,27 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     <input id="max_en_attente" name="commande.max_en_attente" type="number" min={0} max={50} defaultValue={Number(v("commande.max_en_attente") ?? 3)} />
                     <span className="aide">Au-delà, un même numéro ne commande plus tant que ses commandes ne sont pas confirmées ou annulées. 0 = sans limite.</span>
                   </div>
+                  <div className="champ rg-court">
+                    <label htmlFor="max_par_visiteur">Commandes par heure depuis une même connexion</label>
+                    <input id="max_par_visiteur" name="commande.max_par_visiteur" type="number" min={0} max={1000} defaultValue={Number(v("commande.max_par_visiteur") ?? 10)} />
+                    <span className="aide">Contre les robots qui réservent votre stock. Une box ou un réseau mobile se partagent entre plusieurs clients : restez large. 0 = sans limite.</span>
+                  </div>
+                  <div className="deux-colonnes">
+                    <div className="champ rg-court">
+                      <label htmlFor="max_par_article">Pièces par article <span className="facultatif">dans une commande</span></label>
+                      <input id="max_par_article" name="commande.max_par_article" type="number" min={0} max={999} defaultValue={Number(v("commande.max_par_article") ?? 999)} />
+                    </div>
+                    <div className="champ rg-court">
+                      <label htmlFor="max_pieces">Pièces par commande</label>
+                      <input id="max_pieces" name="commande.max_pieces" type="number" min={0} max={49950} defaultValue={Number(v("commande.max_pieces") ?? 2000)} />
+                    </div>
+                  </div>
+                  <p className="aide">Au-delà, la commande en ligne est refusée et le client est invité à vous appeler. Le minimum de commande d&apos;un article passe toujours. 0 = sans plafond.</p>
+                  <div className="champ rg-court">
+                    <label htmlFor="expiration_heures">Annuler les commandes non confirmées après <span className="facultatif">heures</span></label>
+                    <input id="expiration_heures" name="commande.expiration_heures" type="number" min={0} max={720} defaultValue={Number(v("commande.expiration_heures") ?? 0)} />
+                    <span className="aide">Une commande reçue que personne ne confirme garde ses pièces de côté. Passé ce délai, elle est annulée d&apos;office : ses pièces reviennent en stock et le client est prévenu. Jamais pour une commande payée en ligne, une précommande qui attend son arrivage, une commande saisie par l&apos;équipe ou celle d&apos;un devis. 0 = jamais.</span>
+                  </div>
                   <p className="aide rg-fixe">
                     <Icone nom="cle" taille={14} /> Numéros de commande : <b className="font-medium">{prefixe || "préfixe automatique"}-{maintenant.getFullYear()}-00001</b> — réglé par SkanEcom.
                   </p>

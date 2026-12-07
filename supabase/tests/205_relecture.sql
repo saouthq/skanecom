@@ -14,11 +14,11 @@ grant execute on function pg_temp.numero() to authenticated;
 -- Sécurité : un compte client ne se prend pas par l'équipe d'une boutique
 -- ---------------------------------------------------------------------
 select tests.connecte('proprio_b');
-select is((public.gestion_compte(tests.id('B'), 'client_a@tests.skanecom.local') ->> 'lien_possible')::boolean, false,
-  'le compte d''un client (fiche dans A) n''est pas « de la seule boutique » B');
+select is(public.gestion_compte(tests.id('B'), 'client_a@tests.skanecom.local'), '{"membre": false}'::jsonb,
+  'le compte d''un client (fiche dans A) : gestion_compte n''en dit rien à B (…_comptes_et_codes)');
 select lives_ok($$ select public.gestion_ajouter_membre(tests.id('B'), tests.id('client_a'), 'lecture') $$,
   'B peut l''ajouter à son équipe (la personne entrera avec son propre mot de passe)');
-select throws_like($$ select public.gestion_lien_membre(tests.id('B'), tests.id('client_a')) $$, '%sert aussi ailleurs%',
+select throws_like($$ select public.gestion_lien_membre(tests.id('B'), tests.id('client_a')) $$, 'Aucun lien ne se fabrique pour ce compte%',
   'mais aucun lien d''accès (nouveau mot de passe) ne se fabrique pour ce compte');
 
 -- ---------------------------------------------------------------------
@@ -32,7 +32,8 @@ select is((select count(*)::int from public.commandes where boutique_id = tests.
   'une application enregistrée, une session aal1 : la base ne montre rien de la boutique');
 select throws_ok($$ select public.gestion_note(tests.id('A'), pg_temp.numero(), 'essai') $$, '42501', null,
   'ni ne laisse faire un geste');
-select set_config('request.jwt.claims', json_build_object('sub', tests.id('prepa_a'), 'role', 'authenticated', 'aal', 'aal2')::text, true);
+select set_config('request.jwt.claims', json_build_object('sub', tests.id('prepa_a'), 'role', 'authenticated', 'aal', 'aal2',
+  'amr', json_build_array(json_build_object('method', 'password'), json_build_object('method', 'totp')))::text, true);
 select ok((select count(*) from public.commandes where boutique_id = tests.id('A')) > 0, 'en aal2 : la boutique s''ouvre');
 reset role;
 delete from auth.mfa_factors where user_id = tests.id('prepa_a');
