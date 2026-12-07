@@ -154,6 +154,8 @@ Demandé par Skander le 01/10 : d'autres structures que les deux gabarits, moder
 
 Skander, le 01/10 : on prépare l'infrastructure, l'arabe s'intègre à la fin. La structure i18n et le sens de lecture sont prêts depuis le premier écran (PRD) ; chaque écran nouveau les respecte.
 
+**Skander, le 07/12 : l'arabe est repoussé d'un an (pas avant fin 2027).** On ne le planifie pas d'ici là ; la structure i18n et le sens de lecture restent tenus sur chaque écran neuf.
+
 - L'interface entière en arabe (de droite à gauche), la bascule FR/AR par boutique, les contenus bilingues saisis au backoffice.
 - [x] Konnect (V6), derrière son module (06/10) : si Konnect ne répond pas, la commande reste enregistrée et l'acheteur peut payer à la livraison.
 

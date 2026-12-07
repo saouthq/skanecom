@@ -88,6 +88,17 @@ quand le service est choisi — le déploiement ne les écrase jamais : `SMS_ENV
 `SKANFACT_URL`, `SKANFACT_ENTREPRISE`, `SKANFACT_CLE`, `SKANFACT_AVIS_SECRET`,
 `CLOUDFLARE_DOMAINES`, `CLOUDFLARE_REGISTRAR`.
 
+## Prêt ? Le contrôle avant de mettre en ligne
+
+**Actions → « Prêt pour la production ? » → Run workflow** : sans rien déployer ni rien changer,
+il vérifie chaque point de ce document et de `MISE-EN-SERVICE.md` — branche par défaut, secrets
+posés, jeton Cloudflare actif, zone `skanecom.com` active, offre Workers Paid, projet Supabase en
+service et clé acceptée, migrations jouées, deux super-administrateurs, double authentification
+exigée, alertes allumées, conditions publiées, prix des formules, clé et domaine d'envoi des
+e-mails, secrets du Worker (SMS, Turnstile, SkanFact), domaines des boutiques. Le bilan, dans le
+résumé du passage, dit pour chaque point ✓ prêt, ✗ manque (et ce qu'il faut faire) ou ·
+facultatif. Aucun secret n'y est jamais écrit.
+
 ## Mettre en ligne
 
 1. La CI du commit est verte (« Base de données », « Vitrine ») : le workflow le vérifie
