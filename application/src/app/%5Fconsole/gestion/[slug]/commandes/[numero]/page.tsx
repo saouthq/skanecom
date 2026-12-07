@@ -34,6 +34,7 @@ import { urlFichier } from "@/lib/photos";
 import { formatePrix } from "@/lib/prix";
 import { canal as canalDe } from "@/lib/gestion/saisie";
 import { jourArrivage } from "@/lib/gestion/arrivages";
+import { phraseEcheance, type Echeance } from "@/lib/gestion/expiration";
 import { pastilleConfiance, type Confiance } from "@/lib/gestion/clients";
 import { etatAchats, libelleTaux, tauxMarge, type MargeCommande } from "@/lib/gestion/achats";
 import { TRANSPORTEURS, type CodeTransporteur } from "@/lib/transporteurs";
@@ -476,6 +477,12 @@ export default async function FicheCommande({
   const maintenant = new Date();
   const action = `/gestion/${slug}/commandes/${f.numero}/action`;
   const aConfirmer = f.statut === "recue" || f.statut === "a_arbitrer";
+  // Annulée d'office si personne ne la confirme (réglage commande.expiration_heures) : quand, dit par la base
+  // avec la règle même de la tâche de l'heure (…_echeance_commande).
+  const { data: lueEcheance } = aConfirmer
+    ? await sb.rpc("gestion_echeance_commande", { p_boutique_id: boutique.boutique_id, p_numero: f.numero })
+    : { data: null };
+  const echeance = phraseEcheance(lueEcheance as Echeance | null, maintenant);
   // Une précommande qui attend son arrivage (annulée ou refusée, elle n'attend plus rien).
   const attendArrivage = f.en_attente_arrivage && ["a_arbitrer", "recue", "confirmee"].includes(f.statut);
   const articles = f.lignes.reduce((n, l) => n + l.quantite, 0);
@@ -715,6 +722,14 @@ export default async function FicheCommande({
             <span>
               Précommande : elle attend son arrivage, prévu le {f.arrivage_prevu ? jourArrivage(f.arrivage_prevu) : "…"}. Elle part dès qu&apos;il est réceptionné.{" "}
               {peut(role, EXPEDIER) ? <Link href={`/gestion/${slug}/produits/arrivages`}>Arrivages</Link> : null}
+            </span>
+          </p>
+        ) : null}
+        {echeance ? (
+          <p className="message message-attention bo-message bo-echeance">
+            <span>
+              {echeance}{" "}
+              {role === "proprietaire" || role === "admin" ? <Link href={`/gestion/${slug}/reglages/commandes#expiration_heures`}>Régler le délai</Link> : null}
             </span>
           </p>
         ) : null}

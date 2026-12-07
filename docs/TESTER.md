@@ -211,7 +211,7 @@ Cinq couches, chacune mesurée (mesure du 06/12/2026) :
 | Couche | Outil | Couverture |
 |---|---|---|
 | Base (fonctions, droits, isolation) | pgTAP, `supabase/tests` | 729 fonctions SQL sur 729 appelées (pgTAP et parcours réunis) |
-| Logique TypeScript (`src/lib`) | `bun run test:unitaires` (`tests/unitaires`) | 4 631 tests (07/12/2026), 100 % des lignes et des fonctions (`bun run test:unitaires:couverture`) |
+| Logique TypeScript (`src/lib`) | `bun run test:unitaires` (`tests/unitaires`) | 4 637 tests (07/12/2026), 100 % des lignes et des fonctions (`bun run test:unitaires:couverture`) |
 | Réglages | `node essais/couverture-reglages.mjs --strict` | 90 réglages : chacun lu par le code, réglable à un écran, essayé par un test ; les 68 qui changent un comportement, prouvés dans leurs deux états (07/12/2026) |
 | Rôles | `bun run parcours:roles` | chaque écran du backoffice ouvert par chacun des cinq rôles (837 contrôles) |
 | Écrans et routes | les douze parcours, avec `COUVERTURE=` | 311 sur 311 : chaque page.tsx ouverte, chaque route.ts appelée (vitrine, backoffice, console) |
