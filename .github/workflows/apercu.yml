@@ -421,7 +421,14 @@ jobs:
               esac
               # Un jour en cache chez le visiteur (mesure Lighthouse du 07/12 : les photos repartaient à
               # chaque page, sans Cache-Control) ; pas « immutable » : une photo de démo refaite garde son nom.
-              $WRANGLER r2 object put "$BUCKET/$1" --file "$1" --content-type "$t" --cache-control "public, max-age=86400" --remote > /dev/null
+              # Quatre essais, de plus en plus espacés : R2 répond parfois 500 « please try again » à un
+              # envoi sur des centaines (07/12 : une photo sur 1 358, et tout le dépôt tombait).
+              for essai in 1 2 3 4; do
+                $WRANGLER r2 object put "$BUCKET/$1" --file "$1" --content-type "$t" --cache-control "public, max-age=86400" --remote > /dev/null && return 0
+                [ "$essai" -lt 4 ] && sleep $((essai * 10))
+              done
+              echo "::error::$1 : refusé quatre fois par R2"
+              return 1
             }
             export -f envoyer
             xargs -a /tmp/a-envoyer.txt -d '\n' -P 8 -I{} bash -c 'envoyer "$1"' _ {}
