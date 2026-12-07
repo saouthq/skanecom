@@ -9,6 +9,18 @@ import { ecriture, messageBase, versCarte } from "@/lib/console/http";
      (« invitations.lien_affiche », audit de sécurité du 07/12). */
 export async function POST(req: Request) {
   return ecriture(req, async ({ user, formulaire, ip }) => {
+    // · la double authentification des propriétaires et administrateurs de toutes les boutiques
+    //   (…_double_auth_boutiques ; le déploiement de production l'exige).
+    if (formulaire.has("boutiques")) {
+      const exigee = formulaire.get("boutiques") === "1";
+      const { error } = await clientService(ip).rpc("console_exiger_double_auth_boutiques", { p_acteur: user.id, p_obligatoire: exigee });
+      if (error) return versCarte("/equipe-plateforme", "boutiques", { erreur: messageBase(error) });
+      return versCarte("/equipe-plateforme", "boutiques", {
+        ok: exigee
+          ? "Exigée de toutes les boutiques\u00a0: qui a la main sur l'une d'elles enregistre son application à sa prochaine connexion."
+          : "Au choix de chaque boutique\u00a0: son propriétaire décide.",
+      });
+    }
     if (formulaire.has("lien_affiche")) {
       const affiche = formulaire.get("lien_affiche") === "1";
       const { error } = await clientService(ip).rpc("console_regler_lien_affiche", { p_acteur: user.id, p_affiche: affiche });

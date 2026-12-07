@@ -1877,6 +1877,26 @@ await etape("l'équipe SkanEcom : exigée, une recrue l'enregistre avant d'entre
   verifie(await page.locator(".ep-liste > li", { hasText: email }).count() === 0, "la recrue retirée de l'équipe");
 });
 
+// La double authentification de toutes les boutiques (…_double_auth_boutiques, décision du 07/12) : un réglage
+// de la plateforme, éteint dans le code, exigé par le déploiement de production. La base et la porte du
+// backoffice sont prouvées par pgTAP 223 ; ici, la console le règle, et le redit.
+await etape("la double authentification des boutiques : au choix de chacune par défaut, exigée de toutes d'un geste, puis rendue", async () => {
+  await page.goto(`${CONSOLE}/equipe-plateforme`, { waitUntil: "networkidle" });
+  const carte = page.locator("#boutiques");
+  verifie(await carte.locator('input[name="boutiques"][value=""]').isChecked(), "par défaut (hors production), chaque boutique choisit");
+  await clic(page, carte.locator("label.choix-carte", { hasText: "Exigée de toutes les boutiques" }));
+  await envoie(page, carte.getByRole("button", { name: "Enregistrer pour les boutiques" }));
+  verifie((await page.locator("#boutiques [role=status]").innerText()).startsWith("Exigée de toutes les boutiques"),
+    `« ${await page.locator("#boutiques [role=status]").innerText()} »`);
+  verifie((await page.locator("#boutiques").innerText()).includes("Les boutiques de démonstration n'en sont pas tenues"),
+    "la carte dit la règle, et l'exception des boutiques de démonstration");
+  await page.locator("#boutiques").scrollIntoViewIfNeeded();
+  await capture(page, "console-double-auth-boutiques-exigee", true);
+  await clic(page, page.locator("#boutiques label.choix-carte", { hasText: "Au choix de chaque boutique" }));
+  await envoie(page, page.locator("#boutiques").getByRole("button", { name: "Enregistrer pour les boutiques" }));
+  verifie((await page.locator("#boutiques [role=status]").innerText()).startsWith("Au choix de chaque boutique"), "rendue au choix de chaque boutique");
+});
+
 /* ------------------------------------------------------------------ */
 console.log("\n== 3 quater. La fiche d'une boutique : à faire maintenant, le client, suspendre en le disant ==");
 

@@ -20,17 +20,20 @@ export const metadata: Metadata = { title: "Équipe SkanEcom" };
 export default async function EquipePlateforme({ searchParams }: { searchParams: Promise<{ ok?: string; erreur?: string; email?: string; role?: string; carte?: string }> }) {
   const { user, role: monRole } = await exigeAdmin();
   const v = await searchParams;
-  const [{ data, error }, { data: exigee }, { data: lienAffiche }] = await Promise.all([
+  const [{ data, error }, { data: exigee }, { data: lienAffiche }, { data: exigeeBoutiques }] = await Promise.all([
     clientService().rpc("console_administrateurs", { p_acteur: user.id }),
     clientService().rpc("console_double_auth_exigee"),
     clientService().rpc("console_lien_affiche"),
+    clientService().rpc("console_double_auth_boutiques"),
   ]);
   const obligatoire = exigee === true;
+  // Celle des propriétaires et administrateurs de toutes les boutiques (…_double_auth_boutiques).
+  const obligatoireBoutiques = exigeeBoutiques === true;
   // Les liens d'accès : montrés à qui invite (réglage), ou envoyés par e-mail à la personne seule.
   const affiche = lienAffiche === true;
   const branches = courrielsBranches();
   // Le retour d'un réglage de sécurité s'affiche dans sa carte.
-  const dansSecurite = v.carte === "securite" || v.carte === "liens";
+  const dansSecurite = v.carte === "securite" || v.carte === "liens" || v.carte === "boutiques";
   if (error) throw new Error(`Équipe illisible : ${error.message}`);
   const equipe = (data ?? []) as AdministrateurPlateforme[];
   const peutModifier = monRole === "super_admin";
@@ -180,6 +183,37 @@ export default async function EquipePlateforme({ searchParams }: { searchParams:
                 </label>
               </fieldset>
               <div><button type="submit" className="btn btn-primaire">Enregistrer</button></div>
+            </form>
+          ) : <p className="aide">Un super-administrateur règle cela.</p>}
+        </section>
+
+        {/* La double authentification des boutiques (…_double_auth_boutiques) : éteinte dans le code,
+            exigée par le déploiement de production. */}
+        <section className="carte" aria-labelledby="t-boutiques" id="boutiques">
+          <div className="carte-tete">
+            <div>
+              <h2 id="t-boutiques" className="carte-titre-icone"><Icone nom="bouclier" /> Double authentification des boutiques</h2>
+              <p>{obligatoireBoutiques
+                ? "Exigée du propriétaire et de l'administrateur de chaque boutique, quel que soit son propre réglage. Les boutiques de démonstration n'en sont pas tenues."
+                : "Chaque boutique choisit : proposée par défaut, exigée si son propriétaire le décide."}</p>
+            </div>
+          </div>
+          {v.carte === "boutiques" && v.ok ? <p className="message message-succes" role="status">{v.ok}</p> : null}
+          {v.carte === "boutiques" && v.erreur ? <p className="message message-erreur" role="alert">{v.erreur}</p> : null}
+          {peutModifier ? (
+            <form action="/equipe-plateforme/securite" method="post" className="formulaire">
+              <fieldset className="choix">
+                <legend className="sr-only">Double authentification des propriétaires et administrateurs des boutiques</legend>
+                <label className="choix-carte">
+                  <input type="radio" name="boutiques" value="" defaultChecked={!obligatoireBoutiques} />
+                  <span><b>Au choix de chaque boutique</b><span className="aide">Un mot de passe seul ouvre le backoffice d&apos;une boutique qui ne l&apos;exige pas.</span></span>
+                </label>
+                <label className="choix-carte">
+                  <input type="radio" name="boutiques" value="1" defaultChecked={obligatoireBoutiques} />
+                  <span><b>Exigée de toutes les boutiques</b><span className="aide">Le plus sûr : qui a la main sur une boutique enregistre son application à sa prochaine connexion. Un mot de passe volé ne suffit plus.</span></span>
+                </label>
+              </fieldset>
+              <div><button type="submit" className="btn btn-primaire">Enregistrer pour les boutiques</button></div>
             </form>
           ) : <p className="aide">Un super-administrateur règle cela.</p>}
         </section>

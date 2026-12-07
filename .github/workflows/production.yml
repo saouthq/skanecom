@@ -166,6 +166,12 @@ jobs:
             echo "Migration $b jouée."; n=$((n+1))
           done
           echo "Base de production : $n migration(s) jouée(s)." | tee -a "$GITHUB_STEP_SUMMARY"
+          # La double authentification exigée de l'équipe SkanEcom et des propriétaires et administrateurs
+          # des boutiques (décision de Skander, 07/12 ; …_double_auth_boutiques) : posée seulement là où
+          # rien n'est réglé — un super-administrateur qui l'a éteinte dans la console garde son choix.
+          jq -n '{query: "select public.console_securite_par_defaut() as etat;"}' > /tmp/q.json
+          requete /tmp/q.json || { echo "::error::La double authentification par défaut n'a pas pu être posée."; exit 1; }
+          echo "Double authentification exigée : $(jq -c '.[0].etat' /tmp/requete.json) (équipe SkanEcom, boutiques)." | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Les buckets (photos publiques par fichiers.<domaine>, cache des pages)
         run: |

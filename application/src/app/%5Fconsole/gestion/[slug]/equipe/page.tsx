@@ -59,7 +59,9 @@ export default async function EquipeBoutique({
     modeRemise(),
   ]);
   // La double authentification des propriétaires et administrateurs : exigée ou proposée (réglage du propriétaire).
-  const obligatoire = (da as { obligatoire?: boolean } | null)?.obligatoire === true;
+  // SkanEcom peut l'imposer à toutes les boutiques (…_double_auth_boutiques) : le choix de la boutique n'y change rien.
+  const impose = (da as { impose?: boolean } | null)?.impose === true;
+  const obligatoire = impose || (da as { obligatoire?: boolean } | null)?.obligatoire === true;
   // Le retour de ce réglage s'affiche dans sa carte, là où l'on a cliqué.
   const dansCarte = messages.carte === "double-auth";
   if (error) throw new Error(`Équipe illisible : ${error.message}`);
@@ -118,7 +120,7 @@ export default async function EquipeBoutique({
               <div>
                 <h2 id="t-membres" className="carte-titre-icone"><Icone nom="equipe" /> Membres</h2>
                 <p>{obligatoire
-                  ? "Le propriétaire et l'administrateur se connectent avec une double authentification : la boutique l'exige."
+                  ? `Le propriétaire et l'administrateur se connectent avec une double authentification : ${impose ? "SkanEcom l'exige de toutes les boutiques" : "la boutique l'exige"}.`
                   : "La double authentification est proposée au propriétaire et à l'administrateur ; chacun l'active depuis « Mon compte »."}</p>
               </div>
             </div>
@@ -259,6 +261,11 @@ export default async function EquipeBoutique({
                   </span>
                 </p>
               ) : null}
+              {impose ? (
+                <p className="message" role="note">
+                  Exigée par SkanEcom pour toutes les boutiques&nbsp;: le propriétaire et l&apos;administrateur donnent toujours le code de leur application. Un mot de passe volé ne suffit pas pour entrer.
+                </p>
+              ) : (
               <form action={`${action}/double-auth`} method="post" className="formulaire">
                 <fieldset className="choix">
                   <legend className="sr-only">Double authentification du propriétaire et de l&apos;administrateur</legend>
@@ -273,6 +280,7 @@ export default async function EquipeBoutique({
                 </fieldset>
                 <button type="submit" className="btn btn-second">Enregistrer</button>
               </form>
+              )}
             </section>
           ) : null}
 
