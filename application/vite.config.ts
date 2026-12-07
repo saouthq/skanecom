@@ -1,6 +1,6 @@
 import { execSync } from "node:child_process";
 import { readdirSync } from "node:fs";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import vinext from "vinext";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { responseStoreServiceBinding } from "./cloudflare.config";
@@ -24,6 +24,29 @@ function versionConstruite() {
   };
 }
 
+/* Les balises de la page (titre, description, partage) dans le <head>, pour TOUS — next.config.ts,
+   htmlLimitedBots : /.*\/. vinext 1.0.0 l'oublie quand la requête n'a pas de user-agent
+   (« if (!userAgent) return true » : métadonnées en fin de page), et la régénération de fond du
+   cache Cloudflare rend justement la page sans user-agent : passé ses 300 s, chaque page en cache
+   perdait sa description en tête (Lighthouse « pas de meta description », aperçus WhatsApp et
+   Facebook sans titre). Ici, une liste réglée s'applique aussi à un user-agent vide ; sans liste
+   réglée, rien ne change. Si une version de vinext ne contient plus cette ligne, la construction
+   s'arrête : à revoir (le défaut est peut-être corrigé). */
+function metadonneesEnTeteSansUserAgent(): Plugin {
+  const avant = "if (!userAgent) return true;";
+  return {
+    name: "skanecom:metadonnees-en-tete",
+    enforce: "pre",
+    transform(code, id) {
+      if (!/vinext[\\/]dist[\\/]server[\\/]streaming-metadata\.js$/.test(id.split("?")[0])) return null;
+      if (!code.includes(avant)) {
+        throw new Error("vinext/streaming-metadata.js a changé : revoir metadonneesEnTeteSansUserAgent (vite.config.ts).");
+      }
+      return { code: code.replace(avant, "if (!userAgent && !htmlLimitedBots) return true;"), map: null };
+    },
+  };
+}
+
 export default defineConfig({
   define: {
     __SKANECOM_VERSION__: JSON.stringify(versionConstruite()),
@@ -34,6 +57,7 @@ export default defineConfig({
   // cache (scripts/test-domaines.sh). Sans effet sur le Worker déployé.
   preview: { allowedHosts: [".localhost"] },
   plugins: [
+    metadonneesEnTeteSansUserAgent(),
     vinext({
       cache: responseStoreAdapter(),
       images: { optimizer: imagesOptimizer() },
