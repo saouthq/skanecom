@@ -81,6 +81,7 @@ Jamais dans le dépôt, jamais dans une conversation.
 | `PROD_SUPABASE_DB_PASSWORD` | Supabase → `skanecom-prod` → Project Settings → Database → *Reset database password* | la sauvegarde de nuit |
 | `PROD_SAUVEGARDE_CLE` | une longue phrase, **gardée aussi dans un gestionnaire de mots de passe** | chiffrer les sauvegardes — sans elle, elles sont illisibles |
 | `CLOUDFLARE_LECTURE` | facultatif (déjà là) | le trafic dans la console |
+| `GOOGLE_SEARCH_CONSOLE_COMPTE` | facultatif : le JSON entier d'un compte de service Google (Google Cloud → IAM → Comptes de service → Clés → JSON), API « Google Search Console » activée sur son projet ; aucun rôle Google Cloud à lui donner | relever chaque jour ce que Google voit de chaque boutique (console → Référencement, backoffice → « Votre boutique dans Google », rapport mensuel). Absent : un avertissement, jamais un échec ; rien n'est relevé |
 
 À poser plus tard, directement sur le Worker (`wrangler secret put <NOM> --name skanecom-prod`),
 quand le service est choisi — le déploiement ne les écrase jamais : `SMS_ENVOI`

@@ -496,6 +496,9 @@ jobs:
           for s in CLOUDFLARE_DOMAINES CLOUDFLARE_REGISTRAR; do
             printf '%s' "$deja" | grep -q "\"$s\"" || printf '%s' "aucun" | $WRANGLER secret put "$s" --name skanecom-application
           done
+          # Google Search Console : jamais relevée sur l'aperçu (aucune boutique n'y est référencée) ;
+          # le secret, déclaré, est exigé — « aucun », sauf valeur posée à la main.
+          printf '%s' "$deja" | grep -q '"GOOGLE_SEARCH_CONSOLE_COMPTE"' || printf '%s' "aucun" | $WRANGLER secret put GOOGLE_SEARCH_CONSOLE_COMPTE --name skanecom-application
           # L'anti-robots (Turnstile) : pas sur l'aperçu, sauf clés posées à la main.
           for s in TURNSTILE_CLE_SITE TURNSTILE_SECRET; do
             printf '%s' "$deja" | grep -q "\"$s\"" || printf '%s' "aucune" | $WRANGLER secret put "$s" --name skanecom-application

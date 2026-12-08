@@ -1,4 +1,4 @@
-import { codeDeValidation } from "@/lib/seo";
+import { codeDeValidation, proprieteSearchConsole } from "@/lib/seo";
 import { millimes } from "@/lib/console/import";
 import { formateMontant } from "@/lib/prix";
 
@@ -44,7 +44,7 @@ export type EtatReglages = {
 };
 
 /** Comment un champ de formulaire devient une valeur de réglage. */
-type Genre = "booleen" | "choix" | "entier" | "montant" | "texte" | "numero" | "pixel" | "validation";
+type Genre = "booleen" | "choix" | "entier" | "montant" | "texte" | "numero" | "pixel" | "validation" | "propriete";
 
 /** Les champs de chaque section de l'écran, dans l'ordre. */
 export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
@@ -146,6 +146,10 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
     { cle: "seo.marque_boutique", genre: "texte" },
     { cle: "seo.pages_filtres", genre: "choix" },
     { cle: "seo.robots_ia", genre: "choix" },
+    // Google Search Console, relevée par SkanEcom (…_search_console) : la propriété, si elle ne se trouve
+    // pas d'elle-même ; le rapport mensuel au propriétaire (éteint par défaut).
+    { cle: "seo.search_console_propriete", genre: "propriete" },
+    { cle: "seo.rapport_mensuel", genre: "booleen" },
   ],
   sav: [
     { cle: "sav.garantie_mois", genre: "entier" },
@@ -226,6 +230,10 @@ export function valeursDe(section: string, f: FormData, modulesActifs: (cle: str
       case "validation":
         // Collé depuis Google ou Bing : la balise entière est acceptée, on en garde le code.
         valeurs[cle] = codeDeValidation(brut);
+        break;
+      case "propriete":
+        // « maymar.tn » → « sc-domain:maymar.tn » ; une adresse reçoit sa barre finale, comme chez Google.
+        valeurs[cle] = proprieteSearchConsole(brut);
         break;
       case "pixel":
         // Copié depuis le gestionnaire d'événements : sans espaces, en majuscules (TikTok).
@@ -322,6 +330,8 @@ const LIBELLES_COURTS: Record<string, string> = {
   "seo.flux_google": "Flux produits pour Google",
   "seo.marque_boutique": "Marque de la boutique",
   "seo.robots_ia": "Robots des assistants",
+  "seo.search_console_propriete": "Propriété Search Console",
+  "seo.rapport_mensuel": "Rapport mensuel de Google",
   "pub.pixel_meta": "Pixel Meta",
   "pub.pixel_tiktok": "Pixel TikTok",
   "legal.raison_sociale": "Raison sociale",

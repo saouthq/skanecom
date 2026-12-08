@@ -34,9 +34,16 @@ export function racineDe(cadre: Cadre): string | null {
  *  workers.dev (l'aperçu en ligne, un Worker sans son domaine), et jamais sur un environnement
  *  d'essai tout entier (NEXT_PUBLIC_SANS_INDEX=1 : l'aperçu en ligne, même sous un vrai domaine). */
 export function indexable(cadre: Cadre): boolean {
-  if (process.env.NEXT_PUBLIC_SANS_INDEX === "1") return false;
   if (cadre.apercu || cadre.demonstration) return false;
-  return !/\.workers\.dev$/.test(cadre.boutique.hote_principal ?? "");
+  return adresseReferencable(cadre.boutique.hote_principal);
+}
+
+/** Une adresse que Google peut référencer : ni celle de l'aperçu en ligne (workers.dev), ni aucune d'un
+ *  environnement d'essai tout entier (NEXT_PUBLIC_SANS_INDEX=1). La console la juge ainsi pour chaque
+ *  boutique (Référencement), comme la vitrine. */
+export function adresseReferencable(hote: string | null | undefined): boolean {
+  if (process.env.NEXT_PUBLIC_SANS_INDEX === "1") return false;
+  return !/\.workers\.dev$/.test(hote ?? "");
 }
 
 /** Un réglage public de la boutique, typé ; absent : `null`. */
@@ -95,6 +102,23 @@ export function codeDeValidation(saisie: string): string {
   const s = saisie.trim();
   const contenu = /content\s*=\s*["']([^"']+)["']/i.exec(s)?.[1];
   return (contenu ?? s).trim();
+}
+
+/** Une saisie de propriété, mise en forme : « maymar.tn » → « sc-domain:maymar.tn » ;
+ *  « https://www.maymar.tn » → « https://www.maymar.tn/ » ; vide reste vide, l'illisible tel quel
+ *  (la base le refuse et le dit). Réglages → Référencement, seo.search_console_propriete. */
+export function proprieteSearchConsole(saisie: string): string {
+  const s = saisie.trim();
+  if (/^sc-domain:/i.test(s)) return `sc-domain:${s.slice(10).trim().toLowerCase()}`;
+  if (/^https?:\/\//i.test(s)) {
+    try {
+      const u = new URL(s);
+      return `${u.protocol}//${u.host}${u.pathname.endsWith("/") ? u.pathname : `${u.pathname}/`}`;
+    } catch {
+      return s;
+    }
+  }
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i.test(s) ? `sc-domain:${s.toLowerCase()}` : s;
 }
 
 /** Les balises de validation de propriété (Search Console, Bing Webmaster), pour `metadata.verification`. */

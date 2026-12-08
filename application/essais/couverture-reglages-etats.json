@@ -603,6 +603,30 @@
         ]
       }
     },
+    "seo.search_console_propriete": {
+      "effet": "la propriété Search Console que la plateforme lit pour la boutique (sinon, elle la cherche parmi celles qui lui sont ouvertes)",
+      "etats": {
+        "vide": [
+          "application/tests/unitaires/divers-13-search-console.test.ts » seo.search_console_propriete vide : la propriété se trouve d'elle-même, le domaine d'abord",
+          "supabase/tests/226_search_console_file.sql » seo.search_console_propriete vide : rien de réglé, le tour la cherche lui-même"
+        ],
+        "rempli": [
+          "application/tests/unitaires/divers-13-search-console.test.ts » seo.search_console_propriete rempli : seule la propriété réglée est lue",
+          "supabase/tests/226_search_console_file.sql » seo.search_console_propriete rempli : le tour reçoit la propriété réglée, la seule qu'il lira"
+        ]
+      }
+    },
+    "seo.rapport_mensuel": {
+      "effet": "le rapport mensuel de Google par e-mail au propriétaire (les chiffres relevés du mois écoulé)",
+      "etats": {
+        "non": [
+          "supabase/tests/228_search_console_rapports.sql » seo.rapport_mensuel éteint (défaut) : aucun rapport dû, même relevée"
+        ],
+        "oui": [
+          "supabase/tests/228_search_console_rapports.sql » seo.rapport_mensuel allumé : le rapport du mois écoulé est dû"
+        ]
+      }
+    },
     "commande.max_en_attente": {
       "effet": "les commandes en attente par numéro de téléphone",
       "borne": "0 : sans limite",
