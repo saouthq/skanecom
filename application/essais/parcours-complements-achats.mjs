@@ -853,6 +853,51 @@ await etape("les fiches, vues par Google", async () => {
   }
 });
 
+// Les descriptions pour Google proposées par l'IA, en lot (module redaction, allumé sur Maymar par les
+// données de démonstration ; le relais tient lieu de l'API Claude, outils/claude-dev.mjs). Chaque
+// proposition se relit : l'une acceptée, l'autre retouchée, la troisième écartée, les autres pour plus tard.
+await etape("les descriptions pour Google, proposées par l'IA en lot, puis relues une à une", async () => {
+  await page.goto(`${B}/produits/referencement`, { waitUntil: "networkidle" });
+  const carte = page.locator("section.seo-ia");
+  verifie(await carte.count() === 1 && (await carte.innerText()).includes("proposées par l'IA"), "l'écran propose de les faire écrire par l'IA, dit combien de fiches attendent");
+  const bouton = carte.getByRole("button", { name: /Proposer pour/ });
+  if (await bouton.count()) {
+    await clic(page, bouton);
+    await page.waitForURL(/\/referencement\/propositions\?/, { timeout: 90000 });
+    await page.waitForLoadState("networkidle");
+    verifie(/propositions? à relire/.test(await message(page)), `le lot proposé, à relire (« ${espaces(await message(page)).slice(0, 140)} »)`);
+  } else {
+    await page.goto(`${B}/produits/referencement/propositions`, { waitUntil: "networkidle" });
+  }
+  const fiches = page.locator(".ia-relecture-fiche");
+  const n = await fiches.count();
+  verifie(n >= 3, `${n} propositions, chacune à côté de ce que Google montre aujourd'hui`);
+  const titreDe = async (i) => fiches.nth(i).locator('input[name^="titre."]').inputValue();
+  const lienDe = async (i) => fiches.nth(i).locator("h2 a").getAttribute("href");
+  const premiere = { titre: await titreDe(0), lien: await lienDe(0) };
+  const retouche = `${(await titreDe(1)).slice(0, 40)} (retouché)`;
+  const seconde = { lien: await lienDe(1) };
+  verifie((await fiches.nth(0).locator(".ia-etiquette").first().textContent()).includes("Aujourd'hui dans Google"), "« Aujourd'hui dans Google », puis la proposition, à retoucher si besoin");
+  await capture(page, "achats-ia-relecture", true);
+  await fiches.nth(0).getByLabel("Accepter").check();
+  await fiches.nth(1).locator('input[name^="titre."]').fill(retouche);
+  await fiches.nth(1).getByLabel("Accepter").check();
+  await fiches.nth(2).getByLabel("Écarter").check();
+  await envoie(page.getByRole("button", { name: "Enregistrer mes choix" }));
+  const fait = espaces(await message(page));
+  verifie(fait.includes("1 fiche acceptée") && fait.includes("1 fiche retouchée puis enregistrée") && fait.includes("1 proposition écartée"),
+    `chaque choix fait, dit (« ${fait} »)`);
+  verifie(await page.locator(".ia-relecture-fiche").count() === n - 3, "les propositions laissées pour plus tard attendent toujours");
+  // La fiche acceptée : son titre pour Google est celui proposé ; la retouchée, celui retouché. Puis tout revient comme avant.
+  for (const [quoi, attendu] of [[premiere, premiere.titre], [seconde, retouche]]) {
+    await page.goto(`${C}${quoi.lien}`, { waitUntil: "networkidle" });
+    verifie(await page.locator("#meta-titre").inputValue() === attendu, `sur la fiche, « Dans Google » : « ${attendu} »`);
+    await page.locator("#meta-titre").fill("");
+    await page.locator("#meta-description").fill("");
+    await envoie(page.locator("section:has(#t-google)").getByRole("button", { name: "Enregistrer", exact: true }));
+  }
+});
+
 /* ================================================================== */
 console.log("\n== 9. Tout revient comme avant : le stock, les prix d'achat, les réglages, le compte ==");
 

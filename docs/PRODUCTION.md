@@ -81,6 +81,10 @@ Jamais dans le dépôt, jamais dans une conversation.
 | `PROD_SUPABASE_DB_PASSWORD` | Supabase → `skanecom-prod` → Project Settings → Database → *Reset database password* | la sauvegarde de nuit |
 | `PROD_SAUVEGARDE_CLE` | une longue phrase, **gardée aussi dans un gestionnaire de mots de passe** | chiffrer les sauvegardes — sans elle, elles sont illisibles |
 | `CLOUDFLARE_LECTURE` | facultatif (déjà là) | le trafic dans la console |
+| `PROD_ANTHROPIC_API_KEY` | facultatif : une clé de l'API Claude (console d'Anthropic → Settings → API Keys). Absente : un avertissement, la rédaction reste coupée | « Proposer avec l'IA » (module redaction) : titres et descriptions des fiches |
+
+Une **variable** du dépôt (même écran, onglet *Variables*), facultative : `ANTHROPIC_MODELE`, un
+autre modèle que celui de la rédaction par défaut (`application/src/lib/gestion/claude.ts`).
 
 À poser plus tard, directement sur le Worker (`wrangler secret put <NOM> --name skanecom-prod`),
 quand le service est choisi — le déploiement ne les écrase jamais : `SMS_ENVOI`

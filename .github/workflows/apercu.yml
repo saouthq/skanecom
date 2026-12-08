@@ -500,6 +500,9 @@ jobs:
           for s in TURNSTILE_CLE_SITE TURNSTILE_SECRET; do
             printf '%s' "$deja" | grep -q "\"$s\"" || printf '%s' "aucune" | $WRANGLER secret put "$s" --name skanecom-application
           done
+          # La rédaction par l'IA (Claude) : pas sur l'aperçu (« aucune » : les boutons ne paraissent pas),
+          # sauf clé posée à la main. Le Worker exige ce secret déclaré pour se déployer.
+          printf '%s' "$deja" | grep -q '"ANTHROPIC_API_KEY"' || printf '%s' "aucune" | $WRANGLER secret put ANTHROPIC_API_KEY --name skanecom-application
           # Le chiffrement des clés que les commerçants confient : tiré une fois,
           # jamais remplacé (les clés gardées ne se reliraient plus).
           printf '%s' "$deja" | grep -q '"SKANFACT_CHIFFRE"' || openssl rand -base64 32 | tr -d '\n' | $WRANGLER secret put SKANFACT_CHIFFRE --name skanecom-application

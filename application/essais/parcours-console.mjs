@@ -2397,6 +2397,29 @@ await etape("les alertes par e-mail : coupées par défaut, allumées pour une a
   verifie((await carte.locator(".et-tete .ui-etat").innerText()) === "Coupées", "coupées de nouveau d'un geste");
 });
 
+// La rédaction par l'IA (module redaction) : ce qu'elle coûte, et la limite par boutique et par jour.
+// En local et dans la CI, la clé est de développement et le relais tient lieu de l'API (outils/claude-dev.mjs).
+await etape("la rédaction par l'IA : la clé, le modèle, l'usage et son coût, la limite par boutique et par jour", async () => {
+  await page.goto(`${CONSOLE}/etat`, { waitUntil: "networkidle" });
+  const carte = page.locator('section[aria-labelledby="t-redaction"]');
+  const texte = (await carte.innerText()).replace(/\s+/g, " ");
+  verifie(texte.includes("Clé ANTHROPIC_API_KEY posé") && texte.includes("Modèle claude-opus-5-5") && texte.includes("ANTHROPIC_ADRESSE"),
+    "la clé posée (jamais sa valeur), le modèle, l'adresse du simulateur");
+  verifie(/Limite 100 propositions par boutique et par jour/.test(texte) && /Coût estimé \(30 jours\)/.test(texte) && /Jetons \(30 jours\)/.test(texte),
+    "la limite par défaut, les jetons et le coût estimé des trente jours");
+  await capture(page, "console-redaction", true);
+  // Suspendue d'un geste (0), puis rouverte : chaque fois dit dans la carte, et au journal.
+  await page.locator("#redaction-par-jour").fill("0");
+  await clic(page, carte.getByRole("button", { name: "Enregistrer" }));
+  await page.waitForURL(/carte=redaction/);
+  verifie((await carte.locator(".message").innerText()).startsWith("Rédaction suspendue") && (await carte.locator(".et-tete .ui-etat").innerText()) === "Suspendue",
+    "0 : la rédaction suspendue partout, la carte le dit");
+  await page.locator("#redaction-par-jour").fill("100");
+  await clic(page, carte.getByRole("button", { name: "Enregistrer" }));
+  await page.waitForFunction(() => /Limite enregistrée : 100/.test(document.querySelector('section[aria-labelledby="t-redaction"] .message')?.textContent ?? ""));
+  verifie((await carte.locator(".et-tete .ui-etat").innerText()) === "En marche", "la limite remise : « En marche »");
+});
+
 await etape("les conditions de service : un brouillon à compléter, rien de publié ni de demandé", async () => {
   await clic(page, page.locator(".app-cote").getByRole("link", { name: "Conditions de service" }));
   await page.waitForURL(/\/conditions$/);

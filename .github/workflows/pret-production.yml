@@ -32,6 +32,7 @@ jobs:
       DB_MDP: ${{ secrets.PROD_SUPABASE_DB_PASSWORD }}
       SAUVEGARDE_CLE: ${{ secrets.PROD_SAUVEGARDE_CLE }}
       LECTURE: ${{ secrets.CLOUDFLARE_LECTURE }}
+      ANTHROPIC: ${{ secrets.PROD_ANTHROPIC_API_KEY }}
       DOMAINES: ${{ inputs.domaines }}
       # Mêmes valeurs que production.yml.
       PROD_REF: tkblriupcblifhixypdc
@@ -94,7 +95,7 @@ jobs:
             if cf "/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER/settings" | jq -e '.success' > /dev/null; then
               ok "Worker $WORKER" "déployé"
               noms=$(cf "/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER/secrets" | jq -r '[.result[]?.name] | join(" ")')
-              for s in SMS_ENVOI TURNSTILE_CLE_SITE TURNSTILE_SECRET SKANFACT_URL SKANFACT_ENTREPRISE SKANFACT_CLE SKANFACT_AVIS_SECRET; do
+              for s in SMS_ENVOI TURNSTILE_CLE_SITE TURNSTILE_SECRET SKANFACT_URL SKANFACT_ENTREPRISE SKANFACT_CLE SKANFACT_AVIS_SECRET ANTHROPIC_API_KEY; do
                 case " $noms " in *" $s "*) ok "Secret du Worker $s" "posé" ;; *) fac "Secret du Worker $s" "absent : la fonction reste coupée (wrangler secret put $s --name $WORKER)" ;; esac
               done
             else fac "Worker $WORKER" "pas encore déployé (premier passage de Production)"; fi
@@ -158,6 +159,20 @@ jobs:
                 else ko "Clé Resend" "refusée"; fi ;;
               *) ko "E-mails (PROD_COURRIELS_ENVOI)" "fournisseur « $fournisseur » inconnu : brevo ou resend" ;;
             esac
+          fi
+
+          # --- La rédaction par l'IA (Claude), facultative ------------------------------------
+          # La clé essayée par la liste des modèles : un appel gratuit, aucun texte n'est demandé.
+          if [ -z "$ANTHROPIC" ]; then
+            fac "Rédaction par l'IA (PROD_ANTHROPIC_API_KEY)" "absente : les boutons « Proposer avec l'IA » ne paraîtront pas (facultatif)"
+            echo "::warning::PROD_ANTHROPIC_API_KEY absent : la rédaction par l'IA restera coupée. Rien d'autre ne change."
+          else
+            code=$(curl -sS -o /dev/null -w '%{http_code}' https://api.anthropic.com/v1/models -H "x-api-key: $ANTHROPIC" -H "anthropic-version: 2023-06-01" || echo 000)
+            if [ "$code" = "200" ]; then ok "Clé de l'API Claude (PROD_ANTHROPIC_API_KEY)" "acceptée"
+            else
+              fac "Clé de l'API Claude (PROD_ANTHROPIC_API_KEY)" "refusée (HTTP $code) : en créer une dans la console d'Anthropic (Settings → API Keys) ; en attendant, la rédaction reste coupée"
+              echo "::warning::La clé PROD_ANTHROPIC_API_KEY est refusée (HTTP $code) : la rédaction par l'IA ne marchera pas."
+            fi
           fi
 
           # --- Domaines des boutiques ---------------------------------------------------------

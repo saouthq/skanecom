@@ -185,6 +185,7 @@ NEXT_PUBLIC_CONSOLE_HOTE=console.localhost
 NEXT_PUBLIC_GESTION_HOTE=gestion.localhost
 NEXT_PUBLIC_DOMAINE_BOUTIQUES=localhost
 NEXT_PUBLIC_CIBLE_DNS=vitrines.skanecom.localhost
+ANTHROPIC_ADRESSE=http://127.0.0.1:54321/claude-dev
 ENV
   # Le secret de la console, tel que le Worker le lit (bindings.secret()) :
   # en local, workerd le prend dans application/.dev.vars (hors dépôt).
@@ -209,6 +210,10 @@ ENV
     printf 'CLOUDFLARE_DOMAINES=relais\n'
     printf 'CLOUDFLARE_REGISTRAR=relais\n'
     printf 'CLOUDFLARE_TRAFIC=relais\n'
+    # La rédaction par l'IA (module redaction) : le relais tient lieu de l'API Claude
+    # (outils/claude-dev.mjs, désigné par ANTHROPIC_ADRESSE dans api-locale.env) ;
+    # la clé est de développement, jamais une vraie.
+    printf 'ANTHROPIC_API_KEY=cle-du-simulateur\n'
   } > "$RACINE/application/.dev.vars"
 
   # Jusqu'à une minute : au premier démarrage, GoTrue passe ses propres

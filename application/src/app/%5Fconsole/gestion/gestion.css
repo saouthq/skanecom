@@ -665,13 +665,32 @@ button.ph-image:hover .ph-crayon, button.ph-image:focus-visible .ph-crayon { opa
 /* Le studio photo : le geste, puis ce qu'il fait, en une ligne d'aide. */
 .ph-studio { display: grid; gap: .375rem; padding-block-start: 1rem; border-block-start: 1px solid var(--ui-bord-leger); }
 .ph-studio .btn .icone { color: var(--ui-accent, currentColor); }
-/* La rédaction de la description (module redaction) : sous le champ, le geste, puis ce qu'il fait. */
-.redaction { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .5rem; margin-block-start: .5rem; }
-.redaction .btn-second .icone { color: var(--ui-accent, currentColor); }
-.redaction .aide { flex: 1 1 100%; margin: 0; }
-.redaction[data-etat="redaction"] .btn-second { cursor: progress; }
-.redaction[data-etat="pose"] .aide { color: var(--ui-vert, var(--ui-texte-2)); }
-.redaction-erreur { color: var(--ui-rouge); }
+/* Proposer avec l'IA (module redaction, components/console/PropositionIA.tsx) : sous les champs, le geste,
+   ce qu'il fait ; puis la proposition À CÔTÉ de ce qui est écrit aujourd'hui (l'une sous l'autre au téléphone). */
+.ia { display: grid; gap: .5rem; margin-block-start: .5rem; }
+.ia-barre { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .5rem; }
+.ia-barre .btn-second .icone { color: var(--ui-accent, currentColor); }
+.ia > .aide { margin: 0; }
+.ia[data-etat="attente"] .ia-barre .btn-second { cursor: progress; }
+.ia[data-etat="propose"] > .aide, .ia[data-etat="repris"] > .aide { color: var(--ui-vert, var(--ui-texte-2)); }
+.ia-erreur { color: var(--ui-rouge); }
+.ia-panneau { display: grid; gap: .875rem; padding: 1rem; border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-r-l); background: var(--ui-fond); }
+.ia-colonnes { display: grid; grid-template-columns: minmax(0, 1fr); gap: .875rem; }
+.ia-colonne { display: grid; align-content: start; gap: .4rem; min-inline-size: 0; }
+.ia-colonne .pf-google { margin: 0; max-inline-size: none; background: var(--ui-panneau); }
+.ia-etiquette { display: flex; align-items: center; gap: .3rem; margin: 0; font-size: .75rem; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--ui-texte-3); }
+.ia-proposee .ia-etiquette { color: var(--ui-accent); }
+.ia-texte { margin: 0; padding: .75rem .875rem; border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-r); background: var(--ui-panneau); font-size: .875rem; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
+.ia-proposee .ia-texte, .ia-proposee .pf-google { border-color: color-mix(in srgb, var(--ui-accent) 35%, var(--ui-bord-leger)); }
+.ia-comptes { display: flex; flex-wrap: wrap; gap: .25rem .875rem; margin: 0; }
+.ia-compte { font-size: .75rem; color: var(--ui-texte-3); font-variant-numeric: tabular-nums; }
+.ia-compte[data-long] { color: var(--ui-ambre, var(--ui-texte-2)); }
+.ia-conseil { display: flex; align-items: flex-start; gap: .4rem; margin: 0; font-size: .8125rem; color: var(--ui-texte-2); }
+.ia-conseil .icone { flex: none; margin-block-start: .15rem; }
+.ia-gestes { display: flex; flex-wrap: wrap; gap: .5rem; }
+@media (min-width: 900px) {
+  .ia-colonnes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .ph-feuille-pied { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding-block-start: 1rem; border-block-start: 1px solid var(--ui-bord-leger); }
 .ph-retirer { color: var(--ui-rouge); }
 .ph-retirer:hover { background: var(--ui-rouge-fond); color: var(--ui-rouge); }
@@ -3398,6 +3417,27 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .seo-manque-tete b { font-size: 1.375rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .seo-manque-titre { font-weight: 500; }
 .seo-manque .aide { font-size: .8125rem; line-height: 1.45; }
+/* Les descriptions pour Google proposées par l'IA, en lot (module redaction) : ce qui manque, le geste. */
+.seo-ia { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .875rem; align-items: start; }
+.seo-ia-icone { display: grid; place-items: center; inline-size: 2.25rem; block-size: 2.25rem; border-radius: 50%; background: var(--ui-accent-doux); color: var(--ui-accent); }
+.seo-ia-corps { display: grid; gap: .5rem; }
+.seo-ia h2 { margin: 0; font-size: 1rem; }
+.seo-ia p.discret { margin: 0; font-size: .875rem; line-height: 1.5; }
+.seo-ia-gestes { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+.seo-ia-gestes form { margin: 0; }
+.seo-ia-gestes .aide { margin: 0; }
+/* La relecture : chaque fiche, ce que Google montre aujourd'hui à côté de la proposition, et le choix. */
+.ia-relecture { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
+.ia-relecture-fiche { display: grid; gap: .875rem; }
+.ia-relecture-tete { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .75rem; }
+.ia-relecture-tete h2 { margin: 0; font-size: 1rem; }
+.ia-relecture .champ { margin: 0; }
+.ia-choix { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; padding: 0; border: 0; }
+.ia-choix legend { padding: 0; margin-block-end: .375rem; font-size: .8125rem; font-weight: 500; }
+.ia-choix label { display: inline-flex; align-items: center; gap: .4rem; padding: .45rem .75rem; border: 1px solid var(--ui-bord); border-radius: var(--ui-r); background: var(--ui-panneau); font-size: .875rem; cursor: pointer; }
+.ia-choix label:has(input:checked) { border-color: var(--ui-accent); box-shadow: 0 0 0 1px var(--ui-accent); background: var(--ui-accent-doux); }
+.ia-relecture-pied { position: sticky; inset-block-end: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .875rem 1rem; border: 1px solid var(--ui-bord); border-radius: var(--ui-r-l); background: var(--ui-panneau); box-shadow: var(--ui-ombre-m); }
+.ia-relecture-pied .aide { margin: 0; }
 .seo-fiches { display: grid; margin: 0; padding: 0; list-style: none; }
 .seo-fiches li + li { border-block-start: 1px solid var(--ui-bord-leger); }
 .seo-fiche { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem 1rem; padding: .7rem 1rem; color: inherit; text-decoration: none; }

@@ -1,14 +1,20 @@
 import { accesEquipe, clientSession } from "@/lib/console/session";
 import { memeOrigine } from "@/lib/console/http";
-import { PEUT_MODIFIER, type FicheProduit, type FicheTechnique } from "@/lib/gestion/catalogue";
-import { rediger, type Faits } from "@/lib/gestion/redaction";
+import { PEUT_MODIFIER } from "@/lib/gestion/catalogue";
+import { cadreDeGestion } from "@/lib/gestion/pages";
+import { compte, proposer, redactionOuverte } from "@/lib/gestion/claude";
+import { faitsDe, messageRedaction, type EtatRedaction, type FicheIA, type Genre } from "@/lib/gestion/redaction";
 
 /* ============================================================================
-   RÉDIGER LA DESCRIPTION (module redaction) — le bouton de la fiche
-   (components/console/RedigerDescription.tsx) envoie ce que le champ contient
-   (les notes du commerçant) ; la réponse est un brouillon, en JSON. Rien
-   n'est enregistré ici : le brouillon remplit le champ, « Enregistrer la
-   fiche » fait le reste. Les faits sont relus en base, pas pris au client.
+   PROPOSER AVEC L'IA (module redaction) — le bouton de la fiche
+   (components/console/PropositionIA.tsx) demande une proposition : le titre
+   et la description « pour Google » (genre google), ou la description de la
+   fiche (genre fiche, avec ce que le champ contient : les mots du
+   commerçant). La réponse est la proposition, en JSON : RIEN n'est
+   enregistré ici. Le commerçant l'accepte (le formulaire de la fiche part,
+   comme s'il l'avait tapée), la retouche ou l'écarte.
+   Les données sont relues en base, pas prises au navigateur ; chaque
+   demande compte dans la limite du jour de la boutique, et son coût est noté.
    ========================================================================== */
 
 export const dynamic = "force-dynamic";
@@ -25,38 +31,31 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   if (!boutique || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return refus("Produit introuvable.", 404);
   if (!PEUT_MODIFIER.includes(boutique.role)) return refus("Votre rôle dans l'équipe ne permet pas de modifier la fiche.", 403);
 
+  const corps = (await req.json().catch(() => ({}))) as { genre?: unknown; texte?: unknown };
+  const genre: Genre = corps.genre === "google" ? "google" : "fiche";
+  // La description de la fiche part de ce que le champ contient (des notes, un brouillon) ; Google, de la fiche enregistrée.
+  const texte = genre === "fiche" && typeof corps.texte === "string" ? corps.texte.slice(0, 5000) : undefined;
+
   const sb = await clientSession();
-  const ids = { p_boutique_id: boutique.boutique_id };
-  const [{ data: etat }, { data: produit }, { data: technique }] = await Promise.all([
-    sb.rpc("gestion_redaction_etat", ids),
-    sb.rpc("gestion_produit", { ...ids, p_produit_id: id }),
-    sb.rpc("gestion_fiche_technique", { ...ids, p_produit_id: id }),
+  const b = boutique.boutique_id;
+  const [{ data: etat }, { data: fiches }, cadre] = await Promise.all([
+    sb.rpc("gestion_redaction_etat", { p_boutique_id: b }),
+    sb.rpc("gestion_redaction_fiches", { p_boutique_id: b, p_produits: [id] }),
+    cadreDeGestion(sb, b),
   ]);
-  if (!(etat as { actif?: boolean } | null)?.actif) return refus("La rédaction n'est pas ouverte pour votre boutique.", 403);
-  if (!produit) return refus("Produit introuvable.", 404);
-  const f = produit as FicheProduit;
+  if (!redactionOuverte(etat as EtatRedaction | null)) return refus("La rédaction par l'IA n'est pas ouverte pour votre boutique.", 403);
+  const fiche = ((fiches ?? []) as FicheIA[])[0];
+  if (!fiche || !cadre) return refus("Produit introuvable.", 404);
 
-  const corps = (await req.json().catch(() => ({}))) as { notes?: unknown };
-  const notes = typeof corps.notes === "string" ? corps.notes.slice(0, 2000) : "";
-  const faits: Faits = {
-    nom: f.nom,
-    rayon: f.categories.find((c) => c.id === f.categorie_id)?.nom ?? null,
-    // La marque qui porte le nom de la boutique ne dit rien de plus (« Valise…, de Maymar »).
-    marque: f.marque && f.marque.trim().toLowerCase() !== boutique.nom.trim().toLowerCase() ? f.marque : null,
-    declinaisons: f.axes.map((x) => ({ axe: x.label, valeurs: x.valeurs })),
-    caracteristiques: ((technique as FicheTechnique | null)?.attributs ?? [])
-      .filter((l) => l.valeur !== null && l.valeur !== "")
-      .map((l) => ({ libelle: l.label, valeur: `${l.type === "nombre" ? l.valeur!.replace(".", ",") : l.valeur}${l.unite ? ` ${l.unite}` : ""}` })),
-    notes,
-  };
+  // La limite du jour : réservée avant l'appel (deux demandes simultanées ne la dépassent pas).
+  const { error: limite } = await sb.rpc("gestion_redaction_reserver", { p_boutique_id: b, p_nombre: 1 });
+  if (limite) return refus(messageRedaction(limite.hint, limite.message), limite.hint === "redaction_limite" ? 429 : 403);
 
-  // En local (console.localhost), Workers AI n'existe pas : un brouillon d'essai, dit tel.
-  const local = /(^|\.)localhost(:\d+)?$/.test(req.headers.get("host") ?? "");
-  try {
-    const { texte, essai } = await rediger(faits, local);
-    return Response.json({ ok: true, texte, essai }, { headers: PRIVE });
-  } catch (e) {
-    console.error(e);
-    return refus("La rédaction n'a pas abouti. Réessayez dans un instant ; votre texte n'a pas changé.", 502);
-  }
+  const r = await proposer(genre, faitsDe(cadre, fiche, texte));
+  const { error: note } = await sb.rpc("gestion_redaction_noter", { p_boutique_id: b, p_usage: compte([r]) });
+  if (note) console.error("Rédaction : coût non noté", note.message);
+  const { data: apres } = await sb.rpc("gestion_redaction_etat", { p_boutique_id: b });
+  const restantes = (apres as EtatRedaction | null)?.restantes ?? null;
+  if (!r.ok) return Response.json({ ok: false, erreur: r.raison, restantes }, { status: 422, headers: PRIVE });
+  return Response.json({ ok: true, proposition: r.proposition, restantes }, { headers: PRIVE });
 }

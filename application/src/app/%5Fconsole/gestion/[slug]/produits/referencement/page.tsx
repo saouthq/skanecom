@@ -4,7 +4,11 @@ import { redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { Pagination } from "@/components/console/Pagination";
+import { EnvoiPatient } from "@/components/console/EnvoiPatient";
 import { clientSession, exigeMembre } from "@/lib/console/session";
+import { PEUT_MODIFIER } from "@/lib/gestion/catalogue";
+import { redactionOuverte } from "@/lib/gestion/claude";
+import { LOT, type EtatRedaction } from "@/lib/gestion/redaction";
 
 export const metadata: Metadata = { title: "Fiches et référencement" };
 
@@ -51,16 +55,19 @@ const NOM_GRAVITE = { bloquant: "Bloquant", important: "Important", conseil: "Co
 
 export default async function PageReferencement({ params, searchParams }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ manque?: string; page?: string }>;
+  searchParams: Promise<{ manque?: string; page?: string; erreur?: string }>;
 }) {
-  const [{ slug }, { manque, page: pageDemandee }] = await Promise.all([params, searchParams]);
+  const [{ slug }, { manque, page: pageDemandee, erreur }] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   const sb = await clientSession();
   const filtre = ORDRE.includes(manque as Probleme) ? (manque as Probleme) : null;
   const page = Math.max(1, Number.parseInt(pageDemandee ?? "1", 10) || 1);
-  const { data, error } = await sb.rpc("gestion_referencement", {
-    p_boutique_id: boutique.boutique_id, p_manque: filtre, p_limite: PAR_PAGE, p_decalage: (page - 1) * PAR_PAGE,
-  });
+  const [{ data, error }, { data: luRedaction }] = await Promise.all([
+    sb.rpc("gestion_referencement", {
+      p_boutique_id: boutique.boutique_id, p_manque: filtre, p_limite: PAR_PAGE, p_decalage: (page - 1) * PAR_PAGE,
+    }),
+    sb.rpc("gestion_redaction_etat", { p_boutique_id: boutique.boutique_id }),
+  ]);
   if (error) throw new Error(`État du référencement illisible : ${error.message}`);
   const e = data as Etat;
   const fiches = e.fiches;
@@ -71,6 +78,15 @@ export default async function PageReferencement({ params, searchParams }: {
   const pourcent = e.total > 0 ? Math.round((e.pretes / e.total) * 100) : 0;
   const base = `/gestion/${slug}/produits/referencement`;
   const presents = ORDRE.filter((p) => (e.manques[p] ?? 0) > 0);
+  // Les descriptions pour Google proposées par l'IA, en lot (module redaction, clé de l'API posée) : pour qui
+  // modifie les fiches. Les fiches à proposer : sans description pour Google, sans proposition qui attend.
+  const ia = luRedaction as EtatRedaction | null;
+  const avecIA = redactionOuverte(ia) && PEUT_MODIFIER.includes(boutique.role);
+  const { data: luCandidats } = avecIA
+    ? await sb.rpc("gestion_redaction_candidats", { p_boutique_id: boutique.boutique_id, p_limite: 0 })
+    : { data: null };
+  const aProposer = (luCandidats as { total: number } | null)?.total ?? 0;
+  const parLot = Math.min(LOT, aProposer, ia?.restantes ?? 0);
 
   return (
     <>
@@ -93,6 +109,42 @@ export default async function PageReferencement({ params, searchParams }: {
               <p className="discret">Une fiche complète a une photo, un prix, une description d&apos;au moins quelques phrases, une marque, et un nom qui n&apos;appartient qu&apos;à elle.</p>
             </div>
           </section>
+
+          {/* Un lot de propositions qui n'a pas abouti (…/propositions/action) : dit ici. */}
+          {erreur ? <p className="message message-erreur" role="alert">{erreur}</p> : null}
+          {avecIA && ia && (ia.a_completer > 0 || ia.a_relire > 0) ? (
+            <section className="carte seo-ia" aria-labelledby="seo-ia-titre">
+              <span className="seo-ia-icone" aria-hidden="true"><Icone nom="magie" taille={18} /></span>
+              <div className="seo-ia-corps">
+                <h2 id="seo-ia-titre">Les descriptions pour Google, proposées par l&apos;IA</h2>
+                <p className="discret">
+                  {ia.a_completer > 0
+                    ? `${ia.a_completer > 1 ? `${ia.a_completer} fiches en vente n'ont pas` : "Une fiche en vente n'a pas"} de description pour Google, ou une trop courte : Google en compose une, souvent mal. `
+                    : "Toutes vos fiches en vente ont leur description pour Google. "}
+                  L&apos;IA propose le titre et la description de {LOT} fiches à la fois, à partir de chaque fiche seulement — rien d&apos;inventé. Vous relisez chaque proposition : rien ne part sans vous.
+                </p>
+                <div className="seo-ia-gestes">
+                  {ia.a_relire > 0 ? (
+                    <Link className="btn btn-primaire btn-petit" href={`${base}/propositions`}>
+                      Relire {ia.a_relire > 1 ? `les ${ia.a_relire} propositions` : "la proposition"}
+                    </Link>
+                  ) : null}
+                  {parLot > 0 ? (
+                    <form action={`${base}/propositions/action`} method="post">
+                      <input type="hidden" name="action" value="proposer" />
+                      <EnvoiPatient icone="magie" libelle={`Proposer pour ${parLot > 1 ? `${parLot} fiches` : "une fiche"}`}
+                        attente="L'IA rédige… comptez une demi-minute" classe={ia.a_relire > 0 ? "btn btn-second btn-petit" : "btn btn-primaire btn-petit"} />
+                    </form>
+                  ) : null}
+                  <span className="aide">
+                    {ia.restantes > 0
+                      ? `${ia.restantes > 1 ? `${ia.restantes} propositions possibles` : "Une proposition possible"} aujourd'hui.`
+                      : "Plus de proposition aujourd'hui : la limite se renouvelle à minuit."}
+                  </span>
+                </div>
+              </div>
+            </section>
+          ) : null}
 
           {presents.length ? (
             <ul className="seo-manques" role="list">

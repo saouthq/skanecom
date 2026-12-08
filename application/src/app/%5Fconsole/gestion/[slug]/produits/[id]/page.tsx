@@ -7,7 +7,7 @@ import { notFound } from "next/navigation";
 import { Prix } from "@/components/Prix";
 import { EnTetePage } from "@/components/console/Coquille";
 import { DepotPhotos } from "@/components/console/DepotPhotos";
-import { RedigerDescription } from "@/components/console/RedigerDescription";
+import { PropositionIA } from "@/components/console/PropositionIA";
 import { Icone } from "@/components/console/Icone";
 import { OngletsFiche } from "@/components/console/OngletsFiche";
 import { clientSession, exigeMembre } from "@/lib/console/session";
@@ -19,6 +19,8 @@ import { quand } from "@/lib/gestion/libelles";
 import { etatAchats, libelleTaux, tauxMarge } from "@/lib/gestion/achats";
 import { adresseVitrine } from "@/lib/console/libelles";
 import { cadreDeGestion } from "@/lib/gestion/pages";
+import { redactionOuverte } from "@/lib/gestion/claude";
+import type { EtatRedaction } from "@/lib/gestion/redaction";
 import { ChampCodeBarres } from "@/components/console/ChampCodeBarres";
 import { Confirmation } from "@/components/console/Confirmation";
 import { EnregistrerDeclinaisons } from "@/components/console/EnregistrerDeclinaisons";
@@ -78,8 +80,11 @@ export default async function FicheProduitBackoffice({
   ]);
   // Le studio photo (module studio_photo) : une photo du téléphone devient une photo de catalogue.
   const avecStudio = Boolean((studio as { actif?: boolean } | null)?.actif);
-  // La rédaction (module redaction) : un brouillon de description, à relire avant d'enregistrer.
-  const avecRedaction = Boolean((redaction as { actif?: boolean } | null)?.actif);
+  // La rédaction par l'IA (module redaction, clé de l'API posée, lib/gestion/claude.ts) : des propositions à
+  // relire, pour la description et pour Google ; ce qu'il en reste aujourd'hui.
+  const etatRedaction = redaction as EtatRedaction | null;
+  const avecRedaction = redactionOuverte(etatRedaction);
+  const restantesIA = etatRedaction?.restantes ?? 0;
   // Les prix par quantité (« 2 pour 99 », migration 71) : trois lignes à remplir.
   const paliers = paliersDe(lusPaliers);
   const reglePrix = ["proprietaire", "admin"].includes(boutique.role);
@@ -378,7 +383,9 @@ export default async function FicheProduitBackoffice({
                     <label htmlFor="description">Description</label>
                     <textarea id="description" name="description" maxLength={5000} rows={5} defaultValue={f.description ?? ""}
                       placeholder="Matière, dimensions, entretien, garantie…" />
-                    {modifie && avecRedaction ? <RedigerDescription action={`/gestion/${slug}/produits/${f.id}/rediger`} champ="description" /> : null}
+                    {modifie && avecRedaction ? (
+                      <PropositionIA action={`/gestion/${slug}/produits/${f.id}/rediger`} genre="fiche" champs={{ description: "description" }} restantes={restantesIA} />
+                    ) : null}
                   </div>
                   <div className="deux-colonnes">
                     <div className="champ">
@@ -440,6 +447,11 @@ export default async function FicheProduitBackoffice({
                     <textarea id="meta-description" name="meta_description" maxLength={200} rows={2} defaultValue={seo?.description ?? ""}
                       placeholder="Ce qui donne envie de cliquer : à quoi sert le produit, ce qui le distingue." />
                   </div>
+                  {modifie && avecRedaction ? (
+                    <PropositionIA action={`/gestion/${slug}/produits/${f.id}/rediger`} genre="google"
+                      champs={{ titre: "meta-titre", description: "meta-description" }} restantes={restantesIA}
+                      adresse={`${hote ?? "votre-boutique.tn"} › produit`} />
+                  ) : null}
                 </fieldset>
                 {modifie ? (
                   <div className="carte-pied">
