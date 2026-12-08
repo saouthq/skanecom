@@ -1,12 +1,12 @@
 import type { Cadre } from "./boutique";
 import type { AvisProduit } from "./avis";
-import type { Liste, Produit } from "./catalogue";
+import type { Liste, Produit, Variante } from "./catalogue";
 import type { Filtres } from "./filtres";
 import { valeurAvecUnite } from "./caracteristiques";
 import { texte } from "./theme";
 import { t } from "./i18n";
-import { champ } from "./i18n";
-import { photosProduit, urlFichier } from "./photos";
+import { champ, localeOgDe } from "./i18n";
+import { photosProduit, urlFichier, urlPhoto } from "./photos";
 import { prixDecimal } from "./prix";
 
 /* ============================================================================
@@ -14,9 +14,11 @@ import { prixDecimal } from "./prix";
    et aux assistants (Gemini, ChatGPT…) : migration …_referencement.
 
    · les données structurées (schema.org, JSON-LD) : la boutique, le fil
-     d'Ariane, l'offre d'un produit avec sa livraison et son retour ;
+     d'Ariane, un produit — ou, décliné, un groupe de produits — avec son
+     offre, sa livraison et son retour ;
    · de quoi écrire le plan du site, le flux produits de Google Merchant
-     Center et le fichier llms.txt.
+     Center et le fichier llms.txt ;
+   · le titre des pages 2 et suivantes d'une liste, la fiche partagée.
 
    Règle : rien d'inventé. Une information que la boutique n'a pas réglée
    n'est pas écrite (pas de politique de retour, de délai ou de note fictifs).
@@ -29,14 +31,27 @@ export function racineDe(cadre: Cadre): string | null {
   return cadre.boutique.hote_principal ? `https://${cadre.boutique.hote_principal}` : null;
 }
 
-/** La boutique se référence-t-elle ? Jamais dans l'aperçu d'un brouillon, jamais une boutique de
- *  démonstration (un catalogue montré à un prospect n'est pas le sien), jamais sur une adresse
- *  workers.dev (l'aperçu en ligne, un Worker sans son domaine), et jamais sur un environnement
- *  d'essai tout entier (NEXT_PUBLIC_SANS_INDEX=1 : l'aperçu en ligne, même sous un vrai domaine). */
-export function indexable(cadre: Cadre): boolean {
+/** Une boutique se référence-t-elle, hors de toute page (la tâche IndexNow en a besoin aussi) ?
+ *  Jamais une boutique de démonstration (un catalogue montré à un prospect n'est pas le sien),
+ *  jamais sur une adresse workers.dev (l'aperçu en ligne, un Worker sans son domaine), et jamais
+ *  sur un environnement d'essai tout entier (NEXT_PUBLIC_SANS_INDEX=1 : l'aperçu en ligne, même
+ *  sous un vrai domaine). */
+export function seReference(b: { hote: string | null; demonstration: boolean }): boolean {
   if (process.env.NEXT_PUBLIC_SANS_INDEX === "1") return false;
-  if (cadre.apercu || cadre.demonstration) return false;
-  return !/\.workers\.dev$/.test(cadre.boutique.hote_principal ?? "");
+  if (b.demonstration) return false;
+  return !/\.workers\.dev$/.test(b.hote ?? "");
+}
+
+/** La boutique se référence-t-elle ? Comme seReference, et jamais dans l'aperçu d'un brouillon. */
+export function indexable(cadre: Cadre): boolean {
+  return !cadre.apercu && seReference({ hote: cadre.boutique.hote_principal, demonstration: cadre.demonstration });
+}
+
+/** Les pages 2 et suivantes d'une liste (catalogue, rayon, page de marque) disent leur rang au
+ *  titre et à la description (« Valises — page 2 ») : sans lui, Google voit le même titre et la
+ *  même description sur chaque page de la liste. La première page ne change pas. */
+export function paginee(m: { titre: string; description: string }, page: number): { titre: string; description: string } {
+  return page > 1 ? { titre: t.seo.pageN(m.titre, page), description: t.seo.pageN(m.description, page) } : m;
 }
 
 /** Un réglage public de la boutique, typé ; absent : `null`. */
@@ -109,6 +124,35 @@ export function validations(cadre: Cadre): { google?: string; other?: Record<str
  *  (réglage seo.marque_boutique) ; `null` si aucune n'est dite. */
 export function marqueDe(cadre: Cadre, marque: string | null | undefined): string | null {
   return (marque ?? "").trim() || reglage<string>(cadre, "seo.marque_boutique") || null;
+}
+
+/** Les quatre propriétés d'une déclinaison que Google lit, dans le flux comme dans les données
+ *  structurées (schema.org/color, size, material, pattern). */
+export type Attribut = "color" | "size" | "material" | "pattern";
+
+/** L'attribut Google d'un axe de déclinaison ou d'une ligne de fiche technique : « couleur » →
+ *  color, « taille » → size, « matière » → material, « motif » → pattern. Selon le métier, ils
+ *  sont l'un ou l'autre : une robe se décline en tailles, sa matière est dans sa fiche. Les
+ *  autres axes (stockage, contenance, version…) n'en ont pas : `null`. */
+export function attributDe(cle: string, libelle: string): Attribut | null {
+  const n = `${cle} ${libelle}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (/couleur|coloris|teinte|color/.test(n)) return "color";
+  if (/taille|pointure|size/.test(n)) return "size";
+  if (/matiere|materiau|composition|material/.test(n)) return "material";
+  if (/motif|imprime|pattern/.test(n)) return "pattern";
+  return null;
+}
+
+/** L'identifiant du groupe d'une fiche à plusieurs déclinaisons : le même dans le flux
+ *  (item_group_id) et dans les données structurées (productGroupID), pour que Google les relie. */
+export function idDeGroupe(slug: string): string {
+  return slug.slice(0, 50);
+}
+
+/** L'adresse d'une fiche qui ouvre une de ses déclinaisons, déjà choisie (components/SelectionVariante.tsx
+ *  lit `?declinaison=`) ; l'adresse canonique reste celle de la fiche. */
+export function cheminDeclinaison(slug: string, declinaisonId: string): string {
+  return `/produit/${slug}?declinaison=${encodeURIComponent(declinaisonId)}`;
 }
 
 /** Le flux produits est-il publié ? (réglage, hors prix masqués) */
@@ -217,25 +261,27 @@ export function offreLd(cadre: Cadre, v: { sku: string; prix_millimes: number; s
   };
 }
 
-/** Un produit (schema.org/Product) : sa fiche, ou l'accueil d'une boutique à produit unique.
+/** Un produit pour les moteurs : sa fiche, ou l'accueil d'une boutique à produit unique.
+ *  · Une seule déclinaison en vente (ou des prix masqués) : un schema.org/Product, avec ses offres.
+ *  · Plusieurs : un schema.org/ProductGroup, comme Google le demande pour les variantes de produits
+ *    (developers.google.com/search/docs/appearance/structured-data/product-variants, « single-page ») :
+ *    ce qui est commun (nom, description, marque, rayon, photos, avis) sur le groupe, son identifiant
+ *    (productGroupID, celui du flux), les propriétés qui varient (variesBy), et chaque déclinaison en
+ *    Product (hasVariant) avec son nom, sa référence, son GTIN, sa photo, sa couleur ou sa taille, et
+ *    une offre dont l'adresse ouvre cette déclinaison ; le groupe garde l'adresse de la fiche.
  *  Les avis sont ceux de clients livrés, publiés par la boutique — jamais d'autres. */
 export function produitLd(cadre: Cadre, produit: Produit, avis: AvisProduit | null = null): Ld {
   const note = avis && avis.total > 0 && avis.moyenne !== null ? avis : null;
   const chemin = `/produit/${produit.slug}`;
-  return {
-    "@context": "https://schema.org",
-    "@type": "Product",
+  const marque = marqueDe(cadre, produit.marque);
+  const commun = {
     name: champ(produit, "nom"),
     description: texteBrut(champ(produit, "description")) || undefined,
     image: photosProduit(produit).map((p) => p.src),
-    brand: marqueDe(cadre, produit.marque) ? { "@type": "Brand", name: marqueDe(cadre, produit.marque) } : undefined,
+    brand: marque ? { "@type": "Brand", name: marque } : undefined,
     category: produit.categorie ? champ(produit.categorie, "nom") : undefined,
-    sku: produit.variantes[0]?.sku,
-    // Le code-barres, quand c'est un vrai GTIN : Google reconnaît le produit.
-    gtin: produit.variantes.map((v) => gtinDe(v.code_barres)).find(Boolean) ?? undefined,
-    // Les prix masqués (site vitrine, « sur demande ») ne s'écrivent pas non plus ici.
-    offers: cadre.prixMasques ? undefined
-      : produit.variantes.filter((v) => v.prix_millimes > 0).map((v) => offreLd(cadre, v, chemin)),
+  };
+  const avisLd = {
     aggregateRating: note ? { "@type": "AggregateRating", ratingValue: note.moyenne, reviewCount: note.total, bestRating: 5, worstRating: 1 } : undefined,
     review: note
       ? note.avis.slice(0, 5).map((a) => ({
@@ -246,6 +292,89 @@ export function produitLd(cadre: Cadre, produit: Produit, avis: AvisProduit | nu
           ...(a.texte ? { reviewBody: a.texte } : {}),
         }))
       : undefined,
+  };
+  // Les prix masqués (site vitrine, « sur demande ») ne s'écrivent pas non plus ici.
+  const enVente = cadre.prixMasques ? [] : produit.variantes.filter((v) => v.prix_millimes > 0);
+  if (enVente.length > 1) {
+    const racine = racineDe(cadre);
+    const { variesBy, declinaison } = declinaisonsLd(produit);
+    return {
+      "@context": "https://schema.org",
+      "@type": "ProductGroup",
+      ...commun,
+      ...(racine ? { url: `${racine}${chemin}` } : {}),
+      productGroupID: idDeGroupe(produit.slug),
+      ...(variesBy.length ? { variesBy } : {}),
+      hasVariant: enVente.map((v) => ({ ...declinaison(v), offers: offreLd(cadre, v, cheminDeclinaison(produit.slug, v.id)) })),
+      ...avisLd,
+    };
+  }
+  return {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    ...commun,
+    sku: produit.variantes[0]?.sku,
+    // Le code-barres, quand c'est un vrai GTIN : Google reconnaît le produit.
+    gtin: produit.variantes.map((v) => gtinDe(v.code_barres)).find(Boolean) ?? undefined,
+    offers: cadre.prixMasques ? undefined : enVente.map((v) => offreLd(cadre, v, chemin)),
+    ...avisLd,
+  };
+}
+
+/** Les déclinaisons d'une fiche, pour un ProductGroup : les propriétés schema.org qui varient
+ *  (variesBy : celles des axes qui en ont une — couleur, taille, matière, motif), et chaque
+ *  déclinaison en Product. Un axe sans propriété (stockage, contenance…) est dit en caractéristique
+ *  (additionalProperty) ; deux axes de même propriété : le premier la prend. */
+function declinaisonsLd(produit: Produit): { variesBy: string[]; declinaison: (v: Variante) => Ld } {
+  const pris = new Set<Attribut>();
+  const axes = produit.options.map((o) => {
+    const a = attributDe(o.cle, o.label_fr ?? "");
+    const attribut = a && !pris.has(a) ? a : null;
+    if (attribut) pris.add(attribut);
+    return { cle: o.cle, libelle: champ(o, "label") || o.cle, attribut };
+  });
+  const nom = champ(produit, "nom");
+  return {
+    variesBy: axes.filter((a) => a.attribut).map((a) => `https://schema.org/${a.attribut}`),
+    declinaison: (v) => {
+      const valeurs = axes.map((a) => ({ ...a, valeur: v.options?.[a.cle] ?? "" })).filter((a) => a.valeur);
+      const autres = valeurs.filter((a) => !a.attribut);
+      const photo = urlPhoto(produit, v);
+      return {
+        "@type": "Product",
+        // Plus précis que le nom du groupe, comme Google le veut : « Valise cabine — Cabine 55 cm, Noir » ;
+        // une déclinaison qui ne dit aucun axe se distingue par sa référence.
+        name: `${nom} — ${valeurs.length ? valeurs.map((a) => a.valeur).join(", ") : v.sku}`,
+        sku: v.sku,
+        ...(gtinDe(v.code_barres) ? { gtin: gtinDe(v.code_barres) } : {}),
+        // La photo que la fiche montre pour elle : la sienne, celle d'une sœur de même allure, sinon la première.
+        ...(photo ? { image: photo.src } : {}),
+        ...Object.fromEntries(valeurs.filter((a) => a.attribut).map((a) => [a.attribut, a.valeur])),
+        ...(autres.length ? { additionalProperty: autres.map((a) => ({ "@type": "PropertyValue", name: a.libelle, value: a.valeur })) } : {}),
+      };
+    },
+  };
+}
+
+type ImagePartage = { url: string; width?: number; height?: number; type?: string; alt?: string };
+
+/** Ce que la fiche partagée dit d'elle (Open Graph : WhatsApp, Facebook, Pinterest…), pour ses
+ *  métadonnées : un produit (og:type « product »), au prix le plus bas de ses déclinaisons en
+ *  vente, en dinars — rien sur le prix aux prix masqués. Next ne connaît pas « product » dans
+ *  openGraph.type : il passe par `other`, et l'openGraph de la fiche ne pose alors aucun type (il
+ *  remplace en entier celui de la boutique, « website ») — sinon og:type serait écrit deux fois.
+ *  Une réalisation du Studio n'est pas un produit à vendre : elle reste « website ». */
+export function partageFiche(cadre: Cadre, produit: Produit, og: { url: string; title: string; description: string; images?: ImagePartage[] }) {
+  // Next remplace l'openGraph du layout en entier : le nom de la boutique et la langue sont redits ici.
+  const openGraph = { siteName: cadre.boutique.nom, locale: localeOgDe(cadre.boutique.langue_defaut), ...og };
+  if (cadre.theme.structure === "studio") return { openGraph: { type: "website" as const, ...openGraph } };
+  const prix = cadre.prixMasques ? [] : produit.variantes.map((v) => v.prix_millimes).filter((p) => p > 0);
+  return {
+    openGraph,
+    other: {
+      "og:type": "product",
+      ...(prix.length ? { "product:price:amount": prixDecimal(Math.min(...prix)), "product:price:currency": "TND" } : {}),
+    },
   };
 }
 

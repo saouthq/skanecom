@@ -9,7 +9,7 @@ import { listeProduits, rayonDeplace } from "@/lib/catalogue";
 import { cheminFiltres, estCanonique, litSegments, nombreFiltresActifs, versCriteres } from "@/lib/filtres";
 import { champ, t } from "@/lib/i18n";
 import { texte } from "@/lib/theme";
-import { critereSeul, filLd, pageFiltree, racineDe as racineSite, scriptLd } from "@/lib/seo";
+import { critereSeul, filLd, pageFiltree, paginee, racineDe as racineSite, scriptLd } from "@/lib/seo";
 
 /* Un rayon, ses sous-rayons compris (rayons profonds de la quincaillerie :
    Plomberie › Raccords › Laiton). Filtres dans le chemin, comme le catalogue. */
@@ -28,19 +28,25 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   if (!categorie) return {};
   const f = litSegments(filtres);
   // « Perceuses STANLEY » : le rayon filtré par un seul critère, assez fourni, est une page pour Google.
-  const page = critereSeul(f)
-    ? pageFiltree(cadre, f, await listeProduits(cadre.boutique.id, versCriteres(f, slug), f.tri, f.page), champ(categorie, "nom"),
+  // Ses pages suivantes gardent son titre et sa description, avec leur rang ; hors de l'index, comme avant.
+  const premiere = { ...f, page: 1 };
+  const page = critereSeul(premiere)
+    ? pageFiltree(cadre, premiere, await listeProduits(cadre.boutique.id, versCriteres(f, slug), f.tri, f.page), champ(categorie, "nom"),
         descendance(cadre.categories, slug).reduce((n, c) => n + (c.nb_produits ?? 0), 0))
     : null;
-  if (page) return { title: page.titre, description: page.description, alternates: { canonical: cheminFiltres(`/categorie/${slug}`, f) } };
-  return {
-    title: champ(categorie, "nom"),
+  // Les pages 2 et suivantes : « Valises — page 2 », au titre comme à la description.
+  const meta = paginee(page ?? {
+    titre: champ(categorie, "nom"),
     // La description du rayon quand elle dit quelque chose ; sinon composée, propre à ce rayon et à cette boutique.
     description: champ(categorie, "description").trim().length >= 50
       ? champ(categorie, "description")
       : t.seo.rayonDescription(champ(categorie, "nom"), cadre.boutique.nom, champ(categorie, "description").trim(), cadre.siteVitrine ? null : cadre.livraison.cod),
+  }, f.page);
+  return {
+    title: meta.titre,
+    description: meta.description,
     alternates: { canonical: cheminFiltres(`/categorie/${slug}`, f) },
-    ...(nombreFiltresActifs(f) > 0 ? { robots: { index: false, follow: true } } : {}),
+    ...(nombreFiltresActifs(f) > 0 && !(page && f.page === 1) ? { robots: { index: false, follow: true } } : {}),
   };
 }
 
@@ -86,7 +92,8 @@ export default async function Rayon({ params }: Params) {
     );
   }
 
-  const page = pageFiltree(cadre, f, liste, nom, famille.reduce((n, c) => n + (c.nb_produits ?? 0), 0));
+  // La page d'une liste filtrée, en sa première page comme dans les suivantes (son titre, son fil).
+  const page = pageFiltree(cadre, { ...f, page: 1 }, liste, nom, famille.reduce((n, c) => n + (c.nb_produits ?? 0), 0));
   const fil = [
     { nom: t.commun.toutLeCatalogue, href: "/catalogue" },
     ...(parent ? [{ nom: champ(parent, "nom"), href: `/categorie/${parent.slug}` }] : []),

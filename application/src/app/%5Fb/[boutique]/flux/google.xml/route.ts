@@ -2,7 +2,7 @@ import { chargeCadre } from "@/lib/boutique";
 import { fluxProduits } from "@/lib/catalogue";
 import { urlFichier } from "@/lib/photos";
 import { prixDecimal } from "@/lib/prix";
-import { echappeXml, fluxOuvert, fraisPour, gtinDe, marqueDe, texteBrut } from "@/lib/seo";
+import { attributDe, cheminDeclinaison, echappeXml, fluxOuvert, fraisPour, gtinDe, idDeGroupe, marqueDe, texteBrut, type Attribut } from "@/lib/seo";
 import { avecCachePublic } from "@/lib/cache-public";
 
 /* ============================================================================
@@ -11,6 +11,12 @@ import { avecCachePublic } from "@/lib/cache-public";
    sa photo, sa marque, son code-barres (GTIN). Google y puise ses fiches
    Shopping gratuites, et son mode IA y prend ses produits.
 
+   Une fiche à plusieurs déclinaisons : ses lignes forment un groupe
+   (item_group_id, le productGroupID de ses données structurées), le lien de
+   chacune ouvre SA déclinaison (?declinaison=<id>, que la fiche présélectionne),
+   et canonical_link donne l'adresse de la fiche, celle que Google indexe.
+   mpn reste la référence (SKU) : c'est parfois celle du fabricant.
+
    À donner tel quel à Merchant Center : Produits → Sources de données →
    « Ajouter un fichier » → l'adresse https://<boutique>/flux/google.xml.
    ========================================================================== */
@@ -18,20 +24,6 @@ export const revalidate = 3600;
 
 const balise = (nom: string, valeur: string | null | undefined) =>
   valeur ? `<g:${nom}>${echappeXml(valeur)}</g:${nom}>` : "";
-
-type Attribut = "color" | "size" | "material" | "pattern";
-
-/** L'attribut Google d'un axe de déclinaison ou d'une ligne de fiche technique : « couleur » →
- *  color, « taille » → size, « matière » → material, « motif » → pattern. Selon le métier, ils
- *  sont l'un ou l'autre : une robe se décline en tailles, sa matière est dans sa fiche. */
-function attributDe(cle: string, libelle: string): Attribut | null {
-  const n = `${cle} ${libelle}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  if (/couleur|coloris|teinte|color/.test(n)) return "color";
-  if (/taille|pointure|size/.test(n)) return "size";
-  if (/matiere|materiau|composition|material/.test(n)) return "material";
-  if (/motif|imprime|pattern/.test(n)) return "pattern";
-  return null;
-}
 
 export async function GET(_: Request, { params }: { params: Promise<{ boutique: string }> }) {
   const { boutique } = await params;
@@ -42,7 +34,8 @@ export async function GET(_: Request, { params }: { params: Promise<{ boutique: 
   const produits = await fluxProduits(cadre.boutique.id);
   const lignes: string[] = [];
   for (const p of produits) {
-    const lien = `${racine}/produit/${p.slug}`;
+    const fiche = `${racine}/produit/${p.slug}`;
+    const groupe = p.variantes.length > 1;
     const description = texteBrut(p.description) || p.nom;
     const marque = marqueDe(cadre, p.marque);
     for (const v of p.variantes) {
@@ -68,10 +61,12 @@ export async function GET(_: Request, { params }: { params: Promise<{ boutique: 
       lignes.push(
         "<item>" +
         balise("id", (v.sku || v.id).slice(0, 50)) +
-        (p.variantes.length > 1 ? balise("item_group_id", p.slug.slice(0, 50)) : "") +
+        (groupe ? balise("item_group_id", idDeGroupe(p.slug)) : "") +
         `<title>${echappeXml(titre)}</title>` +
         `<description>${echappeXml(description)}</description>` +
-        `<link>${echappeXml(lien)}</link>` +
+        `<link>${echappeXml(groupe ? `${racine}${cheminDeclinaison(p.slug, v.id)}` : fiche)}</link>` +
+        // L'adresse que Google indexe : la fiche, sans déclinaison choisie (toutes les lignes).
+        balise("canonical_link", fiche) +
         balise("image_link", urlFichier(photo)) +
         autres.map((i) => balise("additional_image_link", urlFichier(i))).join("") +
         balise("availability", v.en_stock ? "in_stock" : "out_of_stock") +

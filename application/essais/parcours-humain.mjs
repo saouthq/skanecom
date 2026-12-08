@@ -286,10 +286,12 @@ if (section("1")) {
     verifie((await section.locator(".avis-filtres, .avis-repartition-bouton, .avis-suite").count()) === 0,
       "trois avis se lisent d'un coup d'œil : ni filtre, ni note à toucher, ni suite");
     // Plusieurs blocs de données structurées sur la fiche (le fil d'Ariane, le produit) : on lit celui du produit.
+    // La robe se décline en tailles : un groupe de produits (ProductGroup), chaque taille avec son offre (lib/seo.ts).
     const lds = await page.evaluate(() => [...document.querySelectorAll('script[type="application/ld+json"]')].map((x) => JSON.parse(x.textContent)));
-    const ld = lds.find((x) => x["@type"] === "Product") ?? {};
+    const ld = lds.find((x) => x["@type"] === "Product" || x["@type"] === "ProductGroup") ?? {};
+    const offre = ld.hasVariant?.[0]?.offers ?? ld.offers?.[0];
     verifie(ld.aggregateRating?.ratingValue === 4.7 && ld.aggregateRating?.reviewCount === 3, "la note est dans les données structurées (résultats Google)");
-    verifie(lds.some((x) => x["@type"] === "BreadcrumbList") && ld.offers?.[0]?.priceCurrency === "TND" && Boolean(ld.offers?.[0]?.url),
+    verifie(lds.some((x) => x["@type"] === "BreadcrumbList") && offre?.priceCurrency === "TND" && Boolean(offre?.url),
       "le fil d'Ariane et l'offre (prix en TND, adresse) y sont aussi");
     await capture(page, "selma-fiche-avis");
     // Sur les cartes du rayon aussi, dans la page servie (public.vitrine_produits).

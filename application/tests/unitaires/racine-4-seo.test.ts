@@ -5,11 +5,12 @@ import type { Liste, Produit, Variante } from "@/lib/catalogue";
 import { FILTRES_VIDES, type Filtres } from "@/lib/filtres";
 import { urlFichier } from "@/lib/photos";
 import {
-  assistantsAutorises, boutiqueLd, codeDeValidation, critereSeul, descriptionBoutique, echappeXml, filLd, fluxOuvert, fraisPour,
-  gtinDe, indexable, marqueDe, offreLd, pageFiltree, produitLd, racineDe, ROBOTS_IA, scriptLd, SEUIL_PAGE_FILTREE, texteBrut,
-  titreBoutique, validations,
+  assistantsAutorises, attributDe, boutiqueLd, cheminDeclinaison, codeDeValidation, critereSeul, descriptionBoutique, echappeXml, filLd,
+  fluxOuvert, fraisPour, gtinDe, idDeGroupe, indexable, type Ld, marqueDe, offreLd, pageFiltree, paginee, partageFiche, produitLd, racineDe,
+  ROBOTS_IA, scriptLd, seReference, SEUIL_PAGE_FILTREE, texteBrut, titreBoutique, validations,
 } from "@/lib/seo";
 import { themeDeLaBoutique } from "@/lib/theme";
+import { mergeMetadata, renderMetadataToHtml } from "vinext/shims/metadata";
 
 /* Le référencement : ce que la vitrine dit d'elle aux moteurs et aux
    assistants. Règle du module : rien d'inventé — une information que la
@@ -114,6 +115,19 @@ describe("indexable : la boutique se référence-t-elle ?", () => {
     expect(indexable(cadre())).toBe(false);
     process.env.NEXT_PUBLIC_SANS_INDEX = "0";
     expect(indexable(cadre())).toBe(true);
+  });
+});
+
+describe("seReference : la même règle hors de toute page (la tâche IndexNow)", () => {
+  test("une vraie boutique sur son domaine : oui", () => {
+    expect(seReference({ hote: "maymar.tn", demonstration: false })).toBe(true);
+  });
+
+  test("jamais une démonstration, jamais workers.dev, jamais un environnement d'essai", () => {
+    expect(seReference({ hote: "maymar.tn", demonstration: true })).toBe(false);
+    expect(seReference({ hote: "dar-alia.exemple.workers.dev", demonstration: false })).toBe(false);
+    process.env.NEXT_PUBLIC_SANS_INDEX = "1";
+    expect(seReference({ hote: "maymar.tn", demonstration: false })).toBe(false);
   });
 });
 
@@ -243,6 +257,34 @@ describe("pageFiltree : la page d'une liste filtrée", () => {
   });
 });
 
+describe("paginee : les pages 2 et suivantes d'une liste", () => {
+  const premiere = { titre: "Valises", description: "Valises chez Maymar. Prix en dinars, paiement à la livraison partout en Tunisie." };
+
+  test("la première page ne change pas", () => {
+    expect(paginee(premiere, 1)).toBe(premiere);
+  });
+
+  test("page 2 : « — page 2 » au titre et à la description (le point final cède la place)", () => {
+    expect(paginee(premiere, 2)).toEqual({
+      titre: "Valises — page 2",
+      description: "Valises chez Maymar. Prix en dinars, paiement à la livraison partout en Tunisie — page 2",
+    });
+  });
+
+  test("chaque page de la liste a son titre et sa description à elle", () => {
+    const pages = [1, 2, 3, 12].map((n) => paginee(premiere, n));
+    expect(new Set(pages.map((p) => p.titre)).size).toBe(4);
+    expect(new Set(pages.map((p) => p.description)).size).toBe(4);
+    expect(pages[3].titre).toBe("Valises — page 12");
+  });
+
+  test("une page de marque garde son titre (« Perceuses STANLEY — page 2 »)", () => {
+    const page = pageFiltree(cadre({ boutique: { nom: "Comptoir" } }), filtres({ options: { marque: ["STANLEY"] } }), liste(30), "Perceuses", 60)!;
+    expect(paginee(page, 2).titre).toBe("Perceuses STANLEY — page 2");
+    expect(paginee(page, 2).description).toBe("Perceuses STANLEY chez Comptoir : 30 produits, stock réel. Prix en dinars, paiement à la livraison partout en Tunisie — page 2");
+  });
+});
+
 /* ---- Validation de propriété, marque, flux, robots -------------------------- */
 
 describe("codeDeValidation : le code collé depuis Google ou Bing", () => {
@@ -286,6 +328,36 @@ describe("marqueDe : la marque d'un produit", () => {
   test("aucune dite : null (rien d'inventé)", () => {
     expect(marqueDe(cadre(), null)).toBeNull();
     expect(marqueDe(cadre(), "")).toBeNull();
+  });
+});
+
+describe("attributDe : la propriété Google d'un axe de déclinaison ou d'une ligne de fiche technique", () => {
+  test("couleur, coloris, teinte → color ; taille, pointure → size ; matière, composition → material ; motif, imprimé → pattern", () => {
+    expect(["couleur", "coloris", "teinte"].map((c) => attributDe(c, ""))).toEqual(["color", "color", "color"]);
+    expect(["taille", "pointure"].map((c) => attributDe(c, ""))).toEqual(["size", "size"]);
+    expect([attributDe("", "Matière"), attributDe("", "Matériau"), attributDe("", "Composition")]).toEqual(["material", "material", "material"]);
+    expect([attributDe("motif", ""), attributDe("", "Imprimé")]).toEqual(["pattern", "pattern"]);
+  });
+
+  test("par la clé ou par le libellé, accents et majuscules ôtés", () => {
+    expect(attributDe("teinte_principale", "Teinte")).toBe("color");
+    expect(attributDe("x", "Pointure EU")).toBe("size");
+  });
+
+  test("les autres axes (stockage, contenance, version, puissance) n'ont pas de propriété : null", () => {
+    expect(["stockage", "contenance", "version", "puissance"].map((c) => attributDe(c, c))).toEqual([null, null, null, null]);
+  });
+});
+
+describe("idDeGroupe et cheminDeclinaison : le groupe et ses déclinaisons", () => {
+  test("l'identifiant du groupe : l'adresse de la fiche, 50 caractères au plus (le même dans le flux)", () => {
+    expect(idDeGroupe("valise-cabine-55")).toBe("valise-cabine-55");
+    expect(idDeGroupe("x".repeat(80))).toHaveLength(50);
+  });
+
+  test("l'adresse qui ouvre une déclinaison : ?declinaison=<id>, encodée", () => {
+    expect(cheminDeclinaison("valise-cabine-55", "0b5e-v1")).toBe("/produit/valise-cabine-55?declinaison=0b5e-v1");
+    expect(cheminDeclinaison("x", "a b&c")).toBe("/produit/x?declinaison=a%20b%26c");
   });
 });
 
@@ -502,11 +574,12 @@ describe("produitLd : le produit pour les moteurs", () => {
     });
   });
 
-  test("une offre par déclinaison à prix, chacune à l'adresse de la fiche", () => {
-    const ld = produitLd(cadre(), produit({ variantes: [variante(), variante({ id: "v2", sku: "VAL-55-ROUGE", prix_millimes: 0 }), variante({ id: "v3", sku: "VAL-55-BLEU", prix_millimes: 199000 })] }));
+  test("une seule déclinaison à prix (les autres à 0) : un Product, son offre à l'adresse de la fiche", () => {
+    const ld = produitLd(cadre(), produit({ variantes: [variante(), variante({ id: "v2", sku: "VAL-55-ROUGE", prix_millimes: 0 })] }));
+    expect(ld["@type"]).toBe("Product");
     const offres = ld.offers as { sku: string; url: string; price: string }[];
-    expect(offres.map((o) => o.sku)).toEqual(["VAL-55-NOIR", "VAL-55-BLEU"]);
-    expect(offres[1]).toMatchObject({ url: "https://maymar.tn/produit/valise-cabine-55", price: "199.000" });
+    expect(offres.map((o) => o.sku)).toEqual(["VAL-55-NOIR"]);
+    expect(offres[0]).toMatchObject({ url: "https://maymar.tn/produit/valise-cabine-55", price: "189.000" });
   });
 
   test("prix masqués (site vitrine « sur demande ») : aucune offre écrite", () => {
@@ -514,7 +587,8 @@ describe("produitLd : le produit pour les moteurs", () => {
   });
 
   test("le premier vrai GTIN des déclinaisons ; aucun si les codes sont faux", () => {
-    const p = produit({ variantes: [variante({ code_barres: "123" }), variante({ id: "v2", code_barres: "4006381333931" })] });
+    // Une seule déclinaison en vente : la fiche reste un Product (plusieurs : chacune porte le sien, plus bas).
+    const p = produit({ variantes: [variante({ code_barres: "123" }), variante({ id: "v2", code_barres: "4006381333931", prix_millimes: 0 })] });
     expect(produitLd(cadre(), p).gtin).toBe("4006381333931");
     expect(produitLd(cadre(), produit({ variantes: [variante({ code_barres: "4006381333932" })] })).gtin).toBeUndefined();
   });
@@ -556,6 +630,165 @@ describe("produitLd : le produit pour les moteurs", () => {
       reviewRating: { "@type": "Rating", ratingValue: 5, bestRating: 5, worstRating: 1 }, reviewBody: "Très bonne valise",
     });
     expect(review[1]).not.toHaveProperty("reviewBody");
+  });
+});
+
+describe("produitLd : une fiche à plusieurs déclinaisons devient un ProductGroup (variantes de produits, Google)", () => {
+  const options = [{ cle: "taille", label_fr: "Taille", label_ar: null }, { cle: "couleur", label_fr: "Couleur", label_ar: null }];
+  const decline = (p: Partial<Produit> = {}) => produit({
+    options,
+    variantes: [
+      variante({ id: "v-noir", sku: "VAL-55-NOIR", options: { taille: "Cabine 55 cm", couleur: "Noir" }, code_barres: "4006381333931" }),
+      variante({ id: "v-bleu", sku: "VAL-55-BLEU", options: { taille: "Cabine 55 cm", couleur: "Bleu" }, prix_millimes: 199000, stock: 0, image_chemin: "maymar/valise-bleue.jpg" }),
+    ],
+    ...p,
+  });
+  const declinaisons = (ld: Ld) => ld.hasVariant as Ld[];
+
+  test("le groupe : ce qui est commun, l'adresse de la fiche, son identifiant (celui du flux), ce qui varie", () => {
+    const ld = produitLd(cadre(), decline());
+    expect(ld).toMatchObject({
+      "@context": "https://schema.org", "@type": "ProductGroup", name: "Valise cabine 55 cm",
+      description: "Points forts\nLégère : 2,1 kg\nRoues 360°", url: "https://maymar.tn/produit/valise-cabine-55",
+      image: [urlFichier("maymar/valise-noire.jpg"), urlFichier("maymar/valise-dos.jpg")],
+      brand: { "@type": "Brand", name: "Delsey" }, category: "Valises", productGroupID: "valise-cabine-55",
+      variesBy: ["https://schema.org/size", "https://schema.org/color"],
+    });
+    // Les offres, la référence et le code-barres sont ceux des déclinaisons, pas du groupe.
+    for (const cle of ["offers", "sku", "gtin"]) expect(ld).not.toHaveProperty(cle);
+  });
+
+  test("chaque déclinaison : un Product au nom plus précis, sa référence, son GTIN, sa photo, sa taille, sa couleur", () => {
+    const [noir, bleu] = declinaisons(produitLd(cadre(), decline()));
+    expect(noir).toMatchObject({
+      "@type": "Product", name: "Valise cabine 55 cm — Cabine 55 cm, Noir", sku: "VAL-55-NOIR", gtin: "4006381333931",
+      image: urlFichier("maymar/valise-noire.jpg"), size: "Cabine 55 cm", color: "Noir",
+    });
+    expect(bleu).toMatchObject({ name: "Valise cabine 55 cm — Cabine 55 cm, Bleu", sku: "VAL-55-BLEU", color: "Bleu", image: urlFichier("maymar/valise-bleue.jpg") });
+    expect(bleu).not.toHaveProperty("gtin");
+    expect(noir).not.toHaveProperty("additionalProperty");
+  });
+
+  test("l'offre de chaque déclinaison ouvre cette déclinaison (?declinaison=<id>), avec son prix et sa disponibilité", () => {
+    const [noir, bleu] = declinaisons(produitLd(cadre(), decline()));
+    expect(noir.offers).toMatchObject({
+      "@type": "Offer", sku: "VAL-55-NOIR", url: "https://maymar.tn/produit/valise-cabine-55?declinaison=v-noir",
+      price: "189.000", priceCurrency: "TND", availability: "https://schema.org/InStock",
+    });
+    expect(bleu.offers).toMatchObject({ url: "https://maymar.tn/produit/valise-cabine-55?declinaison=v-bleu", price: "199.000", availability: "https://schema.org/OutOfStock" });
+  });
+
+  test("la livraison et le retour réglés suivent chaque offre", () => {
+    const c = cadre({ fraisMillimes: 7000, reglages: { "legal.retractation_jours": 7 } });
+    for (const v of declinaisons(produitLd(c, decline()))) {
+      expect(v.offers).toHaveProperty("shippingDetails");
+      expect(v.offers).toHaveProperty("hasMerchantReturnPolicy");
+    }
+  });
+
+  test("seules les déclinaisons à prix sont des variantes ; une seule à prix : la fiche reste un Product", () => {
+    const trois = decline({ variantes: [...decline().variantes, variante({ id: "v-or", sku: "VAL-55-OR", options: { taille: "Cabine 55 cm", couleur: "Or" }, prix_millimes: 0 })] });
+    expect(declinaisons(produitLd(cadre(), trois)).map((v) => v.sku)).toEqual(["VAL-55-NOIR", "VAL-55-BLEU"]);
+    const une = decline({ variantes: [decline().variantes[0], variante({ id: "v-or", sku: "VAL-55-OR", options: { couleur: "Or" }, prix_millimes: 0 })] });
+    expect(produitLd(cadre(), une)["@type"]).toBe("Product");
+  });
+
+  test("un axe sans propriété schema.org (stockage) : dit en caractéristique, hors de variesBy", () => {
+    const telephone = produit({
+      nom_fr: "Galaxy S25", options: [{ cle: "stockage", label_fr: "Stockage", label_ar: null }, { cle: "couleur", label_fr: "Couleur", label_ar: null }],
+      variantes: [variante({ id: "a", sku: "S25-256-N", options: { stockage: "256 Go", couleur: "Noir" } }), variante({ id: "b", sku: "S25-512-N", options: { stockage: "512 Go", couleur: "Noir" } })],
+    });
+    const ld = produitLd(cadre(), telephone);
+    expect(ld.variesBy).toEqual(["https://schema.org/color"]);
+    expect(declinaisons(ld)[0]).toMatchObject({
+      name: "Galaxy S25 — 256 Go, Noir", color: "Noir",
+      additionalProperty: [{ "@type": "PropertyValue", name: "Stockage", value: "256 Go" }],
+    });
+  });
+
+  test("aucun axe à propriété : pas de variesBy ; une déclinaison qui ne dit aucun axe se distingue par sa référence", () => {
+    const p = produit({
+      options: [{ cle: "version", label_fr: "Version", label_ar: null }],
+      variantes: [variante({ id: "a", sku: "PRO", options: { version: "Pro" } }), variante({ id: "b", sku: "STD", options: {} })],
+    });
+    const ld = produitLd(cadre(), p);
+    expect(ld).not.toHaveProperty("variesBy");
+    expect(declinaisons(ld).map((v) => v.name)).toEqual(["Valise cabine 55 cm — Pro", "Valise cabine 55 cm — STD"]);
+    expect(declinaisons(ld)[1]).not.toHaveProperty("additionalProperty");
+  });
+
+  test("deux axes de même propriété : le premier la prend, le second est une caractéristique", () => {
+    const p = produit({
+      options: [{ cle: "couleur", label_fr: "Couleur", label_ar: null }, { cle: "coloris_poignee", label_fr: "Coloris de la poignée", label_ar: null }],
+      variantes: [variante({ id: "a", sku: "A", options: { couleur: "Noir", coloris_poignee: "Or" } }), variante({ id: "b", sku: "B", options: { couleur: "Noir", coloris_poignee: "Argent" } })],
+    });
+    const ld = produitLd(cadre(), p);
+    expect(ld.variesBy).toEqual(["https://schema.org/color"]);
+    expect(declinaisons(ld)[1]).toMatchObject({ color: "Noir", additionalProperty: [{ "@type": "PropertyValue", name: "Coloris de la poignée", value: "Argent" }] });
+  });
+
+  test("les avis réels restent sur le groupe, pas sur les déclinaisons", () => {
+    const ld = produitLd(cadre(), decline(), avisDe(2, 4.5));
+    expect(ld.aggregateRating).toEqual({ "@type": "AggregateRating", ratingValue: 4.5, reviewCount: 2, bestRating: 5, worstRating: 1 });
+    expect(ld.review).toHaveLength(2);
+    for (const v of declinaisons(ld)) expect(v).not.toHaveProperty("aggregateRating");
+  });
+
+  test("sans domaine : ni adresse du groupe, ni adresse des offres", () => {
+    const ld = produitLd(cadre({ boutique: { hote_principal: null } }), decline());
+    expect(ld).not.toHaveProperty("url");
+    expect(declinaisons(ld)[0].offers).not.toHaveProperty("url");
+  });
+
+  test("sans aucune photo, la déclinaison n'en invente pas", () => {
+    expect(declinaisons(produitLd(cadre(), decline({ images: [], variantes: decline().variantes.map((v) => ({ ...v, image_chemin: null })) })))[0]).not.toHaveProperty("image");
+  });
+
+  test("prix masqués : un Product sans offre, comme avant", () => {
+    const ld = produitLd(cadre({ prixMasques: true }), decline());
+    expect(ld["@type"]).toBe("Product");
+    expect(ld.offers).toBeUndefined();
+  });
+});
+
+describe("partageFiche : la fiche partagée se présente comme un produit (Open Graph)", () => {
+  const og = { url: "/produit/valise-cabine-55", title: "Valise cabine 55 cm", description: "Valise cabine 55 cm — 189,000 TND." };
+  const studio = () => cadre({ theme: themeDeLaBoutique({ code: "studio", textes: {} }) });
+
+  test("og:type « product », au prix le plus bas des déclinaisons en vente, en TND ; l'openGraph, lui, sans type", () => {
+    const p = partageFiche(cadre(), produit({ variantes: [variante({ prix_millimes: 199000 }), variante({ id: "v2", prix_millimes: 0 }), variante({ id: "v3", prix_millimes: 189500 })] }), og);
+    expect(p.other).toEqual({ "og:type": "product", "product:price:amount": "189.500", "product:price:currency": "TND" });
+    expect(p.openGraph).toEqual({ siteName: "Maymar", locale: "fr_TN", ...og });
+  });
+
+  test("prix masqués, ou aucune déclinaison à prix : un produit, sans prix", () => {
+    expect(partageFiche(cadre({ prixMasques: true }), produit(), og).other).toEqual({ "og:type": "product" });
+    expect(partageFiche(cadre(), produit({ variantes: [variante({ prix_millimes: 0 })] }), og).other).toEqual({ "og:type": "product" });
+  });
+
+  test("une réalisation du Studio reste une page (« website »), sans balise de produit", () => {
+    const p = partageFiche(studio(), produit(), og);
+    expect(p.openGraph).toMatchObject({ type: "website", siteName: "Maymar", ...og });
+    expect(p).not.toHaveProperty("other");
+  });
+
+  /* Le HTML que la vitrine écrit (vinext) : l'openGraph de la boutique (layout, « website ») puis celui
+     de la fiche ; la fiche le remplace en entier, son og:type vient de `other`. */
+  const boutique = { title: { default: "Maymar", template: "%s | Maymar" }, openGraph: { type: "website", siteName: "Maymar", locale: "fr_TN", title: "Maymar", description: "Valises." } };
+  const ogTypes = (html: string) => [...html.matchAll(/<meta (?:name|property)="og:type" content="([^"]*)"/g)].map((m) => m[1]);
+
+  test("le HTML d'une fiche : un seul og:type, « product », et son prix", () => {
+    const html = renderMetadataToHtml(mergeMetadata([boutique, { title: "Valise cabine 55 cm", ...partageFiche(cadre(), produit(), og) }]), og.url);
+    expect(ogTypes(html)).toEqual(["product"]);
+    expect(html).toContain('<meta name="product:price:amount" content="189.000">');
+    expect(html).toContain('<meta name="product:price:currency" content="TND">');
+    expect(html).toContain('<meta property="og:title" content="Valise cabine 55 cm">');
+  });
+
+  test("le HTML d'une réalisation du Studio : un seul og:type, « website »", () => {
+    const html = renderMetadataToHtml(mergeMetadata([boutique, { title: "Atelier", ...partageFiche(studio(), produit(), og) }]), og.url);
+    expect(ogTypes(html)).toEqual(["website"]);
+    expect(html).not.toContain("product:price");
   });
 });
 

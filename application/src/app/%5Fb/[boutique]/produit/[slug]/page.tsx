@@ -20,13 +20,13 @@ import { cadre as chargeCadre, marqueAffichee, paiementsDe, type Cadre } from "@
 import { achetesEnsemble, chargeProduit, listeProduits, lotsDesProduits, prixDepuis, produitRetire, varianteParDefaut, type Produit } from "@/lib/catalogue";
 import type { Lot } from "@/lib/lots";
 import { photosDeLaFiche, photosProduit } from "@/lib/photos";
-import { filLd, produitLd, scriptLd } from "@/lib/seo";
+import { filLd, partageFiche, produitLd, scriptLd } from "@/lib/seo";
 import { chargeAvis, type AvisProduit as Avis } from "@/lib/avis";
 import { formatePrix } from "@/lib/prix";
 import { lienConseil } from "@/lib/faits";
 import { cheminDePartage, texte } from "@/lib/theme";
 import { imageDePartage } from "@/lib/partage";
-import { champ, localeOgDe, t } from "@/lib/i18n";
+import { champ, t } from "@/lib/i18n";
 import { TexteDescription } from "@/components/TexteDescription";
 
 /* ============================================================================
@@ -85,11 +85,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     title: produit.meta_titre_fr ? { absolute: produit.meta_titre_fr } : nom,
     description: resume,
     alternates: { canonical: `/produit/${slug}` },
-    // Next remplace l'openGraph du layout en entier : le nom de la boutique et la langue sont redits ici.
-    openGraph: {
-      type: "website", siteName: cadre.boutique.nom, locale: localeOgDe(cadre.boutique.langue_defaut), url: `/produit/${slug}`,
-      title: nom, description: resume, ...(partage ? { images: [partage] } : {}),
-    },
+    // Partagée, la fiche se présente comme un produit, avec son prix : og:type « product » (lib/seo.ts).
+    ...partageFiche(cadre, produit, { url: `/produit/${slug}`, title: nom, description: resume, ...(partage ? { images: [partage] } : {}) }),
   };
 }
 

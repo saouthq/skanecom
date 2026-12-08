@@ -13,8 +13,15 @@ import { creeTesteur } from "./testeur.mjs";
        de démonstration (un catalogue montré à un prospect ne se référence pas) ;
      · les données structurées : lisibles, le fil d'Ariane, l'offre d'une fiche
        (prix en TND, disponibilité, adresse) — jamais de prix aux prix masqués ;
+       une fiche à plusieurs déclinaisons en ProductGroup (chaque déclinaison
+       un Product, son offre à son adresse ?declinaison=, qui répond) ;
+     · la fiche partagée : un seul og:type, « product », avec son prix ;
+     · les pages 2 d'une liste : leur titre et leur description (« — page 2 ») ;
      · les photos décrites (alt) ;
-     · un produit retiré mène à son rayon ; llms.txt ; le flux selon son réglage.
+     · la clé IndexNow (/indexnow.txt) : servie par la vraie boutique, pas par
+       une démonstration ;
+     · un produit retiré mène à son rayon ; llms.txt ; le flux selon son réglage,
+       et allumé : chaque déclinaison son lien, la fiche son canonical_link.
 
      cd application && bun run parcours:seo        # vitrine sur 127.0.0.1:4200
 
@@ -38,6 +45,10 @@ const BOUTIQUES = [
   { nom: "Escale Bagages (démonstration, valises)", hote: "valises.localhost", indexable: false, vend: true },
 ];
 const PAR_GENRE = Number(process.env.SEO_PAR_GENRE ?? 6);
+// Les propriétés qu'une déclinaison peut faire varier, selon Google (ProductGroup.variesBy).
+const VARIES_BY = new Set(["color", "size", "suggestedAge", "suggestedGender", "material", "pattern"].map((p) => `https://schema.org/${p}`));
+// Ce que les boutiques ont montré, toutes ensemble : au moins une fiche déclinée, au moins une liste en plusieurs pages.
+const vus = { groupes: 0, pages2: 0 };
 
 /* Sans navigateur : la vitrine est jointe sur 127.0.0.1, le domaine de la boutique dans l'en-tête
    Host (*.localhost ne se résout pas partout). Les redirections ne sont pas suivies : on les lit. */
@@ -68,10 +79,49 @@ function lecture(html) {
     langue: balise(html, /<html[^>]*\slang="([^"]*)"/),
     h1: (html.match(/<h1[\s>]/g) ?? []).length,
     sansAlt: (html.match(/<img\b(?![^>]*\balt=)[^>]*>/g) ?? []).length,
+    // Open Graph : og:type (« product » passe par metadata.other, écrit en name=), le prix de la fiche partagée.
+    ogTypes: [...html.matchAll(/<meta (?:name|property)="og:type" content="([^"]*)"/g)].map((m) => decode(m[1])),
+    prixOg: balise(html, /<meta (?:name|property)="product:price:amount" content="([^"]*)"/),
+    deviseOg: balise(html, /<meta (?:name|property)="product:price:currency" content="([^"]*)"/),
+    // La page suivante d'une liste (le lien « Suivante » de components/Listing.tsx).
+    suivante: balise(html, /<a\b[^>]*\brel="next"[^>]*\bhref="([^"]+)"/) ?? balise(html, /<a\b[^>]*\bhref="([^"]+)"[^>]*\brel="next"/),
     ld,
     blocs: ld.flatMap((x) => (Array.isArray(x) ? x : [x])),
   };
 }
+
+/* La base locale, pour mettre la vitrine dans les situations que le backoffice crée (le flux
+   allumé, un second domaine, un produit retiré) sans rejouer tout le backoffice ici. */
+const sql = (requete) => execFileSync("psql", ["-X", "-q", "-At", "-h", "127.0.0.1", "-p", process.env.BASE_LOCALE_PORT ?? "54322",
+  "-U", "postgres", "-d", process.env.BASE_LOCALE_NOM ?? "skanecom", "-v", "ON_ERROR_STOP=1", "-c", requete], { encoding: "utf8" }).trim();
+
+/* Le flux Google Merchant, allumé (réglage seo.flux_google, coupé dans le jeu de démo) chez Dar Alia :
+   des fiches à plusieurs déclinaisons et d'autres à une seule, toutes avec leurs photos (une ligne sans
+   photo n'est pas écrite). Avant le tour des boutiques, qui le lit fermé : une vitrine fraîche n'en
+   garde encore aucune réponse. */
+await etape("Le flux Google Merchant : chaque déclinaison a son lien, chaque ligne l'adresse de sa fiche", async () => {
+  const local = t.adresse("maison.localhost");
+  try {
+    sql(`insert into public.reglages (boutique_id, cle, valeur)
+           select b.id, 'seo.flux_google', 'true' from plateforme.boutiques b where b.slug = 'dar-alia'
+         on conflict (boutique_id, cle) do update set valeur = 'true'`);
+    const flux = await lis(`${local}/flux/google.xml`);
+    const lignes = [...flux.corps.matchAll(/<item>([\s\S]*?)<\/item>/g)].map((m) => m[1]);
+    const champ = (ligne, nom) => balise(ligne, new RegExp(`<${nom}>([^<]*)</${nom}>`));
+    verifie(flux.statut === 200 && lignes.length > 0,
+      `allumé, le flux répond (HTTP ${flux.statut}, ${lignes.length} lignes ; un 404 ici : une réponse gardée d'un passage précédent, relancer la vitrine)`);
+    verifie(lignes.every((l) => /^https:\/\/maison\.localhost\/produit\/[^?#]+$/.test(champ(l, "g:canonical_link") ?? "")),
+      "chaque ligne porte canonical_link : l'adresse de sa fiche, sans déclinaison choisie");
+    const groupees = lignes.filter((l) => champ(l, "g:item_group_id"));
+    verifie(groupees.length > 0 && groupees.every((l) => (champ(l, "link") ?? "").startsWith(`${champ(l, "g:canonical_link")}?declinaison=`))
+      && new Set(groupees.map((l) => champ(l, "link"))).size === groupees.length,
+      `${groupees.length} lignes de fiches à déclinaisons : chacune ouvre SA déclinaison (?declinaison=<id>)`);
+    verifie(lignes.filter((l) => !champ(l, "g:item_group_id")).every((l) => champ(l, "link") === champ(l, "g:canonical_link")),
+      "une fiche sans déclinaison : son lien est l'adresse de la fiche");
+  } finally {
+    sql(`delete from public.reglages r using plateforme.boutiques b where b.id = r.boutique_id and b.slug = 'dar-alia' and r.cle = 'seo.flux_google'`);
+  }
+});
 
 for (const b of BOUTIQUES) await etape(b.nom, async () => {
   const local = t.adresse(b.hote);                 // http://<hote>:4200
@@ -97,6 +147,7 @@ for (const b of BOUTIQUES) await etape(b.nom, async () => {
   const echantillon = [...autres.slice(0, PAR_GENRE + 2), ...rayons.slice(0, PAR_GENRE), ...fiches.slice(0, PAR_GENRE)];
   const titres = new Map(), descriptions = new Map();
   let defauts = 0;
+  let declinaisonOuverte = false; // une adresse de déclinaison ouverte par boutique : assez pour la règle
   const dit = (ok, texte) => { if (!ok) { defauts++; note("DÉFAUT", texte); } };
   for (const u of echantillon) {
     const chemin = u.slice(public_.length) || "/";
@@ -112,6 +163,7 @@ for (const b of BOUTIQUES) await etape(b.nom, async () => {
       `${chemin} : ${b.indexable ? "fermée à l'indexation alors que la boutique est ouverte" : "ouverte à l'indexation alors que c'est une démonstration"} (« ${l.robots} »)`);
     dit(!l.ld.includes("illisible"), `${chemin} : un bloc de données structurées est illisible`);
     dit(l.sansAlt === 0, `${chemin} : ${l.sansAlt} photo(s) sans texte de remplacement`);
+    dit(l.ogTypes.length === 1, `${chemin} : ${l.ogTypes.length} og:type (un seul attendu : ${l.ogTypes.join(", ") || "aucun"})`);
     if (l.titre) titres.set(l.titre, [...(titres.get(l.titre) ?? []), chemin]);
     if (l.description && chemin.startsWith("/produit/")) descriptions.set(l.description, [...(descriptions.get(l.description) ?? []), chemin]);
 
@@ -125,15 +177,44 @@ for (const b of BOUTIQUES) await etape(b.nom, async () => {
       dit(l.blocs.some((x) => x["@type"] === "BreadcrumbList"), `${chemin} : pas de fil d'Ariane dans les données structurées`);
     }
     if (chemin.startsWith("/produit/")) {
-      const produit = l.blocs.find((x) => x["@type"] === "Product");
+      // Une seule déclinaison en vente : un Product ; plusieurs : un ProductGroup (lib/seo.ts, produitLd).
+      const produit = l.blocs.find((x) => x["@type"] === "Product" || x["@type"] === "ProductGroup");
+      const offreJuste = (o, adresse) => Boolean(o) && !Array.isArray(o) && o.priceCurrency === "TND" && /^\d+\.\d{3}$/.test(o.price ?? "")
+        && /schema\.org\/(InStock|OutOfStock)$/.test(o.availability ?? "") && adresse(o.url ?? "");
       if (b.vend) {
-        const offre = produit?.offers?.[0];
         dit(Boolean(produit?.name) && Array.isArray(produit?.image), `${chemin} : le produit n'est pas décrit (nom, photos)`);
-        dit(Boolean(offre) && offre.priceCurrency === "TND" && /^\d+\.\d{3}$/.test(offre.price ?? "") && /schema\.org\/(InStock|OutOfStock)$/.test(offre.availability ?? "") && offre.url === u,
-          `${chemin} : l'offre est incomplète (prix en TND, disponibilité, adresse)`);
+        if (produit?.["@type"] === "ProductGroup") {
+          // Les variantes, comme Google les veut (developers.google.com/search/docs/appearance/structured-data/product-variants).
+          vus.groupes++;
+          const variantes = Array.isArray(produit.hasVariant) ? produit.hasVariant : [];
+          const ids = variantes.map((v) => /[?&]declinaison=([^&#]+)$/.exec(v?.offers?.url ?? "")?.[1] ?? null);
+          dit(Boolean(produit.productGroupID) && produit.url === u && produit.offers === undefined,
+            `${chemin} : le groupe de produits est incomplet (productGroupID « ${produit.productGroupID} », adresse « ${produit.url} », aucune offre à lui)`);
+          dit((produit.variesBy ?? []).every((p) => VARIES_BY.has(p)), `${chemin} : variesBy hors des propriétés que Google lit (${produit.variesBy})`);
+          dit(variantes.length >= 2 && variantes.every((v) => v?.["@type"] === "Product" && v.name && v.name !== produit.name && v.sku),
+            `${chemin} : chaque déclinaison doit être un Product nommé plus précisément que le groupe, avec sa référence (${variantes.length} déclinaisons)`);
+          dit(new Set(variantes.map((v) => v?.name)).size === variantes.length && new Set(variantes.map((v) => v?.sku)).size === variantes.length,
+            `${chemin} : deux déclinaisons portent le même nom ou la même référence`);
+          dit(variantes.every((v) => offreJuste(v?.offers, (a) => a.startsWith(`${u}?declinaison=`))) && ids.every(Boolean) && new Set(ids).size === ids.length,
+            `${chemin} : chaque déclinaison doit avoir son offre (prix en TND, disponibilité) à son adresse à elle (?declinaison=)`);
+          // L'adresse d'une déclinaison s'ouvre, et sa page canonique reste la fiche (une seule page pour Google).
+          if (!declinaisonOuverte && ids[0]) {
+            declinaisonOuverte = true;
+            const d = await lis(`${versLocal(u)}?declinaison=${ids[0]}`);
+            const ld = lecture(d.corps);
+            dit(d.statut === 200 && ld.canonique === u, `${chemin}?declinaison=${ids[0]} : HTTP ${d.statut}, canonique « ${ld.canonique} » (attendue : la fiche)`);
+          }
+        } else {
+          dit(offreJuste(produit?.offers?.[0], (a) => a === u), `${chemin} : l'offre est incomplète (prix en TND, disponibilité, adresse)`);
+        }
         dit(l.blocs.some((x) => x["@type"] === "BreadcrumbList"), `${chemin} : pas de fil d'Ariane dans les données structurées`);
+        // Partagée (WhatsApp, Facebook), la fiche se présente comme un produit, avec son prix.
+        dit(l.ogTypes.join() === "product", `${chemin} : og:type « ${l.ogTypes.join(", ")} » (attendu : product, une fois)`);
+        dit(/^\d+\.\d{3}$/.test(l.prixOg ?? "") && l.deviseOg === "TND",
+          `${chemin} : la fiche partagée n'annonce pas son prix (product:price:amount « ${l.prixOg} », product:price:currency « ${l.deviseOg} »)`);
       } else {
-        dit(!produit?.offers, `${chemin} : un site vitrine n'annonce pas de prix dans ses données structurées`);
+        dit(!produit?.offers && !(produit?.hasVariant ?? []).some((v) => v?.offers), `${chemin} : un site vitrine n'annonce pas de prix dans ses données structurées`);
+        dit(!l.prixOg, `${chemin} : un site vitrine n'annonce pas de prix à qui partage la fiche`);
       }
     }
   }
@@ -162,6 +243,20 @@ for (const b of BOUTIQUES) await etape(b.nom, async () => {
     verifie(/noindex/.test(triee.robots), "la même, triée : hors de l'index");
   }
 
+  // Les pages 2 d'une liste (le catalogue, un rayon) : leur titre et leur description à elles
+  // (« — page 2 »), sinon Google voit le même titre sur chaque page ; leur adresse canonique.
+  for (const base of [`${public_}/catalogue`, rayons[0]].filter(Boolean)) {
+    const l1 = lecture((await lis(versLocal(base))).corps);
+    if (!l1.suivante) continue; // une liste d'une seule page
+    const chemin2 = l1.suivante.startsWith("http") ? new URL(l1.suivante).pathname : l1.suivante;
+    const p2 = await lis(`${local}${chemin2}`);
+    const l2 = lecture(p2.corps);
+    vus.pages2++;
+    verifie(p2.statut === 200 && Boolean(l2.titre?.includes("— page 2")) && Boolean(l2.description?.endsWith("— page 2"))
+      && l2.titre !== l1.titre && l2.description !== l1.description && l2.canonique === `${public_}${chemin2}`,
+      `${chemin2} : la page 2 a son titre (« ${l2.titre} ») et sa description à elle (« … — page 2 »), son adresse canonique`);
+  }
+
   // Une page filtrée ne s'indexe pas (elle répète son rayon), mais se suit.
   if (rayons[0] && b.vend) {
     const filtree = await lis(`${versLocal(rayons[0])}?tri=prix-asc`);
@@ -171,6 +266,17 @@ for (const b of BOUTIQUES) await etape(b.nom, async () => {
   const llms = await lis(`${local}/llms.txt`);
   verifie(llms.statut === 200 && llms.corps.startsWith("# ") && llms.corps.includes(`${public_}/sitemap.xml`), "llms.txt : la boutique résumée pour les assistants");
 
+  // La clé IndexNow (lib/indexnow.ts) : la boutique qui se référence la sert, à la racine de son domaine ;
+  // une démonstration n'en a pas.
+  const cle = await lis(`${local}/indexnow.txt`);
+  if (b.indexable) {
+    const encore = await lis(`${local}/indexnow.txt`);
+    verifie(cle.statut === 200 && /^[0-9a-f]{32}$/.test(cle.corps) && encore.corps === cle.corps,
+      `/indexnow.txt : la clé IndexNow de la boutique, 32 caractères hexadécimaux, la même à chaque lecture (HTTP ${cle.statut})`);
+  } else {
+    verifie(cle.statut === 404, `/indexnow.txt : une démonstration n'a pas de clé IndexNow (HTTP ${cle.statut})`);
+  }
+
   const flux = await lis(`${local}/flux/google.xml`);
   verifie(flux.statut === 404 || (flux.statut === 200 && flux.corps.includes("<g:price>") && b.vend), `flux Google : ${flux.statut === 404 ? "fermé (réglage coupé)" : "ouvert, avec ses prix"}`);
 
@@ -178,10 +284,10 @@ for (const b of BOUTIQUES) await etape(b.nom, async () => {
   verifie(inconnue.statut === 404, "une fiche qui n'a jamais existé : page introuvable (404)");
 });
 
-/* La base locale, pour mettre la vitrine dans les deux situations que le backoffice crée
-   (un second domaine, un produit retiré) sans rejouer tout le backoffice ici. */
-const sql = (requete) => execFileSync("psql", ["-X", "-q", "-At", "-h", "127.0.0.1", "-p", process.env.BASE_LOCALE_PORT ?? "54322",
-  "-U", "postgres", "-d", process.env.BASE_LOCALE_NOM ?? "skanecom", "-v", "ON_ERROR_STOP=1", "-c", requete], { encoding: "utf8" }).trim();
+await etape("Ce que les boutiques ont montré, toutes ensemble", async () => {
+  verifie(vus.groupes > 0, `${vus.groupes} fiche(s) à plusieurs déclinaisons lue(s) en ProductGroup (au moins une attendue dans le jeu de démo)`);
+  verifie(vus.pages2 > 0, `${vus.pages2} liste(s) lue(s) en page 2 (au moins une attendue dans le jeu de démo)`);
+});
 
 await etape("Ne rien perdre : un seul domaine par boutique, un produit retiré mène à son rayon", async () => {
   const local = t.adresse("maymar.localhost");

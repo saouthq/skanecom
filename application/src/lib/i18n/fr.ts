@@ -1633,6 +1633,8 @@ export const fr = {
       `${titre} chez ${boutique} : ${n} produits, stock réel. Prix en dinars, ${cod ? "paiement à la livraison" : "livraison"} partout en Tunisie.`,
     produitDescription: (nom: string, prix: string, cod: boolean | null) =>
       `${nom} — ${prix}.${cod === null ? " Pour le commander, contactez la boutique." : cod ? " Paiement à la livraison partout en Tunisie." : " Livraison partout en Tunisie."}`,
+    // Les pages 2 et suivantes d'une liste : leur rang, au titre comme à la description (le point final cède la place).
+    pageN: (texte: string, page: number) => `${texte.replace(/[\s.]+$/, "")} — page ${page}`,
     rechercheTitre: "Recherche",
     // llms.txt : la boutique résumée pour les assistants (app/_b/[boutique]/llms.txt).
     llms: {
