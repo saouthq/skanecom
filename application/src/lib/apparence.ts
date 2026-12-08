@@ -40,15 +40,16 @@ export type ContenuApparence = {
 /* ---- L'en-tête et le pied de page ------------------------------------------ */
 
 /** Les réglages de la vitrine que l'éditeur règle (private.reglages_editeur). */
-export const REGLAGES_EDITEUR = ["vitrine.annonce", "contact.instagram", "contact.facebook", "contact.tiktok", "contact.horaires", "vitrine.whatsapp_flottant", "vitrine.signature_pied"] as const;
+export const REGLAGES_EDITEUR = ["vitrine.annonce", "contact.instagram", "contact.facebook", "contact.tiktok", "contact.horaires", "vitrine.whatsapp_flottant", "vitrine.signature_pied", "vitrine.conseils_menu"] as const;
 export type CleReglageEditeur = (typeof REGLAGES_EDITEUR)[number];
 /** Ceux qui s'allument ou s'éteignent ; les autres sont des textes. */
-export const REGLAGES_BASCULES = ["vitrine.whatsapp_flottant", "vitrine.signature_pied"] as const;
+export const REGLAGES_BASCULES = ["vitrine.whatsapp_flottant", "vitrine.signature_pied", "vitrine.conseils_menu"] as const;
 export type CleBascule = (typeof REGLAGES_BASCULES)[number];
 export type ReglagesVitrine = { [K in CleReglageEditeur]: K extends CleBascule ? boolean : string };
 
 const DEFAUTS_REGLAGES: ReglagesVitrine = {
   "vitrine.annonce": "", "contact.instagram": "", "contact.facebook": "", "contact.tiktok": "", "contact.horaires": "", "vitrine.whatsapp_flottant": false, "vitrine.signature_pied": false,
+  "vitrine.conseils_menu": false,
 };
 
 /** Les réglages lus (en vigueur, ou changés dans un brouillon) : les clés de

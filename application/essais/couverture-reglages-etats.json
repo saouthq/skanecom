@@ -445,6 +445,19 @@
         ]
       }
     },
+    "vitrine.conseils_menu": {
+      "effet": "« Conseils » au menu de la vitrine (en-tête, menu du téléphone), dès qu'un conseil est en ligne (le cadre de la vitrine)",
+      "etats": {
+        "non": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » vitrine.conseils_menu éteint par défaut : « Conseils » n'est pas au menu, même avec des conseils en ligne",
+          "supabase/tests/236_conseils_menu.sql » vitrine.conseils_menu éteint : la vitrine le lit éteint"
+        ],
+        "oui": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » vitrine.conseils_menu allumé : « Conseils » au menu — s'il y a au moins un conseil en ligne",
+          "supabase/tests/236_conseils_menu.sql » vitrine.conseils_menu allumé et publié : la vitrine le lit allumé"
+        ]
+      }
+    },
     "vitrine.signature_pied": {
       "effet": "le nom de la boutique en grand au pied de page (le cadre de la vitrine)",
       "etats": {

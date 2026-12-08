@@ -14,8 +14,18 @@ const PAR_PAGE = 50;
    LES FICHES, VUES PAR GOOGLE (migration …_referencement) — ce qui manque aux
    produits publiés pour être bien lus : par le moteur, par Google Shopping
    (le flux produits), par les assistants. Trois gravités : ce que Google
-   refuse, ce qui fait mal ressortir la fiche, les conseils.
+   refuse, ce qui fait mal ressortir la fiche, les conseils. Et les rayons
+   en vitrine dont la description manque ou est trop courte (migration
+   …_referencement_rayons_pages) : c'est le texte que Google lit en tête de
+   la page d'un rayon.
    ========================================================================== */
+
+/** public.gestion_referencement_rayons : les rayons en vitrine à décrire. */
+type EtatRayons = {
+  total: number;
+  a_completer: number;
+  rayons: { id: string; slug: string; nom: string; longueur: number; meta: boolean; produits: number }[];
+};
 
 type Probleme = "photo" | "prix" | "description" | "marque" | "doublon" | "titre" | "photo_unique" | "code_barres";
 type Etat = {
@@ -58,10 +68,15 @@ export default async function PageReferencement({ params, searchParams }: {
   const sb = await clientSession();
   const filtre = ORDRE.includes(manque as Probleme) ? (manque as Probleme) : null;
   const page = Math.max(1, Number.parseInt(pageDemandee ?? "1", 10) || 1);
-  const { data, error } = await sb.rpc("gestion_referencement", {
-    p_boutique_id: boutique.boutique_id, p_manque: filtre, p_limite: PAR_PAGE, p_decalage: (page - 1) * PAR_PAGE,
-  });
+  const [{ data, error }, lusRayons] = await Promise.all([
+    sb.rpc("gestion_referencement", {
+      p_boutique_id: boutique.boutique_id, p_manque: filtre, p_limite: PAR_PAGE, p_decalage: (page - 1) * PAR_PAGE,
+    }),
+    sb.rpc("gestion_referencement_rayons", { p_boutique_id: boutique.boutique_id }),
+  ]);
   if (error) throw new Error(`État du référencement illisible : ${error.message}`);
+  if (lusRayons.error) throw new Error(`État des rayons illisible : ${lusRayons.error.message}`);
+  const rayons = lusRayons.data as EtatRayons;
   const e = data as Etat;
   const fiches = e.fiches;
   const pages = Math.max(1, Math.ceil(e.a_corriger / PAR_PAGE));
@@ -150,8 +165,45 @@ export default async function PageReferencement({ params, searchParams }: {
               <Pagination page={page} pages={pages} total={e.a_corriger} parPage={PAR_PAGE} lien={lienPage} unite={["fiche", "fiches"]} />
             </section>
           ) : null}
+          <SectionRayons rayons={rayons} slug={slug} />
         </div>
       )}
     </>
+  );
+}
+
+/** Les rayons en vitrine sans description, ou trop courte : chacun mène à sa fiche (Rayons → Modifier). */
+function SectionRayons({ rayons, slug }: { rayons: EtatRayons; slug: string }) {
+  if (rayons.total === 0) return null;
+  const base = `/gestion/${slug}/produits/rayons`;
+  return (
+    <section className="carte" aria-labelledby="seo-rayons-titre">
+      <div className="carte-tete">
+        <div>
+          <h2 id="seo-rayons-titre" className="carte-titre-icone"><Icone nom="boutique" /> Les rayons</h2>
+          <p>
+            {rayons.a_completer
+              ? `${rayons.a_completer} rayon${rayons.a_completer > 1 ? "s" : ""} sur ${rayons.total} en vitrine ${rayons.a_completer > 1 ? "n'ont" : "n'a"} pas de description, ou trop courte (moins de 80 caractères). En tête de la page du rayon, c'est ce que Google et les assistants lisent d'abord.`
+              : `Les ${rayons.total} rayons en vitrine ont leur description.`}
+          </p>
+        </div>
+      </div>
+      {rayons.rayons.length ? (
+        <ul className="seo-fiches" role="list">
+          {rayons.rayons.map((r) => (
+            <li key={r.id}>
+              <Link href={`${base}#rayon-${r.id}`} className="seo-fiche">
+                <span className="seo-fiche-nom">{r.nom}</span>
+                <span className="seo-fiche-manques">
+                  <span className="ui-etat ui-etat-ambre">{r.longueur ? `Description de ${r.longueur} caractères` : "Sans description"}</span>
+                  {r.meta ? <span className="ui-etat">Description pour Google écrite</span> : null}
+                  <span className="ui-etat">{r.produits} produit{r.produits > 1 ? "s" : ""}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
   );
 }

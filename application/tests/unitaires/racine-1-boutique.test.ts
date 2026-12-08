@@ -414,6 +414,22 @@ describe("cadreDe — l'identité, le thème, les pages, la navigation", () => {
     expect(c.categories).toBe(b.categories);
   });
 
+  test("les conseils en ligne : leur nombre, zéro sans lui (le pied de page mène à /conseils dès le premier)", () => {
+    expect(cadreDe(brut({}, { conseils: 2 })).conseils).toBe(2);
+    expect(cadreDe(brut()).conseils).toBe(0);
+    expect(cadreDe(brut({}, { conseils: "beaucoup" as never })).conseils).toBe(0);
+  });
+
+  test("vitrine.conseils_menu éteint par défaut : « Conseils » n'est pas au menu, même avec des conseils en ligne", () => {
+    expect(cadreDe(brut({}, { conseils: 3 })).conseilsMenu).toBe(false);
+    expect(cadreDe(brut({ "vitrine.conseils_menu": "true" }, { conseils: 3 })).conseilsMenu).toBe(false);
+  });
+
+  test("vitrine.conseils_menu allumé : « Conseils » au menu — s'il y a au moins un conseil en ligne", () => {
+    expect(cadreDe(brut({ "vitrine.conseils_menu": true }, { conseils: 1 })).conseilsMenu).toBe(true);
+    expect(cadreDe(brut({ "vitrine.conseils_menu": true })).conseilsMenu).toBe(false);
+  });
+
   test("sans pages ni drapeau : aucune page, pas une démonstration", () => {
     const c = cadreDe(brut());
     expect(c.pages).toEqual([]);
@@ -563,6 +579,17 @@ describe("chargeCadre — le cadre d'une boutique, lu en un appel", () => {
     expect(c!.annonce).toBe("Brouillon");
     expect(c!.horaires).toBe("9 h – 18 h");
     expect(c!.pages).toEqual(pagesBrouillon as never);
+  });
+
+  test("l'aperçu d'un brouillon compte les conseils qu'il met en ligne ; sans ce compte, ceux publiés", async () => {
+    repondRpc = (nom) => nom === "boutique_publique"
+      ? { data: brut({}, { theme: { code: "editorial" }, conseils: 0 }), error: null }
+      : { data: { code: "editorial", couleurs: {}, polices: {}, style: {}, conseils: 2 }, error: null };
+    expect((await chargeCadre(`maymar~${UUID}.3`))!.conseils).toBe(2);
+    repondRpc = (nom) => nom === "boutique_publique"
+      ? { data: brut({}, { theme: { code: "editorial" }, conseils: 4 }), error: null }
+      : { data: { code: "editorial", couleurs: {}, polices: {}, style: {} }, error: null };
+    expect((await chargeCadre(`maymar~${UUID}.4`))!.conseils).toBe(4);
   });
 
   test("un brouillon sans accueil garde l'accueil publié ; sans pages, les pages publiées", async () => {

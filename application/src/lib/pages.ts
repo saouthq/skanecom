@@ -16,6 +16,9 @@ export type Page = {
   corps_fr: string;
   corps_ar: string | null;
   modifiee_le: string;
+  /** Le titre et la description « pour Google » (migration …_referencement_rayons_pages) ; vides : composés. */
+  meta_titre_fr?: string | null;
+  meta_description_fr?: string | null;
 };
 
 /** `cache()` : les métadonnées et la page la lisent une seule fois par requête.
@@ -33,11 +36,5 @@ export const chargePage = cache(async (boutiqueId: string, slug: string, segment
   return (data as Page | null) ?? null;
 });
 
-/** Le premier paragraphe, sans ses marques : la description de la page (SEO).
- *  Comme à l'écran (texte-riche, blocs()), un paragraphe finit à une ligne
- *  vide ou à un intertitre (« ## », « ### » en début de ligne) : le texte
- *  écrit juste sous son intertitre compte. */
-export function resumePage(corps: string): string {
-  const premier = corps.replace(/\r\n?/g, "\n").split(/\n\s*\n|^[^\S\n]*#{2,3}[^\S\n]+\S.*$/m).map((b) => b.trim()).find(Boolean) ?? "";
-  return premier.replace(/\*\*?|\[([^\]]+)\]\([^)]*\)/g, (m, lien) => lien ?? "").replace(/\s+/g, " ").slice(0, 180);
-}
+/** Le premier paragraphe, sans ses marques : la description de la page (SEO) — lib/pages-forme.ts. */
+export { resumePage } from "./pages-forme";

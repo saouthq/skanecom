@@ -7,7 +7,9 @@ import { POIDS_MAX, deposerFichier, retirerFichier, sansMetadonnees, typeImage }
 
 /* ============================================================================
    LES RAYONS — créer, enregistrer la fiche (nom, adresse, description,
-   parent, visible), ranger, poser ou retirer l'image, retirer le rayon.
+   parent, visible), ce qu'il dit à Google (titre et description, migration
+   …_referencement_rayons_pages), ranger, poser ou retirer l'image, retirer
+   le rayon.
    Formulaires ordinaires (l'image en multipart), réponse par une
    redirection vers la page, à la hauteur du rayon. La base revérifie le rôle
    et chaque valeur (…_rayons.sql) ; la vitrine suit aussitôt.
@@ -71,6 +73,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       if (error) return refus(error.hint, error.message, ligne);
       rafraichirVitrine(slug);
       return retour(`« ${nom} » enregistré : la vitrine suit aussitôt.`, true, ligne);
+    }
+    case "referencement": {
+      // Le titre et la description « pour Google » ; vides : la vitrine les compose.
+      const { error } = await sb.rpc("gestion_enregistrer_referencement_rayon", {
+        p_boutique_id: b, p_rayon_id: id, p_titre: texte("meta_titre"), p_description: texte("meta_description"),
+      });
+      if (error) return refus(error.hint, error.message, ligne);
+      rafraichirVitrine(slug);
+      return retour("Enregistré : Google le lira à son prochain passage.", true, ligne);
     }
     case "deplacer": {
       const { error } = await sb.rpc("gestion_deplacer_rayon", { p_boutique_id: b, p_rayon_id: id, p_sens: texte("sens") });

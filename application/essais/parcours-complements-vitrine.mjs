@@ -40,6 +40,12 @@ import { creeTesteur } from "./testeur.mjs";
    9. Une boutique fermée puis suspendue (créée par ce parcours, base locale) :
       sa page dit comment la joindre, et le suivi d'une commande passée
       (app/_fermee) ; puis elle est retirée.
+  10. Les conseils (supabase/seed-conseils.sql, en lecture seule) : la liste
+      /conseils et un conseil, chez Escale Bagages (gabarit éditorial) et
+      DEWALT Tunisie (technique), au bureau et au téléphone — la une, la
+      signature, la couverture, le sommaire et ses ancres, les produits au
+      prix de la base, les rayons ; le pied de page y mène, pas le menu
+      (réglage éteint) ; la fiche et le rayon cités mènent au conseil.
 
      cd application && set -a; . ../.outils/api-locale.env; set +a
      node essais/parcours-complements-vitrine.mjs
@@ -1067,6 +1073,100 @@ console.log("\n== 9. Une boutique fermée, puis suspendue : la joindre, suivre s
     verifie(sql(`select count(*) from plateforme.boutiques where slug = '${SLUG}'`) === "0", "plus rien d'Atelier Nour en base");
   });
   await ctx.close();
+}
+
+/* ------------------------------------------------------------------ */
+console.log("\n== 10. Les conseils, à la vitrine : la liste et un conseil, dans les deux gabarits, au bureau et au téléphone ==");
+{
+  // Le jeu de démo (supabase/seed-conseils.sql) : un conseil par gabarit. Rien n'y est changé ici.
+  const VITRINES = [
+    { nom: "Escale Bagages", hote: "valises.localhost", gabarit: "editorial", conseil: "choisir-sa-valise-cabine", titre: "Comment choisir sa valise cabine" },
+    { nom: "DEWALT Tunisie", hote: "dewalt.localhost", gabarit: "technique", conseil: "choisir-sa-perceuse-visseuse-18-v", titre: "Perceuse-visseuse 18 V : comment la choisir" },
+  ];
+  const ECRANS = [
+    { nom: "au bureau", code: "bureau", options: { viewport: { width: 1366, height: 900 }, locale: "fr-FR" } },
+    { nom: "au téléphone", code: "telephone", options: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "fr-FR" } },
+  ];
+  const deborde = (page) => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+  const chargee = (img) => img.evaluate((i) => i.complete && i.naturalWidth > 0);
+  const aLEcran = (loc) => loc.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.top < window.innerHeight; });
+
+  for (const v of VITRINES) for (const e of ECRANS) {
+    const ctx = await navigateur.newContext(e.options);
+    const page = await ctx.newPage();
+    const suffixe = `${v.gabarit}-${e.code}`;
+    t.espion(page, `conseils-${suffixe}`);
+    const V = t.adresse(v.hote);
+    const geste = (loc) => (e.code === "telephone" ? touche(page, loc) : clic(page, loc));
+
+    await etape(`${v.nom} (${v.gabarit}), ${e.nom} : la liste des conseils`, async () => {
+      const r = await page.goto(`${V}/conseils`, { waitUntil: "networkidle" });
+      verifie(r.status() === 200 && await page.locator("html").getAttribute("data-gabarit") === v.gabarit, `/conseils : HTTP ${r.status()}, gabarit ${v.gabarit}`);
+      verifie((await page.locator("h1").innerText()).trim() === "Conseils" && await page.locator(".conseils-une .conseil-carte").count() === 1,
+        "« Conseils » : le plus récent à la une");
+      const carte = page.locator(`.conseil-carte a[href="/conseils/${v.conseil}"]`).first();
+      const texte = await carte.innerText();
+      verifie(await carte.isVisible() && texte.includes(v.titre) && /\d+ min de lecture/.test(texte), `la carte : « ${v.titre} », sa date, son temps de lecture`);
+      verifie(await chargee(page.locator(".conseils-une .conseil-carte-image img")), "sa couverture est chargée");
+      verifie(!(await deborde(page)), "rien ne déborde en largeur");
+      // Au pied de page dès qu'un conseil est en ligne ; au menu, non : « Conseils au menu » est éteint par défaut.
+      verifie(await page.locator('footer[data-zone="pied"] a[href="/conseils"]').count() === 1, "le pied de page mène aux conseils");
+      if (e.code === "bureau") verifie(await page.locator('nav[aria-label="Principale"] a[href="/conseils"]').count() === 0, "le menu, non (réglage « Conseils au menu » éteint)");
+      await capture(page, `cv-conseils-liste-${suffixe}`);
+      await geste(carte);
+      await page.waitForURL((u) => u.pathname === `/conseils/${v.conseil}`, { timeout: 10000 });
+      await page.waitForLoadState("networkidle");
+    });
+
+    let produit = null, rayon = null;
+    await etape(`${v.nom}, ${e.nom} : le conseil — titre, signature, couverture, sommaire, produits, rayons`, async () => {
+      verifie((await page.locator("h1").innerText()).trim() === v.titre && await page.locator("h1").count() === 1, `« ${v.titre} », un seul titre`);
+      const signature = (await page.locator(".conseil-signature").innerText()).replace(/\s+/g, " ").trim();
+      verifie(signature.includes(`Par ${v.nom}`) && /Publié le \d{1,2} \S+ \d{4}/.test(signature) && /\d+ min de lecture/.test(signature),
+        `signé par la boutique, daté, son temps de lecture (« ${signature} »)`);
+      const couverture = page.locator(".conseil-couverture img");
+      verifie(await chargee(couverture) && Boolean(await couverture.getAttribute("alt")), "la couverture, chargée et décrite");
+      const parties = page.locator(".conseil-sommaire li a");
+      const n = await parties.count();
+      verifie(n >= 3, `le sommaire : ${n} parties`);
+      // Une partie du sommaire : l'adresse prend son ancre, l'intertitre vient à l'écran.
+      const lien = parties.nth(1);
+      const ancre = (await lien.getAttribute("href")).slice(1);
+      await geste(lien);
+      verifie(await attend(async () => new URL(page.url()).hash === `#${ancre}` && await aLEcran(page.locator(`h2#${ancre}`)), 3000),
+        `« ${(await lien.innerText()).trim()} » : l'intertitre vient à l'écran (#${ancre})`);
+      const liens = await page.locator(".conseil-produits a[href^='/produit/']").evaluateAll((as) => [...new Set(as.map((a) => a.getAttribute("href").split("?")[0]))]);
+      const prix = await page.locator(".conseil-produits .ed-carte-prix, .conseil-produits .prix-carte").count();
+      verifie(liens.length > 0 && prix === liens.length, `les produits du conseil : ${liens.length} cartes du gabarit, chacune avec son prix`);
+      produit = liens[0];
+      rayon = await page.locator(".conseil-rayons a").first().getAttribute("href");
+      verifie(Boolean(rayon?.startsWith("/categorie/")), `ses rayons : ${rayon}`);
+      verifie(!(await deborde(page)), "rien ne déborde en largeur");
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await capture(page, `cv-conseil-${suffixe}`);
+      await page.locator(".conseil-produits").scrollIntoViewIfNeeded();
+      await capture(page, `cv-conseil-produits-${suffixe}`);
+    });
+
+    await etape(`${v.nom}, ${e.nom} : la fiche et le rayon cités mènent au conseil`, async () => {
+      if (!produit || !rayon) { verifie(false, "le conseil n'a pas donné de produit ni de rayon"); return; }
+      await page.goto(`${V}${produit}`, { waitUntil: "networkidle" });
+      const surFiche = page.locator(`.conseils-lies a[href="/conseils/${v.conseil}"]`);
+      verifie(await surFiche.count() === 1, `la fiche ${produit} : « Nos conseils » mène au conseil`);
+      await surFiche.scrollIntoViewIfNeeded();
+      verifie(!(await deborde(page)), "rien ne déborde en largeur");
+      await capture(page, `cv-conseil-sur-fiche-${suffixe}`);
+      await page.goto(`${V}${rayon}`, { waitUntil: "networkidle" });
+      const surRayon = page.locator(`.conseils-lies a[href="/conseils/${v.conseil}"]`);
+      verifie(await surRayon.count() === 1, `le rayon ${rayon} : « Nos conseils » mène au conseil`);
+      await surRayon.scrollIntoViewIfNeeded();
+      await capture(page, `cv-conseil-sur-rayon-${suffixe}`);
+      await geste(surRayon);
+      await page.waitForURL((u) => u.pathname === `/conseils/${v.conseil}`, { timeout: 10000 });
+      verifie(true, "et y mène, d'un geste");
+    });
+    await ctx.close();
+  }
 }
 
 /* ------------------------------------------------------------------ */

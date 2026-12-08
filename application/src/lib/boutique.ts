@@ -145,6 +145,12 @@ export type Cadre = {
   promotions: boolean;
   /** Les pages publiées de la boutique, dans son ordre (migration 43). */
   pages: PageDeBoutique[];
+  /** Le nombre de ses conseils en ligne (migration …_conseils) : le pied de page mène à /conseils
+   *  dès le premier. */
+  conseils: number;
+  /** Réglage `vitrine.conseils_menu` : « Conseils » au menu (en-tête, menu du téléphone) — s'il y en
+   *  a au moins un. Éteint par défaut. */
+  conseilsMenu: boolean;
   /** Ses comptes Instagram, Facebook, TikTok (réglages contact.*). */
   reseaux: Reseau[];
   /** Les horaires du service client, tels qu'écrits (page Contact). */
@@ -175,6 +181,8 @@ export type CadreBrut = {
   hors_zone?: boolean;
   tranches_poids: TranchePoids[] | null;
   pages?: PageDeBoutique[];
+  /** Ses conseils en ligne (migration …_conseils). */
+  conseils?: number;
   demonstration?: boolean;
 };
 
@@ -248,9 +256,10 @@ export const chargeCadre = cache(async (segment: string): Promise<Cadre | null> 
   // Les réglages de l'en-tête et du pied de page changés dans le brouillon.
   const changes = brouillon.reglages && typeof brouillon.reglages === "object" ? (brouillon.reglages as Record<string, unknown>) : {};
   const configuration = brut.configuration ? { ...brut.configuration, reglages: { ...brut.configuration.reglages, ...changes } } : brut.configuration;
-  // Les pages telles que le brouillon les montre (le pied de page, le menu).
+  // Les pages, et le nombre de conseils, tels que le brouillon les montre (le pied de page, le menu).
   const pages = Array.isArray(brouillon.pages) ? { pages: brouillon.pages as CadreBrut["pages"] } : {};
-  return { ...cadreDe({ ...brut, ...pages, configuration, theme: { ...brut.theme, code, couleurs, polices, style, ...accueil } }), apercu: true };
+  const conseils = typeof brouillon.conseils === "number" ? { conseils: brouillon.conseils } : {};
+  return { ...cadreDe({ ...brut, ...pages, ...conseils, configuration, theme: { ...brut.theme, code, couleurs, polices, style, ...accueil } }), apercu: true };
 });
 
 /** Le cadre, composé de ce que la base a rendu. */
@@ -356,6 +365,8 @@ export function cadreDe(brut: CadreBrut): Cadre {
     avisPhotos: modules.includes("avis") && reglage<boolean>(reglages, "avis.photos", false) === true,
     promotions: modules.includes("promotions"),
     pages: brut.pages ?? [],
+    conseils: Number(brut.conseils ?? 0) || 0,
+    conseilsMenu: reglage<boolean>(reglages, "vitrine.conseils_menu", false) === true && Number(brut.conseils ?? 0) > 0,
     demonstration: brut.demonstration === true,
     reseaux: reseauxDe(reglages),
     horaires: texteDe("contact.horaires") || null,

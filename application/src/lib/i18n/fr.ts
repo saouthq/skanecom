@@ -1577,6 +1577,28 @@ export const fr = {
     ecrireNous: "Écrivez-nous",
   },
 
+  /** Les conseils de la boutique (migration …_conseils) : la liste, un conseil, ceux qu'une fiche ou un rayon cite. */
+  conseils: {
+    titre: "Conseils",
+    surtitre: "Conseil",
+    chapo: (boutique: string) => `Choisir, utiliser, entretenir : les conseils de la boutique ${boutique}.`,
+    lire: "Lire le conseil",
+    minutes: (n: number) => `${n} min de lecture`,
+    par: (auteur: string) => `Par ${auteur}`,
+    publieLe: (date: string) => `Publié le ${date}`,
+    misAJour: (date: string) => `Mis à jour le ${date}`,
+    sommaire: "Dans ce conseil",
+    produits: "Les produits de ce conseil",
+    produitsChapo: "Leur prix et leur disponibilité, à jour.",
+    rayons: "Les rayons de ce conseil",
+    autres: "D'autres conseils",
+    tous: "Tous les conseils",
+    lies: "Nos conseils",
+    liesProduit: "Pour bien choisir",
+    liesRayon: "Pour bien choisir dans ce rayon",
+    une: "À lire d'abord",
+  },
+
   /* L'aperçu d'un brouillon d'apparence, ouvert hors du backoffice. */
   /** Le guide des pointures de la fiche d'un soulier (components/GuidePointures.tsx). */
   pointures: {
@@ -1631,6 +1653,9 @@ export const fr = {
     // Une liste filtrée devenue page (« Perceuses STANLEY ») : ce qu'elle réunit, chez qui.
     filtreDescription: (titre: string, boutique: string, n: number, cod: boolean) =>
       `${titre} chez ${boutique} : ${n} produits, stock réel. Prix en dinars, ${cod ? "paiement à la livraison" : "livraison"} partout en Tunisie.`,
+    // La liste des conseils : la boutique et les titres de ses conseils, rien d'autre.
+    conseilsDescription: (boutique: string, titres: string[]) =>
+      `${boutique} — ${titres.length > 1 ? `${titres.length} conseils` : "un conseil"} : ${titres.map((x) => `« ${x} »`).join(", ")}.`,
     produitDescription: (nom: string, prix: string, cod: boolean | null) =>
       `${nom} — ${prix}.${cod === null ? " Pour le commander, contactez la boutique." : cod ? " Paiement à la livraison partout en Tunisie." : " Livraison partout en Tunisie."}`,
     rechercheTitre: "Recherche",
@@ -1644,6 +1669,7 @@ export const fr = {
       informations: "Informations",
       contact: "Contact",
       plan: "Plan du site (toutes les pages)",
+      conseils: "Conseils",
       flux: "Liste des produits, prix et stock (flux XML)",
     },
   },

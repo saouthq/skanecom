@@ -65,8 +65,9 @@ export const MAX_POINTS = 6;
 export const MAX_SECTIONS = 12;
 
 /** Les photos que le backoffice téléverse (règles de la console : images-marque). */
-export type EmplacementAccueil = "ouverture" | "ouverture_portrait" | "recit" | "lookbook" | "banniere" | "partenaire";
-export const EMPLACEMENTS_ACCUEIL: EmplacementAccueil[] = ["ouverture", "ouverture_portrait", "recit", "lookbook", "banniere", "partenaire"];
+export type EmplacementAccueil = "ouverture" | "ouverture_portrait" | "recit" | "lookbook" | "banniere" | "partenaire" | "conseil";
+/** « conseil » : la couverture d'un conseil (migration …_conseils), déposée par la même route. */
+export const EMPLACEMENTS_ACCUEIL: EmplacementAccueil[] = ["ouverture", "ouverture_portrait", "recit", "lookbook", "banniere", "partenaire", "conseil"];
 
 /** Le chemin d'une photo déposée par le backoffice — les seules qu'il
  *  retire du dépôt quand l'accueil ne les emploie plus (jamais une photo de
@@ -74,6 +75,13 @@ export const EMPLACEMENTS_ACCUEIL: EmplacementAccueil[] = ["ouverture", "ouvertu
 export function CHEMIN_PHOTO_ACCUEIL(slug: string): RegExp {
   return new RegExp(`^${slug.replace(/[^a-z0-9-]/g, "")}/accueil/photo-[a-f0-9]{12}\\.(webp|jpg|png)$`);
 }
+
+/** Le chemin d'une couverture de conseil déposée par le backoffice (`<boutique>/conseils/…`) : les
+ *  seules qu'il retire du dépôt quand plus aucun conseil ne les emploie. */
+export function CHEMIN_PHOTO_CONSEIL(slug: string): RegExp {
+  return new RegExp(`^${slug.replace(/[^a-z0-9-]/g, "")}/conseils/photo-[a-f0-9]{12}\\.(webp|jpg|png)$`);
+}
+
 export const LONGUEUR_TEXTE = 600;
 
 export type ChampTexte = { cle: string; libelle: string; long?: boolean; aide?: string };

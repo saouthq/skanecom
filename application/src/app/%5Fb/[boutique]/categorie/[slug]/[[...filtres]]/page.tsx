@@ -4,12 +4,14 @@ import { Gabarit } from "@/components/Gabarit";
 import { Listing } from "@/components/Listing";
 import { ListeProjets } from "@/components/Projets";
 import { EnteteListe } from "@/components/EnteteListe";
+import { ConseilsLies } from "@/components/Conseils";
 import { cadre as chargeCadre, descendance } from "@/lib/boutique";
 import { listeProduits, rayonDeplace } from "@/lib/catalogue";
+import { conseilsCitant } from "@/lib/conseils";
 import { cheminFiltres, estCanonique, litSegments, nombreFiltresActifs, versCriteres } from "@/lib/filtres";
 import { champ, t } from "@/lib/i18n";
 import { texte } from "@/lib/theme";
-import { critereSeul, filLd, pageFiltree, racineDe as racineSite, scriptLd } from "@/lib/seo";
+import { critereSeul, descriptionRayon, filLd, pageFiltree, racineDe as racineSite, scriptLd, titreMeta } from "@/lib/seo";
 
 /* Un rayon, ses sous-rayons compris (rayons profonds de la quincaillerie :
    Plomberie › Raccords › Laiton). Filtres dans le chemin, comme le catalogue. */
@@ -34,11 +36,10 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     : null;
   if (page) return { title: page.titre, description: page.description, alternates: { canonical: cheminFiltres(`/categorie/${slug}`, f) } };
   return {
-    title: champ(categorie, "nom"),
-    // La description du rayon quand elle dit quelque chose ; sinon composée, propre à ce rayon et à cette boutique.
-    description: champ(categorie, "description").trim().length >= 50
-      ? champ(categorie, "description")
-      : t.seo.rayonDescription(champ(categorie, "nom"), cadre.boutique.nom, champ(categorie, "description").trim(), cadre.siteVitrine ? null : cadre.livraison.cod),
+    // Ceux écrits « pour Google » au backoffice (Rayons → Dans Google) ; sinon le nom, et la description
+    // du rayon quand elle dit quelque chose, sinon une phrase propre à ce rayon et à cette boutique.
+    title: titreMeta(categorie.meta_titre_fr, champ(categorie, "nom")),
+    description: descriptionRayon(cadre, categorie),
     alternates: { canonical: cheminFiltres(`/categorie/${slug}`, f) },
     ...(nombreFiltresActifs(f) > 0 ? { robots: { index: false, follow: true } } : {}),
   };
@@ -69,7 +70,11 @@ export default async function Rayon({ params }: Params) {
   const famille = descendance(cadre.categories, slug);
   const sousRayons = cadre.categories.filter((c) => c.parent_id === categorie.id);
   const parent = cadre.categories.find((c) => c.id === categorie.parent_id);
-  const liste = await listeProduits(cadre.boutique.id, versCriteres(f, slug), f.tri, f.page);
+  const [liste, conseils] = await Promise.all([
+    listeProduits(cadre.boutique.id, versCriteres(f, slug), f.tri, f.page),
+    // Les conseils qui citent ce rayon (migration …_conseils) : sous la liste.
+    cadre.conseils > 0 ? conseilsCitant(cadre.boutique.id, { rayon: slug }) : Promise.resolve([]),
+  ]);
   const nom = champ(categorie, "nom");
 
   // Le Studio : un domaine de réalisations (components/Projets.tsx).
@@ -134,6 +139,7 @@ export default async function Rayon({ params }: Params) {
         prixMasques={cadre.prixMasques}
         filtresRapides={cadre.filtresRapides}
       />
+      <ConseilsLies conseils={conseils} gabarit={cadre.theme.code} titre={t.conseils.liesRayon} id="rayon-conseils-titre" />
     </Gabarit>
   );
 }

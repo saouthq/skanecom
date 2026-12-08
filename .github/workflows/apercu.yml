@@ -82,6 +82,7 @@ on:
       - "supabase/seed-mehdi.sql"
       - "supabase/seed-triphase.sql"
       - "supabase/seed-demos-justes.sql"
+      - "supabase/seed-conseils.sql"
       - "supabase/apercu/**"
       - "supabase/functions/apercu-installer/**"
       - "supabase/fichiers-demo/**"
@@ -247,6 +248,8 @@ jobs:
           installe graines seed-triphase.sql supabase/seed-triphase.sql
           # Les démonstrations justes (revue de Luna, doc. 6) : SAV des garanties annoncées, prix DEWALT à 100 millimes.
           installe graines seed-demos-justes.sql supabase/seed-demos-justes.sql
+          # Les pages de conseils (chantier du référencement, 08/12) : Escale Bagages et DEWALT Tunisie, chiffres du catalogue.
+          installe graines seed-conseils.sql supabase/seed-conseils.sql
           installe script codes-demo.sql supabase/apercu/codes-demo.sql
 
       - name: Les adresses de l'aperçu

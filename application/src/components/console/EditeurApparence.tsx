@@ -8,6 +8,8 @@ import { BoutonCopier } from "./BoutonCopier";
 import { PanneauAccueil, type InfosAccueil } from "./PanneauAccueil";
 import { PanneauCadre } from "./PanneauCadre";
 import { PanneauPages, type ContenuPage, type ModelePage, type PageEditeur, type PageOffice, type Refus } from "./PanneauPages";
+import { PanneauConseils, type RefusConseil } from "./PanneauConseils";
+import { champDuRefus, conseilNeuf, type ConseilEditeur, type ConseilsGestion, type ContenuConseil } from "@/lib/gestion/conseils";
 import {
   MESSAGE_ACCUEIL, MESSAGE_APPARENCE, MESSAGE_MONTRER, MESSAGE_PRET, MESSAGE_RECHARGER, MESSAGE_SECTION, MESSAGE_TEXTE,
 } from "@/components/ApercuApparence";
@@ -110,12 +112,13 @@ function amener(el: Element | null, colonne: HTMLElement | null) {
   window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - barre - onglets - 12), behavior: doux });
 }
 
-type Panneau = "style" | "accueil" | "cadre" | "pages";
-const PANNEAUX: { id: Panneau; nom: string; icone: "marque" | "boutique" | "menu" | "note" }[] = [
+type Panneau = "style" | "accueil" | "cadre" | "pages" | "conseils";
+const PANNEAUX: { id: Panneau; nom: string; icone: "marque" | "boutique" | "menu" | "note" | "question" }[] = [
   { id: "style", nom: "Style", icone: "marque" },
   { id: "accueil", nom: "Accueil", icone: "boutique" },
   { id: "cadre", nom: "En-tête et pied", icone: "menu" },
   { id: "pages", nom: "Pages", icone: "note" },
+  { id: "conseils", nom: "Conseils", icone: "question" },
 ];
 
 /** Ce que rend un geste sur une page (route apparence/action, migration 68). */
@@ -131,7 +134,7 @@ const empreinteRendu = (b: { sections?: unknown; reglages?: unknown }) => JSON.s
 
 export function EditeurApparence({
   action, photoAction, logo, retour: lienRetour, vitrine, demandeApercu = null, apercuDemande = false, ecrit, nom, fiche, panneau: panneauInitial, infos, reglages: reglagesInitiaux, whatsapp,
-  pages: pagesInitiales, pageOuverte, modeles, office, affichee,
+  pages: pagesInitiales, pageOuverte, modeles, office, affichee, gabaritTitre, conseils: conseilsInitiaux, conseilOuvert,
   version: versionInitiale, publie: publieInitial, brouillon: brouillonInitial, message, regard,
 }: {
   /** Derrière une page d'attente (boutique ouverte pour son équipe seulement, maintenance) : le jeton de
@@ -171,6 +174,12 @@ export function EditeurApparence({
   office: PageOffice[];
   /** Le domaine de la boutique, devant l'adresse d'une page (« dar-alia.tn »). */
   affichee: string | null;
+  /** Le titre d'une page dans Google sans titre écrit pour lui (« %s | Dar Alia ») : l'aperçu du résultat. */
+  gabaritTitre: string;
+  /** Les conseils de la boutique (en ligne et leur brouillon), et ce qu'ils peuvent lier (migration …_conseils). */
+  conseils: ConseilsGestion;
+  /** Le conseil ouvert d'abord dans le panneau Conseils (son id, « nouveau »). */
+  conseilOuvert: string | null;
   version: number | null;
   publie: ContenuApparence;
   brouillon: { contenu: ContenuApparence; version: number; jeton: string; auteur: string | null; quand: string } | null;
@@ -201,9 +210,15 @@ export function EditeurApparence({
   // Les pages de la boutique : ce qui est en ligne, et leur brouillon.
   const [pagesEtat, setPagesEtat] = useState<PageEditeur[]>(pagesInitiales);
   const [pageCourante, setPageCourante] = useState<string | null>(pageOuverte);
-  const pagesEnBrouillon = pagesEtat.some((p) => p.brouillon !== null);
   const videurPages = useRef<(() => Promise<void>) | null>(null);
   const [generationPages, setGenerationPages] = useState(0);
+  // Les conseils : ce qui est en ligne, et leur brouillon (migration …_conseils).
+  const [conseilsEtat, setConseilsEtat] = useState<ConseilEditeur[]>(conseilsInitiaux.conseils);
+  const [conseilCourant, setConseilCourant] = useState<string | null>(conseilOuvert);
+  const videurConseils = useRef<(() => Promise<void>) | null>(null);
+  const [generationConseils, setGenerationConseils] = useState(0);
+  // Des pages ou des conseils écrits dans le brouillon : il se garde, « Publier » les met en ligne.
+  const pagesEnBrouillon = pagesEtat.some((p) => p.brouillon !== null) || conseilsEtat.some((x) => x.brouillon !== null);
   // Les réglages de l'en-tête et du pied : ceux en vigueur, sous ce que le brouillon change.
   const [reglagesPublies, setReglagesPublies] = useState<ReglagesVitrine>(reglagesInitiaux);
   const reglages: ReglagesVitrine = { ...reglagesPublies, ...contenu.reglages };
@@ -221,10 +236,12 @@ export function EditeurApparence({
   // Sans brouillon : la version publiée (« fin ») — ou, derrière une page d'attente, le regard de l'équipe.
   const sansBrouillon = regard ? `${regard}.0` : "fin";
   const origine = useMemo(() => (vitrine ? new URL(vitrine).origin : null), [vitrine]);
-  // Une page ouverte d'emblée (l'ancienne adresse de l'écran « Pages ») : l'aperçu y va.
+  // Une page ouverte d'emblée (l'ancienne adresse de l'écran « Pages »), un conseil : l'aperçu y va.
   const pageDepart = pagesInitiales.find((p) => p.id === pageOuverte) ?? null;
+  const conseilDepart = conseilsInitiaux.conseils.find((x) => x.id === conseilOuvert) ?? null;
+  const cheminDepart = pageDepart ? pageDepart.slug : conseilDepart ? `conseils/${conseilDepart.slug}` : "";
   const [src, setSrc] = useState<string | null>(() =>
-    vitrine ? `${vitrine}/${pageDepart?.slug ?? ""}?apercu=${brouillonInitial ? `${brouillonInitial.jeton}.${brouillonInitial.version}` : sansBrouillon}` : null);
+    vitrine ? `${vitrine}/${cheminDepart}?apercu=${brouillonInitial ? `${brouillonInitial.jeton}.${brouillonInitial.version}` : sansBrouillon}` : null);
   const [recharge, setRecharge] = useState(0);
   const [chemin, setChemin] = useState("/");
   const [gabaritCadre, setGabaritCadre] = useState<Structure | null>(null);
@@ -293,6 +310,9 @@ export function EditeurApparence({
       // pied de page cliqué) : son écriture s'ouvre.
       const p = panneau === "pages" ? pagesEtat.find((x) => `/${x.slug}` === ch.replace(/[?#].*$/, "")) : undefined;
       if (p && pageCourante !== p.id && !/^(nouvelle|modele:)/.test(pageCourante ?? "")) setPageCourante(p.id);
+      // De même, le panneau Conseils ouvert : un conseil de la vitrine du cadre (sa carte cliquée) s'ouvre.
+      const k = panneau === "conseils" ? conseilsEtat.find((x) => `/conseils/${x.slug}` === ch.replace(/[?#].*$/, "")) : undefined;
+      if (k && conseilCourant !== k.id && conseilCourant !== "nouveau") setConseilCourant(k.id);
     }
     if (m.gabarit && (STRUCTURES as string[]).includes(m.gabarit)) setGabaritCadre(m.gabarit);
     envoieAuCadre(montre);
@@ -484,6 +504,86 @@ export function EditeurApparence({
     void ouvrirBrouillon().then((b) => { if (b) recharger(`${b.jeton}.${b.version}`, `/${pageDepart.slug}`); });
   });
   useEffect(() => { ouvrirPageDepart(); }, []);
+
+  /* --- Les conseils : comme les pages, chaque écriture attend son tour. */
+  type RepConseil =
+    | { ok: true; id?: string; slug?: string; version?: number; jeton?: string | null; brouillon_version?: number | null; brouillon?: Brouillon | null; message?: string }
+    | { ok: false; message: string; indice?: string | null };
+  const posteConseil = (champs: Record<string, string>) => postePage(champs) as Promise<RepConseil>;
+
+  const ecrireConseil = (x: ConseilEditeur, c: ContenuConseil | null): Promise<RefusConseil> => tour(async () => {
+    try {
+      const rep = await posteConseil({ geste: "conseil", id: x.id, version: String(x.version), contenu: c ? JSON.stringify(c) : "" });
+      if (!rep.ok) return { champ: champDuRefus(rep.indice), texte: rep.message };
+      setConseilsEtat((v) => v.map((y) => (y.id === x.id ? { ...y, brouillon: c } : y)));
+      if (rep.jeton && rep.brouillon_version != null) {
+        noterBrouillon({ jeton: rep.jeton, version: rep.brouillon_version });
+        rafraichir(`${rep.jeton}.${rep.brouillon_version}`);
+      }
+      return null;
+    } catch {
+      return { champ: null, texte: coupure };
+    }
+  });
+
+  const creerConseil = (slug: string, c: ContenuConseil): Promise<{ id: string } | RefusConseil> => tour(async () => {
+    try {
+      const rep = await posteConseil({ geste: "conseil", slug, contenu: JSON.stringify(c) });
+      if (!rep.ok) return { champ: champDuRefus(rep.indice), texte: rep.message };
+      if (!rep.id || !rep.slug) return { champ: null, texte: "Réponse illisible : rechargez la page." };
+      const neuf: ConseilEditeur = {
+        id: rep.id, slug: rep.slug, version: rep.version ?? 1, publie_le: null, modifie_le: new Date().toISOString(),
+        en_ligne: { ...conseilNeuf(c.titre_fr), publie: false }, brouillon: c,
+      };
+      setConseilsEtat((v) => [neuf, ...v]);
+      const b = rep.jeton && rep.brouillon_version != null ? { jeton: rep.jeton, version: rep.brouillon_version } : null;
+      if (b) noterBrouillon(b);
+      // Le conseil neuf, encore hors ligne, à côté : l'aperçu du brouillon le sert.
+      recharger(b ? `${b.jeton}.${b.version}` : null, `/conseils/${rep.slug}`);
+      setAnnonce(`Conseil « ${c.titre_fr} » créé, hors ligne jusqu'à « Publier ».`);
+      return { id: rep.id };
+    } catch {
+      return { champ: null, texte: coupure };
+    }
+  });
+
+  const retirerConseil = (x: ConseilEditeur): Promise<string | null> => tour(async () => {
+    try {
+      const rep = await posteConseil({ geste: "conseil-retirer", id: x.id });
+      if (!rep.ok) return rep.message;
+      setConseilsEtat((v) => v.filter((y) => y.id !== x.id));
+      const b = rep.brouillon ?? null;
+      if (b) setBrouillon(b);
+      const j = b ? `${b.jeton}.${b.version}` : null;
+      // La vitrine du cadre était sur le conseil : elle revient à l'accueil.
+      if (chemin === `/conseils/${x.slug}`) recharger(j, "/");
+      else rafraichir(j ?? "fin");
+      return null;
+    } catch {
+      return coupure;
+    }
+  });
+
+  // Ouvrir un conseil (ou la liste, « nouveau ») : l'aperçu va sur le conseil.
+  const ouvrirConseil = async (id: string | null) => {
+    setConseilCourant(id);
+    try {
+      const u = new URL(location.href);
+      if (id) u.searchParams.set("conseil", id); else u.searchParams.delete("conseil");
+      if (u.href !== location.href) history.replaceState(history.state, "", u);
+    } catch { /* l'adresse reste telle quelle */ }
+    const x = id ? conseilsEtat.find((y) => y.id === id) : undefined;
+    if (!x || !vitrine) return;
+    let b = brouillon;
+    if (!b && !x.en_ligne.publie) b = await ouvrirBrouillon();
+    if (chemin !== `/conseils/${x.slug}`) recharger(b ? `${b.jeton}.${b.version}` : null, `/conseils/${x.slug}`);
+  };
+  // Ouvert d'emblée sur un conseil hors ligne, sans brouillon : l'aperçu en ouvre un.
+  const ouvrirConseilDepart = useEffectEvent(() => {
+    if (!conseilDepart || brouillonInitial || conseilDepart.en_ligne.publie || !vitrine) return;
+    void ouvrirBrouillon().then((b) => { if (b) recharger(`${b.jeton}.${b.version}`, `/conseils/${conseilDepart.slug}`); });
+  });
+  useEffect(() => { ouvrirConseilDepart(); }, []);
 
   const enregistre = useEffectEvent(async () => {
     if (enVol.current) return;
@@ -757,8 +857,9 @@ export function EditeurApparence({
   /* --- Publier, abandonner. */
   const publier = async () => {
     if (!ecrit) return;
-    // La page en cours d'écriture envoie d'abord ce qui attend encore, puis on attend son tour.
+    // La page (ou le conseil) en cours d'écriture envoie d'abord ce qui attend encore, puis on attend son tour.
     await videurPages.current?.();
+    await videurConseils.current?.();
     for (let i = 0; enVol.current && i < 50; i++) await new Promise((r) => window.setTimeout(r, 100));
     if (enVol.current) return;
     if (cadreARevoir) {
@@ -774,6 +875,11 @@ export function EditeurApparence({
       setVersion(rep.version ?? version);
       // Les pages écrites dans le brouillon sont en ligne.
       setPagesEtat((v) => v.map((x) => (x.brouillon ? { ...x, version: x.version + 1, en_ligne: x.brouillon, brouillon: null } : x)));
+      // Les conseils aussi ; un conseil mis en ligne pour la première fois est daté de ce jour.
+      const maintenant = new Date().toISOString();
+      setConseilsEtat((v) => v.map((x) => (x.brouillon
+        ? { ...x, version: x.version + 1, en_ligne: x.brouillon, brouillon: null, publie_le: x.publie_le ?? (x.brouillon.publie ? maintenant : null) }
+        : x)));
       // Publiés, les réglages changés deviennent ceux en vigueur.
       const apres: ContenuApparence = { ...contenu, reglages: undefined };
       setReglagesPublies(reglages);
@@ -818,6 +924,8 @@ export function EditeurApparence({
       // hors ligne) ; la page ouverte repart de ce qui est en ligne.
       setPagesEtat((v) => v.map((x) => ({ ...x, brouillon: null })));
       setGenerationPages((n) => n + 1);
+      setConseilsEtat((v) => v.map((x) => ({ ...x, brouillon: null })));
+      setGenerationConseils((n) => n + 1);
       setComparer(false);
       setEtat({ genre: "repos" });
       setRetour({ ok: true, texte: "Retour à la version publiée.", reprendre: !oublie });
@@ -998,6 +1106,7 @@ export function EditeurApparence({
               office={office}
               ecrit={ecrit}
               affichee={affichee}
+              gabaritTitre={gabaritTitre}
               courante={pageCourante}
               ouvrir={(id) => void ouvrirPage(id)}
               ecrire={ecrirePage}
@@ -1006,6 +1115,27 @@ export function EditeurApparence({
               retirer={retirerPage}
               videurRef={videurPages}
               generation={generationPages}
+            />
+          </div>
+
+          <div className="ap-panneau" role="tabpanel" id="ap-panneau-conseils" aria-labelledby="ap-onglet-conseils" hidden={panneau !== "conseils"}>
+            <PanneauConseils
+              conseils={conseilsEtat}
+              produits={conseilsInitiaux.produits}
+              rayons={conseilsInitiaux.rayons}
+              ecrit={ecrit}
+              affichee={affichee}
+              gabaritTitre={gabaritTitre}
+              photoAction={photoAction}
+              courante={conseilCourant}
+              ouvrir={(id) => void ouvrirConseil(id)}
+              ecrire={ecrireConseil}
+              creer={creerConseil}
+              retirer={retirerConseil}
+              videurRef={videurConseils}
+              generation={generationConseils}
+              menu={reglages["vitrine.conseils_menu"]}
+              reglerMenu={(oui) => reglerReglage("vitrine.conseils_menu", oui)}
             />
           </div>
 

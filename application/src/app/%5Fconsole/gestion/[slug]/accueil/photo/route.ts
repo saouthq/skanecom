@@ -3,7 +3,7 @@ import { memeOrigine } from "@/lib/console/http";
 import { defautImage } from "@/lib/console/images-marque";
 import { POIDS_MAX, deposerFichier, dimensionsImage, sansMetadonnees, typeImage } from "@/lib/gestion/fichiers";
 import { PEUT_ECRIRE } from "@/lib/gestion/pages";
-import { CHEMIN_PHOTO_ACCUEIL, EMPLACEMENTS_ACCUEIL, type EmplacementAccueil } from "@/lib/gestion/accueil";
+import { CHEMIN_PHOTO_ACCUEIL, CHEMIN_PHOTO_CONSEIL, EMPLACEMENTS_ACCUEIL, type EmplacementAccueil } from "@/lib/gestion/accueil";
 
 /* ============================================================================
    UNE PHOTO DE L'ACCUEIL, DEPUIS LE BACKOFFICE — l'ouverture, son cadrage
@@ -32,7 +32,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   if (a.etat !== "ok") return refus("Votre session a expiré : reconnectez-vous, puis recommencez.", 401);
   const boutique = a.boutiques.find((b) => b.slug === slug);
   if (!boutique) return new Response("Boutique introuvable", { status: 404 });
-  if (!PEUT_ECRIRE.includes(boutique.role)) return refus("Seuls le propriétaire et l'administrateur composent l'accueil.", 403);
+  if (!PEUT_ECRIRE.includes(boutique.role)) return refus("Seuls le propriétaire et l'administrateur composent l'accueil et écrivent les conseils.", 403);
 
   const f = await req.formData();
   const e = String(f.get("emplacement") ?? "") as EmplacementAccueil;
@@ -49,8 +49,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const defaut = defautImage(e, dimensions.largeur, dimensions.hauteur);
   if (defaut) return refus(defaut);
 
-  const chemin = `${slug}/accueil/photo-${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}.${genre.extension}`;
-  if (!CHEMIN_PHOTO_ACCUEIL(slug).test(chemin)) return refus("Adresse de la boutique illisible.");
+  const dossier = e === "conseil" ? "conseils" : "accueil";
+  const chemin = `${slug}/${dossier}/photo-${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}.${genre.extension}`;
+  if (!(e === "conseil" ? CHEMIN_PHOTO_CONSEIL : CHEMIN_PHOTO_ACCUEIL)(slug).test(chemin)) return refus("Adresse de la boutique illisible.");
   try {
     await deposerFichier(chemin, octets.slice().buffer, genre.type);
   } catch (err) {

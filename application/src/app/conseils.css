@@ -1,0 +1,197 @@
+/* ============================================================================
+   LES CONSEILS (migration …_conseils) — la liste (/conseils), un conseil
+   (/conseils/<adresse>), la rangée « Nos conseils » d'une fiche ou d'un
+   rayon. Communs aux deux gabarits : polices, couleurs, angles et rythme
+   viennent des jetons du thème ; le gabarit technique se règle dessous,
+   sous html[data-gabarit="technique"].
+
+   L'ÉDITORIAL lit un conseil comme un article de magazine : titre centré en
+   grand, chapô, signature, couverture large, colonne de lecture étroite, le
+   sommaire à côté sur grand écran. Le TECHNIQUE comme une fiche d'atelier :
+   tout aligné à gauche, titre condensé en capitales, cartes à bord net.
+   ========================================================================== */
+
+/* --- Un conseil : l'en-tête ---------------------------------------------- */
+.conseil-tete { max-inline-size: 56rem; padding-block: clamp(1.75rem, 5vw, 4rem) clamp(1.5rem, 4vw, 2.75rem); text-align: center; }
+.conseil-tete .fil ol { justify-content: center; }
+.conseil-surtitre { margin: clamp(1.5rem, 4vw, 2.5rem) 0 0; }
+.conseil-tete h1 {
+  margin: .875rem auto 0; max-inline-size: 22ch;
+  font-size: calc(clamp(2.375rem, 6.2vw, 4.75rem) * var(--echelle-titres, 1)); line-height: .96; letter-spacing: -.022em; text-wrap: balance;
+}
+.conseil-chapo {
+  margin: clamp(1.125rem, 3vw, 1.75rem) auto 0; max-inline-size: 40rem;
+  font-size: clamp(1.125rem, 1.7vw, 1.3125rem); line-height: 1.55; color: var(--theme-encre); text-wrap: pretty;
+}
+.conseil-signature {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem 1.25rem;
+  margin: clamp(1.25rem, 3vw, 2rem) 0 0; font-size: .875rem; color: var(--theme-encre-doux);
+}
+.conseil-auteur { display: inline-flex; align-items: center; gap: .625rem; color: var(--theme-encre); font-weight: 500; }
+.conseil-auteur-initiale {
+  display: inline-grid; place-items: center; inline-size: 2rem; block-size: 2rem; border-radius: 50%;
+  background: var(--theme-surface-2); color: var(--theme-encre); font-family: var(--theme-font-display); font-size: 1rem; line-height: 1;
+  text-transform: uppercase;
+}
+.conseil-dates { font-variant-numeric: tabular-nums; }
+
+/* --- La couverture : à ses proportions, bornée en hauteur ------------------ */
+.conseil-couverture { margin-block: 0 clamp(2rem, 5vw, 3.5rem); }
+.conseil-couverture img {
+  display: block; inline-size: 100%; block-size: auto; max-block-size: min(78vh, 46rem); object-fit: cover;
+  border-radius: var(--theme-radius-bloc); background: var(--theme-surface-2);
+}
+
+/* --- Le texte, et son sommaire --------------------------------------------- */
+.conseil-corps { display: grid; gap: 2rem; max-inline-size: 46rem; padding-block-end: clamp(2.5rem, 6vw, 4.5rem); }
+.conseil-texte > p:first-child { font-size: inherit; }
+.conseil-texte h2 { scroll-margin-block-start: calc(var(--entete-h, 4rem) + 1.5rem); }
+.conseil-texte h2:first-child { margin-block-start: 0; }
+.conseil-sommaire {
+  padding: 1.125rem 1.25rem; border: 1px solid var(--theme-filet); border-radius: var(--theme-radius-carte);
+  background: color-mix(in srgb, var(--theme-surface-2) 55%, transparent);
+}
+.conseil-sommaire-titre { margin: 0 0 .625rem; font-size: .75rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--theme-encre-doux); }
+.conseil-sommaire ol { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; counter-reset: partie; }
+.conseil-sommaire li { counter-increment: partie; display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); align-items: baseline; font-size: .9375rem; line-height: 1.4; }
+.conseil-sommaire li::before { content: counter(partie, decimal-leading-zero); font-size: .75rem; font-variant-numeric: tabular-nums; color: var(--theme-encre-doux); }
+.conseil-sommaire a { color: var(--theme-encre); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: .2em; transition: text-decoration-color .2s var(--theme-courbe); }
+.conseil-sommaire a:hover { text-decoration-color: currentColor; }
+/* Sur grand écran, le sommaire se tient à côté du texte et le suit. */
+@media (min-width: 1100px) {
+  .conseil-corps[data-sommaire] { max-inline-size: 72rem; grid-template-columns: 15rem minmax(0, 44rem); justify-content: center; gap: 4rem; align-items: start; }
+  .conseil-corps[data-sommaire] .conseil-sommaire {
+    position: sticky; inset-block-start: calc(var(--entete-h, 4rem) + 1.5rem);
+    padding: 0 0 0 1rem; border: 0; border-inline-start: 1px solid var(--theme-filet); border-radius: 0; background: none;
+  }
+}
+
+/* --- Ce dont parle le conseil : ses produits, ses rayons -------------------- */
+.conseil-produits { border-block-start: 1px solid var(--theme-filet); padding-block-start: clamp(2rem, 5vw, 3.5rem); }
+.conseil-rayons { display: grid; gap: .75rem; justify-items: center; padding-block: 0 clamp(2.5rem, 6vw, 4rem); text-align: center; }
+.conseil-rayons-titre { margin: 0; font-family: var(--theme-font-texte); font-size: .75rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--theme-encre-doux); }
+.conseil-rayons .sous-rayons { justify-content: center; margin: 0; }
+.conseil-rayons .sous-rayons a {
+  display: inline-flex; align-items: center; min-block-size: 2.75rem; padding: 0 1.125rem; border: 1px solid var(--theme-filet-fort);
+  border-radius: 999px; font-size: .9375rem; transition: border-color .2s var(--theme-courbe), background-color .2s var(--theme-courbe);
+}
+.conseil-rayons .sous-rayons a:hover { border-color: var(--theme-encre); background: var(--theme-surface); }
+
+/* --- Une carte de conseil -------------------------------------------------- */
+.conseil-carte { block-size: 100%; }
+.conseil-carte-lien { display: grid; gap: 1rem; block-size: 100%; color: inherit; }
+.conseil-carte-image {
+  position: relative; display: block; overflow: hidden; aspect-ratio: 16 / 9;
+  border-radius: var(--theme-radius-carte); background: var(--theme-surface-2);
+}
+.conseil-carte-image img { object-fit: cover; transition: transform 1.2s var(--theme-courbe); }
+.conseil-carte-lien:hover .conseil-carte-image img { transform: scale(1.03); }
+.conseil-carte-initiale {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  font-family: var(--theme-font-display); font-size: clamp(3rem, 8vw, 5rem); line-height: 1; color: var(--theme-encre-doux);
+  background: linear-gradient(135deg, var(--theme-surface-2), color-mix(in srgb, var(--theme-surface-2) 70%, var(--theme-filet)));
+}
+.conseil-carte-corps { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; min-inline-size: 0; }
+.conseil-carte-meta { font-size: .8125rem; color: var(--theme-encre-doux); font-variant-numeric: tabular-nums; }
+.conseil-carte-titre {
+  margin: 0; font-size: calc(clamp(1.375rem, 2vw, 1.75rem) * var(--echelle-titres, 1)); line-height: 1.08; letter-spacing: -.012em; text-wrap: balance;
+}
+.conseil-carte-chapo {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
+  font-size: .9375rem; line-height: 1.55; color: var(--theme-encre-doux);
+}
+.conseil-carte-lire {
+  display: inline-flex; align-items: center; gap: .375rem; margin-block-start: .25rem; font-size: .875rem; font-weight: 500;
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size .35s var(--theme-courbe);
+}
+.conseil-carte-lire .icone-fleche { transition: transform .3s var(--theme-courbe); }
+.conseil-carte-lien:hover .conseil-carte-lire { background-size: 100% 1px; }
+.conseil-carte-lien:hover .conseil-carte-lire .icone-fleche { transform: translateX(3px); }
+.conseil-carte-lien:focus-visible { outline: 2px solid var(--theme-encre); outline-offset: 4px; border-radius: var(--theme-radius-carte); }
+
+/* À la une : la couverture en grand, le texte à côté sur grand écran. */
+.conseil-carte[data-forme="une"] .conseil-carte-titre { font-size: calc(clamp(1.875rem, 4vw, 3.25rem) * var(--echelle-titres, 1)); line-height: 1; }
+.conseil-carte[data-forme="une"] .conseil-carte-chapo { -webkit-line-clamp: 4; line-clamp: 4; font-size: 1.0625rem; color: var(--theme-encre); }
+@media (min-width: 900px) {
+  .conseil-carte[data-forme="une"] .conseil-carte-lien { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); align-items: center; gap: clamp(2rem, 4vw, 4rem); }
+  .conseil-carte[data-forme="une"] .conseil-carte-image { aspect-ratio: 3 / 2; }
+}
+
+/* Compacte (une fiche, un rayon) : la couverture à côté du texte. */
+.conseil-carte[data-forme="compacte"] .conseil-carte-lien { grid-template-columns: 7.5rem minmax(0, 1fr); gap: 1rem; align-items: center; }
+.conseil-carte[data-forme="compacte"] .conseil-carte-image { aspect-ratio: 4 / 3; }
+.conseil-carte[data-forme="compacte"] .conseil-carte-initiale { font-size: 2.25rem; }
+.conseil-carte[data-forme="compacte"] .conseil-carte-titre { font-size: calc(1.25rem * var(--echelle-titres, 1)); }
+@media (min-width: 700px) { .conseil-carte[data-forme="compacte"] .conseil-carte-lien { grid-template-columns: 10rem minmax(0, 1fr); } }
+
+/* --- La liste, les rangées ---------------------------------------------------- */
+.conseils-page { padding-block-end: clamp(3rem, 7vw, 5.5rem); }
+.conseils-une { margin-block: clamp(.5rem, 2vw, 1.5rem) clamp(2.5rem, 6vw, 4.5rem); }
+.conseils-grille, .conseils-lies-liste { display: grid; gap: 2.75rem 1.25rem; list-style: none; margin: 0; padding: 0; }
+@media (min-width: 700px) { .conseils-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .conseils-grille { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3.5rem 1.5rem; } }
+.conseils-lies-liste { gap: 1.25rem; }
+@media (min-width: 900px) { .conseils-lies-liste { grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); gap: 1.5rem 2rem; } }
+
+/* --- Le gabarit technique ------------------------------------------------------ */
+html[data-gabarit="technique"] .conseil-tete { max-inline-size: var(--theme-large); padding-block: 1.25rem 1.75rem; text-align: start; }
+html[data-gabarit="technique"] .conseil-tete .fil ol { justify-content: flex-start; }
+html[data-gabarit="technique"] .conseil-surtitre {
+  display: inline-block; margin-block-start: 1.25rem; padding: .25rem .5rem; border-radius: var(--theme-radius-net);
+  background: var(--theme-accent); color: var(--theme-sur-accent); font-size: .75rem;
+}
+html[data-gabarit="technique"] .conseil-tete h1 {
+  margin-inline: 0; max-inline-size: 28ch; font-size: calc(clamp(1.875rem, 4.4vw, 3.25rem) * var(--echelle-titres, 1));
+  text-transform: uppercase; font-stretch: 76%; line-height: 1;
+}
+html[data-gabarit="technique"] .conseil-chapo { margin-inline: 0; max-inline-size: 62ch; font-size: clamp(1.0625rem, 1.4vw, 1.1875rem); }
+html[data-gabarit="technique"] .conseil-signature { justify-content: flex-start; padding-block-start: 1rem; border-block-start: 2px solid var(--theme-encre); max-inline-size: 62ch; }
+html[data-gabarit="technique"] .conseil-auteur-initiale { border-radius: var(--theme-radius-net); background: var(--theme-encre); color: var(--theme-surface); font-family: var(--theme-font-texte); font-weight: 800; font-size: .875rem; }
+html[data-gabarit="technique"] .conseil-couverture img { border-radius: var(--theme-radius-carte); max-block-size: min(60vh, 34rem); }
+html[data-gabarit="technique"] .conseil-corps { max-inline-size: var(--theme-large); }
+html[data-gabarit="technique"] .conseil-corps:not([data-sommaire]) > .conseil-texte { max-inline-size: 46rem; }
+@media (min-width: 1100px) {
+  html[data-gabarit="technique"] .conseil-corps[data-sommaire] { max-inline-size: var(--theme-large); grid-template-columns: 16rem minmax(0, 46rem); justify-content: start; gap: 3rem; }
+  html[data-gabarit="technique"] .conseil-corps[data-sommaire] .conseil-sommaire {
+    padding: 1rem 1.125rem; border: 1px solid var(--theme-filet); border-block-start: 3px solid var(--theme-accent);
+    border-radius: var(--theme-radius-carte); background: var(--theme-surface);
+  }
+}
+html[data-gabarit="technique"] .conseil-sommaire-titre { color: var(--theme-encre); font-weight: 800; letter-spacing: .06em; }
+html[data-gabarit="technique"] .conseil-sommaire li::before { font-family: var(--theme-font-mono); color: var(--theme-encre); font-weight: 700; }
+html[data-gabarit="technique"] .conseil-texte h2 { font-size: calc(clamp(1.375rem, 2.4vw, 1.75rem) * var(--echelle-titres, 1)); text-transform: uppercase; font-stretch: 78%; }
+html[data-gabarit="technique"] .conseil-texte ul li::marker { color: var(--theme-encre); }
+html[data-gabarit="technique"] .conseil-texte strong { font-weight: 700; }
+html[data-gabarit="technique"] .conseil-produits { border-block-start: 0; padding-block-start: 0; }
+html[data-gabarit="technique"] .conseil-rayons { justify-items: start; text-align: start; }
+html[data-gabarit="technique"] .conseil-rayons .sous-rayons { justify-content: flex-start; }
+html[data-gabarit="technique"] .conseil-rayons .sous-rayons a { border-radius: var(--theme-radius-doux); font-weight: 600; background: var(--theme-surface); border-color: var(--theme-filet); }
+html[data-gabarit="technique"] .conseil-rayons .sous-rayons a:hover { border-color: var(--theme-encre); }
+
+html[data-gabarit="technique"] .conseil-carte-lien {
+  gap: 0; padding: .625rem; background: var(--theme-surface); border: 1px solid var(--theme-filet); border-radius: var(--theme-radius-carte);
+  transition: border-color .15s, box-shadow .15s;
+}
+html[data-gabarit="technique"] .conseil-carte-lien:hover { border-color: var(--theme-filet-fort); box-shadow: var(--theme-shadow-carte); }
+html[data-gabarit="technique"] .conseil-carte-image { border-radius: var(--theme-radius-net); }
+html[data-gabarit="technique"] .conseil-carte-corps { padding: .875rem .375rem .375rem; }
+html[data-gabarit="technique"] .conseil-carte-meta { font-family: var(--theme-font-mono); font-size: .75rem; }
+html[data-gabarit="technique"] .conseil-carte-titre { font-size: calc(clamp(1.125rem, 1.6vw, 1.375rem) * var(--echelle-titres, 1)); line-height: 1.15; letter-spacing: 0; }
+html[data-gabarit="technique"] .conseil-carte-lire { font-weight: 700; background: none; }
+html[data-gabarit="technique"] .conseil-carte-lien:hover .conseil-carte-lire { text-decoration: underline; text-underline-offset: .2em; }
+html[data-gabarit="technique"] .conseil-carte-initiale { font-family: var(--theme-font-texte); font-weight: 800; color: var(--theme-encre); background: var(--theme-accent); }
+html[data-gabarit="technique"] .conseil-carte[data-forme="une"] .conseil-carte-titre { font-size: calc(clamp(1.5rem, 3vw, 2.375rem) * var(--echelle-titres, 1)); text-transform: uppercase; font-stretch: 78%; }
+@media (min-width: 900px) {
+  html[data-gabarit="technique"] .conseil-carte[data-forme="une"] .conseil-carte-lien { padding: .875rem; gap: 2rem; }
+  html[data-gabarit="technique"] .conseil-carte[data-forme="une"] .conseil-carte-corps { padding: 0 1rem 0 0; }
+}
+html[data-gabarit="technique"] .conseil-carte[data-forme="compacte"] .conseil-carte-lien { gap: .875rem; }
+html[data-gabarit="technique"] .conseil-carte[data-forme="compacte"] .conseil-carte-corps { padding: .125rem .25rem .125rem 0; }
+html[data-gabarit="technique"] :is(.conseils-grille, .conseils-lies-liste) { gap: .75rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .conseil-carte-image img, .conseil-carte-lire, .conseil-carte-lire .icone-fleche { transition: none; }
+}
+@media print {
+  .conseil-sommaire, .conseil-produits, .conseils-autres, .conseil-rayons { display: none; }
+}

@@ -1,8 +1,9 @@
 import { accesEquipe, clientSession } from "@/lib/console/session";
 import { memeOrigine, vers } from "@/lib/console/http";
 import { contenuDe, contenuRecu, versBase } from "@/lib/apparence";
-import { CHEMIN_PHOTO_ACCUEIL } from "@/lib/gestion/accueil";
+import { CHEMIN_PHOTO_ACCUEIL, CHEMIN_PHOTO_CONSEIL } from "@/lib/gestion/accueil";
 import { messagePage } from "@/lib/gestion/pages";
+import { messageConseil } from "@/lib/gestion/conseils";
 import { retirerFichier } from "@/lib/gestion/fichiers";
 import { rafraichirVitrine } from "@/lib/console/vitrine-cache";
 import { CLES_STYLE, JETONS_COULEUR } from "@/lib/theme";
@@ -23,10 +24,15 @@ import { CLES_STYLE, JETONS_COULEUR } from "@/lib/theme";
    · « page-ordre » : l'ordre des pages (`ids`, en JSON) — aussitôt en ligne,
      comme « page-retirer » (`id`), qui retire une page de la boutique.
 
+   Et pour les conseils (migration …_conseils), de même :
+   · « conseil » : le brouillon d'un conseil (`id`, `version`, `contenu`), ou
+     un conseil neuf (`slug`, `contenu`), hors ligne jusqu'à « Publier » ;
+   · « conseil-retirer » (`id`) : aussitôt, sa couverture quitte le dépôt.
+
    Publier et abandonner rendent les photos que plus rien n'emploie
-   (migration 66) : celles que le backoffice avait déposées quittent le dépôt
-   (jamais une photo de la console ni du jeu de démo), et l'écran oublie les
-   gestes qui y menaient.
+   (migration 66), et les couvertures de conseils remplacées : celles que le
+   backoffice avait déposées quittent le dépôt (jamais une photo de la
+   console ni du jeu de démo), et l'écran oublie les gestes qui y menaient.
 
    L'écran envoie en arrière-plan (`accept: application/json`) et garde
    l'essai à l'écran quoi qu'il arrive. Sans script, un formulaire ordinaire
@@ -100,12 +106,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     return /^\d+$/.test(v) ? Number(v) : null;
   };
 
-  // Les photos que plus rien n'emploie : celles du backoffice quittent le dépôt.
-  const duBackoffice = CHEMIN_PHOTO_ACCUEIL(slug);
+  // Les photos que plus rien n'emploie : celles du backoffice (l'accueil, les couvertures des conseils) quittent le dépôt.
+  const duBackoffice = [CHEMIN_PHOTO_ACCUEIL(slug), CHEMIN_PHOTO_CONSEIL(slug)];
   const retirer = async (orphelins: string[] | undefined) => {
     const retirees: string[] = [];
     for (const chemin of orphelins ?? []) {
-      if (!duBackoffice.test(chemin)) continue;
+      if (!duBackoffice.some((r) => r.test(chemin))) continue;
       await retirerFichier(chemin).then(() => retirees.push(chemin), (err) => console.error("éditeur : retrait de la photo en échec", chemin, err));
     }
     return retirees;
@@ -190,6 +196,45 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     return Response.json({
       ok: true,
       message: geste === "page-retirer" ? "Page retirée : la boutique ne la sert plus." : "Ordre des pages enregistré : il est en ligne.",
+      brouillon: b?.version != null && b.jeton ? { version: b.version, jeton: b.jeton } : null,
+    }, { headers: { "cache-control": "no-store" } });
+  }
+
+  // Les conseils.
+  const refusConseil = (indice: string | undefined, texte: string) =>
+    Response.json({ ok: false, message: messageConseil(indice, texte), indice: indice ?? null }, { headers: { "cache-control": "no-store" } });
+
+  if (geste === "conseil") {
+    if (!enJson) return refus("L'écriture d'un conseil demande JavaScript.");
+    const id = String(f.get("id") ?? "");
+    let contenu: unknown = null;
+    try {
+      const brut = String(f.get("contenu") ?? "");
+      contenu = brut ? JSON.parse(brut) : null;
+    } catch {
+      return refus("Le conseil envoyé est illisible : rechargez.");
+    }
+    const { data, error } = await sb.rpc("gestion_brouillon_conseil", {
+      p_boutique_id: boutique.boutique_id,
+      p_conseil: id ? { id: UUID.test(id) ? id : null, version: entier("version"), contenu } : { slug: String(f.get("slug") ?? ""), contenu },
+    });
+    if (error) return refusConseil(error.hint, error.message);
+    return Response.json({ ok: true, ...(data as Record<string, unknown>) }, { headers: { "cache-control": "no-store" } });
+  }
+
+  if (geste === "conseil-retirer") {
+    if (!enJson) return refus("Ce geste demande JavaScript.");
+    const id = String(f.get("id") ?? "");
+    if (!UUID.test(id)) return refus("Le conseil envoyé est illisible : rechargez.");
+    const r = await sb.rpc("gestion_retirer_conseil", { p_boutique_id: boutique.boutique_id, p_id: id });
+    if (r.error) return refusConseil(r.error.hint, r.error.message);
+    const b = r.data as { version: number | null; jeton: string | null; orphelins?: string[] } | null;
+    await retirer(b?.orphelins);
+    // Aussitôt hors de la vitrine : sa page, la liste, les fiches qui le montraient.
+    rafraichirVitrine(slug);
+    return Response.json({
+      ok: true,
+      message: "Conseil retiré : la boutique ne le sert plus.",
       brouillon: b?.version != null && b.jeton ? { version: b.version, jeton: b.jeton } : null,
     }, { headers: { "cache-control": "no-store" } });
   }
