@@ -31,15 +31,19 @@ export function racineDe(cadre: Cadre): string | null {
   return cadre.boutique.hote_principal ? `https://${cadre.boutique.hote_principal}` : null;
 }
 
-/** Une boutique se référence-t-elle, hors de toute page (la tâche IndexNow en a besoin aussi) ?
- *  Jamais une boutique de démonstration (un catalogue montré à un prospect n'est pas le sien),
- *  jamais sur une adresse workers.dev (l'aperçu en ligne, un Worker sans son domaine), et jamais
- *  sur un environnement d'essai tout entier (NEXT_PUBLIC_SANS_INDEX=1 : l'aperçu en ligne, même
- *  sous un vrai domaine). */
-export function seReference(b: { hote: string | null; demonstration: boolean }): boolean {
+/** Une adresse que Google peut référencer : ni celle de l'aperçu en ligne (workers.dev), ni aucune d'un
+ *  environnement d'essai tout entier (NEXT_PUBLIC_SANS_INDEX=1). La console la juge ainsi pour chaque
+ *  boutique (Référencement), comme la vitrine. */
+export function adresseReferencable(hote: string | null | undefined): boolean {
   if (process.env.NEXT_PUBLIC_SANS_INDEX === "1") return false;
-  if (b.demonstration) return false;
-  return !/\.workers\.dev$/.test(b.hote ?? "");
+  return !/\.workers\.dev$/.test(hote ?? "");
+}
+
+/** Une boutique se référence-t-elle, hors de toute page (la tâche IndexNow en a besoin aussi) ?
+ *  Jamais une boutique de démonstration (un catalogue montré à un prospect n'est pas le sien), et
+ *  jamais sur une adresse qui ne se référence pas (adresseReferencable). */
+export function seReference(b: { hote: string | null; demonstration: boolean }): boolean {
+  return !b.demonstration && adresseReferencable(b.hote);
 }
 
 /** La boutique se référence-t-elle ? Comme seReference, et jamais dans l'aperçu d'un brouillon. */
@@ -110,6 +114,23 @@ export function codeDeValidation(saisie: string): string {
   const s = saisie.trim();
   const contenu = /content\s*=\s*["']([^"']+)["']/i.exec(s)?.[1];
   return (contenu ?? s).trim();
+}
+
+/** Une saisie de propriété, mise en forme : « maymar.tn » → « sc-domain:maymar.tn » ;
+ *  « https://www.maymar.tn » → « https://www.maymar.tn/ » ; vide reste vide, l'illisible tel quel
+ *  (la base le refuse et le dit). Réglages → Référencement, seo.search_console_propriete. */
+export function proprieteSearchConsole(saisie: string): string {
+  const s = saisie.trim();
+  if (/^sc-domain:/i.test(s)) return `sc-domain:${s.slice(10).trim().toLowerCase()}`;
+  if (/^https?:\/\//i.test(s)) {
+    try {
+      const u = new URL(s);
+      return `${u.protocol}//${u.host}${u.pathname.endsWith("/") ? u.pathname : `${u.pathname}/`}`;
+    } catch {
+      return s;
+    }
+  }
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i.test(s) ? `sc-domain:${s.toLowerCase()}` : s;
 }
 
 /** Les balises de validation de propriété (Search Console, Bing Webmaster), pour `metadata.verification`. */

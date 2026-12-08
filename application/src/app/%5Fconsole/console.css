@@ -2500,3 +2500,17 @@ li[data-fait] > .ce-puce { background: var(--ui-vert); border-color: var(--ui-ve
   .tr-scripts li { grid-template-columns: minmax(0, 1fr) auto; }
   .tr-scripts li > :last-child { grid-column: 2; }
 }
+
+/* ---- Référencement (console, toutes les boutiques ; migration …_search_console) ---- */
+.rf-compte { display: flex; align-items: flex-start; gap: .5rem; margin: 0 0 1rem; }
+.rf-compte code, .rf-hote { overflow-wrap: anywhere; }
+.rf-tableau th[scope="row"] { font-weight: 500; white-space: nowrap; }
+.rf-tableau td { vertical-align: top; }
+.rf-tableau td > small, .rf-sc > small { display: block; font-size: .75rem; }
+.rf-hote { display: block; font-size: .8125rem; }
+.rf-vrai { color: var(--ui-vert); }
+.rf-oui { display: inline-flex; color: var(--ui-vert); }
+.rf-sc { display: grid; gap: .2rem; justify-items: start; min-inline-size: 12rem; }
+.rf-sc-chiffres { font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.rf-detail { max-inline-size: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rf-methode { display: flex; align-items: flex-start; gap: .5rem; max-inline-size: 80ch; margin-block-start: 1rem; }

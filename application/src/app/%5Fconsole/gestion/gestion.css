@@ -3422,6 +3422,65 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .vi-vitesse-valeur { font-size: 1.5rem; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .vi-vitesse .aide { font-size: .8125rem; line-height: 1.4; }
 
+/* ---- Votre boutique dans Google (gestion/[slug]/google, migration …_search_console) : deux
+   graphiques d'une mesure chacun (jamais deux échelles sur un dessin) — colonnes fines (24 px au
+   plus), arrondies en haut et carrées sur la base, 2 px d'air entre elles, une échelle en nombres
+   ronds sur une ligne fine ; une bulle au survol et au clavier (la valeur d'abord, le jour
+   ensuite) ; le tableau jour par jour dit tout sans survoler. ---- */
+.gg-releve { display: flex; align-items: flex-start; gap: .5rem; margin: 0; }
+.gg-releve code, .gg-compte { font-size: .8125rem; overflow-wrap: anywhere; }
+.gg-copier { justify-self: start; }
+.gg-graphes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1.75rem 2rem; }
+.gg-graphe { margin: 0; min-inline-size: 0; }
+.gg-graphe-tete { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .25rem .75rem; margin-block-end: 1rem; }
+.gg-graphe-titre { font-size: .9375rem; font-weight: 600; }
+.gg-graphe-total { font-size: .8125rem; color: var(--ui-texte-2); font-variant-numeric: tabular-nums; }
+.gg-graphe-corps { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem; }
+.gg-echelle { display: flex; flex-direction: column; justify-content: space-between; block-size: 9rem; margin-block: -.4375rem; font-size: .6875rem; line-height: .875rem; text-align: end; color: var(--ui-texte-3); font-variant-numeric: tabular-nums; }
+.gg-barres {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: end; gap: 2px;
+  block-size: 9rem; margin: 0; padding: 0; list-style: none; border-block-end: 1px solid var(--ui-bord);
+  background: linear-gradient(var(--ui-bord-leger), var(--ui-bord-leger)) top / 100% 1px no-repeat;
+}
+.gg-barres > li { position: relative; display: flex; justify-content: center; align-items: flex-end; block-size: 100%; min-inline-size: 0; border-radius: 4px 4px 0 0; outline: none; }
+.gg-barre { display: block; inline-size: 100%; max-inline-size: 24px; border-radius: 4px 4px 0 0; background: var(--ui-accent); transition: filter .15s; }
+.gg-barres > li:hover .gg-barre, .gg-barres > li:focus-visible .gg-barre { filter: brightness(1.2); }
+.gg-barres > li:hover, .gg-barres > li:focus-visible { background: var(--ui-survol); }
+.gg-barres > li:focus-visible { box-shadow: var(--ui-anneau); }
+.gg-bulle {
+  position: absolute; inset-block-end: calc(100% + .375rem); inset-inline-start: 50%; translate: -50% 0; z-index: 3;
+  display: none; gap: .125rem; padding: .375rem .5rem; border-radius: var(--ui-r-s); background: var(--ui-texte); color: var(--ui-panneau);
+  font-size: .75rem; line-height: 1.3; white-space: nowrap; text-align: center; pointer-events: none; box-shadow: var(--ui-ombre-m);
+}
+.gg-bulle b { font-size: .9375rem; font-variant-numeric: tabular-nums; }
+.gg-bulle span { color: color-mix(in srgb, var(--ui-panneau) 75%, transparent); }
+.gg-barres > li:hover .gg-bulle, .gg-barres > li:focus-visible .gg-bulle { display: grid; }
+/* Aux bords, la bulle s'appuie sur le bord du graphique plutôt que de le déborder. */
+.gg-barres > li:nth-child(-n+4) .gg-bulle { inset-inline-start: 0; translate: 0 0; text-align: start; }
+.gg-barres > li:nth-last-child(-n+4) .gg-bulle { inset-inline-start: auto; inset-inline-end: 0; translate: 0 0; text-align: end; }
+.gg-axe { display: flex; justify-content: space-between; margin: .375rem 0 0; padding-inline-start: 2.25rem; font-size: .75rem; color: var(--ui-texte-3); }
+.gg-suite { display: grid; gap: .75rem; }
+.gg-suite > summary { justify-self: start; list-style: none; }
+.gg-suite > summary::-webkit-details-marker { display: none; }
+.gg-defile { overflow-x: auto; }
+.gg-table { inline-size: 100%; border-collapse: collapse; font-size: .875rem; }
+.gg-table th, .gg-table td { padding: .5rem .375rem; border-block-end: 1px solid var(--ui-bord-leger); text-align: start; vertical-align: top; }
+.gg-table thead th { font-size: .75rem; font-weight: 500; color: var(--ui-texte-3); }
+.gg-table tbody th { font-weight: 500; }
+.gg-table .text-end { text-align: end; }
+.gg-table tbody tr:last-child > * { border-block-end: 0; }
+.gg-cle { overflow-wrap: anywhere; }
+.gg-pages { display: grid; margin: 0; padding: 0; list-style: none; }
+.gg-pages > li { display: grid; gap: .2rem; padding-block: .625rem; }
+.gg-pages > li + li { border-block-start: 1px solid var(--ui-bord-leger); }
+.gg-page-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem .75rem; }
+.gg-page-tete b { font-weight: 500; overflow-wrap: anywhere; }
+.gg-pages .aide { font-size: .8125rem; line-height: 1.45; }
+@media (max-width: 479px) {
+  .gg-barres > li:nth-child(-n+8) .gg-bulle { inset-inline-start: 0; inset-inline-end: auto; translate: 0 0; text-align: start; }
+  .gg-barres > li:nth-last-child(-n+8) .gg-bulle { inset-inline-start: auto; inset-inline-end: 0; translate: 0 0; text-align: end; }
+}
+
 /* Le champ de recherche du journal et son bouton « Scanner ». */
 .jr-recherche-ligne { display: flex; gap: .5rem; align-items: stretch; }
 .jr-recherche-ligne input { flex: 1; min-inline-size: 0; }

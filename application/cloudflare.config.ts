@@ -93,6 +93,11 @@ export default defineConfig({
       // « compte:<id de compte>:<jeton> », droits « Account Analytics: Read »
       // (lecture seule) ; « aucun » : non branché ; « relais » en local.
       CLOUDFLARE_TRAFIC: bindings.secret(),
+      // Google Search Console (src/lib/search-console.ts) : le JSON entier du compte de service
+      // Google de la plateforme (portée webmasters.readonly), que chaque commerçant ajoute en
+      // lecture à sa propriété. « aucun » : non branché, les écrans le disent ; en local, un
+      // compte de développement (outils/api-locale.sh), lu par le simulateur du relais.
+      GOOGLE_SEARCH_CONSOLE_COMPTE: bindings.secret(),
       // L'anti-robots de Cloudflare (src/lib/turnstile.ts) : la clé du widget
       // (publique) et son secret ; les deux posés, le formulaire de contact et
       // les codes par SMS vérifient le visiteur. « aucune » : rien ne change.

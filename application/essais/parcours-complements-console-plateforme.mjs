@@ -39,6 +39,11 @@ import { creeTesteur } from "./testeur.mjs";
       un bandeau, jamais un blocage — son backoffice s'ouvre comme avant.
    9. État technique : la vérification des certificats, sans domaine en
       ligne en local ; un e-mail reçu (aperçu en ligne seulement).
+   9 bis. Référencement (ce que Google voit de chaque boutique) : toutes les
+      boutiques en une table, une démonstration jamais référençable, le
+      compte de SkanEcom chez Google ; un tour des tâches de fond relève
+      Maymar dans Google Search Console (simulée par le relais,
+      outils/google-dev.mjs) : ses chiffres à l'écran sont ceux de Google.
 
      cd application && set -a; . ../.outils/api-locale.env; set +a
      node essais/parcours-complements-console-plateforme.mjs
@@ -56,7 +61,7 @@ import { creeTesteur } from "./testeur.mjs";
      boutiques : si parcours-complements-boutique.mjs tourne en même temps,
      l'accord d'Atelier Ocre peut être refusé (« plus celles en vigueur »).
      En CI, chaque parcours a sa base neuve : rien de tel.
-     PARTIES=formules,prospects,equipe,conditions,etat : n'en jouer que
+     PARTIES=formules,prospects,equipe,conditions,etat,referencement : n'en jouer que
      certaines (la connexion et le rangement se jouent toujours).
    ========================================================================== */
 
@@ -67,7 +72,7 @@ const GESTION = t.adresse("gestion.localhost");
 const RELAIS = process.env.RELAIS ?? "http://127.0.0.1:54321";
 const SUPA = process.env.NEXT_PUBLIC_SUPABASE_URL ?? RELAIS;
 const CLE = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
-const PARTIES = (process.env.PARTIES ?? "formules,prospects,equipe,conditions,etat").split(",").map((x) => x.trim());
+const PARTIES = (process.env.PARTIES ?? "formules,prospects,equipe,conditions,etat,referencement").split(",").map((x) => x.trim());
 const joue = (partie) => PARTIES.includes(partie);
 
 // Un nom par passage : le parcours se rejoue sur une base déjà utilisée.
@@ -922,6 +927,58 @@ if (joue("etat")) {
     verifie(r.status() === 404 && (await page.locator("h1").first().innerText()).includes("Page introuvable"),
       `en local, aucun e-mail gardé par l'application : « Page introuvable » (HTTP ${r.status()})`);
     await capture(page, "pf-courriel-recu-local");
+  });
+}
+
+/* ================================================================== */
+if (joue("referencement")) {
+  console.log("\n== 9 bis. Référencement : ce que Google voit de chaque boutique ==");
+  const MAYMAR = "(select id from plateforme.boutiques where slug = 'maymar')";
+
+  await etape("Référencement : toutes les boutiques en une table, une démonstration jamais référençable, le compte de SkanEcom chez Google", async () => {
+    await clic(page, page.locator(".app-cote").getByRole("link", { name: "Référencement" }));
+    await page.waitForURL(/\/referencement$/);
+    await page.waitForLoadState("networkidle");
+    verifie((await page.locator("h1").innerText()).trim() === "Référencement", "la page s'ouvre depuis la navigation (Piloter → Référencement)");
+    const nb = Number(sql("select count(*) from plateforme.boutiques"));
+    verifie(await page.locator("table.rf-tableau tbody tr").count() === nb, `toutes les boutiques, en une table (${nb})`);
+    const demo = sql("select coalesce((select slug from plateforme.boutiques where demonstration order by slug limit 1), '')");
+    if (demo) {
+      verifie(espaces(await page.locator(`tr[data-boutique="${demo}"]`).innerText()).includes("Démonstration : jamais référencée"),
+        `${demo}, une démonstration : jamais référençable`);
+    }
+    verifie(espaces(await page.locator('tr[data-boutique="maymar"] td').nth(1).innerText()) === "Oui", "Maymar, cliente ouverte : référençable");
+    const compte = espaces(await page.locator("main").innerText());
+    verifie(compte.includes("releves-search-console@skanecom-local.test"), "le compte de SkanEcom chez Google est dit (celui du poste, outils/api-locale.sh)");
+    verifie(!(await page.content()).includes("PRIVATE KEY"), "la clé du compte de service ne paraît jamais");
+    await capture(page, "pf-referencement");
+  });
+
+  await etape("un tour des tâches de fond : Maymar relevée dans Search Console (simulée), et ses chiffres sont ceux de Google", async () => {
+    // Le simulateur ouvre la propriété de Maymar au compte de développement (déjà ouverte au départ : rien ne change).
+    const ouverte = await fetch(`${RELAIS}/google-dev/essai/proprietes`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ siteUrl: "sc-domain:maymar.localhost", permissionLevel: "siteOwner" }),
+    });
+    verifie(ouverte.ok, `le simulateur de Google répond (HTTP ${ouverte.status})`);
+    // Relevée plus tôt aujourd'hui (un passage d'avant) : de nouveau due, sans attendre demain.
+    sql(`update public.search_console_etats set essai_le = null, pris_le = null where boutique_id = ${MAYMAR}`);
+    await page.goto(`${CONSOLE}/etat`, { waitUntil: "networkidle" });
+    await envoie(page, page.getByRole("button", { name: "Faire partir les files maintenant" }));
+    const [lien, au] = sql(`select coalesce((select coalesce(etat, '') || '|' || coalesce(au::text, '') from public.search_console_etats where boutique_id = ${MAYMAR}), '|')`).split("|");
+    verifie(lien === "reliee" && /^\d{4}-\d{2}-\d{2}$/.test(au), `Maymar est relevée, jusqu'au dernier jour que Google a fini de compter (${lien || "rien"}, ${au || "—"})`);
+    if (lien !== "reliee") return;
+    const du = sql(`select ('${au}'::date - 27)::text`);
+    const google = await (await fetch(`${RELAIS}/google-dev/essai/chiffres?${new URLSearchParams({ siteUrl: "sc-domain:maymar.localhost", du, au })}`)).json();
+    await clic(page, page.locator(".app-cote").getByRole("link", { name: "Référencement" }));
+    await page.waitForURL(/\/referencement$/);
+    await page.waitForLoadState("networkidle");
+    const ligne = page.locator('tr[data-boutique="maymar"]');
+    verifie(espaces(await ligne.innerText()).includes("Reliée"), "Search Console : reliée");
+    const sc = chiffres(await ligne.locator(".rf-sc-chiffres").innerText());
+    verifie(sc.startsWith(`${google.apparitions}apparitions·${google.clics}clic`),
+      `les 28 jours du dernier relevé, tels que Google les compte : ${google.apparitions} apparitions, ${google.clics} clics (« ${sc.slice(0, 60)} »)`);
+    verifie(Number(sql(`select count(*) from public.search_console_jours where boutique_id = ${MAYMAR}`)) > 28, "l'historique jour par jour est gardé en base");
+    await capture(page, "pf-referencement-releve");
   });
 }
 

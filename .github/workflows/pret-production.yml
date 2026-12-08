@@ -32,6 +32,7 @@ jobs:
       DB_MDP: ${{ secrets.PROD_SUPABASE_DB_PASSWORD }}
       SAUVEGARDE_CLE: ${{ secrets.PROD_SAUVEGARDE_CLE }}
       LECTURE: ${{ secrets.CLOUDFLARE_LECTURE }}
+      GOOGLE_SC: ${{ secrets.GOOGLE_SEARCH_CONSOLE_COMPTE }}
       DOMAINES: ${{ inputs.domaines }}
       # Mêmes valeurs que production.yml.
       PROD_REF: tkblriupcblifhixypdc
@@ -94,12 +95,22 @@ jobs:
             if cf "/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER/settings" | jq -e '.success' > /dev/null; then
               ok "Worker $WORKER" "déployé"
               noms=$(cf "/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER/secrets" | jq -r '[.result[]?.name] | join(" ")')
-              for s in SMS_ENVOI TURNSTILE_CLE_SITE TURNSTILE_SECRET SKANFACT_URL SKANFACT_ENTREPRISE SKANFACT_CLE SKANFACT_AVIS_SECRET; do
+              for s in SMS_ENVOI TURNSTILE_CLE_SITE TURNSTILE_SECRET SKANFACT_URL SKANFACT_ENTREPRISE SKANFACT_CLE SKANFACT_AVIS_SECRET GOOGLE_SEARCH_CONSOLE_COMPTE; do
                 case " $noms " in *" $s "*) ok "Secret du Worker $s" "posé" ;; *) fac "Secret du Worker $s" "absent : la fonction reste coupée (wrangler secret put $s --name $WORKER)" ;; esac
               done
             else fac "Worker $WORKER" "pas encore déployé (premier passage de Production)"; fi
           fi
           if [ -n "$LECTURE" ]; then ok "Lecture du trafic (CLOUDFLARE_LECTURE)" "posée"; else fac "Lecture du trafic (CLOUDFLARE_LECTURE)" "absente : la console ne montrera pas le trafic"; fi
+          # Google Search Console : facultatif — un avertissement s'il manque, jamais un échec (le JSON n'est pas écrit ici).
+          if [ -z "$GOOGLE_SC" ]; then
+            fac "Google Search Console (GOOGLE_SEARCH_CONSOLE_COMPTE)" "absent : rien n'est relevé chez Google ; la console (Référencement) et le backoffice le disent"
+            echo "::warning::GOOGLE_SEARCH_CONSOLE_COMPTE absent : Search Console ne sera pas relevée."
+          elif printf '%s' "$GOOGLE_SC" | jq -e '(.client_email | type == "string") and (.private_key | type == "string" and test("PRIVATE KEY"))' > /dev/null 2>&1; then
+            ok "Google Search Console (GOOGLE_SEARCH_CONSOLE_COMPTE)" "posé : le JSON d'un compte de service, lisible"
+          else
+            fac "Google Search Console (GOOGLE_SEARCH_CONSOLE_COMPTE)" "illisible : le JSON entier du compte de service, tel que Google le fait télécharger"
+            echo "::warning::GOOGLE_SEARCH_CONSOLE_COMPTE illisible : Search Console ne sera pas relevée."
+          fi
 
           # --- Supabase -----------------------------------------------------------------------
           if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then

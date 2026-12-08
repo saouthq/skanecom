@@ -26,7 +26,7 @@ const NOMS: Record<TacheLue["tache"], { nom: string; rythme: string; unite: [str
   expirations: { nom: "Commandes non confirmées annulées d'office", rythme: "chaque heure, pour les boutiques qui l'ont réglé", unite: ["commande", "commandes"], feminin: true },
   // Le référencement : Bing prévenu des pages changées ; ce que Google voit de chaque boutique, relevé.
   indexnow: { nom: "Pages changées annoncées à Bing (IndexNow)", rythme: "chaque heure, pour les boutiques référencées", unite: ["page", "pages"], feminin: true },
-  search_console: { nom: "Relevés de Google Search Console", rythme: "chaque jour, pour les boutiques reliées à Search Console", unite: ["boutique", "boutiques"], feminin: true },
+  search_console: { nom: "Relevés de Google Search Console", rythme: "chaque jour, pour chaque boutique référençable (avec le compte de service de Google), puis les rapports mensuels ; voir Référencement", unite: ["boutique", "boutiques"], feminin: true },
 };
 /** « dû », « dus », « due », « dues » : l'accord avec l'unité de la tâche. */
 const du = (t: TacheLue) => (NOMS[t.tache].feminin ? (t.dus > 1 ? "dues" : "due") : t.dus > 1 ? "dus" : "dû");

@@ -18,6 +18,8 @@
 #   PROD_SUPABASE_SERVICE_ROLE_KEY   la clé service_role (legacy) de skanecom-prod
 #   PROD_COURRIELS_ENVOI             « brevo:<clé>:<adresse> » ou « resend:<clé>:<adresse> »
 #   CLOUDFLARE_LECTURE               facultatif : le trafic (clé en lecture)
+#   GOOGLE_SEARCH_CONSOLE_COMPTE     facultatif : le JSON du compte de service Google (Search Console,
+#                                    lecture seule) ; absent, un avertissement, et rien n'est relevé
 name: Production
 
 on:
@@ -205,6 +207,7 @@ jobs:
         env:
           DEUX_TEMPS: ${{ inputs.deux_temps }}
           CLOUDFLARE_LECTURE: ${{ secrets.CLOUDFLARE_LECTURE }}
+          GOOGLE_SEARCH_CONSOLE_COMPTE: ${{ secrets.GOOGLE_SEARCH_CONSOLE_COMPTE }}
         run: |
           W="$SKANECOM_WORKER"
           CROCHET="v1,whsec_$(printf '%s' "skanecom-crochet-courriel:$SUPABASE_SERVICE_ROLE_KEY" | sha256sum | cut -c1-64 | xxd -r -p | base64 -w0)"
@@ -221,6 +224,20 @@ jobs:
           a SMS_ENVOI aucun
           for s in SKANFACT_URL SKANFACT_ENTREPRISE SKANFACT_CLE SKANFACT_AVIS_SECRET TURNSTILE_CLE_SITE TURNSTILE_SECRET; do a "$s" aucune; done
           for s in CLOUDFLARE_DOMAINES CLOUDFLARE_REGISTRAR; do a "$s" aucun; done
+          # Google Search Console (ce que Google voit de chaque boutique, application/src/lib/search-console.ts) :
+          # facultatif. Posé depuis le secret du dépôt s'il est lisible ; sinon un avertissement, jamais un échec,
+          # et « aucun » s'il n'y a rien (une valeur posée à la main reste).
+          if [ -n "$GOOGLE_SEARCH_CONSOLE_COMPTE" ] && printf '%s' "$GOOGLE_SEARCH_CONSOLE_COMPTE" \
+               | jq -e '(.client_email | type == "string") and (.private_key | type == "string" and test("PRIVATE KEY"))' > /dev/null 2>&1; then
+            poser GOOGLE_SEARCH_CONSOLE_COMPTE "$GOOGLE_SEARCH_CONSOLE_COMPTE"
+          else
+            if [ -n "$GOOGLE_SEARCH_CONSOLE_COMPTE" ]; then
+              echo "::warning::GOOGLE_SEARCH_CONSOLE_COMPTE illisible (le JSON entier du compte de service, tel que Google le donne) : non posé."
+            else
+              echo "::warning::GOOGLE_SEARCH_CONSOLE_COMPTE absent : Search Console n'est pas relevée (la console et le backoffice le disent)."
+            fi
+            a GOOGLE_SEARCH_CONSOLE_COMPTE aucun
+          fi
           # Posés une fois, au hasard : changés, les clés chiffrées des boutiques ne se reliraient plus.
           printf '%s' "$deja" | grep -q '"SKANFACT_CHIFFRE"' || poser SKANFACT_CHIFFRE "$(openssl rand -base64 32 | tr -d '\n')"
           printf '%s' "$deja" | grep -q '"SKANFACT_SECRET"' || poser SKANFACT_SECRET "$(openssl rand -hex 32)"

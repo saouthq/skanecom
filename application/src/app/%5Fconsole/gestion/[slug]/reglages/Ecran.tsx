@@ -18,6 +18,7 @@ import { typographie } from "@/lib/typographie";
 import { cadreDeGestion } from "@/lib/gestion/pages";
 import { adresseVitrine } from "@/lib/console/libelles";
 import { descriptionBoutique, titreBoutique } from "@/lib/seo";
+import { etatCompte } from "@/lib/search-console";
 
 /* ============================================================================
    LES RÉGLAGES DE LA BOUTIQUE — « quand t'as un doute, fais les deux et
@@ -241,6 +242,8 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
           .then(({ data }) => data as { total: number; pretes: number } | null),
       ])
     : [[null, null] as const, null];
+  // Le compte de service de SkanEcom chez Google (lib/search-console.ts) : son adresse, à ajouter à la propriété.
+  const compteGoogle = etatCompte();
   const retraitActif = Boolean(r.get("retrait.adresse")?.module_actif);
   const savActif = Boolean(r.get("sav.garantie_mois")?.module_actif);
   const avisActif = Boolean(r.get("avis.moderation")?.module_actif);
@@ -315,7 +318,8 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
       avisActif ? (v("avis.moderation") === "automatique" ? "avis publiés aussitôt" : "avis relus avant publication") : null].filter(Boolean).join(" · "),
     publicite: [texteDe("pub.pixel_meta") ? "Pixel Meta" : null, texteDe("pub.pixel_tiktok") ? "pixel TikTok" : null].filter(Boolean).join(" · ") || "Aucun pixel",
     referencement: [texteDe("seo.google_verification") ? "Google validé" : null, texteDe("seo.bing_verification") ? "Bing validé" : null,
-      v("seo.flux_google") ? "flux produits" : null, v("seo.robots_ia") === "refuser" ? "assistants refusés" : null]
+      v("seo.flux_google") ? "flux produits" : null, v("seo.robots_ia") === "refuser" ? "assistants refusés" : null,
+      v("seo.rapport_mensuel") ? "rapport mensuel" : null]
       .filter(Boolean).join(" · ") || "À déclarer à Google",
     legal: manquants.length ? `${manquants.length} information${manquants.length > 1 ? "s" : ""} à compléter` : "Complètes",
     donnees: `${exports.length} fichiers à télécharger`,
@@ -1289,6 +1293,27 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                           defaultValue={texteDe("seo.bing_verification")} maxLength={400} placeholder="Collez la balise ou son code" aria-describedby="seo-bing-aide" />
                         <span className="aide" id="seo-bing-aide">Bing Webmaster Tools → méthode « Balise meta ». Bing nourrit aussi ChatGPT et Copilot. Plus simple : « Importer depuis Google Search Console », sans code.</span>
                       </div>
+                    </div>
+                    {/* Google Search Console, relevée chaque jour par SkanEcom (migration …_search_console). */}
+                    <h3 className="rg-sous-titre">Ce que Google voit de la boutique</h3>
+                    <p className="rg-fixe rg-seo-etat">
+                      <Icone nom="graphique" taille={15} />
+                      <span>Apparitions, clics, position, recherches, pages indexées : relevés chaque jour dans Google Search Console.{" "}
+                        <Link href={`/gestion/${slug}/google`}>Votre boutique dans Google</Link></span>
+                    </p>
+                    <ul className="rg-inters" role="list">
+                      <Interrupteur cle="seo.rapport_mensuel" ferme={ferme("seo.rapport_mensuel")} valeur={Boolean(v("seo.rapport_mensuel"))} titre="Le rapport mensuel par e-mail"
+                        aide="Au début de chaque mois, le propriétaire reçoit les chiffres de Google du mois écoulé, comparés au mois d'avant. Seulement s'ils ont été relevés : sans relevé, aucun e-mail." />
+                    </ul>
+                    <div className="champ">
+                      <label htmlFor="seo-propriete">Propriété Search Console <span className="discret">(facultatif)</span></label>
+                      <input id="seo-propriete" name="seo.search_console_propriete" autoComplete="off" spellCheck={false}
+                        defaultValue={texteDe("seo.search_console_propriete")} maxLength={300} placeholder={vitrineSeo ? `sc-domain:${vitrineSeo.replace(/^https?:\/\/(www\.)?/, "").replace(/[:/].*$/, "")}` : "sc-domain:votre-domaine.tn"}
+                        aria-describedby="seo-propriete-aide" />
+                      <span className="aide" id="seo-propriete-aide">
+                        Vide : SkanEcom la trouve seul (le domaine, puis l&apos;adresse de la boutique). À remplir seulement si votre propriété est autre, telle que Search Console l&apos;écrit.
+                        {compteGoogle.email ? <> Pour qu&apos;elle soit lue, ajoutez <code>{compteGoogle.email}</code> comme utilisateur (accès restreint) dans ses paramètres.</> : null}
+                      </span>
                     </div>
                     <h3 className="rg-sous-titre">Donner vos produits à Google</h3>
                     <ul className="rg-inters" role="list">

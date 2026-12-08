@@ -1,40 +1,35 @@
 import { Icone } from "@/components/console/Icone";
+import { assezMesuree, verdictVitesse, vitesseLisible as lisible, MESURES_MINIMUM as MINIMUM, type CleVitesse, type MesureVitesse as Mesure } from "@/lib/vitesse";
 
 /* ============================================================================
    LA VITESSE RÉELLE DES PAGES (migration …_referencement_vitesse) — ce que
    les navigateurs des visiteurs ont mesuré, pas un essai de laboratoire : la
    valeur que 75 % des pages vues ne dépassent pas, celle que Google retient
    pour classer (« Core Web Vitals »). Trois mesures, chacune avec ses deux
-   seuils publics : rapide, à améliorer, lente.
+   seuils publics : rapide, à améliorer, lente (lib/vitesse.ts).
    ========================================================================== */
 
-type Mesure = { n: number; p75: number | null };
 export type Vitesse = {
   jours: number;
   appareils: Record<"telephone" | "ordinateur", { lcp: Mesure; inp: Mesure; cls: Mesure }>;
   genres: Record<"accueil" | "rayon" | "fiche", Mesure>;
 };
 
-/** Assez de pages vues pour qu'un chiffre veuille dire quelque chose. */
-const MINIMUM = 20;
-const SEUILS = { lcp: [2500, 4000], inp: [200, 500], cls: [0.1, 0.25] } as const;
 const NOMS = {
   lcp: { titre: "Affichage", aide: "Le temps que met le contenu principal à paraître." },
   inp: { titre: "Réaction", aide: "Le temps que met la page à répondre à un toucher." },
   cls: { titre: "Stabilité", aide: "Ce qui bouge sous le doigt pendant le chargement (0 : rien)." },
 } as const;
 
-const DECIMAL = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
-const CENTIEME = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** Le mot et la couleur d'un verdict (les mêmes à la console, Référencement). */
+export const VERDICTS_VITESSE = {
+  rapide: { nom: "Rapide", ton: "ui-etat-vert" },
+  moyenne: { nom: "À améliorer", ton: "ui-etat-ambre" },
+  lente: { nom: "Lente", ton: "ui-etat-rouge" },
+} as const;
 
-function lisible(cle: keyof typeof SEUILS, v: number): string {
-  if (cle === "cls") return CENTIEME.format(v);
-  return v >= 1000 ? `${DECIMAL.format(v / 1000)} s` : `${Math.round(v)} ms`;
-}
-
-function verdict(cle: keyof typeof SEUILS, v: number): { nom: string; ton: string } {
-  const [bon, moyen] = SEUILS[cle];
-  return v <= bon ? { nom: "Rapide", ton: "ui-etat-vert" } : v <= moyen ? { nom: "À améliorer", ton: "ui-etat-ambre" } : { nom: "Lente", ton: "ui-etat-rouge" };
+function verdict(cle: CleVitesse, v: number): { nom: string; ton: string } {
+  return VERDICTS_VITESSE[verdictVitesse(cle, v)];
 }
 
 export function VitessePages({ vitesse }: { vitesse: Vitesse | null }) {
@@ -42,7 +37,7 @@ export function VitessePages({ vitesse }: { vitesse: Vitesse | null }) {
   const tel = vitesse.appareils.telephone;
   const ordi = vitesse.appareils.ordinateur;
   const mesurees = Math.max(tel.lcp.n, tel.inp.n, tel.cls.n);
-  const assez = (m: Mesure) => m.n >= MINIMUM && m.p75 !== null;
+  const assez = assezMesuree;
   const genres = (["accueil", "rayon", "fiche"] as const).filter((g) => assez(vitesse.genres[g]));
   const nomGenre = { accueil: "l'accueil", rayon: "les rayons", fiche: "les fiches" } as const;
 

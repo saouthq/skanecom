@@ -23,7 +23,9 @@ import { creeTesteur } from "./testeur.mjs";
    6. Au téléphone : l'inventaire de la réserve, un écart, relu au journal.
    7. Les données : le journal du stock et le catalogue en tableur, relus.
    8. Le catalogue : une caractéristique complétée en série ; les fiches
-      vues par Google.
+      vues par Google ; la boutique dans Google (Search Console : une
+      propriété illisible refusée aux Réglages, puis l'écran — ses chiffres
+      relevés, ou la marche à suivre avec l'adresse du compte de SkanEcom).
    9. Tout revient comme avant : les pièces du conteneur ressortent du stock
       (un inventaire du lieu), les deux valises retrouvent leur prix
       d'achat, les réglages leur état de départ, le compte du gérant n'a
@@ -850,6 +852,58 @@ await etape("les fiches, vues par Google", async () => {
     verifie(new URL(page.url()).pathname === vers && h1.startsWith(nom), `une fiche de la liste s'ouvre d'un clic, pour la corriger (« ${nom} » → « ${h1.slice(0, 60)} »)`);
   } else {
     verifie((await page.locator(".message-succes").innerText()).includes("Rien à corriger"), "toutes les fiches sont complètes : l'écran le dit");
+  }
+});
+
+await etape("la boutique dans Google : depuis Réglages → Référencement, ses chiffres relevés ou la marche à suivre", async () => {
+  await page.goto(`${B}/reglages/referencement`, { waitUntil: "networkidle" });
+  const section = page.locator("section:has(#t-referencement)");
+  const champ = section.locator('input[name="seo.search_console_propriete"]');
+  verifie(await champ.count() === 1 && await section.locator('input[name="seo.rapport_mensuel"]').count() === 1,
+    "Réglages → Référencement : la propriété Search Console et le rapport mensuel s'y règlent");
+  const proprieteAvant = await champ.inputValue();
+  const rapportAvant = await section.locator('input[name="seo.rapport_mensuel"]').isChecked();
+  // Une propriété illisible : la base la refuse, et le dit ; rien ne change.
+  await clic(page, champ);
+  await champ.fill("");
+  await tape(page, "ma boutique");
+  await envoie(section.getByRole("button", { name: "Enregistrer" }));
+  const refus = espaces(await page.locator("section:has(#t-referencement)").innerText());
+  verifie(refus.includes("Propriété Search Console illisible"), `une propriété illisible est refusée (« ${refus.match(/Propriété Search Console illisible[^»]*»/)?.[0] ?? ""} »)`);
+  await page.reload({ waitUntil: "networkidle" });
+  const relu = page.locator("section:has(#t-referencement)");
+  verifie(await relu.locator('input[name="seo.search_console_propriete"]').inputValue() === proprieteAvant
+    && await relu.locator('input[name="seo.rapport_mensuel"]').isChecked() === rapportAvant, "rien n'a changé : la propriété et le rapport sont ceux d'avant");
+
+  await clic(page, relu.getByRole("link", { name: "Votre boutique dans Google" }));
+  await page.waitForURL(/\/google$/);
+  await page.waitForLoadState("networkidle");
+  verifie((await page.locator("h1").innerText()).trim() === "Votre boutique dans Google", "l'écran s'ouvre d'un clic");
+  if (await page.locator("#gg-jours").count()) {
+    // Relevée (un tour des tâches de fond est passé) : les chiffres de Google, deux graphiques d'une mesure chacun.
+    verifie(await page.locator(".tb-chiffre").count() === 4, "quatre chiffres : apparitions, clics, position, sur le nom de la boutique");
+    const graphes = page.locator(".gg-barres");
+    verifie(await graphes.count() === 2 && await graphes.first().locator("li").count() === 28 && await graphes.last().locator("li").count() === 28,
+      "deux graphiques de 28 jours : les apparitions, les clics");
+    const derniere = graphes.first().locator("li").last();
+    await derniere.focus();
+    verifie(await derniere.locator(".gg-bulle").isVisible(), `au clavier, la dernière colonne dit son jour et son chiffre (« ${espaces(await derniere.getAttribute("aria-label"))} »)`);
+    await clic(page, page.locator("summary", { hasText: "Le tableau jour par jour" }));
+    const cellules = await page.locator("section[aria-labelledby='gg-jours'] details.gg-suite table tbody tr td:nth-child(2)").allInnerTexts();
+    const somme = cellules.reduce((n, x) => n + (Number(x.replace(/\D/g, "")) || 0), 0);
+    const tuile = Number((await page.locator(".tb-chiffre").first().locator(".tb-valeur").innerText()).replace(/\D/g, ""));
+    verifie(cellules.length === 28 && somme === tuile, `le tableau jour par jour redit les apparitions de la tuile (${somme} = ${tuile})`);
+    verifie(await page.locator("section[aria-labelledby='gg-recherches'] table tbody tr").count() > 0, "les recherches où la boutique est apparue");
+    verifie(await page.locator("section[aria-labelledby='gg-index'] .gg-pages li").count() > 0, "l'indexation de l'accueil et des fiches récentes");
+    await capture(page, "achats-google", true);
+  } else {
+    // Pas encore relevée : la marche à suivre, avec l'adresse du compte de SkanEcom (celle du poste, outils/api-locale.sh).
+    const texte = espaces(await page.locator("main").innerText());
+    verifie(texte.includes("Ouvrir vos chiffres à SkanEcom") && texte.includes("releves-search-console@skanecom-local.test") && texte.includes("Restreint"),
+      "pas encore relevée : la marche à suivre, l'adresse à ajouter en lecture à la propriété");
+    verifie(await page.getByRole("button", { name: "Copier l'adresse" }).count() === 1, "l'adresse se copie d'un geste");
+    verifie(!texte.includes("apparitions"), "aucun chiffre tant que Google n'en a pas donné");
+    await capture(page, "achats-google-a-ouvrir", true);
   }
 });
 

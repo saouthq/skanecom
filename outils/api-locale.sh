@@ -162,6 +162,16 @@ CONF
     setsid "$GOTRUE_DOSSIER/auth" serve > "$OUTILS/gotrue.log" 2>&1 < /dev/null &
     echo $! > "$OUTILS/gotrue.pid"
   )
+  # Google Search Console simulée (outils/google-dev.mjs) : un compte de service de DÉVELOPPEMENT,
+  # tiré une fois (hors dépôt) ; le simulateur vérifie chaque assertion avec sa clé. Son adresse
+  # (.test) ne sert qu'ici.
+  [ -s "$OUTILS/google-dev-compte.json" ] || node -e '
+    const c = require("node:crypto");
+    const { privateKey } = c.generateKeyPairSync("rsa", { modulusLength: 2048 });
+    process.stdout.write(JSON.stringify({ type: "service_account", project_id: "skanecom-local", private_key_id: c.randomBytes(20).toString("hex"),
+      private_key: privateKey.export({ type: "pkcs8", format: "pem" }), client_email: "releves-search-console@skanecom-local.test",
+      token_uri: "http://127.0.0.1:54321/google-dev/token" }));
+  ' > "$OUTILS/google-dev-compte.json"
   # La clé de dépôt des fichiers (le relais tient lieu de R2) : l'application
   # la présente, c'est sa clé de service (src/lib/gestion/fichiers.ts).
   # Il tient aussi lieu de SkanFact (outils/skanfact-dev.mjs) : l'entreprise,
@@ -209,6 +219,9 @@ ENV
     printf 'CLOUDFLARE_DOMAINES=relais\n'
     printf 'CLOUDFLARE_REGISTRAR=relais\n'
     printf 'CLOUDFLARE_TRAFIC=relais\n'
+    # Google Search Console, simulée par le relais (outils/google-dev.mjs) : le JSON du compte de
+    # service de développement (la base locale mène l'application au simulateur, comme pour Konnect).
+    printf "GOOGLE_SEARCH_CONSOLE_COMPTE='%s'\n" "$(cat "$OUTILS/google-dev-compte.json")"
   } > "$RACINE/application/.dev.vars"
 
   # Jusqu'à une minute : au premier démarrage, GoTrue passe ses propres

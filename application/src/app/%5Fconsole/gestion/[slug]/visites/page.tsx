@@ -222,7 +222,8 @@ export default async function PageVisites({
               <div className="carte-tete">
                 <div>
                   <h2 id="vi-sources" className="carte-titre-icone"><Icone nom="lien" /> D&apos;où ils viennent</h2>
-                  <p>Le site d&apos;où arrive chaque visiteur. « Direct » : l&apos;adresse tapée, ou un lien envoyé par WhatsApp ou SMS.</p>
+                  <p>Le site d&apos;où arrive chaque visiteur. « Direct » : l&apos;adresse tapée, ou un lien envoyé par WhatsApp ou SMS.
+                    {" "}<Link href={`/gestion/${slug}/google`}>Ce que Google montre de la boutique</Link>.</p>
                 </div>
               </div>
               <ul className="tb-origines vi-sources" role="list">
