@@ -6,7 +6,7 @@ import { FILTRES_VIDES, type Filtres } from "@/lib/filtres";
 import { urlFichier } from "@/lib/photos";
 import {
   assistantsAutorises, attributDe, boutiqueLd, cheminDeclinaison, codeDeValidation, critereSeul, descriptionBoutique, echappeXml, filLd,
-  fluxOuvert, fraisPour, gtinDe, idDeGroupe, indexable, type Ld, marqueDe, offreLd, pageFiltree, paginee, partageFiche, produitLd, racineDe,
+  fluxOuvert, fraisPour, gtinDe, idDeGroupe, indexable, type Ld, marqueDe, offreLd, pageFiltree, paginee, partageFiche, balisesProduit, produitLd, racineDe,
   ROBOTS_IA, scriptLd, seReference, SEUIL_PAGE_FILTREE, texteBrut, titreBoutique, validations,
 } from "@/lib/seo";
 import { themeDeLaBoutique } from "@/lib/theme";
@@ -751,42 +751,47 @@ describe("produitLd : une fiche à plusieurs déclinaisons devient un ProductGro
   });
 });
 
-describe("partageFiche : la fiche partagée se présente comme un produit (Open Graph)", () => {
+describe("partageFiche et balisesProduit : la fiche partagée se présente comme un produit (Open Graph)", () => {
   const og = { url: "/produit/valise-cabine-55", title: "Valise cabine 55 cm", description: "Valise cabine 55 cm — 189,000 TND." };
   const studio = () => cadre({ theme: themeDeLaBoutique({ code: "studio", textes: {} }) });
 
-  test("og:type « product », au prix le plus bas des déclinaisons en vente, en TND ; l'openGraph, lui, sans type", () => {
-    const p = partageFiche(cadre(), produit({ variantes: [variante({ prix_millimes: 199000 }), variante({ id: "v2", prix_millimes: 0 }), variante({ id: "v3", prix_millimes: 189500 })] }), og);
-    expect(p.other).toEqual({ "og:type": "product", "product:price:amount": "189.500", "product:price:currency": "TND" });
-    expect(p.openGraph).toEqual({ siteName: "Maymar", locale: "fr_TN", ...og });
+  test("l'openGraph de la fiche : le nom de la boutique, la langue, sans type (la page écrit le sien)", () => {
+    expect(partageFiche(cadre(), og)).toEqual({ openGraph: { siteName: "Maymar", locale: "fr_TN", ...og } });
+  });
+
+  test("og:type « product », au prix le plus bas des déclinaisons en vente, en TND", () => {
+    expect(balisesProduit(cadre(), produit({ variantes: [variante({ prix_millimes: 199000 }), variante({ id: "v2", prix_millimes: 0 }), variante({ id: "v3", prix_millimes: 189500 })] }))).toEqual([
+      { propriete: "og:type", contenu: "product" },
+      { propriete: "product:price:amount", contenu: "189.500" },
+      { propriete: "product:price:currency", contenu: "TND" },
+    ]);
   });
 
   test("prix masqués, ou aucune déclinaison à prix : un produit, sans prix", () => {
-    expect(partageFiche(cadre({ prixMasques: true }), produit(), og).other).toEqual({ "og:type": "product" });
-    expect(partageFiche(cadre(), produit({ variantes: [variante({ prix_millimes: 0 })] }), og).other).toEqual({ "og:type": "product" });
+    expect(balisesProduit(cadre({ prixMasques: true }), produit())).toEqual([{ propriete: "og:type", contenu: "product" }]);
+    expect(balisesProduit(cadre(), produit({ variantes: [variante({ prix_millimes: 0 })] }))).toEqual([{ propriete: "og:type", contenu: "product" }]);
   });
 
   test("une réalisation du Studio reste une page (« website »), sans balise de produit", () => {
-    const p = partageFiche(studio(), produit(), og);
-    expect(p.openGraph).toMatchObject({ type: "website", siteName: "Maymar", ...og });
-    expect(p).not.toHaveProperty("other");
+    expect(partageFiche(studio(), og).openGraph).toMatchObject({ type: "website", siteName: "Maymar", ...og });
+    expect(balisesProduit(studio(), produit())).toEqual([]);
   });
 
-  /* Le HTML que la vitrine écrit (vinext) : l'openGraph de la boutique (layout, « website ») puis celui
-     de la fiche ; la fiche le remplace en entier, son og:type vient de `other`. */
+  /* Le HTML des métadonnées (vinext) : l'openGraph de la boutique (layout, « website ») puis celui de la
+     fiche, qui le remplace en entier — sans type pour une fiche à vendre : son og:type « product » est
+     écrit par la page, en property= (vérifié dans le HTML servi par parcours:seo). */
   const boutique = { title: { default: "Maymar", template: "%s | Maymar" }, openGraph: { type: "website", siteName: "Maymar", locale: "fr_TN", title: "Maymar", description: "Valises." } };
   const ogTypes = (html: string) => [...html.matchAll(/<meta (?:name|property)="og:type" content="([^"]*)"/g)].map((m) => m[1]);
 
-  test("le HTML d'une fiche : un seul og:type, « product », et son prix", () => {
-    const html = renderMetadataToHtml(mergeMetadata([boutique, { title: "Valise cabine 55 cm", ...partageFiche(cadre(), produit(), og) }]), og.url);
-    expect(ogTypes(html)).toEqual(["product"]);
-    expect(html).toContain('<meta name="product:price:amount" content="189.000">');
-    expect(html).toContain('<meta name="product:price:currency" content="TND">');
+  test("le HTML des métadonnées d'une fiche : aucun og:type (celui de la boutique est remplacé), le titre partagé", () => {
+    const html = renderMetadataToHtml(mergeMetadata([boutique, { title: "Valise cabine 55 cm", ...partageFiche(cadre(), og) }]), og.url);
+    expect(ogTypes(html)).toEqual([]);
+    expect(html).not.toContain('name="og:type"');
     expect(html).toContain('<meta property="og:title" content="Valise cabine 55 cm">');
   });
 
   test("le HTML d'une réalisation du Studio : un seul og:type, « website »", () => {
-    const html = renderMetadataToHtml(mergeMetadata([boutique, { title: "Atelier", ...partageFiche(studio(), produit(), og) }]), og.url);
+    const html = renderMetadataToHtml(mergeMetadata([boutique, { title: "Atelier", ...partageFiche(studio(), og) }]), og.url);
     expect(ogTypes(html)).toEqual(["website"]);
     expect(html).not.toContain("product:price");
   });

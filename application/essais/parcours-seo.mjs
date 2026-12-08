@@ -79,10 +79,12 @@ function lecture(html) {
     langue: balise(html, /<html[^>]*\slang="([^"]*)"/),
     h1: (html.match(/<h1[\s>]/g) ?? []).length,
     sansAlt: (html.match(/<img\b(?![^>]*\balt=)[^>]*>/g) ?? []).length,
-    // Open Graph : og:type (« product » passe par metadata.other, écrit en name=), le prix de la fiche partagée.
-    ogTypes: [...html.matchAll(/<meta (?:name|property)="og:type" content="([^"]*)"/g)].map((m) => decode(m[1])),
-    prixOg: balise(html, /<meta (?:name|property)="product:price:amount" content="([^"]*)"/),
-    deviseOg: balise(html, /<meta (?:name|property)="product:price:currency" content="([^"]*)"/),
+    // Open Graph, en property= comme Facebook le lit (la fiche écrit son og:type « product » et son prix
+    // elle-même, lib/seo.ts balisesProduit) ; un og:type en name= est compté à part : c'est un défaut.
+    ogTypes: [...html.matchAll(/<meta property="og:type" content="([^"]*)"/g)].map((m) => decode(m[1])),
+    ogTypesName: (html.match(/<meta name="og:type"/g) ?? []).length,
+    prixOg: balise(html, /<meta property="product:price:amount" content="([^"]*)"/),
+    deviseOg: balise(html, /<meta property="product:price:currency" content="([^"]*)"/),
     // La page suivante d'une liste (le lien « Suivante » de components/Listing.tsx).
     suivante: balise(html, /<a\b[^>]*\brel="next"[^>]*\bhref="([^"]+)"/) ?? balise(html, /<a\b[^>]*\bhref="([^"]+)"[^>]*\brel="next"/),
     ld,
@@ -164,6 +166,7 @@ for (const b of BOUTIQUES) await etape(b.nom, async () => {
     dit(!l.ld.includes("illisible"), `${chemin} : un bloc de données structurées est illisible`);
     dit(l.sansAlt === 0, `${chemin} : ${l.sansAlt} photo(s) sans texte de remplacement`);
     dit(l.ogTypes.length === 1, `${chemin} : ${l.ogTypes.length} og:type (un seul attendu : ${l.ogTypes.join(", ") || "aucun"})`);
+    dit(l.ogTypesName === 0, `${chemin} : og:type écrit en name= (${l.ogTypesName} fois) : Facebook lit property=`);
     if (l.titre) titres.set(l.titre, [...(titres.get(l.titre) ?? []), chemin]);
     if (l.description && chemin.startsWith("/produit/")) descriptions.set(l.description, [...(descriptions.get(l.description) ?? []), chemin]);
 

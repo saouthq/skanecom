@@ -20,7 +20,7 @@ import { cadre as chargeCadre, marqueAffichee, paiementsDe, type Cadre } from "@
 import { achetesEnsemble, chargeProduit, listeProduits, lotsDesProduits, prixDepuis, produitRetire, varianteParDefaut, type Produit } from "@/lib/catalogue";
 import type { Lot } from "@/lib/lots";
 import { photosDeLaFiche, photosProduit } from "@/lib/photos";
-import { filLd, partageFiche, produitLd, scriptLd } from "@/lib/seo";
+import { balisesProduit, filLd, partageFiche, produitLd, scriptLd } from "@/lib/seo";
 import { chargeAvis, type AvisProduit as Avis } from "@/lib/avis";
 import { formatePrix } from "@/lib/prix";
 import { lienConseil } from "@/lib/faits";
@@ -85,8 +85,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     title: produit.meta_titre_fr ? { absolute: produit.meta_titre_fr } : nom,
     description: resume,
     alternates: { canonical: `/produit/${slug}` },
-    // Partagée, la fiche se présente comme un produit, avec son prix : og:type « product » (lib/seo.ts).
-    ...partageFiche(cadre, produit, { url: `/produit/${slug}`, title: nom, description: resume, ...(partage ? { images: [partage] } : {}) }),
+    // Partagée : le nom, la description, la photo ; son og:type « product » et son prix, la page les écrit (lib/seo.ts).
+    ...partageFiche(cadre, { url: `/produit/${slug}`, title: nom, description: resume, ...(partage ? { images: [partage] } : {}) }),
   };
 }
 
@@ -157,6 +157,8 @@ export default async function FicheProduit({ params }: Params) {
 
   return (
     <Gabarit className={gabarit === "technique" ? "enveloppe flex-1" : "flex-1"}>
+      {/* Partagée, la fiche se présente comme un produit, avec son prix (React place ces balises dans le <head>). */}
+      {balisesProduit(cadre, produit).map((b) => <meta key={b.propriete} property={b.propriete} content={b.contenu} />)}
       {filStructure ? <script type="application/ld+json" dangerouslySetInnerHTML={scriptLd(filStructure)} /> : null}
       {gabarit === "technique" ? (
         <FicheTechnique cadre={cadre} produit={produit} fil={fil} avis={avis} lots={lots} />

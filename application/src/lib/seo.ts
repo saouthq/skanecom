@@ -358,24 +358,29 @@ function declinaisonsLd(produit: Produit): { variesBy: string[]; declinaison: (v
 
 type ImagePartage = { url: string; width?: number; height?: number; type?: string; alt?: string };
 
-/** Ce que la fiche partagée dit d'elle (Open Graph : WhatsApp, Facebook, Pinterest…), pour ses
- *  métadonnées : un produit (og:type « product »), au prix le plus bas de ses déclinaisons en
- *  vente, en dinars — rien sur le prix aux prix masqués. Next ne connaît pas « product » dans
- *  openGraph.type : il passe par `other`, et l'openGraph de la fiche ne pose alors aucun type (il
- *  remplace en entier celui de la boutique, « website ») — sinon og:type serait écrit deux fois.
- *  Une réalisation du Studio n'est pas un produit à vendre : elle reste « website ». */
-export function partageFiche(cadre: Cadre, produit: Produit, og: { url: string; title: string; description: string; images?: ImagePartage[] }) {
-  // Next remplace l'openGraph du layout en entier : le nom de la boutique et la langue sont redits ici.
+/** L'Open Graph de la fiche partagée (WhatsApp, Facebook, Pinterest…), pour ses métadonnées : Next
+ *  remplace en entier celui de la boutique (« website »), le nom de la boutique et la langue sont
+ *  donc redits. Une fiche à vendre ne pose ici AUCUN type : son og:type « product » et son prix sont
+ *  écrits par la page (balisesProduit) — Next ne connaît pas « product », et `other` les écrirait en
+ *  `name=` quand Facebook lit `property=`. Une réalisation du Studio n'est pas un produit : « website ». */
+export function partageFiche(cadre: Cadre, og: { url: string; title: string; description: string; images?: ImagePartage[] }) {
   const openGraph = { siteName: cadre.boutique.nom, locale: localeOgDe(cadre.boutique.langue_defaut), ...og };
-  if (cadre.theme.structure === "studio") return { openGraph: { type: "website" as const, ...openGraph } };
+  return cadre.theme.structure === "studio" ? { openGraph: { type: "website" as const, ...openGraph } } : { openGraph };
+}
+
+/** Les balises Open Graph d'un produit, que la fiche écrit elle-même (`<meta property=…>`, que React
+ *  place dans le <head>) : og:type « product » et le prix le plus bas de ses déclinaisons en vente,
+ *  en dinars — rien sur le prix aux prix masqués ; rien pour une réalisation du Studio. */
+export function balisesProduit(cadre: Cadre, produit: Produit): { propriete: string; contenu: string }[] {
+  if (cadre.theme.structure === "studio") return [];
   const prix = cadre.prixMasques ? [] : produit.variantes.map((v) => v.prix_millimes).filter((p) => p > 0);
-  return {
-    openGraph,
-    other: {
-      "og:type": "product",
-      ...(prix.length ? { "product:price:amount": prixDecimal(Math.min(...prix)), "product:price:currency": "TND" } : {}),
-    },
-  };
+  return [
+    { propriete: "og:type", contenu: "product" },
+    ...(prix.length ? [
+      { propriete: "product:price:amount", contenu: prixDecimal(Math.min(...prix)) },
+      { propriete: "product:price:currency", contenu: "TND" },
+    ] : []),
+  ];
 }
 
 /** Le fil d'Ariane (schema.org/BreadcrumbList) : l'accueil, puis les étapes ; la dernière est la page même. */
