@@ -1,5 +1,5 @@
 -- =====================================================================
--- 116 · La rédaction des descriptions : un module coupé par défaut, ouvert par la console
+-- 116 · La rédaction par l'IA (descriptions, titres pour Google) : un module coupé par défaut, ouvert par la console
 -- =====================================================================
 begin;
 \ir outils.psql
@@ -15,7 +15,7 @@ select ok(exists (select 1 from plateforme.formule_droits where formule = 'compl
   'la formule complète l''ouvre');
 
 select tests.connecte('proprio_a');
-select is(public.gestion_redaction_etat(tests.id('A')) ->> 'actif', 'false', 'coupé par défaut : pas de bouton « Rédiger la description »');
+select is(public.gestion_redaction_etat(tests.id('A')) ->> 'actif', 'false', 'coupé par défaut : pas de bouton « Proposer avec l''IA »');
 
 reset role;
 insert into plateforme.modules_actifs (boutique_id, module) values (tests.id('A'), 'redaction');

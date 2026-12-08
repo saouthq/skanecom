@@ -73,6 +73,7 @@ export const ACTIONS: Record<string, string> = {
   "administrateur.double_auth_boutiques": "Double authentification de toutes les boutiques : réglage changé",
   "administrateur.lien_affiche": "Liens d'accès : montrés à qui invite, ou envoyés par e-mail seulement",
   "plateforme.alertes": "Alertes de la surveillance : réglage changé",
+  "plateforme.redaction": "Rédaction par l'IA : limite par boutique et par jour changée",
   "plateforme.erreurs_reglees": "Erreurs de l'application marquées réglées",
   "plateforme.maintenance": "Maintenance de toute la plateforme",
   "boutique.maintenance": "Maintenance de la vitrine",

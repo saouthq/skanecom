@@ -29,6 +29,7 @@ export const ECRANS_RESERVES: Record<string, { nom: string; qui: string }> = {
   apparence: { nom: "Éditeur de la vitrine", qui: LA_DIRECTION },
   produit: { nom: "Nouveau produit", qui: "au propriétaire et à l'administrateur" },
   prix: { nom: "Prix en série", qui: "au propriétaire et à l'administrateur" },
+  propositions: { nom: "Propositions de l'IA à relire", qui: "au propriétaire et à l'administrateur" },
   completer: { nom: "Compléter une caractéristique", qui: "au propriétaire et à l'administrateur" },
   saisie: { nom: "Saisir une commande", qui: "au propriétaire, à l'administrateur et à la confirmation" },
   client: { nom: "Nouveau client", qui: "au propriétaire, à l'administrateur et à la confirmation" },

@@ -20,12 +20,14 @@ import { CarteFournisseurs, pointsFournisseurs, type DonneesFournisseurs } from 
 import { CarteTrafic, pointsTrafic, type DonneesTrafic } from "@/components/console/Trafic";
 import { configTrafic } from "@/lib/console/trafic";
 import { MOT_OUVERTURE } from "@/lib/maintenance";
+import { MODELE_PAR_DEFAUT, adresseIA, cleIA, dollars, modeleIA } from "@/lib/gestion/claude";
 
 export const metadata: Metadata = { title: "État technique" };
 
 /* ============================================================================
    L'ÉTAT TECHNIQUE — ce qui fait tourner la plateforme, relu à chaque
-   ouverture : la base, les e-mails, SkanFact, les fichiers, les domaines.
+   ouverture : la base, les e-mails, SkanFact, les fichiers, la rédaction par
+   l'IA (ce qu'elle coûte, sa limite), les domaines.
    Chaque carte dit son état d'un mot (en marche, à regarder, en panne, non
    branché), ses chiffres, et ce qu'il faut regarder, avec où aller. Un
    secret : « posé » ou « manque », jamais sa valeur.
@@ -52,6 +54,14 @@ type ErreurLue = {
   boutique: { id: string; nom: string; slug: string; demonstration: boolean } | null;
 };
 type DonneesErreurs = { erreurs: ErreurLue[]; ouvertes: number; reglees_7j: number; fois_24h: number };
+/** La rédaction par l'IA (public.console_redaction) : l'usage, le coût, la limite. */
+type UsageRedaction = { propositions: number; refusees: number; jetons_entree: number; jetons_sortie: number; jetons_cache: number; cout_micro_usd: number };
+type DonneesRedaction = {
+  limite: number; boutiques_ouvertes: number; modele: string | null;
+  aujourdhui: UsageRedaction; trente_jours: UsageRedaction;
+  relues: { acceptees: number; retouchees: number; ecartees: number; en_attente: number };
+  boutiques: { slug: string; nom: string; demonstration: boolean; aujourdhui: number; propositions: number; refusees: number; cout_micro_usd: number }[];
+};
 const SURFACES: Record<string, string> = { vitrine: "Vitrine", backoffice: "Backoffice", console: "Console", serveur: "Serveur" };
 
 const pire = (points: Point[], sinon: Niveau): Niveau =>
@@ -69,7 +79,7 @@ export default async function EtatTechnique({ searchParams }: { searchParams: Pr
   const jours = [1, 7, 30].includes(Number(v.periode)) ? Number(v.periode) : 7;
   // La version qui répond se note d'abord : la chronologie la montre déjà.
   await noterVersion(service);
-  const [[{ data, error }, dureeBase], { data: dataSurv, error: errSurv }, { data: dataAlertes, error: errAlertes }, { data: dataErreurs, error: errErreurs }, { data: dataPause }, { data: dataChrono, error: errChrono }, { data: dataTaches, error: errTaches }, { data: dataFourn }, { data: dataTrafic, error: errTrafic }] = await Promise.all([
+  const [[{ data, error }, dureeBase], { data: dataSurv, error: errSurv }, { data: dataAlertes, error: errAlertes }, { data: dataErreurs, error: errErreurs }, { data: dataPause }, { data: dataChrono, error: errChrono }, { data: dataTaches, error: errTaches }, { data: dataFourn }, { data: dataTrafic, error: errTrafic }, { data: dataRedaction, error: errRedaction }] = await Promise.all([
     chronometre(() => service.rpc("console_etat_technique", { p_acteur: user.id })),
     lecture("console_surveillance", { p_acteur: user.id }),
     service.rpc("console_alertes", { p_acteur: user.id }),
@@ -79,6 +89,7 @@ export default async function EtatTechnique({ searchParams }: { searchParams: Pr
     service.rpc("console_taches", { p_acteur: user.id }),
     service.rpc("console_fournisseurs", { p_acteur: user.id }),
     service.rpc("console_trafic", { p_acteur: user.id }),
+    service.rpc("console_redaction", { p_acteur: user.id }),
   ]);
   if (error) throw new Error(`État technique illisible : ${error.message}`);
   if (errSurv) throw new Error(`Surveillance illisible : ${errSurv.message}`);
@@ -96,6 +107,8 @@ export default async function EtatTechnique({ searchParams }: { searchParams: Pr
   const fournisseurs = (dataFourn ?? {}) as DonneesFournisseurs;
   if (errTrafic) throw new Error(`Trafic illisible : ${errTrafic.message}`);
   const trafic = dataTrafic as DonneesTrafic;
+  if (errRedaction) throw new Error(`Rédaction par l'IA illisible : ${errRedaction.message}`);
+  const rd = dataRedaction as DonneesRedaction;
   const traficBranche = configTrafic().mode !== "aucun";
   const maintenant = new Date().getTime();
   const superAdmin = role === "super_admin";
@@ -242,6 +255,57 @@ export default async function EtatTechnique({ searchParams }: { searchParams: Pr
     points: pointsFichiers,
   };
 
+  // ---- La rédaction par l'IA (module redaction, lib/gestion/claude.ts) --------
+  // Ce que la plateforme paie : les propositions, les jetons, le coût estimé ; et la limite par boutique et par jour.
+  const cle = cleIA() !== null;
+  const adresse = adresseIA();
+  const t30 = rd.trente_jours;
+  const jour = rd.aujourdhui;
+  const pointsRedaction: Point[] = [];
+  if (!cle && rd.boutiques_ouvertes > 0) {
+    pointsRedaction.push({ niveau: "attention", texte: `La clé ANTHROPIC_API_KEY manque : ${rd.boutiques_ouvertes > 1 ? `les ${rd.boutiques_ouvertes} boutiques qui ont le module ne voient pas` : "la boutique qui a le module ne voit pas"} « Proposer avec l'IA ».` });
+  }
+  if (cle && rd.limite === 0) pointsRedaction.push({ niveau: "attention", texte: "Suspendue (limite à 0) : aucune boutique ne reçoit de proposition." });
+  if (t30.propositions >= 20 && t30.refusees / t30.propositions > 0.3) {
+    pointsRedaction.push({ niveau: "attention", texte: `${Math.round((100 * t30.refusees) / t30.propositions)} % des propositions écartées par la vérification sur 30 jours : la consigne ou le modèle sont à revoir.` });
+  }
+  const parProposition = t30.propositions ? ` · ${dollars(Math.round(t30.cout_micro_usd / t30.propositions))} par proposition` : "";
+  const redaction: Carte = {
+    id: "redaction", titre: "Rédaction par l'IA", icone: "magie",
+    niveau: pire(pointsRedaction, cle ? "ok" : "neutre"),
+    etat: !cle ? "Non branchée" : rd.limite === 0 ? "Suspendue" : pointsRedaction.length ? "À regarder" : "En marche",
+    faits: [
+      ["Clé ANTHROPIC_API_KEY", pose(cle)],
+      ["Modèle", <>{modeleIA()}{modeleIA() !== MODELE_PAR_DEFAUT ? <span className="discret"> (ANTHROPIC_MODELE)</span> : null}</>],
+      ...(adresse ? [["Adresse de l'API", <>{new URL(adresse).host} <span className="discret">(ANTHROPIC_ADRESSE)</span></>] as [string, React.ReactNode]] : []),
+      ["Boutiques avec le module", rd.boutiques_ouvertes.toLocaleString("fr-FR")],
+      ["Limite", rd.limite === 0 ? <b className="et-manque">suspendue (0)</b> : `${pluriel(rd.limite, "proposition", "propositions")} par boutique et par jour`],
+      ["Aujourd'hui", `${pluriel(jour.propositions, "proposition", "propositions")}${jour.refusees ? `, dont ${pluriel(jour.refusees, "écartée", "écartées")}` : ""} · ${dollars(jour.cout_micro_usd)}`],
+      ["Sur 30 jours", `${pluriel(t30.propositions, "proposition", "propositions")}${t30.refusees ? `, dont ${pluriel(t30.refusees, "écartée", "écartées")}` : ""}`],
+      ["Jetons (30 jours)", `${t30.jetons_entree.toLocaleString("fr-FR")} en entrée, ${t30.jetons_cache.toLocaleString("fr-FR")} relus du cache, ${t30.jetons_sortie.toLocaleString("fr-FR")} en sortie`],
+      ["Coût estimé (30 jours)", `${dollars(t30.cout_micro_usd)}${parProposition}`],
+      ["Relues en lot (30 jours)", `${rd.relues.acceptees} acceptées, ${rd.relues.retouchees} retouchées, ${rd.relues.ecartees} écartées${rd.relues.en_attente ? `, ${rd.relues.en_attente} en attente` : ""}`],
+    ],
+    points: pointsRedaction,
+    pied: <>
+      {rd.boutiques.length ? (
+        <p className="aide">
+          Qui l&apos;emploie (30 jours) :{" "}
+          {rd.boutiques.map((x, i) => (
+            <span key={x.slug}>{i ? ", " : ""}<Link href={`/boutiques/${x.slug}`}>{x.nom}</Link> ({x.propositions}, {dollars(x.cout_micro_usd)})</span>
+          ))}.
+        </p>
+      ) : <p className="aide">Aucune proposition ces trente jours.</p>}
+      {superAdmin ? (
+        <form action="/etat/redaction" method="post" className="et-redaction-limite">
+          <label htmlFor="redaction-par-jour">Propositions par boutique et par jour</label>
+          <input id="redaction-par-jour" className="entree" name="par_jour" type="number" inputMode="numeric" min={0} max={1000} required defaultValue={rd.limite} />
+          <button type="submit" className="btn btn-second btn-petit">Enregistrer</button>
+        </form>
+      ) : <p className="aide">Un super-administrateur règle la limite (0 la suspend partout).</p>}
+    </>,
+  };
+
   // ---- Les domaines --------------------------------------------------------
   const enLigne = e.domaines.filter((d) => !hoteLocal(d.hote));
   // Ceux en ligne d'abord (la base les range déjà : en erreur, jamais vérifiés, valables) ; les locaux, à la fin.
@@ -254,7 +318,7 @@ export default async function EtatTechnique({ searchParams }: { searchParams: Pr
   const niveauDomaines = pire(pointsDomaines, enLigne.length ? "ok" : "neutre");
   const etatDomaines = enErreur.length ? "En panne" : aVerifier.length ? "À vérifier" : enLigne.length ? "Valables" : "Local";
 
-  const cartes = [base, courriels, skanfact, fichiers];
+  const cartes = [base, courriels, skanfact, fichiers, redaction];
   const aRegarder = [{ id: "surveillance", titre: "Surveillance", points: pointsSurveillance }, { id: "alertes", titre: "Alertes", points: pointsAlertes }, { id: "taches", titre: "Tâches de fond", points: pointsTaches(taches, maintenant) }, { id: "fournisseurs", titre: "Fournisseurs", points: pointsFournisseurs(fournisseurs) }, { id: "trafic", titre: "Trafic", points: traficBranche ? pointsTrafic(trafic, maintenant) : [] }, { id: "erreurs", titre: "Erreurs", points: pointsErreurs }, { id: "depannage", titre: "Dépannage", points: pointsDepannage }, { id: "version", titre: "Version", points: pointsVersion }, ...cartes, { id: "domaines", titre: "Domaines", points: pointsDomaines }].flatMap((x) => x.points.map((p) => ({ ...p, carte: x.id, titre: x.titre })));
   // Le verdict renvoie à chaque carte concernée, une fois, avec son nombre de points.
   const parCarte = [...new Set(aRegarder.map((p) => p.carte))].map((id) => {

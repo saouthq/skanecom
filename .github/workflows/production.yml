@@ -20,6 +20,11 @@
 #   CLOUDFLARE_LECTURE               facultatif : le trafic (clé en lecture)
 #   GOOGLE_SEARCH_CONSOLE_COMPTE     facultatif : le JSON du compte de service Google (Search Console,
 #                                    lecture seule) ; absent, un avertissement, et rien n'est relevé
+#   PROD_ANTHROPIC_API_KEY           facultatif : la rédaction des fiches par l'IA (Claude, module
+#                                    redaction). Absent : un avertissement, les boutons « Proposer avec
+#                                    l'IA » ne paraissent pas ; rien d'autre ne change.
+# Variable (Settings → Secrets and variables → Actions → Variables), facultative :
+#   ANTHROPIC_MODELE                 un autre modèle que celui par défaut (application/src/lib/gestion/claude.ts)
 name: Production
 
 on:
@@ -189,6 +194,9 @@ jobs:
 
       - name: Compiler l'application (noms et base de production)
         working-directory: application
+        env:
+          # Un autre modèle pour la rédaction par l'IA (variable du dépôt, facultative) ; vide : celui par défaut.
+          ANTHROPIC_MODELE: ${{ vars.ANTHROPIC_MODELE }}
         run: |
           bun install --frozen-lockfile
           node ../outils/annuaire.mjs
@@ -208,6 +216,7 @@ jobs:
           DEUX_TEMPS: ${{ inputs.deux_temps }}
           CLOUDFLARE_LECTURE: ${{ secrets.CLOUDFLARE_LECTURE }}
           GOOGLE_SEARCH_CONSOLE_COMPTE: ${{ secrets.GOOGLE_SEARCH_CONSOLE_COMPTE }}
+          ANTHROPIC_PROD: ${{ secrets.PROD_ANTHROPIC_API_KEY }}
         run: |
           W="$SKANECOM_WORKER"
           CROCHET="v1,whsec_$(printf '%s' "skanecom-crochet-courriel:$SUPABASE_SERVICE_ROLE_KEY" | sha256sum | cut -c1-64 | xxd -r -p | base64 -w0)"
@@ -237,6 +246,15 @@ jobs:
               echo "::warning::GOOGLE_SEARCH_CONSOLE_COMPTE absent : Search Console n'est pas relevée (la console et le backoffice le disent)."
             fi
             a GOOGLE_SEARCH_CONSOLE_COMPTE aucun
+          fi
+          # La rédaction par l'IA (Claude) : facultative. La clé donnée est posée à chaque mise en ligne (une
+          # clé renouvelée suit) ; sans elle, « aucune » (une clé posée à la main reste) et un avertissement.
+          if [ -n "$ANTHROPIC_PROD" ]; then
+            poser ANTHROPIC_API_KEY "$ANTHROPIC_PROD"
+            echo "Rédaction par l'IA : clé posée." >> "$GITHUB_STEP_SUMMARY"
+          else
+            a ANTHROPIC_API_KEY aucune
+            echo "::warning::PROD_ANTHROPIC_API_KEY absent : la rédaction par l'IA reste coupée (les boutons « Proposer avec l'IA » ne paraissent pas). Rien d'autre ne change."
           fi
           # Posés une fois, au hasard : changés, les clés chiffrées des boutiques ne se reliraient plus.
           printf '%s' "$deja" | grep -q '"SKANFACT_CHIFFRE"' || poser SKANFACT_CHIFFRE "$(openssl rand -base64 32 | tr -d '\n')"

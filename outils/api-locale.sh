@@ -195,6 +195,7 @@ NEXT_PUBLIC_CONSOLE_HOTE=console.localhost
 NEXT_PUBLIC_GESTION_HOTE=gestion.localhost
 NEXT_PUBLIC_DOMAINE_BOUTIQUES=localhost
 NEXT_PUBLIC_CIBLE_DNS=vitrines.skanecom.localhost
+ANTHROPIC_ADRESSE=http://127.0.0.1:54321/claude-dev
 ENV
   # Le secret de la console, tel que le Worker le lit (bindings.secret()) :
   # en local, workerd le prend dans application/.dev.vars (hors dépôt).
@@ -222,6 +223,10 @@ ENV
     # Google Search Console, simulée par le relais (outils/google-dev.mjs) : le JSON du compte de
     # service de développement (la base locale mène l'application au simulateur, comme pour Konnect).
     printf "GOOGLE_SEARCH_CONSOLE_COMPTE='%s'\n" "$(cat "$OUTILS/google-dev-compte.json")"
+    # La rédaction par l'IA (module redaction) : le relais tient lieu de l'API Claude
+    # (outils/claude-dev.mjs, désigné par ANTHROPIC_ADRESSE dans api-locale.env) ;
+    # la clé est de développement, jamais une vraie.
+    printf 'ANTHROPIC_API_KEY=cle-du-simulateur\n'
   } > "$RACINE/application/.dev.vars"
 
   # Jusqu'à une minute : au premier démarrage, GoTrue passe ses propres

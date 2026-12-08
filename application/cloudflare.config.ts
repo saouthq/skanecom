@@ -39,13 +39,17 @@ export default defineConfig({
       ...responseStore.applicationWorker.env,
       ASSETS: bindings.assets(),
       IMAGES: bindings.images(),
-      // La rédaction des descriptions (module redaction, src/lib/gestion/redaction.ts) :
-      // un modèle de Workers AI. La liaison n'a pas de simulateur : déclarée, elle
-      // fait ouvrir au serveur local une session distante, qui exige un jeton
-      // Cloudflare. Elle n'est donc déclarée que là où le jeton est (la
-      // construction et le déploiement, .github/workflows/apercu.yml) ; en local
-      // et dans les parcours de la CI, la rédaction rend un brouillon d'essai.
-      ...(process.env.CLOUDFLARE_API_TOKEN ? { AI: bindings.ai() } : {}),
+      // La rédaction des fiches par l'IA (module redaction, src/lib/gestion/claude.ts) :
+      // l'API Claude d'Anthropic. Sa clé est un secret, posé par le déploiement
+      // (« aucune » tant que Skander ne l'a pas donnée : les boutons ne paraissent
+      // pas) ; en local et dans les parcours, une clé de développement, et le
+      // simulateur du relais (outils/claude-dev.mjs) à l'adresse ANTHROPIC_ADRESSE.
+      ANTHROPIC_API_KEY: bindings.secret(),
+      // L'adresse de l'API (le simulateur local) et le modèle (si on change celui
+      // par défaut) : lus dans l'environnement de la construction, passés tels quels.
+      // Absents : l'API d'Anthropic, le modèle par défaut.
+      ...(process.env.ANTHROPIC_ADRESSE ? { ANTHROPIC_ADRESSE: bindings.text(process.env.ANTHROPIC_ADRESSE) } : {}),
+      ...(process.env.ANTHROPIC_MODELE ? { ANTHROPIC_MODELE: bindings.text(process.env.ANTHROPIC_MODELE) } : {}),
       // Photos des produits déposées par le backoffice (src/lib/gestion/fichiers.ts),
       // servies au public par le domaine du bucket (NEXT_PUBLIC_FICHIERS_URL).
       // En local, c'est le relais qui en tient lieu.

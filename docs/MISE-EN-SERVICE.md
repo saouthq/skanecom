@@ -10,7 +10,8 @@ le catalogue et les photos étant prêts.
 | Quoi | Où | Pour |
 | --- | --- | --- |
 | Projet Supabase de production | organisation SkanEcom, région eu-west-3 | la base, l'authentification |
-| Compte Cloudflare + jeton (Workers, R2, Workers AI) | secrets GitHub, jamais dans le dépôt | l'application, les photos, le studio et la rédaction |
+| Compte Cloudflare + jeton (Workers, R2, Workers AI) | secrets GitHub, jamais dans le dépôt | l'application, les photos, le studio |
+| La rédaction par l'IA : `PROD_ANTHROPIC_API_KEY` (une clé de l'API Claude) | secret GitHub, posé sur le Worker (`ANTHROPIC_API_KEY`) à chaque mise en ligne | « Proposer avec l'IA » sur les fiches et en lot (module redaction, ouvert par la console) ; sans elle, les boutons ne paraissent pas, rien d'autre ne change. L'usage et son coût : console → État technique |
 | Le domaine de la boutique (`maymar.tn`) | registrar tunisien agréé | l'adresse de la vitrine |
 | Les SMS : `SMS_ENVOI` = `twilio:<compte>:<jeton>:<expéditeur>` | secret du Worker | le code de l'acheteur à la commande ; sans lui, Réglages → Commandes → vérification par e-mail |
 | Les e-mails : `COURRIELS_ENVOI` = `resend:<clé>:<adresse>` ou `brevo:<clé>:<adresse>` | secret du Worker, domaine vérifié chez le fournisseur | invitations, suivi des commandes, codes par e-mail |

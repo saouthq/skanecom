@@ -1282,29 +1282,51 @@ if (section("2")) {
     verifie(await vignettes().count() === 1, "retirée, il reste l'originale");
   });
 
-  // La rédaction (module redaction, allumée sur Maymar par les données de
-  // démonstration). En local, Workers AI n'existe pas : un brouillon d'essai,
-  // composé des seuls faits de la fiche et dit tel — le geste entier se
-  // vérifie, pas le modèle.
-  await etape("rédiger la description : un brouillon à relire, puis la vitrine", async () => {
+  // La rédaction par l'IA (module redaction, allumée sur Maymar par les données de
+  // démonstration). En local et dans la CI, le relais tient lieu de l'API Claude
+  // (outils/claude-dev.mjs, désigné par ANTHROPIC_ADRESSE) : une proposition tirée
+  // des seules données de la fiche — le geste entier se vérifie, pas le modèle.
+  const proposeIA = async (ia) => {
+    await clic(page, ia.getByRole("button", { name: /Proposer avec l'IA|Une autre proposition/ }));
+    await ia.locator(".ia-panneau").waitFor({ timeout: 30000 });
+  };
+  await etape("proposer avec l'IA la description : à côté de ce qui est écrit, écartée, retouchée, acceptée, puis la vitrine", async () => {
     await onglet(page, "Général");
     const champ = page.locator("#description");
+    const ia = page.locator(".champ:has(#description) .ia");
     const avant = await champ.inputValue();
     const notes = "Coque rigide, fermeture à code.";
-    await champ.fill(notes);
-    await clic(page, page.getByRole("button", { name: "Rédiger la description" }));
-    await page.locator(".redaction[data-etat=pose]").waitFor({ timeout: 15000 });
-    const brouillon = await champ.inputValue();
     const nom = await page.locator("#nom").inputValue();
-    verifie(brouillon.includes(nom) && brouillon.includes(notes), `le brouillon reprend la fiche et les notes : « ${brouillon.replace(/\s+/g, " ").slice(0, 110)}… »`);
-    verifie((await page.locator(".redaction [role=status]").innerText()).includes("Enregistrer la fiche"), "il dit que rien n'est enregistré sans vous");
-    await capture(page, "gestion-redaction");
-    await clic(page, page.getByRole("button", { name: "Revenir à mon texte" }));
+    await champ.fill(notes);
+    await proposeIA(ia);
+    const proposee = await ia.locator(".ia-proposee .ia-texte").innerText();
+    verifie(proposee.includes(nom) && proposee.includes(notes), `la proposition reprend la fiche et les mots du commerçant : « ${proposee.replace(/\s+/g, " ").slice(0, 110)}… »`);
+    verifie((await ia.locator(".ia-colonne").first().innerText()).includes(notes), "à côté d'elle, ce qui est écrit aujourd'hui");
+    verifie(await champ.inputValue() === notes, "rien n'a changé dans le champ tant qu'on n'a rien choisi");
+    verifie(/Il en reste \d+ aujourd'hui|C'était la dernière/.test(await ia.locator("[role=status]").innerText()), "il dit ce qu'il reste de propositions aujourd'hui");
+    await capture(page, "gestion-ia-description");
+    // Écarter : rien ne change.
+    await clic(page, ia.getByRole("button", { name: "Écarter" }));
+    verifie(await ia.locator(".ia-panneau").count() === 0 && await champ.inputValue() === notes, "« Écarter » : la proposition part, le champ n'a pas bougé");
+    // Reprise pour la retoucher, puis « Revenir à mon texte ».
+    await proposeIA(ia);
+    await clic(page, ia.getByRole("button", { name: "Reprendre pour retoucher" }));
+    verifie((await champ.inputValue()).includes(nom), "« Reprendre pour retoucher » : la proposition est dans le champ, rien n'est enregistré");
+    await clic(page, ia.getByRole("button", { name: "Revenir à mon texte" }));
     verifie(await champ.inputValue() === notes, "« Revenir à mon texte » remet ce qu'il y avait");
-    // Un brouillon enregistré : la vitrine en montre les paragraphes et la liste.
-    await clic(page, page.getByRole("button", { name: "Rédiger la description" }));
-    await page.locator(".redaction[data-etat=pose]").waitFor({ timeout: 15000 });
-    await envoie(page.getByRole("button", { name: "Enregistrer la fiche" }));
+    // Une fiche qui fait inventer (le simulateur invente sur le mot INVENTE) : la vérification écarte la proposition.
+    await champ.fill(`${notes} INVENTE`);
+    await clic(page, ia.getByRole("button", { name: /Proposer avec l'IA|Une autre proposition/ }));
+    await page.waitForFunction(() => /rien ne doit être inventé/.test(document.querySelector(".champ:has(#description) .ia [role=status]")?.textContent ?? ""), null, { timeout: 30000 });
+    const refus = await ia.locator("[role=status]").innerText();
+    verifie(refus.includes("« fabriqué »") && await ia.locator(".ia-panneau").count() === 0 && (await champ.inputValue()).endsWith("INVENTE"),
+      `une proposition qui invente est écartée, et l'on dit quoi (« ${refus.slice(0, 120)}… »)`);
+    // Acceptée : la fiche part par son propre enregistrement ; la vitrine en montre les paragraphes et la liste.
+    await champ.fill(notes);
+    await proposeIA(ia);
+    await envoie(ia.getByRole("button", { name: "Accepter et enregistrer" }));
+    verifie((await ok()).includes("Fiche enregistrée"), `accepter enregistre la fiche, comme son bouton (« ${await ok()} »)`);
+    verifie((await page.locator("#description").inputValue()).includes(nom), "la description enregistrée est la proposition acceptée");
     const lien = await page.getByRole("link", { name: /Voir sur la vitrine/ }).getAttribute("href").catch(() => null);
     if (lien) {
       const v = await ctx.newPage();
@@ -1318,6 +1340,33 @@ if (section("2")) {
     await page.locator("#description").fill(avant);
     await envoie(page.getByRole("button", { name: "Enregistrer la fiche" }));
     verifie(await page.locator("#description").inputValue() === avant, "la description d'avant est remise");
+  });
+
+  await etape("proposer avec l'IA le titre et la description pour Google : à côté de l'aperçu, puis accepter", async () => {
+    await onglet(page, "Général");
+    const carte = page.locator("section:has(#t-google)");
+    const ia = carte.locator(".ia");
+    const titreAvant = await page.locator("#meta-titre").inputValue();
+    const descriptionAvant = await page.locator("#meta-description").inputValue();
+    await proposeIA(ia);
+    const titre = await ia.locator(".ia-proposee .pf-google-titre").innerText();
+    const description = await ia.locator(".ia-proposee .pf-google-texte").innerText();
+    verifie(titre.length >= 15 && titre.length <= 65 && description.length >= 70 && description.length <= 165,
+      `dans les longueurs que Google affiche : un titre de ${titre.length} caractères, une description de ${description.length}`);
+    verifie((await ia.locator(".ia-etiquette").first().textContent()).includes("Aujourd'hui"), "à côté de ce que Google montre aujourd'hui");
+    verifie((await ia.locator(".ia-compte").count()) === 2, "les deux longueurs, comptées sous la proposition");
+    verifie(await page.locator("#meta-titre").inputValue() === titreAvant, "rien n'est écrit dans les champs avant un choix");
+    await capture(page, "gestion-ia-google");
+    await envoie(ia.getByRole("button", { name: "Accepter et enregistrer" }));
+    verifie((await ok()).includes("Enregistré : Google le lira"), `accepter passe par l'enregistrement de « Dans Google » (« ${await ok()} »)`);
+    verifie(await page.locator("#meta-titre").inputValue() === titre && await page.locator("#meta-description").inputValue() === description,
+      "le titre et la description pour Google sont ceux de la proposition");
+    verifie((await carte.locator(".pf-google .pf-google-titre").first().innerText()) === titre, "l'aperçu du résultat Google les montre");
+    // La fiche reprend ce qu'elle avait, pour la suite du parcours.
+    await page.locator("#meta-titre").fill(titreAvant);
+    await page.locator("#meta-description").fill(descriptionAvant);
+    await envoie(carte.getByRole("button", { name: "Enregistrer", exact: true }));
+    verifie(await page.locator("#meta-titre").inputValue() === titreAvant, "le titre pour Google d'avant est remis");
   });
 
   /* ---------------- Les fiches techniques (B9) ---------------- */

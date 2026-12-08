@@ -37,6 +37,9 @@
 // de service, les propriétés, les chiffres, les plans du site, l'indexation :
 // outils/google-dev.mjs) :
 //   http://127.0.0.1:54321/google-dev/webmasters/v3/sites
+// Et il tient lieu de l'API Claude d'Anthropic, la rédaction des fiches par
+// l'IA (outils/claude-dev.mjs ; ANTHROPIC_ADRESSE le désigne) :
+//   http://127.0.0.1:54321/claude-dev/v1/messages
 // Et il ouvre une vitrine locale pour la surveillance (src/lib/console/
 // surveillance.ts) : depuis le Worker local, « mode.localhost » ne se résout
 // pas et l'en-tête Host ne se force pas ; ici, si (GET seul, « .localhost » seul) :
@@ -52,6 +55,7 @@ import { PREFIXE as RESEND, resendDev } from "./resend-dev.mjs";
 import { PREFIXE as KONNECT, konnectDev } from "./konnect-dev.mjs";
 import { PREFIXE as CLOUDFLARE, cloudflareDev } from "./cloudflare-dev.mjs";
 import { PREFIXE as GOOGLE, googleDev } from "./google-dev.mjs";
+import { PREFIXE as CLAUDE, claudeDev } from "./claude-dev.mjs";
 
 const JOURNAL = process.env.RELAIS_JOURNAL || null;
 const PORT = Number(process.env.RELAIS_PORT ?? 54321);
@@ -256,6 +260,7 @@ http
     if (req.url.startsWith("/vitrine-locale/")) return vitrineLocale(req, res);
     if (req.url.startsWith(CLOUDFLARE + "/")) return cloudflareDev(req, res);
     if (req.url.startsWith(GOOGLE + "/")) return googleDev(req, res);
+    if (req.url.startsWith(CLAUDE + "/")) return claudeDev(req, res);
     // L'application lit la vitrine côté serveur ; le CORS ouvert ne sert qu'aux
     // essais depuis un navigateur en local.
     res.setHeader("Access-Control-Allow-Origin", "*");
