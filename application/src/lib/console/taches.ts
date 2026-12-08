@@ -2,6 +2,8 @@ import { clientService } from "./service";
 import { tourCourriels } from "@/lib/courriels/commandes";
 import { envoyerFile } from "@/lib/gestion/skanfact";
 import { tourLettres } from "@/lib/courriels/lettre";
+import { tourIndexNow, type TourIndexNow } from "@/lib/indexnow";
+import { tourSearchConsole, type TourSearchConsole } from "@/lib/search-console";
 
 /* ============================================================================
    LES TÂCHES DE FOND — vider les files d'envoi de toutes les boutiques.
@@ -13,7 +15,8 @@ import { tourLettres } from "@/lib/courriels/lettre";
    partent ainsi dans le même passage ; puis les e-mails de commande dus,
    les envois à SkanFact dus, boutique par boutique, puis les lettres que
    les boutiques envoient à leurs inscrits, dans un temps
-   borné — ce qui n'a pas eu le temps part au tour suivant. Chaque tour est
+   borné — ce qui n'a pas eu le temps part au tour suivant ; enfin le
+   référencement (IndexNow, Search Console). Chaque tour est
    noté (public.taches_noter) : quand, ce qui est parti, ce qui reste.
    Ne lève jamais : une file qui casse n'empêche pas l'autre, ni le passage.
    ========================================================================== */
@@ -24,6 +27,8 @@ export type BilanTaches = {
   skanfact: { faits: number; echecs: number; plus_tard: number; boutiques: number; raison: string | null };
   lettres: { faits: number; echecs: number; raison: string | null };
   expirations: { faits: number; raison: string | null };
+  indexnow: TourIndexNow;
+  search_console: TourSearchConsole;
 };
 
 const enClair = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 300);
@@ -36,6 +41,8 @@ export async function viderFiles(declencheur: Declencheur, budgetMs = 25_000): P
     skanfact: { faits: 0, echecs: 0, plus_tard: 0, boutiques: 0, raison: null },
     lettres: { faits: 0, echecs: 0, raison: null },
     expirations: { faits: 0, raison: null },
+    indexnow: { faits: 0, echecs: 0, raison: null },
+    search_console: { faits: 0, echecs: 0, raison: null },
   };
 
   // 0. Les commandes reçues et jamais confirmées dans le délai de leur boutique : annulées d'office,
@@ -127,6 +134,25 @@ export async function viderFiles(declencheur: Declencheur, budgetMs = 25_000): P
       p_tache: "lettres", p_declencheur: declencheur, p_debut: debutL, p_ok: okL,
       p_faits: bilan.lettres.faits, p_echecs: bilan.lettres.echecs, p_detail: bilan.lettres.raison,
     });
+  }
+
+  // 4. et 5. Le référencement : Bing prévenu des pages changées (IndexNow), puis le relevé de ce que
+  //    Google voit de chaque boutique (Search Console). Noté seulement s'il y a eu à faire.
+  for (const [tache, tour] of [["indexnow", tourIndexNow], ["search_console", tourSearchConsole]] as const) {
+    const debut = new Date().toISOString();
+    let ok = true;
+    try {
+      bilan[tache] = await tour(fin);
+    } catch (e) {
+      ok = false;
+      bilan[tache] = { faits: 0, echecs: 0, raison: enClair(e) };
+    }
+    if (bilan[tache].faits > 0 || bilan[tache].echecs > 0 || !ok) {
+      await service.rpc("taches_noter", {
+        p_tache: tache, p_declencheur: declencheur, p_debut: debut, p_ok: ok,
+        p_faits: bilan[tache].faits, p_echecs: bilan[tache].echecs, p_detail: bilan[tache].raison,
+      });
+    }
   }
   return bilan;
 }

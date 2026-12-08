@@ -22,6 +22,15 @@ type BilanSf = { faits: number; refuses: number; plus_tard: number; coupee: bool
 const vraisCommandes = { ...(await import("@/lib/courriels/commandes")) };
 const vraiSkanfact = { ...(await import("@/lib/gestion/skanfact")) };
 const vraieLettre = { ...(await import("@/lib/courriels/lettre")) };
+const vraiIndexNow = { ...(await import("@/lib/indexnow")) };
+const vraieSearchConsole = { ...(await import("@/lib/search-console")) };
+type TourRef = { faits: number; echecs: number; raison: string | null };
+let tourRef: Record<"indexnow" | "search_console", () => TourRef> = {
+  indexnow: () => ({ faits: 0, echecs: 0, raison: null }),
+  search_console: () => ({ faits: 0, echecs: 0, raison: null }),
+};
+mock.module("@/lib/indexnow", () => ({ ...vraiIndexNow, tourIndexNow: async () => tourRef.indexnow() }));
+mock.module("@/lib/search-console", () => ({ ...vraieSearchConsole, tourSearchConsole: async () => tourRef.search_console() }));
 
 let toursCourriels: (() => Tour)[] = [];
 let toursLettres: (() => TourL)[] = [];
@@ -60,6 +69,8 @@ afterAll(() => {
   mock.module("@/lib/courriels/commandes", () => vraisCommandes);
   mock.module("@/lib/gestion/skanfact", () => vraiSkanfact);
   mock.module("@/lib/courriels/lettre", () => vraieLettre);
+  mock.module("@/lib/indexnow", () => vraiIndexNow);
+  mock.module("@/lib/search-console", () => vraieSearchConsole);
   globalThis.fetch = fetchAvant;
   for (const k of ENV) {
     if (envAvant[k] === undefined) delete process.env[k];
@@ -88,6 +99,7 @@ beforeEach(() => {
   appelsCourriels = [];
   appelsLettres = [];
   bilanSf = () => ({ faits: 0, refuses: 0, plus_tard: 0, coupee: false });
+  tourRef = { indexnow: () => ({ faits: 0, echecs: 0, raison: null }), search_console: () => ({ faits: 0, echecs: 0, raison: null }) };
   globalThis.fetch = mock(async (url: string | URL | Request, init?: RequestInit) => {
     const fn = String(url).replace(`${BASE}/rest/v1/rpc/`, "");
     rpcs.push({ fn, args: JSON.parse(String(init?.body ?? "{}")) });
@@ -113,6 +125,8 @@ describe("viderFiles — rien de dû", () => {
       skanfact: { faits: 0, echecs: 0, plus_tard: 0, boutiques: 0, raison: null },
       lettres: { faits: 0, echecs: 0, raison: null },
       expirations: { faits: 0, raison: null },
+      indexnow: { faits: 0, echecs: 0, raison: null },
+      search_console: { faits: 0, echecs: 0, raison: null },
     });
     expect(rpcs.map((r) => r.fn)).toEqual(["commandes_expirer", "taches_noter", "taches_skanfact_dues", "taches_noter"]);
     expect(notes().map((n) => n.p_tache)).toEqual(["courriels", "skanfact"]);
@@ -342,5 +356,36 @@ describe("viderFiles — les commandes jamais confirmées (commande.expiration_h
     expect(b.expirations).toEqual({ faits: 0, raison: "délai dépassé" });
     expect(notes("expirations")[0]).toMatchObject({ p_ok: false, p_faits: 0, p_detail: "délai dépassé" });
     expect(notes().map((n) => n.p_tache)).toEqual(["expirations", "courriels", "skanfact"]);
+  });
+});
+
+describe("viderFiles — le référencement (IndexNow, Search Console)", () => {
+  test("après les autres files ; noté seulement s'il y a eu à faire", async () => {
+    tourRef.indexnow = () => ({ faits: 12, echecs: 0, raison: null });
+    const b = await viderFiles("heure");
+    expect(b.indexnow).toEqual({ faits: 12, echecs: 0, raison: null });
+    expect(b.search_console).toEqual({ faits: 0, echecs: 0, raison: null });
+    expect(notes().map((n) => n.p_tache)).toEqual(["courriels", "skanfact", "indexnow"]);
+    expect(notes("indexnow")[0]).toMatchObject({ p_declencheur: "heure", p_ok: true, p_faits: 12, p_echecs: 0, p_detail: null });
+  });
+
+  test("des échecs se notent aussi, avec leur raison", async () => {
+    tourRef.search_console = () => ({ faits: 2, echecs: 1, raison: "une propriété refusée" });
+    await viderFiles("console");
+    expect(notes("search_console")[0]).toMatchObject({ p_ok: true, p_faits: 2, p_echecs: 1, p_detail: "une propriété refusée" });
+  });
+
+  test("un tour qui lève : noté en échec, l'autre passe quand même", async () => {
+    tourRef.indexnow = () => { throw new Error("IndexNow injoignable"); };
+    tourRef.search_console = () => ({ faits: 1, echecs: 0, raison: null });
+    const b = await viderFiles("heure");
+    expect(b.indexnow).toEqual({ faits: 0, echecs: 0, raison: "IndexNow injoignable" });
+    expect(notes("indexnow")[0]).toMatchObject({ p_ok: false, p_detail: "IndexNow injoignable" });
+    expect(notes("search_console")[0]).toMatchObject({ p_ok: true, p_faits: 1 });
+  });
+
+  test("l'ossature : sans lot, aucun tour n'a rien à faire", async () => {
+    expect(await vraiIndexNow.tourIndexNow(Date.now() + 1000)).toEqual({ faits: 0, echecs: 0, raison: null });
+    expect(await vraieSearchConsole.tourSearchConsole(Date.now() + 1000)).toEqual({ faits: 0, echecs: 0, raison: null });
   });
 });
