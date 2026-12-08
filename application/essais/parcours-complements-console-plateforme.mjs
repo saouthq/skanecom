@@ -936,6 +936,8 @@ if (joue("referencement")) {
   const MAYMAR = "(select id from plateforme.boutiques where slug = 'maymar')";
 
   await etape("Référencement : toutes les boutiques en une table, une démonstration jamais référençable, le compte de SkanEcom chez Google", async () => {
+    // Depuis l'accueil de la console (l'étape d'avant finit sur une page introuvable, sans navigation).
+    await page.goto(`${CONSOLE}/`, { waitUntil: "networkidle" });
     await clic(page, page.locator(".app-cote").getByRole("link", { name: "Référencement" }));
     await page.waitForURL(/\/referencement$/);
     await page.waitForLoadState("networkidle");
