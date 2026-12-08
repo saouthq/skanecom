@@ -1471,7 +1471,7 @@ if (section("2")) {
     const cabine = ligne("Cabine");
     await clic(page, cabine.locator("summary", { hasText: "Modifier" }));
     await cabine.locator("input[name=slug]").fill("petites-valises");
-    await envoie(cabine.getByRole("button", { name: "Enregistrer" }));
+    await envoie(cabine.getByRole("button", { name: "Enregistrer", exact: true }));
     verifie((await ligne("Cabine").innerText()).includes("/categorie/petites-valises"), "la nouvelle adresse est enregistrée");
     const vitrine = await ctx.newPage();
     await vitrine.goto(`${V}/categorie/cabine`, { waitUntil: "networkidle" });
@@ -1490,7 +1490,7 @@ if (section("2")) {
     const valises = ligne("Valises");
     await clic(page, valises.locator("summary", { hasText: "Modifier" }));
     await clic(page, valises.locator("input[name=actif]"));
-    await envoie(valises.getByRole("button", { name: "Enregistrer" }));
+    await envoie(valises.getByRole("button", { name: "Enregistrer", exact: true }));
     verifie((await ligne("Valises").innerText()).includes("Masqué") && (await ligne("Cabine").innerText()).includes("Masqué avec son rayon"),
       "masqué, et son sous-rayon avec lui");
     await vitrine.goto(`${V}/`, { waitUntil: "networkidle" });
@@ -1498,7 +1498,7 @@ if (section("2")) {
     verifie(await vitrine.locator("header a[href='/categorie/valises']").count() === 0, "Valises masqué quitte la navigation");
     await clic(page, ligne("Valises").locator("summary", { hasText: "Modifier" }));
     await clic(page, ligne("Valises").locator("input[name=actif]"));
-    await envoie(ligne("Valises").getByRole("button", { name: "Enregistrer" }));
+    await envoie(ligne("Valises").getByRole("button", { name: "Enregistrer", exact: true }));
     await vitrine.goto(`${V}/`, { waitUntil: "networkidle" });
     verifie(await vitrine.locator("header a[href='/categorie/valises']").count() > 0, "rendu visible, il revient");
     // Retirer : « Annuler » referme sans rien faire ; puis les deux rayons d'essai partent.

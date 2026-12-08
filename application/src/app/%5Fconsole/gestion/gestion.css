@@ -2596,6 +2596,8 @@ a.pg-titre:hover { color: var(--ui-accent); }
   background: var(--ui-panneau); box-shadow: inset 0 0 0 1px var(--ui-bord);
   transition: box-shadow .15s, background-color .15s, transform .15s var(--ui-courbe, ease);
 }
+/* Sans vignette (« Écrire un conseil », un modèle de page) : le texte prend la place, le « + » au bout. */
+.ac-modele:not(:has(.ac-mini)) { grid-template-columns: minmax(0, 1fr) auto; }
 .ac-modele:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--ui-bord-fort), var(--ui-ombre-s); }
 .ac-modele:active:not(:disabled) { transform: scale(.99); }
 .ac-modele:disabled { cursor: not-allowed; background: var(--ui-survol); }
@@ -3188,9 +3190,12 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .fo-chiffres .discret { font-size: .75rem; }
 .fo-rythme { margin: 0; font-size: .8125rem; }
 .fo-rappel {
-  position: sticky; inset-block-end: .75rem; z-index: 4; justify-self: center; margin: 0; padding: .625rem 1rem; border-radius: 999px;
+  position: sticky; inset-block-end: .75rem; z-index: 7; justify-self: center; margin: 0; padding: .625rem 1rem; border-radius: 999px;
   background: var(--ui-action); color: #fff; font-size: .8125rem; box-shadow: 0 8px 24px -10px rgb(0 0 0 / .4);
 }
+/* La barre « Enregistrer » d'un formulaire modifié est collée en bas, elle aussi : le rappel se pose
+   au-dessus d'elle, jamais dessous (il passait derrière, on n'en lisait que la fin). */
+.fo:has(form[data-modifie] .carte-pied) .fo-rappel { inset-block-end: 5.5rem; }
 
 /* Les colis refusés qui reviennent : pas de vignette, le n° de commande en tête. */
 .st-retour { grid-template-columns: minmax(0, 1fr) auto auto auto; }

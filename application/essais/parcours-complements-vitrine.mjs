@@ -1102,10 +1102,11 @@ console.log("\n== 10. Les conseils, à la vitrine : la liste et un conseil, dans
     await etape(`${v.nom} (${v.gabarit}), ${e.nom} : la liste des conseils`, async () => {
       const r = await page.goto(`${V}/conseils`, { waitUntil: "networkidle" });
       verifie(r.status() === 200 && await page.locator("html").getAttribute("data-gabarit") === v.gabarit, `/conseils : HTTP ${r.status()}, gabarit ${v.gabarit}`);
-      verifie((await page.locator("h1").innerText()).trim() === "Conseils" && await page.locator(".conseils-une .conseil-carte").count() === 1,
+      // textContent, pas innerText : le gabarit technique met les titres en capitales (CSS), le texte reste le même.
+      verifie((await page.locator("h1").textContent()).trim() === "Conseils" && await page.locator(".conseils-une .conseil-carte").count() === 1,
         "« Conseils » : le plus récent à la une");
       const carte = page.locator(`.conseil-carte a[href="/conseils/${v.conseil}"]`).first();
-      const texte = await carte.innerText();
+      const texte = (await carte.textContent()).replace(/\s+/g, " ");
       verifie(await carte.isVisible() && texte.includes(v.titre) && /\d+ min de lecture/.test(texte), `la carte : « ${v.titre} », sa date, son temps de lecture`);
       verifie(await chargee(page.locator(".conseils-une .conseil-carte-image img")), "sa couverture est chargée");
       verifie(!(await deborde(page)), "rien ne déborde en largeur");
@@ -1120,7 +1121,7 @@ console.log("\n== 10. Les conseils, à la vitrine : la liste et un conseil, dans
 
     let produit = null, rayon = null;
     await etape(`${v.nom}, ${e.nom} : le conseil — titre, signature, couverture, sommaire, produits, rayons`, async () => {
-      verifie((await page.locator("h1").innerText()).trim() === v.titre && await page.locator("h1").count() === 1, `« ${v.titre} », un seul titre`);
+      verifie((await page.locator("h1").textContent()).replace(/\s+/g, " ").trim() === v.titre && await page.locator("h1").count() === 1, `« ${v.titre} », un seul titre`);
       const signature = (await page.locator(".conseil-signature").innerText()).replace(/\s+/g, " ").trim();
       verifie(signature.includes(`Par ${v.nom}`) && /Publié le \d{1,2} \S+ \d{4}/.test(signature) && /\d+ min de lecture/.test(signature),
         `signé par la boutique, daté, son temps de lecture (« ${signature} »)`);

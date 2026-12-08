@@ -234,7 +234,7 @@ export default async function Rayons({
                                 />
                                 <div className="carte-pied">
                                   <span className="aide">Google met quelques jours à reprendre un changement.</span>
-                                  <button type="submit" className="btn btn-second btn-petit">Enregistrer</button>
+                                  <button type="submit" className="btn btn-second btn-petit">Enregistrer pour Google</button>
                                 </div>
                               </form>
                               <div className="ry-image-gestes">

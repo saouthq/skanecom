@@ -1,8 +1,17 @@
 /* La typographie française : une espace fine insécable avant « ? ! ; : » »
-   et après « « » — le signe ne passe plus seul à la ligne. Appliquée aux
-   textes des pages (lib/texte-riche) et à ceux des sections de l'accueil
-   (texte() de lib/theme), à l'affichage : ce qui est enregistré ne change
-   pas. */
+   et après « « » — le signe ne passe plus seul à la ligne ; un nombre ne se
+   sépare plus de son unité (« 18 V », « 2,8 kg », « 5 Ah », « 15 % ») ni de ses
+   milliers (« 34 000 », fine insécable). Appliquée aux textes des pages
+   (lib/texte-riche), à ceux des sections de l'accueil (texte() de lib/theme)
+   et aux conseils, à l'affichage : ce qui est enregistré ne change pas. */
+/** Les unités qu'un nombre précède (« 18 V », « 2,8 kg ») : une liste, pas « tout mot court » —
+ *  « de 10:30 à 19:00 » ne lie pas « 30 à ». */
+const UNITE = /(\d) (?=(?:mAh|kWh|Wh|Ah|mA|kV|mV|kW|W|V|A|Nm|N|kg|mg|g|km|cm|mm|m|ml|cl|dl|l|L|°C|°|%|kHz|MHz|GHz|Hz|Go|Mo|To|min|ms|h|s|TND|DT|€)(?![\p{L}\d]))/gu;
+
 export function typographie(texte: string): string {
-  return texte.replace(/[ \u00a0]+([?!;:»])/g, "\u202f$1").replace(/«[ \u00a0]+/g, "«\u202f");
+  return texte
+    .replace(/[ \u00a0]+([?!;:»])/g, "\u202f$1")
+    .replace(/«[ \u00a0]+/g, "«\u202f")
+    .replace(/(\d) (?=\d{3}(?!\d))/g, "$1\u202f")
+    .replace(UNITE, "$1\u00a0");
 }

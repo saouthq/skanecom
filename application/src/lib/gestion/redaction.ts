@@ -155,7 +155,7 @@ export const CONSIGNES: Record<Genre, string> = {
     REGLE_D_OR,
     "",
     "LA TÂCHE : le titre et la description que Google affiche dans ses résultats pour cette fiche.",
-    "- « titre » : de 30 à 60 caractères, espaces compris. Le nom du produit rendu clair : sa marque s'il en a une, ce qui le distingue (modèle, taille, contenance) ; s'il reste la place, « | » puis le nom de la boutique.",
+    "- « titre » : de 30 à 60 caractères, espaces compris. Le nom du produit rendu clair : sa marque s'il en a une, ce qui le distingue (modèle, taille, contenance) ; s'il reste la place, « | » puis le nom de la boutique. Jamais deux fois le même nom : quand la marque est celle de la boutique, elle ne figure qu'une fois.",
     "- « description » : de 120 à 155 caractères, espaces compris, en une ou deux phrases. Ce qu'est le produit et ce qui le distingue d'après les données, puis ce qui rassure l'acheteur si les données le disent (paiement à la livraison, livraison partout en Tunisie).",
   ].join("\n"),
   fiche: [

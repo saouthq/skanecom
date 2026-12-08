@@ -234,7 +234,7 @@ function SectionRayons({ rayons, slug }: { rayons: EtatRayons; slug: string }) {
           <p>
             {rayons.a_completer
               ? `${rayons.a_completer} rayon${rayons.a_completer > 1 ? "s" : ""} sur ${rayons.total} en vitrine ${rayons.a_completer > 1 ? "n'ont" : "n'a"} pas de description, ou trop courte (moins de 80 caractères). En tête de la page du rayon, c'est ce que Google et les assistants lisent d'abord.`
-              : `Les ${rayons.total} rayons en vitrine ont leur description.`}
+              : rayons.total > 1 ? `Les ${rayons.total} rayons en vitrine ont leur description.` : "Le rayon en vitrine a sa description."}
           </p>
         </div>
       </div>

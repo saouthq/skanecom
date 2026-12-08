@@ -166,7 +166,7 @@ export function PropositionIA({ action, genre, champs, restantes: restantesDuJou
               )}
             </div>
           </div>
-          {proposition.conseil ? <p className="ia-conseil"><Icone nom="question" taille={14} /> <span>Pour mieux faire : {proposition.conseil}</span></p> : null}
+          {proposition.conseil ? <p className="ia-conseil"><Icone nom="ampoule" taille={14} /> <span>Pour mieux faire : {proposition.conseil}</span></p> : null}
           <div className="ia-gestes">
             <button type="button" className="btn btn-primaire btn-petit" onClick={accepte}>
               <Icone nom="coche" taille={14} /> Accepter et enregistrer

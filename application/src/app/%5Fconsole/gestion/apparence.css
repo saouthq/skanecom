@@ -87,8 +87,12 @@
   /* Tout tient dans l'écran : la page elle-même ne défile jamais (seules la
      colonne des réglages et la vitrine du cadre défilent) — même quand un
      geste amène un réglage sous les yeux. */
-  .app:has(.ap-editeur) .app-principal { block-size: 100dvh; overflow: clip; }
-  .ap-editeur { block-size: 100dvh; gap: 0; }
+  .app:has(.ap-editeur) .app-principal { block-size: 100dvh; overflow: clip; display: flex; flex-direction: column; }
+  /* Un bandeau au-dessus (conditions à accepter, démonstration, annonce) prend sa hauteur ; l'éditeur, le
+     reste — sinon le bas de la colonne des réglages (« Retirer le conseil ») passerait sous l'écran. */
+  .app:has(.ap-editeur) .app-principal > :not(.app-contenu) { flex: none; }
+  .app:has(.ap-editeur) .app-contenu { flex: 1; min-block-size: 0; display: flex; flex-direction: column; }
+  .ap-editeur { flex: 1; min-block-size: 0; gap: 0; }
   .ap-barre { margin-inline: -1rem; padding-inline: 1rem; }
   .ap-onglets { display: none; }
   .ap-corps { flex: 1; min-block-size: 0; grid-template-columns: minmax(21rem, 25rem) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 1rem; padding-block: 1rem; }
@@ -294,10 +298,10 @@
 
 /* ---- Les panneaux de l'éditeur : le style, l'accueil ---------------------- */
 .ap-panneaux {
-  position: sticky; inset-block-start: 0; z-index: 2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25rem; padding: .25rem;
+  position: sticky; inset-block-start: 0; z-index: 2; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .25rem; padding: .25rem;
   border-radius: calc(var(--ui-r) + 4px); background: var(--ui-doux); box-shadow: 0 0 0 4px var(--ui-fond);
 }
-/* Quatre onglets : l'icône au-dessus du nom, pour tenir dans la colonne. */
+/* Cinq onglets : l'icône au-dessus du nom, pour tenir dans la colonne. */
 .ap-panneaux [role="tab"] {
   display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: .1875rem; min-block-size: 44px; padding: .375rem .25rem;
   border: 0; border-radius: var(--ui-r); font: inherit; font-size: .8125rem; font-weight: 500; line-height: 1.2; text-align: center;

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Image from "@/components/ImageFichier";
 import { Fleche } from "./Icones";
-import { enLigne, blocs } from "@/lib/texte-riche";
+import { enLigne, blocs, typographie } from "@/lib/texte-riche";
 import { champ, t } from "@/lib/i18n";
 import { minutesDeLecture, sommaire, type CarteConseil as Carte } from "@/lib/conseils";
 import { urlFichier } from "@/lib/photos";
@@ -46,8 +46,8 @@ export function CarteConseil({ conseil, forme = "normale", titre: Titre = "h2", 
             <span aria-hidden="true"> · </span>
             <span>{t.conseils.minutes(minutesDeLecture(conseil.mots))}</span>
           </span>
-          <Titre className="conseil-carte-titre">{nom}</Titre>
-          {chapo && forme !== "compacte" ? <span className="conseil-carte-chapo">{chapo}</span> : null}
+          <Titre className="conseil-carte-titre">{typographie(nom)}</Titre>
+          {chapo && forme !== "compacte" ? <span className="conseil-carte-chapo">{typographie(chapo)}</span> : null}
           <span className="conseil-carte-lire">
             {t.conseils.lire}
             <Fleche taille={14} className="icone-fleche rtl:-scale-x-100" />

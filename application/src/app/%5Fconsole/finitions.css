@@ -285,6 +285,7 @@
   /* Le rappel « Modifié, pas encore enregistré » d'une fiche flotte au-dessus de la barre d'onglets
      (il restait caché derrière elle, seul son bord dépassait). */
   .app-avec-onglets .fo-rappel { inset-block-end: calc(4.25rem + env(safe-area-inset-bottom) + .625rem); border-radius: 14px; text-align: center; text-wrap: balance; }
+  .app-avec-onglets .fo:has(form[data-modifie] .carte-pied) .fo-rappel { inset-block-end: calc(4.0625rem + env(safe-area-inset-bottom) + 5.5rem); }
 }
 
 @media print {

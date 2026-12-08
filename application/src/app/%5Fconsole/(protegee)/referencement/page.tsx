@@ -101,9 +101,9 @@ export default async function Referencement() {
             <table className="tableau rf-tableau">
               <thead>
                 <tr>
-                  <th scope="col">Boutique</th><th scope="col">Domaine principal</th><th scope="col">Référençable</th>
-                  <th scope="col" className="text-center">Google</th><th scope="col" className="text-center">Bing</th><th scope="col" className="text-center">Flux</th>
-                  <th scope="col">Search Console</th><th scope="col" className="text-end">Fiches complètes</th><th scope="col">Vitesse (téléphone)</th>
+                  <th scope="col">Boutique</th><th scope="col">Domaine</th><th scope="col">Référençable</th>
+                  <th scope="col" className="text-center rf-etroit">Google</th><th scope="col" className="text-center rf-etroit">Bing</th><th scope="col" className="text-center rf-etroit">Flux</th>
+                  <th scope="col">Search Console</th><th scope="col" className="text-end">Fiches complètes</th><th scope="col" title="Sur les téléphones des visiteurs, 28 jours">Vitesse</th>
                 </tr>
               </thead>
               <tbody>
@@ -118,16 +118,16 @@ export default async function Referencement() {
                     <tr key={b.id} data-boutique={b.slug}>
                       <th scope="row">
                         <Link href={`/boutiques/${b.slug}`}>{b.nom}</Link>
-                        {b.demonstration ? <small className="discret"> · démonstration</small> : null}
+                        {b.demonstration ? <small className="discret">démonstration</small> : null}
                       </th>
                       <td>
                         {d.hote ? <span className="rf-hote">{d.hote}</span> : null}
                         <small className={d.vrai ? "rf-vrai" : "discret"}>{d.libelle}</small>
                       </td>
-                      <td>{r.oui ? <span className="ui-etat ui-etat-point ui-etat-vert">Oui</span> : <span className="discret">{r.raison}</span>}</td>
-                      <td className="text-center"><Oui oui={b.google} titre="Validée chez Google" /></td>
-                      <td className="text-center"><Oui oui={b.bing} titre="Validée chez Bing" /></td>
-                      <td className="text-center"><Oui oui={b.flux} titre="Flux produits allumé" /></td>
+                      <td>{r.oui ? <span className="ui-etat ui-etat-point ui-etat-vert">Oui</span> : <span className="rf-ref"><span className="ui-etat ui-etat-point">Non</span><small className="discret">{r.raison}</small></span>}</td>
+                      <td className="text-center rf-etroit"><Oui oui={b.google} titre="Validée chez Google" /></td>
+                      <td className="text-center rf-etroit"><Oui oui={b.bing} titre="Validée chez Bing" /></td>
+                      <td className="text-center rf-etroit"><Oui oui={b.flux} titre="Flux produits allumé" /></td>
                       <td>
                         {sc || b.eligible ? (
                           <span className="rf-sc">
@@ -146,7 +146,7 @@ export default async function Referencement() {
                       <td className="text-end tabular-nums">
                         {pourcent === null ? <span className="discret">aucune en vente</span> : <>{b.fiches.pretes} / {b.fiches.total} <small className="discret">({pourcent} %)</small></>}
                       </td>
-                      <td>{v ? <span className={`ui-etat ui-etat-point ${VERDICTS_VITESSE[v].ton}`}>{VERDICTS_VITESSE[v].nom}</span> : <span className="discret">pas assez de visites</span>}</td>
+                      <td>{v ? <span className={`ui-etat ui-etat-point ${VERDICTS_VITESSE[v].ton}`}>{VERDICTS_VITESSE[v].nom}</span> : <small className="discret">pas assez de visites</small>}</td>
                     </tr>
                   );
                 })}

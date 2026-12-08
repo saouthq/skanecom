@@ -9,6 +9,7 @@ import { cadre as chargeCadre } from "@/lib/boutique";
 import { chargeConseil, listeConseils, minutesDeLecture, misAJourLe, produitsDuConseil, sommaire } from "@/lib/conseils";
 import { conseilLd, filLd, scriptLd, texteBrut, titreMeta } from "@/lib/seo";
 import { jeuDePhoto, urlFichier } from "@/lib/photos";
+import { typographie } from "@/lib/typographie";
 import { cheminDePartage } from "@/lib/theme";
 import { imageDePartage } from "@/lib/partage";
 import { champ, localeOgDe, t } from "@/lib/i18n";
@@ -105,8 +106,8 @@ export default async function PageConseil(p: Params) {
           <p className="etiquette conseil-surtitre">
             {conseil.rayons.length ? conseil.rayons.map((r) => champ(r, "nom")).join(" · ") : t.conseils.surtitre}
           </p>
-          <h1 id="conseil-titre">{titre}</h1>
-          {chapo ? <p className="conseil-chapo">{chapo}</p> : null}
+          <h1 id="conseil-titre">{typographie(titre)}</h1>
+          {chapo ? <p className="conseil-chapo">{typographie(chapo)}</p> : null}
           <p className="conseil-signature">
             <span className="conseil-auteur">
               <span className="conseil-auteur-initiale" aria-hidden="true">{(conseil.auteur ?? cadre.boutique.nom).trim().charAt(0)}</span>

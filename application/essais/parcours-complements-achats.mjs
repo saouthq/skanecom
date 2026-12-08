@@ -907,6 +907,29 @@ await etape("la boutique dans Google : depuis Réglages → Référencement, ses
   }
 });
 
+// Les fiches de Maymar ont toutes une description pour Google (données de démonstration) : le lot n'aurait
+// rien à proposer. Trois sont vidées à la main, comme un commerçant qui reprend ses textes, et remises à la fin.
+const videes = [];
+const dansGoogle = async (lien, titre, description) => {
+  await page.goto(`${C}${lien}`, { waitUntil: "networkidle" });
+  await onglet(page, "Général");
+  await page.locator("#meta-titre").fill(titre);
+  await page.locator("#meta-description").fill(description);
+  await envoie(page.locator("section:has(#t-google)").getByRole("button", { name: "Enregistrer", exact: true }));
+};
+await etape("trois fiches sans description pour Google, pour que l'IA ait à proposer", async () => {
+  await page.goto(`${B}/produits`, { waitUntil: "networkidle" });
+  const liens = [...new Set(await page.locator(`a[href^="/gestion/${SLUG}/produits/"]`).evaluateAll((as) => as.map((a) => a.getAttribute("href"))))]
+    .filter((h) => /\/produits\/[0-9a-f-]{36}$/.test(h)).slice(0, 3);
+  for (const lien of liens) {
+    await page.goto(`${C}${lien}`, { waitUntil: "networkidle" });
+    await onglet(page, "Général");
+    videes.push({ lien, titre: await page.locator("#meta-titre").inputValue(), description: await page.locator("#meta-description").inputValue() });
+    await dansGoogle(lien, "", "");
+  }
+  verifie(videes.length === 3, `${videes.length} fiches vidées de leur texte pour Google`);
+});
+
 // Les descriptions pour Google proposées par l'IA, en lot (module redaction, allumé sur Maymar par les
 // données de démonstration ; le relais tient lieu de l'API Claude, outils/claude-dev.mjs). Chaque
 // proposition se relit : l'une acceptée, l'autre retouchée, la troisième écartée, les autres pour plus tard.
@@ -942,13 +965,17 @@ await etape("les descriptions pour Google, proposées par l'IA en lot, puis relu
   verifie(fait.includes("1 fiche acceptée") && fait.includes("1 fiche retouchée puis enregistrée") && fait.includes("1 proposition écartée"),
     `chaque choix fait, dit (« ${fait} »)`);
   verifie(await page.locator(".ia-relecture-fiche").count() === n - 3, "les propositions laissées pour plus tard attendent toujours");
-  // La fiche acceptée : son titre pour Google est celui proposé ; la retouchée, celui retouché. Puis tout revient comme avant.
+  // La fiche acceptée : son titre pour Google est celui proposé ; la retouchée, celui retouché.
   for (const [quoi, attendu] of [[premiere, premiere.titre], [seconde, retouche]]) {
     await page.goto(`${C}${quoi.lien}`, { waitUntil: "networkidle" });
     verifie(await page.locator("#meta-titre").inputValue() === attendu, `sur la fiche, « Dans Google » : « ${attendu} »`);
-    await page.locator("#meta-titre").fill("");
-    await page.locator("#meta-description").fill("");
-    await envoie(page.locator("section:has(#t-google)").getByRole("button", { name: "Enregistrer", exact: true }));
+  }
+});
+
+await etape("les trois fiches retrouvent leur texte pour Google d'avant", async () => {
+  for (const v of videes) {
+    await dansGoogle(v.lien, v.titre, v.description);
+    verifie(await page.locator("#meta-description").inputValue() === v.description, `${v.lien} : la description d'avant est remise`);
   }
 });
 

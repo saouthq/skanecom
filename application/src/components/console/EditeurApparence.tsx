@@ -113,12 +113,12 @@ function amener(el: Element | null, colonne: HTMLElement | null) {
 }
 
 type Panneau = "style" | "accueil" | "cadre" | "pages" | "conseils";
-const PANNEAUX: { id: Panneau; nom: string; icone: "marque" | "boutique" | "menu" | "note" | "question" }[] = [
+const PANNEAUX: { id: Panneau; nom: string; icone: "marque" | "boutique" | "menu" | "note" | "ampoule" }[] = [
   { id: "style", nom: "Style", icone: "marque" },
   { id: "accueil", nom: "Accueil", icone: "boutique" },
   { id: "cadre", nom: "En-tête et pied", icone: "menu" },
   { id: "pages", nom: "Pages", icone: "note" },
-  { id: "conseils", nom: "Conseils", icone: "question" },
+  { id: "conseils", nom: "Conseils", icone: "ampoule" },
 ];
 
 /** Ce que rend un geste sur une page (route apparence/action, migration 68). */
@@ -305,13 +305,16 @@ export function EditeurApparence({
     if (m?.type !== MESSAGE_PRET) return;
     if (typeof m.chemin === "string") {
       const ch = m.chemin.replace(/[?&]apercu=[^&]*/, "").replace(/\?$/, "") || "/";
+      // Une autre page dans le cadre (un lien cliqué), pas la même rechargée (après « Publier », une
+      // retouche) : seule la première ouvre ce qu'elle montre — un rechargement ne change pas l'écran du commerçant.
+      const ailleurs = ch !== chemin;
       setChemin(ch);
       // Le panneau Pages ouvert, une page de la vitrine du cadre (un lien du
       // pied de page cliqué) : son écriture s'ouvre.
-      const p = panneau === "pages" ? pagesEtat.find((x) => `/${x.slug}` === ch.replace(/[?#].*$/, "")) : undefined;
+      const p = ailleurs && panneau === "pages" ? pagesEtat.find((x) => `/${x.slug}` === ch.replace(/[?#].*$/, "")) : undefined;
       if (p && pageCourante !== p.id && !/^(nouvelle|modele:)/.test(pageCourante ?? "")) setPageCourante(p.id);
       // De même, le panneau Conseils ouvert : un conseil de la vitrine du cadre (sa carte cliquée) s'ouvre.
-      const k = panneau === "conseils" ? conseilsEtat.find((x) => `/conseils/${x.slug}` === ch.replace(/[?#].*$/, "")) : undefined;
+      const k = ailleurs && panneau === "conseils" ? conseilsEtat.find((x) => `/conseils/${x.slug}` === ch.replace(/[?#].*$/, "")) : undefined;
       if (k && conseilCourant !== k.id && conseilCourant !== "nouveau") setConseilCourant(k.id);
     }
     if (m.gabarit && (STRUCTURES as string[]).includes(m.gabarit)) setGabaritCadre(m.gabarit);
@@ -1034,8 +1037,8 @@ export function EditeurApparence({
       {retour ? (
         <p className={retour.ok ? "message message-succes ap-retour" : "message message-erreur ap-retour"} role={retour.ok ? "status" : "alert"}>
           {retour.texte}
-          {retour.reprendre ? (
-            <button type="button" className="btn-lien" onClick={() => { setRetour(null); defaire(); }}>Reprendre l&apos;essai</button>
+          {retour.reprendre ? (<>{" "}
+            <button type="button" className="btn-lien" onClick={() => { setRetour(null); defaire(); }}>Reprendre l&apos;essai</button></>
           ) : null}
           <button type="button" className="btn-icone" aria-label="Fermer ce message" onClick={() => setRetour(null)}><Icone nom="croix" /></button>
         </p>

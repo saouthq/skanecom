@@ -73,7 +73,8 @@ export function proposition(genre, f) {
     : !f.description ? "Écrivez quelques mots sur le produit : ils nourriront la proposition." : "";
   if (genre === "google") {
     const base = `${nom}${marque ? ` ${marque}` : ""}`;
-    const avecBoutique = f.boutique ? `${base} | ${f.boutique}` : base;
+    // Jamais deux fois le même nom (la consigne) : la marque de la boutique elle-même n'est pas répétée.
+    const avecBoutique = f.boutique && !base.toLowerCase().includes(f.boutique.toLowerCase()) ? `${base} | ${f.boutique}` : base;
     const titre = avecBoutique.length <= 60 ? avecBoutique : base.length <= 60 ? base : base.slice(0, 60).replace(/\s+\S*$/, "");
     const tete = `${base}${f.rayon ? `, au rayon ${minuscule(dernier(f.rayon))}` : ""}.`;
     const carac = f.caracteristiques.length ? `${f.caracteristiques.slice(0, 2).map((c) => `${c.libelle} : ${c.valeur}`).join(", ")}.` : null;

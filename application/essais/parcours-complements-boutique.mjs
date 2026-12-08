@@ -1187,7 +1187,7 @@ await etape("un rayon dit à Google : l'aperçu suit la frappe ; enregistré, la
   const compte = espaces(await google.locator(`#google-${RIGIDES}-description-compte`).innerText());
   verifie(compte.startsWith(`${[...DESCRIPTION_RAYON].length} / 150`), `le compteur : « ${compte} »`);
   await capture(escale, "cb-escale-rayon-google");
-  await t.envoie(escale, google.getByRole("button", { name: "Enregistrer" }));
+  await t.envoie(escale, google.getByRole("button", { name: "Enregistrer pour Google" }));
   const dit = espaces(await escale.locator(`#rayon-${RIGIDES} .message-succes`).innerText().catch(() => ""));
   verifie(dit.includes("Google le lira"), `« ${dit} »`);
   verifie(sql(`select meta_titre_fr || '|' || meta_description_fr from public.categories where id = '${RIGIDES}'`) === `${TITRE_RAYON}|${DESCRIPTION_RAYON}`,
@@ -1205,7 +1205,7 @@ await etape("le rayon les reperd : la vitrine recompose son titre et sa descript
   const google = ligne.locator(`form#google-${RIGIDES}`);
   await google.locator(`#google-${RIGIDES}-titre`).fill(titre);
   await google.locator(`#google-${RIGIDES}-description`).fill(description);
-  await t.envoie(escale, google.getByRole("button", { name: "Enregistrer" }));
+  await t.envoie(escale, google.getByRole("button", { name: "Enregistrer pour Google" }));
   verifie(sql(`select coalesce(meta_titre_fr, '') || '|' || coalesce(meta_description_fr, '') from public.categories where id = '${RIGIDES}'`) === `${titre}|${description}`,
     "en base : comme avant le passage");
   const rayon = await brut(null, VALISES, "GET", "/categorie/valises-rigides");

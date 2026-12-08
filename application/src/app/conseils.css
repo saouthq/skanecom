@@ -114,7 +114,6 @@
 .conseil-carte[data-forme="une"] .conseil-carte-chapo { -webkit-line-clamp: 4; line-clamp: 4; font-size: 1.0625rem; color: var(--theme-encre); }
 @media (min-width: 900px) {
   .conseil-carte[data-forme="une"] .conseil-carte-lien { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); align-items: center; gap: clamp(2rem, 4vw, 4rem); }
-  .conseil-carte[data-forme="une"] .conseil-carte-image { aspect-ratio: 3 / 2; }
 }
 
 /* Compacte (une fiche, un rayon) : la couverture à côté du texte. */
@@ -127,6 +126,7 @@
 /* --- La liste, les rangées ---------------------------------------------------- */
 .conseils-page { padding-block-end: clamp(3rem, 7vw, 5.5rem); }
 .conseils-une { margin-block: clamp(.5rem, 2vw, 1.5rem) clamp(2.5rem, 6vw, 4.5rem); }
+.conseils-une:last-child { margin-block-end: 0; } /* seul en ligne : pas de rangée après lui */
 .conseils-grille, .conseils-lies-liste { display: grid; gap: 2.75rem 1.25rem; list-style: none; margin: 0; padding: 0; }
 @media (min-width: 700px) { .conseils-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1100px) { .conseils-grille { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3.5rem 1.5rem; } }

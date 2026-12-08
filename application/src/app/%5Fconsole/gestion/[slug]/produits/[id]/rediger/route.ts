@@ -56,6 +56,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   if (note) console.error("Rédaction : coût non noté", note.message);
   const { data: apres } = await sb.rpc("gestion_redaction_etat", { p_boutique_id: b });
   const restantes = (apres as EtatRedaction | null)?.restantes ?? null;
-  if (!r.ok) return Response.json({ ok: false, erreur: r.raison, restantes }, { status: 422, headers: PRIVE });
+  // Une proposition écartée (elle inventait, elle n'a pas abouti) est une réponse, pas une panne : 200 et ok: false.
+  if (!r.ok) return Response.json({ ok: false, erreur: r.raison, restantes }, { headers: PRIVE });
   return Response.json({ ok: true, proposition: r.proposition, restantes }, { headers: PRIVE });
 }

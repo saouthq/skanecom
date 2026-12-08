@@ -15,7 +15,7 @@ describe("typographie : l'espace fine insécable avant les signes doubles", () =
   test("le point d'exclamation, le point-virgule et les deux-points reçoivent la même espace", () => {
     expect(typographie("Soldes !")).toBe(`Soldes${FINE}!`);
     expect(typographie("Livraison ; retour")).toBe(`Livraison${FINE}; retour`);
-    expect(typographie("Livraison : 48 h")).toBe(`Livraison${FINE}: 48 h`);
+    expect(typographie("Livraison : 48 h")).toBe(`Livraison${FINE}: 48${INSECABLE}h`);
   });
 
   test("les guillemets « » : une fine après l'ouvrant, une fine avant le fermant", () => {
@@ -59,7 +59,20 @@ describe("typographie : l'espace fine insécable avant les signes doubles", () =
 
   test("un texte vide reste vide, un texte sans signe reste identique, accents compris", () => {
     expect(typographie("")).toBe("");
-    expect(typographie("Valise cabine légère, 55 cm")).toBe("Valise cabine légère, 55 cm");
+    expect(typographie("Valise cabine légère, à roulettes")).toBe("Valise cabine légère, à roulettes");
+  });
+
+  test("un nombre ne se sépare pas de son unité : « 18 V », « 2,8 kg », « 5 Ah », « 15 % », « 1 669 TND »", () => {
+    expect(typographie("Perceuse-visseuse 18 V : comment la choisir")).toBe(`Perceuse-visseuse 18${INSECABLE}V${FINE}: comment la choisir`);
+    expect(typographie("de 2,8 à 4,9 kg")).toBe(`de 2,8 à 4,9${INSECABLE}kg`);
+    expect(typographie("5 Ah, 15 % et 1 669 TND")).toBe(`5${INSECABLE}Ah, 15${INSECABLE}% et 1${FINE}669${INSECABLE}TND`);
+  });
+
+  test("les milliers : « 34 000 coups » garde son nombre entier ; un mot long après un nombre reste libre", () => {
+    expect(typographie("34 000 coups par minute")).toBe(`34${FINE}000 coups par minute`);
+    expect(typographie("Livré en 4 jours")).toBe("Livré en 4 jours");
+    expect(typographie("En 2026 1234 fois")).toBe("En 2026 1234 fois");
+    expect(typographie("55 cm2")).toBe("55 cm2");
   });
 
   test("toutes les occurrences d'une phrase sont traitées", () => {

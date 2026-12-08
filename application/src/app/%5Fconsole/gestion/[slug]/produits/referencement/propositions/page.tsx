@@ -116,7 +116,7 @@ export default async function PagePropositions({ params, searchParams }: {
                       </div>
                     </div>
                   </div>
-                  {p.conseil ? <p className="ia-conseil"><Icone nom="question" taille={14} /> <span>Pour mieux faire : {p.conseil}</span></p> : null}
+                  {p.conseil ? <p className="ia-conseil"><Icone nom="ampoule" taille={14} /> <span>Pour mieux faire : {p.conseil}</span></p> : null}
                   <fieldset className="ia-choix">
                     <legend>Votre choix pour cette fiche</legend>
                     <label><input type="radio" name={`choix.${p.id}`} value="accepter" /> Accepter</label>

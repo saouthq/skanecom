@@ -2507,14 +2507,18 @@ li[data-fait] > .ce-puce { background: var(--ui-vert); border-color: var(--ui-ve
 
 /* ---- Référencement (console, toutes les boutiques ; migration …_search_console) ---- */
 .rf-compte { display: flex; align-items: flex-start; gap: .5rem; margin: 0 0 1rem; }
-.rf-compte code, .rf-hote { overflow-wrap: anywhere; }
-.rf-tableau th[scope="row"] { font-weight: 500; white-space: nowrap; }
+.rf-compte code { overflow-wrap: anywhere; }
+/* La boutique en tête de ligne : le texte de la table, pas celui des en-têtes. */
+.console .carte-plate .rf-tableau tbody th { background: transparent; font-size: .875rem; color: var(--ui-texte); vertical-align: top; }
+.rf-tableau tbody th > small { display: block; font-size: .75rem; font-weight: 400; }
 .rf-tableau td { vertical-align: top; }
-.rf-tableau td > small, .rf-sc > small { display: block; font-size: .75rem; }
-.rf-hote { display: block; font-size: .8125rem; }
+.console .rf-tableau .rf-etroit { padding-inline: .375rem; }
+.rf-tableau td > small, .rf-sc > small, .rf-ref > small { display: block; font-size: .75rem; }
+.rf-ref { display: grid; gap: .2rem; justify-items: start; min-inline-size: 7.5rem; }
+.rf-hote { display: block; font-size: .8125rem; white-space: nowrap; }
 .rf-vrai { color: var(--ui-vert); }
 .rf-oui { display: inline-flex; color: var(--ui-vert); }
-.rf-sc { display: grid; gap: .2rem; justify-items: start; min-inline-size: 12rem; }
+.rf-sc { display: grid; gap: .2rem; justify-items: start; min-inline-size: 11rem; }
 .rf-sc-chiffres { font-size: .8125rem; font-variant-numeric: tabular-nums; }
 .rf-detail { max-inline-size: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rf-methode { display: flex; align-items: flex-start; gap: .5rem; max-inline-size: 80ch; margin-block-start: 1rem; }
