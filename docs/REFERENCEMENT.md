@@ -11,10 +11,12 @@
 | `robots.txt` (recherche et filtres exclus) | `/robots.txt` | tous les robots |
 | Adresses canoniques ; panier, compte, commande hors index | chaque page | Google, Bing |
 | Données structurées de la boutique (nom, logo, réseaux, contact, retours) | accueil | Google, assistants |
-| Données structurées des fiches : prix TND, stock, marque, GTIN, livraison, retours, avis réels | `/produit/…` | Google (résultats enrichis), Shopping |
+| Données structurées des fiches : prix TND, stock, marque, GTIN, livraison, retours, avis réels ; une fiche à plusieurs déclinaisons est un **groupe de produits** (`ProductGroup`, chaque déclinaison avec son prix et son adresse `?declinaison=…`) | `/produit/…` | Google (résultats enrichis), Shopping |
 | Fil d'Ariane et liste des pièces | fiches, rayons | Google |
 | Résumé de la boutique pour les assistants | `/llms.txt` | ChatGPT, Gemini, Claude, Perplexity |
-| Flux produits (réglage, coupé par défaut) | `/flux/google.xml` | Google Merchant Center |
+| Flux produits (réglage, coupé par défaut) : une ligne par déclinaison, son lien ouvre la bonne déclinaison, `canonical_link` vers la fiche | `/flux/google.xml` | Google Merchant Center |
+| **IndexNow** : chaque heure, les pages qui ont changé (fiche publiée, prix, stock épuisé ou revenu, fiche retirée, rayon, page) sont annoncées ; la clé de la boutique est servie à `/indexnow.txt` | tâche de fond « indexnow » | Bing, et par lui ChatGPT, Copilot, DuckDuckGo ; Yandex, Seznam, Naver |
+| La fiche partagée se présente comme un produit avec son prix (`og:type` « product », `product:price`) ; les pages 2 et suivantes d'une liste ont leur titre (« — page 2 ») | chaque page | Facebook, Instagram, WhatsApp, Pinterest ; Google |
 
 | Un seul domaine : les autres redirigent (308) vers le principal | `src/proxy.ts` | Google, les liens reçus |
 | Un produit retiré de la vitrine mène à son rayon (307) | `/produit/…` | Google, les clients |
@@ -112,8 +114,6 @@ caractères, et pas de fil d'Ariane sur les rayons d'un site vitrine.
 
 ## Reste à faire
 
-- **IndexNow** : prévenir Bing à chaque fiche publiée ou prix changé (aujourd'hui : il relit
-  le plan du site à son rythme).
 - Le suivi dans la console : boutiques validées ou non, pages indexées, recherches et clics
   (API Search Console, par un compte de service que le client ajoute à sa propriété — pas de
   validation d'application par Google), et la vitesse de toutes les boutiques d'un coup d'œil.
