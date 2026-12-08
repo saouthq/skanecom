@@ -128,3 +128,13 @@ describe("problemesPage — ce que la base refuserait, champ par champ", () => {
     expect(problemesPage({ ...bonne, corps: `${"a".repeat(LIMITES.corps)}🚚` }).corps).toMatch(/^Texte trop long/);
   });
 });
+
+describe("SLUGS_RESERVES — les adresses que la vitrine sert déjà", () => {
+  test("/conseils est à la vitrine (la liste des conseils) : une page ne la prend pas", () => {
+    expect(SLUGS_RESERVES).toContain("conseils");
+    expect(problemesPage({ titre: "Nos conseils", slug: "conseils", corps: "" }).slug).toBe("« /conseils » est déjà une page de la boutique : choisissez une autre adresse.");
+  });
+  test("les mêmes que la base (contrainte pages_slug_libre) : le panier, les favoris, la lettre…", () => {
+    for (const s of ["panier", "favoris", "stats", "alerte-retour", "lettre"]) expect(SLUGS_RESERVES).toContain(s);
+  });
+});

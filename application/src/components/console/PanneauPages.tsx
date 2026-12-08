@@ -3,7 +3,8 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { Icone } from "@/components/console/Icone";
 import { ZoneTexte } from "@/components/console/ZoneTexte";
-import { LIMITES, problemesPage, slugDe } from "@/lib/pages-forme";
+import { ChampsGoogle } from "@/components/console/ChampsGoogle";
+import { LIMITES, problemesPage, resumePage, slugDe } from "@/lib/pages-forme";
 
 /* ============================================================================
    LES PAGES DE LA BOUTIQUE, DANS L'ÉDITEUR DE LA VITRINE — la liste (en
@@ -17,7 +18,11 @@ import { LIMITES, problemesPage, slugDe } from "@/lib/pages-forme";
    création ; une page neuve reste hors ligne jusqu'à « Publier ».
    ========================================================================== */
 
-export type ContenuPage = { titre_fr: string; corps_fr: string; genre: "texte" | "questions"; publie: boolean; dans_pied: boolean };
+export type ContenuPage = {
+  titre_fr: string; corps_fr: string; genre: "texte" | "questions"; publie: boolean; dans_pied: boolean;
+  /** Ce qu'elle dit à Google (migration …_referencement_rayons_pages) ; vides : la vitrine compose. */
+  meta_titre_fr: string; meta_description_fr: string;
+};
 export type PageEditeur = { id: string; slug: string; version: number; en_ligne: ContenuPage; brouillon: ContenuPage | null };
 export type ModelePage = { cle: string; slug: string; genre: "texte" | "questions"; titre: string; resume: string; corps: string };
 export type PageOffice = { titre: string; chemin: string; source: string; reglages: string | null };
@@ -25,12 +30,15 @@ export type PageOffice = { titre: string; chemin: string; source: string; reglag
 export type Refus = { champ: "titre" | "slug" | "corps" | null; texte: string } | null;
 
 const memes = (a: ContenuPage, b: ContenuPage) =>
-  a.titre_fr === b.titre_fr && a.corps_fr === b.corps_fr && a.genre === b.genre && a.publie === b.publie && a.dans_pied === b.dans_pied;
+  a.titre_fr === b.titre_fr && a.corps_fr === b.corps_fr && a.genre === b.genre && a.publie === b.publie && a.dans_pied === b.dans_pied
+  && a.meta_titre_fr === b.meta_titre_fr && a.meta_description_fr === b.meta_description_fr;
 
 export function PanneauPages({
-  pages, modeles, office, ecrit, affichee, courante, ouvrir, ecrire, creer, ranger, retirer, videurRef, generation,
+  pages, modeles, office, ecrit, affichee, gabaritTitre, courante, ouvrir, ecrire, creer, ranger, retirer, videurRef, generation,
 }: {
   pages: PageEditeur[];
+  /** Le titre d'une page dans Google sans titre écrit pour lui (« %s | Escale Bagages »). */
+  gabaritTitre: string;
   modeles: ModelePage[];
   office: PageOffice[];
   ecrit: boolean;
@@ -70,7 +78,7 @@ export function PanneauPages({
   }
   if (page) {
     return (
-      <Ecriture key={`${page.id}-${generation}`} page={page} affichee={affichee} ecrit={ecrit} retour={() => aller(null, `page:${page.slug}`)} ecrire={ecrire} videurRef={videurRef}
+      <Ecriture key={`${page.id}-${generation}`} page={page} affichee={affichee} gabaritTitre={gabaritTitre} ecrit={ecrit} retour={() => aller(null, `page:${page.slug}`)} ecrire={ecrire} videurRef={videurRef}
         titreRef={prend("ecriture")}
         retirer={async () => {
           const r = await retirer(page);
@@ -184,9 +192,10 @@ export function PanneauPages({
 }
 
 /** L'écriture d'une page : chaque frappe part dans son brouillon, une seconde plus tard. */
-function Ecriture({ page, affichee, ecrit, retour, ecrire, retirer, videurRef, titreRef }: {
+function Ecriture({ page, affichee, gabaritTitre, ecrit, retour, ecrire, retirer, videurRef, titreRef }: {
   page: PageEditeur;
   affichee: string | null;
+  gabaritTitre: string;
   ecrit: boolean;
   retour: () => void;
   /** Le titre de la page : il prend le focus quand on vient de l'ouvrir ou de la créer. */
@@ -273,6 +282,13 @@ function Ecriture({ page, affichee, ecrit, retour, ecrire, retirer, videurRef, t
             <input type="checkbox" checked={c.dans_pied} onChange={(e) => poser({ dans_pied: e.currentTarget.checked })} />
             <span><b>Un lien au pied de page</b><span className="aide">Dans la colonne « La boutique », sur toutes les pages.</span></span>
           </label>
+          <fieldset className="champ pp-google">
+            <legend>Dans Google</legend>
+            <ChampsGoogle id="pp-google" adresse={`${affichee ?? "votre-boutique.tn"} › ${page.slug}`}
+              titreCompose={gabaritTitre.replace("%s", c.titre_fr.trim() || page.slug)} descriptionComposee={resumePage(c.corps_fr)}
+              valeurs={{ titre: c.meta_titre_fr, description: c.meta_description_fr }} desactive={!ecrit}
+              changer={(x) => poser({ ...(x.titre !== undefined ? { meta_titre_fr: x.titre } : {}), ...(x.description !== undefined ? { meta_description_fr: x.description } : {}) })} />
+          </fieldset>
         </fieldset>
         <p className="aide pp-etat-envoi" aria-live="polite" data-erreur={refus && !refus.champ ? "" : undefined}>{etat}</p>
       </section>
@@ -336,7 +352,7 @@ function NouvellePage({ modele, affichee, ecrit, retour, creer, ouvrir }: {
     setTente(true);
     if (problemes.titre || problemes.slug) return;
     setEnvoi(true);
-    const r = await creer(slug, { titre_fr: titre.trim(), corps_fr: modele?.corps ?? "", genre, publie: true, dans_pied: true });
+    const r = await creer(slug, { titre_fr: titre.trim(), corps_fr: modele?.corps ?? "", genre, publie: true, dans_pied: true, meta_titre_fr: "", meta_description_fr: "" });
     setEnvoi(false);
     if (r && "id" in r) ouvrir(r.id);
     else setRefus(r);

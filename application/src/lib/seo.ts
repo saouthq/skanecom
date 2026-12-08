@@ -1,6 +1,6 @@
 import type { Cadre } from "./boutique";
 import type { AvisProduit } from "./avis";
-import type { Liste, Produit, Variante } from "./catalogue";
+import type { Categorie, Liste, Produit, Variante } from "./catalogue";
 import type { Filtres } from "./filtres";
 import { valeurAvecUnite } from "./caracteristiques";
 import { texte } from "./theme";
@@ -75,6 +75,34 @@ export function titreBoutique(cadre: Cadre): string {
 export function descriptionBoutique(cadre: Cadre): string {
   return reglage<string>(cadre, "seo.description") || texte(cadre.theme.textes, "seo_description")
     || texte(cadre.theme.textes, "resume") || t.seo.descriptionSite(cadre.boutique.nom, cadre.siteVitrine ? null : cadre.livraison.cod);
+}
+
+/* ---- Le titre et la description « pour Google » d'une page, d'un rayon, d'un conseil ----
+   Écrits au backoffice (migrations …_referencement, …_referencement_rayons_pages, …_conseils) ;
+   vides, la vitrine compose. */
+
+/** Le titre d'une page dans Google : celui écrit pour lui, tel quel (le gabarit du site y
+ *  ajouterait une seconde fois le nom de la boutique), sinon le sien, que le gabarit complète. */
+export function titreMeta(meta: string | null | undefined, titre: string): string | { absolute: string } {
+  const m = (meta ?? "").trim();
+  return m ? { absolute: m } : titre;
+}
+
+/** Ce que Google affiche comme titre : pour l'aperçu du résultat au backoffice. */
+export function titreGoogle(meta: string | null | undefined, titre: string, boutique: string): string {
+  const m = (meta ?? "").trim();
+  return m || t.seo.gabaritTitre(boutique).replace("%s", titre);
+}
+
+/** La description d'un rayon dans Google : celle écrite pour lui ; sinon la sienne, quand elle dit
+ *  quelque chose (50 caractères au moins) ; sinon une phrase propre à ce rayon et à cette boutique. */
+export function descriptionRayon(cadre: Cadre, categorie: Categorie): string {
+  const meta = (categorie.meta_description_fr ?? "").trim();
+  if (meta) return meta;
+  const propre = champ(categorie, "description").trim();
+  return propre.length >= 50
+    ? propre
+    : t.seo.rayonDescription(champ(categorie, "nom"), cadre.boutique.nom, propre, cadre.siteVitrine ? null : cadre.livraison.cod);
 }
 
 /* ---- Les listes filtrées qui deviennent des pages (réglage seo.pages_filtres) ----
@@ -418,6 +446,51 @@ export function filLd(cadre: Cadre, etapes: { nom: string; href?: string }[], ch
       name: e.nom,
       item: `${racine}${i === tout.length - 1 ? cheminPage : e.href ?? cheminPage}`,
     })),
+  };
+}
+
+/** Un conseil (schema.org/Article) : son titre, sa description, sa couverture, ses dates (posées
+ *  par la base : la première mise en ligne, le dernier changement du contenu), son auteur — une
+ *  personne, sinon la boutique —, son éditeur (la boutique, son logo), et les produits dont il
+ *  parle. Sans domaine, rien : la boutique ne se référence pas encore. */
+export function conseilLd(
+  cadre: Cadre,
+  c: { slug: string; titre: string; description: string; couverture: string | null; auteur: string | null; publie_le: string; modifie_le: string },
+  produits: { nom: string; slug: string }[] = [],
+): Ld | null {
+  const racine = racineDe(cadre);
+  if (!racine) return null;
+  const adresse = `${racine}/conseils/${c.slug}`;
+  const logo = cadre.theme.logo?.chemin ? urlFichier(cadre.theme.logo.chemin) : null;
+  const boutique = { "@type": "Organization", name: cadre.boutique.nom, url: `${racine}/` };
+  return {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "@id": `${adresse}#conseil`,
+    headline: c.titre,
+    ...(c.description ? { description: c.description } : {}),
+    ...(c.couverture ? { image: [urlFichier(c.couverture)] } : {}),
+    datePublished: c.publie_le,
+    dateModified: c.modifie_le,
+    author: c.auteur ? { "@type": "Person", name: c.auteur } : boutique,
+    publisher: { ...boutique, ...(logo ? { logo: { "@type": "ImageObject", url: logo } } : {}) },
+    mainEntityOfPage: { "@type": "WebPage", "@id": adresse },
+    url: adresse,
+    inLanguage: cadre.boutique.langue_defaut,
+    ...(produits.length ? { mentions: produits.map((p) => ({ "@type": "Product", name: p.nom, url: `${racine}/produit/${p.slug}` })) } : {}),
+  };
+}
+
+/** Une liste de pages (schema.org/ItemList) : les conseils de la boutique. */
+export function listeLd(cadre: Cadre, nom: string, elements: { nom: string; chemin: string }[]): Ld | null {
+  const racine = racineDe(cadre);
+  if (!racine || elements.length === 0) return null;
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: nom,
+    numberOfItems: elements.length,
+    itemListElement: elements.map((e, i) => ({ "@type": "ListItem", position: i + 1, name: e.nom, url: `${racine}${e.chemin}` })),
   };
 }
 

@@ -22,6 +22,9 @@ export type Categorie = {
   nom_ar: string | null;
   description_fr?: string | null;
   description_ar?: string | null;
+  /** Le titre et la description « pour Google » (migration …_referencement_rayons_pages) ; vides : composés. */
+  meta_titre_fr?: string | null;
+  meta_description_fr?: string | null;
   image_chemin?: string | null;
   position?: number;
   nb_produits?: number;

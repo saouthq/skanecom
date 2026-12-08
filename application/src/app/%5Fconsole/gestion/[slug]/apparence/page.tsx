@@ -12,6 +12,8 @@ import { DIRECTION } from "@/lib/gestion/tableau";
 import type { AccueilGestion } from "@/lib/gestion/accueil";
 import { contenuDe, reglagesLus } from "@/lib/apparence";
 import { etatMaintenance } from "@/lib/maintenance";
+import { conseilsDe } from "@/lib/gestion/conseils";
+import { t } from "@/lib/i18n";
 import "../../apparence.css";
 
 import { apercuDemande, demandeApercu } from "@/components/console/PremiersPas";
@@ -23,7 +25,8 @@ export const metadata: Metadata = { title: "Éditeur de la vitrine" };
    téléphone) : le style (structure, couleurs, polices, formes, rythme),
    l'accueil (ses sections, leurs textes et leurs photos), l'en-tête et le
    pied de page (l'annonce, les réseaux, le bouton WhatsApp, les horaires),
-   les pages de la boutique (À propos, questions…). Chaque geste
+   les pages de la boutique (À propos, questions…), ses conseils
+   (« Comment choisir… », migration …_conseils). Chaque geste
    s'enregistre dans un brouillon que les visiteurs ne voient pas ;
    « Publier » met le tout en ligne. Propriétaire et administrateur règlent ;
    la direction regarde.
@@ -34,7 +37,11 @@ type ApparenceGestion = {
   version: number | null;
   publie: Record<string, unknown> | null;
   reglages: Record<string, unknown> | null;
-  pages: { id: string; slug: string; genre: "texte" | "questions"; titre_fr: string; corps_fr: string; publie: boolean; dans_pied: boolean; version: number; brouillon: ContenuPage | null }[];
+  pages: {
+    id: string; slug: string; genre: "texte" | "questions"; titre_fr: string; corps_fr: string; publie: boolean; dans_pied: boolean; version: number;
+    meta_titre_fr: string | null; meta_description_fr: string | null;
+    brouillon: (Omit<ContenuPage, "meta_titre_fr" | "meta_description_fr"> & { meta_titre_fr?: string | null; meta_description_fr?: string | null }) | null;
+  }[];
   modifie_le: string | null;
   modifie_par: string | null;
   brouillon: { contenu: Record<string, unknown>; version: number; jeton: string; modifie_le: string; modifie_par: string | null } | null;
@@ -45,14 +52,14 @@ export default async function Apparence({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ ok?: string; erreur?: string; panneau?: string; page?: string }>;
+  searchParams: Promise<{ ok?: string; erreur?: string; panneau?: string; page?: string; conseil?: string }>;
 }) {
   const [{ slug }, q] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   // Les autres rôles (un lien reçu, une ancienne adresse : accueil, pages) : l'avis « réservé », pas « introuvable ».
   if (!DIRECTION.includes(boutique.role)) redirect(`/gestion/${slug}?reserve=apparence`);
   const sb = await clientSession();
-  const [{ data, error }, accueil, cadre, hoteConsole, { data: piece }, { data: numero }, { data: themeImages }] = await Promise.all([
+  const [{ data, error }, accueil, cadre, hoteConsole, { data: piece }, { data: numero }, { data: themeImages }, lusConseils] = await Promise.all([
     sb.rpc("gestion_apparence", { p_boutique_id: boutique.boutique_id }),
     // Ce que l'accueil peut montrer : les rayons, les pages, les avis, les marques.
     sb.rpc("gestion_accueil", { p_boutique_id: boutique.boutique_id }),
@@ -66,9 +73,13 @@ export default async function Apparence({
     // Le logo, le monogramme et l'icône d'onglet : le commerçant les pose dans « En-tête et pied ».
     sb.from("themes").select("version, code, sections, logo_chemin, logo_ratio, logo_mode, monogramme_chemin, favicon_chemin")
       .eq("boutique_id", boutique.boutique_id).maybeSingle(),
+    // Les conseils (en ligne et leur brouillon), et les produits et rayons qu'ils peuvent lier.
+    sb.rpc("gestion_conseils", { p_boutique_id: boutique.boutique_id }),
   ]);
   if (error) throw new Error(`Apparence illisible : ${error.message}`);
   if (accueil.error) throw new Error(`Accueil illisible : ${accueil.error.message}`);
+  if (lusConseils.error) throw new Error(`Conseils illisibles : ${lusConseils.error.message}`);
+  const conseils = conseilsDe(lusConseils.data);
   const a = data as ApparenceGestion;
   const infos = accueil.data as AccueilGestion;
   const hote = cadre?.boutique.hote_principal ?? null;
@@ -84,11 +95,19 @@ export default async function Apparence({
   // Un brouillon d'avant l'accueil dans l'éditeur : l'accueil publié le complète.
   const brouillon = a.brouillon ? contenuDe(a.brouillon.contenu) : null;
   if (brouillon && brouillon.sections === undefined) brouillon.sections = publie.sections ?? null;
-  const pages: PageEditeur[] = (a.pages ?? []).map((p) => ({
-    id: p.id, slug: p.slug, version: p.version, brouillon: p.brouillon,
-    en_ligne: { titre_fr: p.titre_fr, corps_fr: p.corps_fr, genre: p.genre, publie: p.publie, dans_pied: p.dans_pied },
-  }));
-  const panneaux = ["accueil", "cadre", "pages"] as const;
+  const pages: PageEditeur[] = (a.pages ?? []).map((p) => {
+    // Ce que la page dit à Google : celui du brouillon s'il l'écrit (un brouillon d'avant ne l'écrit pas), sinon celui en ligne.
+    const google = { meta_titre_fr: p.meta_titre_fr ?? "", meta_description_fr: p.meta_description_fr ?? "" };
+    return {
+      id: p.id, slug: p.slug, version: p.version,
+      brouillon: p.brouillon ? {
+        ...p.brouillon,
+        meta_titre_fr: p.brouillon.meta_titre_fr ?? google.meta_titre_fr, meta_description_fr: p.brouillon.meta_description_fr ?? google.meta_description_fr,
+      } : null,
+      en_ligne: { titre_fr: p.titre_fr, corps_fr: p.corps_fr, genre: p.genre, publie: p.publie, dans_pied: p.dans_pied, ...google },
+    };
+  });
+  const panneaux = ["accueil", "cadre", "pages", "conseils"] as const;
   const panneau = (panneaux as readonly string[]).includes(q.panneau ?? "") ? (q.panneau as (typeof panneaux)[number]) : "style";
 
   return (
@@ -108,6 +127,9 @@ export default async function Apparence({
       panneau={panneau}
       pages={pages}
       pageOuverte={q.page && (q.page === "nouvelle" || pages.some((p) => p.id === q.page)) ? q.page : null}
+      conseils={conseils}
+      conseilOuvert={q.conseil && (q.conseil === "nouveau" || conseils.conseils.some((x) => x.id === q.conseil)) ? q.conseil : null}
+      gabaritTitre={t.seo.gabaritTitre(boutique.nom)}
       modeles={cadre ? modelesDePages(cadre) : []}
       office={pagesAutomatiques(cadre, slug)}
       affichee={hote}

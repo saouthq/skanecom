@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  BIBLIOTHEQUE, CHEMIN_PHOTO_ACCUEIL, EMPLACEMENTS_ACCUEIL, LONGUEUR_TEXTE, MAX_DIAPOS, MAX_POINTS, MAX_SECTIONS, TYPES,
+  BIBLIOTHEQUE, CHEMIN_PHOTO_ACCUEIL, CHEMIN_PHOTO_CONSEIL, EMPLACEMENTS_ACCUEIL, LONGUEUR_TEXTE, MAX_DIAPOS, MAX_POINTS, MAX_SECTIONS, TYPES,
   entreeDe, messageAccueil, nouvelleSection, problemesAccueil, sectionMasquee, titreParDefaut, versBase,
   type AccueilGestion, type SectionBrute,
 } from "@/lib/gestion/accueil";
@@ -12,6 +12,22 @@ import { MAX_ENTREES, MAX_ETAPES, MAX_PARTENAIRES, MAX_SERVICES, STRUCTURES, typ
 type Infos = Pick<AccueilGestion, "code" | "rayons" | "pages" | "avis" | "marques" | "produits" | "catalogue">;
 const infos = (autres: Partial<Infos> = {}): Infos => ({
   code: "editorial", rayons: [], pages: [], avis: { actif: true, montrables: 0 }, marques: 0, produits: 0, catalogue: [], ...autres,
+});
+
+describe("CHEMIN_PHOTO_CONSEIL : les couvertures de conseils que le backoffice retire du dépôt", () => {
+  const re = CHEMIN_PHOTO_CONSEIL("escale-bagages");
+  test("une couverture déposée par l'éditeur : la sienne", () => {
+    expect(re.test("escale-bagages/conseils/photo-0123456789ab.webp")).toBe(true);
+    expect(re.test("escale-bagages/conseils/photo-0123456789ab.jpg")).toBe(true);
+  });
+  test("ni une photo de l'accueil, ni celle d'une autre boutique, ni une photo de démonstration", () => {
+    expect(re.test("escale-bagages/accueil/photo-0123456789ab.webp")).toBe(false);
+    expect(re.test("dar-alia/conseils/photo-0123456789ab.webp")).toBe(false);
+    expect(re.test("escale-bagages/accueil/ouverture-valises-2000.webp")).toBe(false);
+  });
+  test("une adresse de boutique bizarre ne casse pas le motif", () => {
+    expect(CHEMIN_PHOTO_CONSEIL("a.b*c").test("abc/conseils/photo-0123456789ab.png")).toBe(true);
+  });
 });
 
 describe("CHEMIN_PHOTO_ACCUEIL : les seules photos que le backoffice retire du dépôt", () => {
@@ -102,8 +118,8 @@ describe("la bibliothèque des sections", () => {
     expect(MAX_POINTS).toBe(6);
   });
 
-  test("les emplacements de photo de l'accueil sont six, sans doublon", () => {
-    expect(EMPLACEMENTS_ACCUEIL).toEqual(["ouverture", "ouverture_portrait", "recit", "lookbook", "banniere", "partenaire"]);
+  test("les emplacements de photo du backoffice sont sept, sans doublon : les six de l'accueil, et la couverture d'un conseil", () => {
+    expect(EMPLACEMENTS_ACCUEIL).toEqual(["ouverture", "ouverture_portrait", "recit", "lookbook", "banniere", "partenaire", "conseil"]);
   });
 });
 

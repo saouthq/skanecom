@@ -28,6 +28,17 @@ import { creeTesteur } from "./testeur.mjs";
       « Confirmée » ne se défait plus), puis la commande annulée et le
       transporteur retiré.
    5. La console range : l'annonce supprimée, les modules recoupés.
+   6. La gérante d'Escale Bagages, au bureau — ce que la boutique dit à
+      Google et ses conseils (chantier du référencement, lot « le
+      contenu ») : « Vos fiches, vues par Google » signale les rayons à
+      décrire ; un rayon reçoit son titre et sa description pour Google
+      (l'aperçu suit la frappe ; la vitrine les sert), puis les reperd ;
+      une page les reçoit dans l'éditeur de la vitrine (l'aperçu les sert),
+      brouillon abandonné ; un conseil écrit (titre, adresse, chapô, texte,
+      couverture déposée, un produit, un rayon, sa description pour
+      Google), « Conseils » au menu, publié, vu sur la vitrine ; puis le
+      menu recoupé et le conseil retiré (son adresse ne répond plus, sa
+      couverture quitte le dépôt, le journal le garde).
 
      cd application && set -a; . ../.outils/api-locale.env; set +a
      node essais/parcours-complements-boutique.mjs
@@ -35,7 +46,8 @@ import { creeTesteur } from "./testeur.mjs";
      port 4200 ; psql pour relire ce qui est enregistré. Tout ce que le
      parcours crée porte un nom horodaté : il se rejoue sans réinitialiser.
      Il remet en place ce qu'il change : modules, logo et son mode,
-     transporteur, stock ; l'invitée et les invitées laissées par un passage
+     transporteur, stock, le rayon et le menu d'Escale Bagages, son conseil
+     d'essai ; l'invitée et les invitées laissées par un passage
      interrompu sont effacées. Restent, horodatés : une version des
      conditions de service publiée (aucune console ne la dépublie), un
      compte pro validé avec sa cliente, une commande annulée.
@@ -1104,6 +1116,236 @@ await etape("Dar Alia, modules recoupés : plus de packs, les comptes pro gardé
   }
 });
 await ctxFin.close();
+
+/* ================================================================== */
+console.log("\n== 6. Escale Bagages : ce que la boutique dit à Google, et ses conseils ==");
+
+const ESCALE = { slug: "escale-bagages", email: "gerant@escale.test", nom: "Escale Bagages" };
+ESCALE.id = idDe(ESCALE.slug);
+const BE = `${C}/gestion/${ESCALE.slug}`;
+const VALISES = t.adresse("valises.localhost");
+const RIGIDES = sql(`select id from public.categories where boutique_id = '${ESCALE.id}' and slug = 'valises-rigides'`);
+const TITRE_RAYON = `Valises rigides — essai ${ID}`;
+const DESCRIPTION_RAYON = `Essai du parcours ${ID} : la description du rayon des valises rigides, écrite pour Google au backoffice.`;
+const TITRE_CONSEIL = `Comment ranger sa valise (${ID})`;
+const SLUG_CONSEIL = `comment-ranger-sa-valise-${ID}`;
+// Le journal d'avant ce passage : ce que la section y ajoute se lit au-delà.
+const journalAvant = sql(`select coalesce(max(id), 0) from plateforme.journal_audit where boutique_id = '${ESCALE.id}'`);
+const lisTitre = (html) => (/<title>([^<]*)<\/title>/.exec(html)?.[1] ?? "").replace(/&#x27;|&apos;/g, "'").replace(/&amp;/g, "&").trim();
+const lisDescription = (html) => (/<meta name="description" content="([^"]*)"/.exec(html)?.[1] ?? "").replace(/&#x27;|&apos;/g, "'").replace(/&amp;/g, "&").trim();
+const reglageMenu = () => sql(`select coalesce((select valeur::text from public.reglages where boutique_id = '${ESCALE.id}' and cle = 'vitrine.conseils_menu'), 'false')`);
+
+await sansDoubleAuthentification(ESCALE.email);
+const ctxEscale = await navigateur.newContext(BUREAU);
+const escale = await ctxEscale.newPage();
+t.espion(escale, "escale-bagages");
+const apercu = () => escale.frames().find((f) => f.url().startsWith(VALISES));
+const statutEditeur = () => escale.locator(".ap-statut").innerText().catch(() => "");
+
+await etape("la gérante d'Escale Bagages entre dans son backoffice", async () => {
+  const mode = await seConnecte(escale, C, ESCALE.email, MDP);
+  await escale.waitForURL(new RegExp(`/gestion/${ESCALE.slug}`), { timeout: 15000 });
+  verifie(new URL(escale.url()).pathname.startsWith(`/gestion/${ESCALE.slug}`), `la gérante est dans le backoffice d'Escale Bagages (double authentification : ${mode})`);
+});
+
+await etape("« Vos fiches, vues par Google » : les rayons dont la description manque, ou est trop courte", async () => {
+  await escale.goto(`${BE}/produits/referencement`, { waitUntil: "networkidle" });
+  const section = escale.locator("section[aria-labelledby='seo-rayons-titre']");
+  const texte = espaces(await section.innerText());
+  const liens = section.locator("a.seo-fiche");
+  const n = await liens.count();
+  // Les rayons de la démo ont des descriptions de 29 à 65 caractères : tous sous les 80 conseillés.
+  verifie(/\d+ rayons? sur \d+ en vitrine/.test(texte) && n > 0 && texte.includes("moins de 80 caractères"),
+    `la section « Les rayons » : ${n} rayon(s) à compléter (« ${texte.slice(0, 120)}… »)`);
+  const rigides = section.locator(`a.seo-fiche[href$="#rayon-${RIGIDES}"]`);
+  verifie(await rigides.count() === 1 && /Description de \d+ caractères/.test(await rigides.innerText()), "« Valises rigides » y est, avec la longueur de sa description");
+  await capture(escale, "cb-escale-referencement-rayons");
+  await clic(escale, rigides);
+  await escale.waitForURL((u) => u.pathname === `/gestion/${ESCALE.slug}/produits/rayons` && u.hash === `#rayon-${RIGIDES}`, { timeout: 10000 });
+  verifie(await escale.locator(`#rayon-${RIGIDES}`).isVisible(), "un clic mène à la ligne du rayon, dans Rayons");
+});
+
+let rayonAvant = null;
+await etape("un rayon dit à Google : l'aperçu suit la frappe ; enregistré, la vitrine le sert", async () => {
+  rayonAvant = sql(`select coalesce(meta_titre_fr, '') || '|' || coalesce(meta_description_fr, '') from public.categories where id = '${RIGIDES}'`);
+  if (rayonAvant !== "|") note("INFO  ", `« Valises rigides » avait déjà un titre ou une description pour Google (${rayonAvant}) : ils sont remis à la fin`);
+  const ligne = escale.locator(`#rayon-${RIGIDES}`);
+  await clic(escale, ligne.locator("details.ft-modifier > summary").first());
+  const google = ligne.locator(`form#google-${RIGIDES}`);
+  await google.waitFor({ timeout: 5000 });
+  const titreApercu = google.locator(".pf-google-titre");
+  verifie((await titreApercu.innerText()).trim() === "Valises rigides | Escale Bagages" || rayonAvant !== "|",
+    `vide, l'aperçu montre le titre que la vitrine compose (« ${(await titreApercu.innerText()).trim()} »)`);
+  const champTitre = google.locator(`#google-${RIGIDES}-titre`);
+  const champDescription = google.locator(`#google-${RIGIDES}-description`);
+  await champTitre.fill("");
+  await clic(escale, champTitre);
+  await tape(escale, TITRE_RAYON);
+  await champDescription.fill(DESCRIPTION_RAYON);
+  verifie((await titreApercu.innerText()).trim() === TITRE_RAYON && (await google.locator(".pf-google-texte").innerText()).trim() === DESCRIPTION_RAYON,
+    "l'aperçu du résultat suit la frappe");
+  const compte = espaces(await google.locator(`#google-${RIGIDES}-description-compte`).innerText());
+  verifie(compte.startsWith(`${[...DESCRIPTION_RAYON].length} / 150`), `le compteur : « ${compte} »`);
+  await capture(escale, "cb-escale-rayon-google");
+  await t.envoie(escale, google.getByRole("button", { name: "Enregistrer" }));
+  const dit = espaces(await escale.locator(`#rayon-${RIGIDES} .message-succes`).innerText().catch(() => ""));
+  verifie(dit.includes("Google le lira"), `« ${dit} »`);
+  verifie(sql(`select meta_titre_fr || '|' || meta_description_fr from public.categories where id = '${RIGIDES}'`) === `${TITRE_RAYON}|${DESCRIPTION_RAYON}`,
+    "en base : le titre et la description du rayon pour Google");
+  const rayon = await brut(null, VALISES, "GET", "/categorie/valises-rigides");
+  verifie(rayon.status === 200 && lisTitre(rayon.corps) === TITRE_RAYON && lisDescription(rayon.corps) === DESCRIPTION_RAYON,
+    `la vitrine les sert aussitôt : <title> « ${lisTitre(rayon.corps)} », sans le nom de la boutique ajouté une seconde fois`);
+});
+
+await etape("le rayon les reperd : la vitrine recompose son titre et sa description", async () => {
+  const [titre, description] = rayonAvant === null ? ["", ""] : rayonAvant.split("|");
+  await escale.goto(`${BE}/produits/rayons#rayon-${RIGIDES}`, { waitUntil: "networkidle" });
+  const ligne = escale.locator(`#rayon-${RIGIDES}`);
+  await clic(escale, ligne.locator("details.ft-modifier > summary").first());
+  const google = ligne.locator(`form#google-${RIGIDES}`);
+  await google.locator(`#google-${RIGIDES}-titre`).fill(titre);
+  await google.locator(`#google-${RIGIDES}-description`).fill(description);
+  await t.envoie(escale, google.getByRole("button", { name: "Enregistrer" }));
+  verifie(sql(`select coalesce(meta_titre_fr, '') || '|' || coalesce(meta_description_fr, '') from public.categories where id = '${RIGIDES}'`) === `${titre}|${description}`,
+    "en base : comme avant le passage");
+  const rayon = await brut(null, VALISES, "GET", "/categorie/valises-rigides");
+  verifie(rayon.status === 200 && (titre ? lisTitre(rayon.corps) === titre : lisTitre(rayon.corps).includes("Escale Bagages")) && lisDescription(rayon.corps).length >= 50,
+    `la vitrine recompose : « ${lisTitre(rayon.corps)} »`);
+});
+
+await etape("l'éditeur de la vitrine : une page dite à Google, l'aperçu la sert ; le brouillon abandonné", async () => {
+  await escale.goto(`${BE}/apparence?panneau=pages`, { waitUntil: "networkidle" });
+  if (!(await statutEditeur()).includes("version publiée")) {
+    note("INFO  ", `l'éditeur d'Escale Bagages avait un brouillon (« ${espaces(await statutEditeur())} ») : il est abandonné d'abord`);
+    await clic(escale, escale.locator(".ap-abandon"));
+    await attend(async () => (await statutEditeur()).includes("version publiée"), 10000);
+  }
+  await clic(escale, escale.locator('#ap-panneau-pages .pp-item[data-page="bagage-cabine"] .pp-ligne'));
+  const google = escale.locator("#ap-panneau-pages fieldset.pp-google");
+  await google.waitFor({ timeout: 8000 });
+  const description = `Essai du parcours ${ID} : la page « Bagage cabine » décrite pour Google dans l'éditeur.`;
+  await google.locator("#pp-google-description").fill(description);
+  verifie((await google.locator(".pf-google-texte").innerText()).trim() === description, "« Dans Google » : l'aperçu du résultat suit la frappe");
+  verifie(await attend(async () => (await escale.locator("#ap-panneau-pages .pp-etat-envoi").innerText().catch(() => "")).includes("Dans le brouillon"), 12000),
+    "la page s'enregistre d'elle-même dans le brouillon");
+  verifie(await attend(async () => (await apercu()?.evaluate(() => document.querySelector('meta[name="description"]')?.getAttribute("content")).catch(() => null)) === description, 15000),
+    "l'aperçu de la vitrine sert la description du brouillon");
+  await capture(escale, "cb-escale-page-google");
+  await clic(escale, escale.locator(".ap-abandon"));
+  verifie(await attend(async () => (await statutEditeur()).includes("version publiée"), 10000), "« Revenir à la version publiée » : rien n'est publié");
+  verifie(sql(`select coalesce(meta_description_fr, '') from public.pages_boutique where boutique_id = '${ESCALE.id}' and slug = 'bagage-cabine'`) !== description,
+    "en base, la page en ligne n'a pas changé");
+});
+
+let couverture = null;
+await etape("un conseil écrit dans l'éditeur : titre, adresse, chapô, texte, couverture, produit, rayon, Google", async () => {
+  await clic(escale, escale.locator("#ap-onglet-conseils"));
+  const panneau = escale.locator("#ap-panneau-conseils");
+  verifie(await panneau.locator('.pp-item[data-conseil="choisir-sa-valise-cabine"] .pp-etat[data-etat="en-ligne"]').count() === 1,
+    "le panneau « Conseils » liste celui de la démo, en ligne");
+  await capture(escale, "cb-escale-conseils-liste");
+  await clic(escale, panneau.locator(".ac-modele", { hasText: "Écrire un conseil" }));
+  await clic(escale, escale.locator("#pk-nouveau-titre"));
+  await tape(escale, TITRE_CONSEIL);
+  verifie(await escale.locator("#pk-nouveau-slug").inputValue() === SLUG_CONSEIL, `l'adresse suit le titre : /conseils/${SLUG_CONSEIL}`);
+  await clic(escale, escale.getByRole("button", { name: "Créer le conseil" }));
+  await escale.locator("#pk-titre").waitFor({ timeout: 10000 });
+  verifie(sql(`select count(*) from public.conseils where boutique_id = '${ESCALE.id}' and slug = '${SLUG_CONSEIL}' and not publie`) === "1",
+    "créé en base, hors ligne jusqu'à « Publier »");
+  verifie(await attend(async () => (await apercu()?.locator("h1").innerText().catch(() => ""))?.trim() === TITRE_CONSEIL, 15000),
+    "l'aperçu de la vitrine s'ouvre sur le conseil");
+
+  await escale.locator("#pk-chapo").fill("Trois gestes pour que tout tienne, sans rien froisser : les chaussures au fond, les vêtements roulés, les liquides à portée de main.");
+  await escale.locator("#pk-corps").fill([
+    "## Les chaussures au fond",
+    "Du côté des roues : le poids reste bas et la valise tient debout.",
+    "",
+    "## Les vêtements roulés",
+    "Roulés plutôt que pliés, ils se froissent moins et laissent de la place.",
+    "",
+    "## Les liquides à portée de main",
+    "Dans une pochette transparente, sur le dessus : on la sort sans tout défaire.",
+  ].join("\n"));
+
+  // La couverture : une photo de téléphone (2 000 × 1 250), préparée dans le navigateur, déposée aussitôt.
+  const photo = await escale.evaluate(async () => {
+    const c = document.createElement("canvas");
+    c.width = 2000; c.height = 1250;
+    const g = c.getContext("2d");
+    for (let i = 0; i < 2000; i += 4) { g.fillStyle = `hsl(${20 + (i % 31)}, 50%, ${42 + (i % 15)}%)`; g.fillRect(i, 0, 4, 1250); }
+    const b = await new Promise((r) => c.toBlob(r, "image/png"));
+    return [...new Uint8Array(await b.arrayBuffer())];
+  });
+  await escale.locator(".pk-ecriture input[type=file]").setInputFiles({ name: "IMG_7731.png", mimeType: "image/png", buffer: Buffer.from(photo) });
+  verifie(await attend(async () => (await escale.locator("#pk-photo-etat").innerText()).includes("Image posée dans le brouillon"), 20000),
+    `la couverture est déposée (« ${espaces(await escale.locator("#pk-photo-etat").innerText().catch(() => ""))} »)`);
+  await escale.locator("#pk-alt").fill("Une valise ouverte, ses affaires rangées");
+
+  await clic(escale, escale.locator("#pk-chercher"));
+  await tape(escale, "Turenne");
+  await clic(escale, escale.locator("#pk-proposes .pk-propose").first());
+  verifie(await escale.locator(".pk-lies .pk-lie").count() === 1, `un produit lié : « ${espaces(await escale.locator(".pk-lies .pk-lie-nom").first().innerText())} »`);
+  await clic(escale, escale.locator(".pk-rayon", { hasText: "Valises rigides" }));
+  verifie(await escale.locator(".pk-rayon", { hasText: "Valises rigides" }).locator("input").isChecked(), "un rayon lié : « Valises rigides »");
+  await escale.locator("#pk-google-description").fill(`Essai du parcours ${ID} : trois gestes pour ranger sa valise, la description écrite pour Google.`);
+  verifie(await attend(async () => (await escale.locator(".pk-ecriture .pp-etat-envoi").innerText()).includes("Dans le brouillon"), 10000),
+    "« Dans le brouillon : « Publier » le met en ligne. »");
+  couverture = sql(`select coalesce(brouillon->>'couverture', '') from public.conseils where boutique_id = '${ESCALE.id}' and slug = '${SLUG_CONSEIL}'`);
+  verifie(new RegExp(`^${ESCALE.slug}/conseils/`).test(couverture), `la couverture est rangée avec les conseils de la boutique (${couverture})`);
+  verifie(await attend(async () => (await apercu()?.locator(".conseil-sommaire li").count().catch(() => 0)) === 3
+    && (await apercu()?.locator(".conseil-produits a[href^='/produit/']").count().catch(() => 0)) > 0, 15000),
+    "l'aperçu montre le sommaire (trois parties) et le produit lié, à son prix");
+  await capture(escale, "cb-escale-conseil-ecrit");
+});
+
+await etape("« Conseils » au menu, puis « Publier » : le conseil en ligne, au menu de la vitrine", async () => {
+  await clic(escale, escale.locator(".pk-ecriture .pp-retour"));
+  const menu = escale.locator("#ap-panneau-conseils label.pc-bascule", { hasText: "au menu" }).locator("input");
+  verifie(!(await menu.isChecked()), "« Conseils » au menu : éteint (le réglage par défaut)");
+  await clic(escale, menu);
+  verifie(await menu.isChecked(), "allumé");
+  await clic(escale, escale.getByRole("button", { name: "Publier" }));
+  verifie(await attend(async () => (await escale.locator(".ap-retour").first().innerText().catch(() => "")).includes("publiée"), 15000), "« Vitrine publiée »");
+  verifie(sql(`select publie and publie_le is not null and brouillon is null from public.conseils where boutique_id = '${ESCALE.id}' and slug = '${SLUG_CONSEIL}'`) === "t",
+    "en base : le conseil en ligne, daté du jour de sa mise en ligne");
+  verifie(reglageMenu() === "true", "en base : « Conseils » au menu");
+  const ctxV = await navigateur.newContext(BUREAU);
+  const v = await ctxV.newPage();
+  t.espion(v, "escale-vitrine-conseils");
+  const r = await v.goto(`${VALISES}/conseils/${SLUG_CONSEIL}`, { waitUntil: "networkidle" });
+  verifie(r.status() === 200 && (await v.locator("h1").innerText()).trim() === TITRE_CONSEIL && await v.locator(".conseil-couverture img").evaluate((i) => i.complete && i.naturalWidth > 0),
+    "la vitrine montre le conseil, sa couverture chargée");
+  await v.goto(`${VALISES}/`, { waitUntil: "networkidle" });
+  // Présent dans la barre (une barre trop étroite replie ses derniers liens sous « Plus » : il y est encore).
+  verifie(await v.locator('nav[aria-label="Principale"] a[href="/conseils"]').count() === 1, "l'en-tête de la vitrine mène aux conseils, après les rayons");
+  await capture(v, "cb-escale-vitrine-menu-conseils");
+  await v.goto(`${VALISES}/categorie/valises-rigides`, { waitUntil: "networkidle" });
+  verifie(await v.locator(`.conseils-lies a[href="/conseils/${SLUG_CONSEIL}"]`).count() === 1, "le rayon « Valises rigides » le montre");
+  await ctxV.close();
+});
+
+await etape("le menu recoupé, le conseil retiré : son adresse ne répond plus, sa couverture quitte le dépôt", async () => {
+  const menu = escale.locator("#ap-panneau-conseils label.pc-bascule", { hasText: "au menu" }).locator("input");
+  await clic(escale, menu);
+  await clic(escale, escale.getByRole("button", { name: "Publier" }));
+  verifie(await attend(async () => reglageMenu() === "false", 15000), "« Conseils » quitte le menu (publié)");
+  await clic(escale, escale.locator(`.pp-item[data-conseil="${SLUG_CONSEIL}"] .pp-ligne`));
+  await clic(escale, escale.locator(".pk-ecriture .pp-retirer"));
+  await clic(escale, escale.getByRole("button", { name: "Retirer le conseil" }));
+  verifie(await attend(async () => (await escale.locator(`.pp-item[data-conseil="${SLUG_CONSEIL}"]`).count()) === 0, 10000), "il quitte la liste du panneau");
+  verifie(sql(`select count(*) from public.conseils where boutique_id = '${ESCALE.id}' and slug = '${SLUG_CONSEIL}'`) === "0", "et la base");
+  if (couverture) {
+    const f = await fetch(`${FICHIERS}/${couverture}`);
+    verifie(f.status === 400 || f.status === 404, `sa couverture n'est plus servie (HTTP ${f.status})`);
+  }
+  const page = await brut(null, VALISES, "GET", `/conseils/${SLUG_CONSEIL}`);
+  verifie(page.status === 404, `/conseils/${SLUG_CONSEIL} : introuvable (HTTP ${page.status})`);
+  const actions = sql(`select string_agg(action, ',' order by id) from plateforme.journal_audit
+                        where boutique_id = '${ESCALE.id}' and id > ${journalAvant} and action in ('rayon.referencement', 'conseil.creer', 'conseil.retirer')`);
+  verifie(actions === "rayon.referencement,rayon.referencement,conseil.creer,conseil.retirer", `le journal garde chaque geste (${actions})`);
+  await capture(escale, "cb-escale-conseil-retire");
+});
+await ctxEscale.close();
 
 await navigateur.close();
 process.exit(t.bilan());

@@ -28,6 +28,8 @@ import { cheminDePartage, texte } from "@/lib/theme";
 import { imageDePartage } from "@/lib/partage";
 import { champ, t } from "@/lib/i18n";
 import { TexteDescription } from "@/components/TexteDescription";
+import { ConseilsLies } from "@/components/Conseils";
+import { conseilsCitant } from "@/lib/conseils";
 
 /* ============================================================================
    LA FICHE PRODUIT — une par gabarit.
@@ -134,12 +136,14 @@ export default async function FicheProduit({ params }: Params) {
      avis) ; les pièces que les commandes réunissent avec celle-ci (réglage
      catalogue.achetes_ensemble) — elles ne se répètent pas dans les voisins. */
   const parRang = gabarit === "technique" ? 5 : 4;
-  const [liste, avis, ensemble, lots] = await Promise.all([
+  const [liste, avis, ensemble, lots, conseils] = await Promise.all([
     listeProduits(cadre.boutique.id, rayon ? { rayon: rayon.slug } : {}, "selection", 1, cadre.achetesEnsemble ? 2 * parRang + 1 : parRang + 1),
     cadre.avis ? chargeAvis(cadre.boutique.id, produit.id) : Promise.resolve(null),
     cadre.achetesEnsemble ? achetesEnsemble(cadre.boutique.id, [produit.slug], parRang) : Promise.resolve([]),
     // Les packs qui la comptent (module promotions ; « lots » dans la base) ; un site vitrine ne vend pas en ligne.
     cadre.promotions && !cadre.siteVitrine ? lotsDesProduits(cadre.boutique.id, [produit.slug]) : Promise.resolve([] as Lot[]),
+    // Les conseils qui citent cette fiche (migration …_conseils).
+    cadre.conseils > 0 ? conseilsCitant(cadre.boutique.id, { produit: produit.slug }) : Promise.resolve([]),
   ]);
   const dejaProposes = new Set([produit.id, ...ensemble.map((p) => p.id)]);
   const voisins = liste.produits.filter((p) => !dejaProposes.has(p.id)).slice(0, parRang);
@@ -184,6 +188,8 @@ export default async function FicheProduit({ params }: Params) {
         section={gabarit === "technique" ? "te-section" : "enveloppe ed-section"}
         tete={gabarit === "technique" ? "te-section-tete" : "ed-section-tete"}
       />
+
+      <ConseilsLies conseils={conseils} gabarit={gabarit} titre={t.conseils.liesProduit} id="fiche-conseils-titre" enveloppe={gabarit !== "technique"} />
 
       {ensemble.length > 0 ? (
         <section className={`${gabarit === "technique" ? "te-section" : "enveloppe ed-section"} fiche-ensemble`} aria-labelledby="fiche-ensemble-titre">

@@ -72,9 +72,9 @@ describe("defautImage — ce qui ne va pas dans une image, ou null", () => {
 });
 
 describe("REGLES et EMPLACEMENTS", () => {
-  test("la console propose six emplacements, le lookbook, la bannière et le partenaire restent au backoffice", () => {
+  test("la console propose six emplacements, le lookbook, la bannière, le partenaire et la couverture d'un conseil restent au backoffice", () => {
     expect(EMPLACEMENTS).toEqual(["logo", "monogramme", "favicon", "ouverture", "ouverture_portrait", "recit"]);
-    expect(Object.keys(REGLES).sort()).toEqual([...EMPLACEMENTS, "lookbook", "banniere", "partenaire"].sort());
+    expect(Object.keys(REGLES).sort()).toEqual([...EMPLACEMENTS, "lookbook", "banniere", "partenaire", "conseil"].sort());
   });
 
   test("les tracés sont le logo, le monogramme et l'icône ; le reste est photo", () => {

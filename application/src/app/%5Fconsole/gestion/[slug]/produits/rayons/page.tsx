@@ -10,6 +10,8 @@ import { PEUT_MODIFIER } from "@/lib/gestion/catalogue";
 import { cadreDeGestion } from "@/lib/gestion/pages";
 import { urlFichier } from "@/lib/photos";
 import { PhotoRedressee } from "@/components/console/PhotoRedressee";
+import { ChampsGoogle } from "@/components/console/ChampsGoogle";
+import { descriptionRayon, titreGoogle } from "@/lib/seo";
 
 export const metadata: Metadata = { title: "Rayons" };
 
@@ -19,6 +21,9 @@ type Rayon = {
   slug: string;
   nom: string;
   description: string | null;
+  /** Le titre et la description « pour Google » (…_referencement_rayons_pages) ; null : composés. */
+  meta_titre: string | null;
+  meta_description: string | null;
   image_chemin: string | null;
   position: number;
   actif: boolean;
@@ -39,8 +44,9 @@ const NIVEAUX = 3;
    entier : créer (à la racine ou dans un rayon), renommer, changer
    l'adresse (l'ancienne mène toujours au rayon), décrire, donner une image,
    déplacer dans un autre rayon, ordonner, masquer, retirer (ses produits
-   vont où l'on dit, ses sous-rayons montent d'un niveau). Propriétaire et
-   administrateur ; les autres lisent.
+   vont où l'on dit, ses sous-rayons montent d'un niveau), et dire à Google
+   son titre et sa description (l'aperçu du résultat le montre). Propriétaire
+   et administrateur ; les autres lisent.
    ========================================================================== */
 export default async function Rayons({
   params,
@@ -210,6 +216,25 @@ export default async function Rayons({
                                 </div>
                                 <div className="carte-pied">
                                   <button type="submit" className="btn btn-primaire">Enregistrer</button>
+                                </div>
+                              </form>
+                              <form action={action} method="post" className="formulaire ry-google" id={`google-${r.id}`}>
+                                <input type="hidden" name="action" value="referencement" />
+                                <input type="hidden" name="id" value={r.id} />
+                                <p className="ry-google-titre"><Icone nom="recherche" taille={14} /> Dans Google</p>
+                                <p className="aide">Ce que le moteur affiche de ce rayon. Sans rien écrire, la vitrine le compose de son nom et de sa description ; à reprendre quand le nom ne dit pas assez ce qu&apos;on y trouve.</p>
+                                <ChampsGoogle
+                                  key={`${r.meta_titre ?? ""}|${r.meta_description ?? ""}`}
+                                  id={`google-${r.id}`}
+                                  adresse={`${hote ?? "votre-boutique.tn"} › categorie › ${r.slug}`}
+                                  titreCompose={titreGoogle(null, r.nom, boutique.nom)}
+                                  descriptionComposee={cadre ? descriptionRayon(cadre, { id: r.id, parent_id: r.parent_id, slug: r.slug, nom_fr: r.nom, nom_ar: null, description_fr: r.description }) : (r.description ?? "")}
+                                  initiales={{ titre: r.meta_titre ?? "", description: r.meta_description ?? "" }}
+                                  noms={{ titre: "meta_titre", description: "meta_description" }}
+                                />
+                                <div className="carte-pied">
+                                  <span className="aide">Google met quelques jours à reprendre un changement.</span>
+                                  <button type="submit" className="btn btn-second btn-petit">Enregistrer</button>
                                 </div>
                               </form>
                               <div className="ry-image-gestes">

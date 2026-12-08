@@ -13,7 +13,7 @@ import { definitionDe, structureDe } from "@/lib/theme";
      récit) : WebP, réduites avant l'envoi.
    ========================================================================== */
 
-export type Emplacement = "logo" | "monogramme" | "favicon" | "ouverture" | "ouverture_portrait" | "recit" | "lookbook" | "banniere" | "partenaire";
+export type Emplacement = "logo" | "monogramme" | "favicon" | "ouverture" | "ouverture_portrait" | "recit" | "lookbook" | "banniere" | "partenaire" | "conseil";
 export const EMPLACEMENTS: Emplacement[] = ["logo", "monogramme", "favicon", "ouverture", "ouverture_portrait", "recit"];
 
 export type Regle = {
@@ -82,6 +82,13 @@ export const REGLES: Record<Emplacement, Regle> = {
     role: "Une bannière de la bande qui défile, sur toute la largeur de la page.",
     conseil: "Paysage, 2 400 px de large idéalement, 1 200 au moins ; le sujet au centre, le texte se pose en bas à gauche.",
     genre: "photo", boite: { largeur: 2400, hauteur: 2400 }, minimum: 1200, fait: "Photo de la bannière enregistrée",
+  },
+  // Le backoffice seul la dépose (un conseil, dans l'éditeur de la vitrine, migration …_conseils).
+  conseil: {
+    titre: "Image de couverture",
+    role: "En tête du conseil, à ses proportions, et sur sa carte dans la liste des conseils.",
+    conseil: "Paysage de préférence, 1 600 px de large idéalement, 1 000 au moins ; le sujet au centre (les cartes la recadrent).",
+    genre: "photo", boite: { largeur: 2400, hauteur: 2400 }, minimum: 1000, fait: "Image de couverture enregistrée",
   },
   // Le backoffice seul le dépose (section « partenaires ») : la transparence est gardée (WebP).
   partenaire: {

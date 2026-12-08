@@ -2,6 +2,7 @@ import { chargeCadre } from "@/lib/boutique";
 import { champ, t } from "@/lib/i18n";
 import { assistantsAutorises, descriptionBoutique, fluxOuvert } from "@/lib/seo";
 import { avecCachePublic } from "@/lib/cache-public";
+import { listeConseils } from "@/lib/conseils";
 
 /* ============================================================================
    llms.txt — la boutique, résumée pour les assistants (ChatGPT, Gemini,
@@ -28,6 +29,8 @@ export async function GET(_: Request, { params }: { params: Promise<{ boutique: 
     cadre.revendeurOfficiel,
   ].filter(Boolean);
   const contact = cadre.telephone || cadre.whatsapp || cadre.email || cadre.formulaire;
+  // Les conseils de la boutique (migration …_conseils) : ce qu'un assistant peut citer en réponse à « comment choisir… ».
+  const conseils = cadre.conseils > 0 ? await listeConseils(cadre.boutique.id) : [];
   const lignes = [
     `# ${nom}`,
     "",
@@ -40,6 +43,12 @@ export async function GET(_: Request, { params }: { params: Promise<{ boutique: 
     `- [${t.commun.toutLeCatalogue}](${racine}/catalogue)${cadre.boutique.nb_produits ? ` : ${t.seo.llms.nbProduits(cadre.boutique.nb_produits)}` : ""}`,
     ...cadre.racines.map((c) => `- [${champ(c, "nom")}](${racine}/categorie/${c.slug})`),
     "",
+    ...(conseils.length ? [
+      `## ${t.seo.llms.conseils}`,
+      "",
+      ...conseils.map((c) => `- [${champ(c, "titre")}](${racine}/conseils/${c.slug})${champ(c, "chapo") ? ` : ${champ(c, "chapo").replace(/\s+/g, " ")}` : ""}`),
+      "",
+    ] : []),
     `## ${t.seo.llms.informations}`,
     "",
     ...cadre.pages.map((p) => `- [${champ(p, "titre")}](${racine}/${p.slug})`),

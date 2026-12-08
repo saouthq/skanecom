@@ -3455,6 +3455,16 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .pf-google-titre { font-size: 1.0625rem; line-height: 1.3; color: #1a0dab; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow: hidden; }
 .pf-google-texte { font-size: .8125rem; line-height: 1.45; color: var(--ui-texte-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 
+/* ---- « Dans Google » d'un rayon, d'une page, d'un conseil (components/console/ChampsGoogle.tsx) ---- */
+.cg { display: grid; gap: .875rem; }
+.cg .pf-google { margin-block-end: 0; }
+.cg-compte { display: block; margin-block-start: .25rem; font-size: .75rem; color: var(--ui-texte-3); font-variant-numeric: tabular-nums; }
+.cg-compte[data-trop] { color: var(--ui-ambre); font-weight: 500; }
+.ry-google { display: grid; gap: .75rem; padding-block-start: 1rem; border-block-start: 1px solid var(--ui-bord-leger); }
+.ry-google-titre { display: flex; align-items: center; gap: .375rem; margin: 0; font-size: .875rem; font-weight: 600; }
+.ry-google .aide { margin: 0; }
+.ry-google .carte-pied { margin: 0; }
+
 /* ---- Visites → La vitesse de vos pages ---- */
 .vi-vitesse { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem; margin: 0; padding: 0; list-style: none; }
 .vi-vitesse > li { display: grid; gap: .2rem; align-content: start; padding: .875rem 1rem; border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-r-l); background: var(--ui-panneau); }

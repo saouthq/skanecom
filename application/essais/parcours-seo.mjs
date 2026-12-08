@@ -21,7 +21,10 @@ import { creeTesteur } from "./testeur.mjs";
      · la clé IndexNow (/indexnow.txt) : servie par la vraie boutique, pas par
        une démonstration ;
      · un produit retiré mène à son rayon ; llms.txt ; le flux selon son réglage,
-       et allumé : chaque déclinaison son lien, la fiche son canonical_link.
+       et allumé : chaque déclinaison son lien, la fiche son canonical_link ;
+     · les conseils : la liste (ItemList), chacun en Article (titre, image,
+       dates, auteur, éditeur), au plan du site, dans llms.txt, cités par
+       leurs fiches et leurs rayons ; pas de /conseils sans conseil.
 
      cd application && bun run parcours:seo        # vitrine sur 127.0.0.1:4200
 
@@ -325,6 +328,102 @@ await etape("Ne rien perdre : un seul domaine par boutique, un produit retiré m
   } finally {
     sql(`update public.produits p set publie = true from plateforme.boutiques b where b.id = p.boutique_id and b.slug = 'quincaillerie-demo' and p.slug = '${fiche}'`);
   }
+});
+
+/* LES CONSEILS (lot « le contenu » du chantier du 08/12, migration …_conseils) : la liste
+   /conseils et chaque conseil, lus comme un moteur les lit. Le jeu de démo en publie un par
+   gabarit (supabase/seed-conseils.sql) : Escale Bagages (éditorial), DEWALT Tunisie
+   (technique, structure commerce). Maymar n'en a pas : elle n'a pas de page /conseils. */
+const CONSEILS = [
+  { nom: "Escale Bagages", slug: "escale-bagages", hote: "valises.localhost", conseil: "choisir-sa-valise-cabine" },
+  { nom: "DEWALT Tunisie", slug: "dewalt-tunisie", hote: "dewalt.localhost", conseil: "choisir-sa-perceuse-visseuse-18-v" },
+];
+const enRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// Le montant comme la vitrine l'écrit (lib/prix.ts, formateMontant) : « 1 249,000 », milliers en espace insécable.
+const montant = (millimes) => `${String(Math.floor(millimes / 1000)).replace(/\B(?=(\d{3})+(?!\d))/g, " ")},${String(millimes % 1000).padStart(3, "0")}`;
+
+for (const b of CONSEILS) await etape(`Les conseils de ${b.nom} : la liste, l'article, le plan du site, llms.txt, le maillage`, async () => {
+  const local = t.adresse(b.hote);
+  const public_ = `https://${b.hote}`;
+  const adresse = `${public_}/conseils/${b.conseil}`;
+
+  // Le plan du site : la liste ; puis le conseil, la date de son dernier changement, sa couverture.
+  const plan = (await lis(`${local}/sitemap.xml`)).corps;
+  const entree = new RegExp(`<url><loc>${enRegex(adresse)}</loc><lastmod>(\\d{4}-\\d{2}-\\d{2})</lastmod>(<image:image><image:loc>[^<]+</image:loc></image:image>)?</url>`).exec(plan);
+  verifie(plan.includes(`<loc>${public_}/conseils</loc>`), "plan du site : la liste des conseils y est");
+  verifie(Boolean(entree?.[1]) && Boolean(entree?.[2]), `plan du site : le conseil, la date de son dernier changement (${entree?.[1]}) et sa couverture (Google Images)`);
+
+  // La liste : un <h1>, sa description, son adresse ; le fil d'Ariane et la liste (ItemList) pour les moteurs.
+  const liste = await lis(`${local}/conseils`);
+  const l = lecture(liste.corps);
+  const items = l.blocs.find((x) => x["@type"] === "ItemList");
+  const filListe = l.blocs.find((x) => x["@type"] === "BreadcrumbList");
+  verifie(liste.statut === 200 && l.h1 === 1 && l.canonique === `${public_}/conseils` && (l.description ?? "").length >= 30 && /noindex/.test(l.robots) && l.sansAlt === 0,
+    `/conseils : HTTP ${liste.statut}, ${l.h1} <h1>, canonique « ${l.canonique} », description « ${l.description} », fermée à l'index (démonstration)`);
+  verifie(Boolean(items?.itemListElement?.some((x) => x.url === adresse)) && items.numberOfItems === items.itemListElement.length,
+    `/conseils : la liste (ItemList, ${items?.numberOfItems} conseil(s)) mène au conseil`);
+  verifie(filListe?.itemListElement?.length === 2 && filListe.itemListElement[0].name === b.nom && filListe.itemListElement[1].item === `${public_}/conseils`,
+    "/conseils : le fil d'Ariane — la boutique › Conseils");
+  verifie(liste.corps.includes(`href="/conseils/${b.conseil}"`), "/conseils : la carte du conseil y mène");
+
+  // Le conseil : un Article complet (titre, image, dates, auteur, éditeur : la boutique), le fil d'Ariane.
+  const page = await lis(`${local}/conseils/${b.conseil}`);
+  const c = lecture(page.corps);
+  const article = c.blocs.find((x) => x["@type"] === "Article");
+  const fil = c.blocs.find((x) => x["@type"] === "BreadcrumbList");
+  verifie(page.statut === 200 && c.h1 === 1 && c.canonique === adresse && c.langue === "fr" && /noindex/.test(c.robots) && c.sansAlt === 0
+    && Boolean(c.titre) && c.titre !== l.titre && (c.description ?? "").length >= 50,
+    `le conseil : HTTP ${page.statut}, « ${c.titre} », un <h1>, canonique, description (${c.description?.length ?? 0} car.), photos décrites, fermé à l'index`);
+  const publie = Date.parse(article?.datePublished ?? ""), modifie = Date.parse(article?.dateModified ?? "");
+  verifie(Boolean(article?.headline) && Array.isArray(article.image) && /^https?:\/\//.test(article.image[0] ?? "")
+    && publie > 0 && modifie >= publie && article.url === adresse && article.mainEntityOfPage?.["@id"] === adresse && article.inLanguage === "fr",
+    `Article : « ${article?.headline} », l'image, publié le ${article?.datePublished}, modifié le ${article?.dateModified}, son adresse`);
+  verifie(article?.author?.["@type"] === "Organization" && article.author.name === b.nom
+    && article.publisher?.["@type"] === "Organization" && article.publisher.name === b.nom && article.publisher.url === `${public_}/`,
+    `Article : signé par la boutique (aucun auteur nommé dans la démo), publié par elle (${article?.publisher?.name})`);
+  verifie(fil?.itemListElement?.length === 3 && fil.itemListElement[1].item === `${public_}/conseils` && fil.itemListElement[2].item === adresse,
+    "le conseil : le fil d'Ariane — la boutique › Conseils › le conseil");
+  verifie(/<meta property="og:type" content="article"/.test(page.corps) && /<meta property="article:published_time" content="\d{4}-/.test(page.corps),
+    "partage : le conseil se présente en article, avec sa date");
+
+  // Les produits dont il parle : les cartes du gabarit, au prix réel ; les mêmes, nommés dans l'Article.
+  const section = /id="conseil-produits-titre"[\s\S]*?<\/section>/.exec(page.corps)?.[0] ?? "";
+  const produits = [...new Set([...section.matchAll(/href="\/produit\/([^"?#]+)"/g)].map((m) => m[1]))];
+  verifie(produits.length > 0 && produits.length === (article?.mentions ?? []).length
+    && produits.every((p) => article.mentions.some((x) => x.url === `${public_}/produit/${p}`)),
+    `le conseil montre ${produits.length} produit(s), ceux que l'Article nomme (mentions)`);
+  const prix = Number(sql(`select coalesce(min((v->>'prix_millimes')::int), 0) from public.vitrine_produits p join plateforme.boutiques b on b.id = p.boutique_id,
+                                  jsonb_array_elements(p.variantes) v where b.slug = '${b.slug}' and p.slug = '${produits[0]}'`));
+  // Le prix s'écrit en morceaux (les millimes dans leur <span>) : on lit le texte de la section.
+  const texteSection = section.replace(/<!--.*?-->/g, "").replace(/<[^>]+>/g, "");
+  verifie(prix > 0 && texteSection.includes(montant(prix)), `la carte de « ${produits[0]} » : son prix de la base (${montant(prix)} TND), pas un chiffre recopié dans le texte`);
+
+  // Le maillage : la fiche d'un produit lié et le rayon lié mènent au conseil.
+  const fiche = await lis(`${local}/produit/${produits[0]}`);
+  verifie(fiche.statut === 200 && fiche.corps.includes(`href="/conseils/${b.conseil}"`), `la fiche « ${produits[0]} » mène au conseil (« Pour bien choisir »)`);
+  const rayon = /id="conseil-rayons-titre"[\s\S]*?href="\/categorie\/([^"?#]+)"/.exec(page.corps)?.[1];
+  const pageRayon = rayon ? await lis(`${local}/categorie/${rayon}`) : null;
+  verifie(pageRayon?.statut === 200 && pageRayon.corps.includes(`href="/conseils/${b.conseil}"`), `le rayon « ${rayon} » mène au conseil`);
+
+  // llms.txt : les conseils, ce qu'un assistant peut citer.
+  const llms = (await lis(`${local}/llms.txt`)).corps;
+  verifie(llms.includes("## Conseils") && llms.includes(`](${adresse})`), "llms.txt : la section « Conseils », le conseil et son adresse");
+
+  // Une adresse de conseil qui n'existe pas, ou qui n'en a pas la forme : introuvable.
+  for (const chemin of ["/conseils/ce-conseil-n-existe-pas", "/conseils/Pas_Un_Conseil"]) {
+    const r = await lis(`${local}${chemin}`);
+    verifie(r.statut === 404, `${chemin} : page introuvable (HTTP ${r.statut})`);
+  }
+});
+
+await etape("Une boutique sans conseil en ligne : ni page /conseils, ni entrée au plan, ni section dans llms.txt", async () => {
+  const local = t.adresse("maymar.localhost");
+  verifie(sql(`select count(*) from public.conseils c join plateforme.boutiques b on b.id = c.boutique_id where b.slug = 'maymar' and c.publie`) === "0",
+    "Maymar n'a aucun conseil en ligne");
+  const r = await lis(`${local}/conseils`);
+  verifie(r.statut === 404, `/conseils : introuvable (HTTP ${r.statut}) — une page vide desservirait la boutique`);
+  verifie(!(await lis(`${local}/sitemap.xml`)).corps.includes("/conseils<"), "le plan du site ne l'annonce pas");
+  verifie(!(await lis(`${local}/llms.txt`)).corps.includes("## Conseils"), "llms.txt n'en parle pas");
 });
 
 process.exit(t.bilan());

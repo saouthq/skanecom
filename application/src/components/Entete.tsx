@@ -81,7 +81,9 @@ function entreesMenu(cadre: Cadre): EntreeMenu[] {
   const garnis = entrees.filter((e) => e.compte > 0);
   // Tous les rayons tant que le catalogue est vide ; pas quand ses pièces sont
   // seulement dans un rayon masqué (le menu montrerait des rayons vides).
-  return garnis.length > 0 || cadre.boutique.nb_produits > 0 ? garnis : entrees;
+  const rayons: EntreeMenu[] = garnis.length > 0 || cadre.boutique.nb_produits > 0 ? garnis : entrees;
+  // Réglage vitrine.conseils_menu : « Conseils » après les rayons.
+  return cadre.conseilsMenu ? [...rayons, { cle: "conseils", href: "/conseils", nom: t.conseils.titre }] : rayons;
 }
 
 /** Les raccourcis du menu du téléphone : ses commandes (ou le suivi, sans
@@ -106,6 +108,8 @@ function raccourcisMenu(cadre: Cadre): RaccourciMenu[] {
  *  contact, la garantie. Le suivi d'une commande est dans les raccourcis. */
 function aideMenu(cadre: Cadre): { href: string; nom: string }[] {
   return [
+    // Au menu même (réglage vitrine.conseils_menu), les conseils n'y sont pas redits.
+    ...(cadre.conseils > 0 && !cadre.conseilsMenu ? [{ href: "/conseils", nom: t.conseils.titre }] : []),
     ...cadre.pages.filter((p) => p.dans_pied).map((p) => ({ href: `/${p.slug}`, nom: champ(p, "titre") })),
     ...(aUnContact(contactDe(cadre)) ? [{ href: "/contact", nom: t.pied.contact }] : []),
     ...(cadre.sav ? [{ href: "/garantie-et-sav", nom: t.sav.lienPied }] : []),
@@ -142,11 +146,14 @@ function EnteteEditorial({ cadre }: { cadre: Cadre }) {
     ? [
         { cle: "catalogue", href: "/catalogue", nom: texte(cadre.theme.textes, "catalogue_titre", t.studio.realisations) },
         ...cadre.pages.filter((p) => p.genre === "texte" && p.dans_pied).slice(0, 2).map((p) => ({ cle: `page-${p.slug}`, href: `/${p.slug}`, nom: champ(p, "titre") })),
+        ...(cadre.conseilsMenu ? [{ cle: "conseils", href: "/conseils", nom: t.conseils.titre }] : []),
         ...(contact ? [{ cle: "contact", href: "/contact", nom: t.pied.contact }] : []),
       ]
     : [
         ...cadre.racines.slice(0, 5).map((c) => ({ cle: c.slug, href: `/categorie/${c.slug}`, nom: champ(c, "nom") })),
         ...(cadre.racines.length <= 3 ? [{ cle: "catalogue", href: "/catalogue", nom: t.commun.toutLeCatalogue }] : []),
+        // Réglage vitrine.conseils_menu : « Conseils » après les rayons.
+        ...(cadre.conseilsMenu ? [{ cle: "conseils", href: "/conseils", nom: t.conseils.titre }] : []),
       ];
   return (
     <>
@@ -226,6 +233,8 @@ function EnteteTechnique({ cadre }: { cadre: Cadre }) {
   const liens = [
     ...(commerce ? [] : [{ cle: "catalogue", href: "/catalogue", nom: t.commun.tousLesRayons }]),
     ...cadre.racines.slice(0, 7).map((c) => ({ cle: c.slug, href: `/categorie/${c.slug}`, nom: champ(c, "nom") })),
+    // Réglage vitrine.conseils_menu : « Conseils » au bout de la barre des rayons.
+    ...(cadre.conseilsMenu ? [{ cle: "conseils", href: "/conseils", nom: t.conseils.titre }] : []),
   ];
   return (
     <>

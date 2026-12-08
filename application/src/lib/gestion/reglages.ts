@@ -320,6 +320,7 @@ const LIBELLES_COURTS: Record<string, string> = {
   "contact.tiktok": "TikTok",
   "vitrine.whatsapp_flottant": "Bouton WhatsApp",
   "vitrine.signature_pied": "Nom en grand au pied de page",
+  "vitrine.conseils_menu": "Conseils au menu",
   "vitrine.annonce": "Annonce",
   "seo.google_verification": "Validation Google",
   "seo.bing_verification": "Validation Bing",

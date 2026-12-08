@@ -5,6 +5,7 @@ import { PageContenu } from "@/components/PageContenu";
 import { cadre as chargeCadre } from "@/lib/boutique";
 import { chargePage, resumePage } from "@/lib/pages";
 import { champ } from "@/lib/i18n";
+import { titreMeta } from "@/lib/seo";
 
 /* ============================================================================
    TOUTE AUTRE ADRESSE D'UNE BOUTIQUE — une page qu'elle a écrite au
@@ -37,9 +38,10 @@ export async function generateMetadata(p: Params): Promise<Metadata> {
   const trouvee = await laPage(p);
   if (!trouvee) return {};
   const { page } = trouvee;
-  const description = resumePage(champ(page, "corps"));
+  // Ceux écrits « pour Google » dans l'éditeur de la vitrine ; sinon son titre, son premier paragraphe.
+  const description = (page.meta_description_fr ?? "").trim() || resumePage(champ(page, "corps"));
   return {
-    title: champ(page, "titre"),
+    title: titreMeta(page.meta_titre_fr, champ(page, "titre")),
     ...(description ? { description } : {}),
     alternates: { canonical: `/${page.slug}` },
   };

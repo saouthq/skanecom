@@ -29,7 +29,7 @@ const rien = () => () => {};
 const surMac = () => /Mac|iPhone|iPad/.test(navigator.platform);
 
 export function ZoneTexte({
-  id, valeur, genre, changer, erreur, rangs = 14, desactive = false,
+  id, valeur, genre, changer, erreur, rangs = 14, desactive = false, limite = LIMITES.corps, exemple,
 }: {
   id: string;
   valeur: string;
@@ -38,6 +38,10 @@ export function ZoneTexte({
   erreur?: string;
   rangs?: number;
   desactive?: boolean;
+  /** Le nombre de signes permis (une page : 20 000 ; un conseil : 40 000). */
+  limite?: number;
+  /** Ce que la zone vide montre (sinon : l'exemple d'une page). */
+  exemple?: string;
 }) {
   const zone = useRef<HTMLTextAreaElement>(null);
   const mac = useSyncExternalStore(rien, surMac, () => false);
@@ -131,16 +135,16 @@ export function ZoneTexte({
         disabled={desactive}
         aria-invalid={erreur ? true : undefined}
         aria-describedby={erreur ? `${id}-erreur ${id}-signes` : `${id}-signes`}
-        placeholder={genre === "questions"
+        placeholder={exemple ?? (genre === "questions"
           ? "### Comment payer ?\nÀ la livraison, en espèces.\n\n### Quels sont les délais ?\n2 à 4 jours ouvrés, partout en Tunisie."
-          : "Une maison de Tunis, depuis 1998.\n\n## Nos matières\nDu lin et du coton, tissés à Ksar Hellal."}
+          : "Une maison de Tunis, depuis 1998.\n\n## Nos matières\nDu lin et du coton, tissés à Ksar Hellal.")}
         onKeyDown={raccourcis}
         onChange={(e) => changer(e.currentTarget.value)}
       />
       <div className="pg-corps-pied">
         {erreur ? <p id={`${id}-erreur`} className="pg-erreur">{erreur}</p> : <span />}
-        <span id={`${id}-signes`} className="pg-signes" data-alerte={signes > LIMITES.corps * 0.9 ? "" : undefined}>
-          {signes.toLocaleString("fr-FR")} / {LIMITES.corps.toLocaleString("fr-FR")} signes
+        <span id={`${id}-signes`} className="pg-signes" data-alerte={signes > limite * 0.9 ? "" : undefined}>
+          {signes.toLocaleString("fr-FR")} / {limite.toLocaleString("fr-FR")} signes
         </span>
       </div>
       <details className="pg-aide">

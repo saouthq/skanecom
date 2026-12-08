@@ -15,8 +15,9 @@ import type { Cadre } from "@/lib/boutique";
 const ICONES_RESEAU = { instagram: Instagram, facebook: Facebook, tiktok: TikTok };
 const NOMS_RESEAU = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok" };
 
-/** La boutique elle-même : ses pages (celles qu'elle met au pied), le
- *  contact s'il y en a un, le suivi d'une commande, la garantie. */
+/** La boutique elle-même : ses pages (celles qu'elle met au pied), ses
+ *  conseils dès qu'elle en publie un, le contact s'il y en a un, le suivi
+ *  d'une commande, la garantie. */
 function ListeBoutique({ cadre }: { cadre: Cadre }) {
   const pages = cadre.pages.filter((p) => p.dans_pied);
   return (
@@ -26,6 +27,11 @@ function ListeBoutique({ cadre }: { cadre: Cadre }) {
           <Link href={`/${p.slug}`}>{champ(p, "titre")}</Link>
         </li>
       ))}
+      {cadre.conseils > 0 ? (
+        <li>
+          <Link href="/conseils">{t.conseils.titre}</Link>
+        </li>
+      ) : null}
       {aUnContact(contactDe(cadre)) ? (
         <li>
           <Link href="/contact">{t.pied.contact}</Link>
