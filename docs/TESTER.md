@@ -10,6 +10,7 @@ Six boutiques de démonstration tournent avec la même application, chacune avec
 | http://beaute.localhost:4200 | Yasmine Beauté — soins et parfums | Monoproduit |
 | http://maison.localhost:4200 | Dar Alia — maison et décoration | Bento |
 | http://studio.localhost:4200 | Atelier Ocre — architecture d'intérieur (site vitrine, sans vente) | Studio |
+| http://skanecom.localhost:4200 | le site public de SkanEcom : l'offre, les modèles en aperçu vivant, les formules, « Demander ma boutique » (la demande arrive dans la console, Prospects) | — |
 | http://console.localhost:4200 | la console de mise en place (l'équipe SkanEcom seulement) | — |
 | http://gestion.localhost:4200 | le backoffice des boutiques (les commerçants) | — |
 
@@ -211,7 +212,7 @@ Cinq couches, chacune mesurée (mesure du 06/12/2026) :
 | Couche | Outil | Couverture |
 |---|---|---|
 | Base (fonctions, droits, isolation) | pgTAP, `supabase/tests` | 729 fonctions SQL sur 729 appelées (pgTAP et parcours réunis) |
-| Logique TypeScript (`src/lib`) | `bun run test:unitaires` (`tests/unitaires`) | 4 903 tests (08/12/2026), 100 % des lignes et des fonctions (`bun run test:unitaires:couverture`) |
+| Logique TypeScript (`src/lib`) | `bun run test:unitaires` (`tests/unitaires`) | 4 924 tests (22/12/2026), 100 % des lignes et des fonctions (`bun run test:unitaires:couverture`) |
 | Réglages | `node essais/couverture-reglages.mjs --strict` | 93 réglages : chacun lu par le code, réglable à un écran, essayé par un test ; les 71 qui changent un comportement, prouvés dans leurs deux états (08/12/2026) |
 | Rôles | `bun run parcours:roles` | chaque écran du backoffice ouvert par chacun des cinq rôles (837 contrôles) |
 | Écrans et routes | les douze parcours, avec `COUVERTURE=` | 311 sur 311 : chaque page.tsx ouverte, chaque route.ts appelée (vitrine, backoffice, console) |

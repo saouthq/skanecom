@@ -61,7 +61,7 @@ import { creeTesteur } from "./testeur.mjs";
      boutiques : si parcours-complements-boutique.mjs tourne en même temps,
      l'accord d'Atelier Ocre peut être refusé (« plus celles en vigueur »).
      En CI, chaque parcours a sa base neuve : rien de tel.
-     PARTIES=formules,prospects,equipe,conditions,etat,referencement : n'en jouer que
+     PARTIES=formules,prospects,equipe,conditions,etat,referencement,site : n'en jouer que
      certaines (la connexion et le rangement se jouent toujours).
    ========================================================================== */
 
@@ -72,7 +72,7 @@ const GESTION = t.adresse("gestion.localhost");
 const RELAIS = process.env.RELAIS ?? "http://127.0.0.1:54321";
 const SUPA = process.env.NEXT_PUBLIC_SUPABASE_URL ?? RELAIS;
 const CLE = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
-const PARTIES = (process.env.PARTIES ?? "formules,prospects,equipe,conditions,etat,referencement").split(",").map((x) => x.trim());
+const PARTIES = (process.env.PARTIES ?? "formules,prospects,equipe,conditions,etat,referencement,site").split(",").map((x) => x.trim());
 const joue = (partie) => PARTIES.includes(partie);
 
 // Un nom par passage : le parcours se rejoue sur une base déjà utilisée.
@@ -985,6 +985,102 @@ if (joue("referencement")) {
 }
 
 /* ================================================================== */
+// Le site public de SkanEcom (skanecom.localhost) : une démonstration y paraît si la console l'y met.
+const SITE = t.adresse("skanecom.localhost");
+const SITE_DEMANDE = { commerce: `Chaussures de l'essai ${ID}`, contact: "Nizar", telephone: `5${horloge}`, ville: "Sfax", message: `Essai ${ID} : je vends des chaussures, une centaine d'articles.` };
+const SITE_DEMO = "atelier-ocre";
+const siteDemoAuDepart = sql(`select coalesce((select sur_le_site::text from plateforme.boutiques where slug = ${litteral(SITE_DEMO)}), '')`);
+if (joue("site")) {
+  console.log("\n== 9 ter. Le site public de SkanEcom : l'offre, les modèles, la demande qui devient un prospect ==");
+  let visiteur = null;
+  const modelesVus = async () => (await visiteur.locator(".sp-modele h3").allTextContents()).map((x) => x.trim()).sort();
+
+  await etape("un commerçant ouvre le site au téléphone : l'offre, les modèles que la console y met, les formules sans prix inventé", async () => {
+    const ctxV = await navigateur.newContext(TELEPHONE);
+    visiteur = await ctxV.newPage();
+    t.espion(visiteur, "site-public");
+    const r = await visiteur.goto(`${SITE}/`, { waitUntil: "networkidle" });
+    verifie(r.status() === 200 && /prête à vendre/.test(espaces(await visiteur.locator("h1").textContent())), `HTTP ${r.status()}, le titre dit l'offre`);
+    const attendus = sql("select coalesce(string_agg(nom, '|' order by nom), '') from plateforme.boutiques where demonstration and sur_le_site and statut = 'active'")
+      .split("|").filter(Boolean).sort();
+    const vus = await modelesVus();
+    verifie(vus.length > 0 && JSON.stringify(vus) === JSON.stringify(attendus), `les modèles : les démonstrations que la console met sur le site (${vus.join(", ")})`);
+    verifie(!vus.some((n) => /DEWALT|Phone House/.test(n)), "aucune démonstration au nom d'une vraie marque");
+    const formules = Number(sql("select count(*) from plateforme.formules"));
+    const sansPrix = Number(sql("select count(*) from plateforme.formules where prix_mensuel_millimes is null"));
+    verifie(await visiteur.locator(".sp-formule").count() === formules
+      && await visiteur.locator(".sp-formule-prix", { hasText: "Prix donné au premier appel" }).count() === sansPrix,
+      `les ${formules} formules ; un prix pas encore fixé n'est pas inventé`);
+    verifie(await visiteur.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "rien ne déborde au téléphone");
+    // Un modèle est la vraie démonstration, en aperçu vivant : elle se charge en approchant.
+    const premier = visiteur.locator(".sp-modele").first();
+    await premier.scrollIntoViewIfNeeded();
+    let pret = false;
+    for (let i = 0; i < 40 && !pret; i++) { pret = await premier.locator(".sp-apercu[data-pret]").count() === 1; if (!pret) await visiteur.waitForTimeout(250); }
+    verifie(pret, "l'aperçu vivant du premier modèle se charge en approchant");
+    const www = await brut(null, "GET", "/?essai=1", { base: SITE.replace("://", "://www.") });
+    verifie(www.status === 308 && www.location === `${SITE}/?essai=1`, `www. redirige vers le site, même page (HTTP ${www.status})`);
+    const robots = (await brut(null, "GET", "/robots.txt", { base: SITE })).texte;
+    verifie(robots.includes("Disallow: /demander") && robots.includes("/sitemap.xml"), "robots.txt : tout se lit, sauf la route de la demande ; le plan du site est donné");
+    await capture(visiteur, "site-ouverture");
+  });
+
+  await etape("« Je veux ce style », puis la demande : sans numéro elle ne part pas ; complète, elle devient un prospect", async () => {
+    const modele = visiteur.locator(".sp-modele").first();
+    const nom = espaces(await modele.locator("h3").textContent());
+    await modele.locator("[data-modele]").tap();
+    let choisi = "";
+    for (let i = 0; i < 20 && !choisi.startsWith(nom); i++) { choisi = await visiteur.locator("select[name=modele]").inputValue(); if (!choisi.startsWith(nom)) await visiteur.waitForTimeout(150); }
+    verifie(choisi.startsWith(nom), `le style choisi suit dans le formulaire (« ${choisi} »)`);
+    await visiteur.locator("input[name=commerce]").fill(SITE_DEMANDE.commerce);
+    await visiteur.getByRole("button", { name: "Demander ma boutique" }).tap();
+    verifie(espaces(await visiteur.locator(".sp-erreur").first().textContent()).includes("numéro"), "sans numéro : la demande ne part pas, le champ le dit");
+    await visiteur.locator("input[name=contact]").fill(SITE_DEMANDE.contact);
+    await visiteur.locator("input[name=telephone]").fill(SITE_DEMANDE.telephone);
+    await visiteur.locator("select[name=metier]").selectOption("mode");
+    await visiteur.locator("input[name=ville]").fill(SITE_DEMANDE.ville);
+    await visiteur.locator("textarea[name=message]").fill(SITE_DEMANDE.message);
+    await visiteur.getByRole("button", { name: "Demander ma boutique" }).tap();
+    await visiteur.locator(".sp-merci").waitFor({ timeout: 15000 });
+    const redit = SITE_DEMANDE.telephone.replace(/^(\d{2})(\d{3})(\d{3})$/, "$1 $2 $3");
+    verifie(espaces(await visiteur.locator(".sp-merci").textContent()).includes(redit), `« C'est noté » : le numéro où l'on rappellera est redit (${redit})`);
+    const enBase = sql(`select coalesce((select nom || '|' || source || '|' || etape || '|' || coalesce(ville, '') || '|' || coalesce(metier, '') || '|'
+                          || (note like ${litteral(`%${nom}%`)} and note like ${litteral(`%${SITE_DEMANDE.message}%`)})::text
+                          || '|' || (prochaine_le = (now() at time zone 'Africa/Tunis')::date)::text
+                        from plateforme.prospects where telephone = ${litteral(`+216${SITE_DEMANDE.telephone}`)}), '')`);
+    verifie(enBase === `${SITE_DEMANDE.commerce}|site|a_contacter|${SITE_DEMANDE.ville}|mode|true|true`,
+      `en base : un prospect venu du site, à contacter aujourd'hui, avec sa ville, son métier, le modèle et son message (${enBase})`);
+    await capture(visiteur, "site-demande-partie");
+  });
+
+  await etape("la console : le prospect venu du site est dans la liste, à rappeler", async () => {
+    const id = sql(`select coalesce((select id::text from plateforme.prospects where telephone = ${litteral(`+216${SITE_DEMANDE.telephone}`)}), '')`);
+    await page.goto(`${CONSOLE}/prospects`, { waitUntil: "networkidle" });
+    const texte = espaces(await page.locator(`#p-${id}`).innerText().catch(() => ""));
+    verifie(texte.includes(SITE_DEMANDE.commerce) && texte.includes(SITE_DEMANDE.contact) && texte.includes(SITE_DEMANDE.ville),
+      `sa ligne : « ${texte.slice(0, 140)} »`);
+  });
+
+  await etape("la console retire une démonstration du site : elle n'y paraît plus ; remise, elle revient tout de suite", async () => {
+    const nomDemo = sql(`select nom from plateforme.boutiques where slug = ${litteral(SITE_DEMO)}`);
+    if (siteDemoAuDepart !== "true") sql(`update plateforme.boutiques set sur_le_site = true where slug = ${litteral(SITE_DEMO)}`);
+    await page.goto(`${CONSOLE}/boutiques/${SITE_DEMO}`, { waitUntil: "networkidle" });
+    const carte = page.locator("form.pl-site");
+    verifie(espaces(await carte.innerText()).includes("Sur le site de SkanEcom : oui"), `${nomDemo} : sur le site, la fiche le dit`);
+    await envoie(page, carte.getByRole("button", { name: "La retirer du site" }));
+    verifie(sql(`select sur_le_site::text from plateforme.boutiques where slug = ${litteral(SITE_DEMO)}`) === "false", "en base : retirée du site");
+    await visiteur.goto(`${SITE}/`, { waitUntil: "networkidle" });
+    verifie(!(await modelesVus()).includes(nomDemo), `le site ne la montre plus, sans attendre (${nomDemo})`);
+    await envoie(page, page.locator("form.pl-site").getByRole("button", { name: "La montrer sur le site" }));
+    await visiteur.goto(`${SITE}/`, { waitUntil: "networkidle" });
+    verifie((await modelesVus()).includes(nomDemo), "remise sur le site : elle y revient");
+    verifie(journal("boutique.sur_le_site") >= 2, "le journal garde chaque geste");
+    await capture(page, "site-console-demonstration");
+    await visiteur.context().close();
+  });
+}
+
+/* ================================================================== */
 console.log("\n== 10. Rangement ==");
 
 /* Ce que l'écran devait remettre en place et n'a pas remis (une étape arrêtée en route) : la base le remet,
@@ -1000,6 +1096,12 @@ await etape("ce que le parcours a créé ou changé est remis en place", async (
     const formule = formuleEnBase() !== "";
     if (formule) sql(`delete from plateforme.formules where code = ${litteral(FORMULE.code)}`);
     verifie(!formule && formuleEnBase() === "", `la formule d'essai n'existe plus${formule ? " (retirée par la base : l'écran ne l'avait pas supprimée)" : ""}`);
+  }
+  if (joue("site")) {
+    sql(`delete from plateforme.prospects where telephone = ${litteral(`+216${SITE_DEMANDE.telephone}`)}`);
+    if (siteDemoAuDepart) sql(`update plateforme.boutiques set sur_le_site = ${siteDemoAuDepart} where slug = ${litteral(SITE_DEMO)}`);
+    verifie(sql(`select count(*) from plateforme.prospects where telephone = ${litteral(`+216${SITE_DEMANDE.telephone}`)}`) === "0",
+      "la demande d'essai du site est retirée des prospects ; la démonstration est sur le site comme au départ");
   }
   if (joue("prospects")) {
     const prospect = sql(`select count(*) from plateforme.prospects where nom = ${litteral(PROSPECT.nom)}`) !== "0";

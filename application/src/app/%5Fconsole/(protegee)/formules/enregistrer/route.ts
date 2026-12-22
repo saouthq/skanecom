@@ -1,5 +1,6 @@
 import { clientService } from "@/lib/console/service";
 import { ecriture, messageBase, vers, versAvecErreur } from "@/lib/console/http";
+import { rafraichirSite } from "@/lib/site-cache";
 import { millimes } from "@/lib/console/import";
 import type { DonneesFormules } from "@/lib/console/formules";
 
@@ -61,6 +62,8 @@ export async function POST(req: Request) {
       if (r.cree) creee = code;
       faites.push(`« ${v.nom || code} »`);
     }
+    // Le site public montre les formules (leur prix, leurs fonctions) : il suit tout de suite.
+    rafraichirSite();
     const dit = faites.length === 1 ? `Formule ${faites[0]} ${creee ? "créée" : "enregistrée"}.` : `Formules ${faites.join(", ")} enregistrées.`;
     const suite = coupes ? ` ${coupes} module${coupes > 1 ? "s" : ""} coupé${coupes > 1 ? "s" : ""} dans leurs boutiques.` : "";
     return vers(`/formules?${new URLSearchParams({ ok: dit + suite })}${creee ? `#f-${creee}` : ""}`);

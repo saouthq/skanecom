@@ -70,6 +70,9 @@ env:
   DOMAINE: skanecom.com
   NEXT_PUBLIC_CONSOLE_HOTE: console.skanecom.com
   NEXT_PUBLIC_GESTION_HOTE: app.skanecom.com
+  # Le site public de SkanEcom (l'offre, les modèles, « Demander ma boutique ») : le domaine lui-même ;
+  # www.skanecom.com y redirige (application/src/lib/site-hote.ts).
+  NEXT_PUBLIC_SITE_HOTE: skanecom.com
   NEXT_PUBLIC_FICHIERS_URL: https://fichiers.skanecom.com
   # L'adresse gratuite de chaque boutique : <identifiant>.skanecom.com, servie d'office (plus bas :
   # « Les adresses gratuites »). Son propre domaine s'ajoute ensuite depuis sa fiche.
@@ -294,6 +297,8 @@ jobs:
           }
           brancher "$NEXT_PUBLIC_CONSOLE_HOTE"
           brancher "$NEXT_PUBLIC_GESTION_HOTE"
+          brancher "$NEXT_PUBLIC_SITE_HOTE"
+          brancher "www.$NEXT_PUBLIC_SITE_HOTE"
           for d in $DOMAINES; do brancher "$d"; done
 
       # <identifiant>.skanecom.com pour toute boutique, sans rien acheter ni brancher : un enregistrement

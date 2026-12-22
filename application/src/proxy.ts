@@ -5,6 +5,7 @@ import { createServerClient } from "@supabase/ssr";
 import { hoteDe, resoudre } from "@/lib/annuaire";
 import { apercuValide, etatMaintenance, pageMaintenance } from "@/lib/maintenance";
 import { echappe, htmlSobre } from "@/lib/page-sobre";
+import { hoteDuSite, hoteSite } from "@/lib/site-hote";
 
 /* ============================================================================
    LA FAÇADE — une application, toutes les boutiques.
@@ -21,6 +22,9 @@ import { echappe, htmlSobre } from "@/lib/page-sobre";
 
    L'adresse interne n'est JAMAIS servie directement : sinon un visiteur de la
    boutique A pourrait afficher les pages de la boutique B sous le domaine A.
+
+   LE SITE PUBLIC de SkanEcom (NEXT_PUBLIC_SITE_HOTE, skanecom.com) est
+   réécrit vers /_site/… ; « www. » devant redirige vers lui.
 
    LA CONSOLE (NEXT_PUBLIC_CONSOLE_HOTE) et LE BACKOFFICE des boutiques
    (NEXT_PUBLIC_GESTION_HOTE) ont chacun leur domaine, réécrits vers
@@ -41,17 +45,17 @@ import { echappe, htmlSobre } from "@/lib/page-sobre";
 const COOKIE_APERCU = "skanecom_apercu";
 const JETON_APERCU = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[0-9]{1,9}$/;
 
-/* Qui peut afficher la boutique dans un cadre : elle-même, et la console
-   (l'aperçu de l'écran « Apparence »). Personne d'autre (détournement de
-   clic sur le tunnel de commande). */
+/* Qui peut afficher la boutique dans un cadre : elle-même, la console
+   (l'aperçu de l'écran « Apparence »), et le site public de SkanEcom (ses
+   modèles, en aperçu vivant). Personne d'autre (détournement de clic sur le
+   tunnel de commande). */
 const cadreDe = (hote: string) => (hote.endsWith(".localhost") || hote === "localhost" ? `http://${hote}:*` : `https://${hote}`);
-const CADRES_PERMIS = HOTE_CONSOLE
-  ? `frame-ancestors 'self' ${[...new Set([HOTE_CONSOLE, HOTE_GESTION])].map(cadreDe).join(" ")}`
-  : "frame-ancestors 'self'";
+const HOTES_CADRE = [...new Set([HOTE_CONSOLE, HOTE_GESTION, hoteSite()].filter(Boolean))];
+const CADRES_PERMIS = HOTES_CADRE.length ? `frame-ancestors 'self' ${HOTES_CADRE.map(cadreDe).join(" ")}` : "frame-ancestors 'self'";
 
 const interne = (chemin: string) =>
   chemin === "/_b" || chemin.startsWith("/_b/") || chemin === "/_console" || chemin.startsWith("/_console/")
-  || chemin === "/_fermee" || chemin.startsWith("/_fermee/");
+  || chemin === "/_fermee" || chemin.startsWith("/_fermee/") || chemin === "/_site" || chemin.startsWith("/_site/");
 
 /** La page sobre d'une adresse qu'on ne sert pas (lib/page-sobre.ts). */
 function page(statut: number, titre: string, texte: string, entetes: Record<string, string> = {}, nom: string | null = null): NextResponse {
@@ -166,6 +170,19 @@ async function aiguiller(request: NextRequest): Promise<Response> {
     return new NextResponse("skanecom", { status: 200, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
   }
   const hote = hoteDe(request.headers.get("host"));
+  // Le site public de SkanEcom : sa propre application (app/_site), jamais dans un cadre.
+  const site = hoteDuSite(hote);
+  if (site === "www") {
+    const local = hote.endsWith(".localhost");
+    const port = local ? (request.headers.get("host")?.match(/:\d+$/)?.[0] ?? "") : "";
+    return NextResponse.redirect(`${local ? "http" : "https"}://${hoteSite()}${port}${pathname}${search}`, 308);
+  }
+  if (site === "site") {
+    const reponse = NextResponse.rewrite(new URL(`/_site${pathname === "/" ? "" : pathname}${search}`, request.url));
+    reponse.headers.set("content-security-policy", "frame-ancestors 'none'");
+    reponse.headers.set("x-frame-options", "DENY");
+    return reponse;
+  }
   if (HOTE_CONSOLE && hote === HOTE_CONSOLE) return versConsole(request, pathname, search, PORTES_SEPAREES ? "console" : "commune");
   // La porte des boutiques : le backoffice et de quoi y entrer. La console n'y existe pas.
   if (PORTES_SEPAREES && hote === HOTE_GESTION) {

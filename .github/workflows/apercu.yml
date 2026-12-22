@@ -11,6 +11,7 @@
 #   https://skanecom-apercu-phone.<sous-domaine>.workers.dev        Phone House Tunis (démonstration téléphonie)
 #   https://skanecom-apercu-valises.<sous-domaine>.workers.dev      Escale Bagages (démonstration valises)
 #   https://skanecom-apercu-console.<sous-domaine>.workers.dev      console et backoffices
+#   https://skanecom-apercu-site.<sous-domaine>.workers.dev         le site public de SkanEcom
 #
 # Une seule application (skanecom-application) ; devant elle, un petit
 # routeur par adresse (outils/apercu/routeur.js). La base est le projet
@@ -83,6 +84,7 @@ on:
       - "supabase/seed-triphase.sql"
       - "supabase/seed-demos-justes.sql"
       - "supabase/seed-conseils.sql"
+      - "supabase/seed-site.sql"
       - "supabase/apercu/**"
       - "supabase/functions/apercu-installer/**"
       - "supabase/fichiers-demo/**"
@@ -250,6 +252,8 @@ jobs:
           installe graines seed-demos-justes.sql supabase/seed-demos-justes.sql
           # Les pages de conseils (chantier du référencement, 08/12) : Escale Bagages et DEWALT Tunisie, chiffres du catalogue.
           installe graines seed-conseils.sql supabase/seed-conseils.sql
+          # Le site public de SkanEcom : les démonstrations aux noms inventés y sont montrées.
+          installe graines seed-site.sql supabase/seed-site.sql
           installe script codes-demo.sql supabase/apercu/codes-demo.sql
 
       - name: Les adresses de l'aperçu
@@ -265,6 +269,8 @@ jobs:
           echo "NEXT_PUBLIC_CONSOLE_HOTE=skanecom-apercu-console.$SOUS.workers.dev" >> "$GITHUB_ENV"
           # Le backoffice des boutiques a sa propre adresse (application/src/lib/console/portes.ts).
           echo "NEXT_PUBLIC_GESTION_HOTE=skanecom-apercu-gestion.$SOUS.workers.dev" >> "$GITHUB_ENV"
+          # Le site public de SkanEcom (application/src/lib/site-hote.ts), sur son adresse de l'aperçu.
+          echo "NEXT_PUBLIC_SITE_HOTE=skanecom-apercu-site.$SOUS.workers.dev" >> "$GITHUB_ENV"
           # L'aperçu ne se référence jamais, même sous un vrai domaine (application/src/lib/seo.ts).
           echo "NEXT_PUBLIC_SANS_INDEX=1" >> "$GITHUB_ENV"
           # Comme en production tant qu'aucun fournisseur de SMS n'est branché : le code de connexion se
@@ -545,7 +551,7 @@ jobs:
         run: |
           # Plus un routeur par boutique de démonstration créée depuis la console (son adresse :
           # supabase/apercu/domaines.sql) — lue dans la base de l'aperçu, avec le jeton d'accès Supabase.
-          FIXES="maymar selma quincaillerie beaute maison studio dewalt phone valises console gestion"
+          FIXES="maymar selma quincaillerie beaute maison studio dewalt phone valises console gestion site"
           NEUVES=""
           if [ -n "$SUPABASE_ACCESS_TOKEN" ]; then
             printf '%s' "select slug from plateforme.boutiques where demonstration and slug ~ '^[a-z0-9][a-z0-9-]{0,40}\$' and slug not in ('maymar','maison-selma','quincaillerie-demo','yasmine-beaute','dar-alia','atelier-ocre','dewalt-tunisie','phone-house-tunis','escale-bagages') order by slug" > /tmp/demos.sql
@@ -615,6 +621,7 @@ jobs:
             echo "| Phone House Tunis (démonstration téléphonie) | https://skanecom-apercu-phone.$SOUS.workers.dev |"
             echo "| Escale Bagages (démonstration valises) | https://skanecom-apercu-valises.$SOUS.workers.dev |"
             echo "| Backoffice des boutiques (les commerçants) | https://skanecom-apercu-gestion.$SOUS.workers.dev |"
+            echo "| Le site public de SkanEcom (l'offre, les modèles, la demande) | https://skanecom-apercu-site.$SOUS.workers.dev |"
             echo "| Console de la plateforme (l'équipe SkanEcom) | https://skanecom-apercu-console.$SOUS.workers.dev |"
           } >> "$GITHUB_STEP_SUMMARY"
           # Une adresse workers.dev toute neuve met quelques secondes à répondre :

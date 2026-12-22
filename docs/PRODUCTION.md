@@ -11,6 +11,7 @@
 | Photos (R2) | `skanecom-fichiers` | **`skanecom-prod-fichiers`**, servies par `fichiers.skanecom.com` |
 | Backoffice des boutiques (les commerçants) | `skanecom-apercu-gestion.<sous-domaine>.workers.dev` | **`app.skanecom.com`** |
 | Console de la plateforme (l'équipe SkanEcom) | `skanecom-apercu-console.<sous-domaine>.workers.dev` | **`console.skanecom.com`** |
+| Site public de SkanEcom (l'offre, les modèles, « Demander ma boutique ») | `skanecom-apercu-site.<sous-domaine>.workers.dev` | **`skanecom.com`** (`www.skanecom.com` y redirige) ; ses modèles sont les démonstrations que la console y met — en production, aucune tant qu'on n'en a pas créé (la section se cache), et le widget Turnstile doit connaître `skanecom.com` |
 | Boutiques | `skanecom-apercu-<nom>.workers.dev` (les démos fixes) ; `<nom>-apercu.skanecom.com` pour celles créées dans la console, une fois `skanecom.com` chez Cloudflare | **`<nom>.skanecom.com`** d'office (gratuite), puis le domaine de chaque boutique (`maymar.tn`) |
 | Données de démo | oui, rejouées | **jamais** |
 | Branche | `dev` | **`main`** (branche par défaut ; on y arrive par une *pull request* depuis `dev`, voir [`DEPLOIEMENT.md`](DEPLOIEMENT.md)) |

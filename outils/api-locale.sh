@@ -193,6 +193,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=$(jeton anon)
 SUPABASE_SERVICE_ROLE_KEY=$(jeton service_role)
 NEXT_PUBLIC_CONSOLE_HOTE=console.localhost
 NEXT_PUBLIC_GESTION_HOTE=gestion.localhost
+NEXT_PUBLIC_SITE_HOTE=skanecom.localhost
 NEXT_PUBLIC_DOMAINE_BOUTIQUES=localhost
 NEXT_PUBLIC_CIBLE_DNS=vitrines.skanecom.localhost
 ANTHROPIC_ADRESSE=http://127.0.0.1:54321/claude-dev

@@ -1,5 +1,6 @@
 import { clientService } from "@/lib/console/service";
 import { ecriture, messageBase, vers, versAvecErreur } from "@/lib/console/http";
+import { rafraichirSite } from "@/lib/site-cache";
 
 /* Marquer une boutique de démonstration, ou de nouveau cliente
    (public.console_marquer_demonstration : la base revérifie
@@ -15,6 +16,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       p_demonstration: demonstration,
     });
     if (error) return versAvecErreur(retour, messageBase(error));
+    // Redevenue cliente, elle quitte le site public de SkanEcom (la base l'en retire) : il suit tout de suite.
+    rafraichirSite();
     const ok = demonstration
       ? "Boutique de démonstration : elle ne compte plus dans la synthèse ni dans « À surveiller »."
       : "Boutique cliente : elle compte de nouveau dans la synthèse et dans « À surveiller ».";

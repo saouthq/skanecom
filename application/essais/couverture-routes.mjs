@@ -8,7 +8,7 @@ import { join, relative } from "node:path";
    Les parcours, lancés avec COUVERTURE=<fichier>, écrivent chaque page ouverte
    et chaque envoi à l'application (testeur.mjs) : « MÉTHODE genre hôte chemin ».
    Ce script relit ces traces, refait le routage de src/proxy.ts (console et
-   gestion → /_console/…, une vitrine → /_b/<boutique>/…) et range chaque
+   gestion → /_console/…, le site public → /_site/…, une vitrine → /_b/<boutique>/…) et range chaque
    requête sous le fichier qui la sert (le plus précis d'abord : le plus de
    segments fixes, puis le moins de parties variables).
 
@@ -43,7 +43,7 @@ const cibles = fichiers(RACINE).map((f) => {
     return "/" + s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   }).join("");
   const genre = f.endsWith("page.tsx") ? "page" : "route";
-  const zone = rel.startsWith("_b/") ? "vitrine" : rel.startsWith("_console/gestion/") ? "backoffice" : rel.startsWith("_console/") ? "console" : "autre";
+  const zone = rel.startsWith("_b/") ? "vitrine" : rel.startsWith("_console/gestion/") ? "backoffice" : rel.startsWith("_console/") ? "console" : rel.startsWith("_site/") ? "site" : "autre";
   return { fichier: relative(new URL("../", import.meta.url).pathname, f), motif: new RegExp(`^${motif || ""}/?$`), fixes, dynamiques, genre, zone, touches: 0, methodes: new Set() };
 // Le plus précis d'abord : le plus de segments fixes, puis le moins de parties variables.
 }).sort((a, b) => b.fixes - a.fixes || a.dynamiques - b.dynamiques);
@@ -54,6 +54,7 @@ function interne(hote, chemin, genre) {
   // que le proxy sert à l'adresse même de la boutique (/_fermee/<boutique>).
   if (genre === "interne") return chemin;
   if (hote === "console.localhost" || hote === "gestion.localhost") return `/_console${chemin === "/" ? "" : chemin}`;
+  if (hote === "skanecom.localhost") return `/_site${chemin === "/" ? "" : chemin}`;
   const boutique = hote.replace(/\.localhost$/, "");
   return `/_b/${boutique}${chemin === "/" ? "" : chemin}`;
 }

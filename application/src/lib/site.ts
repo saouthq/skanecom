@@ -1,0 +1,135 @@
+import { STRUCTURES_CONSOLE } from "@/lib/console/structures";
+import { LIBELLES_THEME } from "@/lib/console/libelles";
+
+/* ============================================================================
+   LE SITE PUBLIC DE SKANECOM (skanecom.com) — ce qu'il montre et ce qu'il
+   reçoit, en fonctions pures (la page, sa route et la façade s'en servent).
+
+   Son adresse : NEXT_PUBLIC_SITE_HOTE (skanecom.com ; skanecom.localhost en
+   local). « www. » devant redirige vers elle. Sans réglage : pas de site, la
+   façade traite l'adresse comme une boutique inconnue.
+
+   Ce qu'il montre vient de la base (public.site_contenu, migration
+   …_site_public) : les formules (le prix seulement s'il est fixé), les
+   démonstrations que la console y met, les métiers. Rien d'inventé : pas de
+   chiffre de clients, pas d'avis, pas de prix qui n'existe pas.
+   ========================================================================== */
+
+export { adresseHote, hoteDuSite, hoteSite } from "@/lib/site-hote";
+
+// --- Ce que la base rend ---------------------------------------------------------------------
+
+export type FormuleSite = { code: string; nom: string; description: string | null; prix_mensuel_millimes: number | null; droits: string[] };
+export type DroitSite = { code: string; groupe: string; libelle: string; description: string | null };
+export type DemoSite = { slug: string; nom: string; hote: string; structure: string | null };
+export type MetierSite = { code: string; nom: string };
+export type ContenuSite = { formules: FormuleSite[]; droits: DroitSite[]; demonstrations: DemoSite[]; metiers: MetierSite[] };
+
+const liste = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
+
+/** La réponse de public.site_contenu, toujours bien formée (une base muette donne des listes vides). */
+export function contenuSite(brut: unknown): ContenuSite {
+  const o = (brut && typeof brut === "object" ? brut : {}) as Record<string, unknown>;
+  return {
+    formules: liste<FormuleSite>(o.formules).map((f) => ({ ...f, droits: liste<string>(f.droits) })),
+    droits: liste<DroitSite>(o.droits),
+    demonstrations: liste<DemoSite>(o.demonstrations),
+    metiers: liste<MetierSite>(o.metiers),
+  };
+}
+
+// --- Les formules ----------------------------------------------------------------------------
+
+const NOMBRE = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 3 });
+
+/** Le prix mensuel d'une formule, lisible (« 49 TND par mois ») ; null tant que SkanEcom ne l'a pas fixé. */
+export function prixFormule(millimes: number | null | undefined): string | null {
+  if (millimes === null || millimes === undefined || !Number.isFinite(millimes) || millimes < 0) return null;
+  return `${NOMBRE.format(millimes / 1000).replace(/\u202f/g, "\u00a0")}\u00a0TND par mois`;
+}
+
+/** Les familles de fonctions, dans l'ordre où la page les présente. */
+export const GROUPES_DROITS: { code: string; titre: string }[] = [
+  { code: "vendre", titre: "Vendre plus" },
+  { code: "fideliser", titre: "Faire revenir" },
+  { code: "modules", titre: "Les modules" },
+  { code: "mesurer", titre: "Mesurer" },
+];
+
+export type LigneComparatif = { code: string; libelle: string; description: string | null; formules: Record<string, boolean> };
+
+/** Le comparatif des formules : par famille, chaque fonction et les formules qui l'ouvrent. Une famille
+ *  inconnue de la page passe en dernier, sous son propre nom ; une famille vide n'apparaît pas. */
+export function comparatif(c: Pick<ContenuSite, "formules" | "droits">): { code: string; titre: string; lignes: LigneComparatif[] }[] {
+  const connus = new Set(GROUPES_DROITS.map((g) => g.code));
+  const autres = [...new Set(c.droits.map((d) => d.groupe).filter((g) => !connus.has(g)))].map((g) => ({ code: g, titre: g }));
+  return [...GROUPES_DROITS, ...autres]
+    .map((g) => ({
+      ...g,
+      lignes: c.droits.filter((d) => d.groupe === g.code).map((d) => ({
+        code: d.code, libelle: d.libelle, description: d.description,
+        formules: Object.fromEntries(c.formules.map((f) => [f.code, f.droits.includes(d.code)])),
+      })),
+    }))
+    .filter((g) => g.lignes.length > 0);
+}
+
+// --- Les modèles -----------------------------------------------------------------------------
+
+/** Ce que la page dit d'une structure de vitrine (son nom, pour qui) ; une structure inconnue garde son code. */
+export function structureSite(code: string | null): { nom: string; pour: string | null } {
+  const s = STRUCTURES_CONSOLE.find((x) => x.code === code);
+  return { nom: (code && LIBELLES_THEME[code]) || code || "Vitrine", pour: s?.aide ?? null };
+}
+
+// --- La demande ------------------------------------------------------------------------------
+
+export type DemandeSite = {
+  commerce: string; contact: string; telephone: string; email: string; metier: string; ville: string; message: string; modele: string;
+};
+
+/** Les bornes de chaque champ, comme la base (public.site_demander) : coupées ici, revérifiées là-bas. */
+export const LIMITES_DEMANDE: Record<keyof DemandeSite, number> = {
+  commerce: 120, contact: 120, telephone: 40, email: 200, metier: 30, ville: 80, message: 1000, modele: 120,
+};
+
+/** Le corps d'une demande, lu champ par champ : une chaîne, coupée à sa borne ; tout le reste, vide. */
+export function lireDemande(corps: unknown): DemandeSite {
+  const o = (corps && typeof corps === "object" ? corps : {}) as Record<string, unknown>;
+  const champ = (k: keyof DemandeSite) => (typeof o[k] === "string" ? (o[k] as string).slice(0, LIMITES_DEMANDE[k]) : "");
+  return {
+    commerce: champ("commerce"), contact: champ("contact"), telephone: champ("telephone"), email: champ("email"),
+    metier: champ("metier"), ville: champ("ville"), message: champ("message"), modele: champ("modele"),
+  };
+}
+
+/** Un robot : le champ piège rempli, ou un envoi en moins de deux secondes après l'ouverture du formulaire. */
+export function demandeDeRobot(corps: unknown): boolean {
+  const o = (corps && typeof corps === "object" ? corps : {}) as Record<string, unknown>;
+  const piege = typeof o.site === "string" && o.site.trim() !== "";
+  const vite = typeof o.duree === "number" && o.duree < 2000;
+  return piege || vite;
+}
+
+/** Les champs qu'une erreur de la base désigne (son « hint ») : le formulaire y amène le visiteur. */
+export const CHAMPS_DEMANDE = new Set(["commerce", "contact", "telephone", "email", "ville", "message"]);
+
+/** L'e-mail qui prévient l'équipe SkanEcom : quoi, qui, comment le rappeler, où le retrouver. */
+export function courrielEquipe(d: DemandeSite, console_: string | null, nouveau: boolean): { sujet: string; lignes: string[] } {
+  const net = (s: string) => s.trim().replace(/\s+/g, " ");
+  const commerce = net(d.commerce);
+  const contact = net(d.contact);
+  return {
+    sujet: `${nouveau ? "Une demande" : "Une nouvelle demande"} depuis le site : ${commerce}`,
+    lignes: [
+      `${commerce}${contact ? ` (${contact})` : ""} veut sa boutique.`,
+      `Son numéro : ${d.telephone.trim()}`,
+      ...(d.email.trim() ? [`Son e-mail : ${d.email.trim()}`] : []),
+      ...(net(d.ville) ? [`Sa ville : ${net(d.ville)}`] : []),
+      ...(net(d.modele) ? [`Le modèle qui lui plaît : ${net(d.modele)}`] : []),
+      ...(d.message.trim() ? ["", d.message.trim()] : []),
+      ...(nouveau ? [] : ["", "(Le même numéro avait déjà demandé aujourd'hui : son prospect est complété.)"]),
+      ...(console_ ? ["", `Le prospect : ${console_}/prospects`] : []),
+    ],
+  };
+}

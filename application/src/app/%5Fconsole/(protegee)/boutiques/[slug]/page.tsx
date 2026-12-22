@@ -155,6 +155,10 @@ export default async function FicheBoutique({ params, searchParams }: {
     ? (((await clientService().rpc("console_sources_demonstration", { p_cible: b.id })).data ?? []) as
         { id: string; slug: string; nom: string; nb_produits: number; rayons_communs: number }[])
     : [];
+  // Une démonstration ouverte peut se montrer sur le site public de SkanEcom (ses modèles).
+  const surLeSite = b.demonstration && Boolean(process.env.NEXT_PUBLIC_SITE_HOTE)
+    ? Boolean((await clientService().rpc("console_sur_le_site", { p_acteur: user.id, p_boutique_id: b.id })).data)
+    : null;
   const nomsFormules = new Map(formules.formules.map((x) => [x.code, x.nom]));
   const nomsMetiers = new Map(metiers.map((m) => [m.code, m.nom]));
   const actifs = equipe.filter((m) => m.actif);
@@ -609,6 +613,23 @@ export default async function FicheBoutique({ params, searchParams }: {
               ) : (
                 <p className="carte-corps champ-aide">Activité en place : {nbCommandes} commande{(nbCommandes ?? 0) > 1 ? "s" : ""} dans son backoffice.</p>
               )
+            ) : null}
+            {surLeSite !== null ? (
+              <form action={`/boutiques/${b.slug}/site`} method="post" className="carte-corps pl-site">
+                <input type="hidden" name="boutique_id" value={b.id} />
+                <input type="hidden" name="sur_le_site" value={surLeSite ? "false" : "true"} />
+                <p>
+                  <b>Sur le site de SkanEcom : {surLeSite ? "oui" : "non"}.</b>{" "}
+                  {surLeSite
+                    ? b.statut === "active"
+                      ? "Elle est l'un des modèles de la page publique, en aperçu vivant, avec « Ouvrir la démonstration »."
+                      : "Elle y paraîtra dès qu'elle sera ouverte."
+                    : "Mise sur le site, elle devient l'un des modèles de la page publique, en aperçu vivant. Seulement une démonstration au nom inventé, jamais celle d'une vraie marque : un visiteur la prend pour une cliente."}
+                </p>
+                {superAdmin ? (
+                  <button type="submit" className="btn btn-second btn-petit">{surLeSite ? "La retirer du site" : "La montrer sur le site"}</button>
+                ) : null}
+              </form>
             ) : null}
             {superAdmin ? (
               <form action={`/boutiques/${b.slug}/demonstration`} method="post" className="carte-pied">

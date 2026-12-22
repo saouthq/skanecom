@@ -17,6 +17,7 @@ export const ACTIONS: Record<string, string> = {
   "boutique.prefixe_commandes": "Préfixe des numéros de commande changé",
   "boutique.statut": "Statut changé",
   "boutique.demonstration": "Cliente ou démonstration",
+  "boutique.sur_le_site": "Sur le site de SkanEcom",
   "domaine.ajouter": "Domaine ajouté",
   "theme.modifier": "Marque modifiée",
   "theme.image": "Image de la marque",

@@ -274,6 +274,9 @@ html:has(.app-menu[open]) { overflow: hidden; }
 /* Simuler l'activité d'une démonstration : une phrase, le bouton. */
 .pl-simuler { display: grid; gap: .75rem; margin-block-start: 1rem; }
 .pl-simuler p { margin: 0; color: var(--ui-texte-2); font-size: .9375rem; }
+/* Une démonstration sur le site public de SkanEcom (…_site_public) : l'état, puis le geste. */
+.pl-site { display: grid; gap: .75rem; justify-items: start; margin-block-start: 1rem; }
+.pl-site p { margin: 0; color: var(--ui-texte-2); font-size: .9375rem; }
 
 .grille-2 { display: grid; gap: 1.25rem; }
 @media (min-width: 1100px) { .grille-2 { grid-template-columns: minmax(0, 1fr) 22rem; align-items: start; } }

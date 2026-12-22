@@ -66,7 +66,7 @@ export function adresseProvisoire(slug: string): string | null {
 export function provisoireReservee(slug: string): boolean {
   const a = adresseProvisoire(slug);
   if (!a) return false;
-  const propres = [process.env.NEXT_PUBLIC_CONSOLE_HOTE, process.env.NEXT_PUBLIC_GESTION_HOTE].map((h) => (h ?? "").trim().toLowerCase());
+  const propres = [process.env.NEXT_PUBLIC_CONSOLE_HOTE, process.env.NEXT_PUBLIC_GESTION_HOTE, process.env.NEXT_PUBLIC_SITE_HOTE].map((h) => (h ?? "").trim().toLowerCase());
   let photos = "";
   try { photos = new URL(process.env.NEXT_PUBLIC_FICHIERS_URL ?? "").hostname; } catch { /* pas d'adresse de photos réglée */ }
   // « quelquechose-apercu » : la forme des adresses de l'aperçu en ligne, sur le même domaine.
