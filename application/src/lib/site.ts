@@ -76,10 +76,11 @@ export function comparatif(c: Pick<ContenuSite, "formules" | "droits">): { code:
 
 // --- Les modèles -----------------------------------------------------------------------------
 
-/** Ce que la page dit d'une structure de vitrine (son nom, pour qui) ; une structure inconnue garde son code. */
+/** Ce que la page dit d'une structure de vitrine : son nom, et son allure (pas les métiers qu'on lui
+ *  prête : la démonstration montrée en a un, qui pourrait le contredire). Inconnue : son code. */
 export function structureSite(code: string | null): { nom: string; pour: string | null } {
   const s = STRUCTURES_CONSOLE.find((x) => x.code === code);
-  return { nom: (code && LIBELLES_THEME[code]) || code || "Vitrine", pour: s?.aide ?? null };
+  return { nom: (code && LIBELLES_THEME[code]) || code || "Vitrine", pour: s?.pour ?? null };
 }
 
 // --- La demande ------------------------------------------------------------------------------

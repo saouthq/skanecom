@@ -135,7 +135,8 @@ body.sp {
     radial-gradient(40% 50% at 78% 40%, rgb(79 70 229 / .16), transparent 70%),
     radial-gradient(35% 45% at 15% 10%, rgb(214 160 92 / .14), transparent 70%);
 }
-.sp-ouverture-grille { display: grid; gap: clamp(2.75rem, 6vw, 4rem); align-items: center; }
+/* minmax(0, 1fr) : un texte qui ne se coupe pas (l'adresse dans la barre de l'écran) ne pousse jamais la colonne hors de l'écran. */
+.sp-ouverture-grille { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(2.75rem, 6vw, 4rem); align-items: center; }
 @media (min-width: 1024px) { .sp-ouverture-grille { grid-template-columns: minmax(0, .95fr) minmax(0, 1.15fr); } }
 .sp-ouverture h1 {
   font-family: var(--sp-titres); font-weight: 400; font-size: clamp(2.75rem, 7.2vw, 5.25rem); line-height: .98; letter-spacing: -.02em; text-wrap: balance;
@@ -149,11 +150,11 @@ body.sp {
 
 /* La scène : une vitrine sur un écran, une autre sur un téléphone, posées l'une sur l'autre. */
 .sp-ouverture-scene { position: relative; padding-block-end: clamp(1.5rem, 6vw, 3rem); padding-inline-end: clamp(2.5rem, 9vw, 5.5rem); }
-.sp-ecran { overflow: hidden; border: 1px solid var(--sp-filet-fort); border-radius: var(--sp-r); background: var(--sp-surface); box-shadow: var(--sp-ombre-l); }
+.sp-ecran { min-inline-size: 0; overflow: hidden; border: 1px solid var(--sp-filet-fort); border-radius: var(--sp-r); background: var(--sp-surface); box-shadow: var(--sp-ombre-l); }
 .sp-ecran-barre { display: flex; align-items: center; gap: .35rem; block-size: 2rem; padding-inline: .75rem; border-block-end: 1px solid var(--sp-filet); background: #F3F2EE; }
 .sp-ecran-barre i { inline-size: .55rem; block-size: .55rem; border-radius: 50%; background: var(--sp-filet-fort); }
 .sp-ecran-barre span {
-  margin-inline: auto; padding: .1rem .75rem; max-inline-size: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  margin-inline: auto; padding: .1rem .75rem; min-inline-size: 0; max-inline-size: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   border-radius: 6px; background: var(--sp-surface); color: var(--sp-encre-3); font-size: .6875rem;
 }
 .sp-mobile {

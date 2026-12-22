@@ -1011,7 +1011,11 @@ if (joue("site")) {
     verifie(await visiteur.locator(".sp-formule").count() === formules
       && await visiteur.locator(".sp-formule-prix", { hasText: "Prix donné au premier appel" }).count() === sansPrix,
       `les ${formules} formules ; un prix pas encore fixé n'est pas inventé`);
-    verifie(await visiteur.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "rien ne déborde au téléphone");
+    // Une section qui rogne ce qui dépasse (overflow: clip) cacherait un débord : chaque titre, texte et bouton est mesuré.
+    const debords = await visiteur.evaluate(() => [...document.querySelectorAll("main :is(h1, h2, h3, p, .sp-bouton)")]
+      .filter((e) => e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().right > window.innerWidth + 1).length);
+    verifie(debords === 0 && await visiteur.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+      `rien ne déborde au téléphone (${debords} élément(s) hors de l'écran)`);
     // Un modèle est la vraie démonstration, en aperçu vivant : elle se charge en approchant.
     const premier = visiteur.locator(".sp-modele").first();
     await premier.scrollIntoViewIfNeeded();
