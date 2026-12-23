@@ -71,11 +71,15 @@ export function RetraitAuDefilement() {
     addEventListener("scroll", surDefilement, { passive: true });
     addEventListener("resize", surGeste);
     addEventListener("click", surGeste);
+    // Ce qui arrive après coup (la commande trouvée sur /suivi, une liste) : la page grandit, la place se recalcule (bêta, Hajer H008).
+    const taille = new ResizeObserver(() => bientot(160));
+    taille.observe(document.body);
     bientot(400);
     return () => {
       removeEventListener("scroll", surDefilement);
       removeEventListener("resize", surGeste);
       removeEventListener("click", surGeste);
+      taille.disconnect();
       clearTimeout(pose);
       if (attente) cancelAnimationFrame(attente);
       delete racine.dataset.defile;

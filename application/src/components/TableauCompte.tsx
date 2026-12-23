@@ -139,7 +139,7 @@ export function Accueil({ profil, commandes, erreur, reessayer, aller, motDePass
     <div className="compte-accueil">
       <header className="compte-rubrique-tete">
         <h2 id="rubrique-titre">{profil ? e.bonjour(prenom) : <><span className="sr-only">{e.tableau}</span><Sq l="10rem" h="1.75rem" /></>}</h2>
-        {!profil ? <Sq l="16rem" h=".875rem" /> : client ? <p className="legende">{e.depuis(jour(client.depuis) ?? "", client.nb_commandes)}</p> : null}
+        {!profil ? <Sq l="16rem" h=".875rem" /> : client ? <p className="legende">{e.depuis(jour(client.depuis) ?? "")}</p> : null}
       </header>
 
       <ul className="compte-chiffres" role="list">

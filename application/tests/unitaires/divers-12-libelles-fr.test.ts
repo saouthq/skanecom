@@ -538,9 +538,7 @@ describe("menu et compte client", () => {
   test("l'espace client : bonjour, ancienneté, connexion par code", () => {
     expect(fr.compte.espace.bonjour("Amel")).toBe("Bonjour Amel");
     expect(fr.compte.espace.bonjour(null)).toBe("Bonjour");
-    expect(fr.compte.espace.depuis("12/03/2026", 0)).toBe("Client depuis le 12/03/2026");
-    expect(fr.compte.espace.depuis("12/03/2026", 1)).toBe("Client depuis le 12/03/2026 · 1 commande");
-    expect(fr.compte.espace.depuis("12/03/2026", 5)).toBe("Client depuis le 12/03/2026 · 5 commandes");
+    expect(fr.compte.espace.depuis("12/03/2026")).toBe("Votre compte, depuis le 12/03/2026");
     expect(fr.compte.espace.parCode(true, "+216 20 123 456")).toBe("Par un code à six chiffres, envoyé par SMS au +216 20 123 456.");
     // Huit chiffres par e-mail (mailer_otp_length, audit de sécurité du 07/12), six par SMS.
     expect(fr.compte.espace.parCode(false, "amel@exemple.tn")).toBe("Par un code à huit chiffres, envoyé à amel@exemple.tn.");

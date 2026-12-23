@@ -196,6 +196,19 @@ div.compte-retractation > p { margin: 0; }
 .compte-resume { display: grid; gap: .125rem; min-inline-size: 0; }
 .compte-resume > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9375rem; }
 .compte-resume .legende { color: var(--theme-encre-doux); }
+/* Vos messages : une ligne par message, qui s'ouvre sur l'échange. */
+.messages-mes li + li { border-block-start: 1px solid var(--theme-filet); }
+.messages-mes details[open] { padding-block-end: .875rem; }
+.messages-mes summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .375rem 1rem; padding-block: .75rem; cursor: pointer; list-style: none; }
+.messages-mes summary::-webkit-details-marker { display: none; }
+.messages-mes summary .sav-mes-texte { flex: 1 1 16rem; }
+.messages-mes summary::after { content: ""; flex: none; inline-size: .4375rem; block-size: .4375rem; margin-block-start: -.25rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform .2s; }
+.messages-mes details[open] > summary::after { transform: rotate(-135deg); margin-block-start: .25rem; }
+.messages-mes summary:focus-visible { outline: 2px solid var(--theme-accent); outline-offset: 2px; border-radius: var(--theme-radius-doux); }
+.messages-mes summary b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: anywhere; }
+.messages-mes .compte-mot { margin: 0 0 .75rem; white-space: pre-line; overflow-wrap: anywhere; }
+.messages-mes .compte-reponse + .compte-reponse { margin-block-start: .5rem; }
+
 /* Le détail d'une commande, replié (DetailCommande.tsx). */
 .compte-detail > summary { inline-size: fit-content; min-block-size: 2.25rem; display: flex; align-items: center; gap: .375rem; cursor: pointer; font-size: .9375rem; text-decoration: underline; text-underline-offset: .2em; list-style: none; }
 .compte-detail > summary::-webkit-details-marker { display: none; }

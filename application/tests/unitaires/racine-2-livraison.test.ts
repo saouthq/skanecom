@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { fenetreLivraison, texteFenetre } from "@/lib/livraison";
+import { fenetreLivraison, livraisonPrevue, texteFenetre } from "@/lib/livraison";
 
 /* Octobre 2026 : le jeudi 1er, vendredi 2, samedi 3, dimanche 4, lundi 5,
    mardi 6, mercredi 7… ; septembre finit un mercredi 30. */
@@ -90,5 +90,22 @@ describe("texteFenetre : « entre le jeu. 2 et le mar. 7 oct. »", () => {
   test("fin décembre, début janvier : l'année change, le mois est écrit des deux côtés", () => {
     const t = texteFenetre({ du: new Date(Date.UTC(2026, 11, 31, 12)), au: new Date(Date.UTC(2027, 0, 4, 12)) });
     expect(t).toBe("entre le jeu. 31 déc. et le lun. 4 janv.");
+  });
+});
+
+describe("livraisonPrevue : la date de la fiche, redite tant que le colis est attendu (bêta, Hajer H011)", () => {
+  // Confirmée le lundi 28 décembre 2026 : le 1er janvier est férié.
+  const p = { min: 2, max: 4, depuis: "2026-12-28T09:00:00Z", feries: true, fermes: null };
+  const le = (jour: string) => livraisonPrevue(p, new Date(`${jour}T09:00:00Z`));
+  test("avant la fenêtre : la même phrase que la fiche, le jour férié sauté", () => {
+    expect(le("2026-12-28")).toBe("entre le mer. 30 déc. et le lun. 4 janv.");
+  });
+  test("la fenêtre entamée part d'aujourd'hui ; le dernier jour, un seul jour", () => {
+    expect(le("2026-12-31")).toBe("entre le jeu. 31 déc. et le lun. 4 janv.");
+    expect(le("2027-01-04")).toBe("le lun. 4 janv.");
+  });
+  test("passée : on ne l'annonce plus", () => {
+    expect(le("2027-01-05")).toBeNull();
+    expect(livraisonPrevue(null)).toBeNull();
   });
 });

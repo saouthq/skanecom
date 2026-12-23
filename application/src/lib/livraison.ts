@@ -1,4 +1,4 @@
-import { AUCUN_JOUR_FERME, estFerme, type JoursFermes } from "./jours";
+import { AUCUN_JOUR_FERME, estFerme, lisFermetures, type JoursFermes } from "./jours";
 import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
@@ -41,4 +41,16 @@ export function texteFenetre({ du, au }: { du: Date; au: Date }): string {
   if (du.getTime() === au.getTime()) return `le ${JOUR_MOIS.format(au)}`;
   const memeMois = MOIS.format(du) === MOIS.format(au);
   return `entre le ${(memeMois ? JOUR : JOUR_MOIS).format(du)} et le ${JOUR_MOIS.format(au)}`;
+}
+
+/** Le délai d'une commande confirmée, tel que la base le rend (private.livraison_prevue). */
+export type LivraisonPrevue = { min: number; max: number; depuis: string; feries: boolean; fermes: string | null };
+
+/** La même fenêtre que sur la fiche, comptée depuis la confirmation. Passée, on n'annonce plus rien : « mon colis tarde » prend la suite. */
+export function livraisonPrevue(p: LivraisonPrevue | null | undefined, maintenant = new Date()): string | null {
+  if (!p) return null;
+  const f = fenetreLivraison(p.min, p.max, new Date(p.depuis), { feries: p.feries, fermetures: lisFermetures(p.fermes) });
+  const auj = aujourdhuiTunis(maintenant);
+  if (f.au < auj) return null;
+  return texteFenetre(f.du < auj ? { du: auj, au: f.au } : f);
 }

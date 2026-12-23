@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(9);
+select plan(10);
 
 -- Dans A : un deuxième produit publié, et deux commandes qui le réunissent
 -- avec la valise ; une troisième, annulée, avec un troisième produit.
@@ -20,7 +20,7 @@ create function pg_temp.commande(p_nom text, p_variantes uuid[], p_statut public
 declare v uuid; c uuid;
 begin
   insert into public.commandes (boutique_id, numero, origine, contact_nom, contact_telephone, livraison_ligne1, livraison_ville, livraison_gouvernorat, statut)
-  values (tests.id('A'), 'MAY-2026-' || p_nom, 'vitrine', 'Essai', '+21620000009', '1 rue', 'Tunis', 'tunis', p_statut)
+  values (tests.id('A'), 'MAY-2026-' || p_nom, 'vitrine', 'Essai', '+216200' || p_nom, '1 rue', 'Tunis', 'tunis', p_statut)
   returning id into c;
   foreach v in array p_variantes loop
     insert into public.commande_lignes (boutique_id, commande_id, variante_id, produit_nom, prix_unitaire_millimes, quantite, total_ligne_millimes)
@@ -48,6 +48,14 @@ select results_eq($$ select slug from public.achetes_ensemble(tests.id('A'), '{h
   $$ values ('valise-cabine') $$, 'et l''inverse : la valise, depuis la housse');
 select is((select count(*)::integer from public.achetes_ensemble(tests.id('A'), '{valise-cabine,housse-valise}')), 0,
   'un panier qui les a déjà toutes les deux : rien de plus à proposer');
+
+-- Deux commandes du même client : ce n'est pas « souvent » (bêta, Hajer H018).
+reset role;
+update public.commandes set contact_telephone = '+21620000901' where boutique_id = tests.id('A') and numero = 'MAY-2026-00902';
+select tests.anonyme();
+select is((select count(*)::integer from public.achetes_ensemble(tests.id('A'), '{valise-cabine}')), 0, 'un seul acheteur, même deux fois : rien');
+reset role;
+update public.commandes set contact_telephone = '+21620000902' where boutique_id = tests.id('A') and numero = 'MAY-2026-00902';
 
 -- Plus en stock : elle ne se propose plus.
 reset role;

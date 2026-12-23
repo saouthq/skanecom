@@ -38,6 +38,7 @@ export function FormulaireContact({
   produit = null,
   apercu = false,
   confidentialite = true,
+  projet = false,
   id,
 }: {
   boutique: string;
@@ -49,6 +50,8 @@ export function FormulaireContact({
   apercu?: boolean;
   /** La page Confidentialité existe (identité légale de la boutique). */
   confidentialite?: boolean;
+  /** Un métier de projets (le Studio) : on demande le lieu et la surface, pas un numéro de commande. */
+  projet?: boolean;
   id?: string;
 }) {
   const base = useId();
@@ -124,7 +127,7 @@ export function FormulaireContact({
       <div className="fc-merci" id={id}>
         <span className="fc-merci-icone" aria-hidden="true"><Coche taille={22} /></span>
         <h3 ref={merci} tabIndex={-1}>{t.formulaire.merciTitre}</h3>
-        <p>{t.formulaire.merciTexte(boutique, numero, joindre)}</p>
+        <p>{t.formulaire.merciTexte(boutique, numero, joindre)}{projet ? null : <> <a className="lien-souligne" href="/compte#mes-messages">{t.formulaire.merciCompte}</a></>}</p>
         <button type="button" className="btn-lien" onClick={() => { setEtat("saisie"); setManques({}); depart.current = Date.now(); }}>
           {t.formulaire.autre}
         </button>
@@ -186,7 +189,7 @@ export function FormulaireContact({
         <label htmlFor={idDe("message")}>{t.formulaire.message}</label>
         <textarea id={idDe("message")} name="message" rows={5} required minLength={10} maxLength={2000}
           aria-invalid={invalide("message")} aria-describedby={decrit("message", idDe("message-aide"))} />
-        <p className="fc-aide" id={idDe("message-aide")}>{t.formulaire.messageAide}</p>
+        <p className="fc-aide" id={idDe("message-aide")}>{projet ? t.formulaire.messageAideProjet : t.formulaire.messageAide}</p>
         {aide("message")}
       </div>
       {/* Le piège à robots : invisible, hors du clavier et des lecteurs d'écran. */}
@@ -199,7 +202,7 @@ export function FormulaireContact({
         {/* La vérification anti-robots (Turnstile) : vide pour un visiteur ordinaire, sa case s'il le faut. */}
         <div ref={zoneRobot} className="controle-robot" />
         <button type="submit" className="btn btn-primaire fc-envoyer" disabled={etat === "envoi" || apercu}>
-          {etat === "envoi" ? t.formulaire.envoi : t.formulaire.envoyer}
+          {etat === "envoi" ? t.formulaire.envoi : projet ? t.formulaire.envoyerProjet : t.formulaire.envoyer}
           <Fleche taille={16} className="icone-fleche rtl:-scale-x-100" />
         </button>
         <p className="fc-mention">

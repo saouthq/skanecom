@@ -187,7 +187,7 @@ export function SectionContact({
         </div>
         <div className="vi-contact-formulaire">
           {cadre.formulaire ? (
-            <FormulaireContact boutique={cadre.boutique.nom} sujets={cadre.formulaire.sujets} produit={produit} apercu={cadre.apercu === true} />
+            <FormulaireContact boutique={cadre.boutique.nom} sujets={cadre.formulaire.sujets} projet={cadre.theme.structure === "studio"} produit={produit} apercu={cadre.apercu === true} />
           ) : (
             <Link className="btn btn-primaire" href="/contact">{t.siteVitrine.contact}</Link>
           )}

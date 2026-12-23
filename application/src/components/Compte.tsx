@@ -5,6 +5,7 @@ import Image from "@/components/ImageFichier";
 import { Bouclier, Calendrier, Camion, Coche, Coeur, Etiquette, Maison } from "./Icones";
 import { EspacePro } from "./EspacePro";
 import { MesDevis } from "./MesDevis";
+import { MesMessages } from "./MesMessages";
 import { MaFidelite } from "./MaFidelite";
 import { MesAvoirs } from "./MesAvoirs";
 import { AvisCommande } from "./DonnerAvis";
@@ -29,6 +30,7 @@ import { DetailCommande, phraseRemboursement, type LigneDetail, type Rendu } fro
 import type { MonAvis } from "@/lib/avis";
 import { nomPublic } from "@/lib/avis-communs";
 import { FERIES_FIXES } from "@/lib/jours";
+import { livraisonPrevue, type LivraisonPrevue } from "@/lib/livraison";
 import { attendSonColis, boutiqueTarde, ditNonRecue, jourDit, phraseRendu, type SuitesClient } from "@/lib/suites";
 import { PHOTOS_MAX, PhotosJointes, envoyerPhotos, usePhotosJointes, type EnvoiPhotos } from "./PhotosJointes";
 import { AnnulerMaCommande, DireALaBoutique, LireSuites, ReponseBoutique } from "./SuitesCommande";
@@ -94,6 +96,7 @@ export type CommandeMienne = {
   remboursements?: Rendu[];
   /** Annulée : quand, par qui, et le motif de la boutique. */
   annulee_le?: string | null;
+  prevue?: LivraisonPrevue | null;
   annulation?: { par: "client" | "appel" | "delai" | "boutique"; motif?: string | null } | null;
   /** Ce qu'il rend en se rétractant, le mot qu'il a écrit ; les pièces de chaque ligne déjà revenues (…_retractation_par_article). */
   retractation_articles?: { ligne_id: string; nom: string; libelle: string | null; quantite: number }[] | null;
@@ -123,6 +126,9 @@ const JOUR = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: 
 /** Elle a un reçu : livrée, ou payée en ligne et toujours en route. */
 export const aUnRecu = (c: Pick<CommandeMienne, "statut" | "payee_en_ligne">): boolean =>
   c.statut === "livree" || (Boolean(c.payee_en_ligne) && !["annulee", "refusee"].includes(c.statut));
+
+/** Les liens qui mènent à un bloc de « Mes commandes », par leur ancre. */
+const BLOCS: Record<string, string | undefined> = { pro: "pro", devis: "mes-devis", "mes-devis": "mes-devis", "mes-messages": "mes-messages" };
 
 export function Compte({ boutiqueId, verification, sav = false, pro = false, devis = false, avis = false, avisPhotos = false, joindre = null, retractationJours = 10, retourOffert = false, motDePasse = false, favoris = false }: {
   boutiqueId: string;
@@ -185,10 +191,11 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
   useEffect(() => {
     const lire = (dit?: string) => {
       const h = dit ?? window.location.hash.slice(1);
-      // « Vous êtes un professionnel ? » (pied de page) et « Mes devis » mènent à leur bloc, dans « Mes commandes ».
-      if (h === "pro" || h === "devis") {
+      // « Vous êtes un professionnel ? » (pied de page), « Mes devis » et « Vos messages » mènent à leur bloc, dans « Mes commandes ».
+      const bloc = BLOCS[h];
+      if (bloc) {
         setRubrique("commandes");
-        ancre.current = h === "devis" ? "mes-devis" : "pro";
+        ancre.current = bloc;
         if (h === "pro") setVenuPro(true);
         return;
       }
@@ -480,6 +487,7 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
       {autreCompte}
       {pro ? <EspacePro boutiqueId={boutiqueId} /> : null}
       {devis ? <MesDevis boutiqueId={boutiqueId} /> : null}
+      <MesMessages boutiqueId={boutiqueId} boutique={nomBoutique} />
 
       {erreurListe ? (
         <ErreurChargement titre={t.compte.erreur} reessayer={reessayerCommandes} />
@@ -767,6 +775,7 @@ export function ResumeCommande({ c, recu = null, facture = null }: { c: Commande
     ?? (c.statut === "annulee" && c.annulation ? annuleeDite(c, c.annulation) : undefined)
     ?? (nonLivree ? t.compte.etatRefus[c.refus_origine ?? "autre"] ?? t.compte.etatRefus.autre : undefined)
     ?? t.compte.etat[c.statut] ?? "";
+  const prevue = livraisonPrevue(c.prevue);
   const articles = c.lignes.reduce((n, l) => n + l.quantite, 0);
   const vignettes = c.lignes.slice(0, 3);
   const suivi = !retrait && (c.transporteur || c.numero_suivi) ? t.compte.suivi(c.transporteur, c.numero_suivi) : null;
@@ -788,6 +797,7 @@ export function ResumeCommande({ c, recu = null, facture = null }: { c: Commande
       </div>
       <Frise statut={c.statut} retrait={retrait} />
       {etat ? <p className="compte-etat">{etat}</p> : null}
+      {prevue ? <p className="compte-precommande"><Camion taille={15} /> {t.compte.prevue(prevue)}</p> : null}
       {c.attend_pieces && ["a_arbitrer", "recue", "confirmee"].includes(c.statut) ? (
         <p className="compte-precommande"><Calendrier taille={15} /> {t.precommande.suivi(c.arrivage_prevu ? jourPrevu(c.arrivage_prevu) : null)}</p>
       ) : null}

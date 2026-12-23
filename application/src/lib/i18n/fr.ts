@@ -1178,7 +1178,8 @@ export const fr = {
       informations: "Mes informations",
       adresses: "Mes adresses",
       favoris: "Mes favoris",
-      depuis: (date: string, n: number) => `Client depuis le ${date}${n > 0 ? ` · ${n > 1 ? `${n} commandes` : "1 commande"}` : ""}`,
+      /** Le nombre de commandes se lit juste dessous : deux comptes différents se contredisaient (bêta, Hajer H015). */
+      depuis: (date: string) => `Votre compte, depuis le ${date}`,
       infosTitre: "Mes informations",
       infosTexte: "La boutique s'en sert pour vous appeler et vous livrer. Elles ne sont jamais montrées à personne d'autre.",
       nom: "Nom et prénom",
@@ -1409,7 +1410,7 @@ export const fr = {
       delai: "Le délai de rétractation est passé : écrivez à la boutique.",
       anonyme: "Votre session a expiré : reconnectez-vous pour envoyer la demande.",
       introuvable: "Cette commande n'est pas trouvée sur votre compte.",
-      erreur: "La demande n'est pas partie. Réessayez dans un instant.",
+      erreur: "Le message n'est pas parti. Réessayez dans un instant.",
     } as Record<string, string>,
     /** Un colis revenu sans que le client l'ait refusé (absent, livreur), une commande pas retirée : la reprendre. */
     laVeutToujours: "Vous la voulez toujours ?",
@@ -1432,6 +1433,12 @@ export const fr = {
       livree: "Livrée. Merci de votre confiance.",
       annulee: "",
     } as Record<string, string>,
+    /** Ce qu'il a écrit par la page Contact, et la réponse (bêta, Hajer H034). */
+    messages: {
+      titre: "Vos messages",
+      du: (numero: string, le: string) => `${numero} · écrit le ${le}`,
+      repondu: "Réponse reçue", attend: "Pas encore de réponse", traite: "Traité",
+    },
     /** Annulée : quand, par qui, et ce que ça change (bêta, Hajer H026). */
     etatAnnulee: {
       client: (le: string | null) => `Annulée par vous${le ? ` le ${le}` : ""} : rien ne vous sera livré ni demandé.`,
@@ -1441,6 +1448,8 @@ export const fr = {
       /** Payée en ligne : on ne dit pas « rien à payer » à qui a déjà payé. */
       payee: (le: string | null, motif: string | null) => `Annulée par la boutique${le ? ` le ${le}` : ""} : elle ne vous sera pas livrée. Vous l'aviez payée en ligne : la boutique vous rembourse.${motif ? ` Motif : ${motif.replace(/[.\s]+$/, "")}.` : ""}`,
     },
+    /** La date que la fiche annonçait, redite tant que le colis est attendu (bêta, Hajer H011). */
+    prevue: (fenetre: string) => `Livraison prévue ${fenetre}`,
     /** Notée livrée par la boutique, et le client dit que non. */
     etatNonRecue: "La boutique l'a notée livrée ; vous lui avez dit ne pas l'avoir reçue.",
     /** Des jours sans nouvelles : la page ne répète plus « la boutique vous appelle » (…_relance_boutique). */
@@ -2325,6 +2334,7 @@ export const fr = {
         aVousRendre: "À vous rendre",
         rendu: "Rendu",
       },
+      prevue: (fenetre: string) => `Livraison prévue ${fenetre}.`,
       encartFacture: "Votre facture",
       encartNote: "La note du client",
       equipeCorrigee: {
@@ -2418,17 +2428,22 @@ export const fr = {
     sujet: "Votre demande concerne",
     sujetChoisir: "Choisir…",
     message: "Votre message",
-    messageAide: "Le lieu, la surface, ce que vous aimeriez : tout aide à préparer l'appel.",
+    messageAide: "Une question sur une commande ? Donnez son numéro, la réponse ira plus vite.",
+    /** Un métier de projets (l'architecte, le Studio) : ce qui l'aide à rappeler (bêta, Hajer H028). */
+    messageAideProjet: "Le lieu, la surface, ce que vous aimeriez : tout aide à préparer l'appel.",
     aPropos: (nom: string) => `À propos de : ${nom}`,
-    envoyer: "Envoyer ma demande",
+    envoyer: "Envoyer mon message",
+    envoyerProjet: "Envoyer ma demande",
     envoi: "Envoi…",
     mention: (boutique: string) => `Vos coordonnées ne servent qu'à ${boutique} pour vous répondre.`,
     confidentialite: "Confidentialité",
-    merciTitre: "Merci, votre demande est partie.",
+    merciTitre: "Merci, votre message est parti.",
+    /** Où relire sa question et la réponse (bêta, Hajer H034). */
+    merciCompte: "La réponse se lira aussi dans votre compte.",
     merciTexte: (boutique: string, numero: string | null, joindre: string | null = null) =>
       `${boutique} l'a reçue${numero ? ` (n° ${numero})` : ""} et vous répond au plus vite${joindre ? (joindre.includes("@") ? `, à ${joindre}` : `, au ${joindre}`) : ""}.`,
-    autre: "Écrire une autre demande",
-    erreur: "La demande n'est pas partie. Réessayez dans un instant, ou écrivez-nous sur WhatsApp.",
+    autre: "Écrire un autre message",
+    erreur: "Le message n'est pas parti. Réessayez dans un instant, ou écrivez-nous sur WhatsApp.",
     ouDirectement: "Ou directement",
     /** Les manques vus avant l'envoi (les mêmes mots que la base). */
     manqueNom: "Votre nom, s'il vous plaît",
@@ -2485,8 +2500,8 @@ export const fr = {
     },
     dire: {
       relance: { bouton: "La boutique tarde : la relancer", titre: "Relancer la boutique ?", texte: "Elle voit votre relance tout de suite, et vous appelle ou vous répond ici.", ensuite: "Sans réponse d'ici un jour, vous pourrez annuler vous-même.", mot: "Un mot pour la boutique", exemple: "J'attends votre appel depuis lundi, je réponds après 17 h…", envoyer: "Relancer la boutique" },
-      non_recue: { bouton: "Je n'ai pas reçu ce colis", titre: "Vous n'avez pas reçu ce colis ?", texte: "La boutique est prévenue tout de suite, et voit avec le livreur.", mot: "Ce qu'il faut savoir", exemple: "Personne n'est passé, j'habite toujours à Gabès…", envoyer: "Prévenir la boutique" },
-      retard: { bouton: "Mon colis tarde : prévenir la boutique", titre: "Votre colis tarde ?", texte: "La boutique est prévenue, et le relance auprès du livreur.", mot: "Ce qu'il faut savoir", exemple: "On m'avait dit mercredi, je suis chez moi jusqu'à 17 h…", envoyer: "Prévenir la boutique" },
+      non_recue: { bouton: "Je n'ai pas reçu ce colis", titre: "Vous n'avez pas reçu ce colis ?", texte: "Dites-le à la boutique : elle verra avec le livreur.", mot: "Ce qu'il faut savoir", exemple: "Personne n'est passé, j'habite toujours à Gabès…", envoyer: "Prévenir la boutique" },
+      retard: { bouton: "Mon colis tarde, ou je l'ai manqué", titre: "Votre colis tarde, ou vous étiez absent ?", texte: "Dites-le à la boutique : elle relancera le livreur, ou lui demandera de repasser.", mot: "Ce qu'il faut savoir", exemple: "Il est passé pendant mon absence ; je suis chez moi mardi après 14 h 30…", envoyer: "Prévenir la boutique" },
       message: { bouton: "Laisser un message à la boutique", titre: "Votre message à la boutique", texte: "Elle le lit avec votre commande, et vous répond ici s'il le faut.", mot: "Votre message", exemple: "Appelez-moi avant de venir, je descends…", envoyer: "Envoyer" },
       facultatif: "(facultatif)",
       echange: {

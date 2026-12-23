@@ -309,8 +309,7 @@ if (section("1")) {
     await page.goto(S + "/produit/robe-bretelles-terracotta", { waitUntil: "networkidle" });
     const section = page.locator(".fiche-ensemble");
     const noms = await section.locator(".ed-carte-nom").allInnerTexts();
-    verifie(noms[0] === "Sac de voyage en cuir" && noms.includes("Chemise ample en lin"),
-      `la robe : le sac (trois commandes), puis la chemise (${noms.join(", ")})`);
+    verifie(noms.join() === "Sac de voyage en cuir", `la robe : le sac, pris par trois clientes ; la chemise, par une seule, n'est pas « souvent » (${noms.join(", ")})`);
     const voisins = await page.locator("section", { has: page.getByRole("heading", { name: "Vous aimerez aussi" }) }).locator(".ed-carte-nom").allInnerTexts();
     verifie(voisins.length > 0 && !voisins.some((n) => noms.includes(n)), "« Vous aimerez aussi » ne les répète pas");
     await section.scrollIntoViewIfNeeded();
@@ -1176,7 +1175,7 @@ if (section("5")) {
     await tape(page, "Une table en chêne pour huit, livrée à La Marsa : quel délai ?");
     verifie(await f.locator(".fc-erreur").count() === 0, "tout rempli : plus rien n'est signalé");
     await clic(page, f.getByRole("button", { name: "Envoyer ma demande" }));
-    await page.getByRole("heading", { name: "Merci, votre demande est partie." }).waitFor({ timeout: 10000 });
+    await page.getByRole("heading", { name: "Merci, votre message est parti." }).waitFor({ timeout: 10000 });
     verifie(await page.evaluate(() => document.activeElement?.textContent?.includes("Merci")), "partie : le remerciement prend le focus");
     verifie((await page.locator(".fc-merci").innerText()).includes("à rania@exemple.tn"), "et dit par où la réponse viendra (l'adresse tapée)");
     await capture(page, "ocre-contact-envoye");

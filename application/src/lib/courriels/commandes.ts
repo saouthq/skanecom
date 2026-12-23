@@ -9,6 +9,7 @@ import { lienItineraire } from "@/lib/contact";
 import { magasinEnLigne, pretDans } from "@/lib/magasins";
 import { direReglement, type ReglementConvenu } from "@/lib/reglement";
 import type { Magasin } from "@/lib/commande";
+import { livraisonPrevue, type LivraisonPrevue } from "@/lib/livraison";
 import { phraseFacture, phraseRendu, type FactureDite, type RenduDit } from "@/lib/suites";
 import { envoyer } from "./envoi";
 import { marqueDeBoutique } from "./messages";
@@ -49,6 +50,8 @@ export type CourrielDu = {
     livraison: { nom?: string | null; telephone?: string | null; ligne1: string | null; ligne2: string | null; ville: string | null; gouvernorat: string | null; code_postal: string | null };
     sous_total_millimes: number; frais_livraison_millimes: number; remise_millimes: number; total_millimes: number;
     code_promo: string | null; transporteur: string | null; numero_suivi: string | null; annulation?: { par: "client" | "appel" | "delai" | "boutique"; motif?: string | null } | null; cree_le: string;
+    /** Le délai de sa zone, une fois confirmée (…_livraison_prevue). */
+    prevue?: LivraisonPrevue | null;
     /** Le magasin choisi, parmi les lieux ouverts au retrait (…_magasins_retrait) ; null à l'adresse des réglages. */
     magasin?: Magasin | null;
     /** Ce que le client a écrit en commandant : l'équipe le lit avant d'appeler (N073). */
@@ -255,15 +258,17 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
         return rendre(m, { sujet: x.confirmee.sujet(n, marque), apercu: x.confirmee.apercu, titre: x.confirmee.titre, paragraphes: [x.confirmee.texte(c.echange_de, retrait)], ...commun });
     }
   }
+  const fenetre = livraisonPrevue(c.prevue);
+  const prevue = fenetre ? [tc().prevue(fenetre)] : [];
   switch (e.evenement) {
     case "recue":
       return rendre(m, { sujet: tc().recue.sujet(n, marque), apercu: tc().recue.apercu, titre: tc().recue.titre, paragraphes: [tc().recue.texte(n)], ...commun });
     case "confirmee":
-      return rendre(m, { sujet: tc().confirmee.sujet(n, marque), apercu: tc().confirmee.apercu, titre: tc().confirmee.titre, paragraphes: [tc().confirmee.texte(n, retrait)], ...commun });
+      return rendre(m, { sujet: tc().confirmee.sujet(n, marque), apercu: tc().confirmee.apercu, titre: tc().confirmee.titre, paragraphes: [tc().confirmee.texte(n, retrait), ...prevue], ...commun });
     case "expediee":
       return rendre(m, {
         sujet: tc().expediee.sujet(n, marque, retrait), apercu: tc().expediee.apercu(retrait), titre: tc().expediee.titre(retrait),
-        paragraphes: [tc().expediee.texte(n, retrait, c.magasin ? magasinEnLigne(c.magasin) : undefined)], ...commun,
+        paragraphes: [tc().expediee.texte(n, retrait, c.magasin ? magasinEnLigne(c.magasin) : undefined), ...prevue], ...commun,
       });
     case "livree":
       // L'invitation à donner son avis (réglage avis.invitation) : à qui a un compte, là où il le donne.

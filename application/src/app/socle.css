@@ -734,6 +734,11 @@ html[data-animations="non"] .tiroir-menu .tiroir-corps [style*="--i"] { animatio
 /* « Souvent achetés ensemble » sous la fiche : d'où vient la suggestion. */
 .fiche-ensemble-chapo { margin-block-start: .5rem; max-inline-size: 52ch; font-size: .9375rem; line-height: 1.5; color: var(--theme-encre-doux); }
 html[data-gabarit=technique] .fiche-ensemble-chapo { margin-block-start: .25rem; font-size: .8125rem; }
+/* Une seule pièce : couchée, la photo à côté du nom, plutôt qu'une carte seule dans une grille vide. */
+.fiche-ensemble .ed-grille:has(> .ed-carte:only-child) { display: block; }
+.fiche-ensemble .ed-carte:only-child { max-inline-size: 30rem; }
+.fiche-ensemble .ed-carte:only-child .ed-carte-lien { display: grid; grid-template-columns: minmax(7.5rem, 11rem) minmax(0, 1fr); align-items: center; gap: 1.25rem; }
+.fiche-ensemble .ed-carte:only-child .ed-carte-ligne { flex-direction: column; align-items: flex-start; gap: .25rem; }
 /* « Souvent achetés avec votre panier » (EnsembleDuPanier.tsx) : trois
    pièces au plus, sous les articles ; chacune mène à sa fiche (on y choisit
    sa taille). Elles arrivent en fondu, la réponse venant après l'ouverture. */
