@@ -573,7 +573,7 @@ await etape("un métier pose rayons, caractéristiques, palette et accueil d'un 
     "une adresse pour commencer : elle suit l'identifiant, son domaine n'est plus demandé");
   await capture(page, "console-nouvelle-boutique-domaine");
   await continuer();
-  verifie((await page.locator(".mt-carte").count()) === 9, "neuf choix : aucun, et huit métiers");
+  verifie((await page.locator(".mt-carte").count()) === 13, "treize choix : aucun, et douze métiers");
   await clic(page, page.getByLabel(/^Bijoux et montres/));
   await capture(page, "console-nouvelle-boutique-metier");
   await continuer();

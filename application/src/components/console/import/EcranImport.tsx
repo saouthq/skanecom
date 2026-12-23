@@ -8,8 +8,8 @@ import { formatePrix } from "@/lib/prix";
 import { libelleTva } from "@/lib/tva";
 import { dateJournal } from "@/lib/console/libelles";
 import { LIMITE_LIGNES, type LigneImport } from "@/lib/console/import";
-import { GROUPES_CHAMPS, libelleCible, manques, rapproche, type Colonne } from "@/lib/console/import-colonnes";
-import { choixDeClair, groupesAlertes, phraseBilan, type AnnulationImport, type ImportListe, type ImportLu, type LigneDite } from "@/lib/console/import-ecran";
+import { caracteristiqueDe, GROUPES_CHAMPS, libelleCible, manques, rapproche, type Colonne } from "@/lib/console/import-colonnes";
+import { changementsDits, choixDeClair, colonneDouteuse, groupesAlertes, phraseBilan, poidsLisible, resumeChangements, type AnnulationImport, type ArticleChange, type ImportListe, type ImportLu, type LigneDite } from "@/lib/console/import-ecran";
 
 /* ============================================================================
    L'IMPORT D'UN FICHIER, ÉTAPE PAR ÉTAPE — le même écran au backoffice du
@@ -20,8 +20,9 @@ import { choixDeClair, groupesAlertes, phraseBilan, type AnnulationImport, type 
    (data-rechargement : chaque étape arrive en haut de sa page, pas au milieu.)
    ========================================================================== */
 
-/** Un motif de la base, avec ses espaces insécables : « une virgule oubliée ? » ne se coupe pas avant son signe. */
-const motif = (m: string) => m.replace(/ ([?!;:»])/g, "\u00a0$1").replace(/« /g, "«\u00a0");
+/** Un motif de la base, avec ses espaces insécables : « une virgule oubliée ? » ne se coupe pas avant son signe.
+ *  (La base dit « déclinaison » ; à l'écran, on dit « version ».) */
+const motif = (m: string) => m.replace(/déclinaison/g, "version").replace(/ ([?!;:»])/g, "\u00a0$1").replace(/« /g, "«\u00a0");
 const n = (x: number) => x.toLocaleString("fr-FR");
 const s = (x: number, un: string, plusieurs = `${un}s`) => `${n(x)} ${x > 1 ? plusieurs : un}`;
 
@@ -94,15 +95,15 @@ export function DeposerImport({ base, erreur, ok, derniers = [], rayons = [] }: 
         <div className="carte-tete">
           <div>
             <h2 id="t-format">Ce que le fichier doit contenir</h2>
-            <p>Une ligne par référence. Les colonnes s&apos;appellent comme vous voulez, dans l&apos;ordre que vous voulez.</p>
+            <p>Une ligne par article. Les colonnes s&apos;appellent comme vous voulez, dans l&apos;ordre que vous voulez.</p>
           </div>
           <a className="btn btn-second" href={`${base}/modele.csv`} download><Icone nom="telecharger" /> Un modèle</a>
         </div>
         <ul className="imp-format">
-          <li><b>Pour créer des articles</b> : la référence (le code de votre caisse), le nom et le prix de vente.</li>
-          <li><b>Pour mettre à jour</b> : la référence et une seule colonne suffisent (les prix, le stock, le poids, le prix d&apos;achat). Une cellule vide ne remplace rien.</li>
-          <li><b>Pour aller plus loin</b> : code-barres, rayon, marque, description, TVA, prix d&apos;achat HT, prix pro, prix barré, poids, vos caractéristiques.</li>
+          <li><b>Pour créer des articles</b> : le nom et le prix de vente. Votre cahier recopié suffit (article, taille, couleur, prix, quantité, rayon) ; nous donnons une référence à chacun.</li>
           <li><b>Un article en plusieurs tailles ou couleurs</b> : une ligne pour chacune, le même nom sur chaque ligne, et une colonne pour la taille ou la couleur.</li>
+          <li><b>Pour mettre à jour</b> : la référence, ou le nom avec sa taille et sa couleur, et une seule colonne suffisent (les prix, le stock, le poids). Une cellule vide ne remplace rien.</li>
+          <li><b>Pour aller plus loin</b> : code-barres ou ISBN, marque ou éditeur, description, TVA, prix d&apos;achat HT, prix pro, prix barré, poids, et ce que vous voulez dire de l&apos;article (auteur, matière…).</li>
           <li><b>Le rayon</b> : « Outillage &gt; Perceuses » pour un sous-rayon.{rayons.length ? <> Déjà dans la boutique, à reprendre tels quels : {rayons.join(", ")}.</> : null}</li>
           <li><b>Le code-barres</b> : dans Excel, mettez sa colonne en « Texte », sinon il est arrondi.</li>
         </ul>
@@ -117,6 +118,9 @@ export function DeposerImport({ base, erreur, ok, derniers = [], rayons = [] }: 
 function ChoixColonne({ c, imp }: { c: Colonne; imp: ImportLu }) {
   const { lieux, attributs } = imp.contexte;
   const seules = ["stock_a_vendre", "adresse"].filter((x) => c.cible === x);
+  // La caractéristique que cette colonne ajouterait, si la boutique ne l'a pas déjà.
+  const sienne = c.nouvelle ?? caracteristiqueDe(c.nom, c.exemples);
+  const nouvelle = sienne.cle && !attributs.some((a) => a.cle === sienne.cle) ? sienne : null;
   return (
     <Liste name={`c.${c.index}`} id={`c-${c.index}`} className="entree" defaultValue={c.cible} aria-describedby={c.note ? `c-${c.index}-note` : undefined}>
       <option value="ignorer">Ignorer cette colonne</option>
@@ -131,8 +135,9 @@ function ChoixColonne({ c, imp }: { c: Colonne; imp: ImportLu }) {
           {lieux.map((l) => <option key={l.id} value={`lieu:${l.id}`}>Stock : {l.nom}</option>)}
         </optgroup>
       ) : null}
-      {attributs.length ? (
+      {attributs.length || nouvelle ? (
         <optgroup label="La fiche technique">
+          {nouvelle ? <option value="car+">Nouvelle : {nouvelle.label}{nouvelle.unite ? ` (${nouvelle.unite})` : ""}</option> : null}
           {attributs.map((a) => <option key={a.cle} value={`car:${a.cle}`}>{a.label}{a.unite ? ` (${a.unite})` : ""}</option>)}
         </optgroup>
       ) : null}
@@ -247,6 +252,41 @@ function Refusees({ imp, page }: { imp: ImportLu; page: string }) {
   );
 }
 
+/** Ce qui change sur des articles déjà là : chaque valeur, avant puis après. Au-delà de huit, le reste s'ouvre. */
+function Changes({ articles, total }: { articles: ArticleChange[]; total: number }) {
+  const liste = (x: ArticleChange[]) => (
+    <ul className="imp-lignes imp-changes" role="list">
+      {x.map((a, i) => (
+        <li key={`${a.reference}-${i}`}>
+          <span className="imp-ligne-article"><b>{a.article}</b>{a.reference ? <span className="discret"> {a.reference}</span> : null}</span>
+          <span className="imp-ligne-motifs">
+            {changementsDits(a.valeurs).map((c) => (
+              <span key={c.cle} data-fort={c.fort ? "" : undefined}>
+                {c.libelle} : <span className="imp-avant">{c.avant}</span> <span aria-hidden="true">→</span><span className="sr-only"> devient </span> <b>{c.apres}</b>
+                {c.ecart ? <span className="imp-ecart"> {c.ecart}</span> : null}
+              </span>
+            ))}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <>
+      {liste(articles.slice(0, 8))}
+      {articles.length > 8 ? (
+        <div className="imp-sortes">
+          <details>
+            <summary>{articles.length < total ? `Les ${n(articles.length - 8)} suivants` : `Les ${n(articles.length - 8)} autres`}</summary>
+            {liste(articles.slice(8))}
+          </details>
+        </div>
+      ) : null}
+      {total > articles.length ? <p className="aide mt-2">Et {n(total - articles.length)} de plus, qui changent moins.</p> : null}
+    </>
+  );
+}
+
 type ColonneApercu = { titre: string; valeur: (l: LigneImport) => string; nombre?: boolean; large?: boolean; serre?: boolean };
 
 /** Les colonnes de l'aperçu : celles que le fichier remplit, dans l'ordre d'une fiche. */
@@ -268,7 +308,7 @@ function colonnesApercu(imp: ImportLu): ColonneApercu[] {
     { titre: "TVA", nombre: true, valeur: (l) => (l.tva === null ? "" : libelleTva(l.tva)) },
     { titre: "Stock", nombre: true, valeur: (l) => (l.stock === null ? "" : n(l.stock)) },
     ...lieux.map((x) => ({ titre: `Stock ${x.nom}`, nombre: true, valeur: (l: LigneImport) => (l.stock_lieux[x.id] === undefined ? "" : n(l.stock_lieux[x.id])) })),
-    { titre: "Poids", nombre: true, valeur: (l) => (l.poids_grammes === null ? "" : `${n(l.poids_grammes)} g`) },
+    { titre: "Poids", nombre: true, valeur: (l) => (l.poids_grammes === null ? "" : poidsLisible(l.poids_grammes)) },
     { titre: "Code-barres", valeur: (l) => (codeEcarte.has(l.ligne) ? "" : l.code_barres ?? "") },
     ...(imp.rapport.caracteristiques ?? []).map((c) => ({ titre: c.label, valeur: (l: LigneImport) => (l.caracteristiques[c.cle] ? `${l.caracteristiques[c.cle]}${c.unite ? ` ${c.unite}` : ""}` : "") })),
   ];
@@ -283,9 +323,12 @@ export function VerifierImport({ imp, base, console: dansLaConsole, erreur }: { 
   const arrivages = lieux.find((l) => l.recoit) ?? lieux[0];
   const fiches = r.variantes_modifiees > 0 && imp.colonnes.some((c) => ["produit", "rayon", "marque", "description"].includes(c.cible));
   const nouveautes = r.variantes_nouvelles - r.produits_nouveaux;
+  const change = r.changements?.total ? r.changements : null;
   const faits = [
     r.produits_nouveaux ? <><b>{s(r.produits_nouveaux, "nouvel article", "nouveaux articles")}</b>{nouveautes > 0 ? `, ${s(r.variantes_nouvelles, "référence")} avec leurs versions` : ""}</> : r.variantes_nouvelles ? <b>{s(r.variantes_nouvelles, "nouvelle version", "nouvelles versions")}</b> : null,
-    r.variantes_modifiees ? <><b>{s(r.variantes_modifiees, "référence déjà au catalogue", "références déjà au catalogue")}</b>, {r.variantes_modifiees > 1 ? "mises" : "mise"} à jour</> : null,
+    r.variantes_modifiees ? <><b>{s(r.variantes_modifiees, "référence déjà au catalogue", "références déjà au catalogue")}</b>, {change ? <>{r.variantes_modifiees > 1 ? "mises" : "mise"} à jour. {resumeChangements(change).join(" ; ")}{change.pareils ? ` ; ${s(change.pareils, "déjà à jour", "déjà à jour")}` : ""}</> : "déjà à jour : rien n'y change"}</> : null,
+    r.references_donnees ? <><b>{s(r.references_donnees, "référence donnée", "références données")}</b> par nous, d&apos;après {imp.colonnes.some((c) => c.cible === "code_barres") ? "le code-barres, ou le nom quand il manque" : "le nom, la taille et la couleur"} : elles se changent sur les fiches</> : null,
+    r.caracteristiques_nouvelles?.length ? <><b>{s(r.caracteristiques_nouvelles.length, "nouvelle caractéristique", "nouvelles caractéristiques")}</b> pour vos fiches : {r.caracteristiques_nouvelles.join(", ")}</> : null,
     r.avec_stock ? <><b>{s(r.pieces, "pièce")}</b> en stock, pour {formatePrix(r.valeur)} au prix de vente</> : null,
     // L'alerte ne sonne pas pour ce qui vient d'arriver (…_stock_bas_raisonnable) : le dire, sinon « stock bas » paraît faux.
     r.avec_stock && !imp.colonnes.some((c) => c.cible === "seuil") ? <>Votre alerte de stock bas s&apos;applique à tous. Un article qui arrive déjà avec si peu de pièces ne passera en « stock bas » qu&apos;à la prochaine pièce vendue</> : null,
@@ -311,8 +354,14 @@ export function VerifierImport({ imp, base, console: dansLaConsole, erreur }: { 
           Aucune ligne ne peut être importée. Une colonne est peut-être mal choisie : <Link href={`${page}?etape=colonnes`}>revoyez vos colonnes</Link>, ou corrigez le fichier.
         </p>
       ) : (
+        <>
+        {colonneDouteuse(r.changements) ? (
+          <p className="message message-erreur" role="alert">
+            {s(r.changements!.forts, "prix double, ou tombe de moitié", "prix doublent, ou tombent de moitié")}. La colonne du prix est peut-être mal choisie : <Link href={`${page}?etape=colonnes`}>revoyez vos colonnes</Link> avant d&apos;importer.
+          </p>
+        ) : null}
         <form action={`${page}/appliquer`} method="post" data-rechargement className="carte formulaire" aria-labelledby="t-importer">
-          <h2 id="t-importer">Ce qui va entrer au catalogue</h2>
+          <h2 id="t-importer">{r.variantes_nouvelles ? "Ce qui va entrer au catalogue" : "Ce que le fichier met à jour"}</h2>
           <ul className="imp-faits">{faits.map((f, i) => <li key={i}>{f}</li>)}</ul>
 
           {r.variantes_nouvelles ? (
@@ -324,7 +373,7 @@ export function VerifierImport({ imp, base, console: dansLaConsole, erreur }: { 
               </label>
               <label className="choix-carte">
                 <input type="radio" name="etat" value="vitrine" />
-                <span><b>En vitrine tout de suite</b><span className="aide">Vos clients les voient et les commandent dès maintenant, même sans photo.</span></span>
+                <span><b>En vitrine tout de suite</b><span className="aide">Vos clients les voient et les commandent dès maintenant, même sans photo.{imp.colonnes.some((c) => c.cible === "rayon" || c.cible === "sous_rayon") ? "" : " Votre fichier n'a pas de rayon : ils ne seront que dans « Tout le catalogue » et la recherche."}</span></span>
               </label>
               {r.avec_publie ? <p className="aide">Votre fichier le dit déjà pour {s(r.avec_publie, "ligne")} : c&apos;est lui qui décide pour {r.avec_publie > 1 ? "elles" : "elle"}.</p> : null}
             </fieldset>
@@ -369,7 +418,23 @@ export function VerifierImport({ imp, base, console: dansLaConsole, erreur }: { 
           </div>
           <AttenteImport texte={`Import de ${s(r.bonnes, "ligne")} en cours…`} lignes={r.bonnes} parSeconde={450} />
         </form>
+        </>
       )}
+
+      {change ? (
+        <section className="carte" aria-labelledby="t-change">
+          <div className="carte-tete">
+            <div>
+              <h2 id="t-change">Ce qui change sur {s(change.total, "article déjà là", "articles déjà là")}</h2>
+              <p>
+                La valeur d&apos;aujourd&apos;hui, puis celle du fichier.{change.par.prix ? " Les prix qui bougent le plus sont en haut." : ""}
+                {change.par.stock ? " Les pièces déjà commandées sont retirées du stock compté : elles ne se vendent pas deux fois." : ""}
+              </p>
+            </div>
+          </div>
+          <Changes articles={change.lignes} total={change.total} />
+        </section>
+      ) : null}
 
       <Refusees imp={imp} page={page} />
 
@@ -412,8 +477,10 @@ export function VerifierImport({ imp, base, console: dansLaConsole, erreur }: { 
 
 /* ---------------------------------------------------------------- 4 */
 
-export function ResultatImport({ imp, base, console: dansLaConsole, ok, erreur, simulation }: {
+export function ResultatImport({ imp, base, console: dansLaConsole, ok, erreur, simulation, nomDe }: {
   imp: ImportLu; base: string; console: boolean; ok?: string; erreur?: string;
+  /** Le nom de qui a fait le geste, au lieu de son adresse. */
+  nomDe: (qui: string) => string;
   /** Ce qu'annuler ferait, quand on le demande (?annuler=1). */
   simulation?: AnnulationImport | null;
 }) {
@@ -441,6 +508,12 @@ export function ResultatImport({ imp, base, console: dansLaConsole, ok, erreur, 
             {simulation.rayons_retires ? <li><b>{s(simulation.rayons_retires, "rayon vide", "rayons vides")}</b> {simulation.rayons_retires > 1 ? "s'en vont" : "s'en va"}</li> : null}
             {!(simulation.articles_retires + simulation.declinaisons_retirees + simulation.remis + simulation.stocks_rendus + simulation.rayons_retires) ? <li>Rien à défaire : tout a bougé depuis.</li> : null}
           </ul>
+          {simulation.remis_lignes?.length ? (
+            <div>
+              <p><b>Ce qui revient</b> <span className="discret">(la valeur d&apos;aujourd&apos;hui, puis celle d&apos;avant l&apos;import)</span></p>
+              <Changes articles={simulation.remis_lignes} total={simulation.remis} />
+            </div>
+          ) : null}
           {simulation.gardes_total ? (
             <>
               <p className="message">{s(simulation.gardes_total, "article a bougé depuis l'import et restera tel quel", "articles ont bougé depuis l'import et resteront tels quels")} :</p>
@@ -480,8 +553,8 @@ export function ResultatImport({ imp, base, console: dansLaConsole, ok, erreur, 
           <h2 id="t-bilan">Ce que l&apos;import a fait</h2>
           <dl className="imp-bilan">
             <div><dt>Fichier</dt><dd>{imp.fichier}</dd></div>
-            <div><dt>Importé</dt><dd>{dateJournal(imp.applique_le!)}{imp.applique_par ? ` par ${imp.applique_par}` : ""}</dd></div>
-            {annule ? <div><dt>Annulé</dt><dd>{dateJournal(imp.annule_le!)}{imp.annule_par ? ` par ${imp.annule_par}` : ""}</dd></div> : null}
+            <div><dt>Importé</dt><dd>{dateJournal(imp.applique_le!)}{imp.applique_par ? ` par ${nomDe(imp.applique_par)}` : ""}</dd></div>
+            {annule ? <div><dt>Annulé</dt><dd>{dateJournal(imp.annule_le!)}{imp.annule_par ? ` par ${nomDe(imp.annule_par)}` : ""}</dd></div> : null}
             <div><dt>Articles créés</dt><dd>{n(b.produits_nouveaux)}{b.variantes_nouvelles !== b.produits_nouveaux ? ` (${s(b.variantes_nouvelles, "référence")})` : ""}</dd></div>
             {b.variantes_modifiees ? <div><dt>Références mises à jour</dt><dd>{n(b.changees)}{b.inchangees ? `, ${n(b.inchangees)} déjà à jour` : ""}</dd></div> : null}
             {b.avec_stock ? <div><dt>Stock</dt><dd>{b.lieux.length ? b.lieux.map((l) => `${l.nom} : ${s(l.pieces, "pièce")}`).join(", ") : s(b.pieces, "pièce")}</dd></div> : null}
@@ -493,6 +566,13 @@ export function ResultatImport({ imp, base, console: dansLaConsole, ok, erreur, 
               <span className="aide">Vous verrez d&apos;abord ce qui repart. Possible pendant 30 jours, pour ce qui n&apos;a pas bougé depuis.</span>
             </div>
           ) : null}
+        </section>
+      ) : null}
+
+      {!annule && !simulation && imp.rapport.changements?.total ? (
+        <section className="carte" aria-labelledby="t-a-change">
+          <h2 id="t-a-change">Ce qui a changé sur {s(imp.rapport.changements.total, "article déjà là", "articles déjà là")}</h2>
+          <Changes articles={imp.rapport.changements.lignes} total={imp.rapport.changements.total} />
         </section>
       ) : null}
 

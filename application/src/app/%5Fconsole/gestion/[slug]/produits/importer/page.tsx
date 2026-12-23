@@ -6,6 +6,7 @@ import { Icone } from "@/components/console/Icone";
 import { DeposerImport } from "@/components/console/import/EcranImport";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_MODIFIER } from "@/lib/gestion/catalogue";
+import { nomsEquipe } from "@/lib/gestion/noms";
 import type { ImportListe } from "@/lib/console/import-ecran";
 
 export const metadata: Metadata = { title: "Importer un fichier" };
@@ -20,10 +21,11 @@ export default async function ImporterUnFichier({ params, searchParams }: {
   const { boutique } = await exigeMembre(slug);
   if (!PEUT_MODIFIER.includes(boutique.role)) redirect(`/gestion/${slug}/produits?reserve=import`);
   const sb = await clientSession();
-  const [{ data, error }, { data: cats }] = await Promise.all([
+  const [{ data, error }, { data: cats }, nomDe] = await Promise.all([
     sb.rpc("gestion_imports", { p_boutique_id: boutique.boutique_id }),
     // Les rayons déjà là : les dire, pour que le fichier reprenne leurs noms au lieu d'en créer de presque pareils.
     sb.from("categories").select("nom_fr").eq("boutique_id", boutique.boutique_id).is("parent_id", null).order("position").limit(30),
+    nomsEquipe(boutique.boutique_id),
   ]);
   if (error) throw new Error(`Imports illisibles : ${error.message}`);
   return (
@@ -34,7 +36,7 @@ export default async function ImporterUnFichier({ params, searchParams }: {
         description="Le fichier de votre caisse ou de votre fournisseur devient votre catalogue, ou met à jour vos prix et vos stocks."
       />
       <DeposerImport
-        base={`/gestion/${slug}/produits/importer`} erreur={messages.erreur} ok={messages.ok} derniers={(data ?? []) as ImportListe[]}
+        base={`/gestion/${slug}/produits/importer`} erreur={messages.erreur} ok={messages.ok} derniers={((data ?? []) as ImportListe[]).map((i) => ({ ...i, acteur: nomDe(i.acteur) }))}
         rayons={((cats ?? []) as { nom_fr: string | null }[]).map((c) => c.nom_fr).filter(Boolean) as string[]}
       />
     </div>

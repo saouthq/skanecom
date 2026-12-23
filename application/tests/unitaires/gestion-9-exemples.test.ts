@@ -95,6 +95,13 @@ describe("exemplesProduit : le métier l'emporte sur la structure", () => {
     expect(exemplesProduit("editorial", ["outillage-a-main", "protection"]).nom).toBe(exemplesProduit("technique").nom);
   });
 
+  test("une libraire, une boutique pour enfants, un électroménager, une parapharmacie ont leurs exemples (alpha, 28/12)", () => {
+    expect(exemplesProduit("editorial", ["romans", "jeunesse", "papeterie"]).nom).toBe("Le Petit Prince");
+    expect(exemplesProduit("bento", ["bebe", "fille", "garcon"]).nom).toBe("Pyjama en coton");
+    expect(exemplesProduit("technique", ["froid", "lavage", "cuisson"]).nom).toBe("Réfrigérateur combiné");
+    expect(exemplesProduit("monoproduit", ["visage", "corps", "solaires", "hygiene"]).nom).toBe("Crème solaire visage");
+  });
+
   test("un seul rayon reconnu ne suffit pas : la structure décide", () => {
     expect(exemplesProduit("bento", ["colliers"]).nom).toBe("Bougie parfumée en pot");
   });

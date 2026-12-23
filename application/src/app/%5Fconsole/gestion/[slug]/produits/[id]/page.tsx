@@ -33,6 +33,7 @@ import { AjoutDeclinaisons } from "@/components/console/AjoutDeclinaisons";
 import { propositionsDeclinaisons } from "@/lib/gestion/propositions";
 import { Liste } from "@/components/console/Liste";
 import { compteVersions, titreVersions } from "@/lib/gestion/mots";
+import { jusquA } from "@/lib/gestion/promotions";
 import type { StockACorriger } from "@/lib/gestion/stock";
 import {
   LIBELLES_MOTIF,
@@ -107,7 +108,7 @@ export default async function FicheProduitBackoffice({
   const reglePrix = ["proprietaire", "admin"].includes(boutique.role);
   // Les prix barrés en cours sur ce produit (module promotions) : chaque
   // déclinaison remisée le dit, et ce qu'il advient d'un prix changé ici.
-  const operations = (remises as { id: string; nom: string; pourcentage: number; variantes: string[] }[] | null) ?? [];
+  const operations = (remises as { id: string; nom: string; pourcentage: number; variantes: string[]; dernier_jour: string | null }[] | null) ?? [];
   const operationDe = new Map(operations.flatMap((o) => o.variantes.map((v) => [v, o] as const)));
   // Le prix pro de chaque déclinaison, avec le module des comptes professionnels.
   const avecPrixPro = Boolean((pro as { actif: boolean } | null)?.actif);
@@ -370,6 +371,27 @@ export default async function FicheProduitBackoffice({
             <input type="hidden" name="chemin" value={`/produit/${f.slug}`} />
             <button type="submit" className="btn btn-second" title="Votre équipe et vous serez seuls à la voir">Voir sur la vitrine <Icone nom="externe" taille={14} /></button>
           </form>
+        ) : modifie && stockTotal > 0 && !f.categorie_id && f.categories.length ? (
+          /* Sans rayon, il ne serait dans aucun menu : la question se pose au moment où elle compte (alpha, nadia N068). */
+          <Confirmation
+            id="publier-rayon"
+            declencheur="Mettre en vitrine"
+            classeDeclencheur="btn btn-primaire"
+            titre="Dans quel rayon ?"
+            texte="C'est par le menu des rayons que vos clients le trouvent."
+            action={action}
+            champs={{ action: "fiche", version: f.version, nom: f.nom, description: f.description ?? "", marque: f.marque ?? "", publie: "1", ...(f.mis_en_avant ? { mis_en_avant: "1" } : {}) }}
+            bouton="Mettre en vitrine"
+            classeBouton="btn btn-primaire btn-petit"
+          >
+            <div className="champ">
+              <label htmlFor="publier-categorie" className="sr-only">Son rayon</label>
+              <Liste id="publier-categorie" name="categorie_id" className="entree" defaultValue="">
+                <option value="">Aucun : seulement dans « Tout le catalogue » et la recherche</option>
+                {f.categories.map((c) => <option key={c.id} value={c.id}>{c.nom}</option>)}
+              </Liste>
+            </div>
+          </Confirmation>
         ) : modifie && stockTotal > 0 ? (
           /* Un brouillon prêt (son stock reçu) : le mettre en vitrine d'un geste, sans chercher
              la case au bas de la fiche puis « Enregistrer ». La fiche part telle qu'elle est,
@@ -695,7 +717,7 @@ export default async function FicheProduitBackoffice({
                 <p className="message mb-4">
                   <span>
                     En prix barrés : {operations.map((o, i) => (
-                      <span key={o.id}>{i > 0 ? ", " : ""}« {o.nom} » (−{o.pourcentage}&nbsp;%)</span>
+                      <span key={o.id}>{i > 0 ? ", " : ""}« {o.nom} » (−{o.pourcentage}&nbsp;%{o.dernier_jour ? `, ${jusquA(o.dernier_jour, new Date())}` : ""})</span>
                     ))}. À la fin, chaque version retrouve son prix d&apos;avant ; un prix changé ici entre-temps reste tel qu&apos;il est saisi.{" "}
                     <Link href={`/gestion/${slug}/promotions/prix-barres`}>Voir les prix barrés</Link>
                   </span>

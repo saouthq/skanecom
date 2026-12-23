@@ -15,6 +15,7 @@ import { lienModule, phraseModule, type ModuleAFinir } from "@/lib/gestion/modul
 import { PEUT_DECIDER_PRO } from "@/lib/gestion/pro";
 import { PEUT_CHIFFRER, PEUT_PREPARER } from "@/lib/gestion/devis";
 import { PEUT_MODERER } from "@/lib/gestion/avis";
+import { PEUT_PROMOUVOIR } from "@/lib/gestion/promotions";
 import { PEUT_PREVENIR } from "@/lib/gestion/reassort";
 import { PEUT_RELANCER } from "@/lib/gestion/paniers";
 import { duMois, enTnd, PEUT_FIXER, type Objectif } from "@/lib/gestion/objectif";
@@ -75,7 +76,7 @@ type Etat = {
     precommandes?: number;
   };
   journee: { recues: number; livrees: number; refusees: number; recues_millimes: number | null; livrees_millimes: number | null };
-  modules: { sav: number | null; devis: number | null; devis_finissent?: number | null; avis: number | null; comptes_pro: number | null };
+  modules: { sav: number | null; devis: number | null; devis_finissent?: number | null; avis: number | null; comptes_pro: number | null; prix_barres?: number | null };
   stock: {
     ruptures: number;
     bas: number;
@@ -326,6 +327,11 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
       ? [{ cle: "retractations", nombre: nbRetractations, icone: "rendre" as const, href: `${base}/commandes/${premiereRetractation}#t-retractation`, roles: CONFIRMER_RETRACTATION,
           titre: nbRetractations > 1 ? "Rétractations à traiter" : "Rétractation à traiter",
           detail: "Le client a changé d'avis, dans le délai légal : convenez du retour, puis marquez-la traitée." }]
+      : []),
+    // Des prix barrés sans dernier jour, dans une formule qui n'ouvre plus les promotions : personne d'autre ne les rendra.
+    ...(e.modules.prix_barres
+      ? [{ cle: "prix-barres", nombre: e.modules.prix_barres, icone: "etiquette" as const, href: `${base}/promotions/prix-barres`, roles: PEUT_PROMOUVOIR,
+          titre: "Prix barrés à terminer", detail: "Votre formule n'ouvre plus les promotions : leurs prix restent baissés tant que vous ne les terminez pas." }]
       : []),
     ...(e.modules.comptes_pro !== null
       ? [{ cle: "pros", nombre: e.modules.comptes_pro, icone: "personne" as const, href: `${base}/clients/pros`, roles: PEUT_DECIDER_PRO,

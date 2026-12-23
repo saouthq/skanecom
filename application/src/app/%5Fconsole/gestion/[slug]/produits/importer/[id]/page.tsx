@@ -7,6 +7,7 @@ import { PageImport, type RechercheImport } from "@/components/console/import/Pa
 import { exigeMembre } from "@/lib/console/session";
 import { porteGestion } from "@/lib/console/import-serveur";
 import { PEUT_MODIFIER } from "@/lib/gestion/catalogue";
+import { nomsEquipe } from "@/lib/gestion/noms";
 
 export const metadata: Metadata = { title: "Importer un fichier" };
 
@@ -18,7 +19,7 @@ export default async function ImportEnCours({ params, searchParams }: { params: 
   return (
     <div className="imp">
       <EnTetePage avant={<Link href={`/gestion/${slug}/produits/importer`}><Icone nom="retour" taille={14} /> Importer un autre fichier</Link>} titre="Importer un fichier" />
-      {await PageImport({ porte: await porteGestion(slug, boutique.boutique_id), id, recherche })}
+      {await PageImport({ porte: await porteGestion(slug, boutique.boutique_id), id, recherche, nomDe: await nomsEquipe(boutique.boutique_id) })}
     </div>
   );
 }

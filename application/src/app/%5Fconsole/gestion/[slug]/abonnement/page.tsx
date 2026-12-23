@@ -222,7 +222,7 @@ export default async function PageAbonnement({ params }: { params: Promise<{ slu
                   <h3 className="ab-groupe-titre">{g.titre}</h3>
                   <ul className="ab-droits" role="list">
                     {droits.map((d) => (
-                      <li key={d.code} className="ab-droit" data-ouvert={d.ouvert ? "" : undefined}>
+                      <li key={d.code} id={`droit-${d.code}`} className="ab-droit" data-ouvert={d.ouvert ? "" : undefined}>
                         <Icone nom={d.ouvert ? "coche" : "cle"} taille={14} />
                         <span>
                           {d.libelle}

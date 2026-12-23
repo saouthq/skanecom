@@ -6,12 +6,15 @@ import { envoyerFile } from "@/lib/gestion/skanfact";
 import { tourLettres } from "@/lib/courriels/lettre";
 import { tourIndexNow, type TourIndexNow } from "@/lib/indexnow";
 import { tourSearchConsole, type TourSearchConsole } from "@/lib/search-console";
+import { rafraichirVitrine } from "./vitrine-cache";
 
 /* ============================================================================
    LES TÂCHES DE FOND — vider les files d'envoi de toutes les boutiques.
 
    Chaque heure (le passage de la surveillance, avant de vérifier), ou à la
-   demande (État technique → Tâches de fond) : d'abord les commandes jamais
+   demande (État technique → Tâches de fond) : d'abord les prix barrés dont
+   le dernier jour est passé (à minuit pile, c'est ce passage qui rend les
+   prix, et la vitrine se renouvelle aussitôt) ; les commandes jamais
    confirmées dont le délai de leur boutique est passé, annulées d'office
    (réglage commande.expiration_heures, éteint par défaut) — leurs e-mails
    partent ainsi dans le même passage ; puis les e-mails de commande dus,
@@ -29,11 +32,38 @@ export type BilanTaches = {
   skanfact: { faits: number; echecs: number; plus_tard: number; boutiques: number; raison: string | null };
   lettres: { faits: number; echecs: number; raison: string | null };
   expirations: { faits: number; raison: string | null };
+  prix_barres: { faits: number; echecs: number; raison: string | null };
   indexnow: TourIndexNow;
   search_console: TourSearchConsole;
 };
 
 const enClair = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 300);
+
+/** Les prix barrés dont le dernier jour est passé : leurs prix d'avant reviennent (public.soldes_terminer_dues), et la
+ *  vitrine de chaque boutique concernée se renouvelle tout de suite, sans attendre les cinq minutes de son cache.
+ *  Noté seulement s'il y a eu à faire. Rejoué à la 17e minute (crochets/surveillance), au cas où l'heure aurait cassé. */
+export async function rendrePrixEchus(declencheur: Declencheur): Promise<BilanTaches["prix_barres"]> {
+  const service = clientService();
+  const debut = new Date().toISOString();
+  const bilan: BilanTaches["prix_barres"] = { faits: 0, echecs: 0, raison: null };
+  let ok = true;
+  try {
+    const { data, error } = await service.rpc("soldes_terminer_dues", { p_limite: 500 });
+    if (error) throw new Error(error.message);
+    const r = (data ?? {}) as { faits?: number; echecs?: number; raison?: string | null; boutiques?: string[] };
+    Object.assign(bilan, { faits: r.faits ?? 0, echecs: r.echecs ?? 0, raison: r.raison ?? null });
+    for (const slug of r.boutiques ?? []) rafraichirVitrine(slug);
+  } catch (e) {
+    ok = false;
+    bilan.raison = enClair(e);
+  }
+  if (bilan.faits > 0 || bilan.echecs > 0 || !ok) {
+    await service.rpc("taches_noter", {
+      p_tache: "prix_barres", p_declencheur: declencheur, p_debut: debut, p_ok: ok, p_faits: bilan.faits, p_echecs: bilan.echecs, p_detail: bilan.raison,
+    });
+  }
+  return bilan;
+}
 
 export async function viderFiles(declencheur: Declencheur, budgetMs = 25_000): Promise<BilanTaches> {
   const service = clientService();
@@ -43,9 +73,13 @@ export async function viderFiles(declencheur: Declencheur, budgetMs = 25_000): P
     skanfact: { faits: 0, echecs: 0, plus_tard: 0, boutiques: 0, raison: null },
     lettres: { faits: 0, echecs: 0, raison: null },
     expirations: { faits: 0, raison: null },
+    prix_barres: { faits: 0, echecs: 0, raison: null },
     indexnow: { faits: 0, echecs: 0, raison: null },
     search_console: { faits: 0, echecs: 0, raison: null },
   };
+
+  // Les prix barrés échus d'abord : à minuit, chaque seconde compte.
+  bilan.prix_barres = await rendrePrixEchus(declencheur);
 
   // 0. Les commandes reçues et jamais confirmées dans le délai de leur boutique : annulées d'office,
   //    leurs pièces rendues au stock (public.commandes_expirer). Noté seulement s'il y a eu à faire.

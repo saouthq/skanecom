@@ -95,7 +95,7 @@ html[data-gabarit="technique"] .legal-num { color: var(--theme-encre-doux); }
    bouton WhatsApp, sous le tiroir du panier. ---- */
 .pub-consentement {
   position: fixed; z-index: 58; inset-inline: .75rem; inset-block-end: max(.75rem, env(safe-area-inset-bottom));
-  display: grid; gap: .625rem; max-inline-size: 27rem; padding: 1.125rem 1.25rem 1.25rem;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: .625rem; max-inline-size: 27rem; padding: 1.125rem 1.25rem 1.25rem;
   background: var(--theme-surface); color: var(--theme-encre);
   border: 1px solid var(--theme-filet); border-radius: var(--theme-radius-bloc); box-shadow: var(--theme-shadow-feuille);
   animation: pub-consentement-arrive .45s var(--theme-courbe) backwards;
@@ -104,7 +104,7 @@ html[data-gabarit="technique"] .legal-num { color: var(--theme-encre-doux); }
 .pub-consentement h2 { margin: 0; font-family: var(--theme-font-texte); font-size: 1rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
 .pub-consentement p { margin: 0; font-size: .875rem; line-height: 1.55; color: var(--theme-encre-doux); }
 .pub-consentement p a { color: var(--theme-encre); text-decoration: underline; text-underline-offset: .2em; }
-.pub-consentement-gestes { display: grid; grid-template-columns: 1fr 1fr; gap: .625rem; margin-block-start: .25rem; }
+.pub-consentement-gestes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: .625rem; margin-block-start: .25rem; }
 .pub-consentement-gestes .btn { inline-size: 100%; min-block-size: 2.75rem; justify-content: center; }
 .pub-consentement-actuel { font-size: .8125rem !important; }
 @keyframes pub-consentement-arrive { from { opacity: 0; transform: translateY(1rem); } }

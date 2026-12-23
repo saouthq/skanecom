@@ -893,7 +893,8 @@ await etape("le transporteur connecté : une clé manquante refusée, la simulat
   transporteurAvant = compteTransporteur();
   if (transporteurAvant) {
     note("INFO  ", `un transporteur était déjà branché (${JSON.parse(transporteurAvant).transporteur}) : retiré le temps de l'essai, rebranché à la fin`);
-    await t.envoie(dar, s().getByRole("button", { name: "Retirer le transporteur" }));
+    await t.clic(dar, s().getByRole("button", { name: "Retirer le transporteur" }));
+    await t.envoie(dar, dar.getByRole("button", { name: "Oui, retirer", exact: true }));
   }
   await s().locator("#tr-transporteur").selectOption("intigo");
   await t.envoie(dar, s().getByRole("button", { name: "Brancher" }));
@@ -1063,7 +1064,8 @@ await ctxTel.close();
 await etape("le transporteur retiré : le suivi s'écrit de nouveau à la main", async () => {
   await dar.goto(`${BD}/reglages/livraison`, { waitUntil: "networkidle" });
   const s = dar.locator("section:has(#t-transporteur)");
-  await t.envoie(dar, s.getByRole("button", { name: "Retirer le transporteur" }));
+  await t.clic(dar, s.getByRole("button", { name: "Retirer le transporteur" }));
+  await t.envoie(dar, dar.getByRole("button", { name: "Oui, retirer", exact: true }));
   const texte = espaces(await dar.locator("section:has(#t-transporteur)").innerText());
   verifie(texte.includes("Transporteur retiré : le transporteur et le suivi s'écrivent de nouveau à la main."), "retiré, l'écran le dit");
   verifie(await dar.locator("section:has(#t-transporteur)").getByRole("button", { name: "Brancher" }).count() === 1, "le formulaire pour brancher revient");

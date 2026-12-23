@@ -261,7 +261,7 @@ export default async function EncaissementsPage({
                           />
                         </div>
                       ) : null}
-                      {v.annule_le ? <p className="discret">Annulé{v.annule_par ? ` par ${v.annule_par}` : ""}.</p> : null}
+                      {v.annule_le ? <p className="discret">Annulé{v.annule_par ? ` par ${nomDe(v.annule_par)}` : ""}.</p> : null}
                     </details>
                   </li>
                 ))}
@@ -303,7 +303,7 @@ export default async function EncaissementsPage({
                             />
                           </div>
                         ) : null}
-                        {v.annule_le ? <p className="discret">Annulé{v.annule_par ? ` par ${v.annule_par}` : ""}.</p> : null}
+                        {v.annule_le ? <p className="discret">Annulé{v.annule_par ? ` par ${nomDe(v.annule_par)}` : ""}.</p> : null}
                       </details>
                     </li>
                   ))}

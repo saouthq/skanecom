@@ -1,3 +1,4 @@
+import { chezBoutique } from "@/lib/typographie";
 import type { Role } from "@/lib/console/session";
 import { formateMontant } from "@/lib/prix";
 
@@ -59,7 +60,7 @@ export function messageRelance(p: Pick<PanierSuivi, "nom" | "lignes" | "sous_tot
   const articles = p.lignes.map((l) => `${l.produit}${l.libelle ? ` (${l.libelle})` : ""}${l.quantite > 1 ? ` × ${l.quantite}` : ""}`);
   const liste = articles.length > 2 ? `${articles.slice(0, 2).join(", ")} et ${articles.length - 2} autre${articles.length > 3 ? "s" : ""}` : articles.join(" et ");
   return [
-    `Bonjour${qui ? ` ${qui}` : ""}, vous aviez laissé un panier chez ${boutique} : ${liste} (${formateMontant(p.sous_total_millimes)} TND).`,
+    `Bonjour${qui ? ` ${qui}` : ""}, vous aviez laissé un panier ${chezBoutique(boutique)} : ${liste} (${formateMontant(p.sous_total_millimes)} TND).`,
     lien ? `Il vous attend ici : ${lien}` : null,
     "Une question sur un article ou sur la livraison ? Répondez simplement à ce message.",
   ].filter(Boolean).join(" ");

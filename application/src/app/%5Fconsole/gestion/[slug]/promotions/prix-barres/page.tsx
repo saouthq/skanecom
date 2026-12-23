@@ -10,7 +10,7 @@ import { formateMontant } from "@/lib/prix";
 import { nomsEquipe } from "@/lib/gestion/noms";
 import { voirSurVitrine } from "@/lib/gestion/regard";
 import { cadreDeGestion } from "@/lib/gestion/pages";
-import { PEUT_PROMOUVOIR, pluriel, type ApercuPrix, type EcranPrixBarres, type OperationPrix } from "@/lib/gestion/promotions";
+import { jourDeTunis, jusquA, PEUT_PROMOUVOIR, pluriel, type ApercuPrix, type EcranPrixBarres, type OperationPrix } from "@/lib/gestion/promotions";
 import { Liste } from "@/components/console/Liste";
 
 export const metadata: Metadata = { title: "Prix barrés" };
@@ -26,13 +26,15 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
    « Voir ce que ça change » revient sur cette page avec l'aperçu
    (?nom=…&rayon=…&remise=…), « Lancer » agit. Propriétaire et
    administrateur ; la lecture regarde.
+   Un dernier jour, facultatif : à minuit, les prix d'avant reviennent
+   d'eux-mêmes (134910), que la formule ouvre encore les promotions ou non.
    ========================================================================== */
 export default async function PrixBarres({
   params,
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ ok?: string; erreur?: string; nom?: string; rayon?: string; remise?: string }>;
+  searchParams: Promise<{ ok?: string; erreur?: string; nom?: string; rayon?: string; remise?: string; jour?: string }>;
 }) {
   const [{ slug }, recherche] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -62,7 +64,9 @@ export default async function PrixBarres({
     nom: (recherche.nom ?? "").slice(0, 60),
     rayon: UUID.test(recherche.rayon ?? "") ? recherche.rayon! : "",
     remise: /^\d{1,2}$/.test(recherche.remise ?? "") ? recherche.remise! : "",
+    jour: /^\d{4}-\d{2}-\d{2}$/.test(recherche.jour ?? "") ? recherche.jour! : "",
   };
+  const aujourdhui = jourDeTunis(maintenant);
   const rayonChoisi = ecran.rayons.find((r) => r.id === saisie.rayon) ?? null;
   let apercu: ApercuPrix | null = null;
   let refusApercu: string | null = null;
@@ -73,7 +77,7 @@ export default async function PrixBarres({
     if (r.error) refusApercu = r.error.message;
     else apercu = r.data as ApercuPrix;
   }
-  const commun = { vitrine, maintenant, termine: direction, action };
+  const commun = { vitrine, maintenant, termine: direction, action, actif: ecran.actif };
 
   return (
     <>
@@ -81,8 +85,8 @@ export default async function PrixBarres({
         titre="Promotions"
         description={
           ecran.actif
-            ? "Les prix d'un rayon baissés d'un coup, l'ancien prix barré à côté. Le panier et la commande appliquent le nouveau prix tout de suite ; terminer rend les prix d'avant."
-            : "Le module est coupé : rien ne se lance plus. Une opération encore en cours se termine ici, pour rendre ses prix."
+            ? "Les prix d'un rayon baissés d'un coup, l'ancien prix barré à côté. Le panier et la commande appliquent le nouveau prix tout de suite ; à la fin, les prix d'avant reviennent."
+            : "Votre formule n'ouvre plus les promotions : rien ne se lance plus. Une opération en cours garde ses prix jusqu'à son dernier jour, puis les rend ; sans dernier jour, c'est à vous de la terminer, ici."
         }
         actions={regle ? <a className="btn btn-primaire" href="#nouvelle"><Icone nom="etiquette" /> Nouvelle opération</a> : undefined}
       />
@@ -152,6 +156,11 @@ export default async function PrixBarres({
                 </span>
                 <p id="pb-remise-aide" className="aide">De 5 à 90 %.</p>
               </div>
+              <div className="champ">
+                <label htmlFor="pb-jour">Dernier jour <span className="discret">(inclus, facultatif)</span></label>
+                <input id="pb-jour" name="jour" type="date" min={aujourdhui} defaultValue={saisie.jour} aria-describedby="pb-jour-aide" />
+                <p id="pb-jour-aide" className="aide">À minuit, les prix d&apos;avant reviennent tout seuls. Laissé vide&nbsp;: l&apos;opération dure jusqu&apos;à ce que vous la terminiez.</p>
+              </div>
             </div>
             <div className="carte-pied">
               <span className="aide">Rien ne change avant « Lancer ».</span>
@@ -168,7 +177,7 @@ export default async function PrixBarres({
               <h2 id="t-apercu" className="carte-titre-icone">
                 <Icone nom="oeil" /> {saisie.nom ? <>« {saisie.nom} »</> : "L'opération"} : −{saisie.remise}&nbsp;% sur {rayonChoisi ? rayonChoisi.nom : "tout le catalogue"}
               </h2>
-              <p>Ce qui changera au lancement. Rien n&apos;a encore bougé.</p>
+              <p>Ce qui changera au lancement{saisie.jour ? `, ${jusquA(saisie.jour, maintenant)}` : ""}. Rien n&apos;a encore bougé.</p>
             </div>
           </div>
           {refusApercu ? (
@@ -179,6 +188,7 @@ export default async function PrixBarres({
               <input type="hidden" name="nom" value={saisie.nom} />
               <input type="hidden" name="rayon" value={saisie.rayon} />
               <input type="hidden" name="remise" value={saisie.remise} />
+              <input type="hidden" name="jour" value={saisie.jour} />
               <p className="pb-apercu-total">
                 <b className="tabular-nums">{pluriel(apercu.declinaisons, "version")}</b> de {pluriel(apercu.produits, "produit")} {apercu.declinaisons > 1 ? "passent" : "passe"} en prix barrés, par exemple :
               </p>
@@ -206,7 +216,7 @@ export default async function PrixBarres({
                 </label>
               ) : null}
               <div className="carte-pied">
-                <span className="aide">La vitrine montre les nouveaux prix d&apos;ici cinq minutes ; le panier et la commande tout de suite.</span>
+                <span className="aide">{saisie.jour ? "Les prix d'avant reviendront tout seuls." : "Sans dernier jour, vous la terminerez à la main."} Vous pourrez changer d&apos;avis pendant l&apos;opération.</span>
                 <button className="btn btn-primaire"><Icone nom="etiquette" taille={15} /> Lancer à −{saisie.remise}&nbsp;%</button>
               </div>
             </form>
@@ -233,9 +243,11 @@ export default async function PrixBarres({
 }
 
 /** Une opération : sa remise, son rayon, ce qu'elle a vendu, ses gestes. */
-function CarteOperation({ s, vitrine, maintenant, termine, action }: {
+function CarteOperation({ s, vitrine, maintenant, termine, action, actif }: {
   /** La boutique (son nom dans l'adresse), si sa vitrine en a une. */
   s: OperationPrix; vitrine: string | null; maintenant: Date; termine: boolean; action: string;
+  /** La formule ouvre-t-elle encore les promotions ? */
+  actif: boolean;
 }) {
   const enCours = s.statut === "en_cours";
   const rendues = s.declinaisons - s.gardees;
@@ -251,8 +263,12 @@ function CarteOperation({ s, vitrine, maintenant, termine, action }: {
         <span className="ligne-points">
           <span>{s.rayon ? <>{s.rayon.nom}{s.rayon.sous_rayons > 0 ? <span className="discret"> (et ses sous-rayons)</span> : null}</> : "Tout le catalogue"}</span>
           <span>{pluriel(s.declinaisons, "version")} de {pluriel(s.produits, "produit")}</span>
+          {enCours && s.dernier_jour ? <span><b>{jusquA(s.dernier_jour, maintenant)}</b></span> : null}
         </span>
       </p>
+      {enCours && !s.dernier_jour && !actif ? (
+        <p className="message">Votre formule n&apos;ouvre plus les promotions, et cette opération n&apos;a pas de dernier jour : ses prix restent baissés tant que vous ne la terminez pas.</p>
+      ) : null}
       <div className="pm-chiffres">
         {s.vendues > 0 ? (
           <p>
@@ -272,7 +288,7 @@ function CarteOperation({ s, vitrine, maintenant, termine, action }: {
         ) : null}
         <p className="aide">
           Lancée {quand(s.lancees_le, maintenant)}{s.lancees_par && (enCours || s.lancees_par !== s.terminees_par) ? ` par ${s.lancees_par}` : ""}
-          {!enCours && s.terminees_le ? ` · terminée ${quand(s.terminees_le, maintenant)}${s.terminees_par ? ` par ${s.terminees_par}` : ""}` : ""}
+          {!enCours && s.terminees_le ? ` · terminée ${quand(s.terminees_le, maintenant)}${s.d_office ? ", d'elle-même, à la date prévue" : s.terminees_par ? ` par ${s.terminees_par}` : ""}` : ""}
         </p>
       </div>
 
@@ -282,6 +298,21 @@ function CarteOperation({ s, vitrine, maintenant, termine, action }: {
             <a className="btn btn-second" href={voirSurVitrine(vitrine, ou)} target="_blank" rel="noopener">
               <Icone nom="externe" /> Voir en vitrine
             </a>
+          ) : null}
+          {termine ? (
+            <details className="pm-pli">
+              <summary className="btn btn-second">{s.dernier_jour ? "Changer le dernier jour" : "Donner un dernier jour"}</summary>
+              <form action={action} method="post" className="pb-terminer">
+                <input type="hidden" name="geste" value="dater" />
+                <input type="hidden" name="solde_id" value={s.id} />
+                <div className="champ">
+                  <label htmlFor={`jour-${s.id}`}>Dernier jour <span className="discret">(inclus)</span></label>
+                  <input id={`jour-${s.id}`} name="jour" type="date" min={jourDeTunis(maintenant)} defaultValue={s.dernier_jour ?? ""} />
+                  <p className="aide">À minuit, les prix d&apos;avant reviennent tout seuls. Laissé vide&nbsp;: elle dure jusqu&apos;à ce que vous la terminiez.</p>
+                </div>
+                <button className="btn btn-primaire"><Icone nom="coche" taille={15} /> Enregistrer</button>
+              </form>
+            </details>
           ) : null}
           {termine ? (
             <details className="pm-pli">

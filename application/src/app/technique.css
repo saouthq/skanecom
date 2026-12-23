@@ -55,12 +55,18 @@ html[data-gabarit="technique"] .btn-filtrer-n { background: var(--theme-accent);
 .te-entete :focus-visible { outline-color: var(--theme-accent); }
 .te-entete-rang {
   /* Au téléphone, le logo au centre, entre le menu et le panier (deux colonnes égales autour). */
-  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-areas: "menu logo fin" "recherche recherche recherche";
+  /* Les deux côtés gardent la place d'une icône : un nom long (ou un texte réglé très gros) se coupe, il ne les pousse pas dehors. */
+  display: grid; grid-template-columns: minmax(44px, 1fr) auto minmax(44px, 1fr); grid-template-areas: "menu logo fin" "recherche recherche recherche";
   align-items: center; gap: .5rem .75rem; padding-block: .5rem .75rem;
 }
 .te-menu { grid-area: menu; margin-inline-start: -.625rem; justify-self: start; }
-.te-logo { grid-area: logo; --logo-h: 1.375rem; justify-self: center; }
+.te-logo { min-inline-size: 0; overflow-wrap: anywhere; text-align: center; grid-area: logo; --logo-h: 1.375rem; justify-self: center; }
 .te-logo .marque-texte { font-family: var(--theme-font-display); font-weight: 800; font-stretch: 72%; font-size: 1.375rem; text-transform: uppercase; letter-spacing: .01em; }
+/* Très étroit, ou texte réglé très gros : le nom touchait le panier ; il passe sur deux lignes, les icônes gardent leur place. */
+@media (max-width: 18.75em) {
+  .te-entete-rang { grid-template-columns: auto minmax(0, 1fr) auto; gap: .5rem .375rem; }
+  .te-logo .marque-texte { font-size: 1.125rem; line-height: 1.05; }
+}
 .te-entete-fin { grid-area: fin; display: flex; align-items: center; gap: 1.25rem; justify-content: flex-end; }
 .te-recherche {
   grid-area: recherche; position: relative; display: flex; block-size: 44px;
@@ -220,7 +226,8 @@ html[data-gabarit="technique"] .btn-filtrer-n { background: var(--theme-accent);
 .te-carte-bas .dispo { align-items: flex-start; line-height: 1.35; }
 .te-carte-bas .dispo svg { flex: none; margin-block-start: .1em; }
 .te-carte-prix { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .375rem; margin: 0; }
-.te-carte-prix .prix-fort { font-size: 1.25rem; font-weight: 800; }
+/* « vw » : un prix ne se coupe pas ; sous 300 px, ou texte réglé très gros, il rapetisse au lieu de sortir de l'écran. */
+.te-carte-prix .prix-fort { font-size: min(1.25rem, 6vw); font-weight: 800; }
 .te-carte-prix .dès { font-size: .75rem; color: var(--theme-encre-doux); }
 .te-carte-prix .prix-barre { flex-basis: 100%; font-size: .75rem; }
 /* Une carte étroite (deux par rangée au téléphone) : « TTC » toujours sous
@@ -276,7 +283,7 @@ html[data-gabarit="technique"] .fil { padding-block: 1.25rem .25rem; }
 .te-fiche-achat h1 { font-size: calc(clamp(1.75rem, 3vw, 2.5rem) * var(--echelle-titres, 1)); }
 .ref-variante { margin-block: .5rem 1.25rem; font-family: var(--theme-font-mono); font-size: .8125rem; color: var(--theme-encre-doux); }
 .te-fiche-achat .fiche-achat { padding-block-start: 1.25rem; border-block-start: 1px solid var(--theme-filet); }
-html[data-gabarit="technique"] .fiche-prix .prix-fort { font-size: 2.125rem; font-weight: 800; letter-spacing: -.01em; }
+html[data-gabarit="technique"] .fiche-prix .prix-fort { font-size: min(2.125rem, 10.7vw); font-weight: 800; letter-spacing: -.01em; }
 html[data-gabarit="technique"] .fiche-stock .dispo, html[data-gabarit="technique"] .fiche-stock .etat { font-size: .875rem; font-weight: 700; }
 html[data-gabarit="technique"] .axe legend { font-weight: 700; }
 html[data-gabarit="technique"] .valeur { font-weight: 600; align-items: flex-start; padding: .625rem .875rem; }
@@ -315,7 +322,7 @@ html[data-gabarit="technique"] .caracteristiques dd { font-weight: 600; }
 .te-pied-services svg { margin: 0; }
 .te-pied-services b { display: block; font-size: .875rem; }
 .te-pied-services span span { display: block; font-size: .8125rem; color: var(--theme-encre-doux); }
-.te-pied-grille { display: grid; gap: 2rem; padding-block: 2.5rem; }
+.te-pied-grille { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; padding-block: 2.5rem; }
 @media (min-width: 700px) { .te-pied-grille { grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); } }
 .te-pied .marque, .te-pied .marque-texte { color: var(--theme-surface); }
 .te-pied .marque-texte { font-weight: 800; font-stretch: 72%; text-transform: uppercase; font-size: 1.5rem; }

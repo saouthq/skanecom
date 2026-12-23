@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
+  codeAbime,
   LIMITE_LIGNES,
   lisLignes,
   millimes,
   modeleCsv,
+  referenceProposee,
   sansAccents,
   slug,
   valeurCaracteristique,
@@ -39,6 +41,65 @@ describe("sansAccents", () => {
   });
   test("un texte vide reste vide", () => {
     expect(sansAccents("")).toBe("");
+  });
+});
+
+/* Le cahier d'une commerçante, recopié : ni référence, ni code-barres (alpha, nadia N071). */
+describe("un fichier sans référence", () => {
+  const CAHIER = tableau(`Article;Taille;Couleur;Prix;Quantité;Rayon
+Foulard soie motifs;;Rouge;35,000;4;Accessoires
+Foulard soie motifs;;Bleu;35,000;3;Accessoires
+Ceinture cuir tressée;80;;42dt;2;Accessoires > Ceintures
+Bonnet laine;;;gratuit;2;Accessoires
+;;;12;1;`);
+
+  test("il passe tel quel : les tailles et les couleurs font des versions, chaque ligne a une référence proposée", () => {
+    const r = lit(CAHIER);
+    expect(r.erreurs).toEqual([]);
+    expect(r.axes.map((a) => a.cle)).toEqual(["taille", "couleur"]);
+    expect(r.lignes.map((l) => [l.reference, l.reference_proposee])).toEqual([
+      ["", "FOULARD-SOIE-MOTIFS-ROU"], ["", "FOULARD-SOIE-MOTIFS-BLE"], ["", "CEINTURE-CUIR-TRESSEE-80"], ["", "BONNET-LAINE"], ["", null],
+    ]);
+    expect(r.lignes[0]).toMatchObject({ produit: "Foulard soie motifs", options: { couleur: "Rouge" }, prix_millimes: 35_000, stock: 4 });
+    expect(r.lignes[2]).toMatchObject({ options: { taille: "80" }, prix_millimes: 42_000 });
+    expect(r.lignes[3].erreurs).toEqual(["Prix illisible : « gratuit » (écrivez par exemple 189,000)"]);
+    expect(r.lignes[4].erreurs).toEqual(["Ni nom ni code-barres : on ne sait pas de quel article il s'agit"]);
+  });
+
+  test("un fichier qui a des références garde sa règle : une ligne sans la sienne est refusée", () => {
+    const r = lit(tableau("Référence;Article;Prix\nA-1;Sac;10\n;Divers;1"));
+    expect(r.lignes[1]).toMatchObject({ reference_proposee: null, erreurs: ["Référence manquante"] });
+  });
+
+  test("un libraire : l'ISBN est le code-barres et la référence, tirets ôtés ; abîmé par Excel, la ligne est refusée avec le geste", () => {
+    const r = lit(tableau(`ISBN;Titre;Auteur;Éditeur;Prix public TTC
+978-9973-19-001-1;L'Été des hirondelles;Leïla Mansour;Éditions du Phare;22,000
+9,78997E+12;Dictionnaire de poche;Collectif;Éditions du Phare;28,000
+9789970000000;Atlas;Collectif;Éditions du Phare;28,000
+;Carnet ligné A5;;Papeterie du Lac;6,500`));
+    expect(r.lignes[0]).toMatchObject({ code_barres: "9789973190011", reference_proposee: "9789973190011", marque: "Éditions du Phare", caracteristiques: { auteur: "Leïla Mansour" }, erreurs: [] });
+    expect(r.lignes[1].erreurs).toEqual([expect.stringMatching(/^Code-barres « 9,78997E\+12 » abîmé par Excel : dans Excel, passez la colonne en « Texte »/)]);
+    expect(r.lignes[2].erreurs).toHaveLength(1);
+    expect(r.lignes[3]).toMatchObject({ code_barres: null, reference_proposee: "CARNET-LIGNE-A5", erreurs: [] });
+  });
+
+  test("dans la colonne des références aussi", () => {
+    expect(lit(tableau("Référence;Titre;Prix\n9,78997E+12;Dictionnaire;28")).lignes[0].erreurs).toEqual([expect.stringContaining("abîmée par Excel")]);
+  });
+});
+
+describe("codeAbime", () => {
+  test("la notation d'un tableur, ou des zéros à la place des derniers chiffres", () => {
+    expect(["9,78E+12", "9.78997E12", "9789970000000", " 3,2 E+12"].map(codeAbime)).toEqual([true, true, true, true]);
+    // (celui-ci finit par des zéros, mais sa clé tombe juste : c'est un vrai code)
+    expect(["9789973190011", "6191000000000", "VAL-1E", "", "6190300000003"].map(codeAbime)).toEqual([false, true, false, false, false]);
+  });
+});
+
+describe("referenceProposee", () => {
+  test("le nom, puis trois lettres par version ; sans lettre latine, REF", () => {
+    expect(referenceProposee("Valise cabine", ["Gris", "", "Noir mat"])).toBe("VALISE-CABINE-GRI-NOI");
+    expect(referenceProposee("حقيبة", [])).toBe("REF");
   });
 });
 
@@ -166,11 +227,11 @@ Valise;V-1;6191234500016;189;220;3;Bagages;Delsey;Robuste;2600;oui`));
     expect(r.lignes[0].ligne).toBe(5);
   });
 
-  test("une colonne inconnue est ignorée ; elle devient une déclinaison si on le choisit", () => {
+  test("une couleur fait une version ; une colonne inconnue est ignorée, sauf si on la choisit", () => {
     const t = tableau("Produit;Référence;Prix;Couleur;Emplacement;Taille de l'article\nSac;S-1;10;Noir;A12;M");
-    expect(lit(t).axes).toEqual([]);
-    expect(lit(t).lignes[0].options).toEqual({});
-    const r = lit(t, [], { Couleur: "axe", "Taille de l'article": "axe" });
+    expect(lit(t).axes).toEqual([{ cle: "couleur", label: "Couleur", position: 0 }]);
+    expect(lit(t).lignes[0].options).toEqual({ couleur: "Noir" });
+    const r = lit(t, [], { "Taille de l'article": "axe" });
     expect(r.axes).toEqual([{ cle: "couleur", label: "Couleur", position: 0 }, { cle: "taille_de_l_article", label: "Taille de l'article", position: 1 }]);
     expect(r.lignes[0].options).toEqual({ couleur: "Noir", taille_de_l_article: "M" });
   });
@@ -182,7 +243,7 @@ Valise;V-1;6191234500016;189;220;3;Bagages;Delsey;Robuste;2600;oui`));
 
   test("deux déclinaisons du même nom, ou sans lettre : refusées", () => {
     const r = lit(tableau("Produit;Référence;Prix;Couleur;couleur;!!!\nSac;S-1;10;Noir;Noir;x"), [], { Couleur: "axe", couleur: "axe", "!!!": "axe" });
-    expect(r.erreurs).toEqual(["La déclinaison « couleur » est illisible ou en double.", "La déclinaison « !!! » est illisible ou en double."]);
+    expect(r.erreurs).toEqual(["La colonne de versions « couleur » est illisible, ou choisie deux fois.", "La colonne de versions « !!! » est illisible, ou choisie deux fois."]);
     expect(r.lignes).toEqual([]);
   });
 
@@ -190,9 +251,9 @@ Valise;V-1;6191234500016;189;220;3;Bagages;Delsey;Robuste;2600;oui`));
     const choix = { A: "axe", B: "axe", C: "axe", D: "axe", E: "axe", F: "axe", G: "axe" };
     const r = lit(tableau("Produit;Référence;Prix;A;B;C;D;E;F;G\nSac;S-1;10;1;2;3;4;5;6;7\nVis;V-1;10;;;;;;;9"), [], choix);
     expect(r.erreurs).toEqual([]);
-    expect(r.lignes.map((l) => l.erreurs)).toEqual([["Six déclinaisons au plus pour un article (taille, couleur…)"], []]);
+    expect(r.lignes.map((l) => l.erreurs)).toEqual([["Six colonnes de versions au plus pour un article (taille, couleur…)"], []]);
     const noms = Array.from({ length: 31 }, (_, i) => `Axe${i}`);
-    expect(lit([["Produit", "Référence", "Prix", ...noms], ["a", "b", "1"]], [], Object.fromEntries(noms.map((n) => [n, "axe"]))).erreurs).toEqual(["Trente déclinaisons différentes au plus dans un fichier ; vous en avez choisi 31."]);
+    expect(lit([["Produit", "Référence", "Prix", ...noms], ["a", "b", "1"]], [], Object.fromEntries(noms.map((n) => [n, "axe"]))).erreurs).toEqual(["Trente colonnes de versions au plus dans un fichier ; vous en avez choisi 31."]);
   });
 
   test("sans article sous les noms de colonnes, on le dit", () => {
@@ -294,7 +355,7 @@ describe("lisLignes — les cellules", () => {
     expect(r.lignes[0].code_barres).toBe("6191234500016");
     expect(r.lignes[1].code_barres).toBe("3220610012345");
     expect(r.lignes[2].code_barres).toBeNull();
-    expect(r.lignes[2].alertes).toEqual(["Code-barres « 3,22061E+12 » : le tableur l'a arrondi, laissé de côté. Passez la colonne en « Texte » et recollez les codes"]);
+    expect(r.lignes[2].alertes).toEqual([expect.stringMatching(/^Code-barres « 3,22061E\+12 » abîmé par Excel, laissé de côté : .*« Texte »/)]);
     expect(r.lignes[3].alertes).toEqual(["Code-barres illisible : « 12 » (4 à 40 chiffres ou lettres), laissé de côté"]);
     expect(r.lignes[4].code_barres).toBeNull();
     expect(r.lignes.flatMap((l) => l.erreurs)).toEqual([]);

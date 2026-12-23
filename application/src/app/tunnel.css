@@ -37,13 +37,17 @@ html:has(.tunnel-page, .merci-page) .te-entete-rang { display: flex; justify-con
 /* Plus rien du panier n'est en vente : lesquels, vers leur fiche, et le geste. */
 .tunnel-indisponible-liste { display: grid; gap: .375rem; margin: 1rem 0 0; padding: 0; list-style: none; }
 .tunnel-indisponible-liste a { text-decoration: underline; text-underline-offset: .2em; }
+.tunnel-vide-actions .btn { white-space: normal; }
 .tunnel-vide-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; margin-block-start: 1.5rem; }
 /* « Retour » après la commande : elle est enregistrée, la coche le montre ;
    le numéro ne se coupe pas au tiret. */
 .tunnel-deja-numero { white-space: nowrap; }
 .tunnel-deja-coche { display: block; margin: 0 auto .75rem; padding: .625rem; box-sizing: content-box; border-radius: 999px; color: var(--theme-succes); background: color-mix(in srgb, var(--theme-succes) 12%, transparent); }
 
-.tunnel { display: grid; gap: 1.5rem; align-items: start; }
+/* Une colonne qui ne dépasse jamais l'écran : sans « minmax(0, …) », la colonne prend la largeur du mot ou du
+   champ le plus long. Sur un téléphone réglé en très gros (240 px de large), la page sortait de l'écran de
+   77 px, et il fallait la pousser de côté à chaque ligne (alpha, 28/12). */
+.tunnel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; align-items: start; }
 /* Au téléphone, le récapitulatif (après le formulaire dans la page) se montre en tête. */
 @media (max-width: 899px) { .tunnel-recap { order: -1; } }
 @media (min-width: 900px) {
@@ -58,7 +62,7 @@ html:has(.tunnel-page, .merci-page) .te-entete-rang { display: flex; justify-con
 html:has(.tunnel-page, .compte-page, .pv-commande) { scroll-padding-block: calc(var(--entete-h, 4rem) + 1rem) 1rem; }
 
 /* --- Formulaire ------------------------------------------------------------ */
-.tunnel-formulaire { display: grid; gap: .5rem; min-inline-size: 0; }
+.tunnel-formulaire { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; min-inline-size: 0; }
 .tunnel-etape { margin: 0; padding: 1.75rem 0 2rem; border: 0; border-block-start: 1px solid var(--theme-filet); min-inline-size: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.125rem; }
 .tunnel-etape > legend {
   display: flex; align-items: center; gap: .75rem; float: inline-start; inline-size: 100%;
@@ -81,7 +85,7 @@ html:has(.tunnel-page, .compte-page, .pv-commande) { scroll-padding-block: calc(
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
 }
-.tunnel-grille { display: grid; gap: 1rem; }
+.tunnel-grille { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 @media (min-width: 700px) {
   .tunnel-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tunnel-grille > [data-large] { grid-column: 1 / -1; }
@@ -190,7 +194,7 @@ html:has(.tunnel-page, .compte-page, .pv-commande) { scroll-padding-block: calc(
 .tunnel-case > span { display: grid; gap: .125rem; }
 .tunnel-case strong { font-weight: 500; }
 .tunnel-case .legende { margin: 0; }
-.tunnel-facture { display: grid; gap: 1rem; }
+.tunnel-facture { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .tunnel-facture[data-ouverte] { padding: 1rem 1.125rem 1.25rem; border: 1px solid var(--theme-filet-fort); border-radius: var(--theme-radius-doux); background: var(--theme-surface); }
 .tunnel-facture-champs { padding-inline-start: 2rem; }
 @media (max-width: 36rem) { .tunnel-facture-champs { padding-inline-start: 0; } }
@@ -236,12 +240,15 @@ html:has(.tunnel-page, .compte-page, .pv-commande) { scroll-padding-block: calc(
   @keyframes tunnel-promo-pose { from { opacity: 0; transform: translateY(4px) scale(.985); } }
 }
 
-.tunnel-envoi { display: grid; gap: .75rem; padding-block-start: 1.25rem; border-block-start: 1px solid var(--theme-filet); }
+.tunnel-envoi { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; padding-block-start: 1.25rem; border-block-start: 1px solid var(--theme-filet); }
+/* « Confirmer la commande 77,500 TND » passe sur deux lignes plutôt que hors du bouton ; le prix, lui, ne se coupe pas. */
+.tunnel-envoi > .tunnel-bouton { flex-wrap: wrap; white-space: normal; }
+.tunnel-bouton .prix { white-space: nowrap; }
 /* L'anti-robots au-dessus du bouton : invisible, il ne creuse pas d'écart. */
 .tunnel-envoi > .controle-robot { margin-block-end: -.75rem; }
 
 /* L'accord aux conditions de vente : une case franche, les liens lisibles. */
-.tunnel-conditions { display: grid; gap: .375rem; margin-block-end: .25rem; }
+.tunnel-conditions { display: grid; grid-template-columns: minmax(0, 1fr); gap: .375rem; margin-block-end: .25rem; }
 .tunnel-conditions label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: .75rem; font-size: .9375rem; line-height: 1.45; cursor: pointer; }
 .tunnel-conditions input { inline-size: 20px; block-size: 20px; margin: .0625rem 0 0; accent-color: var(--theme-encre); cursor: pointer; }
 .tunnel-conditions a { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
@@ -333,14 +340,14 @@ html:has(.tunnel-page, .compte-page, .pv-commande) { scroll-padding-block: calc(
 
 /* --- Page de fin ------------------------------------------------------------ */
 .merci-page { padding-block: clamp(2rem, 6vw, 5rem); }
-.merci { max-inline-size: 68rem; margin-inline: auto; display: grid; gap: clamp(2rem, 5vw, 3.5rem); }
-.merci-tete { display: grid; gap: .75rem; max-inline-size: 40rem; }
+.merci { max-inline-size: 68rem; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(2rem, 5vw, 3.5rem); }
+.merci-tete { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; max-inline-size: 40rem; }
 .merci-tete h1 { font-size: clamp(2.5rem, 7vw, 4.5rem); line-height: 1; }
 .merci-etiquette svg { color: var(--theme-succes); }
-.merci-grille { display: grid; gap: 2.5rem; align-items: start; }
+.merci-grille { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; align-items: start; }
 @media (min-width: 900px) { .merci-grille { grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem); gap: clamp(2rem, 6vw, 6rem); } }
 .merci-suite h2, .merci-recap h2 { font-size: 1.375rem; margin-block-end: 1rem; }
-.merci-suite ol { list-style: none; margin: 0; padding: 0; display: grid; }
+.merci-suite ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 .merci-suite li { position: relative; display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 1rem; padding-block-end: 1.5rem; }
 .merci-suite li:not(:last-child)::before {
   content: ""; position: absolute; inset-inline-start: calc(1rem - .5px); inset-block: 2rem 0; inline-size: 1px; background: var(--theme-filet-fort);
@@ -476,7 +483,7 @@ html[data-gabarit="technique"] .merci-suite li[data-fait] .merci-puce { backgrou
 .tunnel-doute .btn, .tunnel-doute .btn-lien { min-block-size: 44px; }
 
 /* « Gardez une trace » (GarderCommande.tsx), sur la page de fin : le numéro, ce qui part, un e-mail à laisser. */
-.garder { display: grid; gap: .75rem; margin-block-start: 1.5rem; padding: 1.25rem; border: 1px solid var(--theme-filet); border-radius: var(--theme-radius-carte); background: var(--theme-surface); }
+.garder { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; margin-block-start: 1.5rem; padding: 1.25rem; border: 1px solid var(--theme-filet); border-radius: var(--theme-radius-carte); background: var(--theme-surface); }
 .merci-suite .garder h2 { margin: 0; font-size: 1.125rem; }
 .garder-numero { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; }
 .merci-suite .garder-numero bdi { font-size: 1.125rem; font-weight: 600; letter-spacing: .01em; color: var(--theme-encre); font-variant-numeric: tabular-nums; }
@@ -488,7 +495,7 @@ html[data-gabarit="technique"] .merci-suite li[data-fait] .merci-puce { backgrou
 .garder-email label { font-size: .875rem; font-weight: 500; color: var(--theme-encre); }
 .garder-email input { flex: 1 1 12rem; min-inline-size: 0; }
 .garder-email .champ-erreur:empty, .garder-email .suggestion-email:empty { display: none; }
-.garder-whatsapp { justify-self: start; }
+.garder-whatsapp { justify-self: start; white-space: normal; }
 @media (max-width: 599px) { .garder-whatsapp { justify-self: stretch; } }
 .tunnel-seuil-pro { margin: 0; }
 .tunnel-seuil-pro a { color: var(--theme-encre); text-decoration: underline; text-underline-offset: .2em; white-space: nowrap; }

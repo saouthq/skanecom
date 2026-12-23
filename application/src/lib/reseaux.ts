@@ -8,7 +8,19 @@
 
 export type Reseau = { reseau: "instagram" | "facebook" | "tiktok"; url: string; compte: string };
 
+/** Le nom du réseau, affiché quand l'adresse ne dit pas de compte. */
+export const NOMS_RESEAU: Record<Reseau["reseau"], string> = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok" };
+
 const ORDRE: Reseau["reseau"][] = ["instagram", "facebook", "tiktok"];
+
+/** Le compte que dit une adresse, ou rien. « Copier le lien » dans Facebook donne « facebook.com/share/1Abc2defGh » :
+ *  un code de partage, pas un nom, et la page Contact affichait « @1Abc2defGh » (alpha, 25/12). Pareil pour
+ *  « /people/…/1000… », « /p/… » et « profile.php » : un vrai nom de page est seul dans son adresse. */
+function compteDe(reseau: Reseau["reseau"], chemin: string[]): string {
+  if (reseau === "facebook") return chemin.length === 1 && !/\.php$/i.test(chemin[0]) ? chemin[0] : "";
+  if (reseau === "tiktok") return chemin.find((p) => p.startsWith("@"))?.slice(1) ?? "";
+  return (chemin[0] ?? "").replace(/^@/, "");
+}
 
 function lien(reseau: Reseau["reseau"], brut: string): Reseau | null {
   const v = brut.trim();
@@ -18,12 +30,8 @@ function lien(reseau: Reseau["reseau"], brut: string): Reseau | null {
       const u = new URL(v);
       const hotes = { instagram: /(^|\.)instagram\.com$/i, facebook: /(^|\.)facebook\.com$/i, tiktok: /(^|\.)tiktok\.com$/i };
       if (!hotes[reseau].test(u.hostname)) return null;
-      const chemin = u.pathname.replace(/\/+$/, "").split("/").filter(Boolean);
-      // « profile.php?id=… » : une page Facebook sans nom d'utilisateur. Un script n'est pas un
-      // compte ; faute de compte, l'hôte est affiché.
-      const dernier = chemin[chemin.length - 1] ?? "";
-      const compte = /\.php$/i.test(dernier) ? "" : dernier.replace(/^@/, "");
-      return { reseau, url: u.toString(), compte: compte ? `@${compte}` : u.hostname };
+      const compte = compteDe(reseau, u.pathname.split("/").filter(Boolean));
+      return { reseau, url: u.toString(), compte: compte ? `@${compte}` : NOMS_RESEAU[reseau] };
     } catch {
       return null;
     }

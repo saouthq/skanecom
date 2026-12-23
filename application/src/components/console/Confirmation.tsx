@@ -9,7 +9,7 @@
 
 export function Confirmation({
   id, declencheur, titre, texte, action, champs, bouton, classeDeclencheur = "btn btn-second btn-petit",
-  classeBouton = "btn btn-danger btn-petit", children,
+  classeBouton = "btn btn-danger btn-petit", etiquette, children,
 }: {
   /** Unique dans la page : il relie le bouton à son popover. */
   id: string;
@@ -20,6 +20,8 @@ export function Confirmation({
   champs: Record<string, string>;
   bouton: string;
   classeDeclencheur?: string;
+  /** Le nom du bouton pour un lecteur d'écran, quand son texte ne dit pas lequel (« Supprimer la zone Sahel »). */
+  etiquette?: string;
   /** Un geste sans danger (une copie) : un bouton ordinaire, pas le rouge. */
   classeBouton?: string;
   /** Un choix à faire avant de valider (« avec le même stock »). */
@@ -27,7 +29,7 @@ export function Confirmation({
 }) {
   return (
     <>
-      <button type="button" popoverTarget={id} className={classeDeclencheur}>{declencheur}</button>
+      <button type="button" popoverTarget={id} className={classeDeclencheur} aria-label={etiquette} title={etiquette}>{declencheur}</button>
       <form id={id} popover="auto" action={action} method="post" className="confirmation" role="dialog" aria-labelledby={`${id}-titre`}>
         {Object.entries(champs).map(([nom, valeur]) => <input key={nom} type="hidden" name={nom} value={valeur} />)}
         <p id={`${id}-titre`} className="confirmation-titre">{titre}</p>

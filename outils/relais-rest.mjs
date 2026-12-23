@@ -120,6 +120,25 @@ async function texteDuCode(numero, otp) {
   }
 }
 
+/* Le même chemin qu'en production : GoTrue → le crochet de l'application (/crochets/sms), qui retrouve la boutique,
+   compte le SMS à son mois, puis l'envoie… ici. Sans ce détour, l'essai local ne comptait rien : « SMS : 0 sur 100 »
+   alors que des codes partaient (alpha, nadia N059). Application éteinte, ou numéro qu'aucune vitrine n'a annoncé :
+   faux, et le code se note comme avant. */
+function parLApplication(corps, entetes) {
+  return new Promise((ok) => {
+    const demande = http.request({
+      host: VITRINE_LOCALE.hostname, port: VITRINE_LOCALE.port, path: "/crochets/sms", method: "POST", timeout: 4000,
+      headers: {
+        host: `console.localhost:${VITRINE_LOCALE.port}`, "content-type": "application/json", "content-length": Buffer.byteLength(corps),
+        ...Object.fromEntries(["webhook-id", "webhook-timestamp", "webhook-signature"].map((n) => [n, String(entetes[n] ?? "")])),
+      },
+    }, (r) => { r.resume(); r.on("end", () => ok(r.statusCode === 200)); });
+    demande.on("timeout", () => demande.destroy(new Error("trop long")));
+    demande.on("error", () => ok(false));
+    demande.end(corps);
+  });
+}
+
 /* Le crochet « Send SMS » de GoTrue : { user: { phone }, sms: { otp } }. */
 function recoitSms(req, res) {
   let corps = "";
@@ -128,6 +147,9 @@ function recoitSms(req, res) {
     try {
       const { user, sms, texte } = JSON.parse(corps);
       const numero = chiffres(user?.phone);
+      if (sms?.otp && texte === undefined && req.headers["webhook-signature"] && await parLApplication(corps, req.headers)) {
+        return res.writeHead(200, { "content-type": "application/json" }).end("{}");
+      }
       if (sms?.otp) {
         const recu = texte ?? (await texteDuCode(numero, sms.otp));
         SMS.set(numero, { code: String(sms.otp), ...(recu ? { texte: recu } : {}) });

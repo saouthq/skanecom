@@ -50,5 +50,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   if (r.ignorees.length) bilan.set("ignorees", r.ignorees.join(","));
   // Elles attendent une pièce d'un autre magasin : pas parties, et dites à part.
   if (r.attendent?.length) bilan.set("attendent", r.attendent.join(","));
+  // Les colis qu'on vient de remettre : leur tournée s'envoie depuis le bilan, sans ceux d'hier
+  // encore en route. Au-delà de 60, l'adresse serait trop longue : l'onglet « Expédiées » prend le relais.
+  if (geste === "expedier" && r.faites.length && r.faites.length <= 60) bilan.set("colis", r.faites.join(","));
   return vers(`${liste}?${bilan}`);
 }

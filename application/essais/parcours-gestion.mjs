@@ -1053,7 +1053,8 @@ if (section("2")) {
     const xxl = page.locator(".var", { has: page.locator(".var-nom", { hasText: /^XXL$/ }) });
     await clic(page, xxl.getByRole("button", { name: "Supprimer", exact: true }));
     const demande = xxl.getByRole("dialog");
-    verifie(await demande.isVisible() && (await demande.innerText()).includes("Supprimer « XXL » ?") && (await demande.innerText()).includes("décochez « En vente »"),
+    const dit = (await demande.innerText()).replace(/\s+/g, " ");
+    verifie(await demande.isVisible() && dit.includes("Supprimer « XXL » ?") && dit.includes("décochez « En vente »"),
       "supprimer une déclinaison demande d'abord, et rappelle qu'on peut seulement ne plus la vendre");
     await capture(page, "gestion-supprimer-declinaison");
     await envoie(demande.getByRole("button", { name: "Oui, la supprimer" }));
@@ -1082,8 +1083,9 @@ if (section("2")) {
     await page.waitForURL(/produits\/nouveau$/);
     await clic(page, page.locator("#nom"));
     await tape(page, "Housse de protection");
-    // Le rayon et le reste attendent sous « Plus de détails » : la photo, le nom et le prix d'abord.
-    verifie(!(await page.locator("#categorie").isVisible()) && await page.locator("#photo").isVisible(), "la photo en premier ; le rayon, la marque, la référence repliés");
+    // La photo, le nom, le prix et le rayon ; le reste attend sous « Plus de détails ». Le rayon était replié avec
+    // lui : cinquante articles sont partis en vitrine sans rayon, introuvables par le menu (alpha, 28/12).
+    verifie(await page.locator("#photo").isVisible() && await page.locator("#categorie").isVisible() && !(await page.locator("#marque").isVisible()), "la photo en premier, le rayon sous les yeux ; la marque, la référence repliées");
     await clic(page, page.locator(".np-plus > summary"));
     await page.locator("#categorie").selectOption({ label: "Valises" }).catch(() => {});
     await clic(page, page.locator("#prix"));
@@ -1634,6 +1636,29 @@ if (section("2")) {
     verifie(j.includes("gerant@maymar.test"), "avec son auteur");
   });
 
+  await etape("tout le journal : ce que chacun a fait, vue par vue, et ce que SkanEcom a touché", async () => {
+    await page.goto(`${C}/gestion/maymar/reglages/journal`, { waitUntil: "networkidle" });
+    verifie((await journal()).includes("Compte client : obligatoire → invité possible"), "le changement d'à l'instant y est");
+    const vues = page.locator(".rg-vues a");
+    verifie(await vues.count() >= 3, `des vues pour s'y retrouver (${(await vues.allInnerTexts()).join(", ")})`);
+    await clic(page, vues.filter({ hasText: "SkanEcom" }).first());
+    await page.waitForURL(/vue=skanecom/);
+    await page.waitForLoadState("networkidle");
+    verifie(!(await journal()).includes("Compte client : obligatoire → invité possible"), "« SkanEcom » : seulement ses gestes à lui, pas ceux de l'équipe");
+    await capture(page, "gestion-journal-skanecom");
+    await page.goto(`${C}/gestion/maymar/reglages/commandes`, { waitUntil: "networkidle" });
+  });
+
+  await etape("la loupe trouve une fonction par le mot de tous les jours", async () => {
+    await page.keyboard.press("Control+k");
+    const loupe = page.locator("dialog.palette");
+    await loupe.waitFor({ state: "visible" });
+    await loupe.getByRole("combobox").pressSequentially("solde", { delay: 40 });
+    verifie(await attend(async () => /Prix barrés/.test((await loupe.locator(".palette-option").allInnerTexts()).join(" | "))), "« solde » : les prix barrés sont proposés");
+    await page.keyboard.press("Escape");
+    await loupe.waitFor({ state: "hidden" });
+  });
+
   await etape("les frais par zone, et une zone de plus", async () => {
     await theme("Livraison", "livraison");
     verifie((await section("zones").innerText()).includes("Non appliquées"), "les zones de Maymar existent, mais le tarif est le même partout");
@@ -1689,7 +1714,9 @@ if (section("2")) {
   });
 
   await etape("supprimer une zone : retour au tarif fixe", async () => {
-    await envoie(page.getByRole("button", { name: "Supprimer la zone Grand Sud" }));
+    await clic(page, page.getByRole("button", { name: "Supprimer la zone Grand Sud" }));
+    verifie((await page.locator(".confirmation:popover-open").innerText()).includes("tarif fixe"), "supprimer une zone demande d'abord, et dit où vont ses gouvernorats");
+    await envoie(page.getByRole("button", { name: "Oui, supprimer la zone" }));
     verifie((await ok()).includes("2 gouvernorats au tarif fixe"), `« ${await ok()} »`);
     verifie(await fraisPour("tataouine") === 7000, "Tataouine retombe sur le tarif fixe, jamais sur zéro");
     verifie((await section("gouvernorats").innerText()).includes("2 au tarif fixe"), "l'écran le signale");
@@ -1810,7 +1837,10 @@ if (section("2")) {
     await envoie(section("livraison").getByRole("button", { name: "Enregistrer" }));
     verifie((await section("poids").innerText()).includes("Non appliqué"), "de nouveau le tarif seul");
     for (const nom of ["jusqu'à 5 kg", "jusqu'à 20 kg", "au-delà"]) {
-      await envoie(page.getByRole("button", { name: `Supprimer la tranche ${nom}` }));
+      // Une tranche ne revient pas : l'écran demande d'abord, comme pour une zone.
+      const tranche = section("poids").locator(".rg-tranche").filter({ has: page.getByRole("button", { name: `Supprimer la tranche ${nom}` }) });
+      await clic(page, tranche.getByRole("button", { name: `Supprimer la tranche ${nom}` }));
+      await envoie(tranche.getByRole("dialog").getByRole("button", { name: "Oui, supprimer la tranche" }));
     }
     verifie((await ok()).includes("Tranche supprimée") && await section("poids").locator(".rg-tranche:not(.rg-tranche-ajout)").count() === 0, "les tranches sont retirées");
     verifie(await fraisPour("sfax", 1000, 30000) === 7000, "30 kg : le tarif fixe, sans supplément");
@@ -2595,6 +2625,9 @@ if (section("4bis")) {
     await form.locator("select[name=rayon]").selectOption(maille);
     await clic(page, form.getByLabel("La remise"));
     await tape(page, "20");
+    // Une date de fin : les prix se rendent seuls, ce soir-là à minuit.
+    const dans8 = new Intl.DateTimeFormat("sv-SE", { timeZone: "Africa/Tunis" }).format(new Date(Date.now() + 8 * 86_400_000));
+    await form.locator("input[name=jour]").fill(dans8);
     await t.envoie(page, form.getByRole("button", { name: "Voir ce que ça change" }));
     const apercu = page.locator("#apercu");
     await apercu.waitFor({ timeout: 8000 }).catch(() => {});
@@ -2616,6 +2649,8 @@ if (section("4bis")) {
       return Boolean(c?.textContent?.includes("Promo de la rentrée") && r && r.top >= 0 && r.bottom <= innerHeight);
     }, null, { timeout: 3000, polling: 100 }).then(() => true, () => false);
     verifie(vue && (await operation.innerText()).includes("En cours"), "l'écran va à l'opération, en cours, le focus aussi");
+    const jourFin = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Tunis", day: "numeric", month: "long" }).format(new Date(Date.now() + 8 * 86_400_000));
+    verifie((await operation.innerText()).replace(/[\u00a0\u202f]/g, " ").toLowerCase().includes(jourFin), `et elle dit son dernier jour (${jourFin})`);
     verifie((await page.locator(".pb-reglage").count()) === 0, "le réglage des prix barrés s'est allumé du même geste");
 
     // La vitrine. En CI, le parcours humain a vu ce rayon bien avant : une
@@ -3107,6 +3142,12 @@ if (section("4bis")) {
     await page.keyboard.press("Delete");
     await t.envoie(page, avis().getByRole("button", { name: "Enregistrer la réponse" }));
     verifie((await page.locator(".message-succes").first().innerText()).includes("Réponse retirée"), "vidée : « Réponse retirée »");
+    // Une réponse écrite, pas enregistrée, puis « Publier » : elle part avec l'avis (alpha, mourad N057).
+    await clic(page, avis().locator("summary", { hasText: "Répondre" }));
+    await clic(page, avis().locator("textarea"));
+    await tape(page, "Merci Yosra !");
+    await t.envoie(page, avis().getByRole("button", { name: "Publier" }));
+    verifie((await page.locator(".message-succes").first().innerText()).includes("avec votre réponse"), "« Publier » emporte la réponse qu'on vient d'écrire");
   });
 
   await etape("les prix par quantité d'un pull : posés au clavier, vus sur la fiche, retirés", async () => {
@@ -4415,6 +4456,25 @@ if (section("9")) {
     verifie(apres.every((c) => c?.statut === "expediee" && c?.transporteur === "Aramex"), "en base : expédiées, avec Aramex");
     verifie(await page.locator(".bo-coche input").count() === 0, "« À préparer » est vide");
 
+    // Sans imprimante : la tournée part en message, avec l'adresse et la somme de chaque colis.
+    await clic(page, page.locator(".bo-message").getByRole("link", { name: "Envoyer la tournée au livreur" }));
+    await page.waitForURL(/\/bordereaux\?.*vue=tournee/);
+    await page.waitForLoadState("networkidle");
+    const tournee = (await page.locator(".bdx-message-texte").allInnerTexts()).join("\n").replace(/[\u00a0\u202f]/g, " ");
+    const colis = await lit(`commandes?select=numero,contact_nom,total_millimes,statut_paiement&boutique_id=eq.${MAYMAR}&numero=in.(${numeros.join(",")})`);
+    const somme = colis.reduce((s, c) => s + (c.statut_paiement === "paye" ? 0 : c.total_millimes), 0);
+    verifie(colis.length === n && colis.every((c) => tournee.includes(c.numero) && tournee.includes(c.contact_nom)), `la tournée : les ${n} colis remis, pas un de plus (${(tournee.match(/^Commande /gm) ?? []).length})`);
+    verifie(Number(/Total à rapporter : ([\d ]+,\d{3}) TND/.exec(tournee)?.[1].replace(/\D/g, "")) === somme, "et le total que le livreur rapporte");
+    const lienWa = await page.getByRole("link", { name: /Envoyer (sur WhatsApp|le message 1)/ }).getAttribute("href");
+    verifie(lienWa.startsWith("https://wa.me/?text=") && decodeURIComponent(lienWa).includes("tournée du"), "un geste l'ouvre dans WhatsApp, qui demande à qui l'envoyer");
+    await capture(page, "gestion-tournee", true);
+    const petit = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await pause(300);
+    verifie(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "au téléphone, elle tient dans l'écran");
+    await capture(page, "gestion-tournee-telephone", true);
+    await page.setViewportSize(petit);
+
     await page.goto(`${C}/gestion/maymar?etape=expediees`, { waitUntil: "networkidle" });
     const exp = page.locator(".bo-coche input");
     const m = await exp.count();
@@ -4431,6 +4491,7 @@ if (section("9")) {
     const livrer = page.getByRole("button", { name: /Marquer livrées, payées/ });
     await t.envoie(page, livrer);
     verifie(await attend(async () => (await message(page)).includes(`${m - 1} colis livré`)), `le point du livreur : ${m - 1} colis livrés d'un geste`);
+    verifie(await page.locator(".geste-reussite").count() === 0, "le bilan se lit une fois, pas deux");
     verifie((await statutDe(numeros[0]))?.statut_paiement === "paye" && (await statutDe(garde))?.statut === "expediee",
       "livrés et payés ; le décoché reste chez le livreur, pour son refus");
   });
@@ -4584,7 +4645,8 @@ if (section("10")) {
   await etape("retirer le compte : le paiement à la livraison revient", async () => {
     await page.goto(`${C}/gestion/maymar/reglages/paiement`, { waitUntil: "networkidle" });
     verifie(/[1-9]\d* paiements? reçus?/.test(await carte.innerText()), "le mois : le paiement reçu est compté");
-    await t.envoie(page, carte.getByRole("button", { name: "Retirer le compte" }));
+    await clic(page, carte.getByRole("button", { name: "Retirer le compte" }));
+    await t.envoie(page, page.getByRole("button", { name: "Oui, retirer le compte" }));
     verifie(await attend(async () => (await carte.innerText()).includes("Compte Konnect retiré")), "retiré : la carte le dit");
     await page.reload({ waitUntil: "networkidle" });
     verifie(await moyens.getByLabel("Paiement à la livraison").isChecked()

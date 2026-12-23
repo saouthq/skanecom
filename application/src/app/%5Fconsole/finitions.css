@@ -376,7 +376,8 @@
 /* La fermeture de la recherche : « Échap » sur un écran à souris, « Fermer » au doigt. */
 .palette-fermer { flex: none; display: inline-flex; align-items: center; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; font: inherit; }
 .palette-fermer-tactile { display: none; font-size: .875rem; font-weight: 500; color: var(--ui-texte-2); padding: .375rem .625rem; border-radius: var(--ui-r); box-shadow: inset 0 0 0 1px var(--ui-bord); }
-@media (pointer: coarse) {
+/* (étroit aussi : un téléphone, même quand il ne s'annonce pas tactile) */
+@media (pointer: coarse), (max-width: 699px) {
   .palette-touche, .palette-pied { display: none; }
   .palette-fermer-tactile { display: inline-block; }
 }

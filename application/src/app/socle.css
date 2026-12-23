@@ -356,6 +356,7 @@ picture > img { inline-size: 100%; block-size: 100%; object-fit: cover; }
   border-radius: 999px; color: var(--theme-encre); font-size: .9375rem; text-decoration: none; transition: border-color .15s, background .15s;
 }
 .recherche-vide-rayons a:hover { border-color: var(--theme-encre); }
+.recherche-vide-actions .btn { white-space: normal; }
 .recherche-vide-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; }
 .sous-rayons { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; margin: 1.25rem 0 0; padding: 0; }
 .sous-rayons a {
@@ -962,7 +963,7 @@ html:has(.visionneuse[open]) { overflow: hidden; }
   background: var(--theme-encre); color: var(--theme-fond); font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
 }
 .pro-espace {
-  display: grid; gap: 1rem; margin-block-end: 1.5rem; padding: 1.125rem 1.25rem;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; margin-block-end: 1.5rem; padding: 1.125rem 1.25rem;
   border-radius: var(--theme-radius-carte); background: var(--theme-surface);
   box-shadow: inset 0 0 0 1px var(--theme-filet); animation: fiche-livraison-arrive .5s var(--theme-courbe) backwards;
 }
@@ -974,7 +975,7 @@ html:has(.visionneuse[open]) { overflow: hidden; }
 }
 .pro-texte { flex: 1 1 16rem; min-inline-size: 0; display: grid; gap: .25rem; }
 .pro-texte h2 { margin: 0; font-size: 1rem; font-weight: 600; }
-.pro-ouvrir { flex: none; }
+.pro-ouvrir { flex: 0 1 auto; white-space: normal; }
 .pro-formulaire { display: grid; gap: .75rem; padding-block-start: 1rem; border-block-start: 1px solid var(--theme-filet); animation: fiche-livraison-arrive .35s var(--theme-courbe) backwards; }
 .pro-formulaire h3 { margin: 0; font-size: .9375rem; font-weight: 600; }
 .pro-champs { display: grid; gap: .875rem 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
@@ -1050,7 +1051,7 @@ html[data-gabarit=technique] .vus-photo { aspect-ratio: 1; background: var(--the
    panier », sur toute la largeur ; dans la barre collante, les deux boutons
    côte à côte, serrés. ---- */
 .fiche-express { display: grid; gap: .375rem; margin-block-start: .625rem; }
-.btn-express { inline-size: 100%; }
+.btn-express { inline-size: 100%; white-space: normal; }
 .fiche-express .legende { text-align: center; }
 
 /* Le site vitrine (réglage vitrine.site_vitrine) : à la place du panier,

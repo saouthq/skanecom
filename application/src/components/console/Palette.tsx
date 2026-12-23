@@ -94,7 +94,8 @@ export function Palette({ source, pages, invite = "Une commande, un client, un p
   }, [terme, source]);
 
   const pagesVues = terme ? pages.filter((p) => plat(p.titre).includes(plat(terme))) : pages;
-  const elements = [...pagesVues, ...(terme.length >= 2 && trouves ? trouves.elements : [])];
+  // Une page du menu déjà montrée ne revient pas parmi les fonctions trouvées.
+  const elements = [...pagesVues, ...(terme.length >= 2 && trouves ? trouves.elements.filter((x) => !pagesVues.some((p) => p.href === x.href)) : [])];
   const courant = Math.min(actif, Math.max(0, elements.length - 1));
   const idOption = (i: number) => `${liste}-${i}`;
 
@@ -105,7 +106,9 @@ export function Palette({ source, pages, invite = "Une commande, un client, un p
   const va = (e: ElementPalette | undefined) => {
     if (!e) return;
     dialogue.current?.close();
-    router.push(e.href);
+    // (vers une fonction de l'abonnement : une vraie navigation, pour que la ligne visée se voie, :target)
+    if (e.href.includes("#droit-")) window.location.assign(e.href);
+    else router.push(e.href);
   };
 
   const auClavier = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -173,7 +176,8 @@ export function Palette({ source, pages, invite = "Une commande, un client, un p
                 const i = g.debut + j;
                 return (
                   <div
-                    key={el.href}
+                    // (plusieurs fonctions hors de la formule mènent au même endroit de l'abonnement)
+                    key={`${el.href} ${el.titre}`}
                     id={idOption(i)}
                     role="option"
                     aria-selected={i === courant}
@@ -191,7 +195,7 @@ export function Palette({ source, pages, invite = "Une commande, un client, un p
             </div>
           ))}
           {terme.length >= 2 && trouves?.q === terme && elements.length === 0 ? (
-            <p className="palette-rien">Rien pour « {terme} » : un numéro de commande, un nom, un téléphone, une référence…</p>
+            <p className="palette-rien">Rien pour «&nbsp;{terme}&nbsp;». Essayez un numéro de commande, un nom, un téléphone, une référence, ou ce que vous voulez faire (« livraison », « promotion »).</p>
           ) : null}
         </div>
         <div className="palette-pied" aria-hidden="true">

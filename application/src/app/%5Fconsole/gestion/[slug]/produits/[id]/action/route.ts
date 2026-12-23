@@ -107,6 +107,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
         },
       });
       if (error) return retour(messageCatalogue(error.hint, error.message));
+      if (f.get("publie") === "1" && !texte("categorie_id")) {
+        // En vitrine, dans aucun rayon : le dire (sauf si la boutique n'a pas de rayon du tout).
+        const { count } = await sb.from("categories").select("id", { count: "exact", head: true }).eq("boutique_id", b);
+        if (count) return retour("Fiche enregistrée. Le produit est en vitrine, mais dans aucun rayon : vos clients ne le trouvent que dans « Tout le catalogue » et par la recherche. Choisissez-lui un rayon, dans l'onglet Fiche.", true);
+      }
       return retour(f.get("publie") === "1" ? "Fiche enregistrée. Le produit est en vitrine." : "Fiche enregistrée. Le produit n'est pas en vitrine.", true);
     }
 

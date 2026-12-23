@@ -147,7 +147,7 @@ select pg_temp.verifie(jsonb_build_array(
   pg_temp.l(2, 'GANT-9', 'Gants', '{"prix_millimes": 7900, "options": {"taille": "9"}, "rayon": [{"slug": "securite", "nom": "Sécurité"}]}'),
   pg_temp.l(3, 'GANT-10', 'Gants', '{"prix_millimes": 7900, "options": {"taille": "10"}, "rayon": [{"slug": "securite", "nom": "Sécurité"}]}'),
   pg_temp.l(4, 'GANT-11', 'Gants', '{"prix_millimes": 7900}')), '{}', '[{"cle": "taille", "label": "Taille", "position": 0}]');
-select ok(pg_temp.dit(4, 'refus', 'Les variantes d''un même produit renseignent les mêmes colonnes%'), 'une taille oubliée est refusée');
+select ok(pg_temp.dit(4, 'refus', 'Les versions d''un même article renseignent les mêmes colonnes%'), 'une taille oubliée est refusée');
 select pg_temp.applique('{"etat": "vitrine", "rayons": "ignorer"}');
 select is((tests.prod('GANT-9')).publie::text || ' ' || coalesce((tests.prod('GANT-9')).categorie_id::text, 'sans rayon'), 'true sans rayon', 'en vitrine, et sans créer le rayon');
 select is((tests.var('GANT-9')).produit_id, (tests.var('GANT-10')).produit_id, 'deux tailles, un seul produit');

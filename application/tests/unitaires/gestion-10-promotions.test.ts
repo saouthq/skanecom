@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   ETATS_CODE, PEUT_PROMOUVOIR, TYPES_CODE, conditionsDe, jourLisible, messagePartage, messagePrixBarres, messagePromotions, offreDe, pluriel,
   type CodePromo, type EtatCode,
+  jourDeTunis, jusquA
 } from "@/lib/gestion/promotions";
 
 /* Les promotions : codes promo (ce qu'ils offrent, leurs conditions, le
@@ -181,5 +182,19 @@ describe("pluriel — « 1 déclinaison », « 12 déclinaisons »", () => {
   test("les milliers sont groupés à la française : « 1 500 déclinaisons »", () => {
     expect(lisible(pluriel(1500, "déclinaison"))).toBe("1 500 déclinaisons");
     expect(pluriel(1500, "déclinaison")).toMatch(/^1[  ]500 /);
+  });
+});
+
+describe("le dernier jour d'une opération", () => {
+  test("en toutes lettres ; le jour même, « ce soir, minuit »", () => {
+    // 23 h 30 à Tunis, le 30 : à Greenwich, 22 h 30.
+    const soir = new Date("2026-12-30T22:30:00Z");
+    expect(jusquA("2026-12-31", soir)).toBe("jusqu'au 31 décembre inclus");
+    expect(jusquA("2026-12-30", soir)).toBe("jusqu'à ce soir, minuit");
+    expect(jusquA("2027-01-02", soir)).toBe("jusqu'au 2 janvier 2027 inclus");
+  });
+  test("le jour est celui de Tunis : une heure avant minuit à Greenwich, on est déjà le lendemain", () => {
+    expect(jourDeTunis(new Date("2026-12-31T22:59:59Z"))).toBe("2026-12-31");
+    expect(jourDeTunis(new Date("2026-12-31T23:00:00Z"))).toBe("2027-01-01");
   });
 });

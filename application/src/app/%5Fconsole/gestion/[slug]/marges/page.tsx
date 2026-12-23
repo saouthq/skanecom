@@ -30,8 +30,14 @@ export default async function PageMarges({ params }: { params: Promise<{ slug: s
   // Allumé, mais pas pour ce rôle : c'est un écran réservé, pas une fonction coupée (alpha, Mourad N046).
   if (achats.actif && !achats.lisible) redirect(`/gestion/${slug}?reserve=marges`);
   // Le suivi des achats coupé : l'écran « fonction coupée » dit où l'allumer (revue de Luna n° 2, G3).
+  // Allumé, mais réservé à la direction (un employé, SkanEcom qui « regarde ») : le dire, au lieu de « coupé »
+  // (alpha, console N056 et mourad N046).
+  if (!achats.lisible && achats.actif) redirect(`/gestion/${slug}/aujourdhui?reserve=marges`);
   if (!achats.lisible) notFound();
-  const { data, error } = await sb.rpc("gestion_marges", { p_boutique_id: boutique.boutique_id });
+  const [{ data, error }, { data: lusTaux }] = await Promise.all([
+    sb.rpc("gestion_marges", { p_boutique_id: boutique.boutique_id }),
+    sb.rpc("gestion_tva_etat", { p_boutique_id: boutique.boutique_id }),
+  ]);
   if (error) throw new Error(`Marges illisibles : ${error.message}`);
   const m = data as Marges;
   // Les mois avant la première vente livrée ne disent rien : le tableau part de la première.
@@ -43,6 +49,10 @@ export default async function PageMarges({ params }: { params: Promise<{ slug: s
   const annee = m.mois.reduce((t, x) => ({ base: t.base + x.base, cout: t.cout + x.cout, sansTva: t.sansTva + x.sans_tva }), { base: 0, cout: 0, sansTva: 0 });
   // Une seule vente au taux connu, et la colonne « hors taxe » a quelque chose à dire.
   const enHt = m.mois.some((x) => x.base !== x.ventes_couvertes);
+  // Les articles sans taux, ni le leur ni celui de la boutique : chacun le sien, il n'y a plus rien à indiquer
+  // (alpha, console N055 : 18 articles sur 18 avaient le leur, et la page réclamait encore la TVA).
+  const taux = lusTaux as { defaut: number | null; articles: number; avec_taux: number } | null;
+  const sansTaux = taux && taux.defaut === null ? taux.articles - taux.avec_taux : 0;
   const couverture = (x: { ventes: number; ventes_couvertes: number }) => (x.ventes > 0 ? Math.round((x.ventes_couvertes / x.ventes) * 100) : 100);
 
   return (
@@ -78,13 +88,12 @@ export default async function PageMarges({ params }: { params: Promise<{ slug: s
           </section>
         </div>
 
-        {annee.sansTva > 0 || (m.tva_defaut === null && !enHt) ? (
+        {annee.sansTva > 0 || sansTaux > 0 ? (
           <p className="message message-attention" role="note" id="mg-tva">
             <span>
-              <b>Marge sur prix TTC : indiquez votre TVA.</b> {enHt
-                ? `Des articles vendus n'ont pas de taux : leur marge se compte sur le prix TTC, elle est trop belle.`
-                : `Sans le taux de vos articles, la marge soustrait un prix d'achat HT d'un prix de vente TTC : elle est trop belle.`}
-              {" "}<Link className="lien" href={lienReglages(slug, "tva")}>Choisir le taux de la boutique</Link>, ou celui d&apos;un article sur sa fiche (Prix et stock).
+              <b>{sansTaux > 0 ? `${sansTaux.toLocaleString("fr-FR")} article${sansTaux > 1 ? "s" : ""} sans taux de TVA.` : "Des articles vendus n'ont pas de taux de TVA."}</b>{" "}
+              Leur marge soustrait un prix d&apos;achat hors taxe d&apos;un prix de vente TTC : elle est trop belle.
+              {" "}<Link className="lien" href={lienReglages(slug, "tva")}>Choisir le taux de la boutique</Link>, ou <Link className="lien" href={`/gestion/${slug}/produits/saisie?manque=tva`}>celui de chaque article</Link>.
             </span>
           </p>
         ) : null}

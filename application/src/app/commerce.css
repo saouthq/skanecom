@@ -250,6 +250,8 @@ html:has(.barre-comparaison) .whatsapp-flottant { inset-block-end: calc(5.5rem +
   position: relative; display: grid; justify-items: center; align-content: center; gap: .1875rem; min-block-size: 3.5rem; padding: .375rem .25rem;
   border: 0; background: none; color: var(--theme-encre-doux); font: inherit; font-size: .6875rem; font-weight: 600; text-decoration: none; cursor: pointer;
 }
+/* Cinq mots sur 240 px : « Chercher » et « Favoris » se touchaient (alpha, 28/12). */
+@media (max-width: 18.75em) { .bo-onglet { padding-inline: 0; font-size: .5625rem; letter-spacing: -.01em; } }
 .bo-onglet[aria-current="page"] { color: var(--theme-encre); }
 .bo-onglet[aria-current="page"]::before { content: ""; position: absolute; inset-block-start: 0; inset-inline: 30%; block-size: 3px; border-radius: 0 0 3px 3px; background: var(--theme-accent); }
 .bo-onglet:focus-visible { outline: 2px solid var(--theme-encre); outline-offset: -4px; border-radius: var(--theme-radius-doux); }

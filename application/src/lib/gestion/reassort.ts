@@ -1,3 +1,4 @@
+import { chezBoutique } from "@/lib/typographie";
 import type { Role } from "@/lib/console/session";
 
 /* ============================================================================
@@ -50,7 +51,7 @@ export function telephoneLisible(tel: string): string {
 /** Le message à envoyer : la pièce, la boutique, le lien de la fiche. */
 export function messageRetour(p: Pick<PieceAttendue, "produit" | "libelle">, boutique: string, lien: string | null): string {
   const piece = p.libelle ? `${p.produit} (${p.libelle})` : p.produit;
-  return `Bonjour, bonne nouvelle : ${piece} est de retour chez ${boutique}.${lien ? ` À retrouver ici : ${lien}` : ""}`;
+  return `Bonjour, bonne nouvelle : ${piece} est de retour ${chezBoutique(boutique)}.${lien ? ` À retrouver ici : ${lien}` : ""}`;
 }
 
 export function messageReassort(indice: string | undefined, message: string): string {

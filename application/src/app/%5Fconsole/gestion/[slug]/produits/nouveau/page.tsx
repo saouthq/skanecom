@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Nouveau produit" };
 
 /* Un produit neuf, dans l'ordre où l'on y pense, au téléphone : sa photo (on
    l'a déjà), son nom, son prix, ses tailles et ses couleurs, et combien on en
-   a de chaque. Le reste (rayon, marque, référence, code-barres) attend sous
+   a de chaque, et son rayon. Le reste (marque, référence, code-barres) attend sous
    « Plus de détails » : tout se complète sur la fiche. Une commerçante de
    l'alpha trouvait la photo en septième, et des mots d'informaticien (23/12).
 
@@ -61,7 +61,7 @@ export default async function NouveauProduit({ params, searchParams }: {
   const axesDeLaBoutique = [...compte.entries()].sort((x, y) => y[1] - x[1]).map(([n]) => n).slice(0, 3);
   const axesProposes = [...axesDeLaBoutique, ...ex.axes.filter((n) => !axesDeLaBoutique.some((x) => x.toLowerCase() === n.toLowerCase()))];
   // Revenu après une erreur (sans script) avec un détail rempli : le pli reste ouvert.
-  const detailsRemplis = ["categorie_id", "marque", "sku", "code_barres", "poids", "tva"].some((c) => (v[c] ?? "") !== "");
+  const detailsRemplis = ["marque", "sku", "code_barres", "poids", "tva"].some((c) => (v[c] ?? "") !== "");
   const stocks = Object.fromEntries(Object.entries(v).filter(([c, x]) => c.startsWith("stock:") && typeof x === "string").map(([c, x]) => [c.slice(6), x as string]));
 
   return (
@@ -85,6 +85,17 @@ export default async function NouveauProduit({ params, searchParams }: {
           <label htmlFor="prix">Son prix <span className="facultatif">en dinars (TND)</span></label>
           <input id="prix" name="prix" required inputMode="decimal" defaultValue={v.prix ?? ""} placeholder="189,000" />
         </div>
+        {/* Le rayon avec le nom et le prix : caché plus bas, un article partait en vitrine sans rayon, sans qu'on le dise (alpha, nadia N068). */}
+        {categories.length ? (
+          <div className="champ np-rayon">
+            <label htmlFor="categorie">Dans quel rayon ?</label>
+            <Liste id="categorie" name="categorie_id" defaultValue={v.categorie_id ?? ""} aria-describedby="categorie-aide">
+              <option value="">Pas encore choisi</option>
+              {categories.map((c) => <option key={c.id} value={c.id}>{nomDe(c)}</option>)}
+            </Liste>
+            <p id="categorie-aide" className="aide">C&apos;est par lui que vos clients trouvent l&apos;article dans le menu.</p>
+          </div>
+        ) : null}
         <ChoixDeclinaisons
           titre={titreVersions(axesProposes.slice(0, 2))}
           exemples={{ axes: axesProposes, valeurs: [...axesDeLaBoutique.map(() => ""), ...ex.valeurs] }}
@@ -93,21 +104,12 @@ export default async function NouveauProduit({ params, searchParams }: {
         <StockDepart defauts={stocks} defaut={v.stock ?? ""} />
 
         <details className="np-plus" data-reste-ouvert="" open={detailsRemplis}>
-          <summary><span><b>Plus de détails</b> <span className="facultatif">rayon, marque, référence, code-barres, poids, TVA</span></span><Icone nom="bas" taille={16} /></summary>
+          <summary><span><b>Plus de détails</b> <span className="facultatif">marque, référence, code-barres, poids, TVA</span></span><Icone nom="bas" taille={16} /></summary>
           <div className="formulaire">
-            <div className="deux-colonnes">
-              <div className="champ">
-                <label htmlFor="categorie">Rayon</label>
-                <Liste id="categorie" name="categorie_id" defaultValue={v.categorie_id ?? ""}>
-                  <option value="">Sans rayon</option>
-                  {categories.map((c) => <option key={c.id} value={c.id}>{nomDe(c)}</option>)}
-                </Liste>
-              </div>
-              <div className="champ">
-                <label htmlFor="marque">Marque</label>
-                <input id="marque" name="marque" maxLength={80} defaultValue={v.marque ?? ""} list={marques.length ? "marques-connues" : undefined} autoComplete="off" />
-                {marques.length ? <datalist id="marques-connues">{marques.map((m) => <option key={m} value={m} />)}</datalist> : null}
-              </div>
+            <div className="champ">
+              <label htmlFor="marque">Marque</label>
+              <input id="marque" name="marque" maxLength={80} defaultValue={v.marque ?? ""} list={marques.length ? "marques-connues" : undefined} autoComplete="off" />
+              {marques.length ? <datalist id="marques-connues">{marques.map((m) => <option key={m} value={m} />)}</datalist> : null}
             </div>
             <div className="champ">
               <label htmlFor="sku">Votre référence</label>

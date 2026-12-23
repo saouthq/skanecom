@@ -1,3 +1,4 @@
+import { nomsEquipe } from "@/lib/gestion/noms";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -63,6 +64,7 @@ export default async function SkanFact({ params, searchParams }: {
   // Les autres rôles (une adresse partagée, tapée) : l'avis « réservé », jamais un écran d'erreur (la base les refuse).
   if (!COMPTES.includes(boutique.role)) redirect(`/gestion/${slug}?reserve=skanfact`);
   const sb = await clientSession();
+  const nomDe = await nomsEquipe(boutique.boutique_id);
   const [{ data, error }, { data: coupures }, { data: luTva }] = await Promise.all([
     sb.rpc("gestion_skanfact", { p_boutique_id: boutique.boutique_id }),
     // Les accès quittés (déconnectés, renouvelés) que SkanFact n'a pas encore coupés.
@@ -237,7 +239,7 @@ export default async function SkanFact({ params, searchParams }: {
                   <div className="carte-tete">
                     <div>
                       <h2 id="t-sf-connexion" className="carte-titre-icone"><Icone nom={coupee ? "alerte" : "succes"} /> {coupee ? `Coupée : ${c.nom}` : `Connecté à ${c.nom}`}</h2>
-                      <p>Connectée {quand(c.connecte_le, maintenant)}{c.connecte_par ? ` par ${c.connecte_par}` : ""}.</p>
+                      <p>Connectée {quand(c.connecte_le, maintenant)}{c.connecte_par ? ` par ${nomDe(c.connecte_par)}` : ""}.</p>
                     </div>
                   </div>
                   <dl className="liste-def fa-fiche">

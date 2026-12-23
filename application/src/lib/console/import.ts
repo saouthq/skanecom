@@ -1,6 +1,6 @@
 import { chiffresLatins } from "@/lib/chiffres";
 import { CODE_BARRES } from "@/lib/gestion/codes";
-import type { Colonne } from "./import-colonnes";
+import { nouvellesCaracteristiques, type Colonne } from "./import-colonnes";
 import type { Lignes } from "./tableur";
 
 /* ============================================================================
@@ -12,7 +12,7 @@ import type { Lignes } from "./tableur";
    ici chaque ligne se lit d'après ce choix.
 
    FORMAT : une ligne par ARTICLE vendu (une référence). Un produit à plusieurs
-   déclinaisons répète son nom sur chacune de ses lignes.
+   versions (tailles, couleurs) répète son nom sur chacune de ses lignes.
 
    · Rayon : « Outillage > Perceuses » crée ou retrouve le rayon et son parent
      (trois niveaux au plus, comme au backoffice).
@@ -23,6 +23,11 @@ import type { Lignes } from "./tableur";
      une ERREUR : la ligne est refusée. Le reste (code-barres tronqué, stock
      négatif, poids illisible) est une ALERTE : la cellule est laissée de côté,
      l'article passe.
+   · Un fichier SANS colonne de référence (un cahier recopié, la liste d'un
+     libraire) passe aussi : chaque ligne en reçoit une, son code-barres ou
+     « ROBE-LONGUE-S-NOI », comme un article créé à la main. La base retrouve
+     d'abord l'article par son code-barres, puis par son nom et ses versions :
+     le même fichier redéposé met à jour, il ne double rien (migration 134900).
    ========================================================================== */
 
 export type LigneImport = {
@@ -32,6 +37,8 @@ export type LigneImport = {
   /** L'adresse de la fiche (un export de la boutique repris) : elle désigne le produit, son nom peut changer. */
   adresse: string;
   reference: string;
+  /** Le fichier n'a pas de référence : celle qu'on donnera à l'article s'il est nouveau. */
+  reference_proposee: string | null;
   /** Le code-barres du fabricant (EAN, UPC…), s'il est dans le fichier. */
   code_barres: string | null;
   prix_millimes: number | null;
@@ -86,6 +93,25 @@ export function cleAxe(texte: string): string {
   return slug(texte, 40).replace(/-/g, "_");
 }
 
+/** Une référence proposée pour un article : la base (son nom), puis trois lettres
+ *  par valeur (« VALISE-CABINE-GRA-NOI »). La même à la main et par un fichier. */
+export function referenceProposee(base: string, valeurs: string[]): string {
+  const tete = slug(base, 24).toUpperCase() || "REF";
+  const queue = valeurs.map((v) => slug(v, 12).replace(/-/g, "").slice(0, 3).toUpperCase()).filter(Boolean);
+  return [tete, ...queue].join("-").slice(0, 60);
+}
+
+/** Un code long passé par Excel en nombre : « 9,78997E+12 », ou ses derniers chiffres mis à zéro
+ *  (« 9789970000000 », dont la clé de contrôle ne tombe plus juste). Il ne désigne plus aucun article. */
+export function codeAbime(texte: string): boolean {
+  const code = texte.replace(/\s+/g, "");
+  if (/^\d+([.,]\d+)?E\+?\d+$/i.test(code)) return true;
+  if (!/^\d{8}0{5}$/.test(code)) return false;
+  const somme = [...code].reduce((s, c, i) => s + Number(c) * (i % 2 ? 3 : 1), 0);
+  return somme % 10 !== 0;
+}
+const REPARER = "dans Excel, passez la colonne en « Texte » (clic droit, Format de cellule), recopiez les codes, puis redéposez le fichier";
+
 /** « 1 234,500 TND » → 1234500 millimes. `null` si vide, NaN si illisible. */
 export function millimes(texte: string): number | null {
   let t = chiffresLatins(texte).toLowerCase().replace(/tnd|dt|d\.t\.?|د\.ت|dinars?/g, "").replace(/[\s  ]/g, "")
@@ -139,7 +165,7 @@ export function valeurCaracteristique(v: string, a: AttributImport): string | un
 }
 
 const LIGNE_VIDE = (ligne: number): LigneImport => ({
-  ligne, produit: "", produit_slug: "", adresse: "", reference: "", code_barres: null, prix_millimes: null, prix_ht_millimes: null, prix_barre_millimes: null,
+  ligne, produit: "", produit_slug: "", adresse: "", reference: "", reference_proposee: null, code_barres: null, prix_millimes: null, prix_ht_millimes: null, prix_barre_millimes: null,
   prix_pro_millimes: null, prix_achat_millimes: null, tva: null, stock: null, stock_a_vendre: false, stock_lieux: {}, seuil: null, rayon: [], marque: null,
   description: null, poids_grammes: null, publie: null, en_vente: null, options: {}, caracteristiques: {}, erreurs: [], alertes: [],
 });
@@ -155,14 +181,16 @@ export function lisLignes(tableau: Lignes, entete: number, colonnes: Colonne[], 
     if (c.cible !== "axe") continue;
     const label = (c.axe ?? c.nom).trim().slice(0, 40);
     const cle = cleAxe(label);
-    if (!cle || axes.some((a) => a.cle === cle)) { erreurs.push(`La déclinaison « ${label} » est illisible ou en double.`); continue; }
+    if (!cle || axes.some((a) => a.cle === cle)) { erreurs.push(`La colonne de versions « ${label} » est illisible, ou choisie deux fois.`); continue; }
     axes.push({ cle, label, position: axes.length });
     cleDeColonne.set(c.index, cle);
   }
   // (six par article, vérifiées ligne à ligne ; un catalogue entier en a davantage, d'un rayon à l'autre)
-  if (axes.length > 30) erreurs.push(`Trente déclinaisons différentes au plus dans un fichier ; vous en avez choisi ${axes.length}.`);
+  if (axes.length > 30) erreurs.push(`Trente colonnes de versions au plus dans un fichier ; vous en avez choisi ${axes.length}.`);
   if (erreurs.length > 0) return { lignes: [], axes, erreurs };
-  const attributDe = new Map(attributs.map((a) => [`car:${a.cle}`, a]));
+  // Une caractéristique choisie « nouvelle » se lit comme celles de la boutique ; la base la crée en important.
+  const attributDe = new Map([...attributs, ...nouvellesCaracteristiques(colonnes)].map((a) => [`car:${a.cle}`, a]));
+  const sansReference = !colonnes.some((c) => c.cible === "reference");
 
   const lignes: LigneImport[] = [];
   // Une adresse par nom de produit : deux noms différents n'en partagent jamais une (coupés à 80 lettres, deux
@@ -198,7 +226,7 @@ export function lisLignes(tableau: Lignes, entete: number, colonnes: Colonne[], 
         }
         continue;
       }
-      const attribut = attributDe.get(col.cible);
+      const attribut = attributDe.get(col.cible === "car+" ? `car:${col.nouvelle?.cle}` : col.cible);
       if (attribut) {
         const valeur = valeurCaracteristique(v, attribut);
         if (valeur === undefined) l.alertes.push(`« ${attribut.label} » : un nombre est attendu, pas « ${v} »`);
@@ -208,12 +236,19 @@ export function lisLignes(tableau: Lignes, entete: number, colonnes: Colonne[], 
       switch (col.cible) {
         case "axe": l.options[cleDeColonne.get(col.index)!] = v.slice(0, 80); break;
         case "produit": l.produit = v.replace(/\s+/g, " ").slice(0, 200); break;
-        case "reference": l.reference = v.replace(/\.0+$/, "").slice(0, 64); break;
+        case "reference":
+          if (codeAbime(v)) l.erreurs.push(`Référence « ${v} » abîmée par Excel : ${REPARER}`);
+          l.reference = v.replace(/\.0+$/, "").slice(0, 64);
+          break;
         case "adresse": l.adresse = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(v) ? v : ""; break;
         case "code_barres": {
-          // Un tableur garde parfois un EAN en nombre : « 3,22061E+12 » ou « 3220610012345.0 ».
-          const code = v.replace(/\s+/g, "").replace(/\.0+$/, "");
-          if (/^\d+([.,]\d+)?E\+?\d+$/i.test(code)) l.alertes.push(`Code-barres « ${v} » : le tableur l'a arrondi, laissé de côté. Passez la colonne en « Texte » et recollez les codes`);
+          // Un tableur garde parfois un EAN en nombre : « 3,22061E+12 » ou « 3220610012345.0 ». Un ISBN s'écrit
+          // avec des tirets (« 978-9973-19-001-1 ») : la douchette, elle, le lit sans.
+          let code = v.replace(/\s+/g, "").replace(/\.0+$/, "");
+          const nu = code.replace(/-/g, "");
+          if (/^(\d{13}|\d{9}[\dX])$/i.test(nu)) code = nu.toUpperCase();
+          // Sans référence, c'est lui qui désigne l'article : abîmé, la ligne ne peut pas passer.
+          if (codeAbime(code)) (sansReference ? l.erreurs : l.alertes).push(`Code-barres « ${v} » abîmé par Excel${sansReference ? "" : ", laissé de côté"} : ${REPARER}`);
           else if (!CODE_BARRES.test(code)) l.alertes.push(`Code-barres illisible : « ${v} » (4 à 40 chiffres ou lettres), laissé de côté`);
           else l.code_barres = code;
           break;
@@ -286,11 +321,13 @@ export function lisLignes(tableau: Lignes, entete: number, colonnes: Colonne[], 
     }
     // La ligne « TOTAL » au bas d'un état de caisse n'est pas un article.
     if (TOTAL.test(l.reference || l.produit) && l.prix_millimes === null && l.prix_ht_millimes === null) continue;
-    if (!l.reference) l.erreurs.push("Référence manquante");
-    if (Object.keys(l.options).length > 6) l.erreurs.push("Six déclinaisons au plus pour un article (taille, couleur…)");
+    if (sansReference && (l.code_barres || l.produit)) {
+      l.reference_proposee = l.code_barres ?? referenceProposee(l.produit, axes.map((a) => l.options[a.cle] ?? ""));
+    } else if (!l.reference) l.erreurs.push(sansReference ? "Ni nom ni code-barres : on ne sait pas de quel article il s'agit" : "Référence manquante");
+    if (Object.keys(l.options).length > 6) l.erreurs.push("Six colonnes de versions au plus pour un article (taille, couleur…)");
     const cle = l.produit.toLowerCase();
     if (cle && !adresseDe.has(cle)) {
-      const base = slug(l.produit) || slug(l.reference) || `article-${l.ligne}`;
+      const base = slug(l.produit) || slug(l.reference || l.code_barres || "") || `article-${l.ligne}`;
       let adresse = base;
       for (let n = 2; prises.has(adresse); n++) adresse = `${slug(base, 74)}-${n}`;
       adresseDe.set(cle, adresse);
@@ -329,7 +366,7 @@ export function lisLignes(tableau: Lignes, entete: number, colonnes: Colonne[], 
 /** Le modèle à télécharger : les en-têtes et trois exemples (un article simple, un produit en deux tailles). */
 export function modeleCsv(): string {
   return [
-    "Référence;Désignation;Rayon;Marque;PV TTC;PA HT;TVA;Quantité;Code-barres;Poids (kg);Description;Déclinaison : Taille",
+    "Référence;Désignation;Rayon;Marque;PV TTC;PA HT;TVA;Quantité;Code-barres;Poids (kg);Description;Taille",
     "PER-750;Perceuse à percussion 750 W;Outillage > Perceuses;Bosch;189,000;128,500;19;12;6191234500016;2,6;Mandrin 13 mm, coffret;",
     "GANT-9;Gants de protection;Sécurité;;7,900;4,570;19;40;6191234500023;0,08;;9",
     "GANT-10;Gants de protection;Sécurité;;7,900;4,570;19;35;6191234500030;0,08;;10",

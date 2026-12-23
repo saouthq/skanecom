@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { NOMS_RESEAU } from "@/lib/reseaux";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Gabarit } from "@/components/Gabarit";
@@ -22,7 +23,6 @@ export const revalidate = 300;
 export const metadata: Metadata = { title: t.contact.titre };
 
 const ICONES_RESEAU = { instagram: Instagram, facebook: Facebook, tiktok: TikTok };
-const NOMS_RESEAU = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok" };
 
 type Params = { params: Promise<{ boutique: string }>; searchParams: Promise<{ demande?: string; erreur?: string }> };
 

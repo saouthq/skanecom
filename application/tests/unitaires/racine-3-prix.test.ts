@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { DEVISE, dinarsVersMillimes, formateMontant, formatePrix, millimesVersDinars, prixDecimal } from "@/lib/prix";
+import { DEVISE, dinarsVersMillimes, formateMontant, formatePrix, millimesVersDinars, prixDecimal, ancienPrixCarte } from "@/lib/prix";
 
 /* Le dinar a trois décimales, toujours écrites ; la virgule pour les
    décimales, l'espace insécable (U+00A0) pour les milliers. */
@@ -139,5 +139,17 @@ describe("dinarsVersMillimes / millimesVersDinars — les bornes d'un filtre", (
     // Un prix rond en dinars reste tel quel dans les deux sens.
     expect(Math.floor(millimesVersDinars(189_000))).toBe(189);
     expect(Math.ceil(millimesVersDinars(189_000))).toBe(189);
+  });
+});
+
+describe("ancienPrixCarte : l'ancien prix à barrer sur une carte", () => {
+  test("celui du prix affiché, le plus bas", () => {
+    expect(ancienPrixCarte([{ prix_millimes: 101_000, prix_barre_millimes: 119_000 }, { prix_millimes: 140_000, prix_barre_millimes: 160_000 }])).toBe(119_000);
+    expect(ancienPrixCarte([{ prix_millimes: 101_000, prix_barre_millimes: 119_000 }, { prix_millimes: 101_000, prix_barre_millimes: 125_000 }])).toBe(125_000);
+  });
+  test("jamais celui d'une autre version, ni un prix barré qui n'est pas plus haut", () => {
+    expect(ancienPrixCarte([{ prix_millimes: 101_000 }, { prix_millimes: 140_000, prix_barre_millimes: 160_000 }])).toBeNull();
+    expect(ancienPrixCarte([{ prix_millimes: 101_000, prix_barre_millimes: 101_000 }])).toBeNull();
+    expect(ancienPrixCarte([])).toBeNull();
   });
 });

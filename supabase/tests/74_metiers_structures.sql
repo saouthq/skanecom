@@ -9,7 +9,8 @@ select plan(3);
 select results_eq(
   $$ select code, definition ->> 'theme' from plateforme.metiers order by position $$,
   $$ values ('mode', 'immersif'), ('beaute', 'editorial'), ('bijoux', 'immersif'), ('high_tech', 'commerce'),
-            ('maison', 'bento'), ('alimentation', 'bento'), ('outillage', 'commerce'), ('bagages', 'editorial') $$,
+            ('maison', 'bento'), ('alimentation', 'bento'), ('outillage', 'commerce'), ('bagages', 'editorial'),
+            ('librairie', 'commerce'), ('enfants', 'bento'), ('electromenager', 'commerce'), ('parapharmacie', 'commerce') $$,
   'chaque métier pose la structure qui lui va');
 
 -- Une boutique vide reçoit le préréglage de la quincaillerie : la structure Commerce.

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
-  choixDeClair, choixEnClair, groupesAlertes, messageImport, nomRefusees, optionsDuFormulaire, phraseAnnulation, phraseBilan, refuseesCsv, reponseModele,
-  type AnnulationImport, type BilanImport,
+  changementsDits, choixDeClair, choixEnClair, colonneDouteuse, groupesAlertes, messageImport, nomRefusees, optionsDuFormulaire, phraseAnnulation, phraseBilan, refuseesCsv, reponseModele, resumeChangements,
+  type AnnulationImport, type BilanImport, type ChangementsImport,
 } from "@/lib/console/import-ecran";
 
 /* L'import, côté écran (lib/console/import-ecran.ts) : les choix, les phrases, les lignes refusées. */
@@ -32,6 +32,36 @@ describe("les phrases", () => {
     expect(phraseAnnulation(annulation({ articles_retires: 2, declinaisons_retirees: 1, remis: 1, stocks_rendus: 3, rayons_retires: 1, gardes_total: 1 })))
       .toBe("Import annulé : 2 articles retirés, 1 version retirée, 1 référence remise comme avant, 3 stocks repris, 1 rayon retiré. 1 article a bougé depuis et reste tel quel.");
     expect(phraseAnnulation(annulation({}))).toBe("Import annulé : rien à défaire.");
+  });
+});
+
+describe("ce qui change sur des articles déjà là", () => {
+  test("chaque valeur, avant et après, avec son écart ; un prix qui tombe de moitié se voit", () => {
+    expect(changementsDits({ prix: [412_750, 398_000], barre: [500_000, null], stock: [7, 6], poids: [2_600, 180], tva: [7, 19], versions: [{}, { taille: "38", couleur: "Noir" }] })).toEqual([
+      { cle: "prix", libelle: "Prix de vente", avant: "412,750", apres: "398,000", ecart: "−4 %" },
+      { cle: "barre", libelle: "Prix barré", avant: "500,000", apres: "rien" },
+      { cle: "tva", libelle: "TVA", avant: "7 %", apres: "19 %" },
+      { cle: "stock", libelle: "Stock", avant: "7", apres: "6" },
+      { cle: "poids", libelle: "Poids", avant: "2,6 kg", apres: "180 g", ecart: "−93 %" },
+      { cle: "versions", libelle: "Version", avant: "une seule", apres: "38, Noir" },
+    ]);
+    expect(changementsDits({ prix: [229_000, 13_900] })[0]).toMatchObject({ fort: true, ecart: "−94 %" });
+    expect(changementsDits({ prix: [10_000, 20_000], achat: [null, 5_000], versions: [null, null] }).map((c) => [c.avant, c.apres, c.fort])).toEqual([["10,000", "20,000", true], ["rien", "5,000", undefined], ["une seule", "une seule", undefined]]);
+  });
+
+  const c = (par: ChangementsImport["par"], forts = 0): ChangementsImport => ({ total: 1, pareils: 0, forts, par, lignes: [] });
+  const p = (montent = 0, baissent = 0, neufs = 0, tombent = 0) => ({ montent, baissent, neufs, tombent });
+  test("le résumé : combien montent, combien baissent", () => {
+    expect(resumeChangements(c({ prix: p(300, 112), achat: p(0, 0, 2), barre: p(0, 0, 0, 1), stock: p(1, 1), poids: p(5) })))
+      .toEqual(["412 prix de vente : 300 montent, 112 baissent", "2 prix d'achat : 2 s'ajoutent", "1 prix barré : 1 disparaît", "2 stocks : 1 monte, 1 baisse"]);
+    expect(resumeChangements(c({ prix: p(0, 0, 1, 2) }))).toEqual(["3 prix de vente : 1 s'ajoute, 2 disparaissent"]);
+  });
+  test("une colonne douteuse : un tiers des prix double, ou tombe de moitié", () => {
+    expect(colonneDouteuse(c({ prix: p(4, 5) }, 3))).toBe(true);
+    expect(colonneDouteuse(c({ prix: p(4, 6) }, 3))).toBe(false);
+    expect(colonneDouteuse(c({ prix: p(1, 1) }, 2))).toBe(false);
+    expect(colonneDouteuse(c({ stock: p(1) }))).toBe(false);
+    expect(colonneDouteuse(undefined)).toBe(false);
   });
 });
 

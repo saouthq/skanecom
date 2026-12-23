@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { strToU8, zipSync } from "fflate";
 import { lisLignes, type AttributImport } from "@/lib/console/import";
-import { cleEntete, colonnesChoisies, GROUPES_CHAMPS, libelleCible, manques, rapproche, trouveEntete, type Cible, type Colonne } from "@/lib/console/import-colonnes";
+import { cleEntete, colonnesChoisies, GROUPES_CHAMPS, libelleCible, manques, nouvellesCaracteristiques, rapproche, trouveEntete, type Cible, type Colonne } from "@/lib/console/import-colonnes";
 import { litTableur } from "@/lib/console/tableur";
 
 /* « Vos colonnes » (lib/console/import-colonnes.ts) : les fichiers d'une caisse rapprochés du catalogue. */
@@ -91,9 +91,30 @@ describe("rapproche", () => {
       .toEqual(["reference", "produit", "prix_ht", "prix_pro", "prix_barre", "seuil", "publie", "en_vente", "tva"]);
   });
 
-  test("une colonne inconnue est ignorée, jamais devinée ; une taille est signalée sans être choisie", () => {
+  test("une colonne inconnue est ignorée, jamais devinée ; une taille est une version, une dimension se signale", () => {
     expect(une("Emplacement")).toEqual({ index: 0, nom: "Emplacement", cible: "ignorer", exemples: ["x"], reconnue: false });
-    expect(une("Pointure")).toMatchObject({ cible: "ignorer", reconnue: false, note: expect.stringContaining("Ressemble à une déclinaison") });
+    expect(une("Pointure")).toMatchObject({ cible: "axe", axe: "Pointure", reconnue: true });
+    expect(une("Dimensions")).toMatchObject({ cible: "ignorer", reconnue: false, note: expect.stringContaining("L'acheteur doit-il la choisir") });
+    expect(une("Remise libraire HT", "14,300")).toMatchObject({ cible: "ignorer", reconnue: false, note: expect.stringContaining("Prix d'achat HT") });
+  });
+
+  test("ce qui change d'une ligne à l'autre d'un même article est proposé comme version", () => {
+    const lis = (b: string) => rapproche([["Produit", "Contenance"], ["Huile", "250 ml"], ["Huile", b]], 0, RIEN)[1];
+    expect(lis("500 ml")).toMatchObject({ cible: "axe", axe: "Contenance", reconnue: true });
+    expect(lis("250 ml")).toMatchObject({ cible: "ignorer", reconnue: false });
+  });
+
+  test("les colonnes d'un libraire : tout se reconnaît, l'auteur devient une nouvelle caractéristique", () => {
+    const noms = ["ISBN", "Titre", "Auteur", "Éditeur", "Rayon", "Prix public TTC", "TVA", "Qté", "Poids (g)", "Nombre de pages"];
+    const c = rapproche([noms, ["9789973190011", "L'Été", "L. Mansour", "Du Phare", "Romans", "22,000", "0", "6", "320", "210"]], 0, RIEN);
+    expect(c.map((x) => x.cible)).toEqual(["code_barres", "produit", "car+", "marque", "rayon", "prix", "tva", "stock", "poids_g", "car+"]);
+    expect(c[0].note).toContain("Sert aussi de référence");
+    expect(c[2].nouvelle).toEqual({ cle: "auteur", label: "Auteur", unite: null, type: "texte" });
+    expect(c[3].note).toContain("par éditeur");
+    expect(c[9].nouvelle).toMatchObject({ cle: "nombre_de_pages", type: "nombre" });
+    // La boutique l'a déjà : c'est la sienne.
+    expect(une("Auteur", "L. Mansour", { ...RIEN, attributs: [{ cle: "auteur", label: "Auteur", unite: null, type: "texte" }] }).cible).toBe("car:auteur");
+    expect(une("Caractéristique : Puissance (W)", "750")).toMatchObject({ cible: "car+", nouvelle: { cle: "puissance", label: "Puissance", unite: "W", type: "nombre" } });
   });
 
   test("les colonnes de notre export", () => {
@@ -174,8 +195,8 @@ describe("colonnesChoisies", () => {
   const choisis = (choix: Record<number, Cible>) => colonnesChoisies(proposees, (i) => choix[i] ?? null, contexte);
 
   test("ce qui n'est pas renvoyé garde la proposition, une cible inconnue aussi", () => {
-    expect((choisis({}) as Colonne[]).map((c) => c.cible)).toEqual(["reference", "produit", "prix", "ignorer"]);
-    expect((choisis({ 3: "n'importe quoi" }) as Colonne[])[3].cible).toBe("ignorer");
+    expect((choisis({}) as Colonne[]).map((c) => c.cible)).toEqual(["reference", "produit", "prix", "axe"]);
+    expect((choisis({ 3: "n'importe quoi" }) as Colonne[])[3].cible).toBe("axe");
   });
   test("une déclinaison prend le nom de sa colonne ; quittée, elle ne le garde pas", () => {
     expect((choisis({ 3: "axe" }) as Colonne[])[3]).toMatchObject({ cible: "axe", axe: "Coloris" });
@@ -185,17 +206,39 @@ describe("colonnesChoisies", () => {
   });
   test("deux colonnes pour le même champ, pas de référence, rien d'autre que la référence : une phrase", () => {
     expect(choisis({ 3: "produit" })).toBe("« Nom » et « Coloris » sont toutes les deux « Nom de l'article » : gardez-en une, ignorez l'autre.");
-    expect(choisis({ 0: "ignorer" })).toContain("Il manque la référence");
-    expect(choisis({ 1: "ignorer", 2: "ignorer" })).toContain("Seule la référence est choisie");
+    // Sans référence, le nom suffit ; sans l'un ni l'autre, non.
+    expect((choisis({ 0: "ignorer" }) as Colonne[]).map((c) => c.cible)).toEqual(["ignorer", "produit", "prix", "axe"]);
+    expect(choisis({ 0: "ignorer", 1: "ignorer" })).toContain("Il manque ce qui désigne chaque article");
+    expect(choisis({ 1: "ignorer", 2: "ignorer", 3: "ignorer" })).toContain("Seule la référence est choisie");
+    expect(choisis({ 0: "ignorer", 2: "ignorer", 3: "ignorer" })).toContain("Seul le nom est choisi");
+    expect(choisis({ 0: "code_barres", 1: "ignorer", 2: "ignorer", 3: "ignorer" })).toContain("Seul le code-barres est choisi");
     expect(choisis({ 2: "poids_kg", 3: "poids_g" })).toContain("Le poids est choisi deux fois");
+  });
+});
+
+describe("une nouvelle caractéristique", () => {
+  const contexte = { attributs: [{ cle: "matiere", label: "Matière", unite: null, type: "texte" as const }], lieux: [] };
+  const choisit = (noms: string[], choix: Record<number, Cible>) => colonnesChoisies(rapproche([noms, noms.map(() => "x")], 0, contexte), (i) => choix[i] ?? null, contexte);
+
+  test("elle naît de sa colonne ; une que la boutique a déjà reste la sienne", () => {
+    const c = choisit(["Réf", "Origine", "Matière"], { 1: "car+", 2: "car+" }) as Colonne[];
+    expect(c[1]).toMatchObject({ cible: "car+", nouvelle: { cle: "origine", label: "Origine" } });
+    expect(c[2]).toMatchObject({ cible: "car:matiere", nouvelle: undefined });
+    expect(nouvellesCaracteristiques(c)).toEqual([{ cle: "origine", label: "Origine", unite: null, type: "texte" }]);
+  });
+  test("deux fois la même, un nom sans lettre latine, plus de douze : une phrase", () => {
+    expect(choisit(["Réf", "Origine", "origine"], { 1: "car+", 2: "car+" })).toContain("sont toutes les deux « Origine »".replace("Origine", "origine"));
+    expect(choisit(["Réf", "اللون"], { 1: "car+" })).toContain("lettres latines");
+    const noms = ["Réf", ...Array.from({ length: 13 }, (_, i) => `Truc ${i}`)];
+    expect(choisit(noms, Object.fromEntries(noms.slice(1).map((_, i) => [i + 1, "car+"])))).toContain("Douze nouvelles caractéristiques au plus");
   });
 });
 
 describe("libelleCible et manques", () => {
   test("chaque choix a son nom", () => {
     const contexte = { attributs: [{ cle: "puissance", label: "Puissance", unite: "W", type: "nombre" as const }], lieux: [{ id: "l1", nom: "Dépôt" }] };
-    expect(["ignorer", "stock_a_vendre", "adresse", "lieu:l1", "lieu:x", "car:puissance", "car:x", "prix", "inconnue"].map((c) => libelleCible(c, contexte))).toEqual(
-      ["Ignorer cette colonne", "Stock à vendre", "Adresse de la fiche", "Stock : Dépôt", "Stock : un lieu", "Puissance", "Caractéristique", "Prix de vente TTC", "inconnue"]);
+    expect(["ignorer", "stock_a_vendre", "adresse", "lieu:l1", "lieu:x", "car:puissance", "car:x", "car+", "prix", "inconnue"].map((c) => libelleCible(c, contexte))).toEqual(
+      ["Ignorer cette colonne", "Stock à vendre", "Adresse de la fiche", "Stock : Dépôt", "Stock : un lieu", "Puissance", "Caractéristique", "Nouvelle caractéristique", "Prix de vente TTC", "inconnue"]);
     expect(GROUPES_CHAMPS.flatMap((g) => g.champs).every((c) => c.libelle)).toBe(true);
   });
 
@@ -204,5 +247,9 @@ describe("libelleCible et manques", () => {
     expect(pour("Réf", "Poids (kg)")[0]).toBe("Sans le nom ni le prix de vente, seuls les articles déjà au catalogue se mettent à jour : une référence nouvelle sera refusée.");
     expect(pour("Réf", "Nom", "PV", "Stock : Dépôt", "Rayon", "PA HT", "TVA", "EAN")).toEqual(["Pas dans ce fichier : le poids, la description. Rien ne se perd au catalogue ; vous compléterez sur les fiches, ou par un second fichier avec la référence."]);
     expect(pour("Réf", "Nom", "PV", "Stock", "Rayon", "PA HT", "TVA", "EAN", "Poids (g)", "Description")).toEqual([]);
+    // Sans référence : on dit d'où viendra la sienne, et que le même fichier ne double rien.
+    expect(pour("Nom", "PV")[0]).toContain("rien n'est créé deux fois");
+    expect(pour("Nom", "PV")[1]).toEndWith("ou par un second fichier.");
+    expect(pour("ISBN", "Titre", "PV")[0]).toContain("le code-barres en tient lieu");
   });
 });

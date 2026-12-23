@@ -24,8 +24,8 @@ const enDinars = (m: number | null) => (m ? String(Math.round(m / 1000)) : "");
 
 function Fixer({ slug, mois, valeur, libelle, ouvert, propose }: {
   slug: string; mois: string; valeur: number | null; libelle: string; ouvert?: boolean;
-  /** La valeur est une proposition (le mois dernier, plus 10 %), pas un objectif posé. */
-  propose?: boolean;
+  /** D'où vient la valeur proposée (« le mois dernier : 258 TND ») ; rien si l'objectif est déjà posé. */
+  propose?: string | null;
 }) {
   return (
     <details className="ob-fixer" open={ouvert || undefined}>
@@ -37,7 +37,7 @@ function Fixer({ slug, mois, valeur, libelle, ouvert, propose }: {
           <input id={`objectif-${mois}`} name="montant" inputMode="numeric" defaultValue={enDinars(valeur)} placeholder="Ex. 20000" autoComplete="off" />
           <span className="aide">
             {propose && valeur
-              ? "Proposé : le mois dernier, plus 10 %, arrondi. À changer à votre main ; vide, pas d'objectif."
+              ? `Proposé : ${propose}, plus 10 %, arrondi au-dessus. À changer à votre main ; vide, pas d'objectif.`
               : "Ce qui doit être livré — donc encaissé — dans le mois. Vide : pas d'objectif."}
           </span>
         </div>
@@ -69,7 +69,8 @@ export function ObjectifMois({ o, slug, peutFixer }: { o: Objectif; slug: string
         </div>
         {peutFixer ? (
           <Fixer slug={slug} mois={suivant} valeur={o.objectif_suivant ?? suggestion(o.projection)}
-                 libelle={o.objectif_suivant ? "Changer" : `Fixer l'objectif ${duMois(suivant)}`} ouvert={!o.objectif_suivant} propose={!o.objectif_suivant} />
+                 libelle={o.objectif_suivant ? "Changer" : `Fixer l'objectif ${duMois(suivant)}`} ouvert={!o.objectif_suivant}
+                 propose={o.objectif_suivant ? null : `${nom} devrait finir vers ${TND(o.projection)}`} />
         ) : (
           <p className="discret">La direction fixe l&apos;objectif du mois.</p>
         )}
@@ -91,7 +92,7 @@ export function ObjectifMois({ o, slug, peutFixer }: { o: Objectif; slug: string
           </div>
         </div>
         {peutFixer ? (
-          <Fixer slug={slug} mois={o.mois} valeur={propose} libelle={`Fixer l'objectif ${duMois(o.mois)}`} ouvert propose />
+          <Fixer slug={slug} mois={o.mois} valeur={propose} libelle={`Fixer l'objectif ${duMois(o.mois)}`} ouvert propose={`${EXACT(o.mois_dernier)} le mois dernier`} />
         ) : (
           <p className="discret">La direction fixe l&apos;objectif du mois.</p>
         )}

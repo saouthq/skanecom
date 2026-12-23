@@ -70,7 +70,7 @@ const PAR_STRUCTURE: Record<Structure, Brut> = {
    « Robe longue en lin », une parfumerie (éditorial) la valise, le
    high-tech (commerce) la perceuse. Le métier se reconnaît à ses rayons
    (posés avec lui) : deux en commun suffisent ; sinon, la structure. */
-type Metier = "mode" | "bijoux" | "beaute" | "bagages" | "high_tech" | "maison" | "outillage" | "alimentation";
+type Metier = "mode" | "bijoux" | "beaute" | "bagages" | "high_tech" | "maison" | "outillage" | "alimentation" | "librairie" | "enfants" | "electromenager" | "parapharmacie";
 
 const RAYONS_METIER: Record<Metier, string[]> = {
   mode: ["femme", "homme", "chaussures", "accessoires"],
@@ -81,6 +81,10 @@ const RAYONS_METIER: Record<Metier, string[]> = {
   maison: ["cuisine-et-table", "decoration", "linge-de-maison", "luminaires", "rangement"],
   outillage: ["outillage-electroportatif", "outillage-a-main", "quincaillerie", "protection", "jardin"],
   alimentation: ["huiles-d-olive", "dattes-et-fruits-secs", "miels-et-confitures", "epices-et-harissa", "coffrets-cadeaux"],
+  librairie: ["romans", "jeunesse", "bd-et-mangas", "scolaire", "essais", "papeterie"],
+  enfants: ["bebe", "fille", "garcon", "jouets", "poussettes-et-sieges"],
+  electromenager: ["froid", "lavage", "cuisson", "climatisation-et-chauffage", "petit-electromenager", "entretien-de-la-maison"],
+  parapharmacie: ["visage", "corps", "cheveux", "solaires", "bebe-et-maman", "complements-alimentaires", "hygiene"],
 };
 
 const PAR_METIER: Record<Metier, Brut> = {
@@ -106,6 +110,30 @@ const PAR_METIER: Record<Metier, Brut> = {
     axes: ["Contenance", "Origine", "Conditionnement"],
     valeurs: ["50 cl, 1 L", "Sfax, Zaghouan", "Bouteille, Bidon"],
     sku: "HUI-OLV",
+  },
+  librairie: {
+    nom: "Le Petit Prince",
+    axes: ["Format", "Langue", "Couverture"],
+    valeurs: ["Poche, Grand format", "Français, Arabe", "Souple, Reliée"],
+    sku: "PETIT-PRINCE",
+  },
+  enfants: {
+    nom: "Pyjama en coton",
+    axes: ["Âge", "Couleur", "Matière"],
+    valeurs: ["3 mois, 6 mois, 12 mois", "Écru, Bleu, Rose", "Coton, Velours"],
+    sku: "PYJ-COT",
+  },
+  electromenager: {
+    nom: "Réfrigérateur combiné",
+    axes: ["Capacité", "Couleur", "Garantie"],
+    valeurs: ["300 L, 400 L", "Blanc, Inox", "1 an, 2 ans"],
+    sku: "REF-COM",
+  },
+  parapharmacie: {
+    nom: "Crème solaire visage",
+    axes: ["Contenance", "Indice", "Teinte"],
+    valeurs: ["50 ml, 100 ml", "SPF 30, SPF 50", "Sans teinte, Claire"],
+    sku: "SOL-VIS",
   },
 };
 

@@ -1,6 +1,6 @@
 import { litTableur, FICHIER_TROP_LOURD, POIDS_FICHIER_MAX, type Lignes } from "./tableur";
 import { LIMITE_LIGNES, lisLignes } from "./import";
-import { colonnesChoisies, rapproche, trouveEntete } from "./import-colonnes";
+import { colonnesChoisies, nouvellesCaracteristiques, rapproche, trouveEntete } from "./import-colonnes";
 import { choixEnClair, messageImport, nomRefusees, optionsDuFormulaire, phraseAnnulation, phraseBilan, refuseesCsv, type AnnulationImport, type BilanImport, type ImportLu } from "./import-ecran";
 import { accesEquipe, clientSession, versConnexion } from "./session";
 import { clientService } from "./service";
@@ -126,7 +126,8 @@ export async function verifier(porte: PorteImport, id: string, formulaire: FormD
   const lecture = lisLignes(tableau as Lignes, entete, colonnes, imp.contexte.attributs);
   if (lecture.erreurs.length > 0) return refuse(lecture.erreurs.join(" "));
   const { error } = await porte.geste("verifier", id, {
-    p_entete: entete, p_colonnes: colonnes, p_axes: lecture.axes, p_lignes: lecture.lignes, p_options: imp.options ?? {},
+    p_entete: entete, p_colonnes: colonnes, p_axes: lecture.axes, p_lignes: lecture.lignes,
+    p_options: { ...(imp.options ?? {}), caracteristiques: nouvellesCaracteristiques(colonnes) },
   });
   if (error) return refuse(messageImport(error));
   return vers(page);
