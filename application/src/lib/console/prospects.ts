@@ -24,6 +24,8 @@ export type Prospect = {
   motif_perte: string | null;
   note: string | null;
   boutique: { slug: string; nom: string } | null;
+  /** Les boutiques clientes qui ont déjà ce numéro ou cette adresse, tant que rien ne les relie (alpha, N058). */
+  clientes?: { slug: string; nom: string; statut: string; par: "telephone" | "email" }[];
   cree_le: string;
   modifie_le: string;
   par: string | null;

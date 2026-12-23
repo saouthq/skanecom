@@ -11,7 +11,7 @@ import { MODES_SUPPORT, type ModeSupport } from "@/lib/console/support";
 import { BandeauSupport } from "@/components/console/AccesSupport";
 import { enFond, envoyerFile } from "@/lib/gestion/skanfact";
 import { DIRECTION } from "@/lib/gestion/tableau";
-import { COMPTES, ROLES_MAGASINS, ecranFerme } from "@/lib/gestion/roles";
+import { COMPTES, ecranFerme } from "@/lib/gestion/roles";
 import { PEUT_MODIFIER, PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import { PEUT_ECRIRE } from "@/lib/gestion/pages";
 import { PEUT_DECIDER_PRO } from "@/lib/gestion/pro";
@@ -356,7 +356,7 @@ export default async function BackofficeBoutique({
       ) : undefined}
     >
       <GardeModifications />
-      <Suspense fallback={null}><AvisReserve role={LIBELLES_ROLE[boutique.role] ?? ""} magasins={Boolean(boutique.plusieurs_lieux) || ROLES_MAGASINS.includes(boutique.role)} /></Suspense>
+      <Suspense fallback={null}><AvisReserve role={LIBELLES_ROLE[boutique.role] ?? ""} /></Suspense>
       {children}
     </Coquille>
     </>

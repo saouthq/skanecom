@@ -122,6 +122,7 @@ function valeurNumerique(saisie: string, max: number): string {
 export function Tunnel({
   gabarit,
   boutiqueId,
+  tarifUnique = false,
   boutique,
   compteObligatoire: compteReglage,
   verification,
@@ -141,6 +142,8 @@ export function Tunnel({
   comptesPro = false,
   integre = false,
 }: {
+  /** Les frais de livraison sont les mêmes partout (livraison.mode_frais « fixe »). */
+  tarifUnique?: boolean;
   gabarit: CodeTheme;
   boutiqueId: string;
   boutique: string;
@@ -943,7 +946,7 @@ export function Tunnel({
                         « Offerte » pendant que la carte parlait de gouvernorat). */}
                     {typeof devis?.devis?.frais_livraison_millimes === "number"
                       ? t.commande.modeDomicileDevis(devis.devis.frais_livraison_millimes === 0 ? null : formatePrix(devis.devis.frais_livraison_millimes))
-                      : t.commande.modeDomicileTexte}
+                      : tarifUnique ? t.commande.modeDomicileUnique : t.commande.modeDomicileTexte}
                   </span>
                 </span>
                 <Camion taille={22} />

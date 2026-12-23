@@ -8,8 +8,8 @@ import { EnTetePage, initiales, styleAvatar } from "@/components/console/Coquill
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { deNom } from "@/lib/console/libelles";
-import { COOKIE_LIEN, SANS_LIEN, VALIDITE_LIEN, lienWhatsAppPartage, messageLien } from "@/lib/console/equipe";
-import { DEXECUTION, rolesProposes } from "@/lib/gestion/roles";
+import { COOKIE_LIEN, ROLES_EQUIPE, SANS_LIEN, VALIDITE_LIEN, lienWhatsAppPartage, messageLien } from "@/lib/console/equipe";
+import { DEXECUTION } from "@/lib/gestion/roles";
 import { ChampLieu, ListeLieu } from "@/components/console/LieuDuMembre";
 import { lieuxDe } from "@/lib/gestion/stock";
 import { modeRemise } from "@/lib/console/equipe-serveur";
@@ -79,7 +79,8 @@ export default async function EquipeBoutique({
   // Un lien remis s'affiche seulement si la plateforme le permet (réglage « invitations.lien_affiche ») :
   // éteint, même celui d'avant (son cookie vit un quart d'heure) ne se montre plus.
   const lien = gere && remise === "afficher" ? lienEncoreUtile(lienRemis((await cookies()).get(COOKIE_LIEN)?.value), equipe) : null;
-  const roles = rolesProposes(Boolean(boutique.plusieurs_lieux), equipe.filter((m) => m.actif).map((m) => m.role));
+  // Tous les rôles, même à une boutique d'un seul stock : une petite boutique a sa comptable aussi (alpha, N069).
+  const roles = ROLES_EQUIPE;
   // Plusieurs lieux de stock : où chacun travaille (à un seul, rien à dire).
   const lieux = boutique.plusieurs_lieux ? await lieuxDe(sb, boutique.boutique_id) : [];
   const actifs = equipe.filter((m) => m.actif).length;

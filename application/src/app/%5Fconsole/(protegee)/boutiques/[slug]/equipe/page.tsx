@@ -153,7 +153,7 @@ export default async function Equipe({ params, searchParams }: {
                         <p className="membre-infos">
                           <span className={etat.classe}>{etat.texte}</span>
                           {m.actif && !m.en_attente
-                            ? <span>{m.derniere_connexion ? `vu le ${dateJournal(m.derniere_connexion)}` : "jamais connecté"}</span>
+                            ? <span title="Sa dernière visite du backoffice">{m.vu_le ?? m.derniere_connexion ? `vu le ${dateJournal((m.vu_le ?? m.derniere_connexion)!)}` : "jamais connecté"}</span>
                             : null}
                           {m.actif && (aal2 || m.double_auth) ? (
                             <span className="inline-flex items-center gap-1">

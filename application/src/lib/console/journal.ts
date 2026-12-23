@@ -387,7 +387,7 @@ const SIGNAUX: Record<string, string> = {
   "domaine-envoi": "Domaine d'envoi éteint", surveillance: "Surveillance horaire arrêtée",
 };
 /** Le même genre, quand c'est la plateforme elle-même qu'il désigne. */
-const SIGNAUX_PLATEFORME: Record<string, string> = { conditions: "Conditions de service pas encore publiées" };
+const SIGNAUX_PLATEFORME: Record<string, string> = { conditions: "Conditions de service pas encore publiées", contact: "Aucun numéro pour vous joindre" };
 export function libelleSignal(cle: string | null): string {
   if (!cle) return "";
   const [qui, genre = "", detail] = cle.split(":");

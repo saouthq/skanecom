@@ -73,5 +73,39 @@ update public.commandes set statut = 'recue' where id = tests.id('commande_a');
 update plateforme.boutiques set demonstration = true where id = tests.id('A');
 select is(tests.commandes_dites(tests.passage(), 'ouverts'), null, 'une démonstration ne dérange personne');
 
+-- 4. Un nom plutôt qu'une adresse ; la dernière visite ; un prospect déjà client ; le brouillon des conditions.
+insert into plateforme.profils (user_id, nom) values (tests.id('admin_plateforme'), 'Sami de SkanEcom');
+insert into plateforme.annonces (titre, texte, auteur) values ('Une annonce', 'Son texte', tests.id('admin_plateforme'));
+insert into plateforme.notes_boutique (boutique_id, texte, auteur) values (tests.id('A'), 'Une note', tests.id('admin_plateforme'));
+select tests.service();
+select is((select x ->> 'auteur' from jsonb_array_elements(public.console_annonces(tests.id('admin_plateforme'))) x where x ->> 'titre' = 'Une annonce'), 'Sami de SkanEcom', 'une annonce porte le nom de son auteur');
+select is(public.console_notes(tests.id('admin_plateforme'), tests.id('A')) #>> '{0,auteur}', 'Sami de SkanEcom', 'une note aussi');
+reset role;
+select is((select array_agg(p.proname::text order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'public' and p.proname like 'console\_%' and p.prosrc ~ '''(par|auteur|qui|publie_par|modifie_par|change_par|retire_par)'', *(u\.email|\(select u\.email)'), null,
+  'nulle part la console n''écrit une adresse à la place d''un nom');
+update auth.users set last_sign_in_at = now() - interval '6 days' where id in (tests.id('proprio_a'), tests.id('lecture_a'));
+insert into plateforme.membres_vus (boutique_id, user_id, vu_le) values (tests.id('A'), tests.id('proprio_a'), now() - interval '1 hour');
+select tests.service();
+create temp table eq as select x from jsonb_array_elements(public.console_equipe(tests.id('A'))) x;
+select is((select (x ->> 'vu_le')::timestamptz from eq where x ->> 'user_id' = tests.id('proprio_a')::text), now() - interval '1 hour', 'vu il y a une heure, connecté il y a six jours');
+select is((select (x ->> 'vu_le')::timestamptz from eq where x ->> 'user_id' = tests.id('lecture_a')::text), now() - interval '6 days', 'sans visite notée : sa connexion');
+select is((select x -> 'vu_le' from eq where x ->> 'user_id' = tests.id('prepa_a')::text), 'null'::jsonb, 'jamais venu');
+reset role;
+update plateforme.boutiques set demonstration = false where id = tests.id('A');
+insert into plateforme.contacts_boutiques (boutique_id, nom, telephone, email) values (tests.id('A'), 'Nadia', '+21622418305', 'nadia@exemple.tn');
+insert into plateforme.prospects (nom, telephone, source) values ('Chez Nadia', '+21622418305', 'site'), ('Un inconnu', '+21699000111', 'site');
+insert into plateforme.prospects (nom, email, source) values ('Par son adresse', 'NADIA@exemple.tn', 'site');
+insert into plateforme.prospects (nom, telephone, source, boutique_id) values ('Déjà relié', '+21622418305', 'site', tests.id('A'));
+select tests.service();
+create temp table pr as select x ->> 'nom' as nom, x -> 'clientes' as c from jsonb_array_elements(public.console_prospects(tests.id('admin_plateforme'))) x;
+select is((select c from pr where nom = 'Chez Nadia'), '[{"slug": "essai-a", "nom": "Essai A", "statut": "active", "par": "telephone"}]'::jsonb, 'son numéro est celui d''une cliente');
+select is((select c #>> '{0,par}' from pr where nom = 'Par son adresse'), 'email', 'ou son adresse');
+select is((select c from pr where nom = 'Un inconnu'), '[]'::jsonb, 'un inconnu reste un prospect');
+select is((select c from pr where nom = 'Déjà relié'), '[]'::jsonb, 'relié à sa boutique : rien à redire');
+reset role;
+select is(private.numero_court('00216 22 418 305'), '22418305', 'le même numéro, écrit autrement');
+select ok(not exists (select 1 from plateforme.conditions_service where publie_le is null and texte ~ 'au prix convenu\.|Réglages → Export'), 'le brouillon ne parle plus d''un prix convenu ni d''un menu Export');
+
 select * from finish();
 rollback;

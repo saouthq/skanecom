@@ -173,7 +173,7 @@ export const SEUILS = {
 export function vigilances(
   lignes: LignePilotage[],
   maintenant: number,
-  options: { skanfact?: boolean; sante?: Sante[]; rappels?: Rappel[]; envoisRefuses?: number; quotas?: Quotas | null; surveillance?: SurveillanceLue | null; conditions?: ConditionsLues | null; erreurs?: ErreursLues | null; maintenance?: MaintenanceLue | null; departs?: DepartLu[] } = {},
+  options: { skanfact?: boolean; sante?: Sante[]; rappels?: Rappel[]; envoisRefuses?: number; quotas?: Quotas | null; surveillance?: SurveillanceLue | null; conditions?: ConditionsLues | null; erreurs?: ErreursLues | null; maintenance?: MaintenanceLue | null; departs?: DepartLu[]; contact?: { telephone: string | null; whatsapp: string | null } | null } = {},
 ): Vigilance[] {
   const out: Omit<Vigilance, "type">[] = [];
   // Les conditions de service : aucune publiée (avant le premier vrai client), ou pas encore acceptées.
@@ -182,6 +182,13 @@ export function vigilances(
     out.push({
       cle: "plateforme:conditions", niveau: "info", boutique: null, href: "/conditions",
       texte: `conditions de service pas encore publiées${cg.brouillon ? " (un brouillon attend)" : ""} : rien n'est encore accepté par les commerçants`,
+    });
+  }
+  // Un commerçant enfermé dehors ne peut pas ouvrir de ticket : sans numéro à lui montrer, il ne nous joint pas (alpha, N062).
+  if (options.contact && !options.contact.telephone && !options.contact.whatsapp && lignes.some((b) => !b.demonstration && b.statut === "active")) {
+    out.push({
+      cle: "plateforme:contact", niveau: "attention", boutique: null, href: "/courriels/envoi",
+      texte: "aucun numéro pour vous joindre : un commerçant qui n'arrive plus à entrer ne sait pas où vous appeler",
     });
   }
   const sansAccord = new Set(cg?.manquantes ?? []);

@@ -37,6 +37,8 @@ const DUREE_INCONNU = 60_000;
 // ouvrir depuis la console : on la redemande vite, pour qu'elle apparaisse
 // dans les secondes qui suivent l'ouverture, pas cinq minutes plus tard.
 const DUREE_FERMEE = 10_000;
+// Une page introuvable redemande si la boutique est encore ouverte : une fois par seconde, pas à chaque robot.
+const RELECTURE_INTROUVABLE = 1_000;
 // La base ne répond pas : l'instantané sert, et on ne la redemande pas à chaque page.
 const DUREE_SECOURS = 30_000;
 const memoire = new Map<string, Entree>();
@@ -142,11 +144,12 @@ export async function resoudre(hote: string): Promise<Resolution> {
 /** Une boutique qu'on vient de suspendre reste « ouverte » dans la mémoire d'un Worker jusqu'à cinq
  *  minutes, et ses pages y sont introuvables : le visiteur lisait « Page introuvable » de la console au
  *  lieu de « momentanément fermée » (alpha, 23/12). Avant de servir une page introuvable, le Worker
- *  redemande donc à la base (src/worker.ts) — sauf si la réponse a moins de dix secondes. Vrai : la
+ *  redemande donc à la base (src/worker.ts) — une fois par seconde au plus : à dix secondes, comme avant,
+ *  la page de la console paraissait encore juste après la suspension (alpha, N022, revu le 28/12). Vrai : la
  *  boutique n'est plus ouverte, la page se redemande. Une base muette : faux, rien ne change. */
 export async function plusOuverte(hote: string): Promise<boolean> {
   const connu = memoire.get(hote);
-  if (!connu || connu.resolution.etat !== "boutique" || connu.expire - Date.now() > DUREE_CONNU - DUREE_FERMEE) return false;
+  if (!connu || connu.resolution.etat !== "boutique" || connu.expire - Date.now() > DUREE_CONNU - RELECTURE_INTROUVABLE) return false;
   connu.expire = 0;
   return (await resoudre(hote)).etat !== "boutique";
 }

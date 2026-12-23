@@ -127,6 +127,14 @@ describe("vigilances — rien à dire", () => {
 });
 
 describe("vigilances — commandes à confirmer", () => {
+  test("aucun numéro pour joindre SkanEcom : rappelé dès qu'une cliente est ouverte, tu une fois réglé", () => {
+    const lu = (contact: { telephone: string | null; whatsapp: string | null } | null, l = [ligne({})]) => vigilances(l, MAINTENANT, { contact }).filter((v) => v.cle === "plateforme:contact");
+    expect(lu({ telephone: null, whatsapp: null })[0]).toMatchObject({ niveau: "attention", href: "/courriels/envoi", boutique: null });
+    expect(lu({ telephone: null, whatsapp: "+21620000000" })).toEqual([]);
+    expect(lu(null)).toEqual([]);
+    expect(lu({ telephone: null, whatsapp: null }, [ligne({ demonstration: true })])).toEqual([]);
+  });
+
   test("trois jours sans qu'une commande avance : urgent, un seul signal, avec le dernier geste de l'équipe", () => {
     const c = { a_confirmer: 0, attente_depuis: null, semaine: 0, encaisse_semaine: 0 };
     const lu = (x: object, b: Partial<LignePilotage> = {}) => vigilances([ligne({ commandes: { ...c, ...x }, ...b })], MAINTENANT);

@@ -46,7 +46,7 @@ export async function etapesPremiersPas(sb: Client, boutiqueId: string, slug: st
     // Les rayons posés par le métier, pas encore choisis (« Homme › Chemises » chez qui ne vend que pour femmes).
     sb.rpc("gestion_rayons_a_choisir", { p_boutique_id: boutiqueId }),
   ]);
-  const choisir = Array.isArray(aChoisir) && aChoisir.length > 0;
+  const choisir = Array.isArray(aChoisir) && (aChoisir as { produits?: number }[]).some((c) => !c.produits);
   const r = new Map(((reglages ?? []) as { cle: string; valeur: unknown }[]).map((x) => [x.cle, x.valeur]));
   const texte = (cle: string) => { const v = r.get(cle); return typeof v === "string" && v.trim() !== "" ? v : null; };
   const manquants = CHAMPS_LEGAUX.filter((c) => !texte(c.cle)).map((c) => c.libelle);
@@ -64,7 +64,7 @@ export async function etapesPremiersPas(sb: Client, boutiqueId: string, slug: st
       detail: "La première chose que voit un visiteur : une vraie photo de vos articles." },
     { cle: "rayons", titre: choisir ? "Ce que vous vendez" : "Deux rayons, au moins", fait: (rayons ?? 0) >= 2 && !choisir, href: `${base}/produits/rayons${choisir ? "#choisir" : ""}`,
       geste: choisir ? "Choisir mes rayons" : "Créer les rayons",
-      detail: choisir ? "Les rayons de votre métier vous attendent : gardez les vôtres, les autres s'en vont d'un geste."
+      detail: choisir ? "Vos rayons de départ vous attendent : gardez les vôtres, les autres s'en vont d'un geste."
         : (rayons ?? 0) >= 2 ? `${rayons} rayons : le menu de la vitrine et l'accueil s'en servent.`
         : rayons ? "Un seul pour l'instant : le menu de la vitrine et l'accueil s'en servent." : "Le menu de la vitrine et l'accueil s'en servent." },
     { cle: "contact", titre: "Un numéro pour vous joindre", fait: Boolean(texte("contact.whatsapp") || texte("contact.telephone")), href: `${base}/reglages/contact`, geste: "L'ajouter",
