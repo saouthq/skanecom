@@ -2,6 +2,8 @@ import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session
 import { memeOrigine, vers } from "@/lib/console/http";
 import { LIBELLES_CONFIANCE, messageClients, type Confiance } from "@/lib/gestion/clients";
 import { messagePro } from "@/lib/gestion/pro";
+import { messageReglement } from "@/lib/gestion/reglements";
+import { direReglement, lisReglement, type Reglement } from "@/lib/reglement";
 import { repondreComptePro } from "@/lib/courriels/compte-pro";
 
 /* ============================================================================
@@ -49,14 +51,25 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       return r(effet, true);
     }
 
+    case "conditions": {
+      // Comment il règle d'office : un moyen, une échéance (réglage paiement.echeance).
+      const r = lisReglement(f);
+      const { data, error } = await sb.rpc("gestion_regler_conditions_pro", {
+        p_boutique_id: boutique.boutique_id, p_client_id: id, p_moyen: r?.moyen ?? null, p_delai: r?.delai ?? 0,
+      });
+      if (error) return retour("t-pro")(messageReglement(error.hint, error.message));
+      const d = data as Reglement | null;
+      return retour("t-pro")(`Conditions enregistrées : il règle ${d?.moyen ? direReglement(d) : "en espèces, à la livraison"}. Ses commandes déjà passées ne changent pas.`, true);
+    }
     case "coordonnees": {
       // Un nom mal orthographié, un numéro qui a changé. Un client qui a un compte garde son numéro et son e-mail.
       const { data, error } = await sb.rpc("gestion_enregistrer_client", {
         p_boutique_id: boutique.boutique_id, p_client_id: id, p_nom: texte("nom"), p_telephone: texte("telephone"), p_email: texte("email"),
+        p_raison_sociale: texte("raison_sociale"), p_matricule: texte("matricule"),
       });
       if (error) {
         return vers(`${fiche}?${new URLSearchParams({
-          erreur: ["nom", "telephone", "email", "double", "compte"].includes(error.hint ?? "") ? `${error.message}.` : messageClients(error.hint, error.message),
+          erreur: ["nom", "telephone", "email", "double", "compte", "raison_sociale", "matricule", "facturation"].includes(error.hint ?? "") ? `${error.message}.` : messageClients(error.hint, error.message),
           coordonnees: "1",
         })}#t-coordonnees`);
       }

@@ -69,7 +69,7 @@ export default async function PageNouveauDevis({ params, searchParams }: {
         ) : (
           <section className="carte carte-plate dv-carte" aria-label="Le devis">
             <NouveauDevis
-              base={base} catalogue={catalogue} client={client} cle={crypto.randomUUID()}
+              base={base} clients={`/gestion/${slug}/clients/chercher`} catalogue={catalogue} client={client} cle={crypto.randomUUID()}
               aujourdhui={new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date())}
               lienTva={lienReglages(slug, "tva")}
             />

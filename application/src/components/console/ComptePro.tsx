@@ -1,22 +1,36 @@
+import Link from "next/link";
+import { ChoixReglement } from "./ChoixReglement";
 import { Icone } from "./Icone";
 import { quand } from "@/lib/gestion/libelles";
-import { CLASSES_STATUT_PRO, LIBELLES_STATUT_PRO, type FicheComptePro } from "@/lib/gestion/pro";
+import { CLASSES_STATUT_PRO, LIBELLES_STATUT_PRO, accesDe, type FicheComptePro } from "@/lib/gestion/pro";
+import { direReglement, type Reglement } from "@/lib/reglement";
 
 /* ============================================================================
    LA CARTE « COMPTE PROFESSIONNEL » DE LA FICHE CLIENT (module comptes_pro)
    — où en est son compte, ce qu'il a écrit, et le geste qui vaut à cette
    étape : valider ou refuser une demande, retirer un compte ouvert, rouvrir
    un compte refusé ou retiré, ou ouvrir d'emblée celui d'un client que la
-   boutique connaît. Chaque formulaire dit l'étape vue (statut_vu) : la base
-   refuse un geste périmé.
+   boutique connaît (clients/pros/ouvrir). Ouvert : comment il se connecte, de
+   quoi le lui dire, et ses conditions de règlement quand la boutique fait des
+   échéances (réglage paiement.echeance). Chaque formulaire dit l'étape vue
+   (statut_vu) : la base refuse un geste périmé.
    ========================================================================== */
-export function CarteComptePro({ fiche, action, decide, maintenant }: {
+export function CarteComptePro({ fiche, ouvrir, enLigne, whatsapp, action, decide, maintenant }: {
   fiche: FicheComptePro;
+  /** Où lui ouvrir un compte. */
+  ouvrir: string;
+  /** Il a déjà un compte sur la vitrine. */
+  enLigne: boolean;
+  /** Le message prêt : « votre compte est ouvert ». */
+  whatsapp: string;
   action: string;
   decide: boolean;
   maintenant: Date;
 }) {
   const c = fiche.compte;
+  const ouvert = c?.statut === "valide";
+  const acces = accesDe(fiche.verification, c?.acces_email);
+  const reglement: Reglement | null = c?.reglement_moyen ? { moyen: c.reglement_moyen, delai: c.reglement_delai } : null;
   const cache = (decision: string) => (
     <>
       <input type="hidden" name="action" value="compte_pro" />
@@ -45,14 +59,23 @@ export function CarteComptePro({ fiche, action, decide, maintenant }: {
             <span className="aide">
               {c.statut === "demande"
                 ? `Demandé ${quand(c.demande_le, maintenant)}`
-                : `${quand(c.decide_le ?? c.demande_le, maintenant)}${c.decide_par ? ` · ${c.decide_par}` : ""}`}
+                : `${c.origine === "equipe" && ouvert ? "Ouvert par vous, " : ""}${quand(c.decide_le ?? c.demande_le, maintenant)}${c.decide_par ? ` · ${c.decide_par}` : ""}`}
             </span>
           </div>
           <dl className="pro-fiche-faits">
             <div><dt>Raison sociale</dt><dd>{c.raison_sociale}</dd></div>
             <div><dt>Matricule fiscal</dt><dd className="tabular-nums">{c.matricule_fiscal ?? <span className="discret">non donné</span>}</dd></div>
             {c.metier ? <div><dt>Métier</dt><dd>{c.metier}</dd></div> : null}
+            {ouvert && fiche.echeance ? <div><dt>Règlement</dt><dd>{reglement ? direReglement(reglement) : "à la livraison"}</dd></div> : null}
           </dl>
+          {ouvert && !enLigne ? (
+            <div className="pro-acces-dit">
+              <p className="aide">{acces
+                ? `Il ne s'est pas encore connecté : ses prix pro s'afficheront dès qu'il le fera, ${acces}.`
+                : "Votre boutique se connecte par e-mail, et vous n'avez pas le sien : il ne pourra pas voir ses prix pro en ligne. Notez-le, puis rouvrez son compte."}</p>
+              <a className="btn btn-second btn-petit" href={whatsapp} target="_blank" rel="noreferrer"><Icone nom="message" taille={14} /> Le lui dire sur WhatsApp</a>
+            </div>
+          ) : null}
           {c.message ? <blockquote className="pro-ligne-message mt-3">« {c.message} »</blockquote> : null}
           {c.motif && (c.statut === "refuse" || c.statut === "retire") ? <p className="aide mt-3">Motif, lu par le client : {c.motif}</p> : null}
         </>
@@ -63,15 +86,18 @@ export function CarteComptePro({ fiche, action, decide, maintenant }: {
       {decide && fiche.actif ? (
         <div className="pro-fiche-gestes">
           {!c ? (
-            <form action={action} method="post">
-              {cache("valide")}
-              <div className="champ">
-                <label htmlFor="pro-raison">Raison sociale</label>
-                <input id="pro-raison" name="raison_sociale" maxLength={120} required placeholder="Ex. Menuiserie du Lac" />
-              </div>
-              <button className="btn btn-second">Ouvrir un compte pro</button>
-            </form>
+            <Link href={ouvrir} className="btn btn-second"><Icone nom="etoile" taille={15} /> Ouvrir un compte pro</Link>
           ) : c.statut === "valide" ? (
+            <>
+            {fiche.echeance ? (
+              <form action={action} method="post" className="pro-conditions">
+                <input type="hidden" name="action" value="conditions" />
+                <p className="pro-conditions-titre">Ses conditions de règlement</p>
+                <ChoixReglement key={JSON.stringify(reglement)} initial={reglement} avecDate={false} />
+                <button className="btn btn-second">Enregistrer ses conditions</button>
+                <p className="aide">D&apos;office sur ses prochaines commandes et ses devis ; vous pouvez en changer une à la fois.</p>
+              </form>
+            ) : null}
             <form action={action} method="post">
               {cache("retire")}
               <div className="champ">
@@ -80,6 +106,7 @@ export function CarteComptePro({ fiche, action, decide, maintenant }: {
               </div>
               <button className="btn btn-danger">Retirer le compte</button>
             </form>
+            </>
           ) : (
             <>
               <form action={action} method="post">

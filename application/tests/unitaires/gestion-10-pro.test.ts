@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { CLASSES_STATUT_PRO, FILTRES_PRO, LIBELLES_STATUT_PRO, PEUT_DECIDER_PRO, messagePro, type StatutPro } from "@/lib/gestion/pro";
+import { accesDe, messageCompteOuvert, CLASSES_STATUT_PRO, FILTRES_PRO, LIBELLES_STATUT_PRO, PEUT_DECIDER_PRO, messagePro, type StatutPro } from "@/lib/gestion/pro";
 
 /* Les comptes professionnels au backoffice : filtres, statuts, qui décide,
    et les refus de la base. */
@@ -57,5 +57,22 @@ describe("messagePro — les refus de la base", () => {
   test("un autre refus garde le message de la base", () => {
     expect(messagePro("matricule", "Matricule fiscal illisible")).toBe("Matricule fiscal illisible");
     expect(messagePro(undefined, "Erreur")).toBe("Erreur");
+  });
+});
+
+describe("un compte ouvert par la boutique : comment il se connecte, et le lui dire", () => {
+  test("son numéro, son adresse, ou l'un des deux ; sans adresse quand il en faut une, rien", () => {
+    expect(accesDe("sms", "a@b.tn")).toBe("avec ce numéro");
+    expect(accesDe("email", "a@b.tn")).toBe("avec l'adresse a@b.tn");
+    expect(accesDe("email", null)).toBeNull();
+    expect(accesDe("les_deux", "a@b.tn")).toBe("avec ce numéro ou l'adresse a@b.tn");
+    expect(accesDe(null, null)).toBe("avec ce numéro");
+  });
+  test("le message WhatsApp prêt", () => {
+    expect(messageCompteOuvert("Khelil", "Walid", "https://khelil.tn", "avec ce numéro")).toBe("Bonjour Walid, ici Khelil. Votre compte professionnel est ouvert : connectez-vous avec ce numéro sur https://khelil.tn/compte, et vos prix professionnels s'affichent partout.");
+    expect(messageCompteOuvert("Khelil", "", null, null)).toBe("Bonjour, ici Khelil. Votre compte professionnel est ouvert : connectez-vous sur notre boutique en ligne, et vos prix professionnels s'affichent partout.");
+  });
+  test("un refus de la base se lit tel quel", () => {
+    expect(messagePro("raison_sociale", "La raison sociale : de 2 à 120 caractères")).toBe("La raison sociale : de 2 à 120 caractères.");
   });
 });

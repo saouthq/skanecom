@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { accesEquipe, clientSession } from "@/lib/console/session";
 
-/* Ce que l'écran d'un devis demande en cours de route (le catalogue, le stock d'une ligne, un client) :
+/* Ce qu'un écran demande en cours de route (le catalogue d'un devis, le stock d'une ligne, un client cherché) :
    avec la session du membre, la base revérifie ses droits. Jamais gardé. */
 const reponse = (corps: unknown, statut = 200) => Response.json(corps, { status: statut, headers: { "cache-control": "private, no-store" } });
 

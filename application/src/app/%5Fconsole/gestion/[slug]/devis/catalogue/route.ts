@@ -1,4 +1,4 @@
-import { lecture } from "../lecture";
+import { lecture } from "../../lecture";
 
 export const dynamic = "force-dynamic";
 

@@ -11,9 +11,11 @@ import type { CatalogueDevis, ClientTrouve } from "@/lib/gestion/devis";
    décide des prix proposés (les siens, s'il a un compte professionnel) et de
    son règlement ; en changer garde la liste.
    ========================================================================== */
-export function NouveauDevis({ base, catalogue, client, cle, aujourdhui, lienTva }: {
+export function NouveauDevis({ base, clients, catalogue, client, cle, aujourdhui, lienTva }: {
   /** /gestion/<slug>/devis */
   base: string;
+  /** Où chercher un client. */
+  clients: string;
   catalogue: CatalogueDevis;
   /** Depuis la fiche d'un client : déjà choisi. */
   client: ClientTrouve | null;
@@ -30,7 +32,7 @@ export function NouveauDevis({ base, catalogue, client, cle, aujourdhui, lienTva
       entete={
         <section className="dv-client" aria-labelledby="t-dv-client">
           <h2 id="t-dv-client">Pour qui</h2>
-          <ChoixClient url={`${base}/clients`} initial={client} ouvrePro={catalogue.direction && catalogue.pro} verification={catalogue.verification} onChange={change} />
+          <ChoixClient url={clients} initial={client} ouvrePro={catalogue.direction && catalogue.pro} verification={catalogue.verification} onChange={change} />
         </section>
       }
       pretClient={pour.pret ? null : "le client"}

@@ -10,8 +10,8 @@ export const metadata: Metadata = { title: "Nouveau client" };
 
 /* ============================================================================
    UN NOUVEAU CLIENT — rencontré au magasin, au téléphone, sur un salon : sa
-   fiche avant sa première commande (son nom, son numéro, son e-mail s'il le
-   donne). Un numéro ne sert qu'à un client : s'il est déjà connu, la base le
+   fiche avant sa première commande (son nom ou sa raison sociale, son numéro,
+   son e-mail s'il le donne). Un numéro ne sert qu'à un client : s'il est déjà connu, la base le
    dit. Propriétaire, administrateur, confirmation (gestion_enregistrer_client).
    ========================================================================== */
 export default async function NouveauClient({
@@ -19,7 +19,7 @@ export default async function NouveauClient({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ erreur?: string; nom?: string; telephone?: string; email?: string }>;
+  searchParams: Promise<{ erreur?: string; nom?: string; telephone?: string; email?: string; raison_sociale?: string; matricule?: string }>;
 }) {
   const [{ slug }, v] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -37,8 +37,8 @@ export default async function NouveauClient({
         {v.erreur ? <p className="message message-erreur" role="alert">{v.erreur}</p> : null}
         <form action={`${clients}/nouveau/action`} method="post" className="carte formulaire cl-nouveau">
           <div className="champ">
-            <label htmlFor="nom">Nom</label>
-            <input id="nom" name="nom" required minLength={2} maxLength={80} defaultValue={v.nom ?? ""} autoComplete="off" autoFocus placeholder="Prénom et nom, ou le nom de la société" />
+            <label htmlFor="nom">Nom <span className="facultatif">ou la raison sociale, plus bas</span></label>
+            <input id="nom" name="nom" minLength={2} maxLength={80} defaultValue={v.nom ?? ""} autoComplete="off" autoFocus placeholder="Prénom et nom" />
           </div>
           <div className="champ">
             <label htmlFor="telephone">Téléphone</label>
@@ -48,6 +48,14 @@ export default async function NouveauClient({
           <div className="champ">
             <label htmlFor="email">E-mail <span className="facultatif">(facultatif)</span></label>
             <input id="email" name="email" type="email" maxLength={254} defaultValue={v.email ?? ""} autoComplete="off" />
+          </div>
+          <div className="champ">
+            <label htmlFor="raison_sociale">Raison sociale <span className="facultatif">(une entreprise)</span></label>
+            <input id="raison_sociale" name="raison_sociale" maxLength={120} defaultValue={v.raison_sociale ?? ""} autoComplete="off" placeholder="Ex. Menuiserie du Lac" />
+          </div>
+          <div className="champ">
+            <label htmlFor="matricule">Matricule fiscal <span className="facultatif">(facultatif)</span></label>
+            <input id="matricule" name="matricule" maxLength={40} defaultValue={v.matricule ?? ""} autoComplete="off" placeholder="1234567/A/M/000" />
           </div>
           <div className="carte-pied">
             <Link className="btn btn-second" href={clients}>Annuler</Link>

@@ -1,4 +1,5 @@
 import type { Role } from "@/lib/console/session";
+import type { Moyen } from "@/lib/reglement";
 
 /* ============================================================================
    LES COMPTES PROFESSIONNELS AU BACKOFFICE (module comptes_pro) — types,
@@ -17,6 +18,13 @@ export type ComptePro = {
   demande_le: string;
   decide_le: string | null;
   decide_par?: string | null;
+  /** « equipe » : ouvert par la boutique, sans demande du client. */
+  origine?: "client" | "equipe";
+  /** L'adresse que la boutique a donnée pour qu'il se connecte. */
+  acces_email?: string | null;
+  /** Ses conditions de règlement (réglage paiement.echeance) ; null : à la livraison. */
+  reglement_moyen?: Moyen | null;
+  reglement_delai?: number | null;
 };
 
 export type LigneComptePro = ComptePro & {
@@ -26,12 +34,14 @@ export type LigneComptePro = ComptePro & {
   commandes: number;
   refus: number;
   niveau_risque: "normal" | "surveille" | "bloque";
+  /** Il s'est déjà connecté à la vitrine : ses prix pro s'y affichent. */
+  en_ligne?: boolean;
 };
 
 export type FiltrePro = "demandes" | "valides" | "refuses";
 
 export const FILTRES_PRO: { cle: FiltrePro; libelle: string; vide: string }[] = [
-  { cle: "demandes", libelle: "Demandes", vide: "Aucune demande en attente : elles arrivent depuis « Mes commandes » de la boutique en ligne." },
+  { cle: "demandes", libelle: "Demandes", vide: "Aucune demande en attente : elles arrivent depuis « Mes commandes » de la boutique en ligne. Un client que vous connaissez n'a rien à demander : « Ouvrir un compte »." },
   { cle: "valides", libelle: "Comptes ouverts", vide: "Aucun compte professionnel ouvert." },
   { cle: "refuses", libelle: "Refusés ou retirés", vide: "Aucun compte refusé ni retiré." },
 ];
@@ -47,6 +57,10 @@ export type ListeComptesPro = {
 
 export type FicheComptePro = {
   actif: boolean;
+  /** Comment on se connecte à la vitrine (réglage compte.verification). */
+  verification?: string | null;
+  /** La boutique fait des échéances (réglage paiement.echeance). */
+  echeance?: boolean;
   compte: ComptePro | null;
   journal: { le: string; avant: { statut: StatutPro } | null; apres: { statut: StatutPro; motif: string | null } | null; auteur: string | null }[];
 };
@@ -68,6 +82,17 @@ export const CLASSES_STATUT_PRO: Record<StatutPro, string> = {
 /** Qui ouvre, refuse ou retire un compte pro, et fixe les prix pro : un prix. */
 export const PEUT_DECIDER_PRO: Role[] = ["proprietaire", "admin"];
 
+/** Par où il se connectera : son numéro, son adresse, ou l'un des deux ; null : il lui faut une adresse que la boutique n'a pas. */
+export function accesDe(verification: string | null | undefined, email: string | null | undefined): string | null {
+  if (verification === "sms") return "avec ce numéro";
+  if (verification === "email") return email ? `avec l'adresse ${email}` : null;
+  return email ? `avec ce numéro ou l'adresse ${email}` : "avec ce numéro";
+}
+/** Le message WhatsApp prêt, quand la boutique lui a ouvert son compte. */
+export function messageCompteOuvert(boutique: string, prenom: string, vitrine: string | null, acces: string | null): string {
+  return `Bonjour${prenom ? ` ${prenom}` : ""}, ici ${boutique}. Votre compte professionnel est ouvert : connectez-vous${acces ? ` ${acces}` : ""}${vitrine ? ` sur ${vitrine}/compte` : " sur notre boutique en ligne"}, et vos prix professionnels s'affichent partout.`;
+}
+
 export function messagePro(indice: string | undefined, message: string): string {
   switch (indice) {
     case "role":
@@ -78,6 +103,13 @@ export function messagePro(indice: string | undefined, message: string): string 
       return "Le module des comptes professionnels n'est pas actif pour cette boutique.";
     case "client":
       return "Ce client n'existe pas dans cette boutique.";
+    case "nom":
+    case "telephone":
+    case "email":
+    case "raison_sociale":
+    case "bloque":
+    case "deja":
+      return `${message}.`;
     default:
       return message;
   }

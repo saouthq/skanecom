@@ -95,6 +95,7 @@ export function ChoixClient({ url, initial = null, ouvrePro, tousPro = false, ve
   const champ = (cle: keyof typeof champs) => ({ value: champs[cle], onChange: (e: { target: { value: string } }) => setChamps({ ...champs, [cle]: cle === "tel" ? chiffresLatins(e.target.value) : e.target.value }) });
   const v = verification as Verification | null;
   const acces = v === "sms" ? "avec ce numéro" : v === "email" ? "avec cette adresse e-mail : donnez-la pour que son compte s'y rattache" : "avec ce numéro ou cette adresse e-mail";
+  const connexion = v === "email" ? "pour qu'il se connecte" : v === "sms" ? "facultatif" : "facultatif, il pourra se connecter avec";
   const liste = q.length >= 2 ? trouves : null;
 
   const casePro = ouvrePro && !tousPro && !choisi?.pro ? (
@@ -141,8 +142,10 @@ export function ChoixClient({ url, initial = null, ouvrePro, tousPro = false, ve
               </div>
             ) : null}
             <div className="champ">
-              <label htmlFor={`${id}-email`}>Son e-mail <span className="facultatif">{ouvre ? "facultatif, il pourra se connecter avec" : "facultatif, le devis y partira"}</span></label>
-              <input id={`${id}-email`} name="client_email" type="email" autoComplete="off" maxLength={254} placeholder={choisi.email ?? undefined} {...champ("email")} />
+              <label htmlFor={`${id}-email`}>Son e-mail <span className="facultatif">{ouvre ? connexion : "facultatif, le devis y partira"}</span></label>
+              <input id={`${id}-email`} name="client_email" type="email" autoComplete="off" maxLength={254} {...champ("email")} />
+              {/* L'adresse du fichier peut venir d'une commande passée sans compte : elle n'ouvre rien sans un geste. */}
+              {choisi.email && !champs.email ? <button type="button" className="btn-lien cc-reprendre" onClick={() => setChamps({ ...champs, email: choisi.email! })}>Prendre {choisi.email}, du fichier</button> : null}
             </div>
           </div>
         ) : null}
@@ -171,7 +174,7 @@ export function ChoixClient({ url, initial = null, ouvrePro, tousPro = false, ve
             <input id={`${id}-nom`} name="client_nom" autoComplete="off" maxLength={80} placeholder="Prénom et nom" {...champ("nom")} />
           </div>
           <div className="champ">
-            <label htmlFor={`${id}-email`}>E-mail <span className="facultatif">facultatif</span></label>
+            <label htmlFor={`${id}-email`}>E-mail <span className="facultatif">{ouvre ? connexion : "facultatif"}</span></label>
             <input id={`${id}-email`} name="client_email" type="email" autoComplete="off" maxLength={254} {...champ("email")} />
           </div>
           <div className="champ">

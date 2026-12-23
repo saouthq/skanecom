@@ -1754,7 +1754,7 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .pro-fiche-faits { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem 1rem; margin: .875rem 0 0; }
 .pro-fiche-faits dt { font-size: .75rem; color: var(--ui-texte-3); }
 .pro-fiche-faits dd { margin: 0; font-size: .875rem; font-weight: 500; overflow-wrap: anywhere; }
-.pro-fiche-gestes { display: grid; gap: .625rem; margin-block-start: 1rem; padding-block-start: 1rem; border-block-start: 1px solid var(--ui-bord-leger); }
+.pro-fiche-gestes { display: grid; grid-template-columns: minmax(0, 1fr); gap: .625rem; margin-block-start: 1rem; padding-block-start: 1rem; border-block-start: 1px solid var(--ui-bord-leger); }
 .pro-fiche-gestes form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: flex-end; }
 .pro-fiche-gestes .champ { flex: 1 1 14rem; }
 .var-prix .var-pro > label { color: var(--ui-violet, #6D28D9); }
@@ -1830,6 +1830,7 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .cc .sc-client { margin-block-start: 0; }
 .cc-tete { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem 1rem; font-size: .875rem; }
 .cc-autre { margin-inline-start: auto; font-size: .8125rem; }
+.cc-reprendre { justify-self: start; font-size: .8125rem; }
 .cc-pro { align-items: flex-start; }
 .cc-pro > span { display: grid; gap: .125rem; }
 .cc-pro .discret { font-size: .8125rem; }
@@ -4144,3 +4145,13 @@ p.bo-retour-annuler { font-size: .8125rem; }
   .console .gr-case :is(input, select) { block-size: 2rem; }
   .gr-pied { margin-inline: -1.5rem; }
 }
+
+/* ---- Un compte professionnel ouvert par la boutique, et ses conditions de règlement ---- */
+.pro-acces-dit { display: grid; gap: .5rem; justify-items: start; margin-block-start: .875rem; }
+.pro-acces-dit .aide { margin: 0; }
+.pro-fiche-gestes form.pro-conditions { display: grid; grid-template-columns: minmax(0, 1fr); gap: .625rem; padding-block-end: 1rem; margin-block-end: .375rem; border-block-end: 1px solid var(--ui-bord-leger); }
+.pro-conditions-titre { margin: 0; font-size: .8125rem; font-weight: 600; }
+.pro-conditions .btn { justify-self: start; }
+.pro-conditions .aide { margin: 0; }
+.pro-ouvrir { max-inline-size: 48rem; }
+.cl-du-retard, .cl-du-retard b { color: var(--ui-rouge); }

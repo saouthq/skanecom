@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ECHEANCES, MOYENS, choixDe, type Reglement } from "@/lib/reglement";
 
 /* ============================================================================
@@ -21,13 +21,25 @@ export function ChoixReglement({ initial, avecDate = true, aujourdhui, onChange 
 }) {
   const id = useId();
   const [r, setR] = useState(choixDe(initial));
+  // Un envoi en place remet le formulaire à zéro (Retours.tsx) : les listes reviennent au règlement
+  // enregistré, et se reposent (le navigateur, lui, les avait remises à leur premier choix).
+  const [pose, setPose] = useState(0);
+  const cadre = useRef<HTMLDivElement>(null);
+  const garde = useRef(initial);
+  useEffect(() => { garde.current = initial; });
+  useEffect(() => {
+    const f = cadre.current?.closest("form");
+    const remet = () => { setR(choixDe(garde.current)); setPose((n) => n + 1); };
+    f?.addEventListener("reset", remet);
+    return () => f?.removeEventListener("reset", remet);
+  }, []);
   const change = (n: Partial<typeof r>) => {
     const suivant = { ...r, ...n };
     setR(suivant);
     onChange?.(suivant);
   };
   return (
-    <div className="rg-choix">
+    <div className="rg-choix" ref={cadre} key={pose}>
       <div className="champ">
         <label htmlFor={`${id}-moyen`}>Moyen</label>
         <select id={`${id}-moyen`} name="reglement_moyen" value={r.moyen} onChange={(e) => change({ moyen: e.target.value as typeof r.moyen })}>
