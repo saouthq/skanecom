@@ -4,6 +4,12 @@
    dans ses réglages, et des modules que la console active.
    ========================================================================== */
 
+/* Le prix d'une formule est HORS TAXE : c'est celui de la facture que SkanFact établit, la TVA en plus.
+   Il se dit « HT » partout, et le TTC à côté là où un commerçant le lit (alpha, 23/12 : « 49,000 TND par
+   mois » se lisait TTC, la facture disait 58,310). */
+export const TVA_ABONNEMENT = 19;
+export const ttcAbonnement = (millimesHt: number): number => Math.round((millimesHt * (100 + TVA_ABONNEMENT)) / 100);
+
 export type Droit = {
   code: string;
   genre: "reglage" | "module";

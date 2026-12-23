@@ -86,7 +86,7 @@ export default async function Formules({ searchParams }: { searchParams: Promise
                         <label className="fo-prix">
                           <input form={FORM} name={champ(f, "prix")} inputMode="decimal"
                             defaultValue={f.prix === null ? "" : formateMontant(f.prix)} placeholder="Prix à fixer" aria-label={`Prix mensuel${f.neuve ? "" : ` de ${f.nom}`}, en TND`} />
-                          <span>TND / mois</span>
+                          <span>TND HT / mois</span>
                         </label>
                         <textarea form={FORM} name={champ(f, "description")} defaultValue={f.description ?? ""} maxLength={300} rows={4}
                           aria-label={`Ce que dit la formule${f.neuve ? "" : ` ${f.nom}`}`} placeholder="En une phrase, pour qui" className="fo-description" />
@@ -94,7 +94,7 @@ export default async function Formules({ searchParams }: { searchParams: Promise
                     ) : (
                       <div className="fo-tete-champs">
                         <b className="fo-nom-lu">{f.nom}</b>
-                        <span className="fo-prix-lu">{f.prix === null ? "Prix à fixer" : <>{formateMontant(f.prix)} TND / mois</>}</span>
+                        <span className="fo-prix-lu">{f.prix === null ? "Prix à fixer" : <>{formateMontant(f.prix)} TND HT / mois</>}</span>
                         {f.description ? <span className="aide">{f.description}</span> : null}
                       </div>
                     )}

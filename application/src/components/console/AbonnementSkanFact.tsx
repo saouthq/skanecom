@@ -22,6 +22,13 @@ function moisProchain(maintenant: Date): string {
   return new Date(Date.UTC(a, m, 1)).toISOString().slice(0, 10);
 }
 
+/** Le prix d'un contrat au mois, en millimes HT ; null s'il ne se compare pas (plusieurs lignes, une autre période). */
+function mensuelHt(k: ContratSkanFact): number | null {
+  if (k.periode !== "mois" || k.lignes.length !== 1) return null;
+  const m = Math.round(Number(k.lignes[0].prixUnitaire) * Number(k.lignes[0].quantite || 1) * 1000);
+  return Number.isFinite(m) ? m : null;
+}
+
 function Contrat({ k, config, suivi }: { k: ContratSkanFact; config: ConfigSkanFact; suivi: boolean }) {
   const l = k.lignes[0];
   return (
@@ -63,11 +70,13 @@ function Contrat({ k, config, suivi }: { k: ContratSkanFact; config: ConfigSkanF
   );
 }
 
-export function AbonnementSkanFact({ base, config, nom, suivi, contrats, valeurs, maintenant }: {
+export function AbonnementSkanFact({ base, config, nom, suivi, contrats, valeurs, maintenant, convenu = null }: {
   base: string;
   config: ConfigSkanFact;
   nom: string;
   suivi: string | null;
+  /** Le prix mensuel de la boutique, en millimes HT : le sien, ou celui de sa formule. */
+  convenu?: number | null;
   contrats: Lecture<ContratSkanFact[]>;
   valeurs: ValeursAbonnement;
   maintenant: Date;
@@ -105,6 +114,12 @@ export function AbonnementSkanFact({ base, config, nom, suivi, contrats, valeurs
       {contrat ? (
         <div className="pile">
           <Contrat k={contrat} config={config} suivi />
+          {contrat.actif && convenu !== null && mensuelHt(contrat) !== null && mensuelHt(contrat) !== convenu ? (
+            <p className="message message-attention" role="note">
+              <Icone nom="alerte" taille={15} />
+              <span>Le contrat facture <b>{montant(prixHT(contrat.lignes[0].prixUnitaire))} HT</b> par mois, mais le prix de {nom} est de <b>{montant((convenu / 1000).toFixed(3))} HT</b>. Changez le contrat dans SkanFact, ou le prix sur sa fiche.</span>
+            </p>
+          ) : null}
           <div className="fa-gestes">
             <form action={action} method="post">
               {contrat.actif ? (
@@ -162,7 +177,8 @@ export function AbonnementSkanFact({ base, config, nom, suivi, contrats, valeurs
               <div className="champ">
                 <label htmlFor="fa-prix">Prix HT (DT)</label>
                 <input id="fa-prix" name="prix" required inputMode="decimal" autoComplete="off" placeholder="75,000"
-                  pattern="\d{1,9}([.,]\d{1,3})?" defaultValue={valeurs.prix ?? ""} />
+                  pattern="\d{1,9}([.,]\d{1,3})?" defaultValue={valeurs.prix ?? (convenu ? (convenu / 1000).toFixed(3).replace(".", ",") : "")} />
+                {convenu ? <p className="aide">Le prix convenu, repris de sa formule ou de sa fiche.</p> : null}
               </div>
               <div className="champ">
                 <label htmlFor="fa-tva">TVA</label>
@@ -180,7 +196,7 @@ export function AbonnementSkanFact({ base, config, nom, suivi, contrats, valeurs
               </div>
               <div className="champ">
                 <label htmlFor="fa-prochaine">Première facture le</label>
-                <input id="fa-prochaine" name="prochaine" type="date" required defaultValue={valeurs.prochaine ?? moisProchain(maintenant)} />
+                <input id="fa-prochaine" name="prochaine" type="date" required min={JOUR.format(maintenant)} defaultValue={valeurs.prochaine ?? moisProchain(maintenant)} />
               </div>
             </div>
             <label className="choix-carte">

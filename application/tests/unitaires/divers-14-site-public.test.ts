@@ -96,9 +96,9 @@ describe("ce que la base rend", () => {
 
 describe("le prix d'une formule", () => {
   test("fixé : en dinars, sans millimes inutiles, « par mois »", () => {
-    expect(site.prixFormule(49000)).toBe("49\u00a0TND par mois");
-    expect(site.prixFormule(1250500)).toBe("1\u00a0250,5\u00a0TND par mois");
-    expect(site.prixFormule(0)).toBe("0\u00a0TND par mois");
+    expect(site.prixFormule(49000)).toBe("49\u00a0TND HT par mois");
+    expect(site.prixFormule(1250500)).toBe("1\u00a0250,5\u00a0TND HT par mois");
+    expect(site.prixFormule(0)).toBe("0\u00a0TND HT par mois");
   });
 
   test("pas fixé (ou illisible) : rien — la page ne l'invente pas", () => {

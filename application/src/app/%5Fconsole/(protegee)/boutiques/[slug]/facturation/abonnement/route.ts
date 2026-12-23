@@ -1,5 +1,6 @@
 import { clientService } from "@/lib/console/service";
 import { boutiqueDe } from "@/lib/console/equipe-serveur";
+import { aujourdhui } from "@/lib/console/prospects";
 import {
   PERIODES, changerContrat, configSkanFact, contratsDuClient, creerContrat, jourLisible, montant, objetLisible, prixHT, type ContratSkanFact,
 } from "@/lib/console/skanfact";
@@ -54,6 +55,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       if (!TAUX.includes(tva)) return refus("Choisissez le taux de TVA.");
       if (!(periode in PERIODES)) return refus("Choisissez la période.");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(prochaine)) return refus("La date de la première facture est attendue.");
+      // Une date passée ferait partir une facture tout de suite, sans qu'on l'ait voulu (alpha, 23/12).
+      if (prochaine < aujourdhui()) return refus(`Le ${jourLisible(prochaine)} est passé : la première facture part aujourd'hui ou plus tard.`);
       const r = await creerContrat(config, {
         client: lien.client, objet, periode, prochaine, emettreSeul,
         lignes: [{ designation, quantite: "1", prixUnitaire: prix, tauxTva: tva }],

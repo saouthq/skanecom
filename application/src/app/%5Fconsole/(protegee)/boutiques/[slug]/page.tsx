@@ -450,12 +450,12 @@ export default async function FicheBoutique({ params, searchParams }: {
                 <h2 id="t-formule" className="carte-titre-icone"><Icone nom="billet" /> Formule</h2>
                 <p>
                   {formule
-                    ? <>{formule.nom}{droitsBoutique?.prix_boutique == null && formule.prix !== null ? <> · {formateMontant(formule.prix)} TND / mois</> : null} · {ouvertsBoutique} droit{ouvertsBoutique > 1 ? "s" : ""} sur {formules.droits.length}</>
+                    ? <>{formule.nom}{droitsBoutique?.prix_boutique == null && formule.prix !== null ? <> · {formateMontant(formule.prix)} TND HT / mois</> : null} · {ouvertsBoutique} droit{ouvertsBoutique > 1 ? "s" : ""} sur {formules.droits.length}</>
                     : <>{SANS_FORMULE}{ecarts.retires ? "" : " : tout est ouvert"}</>}
                   {ecarts.ajoutes || ecarts.retires
                     ? <> · <b className="bt-ecarts">{[ecarts.ajoutes ? `${ecarts.ajoutes} ajouté${ecarts.ajoutes > 1 ? "s" : ""}` : null, ecarts.retires ? `${ecarts.retires} retiré${ecarts.retires > 1 ? "s" : ""}` : null].filter(Boolean).join(", ")}</b></>
                     : null}
-                  {droitsBoutique?.prix_boutique != null ? <> · son prix : {formateMontant(droitsBoutique.prix_boutique)} TND / mois</> : null}
+                  {droitsBoutique?.prix_boutique != null ? <> · son prix : {formateMontant(droitsBoutique.prix_boutique)} TND HT / mois</> : null}
                 </p>
               </div>
             </div>

@@ -39,7 +39,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       r.retires.length ? `retiré : ${r.retires.join(", ")}` : null,
       r.modules_coupes.length ? `module${r.modules_coupes.length > 1 ? "s" : ""} coupé${r.modules_coupes.length > 1 ? "s" : ""} : ${r.modules_coupes.map((m) => LIBELLES_MODULES[m] ?? m).join(", ")}` : null,
       r.fonctions_eteintes.length ? `éteint sur la vitrine : ${r.fonctions_eteintes.join(", ")}` : null,
-      r.prix_change ? (r.prix == null ? "son prix : celui de sa formule" : `son prix : ${formateMontant(r.prix)} TND par mois`) : null,
+      r.prix_change ? (r.prix == null ? "son prix : celui de sa formule" : `son prix : ${formateMontant(r.prix)} TND HT par mois`) : null,
     ].filter(Boolean).join(" ; ");
     const debut = formulaire.get("revenir") === "1" ? "Revenue à sa formule." : "Formule de la boutique enregistrée.";
     return vers(`${retour}?${new URLSearchParams({ ok: `${debut}${phrases ? ` ${phrases.charAt(0).toUpperCase()}${phrases.slice(1)}.` : ""}` })}`);

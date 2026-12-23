@@ -12,6 +12,7 @@ import {
 } from "@/lib/console/skanfact";
 import { Icone, type NomIcone } from "@/components/console/Icone";
 import { AbonnementSkanFact, type ValeursAbonnement } from "@/components/console/AbonnementSkanFact";
+import type { DonneesDroits } from "@/lib/console/droits";
 import { titreBoutique } from "@/lib/console/titre-boutique";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -50,7 +51,7 @@ export default async function PageFacturation({ params, searchParams }: {
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ erreur?: string; ok?: string; identifiant?: string } & ValeursAbonnement>;
 }) {
-  const { role } = await exigeAdmin();
+  const { role, user } = await exigeAdmin();
   // Relier, délier, l'abonnement engagent le client : le super-administrateur seul (la base le redit).
   const superAdmin = role === "super_admin";
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
@@ -183,7 +184,12 @@ export default async function PageFacturation({ params, searchParams }: {
 
   /* ------------------------------------------------ reliée : la lecture */
   const lien = f.lien;
-  const [lecture, contrats] = await Promise.all([relire(config, boutique.id, lien.client), contratsDuClient(config, lien.client)]);
+  const [lecture, contrats, { data: droits }] = await Promise.all([
+    relire(config, boutique.id, lien.client), contratsDuClient(config, lien.client),
+    clientService().rpc("console_droits_boutique", { p_acteur: user.id, p_boutique_id: boutique.id }),
+  ]);
+  const d = droits as Pick<DonneesDroits, "formule" | "prix_boutique"> | null;
+  const convenu = d?.prix_boutique ?? d?.formule?.prix ?? null;
   const situation = lecture.ok ? lecture.donnees.situation : f.situation;
   const factures = lecture.ok ? lecture.donnees.factures : (f.factures ?? []);
   const instant = new Date();
@@ -305,7 +311,7 @@ export default async function PageFacturation({ params, searchParams }: {
             </div>
           </section>
           {superAdmin ? (
-            <AbonnementSkanFact base={base} config={config} nom={boutique.nom} suivi={lien.contrat} contrats={contrats} maintenant={instant}
+            <AbonnementSkanFact base={base} config={config} nom={boutique.nom} suivi={lien.contrat} convenu={convenu} contrats={contrats} maintenant={instant}
               valeurs={{ objet: messages.objet, designation: messages.designation, prix: messages.prix, tva: messages.tva, periode: messages.periode,
                 prochaine: messages.prochaine, emettre_seul: messages.emettre_seul }} />
           ) : <p className="message">L&apos;abonnement de {boutique.nom} se tient dans SkanFact, par un super-administrateur.</p>}

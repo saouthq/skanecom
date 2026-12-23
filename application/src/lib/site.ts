@@ -42,10 +42,10 @@ export function contenuSite(brut: unknown): ContenuSite {
 
 const NOMBRE = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 3 });
 
-/** Le prix mensuel d'une formule, lisible (« 49 TND par mois ») ; null tant que SkanEcom ne l'a pas fixé. */
+/** Le prix mensuel d'une formule, lisible, hors taxe (« 49 TND HT par mois ») ; null tant que SkanEcom ne l'a pas fixé. */
 export function prixFormule(millimes: number | null | undefined): string | null {
   if (millimes === null || millimes === undefined || !Number.isFinite(millimes) || millimes < 0) return null;
-  return `${NOMBRE.format(millimes / 1000).replace(/\u202f/g, "\u00a0")}\u00a0TND par mois`;
+  return `${NOMBRE.format(millimes / 1000).replace(/\u202f/g, "\u00a0")}\u00a0TND HT par mois`;
 }
 
 /** Les familles de fonctions, dans l'ordre où la page les présente. */

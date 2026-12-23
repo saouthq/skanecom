@@ -239,7 +239,7 @@ export default async function NouvelleBoutique({ searchParams }: {
               <label key={f.code} className="choix-carte">
                 <input type="radio" name="formule" value={f.code} defaultChecked={v.formule === f.code} />
                 <span>
-                  <b>{f.nom}{f.prix !== null ? <span className="discret"> · {formateMontant(f.prix)} TND / mois</span> : null}</b>
+                  <b>{f.nom}{f.prix !== null ? <span className="discret"> · {formateMontant(f.prix)} TND HT / mois</span> : null}</b>
                   {f.description ? <span className="aide">{f.description}</span> : null}
                 </span>
               </label>

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
-import { GROUPES_DROITS, SANS_FORMULE } from "@/lib/console/formules";
+import { GROUPES_DROITS, SANS_FORMULE, TVA_ABONNEMENT, ttcAbonnement } from "@/lib/console/formules";
 import { jourLisible, joursDepuis, montant } from "@/lib/console/skanfact";
 import { quand } from "@/lib/gestion/libelles";
 import { DIRECTION } from "@/lib/gestion/tableau";
@@ -201,7 +201,7 @@ export default async function PageAbonnement({ params }: { params: Promise<{ slu
                 {a.personnalisee ? <span className="ui-etat ui-etat-point ui-etat-bleu">ajustée pour votre boutique</span> : null}
               </p>
               {a.prix !== null ? (
-                <p className="ab-formule-prix"><b className="tabular-nums">{formateMontant(a.prix)} TND</b> <span className="discret">par mois</span></p>
+                <p className="ab-formule-prix"><b className="tabular-nums">{formateMontant(a.prix)} TND HT</b> <span className="discret">par mois, soit {formateMontant(ttcAbonnement(a.prix))} TND avec la TVA ({TVA_ABONNEMENT} %)</span></p>
               ) : null}
               {a.formule?.description ? <p className="aide">{a.formule.description}</p> : null}
             </div>
