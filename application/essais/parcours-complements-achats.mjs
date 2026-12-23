@@ -1156,6 +1156,45 @@ await etape("au téléphone : le même fichier est « déjà à jour », puis l'
   verifie(r.status === 404, `la fiche n'existe plus (HTTP ${r.status})`);
 });
 
+/* Le cahier d'une commerçante : ni référence, ni code-barres, une ligne par taille et couleur. */
+await etape("au téléphone : un cahier sans référence, ses tailles et ses couleurs, redonné sans doublon", async () => {
+  const cahier = (prix) => ({ name: "mon-cahier.csv", mimeType: "text/csv", buffer: Buffer.from("\uFEFF" + ["Article;Rayon;Taille;Couleur;Prix;Quantité",
+    `Gilet ${ID};Cahier ${ID};S;Écru;59,000;3`, `Gilet ${ID};Cahier ${ID};M;Écru;59,000;2`, `Gilet ${ID};Cahier ${ID};M;Noir;59,000;1`, `Foulard ${ID};Cahier ${ID};;;${prix};8`].join("\r\n")) });
+  const depose = async (f) => {
+    await mobile.goto(`${B}/produits/importer`, { waitUntil: "networkidle" });
+    await mobile.locator("#fichier").setInputFiles(f);
+    await envoie(mobile.getByRole("button", { name: "Continuer" }), mobile);
+    await envoie(mobile.getByRole("button", { name: "Vérifier les lignes" }), mobile);
+  };
+  await depose(cahier("19,000"));
+  verifie(/^4 lignes à importer/.test(espaces(await mobile.locator(".imp-chiffres").innerText())) && await mobile.locator("section:has(#t-refusees)").count() === 0,
+    "quatre lignes sans référence : aucune refusée");
+  verifie(await sansDebord(mobile), "l'écran tient dans un téléphone");
+  await capture(mobile, "achats-import-cahier-telephone", true);
+  await envoie(mobile.getByRole("button", { name: /Importer les 4\s*lignes/ }), mobile);
+  verifie(/C'est importé : 2 nouveaux articles/.test(espaces(await mobile.getByRole("status").innerText())), "deux articles, pas quatre : le gilet a ses trois versions");
+  const premier = mobile.url();
+  // Redonné le lendemain, un prix changé : rien ne se dédouble, et l'écran dit ce qui bouge avant d'écrire.
+  await depose(cahier("24,000"));
+  const change = espaces(await mobile.locator("section:has(#t-change)").innerText());
+  verifie(/Ce qui change sur 1 article déjà là/.test(change) && change.includes(`Foulard ${ID}`) && /19,000.*24,000/.test(change), `redonné : l'ancien prix, puis le nouveau (« ${change.slice(-110)} »)`);
+  await capture(mobile, "achats-import-cahier-change-telephone", true);
+  await envoie(mobile.getByRole("button", { name: /Importer les 4\s*lignes/ }), mobile);
+  const second = mobile.url();
+  await mobile.goto(`${B}/produits?q=${ID}`, { waitUntil: "networkidle" });
+  const restent = (await mobile.locator(".cat-ligne-lien").allInnerTexts()).filter((x) => /Gilet|Foulard/.test(x));
+  verifie(restent.length === 2, `au catalogue : toujours deux articles (${restent.length})`);
+  // Les deux imports s'annulent, le plus récent d'abord : le catalogue redevient ce qu'il était.
+  for (const [url, dit] of [[second, /19,000/], [premier, /2 articles créés/]]) {
+    await mobile.goto(url.split("?")[0], { waitUntil: "networkidle" });
+    await clic(mobile, mobile.getByRole("link", { name: "Annuler cet import" }));
+    await mobile.waitForSelector("#t-annulation");
+    verifie(dit.test(espaces(await mobile.locator(".imp-annulation").innerText())), `avant d'annuler, l'écran dit ce qui revient (${dit.source})`);
+    await envoie(mobile.getByRole("button", { name: "Oui, annuler l'import" }), mobile);
+  }
+  verifie(/Import annulé/.test(espaces(await mobile.locator(".message").first().innerText())), "annulés : plus rien du cahier");
+});
+
 await etape("la saisie en série : deux cases à la file, un refus qui garde tout, un seul envoi", async () => {
   await page.goto(`${B}/produits`, { waitUntil: "networkidle" });
   await clic(page, page.locator(".cat-outils > summary"));

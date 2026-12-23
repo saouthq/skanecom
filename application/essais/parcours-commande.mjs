@@ -120,6 +120,14 @@ if (joue("selma")) {
   const page = await ctx.newPage();
   t.espion(page, "selma-commande", refusDuCodeFaux);
 
+  await etape("la recherche : la couleur est dans les versions, le nom non", async () => {
+    for (const [mots, piece, dit] of [["pull vert", "Pull col rond en laine mérinos", "il existe en « Vert olive »"], ["robbe noire", "Robe midi en jersey", "une lettre de trop, et la boutique écrit « Noir »"]]) {
+      await page.goto(`${S}/recherche?q=${encodeURIComponent(mots)}`, { waitUntil: "networkidle" });
+      const bilan = (await page.locator(".recherche-bilan").innerText()).trim();
+      verifie((await page.locator(".recherche-resultats").innerText().catch(() => "")).includes(piece) && bilan.includes(mots) && !/^Rien/.test(bilan), `« ${mots} » trouve ${piece} : ${dit} (« ${bilan} »)`);
+    }
+  });
+
   await etape("fiche → panier → « Commander »", async () => {
     await page.goto(S + "/produit/robe-bretelles-terracotta", { waitUntil: "networkidle" });
     await clic(page, page.locator(".valeur", { hasText: /^M$/ }));
@@ -168,6 +176,19 @@ if (joue("selma")) {
     verifie((await page.locator(".tunnel-bouton").innerText()).includes("236,000"), "le bouton annonce le montant");
     await capture(page, "selma-commande-remplie");
     await capture(page, "selma-commande-remplie-pleine", true);
+  });
+
+  await etape("un téléphone réglé en très gros (240 px de large) : la page de commande tient", async () => {
+    const avant = page.viewportSize();
+    for (const l of [300, 240]) {
+      await page.setViewportSize({ width: l, height: 720 });
+      await pause(300);
+      const trop = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      verifie(trop <= 0, `${l} px : rien à pousser de côté (${trop} de trop)`);
+    }
+    await capture(page, "selma-commande-tres-gros", true);
+    await page.setViewportSize(avant);
+    await pause(200);
   });
 
   await etape("les conditions de vente, acceptées explicitement", async () => {
@@ -903,6 +924,12 @@ if (joue("quincaillerie")) {
     const espace = page.locator(".pro-espace");
     await espace.waitFor({ timeout: 8000 });
     verifie((await espace.innerText()).includes("Vous êtes un professionnel"), "« Mes commandes » invite à demander un compte pro");
+    // Le même lien, au pied de la page, quand on est déjà dans « Mon compte » : l'écran y va.
+    const pied = page.locator("footer").getByRole("link", { name: "Vous êtes un professionnel ?" });
+    await pied.scrollIntoViewIfNeeded();
+    await clic(page, pied);
+    verifie(await page.waitForFunction(() => { const r = document.getElementById("pro")?.getBoundingClientRect(); return Boolean(r && r.top >= 0 && r.top < innerHeight / 2); }, null, { timeout: 4000 }).then(() => true, () => false),
+      "le lien du pied de page y mène, même depuis « Mon compte »");
     await clic(page, espace.getByRole("button", { name: "Demander un compte pro" }));
     await clic(page, page.getByLabel("Raison sociale"));
     await tape(page, "Atelier Hédi");

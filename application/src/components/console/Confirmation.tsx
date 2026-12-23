@@ -1,5 +1,3 @@
-import { typographie } from "@/lib/typographie";
-
 /* ============================================================================
    UNE CONFIRMATION — un geste rare et lourd (réinitialiser une double
    authentification…) demandé depuis une ligne de liste. Le formulaire est un
@@ -34,8 +32,8 @@ export function Confirmation({
       <button type="button" popoverTarget={id} className={classeDeclencheur} aria-label={etiquette} title={etiquette}>{declencheur}</button>
       <form id={id} popover="auto" action={action} method="post" className="confirmation" role="dialog" aria-labelledby={`${id}-titre`}>
         {Object.entries(champs).map(([nom, valeur]) => <input key={nom} type="hidden" name={nom} value={valeur} />)}
-        <p id={`${id}-titre`} className="confirmation-titre">{typographie(titre)}</p>
-        <p className="confirmation-texte">{typeof texte === "string" ? typographie(texte) : texte}</p>
+        <p id={`${id}-titre`} className="confirmation-titre">{titre}</p>
+        <p className="confirmation-texte">{texte}</p>
         {children}
         <div className="confirmation-gestes">
           <button type="button" popoverTarget={id} popoverTargetAction="hide" className="btn btn-second btn-petit">Annuler</button>

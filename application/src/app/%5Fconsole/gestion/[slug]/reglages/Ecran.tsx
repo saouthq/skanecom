@@ -197,7 +197,7 @@ function Journal({ nomDe, lignes, titre, entete, pied, lienTout, vide, max, noms
             <li key={j.id}>
               <span className="bo-journal-point" aria-hidden="true" />
               <span className="bo-journal-texte rg-lignes">
-                {phrasesDuJournal(j, noms).map((l, k) => <span key={k}>{typographie(l)}</span>)}
+                {phrasesDuJournal(j, noms).map((l, k) => <span key={k}>{l}</span>)}
               </span>
               <span className="bo-journal-meta">{j.qui === "skanecom" ? <b>SkanEcom</b> : signatureDuJournal(j, nomDe)} · {quand(j.le, maintenant)}</span>
             </li>

@@ -106,3 +106,14 @@ describe("suggestions", () => {
     ]);
   });
 });
+
+describe("les métiers venus avec l'alpha", () => {
+  const noms = (rayons: string[]) => suggestions(rayons, []).map((x) => x.nom);
+  test("une librairie : l'auteur, la langue, le nombre de pages", () => {
+    expect(noms(["Romans", "Bandes dessinées"])).toEqual(["Auteur", "Langue", "Nombre de pages", "Poids", "Garantie"]);
+  });
+  test("les enfants : l'âge conseillé ; l'électroménager : la capacité, la classe d'énergie", () => {
+    expect(noms(["Jouets"])).toContain("Âge conseillé");
+    expect(noms(["Réfrigérateurs"])).toEqual(["Capacité", "Puissance", "Classe d'énergie", "Poids", "Garantie"]);
+  });
+});

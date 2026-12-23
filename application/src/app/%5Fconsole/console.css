@@ -1731,7 +1731,7 @@ form:has(.mt-choix input[name="metier"]:checked:not([value=""])) .nb-structure-m
    (« .pm-gestes > form { display: contents } » l'aurait laissée s'afficher dans la carte). */
 .console .confirmation:not(:popover-open) { display: none !important; }
 .console .confirmation::backdrop { background: rgb(15 23 42 / .18); }
-.confirmation-titre { margin: 0; font-weight: 600; font-size: .9375rem; line-height: 1.35; overflow-wrap: anywhere; }
+.confirmation-titre { margin: 0; font-weight: 600; font-size: .9375rem; line-height: 1.35; overflow-wrap: anywhere; text-wrap: balance; }
 .confirmation-texte { margin: 0; font-size: .8125rem; line-height: 1.5; color: var(--ui-texte-2); }
 .confirmation-gestes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-block-start: .375rem; }
 

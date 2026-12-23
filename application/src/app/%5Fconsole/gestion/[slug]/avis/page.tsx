@@ -173,7 +173,7 @@ export default async function Avis({
                         {/* Le message qui suit en dépend : la réponse ne paraît qu'avec l'avis publié. */}
                         {a.statut === "publie" ? <input type="hidden" name="publie" value="1" /> : null}
                         <label className="sr-only" htmlFor={`rep-${a.id}`}>Votre réponse</label>
-                        <textarea id={`rep-${a.id}`} name="texte" rows={3} maxLength={1000} defaultValue={a.reponse ?? ""}
+                        <textarea id={`rep-${a.id}`} name="texte" className="entree" rows={3} maxLength={1000} defaultValue={a.reponse ?? ""}
                           placeholder="Merci pour votre avis… (vide : la réponse s'efface)" />
                         <input type="hidden" name="deja" value={a.reponse ?? ""} />
                         <button name="geste" value="repondre" className={`btn btn-petit ${a.statut === "publie" ? "btn-primaire" : "btn-second"}`}>Enregistrer la réponse</button>
@@ -188,7 +188,7 @@ export default async function Avis({
                         <input type="hidden" name="geste" value="ecarter" />
                         <input type="hidden" name="filtre" value={filtre.cle} />
                         <label htmlFor={`motif-${a.id}`}>Pourquoi <span className="discret">(pour l&apos;équipe seulement)</span></label>
-                        <input id={`motif-${a.id}`} name="texte" maxLength={300} required placeholder="Ex. Parle du livreur, pas du produit" />
+                        <input id={`motif-${a.id}`} name="texte" className="entree" maxLength={300} required placeholder="Ex. Parle du livreur, pas du produit" />
                         <button className="btn btn-danger btn-petit">Écarter l&apos;avis</button>
                       </form>
                     </details>
