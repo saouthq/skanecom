@@ -30,6 +30,7 @@ import {
   telephoneLisible,
   PEUT_CONFIRMER,
 } from "@/lib/gestion/libelles";
+import { libelleLieuPossible, ouPrendre, type ChoixLieu, type LieuPossible, type Prise } from "@/lib/gestion/lieux";
 import { urlFichier } from "@/lib/photos";
 import { formatePrix } from "@/lib/prix";
 import { canal as canalDe } from "@/lib/gestion/saisie";
@@ -74,6 +75,9 @@ type Fiche = {
   statut_paiement: string;
   mode_livraison: "domicile" | "retrait";
   retrait: Magasin | null;
+  /** D'où elle part, et d'où elle pourrait partir tant qu'elle n'est pas partie ; null à un seul lieu (…_lieu_des_commandes). */
+  lieu: ChoixLieu | null;
+  lieux: LieuPossible[] | null;
   contact: { nom: string; telephone: string; email: string | null };
   livraison: { ligne1: string | null; ligne2: string | null; ville: string | null; code_postal: string | null; gouvernorat: string | null; zone: string | null };
   sous_total_millimes: number;
@@ -107,6 +111,8 @@ type Fiche = {
     lot: string | null;
     remise_lot_millimes: number;
     stock_restant: number | null;
+    /** Dans quel lieu prendre ses pièces ; null à un seul lieu. */
+    prises: Prise[] | null;
     /** En précommande sur un arrivage ; servie quand il est arrivé. */
     precommande: boolean;
     precommande_servie_le: string | null;
@@ -160,6 +166,9 @@ const FAIT: Record<string, string> = {
   "colis-perdu": "Colis perdu : il quitte la liste des colis attendus, son stock n'est pas remis.",
   "retour-client": "Retour enregistré : les pièces remises en vente sont de nouveau en stock.",
   note: "Note interne enregistrée.",
+  lieu: "Lieu changé : les pièces réservées ont suivi.",
+  "lieu-partiel": "Lieu changé. Il n'a pas toutes les pièces : les autres se prennent ailleurs, article par article ci-dessous.",
+  "lieu-retrait": "Magasin changé : le client l'avait choisi, prévenez-le.",
   modifiee: "Articles modifiés : le stock et le total suivent. Dites le nouveau total au client.",
   adresse: "Adresse changée : les frais de livraison suivent. Dites le nouveau total au client.",
   "a-la-livraison": "Noté : le client paiera à la livraison.",
@@ -338,9 +347,12 @@ function etapeDe(statut: string): string {
 
 /** Le début du commentaire que la base écrit quand le client corrige sa commande (…_corriger_commande). */
 const CORRIGEE_PAR_LE_CLIENT = "Corrigée par le client : ";
+/** … et celui d'un changement de lieu (…_lieu_des_commandes). */
+const LIEU_CHANGE = "Lieu changé : ";
 
 function libelleEvenement(e: Fiche["historique"][number], retrait: boolean, f: Pick<Fiche, "origine" | "canal" | "sur_place">): string {
   if (e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT)) return "Nom ou adresse corrigés par le client";
+  if (e.commentaire?.startsWith(LIEU_CHANGE)) return "Lieu changé";
   if (e.avant === null) {
     if (f.origine !== "manuelle") return "Commande passée sur la boutique";
     return f.sur_place ? "Vente saisie au comptoir" : `Commande saisie par l'équipe, reçue ${canalDe(f.canal)?.par ?? "hors de la vitrine"}`;
@@ -530,7 +542,8 @@ export default async function FicheCommande({
     ...f.historique.map((e) => ({
       le: e.le,
       texte: libelleEvenement(e, retrait, f),
-      detail: e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT) ? e.commentaire.slice(CORRIGEE_PAR_LE_CLIENT.length) : e.commentaire,
+      detail: e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT) ? e.commentaire.slice(CORRIGEE_PAR_LE_CLIENT.length)
+        : e.commentaire?.startsWith(LIEU_CHANGE) ? e.commentaire.slice(LIEU_CHANGE.length) : e.commentaire,
       // Sans auteur : la commande passée par l'acheteur, ou un geste du système.
       auteur: e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT) ? "le client" : nomDe(e.auteur) ?? (e.avant === null ? (f.origine === "vitrine" ? "boutique en ligne" : "saisie") : "système"),
       cle: `e-${e.le}`,
@@ -1156,6 +1169,22 @@ export default async function FicheCommande({
                 </div>
                 {modifiable?.length ? <ModifierCommande key={modifiable.map((l) => `${l.variante_id}:${l.quantite}`).join(",")} slug={slug} numero={f.numero} lignes={modifiable} /> : null}
               </div>
+              {f.lieu ? (
+                <div className="bo-lieu">
+                  <p><Icone nom="lieu" taille={15} /> {f.sur_place ? "Vendue à" : f.statut === "annulee" || f.statut === "refusee" ? "Attachée à" : retrait ? "Se prépare à" : ["expediee", "livree"].includes(f.statut) ? "Partie de" : "Part de"} <b>{f.lieu.nom}</b></p>
+                  {f.lieux && f.lieux.length > 1 && peut(role, LIVRER) ? (
+                    <form action={action} method="post">
+                      <input type="hidden" name="action" value="lieu" />
+                      <input type="hidden" name="statut" value={f.statut} />
+                      <label htmlFor="lieu-commande" className="sr-only">{f.retrait?.id ? "Magasin de retrait" : "Lieu d'où part la commande"}</label>
+                      <Liste id="lieu-commande" name="lieu" defaultValue={f.lieu.id}>
+                        {f.lieux.map((l) => <option key={l.id} value={l.id}>{libelleLieuPossible(l)}</option>)}
+                      </Liste>
+                      <button type="submit" className="btn btn-second btn-petit">{f.retrait?.id ? "Changer de magasin" : "Changer le lieu"}</button>
+                    </form>
+                  ) : null}
+                </div>
+              ) : null}
               <ul className="bo-articles" role="list">
                 {f.lignes.map((l, i) => (
                   <li key={`${l.sku}-${i}`} className="bo-article">
@@ -1170,6 +1199,11 @@ export default async function FicheCommande({
                         {l.sku ? `Réf. ${l.sku}` : "Sans référence"}
                         {l.stock_restant !== null && !(l.precommande && !l.precommande_servie_le) ? ` · reste ${l.stock_restant} en stock` : ""}
                       </span>
+                      {ouPrendre(l.prises) ? (
+                        <span className="text-petit bo-article-prises" data-partage={l.prises!.length > 1 || !l.prises![0].ici ? "" : undefined}>
+                          <Icone nom="lieu" taille={12} /> {["expediee", "livree"].includes(f.statut) ? "Pris" : "À prendre"} : {ouPrendre(l.prises)}
+                        </span>
+                      ) : null}
                       {l.precommande ? (
                         <span className="text-petit bo-article-pre" data-servie={l.precommande_servie_le ? "" : undefined}>
                           <Icone nom="calendrier" taille={12} />{" "}

@@ -13,6 +13,30 @@ import { Liste } from "@/components/console/Liste";
 
 export const metadata: Metadata = { title: "Lieux de stock" };
 
+/** Les livraisons qui partent d'abord de ce lieu (…_lieu_des_commandes). Un gouvernorat n'a qu'un lieu : le cocher
+ *  ici le retire à l'autre, qui le dit à côté de la case. */
+function FormDesserte({ l, lieux, action, gouvernorats }: { l: Lieu; lieux: Lieu[]; action: string; gouvernorats: { code: string; nom_fr: string }[] }) {
+  const ailleurs = new Map(lieux.filter((x) => x.id !== l.id).flatMap((x) => x.dessert.map((c) => [c, x.nom] as const)));
+  return (
+    <form action={action} method="post" className="lx-form lx-desserte">
+      <input type="hidden" name="action" value="desserte" />
+      <input type="hidden" name="lieu" value={l.id} />
+      <fieldset>
+        <legend>Les livraisons qui partent d&apos;ici</legend>
+        <p className="aide">Une commande livrée dans ces gouvernorats part de « {l.nom} », puis des autres lieux s&apos;il n&apos;a pas toutes les pièces. Les autres partent du lieu qui sert les commandes.</p>
+        <div className="lx-gouvernorats">
+          {gouvernorats.map((g) => (
+            <label key={g.code} className="lx-case">
+              <input type="checkbox" name="g" value={g.code} defaultChecked={l.dessert.includes(g.code)} /> <span>{g.nom_fr}{ailleurs.has(g.code) ? <span className="discret"> ({ailleurs.get(g.code)})</span> : null}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="lx-gestes"><button type="submit" className="btn btn-primaire btn-petit">Enregistrer les livraisons</button></div>
+    </form>
+  );
+}
+
 /** Le retrait des commandes dans ce lieu (…_magasins_retrait) : ce que l'acheteur lira avant de choisir où venir. */
 function FormRetrait({ l, action, depart, gouvernorats, seul }: {
   l: Lieu; action: string; depart: Magasin | null; gouvernorats: { code: string; nom_fr: string }[]; seul: boolean;
@@ -93,7 +117,7 @@ export default async function Lieux({
   const { data, error } = await sb.rpc("gestion_lieux", { p_boutique_id: boutique.boutique_id });
   if (error) throw new Error(`Lieux de stock illisibles : ${error.message}`);
   const e = data as EtatLieux;
-  const { data: gv } = modifie && e.retrait_module && e.lieux.length ? await sb.from("gouvernorats").select("code, nom_fr").eq("actif", true).order("position") : { data: null };
+  const { data: gv } = e.lieux.length ? await sb.from("gouvernorats").select("code, nom_fr").eq("actif", true).order("position") : { data: null };
   const gouvernorats = (gv ?? []) as { code: string; nom_fr: string }[];
   // Le premier magasin ouvert reprend l'adresse des réglages : elle est déjà écrite.
   const depart = e.lieux.some((l) => l.adresse) ? null : e.retrait_reglages;
@@ -139,6 +163,9 @@ export default async function Lieux({
                         {l.recoit_les_arrivages ? <span className="ui-etat ui-etat-point">Reçoit les arrivages</span> : null}
                         {l.retrait && e.retrait_module ? <span className="ui-etat ui-etat-violet"><Icone nom="boutique" taille={12} /> Retrait des commandes</span> : null}
                       </span>
+                      {l.dessert.length ? (
+                        <span className="discret">Livre d&apos;abord : {l.dessert.map((c) => gouvernorats.find((g) => g.code === c)?.nom_fr ?? c).join(", ")}</span>
+                      ) : null}
                       {l.retrait && e.retrait_module ? <span className="discret">{l.adresse}, {l.ville}{l.horaires ? ` · ${l.horaires}` : ""}</span> : null}
                     </div>
                     {modifie ? (
@@ -164,6 +191,7 @@ export default async function Lieux({
                         {e.retrait_module ? (
                           <FormRetrait l={l} action={action} depart={depart} gouvernorats={gouvernorats} seul={e.lieux.length === 1} />
                         ) : null}
+                        {e.lieux.length > 1 ? <FormDesserte l={l} lieux={e.lieux} action={action} gouvernorats={gouvernorats} /> : null}
                         {!l.sert_les_commandes && !l.recoit_les_arrivages && l.pieces === 0 ? (
                           <Confirmation
                             id={`retirer-${l.id}`}

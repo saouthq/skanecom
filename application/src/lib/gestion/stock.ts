@@ -98,6 +98,8 @@ export type Lieu = {
   /** Les clients peuvent y retirer leur commande (…_magasins_retrait), et ce qu'ils y lisent. */
   retrait: boolean; adresse: string | null; ville: string | null; gouvernorat: string | null; telephone: string | null; horaires: string | null;
   delai_heures: number; delai_transfert_heures: number;
+  /** Les gouvernorats qu'il livre d'abord (codes, …_lieu_des_commandes). */
+  dessert: string[];
 };
 export type EtatLieux = {
   actif: boolean;

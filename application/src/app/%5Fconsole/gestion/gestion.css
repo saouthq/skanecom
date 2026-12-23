@@ -1614,6 +1614,8 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 @media (min-width: 640px) { .sc-magasins { grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); } }
 .sc-dispo { display: block; margin-block-start: .25rem; font-size: .8125rem; font-weight: 600; color: var(--ui-vert); }
 .sc-dispo-venir { color: var(--ui-ambre); }
+.sc-lieu { margin-block-start: .75rem; max-inline-size: 20rem; }
+.sc-lieu .sc-alerte { margin-block-start: .375rem; }
 .sc-magasin { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; margin: 0; font-size: .875rem; color: var(--ui-texte-2); }
 .sc-ajustements { align-items: start; margin-block-end: 1rem; }
 .console .opt.sc-offerte { align-self: center; margin-block-start: 1.25rem; }
@@ -3140,6 +3142,20 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .lx-form .champ { margin: 0; display: grid; gap: .25rem; font-size: .8125rem; max-inline-size: 24rem; }
 .lx-case { display: flex; align-items: center; gap: .5rem; font-size: .875rem; }
 .lx-gestes { display: flex; gap: .5rem; }
+/* Les livraisons qui partent d'ici : une case par gouvernorat. */
+.lx-desserte fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: .625rem; min-inline-size: 0; }
+.lx-desserte legend { padding: 0; font-size: .875rem; font-weight: 600; }
+.lx-desserte .aide { margin: 0; }
+.lx-gouvernorats { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .5rem .75rem; }
+.lx-gouvernorats .lx-case { font-size: .8125rem; align-items: baseline; }
+/* D'où part la commande, au-dessus de ses articles ; où prendre chaque pièce (…_lieu_des_commandes). */
+.bo-lieu { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .625rem .875rem; margin-block: .25rem .75rem; padding: .625rem .875rem; border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-r); background: var(--ui-survol); font-size: .875rem; }
+.bo-lieu p { display: flex; align-items: center; gap: .375rem; margin: 0; }
+.bo-lieu form { display: flex; flex-wrap: wrap; gap: .5rem; min-inline-size: 0; }
+.bo-lieu select { inline-size: auto; max-inline-size: 100%; font-size: .8125rem; padding-block: .375rem; }
+.bo-article-prises { display: inline-flex; align-items: center; gap: .25rem; color: var(--ui-texte-2); }
+.bo-article-prises[data-partage] { color: var(--ui-ambre); font-weight: 600; }
+.bdx-liste-lieu { display: block; font-size: .8125rem; font-weight: 600; }
 /* Le retrait des commandes : ses champs ne paraissent qu'une fois la case cochée. */
 .lx-retrait-ouvert { font-weight: 600; }
 .lx-retrait-champs { display: grid; gap: .75rem; }

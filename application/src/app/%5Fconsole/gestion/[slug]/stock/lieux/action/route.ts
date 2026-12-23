@@ -54,6 +54,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       const r = data as { nom: string; ouvert: boolean };
       return retour(r.ouvert ? `Vos clients peuvent retirer leurs commandes à « ${r.nom} » : la vitrine le dit déjà.` : `« ${r.nom} » ne prend plus de retrait.`, true);
     }
+    case "desserte": {
+      if (!lieu) return retour("Lieu introuvable.");
+      const { data, error } = await sb.rpc("gestion_regler_desserte_lieu", {
+        p_boutique_id: boutique.boutique_id, p_lieu_id: lieu, p_gouvernorats: f.getAll("g").map(String).slice(0, 30),
+      });
+      if (error) return refus(error);
+      const n = Number(data);
+      return retour(n ? `${n} gouvernorat${n > 1 ? "s" : ""} : les prochaines livraisons y partiront d'abord de ce lieu.` : "Ce lieu ne sert plus aucun gouvernorat en premier.", true);
+    }
     case "retirer": {
       if (!lieu) return retour("Lieu introuvable.");
       const { error } = await sb.rpc("gestion_retirer_lieu", { p_boutique_id: boutique.boutique_id, p_lieu_id: lieu });

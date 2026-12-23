@@ -99,6 +99,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
         // La note lue à l'ouverture de la page : si un collègue l'a changée depuis, la base refuse plutôt que l'écraser.
         p_note_avant: f.has("note_avant") ? String(f.get("note_avant") ?? "") : null }));
       break;
+    case "lieu": {
+      // D'où part la commande (…_lieu_des_commandes) : les pièces réservées suivent, autant que ce lieu en a.
+      const lieu = texte("lieu");
+      const { data: r, error } = await sb.rpc("gestion_changer_lieu_commande", { ...base, p_lieu_id: lieu && /^[0-9a-f-]{36}$/.test(lieu) ? lieu : null, p_statut_attendu: statut });
+      erreur = error;
+      const change = r as { ailleurs: number; retrait?: boolean; inchange?: boolean } | null;
+      if (change?.inchange) return vers(fiche);
+      fait = change?.retrait ? "lieu-retrait" : change?.ailleurs ? "lieu-partiel" : "lieu";
+      break;
+    }
     case "a-la-livraison":
       ({ error: erreur } = await sb.rpc("gestion_payer_a_la_livraison", base));
       break;
@@ -149,6 +159,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   // Confirmée, livrée, refusée, annulée : ce que la base a mis dans la file du SkanFact
   // du commerçant (module skanfact) part tout de suite — une facture, un paiement, un
   // retour. Ce qui l'empêche reste dans la file ; le geste, lui, est fait.
-  if (!["note", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation", "defaire", "annuler-retour", "paiement-rembourse"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
+  if (!["note", "lieu", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation", "defaire", "annuler-retour", "paiement-rembourse"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
   return vers(`${fiche}?fait=${encodeURIComponent(fait)}`);
 }

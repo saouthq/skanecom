@@ -9,7 +9,9 @@ import { ScanCode, type Lecture } from "./ScanCode";
    « 2 / 3 », puis la ligne se coche d'elle-même.
    ========================================================================== */
 
-export type ArticleAPreparer = { cle: string; produit: string; declinaison: string | null; reference: string | null; quantite: number; colis: string[]; code: string | null };
+export type ArticleAPreparer = { cle: string; produit: string; declinaison: string | null; reference: string | null; quantite: number; colis: string[]; code: string | null;
+  /** Dans quel lieu prendre ces pièces ; null à un seul lieu. */
+  ouPrendre?: string | null };
 
 export function ListePreparation({ articles }: { articles: ArticleAPreparer[] }) {
   const [pris, setPris] = useState<Record<string, number>>({});
@@ -53,6 +55,7 @@ export function ListePreparation({ articles }: { articles: ArticleAPreparer[] })
                 <span className="bdx-liste-quoi">
                   {a.produit}{a.declinaison ? ` — ${a.declinaison}` : ""}
                   {a.reference ? <span className="bdx-ref"> {a.reference}</span> : null}
+                  {a.ouPrendre ? <span className="bdx-liste-lieu">À prendre : {a.ouPrendre}</span> : null}
                   <span className="discret bdx-liste-colis">
                     pour {a.colis.join(", ")}
                     {n > 0 && n < a.quantite ? <b className="bdx-liste-pris"> · {n} / {a.quantite} pris</b> : null}
