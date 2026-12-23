@@ -195,7 +195,8 @@ export default async function FicheDevisBackoffice({
           </div>
           {ecrit ? (
             <FormDevis
-              key={d.version} action={action} base={base} lignes={d.lignes} frais={d.frais_livraison_millimes} tvaLivraison={d.tva_livraison} prixPro={Boolean(d.client.pro)}
+              key={d.version} action={action} base={base} lignes={d.lignes} frais={d.frais_livraison_millimes} tvaLivraison={d.tva_livraison} // Qui demande un devis en ligne se présente en professionnel, même sans compte encore ouvert : on part du prix pro, comme avant.
+              prixPro={d.origine === "client" || Boolean(d.client.pro)}
               note={d.note} version={d.version} envoye={d.statut !== "demande"} direction={direction} marge={d.marge}
               echeance={d.client.echeance && Boolean(d.client.pro)} reglement={reglement}
               aujourdhui={new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(maintenant)} lienTva={lienReglages(slug, "tva")}
