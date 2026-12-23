@@ -3441,6 +3441,7 @@ if (section("6")) {
   await etape("les coins à la souris, les boutons au clavier", async () => {
     const angle = () => cadre().evaluate(() => getComputedStyle(document.querySelector(".ed-carte .cadre-image")).borderTopLeftRadius);
     const avant = await angle();
+    await clic(page, page.locator(".ap-pli > summary", { hasText: "Formes" }));
     await clic(page, page.locator(".ap-option", { hasText: "Arrondis" }));
     verifie(await attend(async () => (await html("data-coins")) === "arrondis"), "« Arrondis » : la vitrine du cadre change aussitôt, sans recharger");
     const apres = await angle();
@@ -3465,6 +3466,7 @@ if (section("6")) {
   });
 
   await etape("une police, défaite puis refaite", async () => {
+    await clic(page, page.locator(".ap-pli > summary", { hasText: "Écriture" }));
     await clic(page, page.locator(".ap-police", { hasText: "Bodoni Moda" }));
     verifie(await attend(async () => (await titre()).includes("Bodoni")), "les titres de la vitrine en Bodoni Moda");
     await page.keyboard.press("Control+z");
@@ -3627,6 +3629,7 @@ if (section("6")) {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload({ waitUntil: "networkidle" });
     verifie(await page.locator(".ap-onglets").isVisible() && !(await page.locator(".ap-apercu").isVisible()), "au téléphone : deux onglets, les réglages d'abord");
+    await clic(page, page.locator(".ap-pli > summary", { hasText: "Formes" }));
     await clic(page, page.locator(".ap-option:has(input[name='style.coins'][value='ronds'])"));
     await capture(page, "apparence-tel-reglages");
     await clic(page, page.locator(".ap-onglets button", { hasText: "Aperçu" }));

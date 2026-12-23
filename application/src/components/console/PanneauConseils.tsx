@@ -256,7 +256,7 @@ function EcritureConseil({ conseil, produits, rayons, affichee, gabaritTitre, ph
               : <p id="pk-titre-aide" className="aide">La question telle que vos clients la tapent : « Comment choisir sa valise cabine ».</p>}
           </div>
           <div className="champ">
-            <label htmlFor="pk-chapo">Chapô</label>
+            <label htmlFor="pk-chapo">Phrase d&apos;introduction</label>
             <textarea id="pk-chapo" rows={3} value={c.chapo_fr} aria-invalid={erreur("chapo") ? true : undefined} aria-describedby="pk-chapo-aide"
               placeholder="Ce que le lecteur saura en deux phrases : c'est aussi ce que Google montre sous le titre."
               onChange={(e) => poser({ chapo_fr: e.currentTarget.value })} />

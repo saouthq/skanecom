@@ -95,7 +95,7 @@ type Entree = {
   textes: ChampTexte[];
 };
 
-const ETIQUETTE: ChampTexte = { cle: "etiquette", libelle: "Surtitre", aide: "Quelques mots au-dessus du titre (facultatif)." };
+const ETIQUETTE: ChampTexte = { cle: "etiquette", libelle: "Petite ligne au-dessus du titre", aide: "Quelques mots, facultatif." };
 
 /** Les éléments numérotés d'une section (services, étapes) : un titre et un
  *  texte chacun ; un élément sans titre ne s'affiche pas. */
@@ -111,7 +111,7 @@ export const BIBLIOTHEQUE: Record<TypeSection, Entree> = {
     nom: "Ouverture",
     resume: "La grande image du haut de page, votre titre et un bouton.",
     unique: true,
-    textes: [ETIQUETTE, { cle: "titre", libelle: "Titre", long: true, aide: "Un retour à la ligne pour couper le titre." }, { cle: "chapo", libelle: "Chapô", long: true }, { cle: "cta", libelle: "Texte du bouton" }],
+    textes: [ETIQUETTE, { cle: "titre", libelle: "Titre", long: true, aide: "Un retour à la ligne pour couper le titre." }, { cle: "chapo", libelle: "Phrase sous le titre", long: true }, { cle: "cta", libelle: "Texte du bouton" }],
   },
   rayons: {
     nom: "Rayons",
@@ -155,7 +155,7 @@ export const BIBLIOTHEQUE: Record<TypeSection, Entree> = {
     nom: "Partenaires",
     resume: "Les logos des marques que vous distribuez, de vos partenaires : douze au plus, chacun vers son rayon s'il le faut.",
     unique: true,
-    textes: [ETIQUETTE, { cle: "titre", libelle: "Titre", aide: "Vide : « Nos partenaires »." }, { cle: "chapo", libelle: "Chapô", long: true }],
+    textes: [ETIQUETTE, { cle: "titre", libelle: "Titre", aide: "Vide : « Nos partenaires »." }, { cle: "chapo", libelle: "Phrase sous le titre", long: true }],
   },
   marques: {
     nom: "Marques",
@@ -181,7 +181,7 @@ export const BIBLIOTHEQUE: Record<TypeSection, Entree> = {
   services: {
     nom: "Services",
     resume: "Ce que vous faites, en six points au plus, numérotés : un titre et un texte chacun.",
-    textes: [ETIQUETTE, { cle: "titre", libelle: "Titre", long: true, aide: "Un retour à la ligne pour couper le titre." }, { cle: "chapo", libelle: "Chapô", long: true },
+    textes: [ETIQUETTE, { cle: "titre", libelle: "Titre", long: true, aide: "Un retour à la ligne pour couper le titre." }, { cle: "chapo", libelle: "Phrase sous le titre", long: true },
       ...numerotes("s", MAX_SERVICES, "Service"), { cle: "cta", libelle: "Texte du lien", aide: "Avec un lien choisi plus bas." }],
   },
   etapes: {
@@ -194,7 +194,7 @@ export const BIBLIOTHEQUE: Record<TypeSection, Entree> = {
     nom: "Contact",
     resume: "« Parlons de votre projet » : vos moyens de contact et, s'il est ouvert, le formulaire de la boutique.",
     unique: true,
-    textes: [ETIQUETTE, { cle: "titre", libelle: "Titre", long: true, aide: "Un retour à la ligne pour couper le titre." }, { cle: "chapo", libelle: "Chapô", long: true }],
+    textes: [ETIQUETTE, { cle: "titre", libelle: "Titre", long: true, aide: "Un retour à la ligne pour couper le titre." }, { cle: "chapo", libelle: "Phrase sous le titre", long: true }],
   },
   piece: {
     nom: "La pièce de la saison",

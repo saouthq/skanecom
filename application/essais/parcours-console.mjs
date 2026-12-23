@@ -791,7 +791,7 @@ await etape("le logo et les images de la marque, téléversés", async () => {
   m = await choisir("monogramme", { name: "carre-jaune.png", mimeType: "image/png", buffer: await png(400, 400, "opaque") });
   verifie(/fond transparent/.test(m) && (await ligne("monogramme").locator(".im-message-erreur").count()) === 1, `image opaque refusée : « ${m} »`);
   m = await choisir("monogramme", { name: "rond.png", mimeType: "image/png", buffer: await png(400, 400, "rond") });
-  verifie(m === "Monogramme enregistré." && (await page.locator("[data-apercu] .apercu-filigrane").count()) === 1,
+  verifie(m === "Signe enregistré." && (await page.locator("[data-apercu] .apercu-filigrane").count()) === 1,
     `« ${m} » — le filigrane paraît sur le produit de l'aperçu`);
 
   // L'icône d'onglet : une image en largeur est complétée en carré.
@@ -837,7 +837,7 @@ await etape("le logo et les images de la marque, téléversés", async () => {
   // Retirer : le fichier quitte le dépôt.
   const monogramme = await cheminDe(".im-ligne[data-emplacement=monogramme] .im-masque", "style");
   m = await geste("monogramme", (l) => l.getByRole("button", { name: /Retirer/ }).click());
-  verifie(m === "Monogramme retiré." && (await fichierLocal(monogramme)).status === 404, `« ${m} » — et son fichier quitte le dépôt`);
+  verifie(m === "Signe seul retiré." && (await fichierLocal(monogramme)).status === 404, `« ${m} » — et son fichier quitte le dépôt`);
 
   // Le formulaire de marque suit la version : il s'enregistre encore.
   await clic(page, page.locator("#t-origine_fr"));

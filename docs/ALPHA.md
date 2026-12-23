@@ -23,10 +23,10 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 |---|---|---|---|---|---|---|---|
 | Bloquant | 3 |  |  |  |  |  | 3 |
 | Grave | 38 |  |  |  | 3 |  | 41 |
-| Gênant | 56 | 19 | 2 | 3 | 1 | 1 | 82 |
-| Détail | 24 | 16 | 3 |  |  | 1 | 44 |
+| Gênant | 75 | 2 |  | 3 | 1 | 1 | 82 |
+| Détail | 40 | 1 | 2 |  |  | 1 | 44 |
 | Idée | 4 | 1 | 2 |  |  | 1 | 8 |
-| **Total** | **125** | **36** | **7** | **3** | **4** | **3** | **178** |
+| **Total** | **160** | **4** | **4** | **3** | **4** | **3** | **178** |
 
 ## Nadia, commerçante débutante, au téléphone
 
@@ -42,48 +42,48 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N008 | gênant | L'e-mail d'invitation est froid et parle technique | corrigé |
 | N009 | gênant | Le tout premier écran après le mot de passe est « Double authentification » | corrigé |
 | N010 | grave | La première chose qu'on me demande : RNE et matricule fiscal, que je n'ai pas | corrigé |
-| N011 | détail | Infos légales : les erreurs ne montrent pas le champ | en cours : le quotidien du commerçant |
+| N011 | détail | Infos légales : les erreurs ne montrent pas le champ | corrigé |
 | N012 | gênant | « Réglages enregistrés » reste vert alors que j'ai changé autre chose après | corrigé |
-| N013 | gênant | Le lien Instagram copié depuis l'application est refusé | en cours : le quotidien du commerçant |
+| N013 | gênant | Le lien Instagram copié depuis l'application est refusé | corrigé |
 | N014 | grave | Le prix n'apparaît qu'après avoir ouvert mon compte : 49 TND par mois | corrigé |
-| N015 | détail | Combien de fonctions ai-je ? Chaque écran dit un chiffre différent | en cours : le quotidien du commerçant |
-| N016 | détail | Livraison : un écran qui parle de choses qui n'existent pas encore | en cours : le quotidien du commerçant |
+| N015 | détail | Combien de fonctions ai-je ? Chaque écran dit un chiffre différent | corrigé |
+| N016 | détail | Livraison : un écran qui parle de choses qui n'existent pas encore | corrigé |
 | N017 | grave | Gouvernorats : après l'enregistrement la liste affiche l'ancien choix, et réenregistrer DÉFAIT mon réglage | corrigé |
-| N018 | détail | « Les 1 zones préparées » — Où : même écran. | en cours : le quotidien du commerçant |
-| N019 | gênant | Réglages « Commandes » : l'écran dépasse du téléphone, et il est interminable | en cours : le quotidien du commerçant |
+| N018 | détail | « Les 1 zones préparées » — Où : même écran. | corrigé |
+| N019 | gênant | Réglages « Commandes » : l'écran dépasse du téléphone, et il est interminable | corrigé |
 | N020 | grave | Par défaut, PERSONNE ne me prévient d'une commande | corrigé |
 | N021 | gênant | Je dois accepter un contrat « au prix convenu » que personne n'a convenu | corrigé |
-| N022 | gênant | « Nouveau produit » parle une langue d'informaticien | en cours : le quotidien du commerçant |
-| N023 | détail | Rayons préparés pour un autre commerce que le mien | en cours : le quotidien du commerçant |
-| N024 | gênant | Le premier appui sur « + Couleur » ne fait rien quand je viens de taper mes tailles | en cours : le quotidien du commerçant |
-| N025 | gênant | Mettre un stock différent par taille : long et piégeux | en cours : le quotidien du commerçant |
-| N026 | gênant | « Modifié, pas encore enregistré : Photos » alors que les photos partent toutes seules | en cours : le quotidien du commerçant |
-| N027 | gênant | « Dupliquer » ne me fait rien gagner | en cours : le quotidien du commerçant |
-| N028 | gênant | Après une erreur de prix, ma photo a disparu sans le dire | en cours : le quotidien du commerçant |
-| N029 | détail | « Stock bas » partout dès le premier jour | en cours : le quotidien du commerçant |
+| N022 | gênant | « Nouveau produit » parle une langue d'informaticien | corrigé |
+| N023 | détail | Rayons préparés pour un autre commerce que le mien | corrigé |
+| N024 | gênant | Le premier appui sur « + Couleur » ne fait rien quand je viens de taper mes tailles | corrigé |
+| N025 | gênant | Mettre un stock différent par taille : long et piégeux | corrigé |
+| N026 | gênant | « Modifié, pas encore enregistré : Photos » alors que les photos partent toutes seules | corrigé |
+| N027 | gênant | « Dupliquer » ne me fait rien gagner | corrigé |
+| N028 | gênant | Après une erreur de prix, ma photo a disparu sans le dire | corrigé |
+| N029 | détail | « Stock bas » partout dès le premier jour | corrigé |
 | N030 | bloquant | Je ne peux pas voir ma propre boutique sans demander la permission | corrigé |
-| N031 | gênant | L'accueil du premier jour me gronde : « 34 sous le seuil d'alerte » | en cours : le quotidien du commerçant |
+| N031 | gênant | L'accueil du premier jour me gronde : « 34 sous le seuil d'alerte » | corrigé |
 | N032 | détail | Éditeur de la vitrine : des mots et des dessins qui ne m'aident pas | à venir : les mots de l'éditeur |
 | N033 | détail | « Rien n'est en ligne avant Publier »… sauf le logo | à venir : les mots de l'éditeur |
 | N034 | grave | La page « Questions fréquentes » écrite pour moi promet un délai faux | corrigé |
-| N035 | gênant | Au téléphone, l'aperçu de ma vitrine n'a qu'un tiers de l'écran | en cours : le quotidien du commerçant |
+| N035 | gênant | Au téléphone, l'aperçu de ma vitrine n'a qu'un tiers de l'écran | corrigé |
 | N036 | grave | Ma photo est couchée quand je crée l'article (mais droite si je l'ajoute après) | corrigé |
 | N037 | gênant | « Plus que 8 », « Plus que 6 », « Plus que 3 » sur mes articles : je n'ai rien demandé | corrigé |
-| N038 | gênant | Un pavé orange de 7 lignes en haut de TOUS les écrans tant que la boutique n'est pas ouverte | en cours : le quotidien du commerçant |
+| N038 | gênant | Un pavé orange de 7 lignes en haut de TOUS les écrans tant que la boutique n'est pas ouverte | corrigé |
 | N039 | gênant | Aucun endroit pour dire le délai « partout ailleurs » | corrigé |
-| N040 | gênant | « Voir sur la vitrine » m'emmène sur « Chez Nadia ouvre bientôt » | en cours : le quotidien du commerçant |
-| N041 | gênant | « Vitrine publiée : elle est en ligne. » juste sous « Votre boutique n'est pas encore ouverte au public » | en cours : le quotidien du commerçant |
-| N042 | détail | On me dit « écrivez-moi ici : prête », mais le ticket est déjà « Résolu » et n'a plus de case pour écrire | en cours : le quotidien du commerçant |
+| N040 | gênant | « Voir sur la vitrine » m'emmène sur « Chez Nadia ouvre bientôt » | corrigé |
+| N041 | gênant | « Vitrine publiée : elle est en ligne. » juste sous « Votre boutique n'est pas encore ouverte au public » | corrigé |
+| N042 | détail | On me dit « écrivez-moi ici : prête », mais le ticket est déjà « Résolu » et n'a plus de case pour écrire | corrigé |
 | N043 | grave | Toutes les listes à choix reviennent à l'ancienne valeur après « Enregistrer » — et le prochain enregistrement défait mon changement | corrigé |
 | N044 | grave | Ma boutique promet « Échange possible sous 14 jours » et je ne peux pas l'enlever | corrigé |
-| N045 | détail | « Prix barré » : une case et un bouton qui ne marchent pas dans ma formule | en cours : le quotidien du commerçant |
+| N045 | détail | « Prix barré » : une case et un bouton qui ne marchent pas dans ma formule | corrigé |
 | N046 | grave | Mon adresse de chez moi est publiée sur la page Contact avec « Voir l'itinéraire », je l'apprends après | corrigé |
 | N047 | gênant | « Plus que 2 » avant d'avoir choisi ma taille | corrigé |
 | N048 | détail | Le SMS de code ne dit pas de quelle boutique il vient | écarté : le vrai message nommait déjà la boutique, seul l'essai l'oubliait |
 | N049 | détail | Des phrases écrites pour moi, que je n'ai pas décidées | corrigé |
-| N050 | détail | Écrire une page : des « ### » et des « [Suivre ma commande](/suivi) » dans mon texte | en cours : le quotidien du commerçant |
+| N050 | détail | Écrire une page : des « ### » et des « [Suivre ma commande](/suivi) » dans mon texte | corrigé |
 | N051 | détail | Chercher « chaussure 38 » : « Rien pour chaussure 38 : 4 pièces pour 38 » | corrigé |
-| N052 | idée | Me prévenir sur le téléphone (notification ou WhatsApp) quand une commande arrive ; un bouton « Partager ma boutique » (lien + image) pour ma story Instagram le jour de l'ouverture. | en cours : le quotidien du commerçant |
+| N052 | idée | Me prévenir sur le téléphone (notification ou WhatsApp) quand une commande arrive ; un bouton « Partager ma boutique » (lien + image) pour ma story Instagram le jour de l'ouverture. | à venir : une notification sur le téléphone (le lien à partager et WhatsApp y sont) |
 
 ## Mourad, patron de quincaillerie, deux magasins et quatre employés
 
@@ -96,38 +96,38 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N005 | grave | Impossible d'importer mon fichier, et impossible de l'envoyer à celui qui importe | corrigé |
 | N006 | détail | L'e-mail d'invitation ne dit pas quelle boutique ni qui m'invite | corrigé |
 | N007 | gênant | Le texte collé dans un ticket est coupé à 4 000 signes sans un mot | corrigé |
-| N008 | gênant | Le menu de gauche cache Équipe, Réglages, Assistance sur un écran d'ordinateur courant | en cours : le quotidien du commerçant |
+| N008 | gênant | Le menu de gauche cache Équipe, Réglages, Assistance sur un écran d'ordinateur courant | corrigé |
 | N009 | grave | Un seul magasin pour le retrait, alors que j'en ai deux | corrigé |
-| N010 | détail | « L'acheteur lit « prête sous 2 heures » » alors que j'ai réglé 24 puis 4 heures | en cours : le quotidien du commerçant |
-| N011 | détail | Le matricule fiscal : deux modèles différents sur le même écran | en cours : le quotidien du commerçant |
-| N012 | détail | Le journal des réglages signe « mourad@khelil-materiaux.test » alors que j'ai donné mon nom | en cours : le quotidien du commerçant |
+| N010 | détail | « L'acheteur lit « prête sous 2 heures » » alors que j'ai réglé 24 puis 4 heures | corrigé |
+| N011 | détail | Le matricule fiscal : deux modèles différents sur le même écran | corrigé |
+| N012 | détail | Le journal des réglages signe « mourad@khelil-materiaux.test » alors que j'ai donné mon nom | corrigé |
 | N013 | bloquant | Aucune TVA sur les articles | corrigé |
 | N014 | grave | La marge affichée est fausse : elle soustrait un prix d'achat HT d'un prix de vente TTC | corrigé |
 | N015 | grave | L'import perd le prix d'achat : 54 fiches à rouvrir une par une | corrigé |
 | N016 | grave | Le supplément au poids est « appliqué » mais aucun article n'a de poids à saisir | corrigé |
-| N017 | gênant | Retirer un rayon vide accroche ses caractéristiques à TOUT le catalogue | en cours : le quotidien du commerçant |
-| N018 | gênant | Le tri « Nom, de A à Z » range mal les accents | en cours : le quotidien du commerçant |
-| N019 | détail | Une référence déjà prise est changée en « ART1077-2 » sans le dire | en cours : le quotidien du commerçant |
+| N017 | gênant | Retirer un rayon vide accroche ses caractéristiques à TOUT le catalogue | corrigé |
+| N018 | gênant | Le tri « Nom, de A à Z » range mal les accents | corrigé |
+| N019 | détail | Une référence déjà prise est changée en « ART1077-2 » sans le dire | corrigé |
 | N020 | gênant | Tout l'import est parti « En vitrine » sans qu'on me demande | corrigé |
 | N021 | grave | Tous mes employés lisent mes prix d'achat dans l'Assistance | corrigé |
 | N022 | grave | Pas de rôle pour ma comptable, ni pour un responsable de magasin | corrigé |
 | N023 | gênant | Préparation « sans le fichier clients », mais avec les paniers abandonnés, les demandes de contact et les promotions | corrigé |
-| N024 | détail | Le bandeau parle d'« Apparence », le menu dit « Éditeur de la vitrine » | en cours : le quotidien du commerçant |
-| N025 | gênant | Après « Publier », l'éditeur annonce « elle est en ligne » et montre « Ouverture prochaine » | en cours : le quotidien du commerçant |
+| N024 | détail | Le bandeau parle d'« Apparence », le menu dit « Éditeur de la vitrine » | corrigé |
+| N025 | gênant | Après « Publier », l'éditeur annonce « elle est en ligne » et montre « Ouverture prochaine » | corrigé |
 | N026 | gênant | La recherche met la mauvaise pièce devant : « disj 16 » → le 32A d'abord ; « cable 2.5 » → le 1,5 d'abord | corrigé |
 | N027 | gênant | La vitrine ne trouve pas un code-barres | corrigé |
 | N028 | détail | L'écran SkanFact promet « chaque article …, son prix TTC, son taux de TVA » : ce taux n'existe nulle part | corrigé |
-| N029 | gênant | Pas de devis à la main | à venir : devis et comptes professionnels tenus à la main |
-| N030 | idée | Rien pour le client qui paie à 30 jours, par chèque ou virement | à venir : devis et comptes professionnels tenus à la main |
+| N029 | gênant | Pas de devis à la main | en cours : devis à la main et comptes professionnels |
+| N030 | idée | Rien pour le client qui paie à 30 jours, par chèque ou virement | en cours : devis à la main et comptes professionnels |
 | N031 | détail | « Prix pro » : on ne sait pas si c'est HT ou TTC | corrigé |
-| N032 | détail | Équipe : « vu aujourd'hui à 09:22 » est l'heure de la connexion, pas de la dernière activité | en cours : le quotidien du commerçant |
-| N033 | gênant | Au téléphone, deux bandeaux mangent la moitié de l'écran sur chaque page | en cours : le quotidien du commerçant |
+| N032 | détail | Équipe : « vu aujourd'hui à 09:22 » est l'heure de la connexion, pas de la dernière activité | corrigé |
+| N033 | gênant | Au téléphone, deux bandeaux mangent la moitié de l'écran sur chaque page | corrigé |
 | N034 | grave | L'export du catalogue est incomplet : ni code-barres, ni prix d'achat, ni prix pro, ni stock par lieu, ni description | corrigé |
-| N035 | détail | Pages légales : « Khelil Matériaux SARL, SARL » et « Version du 29 septembre 2026 » | en cours : le quotidien du commerçant |
+| N035 | détail | Pages légales : « Khelil Matériaux SARL, SARL » et « Version du 29 septembre 2026 » | corrigé |
 | N036 | grave | Une commande pour Gabès part du stock de Sfax, sans choix ni avertissement | corrigé |
-| N037 | gênant | Une demande de compte pro (et une demande de devis) ne m'envoie aucun e-mail | en cours : le quotidien du commerçant |
-| N038 | gênant | Devis : ni HT, ni TVA, ni marge, ni alerte de stock claire | à venir : devis et comptes professionnels tenus à la main |
-| N039 | détail | La fiche client de Bâtiplus s'intitule « Sans nom » alors que la raison sociale est connue | à venir : devis et comptes professionnels tenus à la main |
+| N037 | gênant | Une demande de compte pro (et une demande de devis) ne m'envoie aucun e-mail | corrigé |
+| N038 | gênant | Devis : ni HT, ni TVA, ni marge, ni alerte de stock claire | en cours : devis à la main et comptes professionnels |
+| N039 | détail | La fiche client de Bâtiplus s'intitule « Sans nom » alors que la raison sociale est connue | en cours : devis à la main et comptes professionnels |
 | N040 | gênant | Les prix pro se saisissent un par un, et rien ne dit combien d'articles en ont | corrigé |
 
 ## Six clients

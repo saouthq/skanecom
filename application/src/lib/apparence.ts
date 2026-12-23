@@ -245,10 +245,16 @@ export type Verdict = { cle: string; libelle: string; rapport: number; seuil: nu
 
 export function verdicts(p: Palette): Verdict[] {
   return [
-    { cle: "texte", libelle: "Le texte sur le fond", rapport: contraste(p.encre, p.fond), seuil: 4.5 },
+    { cle: "texte", libelle: "Le texte", rapport: contraste(p.encre, p.fond), seuil: 4.5 },
     { cle: "doux", libelle: "Le texte secondaire", rapport: contraste(p.encre_doux, p.fond), seuil: 4.5 },
-    { cle: "accent", libelle: "L'accent sur le fond", rapport: contraste(p.accent, p.fond), seuil: 3 },
+    { cle: "accent", libelle: "La couleur de la marque", rapport: contraste(p.accent, p.fond), seuil: 3 },
   ];
+}
+
+/** Un contraste, en mots : « 16,7:1 » ne disait rien à une commerçante (alpha, N032). */
+export function motLisible(v: Pick<Verdict, "rapport" | "seuil">): string {
+  if (v.rapport < v.seuil) return "se lit mal";
+  return v.rapport >= 7 ? "se lit très bien" : "se lit bien";
 }
 
 /** « 4,5:1 », à la française. */

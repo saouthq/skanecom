@@ -182,7 +182,12 @@
 @keyframes ap-monte { 0%, 25% { transform: translateY(8px); opacity: 0; } 60%, 100% { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .ap-vignette[data-cle="animations"] i { animation: none; } }
 
-/* La structure : deux silhouettes de page. */
+/* Les champs et boutons secondaires : un contour, ou un fond ; les coins de la vitrine n'y changent rien. */
+.ap-vignette[data-cle="allure"] i { inline-size: 4rem; block-size: 1.5rem; border-radius: 4px; }
+.ap-vignette[data-cle="allure"][data-valeur="classique"] i { box-shadow: inset 0 0 0 1.5px var(--ui-bord-fort); }
+.ap-vignette[data-cle="allure"][data-valeur="contemporaine"] i { border-radius: 8px; background: var(--ui-bord); }
+
+/* La structure : une silhouette par page, celle qu'on reconnaît d'un coup d'œil. */
 .ap-v-structure { flex: none; inline-size: 4.25rem; block-size: 3.25rem; display: grid; place-items: stretch; gap: 3px; padding: 4px; border-radius: 4px; background: var(--ui-doux); }
 .ap-v-structure[data-structure="editorial"] { grid-template-columns: 1fr 1fr; grid-template-rows: 1.4fr 1fr; }
 .ap-v-structure[data-structure="editorial"] i:first-child { grid-column: 1 / -1; }
@@ -194,6 +199,36 @@
 .ap-v-structure[data-structure="bento"] i:last-child { display: none; }
 .ap-v-structure[data-structure="bento"] i { border-radius: 4px; }
 .ap-v-structure i { border-radius: 2px; background: var(--ui-bord-fort); }
+/* Immersif : la photo plein écran, son titre posé dessus, les pièces qui glissent hors du cadre. */
+.ap-v-structure[data-structure="immersif"] { grid-template-columns: 1fr 1fr .45fr; grid-template-rows: 1.8fr 1fr; padding: 0 0 4px 4px; overflow: hidden; }
+.ap-v-structure[data-structure="immersif"] i:first-child { grid-column: 1 / -1; margin-inline-start: -4px; border-radius: 0; background: linear-gradient(#fff, #fff) 6px 70% / 45% 4px no-repeat, var(--ui-texte-3); }
+/* Commerce : la recherche en haut, les rayons à gauche, les articles à droite. */
+.ap-v-structure[data-structure="commerce"] { grid-template-columns: .5fr 1fr 1fr; grid-template-rows: 7px 1fr; }
+.ap-v-structure[data-structure="commerce"] i:first-child { grid-column: 1 / -1; border-radius: 99px; background: var(--ui-texte-3); }
+/* Monoproduit : une grande photo, le nom, le prix, le bouton. */
+.ap-v-structure[data-structure="monoproduit"] { grid-template-columns: 1.1fr 1fr; grid-template-rows: 6px 6px 1fr; align-content: center; }
+.ap-v-structure[data-structure="monoproduit"] i:first-child { grid-row: span 3; }
+.ap-v-structure[data-structure="monoproduit"] i:nth-child(3) { inline-size: 60%; }
+.ap-v-structure[data-structure="monoproduit"] i:last-child { align-self: end; block-size: 11px; background: var(--ui-texte); }
+/* Studio : deux lignes de titre immense, une réalisation en grand. */
+.ap-v-structure[data-structure="studio"] { grid-template-columns: 1fr; grid-template-rows: 8px 8px 1fr; }
+.ap-v-structure[data-structure="studio"] i:first-child { background: var(--ui-texte); }
+.ap-v-structure[data-structure="studio"] i:nth-child(2) { inline-size: 58%; background: var(--ui-texte); }
+.ap-v-structure[data-structure="studio"] i:last-child { display: none; }
+
+/* Ce qu'on règle une fois : replié, avec ce qui est choisi (l'onglet faisait six écrans de haut, alpha N032). */
+.carte.ap-pli { padding: 0; }
+.ap-pli > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .125rem 1rem; padding: 1rem 1.125rem; cursor: pointer; list-style: none; }
+.ap-pli > summary::-webkit-details-marker { display: none; }
+.ap-pli > summary h2 { grid-column: 1; margin: 0; font-size: .9375rem; font-weight: 600; letter-spacing: -.005em; }
+.ap-pli > summary .aide { grid-column: 1; margin: 0; }
+.ap-pli > summary::after {
+  content: ""; grid-column: 2; grid-row: 1 / span 2; inline-size: .5rem; block-size: .5rem; margin-inline-end: .25rem;
+  border: solid var(--ui-texte-3); border-width: 0 1.5px 1.5px 0; rotate: 45deg; transition: rotate .2s;
+}
+.ap-pli[open] > summary::after { rotate: 225deg; }
+.ap-pli > summary:focus-visible { outline: none; border-radius: inherit; box-shadow: var(--ui-anneau); }
+.ap-pli > .ap-groupe { padding-block-start: .25rem; }
 
 /* ---- Les couleurs ---------------------------------------------------------------- */
 .ap-ambiances { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }

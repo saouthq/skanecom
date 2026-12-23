@@ -780,7 +780,9 @@ a[aria-current="page"] .compte-onglet { background: var(--ui-texte); color: #fff
 .im-vignette-trace > .im-trace { block-size: 4.5rem; }
 .im-trace .im-vide { min-block-size: 0; }
 .im-trace-sombre .im-vide { color: rgb(255 255 255 / .5); }
-.im-trace img { max-inline-size: 100%; max-block-size: 100%; object-fit: contain; }
+/* (la hauteur, elle, se compte sur le cadre : un logo carré en débordait, alpha N033) */
+.im-trace { grid-template: minmax(0, 1fr) / minmax(0, 1fr); overflow: hidden; }
+.im-trace img { inline-size: 100%; block-size: 100%; min-block-size: 0; object-fit: contain; }
 .im-masque {
   display: block; inline-size: 100%; block-size: 100%; background-color: currentColor;
   -webkit-mask-position: center; mask-position: center; -webkit-mask-size: contain; mask-size: contain;

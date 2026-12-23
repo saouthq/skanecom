@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   ACCENTS, AMBIANCES, FONDS, REGLAGES_BASCULES, REGLAGES_EDITEUR,
   avecAccent, contenuDe, contenuRecu, encrePour, memeContenu, paletteDerivee, photosDe, problemesReglages,
-  rapportLisible, reglagesLus, sectionsDeStructure, verdicts, versBase,
+  motLisible, rapportLisible, reglagesLus, sectionsDeStructure, verdicts, versBase,
   type ContenuApparence, type Mode, type Palette,
 } from "@/lib/apparence";
 import { contraste, estHex } from "@/lib/couleur";
@@ -492,11 +492,19 @@ describe("encrePour — le texte qui va avec un mode", () => {
   });
 });
 
+describe("motLisible — un contraste, en mots", () => {
+  test("très bien, bien, mal", () => {
+    expect(motLisible({ rapport: 16.7, seuil: 4.5 })).toBe("se lit très bien");
+    expect(motLisible({ rapport: 4.5, seuil: 4.5 })).toBe("se lit bien");
+    expect(motLisible({ rapport: 2.9, seuil: 3 })).toBe("se lit mal");
+  });
+});
+
 describe("verdicts et rapportLisible — les contrastes que l'écran annonce", () => {
   test("trois verdicts : le texte (4,5), le texte secondaire (4,5), l'accent sur le fond (3)", () => {
     const v = verdicts(definitionDe("editorial").couleurs);
     expect(v.map((x) => [x.cle, x.seuil])).toEqual([["texte", 4.5], ["doux", 4.5], ["accent", 3]]);
-    expect(v.map((x) => x.libelle)).toEqual(["Le texte sur le fond", "Le texte secondaire", "L'accent sur le fond"]);
+    expect(v.map((x) => x.libelle)).toEqual(["Le texte", "Le texte secondaire", "La couleur de la marque"]);
   });
 
   test("le gabarit éditorial est lisible partout : 17,3:1, 6,4:1, 5,9:1", () => {

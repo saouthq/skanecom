@@ -154,7 +154,7 @@ export function PanneauAccueil({
             {masquees ? ` · ${masquees} que la vitrine ne montre pas encore` : ""}
             {parStructure ? ` · celui de la structure ${nomStructure}` : ""}
           </p>
-          <p className="aide pa-astuce"><Icone nom="apercu" taille={14} /> Cliquez une section sur l&apos;aperçu pour la régler.</p>
+          <p className="aide pa-astuce"><Icone nom="apercu" taille={14} /> Une section touchée sur l&apos;aperçu s&apos;ouvre ici.</p>
         </div>
 
         <ol className="ac-liste pa-liste" role="list">
@@ -565,7 +565,7 @@ function Photos({
         <b>{REGLES[principal].titre}</b>
         <p className="aide">
           {REGLES[principal].conseil}
-          {s.image ? ` Retirée, la section garde ses textes${ouverture ? " sur un aplat" : ""}.` : ` Sans photo, la section montre ses textes${ouverture ? " sur un aplat" : ""}.`}
+          {s.image ? ` Retirée, la section garde ses textes${ouverture ? " sur un fond uni" : ""}.` : ` Sans photo, la section montre ses textes${ouverture ? " sur un fond uni" : ""}.`}
         </p>
         <span className="ac-photo-gestes">
           {fichier(principal, s.image ? "Changer la photo" : "Choisir une photo")}
@@ -834,7 +834,7 @@ function Diapos({ s, destinations, action, ecrit, changer, id }: {
         <p id={id("diapos-aide")} className="aide">
           {entrees
             ? "Deux à quatre portes, dans cet ordre : chacune sa photo, son titre et le rayon où elle mène. Au téléphone, deux par rangée."
-            : "Elles défilent dans cet ordre, une toutes les six secondes ; le visiteur peut aussi les faire glisser. Une bannière sans photo s'affiche sur un aplat."}
+            : "Elles défilent dans cet ordre, une toutes les six secondes ; le visiteur peut aussi les faire glisser. Une bannière sans photo s'affiche sur un fond uni."}
         </p>
       </div>
       <ol className="bd-liste" role="list">

@@ -134,7 +134,7 @@ async function preparer(fichier: File, e: Emplacement): Promise<Prepare> {
   // Un tracé : on rogne les marges transparentes, puis l'icône est mise au carré.
   const zone = contenu(ctx, canvas.width, canvas.height);
   if (e === "monogramme" && !zone) {
-    return { erreur: "Le monogramme sert de filigrane : il lui faut un fond transparent (PNG ou SVG)." };
+    return { erreur: "Ce signe sert de filigrane : il lui faut un fond transparent (PNG ou SVG)." };
   }
   let sortie = canvas;
   const cadre = zone ?? { x: 0, y: 0, l: canvas.width, h: canvas.height };

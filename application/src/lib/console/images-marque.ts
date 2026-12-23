@@ -40,10 +40,10 @@ export const REGLES: Record<Emplacement, Regle> = {
     genre: "trace", boite: { largeur: 2400, hauteur: 480 }, minimum: 240, fait: "Logo enregistré",
   },
   monogramme: {
-    titre: "Monogramme",
+    titre: "Signe seul",
     role: "Le filigrane des produits qui attendent leur photo.",
     conseil: "Un signe ou une initiale, à fond transparent (SVG ou PNG).",
-    genre: "trace", boite: { largeur: 512, hauteur: 512 }, minimum: 96, fait: "Monogramme enregistré",
+    genre: "trace", boite: { largeur: 512, hauteur: 512 }, minimum: 96, fait: "Signe enregistré",
   },
   favicon: {
     titre: "Icône d'onglet",

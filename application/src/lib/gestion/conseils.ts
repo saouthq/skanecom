@@ -108,7 +108,7 @@ export function problemesConseil(c: ContenuConseil, slug?: string): Partial<Reco
     else if (s.length < L.slug.min || s.length > L.slug.max) sortie.slug = `De ${L.slug.min} à ${L.slug.max} caractères.`;
   }
   const chapo = caracteres(c.chapo_fr.trim());
-  if (chapo > L.chapo) sortie.chapo = `${L.chapo} caractères au plus (il en a ${chapo}) : un chapô se lit d'un regard.`;
+  if (chapo > L.chapo) sortie.chapo = `${L.chapo} caractères au plus (il en a ${chapo}) : une introduction se lit d'un regard.`;
   if (caracteres(c.corps_fr) > L.corps) sortie.corps = `Texte trop long : ${L.corps.toLocaleString("fr-FR")} signes au plus.`;
   if (caracteres(c.couverture_alt_fr.trim()) > L.alt) sortie.couverture = `La description de l'image : ${L.alt} caractères au plus.`;
   const auteur = caracteres(c.auteur.trim());

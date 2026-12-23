@@ -14,7 +14,7 @@ import {
   MESSAGE_ACCUEIL, MESSAGE_APPARENCE, MESSAGE_MONTRER, MESSAGE_PRET, MESSAGE_RECHARGER, MESSAGE_SECTION, MESSAGE_TEXTE,
 } from "@/components/ApercuApparence";
 import {
-  ACCENTS, AMBIANCES, FONDS, avecAccent, encrePour, memeContenu, paletteDerivee, photosDe, problemesReglages, rapportLisible, sectionsDeStructure, verdicts, versBase,
+  ACCENTS, AMBIANCES, FONDS, avecAccent, encrePour, memeContenu, paletteDerivee, photosDe, problemesReglages, motLisible, rapportLisible, sectionsDeStructure, verdicts, versBase,
   type Ambiance, type CleReglageEditeur, type ContenuApparence, type Mode, type ReglagesVitrine,
 } from "@/lib/apparence";
 import { MAX_SECTIONS, entreeDe, nouvelleSection, type SectionBrute } from "@/lib/gestion/accueil";
@@ -61,15 +61,15 @@ const NOMS_STRUCTURES: Record<Structure, { nom: string; aide: string }> = {
 const LIBELLES: { [K in CleStyle]: { titre: string; choix: Record<Style[K], string> } } = {
   coins: { titre: "Coins", choix: { droits: "Droits", doux: "Adoucis", arrondis: "Arrondis", ronds: "Ronds" } },
   boutons: { titre: "Forme des boutons", choix: { pleins: "Pleins", contour: "Contour", pilule: "Pilule" } },
-  teinte: { titre: "Couleur des boutons", choix: { encre: "Celle du texte", accent: "L'accent" } },
+  teinte: { titre: "Couleur des boutons", choix: { encre: "Celle du texte", accent: "Celle de la marque" } },
   cartes: { titre: "Cartes des produits", choix: { nues: "Sans cadre", cadre: "Cadre fin", ombre: "Ombre portée" } },
   photos: { titre: "Photos des produits", choix: { "4-5": "Portrait 4:5", "1-1": "Carré 1:1", "3-4": "Allongé 3:4" } },
   titres: { titre: "Taille des titres", choix: { sobre: "Sobres", ample: "Amples", immense: "Immenses" } },
-  casse: { titre: "Écriture des titres", choix: { normale: "Bas de casse", majuscules: "Capitales" } },
+  casse: { titre: "Majuscules dans les titres", choix: { normale: "Comme écrits", majuscules: "Tout en majuscules" } },
   densite: { titre: "Espace entre les sections", choix: { serree: "Serré", normale: "Normal", aeree: "Aéré" } },
   mode: { titre: "Mode", choix: { clair: "Clair", sombre: "Sombre" } },
   animations: { titre: "Animations", choix: { oui: "Sobres", expressives: "Expressives", non: "Aucune" } },
-  allure: { titre: "Allure de l'interface", choix: { classique: "Classique", contemporaine: "Contemporaine" } },
+  allure: { titre: "Champs et boutons secondaires", choix: { classique: "Un contour fin", contemporaine: "Un fond doux" } },
   fonds: { titre: "Fond des photos", choix: { tels: "Chacune le sien", fondus: "Un seul fond" } },
   galerie: { titre: "Photos de la fiche produit", choix: { mosaique: "Deux par deux", vedette: "Une en grand" } },
 };
@@ -81,8 +81,8 @@ const PAGES_FIXES: { chemin: string; nom: string }[] = [
 ];
 
 const NOMS_JETONS: Record<JetonCouleur, string> = {
-  fond: "Fond de page", surface: "Cartes et champs", surface_2: "Fond secondaire", filet: "Filets", filet_fort: "Filets marqués",
-  contour_champ: "Contour des champs", encre: "Texte", encre_doux: "Texte secondaire", accent: "Accent", accent_clair: "Accent sur fond foncé",
+  fond: "Fond de page", surface: "Cartes et champs", surface_2: "Fond secondaire", filet: "Traits", filet_fort: "Traits marqués",
+  contour_champ: "Contour des champs", encre: "Texte", encre_doux: "Texte secondaire", accent: "Couleur de la marque", accent_clair: "La même, sur fond foncé",
   succes: "En stock", erreur: "Erreur", alerte: "Stock faible",
 };
 
@@ -1075,7 +1075,7 @@ export function EditeurApparence({
           </div>
           <p className="ap-chapo">
             {ecrit
-              ? "Chaque réglage se voit aussitôt sur la vraie vitrine, et s'enregistre dans un brouillon que vos visiteurs ne voient pas. Rien n'est en ligne avant « Publier »."
+              ? `Chaque réglage se voit aussitôt sur la vraie vitrine, et s'enregistre dans un brouillon que vos visiteurs ne voient pas. Rien n'est en ligne avant « Publier »${panneau === "cadre" && logo ? ", sauf le logo et ses icônes : ils paraissent dès leur envoi" : ""}.`
               : "Essayez librement : seuls le propriétaire et l'administrateur enregistrent et publient la vitrine."}
           </p>
 
@@ -1100,7 +1100,7 @@ export function EditeurApparence({
               // Le logo s'enregistre à part (il ne passe pas par le brouillon) : la version du thème qu'il rend
               // est gardée pour publier ensuite, et l'aperçu se recharge pour le montrer.
               <ImagesMarque slug={logo.slug} action={logo.action} seulement={["logo", "monogramme", "favicon"]}
-                titre="Logo" intro="Enregistré dès son envoi, il paraît aussitôt sur la vitrine (sans attendre « Publier ») ; glissez un fichier sur sa ligne, ou choisissez-le. Un SVG devient une image nette ; les marges vides sont ôtées."
+                titre="Logo" intro="Il paraît sur la vitrine dès son envoi, sans attendre « Publier ». Glissez un fichier sur sa ligne, ou choisissez-le ; les marges vides sont ôtées."
                 images={{ ...(imagesLogo ?? logo.images), version: version ?? 0 }}
                 teintes={{ fond: contenu.couleurs.fond, encre: contenu.couleurs.encre, surface: contenu.couleurs.surface }}
                 surChangement={(im) => { setImagesLogo(im); setVersion(im.version); recharger(brouillon ? `${brouillon.jeton}.${brouillon.version}` : null); }} />
@@ -1213,7 +1213,7 @@ export function EditeurApparence({
             </fieldset>
 
             <fieldset className="ap-champ">
-              <legend className="ap-legende">Accent</legend>
+              <legend className="ap-legende">Couleur de la marque : les liens, les repères</legend>
               <div className="ap-nuancier">
                 {ACCENTS.map((a) => (
                   <label key={a.hex} className="ap-pastille-choix" title={a.nom}>
@@ -1223,7 +1223,7 @@ export function EditeurApparence({
                   </label>
                 ))}
                 <label className="ap-pastille-libre" title="Une autre couleur">
-                  <input type="color" value={c.accent.toLowerCase()} onChange={(e) => reglerAccent(e.currentTarget.value)} aria-label="Une autre couleur d'accent" />
+                  <input type="color" value={c.accent.toLowerCase()} onChange={(e) => reglerAccent(e.currentTarget.value)} aria-label="Une autre couleur de la marque" />
                 </label>
               </div>
             </fieldset>
@@ -1233,12 +1233,12 @@ export function EditeurApparence({
                 <li key={x.cle} data-ok={x.rapport >= x.seuil ? "" : undefined}>
                   <Icone nom={x.rapport >= x.seuil ? "coche" : "alerte"} taille={14} />
                   <span>{x.libelle}</span>
-                  <b>{rapportLisible(x.rapport)}</b>
+                  <b title={`Contraste ${rapportLisible(x.rapport)}`}>{motLisible(x)}</b>
                 </li>
               ))}
             </ul>
             {v[2].rapport < v[2].seuil ? (
-              <p className="aide">L&apos;accent se lit mal sur ce fond : il convient aux boutons et aux aplats, pas aux textes.</p>
+              <p className="aide">La couleur de la marque se lit mal sur ce fond : gardez-la pour les boutons, pas pour les textes.</p>
             ) : null}
 
             <details className="ap-details">
@@ -1256,55 +1256,61 @@ export function EditeurApparence({
           </section>
 
           {/* 3. La typographie */}
-          <section className="carte ap-groupe" aria-labelledby="ap-t-typo">
-            <h2 id="ap-t-typo">Typographie</h2>
-            <fieldset className="ap-champ">
-              <legend className="ap-legende">Police des titres</legend>
-              <div className="ap-polices">
-                {POLICES_INFO.map((p) => (
-                  <label key={p.valeur} className="ap-option ap-police">
-                    <input type="radio" name="polices.titres" value={p.valeur} checked={contenu.polices.titres === p.valeur} onChange={() => reglerPolice("titres", p.valeur)} />
-                    <span className="ap-police-echantillon" style={{ fontFamily: pilePolice(p.valeur) }} aria-hidden="true">Aa</span>
-                    <span className="ap-option-texte"><b>{p.nom}</b><span className="aide">{p.caractere}</span></span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <fieldset className="ap-champ">
-              <legend className="ap-legende">Police du texte</legend>
-              <div className="ap-polices ap-polices-texte">
-                {POLICES_INFO.filter((p) => p.texte).map((p) => (
-                  <label key={p.valeur} className="ap-option ap-police">
-                    <input type="radio" name="polices.texte" value={p.valeur} checked={contenu.polices.texte === p.valeur} onChange={() => reglerPolice("texte", p.valeur)} />
-                    <span className="ap-police-phrase" style={{ fontFamily: pilePolice(p.valeur) }} aria-hidden="true">Livré chez vous, payé à la livraison.</span>
-                    <span className="ap-option-texte"><b>{p.nom}</b></span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <Groupe cle="titres" valeur={contenu.style.titres} regler={reglerStyle} />
-            <Groupe cle="casse" valeur={contenu.style.casse} regler={reglerStyle} police={contenu.polices.titres} />
-          </section>
+          <details className="carte ap-pli">
+            <summary><h2 id="ap-t-typo">Écriture</h2><span className="aide">{[...new Set([contenu.polices.titres, contenu.polices.texte])].map((x) => POLICES_INFO.find((p) => p.valeur === x)?.nom ?? x).join(" et ")}</span></summary>
+            <div className="ap-groupe" role="group" aria-labelledby="ap-t-typo">
+              <fieldset className="ap-champ">
+                <legend className="ap-legende">Police des titres</legend>
+                <div className="ap-polices">
+                  {POLICES_INFO.map((p) => (
+                    <label key={p.valeur} className="ap-option ap-police">
+                      <input type="radio" name="polices.titres" value={p.valeur} checked={contenu.polices.titres === p.valeur} onChange={() => reglerPolice("titres", p.valeur)} />
+                      <span className="ap-police-echantillon" style={{ fontFamily: pilePolice(p.valeur) }} aria-hidden="true">Aa</span>
+                      <span className="ap-option-texte"><b>{p.nom}</b><span className="aide">{p.caractere}</span></span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <fieldset className="ap-champ">
+                <legend className="ap-legende">Police du texte</legend>
+                <div className="ap-polices ap-polices-texte">
+                  {POLICES_INFO.filter((p) => p.texte).map((p) => (
+                    <label key={p.valeur} className="ap-option ap-police">
+                      <input type="radio" name="polices.texte" value={p.valeur} checked={contenu.polices.texte === p.valeur} onChange={() => reglerPolice("texte", p.valeur)} />
+                      <span className="ap-police-phrase" style={{ fontFamily: pilePolice(p.valeur) }} aria-hidden="true">Livré chez vous, payé à la livraison.</span>
+                      <span className="ap-option-texte"><b>{p.nom}</b></span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <Groupe cle="titres" valeur={contenu.style.titres} regler={reglerStyle} />
+              <Groupe cle="casse" valeur={contenu.style.casse} regler={reglerStyle} police={contenu.polices.titres} />
+            </div>
+          </details>
 
           {/* 4. Les formes */}
-          <section className="carte ap-groupe" aria-labelledby="ap-t-formes">
-            <h2 id="ap-t-formes">Formes</h2>
-            <Groupe cle="allure" valeur={contenu.style.allure} regler={reglerStyle} />
-            <Groupe cle="coins" valeur={contenu.style.coins} regler={reglerStyle} />
-            <Groupe cle="boutons" valeur={contenu.style.boutons} regler={reglerStyle} />
-            <Groupe cle="teinte" valeur={contenu.style.teinte} regler={reglerStyle} couleurs={c} />
-            <Groupe cle="cartes" valeur={contenu.style.cartes} regler={reglerStyle} />
-            <Groupe cle="photos" valeur={contenu.style.photos} regler={reglerStyle} />
-            <Groupe cle="fonds" valeur={contenu.style.fonds} regler={reglerStyle} />
-            <Groupe cle="galerie" valeur={contenu.style.galerie} regler={reglerStyle} />
-          </section>
+          <details className="carte ap-pli">
+            <summary><h2 id="ap-t-formes">Formes</h2><span className="aide">{`Coins ${LIBELLES.coins.choix[contenu.style.coins].toLowerCase()}, cartes ${LIBELLES.cartes.choix[contenu.style.cartes].toLowerCase()}`}</span></summary>
+            <div className="ap-groupe" role="group" aria-labelledby="ap-t-formes">
+              <Groupe cle="allure" valeur={contenu.style.allure} regler={reglerStyle} />
+              <Groupe cle="coins" valeur={contenu.style.coins} regler={reglerStyle} />
+              <Groupe cle="boutons" valeur={contenu.style.boutons} regler={reglerStyle} />
+              <Groupe cle="teinte" valeur={contenu.style.teinte} regler={reglerStyle} couleurs={c} />
+              <Groupe cle="cartes" valeur={contenu.style.cartes} regler={reglerStyle} />
+              <Groupe cle="photos" valeur={contenu.style.photos} regler={reglerStyle} />
+              <Groupe cle="fonds" valeur={contenu.style.fonds} regler={reglerStyle} />
+              <Groupe cle="galerie" valeur={contenu.style.galerie} regler={reglerStyle} />
+            </div>
+          </details>
 
           {/* 5. Le rythme */}
-          <section className="carte ap-groupe" aria-labelledby="ap-t-rythme">
-            <h2 id="ap-t-rythme">Rythme</h2>
-            <Groupe cle="densite" valeur={contenu.style.densite} regler={reglerStyle} />
-            <Groupe cle="animations" valeur={contenu.style.animations} regler={reglerStyle} />
-          </section>
+          <details className="carte ap-pli">
+            <summary><h2 id="ap-t-rythme">Espaces et mouvement</h2><span className="aide">{`Espace ${LIBELLES.densite.choix[contenu.style.densite].toLowerCase()}, animations ${LIBELLES.animations.choix[contenu.style.animations].toLowerCase()}`}</span></summary>
+            <div className="ap-groupe" role="group" aria-labelledby="ap-t-rythme">
+              <Groupe cle="densite" valeur={contenu.style.densite} regler={reglerStyle} />
+              <Groupe cle="animations" valeur={contenu.style.animations} regler={reglerStyle} />
+            </div>
+          </details>
           </div>
 
           {lienTelephone ? (

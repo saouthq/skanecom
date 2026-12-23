@@ -68,7 +68,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
           return reponse(false, `« ${fichier.name} » n'est pas une image PNG, JPEG ou WebP.${regle.genre === "trace" ? " Un SVG se convertit dans le navigateur : rechargez la page." : ""}`);
         }
         if (e === "monogramme" && genre.type === "image/jpeg") {
-          return reponse(false, "Le monogramme sert de filigrane : il lui faut un fond transparent (PNG ou SVG), ce qu'un JPEG n'a jamais.");
+          return reponse(false, "Ce signe sert de filigrane : il lui faut un fond transparent (PNG ou SVG), ce qu'un JPEG n'a jamais.");
         }
         const dimensions = dimensionsImage(octets);
         if (!dimensions) return reponse(false, `« ${fichier.name} » est illisible.`);
