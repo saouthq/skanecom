@@ -42,7 +42,7 @@ const s = (x: number, un: string, plusieurs = `${un}s`) => `${n(x)} ${x > 1 ? pl
 export default async function SaisieEnSerie({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Recherche> }) {
   const [{ slug }, v] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
-  if (!PEUT_MODIFIER.includes(boutique.role)) redirect(`/gestion/${slug}/produits?reserve=saisie`);
+  if (!PEUT_MODIFIER.includes(boutique.role)) redirect(`/gestion/${slug}/produits?reserve=grille`);
   const base = `/gestion/${slug}/produits/saisie`;
   const q = (v.q ?? "").trim().slice(0, 60);
   const rayon = /^[a-z0-9-]{1,80}$/.test(v.rayon ?? "") ? v.rayon! : "";
@@ -141,7 +141,8 @@ export default async function SaisieEnSerie({ params, searchParams }: { params: 
         <nav className="onglets" aria-label="Ce qui manque">
           {MANQUES.filter((m) => (m.cle !== "pro" || g.pros) && (m.cle !== "achat" || g.achats)).map((m) => (
             <Link key={m.cle} href={lien({ manque: m.cle })} aria-current={m.cle === manque.cle ? "page" : undefined}>
-              {m.libelle} <span className="compte-onglet">{n(g.manques[m.cle || "tous"] ?? 0)}</span>
+              {/* (la boutique a un taux habituel : un article sans le sien le suit, il ne lui manque rien) */}
+              {m.cle === "tva" && g.tva_defaut !== null ? "À la TVA habituelle" : m.libelle} <span className="compte-onglet">{n(g.manques[m.cle || "tous"] ?? 0)}</span>
             </Link>
           ))}
         </nav>
