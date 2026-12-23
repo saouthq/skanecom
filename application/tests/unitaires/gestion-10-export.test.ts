@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { EXPORTS, tableurCsv, versCsv } from "@/lib/gestion/export";
+import { lisLignes } from "@/lib/console/import";
+import { rapproche, trouveEntete } from "@/lib/console/import-colonnes";
+import { litTableur } from "@/lib/console/tableur";
+import { catalogueCsv, EXPORTS, tableurCsv, versCsv, type ExportCatalogue } from "@/lib/gestion/export";
 
 /* L'export des données (B8) : un CSV qu'Excel ouvre tel quel en français —
    point-virgule, montants « 189,000 », dates à l'heure de Tunis, BOM UTF-8,
@@ -293,5 +296,52 @@ describe("tableurCsv — un tableau quelconque (console : journal, tableau de bo
 
   test("une cellule vide reste vide", () => {
     expect(tableurCsv(["A", "B", "C"], [["", "x", ""]])).toBe(`${BOM}A;B;C\r\n;x;\r\n`);
+  });
+});
+
+describe("catalogueCsv — tout le catalogue, relu par l'import", () => {
+  const e: ExportCatalogue = {
+    lieux: [{ id: "s", nom: "Magasin Sfax" }, { id: "g", nom: "Dépôt" }],
+    axes: [{ cle: "taille", label: "Taille" }, { cle: "couleur", label: "Coloris" }],
+    attributs: [{ cle: "puissance", label: "Puissance", unite: "W" }, { cle: "poids", label: "Poids", unite: "kg" }],
+    pros: true, achats: true,
+    lignes: [
+      { reference: "P-1", produit: "Perceuse", rayon: "Outillage > Perceuses", marque: "Bosch", en_vitrine: true, en_vente: true, prix: 1_189_000, prix_barre: null, prix_pro: 1_100_000, prix_achat: 928_500,
+        tva: 7, stock: 5, lieux: { s: 5 }, alerte_sous: 2, code_barres: "6191234500016", poids_grammes: 2600, options: {}, caracteristiques: { puissance: "750", poids: 2.6 },
+        description: "Mandrin 13 mm ;\nlivrée \"nue\", sans batterie", photos: ["a/1.webp", "a/2.webp"], adresse: "perceuse" },
+      { reference: "-G9", produit: "=Gants", rayon: null, marque: null, en_vitrine: false, en_vente: false, prix: 7900, prix_barre: 9000, prix_pro: null, prix_achat: null, tva: null, stock: 12,
+        lieux: { s: 4, g: 8 }, alerte_sous: 0, code_barres: null, poids_grammes: null, options: { taille: "9", couleur: "Noir" }, caracteristiques: {}, description: null, photos: [], adresse: "gants" },
+    ],
+  };
+  const csv = catalogueCsv(e, (c) => `https://fichiers.test/${c}`);
+
+  test("une colonne par lieu, par déclinaison, par caractéristique ; les photos en adresses", () => {
+    expect(csv.split("\r\n")[0]).toBe("\uFEFFRéférence;Désignation;Rayon;Marque;En vitrine;En vente;PV TTC;Prix barré TTC;Prix pro TTC;PA HT;TVA;Stock à vendre : Magasin Sfax;Stock à vendre : Dépôt;Alerte de stock sous;Code-barres;Poids (g);"
+      + "Déclinaison : Taille;Déclinaison : couleur;Caractéristique : Puissance (W);Caractéristique : Poids (kg);Description;Photos (adresses);Adresse de la fiche");
+    expect(csv).toContain("https://fichiers.test/a/1.webp https://fichiers.test/a/2.webp");
+  });
+
+  test("ce que la boutique n'a pas ne fait pas de colonne", () => {
+    const tete = catalogueCsv({ ...e, lieux: [], axes: [], attributs: [], pros: false, achats: false }, (c) => c).split("\r\n")[0];
+    expect(tete).toContain("Stock à vendre;");
+    expect(tete).not.toMatch(/Prix pro|PA HT|Déclinaison|Caractéristique/);
+  });
+
+  test("redonné à l'import : chaque valeur revient à sa place, sans une alerte", () => {
+    const tableauLu = litTableur(new TextEncoder().encode(csv));
+    const contexte = { attributs: e.attributs.map((a) => ({ ...a, type: "nombre" as const })), lieux: e.lieux };
+    expect(trouveEntete(tableauLu)).toBe(0);
+    const colonnes = rapproche(tableauLu, 0, contexte);
+    expect(colonnes.filter((c) => c.cible === "ignorer").map((c) => c.nom)).toEqual(["Photos (adresses)"]);
+    const { lignes, axes, erreurs } = lisLignes(tableauLu, 0, colonnes, contexte.attributs);
+    expect(erreurs).toEqual([]);
+    expect(axes.map((a) => a.cle)).toEqual(["taille", "couleur"]);
+    expect(lignes.flatMap((l) => [...l.erreurs, ...l.alertes])).toEqual([]);
+    expect(lignes[0]).toMatchObject({
+      reference: "P-1", produit: "Perceuse", adresse: "perceuse", rayon: [{ nom: "Outillage" }, { nom: "Perceuses" }], marque: "Bosch", publie: true, en_vente: true, prix_millimes: 1_189_000,
+      prix_barre_millimes: null, prix_pro_millimes: 1_100_000, prix_achat_millimes: 928_500, tva: 7, stock: null, stock_a_vendre: true, stock_lieux: { s: 5, g: 0 }, seuil: 2, code_barres: "6191234500016",
+      poids_grammes: 2600, options: {}, caracteristiques: { puissance: "750", poids: "2.6" }, description: "Mandrin 13 mm ;\nlivrée \"nue\", sans batterie",
+    });
+    expect(lignes[1]).toMatchObject({ reference: "-G9", produit: "=Gants", publie: false, en_vente: false, prix_barre_millimes: 9000, stock_lieux: { s: 4, g: 8 }, seuil: 0, options: { taille: "9", couleur: "Noir" } });
   });
 });

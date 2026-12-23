@@ -1,6 +1,7 @@
 import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session";
 import { vers } from "@/lib/console/http";
-import { EXPORTS, versCsv } from "@/lib/gestion/export";
+import { EXPORTS, catalogueCsv, versCsv, type ExportCatalogue } from "@/lib/gestion/export";
+import { urlFichier } from "@/lib/photos";
 
 /* ============================================================================
    TÉLÉCHARGER UN EXPORT (B8) — /gestion/<boutique>/export/<jeu>, un fichier
@@ -28,13 +29,18 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const periode = quoi === "commandes" && DATE.test(du) && DATE.test(au);
   const { data, error } = periode
     ? await sb.rpc("gestion_export_commandes_periode", { p_boutique_id: boutique.boutique_id, p_du: du, p_au: au })
-    : await sb.rpc("gestion_export", { p_boutique_id: boutique.boutique_id, p_quoi: quoi });
+    : quoi === "catalogue"
+      ? await sb.rpc("gestion_export_catalogue", { p_boutique_id: boutique.boutique_id })
+      : await sb.rpc("gestion_export", { p_boutique_id: boutique.boutique_id, p_quoi: quoi });
   if (error) {
     const message = error.hint === "role" ? "Seuls le propriétaire et l'administrateur exportent les données." : error.hint === "periode" ? `${error.message}.` : error.message;
     return vers(`/gestion/${slug}/reglages/donnees?${new URLSearchParams({ erreur: message, dans: "donnees" })}#t-donnees`);
   }
   const jour = new Intl.DateTimeFormat("fr-CA", { timeZone: "Africa/Tunis" }).format(new Date());
-  return new Response(versCsv(quoi, (data ?? []) as Record<string, unknown>[]), {
+  const csv = quoi === "catalogue"
+    ? catalogueCsv(data as ExportCatalogue, (chemin) => new URL(urlFichier(chemin), req.url).href)
+    : versCsv(quoi, (data ?? []) as Record<string, unknown>[]);
+  return new Response(csv, {
     headers: {
       "content-type": "text/csv; charset=utf-8",
       "content-disposition": `attachment; filename="${slug}-${quoi}-${periode ? `${du}_${au}` : jour}.csv"`,

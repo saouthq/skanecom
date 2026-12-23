@@ -158,9 +158,15 @@ export default async function Catalogue({
               {peutRecevoir ? <Link href={`${base}/arrivages`} className="btn btn-second"><Icone nom="calendrier" /> Arrivages</Link> : null}
               <Link href={`${base}/rayons`} className="btn btn-second"><Icone nom="boutique" /> Rayons</Link>
               <Link href={`${base}/caracteristiques`} className="btn btn-second"><Icone nom="modules" /> Caractéristiques</Link>
+              {peutCreer ? <Link href={`${base}/importer`} className="btn btn-second"><Icone nom="importer" /> Importer un fichier</Link> : null}
               {peutCreer ? (
                 <Link href={`${base}/prix?${new URLSearchParams(Object.fromEntries(Object.entries({ marque: marque ?? "", rayon: rayon ?? "", q }).filter(([, x]) => x)))}`} className="btn btn-second">
                   <Icone nom="etiquette" /> Prix en série
+                </Link>
+              ) : null}
+              {peutCreer ? (
+                <Link href={`${base}/saisie?${new URLSearchParams(Object.fromEntries(Object.entries({ marque: marque ?? "", rayon: rayon ?? "", q, manque: filtre.cle === "sans_poids" ? "poids" : "" }).filter(([, x]) => x)))}`} className="btn btn-second">
+                  <Icone nom="liste" /> Saisie en série
                 </Link>
               ) : null}
             </div>
@@ -288,6 +294,12 @@ export default async function Catalogue({
           <span className="vide-icone"><Icone nom={q ? "recherche" : "colis"} taille={20} /></span>
           <strong>{q ? "Aucun résultat" : "Rien ici"}</strong>
           <p>{q ? `Aucun produit « ${filtre.libelle.toLowerCase()} » ne correspond à « ${q} ».` : filtre.vide}</p>
+          {peutCreer && !q && liste.compteurs.tous === 0 ? (
+            <div className="cat-vide-gestes">
+              <Link href={`${base}/importer`} className="btn btn-primaire"><Icone nom="importer" /> Importer un fichier</Link>
+              <Link href={`${base}/nouveau`} className="btn btn-second"><Icone nom="plus" /> Nouveau produit</Link>
+            </div>
+          ) : null}
         </div>
       ) : (
         <ul className="cat-liste" role="list">
@@ -370,18 +382,11 @@ export default async function Catalogue({
 
       <Pagination page={page} pages={pages} total={liste.total} parPage={PAR_PAGE} lien={(n) => lien(filtre.cle, n)} unite={["produit", "produits"]} />
 
-      {/* L'import en masse se fait avec SkanEcom (accompagnement) : le dire ici, où on le cherche (revue de Luna, C9). */}
-      {peutCreer ? (
+      {/* Le fichier du fournisseur : le dire aussi au bout de la liste, où on le cherche (revue de Luna, C9). */}
+      {peutCreer && liste.compteurs.tous > 0 ? (
         <p className="aide cat-import">
           <Icone nom="importer" taille={14} />
-          {/* Une seule phrase : en flex, chaque morceau de texte devenait un bloc et la virgule partait seule à la ligne. */}
-          <span>Un fichier Excel de votre fournisseur, des centaines de références ?{" "}
-          <Link href={`/gestion/${slug}/assistance/nouveau?${new URLSearchParams({
-            categorie: "question",
-            sujet: "Importer un fichier de catalogue",
-            texte: "Bonjour, j'ai un fichier de catalogue à importer (nom, référence, prix, stock…). Comment vous l'envoyer ? Merci.",
-            depuis: `/gestion/${slug}/produits`,
-          })}`}>SkanEcom l&apos;importe pour vous</Link>, en une fois, après vérification ligne par ligne.</span>
+          <span>Un fichier de votre caisse ou de votre fournisseur ? <Link href={`${base}/importer`}>Importez-le</Link> : nouveaux articles, prix, stock, tout d&apos;un coup.</span>
         </p>
       ) : null}
     </>

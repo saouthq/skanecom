@@ -320,23 +320,23 @@ if (boutiqueId) {
 /* ------------------------------------------------------------------ */
 console.log("\n== 3. Le modèle du catalogue ==");
 
-await etape("« Télécharger le modèle » : un CSV qu'Excel ouvre avec ses accents", async () => {
+await etape("« Un modèle » : un CSV qu'Excel ouvre avec ses accents", async () => {
   await clic(page, carteCatalogue().getByRole("link", { name: /Importer un catalogue/ }));
   await page.waitForURL(new RegExp(`/boutiques/${SLUG}/import$`));
   await page.waitForLoadState("networkidle");
-  const lien = page.getByRole("link", { name: "Télécharger le modèle" });
-  verifie((await lien.getAttribute("href")) === `/boutiques/${SLUG}/import/modele.csv`, "le lien du modèle, sous « Le format »");
+  const lien = page.getByRole("link", { name: "Un modèle" });
+  verifie((await lien.getAttribute("href")) === `/boutiques/${SLUG}/import/modele.csv`, "le lien du modèle, sous « Ce que le fichier doit contenir »");
   const [telechargement] = await Promise.all([page.waitForEvent("download"), clic(page, lien)]);
   const octets = readFileSync(await telechargement.path());
   verifie(telechargement.suggestedFilename() === "modele-catalogue-skanecom.csv", `le fichier : ${telechargement.suggestedFilename()}`);
   verifie(octets[0] === 0xef && octets[1] === 0xbb && octets[2] === 0xbf, "il commence par la marque UTF-8 : Excel garde les accents");
   const lignes = lignesCsv(octets.toString("utf8"));
   const [tete, ...exemples] = lignes;
-  verifie(["Produit", "Référence", "Prix", "Prix barré", "Stock", "Rayon", "Couleur", "Taille"].every((c) => tete.includes(c)),
+  verifie(["Référence", "Désignation", "Rayon", "PV TTC", "PA HT", "TVA", "Quantité", "Code-barres", "Déclinaison : Taille"].every((c) => tete.includes(c)),
     `ses colonnes : ${tete.join(" · ")}`);
-  verifie(exemples.length === 2 && exemples[0][0] === exemples[1][0] && exemples[0][tete.indexOf("Taille")] !== exemples[1][tete.indexOf("Taille")],
-    `deux lignes d'exemple, un même produit en deux tailles (« ${exemples[0]?.[0]} »)`);
-  verifie(exemples.every((l) => /^\d+,\d{3}$/.test(l[tete.indexOf("Prix")])), `les prix en dinars, à la virgule (${exemples.map((l) => l[tete.indexOf("Prix")]).join(", ")})`);
+  verifie(exemples.length === 3 && exemples[1][1] === exemples[2][1] && exemples[1][tete.indexOf("Déclinaison : Taille")] !== exemples[2][tete.indexOf("Déclinaison : Taille")],
+    `trois lignes d'exemple, dont un même article en deux tailles (« ${exemples[1]?.[1]} »)`);
+  verifie(exemples.every((l) => /^\d+,\d{3}$/.test(l[tete.indexOf("PV TTC")])), `les prix en dinars, à la virgule (${exemples.map((l) => l[tete.indexOf("PV TTC")]).join(", ")})`);
   await capture(page, "cb-import-modele");
   const sans = await brut(CONSOLE, "GET", `/boutiques/${SLUG}/import/modele.csv`);
   verifie(sans.status === 303 && sans.location === "/connexion", `sans session, le modèle mène à la connexion (${sans.status} → ${sans.location})`);
