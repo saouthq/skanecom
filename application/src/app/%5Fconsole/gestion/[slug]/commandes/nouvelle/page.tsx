@@ -64,7 +64,7 @@ export default async function NouvelleCommande({
       ) : (
         <FormSaisie
           base={`${commandes}/commandes/nouvelle`}
-          saisie={saisie}
+          saisie={{ ...saisie, jour: new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date()) }}
           gouvernorats={((gouvernorats ?? []) as { code: string; nom_fr: string }[]).map((g) => ({ code: g.code, nom: g.nom_fr }))}
           telephoneInitial={(messages.tel ?? "").replace(/[^\d+ ]/g, "").slice(0, 20)}
           cle={crypto.randomUUID()}

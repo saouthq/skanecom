@@ -2,6 +2,8 @@ import type { NomIcone } from "@/components/console/Icone";
 import type { Magasin, MagasinDuPanier } from "@/lib/commande";
 import type { ChoixLieu } from "@/lib/gestion/lieux";
 import type { Role } from "@/lib/console/session";
+import type { Reglement } from "@/lib/reglement";
+import type { Du } from "@/lib/gestion/reglements";
 
 /* ============================================================================
    SAISIR UNE COMMANDE — ce que rendent public.gestion_saisie,
@@ -43,6 +45,8 @@ export type Saisie = {
   /** Les lieux de stock (…_lieu_des_commandes) : dans lequel on vend au comptoir ; null à un seul lieu. */
   lieux?: ChoixLieu[] | null;
   produits: ProduitSaisie[];
+  /** Aujourd'hui à Tunis (AAAA-MM-JJ) : l'échéance la plus tôt. */
+  jour?: string;
 };
 
 export type ClientSaisi = {
@@ -59,6 +63,11 @@ export type ClientSaisi = {
   note?: string | null;
   vigilance?: { motif: string | null; le: string; auteur: string | null } | null;
   pro?: string | null;
+  raison_sociale?: string | null;
+  /** La boutique fait des échéances (réglage paiement.echeance) ; les conditions du client ; ce qu'il doit déjà. */
+  echeance?: boolean;
+  reglement?: Reglement | null;
+  du?: Du | null;
   adresse?: { ligne1: string; ligne2: string | null; ville: string; gouvernorat: string; code_postal: string | null } | null;
   /** Ses commandes pas encore parties (à confirmer, confirmées) : on y ajoute plutôt l'article. */
   en_attente?: { numero: string; statut: string; total_millimes: number; created_at: string }[];
@@ -122,6 +131,11 @@ const MESSAGES: Record<string, string> = {
   total: "Un prix a changé pendant la saisie : le total est à jour, vérifiez-le avec le client avant d'enregistrer.",
   note: "La note compte 500 caractères au plus.",
   cle: "La saisie a expiré : rechargez la page.",
+  reglement: "Dites comment le client règle : espèces, chèque ou virement.",
+  echeance: "L'échéance : une date à partir d'aujourd'hui, dans l'année.",
+  reglement_role: "Seule la direction accorde un autre règlement que celui du client.",
+  reglement_pro: "Le chèque, le virement et l'échéance sont pour les comptes professionnels ouverts.",
+  reglement_coupe: "Le règlement à échéance est éteint (Réglages, Paiement) : la commande se paie à la livraison.",
   suspendue: "La boutique est suspendue : une nouvelle commande ne s'enregistre pas. Les commandes en cours restent à traiter.",
   fermee: "La boutique est fermée : une nouvelle commande ne s'enregistre plus.",
 };

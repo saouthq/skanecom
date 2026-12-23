@@ -3,6 +3,7 @@ import { memeOrigine, vers, versAvecErreur } from "@/lib/console/http";
 import { millimes } from "@/lib/console/import";
 import { messageSaisie } from "@/lib/gestion/saisie";
 import { envoyerApres } from "@/lib/gestion/skanfact";
+import { lisReglement } from "@/lib/reglement";
 
 /* ============================================================================
    ENREGISTRER UNE COMMANDE SAISIE — le formulaire de l'écran « Saisir une
@@ -55,7 +56,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
           mode: "domicile", ligne1: texte("ligne1"), ligne2: texte("ligne2") || null, ville: texte("ville"),
           gouvernorat: texte("gouvernorat") || null, code_postal: texte("code_postal") || null,
         },
-    p_ajustements: { remise_millimes: remise === null ? null : String(remise), livraison_offerte: f.get("offerte") === "on" },
+    // Rien de dit : les conditions du client s'appliquent d'office (…_paiement_a_echeance).
+    p_ajustements: { remise_millimes: remise === null ? null : String(remise), livraison_offerte: f.get("offerte") === "on",
+      reglement: texte("reglement_choix") === "livraison" ? { moyen: "especes", delai: 0 } : lisReglement(f) },
     p_confirmee: f.get("confirmee") === "on",
     p_note: texte("note") || null,
     p_total_attendu_millimes: Number.isFinite(total) && total >= 0 ? Math.round(total) : null,

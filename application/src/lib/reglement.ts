@@ -1,0 +1,59 @@
+/* ============================================================================
+   COMMENT UN CLIENT PROFESSIONNEL RÈGLE (réglage paiement.echeance, migration
+   …_paiement_a_echeance) : un moyen (espèces, chèque, virement) et une
+   échéance (comptant, 30 ou 60 jours après la livraison, une date). Les mêmes
+   mots au backoffice, sur le devis et dans la vitrine.
+
+   « Espèces, comptant » est le paiement à la livraison : ni échéance, ni suivi.
+   ========================================================================== */
+
+export type Moyen = "especes" | "cheque" | "virement";
+export type Reglement = { moyen: Moyen; delai?: number | null; date?: string | null };
+/** Ce qu'une commande à échéance dit d'elle (private.reglement_convenu). */
+export type ReglementConvenu = { moyen: Moyen; delai: number | null; echeance_le: string | null; regle_millimes?: number };
+
+export const MOYENS: { cle: Moyen; libelle: string; par: string }[] = [
+  { cle: "especes", libelle: "Espèces", par: "en espèces" },
+  { cle: "cheque", libelle: "Chèque", par: "par chèque" },
+  { cle: "virement", libelle: "Virement", par: "par virement" },
+];
+export const libelleMoyen = (m: string | null | undefined) => MOYENS.find((x) => x.cle === m)?.libelle ?? "—";
+export const parMoyen = (m: string | null | undefined) => MOYENS.find((x) => x.cle === m)?.par ?? "";
+
+/** Le choix d'une échéance dans un écran ; « date » : on la donne. */
+export const ECHEANCES: { cle: string; libelle: string }[] = [
+  { cle: "0", libelle: "Comptant, à la livraison" },
+  { cle: "30", libelle: "30 jours après la livraison" },
+  { cle: "60", libelle: "60 jours après la livraison" },
+  { cle: "date", libelle: "À une date…" },
+];
+
+const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+/** « 2027-01-22 » → « 22 janvier 2027 », sans fuseau. */
+export const jourLong = (iso: string) => JOUR.format(new Date(`${iso.slice(0, 10)}T12:00:00Z`));
+
+/** Le paiement à la livraison, dit exprès. */
+export const aLaLivraison = (r: Reglement | null | undefined) => Boolean(r && r.moyen === "especes" && !r.date && !r.delai);
+
+/** « par chèque, à 30 jours » · « par virement, le 22 janvier 2027 » · « en espèces, à la livraison ». */
+export function direReglement(r: Reglement | ReglementConvenu): string {
+  const date = "echeance_le" in r ? (r.delai === null ? r.echeance_le : null) : (r as Reglement).date;
+  if (date) return `${parMoyen(r.moyen)}, le ${jourLong(date)}`;
+  if (!r.delai) return r.moyen === "especes" ? "en espèces, à la livraison" : `${parMoyen(r.moyen)}, comptant à la livraison`;
+  return `${parMoyen(r.moyen)}, ${r.delai} jours après la livraison`;
+}
+
+/** Les champs reglement_moyen, reglement_delai et reglement_date d'un formulaire ; null : l'écran n'en parle pas. */
+export function lisReglement(f: { get(cle: string): unknown }): Reglement | null {
+  const t = (cle: string) => String(f.get(cle) ?? "").trim();
+  const moyen = t("reglement_moyen");
+  if (!moyen) return null;
+  const delai = t("reglement_delai");
+  // « À une date » sans date : la base le refuse avec ses mots (une date vide n'est pas « comptant »).
+  return delai === "date" ? { moyen: moyen as Moyen, date: t("reglement_date") || "aucune" } : { moyen: moyen as Moyen, delai: Number(delai) || 0 };
+}
+
+/** Ce qu'une liste déroulante montre d'un règlement : le moyen, le délai (ou « date ») et la date. */
+export function choixDe(r: Reglement | null | undefined): { moyen: Moyen; delai: string; date: string } {
+  return { moyen: r?.moyen ?? "especes", delai: r?.date ? "date" : String(r?.delai ?? 0), date: r?.date ?? "" };
+}

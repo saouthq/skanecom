@@ -1,0 +1,120 @@
+import type { Role } from "@/lib/console/session";
+import type { Moyen, Reglement } from "@/lib/reglement";
+import { jourLong } from "@/lib/reglement";
+
+/* ============================================================================
+   CE QUE DOIVENT LES CLIENTS PROFESSIONNELS (…_paiement_a_echeance.sql) : ce
+   que rendent gestion_reglements_dus et gestion_reglement_commande, l'état
+   d'une échéance en mots, et ceux des refus.
+   ========================================================================== */
+
+export type CommandeDue = {
+  numero: string; statut: string; total_millimes: number; regle_millimes: number; reste_millimes: number;
+  moyen: Moyen; delai: number | null; echeance_le: string | null; livree_le: string | null; cree_le: string;
+  mode_livraison: string; retard_jours: number | null;
+};
+export type ClientQuiDoit = {
+  client_id: string | null; nom: string; raison_sociale: string | null; telephone: string;
+  du_millimes: number; retard_millimes: number; commandes: CommandeDue[];
+};
+export type ReglementRecu = {
+  id: string; client_id?: string | null; client?: string | null; moyen: Moyen; montant_millimes: number; recu_le: string;
+  reference: string | null; note: string | null; numeros?: string[]; auteur: string | null;
+  annule_le: string | null; annule_motif: MotifAnnulation | null; annule_par?: string | null;
+};
+export type ReglementsDus = {
+  actif: boolean; jour: string;
+  du_millimes: number; retard_millimes: number; a_livrer_millimes: number; recu_trente_jours: number;
+  clients: ClientQuiDoit[];
+  a_rendre: { numero: string; client: string; montant_millimes: number; statut: string }[];
+  reglements: ReglementRecu[];
+};
+/** Le règlement d'une commande, sur sa fiche. */
+export type ReglementDeCommande = {
+  actif: boolean; pro: boolean; client: Reglement | null; a_echeance: boolean;
+  moyen: Moyen | null; delai: number | null; echeance_le: string | null;
+  total_millimes: number; rembourse_millimes: number; regle_millimes: number; reste_millimes: number | null; retard_jours: number | null;
+  reglements: (ReglementRecu & { entier_millimes: number })[];
+};
+/** Ce qu'un client doit, livré (private.du_par_client). */
+export type Du = { du_millimes: number; retard_millimes: number; commandes: number };
+
+export type MotifAnnulation = "erreur" | "impaye" | "rendu";
+export const MOTIFS_ANNULATION: { cle: MotifAnnulation; libelle: string; fait: string }[] = [
+  { cle: "impaye", libelle: "Il est revenu impayé", fait: "Revenu impayé" },
+  { cle: "erreur", libelle: "Je me suis trompé en le notant", fait: "Annulé, erreur de saisie" },
+  { cle: "rendu", libelle: "Je l'ai rendu au client", fait: "Rendu au client" },
+];
+
+/** Qui accorde une échéance à une commande : la direction. */
+export const PEUT_ACCORDER: Role[] = ["proprietaire", "admin"];
+
+const JOURS = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
+const s = (n: number) => (n > 1 ? "s" : "");
+
+export type EtatEcheance = { ton: "retard" | "bientot" | "loin" | "attente"; texte: string };
+/** L'échéance d'une commande due, en mots : ce qui presse d'abord. */
+export function etatEcheance(c: Pick<CommandeDue, "statut" | "echeance_le" | "delai">, jour: string): EtatEcheance {
+  if (c.statut !== "livree") {
+    return { ton: "attente", texte: c.delai === null && c.echeance_le ? `Pas encore livrée · due le ${jourLong(c.echeance_le)}`
+      : c.delai ? `Pas encore livrée · due ${c.delai} jours après` : "Pas encore livrée · due à la livraison" };
+  }
+  if (!c.echeance_le) return { ton: "bientot", texte: "À régler" };
+  const n = JOURS(jour, c.echeance_le);
+  if (n < 0) return { ton: "retard", texte: `En retard de ${-n} jour${s(-n)}` };
+  if (n === 0) return { ton: "bientot", texte: "Due aujourd'hui" };
+  if (n <= 7) return { ton: "bientot", texte: n === 1 ? "Due demain" : `Due dans ${n} jours` };
+  return { ton: "loin", texte: `Due le ${jourLong(c.echeance_le)}` };
+}
+export const CLASSES_ECHEANCE: Record<EtatEcheance["ton"], string> = {
+  retard: "ui-etat ui-etat-point ui-etat-rouge", bientot: "ui-etat ui-etat-point ui-etat-ambre", loin: "ui-etat", attente: "ui-etat",
+};
+
+export type TrancheDue = { cle: string; titre: string; total: number; commandes: (CommandeDue & { client: ClientQuiDoit })[] };
+/** Les mêmes commandes, rangées par date : en retard, dans la semaine, dans le mois, plus tard, pas encore livrées. */
+export function parDate(clients: ClientQuiDoit[], jour: string): TrancheDue[] {
+  const tranches: TrancheDue[] = [["retard", "En retard"], ["semaine", "Dans les 7 jours"], ["mois", "Dans les 30 jours"], ["loin", "Plus tard"], ["attente", "Pas encore livrées"]]
+    .map(([cle, titre]) => ({ cle, titre, total: 0, commandes: [] }));
+  for (const client of clients) {
+    for (const c of client.commandes) {
+      const n = c.echeance_le ? JOURS(jour, c.echeance_le) : 0;
+      const cle = c.statut !== "livree" ? "attente" : n < 0 ? "retard" : n <= 7 ? "semaine" : n <= 30 ? "mois" : "loin";
+      const t = tranches.find((x) => x.cle === cle)!;
+      t.total += c.reste_millimes;
+      t.commandes.push({ ...c, client });
+    }
+  }
+  for (const t of tranches) t.commandes.sort((a, b) => (a.echeance_le ?? "9999").localeCompare(b.echeance_le ?? "9999"));
+  return tranches.filter((t) => t.commandes.length);
+}
+
+/** Le message WhatsApp qui rappelle à un client ce qu'il doit : poli, avec les numéros. */
+export function messageRappel(boutique: string, prenom: string, commandes: Pick<CommandeDue, "numero" | "reste_millimes">[], montant: (m: number) => string): string {
+  const total = commandes.reduce((t, c) => t + c.reste_millimes, 0);
+  const liste = commandes.map((c) => c.numero).join(", ");
+  return `Bonjour${prenom ? ` ${prenom}` : ""}, ici ${boutique}. Sauf erreur de notre part, il reste ${montant(total)} TND à régler pour ${commandes.length > 1 ? "les commandes" : "la commande"} ${liste}. Si c'est déjà fait, dites-nous la date et le numéro du chèque ou du virement. Merci.`;
+}
+
+const MESSAGES: Record<string, string> = {
+  role: "Seuls le propriétaire, l'administrateur et la comptabilité notent l'argent reçu.",
+  reglement_role: "Seule la direction accorde un autre règlement que celui du client.",
+  reglement_coupe: "Le règlement à échéance est éteint : Réglages, Paiement.",
+  reglement_pro: "Le chèque, le virement et l'échéance sont pour les comptes professionnels ouverts : ouvrez le sien d'abord.",
+  reglement: "Dites comment le client règle : espèces, chèque ou virement.",
+  echeance: "L'échéance : une date à partir d'aujourd'hui, dans l'année.",
+  commandes: "Cochez les commandes que ce règlement paie.",
+  moyen: "Dites comment il a réglé : espèces, chèque ou virement.",
+  montant: "Le montant reçu est illisible : écrivez par exemple 1 250,000.",
+  date: "La date du règlement ne peut être ni dans le futur, ni il y a plus d'un an.",
+  deja: "Une de ces commandes vient d'être réglée : la liste est à jour.",
+  client: "Un règlement vient d'un seul client : cochez ses commandes à lui.",
+  commande: "Une de ces commandes n'est plus à régler : la liste est à jour.",
+  reglement_annule: "Ce règlement a déjà été annulé.",
+  texte: "La référence (80 caractères) ou la note (500) est trop longue.",
+  partie: "Le colis est parti : le livreur a déjà sa consigne, le règlement ne change plus.",
+};
+
+export function messageReglement(indice: string | undefined, message: string): string {
+  // « trop » et « change » portent un montant ou une raison : la phrase de la base.
+  return (indice && MESSAGES[indice]) || (message ? `${message}.` : "L'enregistrement a échoué.");
+}
