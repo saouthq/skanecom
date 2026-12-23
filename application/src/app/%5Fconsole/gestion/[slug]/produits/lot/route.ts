@@ -137,6 +137,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const ignores = r.ignores
     ? ` ${r.ignores} reste${r.ignores > 1 ? "nt" : ""} en brouillon, sans version en vente : ${liste3(r.ignores_noms.map((x) => x.nom), r.ignores)}.`
     : "";
+  // Mis en vitrine sans rayon : ils ne sont dans aucun menu, et personne ne l'aurait su.
+  let sansRayon = "";
+  if (geste === "publier" && r.faits) {
+    const [{ data: orphelins }, { count: rayons }] = await Promise.all([
+      sb.from("produits").select("nom_fr").eq("boutique_id", b).eq("publie", true).is("categorie_id", null).in("id", ids),
+      sb.from("categories").select("id", { count: "exact", head: true }).eq("boutique_id", b),
+    ]);
+    const noms = ((orphelins ?? []) as { nom_fr: string | null }[]).map((x) => x.nom_fr ?? "");
+    if (rayons && noms.length) sansRayon = ` ${noms.length} ${noms.length > 1 ? "ne sont" : "n'est"} dans aucun rayon, seulement dans « Tout le catalogue » : ${liste3(noms, noms.length)}. Cochez-${noms.length > 1 ? "les" : "le"}, puis « Ranger dans un rayon ».`;
+  }
   if (!r.faits) return retour({ info: `Rien n'a changé.${deja}${ignores}` });
-  return retour({ ok: `${r.libelle}.${deja}${ignores}`, lot: r.lot_id ?? "" });
+  return retour({ ok: `${r.libelle}.${deja}${ignores}${sansRayon}`, lot: r.lot_id ?? "" });
 }

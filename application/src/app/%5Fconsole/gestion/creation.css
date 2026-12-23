@@ -30,6 +30,7 @@
 }
 
 .np-prix { max-inline-size: 16rem; }
+.np-rayon { max-inline-size: 26rem; }
 .np-plus { border-block-start: 1px solid var(--ui-bord-leger); padding-block-start: .25rem; }
 .np-plus > summary { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-block-size: 44px; cursor: pointer; list-style: none; font-size: .875rem; }
 .np-plus > summary::-webkit-details-marker { display: none; }

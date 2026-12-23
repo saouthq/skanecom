@@ -371,6 +371,27 @@ export default async function FicheProduitBackoffice({
             <input type="hidden" name="chemin" value={`/produit/${f.slug}`} />
             <button type="submit" className="btn btn-second" title="Votre équipe et vous serez seuls à la voir">Voir sur la vitrine <Icone nom="externe" taille={14} /></button>
           </form>
+        ) : modifie && stockTotal > 0 && !f.categorie_id && f.categories.length ? (
+          /* Sans rayon, il ne serait dans aucun menu : la question se pose au moment où elle compte (alpha, nadia N068). */
+          <Confirmation
+            id="publier-rayon"
+            declencheur="Mettre en vitrine"
+            classeDeclencheur="btn btn-primaire"
+            titre="Dans quel rayon ?"
+            texte="C'est par le menu des rayons que vos clients le trouvent."
+            action={action}
+            champs={{ action: "fiche", version: f.version, nom: f.nom, description: f.description ?? "", marque: f.marque ?? "", publie: "1", ...(f.mis_en_avant ? { mis_en_avant: "1" } : {}) }}
+            bouton="Mettre en vitrine"
+            classeBouton="btn btn-primaire btn-petit"
+          >
+            <div className="champ">
+              <label htmlFor="publier-categorie" className="sr-only">Son rayon</label>
+              <Liste id="publier-categorie" name="categorie_id" className="entree" defaultValue="">
+                <option value="">Aucun : seulement dans « Tout le catalogue » et la recherche</option>
+                {f.categories.map((c) => <option key={c.id} value={c.id}>{c.nom}</option>)}
+              </Liste>
+            </div>
+          </Confirmation>
         ) : modifie && stockTotal > 0 ? (
           /* Un brouillon prêt (son stock reçu) : le mettre en vitrine d'un geste, sans chercher
              la case au bas de la fiche puis « Enregistrer ». La fiche part telle qu'elle est,

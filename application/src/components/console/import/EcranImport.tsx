@@ -371,7 +371,7 @@ export function VerifierImport({ imp, base, console: dansLaConsole, erreur }: { 
               </label>
               <label className="choix-carte">
                 <input type="radio" name="etat" value="vitrine" />
-                <span><b>En vitrine tout de suite</b><span className="aide">Vos clients les voient et les commandent dès maintenant, même sans photo.</span></span>
+                <span><b>En vitrine tout de suite</b><span className="aide">Vos clients les voient et les commandent dès maintenant, même sans photo.{imp.colonnes.some((c) => c.cible === "rayon" || c.cible === "sous_rayon") ? "" : " Votre fichier n'a pas de rayon : ils ne seront que dans « Tout le catalogue » et la recherche."}</span></span>
               </label>
               {r.avec_publie ? <p className="aide">Votre fichier le dit déjà pour {s(r.avec_publie, "ligne")} : c&apos;est lui qui décide pour {r.avec_publie > 1 ? "elles" : "elle"}.</p> : null}
             </fieldset>
