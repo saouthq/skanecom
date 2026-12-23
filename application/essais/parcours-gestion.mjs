@@ -3157,9 +3157,9 @@ if (section("4bis")) {
     await page.keyboard.press("Control+a");
     await tape(page, "12345abc");
     await page.keyboard.press("Enter");
-    await section.locator("[role=alert]").waitFor({ timeout: 8000 });
-    const y = (await section.locator("[role=alert]").boundingBox())?.y ?? -1;
-    verifie((await section.locator("[role=alert]").innerText()).includes("pixel Meta illisible") && y > 0 && y < 860 && (await lu("pub.pixel_meta")) === "1000000000000003",
+    await section.locator("[role=alert]:visible").waitFor({ timeout: 8000 });
+    const y = (await section.locator("[role=alert]:visible").boundingBox())?.y ?? -1;
+    verifie((await section.locator("[role=alert]:visible").innerText()).includes("pixel Meta illisible") && y > 0 && y < 860 && (await lu("pub.pixel_meta")) === "1000000000000003",
       `Entrée : refusé, et le refus se lit dans la section, à l'écran (${Math.round(y)} px) ; le pixel d'avant reste`);
     await capture(page, "gestion-publicite-refus");
     await page.locator("#pixel-meta").focus();
