@@ -1051,7 +1051,7 @@ if (joue("site")) {
     visiteur = await ctxV.newPage();
     t.espion(visiteur, "site-public");
     const r = await visiteur.goto(`${SITE}/`, { waitUntil: "networkidle" });
-    verifie(r.status() === 200 && /prête à vendre/.test(espaces(await visiteur.locator("h1").textContent())), `HTTP ${r.status()}, le titre dit l'offre`);
+    verifie(r.status() === 200 && /boutique en ligne/.test(espaces(await visiteur.locator("h1").textContent())), `HTTP ${r.status()}, le titre dit l'offre`);
     const attendus = sql("select coalesce(string_agg(nom, '|' order by nom), '') from plateforme.boutiques where demonstration and sur_le_site and statut = 'active'")
       .split("|").filter(Boolean).sort();
     const vus = await modelesVus();
@@ -1068,12 +1068,22 @@ if (joue("site")) {
       .filter((e) => e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().right > window.innerWidth + 1).length);
     verifie(debords === 0 && await visiteur.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
       `rien ne déborde au téléphone (${debords} élément(s) hors de l'écran)`);
-    // Un modèle est la vraie démonstration, en aperçu vivant : elle se charge en approchant.
-    const premier = visiteur.locator(".sp-modele").first();
-    await premier.scrollIntoViewIfNeeded();
+    // « Vous vendez quoi ? » : l'ouverture prend la photo de la boutique de ce métier.
+    const photo = () => visiteur.locator(".sp-scene-photo").evaluate((i) => i.currentSrc || i.src);
+    const avant = await photo();
+    await visiteur.locator(".sp-choix label").nth(1).tap();
+    let apres = avant;
+    for (let i = 0; i < 20 && apres === avant; i++) { await visiteur.waitForTimeout(200); apres = await photo(); }
+    verifie(apres !== avant && await visiteur.locator(".sp-choix input").nth(1).isChecked(), "un autre métier : l'ouverture change de photo");
+    verifie(await visiteur.locator(".sp-apercu iframe").count() === 0, "au téléphone, pas de vitrine chargée en plus de la page");
+    // Sur ordinateur, la vraie démonstration vit dans un téléphone posé sur la photo.
+    const ctxO = await navigateur.newContext({ viewport: { width: 1440, height: 900 } });
+    const ordi = await ctxO.newPage();
+    await ordi.goto(`${SITE}/`, { waitUntil: "load" });
     let pret = false;
-    for (let i = 0; i < 40 && !pret; i++) { pret = await premier.locator(".sp-apercu[data-pret]").count() === 1; if (!pret) await visiteur.waitForTimeout(250); }
-    verifie(pret, "l'aperçu vivant du premier modèle se charge en approchant");
+    for (let i = 0; i < 60 && !pret; i++) { pret = await ordi.locator(".sp-telephone .sp-apercu[data-pret]").count() === 1; if (!pret) await ordi.waitForTimeout(250); }
+    verifie(pret, "sur ordinateur, la vitrine de la première démonstration se charge, en direct");
+    await ctxO.close();
     const www = await brut(null, "GET", "/?essai=1", { base: SITE.replace("://", "://www.") });
     verifie(www.status === 308 && www.location === `${SITE}/?essai=1`, `www. redirige vers le site, même page (HTTP ${www.status})`);
     const robots = (await brut(null, "GET", "/robots.txt", { base: SITE })).texte;
@@ -1091,6 +1101,9 @@ if (joue("site")) {
     await visiteur.locator("input[name=commerce]").fill(SITE_DEMANDE.commerce);
     await visiteur.getByRole("button", { name: "Demander ma boutique" }).tap();
     verifie(espaces(await visiteur.locator(".sp-erreur").first().textContent()).includes("numéro"), "sans numéro : la demande ne part pas, le champ le dit");
+    // Deux champs suffisent ; le reste s'ouvre si l'on veut, et le style choisi s'y lit d'avance.
+    verifie(espaces(await visiteur.locator(".sp-plus > summary").textContent()).includes(nom), "le style choisi se lit sans ouvrir le volet");
+    await visiteur.locator(".sp-plus > summary").tap();
     await visiteur.locator("input[name=contact]").fill(SITE_DEMANDE.contact);
     await visiteur.locator("input[name=telephone]").fill(SITE_DEMANDE.telephone);
     await visiteur.locator("select[name=metier]").selectOption("mode");

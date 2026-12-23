@@ -4,8 +4,8 @@
 -- La boutique de valises (supabase/seed-valises*.sql) montrait ses modèles et
 -- rien du voyage. Elle s'ouvre maintenant par le hublot, propose trois départs
 -- (chacun mène aux bagages qui lui vont), et raconte les dunes avant de parler
--- de roulettes. Les couleurs viennent du ciel de l'ouverture : bleu de nuit,
--- blanc, abricot. Les titres en Bodoni Moda, comme une affiche de compagnie.
+-- de roulettes. Les couleurs viennent du ciel de l'ouverture : bleu de nuit
+-- presque noir, blanc, un bleu d'altitude très clair. Les titres en Bodoni Moda, comme une affiche de compagnie.
 --
 -- Le catalogue ne change pas ; cinq photos nouvelles (CC0, CREDITS.md).
 -- Pour l'aperçu en ligne seulement (.github/workflows/apercu.yml, contrôlé par
@@ -13,8 +13,8 @@
 -- =====================================================================
 
 update public.themes set
-  couleurs = '{"fond": "#FFFFFF", "surface": "#FFFFFF", "surface_2": "#EDF0F5", "filet": "#DDE3EB", "filet_fort": "#B6C1D0", "contour_champ": "#70809A",
-               "encre": "#14233D", "encre_doux": "#54627A", "accent": "#B4531C", "accent_clair": "#F3B184"}',
+  couleurs = '{"fond": "#FFFFFF", "surface": "#FFFFFF", "surface_2": "#F2F4F7", "filet": "#E1E5EA", "filet_fort": "#BCC4CE", "contour_champ": "#737D8A",
+               "encre": "#10161F", "encre_doux": "#58606C", "accent": "#1F4E79", "accent_clair": "#DCE6F0"}',
   polices = '{"titres": "bodoni-moda", "texte": "dm-sans"}',
   style = '{"fonds": "fondus", "galerie": "vedette", "coins": "droits", "boutons": "pleins", "titres": "ample"}',
   sections = $j$[

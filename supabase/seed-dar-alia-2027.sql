@@ -3,8 +3,8 @@
 -- =====================================================================
 -- La boutique de la maison (supabase/seed-maison.sql) s'ouvrait sur un salon
 -- qui n'était à personne. Elle s'ouvre sur sa vaisselle peinte, et ses couleurs
--- viennent de trois bols empilés devant un mur rose : bleu pétrole, rose
--- poudré, blanc. Les titres en Fraunces.
+-- sont celles de la faïence : du blanc, et le bleu peint à la main. Une seule
+-- lettre, simple et moderne (DM Sans).
 --
 -- Six pièces nouvelles et leurs photos (CC0, supabase/fichiers-demo/CREDITS.md).
 -- Pour l'aperçu en ligne seulement (.github/workflows/apercu.yml, contrôlé par
@@ -75,9 +75,9 @@ begin
    where c.boutique_id = b and c.slug = v.slug;
 
   update public.themes set
-    couleurs = '{"fond": "#FFFFFF", "surface": "#FFFFFF", "surface_2": "#F8E8E5", "filet": "#EED9D5", "filet_fort": "#D3B3AE", "contour_champ": "#93716C",
-                 "encre": "#14363F", "encre_doux": "#4B656C", "accent": "#1F6E85", "accent_clair": "#F0C9C6"}',
-    polices = '{"titres": "fraunces", "texte": "dm-sans"}',
+    couleurs = '{"fond": "#FFFFFF", "surface": "#FFFFFF", "surface_2": "#F3F4F7", "filet": "#E1E4EA", "filet_fort": "#BEC4CE", "contour_champ": "#757C89",
+                 "encre": "#151A22", "encre_doux": "#5A606B", "accent": "#23508A", "accent_clair": "#DDE5F2"}',
+    polices = '{"titres": "dm-sans", "texte": "dm-sans"}',
     style = '{"coins": "doux", "boutons": "pleins", "titres": "ample", "cartes": "nues", "photos": "1-1"}',
     sections = $j$[
       {"type": "hero", "lien": "/categorie/cuisine-et-table",

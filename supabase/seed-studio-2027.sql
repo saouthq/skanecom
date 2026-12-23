@@ -3,16 +3,16 @@
 -- =====================================================================
 -- Atelier Ocre (supabase/seed-studio.sql, seed-studio-2026.sql) prend
 -- l'allure du Studio refait en décembre 2026 : la photo d'un bord à l'autre,
--- le blanc autour, un seul aplat de couleur. Les couleurs sont celles du
--- pigment : le texte en terre d'ombre, l'aplat en ocre jaune, le reste blanc.
+-- le blanc autour, un seul aplat, gris de pierre. Peu de couleurs : une
+-- encre presque noire, l'ocre pour les gestes seuls, le reste blanc.
 -- Les titres et le texte sont en Archivo, élargi pour les titres.
 --
 -- Toutes les photos sont neuves (CC0, supabase/fichiers-demo/CREDITS.md),
 -- choisies pour que celles d'un projet aillent ensemble ; la brasserie et les
 -- bureaux gardent les leurs, qui montrent un même lieu.
 --
--- Contrastes : texte sur blanc 14,3:1, texte doux 5,9:1, texte sur l'ocre
--- jaune 6,8:1, contour des champs 4,1:1.
+-- Contrastes : texte sur blanc 17,6:1, texte doux 6,5:1, texte sur
+-- l'aplat 14,2:1, contour des champs 4,3:1.
 --
 -- Un fichier à part : l'aperçu en ligne joue chaque jeu une fois, par son
 -- nom. Rejouable sans dommage ; sans effet si la boutique n'existe pas.
@@ -27,8 +27,8 @@ begin
   end if;
 
   update public.themes set
-    couleurs = '{"fond": "#FFFFFF", "surface": "#FFFFFF", "surface_2": "#EDEBE6", "filet": "#E4E1DB", "filet_fort": "#CFCAC1", "contour_champ": "#857C71",
-                 "encre": "#33261B", "encre_doux": "#6E6158", "accent": "#8A5A0B", "accent_clair": "#DDA63A"}',
+    couleurs = '{"fond": "#FFFFFF", "surface": "#FFFFFF", "surface_2": "#F3F2F0", "filet": "#E5E3DF", "filet_fort": "#CBC8C2", "contour_champ": "#7F7A72",
+                 "encre": "#1A1917", "encre_doux": "#615D57", "accent": "#7A5414", "accent_clair": "#E9E7E2"}',
     polices = '{"titres": "archivo", "texte": "archivo"}',
     style = '{"coins": "droits", "boutons": "pleins", "cartes": "nues", "photos": "4-5", "titres": "ample", "densite": "normale", "animations": "oui"}',
     sections = $j$[

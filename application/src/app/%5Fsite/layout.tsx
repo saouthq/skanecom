@@ -11,7 +11,7 @@ import { cleSiteTurnstile } from "@/lib/turnstile";
    console). Aucune feuille des vitrines ni de la console n'y est chargée.
    ========================================================================== */
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#F7F6F2" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#FFFFFF" };
 
 export default function RacineSite({ children }: { children: React.ReactNode }) {
   const cle = cleSiteTurnstile();

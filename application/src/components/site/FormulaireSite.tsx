@@ -9,7 +9,7 @@ import { useControleRobot } from "@/lib/turnstile-navigateur";
    et l'équipe est prévenue par e-mail.
 
    Deux champs suffisent (le commerce, le numéro) ; le reste aide à préparer
-   l'appel. Un bouton « Je veux ce style » d'un modèle (data-modele) remplit
+   l'appel, dans un volet qu'on ouvre si l'on veut. Un bouton « Je veux ce style » d'un modèle (data-modele) remplit
    le modèle et amène ici. Contre les robots : un champ piège, la durée de
    saisie, Turnstile quand il est branché ; la base compte les demandes d'un
    même visiteur.
@@ -30,6 +30,7 @@ export function FormulaireSite({ metiers, modeles }: { metiers: { code: string; 
   const [courriel, setCourriel] = useState("");
   const depart = useRef(0);
   const formulaire = useRef<HTMLFormElement>(null);
+  const plus = useRef<HTMLDetailsElement>(null);
   const merci = useRef<HTMLHeadingElement>(null);
   const { zone, jeton } = useControleRobot(etat !== "envoyee");
 
@@ -55,6 +56,7 @@ export function FormulaireSite({ metiers, modeles }: { metiers: { code: string; 
     if (!champ) return;
     const vise = formulaire.current?.querySelector<HTMLElement>(`[name=${champ}]`);
     if (!vise) return;
+    if (plus.current?.contains(vise)) plus.current.open = true;
     vise.focus({ preventScroll: true });
     vise.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
@@ -124,61 +126,66 @@ export function FormulaireSite({ metiers, modeles }: { metiers: { code: string; 
           {sous("commerce")}
         </div>
         <div className="sp-champ">
-          <label htmlFor={`${base}-contact`}>Votre nom <span className="sp-facultatif">facultatif</span></label>
-          <input id={`${base}-contact`} name="contact" autoComplete="name" maxLength={120}
-            aria-invalid={erreur?.champ === "contact" || undefined} aria-describedby={aide("contact")} />
-          {sous("contact")}
-        </div>
-        <div className="sp-champ">
           <label htmlFor={`${base}-telephone`}>Votre numéro</label>
           <input id={`${base}-telephone`} name="telephone" type="tel" inputMode="tel" autoComplete="tel" required maxLength={40} placeholder="20 123 456"
             aria-invalid={erreur?.champ === "telephone" || undefined} aria-describedby={aide("telephone")} />
           {sous("telephone")}
-        </div>
-        <div className="sp-champ">
-          <label htmlFor={`${base}-email`}>Votre e-mail <span className="sp-facultatif">facultatif</span></label>
-          <input id={`${base}-email`} name="email" type="email" inputMode="email" autoComplete="email" maxLength={200}
-            aria-invalid={erreur?.champ === "email" || undefined} aria-describedby={aide("email")} />
-          {sous("email")}
-        </div>
-        <div className="sp-champ">
-          <label htmlFor={`${base}-metier`}>Ce que vous vendez <span className="sp-facultatif">facultatif</span></label>
-          <select id={`${base}-metier`} name="metier" defaultValue="">
-            <option value="">Choisir…</option>
-            {metiers.map((m) => <option key={m.code} value={m.code}>{m.nom}</option>)}
-            <option value="autre">Autre chose</option>
-          </select>
-        </div>
-        <div className="sp-champ">
-          <label htmlFor={`${base}-ville`}>Votre ville <span className="sp-facultatif">facultatif</span></label>
-          <input id={`${base}-ville`} name="ville" autoComplete="address-level2" maxLength={80}
-            aria-invalid={erreur?.champ === "ville" || undefined} aria-describedby={aide("ville")} />
-          {sous("ville")}
-        </div>
-        {modeles.length ? (
-          <div className="sp-champ sp-champ-large">
-            <label htmlFor={`${base}-modele`}>Le style qui vous plaît <span className="sp-facultatif">facultatif</span></label>
-            <select id={`${base}-modele`} name="modele" value={modele} onChange={(e) => setModele(e.currentTarget.value)}>
-              <option value="">Pas encore choisi</option>
-              {modeles.map((m) => <option key={m} value={m}>{m}</option>)}
-            </select>
-          </div>
-        ) : null}
-        <div className="sp-champ sp-champ-large">
-          <label htmlFor={`${base}-message`}>Un mot sur votre projet <span className="sp-facultatif">facultatif</span></label>
-          <textarea id={`${base}-message`} name="message" rows={3} maxLength={1000} placeholder="Combien d'articles, vos réseaux, votre nom de domaine…"
-            aria-invalid={erreur?.champ === "message" || undefined} aria-describedby={aide("message")} />
-          {sous("message")}
         </div>
         <div className="sp-piege" aria-hidden="true">
           <label htmlFor={`${base}-site`}>Site</label>
           <input id={`${base}-site`} name="site" tabIndex={-1} autoComplete="off" />
         </div>
       </div>
+      <details className="sp-plus" ref={plus}>
+        <summary>{modele ? `Style choisi : ${modele}` : "Préparer l'appel (facultatif)"}</summary>
+        <div className="sp-champs">
+          <div className="sp-champ">
+            <label htmlFor={`${base}-contact`}>Votre nom</label>
+            <input id={`${base}-contact`} name="contact" autoComplete="name" maxLength={120}
+              aria-invalid={erreur?.champ === "contact" || undefined} aria-describedby={aide("contact")} />
+            {sous("contact")}
+          </div>
+          <div className="sp-champ">
+            <label htmlFor={`${base}-email`}>Votre e-mail</label>
+            <input id={`${base}-email`} name="email" type="email" inputMode="email" autoComplete="email" maxLength={200}
+              aria-invalid={erreur?.champ === "email" || undefined} aria-describedby={aide("email")} />
+            {sous("email")}
+          </div>
+          <div className="sp-champ">
+            <label htmlFor={`${base}-metier`}>Ce que vous vendez</label>
+            <select id={`${base}-metier`} name="metier" defaultValue="">
+              <option value="">Choisir…</option>
+              {metiers.map((m) => <option key={m.code} value={m.code}>{m.nom}</option>)}
+              <option value="autre">Autre chose</option>
+            </select>
+          </div>
+          <div className="sp-champ">
+            <label htmlFor={`${base}-ville`}>Votre ville</label>
+            <input id={`${base}-ville`} name="ville" autoComplete="address-level2" maxLength={80}
+              aria-invalid={erreur?.champ === "ville" || undefined} aria-describedby={aide("ville")} />
+            {sous("ville")}
+          </div>
+          {modeles.length ? (
+            <div className="sp-champ sp-champ-large">
+              <label htmlFor={`${base}-modele`}>Le style qui vous plaît</label>
+              <select id={`${base}-modele`} name="modele" value={modele} onChange={(e) => setModele(e.currentTarget.value)}>
+                <option value="">Pas encore choisi</option>
+                {modeles.map((m) => <option key={m} value={m}>{m}</option>)}
+              </select>
+            </div>
+          ) : null}
+          <div className="sp-champ sp-champ-large">
+            <label htmlFor={`${base}-message`}>Un mot sur votre projet</label>
+            <textarea id={`${base}-message`} name="message" rows={3} maxLength={1000} placeholder="Combien d'articles, vos réseaux, votre nom de domaine…"
+              aria-invalid={erreur?.champ === "message" || undefined} aria-describedby={aide("message")} />
+            {sous("message")}
+          </div>
+        </div>
+      </details>
       <div ref={zone} className="sp-robot" />
       {erreur && !erreur.champ ? <p className="sp-erreur" role="alert">{erreur.message}</p> : null}
       <div className="sp-envoi">
-        <button type="submit" className="sp-bouton sp-bouton-plein" disabled={etat === "envoi"} aria-busy={etat === "envoi" || undefined}>
+        <button type="submit" className="sp-bouton" disabled={etat === "envoi"} aria-busy={etat === "envoi" || undefined}>
           {etat === "envoi" ? "Envoi…" : "Demander ma boutique"}
         </button>
         <p id={`${base}-assurance`} className="sp-assurance">

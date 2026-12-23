@@ -6,7 +6,7 @@
 begin;
 \ir outils.psql
 
-select plan(27);
+select plan(31);
 
 reset role;
 update plateforme.boutiques set demonstration = true, statut = 'active' where id = tests.id('A');
@@ -48,6 +48,23 @@ select is((select count(*)::int from jsonb_array_elements(public.site_contenu()-
   'la démonstration mise sur le site y paraît (avec son domaine principal)');
 select is((select count(*)::int from jsonb_array_elements(public.site_contenu()->'demonstrations') d where d->>'slug' = (select slug from plateforme.boutiques where id = tests.id('B'))),
   0, 'une boutique cliente n''y paraît jamais');
+
+-- Son apparence (…_site_habille) : ce que sa vitrine publie déjà, trois photos au plus, rien d'autre du thème.
+reset role;
+update public.themes set polices = '{"titres": "dm-sans", "texte": "dm-sans"}',
+  textes = '{"seo_titre_fr": "Une — valises, à Tunis", "resume_fr": "Des valises.", "politique_retour_fr": "Sept jours."}',
+  sections = '[{"type": "hero", "image": {"chemin": "essai-a/1-1000.webp", "chemin_portrait": "essai-a/1p-800.webp"}, "textes": {"image_alt_fr": "Une valise"}}, {"type": "selection"},
+               {"type": "editorial", "image": {"chemin": "essai-a/2-1000.webp"}}, {"type": "editorial", "image": {"chemin": "essai-a/3-1000.webp"}}, {"type": "editorial", "image": {"chemin": "essai-a/4-1000.webp"}}]'
+ where boutique_id = tests.id('A');
+select is(private.apparence_demonstration(tests.id('A')) -> 'photos',
+  '[{"chemin": "essai-a/1-1000.webp", "portrait": "essai-a/1p-800.webp", "alt": "Une valise"}, {"chemin": "essai-a/2-1000.webp"}, {"chemin": "essai-a/3-1000.webp"}]'::jsonb,
+  'ses trois premières photos d''accueil, dans l''ordre');
+select is(private.apparence_demonstration(tests.id('A')) - 'photos' - 'code',
+  '{"polices": {"titres": "dm-sans", "texte": "dm-sans"}, "textes": {"seo_titre_fr": "Une — valises, à Tunis", "resume_fr": "Des valises."}}'::jsonb,
+  'sa lettre, son titre et son résumé : rien d''autre du thème');
+select is(private.apparence_demonstration(gen_random_uuid()), null, 'une boutique inconnue : rien');
+select tests.anonyme();
+select throws_ok($$ select private.apparence_demonstration(tests.id('A')) $$, '42501', null, 'un visiteur n''appelle pas la fonction');
 reset role;
 update plateforme.boutiques set statut = 'suspendue' where id = tests.id('A');
 select tests.service();

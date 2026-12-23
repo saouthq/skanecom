@@ -5,7 +5,8 @@
 -- flacon photographié sur fond blanc : on ne le sentait pas, on ne le voyait
 -- pas s'user. Elle vend maintenant un savon, montré sous toutes ses faces par
 -- une même série de photos : sec, mouillé, dans sa mousse, dans son sachet.
--- Les couleurs sont les siennes : vert bouteille, vert savon, et du blanc.
+-- Les couleurs sont les siennes : une encre verte presque noire, un vert
+-- d'eau très clair, et du blanc.
 --
 -- Trois produits nouveaux et leurs photos (CC0, supabase/fichiers-demo/CREDITS.md) ;
 -- le sérum et les autres soins restent au catalogue. Aucun avis inventé : la
@@ -94,8 +95,8 @@ Oui. S'il ne vous convient pas, refusez-le au livreur : vous ne payez rien.$t$
    where boutique_id = b and slug = 'questions-frequentes';
 
   update public.themes set
-    couleurs = '{"fond": "#FFFFFF", "surface": "#FFFFFF", "surface_2": "#E9EFE9", "filet": "#DDE6DE", "filet_fort": "#B4C5B7", "contour_champ": "#6E8574",
-                 "encre": "#17352A", "encre_doux": "#50695C", "accent": "#2F6B4F", "accent_clair": "#B5CDB9"}',
+    couleurs = '{"fond": "#FFFFFF", "surface": "#FFFFFF", "surface_2": "#F1F5F1", "filet": "#E0E7E1", "filet_fort": "#BAC8BD", "contour_champ": "#6E8574",
+                 "encre": "#16211B", "encre_doux": "#56655B", "accent": "#2F6B4F", "accent_clair": "#DDE9E0"}',
     polices = '{"titres": "manrope", "texte": "manrope"}',
     style = '{"coins": "doux", "titres": "ample", "boutons": "pleins", "cartes": "nues", "photos": "4-5"}',
     textes = textes || '{"resume_fr": "Savons, huiles et parfums faits à Tunis, avec peu d''ingrédients. Paiement à la livraison, partout en Tunisie."}'::jsonb,

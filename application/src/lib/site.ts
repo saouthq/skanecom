@@ -23,7 +23,8 @@ export { adresseHote, hoteDuSite, hoteSite } from "@/lib/site-hote";
 
 export type FormuleSite = { code: string; nom: string; description: string | null; prix_mensuel_millimes: number | null; droits: string[] };
 export type DroitSite = { code: string; groupe: string; libelle: string; description: string | null };
-export type DemoSite = { slug: string; nom: string; hote: string; structure: string | null };
+/** `apparence` : ce que la page reprend de sa vitrine (lettre des titres, photos), lu par lib/site-habillage.ts. */
+export type DemoSite = { slug: string; nom: string; hote: string; structure: string | null; apparence?: unknown };
 export type MetierSite = { code: string; nom: string };
 export type ContenuSite = { formules: FormuleSite[]; droits: DroitSite[]; demonstrations: DemoSite[]; metiers: MetierSite[] };
 

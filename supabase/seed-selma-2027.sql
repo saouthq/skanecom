@@ -3,8 +3,8 @@
 -- =====================================================================
 -- La boutique de mode (supabase/seed.sql, seed-suite.sql, seed-immersif.sql)
 -- change d'allure et de photos : chaque robe devant son mur, au soleil. Du
--- blanc, l'indigo de la robe à fleurs pour le texte, le jaune de la robe en
--- dentelle pour l'aplat du récit ; les titres en Young Serif.
+-- blanc, une encre presque noire, le bleu du mur de l'ouverture, très clair,
+-- pour l'aplat du récit ; une seule lettre, fine et droite (Instrument Sans).
 --
 -- Neuf pièces nouvelles et leurs photos (CC0, supabase/fichiers-demo/CREDITS.md) ;
 -- quatre pièces dont la photo ne montrait pas le vêtement quittent la vitrine
@@ -101,9 +101,9 @@ begin
    where c.boutique_id = b and c.slug = v.slug;
 
   update public.themes set
-    couleurs = '{"fond": "#FFFFFF", "surface": "#FFFFFF", "surface_2": "#EEF3F6", "filet": "#DCE4EA", "filet_fort": "#B7C5D0", "contour_champ": "#6F8291",
-                 "encre": "#152A4A", "encre_doux": "#4E6076", "accent": "#1D5C8A", "accent_clair": "#F7D547"}',
-    polices = '{"titres": "young-serif", "texte": "dm-sans"}',
+    couleurs = '{"fond": "#FFFFFF", "surface": "#FFFFFF", "surface_2": "#F3F4F5", "filet": "#E3E5E7", "filet_fort": "#C1C5CA", "contour_champ": "#787C82",
+                 "encre": "#141414", "encre_doux": "#5D5F63", "accent": "#1D3F66", "accent_clair": "#DCE7EF"}',
+    polices = '{"titres": "instrument-sans", "texte": "instrument-sans"}',
     style = '{"coins": "droits", "boutons": "pleins", "cartes": "nues", "photos": "4-5", "titres": "ample", "densite": "normale", "animations": "oui"}',
     sections = $j$[
       {"type": "hero", "lien": "/categorie/robes",
