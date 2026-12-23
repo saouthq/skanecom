@@ -1352,7 +1352,9 @@ if (section("2")) {
     const lien = await page.getByRole("link", { name: /Voir sur la vitrine/ }).getAttribute("href").catch(() => null);
     if (lien) {
       const v = await ctx.newPage();
-      await v.goto(lien, { waitUntil: "networkidle" });
+      // Le lien passe par /voir, qui mène à la page de la vitrine (ouverte : telle que les visiteurs la voient).
+      await v.goto(new URL(lien, page.url()).href, { waitUntil: "networkidle" });
+      verifie(/\/produit\//.test(new URL(v.url()).pathname) && !v.url().includes("apercu="), `« Voir sur la vitrine » mène à la fiche (${new URL(v.url()).pathname})`);
       const description = v.locator(".texte-description").first();
       verifie((await description.locator("p").count()) >= 2 && (await description.locator("li").count()) >= 1,
         `sur la vitrine : ${await description.locator("p").count()} paragraphe(s), ${await description.locator("li").count()} ligne(s) de liste`);

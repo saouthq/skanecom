@@ -65,6 +65,10 @@ export function montreLeChamp(adresse: URL, form: HTMLFormElement | null = null)
   });
   if (!champs.length) return false;
   for (const { champ, phrase } of champs) ecritSous(champ, phrase);
+  // La même phrase en tête de page : dite une fois, sous le champ (le geste suivant rend sa place au message de tête, Retours.tsx).
+  document.querySelectorAll<HTMLElement>("#principal .message-erreur[role=alert]").forEach((m) => {
+    if (champs.length === 1 && m.textContent?.trim() === champs[0].phrase.trim()) m.dataset.perime = "";
+  });
   vaAuChamp(champs[0].champ);
   return true;
 }
