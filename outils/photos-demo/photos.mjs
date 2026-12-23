@@ -6,7 +6,7 @@
 //   node outils/photos-demo/photos.mjs candidats → planches contact (candidats.json) dans outils/photos-demo/candidats/
 //   node outils/photos-demo/photos.mjs final     → photos retenues (choix.json) en WebP dans supabase/fichiers-demo/
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -36,13 +36,16 @@ async function telecharge(url, fichier) {
 async function candidats() {
   const groupes = JSON.parse(readFileSync(path.join(ICI, "candidats.json"), "utf8"));
   const sortie = path.join(ICI, "candidats");
-  rmSync(sortie, { recursive: true, force: true });
   mkdirSync(sortie, { recursive: true });
   const tmp = path.join(RACINE, ".outils/photos-tmp");
   rmSync(tmp, { recursive: true, force: true });
-  const index = {};
+  // Seuls les groupes sans planche se cherchent (une recherche changée : effacer sa planche). Tout refaire à
+  // chaque ajout demandait des centaines d'images déjà vues à Openverse.
+  const fIndex = path.join(sortie, "index.json");
+  const index = existsSync(fIndex) ? JSON.parse(readFileSync(fIndex, "utf8")) : {};
   for (const [groupe, { q, rapport, sources }] of Object.entries(groupes)) {
-    if (groupe === "_") continue;
+    if (groupe === "_" || (index[groupe] && existsSync(path.join(sortie, `${groupe}.jpg`)))) continue;
+    delete index[groupe];
     const params = new URLSearchParams({ q, license: "cc0,pdm", page_size: "20", mature: "false" });
     if (rapport) params.set("aspect_ratio", rapport);
     if (sources) params.set("source", sources);
