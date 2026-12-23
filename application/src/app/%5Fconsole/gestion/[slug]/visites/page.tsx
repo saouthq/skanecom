@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Compteur } from "@/components/console/Compteur";
+import { AxeJours, BulleJour, bordDe } from "@/components/console/JourParJour";
 import { Icone } from "@/components/console/Icone";
 import { VitessePages, type Vitesse } from "@/components/console/VitessePages";
 import { LienCampagne } from "@/components/console/LienCampagne";
@@ -167,21 +168,15 @@ export default async function PageVisites({
             </div>
             <ol className="tb-barres vi-barres" data-jours={jours} aria-label="Visiteurs par jour">
               {v.par_jour.map((j, i) => (
-                <li key={j.jour} style={{ "--i": i } as React.CSSProperties}
-                  title={jourLu(j)}>
+                <li key={j.jour} tabIndex={0} style={{ "--i": i } as React.CSSProperties} data-bord={bordDe(i, jours)} aria-label={jourLu(j)}>
                   <span className="tb-barre vi-barre" style={{ blockSize: `${(j.visiteurs / max) * 100}%` }}>
                     {j.commandes ? <span className="vi-commande" aria-hidden="true" /> : null}
                   </span>
-                  <span className="sr-only">
-                    {jourLu(j)}
-                  </span>
+                  <BulleJour texte={jourLu(j)} />
                 </li>
               ))}
             </ol>
-            <p className="tb-axe" aria-hidden="true">
-              <span>{JOUR.format(new Date(v.du))}</span>
-              <span>{JOUR.format(new Date(v.au))}</span>
-            </p>
+            <AxeJours jours={v.par_jour.map((j) => j.jour)} />
           </section>
 
           {/* ---------------- Le chemin vers la commande ---------------- */}

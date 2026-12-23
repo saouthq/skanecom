@@ -5,10 +5,11 @@ import { EnTetePage } from "@/components/console/Coquille";
 import { Compteur } from "@/components/console/Compteur";
 import { Icone } from "@/components/console/Icone";
 import { ObjectifMois } from "@/components/console/ObjectifMois";
+import { AxeJours, BulleJour, bordDe } from "@/components/console/JourParJour";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_FIXER, type Objectif } from "@/lib/gestion/objectif";
 import { formateMontant } from "@/lib/prix";
-import { sansLieu, delta, duree, pourcent, ventilation, type ChiffresPeriode, type Synthese, type Tableau, reperes } from "@/lib/gestion/tableau";
+import { sansLieu, delta, duree, pourcent, ventilation, type ChiffresPeriode, type Synthese, type Tableau } from "@/lib/gestion/tableau";
 import { COMPTES, REGLER } from "@/lib/gestion/roles";
 import { PucesLieux } from "@/components/console/PucesLieux";
 import { lieuDemande } from "@/lib/gestion/lieux";
@@ -33,9 +34,11 @@ const PERIODES = [7, 30, 90] as const;
 /** D'où vient un refus, en un mot (les jauges sont étroites). */
 const ORIGINES: Record<string, string> = { client: "Le client", livreur: "Le livreur", injoignable: "Injoignable", autre: "Autre raison" };
 const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
-const JOUR_COURT = new Intl.DateTimeFormat("fr-FR", { weekday: "short", timeZone: "UTC" });
 const JOUR_ENTIER = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const JOUR_LONG = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+
+const jourLu = (j: Tableau["par_jour"][number]) =>
+  `${JOUR_LONG.format(new Date(j.jour))} : ${j.recues} reçue${j.recues > 1 ? "s" : ""}${j.recues ? `, ${j.livrees} livrée${j.livrees > 1 ? "s" : ""}` : ""}`;
 
 function Evolution({ maintenant, avant, inverse = false, points = false }: { maintenant: number | null | undefined; avant: number | null | undefined; inverse?: boolean; points?: boolean }) {
   const d = delta(maintenant, avant, points);
@@ -230,24 +233,16 @@ export default async function TableauDeBord({
             </span>
             <ol className="tb-barres" data-jours={jours} data-milieu={max % 2 === 0 && max > 2 ? "" : undefined} aria-label="Commandes par jour">
               {t.par_jour.map((j, i) => (
-                <li key={j.jour} tabIndex={0} style={{ "--i": i } as React.CSSProperties} data-bord={i < jours * 0.15 ? "debut" : i >= jours * 0.85 ? "fin" : undefined}
-                    aria-label={`${JOUR_LONG.format(new Date(j.jour))} : ${j.recues} reçue${j.recues > 1 ? "s" : ""}, ${j.livrees} livrée${j.livrees > 1 ? "s" : ""}`}>
+                <li key={j.jour} tabIndex={0} style={{ "--i": i } as React.CSSProperties} data-bord={bordDe(i, jours)} aria-label={jourLu(j)}>
                   <span className="tb-barre" style={{ blockSize: `${(j.recues / max) * 100}%` }}>
                     <span className="tb-barre-livrees" style={{ blockSize: j.recues ? `${(j.livrees / j.recues) * 100}%` : 0 }} />
                   </span>
-                  <span className="tb-bulle" aria-hidden="true">
-                    <span>{JOUR_LONG.format(new Date(j.jour))}</span>
-                    <b>{j.recues} reçue{j.recues > 1 ? "s" : ""}{j.recues ? `, ${j.livrees} livrée${j.livrees > 1 ? "s" : ""}` : ""}</b>
-                  </span>
+                  <BulleJour texte={jourLu(j)} />
                 </li>
               ))}
             </ol>
             </div>
-            <p className="tb-axe" aria-hidden="true">
-              {reperes(t.par_jour.length).map((i) => (
-                <span key={i} style={{ insetInlineStart: `${((i + 0.5) / t.par_jour.length) * 100}%` }}>{(jours === 7 ? JOUR_COURT : JOUR).format(new Date(t.par_jour[i].jour))}</span>
-              ))}
-            </p>
+            <AxeJours jours={t.par_jour.map((j) => j.jour)} />
           </section>
 
           <div className="grille-2 tb-grille">
