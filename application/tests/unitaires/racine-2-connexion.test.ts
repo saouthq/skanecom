@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { t } from "@/lib/i18n";
 
 /* SMS_BRANCHES se lit à l'import (NEXT_PUBLIC_CODES_SMS) : deux copies du
    module, l'une les SMS branchés, l'autre sans (la plateforme aujourd'hui). */
@@ -162,6 +163,10 @@ describe("refusDuCode : un code faux se compte, une panne ou un blocage non", ()
     expect(refusDuCode(faux, 3)).toEqual({ raison: "faux", essais: 4, reste: 1 });
     expect(refusDuCode(faux, 4)).toEqual({ raison: "faux", essais: 5, reste: 0 });
     expect(refusDuCode(faux, 9)).toEqual({ raison: "faux", essais: 10, reste: 0 });
+  });
+  test("le compte à rebours se lit, au pluriel comme au dernier", () => {
+    expect(t.connexion.essaisRestants(3)).toBe("Encore 3 essais avec ce code.");
+    expect(t.connexion.essaisRestants(1)).toBe("Dernier essai avec ce code.");
   });
   test("aucune erreur mais aucune session : un code faux aussi", () => {
     expect(refusDuCode(null, 0)).toEqual({ raison: "faux", essais: 1, reste: 4 });
