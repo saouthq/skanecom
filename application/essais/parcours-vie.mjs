@@ -334,10 +334,10 @@ async function commande({ nom, numero, lisible, produit, couleur, quantite = 1, 
   }
   await p.getByLabel("Gouvernorat", { exact: true }).selectOption({ label: gouvernorat });
   await p.locator(".tunnel-livraison").waitFor({ timeout: 8000 });
-  // Un code (promo ou avoir) : derrière « Vous avez un code promo ? ».
+  // Un code (promo ou avoir) : derrière le lien, qui dit « code promo », « avoir » ou les deux.
   if (code) {
-    await clic(p, p.getByRole("button", { name: "Vous avez un code promo ?" }));
-    await clic(p, p.getByLabel("Code promo")); await tape(p, code);
+    await clic(p, p.locator(".tunnel-promo-ouvrir"));
+    await clic(p, p.locator(".tunnel-promo input")); await tape(p, code);
     await clic(p, p.getByRole("button", { name: "Appliquer", exact: true }));
     await p.locator(".tunnel-promo-applique").waitFor({ timeout: 8000 });
   }

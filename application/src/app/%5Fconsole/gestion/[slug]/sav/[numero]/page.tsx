@@ -7,6 +7,7 @@ import { Prix } from "@/components/Prix";
 import { urlFichier } from "@/lib/photos";
 import { EnTetePage, initiales, styleAvatar } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
+import { AvoirADonner, type AQui } from "@/components/console/AvoirADonner";
 import { Liste } from "@/components/console/Liste";
 import { formateMontant } from "@/lib/prix";
 import { clientSession, exigeMembre, type Role } from "@/lib/console/session";
@@ -135,7 +136,7 @@ function ArgentRendu({ r, quantite }: { r: RetourSav; quantite: number }) {
 }
 
 /** Ce qui a été rendu ou échangé pour cet article, avec le code de l'avoir à donner au client. */
-function FaitsRetour({ faits, commandes }: { faits: RetourSav["faits"]; commandes: string }) {
+function FaitsRetour({ faits, commandes, a, commande }: { faits: RetourSav["faits"]; commandes: string; a: AQui; commande: string }) {
   return (
     <ul className="bo-retours" role="list" aria-label="Ce qui a été rendu pour cet article">
       {faits.map((x, i) => (
@@ -148,15 +149,7 @@ function FaitsRetour({ faits, commandes }: { faits: RetourSav["faits"]; commande
               {x.remis_en_stock ? ", remise au stock" : ""}{` · ${JOUR.format(new Date(x.le))}`}
             </span>
             {x.echange ? <> · <Link className="lien" href={`${commandes}/${x.echange}`}>commande {x.echange}</Link></> : null}
-            {x.avoir ? (
-              <span className="bo-avoir">
-                Code à donner au client : <b className="bo-avoir-code">{x.avoir.code}</b>
-                <span className="discret">
-                  {x.avoir.solde_millimes <= 0 ? " · utilisé en entier"
-                    : ` · à dépenser sur le site, au téléphone ou au magasin${x.avoir.solde_millimes < x.montant_millimes ? ` · il reste ${formateMontant(x.avoir.solde_millimes)} TND` : ""}${x.avoir.fin ? ` · valable jusqu'au ${JOUR.format(new Date(x.avoir.fin))}` : ""}`}
-                </span>
-              </span>
-            ) : null}
+            {x.avoir ? <AvoirADonner avoir={x.avoir} montant={x.montant_millimes} a={a} commande={commande} /> : null}
           </span>
         </li>
       ))}
@@ -389,7 +382,7 @@ export default async function FicheSav({
                     </span>
                   </p>
                 ) : null}
-                {faits.length ? <FaitsRetour faits={faits} commandes={commandes} /> : null}
+                {faits.length ? <FaitsRetour faits={faits} commandes={commandes} a={{ prenom, telephone: telephone ?? "", boutique: boutique.nom }} commande={f.commande.numero} /> : null}
                 <p className="bo-action-aide">
                   Close {f.cloturee_le ? quand(f.cloturee_le, maintenant) : ""}. Si le problème revient, rouvrez-la plutôt que d&apos;attendre une nouvelle demande.
                 </p>

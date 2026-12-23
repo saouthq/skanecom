@@ -20,6 +20,7 @@ import {
   gouvernoratDeVille,
   gardeCode,
   noteEnvoi,
+  normaliseCode,
   oublieEnvoi,
   gardeSaisie,
   manqueGratuite,
@@ -140,6 +141,7 @@ export function Tunnel({
   devisNumero = null,
   express = null,
   codesPromo = false,
+  avoirs = false,
   relancePaniers = false,
   contact = null,
   factureSociete = false,
@@ -171,6 +173,8 @@ export function Tunnel({
   express?: { varianteId: string; quantite: number } | null;
   /** Le module promotions : le champ du code promo (jamais sur un devis). */
   codesPromo?: boolean;
+  /** Des clients ont un avoir à dépenser ici : le champ du code le dit. */
+  avoirs?: boolean;
   /** Réglage `commande.relance_paniers` : le tunnel prévient qu'un panier laissé peut être rappelé, une fois. */
   relancePaniers?: boolean;
   /** Joindre la boutique (WhatsApp, sinon le téléphone) : un numéro refusé à la commande a de quoi le faire. */
@@ -223,7 +227,7 @@ export function Tunnel({
   // Le code promo tapé (module promotions), gardé le temps de la visite :
   // celui du navigateur tant que l'acheteur n'y touche pas (lu après
   // l'hydratation, la page servie est la même pour tous).
-  const avecCodes = codesPromo && !devisNumero;
+  const avecCodes = (codesPromo || avoirs) && !devisNumero;
   // « Retour » depuis la page de fin : la commande qui vient de partir de cet onglet.
   const commandePassee = useSyncExternalStore(rienAEcouter, () => commandePasseeRecente(boutique), () => null);
   const codeDuNavigateur = useSyncExternalStore(rienAEcouter, () => (avecCodes ? codeGarde(boutique) : null), () => null);
@@ -1182,7 +1186,7 @@ export function Tunnel({
               <input type="radio" name="paiement" value="cod" checked={!enLigne} onChange={() => setPaiement("cod")} disabled={!cod} />
               <span className="tunnel-mode-corps">
                 <strong>{enRetrait ? t.commande.codRetrait : t.commande.cod}</strong>
-                <span className="legende">{enRetrait ? t.commande.codTexteRetrait : t.commande.codTexte}</span>
+                <span className="legende">{devis?.total_millimes === 0 && devis.code?.applique ? t.commande.rienAPayer : enRetrait ? t.commande.codTexteRetrait : t.commande.codTexte}</span>
               </span>
               <Billets taille={22} />
             </label>
@@ -1199,7 +1203,7 @@ export function Tunnel({
           ) : null}
           </div>
           {rappel ? <p className="legende tunnel-rappel">{enRetrait ? t.commande.appelConfirmationRetrait : t.commande.appelConfirmation}</p> : null}
-          {avecCodes ? <ChampCode id={id} code={code} devis={devis} onAppliquer={changeCode} onRetirer={() => changeCode(null)} /> : null}
+          {avecCodes ? <ChampCode id={id} genre={codesPromo && avoirs ? "deux" : avoirs ? "avoir" : "promo"} code={code} devis={devis} onAppliquer={changeCode} onRetirer={() => changeCode(null)} /> : null}
           {factureSociete ? (
             <div className="tunnel-facture" data-ouverte={facture ? "" : undefined}>
               <label className="tunnel-case">
@@ -1441,7 +1445,6 @@ function livraisonParCode(devis: Devis): boolean {
 }
 
 /** « bienvenue 10 » → « BIENVENUE10 », comme la base range les codes. */
-const normalise = (code: string) => code.toUpperCase().replace(/\s+/g, "");
 
 /** Pourquoi un code ne s'applique pas, dit à l'acheteur. */
 function raisonDuCode(info: CodeDevis): string {
@@ -1466,8 +1469,10 @@ function raisonDuCode(info: CodeDevis): string {
  *  vide qui s'étale donnerait envie d'aller chercher un code ailleurs.
  *  Tapé, la base dit s'il s'applique ; Entrée l'applique sans envoyer la
  *  commande. Appliqué, il devient une pastille qu'on peut retirer. */
-function ChampCode({ id, code, devis, onAppliquer, onRetirer }: {
+function ChampCode({ id, genre, code, devis, onAppliquer, onRetirer }: {
   id: string;
+  /** Un code promo, un avoir, ou les deux : le client qui a un avoir ne cherche pas « code promo ». */
+  genre: keyof typeof t.promo.ouvrir;
   code: string | null;
   devis: Devis | null;
   onAppliquer: (code: string) => void;
@@ -1480,7 +1485,7 @@ function ChampCode({ id, code, devis, onAppliquer, onRetirer }: {
   const aFocaliser = useRef<"saisie" | "applique" | null>(null);
 
   // La réponse de la base pour CE code (une réponse plus ancienne ne compte pas).
-  const info = code && devis?.code && devis.code.code === normalise(code) ? devis.code : null;
+  const info = code && devis?.code && devis.code.code === normaliseCode(code) ? devis.code : null;
   const enCours = Boolean(code) && !info;
   const applique = Boolean(info?.applique);
   const refuse = info && !info.applique ? raisonDuCode(info) : null;
@@ -1500,7 +1505,7 @@ function ChampCode({ id, code, devis, onAppliquer, onRetirer }: {
   });
 
   const appliquer = () => {
-    const c = normalise(valeur);
+    const c = normaliseCode(valeur);
     if (!c) return;
     aFocaliser.current = "applique";
     onAppliquer(c);
@@ -1511,7 +1516,7 @@ function ChampCode({ id, code, devis, onAppliquer, onRetirer }: {
       <div className="tunnel-promo">
         <button type="button" className="btn-lien tunnel-promo-ouvrir" aria-expanded={false}
           onClick={() => { aFocaliser.current = "saisie"; setOuvert(true); }}>
-          <Etiquette taille={16} /> {t.promo.ouvrir}
+          <Etiquette taille={16} /> {t.promo.ouvrir[genre]}
         </button>
       </div>
     );
@@ -1545,7 +1550,7 @@ function ChampCode({ id, code, devis, onAppliquer, onRetirer }: {
   }
   return (
     <div className="champ tunnel-promo">
-      <label htmlFor={`${id}-code`}>{t.promo.libelle}</label>
+      <label htmlFor={`${id}-code`}>{t.promo.libelle[genre]}</label>
       <div className="tunnel-promo-rangee">
         <input
           id={`${id}-code`}
@@ -1567,7 +1572,7 @@ function ChampCode({ id, code, devis, onAppliquer, onRetirer }: {
             }
           }}
         />
-        <button type="button" className="btn btn-second" onClick={appliquer} disabled={!normalise(valeur) || enCours} aria-busy={enCours || undefined}>
+        <button type="button" className="btn btn-second" onClick={appliquer} disabled={!normaliseCode(valeur) || enCours} aria-busy={enCours || undefined}>
           {enCours ? t.promo.verification : t.promo.appliquer}
         </button>
       </div>
@@ -1765,7 +1770,7 @@ function Recap({
             ) : null}
             {devis.code?.applique && devis.code.type !== "livraison" && devis.remise_millimes ? (
               <div className="tunnel-remise">
-                <dt>{t.promo.ligne(devis.code.code)}</dt>
+                <dt>{devis.code.avoir ? t.promo.ligneAvoir : t.promo.ligne(devis.code.code)}</dt>
                 <dd>−<Prix millimes={devis.remise_millimes} /></dd>
               </div>
             ) : null}

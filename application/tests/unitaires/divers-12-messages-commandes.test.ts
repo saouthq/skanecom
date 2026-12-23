@@ -90,8 +90,9 @@ describe("detailMessage — ce que le client doit savoir de plus", () => {
   test("un montant au-delà de mille dinars garde l'espace insécable des milliers", () => {
     expect(detailMessage(message({ commande: { total_millimes: 1249500 } }))).toBe(`1${ESP}249,500 TND`);
   });
-  test("une commande à zéro millime s'écrit 0,000 TND", () => {
-    expect(detailMessage(message({ commande: { total_millimes: 0 } }))).toBe("0,000 TND");
+  test("une commande réglée avec un avoir : rien à régler, pas « 0,000 TND »", () => {
+    expect(detailMessage(message({ commande: { total_millimes: 0 } }))).toBe("rien à régler");
+    expect(detailMessage(message({ evenement: "expediee", commande: { total_millimes: 0, transporteur: "Aramex", numero_suivi: null } }))).toBe("Aramex");
   });
   test("expédiée, payée à la livraison : le transporteur, le suivi, puis le montant à préparer", () => {
     const m = message({ evenement: "expediee", commande: { transporteur: "Aramex", numero_suivi: "AX123456" } });

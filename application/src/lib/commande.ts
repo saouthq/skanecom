@@ -328,6 +328,10 @@ export function oublieEnvoi(boutique: string): void {
   } catch {}
 }
 
+/** Un code tel que la base le lit (private.code_saisi) : en capitales, sans espace ; « avoir 9eeff9b1bf » est
+ *  « AVOIR-9EEFF9B1BF » (alpha, clients N059 : une espace à la place du tiret, « Ce code n'existe pas »). */
+export const normaliseCode = (code: string): string => code.toUpperCase().replace(/\s+/g, "").replace(/^AVOIR[-–—_:]*([0-9A-F]{10})$/, "AVOIR-$1");
+
 /* Le code promo appliqué, gardé le temps de la visite (onglet) : revenir au
    panier puis au tunnel ne le fait pas retaper. Oublié à la commande. */
 const cleCode = (boutique: string) => `skanecom.code.${boutique}`;

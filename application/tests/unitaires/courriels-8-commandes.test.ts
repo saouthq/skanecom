@@ -237,6 +237,11 @@ describe("courrielCommande — les encarts : où elle va, comment on la paie, le
     expect(courrielCommande(maymar, du("recue", { mode_paiement: "echeance", reglement: { moyen: "cheque", delai: 30, echeance_le: null } }), liens).texte)
       .toContain("Paiement :\n274,000 TND, par chèque, 30 jours après la livraison. Rien à payer au livreur.\n");
   });
+  test("réglée en entier avec un avoir : « Rien à payer », pas « 0,000 TND à la livraison »", () => {
+    const { texte } = courrielCommande(maymar, du("recue", { remise_millimes: 274000, code_promo: "AVOIR-9EEFF9B1BF", total_millimes: 0 }), liens);
+    expect(texte).toContain("Rien à payer");
+    expect(texte).not.toContain("en espèces : 0,000 TND");
+  });
   test("payée en ligne : « Payée en ligne. »", () => {
     expect(courrielCommande(maymar, du("recue", { mode_paiement: "konnect" }), liens).texte).toContain("Paiement :\nPayée en ligne.\n");
   });
@@ -310,6 +315,23 @@ describe("courrielCommande — au client, étape par étape", () => {
     const { texte } = courrielCommande(maymar, du("recue"), liens);
     expect(texte).toContain("Vous recevez cet e-mail parce que vous avez commandé sur Maymar.");
     expect(texte.endsWith("Boutique propulsée par SkanEcom")).toBe(true);
+  });
+});
+
+describe("courrielCommande — « Votre avoir »", () => {
+  const avoir = (detail: unknown[]) => courrielCommande(maymar, du("avoir", { statut: "livree" }, { detail } as unknown as Partial<CourrielDu>), liens);
+  test("la somme dans l'objet, le code, jusqu'à quand, et où le dépenser", () => {
+    const c = avoir([{ code: "AVOIR-9EEFF9B1BF", montant_millimes: 60000, fin: "2027-10-12T10:00:00Z" }]);
+    expect(c.sujet).toContain("60,000 TND");
+    expect(c.texte).toContain("Avoir de 60,000 TND :\nCode : AVOIR-9EEFF9B1BF\nValable jusqu'au 12 octobre 2027.\n");
+    expect(c.texte).toContain("donnez-le au magasin et au téléphone");
+  });
+  test("deux avoirs avant l'envoi : un seul e-mail, les deux codes, leur somme", () => {
+    const c = avoir([{ code: "AVOIR-9EEFF9B1BF", montant_millimes: 60000, fin: null }, { code: "AVOIR-0123456789", montant_millimes: 15500, fin: null }]);
+    expect(c.sujet).toContain("75,500 TND");
+    expect(c.texte).toContain("Code : AVOIR-9EEFF9B1BF");
+    expect(c.texte).toContain("Avoir de 15,500 TND :\nCode : AVOIR-0123456789");
+    expect(c.texte).not.toContain("Valable jusqu'au");
   });
 });
 

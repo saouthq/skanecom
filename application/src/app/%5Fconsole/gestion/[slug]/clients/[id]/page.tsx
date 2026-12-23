@@ -7,6 +7,7 @@ import { notFound, redirect } from "next/navigation";
 import { Prix } from "@/components/Prix";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
+import { AvoirADonner } from "@/components/console/AvoirADonner";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { LIBELLES_ORIGINE_REFUS, libelleStatut, lienAppel, lienWhatsApp, quand, telephoneLisible } from "@/lib/gestion/libelles";
 import { LIBELLES_CONFIANCE, NIVEAUX, PEUT_JUGER, nomOuNumero, pastilleConfiance, prenomDe, societeACote, verdictClient, type FicheClient } from "@/lib/gestion/clients";
@@ -159,6 +160,20 @@ export default async function FicheClientBackoffice({
                 </ul>
               )}
             </section>
+            {/* ---------------- Ses avoirs ---------------- */}
+            {c.avoirs?.length ? (
+              <section className="carte" aria-labelledby="t-avoirs">
+                <h2 id="t-avoirs" className="carte-titre-icone"><Icone nom="billet" /> {c.avoirs.length > 1 ? "Ses avoirs" : "Son avoir"}</h2>
+                <ul className="cl-avoirs" role="list">
+                  {c.avoirs.map((x) => (
+                    <li key={x.code}>
+                      <AvoirADonner avoir={x} a={{ prenom, telephone: c.telephone, boutique: boutique.nom }} commande={x.commande} />
+                      <Link href={`/gestion/${slug}/commandes/${encodeURIComponent(x.commande)}`} className="lien">Commande {x.commande}</Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
             {/* ---------------- Fidélité ---------------- */}
             {fidelite?.actif ? (
               <section className="carte" aria-labelledby="t-fidelite">

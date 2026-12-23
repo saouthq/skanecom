@@ -6,6 +6,7 @@ import { Bouclier, Calendrier, Camion, Coche, Coeur, Etiquette, Maison } from ".
 import { EspacePro } from "./EspacePro";
 import { MesDevis } from "./MesDevis";
 import { MaFidelite } from "./MaFidelite";
+import { MesAvoirs } from "./MesAvoirs";
 import { AvisCommande } from "./DonnerAvis";
 import { Connexion } from "./Connexion";
 import { MesAdresses, MesInformations, useProfil } from "./EspaceClient";
@@ -415,6 +416,7 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
         <>
           {autreCompte}
           <Accueil profil={profil} commandes={commandes} erreur={erreurListe} reessayer={reessayerCommandes} aller={aller} motDePasse={motDePasse} />
+          <MesAvoirs boutiqueId={boutiqueId} />
           <MaFidelite boutiqueId={boutiqueId} />
         </>
       ) : rubrique === "informations" ? (

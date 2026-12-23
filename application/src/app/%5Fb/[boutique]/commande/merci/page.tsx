@@ -139,7 +139,7 @@ export default async function Merci({ params, searchParams }: {
             texte: (commande.attend_pieces ? t.commande.suitePreparationTexteArrivage : aConfirmer ? t.commande.suitePreparationTexte : t.commande.suitePreparationTexteConfirmee)(delaiRetrait), fait: false },
           payee || commande.reglement
             ? { titre: t.commande.suiteRemiseRetrait, texte: t.commande.suitePayeeTexteRetrait, fait: false }
-            : { titre: t.commande.suiteRetrait, texte: t.commande.suiteRetraitTexte(formatePrix(commande.total_millimes)), fait: false },
+            : { titre: t.commande.suiteRetrait, texte: commande.total_millimes === 0 ? t.commande.suiteRetraitRien : t.commande.suiteRetraitTexte(formatePrix(commande.total_millimes)), fait: false },
         ]
       : ([
           { titre: t.commande.suiteExpedition,
@@ -148,7 +148,7 @@ export default async function Merci({ params, searchParams }: {
           payee || commande.reglement
             ? { titre: t.commande.suiteRemise, texte: t.commande.suitePayeeTexte, fait: false }
             : enLigne ? null
-            : { titre: t.commande.suiteLivraison, texte: t.commande.suiteLivraisonTexte(formatePrix(commande.total_millimes)), fait: false },
+            : { titre: t.commande.suiteLivraison, texte: commande.total_millimes === 0 ? t.commande.suiteLivraisonRien : t.commande.suiteLivraisonTexte(formatePrix(commande.total_millimes)), fait: false },
         ] as (Etape | null)[]).filter((x): x is Etape => x !== null)),
   ];
   // Convenu avec un client professionnel : ni le livreur ni le comptoir n'encaisse, le règlement a son étape.
@@ -281,7 +281,7 @@ export default async function Merci({ params, searchParams }: {
               </div>
               {commande.remise_millimes > 0 ? (
                 <div className="tunnel-remise">
-                  <dt>{commande.code_promo ? t.promo.ligne(commande.code_promo) : t.promo.libelle}</dt>
+                  <dt>{commande.code_promo ? /^AVOIR-/.test(commande.code_promo) ? t.promo.ligneAvoir : t.promo.ligne(commande.code_promo) : t.promo.libelle.promo}</dt>
                   <dd>−<Prix millimes={commande.remise_millimes} /></dd>
                 </div>
               ) : null}

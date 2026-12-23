@@ -153,6 +153,16 @@ describe("ventilation : où est l'argent livré", () => {
     expect(ventilation(argent({ chez_livreurs_millimes: 0, retenu_millimes: 0, rembourse_millimes: 0 }))).toEqual([["Reçu", 300000]]);
   });
 
+  test("un avoir n'est pas de l'argent : dépensé, rendu ou déduit, il se lit à part de « Reçu »", () => {
+    // Livré 150 : 50 en argent et 100 d'avoir ; revenus 180, dont 100 en avoir et 30 déduits d'une dette.
+    const v = ventilation(argent({ livre_millimes: 150000, recu_millimes: 150000, chez_livreurs_millimes: 0, retenu_millimes: 0, rembourse_millimes: 180000,
+      par_avoir_millimes: 100000, rendu_avoir_millimes: 100000, deduit_millimes: 30000 }));
+    expect(v).toContainEqual(["Payé avec un avoir", 100000]);
+    expect(v).toContainEqual(["Rendu en avoir", -100000]);
+    expect(v).toContainEqual(["Rendu aux clients", -50000]);
+    expect(v[0]).toEqual(["Reçu", 200000]);
+    expect(v.reduce((s, [, m]) => s + m, 0)).toBe(150000);
+  });
   test("le livré lui-même n'est pas une ligne de la ventilation", () => {
     expect(ventilation(argent()).map(([l]) => l)).not.toContain("Livré");
   });

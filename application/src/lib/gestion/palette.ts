@@ -24,6 +24,7 @@ type Fonction = {
 
 const FONCTIONS: Fonction[] = [
   { titre: "Codes promo", icone: "etiquette", ou: "/promotions", droit: "module.promotions", mots: "promotion promo code coupon bon reduction remise rabais" },
+  { titre: "Rendre en avoir (sur la commande qui revient)", icone: "billet", ou: "?etape=toutes", mots: "avoir avoirs remboursement rembourser rendre retour bon" },
   { titre: "Prix barrés d'un rayon", icone: "etiquette", ou: "/promotions/prix-barres", droit: "module.promotions", mots: "promotion promo solde soldes remise reduction rabais prix barre barres" },
   { titre: "Packs", icone: "etiquette", ou: "/promotions/packs", droit: "module.promotions", mots: "pack lot ensemble coffret offre promotion" },
   { titre: "Précommandes sur arrivage", icone: "calendrier", ou: "/reglages/vitrine", droit: "catalogue.precommandes", mots: "precommande reserver arrivage" },

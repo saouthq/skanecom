@@ -41,10 +41,10 @@ export function detailMessage(m: MessageDu): string {
   const c = m.commande;
   const aLaPorte = c.mode_paiement === "livraison" || c.mode_paiement === "cod" || c.mode_paiement === "a_la_livraison";
   switch (m.evenement) {
-    case "recue": case "modifiee": return `${formatePrix(c.total_millimes)}`;
+    case "recue": case "modifiee": return c.total_millimes > 0 ? formatePrix(c.total_millimes) : "rien à régler";
     case "expediee":
       if (c.mode_livraison === "retrait") return c.magasin ? `prête au retrait, ${c.magasin.nom ?? c.magasin.ville}` : "prête au retrait";
-      return [c.transporteur, c.numero_suivi ? `suivi ${c.numero_suivi}` : null, aLaPorte && !(c.echange && c.total_millimes === 0) ? `${formatePrix(c.total_millimes)} à la livraison` : null].filter(Boolean).join(", ");
+      return [c.transporteur, c.numero_suivi ? `suivi ${c.numero_suivi}` : null, aLaPorte && c.total_millimes > 0 ? `${formatePrix(c.total_millimes)} à la livraison` : null].filter(Boolean).join(", ");
     default: return "";
   }
 }

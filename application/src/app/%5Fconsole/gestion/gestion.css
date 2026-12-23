@@ -3984,6 +3984,11 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .bo-avoir { display: block; margin-block-start: .375rem; }
 .bo-avoir-code { display: inline-block; padding: .0625rem .5rem; border: 1px dashed var(--ui-bord-fort, currentColor); border-radius: .375rem;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .875rem; letter-spacing: .04em; user-select: all; }
+.bo-avoir-gestes { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-start: .5rem; }
+.cl-avoirs { display: grid; gap: .875rem; margin: .625rem 0 0; padding: 0; list-style: none; font-size: .875rem; }
+.cl-avoirs li + li { padding-block-start: .875rem; border-block-start: 1px solid var(--ui-bord-leger); }
+.cl-avoirs .bo-avoir { margin: 0; }
+.cl-avoirs .lien { display: inline-block; margin-block-start: .5rem; font-size: .8125rem; }
 
 /* ===================================================================
    LES PREMIERS PAS (revue de Luna n° 2, P7) — en tête d'Aujourd'hui, tant que

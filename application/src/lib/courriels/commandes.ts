@@ -22,12 +22,13 @@ import { rendre, type Contenu, type Courriel, type Marque } from "./modele";
    boutique ; un envoi manqué est retenté.
    ========================================================================== */
 
-export type EvenementCommande = "recue" | "confirmee" | "expediee" | "livree" | "annulee" | "modifiee" | "reponse" | "equipe" | "equipe_annulee" | "equipe_corrigee" | "equipe_demande";
+export type EvenementCommande = "recue" | "confirmee" | "expediee" | "livree" | "annulee" | "modifiee" | "reponse" | "avoir" | "equipe" | "equipe_annulee" | "equipe_corrigee" | "equipe_demande";
 
 /** Ce qu'un e-mail raconte en plus de la commande : un changement, une réponse, une demande (courriels_commandes.detail). */
 export type DetailCourriel = {
   quoi?: string; avant?: string | null; apres?: string | null; total_avant?: number; total_apres?: number;
   genre?: string; message?: string | null; reponse?: string; piece?: string | null; voulue?: string | null;
+  code?: string; montant_millimes?: number; fin?: string | null;
 };
 
 /** Ce que la file rend pour un e-mail (courriels_commandes_file). */
@@ -57,6 +58,7 @@ export type CourrielDu = {
 };
 
 const tc = () => t.courriels.commande;
+const JOUR_AN = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
 
 /** L'adresse d'un hôte (« maymar.tn », « maymar.localhost » en local). */
 export function adresseHote(hote: string | null | undefined): string | null {
@@ -120,6 +122,8 @@ function encarts(e: CourrielDu): NonNullable<Contenu["encarts"]> {
   }
   if (c.echange_de && c.total_millimes === 0) {
     if (e.evenement !== "annulee" && e.evenement !== "livree") sortie.push({ titre: tc().encartPaiement, lignes: [tc().echange.rien] });
+  } else if (c.total_millimes === 0 && ["recue", "confirmee", "expediee"].includes(e.evenement)) {
+    sortie.push({ titre: tc().encartPaiement, lignes: [tc().paiementRien] });
   } else if (e.evenement !== "annulee" && e.evenement !== "livree" && e.evenement !== "equipe_annulee") {
     sortie.push({ titre: tc().encartPaiement, lignes: [c.reglement ? tc().paiementEcheance(total, direReglement(c.reglement)) : c.mode_paiement === "cod" ? (retrait ? tc().paiementCodRetrait(total) : tc().paiementCod(total)) : tc().paiementEnLigne] });
   }
@@ -198,6 +202,17 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
     return rendre(m, {
       sujet: x.sujet(n, marque), apercu: x.apercu(detail.at(-1)?.reponse ?? ""), titre: x.titre, paragraphes: [x.texte(n)], ...commun, recapitulatif: undefined,
       encarts: detail.flatMap((d) => [...(d.message ? [{ titre: x.vousDisiez, lignes: [d.message] }] : []), { titre: x.nous(marque), lignes: (d.reponse ?? "").split("\n").filter(Boolean) }]),
+    });
+  }
+  if (e.evenement === "avoir") {
+    const x = tc().avoir;
+    const avoirs = detail.filter((d) => d.code);
+    const somme = formatePrix(avoirs.reduce((s, d) => s + (d.montant_millimes ?? 0), 0));
+    return rendre(m, {
+      sujet: x.sujet(somme, marque), apercu: x.apercu(avoirs.map((d) => d.code).join(", ")), titre: x.titre(avoirs.length),
+      paragraphes: [x.texte(n, somme, marque), x.usage], ...commun, recapitulatif: undefined,
+      encarts: avoirs.map((d) => ({ titre: x.encart(formatePrix(d.montant_millimes ?? 0)), lignes: [x.code(d.code!), ...(d.fin ? [x.fin(JOUR_AN.format(new Date(d.fin)))] : [])] })),
+      notes: [x.garder, ...commun.notes],
     });
   }
   if (c.echange_de) {

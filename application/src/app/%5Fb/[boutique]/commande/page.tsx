@@ -57,8 +57,8 @@ export default async function Commande({
       ? { varianteId: recherche.article, quantite }
       : null;
   const { data: gouvernorats } = await supabase.from("gouvernorats").select("code, nom_fr").order("position");
-  // Un avoir rendu sur un retour se tape ici, même sans le module Promotions.
-  const avoirs = !cadre.promotions && !devis
+  // Un avoir rendu sur un retour se tape ici, même sans le module Promotions ; et le champ dit « avoir » dès qu'il y en a.
+  const avoirs = !devis
     ? Boolean((await supabase.rpc("vitrine_avoirs_ouverts", { p_boutique_id: cadre.boutique.id })).data)
     : false;
 
@@ -93,7 +93,8 @@ export default async function Commande({
         magasins={cadre.magasins}
         devisNumero={devis}
         express={express}
-        codesPromo={cadre.promotions || avoirs}
+        codesPromo={cadre.promotions}
+        avoirs={avoirs}
         relancePaniers={cadre.relancePaniers}
         contact={(() => { const c = contactDe(cadre, t.contact.messageWhatsapp(cadre.boutique.nom)); return { whatsapp: c.whatsapp?.href ?? null, telephone: c.telephone?.href ?? null }; })()}
       />

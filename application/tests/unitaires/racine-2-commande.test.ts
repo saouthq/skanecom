@@ -30,6 +30,7 @@ import {
   envoiSansReponse,
   noteEnvoi,
   oublieEnvoi,
+  normaliseCode,
 } from "@/lib/commande";
 import { GOUVERNORATS_SECOURS } from "@/lib/gouvernorats";
 
@@ -151,6 +152,15 @@ describe("chiffresTelephone : les 8 chiffres d'un numéro tunisien saisi", () =>
     expect(chiffresTelephone("")).toBeNull();
     expect(chiffresTelephone("   ")).toBeNull();
     expect(chiffresTelephone("mon numéro")).toBeNull();
+  });
+});
+
+describe("normaliseCode : un code tel que la base le lit (private.code_saisi)", () => {
+  test("un avoir tapé avec une espace, sans tiret ou en minuscules est le même code", () => {
+    for (const saisi of ["AVOIR-9EEFF9B1BF", "avoir 9eeff9b1bf", " Avoir – 9eeff 9b1bf ", "AVOIR9EEFF9B1BF"]) expect(normaliseCode(saisi)).toBe("AVOIR-9EEFF9B1BF");
+  });
+  test("un code de la boutique qui commence pareil reste le sien", () => {
+    expect(normaliseCode(" avoir10 ")).toBe("AVOIR10");
   });
 });
 

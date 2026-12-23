@@ -144,13 +144,13 @@ export function messageConfirmation(c: {
   if (c.retraitA) {
     return (
       `Bonjour ${c.prenom}, ici ${c.boutique}. Nous avons bien reçu votre commande ${c.numero} ` +
-      `(${articles}, ${formatePrix(c.totalMillimes)} à régler au retrait). ` +
+      `(${articles}, ${c.totalMillimes === 0 ? "rien à régler" : `${formatePrix(c.totalMillimes)} à régler au retrait`}). ` +
       `Pouvez-vous nous confirmer que vous viendrez la retirer à notre magasin de ${c.retraitA} ? Merci.`
     );
   }
   return (
     `Bonjour ${c.prenom}, ici ${c.boutique}. Nous avons bien reçu votre commande ${c.numero} ` +
-    `(${articles}, ${formatePrix(c.totalMillimes)} à régler à la livraison). ` +
+    `(${articles}, ${c.totalMillimes === 0 ? "rien à régler" : `${formatePrix(c.totalMillimes)} à régler à la livraison`}). ` +
     `Pouvez-vous nous confirmer la livraison à ${c.ville ?? "votre adresse"} ? Merci.`
   );
 }

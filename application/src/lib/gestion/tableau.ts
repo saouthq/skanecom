@@ -36,6 +36,11 @@ export type ArgentLivre = {
   a_regler_millimes?: number;
   retenu_millimes: number;
   rembourse_millimes: number;
+  /** Livré et payé avec un avoir : aucun dinar n'est entré (…_avoir_au_bout). */
+  par_avoir_millimes?: number;
+  /** Parmi le rendu : en avoir, ou déduit d'une dette ; aucun dinar n'est sorti. */
+  rendu_avoir_millimes?: number;
+  deduit_millimes?: number;
 };
 
 export type Tableau = {
@@ -117,14 +122,20 @@ export type ChiffresPeriode = {
 
 /** [libellé, millimes] : reçu, chez les livreurs, retenu, rendu ; seulement ce qui n'est pas nul. Les lignes font le
  *  « livré » affiché au-dessus : le reçu est ce qui est entré, le rendu en ressort, avec son signe. (« Reçu 10,600,
- *  Rendu 4,900 » se lisait 5,700 quand il restait 10,600 : alpha, Mourad N050.) */
+ *  Rendu 4,900 » se lisait 5,700 quand il restait 10,600 : alpha, Mourad N050.) Un avoir n'est pas de l'argent :
+ *  dépensé, il ne rentre pas dans la caisse ; donné, il n'en sort pas (« Reçu 516,000 », 446,500 en main : N082). */
 export function ventilation(a: ArgentLivre | undefined): [string, number][] {
   if (!a) return [];
+  const parAvoir = a.par_avoir_millimes ?? 0;
+  const renduAvoir = a.rendu_avoir_millimes ?? 0;
+  const deduit = a.deduit_millimes ?? 0;
   return ([
-    ["Reçu", a.recu_millimes + a.rembourse_millimes],
+    ["Reçu", a.recu_millimes + a.rembourse_millimes - parAvoir - deduit],
+    ["Payé avec un avoir", parAvoir],
     ["Chez les livreurs", a.chez_livreurs_millimes],
     ["À régler par les professionnels", a.a_regler_millimes ?? 0],
     ["Retenu par les livreurs", a.retenu_millimes],
-    ["Rendu aux clients", -a.rembourse_millimes],
+    ["Rendu aux clients", -(a.rembourse_millimes - renduAvoir - deduit)],
+    ["Rendu en avoir", -renduAvoir],
   ] as [string, number][]).filter(([, m]) => Number(m) !== 0);
 }

@@ -1,4 +1,5 @@
 import { Icone } from "@/components/console/Icone";
+import { AvoirADonner, type AQui } from "@/components/console/AvoirADonner";
 import { Confirmation } from "@/components/console/Confirmation";
 import { formateMontant } from "@/lib/prix";
 import { Liste } from "@/components/console/Liste";
@@ -45,7 +46,6 @@ const DEDUIRE: [string, string] = ["deduit", "Déduit de ce qu'il doit encore"];
 const RENDU = { especes: "en espèces", virement: "par virement", avoir: "en avoir" } as Record<string, string>;
 
 const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" });
-const JOUR_AN = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
 const HEURE = new Intl.DateTimeFormat("fr-FR", { weekday: "long", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
 
 /** Le dernier retour, s'il s'annule encore (24 heures, rien d'engagé après ; migration …_annuler_retour). */
@@ -84,7 +84,9 @@ function AnnulerRetour({ action, a }: { action: string; a: RetourAnnulable }) {
   );
 }
 
-export function RetourClient({ action, retours, peutRetourner, annulable = null, erreur = null, du = 0, regle = 0 }: { action: string; retours: RetoursCommande; peutRetourner: boolean;
+export function RetourClient({ action, retours, peutRetourner, a, numero, annulable = null, erreur = null, du = 0, regle = 0 }: { action: string; retours: RetoursCommande; peutRetourner: boolean;
+  /** À qui envoyer l'avoir, et pour quelle commande. */
+  a: AQui; numero: string;
   /** Réglée par chèque ou virement, plus tard : ce qu'il doit encore, et ce qu'il a déjà réglé (millimes). */
   du?: number; regle?: number; annulable?: RetourAnnulable | null; erreur?: string | null }) {
   const restantes = retours.lignes.filter((l) => l.quantite - l.retournees > 0);
@@ -94,6 +96,7 @@ export function RetourClient({ action, retours, peutRetourner, annulable = null,
   const rendus = retours.remboursements.filter((r) => !r.echange && (r.montant_millimes > 0 || r.mode === "echange"));
   // Un seul article qui revient : sa valeur est proposée comme montant rendu.
   const modes = du > 0 ? [DEDUIRE, ...MODES_REMBOURSEMENT.filter(([c]) => regle > 0 || c === "echange" || c === "aucun" || (c === "avoir" && parAvoir > 0))] : MODES_REMBOURSEMENT;
+  const surMontant = Boolean(erreur && /montant|On ne rend pas plus|rendez/i.test(erreur));
   const propose = restantes.length === 1 ? Math.min(restantes[0].prix_unitaire_millimes, resteARendre) : null;
   return (
     <div className="bo-retour-client">
@@ -118,15 +121,7 @@ export function RetourClient({ action, retours, peutRetourner, annulable = null,
               <span>
                 {r.mode === "echange" ? <b>Échangé contre une autre pièce</b> : r.mode === "deduit" ? <><b>{formateMontant(r.montant_millimes)} TND déduits</b> de ce qu&apos;il doit</> : <><b>{formateMontant(r.montant_millimes)} TND rendus</b> {RENDU[r.mode] ?? ""}</>}
                 <span className="discret">{" · "}{JOUR.format(new Date(r.le))}{r.auteur ? `, ${r.auteur}` : ""}</span>
-                {r.avoir ? (
-                  <span className="bo-avoir">
-                    Code à donner au client : <b className="bo-avoir-code">{r.avoir.code}</b>
-                    <span className="discret">
-                      {r.avoir.solde_millimes <= 0 ? " · utilisé en entier"
-                        : ` · à dépenser sur le site, au téléphone ou au magasin${r.avoir.solde_millimes < r.montant_millimes ? ` · il reste ${formateMontant(r.avoir.solde_millimes)} TND` : ""}${r.avoir.fin ? ` · valable jusqu'au ${JOUR_AN.format(new Date(r.avoir.fin))}` : ""}`}
-                    </span>
-                  </span>
-                ) : null}
+                {r.avoir ? <AvoirADonner avoir={r.avoir} montant={r.montant_millimes} a={a} commande={numero} /> : null}
               </span>
             </li>
           ))}
@@ -143,7 +138,8 @@ export function RetourClient({ action, retours, peutRetourner, annulable = null,
           <summary className="btn btn-second"><Icone nom="rendre" taille={15} /> Le client rapporte {retours.retours.length ? "une autre pièce" : "une pièce"} : la rembourser</summary>
           <form action={action} method="post" className="bo-retour-form">
             <input type="hidden" name="action" value="retour-client" />
-            {erreur ? <p className="message message-erreur" role="alert">{erreur}</p> : null}
+            {/* Une erreur sur le montant se lit sous le montant (alpha, nadia N080 : elle était en haut, loin du champ). */}
+            {erreur && !surMontant ? <p className="message message-erreur" role="alert">{erreur}</p> : null}
             <p className="aide">Indiquez ce qui revient, puis ce que vous rendez au client. Contre une autre pièce, choisissez plutôt « Échanger une pièce ». Une pièce remise en vente retourne au stock ; une pièce abîmée est notée sans y revenir. Ce que vous rendez sort de vos chiffres (tableau de bord, marges, fiche du client).</p>
             <ul className="bo-retour-lignes" role="list">
               {restantes.map((l) => {
@@ -182,9 +178,10 @@ export function RetourClient({ action, retours, peutRetourner, annulable = null,
               </label>
               <label className="champ bo-retour-montant">
                 <span>Montant rendu <span className="facultatif">(TND)</span></span>
-                <input name="montant_rendu" inputMode="decimal" autoComplete="off" maxLength={14}
+                <input name="montant_rendu" inputMode="decimal" autoComplete="off" maxLength={14} aria-invalid={surMontant ? true : undefined} autoFocus={surMontant ? true : undefined}
                        defaultValue={propose !== null ? formateMontant(propose) : ""}
-                       placeholder={`au plus ${formateMontant(resteARendre)}`} aria-describedby="bo-retour-montant-aide" />
+                       placeholder={`au plus ${formateMontant(resteARendre)}`} aria-describedby={surMontant ? "bo-retour-montant-erreur bo-retour-montant-aide" : "bo-retour-montant-aide"} />
+                {surMontant ? <span id="bo-retour-montant-erreur" className="champ-erreur" role="alert">{erreur}</span> : null}
                 <span id="bo-retour-montant-aide" className="aide">{du > 0 ? `Il doit encore ${formateMontant(du)} TND sur cette commande.` : "Espèces, virement ou avoir."}{parAvoir > 0 ? ` Il en a réglé ${formateMontant(parAvoir)} TND avec un avoir : rendez plutôt cette part en avoir.` : ""} Laissé de côté quand rien n&apos;est rendu.</span>
               </label>
               <label className="champ bo-retour-note">

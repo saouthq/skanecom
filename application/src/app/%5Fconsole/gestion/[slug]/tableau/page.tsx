@@ -318,7 +318,7 @@ export default async function TableauDeBord({
               <div className="carte-tete">
                 <div>
                   <h2 id="tb-canaux" className="carte-titre-icone"><Icone nom="message" /> D&apos;où viennent les commandes</h2>
-                  <p>La vitrine, ou le canal des commandes saisies par l&apos;équipe ; et ce que chacun a encaissé (commandes livrées).</p>
+                  <p>La vitrine, ou le canal des commandes saisies par l&apos;équipe ; et ce que chacun a livré, retours déduits.</p>
                 </div>
               </div>
               <ul className="tb-canaux" role="list">

@@ -59,6 +59,8 @@ export type FicheClient = {
   depuis: string;
   chiffres: { livrees: number; refusees: number; annulees: number; en_cours: number; encaisse: number; rembourse?: number; du?: Du | null };
   commandes: { numero: string; statut: string; cree_le: string; total_millimes: number; refus_origine: string | null; ville: string | null; articles: number }[];
+  /** Ses avoirs encore à dépenser (…_avoir_au_bout). */
+  avoirs?: { code: string; solde_millimes: number; fin: string | null; commande: string }[];
   adresses: { nom: string; telephone: string; ligne1: string; ligne2: string | null; ville: string; gouvernorat: string; code_postal: string | null; par_defaut: boolean }[];
   livraisons: { ligne1: string; ville: string | null; gouvernorat: string | null; fois: number; derniere: string }[];
   journal: { le: string; avant: { niveau: Confiance } | null; apres: { niveau: Confiance; motif: string | null } | null; auteur: string | null }[];

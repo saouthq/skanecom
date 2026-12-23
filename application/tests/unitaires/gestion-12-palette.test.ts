@@ -7,6 +7,9 @@ const BASE = "/gestion/chez-nadia";
 const cherche = (q: string, fermes: Record<string, { nom: string } | null> = {}) => fonctionsTrouvees(q, BASE, fermes);
 
 describe("fonctionsTrouvees", () => {
+  test("« avoir » mène aux commandes, d'où l'on rend en avoir", () => {
+    expect(cherche("avoir").some((f) => f.titre.startsWith("Rendre en avoir"))).toBe(true);
+  });
   test("« promotion », ouverte : ses écrans", () => {
     expect(cherche("promotion").map((f) => [f.titre, f.href, f.detail])).toEqual([
       ["Codes promo", `${BASE}/promotions`, undefined], ["Prix barrés d'un rayon", `${BASE}/promotions/prix-barres`, undefined], ["Packs", `${BASE}/promotions/packs`, undefined],

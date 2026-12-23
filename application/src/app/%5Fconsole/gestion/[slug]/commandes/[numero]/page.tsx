@@ -607,7 +607,10 @@ export default async function FicheCommande({
   const prenom = f.contact.nom.trim().split(/\s+/)[0] ?? f.contact.nom;
   // (un échange s'annule de sa carte : la pièce rendue et l'argent suivent)
   const annulable = !estEchange && (aConfirmer || f.statut === "confirmee");
-  const rienAEncaisser = estEchange !== null && f.total_millimes === 0;
+  const echangeEgal = estEchange !== null && f.total_millimes === 0;
+  // Tout pris sur un avoir (ou un code) : « 0,000 TND à la livraison » ne disait rien (alpha, mourad N074).
+  const rienAEncaisser = f.total_millimes === 0;
+  const pourquoiRienAEncaisser = echangeEgal ? "Même prix" : f.par_avoir_millimes > 0 ? "Réglée avec un avoir" : "Tout est offert";
   const retrait = f.mode_livraison === "retrait";
   // Payée en ligne (Konnect) : rien à encaisser, et un remboursement se fait chez Konnect.
   const enLigne = f.mode_paiement === "konnect" && !f.sur_place;
@@ -619,7 +622,8 @@ export default async function FicheCommande({
   const saisie = f.origine === "manuelle" ? canalDe(f.canal) ?? canalDe("autre") : undefined;
   const fait = messages.fait === "appel-confirmee" && attendArrivage
     ? "Commande confirmée : elle attend son arrivage, puis passe à la préparation."
-    : messages.fait === "livrer" && rienAEncaisser ? "C'est noté : le client a sa nouvelle pièce."
+    : messages.fait === "livrer" && echangeEgal ? "C'est noté : le client a sa nouvelle pièce."
+    : messages.fait === "livrer" && rienAEncaisser ? (retrait ? "Retrait enregistré, rien à encaisser." : "Livraison enregistrée, rien à encaisser.")
     : messages.fait === "livrer" && payeeEnLigne ? (retrait ? "Retrait enregistré (payée en ligne)." : "Livraison enregistrée (payée en ligne).")
     : messages.fait === "regle" ? `Règlement noté : ${formatePrix(Number(messages.montant) || 0)}.${Number(messages.reste) > 0 ? ` Il reste ${formatePrix(Number(messages.reste))}.` : " Tout est réglé."}`
     : messages.fait === "regle_annule" ? `Règlement annulé : ${formatePrix(Number(messages.montant) || 0)} redeviennent dus.${messages.skanfact ? " Il était déjà parti dans SkanFact : corrigez-le aussi là-bas." : ""}`
@@ -732,7 +736,7 @@ export default async function FicheCommande({
         description={
           <>
             {estEchange ? `Échange de ${estEchange.origine}, enregistré${f.saisie_par ? ` par ${nomDe(f.saisie_par)}` : ""}` : f.sur_place ? `Vendue au comptoir${f.saisie_par ? ` par ${nomDe(f.saisie_par)}` : ""}` : saisie ? `Reçue ${saisie.par}, saisie${f.saisie_par ? ` par ${nomDe(f.saisie_par)}` : ""}` : "Passée"} {quand(f.cree_le, maintenant)} · {age(f.cree_le, maintenant)} · {articles} article{articles > 1 ? "s" : ""} ·{" "}
-            {rienAEncaisser ? "rien à encaisser" : <><strong className="text-encre">{formatePrix(f.total_millimes)}</strong> {plusTard && f.statut !== "refusee" && f.statut !== "annulee" ? (solde ? "réglés" : `à régler ${direReglement(plusTard)}`) : f.sur_place ? "payés au comptoir" : payeeEnLigne ? "payés en ligne"
+            {rienAEncaisser ? (f.par_avoir_millimes > 0 ? "réglée avec un avoir" : "rien à encaisser") : <><strong className="text-encre">{formatePrix(f.total_millimes)}</strong> {plusTard && f.statut !== "refusee" && f.statut !== "annulee" ? (solde ? "réglés" : `à régler ${direReglement(plusTard)}`) : f.sur_place ? "payés au comptoir" : payeeEnLigne ? "payés en ligne"
               // Refusée ou annulée : rien ne sera encaissé (l'en-tête disait encore « à la livraison »).
               : f.statut === "refusee" || f.statut === "annulee" ? "non encaissés"
               : f.statut === "livree" ? (retrait ? "encaissés au retrait" : "encaissés par le livreur")
@@ -1065,7 +1069,7 @@ export default async function FicheCommande({
                   </div>
                 </div>
                 <p className="bo-action-aide">
-                  Prête {f.expediee_le ? quand(f.expediee_le, maintenant) : ""}. {rienAEncaisser ? "Même prix : rien à régler." : <>{prenom} règle {formatePrix(f.total_millimes)} en la retirant.</>}
+                  Prête {f.expediee_le ? quand(f.expediee_le, maintenant) : ""}. {rienAEncaisser ? `${pourquoiRienAEncaisser} : rien à régler.` : <>{prenom} règle {formatePrix(f.total_millimes)} en la retirant.</>}
                 </p>
                 {aPrevenir(["prete"])}
                 {peut(role, LIVRER) ? (
@@ -1194,7 +1198,7 @@ export default async function FicheCommande({
                 <p className="bo-action-aide">
                   Expédiée {f.expediee_le ? quand(f.expediee_le, maintenant) : ""}
                   {f.transporteur ? ` avec ${f.transporteur}` : ""}
-                  {f.numero_suivi ? ` · suivi ${f.numero_suivi}` : ""}. {rienAEncaisser ? "Même prix : le livreur n'encaisse rien." : plusTard ? "Le livreur n'encaisse rien : elle se règle plus tard." : payeeEnLigne ? "Déjà payée : le livreur n'encaisse rien." : `Le livreur encaisse ${formatePrix(f.total_millimes)}.`}
+                  {f.numero_suivi ? ` · suivi ${f.numero_suivi}` : ""}. {rienAEncaisser ? `${pourquoiRienAEncaisser} : le livreur n'encaisse rien.` : plusTard ? "Le livreur n'encaisse rien : elle se règle plus tard." : payeeEnLigne ? "Déjà payée : le livreur n'encaisse rien." : `Le livreur encaisse ${formatePrix(f.total_millimes)}.`}
                 </p>
                 {peut(role, LIVRER) ? (
                   <>
@@ -1247,7 +1251,7 @@ export default async function FicheCommande({
                 </div>
                 <p className="bo-action-aide">
                   {f.statut === "livree"
-                    ? rienAEncaisser ? `${estEchange!.sur_place ? "Remise" : retrait ? "Retirée" : "Livrée"} ${f.livree_le ? quand(f.livree_le, maintenant) : ""}. Même prix : rien à encaisser.`
+                    ? rienAEncaisser ? `${estEchange?.sur_place ? "Remise" : retrait ? "Retirée" : "Livrée"} ${f.livree_le ? quand(f.livree_le, maintenant) : ""}. ${pourquoiRienAEncaisser} : rien à encaisser.`
                     : `${retrait ? "Retirée" : "Livrée"} ${f.livree_le ? quand(f.livree_le, maintenant) : ""} : ${formatePrix(f.total_millimes)} ${plusTard ? (solde ? "réglés" : `à régler ${direReglement(plusTard)}`) : payeeEnLigne ? "payés en ligne" : retrait ? "encaissés au comptoir" : "encaissés par le livreur"}.`
                     : f.statut === "refusee"
                       ? `${(retrait ? LIBELLES_ORIGINE_NON_RETRAIT : LIBELLES_ORIGINE_REFUS)[f.refus_origine ?? ""] ?? statut}${f.refus_commentaire ? ` : ${f.refus_commentaire}` : ""}.${colisEnRetour ? "" : " Le stock est revenu."}`
@@ -1307,7 +1311,7 @@ export default async function FicheCommande({
                     lignes={retoursClient.lignes.filter((l) => l.quantite > l.retournees).map((l) => ({ ligne_id: l.ligne_id, nom: l.nom, libelle: l.libelle, reste: l.quantite - l.retournees, en_catalogue: l.en_catalogue }))} />
                 ) : null}
                 {retoursClient ? (
-                  <RetourClient action={action} retours={{ ...retoursClient, retours: retoursClient.retours.map((x) => ({ ...x, auteur: nomDe(x.auteur) })), remboursements: retoursClient.remboursements.map((x) => ({ ...x, auteur: nomDe(x.auteur) })) }} peutRetourner={peut(role, LIVRER)} annulable={retourAnnulable}
+                  <RetourClient action={action} a={{ prenom, telephone: f.contact.telephone, boutique: boutique.nom }} numero={f.numero} retours={{ ...retoursClient, retours: retoursClient.retours.map((x) => ({ ...x, auteur: nomDe(x.auteur) })), remboursements: retoursClient.remboursements.map((x) => ({ ...x, auteur: nomDe(x.auteur) })) }} peutRetourner={peut(role, LIVRER)} annulable={retourAnnulable}
                                 du={reglement?.a_echeance ? reglement.reste_millimes ?? 0 : 0} regle={reglement?.regle_millimes ?? 0}
                                 erreur={messages.geste === "retour" ? messages.erreur ?? null : null} />
                 ) : null}
@@ -1321,7 +1325,7 @@ export default async function FicheCommande({
             ) : null}
 
             {etatSkanFact && (etatSkanFact.envois.length
-              || (!rienAEncaisser && etatSkanFact.actif && etatSkanFact.connecte && ["confirmee", "expediee", "livree"].includes(f.statut))) ? (
+              || (!echangeEgal && etatSkanFact.actif && etatSkanFact.connecte && ["confirmee", "expediee", "livree"].includes(f.statut))) ? (
               <FactureSkanFact e={etatSkanFact} statut={f.statut} numero={f.numero} action={`/gestion/${slug}/skanfact/action`}
                 fiche={`/gestion/${slug}/commandes/${f.numero}`}
                 peutAgir={peut(role, FACTURER)} peutNoter={peut(role, REGLER)} url={adresseSkanFact()} maintenant={maintenant} />
@@ -1610,7 +1614,7 @@ export default async function FicheCommande({
             {/* ---------------- La facture au nom d'une société ---------------- */}
             {fact && (fact.facturation || fact.reglage || fact.compte_pro) ? (
               <CarteFacture fact={fact} action={action} peutModifier={peut(role, NOMMER_FACTURE)} peutRemettre={peut(role, FACTURER)}
-                remise={{ le: retractation?.facture_remise_le ?? null, attendue: !["annulee", "refusee"].includes(f.statut) && !rienAEncaisser }} />
+                remise={{ le: retractation?.facture_remise_le ?? null, attendue: !["annulee", "refusee"].includes(f.statut) && !echangeEgal }} />
             ) : null}
 
             {/* ---------------- La note interne ---------------- */}

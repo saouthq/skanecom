@@ -923,6 +923,10 @@ export const fr = {
     suitePreparationTexteArrivage: (pret: string) => `La boutique prépare la commande dès l'arrivage. ${pret}.`,
     suiteRetrait: "Retrait et paiement",
     suiteRetraitTexte: (montant: string) => `Au comptoir, à votre nom : vous réglez ${montant} en espèces en la retirant.`,
+    /** Un avoir (ou un code) a tout pris : pas « 0,000 TND en espèces » (alpha, clients N059). */
+    rienAPayer: "Rien à payer : votre code couvre toute la commande.",
+    suiteRetraitRien: "Au comptoir, à votre nom : rien à payer, tout est réglé.",
+    suiteLivraisonRien: "Rien à payer au livreur, tout est réglé. Vous pouvez refuser le colis à la remise.",
     articles: "Articles",
     continuer: "Continuer mes achats",
     ajouterArticle: "Ajouter un article",
@@ -965,13 +969,14 @@ export const fr = {
   },
 
   promo: {
-    ouvrir: "Vous avez un code promo ?",
-    libelle: "Code promo",
+    ouvrir: { promo: "Vous avez un code promo ?", avoir: "Vous avez un avoir ?", deux: "Vous avez un code promo ou un avoir ?" },
+    libelle: { promo: "Code promo", avoir: "Le code de votre avoir", deux: "Code promo ou avoir" },
     appliquer: "Appliquer",
     verification: "Vérification du code",
     retirer: "Retirer le code",
     retirerCourt: "Retirer",
     ligne: (code: string) => `Code ${code}`,
+    ligneAvoir: "Payé avec votre avoir",
     offre: (type: string | null, valeur: number | null, montant: (m: number) => string) =>
       type === "pourcentage" ? `−${valeur} %` : type === "montant" ? `−${montant(valeur ?? 0)}` : "Livraison offerte",
     economie: (montant: string) => `Vous économisez ${montant}.`,
@@ -1135,6 +1140,15 @@ export const fr = {
       utilise: "utilisé",
       expire: "expiré",
       aide: "Tapez le code au moment de commander, dans « Code promo ».",
+      copier: "Copier",
+      copie: "Copié",
+    },
+    /** Ses avoirs encore à dépenser (public.mes_avoirs). */
+    avoirs: {
+      titre: (n: number) => (n > 1 ? "Mes avoirs" : "Mon avoir"),
+      reste: (montant: string) => `${montant} à dépenser`,
+      detail: (commande: string, jour: string | null) => `Retour de la commande ${commande}${jour ? `, valable jusqu'au ${jour}` : ""}`,
+      aide: "Tapez ce code au moment de commander, ou donnez-le au magasin et au téléphone.",
       copier: "Copier",
       copie: "Copié",
     },
@@ -2129,6 +2143,18 @@ export const fr = {
         vousDisiez: "Vous nous disiez",
         nous: (marque: string) => `La réponse de ${marque}`,
       },
+      /** Un avoir rendu sur un retour (…_avoir_au_bout) : son code, ce qu'il vaut, où le dépenser. */
+      avoir: {
+        sujet: (montant: string, marque: string) => `Votre avoir de ${montant} chez ${marque}`,
+        apercu: (code: string) => `Votre code : ${code}.`,
+        titre: (n: number) => (n > 1 ? "Vos avoirs" : "Votre avoir"),
+        texte: (numero: string, montant: string, marque: string) => `Pour le retour de votre commande ${numero}, ${marque} vous rend ${montant} en avoir.`,
+        encart: (montant: string) => `Avoir de ${montant}`,
+        code: (code: string) => `Code : ${code}`,
+        fin: (jour: string) => `Valable jusqu'au ${jour}.`,
+        usage: "Tapez ce code au moment de commander sur le site, ou donnez-le au magasin et au téléphone. Il se dépense en une ou plusieurs fois.",
+        garder: "Gardez-le pour vous : qui a le code peut s'en servir.",
+      },
       /** Ce que le client a dit, tel que l'équipe et lui le lisent. */
       demandes: {
         relance: "« La boutique tarde : la relancer »", non_recue: "« Je n'ai pas reçu ce colis »", retard: "« Mon colis tarde »", echange: "Un échange", retractation: "Une rétractation",
@@ -2193,6 +2219,7 @@ export const fr = {
       paiementCod: (total: string) => `À la livraison, en espèces : ${total}.`,
       paiementCodRetrait: (total: string) => `Au magasin, au retrait : ${total}.`,
       paiementEnLigne: "Payée en ligne.",
+      paiementRien: "Rien à payer : votre code couvre toute la commande.",
       paiementEcheance: (total: string, comment: string) => `${total}, ${comment}. Rien à payer au livreur.`,
       colis: (transporteur: string | null, suivi: string | null) =>
         [transporteur ? `Transporteur : ${transporteur}` : null, suivi ? `Numéro de suivi : ${suivi}` : null].filter(Boolean).join(" · "),

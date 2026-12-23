@@ -81,6 +81,11 @@ export function messageModifiee(c: { prenom: string; boutique: string; numero: s
 export const messageReponse = (c: { prenom: string; boutique: string; numero: string; reponse: string }): string =>
   `Bonjour ${c.prenom}, ici ${c.boutique}, au sujet de votre commande ${c.numero}. ${c.reponse}`;
 
+/** L'avoir rendu sur un retour, prêt à envoyer : le code, ce qu'il vaut, où le dépenser. */
+export const messageAvoir = (c: { prenom: string; boutique: string; numero: string; soldeMillimes: number; code: string; jusquau: string | null }): string =>
+  `Bonjour ${c.prenom}, ici ${c.boutique}. Pour le retour de votre commande ${c.numero}, voici votre avoir de ${formatePrix(c.soldeMillimes)} : ${c.code}. ` +
+  `Tapez ce code au moment de commander sur le site, ou donnez-le-nous au magasin ou au téléphone.${c.jusquau ? ` Il est valable jusqu'au ${c.jusquau}.` : ""}`;
+
 /** Ce que la liste des commandes dit d'une commande déjà partie ou livrée (public.gestion_signes). */
 export const SIGNES: Record<string, { texte: string; classe: string; icone: "echange" | "camion" | "telephone" | "rendre" | "cloche" | "fichier" }> = {
   echange: { texte: "Échange", classe: "ui-etat ui-etat-bleu", icone: "echange" },

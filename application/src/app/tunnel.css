@@ -226,9 +226,9 @@ html:has(.tunnel-page, .compte-page, .pv-commande) { scroll-padding-block: calc(
   outline: none;
 }
 .tunnel-promo-applique:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-succes) 30%, transparent); }
-.tunnel-promo-puce { display: inline-flex; align-items: center; gap: .375rem; color: var(--theme-succes); }
-.tunnel-promo-puce b { font-weight: 600; letter-spacing: .04em; color: var(--theme-encre); }
-.tunnel-promo-puce span { font-weight: 500; }
+.tunnel-promo-puce { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .125rem .375rem; color: var(--theme-succes); }
+.tunnel-promo-puce b { font-weight: 600; letter-spacing: .04em; color: var(--theme-encre); white-space: nowrap; }
+.tunnel-promo-puce span { font-weight: 500; white-space: nowrap; }
 .tunnel-promo-puce { grid-area: puce; }
 .tunnel-promo-applique .legende { grid-area: gain; }
 .tunnel-promo-applique .btn-lien { grid-area: retirer; min-block-size: 44px; padding-inline: .5rem; }
