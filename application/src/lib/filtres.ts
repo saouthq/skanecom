@@ -62,7 +62,7 @@ export function nombre(brut: string | undefined | null): number | null {
 const trieValeurs = (valeurs: string[]) =>
   [...new Set(valeurs.map((v) => v.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
 
-function normalise(f: Filtres): Filtres {
+export function normalise(f: Filtres): Filtres {
   const options: Record<string, string[]> = {};
   for (const cle of Object.keys(f.options).filter((c) => AXE.test(c)).sort().slice(0, MAX_AXES)) {
     const valeurs = trieValeurs(f.options[cle]).slice(0, MAX_VALEURS);
@@ -149,6 +149,11 @@ export function versCriteres(f: Filtres, rayon?: string): CriteresSql {
     ...(f.minDinars !== null ? { prix_min: dinarsVersMillimes(f.minDinars) } : {}),
     ...(f.maxDinars !== null ? { prix_max: dinarsVersMillimes(f.maxDinars) } : {}),
   };
+}
+
+/** Le rayon d'une liste, lu dans son adresse : « /categorie/valises » → « valises » ; tout le catalogue : aucun. */
+export function rayonDe(base: string): string | undefined {
+  return /^\/categorie\/([^/]+)$/.exec(base)?.[1];
 }
 
 export function triSql(f: Filtres): TriSql {

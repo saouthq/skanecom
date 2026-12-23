@@ -206,7 +206,7 @@
 /* La bulle WhatsApp se range au-dessus de la barre (elle passait dessous, à
    l'ordinateur : on n'en voyait qu'un bord vert). Au téléphone, les onglets
    ont leur propre règle, plus bas. */
-html:has(.barre-comparaison) .whatsapp-flottant { inset-block-end: calc(5.5rem + env(safe-area-inset-bottom)); transition: inset-block-end .3s var(--theme-courbe), transform .3s var(--theme-courbe), box-shadow .3s var(--theme-courbe); }
+html:has(.barre-comparaison) .whatsapp-flottant { inset-block-end: calc(5.5rem + env(safe-area-inset-bottom)); transition: inset-block-end .3s var(--theme-courbe), translate .3s var(--theme-courbe), transform .3s var(--theme-courbe), box-shadow .3s var(--theme-courbe); }
 .bc-pieces { display: flex; gap: .5rem; min-inline-size: 0; margin: 0; padding: 0; list-style: none; }
 .bc-pieces > li { position: relative; display: flex; align-items: center; gap: .5rem; min-inline-size: 0; padding: .25rem 2rem .25rem .25rem; border: 1px solid var(--theme-filet); border-radius: var(--theme-radius-doux); max-inline-size: 14rem; }
 .bc-vignette { position: relative; flex: none; inline-size: 2.75rem; block-size: 2.75rem; overflow: hidden; border-radius: var(--theme-radius-net); background: var(--theme-surface-2); }

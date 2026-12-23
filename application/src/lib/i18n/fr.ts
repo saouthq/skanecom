@@ -164,6 +164,8 @@ export const fr = {
     toutEffacer: "Tout effacer",
     retirerLesFiltres: "Retirer les filtres",
     appliquer: "Voir les résultats",
+    /** La pastille de couleur d'une carte : on entendait « Noir », « Gris », « Noir », sans savoir de quoi (N030). */
+    voirEnCouleur: (couleur: string, nom: string) => `${couleur} — ${nom}`,
     voirResultats: (n: number) => (n > 1 ? `Voir les ${n} résultats` : n === 1 ? "Voir le résultat" : "Aucun résultat"),
     rayon: "Rayon",
     /** Libellé d'un axe de variante quand la fiche n'en donne pas. */
@@ -432,6 +434,8 @@ export const fr = {
     titre: "Avis clients",
     surCinq: (note: string) => `${note} sur 5`,
     total: (n: number) => `${n} avis`,
+    /** Pour un lecteur d'écran, la note d'une carte en une phrase. */
+    noteDite: (note: string, n: number) => `Noté ${note} sur 5, ${n} avis`,
     totalVerifies: (n: number) => `${n} avis vérifié${n > 1 ? "s" : ""}`,
     repartition: "Répartition des notes",
     etoilesCourt: (n: number) => `${n} étoile${n > 1 ? "s" : ""}`,

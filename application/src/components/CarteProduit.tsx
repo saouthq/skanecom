@@ -152,7 +152,7 @@ function CarteEditoriale({ produit, tailles, prixBarres = false, prioritaire = f
     </Link>
     {/* Plusieurs couleurs : leurs pastilles, hors du lien — elles montrent la pièce dans leur couleur. */}
     {couleurs.length > 1 ? (
-      <ColorisCarte reste={Math.max(0, couleurs.length - 5)} couleurs={couleurs.slice(0, 5).map((c) => {
+      <ColorisCarte piece={champ(produit, "nom")} reste={Math.max(0, couleurs.length - 5)} couleurs={couleurs.slice(0, 5).map((c) => {
         const v = produit.variantes.find((x) => x.options?.couleur === c && cheminDeDeclinaison(produit, x));
         const chemin = v ? cheminDeDeclinaison(produit, v) : undefined;
         return { nom: c, teinte: couleurDeColoris(c), ...(chemin ? { image: urlFichier(chemin) } : {}) };

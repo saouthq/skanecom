@@ -135,6 +135,7 @@ export default async function Rayon({ params }: Params) {
         })).filter((r) => r.compte > 0) /* un sous-rayon encore vide (créé au backoffice) n'est pas une impasse pour le client */}
       />
       <Listing
+        boutiqueId={cadre.boutique.id}
         liste={liste}
         filtres={f}
         base={base}

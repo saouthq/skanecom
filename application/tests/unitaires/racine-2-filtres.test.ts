@@ -8,6 +8,7 @@ import {
   nombre,
   nombreFiltresActifs,
   puces,
+  rayonDe,
   triSql,
   versCriteres,
   type Filtres,
@@ -286,4 +287,9 @@ describe("puces : chaque filtre actif se retire d'un geste", () => {
   test("sans filtre : aucune puce", () => {
     expect(puces("/catalogue", FILTRES_VIDES, libelles)).toEqual([]);
   });
+});
+
+test("rayonDe : le rayon d'une liste, lu dans son adresse (N012)", () => {
+  expect(rayonDe("/categorie/valises")).toBe("valises");
+  expect(rayonDe("/catalogue")).toBeUndefined();
 });

@@ -7,10 +7,11 @@ import { useRouter } from "next/navigation";
 import { couleurDeColoris } from "@/lib/coloris";
 import { champ, t } from "@/lib/i18n";
 import { millimesVersDinars } from "@/lib/prix";
-import { cheminFiltres, nombre, type Filtres } from "@/lib/filtres";
+import { cheminFiltres, nombre, normalise, rayonDe, versCriteres, type Filtres } from "@/lib/filtres";
 import { ordreNaturel, tranches } from "@/lib/ordre-valeurs";
 export { ordreNaturel, tranches };
 import { noteReprise, reprends } from "@/lib/reprise";
+import { supabaseNavigateur } from "@/lib/supabase-navigateur";
 import type { Liste, OptionAxe } from "@/lib/catalogue";
 import { valeurAvecUnite } from "@/lib/caracteristiques";
 
@@ -48,6 +49,7 @@ export function FormulaireFiltres({
   prefixe,
   avecRayons,
   resultats,
+  boutiqueId,
 }: {
   /** L'adresse de la liste sans filtres : /catalogue ou /categorie/<slug>. */
   base: string;
@@ -59,6 +61,8 @@ export function FormulaireFiltres({
   avecRayons: boolean;
   /** Nombre de résultats de la liste courante, dit sur le bouton. */
   resultats?: number;
+  /** Pour compter les résultats d'un prix pendant qu'on le tape. */
+  boutiqueId: string;
 }) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
@@ -93,6 +97,24 @@ export function FormulaireFiltres({
     }
     router.push(cheminFiltres(base, suivant), { scroll: false });
   };
+
+  /* Une case cochée change la liste, et son compte ; un prix se tape chiffre après chiffre : changer de page à chaque
+     frappe fermerait le clavier. Le bouton gardait donc l'ancien compte (« Voir les 4 résultats », et l'on en trouvait
+     deux ; testeurs du 23/12, N012). On demande seulement le nombre, une fois la frappe posée ; d'ici là, il n'en dit pas. */
+  const bornes = { minDinars: nombre(min), maxDinars: nombre(max) };
+  const prixEnAttente = bornes.minDinars !== valeurs.minDinars || bornes.maxDinars !== valeurs.maxDinars;
+  const demande = prixEnAttente ? JSON.stringify(versCriteres(normalise({ ...choix, ...bornes }), rayonDe(base))) : null;
+  const [compte, setCompte] = useState<{ demande: string; total: number } | null>(null);
+  useEffect(() => {
+    if (!demande || resultats === undefined) return;
+    let actif = true;
+    const attente = setTimeout(() => {
+      void supabaseNavigateur().rpc("liste_produits", { p_boutique_id: boutiqueId, p_filtres: JSON.parse(demande), p_tri: "nouveautes", p_page: 1, p_par_page: 1 })
+        .then(({ data }) => { if (actif && data) setCompte({ demande, total: (data as { total: number }).total }); });
+    }, 350);
+    return () => { actif = false; clearTimeout(attente); };
+  }, [demande, boutiqueId, resultats]);
+  const annonce = demande === null ? resultats : compte?.demande === demande ? compte.total : undefined;
 
   const bascule = (cle: string, valeur: string, coche: boolean, declencheur: EventTarget) => {
     const liste = choix.options[cle] ?? [];
@@ -237,7 +259,7 @@ export function FormulaireFiltres({
             sert aux bornes de prix (on ne soumet pas à chaque frappe) et
             referme le tiroir. */}
         <button type="submit" className="btn btn-primaire btn-bloc" data-voir>
-          {resultats !== undefined ? t.catalogue.voirResultats(resultats) : t.catalogue.appliquer}
+          <span aria-live="polite">{annonce !== undefined ? t.catalogue.voirResultats(annonce) : t.catalogue.appliquer}</span>
         </button>
         <Link className="btn btn-second btn-bloc" href={base} scroll={false}>
           {t.catalogue.toutEffacer}

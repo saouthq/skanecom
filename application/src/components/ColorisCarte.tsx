@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { t } from "@/lib/i18n";
 
 /* ============================================================================
    LES PASTILLES DE COULEUR D'UNE CARTE — elles montrent la pièce dans leur
@@ -19,7 +20,7 @@ function jeu(image: string): string {
   return /-1200\.webp$/.test(image) ? `${image.replace(/-1200\.webp$/, "-600.webp")} 600w, ${image} 1200w` : "";
 }
 
-export function ColorisCarte({ couleurs, reste }: { couleurs: ColorisDeCarte[]; reste: number }) {
+export function ColorisCarte({ couleurs, reste, piece }: { couleurs: ColorisDeCarte[]; reste: number; piece: string }) {
   const racine = useRef<HTMLSpanElement>(null);
   const origine = useRef<{ src: string; srcset: string } | null>(null);
   const [choisie, setChoisie] = useState<string | null>(null);
@@ -64,7 +65,7 @@ export function ColorisCarte({ couleurs, reste }: { couleurs: ColorisDeCarte[]; 
   return (
     <span ref={racine} className="ed-coloris" onPointerLeave={(e) => { if (e.pointerType === "mouse") montrer(choisie); }}>
       {couleurs.map((c) => (
-        <button key={c.nom} type="button" className="ed-coloris-choix" aria-label={c.nom} title={c.nom} aria-pressed={choisie === c.nom}
+        <button key={c.nom} type="button" className="ed-coloris-choix" aria-label={t.catalogue.voirEnCouleur(c.nom, piece)} title={c.nom} aria-pressed={choisie === c.nom}
           onPointerEnter={(e) => { if (e.pointerType === "mouse") montrer(c.nom); }}
           onFocus={() => montrer(c.nom)}
           onBlur={() => montrer(choisie)}

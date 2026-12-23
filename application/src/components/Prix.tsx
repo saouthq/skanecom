@@ -21,8 +21,8 @@ export function Prix({
   const [dinars, millimesDits] = formateMontant(millimes).split(",");
   return (
     <bdi className={["prix", fort ? "prix-fort" : "", className].filter(Boolean).join(" ")}>
-      {dinars}<span className="mil">,{millimesDits}</span>
-      <span className="dev">{DEVISE}</span>
+      {dinars}<span className="mil">,{millimesDits}</span>{/* L'espace s'écrit : sans elle, un lecteur d'écran lisait « 189,000TND » d'un bloc (N030). */}
+      {"\u00a0"}<span className="dev">{DEVISE}</span>
     </bdi>
   );
 }

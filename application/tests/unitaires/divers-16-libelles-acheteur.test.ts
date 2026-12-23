@@ -52,3 +52,8 @@ describe("la recherche, quand rien ne répond", () => {
 test("la fiche dit la rétractation comme les conditions de vente (N008)", () => {
   expect(fr.produit.retractationTexte(10)).toContain("10 jours ouvrables pour changer d'avis et être remboursé");
 });
+
+test("au lecteur d'écran, une carte dit la note une fois et la couleur de quelle pièce (N030)", () => {
+  expect(fr.avis.noteDite("4,6", 12)).toBe("Noté 4,6 sur 5, 12 avis");
+  expect(fr.catalogue.voirEnCouleur("Noir", "Valise cabine")).toBe("Noir — Valise cabine");
+});

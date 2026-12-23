@@ -115,8 +115,13 @@
   border-radius: 999px; background: #25D366; color: #fff; text-decoration: none;
   box-shadow: 0 10px 28px -8px rgb(0 0 0 / .32), 0 2px 6px rgb(0 0 0 / .12);
   animation: whatsapp-arrive .6s var(--theme-courbe) 1.2s backwards;
-  transition: transform .3s var(--theme-courbe), box-shadow .3s var(--theme-courbe), opacity .2s;
+  /* À l'arrêt, elle monte à la première place libre au-dessus de son coin (RetraitAuDefilement). « translate » et non
+     « transform » : le survol et le retrait gardent le leur. */
+  translate: 0 calc(-1 * var(--bulle-monte, 0px));
+  transition: translate .3s var(--theme-courbe), transform .3s var(--theme-courbe), box-shadow .3s var(--theme-courbe), opacity .2s;
 }
+/* Aucune place sans cacher un bouton : elle s'efface jusqu'au prochain défilement. */
+.whatsapp-flottant[data-gene]:not(:focus-visible) { opacity: 0; pointer-events: none; }
 .whatsapp-flottant:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 16px 34px -10px rgb(0 0 0 / .38), 0 2px 6px rgb(0 0 0 / .12); }
 .whatsapp-flottant:focus-visible { outline: 2px solid var(--theme-encre); outline-offset: 3px; }
 .whatsapp-flottant svg { flex: none; }
@@ -149,7 +154,6 @@ html:has(.tunnel-page, .merci) .whatsapp-flottant { display: none; }
 }
 /* La confirmation d'un ajout, en bas du téléphone : il s'efface le temps qu'elle est là. */
 @media (max-width: 699px) {
-  .whatsapp-flottant { transition: transform .3s var(--theme-courbe), box-shadow .3s var(--theme-courbe), opacity .2s; }
   html:has(.confirmation-ajout) .whatsapp-flottant { opacity: 0; pointer-events: none; }
 }
 @media print { .whatsapp-flottant { display: none; } }

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Gabarit } from "@/components/Gabarit";
 import { SuiviCommande } from "@/components/SuiviCommande";
 import { cadre as chargeCadre } from "@/lib/boutique";
+import { exempleNumero } from "@/lib/commande";
 import { joindreDe } from "@/lib/contact";
 import { t } from "@/lib/i18n";
 
@@ -20,8 +21,7 @@ export const metadata: Metadata = { title: t.suivi.titre, robots: { index: false
 export default async function Suivi({ params }: { params: Promise<{ boutique: string }> }) {
   const { boutique } = await params;
   const cadre = await chargeCadre(boutique);
-  const prefixe = String(cadre.reglages["commande.prefixe_numero"] ?? "").trim().toUpperCase();
-  const exemple = `${prefixe || "CMD"}-${new Date().getFullYear()}-00012`;
+  const exemple = exempleNumero(cadre.reglages["commande.prefixe_numero"], cadre.boutique.slug, new Date().getFullYear());
   const avecComptes = cadre.reglages["compte.obligatoire"] !== false;
 
   return (
