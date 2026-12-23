@@ -22,11 +22,11 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | Gravité | Corrigé | En cours | À venir | À décider | Contenu | Écarté | Total |
 |---|---|---|---|---|---|---|---|
 | Bloquant | 3 |  |  |  |  |  | 3 |
-| Grave | 35 | 3 |  |  | 3 |  | 41 |
-| Gênant | 55 | 19 | 3 | 3 | 1 | 1 | 82 |
+| Grave | 38 |  |  |  | 3 |  | 41 |
+| Gênant | 56 | 19 | 2 | 3 | 1 | 1 | 82 |
 | Détail | 24 | 16 | 3 |  |  | 1 | 44 |
-| Idée | 1 | 2 | 4 |  |  | 1 | 8 |
-| **Total** | **118** | **40** | **10** | **3** | **4** | **3** | **178** |
+| Idée | 4 | 1 | 2 |  |  | 1 | 8 |
+| **Total** | **125** | **36** | **7** | **3** | **4** | **3** | **178** |
 
 ## Nadia, commerçante débutante, au téléphone
 
@@ -91,13 +91,13 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 |---|---|---|---|
 | N001 | gênant | Formulaire « Demander ma boutique » : l'erreur est hors de l'écran, le bouton a l'air mort | corrigé |
 | N002 | gênant | Aucun prix sur le site, même pas un « à partir de » | à décider : afficher les prix sur le site (ils y paraissent dès qu'ils sont fixés dans la console) |
-| N003 | idée | Rien pour une entreprise à plusieurs magasins | en cours : plusieurs magasins |
+| N003 | idée | Rien pour une entreprise à plusieurs magasins | corrigé |
 | N004 | gênant | Aucun e-mail ni SMS après ma demande | corrigé |
 | N005 | grave | Impossible d'importer mon fichier, et impossible de l'envoyer à celui qui importe | corrigé |
 | N006 | détail | L'e-mail d'invitation ne dit pas quelle boutique ni qui m'invite | corrigé |
 | N007 | gênant | Le texte collé dans un ticket est coupé à 4 000 signes sans un mot | corrigé |
 | N008 | gênant | Le menu de gauche cache Équipe, Réglages, Assistance sur un écran d'ordinateur courant | en cours : le quotidien du commerçant |
-| N009 | grave | Un seul magasin pour le retrait, alors que j'en ai deux | en cours : plusieurs magasins |
+| N009 | grave | Un seul magasin pour le retrait, alors que j'en ai deux | corrigé |
 | N010 | détail | « L'acheteur lit « prête sous 2 heures » » alors que j'ai réglé 24 puis 4 heures | en cours : le quotidien du commerçant |
 | N011 | détail | Le matricule fiscal : deux modèles différents sur le même écran | en cours : le quotidien du commerçant |
 | N012 | détail | Le journal des réglages signe « mourad@khelil-materiaux.test » alors que j'ai donné mon nom | en cours : le quotidien du commerçant |
@@ -110,8 +110,8 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N019 | détail | Une référence déjà prise est changée en « ART1077-2 » sans le dire | en cours : le quotidien du commerçant |
 | N020 | gênant | Tout l'import est parti « En vitrine » sans qu'on me demande | corrigé |
 | N021 | grave | Tous mes employés lisent mes prix d'achat dans l'Assistance | corrigé |
-| N022 | grave | Pas de rôle pour ma comptable, ni pour un responsable de magasin | en cours : plusieurs magasins |
-| N023 | gênant | Préparation « sans le fichier clients », mais avec les paniers abandonnés, les demandes de contact et les promotions | à venir : les droits de la préparation |
+| N022 | grave | Pas de rôle pour ma comptable, ni pour un responsable de magasin | corrigé |
+| N023 | gênant | Préparation « sans le fichier clients », mais avec les paniers abandonnés, les demandes de contact et les promotions | corrigé |
 | N024 | détail | Le bandeau parle d'« Apparence », le menu dit « Éditeur de la vitrine » | en cours : le quotidien du commerçant |
 | N025 | gênant | Après « Publier », l'éditeur annonce « elle est en ligne » et montre « Ouverture prochaine » | en cours : le quotidien du commerçant |
 | N026 | gênant | La recherche met la mauvaise pièce devant : « disj 16 » → le 32A d'abord ; « cable 2.5 » → le 1,5 d'abord | corrigé |
@@ -124,7 +124,7 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N033 | gênant | Au téléphone, deux bandeaux mangent la moitié de l'écran sur chaque page | en cours : le quotidien du commerçant |
 | N034 | grave | L'export du catalogue est incomplet : ni code-barres, ni prix d'achat, ni prix pro, ni stock par lieu, ni description | corrigé |
 | N035 | détail | Pages légales : « Khelil Matériaux SARL, SARL » et « Version du 29 septembre 2026 » | en cours : le quotidien du commerçant |
-| N036 | grave | Une commande pour Gabès part du stock de Sfax, sans choix ni avertissement | en cours : plusieurs magasins |
+| N036 | grave | Une commande pour Gabès part du stock de Sfax, sans choix ni avertissement | corrigé |
 | N037 | gênant | Une demande de compte pro (et une demande de devis) ne m'envoie aucun e-mail | en cours : le quotidien du commerçant |
 | N038 | gênant | Devis : ni HT, ni TVA, ni marge, ni alerte de stock claire | à venir : devis et comptes professionnels tenus à la main |
 | N039 | détail | La fiche client de Bâtiplus s'intitule « Sans nom » alors que la raison sociale est connue | à venir : devis et comptes professionnels tenus à la main |
@@ -217,8 +217,8 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N039 | grave | Le poids d'un article n'existe que dans l'import de la console, et personne ne peut le relire | corrigé |
 | N040 | gênant | Import : « un fichier avec seulement les prix et les stocks » est refusé | corrigé |
 | N041 | grave | La recherche sort le mauvais disjoncteur en premier | corrigé |
-| N042 | idée | Rôles manquants (ticket n° 4) : comptabilité (encaissements, factures, export, sans prix d'achat ni vitrine) ; un seul magasin (stock et retraits de Gabès). Et la Préparation « commandes, catalogue et stock seulement » ouvre quand même paniers, demandes, avis, promotions (à vérifier). | à venir : plusieurs magasins |
-| N043 | idée | Retrait dans plusieurs magasins, avec le stock de chacun (ticket n° 5). | à venir : plusieurs magasins |
+| N042 | idée | Rôles manquants (ticket n° 4) : comptabilité (encaissements, factures, export, sans prix d'achat ni vitrine) ; un seul magasin (stock et retraits de Gabès). Et la Préparation « commandes, catalogue et stock seulement » ouvre quand même paniers, demandes, avis, promotions (à vérifier). | corrigé |
+| N043 | idée | Retrait dans plusieurs magasins, avec le stock de chacun (ticket n° 5). | corrigé |
 | N044 | gênant | Rien pour tenir mes promesses de date dans un ticket | corrigé |
 | N045 | grave | Le modèle écrit une promesse commerciale au nom du commerçant, que lui ne peut ni voir ni changer | corrigé |
 | N046 | détail | Aperçu de Marque : « Bienvenue chez Chez Nadia. » | corrigé |
