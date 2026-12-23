@@ -1734,7 +1734,16 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .var-prix .var-achat { position: relative; }
 .var-marge { position: absolute; inset-block-start: 100%; inset-inline-start: 0; margin-block-start: .125rem; font-size: .6875rem; color: var(--ui-texte-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .var-marge-neg { color: var(--ui-rouge, #B91C1C); font-weight: 600; }
-.var-prix:has(.var-achat) { padding-block-end: 1rem; }
+/* (écrits sous leur champ, entre deux rangées) */
+.var-corps > .var-prix:has(.var-achat, .var-ht) { row-gap: 1.375rem; padding-block-end: 1rem; }
+/* La TVA : le taux de l'article au-dessus de ses déclinaisons, le hors taxe sous chaque prix. */
+.fp-tva { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .625rem; margin-block-end: 1rem; }
+.fp-tva > label { font-size: .875rem; font-weight: 500; }
+.fp-tva .entree { inline-size: auto; max-inline-size: 100%; }
+.fp-tva .aide { flex: 1 1 100%; margin: 0; }
+.fp-tva-lecture { margin-block-end: 1rem; }
+.var-prix .champ:has(> .var-ht) { position: relative; }
+.var-ht { position: absolute; inset-block-start: 100%; inset-inline-start: 0; margin-block-start: .125rem; font-size: .6875rem; color: var(--ui-texte-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* L'accès aux comptes pro, en tête de la liste des clients */
 .pro-acces {
@@ -1817,6 +1826,9 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .dv-totaux dt { font-size: .75rem; color: var(--ui-texte-3); }
 .dv-totaux dd { margin: 0; font-weight: 500; }
 .dv-total dd { font-size: 1.125rem; font-weight: 700; }
+.dv-totaux-lecture { justify-content: flex-end; padding: .875rem 1.25rem; border-block-start: 1px solid var(--ui-bord-leger); }
+.bo-marge-tva { display: block; font-size: .75rem; }
+.bo-marge-tva a { text-decoration: underline; text-underline-offset: 2px; }
 .dv-ecart dd { color: var(--ui-vert); font-weight: 600; }
 .dv-ecart[data-hausse] dd { color: var(--ui-ambre); }
 .dv-gestes { display: inline-flex; flex-wrap: wrap; gap: .5rem; }
@@ -3747,7 +3759,8 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
   .var-tete .var-qte { grid-area: 1 / 2; }
   .var-marques { grid-area: 2 / 1 / 3 / 3; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; }
   /* Les prix deux par deux, le code-barres sur sa ligne, « Enregistrer » au bout de la sienne. */
-  .var-corps > .var-prix { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: .625rem; }
+  .var-corps > .var-prix { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; column-gap: .625rem; }
+  .var-corps > .var-prix:not(:has(.var-achat, .var-ht)) { row-gap: .625rem; }
   .var-corps > .var-prix .champ { inline-size: auto; }
   .var-corps > .var-prix .var-code, .var-corps > .var-prix .var-fin { grid-column: 1 / -1; }
   .var-corps > .var-prix .var-code { margin-block-start: 0; }

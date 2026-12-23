@@ -89,6 +89,9 @@ export type FicheProduit = {
   mis_en_avant: boolean;
   version: string;
   cree_le: string;
+  /** Le taux de TVA de l'article ; null : celui de la boutique (`tva_defaut`), s'il y en a un. */
+  tva: number | null;
+  tva_defaut: number | null;
   axes: { cle: string; label: string; valeurs: string[] }[];
   variantes: Declinaison[];
   images: { id: string; chemin: string; variante_id: string | null; alt: string | null }[];

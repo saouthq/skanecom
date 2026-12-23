@@ -37,6 +37,7 @@ import { jourArrivage } from "@/lib/gestion/arrivages";
 import { phraseEcheance, type Echeance } from "@/lib/gestion/expiration";
 import { pastilleConfiance, type Confiance } from "@/lib/gestion/clients";
 import { etatAchats, libelleTaux, tauxMarge, type MargeCommande } from "@/lib/gestion/achats";
+import { lienReglages } from "@/lib/gestion/reglages-ecrans";
 import { TRANSPORTEURS, type CodeTransporteur } from "@/lib/transporteurs";
 import { Liste } from "@/components/console/Liste";
 
@@ -1203,18 +1204,23 @@ export default async function FicheCommande({
                 {marge && marge.lignes > 0 && marge.lignes_sans_cout < marge.lignes ? (
                   <div className="bo-marge">
                     <dt>
-                      Marge sur les articles
+                      {marge.lignes_sans_tva === 0 ? "Marge hors taxe sur les articles" : "Marge sur les articles"}
                       {marge.lignes_sans_cout ? <span className="discret"> ({marge.lignes_sans_cout} sans prix d&apos;achat)</span> : null}
+                      {marge.lignes_sans_tva ? (
+                        <span className="bo-marge-tva discret">
+                          marge sur prix TTC{marge.lignes_sans_tva + marge.lignes_sans_cout < marge.lignes ? ` pour ${marge.lignes_sans_tva} article${marge.lignes_sans_tva > 1 ? "s" : ""}` : ""} : <Link href={lienReglages(slug, "tva")}>indiquez votre TVA</Link>
+                        </span>
+                      ) : null}
                     </dt>
                     <dd>
                       <Prix millimes={marge.marge} />
-                      <span className="discret"> · {libelleTaux(tauxMarge(marge.ventes_couvertes, marge.ventes_couvertes - marge.marge))}</span>
+                      <span className="discret"> · {libelleTaux(tauxMarge(marge.base, marge.cout))}</span>
                     </dd>
                   </div>
                 ) : marge && marge.lignes > 0 ? (
                   <div className="bo-marge">
                     <dt>Marge</dt>
-                    <dd className="discret">prix d&apos;achat inconnus</dd>
+                    <dd className="discret">prix d&apos;achat HT inconnus</dd>
                   </div>
                 ) : null}
               </dl>

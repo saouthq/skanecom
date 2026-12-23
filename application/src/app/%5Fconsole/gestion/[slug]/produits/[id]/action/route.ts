@@ -72,7 +72,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     // Le prix d'achat (réglage achats.suivi) : seulement si le champ est à l'écran ; vide le retire.
     if (a("prix_achat")) {
       const pa = prix(lit("prix_achat"));
-      if (pa === undefined) return { erreur: "Prix d'achat illisible : écrivez par exemple 120,500, ou laissez vide." };
+      if (pa === undefined) return { erreur: "Prix d'achat HT illisible : écrivez par exemple 120,500, ou laissez vide." };
       const { error: e } = await sb.rpc("gestion_enregistrer_cout", { p_boutique_id: b, p_variante_id: vid, p_prix_achat: pa });
       if (e) return { erreur: messageAchats(e.hint, e.message) };
     }
@@ -100,6 +100,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       });
       if (error) return retour(messageCatalogue(error.hint, error.message));
       return retour(f.get("publie") === "1" ? "Fiche enregistrée. Le produit est en vitrine." : "Fiche enregistrée. Le produit n'est pas en vitrine.", true);
+    }
+
+    case "tva": {
+      // Le taux de TVA de l'article ; vide : celui de la boutique (réglage catalogue.tva_defaut).
+      const retour = ici("t-declinaisons");
+      const { error } = await sb.rpc("gestion_enregistrer_tva", { p_boutique_id: b, p_produit_id: id, p_tva: texte("tva") });
+      if (error) return retour(messageCatalogue(error.hint, error.message));
+      return retour(texte("tva") ? `TVA de l'article : ${texte("tva")} %.` : "Cet article n'a plus de taux à lui.", true);
     }
 
     case "referencement": {

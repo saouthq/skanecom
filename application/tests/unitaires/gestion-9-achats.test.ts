@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { achatsPourArrivage, etatAchats, libelleTaux, messageAchats, tauxMarge } from "@/lib/gestion/achats";
+import { achatsPourArrivage, etatAchats, libelleTaux, margeArticle, messageAchats, tauxMarge } from "@/lib/gestion/achats";
 
 /* Les achats (prix d'achat, marges, fournisseurs) : le taux de marge et son
    libellé, les messages des refus, et ce que l'écran d'un arrivage reçoit.
@@ -50,6 +50,20 @@ describe("tauxMarge : la marge en % du prix de vente", () => {
   });
 });
 
+describe("margeArticle : hors taxe quand la TVA est connue", () => {
+  test("les disjoncteurs de Mourad : 20,2 % et non 25,4 %", () => {
+    expect(margeArticle(412_750, 307_926, 7)).toEqual({ taux: 20.2, surTtc: false });
+    expect(margeArticle(45_000, 27_448, 19)).toEqual({ taux: 27.4, surTtc: false });
+  });
+  test("taux inconnu : sur le prix TTC, et on le dit", () => {
+    expect(margeArticle(412_750, 307_926, null)).toEqual({ taux: 25.4, surTtc: true });
+    expect(margeArticle(412_750, null, undefined)).toEqual({ taux: null, surTtc: true });
+  });
+  test("exonéré (0 %) est un taux connu", () => {
+    expect(margeArticle(100_000, 80_000, 0)).toEqual({ taux: 20, surTtc: false });
+  });
+});
+
 describe("libelleTaux : le taux à la française", () => {
   test("32 s'écrit « 32 % », 33,3 avec une virgule", () => {
     expect(libelleTaux(32)).toBe("32 %");
@@ -71,9 +85,9 @@ describe("libelleTaux : le taux à la française", () => {
 
 describe("messageAchats : les mots des refus de la base", () => {
   test("chaque indice connu a sa phrase", () => {
-    expect(messageAchats("role", "x")).toBe("Seuls le propriétaire et l'administrateur voient et changent les prix d'achat.");
+    expect(messageAchats("role", "x")).toBe("Seuls le propriétaire et l'administrateur voient et changent les prix d'achat HT.");
     expect(messageAchats("coupe", "x")).toBe("Le suivi des achats est coupé : allumez-le dans Réglages → Stock et achats.");
-    expect(messageAchats("prix_achat", "x")).toBe("Prix d'achat illisible : écrivez par exemple 120,500.");
+    expect(messageAchats("prix_achat", "x")).toBe("Prix d'achat HT illisible : écrivez par exemple 120,500.");
     expect(messageAchats("nom", "x")).toBe("Le nom du fournisseur : de 2 à 80 caractères.");
     expect(messageAchats("double", "x")).toBe("Un fournisseur porte déjà ce nom.");
     expect(messageAchats("etat", "x")).toBe("Cet arrivage est déjà reçu ou annulé.");

@@ -20,6 +20,7 @@ import { adresseVitrine } from "@/lib/console/libelles";
 import { descriptionBoutique, titreBoutique } from "@/lib/seo";
 import { etatCompte } from "@/lib/search-console";
 import { Liste } from "@/components/console/Liste";
+import { TAUX_TVA, libelleTva } from "@/lib/tva";
 
 /* ============================================================================
    LES RÉGLAGES DE LA BOUTIQUE — « quand t'as un doute, fais les deux et
@@ -258,6 +259,11 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   const { count: sansPoids } = await sb.from("variantes").select("id", { count: "exact", head: true })
     .eq("boutique_id", boutique.boutique_id).eq("actif", true).is("poids_grammes", null);
 
+  // Combien d'articles ont leur propre taux de TVA (le réglage vaut pour les autres).
+  const tva = groupe === "stock"
+    ? ((await sb.rpc("gestion_tva_etat", { p_boutique_id: boutique.boutique_id })).data as { articles: number; avec_taux: number } | null)
+    : null;
+
   // Les thèmes de cette boutique : le service client n'existe qu'avec l'un de ses modules.
   const groupes = GROUPES.filter((g) => (g.cle !== "service" || savActif || avisActif) && (g.cle !== "donnees" || modifie));
   const lien = (g: Groupe, ancre?: string) => `${base}/${g}${ancre ? `#t-${ancre}` : ""}`;
@@ -299,7 +305,8 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
         v("commande.courriels_client") ? "e-mails au client" : null].filter(Boolean).join(" · "),
     stock: [v("stock.lieux") ? "Plusieurs lieux de stock" : "Un seul stock",
       v("stock.retour_au_colis_revenu") ? "le stock revient avec le colis" : "le stock revient au refus",
-      v("achats.suivi") ? "prix d'achat et marges suivis" : null].filter(Boolean).join(" · "),
+      v("achats.suivi") ? "prix d'achat et marges suivis" : null,
+      v("catalogue.tva_defaut") ? `TVA ${v("catalogue.tva_defaut")} %` : null].filter(Boolean).join(" · "),
     equipe: [v("equipe.preparation_restreinte") ? "Préparation : commandes, catalogue et stock" : "Préparation : tout le backoffice",
       v("backoffice.accueil") === "aujourdhui" ? "on arrive sur Aujourd'hui" : "on arrive sur les commandes"].join(" · "),
     livraison: [
@@ -625,11 +632,36 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     nom="achats.suivi" legende="Les achats" valeur={v("achats.suivi") ? "1" : "0"}
                     options={[
                       { valeur: "0", titre: "Seulement les prix de vente", aide: "Le backoffice ne parle ni de prix d'achat ni de marge. Un arrivage reçu en partie se clôt sur ce qui est venu." },
-                      { valeur: "1", titre: "Prix d'achat, marges et fournisseurs", aide: "Un prix d'achat par déclinaison (moyen, recalculé à chaque arrivage), la marge de chaque commande et du mois, la valeur du stock, vos fournisseurs. Un arrivage reçu en partie laisse un reliquat attendu. Visible du propriétaire et de l'administrateur seulement." },
+                      { valeur: "1", titre: "Prix d'achat, marges et fournisseurs", aide: "Un prix d'achat HT par déclinaison (moyen, recalculé à chaque arrivage), la marge de chaque commande et du mois, la valeur du stock, vos fournisseurs. Un arrivage reçu en partie laisse un reliquat attendu. Visible du propriétaire et de l'administrateur seulement." },
                     ]}
                   />
                 </fieldset>
                 <Pied modifie={modifie} retour={retourDe("stock")} />
+              </form>
+            </Section>
+          ) : null}
+
+          {/* ---------------- La TVA (migration 134200) ---------------- */}
+          {groupe === "stock" ? (
+            <Section id="tva" titre="La TVA de vos articles"
+              etat={v("catalogue.tva_defaut") ? <span className="ui-etat ui-etat-point ui-etat-vert">{libelleTva(Number(v("catalogue.tva_defaut")))}</span> : <span className="ui-etat">Non suivie</span>}
+              description="Vos prix de vente sont TTC. Le taux donne leur hors taxe : la marge juste, le devis d'une société, la facture SkanFact.">
+              <form action={action} method="post">
+                <input type="hidden" name="section" value="tva" />
+                <fieldset className="pile rg-corps" disabled={!modifie}>
+                  <div className="champ">
+                    <label htmlFor="tva-defaut">Taux par défaut</label>
+                    <Liste id="tva-defaut" name="catalogue.tva_defaut" className="entree" defaultValue={texteDe("catalogue.tva_defaut")}>
+                      <option value="">La boutique ne s&apos;occupe pas de TVA</option>
+                      {TAUX_TVA.map((x) => <option key={x} value={x}>{libelleTva(x)}</option>)}
+                    </Liste>
+                    <span className="aide">
+                      Celui des articles qui n&apos;ont pas le leur, et de la livraison tant que SkanFact n&apos;en dit pas un autre. Un article à un autre taux le porte sur sa fiche
+                      (Prix et stock){tva && tva.avec_taux ? <> : {tva.avec_taux > 1 ? `${tva.avec_taux} articles sur ${tva.articles} ont le leur` : `un article sur ${tva.articles} a le sien`}</> : null}.
+                    </span>
+                  </div>
+                </fieldset>
+                <Pied modifie={modifie} retour={retourDe("tva")} />
               </form>
             </Section>
           ) : null}

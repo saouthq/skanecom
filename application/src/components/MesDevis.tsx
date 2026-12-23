@@ -6,6 +6,8 @@ import { Prix } from "./Prix";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
 import { urlFichier } from "@/lib/photos";
 import { t } from "@/lib/i18n";
+import { ventilation } from "@/lib/tva";
+import { TotauxTva } from "./TotauxTva";
 
 /* ============================================================================
    MES DEVIS (module devis) — dans « Mes commandes » : chaque demande et où
@@ -25,6 +27,7 @@ type LigneDevis = {
   prix_millimes: number | null;
   prix_catalogue_millimes: number;
   image: string | null;
+  tva?: number | null;
 };
 
 type Devis = {
@@ -38,6 +41,9 @@ type Devis = {
   note: string | null;
   frais_livraison_millimes: number | null;
   total_millimes: number | null;
+  /** Un compte professionnel validé : le devis dit aussi hors taxe et TVA, quand les taux sont connus. */
+  pro?: boolean;
+  tva_livraison?: number | null;
   commande: string | null;
   lignes: LigneDevis[];
 };
@@ -92,6 +98,11 @@ function CarteDevis({ d, boutiqueId, relire }: { d: Devis; boutiqueId: string; r
   const chiffre = d.statut !== "demande";
   const ouvert = d.statut === "demande" || d.statut === "envoye";
   const total = d.total_millimes !== null ? d.total_millimes + (d.frais_livraison_millimes ?? 0) : null;
+
+  const horsTaxe = d.pro && chiffre && total !== null ? ventilation([
+    ...d.lignes.map((l) => ({ ttc: (l.prix_millimes ?? 0) * l.quantite, tva: l.tva })),
+    ...(d.frais_livraison_millimes ? [{ ttc: d.frais_livraison_millimes, tva: d.tva_livraison }] : []),
+  ]) : null;
 
   async function refuser() {
     setEnvoi(true);
@@ -148,8 +159,9 @@ function CarteDevis({ d, boutiqueId, relire }: { d: Devis; boutiqueId: string; r
                 : <Prix millimes={d.frais_livraison_millimes} />}
             </dd>
           </div>
+          {horsTaxe ? <TotauxTva v={horsTaxe} /> : null}
           <div className="devis-total">
-            <dt>{t.devis.total}</dt>
+            <dt>{horsTaxe ? t.devis.totalTtc : t.devis.total}</dt>
             <dd><Prix millimes={total} fort /></dd>
           </div>
         </dl>
