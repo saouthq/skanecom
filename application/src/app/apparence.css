@@ -37,6 +37,8 @@ html[data-boutons="pilule"] :is(.btn, .btn-filtrer, .bouton-panier, .icone-btn, 
 html[data-boutons="pilule"][data-gabarit] :is(.te-carte .btn, .valeur:not(.valeur-couleur)) {
   border-radius: 999px;
 }
+/* Le bouton de la recherche suit la pilule qui le porte : son angle dépassait. */
+html[data-boutons="pilule"] .te-recherche button { border-start-end-radius: 999px; border-end-end-radius: 999px; }
 html[data-boutons="pilule"] .btn { padding-inline: max(1.25rem, 1em); }
 
 /* ---- Les cartes des produits --------------------------------------------- */
@@ -100,7 +102,8 @@ html[data-gabarit="editorial"][data-casse="majuscules"] :is(h1, h2),
 html[data-gabarit="editorial"][data-casse="majuscules"] .marque-texte {
   text-transform: uppercase; letter-spacing: .015em;
 }
-html[data-gabarit="technique"][data-casse="normale"] :is(.te-banniere h1, .te-section-tete h2, .te-bandeau h2, .te-entete-liste h1, .te-fiche-details h2, .te-logo .marque-texte, .te-pied .marque-texte, .te-tuile-fin .tuile-fin-titre, .tiroir-titre) {
+html[data-gabarit="technique"][data-casse="normale"] :is(.te-banniere h1, .te-section-tete h2, .te-bandeau h2, .te-entete-liste h1, .te-fiche-details h2, .te-logo .marque-texte, .te-pied .marque-texte, .te-tuile-fin .tuile-fin-titre, .tiroir-titre,
+  .menu-marque .marque-texte, .compte-tete h1, .tunnel-tete h1, .tunnel-page :is(h2, legend), .merci-tete h1, .merci-recap h2, .sav-tete h1, .conseil-texte h2, .conseil-carte[data-forme="une"] .conseil-carte-titre) {
   text-transform: none;
 }
 
@@ -116,6 +119,38 @@ html[data-densite="aeree"] { --echelle-espace: 1.32; }
    valeurs du mode clair (le voile de l'ouverture assure le contraste). */
 html[data-mode="sombre"] .ed-ouverture { --theme-surface: #FFFFFF; --theme-encre: #141414; }
 html[data-mode="sombre"] .ed-entete[data-transparent]:not(:hover):not(:focus-within) { --theme-surface: #FFFFFF; }
+
+/* Le voile derrière un tiroir assombrit toujours : fait d'encre, il blanchissait la page. */
+html[data-mode="sombre"] .tiroir-voile { background: rgb(0 0 0 / .62); }
+/* La carte de la garantie, un aplat d'encre : en sombre, un plan au-dessus de la page, jamais un pavé crème. */
+html[data-mode="sombre"] .sav-grille > .sav-garantie { background: var(--theme-surface-2); border-color: var(--theme-filet-fort); color: var(--theme-encre); }
+html[data-mode="sombre"] .sav-garantie .sav-duree { color: var(--theme-encre); }
+html[data-mode="sombre"] .sav-garantie p:not(.sav-duree) { color: var(--theme-encre-doux); }
+
+/* Gabarit technique (Commerce, Technique) : l'en-tête, le pied, l'ouverture et la
+   tuile de fin sont des aplats d'encre. En sombre l'encre est claire : ils
+   viraient au crème et délavaient la photo. Ils restent plus foncés que la page,
+   et ce qu'ils portent (la recherche, la barre des rayons, les services du pied)
+   garde les valeurs du mode sombre. Le corps de page retient celles-ci (--nuit-*) :
+   une variable ne peut pas se redéfinir d'après elle-même. */
+html[data-gabarit="technique"][data-mode="sombre"] body {
+  --nuit-fond: var(--theme-fond); --nuit-surface: var(--theme-surface); --nuit-encre: var(--theme-encre); --nuit-accent-clair: var(--theme-accent-clair);
+}
+html[data-gabarit="technique"][data-mode="sombre"] :is(.te-utilitaire, .te-entete, .te-banniere, .co-ouverture, .te-pied, .te-tuile-fin) {
+  --theme-encre: color-mix(in srgb, var(--nuit-fond) 60%, #000000); --theme-surface: var(--nuit-encre); --theme-fond: var(--nuit-encre); --theme-accent-clair: var(--theme-accent);
+}
+html[data-gabarit="technique"][data-mode="sombre"] .te-tuile-fin { --theme-encre: var(--nuit-surface); }
+html[data-gabarit="technique"][data-mode="sombre"] :is(.te-recherche, .te-barre-rayons, .te-pied-services) {
+  --theme-encre: var(--nuit-encre); --theme-surface: var(--nuit-surface); --theme-fond: var(--nuit-fond); --theme-accent-clair: var(--nuit-accent-clair);
+}
+html[data-gabarit="technique"][data-mode="sombre"] .te-recherche:not(:focus-within) { outline: 1px solid var(--theme-filet-fort); outline-offset: -1px; }
+/* Une photo posée sur du noir demande moins de voile : le texte reste clair sur foncé, l'objet se voit. */
+@media (min-width: 900px) {
+  html[data-gabarit="technique"][data-mode="sombre"] .co-ouverture[data-image] .co-ouverture-fond::after {
+    background: linear-gradient(to right, color-mix(in srgb, var(--theme-encre) 92%, transparent) 15%, color-mix(in srgb, var(--theme-encre) 45%, transparent) 55%, transparent 90%);
+  }
+}
+html[data-gabarit="technique"][data-mode="sombre"] :is(.te-entete, .te-pied) { box-shadow: 0 0 0 1px var(--theme-filet); }
 
 /* Les photos détourées se posent sur leur fond par « assombrir » : sur un fond
    foncé, l'objet s'y perdrait. Elles gardent un plateau clair. */

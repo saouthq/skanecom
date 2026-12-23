@@ -1088,10 +1088,11 @@ if (joue("site")) {
     verifie(espaces(await carte.innerText()).includes("Sur le site de SkanEcom : oui"), `${nomDemo} : sur le site, la fiche le dit`);
     await envoie(page, carte.getByRole("button", { name: "La retirer du site" }));
     verifie(sql(`select sur_le_site::text from plateforme.boutiques where slug = ${litteral(SITE_DEMO)}`) === "false", "en base : retirée du site");
-    await visiteur.goto(`${SITE}/`, { waitUntil: "networkidle" });
+    // La liste vient avec la page ; ses aperçus vivants (une vraie boutique chacun) n'ont pas à finir de charger.
+    await visiteur.goto(`${SITE}/`, { waitUntil: "domcontentloaded" });
     verifie(!(await modelesVus()).includes(nomDemo), `le site ne la montre plus, sans attendre (${nomDemo})`);
     await envoie(page, page.locator("form.pl-site").getByRole("button", { name: "La montrer sur le site" }));
-    await visiteur.goto(`${SITE}/`, { waitUntil: "networkidle" });
+    await visiteur.goto(`${SITE}/`, { waitUntil: "domcontentloaded" });
     verifie((await modelesVus()).includes(nomDemo), "remise sur le site : elle y revient");
     verifie(journal("boutique.sur_le_site") >= 2, "le journal garde chaque geste");
     await capture(page, "site-console-demonstration");

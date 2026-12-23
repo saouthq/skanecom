@@ -178,6 +178,7 @@ html[data-gabarit="technique"] .btn-filtrer-n { background: var(--theme-accent);
 .te-bandeau { display: grid; gap: 1.5rem; align-items: center; padding: 1.25rem; background: var(--theme-surface); border: 1px solid var(--theme-filet); border-radius: var(--theme-radius-bloc); }
 .te-bandeau h2 { font-size: calc(clamp(1.5rem, 3vw, 2.25rem) * var(--echelle-titres, 1)); text-transform: uppercase; font-stretch: 76%; margin-block-end: .75rem; }
 .te-bandeau p { color: var(--theme-encre-doux); margin-block-end: 1rem; }
+.te-bandeau .cadre-image { border-radius: max(0px, calc(var(--theme-radius-bloc) - .75rem)); }
 @media (min-width: 900px) { .te-bandeau { grid-template-columns: 1fr 1fr; gap: 3rem; padding: 1.5rem; } }
 .te-texte h2 { font-size: 1.5rem; margin-block-end: .75rem; }
 .te-texte p { max-inline-size: 70ch; color: var(--theme-encre-doux); }

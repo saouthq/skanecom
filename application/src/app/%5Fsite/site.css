@@ -188,6 +188,19 @@ body.sp {
 .sp-modele-style { color: var(--sp-encre-3); font-size: .8125rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
 .sp-modele h3 { margin-block-start: .15rem; font-family: var(--sp-titres); font-weight: 400; font-size: 1.75rem; line-height: 1.1; }
 .sp-modele-texte > p:not(.sp-modele-style) { margin-block-start: .45rem; color: var(--sp-encre-2); font-size: .9375rem; }
+/* Au bout de la dernière rangée quand elle n'est pas pleine : deux places sur trois, une sur trois, une sur deux. */
+.sp-modele-suite {
+  display: grid; align-content: center; justify-items: start; gap: .75rem; padding: clamp(1.5rem, 3vw, 2.75rem);
+  border: 1px dashed var(--sp-filet-fort); border-radius: var(--sp-r);
+}
+.sp-modele-suite h3 { font-family: var(--sp-titres); font-weight: 400; font-size: clamp(1.75rem, 2.6vw, 2.25rem); line-height: 1.1; text-wrap: balance; }
+.sp-modele-suite p { max-inline-size: 46ch; color: var(--sp-encre-2); }
+.sp-modele-suite .sp-bouton { margin-block-start: .5rem; }
+@media (min-width: 720px) and (max-width: 1099.98px) { .sp-modele-suite[data-rang2="0"] { display: none; } }
+@media (min-width: 1100px) {
+  .sp-modele-suite[data-rang3="0"] { display: none; }
+  .sp-modele-suite[data-rang3="1"] { grid-column: span 2; }
+}
 .sp-modele-gestes { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin-block-start: .9rem; font-size: .9375rem; }
 
 /* --- La boutique : ce qu'on y trouve ------------------------------------------ */

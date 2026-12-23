@@ -135,6 +135,9 @@ export default async function PageSite() {
     const s = structureSite(d.structure);
     return { ...d, url: adresseHote(d.hote), style: s.nom, pour: s.pour, choix: `${d.nom} (modèle ${s.nom})` };
   });
+  // Deux démonstrations nées du même modèle : la preuve qu'il ne fait pas la boutique.
+  const jumelle = demos.find((d, i) => demos.findIndex((x) => x.structure === d.structure) !== i);
+  const jumeaux = jumelle ? [demos.find((d) => d.structure === jumelle.structure)!, jumelle] : null;
   const [une, deux] = [demos.find((d) => d.structure === "editorial") ?? demos[0], demos.find((d) => d.structure === "immersif") ?? demos[1]];
   const tableaux = comparatif(c);
   const gestion = adresseGestion();
@@ -234,6 +237,15 @@ export default async function PageSite() {
                     </div>
                   </li>
                 ))}
+                {/* La place laissée au bout de la dernière rangée (site.css, selon les colonnes) : jamais un trou. */}
+                <li className="sp-modele-suite" data-rang3={demos.length % 3} data-rang2={demos.length % 2}>
+                  <h3>Aucun ne vous ressemble tout à fait&nbsp;?</h3>
+                  <p>
+                    {jumeaux ? <>{jumeaux[0]!.nom} et {jumeaux[1]!.nom} partent du même modèle&nbsp;: les couleurs, les photos et les mots font le reste. </> : null}
+                    Dites-nous votre métier et une boutique que vous aimez&nbsp;: nous partons du modèle le plus proche, et nous l&apos;habillons pour vous.
+                  </p>
+                  <a className="sp-bouton sp-bouton-trait" href="#demander">Parlez-nous de la vôtre <Trait nom="fleche" taille={18} /></a>
+                </li>
               </ul>
             </div>
           </section>
