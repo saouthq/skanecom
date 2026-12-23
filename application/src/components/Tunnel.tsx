@@ -38,6 +38,7 @@ import { poidsLisible } from "@/lib/caracteristiques";
 import { matriculeValide } from "@/lib/matricule";
 import { pretDans, villesApresA } from "@/lib/magasins";
 import { t } from "@/lib/i18n";
+import { aLaLivraison, direReglement, type Reglement } from "@/lib/reglement";
 import type { CodeTheme } from "@/lib/theme";
 import { adresseDouteuse, nomDouteux } from "@/lib/saisie-douteuse";
 import { useControleRobot } from "@/lib/turnstile-navigateur";
@@ -193,10 +194,6 @@ export function Tunnel({
   // L'anti-robots (Turnstile, avec les clés de la plateforme) : sa zone vit dans le formulaire
   // (ControleRobot, plus bas), qui dépose ici de quoi demander le jeton au moment d'envoyer.
   const jetonRobot = useRef<(() => Promise<string | null>) | null>(null);
-  // Le moyen de paiement choisi : à la livraison d'abord, quand la boutique le prend.
-  const [paiement, setPaiement] = useState<"cod" | "konnect">(cod || !konnect ? "cod" : "konnect");
-  const enLigne = konnect && (paiement === "konnect" || !cod);
-  const peutPayer = cod || konnect;
   const [recapOuvert, setRecapOuvert] = useState(false);
   // La facture au nom d'une société : demandée d'une case, ses champs dessous.
   const [facture, setFacture] = useState(false);
@@ -230,14 +227,22 @@ export function Tunnel({
     gardeCode(boutique, nouveau);
   };
 
-  // Le devis de la base.
-  const [devis, setDevis] = useState<Devis | null>(null);
+  // Le devis de la base : plus haut, avec ce qu'il dit du règlement.
   const [devisEnPanne, setDevisEnPanne] = useState(false);
   const [messagePanne, setMessagePanne] = useState<{ raison: Raison; texte: string } | null>(null);
   const [rafraichir, setRafraichir] = useState(0);
 
   // Le compte de l'acheteur (connexion par un code SMS ou e-mail).
   const [session, setSession] = useState<SessionAcheteur | null>(null);
+  // Un client professionnel qui règle par chèque ou virement, à échéance : ses conditions, ou celles du devis.
+  const [conditions, setConditions] = useState<Reglement | null>(null);
+  const [devis, setDevis] = useState<Devis | null>(null);
+  const duDevis = devisNumero ? devis?.reglement ?? null : session ? conditions : null;
+  const convenu = duDevis && !aLaLivraison(duDevis) ? duDevis : null;
+  // Le moyen choisi ; sans choix : ce qui est convenu, ou à la livraison quand la boutique le prend.
+  const [choixPaiement, setPaiement] = useState<"cod" | "konnect" | null>(null);
+  const enLigne = konnect && !(devisNumero && convenu) && (choixPaiement === "konnect" || (!cod && !convenu));
+  const peutPayer = cod || konnect || Boolean(convenu);
   const connecte = session !== null;
 
   const refs = useRef<Partial<Record<keyof Champs, HTMLElement | null>>>({});
@@ -412,11 +417,13 @@ export function Tunnel({
   }, [session, boutiqueId]);
 
   useEffect(() => {
-    if (!session || !factureSociete || !comptesPro) return;
+    if (!session || !comptesPro) return;
     let actif = true;
     supabaseNavigateur().rpc("mon_compte_pro", { p_boutique_id: boutiqueId }).then(({ data }) => {
-      const c = data as { statut?: string; raison_sociale?: string; matricule_fiscal?: string | null } | null;
-      if (!actif || !c?.raison_sociale || (c.statut !== "valide" && c.statut !== "demande")) return;
+      const c = data as { statut?: string; raison_sociale?: string; matricule_fiscal?: string | null; reglement?: Reglement | null } | null;
+      if (!actif) return;
+      setConditions(c?.reglement ?? null);
+      if (!factureSociete || !c?.raison_sociale || (c.statut !== "valide" && c.statut !== "demande")) return;
       const s = { raison: c.raison_sociale, matricule: c.matricule_fiscal ?? "" };
       setSociete(s);
       setFact((f) => ({ ...f, raison: f.raison || s.raison, matricule: f.matricule || s.matricule }));
@@ -1137,8 +1144,17 @@ export function Tunnel({
             <span className="tunnel-num" aria-hidden="true">3</span>
             {t.commande.etapePaiement}
           </legend>
-          <div className={cod && konnect ? "tunnel-choix tunnel-choix-paiement" : "tunnel-choix-paiement"}>
-          {cod || !konnect ? (
+          <div className={(cod || convenu) && konnect && !(devisNumero && convenu) ? "tunnel-choix tunnel-choix-paiement" : "tunnel-choix-paiement"}>
+          {convenu ? (
+            <label className="tunnel-mode">
+              <input type="radio" name="paiement" value="cod" checked={!enLigne} onChange={() => setPaiement("cod")} />
+              <span className="tunnel-mode-corps">
+                <strong>{t.commande.reglementConvenu}</strong>
+                <span className="legende">{t.commande.reglementConvenuTexte(direReglement(convenu), enRetrait)}</span>
+              </span>
+              <Billets taille={22} />
+            </label>
+          ) : cod || !konnect ? (
             <label className="tunnel-mode">
               <input type="radio" name="paiement" value="cod" checked={!enLigne} onChange={() => setPaiement("cod")} disabled={!cod} />
               <span className="tunnel-mode-corps">
@@ -1148,7 +1164,7 @@ export function Tunnel({
               <Billets taille={22} />
             </label>
           ) : null}
-          {konnect ? (
+          {konnect && !(devisNumero && convenu) ? (
             <label className="tunnel-mode">
               <input type="radio" name="paiement" value="konnect" checked={enLigne} onChange={() => setPaiement("konnect")} />
               <span className="tunnel-mode-corps">

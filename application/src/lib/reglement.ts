@@ -43,6 +43,14 @@ export function direReglement(r: Reglement | ReglementConvenu): string {
   return `${parMoyen(r.moyen)}, ${r.delai} jours après la livraison`;
 }
 
+/** Où en est le règlement d'une commande, dit à son client : ce qu'il doit, comment et pour quand ; « réglée » quand tout est là. */
+export function ouEnEstLeReglement(r: ReglementConvenu, totalMillimes: number, prix: (millimes: number) => string): { regle: boolean; texte: string } {
+  const recu = r.regle_millimes ?? 0;
+  if (recu > 0 && recu >= totalMillimes) return { regle: true, texte: `réglée ${parMoyen(r.moyen)}` };
+  const quand = r.echeance_le ? `${parMoyen(r.moyen)}, avant le ${jourLong(r.echeance_le)}` : direReglement(r);
+  return { regle: false, texte: `${recu > 0 ? `reste ${prix(totalMillimes - recu)} ` : ""}à régler ${quand}` };
+}
+
 /** Les champs reglement_moyen, reglement_delai et reglement_date d'un formulaire ; null : l'écran n'en parle pas. */
 export function lisReglement(f: { get(cle: string): unknown }): Reglement | null {
   const t = (cle: string) => String(f.get(cle) ?? "").trim();

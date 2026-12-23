@@ -20,6 +20,8 @@ import { jourPrevu } from "@/lib/catalogue";
 import { t } from "@/lib/i18n";
 import { ajouteAuPanier, ouvrePanier } from "@/lib/panier";
 import { adresseDe, type AdresseCommande } from "@/lib/correction";
+import { formatePrix } from "@/lib/prix";
+import { ouEnEstLeReglement, type ReglementConvenu } from "@/lib/reglement";
 import { CorrigerCommande } from "./CorrigerCommande";
 import type { MonAvis } from "@/lib/avis";
 
@@ -87,6 +89,8 @@ export type CommandeMienne = {
   adresse?: Partial<Record<keyof AdresseCommande, string | null>>;
   /** Payée en ligne, montant reçu (Konnect ; migration …_mes_commandes_acheteur). */
   payee_en_ligne?: boolean;
+  /** Convenu avec la boutique : par chèque ou virement, à échéance (…_paiement_a_echeance). */
+  reglement?: ReglementConvenu | null;
   lignes: LigneMienne[];
 };
 
@@ -720,7 +724,7 @@ export function ResumeCommande({ c }: { c: CommandeMienne }) {
         </span>
         <span className="compte-resume">
           <span>{c.lignes.map((l) => l.produit_nom).join(", ")}</span>
-          <span className="legende">{t.compte.articles(articles)} · <Prix millimes={c.total_millimes} />{c.payee_en_ligne ? ` · ${t.compte.payeeEnLigne}` : null}</span>
+          <span className="legende">{t.compte.articles(articles)} · <Prix millimes={c.total_millimes} />{c.payee_en_ligne ? ` · ${t.compte.payeeEnLigne}` : c.reglement && !["annulee", "refusee"].includes(c.statut) ? ` · ${ouEnEstLeReglement(c.reglement, c.total_millimes, formatePrix).texte}` : null}</span>
         </span>
       </div>
       {destination || suivi ? (

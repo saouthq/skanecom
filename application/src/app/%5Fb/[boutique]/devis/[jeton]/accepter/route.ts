@@ -8,7 +8,7 @@ import { JETON_DEVIS, STATUTS_LIEN } from "@/lib/devis-lien";
 import { empreinteVisiteur } from "@/lib/empreinte";
 import { enFond } from "@/lib/gestion/skanfact";
 import { envoyerMessagesCommandes } from "@/lib/messages/commandes";
-import { ouvrirPourCommande } from "@/lib/paiement/commande";
+import { ouvrirPourCommande, regleAEcheance } from "@/lib/paiement/commande";
 import { ipDuVisiteur, verifierTurnstile } from "@/lib/turnstile";
 import { t } from "@/lib/i18n";
 
@@ -63,8 +63,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
   (await cookies()).set(COOKIE_COMMANDE, `${r.numero}.${r.jeton}.devis`, {
     httpOnly: true, sameSite: "lax", secure: origine.startsWith("https:"), path: "/commande", maxAge: 60 * 60 * 24 * 30,
   });
-  // Une boutique sans paiement à la livraison ouvre le paiement en ligne, comme le tunnel ; une commande à échéance n'en a pas (la base le refuse).
-  if (cadre.konnectActif && !cadre.livraison.cod) {
+  // Une boutique sans paiement à la livraison ouvre le paiement en ligne, comme le tunnel ; pas à qui règle à échéance.
+  if (cadre.konnectActif && !cadre.livraison.cod && !(await regleAEcheance(cadre.boutique.id, r.numero, r.jeton))) {
     const o = await ouvrirPourCommande({ boutiqueId: cadre.boutique.id, nomBoutique: cadre.boutique.nom, numero: r.numero, jeton: r.jeton, origine });
     if (o.ok) return reponse({ ok: true, payer: o.adresse });
   }

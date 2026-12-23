@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { ECHEANCES, MOYENS, aLaLivraison, choixDe, direReglement, jourLong, libelleMoyen, lisReglement, parMoyen } from "@/lib/reglement";
+import { ECHEANCES, MOYENS, aLaLivraison, choixDe, direReglement, jourLong, libelleMoyen, lisReglement, ouEnEstLeReglement, parMoyen } from "@/lib/reglement";
 import { CLASSES_ECHEANCE, MOTIFS_ANNULATION, PEUT_ACCORDER, etatEcheance, messageRappel, messageReglement, parDate, type ClientQuiDoit, type CommandeDue } from "@/lib/gestion/reglements";
 import { JETON_DEVIS, STATUTS_LIEN, finProche } from "@/lib/devis-lien";
 import { cheminSansCle, pagePrivee } from "@/lib/page-privee";
+import { t } from "@/lib/i18n";
 
 /* Le règlement d'un client professionnel (réglage paiement.echeance), ce qu'il doit, et le lien d'un devis. */
 
@@ -28,6 +29,15 @@ describe("un règlement convenu, en mots", () => {
     expect(aLaLivraison({ moyen: "especes", delai: 30 })).toBe(false);
     expect(aLaLivraison({ moyen: "cheque", delai: 0 })).toBe(false);
     expect(aLaLivraison(null)).toBe(false);
+  });
+  test("ce que le client lit dans « Mes commandes »", () => {
+    const prix = (m: number) => `${m / 1000} TND`;
+    const r = { moyen: "cheque", delai: 30, echeance_le: null, regle_millimes: 0 } as const;
+    expect(ouEnEstLeReglement(r, 100000, prix)).toEqual({ regle: false, texte: "à régler par chèque, 30 jours après la livraison" });
+    expect(ouEnEstLeReglement({ ...r, echeance_le: "2027-01-22" }, 100000, prix).texte).toBe("à régler par chèque, avant le 22 janvier 2027");
+    expect(ouEnEstLeReglement({ ...r, echeance_le: "2027-01-22", regle_millimes: 60000 }, 100000, prix).texte).toBe("reste 40 TND à régler par chèque, avant le 22 janvier 2027");
+    expect(ouEnEstLeReglement({ ...r, regle_millimes: 100000 }, 100000, prix)).toEqual({ regle: true, texte: "réglée par chèque" });
+    expect(ouEnEstLeReglement({ moyen: "cheque", delai: 30, echeance_le: null }, 0, prix).regle).toBe(false);
   });
   test("les champs d'un formulaire, aller et retour", () => {
     const f = (o: Record<string, string>) => ({ get: (c: string) => o[c] ?? null });
@@ -108,5 +118,22 @@ describe("le lien d'un devis", () => {
     expect(cheminSansCle("/devis/abc")).toBe("/devis/…");
     expect(cheminSansCle("/_b/khelil/devis/abc/accepter")).toBe("/_b/khelil/devis/…/accepter");
     expect(cheminSansCle("/catalogue?x=1")).toBe("/catalogue?x=1");
+  });
+});
+
+describe("ce que le client lit de son devis et de son règlement", () => {
+  test("une date de fin, une pièce à recevoir, une échéance : dites quand on les connaît", () => {
+    expect(t.commande.reglementConvenuTexte("par chèque, 30 jours après la livraison", false)).toBe("Vous réglez par chèque, 30 jours après la livraison. Rien à payer au livreur.");
+    expect(t.commande.reglementConvenuTexte("par virement, le 22 janvier 2027", true)).toBe("Vous réglez par virement, le 22 janvier 2027. Rien à payer au comptoir.");
+    expect(t.commande.suiteReglementTexte("106,000 TND", "par chèque, 30 jours après la livraison")).toBe("Vous réglez 106,000 TND à la boutique, par chèque, 30 jours après la livraison.");
+    expect(t.lienDevis.fin("demain")).toBe("Il expire demain.");
+    expect(t.lienDevis.aVenir("5 janvier")).toContain("vers le 5 janvier : vous pouvez accepter dès maintenant");
+    expect(t.lienDevis.aVenir(null)).toContain("Une partie des articles est à recevoir : vous pouvez accepter");
+    expect(t.lienDevis.expireTexte("22 décembre 2026")).toBe("Ses prix valaient jusqu'au 22 décembre 2026. Demandez à la boutique de vous le renvoyer.");
+    expect(t.lienDevis.accepteTexte("K-1")).toContain("C'est la commande K-1.");
+    expect(t.lienDevis.regleComment("par chèque")).toBe("Vous réglez par chèque.");
+    expect(t.lienDevis.titre("Khelil")).toBe("Votre devis de Khelil");
+    expect(t.lienDevis.chapo("22 décembre")).toContain("valables jusqu'au 22 décembre");
+    expect(t.lienDevis.messageWhatsapp("DEV-1")).toContain("DEV-1");
   });
 });

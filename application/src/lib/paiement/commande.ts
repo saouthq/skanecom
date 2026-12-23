@@ -1,5 +1,6 @@
 import { clientService } from "@/lib/console/service";
 import { dechiffrer } from "@/lib/gestion/chiffre";
+import { supabase } from "@/lib/supabase";
 import { lirePaiement, ouvrirPaiement, type ModeKonnect } from "./konnect";
 
 /* Le paiement en ligne d'une commande, côté serveur : l'ouvrir chez Konnect
@@ -16,6 +17,15 @@ type Preparation = {
   contact: { nom: string; telephone: string; email: string | null };
   wallet_id: string; cle_chiffree: string; mode: ModeKonnect; cod_actif: boolean;
 };
+
+/**
+ * Une boutique sans paiement à la livraison envoie toute commande au paiement en ligne ; sauf celle
+ * d'un client professionnel qui règle par chèque ou virement, à échéance : elle ne paie rien maintenant.
+ */
+export async function regleAEcheance(boutiqueId: string, numero: string, jeton: string): Promise<boolean> {
+  const { data } = await supabase.rpc("vitrine_paiement", { p_boutique_id: boutiqueId, p_numero: numero, p_jeton: jeton });
+  return (data as { mode_paiement?: string } | null)?.mode_paiement === "echeance";
+}
 
 export type Ouvert = { ok: true; adresse: string } | { ok: false; raison: string; codPossible: boolean };
 

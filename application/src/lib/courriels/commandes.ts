@@ -5,6 +5,7 @@ import { t } from "@/lib/i18n";
 import { formatePrix } from "@/lib/prix";
 import { numeroLisible } from "@/lib/legal";
 import { magasinEnLigne, pretDans } from "@/lib/magasins";
+import { direReglement, type ReglementConvenu } from "@/lib/reglement";
 import type { Magasin } from "@/lib/commande";
 import { envoyer } from "./envoi";
 import { marqueDeBoutique } from "./messages";
@@ -29,7 +30,7 @@ export type CourrielDu = {
   a: string[];
   boutique: { id: string; slug: string; nom: string };
   commande: {
-    numero: string; statut: string; origine: string; mode_paiement: string; mode_livraison: string | null;
+    numero: string; statut: string; origine: string; mode_paiement: string; reglement?: ReglementConvenu | null; mode_livraison: string | null;
     contact_nom: string; contact_telephone: string;
     livraison: { ligne1: string | null; ligne2: string | null; ville: string | null; gouvernorat: string | null; code_postal: string | null };
     sous_total_millimes: number; frais_livraison_millimes: number; remise_millimes: number; total_millimes: number;
@@ -100,7 +101,7 @@ function encarts(e: CourrielDu): NonNullable<Contenu["encarts"]> {
     }
   }
   if (e.evenement !== "annulee" && e.evenement !== "livree" && e.evenement !== "equipe_annulee") {
-    sortie.push({ titre: tc().encartPaiement, lignes: [c.mode_paiement === "cod" ? (retrait ? tc().paiementCodRetrait(total) : tc().paiementCod(total)) : tc().paiementEnLigne] });
+    sortie.push({ titre: tc().encartPaiement, lignes: [c.reglement ? tc().paiementEcheance(total, direReglement(c.reglement)) : c.mode_paiement === "cod" ? (retrait ? tc().paiementCodRetrait(total) : tc().paiementCod(total)) : tc().paiementEnLigne] });
   }
   if (e.evenement === "expediee" && !retrait && (c.transporteur || c.numero_suivi)) {
     sortie.push({ titre: tc().encartColis, lignes: [tc().colis(c.transporteur, c.numero_suivi)] });

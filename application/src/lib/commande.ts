@@ -10,6 +10,7 @@
    · `commande_suivie` rend la commande à qui a son numéro et son jeton.
    ========================================================================== */
 import { chiffresLatins } from "@/lib/chiffres";
+import type { Reglement, ReglementConvenu } from "@/lib/reglement";
 
 export type LigneDevis = {
   variante_id: string;
@@ -97,6 +98,8 @@ export type Devis = {
   /** Une ligne au moins en précommande : la commande part quand le dernier
    *  arrivage qu'elle attend est là (sa date prévue). */
   precommande?: { date_prevue: string | null } | null;
+  /** Au tunnel d'un devis : comment le client le règle, quand ce n'est pas à la livraison. */
+  reglement?: Reglement | null;
   /** Au tunnel d'un devis (module devis) : son numéro, sa validité, la note. */
   devis?: { numero: string; valide_jusqu_au: string; note: string | null;
     /** Les frais fixés par le devis : null = ceux de la zone, 0 = offerte. */
@@ -183,6 +186,8 @@ export type CommandeSuivie = {
   statut: string;
   cree_le: string;
   mode_paiement: string;
+  /** Convenu avec un client professionnel : par chèque ou virement, à échéance (migration …_paiement_a_echeance). */
+  reglement?: ReglementConvenu | null;
   mode_livraison: ModeLivraison;
   /** Le magasin où la retirer (commande en retrait). */
   retrait: Magasin | null;

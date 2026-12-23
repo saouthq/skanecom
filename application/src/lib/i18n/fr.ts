@@ -898,6 +898,11 @@ export const fr = {
     /** Une précommande : le colis attend l'arrivage, le délai court ensuite. */
     suiteExpeditionTexteArrivage: (delai?: string) =>
       delai ? `Le colis part à l'arrivage : comptez ensuite ${delai}.` : "Le colis part à l'arrivage.",
+    // Un client professionnel règle la boutique par chèque ou virement, à une échéance : rien au livreur ni au comptoir.
+    reglementConvenu: "Règlement convenu avec la boutique",
+    reglementConvenuTexte: (comment: string, retrait: boolean) => `Vous réglez ${comment}. Rien à payer ${retrait ? "au comptoir" : "au livreur"}.`,
+    suiteReglement: "Règlement",
+    suiteReglementTexte: (montant: string, comment: string) => `Vous réglez ${montant} à la boutique, ${comment}.`,
     suiteLivraison: "Livraison et paiement",
     suiteLivraisonTexte: (montant: string) => `Vous réglez ${montant} en espèces au livreur. Vous pouvez refuser le colis à la remise.`,
     livreeA: "Livraison à",
@@ -1080,7 +1085,7 @@ export const fr = {
     annuler: "Annuler",
     commande: (numero: string) => `Commande ${numero}`,
     tunnelTitre: (numero: string) => `Accepter le devis ${numero}`,
-    tunnelChapo: "Les prix et les frais sont ceux du devis ; vous réglez à la livraison, ou au comptoir.",
+    tunnelChapo: "Les prix et les frais sont ceux du devis.",
     tarif: (numero: string) => `Prix du devis ${numero}`,
     indisponible: "Ce devis ne peut plus être accepté ici.",
     connexionAccepterTitre: "Votre devis vous attend",
@@ -2101,6 +2106,7 @@ export const fr = {
       paiementCod: (total: string) => `À la livraison, en espèces : ${total}.`,
       paiementCodRetrait: (total: string) => `Au magasin, au retrait : ${total}.`,
       paiementEnLigne: "Payée en ligne.",
+      paiementEcheance: (total: string, comment: string) => `${total}, ${comment}. Rien à payer au livreur.`,
       colis: (transporteur: string | null, suivi: string | null) =>
         [transporteur ? `Transporteur : ${transporteur}` : null, suivi ? `Numéro de suivi : ${suivi}` : null].filter(Boolean).join(" · "),
       precommande: "à recevoir",

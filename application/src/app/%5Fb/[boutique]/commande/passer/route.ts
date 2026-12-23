@@ -6,7 +6,7 @@ import { COOKIE_COMMANDE, NUMERO_DEVIS, SAISIE_CODE, raisonDe, type Raison, type
 import { envoyerCourrielsCommandes } from "@/lib/courriels/commandes";
 import { envoyerMessagesCommandes } from "@/lib/messages/commandes";
 import { enFond } from "@/lib/gestion/skanfact";
-import { ouvrirPourCommande } from "@/lib/paiement/commande";
+import { ouvrirPourCommande, regleAEcheance } from "@/lib/paiement/commande";
 import { clientService } from "@/lib/console/service";
 import { ipDuVisiteur, verifierTurnstile } from "@/lib/turnstile";
 import { empreinteVisiteur } from "@/lib/empreinte";
@@ -154,8 +154,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
   });
   // Payer en ligne : le paiement s'ouvre chez Konnect, l'acheteur y part.
   // Konnect muet : la commande reste passée, à la livraison (D14). Une
-  // boutique sans paiement à la livraison ouvre toujours le paiement en ligne.
-  if (cadre.konnectActif && ((corps.paiement === "konnect" && !devis) || !cadre.livraison.cod)) {
+  // boutique sans paiement à la livraison ouvre toujours le paiement en ligne,
+  // sauf à qui règle à échéance (il peut le choisir, il n'y est pas forcé).
+  if (cadre.konnectActif && ((corps.paiement === "konnect" && !devis)
+    || (!cadre.livraison.cod && !(await regleAEcheance(cadre.boutique.id, resultat.numero, resultat.jeton))))) {
     const origineVitrine = req.headers.get("origin") ?? new URL(req.url).origin;
     const o = await ouvrirPourCommande({
       boutiqueId: cadre.boutique.id, nomBoutique: cadre.boutique.nom, numero: resultat.numero, jeton: resultat.jeton, origine: origineVitrine,

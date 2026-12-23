@@ -233,6 +233,10 @@ describe("courrielCommande — les encarts : où elle va, comment on la paie, le
   test("au retrait : « Au magasin, au retrait : 274,000 TND. »", () => {
     expect(courrielCommande(maymar, du("confirmee", { mode_livraison: "retrait" }), liens).texte).toContain("Paiement :\nAu magasin, au retrait : 274,000 TND.\n");
   });
+  test("réglée à échéance : par quoi et pour quand, et rien au livreur", () => {
+    expect(courrielCommande(maymar, du("recue", { mode_paiement: "echeance", reglement: { moyen: "cheque", delai: 30, echeance_le: null } }), liens).texte)
+      .toContain("Paiement :\n274,000 TND, par chèque, 30 jours après la livraison. Rien à payer au livreur.\n");
+  });
   test("payée en ligne : « Payée en ligne. »", () => {
     expect(courrielCommande(maymar, du("recue", { mode_paiement: "konnect" }), liens).texte).toContain("Paiement :\nPayée en ligne.\n");
   });

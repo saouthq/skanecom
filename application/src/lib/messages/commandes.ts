@@ -1,6 +1,7 @@
 import { clientService } from "@/lib/console/service";
 import { envoyerTexteSms } from "@/lib/sms/envoi";
 import { formatePrix } from "@/lib/prix";
+import type { ReglementConvenu } from "@/lib/reglement";
 
 /* ============================================================================
    LES MESSAGES DE COMMANDE AU CLIENT (migration 125400, réglage
@@ -26,7 +27,7 @@ export type MessageDu = {
   boutique: { id: string; slug: string; nom: string; hote: string | null };
   /** Le message de livraison invite à donner son avis (réglage avis.invitation) ; posé à l'envoi. */
   avis?: boolean;
-  commande: { numero: string; contact_nom: string; total_millimes: number; mode_paiement: string; mode_livraison: string | null; transporteur: string | null; numero_suivi: string | null;
+  commande: { numero: string; contact_nom: string; total_millimes: number; mode_paiement: string; reglement?: ReglementConvenu | null; mode_livraison: string | null; transporteur: string | null; numero_suivi: string | null;
     /** Le magasin choisi, parmi les lieux ouverts au retrait (…_magasins_retrait). */
     magasin?: { nom?: string; ville: string } | null };
 };

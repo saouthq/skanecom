@@ -56,6 +56,7 @@ describe("messagePro — les refus de la base", () => {
 
   test("un autre refus garde le message de la base", () => {
     expect(messagePro("matricule", "Matricule fiscal illisible")).toBe("Matricule fiscal illisible");
+    for (const indice of ["nom", "telephone", "email", "raison_sociale", "bloque", "deja"]) expect(messagePro(indice, "La phrase de la base")).toBe("La phrase de la base.");
     expect(messagePro(undefined, "Erreur")).toBe("Erreur");
   });
 });
