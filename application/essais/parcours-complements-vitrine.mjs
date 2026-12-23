@@ -713,7 +713,8 @@ await etape("Konnect retiré, le paiement à la livraison seul", async () => {
   const enLigne = moyens.getByRole("checkbox", { name: /Paiement en ligne/ });
   if (konnectBranche) {
     // « Retirer le compte » remet aussi l'interrupteur à son défaut (migrations/…_konnect.sql).
-    await t.envoie(g, carteKonnect.getByRole("button", { name: "Retirer le compte" }));
+    await t.clic(g, carteKonnect.getByRole("button", { name: "Retirer le compte" }));
+    await t.envoie(g, g.getByRole("button", { name: "Oui, retirer le compte" }));
     verifie(await attend(async () => (await carteKonnect.innerText()).includes("Compte Konnect retiré")), "« Retirer le compte » : la carte dit que le compte est retiré");
   } else if (konnectAllume) {
     // Le compte était là avant le parcours : il reste, seul l'interrupteur allumé ici est coupé.

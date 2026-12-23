@@ -1684,7 +1684,9 @@ if (section("2")) {
   });
 
   await etape("supprimer une zone : retour au tarif fixe", async () => {
-    await envoie(page.getByRole("button", { name: "Supprimer la zone Grand Sud" }));
+    await clic(page, page.getByRole("button", { name: "Supprimer la zone Grand Sud" }));
+    verifie((await page.locator(".confirmation:popover-open").innerText()).includes("tarif fixe"), "supprimer une zone demande d'abord, et dit où vont ses gouvernorats");
+    await envoie(page.getByRole("button", { name: "Oui, supprimer la zone" }));
     verifie((await ok()).includes("2 gouvernorats au tarif fixe"), `« ${await ok()} »`);
     verifie(await fraisPour("tataouine") === 7000, "Tataouine retombe sur le tarif fixe, jamais sur zéro");
     verifie((await section("gouvernorats").innerText()).includes("2 au tarif fixe"), "l'écran le signale");
@@ -4334,7 +4336,8 @@ if (section("10")) {
   await etape("retirer le compte : le paiement à la livraison revient", async () => {
     await page.goto(`${C}/gestion/maymar/reglages/paiement`, { waitUntil: "networkidle" });
     verifie(/[1-9]\d* paiements? reçus?/.test(await carte.innerText()), "le mois : le paiement reçu est compté");
-    await t.envoie(page, carte.getByRole("button", { name: "Retirer le compte" }));
+    await clic(page, carte.getByRole("button", { name: "Retirer le compte" }));
+    await t.envoie(page, page.getByRole("button", { name: "Oui, retirer le compte" }));
     verifie(await attend(async () => (await carte.innerText()).includes("Compte Konnect retiré")), "retiré : la carte le dit");
     await page.reload({ waitUntil: "networkidle" });
     verifie(await moyens.getByLabel("Paiement à la livraison").isChecked()

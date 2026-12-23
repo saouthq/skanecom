@@ -2,6 +2,7 @@ import Link from "next/link";
 import { lienModule, phraseModule, type ModuleAFinir } from "@/lib/gestion/modules";
 import { headers } from "next/headers";
 import { EnTetePage } from "@/components/console/Coquille";
+import { Confirmation } from "@/components/console/Confirmation";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { formateMontant } from "@/lib/prix";
@@ -869,13 +870,18 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                           <span className="aide">{z.gouvernorats} gouvernorat{z.gouvernorats > 1 ? "s" : ""}{z.actif ? "" : " · inactive : tarif fixe"}</span>
                           {modifie ? (
                             <span className="rg-zone-gestes">
-                              <form action={action} method="post">
-                                <input type="hidden" name="section" value="zone_supprimer" />
-                                <input type="hidden" name="zone_id" value={z.id} />
-                                <button className="btn btn-fantome btn-petit ph-retirer" aria-label={`Supprimer la zone ${z.nom}`}>
-                                  <Icone nom="corbeille" taille={14} /> Supprimer
-                                </button>
-                              </form>
+                              {/* Son rangement (vingt gouvernorats parfois) part avec elle : on demande d'abord (alpha, nadia N053). */}
+                              <Confirmation
+                                id={`zone-supprimer-${z.id}`}
+                                declencheur={<><Icone nom="corbeille" taille={14} /> Supprimer</>}
+                                classeDeclencheur="btn btn-fantome btn-petit ph-retirer"
+                                etiquette={`Supprimer la zone ${z.nom}`}
+                                titre={`Supprimer la zone « ${z.nom} » ?`}
+                                texte={`${z.gouvernorats === 0 ? "Aucun gouvernorat n'y est rangé." : `${z.gouvernorats > 1 ? `Ses ${z.gouvernorats} gouvernorats reviennent` : "Son gouvernorat revient"} au tarif fixe, ${formateMontant(tarifFixe)} TND.`} Rien ne l'annule : il faudrait la recréer et tout y ranger de nouveau.${z.actif ? " Pour l'arrêter un moment, décochez plutôt « Active »." : ""}`}
+                                action={action}
+                                champs={{ section: "zone_supprimer", zone_id: z.id }}
+                                bouton="Oui, supprimer la zone"
+                              />
                               <button form={`zone-${z.id}`} className="btn btn-second btn-petit">Enregistrer</button>
                             </span>
                           ) : null}
@@ -986,13 +992,17 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                           {modifie ? (
                             <span className="rg-tranche-gestes">
                               <button form={f} className="btn btn-second btn-petit">Enregistrer</button>
-                              <form action={action} method="post">
-                                <input type="hidden" name="section" value="tranche_supprimer" />
-                                <input type="hidden" name="tranche_id" value={t.id} />
-                                <button className="btn-icone ph-retirer" aria-label={`Supprimer la tranche ${nom}`} title="Supprimer">
-                                  <Icone nom="corbeille" taille={15} />
-                                </button>
-                              </form>
+                              <Confirmation
+                                id={`tranche-supprimer-${t.id}`}
+                                declencheur={<Icone nom="corbeille" taille={15} />}
+                                classeDeclencheur="btn-icone ph-retirer"
+                                etiquette={`Supprimer la tranche ${nom}`}
+                                titre={`Supprimer la tranche « ${nom} » ?`}
+                                texte="Un colis de ce poids suivra la tranche d'après, ou la dernière s'il n'y en a plus."
+                                action={action}
+                                champs={{ section: "tranche_supprimer", tranche_id: t.id }}
+                                bouton="Oui, supprimer la tranche"
+                              />
                             </span>
                           ) : null}
                         </li>
@@ -1720,11 +1730,18 @@ function CompteKonnect({ k, action }: { k: EtatKonnect; action: string }) {
         </form>
       )}
       {c ? (
-        <form action={action} method="post" className="rg-konnect-retirer">
-          <input type="hidden" name="geste" value="retirer" />
-          <button type="submit" className="btn btn-fantome btn-petit"><Icone nom="corbeille" taille={14} /> Retirer le compte</button>
-          <span className="aide">Le paiement en ligne s&apos;éteint ; le paiement à la livraison se rallume.</span>
-        </form>
+        <div className="rg-konnect-retirer">
+          <Confirmation
+            id="konnect-retirer"
+            declencheur={<><Icone nom="corbeille" taille={14} /> Retirer le compte</>}
+            classeDeclencheur="btn btn-fantome btn-petit"
+            titre="Retirer votre compte Konnect ?"
+            texte="Vos clients ne pourront plus payer en ligne ; le paiement à la livraison se rallume. Pour rebrancher le compte, il faudra redonner sa clé."
+            action={action}
+            champs={{ geste: "retirer" }}
+            bouton="Oui, retirer le compte"
+          />
+        </div>
       ) : null}
     </>
   );
@@ -1743,10 +1760,18 @@ function CompteTransporteur({ t, simulation, action, assistance }: { t: EtatTran
           {t.cle_fin ? <div><dt>Clé</dt><dd className="tabular-nums">…{t.cle_fin}</dd></div> : null}
           <div><dt>Mode</dt><dd>{t.mode === "reel" ? "Réel" : "Essai"}</dd></div>
         </dl>
-        <form action={action} method="post" className="rg-konnect-retirer">
-          <input type="hidden" name="geste" value="retirer" />
-          <button type="submit" className="btn btn-second">Retirer le transporteur</button>
-        </form>
+        <div className="rg-konnect-retirer">
+          <Confirmation
+            id="transporteur-retirer"
+            declencheur="Retirer le transporteur"
+            classeDeclencheur="btn btn-second"
+            titre={`Retirer ${a?.nom ?? t.transporteur} ?`}
+            texte="Les prochains colis ne partiront plus chez lui d'eux-mêmes. Pour le rebrancher, il faudra redonner sa clé."
+            action={action}
+            champs={{ geste: "retirer" }}
+            bouton="Oui, retirer"
+          />
+        </div>
       </div>
     );
   }

@@ -2,14 +2,16 @@ import { accesEquipe, clientSession } from "@/lib/console/session";
 import { formateMontant } from "@/lib/prix";
 import { libelleStatut } from "@/lib/gestion/libelles";
 import { telephoneLisible } from "@/lib/commande";
-import type { ElementPalette } from "@/lib/gestion/palette";
+import { fonctionsTrouvees, type ElementPalette } from "@/lib/gestion/palette";
+import { ecranFerme } from "@/lib/gestion/roles";
 import { articleDuCodeBarres } from "@/lib/gestion/codes";
 
 /* ============================================================================
    LA RECHERCHE DE LA PALETTE (⌘K) — ce qu'on tape retrouve, en parallèle,
    les commandes (numéro, nom, téléphone), les clients et les produits
    (nom, marque, référence), par les mêmes fonctions que les listes du
-   backoffice, avec la session du membre (la base revérifie ses droits).
+   backoffice, avec la session du membre (la base revérifie ses droits) ;
+   et les fonctions par leurs mots (« soldes »), même hors de la formule.
    Rend des lignes prêtes à afficher, quelques-unes par sorte.
    ========================================================================== */
 
@@ -30,7 +32,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
 
   const sb = await clientSession();
   const base = `/gestion/${slug}`;
-  const [parCode, commandes, clients, produits] = await Promise.all([
+  const [formule, parCode, commandes, clients, produits] = await Promise.all([
+    sb.rpc("gestion_formule", { p_boutique_id: boutique.boutique_id }),
     articleDuCodeBarres(sb, boutique.boutique_id, q),
     sb.rpc("gestion_liste_commandes", { p_boutique_id: boutique.boutique_id, p_etape: "toutes", p_recherche: q, p_limite: 5, p_decalage: 0 }),
     sb.rpc("gestion_liste_clients", { p_boutique_id: boutique.boutique_id, p_filtre: "tous", p_recherche: q, p_limite: 4, p_decalage: 0 }),
@@ -46,6 +49,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
       groupe: "Produits", icone: "colis" as const, href: `${base}/produits/${parCode.produit_id}#var-${parCode.id}`,
       titre: parCode.nom ?? parCode.sku, detail: `${parCode.sku} · code-barres ${q}`,
     }] : []),
+    // (l'abonnement ne s'ouvre qu'à la direction : la même règle que le menu)
+    ...fonctionsTrouvees(q, base, (formule.data as { fermes?: Record<string, { nom: string } | null> } | null)?.fermes ?? {})
+      .filter((f) => ecranFerme(boutique, f.href.replace(/[?#].*$/, "")) === null),
     ...((commandes.data as { commandes?: C[] } | null)?.commandes ?? []).map((c) => ({
       groupe: "Commandes", icone: "commandes" as const, href: `${base}/commandes/${encodeURIComponent(c.numero)}`,
       titre: c.numero, detail: `${c.contact_nom} · ${libelleStatut(c.statut, c.mode_livraison)} · ${formateMontant(c.total_millimes)} TND`,

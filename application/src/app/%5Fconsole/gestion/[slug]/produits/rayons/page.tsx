@@ -279,7 +279,7 @@ export default async function Rayons({
                                   <button type="submit" className="btn btn-second btn-petit"><Icone nom="photo" taille={14} /> {r.image_chemin ? "Changer l'image" : "Poser l'image"}</button>
                                 </form>
                                 {r.image_chemin ? (
-                                  <form action={action} method="post">
+                                  <form action={action} method="post" data-confirmer="Retirer l'image de ce rayon ? Elle ne reviendra pas : il faudrait la déposer de nouveau.">
                                     <input type="hidden" name="action" value="retirer_image" />
                                     <input type="hidden" name="id" value={r.id} />
                                     <button type="submit" className="btn btn-fantome btn-petit">Retirer l&apos;image</button>
