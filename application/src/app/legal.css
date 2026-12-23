@@ -92,8 +92,8 @@ html[data-gabarit="technique"] .legal-num { color: var(--theme-encre-doux); }
    (components/PixelsPub.tsx). Une barre mince au bas de l'écran, sans voile ni
    piège à focus : la page reste lisible, et le titre de l'accueil aussi (en
    carte, elle le recouvrait) ; « Refuser » et « Accepter » côte à côte, de même
-   taille. Au-dessus de la barre d'achat collante et du bouton WhatsApp, sous
-   le tiroir du panier. ---- */
+   taille. La barre d'achat collante se range au-dessus d'elle ;
+   elle passe devant le bouton WhatsApp, sous le tiroir du panier. ---- */
 .pub-consentement {
   position: fixed; z-index: 58; inset-inline: 0; inset-block-end: 0;
   display: grid; gap: .625rem; padding: .75rem var(--theme-marge) max(.75rem, env(safe-area-inset-bottom));
@@ -128,3 +128,7 @@ html[data-dans-cadre] .pub-consentement { display: none; }
 
 /* Le bandeau des pixels ne couvre plus le pied de page : la page lui garde sa hauteur (revue de Luna, R5). */
 html:has(.pub-consentement) body { padding-block-end: var(--reserve-consentement, 0px); }
+/* Ni la barre d'achat : qui arrive d'une publicité voit « Commander » avant d'avoir répondu (la réserve compte 24 px d'air). */
+@media (max-width: 899.98px) {
+  html:has(.pub-consentement) .achat-mobile { inset-block-end: calc(var(--bas-onglets, 0px) + var(--reserve-consentement, 24px) - 24px); padding-block-end: .75rem; }
+}

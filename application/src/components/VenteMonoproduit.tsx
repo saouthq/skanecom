@@ -113,7 +113,7 @@ export function VenteMonoproduit({
     return () => window.clearTimeout(minuterie);
   }, []);
 
-  // La barre du téléphone : le bouton passé, le formulaire pas encore là.
+  // La barre du téléphone : le bouton passé (les récits se lisent), le formulaire pas à l'écran.
   const bouton = useRef<HTMLAnchorElement>(null);
   const commande = useRef<HTMLElement>(null);
   const [boutonPasse, setBoutonPasse] = useState(false);
@@ -124,7 +124,8 @@ export function VenteMonoproduit({
     if (!b || !c) return;
     // Le bouton n'est « passé » que par le haut (la marge du bas va très loin).
     const ob = new IntersectionObserver(([e]) => setBoutonPasse(!e.isIntersecting), { rootMargin: "0px 0px 100000px 0px" });
-    const oc = new IntersectionObserver(([e]) => setCommandeVisible(e.isIntersecting));
+    // Le formulaire est là s'il se voit vraiment : sa dernière ligne, glissée sous l'en-tête, retirait encore la barre sous le doigt.
+    const oc = new IntersectionObserver(([e]) => setCommandeVisible(e.isIntersecting), { rootMargin: "-120px 0px -80px 0px" });
     ob.observe(b);
     oc.observe(c);
     return () => {

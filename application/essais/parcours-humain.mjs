@@ -1450,8 +1450,9 @@ if (section("beaute")) {
     const barre = p.locator(".pv-barre");
     verifie((await barre.count()) === 0, "tant que « Commander » est à l'écran, pas de barre en bas");
     await p.locator(".pv-commander").evaluate((e) => window.scrollTo(0, e.getBoundingClientRect().bottom + scrollY + 120));
-    await pause(400);
-    verifie((await barre.count()) === 0, "le bouton passé, le formulaire suit : pas encore de barre");
+    verifie(await attend(() => barre.isVisible(), 3000), "le bouton passé, les récits se lisent : la barre « Commander » vient en bas");
+    await p.locator("#commande").evaluate((e) => e.scrollIntoView({ block: "start" }));
+    verifie(await attend(async () => (await barre.count()) === 0, 3000), "le formulaire à l'écran : la barre se retire");
     await p.locator("#avis").evaluate((e) => e.scrollIntoView({ block: "start" }));
     verifie(await attend(() => barre.isVisible(), 3000), "le formulaire passé (les avis à l'écran) : la barre « Commander » vient en bas");
     await capture(p, "beaute-telephone-barre");

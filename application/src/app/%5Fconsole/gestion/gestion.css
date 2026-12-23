@@ -1274,7 +1274,7 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .tb-periodes a[aria-current="page"] { background: var(--ui-panneau); color: var(--ui-texte); box-shadow: var(--ui-ombre-s); }
 
 .tb-chiffres { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
-.tb-chiffre { display: grid; gap: .375rem; align-content: start; }
+.tb-chiffre { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: .375rem; align-content: start; }
 /* Au téléphone, quatre chiffres courts (des nombres, pas des montants) vont
    deux par deux : la lettre (« Copier les adresses » un écran plus tôt), les
    visites (le graphique aussi). Le tableau de bord garde la pleine largeur. */
@@ -1283,8 +1283,9 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
   .tb-chiffres-courts .tb-chiffre { padding: 1rem; }
 }
 .tb-libelle { font-size: .8125rem; font-weight: 500; color: var(--ui-texte-2); }
-/* Le montant et son unité sur une ligne (« 2 641,000 » puis « TND » seul en dessous, avant). */
-.tb-valeur { font-size: clamp(1.625rem, 2.6vw, 2rem); font-weight: 600; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Le montant et son unité sur une ligne, à la mesure de la carte (« 87 212,000 TND » en touchait le bord) ;
+   l'unité ne passe dessous que si vraiment rien d'autre ne tient. */
+.tb-valeur { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .25em; font-size: clamp(1.375rem, min(2.6vw, 13cqi), 2rem); font-weight: 600; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tb-valeur span:not([data-compteur]) { font-size: .875rem; font-weight: 500; color: var(--ui-texte-3); letter-spacing: 0; }
 .tb-detail { font-size: .8125rem; color: var(--ui-texte-2); }
 .tb-detail-lignes > span { display: block; }

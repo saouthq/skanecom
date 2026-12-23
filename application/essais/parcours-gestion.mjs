@@ -1971,10 +1971,14 @@ if (section("2")) {
   await etape("les données de la boutique, dans un tableur", async () => {
     await page.goto(`${C}/gestion/maymar/reglages/donnees`, { waitUntil: "networkidle" });
     const donnees = page.locator("section:has(#t-donnees)");
-    verifie(await donnees.getByRole("link", { name: /Télécharger/ }).count() === 7, "sept exports : commandes, articles, clients, catalogue, stock, le SAV (module) et les versements des livreurs");
+    // D'abord « Tout, en un seul fichier » (le ZIP) ; dessous, un tableau à la fois.
+    const [tout] = await Promise.all([page.waitForEvent("download"), clic(page, donnees.getByRole("link", { name: "Tout télécharger (ZIP)" }))]);
+    verifie(/^maymar-donnees-\d{4}-\d{2}-\d{2}\.zip$/.test(tout.suggestedFilename()), `tout d'un coup : ${tout.suggestedFilename()}`);
+    const tableaux = await donnees.getByRole("link", { name: "Télécharger (CSV)" }).count();
+    verifie(tableaux >= 7, `un tableau à la fois : commandes, articles, clients, catalogue, stock, le SAV (module), les versements des livreurs (${tableaux})`);
     const [telechargement] = await Promise.all([
       page.waitForEvent("download"),
-      clic(page, donnees.locator(".rg-export", { hasText: "Commandes" }).first().getByRole("link")),
+      clic(page, donnees.locator("ul.rg-exports:not(.rg-exports-entier) > li", { hasText: "Commandes" }).first().getByRole("link")),
     ]);
     verifie(/^maymar-commandes-\d{4}-\d{2}-\d{2}\.csv$/.test(telechargement.suggestedFilename()), `un fichier nommé ${telechargement.suggestedFilename()}`);
     const { readFile } = await import("node:fs/promises");
