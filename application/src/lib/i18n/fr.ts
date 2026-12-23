@@ -653,6 +653,11 @@ export const fr = {
     codeEmail: "Code reçu par e-mail",
     modifierEmail: "Modifier l'e-mail",
     codeIncorrectEmail: "Code incorrect ou expiré. Vérifiez l'e-mail, ou demandez un nouveau code.",
+    /** Dit après le code faux, dès qu'il ne reste plus que trois essais. */
+    essaisRestants: (n: number) => (n === 1 ? "Dernier essai avec ce code." : `Encore ${n} essais avec ce code.`),
+    codeEpuise: "Trop de codes faux. Demandez un nouveau code : celui-ci ne peut plus être essayé ici.",
+    tropDEssais: "Trop d'essais depuis cette connexion. Attendez cinq minutes, puis réessayez.",
+    verificationEchec: "Le code n'a pas pu être vérifié. Regardez votre connexion internet, puis réessayez.",
     emailEchec: "L'e-mail n'a pas pu partir. Réessayez dans un instant.",
     connecteEmail: (email: string) => `E-mail confirmé : ${email}`,
     changerEmail: "Changer d'e-mail",
