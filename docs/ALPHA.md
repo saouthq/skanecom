@@ -24,9 +24,9 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | Bloquant | 2 | 1 |  |  |  |  | 3 |
 | Grave | 15 | 19 | 4 |  | 3 |  | 41 |
 | Gênant | 31 | 41 | 5 | 3 | 1 | 1 | 82 |
-| Détail | 12 | 26 | 5 | 1 |  |  | 44 |
+| Détail | 13 | 26 | 4 | 1 |  |  | 44 |
 | Idée | 1 | 1 | 5 |  |  | 1 | 8 |
-| **Total** | **61** | **88** | **19** | **4** | **4** | **2** | **178** |
+| **Total** | **62** | **88** | **18** | **4** | **4** | **2** | **178** |
 
 ## Nadia, commerçante débutante, au téléphone
 
@@ -82,7 +82,7 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N048 | détail | Le SMS de code ne dit pas de quelle boutique il vient | en cours : ce que vit l'acheteur |
 | N049 | détail | Des phrases écrites pour moi, que je n'ai pas décidées | en cours : ce que vit l'acheteur |
 | N050 | détail | Écrire une page : des « ### » et des « [Suivre ma commande](/suivi) » dans mon texte | en cours : le quotidien du commerçant |
-| N051 | détail | Chercher « chaussure 38 » : « Rien pour chaussure 38 : 4 pièces pour 38 » | à venir : « chaussure 38 » cherche une pointure |
+| N051 | détail | Chercher « chaussure 38 » : « Rien pour chaussure 38 : 4 pièces pour 38 » | corrigé |
 | N052 | idée | Me prévenir sur le téléphone (notification ou WhatsApp) quand une commande arrive ; un bouton « Partager ma boutique » (lien + image) pour ma story Instagram le jour de l'ouverture. | en cours : le quotidien du commerçant |
 
 ## Mourad, patron de quincaillerie, deux magasins et quatre employés
