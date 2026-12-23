@@ -305,8 +305,9 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
     setCommandes(null);
     setAilleurs(false);
     // Par e-mail ensuite : la connexion s'ouvre ici, sur l'adresse. Sinon la page repart de zéro : le navigateur
-    // garde en mémoire les pages déjà vues, la page « merci » comprise, et « Retour » les remontrait.
-    if (!parEmail) window.location.replace("/compte");
+    // garde en mémoire les pages déjà vues, la page « merci » comprise, et « Retour » les remontrait. Rechargée, et non
+    // renvoyée à « /compte » : qui se reconnecte aussitôt retrouve la rubrique où il était (« Mes commandes »).
+    if (!parEmail) window.location.reload();
   }
 
   if (supprime) {
