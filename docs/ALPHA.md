@@ -17,16 +17,23 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 - **contenu** : à la boutique concernée de le faire (textes, photos, prix), pas au logiciel ;
 - **écarté** : voulu ainsi, ou pas reproduit, avec la raison.
 
+## Où on en est
+
+| Semaine simulée | Constats | Ce qu'elle a donné |
+|---|---|---|
+| 1, du 23 décembre | 178 | l'import par le commerçant, plusieurs magasins et deux rôles de plus, les premiers pas, la commande corrigée par le client |
+| 2, du 28 décembre | 79 de plus | relus à l'écran : 130 anciens constats corrigés sur les 165 qu'on pouvait rejouer ; la notification sur le téléphone ; cinq chantiers ouverts (devis, comptoir, échanges, quotidien, console) |
+
 ## Le compte
 
 | Gravité | Corrigé | En cours | À venir | À décider | Contenu | Écarté | Total |
 |---|---|---|---|---|---|---|---|
-| Bloquant | 3 |  |  |  |  |  | 3 |
-| Grave | 38 |  |  |  | 3 |  | 41 |
-| Gênant | 75 | 2 |  | 3 | 1 | 1 | 82 |
-| Détail | 42 | 1 |  |  |  | 1 | 44 |
-| Idée | 5 | 1 | 1 |  |  | 1 | 8 |
-| **Total** | **163** | **4** | **1** | **3** | **4** | **3** | **178** |
+| Bloquant | 3 | 1 |  |  |  |  | 4 |
+| Grave | 41 | 17 |  |  | 3 |  | 61 |
+| Gênant | 75 | 38 |  | 3 | 1 | 2 | 119 |
+| Détail | 42 | 18 |  |  |  | 2 | 62 |
+| Idée | 6 | 4 |  |  |  | 1 | 11 |
+| **Total** | **167** | **78** | **0** | **3** | **4** | **5** | **257** |
 
 ## Nadia, commerçante débutante, au téléphone
 
@@ -83,7 +90,31 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N049 | détail | Des phrases écrites pour moi, que je n'ai pas décidées | corrigé |
 | N050 | détail | Écrire une page : des « ### » et des « [Suivre ma commande](/suivi) » dans mon texte | corrigé |
 | N051 | détail | Chercher « chaussure 38 » : « Rien pour chaussure 38 : 4 pièces pour 38 » | corrigé |
-| N052 | idée | Me prévenir sur le téléphone (notification ou WhatsApp) quand une commande arrive ; un bouton « Partager ma boutique » (lien + image) pour ma story Instagram le jour de l'ouverture. | à venir : une notification sur le téléphone (le lien à partager et WhatsApp y sont) |
+| N052 | idée | Me prévenir sur le téléphone (notification ou WhatsApp) quand une commande arrive ; un bouton « Partager ma boutique » (lien + image) pour ma story Instagram le jour de l'ouverture. | corrigé |
+| N053 | gênant | « Supprimer » une zone de livraison ne demande rien | en cours : le quotidien, suite |
+| N054 | gênant | On promet une livraison le 1er janvier | en cours : échanges, retours et client prévenu |
+| N055 | gênant | « Chaque changement est gardé au journal, avec son auteur » : pas tous | en cours : le quotidien, suite |
+| N056 | détail | Mon lien Facebook s'affiche « @1Abc2defGh » sur la page Contact | en cours : le quotidien, suite |
+| N057 | détail | « À régler : 21 gouvernorats sans zone, au tarif fixe » alors que c'est mon choix | en cours : le quotidien, suite |
+| N058 | grave | Combien je paie : 49, 49 « tout compris » ou 58,310 ? | en cours : la console, suite |
+| N059 | gênant | « SMS : 0 sur 100 compris » alors que mes clientes reçoivent des codes par SMS | en cours : le quotidien, suite |
+| N060 | gênant | La note de la cliente est loin du bouton « Appeler » | en cours : échanges, retours et client prévenu |
+| N061 | gênant | Mon adresse de chez moi est imprimée sur chaque colis | en cours : échanges, retours et client prévenu |
+| N062 | détail | « Appeler la suivante » me renvoie à Leïla, que je viens de noter injoignable | en cours : échanges, retours et client prévenu |
+| N063 | idée | Donner les colis à Sami depuis mon téléphone | en cours : le quotidien, suite |
+| N064 | grave | Juste après le versement : « Chez les livreurs 258,000 TND — tout est reversé » | corrigé |
+| N065 | détail | Tableau de bord : « Proposé : le mois dernier, plus 10 %, arrondi » = 320 | en cours : le quotidien, suite |
+| N066 | grave | Un échange ne demande pas CONTRE QUOI : la nouvelle pièce ne sort pas du stock | en cours : échanges, retours et client prévenu |
+| N067 | détail | Message d'erreur illisible sur le retour | en cours : échanges, retours et client prévenu |
+| N068 | gênant | Un article sans rayon part en vitrine sans qu'on me le dise | en cours : le quotidien, suite |
+| N069 | grave | « Mettre en vitrine » puis corriger la description RETIRE l'article de la vitrine | corrigé |
+| N070 | gênant | Je cherche « promotion » : « Rien pour promotion » | en cours : le quotidien, suite |
+| N071 | gênant | L'import exige un « code de caisse » que je n'ai pas | en cours : le quotidien, suite |
+| N072 | gênant | Je ne peux pas répondre à une rétractation | en cours : échanges, retours et client prévenu |
+| N073 | gênant | L'e-mail « Nouvelle commande » oublie la note de la cliente | en cours : échanges, retours et client prévenu |
+| N074 | gênant | Une promo « prix barrés » n'a pas de date de fin | en cours : le quotidien, suite |
+| N075 | détail | Sur les cartes du rayon, « −15 % » sans l'ancien prix barré | en cours : le quotidien, suite |
+| N076 | gênant | On me demande ma CIN dans un ticket | en cours : la console, suite |
 
 ## Mourad, patron de quincaillerie, deux magasins et quatre employés
 
@@ -129,6 +160,25 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N038 | gênant | Devis : ni HT, ni TVA, ni marge, ni alerte de stock claire | en cours : devis à la main et comptes professionnels |
 | N039 | détail | La fiche client de Bâtiplus s'intitule « Sans nom » alors que la raison sociale est connue | en cours : devis à la main et comptes professionnels |
 | N040 | gênant | Les prix pro se saisissent un par un, et rien ne dit combien d'articles en ont | corrigé |
+| N041 | gênant | SkanEcom avait promis une date « jeudi 24 décembre avant 18 h » : rien n'est venu | écarté : l'exploitant de l'essai a répondu tard, ou sans regarder ; à surveiller en semaine 3 |
+| N042 | détail | « Rien n'a changé ici : les réglages de départ de SkanEcom » alors que j'ai tout changé le 23 | en cours : le quotidien, suite |
+| N043 | gênant | Mon abonnement : 199 TND « par mois » écrits par SkanEcom, puis 236,810 TND avec la TVA à l'écran ; et deux versions sur la première facture | en cours : la console, suite |
+| N044 | gênant | Ouvrir mes deux magasins au retrait : rien ne l'indique là où je cherche | en cours : comptoir et stock entre magasins |
+| N045 | grave | En ouvrant Gabès au retrait, l'écran propose l'adresse de SFAX, et Sfax ferme sans prévenir | en cours : comptoir et stock entre magasins |
+| N046 | détail | Rim ouvre /marges : « Marges : fonction coupée » (404) | en cours : le quotidien, suite |
+| N047 | gênant | Tarek (magasin de Gabès seulement) voit la valeur de tout mon stock | en cours : comptoir et stock entre magasins |
+| N048 | gênant | Au comptoir, impossible de vendre sans le nom et le numéro du client | en cours : comptoir et stock entre magasins |
+| N049 | grave | Vendue au comptoir de Gabès, une pièce sort du stock de Sfax | en cours : comptoir et stock entre magasins |
+| N050 | gênant | Tableau de bord : « Reçu 10,600 / Rendu aux clients 4,900 » | en cours : comptoir et stock entre magasins |
+| N051 | grave | Une pièce à faire venir de Sfax pour Gabès : personne n'est prévenu, et on ne peut pas l'envoyer | en cours : comptoir et stock entre magasins |
+| N052 | grave | Encaissements : « Chez les livreurs 495,500 TND · tout est reversé » après le versement | corrigé |
+| N053 | grave | Les exports de la comptable n'ont ni TVA, ni HT, ni société, ni retour | en cours : comptoir et stock entre magasins |
+| N054 | grave | Le reçu d'une commande payée au livreur dit « Payé en ligne » | en cours : comptoir et stock entre magasins |
+| N055 | détail | L'assistance ne connaît pas la mise à jour | écarté : l'exploitant de l'essai a répondu tard, ou sans regarder ; à surveiller en semaine 3 |
+| N056 | gênant | Le devis envoyé ne prévient pas le client par e-mail | en cours : devis à la main et comptes professionnels |
+| N057 | détail | Avis : « Publier » laisse tomber la réponse que je viens d'écrire | en cours : le quotidien, suite |
+| N058 | gênant | Ce qui rame avec 3 000 articles | en cours : comptoir et stock entre magasins |
+| N059 | détail | Petits restes | en cours : comptoir et stock entre magasins |
 
 ## Six clients
 
@@ -171,6 +221,21 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N035 | grave | Khelil Matériaux : des prix qui n'ont pas de sens (à la boutique de vérifier) | contenu : les prix de la boutique d'essai |
 | N036 | détail | Petites choses | corrigé |
 | N037 | détail | « Mes commandes » a un peu de retard sur les e-mails | corrigé |
+| N038 | grave | La commande de Karim a changé d'adresse sans lui, et a été dite « Livrée » | en cours : échanges, retours et client prévenu |
+| N039 | gênant | Rien à cliquer quand on dit « Livrée » et qu'on n'a rien reçu | en cours : échanges, retours et client prévenu |
+| N040 | grave | Hichem n'a pas su que sa commande l'attendait au magasin depuis des jours | en cours : échanges, retours et client prévenu |
+| N041 | grave | Maymar : cinq jours, cinq commandes, aucun appel ; et le site continue de promettre « 1 à 5 jours » | en cours : la console, suite |
+| N042 | détail | Le 1er janvier est compté comme jour ouvré | en cours : échanges, retours et client prévenu |
+| N043 | bloquant | Bâtiplus ne peut pas accepter le devis de Khelil : 60 couronnes chiffrées, « il n'en reste que 10 » | en cours : devis à la main et comptes professionnels |
+| N044 | grave | Le devis est prêt, et personne ne le dit à Bâtiplus | en cours : devis à la main et comptes professionnels |
+| N045 | gênant | En affichage très agrandi, la page de commande sort de l'écran | en cours : le quotidien, suite |
+| N046 | détail | « Vous êtes un professionnel ? » ne fait rien quand on est déjà dans « Mon compte » | en cours : le quotidien, suite |
+| N047 | gênant | Un colis en route qui tarde : plus rien pour relancer | en cours : échanges, retours et client prévenu |
+| N048 | gênant | L'échange de taille est promis, mais on ne peut pas le demander | en cours : échanges, retours et client prévenu |
+| N049 | grave | Bâtiplus a payé 495,500 TND et n'a pas sa facture | en cours : échanges, retours et client prévenu |
+| N050 | détail | Signaler un problème : ni quantité, ni photo | en cours : échanges, retours et client prévenu |
+| N051 | détail | Le message de partage dit « chez Chez Nadia » | en cours : le quotidien, suite |
+| N052 | détail | « pull vert » ne trouve pas le pull vert | en cours : le quotidien, suite |
 
 ## L'exploitant, dans la console
 
@@ -225,3 +290,24 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N047 | gênant | La recherche promet « un numéro de commande… une référence » et ne les trouve pas | corrigé |
 | N048 | détail | « Au tableau de bord » depuis la fiche d'une boutique : on croit lire SES chiffres | corrigé |
 | N049 | gênant | Un identifiant déjà pris n'est refusé qu'à la fin | corrigé |
+| N050 | grave | Un même matricule fiscal ouvre deux clients différents, et la console n'en montre qu'un | en cours : la console, suite |
+| N051 | gênant | La mise à jour par fichier ne montre pas les anciennes valeurs | en cours : le quotidien, suite |
+| N052 | gênant | Librairie : aucune colonne de libraire n'est reconnue | en cours : le quotidien, suite |
+| N053 | gênant | Un ISBN abîmé par Excel passe comme référence | en cours : le quotidien, suite |
+| N054 | grave | Le Diagnostic dit « Bloque la vente » alors que la vente marche | en cours : la console, suite |
+| N055 | gênant | Marges : « indiquez votre TVA » alors que chaque article a son taux | en cours : le quotidien, suite |
+| N056 | gênant | En « Regarder », la page Marges ment | en cours : le quotidien, suite |
+| N057 | détail | Textes à revoir | en cours : la console, suite |
+| N058 | idée | Le prospect déjà client n'est pas reconnu | en cours : la console, suite |
+| N059 | gênant | Aucun écran ne dit qui sera facturé le 1er janvier | en cours : la console, suite |
+| N060 | idée | Fixer un prix TTC | en cours : la console, suite |
+| N061 | grave | Réinitialiser la double authentification : personne n'est prévenu, et rien ne me rappelle de vérifier qui appelle | en cours : la console, suite |
+| N062 | gênant | « Pas de codes ? Un super-administrateur SkanEcom réinitialise… » sans dire comment nous joindre | en cours : la console, suite |
+| N063 | gênant | Un commerçant ne peut pas changer son adresse e-mail de connexion, et moi non plus | en cours : la console, suite |
+| N064 | gênant | Les prix barrés n'ont pas de date de fin | en cours : le quotidien, suite |
+| N065 | grave | On ne peut pas effacer les données d'une boutique partie | en cours : la console, suite |
+| N066 | gênant | Fermer une boutique : ni alerte, ni message au commerçant | en cours : la console, suite |
+| N067 | gênant | Partir avec ses données : les photos ne suivent pas | en cours : la console, suite |
+| N068 | détail | « vu le 23/12/2026 09:09 » pour Mourad, qui travaille dans son backoffice ce matin | en cours : la console, suite |
+| N069 | gênant | « Comptabilité » et « Magasin » disparaissent quand la boutique n'a qu'un stock | en cours : la console, suite |
+| N070 | grave | Au comptoir d'un magasin, on vend le stock d'un autre | en cours : comptoir et stock entre magasins |
