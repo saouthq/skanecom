@@ -10,6 +10,7 @@ import { ouvrirPourCommande } from "@/lib/paiement/commande";
 import { clientService } from "@/lib/console/service";
 import { ipDuVisiteur, verifierTurnstile } from "@/lib/turnstile";
 import { empreinteVisiteur } from "@/lib/empreinte";
+import { tourNotifications } from "@/lib/notifications";
 import { t } from "@/lib/i18n";
 
 /* ============================================================================
@@ -143,6 +144,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
   // Les e-mails de la commande (au client, à l'équipe), si la boutique les a réglés : en fond.
   if (!resultat.rejouee && cadre) enFond(envoyerCourrielsCommandes(cadre.boutique.id));
   if (!resultat.rejouee && cadre) enFond(envoyerMessagesCommandes(cadre.boutique.id));
+  if (!resultat.rejouee && cadre) enFond(tourNotifications(cadre.boutique.id));
   const securise = (req.headers.get("origin") ?? "").startsWith("https:");
   const origine = devis ? ".devis" : corps.origine === "express" ? ".express" : "";
   magasin.set(COOKIE_COMMANDE, `${resultat.numero}.${resultat.jeton}${origine}`, {

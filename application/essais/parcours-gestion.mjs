@@ -4961,6 +4961,78 @@ if (section("12")) {
   await ctx.close();
 }
 
+/* ===========================================================================
+   13. Être prévenu sur son téléphone, l'application fermée (…_notifications)
+   =========================================================================== */
+if (section("13")) {
+  console.log("\n== 13. Le téléphone de la gérante sonne ==");
+  const { appareilDEssai } = await import("./appareil.mjs");
+  const telephone = appareilDEssai(process.env.NEXT_PUBLIC_SUPABASE_URL);
+  const ctx = await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "fr-FR" });
+  await telephone.prete(ctx);
+  const page = await ctx.newPage();
+  t.espion(page, "prevenue");
+  const carte = page.locator("#prevenir");
+  const dit = async () => (await carte.innerText()).replace(/\s+/g, " ");
+  const recues = async (n) => { for (let i = 0; i < 40; i++) { const l = await telephone.recues(); if (l.length >= n) return l; await pause(250); } return telephone.recues(); };
+  const V = t.adresse("studio.localhost");
+  // Une visiteuse écrit à l'atelier, par le formulaire de sa vitrine.
+  const ecrit = async (message) => {
+    const c = await navigateur.newContext({ viewport: { width: 1280, height: 900 }, locale: "fr-FR" });
+    const v = await c.newPage();
+    t.espion(v, "visiteuse-contact");
+    await v.goto(`${V}/contact`, { waitUntil: "networkidle" });
+    const f = v.locator(".fc-formulaire").first();
+    await f.locator("[name=nom]").fill("Leïla Trabelsi");
+    await f.locator("[name=telephone]").fill("20111222");
+    await f.locator("[name=message]").fill(message);
+    await pause(2200);
+    await f.locator("button[type=submit]").click();
+    await v.locator(".fc-merci").waitFor({ timeout: 10000 });
+    await c.close();
+  };
+
+  await etape("« Mon compte » : l'allumer d'un appui, s'envoyer un essai", async () => {
+    await sansDoubleAuthentification("gerant@atelier-ocre.test");
+    await connexion(page, "gerant@atelier-ocre.test", true);
+    await page.waitForURL(/double-authentification/, { timeout: 15000 });
+    await page.locator("#code").tap();
+    await tape(page, totp((await page.locator("[data-secret-totp]").textContent()).trim()));
+    await page.keyboard.press("Enter");
+    await entre(page, "atelier-ocre");
+    await page.goto(`${C}/gestion/atelier-ocre/compte`, { waitUntil: "networkidle" });
+    verifie((await dit()).includes("un message de la vitrine"), `la carte dit de quoi l'on sera prévenu (« ${(await dit()).slice(0, 150)} »)`);
+    await carte.getByRole("button", { name: "Me prévenir ici" }).tap();
+    await carte.locator(".message-succes").waitFor({ timeout: 10000 });
+    verifie((await dit()).includes("Allumé ici"), "un appui : allumé sur cet appareil");
+    await capture(page, "gestion-prevenir-allume");
+    await carte.getByRole("button", { name: "M'envoyer un essai" }).tap();
+    const [essai] = await recues(1);
+    verifie(essai?.titre === "C'est branché" && essai.signee, `l'essai arrive, chiffré et signé (« ${essai?.titre} · ${essai?.texte} »)`);
+    verifie(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "rien ne déborde à 390 px");
+  });
+
+  await etape("un message sur la vitrine : le téléphone sonne, sans rien de personnel", async () => {
+    await ecrit("Faites-vous des cuisines sur mesure ?");
+    const l = await recues(2);
+    const n = l[l.length - 1];
+    verifie(l.length === 2 && n.titre === "Un message sur la vitrine" && n.chemin === "/gestion/atelier-ocre/demandes", `la notification mène à la demande (« ${n.titre} · ${n.texte} » → ${n.chemin})`);
+    verifie(!/Leïla|20111222|cuisines/.test(JSON.stringify(n)), "ni nom, ni numéro, ni message : l'écran verrouillé se lit par-dessus l'épaule");
+  });
+
+  await etape("éteint : plus rien n'arrive", async () => {
+    await page.goto(`${C}/gestion/atelier-ocre/compte`, { waitUntil: "networkidle" });
+    // L'abonnement prêté ne survit pas au rechargement : la carte montre l'appareil dans « vos autres appareils ».
+    await carte.getByRole("button", { name: /^(Retirer|Éteindre)/ }).first().tap();
+    await carte.locator(".message-succes").waitFor({ timeout: 10000 });
+    verifie((await dit()).includes("Me prévenir ici"), "retiré : la carte propose de nouveau de l'allumer");
+    await ecrit("Et des bibliothèques ?");
+    await pause(1500);
+    verifie((await telephone.recues()).length === 2, "un autre message : le téléphone ne sonne plus");
+  });
+  await ctx.close();
+}
+
 await navigateur.close();
 await pause(10);
 process.exit(t.bilan());

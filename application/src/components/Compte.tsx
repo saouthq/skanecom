@@ -11,6 +11,7 @@ import { Connexion } from "./Connexion";
 import { MesAdresses, MesInformations, useProfil } from "./EspaceClient";
 import { Accueil, ErreurChargement, MenuCompte, MesDonnees, RUBRIQUES, Securite, SqueletteCommandes, SqueletteCompte, SqueletteFormulaire, type Rubrique } from "./TableauCompte";
 import { Prix } from "./Prix";
+import { previensEquipe } from "@/lib/prevenir-equipe";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
 import { lieu, oublieAcheteur, telephoneLisible, type Magasin } from "@/lib/commande";
 import { canauxDe, sessionAcheteur, type SessionAcheteur, type Verification } from "@/lib/connexion";
@@ -534,6 +535,7 @@ function AnnulerMaCommande({ boutiqueId, numero, surAnnulation }: { boutiqueId: 
       setRefus(t.compte.annuler.refus[r?.raison ?? "erreur"] ?? t.compte.annuler.refus.erreur);
       return;
     }
+    previensEquipe();
     surAnnulation();
   }
   if (!ouvert) {
@@ -962,6 +964,7 @@ function Signaler({ boutiqueId, commande, ouvertes, fermer, envoye }: {
       setErreur(["deja", "trop", "description", "serie", "statut", "module"].includes(error.hint ?? "") ? error.message : t.sav.erreur);
       return;
     }
+    previensEquipe();
     envoye(String((data as { numero: string }).numero));
   }
 

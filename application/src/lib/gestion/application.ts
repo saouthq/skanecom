@@ -68,7 +68,7 @@ export function manifesteConsole() {
 }
 
 /** Le service worker. Sa version change quand son texte change : le navigateur le remplace alors seul. */
-function serviceWorker(nom: string, prefixe: string, horsLigne: string): string {
+function serviceWorker(nom: string, prefixe: string, horsLigne: string, suite = ""): string {
   return `/* ${nom} — ne garde aucune page : seulement l'écran « hors connexion ». */
 const PREFIXE = "${prefixe}";
 const CACHE = PREFIXE + "1";
@@ -85,10 +85,32 @@ self.addEventListener("fetch", (e) => {
   if (e.request.mode !== "navigate") return;
   e.respondWith(fetch(e.request).catch(() => caches.match(HORS_LIGNE).then((r) => r || Response.error())));
 });
-`;
+${suite}`;
 }
 
-export const SERVICE_WORKER = serviceWorker("Backoffice SkanEcom", "skanecom-gestion-", "/gestion/hors-ligne.html");
+/* Une notification reçue (lib/notifications.ts) : elle s'affiche même l'application fermée ; un appui ouvre sa
+   page, dans la fenêtre déjà ouverte s'il y en a une. Le message est chiffré de bout en bout ; illisible, il se
+   dit quand même (un navigateur retire le droit de prévenir à qui reçoit sans rien montrer). */
+const NOTIFICATIONS = `self.addEventListener("push", (e) => {
+  let n = {};
+  try { n = e.data ? e.data.json() : {}; } catch { n = {}; }
+  e.waitUntil(self.registration.showNotification(n.titre || "Du nouveau dans votre boutique", {
+    body: n.texte || "", tag: n.etiquette || "skanecom", renotify: true, icon: "/gestion/icone.png?t=192", badge: "/gestion/icone.png?t=192",
+    lang: "fr", data: { chemin: typeof n.chemin === "string" && n.chemin.startsWith("/gestion/") ? n.chemin : "/gestion" },
+  }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const ou = new URL(e.notification.data && e.notification.data.chemin || "/gestion", self.location.origin).href;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((f) => {
+    const ouverte = f.find((c) => new URL(c.url).pathname.startsWith("/gestion"));
+    if (!ouverte) return self.clients.openWindow(ou);
+    return ouverte.focus().then((c) => ("navigate" in c ? c.navigate(ou) : null)).catch(() => self.clients.openWindow(ou));
+  }));
+});
+`;
+
+export const SERVICE_WORKER = serviceWorker("Backoffice SkanEcom", "skanecom-gestion-", "/gestion/hors-ligne.html", NOTIFICATIONS);
 export const SERVICE_WORKER_CONSOLE = serviceWorker("Console SkanEcom", "skanecom-console-", "/hors-ligne.html");
 
 function pageHorsLigne(texte: string): string {

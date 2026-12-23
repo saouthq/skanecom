@@ -1,4 +1,6 @@
 import { chargeCadre } from "@/lib/boutique";
+import { enFond } from "@/lib/en-fond";
+import { tourNotifications } from "@/lib/notifications";
 import { memeOrigine, origineLocale } from "@/lib/origine";
 import { clientService } from "@/lib/console/service";
 import { envoyer } from "@/lib/courriels/envoi";
@@ -104,6 +106,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
     message: chaine(corps.message, 2400).trim(),
     produit: resultat.produit ?? null,
   }, adresseConsole ? `${adresseConsole}/gestion/${cadre.boutique.slug}/demandes` : null);
+  enFond(tourNotifications(cadre.boutique.id));
   const envois = await Promise.allSettled((resultat.equipe ?? []).slice(0, 10).map((a) => envoyer({
     a, nom: cadre.boutique.nom, sujet: courriel.sujet, html: courriel.html, texte: courriel.texte, boutique: cadre.boutique.id, nature: "equipe",
   })));

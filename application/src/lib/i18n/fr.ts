@@ -2087,6 +2087,21 @@ export const fr = {
 
   /** L'e-mail que l'équipe reçoit pour chaque demande du formulaire. */
   /** Les e-mails d'une demande de compte pro ou de devis, à l'équipe (src/lib/courriels/equipe.ts). */
+  /** Sur le téléphone de l'équipe, l'application fermée (lib/notifications.ts). */
+  notifications: {
+    commande: (total: string) => `Nouvelle commande : ${total}`,
+    pieces: (n: number) => `${n} article${n > 1 ? "s" : ""}`,
+    retrait: "à retirer",
+    annulation: (numero: string) => `Commande ${numero} annulée`,
+    annulationTexte: "par le client, depuis son compte",
+    contact: "Un message sur la vitrine",
+    sav: "Une demande de service après-vente",
+    devis: "Une demande de devis",
+    comptePro: "Une demande de compte professionnel",
+    essai: "C'est branché",
+    essaiTexte: "Vos prochaines commandes sonneront ici.",
+  },
+
   courrielEquipe: {
     pourRepondre: "Pour répondre",
     message: "Son message",

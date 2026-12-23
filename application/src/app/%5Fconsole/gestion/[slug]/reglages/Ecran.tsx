@@ -528,6 +528,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                       { valeur: "1", titre: "Aussi par e-mail", aide: "Chaque commande passée sur la vitrine part au propriétaire et aux administrateurs, avec son contenu et le lien pour l'ouvrir. Une demande de compte professionnel ou de devis aussi." },
                     ]}
                   />
+                  <p className="aide rg-prevenir"><Icone nom="cloche" taille={14} /> Et sur votre téléphone, l&apos;application fermée : chacun l&apos;allume pour soi dans <Link href={`/gestion/${slug}/compte#prevenir`} className="lien">Mon compte</Link>.</p>
                   <Alternative
                     nom="commande.courriels_client" legende="Les e-mails au client" valeur={v("commande.courriels_client") ? "1" : "0"}
                     options={[

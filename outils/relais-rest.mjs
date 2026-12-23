@@ -155,6 +155,24 @@ function dernierSms(url, res) {
   res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(dernier));
 }
 
+/* Les notifications (application/src/lib/push.ts) : le relais les garde à la place de Google ou d'Apple, chiffrées
+   comme elles arriveraient. « …/disparu » : l'appareil n'existe plus (410), pour l'essayer. */
+const PUSH = [];
+function recoitPush(req, res) {
+  const morceaux = [];
+  req.on("data", (m) => morceaux.push(m));
+  req.on("end", () => {
+    const vers = new URL(req.url, "http://relais").searchParams.get("vers") ?? "";
+    PUSH.push({ le: new Date().toISOString(), vers, corps: Buffer.concat(morceaux).toString("base64url"), autorisation: req.headers.authorization ?? "", encodage: req.headers["content-encoding"] ?? "", ttl: req.headers.ttl ?? "" });
+    PUSH.splice(0, Math.max(0, PUSH.length - 50));
+    res.writeHead(vers.endsWith("/disparu") ? 410 : 201).end();
+  });
+}
+function derniersPush(url, res) {
+  const vers = new URL(url, "http://relais").searchParams.get("vers");
+  res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(PUSH.filter((p) => !vers || p.vers === vers)));
+}
+
 /* Le crochet « Send Email » de GoTrue :
    { user: { email }, email_data: { token, email_action_type, … } }. */
 function recoitEmail(req, res) {
@@ -290,6 +308,8 @@ http
     if (req.url === "/sms-dev" && req.method === "POST") return recoitSms(req, res);
     if (req.url.startsWith("/sms-dev/dernier") && req.method === "GET") return dernierSms(req.url, res);
     if (req.url.startsWith("/sms-dev/messages") && req.method === "GET") return messagesSms(req.url, res);
+    if (req.url.startsWith("/push-dev") && req.method === "POST") return recoitPush(req, res);
+    if (req.url.startsWith("/push-dev") && req.method === "GET") return derniersPush(req.url, res);
     if (req.url === "/email-dev" && req.method === "POST") return recoitEmail(req, res);
     if (req.url === "/email-dev/rendu" && req.method === "POST") return recoitRendu(req, res);
     if (req.url.startsWith("/email-dev/rendu/dernier") && req.method === "GET") return dernierRendu(req.url, res);

@@ -23,21 +23,25 @@ function texte(v: number, format: Format, fin = true): string {
 
 export function Compteur({ valeur, format = "entier" }: { valeur: number; format?: Format }) {
   const ref = useRef<HTMLSpanElement>(null);
+  const avant = useRef(0);
   useEffect(() => {
     const el = ref.current;
-    if (!el || valeur === 0 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!el) return;
+    // Le bon chiffre d'abord, quoi qu'il arrive ensuite. En s'effaçant, l'animation d'avant remettait le sien : un
+    // versement de 258 TND enregistré, l'écran gardait « 258,000 — tout est reversé » (alpha, N064).
+    el.textContent = texte(valeur, format);
+    const depart = avant.current;
+    avant.current = valeur;
+    if (valeur === depart || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const debut = performance.now();
     let image = 0;
     const pas = (t: number) => {
       const x = Math.min(1, (t - debut) / 900);
-      el.textContent = x < 1 ? texte(valeur * (1 - Math.pow(1 - x, 3)), format, false) : texte(valeur, format);
+      el.textContent = x < 1 ? texte(depart + (valeur - depart) * (1 - Math.pow(1 - x, 3)), format, false) : texte(valeur, format);
       if (x < 1) image = requestAnimationFrame(pas);
     };
     image = requestAnimationFrame(pas);
-    return () => {
-      cancelAnimationFrame(image);
-      el.textContent = texte(valeur, format);
-    };
+    return () => cancelAnimationFrame(image);
   }, [valeur, format]);
   return <span ref={ref} data-compteur="">{texte(valeur, format)}</span>;
 }

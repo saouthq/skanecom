@@ -21,6 +21,7 @@ type BilanSf = { faits: number; refuses: number; plus_tard: number; coupee: bool
 
 const vraisCommandes = { ...(await import("@/lib/courriels/commandes")) };
 const vraisEquipe = { ...(await import("@/lib/courriels/equipe")) };
+const vraiesNotifications = { ...(await import("@/lib/notifications")) };
 const vraiSkanfact = { ...(await import("@/lib/gestion/skanfact")) };
 const vraieLettre = { ...(await import("@/lib/courriels/lettre")) };
 const vraiIndexNow = { ...(await import("@/lib/indexnow")) };
@@ -49,6 +50,7 @@ mock.module("@/lib/courriels/commandes", () => ({
     return f ? f() : { partis: 0, essayes: 0, raison: null, erreur: null };
   },
 }));
+mock.module("@/lib/notifications", () => ({ ...vraiesNotifications, tourNotifications: async () => ({ partis: 0, essayes: 0, raison: null, erreur: null }) }));
 mock.module("@/lib/courriels/equipe", () => ({
   ...vraisEquipe,
   tourCourrielsEquipe: async () => toursEquipe.shift()?.() ?? { partis: 0, essayes: 0, raison: null, erreur: null },
@@ -74,6 +76,7 @@ const { viderFiles } = await import("@/lib/console/taches");
 afterAll(() => {
   mock.module("@/lib/courriels/commandes", () => vraisCommandes);
   mock.module("@/lib/courriels/equipe", () => vraisEquipe);
+  mock.module("@/lib/notifications", () => vraiesNotifications);
   mock.module("@/lib/gestion/skanfact", () => vraiSkanfact);
   mock.module("@/lib/courriels/lettre", () => vraieLettre);
   mock.module("@/lib/indexnow", () => vraiIndexNow);

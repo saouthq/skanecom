@@ -456,7 +456,9 @@ export default async function FicheProduitBackoffice({
                   </div>
                   <div className="choix choix-2">
                     <label className="choix-carte">
-                      <input type="checkbox" name="publie" value="1" defaultChecked={f.publie} />
+                      {/* Remise à neuf quand le bouton du haut change l'état : elle gardait le sien, et « Enregistrer la
+                          fiche » retirait l'article qu'on venait de mettre en vitrine (alpha, N069). */}
+                      <input key={f.publie ? "en-vitrine" : "brouillon"} type="checkbox" name="publie" value="1" defaultChecked={f.publie} />
                       <span><b>En vitrine</b><span className="aide">Visible et commandable sur la boutique.</span></span>
                     </label>
                     <label className="choix-carte">

@@ -4095,3 +4095,9 @@ p.bo-retour-annuler { font-size: .8125rem; }
   .console .gr-case :is(input, select) { block-size: 2rem; }
   .gr-pied { margin-inline: -1.5rem; }
 }
+
+/* « Être prévenu sur cet appareil » (Mon compte). */
+.pv-ici { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+.pv-gestes { display: flex; flex-wrap: wrap; gap: .5rem; }
+.pv-autres { display: grid; margin: 1rem 0 0; padding: .25rem 0 0; list-style: none; border-block-start: 1px solid var(--ui-bord-leger); }
+.pv-autres > li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding-block: .5rem; font-size: .875rem; }

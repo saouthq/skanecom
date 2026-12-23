@@ -4,6 +4,8 @@ import { exigeMembre, clientSession, porte } from "@/lib/console/session";
 import { LIBELLES_ROLE } from "@/lib/gestion/libelles";
 import { COOKIE_CODES, sessionCompte } from "@/lib/console/compte";
 import { PageCompte } from "@/components/console/PageCompte";
+import type { EtatAppareils } from "@/components/console/PrevenirAppareil";
+import { clesPlateforme } from "@/lib/notifications";
 
 export const metadata: Metadata = { title: "Mon compte" };
 
@@ -17,7 +19,13 @@ export default async function MonCompteBoutique({ params, searchParams }: {
   const { user, boutique } = await exigeMembre(slug);
   const [moi, jar] = await Promise.all([sessionCompte(), cookies()]);
   const sb = await clientSession();
-  const [{ data: dc }, { data: profil }] = await Promise.all([sb.rpc("compte_codes_secours"), sb.rpc("mon_profil")]);
+  const parLaConsole = (await porte()) === "console";
+  const [{ data: dc }, { data: profil }, { data: appareils }] = await Promise.all([
+    sb.rpc("compte_codes_secours"), sb.rpc("mon_profil"), sb.rpc("gestion_mes_appareils", { p_boutique_id: boutique.boutique_id }),
+  ]);
+  // Seulement à qui traite ce qui arrive ; et depuis l'adresse du backoffice, celle de l'application.
+  const etatAppareils = appareils as EtatAppareils | null;
+  const cles = !parLaConsole && etatAppareils?.genres.length ? await clesPlateforme().catch(() => null) : null;
   let codesNeufs: string[] | null = null;
   try {
     const v = JSON.parse(decodeURIComponent(jar.get(COOKIE_CODES)?.value ?? "")) as { pour: string; codes: string[] };
@@ -30,7 +38,8 @@ export default async function MonCompteBoutique({ params, searchParams }: {
       codes: (dc ?? { restants: 0, crees_le: null }) as { restants: number; crees_le: string | null },
       codesNeufs, messages,
       // L'application s'installe depuis l'adresse du backoffice — pas pendant un accès support, par la console.
-      application: (await porte()) !== "console" ? `Le backoffice de ${boutique.nom}` : null,
+      application: parLaConsole ? null : `Le backoffice de ${boutique.nom}`,
+      prevenir: cles && etatAppareils ? { slug, cle: cles.publique, etat: etatAppareils } : null,
     }} />
   );
 }

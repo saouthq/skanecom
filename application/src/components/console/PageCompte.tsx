@@ -6,6 +6,7 @@ import { ChampMotDePasse } from "@/components/console/ChampMotDePasse";
 import { Confirmation } from "@/components/console/Confirmation";
 import { LONGUEUR_MOT_DE_PASSE } from "@/lib/console/equipe";
 import { InstallerApplication } from "@/components/console/ApplicationBackoffice";
+import { PrevenirAppareil, type EtatAppareils } from "@/components/console/PrevenirAppareil";
 
 /* ============================================================================
    MON COMPTE — la même page pour l'équipe SkanEcom (/compte) et pour celle
@@ -30,6 +31,8 @@ export type DonneesCompte = {
   /** Ce qui s'installe sur le téléphone ou l'ordinateur, en tête de phrase (« Le backoffice de Maymar »,
    *  « La console SkanEcom ») ; rien pendant un accès support, par la porte de la console. */
   application?: string | null;
+  /** Être prévenu d'une commande sur cet appareil (…_notifications) ; rien pour un rôle qui n'en traite pas. */
+  prevenir?: { slug: string; cle: string; etat: EtatAppareils } | null;
 };
 
 function Retour({ carte, messages }: { carte: string; messages: DonneesCompte["messages"] }) {
@@ -53,6 +56,7 @@ export function PageCompte({ d }: { d: DonneesCompte }) {
         </section>
 
         {d.application ? <InstallerApplication quoi={d.application} /> : null}
+        {d.prevenir ? <PrevenirAppareil slug={d.prevenir.slug} cle={d.prevenir.cle} depart={d.prevenir.etat} /> : null}
 
         <section className="carte" aria-labelledby="t-nom" id="nom">
           <div className="carte-tete">

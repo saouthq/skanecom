@@ -93,9 +93,50 @@ async function attendre(ecouteur: (e: Evenement) => void, e: Partial<Evenement> 
   return promesse === undefined ? "aucune réponse" : await promesse;
 }
 
+describe("les notifications reçues", () => {
+  type Options = { data?: { chemin: string } };
+  const poste = (fenetres: { url: string; navigate?: (u: string) => unknown }[] = []) => {
+    const ecouteurs: Record<string, (e: never) => void> = {};
+    const vues: { titre: string; o: Options & { body: string; tag: string } }[] = [];
+    const alle: string[] = [];
+    const self = {
+      addEventListener: (type: string, f: (e: never) => void) => { ecouteurs[type] = f; },
+      registration: { showNotification: async (titre: string, o: Options & { body: string; tag: string }) => { vues.push({ titre, o }); } },
+      location: { origin: "https://gestion.skanecom.com" },
+      clients: {
+        matchAll: async () => fenetres.map((f) => ({ ...f, focus: async () => { alle.push(`focus:${f.url}`); return f; } })),
+        openWindow: async (u: string) => { alle.push(`ouvre:${u}`); },
+      },
+    };
+    new Function("self", "caches", "fetch", "Request", "Response", SERVICE_WORKER)(self, {}, () => undefined, class {}, {});
+    const joue = async (type: string, e: Record<string, unknown>) => { let p: Promise<unknown> | undefined; ecouteurs[type]({ ...e, waitUntil: (x: Promise<unknown>) => { p = x; } } as never); await p; };
+    return { joue, vues, alle };
+  };
+  test("elle s'affiche, avec sa page ; illisible, elle se dit quand même", async () => {
+    const { joue, vues } = poste();
+    await joue("push", { data: { json: () => ({ titre: "Nouvelle commande : 189,000 TND", texte: "Chez Nadia", etiquette: "commande-1", chemin: "/gestion/chez-nadia/commandes/1" }) } });
+    await joue("push", { data: { json: () => { throw new Error("illisible"); } } });
+    await joue("push", { data: { json: () => ({ chemin: "https://ailleurs.tn/x" }) } });
+    expect(vues[0]).toMatchObject({ titre: "Nouvelle commande : 189,000 TND", o: { body: "Chez Nadia", tag: "commande-1", data: { chemin: "/gestion/chez-nadia/commandes/1" } } });
+    expect(vues[1].titre).toBe("Du nouveau dans votre boutique");
+    expect(vues[2].o.data).toEqual({ chemin: "/gestion" });
+  });
+  test("un appui : dans la fenêtre ouverte s'il y en a une, sinon une neuve", async () => {
+    const clic = { notification: { close: () => undefined, data: { chemin: "/gestion/chez-nadia/commandes/1" } } };
+    const va: string[] = [];
+    const ouverte = poste([{ url: "https://gestion.skanecom.com/gestion/chez-nadia", navigate: (u) => va.push(u) }]);
+    await ouverte.joue("notificationclick", clic);
+    expect(va).toEqual(["https://gestion.skanecom.com/gestion/chez-nadia/commandes/1"]);
+    const fermee = poste([{ url: "https://gestion.skanecom.com/connexion" }]);
+    await fermee.joue("notificationclick", clic);
+    expect(fermee.alle).toEqual(["ouvre:https://gestion.skanecom.com/gestion/chez-nadia/commandes/1"]);
+  });
+});
+
 describe("le service worker du backoffice : seulement l'écran « hors connexion »", () => {
-  test("il écoute l'installation, l'activation et les requêtes", () => {
-    expect(Object.keys(executer(SERVICE_WORKER).ecouteurs).sort()).toEqual(["activate", "fetch", "install"]);
+  test("il écoute l'installation, l'activation, les requêtes et les notifications ; la console, sans notification", () => {
+    expect(Object.keys(executer(SERVICE_WORKER).ecouteurs).sort()).toEqual(["activate", "fetch", "install", "notificationclick", "push"]);
+    expect(Object.keys(executer(SERVICE_WORKER_CONSOLE).ecouteurs).sort()).toEqual(["activate", "fetch", "install"]);
   });
 
   test("à l'installation, il garde la page hors connexion (relue du réseau) puis prend la main", async () => {
