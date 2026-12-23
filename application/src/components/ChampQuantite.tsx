@@ -1,6 +1,7 @@
 "use client";
 
-import { chiffresLatins } from "@/lib/chiffres";
+import { lisQuantite, saisieQuantite, type QuantiteLue } from "@/lib/quantite";
+import { t } from "@/lib/i18n";
 import { useState, type KeyboardEvent } from "react";
 
 /* ============================================================================
@@ -9,14 +10,30 @@ import { useState, type KeyboardEvent } from "react";
    nombre ; il est borné (le minimum de la déclinaison, le stock) quand on
    quitte le champ ou qu'on valide par Entrée. Les flèches haut et bas
    l'avancent d'un, comme les boutons. Un champ vidé ou illisible revient à
-   la quantité d'avant.
+   la quantité d'avant ; « 2,5 », « 0 » ou plus que ce qui reste donnent le
+   nombre qu'on peut commander, et la page le dit (NoteQuantite).
    ========================================================================== */
+
+function phrase({ quantite, note }: QuantiteLue): string | null {
+  switch (note) {
+    case "entier": return t.quantite.entier(quantite);
+    case "minimum": return t.quantite.minimum(quantite);
+    case "maximum": return t.quantite.maximum(quantite);
+    default: return null;
+  }
+}
+
+/** Ce que le champ a compris, dit sous lui (et par le lecteur d'écran). */
+export function NoteQuantite({ note }: { note: string | null }) {
+  return <p className="qte-note" role="status">{note}</p>;
+}
 
 export function ChampQuantite({
   valeur,
   minimum = 1,
   maximum,
   onChange,
+  onNote,
   libelle,
   className,
   disabled = false,
@@ -26,6 +43,8 @@ export function ChampQuantite({
   /** Le stock (ou rien : le panier ne le connaît pas, la commande vérifie). */
   maximum?: number;
   onChange: (quantite: number) => void;
+  /** Ce qu'il faut dire du nombre tapé (`null` : rien) : à rendre par NoteQuantite, sous le champ. */
+  onNote?: (note: string | null) => void;
   libelle: string;
   className?: string;
   /** Rien d'achetable (une déclinaison épuisée) : le chiffre se grise, comme « − » et « + ». */
@@ -37,9 +56,10 @@ export function ChampQuantite({
 
   const valide = () => {
     if (texte === null) return;
-    const n = Number.parseInt(texte, 10);
+    const lue = lisQuantite(texte, minimum, maximum);
     setTexte(null);
-    if (Number.isFinite(n) && n > 0 && borne(n) !== valeur) onChange(borne(n));
+    if (lue && lue.quantite !== valeur) onChange(lue.quantite);
+    onNote?.(lue ? phrase(lue) : null);
   };
 
   const touche = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -51,6 +71,7 @@ export function ChampQuantite({
       const n = borne(valeur + (e.key === "ArrowUp" ? 1 : -1));
       setTexte(null);
       if (n !== valeur) onChange(n);
+      onNote?.(null);
     } else if (e.key === "Escape" && texte !== null) {
       setTexte(null);
     }
@@ -60,14 +81,13 @@ export function ChampQuantite({
     <input
       type="text"
       inputMode="numeric"
-      pattern="[0-9]*"
       autoComplete="off"
       enterKeyHint="done"
       className={className ?? "qte-saisie"}
       aria-label={libelle}
       disabled={disabled}
       value={texte ?? String(valeur)}
-      onChange={(e) => setTexte(chiffresLatins(e.target.value).replace(/\D/g, "").slice(0, 6))}
+      onChange={(e) => setTexte(saisieQuantite(e.target.value))}
       onFocus={(e) => e.target.select()}
       onBlur={valide}
       onKeyDown={touche}

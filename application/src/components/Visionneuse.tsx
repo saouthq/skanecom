@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "@/components/ImageFichier";
 import { Chevron, Croix } from "./Icones";
+import { fermeAuRetour } from "@/lib/retour-ferme";
 import { t } from "@/lib/i18n";
 import type { PhotoAffichable } from "./Photo";
 
@@ -52,6 +53,14 @@ export function Visionneuse({
     const p = piste.current;
     if (p) p.scrollTo({ left: depart * p.clientWidth * (document.dir === "rtl" ? -1 : 1), behavior: "instant" });
   }, [depart]);
+
+  // « Retour », au téléphone, referme la photo et laisse la fiche où elle était (lib/retour-ferme.ts).
+  const ouverte = depart !== null;
+  useEffect(() => {
+    if (!ouverte) return;
+    const oublie = fermeAuRetour(() => dialogue.current?.close());
+    return () => oublie(false);
+  }, [ouverte]);
 
   const va = (i: number) => {
     const p = piste.current;

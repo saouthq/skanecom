@@ -584,6 +584,15 @@ export const fr = {
     effacerAria: "Effacer les produits vus récemment",
   },
 
+  /** Le nombre tapé qu'on ne peut pas commander tel quel (lib/quantite.ts). */
+  quantite: {
+    entier: (n: number) => `En pièces entières : ${n}.`,
+    minimum: (n: number) => (n > 1 ? `Se commande par ${n} au moins.` : "Une pièce au moins."),
+    maximum: (n: number) => (n >= 999 ? `Au plus ${n} pièces par article.` : `Il n'en reste que\u00a0${n}.`),
+    /** Au panier : zéro ne retire pas l'article, un bouton est là pour cela. */
+    zeroAuPanier: "Une pièce au moins. Pour l'enlever, touchez « Retirer ».",
+  },
+
   panier: {
     palierApplique: (n: number, prix: string) => `${n} pour ${prix}`,
     titre: "Votre panier",
@@ -618,6 +627,10 @@ export const fr = {
     titreCompte: (n: number) => `Panier (${n})`,
     resteAvantGratuite: (montant: string) => `Plus que ${montant} pour la livraison offerte.`,
     gratuiteAtteinte: "La livraison vous est offerte.",
+    /** Plus que ce qui reste (components/ManquesPanier.tsx). */
+    pasAutant: "Il n'en reste pas autant : baissez la quantité.",
+    ramenerDe: (libelle: string, n: number) => `Ramener à ${n} : ${libelle}`,
+    aAjuster: (n: number) => (n > 1 ? "Des articles dépassent ce qui reste : ajustez-les ci-dessus." : "Un article dépasse ce qui reste : ajustez-le ci-dessus."),
     commander: "Commander",
   },
 
@@ -795,19 +808,31 @@ export const fr = {
     ttc: "TTC",
     quantite: (n: number) => `Quantité : ${n}`,
     indisponible: "N'est plus disponible.",
-    reste: (n: number) => `Il n'en reste que ${n}.`,
+    reste: (n: number) => `Il n'en reste que\u00a0${n}.`,
     sousMinimum: (n: number) => `Se commande par ${n} au moins.`,
     ajuster: (n: number) => `Passer à ${n}`,
+    ramener: (n: number) => `Ramener à ${n}`,
     retirer: "Retirer",
     calcul: "Calcul du total",
 
     confirmer: "Confirmer la commande",
     envoi: "Envoi de la commande",
+    /** Une saisie qui étonne (lib/saisie-douteuse.ts) : demandée une seconde fois, jamais refusée. */
+    nomDoute: "C'est bien votre nom ?",
+    nomDouteAide: "Le livreur vous demandera à ce nom.",
+    adresseDoute: "Le livreur trouvera-t-il avec cette adresse ?",
+    adresseDouteAide: "Une rue, un immeuble ou un repère l'aide.",
+    douteCorriger: "Corriger",
+    douteGarder: "Oui, c'est bien ça",
     aCorriger: "Quelques informations manquent : elles sont signalées ci-dessous.",
     horsLigne: "La connexion a été coupée. Réessayez : votre commande ne sera pas passée deux fois.",
     totalChange: "Un prix ou un frais a changé. Vérifiez le nouveau total, puis confirmez.",
     relancePaniers: "Si vous ne finissez pas votre commande, la boutique pourra vous écrire une fois pour vous la rappeler.",
     stockChange: "Un article n'est plus disponible dans la quantité demandée. Ajustez le récapitulatif.",
+    /** Le refus nomme l'article, et se corrige sur place (« Ramener à 8 »). */
+    manqueReste: (article: string, n: number) => `${article} : il n'en reste que\u00a0${n}.`,
+    manqueRien: (article: string) => `${article} : plus disponible.`,
+    manquePasAutant: (article: string) => `${article} : il n'en reste pas autant, baissez la quantité.`,
     toutIndisponible: (n: number) => (n > 1 ? "Ces articles ne sont plus disponibles" : "Cet article n'est plus disponible"),
     toutIndisponibleTexte: (n: number) =>
       n > 1
@@ -884,6 +909,8 @@ export const fr = {
     raisonInvalide: "La raison sociale de la société, telle qu'elle doit paraître sur la facture.",
     matricule: "Matricule fiscal",
     matriculeAide: "Par exemple 1234567A/M/000.",
+    /** La société du compte pro, reprise (N032). */
+    reprise: "Reprise de votre compte professionnel. Vous pouvez la changer pour cette commande.",
     matriculeInvalide: "Le matricule fiscal : sept chiffres et une lettre, puis le reste (1234567A/M/000).",
     identique: "Adresse de facturation : la même que celle de la livraison",
     adresse: "Adresse de facturation",
@@ -960,6 +987,9 @@ export const fr = {
     prixPublic: "Prix public",
     economie: (montant: string) => `Vous économisez ${montant}`,
     tarifApplique: "Tarif professionnel appliqué",
+    /** Au prix public, le panier passait le seuil ; au tarif pro, il ne le passe plus (N034). */
+    seuilPro: (seuil: string, manque: string) =>
+      `La livraison est offerte dès ${seuil}, comptés à vos prix pro : il vous manque ${manque}. D'ici là, elle s'ajoute au total.`,
   },
 
   devis: {
@@ -972,6 +1002,7 @@ export const fr = {
     panierVideTexte: "Ajoutez les articles de votre chantier, puis revenez demander votre devis.",
     articles: (n: number) => `${n} article${n > 1 ? "s" : ""}`,
     prixIndicatif: "Prix catalogue, à titre indicatif",
+    prixIndicatifPro: "Vos prix pro, à titre indicatif",
     connexionTitre: (v: Verification) => (v === "sms" ? "Votre numéro, pour recevoir la réponse" : "Connectez-vous, pour recevoir la réponse"),
     connexionTexte: (v: Verification) =>
       v === "sms"
@@ -1212,6 +1243,11 @@ export const fr = {
         erreur: "L'annulation n'a pas abouti. Réessayez dans un instant.",
       } as Record<string, string>,
     },
+    /** Le même numéro, mais une commande passée depuis un compte ouvert par e-mail : dit, sans rien en montrer. */
+    ailleursTitre: "Une commande passée avec votre numéro est dans un autre compte,",
+    ailleursTexte: "ouvert avec une adresse e-mail. Connectez-vous avec cette adresse pour la voir, ou suivez-la avec son numéro.",
+    ailleursEmail: "Me connecter par e-mail",
+    ailleursSuivi: "La suivre avec son numéro",
     supprimer: {
       ouvrir: "Supprimer mon compte",
       texte: (boutique: string) =>
@@ -1237,6 +1273,17 @@ export const fr = {
     passeeLe: (date: string) => `Passée le ${date}`,
     /** Sous une commande pas encore partie : la changer ou l'annuler, c'est la boutique qu'on prévient. */
     changerCommande: "Quelque chose à changer, ou l'annuler ?",
+    /** Le nom et l'adresse se corrigent au-dessus : reste le reste. */
+    changerArticles: "Changer un article, ou l'annuler ?",
+    changerArticlesSeuls: "Changer un article ?",
+    /** Aucun moyen de joindre la boutique n'est donné : l'issue qui reste. */
+    auMomentDeLAppel: "Dites-le à la boutique quand elle vous appelle pour confirmer.",
+    refuserALaRemise: "Vous pouvez refuser le colis quand le livreur vous le présente : vous ne payez alors rien.",
+    neVenezPas: "Ne passez pas la retirer : vous n'aurez rien à payer.",
+    laContacter: "Écrire à la boutique",
+    ou: "ou",
+    ouAppeler: "l'appeler",
+    annulerCompte: "Pour l'annuler vous-même, ouvrez « Mes commandes »",
     ecrireBoutique: "Écrire à la boutique",
     appelerBoutique: "Appeler la boutique",
     messageCommande: (numero: string) => `Bonjour, à propos de ma commande ${numero} : `,
@@ -1562,10 +1609,91 @@ export const fr = {
     ruptureExpliquee: (valeurs: string) =>
       `${valeurs} : en rupture. Choisissez-la pour qu'on vous prévienne de son retour.`,
   },
+  /** La réponse à une demande de compte professionnel (lib/courriels/compte-pro.ts). */
+  courrielPro: {
+    valide: {
+      sujet: (boutique: string) => `Votre compte professionnel est ouvert — ${boutique}`,
+      apercu: (raison: string) => `${raison} : vos prix pro s'affichent dès maintenant.`,
+      titre: "Votre compte professionnel est ouvert",
+      texte: (raison: string) => `La demande de ${raison} est acceptée. Connectez-vous comme d'habitude : vos prix professionnels s'affichent sur les fiches, au panier et à la commande.`,
+      bouton: "Voir le catalogue à mes prix",
+    },
+    refuse: {
+      sujet: (boutique: string) => `Votre demande de compte professionnel — ${boutique}`,
+      apercu: (raison: string) => `La réponse à la demande de ${raison}.`,
+      titre: "Votre demande n'a pas été acceptée",
+      texte: (raison: string) => `La boutique n'a pas ouvert de compte professionnel pour ${raison}. Vous pouvez commander au prix public, et compléter votre demande si elle a changé.`,
+      bouton: "Revoir ma demande",
+    },
+    motif: (motif: string) => `La boutique précise : ${motif}`,
+    raison: (boutique: string) => `Vous recevez cet e-mail parce que vous avez demandé un compte professionnel à ${boutique}.`,
+    smsValide: (boutique: string) => `${boutique} : votre compte professionnel est ouvert. Connectez-vous : vos prix pro s'affichent.`,
+    smsRefuse: (boutique: string) => `${boutique} : votre demande de compte professionnel n'est pas acceptée. La raison est dans votre compte.`,
+  },
+
+  /** Garder une trace de sa commande, sur la page de fin (components/GarderCommande.tsx). */
+  garder: {
+    titre: "Gardez une trace",
+    numero: "Notez ce numéro :",
+    copier: "Copier",
+    copie: "Copié",
+    aide: "Avec votre téléphone, il retrouve la commande à tout moment :",
+    parEmail: (email: string | null) => (email ? `La confirmation part à ${email}.` : "La confirmation part à votre adresse e-mail."),
+    parSms: "Un SMS vous arrive à chaque étape.",
+    parWhatsapp: "Un message WhatsApp vous arrive à chaque étape.",
+    email: "Recevoir la confirmation par e-mail",
+    envoyer: "L'envoyer",
+    envoi: "Envoi…",
+    deja: "Une adresse est déjà notée : elle se change dans « Mes informations ».",
+    erreur: "L'adresse n'a pas pu être notée. Réessayez dans un instant.",
+    whatsapp: "L'envoyer à la boutique sur WhatsApp",
+    messageWhatsapp: (numero: string, total: string) => `Bonjour, je viens de passer la commande ${numero} (${total}) sur votre boutique.`,
+  },
+
+  /** Corriger sa commande tant que la boutique ne l'a pas confirmée (components/CorrigerCommande.tsx). */
+  corriger: {
+    ouvrir: "Corriger le nom ou l'adresse",
+    ouvrirNom: "Corriger le nom",
+    uneFaute: "Une faute ?",
+    texte: "La boutique ne l'a pas encore confirmée : ce que vous corrigez ici part avec la commande.",
+    texteSuivi: "Écrivez le nom, l'adresse, ou les deux. Celle que la commande porte ne s'affiche pas ici : ce numéro et ce téléphone ne suffisent pas à la lire.",
+    enregistrer: "Enregistrer",
+    envoi: "Enregistrement…",
+    fermer: "Fermer",
+    faite: "C'est corrigé : la boutique le voit.",
+    nouveauxFrais: (apres: string, avant: string) => `Livraison à cette adresse : ${apres} (avant : ${avant}).`,
+    nouveauTotal: (total: string) => `Vous paierez ${total}.`,
+    accepter: "D'accord, corriger",
+    revenir: "Garder l'ancienne",
+    proposition: (numero: string) => `Votre commande ${numero} garde l'ancienne adresse : l'envoyer à celle-ci ?`,
+    propositionNom: (numero: string) => `Votre commande ${numero} garde l'ancien nom : le corriger aussi ?`,
+    appliquer: "Oui, corriger la commande",
+    laisser: "Non, la laisser",
+    appliquee: (numero: string) => `La commande ${numero} est corrigée aussi.`,
+    refus: {
+      reglage: "La boutique préfère l'entendre de vous : dites-le-lui quand elle vous appelle, ou écrivez-lui.",
+      confirmee: "La boutique vient de la confirmer : dites-lui la bonne adresse au plus vite, le colis se prépare.",
+      facturee: "Sa facture est déjà faite : voyez avec la boutique.",
+      payee: "Elle est déjà payée, et la livraison à cette adresse n'a pas le même prix : voyez avec la boutique.",
+      devis: "Elle vient d'un devis, au prix convenu : voyez avec la boutique pour une autre région.",
+      hors_zone: "La boutique ne livre pas ce gouvernorat.",
+      introuvable: "Cette commande n'est pas retrouvée. Rechargez la page.",
+      anonyme: "Votre session a expiré : reconnectez-vous pour la corriger.",
+      essais: "Trop d'essais : réessayez dans une heure, ou appelez la boutique.",
+      nom: "Le nom du destinataire, en deux lettres au moins.",
+      ligne1: "La rue et le numéro, l'immeuble ou un repère.",
+      ville: "La ville ou la délégation.",
+      gouvernorat: "Choisissez le gouvernorat.",
+      code_postal: "Le code postal compte quatre chiffres.",
+      erreur: "Ce n'est pas passé. Réessayez dans un instant.",
+    } as Record<string, string>,
+  },
+
   suivi: {
     titre: "Suivre ma commande",
     etiquette: "Sans compte",
-    chapo: "Le numéro de la commande — dans le message de confirmation — et le téléphone qui l'a passée suffisent.",
+    // « Dans le message de confirmation » : la plupart des boutiques n'en envoient pas (N013).
+    chapo: "Il faut deux choses : le numéro de la commande, affiché à la fin de l'achat, et le téléphone qui l'a passée.",
     numero: "Numéro de commande",
     numeroAide: (exemple: string) => `Par exemple ${exemple}`,
     telephone: "Téléphone",
@@ -1810,6 +1938,14 @@ export const fr = {
         apercu: (qui: string) => `${qui} a annulé sa commande avant votre appel.`,
         titre: "Une commande annulée par le client",
         texte: (qui: string) => `${qui} a annulé sa commande depuis son compte, avant que vous la confirmiez. Ne la préparez pas : le stock est revenu.`,
+        bouton: "L'ouvrir dans le backoffice",
+        raison: "Vous recevez cet e-mail parce que votre boutique prévient son équipe à chaque commande (réglage « Prévenir l'équipe par e-mail »).",
+      },
+      equipeCorrigee: {
+        sujet: (numero: string) => `Commande ${numero} : adresse corrigée par le client`,
+        apercu: (qui: string) => `${qui} a corrigé son nom ou son adresse avant votre appel.`,
+        titre: "Une adresse corrigée par le client",
+        texte: (qui: string) => `${qui} a corrigé le nom ou l'adresse de sa commande avant que vous la confirmiez. La bonne est ci-dessous ; l'historique de la commande garde l'ancienne.`,
         bouton: "L'ouvrir dans le backoffice",
         raison: "Vous recevez cet e-mail parce que votre boutique prévient son équipe à chaque commande (réglage « Prévenir l'équipe par e-mail »).",
       },

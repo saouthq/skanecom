@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { Enveloppe, Telephone } from "./Icones";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
-import { chiffresTelephone, estFixe, telephoneLisible } from "@/lib/commande";
+import { chiffresTelephone, demandeGardee, estFixe, gardeDemande, telephoneLisible } from "@/lib/commande";
 import { CHIFFRES_CODE, canauxDe, emailValide, suggestionEmail, type Canal, type Verification } from "@/lib/connexion";
 import { SuggestionEmail } from "./SuggestionEmail";
 import { t } from "@/lib/i18n";
@@ -24,6 +24,9 @@ import { useControleRobot } from "@/lib/turnstile-navigateur";
    ========================================================================== */
 
 const ATTENTE_RENVOI = 30;
+const rienAEcouter = () => () => {};
+/** La boutique de la page, posée par le layout sur <html data-boutique>. */
+const boutiqueDeLaPage = () => document.documentElement.dataset.boutique ?? "boutique";
 
 type Envoye = { canal: Canal; valeur: string };
 
@@ -34,6 +37,7 @@ export function Identification({
   erreurExterne,
   refSaisie,
   surConnexion,
+  canalDabord,
 }: {
   verification: Verification;
   /** Le bouton « Recevoir le code » : plein, ou en second (dans le tunnel). */
@@ -45,10 +49,12 @@ export function Identification({
   /** Le champ de saisie, pour que le formulaire autour y mette le focus. */
   refSaisie?: (el: HTMLInputElement | null) => void;
   surConnexion?: () => void;
+  /** Le canal proposé d'abord, s'il est ouvert (« retrouver la commande passée par e-mail »). */
+  canalDabord?: Canal;
 }) {
   const id = useId();
   const canaux = canauxDe(verification);
-  const [canal, setCanal] = useState<Canal>(canaux[0]);
+  const [canal, setCanal] = useState<Canal>(canalDabord && canaux.includes(canalDabord) ? canalDabord : canaux[0]);
   const [etape, setEtape] = useState<"saisie" | "code">("saisie");
   const [telephone, setTelephone] = useState("");
   const [email, setEmail] = useState("");
@@ -72,6 +78,23 @@ export function Identification({
   // La vérification anti-robots (Turnstile, avec les clés de la plateforme) : un SMS coûte, et des codes
   // par e-mail envoyés en rafale au nom de la boutique fermeraient la porte aux vrais clients.
   const { zone: zoneRobot, jeton: jetonRobot } = useControleRobot(etape);
+
+  // Le code demandé avant de quitter la page (lire le SMS dans sa messagerie, N016) : on y revient, le code
+  // attendu est le même. Relu une fois le navigateur là : la page servie est la même pour tous.
+  const navigateur = useSyncExternalStore(rienAEcouter, () => true, () => false);
+  const [demandeRelue, setDemandeRelue] = useState(false);
+  if (navigateur && !demandeRelue) {
+    setDemandeRelue(true);
+    const demande = demandeGardee(boutiqueDeLaPage());
+    if (demande && canaux.includes(demande.canal)) {
+      setCanal(demande.canal);
+      if (demande.canal === "sms") setTelephone(demande.valeur.replace(/^\+216/, ""));
+      else setEmail(demande.valeur);
+      setEnvoye({ canal: demande.canal, valeur: demande.valeur });
+      setEtape("code");
+      setAttente(Math.max(0, ATTENTE_RENVOI - demande.age));
+    }
+  }
 
   useEffect(() => {
     if (attente <= 0) return;
@@ -150,6 +173,7 @@ export function Identification({
       setErreur(tropTot ? t.commande.smsTropTot : cible.canal === "sms" ? t.commande.smsEchec : t.connexion.emailEchec);
       return;
     }
+    gardeDemande(boutiqueDeLaPage(), { ...cible, le: Date.now() });
     setEnvoye(cible);
     setCode("");
     setEtape("code"); // le champ du code prend le focus en apparaissant
@@ -179,12 +203,14 @@ export function Identification({
       refCode.current?.select();
       return;
     }
+    gardeDemande(boutiqueDeLaPage(), null);
     setEtape("saisie");
     setCode("");
     surConnexion?.();
   }
 
   function modifier() {
+    gardeDemande(boutiqueDeLaPage(), null);
     retourSaisie.current = true;
     setErreur(null);
     setEtape("saisie");
@@ -337,12 +363,13 @@ export function Identification({
   );
 }
 
-export function Connexion({ titre, texte, verification, motDePasse = false }: {
+export function Connexion({ titre, texte, verification, motDePasse = false, canalDabord }: {
   titre: string;
   texte: string;
   verification: Verification;
   /** Réglage compte.mot_de_passe : « Se connecter avec un mot de passe » en plus du code. */
   motDePasse?: boolean;
+  canalDabord?: Canal;
 }) {
   const id = useId();
   // Le dernier choix de l'acheteur est gardé sur cet appareil (rien de personnel).
@@ -360,7 +387,7 @@ export function Connexion({ titre, texte, verification, motDePasse = false }: {
     <section className="compte-connexion" aria-labelledby={`${id}-titre`}>
       <h2 id={`${id}-titre`}>{titre}</h2>
       <p className="legende">{parMdp ? t.compte.espace.avecMotDePasse + "." : texte}</p>
-      {parMdp ? <ConnexionMotDePasse verification={verification} surCode={() => choisir("code")} /> : <Identification verification={verification} />}
+      {parMdp ? <ConnexionMotDePasse verification={verification} surCode={() => choisir("code")} /> : <Identification verification={verification} canalDabord={canalDabord} />}
       {motDePasse && !parMdp ? (
         <p className="compte-connexion-autre">
           <button type="button" className="btn-lien" onClick={() => choisir("mdp")}>{t.compte.espace.avecMotDePasse}</button>

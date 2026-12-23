@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
+import { CorrigerCommande } from "./CorrigerCommande";
 import { JoindreBoutique, ResumeCommande, type CommandeMienne, type Joindre } from "./Compte";
 import { t } from "@/lib/i18n";
 import { chiffresLatins } from "@/lib/chiffres";
@@ -14,7 +15,12 @@ import { chiffresLatins } from "@/lib/chiffres";
 
 type Reponse = { ok: true; commande: CommandeMienne } | { ok: false; raison: string; message?: string };
 
-export function SuiviCommande({ exemple, joindre = null }: { exemple: string; joindre?: Joindre | null }) {
+export function SuiviCommande({ exemple, joindre = null, annulation = false }: {
+  exemple: string;
+  joindre?: Joindre | null;
+  /** Réglage commande.annulation_client (avec des comptes) : elle s'annule depuis « Mes commandes ». */
+  annulation?: boolean;
+}) {
   const [numero, setNumero] = useState("");
   const [telephone, setTelephone] = useState("");
   const [enCours, setEnCours] = useState(false);
@@ -36,8 +42,8 @@ export function SuiviCommande({ exemple, joindre = null }: { exemple: string; jo
     }
   }, [commande]);
 
-  async function chercher(e: React.FormEvent) {
-    e.preventDefault();
+  async function chercher(e?: React.FormEvent) {
+    e?.preventDefault();
     if (enCours) return;
     setEnCours(true);
     setErreur(null);
@@ -66,7 +72,10 @@ export function SuiviCommande({ exemple, joindre = null }: { exemple: string; jo
       <div className="suivi-resultat" ref={resultat} tabIndex={-1}>
         <div className="compte-carte" data-statut={commande.statut}>
           <ResumeCommande c={commande} />
-          <JoindreBoutique c={commande} joindre={joindre} />
+          {commande.corrigeable ? (
+            <CorrigerCommande numero={commande.numero} telephone={telephone} adresse={null} retrait={commande.mode_livraison === "retrait"} surCorrection={() => void chercher()} />
+          ) : null}
+          <JoindreBoutique c={commande} joindre={joindre} annulable={annulation && !commande.payee_en_ligne ? "compte" : null} />
         </div>
         <button type="button" className="btn-lien legende" onClick={() => { retourAuFormulaire.current = true; setCommande(null); setNumero(""); }}>
           {t.suivi.autre}

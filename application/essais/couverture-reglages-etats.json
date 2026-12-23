@@ -184,6 +184,17 @@
         ]
       }
     },
+    "commande.correction_client": {
+      "effet": "le client corrige le nom et l'adresse d'une commande reçue, ou le dit à la boutique",
+      "etats": {
+        "non": [
+          "supabase/tests/251_corriger_commande.sql » commande.correction_client éteint : il le dit à la boutique"
+        ],
+        "oui": [
+          "supabase/tests/251_corriger_commande.sql » enregistrée au total vu"
+        ]
+      }
+    },
     "commande.courriel_equipe": {
       "effet": "l'équipe reçoit un e-mail à chaque commande de la vitrine et à chaque annulation par le client",
       "etats": {

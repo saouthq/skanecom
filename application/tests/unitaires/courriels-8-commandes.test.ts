@@ -376,6 +376,15 @@ describe("courrielCommande — à l'équipe de la boutique", () => {
   });
 });
 
+describe("corrigée par le client (…_corriger_commande)", () => {
+  test("l'équipe lit la bonne adresse, et sait que l'ancienne est dans l'historique", () => {
+    const c = courrielCommande(maymar, du("equipe_corrigee"), liens);
+    expect(c.sujet).toBe("Commande CMD-2026-00042 : adresse corrigée par le client");
+    expect(c.texte).toContain("a corrigé le nom ou l'adresse de sa commande");
+    expect(c.texte).toContain("/gestion/maymar/commandes/CMD-2026-00042");
+  });
+});
+
 describe("tourCourriels — un tour de la file", () => {
   test("la file illisible : rien ne part, l'erreur de la base est dite", async () => {
     repondRpc = () => ({ data: null, error: { message: "permission refusée" } });

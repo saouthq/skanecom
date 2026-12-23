@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Photo } from "./Photo";
-import { EtatStock } from "./EtatStock";
+import { EtatCarte, MarqueurCarte } from "./StockCarte";
 import { AjoutRapide } from "./AjoutRapide";
 import { AjoutCarte, MAX_CHOIX_CARTE, type ChoixCarte } from "./AjoutCarte";
 import { BoutonFavori } from "./BoutonFavori";
@@ -20,7 +20,6 @@ import {
   minimumVariante,
   prixDepuis,
   sePrecommande,
-  stockTotal,
   valeursAxe,
   type Produit,
 } from "@/lib/catalogue";
@@ -119,13 +118,7 @@ export function CarteProduit(props: Props) {
 
 function CarteEditoriale({ produit, tailles, prixBarres = false, prioritaire = false, prixMasques = false, choix = "" }: Props) {
   const prix = prixMasques ? null : prixDepuis(produit);
-  const etat = prixMasques ? "en-stock" : etatProduit(produit);
-  // Épuisé, mais un arrivage annoncé l'apporte : il se précommande.
-  const precommande = etat === "rupture" && sePrecommande(produit);
   const couleurs = colorisDe(produit);
-  const reduction = prixBarres && !prixMasques ? remise(produit) : null;
-  const marqueur =
-    precommande ? t.precommande.etat : etat === "rupture" ? t.stock.epuise : etat === "faible" ? t.stock.faible(stockTotal(produit)) : reduction ? `−${reduction} %` : null;
   const autres = declinaisons(produit);
   const ajout = choixCarte(produit);
   const paliers = paliersDe(produit.paliers);
@@ -141,7 +134,8 @@ function CarteEditoriale({ produit, tailles, prixBarres = false, prioritaire = f
         prioritaire={prioritaire}
         nom={champ(produit, "nom")}
       >
-        {marqueur ? <span className="ed-marqueur" data-etat={precommande ? "precommande" : etat}>{marqueur}</span> : null}
+        {/* Épuisé, en précommande, « Plus que 2 », sinon la remise. */}
+        {prixMasques ? null : <MarqueurCarte produitId={produit.id} variantes={produit.variantes} reduction={prixBarres ? remise(produit) : null} />}
       </Photo>
       <span className="ed-carte-corps">
         {/* La marque (réglage catalogue.marque_carte : la feuille la montre). */}
@@ -176,7 +170,6 @@ function CarteEditoriale({ produit, tailles, prixBarres = false, prioritaire = f
 function CarteTechnique({ produit, tailles, prixBarres = false, prioritaire = false, prixMasques = false, choix = "" }: Props) {
   const prix = prixMasques ? null : prixDepuis(produit);
   const etat = etatProduit(produit);
-  const restant = stockTotal(produit);
   const precommande = etat === "rupture" && sePrecommande(produit);
   const reduction = prixBarres && !prixMasques ? remise(produit) : null;
   const unique = produit.variantes.length === 1 ? produit.variantes[0] : null;
@@ -187,6 +180,13 @@ function CarteTechnique({ produit, tailles, prixBarres = false, prioritaire = fa
   const prixBarre = unique && prixBarres && unique.prix_barre_millimes ? unique.prix_barre_millimes : null;
   // Les caractéristiques que la boutique montre sur la carte (B9) : l'alimentation, la plateforme de batterie…
   const pastilles = (produit.caracteristiques ?? []).filter((c) => c.en_carte).slice(0, 3);
+
+  // Rien à ajouter d'ici : la fiche.
+  const versFiche = (texte: string) => (
+    <Link className="btn btn-second btn-bloc te-carte-choisir" href={`/produit/${produit.slug}${choix}`} aria-label={`${texte} — ${nom}`}>
+      {texte}
+    </Link>
+  );
 
   return (
     <article className="te-carte">
@@ -216,7 +216,7 @@ function CarteTechnique({ produit, tailles, prixBarres = false, prioritaire = fa
       <BoutonFavori slug={produit.slug} nom={nom} className="carte-favori" />
       <BoutonComparer slug={produit.slug} nom={nom} photo={produit.images[0]?.chemin ?? null} className="te-carte-comparer" />
       <div className="te-carte-bas">
-        {prixMasques ? null : precommande ? <span className="etat etat-precommande">{t.precommande.etat}</span> : <EtatStock etat={etat} restant={restant} />}
+        {prixMasques ? null : <EtatCarte produitId={produit.id} variantes={produit.variantes} />}
         {prix !== null ? (
           <p className="te-carte-prix">
             <PrixCarte classe="prix-carte" produitId={produit.id} variantes={produit.variantes} fort ttc />
@@ -239,12 +239,9 @@ function CarteTechnique({ produit, tailles, prixBarres = false, prioritaire = fa
             stock={unique.stock}
             nom={nom}
             produitId={produit.id}
+            repli={versFiche(t.produit.voir)}
           />
-        ) : (
-          <Link className="btn btn-second btn-bloc te-carte-choisir" href={`/produit/${produit.slug}${choix}`} aria-label={`${t.produit.choisir} — ${nom}`}>
-            {etat === "rupture" && !precommande ? t.produit.voir : t.produit.choisir}
-          </Link>
-        )}
+        ) : versFiche(etat === "rupture" && !precommande ? t.produit.voir : t.produit.choisir)}
       </div>
     </article>
   );

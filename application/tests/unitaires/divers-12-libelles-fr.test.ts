@@ -417,7 +417,7 @@ describe("commande — le tunnel", () => {
     expect(fr.commande.retractation(7)).toBe("Vous pouvez vous rétracter dans les 7 jours ouvrables qui suivent la réception.");
     expect(fr.commande.supplementPoids("12 kg")).toBe("dont supplément poids (12 kg)");
     expect(fr.commande.quantite(2)).toBe("Quantité : 2");
-    expect(fr.commande.reste(1)).toBe("Il n'en reste que 1.");
+    expect(fr.commande.reste(1)).toBe("Il n'en reste que\u00a01.");
     expect(fr.commande.sousMinimum(6)).toBe("Se commande par 6 au moins.");
     expect(fr.commande.ajuster(6)).toBe("Passer à 6");
   });
@@ -789,6 +789,9 @@ describe("e-mails", () => {
     expect(c.equipeAnnulee.sujet("CMD-1")).toBe("Commande CMD-1 annulée par le client");
     expect(c.equipeAnnulee.apercu("Amel")).toBe("Amel a annulé sa commande avant votre appel.");
     expect(c.equipeAnnulee.texte("Amel")).toContain("Ne la préparez pas : le stock est revenu.");
+    expect(c.equipeCorrigee.sujet("CMD-1")).toBe("Commande CMD-1 : adresse corrigée par le client");
+    expect(c.equipeCorrigee.apercu("Amel")).toContain("avant votre appel");
+    expect(c.equipeCorrigee.texte("Amel")).toContain("l'historique de la commande garde l'ancienne");
   });
   test("le récapitulatif : remise avec ou sans code, paiement, colis", () => {
     const c = fr.courriels.commande;

@@ -2,6 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { supabaseNavigateur } from "./supabase-navigateur";
+import type { LignePanier } from "./panier-contrat";
 
 /* ============================================================================
    LES PRIX PRO DANS LA VITRINE (module comptes_pro) — la page servie est la
@@ -98,4 +99,23 @@ export function usePrixPro(produits: string[]): PrixPro {
 export function prixApplique(pro: PrixPro, variante: { id: string; prix_millimes: number }): number {
   const p = pro[variante.id];
   return p !== undefined && p < variante.prix_millimes ? p : variante.prix_millimes;
+}
+
+/** Un panier rempli avant de se connecter (ou d'être validé), relu aux prix pro ; `pro` : au moins une ligne y est.
+ *  Au prix public, il promettait la livraison offerte que la commande reprenait (N034). */
+export function auxPrixPro(pros: PrixPro, lignes: LignePanier[]): { lignes: LignePanier[]; pro: boolean } {
+  return {
+    lignes: lignes.map((l) => {
+      const prix = prixApplique(pros, { id: l.varianteId, prix_millimes: l.prixMillimesAjout });
+      return prix === l.prixMillimesAjout ? l : { ...l, prixMillimesAjout: prix };
+    }),
+    pro: lignes.some((l) => (pros[l.varianteId] ?? Infinity) <= l.prixMillimesAjout),
+  };
+}
+
+/** Le panier de la page, aux prix de qui le regarde. */
+export function usePanierPro<P extends { lignes: LignePanier[] }>(panier: P): { panier: P; pro: boolean } {
+  const pros = usePrixPro([...new Set(panier.lignes.map((l) => l.produitId).filter((x): x is string => Boolean(x)))]);
+  const { lignes, pro } = auxPrixPro(pros, panier.lignes);
+  return { panier: { ...panier, lignes }, pro };
 }

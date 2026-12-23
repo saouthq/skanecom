@@ -118,7 +118,6 @@ function PageVente({ rang, section, produit, cadre, donnees, premiere }: {
     <section className="pv-vente" data-section={rang >= 0 ? rang : undefined} aria-label={nom}>
       <FournisseurSelection produit={produit}>
         <VenteMonoproduit
-          produit={produit}
           galerie={<GalerieEditoriale photos={photosDeLaFiche(produit, varianteParDefaut(produit))} nom={nom} />}
           tete={tete}
           assurances={assurances}
@@ -136,6 +135,7 @@ function PageVente({ rang, section, produit, cadre, donnees, premiere }: {
             cod: cadre.livraison.cod,
             konnect: cadre.konnectActif,
             factureSociete: cadre.factureSociete,
+            comptesPro: cadre.comptesPro,
             gouvernorats: donnees.vente?.gouvernorats ?? [],
             retractationJours: identiteLegale(cadre).retractationJours,
             retrait: cadre.retrait,

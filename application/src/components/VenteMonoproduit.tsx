@@ -10,15 +10,16 @@ import { Tunnel } from "./Tunnel";
 import { Coche } from "./Icones";
 import { ContactProduit, type ContactVente } from "./ContactProduit";
 import { useSelection } from "./SelectionVariante";
-import { ChampQuantite } from "./ChampQuantite";
+import { ChampQuantite, NoteQuantite } from "./ChampQuantite";
 import { ajouteAuPanier, annonceAjout } from "@/lib/panier";
 import { photoVisible } from "@/lib/envol";
+import { doubleAppui } from "@/lib/double-appui";
 import { evenementPub } from "@/lib/pixels";
 import { signaleEtape } from "@/lib/etapes-visite";
 import { usePrixPro } from "@/lib/prix-pro";
 import { paliersDe, totalAvecPaliers } from "@/lib/paliers";
 import { formatePrix } from "@/lib/prix";
-import { etatVariante, minimumVariante, type Produit } from "@/lib/catalogue";
+import { etatVariante, minimumVariante } from "@/lib/catalogue";
 import { champ, t } from "@/lib/i18n";
 
 /* ============================================================================
@@ -41,9 +42,8 @@ import { champ, t } from "@/lib/i18n";
 type ProprietesTunnel = Omit<ComponentProps<typeof Tunnel>, "express" | "integre">;
 
 export function VenteMonoproduit({
-  produit, galerie, tete, assurances, tunnel, prixBarres, prevenirRetour, rappel, contact = null,
+  galerie, tete, assurances, tunnel, prixBarres, prevenirRetour, rappel, contact = null,
 }: {
-  produit: Produit;
   /** Les photos (rendues par le serveur). */
   galerie: ReactNode;
   /** Le surtitre, le titre, la note, la promesse (rendus par le serveur). */
@@ -58,7 +58,8 @@ export function VenteMonoproduit({
   /** Un site vitrine (sans commande en ligne) : ni offres ni formulaire, les moyens de joindre la boutique. */
   contact?: ContactVente | null;
 }) {
-  const { choix, setChoix, variante, aChoisir, marqueChoisi } = useSelection();
+  // Le produit au stock de maintenant (SelectionVariante.tsx), pas à celui de la page gardée en cache.
+  const { produit, choix, setChoix, variante, aChoisir, marqueChoisi } = useSelection();
   // La taille que « Commander » ou « Ajouter » réclame (revue de Luna, R4).
   const [manque, setManque] = useState<string | null>(null);
   const exigeChoix = (e: { preventDefault: () => void }) => {
@@ -72,6 +73,7 @@ export function VenteMonoproduit({
   };
   const minimum = minimumVariante(variante);
   const [quantite, setQuantite] = useState(minimum);
+  const [noteQuantite, setNoteQuantite] = useState<string | null>(null);
   const [ajoute, setAjoute] = useState(false);
 
   const prixPros = usePrixPro([produit.id]);
@@ -92,6 +94,7 @@ export function VenteMonoproduit({
     setDeclinaisonVue(cleDeclinaison);
     setQuantite((q) => Math.max(minimum, Math.min(q, Math.max(minimum, stock))));
     setAjoute(false);
+    setNoteQuantite(null);
   }
 
   // Le produit regardé : le pixel (une fois), et l'étape de l'entonnoir après deux secondes sur la page.
@@ -147,7 +150,7 @@ export function VenteMonoproduit({
 
   const auPanier = (e: MouseEvent<HTMLButtonElement>) => {
     if (exigeChoix(e)) return;
-    if (!variante || !disponible) return;
+    if (!variante || !disponible || doubleAppui(variante.id)) return;
     const image =
       variante.image_chemin ??
       produit.images.find((i) => i.variante_id === variante.id)?.chemin ??
@@ -155,6 +158,7 @@ export function VenteMonoproduit({
     ajouteAuPanier(
       {
         varianteId: variante.id,
+        produitId: produit.id,
         produitSlug: produit.slug,
         sku: variante.sku,
         libelle: libelle(),
@@ -223,15 +227,18 @@ export function VenteMonoproduit({
 
             {/* Sans prix par quantité, la quantité se règle à la main. */}
             {!paliers.length && disponible && !contact ? (
+              <>
               <div className="qte pv-qte" role="group" aria-label={t.produit.quantite}>
-                <button type="button" aria-label={t.produit.retirerUnArticle} disabled={quantite <= minimum} onClick={() => setQuantite((q) => Math.max(minimum, q - 1))}>
+                <button type="button" aria-label={t.produit.retirerUnArticle} disabled={quantite <= minimum} onClick={() => { setQuantite((q) => Math.max(minimum, q - 1)); setNoteQuantite(null); }}>
                   −
                 </button>
-                <ChampQuantite valeur={quantite} minimum={minimum} maximum={stock} libelle={t.produit.quantite} onChange={setQuantite} />
-                <button type="button" aria-label={t.produit.ajouterUnArticle} disabled={quantite >= stock} onClick={() => setQuantite((q) => Math.min(stock, q + 1))}>
+                <ChampQuantite valeur={quantite} minimum={minimum} maximum={stock} libelle={t.produit.quantite} onChange={setQuantite} onNote={setNoteQuantite} />
+                <button type="button" aria-label={t.produit.ajouterUnArticle} disabled={quantite >= stock} onClick={() => { setQuantite((q) => Math.min(stock, q + 1)); setNoteQuantite(null); }}>
                   +
                 </button>
               </div>
+              <NoteQuantite note={noteQuantite} />
+              </>
             ) : null}
 
             {contact ? (
