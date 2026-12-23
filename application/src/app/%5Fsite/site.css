@@ -65,7 +65,7 @@ body.sp {
 .sp-bouton-clair:hover { background: #E6E6E6; }
 .sp-bouton-petit { min-block-size: 2.625rem; padding: 0 1rem; font-size: 1rem; }
 
-.sp :is(.sp-comparer, .sp-comptoir details, .sp-plus) > summary { inline-size: fit-content; padding-block: .5rem; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .22em; cursor: pointer; list-style: none; }
+.sp :is(.sp-comparer, .sp-plus) > summary { inline-size: fit-content; padding-block: .5rem; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .22em; cursor: pointer; list-style: none; }
 .sp summary::-webkit-details-marker { display: none; }
 
 /* --- L'en-tête ------------------------------------------------------------------ */
@@ -73,7 +73,7 @@ body.sp {
 .sp-marque { font-size: 1.375rem; font-weight: 700; font-stretch: 112%; letter-spacing: -.04em; text-decoration: none; }
 .sp-nav { display: none; gap: clamp(1.25rem, 2.2vw, 2rem); }
 .sp-nav a, .sp-lien-discret { padding-block: .5rem; text-decoration: none; }
-.sp-nav a:hover, .sp-lien-discret:hover { text-decoration: underline; }
+.sp-nav a:hover, .sp-nav [aria-current], .sp-lien-discret:hover { text-decoration: underline; }
 .sp-entete-gestes { display: flex; align-items: center; gap: 1.5rem; }
 .sp-entete-gestes .sp-lien-discret { display: none; }
 @media (min-width: 1000px) { .sp-nav { display: flex; } .sp-entete-gestes .sp-lien-discret { display: inline; } }
@@ -164,20 +164,56 @@ body.sp {
 .sp-comptoir-telephone { inline-size: min(100%, 18rem); margin-inline: auto; border: 7px solid #000; border-radius: 34px; }
 .sp-comptoir figcaption { margin-block-start: 1rem; color: var(--sp-gris); font-size: .9375rem; }
 .sp-comptoir-texte > p { max-inline-size: 34ch; font-size: clamp(1.25rem, 1.8vw, 1.75rem); line-height: 1.35; letter-spacing: -.015em; text-wrap: pretty; }
-.sp-comptoir details { margin-block-start: 1.25rem; }
+.sp-comptoir-texte .sp-bouton { margin-block-start: 1.5rem; }
 @media (min-width: 800px) {
   .sp .sp-comptoir-large { display: block; inline-size: 88%; }
   .sp .sp-comptoir-telephone { position: absolute; inset-inline-end: 0; inset-block-end: -1rem; inline-size: 22%; border-width: 6px; border-radius: clamp(18px, 2.2vw, 32px); }
 }
 @media (min-width: 1100px) {
   .sp-comptoir { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); align-items: center; }
-  .sp-comptoir:has(details[open]) { grid-template-columns: minmax(0, 1fr); }
 }
-.sp-atouts { display: grid; gap: 1.75rem 3rem; padding-block-start: 1.25rem; }
+.sp-atouts { display: grid; gap: 2rem 3rem; }
 @media (min-width: 700px) { .sp-atouts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 1100px) { .sp-atouts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .sp-atouts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .sp-atout p { margin-block-start: .375rem; color: var(--sp-gris); }
 .sp-atout .sp-atout-formule { color: var(--sp-noir); font-size: .9375rem; }
+
+/* --- La page « Gestion » : les vrais écrans, posés sur du gris ou sur une photo ------------------------- */
+.sp-g-ouverture { display: grid; justify-items: start; gap: 1.25rem; }
+.sp-g-ouverture h1 { max-inline-size: 13ch; font-size: clamp(2.625rem, 7.4vw, 7.5rem); letter-spacing: -.055em; line-height: .98; }
+.sp-g-ouverture > p { max-inline-size: 34em; color: var(--sp-gris); font-size: clamp(1.125rem, 1.5vw, 1.5rem); line-height: 1.4; text-wrap: pretty; }
+.sp-g-ecrans { position: relative; inline-size: 100%; margin-block-start: clamp(1.25rem, 3vw, 2.5rem) !important; padding: clamp(1.5rem, 5vw, 5rem) clamp(1.5rem, 5vw, 5rem) 0; overflow: hidden; background: var(--sp-clair); }
+.sp .sp-g-ecrans .sp-comptoir-telephone { margin-block-end: -3rem; }
+@media (min-width: 800px) {
+  .sp .sp-g-ecrans .sp-comptoir-large { inline-size: 86%; margin-block-end: -1.5rem; }
+  .sp .sp-g-ecrans .sp-comptoir-telephone { inset-inline-end: clamp(1.5rem, 5vw, 5rem); inset-block-end: -3.5rem; inline-size: 21%; margin: 0; }
+}
+.sp-g-questions { display: grid; gap: 2.5rem var(--sp-ecart); }
+@media (min-width: 640px) { .sp-g-questions { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1000px) { .sp-g-questions { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 3.75rem; } }
+.sp-g-questions h3 { margin-block-start: 1rem; font-size: clamp(1.5rem, 2vw, 2rem); }
+.sp-g-questions p { margin-block-start: .375rem; max-inline-size: 38ch; color: var(--sp-gris); text-wrap: pretty; }
+.sp-g-scene { position: relative; aspect-ratio: 4 / 5; overflow: hidden; }
+.sp .sp-g-photo { inline-size: 100%; block-size: 100%; object-fit: cover; }
+.sp .sp-g-telephone { position: absolute; inset-inline-end: 7%; inset-block-start: 30%; inline-size: 56%; border: 6px solid #000; border-radius: clamp(24px, 2.6vw, 36px); }
+.sp [data-cote="gauche"] > .sp-g-telephone { inset-inline: 7% auto; }
+/* L'éditeur de la vitrine, le seul moment sombre. */
+.sp-g-nuit { display: grid; gap: clamp(2rem, 5vw, 4.5rem); padding: clamp(3.5rem, 8vw, 7.5rem) var(--sp-gouttiere) 0; background: var(--sp-noir); color: #fff; }
+.sp-g-nuit > div { display: grid; gap: 1.25rem; }
+.sp-g-nuit h2 { max-inline-size: 15ch; font-size: clamp(2.25rem, 5.4vw, 5.5rem); }
+.sp-g-nuit p { max-inline-size: 36em; color: #BDBDBD; font-size: clamp(1.0625rem, 1.4vw, 1.375rem); line-height: 1.45; }
+.sp .sp-g-nuit img { inline-size: 100%; border-radius: 10px 10px 0 0; }
+@media (max-width: 799px) { .sp .sp-g-nuit img { inline-size: 160%; max-inline-size: none; } .sp-g-nuit { overflow: hidden; } }
+@media (min-width: 1000px) { .sp-g-nuit > div { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: end; gap: 4rem; } }
+.sp-g-chiffres { display: grid; gap: 2rem clamp(2rem, 5vw, 5rem); }
+.sp-g-chiffres > div { display: grid; align-content: center; gap: 1.25rem; }
+.sp-g-chiffres p { max-inline-size: 34ch; color: var(--sp-gris); font-size: clamp(1.0625rem, 1.4vw, 1.25rem); }
+.sp .sp-g-chiffres img { inline-size: 100%; border: 1px solid var(--sp-filet); border-radius: 10px; }
+@media (min-width: 1000px) { .sp-g-chiffres { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); } }
+.sp-g-note { margin-block-start: 3rem !important; color: var(--sp-gris); font-size: .9375rem; }
+.sp-g-fin > div { z-index: 1; align-self: end; display: grid; justify-items: start; gap: 1rem; padding: 0 var(--sp-gouttiere) clamp(2rem, 4vw, 3.5rem); }
+.sp .sp-g-fin h2 { padding: 0; }
+.sp-g-fin p { max-inline-size: 30em; text-wrap: balance; font-size: clamp(1.0625rem, 1.4vw, 1.25rem); }
 
 /* --- Google : une étagère, et ce que le moteur lit de la boutique ------------------------------- */
 .sp-google { display: grid; }

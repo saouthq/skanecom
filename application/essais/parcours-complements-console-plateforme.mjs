@@ -1091,6 +1091,26 @@ if (joue("site")) {
     await capture(visiteur, "site-ouverture");
   });
 
+  await etape("la page « Gestion » : les vrais écrans, et le chemin vers la demande", async () => {
+    await visiteur.locator("main").getByRole("link", { name: "Voir toute la gestion" }).tap();
+    await visiteur.waitForURL(/\/gestion$/);
+    verifie(espaces(await visiteur.locator("h1").textContent()).includes("se gère d'ici") && await visiteur.locator(".sp-g-questions > li").count() === 6,
+      "le titre, et six questions avec leur écran");
+    const cassees = await visiteur.evaluate(async () => {
+      const l = [...document.images].filter((i) => getComputedStyle(i).display !== "none");
+      for (const i of l) i.loading = "eager";
+      await Promise.all(l.map((i) => i.decode().catch(() => {})));
+      return l.filter((i) => !i.naturalWidth).length;
+    });
+    verifie(cassees === 0 && await visiteur.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `toutes les images se chargent, rien ne déborde (${cassees} cassée(s))`);
+    const plan = (await brut(null, "GET", "/sitemap.xml", { base: SITE })).texte;
+    verifie(plan.includes(`<loc>${SITE}/</loc>`) && plan.includes(`<loc>${SITE}/gestion</loc>`), "le plan du site donne l'accueil et la gestion");
+    await capture(visiteur, "site-gestion");
+    await visiteur.locator(".sp-g-fin").getByRole("link", { name: "Demander ma boutique" }).tap();
+    await visiteur.waitForURL(/\/#demander$/);
+    verifie(await visiteur.locator("#demander .sp-formulaire").isVisible(), "« Demander ma boutique » ramène au formulaire");
+  });
+
   await etape("« Je veux ce style », puis la demande : sans numéro elle ne part pas ; complète, elle devient un prospect", async () => {
     const modele = visiteur.locator(".sp-modele").first();
     const nom = espaces(await modele.locator("h3").textContent());

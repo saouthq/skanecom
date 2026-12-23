@@ -1,16 +1,12 @@
-import type { Metadata } from "next";
 import "./site.css";
-import { clientService } from "@/lib/console/service";
-import { adresseGestion } from "@/lib/console/portes";
-import { adresseReferencable } from "@/lib/seo";
 import { typographie } from "@/lib/typographie";
-import { adresseHote, comparatif, contenuSite, hoteSite, prixFormule, prixFormuleTtc, reponsePrix, reserveA, structureSite, type ContenuSite } from "@/lib/site";
+import { adresseHote, comparatif, hoteSite, prixFormule, prixFormuleTtc, reponsePrix, structureSite } from "@/lib/site";
 import { habitDe, ordreDesDemos } from "@/lib/site-habillage";
-import { contenuEnCache } from "@/lib/site-cache";
+import { lireContenu } from "@/lib/site-lecture";
+import { EnTeteSite, metadonnees, PiedSite } from "@/components/site/Cadre";
 import { CeQueGoogleLit, ChoixMetier, PageHabillee, SceneBoutique } from "@/components/site/Habillage";
 import { FormulaireSite } from "@/components/site/FormulaireSite";
-import commandes from "./commandes.webp";
-import tableau from "./tableau.webp";
+import { ECRANS } from "./ecrans";
 import { PHOTOS } from "./photos";
 
 /* ============================================================================
@@ -23,8 +19,8 @@ import { PHOTOS } from "./photos";
    devient un prospect de la console.
 
    Le reste de la page est blanc et sans couleur à elle : les photos en
-   apportent assez. Ce qui se détaille (toutes les fonctions, le comparatif)
-   s'ouvre quand on le demande.
+   apportent assez. Ce qui se détaille (la gestion, le comparatif)
+   s'ouvre quand on le demande, ou a sa page (gestion/page.tsx).
 
    Régénérée toutes les dix minutes, et tout de suite après un geste de la
    console qui change ce qu'elle montre (lib/site-cache.ts) : une démonstration
@@ -37,58 +33,7 @@ const TITRE = "SkanEcom — votre boutique en ligne, prête à vendre dans toute
 const DESCRIPTION =
   "Une boutique à votre image, sur votre nom de domaine, trouvée sur Google. Paiement à la livraison, commandes suivies jusqu'à la porte du client, backoffice au téléphone.";
 
-export function generateMetadata(): Metadata {
-  const hote = hoteSite();
-  const url = hote ? `${adresseHote(hote)}/` : undefined;
-  const indexable = Boolean(hote) && adresseReferencable(hote);
-  return {
-    title: { absolute: TITRE },
-    description: DESCRIPTION,
-    alternates: url ? { canonical: url } : undefined,
-    robots: indexable ? { index: true, follow: true } : { index: false, follow: false },
-    icons: { icon: { url: "/favicon.ico", type: "image/svg+xml" } },
-    openGraph: { type: "website", siteName: "SkanEcom", locale: "fr_TN", title: TITRE, description: DESCRIPTION, url },
-  };
-}
-
-async function lireContenu(): Promise<ContenuSite> {
-  try {
-    return await contenuEnCache(async () => {
-      const { data, error } = await clientService().rpc("site_contenu");
-      if (error) throw new Error(error.message);
-      return contenuSite(data);
-    });
-  } catch (e) {
-    // La page vend quand même : sans modèles ni formules, le reste et la demande restent.
-    console.error(`site_contenu : ${(e as Error).message}`);
-    return contenuSite(null);
-  }
-}
-
-/* `droits` : la fonction que la formule ouvre ou non (plateforme.droits) ; la carte dit alors dans quelle formule. */
-const ATOUTS: { titre: string; texte: string; droits?: { quoi?: string; codes: string[] } }[] = [
-  { titre: "Le paiement à la livraison, bien tenu",
-    texte: "Chaque commande est confirmée, préparée, remise au livreur. Un colis refusé à la porte est noté avec son motif, et l'article revient dans le stock." },
-  { titre: "Vos tailles, vos couleurs, votre stock",
-    texte: "Chaque taille, chaque couleur a son stock, son prix et sa photo. Arrivages et inventaire se font au téléphone, code-barres compris." },
-  { titre: "Votre boutique dans la poche",
-    texte: "Les commandes du jour, l'appel ou le WhatsApp du client d'un geste, le stock à réassortir. Chacun dans l'équipe a son rôle : appels, préparation, magasin, comptabilité." },
-  { titre: "Des clients qui reviennent",
-    texte: "Favoris, alerte de retour en stock, avis de vos clients, WhatsApp sur chaque page, relance des paniers laissés.",
-    droits: { quoi: "Retour en stock et relance des paniers", codes: ["catalogue.prevenir_retour", "commande.relance_paniers"] } },
-  { titre: "Le paiement en ligne, quand vous voulez",
-    texte: "Konnect se branche sur votre propre compte : l'argent va chez vous, jamais chez nous.", droits: { codes: ["module.paiement_en_ligne"] } },
-  { titre: "Vos factures, faites pour vous",
-    texte: "Avec SkanFact, le logiciel de facturation relié à la boutique, chaque vente a sa facture ; une société peut demander la sienne à son nom.",
-    droits: { codes: ["module.skanfact"] } },
-  // Mourad, deux magasins et quatre employés (alpha, N003) : rien ne disait que c'était pour lui aussi.
-  { titre: "Un magasin, ou plusieurs",
-    texte: "Chaque magasin, chaque dépôt a son stock. Le client retire sa commande où il préfère ; un colis part du lieu qui livre sa région." },
-  { titre: "Vos clients professionnels",
-    texte: "Des prix à eux, des devis à accepter en ligne, une facture au nom de leur société.", droits: { codes: ["module.comptes_pro", "module.devis"] } },
-  { titre: "Votre fichier, importé en quelques minutes",
-    texte: "Celui de votre caisse ou de votre tableur : l'écran reconnaît vos colonnes, montre ce qui va changer, et tout s'annule." },
-];
+export const generateMetadata = () => metadonnees({ titre: TITRE, description: DESCRIPTION, chemin: "/" });
 
 /* Le chemin d'une commande, dans l'ordre. */
 const CHEMIN = [
@@ -137,9 +82,7 @@ export default async function PageSite() {
   });
   const habits = demos.map((d) => d.habit);
   const tableaux = comparatif(c);
-  const gestion = adresseGestion();
   const hote = hoteSite();
-  const annee = new Date().getFullYear();
   const donnees = hote ? {
     "@context": "https://schema.org", "@type": "Organization", name: "SkanEcom", url: `${adresseHote(hote)}/`,
     description: DESCRIPTION, areaServed: "TN",
@@ -148,22 +91,7 @@ export default async function PageSite() {
   return (
     <PageHabillee habits={habits}>
       {donnees ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(donnees).replace(/</g, "\\u003c") }} /> : null}
-      <a className="sp-evitement" href="#contenu">Aller au contenu</a>
-
-      <header className="sp-entete">
-        <a href="#haut" className="sp-marque" aria-label="SkanEcom, haut de la page">SkanEcom</a>
-        <nav className="sp-nav" aria-label="La page">
-          {demos.length ? <a href="#modeles">Boutiques</a> : null}
-          <a href="#boutique">Backoffice</a>
-          <a href="#google">Google</a>
-          {c.formules.length ? <a href="#formules">Formules</a> : null}
-          <a href="#questions">Questions</a>
-        </nav>
-        <div className="sp-entete-gestes">
-          {gestion ? <a className="sp-lien-discret" href={`${gestion}/connexion`}>Se connecter</a> : null}
-          <a className="sp-bouton sp-bouton-petit" href="#demander">Demander ma boutique</a>
-        </div>
-      </header>
+      <EnTeteSite contenu={c} page="accueil" />
 
       <main id="contenu">
         {/* ---- L'ouverture ---------------------------------------------------- */}
@@ -235,10 +163,10 @@ export default async function PageSite() {
           <div className="sp-section sp-comptoir">
             <figure>
               {/* eslint-disable-next-line @next/next/no-img-element -- capture du backoffice, servie avec la page */}
-              <img className="sp-comptoir-large" src={tableau.src} width={tableau.width} height={tableau.height} loading="lazy"
+              <img className="sp-comptoir-large" {...ECRANS.tableau} loading="lazy"
                 alt="Le tableau de bord sur un ordinateur : les ventes de la période, jour par jour, et les commandes" />
               {/* eslint-disable-next-line @next/next/no-img-element -- idem */}
-              <img className="sp-comptoir-telephone" src={commandes.src} width={commandes.width} height={commandes.height} loading="lazy"
+              <img className="sp-comptoir-telephone" {...ECRANS.aujourdhuiTelephone} loading="lazy"
                 alt="La journée sur un téléphone : le prochain client à appeler, avec son bouton d'appel" />
               <figcaption>La boutique de démonstration Escale Bagages. Clients et chiffres fictifs.</figcaption>
             </figure>
@@ -247,21 +175,7 @@ export default async function PageSite() {
                 Qui appeler, quoi préparer, ce qui manque en stock, ce que le livreur vous doit. Pour un magasin ou plusieurs,
                 seul ou avec une équipe, sur téléphone comme sur ordinateur.
               </p>
-              <details>
-                <summary>Tout ce qu&apos;elle sait faire</summary>
-                <ul className="sp-atouts" role="list">
-                  {ATOUTS.map((a) => {
-                    const reserve = a.droits ? reserveA(c.formules, a.droits.codes) : null;
-                    return (
-                      <li key={a.titre} className="sp-atout">
-                        <h3>{typographie(a.titre)}</h3>
-                        <p>{typographie(a.texte)}</p>
-                        {reserve ? <p className="sp-atout-formule">{a.droits?.quoi ? `${a.droits.quoi} : ${reserve.charAt(0).toLowerCase()}${reserve.slice(1)}` : reserve}</p> : null}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </details>
+              <a className="sp-bouton" href="/gestion">Voir toute la gestion</a>
             </div>
           </div>
         </section>
@@ -357,17 +271,7 @@ export default async function PageSite() {
         </section>
       </main>
 
-      <footer className="sp-pied">
-        <p className="sp-marque">SkanEcom</p>
-        <nav aria-label="Pied de page">
-          {demos.length ? <a href="#modeles">Boutiques</a> : null}
-          <a href="#boutique">Backoffice</a>
-          {c.formules.length ? <a href="#formules">Formules</a> : null}
-          <a href="#questions">Questions</a>
-          {gestion ? <a href={`${gestion}/connexion`}>Espace commerçant</a> : null}
-        </nav>
-        <p>© {annee} SkanEcom. Le formulaire sert seulement à vous rappeler&nbsp;; pour faire effacer vos informations, dites-le-nous à l&apos;appel.</p>
-      </footer>
+      <PiedSite contenu={c} page="accueil" />
     </PageHabillee>
   );
 }

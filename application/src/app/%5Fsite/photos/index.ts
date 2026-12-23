@@ -12,6 +12,12 @@ import livraison from "./livraison-1200.webp";
 import livraisonDemi from "./livraison-600.webp";
 import etageres from "./etageres-1600.webp";
 import etageresDemi from "./etageres-800.webp";
+import cliente from "./cliente-1200.webp";
+import clienteDemi from "./cliente-600.webp";
+import assis from "./commercant-assis-1200.webp";
+import assisDemi from "./commercant-assis-600.webp";
+import scooter from "./scooter-1200.webp";
+import scooterDemi from "./scooter-600.webp";
 
 /* Les photos du site, en deux largeurs chacune (crédits : CREDITS.md, à côté). */
 type Fichier = { src: string; width: number; height: number };
@@ -25,4 +31,7 @@ export const PHOTOS = {
   colis: deux(colis, colisDemi),
   livraison: deux(livraison, livraisonDemi),
   etageres: deux(etageres, etageresDemi),
+  cliente: deux(cliente, clienteDemi),
+  commercantAssis: deux(assis, assisDemi),
+  scooter: deux(scooter, scooterDemi),
 };
