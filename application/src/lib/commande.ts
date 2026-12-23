@@ -402,6 +402,14 @@ const VILLES: Record<string, string[]> = {
 
 const plie = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[-'’.]/g, " ").replace(/\s+/g, " ").trim();
 
+/** Un numéro comme ceux de la boutique, pour l'exemple du suivi : son préfixe réglé, sinon les trois premières lettres
+ *  de son adresse, comme la base les prend (public.numerote_commande). « CMD-2026-00012 » s'affichait chez une
+ *  boutique dont les numéros commencent par CHE (testeurs du 23/12, N036). */
+export function exempleNumero(prefixe: unknown, slug: string, annee: number): string {
+  const p = String(prefixe ?? "").trim().toUpperCase() || slug.replace(/[^a-z0-9]/g, "").slice(0, 3).toUpperCase();
+  return `${p}-${annee}-00012`;
+}
+
 /** Le code du gouvernorat que dit la ville (« Djerba » → « medenine »), ou null. */
 export function gouvernoratDeVille(ville: string, gouvernorats: { code: string; nom: string }[]): string | null {
   const v = plie(ville);

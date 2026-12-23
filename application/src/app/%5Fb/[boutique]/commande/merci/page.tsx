@@ -13,6 +13,7 @@ import { COOKIE_COMMANDE, coordonneesDiscretes, lieu, prenomDe, telephoneDiscret
 import { urlFichier } from "@/lib/photos";
 import { lignesPub } from "@/lib/pixels";
 import { formatePrix } from "@/lib/prix";
+import { delaiDeZone } from "@/lib/delais";
 import { t } from "@/lib/i18n";
 import { relirePaiement } from "@/lib/paiement/commande";
 import { verificationDe } from "@/lib/connexion";
@@ -110,10 +111,8 @@ export default async function Merci({ params, searchParams }: {
   const suiviInvite = verificationDe(cadre.reglages) !== "email";
   const magasin = commande.retrait;
   const zone = cadre.zones.find((z) => (z.nom_fr ?? z.nom_ar) === commande.livraison.zone);
-  const delai =
-    zone?.delai_jours_min != null && zone.delai_jours_max != null
-      ? t.commande.delai(zone.delai_jours_min, zone.delai_jours_max)
-      : undefined;
+  const jours = delaiDeZone(zone, cadre.livraison.delaiAilleurs);
+  const delai = jours ? t.commande.delai(jours.min, jours.max) : undefined;
   const suite: Etape[] = [
     { titre: t.commande.suiteRecue, texte: retrait ? t.commande.suiteRecueTexteRetrait : t.commande.suiteRecueTexte, fait: true },
     ...(payee ? [{ titre: t.commande.suitePayee, texte: t.commande.suitePayeeFaite(formatePrix(commande.total_millimes)), fait: true }] : []),
@@ -266,7 +265,7 @@ export default async function Merci({ params, searchParams }: {
                 <dd><Prix millimes={commande.sous_total_millimes} /></dd>
               </div>
               <div>
-                <dt>{retrait ? t.commande.modeRetrait : l.zone ? t.commande.livraisonVers(l.zone) : t.commande.livraison}</dt>
+                <dt>{retrait ? t.commande.modeRetrait : l.gouvernorat ? t.commande.livraisonVers(l.gouvernorat) : t.commande.livraison}</dt>
                 <dd>
                   {retrait ? t.commande.gratuit
                     : commande.frais_livraison_millimes === 0 ? t.commande.livraisonOfferte : <Prix millimes={commande.frais_livraison_millimes} />}

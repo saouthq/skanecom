@@ -48,3 +48,21 @@ describe("la recherche, quand rien ne répond", () => {
     expect(fr.recherche.resultatsProches(2, "x")).toContain("Les 2 pièces");
   });
 });
+
+test("la fiche dit la rétractation comme les conditions de vente (N008)", () => {
+  expect(fr.produit.retractationTexte(10)).toContain("10 jours ouvrables pour changer d'avis et être remboursé");
+});
+
+test("au lecteur d'écran, une carte dit la note une fois et la couleur de quelle pièce (N030)", () => {
+  expect(fr.avis.noteDite("4,6", 12)).toBe("Noté 4,6 sur 5, 12 avis");
+  expect(fr.catalogue.voirEnCouleur("Noir", "Valise cabine")).toBe("Noir — Valise cabine");
+});
+
+test("la remise d'une carte : « Jusqu'à » quand elle ne baisse pas le prix affiché (N023)", () => {
+  expect(fr.catalogue.remise(9, true)).toBe("−9 %");
+  expect(fr.catalogue.remise(9, false)).toBe("Jusqu'à −9 %");
+});
+
+test("le total d'un devis nomme chaque taux de TVA", () => {
+  expect(fr.devis.tva("19 %")).toBe("TVA 19 %");
+});

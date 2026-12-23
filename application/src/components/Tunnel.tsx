@@ -813,7 +813,8 @@ export function Tunnel({
       <p id={`${id}-telephone-erreur`} className="champ-erreur">{montre("telephone")}</p>
     </div>
   );
-  const zone = devis?.zone ? (devis.zone.nom_fr ?? devis.zone.nom_ar) : null;
+  // Le gouvernorat choisi, pas le nom que la boutique donne à sa zone (« Livraison Reste de la Tunisie », N049).
+  const zone = devis?.gouvernorat?.nom_fr ?? null;
   const delai =
     devis?.zone?.delai_jours_min != null && devis.zone.delai_jours_max != null
       ? t.commande.delai(devis.zone.delai_jours_min, devis.zone.delai_jours_max)

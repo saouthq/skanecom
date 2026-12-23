@@ -29,7 +29,8 @@ export function contactDe(cadre: Cadre, messageWhatsapp?: string): Contact {
       ? { href: `https://wa.me/${cadre.whatsapp}${messageWhatsapp ? `?text=${encodeURIComponent(messageWhatsapp)}` : ""}`, lisible: numeroLisible(cadre.whatsapp) }
       : null,
     email: id.email ? { href: `mailto:${id.email}`, lisible: id.email } : null,
-    adresse: id.adresse,
+    // L'adresse du siège n'est un lieu où venir que si la boutique le dit (contact.adresse_visite) : beaucoup vendent de chez eux.
+    adresse: cadre.reglages["contact.adresse_visite"] === false ? null : id.adresse,
     magasin: cadre.retrait,
     horaires: cadre.horaires,
     reseaux: cadre.reseaux,

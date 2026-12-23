@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { typographie } from "@/lib/typographie";
+import { enPhrase, typographie } from "@/lib/typographie";
 
 /* La typographie française à l'affichage : une espace fine insécable (U+202F)
    avant « ? ! ; : » » et après « « ». */
@@ -77,5 +77,12 @@ describe("typographie : l'espace fine insécable avant les signes doubles", () =
 
   test("toutes les occurrences d'une phrase sont traitées", () => {
     expect(typographie("Une question ? Deux questions ? Trois !")).toBe(`Une question${FINE}? Deux questions${FINE}? Trois${FINE}!`);
+  });
+});
+
+describe("enPhrase", () => {
+  test("un point final s'il manque, jamais deux", () => {
+    expect(enPhrase("Échange sous 3 jours")).toBe("Échange sous 3 jours.");
+    for (const x of ["Sous 3 jours.", "Promis !", "« Sous 3 jours. »", ""]) expect(enPhrase(x)).toBe(x);
   });
 });

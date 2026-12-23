@@ -3,6 +3,7 @@ import { formatePrix } from "@/lib/prix";
 import { identiteLegale } from "@/lib/legal";
 import { texte } from "@/lib/theme";
 import { t } from "@/lib/i18n";
+import { delaisEnClair } from "@/lib/delais";
 import { cadreDe, type Cadre, type CadreBrut } from "@/lib/boutique";
 import { aUnContact, contactDe } from "@/lib/contact";
 import { lienReglages } from "@/lib/gestion/reglages-ecrans";
@@ -47,7 +48,8 @@ export type Modele = { cle: string; slug: string; genre: PageGestion["genre"]; t
 export function modelesDePages(cadre: Cadre): Modele[] {
   const { livraison } = cadre;
   const id = identiteLegale(cadre);
-  const retour = texte(cadre.theme.textes, "politique_retour");
+  const retour = cadre.echanges;
+  const delais = delaisEnClair(livraison.delais);
   const resume = texte(cadre.theme.textes, "resume");
   // Le texte des frais dit déjà le seuil de la livraison offerte : ne le redire que sans lui.
   const seuil = cadre.seuilGratuiteMillimes && !livraison.frais ? t.annonce.livraisonOfferte(formatePrix(cadre.seuilGratuiteMillimes)) : null;
@@ -66,7 +68,7 @@ export function modelesDePages(cadre: Cadre): Modele[] {
 
   const questions = [
     livraison.cod ? `### Comment payer ?\n${t.produit.payezALaLivraisonTexte}` : null,
-    livraison.delai ? `### Quels sont les délais de livraison ?\n${livraison.delai}, partout en Tunisie.${livraison.frais ? ` ${livraison.frais}` : ""}${seuil ? ` ${seuil}.` : ""}` : null,
+    delais ? `### Quels sont les délais de livraison ?\n${[delais, [livraison.frais, seuil ? `${seuil}.` : null].filter(Boolean).join(" ")].filter(Boolean).join(livraison.delais.partout ? " " : "\n\n")}` : null,
     livraison.cod && livraison.rappel ? `### Vous m'appelez avant d'expédier ?\n${t.produit.confirmationTelephoniqueTexte}` : null,
     `### Puis-je refuser le colis ?\n${t.produit.refusPossibleTexte}`,
     cadre.retrait ? `### Puis-je retirer ma commande au magasin ?\nOui, gratuitement, au magasin de ${cadre.retrait.ville} (${cadre.retrait.adresse}) : ${pret}.${cadre.retrait.horaires ? ` Horaires : ${cadre.retrait.horaires}.` : ""}` : null,
@@ -79,7 +81,7 @@ export function modelesDePages(cadre: Cadre): Modele[] {
 
   const livraisonEtRetours = [
     "## Livraison",
-    [livraison.delai ? `${livraison.delai}, partout en Tunisie.` : "Partout en Tunisie.", livraison.frais, seuil ? `${seuil}.` : null].filter(Boolean).join(" "),
+    [delais ?? "Partout en Tunisie.", [livraison.frais, seuil ? `${seuil}.` : null].filter(Boolean).join(" ")].filter(Boolean).join(delais && !livraison.delais.partout ? "\n\n" : " "),
     livraison.cod && livraison.rappel ? t.produit.confirmationTelephoniqueTexte : null,
     cadre.retrait ? `## Retrait en magasin\nGratuit, au magasin de ${cadre.retrait.ville} (${cadre.retrait.adresse}) : ${pret}.` : null,
     livraison.cod ? `## Paiement\n${t.produit.payezALaLivraisonTexte}` : null,

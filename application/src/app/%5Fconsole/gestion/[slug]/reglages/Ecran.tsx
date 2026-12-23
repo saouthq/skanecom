@@ -10,9 +10,10 @@ import { PEUT_MODIFIER } from "@/lib/gestion/catalogue";
 import { DIRECTION } from "@/lib/gestion/tableau";
 import { SMS_BRANCHES } from "@/lib/connexion";
 import { TRANSPORTEURS, type CodeTransporteur } from "@/lib/transporteurs";
-import { SECTIONS, kilos, kilosChamp, libelleTranche, lignesJournal, montantChamp, type EtatReglages, type Reglage } from "@/lib/gestion/reglages";
+import { SECTIONS, kilos, kilosChamp, libelleTranche, lignesJournal, montantChamp, sansDelai, type EtatReglages, type Reglage } from "@/lib/gestion/reglages";
 import { GROUPES, groupeDe, type Groupe } from "@/lib/gestion/reglages-ecrans";
 import { CHAMPS_LEGAUX } from "@/lib/legal";
+import { lisDelai } from "@/lib/delais";
 import { EXPORTS } from "@/lib/gestion/export";
 import { typographie } from "@/lib/typographie";
 import { cadreDeGestion } from "@/lib/gestion/pages";
@@ -217,6 +218,12 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   const zonesParId = new Map(e.zones.map((z) => [z.id, z.nom]));
   const gouvParCode = new Map(e.gouvernorats.map((g) => [g.code, g.nom]));
   const sansZone = e.gouvernorats.filter((g) => !g.zone_id).length;
+  // Les délais : celui de « partout ailleurs », et les gouvernorats qui n'en ont encore aucun.
+  const ailleurs = lisDelai(v("livraison.delai_ailleurs"));
+  const sansSonDelai = sansDelai(e, v("livraison.delai_ailleurs"));
+  // Ce que la boutique dit accepter : son texte, ou la phrase de son apparence tant qu'il n'est pas écrit (lib/boutique.ts).
+  const echangesEcrits = typeof v("legal.echanges") === "string";
+  const echanges = groupe !== "legal" ? "" : echangesEcrits ? texteDe("legal.echanges") : (await cadreDeGestion(sb, boutique.boutique_id))?.echanges ?? "";
   const konnect = r.get("paiement.konnect_actif");
   // Le compte Konnect de la boutique (migration …_konnect) : lu par qui peut le brancher.
   const k = groupe === "paiement" && konnect?.module_actif
@@ -737,6 +744,28 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                         <span className="aide">D&apos;achats. Vide = jamais offerte.</span>
                       </div>
                     </div>
+                    <fieldset className="champ rg-delai-ailleurs">
+                      <legend className="rg-etiquette">{e.zones.length ? "Délai partout ailleurs" : "Délai de livraison"} <span className="discret">jours ouvrés, facultatif</span></legend>
+                      <input type="hidden" name="champ.livraison.delai_ailleurs" value="1" />
+                      <span className="rg-delai-entrees">
+                        <input aria-label="Au plus tôt, en jours ouvrés" name="livraison.delai_ailleurs.min" type="number" min={0} max={60} inputMode="numeric" placeholder="2" defaultValue={ailleurs?.min ?? ""} />
+                        <span aria-hidden="true">à</span>
+                        <input aria-label="Au plus tard, en jours ouvrés" name="livraison.delai_ailleurs.max" type="number" min={0} max={60} inputMode="numeric" placeholder="4" defaultValue={ailleurs?.max ?? ""} />
+                      </span>
+                      <span className="aide">
+                        {e.zones.length ? "Pour les gouvernorats sans zone, ou dont la zone n'a pas de délai." : "Partout en Tunisie. Un délai par région : préparez des zones, plus bas."}
+                      </span>
+                      {sansSonDelai.length === 0 ? (
+                        <span className="aide">Chaque gouvernorat a son délai : la vitrine l&apos;annonce pour toute la Tunisie.</span>
+                      ) : sansSonDelai.length === e.gouvernorats.length ? (
+                        <span className="aide">Aucun délai pour le moment : la vitrine n&apos;en annonce pas.</span>
+                      ) : (
+                        <span className="aide rg-sans-delai">
+                          <Icone nom="alerte" taille={14} /> Il manque un délai pour {sansSonDelai.length} gouvernorat{sansSonDelai.length > 1 ? "s" : ""} ({sansSonDelai.slice(0, 3).join(", ")}
+                          {sansSonDelai.length > 3 ? "…" : ""}). En attendant, la vitrine ne donne que les délais de vos zones, chacun pour ses gouvernorats.
+                        </span>
+                      )}
+                    </fieldset>
                     <div className="champ">
                       <label htmlFor="transporteur">Transporteur <span className="discret">(facultatif)</span></label>
                       <input id="transporteur" name="livraison.transporteur" defaultValue={texteDe("livraison.transporteur")} placeholder="Ex. Aramex, First Delivery…" maxLength={60} />
@@ -759,7 +788,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                 etat={parZone ? <span className="ui-etat ui-etat-point ui-etat-vert">Appliquées</span> : <span className="ui-etat">Non appliquées</span>}
                 description={parZone
                   ? "Chaque zone a son tarif et son délai, annoncés à l'acheteur dès qu'il choisit son gouvernorat."
-                  : "Préparées ici, elles ne s'appliquent qu'avec « Tarif par zone » (ci-dessus)."}>
+                  : "Préparées ici, leur tarif ne s'applique qu'avec « Tarif par zone » (ci-dessus). Leur délai, lui, est déjà annoncé à l'acheteur."}>
                 <details className="rg-pli rg-eteignable" data-reste-ouvert data-eteinte={parZone ? undefined : ""} open={parZone || messages.dans === "zones" ? true : undefined}>
                   <summary className="btn btn-second btn-petit">{e.zones.length ? `Les ${e.zones.length} zones préparées` : "Préparer des zones"}</summary>
                   <ul className="rg-zones" role="list">
@@ -1167,6 +1196,10 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                       </div>
                     </Interrupteur>
                   </ul>
+                  <ul className="rg-inters" role="list">
+                    <Interrupteur cle="contact.adresse_visite" valeur={v("contact.adresse_visite") !== false} titre="On peut venir me voir à cette adresse"
+                      aide={`${texteDe("legal.adresse") ? `« ${texteDe("legal.adresse")} »` : "L'adresse du siège (Informations légales)"} paraît sur la page Contact, avec « Voir l'itinéraire ». Vous vendez de chez vous ? Éteignez : elle ne reste que là où la loi la demande (mentions légales, conditions de vente, confidentialité).${retraitActif && texteDe("retrait.adresse") ? " Votre magasin de retrait, lui, reste sur la page Contact." : ""}`} />
+                  </ul>
                   <div className="champ">
                     <label htmlFor="horaires">Horaires du service client <span className="discret">(facultatif)</span></label>
                     <input id="horaires" name="contact.horaires" defaultValue={texteDe("contact.horaires")} maxLength={160} placeholder="Ex. Du lundi au samedi, de 9 h à 19 h" />
@@ -1449,7 +1482,13 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                   </div>
                   <div className="champ">
                     <label htmlFor="adresse_legale">Adresse du siège</label>
-                    <input id="adresse_legale" name="legal.adresse" defaultValue={texteDe("legal.adresse")} maxLength={300} placeholder="Ex. 12 rue de Marseille, 1000 Tunis" />
+                    <input id="adresse_legale" name="legal.adresse" defaultValue={texteDe("legal.adresse")} maxLength={300} placeholder="Ex. 12 rue de Marseille, 1000 Tunis" aria-describedby="adresse-publique" />
+                    <span className="aide" id="adresse-publique">
+                      <b>Tout le monde peut la lire</b> : la loi la demande dans vos mentions légales, vos conditions de vente et votre politique de confidentialité, et vos reçus la portent.{" "}
+                      {v("contact.adresse_visite") !== false
+                        ? <>Elle est aussi sur la page Contact, avec « Voir l&apos;itinéraire ». Vous vendez de chez vous ? <a className="lien" href={lien("contact", "contact")}>L&apos;enlever de la page Contact</a>.</>
+                        : <>Elle n&apos;est pas sur la page Contact (<a className="lien" href={lien("contact", "contact")}>réglage « On peut venir me voir »</a>).</>}
+                    </span>
                   </div>
                   <div className="grille-champs">
                     <div className="champ">
@@ -1480,6 +1519,15 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                       </Liste>
                       <span className="aide">En cas de rétractation.</span>
                     </div>
+                  </div>
+                  <div className="champ">
+                    <label htmlFor="echanges">Échanges et retours <span className="discret">(facultatif)</span></label>
+                    <textarea id="echanges" name="legal.echanges" rows={3} maxLength={400} defaultValue={echanges} aria-describedby="echanges-aide"
+                      placeholder={`Ex. ${e.exemple_echanges ?? "Échange possible sous 7 jours, article non utilisé."}`} />
+                    <span className="aide" id="echanges-aide">
+                      Ce que vous acceptez en plus de la rétractation, avec vos mots. Au pied de page, sur les fiches, dans les conditions de vente et dans les pages composées pour vous. Vide : la vitrine ne promet rien.
+                      {echanges && !echangesEcrits ? " Cette phrase vient du modèle de départ : gardez-la si c'est votre règle, sinon changez-la ou effacez-la." : ""}
+                    </span>
                   </div>
                   <div className="champ">
                     <label htmlFor="inpdp">Référence de la déclaration INPDP <span className="discret">(une fois faite)</span></label>

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   SECTIONS, TITRES_SECTIONS, grammesSaisis, kilos, kilosChamp, libelleTranche, lignesJournal, messageReglages, montantChamp,
-  numeroInternational, valeursDe, type EtatReglages,
+  numeroInternational, sansDelai, valeursDe, type EtatReglages,
 } from "@/lib/gestion/reglages";
 
 /* Les réglages de la boutique au backoffice : la lecture des formulaires
@@ -400,5 +400,40 @@ describe("messageReglages : le refus de la base, pour l'équipe", () => {
     expect(messageReglages("seo", "Le titre compte 70 caractères au plus.")).toBe("Le titre compte 70 caractères au plus.");
     expect(messageReglages(undefined, "Erreur inattendue")).toBe("Erreur inattendue");
     expect(messageReglages("autre", "")).toBe("");
+  });
+});
+
+describe("le délai de partout ailleurs (N039)", () => {
+  const formulaire = (min: string, max: string) => {
+    const f = new FormData();
+    f.set("champ.livraison.delai_ailleurs", "1");
+    f.set("livraison.delai_ailleurs.min", min);
+    f.set("livraison.delai_ailleurs.max", max);
+    return valeursDe("livraison", f, () => true);
+  };
+  test("deux nombres, un seul, aucun", () => {
+    expect(formulaire("2", "4")).toEqual({ "livraison.delai_ailleurs": "2-4" });
+    expect(formulaire("", "3")).toEqual({ "livraison.delai_ailleurs": "3-3" });
+    expect(formulaire("02", "")).toEqual({ "livraison.delai_ailleurs": "2-2" });
+    expect(formulaire("", "")).toEqual({ "livraison.delai_ailleurs": "" });
+  });
+  test("à l'envers, ou autre chose que des jours : on le dit", () => {
+    expect(formulaire("4", "2")).toBe("Délai : le plus tôt d'abord, puis le plus tard, par exemple de 2 à 4.");
+    expect(formulaire("deux", "4")).toBe("Délai illisible : un nombre de jours, de 0 à 60.");
+  });
+  test("les gouvernorats sans délai : ni leur zone, ni partout ailleurs n'en a un", () => {
+    const z = (id: string, min: number | null, actif = true) => ({ id, nom: id, frais: 0, delai_min: min, delai_max: min, actif, gouvernorats: 1 });
+    const e = {
+      zones: [z("sahel", 1), z("sud", null), z("close", 2, false)],
+      gouvernorats: [["Sousse", "sahel"], ["Tozeur", "sud"], ["Sfax", "close"], ["Tunis", null]].map(([nom, zone_id]) => ({ code: String(nom), nom: String(nom), zone_id })),
+    };
+    expect(sansDelai(e, "")).toEqual(["Tozeur", "Sfax", "Tunis"]);
+    expect(sansDelai(e, "2-4")).toEqual([]);
+  });
+  test("au journal, en mots", () => {
+    const dit = (cle: string, avant: unknown, apres: unknown) => lignesJournal(entree({ avant: { [cle]: avant }, apres: { [cle]: apres } }), AUCUNE_ZONE, AUCUN_GOUVERNORAT)[0];
+    expect(dit("livraison.delai_ailleurs", "", "2-4")).toBe("Délai partout ailleurs : non annoncé → 2 à 4 jours ouvrés");
+    expect(dit("legal.echanges", null, "")).toBe("Échanges et retours : le texte de l'apparence → vide");
+    expect(dit("contact.adresse_visite", true, false)).toBe("Venir à l'adresse : oui → non");
   });
 });

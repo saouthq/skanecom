@@ -76,6 +76,7 @@ export default async function Catalogue({ params }: Params) {
         sousRayons={cadre.racines.map((c) => ({ slug: c.slug, nom: champ(c, "nom") }))}
       />
       <Listing
+        boutiqueId={cadre.boutique.id}
         liste={liste}
         filtres={f}
         base="/catalogue"

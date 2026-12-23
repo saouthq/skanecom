@@ -15,3 +15,9 @@ export function typographie(texte: string): string {
     .replace(/(\d) (?=\d{3}(?!\d))/g, "$1\u202f")
     .replace(UNITE, "$1\u00a0");
 }
+
+/** Un texte écrit sans point final, suivi d'une autre phrase : « … sous 3 jours Vous pouvez… » se lisait d'un trait. */
+export function enPhrase(texte: string): string {
+  const x = texte.trim();
+  return !x || /[.!?…:;][»")\s]*$/.test(x) ? x : `${x}.`;
+}

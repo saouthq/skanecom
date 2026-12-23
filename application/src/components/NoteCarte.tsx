@@ -9,10 +9,12 @@ export function NoteCarte({ note, classe }: { note?: { moyenne: number; total: n
   if (!note || note.total < 1) return null;
   return (
     <span className={`carte-note ${classe}`}>
-      <Etoiles note={note.moyenne} taille={12} />
-      <span className="carte-note-moyenne">{noteLisible(note.moyenne)}</span>
-      <span className="carte-note-total">
-        ({note.total}<span className="sr-only"> {t.avis.total(note.total)}</span>)
+      {/* Dit une fois : « 5,0 sur 5 5,0 (1 1 avis) » s'entendait au lecteur d'écran (N030). */}
+      <span className="sr-only">{t.avis.noteDite(noteLisible(note.moyenne), note.total)}</span>
+      <span className="carte-note-vue" aria-hidden="true">
+        <Etoiles note={note.moyenne} taille={12} />
+        <span className="carte-note-moyenne">{noteLisible(note.moyenne)}</span>
+        <span className="carte-note-total">({note.total})</span>
       </span>
     </span>
   );

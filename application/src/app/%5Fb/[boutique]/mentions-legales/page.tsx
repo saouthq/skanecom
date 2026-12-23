@@ -14,5 +14,5 @@ export default async function MentionsLegales({ params }: { params: Promise<{ bo
   const { boutique } = await params;
   const cadre = await chargeCadre(boutique);
   const { intro, sections } = mentionsLegales(cadre);
-  return <PageLegale chemin="/mentions-legales" titre="Mentions légales" boutique={cadre.boutique.nom} intro={intro} sections={sections} />;
+  return <PageLegale chemin="/mentions-legales" titre="Mentions légales" boutique={cadre.boutique.nom} le={cadre.textesLegauxLe} intro={intro} sections={sections} />;
 }

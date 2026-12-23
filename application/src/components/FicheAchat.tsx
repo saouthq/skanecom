@@ -18,7 +18,7 @@ import { evenementPub } from "@/lib/pixels";
 import { usePrixPro } from "@/lib/prix-pro";
 import { champ, t } from "@/lib/i18n";
 import { useSelection } from "./SelectionVariante";
-import { etatVariante, jourPrevu, minimumVariante, precommandeDe } from "@/lib/catalogue";
+import { etatFiche, jourPrevu, minimumVariante, precommandeDe } from "@/lib/catalogue";
 import { AlerteRetour } from "./AlerteRetour";
 import { AxesDeclinaison } from "./AxesDeclinaison";
 import { GuidePointures } from "./GuidePointures";
@@ -133,6 +133,8 @@ export function FicheAchat({
   const disponible = Boolean(variante) && stock > 0 && stock >= minimum;
   const achetable = disponible || Boolean(precommande);
   const plafond = precommande ? precommande.reste : stock;
+  // Ce que la fiche dit du stock : rien d'une taille que personne n'a choisie (lib/catalogue.ts, etatFiche).
+  const dit = etatFiche(produit, variante, choix, aChoisir);
   const technique = gabarit === "technique";
 
   // La quantité ne dépasse jamais le stock réel de la déclinaison choisie, ni
@@ -303,10 +305,10 @@ export function FicheAchat({
       ) : null}
 
       {prixMasques ? null : (
-      <div className="fiche-stock">
-        {precommande ? (
+      <div className="fiche-stock" aria-live="polite">
+        {dit.etat === "precommande" ? (
           <span className="etat etat-precommande">{t.precommande.etat}</span>
-        ) : variante ? <EtatStock etat={etatVariante(variante)} restant={stock} /> : <span className="etat etat-rupture">{t.stock.rupture}</span>}
+        ) : <EtatStock etat={dit.etat} restant={dit.restant} pour={dit.pour} />}
       </div>
       )}
 

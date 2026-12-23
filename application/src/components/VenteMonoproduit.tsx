@@ -19,7 +19,7 @@ import { signaleEtape } from "@/lib/etapes-visite";
 import { usePrixPro } from "@/lib/prix-pro";
 import { paliersDe, totalAvecPaliers } from "@/lib/paliers";
 import { formatePrix } from "@/lib/prix";
-import { etatVariante, minimumVariante } from "@/lib/catalogue";
+import { etatFiche, minimumVariante } from "@/lib/catalogue";
 import { champ, t } from "@/lib/i18n";
 
 /* ============================================================================
@@ -81,6 +81,7 @@ export function VenteMonoproduit({
   const prixApplique = prixProVariante ?? variante?.prix_millimes ?? 0;
   const paliers = paliersDe(produit.paliers);
   const stock = variante?.stock ?? 0;
+  const dit = etatFiche(produit, variante, choix, aChoisir);
   const sousMinimum = Boolean(variante) && stock > 0 && stock < minimum;
   const disponible = Boolean(variante) && stock > 0 && !sousMinimum;
   const total = totalAvecPaliers(prixApplique, quantite, paliers);
@@ -220,8 +221,8 @@ export function VenteMonoproduit({
                 {prevenirRetour ? <AlerteRetour key={variante.id} varianteId={variante.id} /> : null}
               </div>
             ) : (
-              <div className="fiche-stock">
-                {variante ? <EtatStock etat={etatVariante(variante)} restant={stock} /> : <span className="etat etat-rupture">{t.stock.rupture}</span>}
+              <div className="fiche-stock" aria-live="polite">
+                {dit.etat === "precommande" ? <span className="etat etat-precommande">{t.precommande.etat}</span> : <EtatStock etat={dit.etat} restant={dit.restant} pour={dit.pour} />}
               </div>
             )}
 

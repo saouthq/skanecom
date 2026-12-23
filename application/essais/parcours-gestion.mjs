@@ -4493,6 +4493,150 @@ if (section("10")) {
   await ctx.close();
 }
 
+/* Ce que la boutique promet (testeurs du 23/12 : N034, N039, N044, N046) : au bureau, puis au téléphone.
+   Tout est remis comme avant. */
+if (section("11")) {
+  console.log("\n== 11. Ce que Maison Selma promet : délais, échanges, adresse ==");
+  const S = t.adresse("mode.localhost");
+  const R = `${C}/gestion/maison-selma/reglages`;
+  const ctx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" });
+  const page = await ctx.newPage();
+  t.espion(page, "promesses");
+  const tel = await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "fr-FR" });
+  const v = await tel.newPage();
+  t.espion(v, "promesses-vitrine");
+  const plat = async (l) => (await l.innerText()).replace(/\s+/g, " ").trim();
+  const bloc = (n) => page.locator(`section[aria-labelledby="t-${n}"]`);
+  const enregistre = (n) => t.envoie(page, bloc(n).locator("form").first().getByRole("button", { name: "Enregistrer" }));
+  const zoneReste = () => page.locator("li.rg-zone").filter({ has: page.locator("input[name=nom][value='Reste de la Tunisie']") });
+  const delaiReste = async (min, max) => {
+    if (!(await zoneReste().isVisible())) await clic(page, bloc("zones").locator("summary").first());
+    await zoneReste().getByLabel(/au plus tôt/).fill(min);
+    await zoneReste().getByLabel(/au plus tard/).fill(max);
+    await t.envoie(page, zoneReste().getByRole("button", { name: "Enregistrer" }));
+  };
+  const ailleurs = async (min, max) => {
+    await page.getByLabel("Au plus tôt, en jours ouvrés").fill(min);
+    await page.getByLabel("Au plus tard, en jours ouvrés").fill(max);
+    await enregistre("livraison");
+  };
+  const fiche = async () => { await v.goto(`${S}/produit/robe-longue-boheme`, { waitUntil: "networkidle" }); return plat(v.locator("body")); };
+
+  await etape("connexion de la gérante", async () => {
+    await sansDoubleAuthentification("gerant@selma.test");
+    await connexion(page, "gerant@selma.test");
+    await page.waitForURL(/double-authentification/, { timeout: 15000 });
+    const secret = (await page.locator("[data-secret-totp]").textContent()).trim();
+    await clic(page, page.locator("#code"));
+    await tape(page, totp(secret));
+    await page.keyboard.press("Enter");
+    await entre(page, "maison-selma");
+    verifie(true, "la gérante entre dans son backoffice");
+  });
+
+  await etape("un délai qui manque : la vitrine ne promet plus pour toute la Tunisie", async () => {
+    verifie((await fiche()).includes("Livré en 1 à 4 jours ouvrés"), "au départ, chaque gouvernorat a son délai : « Livré en 1 à 4 jours ouvrés »");
+    await page.goto(`${R}/livraison`, { waitUntil: "networkidle" });
+    await delaiReste("", "");
+    const aide = await plat(page.locator(".rg-delai-ailleurs"));
+    verifie(aide.includes("Il manque un délai pour 20 gouvernorats"), `l'écran le dit, et pour qui (« ${aide.slice(-190)} »)`);
+    await capture(page, "gestion-delai-manque");
+    const dit = await fiche();
+    verifie(dit.includes("Tunis, Ariana, Ben Arous, Manouba : livré en 1 à 2 jours ouvrés") && !dit.includes("Livré en 1 à"), "la fiche ne dit que ce qu'elle sait : le Grand Tunis");
+    verifie(await v.locator(".fiche-livraison").count() === 0 && !(await v.content()).includes("transitTime"), "ni date annoncée à tous, ni délai pour Google");
+    await capture(v, "gestion-delai-manque-fiche", true);
+  });
+
+  await etape("« Partout ailleurs » : deux nombres, à côté du tarif", async () => {
+    await ailleurs("4", "2");
+    verifie((await plat(bloc("livraison"))).includes("le plus tôt d'abord"), "à l'envers : refusé, dit en clair");
+    await ailleurs("2", "5");
+    verifie((await plat(page.locator(".rg-delai-ailleurs"))).includes("Chaque gouvernorat a son délai"), "réglé : chaque gouvernorat a son délai");
+    verifie((await fiche()).includes("Livré en 1 à 5 jours ouvrés"), "la vitrine l'annonce pour toute la Tunisie");
+    await ailleurs("", "");
+    await delaiReste("2", "4");
+    verifie((await fiche()).includes("Livré en 1 à 4 jours ouvrés"), "remis comme avant");
+  });
+
+  await etape("les échanges, avec ses mots ; l'adresse dit où elle est publiée", async () => {
+    await page.goto(`${R}/legal`, { waitUntil: "networkidle" });
+    const champ = page.getByLabel(/^Échanges et retours/);
+    verifie((await champ.inputValue()).includes("sous 14 jours") && (await plat(page.locator("#echanges-aide"))).includes("vient du modèle de départ"), "le champ montre la phrase du modèle, et dit d'où elle vient");
+    await champ.fill("Échange sous 3 jours, article non porté");
+    await page.locator("#adresse_legale").fill("14 rue de l'Olivier, 4011 Hammam Sousse");
+    await enregistre("legal");
+    verifie((await plat(page.locator("#adresse-publique"))).includes("Tout le monde peut la lire"), "sous l'adresse : où elle est publiée");
+    await capture(page, "gestion-legal-echanges", true);
+    const dit = await fiche();
+    verifie(dit.includes("Échange sous 3 jours, article non porté.") && !dit.includes("sous 14 jours"), "le pied de page de la vitrine dit la nouvelle phrase, plus l'ancienne");
+    const plis = await v.locator("details.pli", { hasText: "Retour et refus" }).textContent();
+    verifie(plis.includes("Échange sous 3 jours") && plis.includes("10 jours ouvrables"), "la fiche aussi, à côté de la rétractation");
+    await v.goto(`${S}/conditions-de-vente`, { waitUntil: "networkidle" });
+    const cgv = await plat(v.locator("#echanges"));
+    verifie(cgv.includes("Échange sous 3 jours") && cgv.includes("ne le remplace pas"), `les conditions de vente aussi (« ${cgv.slice(0, 120)} »)`);
+    await champ.fill("");
+    await enregistre("legal");
+    verifie(!/Échange (possible )?sous/.test(await fiche()), "vidé : la vitrine ne promet rien");
+  });
+
+  await etape("« On peut venir me voir à cette adresse »", async () => {
+    await v.goto(`${S}/contact`, { waitUntil: "networkidle" });
+    verifie((await plat(v.locator("main"))).includes("Voir l'itinéraire"), "allumé au départ : l'adresse et l'itinéraire sur la page Contact");
+    await page.goto(`${R}/contact`, { waitUntil: "networkidle" });
+    await clic(page, bloc("contact").getByText("On peut venir me voir à cette adresse"));
+    await enregistre("contact");
+    await v.goto(`${S}/contact`, { waitUntil: "networkidle" });
+    const contact = await plat(v.locator("main"));
+    verifie(!contact.includes("Olivier") && !contact.includes("itinéraire") && !contact.includes("dans la journée"), "éteint : ni l'adresse, ni l'itinéraire, ni une réponse promise « dans la journée »");
+    await capture(v, "gestion-contact-sans-adresse", true);
+    await v.goto(`${S}/mentions-legales`, { waitUntil: "networkidle" });
+    verifie((await plat(v.locator("main"))).includes("14 rue de l'Olivier"), "les mentions légales la gardent");
+  });
+
+  await etape("les mêmes réglages, au téléphone", async () => {
+    const poche = await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "fr-FR", storageState: await ctx.storageState() });
+    const m = await poche.newPage();
+    t.espion(m, "promesses-telephone");
+    for (const [ecran, champ] of [["livraison", ".rg-delai-ailleurs"], ["legal", "#echanges"], ["contact", 'input[type=checkbox][name="contact.adresse_visite"]']]) {
+      await m.goto(`${R}/${ecran}`, { waitUntil: "networkidle" });
+      await m.locator(champ).evaluate((e) => e.scrollIntoView({ block: "center" }));
+      verifie(await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${ecran} : rien ne déborde à 390 px`);
+      await capture(m, `gestion-promesses-${ecran}-telephone`);
+    }
+    await poche.close();
+  });
+
+  await etape("une commande de Maymar corrigée par sa cliente : l'employé des appels le voit à côté de l'adresse", async () => {
+    const MAYMAR = "00000000-0000-4000-8000-000000000001";
+    const cle = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const H = { apikey: cle, authorization: `Bearer ${cle}`, "content-type": "application/json" };
+    const rest = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1`;
+    const [c] = await (await fetch(`${rest}/commandes?boutique_id=eq.${MAYMAR}&statut=eq.recue&mode_livraison=eq.domicile&order=created_at.asc&limit=1&select=numero,contact_nom,contact_telephone`, { headers: H })).json();
+    const demande = (nom, suite) => fetch(`${rest}/rpc/corriger_commande_suivie`, { method: "POST", headers: H, body: JSON.stringify({
+      p_boutique_id: MAYMAR, p_numero: c.numero, p_telephone: c.contact_telephone, p_champs: { nom }, ...suite }) }).then((r) => r.json());
+    // Comme la vitrine : elle demande le nouveau total, puis enregistre celui-là et pas un autre.
+    const corrige = async (nom) => demande(nom, { p_simuler: false, p_total_attendu: (await demande(nom, { p_simuler: true })).total_millimes });
+    verifie((await corrige("Emna Ben Trabelsi")).enregistree === true, `${c.numero} : la cliente corrige son nom (« ${c.contact_nom} »)`);
+    const poste = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" });
+    const a = await poste.newPage();
+    t.espion(a, "appels-correction");
+    await connexion(a, "appels@maymar.test");
+    await entre(a, "maymar");
+    await a.goto(`${C}/gestion/maymar/commandes/${c.numero}`, { waitUntil: "networkidle" });
+    const note = await plat(a.locator(".bo-adresse-corrigee"));
+    verifie(note.includes("Corrigée par le client") && note.includes("Emna Ben Trabelsi"), `l'écran de la commande le dit (« ${note} »)`);
+    await capture(a, "gestion-commande-corrigee");
+    await poste.close();
+    await corrige(c.contact_nom);
+  });
+  // Les trois réglages reviennent à leur départ (absents), comme au jeu de démo.
+  const cle = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/reglages?boutique_id=eq.00000000-0000-4000-8000-000000000003&cle=in.(legal.echanges,legal.adresse,contact.adresse_visite,livraison.delai_ailleurs)`,
+    { method: "DELETE", headers: { apikey: cle, authorization: `Bearer ${cle}` } });
+  await tel.close();
+  await ctx.close();
+}
+
 await navigateur.close();
 await pause(10);
 process.exit(t.bilan());

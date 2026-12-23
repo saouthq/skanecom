@@ -29,6 +29,7 @@ const SANS_SCRIPT = "filtres-sans-script";
    ========================================================================== */
 
 export function Listing({
+  boutiqueId,
   liste,
   filtres,
   base,
@@ -39,6 +40,7 @@ export function Listing({
   prixMasques = false,
   filtresRapides = false,
 }: {
+  boutiqueId: string;
   liste: Liste;
   filtres: Filtres;
   /** L'adresse de la liste sans filtres — cible des formulaires et des puces. */
@@ -108,7 +110,7 @@ export function Listing({
   // `avecCompte` : « Voir les 12 résultats » sur le bouton. Pas sans script : le
   // nombre ne suit pas les cases cochées avant l'envoi.
   const formulaire = (prefixe: string, avecCompte = true) => (
-    <FormulaireFiltres base={base} facettes={liste.facettes} valeurs={filtres} prefixe={prefixe} avecRayons={avecRayons} resultats={avecCompte ? liste.total : undefined} />
+    <FormulaireFiltres boutiqueId={boutiqueId} base={base} facettes={liste.facettes} valeurs={filtres} prefixe={prefixe} avecRayons={avecRayons} resultats={avecCompte ? liste.total : undefined} />
   );
 
   /* Rien à filtrer : la boutique (ou le rayon) n'a encore aucune pièce

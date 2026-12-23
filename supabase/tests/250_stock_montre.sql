@@ -61,7 +61,7 @@ select is(tests.panier('variante_a', 99, 'ip-1') -> 0 ->> 'variante_id', tests.i
 select is(tests.panier('basse', 3, 'ip-1') -> 0 ->> 'reste', '2', 'le stock bas, que tout le monde voit');
 select is(tests.panier('variante_a_inactive', 1, 'ip-1') -> 0 ->> 'reste', '0', 'plus en vente : 0');
 reset role;
-select is((select count(*)::integer from private.visiteurs_gestes where geste = 'stock'), 2, 'seuls les stocks cachés au public se comptent (deux fois ici)');
+select is((select count(*)::integer from private.visiteurs_gestes where geste = 'stock' and boutique_id = tests.id('A')), 2, 'seuls les stocks cachés au public se comptent (deux fois ici)');
 
 -- Quarante par heure et par visiteur, puis le nombre se tait — le refus, lui, reste dit.
 insert into private.visiteurs_gestes (boutique_id, geste, empreinte)

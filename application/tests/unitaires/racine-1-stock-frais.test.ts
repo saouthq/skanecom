@@ -8,7 +8,7 @@ import type { Variante } from "@/lib/catalogue";
 // lib/catalogue.ts crée le client de lecture publique en se chargeant : il lui faut une adresse et une clé.
 process.env.NEXT_PUBLIC_SUPABASE_URL ??= "http://127.0.0.1:54321";
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??= "cle-anon-de-test";
-const { avecStockFrais, etatCarte } = await import("@/lib/catalogue");
+const { avecStockFrais, etatCarte, etatFiche } = await import("@/lib/catalogue");
 
 const v = (n: number, o: Partial<Variante> = {}): Variante =>
   ({ id: `v${n}`, sku: `S${n}`, options: {}, prix_millimes: 1000, prix_barre_millimes: null, stock: 5, faible: false, poids_grammes: null, image_chemin: null, ...o });
@@ -51,6 +51,39 @@ describe("etatCarte — ce qu'une carte dit du stock (nadia N037)", () => {
   test("tout est parti : épuisé, ou en précommande", () => {
     expect(etatCarte({ variantes: [v(1, { stock: 0 }), v(2, { stock: -1 })] })).toEqual({ etat: "rupture", restant: 0 });
     expect(etatCarte({ variantes: [v(1, { stock: 0, precommande: { date_prevue: "2027-01-05", reste: 4 } })] }).etat).toBe("precommande");
+  });
+});
+
+describe("etatFiche — le nombre d'une taille, seulement quand on l'a choisie (nadia N047)", () => {
+  const opt = (...cles: string[]) => cles.map((cle) => ({ cle, label_fr: cle, label_ar: null, type: "bouton" })) as unknown as Parameters<typeof etatFiche>[0]["options"];
+  const robe = { options: opt("couleur", "taille"), variantes: [
+    v(1, { options: { couleur: "Terracotta", taille: "S" }, stock: 2, faible: true }),
+    v(2, { options: { couleur: "Terracotta", taille: "M" }, stock: 999 }),
+    v(3, { options: { couleur: "Noir", taille: "S" }, stock: 0 }),
+  ] };
+  test("sans taille choisie : en stock, sans nombre", () => {
+    expect(etatFiche(robe, robe.variantes[0], { couleur: "Terracotta", taille: "S" }, ["taille"])).toEqual({ etat: "en-stock", restant: 0, pour: null });
+    // Même une seule taille dans cette couleur, et basse : son nombre attend le choix.
+    const seule = { ...robe, variantes: [robe.variantes[0], robe.variantes[2]] };
+    expect(etatFiche(seule, seule.variantes[0], { couleur: "Terracotta", taille: "S" }, ["taille"]).etat).toBe("en-stock");
+  });
+  test("la couleur choisie n'a plus rien : épuisé, avant même la taille", () => {
+    expect(etatFiche(robe, robe.variantes[2], { couleur: "Noir", taille: "S" }, ["taille"]).etat).toBe("rupture");
+  });
+  test("la taille choisie : « Plus que 2 en S » ; à défaut de taille, la couleur ; un kit, le nombre seul", () => {
+    expect(etatFiche(robe, robe.variantes[0], { couleur: "Terracotta", taille: "S" }, [])).toEqual({ etat: "faible", restant: 2, pour: "S" });
+    const vernis = { options: opt("couleur"), variantes: [v(1, { options: { couleur: "Corail" }, stock: 2, faible: true }), v(2, { options: { couleur: "Nude" } })] };
+    expect(etatFiche(vernis, vernis.variantes[0], { couleur: "Corail" }, []).pour).toBe("Corail");
+    const kit = { options: opt("version"), variantes: [v(1, { options: { version: "Kit" }, stock: 2, faible: true }), v(2, { options: { version: "Seule" } })] };
+    expect(etatFiche(kit, kit.variantes[0], { version: "Kit" }, [])).toEqual({ etat: "faible", restant: 2, pour: null });
+    // Une seule taille au catalogue : la nommer ne dit rien.
+    const unique = { options: opt("taille"), variantes: [v(1, { options: { taille: "TU" }, stock: 1, faible: true })] };
+    expect(etatFiche(unique, unique.variantes[0], { taille: "TU" }, []).pour).toBeNull();
+  });
+  test("une combinaison qui n'existe pas ; épuisée, mais un arrivage l'apporte", () => {
+    expect(etatFiche(robe, null, { couleur: "Noir", taille: "M" }, []).etat).toBe("rupture");
+    const attendue = v(4, { options: { couleur: "Noir", taille: "S" }, stock: 0, precommande: { date_prevue: "2027-01-05", reste: 4 } });
+    expect(etatFiche({ ...robe, variantes: [attendue] }, attendue, { couleur: "Noir", taille: "S" }, []).etat).toBe("precommande");
   });
 });
 

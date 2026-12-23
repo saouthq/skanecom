@@ -767,6 +767,11 @@ button.ph-image:hover .ph-crayon, button.ph-image:focus-visible .ph-crayon { opa
 .rg-delai { display: grid; gap: .375rem; }
 .rg-delai-entrees { display: flex; align-items: center; gap: .5rem; color: var(--ui-texte-3); font-size: .8125rem; }
 .rg-delai-entrees input { inline-size: 100%; min-inline-size: 0; }
+/* Le délai de « partout ailleurs », à côté du tarif : deux petits nombres, pas deux longues cases. */
+.rg-delai-ailleurs { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.rg-delai-ailleurs legend { padding: 0; margin-block-end: .375rem; }
+.rg-delai-ailleurs .rg-delai-entrees { max-inline-size: 14rem; }
+.rg-sans-delai { color: var(--ui-ambre-texte, var(--ui-texte-2)); }
 .rg-actif { display: inline-flex; align-items: center; gap: .5rem; block-size: var(--ui-h); font-size: .875rem; font-weight: 500; white-space: nowrap; }
 .rg-zone-pied { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
 .rg-zone-gestes { display: inline-flex; align-items: center; gap: .5rem; }

@@ -15,12 +15,15 @@ export function PageLegale({
   chemin,
   titre,
   boutique,
+  le,
   intro,
   sections,
 }: {
   chemin: string;
   titre: string;
   boutique: string;
+  /** Le jour de la version : le modèle, ou un réglage de la boutique changé après lui. */
+  le: string | null;
   intro: React.ReactNode;
   sections: SectionLegale[];
 }) {
@@ -31,7 +34,7 @@ export function PageLegale({
         <header className="legal-tete">
           <p className="legal-surtitre">{boutique}</p>
           <h1>{titre}</h1>
-          <p className="legal-version">Version du {dateLisible(MODELE_LEGAL)}</p>
+          <p className="legal-version">Version du {dateLisible(le ?? MODELE_LEGAL)}</p>
           <div className="legal-intro">{intro}</div>
         </header>
 

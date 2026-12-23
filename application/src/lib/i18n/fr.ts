@@ -164,6 +164,8 @@ export const fr = {
     toutEffacer: "Tout effacer",
     retirerLesFiltres: "Retirer les filtres",
     appliquer: "Voir les résultats",
+    /** La pastille de couleur d'une carte : on entendait « Noir », « Gris », « Noir », sans savoir de quoi (N030). */
+    voirEnCouleur: (couleur: string, nom: string) => `${couleur} — ${nom}`,
     voirResultats: (n: number) => (n > 1 ? `Voir les ${n} résultats` : n === 1 ? "Voir le résultat" : "Aucun résultat"),
     rayon: "Rayon",
     /** Libellé d'un axe de variante quand la fiche n'en donne pas. */
@@ -278,8 +280,11 @@ export const fr = {
       `On vous appelle d'abord pour confirmer l'adresse et la disponibilité, puis la commande part${origine ? ` de ${origine}` : ""}. Le livreur vous appelle avant de se présenter.`,
     retourEtRefus: "Retour et refus",
     /** La politique d'échange après acceptation est celle de la boutique
-     *  (texte « politique_retour » de son thème). */
+     *  (réglage legal.echanges, ou le texte de son apparence). */
     retourEtRefusTexte: "Vous pouvez refuser le colis au moment de la remise, sans motif et sans frais.",
+    /** Le même délai qu'aux conditions de vente : la fiche ne parlait que de l'échange, on s'y croyait sans remboursement (N008). */
+    retractationTexte: (jours: number) =>
+      `Une fois le colis reçu, vous avez encore ${jours} jours ouvrables pour changer d'avis et être remboursé, article complet, dans son état et son emballage d'origine.`,
     payezALaLivraison: "Vous payez à la livraison",
     payezALaLivraisonTexte: "En espèces, à la main du livreur. Aucune carte n'est demandée.",
     payezALaLivraisonTexteCourt: "En espèces, à la main du livreur.",
@@ -326,8 +331,9 @@ export const fr = {
     rupture: "Rupture",
     /** n <= seuil d'alerte de la variante */
     faible: (n: number) => (n > 1 ? `Plus que ${n}` : "Dernière pièce"),
+    /** De la taille ou de la couleur choisie : « Plus que 2 en L », « Dernière pièce en rose poudré ». */
     faibleSur: (n: number, valeur: string) =>
-      n > 1 ? `Plus que ${n} en ${valeur.toLowerCase()}` : `Dernière pièce en ${valeur.toLowerCase()}`,
+      `${n > 1 ? `Plus que ${n}` : "Dernière pièce"} en ${valeur.replace(/(?<!\p{L})\p{Lu}(?=\p{Ll})/gu, (x) => x.toLowerCase())}`,
     epuise: "Épuisé pour le moment",
     /** Récapitulatif d'une carte : quantité totale toutes déclinaisons */
     disponibles: (n: number) => (n > 1 ? `${n} pièces disponibles` : "1 pièce disponible"),
@@ -353,6 +359,12 @@ export const fr = {
       min === max
         ? `Livré en ${min} ${min > 1 ? "jours ouvrés" : "jour ouvré"}`
         : `Livré en ${min} à ${max} jours ouvrés`,
+    /** Un délai qui ne vaut pas pour tout le pays : pour qui il vaut (lib/delais.ts). */
+    delaiPour: (ou: string, min: number, max: number) =>
+      `${ou} : livré en ${min === max ? `${min} ${min > 1 ? "jours ouvrés" : "jour ouvré"}` : `${min} à ${max} jours ouvrés`}`,
+    ailleurs: "Partout ailleurs",
+    toutLePays: "Toute la Tunisie",
+    ailleursDemandez: "Pour une autre région, demandez-nous.",
     delaiSelonRegion: "selon la région",
     /** La fenêtre de livraison de la fiche produit (lib/livraison.ts). */
     estimee: (fenetre: string) => `Commandé aujourd'hui, livré ${fenetre}`,
@@ -424,6 +436,8 @@ export const fr = {
     titre: "Avis clients",
     surCinq: (note: string) => `${note} sur 5`,
     total: (n: number) => `${n} avis`,
+    /** Pour un lecteur d'écran, la note d'une carte en une phrase. */
+    noteDite: (note: string, n: number) => `Noté ${note} sur 5, ${n} avis`,
     totalVerifies: (n: number) => `${n} avis vérifié${n > 1 ? "s" : ""}`,
     repartition: "Répartition des notes",
     etoilesCourt: (n: number) => `${n} étoile${n > 1 ? "s" : ""}`,
@@ -740,7 +754,8 @@ export const fr = {
     gouvernoratInvalide: "Choisissez le gouvernorat : il décide des frais de livraison.",
     codePostal: "Code postal",
     codePostalInvalide: "Le code postal compte 4 chiffres.",
-    livraisonVers: (zone: string) => `Livraison ${zone}`,
+    /** Le gouvernorat de l'adresse ; le nom de la zone (« Reste de la Tunisie ») est celui que la boutique lui donne pour elle. */
+    livraisonVers: (gouvernorat: string) => `Livraison vers ${gouvernorat}`,
     modeLivraison: "Mode de livraison",
     modeDomicile: "Livraison à domicile",
     modeDomicileTexte: "Partout en Tunisie. Les frais dépendent du gouvernorat.",
@@ -1454,7 +1469,7 @@ export const fr = {
     appeler: "Appeler",
     whatsapp: "WhatsApp",
     ecrireWhatsapp: "Écrire sur WhatsApp",
-    reponseWhatsapp: "Le plus rapide : une réponse dans la journée.",
+    reponseWhatsapp: "Par message, avec une photo si besoin.",
     messageWhatsapp: (nom: string) => `Bonjour ${nom}, j'ai une question : `,
     email: "E-mail",
     ecrire: "Écrire un e-mail",

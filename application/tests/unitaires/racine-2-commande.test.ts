@@ -25,6 +25,7 @@ import {
   saisieGardee,
   telephoneDiscret,
   telephoneLisible,
+  exempleNumero,
 } from "@/lib/commande";
 import { GOUVERNORATS_SECOURS } from "@/lib/gouvernorats";
 
@@ -548,4 +549,10 @@ describe("gouvernoratDeVille : la ville tapée dit son gouvernorat", () => {
   test("une ville n'est jamais prise pour un préfixe : « Sfaxien » n'est pas Sfax", () => {
     expect(gouvernoratDeVille("Sfaxien", tous)).toBeNull();
   });
+});
+
+test("exempleNumero : comme les vrais numéros de la boutique (N036)", () => {
+  expect(exempleNumero("may", "maymar", 2026)).toBe("MAY-2026-00012");
+  expect(exempleNumero("", "chez-nadia", 2026)).toBe("CHE-2026-00012");
+  expect(exempleNumero(undefined, "a-1-b", 2027)).toBe("A1B-2027-00012");
 });

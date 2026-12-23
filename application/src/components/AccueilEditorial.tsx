@@ -323,10 +323,10 @@ export function Engagements({ rang, section, cadre }: { rang: number; section: E
   const { livraison } = cadre;
   const faits = [
     livraison.cod ? { icone: <Billets />, titre: t.produit.payezALaLivraison, texte: t.produit.payezALaLivraisonTexte } : null,
-    livraison.delai
+    livraison.titre
       ? {
           icone: <Camion />,
-          titre: livraison.delai,
+          titre: livraison.titre,
           texte: cadre.seuilGratuiteMillimes
             ? t.annonce.livraisonOfferte(formatePrix(cadre.seuilGratuiteMillimes))
             : (livraison.frais ?? ""),

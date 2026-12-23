@@ -297,7 +297,11 @@ if (section("1")) {
     // Sur les cartes du rayon aussi, dans la page servie (public.vitrine_produits).
     await page.goto(S + "/categorie/robes", { waitUntil: "networkidle" });
     const note = page.locator(".ed-carte", { hasText: "Robe à bretelles en lin" }).locator(".carte-note");
-    verifie((await note.innerText()).replace(/\s+/g, " ").startsWith("4,7 (3"), `la carte du rayon porte la note (${(await note.innerText()).replace(/\s+/g, " ")})`);
+    const vue = (await note.locator(".carte-note-vue").innerText()).replace(/\s+/g, " ").trim();
+    verifie(vue === "4,7 (3)", `la carte du rayon porte la note (${vue})`);
+    // Une fois, en une phrase (testeurs du 23/12, N030) : « 5,0 sur 5 5,0 (1 1 avis) » s'entendait avant.
+    const entendue = await note.ariaSnapshot();
+    verifie(entendue.includes("Noté 4,7 sur 5, 3 avis") && !entendue.includes("4,7 (3"), `et le lecteur d'écran la dit une fois (« ${entendue.replace(/^- text: /, "")} »)`);
     verifie((await page.locator(".ed-carte", { hasText: "Robe midi en jersey" }).locator(".carte-note").count()) === 0, "une robe sans avis n'en affiche aucune");
   });
 

@@ -14,5 +14,5 @@ export default async function Confidentialite({ params }: { params: Promise<{ bo
   const { boutique } = await params;
   const cadre = await chargeCadre(boutique);
   const { intro, sections } = confidentialite(cadre);
-  return <PageLegale chemin="/confidentialite" titre="Politique de confidentialité" boutique={cadre.boutique.nom} intro={intro} sections={sections} />;
+  return <PageLegale chemin="/confidentialite" titre="Politique de confidentialité" boutique={cadre.boutique.nom} le={cadre.textesLegauxLe} intro={intro} sections={sections} />;
 }

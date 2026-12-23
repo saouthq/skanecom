@@ -27,6 +27,7 @@ import { lienConseil } from "@/lib/faits";
 import { cheminDePartage, texte } from "@/lib/theme";
 import { imageDePartage } from "@/lib/partage";
 import { champ, t } from "@/lib/i18n";
+import { identiteLegale } from "@/lib/legal";
 import { TexteDescription } from "@/components/TexteDescription";
 import { ConseilsLies } from "@/components/Conseils";
 import { conseilsCitant } from "@/lib/conseils";
@@ -236,9 +237,13 @@ export default async function FicheProduit({ params }: Params) {
   );
 }
 
+/** Refuser à la remise, changer d'avis après, et ce que la boutique échange : la même chose qu'aux conditions de vente. */
+function retourEtRefus(cadre: Cadre): string {
+  return [t.produit.retourEtRefusTexte, t.produit.retractationTexte(identiteLegale(cadre).retractationJours), cadre.echanges].filter(Boolean).join(" ");
+}
+
 function FicheEditoriale({ cadre, produit, fil, avis, lots }: { cadre: Cadre; produit: Produit; fil: Etape[]; avis: Avis | null; lots: Lot[] }) {
   const origine = texte(cadre.theme.textes, "origine") || undefined;
-  const politiqueRetour = texte(cadre.theme.textes, "politique_retour");
   const description = champ(produit, "description");
   const lignes = rassurances(cadre).filter((r) => r.cle !== "rappel").slice(0, 3);
   // Le module « Demander conseil » : sa carte sur chaque fiche, pas seulement en structure technique.
@@ -298,7 +303,7 @@ function FicheEditoriale({ cadre, produit, fil, avis, lots }: { cadre: Cadre; pr
                   <SpecsVariante />
                 </div>
               </details>
-              {cadre.livraison.delai ? (
+              {cadre.livraison.titre ? (
                 <details className="pli">
                   <summary>{t.produit.livraisonEtDelais}</summary>
                   <div>
@@ -309,7 +314,7 @@ function FicheEditoriale({ cadre, produit, fil, avis, lots }: { cadre: Cadre; pr
               <details className="pli">
                 <summary>{t.produit.retourEtRefus}</summary>
                 <div>
-                  <p>{[t.produit.retourEtRefusTexte, politiqueRetour].filter(Boolean).join(" ")}</p>
+                  <p>{retourEtRefus(cadre)}</p>
                 </div>
               </details>
             </div>

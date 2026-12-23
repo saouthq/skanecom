@@ -29,7 +29,7 @@ export function ResumeAvis({ avis }: { avis: Avis | null }) {
     <div className="fiche-avis-tete">
       <a className="fiche-avis-resume" href="#avis">
         <Etoiles note={avis.moyenne} taille={15} />
-        <span className="fiche-avis-note">{noteLisible(avis.moyenne)}</span>
+        <span className="fiche-avis-note" aria-hidden="true">{noteLisible(avis.moyenne)}</span>
         <span className="fiche-avis-total">{t.avis.total(avis.total)}</span>
       </a>
       {/* Comme le rang qu'il annonce : dès que les photos viennent de plusieurs avis. */}

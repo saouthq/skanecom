@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import Image from "@/components/ImageFichier";
 import { usePathname, useRouter } from "next/navigation";
 import { Fleche, LivreOuvert } from "./Icones";
@@ -116,6 +116,11 @@ export function ChampRecherche({
     else champ.current?.form?.requestSubmit();
   };
 
+  /* La souris choisit quand elle BOUGE. La liste s'ouvre parfois sous une souris posée là : le navigateur la dit alors
+     « entrée » dans une ligne que personne n'a visée, et Entrée ouvrait cette fiche au lieu de chercher (testeurs du
+     23/12, N012 : vu une fois, sans savoir le refaire). */
+  const vise = (i: number) => (e: MouseEvent) => { if (e.movementX || e.movementY) setActif(i); };
+
   const auClavier = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       if (!nOptions) return;
@@ -167,7 +172,7 @@ export function ChampRecherche({
                   role="option"
                   aria-selected={actif === i}
                   className="suggestion"
-                  onMouseEnter={() => setActif(i)}
+                  onMouseMove={vise(i)}
                   onClick={() => ouvre(i)}
                 >
                   <span className="suggestion-photo" aria-hidden="true">
@@ -194,7 +199,7 @@ export function ChampRecherche({
                     role="option"
                     aria-selected={actif === i}
                     className="suggestion suggestion-conseil"
-                    onMouseEnter={() => setActif(i)}
+                    onMouseMove={vise(i)}
                     onClick={() => ouvre(i)}
                   >
                     <span className="suggestion-photo" aria-hidden="true"><LivreOuvert taille={20} /></span>
@@ -213,7 +218,7 @@ export function ChampRecherche({
               role="option"
               aria-selected={actif === iTout}
               className="suggestion-tout"
-              onMouseEnter={() => setActif(iTout)}
+              onMouseMove={vise(iTout)}
               onClick={() => ouvre(iTout)}
             >
               {t.recherche.voirTout(total, terme)}

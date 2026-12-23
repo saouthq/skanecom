@@ -185,8 +185,19 @@ describe("modelesDePages — trois modèles, composés des réglages", () => {
 
   test("la politique de retour de la boutique précède la rétractation", () => {
     const c = cadreDe(brut({}, { theme: { textes: { politique_retour_fr: "Échange possible sous 30 jours" } } }));
-    expect(corps(c, "questions")).toContain("### Puis-je retourner un article ?\nÉchange possible sous 30 jours Vous pouvez vous rétracter");
-    expect(corps(c, "livraison")).toContain("## Retours\nÉchange possible sous 30 jours Vous pouvez vous rétracter");
+    expect(corps(c, "questions")).toContain("### Puis-je retourner un article ?\nÉchange possible sous 30 jours. Vous pouvez vous rétracter");
+    expect(corps(c, "livraison")).toContain("## Retours\nÉchange possible sous 30 jours. Vous pouvez vous rétracter");
+  });
+
+  test("des délais qui ne valent pas partout : zone par zone, jamais « partout en Tunisie » (N034)", () => {
+    const zones = [{ nom_fr: "Sahel", nom_ar: null, frais_millimes: 5000, delai_jours_min: 1, delai_jours_max: 2, gouvernorats: ["Sousse", "Monastir", "Mahdia"] }];
+    const c = cadreDe(brut({}, { zones, hors_zone: true }));
+    const q = corps(c, "questions");
+    expect(q).toContain("### Quels sont les délais de livraison ?\n- Sousse, Monastir, Mahdia : 1 à 2 jours ouvrés\n\nPour une autre région, demandez-nous.");
+    expect(q).not.toContain("jours ouvrés, partout en Tunisie");
+    expect(corps(c, "livraison")).toContain("## Livraison\n\n- Sousse, Monastir, Mahdia : 1 à 2 jours ouvrés\n\nPour une autre région, demandez-nous.");
+    const complet = cadreDe(brut({ "livraison.delai_ailleurs": "2-4" }, { zones, hors_zone: true }));
+    expect(corps(complet, "questions")).toContain("Livré en 1 à 4 jours ouvrés, partout en Tunisie.");
   });
 
   test("avec le retrait en magasin : la ville, l'adresse, le délai et les horaires", () => {

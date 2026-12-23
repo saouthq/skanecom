@@ -23,10 +23,10 @@ export function PrixCarte({ produitId, variantes, fort = false, ttc = false, cla
   const avecPro = variantes.some((v) => pro[v.id] !== undefined && pro[v.id] < v.prix_millimes);
   return (
     <span className={classe} data-pro={avecPro ? "" : undefined}>
-      {avecPro ? <span className="carte-pro">{t.pro.badge}</span> : null}
-      {haut > bas ? <span className="dès">{t.catalogue.aPartirDe}</span> : null}
+      {avecPro ? <><span className="carte-pro">{t.pro.badge}</span>{" "}</> : null}
+      {haut > bas ? <><span className="dès">{t.catalogue.aPartirDe}</span>{" "}</> : null}
       <Prix millimes={bas} fort={fort} />
-      {ttc ? <span className="ttc">{t.produit.ttc}</span> : null}
+      {ttc ? <>{" "}<span className="ttc">{t.produit.ttc}</span></> : null}
     </span>
   );
 }

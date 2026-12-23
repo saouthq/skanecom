@@ -26,5 +26,5 @@ export const TEXTES_MARQUE: { cle: string; libelle: string; aide: string; long?:
   { cle: "seo_titre_fr", libelle: "Titre pour Google", aide: "Titre de l'accueil dans les résultats de recherche. Vide = le nom de la boutique.", max: 70 },
   { cle: "seo_description_fr", libelle: "Description pour Google", aide: "Une phrase sous le titre, dans les résultats de recherche.", long: true, max: 160 },
   { cle: "origine_fr", libelle: "Ville", aide: "« Expédié depuis … », en bas de page.", max: 60 },
-  { cle: "politique_retour_fr", libelle: "Échanges et retours", aide: "Ce que la boutique accepte après la livraison.", long: true, max: 400 },
+  { cle: "politique_retour_fr", libelle: "Échanges et retours", aide: "Ce que la boutique accepte après la livraison. Sert tant que le commerçant n'a pas écrit le sien (ses réglages, Informations légales).", long: true, max: 400 },
 ];
