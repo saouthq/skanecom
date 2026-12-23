@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { NOMS_RESEAU } from "@/lib/reseaux";
 import { Logo } from "./Entete";
 import { Billets, Bouclier, Bulle, Camion, CarteBancaire, Facebook, Instagram, LogoWhatsApp, Magasin, Retour, TikTok } from "./Icones";
 import { LettreInscription } from "./LettreInscription";
@@ -14,7 +15,6 @@ import { PAGES_LEGALES } from "@/lib/legal";
 import type { Cadre } from "@/lib/boutique";
 
 const ICONES_RESEAU = { instagram: Instagram, facebook: Facebook, tiktok: TikTok };
-const NOMS_RESEAU = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok" };
 
 /** La boutique elle-même : ses pages (celles qu'elle met au pied), ses
  *  conseils dès qu'elle en publie un, le contact s'il y en a un, le suivi

@@ -1010,6 +1010,14 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .bdx-liste-quoi { min-inline-size: 0; overflow-wrap: anywhere; }
 .bdx-liste-colis { display: block; font-size: .85rem; margin-block-start: .15rem; }
 .bdx-liste-lignes label:has(input:checked) .bdx-liste-quoi { text-decoration: line-through; color: var(--ui-texte-3); }
+/* La tournée en message : le texte tel qu'il partira, à relire avant de l'envoyer. */
+.bdx-tournee { inline-size: min(100%, 46rem); margin-inline: auto; display: grid; gap: 1rem; }
+.bdx-tournee > p { margin: 0; }
+.bdx-message { display: grid; gap: .75rem; }
+.bdx-message + .bdx-message { padding-block-start: 1rem; border-block-start: 1px solid var(--ui-bord); }
+.bdx-message-gestes { display: flex; flex-wrap: wrap; gap: .5rem; }
+.bdx-message-texte { margin: 0; padding: .875rem 1rem; background: var(--ui-doux); border-radius: 10px; white-space: pre-line; overflow-wrap: anywhere; line-height: 1.5; }
+@media (max-width: 480px) { .bdx-message-gestes > * { flex: 1 1 100%; justify-content: center; } }
 .bdx-vues { flex-wrap: wrap; order: -3; }
 .bdx-vues a { display: inline-flex; align-items: center; min-block-size: 2.25rem; padding: .3125rem .75rem; border-radius: 6px; font-weight: 500; color: var(--ui-texte-2); text-decoration: none; }
 .bdx-vues a[aria-current="page"] { background: var(--ui-panneau); color: var(--ui-texte); box-shadow: var(--ui-ombre-s); }

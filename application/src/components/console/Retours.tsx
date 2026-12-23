@@ -356,8 +356,11 @@ export function EnvoiFormulaires() {
         // Pareil sur la fiche d'un article (« 6 en stock » se lisait trois écrans plus haut : alpha, 23/12).
         const reussite = document.querySelector<HTMLElement>("#principal .rg-retour.message-succes[role=status]")
           ?? document.querySelector<HTMLElement>("#principal .message-succes[role=status]");
+        // Sauf si l'écran va remonter jusqu'à lui (?fait=, juste en dessous) : « 2 colis livrés » se lisait
+        // deux fois, l'un sous l'autre (alpha, 28/12).
+        const rejointe = retourUrl.searchParams.has("fait") && reussite?.classList.contains("bo-message");
         const r = reussite?.getBoundingClientRect();
-        if (reussite && r && !reussite.contains(form) && (r.bottom < 0 || r.top > window.innerHeight)) {
+        if (reussite && r && !rejointe && !reussite.contains(form) && (r.bottom < 0 || r.top > window.innerHeight)) {
           const rappel = document.createElement("p");
           rappel.className = "message geste-reussite";
           rappel.textContent = reussite.textContent;

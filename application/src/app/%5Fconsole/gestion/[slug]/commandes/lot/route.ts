@@ -48,5 +48,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   if (r.faites.length) await envoyerApres(boutique.boutique_id);
   const bilan = new URLSearchParams({ etape, fait: `lot-${geste}`, n: String(r.faites.length) });
   if (r.ignorees.length) bilan.set("ignorees", r.ignorees.join(","));
+  // Les colis qu'on vient de remettre : leur tournée s'envoie depuis le bilan, sans ceux d'hier
+  // encore en route. Au-delà de 60, l'adresse serait trop longue : l'onglet « Expédiées » prend le relais.
+  if (geste === "expedier" && r.faites.length && r.faites.length <= 60) bilan.set("colis", r.faites.join(","));
   return vers(`${liste}?${bilan}`);
 }

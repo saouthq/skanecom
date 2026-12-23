@@ -18,7 +18,7 @@ export function BoutonCopier({ texte, libelle = "Copier le lien", classe = "btn 
   return (
     <button type="button" className={classe} onClick={copier} aria-live="polite">
       <Icone nom={etat === "copie" ? "coche" : "copier"} />
-      {etat === "copie" ? "Copié" : etat === "echec" ? "Sélectionnez et copiez le lien" : libelle}
+      {etat === "copie" ? "Copié" : etat === "echec" ? "Sélectionnez et copiez vous-même" : libelle}
     </button>
   );
 }

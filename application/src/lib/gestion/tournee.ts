@@ -1,0 +1,90 @@
+import { formatePrix } from "@/lib/prix";
+import { telephoneLisible } from "./libelles";
+
+/* ============================================================================
+   LA TOURNÉE DU LIVREUR, EN MESSAGE
+
+   Une commerçante sans imprimante recopiait chaque adresse à la main pour son
+   livreur : les bordereaux sont faits pour une feuille A4. Le même contenu part
+   ici en texte, sur WhatsApp : qui, où, à quel numéro, combien encaisser, et ce
+   que le livreur doit rapporter en tout.
+
+   Du texte nu, sans étoiles de mise en forme : le message se relit à l'écran
+   avant de partir, et se colle tel quel dans un SMS.
+   ========================================================================== */
+
+export type ColisTournee = {
+  numero: string;
+  nom: string;
+  telephone: string;
+  ligne1: string;
+  ligne2: string | null;
+  code_postal: string | null;
+  ville: string;
+  gouvernorat: string | null;
+  note_client: string | null;
+  statut_paiement: string;
+  total: number;
+};
+
+/** Au-delà, un lien WhatsApp trop long s'ouvre vide ou coupé sur certains téléphones : la
+ *  tournée part en plusieurs messages, jamais au milieu d'un colis. */
+export const LONGUEUR_MESSAGE = 1800;
+
+const JOUR = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Tunis" });
+
+const pareil = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[-\s]+/g, " ").trim().toLowerCase();
+
+/** Ce que le livreur demande au client : rien, si l'argent est déjà reçu (comme sur le bordereau). */
+export const aEncaisser = (c: Pick<ColisTournee, "statut_paiement" | "total">) => (c.statut_paiement === "paye" ? 0 : c.total);
+
+/** Les colis d'une même ville se suivent : le livreur lit sa tournée dans l'ordre où il roule. */
+export function ordreTournee<T extends Pick<ColisTournee, "gouvernorat" | "ville" | "numero">>(colis: T[]): T[] {
+  return [...colis].sort((a, b) =>
+    (a.gouvernorat ?? "").localeCompare(b.gouvernorat ?? "", "fr") || a.ville.localeCompare(b.ville, "fr") || a.numero.localeCompare(b.numero));
+}
+
+function colisEnTexte(c: ColisTournee, rang: number): string {
+  const ville = [c.code_postal, c.ville].filter(Boolean).join(" ");
+  // « Kairouan, Kairouan » : la ville qui porte le nom de son gouvernorat ne le répète pas.
+  const lieu = c.gouvernorat && pareil(c.gouvernorat) !== pareil(c.ville) ? `${ville} (${c.gouvernorat})` : ville;
+  const somme = aEncaisser(c);
+  return [
+    `${rang}. ${c.nom}`,
+    telephoneLisible(c.telephone),
+    [c.ligne1, c.ligne2, lieu].filter(Boolean).join(", "),
+    c.note_client?.trim() ? `Note : ${c.note_client.trim().replace(/\s+/g, " ")}` : null,
+    somme > 0 ? `À encaisser : ${formatePrix(somme)}` : "Déjà payé : rien à encaisser",
+    `Commande ${c.numero}`,
+  ].filter(Boolean).join("\n");
+}
+
+/** La tournée prête à envoyer : un message, ou plusieurs si elle est longue. */
+export function messagesTournee(boutique: string, colis: ColisTournee[], le = new Date(), limite = LONGUEUR_MESSAGE): string[] {
+  if (!colis.length) return [];
+  const total = colis.reduce((s, c) => s + aEncaisser(c), 0);
+  const tete = `${boutique}, tournée du ${JOUR.format(le)}\n${colis.length} colis, ${total > 0 ? `${formatePrix(total)} à encaisser` : "rien à encaisser"}`;
+  const pied = total > 0 ? `Total à rapporter : ${formatePrix(total)}` : null;
+
+  const paquets: string[][] = [[]];
+  let longueur = tete.length;
+  for (const [i, c] of ordreTournee(colis).entries()) {
+    const texte = colisEnTexte(c, i + 1);
+    if (paquets.at(-1)!.length && longueur + texte.length + 2 > limite) {
+      paquets.push([]);
+      longueur = tete.length;
+    }
+    paquets.at(-1)!.push(texte);
+    longueur += texte.length + 2;
+  }
+  return paquets.map((p, i) => [
+    i === 0 ? tete : `${boutique}, tournée, suite`,
+    ...p,
+    // Le total à rapporter clôt la tournée : une seule fois, à la fin du dernier message.
+    i === paquets.length - 1 ? pied : null,
+    paquets.length > 1 ? `(message ${i + 1} sur ${paquets.length})` : null,
+  ].filter(Boolean).join("\n\n"));
+}
+
+/** Sans numéro : WhatsApp demande à qui l'envoyer. Le livreur n'a pas de fiche ici. */
+export const lienTournee = (message: string) => `https://wa.me/?text=${encodeURIComponent(message)}`;

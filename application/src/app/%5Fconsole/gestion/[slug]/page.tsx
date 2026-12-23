@@ -99,7 +99,7 @@ export default async function Commandes({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ etape?: string; q?: string; page?: string; fait?: string; n?: string; ignorees?: string; erreur?: string; depuis?: string; moi?: string; livreur?: string; lieu?: string }>;
+  searchParams: Promise<{ etape?: string; q?: string; page?: string; fait?: string; n?: string; ignorees?: string; colis?: string; erreur?: string; depuis?: string; moi?: string; livreur?: string; lieu?: string }>;
 }) {
   const [{ slug }, recherche] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -159,6 +159,7 @@ export default async function Commandes({
   const aExpedier = liste.total <= liste.commandes.length
     ? liste.commandes.filter((c) => c.mode_livraison !== "retrait").length
     : liste.compteurs.a_preparer;
+  const aLivrer = liste.commandes.filter((c) => c.mode_livraison !== "retrait").length;
   // Le geste groupé de cette étape, si le rôle le permet.
   const geste = etape.cle === "a_preparer" && EXPEDIER.includes(boutique.role) ? "expedier"
     : etape.cle === "expediees" && LIVRER.includes(boutique.role) ? "livrer" : null;
@@ -177,6 +178,7 @@ export default async function Commandes({
   const transporteurHabituel = typeof transporteurRegle?.valeur === "string" ? transporteurRegle.valeur : "";
   const transporteursConnus = [...new Set([transporteurHabituel, ...((tu ?? []) as { transporteur: string | null }[]).map((t) => (t.transporteur ?? "").trim())].filter(Boolean))].slice(0, 12);
   const bilan = bilanLot(recherche.fait, recherche.n, recherche.ignorees);
+  const remis = recherche.fait === "lot-expedier" ? (recherche.colis ?? "").split(",").filter((x) => /^[A-Z0-9-]{3,40}$/.test(x)) : [];
   const lien = (e: string, p = 1, m = moi, l = ici) => `/gestion/${slug}?etape=${e}${q ? `&q=${encodeURIComponent(q)}` : ""}${p > 1 ? `&page=${p}` : ""}${m ? "&moi=1" : ""}${l ? `&lieu=${l}` : ""}`;
   const lienLivreur = (l: string | null) => `${lien(etape.cle)}${l ? `&livreur=${encodeURIComponent(l)}` : ""}`;
 
@@ -213,6 +215,12 @@ export default async function Commandes({
             {etape.cle === "a_preparer" && aExpedier > 1 && imprime ? (
               <Link href={`/gestion/${slug}/bordereaux?etape=a_preparer&vue=liste${ici ? `&lieu=${ici}` : ""}`} className="btn btn-second">
                 <Icone nom="liste" /> Liste de préparation
+              </Link>
+            ) : null}
+            {/* La tournée part en message : avant de remettre les colis, ou une fois qu'ils sont en route. */}
+            {(etape.cle === "a_preparer" || etape.cle === "expediees") && aLivrer > 0 && imprime ? (
+              <Link href={`/gestion/${slug}/bordereaux?etape=${etape.cle}&vue=tournee${ici ? `&lieu=${ici}` : ""}${livreur ? `&livreur=${encodeURIComponent(livreur)}` : ""}`} className="btn btn-second">
+                <Icone nom="message" /> Envoyer au livreur
               </Link>
             ) : null}
           </>
@@ -257,7 +265,12 @@ export default async function Commandes({
           ))}
         </nav>
       ) : null}
-      {bilan ? <p className="message message-succes bo-message" role="status">{bilan}</p> : null}
+      {bilan ? (
+        <p className="message message-succes bo-message" role="status">
+          {bilan}
+          {remis.length && imprime ? <>{" "}<Link href={`/gestion/${slug}/bordereaux?${new URLSearchParams([...remis.map((x) => ["n", x]), ["vue", "tournee"]])}`}>Envoyer la tournée au livreur</Link></> : null}
+        </p>
+      ) : null}
       {recherche.erreur ? <p className="message message-erreur bo-message" role="alert">{recherche.erreur}</p> : null}
       {geste ? (
         <form id={FORMULAIRE_LOT} method="post" action={`/gestion/${slug}/commandes/lot`} hidden>

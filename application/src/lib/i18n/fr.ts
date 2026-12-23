@@ -1457,7 +1457,7 @@ export const fr = {
     suivreCommande: "Suivre ma commande",
     /** Les comptes professionnels (module) : le lien mène à la demande, dans le compte. */
     professionnels: "Vous êtes un professionnel ?",
-    reseauAria: (reseau: string, compte: string) => `${reseau} — ${compte} (nouvel onglet)`,
+    reseauAria: (reseau: string, compte: string) => (compte === reseau ? `${reseau} (nouvel onglet)` : `${reseau} — ${compte} (nouvel onglet)`),
     paiement: "Paiement",
     livraison: "Livraison",
     especes: "Espèces à la livraison",

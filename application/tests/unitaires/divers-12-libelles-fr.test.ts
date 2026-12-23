@@ -621,6 +621,7 @@ describe("SAV, pied de page, contact", () => {
   test("le pied : droits de l'année, avec ou sans origine", () => {
     expect(fr.pied.droits(2026, "Maymar")).toBe("© 2026 Maymar");
     expect(fr.pied.droits(2026, "Maymar", "Tunis")).toBe("© 2026 Maymar — Tunis");
+    expect(fr.pied.reseauAria("Facebook", "Facebook")).toBe("Facebook (nouvel onglet)");
     expect(fr.pied.reseauAria("Instagram", "@maymar.tn")).toBe("Instagram — @maymar.tn (nouvel onglet)");
     expect(fr.pied.livrePar("Aramex")).toBe("Livré par Aramex");
     expect(fr.pied.retraitA("Sousse")).toBe("Retrait au magasin, à Sousse");

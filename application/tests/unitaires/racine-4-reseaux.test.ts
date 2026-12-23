@@ -78,9 +78,9 @@ describe("reseauxDe : une adresse de profil collée", () => {
     expect(r.compte).toBe("@Selma");
   });
 
-  test("une adresse sans chemin affiche l'hôte faute de compte", () => {
+  test("une adresse sans chemin affiche le nom du réseau faute de compte", () => {
     expect(reseauxDe({ "contact.instagram": "https://www.instagram.com" })[0]).toEqual({
-      reseau: "instagram", url: "https://www.instagram.com/", compte: "www.instagram.com",
+      reseau: "instagram", url: "https://www.instagram.com/", compte: "Instagram",
     });
   });
 
@@ -103,10 +103,22 @@ describe("reseauxDe : une adresse de profil collée", () => {
     expect(reseauxDe({ "contact.facebook": "https://exa mple.com/x" })).toEqual([]);
   });
 
-  test("un profil Facebook « profile.php?id=… » (admis par la base) n'a pas de compte : l'hôte est affiché, jamais « @profile.php »", () => {
+  test("un profil Facebook « profile.php?id=… » (admis par la base) n'a pas de compte : « Facebook », jamais « @profile.php »", () => {
     const [r] = reseauxDe({ "contact.facebook": "https://www.facebook.com/profile.php?id=100083123456789" });
-    expect(r).toEqual({ reseau: "facebook", url: "https://www.facebook.com/profile.php?id=100083123456789", compte: "www.facebook.com" });
-    expect(reseauxDe({ "contact.facebook": "https://m.facebook.com/profile.php?id=100012345678" })[0].compte).toBe("m.facebook.com");
+    expect(r).toEqual({ reseau: "facebook", url: "https://www.facebook.com/profile.php?id=100083123456789", compte: "Facebook" });
+    expect(reseauxDe({ "contact.facebook": "https://m.facebook.com/profile.php?id=100012345678" })[0].compte).toBe("Facebook");
+  });
+
+  test("le lien donné par « Copier le lien » est un code de partage : « Facebook », jamais « @1Abc2defGh »", () => {
+    for (const x of ["share/1Abc2defGh/", "share/p/1Abc2defGh", "people/Chez-Nadia/100083123456789/", "p/Chez-Nadia-100083123456789"]) {
+      expect(reseauxDe({ "contact.facebook": `https://www.facebook.com/${x}` })[0]).toEqual({ reseau: "facebook", url: `https://www.facebook.com/${x}`, compte: "Facebook" });
+    }
+  });
+
+  test("une page du profil garde le compte du profil ; un lien court TikTok n'en a pas", () => {
+    expect(reseauxDe({ "contact.instagram": "https://www.instagram.com/maison.selma/reels/" })[0].compte).toBe("@maison.selma");
+    expect(reseauxDe({ "contact.tiktok": "https://www.tiktok.com/@maison.selma/video/12" })[0].compte).toBe("@maison.selma");
+    expect(reseauxDe({ "contact.tiktok": "https://vm.tiktok.com/ZM1abc/" })[0].compte).toBe("TikTok");
   });
 });
 
