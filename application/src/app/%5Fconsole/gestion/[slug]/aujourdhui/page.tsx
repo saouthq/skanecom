@@ -103,7 +103,7 @@ type Tache = {
 };
 
 /** Ce que rend public.gestion_suites, dans l'ordre où l'équipe s'en occupe. */
-type CleSuite = "relance" | "non_recue" | "retard" | "echange" | "message" | "correction" | "a_prevenir" | "piece_attendue" | "echange_a_regler" | "facture";
+type CleSuite = "relance" | "non_recue" | "retard" | "echange" | "message" | "correction" | "a_prevenir" | "piece_attendue" | "reprise" | "echange_a_regler" | "facture";
 const SUITES: [CleSuite, { icone: NomIcone; roles: Role[]; titres: [string, string]; detail: string; alerte?: boolean; ancre?: string }][] = [
   ["relance", { icone: "telephone", roles: CONFIRMER, alerte: true, titres: ["Client qui vous relance", "Clients qui vous relancent"], detail: "Il attend de vos nouvelles depuis des jours : appelez-le, ou répondez-lui. Sans réponse d'ici un jour, il peut annuler." }],
   ["non_recue", { icone: "camion", roles: CONFIRMER, alerte: true, titres: ["Colis dit non reçu", "Colis dits non reçus"], detail: "La commande est marquée livrée, le client dit que non : voyez avec le livreur, puis répondez-lui." }],
@@ -113,6 +113,7 @@ const SUITES: [CleSuite, { icone: NomIcone; roles: Role[]; titres: [string, stri
   ["correction", { icone: "crayon", roles: CONFIRMER, titres: ["Commande corrigée par le client", "Commandes corrigées par le client"], detail: "Adresse, téléphone ou articles : relisez-la avant de l'appeler." }],
   ["a_prevenir", { icone: "cloche", roles: LIVRER, titres: ["Client à prévenir : c'est prêt", "Clients à prévenir : c'est prêt"], detail: "Sa commande l'attend au magasin, et personne ne le lui a dit." }],
   ["piece_attendue", { icone: "echange", roles: LIVRER, titres: ["Pièce échangée à récupérer", "Pièces échangées à récupérer"], detail: "Le livreur a remis la nouvelle : il doit vous rapporter l'ancienne." }],
+  ["reprise", { icone: "camion", roles: LIVRER, ancre: "#reprise", titres: ["Pièce à reprendre chez un client", "Pièces à reprendre chez des clients"], detail: "Le livreur doit y passer : donnez-lui le bordereau, puis enregistrez le retour quand la pièce arrive." }],
   ["echange_a_regler", { icone: "echange", roles: PEUT_SAISIR, titres: ["Échange arrêté à régler", "Échanges arrêtés à régler"], detail: "La nouvelle pièce n'a pas été remise, l'ancienne est chez vous : rendez-la, ou remboursez." }],
   ["facture", { icone: "fichier", roles: FACTURER, ancre: "#facture-titre", titres: ["Facture à remettre", "Factures à remettre"], detail: "Au nom d'une société, sur une commande livrée : remettez-la, puis « Je l'ai remise »." }],
 ];

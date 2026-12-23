@@ -14,6 +14,7 @@ import { aRemettre, piecesEnClair, RENDU_PAR, type EchangeLu } from "@/lib/gesti
 import { ouPrendre, sommePrises, type ChoixLieu, type Prise } from "@/lib/gestion/lieux";
 import { parMoyen, type ReglementConvenu } from "@/lib/reglement";
 import { aEncaisser as sommeDue, lienTournee, messagesTournee } from "@/lib/gestion/tournee";
+import { repriseEnTournee, type Reprise } from "@/lib/gestion/reprise";
 import { dateFr } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Bordereaux" };
@@ -61,6 +62,59 @@ type Donnees = {
 
 const DATE = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
 
+type Chez = Pick<Bordereau, "nom" | "telephone" | "ligne1" | "ligne2" | "ville" | "code_postal" | "consigne" | "commande_par"> & { gouvernorat: string | null; note_client?: string | null };
+
+// « Ben Arous » et « ben-arous » sont le même lieu : sans accents, tirets ni majuscules.
+const pareil = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[-\s]+/g, " ").trim().toLowerCase();
+
+/** « 3 bordereaux de livraison », « 4 bordereaux, dont 1 de reprise ». */
+const titreBordereaux = (n: number, reprises: number) =>
+  !n && reprises ? (reprises > 1 ? `${reprises} bordereaux de reprise` : "Bordereau de reprise")
+    : reprises ? `${n + reprises} bordereaux, dont ${reprises} de reprise` : n === 1 ? "Bordereau de livraison" : `${n} bordereaux de livraison`;
+
+/** Qui expédie (ou à qui rapporter), et le numéro. */
+function Entete({ exp, titre = "Expéditeur", lieu, quoi, numero, le }: { exp: Donnees["expediteur"]; titre?: string; lieu?: Bordereau["lieu"]; quoi: string; numero: string; le: string }) {
+  const telephone = lieu?.telephone ?? exp.telephone;
+  return (
+    <header className="bdx-tete">
+      <div className="bdx-expediteur">
+        <p className="bdx-etiquette">{titre}</p>
+        <p className="bdx-exp-nom">{exp.nom}</p>
+        {exp.raison_sociale && exp.raison_sociale !== exp.nom ? <p>{exp.raison_sociale}</p> : null}
+        {/* Le colis part d'un magasin : c'est là que le livreur le prend, et le rapporte s'il est refusé. */}
+        {lieu?.adresse ? <p>{lieu.nom}, {lieu.adresse}, {lieu.ville}</p> : exp.adresse ? <p>{exp.adresse}</p> : null}
+        {telephone ? <p>{telephoneLisible(telephone)}</p> : null}
+      </div>
+      <div className="bdx-numero">
+        <p className="bdx-etiquette">{quoi}</p>
+        <p className="bdx-num">{numero}</p>
+        <p>{DATE.format(new Date(le))}</p>
+      </div>
+    </header>
+  );
+}
+
+/** Chez qui, à quel numéro, où. */
+function Adresse({ c, titre }: { c: Chez; titre: string }) {
+  return (
+    <section className="bdx-destinataire">
+      <p className="bdx-etiquette">{titre}</p>
+      <p className="bdx-dest-nom">{c.nom}</p>
+      <p className="bdx-dest-tel">{telephoneLisible(c.telephone)}</p>
+      {c.commande_par ? <p className="bdx-commande-par">Commandé par {c.commande_par.nom}, {telephoneLisible(c.commande_par.telephone)}</p> : null}
+      <p className="bdx-adresse">
+        {c.ligne1}{c.ligne2 ? <><br />{c.ligne2}</> : null}
+        <br />
+        <b>{[c.code_postal, c.ville].filter(Boolean).join(" ")}</b>
+        {/* « Kairouan — Kairouan » : la ville qui porte le nom de son gouvernorat ne le répète pas. */}
+        {c.gouvernorat && pareil(c.gouvernorat) !== pareil(c.ville ?? "") ? <> — {c.gouvernorat}</> : null}
+      </p>
+      {c.consigne ? <p className="bdx-note bdx-consigne"><b>Pour le livreur :</b> {c.consigne}</p> : null}
+      {c.note_client ? <p className="bdx-note">« {c.note_client} »</p> : null}
+    </section>
+  );
+}
+
 /* ============================================================================
    LES BORDEREAUX DE LIVRAISON (B5, en attendant les transporteurs branchés)
    — deux par feuille A4, à découper et coller sur le colis : qui expédie,
@@ -68,18 +122,20 @@ const DATE = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: 
    commande, ce que contient le colis, et le montant à encaisser.
 
    /gestion/<boutique>/bordereaux?etape=a_preparer  — toutes les commandes
-   confirmées ; ?n=MAY-2026-00001&n=…  — celles-là.
+   confirmées ; ?n=MAY-2026-00001&n=…  — celles-là ; ?reprise=MAY-2026-00001 —
+   le livreur va y reprendre une pièce, sans rien livrer (…_reprise).
    ========================================================================== */
 export default async function Bordereaux({
   params,
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ n?: string | string[]; etape?: string; vue?: string; lieu?: string; livreur?: string }>;
+  searchParams: Promise<{ n?: string | string[]; reprise?: string; etape?: string; vue?: string; lieu?: string; livreur?: string }>;
 }) {
   const [{ slug }, q] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
-  const numeros = q.n ? (Array.isArray(q.n) ? q.n : [q.n]).filter((n) => /^[A-Z0-9-]{3,40}$/.test(n)).slice(0, 200) : null;
+  const seule = /^[A-Z0-9-]{3,40}$/.test(q.reprise ?? "") ? q.reprise! : null;
+  const numeros = seule ? [seule] : q.n ? (Array.isArray(q.n) ? q.n : [q.n]).filter((n) => /^[A-Z0-9-]{3,40}$/.test(n)).slice(0, 200) : null;
   const ici = /^[0-9a-f-]{36}$/.test(q.lieu ?? "") ? q.lieu! : null;
   const etape = numeros?.length ? null : q.etape === "expediees" ? "expediees" : "a_preparer";
 
@@ -89,12 +145,21 @@ export default async function Bordereaux({
   });
   if (error) throw new Error(`Bordereaux illisibles : ${error.message}`);
   const lus = data as Donnees;
+  if (seule) Object.assign(lus, { commandes: [], retraits: 0, a_retirer: null, a_envoyer: null });
+  // Les pièces à reprendre chez des clients : avec les colis à porter, le même livreur y passe.
+  const { data: lr } = seule || !numeros?.length
+    ? await sb.rpc("gestion_reprises", { p_boutique_id: boutique.boutique_id, p_numero: seule, p_lieu: ici })
+    : { data: null };
+  const toutesReprises = (lr ?? []) as Reprise[];
   // En route, chaque livreur a sa tournée : ses colis à lui, pas ceux du voisin.
   const livreurs = [...new Set(lus.commandes.map((c) => (c.transporteur ?? "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
   const livreur = q.vue === "tournee" && livreurs.includes(q.livreur ?? "") ? q.livreur! : null;
   const d: Donnees = livreur ? { ...lus, commandes: lus.commandes.filter((c) => (c.transporteur ?? "").trim() === livreur) } : lus;
   const exp = d.expediteur;
   const n = d.commandes.length;
+  // En route, leurs bordereaux sont déjà imprimés : il ne reste que le message au livreur, et pas la tournée d'un seul transporteur.
+  const reprises = q.vue === "liste" || (etape === "expediees" && q.vue !== "tournee") || livreur ? [] : toutesReprises;
+  const nR = reprises.length;
   // Les échanges parmi ces colis : la pièce que le livreur doit reprendre, écrite sur le colis (…_echange_contre).
   const { data: ech } = n ? await sb.rpc("gestion_echanges", { p_boutique_id: boutique.boutique_id, p_numeros: d.commandes.map((c) => c.numero) }) : { data: null };
   const echanges = (ech ?? {}) as Record<string, EchangeLu>;
@@ -105,14 +170,15 @@ export default async function Bordereaux({
   // La tournée en message : les mêmes colis, pour qui n'a pas d'imprimante (lib/gestion/tournee.ts).
   const tournee = q.vue === "tournee";
   const vueLue = liste ? "liste" : tournee ? "tournee" : "bordereaux";
-  const messages = tournee ? messagesTournee(exp.nom, d.commandes.map((c) => {
+  const messages = tournee ? messagesTournee(exp.nom, [...d.commandes.map((c) => {
     const aReprendre = (echanges[c.numero]?.rendues ?? []).filter((p) => p.attendue);
     return { ...c, echange: c.numero in echanges, a_reprendre: aReprendre.length ? piecesEnClair(aReprendre) : null, a_rendre: aRemettre(echanges[c.numero]) };
-  })) : [];
+  }), ...reprises.map(repriseEnTournee)]) : [];
   const aRapporter = d.commandes.reduce((t, c) => t + sommeDue(c) - aRemettre(echanges[c.numero]), 0);
   const adresse = (vue: string, lieu = ici, l: string | null = livreur) => {
     const p = new URLSearchParams();
-    for (const x of numeros ?? []) p.append("n", x);
+    if (seule) p.set("reprise", seule);
+    else for (const x of numeros ?? []) p.append("n", x);
     if (!numeros?.length && etape) p.set("etape", etape);
     if (vue !== "bordereaux") p.set("vue", vue);
     if (vue === "tournee" && l) p.set("livreur", l);
@@ -144,18 +210,19 @@ export default async function Bordereaux({
         .in("sku", articles.map((a) => a.reference).filter((r): r is string => Boolean(r))).not("code_barres", "is", null)
     : { data: null };
   const codeDeRef = new Map(((lusCodes ?? []) as { sku: string; code_barres: string }[]).map((x) => [x.sku.toUpperCase(), x.code_barres]));
-  // « Ben Arous » et « ben-arous » sont le même lieu : sans accents, tirets ni majuscules.
-  const pareil = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[-\s]+/g, " ").trim().toLowerCase();
 
   return (
     <>
       <div className="bdx-ecran">
         <EnTetePage
           avant={<Link href={retour}><Icone nom="retour" taille={14} /> {numeros?.length === 1 ? numeros[0] : "Commandes"}</Link>}
-          titre={liste ? "Liste de préparation" : tournee ? "Tournée du livreur" : n === 1 ? "Bordereau de livraison" : `${n} bordereaux de livraison`}
+          titre={liste ? "Liste de préparation" : tournee ? "Tournée du livreur" : titreBordereaux(n, nR)}
           description={
             <>
-              {nCommandes === 0
+              {nCommandes === 0 && nR
+                ? tournee ? "Qui, où, à quel numéro et quoi reprendre : le message part sur WhatsApp, sans rien imprimer."
+                  : `À donner au livreur : ce qu'il reprend chez le client, et ce qu'il lui remet. Rien à livrer.`
+                : nCommandes === 0
                 ? tournee ? "Aucune commande à livrer : pas de tournée à envoyer." : "Aucune commande à livrer : rien à imprimer."
                 : liste
                   ? `Tout ce qu'il faut sortir des étagères${nomIci ? ` de ${nomIci}` : ""} pour ${nRetraits ? `${nCommandes} commande${nCommandes > 1 ? "s" : ""}, dont ${nRetraits} à retirer au magasin` : `${n} colis`}, article par article. Cochez au fur et à mesure, ou imprimez-la.`
@@ -167,14 +234,14 @@ export default async function Bordereaux({
                 : ""}
             </>
           }
-          actions={nCommandes > 0 ? (
+          actions={nCommandes + nR > 0 ? (
             <>
               <nav className="segments bdx-vues" aria-label="Ce qu'on prépare">
-                <Link href={adresse("bordereaux")} aria-current={vueLue === "bordereaux" ? "page" : undefined}>{n > 1 ? "Bordereaux" : "Bordereau"}</Link>
+                <Link href={adresse("bordereaux")} aria-current={vueLue === "bordereaux" ? "page" : undefined}>{n + nR > 1 ? "Bordereaux" : "Bordereau"}</Link>
                 {n > 1 || d.a_retirer?.length ? <Link href={adresse("liste")} aria-current={liste ? "page" : undefined}>Liste de préparation</Link> : null}
-                {n > 0 ? <Link href={adresse("tournee")} aria-current={tournee ? "page" : undefined}>Pour le livreur</Link> : null}
+                {n + nR > 0 ? <Link href={adresse("tournee")} aria-current={tournee ? "page" : undefined}>Pour le livreur</Link> : null}
               </nav>
-              {tournee || (!liste && n === 0) ? null : <BoutonImprimer libelle={liste ? "Imprimer la liste" : n === 1 ? "Imprimer le bordereau" : `Imprimer les ${n} bordereaux`} />}
+              {tournee || (!liste && n + nR === 0) ? null : <BoutonImprimer libelle={liste ? "Imprimer la liste" : n + nR === 1 ? "Imprimer le bordereau" : `Imprimer les ${n + nR} bordereaux`} />}
             </>
           ) : null}
         />
@@ -214,10 +281,10 @@ export default async function Bordereaux({
       ) : null}
 
       {tournee ? (
-        n > 0 ? (
+        n + nR > 0 ? (
           <section className="carte bdx-tournee" aria-label="Tournée du livreur">
             <p className="bdx-liste-tete discret">
-              {n} colis · {aRapporter > 0 ? <><Prix millimes={aRapporter} /> à rapporter</> : aRapporter < 0 ? <><Prix millimes={-aRapporter} /> à rendre aux clients</> : "rien à encaisser"}
+              {[n ? `${n} colis` : null, nR ? `${nR} reprise${nR > 1 ? "s" : ""}` : null].filter(Boolean).join(" et ")} · {aRapporter > 0 ? <><Prix millimes={aRapporter} /> à rapporter</> : aRapporter < 0 ? <><Prix millimes={-aRapporter} /> à rendre aux clients</> : "rien à encaisser"}
               {messages.length > 1 ? ` · ${messages.length} messages, à envoyer l'un après l'autre` : ""}
             </p>
             {messages.map((m, i) => (
@@ -257,37 +324,8 @@ export default async function Bordereaux({
           const rendre = aRemettre(echange);
           return (
             <article key={c.numero} className="bdx" aria-label={`Bordereau ${c.numero}`}>
-              <header className="bdx-tete">
-                <div className="bdx-expediteur">
-                  <p className="bdx-etiquette">Expéditeur</p>
-                  <p className="bdx-exp-nom">{exp.nom}</p>
-                  {exp.raison_sociale && exp.raison_sociale !== exp.nom ? <p>{exp.raison_sociale}</p> : null}
-                  {/* Le colis part d'un magasin : c'est là que le livreur le prend, et le rapporte s'il est refusé. */}
-                  {c.lieu?.adresse ? <p>{c.lieu.nom}, {c.lieu.adresse}, {c.lieu.ville}</p> : exp.adresse ? <p>{exp.adresse}</p> : null}
-                  {c.lieu?.telephone ?? exp.telephone ? <p>{telephoneLisible((c.lieu?.telephone ?? exp.telephone)!)}</p> : null}
-                </div>
-                <div className="bdx-numero">
-                  <p className="bdx-etiquette">{echange ? "Échange" : "Commande"}</p>
-                  <p className="bdx-num">{c.numero}</p>
-                  <p>{DATE.format(new Date(c.cree_le))}</p>
-                </div>
-              </header>
-
-              <section className="bdx-destinataire">
-                <p className="bdx-etiquette">Destinataire</p>
-                <p className="bdx-dest-nom">{c.nom}</p>
-                <p className="bdx-dest-tel">{telephoneLisible(c.telephone)}</p>
-                {c.commande_par ? <p className="bdx-commande-par">Commandé par {c.commande_par.nom}, {telephoneLisible(c.commande_par.telephone)}</p> : null}
-                <p className="bdx-adresse">
-                  {c.ligne1}{c.ligne2 ? <><br />{c.ligne2}</> : null}
-                  <br />
-                  <b>{[c.code_postal, c.ville].filter(Boolean).join(" ")}</b>
-                  {/* « Kairouan — Kairouan » : la ville qui porte le nom de son gouvernorat ne le répète pas. */}
-                  {c.gouvernorat && pareil(c.gouvernorat) !== pareil(c.ville ?? "") ? <> — {c.gouvernorat}</> : null}
-                </p>
-                {c.consigne ? <p className="bdx-note bdx-consigne"><b>Pour le livreur :</b> {c.consigne}</p> : null}
-                {c.note_client ? <p className="bdx-note">« {c.note_client} »</p> : null}
-              </section>
+              <Entete exp={exp} lieu={c.lieu} quoi={echange ? "Échange" : "Commande"} numero={c.numero} le={c.cree_le} />
+              <Adresse c={c} titre="Destinataire" />
 
               <div className="bdx-bas">
                 <section className="bdx-contenu">
@@ -320,6 +358,28 @@ export default async function Bordereaux({
             </article>
           );
         })}
+        {reprises.map((r) => (
+          <article key={`r-${r.numero}`} className="bdx" aria-label={`Reprise ${r.numero}`}>
+            <Entete exp={exp} titre="À rapporter à" quoi="Reprise" numero={r.numero} le={r.cree_le} />
+            <Adresse c={r} titre="Chez le client" />
+            <div className="bdx-bas">
+              <section className="bdx-contenu">
+                <p className="bdx-etiquette">À reprendre</p>
+                <ul>
+                  {r.pieces.map((p) => (
+                    <li key={p.ligne_id}><b>{p.quantite} ×</b> {p.nom}{p.libelle ? ` — ${p.libelle}` : ""}{p.sku ? <span className="bdx-ref"> {p.sku}</span> : null}</li>
+                  ))}
+                </ul>
+                <p className="bdx-reprendre"><b>Rien à livrer.</b> {r.a_rendre_millimes ? "Sans la pièce, ne pas rendre l'argent." : "À rapporter à la boutique."}</p>
+              </section>
+              <section className={r.a_rendre_millimes ? "bdx-montant" : "bdx-montant bdx-paye"}>
+                <p className="bdx-etiquette">{r.a_rendre_millimes ? "À rendre au client" : "Reprise"}</p>
+                <p className="bdx-somme">{r.a_rendre_millimes ? <Prix millimes={r.a_rendre_millimes} /> : "Rien à encaisser"}</p>
+                <p>{r.a_rendre_millimes ? "En espèces, contre la pièce. L'argent est confié au livreur à son départ." : "Ni argent à demander, ni argent à remettre."}</p>
+              </section>
+            </div>
+          </article>
+        ))}
       </div>
       )}
     </>

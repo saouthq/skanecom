@@ -2540,6 +2540,8 @@ export const fr = {
     },
     echangeDe: (numero: string) => `Échange de la commande ${numero}`,
     aRendre: (pieces: string, retrait: boolean) => `${retrait ? "À rapporter en venant" : "À rendre au livreur"} : ${pieces}.`,
+    /** Le livreur vient chercher une pièce, sans rien apporter (bêta, Hajer H032). */
+    reprise: (pieces: string, somme: string | null) => `Un livreur passe reprendre : ${pieces}.${somme ? ` Il vous remet ${somme} en espèces.` : ""}`,
     gardee: (retrait: boolean) => `Vous gardez l'ancienne pièce : rien à ${retrait ? "rapporter" : "rendre au livreur"}.`,
     rienAPayer: "rien à payer",
     /** Échangée contre moins cher : l'écart lui revient (bêta, Hajer H025 : « Même prix » pour 20 dinars dus). */

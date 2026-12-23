@@ -44,6 +44,8 @@ export type SuitesClient = {
   gardee?: boolean;
   /** … et ce que la boutique lui rend, la nouvelle pièce coûtant moins (…_argent_a_rendre). */
   rendu?: RenduDit | null;
+  /** Le livreur passe reprendre une pièce, et ce qu'il lui remet (…_reprise). */
+  reprise?: { pieces: { nom: string; libelle: string | null; quantite: number }[]; a_rendre_millimes: number } | null;
   /** Les échanges faits sur cette commande. */
   echanges?: { numero: string; statut: string }[] | null;
 };

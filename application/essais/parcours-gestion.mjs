@@ -3551,6 +3551,35 @@ if (section("4ter")) {
     verifie(!(await page.getByLabel(/Chèque ou virement, à échéance/).isChecked()), "le réglage revient éteint");
     await reglage("DELETE", "catalogue.tva_defaut");
   });
+
+  await etape("un retrait au magasin, finalement à livrer", async () => {
+    // Le client ne pourra pas venir (bêta, Slim S033) : la même commande part à domicile, frais et total refaits.
+    const cle = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const entetes = { apikey: cle, authorization: `Bearer ${cle}`, "content-type": "application/json", prefer: "return=representation" };
+    const rest = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/commandes`;
+    const autre = await fetch(rest, {
+      method: "POST", headers: entetes,
+      body: JSON.stringify({ boutique_id: "00000000-0000-4000-8000-000000000002", contact_nom: "Zohra Mbarek", contact_telephone: "+21620444555",
+        mode_livraison: "retrait", sous_total_millimes: 13800, total_millimes: 13800 }),
+    });
+    const [zohra] = autre.ok ? await autre.json() : [];
+    await page.goto(`${C}/gestion/quincaillerie-demo/commandes/${encodeURIComponent(zohra?.numero ?? "")}`, { waitUntil: "networkidle" });
+    await clic(page, page.getByRole("button", { name: "Finalement, à livrer" }));
+    const modif = page.locator(".bo-modif");
+    await modif.getByLabel("Adresse", { exact: true }).fill("8 rue Ibn Khaldoun");
+    await modif.getByLabel("Ville").fill("Hammam-Lif");
+    await modif.getByLabel("Gouvernorat").selectOption({ label: "Ben Arous" });
+    await clic(page, modif.getByRole("button", { name: "Voir les frais" }));
+    await modif.locator(".bo-modif-total").waitFor({ timeout: 8000 });
+    verifie((await modif.locator(".bo-modif-total").innerText()).includes("Retrait gratuit"), `finalement à livrer : « ${(await modif.locator(".bo-modif-total").innerText()).replace(/\s+/g, " ")} »`);
+    await capture(page, "gestion-retrait-a-livrer");
+    await clic(page, modif.getByRole("button", { name: "La faire livrer" }));
+    await page.waitForURL(/fait=a-livrer/);
+    const livree = (await (await fetch(`${rest}?id=eq.${zohra?.id}&select=mode_livraison,livraison_ville,frais_livraison_millimes,total_millimes`, { headers: entetes })).json())[0];
+    verifie(livree?.mode_livraison === "domicile" && livree.livraison_ville === "Hammam-Lif" && livree.total_millimes === 13800 + livree.frais_livraison_millimes
+      && (await page.locator(".bo-fiche-cote").innerText()).includes("8 rue Ibn Khaldoun"),
+      `elle part à Hammam-Lif, le total a suivi (${livree?.total_millimes})`);
+  });
   await ctx.close();
 }
 
@@ -3648,30 +3677,6 @@ if (section("5")) {
     verifie((await page.getByRole("status").innerText()).includes("Retrait enregistré") && (await page.locator(".bo-fiche-tete").innerText()).includes("Retirée"),
       "retirée : le paiement est encaissé");
     await capture(page, "gestion-retrait-retiree");
-
-    // Le client ne pourra pas venir (bêta, Slim S033) : la même commande part à domicile, frais et total refaits.
-    const autre = await fetch(rest, {
-      method: "POST", headers: entetes,
-      body: JSON.stringify({ boutique_id: "00000000-0000-4000-8000-000000000002", contact_nom: "Zohra Mbarek", contact_telephone: "+21620444555",
-        mode_livraison: "retrait", sous_total_millimes: 13800, total_millimes: 13800 }),
-    });
-    const [zohra] = autre.ok ? await autre.json() : [];
-    await page.goto(`${C}/gestion/quincaillerie-demo/commandes/${encodeURIComponent(zohra?.numero ?? "")}`, { waitUntil: "networkidle" });
-    await clic(page, page.getByRole("button", { name: "Finalement, à livrer" }));
-    const modif = page.locator(".bo-modif");
-    await modif.getByLabel("Adresse", { exact: true }).fill("8 rue Ibn Khaldoun");
-    await modif.getByLabel("Ville").fill("Hammam-Lif");
-    await modif.getByLabel("Gouvernorat").selectOption({ label: "Ben Arous" });
-    await clic(page, modif.getByRole("button", { name: "Voir les frais" }));
-    await modif.locator(".bo-modif-total").waitFor({ timeout: 8000 });
-    verifie((await modif.locator(".bo-modif-total").innerText()).includes("Retrait gratuit"), `finalement à livrer : « ${(await modif.locator(".bo-modif-total").innerText()).replace(/\s+/g, " ")} »`);
-    await capture(page, "gestion-retrait-a-livrer");
-    await clic(page, modif.getByRole("button", { name: "La faire livrer" }));
-    await page.waitForURL(/fait=a-livrer/);
-    const livree = (await (await fetch(`${rest}?id=eq.${zohra?.id}&select=mode_livraison,livraison_ville,frais_livraison_millimes,total_millimes`, { headers: entetes })).json())[0];
-    verifie(livree?.mode_livraison === "domicile" && livree.livraison_ville === "Hammam-Lif" && livree.total_millimes === 13800 + livree.frais_livraison_millimes
-      && (await page.locator(".bo-fiche-cote").innerText()).includes("8 rue Ibn Khaldoun"),
-      `elle part à Hammam-Lif, le total a suivi (${livree?.total_millimes})`);
   });
 
   await etape("les réglages, en lecture seule", async () => {
@@ -4524,7 +4529,7 @@ if (section("8")) {
     await page.keyboard.press("Enter");
     await page.locator(".rcu").waitFor({ timeout: 15000 });
     const papier = await page.locator(".rcu").innerText();
-    verifie(/Reçu/i.test(papier) && /Hédi Mansour/.test(papier) && /Business/i.test(papier) && /Total /.test(papier) && /Payé au comptoir le/.test(papier) && /ne vaut pas facture/.test(papier),
+    verifie(/Reçu/i.test(papier) && /Hédi Mansour/.test(papier) && /Business/i.test(papier) && /Total\s/.test(papier) && /Payé au comptoir le/.test(papier) && /ne vaut pas facture/.test(papier),
       "le reçu : le client, l'article, le total, payé au comptoir — et qu'il ne vaut pas facture");
     verifie(await page.locator(".rcu-logo").evaluate((i) => i.getBoundingClientRect().height > 10).catch(() => false), "le logo de la boutique, à sa taille");
     verifie(await page.getByRole("button", { name: "Imprimer le reçu" }).isVisible(), "un bouton l'imprime");

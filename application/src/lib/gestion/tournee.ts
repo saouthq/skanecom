@@ -33,6 +33,8 @@ export type ColisTournee = {
   /** Un échange (…_echange_contre), et la pièce que le livreur doit reprendre. */
   echange?: boolean;
   a_reprendre?: string | null;
+  /** Une visite sans colis : il reprend la pièce, et rend l'argent qu'on lui a confié au départ (…_reprise). */
+  reprise?: boolean;
   /** L'écart d'un échange contre moins cher : ce que le livreur remet au client, en espèces (…_argent_a_rendre). */
   a_rendre?: number;
   /** Quelqu'un d'autre a commandé (un cadeau) : à appeler si la personne qui reçoit ne répond pas (…_a_qui_on_livre). */
@@ -66,14 +68,14 @@ function colisEnTexte(c: ColisTournee, rang: number): string {
   const lieu = c.gouvernorat && pareil(c.gouvernorat) !== pareil(c.ville) ? `${ville} (${c.gouvernorat})` : ville;
   const somme = aEncaisser(c);
   return [
-    `${rang}. ${c.nom}`,
+    `${rang}. ${c.nom}${c.reprise ? " (à reprendre, rien à livrer)" : ""}`,
     telephoneLisible(c.telephone),
     c.commande_par ? `Commandé par ${c.commande_par.nom}, ${telephoneLisible(c.commande_par.telephone)}` : null,
     [c.ligne1, c.ligne2, lieu].filter(Boolean).join(", "),
     c.consigne ? `À savoir : ${c.consigne}` : null,
     c.note_client?.trim() ? `Note : ${c.note_client.trim().replace(/\s+/g, " ")}` : null,
     c.a_rendre ? `À RENDRE AU CLIENT : ${formatePrix(c.a_rendre)}, en espèces. Rien à encaisser.` : somme > 0 ? `À encaisser : ${formatePrix(somme)}` : rienAEncaisser(c),
-    c.a_reprendre ? `À reprendre au client : ${c.a_reprendre}. Sans elle, ne pas remettre le colis.` : null,
+    c.a_reprendre ? `À reprendre au client : ${c.a_reprendre}.${c.reprise ? (c.a_rendre ? " Sans elle, ne pas rendre l'argent." : "") : " Sans elle, ne pas remettre le colis."}` : null,
     `Commande ${c.numero}`,
   ].filter(Boolean).join("\n");
 }
@@ -82,11 +84,18 @@ function colisEnTexte(c: ColisTournee, rang: number): string {
 export function messagesTournee(boutique: string, colis: ColisTournee[], le = new Date(), limite = LONGUEUR_MESSAGE): string[] {
   if (!colis.length) return [];
   const total = colis.reduce((s, c) => s + aEncaisser(c), 0);
-  const rendus = colis.reduce((s, c) => s + (c.a_rendre ?? 0), 0);
-  const tete = `${boutique}, tournée du ${JOUR.format(le)}\n${colis.length} colis, ${total > 0 ? `${formatePrix(total)} à encaisser` : "rien à encaisser"}${rendus ? `, ${formatePrix(rendus)} à rendre` : ""}`;
+  const rendus = colis.reduce((s, c) => s + (c.reprise ? 0 : c.a_rendre ?? 0), 0);
+  // Ce qu'il rend en reprenant une pièce lui est confié au départ : ça ne se prend pas sur ses colis, déjà comptés.
+  const confie = colis.reduce((s, c) => s + (c.reprise ? c.a_rendre ?? 0 : 0), 0);
+  const reprises = colis.filter((c) => c.reprise).length;
+  const quoi = [colis.length > reprises ? `${colis.length - reprises} colis` : null, reprises ? `${reprises} reprise${reprises > 1 ? "s" : ""}` : null].filter(Boolean).join(" et ");
+  const tete = `${boutique}, tournée du ${JOUR.format(le)}\n${quoi}, ${total > 0 ? `${formatePrix(total)} à encaisser` : "rien à encaisser"}${rendus + confie ? `, ${formatePrix(rendus + confie)} à rendre` : ""}`;
   // Ce qu'il rend en route se prend sur ce qu'il encaisse ; s'il encaisse moins, il lui faut l'argent au départ.
-  const pied = total > rendus ? `Total à rapporter : ${formatePrix(total - rendus)}${rendus ? ` (${formatePrix(total)} moins ${formatePrix(rendus)} rendus)` : ""}`
-    : rendus > total ? `À prendre à la boutique avant de partir : ${formatePrix(rendus - total)}, pour ce qui est à rendre` : null;
+  const avance = Math.max(rendus - total, 0) + confie;
+  const pied = [
+    total > rendus ? `Total à rapporter : ${formatePrix(total - rendus)}${rendus ? ` (${formatePrix(total)} moins ${formatePrix(rendus)} rendus)` : ""}` : null,
+    avance ? `À prendre à la boutique avant de partir : ${formatePrix(avance)}, pour ce qui est à rendre` : null,
+  ].filter(Boolean).join("\n") || null;
 
   const paquets: string[][] = [[]];
   let longueur = tete.length;

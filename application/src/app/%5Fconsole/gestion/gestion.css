@@ -4465,6 +4465,13 @@ label.em-ligne { cursor: pointer; }
 .bo-echanges-faits { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
 .bo-echanges-faits > li { display: grid; gap: .5rem; padding: .625rem .75rem; border: 1px solid var(--ui-bord-leger); border-radius: 10px; }
 .bo-echanges-faits .bo-echange-rendues { padding-inline-start: 1.375rem; }
+/* Le livreur passe reprendre une pièce chez le client (Reprise.tsx). */
+.bo-reprise { display: grid; gap: .625rem; margin-block-start: .75rem; padding: .75rem .875rem; border: 1px solid var(--ui-bord-leger); border-radius: 10px; }
+.bo-reprise-bas { align-items: flex-start; }
+.bo-reprise-bas > .btn { align-self: flex-end; }
+.bo-reprise p { margin: 0; }
+.bo-reprise > p:first-child { display: flex; gap: .5rem; align-items: flex-start; }
+.bo-reprise > p:first-child svg { flex: none; margin-block-start: .125rem; color: var(--ui-texte-3); }
 .bo-echange-regler { display: grid; gap: .5rem; }
 .bo-echange-regler > p { margin: 0; font-size: .875rem; }
 .bo-suite-echange { display: grid; gap: .5rem; margin-block-start: .5rem; }

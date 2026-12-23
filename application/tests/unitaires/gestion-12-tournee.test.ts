@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { aEncaisser, lienTournee, messagesTournee, ordreTournee, type ColisTournee } from "@/lib/gestion/tournee";
+import { repriseEnTournee } from "@/lib/gestion/reprise";
 
 /* La tournée du livreur en message (lib/gestion/tournee.ts) : pour qui n'a pas d'imprimante. */
 
@@ -54,6 +55,21 @@ describe("la tournée du livreur", () => {
     expect(lu(m)).toContain("2 colis, 64,000 TND à encaisser, 20,000 TND à rendre");
     expect(lu(m)).toContain("À RENDRE AU CLIENT : 20,000 TND, en espèces. Rien à encaisser.");
     expect(lu(m)).toContain("Total à rapporter : 44,000 TND (64,000 TND moins 20,000 TND rendus)");
+  });
+  test("une reprise : rien à livrer, et son argent confié au départ, sans toucher à ce qu'il rapporte (Slim S031)", () => {
+    const reprise = repriseEnTournee({
+      numero: "NAD-9", cree_le: "2026-12-27T10:00:00Z", raison: "avis", a_rendre_millimes: 95_000, consigne: "Passer après 17 h", auteur: null,
+      pieces: [{ ligne_id: "l", nom: "Plaid", libelle: null, sku: "PLA", quantite: 1 }], nom: "Zohra", telephone: "+21620000002", commande_par: null,
+      ligne1: "1 rue de Rome", ligne2: null, ville: "Tunis", gouvernorat: "Tunis", code_postal: null,
+    });
+    const [m] = messagesTournee("Chez Nadia", [colis({ numero: "NAD-1" }), reprise], LE);
+    expect(lu(m)).toContain("1 colis et 1 reprise, 64,000 TND à encaisser, 95,000 TND à rendre");
+    expect(lu(m)).toContain("Zohra (à reprendre, rien à livrer)\n+216 20 000 002\n1 rue de Rome, Tunis\nÀ savoir : Passer après 17 h\nÀ RENDRE AU CLIENT : 95,000 TND, en espèces. Rien à encaisser.\nÀ reprendre au client : 1 × Plaid. Sans elle, ne pas rendre l'argent.");
+    expect(lu(m)).toContain("Total à rapporter : 64,000 TND\nÀ prendre à la boutique avant de partir : 95,000 TND, pour ce qui est à rendre");
+    const [seule] = messagesTournee("Chez Nadia", [{ ...reprise, a_rendre: 0 }], LE);
+    expect(lu(seule)).toContain("1 reprise, rien à encaisser");
+    expect(lu(seule)).toContain("À reprendre au client : 1 × Plaid.\n");
+    expect(seule).not.toContain("À prendre à la boutique");
   });
   test("il rend plus qu'il n'encaisse : l'argent à prendre avant de partir", () => {
     const [m] = messagesTournee("Chez Nadia", [colis({ total: 0, echange: true, a_rendre: 20_000 })], LE);

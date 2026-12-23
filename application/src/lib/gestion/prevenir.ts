@@ -85,6 +85,10 @@ export function messageModifiee(c: { prenom: string; boutique: string; numero: s
 export const messageReponse = (c: { prenom: string; boutique: string; numero: string; reponse: string }): string =>
   `Bonjour ${c.prenom}, ici ${c.boutique}, au sujet de votre commande ${c.numero}. ${c.reponse}`;
 
+/** Le livreur passe reprendre une pièce (…_reprise) : le client sait quoi préparer, et ce qu'on lui rend. */
+export const messageDeReprise = (c: { prenom: string; boutique: string; numero: string; pieces: string; rendreMillimes: number }): string =>
+  `Bonjour ${c.prenom}, ici ${c.boutique}. Notre livreur passe chez vous reprendre ${c.pieces} (commande ${c.numero}).${c.rendreMillimes ? ` Il vous remet ${formatePrix(c.rendreMillimes)} en espèces.` : ""}`;
+
 /** L'avoir rendu sur un retour, prêt à envoyer : le code, ce qu'il vaut, où le dépenser. */
 export const messageAvoir = (c: { prenom: string; boutique: string; numero: string; soldeMillimes: number; code: string; jusquau: string | null }): string =>
   `Bonjour ${c.prenom}, ici ${c.boutique}. Pour le retour de votre commande ${c.numero}, voici votre avoir de ${formatePrix(c.soldeMillimes)} : ${c.code}. ` +

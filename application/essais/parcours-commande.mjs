@@ -1923,6 +1923,45 @@ if (joue("suites")) {
       await capture(cliente, `suites-${vue}-retractation-lue`);
     });
 
+    await etape("le livreur va la reprendre, sans rien porter : bordereau, tournée, compte de la cliente, puis le retour", async () => {
+      await fiche("maison-selma", n1);
+      const pli = gerante.locator("#reprendre");
+      await clic(gerante, pli.locator("summary"));
+      await pli.getByLabel(/^Pièces à reprendre/).first().fill("1");
+      await pli.locator("select[name=raison]").selectOption("avis");
+      await pli.getByLabel(/Argent à lui remettre/).fill("9 999");
+      await envoie(gerante, pli.getByRole("button", { name: "Envoyer le livreur" }));
+      verifie(/On ne rend pas plus que la commande/.test(await plat(gerante.locator("#reprendre .champ-erreur"))), "trop d'argent confié : refusé, sous le montant");
+      await pli.getByLabel(/^Pièces à reprendre/).first().fill("1");
+      await pli.locator("select[name=raison]").selectOption("avis");
+      await pli.getByLabel(/Argent à lui remettre/).fill("20");
+      await pli.getByLabel(/Pour le livreur/).fill("Passer après 17 h");
+      await envoie(gerante, pli.getByRole("button", { name: "Envoyer le livreur" }));
+      const bloc = gerante.locator(".bo-reprise");
+      verifie(/Le livreur doit reprendre 1 × .*20,000 TND en espèces/.test(await plat(bloc)) && (await gerante.locator("#reprendre").count()) === 0, `« ${(await plat(bloc)).slice(0, 150)}… »`);
+      await capture(gerante, `suites-${vue}-reprise`);
+      await clic(gerante, bloc.getByRole("link", { name: "Imprimer le bordereau" }));
+      const papier = gerante.locator(".bdx");
+      await papier.waitFor({ timeout: 10000 });
+      verifie(/Reprise/i.test(await plat(papier)) && /20,000 TND/.test(await plat(papier)) && /Rien à livrer/.test(await plat(papier)) && /Passer après 17 h/.test(await plat(papier)), "le bordereau : quoi reprendre, combien rendre, rien à livrer");
+      await capture(gerante, `suites-${vue}-reprise-bordereau`);
+      await clic(gerante, gerante.getByRole("link", { name: "Pour le livreur" }));
+      await gerante.locator(".bdx-message-texte").waitFor({ timeout: 10000 });
+      verifie(/1 reprise, rien à encaisser, 20,000 TND à rendre/.test(await plat(gerante.locator(".bdx-message-texte"))), "le même, en message au livreur");
+      await gerante.goto(`${C}/gestion/maison-selma/aujourdhui`, { waitUntil: "networkidle" });
+      verifie(await gerante.locator(".jd-carte", { hasText: "à reprendre chez" }).count() === 1, "« Aujourd'hui » : une pièce à reprendre");
+      await mesCommandes(S);
+      verifie(/Un livreur passe reprendre : 1 × .*Il vous remet 20,000 TND en espèces/.test(await plat(carte(n1))), "la cliente le lit sur sa commande (bêta, Hajer H032)");
+      await capture(cliente, `suites-${vue}-reprise-cliente`);
+      await fiche("maison-selma", n1);
+      await clic(gerante, gerante.locator("#retour summary"));
+      const retour = gerante.locator("#retour");
+      verifie(await retour.getByLabel(/^Montant rendu/).inputValue() === "20,000" && await retour.locator("select[name=mode_remboursement]").inputValue() === "especes" && await retour.locator("select[name=raison]").inputValue() === "avis",
+        "la pièce arrive : le retour est déjà rempli");
+      await envoie(gerante, retour.getByRole("button", { name: "Enregistrer le retour" }));
+      verifie(await gerante.locator(".bo-reprise").count() === 0 && /20,000 TND rendus/.test(await plat(gerante.locator(".bo-retours"))), "enregistré, la reprise est faite");
+    });
+
     await etape("au magasin : prête, qui la prévient ? et la facture de la société, à remettre", async () => {
       const [v] = await lis(`variantes?boutique_id=eq.${QUINC}&actif=eq.true&stock=gt.20&select=sku&order=sku&limit=1`);
       n2 = await saisir(quinc, QUINC, v.sku, { mode: "retrait" }, 5);

@@ -3,10 +3,13 @@ import { lisReglement } from "@/lib/reglement";
 import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session";
 import { memeOrigine, vers, versAvecErreur } from "@/lib/console/http";
 import { messageRefus } from "@/lib/gestion/libelles";
+import { messageReprise } from "@/lib/gestion/reprise";
 import { millimes } from "@/lib/console/import";
 
 /** Une erreur du retour d'un client : la fiche rouvre son formulaire, le message dedans, et y descend. */
 const auRetour = (fiche: string, message: string) => vers(`${fiche}?${new URLSearchParams({ geste: "retour", erreur: message, ancre: "retour" })}#retour`);
+/** Et une erreur de la reprise par le livreur, le sien. */
+const aLaReprise = (fiche: string, message: string) => vers(`${fiche}?${new URLSearchParams({ geste: "reprendre", erreur: message, ancre: "reprendre" })}#reprendre`);
 import { envoyerApres } from "@/lib/gestion/skanfact";
 import { envoyerCourrielsCommandes } from "@/lib/courriels/commandes";
 import { envoyerMessagesCommandes } from "@/lib/messages/commandes";
@@ -105,6 +108,19 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       }));
       break;
     }
+    case "reprendre": {
+      // Le livreur va reprendre une pièce, sans en porter une autre (…_reprise) : ni stock ni argent avant son retour.
+      const lignes = [...f.entries()].filter(([k, v]) => k.startsWith("q_") && Number.parseInt(String(v), 10) > 0)
+        .map(([k, v]) => ({ ligne_id: k.slice(2), quantite: Number.parseInt(String(v), 10) }));
+      const rendre = texte("montant_rendu") ? millimes(texte("montant_rendu")!) : 0;
+      if (rendre === null || Number.isNaN(rendre)) return aLaReprise(fiche, "Montant illisible : écrivez par exemple 95,000.");
+      ({ error: erreur } = await sb.rpc("gestion_envoyer_reprendre", { ...base, p_lignes: lignes, p_raison: texte("raison"), p_rendre_millimes: rendre, p_consigne: texte("consigne") }));
+      if (erreur) return aLaReprise(fiche, messageReprise(erreur.hint, erreur.message));
+      break;
+    }
+    case "annuler-reprise":
+      ({ error: erreur } = await sb.rpc("gestion_annuler_reprise", base));
+      break;
     case "annuler-echange": {
       // Un échange (…_echange_contre) : tout remettre comme avant, ou garder la pièce rendue et rendre l'argent.
       const suite = texte("suite") ?? "comme_avant";
@@ -240,6 +256,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   // Confirmée, livrée, refusée, annulée : ce que la base a mis dans la file du SkanFact
   // du commerçant (module skanfact) part tout de suite — une facture, un paiement, un
   // retour. Ce qui l'empêche reste dans la file ; le geste, lui, est fait.
-  if (!["note", "consigne", "lieu", "pieces-arrivees", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation", "defaire", "annuler-retour", "paiement-rembourse", "reglement", "piece-echange", "repondre", "prevenu", "facture-remise"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
+  if (!["note", "consigne", "lieu", "pieces-arrivees", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation", "defaire", "annuler-retour", "paiement-rembourse", "reglement", "piece-echange", "reprendre", "annuler-reprise", "repondre", "prevenu", "facture-remise"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
   return vers(`${fiche}?fait=${encodeURIComponent(fait)}`);
 }

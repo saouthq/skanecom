@@ -8,6 +8,8 @@ import { messageModifiee, messageReponse, type EtatSujet, type Prevenir, type Pr
 import { jourDit } from "@/lib/suites";
 import { EchangeClient, type SouhaitEchange } from "./EchangeClient";
 import { RetourClient, type RetoursCommande, type RetourAnnulable } from "./RetourClient";
+import { EnvoyerReprendre, RepriseEnCours } from "./Reprise";
+import type { Reprise } from "@/lib/gestion/reprise";
 import { Confirmation } from "@/components/console/Confirmation";
 import type { Metadata } from "next";
 import Image from "@/components/ImageFichier";
@@ -203,6 +205,8 @@ const FAIT: Record<string, string> = {
   "colis-perdu": "Colis perdu : il quitte la liste des colis attendus, son stock n'est pas remis.",
   echange: "Échange enregistré : la nouvelle pièce est réservée, il reste à la préparer.",
   "echange-remis": "Échange enregistré : la nouvelle pièce est remise, l'ancienne est notée.",
+  reprendre: "C'est noté : imprimez le bordereau, ou envoyez-le au livreur. Le client lit sur sa commande qu'il passe.",
+  "annuler-reprise": "Reprise annulée : le livreur ne passe plus.",
   "echange-annule": "Échange annulé : tout est revenu comme avant.",
   "echange-rendu": "Échange annulé : la pièce rendue reste chez vous, comme un retour.",
   "piece-remise": "Pièce revenue : elle est de nouveau en vente.",
@@ -435,6 +439,7 @@ const ENVOI = /^(Envoyé|Reçu à [^:]+|Réception défaite|Envoi défait) : /;
 
 /** … ceux d'un échange (…_echange_contre) : le début du commentaire, et le titre à l'historique. */
 const DEBUTS_ECHANGE: [string, string][] = [
+  ["Le livreur va reprendre ", "Pièce à reprendre chez le client"], ["Le livreur ne passe plus ", "Reprise annulée"],
   ["Échange : ", "Pièce échangée"], ["Échange annulé ", "Échange annulé"], ["Échange refusé ", "Échange refusé à la porte"], ["Pièce de l'échange ", "Pièce de l'échange"],
 ];
 const debutEchange = (c: string | null) => DEBUTS_ECHANGE.find(([d]) => c?.startsWith(d)) ?? null;
@@ -596,6 +601,11 @@ export default async function FicheCommande({
     ? await sb.rpc("gestion_retours_commande", { p_boutique_id: boutique.boutique_id, p_numero: f.numero })
     : { data: null };
   const retoursClient = lr as RetoursCommande | null;
+  // Le livreur doit passer reprendre une pièce (…_reprise), et rien porter.
+  const { data: lueReprise } = f.statut === "livree"
+    ? await sb.rpc("gestion_reprises", { p_boutique_id: boutique.boutique_id, p_numero: f.numero })
+    : { data: null };
+  const reprise = ((lueReprise ?? []) as Reprise[])[0] ?? null;
   // Les échanges (…_echange_contre) : ceux faits sur cette commande, ou celui qu'elle est.
   const { data: lueEchange } = await sb.rpc("gestion_echange", { p_boutique_id: boutique.boutique_id, p_numero: f.numero });
   const echange = lueEchange as EtatEchange | null;
@@ -746,6 +756,8 @@ export default async function FicheCommande({
     const l = retoursClient?.lignes.find((y) => y.ligne_id === x.ligne_id);
     return l ? [`${x.quantite} × ${l.nom}${l.libelle ? ` · ${l.libelle}` : ""}`] : [];
   });
+  const demandeesARendre = rendDemande.length && !retractation?.retractation_traitee_le ? Object.fromEntries((retractation?.retractation_lignes ?? []).map((x) => [x.ligne_id, x.quantite])) : null;
+  const peutReprendre = !reprise && peut(role, PEUT_SAISIR) && Boolean(f.livraison.ligne1) && Boolean(retoursClient?.possible && retoursClient.lignes.some((l) => l.quantite > l.retournees));
   const reponseDite = [...demandes].filter((d) => d.reponse).sort((a, b) => (b.traitee_le ?? "").localeCompare(a.traitee_le ?? ""))[0]?.reponse ?? retractation?.retractation_reponse ?? "";
   const texteSujet = (s: EtatSujet["sujet"]): string => s === "prete" && f.retrait
     ? messagePrete({ prenom, boutique: boutique.nom, numero: f.numero, totalMillimes: f.total_millimes, payee: payeeEnLigne, magasin: f.retrait })
@@ -880,7 +892,7 @@ export default async function FicheCommande({
               {/* Toutes les réponses, avec leur jour : la seconde effaçait la première (bêta, Slim S031, Hajer H037). */}
               {retractation.retractation_reponses.map((r, i) => <p key={i} className="bo-reponse"><b>Votre réponse, {quand(r.le, maintenant)}</b> {r.texte}</p>)}
               {!retractation.retractation_traitee_le ? (
-                <p className="aide">Convenez du retour avec lui ; à l&apos;arrivée des articles, <a href="#retour">enregistrez le retour</a> (le stock et le montant rendu suivent), puis marquez-la traitée.{echangeable ? <> Il préfère une autre pièce ? <a href="#echange">Échangez-la</a> : rien à rembourser.</> : null}</p>
+                <p className="aide">Convenez du retour avec lui ; à l&apos;arrivée des articles, <a href="#retour">enregistrez le retour</a> (le stock et le montant rendu suivent), puis marquez-la traitée.{peutReprendre ? <> Il ne peut pas venir ? <a href="#reprendre">Envoyez le livreur la reprendre</a>.</> : null}{echangeable ? <> Il préfère une autre pièce ? <a href="#echange">Échangez-la</a> : rien à rembourser.</> : null}</p>
               ) : null}
               {!retractation.retractation_traitee_le && CONFIRMER.includes(role) ? (
                 <form action={action} method="post" className="bo-formulaire bo-demande-form">
@@ -931,7 +943,7 @@ export default async function FicheCommande({
             </span>
           </p>
         ) : null}
-        {messages.erreur && messages.geste !== "retour" ? <p className="message message-erreur bo-message" role="alert">{messages.erreur}</p> : null}
+        {messages.erreur && !["retour", "reprendre"].includes(messages.geste ?? "") ? <p className="message message-erreur bo-message" role="alert">{messages.erreur}</p> : null}
         {messages.info ? <p className="message bo-message" role="status">{messages.info}</p> : null}
         {/* Elle a changé, ou on lui a répondu : le client le sait-il ? (prête : au comptoir, plus bas) */}
         {aPrevenir(["modifiee", "reponse"])}
@@ -1386,11 +1398,19 @@ export default async function FicheCommande({
                   <EchangeClient key={retoursClient.lignes.map((l) => l.retournees).join()} slug={slug} numero={f.numero} etat={echange} prenom={prenom} souhait={souhait}
                     lignes={retoursClient.lignes.filter((l) => l.quantite > l.retournees).map((l) => ({ ligne_id: l.ligne_id, nom: l.nom, libelle: l.libelle, reste: l.quantite - l.retournees, en_catalogue: l.en_catalogue }))} />
                 ) : null}
+                {reprise ? (
+                  <RepriseEnCours r={{ ...reprise, auteur: nomDe(reprise.auteur) }} slug={slug} action={action} prenom={prenom} telephone={f.contact.telephone} boutique={boutique.nom}
+                    quand={quand(reprise.cree_le, maintenant)} peutAnnuler={peut(role, PEUT_SAISIR)} />
+                ) : null}
                 {retoursClient ? (
                   <RetourClient action={action} a={{ prenom, telephone: f.contact.telephone, boutique: boutique.nom }} numero={f.numero} retours={{ ...retoursClient, retours: retoursClient.retours.map((x) => ({ ...x, auteur: nomDe(x.auteur) })), remboursements: retoursClient.remboursements.map((x) => ({ ...x, auteur: nomDe(x.auteur) })) }} peutRetourner={peut(role, LIVRER)} annulable={retourAnnulable}
-                    demandees={rendDemande.length && !retractation?.retractation_traitee_le ? Object.fromEntries((retractation?.retractation_lignes ?? []).map((x) => [x.ligne_id, x.quantite])) : null}
+                    demandees={demandeesARendre} reprise={reprise}
                                 du={reglement?.a_echeance ? reglement.reste_millimes ?? 0 : 0} regle={reglement?.regle_millimes ?? 0}
                                 erreur={messages.geste === "retour" ? messages.erreur ?? null : null} />
+                ) : null}
+                {peutReprendre && retoursClient ? (
+                  <EnvoyerReprendre action={action} retours={retoursClient} demandees={demandeesARendre} prenom={prenom} aRendre={!reglement?.a_echeance || Boolean(reglement.regle_millimes)}
+                    erreur={messages.geste === "reprendre" ? messages.erreur ?? null : null} />
                 ) : null}
               </section>
             )}

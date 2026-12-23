@@ -138,6 +138,7 @@ export const ACTIONS: Record<string, string> = {
   "accueil.modifier": "Accueil de la vitrine modifié",
   "produit.supprimer": "Produit supprimé", "produit.tva": "TVA d'un article changée",
   "commande.retour_client": "Retour d'un client", "commande.colis_perdu": "Colis refusé perdu",
+  "commande.reprise": "Pièce à reprendre chez un client", "commande.reprise_annulee": "Reprise chez un client annulée",
   "lieu.retrait_ouvert": "Retrait ouvert dans un magasin", "lieu.retrait_modifie": "Magasin de retrait modifié", "lieu.retrait_ferme": "Retrait fermé dans un magasin",
   "lieu.desserte": "Gouvernorats livrés d'abord par un lieu",
   "envoi.parti": "Pièces envoyées à un autre magasin", "envoi.recu": "Pièces reçues d'un autre magasin", "envoi.defait": "Envoi entre magasins défait",
