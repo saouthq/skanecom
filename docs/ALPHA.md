@@ -24,9 +24,9 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | Bloquant | 3 |  |  |  |  |  | 3 |
 | Grave | 38 |  |  |  | 3 |  | 41 |
 | Gênant | 75 | 2 |  | 3 | 1 | 1 | 82 |
-| Détail | 40 | 1 | 2 |  |  | 1 | 44 |
-| Idée | 4 | 1 | 2 |  |  | 1 | 8 |
-| **Total** | **160** | **4** | **4** | **3** | **4** | **3** | **178** |
+| Détail | 42 | 1 |  |  |  | 1 | 44 |
+| Idée | 5 | 1 | 1 |  |  | 1 | 8 |
+| **Total** | **163** | **4** | **1** | **3** | **4** | **3** | **178** |
 
 ## Nadia, commerçante débutante, au téléphone
 
@@ -63,8 +63,8 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N029 | détail | « Stock bas » partout dès le premier jour | corrigé |
 | N030 | bloquant | Je ne peux pas voir ma propre boutique sans demander la permission | corrigé |
 | N031 | gênant | L'accueil du premier jour me gronde : « 34 sous le seuil d'alerte » | corrigé |
-| N032 | détail | Éditeur de la vitrine : des mots et des dessins qui ne m'aident pas | à venir : les mots de l'éditeur |
-| N033 | détail | « Rien n'est en ligne avant Publier »… sauf le logo | à venir : les mots de l'éditeur |
+| N032 | détail | Éditeur de la vitrine : des mots et des dessins qui ne m'aident pas | corrigé |
+| N033 | détail | « Rien n'est en ligne avant Publier »… sauf le logo | corrigé |
 | N034 | grave | La page « Questions fréquentes » écrite pour moi promet un délai faux | corrigé |
 | N035 | gênant | Au téléphone, l'aperçu de ma vitrine n'a qu'un tiers de l'écran | corrigé |
 | N036 | grave | Ma photo est couchée quand je crée l'article (mais droite si je l'ajoute après) | corrigé |
@@ -157,7 +157,7 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N021 | gênant | Le bouton WhatsApp cache des choses | corrigé |
 | N022 | gênant | Démonstration DeWalt : on dirait le vrai DEWALT Tunisie | à décider : garder ou non la démonstration DEWALT (le téléphone dit désormais « Rien n'est livré ni payé ») |
 | N023 | détail | Démonstrations, petites choses | corrigé |
-| N024 | idée | Yasmine Beauté : l'offre « 3 pièces, 147 TND, le meilleur prix » rate de 3 dinars la livraison offerte dès 150 | à venir : dire au tunnel ce qui manque pour la livraison offerte |
+| N024 | idée | Yasmine Beauté : l'offre « 3 pièces, 147 TND, le meilleur prix » rate de 3 dinars la livraison offerte dès 150 | corrigé |
 | N025 | gênant | Rien pour une société chez Maymar | écarté : un réglage que Maymar garde éteint |
 | N026 | gênant | Déconnecté, on voit encore la commande : nom, adresse, téléphone | corrigé |
 | N027 | grave | « Me déconnecter de tous les appareils » ne déconnecte pas l'autre appareil | corrigé |

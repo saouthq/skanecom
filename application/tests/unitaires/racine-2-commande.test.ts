@@ -8,6 +8,7 @@ import {
   chiffresTelephone,
   demandeGardee,
   gardeDemande,
+  manqueGratuite,
   oublieAcheteur,
   cleDeCommande,
   codeGarde,
@@ -555,4 +556,15 @@ test("exempleNumero : comme les vrais numéros de la boutique (N036)", () => {
   expect(exempleNumero("may", "maymar", 2026)).toBe("MAY-2026-00012");
   expect(exempleNumero("", "chez-nadia", 2026)).toBe("CHE-2026-00012");
   expect(exempleNumero(undefined, "a-1-b", 2027)).toBe("A1B-2027-00012");
+});
+
+test("manqueGratuite : dit seulement quand on y est presque (N024)", () => {
+  const d = (sous: number, frais: number | null = 7000, seuil: number | null = 150_000) => manqueGratuite({ frais_livraison_millimes: frais, seuil_gratuite_millimes: seuil, sous_total_millimes: sous });
+  expect(d(147_000)).toBe(3000);
+  expect(d(112_500)).toBe(37_500);
+  expect(d(112_499)).toBeNull();
+  expect(d(150_000)).toBeNull();
+  expect(d(147_000, 0)).toBeNull();
+  expect(d(147_000, null)).toBeNull();
+  expect(d(147_000, 7000, null)).toBeNull();
 });

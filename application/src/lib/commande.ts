@@ -423,6 +423,15 @@ const VILLES: Record<string, string[]> = {
 
 const plie = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[-'’.]/g, " ").replace(/\s+/g, " ").trim();
 
+/** Ce qui manque pour la livraison offerte, quand on y est presque (un quart du seuil au plus) : 147 TND d'achats,
+ *  offerte dès 150, et la page de commande n'en disait rien (testeurs du 23/12, N024). Trop loin : `null`, on ne
+ *  pousse pas à la dépense au moment de payer. */
+export function manqueGratuite(d: { frais_livraison_millimes: number | null; seuil_gratuite_millimes?: number | null; sous_total_millimes: number }): number | null {
+  const seuil = d.seuil_gratuite_millimes ?? 0;
+  const manque = seuil - d.sous_total_millimes;
+  return d.frais_livraison_millimes && manque > 0 && manque * 4 <= seuil ? manque : null;
+}
+
 /** Un numéro comme ceux de la boutique, pour l'exemple du suivi : son préfixe réglé, sinon les trois premières lettres
  *  de son adresse, comme la base les prend (public.numerote_commande). « CMD-2026-00012 » s'affichait chez une
  *  boutique dont les numéros commencent par CHE (testeurs du 23/12, N036). */

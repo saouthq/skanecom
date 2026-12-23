@@ -3,6 +3,7 @@ import "./site.css";
 import { clientService } from "@/lib/console/service";
 import { adresseGestion } from "@/lib/console/portes";
 import { adresseReferencable } from "@/lib/seo";
+import { typographie } from "@/lib/typographie";
 import { adresseHote, comparatif, contenuSite, hoteSite, prixFormule, reponsePrix, reserveA, structureSite, type ContenuSite } from "@/lib/site";
 import { contenuEnCache } from "@/lib/site-cache";
 import { ApercuVivant } from "@/components/site/ApercuVivant";
@@ -62,6 +63,9 @@ const TRACES: Record<string, React.ReactNode> = {
   coeur: <path d="M12 20s-7.5-4.4-7.5-10A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7.5 3c0 5.6-7.5 10-7.5 10Z" />,
   carte: <><rect x="2.5" y="5" width="19" height="14" rx="2" /><path d="M2.5 10h19M6.5 15h4" /></>,
   facture: <><path d="M6 2.5h12v19l-3-2-3 2-3-2-3 2Z" /><path d="M9 8h6M9 12h6" /></>,
+  magasin: <><path d="M4 10v10h16V10" /><path d="M3 10 5 4h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0Z" /><path d="M10 20v-5h4v5" /></>,
+  importer: <><path d="M12 15V4M8 8l4-4 4 4" /><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" /></>,
+  devis: <><path d="M13 2.5H6a1 1 0 0 0-1 1v17a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8.5Z" /><path d="M13 2.5v6h6M9 13h6M9 17h4" /></>,
   coche: <path d="m5 12.5 4.5 4.5L19 7.5" />,
   fleche: <path d="M5 12h14m-5-5 5 5-5 5" />,
   externe: <><path d="M14 4h6v6M20 4l-9 9" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></>,
@@ -80,7 +84,7 @@ const ATOUTS: { icone: keyof typeof TRACES; titre: string; texte: string; droits
   { icone: "etiquette", titre: "Vos tailles, vos couleurs, votre stock",
     texte: "Chaque taille, chaque couleur a son stock, son prix et sa photo. Arrivages et inventaire se font au téléphone, code-barres compris." },
   { icone: "telephone", titre: "Votre boutique dans la poche",
-    texte: "Les commandes du jour, l'appel ou le WhatsApp du client d'un geste, le stock à réassortir. Chacun dans l'équipe a son rôle." },
+    texte: "Les commandes du jour, l'appel ou le WhatsApp du client d'un geste, le stock à réassortir. Chacun dans l'équipe a son rôle : appels, préparation, magasin, comptabilité." },
   { icone: "coeur", titre: "Des clients qui reviennent",
     texte: "Favoris, alerte de retour en stock, avis de vos clients, WhatsApp sur chaque page, relance des paniers laissés.",
     droits: { quoi: "Retour en stock et relance des paniers", codes: ["catalogue.prevenir_retour", "commande.relance_paniers"] } },
@@ -89,6 +93,13 @@ const ATOUTS: { icone: keyof typeof TRACES; titre: string; texte: string; droits
   { icone: "facture", titre: "Vos factures, faites pour vous",
     texte: "Avec SkanFact, le logiciel de facturation relié à la boutique, chaque vente a sa facture ; une société peut demander la sienne à son nom.",
     droits: { codes: ["module.skanfact"] } },
+  // Mourad, deux magasins et quatre employés (alpha, N003) : rien ne disait que c'était pour lui aussi.
+  { icone: "magasin", titre: "Un magasin, ou plusieurs",
+    texte: "Chaque magasin, chaque dépôt a son stock. Le client retire sa commande où il préfère ; un colis part du lieu qui livre sa région." },
+  { icone: "devis", titre: "Vos clients professionnels",
+    texte: "Des prix à eux, des devis à accepter en ligne, une facture au nom de leur société.", droits: { codes: ["module.comptes_pro", "module.devis"] } },
+  { icone: "importer", titre: "Votre fichier, importé en quelques minutes",
+    texte: "Celui de votre caisse ou de votre tableur : l'écran reconnaît vos colonnes, montre ce qui va changer, et tout s'annule." },
 ];
 
 const PROMESSES: { titre: string; texte: string }[] = [
@@ -242,8 +253,8 @@ export default async function PageSite() {
                 return (
                 <li key={a.titre} className="sp-atout">
                   <span className="sp-atout-icone"><Trait nom={a.icone} taille={22} /></span>
-                  <h3>{a.titre}</h3>
-                  <p>{a.texte}</p>
+                  <h3>{typographie(a.titre)}</h3>
+                  <p>{typographie(a.texte)}</p>
                   {reserve ? <p className="sp-atout-formule">{a.droits?.quoi ? `${a.droits.quoi} : ${reserve.charAt(0).toLowerCase()}${reserve.slice(1)}` : reserve}</p> : null}
                 </li>
                 );
@@ -264,7 +275,7 @@ export default async function PageSite() {
             </div>
             <ul className="sp-promesses" role="list">
               {PROMESSES.map((p) => (
-                <li key={p.titre}><span className="sp-promesse-coche"><Trait nom="coche" taille={16} /></span><div><h3>{p.titre}</h3><p>{p.texte}</p></div></li>
+                <li key={p.titre}><span className="sp-promesse-coche"><Trait nom="coche" taille={16} /></span><div><h3>{typographie(p.titre)}</h3><p>{typographie(p.texte)}</p></div></li>
               ))}
             </ul>
             <div className="sp-preuve">
@@ -340,7 +351,7 @@ export default async function PageSite() {
             </div>
             <ol className="sp-etapes">
               {ETAPES.map((e, i) => (
-                <li key={e.titre}><span className="sp-etape-numero" aria-hidden="true">{i + 1}</span><h3>{e.titre}</h3><p>{e.texte}</p></li>
+                <li key={e.titre}><span className="sp-etape-numero" aria-hidden="true">{i + 1}</span><h3>{typographie(e.titre)}</h3><p>{typographie(e.texte)}</p></li>
               ))}
             </ol>
           </div>
@@ -356,8 +367,8 @@ export default async function PageSite() {
             <div className="sp-faq">
               {[{ q: "Combien ça coûte ?", r: reponsePrix(c.formules) }, ...QUESTIONS].map((q) => (
                 <details key={q.q}>
-                  <summary>{q.q}</summary>
-                  <p>{q.r}</p>
+                  <summary>{typographie(q.q)}</summary>
+                  <p>{typographie(q.r)}</p>
                 </details>
               ))}
             </div>

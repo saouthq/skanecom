@@ -20,6 +20,7 @@ import {
   gouvernoratDeVille,
   gardeCode,
   gardeSaisie,
+  manqueGratuite,
   saisieGardee,
   telephoneLisible,
   type CodeDevis,
@@ -1127,6 +1128,12 @@ export function Tunnel({
             && devis.sous_total_millimes + (devis.economie_pro_millimes ?? 0) >= devis.seuil_gratuite_millimes ? (
             <p className="tunnel-seuil-pro legende" data-large="">
               {t.pro.seuilPro(formatePrix(devis.seuil_gratuite_millimes), formatePrix(devis.seuil_gratuite_millimes - devis.sous_total_millimes))}
+            </p>
+          ) : !enRetrait && devis?.gouvernorat && !livraisonParCode(devis) && manqueGratuite(devis) ? (
+            <p className="tunnel-seuil-pro legende" data-large="">
+              {t.panier.resteAvantGratuite(formatePrix(manqueGratuite(devis)!))}
+              {/* L'achat express ne prend que son article : rien à y ajouter. La saisie, elle, est gardée (gardeSaisie). */}
+              {fige ? null : <>{" "}<a href="/catalogue">{t.commande.ajouterArticle}</a></>}
             </p>
           ) : null}
         </fieldset>
