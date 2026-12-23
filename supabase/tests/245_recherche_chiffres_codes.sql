@@ -5,7 +5,7 @@
 begin;
 \ir outils.psql
 
-select plan(19);
+select plan(21);
 
 -- ---------------------------------------------------------------------
 -- Les mots qu'un nom porte
@@ -49,6 +49,17 @@ select is(tests.cherche('malette'), 'mallette', 'une lettre oubliée se rattrape
 select is(tests.cherche('mellette'), null, 'une faute plus forte : rien d''abord');
 select is(tests.cherche('mellette', '{"approche": true}'), 'mallette', 'l''approche, demandée quand rien n''a répondu, la rattrape');
 select is(tests.cherche('mal', '{"approche": true}') is distinct from 'tout', true, 'un mot court ne s''approche pas');
+
+-- « soldes » (…_recherche_soldes) : seulement ce qui a un prix barré.
+reset role;
+update public.variantes set prix_barre_millimes = 14000 where boutique_id = tests.id('A') and sku = 'MAL-245';
+create function tests.en_promo(p_plus jsonb default '{}') returns text language sql as $$
+  select string_agg(x ->> 'slug', ' ') from jsonb_array_elements(public.liste_produits(tests.id('A'), '{"promo": true}' || p_plus, 'nom', 1, 100) -> 'produits') x
+   where x ->> 'slug' in ('disj-32', 'disj-16', 'mallette') $$;
+grant execute on all functions in schema tests to anon, authenticated;
+select tests.anonyme();
+select is(tests.en_promo(), 'mallette', 'en promotion : la seule au prix barré');
+select is(tests.en_promo('{"prix_max": 9000}'), null, 'et les autres filtres s''y ajoutent');
 
 select * from finish();
 rollback;

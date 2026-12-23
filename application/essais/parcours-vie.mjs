@@ -225,7 +225,6 @@ await etape("il la met en vitrine", async () => {
   await capture(nabil, "vie-fiche-en-vitrine");
 });
 
-let ficheTrousse = "";
 await etape("un deuxième produit, sans déclinaison : une trousse de toilette", async () => {
   await nabil.goto(`${GESTION}/gestion/${SLUG}/produits/nouveau`, { waitUntil: "networkidle" });
   await clic(nabil, nabil.locator("#nom")); await tape(nabil, "Trousse de toilette");
@@ -239,7 +238,6 @@ await etape("un deuxième produit, sans déclinaison : une trousse de toilette",
   await nabil.locator("#stock").fill("20");
   await envoie(nabil, nabil.getByRole("button", { name: "Créer et mettre en vitrine" }));
   await nabil.waitForURL(/\/produits\/[0-9a-f-]{36}/);
-  ficheTrousse = nabil.url().split(/[?#]/)[0];
   verifie((await ok(nabil)).includes("Produit créé et mis en vitrine, avec 20 pièces en stock"), `d'un seul geste (« ${await ok(nabil)} »)`);
   verifie((await nabil.locator("h1").innerText()).includes("En vitrine") && (await nabil.locator("#description").inputValue()) === "Doublure lavable, crochet pour la suspendre.",
     "la trousse est en vitrine, avec son stock et sa description");
@@ -449,8 +447,8 @@ let avoirAmel = "";
 await etape("Amel rapporte sa valise (la couleur ne lui va pas) : un avoir", async () => {
   await ficheCommande(c1.numeroCommande);
   await clic(nabil, nabil.locator("#retour summary"));
-  await nabil.locator(".bo-retour-form select[name=raison]").selectOption("taille");
-  await nabil.locator(".bo-retour-form select[name=mode_remboursement]").selectOption("avoir");
+  await nabil.locator("#retour .bo-retour-form select[name=raison]").selectOption("taille");
+  await nabil.locator("#retour .bo-retour-form select[name=mode_remboursement]").selectOption("avoir");
   await capture(nabil, "vie-retour");
   await envoie(nabil, nabil.getByRole("button", { name: "Enregistrer le retour" }));
   verifie((await nabil.locator(".bo-retours").innerText().catch(() => "")).includes("Valise cabine Ennour"), "la pièce revenue est notée sur la commande");

@@ -33,7 +33,7 @@ export default async function NouveauClient({
       <EnTetePage
         avant={<Link href={clients}><Icone nom="retour" taille={14} /> Clients</Link>}
         titre="Nouveau client"
-        description="Sa fiche avant sa première commande : vous le retrouverez par son nom ou son numéro, et « Nouvelle commande » sera préremplie."
+        description={"Sa fiche avant sa première commande : vous le retrouverez par son nom ou son numéro, et «\u00a0Nouvelle commande\u00a0» sera préremplie."}
       />
       <div className="pile">
         {erreur ? <p className="message message-erreur" role="alert">{erreur}</p> : null}

@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { Icone } from "@/components/console/Icone";
 import { formatePrix } from "@/lib/prix";
 import { gouvernoratDeVille } from "@/lib/commande";
+import VilleAilleurs from "@/components/VilleAilleurs";
 
 /* ============================================================================
    CHANGER L'ADRESSE D'UNE COMMANDE PAS ENCORE PARTIE — à l'appel : « livrez
@@ -118,6 +119,8 @@ export function ModifierAdresse({ slug, numero, actuelle, gouvernorats, retrait 
             {a.gouvernorat ? null : <option value="">Choisir</option>}
             {gouvernorats.map((g) => <option key={g.code} value={g.code}>{g.nom}</option>)}
           </select>
+          <VilleAilleurs ville={a.ville} gouvernorat={a.gouvernorat} gouvernorats={gouvernorats}
+            onChoisir={(code) => change("gouvernorat", code)} />
         </div>
       </div>
 

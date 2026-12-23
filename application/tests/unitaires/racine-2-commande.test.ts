@@ -18,6 +18,7 @@ import {
   gardeCode,
   gardeSaisie,
   gouvernoratDeVille,
+  villeAilleurs,
   lieu,
   noteCommandePassee,
   oublieCleDeCommande,
@@ -540,6 +541,24 @@ describe("l'envoi sans réponse : la clé seule, un jour, sur l'appareil (alpha,
     poseSession(stockageRefuse, stockageRefuse);
     expect(() => { noteEnvoi("maison", cle, false); oublieEnvoi("maison"); }).not.toThrow();
     expect(envoiSansReponse("maison")).toBeNull();
+  });
+});
+
+describe("villeAilleurs : « Kairouan » avec Tunis (clients N055)", () => {
+  const tous = GOUVERNORATS_SECOURS;
+  test("la ville est connue ailleurs : le bon gouvernorat est rendu", () => {
+    expect(villeAilleurs("Kairouan", "tunis", tous)?.nom).toBe("Kairouan");
+    expect(villeAilleurs("Djerba", "sfax", tous)?.code).toBe("medenine");
+    expect(villeAilleurs("La Marsa", "ariana", tous)?.code).toBe("tunis");
+  });
+  test("rien à dire : même gouvernorat, ville inconnue, gouvernorat pas encore choisi", () => {
+    expect(villeAilleurs("Kairouan", "kairouan", tous)).toBeNull();
+    expect(villeAilleurs("Oued Zarga", "tunis", tous)).toBeNull();
+    expect(villeAilleurs("Kairouan", "", tous)).toBeNull();
+  });
+  test("« Tunis » écrit depuis la banlieue passe", () => {
+    for (const g of ["ariana", "ben-arous", "manouba"]) expect(villeAilleurs("Tunis", g, tous)).toBeNull();
+    expect(villeAilleurs("Tunis", "sfax", tous)?.code).toBe("tunis");
   });
 });
 

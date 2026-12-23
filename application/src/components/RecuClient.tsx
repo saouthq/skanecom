@@ -12,7 +12,6 @@ import { ouEnEstLeReglement } from "@/lib/reglement";
 import { formatePrix } from "@/lib/prix";
 import { phraseFacture } from "@/lib/suites";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
-import "@/app/devis-lien.css";
 
 /* ============================================================================
    LE REÇU, CÔTÉ CLIENT — la même feuille que le devis (feuille-devis.css) : qui

@@ -261,6 +261,7 @@ export const fr = {
       "Quand il en reste peu, le nombre affiché est le stock réel. Prix toutes taxes comprises, livraison en sus.",
     indisponibleTitre: "Cette déclinaison n'est pas disponible",
     indisponibleTexte: "Choisissez une autre combinaison pour commander.",
+    couleurSansPhoto: "La photo ne montre pas forcément la couleur choisie.",
     epuiseTitre: "Épuisé pour le moment",
     epuiseTexte: "Il revient bientôt : appelez-nous ou écrivez-nous pour savoir quand.",
     minimum: (n: number) => `Se commande par ${n} pièces au moins`,
@@ -406,6 +407,9 @@ export const fr = {
     /** Une faute que rien ne rattrape autrement : les noms les plus proches. */
     resultatsProches: (n: number, q: string) =>
       `Rien pour « ${q} ». ${n > 1 ? `Les ${nb(n)} pièces au nom le plus proche` : "La pièce au nom le plus proche"} :`,
+    /** « soldes » tapé quand rien n'est en promotion (clients N061). */
+    pasDePromotion: "Aucune promotion en ce moment.",
+    pasDePromotionTexte: "Le catalogue, au prix du jour, est rangé par rayon.",
     videTexte:
       "Essayez un mot plus court, ou parcourez un rayon.",
     rayonsAria: "Les rayons de la boutique",
@@ -880,6 +884,9 @@ export const fr = {
     nomDouteAide: "Le livreur vous demandera à ce nom.",
     adresseDoute: "Le livreur trouvera-t-il avec cette adresse ?",
     adresseDouteAide: "Une rue, un immeuble ou un repère l'aide.",
+    /** « Kairouan » avec le gouvernorat de Tunis (clients N055). */
+    villeAilleurs: (ville: string, choisi: string) => `« ${ville} » n'est pas dans le gouvernorat ${choisi.startsWith("Le ") ? `du ${choisi.slice(3)}` : deNom(choisi)}.`,
+    villeChoisir: (bon: string) => `Choisir ${bon}`,
     douteCorriger: "Corriger",
     douteGarder: "Oui, c'est bien ça",
     aCorriger: "Quelques informations manquent : elles sont signalées ci-dessous.",

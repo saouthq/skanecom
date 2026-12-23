@@ -8,6 +8,7 @@ import { autreLieu, champRefuse, CHAMPS_VIDES, memesChamps, type AdresseCommande
 import { formatePrix } from "@/lib/prix";
 import { adresseDouteuse, nomDouteux } from "@/lib/saisie-douteuse";
 import { t } from "@/lib/i18n";
+import VilleAilleurs from "@/components/VilleAilleurs";
 
 /* ============================================================================
    CORRIGER SA COMMANDE, tant que la boutique ne l'a pas confirmée — le nom,
@@ -220,6 +221,8 @@ export function CorrigerCommande({ numero, telephone, passee, adresse, retrait: 
                     <option value="">{t.commande.choisirGouvernorat}</option>
                     {gouvernorats.map((g) => <option key={g.code} value={g.code}>{g.nom}</option>)}
                   </select>
+                  <VilleAilleurs ville={champs.ville} gouvernorat={champs.gouvernorat} gouvernorats={gouvernorats}
+                    onChoisir={(code) => setChamps((x) => ({ ...x, gouvernorat: code }))} />
                 </div>
               </div>
               {champ("code_postal", t.commande.codePostal, { inputMode: "numeric", autoComplete: "postal-code", maxLength: 4 }, true)}

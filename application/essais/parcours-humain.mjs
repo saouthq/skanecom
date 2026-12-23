@@ -247,10 +247,10 @@ if (section("1")) {
     await capture(page, "selma-tiroir-panier");
     await clic(page, page.locator(".tiroir-panier").getByRole("button", { name: /ajouter un article/i }));
     verifie((await ligne.locator(".qte input").inputValue()) === "2", "« + » dans le tiroir : 2");
-    // L'ajout en un geste : le sac n'a qu'une déclinaison ; la chemise a ses tailles.
+    // L'ajout en un geste : le sac n'a qu'une déclinaison (la robe, qui a des tailles : à la fiche du sac, plus bas).
     const ajoutSac = ensemble.getByRole("button", { name: "Ajouter Sac de voyage en cuir au panier" });
     verifie((await ajoutSac.count()) === 1, "le sac (une seule déclinaison) s'ajoute d'un geste, depuis le tiroir");
-    verifie((await ensemble.getByRole("link", { name: /^Choisir la taille ou la couleur de Chemise/ }).count()) === 1, "la chemise (des tailles) mène à sa fiche");
+    verifie((await ensemble.getByText("Chemise").count()) === 0, "la chemise, prise par une seule cliente, n'est pas « souvent » proposée");
     await ajoutSac.focus();
     await page.keyboard.press("Enter");
     await pause(400);
@@ -318,6 +318,16 @@ if (section("1")) {
     await page.waitForURL(/\/produit\/sac-voyage-cuir$/);
     await page.waitForLoadState("networkidle");
     verifie((await page.locator(".fiche-ensemble .ed-carte-nom").allInnerTexts()).includes("Robe à bretelles en lin"), "et le sac, en retour, propose la robe");
+    // Un panier neuf, avec le sac seul : la robe a des tailles, le tiroir mène à sa fiche au lieu de choisir pour la cliente.
+    const neuf = await navigateur.newContext({ viewport: { width: 1280, height: 900 }, locale: "fr-FR" });
+    const autre = await neuf.newPage();
+    await autre.goto(S + "/produit/sac-voyage-cuir", { waitUntil: "networkidle" });
+    await autre.locator(".btn-ajout").first().click();
+    await autre.getByRole("button", { name: "Voir le panier (1)" }).click();
+    const lien = autre.locator(".tiroir-panier .panier-ensemble").getByRole("link", { name: "Choisir la taille ou la couleur de Robe à bretelles en lin" });
+    await lien.waitFor({ timeout: 5000 }).catch(() => {});
+    verifie((await lien.count()) === 1 && /\/produit\/robe-bretelles/.test(await lien.getAttribute("href")), "dans le panier du sac, la robe (des tailles) mène à sa fiche");
+    await neuf.close();
   });
 
   await etape("les avis du sac : ses photos sous le titre, les filtres, la suite", async () => {

@@ -132,6 +132,8 @@ export type CriteresSql = {
   en_stock?: boolean;
   prix_min?: number;
   prix_max?: number;
+  /** Seulement ce qui a un prix barré (« soldes », « promo »). */
+  promo?: boolean;
   q?: string;
   /** Rien n'a répondu : le nom le plus proche du mot tapé (« valize »). */
   approche?: boolean;

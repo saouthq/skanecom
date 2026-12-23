@@ -63,6 +63,11 @@
 }
 .btn-bloc { inline-size: 100%; }
 .btn:disabled, .btn[aria-disabled="true"] { opacity: .42; cursor: not-allowed; }
+/* « Kairouan » avec le gouvernorat de Tunis (VilleAilleurs.tsx), sous le gouvernorat. */
+.ville-ailleurs:empty { display: none; }
+.ville-ailleurs { margin-block-start: .5rem; padding: .625rem .875rem; border-inline-start: 3px solid var(--theme-accent); background: var(--theme-surface); font-size: .9375rem; line-height: 1.45; }
+.ville-ailleurs p { margin: 0; }
+.ville-ailleurs .btn-lien { min-block-size: 44px; font-weight: 600; }
 .btn-lien {
   background: none; border: 0; padding: 0; cursor: pointer; color: inherit;
   text-decoration: underline; text-underline-offset: .25em; text-decoration-thickness: 1px;

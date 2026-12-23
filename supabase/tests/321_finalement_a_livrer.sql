@@ -5,7 +5,7 @@
 begin;
 \ir outils.psql
 
-select plan(42);
+select plan(45);
 
 create function tests.lieu(p_nom text) returns uuid language sql stable security definer set search_path = '' as $$
   select id from public.lieux_stock where boutique_id = tests.id('A') and nom = p_nom $$;
@@ -138,6 +138,16 @@ select is(tests.reste('Magasin Nabeul'), nabeul + 1, 'la valise revient au magas
 select is(tests.reste('Dépôt'), depot - 1, 'et sort du dépôt') from avant;
 select is((tests.dernier(numero, 'Lieu')).commentaire, 'Lieu changé : Magasin Nabeul → Dépôt, qui dessert la nouvelle adresse', 'l''historique le dit') from tests.m;
 select ok((select bool_and(v.stock = coalesce((select sum(s.quantite) from public.stock_lieux s where s.variante_id = v.id), 0)) from public.variantes v where v.id = tests.id('variante_a')), 'le total du stock n''a pas bougé');
+
+-- Sans article au catalogue (une commande spéciale, un article effacé depuis) : les frais du gouvernorat, pas une erreur.
+create table tests.s as select tests.retiree('cle-321-retrait-0005', '20111226') as numero;
+grant select on tests.s to anon, authenticated, service_role;
+update public.commande_lignes set variante_id = null where commande_id = (tests.commande_de((select numero from tests.s))).id;
+select tests.connecte('confirm_a');
+select is(public.gestion_modifier_livraison(tests.id('A'), numero, tests.chez_elle()) ->> 'frais_livraison_millimes', '6000', 'sans article au catalogue, les frais de sa zone se lisent') from tests.s;
+select is(public.gestion_modifier_livraison(tests.id('A'), numero, tests.chez_elle(), false, 195000) ->> 'enregistree', 'true', '… et elle part chez le client') from tests.s;
+reset role;
+select is((select c.frais_livraison_millimes || '|' || c.total_millimes from tests.s, tests.commande_de(numero) c), '6000|195000', 'au bon total');
 
 select * from finish();
 rollback;

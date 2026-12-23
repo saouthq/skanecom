@@ -54,6 +54,7 @@ export function creeTesteur() {
 
   const notes = [];
   let n = 0;
+  const contextes = [];
   const pause = (ms) => new Promise((r) => setTimeout(r, ms));
   const note = (etat, texte) => { notes.push(`${etat}  ${texte}`); console.log(`${etat}  ${texte}`); };
   const verifie = (cond, texte) => note(cond ? "OK    " : "DÉFAUT", texte);
@@ -138,6 +139,7 @@ export function creeTesteur() {
         // Mesure de couverture : le service worker du backoffice et de la console sert lui-même les
         // envois de formulaire, que le navigateur ne rapporte alors pas — on l'écarte le temps de la mesure.
         const ctx = await nouveau(process.env.COUVERTURE ? { serviceWorkers: "block", ...options } : options);
+        contextes.push(ctx);
         if (consentementPub) {
           await ctx.addInitScript((choix) => {
             try {
@@ -208,6 +210,12 @@ export function creeTesteur() {
     async etape(nom, fn) {
       try { await fn(); } catch (e) {
         note("DÉFAUT", `${nom} : ${String(e.message ?? e).split("\n")[0].slice(0, 200)}`);
+        // Les pages encore ouvertes, telles que l'échec les a laissées (la capture d'une page qui se ferme se tait).
+        for (const page of contextes.flatMap((c) => c.pages()).slice(-3)) {
+          n += 1;
+          const fichier = `${dossier}/${String(n).padStart(2, "0")}-echec-${nom.normalize("NFD").replace(/[^a-z0-9]+/gi, "-").toLowerCase().slice(0, 40)}.png`;
+          await page.screenshot({ path: fichier, timeout: 5000 }).then(() => console.log(`    vu à l'échec : ${page.url()} → ${fichier}`), () => {});
+        }
         // DETAIL=1 : le journal entier de Playwright (ce qu'il attendait, ce qui l'a empêché).
         if (process.env.DETAIL) console.log(String(e.message ?? e).slice(0, 3000));
       }

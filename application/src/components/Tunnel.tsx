@@ -44,6 +44,7 @@ import { poidsLisible } from "@/lib/caracteristiques";
 import { matriculeValide } from "@/lib/matricule";
 import { pretDans, villesApresA } from "@/lib/magasins";
 import { t } from "@/lib/i18n";
+import VilleAilleurs from "@/components/VilleAilleurs";
 import { aLaLivraison, direReglement, type Reglement } from "@/lib/reglement";
 import type { CodeTheme } from "@/lib/theme";
 import { adresseDouteuse, nomDouteux } from "@/lib/saisie-douteuse";
@@ -1143,6 +1144,8 @@ export function Tunnel({
                 ))}
               </select>
               <p id={`${id}-gouvernorat-erreur`} className="champ-erreur">{montre("gouvernorat")}</p>
+              <VilleAilleurs ville={champs.ville} gouvernorat={champs.gouvernorat} gouvernorats={gouvernorats}
+                onChoisir={(code) => { gouvernoratDevine.current = code; change("gouvernorat")(code); refs.current.gouvernorat?.focus(); }} />
             </div>
             <Champ
               id={`${id}-cp`}

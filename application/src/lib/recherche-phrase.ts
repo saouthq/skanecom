@@ -17,7 +17,7 @@ export type ContexteRecherche = {
   axes: { cle: string; nom: string; valeurs: string[] }[];
 };
 
-export type Morceau = { genre: "rayon" | "option" | "prix" | "stock"; libelle: string };
+export type Morceau = { genre: "rayon" | "option" | "prix" | "stock" | "promo"; libelle: string };
 
 export type Comprise = {
   rayon: string | null;
@@ -25,6 +25,8 @@ export type Comprise = {
   prixMin: number | null;
   prixMax: number | null;
   enStock: boolean;
+  /** « soldes », « promo » : seulement ce qui a un prix barré. */
+  promo: boolean;
   /** Les mots que rien n'a compris, cherchés en texte (vide : aucun). */
   reste: string;
   morceaux: Morceau[];
@@ -102,6 +104,19 @@ const DE_QUESTION = new Set([
   "comment", "quel", "quelle", "quels", "quelles", "quoi", "pourquoi", "combien", "est", "ce", "vous", "avez", "auriez", "trouver",
   "acheter", "choisir", "bien", "bon", "bonne", "meilleur", "meilleure", "svp", "bonjour", "sa", "son", "ses", "votre", "vos", "dans", "sur", "plus",
 ]);
+
+/** Les mots des soldes (alpha, clients N061 : « soldes » ne trouvait rien). */
+const DE_PROMO = new Set(["solde", "soldes", "solder", "promo", "promos", "promotion", "promotions", "remise", "remises", "reduction", "reductions", "rabais"]);
+
+/** Rien que les soldes (« soldes d'hiver », « vos promos ») : sans promotion en cours, la page le dit ainsi. */
+export function neDitQueLesSoldes(phrase: string): boolean {
+  const bouts = normalise(phrase).split(/[ -]+/).filter(Boolean);
+  return bouts.some((b) => DE_PROMO.has(b)) && bouts.every((b) => DE_PROMO.has(b) || VIDES.has(b) || DE_QUESTION.has(b) || ["hiver", "ete"].includes(b));
+}
+
+/** Une marque qui commence par sa matière (« Pvc Tunisie ») ne se devine pas à ce seul mot : « tube pvc 32 »
+ *  cherche un tube, pas cette marque (alpha, clients N060). */
+const MATIERES = new Set(["pvc", "inox", "acier", "cuivre", "laiton", "bois", "verre", "alu", "aluminium", "plastique", "cuir", "lin", "coton", "laine", "soie", "or", "argent", "marbre", "ceramique"]);
 
 /** Rien que des mots vides ou de question (« la », « comment la choisir ») : il n'y a rien à chercher de plus.
  *  Essayer « la » tout seul montrait la moitié de la boutique (« 54 pièces pour la »). */
@@ -221,7 +236,8 @@ export function comprendre(phrase: string, contexte: ContexteRecherche): Compris
     for (const v of [...axe.valeurs].sort((a, b) => b.length - a.length)) {
       const entiere = mots(v);
       let places = entiere.length ? trouve(entiere, baseValeur) : null;
-      if (!places && entiere.length > 1 && premiers.get(entiere[0]) === 1 && !/^\d/.test(entiere[0])) places = trouve([entiere[0]], baseValeur);
+      if (!places && entiere.length > 1 && premiers.get(entiere[0]) === 1 && !/^\d/.test(entiere[0])
+          && !(axe.cle === "marque" && MATIERES.has(entiere[0]))) places = trouve([entiere[0]], baseValeur);
       if (places) {
         places.forEach((p) => pris.add(p));
         (options[axe.cle] ??= []).push(v);
@@ -230,7 +246,19 @@ export function comprendre(phrase: string, contexte: ContexteRecherche): Compris
     }
   }
 
+  // Les soldes, en dernier : un rayon « Soldes » ou « Promotions » de la boutique passe avant.
+  let promo = false;
+  lus.forEach((m, i) => {
+    if (pris.has(i) || !DE_PROMO.has(m)) return;
+    pris.add(i);
+    // « soldes d'hiver » : la saison n'est pas un mot du catalogue.
+    for (const j of [i + 1, i + 2]) if (["hiver", "ete"].includes(lus[j] ?? "") && !pris.has(j)) pris.add(j);
+    promo = true;
+  });
+  if (promo) morceaux.push({ genre: "promo", libelle: "En promotion" });
+
   if (morceaux.length === 0) return null;
-  const reste = lus.filter((m, i) => !pris.has(i) && !VIDES.has(m) && !/^\d+$/.test(m)).join(" ");
-  return { rayon, options, prixMin, prixMax, enStock, reste, morceaux };
+  // Un chiffre seul ne cherche rien ; « 32 », « 125 » disent un diamètre, un calibre (« tube pvc 32 », clients N060).
+  const reste = lus.filter((m, i) => !pris.has(i) && !VIDES.has(m) && !/^\d$/.test(m)).join(" ");
+  return { rayon, options, prixMin, prixMax, enStock, promo, reste, morceaux };
 }

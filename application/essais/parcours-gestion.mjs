@@ -4246,15 +4246,15 @@ if (section("7")) {
     if (!k) { verifie(false, "pas de commande livrée et facturée pour le retour"); return; }
     await page.goto(`${C}/gestion/maymar/commandes/${k.numero}`, { waitUntil: "networkidle" });
     await clic(page, page.locator("#retour summary"));
-    const qtes = page.locator(".bo-retour-lignes input[type=number]");
+    const qtes = page.locator("#retour .bo-retour-lignes input[type=number]");
     for (let i = 0; i < await qtes.count(); i++) await qtes.nth(i).fill(i === 0 ? "1" : "0");
     const nom = (await qtes.first().getAttribute("aria-label")).replace("Pièces qui reviennent : ", "");
     const avant = (await facturesSF()).find((x) => x.reference === k.numero);
     const ligne = avant?.lignes.find((l) => l.designation.startsWith(nom));
     verifie(!!ligne, `la pièce rapportée est sur la facture ${avant?.numero} : ${ligne?.designation} à ${ligne?.prixUnitaireTTC}`);
-    await page.locator(".bo-retour-form select[name=raison]").selectOption("taille");
-    await page.locator(".bo-retour-form select[name=mode_remboursement]").selectOption("especes");
-    await page.locator(".bo-retour-form input[name=montant_rendu]").fill(String(ligne?.prixUnitaireTTC ?? "").replace(".", ","));
+    await page.locator("#retour .bo-retour-form select[name=raison]").selectOption("taille");
+    await page.locator("#retour .bo-retour-form select[name=mode_remboursement]").selectOption("especes");
+    await page.locator("#retour .bo-retour-form input[name=montant_rendu]").fill(String(ligne?.prixUnitaireTTC ?? "").replace(".", ","));
     await clic(page, page.getByRole("button", { name: "Enregistrer le retour" }));
     await page.waitForURL(/fait=/);
     let f = null;
@@ -4304,9 +4304,9 @@ if (section("7")) {
     await livrer({ numero: a, statut: "confirmee" });
     await page.goto(`${C}/gestion/maymar/commandes/${a}`, { waitUntil: "networkidle" });
     await clic(page, page.locator("#retour summary"));
-    await page.locator(".bo-retour-form select[name=raison]").selectOption("taille");
-    await page.locator(".bo-retour-form select[name=mode_remboursement]").selectOption("avoir");
-    await page.locator(".bo-retour-form input[name=montant_rendu]").fill(String(v.prix_millimes / 1000).replace(".", ","));
+    await page.locator("#retour .bo-retour-form select[name=raison]").selectOption("taille");
+    await page.locator("#retour .bo-retour-form select[name=mode_remboursement]").selectOption("avoir");
+    await page.locator("#retour .bo-retour-form input[name=montant_rendu]").fill(String(v.prix_millimes / 1000).replace(".", ","));
     await clic(page, page.getByRole("button", { name: "Enregistrer le retour" }));
     await page.waitForURL(/fait=/);
     const code = (await page.locator(".bo-avoir-code").first().innerText()).trim();
@@ -4338,11 +4338,11 @@ if (section("7")) {
     if (!k) { verifie(false, "pas de commande livrée sans facture pour le retour"); return; }
     await page.goto(`${C}/gestion/maymar/commandes/${k.numero}`, { waitUntil: "networkidle" });
     await clic(page, page.locator("#retour summary"));
-    const qtes = page.locator(".bo-retour-lignes input[type=number]");
+    const qtes = page.locator("#retour .bo-retour-lignes input[type=number]");
     for (let i = 0; i < await qtes.count(); i++) await qtes.nth(i).fill(i === 0 ? "1" : "0");
-    await page.locator(".bo-retour-form select[name=raison]").selectOption("avis");
-    await page.locator(".bo-retour-form select[name=mode_remboursement]").selectOption("especes");
-    await page.locator(".bo-retour-form input[name=montant_rendu]").fill("10");
+    await page.locator("#retour .bo-retour-form select[name=raison]").selectOption("avis");
+    await page.locator("#retour .bo-retour-form select[name=mode_remboursement]").selectOption("especes");
+    await page.locator("#retour .bo-retour-form input[name=montant_rendu]").fill("10");
     await clic(page, page.getByRole("button", { name: "Enregistrer le retour" }));
     await page.waitForURL(/fait=/);
     const ligne = page.locator(".bo-retour-annuler");
@@ -4581,9 +4581,9 @@ if (section("8")) {
     const tnd = (m) => `${Math.floor(m / 1000).toLocaleString("fr-FR").replace(/\s/g, " ")},${String(m % 1000).padStart(3, "0")} TND`;
     await page.goto(`${C}/gestion/maymar/commandes/${vendue.numero}`, { waitUntil: "networkidle" });
     await clic(page, page.locator("#retour summary"));
-    await page.locator(".bo-retour-form select[name=raison]").selectOption("taille");
-    await page.locator(".bo-retour-form select[name=mode_remboursement]").selectOption("avoir");
-    await page.locator(".bo-retour-form input[name=montant_rendu]").fill(String(prix / 1000).replace(".", ","));
+    await page.locator("#retour .bo-retour-form select[name=raison]").selectOption("taille");
+    await page.locator("#retour .bo-retour-form select[name=mode_remboursement]").selectOption("avoir");
+    await page.locator("#retour .bo-retour-form input[name=montant_rendu]").fill(String(prix / 1000).replace(".", ","));
     await clic(page, page.getByRole("button", { name: "Enregistrer le retour" }));
     await page.waitForURL(/fait=/);
     const code = (await page.locator(".bo-avoir-code").first().innerText()).trim();
@@ -5511,7 +5511,7 @@ if (section("12")) {
     await t.envoie(p, p.getByRole("button", { name: "Prête au retrait" }));
     await t.envoie(p, p.getByRole("button", { name: "Retirée et payée au comptoir" }));
     await p.goto(`${G}/commandes/${encodeURIComponent(retrait)}/recu`, { waitUntil: "networkidle" });
-    verifie(/Payé au retrait le/.test(await texte(p.locator(".rcu-paiement"))), "le reçu d'un retrait : « Payé au retrait », pas « en ligne » (N054)");
+    verifie(/Payé au retrait en espèces le/.test(await texte(p.locator(".rcu-paiement"))), "le reçu d'un retrait : « Payé au retrait », pas « en ligne » (N054)");
     verifie((await lit(`commandes?select=statut&boutique_id=eq.${SUD}&numero=eq.${encodeURIComponent(retrait)}`))[0].statut === "livree", "confirmée, il la prépare, puis la remet au client");
     await c.close();
   });

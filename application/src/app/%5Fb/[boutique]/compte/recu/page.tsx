@@ -6,6 +6,8 @@ import { t } from "@/lib/i18n";
 import { vendeurDevis } from "@/lib/gestion/devis";
 import { identiteLegale, nomJuridique } from "@/lib/legal";
 import { urlFichier } from "@/lib/photos";
+// Ici et pas dans RecuClient : partagée par deux composants du navigateur, elle appelle un morceau qui n'existe pas (404).
+import "@/app/devis-lien.css";
 
 /* ============================================================================
    LE REÇU DU CLIENT — /compte/recu?n=<numéro>, depuis le détail d'une de ses

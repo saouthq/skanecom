@@ -14,7 +14,7 @@ import { lienTel } from "@/lib/legal";
 import { ajouteAuPanier, annonceAjout } from "@/lib/panier";
 import { photoVisible } from "@/lib/envol";
 import { doubleAppui } from "@/lib/double-appui";
-import { PHOTO_DE_DECLINAISON, cheminDeDeclinaison, urlFichier } from "@/lib/photos";
+import { PHOTO_DE_DECLINAISON, cheminDeDeclinaison, couleurSansPhoto, urlFichier } from "@/lib/photos";
 import { evenementPub } from "@/lib/pixels";
 import { usePrixPro } from "@/lib/prix-pro";
 import { champ, t } from "@/lib/i18n";
@@ -277,6 +277,7 @@ export function FicheAchat({
 
       <AxesDeclinaison produit={produit} choix={choix} setChoix={setChoix} prixPros={prixPros} prevenirRetour={prevenirRetour}
         aChoisir={aChoisir} manque={manque} surChoix={(cle) => { marqueChoisi(cle); if (manque === cle) setManque(null); }} />
+      {variante && couleurSansPhoto(produit, variante) ? <p className="legende fiche-couleur-photo">{t.produit.couleurSansPhoto}</p> : null}
       {guidePointures ? <GuidePointures pointures={produit.variantes.map((v) => v.options?.pointure).filter((p): p is string => typeof p === "string")} /> : null}
 
       {variante && precommande ? (

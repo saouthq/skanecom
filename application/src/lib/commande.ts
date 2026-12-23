@@ -500,3 +500,13 @@ export function gouvernoratDeVille(ville: string, gouvernorats: { code: string; 
   }
   return null;
 }
+
+/** Une ville connue dans un autre gouvernorat que celui choisi (« Kairouan, Tunis », clients N055) : le frais
+ *  et le livreur se tromperaient. Rend celui de la ville ; `null` si tout va, si la ville n'est pas connue, ou
+ *  pour « Tunis » écrit dans la banlieue (Ariana, Ben Arous, Manouba) : on l'y dit comme ça. */
+export function villeAilleurs<G extends { code: string; nom: string }>(ville: string, gouvernorat: string, gouvernorats: G[]): G | null {
+  if (!gouvernorat) return null;
+  const code = gouvernoratDeVille(ville, gouvernorats);
+  if (code === "tunis" && plie(ville) === "tunis" && ["ariana", "ben-arous", "manouba"].includes(gouvernorat)) return null;
+  return code && code !== gouvernorat ? gouvernorats.find((g) => g.code === code) ?? null : null;
+}

@@ -17,6 +17,7 @@ const {
   PHOTO_DE_DECLINAISON,
   cheminDeDeclinaison,
   cheminDemi,
+  couleurSansPhoto,
   imageDeDeclinaison,
   jeuDePhoto,
   nomsDePhoto,
@@ -142,6 +143,21 @@ describe("AXES_SANS_ALLURE — les axes qui ne changent pas l'allure d'une pièc
 
   test("la couleur, le motif, la matière changent l'allure", () => {
     for (const axe of ["couleur", "coloris", "motif", "matiere", "taille-couleur"]) expect(AXES_SANS_ALLURE.test(axe)).toBe(false);
+  });
+});
+
+describe("couleurSansPhoto — « Rouge ou Bleu, la même photo » (clients N056)", () => {
+  const bleu = variante("bleu", { couleur: "Bleu", taille: "S" });
+  const rouge = variante("rouge", { couleur: "Rouge", taille: "S" });
+  test("plusieurs couleurs, une photo commune : la fiche le dit", () => {
+    expect(couleurSansPhoto(produit([image("a.webp")], [bleu, rouge]), rouge)).toBe(true);
+  });
+  test("la couleur a sa photo, une seule couleur, pas de photo du tout, ou pas de couleur : rien", () => {
+    expect(couleurSansPhoto(produit([image("a.webp"), image("r.webp", "rouge")], [bleu, rouge]), rouge)).toBe(false);
+    expect(couleurSansPhoto(produit([image("a.webp"), image("r.webp", "rouge")], [bleu, rouge]), bleu)).toBe(true);
+    expect(couleurSansPhoto(produit([image("a.webp")], [bleu, variante("m", { couleur: "Bleu", taille: "M" })]), bleu)).toBe(false);
+    expect(couleurSansPhoto(produit([], [bleu, rouge]), rouge)).toBe(false);
+    expect(couleurSansPhoto(produit([image("a.webp")], [variante("s", { taille: "S" }), variante("m", { taille: "M" })]), variante("s", { taille: "S" }))).toBe(false);
   });
 });
 

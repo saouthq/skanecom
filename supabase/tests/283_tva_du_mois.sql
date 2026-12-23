@@ -5,7 +5,7 @@
 begin;
 \ir outils.psql
 
-select plan(51);
+select plan(53);
 
 create function tests.commande_de(p_numero text) returns public.commandes language sql volatile security definer set search_path = '' as $$
   select c from public.commandes c where c.boutique_id = tests.id('A') and c.numero = p_numero $$;
@@ -243,6 +243,17 @@ select tests.connecte('compta_a');
 select is((tests.mois('2025-03') #>> '{total,ttc}')::bigint, (select sum(total_millimes)::bigint from public.commandes where numero like 'HAS-%'), 'mars : le total des ventes');
 select is((select sum((x ->> 'ht')::bigint + (x ->> 'tva')::bigint) from jsonb_array_elements(tests.mois('2025-03') -> 'taux') x), (tests.mois('2025-03') #>> '{total,ttc}')::numeric, 'HT et TVA de tous les taux le refont');
 select is((select sum((x ->> 'ht')::bigint) || ' ' || sum((x ->> 'tva')::bigint) from jsonb_array_elements(public.gestion_export_tva(tests.id('A'), '2025-03-01', '2025-03-31')) x), (tests.mois('2025-03') #>> '{total,ht}') || ' ' || (tests.mois('2025-03') #>> '{total,tva}'), 'et l''export aussi');
+
+-- Mourad N067 : le module allumé ne suffit pas à dire que les factures partent chez SkanFact.
+reset role;
+insert into plateforme.modules_actifs (boutique_id, module, actif) values (tests.id('A'), 'skanfact', true) on conflict (boutique_id, module) do update set actif = true;
+select tests.connecte('compta_a');
+select is(tests.mois() ->> 'skanfact', 'false', 'SkanFact allumé mais jamais relié : l''écran ne dit pas que les factures y partent');
+reset role;
+insert into plateforme.skanfact_connexions (boutique_id, entreprise, nom, cle_chiffree, expire_le, tva_produits, tva_livraison)
+values (tests.id('A'), gen_random_uuid(), 'Essai', repeat('x', 40), now() + interval '1 year', '19', '19');
+select tests.connecte('compta_a');
+select is(tests.mois() ->> 'skanfact', 'true', 'relié : il le dit');
 
 select * from finish();
 rollback;

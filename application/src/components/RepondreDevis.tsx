@@ -8,7 +8,7 @@ import type { GouvernoratListe } from "@/lib/gouvernorats";
 import { aLaLivraison, direReglement, jourLong, type Reglement } from "@/lib/reglement";
 import { useControleRobot } from "@/lib/turnstile-navigateur";
 import { t } from "@/lib/i18n";
-import "@/app/devis-lien.css";
+import VilleAilleurs from "@/components/VilleAilleurs";
 
 /* ============================================================================
    RÉPONDRE À UN DEVIS, SANS COMPTE — sous la feuille du devis : accepter (son
@@ -199,6 +199,8 @@ export function RepondreDevis({ jeton, aVenir, total, frais, reglement, nom, tel
               <option value="">{tc.choisirGouvernorat}</option>
               {gouvernorats.map((g) => <option key={g.code} value={g.code}>{g.nom}</option>)}
             </select>
+            <VilleAilleurs ville={champs.ville} gouvernorat={champs.gouvernorat} gouvernorats={gouvernorats}
+              onChoisir={(code) => setChamps({ ...champs, gouvernorat: code })} />
           </div>
           <div className="champ">
             <label htmlFor={`${id}-l2`}>{tc.complement} <span className="facultatif">({tc.facultatif})</span></label>

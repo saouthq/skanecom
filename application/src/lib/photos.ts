@@ -78,6 +78,14 @@ export function imageDeDeclinaison(produit: Produit, variante: Variante): Image 
   });
 }
 
+/** Plusieurs couleurs, et la choisie sans photo à elle : la photo montrée est peut-être celle d'une autre
+ *  (« Rouge ou Bleu, la même photo, ni l'un ni l'autre », alpha, clients N056). La fiche le dit. */
+export function couleurSansPhoto(produit: Produit, variante: Variante): boolean {
+  if (!(produit.images ?? []).length || cheminDeDeclinaison(produit, variante)) return false;
+  const cle = Object.keys(variante.options ?? {}).find((k) => /^(couleur|coloris|teinte)$/i.test(k));
+  return cle !== undefined && new Set(produit.variantes.map((v) => v.options?.[cle])).size > 1;
+}
+
 /** L'événement que le bloc d'achat envoie quand la déclinaison choisie a sa photo (`detail.src`) :
  *  la galerie de la fiche la met en tête (components/Galerie.tsx). */
 export const PHOTO_DE_DECLINAISON = "skanecom:photo-declinaison";

@@ -7,6 +7,7 @@ import { GOUVERNORATS_SECOURS, gouvernoratsOuSecours } from "@/lib/gouvernorats"
 import { adresseDe, memeAdresse, type AdresseCommande } from "@/lib/correction";
 import { PropositionCorrection } from "./CorrigerCommande";
 import { t } from "@/lib/i18n";
+import VilleAilleurs from "@/components/VilleAilleurs";
 
 /* ============================================================================
    L'ESPACE CLIENT — « Mes informations » et « Mes adresses », sous les
@@ -236,6 +237,8 @@ export function MesAdresses({ boutiqueId, profil, surProfil, enAttente = [], sur
             <option value="">{e.choisir}</option>
             {gouvernorats.map((g) => <option key={g.code} value={g.code}>{g.nom_fr}</option>)}
           </select>
+          <VilleAilleurs ville={champs.ville} gouvernorat={champs.gouvernorat_code} gouvernorats={gouvernorats.map((g) => ({ code: g.code, nom: g.nom_fr }))}
+            onChoisir={(code) => setChamps((c) => ({ ...c, gouvernorat_code: code }))} />
         </div>
       </div>
       {champ("code_postal", e.codePostal, { inputMode: "numeric", autoComplete: "postal-code", maxLength: 4 })}

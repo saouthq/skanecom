@@ -11,7 +11,7 @@ import { listeProduits, type CriteresSql, type Liste, type TriSql } from "@/lib/
 import { chercheConseils } from "@/lib/conseils";
 import { champ, t } from "@/lib/i18n";
 import { dinarsVersMillimes } from "@/lib/prix";
-import { comprendre, motsUtiles, neNommeRien, nomme, type Comprise } from "@/lib/recherche-phrase";
+import { comprendre, motsUtiles, neDitQueLesSoldes, neNommeRien, nomme, type Comprise } from "@/lib/recherche-phrase";
 import { contactDe } from "@/lib/contact";
 import { motsDIci } from "@/lib/mots-dici";
 
@@ -53,17 +53,22 @@ async function chercheComprise(cadre: Cadre, requete: string): Promise<{ compris
       valeurs: (tout.facettes.options[a.cle] ?? []).map((o) => o.valeur),
     })),
   });
-  if (!comprise) return null;
+  // Prix barrés masqués (réglage) : la boutique ne montre pas ses promotions, la page non plus.
+  if (!comprise || (comprise.promo && !cadre.prixBarres)) return null;
   const criteres: CriteresSql = {
     ...(comprise.rayon ? { rayon: comprise.rayon } : {}),
     ...(Object.keys(comprise.options).length ? { options: comprise.options } : {}),
     ...(comprise.enStock ? { en_stock: true } : {}),
+    ...(comprise.promo ? { promo: true } : {}),
     ...(comprise.prixMin !== null ? { prix_min: dinarsVersMillimes(comprise.prixMin) } : {}),
     ...(comprise.prixMax !== null ? { prix_max: dinarsVersMillimes(comprise.prixMax) } : {}),
   };
-  if (comprise.reste) {
-    const avecTexte = await listeProduits(cadre.boutique.id, { ...criteres, q: comprise.reste }, "pertinence", 1, 48);
-    if (avecTexte.total > 0) return { comprise, liste: await avecCellesDeCeNom(cadre, requete, avecTexte), ignores: null };
+  // Les mots restants, puis sans leurs nombres (« tube pvc 32 », et aucun de 32).
+  const sansNombres = comprise.reste.split(" ").filter((m) => !/^\d+$/.test(m)).join(" ");
+  for (const reste of new Set([comprise.reste, sansNombres])) {
+    if (!reste) continue;
+    const avecTexte = await listeProduits(cadre.boutique.id, { ...criteres, q: reste }, "pertinence", 1, 48);
+    if (avecTexte.total > 0) return { comprise: { ...comprise, reste }, liste: await avecCellesDeCeNom(cadre, requete, avecTexte), ignores: null };
   }
   const sansTexte = await listeProduits(cadre.boutique.id, criteres, "pertinence", 1, 48);
   return sansTexte.total > 0 ? { comprise: { ...comprise, reste: "" }, liste: await avecCellesDeCeNom(cadre, requete, sansTexte), ignores: comprise.reste || null } : null;
@@ -89,8 +94,10 @@ export default async function Recherche({
   const cadre = await chargeCadre(boutique);
   const requete = (q ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
   const lusConseils = requete.length >= 2 && cadre.conseils > 0 ? chercheConseils(cadre.boutique.id, requete) : Promise.resolve([]);
-  const comprise = requete.length >= 2 && cadre.recherchePhrase && mot !== "1" && !affine ? await chercheComprise(cadre, requete) : null;
-  let liste = comprise?.liste ?? (requete.length >= 2 ? await listeProduits(cadre.boutique.id, { q: requete, ...(enStock ? { en_stock: true } : {}) }, tri, 1, 48) : null);
+  // « soldes », triées ou « en stock seulement » : toujours les promotions, pas le mot.
+  const promos = cadre.prixBarres && mot !== "1" && neDitQueLesSoldes(requete);
+  const comprise = requete.length >= 2 && (cadre.recherchePhrase || promos) && mot !== "1" && !affine ? await chercheComprise(cadre, requete) : null;
+  let liste = comprise?.liste ?? (requete.length >= 2 ? await listeProduits(cadre.boutique.id, { ...(promos ? { promo: true } : { q: requete }), ...(enStock ? { en_stock: true } : {}) }, tri, 1, 48) : null);
   // Plusieurs mots, rien trouvé (« robe bretelles terracotta », une pièce retirée
   // depuis le partage du lien) : ce que la question nomme (« comment choisir une valise cabine » :
   // « valise cabine »), puis moins de mots — les derniers d'abord, puis chacun seul —, quatre
@@ -136,7 +143,7 @@ export default async function Recherche({
           </button>
         </form>
         <p className="recherche-bilan" aria-live="polite">
-          {proche ? t.recherche.resultatsProches(n, requete) : elargie ? t.recherche.resultatsElargis(n, requete, elargie) : n === 0 && conseils.length > 0 ? t.recherche.resultatsConseils(conseils.length, requete) : liste ? t.recherche.resultats(n, requete) : requete ? t.recherche.tropCourt : t.recherche.invite}
+          {n === 0 && neDitQueLesSoldes(requete) ? t.recherche.pasDePromotion : proche ? t.recherche.resultatsProches(n, requete) : elargie ? t.recherche.resultatsElargis(n, requete, elargie) : n === 0 && conseils.length > 0 ? t.recherche.resultatsConseils(conseils.length, requete) : liste ? t.recherche.resultats(n, requete) : requete ? t.recherche.tropCourt : t.recherche.invite}
         </p>
         {requete.length >= 2 && (n > 1 || affine) ? (
           <nav className="recherche-tri" aria-label={t.catalogue.trier}>
@@ -187,10 +194,12 @@ export default async function Recherche({
 function RechercheVide({ cadre, requete }: { cadre: Cadre; requete: string }) {
   // Les rayons qui ont des pièces, sous-rayons compris (comme le menu).
   const garnis = cadre.racines.filter((r) => descendance(cadre.categories, r.slug).some((c) => (c.nb_produits ?? 0) > 0));
-  const whatsapp = contactDe(cadre, t.recherche.demandeWhatsapp(cadre.boutique.nom, requete)).whatsapp;
+  // « soldes » : rien à raccourcir, ni pièce à demander à la boutique.
+  const soldes = neDitQueLesSoldes(requete);
+  const whatsapp = soldes ? null : contactDe(cadre, t.recherche.demandeWhatsapp(cadre.boutique.nom, requete)).whatsapp;
   return (
     <div className="listing-vide recherche-vide">
-      <p>{t.recherche.videTexte}</p>
+      <p>{soldes ? t.recherche.pasDePromotionTexte : t.recherche.videTexte}</p>
       {garnis.length ? (
         <ul className="recherche-vide-rayons" role="list" aria-label={t.recherche.rayonsAria}>
           {garnis.map((r) => (

@@ -12,6 +12,7 @@ import { millimes } from "@/lib/console/import";
 import { chiffresLatins } from "@/lib/chiffres";
 import { CaseQuantite } from "./CaseQuantite";
 import { gouvernoratDeVille, telephoneLisible } from "@/lib/commande";
+import VilleAilleurs from "@/components/VilleAilleurs";
 import { pretDans } from "@/lib/magasins";
 import { jourArrivageCourt } from "@/lib/gestion/arrivages";
 import { quand } from "@/lib/gestion/libelles";
@@ -607,6 +608,8 @@ export function FormSaisie({
                   <option value="">Choisir…</option>
                   {gouvernorats.map((g) => <option key={g.code} value={g.code}>{g.nom}</option>)}
                 </select>
+                <VilleAilleurs ville={adresse.ville} gouvernorat={adresse.gouvernorat} gouvernorats={gouvernorats}
+                               onChoisir={(code) => { gouvDevine.current = null; setAdresse((a) => ({ ...a, gouvernorat: code })); }} />
               </div>
               <div className="champ">
                 <label htmlFor={`${id}-cp`}>Code postal <span className="facultatif">(facultatif)</span></label>

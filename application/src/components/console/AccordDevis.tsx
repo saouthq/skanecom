@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { Icone } from "./Icone";
 import { Liste } from "./Liste";
 import { gouvernoratDeVille } from "@/lib/commande";
+import VilleAilleurs from "@/components/VilleAilleurs";
 import { chiffresLatins } from "@/lib/chiffres";
 import { canal as canalDe } from "@/lib/gestion/saisie";
 import type { FicheDevis, LivraisonDevis } from "@/lib/gestion/devis";
@@ -110,6 +111,8 @@ export function AccordDevis({ action, cle, version, manque, remise, contact, adr
               <option value="">Choisir…</option>
               {gouvernorats.map((g) => <option key={g.code} value={g.code}>{g.nom}</option>)}
             </select>
+            <VilleAilleurs ville={ici.ville} gouvernorat={ici.gouvernorat} gouvernorats={gouvernorats}
+              onChoisir={(code) => setIci({ ...ici, gouvernorat: code })} />
           </div>
           <div className="champ">
             <label htmlFor={`${id}-l2`}>Complément <span className="facultatif">facultatif</span></label>

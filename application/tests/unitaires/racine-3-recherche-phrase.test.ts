@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { comprendre, motsUtiles, neNommeRien, nomme, normalise, type ContexteRecherche } from "@/lib/recherche-phrase";
+import { comprendre, neDitQueLesSoldes, motsUtiles, neNommeRien, nomme, normalise, type ContexteRecherche } from "@/lib/recherche-phrase";
 
 /* « valise cabine noire à moins de 200 dinars » devient : le rayon Valises,
    la taille Cabine 55 cm, la couleur Noir, au plus 200 TND. Ne se comprend
@@ -83,6 +83,7 @@ describe("comprendre — la phrase type", () => {
       prixMin: null,
       prixMax: 200,
       enStock: false,
+      promo: false,
       reste: "",
       morceaux: [
         { genre: "rayon", libelle: "Valises" },
@@ -99,7 +100,25 @@ describe("comprendre — la phrase type", () => {
     expect(comprendre("valise", { rayons: [], axes: [] })).toBeNull();
   });
 
-  test("les mots non compris restent, cherchés en texte ; les mots vides et les nombres seuls tombent", () => {
+  test("« soldes » : ce qui a un prix barré, avec ce que la phrase dit d'autre (clients N061)", () => {
+    const c = comprendre("valises en soldes", boutique)!;
+    expect([c.promo, c.rayon, c.reste]).toEqual([true, "valises", ""]);
+    expect(comprendre("soldes d'hiver", boutique)).toMatchObject({ promo: true, reste: "" });
+    expect(comprendre("Promo", boutique)!.morceaux).toEqual([{ genre: "promo", libelle: "En promotion" }]);
+    // Le rayon « Soldes » de la boutique passe avant.
+    expect(comprendre("soldes", { rayons: [{ slug: "soldes", nom: "Soldes" }], axes: [] })).toMatchObject({ promo: false, rayon: "soldes" });
+    for (const p of ["soldes", "Soldes d'hiver", "vos promos"]) expect(neDitQueLesSoldes(p)).toBe(true);
+    for (const p of ["valises en soldes", "hiver", ""]) expect(neDitQueLesSoldes(p)).toBe(false);
+  });
+
+  test("« tube pvc 32 » : une matière n'est pas la marque « Pvc Tunisie », et 32 se cherche (clients N060)", () => {
+    const ctx = { rayons: [{ slug: "tubes", nom: "Tubes" }], axes: [{ cle: "marque", nom: "Marque", valeurs: ["Pvc Tunisie", "Bosch"] }] };
+    expect(comprendre("tube pvc 32", ctx)).toMatchObject({ rayon: "tubes", options: {}, reste: "pvc 32" });
+    expect(comprendre("tube pvc tunisie", ctx)!.options).toEqual({ marque: ["Pvc Tunisie"] });
+    expect(comprendre("tube bosch", ctx)!.options).toEqual({ marque: ["Bosch"] });
+  });
+
+  test("les mots non compris restent, cherchés en texte ; les mots vides et les chiffres seuls tombent", () => {
     const c = comprendre("je cherche une valise noire rigide de 4 roues", boutique)!;
     expect(c.rayon).toBe("valises");
     expect(c.reste).toBe("rigide roues");
