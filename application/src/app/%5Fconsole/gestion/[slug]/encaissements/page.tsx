@@ -6,6 +6,8 @@ import { Confirmation } from "@/components/console/Confirmation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Compteur } from "@/components/console/Compteur";
 import { FormVersement } from "@/components/console/FormVersement";
+import { ReglementsDus } from "@/components/console/ReglementsDus";
+import type { ReglementsDus as Dus } from "@/lib/gestion/reglements";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { formateMontant } from "@/lib/prix";
@@ -23,8 +25,12 @@ export const metadata: Metadata = { title: "Encaissements" };
    encore reversé, la plus ancienne livraison d'abord, avec la saisie du
    versement ; enfin le journal des versements (et leur écart).
 
-   Pour la direction ; seuls le propriétaire et l'administrateur saisissent.
-   La base revérifie tout (…_encaissements.sql).
+   Avec le règlement à échéance (réglage paiement.echeance), ce que doivent les
+   clients professionnels : par client ou par date, ce qui est en retard, et
+   leurs chèques et virements notés ici (components/console/ReglementsDus.tsx).
+
+   Pour la direction et la comptabilité ; la lecture seule regarde. La base
+   revérifie tout (…_encaissements.sql, …_paiement_a_echeance.sql).
    ========================================================================== */
 
 const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -43,7 +49,7 @@ export default async function EncaissementsPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ fait?: string; n?: string; ecart?: string; erreur?: string; lieu?: string }>;
+  searchParams: Promise<{ fait?: string; n?: string; ecart?: string; erreur?: string; lieu?: string; vue?: string; montant?: string; reste?: string; skanfact?: string }>;
 }) {
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -52,8 +58,13 @@ export default async function EncaissementsPage({
   const sb = await clientSession();
   // Un seul magasin, ou toute la boutique (…_voir_par_magasin).
   const ici = lieuDemande(messages.lieu);
-  const { data, error } = await sb.rpc("gestion_encaissements", { p_boutique_id: boutique.boutique_id, p_lieu: ici });
-  if (error) throw new Error(`Encaissements illisibles : ${error.message}`);
+  const [{ data, error }, { data: duBrut, error: erreurDus }] = await Promise.all([
+    sb.rpc("gestion_encaissements", { p_boutique_id: boutique.boutique_id, p_lieu: ici }),
+    sb.rpc("gestion_reglements_dus", { p_boutique_id: boutique.boutique_id, p_lieu: ici }),
+  ]);
+  if (error || erreurDus) throw new Error(`Encaissements illisibles : ${(error ?? erreurDus)!.message}`);
+  const dus = duBrut as Dus;
+  const pros = dus.actif || dus.clients.length > 0 || dus.reglements.length > 0;
   const e = data as Encaissements;
   const saisit = TRESORERIE.includes(boutique.role);
   const action = `/gestion/${slug}/encaissements/action${ici ? `?lieu=${ici}` : ""}`;
@@ -69,11 +80,13 @@ export default async function EncaissementsPage({
     <>
       <EnTetePage
         titre="Encaissements"
-        description="L'argent des colis livrés : ce que les livreurs ont encaissé pour vous, et ce qu'ils vous ont reversé."
-        // La direction exporte depuis Réglages → Données, que la comptabilité n'ouvre pas : ses trois tableaux sont ici.
+        description={pros
+          ? "L'argent des colis livrés : ce que les livreurs doivent vous reverser, et ce que vos clients professionnels ont à vous régler."
+          : "L'argent des colis livrés : ce que les livreurs ont encaissé pour vous, et ce qu'ils vous ont reversé."}
+        // La direction exporte depuis Réglages → Données, que la comptabilité n'ouvre pas : ses tableaux sont ici.
         actions={boutique.role === "comptable" ? (
           <>
-            {([["versements", "Exporter les versements"], ["commandes", "Les commandes"], ["articles", "Les articles vendus"]] as const).map(([quoi, libelle]) => (
+            {([["versements", "Exporter les versements"], ...(pros ? [["reglements", "Les règlements"]] : []), ["commandes", "Les commandes"], ["articles", "Les articles vendus"]] as [string, string][]).map(([quoi, libelle]) => (
               <a key={quoi} className="btn btn-second" href={`/gestion/${slug}/export/${quoi}`} download title="Dans un tableur">
                 <Icone nom="fichier" taille={16} /> {libelle}
               </a>
@@ -90,6 +103,15 @@ export default async function EncaissementsPage({
         ) : null}
         {messages.fait === "annule" ? (
           <p className="message message-succes" role="status">Versement annulé : ses colis sont de nouveau à recevoir.</p>
+        ) : null}
+        {messages.fait === "regle" ? (
+          <p className="message message-succes" role="status">
+            Règlement noté : {formateMontant(Number(messages.montant) || 0)} TND{Number(messages.n) > 1 ? `, sur ${messages.n} commandes` : ""}
+            {Number(messages.reste) > 0 ? `. Il reste ${formateMontant(Number(messages.reste))} TND à recevoir sur ${Number(messages.n) > 1 ? "ces commandes" : "cette commande"}.` : ". Le compte est bon."}
+          </p>
+        ) : null}
+        {messages.fait === "regle_annule" ? (
+          <p className="message message-succes" role="status">Règlement annulé : {formateMontant(Number(messages.montant) || 0)} TND redeviennent à recevoir.{messages.skanfact ? " Il était déjà parti dans SkanFact : corrigez-le aussi là-bas." : ""}</p>
         ) : null}
         {messages.erreur ? <p className="message message-erreur" role="alert">{messages.erreur}</p> : null}
 
@@ -116,6 +138,16 @@ export default async function EncaissementsPage({
               {e.trente_jours.ecart_millimes < 0 ? "retenu par les livreurs (frais, colis manquants)" : e.trente_jours.ecart_millimes > 0 ? "reçu en plus de l'attendu" : "rien de retenu"}
             </p>
           </article>
+          {pros ? (
+            <article className="carte tb-chiffre">
+              <p className="tb-libelle"><a href="#t-dus">Dû par les professionnels</a></p>
+              <p className="tb-valeur"><Compteur valeur={dus.du_millimes} format="montant" /> <span>TND</span></p>
+              <p className="tb-detail">
+                {dus.retard_millimes ? <b className="ec-retard">{formateMontant(dus.retard_millimes)} en retard</b> : dus.du_millimes ? "rien en retard" : "tout est réglé"}
+                {dus.a_livrer_millimes ? ` · ${formateMontant(dus.a_livrer_millimes)} à livrer encore` : ""}
+              </p>
+            </article>
+          ) : null}
         </section>
 
         {e.a_recevoir.length === 0 ? (
@@ -151,6 +183,9 @@ export default async function EncaissementsPage({
             </section>
           ))
         )}
+
+        <ReglementsDus dus={dus} slug={slug} boutique={boutique.nom} action={action} saisit={saisit} parDates={messages.vue === "date"} nomDe={nomDe} cle={() => crypto.randomUUID()}
+          lien={(vue) => `/gestion/${slug}/encaissements?${new URLSearchParams({ ...(ici ? { lieu: ici } : {}), ...(vue === "date" ? { vue } : {}) })}#t-dus`} />
 
         {/* Ce qui ne passe par aucun livreur : le comptoir et les retraits, magasin par magasin. */}
         {e.au_magasin?.length ? (

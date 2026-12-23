@@ -4155,3 +4155,31 @@ p.bo-retour-annuler { font-size: .8125rem; }
 .pro-conditions .aide { margin: 0; }
 .pro-ouvrir { max-inline-size: 48rem; }
 .cl-du-retard, .cl-du-retard b { color: var(--ui-rouge); }
+
+/* ---- Ce que doivent les clients professionnels (Encaissements, réglage paiement.echeance) ---- */
+.ec-titre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin-block-start: .75rem; scroll-margin-block-start: 5rem; }
+.ec-titre h2 { margin: 0; font-size: 1.0625rem; font-weight: 650; }
+.ec-vues { margin: 0; }
+.ec-retard { font-weight: 600; color: var(--ui-rouge); }
+.ec-rappel { margin: 0; padding: 0 var(--ec-marge) .875rem; }
+.ec-a-rendre a { text-decoration: underline; text-underline-offset: 2px; }
+.ec-qui-tete { display: flex; flex-wrap: wrap; gap: 0 .5rem; color: var(--ui-texte) !important; white-space: normal !important; }
+.ec-qui-tete a, .rg-form .ec-colis-qui a { color: var(--ui-texte-2); text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--ui-bord-fort); }
+.rg-form .ec-colis-qui a { font-weight: 600; color: var(--ui-texte); justify-self: start; }
+/* Plusieurs clients à l'écran : la saisie de chacun reste sous ses commandes, elle ne colle pas au bas. */
+.rg-form .ec-bas { position: static; box-shadow: none; border-block-start: 1px solid var(--ui-bord); }
+.rg-form:not([data-actif]) .ec-saisie { display: none; }
+.rg-saisie { grid-template-columns: minmax(8rem, 1fr) minmax(8rem, 1fr) minmax(9rem, 1fr) minmax(10rem, 1.6fr); }
+.ec-vues a { padding: .3125rem .75rem; border-radius: 6px; font-size: .875rem; font-weight: 500; color: var(--ui-texte-2); }
+.ec-vues a[aria-current] { background: var(--ui-panneau); color: var(--ui-texte); box-shadow: var(--ui-ombre-s); }
+@media (max-width: 760px) { .rg-saisie { grid-template-columns: 1fr 1fr; } .ec-vues a { padding-block: .5625rem; } }
+
+/* Le règlement convenu, sur la fiche d'une commande : ce qu'il doit, ce qui est reçu, ce qui reste. */
+.rg-faits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin: 0 0 1rem; }
+.rg-faits > div { display: grid; gap: .125rem; }
+.rg-panneau .bo-pli + .bo-pli { margin-block-start: .75rem; }
+.rg-panneau .rg-form { --ec-marge: .875rem; margin-block-start: .875rem; border: 1px solid var(--ui-bord); border-radius: var(--ui-r); overflow: clip; }
+.rg-panneau .bo-formulaire { margin-block-start: .875rem; }
+.rg-faits dt { font-size: .8125rem; color: var(--ui-texte-2); }
+.rg-faits dd { margin: 0; font-weight: 600; white-space: nowrap; }
+@media (max-width: 760px) { .rg-faits { grid-template-columns: minmax(0, 1fr); gap: .375rem; } .rg-faits > div { grid-template-columns: 1fr auto; align-items: baseline; } }
