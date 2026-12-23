@@ -1237,7 +1237,7 @@ html:is([data-cartes="cadre"], [data-cartes="ombre"]) .ed-carte .ajc { inset-blo
 
 /* Sur la fiche : un bouton carré, de la hauteur de « Ajouter au panier ». */
 .fiche-favori {
-  flex: none; inline-size: 3.25rem; block-size: auto; align-self: stretch; border-radius: var(--theme-radius-doux);
+  flex: none; inline-size: 3.25rem; block-size: auto; min-block-size: 3.25rem; align-self: stretch; border-radius: var(--theme-radius-doux);
   border: 1px solid var(--theme-contour-champ); background: var(--theme-surface); box-shadow: none; backdrop-filter: none;
 }
 .fiche-favori:hover { transform: none; border-color: var(--theme-encre); }

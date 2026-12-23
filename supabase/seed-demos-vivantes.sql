@@ -2,7 +2,8 @@
 -- SkanEcom · jeux de démonstration de l'aperçu : VRAIS EN TOUTE SAISON
 -- =====================================================================
 -- · Maison Selma annonçait « Le lin d'été est arrivé » en décembre : ses
---   phrases ne disent plus de saison (alpha, clients).
+--   phrases ne disent plus de saison ; sa robe « en lin » est en maille, on
+--   le voit sur la photo (alpha, clients).
 -- · Atelier Ocre promettait la mer à La Marsa, qu'aucune photo ne montre, et
 --   un WhatsApp sur un numéro fixe.
 -- · Dar Alia et Yasmine Beauté n'avaient que les commandes de leurs avis :
@@ -27,6 +28,17 @@ begin
                                              then jsonb_set(s.x, '{textes,titre_fr}', '"La vie se porte en couleurs."') else s.x end order by s.o)
                          from jsonb_array_elements(t.sections) with ordinality s(x, o))
      where t.boutique_id = selma and t.sections::text like '%L''été se porte en couleurs.%';
+    update public.produits
+       set nom_fr = 'Robe à bretelles en maille',
+           description_fr = 'Maille de coton côtelée, bretelles fines réglables, longueur genou. Elle suit le corps sans le serrer.'
+     where boutique_id = selma and slug = 'robe-bretelles-terracotta' and nom_fr = 'Robe à bretelles en lin';
+    update public.produit_images i set alt_fr = replace(i.alt_fr, 'en lin', 'en maille')
+      from public.produits p
+     where p.boutique_id = selma and p.slug = 'robe-bretelles-terracotta' and i.boutique_id = selma and i.produit_id = p.id;
+    update public.avis a set texte = replace(a.texte, 'Le lin est beau et tombe très bien.', 'La maille est belle et tombe très bien.')
+      from public.produits p
+     where p.boutique_id = selma and p.slug = 'robe-bretelles-terracotta' and a.boutique_id = selma and a.produit_id = p.id
+       and a.texte like 'Le lin est beau%';
   end if;
 
   if ocre is not null then
