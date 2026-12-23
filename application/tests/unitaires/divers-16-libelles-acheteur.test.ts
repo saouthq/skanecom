@@ -66,3 +66,20 @@ test("la remise d'une carte : « Jusqu'à » quand elle ne baisse pas le prix af
 test("le total d'un devis nomme chaque taux de TVA", () => {
   expect(fr.devis.tva("19 %")).toBe("TVA 19 %");
 });
+
+test("un droit de changer d'avis : ce qu'on a payé, qui paie le retour", () => {
+  expect(fr.compte.retractationPrix("95,000 TND", false, 1)).toBe("Vous l'avez payé 95,000 TND. La boutique vous rembourse dans les dix jours ouvrables qui suivent le retour ; les frais de retour sont à votre charge.");
+  expect(fr.compte.retractationPrix("95,000 TND", true, 2)).toContain("Vous les avez payés 95,000 TND.");
+  expect(fr.compte.retractationPrix(null, true)).toStartWith("La boutique vous rembourse");
+  expect(fr.compte.retractationPrix(null, true)).toEndWith("sont pour elle.");
+});
+
+test("sans e-mail, personne ne le préviendra : c'est dit (bêta, Hajer H035)", () => {
+  expect(fr.garder.sansEmail(true)).toContain("est prête");
+  expect(fr.garder.sansEmail(false)).toContain("votre colis");
+});
+
+test("un article sans photo : la demander, sa référence au bout", () => {
+  expect(fr.photoAbsente.message("Le Comptoir", "Disjoncteur 20 A", "GNT-9")).toBe("Bonjour Le Comptoir, pouvez-vous m'envoyer une photo de cette pièce : Disjoncteur 20 A (réf. GNT-9) ? Merci.");
+  expect(fr.photoAbsente.message("Le Comptoir", "Disjoncteur 20 A", null)).toEndWith("Disjoncteur 20 A ? Merci.");
+});

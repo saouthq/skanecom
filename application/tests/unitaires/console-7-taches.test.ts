@@ -103,6 +103,8 @@ let echus: unknown = { faits: 0, echecs: 0, raison: null, boutiques: [] };
 let erreurEchus: string | null = null;
 let demos: unknown = null;
 let erreurDemos = false;
+let droits: unknown = null;
+let erreurDroits = false;
 
 beforeEach(() => {
   process.env.NEXT_PUBLIC_SUPABASE_URL = BASE;
@@ -116,6 +118,8 @@ beforeEach(() => {
   erreurEchus = null;
   demos = null;
   erreurDemos = false;
+  droits = null;
+  erreurDroits = false;
   vitrines = [];
   toursCourriels = [];
   toursEquipe = [];
@@ -130,6 +134,9 @@ beforeEach(() => {
     rpcs.push({ fn, args: JSON.parse(String(init?.body ?? "{}")) });
     if (fn === "soldes_terminer_dues") {
       return erreurEchus ? Response.json({ code: "P0001", message: erreurEchus, details: null, hint: null }, { status: 400 }) : Response.json(echus);
+    }
+    if (fn === "droits_prets_finir") {
+      return erreurDroits ? Response.json({ code: "P0001", message: "verrou", details: null, hint: null }, { status: 400 }) : Response.json(droits);
     }
     if (fn === "demonstrations_rafraichir") {
       return erreurDemos ? Response.json({ code: "P0001", message: "verrou", details: null, hint: null }, { status: 400 }) : Response.json(demos);
@@ -181,6 +188,18 @@ describe("les démonstrations restent fraîches", () => {
     expect(rpcs.find((r) => r.fn === "demonstrations_rafraichir")?.args).toEqual({ p_limite: 3 });
     expect(vitrines).toEqual(["maison-selma", "dar-alia"]);
     expect(notes().map((n) => n.p_tache)).not.toContain("demonstrations");
+  });
+  test("un droit prêté qui finit : la vitrine se renouvelle ; un raté n'arrête rien", async () => {
+    droits = { boutiques: ["dar-alia"] };
+    await viderFiles("heure");
+    expect(vitrines).toEqual(["dar-alia"]);
+    erreurDroits = true;
+    const erreurs = mock(() => {});
+    const avant = console.error;
+    console.error = erreurs;
+    try { await viderFiles("heure"); } finally { console.error = avant; }
+    expect(erreurs).toHaveBeenCalledWith("fin des droits prêtés :", expect.stringContaining("verrou"));
+    expect(vitrines).toEqual(["dar-alia"]);
   });
   test("un raté n'arrête pas les autres files", async () => {
     erreurDemos = true;

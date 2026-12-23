@@ -15,6 +15,7 @@ mock.module("@/lib/courriels/envoi", () => ({ ...vraiEnvoi, envoyer: async (m: {
 const D = await import("@/lib/console/depart");
 const S = await import("@/lib/console/depart-serveur");
 const { paiementSkanEcom, tourFactures } = await import("@/lib/console/payer-serveur");
+const { tourConditions } = await import("@/lib/console/conditions-serveur");
 const C = await import("@/lib/courriels/plateforme");
 const { effacerFichiers } = await import("@/lib/console/effacement");
 const { vigilances } = await import("@/lib/console/pilotage");
@@ -187,5 +188,23 @@ describe("écrire une facture SkanEcom à son commerçant (console N073)", () =>
     rpc = () => ({ data: null, error: { message: "coupée" } });
     expect((await tourFactures()).erreur).toContain("coupée");
     expect(await paiementSkanEcom()).toBeNull();
+    rpc = () => { throw new Error("injoignable"); };
+    expect(await paiementSkanEcom()).toBeNull();
+  });
+});
+
+describe("écrire les nouvelles conditions de service à chaque commerçant", () => {
+  const due = (x: object) => ({ boutique_id: "b1", slug: "maymar", nom: "Maymar", version: 2, changements: "Le délai d'effacement passe à 60 jours.", courriels: ["a@x.tn"], ...x });
+  test("envoyées ; refusées, rendues pour l'heure suivante ; sans propriétaire, rien à réessayer", async () => {
+    refuse = (a) => a === "b@x.tn";
+    rpc = (n) => ({ data: n === "conditions_a_annoncer" ? [due({}), due({ boutique_id: "b2", courriels: ["b@x.tn"] }), due({ boutique_id: "b3", courriels: [] })] : null });
+    expect(await tourConditions()).toEqual({ essayes: 3, partis: 2, raison: "Les nouvelles conditions n'ont pas pu être écrites à un commerçant : réessayé dans une heure.", erreur: null });
+    expect(envois[0].texte).toContain("Le délai d'effacement passe à 60 jours.");
+    expect(appels.filter(([n]) => n === "conditions_non_annoncees").map(([, x]) => x)).toEqual([{ p_boutique_id: "b2", p_version: 2 }]);
+  });
+  test("rien à annoncer ; la base muette : dit, sans lever", async () => {
+    expect(await tourConditions()).toEqual({ essayes: 0, partis: 0, raison: null, erreur: null });
+    rpc = () => ({ data: null, error: { message: "coupée" } });
+    expect((await tourConditions()).erreur).toContain("coupée");
   });
 });

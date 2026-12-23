@@ -221,5 +221,8 @@ describe("l'aperçu d'une opération (bêta, Slim S032, S034)", () => {
     expect(lisible(phraseCodes([{ code: "MOINS5", type: "montant", valeur: 5000 }], 50))).toBe("Le code MOINS5 (−5,000 TND) s'ajoute à ces prix.");
     const cinq = ["A", "B", "C", "D", "E"].map((c) => ({ code: c, type: "montant" as const, valeur: 1000 }));
     expect(lisible(phraseCodes(cinq, 50))).toContain("et 2 autres s'ajoutent");
+    expect(lisible(phraseCodes(cinq.slice(0, 4), 50))).toContain("et un autre s'ajoutent");
+    const pourcent = [10, 25].map((valeur) => ({ code: `P${valeur}`, type: "pourcentage" as const, valeur }));
+    expect(lisible(phraseCodes(pourcent, 20))).toContain("−20 % puis −25 %, cela fait −40 %");
   });
 });

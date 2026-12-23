@@ -97,6 +97,11 @@ describe("etatVersement : ce qui se lit au journal", () => {
   test("le compte y est", () => {
     expect(v({}).ton).toBe("vert");
   });
+  test("un écart qu'on n'attend plus ; un trop-perçu, un manque ancien", () => {
+    expect(v({ ecart_millimes: -9_000, solde_le: "2026-12-05" })).toEqual({ texte: "-9 TND, plus attendus", ton: "" });
+    expect(v({ ecart_millimes: 2_000 })).toEqual({ texte: "+2 TND", ton: "bleu" });
+    expect(v({ ecart_millimes: -2_000 })).toEqual({ texte: "-2 TND", ton: "rouge" });
+  });
   test("annulé passe avant le reste", () => {
     expect(v({ annule_le: "2026-12-05", manque_millimes: 9_000 }).texte).toContain("nnulé");
   });

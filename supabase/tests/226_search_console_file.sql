@@ -170,7 +170,8 @@ select public.search_console_noter(tests.id('B'), '{"etat": "erreur", "propriete
 reset role;
 update public.search_console_etats set essai_le = now() - interval '4 hours' where boutique_id = tests.id('B');
 select ok(exists (select 1 from pg_temp.dues() d where d = tests.id('B')), 'en erreur depuis trois heures : de nouveau due');
-update public.search_console_etats set essai_le = now() - interval '1 hour' where boutique_id = tests.id('B');
+-- « Il y a une heure », mais dans la journée : passé minuit à Tunis, chaque boutique est de nouveau due.
+update public.search_console_etats set essai_le = greatest(now() - interval '1 hour', date_trunc('day', now() at time zone 'Africa/Tunis') at time zone 'Africa/Tunis') where boutique_id = tests.id('B');
 select ok(not exists (select 1 from pg_temp.dues() d where d = tests.id('B')), 'en erreur depuis une heure : pas encore');
 insert into public.reglages (boutique_id, cle, valeur) values (tests.id('B'), 'seo.search_console_propriete', '"sc-domain:essai-b.test"');
 select ok(exists (select 1 from pg_temp.dues() d where d = tests.id('B')), 'la propriété réglée change : relevée au tour suivant, sans attendre');

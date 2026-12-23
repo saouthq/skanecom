@@ -163,7 +163,7 @@ select tests.connecte('compta_a');
 select is(tests.indice($$ select pg_temp.note('{}', 1000) $$), 'commandes', 'sans commande : non');
 select is(tests.indice($$ select pg_temp.note(array[pg_temp.n('cheque30')], 1000, 'troc') $$), 'moyen', 'un moyen inconnu : non');
 select is(tests.indice($$ select pg_temp.note(array[pg_temp.n('cheque30')], 0) $$), 'montant', 'zéro : non');
-select is(tests.indice($$ select pg_temp.note(array[pg_temp.n('cheque30')], 1000, 'cheque', null, null, current_date + 1) $$), 'date', 'une date à venir : non');
+select is(tests.indice($$ select pg_temp.note(array[pg_temp.n('cheque30')], 1000, 'cheque', null, null, (now() at time zone 'Africa/Tunis')::date + 1) $$), 'date', 'une date à venir : non');
 select is(tests.indice($$ select pg_temp.note(array[pg_temp.n('cheque30')], 1000, 'cheque', repeat('x', 81)) $$), 'texte', 'une référence trop longue : non');
 select is(tests.indice($$ select pg_temp.note(array[pg_temp.n('cod')], 1000) $$), 'commande', 'une commande payée au livreur : non');
 select is(tests.indice($$ select pg_temp.note(array['MAY-0000-00000'], 1000) $$), 'commande', 'une commande inconnue : non');

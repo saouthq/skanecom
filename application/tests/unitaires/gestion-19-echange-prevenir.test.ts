@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { etatPieceRendue, lireEchange, messageEchange, phraseEcart, piecesEnClair, type PieceRendue } from "@/lib/gestion/echange";
-import { SIGNES, TITRE_SUJET, dejaPrevenu, messageModifiee, messageReponse, pourquoiRien, recoitDesMessages, type EtatSujet, type Prevenir } from "@/lib/gestion/prevenir";
+import { aRemettre, etatPieceRendue, lireEchange, messageEchange, phraseEcart, piecesEnClair, type PieceRendue } from "@/lib/gestion/echange";
+import { SIGNES, TITRE_SUJET, dejaPrevenu, messageAvoir, messageDeReprise, messageModifiee, messageReponse, pourquoiRien, recoitDesMessages, type EtatSujet, type Prevenir } from "@/lib/gestion/prevenir";
 import { RAISONS_RETOUR } from "@/lib/gestion/retours";
 import { messagePrete, messageRefus } from "@/lib/gestion/libelles";
 import { messageSav } from "@/lib/gestion/sav";
@@ -26,6 +26,13 @@ describe("l'écart de prix d'un échange", () => {
   test("la livraison, seule ou comprise", () => {
     expect(e({ a_encaisser_millimes: 7_000, frais_livraison_millimes: 7_000 })).toBe("7,000 TND de livraison, à encaisser à la livraison.");
     expect(e({ a_encaisser_millimes: 67_000, frais_livraison_millimes: 7_000 })).toBe("67,000 TND, livraison comprise (7,000 TND), à encaisser à la livraison.");
+  });
+  test("ce que le livreur remet à la porte : l'écart rendu en espèces, à domicile seulement", () => {
+    const rendu = { montant_millimes: 20_000, mode: "especes", code: null };
+    expect(aRemettre({ rendu, mode_livraison: "domicile" })).toBe(20_000);
+    expect(aRemettre({ rendu, mode_livraison: "retrait" })).toBe(0);
+    expect(aRemettre({ rendu: { ...rendu, mode: "avoir" }, mode_livraison: "domicile" })).toBe(0);
+    expect([aRemettre({ rendu: null, mode_livraison: "domicile" }), aRemettre(undefined)]).toEqual([0, 0]);
   });
   test("la nouvelle vaut moins : rendu, et comment ; ou l'écart offert", () => {
     const especes = { montant_millimes: 20_000, mode: "especes", code: null };
@@ -136,3 +143,17 @@ describe("prévenir le client", () => {
   });
 });
 
+describe("les messages d'une reprise et d'un avoir", () => {
+  const c = { prenom: "Sana", boutique: "Chez Nadia", numero: "NAD-7" };
+  test("le livreur passe : ce qu'il reprend, et l'argent qu'il remet, s'il y en a", () => {
+    expect(clair(messageDeReprise({ ...c, pieces: "2 × Bol bleu", rendreMillimes: 95_000 })))
+      .toBe("Bonjour Sana, ici Chez Nadia. Notre livreur passe chez vous reprendre 2 × Bol bleu (commande NAD-7). Il vous remet 95,000 TND en espèces.");
+    expect(messageDeReprise({ ...c, pieces: "Bol bleu", rendreMillimes: 0 })).not.toContain("remet");
+  });
+  test("l'avoir : le code, ce qu'il vaut, où le dépenser, jusqu'à quand", () => {
+    const m = clair(messageAvoir({ ...c, soldeMillimes: 45_000, code: "AVOIR-7", jusquau: "31 mars 2027" }));
+    expect(m).toContain("votre avoir de 45,000 TND : AVOIR-7.");
+    expect(m).toContain("Il est valable jusqu'au 31 mars 2027.");
+    expect(messageAvoir({ ...c, soldeMillimes: 45_000, code: "AVOIR-7", jusquau: null })).not.toContain("valable");
+  });
+});

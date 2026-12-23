@@ -559,3 +559,22 @@ describe("fluxProduits — le flux Merchant, mille produits par page", () => {
     await expect(cat.fluxProduits("b1")).rejects.toThrow("Flux produits illisible : délai");
   });
 });
+
+describe("promoJusquAu : le dernier jour d'un prix barré", () => {
+  const p = (barre: number | null) => ({ id: "p1", variantes: [{ prix_millimes: 70_000, prix_barre_millimes: barre }] }) as unknown as Produit;
+  test("demandé pour un prix barré seulement", async () => {
+    rpcs.length = 0;
+    expect(await cat.promoJusquAu("b1", p(null))).toBeNull();
+    expect(await cat.promoJusquAu("b1", p(70_000))).toBeNull();
+    expect(rpcs).toEqual([]);
+    repondRpc = () => ({ data: "2027-01-31", error: null });
+    expect(await cat.promoJusquAu("b1", p(100_000))).toBe("2027-01-31");
+    expect(rpcs).toEqual([{ nom: "promo_jusqu_au", args: { p_boutique_id: "b1", p_produit_id: "p1" } }]);
+  });
+  test("sans fin prévue, ou illisible : la fiche se passe de la date", async () => {
+    repondRpc = () => ({ data: null, error: null });
+    expect(await cat.promoJusquAu("b1", p(100_000))).toBeNull();
+    repondRpc = () => ({ data: null, error: { message: "coupée" } });
+    expect(await cat.promoJusquAu("b1", p(100_000))).toBeNull();
+  });
+});

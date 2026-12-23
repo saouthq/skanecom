@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { aEncaisser, lienTournee, messagesTournee, ordreTournee, type ColisTournee } from "@/lib/gestion/tournee";
-import { repriseEnTournee } from "@/lib/gestion/reprise";
+import { messageReprise, repriseEnTournee } from "@/lib/gestion/reprise";
 
 /* La tournée du livreur en message (lib/gestion/tournee.ts) : pour qui n'a pas d'imprimante. */
 
@@ -106,5 +106,13 @@ describe("la tournée du livreur", () => {
   test("rien à livrer : aucun message ; le lien laisse choisir le livreur", () => {
     expect(messagesTournee("Chez Nadia", [])).toEqual([]);
     expect(lienTournee("a b\nc")).toBe("https://wa.me/?text=a%20b%0Ac");
+  });
+});
+
+describe("les refus d'une reprise", () => {
+  test("dits pour l'équipe ; sans phrase à nous, celle de la base ; jamais rien", () => {
+    expect(messageReprise("lignes", "x")).toBe("Indiquez au moins une pièce à reprendre.");
+    expect(messageReprise("inconnu", "Le bol est déjà revenu.")).toBe("Le bol est déjà revenu.");
+    expect(messageReprise(undefined, "")).toContain("Réessayez");
   });
 });

@@ -125,6 +125,14 @@ describe("clientAcheteur : le client de la base avec la session de l'acheteur", 
     expect(pose!.options).toMatchObject({ path: "/" });
   });
 
+  test("une session fermée ailleurs : la requête est refaite en visiteur, la page se lit", async () => {
+    let fois = 0;
+    globalThis.fetch = mock(async () => (++fois === 1 ? Response.json({ code: "PT401" }, { status: 401 }) : Response.json([]))) as unknown as typeof fetch;
+    const c = await clientAcheteur();
+    const { data, error } = await c.from("vitrine_produits").select("*");
+    expect([data, error, fois]).toEqual([[], null, 2]);
+  });
+
   test("à la déconnexion, le cookie de session est effacé de la réponse", async () => {
     poserSession(session(maintenant() + 3600, "jeton-1"));
     const c = await clientAcheteur();

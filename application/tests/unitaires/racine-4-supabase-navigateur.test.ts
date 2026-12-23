@@ -51,3 +51,26 @@ describe("supabaseNavigateur : un seul client, créé à la première demande", 
     expect((supabaseNavigateur() as unknown as Client).supabaseUrl).toBe("http://127.0.0.1:54321");
   });
 });
+
+describe("la session fermée depuis un autre appareil", () => {
+  test("celui-ci l'oublie aussi, une fois la requête en cours refaite en visiteur", async () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL ??= "http://127.0.0.1:54321";
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??= "cle-anon-du-navigateur";
+    const c = supabaseNavigateur();
+    const avant = globalThis.fetch;
+    const sortir = c.auth.signOut;
+    const sorties: unknown[] = [];
+    c.auth.signOut = (async (o: unknown) => { sorties.push(o); throw new Error("sans réseau"); }) as unknown as typeof sortir;
+    let fois = 0;
+    globalThis.fetch = (async () => (++fois === 1 ? Response.json({ code: "PT401" }, { status: 401 }) : Response.json([]))) as unknown as typeof fetch;
+    try {
+      const { data, error } = await c.from("vitrine_produits").select("*");
+      expect([data, error, fois]).toEqual([[], null, 2]);
+      await new Promise((r) => setTimeout(r, 5));
+      expect(sorties).toEqual([{ scope: "local" }]);
+    } finally {
+      globalThis.fetch = avant;
+      c.auth.signOut = sortir;
+    }
+  });
+});

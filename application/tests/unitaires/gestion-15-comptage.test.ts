@@ -49,6 +49,11 @@ describe("le comptage gardé sur l'appareil", () => {
     // « ok » resté dans l'adresse, et un nouveau comptage commencé : il n'est pas effacé.
     expect(Object.keys(apresEnvoi(compte(), "ok").cases)).toEqual(["a", "b"]);
   });
+  test("l'envoi parti avant que la page ne se ferme se relit avec le comptage", () => {
+    const c = { ...compte(), envoi: ["a"] };
+    expect(litComptage(ecritComptage(c), T + JOUR).envoi).toEqual(["a"]);
+    expect(litComptage(JSON.stringify({ ...c, envoi: ["a", 3, null] }), T + JOUR).envoi).toEqual(["a"]);
+  });
   test("au bout d'une semaine, ou abîmé : oublié", () => {
     expect(litComptage(ecritComptage(compte()), T + 8 * JOUR)).toEqual({ cases: {} });
     for (const brut of [null, "", "{", "[]", "{\"cases\":{\"a\":[\"2,5\",1,1]}}", "{\"cases\":3}"]) expect(litComptage(brut, T).cases).toEqual({});
