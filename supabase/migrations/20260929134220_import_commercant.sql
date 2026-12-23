@@ -36,6 +36,8 @@
 --   · tout est au journal ; le même import envoyé deux fois ne passe qu'une fois.
 -- ============================================================================
 
+-- Un fichier vérifié par l'ancien écran et jamais importé : son rapport n'a plus la même forme, il se redépose.
+delete from plateforme.imports where statut = 'pret';
 alter table plateforme.imports
   add column origine    text not null default 'console' check (origine in ('console', 'boutique')),
   add column tableau    jsonb,
