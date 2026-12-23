@@ -479,7 +479,14 @@ a[aria-current="page"] .compte-alerte { background: var(--ui-ambre); color: #fff
 .fp-cadre { display: grid; max-inline-size: 72rem; }
 /* Une carte repliée (« Ajouter une déclinaison ») : son titre et son aide en
    un bandeau en pointillé ; ouverte, une carte comme les autres. */
-.carte-pli > summary { list-style: none; cursor: pointer; display: grid; gap: .125rem; }
+.carte-pli > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .125rem 1rem; }
+.carte-pli > summary > * { grid-column: 1; }
+/* Le chevron dit que la carte s'ouvre : sans lui, elle se lisait comme un simple conseil. */
+.carte-pli > summary::after {
+  content: ""; grid-column: 2; grid-row: 1 / span 2; align-self: center; inline-size: .5rem; block-size: .5rem; margin-inline-end: .25rem;
+  border: solid var(--ui-texte-3); border-width: 0 1.5px 1.5px 0; rotate: 45deg; transition: rotate .2s;
+}
+.carte-pli[open] > summary::after { rotate: 225deg; }
 .carte-pli > summary::-webkit-details-marker { display: none; }
 .carte-pli > summary .carte-titre-icone { font-weight: 600; }
 .carte-pli > summary .carte-titre-icone .icone { color: var(--ui-accent); }
