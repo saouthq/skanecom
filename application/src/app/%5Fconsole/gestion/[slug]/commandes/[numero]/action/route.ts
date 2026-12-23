@@ -52,7 +52,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     case "expedier":
       ({ error: erreur } = await sb.rpc("gestion_expedier", {
         ...base, p_statut_attendu: statut, p_transporteur: texte("transporteur"), p_numero_suivi: texte("suivi"),
+        // Des pièces sont encore dans un autre magasin : deux colis, l'équipe l'a choisi (…_envois_entre_magasins).
+        p_sans_attendre: texte("sans_attendre") === "1",
       }));
+      break;
+    case "pieces-arrivees":
+      // Les pièces venues d'un autre magasin sont là : la commande peut se préparer.
+      ({ error: erreur } = await sb.rpc("gestion_pieces_arrivees", base));
       break;
     case "livrer":
       ({ error: erreur } = await sb.rpc("gestion_livrer", { ...base, p_statut_attendu: statut }));
@@ -159,6 +165,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   // Confirmée, livrée, refusée, annulée : ce que la base a mis dans la file du SkanFact
   // du commerçant (module skanfact) part tout de suite — une facture, un paiement, un
   // retour. Ce qui l'empêche reste dans la file ; le geste, lui, est fait.
-  if (!["note", "lieu", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation", "defaire", "annuler-retour", "paiement-rembourse"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
+  if (!["note", "lieu", "pieces-arrivees", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation", "defaire", "annuler-retour", "paiement-rembourse"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
   return vers(`${fiche}?fait=${encodeURIComponent(fait)}`);
 }

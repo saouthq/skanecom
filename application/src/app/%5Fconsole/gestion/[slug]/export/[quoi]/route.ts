@@ -2,6 +2,7 @@ import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session
 import { vers } from "@/lib/console/http";
 import { EXPORTS, catalogueCsv, versCsv, type ExportCatalogue } from "@/lib/gestion/export";
 import { urlFichier } from "@/lib/photos";
+import { lieuDemande } from "@/lib/gestion/lieux";
 
 /* ============================================================================
    TÉLÉCHARGER UN EXPORT (B8) — /gestion/<boutique>/export/<jeu>, un fichier
@@ -26,8 +27,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const u = new URL(req.url);
   const DATE = /^\d{4}-\d{2}-\d{2}$/;
   const du = u.searchParams.get("du") ?? "", au = u.searchParams.get("au") ?? "";
-  const periode = quoi === "commandes" && DATE.test(du) && DATE.test(au);
-  const { data, error } = periode
+  const periode = (quoi === "commandes" || quoi === "tva") && DATE.test(du) && DATE.test(au);
+  // La TVA se déclare d'un mois à l'autre : sans ses dates, pas de fichier (…_tva_du_mois).
+  if (quoi === "tva" && !periode) return vers(`/gestion/${slug}/encaissements/tva`);
+  const { data, error } = quoi === "tva"
+    ? await sb.rpc("gestion_export_tva", { p_boutique_id: boutique.boutique_id, p_du: du, p_au: au, p_lieu: lieuDemande(u.searchParams.get("lieu") ?? undefined) })
+    : periode
     ? await sb.rpc("gestion_export_commandes_periode", { p_boutique_id: boutique.boutique_id, p_du: du, p_au: au })
     : quoi === "catalogue"
       ? await sb.rpc("gestion_export_catalogue", { p_boutique_id: boutique.boutique_id })

@@ -46,13 +46,20 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     }
     case "retrait": {
       if (!lieu) return retour("Lieu introuvable.");
+      const ouvre = f.get("ouvert") !== null;
+      // L'adresse des réglages, où les clients retirent encore : de quel lieu est-elle ? (…_un_magasin_a_la_fois)
+      const garder = texte("garder");
+      if (ouvre && f.has("garder") && !garder) return retour("Dites quel lieu est à l'adresse où vos clients retirent aujourd'hui : sans cela, elle disparaîtrait de la vitrine.");
       const { data, error } = await sb.rpc("gestion_regler_retrait_lieu", {
-        p_boutique_id: boutique.boutique_id, p_lieu_id: lieu, p_ouvert: f.get("ouvert") !== null,
-        p_retrait: Object.fromEntries(["adresse", "ville", "gouvernorat", "telephone", "horaires", "delai_heures", "delai_transfert_heures"].map((c) => [c, texte(c)])),
+        p_boutique_id: boutique.boutique_id, p_lieu_id: lieu, p_ouvert: ouvre,
+        p_retrait: { ...Object.fromEntries(["adresse", "ville", "gouvernorat", "telephone", "horaires", "delai_heures", "delai_transfert_heures"].map((c) => [c, texte(c)])),
+          ...(/^[0-9a-f-]{36}$/.test(garder) ? { garder } : {}) },
       });
       if (error) return refus(error);
-      const r = data as { nom: string; ouvert: boolean };
-      return retour(r.ouvert ? `Vos clients peuvent retirer leurs commandes à « ${r.nom} » : la vitrine le dit déjà.` : `« ${r.nom} » ne prend plus de retrait.`, true);
+      const r = data as { nom: string; ouvert: boolean; aussi?: string | null; ne_sert_plus?: string | null; reste?: string | null };
+      return retour(r.ouvert
+        ? `Vos clients peuvent retirer leurs commandes à « ${r.nom} »${r.aussi ? ` et à « ${r.aussi} »` : ""} : la vitrine le dit déjà.${r.ne_sert_plus ? ` « ${r.ne_sert_plus} » n'est plus proposé.` : ""}`
+        : `« ${r.nom} » ne prend plus de retrait.${r.reste ? ` Vos clients retirent de nouveau à « ${r.reste} ».` : ""}`, true);
     }
     case "desserte": {
       if (!lieu) return retour("Lieu introuvable.");

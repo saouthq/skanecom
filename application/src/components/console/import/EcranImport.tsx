@@ -287,6 +287,8 @@ export function VerifierImport({ imp, base, console: dansLaConsole, erreur }: { 
     r.produits_nouveaux ? <><b>{s(r.produits_nouveaux, "nouvel article", "nouveaux articles")}</b>{nouveautes > 0 ? `, ${s(r.variantes_nouvelles, "référence")} avec leurs versions` : ""}</> : r.variantes_nouvelles ? <b>{s(r.variantes_nouvelles, "nouvelle version", "nouvelles versions")}</b> : null,
     r.variantes_modifiees ? <><b>{s(r.variantes_modifiees, "référence déjà au catalogue", "références déjà au catalogue")}</b>, {r.variantes_modifiees > 1 ? "mises" : "mise"} à jour</> : null,
     r.avec_stock ? <><b>{s(r.pieces, "pièce")}</b> en stock, pour {formatePrix(r.valeur)} au prix de vente</> : null,
+    // L'alerte ne sonne pas pour ce qui vient d'arriver (…_stock_bas_raisonnable) : le dire, sinon « stock bas » paraît faux.
+    r.avec_stock && !imp.colonnes.some((c) => c.cible === "seuil") ? <>Votre alerte de stock bas s&apos;applique à tous. Un article qui arrive déjà avec si peu de pièces ne passera en « stock bas » qu&apos;à la prochaine pièce vendue</> : null,
     r.avec_achat ? <><b>{s(r.avec_achat, "prix d'achat", "prix d'achat")}</b>, que seuls le propriétaire et les administrateurs voient</> : null,
     r.avec_pro ? <><b>{s(r.avec_pro, "prix pro", "prix pro")}</b>{pros ? "" : ", gardés pour le jour où vous ouvrirez les comptes professionnels"}</> : null,
     r.avec_tva ? <><b>{s(r.avec_tva, "taux de TVA", "taux de TVA")}</b>{r.avec_tva >= r.bonnes ? "" : tva_defaut !== null ? ` ; les autres lignes suivent le taux habituel de la boutique, ${libelleTva(tva_defaut)}` : ` ; ${s(r.bonnes - r.avec_tva, "ligne n'en a pas", "lignes n'en ont pas")}`}</> : null,

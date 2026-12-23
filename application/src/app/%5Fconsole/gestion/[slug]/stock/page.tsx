@@ -11,6 +11,9 @@ import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import { formateMontant } from "@/lib/prix";
 import { urlFichier } from "@/lib/photos";
 import type { TableauStock } from "@/lib/gestion/stock";
+import { PucesLieux } from "@/components/console/PucesLieux";
+import { lieuDemande } from "@/lib/gestion/lieux";
+import { enNombre } from "@/lib/gestion/mots";
 import { etatAchats } from "@/lib/gestion/achats";
 
 export const metadata: Metadata = { title: "Stock" };
@@ -28,14 +31,16 @@ const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", t
    (réception, inventaire, journal) en haut. La base calcule tout
    (…_stock_tableau.sql).
    ========================================================================== */
-export default async function Stock({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+export default async function Stock({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ lieu?: string }> }) {
+  const [{ slug }, { lieu: demande }] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   const stocke = PEUT_STOCKER.includes(boutique.role);
   const sb = await clientSession();
-  const { data, error } = await sb.rpc("gestion_stock_tableau", { p_boutique_id: boutique.boutique_id });
+  const { data, error } = await sb.rpc("gestion_stock_tableau", { p_boutique_id: boutique.boutique_id, p_lieu: lieuDemande(demande) });
   if (error) throw new Error(`Stock illisible : ${error.message}`);
   const t = data as TableauStock;
+  // Un seul lieu : le sien, pour qui ne travaille qu'à un ; celui qu'on choisit, pour les autres (…_un_magasin_a_la_fois).
+  const ici = t.lieu ?? null;
   const achats = await etatAchats(sb, boutique.boutique_id);
   // Plusieurs lieux de stock (réglage stock.lieux) : l'entrée « Lieux » paraît.
   const { data: rl } = await sb.rpc("gestion_lieux", { p_boutique_id: boutique.boutique_id });
@@ -43,7 +48,7 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
   const { data: pm } = await sb.rpc("gestion_promotions_etat", { p_boutique_id: boutique.boutique_id });
   const promotions = Boolean((pm as { actif?: boolean } | null)?.actif);
   // D'où vient chaque pièce à commander (son fournisseur, sinon sa marque) : un bon par fournisseur.
-  const { data: lusOrigines } = t.a_commander.length
+  const { data: lusOrigines } = t.a_commander.length && !ici
     ? await sb.rpc("gestion_origine_variantes", { p_boutique_id: boutique.boutique_id })
     : { data: null };
   const origines = (lusOrigines ?? {}) as Record<string, { fournisseur?: string; marque?: string }>;
@@ -53,14 +58,14 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
   const bientot = Math.max(0, c.a_commander - rupturesACommander);
   const enCommande = c.en_commande ?? 0;
   const horsVente = t.hors_vente ?? [];
-  const pl = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`;
+  const pl = (n: number, un: string, plusieurs: string) => `${enNombre(n)} ${n > 1 ? plusieurs : un}`;
   const catalogue = `/gestion/${slug}/produits`;
 
   return (
     <>
       <EnTetePage
-        titre="Stock"
-        description="Ce que vous avez, ce qu'il faut commander, ce qui ne part pas. Calculé sur les ventes des 60 derniers jours."
+        titre={ici && !t.lieux ? `Stock de ${ici.nom}` : "Stock"}
+        description={ici ? `Ce que ${ici.nom} a, ce qu'il faut y remettre, ce qui ne part pas. Calculé sur ses ventes des 60 derniers jours.` : "Ce que vous avez, ce qu'il faut commander, ce qui ne part pas. Calculé sur les ventes des 60 derniers jours."}
         actions={stocke ? (
           <>
             <ScanVersFiche base={catalogue} />
@@ -69,18 +74,19 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
         ) : null}
       />
       <div className="pile">
-        <NavStock slug={slug} actif="apercu" lieux={lieuxActifs} saisie={stocke} />
+        <NavStock slug={slug} actif="apercu" lieux={lieuxActifs} plusieurs={boutique.plusieurs_lieux} saisie={stocke} />
+        <PucesLieux lieux={t.lieux} ici={ici?.id ?? null} lien={(l) => `/gestion/${slug}/stock${l ? `?lieu=${l}` : ""}`} />
         <section className="tb-chiffres st-chiffres" aria-label="Le stock en un coup d'œil">
-          <Link className="carte tb-chiffre tb-chiffre-fort st-chiffre-lien" href={`/gestion/${slug}/stock/etat`}>
-            <p className="tb-libelle">En stock</p>
+          <Link className="carte tb-chiffre tb-chiffre-fort st-chiffre-lien" href={`/gestion/${slug}/stock/etat${ici && t.lieux ? `?lieu=${ici.id}` : ""}`}>
+            <p className="tb-libelle">En stock{ici ? ` à ${ici.nom}` : ""}</p>
             <p className="tb-valeur tabular-nums">{c.pieces.toLocaleString("fr-FR")} <span>pièces</span></p>
-            <p className="tb-detail">à vendre · {formateMontant(c.valeur_millimes)} TND au prix de vente · {c.references} référence{c.references > 1 ? "s" : ""}</p>
+            <p className="tb-detail">à vendre · {formateMontant(c.valeur_millimes)} TND au prix de vente · {pl(c.references, "référence", "références")}</p>
             {reserve > 0 ? <p className="tb-detail">+ {pl(reserve, "pièce promise", "pièces promises")} à des commandes pas encore parties : encore sur l&apos;étagère</p> : null}
             <p className="tb-detail st-voir">Voir tout le stock, article par article</p>
           </Link>
           <Link className="carte tb-chiffre st-chiffre-lien" href="#a-commander" data-alerte={c.a_commander ? "" : undefined}>
-            <p className="tb-libelle">À commander</p>
-            <p className="tb-valeur tabular-nums">{c.a_commander}</p>
+            <p className="tb-libelle">{ici ? "À réassortir" : "À commander"}</p>
+            <p className="tb-valeur tabular-nums">{enNombre(c.a_commander)}</p>
             <p className="tb-detail">
               {c.a_commander
                 ? [rupturesACommander ? pl(rupturesACommander, "rupture", "ruptures") : null, bientot ? `${bientot} qui ne tiendr${bientot > 1 ? "ont" : "a"} pas trois semaines` : null].filter(Boolean).join(" + ")
@@ -90,8 +96,8 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
           </Link>
           <Link className="carte tb-chiffre st-chiffre-lien" href="#a-commander" data-alerte={c.ruptures ? "" : undefined}>
             <p className="tb-libelle">En rupture</p>
-            <p className="tb-valeur tabular-nums">{c.ruptures}</p>
-            <p className="tb-detail">{c.ruptures ? `${c.ruptures > 1 ? "références" : "référence"} sans une pièce à vendre` : "tout est disponible"}</p>
+            <p className="tb-valeur tabular-nums">{enNombre(c.ruptures)}</p>
+            <p className="tb-detail">{c.ruptures ? `${c.ruptures > 1 ? "références" : "référence"} sans une pièce à vendre${ici ? " ici" : ""}` : "tout est disponible"}</p>
           </Link>
           <Link className="carte tb-chiffre st-chiffre-lien" href="#dormants">
             <p className="tb-libelle">Ce qui dort</p>
@@ -105,25 +111,45 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
         <section className="carte" id="a-commander" aria-labelledby="t-a-commander">
           <div className="carte-tete">
             <div>
-              <h2 id="t-a-commander" className="carte-titre-icone"><Icone nom="tendance" /> À commander</h2>
-              <p>Les ruptures, et ce qui ne tiendra pas trois semaines au rythme des ventes. Ajustez les quantités, puis envoyez le bon au fournisseur.</p>
+              <h2 id="t-a-commander" className="carte-titre-icone"><Icone nom="tendance" /> {ici ? `À réassortir à ${ici.nom}` : "À commander"}</h2>
+              <p>{ici ? <>Ce qui manque ici, au rythme de ses ventes. « Ailleurs » : vos autres magasins en ont, faites-les venir avant de commander.</> : <>Les ruptures, et ce qui ne tiendra pas trois semaines au rythme des ventes. Ajustez les quantités, puis envoyez le bon au fournisseur.</>}</p>
               {/* Le détail du calcul, pour qui le veut : replié, la liste commence plus haut (au téléphone surtout). */}
-              <details className="st-calcul">
+              {ici ? null : <details className="st-calcul">
                 <summary>Comment c&apos;est calculé</summary>
                 <p>
                   Chaque quantité proposée dit sa raison : 45 jours de ventes, repasser au-dessus du seuil d&apos;alerte, ou servir les clients qui attendent.
                   Ce qui est déjà commandé (un arrivage annoncé) est déduit. Une rupture qui ne se vend pas part décochée : à vous de voir.
                   {c.bas > bientot ? ` ${pl(c.bas - bientot, "autre référence est", "autres références sont")} sous ${c.bas - bientot > 1 ? "leur" : "son"} seuil d'alerte sans vente récente : pas proposée${c.bas - bientot > 1 ? "s" : ""}.` : ""}
                 </p>
-              </details>
+              </details>}
             </div>
           </div>
           {t.a_commander.length === 0 ? (
             <div className="vide">
               <span className="vide-icone"><Icone nom="succes" taille={20} /></span>
-              <strong>Rien à commander pour l&apos;instant</strong>
+              <strong>{ici ? "Rien à réassortir pour l'instant" : "Rien à commander pour l'instant"}</strong>
               <p>Au rythme des ventes, tout tient au moins trois semaines.</p>
             </div>
+          ) : ici ? (
+            <>
+              <ul className="st-liste" role="list">
+                {t.a_commander.map((l) => (
+                  <li key={l.variante_id} className="st-ligne st-reassort">
+                    <span className="ss-vignette" aria-hidden="true">{l.photo ? <Image src={urlFichier(l.photo)} alt="" width={44} height={44} /> : null}</span>
+                    <span className="ss-produit">
+                      <Link href={`${catalogue}/${l.produit_id}#prix`}><span className="ss-nom">{l.nom}</span>{l.libelle ? <b className="ss-decl">{l.libelle}</b> : null}</Link>
+                      <span className="discret">{[l.sku, l.vendus ? `${pl(l.vendus, "vendue", "vendues")} ici en 60 jours` : null].filter(Boolean).join(" · ")}</span>
+                    </span>
+                    <span className="st-dort">
+                      <b className="tabular-nums">{l.stock > 0 ? `${enNombre(l.stock)} ici` : "Aucune ici"}</b>
+                      <span className={l.ailleurs ? "st-ailleurs" : "discret"}>{l.ailleurs ? `${enNombre(l.ailleurs)} ailleurs` : "aucune ailleurs"}</span>
+                    </span>
+                    <span className="st-valeur tabular-nums">+ {enNombre(l.suggere)} <span className="discret">conseillée{l.suggere > 1 ? "s" : ""}</span></span>
+                  </li>
+                ))}
+              </ul>
+              {stocke && !boutique.lieu_id ? <p><Link className="btn btn-second btn-petit" href={`/gestion/${slug}/stock/transfert?vers=${ici.id}`}><Icone nom="echange" taille={14} /> Transférer des pièces à {ici.nom}</Link></p> : null}
+            </>
           ) : (
             <BonCommande
               boutique={boutique.nom}
@@ -212,7 +238,7 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
                     <span className="discret">{[d.sku, d.rayon].filter(Boolean).join(" · ")}</span>
                   </span>
                   <span className="st-dort">
-                    <b className="tabular-nums">{d.stock} en stock</b>
+                    <b className="tabular-nums">{enNombre(d.stock)} en stock</b>
                     <span className="discret">{d.derniere_vente ? `dernière vente le ${JOUR.format(new Date(d.derniere_vente))}` : "jamais vendu"}</span>
                   </span>
                   <span className="st-valeur tabular-nums">{formateMontant(d.valeur_millimes)} <span className="discret">TND</span></span>

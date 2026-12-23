@@ -2,6 +2,7 @@ import type { NomIcone } from "@/components/console/Icone";
 import type { Magasin, MagasinDuPanier } from "@/lib/commande";
 import type { ChoixLieu } from "@/lib/gestion/lieux";
 import type { Role } from "@/lib/console/session";
+import { enNombre } from "@/lib/gestion/mots";
 
 /* ============================================================================
    SAISIR UNE COMMANDE — ce que rendent public.gestion_saisie,
@@ -33,6 +34,8 @@ export type DeclinaisonSaisie = {
   prix_millimes: number;
   quantite_min: number;
   image: string | null;
+  /** Ce que chaque lieu en a, dans l'ordre de `tous_les_lieux` ; absent à un seul stock (…_comptoir_du_magasin). */
+  par_lieu?: number[];
 };
 export type ProduitSaisie = { id: string; nom: string; marque: string | null; image: string | null; variantes: DeclinaisonSaisie[] };
 export type Saisie = {
@@ -42,6 +45,8 @@ export type Saisie = {
   magasins?: Magasin[] | null;
   /** Les lieux de stock (…_lieu_des_commandes) : dans lequel on vend au comptoir ; null à un seul lieu. */
   lieux?: ChoixLieu[] | null;
+  /** Tous les lieux, y compris ceux où la personne ne vend pas : elle lit ce qu'ils ont. */
+  tous_les_lieux?: ChoixLieu[] | null;
   produits: ProduitSaisie[];
 };
 
@@ -98,7 +103,21 @@ export type Chiffrage = {
   magasins?: MagasinDuPanier[];
   /** Combien d'articles manquent à chaque lieu pour une vente sur place. */
   lieux?: (ChoixLieu & { manquent: number })[];
+  /** Ce que chaque lieu a des articles de la commande, relu à l'instant : { variante_id: [20, 0] }. */
+  par_lieu?: Record<string, number[]>;
 };
+
+/** Une version, vue d'un magasin : ce qu'il en a, et où sont les autres (« 20 à Magasin Sfax »). */
+export function vueDuMagasin(lieux: ChoixLieu[], parLieu: number[] | undefined, lieuId: string): { ici: number; ailleurs: { nom: string; n: number }[] } {
+  const n = (i: number) => parLieu?.[i] ?? 0;
+  return {
+    ici: n(lieux.findIndex((l) => l.id === lieuId)),
+    ailleurs: lieux.map((l, i) => ({ id: l.id, nom: l.nom, n: n(i) })).filter((l) => l.id !== lieuId && l.n > 0).map(({ nom, n: q }) => ({ nom, n: q })),
+  };
+}
+
+/** « 14 à Magasin Sfax, 3 à Dépôt » ; vide quand il n'y en a nulle part ailleurs. */
+export const ouAilleurs = (ailleurs: { nom: string; n: number }[]): string => ailleurs.map((a) => `${enNombre(a.n)} à ${a.nom}`).join(", ");
 
 const MESSAGES: Record<string, string> = {
   role: "Seuls le propriétaire, l'administrateur et l'employé des appels saisissent une commande.",

@@ -21,6 +21,7 @@ import {
   PEUT_CONFIRMER,
 } from "@/lib/gestion/libelles";
 import { ouPrendre, type ChoixLieu, type Prise } from "@/lib/gestion/lieux";
+import { rappelEnvois, type EtatEnvois } from "@/lib/gestion/envois";
 import { PEUT_SAISIR } from "@/lib/gestion/saisie";
 import { jourArrivageCourt } from "@/lib/gestion/arrivages";
 import { BarreLot } from "@/components/console/BarreLot";
@@ -65,6 +66,8 @@ type Ligne = {
   /** D'où elle part et, à préparer, où prendre ses pièces ; null à un seul lieu (…_lieu_des_commandes). */
   lieu?: string | null;
   prises?: Prise[] | null;
+  /** « 2 pièces à « Magasin Sfax » » : ce qui lui manque pour être prête ; null, tout est là. */
+  attend?: string | null;
 };
 
 type Liste = {
@@ -81,7 +84,7 @@ const PAR_PAGE = 50;
 /* Les gestes groupés (…_gestes_groupes.sql) : remettre au livreur, le point du livreur. */
 const FORMULAIRE_LOT = "lot-commandes";
 
-function bilanLot(fait: string | undefined, n: string | undefined, ignorees: string | undefined): string | null {
+function bilanLot(fait: string | undefined, n: string | undefined, ignorees: string | undefined, attendent: string | undefined): string | null {
   if (fait !== "lot-expedier" && fait !== "lot-livrer") return null;
   const k = Number(n ?? 0);
   const s = k > 1 ? "s" : "";
@@ -89,9 +92,12 @@ function bilanLot(fait: string | undefined, n: string | undefined, ignorees: str
     ? (k ? `${k} commande${s} remise${s} au livreur.` : "Aucune commande remise au livreur.")
     : (k ? `${k} colis livré${s} : le livreur a encaissé.` : "Aucun colis marqué livré.");
   const cote = (ignorees ?? "").split(",").filter(Boolean);
-  return cote.length
-    ? `${fait_} Laissée${cote.length > 1 ? "s" : ""} de côté (elle${cote.length > 1 ? "s avaient" : " avait"} bougé entre-temps, ou ne va pas au livreur) : ${cote.join(", ")}.`
-    : fait_;
+  const pieces = (attendent ?? "").split(",").filter(Boolean);
+  return [
+    fait_,
+    cote.length ? `Laissée${cote.length > 1 ? "s" : ""} de côté (elle${cote.length > 1 ? "s avaient" : " avait"} bougé entre-temps, ou ne va pas au livreur) : ${cote.join(", ")}.` : null,
+    pieces.length ? `Pas partie${pieces.length > 1 ? "s" : ""}, des pièces sont encore dans un autre magasin : ${pieces.join(", ")}.` : null,
+  ].filter(Boolean).join(" ");
 }
 
 export default async function Commandes({
@@ -99,7 +105,7 @@ export default async function Commandes({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ etape?: string; q?: string; page?: string; fait?: string; n?: string; ignorees?: string; erreur?: string; depuis?: string; moi?: string; livreur?: string; lieu?: string }>;
+  searchParams: Promise<{ etape?: string; q?: string; page?: string; fait?: string; n?: string; ignorees?: string; attendent?: string; erreur?: string; depuis?: string; moi?: string; livreur?: string; lieu?: string }>;
 }) {
   const [{ slug }, recherche] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -176,7 +182,12 @@ export default async function Commandes({
     : { data: null };
   const transporteurHabituel = typeof transporteurRegle?.valeur === "string" ? transporteurRegle.valeur : "";
   const transporteursConnus = [...new Set([transporteurHabituel, ...((tu ?? []) as { transporteur: string | null }[]).map((t) => (t.transporteur ?? "").trim())].filter(Boolean))].slice(0, 12);
-  const bilan = bilanLot(recherche.fait, recherche.n, recherche.ignorees);
+  // Entre magasins : ce que ce lieu doit envoyer à un autre, et ce qui arrive (…_envois_entre_magasins).
+  const { data: ev } = etape.cle === "a_preparer" && boutique.plusieurs_lieux && imprime
+    ? await sb.rpc("gestion_envois_etat", { p_boutique_id: boutique.boutique_id, p_lieu: ici })
+    : { data: null };
+  const envois = rappelEnvois(ev as EtatEnvois | null);
+  const bilan = bilanLot(recherche.fait, recherche.n, recherche.ignorees, recherche.attendent);
   const lien = (e: string, p = 1, m = moi, l = ici) => `/gestion/${slug}?etape=${e}${q ? `&q=${encodeURIComponent(q)}` : ""}${p > 1 ? `&page=${p}` : ""}${m ? "&moi=1" : ""}${l ? `&lieu=${l}` : ""}`;
   const lienLivreur = (l: string | null) => `${lien(etape.cle)}${l ? `&livreur=${encodeURIComponent(l)}` : ""}`;
 
@@ -257,6 +268,12 @@ export default async function Commandes({
           ))}
         </nav>
       ) : null}
+      {envois.length ? (
+        <p className="message bo-message bo-envois">
+          <Icone nom="echange" taille={16} />
+          <span>{envois.map((x) => x.texte).join(" · ")}. <Link href={`/gestion/${slug}/stock/envois${ici ? `?lieu=${ici}` : ""}`}>Ouvrir « Entre magasins »</Link></span>
+        </p>
+      ) : null}
       {bilan ? <p className="message message-succes bo-message" role="status">{bilan}</p> : null}
       {recherche.erreur ? <p className="message message-erreur bo-message" role="alert">{recherche.erreur}</p> : null}
       {geste ? (
@@ -289,7 +306,7 @@ export default async function Commandes({
             const premier = appelle && i === 0 && page === 1 && !q && etape.cle === "a_confirmer" && liste.commandes.length > 1;
             return (
               <li key={c.numero} className="bo-ligne" data-statut={c.statut}>
-                {geste && c.statut === statutLot && c.mode_livraison === "domicile" ? (
+                {geste && c.statut === statutLot && c.mode_livraison === "domicile" && !c.attend ? (
                   <label className="bo-coche">
                     <input type="checkbox" form={FORMULAIRE_LOT} name="n" value={c.numero} data-encaisser={c.payee_en_ligne ? 0 : c.total_millimes}
                            aria-label={`${geste === "expedier" ? "Remettre au livreur" : "Livrée"} : ${c.numero}, ${c.contact_nom}`} />
@@ -306,7 +323,7 @@ export default async function Commandes({
                     <span className="bo-ligne-client-texte">
                       <strong>{c.contact_nom}</strong>
                       <span className="bo-ligne-coord">
-                        <span>{telephoneLisible(c.contact_telephone)}</span>
+                        {c.contact_telephone ? <span>{telephoneLisible(c.contact_telephone)}</span> : null}
                         <span className="bo-ligne-lieu">
                           <Icone nom={c.mode_livraison === "retrait" ? "boutique" : "lieu"} taille={12} />
                           {c.mode_livraison === "retrait" ? "retrait en magasin" : lieu(c.ville, c.gouvernorat)}
@@ -324,6 +341,7 @@ export default async function Commandes({
                     ) : null}
                     {c.mode_livraison === "retrait" ? <span className="ui-etat ui-etat-violet"><Icone nom="boutique" taille={12} /> À retirer</span> : null}
                     {/* Où prendre les pièces ; d'où elle part, aux autres étapes. */}
+                    {c.attend ? <span className="ui-etat ui-etat-ambre"><Icone nom="camion" taille={12} /> Attend {c.attend}</span> : null}
                     {c.lieu ? <span className={c.prises && c.prises.length > 1 ? "ui-etat ui-etat-ambre" : "ui-etat"}><Icone nom="lieu" taille={12} /> {ouPrendre(c.prises) ?? c.lieu}</span> : null}
                     {/* Le livreur n'encaisse rien pour elle : la liste le dit, la barre du point ne la compte pas. */}
                     {c.payee_en_ligne ? <span className="ui-etat ui-etat-vert"><Icone nom="coche" taille={12} /> Payée en ligne</span> : null}

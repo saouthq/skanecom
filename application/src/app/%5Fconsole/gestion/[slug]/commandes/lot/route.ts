@@ -44,9 +44,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
         })
       : { data: null, error: { hint: "", message: "Geste inconnu" } };
   if (error) return versAvecErreur(liste, (error.hint && MESSAGES[error.hint]) || error.message, { etape });
-  const r = data as { faites: string[]; ignorees: string[] };
+  const r = data as { faites: string[]; ignorees: string[]; attendent?: string[] };
   if (r.faites.length) await envoyerApres(boutique.boutique_id);
   const bilan = new URLSearchParams({ etape, fait: `lot-${geste}`, n: String(r.faites.length) });
   if (r.ignorees.length) bilan.set("ignorees", r.ignorees.join(","));
+  // Elles attendent une pièce d'un autre magasin : pas parties, et dites à part.
+  if (r.attendent?.length) bilan.set("attendent", r.attendent.join(","));
   return vers(`${liste}?${bilan}`);
 }

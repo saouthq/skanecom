@@ -5,6 +5,7 @@ import { EnTetePage } from "@/components/console/Coquille";
 import { FormSaisie } from "@/components/console/FormSaisie";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
+import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import { PEUT_SAISIR, saisieFermee, type Saisie } from "@/lib/gestion/saisie";
 
 export const metadata: Metadata = { title: "Saisir une commande" };
@@ -69,6 +70,7 @@ export default async function NouvelleCommande({
           telephoneInitial={(messages.tel ?? "").replace(/[^\d+ ]/g, "").slice(0, 20)}
           cle={crypto.randomUUID()}
           auMagasin={boutique.role === "vendeur"}
+          transfert={PEUT_STOCKER.includes(boutique.role) && !boutique.lieu_id ? `${commandes}/stock/transfert` : null}
         />
       )}
     </>

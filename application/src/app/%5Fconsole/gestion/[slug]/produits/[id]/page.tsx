@@ -918,7 +918,8 @@ export default async function FicheProduitBackoffice({
                                 <label className="champ">
                                   <span>Vers</span>
                                   <Liste name="vers" defaultValue={lieux.find((l) => l.id !== (miens.find((x) => (parLieu[v.id]?.[x.id] ?? 0) > 0)?.id ?? miens[0].id))?.id}>
-                                    {lieux.map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}
+                                    {/* Qui n'envoie que de chez lui ne s'y envoie pas de pièces. */}
+                                    {lieux.filter((l) => miens.length > 1 || l.id !== miens[0].id).map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}
                                   </Liste>
                                 </label>
                                 <label className="champ var-nombre">

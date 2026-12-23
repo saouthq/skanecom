@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { CANAUX, PEUT_SAISIR, canal, messageSaisie, saisieFermee } from "@/lib/gestion/saisie";
+import { CANAUX, PEUT_SAISIR, canal, messageSaisie, ouAilleurs, saisieFermee, vueDuMagasin } from "@/lib/gestion/saisie";
 
 /* Saisir une commande au backoffice : qui la saisit, d'où elle vient (le
    canal : téléphone, WhatsApp, réseaux, magasin) et les mots des refus de
@@ -117,5 +117,20 @@ describe("saisieFermee : l'écran de saisie selon l'état de la boutique", () =>
   test("un état inconnu ne ferme pas l'écran : la base tranche", () => {
     expect(saisieFermee("")).toBeNull();
     expect(saisieFermee("autre")).toBeNull();
+  });
+});
+
+describe("vueDuMagasin : une version, vue du comptoir où l'on vend", () => {
+  const LIEUX = [{ id: "sfax", nom: "Magasin Sfax" }, { id: "gabes", nom: "Magasin Gabès" }, { id: "depot", nom: "Dépôt" }];
+  test("ce qu'il en a, et où sont les autres (alpha, Mourad N049 : K5003, 20 à Sfax, aucune à Gabès)", () => {
+    const vue = vueDuMagasin(LIEUX, [20, 0, 1204], "gabes");
+    expect(vue).toEqual({ ici: 0, ailleurs: [{ nom: "Magasin Sfax", n: 20 }, { nom: "Dépôt", n: 1204 }] });
+    expect(ouAilleurs(vue.ailleurs)).toBe("20 à Magasin Sfax, 1\u202f204 à Dépôt");
+  });
+  test("rien ailleurs : rien à dire ; sans le détail de la base, ou d'un lieu inconnu : zéro", () => {
+    expect(vueDuMagasin(LIEUX, [3, 0, 0], "sfax")).toEqual({ ici: 3, ailleurs: [] });
+    expect(ouAilleurs([])).toBe("");
+    expect(vueDuMagasin(LIEUX, undefined, "sfax")).toEqual({ ici: 0, ailleurs: [] });
+    expect(vueDuMagasin(LIEUX, [5, 0, 0], "ferme")).toEqual({ ici: 0, ailleurs: [{ nom: "Magasin Sfax", n: 5 }] });
   });
 });

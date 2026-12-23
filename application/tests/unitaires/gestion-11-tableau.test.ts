@@ -132,11 +132,17 @@ describe("ventilation : où est l'argent livré", () => {
 
   test("reçu, chez les livreurs, retenu, rendu : dans cet ordre", () => {
     expect(ventilation(argent())).toEqual([
-      ["Reçu", 300000],
+      ["Reçu", 320000],
       ["Chez les livreurs", 150000],
       ["Retenu par les livreurs", 50000],
-      ["Rendu aux clients", 20000],
+      ["Rendu aux clients", -20000],
     ]);
+  });
+
+  test("les lignes font le livré : le reçu est ce qui est entré, le rendu en ressort (15,500 livrés dont 4,900 rendus)", () => {
+    expect(ventilation(argent()).reduce((s, [, m]) => s + m, 0)).toBe(500000);
+    expect(ventilation(argent({ livre_millimes: 10600, recu_millimes: 10600, chez_livreurs_millimes: 0, retenu_millimes: 0, rembourse_millimes: 4900 })))
+      .toEqual([["Reçu", 15500], ["Rendu aux clients", -4900]]);
   });
 
   test("ce qui est nul n'est pas listé", () => {

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import Image from "@/components/ImageFichier";
 import { Icone } from "./Icone";
 import { ScanCode, type Lecture } from "./ScanCode";
+import { PAS_DE_LISTE, Suite } from "./Suite";
 import { urlFichier } from "@/lib/photos";
 import type { ProduitReception } from "@/lib/gestion/reception";
 import { Liste } from "@/components/console/Liste";
@@ -60,6 +61,13 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
     [produits, cherche, gros, tout, quantites],
   );
   const caches = produits.length - visibles.length;
+  // Soixante produits à la fois ; celui qu'on vient de scanner passe en tête s'il n'est pas à l'écran.
+  const [montre, setMontre] = useState(PAS_DE_LISTE);
+  const [scannee, setScannee] = useState<string | null>(null);
+  const premiers = visibles.slice(0, montre);
+  const lue = scannee ? produits.find((p) => p.variantes.some((v) => v.id === scannee)) : undefined;
+  const affiches = lue && !premiers.includes(lue) ? [lue, ...premiers] : premiers;
+  const aLEcran = new Set(affiches.flatMap((p) => p.variantes.map((v) => v.id)));
 
   // Venu de la fiche d'un produit (filtre posé d'avance) : le curseur attend dans sa première quantité.
   const premiere = filtreInitial ? visibles[0]?.variantes[0]?.id : undefined;
@@ -106,6 +114,7 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
     const total = (QUANTITE.test(dernieres.current[vid] ?? "") ? Number(dernieres.current[vid]) : 0) + 1;
     dernieres.current = { ...dernieres.current, [vid]: String(total) };
     setQuantites((avant) => ({ ...avant, [vid]: String(total) }));
+    setScannee(vid);
     // La ligne paraît (un gros catalogue la cachait) et se voit.
     window.setTimeout(() => {
       document.getElementById(`q-${vid}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -154,7 +163,7 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
         <span className="rc-filtre-ligne">
           <span className="bo-recherche-champ">
             <Icone nom="recherche" />
-            <input type="search" className="entree" value={filtre} onChange={(e) => setFiltre(e.target.value)}
+            <input type="search" className="entree" value={filtre} onChange={(e) => { setFiltre(e.target.value); setMontre(PAS_DE_LISTE); setScannee(null); }}
                    onKeyDown={(e) => {
                      // Une douchette tape le code puis Entrée : la pièce est comptée, le champ se vide.
                      // Entrée dans le filtre n'enregistre jamais la réception.
@@ -192,8 +201,8 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
       </div>
 
       <div className="rc-produits">
-        {produits.map((p) => (
-          <section key={p.id} className="carte rc-produit" hidden={!visibles.includes(p)} aria-labelledby={`rc-${p.id}`}>
+        {affiches.map((p) => (
+          <section key={p.id} className="carte rc-produit" aria-labelledby={`rc-${p.id}`}>
             <div className="rc-produit-tete">
               <span className="rc-vignette" aria-hidden="true">
                 {p.image ? <Image src={urlFichier(p.image)} alt="" fill sizes="44px" /> : <Icone nom="colis" taille={18} />}
@@ -246,6 +255,9 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
             </ul>
           </section>
         ))}
+        <Suite reste={visibles.length - premiers.length} quoi={["produit", "produits"]} onSuite={() => setMontre((n) => n + PAS_DE_LISTE)} />
+        {/* Saisi puis caché par la recherche, ou plus bas dans la liste : ça s'enregistre quand même. */}
+        {Object.entries(quantites).filter(([v, q]) => q !== "" && !aLEcran.has(v)).map(([v, q]) => <input key={v} type="hidden" name={`q:${v}`} value={q} />)}
         {visibles.length === 0 ? (
           <p className="discret rc-rien">{cherche ? <>Aucun produit ne correspond à « {filtre} ».</> : "Aucune rupture ni stock bas : cherchez les produits reçus par leur nom ou leur référence."}</p>
         ) : null}

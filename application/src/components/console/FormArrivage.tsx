@@ -1,11 +1,12 @@
 "use client";
 
 import { chiffresLatins } from "@/lib/chiffres";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import Image from "@/components/ImageFichier";
 import { Icone } from "./Icone";
 import { ScanCode, type Lecture } from "./ScanCode";
 import { adresseDesCodes, useArticleDuCode } from "./CodesBarres";
+import { PAS_DE_LISTE, Suite } from "./Suite";
 import { urlFichier } from "@/lib/photos";
 import type { ProduitReception } from "@/lib/gestion/reception";
 import type { Arrivage } from "@/lib/gestion/arrivages";
@@ -98,6 +99,11 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
     [produits, cherche, epuisees, duCode, gros, tout, montres],
   );
   const caches = produits.length - visibles.length;
+  // Soixante produits à la fois ; ceux qu'un scan vient de toucher passent en tête s'ils ne sont pas à l'écran.
+  const [montre, setMontre] = useState(PAS_DE_LISTE);
+  const premiers = visibles.slice(0, montre);
+  const affiches = [...produits.filter((p) => montres.has(p.id) && !premiers.includes(p)), ...premiers];
+  const aLEcran = new Set(affiches.flatMap((p) => p.variantes.map((v) => v.id)));
 
   const saisies = Object.entries(quantites).filter(([, q]) => QUANTITE.test(q) && Number(q) > 0);
   const pieces = saisies.reduce((s, [, q]) => s + Number(q), 0);
@@ -158,7 +164,7 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
       <div className="rc-filtre ar-filtre">
         <span className="bo-recherche-champ">
           <Icone nom="recherche" />
-          <input type="search" className="entree" value={filtre} onChange={(e) => setFiltre(e.target.value)}
+          <input type="search" className="entree" value={filtre} onChange={(e) => { setFiltre(e.target.value); setMontre(PAS_DE_LISTE); }}
                  onKeyDown={(e) => {
                    // Entrée dans le filtre n'enregistre jamais la commande. Une douchette tape le code puis
                    // Entrée : une pièce de plus sur la ligne de l'article, le champ se vide.
@@ -187,8 +193,8 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
       </div>
 
       <div className="rc-produits">
-        {produits.map((p) => (
-          <section key={p.id} className="carte rc-produit" hidden={!visibles.includes(p)} aria-labelledby={id(`ar-${p.id}`)}>
+        {affiches.map((p) => (
+          <section key={p.id} className="carte rc-produit" aria-labelledby={id(`ar-${p.id}`)}>
             <div className="rc-produit-tete">
               <span className="rc-vignette" aria-hidden="true">
                 {p.image ? <Image src={urlFichier(p.image)} alt="" fill sizes="44px" /> : <Icone nom="colis" taille={18} />}
@@ -248,6 +254,11 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
               })}
             </ul>
           </section>
+        ))}
+        <Suite reste={visibles.length - premiers.length} quoi={["produit", "produits"]} onSuite={() => setMontre((n) => n + PAS_DE_LISTE)} />
+        {/* Saisi puis caché par le filtre, ou plus bas dans la liste : la quantité et son prix partent quand même. */}
+        {Object.entries(quantites).filter(([v, q]) => q !== "" && !aLEcran.has(v)).map(([v, q]) => (
+          <Fragment key={v}><input type="hidden" name={`q:${v}`} value={q} />{achats && prix[v] ? <input type="hidden" name={`p:${v}`} value={prix[v]} /> : null}</Fragment>
         ))}
         {visibles.length === 0 ? (
           <p className="discret rc-rien">{cherche ? `Aucun produit ne correspond à « ${filtre} ».` : epuisees ? "Aucune version épuisée." : "Aucune rupture ni stock bas : cherchez les produits attendus par leur nom ou leur référence."}</p>

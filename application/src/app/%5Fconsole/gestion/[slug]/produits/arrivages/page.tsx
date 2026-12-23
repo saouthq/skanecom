@@ -72,7 +72,7 @@ export default async function Arrivages({
         </>}
       />
       <div className="pile">
-        <NavStock slug={slug} actif="arrivages" lieux={await lieuxActifs(sb, boutique.boutique_id)} />
+        <NavStock slug={slug} actif="arrivages" lieux={await lieuxActifs(sb, boutique.boutique_id)} plusieurs={boutique.plusieurs_lieux} />
         {messages.ok ? <p className="message message-succes" role="status">{messages.ok}</p> : null}
         {messages.erreur ? <p className="message message-erreur" role="alert">{messages.erreur}</p> : null}
         {!ecran.actif ? (

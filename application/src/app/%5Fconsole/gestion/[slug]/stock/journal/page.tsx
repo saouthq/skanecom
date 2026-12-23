@@ -63,7 +63,7 @@ export default async function Journal({
         description="Chaque pièce entrée ou sortie, avec sa raison : vente, retour, réception, inventaire, casse."
       />
       <div className="pile">
-        <NavStock slug={slug} actif="journal" lieux={await lieuxActifs(sb, boutique.boutique_id)} saisie={PEUT_STOCKER.includes(boutique.role)} />
+        <NavStock slug={slug} actif="journal" lieux={await lieuxActifs(sb, boutique.boutique_id)} plusieurs={boutique.plusieurs_lieux} saisie={PEUT_STOCKER.includes(boutique.role)} />
         <form className="carte jr-filtres" method="get" data-envoi-auto>
           <EnvoiAuChangement />
           <label className="champ">

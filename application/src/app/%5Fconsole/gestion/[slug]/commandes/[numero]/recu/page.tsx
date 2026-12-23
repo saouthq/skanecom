@@ -51,6 +51,13 @@ type Fiche = {
   }[];
 };
 
+/** Ce que le client a rapporté, ce qu'on lui a rendu (gestion_retours_commande). */
+type Retours = {
+  retours: { nom: string; libelle: string | null; quantite: number }[];
+  remboursements: { montant_millimes: number; mode: string; le: string; avoir?: { code: string } }[];
+};
+const RENDU: Record<string, string> = { especes: "en espèces", virement: "par virement", avoir: "en avoir" };
+
 type Facturation = { raison_sociale: string; matricule_fiscal: string; adresse: { ligne1: string; ville: string; code_postal: string | null } | null };
 
 const DATE_HEURE = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
@@ -102,7 +109,21 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
   const retrait = f.mode_livraison === "retrait";
   const remiseLots = f.lignes.reduce((s, l) => s + l.remise_lot_millimes, 0);
   const paye = f.sur_place || f.statut_paiement === "paye";
-  const payeLe = f.livree_le ?? f.cree_le;
+  const payeLe = DATE.format(new Date(f.livree_le ?? f.cree_le));
+  // À qui l'argent a été donné : au comptoir, au retrait, au livreur ; en ligne, seulement si c'est vrai (alpha, Mourad N054).
+  const phrasePaiement = f.sur_place ? `Payé au comptoir le ${payeLe}.`
+    : !paye ? (retrait ? "À payer au retrait, au comptoir." : "À payer à la livraison, en espèces.")
+    : f.mode_paiement !== "cod" ? "Payé en ligne."
+    : retrait ? `Payé au retrait le ${payeLe}.` : `Payé au livreur le ${payeLe}.`;
+  // Rapporté et remboursé depuis : le reçu dit ce qui a été rendu, et ce qui reste payé.
+  const { data: lr } = f.statut === "livree" ? await sb.rpc("gestion_retours_commande", { p_boutique_id: boutique.boutique_id, p_numero: numero }) : { data: null };
+  const retours = lr as Retours | null;
+  const rendus = (retours?.remboursements ?? []).filter((x) => x.montant_millimes > 0);
+  const totalRendu = rendus.reduce((s, x) => s + x.montant_millimes, 0);
+  const rapportees = [...(retours?.retours ?? []).reduce((m, x) => {
+    const quoi = `${x.nom}${x.libelle ? ` (${x.libelle})` : ""}`;
+    return m.set(quoi, (m.get(quoi) ?? 0) + x.quantite);
+  }, new Map<string, number>())].map(([quoi, n]) => `${n} × ${quoi}`);
   const raison = r.get("legal.raison_sociale");
   const adresse = r.get("legal.adresse") || (f.retrait ? `${f.retrait.adresse}, ${f.retrait.ville}` : "");
 
@@ -141,7 +162,7 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
         </header>
 
         <section className="rcu-client" aria-label="Client">
-          <p><span className="rcu-etiquette">Client</span> {f.contact.nom} · {telephoneLisible(f.contact.telephone)}</p>
+          <p><span className="rcu-etiquette">Client</span> {f.contact.nom}{f.contact.telephone ? ` · ${telephoneLisible(f.contact.telephone)}` : ""}</p>
           {societe ? (
             <p><span className="rcu-etiquette">Société</span> {societe.raison_sociale} · MF {societe.matricule_fiscal}</p>
           ) : null}
@@ -187,15 +208,16 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
             <div><dt>Livraison{f.livraison.ville ? ` · ${lieu(f.livraison.ville, f.livraison.gouvernorat)}` : ""}</dt><dd>{f.frais_livraison_millimes > 0 ? <Prix millimes={f.frais_livraison_millimes} /> : "Offerte"}</dd></div>
           )}
           <div className="rcu-total"><dt>Total TTC</dt><dd><Prix millimes={f.total_millimes} /></dd></div>
+          {rendus.map((x) => (
+            <div key={x.le}><dt>Rendu le {DATE.format(new Date(x.le))}{RENDU[x.mode] ? `, ${RENDU[x.mode]}` : ""}{x.avoir ? ` (${x.avoir.code})` : ""}</dt><dd><Prix millimes={-x.montant_millimes} /></dd></div>
+          ))}
+          {totalRendu ? <div className="rcu-total"><dt>Reste payé</dt><dd><Prix millimes={f.total_millimes - totalRendu} /></dd></div> : null}
         </dl>
 
         <p className={paye ? "rcu-paiement rcu-paye" : "rcu-paiement"}>
-          {f.sur_place
-            ? `Payé au comptoir le ${DATE.format(new Date(payeLe))}.`
-            : paye
-              ? "Payé en ligne."
-              : retrait ? "À payer au retrait, au comptoir." : "À payer à la livraison, en espèces."}
+          {phrasePaiement}
         </p>
+        {rapportees.length ? <p className="rcu-rapporte">Rapporté depuis : {rapportees.join(", ")}.</p> : null}
         {/* Plusieurs magasins : où venir la retirer (…_magasins_retrait). */}
         {retrait && !f.sur_place && f.retrait?.nom ? (
           <p className="rcu-magasin">À retirer : {f.retrait.nom}, {f.retrait.adresse}, {f.retrait.ville}{f.retrait.horaires ? ` (${f.retrait.horaires})` : ""}.</p>

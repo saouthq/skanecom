@@ -6,7 +6,7 @@ import { Confirmation } from "@/components/console/Confirmation";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_MODIFIER, PEUT_STOCKER } from "@/lib/gestion/catalogue";
-import type { EtatLieux, Lieu } from "@/lib/gestion/stock";
+import { lieuDesReglages, type EtatLieux, type Lieu } from "@/lib/gestion/stock";
 import type { Magasin } from "@/lib/commande";
 import { numeroLisible } from "@/lib/legal";
 import { Liste } from "@/components/console/Liste";
@@ -38,17 +38,38 @@ function FormDesserte({ l, lieux, action, gouvernorats }: { l: Lieu; lieux: Lieu
 }
 
 /** Le retrait des commandes dans ce lieu (…_magasins_retrait) : ce que l'acheteur lira avant de choisir où venir. */
-function FormRetrait({ l, action, depart, gouvernorats, seul }: {
-  l: Lieu; action: string; depart: Magasin | null; gouvernorats: { code: string; nom_fr: string }[]; seul: boolean;
+function FormRetrait({ l, lieux, action, reglages, gouvernorats }: {
+  l: Lieu; lieux: Lieu[]; action: string;
+  /** L'adresse de retrait des réglages, tant que c'est là que les clients retirent (aucun lieu ouvert). */
+  reglages: Magasin | null; gouvernorats: { code: string; nom_fr: string }[];
 }) {
   const id = `r-${l.id}`;
+  const seul = lieux.length === 1;
+  // Cette adresse est celle d'un des lieux : elle ne se propose qu'à lui (l'écran donnait celle de Sfax à Gabès).
+  const sien = lieuDesReglages(lieux, reglages?.ville);
+  const depart = reglages && !l.adresse && sien === l.id ? reglages : null;
+  // Ouvrir un autre lieu la ferait disparaître de la vitrine : on demande duquel elle est, il s'ouvre avec.
+  const aGarder = reglages && sien !== l.id ? lieux.filter((x) => x.id !== l.id) : [];
   return (
     <form action={action} method="post" className="lx-form lx-retrait">
       <input type="hidden" name="action" value="retrait" />
       <input type="hidden" name="lieu" value={l.id} />
       <label className="lx-case lx-retrait-ouvert"><input type="checkbox" name="ouvert" defaultChecked={l.retrait} /> Les clients peuvent y retirer leur commande</label>
       <div className="lx-retrait-champs">
-        <p className="aide">Ils lisent le nom du lieu, « {l.nom} », et ce qui suit. Dès qu&apos;un lieu est ouvert, l&apos;adresse de retrait des réglages ne sert plus.</p>
+        <p className="aide">Ils lisent le nom du lieu, « {l.nom} », et ce qui suit.</p>
+        {aGarder.length && reglages ? (
+          <div className="message lx-garder">
+            <div className="champ">
+              <label htmlFor={`${id}-garder`}>Aujourd&apos;hui, vos clients retirent à « {reglages.adresse}, {reglages.ville} ». Quel lieu est-ce ?</label>
+              <Liste id={`${id}-garder`} name="garder" defaultValue={sien ?? ""}>
+                {sien ? null : <option value="">Choisir…</option>}
+                {aGarder.map((x) => <option key={x.id} value={x.id}>{x.nom} : il reste ouvert au retrait</option>)}
+                <option value="aucun">Aucun : cette adresse ne sera plus proposée</option>
+              </Liste>
+              <span className="aide">Vos clients choisiront ensuite entre vos magasins ouverts.</span>
+            </div>
+          </div>
+        ) : null}
         <div className="grille-champs">
           <div className="champ">
             <label htmlFor={`${id}-adresse`}>Adresse</label>
@@ -119,8 +140,8 @@ export default async function Lieux({
   const e = data as EtatLieux;
   const { data: gv } = e.lieux.length ? await sb.from("gouvernorats").select("code, nom_fr").eq("actif", true).order("position") : { data: null };
   const gouvernorats = (gv ?? []) as { code: string; nom_fr: string }[];
-  // Le premier magasin ouvert reprend l'adresse des réglages : elle est déjà écrite.
-  const depart = e.lieux.some((l) => l.adresse) ? null : e.retrait_reglages;
+  // Aucun lieu ouvert au retrait : les clients retirent encore à l'adresse des réglages.
+  const reglages = e.lieux.some((l) => l.retrait) ? null : e.retrait_reglages;
   const action = `/gestion/${slug}/stock/lieux/action`;
   const pl = (n: number, un: string, plusieurs: string) => `${n.toLocaleString("fr-FR")} ${n > 1 ? plusieurs : un}`;
 
@@ -135,7 +156,7 @@ export default async function Lieux({
           : undefined}
       />
       <div className="pile">
-        <NavStock slug={slug} actif="lieux" lieux={e.actif} saisie={PEUT_STOCKER.includes(boutique.role)} />
+        <NavStock slug={slug} actif="lieux" lieux={e.actif} plusieurs={boutique.plusieurs_lieux} saisie={PEUT_STOCKER.includes(boutique.role)} />
         {messages.ok ? <p className="message message-succes" role="status">{messages.ok}</p> : null}
         {messages.erreur ? <p className="message message-erreur" role="alert">{messages.erreur}</p> : null}
 
@@ -189,7 +210,7 @@ export default async function Lieux({
                           </div>
                         </form>
                         {e.retrait_module ? (
-                          <FormRetrait l={l} action={action} depart={depart} gouvernorats={gouvernorats} seul={e.lieux.length === 1} />
+                          <FormRetrait l={l} lieux={e.lieux} action={action} reglages={reglages} gouvernorats={gouvernorats} />
                         ) : null}
                         {e.lieux.length > 1 ? <FormDesserte l={l} lieux={e.lieux} action={action} gouvernorats={gouvernorats} /> : null}
                         {!l.sert_les_commandes && !l.recoit_les_arrivages && l.pieces === 0 ? (

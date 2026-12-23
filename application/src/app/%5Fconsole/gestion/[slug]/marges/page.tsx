@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Prix } from "@/components/Prix";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
@@ -27,6 +27,8 @@ export default async function PageMarges({ params }: { params: Promise<{ slug: s
   const { boutique } = await exigeMembre(slug);
   const sb = await clientSession();
   const achats = await etatAchats(sb, boutique.boutique_id);
+  // Allumé, mais pas pour ce rôle : c'est un écran réservé, pas une fonction coupée (alpha, Mourad N046).
+  if (achats.actif && !achats.lisible) redirect(`/gestion/${slug}?reserve=marges`);
   // Le suivi des achats coupé : l'écran « fonction coupée » dit où l'allumer (revue de Luna n° 2, G3).
   if (!achats.lisible) notFound();
   const { data, error } = await sb.rpc("gestion_marges", { p_boutique_id: boutique.boutique_id });
