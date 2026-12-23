@@ -5,7 +5,7 @@
 begin;
 \ir outils.psql
 
-select plan(25);
+select plan(26);
 
 -- Le motif d'un mot
 select ok('pull noir' ~ public.motif_de_mot('noire'), 'le féminin cherché trouve le masculin');
@@ -51,6 +51,7 @@ select is(tests.cherche('pull vert L'), null, 'le L n''existe qu''en écru : rie
 select is(tests.cherche('souliers d''homme noirs'), null, '« d''homme » compte pour homme, que rien ne porte');
 select is(tests.cherche('robe noire'), 'robe', '« robe noire » : la boutique écrit Noir');
 select is(tests.cherche('robbe noire'), 'robe', 'une lettre de trop n''empêche rien');
+select is(tests.cherche('robbe'), 'robe', 'un seul mot, la même lettre de trop');
 select is(tests.cherche('robe satinee lisiere noire'), 'robe', 'la marque compte aussi, et les accents ne comptent pas');
 select is(tests.cherche('mailles en coton bleu'), 'colrond', 'une caractéristique compte ; « en » ne dit rien');
 select is(tests.cherche('souliers noirs 38'), 'derby', 'le rayon, la couleur au pluriel et la pointure');

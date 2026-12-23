@@ -77,9 +77,9 @@ $b$);
   if v_def = v_avant then raise exception 'liste_produits : la lecture des rayons a changé, reprendre la migration'; end if;
 
   v_avant := v_def;
-  v_def := replace(v_def, $a$            -- Rien d'autre n'a répondu (filtre « approche »$a$, $b$            -- Plusieurs mots, partagés entre l'article et UNE de ses versions : « pull vert » trouve le pull qui existe
-            -- en Vert olive. L'article en porte au moins un : « vert » ne ramène pas tout ce qui est vert.
-            or (cardinality(v_mots) > 1 and exists (
+  v_def := replace(v_def, $a$            -- Rien d'autre n'a répondu (filtre « approche »$a$, $b$            -- Les mots se partagent entre l'article et UNE de ses versions : « pull vert » trouve le pull qui existe
+            -- en Vert olive. L'article en porte au moins un : « jupe noire » ne ramène pas tout ce qui est noir.
+            or (cardinality(v_mots) > 0 and exists (
                   select 1
                     from (select coalesce(array_agg(m.n) filter (where not (t.texte ~ m.motif
                                    or (m.mot ~ '^[[:alpha:]]{5,}$' and extensions.word_similarity(m.mot, t.texte) > 0.6))), '{}') as manquants
