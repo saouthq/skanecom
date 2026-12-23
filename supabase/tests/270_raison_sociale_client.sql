@@ -43,7 +43,8 @@ select is(public.gestion_devis(tests.id('A'), 'DEV-00001') -> 'client' ->> 'matr
 select is(public.gestion_saisie_client(tests.id('A'), '22 333 444') ->> 'nom', 'Bâtiplus SARL', 'la saisie d''une commande propose la société');
 select results_eq($$ select x ->> 'nom', x ->> 'raison_sociale', x ->> 'matricule_fiscal' from jsonb_array_elements(public.gestion_export(tests.id('A'), 'clients')) x where x ->> 'telephone' = '+21622333444' $$,
   $$ values ('Bâtiplus SARL'::text, 'Bâtiplus SARL'::text, '1234567A/M/000'::text) $$, 'l''export : jamais une ligne sans nom, et la société en colonnes');
-select is(pg_temp.dans_la_liste('client a') ->> 'nom', 'Client A', 'un client qui a un nom le garde');
+select is((select c ->> 'nom' from jsonb_array_elements(public.gestion_liste_clients(tests.id('A'), 'tous', 'client a') -> 'clients') c
+  where c ->> 'id' = tests.id('fiche_client_a')::text), 'Client A', 'un client qui a un nom le garde');
 select is(pg_temp.dans_la_liste('client a') -> 'raison_sociale', 'null'::jsonb, '… et n''a pas de société');
 
 -- Le nom de la personne passe devant, la société reste à côté.
