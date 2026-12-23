@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { montreLeChamp } from "./ChampEnCause";
 
 /* ============================================================================
    LES RETOURS DE L'INTERFACE — ce que l'utilisateur doit voir tout de suite
@@ -30,6 +31,13 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
    rendre (form.reset()) ; un formulaire tenu par un composant client
    remet son état sur l'événement reset (onReset). Refusé, tout ce qui a été
    saisi reste, pour corriger.
+
+   Le refus nomme son champ (?champ=, ChampEnCause.ts) : la phrase s'écrit
+   sous lui et l'écran y va.
+
+   Un formulaire avec un fichier recharge la page, sauf marqué data-en-place
+   (nouveau produit) : un refus lui laisse sa photo, qu'aucun rechargement
+   ne sait rendre.
 
    Restent des envois ordinaires : la connexion et la double
    authentification, l'accès support (il change de session), les exports et
@@ -62,7 +70,8 @@ function adresseDe(form: HTMLFormElement, submitter?: HTMLElement | null): URL {
 function enPlace(form: HTMLFormElement): boolean {
   if ((form.getAttribute("method") ?? "get").toLowerCase() !== "post" || form.dataset.rechargement !== undefined) return false;
   const cadre = form.getAttribute("target");
-  if ((cadre && cadre !== "_self") || form.querySelector("input[type=file]")) return false;
+  if (cadre && cadre !== "_self") return false;
+  if (form.dataset.enPlace === undefined && form.querySelector("input[type=file]")) return false;
   const url = adresseDe(form);
   return url.origin === window.location.origin && /^\/(gestion|boutiques)\//.test(url.pathname) && !EXCLUS.test(url.pathname);
 }
@@ -251,6 +260,8 @@ export function EnvoiFormulaires() {
         }
         router.refresh();
         await rendu(avant, 3000);
+        // Un message effacé parce qu'il parlait d'un envoi d'avant (MessagesChamps) : celui-ci est neuf.
+        document.querySelectorAll<HTMLElement>("[data-perime]").forEach((m) => { delete m.dataset.perime; });
         // La page dit déjà le résultat : le formulaire se libère tout de suite,
         // pas à la fin de l'animation — une saisie faite aussitôt part (au
         // lieu d'être tenue pour un double clic).
@@ -300,6 +311,9 @@ export function EnvoiFormulaires() {
         if (avaitFocus) focus = document.querySelector<HTMLElement>(`[popovertarget="${CSS.escape(form.id)}"]`);
       }
 
+      // Refusé, et le serveur dit quel champ : la phrase est sous lui, l'écran et le curseur y vont.
+      if (retourUrl.searchParams.has("erreur") && form.isConnected && montreLeChamp(retourUrl, form)) return;
+
       // Refusé, le formulaire reste où il est. Si le refus s'affiche hors de
       // l'écran (en tête de page, le formulaire plus bas), il est redit près
       // du bouton, là où l'on regarde : au-dessus du pied de carte s'il y en
@@ -333,17 +347,19 @@ export function EnvoiFormulaires() {
         return;
       }
 
-      // Réussi, de même dans les réglages : si le message de la section
+      // Réussi, de même : si le message de la section
       // s'affiche hors de l'écran (en tête de section, le geste fait dans une
       // liste plus bas — une zone de livraison enregistrée), il est redit
       // sous le formulaire, sans rôle. Un formulaire dont le pied porte son
       // propre message n'en a pas besoin.
       if (!retourUrl.searchParams.has("erreur") && form.isConnected && !form.querySelector(".carte-pied[data-retour]")) {
-        const reussite = document.querySelector<HTMLElement>("#principal .rg-retour.message-succes[role=status]");
+        // Pareil sur la fiche d'un article (« 6 en stock » se lisait trois écrans plus haut : alpha, 23/12).
+        const reussite = document.querySelector<HTMLElement>("#principal .rg-retour.message-succes[role=status]")
+          ?? document.querySelector<HTMLElement>("#principal .message-succes[role=status]");
         const r = reussite?.getBoundingClientRect();
         if (reussite && r && !reussite.contains(form) && (r.bottom < 0 || r.top > window.innerHeight)) {
           const rappel = document.createElement("p");
-          rappel.className = "message message-succes geste-reussite";
+          rappel.className = "message geste-reussite";
           rappel.textContent = reussite.textContent;
           const pied = form.querySelector(":scope > .carte-pied");
           if (pied) pied.before(rappel);

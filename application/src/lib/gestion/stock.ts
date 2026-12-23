@@ -94,6 +94,10 @@ export type EtatStock = { total: number; pieces: number; reserve: number; attend
 export type Lieu = { id: string; nom: string; sert_les_commandes: boolean; recoit_les_arrivages: boolean; pieces: number; references: number };
 export type EtatLieux = { actif: boolean; lieux: Lieu[] };
 
+/** Ce qu'il y a sur l'étagère, version par version et lieu par lieu (gestion_stock_a_corriger) : la fiche le
+ *  montre dans des cases, le chiffre retapé passe par l'inventaire. */
+export type StockACorriger = { variante_id: string; lieu_id: string | null; lieu: string | null; etagere: number; promis: number };
+
 /** Les lieux d'une boutique, si elle range son stock en plusieurs endroits ; sinon aucun (un seul stock). */
 export async function lieuxDe(sb: { rpc: (f: string, a: Record<string, unknown>) => PromiseLike<{ data: unknown }> }, boutiqueId: string): Promise<Lieu[]> {
   const { data } = await sb.rpc("gestion_lieux", { p_boutique_id: boutiqueId });

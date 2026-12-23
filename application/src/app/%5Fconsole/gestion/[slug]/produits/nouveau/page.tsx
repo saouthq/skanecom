@@ -2,22 +2,27 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
-import { ApercuDeclinaisons } from "@/components/console/ApercuDeclinaisons";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_MODIFIER } from "@/lib/gestion/catalogue";
 import { exemplesProduit } from "@/lib/gestion/exemples";
 import { ChoixDeclinaisons } from "@/components/console/ChoixDeclinaisons";
 import { ChampCodeBarres } from "@/components/console/ChampCodeBarres";
-import { PhotoRedressee } from "@/components/console/PhotoRedressee";
+import { ZonePhoto } from "@/components/console/ZonePhoto";
+import { StockDepart } from "@/components/console/StockDepart";
+import { titreVersions } from "@/lib/gestion/mots";
 import { Liste } from "@/components/console/Liste";
 
 export const metadata: Metadata = { title: "Nouveau produit" };
 
-/* Un produit neuf : son nom, son rayon, sa marque, son prix, et ses axes
-   (taille, couleur…) avec leurs valeurs : chaque combinaison devient une
-   déclinaison. Il naît en brouillon ; son stock de départ et sa première
-   photo peuvent venir tout de suite (joué le 30/11 : quatre écrans sinon). */
+/* Un produit neuf, dans l'ordre où l'on y pense, au téléphone : sa photo (on
+   l'a déjà), son nom, son prix, ses tailles et ses couleurs, et combien on en
+   a de chaque. Le reste (rayon, marque, référence, code-barres) attend sous
+   « Plus de détails » : tout se complète sur la fiche. Une commerçante de
+   l'alpha trouvait la photo en septième, et des mots d'informaticien (23/12).
+
+   Le formulaire part en place (data-en-place, components/console/Retours.tsx) :
+   refusé, il garde tout, la photo comprise, et montre le champ en cause. */
 export default async function NouveauProduit({ params, searchParams }: {
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ erreur?: string } & Record<string, string | undefined>>;
@@ -47,65 +52,68 @@ export default async function NouveauProduit({ params, searchParams }: {
   const compte = new Map<string, number>();
   for (const o of (dejaAxes ?? []) as { label_fr: string | null }[]) if (o.label_fr) compte.set(o.label_fr, (compte.get(o.label_fr) ?? 0) + 1);
   const axesDeLaBoutique = [...compte.entries()].sort((x, y) => y[1] - x[1]).map(([n]) => n).slice(0, 3);
+  const axesProposes = [...axesDeLaBoutique, ...ex.axes.filter((n) => !axesDeLaBoutique.some((x) => x.toLowerCase() === n.toLowerCase()))];
+  // Revenu après une erreur (sans script) avec un détail rempli : le pli reste ouvert.
+  const detailsRemplis = ["categorie_id", "marque", "sku", "code_barres"].some((c) => (v[c] ?? "") !== "");
+  const stocks = Object.fromEntries(Object.entries(v).filter(([c, x]) => c.startsWith("stock:") && typeof x === "string").map(([c, x]) => [c.slice(6), x as string]));
 
   return (
     <div className="max-w-[46rem]">
       <EnTetePage
         avant={<Link href={`/gestion/${slug}/produits`}><Icone nom="retour" taille={14} /> Catalogue</Link>}
         titre="Nouveau produit"
-        description="Il naît en brouillon : vérifiez la fiche, puis mettez-le en vitrine."
+        description="Personne ne le voit tant que vous ne l'avez pas mis en vitrine."
       />
-      <form action={`/gestion/${slug}/produits/nouveau/creer`} method="post" encType="multipart/form-data" className="carte formulaire">
+      <form action={`/gestion/${slug}/produits/nouveau/creer`} method="post" encType="multipart/form-data" className="carte formulaire np" data-en-place="">
         {v.erreur ? <p className="message message-erreur" role="alert">{v.erreur}</p> : null}
         <div className="champ">
-          <label htmlFor="nom">Nom du produit</label>
-          <input id="nom" name="nom" required maxLength={200} defaultValue={v.nom ?? ""} placeholder={ex.nom} autoFocus />
+          <label htmlFor="photo">Sa photo <span className="facultatif">(les autres s&apos;ajoutent ensuite)</span></label>
+          <ZonePhoto id="photo" name="photo" />
         </div>
-        <div className="deux-colonnes">
-          <div className="champ">
-            <label htmlFor="categorie">Rayon</label>
-            <Liste id="categorie" name="categorie_id" defaultValue={v.categorie_id ?? ""}>
-              <option value="">Sans rayon</option>
-              {categories.map((c) => <option key={c.id} value={c.id}>{nomDe(c)}</option>)}
-            </Liste>
-          </div>
-          <div className="champ">
-            <label htmlFor="marque">Marque <span className="facultatif">(facultatif)</span></label>
-            <input id="marque" name="marque" maxLength={80} defaultValue={v.marque ?? ""} list={marques.length ? "marques-connues" : undefined} autoComplete="off" />
-            {marques.length ? <datalist id="marques-connues">{marques.map((m) => <option key={m} value={m} />)}</datalist> : null}
-          </div>
+        <div className="champ">
+          <label htmlFor="nom">Son nom</label>
+          <input id="nom" name="nom" required maxLength={200} defaultValue={v.nom ?? ""} placeholder={ex.nom} />
         </div>
-        <div className="deux-colonnes">
-          <div className="champ">
-            <label htmlFor="prix">Prix <span className="facultatif">TND, le même pour chaque déclinaison</span></label>
-            <input id="prix" name="prix" required inputMode="decimal" defaultValue={v.prix ?? ""} placeholder="189,000" />
-          </div>
-          <div className="champ">
-            <label htmlFor="stock">Stock de départ <span className="facultatif">pièces, par déclinaison</span></label>
-            <input id="stock" name="stock" inputMode="numeric" pattern="[0-9]*" title="Un nombre de pièces : zéro ou plus, en chiffres." maxLength={5} defaultValue={v.stock ?? ""} placeholder="0" />
-          </div>
+        <div className="champ np-prix">
+          <label htmlFor="prix">Son prix <span className="facultatif">en dinars (TND)</span></label>
+          <input id="prix" name="prix" required inputMode="decimal" defaultValue={v.prix ?? ""} placeholder="189,000" />
         </div>
 
         <ChoixDeclinaisons
-          exemples={{ axes: [...axesDeLaBoutique, ...ex.axes.filter((n) => !axesDeLaBoutique.some((x) => x.toLowerCase() === n.toLowerCase()))], valeurs: [...axesDeLaBoutique.map(() => ""), ...ex.valeurs] }}
+          titre={titreVersions(axesProposes.slice(0, 2))}
+          exemples={{ axes: axesProposes, valeurs: [...axesDeLaBoutique.map(() => ""), ...ex.valeurs] }}
           defauts={axes.map((i) => ({ nom: v[`axe_nom_${i}`] ?? "", valeurs: v[`axe_valeurs_${i}`] ?? "" }))}
         />
-        <ApercuDeclinaisons />
+        <StockDepart defauts={stocks} defaut={v.stock ?? ""} />
 
-        <div className="champ">
-          <label htmlFor="photo">Photo principale <span className="facultatif">(facultatif)</span></label>
-          <PhotoRedressee id="photo" name="photo" className="entree-fichier" />
-          <p className="aide">JPEG, PNG ou WebP, 10 Mo au plus. Les autres photos s&apos;ajoutent sur la fiche.</p>
-        </div>
-        <div className="champ">
-          <label htmlFor="sku">Référence de base <span className="facultatif">(facultatif)</span></label>
-          <input id="sku" name="sku" maxLength={40} defaultValue={v.sku ?? ""} placeholder={ex.sku} />
-          <p className="aide">Chaque déclinaison reçoit la sienne : la base, puis trois lettres par valeur ({ex.skuDeclinaison}).</p>
-        </div>
-        <ChampCodeBarres id="code_barres" defaut={v.code_barres ?? ""} envoyer={false}
-          aide="Facultatif. Scannez l'étiquette du fabricant : l'article se retrouvera d'un scan à l'arrivage, à l'inventaire, à la préparation. Avec plusieurs déclinaisons, chacune a le sien : il se scanne sur la fiche." />
+        <details className="np-plus" data-reste-ouvert="" open={detailsRemplis}>
+          <summary><span><b>Plus de détails</b> <span className="facultatif">rayon, marque, référence, code-barres</span></span><Icone nom="bas" taille={16} /></summary>
+          <div className="formulaire">
+            <div className="deux-colonnes">
+              <div className="champ">
+                <label htmlFor="categorie">Rayon</label>
+                <Liste id="categorie" name="categorie_id" defaultValue={v.categorie_id ?? ""}>
+                  <option value="">Sans rayon</option>
+                  {categories.map((c) => <option key={c.id} value={c.id}>{nomDe(c)}</option>)}
+                </Liste>
+              </div>
+              <div className="champ">
+                <label htmlFor="marque">Marque</label>
+                <input id="marque" name="marque" maxLength={80} defaultValue={v.marque ?? ""} list={marques.length ? "marques-connues" : undefined} autoComplete="off" />
+                {marques.length ? <datalist id="marques-connues">{marques.map((m) => <option key={m} value={m} />)}</datalist> : null}
+              </div>
+            </div>
+            <div className="champ">
+              <label htmlFor="sku">Votre référence</label>
+              <input id="sku" name="sku" maxLength={40} defaultValue={v.sku ?? ""} placeholder={`Vide : on la compose (${ex.sku})`} autoCapitalize="characters" spellCheck={false} aria-describedby="sku-aide" />
+              <p id="sku-aide" className="aide">Le petit nom de l&apos;article sur vos étiquettes et vos bons. Vous n&apos;en avez pas ? Laissez vide : chaque version reçoit la sienne ({ex.skuDeclinaison}).</p>
+            </div>
+            <ChampCodeBarres id="code_barres" defaut={v.code_barres ?? ""} envoyer={false}
+              aide="Celui de l'étiquette du fabricant, s'il y en a une : l'article se retrouve ensuite d'un scan. Avec plusieurs tailles ou couleurs, chacune a le sien : il se scanne sur la fiche." />
+          </div>
+        </details>
         <div className="carte-pied">
-          <span className="aide">Tout se modifie ensuite sur la fiche.</span>
+          <span className="aide">Tout se change ensuite sur la fiche.</span>
           <button type="submit" className="btn btn-primaire">Créer le produit</button>
         </div>
       </form>

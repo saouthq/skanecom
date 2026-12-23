@@ -176,19 +176,29 @@ let ficheValise = "";
 await etape("son premier produit, au téléphone : une valise, sa photo, trois couleurs", async () => {
   await nabil.goto(`${GESTION}/gestion/${SLUG}/produits/nouveau`, { waitUntil: "networkidle" });
   await clic(nabil, nabil.locator("#nom")); await tape(nabil, "Valise cabine Ennour");
-  await clic(nabil, nabil.locator("#prix")); await tape(nabil, "189");
+  await clic(nabil, nabil.locator("#prix")); await tape(nabil, "cent quatre-vingt-neuf");
   await nabil.locator("#photo").setInputFiles({ name: "valise-cabine.webp", mimeType: "image/webp", buffer: photo("valise-rigide-turenne-2-0-noir-1200.webp") });
   const decl = nabil.locator("fieldset.decl");
   await clic(nabil, decl.getByRole("button", { name: "Couleur", exact: true }));
   await clic(nabil, nabil.locator("#axe-val-0"));
   await tape(nabil, "Noir, Bleu, Rouge");
-  await nabil.keyboard.press("Enter");
+  // La dernière couleur encore dans le champ, il touche « + Taille » : un seul appui suffit (alpha, 23/12).
+  await decl.getByRole("button", { name: "Taille", exact: true }).tap();
+  verifie(await decl.locator(".decl-axe").count() === 2 && await decl.locator(".decl-valeur").count() === 3, "« + Taille » marche du premier appui, la couleur en cours est gardée");
+  await decl.getByRole("button", { name: "Retirer Taille" }).tap();
   verifie(await decl.locator(".decl-valeur").count() === 3, "trois couleurs, en pastilles");
   await capture(nabil, "vie-nouveau-produit", true);
+  // Un prix en lettres : refusé sous son champ, et la photo ne se perd pas.
+  await envoie(nabil, nabil.getByRole("button", { name: "Créer le produit" }));
+  verifie((await nabil.locator(".np-prix .champ-erreur").innerText().catch(() => "")).includes("en chiffres")
+    && await nabil.evaluate(() => document.activeElement?.id) === "prix" && await nabil.evaluate(() => document.querySelector("#photo").files.length) === 1,
+    "un prix en lettres : la phrase est sous le prix, le curseur dedans, la photo toujours choisie");
+  await capture(nabil, "vie-nouveau-produit-refus");
+  await nabil.locator("#prix").fill("189");
   await envoie(nabil, nabil.getByRole("button", { name: "Créer le produit" }));
   await nabil.waitForURL(/\/produits\/[0-9a-f-]{36}/);
   ficheValise = nabil.url().split(/[?#]/)[0];
-  verifie((await ok(nabil)).includes("3 déclinaisons"), `créée en brouillon, trois couleurs (« ${await ok(nabil)} »)`);
+  verifie((await ok(nabil)).includes("3 couleurs"), `créée en brouillon, trois couleurs (« ${await ok(nabil)} »)`);
 });
 
 await etape("il reçoit le stock de la valise, d'un écran", async () => {

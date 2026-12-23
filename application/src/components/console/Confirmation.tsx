@@ -9,6 +9,7 @@
 
 export function Confirmation({
   id, declencheur, titre, texte, action, champs, bouton, classeDeclencheur = "btn btn-second btn-petit",
+  classeBouton = "btn btn-danger btn-petit", children,
 }: {
   /** Unique dans la page : il relie le bouton à son popover. */
   id: string;
@@ -19,6 +20,10 @@ export function Confirmation({
   champs: Record<string, string>;
   bouton: string;
   classeDeclencheur?: string;
+  /** Un geste sans danger (une copie) : un bouton ordinaire, pas le rouge. */
+  classeBouton?: string;
+  /** Un choix à faire avant de valider (« avec le même stock »). */
+  children?: React.ReactNode;
 }) {
   return (
     <>
@@ -27,9 +32,10 @@ export function Confirmation({
         {Object.entries(champs).map(([nom, valeur]) => <input key={nom} type="hidden" name={nom} value={valeur} />)}
         <p id={`${id}-titre`} className="confirmation-titre">{titre}</p>
         <p className="confirmation-texte">{texte}</p>
+        {children}
         <div className="confirmation-gestes">
           <button type="button" popoverTarget={id} popoverTargetAction="hide" className="btn btn-second btn-petit">Annuler</button>
-          <button type="submit" className="btn btn-danger btn-petit">{bouton}</button>
+          <button type="submit" className={classeBouton}>{bouton}</button>
         </div>
       </form>
     </>

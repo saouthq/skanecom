@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { ecritSous, estChamp, montreLeChamp, vaAuChamp, type Champ } from "./ChampEnCause";
 
 /* ============================================================================
    LES MESSAGES DES CHAMPS (revue de Luna n° 2, G1) — un champ obligatoire
@@ -10,10 +11,13 @@ import { useEffect } from "react";
    Maintenant, au même instant : la phrase de l'infobulle est en français
    (setCustomValidity), et elle s'écrit sous le champ, où l'œil la trouve.
    Elle s'efface dès qu'on corrige. Le contrôle reste celui du navigateur
-   (et la base, derrière, refait le sien).
+   (et la base, derrière, refait le sien) ; mais pas son infobulle, qui
+   flottait sur la barre du bas, le champ caché dessous (alpha, 23/12) :
+   l'écran va au premier champ en cause, sa phrase écrite sous lui.
+   Un refus du serveur fait de même (ChampEnCause.ts).
    ========================================================================== */
 
-function libelleDe(champ: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement): string | null {
+function libelleDe(champ: Champ): string | null {
   const l = champ.labels?.[0]?.textContent ?? champ.getAttribute("aria-label") ?? null;
   const t = l?.replace(/\(facultatif\)/i, "").replace(/\s+/g, " ").trim();
   return t ? t.replace(/[:\s]+$/, "") : null;
@@ -25,7 +29,7 @@ function nombre(v: string): string {
 }
 
 /** La phrase, selon ce qui ne va pas. */
-export function messageDuChamp(champ: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement): string {
+export function messageDuChamp(champ: Champ): string {
   const v = champ.validity;
   const nom = libelleDe(champ);
   if (v.valueMissing) {
@@ -41,8 +45,10 @@ export function messageDuChamp(champ: HTMLInputElement | HTMLSelectElement | HTM
     return nom ? `${nom} : à remplir.` : "Ce champ est à remplir.";
   }
   if (champ instanceof HTMLInputElement) {
-    if (v.rangeUnderflow) return `Au moins ${nombre(champ.min)}${champ.type === "date" ? "" : ""}.`;
-    if (v.rangeOverflow) return `Au plus ${nombre(champ.max)}.`;
+    // Dix quoi ? L'unité posée sur le champ (data-unite="jours") le dit.
+    const unite = champ.dataset.unite ? ` ${champ.dataset.unite}` : "";
+    if (v.rangeUnderflow) return `Au moins ${nombre(champ.min)}${unite}.`;
+    if (v.rangeOverflow) return `Au plus ${nombre(champ.max)}${unite}.`;
     if (v.stepMismatch) return "Un nombre entier, sans virgule.";
     if (v.badInput) return champ.type === "number" ? "Un nombre, en chiffres." : "Valeur illisible.";
     if (v.typeMismatch) return champ.type === "email" ? "Adresse e-mail illisible (par exemple nom@exemple.tn)." : champ.type === "url" ? "Adresse illisible (par exemple https://…)." : "Valeur illisible.";
@@ -66,40 +72,37 @@ export function messageDuChamp(champ: HTMLInputElement | HTMLSelectElement | HTM
 
 export function MessagesChamps() {
   useEffect(() => {
-    const ecrit = (champ: Element) => (champ.closest(".champ, label, fieldset") ?? champ.parentElement);
     const retire = (champ: HTMLElement) => {
       const id = champ.dataset.messageChamp;
       if (id) document.getElementById(id)?.remove();
       delete champ.dataset.messageChamp;
       champ.removeAttribute("aria-invalid");
     };
+    // Le premier champ refusé d'un envoi : c'est à lui que va l'écran (les événements « invalid » se suivent, dans l'ordre de la page).
+    let premier = false;
     const invalide = (e: Event) => {
       const champ = e.target;
-      if (!(champ instanceof HTMLInputElement || champ instanceof HTMLSelectElement || champ instanceof HTMLTextAreaElement)) return;
-      // Une erreur à nous, déjà posée (setCustomValidity) : on la garde.
-      if (champ.validity.customError && !champ.dataset.messageChamp) return;
+      if (!estChamp(champ)) return;
+      e.preventDefault();
+      if (!premier) {
+        premier = true;
+        window.setTimeout(() => { premier = false; vaAuChamp(champ); }, 0);
+        // Le refus d'avant, en tête de page, parle d'autre chose : il s'efface.
+        if (new URLSearchParams(window.location.search).has("erreur")) {
+          document.querySelectorAll<HTMLElement>("#principal .message-erreur[role=alert]").forEach((m) => { m.dataset.perime = ""; });
+        }
+        document.querySelectorAll(".geste-refus").forEach((m) => m.remove());
+      }
+      // Une erreur à nous, déjà posée (setCustomValidity) : on la garde, écrite sous le champ elle aussi.
+      if (champ.validity.customError && !champ.dataset.messageChamp) { ecritSous(champ, champ.validationMessage); return; }
       champ.setCustomValidity("");
       const texte = messageDuChamp(champ);
       champ.setCustomValidity(texte);
-      champ.setAttribute("aria-invalid", "true");
-      // Un groupe de boutons radio : un seul message, sous le groupe.
-      const hote = champ.type === "radio" ? champ.closest("fieldset") ?? ecrit(champ) : ecrit(champ);
-      if (!hote) return;
-      const deja = champ.dataset.messageChamp ? document.getElementById(champ.dataset.messageChamp) : null;
-      if (deja) { deja.textContent = texte; return; }
-      if (champ.type === "radio" && hote.querySelector(":scope > .champ-erreur")) return;
-      const p = document.createElement("p");
-      p.className = "champ-erreur";
-      p.id = `msg-${Math.random().toString(36).slice(2, 9)}`;
-      p.setAttribute("role", "alert");
-      p.textContent = texte;
-      hote.appendChild(p);
-      champ.dataset.messageChamp = p.id;
-      champ.setAttribute("aria-describedby", [champ.getAttribute("aria-describedby"), p.id].filter(Boolean).join(" "));
+      ecritSous(champ, texte);
     };
     const corrige = (e: Event) => {
       const champ = e.target;
-      if (!(champ instanceof HTMLInputElement || champ instanceof HTMLSelectElement || champ instanceof HTMLTextAreaElement)) return;
+      if (!estChamp(champ)) return;
       if (!champ.dataset.messageChamp && !(champ.type === "radio")) return;
       champ.setCustomValidity("");
       if (champ.type === "radio" && champ.name) {
@@ -108,12 +111,19 @@ export function MessagesChamps() {
         champ.closest("fieldset")?.querySelector(":scope > .champ-erreur")?.remove();
         return;
       }
-      if (champ.checkValidity()) retire(champ);
+      // (`validity.valid`, et pas checkValidity() : la page ne repart pas au champ à chaque lettre)
+      if (champ.validity.valid) { retire(champ); return; }
+      const texte = messageDuChamp(champ);
+      champ.setCustomValidity(texte);
+      ecritSous(champ, texte);
     };
+    // Une page qui revient d'un envoi ordinaire, avec son refus et le champ qu'il nomme.
+    const arrivee = window.setTimeout(() => montreLeChamp(new URL(window.location.href)), 0);
     document.addEventListener("invalid", invalide, true);
     document.addEventListener("input", corrige, true);
     document.addEventListener("change", corrige, true);
     return () => {
+      window.clearTimeout(arrivee);
       document.removeEventListener("invalid", invalide, true);
       document.removeEventListener("input", corrige, true);
       document.removeEventListener("change", corrige, true);

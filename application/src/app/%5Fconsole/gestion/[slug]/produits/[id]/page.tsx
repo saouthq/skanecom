@@ -24,10 +24,13 @@ import type { EtatRedaction } from "@/lib/gestion/redaction";
 import { ChampCodeBarres } from "@/components/console/ChampCodeBarres";
 import { Confirmation } from "@/components/console/Confirmation";
 import { EnregistrerDeclinaisons } from "@/components/console/EnregistrerDeclinaisons";
+import { StockFiche } from "@/components/console/StockFiche";
 import { lieuxDe } from "@/lib/gestion/stock";
 import { AjoutDeclinaisons } from "@/components/console/AjoutDeclinaisons";
 import { propositionsDeclinaisons } from "@/lib/gestion/propositions";
 import { Liste } from "@/components/console/Liste";
+import { compteVersions, titreVersions } from "@/lib/gestion/mots";
+import type { StockACorriger } from "@/lib/gestion/stock";
 import {
   LIBELLES_MOTIF,
   MODES_STOCK,
@@ -61,7 +64,7 @@ export default async function FicheProduitBackoffice({
   searchParams,
 }: {
   params: Promise<{ slug: string; id: string }>;
-  searchParams: Promise<{ ok?: string; erreur?: string; stock?: string; transfert?: string; toutes?: string; prevenir?: string; cree?: string; corriger?: string }>;
+  searchParams: Promise<{ ok?: string; erreur?: string; stock?: string; transfert?: string; toutes?: string; prevenir?: string; cree?: string; corriger?: string; ajouter?: string }>;
 }) {
   const [{ slug, id }, messages] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) notFound();
@@ -122,6 +125,9 @@ export default async function FicheProduitBackoffice({
   // La bibliothèque des déclinaisons : ce que la boutique emploie déjà, le même rayon d'abord.
   const propositions = modifie ? await propositionsDeclinaisons(sb, boutique.boutique_id, f) : { axes: [], valeurs: {} };
   const actionPhotos = `/gestion/${slug}/produits/${f.id}/photos`;
+  // Ce qui change d'une version à l'autre, par son nom : « 3 tailles », « Tailles et couleurs » (lib/gestion/mots.ts).
+  const labels = f.axes.map((x) => x.label);
+  const versions = (n: number) => compteVersions(labels, n);
   const libelleDe = new Map(f.variantes.map((v) => [v.id, v.libelle ?? v.sku]));
   // « Montrée pour » : une photo vaut pour une allure — la couleur, toutes
   // tailles confondues (la vitrine l'applique ainsi, lib/photos.ts). Une
@@ -191,6 +197,11 @@ export default async function FicheProduitBackoffice({
     ? await sb.rpc("gestion_stock_lieux_produit", { p_boutique_id: boutique.boutique_id, p_produit_id: f.id })
     : { data: null };
   const parLieu = (rp ?? {}) as Record<string, Record<string, number>>;
+  // Ce qu'il y a sur l'étagère, version par version (et lieu par lieu) : à corriger d'un chiffre (migration …_stock_en_un_chiffre).
+  const { data: aCorriger } = stocke
+    ? await sb.rpc("gestion_stock_a_corriger", { p_boutique_id: boutique.boutique_id, p_produit_id: f.id })
+    : { data: null };
+  const etageres = (aCorriger ?? []) as StockACorriger[];
   const lieuArrivages = lieux.find((l) => l.recoit_les_arrivages)?.id ?? lieux[0]?.id ?? "";
   // Supprimer le produit (propriétaire, administrateur) : ce qui partira, ce qui le retient.
   const { data: luSuppression } = modifie
@@ -204,11 +215,11 @@ export default async function FicheProduitBackoffice({
   // « sa déclinaison », « ses 7 déclinaisons » : ce qui part avec lui.
   const avec = (n: number, un: string, plusieurs: string) => (n > 1 ? `ses ${n} ${plusieurs}` : un);
   const partent = suppression ? [
-    avec(suppression.declinaisons, "sa déclinaison", "déclinaisons"),
+    suppression.declinaisons > 1 ? `ses ${versions(suppression.declinaisons)}` : null,
     suppression.photos ? avec(suppression.photos, "sa photo", "photos") : null,
     suppression.stock ? avec(suppression.stock, "sa pièce en stock", "pièces en stock") : null,
     suppression.avis ? avec(suppression.avis, "son avis", "avis") : null,
-  ].filter(Boolean).join(", ") : "";
+  ].filter(Boolean).join(", ") || "sa fiche" : "";
   const cote = (
     <>
       <section className="carte fo-bloc" aria-labelledby="fo-complet">
@@ -292,13 +303,13 @@ export default async function FicheProduitBackoffice({
             {f.publie && actives.length > 0 && stockTotal <= 0
               ? <Link href="#prix" className="ui-etat ui-etat-point ui-etat-rouge">En rupture</Link>
               : f.publie && actives.some((v) => v.stock <= 0)
-                ? <Link href="#prix" className="ui-etat ui-etat-point ui-etat-ambre">{actives.filter((v) => v.stock <= 0).length > 1 ? `${actives.filter((v) => v.stock <= 0).length} déclinaisons épuisées` : "Une déclinaison épuisée"}</Link> : null}
+                ? <Link href="#prix" className="ui-etat ui-etat-point ui-etat-ambre">{actives.filter((v) => v.stock <= 0).length > 1 ? `Épuisé dans ${versions(actives.filter((v) => v.stock <= 0).length)}` : `Épuisé dans ${versions(1).replace(/^1 /, "une ")}`}</Link> : null}
           </>
         }
         description={
           <>
             <span className="tabular-nums">{stockTotal}</span> pièce{stockTotal > 1 ? "s" : ""} en stock ·{" "}
-            {actives.length} déclinaison{actives.length > 1 ? "s" : ""}{f.publie ? " en vente" : ""}
+            {actives.length > 1 || labels.length ? <>{versions(actives.length)}{f.publie ? " en vente" : ""}</> : f.publie ? "en vente" : "pas encore en vente"}
             {prixMin !== null ? <> · dès <Prix millimes={prixMin} /></> : null}
             {f.variantes.length > actives.length ? <> · {f.variantes.length - actives.length} hors vente</> : null}
             {" · "}créé {quand(f.cree_le, maintenant)}
@@ -306,12 +317,23 @@ export default async function FicheProduitBackoffice({
         }
         actions={<>
         {modifie ? (
-          <form action={action} method="post" className="fp-dupliquer">
-            <input type="hidden" name="action" value="dupliquer" />
-            <button type="submit" className="btn btn-second" title="Un produit voisin : la copie reprend tout sauf le stock, les photos et le prix barré">
-              <Icone nom="copier" taille={14} /> Dupliquer
-            </button>
-          </form>
+          <Confirmation
+            id="dupliquer"
+            declencheur={<><Icone nom="copier" taille={14} /> Dupliquer</>}
+            classeDeclencheur="btn btn-second"
+            titre="Un article qui ressemble à celui-ci"
+            texte={`La copie reprend tout${labels.length ? `, ${titreVersions(labels).toLowerCase()} comprises` : ""}, sauf ses photos. Elle reste cachée : vous la renommez, puis vous la mettez en vitrine.`}
+            action={action}
+            champs={{ action: "dupliquer" }}
+            bouton="Créer la copie"
+            classeBouton="btn btn-primaire btn-petit"
+          >
+            {stockTotal > 0 ? (
+              <label className="opt">
+                <input type="checkbox" name="avec_stock" value="1" /> Avec le même stock ({stockTotal} pièce{stockTotal > 1 ? "s" : ""}{actives.length > 1 ? `, dans ${versions(actives.length)}` : ""})
+              </label>
+            ) : null}
+          </Confirmation>
         ) : null}
         {surVitrine ? (
           <a className="btn btn-second" href={surVitrine} target="_blank" rel="noopener">
@@ -340,8 +362,8 @@ export default async function FicheProduitBackoffice({
         {messages.ok ? (
           <p className="message message-succes" role="status">
             {messages.ok}
-            {/* Créé à l'instant : son premier stock se reçoit d'un coup, pas déclinaison par déclinaison. */}
-            {messages.cree && stocke && f.variantes.length > 0 ? <>{" "}<Link href={reception}>Recevoir leur stock</Link></> : null}
+            {/* Créé à l'instant : son premier stock se tape d'un coup, dans ses cases. */}
+            {messages.cree && stocke && f.variantes.length > 0 ? <>{" "}<a href="#prix">Dire combien vous en avez</a></> : null}
             {/* Une pièce attendue revenue en stock : prévenir ceux qui l'attendaient. */}
             {Number(messages.prevenir) > 0 ? (
               <>
@@ -476,8 +498,8 @@ export default async function FicheProduitBackoffice({
                   <p>
                     {f.images.length
                       ? `La première est celle des listes de la vitrine.${modifie ? avecStudio
-                        ? " Touchez une photo pour la légender, l'attitrer à une déclinaison, ou la passer au studio (l'objet détouré, sur le fond de votre vitrine)."
-                        : " Touchez une photo pour la légender ou l'attitrer à une déclinaison." : ""}`
+                        ? " Touchez une photo pour dire ce qu'on y voit, pour quelle couleur elle vaut, ou la passer au studio (l'objet détouré, sur le fond de votre vitrine)."
+                        : " Touchez une photo pour dire ce qu'on y voit, ou pour quelle couleur elle vaut." : ""}`
                       : "Sans photo, la vitrine affiche « photo à venir » avec le nom du produit."}
                   </p>
                 </div>
@@ -551,7 +573,7 @@ export default async function FicheProduitBackoffice({
                                           <option key={g.id} value={g.id}>{g.libelle}</option>
                                         ))}
                                       </Liste>
-                                      <span className="aide">Attitrée à une déclinaison, elle s&apos;affiche quand le client la choisit.</span>
+                                      <span className="aide">Choisissez pour quelle couleur ou quelle version : elle s&apos;affiche quand le client la touche.</span>
                                     </label>
                                   ) : null}
                                   <div><button className="btn btn-primaire">Enregistrer</button></div>
@@ -602,12 +624,18 @@ export default async function FicheProduitBackoffice({
 
             </>) },
             { cle: "prix", libelle: "Prix et stock", alerte: aFaire.filter((x) => !x.ok && x.onglet === "prix").length, contenu: (<>
-            {/* ---------------- Déclinaisons et stock ---------------- */}
+            {/* ---------------- Combien on en a ---------------- */}
+            {stocke && f.variantes.length ? (
+              <StockFiche action={action} slug={slug} labels={labels} lieux={lieux} etageres={etageres} reception={reception}
+                variantes={f.variantes.map((v) => ({ id: v.id, actif: v.actif, valeurs: f.axes.map((a) => v.options?.[a.cle] ?? "") }))} />
+            ) : null}
+
+            {/* ---------------- Chaque version : son prix, ses mouvements ---------------- */}
             <section className="carte" aria-labelledby="t-declinaisons">
               <div className="carte-tete">
                 <div>
-                  <h2 id="t-declinaisons" className="carte-titre-icone"><Icone nom="colis" /> Déclinaisons et stock</h2>
-                  <p>Le stock ne change que par un mouvement : réception d&apos;un arrivage, inventaire, casse. Chaque mouvement est gardé.</p>
+                  <h2 id="t-declinaisons" className="carte-titre-icone"><Icone nom="colis" /> {labels.length ? `${titreVersions(labels)}, une par une` : "Le prix et le reste"}</h2>
+                  <p>Le prix, l&apos;alerte, le code-barres. Une réception, une casse, un retour : « Mouvement de stock ». Tout est gardé au journal.</p>
                 </div>
                 {stocke && f.variantes.length > 1 ? (
                   <Link href={reception} className="btn btn-second btn-petit"><Icone nom="colis" taille={14} /> Recevoir un arrivage</Link>
@@ -618,7 +646,7 @@ export default async function FicheProduitBackoffice({
                   <span>
                     En prix barrés : {operations.map((o, i) => (
                       <span key={o.id}>{i > 0 ? ", " : ""}« {o.nom} » (−{o.pourcentage}&nbsp;%)</span>
-                    ))}. À la fin, chaque déclinaison retrouve son prix d&apos;avant ; un prix changé ici entre-temps reste tel qu&apos;il est saisi.{" "}
+                    ))}. À la fin, chaque version retrouve son prix d&apos;avant ; un prix changé ici entre-temps reste tel qu&apos;il est saisi.{" "}
                     <Link href={`/gestion/${slug}/promotions/prix-barres`}>Voir les prix barrés</Link>
                   </span>
                 </p>
@@ -644,7 +672,7 @@ export default async function FicheProduitBackoffice({
                 /* Toutes les tailles au même prix : un geste au lieu d'un par ligne. */
                 <details className="var-toutes" open={messages.toutes ? true : undefined}>
                   <summary className="btn btn-second btn-petit">
-                    <Icone nom="etiquette" taille={14} /> Même prix pour les {f.variantes.length} déclinaisons
+                    <Icone nom="etiquette" taille={14} /> Même prix pour les {versions(f.variantes.length)}
                   </summary>
                   <form action={action} method="post" className="var-prix" id="var-toutes">
                     <input type="hidden" name="action" value="prix_toutes" />
@@ -667,7 +695,7 @@ export default async function FicheProduitBackoffice({
                   return (
                     <li key={v.id} id={`var-${v.id}`} className="var" data-inactive={v.actif ? undefined : ""}>
                       <div className="var-tete">
-                        <span className="var-nom">{v.libelle ?? "Déclinaison unique"}</span>
+                        <span className="var-nom">{v.libelle ?? "Taille ou modèle unique"}</span>
                         {/* Au téléphone, la référence et les états passent sous le nom : le stock reste à sa droite. */}
                         <span className="var-marques">
                           <span className="var-sku">{v.sku}</span>
@@ -697,7 +725,7 @@ export default async function FicheProduitBackoffice({
                               <input id={`barre-${v.id}`} name="prix_barre" inputMode="decimal" defaultValue={v.prix_barre ? formateMontant(v.prix_barre) : ""} placeholder="—" />
                             </div>
                             <div className="champ var-seuil">
-                              <label htmlFor={`seuil-${v.id}`} title="En dessous de ce stock, la déclinaison passe en « stock bas » et se propose à la commande">Alerte de stock sous</label>
+                              <label htmlFor={`seuil-${v.id}`} title="En dessous de ce stock, on vous prévient : « stock bas »">Alerte de stock sous</label>
                               <input id={`seuil-${v.id}`} name="seuil" type="number" min={0} max={10000} required defaultValue={v.seuil} />
                             </div>
                             <div className="champ var-seuil">
@@ -887,12 +915,12 @@ export default async function FicheProduitBackoffice({
                               classeDeclencheur="btn btn-second btn-petit"
                               titre={`Supprimer « ${v.libelle ?? v.sku} » ?`}
                               texte={<>
-                                Cette déclinaison quitte le produit pour de bon{v.stock > 0 ? <>, avec <b>{v.stock === 1 ? "sa pièce" : `ses ${v.stock} pièces`} en stock</b></> : null} et son code-barres.
+                                Cette version quitte l&apos;article pour de bon{v.stock > 0 ? <>, avec <b>{v.stock === 1 ? "sa pièce" : `ses ${v.stock} pièces`} en stock</b></> : null} et son code-barres.
                                 Les commandes déjà passées la gardent. Pour seulement ne plus la vendre, décochez « En vente ».
                               </>}
                               action={action}
                               champs={{ action: "supprimer-declinaison", variante_id: v.id }}
-                              bouton="Oui, supprimer la déclinaison"
+                              bouton="Oui, la supprimer"
                             />
                           </span>
                         ) : null}
@@ -919,7 +947,7 @@ export default async function FicheProduitBackoffice({
                         <input name="label" required maxLength={40} defaultValue={a.label} />
                       </label>
                       <fieldset className="var-noms-valeurs">
-                        <legend>Ses valeurs <span className="facultatif">(changées sur toutes les déclinaisons)</span></legend>
+                        <legend>Ses valeurs <span className="facultatif">(changées partout sur l&apos;article)</span></legend>
                         {a.valeurs.map((val) => (
                           <input key={val} name={`val.${val}`} required maxLength={60} defaultValue={val} aria-label={`Nouveau nom de « ${val} »`} />
                         ))}
@@ -1012,13 +1040,13 @@ export default async function FicheProduitBackoffice({
                  Le parcours le plus simple, pré-proposé selon le cas (Skander, 04/12) : on touche
                  ce qui s'ajoute dans la bibliothèque de la boutique (components/console/AjoutDeclinaisons). */}
             {modifie ? (
-              <details className="carte carte-pli" aria-labelledby="t-ajouter" open={messages.erreur ? true : undefined}>
+              <details className="carte carte-pli" aria-labelledby="t-ajouter" open={messages.erreur && messages.ajouter ? true : undefined}>
                 <summary className="carte-pli-tete">
-                  <span id="t-ajouter" className="carte-titre-icone"><Icone nom="plus" /> Ajouter une déclinaison</span>
+                  <span id="t-ajouter" className="carte-titre-icone"><Icone nom="plus" /> Ajouter {labels.length ? `d'autres ${titreVersions(labels).toLowerCase()}` : "des tailles, des couleurs"}</span>
                   <span className="aide">
                     {f.axes.length
-                      ? `Une ${f.axes.map((a) => a.label.toLowerCase()).join(" ou une ")} de plus, ou autre chose qui change. Touchez, c'est créé.`
-                      : "Une autre couleur, taille ou longueur de ce produit, sur la même fiche."}
+                      ? "Touchez ce qui s'ajoute, c'est créé."
+                      : "Une autre couleur, une autre taille du même article, sur la même fiche."}
                   </span>
                 </summary>
                 <AjoutDeclinaisons
@@ -1091,7 +1119,7 @@ export default async function FicheProduitBackoffice({
               <div className="carte-tete">
                 <div>
                   <h2 id="t-mouvements" className="carte-titre-icone"><Icone nom="journal" /> Mouvements de stock</h2>
-                  <p>Les plus récents d&apos;abord, toutes déclinaisons confondues.</p>
+                  <p>Les plus récents d&apos;abord, tout l&apos;article confondu.</p>
                 </div>
               </div>
               {f.mouvements.length === 0 ? (
