@@ -373,6 +373,9 @@ export const fr = {
         : n === 1
           ? `Une pièce trouvée pour « ${q} »`
           : `Aucune pièce trouvée pour « ${q} »`,
+    /** Aucune pièce, mais des conseils de la boutique y répondent. */
+    resultatsConseils: (n: number, q: string) =>
+      `Aucune pièce trouvée pour « ${q} », mais ${n > 1 ? `${n} de nos conseils y répondent` : "un de nos conseils y répond"}`,
     /** Rien pour tous les mots : ce qui est montré, avec moins de mots. */
     resultatsElargis: (n: number, q: string, e: string) =>
       `Rien pour « ${q} » : ${n > 1 ? `${n} pièces` : "une pièce"} pour « ${e} »`,
@@ -1596,6 +1599,7 @@ export const fr = {
     lies: "Nos conseils",
     liesProduit: "Pour bien choisir",
     liesRayon: "Pour bien choisir dans ce rayon",
+    liesRecherche: "Nos conseils sur ce sujet",
     une: "À lire d'abord",
   },
 

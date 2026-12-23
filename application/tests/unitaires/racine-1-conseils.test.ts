@@ -13,7 +13,7 @@ process.env.NEXT_PUBLIC_SUPABASE_URL ??= "http://127.0.0.1:54321";
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??= "cle-anon-de-test";
 
 const { supabase } = await import("@/lib/supabase");
-const { apercuDe, chargeConseil, conseilsCitant, listeConseils, minutesDeLecture, misAJourLe, produitsDuConseil, sommaire } = await import("@/lib/conseils");
+const { apercuDe, chargeConseil, chercheConseils, conseilsCitant, listeConseils, minutesDeLecture, misAJourLe, produitsDuConseil, sommaire } = await import("@/lib/conseils");
 
 type Reponse = { data: unknown; error: { message: string } | null };
 type Chaine = [string, unknown[]][];
@@ -129,6 +129,24 @@ describe("conseilsCitant — ceux qui citent une fiche ou un rayon", () => {
     expect(await conseilsCitant("b-1", { produit: "x" })).toEqual([]);
     repondRpc = () => ({ data: null, error: null });
     expect(await conseilsCitant("b-1", { produit: "x" })).toEqual([]);
+  });
+});
+
+describe("chercheConseils — ceux qui répondent à une recherche", () => {
+  test("la question telle quelle, trois au plus par défaut", async () => {
+    repondRpc = () => ({ data: [{ slug: "a" }], error: null });
+    expect(await chercheConseils("b-1", "comment choisir une valise")).toEqual([{ slug: "a" }] as never);
+    await chercheConseils("b-1", "valise", 2);
+    expect(rpcs).toEqual([
+      { nom: "chercher_conseils", args: { p_boutique_id: "b-1", p_q: "comment choisir une valise", p_limite: 3 } },
+      { nom: "chercher_conseils", args: { p_boutique_id: "b-1", p_q: "valise", p_limite: 2 } },
+    ]);
+  });
+  test("une erreur ne coûte que la suggestion : rien", async () => {
+    repondRpc = () => ({ data: null, error: { message: "délai" } });
+    expect(await chercheConseils("b-1", "valise")).toEqual([]);
+    repondRpc = () => ({ data: null, error: null });
+    expect(await chercheConseils("b-1", "valise")).toEqual([]);
   });
 });
 

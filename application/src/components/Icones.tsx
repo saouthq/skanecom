@@ -68,6 +68,16 @@ export function Loupe({ taille = 20, className }: Props) {
   );
 }
 
+/** Un livre ouvert : un conseil, dans les suggestions de la recherche. */
+export function LivreOuvert({ taille = 20, className }: Props) {
+  return (
+    <svg width={taille} height={taille} viewBox="0 0 24 24" aria-hidden="true" className={className} {...trait}>
+      <path d="M12 6.5C10.2 5.2 7.7 4.5 4 4.5v13c3.7 0 6.2.7 8 2 1.8-1.3 4.3-2 8-2v-13c-3.7 0-6.2.7-8 2Z" />
+      <path d="M12 6.5v13" />
+    </svg>
+  );
+}
+
 export function Panier({ taille = 20, className }: Props) {
   return (
     <svg width={taille} height={taille} viewBox="0 0 24 24" aria-hidden="true" className={className} {...trait}>

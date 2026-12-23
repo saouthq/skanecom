@@ -9,7 +9,9 @@ export type Suggestion = {
   plusieursPrix: boolean;
   photo: string | null;
 };
-export type ReponseSuggestions = { total: number; produits: Suggestion[] };
+/** Un conseil de la boutique qui répond à ce qu'on tape. */
+export type SuggestionConseil = { slug: string; titre: string };
+export type ReponseSuggestions = { total: number; produits: Suggestion[]; conseils: SuggestionConseil[] };
 
 /** Un produit du rail « Vus récemment » (recherche/vus/route.ts,
  *  components/VusRecemment.tsx) : ses déclinaisons portent les prix (en

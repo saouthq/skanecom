@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { comprendre, normalise, type ContexteRecherche } from "@/lib/recherche-phrase";
+import { comprendre, motsUtiles, normalise, type ContexteRecherche } from "@/lib/recherche-phrase";
 
 /* « valise cabine noire à moins de 200 dinars » devient : le rayon Valises,
    la taille Cabine 55 cm, la couleur Noir, au plus 200 TND. Ne se comprend
@@ -316,5 +316,19 @@ describe("comprendre — le stock", () => {
   test("l'ordre des morceaux : le rayon d'abord, puis prix, stock, options", () => {
     const c = comprendre("sac à dos bleu marine dispo moins de 90 dt", boutique)!;
     expect(c.morceaux.map((m) => m.genre)).toEqual(["rayon", "prix", "stock", "option"]);
+  });
+});
+
+describe("motsUtiles — ce qu'une question nomme", () => {
+  test("les mots vides et les mots de question tombent, le reste garde sa forme", () => {
+    expect(motsUtiles("comment choisir une valise cabine")).toBe("valise cabine");
+    expect(motsUtiles("Je cherche un sac à dos, pas trop cher ?")).toBe("sac dos");
+    expect(motsUtiles("avez-vous l'Étui rigide")).toBe("Étui rigide");
+    expect(motsUtiles("quelle est la meilleure perceuse")).toBe("perceuse");
+  });
+  test("rien à retirer, ou rien qui reste : rien à essayer de plus", () => {
+    expect(motsUtiles("valise cabine")).toBeNull();
+    expect(motsUtiles("comment choisir ?")).toBeNull();
+    expect(motsUtiles("")).toBeNull();
   });
 });

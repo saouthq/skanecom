@@ -162,7 +162,7 @@ caractères, et pas de fil d'Ariane sur les rayons d'un site vitrine.
 - L'arabe (`hreflang`), avec l'interface en arabe (pas avant fin 2027).
 - Mesurer la rédaction par l'IA sur de vraies fiches une fois la clé posée (la console montre le taux
   de propositions écartées), puis ajuster la consigne ; la proposer en lot pour la description des fiches.
-- Les conseils dans la recherche de la vitrine ; un bouton « Relever maintenant » par boutique.
+- Un bouton « Relever maintenant » par boutique (Search Console).
 - Vérifier une fiche partagée avec l'outil de débogage de partage de Facebook, une fois en ligne.
 - Le flux : la vitrine présélectionne la déclinaison dans le navigateur (`?declinaison=`), le HTML
   servi montre celle par défaut ; si Merchant Center signale des écarts de prix, servir la

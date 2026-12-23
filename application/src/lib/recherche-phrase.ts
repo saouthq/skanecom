@@ -97,6 +97,24 @@ const VIDES = new Set([
   "qui", "que", "pas", "trop", "cher", "chere", "chers", "cheres", "prix", "taille", "couleur", "dt", "dinar", "dinars", "tnd",
 ]);
 
+/** Les mots d'une question (« comment choisir une valise cabine ») : dans une boutique, ils ne nomment aucune pièce. */
+const DE_QUESTION = new Set([
+  "comment", "quel", "quelle", "quels", "quelles", "quoi", "pourquoi", "combien", "est", "ce", "vous", "avez", "auriez", "trouver",
+  "acheter", "choisir", "bien", "bon", "bonne", "meilleur", "meilleure", "svp", "bonjour", "sa", "son", "ses", "votre", "vos", "dans", "sur", "plus",
+]);
+
+/** Ce qu'une phrase nomme, sans ses mots vides ni ses mots de question, tel que tapé : « comment choisir
+ *  une valise cabine » → « valise cabine ». Rien à retirer, ou rien qui reste : `null`. */
+export function motsUtiles(phrase: string): string | null {
+  const tous = phrase.split(/[\s,;:!?.()«»"]+/).filter(Boolean);
+  const utiles = tous.map((m) => m.replace(/^(?:[ldjmtsnc]|qu)['’]/i, "")).filter((m) => {
+    const bouts = normalise(m).split(/[ -]+/).filter(Boolean); // « avez-vous » : deux mots
+    return bouts.join("").length > 1 && !bouts.every((b) => VIDES.has(b) || DE_QUESTION.has(b));
+  });
+  const reste = utiles.join(" ");
+  return reste.length >= 2 && reste !== tous.join(" ") ? reste : null;
+}
+
 /** Les montants : « 200 », « 200dt », « 1 200 », « 199,5 ». Une espace ne
  *  sépare les milliers que devant trois chiffres : « moins de 200, 4 roues »
  *  s'arrête à 200, et non à 2004. */

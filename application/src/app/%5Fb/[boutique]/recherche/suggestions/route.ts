@@ -1,5 +1,6 @@
 import { chargeCadre } from "@/lib/boutique";
 import { listeProduits } from "@/lib/catalogue";
+import { chercheConseils } from "@/lib/conseils";
 import { urlPhoto } from "@/lib/photos";
 import { champ } from "@/lib/i18n";
 import type { ReponseSuggestions, Suggestion } from "@/lib/suggestions";
@@ -8,7 +9,8 @@ import type { ReponseSuggestions, Suggestion } from "@/lib/suggestions";
    ChampRecherche.tsx) : les six pièces les plus pertinentes, avec ce qu'il
    faut pour les reconnaître d'un coup d'œil (photo, marque, prix, et la
    référence d'une pièce unique), et le nombre total — « Voir les 12
-   résultats ». La même recherche que la page (public.liste_produits). */
+   résultats ». La même recherche que la page (public.liste_produits). Et les
+   deux conseils de la boutique qui y répondent le mieux, s'il y en a. */
 
 export const dynamic = "force-dynamic";
 
@@ -20,11 +22,14 @@ function reponse(corps: ReponseSuggestions, statut = 200): Response {
 export async function GET(req: Request, { params }: { params: Promise<{ boutique: string }> }) {
   const { boutique } = await params;
   const cadre = await chargeCadre(boutique);
-  if (!cadre) return reponse({ total: 0, produits: [] }, 404);
+  if (!cadre) return reponse({ total: 0, produits: [], conseils: [] }, 404);
   const q = (new URL(req.url).searchParams.get("q") ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
-  if (q.length < 2) return reponse({ total: 0, produits: [] });
+  if (q.length < 2) return reponse({ total: 0, produits: [], conseils: [] });
 
-  const liste = await listeProduits(cadre.boutique.id, { q }, "pertinence", 1, 6);
+  const [liste, conseils] = await Promise.all([
+    listeProduits(cadre.boutique.id, { q }, "pertinence", 1, 6),
+    cadre.conseils > 0 ? chercheConseils(cadre.boutique.id, q, 2) : [],
+  ]);
   const produits = liste.produits.map((p): Suggestion => {
     const prix = p.variantes.map((v) => v.prix_millimes);
     return {
@@ -37,5 +42,5 @@ export async function GET(req: Request, { params }: { params: Promise<{ boutique
       photo: urlPhoto(p)?.src ?? null,
     };
   });
-  return reponse({ total: liste.total, produits });
+  return reponse({ total: liste.total, produits, conseils: conseils.map((c) => ({ slug: c.slug, titre: champ(c, "titre") })) });
 }

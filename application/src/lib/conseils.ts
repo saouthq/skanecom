@@ -85,6 +85,13 @@ export async function conseilsCitant(boutiqueId: string, cible: { produit?: stri
   return error ? [] : ((data ?? []) as CarteConseil[]);
 }
 
+/** Les conseils publiés qui répondent à une recherche (public.chercher_conseils), les plus proches
+ *  d'abord. Une erreur ne coûte que la suggestion : rien. */
+export async function chercheConseils(boutiqueId: string, q: string, limite = 3): Promise<CarteConseil[]> {
+  const { data, error } = await supabase.rpc("chercher_conseils", { p_boutique_id: boutiqueId, p_q: q, p_limite: limite });
+  return error ? [] : ((data ?? []) as CarteConseil[]);
+}
+
 /** Les produits liés à un conseil, avec leurs prix et leur stock réels (la vue de la vitrine :
  *  publiés seulement), dans l'ordre du conseil. Une erreur ne coûte que les cartes : rien. */
 export async function produitsDuConseil(boutiqueId: string, slugs: string[]): Promise<Produit[]> {

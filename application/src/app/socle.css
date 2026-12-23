@@ -425,6 +425,10 @@ input[type="search"]::-webkit-search-cancel-button:hover { background: var(--the
   font-size: .875rem; font-weight: 600; cursor: pointer;
 }
 .suggestion-tout:hover .icone-fleche, .suggestion-tout[aria-selected="true"] .icone-fleche { transform: translateX(3px); }
+/* Un conseil de la boutique qui répond à la question : son livre, son titre, une flèche. */
+.suggestion-conseil .suggestion-photo { color: var(--theme-encre-doux); }
+.suggestion-conseil .icone-fleche { color: var(--theme-encre-doux); }
+.suggestion:not(.suggestion-conseil) + .suggestion-conseil { margin-block-start: .25rem; border-block-start: 1px solid var(--theme-filet); border-start-start-radius: 0; border-start-end-radius: 0; }
 .suggestion-rien { margin: 0; padding: .875rem .75rem; font-size: .875rem; color: var(--theme-encre-doux); }
 .recherche-bilan { margin-block: 1rem 0; font-size: .875rem; color: var(--theme-encre-doux); }
 /* La phrase comprise (réglage catalogue.recherche_phrase) : ce qui est devenu

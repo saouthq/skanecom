@@ -1080,8 +1080,10 @@ console.log("\n== 10. Les conseils, à la vitrine : la liste et un conseil, dans
 {
   // Le jeu de démo (supabase/seed-conseils.sql) : un conseil par gabarit. Rien n'y est changé ici.
   const VITRINES = [
-    { nom: "Escale Bagages", hote: "valises.localhost", gabarit: "editorial", conseil: "choisir-sa-valise-cabine", titre: "Comment choisir sa valise cabine" },
-    { nom: "DEWALT Tunisie", hote: "dewalt.localhost", gabarit: "technique", conseil: "choisir-sa-perceuse-visseuse-18-v", titre: "Perceuse-visseuse 18 V : comment la choisir" },
+    { nom: "Escale Bagages", hote: "valises.localhost", gabarit: "editorial", conseil: "choisir-sa-valise-cabine", titre: "Comment choisir sa valise cabine",
+      question: "comment choisir une valise cabine", sansPiece: "poids Transavia", frappe: "valise" },
+    { nom: "DEWALT Tunisie", hote: "dewalt.localhost", gabarit: "technique", conseil: "choisir-sa-perceuse-visseuse-18-v", titre: "Perceuse-visseuse 18 V : comment la choisir",
+      question: "quelle perceuse visseuse choisir", sansPiece: "comment la choisir", frappe: "perceuse" },
   ];
   const ECRANS = [
     { nom: "au bureau", code: "bureau", options: { viewport: { width: 1366, height: 900 }, locale: "fr-FR" } },
@@ -1165,6 +1167,35 @@ console.log("\n== 10. Les conseils, à la vitrine : la liste et un conseil, dans
       await geste(surRayon);
       await page.waitForURL((u) => u.pathname === `/conseils/${v.conseil}`, { timeout: 10000 });
       verifie(true, "et y mène, d'un geste");
+    });
+
+    await etape(`${v.nom}, ${e.nom} : la recherche connaît le conseil`, async () => {
+      const cherche = async (q) => { await page.goto(`${V}/recherche?q=${encodeURIComponent(q)}`, { waitUntil: "networkidle" }); };
+      const lie = page.locator(`main .conseils-lies a[href="/conseils/${v.conseil}"]`);
+      await cherche(v.question);
+      verifie(await lie.count() === 1, `« ${v.question} » : le conseil est proposé`);
+      verifie(!(await deborde(page)), "rien ne déborde en largeur");
+      await capture(page, `cv-conseil-recherche-${suffixe}`);
+      // Aucune pièce à ce nom : le conseil passe devant, et le bilan le dit.
+      await cherche(v.sansPiece);
+      const bilan = (await page.locator(".recherche-bilan").textContent()).trim();
+      verifie(await lie.count() === 1 && (/un de nos conseils y répond/.test(bilan) || /^Rien pour/.test(bilan)), `« ${v.sansPiece} » : « ${bilan} »`);
+      await cherche("zzqqxx introuvable");
+      verifie(await lie.count() === 0, "une recherche sans rapport n'en propose pas");
+      // Pendant la frappe : le conseil sous les pièces, au clavier comme au doigt.
+      const champ = page.locator(e.code === "bureau" ? "#q" : "#q-entete, #q").locator("visible=true").first();
+      await champ.fill("");
+      await champ.pressSequentially(v.frappe, { delay: 40 });
+      const propose = page.locator(".recherche-suggestions[data-ouvert] .suggestion-conseil").first();
+      await propose.waitFor({ timeout: 5000 });
+      verifie(/^Conseil/.test((await propose.innerText()).trim()), `« ${v.frappe} » : un conseil parmi les suggestions`);
+      await capture(page, `cv-conseil-suggestion-${suffixe}`);
+      const avant = await page.locator(".recherche-suggestions[data-ouvert] .suggestion:not(.suggestion-conseil)").count();
+      for (let i = 0; i <= avant; i++) await champ.press("ArrowDown");
+      verifie(await propose.getAttribute("aria-selected") === "true", "les flèches du clavier l'atteignent");
+      await champ.press("Enter");
+      await page.waitForURL((u) => u.pathname === `/conseils/${v.conseil}`, { timeout: 10000 });
+      verifie(true, "Entrée l'ouvre");
     });
     await ctx.close();
   }

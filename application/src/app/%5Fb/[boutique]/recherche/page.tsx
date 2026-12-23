@@ -4,12 +4,14 @@ import { Gabarit } from "@/components/Gabarit";
 import { CarteProduit } from "@/components/CarteProduit";
 import { EnteteListe } from "@/components/EnteteListe";
 import { ChampRecherche } from "@/components/ChampRecherche";
+import { ConseilsLies } from "@/components/Conseils";
 import { Loupe } from "@/components/Icones";
 import { cadre as chargeCadre, descendance, type Cadre } from "@/lib/boutique";
 import { listeProduits, type CriteresSql, type Liste, type TriSql } from "@/lib/catalogue";
+import { chercheConseils } from "@/lib/conseils";
 import { champ, t } from "@/lib/i18n";
 import { dinarsVersMillimes } from "@/lib/prix";
-import { comprendre, type Comprise } from "@/lib/recherche-phrase";
+import { comprendre, motsUtiles, type Comprise } from "@/lib/recherche-phrase";
 import { contactDe } from "@/lib/contact";
 
 /* La recherche lit son terme dans l'adresse (`?q=`) : c'est la seule page de
@@ -20,7 +22,11 @@ import { contactDe } from "@/lib/contact";
    (lib/recherche-phrase.ts) : le rayon, les déclinaisons, le prix, le stock
    deviennent des filtres, le reste est cherché en texte. Ce qui est compris
    est montré, avec « mot pour mot » (`&mot=1`) pour chercher la phrase telle
-   quelle. Rien de compris, ou rien de trouvé : la recherche mot pour mot. */
+   quelle. Rien de compris, ou rien de trouvé : la recherche mot pour mot.
+
+   Les conseils de la boutique qui répondent à la question se montrent aussi
+   (public.chercher_conseils) : sous les pièces trouvées, ou d'abord quand
+   aucune ne correspond à tous les mots. */
 
 /** La phrase comprise, cherchée : avec ses mots restants, puis sans eux
  *  (`ignores` : les mots qui n'ont rien donné, dits à l'écran). */
@@ -69,15 +75,18 @@ export default async function Recherche({
   const affine = tri !== "pertinence" || enStock;
   const cadre = await chargeCadre(boutique);
   const requete = (q ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+  const lusConseils = requete.length >= 2 && cadre.conseils > 0 ? chercheConseils(cadre.boutique.id, requete) : Promise.resolve([]);
   const comprise = requete.length >= 2 && cadre.recherchePhrase && mot !== "1" && !affine ? await chercheComprise(cadre, requete) : null;
   let liste = comprise?.liste ?? (requete.length >= 2 ? await listeProduits(cadre.boutique.id, { q: requete, ...(enStock ? { en_stock: true } : {}) }, tri, 1, 48) : null);
   // Plusieurs mots, rien trouvé (« robe bretelles terracotta », une pièce retirée
-  // depuis le partage du lien) : moins de mots — les derniers d'abord, puis
-  // chacun seul —, quatre essais au plus. Le bilan dit ce qui est montré.
+  // depuis le partage du lien) : ce que la question nomme (« comment choisir une valise cabine » :
+  // « valise cabine »), puis moins de mots — les derniers d'abord, puis chacun seul —, quatre
+  // essais au plus. Le bilan dit ce qui est montré.
   let elargie: string | null = null;
   if (!comprise && !affine && liste && liste.total === 0) {
-    const mots = requete.split(" ").filter((m) => m.length > 1);
-    const essais = [...mots.slice(0, -1).map((_, i) => mots.slice(0, mots.length - 1 - i).join(" ")), ...mots.slice(1)]
+    const utile = motsUtiles(requete);
+    const mots = (utile ?? requete).split(" ").filter((m) => m.length > 1);
+    const essais = [...(utile ? [utile] : []), ...mots.slice(0, -1).map((_, i) => mots.slice(0, mots.length - 1 - i).join(" ")), ...mots.slice(1)]
       .filter((e, i, tous) => e.length >= 2 && e !== requete && tous.indexOf(e) === i).slice(0, 4);
     for (const e of essais) {
       const l = await listeProduits(cadre.boutique.id, { q: e }, "pertinence", 1, 48);
@@ -85,6 +94,8 @@ export default async function Recherche({
     }
   }
   const n = liste?.total ?? 0;
+  const conseils = await lusConseils;
+  const conseilsDabord = conseils.length > 0 && (n === 0 || elargie !== null);
   const gabarit = cadre.theme.code;
 
   return (
@@ -104,7 +115,7 @@ export default async function Recherche({
           </button>
         </form>
         <p className="recherche-bilan" aria-live="polite">
-          {elargie ? t.recherche.resultatsElargis(n, requete, elargie) : liste ? t.recherche.resultats(n, requete) : requete ? t.recherche.tropCourt : t.recherche.invite}
+          {elargie ? t.recherche.resultatsElargis(n, requete, elargie) : n === 0 && conseils.length > 0 ? t.recherche.resultatsConseils(conseils.length, requete) : liste ? t.recherche.resultats(n, requete) : requete ? t.recherche.tropCourt : t.recherche.invite}
         </p>
         {requete.length >= 2 && (n > 1 || affine) ? (
           <nav className="recherche-tri" aria-label={t.catalogue.trier}>
@@ -133,6 +144,7 @@ export default async function Recherche({
         ) : null}
       </EnteteListe>
 
+      {conseilsDabord ? <ConseilsLies conseils={conseils} gabarit={gabarit} titre={t.conseils.liesRecherche} id="recherche-conseils-titre" /> : null}
       {liste && liste.produits.length > 0 ? <h2 className="sr-only">{t.catalogue.grilleTitre}</h2> : null}
       {liste && liste.produits.length > 0 ? (
         <div className={`${gabarit === "technique" ? "te-grille" : "ed-grille"} recherche-resultats`}>
@@ -143,6 +155,7 @@ export default async function Recherche({
       ) : liste ? (
         <RechercheVide cadre={cadre} requete={requete} />
       ) : null}
+      {conseilsDabord ? null : <ConseilsLies conseils={conseils} gabarit={gabarit} titre={t.conseils.liesRecherche} id="recherche-conseils-titre" />}
     </Gabarit>
   );
 }

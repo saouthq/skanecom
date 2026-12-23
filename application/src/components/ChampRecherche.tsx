@@ -3,20 +3,20 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import Image from "@/components/ImageFichier";
 import { usePathname, useRouter } from "next/navigation";
-import { Fleche } from "./Icones";
+import { Fleche, LivreOuvert } from "./Icones";
 import { Prix } from "./Prix";
 import { t } from "@/lib/i18n";
-import type { ReponseSuggestions, Suggestion } from "@/lib/suggestions";
+import type { ReponseSuggestions, Suggestion, SuggestionConseil } from "@/lib/suggestions";
 
 /* ============================================================================
    LE CHAMP DE RECHERCHE — ce qu'on tape propose déjà des pièces : dès deux
    lettres, les six plus pertinentes (photo, marque, prix, référence), puis
-   « Voir les N résultats ». Posé dans le formulaire de recherche, qui reste
+   les conseils qui y répondent (deux au plus) et « Voir les N résultats ». Posé dans le formulaire de recherche, qui reste
    un formulaire ordinaire : sans JavaScript, ou Entrée sans suggestion
    choisie, on arrive sur la page des résultats comme avant.
 
    Au clavier (motif « combobox » de l'ARIA) : ↓ et ↑ parcourent, Entrée ouvre
-   la pièce choisie, Échap referme. La liste ne vole jamais le focus.
+   la pièce ou le conseil choisi, Échap referme. La liste ne vole jamais le focus.
    ========================================================================== */
 
 const DELAI = 160;
@@ -101,15 +101,18 @@ export function ChampRecherche({
   }, [terme]);
 
   const produits: Suggestion[] = terme.length >= 2 && reponse ? reponse.r.produits : [];
+  const conseils: SuggestionConseil[] = terme.length >= 2 && reponse ? reponse.r.conseils ?? [] : [];
   const total = terme.length >= 2 && reponse ? reponse.r.total : 0;
   const visible = ouvert && terme.length >= 2 && reponse !== null;
-  // Les options : les pièces, puis « Voir les N résultats ».
-  const nOptions = produits.length + (total > 0 ? 1 : 0);
+  // Les options : les pièces, les conseils, puis « Voir les N résultats ».
+  const iTout = produits.length + conseils.length;
+  const nOptions = iTout + (total > 0 ? 1 : 0);
   const optionId = (i: number) => `${liste}-${i}`;
 
   const ouvre = (i: number) => {
     setOuvert(false);
     if (i < produits.length) router.push(`/produit/${produits[i].slug}`);
+    else if (i < iTout) router.push(`/conseils/${conseils[i - produits.length].slug}`);
     else champ.current?.form?.requestSubmit();
   };
 
@@ -181,24 +184,47 @@ export function ChampRecherche({
                 </li>
               ))
             : null}
+          {visible
+            ? conseils.map((c, j) => {
+                const i = produits.length + j;
+                return (
+                  <li
+                    key={`conseil-${c.slug}`}
+                    id={optionId(i)}
+                    role="option"
+                    aria-selected={actif === i}
+                    className="suggestion suggestion-conseil"
+                    onMouseEnter={() => setActif(i)}
+                    onClick={() => ouvre(i)}
+                  >
+                    <span className="suggestion-photo" aria-hidden="true"><LivreOuvert taille={20} /></span>
+                    <span className="suggestion-texte">
+                      <span className="suggestion-detail">{t.conseils.surtitre}</span>
+                      <span className="suggestion-nom">{surligne(c.titre, terme)}</span>
+                    </span>
+                    <Fleche taille={14} className="icone-fleche rtl:-scale-x-100" />
+                  </li>
+                );
+              })
+            : null}
           {visible && total > 0 ? (
             <li
-              id={optionId(produits.length)}
+              id={optionId(iTout)}
               role="option"
-              aria-selected={actif === produits.length}
+              aria-selected={actif === iTout}
               className="suggestion-tout"
-              onMouseEnter={() => setActif(produits.length)}
-              onClick={() => ouvre(produits.length)}
+              onMouseEnter={() => setActif(iTout)}
+              onClick={() => ouvre(iTout)}
             >
               {t.recherche.voirTout(total, terme)}
               <Fleche taille={14} className="icone-fleche rtl:-scale-x-100" />
             </li>
           ) : null}
         </ul>
-        {visible && total === 0 ? <p className="suggestion-rien">{t.recherche.rienPour(terme)}</p> : null}
+        {visible && nOptions === 0 ? <p className="suggestion-rien">{t.recherche.rienPour(terme)}</p> : null}
       </div>
       <p className="sr-only" aria-live="polite">
-        {visible ? t.recherche.annonceSuggestions(produits.length) : ""}
+        {visible ? t.recherche.annonceSuggestions(iTout) : ""}
       </p>
     </>
   );
