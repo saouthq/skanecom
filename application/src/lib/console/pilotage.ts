@@ -474,3 +474,15 @@ function signesDeQuotas(q: Quotas, parId: Map<string, LignePilotage>): Omit<Vigi
   }
   return out;
 }
+
+/** Une période comparée à celle d'avant : « +12 % », « −30 % », « nouveau »
+ *  quand rien avant. Au-delà du quintuple, le pourcentage ne se lit plus
+ *  (« +9000 % » pour une première commande avant quatre-vingt-dix) : on dit
+ *  combien de fois plus. */
+export function evolution(maintenant: number, avant: number): { texte: string; sens: "haut" | "bas" | "egal" } {
+  if (avant === 0) return maintenant === 0 ? { texte: "—", sens: "egal" } : { texte: "nouveau", sens: "haut" };
+  const pct = Math.round(((maintenant - avant) / avant) * 100);
+  if (pct === 0) return { texte: "stable", sens: "egal" };
+  if (avant > 0 && maintenant >= 5 * avant) return { texte: `${nombre(Math.floor(maintenant / avant))} fois plus`, sens: "haut" };
+  return { texte: `${pct > 0 ? "+" : "−"}${Math.abs(pct)} %`, sens: pct > 0 ? "haut" : "bas" };
+}

@@ -3,6 +3,7 @@ import {
   SEUILS,
   couleursDe,
   depuis,
+  evolution,
   ilYa,
   titreEtape,
   vigilances,
@@ -591,5 +592,18 @@ describe("vigilances — l'ordre", () => {
   test("le genre de chaque signal se lit dans sa clé", () => {
     const v = vigilances([ligne()], MAINTENANT, { sante: [sante({ certificats_erreur: ["a.tn"] })], rappels: [{ id: 1, texte: "x", rappel: "2026-12-05", boutique: { id: "b1", slug: "maymar", nom: "Maymar" }, auteur: null }] });
     expect(v.map((x) => [x.cle, x.type])).toEqual([["b1:certificat:a.tn", "certificat"], ["b1:rappel:1", "rappel"]]);
+  });
+});
+
+describe("evolution : une période comparée à celle d'avant", () => {
+  test("le pourcentage tant qu'il se lit, le nombre de fois ensuite", () => {
+    expect(evolution(0, 0).texte).toBe("—");
+    expect(evolution(4, 0)).toEqual({ texte: "nouveau", sens: "haut" });
+    expect(evolution(100, 100)).toEqual({ texte: "stable", sens: "egal" });
+    expect(evolution(112, 100)).toEqual({ texte: "+12 %", sens: "haut" });
+    expect(evolution(70, 100)).toEqual({ texte: "−30 %", sens: "bas" });
+    expect(evolution(499, 100).texte).toBe("+399 %");
+    expect(evolution(500, 100)).toEqual({ texte: "5 fois plus", sens: "haut" });
+    expect(evolution(91, 1).texte).toBe("91 fois plus");
   });
 });

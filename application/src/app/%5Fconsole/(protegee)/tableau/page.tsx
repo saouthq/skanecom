@@ -6,7 +6,7 @@ import { formateMontant } from "@/lib/prix";
 import { clientService } from "@/lib/console/service";
 import { exigeAdmin } from "@/lib/console/session";
 import { SANS_FORMULE, type DonneesFormules } from "@/lib/console/formules";
-import { SEUILS } from "@/lib/console/pilotage";
+import { SEUILS, evolution } from "@/lib/console/pilotage";
 import { dateFr } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Tableau de bord" };
@@ -29,14 +29,6 @@ type Tableau = { jours: number; du: string; au: string; boutiques: LigneTableau[
 
 const PERIODES = [7, 30, 90] as const;
 const JOUR = dateFr({ day: "numeric", month: "short", timeZone: "UTC" });
-
-/** « +12 % », « −30 % », « nouveau » quand rien avant. */
-function evolution(maintenant: number, avant: number): { texte: string; sens: "haut" | "bas" | "egal" } {
-  if (avant === 0) return maintenant === 0 ? { texte: "—", sens: "egal" } : { texte: "nouveau", sens: "haut" };
-  const pct = Math.round(((maintenant - avant) / avant) * 100);
-  if (pct === 0) return { texte: "stable", sens: "egal" };
-  return { texte: `${pct > 0 ? "+" : "−"}${Math.abs(pct)} %`, sens: pct > 0 ? "haut" : "bas" };
-}
 
 const tnd = (millimes: number) => `${formateMontant(millimes)} TND`;
 const taux = (refusees: number, livrees: number) => (refusees + livrees > 0 ? refusees / (refusees + livrees) : null);

@@ -475,7 +475,7 @@ await etape("« Simuler l'activité » : deux mois et demi de commandes, numéro
 await etape("simuler une seconde fois, posté à la main, est refusé", async () => {
   const r = await posteFiche(ctx, "simuler", { boutique_id: boutiqueId });
   const erreur = parametre(r.location, "erreur");
-  const phrase = "La boutique a déjà des commandes : l'activité ne se simule qu'une fois, sur une boutique neuve.";
+  const phrase = "La boutique a déjà des commandes : l'activité ne se simule qu'une fois.";
   // Comme « remplir » : la phrase de la base telle quelle, sans préambule technique.
   verifie(r.status === 303 && erreur === phrase, `refusé, la raison dite sans préambule : « ${erreur} »`);
   await page.goto(CONSOLE + r.location, { waitUntil: "networkidle" });
