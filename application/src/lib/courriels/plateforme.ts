@@ -1,4 +1,5 @@
 import { deNom } from "@/lib/console/libelles";
+import { enCoursDit, jourEntier, type EnCours } from "@/lib/console/depart";
 import { phraseJoindre, type ContactSkanEcom } from "@/lib/console/joindre";
 import { t } from "@/lib/i18n";
 import { envoyer } from "./envoi";
@@ -131,5 +132,99 @@ export function courrielAdresseChangee(nouvelle: string, k: ContactSkanEcom): Co
     encarts: [{ titre: "Si ce n'est pas vous", lignes: [prevenir(k)] }],
     notes: [question(k)],
     raison: "Vous recevez cet e-mail parce que cette adresse ouvrait un compte SkanEcom.",
+  });
+}
+
+/* ---- La boutique suspendue, fermée, rouverte, effacée (…_depart_d_une_boutique) ---- */
+
+const RAISON_PROPRIETAIRE = "Vous recevez cet e-mail parce que vous êtes propriétaire de cette boutique sur SkanEcom.";
+/** Ce qui attend encore quelqu'un : la vitrine s'arrête, pas les clients. */
+const resteAFaire = (e: EnCours) => {
+  const x = enCoursDit(e);
+  return x.length ? [{ titre: "Ce qui reste à faire", lignes: [...x, "Votre backoffice reste ouvert pour les finir : vos clients attendent encore."] }] : [];
+};
+const leMot = (message: string | null) => (message ? [{ titre: "Le mot de SkanEcom", lignes: message.split(/\n+/) }] : []);
+
+export type NouvelleBoutique = { nom: string; message: string | null; enCours: EnCours; lien: string };
+
+export function courrielSuspendue(b: NouvelleBoutique & { motif: string }, k: ContactSkanEcom): Courriel {
+  return rendre(MARQUE_PLATEFORME, {
+    sujet: `La vitrine ${deNom(b.nom)} est suspendue`,
+    apercu: `${b.motif}. Vos clients ne peuvent plus commander.`,
+    titre: "Votre vitrine est suspendue",
+    paragraphes: [
+      `SkanEcom a suspendu la vitrine ${deNom(b.nom)}. Raison : ${b.motif.charAt(0).toLowerCase()}${b.motif.slice(1)}.`,
+      "Vos clients ne la voient plus et ne peuvent plus commander. Rien n'est effacé : elle rouvre telle quelle.",
+    ],
+    encarts: [...leMot(b.message), ...resteAFaire(b.enCours)],
+    bouton: { libelle: "Ouvrir mon backoffice", url: b.lien },
+    notes: [question(k)],
+    raison: RAISON_PROPRIETAIRE,
+  });
+}
+
+export function courrielFermee(b: NouvelleBoutique & { effacerAvant: string }, k: ContactSkanEcom): Courriel {
+  const jour = jourEntier(b.effacerAvant);
+  return rendre(MARQUE_PLATEFORME, {
+    sujet: `${b.nom} est fermée : reprenez vos données avant le ${jour}`,
+    apercu: `Elles seront effacées au plus tard le ${jour}.`,
+    titre: "Votre boutique est fermée",
+    paragraphes: [
+      `La vitrine ${deNom(b.nom)} n'est plus en ligne. Vos données sont encore là, et elles sont à vous.`,
+      `Téléchargez-les avant le ${jour} : ce jour-là au plus tard, SkanEcom les effacera.`,
+    ],
+    encarts: [
+      ...leMot(b.message), ...resteAFaire(b.enCours),
+      { titre: "Ce que vous pouvez emporter", lignes: ["Commandes, clients, catalogue, stock, avis, devis, pages : un seul fichier.", "Vos photos, rangées par produit."] },
+    ],
+    bouton: { libelle: "Télécharger mes données", url: b.lien },
+    notes: ["Vous avez changé d'avis ? Tant que rien n'est effacé, la boutique peut rouvrir telle quelle.", question(k)],
+    raison: RAISON_PROPRIETAIRE,
+  });
+}
+
+export function courrielRouverte(b: { nom: string; lien: string }, k: ContactSkanEcom): Courriel {
+  return rendre(MARQUE_PLATEFORME, {
+    sujet: `${b.nom} est de nouveau ouverte`,
+    apercu: "Vos clients peuvent commander.",
+    titre: "Votre boutique est rouverte",
+    paragraphes: [`La vitrine ${deNom(b.nom)} est de nouveau en ligne, telle que vous l'aviez laissée. Vos clients peuvent commander dès maintenant.`],
+    bouton: { libelle: "Ouvrir mon backoffice", url: b.lien },
+    notes: ["Avant tout, vérifiez votre stock : il n'a pas bougé pendant la fermeture.", question(k)],
+    raison: RAISON_PROPRIETAIRE,
+  });
+}
+
+/** Trente jours, puis sept jours avant la date promise. */
+export function courrielRappelEffacement(b: { nom: string; effacerAvant: string; jours: number; exportLe: string | null; lien: string }, k: ContactSkanEcom): Courriel {
+  const jour = jourEntier(b.effacerAvant);
+  return rendre(MARQUE_PLATEFORME, {
+    sujet: `Les données ${deNom(b.nom)} seront effacées au plus tard le ${jour}`,
+    apercu: b.exportLe ? "Vous les avez déjà téléchargées une fois." : "Vous ne les avez pas encore téléchargées.",
+    titre: b.jours <= 1 ? "Dernier jour pour vos données" : `Il reste ${b.jours} jours pour vos données`,
+    paragraphes: [
+      `Votre boutique ${b.nom} est fermée. SkanEcom effacera ses données au plus tard le ${jour} : clients, commandes, catalogue, photos.`,
+      b.exportLe
+        ? `Vous les avez déjà téléchargées, le ${jourEntier(b.exportLe)}. Vérifiez que le fichier s'ouvre, et que vous avez aussi pris les photos.`
+        : "Elles sont à vous, et vous ne les avez pas encore téléchargées. Après l'effacement, personne ne pourra vous les rendre.",
+    ],
+    bouton: { libelle: "Télécharger mes données", url: b.lien },
+    notes: [question(k)],
+    raison: RAISON_PROPRIETAIRE,
+  });
+}
+
+/** Le dernier : son compte n'existe peut-être déjà plus. */
+export function courrielEffacee(b: { nom: string }, k: ContactSkanEcom): Courriel {
+  return rendre(MARQUE_PLATEFORME, {
+    sujet: `Les données ${deNom(b.nom)} sont effacées`,
+    apercu: "Ce qui est parti, et ce que nous gardons.",
+    titre: "C'est fait",
+    paragraphes: [
+      `SkanEcom a effacé les données ${deNom(b.nom)} : clients, commandes, catalogue, réglages, accès de l'équipe. Les photos partent avec.`,
+      "Nous gardons le relevé des ventes, sans le nom des acheteurs, les conditions que vous avez acceptées, et le journal des gestes. Les copies de secours, elles, disparaissent d'elles-mêmes en cinq semaines au plus.",
+    ],
+    notes: [question(k)],
+    raison: "Vous recevez cet e-mail parce que vous étiez propriétaire de cette boutique sur SkanEcom.",
   });
 }

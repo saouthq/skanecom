@@ -4,6 +4,7 @@ import Link from "next/link";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { TexteConditions } from "@/components/TexteConditions";
+import { delaiPromis } from "@/lib/console/depart";
 import { dateJournal } from "@/lib/console/libelles";
 import { clientService } from "@/lib/console/service";
 import { exigeAdmin } from "@/lib/console/session";
@@ -29,10 +30,16 @@ const STATUTS: Record<string, string> = { active: "Ouverte", en_preparation: "En
 export default async function Conditions({ searchParams }: { searchParams: Promise<{ ok?: string; erreur?: string; nouvelle?: string }> }) {
   const { user, role } = await exigeAdmin();
   const v = await searchParams;
-  const { data, error } = await clientService().rpc("console_conditions", { p_acteur: user.id });
+  const [{ data, error }, { data: delaiLu }] = await Promise.all([
+    clientService().rpc("console_conditions", { p_acteur: user.id }),
+    clientService().rpc("console_delai_effacement"),
+  ]);
   if (error) throw new Error(`Conditions illisibles : ${error.message}`);
   const d = data as Donnees;
   const superAdmin = role === "super_admin";
+  // Ce que promet le texte en vigueur, face à ce que la console compte : les deux doivent dire pareil.
+  const delai = (delaiLu as number | null) ?? 90;
+  const promis = delaiPromis(d.texte_en_vigueur);
   const enVigueur = d.versions.find((x) => x.version === d.en_vigueur) ?? null;
   const aAccepter = d.en_vigueur ? d.boutiques.filter((b) => b.accord?.version !== d.en_vigueur) : [];
   // Écrire la version suivante : le brouillon part du texte en vigueur.
@@ -156,6 +163,27 @@ export default async function Conditions({ searchParams }: { searchParams: Promi
             </details>
           </section>
         ) : null}
+
+        <section className="carte" aria-labelledby="t-cdt-delai" id="cdt-delai">
+          <div className="carte-tete">
+            <div>
+              <h2 id="t-cdt-delai" className="carte-titre-icone"><Icone nom="horloge" /> Quand une boutique part</h2>
+              <p>Le délai promis avant d&apos;effacer ses données. À la fermeture, le commerçant lit la date dans un e-mail et dans son backoffice ; la console vous la rappelle. Rien ne s&apos;efface tout seul.</p>
+            </div>
+          </div>
+          {promis !== null && promis !== delai ? (
+            <p className="message message-attention">Les conditions en vigueur disent {promis} jours, la console en compte {delai} : mettez-les d&apos;accord.</p>
+          ) : null}
+          {superAdmin ? (
+            <form action="/conditions/delai" method="post" className="cdt-delai">
+              <label htmlFor="cdt-jours">Effacer au plus tard</label>
+              <input id="cdt-jours" name="jours" type="number" className="entree" min={30} max={365} required defaultValue={delai} />
+              <span>jours après la fermeture</span>
+              <button type="submit" className="btn btn-second btn-petit">Enregistrer</button>
+            </form>
+          ) : <p><b>{delai} jours</b> après la fermeture.</p>}
+          <p className="aide">De 30 à 365 jours. Les boutiques déjà fermées gardent la date qu&apos;on leur a dite.</p>
+        </section>
 
         {d.versions.length > 1 ? (
           <section className="carte" aria-labelledby="t-cdt-versions">

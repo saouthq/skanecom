@@ -46,7 +46,7 @@
 //   http://127.0.0.1:54321/vitrine-locale/mode.localhost/
 // Lancé par outils/api-locale.sh. Jamais en production.
 import http from "node:http";
-import { appendFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { appendFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -253,6 +253,20 @@ async function sertFichier(url, res) {
   res.writeHead(404).end();
 }
 
+/* La liste d'un dossier, comme R2.list : les fichiers déposés seulement, mille à la fois,
+   dans l'ordre ; `suite` est le dernier chemin de la page d'avant. */
+async function listeFichiers(req, res) {
+  if (!CLE_DEPOT || req.headers["x-depot-cle"] !== CLE_DEPOT) return res.writeHead(401).end();
+  const u = new URL(req.url, "http://relais");
+  const prefixe = u.searchParams.get("prefixe") ?? "", suite = u.searchParams.get("suite") ?? "";
+  const tous = (await readdir(DEPOSES, { recursive: true, withFileTypes: true }).catch(() => []))
+    .filter((f) => f.isFile()).map((f) => path.relative(DEPOSES, path.join(f.parentPath, f.name)).split(path.sep).join("/"))
+    .filter((c) => c.startsWith(prefixe) && c > suite).sort();
+  const page = tous.slice(0, 1000);
+  res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" })
+    .end(JSON.stringify({ chemins: page, suite: tous.length > page.length ? page.at(-1) : null }));
+}
+
 /* Le dépôt, comme un PUT ou un DELETE sur R2. Seuls les fichiers déposés
    s'effacent : ceux de démonstration restent. */
 function deposeFichier(req, res) {
@@ -303,6 +317,7 @@ http
     res.setHeader("Access-Control-Allow-Headers", "*");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
     if (req.method === "OPTIONS") return res.writeHead(204).end();
+    if (req.url.startsWith("/fichiers-liste")) return listeFichiers(req, res);
     if (req.url.startsWith("/fichiers/") && (req.method === "PUT" || req.method === "DELETE")) return deposeFichier(req, res);
     if (req.url.startsWith("/fichiers/")) return sertFichier(req.url, res);
     if (req.url === "/sms-dev" && req.method === "POST") return recoitSms(req, res);

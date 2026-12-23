@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ETAPES_MISE_EN_PLACE, type MiseEnPlace as DonneesMiseEnPlace } from "@/lib/console/mise-en-place";
 import { clientService } from "@/lib/console/service";
 import { boutiqueConsole } from "@/lib/console/boutique-lue";
@@ -31,6 +31,7 @@ import { Mesure } from "@/components/console/JaugeEnvois";
 import { resumeEcarts, type DonneesDroits } from "@/lib/console/droits";
 import { configSkanFact } from "@/lib/console/skanfact";
 import { Liste } from "@/components/console/Liste";
+import { enCoursDit, enumere, type DepartLu, type EnCours } from "@/lib/console/depart";
 
 /** Ce que rend public.console_tableau pour une boutique, sur la période. */
 type Activite = { id: string; recues: number; livrees: number; refusees: number; chiffre: number; precedent: { recues: number; chiffre: number } };
@@ -70,7 +71,7 @@ export default async function FicheBoutique({ params, searchParams }: {
   const hoteConsole = (await headers()).get("host");
   // Une boutique vide peut recevoir le préréglage d'un métier.
   const vide = f.compteurs.categories === 0 && f.compteurs.produits === 0;
-  const [equipe, { data: miseEnPlace }, { data: dm }, { data: df }, { data: dn }, { data: dp }, { data: dsa }, { data: dt }, { data: dc }, { data: dsu }, { data: dco }, { data: ddr }, { data: dsv }, { data: dbr }, { data: dcg }, { data: der }, { data: dmt }] = await Promise.all([
+  const [equipe, { data: miseEnPlace }, { data: dm }, { data: df }, { data: dn }, { data: dp }, { data: dsa }, { data: dt }, { data: dc }, { data: dsu }, { data: dco }, { data: ddr }, { data: dsv }, { data: dbr }, { data: dcg }, { data: der }, { data: dmt }, { data: dde }, { data: dec }] = await Promise.all([
     equipeDe(b.id),
     clientService().rpc("console_mise_en_place", { p_boutique_id: b.id }),
     // Les métiers : le choix d'une boutique vide, et leur nom au journal.
@@ -95,7 +96,13 @@ export default async function FicheBoutique({ params, searchParams }: {
     lecture("console_conditions_etat", { p_acteur: user.id }),
     lecture("console_erreurs_etat", { p_acteur: user.id }),
     lecture("console_maintenance", { p_acteur: user.id }),
+    // Fermée : la date promise pour ses données ; fermée ou suspendue : ce que ses clients attendent encore.
+    b.statut === "fermee" ? lecture("console_departs") : Promise.resolve({ data: null }),
+    b.statut === "fermee" || b.statut === "suspendue" ? clientService().rpc("console_en_cours", { p_boutique_id: b.id }) : Promise.resolve({ data: null }),
   ]);
+  // Ses données effacées, il n'y a plus de vue d'ensemble : seulement son départ.
+  const sonDepart = ((dde ?? []) as DepartLu[]).find((x) => x.id === b.id);
+  if (sonDepart?.efface_le) redirect(`/boutiques/${b.slug}/depart`);
   // Une démonstration sans commande peut recevoir une activité simulée.
   const { count: nbCommandes } = b.demonstration
     ? await clientService().from("commandes").select("id", { count: "exact", head: true }).eq("boutique_id", b.id)
@@ -128,7 +135,7 @@ export default async function FicheBoutique({ params, searchParams }: {
   const maintenance = (dmt ?? { plateforme: null, boutiques: [] }) as DonneesMaintenance;
   const enPause = maintenance.boutiques.find((x) => x.id === b.id) ?? null;
   const erreurs = ((Array.isArray(der) ? der : []) as ErreursLues).filter((x) => x.boutique_id === b.id);
-  const signaux = ligne ? vigilances([ligne], maintenant, { skanfact: configSkanFact() !== null, sante: sante ? [sante] : [], quotas, surveillance, conditions, erreurs, maintenance }) : [];
+  const signaux = ligne ? vigilances([ligne], maintenant, { skanfact: configSkanFact() !== null, sante: sante ? [sante] : [], quotas, surveillance, conditions, erreurs, maintenance, departs: sonDepart ? [sonDepart] : [] }) : [];
   const clos = activite ? activite.livrees + activite.refusees : 0;
   const suspension = (dsu ?? null) as { motif: string | null; message: string | null; le: string } | null;
   // « À faire maintenant » : le signal le plus pressant ; sinon, en préparation, l'étape suivante.
@@ -138,6 +145,7 @@ export default async function FicheBoutique({ params, searchParams }: {
   const vitrineVide = b.statut === "active" && (miseEnPlace as DonneesMiseEnPlace | null)?.etapes.some((e) => e.cle === "catalogue" && !e.fait);
   // Des commandes à confirmer : ce n'est pas à nous de les confirmer. Appeler le commerçant, ou entrer l'aider.
   const contact = (dc ?? null) as Contact | null;
+  const enCours = dec ? enCoursDit(dec as EnCours) : [];
   const attente = pressants[0]?.cle === `${b.id}:attente`;
   const numeroClient = contact?.telephone ?? contact?.whatsapp ?? null;
   const maintenantFaire: { niveau: string; texte: string; href?: string; geste?: string } = pressants.length
@@ -146,7 +154,10 @@ export default async function FicheBoutique({ params, searchParams }: {
       ? { niveau: "attention", texte: "sa vitrine est ouverte sans un produit à vendre : importez son catalogue.", href: `/boutiques/${b.slug}/import`, geste: "Le catalogue" }
     : b.statut === "en_preparation" && etapeSuivante
       ? { niveau: "info", texte: `${ETAPES_MISE_EN_PLACE[etapeSuivante.cle].titre.toLowerCase()}, l'étape suivante de sa mise en place.`, href: "#t-mise-en-place", geste: "La mise en place" }
-      : { niveau: "calme", texte: b.statut === "suspendue" ? "la boutique est suspendue ; rien d'autre n'attend." : b.statut === "fermee" ? "la boutique est fermée." : "rien ne presse, la boutique tourne." };
+    : enCours.length
+      // Vitrine arrêtée, clients qui attendent encore : « rien à faire » était faux (alpha, N066).
+      ? { niveau: "attention", texte: `${b.statut === "fermee" ? "fermée" : "suspendue"}, avec ${enumere(enCours)} : son équipe doit les finir.`, href: `/boutiques/${b.slug}/support`, geste: "Entrer l'aider" }
+      : { niveau: "calme", texte: b.statut === "suspendue" ? "la boutique est suspendue ; rien d'autre n'attend." : b.statut === "fermee" ? "la boutique est fermée, et plus aucune commande n'est en cours." : "rien ne presse, la boutique tourne." };
   const notes = (dn ?? []) as { id: number; texte: string; epinglee: boolean; le: string; auteur: string | null; vous: boolean; rappel: string | null; rappel_fait_le: string | null }[];
   const aujourdhui = jourTunis();
   // Un rappel venu passe devant (après les épinglées) : c'est ce qu'il y a à faire.
@@ -203,7 +214,7 @@ export default async function FicheBoutique({ params, searchParams }: {
       <p className="fb-maintenant" data-niveau={maintenantFaire.niveau}>
         <Icone nom={maintenantFaire.niveau === "calme" ? "succes" : "alerte"} taille={16} />
         <span><b>{maintenantFaire.niveau === "calme" ? "Rien à faire maintenant" : "À faire maintenant"}</b> : {maintenantFaire.texte}</span>
-        {attente && numeroClient ? <a href={`tel:${numeroClient}`} className="btn btn-primaire btn-petit"><Icone nom="telephone" taille={13} /> Appeler {contact?.nom ?? "le commerçant"}</a> : null}
+        {(attente || (!pressants.length && enCours.length > 0)) && numeroClient ? <a href={`tel:${numeroClient}`} className="btn btn-primaire btn-petit"><Icone nom="telephone" taille={13} /> Appeler {contact?.nom ?? "le commerçant"}</a> : null}
         {maintenantFaire.href ? <Link href={maintenantFaire.href} className="btn btn-second btn-petit">{maintenantFaire.geste} <Icone nom="droite" taille={13} /></Link> : null}
       </p>
 
@@ -433,18 +444,16 @@ export default async function FicheBoutique({ params, searchParams }: {
               {b.statut !== "fermee" && !superAdmin ? (
                 <p className="aide">La fermer, à la fin du contrat : un super-administrateur.</p>
               ) : b.statut !== "fermee" ? (
-                <form action={`/boutiques/${b.slug}/statut`} method="post" className="bt-vie-ligne bt-vie-fermer">
-                  <input type="hidden" name="boutique_id" value={b.id} />
+                <div className="bt-vie-ligne">
                   <span className="bt-vie-titre">Fermer</span>
-                  <label className="opt"><input type="checkbox" name="confirme" value="1" required /> Le contrat est fini : fermer la boutique</label>
-                  <button type="submit" name="statut" value="fermee" className="btn btn-danger btn-petit">Fermer la boutique</button>
+                  <Link href={`/boutiques/${b.slug}/depart`} className="btn btn-second btn-petit"><Icone nom="sortie" taille={14} /> Fermer la boutique…</Link>
                   <span className="aide">
-                    La vitrine n&apos;est plus servie ; commandes et clients sont gardés. Pour remettre ses données au client, ouvrez un
-                    accès support : Réglages → Vos données. Elle peut rouvrir.
+                    À la fin du contrat : ce qui est encore en cours, le mot au commerçant, ses données rendues, puis effacées à la date promise. Rien ne part avec ce bouton : la page
+                    suivante explique, et demande.
                   </span>
-                </form>
+                </div>
               ) : (
-                <p className="aide">Fermée : sa vitrine n&apos;est plus servie. « Rouvrir la boutique », en haut, la rouvre.</p>
+                <p className="aide">Fermée : sa vitrine n&apos;est plus servie. « Rouvrir la boutique », en haut, la rouvre. <Link href={`/boutiques/${b.slug}/depart`} className="btn-lien">Rendre et effacer ses données</Link></p>
               )}
             </div>
           </section>

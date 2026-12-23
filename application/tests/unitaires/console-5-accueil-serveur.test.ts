@@ -56,14 +56,14 @@ function ligne(p: Partial<LignePilotage> & { id: string; nom: string }): LignePi
 const ilYaHeures = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
 
 describe("chargeAccueil — l'état de la plateforme pour l'accueil et la navigation", () => {
-  test("les onze lectures partent ensemble, chacune avec l'acteur (sauf le pilotage)", async () => {
+  test("les douze lectures partent ensemble, chacune avec l'acteur (sauf le pilotage et les départs)", async () => {
     await chargeAccueil("acteur-1");
     expect(appels.map((a) => a.fonction).sort()).toEqual([
-      "console_conditions_etat", "console_envois", "console_erreurs_etat", "console_formules", "console_maintenance",
+      "console_conditions_etat", "console_departs", "console_envois", "console_erreurs_etat", "console_formules", "console_maintenance",
       "console_pilotage", "console_quotas", "console_rappels", "console_sante", "console_surveillance", "console_vigilances_reportees",
     ]);
     for (const a of appels) {
-      if (a.fonction === "console_pilotage") expect(a.args.p_acteur).toBeUndefined();
+      if (a.fonction === "console_pilotage" || a.fonction === "console_departs") expect(a.args.p_acteur).toBeUndefined();
       else expect(a.args.p_acteur).toBe("acteur-1");
     }
   });
@@ -76,6 +76,15 @@ describe("chargeAccueil — l'état de la plateforme pour l'accueil et la naviga
   test("le pilotage illisible fait échouer l'accueil, avec le message de la base", async () => {
     reponses.console_pilotage = { statut: 400, corps: { code: "42501", message: "accès refusé", details: null, hint: null } };
     await expect(chargeAccueil("acteur-1")).rejects.toThrow("Boutiques illisibles : accès refusé");
+  });
+
+  test("une boutique partie se dit effacée une fois ses données parties, et sa date se rappelle avant", async () => {
+    const depart = { slug: "x", nom: "X", demonstration: false, fermee_le: ilYaHeures(2400), effacer_avant: "2027-01-01", jours: 3, effacable: true, export_le: null, efface_le: null, fichiers_restent: false };
+    reponses.console_pilotage = { statut: 200, corps: [ligne({ id: "a", nom: "A", statut: "fermee" }), ligne({ id: "b", nom: "B", statut: "fermee" })] };
+    reponses.console_departs = { statut: 200, corps: [{ ...depart, id: "a" }, { ...depart, id: "b", efface_le: ilYaHeures(1) }] };
+    const r = await chargeAccueil("acteur-1");
+    expect(r.boutiques.map((b) => b.effacee ?? false)).toEqual([false, true]);
+    expect(r.pressants.map((v) => v.cle)).toEqual(["a:depart"]);
   });
 
   test("une base qui ne rend rien donne un accueil vide, sans planter", async () => {

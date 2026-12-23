@@ -77,6 +77,9 @@ export const ACTIONS: Record<string, string> = {
   "export.tableau": "Tableau de bord exporté",
   "export.boutiques": "Liste des boutiques exportée",
   "boutique.contact": "Coordonnées du client",
+  "boutique.effacee": "Données de la boutique effacées",
+  "boutique.fichiers_effaces": "Fichiers de la boutique effacés",
+  "plateforme.delai_effacement": "Délai avant d'effacer une boutique partie",
   "administrateur.double_auth_exigee": "Double authentification de l'équipe SkanEcom : réglage changé",
   "administrateur.double_auth_boutiques": "Double authentification de toutes les boutiques : réglage changé",
   "administrateur.lien_affiche": "Liens d'accès : montrés à qui invite, ou envoyés par e-mail seulement",
@@ -148,6 +151,7 @@ export const ACTIONS: Record<string, string> = {
   "export.commandes": "Commandes exportées", "export.lettre": "Inscrits à la lettre exportés",
   "export.articles": "Articles des commandes exportés", "export.clients": "Clients exportés",
   "export.catalogue": "Catalogue exporté", "export.stock": "Journal du stock exporté",
+  "export.complet": "Toutes les données exportées", "export.photos": "Photos exportées",
   "export.sav": "Demandes de SAV exportées", "export.versements": "Versements des livreurs exportés",
   "catalogue.saisie_serie": "Prix, poids et TVA saisis en série", "prix.pro_en_serie": "Prix pro posés en série",
   "catalogue.geste_groupe": "Geste groupé sur le catalogue", "catalogue.geste_groupe_annule": "Geste groupé sur le catalogue annulé",
@@ -297,6 +301,17 @@ export function changementsJournal(
       if (avant?.statut && apres?.statut) dits.push(`${nom(avant)} → ${nom(apres)}`);
       break;
     }
+    case "boutique.effacee": {
+      const n = (cle: string, un: string) => (typeof apres?.[cle] === "number" ? `${apres[cle].toLocaleString("fr-FR")} ${un}${(apres[cle] as number) > 1 ? "s" : ""}` : null);
+      dits.push(...[n("commandes", "commande"), n("clients", "client"), n("produits", "produit"), apres?.sans_export ? "sans export : le commerçant n'en voulait pas" : null].filter((x) => x !== null));
+      break;
+    }
+    case "boutique.fichiers_effaces":
+      if (typeof apres?.fichiers === "number") dits.push(`${apres.fichiers.toLocaleString("fr-FR")} fichier${apres.fichiers > 1 ? "s" : ""}`);
+      break;
+    case "plateforme.delai_effacement":
+      if (avant?.jours && apres?.jours) dits.push(`${avant.jours} → ${apres.jours} jours`);
+      break;
     case "prospect.etape": {
       const nom = (e: Etat) => LIBELLE_ETAPE[String(e?.etape) as EtapeProspect] ?? String(e?.etape);
       if (avant?.etape && apres?.etape) dits.push(`${l.cible ? `${l.cible} : ` : ""}${nom(avant)} → ${nom(apres)}`);
@@ -359,6 +374,7 @@ const SIGNAUX: Record<string, string> = {
   rappel: "Rappel d'une note", "quota-email": "Quota d'e-mails", "quota-sms": "Quota de SMS",
   "forfait-email": "Forfait d'e-mails du fournisseur", "forfait-sms": "Forfait de SMS du fournisseur",
   erreurs: "Erreurs de l'application", maintenance: "En maintenance",
+  depart: "Données d'une boutique partie à effacer", fichiers: "Fichiers d'une boutique effacée",
   conditions: "Conditions de service non acceptées", envois: "E-mails refusés",
   // La surveillance horaire
   lente: "Vitrine lente", panne: "Vitrine qui ne s'ouvre pas",

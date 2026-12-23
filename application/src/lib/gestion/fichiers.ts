@@ -16,7 +16,9 @@ import { LARGEUR_MIN_DOUBLEE, cheminDemi, nomsDePhoto, urlFichier } from "@/lib/
 
 type R2 = {
   put(cle: string, corps: ArrayBuffer, options: { httpMetadata: { contentType: string; cacheControl: string } }): Promise<unknown>;
-  delete(cle: string): Promise<void>;
+  delete(cle: string | string[]): Promise<void>;
+  get(cle: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;
+  list(options: { prefix: string; cursor?: string; limit?: number }): Promise<{ objects: { key: string }[]; truncated: boolean; cursor?: string }>;
 };
 
 /** Poids maximal d'une photo reçue (le navigateur les réduit d'ordinaire bien avant). */
@@ -238,6 +240,43 @@ export async function retirerFichier(chemin: string): Promise<void> {
     return;
   }
   await (await bucket()).delete(chemin);
+}
+
+/** Lit un fichier entier (l'export des photos) ; `null` s'il n'est plus là. */
+export async function lireFichier(chemin: string): Promise<Uint8Array | null> {
+  if (depotLocal()) {
+    const r = await fetch(urlFichier(chemin), { cache: "no-store" });
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error(`Lecture locale refusée (${r.status})`);
+    return new Uint8Array(await r.arrayBuffer());
+  }
+  const o = await (await bucket()).get(chemin);
+  return o ? new Uint8Array(await o.arrayBuffer()) : null;
+}
+
+/** Les fichiers d'une boutique, mille à la fois. Son dossier finit toujours par « / » :
+ *  celui de « maymar » n'est pas celui de « maymar-2 ». */
+export async function listerFichiers(slug: string, suite: string | null = null): Promise<{ chemins: string[]; suite: string | null }> {
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) throw new Error(`Dossier de fichiers inattendu : « ${slug} »`);
+  const prefixe = `${slug}/`;
+  if (depotLocal()) {
+    const r = await fetch(`${new URL(urlFichier("x")).origin}/fichiers-liste?${new URLSearchParams({ prefixe, ...(suite ? { suite } : {}) })}`,
+      { headers: { "x-depot-cle": cleLocale() }, cache: "no-store" });
+    if (!r.ok) throw new Error(`Liste locale refusée (${r.status})`);
+    return (await r.json()) as { chemins: string[]; suite: string | null };
+  }
+  const l = await (await bucket()).list({ prefix: prefixe, limit: 1000, ...(suite ? { cursor: suite } : {}) });
+  return { chemins: l.objects.map((o) => o.key), suite: l.truncated ? l.cursor ?? null : null };
+}
+
+/** Retire plusieurs fichiers d'un coup (mille au plus, la limite de R2). */
+export async function retirerFichiers(chemins: string[]): Promise<void> {
+  if (chemins.length === 0) return;
+  if (depotLocal()) {
+    for (const c of chemins) await retirerFichier(c);
+    return;
+  }
+  await (await bucket()).delete(chemins);
 }
 
 /* Une photo de produit et sa sœur à mi-largeur. Le navigateur envoie les deux

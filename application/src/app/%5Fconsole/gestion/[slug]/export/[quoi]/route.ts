@@ -1,11 +1,14 @@
 import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session";
 import { vers } from "@/lib/console/http";
 import { EXPORTS, catalogueCsv, versCsv, type ExportCatalogue } from "@/lib/gestion/export";
+import { reponseExport } from "@/lib/gestion/export-serveur";
 import { urlFichier } from "@/lib/photos";
 
 /* ============================================================================
    TÉLÉCHARGER UN EXPORT (B8) — /gestion/<boutique>/export/<jeu>, un fichier
    CSV. La base revérifie le rôle (propriétaire, admin) et trace l'export.
+   « tout » : l'archive de toutes les données ; « photos » : celle des photos
+   (?partie=2 au-delà de deux cents).
    Jamais en cache : ce sont les données des clients.
    ========================================================================== */
 
@@ -13,7 +16,8 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: Request, { params }: { params: Promise<{ slug: string; quoi: string }> }) {
   const { slug, quoi } = await params;
-  if (!EXPORTS[quoi]) return new Response("Export inconnu", { status: 404 });
+  const entier = quoi === "tout" || quoi === "photos" ? quoi : null;
+  if (!entier && !EXPORTS[quoi]) return new Response("Export inconnu", { status: 404 });
   const a = await accesEquipe();
   if (a.etat === "anonyme") return vers(await versConnexion());
   if (a.etat === "aucune") return vers("/refuse");
@@ -22,6 +26,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   if (!boutique) return new Response("Boutique introuvable", { status: 404 });
 
   const sb = await clientSession();
+  if (entier) {
+    const partie = Math.max(1, Math.trunc(Number(new URL(req.url).searchParams.get("partie") ?? 1)) || 1);
+    const r = await reponseExport((n, x) => sb.rpc(n, x), { id: boutique.boutique_id, slug, nom: boutique.nom }, entier, partie, req);
+    return r instanceof Response ? r
+      : vers(`/gestion/${slug}/reglages/donnees?${new URLSearchParams({ erreur: r.erreur, dans: "donnees" })}#t-donnees`);
+  }
   // Les commandes d'une période (tableau de bord, « Une période précise ») : ?du=AAAA-MM-JJ&au=AAAA-MM-JJ.
   const u = new URL(req.url);
   const DATE = /^\d{4}-\d{2}-\d{2}$/;

@@ -46,6 +46,8 @@ create table plateforme.departs (
   efface_le        timestamptz,
   efface_par       uuid references auth.users (id) on delete set null,
   bilan            jsonb,
+  -- Les membres de son équipe qui ont signé le journal, par leur adresse : leur compte parti, le journal dit encore qui.
+  equipe           jsonb,
   -- Les photos sont dans le dépôt de fichiers, hors de la base : elles partent après, par paquets.
   fichiers         integer not null default 0,
   fichiers_le      timestamptz
@@ -98,6 +100,11 @@ returns integer language sql stable security definer set search_path = '' as $$
   select coalesce((select (r.valeur #>> '{}')::integer from plateforme.reglages_plateforme r where r.cle = 'depart.delai_jours'), 90)
 $$;
 revoke execute on function private.depart_delai() from public, anon, authenticated;
+
+create function public.console_delai_effacement()
+returns integer language sql stable security definer set search_path = '' as $$ select private.depart_delai() $$;
+revoke execute on function public.console_delai_effacement() from public, anon, authenticated;
+grant  execute on function public.console_delai_effacement() to service_role;
 
 -- Le temps de se raviser : rien ne s'efface dans la semaine qui suit la fermeture.
 create function private.depart_attente()
@@ -327,7 +334,7 @@ begin
                                 order by k.numero, m.cree_le, m.id), '[]'::jsonb) into v_lignes
         from plateforme.tickets k join plateforme.ticket_messages m on m.ticket_id = k.id
        where k.boutique_id = p_boutique_id and not m.interne and m.texte is not null;
-      v_r := jsonb_build_object('tickets', v_lignes);
+      if jsonb_array_length(v_lignes) > 0 then v_r := jsonb_build_object('tickets', v_lignes); end if;
     end if;
     return jsonb_build_object('tables', v_r, 'suite', false);
   end if;
@@ -630,6 +637,7 @@ declare
   b         plateforme.boutiques;
   d         plateforme.departs;
   v_comptes uuid[];
+  v_equipe  uuid[];
   v_bilan   jsonb;
   v_par     jsonb := '{}'::jsonb;
   v_courriels text[];
@@ -690,6 +698,7 @@ begin
 
   v_courriels := private.courriels_proprietaires(b.id);
   v_comptes   := private.effacement_comptes(b.id);
+  select coalesce(array_agg(m.user_id), '{}') into v_equipe from plateforme.membres m where m.boutique_id = b.id;
   select coalesce(jsonb_agg(x.hote order by x.principal desc, x.hote), '[]'::jsonb) into v_domaines from plateforme.domaines x where x.boutique_id = b.id;
   v_bilan := public.console_depart(p_acteur, b.id) -> 'contenu';
 
@@ -740,6 +749,13 @@ begin
       raise exception 'Arrêté : % ligne(s) restent dans %. Rien n''est effacé', v_n, v_table.tableau using errcode = 'raise_exception', hint = 'garde';
     end if;
   end loop;
+
+  -- Qui a fait quoi doit rester lisible : l'adresse des membres de l'équipe qui ont signé une ligne du journal,
+  -- jamais celle d'un client.
+  update plateforme.departs x
+     set equipe = (select jsonb_object_agg(u.id, u.email) from auth.users u
+                    where u.id = any (v_equipe) and exists (select 1 from plateforme.journal_audit j where j.boutique_id = b.id and j.acteur = u.id))
+   where x.boutique_id = b.id;
 
   -- Les comptes sans autre trace. (On les a choisis avant : on revérifie les trois portes d'entrée.)
   delete from auth.users u
@@ -857,6 +873,8 @@ as $$
        and d.effacer_avant >= private.jour_tunis()
        -- (le jour où elle ferme, le commerçant a déjà lu la date dans l'e-mail de fermeture)
        and d.fermee_le < now() - interval '3 days'
+       -- (un e-mail refusé se retente le lendemain, pas toutes les heures)
+       and coalesce((d.rappels ->> 'essai')::timestamptz, '-infinity') < now() - interval '20 hours'
        and ((d.effacer_avant - private.jour_tunis() <= 7 and not d.rappels ? '7')
             or (d.effacer_avant - private.jour_tunis() between 8 and 30 and not d.rappels ? '30'))
      order by d.effacer_avant limit greatest(p_limite, 0)) x
@@ -871,7 +889,52 @@ security definer
 set search_path = ''
 as $$
   update plateforme.departs d set rappels = d.rappels || jsonb_build_object(p_quand, now())
-   where d.boutique_id = p_boutique_id and p_quand in ('7', '30')
+   where d.boutique_id = p_boutique_id and p_quand in ('7', '30', 'essai')
 $$;
 revoke execute on function public.depart_rappele(uuid, text) from public, anon, authenticated;
 grant  execute on function public.depart_rappele(uuid, text) to service_role;
+
+-- ---------------------------------------------------------------------
+-- 8. Le journal d'une boutique effacée dit encore qui a agi.
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.console_journal(p_acteur uuid, p_boutique_id uuid DEFAULT NULL::uuid, p_genre text DEFAULT NULL::text, p_limite integer DEFAULT 50, p_decalage integer DEFAULT 0, p_du date DEFAULT NULL::date, p_au date DEFAULT NULL::date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  -- 5 000 au plus : l'export ; l'écran en demande 50.
+  v_limite   integer := least(greatest(coalesce(p_limite, 50), 1), 5000);
+  v_decalage integer := greatest(coalesce(p_decalage, 0), 0);
+  v_genre    text := nullif(btrim(coalesce(p_genre, '')), '');
+  -- Les jours de Tunis.
+  v_de       timestamptz := case when p_du is null then null else p_du::timestamp at time zone 'Africa/Tunis' end;
+  v_a        timestamptz := case when p_au is null then null else (p_au + 1)::timestamp at time zone 'Africa/Tunis' end;
+begin
+  perform private.console_exige_admin(p_acteur);
+  return jsonb_build_object(
+    'total', (select count(*) from plateforme.journal_audit j
+               where (p_boutique_id is null or j.boutique_id = p_boutique_id)
+                 and (v_genre is null or split_part(j.action, '.', 1) = v_genre)
+                 and (v_de is null or j.at >= v_de) and (v_a is null or j.at < v_a)),
+    'lignes', coalesce((
+      select jsonb_agg(x order by (x ->> 'id')::bigint desc) from (
+        select jsonb_build_object(
+                 'id', j.id, 'at', j.at, 'action', j.action, 'cible', j.cible, 'avant', j.avant, 'apres', j.apres,
+                 'ip', host(j.ip),
+                 'acteur', coalesce((select u.email::text from auth.users u where u.id = j.acteur),
+                                    -- (une boutique effacée : le compte n'est plus, son adresse reste avec le départ)
+                                    (select d.equipe ->> j.acteur::text from plateforme.departs d where d.boutique_id = j.boutique_id)),
+                 -- Le nom qu'il s'est donné (Mon compte) ; l'adresse reste à côté.
+                 'acteur_nom', (select p.nom from plateforme.profils p where p.user_id = j.acteur),
+                 'boutique', (select jsonb_build_object('slug', b.slug, 'nom', b.nom) from plateforme.boutiques b where b.id = j.boutique_id)) as x
+          from plateforme.journal_audit j
+         where (p_boutique_id is null or j.boutique_id = p_boutique_id)
+           and (v_genre is null or split_part(j.action, '.', 1) = v_genre)
+           and (v_de is null or j.at >= v_de) and (v_a is null or j.at < v_a)
+         order by j.id desc
+         limit v_limite offset v_decalage) t), '[]'::jsonb)
+  );
+end;
+$function$;

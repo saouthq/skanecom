@@ -154,6 +154,7 @@ select throws_ok(format($$ select public.console_regler_delai_effacement(%L, 60)
 select throws_ok(format($$ select public.console_regler_delai_effacement(%L, 5) $$, tests.id('admin_plateforme')), '23514', null, 'ni moins de trente jours');
 select is(public.console_regler_delai_effacement(tests.id('admin_plateforme'), 60), true, 'le délai promis se règle');
 select is(public.console_regler_delai_effacement(tests.id('admin_plateforme'), 60), false, '(le même : rien ne change)');
+select is(public.console_delai_effacement(), 60, 'et se relit');
 select lives_ok(format($$ select public.console_changer_statut(%L, %L, 'fermee') $$, tests.id('admin_plateforme'), tests.id('A')), 'refermée par l''ancien geste');
 reset role;
 select is((select effacer_avant from plateforme.departs where boutique_id = tests.id('A')), (now() at time zone 'Africa/Tunis')::date + 60, 'son départ s''ouvre quand même, au nouveau délai');
@@ -291,6 +292,10 @@ select is((select count(*) from plateforme.journal_audit where boutique_id = tes
 select is((select jsonb_build_array(cible, avant, apres, ip) from plateforme.journal_audit where boutique_id = tests.id('A') and action = 'client.creer' order by id desc limit 1), '[null, null, null, null]'::jsonb, 'sans le téléphone ni le nom d''un client');
 select is((select apres from plateforme.journal_audit where boutique_id = tests.id('A') and action = 'module.activer'), '{"actif": true}'::jsonb, 'le détail des gestes du contrat reste');
 select is((select acteur from plateforme.journal_audit where boutique_id = tests.id('A') and action = 'boutique.effacee'), tests.id('admin_plateforme'), 'qui a effacé');
+select tests.service();
+select is((select x ->> 'acteur' from jsonb_array_elements(public.console_journal(tests.id('admin_plateforme'), tests.id('A')) -> 'lignes') x where x ->> 'action' = 'client.creer' limit 1), 'proprio_a@tests.skanecom.local', 'le journal dit encore qui a agi, même si son compte est parti');
+reset role;
+select ok((select not equipe::text ~ 'client_a' from plateforme.departs where boutique_id = tests.id('A')), 'jamais l''adresse d''un client');
 select ok((select count(*) from plateforme.conditions_acceptations where boutique_id = tests.id('A')) > 0, 'ses conditions acceptées restent');
 select is((select x -> 'courriels' from bilan), '["proprio_a@tests.skanecom.local"]'::jsonb, 'l''adresse du propriétaire est rendue une dernière fois : le prévenir');
 select is((select x #> '{bilan,domaines}' from bilan), '["essai-a.test", "www.essai-a.test"]'::jsonb, 'ses domaines, à débrancher chez l''hébergeur');
@@ -348,6 +353,10 @@ update plateforme.departs set effacer_avant = (now() at time zone 'Africa/Tunis'
 select is(tests.a_rappeler(), null, 'fermée d''aujourd''hui : l''e-mail de fermeture suffit');
 update plateforme.departs set fermee_le = now() - interval '40 days' where boutique_id = tests.id('B');
 select is(tests.a_rappeler(), '30', 'à moins de trente jours, un rappel');
+select tests.service(); select public.depart_rappele(tests.id('B'), 'essai'); reset role;
+select is(tests.a_rappeler(), null, 'refusé par le fournisseur : retenté demain, pas dans l''heure');
+update plateforme.departs set rappels = jsonb_build_object('essai', now() - interval '21 hours') where boutique_id = tests.id('B');
+select is(tests.a_rappeler(), '30', '(le lendemain)');
 select tests.service(); select public.depart_rappele(tests.id('B'), '30'); reset role;
 select is(tests.a_rappeler(), null, 'une seule fois');
 update plateforme.departs set effacer_avant = (now() at time zone 'Africa/Tunis')::date + 6 where boutique_id = tests.id('B');

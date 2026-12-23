@@ -3,7 +3,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { clientService } from "@/lib/console/service";
 import { exigeAdmin } from "@/lib/console/session";
-import { LIBELLES_STATUT, POUR_EQUIPE } from "@/lib/console/libelles";
+import { LIBELLES_STATUT, POUR_EQUIPE, DONNEES_EFFACEES } from "@/lib/console/libelles";
 import { couleursDe, depuis, type LignePilotage, type Vigilance } from "@/lib/console/pilotage";
 import { GROUPES_INFO_COURT, STATUTS_FILTRE, TRIS, filtreBoutiques, lisFiltres, parametres, trieBoutiques } from "@/lib/console/accueil";
 import { chargeAccueil } from "@/lib/console/accueil-serveur";
@@ -281,7 +281,7 @@ export default async function Tableau({ searchParams }: { searchParams: Promise<
                         </span>
                       </td>
                       <td className="discret">{b.hote ?? "—"}</td>
-                      <td><span className={`statut statut-${b.pour_equipe ? "en_preparation" : b.statut}`}>{b.pour_equipe ? POUR_EQUIPE : LIBELLES_STATUT[b.statut] ?? b.statut}</span></td>
+                      <td><span className={`statut statut-${b.pour_equipe ? "en_preparation" : b.statut}`}>{b.pour_equipe ? POUR_EQUIPE : b.effacee ? DONNEES_EFFACEES : LIBELLES_STATUT[b.statut] ?? b.statut}</span></td>
                       <td className={formuleDe.get(b.id) ? "whitespace-nowrap" : "discret whitespace-nowrap"}>{formuleDe.get(b.id) ?? SANS_FORMULE}</td>
                       <td>
                         <span className="mp-mini" title={`${b.mise_en_place.faites} étapes faites sur ${b.mise_en_place.total}`}>

@@ -28,7 +28,7 @@ import { BandeauAnnonces } from "@/components/console/BandeauAnnonces";
 import { BandeauPreparation } from "@/components/console/BandeauPreparation";
 import { BandeauDemonstration } from "@/components/console/BandeauDemonstration";
 import { mesVitrines } from "@/lib/gestion/vitrines";
-import { BandeauSuspension } from "@/components/console/BandeauSuspension";
+import { BandeauSuspension, type EtatArret } from "@/components/console/BandeauSuspension";
 import { BandeauConditions } from "@/components/console/BandeauConditions";
 import { BandeauMaintenance } from "@/components/console/BandeauMaintenance";
 import { attendOuverture } from "@/lib/maintenance";
@@ -88,7 +88,7 @@ export default async function BackofficeBoutique({
   // pas l'un après l'autre : chaque page du backoffice les attend.
   // En une lecture (public.gestion_coquille), partagée par l'essai du layout
   // et son rendu : un Worker gratuit ne permet que 50 appels par requête.
-  const c = await coquilleDe(boutique.boutique_id, boutique.statut === "suspendue");
+  const c = await coquilleDe(boutique.boutique_id, boutique.statut === "suspendue" || boutique.statut === "fermee");
   const [sav, pro, dv, av, pm, ra, pn, vi, lt, sf, an, su, dc, cg, mt, tk, ac] = (["gestion_sav_etat", "gestion_pro_etat", "gestion_devis_etat",
     "gestion_avis_etat", "gestion_promotions_etat", "gestion_alertes_etat", "gestion_paniers_etat", "gestion_visites_etat",
     "gestion_lettre_etat", "gestion_skanfact_etat", "gestion_annonces", "gestion_suspension", "gestion_demandes_etat",
@@ -108,7 +108,7 @@ export default async function BackofficeBoutique({
   // l'ouverture concerne. Un préparateur ou un confirmateur n'y peut rien : rien pour lui.
   const pasOuverte = boutique.statut === "en_preparation" || (boutique.statut === "active" && pause !== null && !pause.plateforme && attendOuverture(pause.message));
   const enPreparation = pasOuverte && PEUT_ECRIRE.includes(boutique.role) && !boutique.support_jusqu_a;
-  const suspension = (su ?? null) as { motif: string | null; message: string | null; le: string | null } | null;
+  const suspension = (su ?? null) as EtatArret | null;
   const annonces = (Array.isArray(an) ? an : []) as AnnonceBoutique[];
   // La facturation SkanFact, si la boutique a le module (ou y reste connectée) : ce que SkanFact a
   // refusé, une connexion coupée ou bientôt expirée. Ce qui attendait une panne repart, en fond.
@@ -340,7 +340,7 @@ export default async function BackofficeBoutique({
       bandeau={boutique.support_jusqu_a || annonces.length || suspension || enPreparation || conditionsAAccepter || pause || boutique.demonstration ? (
         <>
           {pause ? <BandeauMaintenance plateforme={pause.plateforme} message={pause.message} depuis={pause.depuis} /> : null}
-          {suspension ? <BandeauSuspension s={suspension} /> : null}
+          {suspension ? <BandeauSuspension s={suspension} slug={slug} /> : null}
           {conditionsAAccepter ? (
             <BandeauConditions slug={slug} version={conditions!.version!} peutAccepter={Boolean(conditions!.peut_accepter)} proprietaire={conditions!.proprietaire ?? null} />
           ) : null}
