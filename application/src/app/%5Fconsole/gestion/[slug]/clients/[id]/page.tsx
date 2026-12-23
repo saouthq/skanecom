@@ -2,15 +2,19 @@ import { nomsEquipe } from "@/lib/gestion/noms";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { lieu } from "@/lib/commande";
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { Prix } from "@/components/Prix";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { LIBELLES_ORIGINE_REFUS, libelleStatut, lienAppel, lienWhatsApp, quand, telephoneLisible } from "@/lib/gestion/libelles";
-import { LIBELLES_CONFIANCE, NIVEAUX, PEUT_JUGER, pastilleConfiance, verdictClient, type FicheClient } from "@/lib/gestion/clients";
+import { LIBELLES_CONFIANCE, NIVEAUX, PEUT_JUGER, nomOuNumero, pastilleConfiance, prenomDe, societeACote, verdictClient, type FicheClient } from "@/lib/gestion/clients";
+import { PEUT_PREPARER } from "@/lib/gestion/devis";
+import { cadreDeGestion } from "@/lib/gestion/pages";
+import { adresseVitrine } from "@/lib/console/libelles";
 import { CarteComptePro } from "@/components/console/ComptePro";
-import { PEUT_DECIDER_PRO, type FicheComptePro } from "@/lib/gestion/pro";
+import { PEUT_DECIDER_PRO, accesDe, messageCompteOuvert, type FicheComptePro } from "@/lib/gestion/pro";
 import { PEUT_SAISIR } from "@/lib/gestion/saisie";
 
 export const metadata: Metadata = { title: "Client" };
@@ -50,6 +54,9 @@ export default async function FicheClientBackoffice({
   // s'il en existe un d'avant (module coupé depuis).
   const { data: pro } = await sb.rpc("gestion_compte_pro", { p_boutique_id: boutique.boutique_id, p_client_id: c.id });
   const fichePro = pro as FicheComptePro | null;
+  const [cadre, hoteConsole] = await Promise.all([cadreDeGestion(sb, boutique.boutique_id), headers().then((h) => h.get("host"))]);
+  const hote = cadre?.boutique.hote_principal ?? null;
+  const devisActif = Boolean(cadre?.devis);
   // La fidélité (réglage fidelite.actif) : ses bons, ce qui lui manque pour le suivant.
   const { data: fid } = await sb.rpc("gestion_fidelite_client", { p_boutique_id: boutique.boutique_id, p_client_id: c.id });
   const fidelite = fid as { actif: boolean; palier?: number; remise?: number; cumul?: number; reste?: number;
@@ -59,7 +66,8 @@ export default async function FicheClientBackoffice({
   const action = `/gestion/${slug}/clients/${c.id}/action`;
   const confiance = pastilleConfiance(c.niveau_risque);
   const verdict = verdictClient(c);
-  const prenom = (c.nom ?? "").split(/\s+/)[0] || "";
+  const prenom = prenomDe(c);
+  const societe = societeACote(c);
   const maintenant = new Date();
 
   return (
@@ -68,13 +76,14 @@ export default async function FicheClientBackoffice({
         avant={<Link href={`/gestion/${slug}/clients`}><Icone nom="retour" taille={14} /> Clients</Link>}
         titre={
           <>
-            {c.nom ?? "Sans nom"}
+            {nomOuNumero(c)}
             {confiance ? <span className={confiance.classe}>{confiance.texte}</span> : null}
           </>
         }
         description={
           <>
-            <span className="tabular-nums">{telephoneLisible(c.telephone)}</span>
+            {societe ? `${societe} · ` : ""}
+            {c.nom ? <span className="tabular-nums">{telephoneLisible(c.telephone)}</span> : "Nom pas encore donné"}
             {" · "}{c.compte ? "compte client" : c.nb_commandes ? "commande en invité" : "pas encore de commande"}
             {c.email ? <> · {c.email}</> : null}
             {" · client depuis "}{quand(c.depuis, maintenant).replace(/ à .*/, "")}
@@ -90,6 +99,9 @@ export default async function FicheClientBackoffice({
               <Link className="btn btn-second" href={`/gestion/${slug}/commandes/nouvelle?tel=${encodeURIComponent(c.telephone)}`}>
                 <Icone nom="plus" /> Nouvelle commande
               </Link>
+            ) : null}
+            {devisActif && PEUT_PREPARER.includes(boutique.role) ? (
+              <Link className="btn btn-second" href={`/gestion/${slug}/devis/nouveau?client=${c.id}`}><Icone nom="fichier" /> Nouveau devis</Link>
             ) : null}
           </>
         }
@@ -108,6 +120,7 @@ export default async function FicheClientBackoffice({
               <span><b className="tabular-nums">{c.chiffres.livrees}</b> livrée{c.chiffres.livrees > 1 ? "s" : ""}</span>
               <span><b className="tabular-nums">{c.nb_refus}</b> refus</span>
               <span><b><Prix millimes={c.chiffres.encaisse} /></b> {c.chiffres.rembourse ? <>gardés, <Prix millimes={c.chiffres.rembourse} /> rendus</> : "encaissés"}</span>
+              {c.chiffres.du ? <span className={c.chiffres.du.retard_millimes ? "cl-du-retard" : undefined}><b><Prix millimes={c.chiffres.du.du_millimes} /></b> à régler{c.chiffres.du.retard_millimes ? <>, dont <Prix millimes={c.chiffres.du.retard_millimes} /> en retard</> : null}</span> : null}
             </span>
           </p>
         </section>
@@ -218,7 +231,10 @@ export default async function FicheClientBackoffice({
 
           <aside className="pile">
             {fichePro && (fichePro.actif || fichePro.compte) ? (
-              <CarteComptePro fiche={{ ...fichePro, journal: fichePro.journal.map((j) => ({ ...j, auteur: nomDe(j.auteur) })) }} action={action} decide={PEUT_DECIDER_PRO.includes(boutique.role)} maintenant={maintenant} />
+              <CarteComptePro fiche={{ ...fichePro, journal: fichePro.journal.map((j) => ({ ...j, auteur: nomDe(j.auteur) })) }} action={action}
+                ouvrir={`/gestion/${slug}/clients/pros/ouvrir?client=${c.id}`} enLigne={c.compte}
+                whatsapp={lienWhatsApp(c.telephone, messageCompteOuvert(boutique.nom, prenom, hote ? adresseVitrine(hote, hoteConsole) : null, accesDe(fichePro.verification, fichePro.compte?.acces_email)))}
+                decide={PEUT_DECIDER_PRO.includes(boutique.role)} maintenant={maintenant} />
             ) : null}
 
             {/* ---------------- Adresses ---------------- */}
@@ -258,7 +274,15 @@ export default async function FicheClientBackoffice({
                   <input type="hidden" name="action" value="coordonnees" />
                   <div className="champ">
                     <label htmlFor="cl-nom">Nom</label>
-                    <input id="cl-nom" name="nom" required minLength={2} maxLength={80} defaultValue={c.nom ?? ""} autoComplete="off" />
+                    <input id="cl-nom" name="nom" required={!c.raison_sociale} minLength={2} maxLength={80} defaultValue={c.nom_saisi ?? ""} autoComplete="off" placeholder={c.raison_sociale ? "La personne à appeler" : undefined} />
+                  </div>
+                  <div className="champ">
+                    <label htmlFor="cl-raison">Raison sociale <span className="facultatif">(une entreprise)</span></label>
+                    <input id="cl-raison" name="raison_sociale" maxLength={120} defaultValue={c.raison_sociale ?? ""} autoComplete="off" />
+                  </div>
+                  <div className="champ">
+                    <label htmlFor="cl-matricule">Matricule fiscal <span className="facultatif">(facultatif)</span></label>
+                    <input id="cl-matricule" name="matricule" maxLength={40} defaultValue={c.matricule_fiscal ?? ""} autoComplete="off" />
                   </div>
                   <div className="champ">
                     <label htmlFor="cl-telephone">Téléphone</label>

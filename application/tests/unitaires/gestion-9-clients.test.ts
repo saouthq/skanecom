@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  FILTRES_CLIENTS, LIBELLES_CONFIANCE, NIVEAUX, PEUT_JUGER, messageClients, pastilleConfiance, tauxRefus, verdictClient,
+  FILTRES_CLIENTS, LIBELLES_CONFIANCE, NIVEAUX, PEUT_JUGER, lisClient, messageClients, nomOuNumero, pastilleConfiance, prenomDe, societeACote, tauxRefus, verdictClient,
   type FicheClient,
 } from "@/lib/gestion/clients";
 
@@ -139,5 +139,37 @@ describe("messageClients : les mots des refus", () => {
   test("un indice inconnu ou absent rend le message brut", () => {
     expect(messageClients(undefined, "Brut")).toBe("Brut");
     expect(messageClients("autre", "Brut")).toBe("Brut");
+  });
+});
+
+describe("une société sans prénom (N039)", () => {
+  test("sa raison sociale tient lieu de nom ; sans rien, son numéro", () => {
+    expect(nomOuNumero({ nom: "Bâtiplus SARL", telephone: "+21622333444" })).toBe("Bâtiplus SARL");
+    expect(nomOuNumero({ nom: null, telephone: "+21622333444" })).toBe("+216 22 333 444");
+  });
+  test("« Bonjour Walid », jamais « Bonjour Bâtiplus »", () => {
+    expect(prenomDe({ nom: "Walid Hamdi", raison_sociale: "Bâtiplus SARL" })).toBe("Walid");
+    expect(prenomDe({ nom: "Bâtiplus SARL", raison_sociale: "Bâtiplus SARL" })).toBe("");
+    expect(prenomDe({ nom: null })).toBe("");
+  });
+  test("la société à côté du nom, sauf si elle est déjà le nom", () => {
+    expect(societeACote({ nom: "Walid Hamdi", raison_sociale: "Bâtiplus SARL" })).toBe("Bâtiplus SARL");
+    expect(societeACote({ nom: "Bâtiplus SARL", raison_sociale: "Bâtiplus SARL" })).toBeNull();
+    expect(societeACote({ nom: "Walid Hamdi" })).toBeNull();
+  });
+});
+
+describe("lisClient : un client du fichier, ou créé sur place", () => {
+  const f = (o: Record<string, string>) => ({ get: (c: string) => o[c] ?? null });
+  test("sa fiche, et ce qu'on y ajoute", () => {
+    expect(lisClient(f({ client_id: "u", client_email: " a@b.tn " }))).toEqual({ client: { id: "u", email: "a@b.tn" }, pro: false });
+  });
+  test("une nouvelle société, avec son compte professionnel", () => {
+    expect(lisClient(f({ client_raison: "Bâtiplus", client_tel: "22 333 444", client_matricule: "1", client_nom: "Walid", client_pro: "on" })))
+      .toEqual({ client: { telephone: "22 333 444", nom: "Walid", raison_sociale: "Bâtiplus", matricule_fiscal: "1" }, pro: true });
+  });
+  test("rien, ou une adresse seule : personne", () => {
+    expect(lisClient(f({}))).toBeNull();
+    expect(lisClient(f({ client_email: "a@b.tn" }))).toBeNull();
   });
 });

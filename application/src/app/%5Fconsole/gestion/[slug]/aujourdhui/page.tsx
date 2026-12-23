@@ -10,7 +10,7 @@ import { DIRECTION } from "@/lib/gestion/tableau";
 import { COMPTES, ecranFerme } from "@/lib/gestion/roles";
 import { lienModule, phraseModule, type ModuleAFinir } from "@/lib/gestion/modules";
 import { PEUT_DECIDER_PRO } from "@/lib/gestion/pro";
-import { PEUT_CHIFFRER } from "@/lib/gestion/devis";
+import { PEUT_CHIFFRER, PEUT_PREPARER } from "@/lib/gestion/devis";
 import { PEUT_MODERER } from "@/lib/gestion/avis";
 import { PEUT_PREVENIR } from "@/lib/gestion/reassort";
 import { PEUT_RELANCER } from "@/lib/gestion/paniers";
@@ -72,7 +72,7 @@ type Etat = {
     precommandes?: number;
   };
   journee: { recues: number; livrees: number; refusees: number; recues_millimes: number | null; livrees_millimes: number | null };
-  modules: { sav: number | null; devis: number | null; avis: number | null; comptes_pro: number | null };
+  modules: { sav: number | null; devis: number | null; devis_finissent?: number | null; avis: number | null; comptes_pro: number | null };
   stock: {
     ruptures: number;
     bas: number;
@@ -216,8 +216,8 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
       : []),
     ...(c.precommandes
       ? [{ cle: "precommandes", nombre: c.precommandes, icone: "calendrier" as const, href: `${base}?etape=precommandes`,
-          titre: c.precommandes > 1 ? "Précommandes en attente" : "Précommande en attente", enCours: true,
-          detail: "Elles attendent leur arrivage : à la réception, elles sont servies d'abord et passent « À préparer ».",
+          titre: c.precommandes > 1 ? "Commandes qui attendent des pièces" : "Commande qui attend des pièces", enCours: true,
+          detail: "Précommandées, ou d'un devis accepté avant que tout soit en stock : à la réception, elles sont servies d'abord et passent « À préparer ».",
           action: { href: `${base}/produits/arrivages`, libelle: "Voir les arrivages" } }]
       : []),
     ...(c.retraits_prets
@@ -238,6 +238,10 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
     ...(e.modules.devis !== null
       ? [{ cle: "devis", nombre: e.modules.devis, icone: "fichier" as const, href: `${base}/devis`, roles: PEUT_CHIFFRER,
           titre: "Devis à chiffrer", detail: e.modules.devis ? "Des listes de chantier attendent vos prix." : "Aucune demande de devis en attente." }]
+      : []),
+    ...(e.modules.devis_finissent
+      ? [{ cle: "devis_finissent", nombre: e.modules.devis_finissent, icone: "horloge" as const, href: `${base}/devis?filtre=envoyes`, roles: PEUT_PREPARER,
+          titre: "Devis qui expirent", detail: "Sans réponse, et plus valables d'ici deux jours : un appel, ou renvoyez-les." }]
       : []),
     ...(e.modules.avis !== null
       ? [{ cle: "avis", nombre: e.modules.avis, icone: "etoile" as const, href: `${base}/avis`, roles: PEUT_MODERER,

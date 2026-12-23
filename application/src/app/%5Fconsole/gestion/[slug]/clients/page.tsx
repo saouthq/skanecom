@@ -7,7 +7,7 @@ import { Pagination } from "@/components/console/Pagination";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { quand, telephoneLisible } from "@/lib/gestion/libelles";
-import { FILTRES_CLIENTS, pastilleConfiance, type ListeClients } from "@/lib/gestion/clients";
+import { FILTRES_CLIENTS, pastilleConfiance, type ListeClients, nomOuNumero, societeACote } from "@/lib/gestion/clients";
 import { RaccourciRecherche } from "@/components/console/Raccourcis";
 import { PEUT_DECIDER_PRO } from "@/lib/gestion/pro";
 import { PEUT_SAISIR } from "@/lib/gestion/saisie";
@@ -70,7 +70,7 @@ export default async function Clients({
             <label htmlFor="q" className="sr-only">Chercher un client</label>
             <span className="bo-recherche-champ">
               <Icone nom="recherche" />
-              <input id="q" name="q" type="search" className="entree" defaultValue={q} placeholder="Nom, numéro ou e-mail" autoComplete="off" />
+              <input id="q" name="q" type="search" className="entree" defaultValue={q} placeholder="Nom, société, numéro ou e-mail" autoComplete="off" />
               <kbd className="bo-recherche-touche" aria-hidden="true">/</kbd>
             </span>
             <RaccourciRecherche cible="q" />
@@ -131,10 +131,10 @@ export default async function Clients({
             return (
               <li key={c.id} className="cat-ligne">
                 <Link href={`${base}/${c.id}`} className="cat-ligne-lien cl-ligne-lien">
-                  <span className="initiale cl-initiale" style={styleAvatar(c.nom ?? "?")} aria-hidden="true">{initiales(c.nom ?? "?")}</span>
+                  <span className="initiale cl-initiale" style={styleAvatar(nomOuNumero(c))} aria-hidden="true">{initiales(c.nom ?? "?")}</span>
                   <span className="cat-ligne-nom">
-                    <strong>{c.nom ?? "Sans nom"}</strong>
-                    <span className="tabular-nums">{telephoneLisible(c.telephone)}</span>
+                    <strong>{nomOuNumero(c)}</strong>
+                    <span className="tabular-nums">{societeACote(c) ? `${societeACote(c)} · ` : ""}{c.nom ? telephoneLisible(c.telephone) : "Nom pas encore donné"}</span>
                   </span>
                   <span className="cl-ligne-etat">
                     {confiance ? <span className={confiance.classe}>{confiance.texte}</span> : null}

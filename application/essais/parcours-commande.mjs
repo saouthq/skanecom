@@ -671,7 +671,7 @@ if (joue("precommande")) {
     await page.waitForURL(/\/commande\/merci$/, { timeout: 15000 });
     await page.locator(".merci").waitFor();
     const merci = await page.locator(".merci").innerText();
-    verifie(merci.includes("L'arrivage") && merci.includes("Précommande"), "la page de fin : l'étape « L'arrivage », la ligne « Précommande »");
+    verifie(merci.includes("L'arrivage") && merci.includes("À recevoir"), "la page de fin : l'étape « L'arrivage », la ligne « À recevoir »");
     const cle = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
     const [c] = await (await fetch(`${RELAIS}/rest/v1/commandes?boutique_id=eq.00000000-0000-4000-8000-000000000003&contact_telephone=eq.%2B21620555888&select=en_attente_arrivage`, {
       headers: { apikey: cle, authorization: `Bearer ${cle}` },
@@ -980,8 +980,8 @@ if (joue("quincaillerie")) {
     await clic(page, page.getByRole("button", { name: "Envoyer la demande de devis" }));
     await page.locator(".devis-envoyee").waitFor({ timeout: 8000 });
     const numero = (await page.locator(".devis-envoyee h2").innerText()).match(/DEV-\d+/)?.[0] ?? "";
-    verifie(numero === "DEV-00003", `la demande part (${numero}), le panier devient une demande`);
-    verifie(await courrielRecu("gerant@quincaillerie.test", "Demande de devis DEV-00003 de Atelier Hédi"), "et le gérant reçoit la liste par e-mail, sans ouvrir son backoffice");
+    verifie(/^DEV-\d{5}$/.test(numero), `la demande part (${numero}), le panier devient une demande`);
+    verifie(await courrielRecu("gerant@quincaillerie.test", `Demande de devis ${numero} de Atelier Hédi`), "et le gérant reçoit la liste par e-mail, sans ouvrir son backoffice");
     await previensEquipe(false);
     await capture(page, "quincaillerie-devis-envoye");
     // La boutique chiffre et envoie (clé de service de l'API locale, comme le ferait le backoffice).

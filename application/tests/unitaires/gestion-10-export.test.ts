@@ -44,13 +44,19 @@ function cellule(quoi: string, ligne: Record<string, unknown>, cle: string): str
 }
 
 describe("EXPORTS — les jeux proposés au téléchargement", () => {
-  test("les huit jeux de l'écran « Vos données » existent, chacun avec un titre et une aide", () => {
-    expect(Object.keys(EXPORTS)).toEqual(["commandes", "articles", "clients", "catalogue", "stock", "sav", "lettre", "versements"]);
+  test("les neuf jeux de l'écran « Vos données » existent, chacun avec un titre et une aide", () => {
+    expect(Object.keys(EXPORTS)).toEqual(["commandes", "articles", "clients", "catalogue", "stock", "sav", "lettre", "versements", "reglements"]);
     for (const jeu of Object.values(EXPORTS)) {
       expect(jeu.titre.length).toBeGreaterThan(0);
       expect(jeu.aide.length).toBeGreaterThan(0);
       expect(jeu.colonnes.length).toBeGreaterThan(0);
     }
+  });
+
+  test("un règlement reçu : son moyen et le motif de son annulation, en mots", () => {
+    const csv = versCsv("reglements", [{ recu_le: "2026-12-23", client: "Bâtiplus SARL", moyen: "cheque", reference: "0012345", commande: "K-1", montant: 56000, recu_en_tout: 100000, annule_motif: "impaye" }]);
+    expect(csv).toContain("23/12/2026;Bâtiplus SARL;;Chèque;0012345;K-1;56,000;100,000;");
+    expect(csv).toContain(";Revenu impayé");
   });
 
   test("dans un même jeu, deux colonnes ne lisent jamais la même clé ni ne portent le même titre", () => {
@@ -60,9 +66,10 @@ describe("EXPORTS — les jeux proposés au téléchargement", () => {
     }
   });
 
-  test("le SAV dépend de son module, la lettre de son réglage ; les autres sont toujours là", () => {
+  test("le SAV dépend de son module, la lettre et les règlements à échéance de leur réglage ; les autres sont toujours là", () => {
     expect(EXPORTS.sav.module).toBe("sav");
     expect(EXPORTS.lettre.reglage).toBe("vitrine.lettre");
+    expect(EXPORTS.reglements.reglage).toBe("paiement.echeance");
     for (const cle of ["commandes", "articles", "clients", "catalogue", "stock", "versements"]) {
       expect(EXPORTS[cle].module).toBeUndefined();
       expect(EXPORTS[cle].reglage).toBeUndefined();

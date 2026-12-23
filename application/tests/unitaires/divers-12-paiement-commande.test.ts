@@ -43,12 +43,17 @@ globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
 }) as typeof fetch;
 
 const { chiffrer } = await import("@/lib/gestion/chiffre");
-const { contexteKonnect, ouvrirPourCommande, relirePaiement } = await import("@/lib/paiement/commande");
+// La vitrine lit l'état du paiement d'une commande avec la clé publique, comme la page de fin.
+const vraiSupabase = { ...(await import("@/lib/supabase")) };
+let etat: unknown = null;
+mock.module("@/lib/supabase", () => ({ ...vraiSupabase, supabase: { rpc: async (nom: string, args: Record<string, unknown>) => { rpcs.push({ nom, args }); return { data: etat, error: null }; } } }));
+const { contexteKonnect, ouvrirPourCommande, regleAEcheance, relirePaiement } = await import("@/lib/paiement/commande");
 
 const erreurs = spyOn(console, "error").mockImplementation(() => {});
 
 afterAll(() => {
   mock.module("@/lib/console/service", () => vraiService);
+  mock.module("@/lib/supabase", () => vraiSupabase);
   globalThis.fetch = fetchAvant;
   erreurs.mockRestore();
   for (const k of ENV) {
@@ -262,5 +267,17 @@ describe("relirePaiement — relire chez Konnect, puis noter", () => {
     expect(await relirePaiement("ref42abcdef")).toEqual({ statut: "en_attente", numero: "CMD-2026-00042" });
     expect(appels[0].url).toStartWith("https://api.konnect.network/");
     expect(rpc("konnect_noter")).toMatchObject({ p_statut: "echoue", p_montant_paye: null });
+  });
+});
+
+describe("regleAEcheance — sans paiement à la livraison, qui part payer en ligne", () => {
+  test("un client professionnel à échéance n'y part pas ; les autres, si", async () => {
+    etat = { mode_paiement: "echeance" };
+    expect(await regleAEcheance(BOUTIQUE, "K-1", "jeton")).toBe(true);
+    expect(rpc("vitrine_paiement")).toEqual({ p_boutique_id: BOUTIQUE, p_numero: "K-1", p_jeton: "jeton" });
+    etat = { mode_paiement: "cod" };
+    expect(await regleAEcheance(BOUTIQUE, "K-1", "jeton")).toBe(false);
+    etat = null;
+    expect(await regleAEcheance(BOUTIQUE, "K-1", "jeton")).toBe(false);
   });
 });

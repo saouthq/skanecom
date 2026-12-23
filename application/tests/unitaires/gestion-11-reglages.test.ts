@@ -186,10 +186,11 @@ describe("SECTIONS et TITRES_SECTIONS : les champs de l'écran", () => {
     expect(new Set(cles).size).toBe(cles.length);
   });
 
-  test("les paiements : à la livraison et en ligne (Konnect), deux cases", () => {
+  test("les paiements : à la livraison, en ligne (Konnect), à échéance pour les professionnels ; trois cases", () => {
     expect(SECTIONS.paiement).toEqual([
       { cle: "paiement.cod_actif", genre: "booleen" },
       { cle: "paiement.konnect_actif", genre: "booleen" },
+      { cle: "paiement.echeance", genre: "booleen" },
     ]);
   });
 

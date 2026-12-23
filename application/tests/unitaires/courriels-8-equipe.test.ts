@@ -128,6 +128,18 @@ describe("Un devis est demandé", () => {
   });
 });
 
+describe("Un devis est refusé par le client", () => {
+  test("son numéro, sa raison, et le bouton vers le devis ; sans adresse, pas de bouton", () => {
+    const refus = pro({ numero: "DEV-00003", message: "Trouvé moins cher", contact: null }, { id: 9, genre: "devis_reponse" });
+    const c = courrielPourEquipe(marque, refus, "https://app.skanecom.tn");
+    expect(c.sujet).toBe("Bâtiplus SARL refuse le devis DEV-00003");
+    expect(c.texte).toContain("Son message :\nTrouvé moins cher\n");
+    expect(c.html).toContain("/gestion/khelil/devis/DEV-00003");
+    expect(courrielPourEquipe(marque, { ...refus, demande: { ...refus.demande, numero: undefined } }, null).texte).not.toContain("Voir le devis");
+    expect(courrielPourEquipe(marque, { ...refus, demande: { ...refus.demande, numero: undefined } }, "https://app.skanecom.tn").html).toContain("/gestion/khelil/devis/");
+  });
+});
+
 describe("La file", () => {
   const notes = () => rpcs.filter((r) => r.nom === "courriels_equipe_noter").map((r) => r.args);
 

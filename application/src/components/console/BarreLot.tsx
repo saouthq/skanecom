@@ -48,9 +48,10 @@ export function BarreLot({ formulaire, geste, transporteur = "", connus = [] }: 
     setN(coche ? total : 0);
     setDu(coche ? toutes.reduce((somme, c) => somme + (Number(c.dataset.encaisser) || 0), 0) : 0);
   };
+  // Rien à encaisser sur ce qui est coché (payé en ligne, réglé à échéance) : on ne dit pas « payées ».
   const libelle = geste === "expedier"
     ? `Remettre au livreur${n ? ` (${n})` : ""}`
-    : `Marquer livrées, payées${n ? ` (${n})` : ""}`;
+    : `Marquer livrées${n && !du ? "" : ", payées"}${n ? ` (${n})` : ""}`;
 
   return (
     <div className="bo-lot" data-vide={n === 0 ? "" : undefined} role="group" aria-label={geste === "expedier" ? "Remettre plusieurs colis au livreur" : "Le point du livreur"}>

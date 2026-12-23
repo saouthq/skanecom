@@ -50,6 +50,8 @@ type Ligne = {
   total_millimes: number;
   /** Payée en ligne (Konnect, montant reçu) : le livreur n'encaisse rien (migration …_point_livreur). */
   payee_en_ligne?: boolean;
+  /** Le client règle la boutique par chèque ou virement : le livreur n'encaisse rien non plus (…_paiement_a_echeance). */
+  a_echeance?: boolean;
   origine: string;
   articles: number;
   premier_article: string | null;
@@ -58,6 +60,7 @@ type Ligne = {
   client: { nb_commandes: number; nb_refus: number; niveau_risque: string; compte: boolean } | null;
   /** Elle attend un arrivage (précommande) : la date prévue du dernier. */
   arrivage_prevu?: string | null;
+  attend_pieces?: boolean;
   /** Qui s'en occupe (migration 125500) : son adresse, et si c'est moi. */
   pris_par?: string | null;
   a_moi?: boolean;
@@ -87,7 +90,7 @@ function bilanLot(fait: string | undefined, n: string | undefined, ignorees: str
   const s = k > 1 ? "s" : "";
   const fait_ = fait === "lot-expedier"
     ? (k ? `${k} commande${s} remise${s} au livreur.` : "Aucune commande remise au livreur.")
-    : (k ? `${k} colis livré${s} : le livreur a encaissé.` : "Aucun colis marqué livré.");
+    : (k ? `${k} colis livré${s}.` : "Aucun colis marqué livré.");
   const cote = (ignorees ?? "").split(",").filter(Boolean);
   return cote.length
     ? `${fait_} Laissée${cote.length > 1 ? "s" : ""} de côté (elle${cote.length > 1 ? "s avaient" : " avait"} bougé entre-temps, ou ne va pas au livreur) : ${cote.join(", ")}.`
@@ -185,7 +188,7 @@ export default async function Commandes({
       <EnTetePage
         titre="Commandes"
         description={etape.cle === "a_confirmer" ? (appelle ? "La plus ancienne en haut : c'est elle qu'on appelle d'abord." : "La plus ancienne en haut. L'équipe des appels les confirme.")
-          : etape.cle === "precommandes" ? "Elles attendent leur arrivage : à la réception (Catalogue → Arrivages), elles sont servies dans l'ordre et passent « À préparer »." : undefined}
+          : etape.cle === "precommandes" ? "Des pièces sont à recevoir. À la réception (Catalogue → Arrivages), elles sont servies dans l'ordre et passent « À préparer »." : undefined}
         actions={
           <>
             <form role="search" method="get" action={`/gestion/${slug}`} className="bo-recherche">
@@ -291,7 +294,7 @@ export default async function Commandes({
               <li key={c.numero} className="bo-ligne" data-statut={c.statut}>
                 {geste && c.statut === statutLot && c.mode_livraison === "domicile" ? (
                   <label className="bo-coche">
-                    <input type="checkbox" form={FORMULAIRE_LOT} name="n" value={c.numero} data-encaisser={c.payee_en_ligne ? 0 : c.total_millimes}
+                    <input type="checkbox" form={FORMULAIRE_LOT} name="n" value={c.numero} data-encaisser={c.payee_en_ligne || c.a_echeance ? 0 : c.total_millimes}
                            aria-label={`${geste === "expedier" ? "Remettre au livreur" : "Livrée"} : ${c.numero}, ${c.contact_nom}`} />
                   </label>
                 ) : null}
@@ -319,14 +322,15 @@ export default async function Commandes({
                     {c.premier_article ? <span> · {c.premier_article}</span> : null}
                   </span>
                   <span className="bo-badges ui-etats">
-                    {c.arrivage_prevu ? (
-                      <span className="ui-etat ui-etat-bleu"><Icone nom="calendrier" taille={12} /> Attend l&apos;arrivage · {jourArrivageCourt(c.arrivage_prevu)}</span>
+                    {c.attend_pieces ? (
+                      <span className="ui-etat ui-etat-bleu"><Icone nom="calendrier" taille={12} /> {c.arrivage_prevu ? <>Attend l&apos;arrivage · {jourArrivageCourt(c.arrivage_prevu)}</> : "Attend des pièces"}</span>
                     ) : null}
                     {c.mode_livraison === "retrait" ? <span className="ui-etat ui-etat-violet"><Icone nom="boutique" taille={12} /> À retirer</span> : null}
                     {/* Où prendre les pièces ; d'où elle part, aux autres étapes. */}
                     {c.lieu ? <span className={c.prises && c.prises.length > 1 ? "ui-etat ui-etat-ambre" : "ui-etat"}><Icone nom="lieu" taille={12} /> {ouPrendre(c.prises) ?? c.lieu}</span> : null}
                     {/* Le livreur n'encaisse rien pour elle : la liste le dit, la barre du point ne la compte pas. */}
                     {c.payee_en_ligne ? <span className="ui-etat ui-etat-vert"><Icone nom="coche" taille={12} /> Payée en ligne</span> : null}
+                    {c.a_echeance ? <span className="ui-etat"><Icone nom="billet" taille={12} /> Chèque ou virement</span> : null}
                     {c.statut === "expediee" && c.transporteur ? <span className="ui-etat"><Icone nom="camion" taille={12} /> {c.transporteur}</span> : null}
                     {c.a_moi ? <span className="ui-etat ui-etat-violet"><Icone nom="personne" taille={12} /> À moi</span>
                       : c.pris_par ? <span className="ui-etat"><Icone nom="personne" taille={12} /> {c.pris_par.split("@")[0]}</span> : null}

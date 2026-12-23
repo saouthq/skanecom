@@ -9,6 +9,8 @@ import { clientSession, exigeMembre } from "@/lib/console/session";
 import { lieu, type Magasin } from "@/lib/commande";
 import { telephoneLisible } from "@/lib/gestion/libelles";
 import { urlFichier } from "@/lib/photos";
+import { formatePrix } from "@/lib/prix";
+import { direReglement, parMoyen, type ReglementConvenu } from "@/lib/reglement";
 
 /* ============================================================================
    LE REÇU D'UNE COMMANDE — à remettre au client : au comptoir surtout (il
@@ -30,6 +32,8 @@ type Fiche = {
   livree_le: string | null;
   mode_paiement: string;
   statut_paiement: string;
+  /** Par chèque ou virement, à échéance (paiement.echeance) ; null : à la livraison ou en ligne. */
+  reglement?: ReglementConvenu | null;
   mode_livraison: "domicile" | "retrait";
   retrait: Magasin | null;
   contact: { nom: string; telephone: string };
@@ -101,8 +105,11 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
 
   const retrait = f.mode_livraison === "retrait";
   const remiseLots = f.lignes.reduce((s, l) => s + l.remise_lot_millimes, 0);
-  const paye = f.sur_place || f.statut_paiement === "paye";
+  const paye = (f.sur_place && !f.reglement) || f.statut_paiement === "paye";
   const payeLe = f.livree_le ?? f.cree_le;
+  // Un client professionnel qui règle à échéance : ni le livreur ni le comptoir n'encaisse, le reçu ne le dit donc pas.
+  const convenu = f.reglement ?? null;
+  const recu = convenu?.regle_millimes ?? 0;
   const raison = r.get("legal.raison_sociale");
   const adresse = r.get("legal.adresse") || (f.retrait ? `${f.retrait.adresse}, ${f.retrait.ville}` : "");
 
@@ -190,7 +197,11 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
         </dl>
 
         <p className={paye ? "rcu-paiement rcu-paye" : "rcu-paiement"}>
-          {f.sur_place
+          {convenu
+            ? paye
+              ? `Réglé ${parMoyen(convenu.moyen)}.`
+              : `À régler ${direReglement(convenu)}${recu > 0 ? ` : ${formatePrix(recu)} reçus, ${formatePrix(f.total_millimes - recu)} restent dus` : ""}.`
+            : f.sur_place
             ? `Payé au comptoir le ${DATE.format(new Date(payeLe))}.`
             : paye
               ? "Payé en ligne."

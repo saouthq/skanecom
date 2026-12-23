@@ -27,11 +27,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const sb = await clientSession();
   const { data, error } = await sb.rpc("gestion_enregistrer_client", {
     p_boutique_id: boutique.boutique_id, p_client_id: null, p_nom: t("nom"), p_telephone: t("telephone"), p_email: t("email"),
+    p_raison_sociale: t("raison_sociale"), p_matricule: t("matricule"),
   });
   if (error) {
     return vers(`${clients}/nouveau?${new URLSearchParams({
-      erreur: ["nom", "telephone", "email", "double"].includes(error.hint ?? "") ? `${error.message}.` : messageClients(error.hint, error.message),
-      nom: t("nom"), telephone: t("telephone"), email: t("email"),
+      erreur: ["nom", "telephone", "email", "double", "raison_sociale", "matricule", "facturation"].includes(error.hint ?? "") ? `${error.message}.` : messageClients(error.hint, error.message),
+      nom: t("nom"), telephone: t("telephone"), email: t("email"), raison_sociale: t("raison_sociale"), matricule: t("matricule"),
     })}`);
   }
   const r = data as { id: string; nom: string };

@@ -379,6 +379,18 @@
         ]
       }
     },
+    "paiement.echeance": {
+      "effet": "un client professionnel règle par chèque ou virement, à échéance ; rien à encaisser à la livraison",
+      "etats": {
+        "non": [
+          "supabase/tests/272_paiement_a_echeance.sql » 'paiement.echeance' éteint : pas de chèque à trente jours"
+        ],
+        "oui": [
+          "supabase/tests/272_paiement_a_echeance.sql » 'paiement.echeance' allumé, rien de dit, aucune condition au client : à la livraison",
+          "supabase/tests/272_paiement_a_echeance.sql » la direction accorde un chèque à 30 jours : pas de date tant que rien n'est livré"
+        ]
+      }
+    },
     "seo.flux_google": {
       "effet": "le flux produits pour Google Merchant Center",
       "etats": {

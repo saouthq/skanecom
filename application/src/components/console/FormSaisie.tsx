@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import Image from "@/components/ImageFichier";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Icone } from "./Icone";
-import { ScanCode, type Lecture } from "./ScanCode";
-import { adresseDesCodes, useArticleDuCode } from "./CodesBarres";
-import { urlFichier } from "@/lib/photos";
+import { ChoixReglement } from "./ChoixReglement";
+import { RechercheArticle, Vignette } from "./RechercheArticle";
+import type { Lecture } from "./ScanCode";
+import { direReglement, type Reglement } from "@/lib/reglement";
 import { formatePrix } from "@/lib/prix";
 import { millimes } from "@/lib/console/import";
 import { chiffresLatins } from "@/lib/chiffres";
@@ -47,7 +47,6 @@ const numeroComplet = (t: string) => {
   const c = chiffres(t);
   return c.length === 8 || (c.length === 11 && c.startsWith("216"));
 };
-const normalise = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 export function FormSaisie({
   base,
@@ -75,8 +74,6 @@ export function FormSaisie({
   // La dernière réponse de la base, pour quel numéro ; pour quelle saisie.
   const [trouve, setTrouve] = useState<{ tel: string; client: ClientSaisi | null } | null>(null);
   const [lignes, setLignes] = useState<Ligne[]>([]);
-  const [recherche, setRecherche] = useState("");
-  const [active, setActive] = useState(0);
   const [mode, setMode] = useState<"domicile" | "retrait" | "comptoir">(auMagasin ? "comptoir" : "domicile");
   // Le magasin de retrait, parmi ceux de la boutique (…_magasins_retrait) : un seul, rien à choisir.
   const magasins = saisie.magasins ?? [];
@@ -91,6 +88,8 @@ export function FormSaisie({
   const [offerte, setOfferte] = useState(false);
   const [confirmee, setConfirmee] = useState(true);
   const [note, setNote] = useState("");
+  // Un client professionnel, et la boutique fait des échéances (réglage paiement.echeance) : ses conditions, ou d'autres (la direction).
+  const [regle, setRegle] = useState<{ moyen: string; delai: string } | null>(null);
   const [reponse, setReponse] = useState<{ requete: string; chiffrage: Chiffrage | null; erreur: { texte: string; indice?: string } | null } | null>(null);
 
   // Toutes les déclinaisons, par identifiant.
@@ -111,7 +110,8 @@ export function FormSaisie({
       .then(({ client: c }) => {
         setTrouve({ tel, client: c });
         if (c?.connu) {
-          if (c.nom) setNom((n) => n || c.nom || "");
+          // (une raison sociale peut dépasser les 80 signes d'un nom : la commande la refuserait)
+          if (c.nom) setNom((n) => n || (c.nom ?? "").slice(0, 80).trim());
           if (c.email) setEmail((e) => e || c.email || "");
         }
       })
@@ -154,56 +154,17 @@ export function FormSaisie({
   const erreurChiffrage = aJour ? reponse.erreur : null;
   const manqueIci = mode === "comptoir" ? (chiffrage?.lieux?.find((l) => l.id === lieu)?.manquent ?? 0) : 0;
 
-  // Les codes-barres de la boutique : lus par la caméra (« Scanner ») ou tapés par une douchette dans la recherche.
-  const references = useMemo(
-    () => new Map(saisie.produits.flatMap((p) => p.variantes.map((d) => [d.sku.toUpperCase(), d.id] as const))),
-    [saisie.produits],
-  );
-  const articleDuCode = useArticleDuCode(adresseDesCodes(base), references);
-  // La recherche d'articles : nom, marque, référence, déclinaison — ou son code-barres, en entier.
-  const mots = normalise(recherche.trim()).split(/\s+/).filter(Boolean);
-  const resultats = useMemo(() => {
-    if (mots.length === 0) return [] as Trouvee[];
-    const r: Trouvee[] = [];
-    const duCode = mots.length === 1 ? articleDuCode(recherche) : null;
-    if (duCode) {
-      for (const p of saisie.produits) {
-        const d = p.variantes.find((x) => x.id === duCode);
-        if (d) { r.push({ produit: p, declinaison: d }); break; }
-      }
-    }
-    for (const p of saisie.produits) {
-      for (const d of p.variantes) {
-        if (d.id === duCode) continue;
-        const texte = normalise(`${p.nom} ${p.marque ?? ""} ${d.sku} ${d.libelle ?? ""}`);
-        if (mots.every((m) => texte.includes(m))) r.push({ produit: p, declinaison: d });
-        if (r.length >= 8) return r;
-      }
-    }
-    return r;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recherche, saisie.produits]);
-  const ouverte = mots.length > 0;
-
   const ajoute = (t: Trouvee) => {
-    if (t.declinaison.stock <= 0) return;
     setLignes((avant) => {
       const deja = avant.find((l) => l.variante_id === t.declinaison.id);
       if (deja) return avant.map((l) => (l === deja ? { ...l, quantite: Math.min(999, l.quantite + 1) } : l));
       return [...avant, { variante_id: t.declinaison.id, quantite: Math.max(1, t.declinaison.quantite_min) }];
     });
-    setRecherche("");
-    setActive(0);
-    document.getElementById(`${id}-recherche`)?.focus();
   };
   // Scanner les articles : chaque lecture ajoute une pièce à la commande (le code-barres, sinon la référence).
   const dernieres = useRef<Ligne[]>(lignes);
   useEffect(() => { dernieres.current = lignes; }, [lignes]);
-  const scanne = (code: string): Lecture => {
-    const vid = articleDuCode(code);
-    const produit = vid ? saisie.produits.find((p) => p.variantes.some((d) => d.id === vid)) : undefined;
-    const declinaison = produit?.variantes.find((d) => d.id === vid);
-    if (!produit || !declinaison) return { ok: false, texte: `« ${code} » : aucun article ne porte ce code.` };
+  const scanne = ({ produit, declinaison }: Trouvee): Lecture => {
     const nomLu = `${produit.nom}${declinaison.libelle ? ` · ${declinaison.libelle}` : ""}`;
     if (declinaison.stock <= 0) return { ok: false, texte: `${nomLu} : épuisé, pas ajouté.` };
     const deja = dernieres.current.find((l) => l.variante_id === declinaison.id);
@@ -221,23 +182,6 @@ export function FormSaisie({
   const retire = (varianteId: string) => {
     setLignes((avant) => avant.filter((l) => l.variante_id !== varianteId));
     document.getElementById(`${id}-recherche`)?.focus();
-  };
-
-  const clavierRecherche = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "ArrowDown" && resultats.length) {
-      e.preventDefault();
-      setActive((a) => (a + 1) % resultats.length);
-    } else if (e.key === "ArrowUp" && resultats.length) {
-      e.preventDefault();
-      setActive((a) => (a - 1 + resultats.length) % resultats.length);
-    } else if (e.key === "Enter") {
-      // Entrée ajoute l'article choisi ; elle n'envoie jamais la commande.
-      e.preventDefault();
-      if (resultats[active]) ajoute(resultats[active]);
-    } else if (e.key === "Escape" && recherche) {
-      e.preventDefault();
-      setRecherche("");
-    }
   };
 
   // « Au magasin » : le client est là, la vente se fait d'ordinaire sur place
@@ -274,6 +218,10 @@ export function FormSaisie({
     && chiffrage.total_millimes !== null && enStock;
   const pieces = lignes.reduce((s, l) => s + l.quantite, 0);
   const total = chiffrage?.total_millimes ?? null;
+  const aEcheance = Boolean(client?.connu && client.pro && client.echeance);
+  const conditions = client?.reglement ?? null;
+  const choisi = aEcheance ? (regle ?? (conditions ? { moyen: conditions.moyen, delai: String(conditions.delai ?? 0) } : null)) : null;
+  const plusTard = Boolean(choisi && !(choisi.moyen === "especes" && choisi.delai === "0"));
   const risque = client?.connu ? client.niveau_risque : undefined;
   const comptoir = mode === "comptoir";
   const nomGouvernorat = gouvernorats.find((g) => g.code === adresse.gouvernorat)?.nom;
@@ -282,7 +230,7 @@ export function FormSaisie({
   const bouton = (classe: string, avecTotal: boolean) => (
     <button type="submit" className={`btn btn-primaire btn-grand ${classe}`} disabled={!pret}>
       <Icone nom="coche" taille={16} />
-      {!avecTotal ? "Enregistrer" : pret && total !== null ? `${comptoir ? "Encaisser" : "Enregistrer"} · ${formatePrix(total)}` : comptoir ? "Enregistrer la vente" : "Enregistrer la commande"}
+      {!avecTotal ? "Enregistrer" : pret && total !== null ? `${comptoir && !plusTard ? "Encaisser" : "Enregistrer"} · ${formatePrix(total)}` : comptoir ? "Enregistrer la vente" : "Enregistrer la commande"}
     </button>
   );
 
@@ -370,6 +318,12 @@ export function FormSaisie({
                     </p>
                   ) : null}
                   {client.pro ? <p className="sc-client-texte">Ses prix pro s&apos;appliquent.</p> : null}
+                  {client.du ? (
+                    <p className={`sc-client-ligne${client.du.retard_millimes ? " sc-client-du" : ""}`}>
+                      <Icone nom="billet" taille={16} />
+                      <span><strong>Il doit déjà {formatePrix(client.du.du_millimes)}</strong>{client.du.retard_millimes ? <>, dont {formatePrix(client.du.retard_millimes)} en retard</> : null}</span>
+                    </p>
+                  ) : null}
                   {client.en_attente?.length ? (
                     <div className="sc-client-ligne sc-client-attente" role="note">
                       <Icone nom="commandes" taille={16} />
@@ -400,61 +354,7 @@ export function FormSaisie({
         {/* 3 · Les articles */}
         <fieldset className="carte sc-carte">
           <legend className="sc-titre"><span className="sc-num" aria-hidden="true">3</span> Les articles</legend>
-          <div className="sc-recherche">
-            <span className="bo-recherche-champ">
-              <Icone nom="recherche" />
-              <input
-                id={`${id}-recherche`}
-                type="search"
-                className="entree"
-                role="combobox"
-                aria-expanded={ouverte}
-                aria-controls={`${id}-resultats`}
-                aria-autocomplete="list"
-                aria-activedescendant={ouverte && resultats[active] ? `${id}-r-${resultats[active].declinaison.id}` : undefined}
-                aria-label="Chercher un article"
-                placeholder="Nom, marque, référence ou code-barres"
-                autoComplete="off"
-                value={recherche}
-                onChange={(e) => { setRecherche(e.target.value); setActive(0); }}
-                onKeyDown={clavierRecherche}
-              />
-            </span>
-            <ScanCode onCode={scanne} continu libelle="Scanner" />
-            {ouverte ? (
-              <ul id={`${id}-resultats`} role="listbox" className="sc-resultats" aria-label="Articles trouvés">
-                {resultats.length === 0 ? (
-                  <li className="sc-rien" role="presentation">Aucun article ne correspond à « {recherche.trim()} ».</li>
-                ) : resultats.map((t, i) => {
-                  const epuise = t.declinaison.stock <= 0;
-                  return (
-                    <li
-                      key={t.declinaison.id}
-                      id={`${id}-r-${t.declinaison.id}`}
-                      role="option"
-                      aria-selected={i === active}
-                      aria-disabled={epuise || undefined}
-                      className="sc-resultat"
-                      data-active={i === active ? "" : undefined}
-                      onMouseEnter={() => setActive(i)}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => ajoute(t)}
-                    >
-                      <Vignette image={t.declinaison.image ?? t.produit.image} />
-                      <span className="sc-quoi">
-                        <b>{t.produit.nom}</b>
-                        <span className="discret">{t.declinaison.libelle ? `${t.declinaison.libelle} · ` : ""}<span className="sc-sku">{t.declinaison.sku}</span></span>
-                      </span>
-                      <span className={`sc-stock${epuise ? " sc-stock-epuise" : t.declinaison.stock <= 2 ? " sc-stock-bas" : ""}`}>
-                        {epuise ? "Épuisée" : `${t.declinaison.stock} en stock`}
-                      </span>
-                      <span className="sc-prix tabular-nums">{formatePrix(t.declinaison.prix_millimes)}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : null}
-          </div>
+          <RechercheArticle id={`${id}-recherche`} base={base} produits={saisie.produits} ajoute={ajoute} scanne={scanne} />
 
           {lignes.length === 0 ? (
             <p className="sc-vide discret">Cherchez un article : ↓ ↑ pour choisir, Entrée pour l&apos;ajouter.</p>
@@ -526,7 +426,9 @@ export function FormSaisie({
           {comptoir ? (
             <>
             <p className="sc-magasin">
-              <Icone nom="boutique" taille={15} /> Le client repart avec ses articles et paie au comptoir : la vente est enregistrée remise et payée, le stock sorti.
+              <Icone nom="boutique" taille={15} /> {plusTard
+                ? "Le client repart avec ses articles : la vente est enregistrée remise, le stock sorti, et son règlement se suit dans Encaissements."
+                : "Le client repart avec ses articles et paie au comptoir : la vente est enregistrée remise et payée, le stock sorti."}
             </p>
             {saisie.lieux?.length ? (
               <div className="champ sc-lieu">
@@ -622,6 +524,19 @@ export function FormSaisie({
               </label>
             </div>
           ) : null}
+          {aEcheance ? (
+            <fieldset className="sc-reglement">
+              <legend>Son règlement{conditions ? <span className="facultatif"> · d&apos;office {direReglement(conditions as Reglement)}</span> : null}</legend>
+              {saisie.direction ? (
+                <ChoixReglement key={client?.id} initial={conditions} aujourdhui={saisie.jour} onChange={setRegle} />
+              ) : conditions ? (
+                <div className="segments">
+                  <label><input type="radio" name="reglement_choix" value="client" defaultChecked onChange={() => setRegle(null)} /> {direReglement(conditions as Reglement)}</label>
+                  <label><input type="radio" name="reglement_choix" value="livraison" onChange={() => setRegle({ moyen: "especes", delai: "0" })} /> {comptoir ? "Payé maintenant" : "Payé à la livraison"}</label>
+                </div>
+              ) : <p className="aide">Il paie {comptoir ? "maintenant" : "à la livraison"} : la direction peut lui accorder une échéance.</p>}
+            </fieldset>
+          ) : null}
           {comptoir ? null : (
             <label className="choix-carte sc-confirmee">
               <input type="checkbox" name="confirmee" checked={confirmee} onChange={(e) => setConfirmee(e.target.checked)} />
@@ -660,7 +575,7 @@ export function FormSaisie({
           {chiffrage && chiffrage.remise_millimes > 0 ? (
             <div className="sc-remise"><dt>Remise</dt><dd className="tabular-nums">− {formatePrix(chiffrage.remise_millimes)}</dd></div>
           ) : null}
-          <div className="sc-total"><dt>À payer {comptoir ? "au comptoir" : mode === "retrait" ? "au retrait" : "à la livraison"}</dt><dd className="tabular-nums" aria-live="polite">{total !== null ? formatePrix(total) : "—"}</dd></div>
+          <div className="sc-total"><dt>{plusTard ? "À régler plus tard" : `À payer ${comptoir ? "au comptoir" : mode === "retrait" ? "au retrait" : "à la livraison"}`}</dt><dd className="tabular-nums" aria-live="polite">{total !== null ? formatePrix(total) : "—"}</dd></div>
         </dl>
         {chiffrage?.tarif === "pro" ? <p className="sc-note-recap"><Icone nom="bouclier" taille={14} /> Prix pro du client</p> : null}
         {erreurChiffrage && erreurChiffrage.indice !== "remise" ? <p className="sc-erreur-champ" role="alert">{erreurChiffrage.texte}</p> : null}
@@ -675,13 +590,5 @@ export function FormSaisie({
         {bouton("sc-envoyer-barre", false)}
       </div>
     </form>
-  );
-}
-
-function Vignette({ image }: { image: string | null }) {
-  return (
-    <span className="rc-vignette sc-vignette" aria-hidden="true">
-      {image ? <Image src={urlFichier(image)} alt="" fill sizes="40px" /> : <Icone nom="colis" taille={16} />}
-    </span>
   );
 }

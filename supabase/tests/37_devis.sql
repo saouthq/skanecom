@@ -198,10 +198,11 @@ select is(public.devis_commande(tests.id('A'), pg_temp.panier(), 'tunis') ->> 't
   'un devis déjà accepté ne chiffre plus rien');
 reset role; select set_config('skanecom.devis_id', '', true);
 reset role; select tests.connecte('client_a');
-select is(tests.indice($$ select pg_temp.accepte('DEV-00002', 'essai-devis-stock-0000001') $$), 'stock',
-  'plus assez de valises en stock (1 pour 2) : l''acceptation est refusée, rien ne passe');
+-- (Jusqu'à l'alpha, N043, l'acceptation était refusée ; la boutique s'est engagée : tests 274 à 276.)
+select is(public.chiffre_devis(tests.id('A'), 'DEV-00002', 'tunis') ->> 'complet', 'true',
+  'plus assez de valises en stock (1 pour 2) : le devis s''accepte quand même, sa commande attendra la seconde');
 reset role;
-select is((select statut from public.devis where boutique_id = tests.id('A') and numero = 'DEV-00002'), 'envoye', '… et le devis reste envoyé');
+select is((select statut from public.devis where boutique_id = tests.id('A') and numero = 'DEV-00002'), 'envoye', '… chiffré, il n''est pas accepté pour autant');
 
 -- Les frais laissés à la boutique : ceux de la zone, au moment de la commande.
 reset role; select tests.connecte('proprio_a');

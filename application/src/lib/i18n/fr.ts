@@ -898,6 +898,11 @@ export const fr = {
     /** Une précommande : le colis attend l'arrivage, le délai court ensuite. */
     suiteExpeditionTexteArrivage: (delai?: string) =>
       delai ? `Le colis part à l'arrivage : comptez ensuite ${delai}.` : "Le colis part à l'arrivage.",
+    // Un client professionnel règle la boutique par chèque ou virement, à une échéance : rien au livreur ni au comptoir.
+    reglementConvenu: "Règlement convenu avec la boutique",
+    reglementConvenuTexte: (comment: string, retrait: boolean) => `Vous réglez ${comment}. Rien à payer ${retrait ? "au comptoir" : "au livreur"}.`,
+    suiteReglement: "Règlement",
+    suiteReglementTexte: (montant: string, comment: string) => `Vous réglez ${montant} à la boutique, ${comment}.`,
     suiteLivraison: "Livraison et paiement",
     suiteLivraisonTexte: (montant: string) => `Vous réglez ${montant} en espèces au livreur. Vous pouvez refuser le colis à la remise.`,
     livreeA: "Livraison à",
@@ -1061,6 +1066,8 @@ export const fr = {
       expire: "Expiré",
     } as Record<string, string>,
     demandeLe: (date: string) => `Demandé le ${date}`,
+    faitLe: (date: string) => `Fait par la boutique le ${date}`,
+    expire: (quand: string) => `expire ${quand}`,
     valableJusquau: (date: string) => `Valable jusqu'au ${date}`,
     expireLe: (date: string) => `N'est plus valable depuis le ${date}`,
     livraisonOfferte: "Livraison offerte",
@@ -1079,7 +1086,7 @@ export const fr = {
     annuler: "Annuler",
     commande: (numero: string) => `Commande ${numero}`,
     tunnelTitre: (numero: string) => `Accepter le devis ${numero}`,
-    tunnelChapo: "Les prix et les frais sont ceux du devis ; vous réglez à la livraison, ou au comptoir.",
+    tunnelChapo: "Les prix et les frais sont ceux du devis.",
     tarif: (numero: string) => `Prix du devis ${numero}`,
     indisponible: "Ce devis ne peut plus être accepté ici.",
     connexionAccepterTitre: "Votre devis vous attend",
@@ -1615,15 +1622,20 @@ export const fr = {
     bouton: "Précommander",
     valeurs: (valeurs: string, jour: string) => `${valeurs} : en précommande, arrivée prévue vers le ${jour}.`,
     ligne: (jour: string) => `Précommande · arrivée vers le ${jour}`,
-    ligneCourte: "Précommande",
+    /** Les pièces d'un devis que la boutique doit encore recevoir (…_devis_pieces_a_venir) ; null : rien d'annoncé. */
+    aRecevoir: (n: number, jour: string | null) => `${n} à recevoir${jour ? `, vers le ${jour}` : ""}`,
+    ligneCourte: "À recevoir",
     suiteTitre: "L'arrivage",
-    tunnel: (jour: string, enLigne: boolean) =>
-      `Votre commande comprend une précommande : elle part dès l'arrivage, prévu vers le ${jour}. ` +
-      (enLigne ? "Vous la payez maintenant, en ligne." : "Vous payez à la livraison, rien avant."),
-    merci: (jour: string, enLigne: boolean) =>
-      `Elle comprend une précommande : nous l'expédions dès l'arrivage, prévu vers le ${jour}.` +
+    /** `convenu` : il règle plus tard, par chèque ou virement ; l'étape du paiement le dit déjà. */
+    tunnel: (jour: string | null, enLigne: boolean, convenu = false) =>
+      (jour ? `Une partie de votre commande est à recevoir : elle part dès l'arrivage, prévu vers le ${jour}. `
+        : "Une partie de votre commande est à recevoir : elle part dès que tout est là. ") +
+      (enLigne ? "Vous la payez maintenant, en ligne." : convenu ? "Rien n'est à payer avant." : "Vous payez à la livraison, rien avant."),
+    merci: (jour: string | null, enLigne: boolean) =>
+      (jour ? `Une partie est à recevoir : nous l'expédions dès l'arrivage, prévu vers le ${jour}.`
+        : "Une partie est à recevoir : nous l'expédions dès que tout est là, et la boutique vous tient au courant.") +
       (enLigne ? "" : " Rien n'est à payer avant."),
-    suivi: (jour: string) => `Elle attend son arrivage, prévu vers le ${jour} : elle part dès qu'il est là.`,
+    suivi: (jour: string | null) => (jour ? `Elle attend son arrivage, prévu vers le ${jour} : elle part dès qu'il est là.` : "Elle attend des pièces à recevoir : elle part dès que tout est là."),
   },
   alerte: {
     ouvrir: "Prévenez-moi de son retour",
@@ -1645,6 +1657,90 @@ export const fr = {
     ruptureExpliquee: (valeurs: string) =>
       `${valeurs} : en rupture. Choisissez-la pour qu'on vous prévienne de son retour.`,
   },
+  /** La feuille d'un devis, à l'écran et sur le papier (components/FeuilleDevis.tsx). */
+  feuilleDevis: {
+    titre: "Devis",
+    titreNumero: (numero: string) => `Devis ${numero}`,
+    le: (jour: string) => `Le ${jour}`,
+    valable: (jour: string) => `Valable jusqu'au ${jour}`,
+    pour: "Pour",
+    matricule: (x: string) => `Matricule fiscal : ${x}`,
+    article: "Article",
+    quantite: "Qté",
+    unitaireHt: "Prix unit. HT",
+    tva: "TVA",
+    unitaire: "Prix unit. TTC",
+    total: "Total TTC",
+    articles: "Articles",
+    transport: "Transport",
+    transportOffert: "Offert",
+    transportSelon: "Selon le gouvernorat",
+    totalTtc: "Total TTC",
+    totalSansTransport: "Total TTC, hors transport",
+    reglement: (comment: string) => `Règlement ${comment}.`,
+    enDinars: "Montants en dinars tunisiens (TND).",
+    enDinarsTtc: "Montants en dinars tunisiens (TND), toutes taxes comprises.",
+    bonPourAccord: "Bon pour accord",
+    signature: "Date, signature et cachet",
+  },
+  /** Le lien d'un devis (/devis/<jeton>) : le lire, l'accepter ou le refuser sans compte (components/RepondreDevis.tsx). */
+  lienDevis: {
+    meta: "Votre devis",
+    titre: (boutique: string) => `Votre devis de ${boutique}`,
+    chapo: (jour: string) => `Ces prix sont valables jusqu'au ${jour}. Vous pouvez répondre ici, sans créer de compte.`,
+    fin: (quand: string) => `Il expire ${quand}.`,
+    /** Une partie du stock est à recevoir : la boutique s'est engagée, la commande attend. */
+    aVenir: (jour: string | null) => `Une partie des articles est à recevoir${jour ? `, vers le ${jour}` : ""} : vous pouvez accepter dès maintenant, votre commande part quand tout est là.`,
+    imprimer: "Imprimer",
+    accepter: "Accepter ce devis",
+    refuser: "Refuser",
+    accepterTitre: "Où vous livrer ?",
+    accepterTexte: "Au prix du devis. La boutique vous appelle avant l'envoi si elle a une question.",
+    nom: "Votre nom",
+    frais: "Livraison",
+    fraisChoisir: "Choisissez le gouvernorat",
+    offerte: "Offerte",
+    total: "Total",
+    valider: "Accepter et commander",
+    envoi: "Envoi…",
+    changeAvis: "Revenir au devis",
+    refuserTitre: "Refuser ce devis ?",
+    refuserAide: "La boutique lira votre raison : elle peut vous en refaire un.",
+    motif: "Pourquoi",
+    motifExemple: "Ex. J'ai trouvé moins cher ailleurs, ou une quantité a changé.",
+    confirmerRefus: "Refuser le devis",
+    regleComment: (comment: string) => `Vous réglez ${comment}.`,
+    erreur: "Votre réponse n'est pas partie. Vérifiez votre connexion, puis réessayez.",
+    accepteTitre: "Vous avez accepté ce devis",
+    accepteTexte: (numero: string) => `C'est la commande ${numero}. Pour savoir où elle en est, il vous faut ce numéro et votre téléphone.`,
+    suivre: "Suivre ma commande",
+    refuseTitre: "Vous avez refusé ce devis",
+    refuseTexte: "Vous changez d'avis, ou une quantité a changé ? La boutique peut vous en refaire un.",
+    expireTitre: "Ce devis n'est plus valable",
+    expireTexte: (jour: string) => `Ses prix valaient jusqu'au ${jour}. Demandez à la boutique de vous le renvoyer.`,
+    annuleTitre: "La boutique a annulé ce devis",
+    whatsapp: "Écrire à la boutique",
+    messageWhatsapp: (numero: string) => `Bonjour, à propos du devis ${numero} : `,
+    appeler: "Appeler",
+    question: "Une question ?",
+  },
+  /** Un devis envoyé par la boutique (lib/courriels/devis.ts). */
+  courrielDevis: {
+    sujet: (numero: string, boutique: string) => `Votre devis ${numero} — ${boutique}`,
+    apercu: (total: string, jour: string) => `${total}, valable jusqu'au ${jour}.`,
+    titre: "Votre devis est prêt",
+    texte: (qui: string | null) => `${qui ? `Bonjour ${qui}, voici` : "Voici"} les prix de votre liste. Vous pouvez lire le devis en entier, l'accepter ou le refuser, sans créer de compte.`,
+    unite: (prix: string) => `${prix} l'unité`,
+    note: "Le mot de la boutique",
+    transport: "Livraison",
+    transportOffert: "Offerte",
+    transportSelon: "Selon le gouvernorat",
+    total: "Total TTC",
+    totalSansTransport: "Total TTC, hors livraison",
+    bouton: "Lire le devis et répondre",
+    valable: (jour: string) => `Ces prix valent jusqu'au ${jour} ; le lien s'éteint avec eux. Il est à vous : qui l'a peut répondre au devis.`,
+    raison: (boutique: string) => `Vous recevez cet e-mail parce que ${boutique} vous a fait un devis.`,
+  },
   /** La réponse à une demande de compte professionnel (lib/courriels/compte-pro.ts). */
   courrielPro: {
     valide: {
@@ -1662,6 +1758,16 @@ export const fr = {
       bouton: "Revoir ma demande",
     },
     motif: (motif: string) => `La boutique précise : ${motif}`,
+    /** La boutique l'a ouvert d'elle-même : il n'a rien demandé, on lui dit ce que c'est et comment s'en servir. */
+    ouvert: {
+      sujet: (boutique: string) => `${boutique} vous ouvre un compte professionnel`,
+      apercu: (raison: string) => `${raison} : vos prix professionnels vous attendent.`,
+      titre: "Vos prix professionnels vous attendent",
+      texte: (raison: string) => `La boutique a ouvert un compte professionnel à ${raison}. Connectez-vous avec cette adresse e-mail ou avec votre numéro : vos prix s'affichent sur les fiches, au panier et à la commande.`,
+      bouton: "Me connecter",
+      raison: (boutique: string) => `Vous recevez cet e-mail parce que ${boutique} vous a ouvert un compte professionnel.`,
+    },
+    smsOuvert: (boutique: string) => `${boutique} vous ouvre un compte professionnel. Connectez-vous avec ce numéro : vos prix pro s'affichent.`,
     raison: (boutique: string) => `Vous recevez cet e-mail parce que vous avez demandé un compte professionnel à ${boutique}.`,
     smsValide: (boutique: string) => `${boutique} : votre compte professionnel est ouvert. Connectez-vous : vos prix pro s'affichent.`,
     smsRefuse: (boutique: string) => `${boutique} : votre demande de compte professionnel n'est pas acceptée. La raison est dans votre compte.`,
@@ -2002,9 +2108,10 @@ export const fr = {
       paiementCod: (total: string) => `À la livraison, en espèces : ${total}.`,
       paiementCodRetrait: (total: string) => `Au magasin, au retrait : ${total}.`,
       paiementEnLigne: "Payée en ligne.",
+      paiementEcheance: (total: string, comment: string) => `${total}, ${comment}. Rien à payer au livreur.`,
       colis: (transporteur: string | null, suivi: string | null) =>
         [transporteur ? `Transporteur : ${transporteur}` : null, suivi ? `Numéro de suivi : ${suivi}` : null].filter(Boolean).join(" · "),
-      precommande: "précommande",
+      precommande: "à recevoir",
       raison: (marque: string) => `Vous recevez cet e-mail parce que vous avez commandé sur ${marque}.`,
     },
     lienSecours: "Le bouton ne s'ouvre pas ? Copiez cette adresse dans votre navigateur :",
@@ -2124,6 +2231,14 @@ export const fr = {
       ligne: (quantite: number, nom: string) => `${quantite} × ${nom}`,
       reste: (n: number) => `et ${n} autre${n > 1 ? "s" : ""}`,
       bouton: "Répondre à la demande",
+    },
+    /** Le client refuse un devis (accepté, c'est une commande : elle a son e-mail). */
+    reponse: {
+      sujet: (numero: string, nom: string) => `${nom} refuse le devis ${numero}`,
+      apercu: "Un appel suffit parfois à le rattraper.",
+      titre: "Devis refusé",
+      texte: (nom: string) => `${nom} n'a pas retenu votre devis.`,
+      bouton: "Voir le devis",
     },
   },
 

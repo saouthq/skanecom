@@ -1,3 +1,5 @@
+import { messageReglement } from "@/lib/gestion/reglements";
+import { lisReglement } from "@/lib/reglement";
 import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session";
 import { memeOrigine, vers, versAvecErreur } from "@/lib/console/http";
 import { messageRefus } from "@/lib/gestion/libelles";
@@ -86,7 +88,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       if (!texte("raison")) return auRetour(fiche, "Dites pourquoi la pièce revient.");
       // Ce qui est rendu au client : un montant pour les espèces, le virement, l'avoir ; rien pour un échange.
       const mode = texte("mode_remboursement") ?? "aucun";
-      const rendu = ["especes", "virement", "avoir"].includes(mode) ? millimes(texte("montant_rendu") ?? "") : 0;
+      const rendu = ["especes", "virement", "avoir", "deduit"].includes(mode) ? millimes(texte("montant_rendu") ?? "") : 0;
       if (rendu === null) return auRetour(fiche, "Indiquez le montant rendu au client, par exemple 28,500.");
       if (Number.isNaN(rendu)) return auRetour(fiche, "Montant rendu illisible : écrivez par exemple 28,500.");
       ({ error: erreur } = await sb.rpc("gestion_retour_client", {
@@ -112,6 +114,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     case "a-la-livraison":
       ({ error: erreur } = await sb.rpc("gestion_payer_a_la_livraison", base));
       break;
+    case "reglement": {
+      // Chèque, virement, échéance : ce qui est convenu avec un client professionnel (…_paiement_a_echeance).
+      ({ error: erreur } = await sb.rpc("gestion_regler_commande", { ...base, p_reglement: lisReglement(f) ?? { moyen: "especes", delai: 0 } }));
+      if (erreur) return versAvecErreur(`${fiche}#t-reglement`, messageReglement(erreur.hint, erreur.message));
+      break;
+    }
     case "paiement-rembourse":
       // Payée en ligne, puis annulée ou refusée : le remboursement fait chez Konnect, noté ici.
       ({ error: erreur } = await sb.rpc("gestion_paiement_rembourse", base));
@@ -159,6 +167,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   // Confirmée, livrée, refusée, annulée : ce que la base a mis dans la file du SkanFact
   // du commerçant (module skanfact) part tout de suite — une facture, un paiement, un
   // retour. Ce qui l'empêche reste dans la file ; le geste, lui, est fait.
-  if (!["note", "lieu", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation", "defaire", "annuler-retour", "paiement-rembourse"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
+  if (!["note", "lieu", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation", "defaire", "annuler-retour", "paiement-rembourse", "reglement"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
   return vers(`${fiche}?fait=${encodeURIComponent(fait)}`);
 }

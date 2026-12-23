@@ -1,0 +1,74 @@
+import { ChoixReglement } from "./ChoixReglement";
+import { FormReglement } from "./FormReglement";
+import { Icone } from "./Icone";
+import { JournalReglements } from "./ReglementsDus";
+import { formateMontant } from "@/lib/prix";
+import { direReglement } from "@/lib/reglement";
+import { CLASSES_ECHEANCE, etatEcheance, type ReglementDeCommande } from "@/lib/gestion/reglements";
+
+/* ============================================================================
+   LE RÈGLEMENT D'UNE COMMANDE (réglage paiement.echeance) — sur sa fiche : par
+   quoi et pour quand son client professionnel la règle, ce qui est déjà reçu,
+   ce qui reste ; de quoi noter son chèque ou son virement ; et, tant que le
+   colis n'est pas parti, changer ce qui est convenu (la direction).
+   Une commande payée à la livraison n'a que ce dernier geste, replié.
+   ========================================================================== */
+export function PanneauReglement({ r, numero, statut, jour, action, caisse, commandes, accorde, saisit, cle, nomDe }: {
+  r: ReglementDeCommande;
+  numero: string;
+  statut: string;
+  jour: string;
+  /** Les gestes de la fiche (changer ce qui est convenu). */
+  action: string;
+  /** Ceux d'Encaissements, qui ramènent ici. */
+  caisse: string;
+  commandes: string;
+  accorde: boolean;
+  saisit: boolean;
+  cle: string;
+  nomDe: (qui: string | null) => string | null;
+}) {
+  const close = statut === "annulee" || statut === "refusee";
+  const reste = r.reste_millimes ?? 0;
+  const e = r.a_echeance && reste > 0 && !close ? etatEcheance({ statut, echeance_le: r.echeance_le, delai: r.delai }, jour) : null;
+  const change = accorde && r.actif && r.pro && ["a_arbitrer", "recue", "confirmee"].includes(statut) && r.regle_millimes === 0;
+  const convenu = r.a_echeance && r.moyen ? { moyen: r.moyen, delai: r.delai, date: r.delai === null ? r.echeance_le : null } : null;
+  if (!r.a_echeance && !change) return null;
+  return (
+    <section className="carte rg-panneau" aria-labelledby="t-reglement">
+      <div className="carte-tete">
+        <div>
+          <h2 id="t-reglement" className="carte-titre-icone"><Icone nom="billet" /> Règlement</h2>
+          <p>{convenu ? `${direReglement(convenu).replace(/^./, (l) => l.toUpperCase())}. Le livreur n'encaisse rien.` : "À la livraison, en espèces : le livreur encaisse."}</p>
+        </div>
+        {r.a_echeance && !close ? (reste <= 0 ? <span className="ui-etat ui-etat-point ui-etat-vert">Réglée</span> : e ? <span className={CLASSES_ECHEANCE[e.ton]}>{e.texte}</span> : null) : null}
+      </div>
+      {r.a_echeance ? (
+        <dl className="rg-faits">
+          <div><dt>À régler</dt><dd className="tabular-nums">{formateMontant(r.total_millimes - r.rembourse_millimes)} TND</dd></div>
+          <div><dt>Reçu</dt><dd className="tabular-nums">{formateMontant(r.regle_millimes)} TND</dd></div>
+          {close ? (r.regle_millimes ? <div className="ec-retard"><dt>À rendre au client</dt><dd className="tabular-nums">{formateMontant(r.regle_millimes)} TND</dd></div> : null)
+            : <div><dt>Reste dû</dt><dd className="tabular-nums">{formateMontant(Math.max(0, reste))} TND</dd></div>}
+        </dl>
+      ) : null}
+      {r.reglements.length ? <JournalReglements reglements={r.reglements.map((x) => ({ ...x, client: null }))} commandes={commandes} action={caisse} saisit={saisit} nomDe={nomDe} /> : null}
+      {r.a_echeance && !close && reste > 0 && saisit && r.moyen ? (
+        <details className="bo-pli" open={statut === "livree" ? true : undefined}>
+          <summary><Icone nom="coche" /> Noter le règlement reçu <Icone nom="bas" className="bo-pli-chevron" /></summary>
+          <FormReglement action={caisse} base={commandes} jour={jour} cle={cle} toutes
+            commandes={[{ numero, statut, total_millimes: r.total_millimes, regle_millimes: r.regle_millimes, reste_millimes: reste, moyen: r.moyen, delai: r.delai, echeance_le: r.echeance_le, livree_le: null, cree_le: "", mode_livraison: "", retard_jours: r.retard_jours }]} />
+        </details>
+      ) : null}
+      {change ? (
+        <details className="bo-pli">
+          <summary><Icone nom="crayon" /> {convenu ? "Changer ce qui est convenu" : "Lui accorder une échéance, un chèque ou un virement"} <Icone nom="bas" className="bo-pli-chevron" /></summary>
+          <form action={action} method="post" className="bo-formulaire">
+            <input type="hidden" name="action" value="reglement" />
+            <ChoixReglement initial={convenu ?? r.client} aujourdhui={jour} />
+            <div className="bo-boutons"><button className="btn btn-primaire">Enregistrer</button></div>
+          </form>
+        </details>
+      ) : null}
+    </section>
+  );
+}

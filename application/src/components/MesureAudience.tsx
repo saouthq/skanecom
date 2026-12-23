@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { PANIER_AJOUT } from "@/lib/panier-contrat";
 import { ETAPE_VISITE, type EtapeVisite } from "@/lib/etapes-visite";
+import { pagePrivee } from "@/lib/page-privee";
 
 /* ============================================================================
    LA MESURE D'AUDIENCE (réglage vitrine.statistiques) — à chaque page vue,
@@ -26,6 +27,7 @@ function suivi(): boolean {
 }
 
 function signale(corps: Record<string, string>): void {
+  if (pagePrivee(corps.chemin)) return; // (le lien d'un devis : son adresse est sa clé)
   const texte = JSON.stringify(corps);
   const envoye = typeof navigator.sendBeacon === "function" && navigator.sendBeacon("/stats", new Blob([texte], { type: "text/plain" }));
   if (!envoye) void fetch("/stats", { method: "POST", body: texte, keepalive: true }).catch(() => {});

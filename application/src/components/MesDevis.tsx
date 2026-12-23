@@ -7,6 +7,8 @@ import { supabaseNavigateur } from "@/lib/supabase-navigateur";
 import { urlFichier } from "@/lib/photos";
 import { t } from "@/lib/i18n";
 import { ventilation } from "@/lib/tva";
+import { finProche } from "@/lib/devis-lien";
+import { aLaLivraison, direReglement, jourLong, type Reglement } from "@/lib/reglement";
 import { TotauxTva } from "./TotauxTva";
 
 /* ============================================================================
@@ -14,7 +16,8 @@ import { TotauxTva } from "./TotauxTva";
    elle en est (en cours de chiffrage, prête, acceptée, retirée, annulée,
    expirée). Prête, elle montre ses prix, les frais, le total, sa validité
    et le mot de la boutique : « Accepter et commander » ouvre le tunnel à ses
-   prix (/commande?devis=…), « Refuser » la clôt (un motif, facultatif).
+   prix (/commande?devis=…), « Refuser » la clôt (un motif, facultatif). Un
+   devis que la boutique a fait d'elle-même y paraît dès qu'il est envoyé.
    Lu dans le navigateur avec la session de l'acheteur (public.mes_devis).
    ========================================================================== */
 
@@ -45,6 +48,11 @@ type Devis = {
   pro?: boolean;
   tva_livraison?: number | null;
   commande: string | null;
+  /** « equipe » : fait par la boutique, sans demande. */
+  origine?: "client" | "equipe";
+  reglement?: Reglement | null;
+  /** Des pièces sont à recevoir ; leur date, si un arrivage est annoncé. */
+  a_venir?: { date_prevue: string | null } | null;
   lignes: LigneDevis[];
 };
 
@@ -96,6 +104,7 @@ function CarteDevis({ d, boutiqueId, relire }: { d: Devis; boutiqueId: string; r
   const [erreur, setErreur] = useState<string | null>(null);
   const [motif, setMotif] = useState("");
   const chiffre = d.statut !== "demande";
+  const fin = d.statut === "envoye" ? finProche(d.valide_jusqu_au) : null;
   const ouvert = d.statut === "demande" || d.statut === "envoye";
   const total = d.total_millimes !== null ? d.total_millimes + (d.frais_livraison_millimes ?? 0) : null;
 
@@ -122,7 +131,7 @@ function CarteDevis({ d, boutiqueId, relire }: { d: Devis; boutiqueId: string; r
       <div className="devis-carte-tete">
         <span className="devis-carte-qui">
           <b>{d.numero}</b>
-          <span className="legende">{t.devis.demandeLe(jour(d.cree_le))}</span>
+          <span className="legende">{d.origine === "equipe" ? t.devis.faitLe(jour(d.envoye_le ?? d.cree_le)) : t.devis.demandeLe(jour(d.cree_le))}</span>
         </span>
         <span className="devis-statut">{t.devis.statut[d.statut] ?? d.statut}</span>
       </div>
@@ -173,10 +182,12 @@ function CarteDevis({ d, boutiqueId, relire }: { d: Devis; boutiqueId: string; r
           <p>{d.note}</p>
         </blockquote>
       ) : null}
+      {d.a_venir ? <p className="legende devis-motif">{t.lienDevis.aVenir(d.a_venir.date_prevue ? jourLong(d.a_venir.date_prevue) : null)}</p> : null}
+      {d.statut === "envoye" && d.reglement && !aLaLivraison(d.reglement) ? <p className="legende devis-motif">{t.lienDevis.regleComment(direReglement(d.reglement))}</p> : null}
       {d.motif && (d.statut === "annule" || d.statut === "refuse") ? <p className="legende devis-motif">{d.motif}</p> : null}
 
       <div className="devis-carte-pied">
-        {d.statut === "envoye" && d.valide_jusqu_au ? <span className="legende">{t.devis.valableJusquau(jour(d.valide_jusqu_au))}</span> : null}
+        {d.statut === "envoye" && d.valide_jusqu_au ? <span className="legende">{t.devis.valableJusquau(jour(d.valide_jusqu_au))}{fin ? <b className="devis-fin"> · {t.devis.expire(fin)}</b> : null}</span> : null}
         {d.statut === "expire" && d.valide_jusqu_au ? <span className="legende">{t.devis.expireLe(jour(d.valide_jusqu_au))}</span> : null}
         {d.statut === "accepte" && d.commande ? <span className="legende">{t.devis.commande(d.commande)}</span> : null}
         {ouvert && !refus ? (

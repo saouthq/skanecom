@@ -14,6 +14,7 @@ import {
   type ChoixPub,
   type Pixels,
 } from "@/lib/pixels";
+import { pagePrivee } from "@/lib/page-privee";
 import { t } from "@/lib/i18n";
 
 /* ============================================================================
@@ -103,7 +104,7 @@ export function PixelsPub({ boutique, nom, pixels }: { boutique: string; nom: st
     retour.current = null;
   }
 
-  const visible = !enCadre && (rouvert || (choix === null && !chemin.startsWith("/commande")));
+  const visible = !enCadre && !pagePrivee(chemin) && (rouvert || (choix === null && !chemin.startsWith("/commande")));
   // Tant qu'il est là, la page garde sa hauteur en réserve en bas (revue de Luna, R5) : le pied
   // de page (liens légaux, « Cookies publicitaires ») remonte au-dessus et reste cliquable.
   useEffect(() => {

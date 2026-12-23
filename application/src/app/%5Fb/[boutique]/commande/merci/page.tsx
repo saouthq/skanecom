@@ -18,6 +18,7 @@ import { t } from "@/lib/i18n";
 import { pretDans } from "@/lib/magasins";
 import { relirePaiement } from "@/lib/paiement/commande";
 import { verificationDe } from "@/lib/connexion";
+import { direReglement } from "@/lib/reglement";
 
 /* ============================================================================
    LA PAGE DE FIN DE COMMANDE — ce qui a été commandé, où, pour combien, et
@@ -127,29 +128,33 @@ export default async function Merci({ params, searchParams }: {
         }]
       : []),
     // Une précommande : elle attend son arrivage avant de partir (migration 88).
-    ...(commande.arrivage_prevu
-      ? [{ titre: t.precommande.suiteTitre, texte: t.precommande.merci(jourPrevu(commande.arrivage_prevu), enLigne), fait: false }]
+    ...(commande.attend_pieces
+      ? [{ titre: t.precommande.suiteTitre, texte: t.precommande.merci(commande.arrivage_prevu ? jourPrevu(commande.arrivage_prevu) : null, enLigne), fait: false }]
       : []),
     // Pas encore payée en ligne : le paiement attend, ou a échoué.
     ...(enLigne && !payee ? [{ titre: t.commande.suitePaiement, texte: enAttente ? t.commande.paiementAttente : t.commande.paiementEchoue, fait: false }] : []),
     ...(retrait
       ? [
           { titre: t.commande.suitePreparation,
-            texte: (commande.arrivage_prevu ? t.commande.suitePreparationTexteArrivage : aConfirmer ? t.commande.suitePreparationTexte : t.commande.suitePreparationTexteConfirmee)(delaiRetrait), fait: false },
-          payee
+            texte: (commande.attend_pieces ? t.commande.suitePreparationTexteArrivage : aConfirmer ? t.commande.suitePreparationTexte : t.commande.suitePreparationTexteConfirmee)(delaiRetrait), fait: false },
+          payee || commande.reglement
             ? { titre: t.commande.suiteRemiseRetrait, texte: t.commande.suitePayeeTexteRetrait, fait: false }
             : { titre: t.commande.suiteRetrait, texte: t.commande.suiteRetraitTexte(formatePrix(commande.total_millimes)), fait: false },
         ]
       : ([
           { titre: t.commande.suiteExpedition,
             // Confirmée d'office (réglage) : elle n'attend plus de confirmation.
-            texte: commande.arrivage_prevu ? t.commande.suiteExpeditionTexteArrivage(delai) : aConfirmer ? t.commande.suiteExpeditionTexte(delai) : t.commande.suiteExpeditionTexteConfirmee(delai), fait: false },
-          payee
+            texte: commande.attend_pieces ? t.commande.suiteExpeditionTexteArrivage(delai) : aConfirmer ? t.commande.suiteExpeditionTexte(delai) : t.commande.suiteExpeditionTexteConfirmee(delai), fait: false },
+          payee || commande.reglement
             ? { titre: t.commande.suiteRemise, texte: t.commande.suitePayeeTexte, fait: false }
             : enLigne ? null
             : { titre: t.commande.suiteLivraison, texte: t.commande.suiteLivraisonTexte(formatePrix(commande.total_millimes)), fait: false },
         ] as (Etape | null)[]).filter((x): x is Etape => x !== null)),
   ];
+  // Convenu avec un client professionnel : ni le livreur ni le comptoir n'encaisse, le règlement a son étape.
+  if (commande.reglement) {
+    suite.push({ titre: t.commande.suiteReglement, texte: t.commande.suiteReglementTexte(formatePrix(commande.total_millimes), direReglement(commande.reglement)), fait: false });
+  }
   const l = commande.livraison;
 
   return (

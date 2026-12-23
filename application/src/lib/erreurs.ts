@@ -12,6 +12,8 @@
    le message et le début de la pile.
    ========================================================================== */
 
+import { cheminSansCle } from "@/lib/page-privee";
+
 export type Surface = "vitrine" | "backoffice" | "console" | "serveur";
 
 /** Ce que Next.js lance pour se diriger lui-même (une redirection, une page
@@ -91,7 +93,7 @@ export async function noterErreur(e: ErreurANoter): Promise<void> {
       method: "POST",
       headers: { apikey: cle, authorization: `Bearer ${cle}`, "content-type": "application/json" },
       body: JSON.stringify({
-        p_surface: e.surface, p_genre: e.genre, p_slug: e.slug, p_hote: e.hote, p_route: e.route, p_chemin: e.chemin,
+        p_surface: e.surface, p_genre: e.genre, p_slug: e.slug, p_hote: e.hote, p_route: e.route, p_chemin: e.chemin === null ? null : cheminSansCle(e.chemin),
         p_message: e.message.slice(0, 500), p_pile: e.pile, p_digest: e.digest,
       }),
       signal: AbortSignal.timeout(3000),

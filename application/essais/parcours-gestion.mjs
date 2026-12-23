@@ -20,6 +20,11 @@ import { creeTesteur } from "./testeur.mjs";
       au catalogue, le stock mais pas les fiches ni les photos ; une commande
       à retirer au magasin, prête puis retirée ; les réglages en lecture
       seule.
+   4 ter. Le gérant de la quincaillerie ouvre un compte professionnel à un
+      client du comptoir, lui écrit un devis à la main (il manque des pièces),
+      l'envoie par e-mail ; le client l'accepte de son téléphone, sans compte ;
+      un autre s'accepte au téléphone, se livre, et son chèque se note dans
+      Encaissements ; un troisième se refuse, avec son motif.
    6. La gérante de Dar Alia règle l'apparence de sa vitrine : la vraie
       vitrine dans le cadre suit chaque geste (souris, clavier), le brouillon
       s'enregistre seul, défaire et refaire, une autre structure, le lien
@@ -2377,9 +2382,9 @@ if (section("4")) {
     await capture(page, "gestion-devis-chiffrage");
     await t.envoie(page, page.getByRole("button", { name: "Envoyer le devis" }));
     await page.waitForURL(/ok=/, { timeout: 15000 });
-    verifie((await page.locator(".message-succes").first().innerText()).includes("Devis envoyé"), "envoyé : le client le voit dans son compte");
+    verifie((await page.locator(".message-succes").first().innerText()).includes("Devis prêt"), "prêt : le client le voit dans son compte ; sans adresse, son lien part par WhatsApp");
     const wa = decodeURIComponent((await page.locator("a[href^='https://wa.me/']").first().getAttribute("href")) ?? "");
-    verifie(wa.includes("Votre devis DEV-00001 est prêt"), "le message WhatsApp est prêt, avec le total et la validité");
+    verifie(wa.includes("Votre devis DEV-00001 est prêt") && /\/devis\/[0-9a-f]{64}/.test(wa), "le message WhatsApp est prêt, avec le total, la validité et le lien pour répondre");
     verifie((await page.locator(".ui-etat", { hasText: "Envoyé" }).count()) >= 1, "la fiche dit « Envoyé »");
     await capture(page, "gestion-devis-envoye");
   });
@@ -3179,6 +3184,247 @@ if (section("4bis")) {
     // Le message d'avant est encore là : c'est la base qui dit quand c'est fait.
     for (let i = 0; i < 40 && (await lu("pub.pixel_meta")) !== "1000000000000003"; i++) await pause(250);
     verifie((await lu("pub.pixel_meta")) === "1000000000000003", "et remis comme avant");
+  });
+  await ctx.close();
+}
+
+/* ------------------------------------------------------------------ */
+/* Bâtiplus passe au comptoir : le gérant lui ouvre un compte professionnel, écrit son devis à la main, l'envoie par
+   e-mail ; il l'accepte du téléphone, sans compte, alors qu'il manque des pièces ; il règle par chèque à trente jours.
+   (testeurs du 23/12 : Mourad N029, N030, N038, N039, N056 ; les clients N043, N044.) */
+console.log("\n== 4 ter. Un devis à la main, accepté par son lien, réglé par chèque à trente jours ==");
+if (section("4ter")) {
+  await sansDoubleAuthentification("gerant@quincaillerie.test");
+  const ctx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" });
+  const page = await ctx.newPage();
+  t.espion(page, "gerant-quincaillerie-pro");
+  const Q = `${C}/gestion/quincaillerie-demo`;
+  // Un client par passage : le parcours se rejoue sur une base déjà utilisée.
+  const id = new Date().toISOString().replace(/\D/g, "").slice(6, 14);
+  const SOCIETE = `Bâtiplus ${id}`;
+  const TELEPHONE = `22${id.slice(2)}`;
+  const EMAIL = `achats.${id}@batiplus.test`;
+  const plat = (s) => s.replace(/\s+/g, " ").trim();
+  const lire = async (loc) => plat(await loc.innerText());
+  const succes = () => page.locator(".message-succes, .bo-message").first().innerText().then(plat).catch(() => "");
+  const envoie = async (loc) => { await t.envoie(page, loc); await page.waitForLoadState("networkidle"); };
+  /** Un article au clavier : cherché, Entrée, sa quantité. */
+  const ajoute = async (sku, n) => {
+    await clic(page, page.getByLabel("Chercher un article"));
+    await tape(page, sku);
+    await page.waitForTimeout(400);
+    await page.keyboard.press("Enter");
+    const ligne = page.locator(".dv-ligne").last();
+    await ligne.locator("input[name^='l:']").fill(String(n));
+    return ligne;
+  };
+  /** Le dernier e-mail reçu à cette adresse (relais local). */
+  const courriel = async (adresse, mot) => {
+    let lu = null;
+    await attend(async () => {
+      const r = await fetch(`${process.env.RELAIS ?? "http://127.0.0.1:54321"}/email-dev/rendu/dernier?email=${encodeURIComponent(adresse)}`);
+      const e = r.ok ? await r.json() : null;
+      if (!e || !JSON.stringify(e).includes(mot)) return false;
+      lu = e;
+      return true;
+    }, 10000);
+    return lu;
+  };
+  let lien = "", numero = "", commande = "";
+  /** Le taux de TVA de la boutique (Réglages → Stock et achats), posé et retiré par l'API : le jeu de démo n'en a pas. */
+  const cleService = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+  const QUINCAILLERIE = "00000000-0000-4000-8000-000000000002";
+  const reglage = (methode, cle, valeur) => fetch(`${process.env.RELAIS ?? "http://127.0.0.1:54321"}/rest/v1/reglages${methode === "DELETE" ? `?boutique_id=eq.${QUINCAILLERIE}&cle=eq.${cle}` : ""}`, {
+    method: methode,
+    headers: { apikey: cleService, authorization: `Bearer ${cleService}`, "content-type": "application/json", prefer: "return=minimal,resolution=merge-duplicates" },
+    ...(methode === "DELETE" ? {} : { body: JSON.stringify({ boutique_id: QUINCAILLERIE, cle, valeur }) }),
+  });
+
+  await etape("connexion ; le règlement à échéance s'allume dans les réglages", async () => {
+    await connexion(page, "gerant@quincaillerie.test");
+    await page.waitForURL(/double-authentification/, { timeout: 15000 });
+    await clic(page, page.locator("#code"));
+    await tape(page, totp((await page.locator("[data-secret-totp]").textContent()).trim()));
+    await page.keyboard.press("Enter");
+    await entre(page, "quincaillerie-demo");
+    await page.goto(`${Q}/reglages/paiement`, { waitUntil: "networkidle" });
+    const bascule = page.getByLabel(/Chèque ou virement, à échéance/);
+    if (!(await bascule.isChecked())) {
+      await clic(page, page.getByText("Chèque ou virement, à échéance (professionnels)"));
+      await envoie(page.locator("section:has(#t-paiement)").getByRole("button", { name: "Enregistrer" }));
+    }
+    verifie(await page.getByLabel(/Chèque ou virement, à échéance/).isChecked(), "allumé d'un geste, éteint au départ");
+    await capture(page, "gestion-reglage-echeance");
+  });
+
+  await etape("un compte professionnel ouvert par la boutique, sans attendre la demande", async () => {
+    await page.goto(`${Q}/clients/pros`, { waitUntil: "networkidle" });
+    await clic(page, page.getByRole("link", { name: "Ouvrir un compte" }));
+    await page.waitForURL(/\/clients\/pros\/ouvrir/);
+    await clic(page, page.getByRole("button", { name: "Nouveau client" }));
+    await page.getByLabel("Raison sociale").fill(SOCIETE);
+    await page.getByLabel("Numéro", { exact: true }).fill(TELEPHONE);
+    await page.getByLabel(/^E-mail/).fill(EMAIL);
+    await page.getByLabel(/Matricule fiscal/).fill("1234567/A/M/000");
+    await envoie(page.getByRole("button", { name: "Ouvrir le compte" }));
+    verifie((await lire(page.locator("h1"))).includes(SOCIETE), `sa fiche porte sa raison sociale, pas « Sans nom » (${await lire(page.locator("h1"))})`);
+    verifie(Boolean(await courriel(EMAIL, "compte professionnel")), "il l'apprend par e-mail");
+    await page.getByLabel("Moyen").selectOption("cheque");
+    await page.getByLabel("Échéance").selectOption("30");
+    await envoie(page.getByRole("button", { name: "Enregistrer ses conditions" }));
+    verifie((await lire(page.locator("main"))).includes("par chèque, 30 jours après la livraison"), "ses conditions : par chèque, 30 jours après la livraison");
+    await capture(page, "gestion-compte-pro-ouvert");
+  });
+
+  await etape("nouveau devis : le client du fichier, soixante casques pour neuf en stock, le total en HT, TVA et TTC", async () => {
+    verifie((await reglage("POST", "catalogue.tva_defaut", "19")).ok, "la boutique vend à 19 % de TVA");
+    await page.goto(`${Q}/devis`, { waitUntil: "networkidle" });
+    await clic(page, page.getByRole("link", { name: "Nouveau devis" }));
+    await page.waitForURL(/\/devis\/nouveau/);
+    await clic(page, page.getByLabel("Chercher un client"));
+    await tape(page, SOCIETE);
+    await page.waitForTimeout(600);
+    await page.keyboard.press("Enter");
+    verifie((await lire(page.locator("main"))).includes(SOCIETE), "le client se retrouve par sa raison sociale");
+    const casques = await ajoute("CAS-BLA", 60);
+    verifie(/9 en stock/.test(await lire(casques)) && /manque/i.test(await lire(casques)), `la ligne dit ce qui manque (${(await lire(casques)).slice(0, 160)})`);
+    const forets = await ajoute("FC-4", 57);
+    // Une remise qui tombe entre deux dixièmes : l'arrondi se dit (N038 : 55,575 devenu 55,600 sans un mot).
+    await page.locator("#dv-remise").fill("2,5");
+    await clic(page, page.getByRole("button", { name: "Appliquer à toutes les lignes" }));
+    verifie(/3,861 arrondi à 3,900/.test(await lire(forets)), `la ligne dit l'arrondi (${(await lire(forets)).match(/\d+,\d+ arrondi à \d+,\d+/)?.[0] ?? "rien"})`);
+    await page.locator("input[name=frais_mode][value=montant]").check();
+    await page.getByLabel("Transport du devis, en dinars").fill("60");
+    await page.waitForTimeout(600);
+    const totaux = await lire(page.locator(".dv-barre"));
+    verifie(/Total HT \d/.test(totaux) && /TVA 19 % \d/.test(totaux) && /Total TTC \d/.test(totaux), `les totaux : hors taxe, TVA, TTC (${totaux.slice(0, 140)})`);
+    verifie(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "rien ne déborde");
+    await capture(page, "gestion-devis-nouveau");
+    await envoie(page.getByRole("button", { name: "Envoyer le devis" }));
+    numero = (await lire(page.locator("h1"))).match(/DEV-\d+/)?.[0] ?? "";
+    verifie((await succes()).includes(`Devis envoyé par e-mail à ${EMAIL}`), `« ${await succes()} »`);
+    lien = await page.locator(".dv-lien").inputValue();
+    verifie(/\/devis\/[0-9a-f]{64}$/.test(lien), "le lien du devis, imprévisible, prêt à copier");
+    const recu = await courriel(EMAIL, numero);
+    verifie(Boolean(recu) && JSON.stringify(recu).includes(lien) && /valent jusqu.{1,3}au/.test(recu.texte ?? JSON.stringify(recu)), `l'e-mail porte le lien et la date de fin (« ${recu?.sujet} »)`);
+    const wa = decodeURIComponent((await page.locator("a[href^='https://wa.me/']").first().getAttribute("href")) ?? "");
+    verifie(wa.includes(lien) && wa.includes(numero), "le message WhatsApp aussi");
+    await capture(page, "gestion-devis-a-la-main");
+  });
+
+  await etape("le client l'ouvre au téléphone, sans compte, et l'accepte malgré les pièces à recevoir", async () => {
+    const tel = await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "fr-FR" });
+    const p = await tel.newPage();
+    t.espion(p, "client-devis");
+    const r = await p.goto(lien, { waitUntil: "networkidle" });
+    const entetes = r.headers();
+    verifie(r.status() === 200 && /no-store/.test(entetes["cache-control"] ?? "") && /noindex/.test(entetes["x-robots-tag"] ?? ""), "le lien s'ouvre ; ni gardé en cache, ni référencé");
+    const texte = await lire(p.locator("main"));
+    verifie(/valables jusqu'au/.test(texte), "la date de fin, en toutes lettres");
+    verifie(/à recevoir/.test(texte), "il sait qu'une partie est à recevoir");
+    verifie(/par chèque, 30 jours après la livraison/.test(texte), "et comment il règle : par chèque, 30 jours après la livraison");
+    verifie(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "rien ne déborde au téléphone");
+    await capture(p, "devis-lien-telephone");
+    await p.getByRole("button", { name: "Accepter ce devis" }).tap();
+    await p.getByLabel(/^Votre nom/).fill("Karim Jaziri").catch(() => {});
+    await p.getByLabel("Adresse", { exact: true }).fill("Zone industrielle Poudrière, lot 12");
+    await p.getByLabel("Ville ou délégation").fill("Sfax");
+    await p.getByLabel("Gouvernorat").selectOption({ label: "Sfax" });
+    await p.getByRole("checkbox").check();
+    await p.getByRole("button", { name: "Accepter et commander" }).tap();
+    await p.waitForURL(/\/commande\/merci/, { timeout: 15000 });
+    await p.waitForLoadState("networkidle");
+    const merci = await lire(p.locator(".merci"));
+    commande = merci.match(/QDS-\d{4}-\d{5}/)?.[0] ?? "";
+    verifie(Boolean(commande), `accepté : c'est la commande ${commande}`);
+    verifie(/Vous réglez .* à la boutique, par chèque, 30 jours après la livraison/.test(merci) && !/au livreur\. Vous pouvez refuser/.test(merci), "la suite : il règle la boutique, rien au livreur");
+    await capture(p, "devis-lien-merci");
+    await p.goto(lien, { waitUntil: "networkidle" });
+    verifie((await lire(p.locator("main"))).includes(commande), "le lien rouvert dit la commande, il ne s'accepte pas deux fois");
+    await tel.close();
+  });
+
+  await etape("la commande sait ce qui manque ; le stock de la vitrine ne passe pas sous zéro", async () => {
+    await page.goto(`${Q}/commandes/${commande}`, { waitUntil: "networkidle" });
+    const fiche = await lire(page.locator("main"));
+    verifie(/Il manque 51 pièces/.test(fiche), "« Il manque 51 pièces » : neuf mises de côté, le reste attendu");
+    verifie(fiche.includes("par chèque, 30 jours après la livraison"), "et elle se règle par chèque, à trente jours");
+    await capture(page, "gestion-commande-attend-pieces");
+    await page.goto(`${Q}?etape=precommandes`, { waitUntil: "networkidle" });
+    verifie((await lire(page.locator(".bo-liste"))).includes(commande), "elle est rangée dans « Attendent des pièces », pas « À préparer »");
+    // Rien ne reste derrière ce passage : elle s'annule, les pièces mises de côté reviennent.
+    await page.goto(`${Q}/commandes/${commande}`, { waitUntil: "networkidle" });
+    await clic(page, page.locator("summary", { hasText: "Annuler la commande" }));
+    const motif = page.locator("form:has(input[value='annuler']) [name=motif]");
+    if (await motif.count()) await motif.fill("Essai du parcours");
+    await envoie(page.getByRole("button", { name: /^(Oui, )?[Aa]nnuler la commande/ }).last());
+    verifie(/annulée/i.test(await lire(page.locator("main"))), "annulée : les pièces reviennent");
+  });
+
+  await etape("un second devis, accepté au téléphone ; livré, il reste dû ; le chèque se note", async () => {
+    await page.goto(`${Q}/devis/nouveau`, { waitUntil: "networkidle" });
+    await clic(page, page.getByLabel("Chercher un client"));
+    await tape(page, SOCIETE);
+    await page.waitForTimeout(600);
+    await page.keyboard.press("Enter");
+    await ajoute("VBF-4X40-U", 40);
+    await page.locator("input[name=frais_mode][value=offerte]").check();
+    await page.waitForTimeout(500);
+    await envoie(page.getByRole("button", { name: "Envoyer le devis" }));
+    await clic(page, page.locator(".dv-accord-carte > summary"));
+    await page.getByLabel("Au nom de").fill("Karim Jaziri");
+    await page.locator(".dv-accord-carte").getByLabel(/^Adresse/).fill("Zone industrielle Poudrière, lot 12");
+    await page.locator(".dv-accord-carte").getByLabel(/^Ville/).fill("Sfax");
+    await page.locator(".dv-accord-carte").getByLabel("Gouvernorat").selectOption({ label: "Sfax" });
+    await capture(page, "gestion-devis-accord");
+    await envoie(page.getByRole("button", { name: "Il accepte : créer la commande" }));
+    const n = (await lire(page.locator("main"))).match(/QDS-\d{4}-\d{5}/)?.[0] ?? "";
+    verifie(Boolean(n), `son accord noté crée la commande ${n}`);
+    await page.goto(`${Q}/bordereaux?n=${n}`, { waitUntil: "networkidle" });
+    verifie(/Rien à encaisser/.test(await lire(page.locator(".bdx"))) && /Règlement par chèque, à la boutique/.test(await lire(page.locator(".bdx"))), "le bordereau : rien à encaisser au livreur");
+    await page.goto(`${Q}/commandes/${n}`, { waitUntil: "networkidle" });
+    await envoie(page.getByRole("button", { name: "Marquer expédiée" }));
+    await envoie(page.getByRole("button", { name: /^Livrée/ }).first());
+    await page.goto(`${Q}/encaissements`, { waitUntil: "networkidle" });
+    const groupe = page.locator(".ec-groupe", { hasText: SOCIETE });
+    verifie((await lire(groupe)).includes(n), "Encaissements : ce qu'il doit, à son nom, commande par commande");
+    await capture(page, "gestion-encaissements-dus");
+    await groupe.getByRole("checkbox").first().check();
+    await groupe.getByLabel("N° du chèque").fill("0012345, BIAT");
+    await envoie(groupe.getByRole("button", { name: "Noter le règlement" }));
+    verifie(/Règlement noté/.test(await succes()), `« ${await succes()} »`);
+    verifie(await page.locator(".ec-groupe", { hasText: SOCIETE }).count() === 0, "il ne doit plus rien");
+    await page.goto(`${Q}/commandes/${n}`, { waitUntil: "networkidle" });
+    verifie(/Réglée/.test(await lire(page.locator(".rg-panneau"))) && /0012345, BIAT/.test(await lire(page.locator(".rg-panneau"))), "la commande dit « Réglée », avec le numéro du chèque");
+    await capture(page, "gestion-commande-reglee");
+  });
+
+  await etape("un troisième devis, refusé par son lien : la boutique lit pourquoi ; puis tout s'éteint", async () => {
+    await page.goto(`${Q}/devis/nouveau`, { waitUntil: "networkidle" });
+    await clic(page, page.getByLabel("Chercher un client"));
+    await tape(page, SOCIETE);
+    await page.waitForTimeout(600);
+    await page.keyboard.press("Enter");
+    await ajoute("VPP-25", 2);
+    await page.locator("input[name=frais_mode][value=offerte]").check();
+    await page.waitForTimeout(500);
+    await envoie(page.getByRole("button", { name: "Envoyer le devis" }));
+    const adresse = page.url();
+    const visiteur = await (await navigateur.newContext({ viewport: { width: 1280, height: 800 }, locale: "fr-FR" })).newPage();
+    await visiteur.goto(await page.locator(".dv-lien").inputValue(), { waitUntil: "networkidle" });
+    await clic(visiteur, visiteur.getByRole("button", { name: /^(Refuser|Non)/ }).first());
+    await visiteur.locator("textarea").first().fill("Trouvé moins cher à Sakiet Ezzit");
+    await capture(visiteur, "devis-lien-refus");
+    await clic(visiteur, visiteur.getByRole("button", { name: /^(Refuser|Confirmer)/ }).last());
+    verifie(await attend(async () => /refus/i.test(await lire(visiteur.locator("main")))), "le client refuse, avec son motif");
+    await visiteur.context().close();
+    await page.goto(adresse, { waitUntil: "networkidle" });
+    verifie((await lire(page.locator("main"))).includes("Trouvé moins cher à Sakiet Ezzit"), "la fiche du devis dit pourquoi");
+    await page.goto(`${Q}/reglages/paiement`, { waitUntil: "networkidle" });
+    await clic(page, page.getByText("Chèque ou virement, à échéance (professionnels)"));
+    await envoie(page.locator("section:has(#t-paiement)").getByRole("button", { name: "Enregistrer" }));
+    verifie(!(await page.getByLabel(/Chèque ou virement, à échéance/).isChecked()), "le réglage revient éteint");
+    await reglage("DELETE", "catalogue.tva_defaut");
   });
   await ctx.close();
 }

@@ -41,6 +41,8 @@ type Ligne = { id: string; designation: string; code: string | null; quantite: n
 
 type Commande = {
   id: string; numero: string; statut: string; mode_paiement: string; statut_paiement: string;
+  /** Convenu avec un client professionnel (paiement.echeance) : son chèque ou son virement arrive plus tard. */
+  reglement_moyen?: string | null;
   client_id: string | null; nom: string; telephone: string | null; email: string | null; adresse: string;
   matricule: string | null; raison_sociale: string | null; frais: number; remise: number; total: number;
 };
@@ -51,6 +53,8 @@ type EnvoiFile = {
   id: string; genre: "facture" | "paiement" | "retour"; cle: string; corps: Corps | null; essais: number; motif: string | null;
   facture: { etat: string; corps: Corps | null } | null; paiement_a_part: boolean;
   commande: Commande; lignes: Ligne[]; sav_ligne: string | null;
+  // Un règlement reçu à échéance : ce qu'en prend cette commande, le jour où il est arrivé, le numéro du chèque.
+  reglement?: { moyen: string; montant: number; recu_le: string; reference: string | null } | null;
   // Un retour du client après la livraison : l'argent rendu, son mode, et les pièces.
   retour_client?: { montant: number; mode: string; lignes: { ligne_id: string; quantite: number }[] } | null;
 };
@@ -124,7 +128,7 @@ function client(c: Commande) {
   };
 }
 
-const modeDe = (c: Commande) => (c.mode_paiement === "cod" ? "especes" : "en_ligne");
+const modeDe = (c: Commande) => (c.mode_paiement === "cod" ? "especes" : c.mode_paiement === "echeance" ? (c.reglement_moyen ?? "autre") : "en_ligne");
 
 /**
  * Un montant rendu qui n'est pas le prix des pièces, partagé entre leurs taux de TVA, au prorata de
@@ -189,8 +193,8 @@ export function construire(e: EnvoiFile, f: Pick<File, "connexion" | "jour">, fa
     const l = lignesDeFacture(e.lignes, c.remise, c.frais, f.connexion.tva_produits, f.connexion.tva_livraison);
     if ("erreur" in l) return { erreur: l.erreur };
     if (l.total !== c.total) return { erreur: `Les lignes font ${texte(l.total)} TND et la commande ${texte(c.total)} TND` };
-    // L'encaissement, s'il est fait — et qu'il ne part pas à part (B3, le paiement à la livraison).
-    const paye = c.statut_paiement === "paye" && !e.paiement_a_part && c.total > 0;
+    // L'encaissement, s'il est fait — et qu'il ne part pas à part (B3 : le paiement à la livraison, les règlements à échéance).
+    const paye = c.statut_paiement === "paye" && !e.paiement_a_part && c.mode_paiement !== "echeance" && c.total > 0;
     return {
       corps: {
         reference: c.numero, date: f.jour, client: client(c), lignes: l.lignes, timbre: false,
@@ -201,6 +205,10 @@ export function construire(e: EnvoiFile, f: Pick<File, "connexion" | "jour">, fa
   }
   if (e.genre === "paiement") {
     if (c.total <= 0) return { rien: true };
+    if (e.reglement) {
+      const r = e.reglement;
+      return { corps: { id: e.cle, mode: r.moyen, montant: texte(r.montant), date: r.recu_le.slice(0, 10), reference: (r.reference ?? "").slice(0, 80) } };
+    }
     return { corps: { id: e.cle, mode: "especes", montant: texte(c.total), date: f.jour, reference: "" } };
   }
   // Un retour : les pièces rapportées par le client, l'article remboursé au SAV, ou toute la commande.

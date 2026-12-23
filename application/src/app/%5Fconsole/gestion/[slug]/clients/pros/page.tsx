@@ -58,6 +58,7 @@ export default async function ComptesPro({
             ? "Plombiers, électriciens, artisans : validés, ils voient leurs prix pro sur les fiches, au panier et à la commande."
             : "Le module est coupé : aucun prix pro ne s'applique. Les comptes restent ici, tels quels."
         }
+        actions={decide && liste.actif ? <Link className="btn btn-primaire" href={`${base}/pros/ouvrir`}><Icone nom="plus" /> Ouvrir un compte</Link> : undefined}
       />
 
       {recherche.ok ? <p className="message message-succes" role="status">{recherche.ok}</p> : null}
@@ -89,9 +90,11 @@ export default async function ComptesPro({
                 <div className="pro-ligne-qui">
                   <strong>{c.raison_sociale}</strong>
                   <span className="discret">
-                    <Link href={`${base}/${c.client_id}`}>{c.nom ?? "Fiche client"}</Link>
+                    <Link href={`${base}/${c.client_id}`}>{c.nom && c.nom !== c.raison_sociale ? c.nom : "Fiche client"}</Link>
                     {" · "}<span className="tabular-nums">{telephoneLisible(c.telephone)}</span>
                     {c.metier ? <> · {c.metier}</> : null}
+                    {c.statut === "valide" && c.origine === "equipe" ? " · ouvert par vous" : ""}
+                    {c.statut === "valide" && c.en_ligne === false ? " · jamais connecté" : ""}
                   </span>
                 </div>
                 <span className={CLASSES_STATUT_PRO[c.statut]}>{LIBELLES_STATUT_PRO[c.statut]}</span>

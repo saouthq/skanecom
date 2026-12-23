@@ -1,6 +1,7 @@
 import { chargeCadre } from "@/lib/boutique";
 import { supabase } from "@/lib/supabase";
 import { ipDe } from "@/lib/console/http";
+import { pagePrivee } from "@/lib/page-privee";
 
 /* Une page vue de la vitrine (components/MesureAudience.tsx, réglage
    vitrine.statistiques), ou un article ajouté au panier (evenement :
@@ -38,7 +39,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
   const corps = (await req.json().catch(() => null)) as
     { chemin?: unknown; source?: unknown; campagne?: unknown; support?: unknown; evenement?: unknown; lcp?: unknown; inp?: unknown; cls?: unknown } | null;
   const chemin = typeof corps?.chemin === "string" ? corps.chemin.slice(0, 300) : "";
-  if (!chemin.startsWith("/")) return rien();
+  if (!chemin.startsWith("/") || pagePrivee(chemin)) return rien();
   if (corps?.evenement === "vitesse") {
     // La vitesse mesurée par le navigateur (MesureAudience) : rangée par genre de page et par appareil.
     const nombre = (v: unknown) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };

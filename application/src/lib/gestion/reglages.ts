@@ -113,6 +113,7 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
   paiement: [
     { cle: "paiement.cod_actif", genre: "booleen" },
     { cle: "paiement.konnect_actif", genre: "booleen" },
+    { cle: "paiement.echeance", genre: "booleen" },
   ],
   vitrine: [
     { cle: "catalogue.afficher_prix_barres", genre: "booleen" },
@@ -368,6 +369,7 @@ const LIBELLES_COURTS: Record<string, string> = {
   "livraison.seuil_apres_remise": "Seuil de la livraison offerte après le code promo",
   "paiement.cod_actif": "Paiement à la livraison",
   "paiement.konnect_actif": "Paiement en ligne",
+  "paiement.echeance": "Règlement à échéance des professionnels",
   "catalogue.afficher_prix_barres": "Prix barrés",
   "catalogue.prevenir_retour": "Prévenir du retour",
   "catalogue.precommandes": "Précommandes sur arrivage",

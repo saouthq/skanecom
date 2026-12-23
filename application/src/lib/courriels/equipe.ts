@@ -10,7 +10,7 @@ import { rendre, type Courriel, type Marque } from "./modele";
 
 /* ============================================================================
    LES E-MAILS D'UNE DEMANDE, À L'ÉQUIPE (migration …_equipe_prevenue) — un
-   client demande un compte pro, ou un devis : le propriétaire et les
+   client demande un compte pro ou un devis, ou refuse un devis : le propriétaire et les
    administrateurs l'apprennent par e-mail, si la boutique l'a réglé
    (commande.courriel_equipe, « Aussi par e-mail »), comme pour une
    commande. La base met l'e-mail dans une file ; on la vide ici : après la
@@ -20,7 +20,7 @@ import { rendre, type Courriel, type Marque } from "./modele";
 /** Ce que la file rend pour un e-mail (courriels_equipe_file). */
 export type DemandeAEcrire = {
   id: number;
-  genre: "compte_pro" | "devis";
+  genre: "compte_pro" | "devis" | "devis_reponse";
   a: string[];
   boutique: { id: string; slug: string; nom: string };
   demande: {
@@ -47,6 +47,19 @@ export function courrielPourEquipe(m: Marque, e: DemandeAEcrire, console: string
     ...(message.length ? [{ titre: tc.message, lignes: message }] : []),
   ].filter((x) => x.lignes.length);
 
+  if (e.genre === "devis_reponse") {
+    const x = tc.reponse;
+    return rendre(m, {
+      sujet: x.sujet(d.numero ?? "", d.nom),
+      apercu: x.apercu,
+      titre: x.titre,
+      paragraphes: [x.texte(d.nom)],
+      encarts,
+      bouton: base ? { libelle: x.bouton, url: `${base}/devis/${encodeURIComponent(d.numero ?? "")}` } : undefined,
+      notes: [],
+      raison: tc.raison,
+    });
+  }
   if (e.genre === "devis") {
     const lignes = d.lignes ?? [];
     const liste = lignes.slice(0, LIGNES_MAX).map((l) => tc.devis.ligne(l.quantite, [l.nom, l.detail].filter(Boolean).join(" · ")));

@@ -9,7 +9,7 @@ import { TRANSPORTEURS, contexteTransporteur, estTransporteur } from "@/lib/tran
 export const dynamic = "force-dynamic";
 
 type Bordereau = { commandes: { numero: string; nom: string; telephone: string; ligne1: string | null; ligne2: string | null; ville: string | null; gouvernorat: string | null;
-  total: number; statut_paiement: string; lignes: { quantite: number }[] }[] };
+  total: number; statut_paiement: string; reglement?: object | null; lignes: { quantite: number }[] }[] };
 
 export async function POST(req: Request, { params }: { params: Promise<{ slug: string; numero: string }> }) {
   if (!memeOrigine(req)) return new Response("Origine refusée", { status: 403 });
@@ -49,7 +49,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const r = await t.creerColis({
     numero: cmd.numero, nom: cmd.nom, telephone: cmd.telephone,
     adresse: [cmd.ligne1, cmd.ligne2].filter(Boolean).join(", "), ville: cmd.ville, gouvernorat: cmd.gouvernorat,
-    a_encaisser_millimes: cmd.statut_paiement === "paye" ? 0 : cmd.total,
+    // Payée en ligne, ou réglée à la boutique à échéance : le transporteur ne demande rien au client.
+    a_encaisser_millimes: cmd.statut_paiement === "paye" || cmd.reglement ? 0 : cmd.total,
     articles: cmd.lignes.reduce((n, l) => n + l.quantite, 0), poids_grammes: null,
   }, cle, c.mode);
   if (!r.ok) return dire(r.raison);

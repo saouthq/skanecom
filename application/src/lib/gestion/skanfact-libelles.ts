@@ -7,6 +7,10 @@ export const GENRES_SKANFACT: Record<"facture" | "paiement" | "retour", string> 
   retour: "Retour (avoir)",
 };
 
+/** Le nom d'un envoi : un chèque ou un virement reçu à échéance n'est pas « à la livraison ». */
+export const nomEnvoi = (genre: "facture" | "paiement" | "retour", cle: string) =>
+  genre === "paiement" && cle.startsWith("reglement-") ? "Règlement reçu" : GENRES_SKANFACT[genre];
+
 export const GESTES_SKANFACT: Record<string, string> = {
   "ventes.boutique.facturer": "facturer les commandes de la boutique",
   "ventes.pieces.voir": "voir les pièces de vente",
