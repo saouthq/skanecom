@@ -108,7 +108,7 @@ export default async function FicheDevisBackoffice({
           </p>
         ) : null}
         {d.statut === "envoye" && d.valide_jusqu_au ? (
-          <p className="message">Envoyé {d.envoye_le ? quand(d.envoye_le, maintenant) : ""}{d.envoye_par ? ` par ${d.envoye_par}` : ""} · valable jusqu&apos;au {jour(d.valide_jusqu_au)}. Le client le voit dans « Mes commandes ».</p>
+          <p className="message">Envoyé {d.envoye_le ? quand(d.envoye_le, maintenant) : ""}{d.envoye_par ? ` par ${nomDe(d.envoye_par)}` : ""} · valable jusqu&apos;au {jour(d.valide_jusqu_au)}. Le client le voit dans « Mes commandes ».</p>
         ) : null}
 
         <section className="carte carte-plate" aria-labelledby="t-chiffrage" id="chiffrage">

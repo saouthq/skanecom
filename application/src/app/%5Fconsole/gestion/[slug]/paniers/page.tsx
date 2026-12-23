@@ -1,3 +1,4 @@
+import { nomsEquipe } from "@/lib/gestion/noms";
 import { chezBoutique } from "@/lib/typographie";
 import type { Metadata } from "next";
 import Image from "@/components/ImageFichier";
@@ -39,6 +40,7 @@ export default async function Paniers({
   const { boutique } = await exigeMembre(slug);
   const page = Math.max(1, Number.parseInt(recherche.page ?? "1", 10) || 1);
   const sb = await clientSession();
+  const nomDe = await nomsEquipe(boutique.boutique_id);
   const [{ data, error }, cadre, hoteConsole] = await Promise.all([
     sb.rpc("gestion_paniers", { p_boutique_id: boutique.boutique_id, p_limite: PAR_PAGE, p_decalage: (page - 1) * PAR_PAGE }),
     cadreDeGestion(sb, boutique.boutique_id),
@@ -124,7 +126,7 @@ export default async function Paniers({
         <section aria-labelledby="t-relances" className="pm-section">
           <h2 id="t-relances" className="pm-titre">Relancés <span className="compte-onglet">{ecran.compteurs.relances}</span></h2>
           <ul className="ra-liste" role="list">
-            {relances.map((p) => <CartePanier key={p.id} p={p} boutique={boutique.nom} vitrine={vitrine} slug={slug}
+            {relances.map((p) => <CartePanier key={p.id} p={{ ...p, relance_par: nomDe(p.relance_par) }} boutique={boutique.nom} vitrine={vitrine} slug={slug}
                                               maintenant={maintenant} relance={relance} action={action} />)}
           </ul>
         </section>

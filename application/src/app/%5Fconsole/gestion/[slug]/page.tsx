@@ -1,3 +1,4 @@
+import { nomsEquipe } from "@/lib/gestion/noms";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -114,6 +115,7 @@ export default async function Commandes({
   const ici = /^[0-9a-f-]{36}$/.test(recherche.lieu ?? "") ? recherche.lieu! : null;
 
   const sb = await clientSession();
+  const nomDe = await nomsEquipe(boutique.boutique_id);
   // Un site vitrine qui ne vend pas (aucune commande) : son travail, ce sont les demandes de
   // contact — c'est là qu'il arrive (revue de Luna, doc. 6). Une commande saisie ramène ici.
   if (!recherche.etape && !q) {
@@ -342,7 +344,7 @@ export default async function Commandes({
                     {c.payee_en_ligne ? <span className="ui-etat ui-etat-vert"><Icone nom="coche" taille={12} /> Payée en ligne</span> : null}
                     {c.statut === "expediee" && c.transporteur ? <span className="ui-etat"><Icone nom="camion" taille={12} /> {c.transporteur}</span> : null}
                     {c.a_moi ? <span className="ui-etat ui-etat-violet"><Icone nom="personne" taille={12} /> À moi</span>
-                      : c.pris_par ? <span className="ui-etat"><Icone nom="personne" taille={12} /> {c.pris_par.split("@")[0]}</span> : null}
+                      : c.pris_par ? <span className="ui-etat"><Icone nom="personne" taille={12} /> {nomDe(c.pris_par).split("@")[0]}</span> : null}
                     {c.origine === "manuelle" ? <span className="ui-etat"><Icone nom="crayon" taille={12} /> Saisie par l&apos;équipe</span> : null}
                     {c.client?.compte ? (
                       numeroVerifie.has(c.numero)

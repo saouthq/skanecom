@@ -1,3 +1,4 @@
+import { nomsEquipe } from "@/lib/gestion/noms";
 import type { Metadata } from "next";
 import Image from "@/components/ImageFichier";
 import Link from "next/link";
@@ -36,6 +37,7 @@ export default async function Avis({
   const { boutique } = await exigeMembre(slug);
   const filtre = FILTRES_AVIS.find((f) => f.cle === recherche.filtre) ?? FILTRES_AVIS[0];
   const sb = await clientSession();
+  const nomDe = await nomsEquipe(boutique.boutique_id);
   const page = Math.max(1, Number.parseInt(recherche.page ?? "1", 10) || 1);
   const { data, error } = await sb.rpc("gestion_liste_avis", {
     p_boutique_id: boutique.boutique_id, p_filtre: filtre.cle, p_limite: PAR_PAGE, p_decalage: (page - 1) * PAR_PAGE,
@@ -140,7 +142,7 @@ export default async function Avis({
                 <Link href={`/gestion/${slug}/commandes/${a.commande}`}>{a.commande}</Link>
               </p>
               {a.statut === "ecarte" && a.motif ? (
-                <p className="message av-motif">Écarté{a.modere_par ? ` par ${a.modere_par}` : ""} : {a.motif}</p>
+                <p className="message av-motif">Écarté{a.modere_par ? ` par ${nomDe(a.modere_par)}` : ""} : {a.motif}</p>
               ) : null}
               {a.reponse ? (
                 <div className="av-reponse">

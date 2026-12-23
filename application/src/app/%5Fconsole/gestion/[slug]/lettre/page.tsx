@@ -1,3 +1,4 @@
+import { nomsEquipe } from "@/lib/gestion/noms";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -51,6 +52,7 @@ export default async function PageLettre({
   const [{ slug }, recherche] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   const sb = await clientSession();
+  const nomDe = await nomsEquipe(boutique.boutique_id);
   if (!DIRECTION.includes(boutique.role)) {
     // La fonction d'abord : coupée (sans inscrit), l'écran n'existe pour aucun rôle, le même « introuvable »
     // que la direction ; allumée, il est réservé à la direction, et l'avis le dit.
@@ -176,7 +178,7 @@ export default async function PageLettre({
                 <p className="lt-envoi-titre"><strong>« {enCours.sujet} »</strong> s&apos;envoie : {enCours.partis} sur {enCours.destinataires} parti{enCours.partis > 1 ? "s" : ""}{enCours.echecs ? `, ${enCours.echecs} en échec` : ""}.</p>
                 <progress className="lt-avancement" max={Math.max(1, enCours.destinataires)} value={enCours.partis + enCours.echecs} aria-label="Avancement de l'envoi" />
                 <p className="discret text-petit">
-                  Lancée {enCours.lancee_le ? quand(enCours.lancee_le, maintenant) : ""}{enCours.par ? ` par ${enCours.par}` : ""}. L&apos;envoi se fait par lots, en fond : vous pouvez quitter cette page.{" "}
+                  Lancée {enCours.lancee_le ? quand(enCours.lancee_le, maintenant) : ""}{enCours.par ? ` par ${nomDe(enCours.par)}` : ""}. L&apos;envoi se fait par lots, en fond : vous pouvez quitter cette page.{" "}
                   <Link href={`${base}#ecrire`}>Actualiser</Link>
                 </p>
                 <Confirmation
@@ -289,7 +291,7 @@ export default async function PageLettre({
                 <li key={x.id}>
                   <div>
                     <strong>{x.sujet}</strong>
-                    <span className="discret text-petit">{x.lancee_le ? quand(x.lancee_le, maintenant) : ""}{x.par ? ` · ${x.par}` : ""}</span>
+                    <span className="discret text-petit">{x.lancee_le ? quand(x.lancee_le, maintenant) : ""}{x.par ? ` · ${nomDe(x.par)}` : ""}</span>
                   </div>
                   <span className="lt-parties-chiffres tabular-nums">
                     {x.statut === "arretee" ? <span className="ui-etat ui-etat-ambre">Arrêtée</span> : null}
