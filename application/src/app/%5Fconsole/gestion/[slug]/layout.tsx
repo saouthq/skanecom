@@ -30,7 +30,7 @@ import { mesVitrines } from "@/lib/gestion/vitrines";
 import { BandeauSuspension } from "@/components/console/BandeauSuspension";
 import { BandeauConditions } from "@/components/console/BandeauConditions";
 import { BandeauMaintenance } from "@/components/console/BandeauMaintenance";
-import { MOT_OUVERTURE } from "@/lib/maintenance";
+import { attendOuverture } from "@/lib/maintenance";
 import { GardeModifications } from "@/components/console/GardeModifications";
 import type { AnnonceBoutique } from "@/lib/console/annonces";
 import { envoyerCourrielsCommandes } from "@/lib/courriels/commandes";
@@ -105,7 +105,7 @@ export default async function BackofficeBoutique({
   const pause = etatPause?.boutiques?.[slug] ? { plateforme: false, ...etatPause.boutiques[slug] } : etatPause?.plateforme ? { plateforme: true, ...etatPause.plateforme } : null;
   // Pas encore ouverte au public (en préparation, ou ouverte à l'équipe seulement) : une ligne le dit, à ceux que
   // l'ouverture concerne. Un préparateur ou un confirmateur n'y peut rien : rien pour lui.
-  const pasOuverte = boutique.statut === "en_preparation" || (boutique.statut === "active" && pause !== null && !pause.plateforme && (pause.message ?? "").trim() === MOT_OUVERTURE);
+  const pasOuverte = boutique.statut === "en_preparation" || (boutique.statut === "active" && pause !== null && !pause.plateforme && attendOuverture(pause.message));
   const enPreparation = pasOuverte && PEUT_ECRIRE.includes(boutique.role) && !boutique.support_jusqu_a;
   const suspension = (su ?? null) as { motif: string | null; message: string | null; le: string | null } | null;
   const annonces = (Array.isArray(an) ? an : []) as AnnonceBoutique[];

@@ -122,6 +122,9 @@ export function Accueil({ profil, commandes, erreur, reessayer, aller, motDePass
 }) {
   const e = t.compte.espace;
   const client = profil?.client ?? null;
+  // Pas encore de fiche dans cette boutique : au moins ce avec quoi il vient d'entrer (N019 : « Téléphone : Non renseigné »).
+  const telephone = client?.telephone || (profil?.connexion === "sms" ? profil.identifiant : null);
+  const email = client?.email || (profil?.connexion === "email" ? profil.identifiant : null);
   const prenom = client?.nom?.trim().split(/\s+/)[0] ?? null;
   const enCours = commandes?.filter((c) => EN_COURS.has(c.statut)).length ?? null;
   const derniere = commandes?.[0] ?? null;
@@ -200,8 +203,8 @@ export function Accueil({ profil, commandes, erreur, reessayer, aller, motDePass
           </div>
           {!profil ? <SqLignes /> : <dl className="compte-bloc-infos">
             <div><dt>{e.nom}</dt><dd>{client?.nom || <span className="legende">{e.nonRenseigne}</span>}</dd></div>
-            <div><dt>{e.telephone}</dt><dd>{client?.telephone ? telephoneLisible(client.telephone) : <span className="legende">{e.nonRenseigne}</span>}</dd></div>
-            <div><dt>{e.emailContact}</dt><dd>{client?.email || <span className="legende">{e.nonRenseigne}</span>}</dd></div>
+            <div><dt>{e.telephone}</dt><dd>{telephone ? telephoneLisible(telephone) : <span className="legende">{e.nonRenseigne}</span>}</dd></div>
+            <div><dt>{e.emailContact}</dt><dd>{email || <span className="legende">{e.nonRenseigne}</span>}</dd></div>
           </dl>}
         </section>
 

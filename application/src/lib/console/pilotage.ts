@@ -1,5 +1,5 @@
 import { themeDeLaBoutique } from "@/lib/theme";
-import { MOT_OUVERTURE } from "@/lib/maintenance";
+import { attendOuverture } from "@/lib/maintenance";
 import { ETAPES_MISE_EN_PLACE, type CleEtape } from "./mise-en-place";
 import { SEUIL_RETARD_JOURS, joursDepuis, type SituationSkanFact } from "./skanfact";
 
@@ -14,6 +14,8 @@ export type LignePilotage = {
   slug: string;
   nom: string;
   statut: "active" | "en_preparation" | "suspendue" | string;
+  /** Active, mais ouverte pour son équipe seulement (accueil-serveur.ts) : pas encore au public. */
+  pour_equipe?: boolean;
   /** Montrée aux prospects, pas une cliente (migration 78). */
   demonstration: boolean;
   creee_le: string;
@@ -236,7 +238,9 @@ export function vigilances(
       const heures = (maintenant - new Date(c.attente_depuis).getTime()) / 3_600_000;
       if (heures >= 2) {
         out.push({
-          cle: `${b.id}:attente`, niveau: heures >= 24 ? "urgent" : "attention", boutique: b, href: `/boutiques/${b.slug}`,
+          cle: `${b.id}:attente`, niveau: heures >= 24 ? "urgent" : "attention", boutique: b,
+          // Vers l'accès support, motif prérempli : la fiche, elle, propose aussi d'appeler le commerçant.
+          href: `/boutiques/${b.slug}/support?${new URLSearchParams({ motif: `Aider à confirmer ${c.a_confirmer} commande${c.a_confirmer > 1 ? "s" : ""} en attente` })}#ouvrir`,
           texte: `${c.a_confirmer} commande${c.a_confirmer > 1 ? "s" : ""} à confirmer, la plus ancienne depuis ${depuis(c.attente_depuis, maintenant)}`,
         });
       }
@@ -259,7 +263,7 @@ export function vigilances(
       out.push({ cle: `${b.id}:suspendue`, niveau: "info", boutique: b, href: `/boutiques/${b.slug}`, texte: "suspendue : sa vitrine est fermée" });
     }
     const pauseB = pauses.get(b.id);
-    if (pauseB && (pauseB.message ?? "").trim() === MOT_OUVERTURE) {
+    if (pauseB && attendOuverture(pauseB.message)) {
       // Ouverte pour son équipe seulement : voulu, pas une panne — un rappel, pas une alerte.
       out.push({
         cle: `${b.id}:maintenance`, niveau: "info", boutique: b, href: `/boutiques/${b.slug}`,

@@ -54,7 +54,11 @@ export const VALIDITE_LIEN = "une heure";
 export const COOKIE_LIEN = "skanecom_lien_equipe";
 export const DUREE_COOKIE_LIEN = 15 * 60;
 
-export type LienRemis = { email: string; lien: string; type: TypeLien; boutique: string; userId: string; emis: string };
+export type LienRemis = {
+  email: string; lien: string; type: TypeLien; boutique: string; userId: string; emis: string;
+  /** Le propriétaire : sa formule et son prix, dits avec le lien (phraseOffre). */
+  offre?: string | null;
+};
 
 /** Le lien vers /bienvenue. L'adresse e-mail n'y sert qu'à l'affichage (et
  *  au gestionnaire de mots de passe) : seul le jeton ouvre la session. */
@@ -71,11 +75,12 @@ export function messageLien(l: LienRemis): string {
   const debut = l.type === "invite"
     ? `Bonjour, voici votre accès au backoffice ${deNom(l.boutique)}.`
     : `Bonjour, voici le lien pour choisir un nouveau mot de passe du backoffice ${deNom(l.boutique)}.`;
-  return `${debut} Ouvrez-le pour choisir votre mot de passe (il sert une seule fois, pendant ${VALIDITE_LIEN}) :\n${l.lien}\nVotre identifiant : ${l.email}`;
+  return `${debut} Ouvrez-le pour choisir votre mot de passe (il sert une seule fois, pendant ${VALIDITE_LIEN}) :\n${l.lien}\nVotre identifiant : ${l.email}${l.type === "invite" && l.offre ? `\nVotre abonnement : ${l.offre}.` : ""}`;
 }
 
-export function lienWhatsAppPartage(texte: string): string {
-  return `https://wa.me/?${new URLSearchParams({ text: texte })}`;
+/** `numero` : celui de la personne, si on le connaît (« +21698330412 ») ; sinon WhatsApp demande à qui l'envoyer. */
+export function lienWhatsAppPartage(texte: string, numero: string | null = null): string {
+  return `https://wa.me/${(numero ?? "").replace(/\D/g, "")}?${new URLSearchParams({ text: texte })}`;
 }
 
 /* ---------------------------------------------------------------------------

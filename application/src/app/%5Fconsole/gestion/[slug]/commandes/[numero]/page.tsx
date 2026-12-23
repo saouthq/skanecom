@@ -37,6 +37,7 @@ import { jourArrivage } from "@/lib/gestion/arrivages";
 import { phraseEcheance, type Echeance } from "@/lib/gestion/expiration";
 import { pastilleConfiance, type Confiance } from "@/lib/gestion/clients";
 import { etatAchats, libelleTaux, tauxMarge, type MargeCommande } from "@/lib/gestion/achats";
+import { lienReglages } from "@/lib/gestion/reglages-ecrans";
 import { TRANSPORTEURS, type CodeTransporteur } from "@/lib/transporteurs";
 import { Liste } from "@/components/console/Liste";
 
@@ -335,7 +336,11 @@ function etapeDe(statut: string): string {
   return "cloturees";
 }
 
+/** Le début du commentaire que la base écrit quand le client corrige sa commande (…_corriger_commande). */
+const CORRIGEE_PAR_LE_CLIENT = "Corrigée par le client : ";
+
 function libelleEvenement(e: Fiche["historique"][number], retrait: boolean, f: Pick<Fiche, "origine" | "canal" | "sur_place">): string {
+  if (e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT)) return "Nom ou adresse corrigés par le client";
   if (e.avant === null) {
     if (f.origine !== "manuelle") return "Commande passée sur la boutique";
     return f.sur_place ? "Vente saisie au comptoir" : `Commande saisie par l'équipe, reçue ${canalDe(f.canal)?.par ?? "hors de la vitrine"}`;
@@ -512,13 +517,22 @@ export default async function FicheCommande({
     : messages.fait === "refuser" && colisEnRetour ? "Refus enregistré. Le colis revient : son stock sera rendu quand vous cliquerez « Colis revenu »."
     : messages.fait ? ((retrait ? FAIT_RETRAIT[messages.fait] : undefined) ?? FAIT[messages.fait]) : undefined;
 
+  // Le client l'a corrigée lui-même (réglage commande.correction_client) : à côté de l'adresse, ce qui a changé.
+  const correction = [...f.historique].reverse().find((e) => e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT)) ?? null;
+  const noteCorrection = correction ? (
+    <p className="bo-adresse-corrigee">
+      <b>Corrigée par le client</b> {quand(correction.le, maintenant)}
+      <span className="discret">{correction.commentaire!.slice(CORRIGEE_PAR_LE_CLIENT.length)}</span>
+    </p>
+  ) : null;
+
   const journal = [
     ...f.historique.map((e) => ({
       le: e.le,
       texte: libelleEvenement(e, retrait, f),
-      detail: e.commentaire,
+      detail: e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT) ? e.commentaire.slice(CORRIGEE_PAR_LE_CLIENT.length) : e.commentaire,
       // Sans auteur : la commande passée par l'acheteur, ou un geste du système.
-      auteur: nomDe(e.auteur) ?? (e.avant === null ? (f.origine === "vitrine" ? "boutique en ligne" : "saisie") : "système"),
+      auteur: e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT) ? "le client" : nomDe(e.auteur) ?? (e.avant === null ? (f.origine === "vitrine" ? "boutique en ligne" : "saisie") : "système"),
       cle: `e-${e.le}`,
     })),
     ...f.appels.map((a) => ({
@@ -782,6 +796,7 @@ export default async function FicheCommande({
                         {adresseModifiable ? <a href="#livraison-titre" className="lien">Modifier</a> : null}
                       </div>
                     ) : null}
+                    {noteCorrection}
                     <div className="bo-contact">
                       <a className="btn btn-primaire btn-grand" href={lienAppel(f.contact.telephone)}>
                         <Icone nom="telephone" /> Appeler le {telephoneLisible(f.contact.telephone)}
@@ -1203,18 +1218,23 @@ export default async function FicheCommande({
                 {marge && marge.lignes > 0 && marge.lignes_sans_cout < marge.lignes ? (
                   <div className="bo-marge">
                     <dt>
-                      Marge sur les articles
+                      {marge.lignes_sans_tva === 0 ? "Marge hors taxe sur les articles" : "Marge sur les articles"}
                       {marge.lignes_sans_cout ? <span className="discret"> ({marge.lignes_sans_cout} sans prix d&apos;achat)</span> : null}
+                      {marge.lignes_sans_tva ? (
+                        <span className="bo-marge-tva discret">
+                          marge sur prix TTC{marge.lignes_sans_tva + marge.lignes_sans_cout < marge.lignes ? ` pour ${marge.lignes_sans_tva} article${marge.lignes_sans_tva > 1 ? "s" : ""}` : ""} : <Link href={lienReglages(slug, "tva")}>indiquez votre TVA</Link>
+                        </span>
+                      ) : null}
                     </dt>
                     <dd>
                       <Prix millimes={marge.marge} />
-                      <span className="discret"> · {libelleTaux(tauxMarge(marge.ventes_couvertes, marge.ventes_couvertes - marge.marge))}</span>
+                      <span className="discret"> · {libelleTaux(tauxMarge(marge.base, marge.cout))}</span>
                     </dd>
                   </div>
                 ) : marge && marge.lignes > 0 ? (
                   <div className="bo-marge">
                     <dt>Marge</dt>
-                    <dd className="discret">prix d&apos;achat inconnus</dd>
+                    <dd className="discret">prix d&apos;achat HT inconnus</dd>
                   </div>
                 ) : null}
               </dl>

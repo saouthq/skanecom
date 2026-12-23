@@ -30,6 +30,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
   return page({
     ok: `Changement annulé : ${pluriel(r.rendus, "prix")} revenu${r.rendus > 1 ? "s" : ""} à l'ancien${r.pro_rendus ? `, ${pluriel(r.pro_rendus, "prix pro")} aussi` : ""}.`
-      + (r.laisses ? ` ${pluriel(r.laisses, "déclinaison")} retouchée${r.laisses > 1 ? "s" : ""} depuis ${r.laisses > 1 ? "gardent leur" : "garde son"} prix.` : ""),
+      + (r.laisses ? ` ${pluriel(r.laisses, "version")} retouchée${r.laisses > 1 ? "s" : ""} depuis ${r.laisses > 1 ? "gardent leur" : "garde son"} prix.` : ""),
   });
 }

@@ -8,7 +8,8 @@ import { Prix } from "./Prix";
 import { Connexion } from "./Connexion";
 import { ChampTelephoneDuCompte, renseigneTelephone, useTelephoneDuCompte } from "./TelephoneDuCompte";
 import { usePanierLu, videPanier } from "@/lib/panier";
-import { totalMillimes } from "@/lib/panier-contrat";
+import { PANIER_VIDE, totalMillimes } from "@/lib/panier-contrat";
+import { usePanierPro } from "@/lib/prix-pro";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
 import { urlFichier } from "@/lib/photos";
 import type { Verification } from "@/lib/connexion";
@@ -29,7 +30,9 @@ import { t } from "@/lib/i18n";
 const INDICES_LISIBLES = ["panier", "message", "trop", "bloque", "module", "compte", "telephone"];
 
 export function DemandeDevis({ boutiqueId, verification }: { boutiqueId: string; verification: Verification }) {
-  const panier = usePanierLu();
+  const garde = usePanierLu();
+  const { panier: aSesPrix, pro } = usePanierPro(garde ?? PANIER_VIDE);
+  const panier = garde ? aSesPrix : null;
   const [session, setSession] = useState<boolean | undefined>(undefined);
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<{ indice: string | null; texte: string } | null>(null);
@@ -124,7 +127,7 @@ export function DemandeDevis({ boutiqueId, verification }: { boutiqueId: string;
       <section className="devis-panier" aria-labelledby="devis-panier-titre">
         <div className="devis-panier-tete">
           <h2 id="devis-panier-titre">{t.devis.articles(panier.lignes.length)}</h2>
-          <span className="legende">{t.devis.prixIndicatif}</span>
+          <span className="legende">{pro ? t.devis.prixIndicatifPro : t.devis.prixIndicatif}</span>
         </div>
         <ul className="devis-lignes" role="list">
           {panier.lignes.map((l) => (

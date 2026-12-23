@@ -10,6 +10,8 @@ import { quand } from "@/lib/gestion/libelles";
 import { GENRES_SKANFACT, GESTES_SKANFACT, ecranSkanFact } from "@/lib/gestion/skanfact-libelles";
 import { DIRECTION } from "@/lib/gestion/tableau";
 import { Liste } from "@/components/console/Liste";
+import { lienReglages } from "@/lib/gestion/reglages-ecrans";
+import { libelleTva } from "@/lib/tva";
 
 export const metadata: Metadata = { title: "Facturation SkanFact" };
 
@@ -61,11 +63,14 @@ export default async function SkanFact({ params, searchParams }: {
   // Les autres rôles (une adresse partagée, tapée) : l'avis « réservé », jamais un écran d'erreur (la base les refuse).
   if (!DIRECTION.includes(boutique.role)) redirect(`/gestion/${slug}?reserve=skanfact`);
   const sb = await clientSession();
-  const [{ data, error }, { data: coupures }] = await Promise.all([
+  const [{ data, error }, { data: coupures }, { data: luTva }] = await Promise.all([
     sb.rpc("gestion_skanfact", { p_boutique_id: boutique.boutique_id }),
     // Les accès quittés (déconnectés, renouvelés) que SkanFact n'a pas encore coupés.
     sb.rpc("gestion_skanfact_coupures", { p_boutique_id: boutique.boutique_id }),
+    // Combien d'articles ont leur taux de TVA, et celui de la boutique : la connexion ne sert plus qu'aux autres.
+    sb.rpc("gestion_tva_etat", { p_boutique_id: boutique.boutique_id }),
   ]);
+  const tva = luTva as EtatTva;
   if (error) throw new Error(`Facturation SkanFact illisible : ${error.message}`);
   const e = data as EtatSkanFact;
   const aCouper = (coupures as { essais: number; prochain_essai: string; erreur: string | null }[] | null) ?? [];
@@ -243,7 +248,7 @@ export default async function SkanFact({ params, searchParams }: {
                   {regle ? (
                     <form action={action} method="post" className="formulaire sf-reglages">
                       <input type="hidden" name="geste" value="regler" />
-                      <ChoixTva produits={c.tva_produits} livraison={c.tva_livraison} />
+                      <ChoixTva produits={c.tva_produits} livraison={c.tva_livraison} slug={slug} etat={tva} />
                       <fieldset className="choix sf-moment">
                         <legend>La facture part</legend>
                         <label className="choix-carte">
@@ -259,7 +264,7 @@ export default async function SkanFact({ params, searchParams }: {
                     </form>
                   ) : (
                     <dl className="liste-def fa-fiche">
-                      <div><dt>TVA des produits</dt><dd>{c.tva_produits ? `${c.tva_produits} %` : "à choisir"}</dd></div>
+                      <div><dt>TVA des articles sans taux</dt><dd>{tva?.defaut !== null && tva?.defaut !== undefined ? libelleTva(tva.defaut) : c.tva_produits ? `${c.tva_produits} %` : "à choisir"}</dd></div>
                       <div><dt>TVA de la livraison</dt><dd>{c.tva_livraison ? `${c.tva_livraison} %` : "à choisir"}</dd></div>
                       <div><dt>La facture part</dt><dd>{c.moment === "livraison" ? "à la livraison" : "à la confirmation"}</dd></div>
                     </dl>
@@ -338,11 +343,14 @@ export default async function SkanFact({ params, searchParams }: {
   );
 }
 
-function ChoixTva({ produits, livraison }: { produits?: string | null; livraison?: string | null }) {
+type EtatTva = { defaut: number | null; articles: number; avec_taux: number } | null;
+
+/** Le taux d'un article l'emporte ; celui-ci sert aux articles sans taux (migration 134200). */
+function ChoixTva({ produits, livraison, slug, etat }: { produits?: string | null; livraison?: string | null; slug: string; etat: EtatTva }) {
   return (
     <div className="deux-colonnes sf-taux">
       <div className="champ">
-        <label htmlFor="sf-tva-produits">TVA de vos produits</label>
+        <label htmlFor="sf-tva-produits">TVA de vos articles sans taux</label>
         <Liste id="sf-tva-produits" name="tva_produits" required className="entree" defaultValue={produits ?? ""}>
           <option value="" disabled>Choisir…</option>
           {TAUX.map((t) => <option key={t} value={t}>{t} %</option>)}
@@ -355,7 +363,16 @@ function ChoixTva({ produits, livraison }: { produits?: string | null; livraison
           {TAUX.map((t) => <option key={t} value={t}>{t} %</option>)}
         </Liste>
       </div>
-      <p className="aide sf-taux-aide">Les prix de la boutique sont TTC : SkanFact en retrouve le HT au millime, avec ces taux. Votre comptable vous les dit.</p>
+      <p className="aide sf-taux-aide">
+        Les prix de la boutique sont TTC : SkanFact en retrouve le HT au millime, avec le taux de chaque article (sa fiche, Prix et stock).{" "}
+        {etat?.defaut !== null && etat?.defaut !== undefined ? (
+          <>Vos articles sans taux partent à {libelleTva(etat.defaut)}, <Link className="lien" href={lienReglages(slug, "tva")}>le taux par défaut de la boutique</Link> : le choix ci-dessus ne sert donc plus.</>
+        ) : etat?.avec_taux ? (
+          <>{etat.avec_taux > 1 ? `${etat.avec_taux} articles sur ${etat.articles} ont le leur` : `Un article sur ${etat.articles} a le sien`} ; les autres partent au taux choisi ici.</>
+        ) : (
+          <>Aucun article n&apos;a encore le sien : tous partent au taux choisi ici. Votre comptable vous les dit.</>
+        )}
+      </p>
     </div>
   );
 }
@@ -392,7 +409,7 @@ function Donnees() {
       </div>
       <ul className="sf-donnees" role="list">
         <li><b>Le client</b> : son nom (ou sa raison sociale), sa référence dans la boutique, son e-mail, son téléphone, son adresse, son matricule fiscal s&apos;il a un compte professionnel.</li>
-        <li><b>Les lignes</b> : chaque article (désignation, code), sa quantité, son prix TTC, son taux de TVA ; la livraison.</li>
+        <li><b>Les lignes</b> : chaque article (désignation, code), sa quantité, son prix TTC, son taux de TVA (celui de sa fiche, à défaut celui de la boutique) ; la livraison.</li>
         <li><b>Les paiements</b> : l&apos;encaissement, le paiement à la livraison, l&apos;argent rendu d&apos;un retour.</li>
       </ul>
       <p className="aide">Jamais les notes de l&apos;équipe, ni le commentaire d&apos;un refus : le motif d&apos;un avoir est fixe (« Commande refusée à la livraison »…).</p>

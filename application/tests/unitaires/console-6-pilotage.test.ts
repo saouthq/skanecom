@@ -133,10 +133,11 @@ describe("vigilances — commandes à confirmer", () => {
   test("plus de 2 h : à surveiller, avec le compte et l'ancienneté", () => {
     expect(attente(2, 3)).toEqual([{
       cle: "b1:attente", niveau: "attention", type: "attente", boutique: expect.objectContaining({ id: "b1" }),
-      href: "/boutiques/maymar", texte: `2 commandes à confirmer, la plus ancienne depuis 3${NBSP}h`,
+      href: "/boutiques/maymar/support?motif=Aider+%C3%A0+confirmer+2+commandes+en+attente#ouvrir", texte: `2 commandes à confirmer, la plus ancienne depuis 3${NBSP}h`,
     }]);
   });
   test("au singulier : « 1 commande à confirmer »", () => {
+    expect(attente(1, 2)[0].href).toContain("confirmer+1+commande+en+attente");
     expect(attente(1, 2)[0].texte).toBe(`1 commande à confirmer, la plus ancienne depuis 2${NBSP}h`);
   });
   test("moins de 2 h : rien encore", () => {

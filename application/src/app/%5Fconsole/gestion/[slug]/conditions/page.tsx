@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { TexteConditions } from "@/components/TexteConditions";
 import { clientSession, exigeMembre } from "@/lib/console/session";
+import { phraseOffre, type Offre } from "@/lib/console/formules";
+import { jourLisible } from "@/lib/console/skanfact";
 import { quand } from "@/lib/gestion/libelles";
 
 export const metadata: Metadata = { title: "Conditions de service" };
@@ -22,7 +25,9 @@ type Donnees = {
   proprietaire?: string | null;
   conditions: { version: number; titre: string; texte: string; changements: string | null; publie_le: string } | null;
   au_nom_de: string;
-  accords: { version: number; qui: string; au_nom_de: string; le: string }[];
+  /** Sa formule, son prix, sa prochaine facture (la direction seule les lit). */
+  offre?: Offre | null;
+  accords: { version: number; qui: string; au_nom_de: string; le: string; formule: string | null; prix: number | null }[];
 };
 
 export default async function PageConditions({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ ok?: string; erreur?: string }> }) {
@@ -35,6 +40,7 @@ export default async function PageConditions({ params, searchParams }: { params:
   const maintenant = new Date();
   const accord = d.accords.find((a) => a.version === d.version) ?? null;
   const support = Boolean(boutique.support_jusqu_a);
+  const offre = phraseOffre(d.offre);
 
   return (
     <>
@@ -51,13 +57,21 @@ export default async function PageConditions({ params, searchParams }: { params:
           <section className="carte cdt-accord-carte" aria-labelledby="t-accord">
             <h2 id="t-accord" className="carte-titre-icone"><Icone nom={accord ? "succes" : "fichier"} /> {accord ? "Acceptées" : "À accepter"}</h2>
             {accord ? (
-              <p>Version {accord.version} acceptée par {accord.qui}, {quand(accord.le, maintenant)}, au nom de <b>{accord.au_nom_de}</b>.</p>
+              <p>Version {accord.version} acceptée par {accord.qui}, {quand(accord.le, maintenant)}, au nom de <b>{accord.au_nom_de}</b>{phraseOffre(accord) ? <>. Votre abonnement ce jour-là : {phraseOffre(accord)}</> : null}.</p>
             ) : support ? (
               <p>Pendant un accès support, SkanEcom lit les conditions mais ne les accepte jamais à la place du commerçant.</p>
             ) : d.peut_accepter ? (
               <form action={`/gestion/${slug}/conditions/accepter`} method="post" className="formulaire cdt-accepter">
                 <input type="hidden" name="version" value={d.conditions.version} />
                 {d.conditions.changements ? <div className="message"><p className="cdt-champs"><b>Ce qui change depuis la version d&apos;avant :</b> {d.conditions.changements}</p></div> : null}
+                {/* Le prix à côté de la case, pas « le prix convenu » : ce qu'on accepte se lit ici. */}
+                <div className="message cdt-offre">
+                  <Icone nom="billet" taille={16} />
+                  <span>
+                    {offre ? <><b>Votre abonnement</b> : {offre}.{d.offre?.prochaine_le ? ` Prochaine facture le ${jourLisible(d.offre.prochaine_le)}.` : " Aucune facture n'est encore programmée : SkanEcom vous dira la date avant."}</>
+                      : <><b>Votre prix n&apos;est pas encore fixé.</b> Demandez-le à SkanEcom avant d&apos;accepter : <Link href={`/gestion/${slug}/assistance/nouveau`}>écrire à l&apos;assistance</Link>.</>}
+                  </span>
+                </div>
                 <label className="case">
                   <input type="checkbox" name="lu" value="oui" required />
                   <span>J&apos;ai lu les conditions de service de SkanEcom et l&apos;accord de traitement des données, et je les accepte au nom de <b>{d.au_nom_de}</b>.</span>

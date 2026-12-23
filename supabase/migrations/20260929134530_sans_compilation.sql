@@ -1,0 +1,18 @@
+-- =====================================================================
+-- PAS DE COMPILATION À LA VOLÉE (JIT) POUR L'API — mesuré le 23/12 sur un
+-- catalogue de 3 000 articles et 18 000 déclinaisons : une page de catalogue
+-- prenait 3,9 s, dont 3,6 à compiler la requête (322 fonctions), et 0,2 à
+-- 0,6 s sans. PostgreSQL compile quand il ESTIME la requête chère, et les
+-- nôtres (facettes, comptes) s'estiment cent mille fois trop chères ; elles
+-- durent en vrai quelques dizaines de millisecondes, jamais assez pour
+-- rembourser la compilation, refaite à chaque appel.
+--
+-- Le réglage est posé sur le rôle de connexion de l'API (authenticator), là
+-- où l'est déjà la vérification des sessions : toute lecture et toute
+-- écriture des vitrines, des backoffices et de la console en profitent.
+--
+-- Supabase semble l'éteindre déjà chez lui (sa documentation parle d'une
+-- connexion qui « l'allumerait ») : là-bas, cette ligne ne fait que l'écrire.
+-- Ailleurs (base locale, CI, un autre hébergeur), elle change tout.
+-- =====================================================================
+alter role authenticator set jit = off;

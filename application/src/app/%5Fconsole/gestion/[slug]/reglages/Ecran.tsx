@@ -22,6 +22,7 @@ import { etatCompte } from "@/lib/search-console";
 import { Liste } from "@/components/console/Liste";
 import { nomsEquipe } from "@/lib/gestion/noms";
 import { t } from "@/lib/i18n";
+import { TAUX_TVA, libelleTva } from "@/lib/tva";
 
 /* ============================================================================
    LES RÉGLAGES DE LA BOUTIQUE — « quand t'as un doute, fais les deux et
@@ -273,6 +274,11 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   const { count: sansPoids } = await sb.from("variantes").select("id", { count: "exact", head: true })
     .eq("boutique_id", boutique.boutique_id).eq("actif", true).is("poids_grammes", null);
 
+  // Combien d'articles ont leur propre taux de TVA (le réglage vaut pour les autres).
+  const tva = groupe === "stock"
+    ? ((await sb.rpc("gestion_tva_etat", { p_boutique_id: boutique.boutique_id })).data as { articles: number; avec_taux: number } | null)
+    : null;
+
   // Les thèmes de cette boutique : le service client n'existe qu'avec l'un de ses modules.
   const groupes = GROUPES.filter((g) => (g.cle !== "service" || savActif || avisActif) && (g.cle !== "donnees" || modifie));
   const lien = (g: Groupe, ancre?: string) => `${base}/${g}${ancre ? `#t-${ancre}` : ""}`;
@@ -303,7 +309,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
     ...(retraitIncomplet ? [{ groupe: "livraison" as Groupe, ancre: "retrait", texte: "Retrait en magasin : l'adresse ou la ville du magasin manque" }] : []),
     ...modulesAFinir.map((m) => ({ groupe: null, href: lienModule(slug, m.module), texte: phraseModule(m) })),
     ...(parZone && sansZone ? [{ groupe: "livraison" as Groupe, ancre: "gouvernorats", texte: `${sansZone} gouvernorat${sansZone > 1 ? "s" : ""} sans zone, au tarif fixe` }] : []),
-    ...(auPoids && sansPoids ? [{ groupe: "livraison" as Groupe, ancre: "poids", texte: `${sansPoids} version${sansPoids > 1 ? "s" : ""} sans poids : 0 kg dans le supplément` }] : []),
+    ...(auPoids && sansPoids ? [{ groupe: "livraison" as Groupe, href: `/gestion/${slug}/produits?filtre=sans_poids`, texte: `${sansPoids} version${sansPoids > 1 ? "s" : ""} sans poids : 0 kg dans le supplément` }] : []),
   ];
 
   const resumes: Record<Groupe, string> = {
@@ -313,10 +319,12 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
         v("commande.achat_express") ? "achat express" : null,
         v("commande.facture_societe") ? "facture société" : null,
         v("commande.annulation_client") ? "annulation par le client" : null,
+        v("commande.correction_client") === false ? "corrections au téléphone" : null,
         v("commande.courriels_client") ? "e-mails au client" : null].filter(Boolean).join(" · "),
     stock: [v("stock.lieux") ? "Plusieurs lieux de stock" : "Un seul stock",
       v("stock.retour_au_colis_revenu") ? "le stock revient avec le colis" : "le stock revient au refus",
-      v("achats.suivi") ? "prix d'achat et marges suivis" : null].filter(Boolean).join(" · "),
+      v("achats.suivi") ? "prix d'achat et marges suivis" : null,
+      v("catalogue.tva_defaut") ? `TVA ${v("catalogue.tva_defaut")} %` : null].filter(Boolean).join(" · "),
     equipe: [v("equipe.preparation_restreinte") ? "Préparation : commandes, catalogue et stock" : "Préparation : tout le backoffice",
       v("backoffice.accueil") === "aujourdhui" ? "on arrive sur Aujourd'hui" : "on arrive sur les commandes"].join(" · "),
     livraison: [
@@ -490,6 +498,13 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     ]}
                   />
                   <Alternative
+                    nom="commande.correction_client" legende="Une faute dans le nom ou l'adresse" valeur={v("commande.correction_client") === false ? "0" : "1"}
+                    options={[
+                      { valeur: "1", titre: "Le client la corrige lui-même", conseil: "Conseillé", aide: "Tant que vous n'avez pas confirmé, depuis « Mes commandes » ou « Suivre ma commande ». Une autre région : il accepte d'abord les nouveaux frais. L'historique de la commande garde l'avant et l'après." },
+                      { valeur: "0", titre: "Il vous la dit au téléphone", aide: "Vous la corrigez vous-même, depuis la commande." },
+                    ]}
+                  />
+                  <Alternative
                     nom="commande.annulation_client" legende="Une commande pas encore confirmée" valeur={v("commande.annulation_client") ? "1" : "0"}
                     options={[
                       { valeur: "0", titre: "Le client appelle pour l'annuler", aide: "« Mes commandes » l'invite à vous écrire ou à vous appeler : vous pouvez essayer de garder la vente." },
@@ -658,11 +673,36 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     nom="achats.suivi" legende="Les achats" valeur={v("achats.suivi") ? "1" : "0"}
                     options={[
                       { valeur: "0", titre: "Seulement les prix de vente", aide: "Le backoffice ne parle ni de prix d'achat ni de marge. Un arrivage reçu en partie se clôt sur ce qui est venu." },
-                      { valeur: "1", titre: "Prix d'achat, marges et fournisseurs", aide: "Un prix d'achat par version (moyen, recalculé à chaque arrivage), la marge de chaque commande et du mois, la valeur du stock, vos fournisseurs. Un arrivage reçu en partie laisse un reliquat attendu. Visible du propriétaire et de l'administrateur seulement." },
+                      { valeur: "1", titre: "Prix d'achat, marges et fournisseurs", aide: "Un prix d'achat HT par version (moyen, recalculé à chaque arrivage), la marge de chaque commande et du mois, la valeur du stock, vos fournisseurs. Un arrivage reçu en partie laisse un reliquat attendu. Visible du propriétaire et de l'administrateur seulement." },
                     ]}
                   />
                 </fieldset>
                 <Pied modifie={modifie} retour={retourDe("stock")} />
+              </form>
+            </Section>
+          ) : null}
+
+          {/* ---------------- La TVA (migration 134200) ---------------- */}
+          {groupe === "stock" ? (
+            <Section id="tva" titre="La TVA de vos articles"
+              etat={v("catalogue.tva_defaut") ? <span className="ui-etat ui-etat-point ui-etat-vert">{libelleTva(Number(v("catalogue.tva_defaut")))}</span> : <span className="ui-etat">Non suivie</span>}
+              description="Vos prix de vente sont TTC. Le taux donne leur hors taxe : la marge juste, le devis d'une société, la facture SkanFact.">
+              <form action={action} method="post">
+                <input type="hidden" name="section" value="tva" />
+                <fieldset className="pile rg-corps" disabled={!modifie}>
+                  <div className="champ">
+                    <label htmlFor="tva-defaut">Taux par défaut</label>
+                    <Liste id="tva-defaut" name="catalogue.tva_defaut" className="entree" defaultValue={texteDe("catalogue.tva_defaut")}>
+                      <option value="">La boutique ne s&apos;occupe pas de TVA</option>
+                      {TAUX_TVA.map((x) => <option key={x} value={x}>{libelleTva(x)}</option>)}
+                    </Liste>
+                    <span className="aide">
+                      Celui des articles qui n&apos;ont pas le leur, et de la livraison tant que SkanFact n&apos;en dit pas un autre. Un article à un autre taux le porte sur sa fiche
+                      (Prix et stock){tva && tva.avec_taux ? <> : {tva.avec_taux > 1 ? `${tva.avec_taux} articles sur ${tva.articles} ont le leur` : `un article sur ${tva.articles} a le sien`}</> : null}.
+                    </span>
+                  </div>
+                </fieldset>
+                <Pied modifie={modifie} retour={retourDe("tva")} />
               </form>
             </Section>
           ) : null}
@@ -867,7 +907,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                 {sansPoids ? (
                   <p className={`message ${auPoids ? "rg-manque" : ""} rg-poids-manque`} role="note">
                     {sansPoids} version{sansPoids > 1 ? "s actives" : " active"} sans poids : {sansPoids > 1 ? "elles comptent" : "elle compte"} pour 0 kg.{" "}
-                    <a href={`/gestion/${slug}/produits`}>Renseigner au catalogue</a>
+                    <a href={`/gestion/${slug}/produits?filtre=sans_poids`}>{sansPoids > 1 ? `Voir les ${sansPoids} versions sans poids` : "Voir la version sans poids"}</a>
                   </p>
                 ) : null}
                 <fieldset className="rg-tranches rg-eteignable" data-eteinte={auPoids ? undefined : ""} disabled={!modifie}>

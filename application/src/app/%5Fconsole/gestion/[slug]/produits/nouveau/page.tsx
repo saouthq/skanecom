@@ -12,6 +12,7 @@ import { ZonePhoto } from "@/components/console/ZonePhoto";
 import { StockDepart } from "@/components/console/StockDepart";
 import { titreVersions } from "@/lib/gestion/mots";
 import { Liste } from "@/components/console/Liste";
+import { TAUX_TVA, libelleTva } from "@/lib/tva";
 
 export const metadata: Metadata = { title: "Nouveau produit" };
 
@@ -31,11 +32,13 @@ export default async function NouveauProduit({ params, searchParams }: {
   const { boutique } = await exigeMembre(slug);
   if (!PEUT_MODIFIER.includes(boutique.role)) redirect(`/gestion/${slug}/produits?reserve=produit`);
   const sb = await clientSession();
-  const [{ data: cats }, { data: theme }, { data: mq }] = await Promise.all([
+  const [{ data: cats }, { data: theme }, { data: mq }, { data: luTva }] = await Promise.all([
     sb.from("categories").select("id, slug, nom_fr, parent_id, position").eq("boutique_id", boutique.boutique_id).order("position"),
     sb.from("themes").select("code").eq("boutique_id", boutique.boutique_id).maybeSingle(),
     sb.from("produits").select("marque").eq("boutique_id", boutique.boutique_id).not("marque", "is", null).limit(1000),
+    sb.rpc("gestion_tva_etat", { p_boutique_id: boutique.boutique_id }),
   ]);
+  const tvaDefaut = (luTva as { defaut: number | null } | null)?.defaut ?? null;
   // Les marques déjà au catalogue : proposées, pour ne pas écrire « Dewalt » à côté de « DEWALT ».
   const marques = [...new Set(((mq ?? []) as { marque: string | null }[]).map((m) => (m.marque ?? "").trim()).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b, "fr"));
@@ -58,7 +61,7 @@ export default async function NouveauProduit({ params, searchParams }: {
   const axesDeLaBoutique = [...compte.entries()].sort((x, y) => y[1] - x[1]).map(([n]) => n).slice(0, 3);
   const axesProposes = [...axesDeLaBoutique, ...ex.axes.filter((n) => !axesDeLaBoutique.some((x) => x.toLowerCase() === n.toLowerCase()))];
   // Revenu après une erreur (sans script) avec un détail rempli : le pli reste ouvert.
-  const detailsRemplis = ["categorie_id", "marque", "sku", "code_barres"].some((c) => (v[c] ?? "") !== "");
+  const detailsRemplis = ["categorie_id", "marque", "sku", "code_barres", "poids", "tva"].some((c) => (v[c] ?? "") !== "");
   const stocks = Object.fromEntries(Object.entries(v).filter(([c, x]) => c.startsWith("stock:") && typeof x === "string").map(([c, x]) => [c.slice(6), x as string]));
 
   return (
@@ -82,7 +85,6 @@ export default async function NouveauProduit({ params, searchParams }: {
           <label htmlFor="prix">Son prix <span className="facultatif">en dinars (TND)</span></label>
           <input id="prix" name="prix" required inputMode="decimal" defaultValue={v.prix ?? ""} placeholder="189,000" />
         </div>
-
         <ChoixDeclinaisons
           titre={titreVersions(axesProposes.slice(0, 2))}
           exemples={{ axes: axesProposes, valeurs: [...axesDeLaBoutique.map(() => ""), ...ex.valeurs] }}
@@ -91,7 +93,7 @@ export default async function NouveauProduit({ params, searchParams }: {
         <StockDepart defauts={stocks} defaut={v.stock ?? ""} />
 
         <details className="np-plus" data-reste-ouvert="" open={detailsRemplis}>
-          <summary><span><b>Plus de détails</b> <span className="facultatif">rayon, marque, référence, code-barres</span></span><Icone nom="bas" taille={16} /></summary>
+          <summary><span><b>Plus de détails</b> <span className="facultatif">rayon, marque, référence, code-barres, poids, TVA</span></span><Icone nom="bas" taille={16} /></summary>
           <div className="formulaire">
             <div className="deux-colonnes">
               <div className="champ">
@@ -114,6 +116,25 @@ export default async function NouveauProduit({ params, searchParams }: {
             </div>
             <ChampCodeBarres id="code_barres" defaut={v.code_barres ?? ""} envoyer={false}
               aide="Celui de l'étiquette du fabricant, s'il y en a une : l'article se retrouve ensuite d'un scan. Avec plusieurs tailles ou couleurs, chacune a le sien : il se scanne sur la fiche." />
+            <div className="deux-colonnes">
+              <div className="champ">
+                <label htmlFor="poids">Poids d&apos;une pièce <span className="facultatif">(facultatif)</span></label>
+                <span className="var-poids-saisie">
+                  <input id="poids" name="poids" inputMode="decimal" maxLength={12} defaultValue={v.poids ?? ""} placeholder="2,5" />
+                  <Liste name="poids_unite" className="entree" aria-label="Unité du poids" defaultValue={v.poids_unite === "g" ? "g" : "kg"}>
+                    <option value="kg">kg</option>
+                    <option value="g">g</option>
+                  </Liste>
+                </span>
+              </div>
+              <div className="champ">
+                <label htmlFor="tva">TVA <span className="facultatif">les prix de vente sont TTC</span></label>
+                <Liste id="tva" name="tva" defaultValue={v.tva ?? ""}>
+                  <option value="">{tvaDefaut === null ? "Non indiquée" : `Celle de la boutique (${libelleTva(tvaDefaut)})`}</option>
+                  {TAUX_TVA.map((x) => <option key={x} value={x}>{libelleTva(x)}</option>)}
+                </Liste>
+              </div>
+            </div>
           </div>
         </details>
         <div className="carte-pied">

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ecrituresDuMatricule, matriculeLisible } from "@/lib/matricule";
+import { ecrituresDuMatricule, matriculeLisible, matriculeValide } from "@/lib/matricule";
 
 describe("matriculeLisible — une seule écriture", () => {
   test("barres, espaces, casse : le même matricule", () => {
@@ -23,5 +23,14 @@ describe("ecrituresDuMatricule — le retrouver ailleurs", () => {
   test("autre chose : tel quel ; rien : rien", () => {
     expect(ecrituresDuMatricule(" fr 99 ")).toEqual(["fr 99"]);
     expect(ecrituresDuMatricule("  ")).toEqual([]);
+  });
+});
+
+describe("matriculeValide — le même contrôle à la demande de compte pro et à la facture (N031)", () => {
+  test("les écritures courantes", () => {
+    for (const m of ["1234567A/M/000", "1234567/a/m/000", "7654321 B M 000", "12345678A"]) expect(matriculeValide(m)).toBe(true);
+  });
+  test("sans sa lettre, trop court, trop long : non", () => {
+    for (const m of ["7654321", "123456A", "ABCDEFGH", "", `1234567A${" ".repeat(30)}M`]) expect(matriculeValide(m)).toBe(false);
   });
 });

@@ -1,13 +1,13 @@
 import { Icone } from "./Icone";
 import { dateJournal } from "@/lib/console/libelles";
-import { MOT_OUVERTURE } from "@/lib/maintenance";
+import { attendOuverture } from "@/lib/maintenance";
 
 /* En tête du backoffice quand la vitrine est en maintenance (posée par
    l'équipe SkanEcom : toute la plateforme, ou cette boutique) : les clients
    voient une page d'attente ; le backoffice, lui, reste ouvert. */
 export function BandeauMaintenance({ plateforme, message, depuis }: { plateforme: boolean; message: string | null; depuis: string }) {
   // Ouverte « pour l'équipe seulement » : ce n'est pas une panne, BandeauPreparation le dit.
-  if (!plateforme && (message ?? "").trim() === MOT_OUVERTURE) return null;
+  if (!plateforme && attendOuverture(message)) return null;
   return (
     <div className="ann-pile" role="region" aria-label="Maintenance de la vitrine">
       <div className="ann ann-conditions" data-niveau="maintenance">

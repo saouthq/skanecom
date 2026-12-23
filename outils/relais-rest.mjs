@@ -70,7 +70,7 @@ const TAILLE_MAX = 12 * 1024 * 1024;
 const TYPES = { ".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg" };
 
 const JOURNAL_SMS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../.outils/sms.log");
-const SMS = new Map(); // numéro (chiffres seuls) → dernier code
+const SMS = new Map(); // numéro (chiffres seuls) → { code, texte } du dernier
 const MESSAGES_SMS = new Map();
 const JOURNAL_EMAILS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../.outils/emails.log");
 const EMAILS = new Map(); // adresse (minuscules) → { code, type }
@@ -103,6 +103,23 @@ function vitrineLocale(req, res) {
 
 const chiffres = (texte) => String(texte ?? "").replace(/\D/g, "");
 
+/* Le texte que le client recevra (application/src/lib/sms/texte.ts, le même qu'en ligne) : en local GoTrue parle au
+   relais sans passer par l'application, et un essai lisait « Votre code : 635700 », sans boutique. La boutique est
+   celle qui a annoncé le numéro (public.console_boutique_du_sms), comme le crochet la trouve. */
+async function texteDuCode(numero, otp) {
+  try {
+    const { texteSms } = await import("../application/src/lib/sms/texte.ts");
+    const r = await fetch(`http://127.0.0.1:${AMONTS[0].port}/rpc/console_boutique_du_sms`, {
+      method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${CLE_DEPOT}` },
+      body: JSON.stringify({ p_telephone: numero }), signal: AbortSignal.timeout(2000),
+    });
+    const boutique = r.ok ? await r.json() : null;
+    return texteSms(boutique?.nom ?? "SkanEcom", String(otp));
+  } catch {
+    return null; // un Node qui ne lit pas le TypeScript, une base arrêtée : le code seul
+  }
+}
+
 /* Le crochet « Send SMS » de GoTrue : { user: { phone }, sms: { otp } }. */
 function recoitSms(req, res) {
   let corps = "";
@@ -112,8 +129,9 @@ function recoitSms(req, res) {
       const { user, sms, texte } = JSON.parse(corps);
       const numero = chiffres(user?.phone);
       if (sms?.otp) {
-        SMS.set(numero, String(sms.otp));
-        await appendFile(JOURNAL_SMS, `${new Date().toISOString()}  +${numero}  code ${sms.otp}\n`);
+        const recu = texte ?? (await texteDuCode(numero, sms.otp));
+        SMS.set(numero, { code: String(sms.otp), ...(recu ? { texte: recu } : {}) });
+        await appendFile(JOURNAL_SMS, `${new Date().toISOString()}  +${numero}  code ${sms.otp}${recu ? `  ${recu}` : ""}\n`);
       } else {
         // Un SMS libre (les messages de commande) : gardé dans l'ordre, lisible par /sms-dev/messages.
         MESSAGES_SMS.set(numero, [...(MESSAGES_SMS.get(numero) ?? []), String(texte ?? "")].slice(-20));
@@ -132,9 +150,9 @@ function messagesSms(url, res) {
 }
 
 function dernierSms(url, res) {
-  const code = SMS.get(chiffres(new URL(url, "http://relais").searchParams.get("telephone")));
-  if (!code) return res.writeHead(404, { "content-type": "application/json" }).end("{}");
-  res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ code }));
+  const dernier = SMS.get(chiffres(new URL(url, "http://relais").searchParams.get("telephone")));
+  if (!dernier) return res.writeHead(404, { "content-type": "application/json" }).end("{}");
+  res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(dernier));
 }
 
 /* Le crochet « Send Email » de GoTrue :

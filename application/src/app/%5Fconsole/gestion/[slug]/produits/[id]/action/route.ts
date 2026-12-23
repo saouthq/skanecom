@@ -5,7 +5,7 @@ import { formateMontant } from "@/lib/prix";
 import { rafraichirVitrine } from "@/lib/console/vitrine-cache";
 import { retirerPhoto } from "@/lib/gestion/fichiers";
 import { messageAchats } from "@/lib/gestion/achats";
-import { messageCatalogue, referenceProposee, type FicheProduit } from "@/lib/gestion/catalogue";
+import { grammesDe, messageCatalogue, referenceProposee, type FicheProduit } from "@/lib/gestion/catalogue";
 import type { EcranReassort } from "@/lib/gestion/reassort";
 
 /* ============================================================================
@@ -46,7 +46,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const sb = await clientSession();
 
   /** Enregistre une déclinaison (prix, prix barré, alerte, minimum, mise en vente, et — s'ils sont à
-   *  l'écran — code-barres, prix d'achat, prix pro). `lit` et `a` lisent ses champs dans le formulaire. */
+   *  l'écran — code-barres, poids, prix d'achat, prix pro). `lit` et `a` lisent ses champs dans le formulaire. */
   const enregistreVariante = async (
     vid: string, lit: (k: string) => FormDataEntryValue | null, a: (k: string) => boolean,
   ): Promise<{ ok: string } | { erreur: string }> => {
@@ -58,6 +58,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     if (pb === undefined) return { erreur: "Prix barré illisible : écrivez par exemple 229,000, ou laissez vide." };
     // Le minimum : absent du formulaire, il reste tel quel en base.
     const minimum = txt("minimum") ? Number.parseInt(txt("minimum"), 10) : null;
+    // Le poids d'une pièce, en kg ou en g : lu avant d'enregistrer quoi que ce soit.
+    const poids = a("poids") ? grammesDe(txt("poids"), txt("poids_unite")) : null;
+    if (Number.isNaN(poids)) return { erreur: "Poids illisible : écrivez par exemple 2,5 en kg, ou 800 en g." };
     if (minimum !== null && !(minimum >= 1 && minimum <= 999)) return { erreur: "Minimum illisible : de 1 (à l'unité) à 999 pièces." };
     const { error } = await sb.rpc("gestion_enregistrer_variante", {
       p_boutique_id: b, p_variante_id: vid, p_prix: p, p_prix_barre: pb, p_seuil: Number.parseInt(txt("seuil"), 10), p_actif: lit("actif") === "1",
@@ -69,10 +72,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       const { error: e } = await sb.rpc("gestion_enregistrer_code_barres", { p_boutique_id: b, p_variante_id: vid, p_code: txt("code_barres") || null });
       if (e) return { erreur: e.hint === "code_double" || e.hint === "code_barres" ? `${e.message}.` : messageCatalogue(e.hint, e.message) };
     }
+    // Vide : le poids se retire (la pièce compte alors pour 0 dans le colis).
+    if (a("poids")) {
+      const { error: e } = await sb.rpc("gestion_enregistrer_poids", { p_boutique_id: b, p_variantes: [vid], p_grammes: poids });
+      if (e) return { erreur: `${messageCatalogue(e.hint, e.message)}.` };
+    }
     // Le prix d'achat (réglage achats.suivi) : seulement si le champ est à l'écran ; vide le retire.
     if (a("prix_achat")) {
       const pa = prix(lit("prix_achat"));
-      if (pa === undefined) return { erreur: "Prix d'achat illisible : écrivez par exemple 120,500, ou laissez vide." };
+      if (pa === undefined) return { erreur: "Prix d'achat HT illisible : écrivez par exemple 120,500, ou laissez vide." };
       const { error: e } = await sb.rpc("gestion_enregistrer_cout", { p_boutique_id: b, p_variante_id: vid, p_prix_achat: pa });
       if (e) return { erreur: messageAchats(e.hint, e.message) };
     }
@@ -100,6 +108,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       });
       if (error) return retour(messageCatalogue(error.hint, error.message));
       return retour(f.get("publie") === "1" ? "Fiche enregistrée. Le produit est en vitrine." : "Fiche enregistrée. Le produit n'est pas en vitrine.", true);
+    }
+
+    case "tva": {
+      // Le taux de TVA de l'article ; vide : celui de la boutique (réglage catalogue.tva_defaut).
+      const retour = ici("t-declinaisons");
+      const { error } = await sb.rpc("gestion_enregistrer_tva", { p_boutique_id: b, p_produit_id: id, p_tva: texte("tva") });
+      if (error) return retour(messageCatalogue(error.hint, error.message));
+      return retour(texte("tva") ? `TVA de l'article : ${texte("tva")} %.` : "Cet article n'a plus de taux à lui.", true);
     }
 
     case "referencement": {
@@ -405,7 +421,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       if (error) return ici("t-declinaisons")(error.hint === "retenu" ? `${messageCatalogue(undefined, error.message)}.` : messageCatalogue(error.hint, error.message));
       const fait = data as { libelle: string; stock: number; fichiers: string[] };
       await Promise.all((fait.fichiers ?? []).map((chemin) =>
-        retirerPhoto(chemin).catch((e) => console.error("déclinaison supprimée : retrait du fichier en échec", chemin, e))));
+        retirerPhoto(chemin).catch((e) => console.error("version supprimée : retrait du fichier en échec", chemin, e))));
       return ici("t-declinaisons")(`« ${fait.libelle} » est supprimée${fait.stock > 0 ? ` : ${fait.stock} pièce${fait.stock > 1 ? "s" : ""} en moins au stock` : ""}.`, true);
     }
 

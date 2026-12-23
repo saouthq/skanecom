@@ -37,7 +37,8 @@ export function styleAvatar(texte: string, autre: React.CSSProperties = {}): Rea
 
 export function initiales(texte: string): string {
   const base = texte.split("@")[0].replace(/[._-]+/g, " ").trim();
-  const mots = base.split(/\s+/).filter(Boolean);
+  // (« Sami — SkanEcom » → « SS » : un tiret n'est pas un mot)
+  const mots = base.split(/\s+/).filter((m) => /[\p{L}\p{N}]/u.test(m));
   const i = mots.length > 1 ? mots[0][0] + mots[1][0] : base.slice(0, 2);
   return i.toUpperCase();
 }

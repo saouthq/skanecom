@@ -417,7 +417,7 @@ describe("commande — le tunnel", () => {
     expect(fr.commande.retractation(7)).toBe("Vous pouvez vous rétracter dans les 7 jours ouvrables qui suivent la réception.");
     expect(fr.commande.supplementPoids("12 kg")).toBe("dont supplément poids (12 kg)");
     expect(fr.commande.quantite(2)).toBe("Quantité : 2");
-    expect(fr.commande.reste(1)).toBe("Il n'en reste que 1.");
+    expect(fr.commande.reste(1)).toBe("Il n'en reste que\u00a01.");
     expect(fr.commande.sousMinimum(6)).toBe("Se commande par 6 au moins.");
     expect(fr.commande.ajuster(6)).toBe("Passer à 6");
   });
@@ -789,6 +789,9 @@ describe("e-mails", () => {
     expect(c.equipeAnnulee.sujet("CMD-1")).toBe("Commande CMD-1 annulée par le client");
     expect(c.equipeAnnulee.apercu("Amel")).toBe("Amel a annulé sa commande avant votre appel.");
     expect(c.equipeAnnulee.texte("Amel")).toContain("Ne la préparez pas : le stock est revenu.");
+    expect(c.equipeCorrigee.sujet("CMD-1")).toBe("Commande CMD-1 : adresse corrigée par le client");
+    expect(c.equipeCorrigee.apercu("Amel")).toContain("avant votre appel");
+    expect(c.equipeCorrigee.texte("Amel")).toContain("l'historique de la commande garde l'ancienne");
   });
   test("le récapitulatif : remise avec ou sans code, paiement, colis", () => {
     const c = fr.courriels.commande;
@@ -835,5 +838,19 @@ describe("Studio, formulaire de contact, e-mail de demande", () => {
     expect(fr.courrielDemande.apercu(null)).toBe("Une demande à rappeler.");
     expect(fr.courrielDemande.texte("Amel")).toBe("Amel a écrit depuis le formulaire de la vitrine.");
     expect(fr.courrielDemande.aPropos("Riad")).toBe("À propos de : Riad");
+  });
+});
+
+describe("la recherche qui ne trouve pas tout", () => {
+  const r = Object.values(fr as unknown as Record<string, Record<string, unknown>>).find((x) => x && typeof x === "object" && "resultatsConseils" in x) as unknown as {
+    resultatsConseils: (n: number, q: string) => string; resultatsProches: (n: number, q: string) => string;
+  };
+  test("des conseils y répondent, au singulier et au pluriel", () => {
+    expect(r.resultatsConseils(1, "derby")).toBe("Aucune pièce trouvée pour « derby », mais un de nos conseils y répond");
+    expect(r.resultatsConseils(3, "derby")).toEndWith("mais 3 de nos conseils y répondent");
+  });
+  test("les noms les plus proches", () => {
+    expect(r.resultatsProches(1, "percuseuse")).toBe("Rien pour « percuseuse ». La pièce au nom le plus proche :");
+    expect(r.resultatsProches(4, "percuseuse")).toContain("Les 4 pièces au nom le plus proche");
   });
 });

@@ -188,7 +188,7 @@ export default async function Catalogue({
       ) : null}
 
       <nav className="onglets" aria-label="Filtres du catalogue">
-        {FILTRES_CATALOGUE.filter((f) => !siteVitrine || (f.cle !== "stock_bas" && f.cle !== "rupture")).map((f) => (
+        {FILTRES_CATALOGUE.filter((f) => (!siteVitrine || (f.cle !== "stock_bas" && f.cle !== "rupture")) && (f.cle !== "sans_poids" || filtre.cle === "sans_poids")).map((f) => (
           <Link key={f.cle} href={lien(f.cle)} aria-current={f.cle === filtre.cle ? "page" : undefined}>
             {f.libelle}
             <span className={`compte-onglet${(f.cle === "stock_bas" || f.cle === "rupture") && liste.compteurs[f.cle] > 0 ? " compte-alerte" : ""}`}>

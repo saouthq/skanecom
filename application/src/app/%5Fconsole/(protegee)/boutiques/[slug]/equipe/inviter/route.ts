@@ -1,7 +1,7 @@
 import { clientService } from "@/lib/console/service";
 import { ecriture, messageBase, vers, versAvecErreur } from "@/lib/console/http";
 import { ROLES_EQUIPE, cheminEquipe, lienBienvenue, texteInvitation } from "@/lib/console/equipe";
-import { boutiqueDe, envoyerAccesParCourriel, envoyerLienParCourriel, equipeDe, jetonAcces, modeRemise, remettreLien } from "@/lib/console/equipe-serveur";
+import { boutiqueDe, envoyerAccesParCourriel, envoyerLienParCourriel, equipeDe, jetonAcces, modeRemise, offreInvitation, remettreLien } from "@/lib/console/equipe-serveur";
 import { adresseGestion } from "@/lib/console/portes";
 import { origineLocale } from "@/lib/origine";
 import { LIBELLES_ROLE } from "@/lib/gestion/libelles";
@@ -69,9 +69,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
 
     const libelle = LIBELLES_ROLE[role] ?? role;
     if (remise === "impossible") jeton = null;
+    const offre = jeton ? await offreInvitation(user.id, boutique.id, role) : null;
     let envoi: { ok: boolean; raison?: string } | undefined;
     if (remise === "afficher" && jeton) {
-      const echec = await remettreLien(req, { acteur: user.id, ip, boutique, userId: userId!, email, jeton, type: "invite" });
+      const echec = await remettreLien(req, { acteur: user.id, ip, boutique, userId: userId!, email, jeton, type: "invite", offre });
       if (echec) return versAvecErreur(retour, echec);
       // La carte du lien, en haut de la page : on y ramène (le formulaire est plus bas).
       return vers(`${retour}?${new URLSearchParams({ ok: `Invitation prête pour ${email} (${libelle}) : envoyez-lui le lien ci-dessous.`, ancre: "lien" })}#lien`);
@@ -86,7 +87,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
         if (trace) return versAvecErreur(retour, trace.message);
       }
       envoi = jeton
-        ? await envoyerLienParCourriel({ email, lien: lienBienvenue(origine, jeton, "invite", email), type: "invite" }, slug)
+        ? await envoyerLienParCourriel({ email, lien: lienBienvenue(origine, jeton, "invite", email), type: "invite", offre }, slug)
         : await envoyerAccesParCourriel(email, `${origine}/connexion`, slug);
     }
     const t = texteInvitation({ email, libelle, remise, lien: Boolean(jeton), envoi, console: roleAdmin === "super_admin" });

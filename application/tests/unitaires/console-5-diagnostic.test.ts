@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { constats, type Constat, type DonneesDiagnostic } from "@/lib/console/diagnostic";
 import type { Releve } from "@/lib/console/surveillance";
+import { MOT_OUVERTURE } from "@/lib/maintenance";
 
 /* Le diagnostic d'une boutique : chaque point dit ce qu'il a vu, son niveau
    (bloque, à regarder, pour info, bon), quoi faire, et le lien du geste.
@@ -85,6 +86,22 @@ describe("constats — la vitrine", () => {
     expect(c.vu).toBe("En maintenance depuis le 19/10/2026 23:30 : ses clients voient la page d'attente.");
   });
 
+  test("en préparation : pas encore ouverte, pour info, même si son adresse répond 404", () => {
+    const boutique = { ...donnees().boutique, statut: "en_preparation" };
+    const c = point(constats(donnees({ boutique }), essai({ ok: false, statut_http: 404 }), MAINTENANT), "vitrine")!;
+    expect(c).toEqual({ cle: "vitrine", titre: "Sa vitrine", niveau: "neutre", vu: "Pas encore ouverte : personne ne la voit, c'est normal pendant sa mise en place." });
+    expect(point(constats(donnees({ boutique, domaine: null }), null, MAINTENANT), "vitrine")).toMatchObject({ niveau: "neutre", lien: { libelle: "Domaines" } });
+  });
+
+  test("ouverte pour son équipe : une ouverture à venir, pas une panne à lever", () => {
+    const d = donnees({ maintenance: { depuis: "2026-10-19T22:30:00Z", message: MOT_OUVERTURE } });
+    const l = constats(d, essai(), MAINTENANT);
+    expect(point(l, "vitrine")).toMatchObject({ niveau: "neutre", vu: "Ouverte pour son équipe seulement depuis le 19/10/2026 23:30 : ses visiteurs voient « Ouverture prochaine ».",
+      faire: "Le jour venu, « Ouvrir au public », en haut de sa fiche.", lien: { href: "/boutiques/maymar", libelle: "Sa fiche" } });
+    expect(point(l, "statut")!.vu).toBe("Ouverte pour son équipe seulement.");
+    expect(point(constats({ ...d, maintenance_plateforme: true }, essai(), MAINTENANT), "vitrine")!.niveau).toBe("attention");
+  });
+
   test("toute la plateforme en maintenance : le lien mène au dépannage de l'État technique", () => {
     const c = point(constats(donnees({ maintenance_plateforme: true }), essai(), MAINTENANT), "vitrine")!;
     expect(c.vu).toBe("Toute la plateforme est en maintenance : ses clients voient la page d'attente.");
@@ -156,7 +173,7 @@ describe("constats — le statut et les conditions de service", () => {
 
   test("une boutique en préparation est dite « En préparation » (son libellé, pas le code brut), et l'on propose de l'ouvrir, pas de la rouvrir", () => {
     const c = point(constats(donnees({ boutique: { ...donnees().boutique, statut: "en_preparation" } }), essai(), MAINTENANT), "statut")!;
-    expect(c).toMatchObject({ niveau: "panne", vu: "En préparation : sa vitrine n'est pas servie.",
+    expect(c).toMatchObject({ niveau: "neutre", vu: "En préparation : sa vitrine n'est pas servie.",
       faire: "L'ouvrir depuis l'en-tête de sa fiche, une fois sa mise en place faite.", lien: { href: "/boutiques/maymar", libelle: "Sa fiche" } });
   });
 

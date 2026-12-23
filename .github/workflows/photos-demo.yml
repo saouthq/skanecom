@@ -10,7 +10,6 @@ on:
     paths:
       - "outils/photos-demo/candidats.json"
       - "outils/photos-demo/choix.json"
-      - "outils/photos-demo/photos.mjs"
   workflow_dispatch:
 
 permissions:
@@ -39,8 +38,8 @@ jobs:
         id: quoi
         run: |
           changes=$(git diff --name-only HEAD~1 HEAD || true)
-          echo "candidats=$(echo "$changes" | grep -qE 'candidats.json|photos.mjs' && echo oui || echo non)" >> "$GITHUB_OUTPUT"
-          echo "final=$(echo "$changes" | grep -qE 'choix.json|photos.mjs' && echo oui || echo non)" >> "$GITHUB_OUTPUT"
+          echo "candidats=$(echo "$changes" | grep -qE 'candidats.json' && echo oui || echo non)" >> "$GITHUB_OUTPUT"
+          echo "final=$(echo "$changes" | grep -qE 'choix.json' && echo oui || echo non)" >> "$GITHUB_OUTPUT"
 
       - name: Planches contact
         if: steps.quoi.outputs.candidats == 'oui' || github.event_name == 'workflow_dispatch'

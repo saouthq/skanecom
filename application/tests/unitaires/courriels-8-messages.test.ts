@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { Cadre } from "@/lib/boutique";
 import { contraste } from "@/lib/couleur";
 import {
-  MARQUE_PLATEFORME, courrielChangementEmail, courrielCode, courrielInvitation, courrielLettre, courrielLettreDeja,
+  MARQUE_PLATEFORME, courrielChangementEmail, courrielCode, courrielDemandeRecue, courrielInvitation, courrielLettre, courrielLettreDeja,
   courrielMotDePasse, marqueDeBoutique,
 } from "@/lib/courriels/messages";
 import type { Marque } from "@/lib/courriels/modele";
@@ -167,6 +167,12 @@ describe("courrielInvitation et courrielMotDePasse — les liens de l'équipe", 
     expect(c.texte).toContain("vous pouvez tout essayer");
   });
 
+  test("le propriétaire lit ce que coûte sa boutique avant de choisir son mot de passe", () => {
+    const c = courrielInvitation(MARQUE_PLATEFORME, lien, "Chez Nadia", "Formule Essentiel, 49,000 TND HT par mois (58,310 TND avec la TVA)");
+    expect(c.texte).toContain("Votre abonnement : formule Essentiel, 49,000 TND HT par mois (58,310 TND avec la TVA).");
+    expect(courrielInvitation(MARQUE_PLATEFORME, lien, "Chez Nadia").texte).not.toContain("Votre abonnement");
+  });
+
   test("l'invitation au nom d'une boutique porte son nom dans le titre", () => {
     expect(courrielInvitation(maymar, lien).texte).toContain("\nVotre accès à Maymar\n");
   });
@@ -215,5 +221,17 @@ describe("courrielChangementEmail — confirmer la nouvelle adresse", () => {
     const c = courrielChangementEmail(MARQUE_PLATEFORME, "246810", true);
     expect(c.texte).toContain("parce qu'un accès à SkanEcom a été ouvert à votre adresse.");
     expect(c.texte).not.toContain("propulsée");
+  });
+});
+
+describe("courrielDemandeRecue — l'accusé d'une demande laissée sur le site", () => {
+  const m = courrielDemandeRecue(MARQUE_PLATEFORME);
+  test("il dit que la demande est arrivée, au nom de SkanEcom", () => {
+    expect(m.sujet.length).toBeGreaterThan(5);
+    expect(m.html).toContain("SkanEcom");
+    expect(m.texte.length).toBeGreaterThan(80);
+  });
+  test("aucun lien à suivre ni bouton : rien à cliquer dans un message qu'on n'a peut-être pas demandé", () => {
+    expect(m.texte).not.toContain("http");
   });
 });

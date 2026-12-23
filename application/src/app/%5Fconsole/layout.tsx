@@ -16,6 +16,7 @@ import { EnvoiFormulaires, ProgressionNavigation } from "@/components/console/Re
 import { FermeConfirmations } from "@/components/console/FermeConfirmations";
 import { EnvoiAuChangement } from "@/components/console/EnvoiAuChangement";
 import { BordsOnglets } from "@/components/console/BordsOnglets";
+import { LimitesTexte } from "@/components/console/LimitesTexte";
 import { AncresDouces } from "@/components/AncresDouces";
 import { feuilleDuTheme, themeDeLaBoutique } from "@/lib/theme";
 
@@ -64,6 +65,7 @@ export default function RacineConsole({ children }: { children: React.ReactNode 
         <FermeConfirmations />
         <EnvoiAuChangement />
         <BordsOnglets />
+        <LimitesTexte />
         <AncresDouces />
         {children}
       </body>

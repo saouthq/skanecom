@@ -36,6 +36,19 @@ export function contactDe(cadre: Cadre, messageWhatsapp?: string): Contact {
   };
 }
 
+/** De quoi joindre la boutique sous une commande (components/Compte.tsx, JoindreBoutique). */
+export function joindreDe(cadre: Cadre) {
+  const c = contactDe(cadre);
+  return {
+    boutique: cadre.boutique.nom,
+    whatsapp: cadre.whatsapp,
+    telephone: c.telephone?.href ?? null,
+    email: c.email?.lisible ?? null,
+    formulaire: cadre.formulaire !== null,
+    rappel: cadre.livraison.rappel,
+  };
+}
+
 export function aUnContact(c: Contact): boolean {
   return Boolean(c.telephone || c.whatsapp || c.email || c.adresse || c.magasin);
 }

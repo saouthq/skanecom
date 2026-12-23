@@ -27,6 +27,7 @@ export function FormulaireSite({ metiers, modeles }: { metiers: { code: string; 
   const [erreur, setErreur] = useState<{ champ: Champ | null; message: string } | null>(null);
   const [modele, setModele] = useState("");
   const [rappel, setRappel] = useState("");
+  const [courriel, setCourriel] = useState("");
   const depart = useRef(0);
   const formulaire = useRef<HTMLFormElement>(null);
   const merci = useRef<HTMLHeadingElement>(null);
@@ -47,13 +48,24 @@ export function FormulaireSite({ metiers, modeles }: { metiers: { code: string; 
     return () => document.removeEventListener("click", surClic);
   }, []);
 
+  // Le champ à corriger vient sous les yeux, le curseur dedans : au téléphone, le bouton est un écran plus
+  // bas que lui, et trois personnes de l'alpha ont cru le bouton mort (23/12).
+  function refuser(champ: Champ | null, message: string) {
+    setErreur({ champ, message });
+    if (!champ) return;
+    const vise = formulaire.current?.querySelector<HTMLElement>(`[name=${champ}]`);
+    if (!vise) return;
+    vise.focus({ preventScroll: true });
+    vise.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }
+
   async function envoyer(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (etat === "envoi") return;
     const f = new FormData(e.currentTarget);
     const val = (n: string) => String(f.get(n) ?? "").trim();
-    if (val("commerce").length < 2) { setErreur({ champ: "commerce", message: "Le nom de votre commerce, s'il vous plaît." }); return; }
-    if (val("telephone").replace(/\D/g, "").length < 8) { setErreur({ champ: "telephone", message: "Votre numéro : huit chiffres, ou l'indicatif du pays." }); return; }
+    if (val("commerce").length < 2) { refuser("commerce", "Le nom de votre commerce, s'il vous plaît."); return; }
+    if (val("telephone").replace(/\D/g, "").length < 8) { refuser("telephone", "Votre numéro : huit chiffres, ou l'indicatif du pays."); return; }
     setErreur(null);
     setEtat("envoi");
     try {
@@ -67,16 +79,17 @@ export function FormulaireSite({ metiers, modeles }: { metiers: { code: string; 
           site: f.get("site"), duree: Date.now() - depart.current, turnstile,
         }),
       });
-      const corps = (await r.json().catch(() => null)) as { ok?: boolean; champ?: string; message?: string } | null;
+      const corps = (await r.json().catch(() => null)) as { ok?: boolean; champ?: string; message?: string; accuse?: boolean } | null;
       if (r.ok && corps?.ok) {
         setRappel(lisible(val("telephone")));
+        setCourriel(corps.accuse ? val("email") : "");
         setEtat("envoyee");
         requestAnimationFrame(() => merci.current?.focus());
         return;
       }
       const champ = CHAMPS.find((c) => c === corps?.champ) ?? null;
-      setErreur({ champ, message: corps?.message || ERREUR });
       setEtat("saisie");
+      refuser(champ, corps?.message || ERREUR);
     } catch {
       setErreur({ champ: null, message: ERREUR });
       setEtat("saisie");
@@ -91,6 +104,7 @@ export function FormulaireSite({ metiers, modeles }: { metiers: { code: string; 
         </span>
         <h3 ref={merci} tabIndex={-1}>C&apos;est noté, merci.</h3>
         <p>Nous vous rappelons au <b>{rappel}</b> pour parler de votre boutique et vous montrer la démonstration de votre métier.</p>
+        {courriel ? <p className="sp-merci-suite">Un e-mail vient de partir à <b>{courriel}</b> : votre demande est bien arrivée.</p> : null}
       </div>
     );
   }
@@ -99,7 +113,9 @@ export function FormulaireSite({ metiers, modeles }: { metiers: { code: string; 
   const sous = (c: Champ) => (erreur?.champ === c ? <p className="sp-erreur" id={`${base}-${c}-erreur`} role="alert">{erreur.message}</p> : null);
 
   return (
-    <form ref={formulaire} className="sp-formulaire" onSubmit={envoyer} noValidate aria-describedby={`${base}-assurance`}>
+    <form ref={formulaire} className="sp-formulaire" onSubmit={envoyer} noValidate
+      // Corrigé : le message rouge s'efface dès qu'on retape, il ne parle plus de ce qu'on voit.
+      onInput={(e) => { if (erreur && (e.target as HTMLInputElement).name === erreur.champ) setErreur(null); }} aria-describedby={`${base}-assurance`}>
       <div className="sp-champs">
         <div className="sp-champ">
           <label htmlFor={`${base}-commerce`}>Votre commerce</label>

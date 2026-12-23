@@ -83,6 +83,9 @@ export type LignePanier = {
   /** L'unité vendue, stockée et facturée : `variantes.id` (schéma Iris).
    *  C'est la clé d'unicité d'une ligne — jamais le produit. */
   varianteId: string;
+  /** COPIE, facultative : le produit, pour relire au panier le prix pro d'un pro qui vient de se connecter
+   *  (lib/prix-pro.ts). Sans elle, la ligne garde le prix vu à l'ajout. */
+  produitId?: string;
   /** Reconstruire un lien vers la fiche sans requête. */
   produitSlug: string;
   /** Lisible par un humain sur un bordereau (`variantes.sku`). */

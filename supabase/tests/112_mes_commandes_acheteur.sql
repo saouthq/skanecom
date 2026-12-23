@@ -5,7 +5,7 @@
 begin;
 \ir outils.psql
 
-select plan(7);
+select plan(9);
 
 -- Une commande ordinaire, payée à la livraison.
 reset role; select tests.connecte('client_a');
@@ -28,10 +28,17 @@ select is((select c ->> 'arrivage_prevu' from apres), '2026-10-18', 'la précomm
 select is((select (c ->> 'payee_en_ligne')::boolean from apres), true, 'payée par Konnect, montant reçu : « payée en ligne »');
 select ok((select bool_or((l ->> 'precommande')::boolean) from apres, jsonb_array_elements(c -> 'lignes') l), 'la ligne précommandée est marquée');
 
--- Une seule vue de la commande : le suivi sans compte lit la même.
+-- Une seule vue de la commande : le suivi sans compte lit la même, moins l'adresse. Un numéro et un téléphone
+-- suffisent à l'ouvrir : l'adresse ne se lit que dans le compte de celui qui a commandé.
 reset role;
-select is((select c from apres), private.commande_pour_acheteur(tests.id('A'), tests.id('commande_a')),
-  '« Mes commandes » et le suivi lisent la commande de la même façon');
+create temp table suivi as
+select public.suivre_commande(tests.id('A'), co.numero, co.contact_telephone) as c, co.livraison_ligne1 as ligne1
+  from public.commandes co where co.id = tests.id('commande_a');
+select is((select c - 'adresse' from apres), (select c from suivi),
+  '« Mes commandes » et le suivi lisent la commande de la même façon, l''adresse mise à part');
+select is((select c #>> '{adresse,ligne1}' from apres), (select ligne1 from suivi), 'son compte, lui, relit son adresse');
+select ok((select c is not null and not c ? 'adresse' and position(ligne1 in c::text) = 0 from suivi),
+  'le suivi ne rend jamais l''adresse, sous aucun nom');
 select ok(not exists (select 1 from apres where c ? 'note_interne' or c ? 'reference' or c ? 'paiement'),
   'ni les notes de l''équipe, ni la référence du paiement');
 

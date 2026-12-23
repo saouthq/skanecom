@@ -27,6 +27,22 @@ export type Canal = "sms" | "email";
  *  code qui se devine cent fois moins vite (audit de sécurité du 07/12). */
 export const CHIFFRES_CODE: Record<Canal, number> = { sms: 6, email: 8 };
 
+/** Les essais laissés pour un même code (alpha, « Codes faux à volonté »). La vraie barrière est chez
+ *  Supabase Auth (tant d'essais par adresse et par cinq minutes : supabase/config.toml, production.yml) ;
+ *  ici, l'écran dit où l'on en est et, au bout, demande un nouveau code au lieu de laisser deviner. */
+export const ESSAIS_CODE = 5;
+
+/** Un code refusé : `reste` essais (null : rien à compter), ou `bloque` quand la vérification elle-même
+ *  s'est fermée. Un refus pour trop d'essais n'est pas un code faux : le dire tel, c'est faire douter
+ *  d'un code peut-être juste. Une coupure du réseau ne compte pas non plus. */
+export type RefusCode = { raison: "faux"; essais: number; reste: number } | { raison: "trop"; essais: number } | { raison: "reseau"; essais: number };
+
+export function refusDuCode(erreur: { status?: number; name?: string } | null, essais: number): RefusCode {
+  if (erreur?.status === 429) return { raison: "trop", essais };
+  if (erreur && (erreur.name === "AuthRetryableFetchError" || (erreur.status ?? 400) >= 500 || erreur.status === 0)) return { raison: "reseau", essais };
+  return { raison: "faux", essais: essais + 1, reste: Math.max(0, ESSAIS_CODE - essais - 1) };
+}
+
 /** L'acheteur connecté : son numéro (compte SMS) ou son adresse (compte e-mail). */
 export type SessionAcheteur = { telephone: string | null; email: string | null };
 

@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Croix } from "./Icones";
+import { fermeAuRetour } from "@/lib/retour-ferme";
 
 /* ============================================================================
    LE TIROIR — panier, menu du téléphone, filtres. Un seul composant, donc un
@@ -11,7 +12,7 @@ import { Croix } from "./Icones";
    · le focus y entre à l'ouverture (sauf s'il y est déjà : une case de
      filtre reprise après navigation, lib/reprise.ts) ;
    · Tab y tourne en rond au lieu de filer vers la page grisée ;
-   · Échap et le voile le ferment ;
+   · Échap, le voile et le « retour » du téléphone le ferment (lib/retour-ferme.ts) ;
    · la page ne défile plus dessous, sans sauter de la largeur de la barre de
      défilement ;
    · à la fermeture, le focus revient sur le bouton qui l'a ouvert.
@@ -64,6 +65,14 @@ export function Tiroir({
 }) {
   const panneau = useRef<HTMLDivElement>(null);
   const fermer = useEffectEvent(() => onFermer());
+  // Refermé par un lien qu'il contient : la page suivante arrive.
+  const navigue = useRef(false);
+  useEffect(() => {
+    if (!ouvert) return;
+    navigue.current = false;
+    const oublie = fermeAuRetour(() => fermer());
+    return () => oublie(navigue.current);
+  }, [ouvert]);
 
   // Rendu tant qu'il est ouvert, et le temps de sa sortie. Ajusté pendant le
   // rendu : le tiroir cesse d'être une fenêtre au rendu même qui le ferme.
@@ -156,6 +165,11 @@ export function Tiroir({
       aria-label={sortie ? undefined : titre}
       aria-hidden={sortie ? "true" : undefined}
       inert={sortie}
+      onClickCapture={(e) => {
+        const lien = (e.target as Element).closest("a[href]");
+        navigue.current = Boolean(lien && lien.getAttribute("target") !== "_blank");
+      }}
+      onSubmitCapture={() => { navigue.current = true; }}
     >
       <button type="button" className="tiroir-voile" aria-hidden="true" tabIndex={-1} onClick={onFermer} />
       <div ref={panneau} className="tiroir-panneau">

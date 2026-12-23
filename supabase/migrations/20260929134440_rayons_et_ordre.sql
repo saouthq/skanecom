@@ -225,9 +225,8 @@ begin
     ('gestion_arrivages',            'order by coalesce(p.nom_fr, p.nom_ar), v.position',     'order by coalesce(p.nom_fr, p.nom_ar)' || c || ', v.position'),
     ('gestion_lots',                 'nulls last, coalesce(p.nom_fr, p.nom_ar), p.id)',       'nulls last, coalesce(p.nom_fr, p.nom_ar)' || c || ', p.id)'),
     ('gestion_a_completer',          'order by q.rayon nulls last, q.nom)',                   'order by q.rayon' || c || ' nulls last, q.nom' || c || ')'),
-    ('gestion_catalogue_lot',        'order by x.nom_fr, x.id',                               'order by x.nom_fr' || c || ', x.id'),
-    -- La vitrine : « Nom, de A à Z » dans un rayon.
-    ('liste_produits',               'case when v_tri = ''nom''        then r.nom end asc,',  '(case when v_tri = ''nom'' then r.nom end)' || c || ' asc,')
+    ('gestion_catalogue_lot',        'order by x.nom_fr, x.id',                               'order by x.nom_fr' || c || ', x.id')
+    -- La vitrine (public.liste_produits) : dans …134560_ordre_vitrine, après la recherche qui la réécrit (…134520).
   ) x(fonction, motif, neuf) loop
     for f in select p.oid from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid = p.pronamespace
               where n.nspname = 'public' and p.proname = r.fonction loop

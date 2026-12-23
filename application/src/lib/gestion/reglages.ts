@@ -58,6 +58,7 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
     { cle: "commande.mode_confirmation", genre: "choix" },
     { cle: "commande.achat_express", genre: "booleen" },
     { cle: "commande.facture_societe", genre: "booleen" },
+    { cle: "commande.correction_client", genre: "booleen" },
     { cle: "commande.annulation_client", genre: "booleen" },
     { cle: "commande.relance_paniers", genre: "booleen" },
     { cle: "commande.courriels_client", genre: "booleen" },
@@ -83,6 +84,9 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
     // Le seuil d'alerte des versions neuves (…_stock_bas_raisonnable).
     { cle: "stock.seuil_alerte", genre: "entier" },
     { cle: "achats.suivi", genre: "booleen" },
+  ],
+  tva: [
+    { cle: "catalogue.tva_defaut", genre: "choix" },
   ],
   equipe: [
     { cle: "equipe.preparation_restreinte", genre: "booleen" },
@@ -308,6 +312,7 @@ const LIBELLES_COURTS: Record<string, string> = {
   "stock.lieux": "Plusieurs lieux de stock",
   "stock.seuil_alerte": "Alerte de stock bas",
   "achats.suivi": "Prix d'achat, marges et fournisseurs",
+  "catalogue.tva_defaut": "TVA par défaut",
   "equipe.preparation_restreinte": "La préparation sans le fichier clients",
   "commande.messages_client": "Messages au client",
   "fidelite.actif": "Fidélité",
@@ -323,6 +328,7 @@ const LIBELLES_COURTS: Record<string, string> = {
   "commande.expiration_heures": "Annulation des commandes non confirmées",
   "commande.achat_express": "Achat express",
   "commande.facture_societe": "Facture au nom d'une société",
+  "commande.correction_client": "Correction par le client",
   "commande.annulation_client": "Annulation par le client",
   "commande.relance_paniers": "Relance des paniers",
   "commande.courriels_client": "E-mails au client",
@@ -409,6 +415,7 @@ function lisible(cle: string, v: unknown): string {
   if (cle === "sav.garantie_mois") return Number(v) > 0 ? `${v} mois` : "aucune durée";
   if (cle === "retrait.delai_heures" && Number(v) > 0) return `${v} heure${Number(v) > 1 ? "s" : ""}`;
   if (cle === "legal.retour_frais") return v === "boutique" ? "offerts par la boutique" : "à la charge du client";
+  if (cle === "catalogue.tva_defaut") return v === "" || v === null || v === undefined ? "aucune" : `${v} %`;
   if (typeof v === "boolean") return v ? "oui" : "non";
   return v === "" || v === null || v === undefined ? "vide" : String(v);
 }

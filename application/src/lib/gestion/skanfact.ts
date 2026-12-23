@@ -14,7 +14,8 @@ import { envoyerMessagesCommandes } from "@/lib/messages/commandes";
    serveur, avec la clé de la boutique (gardée chiffrée, déchiffrée ici le
    temps des appels) :
    · B1 la facture : les lignes figées de la commande en prix TTC au millime,
-     au taux de TVA que le commerçant a choisi ; la remise (un code promo)
+     chacune au taux de TVA de son article (figé à la vente), à défaut celui
+     choisi dans la connexion ; la remise (un code promo)
      répartie sur les lignes au millime près — SkanFact n'a pas de champ de
      remise : une ligne dont la quantité ne divise pas son prix remisé se
      coupe en deux (même article, deux prix qui diffèrent d'un millime) ; la
@@ -36,7 +37,7 @@ import { envoyerMessagesCommandes } from "@/lib/messages/commandes";
    connexion (la boutique se reconnecte, la file attend).
    ========================================================================== */
 
-type Ligne = { id: string; designation: string; code: string | null; quantite: number; prix: number; total: number };
+type Ligne = { id: string; designation: string; code: string | null; quantite: number; prix: number; total: number; tva?: string | null };
 
 type Commande = {
   id: string; numero: string; statut: string; mode_paiement: string; statut_paiement: string;
@@ -67,9 +68,10 @@ export type LigneSkanFact = { designation: string; code?: string; quantite: stri
 export const texte = (millimes: number) =>
   `${millimes < 0 ? "-" : ""}${Math.trunc(Math.abs(millimes) / 1000)}.${String(Math.abs(millimes) % 1000).padStart(3, "0")}`;
 
-/** Les lignes de la facture : la remise répartie au millime près, la livraison à part ; `sources` dit de quelle ligne de la commande vient chacune. */
+/** Les lignes de la facture : chacune à son taux (à défaut celui de la connexion), la remise répartie au millime près, la livraison à part ;
+ *  `sources` dit de quelle ligne de la commande vient chacune. La remise se partage au prorata du TTC : chaque taux en porte sa part. */
 export function lignesDeFacture(
-  source: { id?: string; designation: string; code: string | null; quantite: number; total: number }[],
+  source: { id?: string; designation: string; code: string | null; quantite: number; total: number; tva?: string | null }[],
   remise: number, frais: number, tvaProduits: string, tvaLivraison: string,
 ): { lignes: LigneSkanFact[]; sources: (string | null)[]; total: number } | { erreur: string } {
   const somme = source.reduce((s, l) => s + l.total, 0);
@@ -94,7 +96,7 @@ export function lignesDeFacture(
     const ligne = (quantite: number, prix: number) => {
       sortie.push({
         designation: l.designation.slice(0, 300), ...(l.code ? { code: l.code.slice(0, 60) } : {}),
-        quantite: String(quantite), prixUnitaireTTC: texte(prix), tauxTva: tvaProduits,
+        quantite: String(quantite), prixUnitaireTTC: texte(prix), tauxTva: l.tva ?? tvaProduits,
       });
       sources.push(l.id ?? null);
     };
@@ -125,11 +127,26 @@ function client(c: Commande) {
 const modeDe = (c: Commande) => (c.mode_paiement === "cod" ? "especes" : "en_ligne");
 
 /**
+ * Un montant rendu qui n'est pas le prix des pièces, partagé entre leurs taux de TVA, au prorata de
+ * ce qu'elles valent : un avoir au mauvais taux rendrait à l'État une TVA qui n'a jamais été due.
+ * Les millimes qui restent vont au premier taux ; un seul taux : une seule ligne.
+ */
+function parTaux(montant: number, lignes: LigneSkanFact[], tvaProduits: string): { tva: string; montant: number }[] {
+  const poids = new Map<string, number>();
+  for (const l of lignes) poids.set(l.tauxTva, (poids.get(l.tauxTva) ?? 0) + Number(l.quantite) * Math.round(Number(l.prixUnitaireTTC) * 1000));
+  const total = [...poids.values()].reduce((s, n) => s + n, 0);
+  if (!total) return [{ tva: tvaProduits, montant }];
+  const parts = [...poids].sort((a, b) => b[1] - a[1]).map(([tva, p]) => ({ tva, montant: Math.floor((montant * p) / total) }));
+  parts[0].montant += montant - parts.reduce((s, p) => s + p.montant, 0);
+  return parts.filter((p) => p.montant > 0);
+}
+
+/**
  * Les lignes de l'avoir d'un retour client. Les pièces rendues à leur prix
  * facturé (une ligne coupée en deux au millime se reprend dans l'ordre) ;
  * si l'argent rendu est exactement ce prix — ou ce prix et la livraison —,
- * ce sont ces lignes. Sinon (un geste commercial, une retenue), une seule
- * ligne au montant rendu : l'avoir dit ce qui a vraiment été rendu.
+ * ce sont ces lignes. Sinon (un geste commercial, une retenue), une
+ * ligne au montant rendu, par taux de TVA : l'avoir dit ce qui a vraiment été rendu.
  */
 export function lignesDuRetour(
   facturees: LigneSkanFact[], sources: (string | null)[], rendues: { ligne_id: string; quantite: number }[],
@@ -154,7 +171,13 @@ export function lignesDuRetour(
   if (valeur === montant) return { lignes };
   const livraison = facturees.find((l, i) => sources[i] === null && l.designation === "Livraison");
   if (livraison && c.frais > 0 && valeur + c.frais === montant) return { lignes: [...lignes, livraison] };
-  return { lignes: [{ designation: `Retour sur la commande ${c.numero}`.slice(0, 300), quantite: "1", prixUnitaireTTC: texte(montant), tauxTva: tvaProduits }] };
+  // Sans pièce désignée (un geste commercial) : les taux de toute la facture, livraison à part.
+  const surQuoi = lignes.length ? lignes : facturees.filter((_, i) => sources[i] !== null);
+  return {
+    lignes: parTaux(montant, surQuoi, tvaProduits).map((p) => ({
+      designation: `Retour sur la commande ${c.numero}`.slice(0, 300), quantite: "1", prixUnitaireTTC: texte(p.montant), tauxTva: p.tva,
+    })),
+  };
 }
 
 type Construit = { corps: Corps } | { erreur: string } | { rien: true };

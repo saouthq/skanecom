@@ -45,7 +45,8 @@ globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
   return repondre(a);
 }) as typeof fetch;
 
-const { envoyerSms, envoyerTexteSms, lireSms, texteSms } = await import("@/lib/sms/envoi");
+const { envoyerSms, envoyerTexteSms, lireSms } = await import("@/lib/sms/envoi");
+const { texteSms } = await import("@/lib/sms/texte");
 
 afterAll(() => {
   mock.module("@/lib/console/service", () => vraiService);
@@ -84,24 +85,26 @@ describe("lireSms — le secret SMS_ENVOI", () => {
 });
 
 describe("texteSms — le code de connexion, en un seul SMS", () => {
-  test("le nom de la boutique d'abord, puis le code et la consigne", () => {
-    expect(texteSms("Maymar", "482913")).toBe("Maymar : votre code est 482913. Ne le partagez pas.");
+  /** L'alphabet d'un SMS ordinaire : 160 signes ; un seul signe en dehors, et c'est 70. */
+  const ordinaire = (x: string) => /^[A-Za-z0-9 @£$¥èéùìòÇØøÅåÆæßÉÄÖÑÜ§¿äöñüà!"#%&'()*+,\-./:;<=>?¡]*$/.test(x);
+
+  test("le nom de la boutique d'abord, puis le code et la consigne (N017, N048)", () => {
+    expect(texteSms("Chez Nadia", "635700")).toBe("Chez Nadia : votre code est 635700. Ne le donnez à personne.");
+    expect(ordinaire(texteSms("Chez Nadia", "635700"))).toBe(true);
   });
-  test("un nom de 24 caractères est gardé entier", () => {
-    const nom = "Bagagerie de la Médina A"; // 24
-    expect(nom.length).toBe(24);
-    expect(texteSms(nom, "123456").startsWith(`${nom} :`)).toBe(true);
+  test("les accents qui coûtent un second SMS partent, les autres restent", () => {
+    expect(texteSms("Fête & Déco d’Été", "1")).toStartWith("Fete & Déco d'Été :");
+    expect(texteSms("L'Œil « du » Kef – Sud", "1")).toStartWith("L'Oeil \" du \" Kef - Sud :");
+    expect(ordinaire(texteSms("Bagagerie Élégance de Sidi Bou Saïd et de La Marsa", "999999"))).toBe(true);
   });
-  test("au-delà de 24 caractères, le nom est coupé à 23 et finit par « … »", () => {
-    expect(texteSms("Maroquinerie et Bagages de Sousse", "123456")).toBe("Maroquinerie et Bagages… : votre code est 123456. Ne le partagez pas.");
+  test("un nom très long est coupé, sans espace avant le point : un seul SMS", () => {
+    expect(texteSms("Bagagerie Élégance de Sidi Bou Saïd et de La Marsa", "999999")).toStartWith("Bagagerie Élégance de Sidi Bou Said et. :");
+    expect(texteSms("x".repeat(200), "12345678").length).toBeLessThanOrEqual(160);
   });
-  test("la coupe ne laisse pas d'espace avant « … »", () => {
-    // le 23e caractère est une espace : elle est retirée avant les points de suspension
-    expect(texteSms("Maison du Voyage Tunis  Centre", "1")).toStartWith("Maison du Voyage Tunis… :");
-  });
-  test("même avec le plus long nom et un code à six chiffres, le texte tient en 70 caractères (un SMS accentué)", () => {
-    const t = texteSms("Bagagerie Élégance de Sidi Bou Saïd et de La Marsa", "999999");
-    expect(t.length).toBeLessThanOrEqual(70);
+  test("un nom en arabe reste en arabe, et le SMS tient en 70 signes", () => {
+    const x = texteSms("عند نادية للملابس الجاهزة والأحذية", "999999");
+    expect(x).toStartWith("عند نادية");
+    expect(x.length).toBeLessThanOrEqual(70);
   });
 });
 
@@ -118,7 +121,7 @@ describe("envoyerSms — Twilio", () => {
 
   test("un expéditeur en +… part en « From », avec le destinataire et le texte du code", async () => {
     await envoyerSms(sms);
-    expect(appels[0].corps).toEqual({ To: "+21620123456", Body: "Maymar : votre code est 482913. Ne le partagez pas.", From: "+21670000000" });
+    expect(appels[0].corps).toEqual({ To: "+21620123456", Body: "Maymar : votre code est 482913. Ne le donnez à personne.", From: "+21670000000" });
   });
 
   test("un service de messagerie Twilio (MG…) part en « MessagingServiceSid »", async () => {
@@ -173,7 +176,7 @@ describe("envoyerSms — le relais local et l'absence de fournisseur", () => {
     expect(appels[0].corps).toEqual({
       user: { phone: "21620123456" },
       sms: { otp: "482913" },
-      texte: "Maymar : votre code est 482913. Ne le partagez pas.",
+      texte: "Maymar : votre code est 482913. Ne le donnez à personne.",
     });
   });
 

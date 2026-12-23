@@ -86,14 +86,28 @@ export function courrielCode(m: Marque, code: string, pourEquipe = false): Courr
   });
 }
 
+/** L'accusé d'une demande laissée sur le site de SkanEcom. Rien de ce que le visiteur a tapé n'y figure :
+ *  l'adresse a pu être écrite par quelqu'un d'autre. */
+export function courrielDemandeRecue(m: Marque): Courriel {
+  const c = t.courriels;
+  return rendre(m, {
+    sujet: c.demandeRecue.sujet,
+    apercu: c.demandeRecue.apercu,
+    titre: c.demandeRecue.titre,
+    paragraphes: [c.demandeRecue.texte, c.demandeRecue.suite],
+    notes: [c.demandeRecue.ignorer],
+    raison: c.demandeRecue.raison,
+  });
+}
+
 /** `boutique` : le nom d'une boutique qui n'a pas encore sa marque (en préparation), SkanEcom écrivant pour elle. */
-export function courrielInvitation(m: Marque, lien: string, boutique: string | null = null): Courriel {
+export function courrielInvitation(m: Marque, lien: string, boutique: string | null = null, offre: string | null = null): Courriel {
   const c = t.courriels;
   return rendre(m, {
     sujet: boutique ? c.invitation.sujetPrete(boutique) : c.invitation.sujet(m.nom),
     apercu: c.invitation.apercu,
     titre: boutique ? c.invitation.titrePrete(boutique) : c.invitation.titre(m.nom),
-    paragraphes: boutique ? [c.invitation.textePrete(boutique), c.invitation.suite] : [c.invitation.texte(m.nom)],
+    paragraphes: [...(boutique ? [c.invitation.textePrete(boutique), c.invitation.suite] : [c.invitation.texte(m.nom)]), ...(offre ? [c.invitation.offre(offre)] : [])],
     bouton: { libelle: c.invitation.bouton, url: lien },
     lienSecours: c.lienSecours,
     notes: [c.lienUneHeure, c.ignorer],

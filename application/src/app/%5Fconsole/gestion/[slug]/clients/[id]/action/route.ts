@@ -2,6 +2,7 @@ import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session
 import { memeOrigine, vers } from "@/lib/console/http";
 import { LIBELLES_CONFIANCE, messageClients, type Confiance } from "@/lib/gestion/clients";
 import { messagePro } from "@/lib/gestion/pro";
+import { repondreComptePro } from "@/lib/courriels/compte-pro";
 
 /* ============================================================================
    LES GESTES SUR UN CLIENT — sa confiance (normal, surveillé, bloqué, avec
@@ -80,9 +81,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
         p_motif: texte("motif") || null, p_statut_vu: texte("statut_vu") || null, p_raison_sociale: texte("raison_sociale") || null,
       });
       if (error) return r(messagePro(error.hint, error.message));
+      // Le client l'apprend tout de suite, par les moyens que la boutique a réglés pour lui écrire ; sinon, on dit à l'équipe de le faire.
+      const partis = decision === "valide" || decision === "refuse" ? await repondreComptePro(boutique.boutique_id, id) : [];
+      const prevenu = partis.length ? `Le client est prévenu par ${partis.join(" et par ")}.`
+        : "Aucun message n'est parti (pas d'adresse, ou e-mails au client éteints) : prévenez-le.";
       return r(
-        decision === "valide" ? "Compte professionnel ouvert : ses prix pro s'affichent dès sa prochaine visite."
-        : decision === "refuse" ? "Demande refusée : le client lira votre motif dans son compte."
+        decision === "valide" ? `Compte professionnel ouvert : ses prix pro s'affichent dès sa prochaine visite. ${prevenu}`
+        : decision === "refuse" ? `Demande refusée : le client lira votre motif dans son compte. ${prevenu}`
         : "Compte professionnel retiré : il repaie le prix public.",
         true,
       );

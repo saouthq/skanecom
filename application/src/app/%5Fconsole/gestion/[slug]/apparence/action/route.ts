@@ -6,7 +6,7 @@ import { messagePage } from "@/lib/gestion/pages";
 import { messageConseil } from "@/lib/gestion/conseils";
 import { retirerFichier } from "@/lib/gestion/fichiers";
 import { rafraichirVitrine } from "@/lib/console/vitrine-cache";
-import { MOT_OUVERTURE, etatMaintenance } from "@/lib/maintenance";
+import { attendOuverture, etatMaintenance } from "@/lib/maintenance";
 import { CLES_STYLE, JETONS_COULEUR } from "@/lib/theme";
 
 /* ============================================================================
@@ -151,7 +151,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     rafraichirVitrine(slug);
     // Derrière une page d'attente, rien n'est « en ligne » : une commerçante de l'alpha a failli envoyer son lien (23/12).
     const attente = await etatMaintenance();
-    const texte = boutique.statut !== "active" || (attente.boutiques[slug]?.message ?? "").trim() === MOT_OUVERTURE
+    const texte = boutique.statut !== "active" || attendOuverture(attente.boutiques[slug]?.message)
       ? "C'est publié. Vos visiteurs verront cette vitrine le jour de l'ouverture ; pour l'instant, votre équipe et vous êtes seuls à la voir."
       : attente.plateforme || attente.boutiques[slug] ? "C'est publié. Vos visiteurs la verront à la fin de la maintenance."
         : "Vitrine publiée : elle est en ligne.";

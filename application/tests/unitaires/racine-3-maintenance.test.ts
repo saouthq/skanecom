@@ -9,7 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, setSystemTime, test 
 const ENV = ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "NEXT_PUBLIC_FICHIERS_URL"] as const;
 const envAvant = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
 process.env.NEXT_PUBLIC_FICHIERS_URL ??= "https://fichiers.skanecom.tn/";
-const { MOT_OUVERTURE, apercuValide, etatMaintenance, oublierMaintenance, pageMaintenance, pagePanne } = await import("@/lib/maintenance");
+const { MOT_OUVERTURE, apercuValide, attendOuverture, etatMaintenance, oublierMaintenance, pageMaintenance, pagePanne } = await import("@/lib/maintenance");
 
 type Appel = { url: string; init: RequestInit };
 let appels: Appel[] = [];
@@ -235,6 +235,7 @@ describe("pageMaintenance — les textes", () => {
 
   test("le mot d'ouverture posé par la console est le texte attendu", () => {
     expect(MOT_OUVERTURE).toBe("Ouverture prochaine : la boutique se prépare.");
+    expect([attendOuverture(` ${MOT_OUVERTURE}\n`), attendOuverture("Inventaire"), attendOuverture(null), attendOuverture(undefined)]).toEqual([true, false, false, false]);
   });
 
   test("la panne : « Un contretemps », Réessayer et l'accueil, recharge dès que ça repart (toutes les 20 s)", async () => {

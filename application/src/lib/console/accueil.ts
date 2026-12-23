@@ -51,7 +51,7 @@ export function parametres(f: Filtres, en: Record<string, string> = {}): string 
 
 export function filtreBoutiques(boutiques: LignePilotage[], f: Filtres, codeFormuleDe: Map<string, string | null>): LignePilotage[] {
   return boutiques.filter((b) =>
-    (f.statut === "toutes" ? true : f.statut === "" ? b.statut !== "fermee" : b.statut === f.statut)
+    (f.statut === "toutes" ? true : f.statut === "" ? b.statut !== "fermee" : (b.pour_equipe ? "en_preparation" : b.statut) === f.statut)
     && (f.type === "" || (f.type === "demos") === b.demonstration)
     && (f.formule === "" || (f.formule === "sur-mesure" ? !codeFormuleDe.get(b.id) : codeFormuleDe.get(b.id) === f.formule))
     && (f.q === "" || [b.nom, b.slug, b.hote ?? ""].some((t) => plat(t).includes(plat(f.q)))));
