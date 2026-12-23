@@ -365,7 +365,7 @@ export function VerifierImport({ imp, base, console: dansLaConsole, erreur }: { 
             <button type="submit" className="btn btn-primaire">Importer {r.bonnes > 1 ? `les ${n(r.bonnes)} lignes` : "la ligne"}</button>
             <Link href={`${page}?etape=colonnes`} className="btn btn-second">Revoir les colonnes</Link>
           </div>
-          <AttenteImport texte={`Import de ${s(r.bonnes, "ligne")} en cours…`} lignes={r.bonnes} parSeconde={600} />
+          <AttenteImport texte={`Import de ${s(r.bonnes, "ligne")} en cours…`} lignes={r.bonnes} parSeconde={450} />
         </form>
       )}
 

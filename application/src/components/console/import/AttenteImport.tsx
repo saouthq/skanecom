@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 /* Trois mille lignes prennent plusieurs secondes : le formulaire dit ce qui se passe et depuis quand, au lieu de
    laisser croire que rien ne répond (et de faire cliquer deux fois). La barre avance au rythme mesuré (environ
-   600 lignes par seconde à l'import), sans jamais prétendre avoir fini : la page suivante le dira. */
+   450 lignes par seconde à l'import), sans jamais prétendre avoir fini : la page suivante le dira. */
 export function AttenteImport({ texte, lignes, parSeconde }: { texte: string; lignes: number; parSeconde: number }) {
   const ici = useRef<HTMLDivElement>(null);
   const [secondes, setSecondes] = useState<number | null>(null);
