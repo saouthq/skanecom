@@ -294,6 +294,7 @@ export function construire(e: EnvoiFile, f: Pick<File, "connexion" | "jour">, fa
     };
   }
   if (e.sav_ligne) {
+    // (Un envoi d'avant …_sav_rembourse : depuis, un SAV « Remboursé » passe par le retour de la commande.)
     // L'article tel qu'il a été facturé (son prix remisé, son taux) : une unité rendue, et l'argent.
     const plan = lignesDeFacture(e.lignes, remiseFacturee(c, factureFaite), c.frais, f.connexion.tva_produits, f.connexion.tva_livraison);
     const facturees = Array.isArray(facture.lignes) ? (facture.lignes as LigneSkanFact[]) : [];

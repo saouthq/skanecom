@@ -4,6 +4,7 @@
    ========================================================================== */
 
 import type { Role } from "@/lib/console/session";
+import { formateMontant } from "@/lib/prix";
 
 export type StatutSav = "nouvelle" | "en_cours" | "resolue" | "refusee";
 
@@ -50,6 +51,51 @@ export function libelleIssue(statut: string, issue: string | null): string | nul
 
 export function etapeSavDe(statut: string): EtapeSav {
   return statut === "nouvelle" ? "nouvelles" : statut === "en_cours" ? "en_cours" : "closes";
+}
+
+/** L'article d'une demande, vu du retour (gestion_sav, clé « retour ») : ce qui reste à rendre et ce qui l'a été. */
+export type RetourSav = {
+  possible: boolean;
+  /** Les pièces de la ligne qui ne sont pas encore revenues. */
+  reste: number;
+  /** Ce que le client a payé la pièce, remises comprises. */
+  prix_millimes: number;
+  /** On ne rend pas plus que cela sur la commande. */
+  max_millimes: number;
+  /** Il règle plus tard : ce qu'il doit encore, ce qu'il a déjà réglé. */
+  du_millimes: number;
+  regle_millimes: number;
+  /** La part réglée avec un avoir. */
+  par_avoir_millimes: number;
+  en_catalogue: boolean;
+  faits: { quantite: number; remis_en_stock: boolean; mode: string; montant_millimes: number; le: string; autres: boolean; echange?: string;
+    avoir?: { code: string; fin: string | null; solde_millimes: number } }[];
+};
+
+/** Comment rembourser au SAV : ce que la base accepte pour cette commande (gestion_retour_client), le plus juste d'abord.
+ *  Une pièce déjà remboursée sur la commande : « Déjà remboursé » vient en premier. */
+export function modesAuSav(r: Pick<RetourSav, "du_millimes" | "regle_millimes" | "par_avoir_millimes" | "faits">): [string, string][] {
+  const modes: [string, string][] = [];
+  if (r.faits.some((x) => x.montant_millimes > 0 && !x.echange)) modes.push(["deja", "Déjà remboursé, noté sur la commande"]);
+  if (r.du_millimes > 0) modes.push(["deduit", "Déduit de ce qu'il doit encore"]);
+  if (r.du_millimes <= 0 || r.regle_millimes > 0) modes.push(["especes", "En espèces"], ["virement", "Par virement"]);
+  if (r.du_millimes <= 0 || r.regle_millimes > 0 || r.par_avoir_millimes > 0) modes.push(["avoir", "Un avoir, valable un an"]);
+  return modes;
+}
+
+/** Le montant proposé : les pièces touchées, au prix payé, sans dépasser ce que la commande peut encore rendre. */
+export function proposeAuSav(r: Pick<RetourSav, "reste" | "prix_millimes" | "max_millimes" | "du_millimes">, quantite: number): number {
+  const pieces = Math.min(Math.max(quantite, 1), Math.max(r.reste, 1));
+  const plafond = r.du_millimes > 0 ? Math.min(r.max_millimes, r.du_millimes) : r.max_millimes;
+  return Math.min(r.prix_millimes * pieces, plafond);
+}
+
+/** « 189,000 TND rendus en espèces », « 189,000 TND déduits de ce qu'il doit », « Échangé contre une autre pièce ». */
+export function direFait(x: Pick<RetourSav["faits"][number], "mode" | "montant_millimes" | "echange">): string {
+  if (x.echange || x.mode === "echange") return "Échangé contre une autre pièce";
+  if (x.montant_millimes <= 0) return "Repris, rien n'est rendu";
+  if (x.mode === "deduit") return `${formateMontant(x.montant_millimes)} TND déduits de ce qu'il doit`;
+  return `${formateMontant(x.montant_millimes)} TND rendus ${x.mode === "virement" ? "par virement" : x.mode === "avoir" ? "en avoir" : "en espèces"}`;
 }
 
 /** Le message WhatsApp prêt à envoyer au client, au sujet de sa demande. */

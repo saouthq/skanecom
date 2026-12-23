@@ -189,7 +189,7 @@ select is(tests.indice($$ select public.gestion_annuler_echange(tests.id('A'), p
 -- La pièce reçue en échange revient à son tour, contre son prix : elle vaut 289, pas 106.
 select pg_temp.id_ligne(pg_temp.num('plus2'), 'lman'); select pg_temp.id_commande(pg_temp.num('plus2'), 'plus2');
 select is(public.gestion_retours_commande(tests.id('A'), pg_temp.num('plus2')) #>> '{lignes,0,prix_unitaire_millimes}', '289000', 'le manteau échangé vaut 289 : ce qu''elle a rendu compte comme payé');
-select throws_like($$ select public.gestion_retour_client(tests.id('A'), pg_temp.num('plus2'), jsonb_build_array(jsonb_build_object('ligne_id', tests.id('lman'), 'quantite', 1, 'remettre', true)), 'avis', null, 300000, 'especes') $$, 'On ne rend pas plus que la commande : 295.000%', 'pas plus que 289 + 6');
+select throws_like($$ select public.gestion_retour_client(tests.id('A'), pg_temp.num('plus2'), jsonb_build_array(jsonb_build_object('ligne_id', tests.id('lman'), 'quantite', 1, 'remettre', true)), 'avis', null, 300000, 'especes') $$, 'On ne rend pas plus que la commande : 295,000%', 'pas plus que 289 + 6');
 select lives_ok($$ select public.gestion_retour_client(tests.id('A'), pg_temp.num('plus2'), jsonb_build_array(jsonb_build_object('ligne_id', tests.id('lman'), 'quantite', 1, 'remettre', true)), 'avis', null, 289000, 'especes') $$, 'elle rend le manteau, on lui rend 289');
 select is(pg_temp.livre(), 13000::bigint, 'il ne reste que les deux livraisons : 7 + 6');
 select is(pg_temp.pieces(), 'BLA-36=1 BLA-38=1 BLA-46=2 MAN=3 PUL=5', 'et toutes les pièces sont là');

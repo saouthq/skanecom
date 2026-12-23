@@ -1103,6 +1103,48 @@ end;
 $$;
 
 
+-- ---------------------------------------------------------------------
+-- 4 ter. La même pièce remboursée au SAV (deux écrans) et sur la commande
+-- ---------------------------------------------------------------------
+create or replace function concurrence.prepare_sav(p_k integer, p_tour integer)
+returns table (role text, sub uuid, appel text)
+language plpgsql as $$
+declare
+  b uuid := concurrence.boutique();
+  v_numero text;
+  v_c public.commandes;
+  v_ligne uuid;
+  v_sav text := 'SAV-T' || p_tour;
+begin
+  perform concurrence.reglages();
+  v_numero := concurrence.commande_du_tour('livree');
+  select * into v_c from public.commandes c where c.id = concurrence.ctx('commande')::uuid;
+  select l.id into v_ligne from public.commande_lignes l where l.commande_id = v_c.id;
+  insert into public.sav_demandes (boutique_id, rang, numero, client_id, commande_id, ligne_id, produit_nom, description, statut)
+  select b, 9000 + p_tour, v_sav, v_c.client_id, v_c.id, v_ligne, 'Pièce', 'Elle ne marche plus depuis hier', 'en_cours';
+  return query
+    select 'authenticated', concurrence.id((array['confirm', 'proprio', 'prepa'])[1 + (i % 3)]),
+           case when i % 3 = 0
+             then format('public.gestion_retour_client(%L::uuid, %L, %L::jsonb, %L, null, 5000, %L)', b, v_numero,
+                         jsonb_build_array(jsonb_build_object('ligne_id', v_ligne, 'quantite', 1, 'remettre', false)), 'defaut', 'especes')
+             else format('public.gestion_avancer_sav(%L::uuid, %L, %L, %L, %L, null, %L::jsonb)', b, v_sav, 'en_cours', 'resolue', 'remboursement',
+                         jsonb_build_object('mode', 'especes', 'montant_millimes', 5000)) end
+      from generate_series(1, p_k) i;
+end;
+$$;
+
+create or replace function concurrence.verifie_sav() returns setof text
+language plpgsql as $$
+begin
+  return query select * from concurrence.un_gagnant('{etape,rembourse,quantite}');
+  return query select * from concurrence.attendu('pièces revenues au journal des retours',
+    (select coalesce(sum(quantite), 0) from public.commande_retours where commande_id = concurrence.ctx('commande')::uuid), 1);
+  return query select * from concurrence.attendu('argent rendu (une fois)',
+    (select rembourse_millimes from public.commandes where id = concurrence.ctx('commande')::uuid), 5000);
+end;
+$$;
+
+
 -- =====================================================================
 -- 5. Un devis accepté plusieurs fois
 -- =====================================================================

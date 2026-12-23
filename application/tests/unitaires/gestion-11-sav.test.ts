@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
-  ETAPES_SAV, ISSUES_REFUS, ISSUES_RESOLUE, LIBELLES_STATUT_SAV, PEUT_TRAITER_SAV, erreurSav, etapeSavDe, libelleIssue, messageSav,
+  ETAPES_SAV, ISSUES_REFUS, ISSUES_RESOLUE, LIBELLES_STATUT_SAV, PEUT_TRAITER_SAV, direFait, erreurSav, etapeSavDe, libelleIssue, messageSav,
+  modesAuSav, proposeAuSav,
 } from "@/lib/gestion/sav";
 
 /* Le service après-vente : qui traite une demande, ses étapes, comment elle
@@ -93,5 +94,43 @@ describe("erreurSav : le refus de la base, pour l'équipe", () => {
   test("un autre indice : le message de la base", () => {
     expect(erreurSav(undefined, "Demande introuvable")).toBe("Demande introuvable");
     expect(erreurSav("autre", "Demande introuvable")).toBe("Demande introuvable");
+  });
+});
+
+describe("« Remboursé » : ce que la fiche propose", () => {
+  const r = { reste: 1, prix_millimes: 189000, max_millimes: 196000, du_millimes: 0, regle_millimes: 0, par_avoir_millimes: 0, faits: [] };
+  const cles = (x: Partial<typeof r> & { faits?: Parameters<typeof modesAuSav>[0]["faits"] }) => modesAuSav({ ...r, ...x }).map(([c]) => c);
+  const fait = { quantite: 1, remis_en_stock: false, mode: "especes", montant_millimes: 50000, le: "2027-01-04T09:00:00Z", autres: false };
+
+  test("payée : espèces, virement ou avoir", () => {
+    expect(cles({})).toEqual(["especes", "virement", "avoir"]);
+  });
+
+  test("à échéance, rien de réglé : on déduit, on ne rend pas d'argent jamais reçu", () => {
+    expect(cles({ du_millimes: 58000 })).toEqual(["deduit"]);
+    expect(cles({ du_millimes: 58000, par_avoir_millimes: 20000 })).toEqual(["deduit", "avoir"]);
+    expect(cles({ du_millimes: 8000, regle_millimes: 50000 })).toEqual(["deduit", "especes", "virement", "avoir"]);
+  });
+
+  test("déjà remboursé sur la commande : proposé d'abord ; un échange ne compte pas", () => {
+    expect(cles({ faits: [fait] })[0]).toBe("deja");
+    expect(cles({ faits: [{ ...fait, mode: "echange", montant_millimes: 0, echange: "MAY-2026-00009" }] })).not.toContain("deja");
+  });
+
+  test("le montant : les pièces touchées au prix payé, sans dépasser la commande ni ce qu'il doit", () => {
+    expect(proposeAuSav(r, 1)).toBe(189000);
+    expect(proposeAuSav({ ...r, reste: 3, prix_millimes: 50000 }, 2)).toBe(100000);
+    expect(proposeAuSav({ ...r, reste: 1, prix_millimes: 50000 }, 2)).toBe(50000);
+    expect(proposeAuSav({ ...r, max_millimes: 100000 }, 1)).toBe(100000);
+    expect(proposeAuSav({ ...r, du_millimes: 60000 }, 1)).toBe(60000);
+  });
+
+  test("ce qui a été rendu, en une phrase", () => {
+    expect(direFait(fait)).toBe("50,000 TND rendus en espèces");
+    expect(direFait({ mode: "virement", montant_millimes: 50000 })).toBe("50,000 TND rendus par virement");
+    expect(direFait({ mode: "avoir", montant_millimes: 50000 })).toBe("50,000 TND rendus en avoir");
+    expect(direFait({ mode: "deduit", montant_millimes: 50000 })).toBe("50,000 TND déduits de ce qu'il doit");
+    expect(direFait({ mode: "echange", montant_millimes: 0, echange: "X-1" })).toBe("Échangé contre une autre pièce");
+    expect(direFait({ mode: "aucun", montant_millimes: 0 })).toBe("Repris, rien n'est rendu");
   });
 });

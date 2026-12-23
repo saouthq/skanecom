@@ -145,7 +145,7 @@ select throws_ok($$ select public.gestion_skanfact_reste_note(tests.id('A'), (se
 -- ---------------------------------------------------------------------
 reset role; select tests.connecte('proprio_a');
 select is((select concat_ws(' ', x ->> 'valeur_millimes', x ->> 'par_avoir_millimes') from (select public.gestion_retours_commande(tests.id('A'), tests.n('b')) as x) t), '150000 100000', 'la fiche propose les 150, dont 100 d''avoir');
-select is(tests.refus($$ select tests.rend('b', 150001, 'avoir') $$), 'On ne rend pas plus que la commande : 150.000 TND au plus', 'pas un millime de plus');
+select is(tests.refus($$ select tests.rend('b', 150001, 'avoir') $$), 'On ne rend pas plus que la commande : 150,000 TND au plus', 'pas un millime de plus');
 select lives_ok($$ select tests.rend('b', 150000, 'avoir') $$, 'le client repart avec un avoir de 150');
 select is(tests.solde('b'), 150000::bigint, 'rien n''est perdu');
 reset role;

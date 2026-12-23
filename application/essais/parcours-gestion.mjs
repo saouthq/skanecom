@@ -1884,6 +1884,42 @@ if (section("2")) {
     await capture(page, "gestion-sav-fiche", true);
   });
 
+  await etape("un SAV « remboursé » : l'argent rendu s'inscrit sur la commande du même geste, une seule fois", async () => {
+    const fiche = `${C}/gestion/maymar/sav/SAV-00001`;
+    await page.goto(fiche, { waitUntil: "networkidle" });
+    const commande = (await page.locator(".sav-faits a[href*='/commandes/']").innerText()).trim();
+    const clore = page.locator(".sav-resolue");
+    await clic(page, page.locator("summary", { hasText: "Résolue" }));
+    verifie(!(await clore.locator(".sav-argent").isVisible()), "réparé, échangé, conseil : la fiche ne parle pas d'argent");
+    await clic(page, clore.getByText("Remboursé", { exact: true }));
+    verifie(await clore.locator(".sav-argent").isVisible(), "« Remboursé » : elle demande combien et comment");
+    const propose = await clore.locator("input[name=montant_rendu]").inputValue();
+    verifie(propose === "189,000", `le prix payé est proposé (${propose})`);
+    await capture(page, "gestion-sav-remboursement", true);
+    // Plus que la commande : refusé, le formulaire se rouvre avec le message, la demande reste en cours.
+    await clore.locator("input[name=montant_rendu]").fill("900");
+    await envoie(page.getByRole("button", { name: "Enregistrer : résolue" }));
+    const refus = await page.locator(".sav-resolue [role=alert]").innerText();
+    verifie(refus.includes("plus que la commande") && await page.locator(".sav-resolue .sav-argent").isVisible(), `un montant de trop : « ${refus} », le formulaire rouvert`);
+    await page.locator(".sav-resolue select[name=mode_remboursement]").selectOption("avoir");
+    await page.locator(".sav-resolue input[name=montant_rendu]").fill("189");
+    await envoie(page.getByRole("button", { name: "Enregistrer : résolue" }));
+    const faits = (await page.locator(".bo-cloture .bo-retours").innerText()).replace(/\s+/g, " ");
+    verifie(faits.includes("189,000 TND rendus en avoir") && /AVOIR-[0-9A-F]{6,}/.test(faits), `close : la fiche dit ce qui a été rendu, et le code à donner (« ${faits} »)`);
+    verifie(await page.locator(".sav-suite").count() === 0, "rien à aller noter ailleurs");
+    await capture(page, "gestion-sav-rembourse", true);
+    // La commande le sait : la pièce, l'argent, d'où cela vient.
+    await page.goto(`${C}/gestion/maymar/commandes/${commande}`, { waitUntil: "networkidle" });
+    const retours = (await page.locator(".bo-retour-client").innerText()).replace(/\s+/g, " ");
+    verifie(retours.includes("SAV-00001") && retours.includes("189,000 TND rendus en avoir"), "sur la commande : le retour, avec le numéro de la demande");
+    // Enregistré par erreur : le retour s'annule sur la commande, et la fiche du SAV réclame ce qui manque.
+    await clic(page, page.getByRole("button", { name: "Annuler ce retour" }));
+    await envoie(page.getByRole("button", { name: "Oui, annuler le retour" }));
+    await page.goto(fiche, { waitUntil: "networkidle" });
+    const manque = await page.locator(".sav-suite").innerText();
+    verifie(manque.includes("Aucun argent rendu") && await page.locator(".sav-suite a[href$='#retour']").count() === 1, `annulé : la fiche le dit et y mène (« ${manque} »)`);
+  });
+
   await etape("le tableau de bord : ce que la période a donné", async () => {
     await clic(page, page.locator(".app-cote").getByRole("link", { name: "Tableau de bord" }));
     await page.waitForURL(/\/gestion\/maymar\/tableau/);

@@ -1263,6 +1263,19 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 }
 .sav-faits { margin-block-start: 1rem; }
 .sav-clore { display: grid; gap: .5rem; }
+/* « Remboursé » coché : combien, comment, et si la pièce se revend. Sans :has(), le bloc reste montré. */
+.sav-argent { display: grid; gap: .75rem; padding: .875rem; border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-r); background: var(--ui-survol); }
+@supports selector(:has(*)) {
+  .sav-resolue:not(:has(input[value="remboursement"]:checked)) .sav-argent { display: none; }
+}
+.sav-argent-champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .75rem; }
+.sav-argent .champ { margin: 0; }
+.sav-argent .aide { margin: 0; }
+.sav-argent input[name="montant_rendu"] { font-variant-numeric: tabular-nums; }
+.sav-argent .case { display: flex; align-items: center; gap: .625rem; font-size: .875rem; cursor: pointer; }
+.sav-argent .case input { inline-size: 1.125rem; block-size: 1.125rem; flex: none; accent-color: var(--ui-accent); }
+.bo-cloture .bo-retours { margin-block: .25rem .75rem; }
+.sav-cloture-resolue .bo-boutons, .sav-cloture-refusee .bo-boutons { margin-block-start: .875rem; }
 .sav-ou { margin-block: 1rem .5rem; }
 .sav-noter { display: flex; align-items: flex-end; gap: .5rem; }
 .sav-noter .champ { margin: 0; }

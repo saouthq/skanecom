@@ -165,11 +165,12 @@ select pg_temp.statut('trois', 'refusee');
 select is((pg_temp.envoi('trois', 'retour')).cle || ' · ' || (pg_temp.envoi('trois', 'retour')).motif, 'refus · Commande refusée à la livraison',
   'refusée après sa facture : un retour de toute la commande, au motif fixe');
 
+-- (Avant …_sav_rembourse, un SAV « Remboursé » mettait lui-même son retour en file : ceux-là partent encore. Depuis : test 302.)
 insert into public.sav_demandes (id, boutique_id, rang, numero, client_id, commande_id, ligne_id, produit_nom, description, statut, issue, cloturee_at)
 values (tests.nouvel_id('sav'), tests.id('A'), 1, 'SAV-0001', tests.id('fiche_client_a'), tests.id('une'), tests.id('une_l2'), 'Bracelet',
-        'Le fermoir a cédé au bout de deux jours', 'nouvelle', null, null);
-update public.sav_demandes set statut = 'resolue', issue = 'remboursement', cloturee_at = now() where id = tests.id('sav');
-select is((pg_temp.envoi('une', 'retour')).cle, 'sav-SAV-0001', 'remboursé au SAV : le retour de l''article');
+        'Le fermoir a cédé au bout de deux jours', 'resolue', 'remboursement', now());
+select is((pg_temp.envoi('une', 'retour')).cle, null, 'une demande close n''envoie rien d''elle-même');
+select private.skanfact_mettre(tests.id('A'), tests.id('une'), 'retour', 'sav-SAV-0001', tests.id('sav'), 'Article remboursé au service après-vente (SAV-0001)');
 select tests.service();
 select ok(exists (select 1 from jsonb_array_elements(public.skanfact_file(tests.id('A')) -> 'envois') x
                    where x ->> 'genre' = 'retour' and x ->> 'sav_ligne' = tests.id('une_l2')::text

@@ -198,10 +198,12 @@ await g.getByRole("button", { name: /Prendre en charge/ }).click();
 await g.waitForURL(/fait=prendre/);
 await g.locator(".sav-clore summary", { hasText: "Résolue" }).click();
 await g.locator("input[name=issue][value=remboursement]").check();
+// 189,000 est proposé : le prix payé de la valise.
+await g.locator(".sav-argent select[name=mode_remboursement]").selectOption("especes");
 await g.getByRole("button", { name: /Enregistrer : résolue/ }).click();
 await g.waitForURL(/fait=resoudre/);
 await pause(1500);
-const retourSav = JSON.parse(sql("select coalesce(reponse::text, 'null') from public.skanfact_envois where genre = 'retour' and cle = 'sav-SAV-00002'") || "null");
+const retourSav = JSON.parse(sql("select coalesce(reponse::text, 'null') from public.skanfact_envois where genre = 'retour' and cle like 'retour-%' and commande_id = (select commande_id from public.sav_demandes where numero = 'SAV-00002' and boutique_id = '" + maymar.id + "')") || "null");
 const c5 = await commande(numero(5));
 verifie(/^AVO/.test(String(retourSav?.avoir?.numero ?? "")) && retourSav?.avoir?.montant === "189.000" && retourSav?.rembourse === "189.000" && c5.corps.facture?.reste === "0.000",
   `remboursé au SAV : l'avoir ${retourSav?.avoir?.numero} de ${retourSav?.avoir?.montant}, ${retourSav?.rembourse} rendus, reste ${c5.corps.facture?.reste}`);

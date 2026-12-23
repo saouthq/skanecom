@@ -7,6 +7,8 @@ import { Prix } from "@/components/Prix";
 import { urlFichier } from "@/lib/photos";
 import { EnTetePage, initiales, styleAvatar } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
+import { Liste } from "@/components/console/Liste";
+import { formateMontant } from "@/lib/prix";
 import { clientSession, exigeMembre, type Role } from "@/lib/console/session";
 import { age, lienAppel, lienWhatsApp, quand, telephoneLisible } from "@/lib/gestion/libelles";
 import {
@@ -14,8 +16,12 @@ import {
   ISSUES_RESOLUE,
   LIBELLES_STATUT_SAV,
   etapeSavDe,
+  direFait,
   libelleIssue,
   messageSav,
+  modesAuSav,
+  proposeAuSav,
+  type RetourSav,
   type StatutSav,
   PEUT_TRAITER_SAV,
 } from "@/lib/gestion/sav";
@@ -26,6 +32,8 @@ import {
      nous une photo »), puis la prendre en charge ;
    · en cours : la clore, résolue (réparé, échangé, remboursé, conseil) ou
      refusée (hors garantie, mauvaise utilisation, défaut non constaté) ;
+     remboursée, elle dit combien et comment : c'est le retour de la commande,
+     écrit du même geste (…_sav_rembourse) ;
    · close : ce qui a été fait, et la rouvrir si le problème revient.
    Puis la demande (l'article, le numéro de série, ce que dit le client, la
    commande, la garantie), le client, et l'historique, où chacun ajoute une
@@ -48,6 +56,8 @@ type Fiche = {
   quantite: number;
   photos: string[];
   ligne: { quantite: number; prix_unitaire_millimes: number } | null;
+  /** Ce qui reste à rendre pour cet article, et ce qui l'a déjà été. */
+  retour: RetourSav | null;
   commande: { numero: string; cree_le: string; livree_le: string | null; mode_livraison: string; total_millimes: number };
   client: { id: string; nom: string; telephone: string; compte: boolean; nb_commandes: number; nb_refus: number; niveau_risque: string; sav: number } | null;
   garantie: { mois: number; sous_garantie: boolean | null };
@@ -73,43 +83,129 @@ function libelleEvenement(e: Fiche["historique"][number]): string {
   return `${LIBELLES_STATUT_SAV[e.statut_apres]}${issue ? ` — ${issue.toLowerCase()}` : ""}`;
 }
 
-/** Les deux façons de clore, pliées : on ouvre celle qui s'applique. */
-function Clore({ action, statut }: { action: string; statut: StatutSav }) {
+/** « Remboursé » : combien, comment, et si la pièce se revend. Montré par la feuille de style quand la
+ *  réponse est cochée (sans JavaScript) ; un navigateur qui ne sait pas le faire le montre toujours. */
+function ArgentRendu({ r, quantite }: { r: RetourSav; quantite: number }) {
+  const modes = modesAuSav(r);
+  const pieces = Math.min(Math.max(quantite, 1), Math.max(r.reste, 1));
+  const propose = proposeAuSav(r, quantite);
+  if (r.reste <= 0) {
+    return (
+      <div className="sav-argent">
+        <p className="aide">{r.faits.some((x) => x.montant_millimes > 0 && !x.echange)
+          ? "Cet article est déjà revenu et remboursé sur la commande : la demande se clôt sans rien rendre une seconde fois."
+          : "Cet article est déjà revenu en entier sur la commande, sans argent rendu. Annulez ce retour sur la commande si vous le remboursez."}</p>
+      </div>
+    );
+  }
   return (
-    <div className="sav-clore">
-      <details className="bo-pli">
+    <div className="sav-argent">
+      <div className="sav-argent-champs">
+        <label className="champ">
+          <span>Rendu au client</span>
+          <Liste name="mode_remboursement" defaultValue={modes[0][0]}>
+            {modes.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
+          </Liste>
+        </label>
+        <label className="champ">
+          <span>Montant rendu <span className="facultatif">(TND)</span></span>
+          <input name="montant_rendu" inputMode="decimal" autoComplete="off" maxLength={14} defaultValue={propose > 0 ? formateMontant(propose) : ""}
+                 placeholder={`au plus ${formateMontant(r.max_millimes)}`} aria-describedby="sav-argent-aide" />
+        </label>
+        {r.reste > 1 ? (
+          <label className="champ sav-argent-qte">
+            <span>Pièces reprises</span>
+            <input name="quantite" type="number" inputMode="numeric" min={1} max={r.reste} defaultValue={pieces} />
+          </label>
+        ) : null}
+      </div>
+      {r.en_catalogue ? (
+        <label className="case">
+          <input type="checkbox" name="remettre" /> <span>La pièce se revend : la remettre au stock</span>
+        </label>
+      ) : null}
+      <p className="aide" id="sav-argent-aide">
+        {pieces > 1 ? `Payé ${formateMontant(r.prix_millimes)} TND la pièce. ` : ""}
+        {r.du_millimes > 0 ? `Il doit encore ${formateMontant(r.du_millimes)} TND sur cette commande. ` : ""}
+        {r.par_avoir_millimes > 0 ? `Il en a réglé ${formateMontant(r.par_avoir_millimes)} TND avec un avoir : rendez plutôt cette part en avoir. ` : ""}
+        Le retour s&apos;inscrit tout seul sur la commande, et la somme sort de vos chiffres.
+      </p>
+    </div>
+  );
+}
+
+/** Ce qui a été rendu ou échangé pour cet article, avec le code de l'avoir à donner au client. */
+function FaitsRetour({ faits, commandes }: { faits: RetourSav["faits"]; commandes: string }) {
+  return (
+    <ul className="bo-retours" role="list" aria-label="Ce qui a été rendu pour cet article">
+      {faits.map((x, i) => (
+        <li key={i}>
+          <Icone nom={x.montant_millimes > 0 && !x.echange ? "billet" : "rendre"} taille={14} />
+          <span>
+            <b>{direFait(x)}</b>
+            <span className="discret">
+              {` · ${x.quantite} pièce${x.quantite > 1 ? "s" : ""} reprise${x.quantite > 1 ? "s" : ""}${x.autres ? ", avec d'autres articles" : ""}`}
+              {x.remis_en_stock ? ", remise au stock" : ""}{` · ${JOUR.format(new Date(x.le))}`}
+            </span>
+            {x.echange ? <> · <Link className="lien" href={`${commandes}/${x.echange}`}>commande {x.echange}</Link></> : null}
+            {x.avoir ? (
+              <span className="bo-avoir">
+                Code à donner au client : <b className="bo-avoir-code">{x.avoir.code}</b>
+                <span className="discret">
+                  {x.avoir.solde_millimes <= 0 ? " · utilisé en entier"
+                    : ` · à dépenser sur le site, au téléphone ou au magasin${x.avoir.solde_millimes < x.montant_millimes ? ` · il reste ${formateMontant(x.avoir.solde_millimes)} TND` : ""}${x.avoir.fin ? ` · valable jusqu'au ${JOUR.format(new Date(x.avoir.fin))}` : ""}`}
+                </span>
+              </span>
+            ) : null}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Les deux façons de clore, pliées : on ouvre celle qui s'applique. Une erreur rouvre la sienne, le message dedans. */
+function Clore({ action, statut, retour, quantite, erreur }: { action: string; statut: StatutSav; retour: RetourSav | null; quantite: number;
+  erreur: { geste: string; issue: string | null; message: string } | null }) {
+  const rate = (geste: string) => (erreur?.geste === geste ? erreur : null);
+  return (
+    <div className="sav-clore" id="clore">
+      <details className="bo-pli" open={rate("resoudre") ? true : undefined}>
         <summary><Icone nom="succes" /> Résolue <Icone nom="bas" className="bo-pli-chevron" /></summary>
-        <form action={action} method="post" className="bo-formulaire">
+        <form action={action} method="post" className="bo-formulaire sav-resolue">
+          {rate("resoudre") ? <p className="message message-erreur" role="alert">{erreur!.message}</p> : null}
           <input type="hidden" name="geste" value="resoudre" />
           <input type="hidden" name="statut" value={statut} />
           <fieldset className="choix bo-origines">
             <legend>Comment ?</legend>
             {Object.entries(ISSUES_RESOLUE).map(([cle, libelle]) => (
               <label key={cle} className="choix-carte">
-                <input type="radio" name="issue" value={cle} required /> <span><b>{libelle}</b></span>
+                <input type="radio" name="issue" value={cle} required defaultChecked={rate("resoudre")?.issue === cle} /> <span><b>{libelle}</b></span>
               </label>
             ))}
           </fieldset>
+          {retour ? <ArgentRendu r={retour} quantite={quantite} /> : null}
           <div className="champ">
             <label htmlFor="note-resolue">Note pour l&apos;équipe <span className="facultatif">(obligatoire pour « Autre »)</span></label>
             <input id="note-resolue" name="note" maxLength={1000} placeholder="Roue changée, rendue au client le 3 octobre" />
           </div>
-          <p className="aide">Le client lit « réparé », « échangé »… sur sa page « Mes commandes » ; la note reste à l&apos;équipe. Échangé ou remboursé : la fiche vous mène ensuite à l&apos;échange ou au retour sur la commande, pour le stock et l&apos;argent.</p>
+          <p className="aide">Le client lit « réparé », « échangé »… sur sa page « Mes commandes » ; la note reste à l&apos;équipe. Échangé : la fiche vous mène ensuite à l&apos;échange, sur la commande.</p>
           <div className="bo-boutons">
             <button type="submit" className="btn btn-succes"><Icone nom="coche" /> Enregistrer : résolue</button>
           </div>
         </form>
       </details>
-      <details className="bo-pli">
+      <details className="bo-pli" open={rate("refuser") ? true : undefined}>
         <summary><Icone nom="croix" /> Refusée <Icone nom="bas" className="bo-pli-chevron" /></summary>
         <form action={action} method="post" className="bo-formulaire">
+          {rate("refuser") ? <p className="message message-erreur" role="alert">{erreur!.message}</p> : null}
           <input type="hidden" name="geste" value="refuser" />
           <input type="hidden" name="statut" value={statut} />
           <fieldset className="choix bo-origines">
             <legend>Pourquoi ?</legend>
             {Object.entries(ISSUES_REFUS).map(([cle, libelle]) => (
               <label key={cle} className="choix-carte">
-                <input type="radio" name="issue" value={cle} required /> <span><b>{libelle}</b></span>
+                <input type="radio" name="issue" value={cle} required defaultChecked={rate("refuser")?.issue === cle} /> <span><b>{libelle}</b></span>
               </label>
             ))}
           </fieldset>
@@ -136,7 +232,7 @@ export default async function FicheSav({
   searchParams,
 }: {
   params: Promise<{ slug: string; numero: string }>;
-  searchParams: Promise<{ fait?: string; erreur?: string; issue?: string }>;
+  searchParams: Promise<{ fait?: string; erreur?: string; issue?: string; geste?: string }>;
 }) {
   const [{ slug, numero }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -154,6 +250,16 @@ export default async function FicheSav({
 
   const maintenant = new Date();
   const action = `/gestion/${slug}/sav/${f.numero}/action`;
+  const commandes = `/gestion/${slug}/commandes`;
+  const rateClore = messages.erreur && (messages.geste === "resoudre" || messages.geste === "refuser")
+    ? { geste: messages.geste, issue: messages.issue ?? null, message: messages.erreur } : null;
+  // Close « remboursé » ou « échangé » : ce qui est inscrit sur la commande pour cet article, ou rien encore.
+  const faits = f.retour?.faits ?? [];
+  const rembourse = faits.some((x) => x.montant_millimes > 0 && !x.echange);
+  const echangee = faits.some((x) => x.echange);
+  const manque = f.statut !== "resolue" || !f.retour?.possible || f.retour.reste <= 0 ? null
+    : f.issue === "remboursement" && !rembourse ? "remboursement"
+    : f.issue === "echange" && !echangee && !rembourse ? "echange" : null;
   const agit = AGIR.includes(boutique.role);
   const nom = f.client?.nom ?? "Le client";
   const prenom = nom.trim().split(/\s+/)[0] ?? nom;
@@ -183,21 +289,7 @@ export default async function FicheSav({
             <span>{FAIT[messages.fait]} <Link href={`/gestion/${slug}/sav`}>Nouvelles demandes</Link></span>
           </p>
         ) : null}
-        {/* Échangé, remboursé : le SAV ne bouge ni le stock ni l'argent ; le retour sur la commande, si
-            (revue de Luna) — la pièce revenue, ce qui est rendu au client, au même endroit que tout retour. */}
-        {messages.fait === "resoudre" && (messages.issue === "echange" || messages.issue === "remboursement") ? (
-          <p className="message bo-message sav-suite">
-            <Icone nom="rendre" taille={16} />
-            <span>
-              {messages.issue === "echange" ? "La pièce défectueuse revient, une autre part ?" : "La pièce revient, l'argent est rendu ?"}{" "}
-              {messages.issue === "echange"
-                ? <Link href={`/gestion/${slug}/commandes/${f.commande.numero}#echange`}>Échangez-la sur la commande {f.commande.numero}</Link>
-                : <Link href={`/gestion/${slug}/commandes/${f.commande.numero}#retour`}>Enregistrez le retour sur la commande {f.commande.numero}</Link>}
-              {messages.issue === "echange" ? " : la nouvelle pièce y est réservée, le stock et l'écart de prix suivent." : " : le stock et le montant rendu suivent, au tableau de bord comme sur la fiche du client."}
-            </span>
-          </p>
-        ) : null}
-        {messages.erreur ? <p className="message message-erreur bo-message" role="alert">{messages.erreur}</p> : null}
+        {messages.erreur && !rateClore ? <p className="message message-erreur bo-message" role="alert">{messages.erreur}</p> : null}
 
         <div className="grille-2 bo-fiche">
           <div className="pile bo-fiche-principal">
@@ -240,7 +332,7 @@ export default async function FicheSav({
                       </div>
                     </form>
                     <p className="ui-etiquette sav-ou">Ou la clore tout de suite</p>
-                    <Clore action={action} statut={f.statut} />
+                    <Clore action={action} statut={f.statut} retour={f.retour} quantite={f.quantite} erreur={rateClore} />
                   </>
                 ) : (
                   <p className="bo-action-aide">Le traitement revient au propriétaire, à l&apos;administrateur, à la confirmation ou à la préparation.</p>
@@ -269,7 +361,7 @@ export default async function FicheSav({
                 {agit ? (
                   <>
                     <p className="bo-action-aide">Une fois le problème réglé (ou la demande écartée), dites comment : le client le lit sur son compte.</p>
-                    <Clore action={action} statut={f.statut} />
+                    <Clore action={action} statut={f.statut} retour={f.retour} quantite={f.quantite} erreur={rateClore} />
                   </>
                 ) : (
                   <p className="bo-action-aide">Le traitement revient au propriétaire, à l&apos;administrateur, à la confirmation ou à la préparation.</p>
@@ -284,6 +376,20 @@ export default async function FicheSav({
                     <h2 id="action-titre">{LIBELLES_STATUT_SAV[f.statut]}{issue ? ` : ${issue.toLowerCase()}` : ""}</h2>
                   </div>
                 </div>
+                {/* Tant que rien n'est inscrit sur la commande, la fiche le dit : oublié, les chiffres et la TVA
+                    compteraient encore la vente entière. */}
+                {manque ? (
+                  <p className="message bo-message sav-suite">
+                    <Icone nom="rendre" taille={16} />
+                    <span>
+                      {manque === "echange" ? "La pièce défectueuse revient, une autre part ?" : `Aucun argent rendu n'est noté sur la commande ${f.commande.numero} : vos chiffres comptent encore cette vente.`}{" "}
+                      {manque === "echange"
+                        ? <><Link href={`${commandes}/${f.commande.numero}#echange`}>Échangez-la sur la commande {f.commande.numero}</Link> : la nouvelle pièce y est réservée, le stock et l&apos;écart de prix suivent.</>
+                        : <Link href={`${commandes}/${f.commande.numero}#retour`}>Notez ce que vous avez rendu</Link>}
+                    </span>
+                  </p>
+                ) : null}
+                {faits.length ? <FaitsRetour faits={faits} commandes={commandes} /> : null}
                 <p className="bo-action-aide">
                   Close {f.cloturee_le ? quand(f.cloturee_le, maintenant) : ""}. Si le problème revient, rouvrez-la plutôt que d&apos;attendre une nouvelle demande.
                 </p>

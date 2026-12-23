@@ -1,5 +1,6 @@
 import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session";
 import { memeOrigine, vers, versAvecErreur } from "@/lib/console/http";
+import { millimes } from "@/lib/console/import";
 import { erreurSav } from "@/lib/gestion/sav";
 import { envoyerApres } from "@/lib/gestion/skanfact";
 
@@ -37,19 +38,35 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const statut = texte("statut");
   if (!(geste in VERS) || !statut) return versAvecErreur(fiche, "Geste inconnu.");
 
+  const issue = texte("issue");
+  // Clore a échoué : la fiche rouvre le bon formulaire, la réponse cochée, le message dedans.
+  const rate = (message: string) => (geste === "resoudre" || geste === "refuser"
+    ? versAvecErreur(`${fiche}#clore`, message, { geste, ...(issue ? { issue } : {}), ancre: "clore" }) : versAvecErreur(fiche, message));
+
+  // « Remboursé » : ce qui est rendu, inscrit sur la commande par la base, du même geste.
+  let remboursement: { mode: string; montant_millimes: number; quantite?: number; remettre: boolean } | null = null;
+  const mode = texte("mode_remboursement");
+  if (geste === "resoudre" && issue === "remboursement" && mode) {
+    const montant = mode === "deja" ? 0 : millimes(texte("montant_rendu") ?? "");
+    if (montant === null) return rate("Indiquez le montant rendu au client, par exemple 28,500.");
+    if (Number.isNaN(montant)) return rate("Montant rendu illisible : écrivez par exemple 28,500.");
+    const quantite = Number.parseInt(texte("quantite") ?? "", 10);
+    remboursement = { mode, montant_millimes: montant, remettre: f.get("remettre") !== null, ...(quantite > 0 ? { quantite } : {}) };
+  }
+
   const sb = await clientSession();
   const { error } = await sb.rpc("gestion_avancer_sav", {
     p_boutique_id: boutique.boutique_id,
     p_numero: numero,
     p_statut_affiche: statut,
     p_vers: VERS[geste] ?? statut,
-    p_issue: texte("issue"),
+    p_issue: issue,
     p_note: texte("note"),
+    p_remboursement: remboursement,
   });
-  if (error) return versAvecErreur(fiche, erreurSav(error.hint, error.message));
+  // La demande a bougé ailleurs : la fiche a changé d'étape, il n'y a plus de formulaire à rouvrir.
+  if (error) return error.hint === "etape" ? versAvecErreur(fiche, erreurSav(error.hint, error.message)) : rate(erreurSav(error.hint, error.message));
   // Un article remboursé : son retour (un avoir, l'argent rendu) part au SkanFact du commerçant (module skanfact).
-  if (geste === "resoudre" && texte("issue") === "remboursement") await envoyerApres(boutique.boutique_id);
-  // Échangé ou remboursé : la fiche propose d'enregistrer le retour sur la commande (stock, argent).
-  const issue = texte("issue");
-  return vers(`${fiche}?fait=${geste}${geste === "resoudre" && (issue === "echange" || issue === "remboursement") ? `&issue=${issue}` : ""}`);
+  if (remboursement) await envoyerApres(boutique.boutique_id);
+  return vers(`${fiche}?fait=${geste}`);
 }
