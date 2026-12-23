@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { CANAUX, PEUT_SAISIR, canal, lisLivraison, messageSaisie, ouAilleurs, saisieFermee, vueDuMagasin } from "@/lib/gestion/saisie";
+import { CANAUX, PEUT_SAISIR, canal, effetDuCode, lisLivraison, messageSaisie, ouAilleurs, refusDuCode, saisieFermee, vueDuMagasin, type CodeSaisi } from "@/lib/gestion/saisie";
 
 /* Saisir une commande au backoffice : qui la saisit, d'où elle vient (le
    canal : téléphone, WhatsApp, réseaux, magasin) et les mots des refus de
@@ -145,5 +145,49 @@ describe("vueDuMagasin : une version, vue du comptoir où l'on vend", () => {
     expect(ouAilleurs([])).toBe("");
     expect(vueDuMagasin(LIEUX, undefined, "sfax")).toEqual({ ici: 0, ailleurs: [] });
     expect(vueDuMagasin(LIEUX, [5, 0, 0], "ferme")).toEqual({ ici: 0, ailleurs: [{ nom: "Magasin Sfax", n: 5 }] });
+  });
+});
+
+describe("l'avoir ou le code promo, à la saisie", () => {
+  const code = (c: Partial<CodeSaisi>): CodeSaisi => ({
+    code: "X", applique: false, raison: null, type: "montant", valeur: 0, minimum_millimes: null, manque_millimes: null, debut: null, fin: null, ...c,
+  });
+  // (l'espace insécable des montants, ramené à une espace simple)
+  const lu = (t: string) => t.replace(/[\u00a0\u202f]/g, " ");
+
+  test("pris en partie : ce qui est pris, et ce qui reste au client", () => {
+    expect(lu(effetDuCode(code({ avoir: true, applique: true, solde_millimes: 150_000 }), 100_000))).toBe("100,000 TND pris sur son avoir. Il lui restera 50,000 TND.");
+  });
+  test("pris en entier", () => {
+    expect(lu(effetDuCode(code({ avoir: true, applique: true, solde_millimes: 100_000 }), 100_000))).toBe("100,000 TND pris sur son avoir. Il est dépensé en entier.");
+  });
+  test("un code promo : ce qu'il retire, son pourcentage", () => {
+    expect(lu(effetDuCode(code({ applique: true, type: "pourcentage", valeur: 10 }), 15_000))).toBe("15,000 TND de moins (10 %).");
+    expect(lu(effetDuCode(code({ applique: true, valeur: 20_000 }), 20_000))).toBe("20,000 TND de moins.");
+    expect(effetDuCode(code({ applique: true, type: "livraison" }), 7_000)).toBe("La livraison est offerte.");
+  });
+
+  test("refusé : la raison, et ce qu'on fait", () => {
+    expect(refusDuCode(code({ raison: "inconnu", type: null }))).toBe("Aucun avoir ni code de ce nom. Vérifiez chaque lettre.");
+    expect(refusDuCode(code({ raison: "numero" }))).toContain("tapez d'abord son numéro");
+    expect(refusDuCode(code({ raison: "deja" }))).toContain("une fois par client");
+    expect(refusDuCode(code({ raison: "epuise", avoir: true }))).toBe("Cet avoir est déjà dépensé en entier.");
+    expect(refusDuCode(code({ raison: "epuise" }))).toBe("Ce code a déjà servi autant de fois que prévu.");
+    expect(refusDuCode(code({ raison: "coupe" }))).toContain("coupé");
+    expect(refusDuCode(code({ raison: "devis" }))).toContain("devis");
+    expect(refusDuCode(code({ raison: "retrait" }))).toContain("sur place ou au retrait");
+    expect(refusDuCode(code({ raison: "offerte" }))).toContain("déjà gratuite");
+  });
+  test("les dates, au jour de Tunis ; le minimum, avec ce qui manque", () => {
+    expect(refusDuCode(code({ raison: "expire", fin: "2026-12-31T23:30:00Z" }))).toBe("Il a expiré le 1er janvier 2027.");
+    expect(refusDuCode(code({ raison: "expire" }))).toBe("Il a expiré.");
+    expect(refusDuCode(code({ raison: "pas_encore", debut: "2027-02-01T08:00:00Z" }))).toBe("Ce code ne vaut pas encore : à partir du 1er février 2027.");
+    expect(refusDuCode(code({ raison: "pas_encore" }))).toBe("Ce code ne vaut pas encore.");
+    expect(lu(refusDuCode(code({ raison: "minimum", minimum_millimes: 200_000, manque_millimes: 50_000 })))).toBe("Ce code vaut dès 200,000 TND d'articles : il manque 50,000 TND.");
+  });
+  test("une remise en plus d'un code : la phrase de l'écran", () => {
+    expect(messageSaisie("code_remise", "x")).toContain("gardez l'un des deux");
+    // Le refus d'un code à l'enregistrement garde les mots de la base : elle seule sait pourquoi.
+    expect(messageSaisie("code", "Ce code a expiré")).toBe("Ce code a expiré");
   });
 });

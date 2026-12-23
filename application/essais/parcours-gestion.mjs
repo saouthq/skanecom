@@ -4434,6 +4434,64 @@ if (section("8")) {
     const texte = await canaux.innerText().catch(() => "");
     verifie(/La vitrine/.test(texte) && /WhatsApp/.test(texte) && /Au magasin/.test(texte), "le tableau de bord dit d'où viennent les commandes : la vitrine, WhatsApp, le comptoir");
   });
+
+  await etape("un avoir rendu au magasin, dépensé au magasin : le client reconnu, la remise au jugé écartée, le reçu", async () => {
+    // Hédi rapporte sa valise : tout en avoir.
+    const [vendue] = await lit(`commandes?select=numero,total_millimes&boutique_id=eq.${MAYMAR}&contact_telephone=eq.%2B21697111222&order=created_at.desc&limit=1`);
+    const prix = vendue.total_millimes;
+    const tnd = (m) => `${Math.floor(m / 1000).toLocaleString("fr-FR").replace(/\s/g, " ")},${String(m % 1000).padStart(3, "0")} TND`;
+    await page.goto(`${C}/gestion/maymar/commandes/${vendue.numero}`, { waitUntil: "networkidle" });
+    await clic(page, page.locator("#retour summary"));
+    await page.locator(".bo-retour-form select[name=raison]").selectOption("taille");
+    await page.locator(".bo-retour-form select[name=mode_remboursement]").selectOption("avoir");
+    await page.locator(".bo-retour-form input[name=montant_rendu]").fill(String(prix / 1000).replace(".", ","));
+    await clic(page, page.getByRole("button", { name: "Enregistrer le retour" }));
+    await page.waitForURL(/fait=/);
+    const code = (await page.locator(".bo-avoir-code").first().innerText()).trim();
+
+    // Il revient : son numéro suffit, personne ne retient ce code.
+    await page.goto(`${C}/gestion/maymar/commandes/nouvelle`, { waitUntil: "networkidle" });
+    await clic(page, page.locator(".sc-canal", { hasText: "Au magasin" }));
+    await clic(page, page.getByLabel("Numéro du client"));
+    await tape(page, "97 111 222");
+    const avoir = page.locator(".sc-client-avoir");
+    await avoir.waitFor();
+    verifie((await avoir.innerText()).includes(code) && (await avoir.innerText()).includes(vendue.numero), `son numéro tapé, son avoir s'affiche (${code}), et d'où il vient`);
+    await clic(page, page.getByRole("combobox", { name: "Chercher un article" }));
+    await tape(page, "business noir");
+    await page.locator(".sc-resultat").first().waitFor();
+    await page.keyboard.press("Enter");
+    await clic(page, page.getByRole("button", { name: /Une de plus : / }));
+    await clic(page, page.getByLabel(/Remise accordée/));
+    await tape(page, "5");
+    await clic(page, avoir.getByRole("button", { name: "L'utiliser" }));
+    verifie(await attend(async () => (await recap()).includes("Réglé avec son avoir")) && await page.getByLabel(/Remise accordée/).isDisabled() && !/Remise\s*−/.test(await recap()),
+      "« L'utiliser » : l'avoir est pris, la remise tapée avant ne s'y ajoute pas");
+    verifie((await page.locator(".sc-code-pris").innerText()).includes("Il est dépensé en entier"), "l'écran dit ce qu'il en reste : rien");
+
+    // Mal recopié : dit sous le champ, et la vente attend.
+    const champ = page.getByLabel(/^Avoir/);
+    const caisse = page.locator(".sc-recap .sc-envoyer");
+    await clic(page, page.getByRole("button", { name: "Retirer", exact: true }));
+    await tape(page, `${code.slice(0, -1).toLowerCase()}`);
+    await clic(page, page.getByRole("button", { name: "Appliquer" }));
+    verifie(await attend(async () => /Aucun avoir ni code de ce nom/.test(await page.locator(".sc-code").innerText())) && await caisse.isDisabled(), "un code mal recopié : dit sous le champ, la vente ne part pas sans");
+    await champ.fill(` ${code.toLowerCase()} `);
+    await page.keyboard.press("Enter");
+    verifie(await attend(async () => (await recap()).includes("Réglé avec son avoir") && !(await caisse.isDisabled())) && (await champ.inputValue()) === code, "recopié en minuscules, avec des espaces : pris quand même");
+    await capture(page, "gestion-saisie-avoir", true);
+    await t.envoie(page, caisse);
+    await page.getByText("Vente enregistrée : remise et payée au comptoir.").waitFor({ timeout: 15000 });
+    const numero = new URL(page.url()).pathname.split("/").pop();
+    const [c] = await lit(`commandes?select=sous_total_millimes,remise_millimes,total_millimes,code_promo&boutique_id=eq.${MAYMAR}&numero=eq.${numero}`);
+    verifie(c?.sous_total_millimes === 2 * prix && c.remise_millimes === prix && c.total_millimes === prix && c.code_promo === code, `en base : deux pièces, une réglée avec l'avoir (${numero})`);
+    verifie((await page.locator("main").innerText()).includes("Réglé avec un avoir"), "la fiche dit « Réglé avec un avoir », pas « remise »");
+    await page.goto(`${C}/gestion/maymar/commandes/${numero}/recu`, { waitUntil: "networkidle" });
+    const papier = (await page.locator(".rcu-totaux").innerText()).replace(/\s+/g, " ");
+    verifie(papier.includes(`Total TTC ${tnd(2 * prix)}`) && papier.includes(`Réglé avec un avoir (${code})`) && papier.includes(`Payé ${tnd(prix)}`),
+      `le reçu : le vrai total, la part de l'avoir, l'argent reçu (${papier})`);
+    await capture(page, "gestion-recu-avoir");
+  });
   await ctx.close();
 
   await etape("l'employé des appels, au téléphone : sans remise, à confirmer", async () => {

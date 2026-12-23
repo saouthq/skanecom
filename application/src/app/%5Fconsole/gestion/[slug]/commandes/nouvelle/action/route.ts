@@ -9,7 +9,7 @@ import { lisReglement } from "@/lib/reglement";
    ENREGISTRER UNE COMMANDE SAISIE — le formulaire de l'écran « Saisir une
    commande » : le canal, le client, une quantité par version
    (`l:<id>`), la livraison, le retrait ou la vente au comptoir (remise
-   et payée sur place), la remise et la livraison
+   et payée sur place), l'avoir ou le code promo, la remise et la livraison
    offerte (la direction), confirmée ou non, la note, et le total que
    l'écran a montré (la base refuse s'il a changé). Une clé tirée par
    l'écran : envoyé deux fois, il ne fait qu'une commande. Réussi, on va sur
@@ -51,7 +51,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     p_lignes: lignes,
     p_livraison: lisLivraison(f),
     // Rien de dit : les conditions du client s'appliquent d'office (…_paiement_a_echeance).
-    p_ajustements: { remise_millimes: remise === null ? null : String(remise), livraison_offerte: f.get("offerte") === "on",
+    p_ajustements: { code: texte("code").slice(0, 40) || null, remise_millimes: remise === null ? null : String(remise), livraison_offerte: f.get("offerte") === "on",
       reglement: texte("reglement_choix") === "livraison" ? { moyen: "especes", delai: 0 } : lisReglement(f) },
     p_confirmee: f.get("confirmee") === "on",
     p_note: texte("note") || null,

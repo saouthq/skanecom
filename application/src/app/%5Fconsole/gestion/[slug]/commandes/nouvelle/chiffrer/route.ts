@@ -6,8 +6,8 @@ import { messageSaisie } from "@/lib/gestion/saisie";
    LE CHIFFRAGE EN DIRECT DE LA SAISIE — à chaque article, quantité,
    gouvernorat ou remise, l'écran redemande le prix à la base : le chiffrage
    même de la vitrine (prix par quantité, prix pro du client, livraison par
-   zone et par poids), puis la remise et la livraison offerte de la
-   direction. Rien n'est réservé ; l'enregistrement rechiffre tout.
+   zone et par poids), puis l'avoir ou le code promo du client, la remise et
+   la livraison offerte de la direction. Rien n'est réservé ; l'enregistrement rechiffre tout.
    ========================================================================== */
 
 export const dynamic = "force-dynamic";

@@ -29,7 +29,7 @@ export type RetoursCommande = {
     /** Rendue contre une autre pièce : la commande d'échange qui porte celle-ci (Echanges.tsx la raconte). */
     echange?: string }[];
   remboursements: { montant_millimes: number; mode: string; le: string; auteur: string | null; echange?: string;
-    /** Le code donné au client pour un avoir (…_restes_relecture) : à taper au moment de commander. */
+    /** Le code donné au client pour un avoir (…_restes_relecture) : à taper au moment de commander, ou à dire à la boutique (…_avoir_au_comptoir). */
     avoir?: { code: string; fin: string | null; solde_millimes: number } | null }[];
 };
 
@@ -123,7 +123,7 @@ export function RetourClient({ action, retours, peutRetourner, annulable = null,
                     Code à donner au client : <b className="bo-avoir-code">{r.avoir.code}</b>
                     <span className="discret">
                       {r.avoir.solde_millimes <= 0 ? " · utilisé en entier"
-                        : ` · à taper au moment de commander${r.avoir.solde_millimes < r.montant_millimes ? ` · il reste ${formateMontant(r.avoir.solde_millimes)} TND` : ""}${r.avoir.fin ? ` · valable jusqu'au ${JOUR_AN.format(new Date(r.avoir.fin))}` : ""}`}
+                        : ` · à dépenser sur le site, au téléphone ou au magasin${r.avoir.solde_millimes < r.montant_millimes ? ` · il reste ${formateMontant(r.avoir.solde_millimes)} TND` : ""}${r.avoir.fin ? ` · valable jusqu'au ${JOUR_AN.format(new Date(r.avoir.fin))}` : ""}`}
                     </span>
                   </span>
                 ) : null}

@@ -49,6 +49,7 @@ SCENARIOS=(
   "code|6|3 · Un code promo à usage unique, pris par six clients"
   "code_client|3|3 bis · Un code « une fois par client », envoyé de trois onglets"
   "avoir|3|3 ter · Un avoir de 30 TND pris par trois commandes"
+  "avoir_partout|4|3 quater · Le même avoir, deux fois sur le site et deux fois au magasin"
   "confirmer_annuler|2|4 · Confirmer et annuler la même commande"
   "annuler|3|4 · Annuler la même commande trois fois"
   "expedier|3|4 · Expédier la même commande trois fois"

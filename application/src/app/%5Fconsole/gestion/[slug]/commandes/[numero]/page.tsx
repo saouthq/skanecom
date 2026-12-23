@@ -102,6 +102,8 @@ type Fiche = {
   remise_millimes: number;
   /** Le code promo appliqué (module promotions). */
   code_promo: string | null;
+  /** La part réglée avec un avoir (…_avoir_au_comptoir) : un paiement, pas une remise. */
+  par_avoir_millimes: number;
   total_millimes: number;
   transporteur: string | null;
   numero_suivi: string | null;
@@ -1405,7 +1407,7 @@ export default async function FicheCommande({
                 </div>
                 {f.remise_millimes > 0 ? (
                   <div className="bo-remise">
-                    <dt>{estEchange ? (estEchange.offert_millimes > 0 ? "Pièce rendue et écart offert" : "Déjà payé avec la pièce rendue") : f.code_promo ? <>Code promo <span className="pm-ticket pm-ticket-petit">{f.code_promo}</span></> : "Remise"}</dt>
+                    <dt>{estEchange ? (estEchange.offert_millimes > 0 ? "Pièce rendue et écart offert" : "Déjà payé avec la pièce rendue") : f.code_promo ? <>{f.par_avoir_millimes > 0 ? "Réglé avec un avoir" : "Code promo"} <span className="pm-ticket pm-ticket-petit">{f.code_promo}</span></> : "Remise"}</dt>
                     <dd>−<Prix millimes={f.remise_millimes} /></dd>
                   </div>
                 ) : null}

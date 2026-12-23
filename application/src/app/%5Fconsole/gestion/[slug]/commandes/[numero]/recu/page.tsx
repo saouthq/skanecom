@@ -42,6 +42,8 @@ type Fiche = {
   frais_livraison_millimes: number;
   remise_millimes: number;
   code_promo: string | null;
+  /** La part réglée avec un avoir : elle est dans le total TTC, le reste est en argent. */
+  par_avoir_millimes: number;
   total_millimes: number;
   lignes: {
     produit_nom: string;
@@ -114,13 +116,16 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
   const remiseLots = f.lignes.reduce((s, l) => s + l.remise_lot_millimes, 0);
   // Un client professionnel qui règle à échéance : ni le livreur ni le comptoir n'encaisse, le reçu ne le dit donc pas.
   const convenu = f.reglement ?? null;
+  // Un avoir est un paiement : le total reste le prix de la commande, puis ce que l'avoir en a réglé.
+  const parAvoir = f.par_avoir_millimes;
+  const totalTtc = f.total_millimes + parAvoir;
   const recu = convenu?.regle_millimes ?? 0;
   const paye = (f.sur_place && !convenu) || f.statut_paiement === "paye";
   const payeLe = DATE.format(new Date(f.livree_le ?? f.cree_le));
   // À qui l'argent a été donné : au comptoir, au retrait, au livreur ; en ligne, seulement si c'est vrai (alpha, Mourad N054).
   const phrasePaiement = convenu
     ? (paye ? `Réglé ${parMoyen(convenu.moyen)}.` : `À régler ${direReglement(convenu)}${recu > 0 ? ` : ${formatePrix(recu)} reçus, ${formatePrix(f.total_millimes - recu)} restent dus` : ""}.`)
-    : f.sur_place ? `Payé au comptoir le ${payeLe}.`
+    : f.sur_place ? (parAvoir > 0 && f.total_millimes === 0 ? `Réglé au comptoir avec un avoir le ${payeLe}.` : `Payé au comptoir le ${payeLe}.`)
     : !paye ? (retrait ? "À payer au retrait, au comptoir." : "À payer à la livraison, en espèces.")
     : f.mode_paiement !== "cod" ? "Payé en ligne."
     : retrait ? `Payé au retrait le ${payeLe}.` : `Payé au livreur le ${payeLe}.`;
@@ -204,11 +209,11 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
         </table>
 
         <dl className="rcu-totaux">
-          {f.sous_total_millimes !== f.total_millimes || remiseLots > 0 ? (
+          {f.sous_total_millimes !== totalTtc || remiseLots > 0 ? (
             <div><dt>Sous-total</dt><dd><Prix millimes={f.sous_total_millimes + remiseLots} /></dd></div>
           ) : null}
           {remiseLots > 0 ? <div><dt>Packs</dt><dd><Prix millimes={-remiseLots} /></dd></div> : null}
-          {f.remise_millimes > 0 ? (
+          {f.remise_millimes > parAvoir ? (
             <div><dt>{f.code_promo ? `Code ${f.code_promo}` : "Remise"}</dt><dd><Prix millimes={-f.remise_millimes} /></dd></div>
           ) : null}
           {f.sur_place ? null : retrait ? (
@@ -216,11 +221,17 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
           ) : (
             <div><dt>Livraison{f.livraison.ville ? ` · ${lieu(f.livraison.ville, f.livraison.gouvernorat)}` : ""}</dt><dd>{f.frais_livraison_millimes > 0 ? <Prix millimes={f.frais_livraison_millimes} /> : "Offerte"}</dd></div>
           )}
-          <div className="rcu-total"><dt>Total TTC</dt><dd><Prix millimes={f.total_millimes} /></dd></div>
+          <div className="rcu-total"><dt>Total TTC</dt><dd><Prix millimes={totalTtc} /></dd></div>
+          {parAvoir > 0 ? (
+            <>
+              <div><dt>Réglé avec un avoir <span className="rcu-code">({f.code_promo})</span></dt><dd><Prix millimes={-parAvoir} /></dd></div>
+              {f.total_millimes > 0 ? <div className="rcu-total"><dt>{paye ? "Payé" : "Reste à payer"}</dt><dd><Prix millimes={f.total_millimes} /></dd></div> : null}
+            </>
+          ) : null}
           {rendus.map((x) => (
             <div key={x.le}><dt>Rendu le {DATE.format(new Date(x.le))}{RENDU[x.mode] ? `, ${RENDU[x.mode]}` : ""}{x.avoir ? ` (${x.avoir.code})` : ""}</dt><dd><Prix millimes={-x.montant_millimes} /></dd></div>
           ))}
-          {totalRendu ? <div className="rcu-total"><dt>Reste payé</dt><dd><Prix millimes={f.total_millimes - totalRendu} /></dd></div> : null}
+          {totalRendu ? <div className="rcu-total"><dt>Reste payé</dt><dd><Prix millimes={totalTtc - totalRendu} /></dd></div> : null}
         </dl>
 
         <p className={paye ? "rcu-paiement rcu-paye" : "rcu-paiement"}>

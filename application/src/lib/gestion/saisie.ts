@@ -1,10 +1,11 @@
 import type { NomIcone } from "@/components/console/Icone";
-import type { Magasin, MagasinDuPanier } from "@/lib/commande";
+import type { CodeDevis, Magasin, MagasinDuPanier, RaisonCode } from "@/lib/commande";
 import type { ChoixLieu } from "@/lib/gestion/lieux";
 import type { Role } from "@/lib/console/session";
 import type { Reglement } from "@/lib/reglement";
 import type { Du } from "@/lib/gestion/reglements";
 import { enNombre } from "@/lib/gestion/mots";
+import { formatePrix } from "@/lib/prix";
 
 /* ============================================================================
    SAISIR UNE COMMANDE — ce que rendent public.gestion_saisie,
@@ -42,6 +43,8 @@ export type DeclinaisonSaisie = {
 export type ProduitSaisie = { id: string; nom: string; marque: string | null; image: string | null; variantes: DeclinaisonSaisie[] };
 export type Saisie = {
   direction: boolean;
+  /** Ce que le champ « Avoir ou code promo » peut prendre (…_avoir_au_comptoir) : le module Promotions, un avoir encore plein. */
+  codes?: { promo: boolean; avoir: boolean };
   retrait: Magasin | null;
   /** Ses lieux ouverts au retrait (…_magasins_retrait) ; null à l'adresse des réglages. */
   magasins?: Magasin[] | null;
@@ -53,6 +56,11 @@ export type Saisie = {
   /** Aujourd'hui à Tunis (AAAA-MM-JJ) : l'échéance la plus tôt. */
   jour?: string;
 };
+
+/** Un avoir ou un bon de fidélité que le client reconnu peut encore dépenser (…_avoir_au_comptoir). */
+export type CodeClient =
+  | { genre: "avoir"; code: string; solde_millimes: number; fin: string | null; commande: string }
+  | { genre: "fidelite"; code: string; pourcentage: number; fin: string | null };
 
 export type ClientSaisi = {
   connu: boolean;
@@ -73,6 +81,8 @@ export type ClientSaisi = {
   echeance?: boolean;
   reglement?: Reglement | null;
   du?: Du | null;
+  /** Ses avoirs et ses bons : personne ne retient « AVOIR-4911930B6E ». */
+  codes?: CodeClient[];
   adresse?: { ligne1: string; ligne2: string | null; ville: string; gouvernorat: string; code_postal: string | null } | null;
   /** Ses commandes pas encore parties (à confirmer, confirmées) : on y ajoute plutôt l'article. */
   en_attente?: { numero: string; statut: string; total_millimes: number; created_at: string }[];
@@ -94,6 +104,9 @@ export type LigneChiffree = {
   precommande?: { arrivage_id: string; date_prevue: string } | null;
   total_ligne_millimes: number | null;
 };
+/** Le code au chiffrage, avec une raison de plus qu'à la vitrine : « une fois par client », et pas de numéro. */
+export type CodeSaisi = Omit<CodeDevis, "raison"> & { raison: RaisonCode | "numero" | null };
+
 export type Chiffrage = {
   lignes: LigneChiffree[];
   complet: boolean;
@@ -102,6 +115,8 @@ export type Chiffrage = {
   frais_livraison_millimes: number | null;
   livraison_offerte: boolean | null;
   remise_millimes: number;
+  /** L'avoir ou le code promo tapé : appliqué, ou pourquoi pas (sa remise est dans remise_millimes). */
+  code?: CodeSaisi | null;
   total_millimes: number | null;
   /** Les lots que la commande réunit, déjà déduits des articles. */
   lots?: { id: string; nom: string; fois: number; economie_millimes: number }[];
@@ -115,6 +130,37 @@ export type Chiffrage = {
   /** Ce que chaque lieu a des articles de la commande, relu à l'instant : { variante_id: [20, 0] }. */
   par_lieu?: Record<string, number[]>;
 };
+
+const JOUR = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Tunis", day: "numeric", month: "long", year: "numeric" });
+/** « 1er janvier 2027 ». */
+export const jourAn = (iso: string): string => JOUR.format(new Date(iso)).replace(/^1 /, "1er ");
+
+/** Pourquoi un avoir ou un code ne s'applique pas, dit à l'équipe (la vitrine le dit au client). */
+export function refusDuCode(c: CodeSaisi): string {
+  switch (c.raison) {
+    case "coupe": return "Ce code est coupé (Promotions) : il ne vaut plus.";
+    case "pas_encore": return `Ce code ne vaut pas encore${c.debut ? ` : à partir du ${jourAn(c.debut)}` : ""}.`;
+    case "expire": return `Il a expiré${c.fin ? ` le ${jourAn(c.fin)}` : ""}.`;
+    case "devis": return "Un code ne s'ajoute pas à un devis : son prix est déjà négocié.";
+    case "epuise": return c.avoir ? "Cet avoir est déjà dépensé en entier." : "Ce code a déjà servi autant de fois que prévu.";
+    case "deja": return "Ce client s'en est déjà servi : ce code vaut une fois par client.";
+    case "numero": return "Ce code vaut une fois par client : tapez d'abord son numéro.";
+    case "minimum": return `Ce code vaut dès ${formatePrix(c.minimum_millimes ?? 0)} d'articles${c.manque_millimes ? ` : il manque ${formatePrix(c.manque_millimes)}` : ""}.`;
+    case "retrait": return "Ce code offre la livraison : sur place ou au retrait, il n'y en a pas.";
+    case "offerte": return "Ce code offre la livraison : elle est déjà gratuite.";
+    default: return "Aucun avoir ni code de ce nom. Vérifiez chaque lettre.";
+  }
+}
+
+/** Ce que l'avoir ou le code retire, et ce qui reste de l'avoir ; `remise` : ce que la commande en prend. */
+export function effetDuCode(c: CodeSaisi, remise: number): string {
+  if (c.avoir) {
+    const reste = (c.solde_millimes ?? 0) - remise;
+    return `${formatePrix(remise)} pris sur son avoir. ${reste > 0 ? `Il lui restera ${formatePrix(reste)}.` : "Il est dépensé en entier."}`;
+  }
+  if (c.type === "livraison") return "La livraison est offerte.";
+  return `${formatePrix(remise)} de moins${c.type === "pourcentage" ? ` (${c.valeur} %)` : ""}.`;
+}
 
 /** Comment la commande part, telle qu'un formulaire la dit (la saisie, l'accord d'un devis) : chez le client, au retrait, au comptoir. */
 export function lisLivraison(f: { get(cle: string): unknown }): Record<string, string | null> {
@@ -141,6 +187,7 @@ const MESSAGES: Record<string, string> = {
   role: "Seuls le propriétaire, l'administrateur et l'employé des appels saisissent une commande.",
   ajustement: "Seule la direction (propriétaire, administrateur) accorde une remise ou offre la livraison.",
   remise: "La remise est illisible, ou plus grande que le prix des articles.",
+  code_remise: "Un avoir ou un code promo ne s'ajoute pas à une remise : gardez l'un des deux.",
   canal: "Dites d'où vient la commande : téléphone, WhatsApp, Instagram…",
   telephone: "Le numéro du client : 8 chiffres, un numéro tunisien.",
   nom: "Le nom du client (2 caractères au moins).",

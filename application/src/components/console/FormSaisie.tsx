@@ -16,8 +16,11 @@ import { quand } from "@/lib/gestion/libelles";
 import { enNombre } from "@/lib/gestion/mots";
 import {
   CANAUX,
+  effetDuCode,
+  jourAn,
   messageSaisie,
   ouAilleurs,
+  refusDuCode,
   vueDuMagasin,
   type Chiffrage,
   type ClientSaisi,
@@ -32,8 +35,8 @@ import {
    son nom, son historique, son compte pro, l'adresse de sa dernière
    livraison), les articles cherchés au clavier dans le catalogue (↓ ↑,
    Entrée ajoute, la recherche se vide pour l'article suivant), la livraison
-   ou le retrait, la remise et la livraison offerte (la direction), et s'il
-   a confirmé. À chaque changement, la base rechiffre (…/chiffrer) : le
+   ou le retrait, son avoir ou un code promo, la remise et la livraison
+   offerte (la direction), et s'il a confirmé. À chaque changement, la base rechiffre (…/chiffrer) : le
    récapitulatif dit ce que le client paiera, et ce qui manque encore.
 
    Un formulaire HTML : il part par l'envoi en place du backoffice
@@ -92,6 +95,9 @@ export function FormSaisie({
   const gouvDevine = useRef<string | null>(null);
   const [remise, setRemise] = useState("");
   const [offerte, setOfferte] = useState(false);
+  // L'avoir ou le code promo : ce qu'on tape, puis ce qu'on applique (Entrée, « Appliquer », ou en quittant le champ).
+  const [codeTape, setCodeTape] = useState("");
+  const [code, setCode] = useState("");
   const [confirmee, setConfirmee] = useState(true);
   const [note, setNote] = useState("");
   // Un client professionnel, et la boutique fait des échéances (réglage paiement.echeance) : ses conditions, ou d'autres (la direction).
@@ -128,13 +134,14 @@ export function FormSaisie({
 
   // Le chiffrage par la base, un quart de seconde après le dernier changement.
   // La requête est sa propre clé : une réponse ne vaut que pour la saisie qui l'a demandée.
-  const remiseMillimes = millimes(remise);
+  // Un avoir ou un code tient lieu de remise : la remise tapée attend, sans compter, qu'on le retire.
+  const remiseMillimes = code ? null : millimes(remise);
   const remiseIllisible = Number.isNaN(remiseMillimes);
   const requete = lignes.length === 0 || remiseIllisible ? null : JSON.stringify({
     telephone: complet ? tel : "",
     lignes,
     livraison: { mode, gouvernorat: mode === "domicile" ? adresse.gouvernorat || null : null },
-    ajustements: { remise_millimes: remiseMillimes === null ? null : String(remiseMillimes), livraison_offerte: offerte && mode === "domicile" },
+    ajustements: { code: code || null, remise_millimes: remiseMillimes === null ? null : String(remiseMillimes), livraison_offerte: offerte && mode === "domicile" },
   });
   useEffect(() => {
     if (requete === null) return;
@@ -239,7 +246,10 @@ export function FormSaisie({
   if (mode === "retrait" && magasins.length > 1 && !magasin) manque.push("le magasin de retrait");
   if (mode === "comptoir" && saisie.lieux?.length && !lieu) manque.push("le magasin où vous vendez");
   const enStock = chiffrage ? chiffrage.complet : true;
-  const pret = manque.length === 0 && !calcul && !erreurChiffrage && !remiseIllisible && chiffrage !== null
+  // Le client croit sa remise acquise : un code refusé se corrige ou se retire avant d'enregistrer.
+  const codeVu = code && aJour ? (chiffrage?.code ?? null) : null;
+  const codeRefuse = codeVu !== null && !codeVu.applique;
+  const pret = manque.length === 0 && !codeRefuse && !calcul && !erreurChiffrage && !remiseIllisible && chiffrage !== null
     && chiffrage.total_millimes !== null && enStock && manquentIci.length === 0;
   const pieces = lignes.reduce((s, l) => s + l.quantite, 0);
   const total = chiffrage?.total_millimes ?? null;
@@ -249,13 +259,20 @@ export function FormSaisie({
   const plusTard = Boolean(choisi && !(choisi.moyen === "especes" && choisi.delai === "0"));
   const risque = client?.connu ? client.niveau_risque : undefined;
   const comptoir = mode === "comptoir";
+  const avoirs = (client?.connu && client.codes) || [];
+  const avecCode = Boolean(code || saisie.codes?.promo || saisie.codes?.avoir || avoirs.length);
+  const applique = (c: string) => {
+    const propre = c.replace(/\s+/g, "").toUpperCase().slice(0, 40);
+    setCodeTape(propre);
+    setCode(propre);
+  };
   const nomGouvernorat = gouvernorats.find((g) => g.code === adresse.gouvernorat)?.nom;
 
   // Dans la barre du téléphone, le total est déjà à côté : le bouton dit seulement le geste.
   const bouton = (classe: string, avecTotal: boolean) => (
     <button type="submit" className={`btn btn-primaire btn-grand ${classe}`} disabled={!pret}>
       <Icone nom="coche" taille={16} />
-      {!avecTotal ? "Enregistrer" : pret && total !== null ? `${comptoir && !plusTard ? "Encaisser" : "Enregistrer"} · ${formatePrix(total)}` : comptoir ? "Enregistrer la vente" : "Enregistrer la commande"}
+      {!avecTotal ? "Enregistrer" : pret && total ? `${comptoir && !plusTard ? "Encaisser" : "Enregistrer"} · ${formatePrix(total)}` : comptoir ? "Enregistrer la vente" : "Enregistrer la commande"}
     </button>
   );
 
@@ -360,6 +377,18 @@ export function FormSaisie({
                       <span><strong>Il doit déjà {formatePrix(client.du.du_millimes)}</strong>{client.du.retard_millimes ? <>, dont {formatePrix(client.du.retard_millimes)} en retard</> : null}</span>
                     </p>
                   ) : null}
+                  {avoirs.map((a) => (
+                    <div key={a.code} className="sc-client-ligne sc-client-avoir">
+                      <Icone nom="etiquette" taille={16} />
+                      <span>
+                        <strong>{a.genre === "avoir" ? `Il a un avoir de ${formatePrix(a.solde_millimes)}` : `Il a un bon de fidélité : ${a.pourcentage} %`}</strong>
+                        <span className="discret">{a.code}{a.genre === "avoir" ? `, rendu sur ${a.commande}` : ""}{a.fin ? `, valable jusqu'au ${jourAn(a.fin)}` : ""}</span>
+                      </span>
+                      {code === a.code ? <span className="sc-avoir-pris"><Icone nom="coche" taille={14} /> Sur cette commande</span> : (
+                        <button type="button" className="btn btn-second btn-petit" onClick={() => applique(a.code)}>L&apos;utiliser</button>
+                      )}
+                    </div>
+                  ))}
                   {client.en_attente?.length ? (
                     <div className="sc-client-ligne sc-client-attente" role="note">
                       <Icone nom="commandes" taille={16} />
@@ -482,6 +511,7 @@ export function FormSaisie({
             <p className="sc-magasin">
               <Icone nom="boutique" taille={15} /> <span>{plusTard
                 ? "Le client repart avec ses articles : la vente est enregistrée remise, le stock sorti, et son règlement se suit dans Encaissements."
+                : total === 0 ? "Le client repart avec ses articles, sans rien payer : la vente est enregistrée remise et réglée, le stock sorti."
                 : "Le client repart avec ses articles et paie au comptoir : la vente est enregistrée remise et payée, le stock sorti."}</span>
             </p>
             </>
@@ -550,16 +580,41 @@ export function FormSaisie({
         {/* 5 · Le prix (la direction) et la confirmation */}
         <fieldset className="carte sc-carte">
           <legend className="sc-titre"><span className="sc-num" aria-hidden="true">5</span> Pour finir</legend>
+          {avecCode ? (
+            <div className="champ sc-code">
+              <label htmlFor={`${id}-code`}>{saisie.codes?.promo ? "Avoir ou code promo" : "Avoir"} <span className="facultatif">(facultatif)</span></label>
+              <div className="sc-code-champ">
+                <input id={`${id}-code`} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={40}
+                       placeholder={saisie.codes?.promo ? "Le code que donne le client" : "AVOIR-…"}
+                       aria-invalid={codeRefuse || undefined} aria-describedby={`${id}-code-aide`}
+                       value={codeTape} onChange={(e) => setCodeTape(e.target.value)}
+                       onBlur={() => applique(codeTape)}
+                       onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); applique(codeTape); } }} />
+                {/* La souris ne prend pas le curseur au champ : le quitter applique déjà, et le même clic retirerait. */}
+                {code ? (
+                  <button key="retirer" type="button" className="btn btn-second" onMouseDown={(e) => e.preventDefault()} onClick={() => { applique(""); document.getElementById(`${id}-code`)?.focus(); }}>Retirer</button>
+                ) : (
+                  <button key="appliquer" type="button" className="btn btn-second" onMouseDown={(e) => e.preventDefault()} disabled={!codeTape.trim()} onClick={() => applique(codeTape)}>Appliquer</button>
+                )}
+              </div>
+              <input type="hidden" name="code" value={code} />
+              <p id={`${id}-code-aide`} role="status" className={codeRefuse ? "sc-erreur-champ" : codeVu ? "sc-code-pris" : "aide"}>
+                {codeRefuse ? refusDuCode(codeVu) : codeVu ? effetDuCode(codeVu, chiffrage?.remise_millimes ?? 0)
+                  : code && lignes.length === 0 ? "Il s'appliquera dès le premier article."
+                  : saisie.codes?.promo ? "L'avoir rendu sur un retour, ou un code de Promotions." : "Le code donné au client quand il a rapporté un article."}
+              </p>
+            </div>
+          ) : null}
           {saisie.direction ? (
             <div className="sc-grille sc-ajustements">
               <div className="champ">
                 <label htmlFor={`${id}-remise`}>Remise accordée <span className="facultatif">(TND)</span></label>
-                <input id={`${id}-remise`} name="remise" inputMode="decimal" autoComplete="off" placeholder="0,000"
+                <input id={`${id}-remise`} name="remise" inputMode="decimal" autoComplete="off" placeholder="0,000" disabled={Boolean(code)}
                        aria-invalid={remiseIllisible || erreurChiffrage?.indice === "remise" || undefined}
                        aria-describedby={`${id}-remise-aide`}
                        value={remise} onChange={(e) => setRemise(e.target.value)} />
                 <p id={`${id}-remise-aide`} className={remiseIllisible || erreurChiffrage?.indice === "remise" ? "sc-erreur-champ" : "aide"}>
-                  {remiseIllisible ? "Un montant en dinars, par exemple 10 ou 9,500." : erreurChiffrage?.indice === "remise" ? erreurChiffrage.texte : "Retirée du prix des articles."}
+                  {remiseIllisible ? "Un montant en dinars, par exemple 10 ou 9,500." : erreurChiffrage?.indice === "remise" ? erreurChiffrage.texte : code ? "Pas en plus d'un avoir ou d'un code." : "Retirée du prix des articles."}
                 </p>
               </div>
               <label className="opt sc-offerte">
@@ -617,13 +672,14 @@ export function FormSaisie({
             <div key={l.id} className="sc-remise sc-lot"><dt>dont pack « {l.nom} »{l.fois > 1 ? ` × ${l.fois}` : ""}</dt><dd className="tabular-nums">− {formatePrix(l.economie_millimes)}</dd></div>
           ))}
           {chiffrage && chiffrage.remise_millimes > 0 ? (
-            <div className="sc-remise"><dt>Remise</dt><dd className="tabular-nums">− {formatePrix(chiffrage.remise_millimes)}</dd></div>
+            <div className="sc-remise"><dt>{chiffrage.code?.applique ? (chiffrage.code.avoir ? "Réglé avec son avoir" : `Code ${chiffrage.code.code}`) : "Remise"}</dt><dd className="tabular-nums">− {formatePrix(chiffrage.remise_millimes)}</dd></div>
           ) : null}
           <div className="sc-total"><dt>{plusTard ? "À régler plus tard" : `À payer ${comptoir ? "au comptoir" : mode === "retrait" ? "au retrait" : "à la livraison"}`}</dt><dd className="tabular-nums" aria-live="polite">{total !== null ? formatePrix(total) : "—"}</dd></div>
         </dl>
         {chiffrage?.tarif === "pro" ? <p className="sc-note-recap"><Icone nom="bouclier" taille={14} /> Prix pro du client</p> : null}
         {erreurChiffrage && erreurChiffrage.indice !== "remise" ? <p className="sc-erreur-champ" role="alert">{erreurChiffrage.texte}</p> : null}
         {!enStock ? <p className="sc-erreur-champ" role="alert">{messageSaisie("stock", "")}</p> : null}
+        {codeRefuse ? <p className="sc-erreur-champ">Le code {code} n&apos;est pas pris : corrigez-le ou retirez-le.</p> : null}
         {manque.length ? <p className="sc-manque">Il manque {manque.join(", ")}.</p> : null}
         {bouton("sc-envoyer", true)}
       </aside>

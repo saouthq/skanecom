@@ -1067,6 +1067,7 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .rcu-totaux { display: grid; gap: 1mm; margin: 0; margin-inline-start: auto; inline-size: min(100%, 75mm); font-size: 9.5pt; }
 .rcu-totaux > div { display: flex; justify-content: space-between; gap: 4mm; }
 .rcu-totaux dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rcu-code { white-space: nowrap; }
 .rcu-total { margin-block-start: 1mm; padding-block-start: 2mm; border-block-start: 1.5px solid #111; font-size: 12pt; font-weight: 800; }
 .rcu-magasin { margin: 2mm 0 0; text-align: center; }
 .rcu-paiement { padding: 2.5mm 3mm; border: 1.5px solid #111; border-radius: 2mm; font-weight: 600; text-align: center; }
@@ -1615,6 +1616,11 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .sc-client-bloque .sc-client-alerte > .icone, .sc-client-bloque .sc-client-alerte strong { color: var(--ui-rouge); }
 .sc-client-ligne .discret { display: block; font-size: .75rem; }
 .sc-client-texte { margin: 0; color: var(--ui-texte-2); }
+/* Ses avoirs et ses bons : ce qu'il a, et le bouton pour les prendre, au bout de la ligne. */
+.sc-client-avoir { flex-wrap: wrap; align-items: center; padding-block-start: .5rem; border-block-start: 1px solid var(--ui-bord-leger); }
+.sc-client-avoir > .icone { align-self: flex-start; }
+.sc-client-avoir > span:not(.sc-avoir-pris) { flex: 1 1 12rem; min-inline-size: 0; }
+.sc-avoir-pris { display: inline-flex; align-items: center; gap: .25rem; font-size: .8125rem; font-weight: 500; color: var(--ui-vert); }
 .sc-client-nouveau { display: flex; align-items: flex-start; gap: .5rem; margin: 0; }
 .sc-client-nouveau .icone { flex: none; margin-block-start: .1875rem; color: var(--ui-texte-3); }
 .sc-sku { white-space: nowrap; }
@@ -1665,7 +1671,14 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .sc-lieu { margin-block-start: .75rem; max-inline-size: 20rem; }
 .sc-lieu .sc-alerte { margin-block-start: .375rem; }
 .sc-magasin { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; margin: 0; font-size: .875rem; color: var(--ui-texte-2); }
+.sc-code { margin-block-end: 1rem; }
+.sc-code-champ { display: flex; gap: .5rem; max-inline-size: 26rem; }
+.sc-code-champ input { flex: 1 1 auto; min-inline-size: 0; }
+.sc-code-champ input:not(:placeholder-shown) { text-transform: uppercase; }
+.sc-code-champ .btn { flex: none; }
+.sc-code-pris { margin: 0; font-size: .8125rem; color: var(--ui-vert); }
 .sc-ajustements { align-items: start; margin-block-end: 1rem; }
+.console .sc-ajustements input:not([type]):disabled { background: var(--ui-survol); border-color: var(--ui-bord-leger); box-shadow: none; }
 .console .opt.sc-offerte { align-self: center; margin-block-start: 1.25rem; }
 .sc-confirmee { margin-block-end: 1rem; }
 .sc-erreur-champ { margin: 0; font-size: .8125rem; color: var(--ui-rouge); }

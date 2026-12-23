@@ -665,6 +665,39 @@ $$;
 
 
 -- =====================================================================
+-- 3 quater. Le même avoir, sur le site et au magasin (…_avoir_au_comptoir)
+-- =====================================================================
+create or replace function concurrence.prepare_avoir_partout(p_k integer, p_tour integer)
+returns table (role text, sub uuid, appel text)
+language plpgsql as $$
+declare
+  b uuid := concurrence.boutique();
+  v uuid;
+  v_code text := 'AVOIR-CP' || concurrence.n();
+  v_id uuid;
+begin
+  perform concurrence.reglages();
+  v := concurrence.variante(100, 50000);
+  insert into public.codes_promo (boutique_id, code, type, valeur, limite_utilisations, une_fois_par_client, avoir)
+  values (b, v_code, 'montant', 30000, null, false, true) returning id into v_id;
+  perform concurrence.pose('code', v_id::text);
+  return query
+    -- Une fois sur deux sur le site, sinon au comptoir : 50 TND, dont 30 d'avoir, il reste 20 à payer.
+    select case when i % 2 = 0 then 'anon' else 'authenticated' end, case when i % 2 = 0 then null::uuid else concurrence.id('confirm') end,
+           case when i % 2 = 0 then concurrence.appel_commande(concurrence.cle(), concurrence.panier(v), concurrence.telephone(),
+                                                               concurrence.passage(concurrence.empreinte()), v_code)
+                else format('public.gestion_saisir_commande(%L::uuid, %L, %L, %L::jsonb, %L::jsonb, %L::jsonb, %L::jsonb, true, null, 20000)',
+                            b, concurrence.cle(), 'magasin', jsonb_build_object('nom', 'Nadia Ben Salah', 'telephone', concurrence.telephone()),
+                            concurrence.panier(v), '{"mode": "comptoir"}', jsonb_build_object('code', v_code)) end
+      from generate_series(1, p_k) i;
+end;
+$$;
+
+create or replace function concurrence.verifie_avoir_partout() returns setof text
+language sql as $$ select * from concurrence.verifie_avoir() $$;
+
+
+-- =====================================================================
 -- 4. Deux employés sur la même commande
 -- =====================================================================
 -- La commande d'un tour : une pièce de 5, menée jusqu'à l'état voulu.
