@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(42);
+select plan(44);
 
 create function tests.indice(p_sql text) returns text
 language plpgsql as $$
@@ -54,7 +54,7 @@ select is(tests.indice($$ select pg_temp.ouvre('{"telephone": "22 333 444", "rai
 select is(pg_temp.ouvre('{"telephone": "22 333 444", "raison_sociale": "Bâtiplus SARL", "matricule_fiscal": "1234567a/m/000", "email": "Contact@Batiplus.tn"}', 'Maçonnerie') ->> 'raison_sociale',
   'Bâtiplus SARL', 'le compte s''ouvre, la fiche naît avec lui');
 reset role;
-select results_eq($$ select cp.statut, cp.origine, cp.raison_sociale, cp.matricule_fiscal, cp.metier, cp.acces_email, cp.decide_par from public.comptes_pro cp join public.clients c on c.id = cp.client_id where c.telephone = '+21622333444' $$,
+select results_eq($$ select cp.statut, cp.origine, cp.raison_sociale, cp.matricule_fiscal, cp.metier, cp.acces_email, cp.decide_par from public.comptes_pro cp join public.clients c on c.id = cp.client_id where c.boutique_id = tests.id('A') and c.telephone = '+21622333444' $$,
   format($$ values ('valide'::text, 'equipe'::text, 'Bâtiplus SARL'::text, '1234567A/M/000'::text, 'Maçonnerie'::text, 'contact@batiplus.tn'::text, %L::uuid) $$, tests.id('proprio_a')), 'ouvert par l''équipe, avec son matricule et son e-mail');
 select is((select count(*)::int from plateforme.journal_audit where boutique_id = tests.id('A') and action = 'clients.compte_pro'), 1, 'au journal');
 select is((select count(*)::int from public.courriels_equipe), 0, 'l''équipe n''est pas prévenue de ce qu''elle vient de faire');
@@ -115,6 +115,9 @@ select tests.connecte('proprio_a');
 select is(tests.indice(format($$ select pg_temp.ouvre('{"id": "%s", "raison_sociale": "AB"}') $$, tests.id('fiche_client_ab_a'))), 'bloque', 'un client bloqué : non, sa confiance d''abord');
 select is(public.gestion_compte_pro(tests.id('A'), tests.id('sud')) -> 'compte' ->> 'acces_email', 'achats@electrosud.tn', 'la carte dit avec quelle adresse il se connecte');
 select is((select x ->> 'origine' from jsonb_array_elements(public.gestion_comptes_pro(tests.id('A'), 'valides') -> 'comptes') x where x ->> 'client_id' = tests.id('fiche_client_a')::text), 'client', 'la liste dit qui l''a voulu');
+select tests.service();
+select is(public.compte_pro_reponse(tests.id('A'), tests.id('sud')) ->> 'email', 'achats@electrosud.tn', 'l''adresse donnée exprès suffit, sans les e-mails automatiques des commandes');
+select is(public.compte_pro_reponse(tests.id('A'), tests.id('fiche_client_a')) ->> 'email', null, 'la réponse à une demande, elle, suit le réglage');
 reset role;
 insert into public.reglages (boutique_id, cle, valeur) values (tests.id('A'), 'commande.courriels_client', 'true');
 select tests.service();

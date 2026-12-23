@@ -257,6 +257,8 @@ select pg_temp.retouche('public.gestion_comptes_pro(uuid, text, integer, integer
   $b$'demande_le', cp.demande_le, 'decide_le', cp.decide_le, 'origine', cp.origine, 'en_ligne', cl.user_id is not null,$b$);
 
 -- La nouvelle au client : à l'adresse que l'équipe vient de donner, et sans parler d'une demande qu'il n'a pas faite.
+-- L'adresse donnée exprès suffit, comme pour un devis : elle ne dépend pas des e-mails automatiques des commandes.
 select pg_temp.retouche('public.compte_pro_reponse(uuid, uuid)',
   $a$'statut', cp.statut, 'raison_sociale', cp.raison_sociale,$a$, $b$'statut', cp.statut, 'origine', cp.origine, 'raison_sociale', cp.raison_sociale,$b$,
-  $a$nullif(btrim(u.email), ''), nullif(btrim(cl.email), '')$a$, $b$nullif(btrim(u.email), ''), cp.acces_email, nullif(btrim(cl.email), '')$b$);
+  $a$nullif(btrim(u.email), ''), nullif(btrim(cl.email), '')$a$, $b$nullif(btrim(u.email), ''), cp.acces_email, nullif(btrim(cl.email), '')$b$,
+  $a$'email', case when coalesce($a$, $b$'email', case when cp.origine = 'equipe' and cp.statut = 'valide' and cp.acces_email is not null then cp.acces_email when coalesce($b$);
