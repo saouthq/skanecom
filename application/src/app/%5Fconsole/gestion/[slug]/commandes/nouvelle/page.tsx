@@ -68,6 +68,7 @@ export default async function NouvelleCommande({
           gouvernorats={((gouvernorats ?? []) as { code: string; nom_fr: string }[]).map((g) => ({ code: g.code, nom: g.nom_fr }))}
           telephoneInitial={(messages.tel ?? "").replace(/[^\d+ ]/g, "").slice(0, 20)}
           cle={crypto.randomUUID()}
+          auMagasin={boutique.role === "vendeur"}
         />
       )}
     </>

@@ -49,7 +49,7 @@ select is((select array_agg(r.cle) from public.reglages r), '{legal.raison_socia
 select is((select count(*) from public.clients), 0::bigint, 'aucun client');
 select is((select count(*) from public.codes_promo), 0::bigint, 'aucun code');
 select ok((select count(*) from public.variantes) > 0, 'les articles, oui');
-select is((select array_agg(distinct p.tablename::text) from pg_policies p where p.schemaname = 'public' and p.cmd = 'SELECT' and p.qual like '%mes_boutiques(''{%preparateur%' and p.qual not like '%vendeur%'),
+select is((select array_agg(distinct p.tablename::text) from pg_policies p where p.schemaname = 'public' and p.cmd = 'SELECT' and p.qual ~ 'mes_boutiques(_entieres)?\(''\{[^}]*preparateur' and p.qual not like '%vendeur%'),
   '{catalogue_lot_lignes,catalogue_lots,sav_demandes,sav_evenements}'::text[], 'le SAV et les lots du catalogue');
 
 -- Le reste de l'équipe n'est pas touché, ni la préparation d'une autre boutique.

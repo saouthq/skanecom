@@ -10,16 +10,18 @@ export function useChemin(): string {
 }
 
 /** Un lien de navigation qui sait s'il mène à la page affichée. */
-export function LienNav({ href, exact = false, aussi = [], className, children }: {
+export function LienNav({ href, exact = false, aussi = [], sauf, className, children }: {
   href: string;
   exact?: boolean;
   /** D'autres débuts de chemin où ce lien est « la page » (sous-pages). */
   aussi?: string[];
+  /** Une page sous ces chemins qui a son propre lien (« Vendre », sous Commandes). */
+  sauf?: string;
   className?: string;
   children: React.ReactNode;
 }) {
   const chemin = useChemin();
-  const actif = (exact ? chemin === href : chemin === href || chemin.startsWith(`${href}/`)) || aussi.some((a) => chemin.startsWith(a));
+  const actif = chemin !== sauf && ((exact ? chemin === href : chemin === href || chemin.startsWith(`${href}/`)) || aussi.some((a) => chemin.startsWith(a)));
   return (
     <Link href={href} className={className} aria-current={actif ? "page" : undefined}>
       {children}

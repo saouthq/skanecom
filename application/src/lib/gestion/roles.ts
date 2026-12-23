@@ -27,6 +27,19 @@ export const LIVRER: Role[] = ["proprietaire", "admin", "confirmateur", "prepara
 export const FACTURER: Role[] = [...LIVRER, "comptable"];
 export const NOMMER_FACTURE: Role[] = ["proprietaire", "admin", "confirmateur", "vendeur", "comptable"];
 
+/** Qui peut ne travailler qu'à un lieu (la direction, la comptabilité et la lecture suivent toute la boutique). */
+export const DEXECUTION: string[] = ["confirmateur", "preparateur", "vendeur"];
+
+/** Les lieux où ce membre bouge le stock : le sien, s'il ne travaille qu'à un ; sinon tous. */
+export function lieuxDuMembre<L extends { id: string }>(m: Pick<Membre, "lieu_id">, lieux: L[]): L[] {
+  return m.lieu_id ? lieux.filter((l) => l.id === m.lieu_id) : lieux;
+}
+
+/** Le lieu envoyé avec un rôle, comme la base l'attend : null, on n'y touche pas ; vide, tous les lieux. */
+export function lieuEnvoye(f: FormData): string | null {
+  return f.has("lieu") ? String(f.get("lieu")).trim() : null;
+}
+
 /** Les deux rôles venus avec les magasins (alpha, N022). */
 export const ROLES_MAGASINS: Role[] = ["vendeur", "comptable"];
 

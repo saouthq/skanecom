@@ -2,6 +2,7 @@ import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session
 import { memeOrigine, vers, versAvecErreur } from "@/lib/console/http";
 import { cheminEquipeBoutique, messageEquipe, type MembreBoutique } from "@/lib/gestion/equipe";
 import { LIBELLES_ROLE } from "@/lib/gestion/libelles";
+import { lieuEnvoye } from "@/lib/gestion/roles";
 
 /* Changer le rôle d'un membre, lui retirer l'accès, le lui rendre (le
    propriétaire). La base garde toujours au moins un propriétaire actif. */
@@ -29,8 +30,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
 
   const role = String(f.get("role") ?? membre.role);
   const actif = f.has("actif") ? f.get("actif") === "1" : membre.actif;
+  const lieu = lieuEnvoye(f);
   const { error } = await sb.rpc("gestion_modifier_membre", {
-    p_boutique_id: boutique.boutique_id, p_user_id: userId, p_role: role, p_actif: actif,
+    p_boutique_id: boutique.boutique_id, p_user_id: userId, p_role: role, p_actif: actif, p_lieu: lieu,
   });
   if (error) return versAvecErreur(retour, messageEquipe(error.hint, error.message));
 
@@ -41,6 +43,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       ? `${qui} a de nouveau accès au backoffice (${LIBELLES_ROLE[role] ?? role}).`
       : role !== membre.role
         ? `${qui} passe en « ${LIBELLES_ROLE[role] ?? role} ».`
-        : "Rien n'a changé.";
+        : lieu !== null && lieu !== (membre.lieu_id ?? "")
+          ? `Le lieu de travail de ${qui} est enregistré.`
+          : "Rien n'a changé.";
   return vers(`${retour}?${new URLSearchParams({ ok })}`);
 }

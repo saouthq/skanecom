@@ -164,6 +164,9 @@ export type Membre = {
   restreint?: boolean;
   /** La boutique range son stock en plusieurs lieux. */
   plusieurs_lieux?: boolean;
+  /** Le seul lieu où travaille ce membre (sa commande, son stock) ; null : tous. */
+  lieu_id?: string | null;
+  lieu?: string | null;
 };
 
 /** Les rôles à qui la double authentification est proposée à la connexion

@@ -81,9 +81,9 @@ select throws_ok($$ select public.gestion_encaissements(tests.id('A')) $$, '4250
 -- Les lectures directes : les mêmes volets, table par table
 -- ---------------------------------------------------------------------
 reset role;
-select is((select array_agg(p.tablename::text order by p.tablename) from pg_policies p where p.schemaname = 'public' and p.cmd = 'SELECT' and p.qual like '%mes_boutiques(''{%comptable%' and p.tablename not in ('lieux_stock', 'themes', 'reglages')),
+select is((select array_agg(p.tablename::text order by p.tablename) from pg_policies p where p.schemaname = 'public' and p.cmd = 'SELECT' and p.qual ~ 'mes_boutiques(_entieres)?\(''\{[^}]*comptable' and p.tablename not in ('lieux_stock', 'themes', 'reglages')),
   '{commande_evenements,commande_lignes,commande_remboursements,commande_retours,commandes,confirmations,skanfact_envois}'::text[], 'les commandes et leurs suites');
-select is((select array_agg(p.tablename::text order by p.tablename) from pg_policies p where p.schemaname = 'public' and p.cmd = 'SELECT' and p.qual like '%mes_boutiques(''{%vendeur%' and p.qual not like '%comptable%'),
+select is((select array_agg(p.tablename::text order by p.tablename) from pg_policies p where p.schemaname = 'public' and p.cmd = 'SELECT' and p.qual ~ 'mes_boutiques(_entieres)?\(''\{[^}]*vendeur' and p.qual not like '%comptable%'),
   '{arrivage_lignes,arrivages,attribut_sans_objet,attributs,categories,prix_historique,prix_quantite,produit_images,produit_options,produits,rayon_attributs,stock_lieux,stock_mouvement_lieux,stock_mouvements,variantes}'::text[],
   'le catalogue et le stock, au magasin');
 insert into public.reglages (boutique_id, cle, valeur) values

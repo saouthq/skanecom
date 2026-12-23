@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { ROLES_EQUIPE } from "@/lib/console/equipe";
 import { LIBELLES_ROLE } from "@/lib/gestion/libelles";
-import { COMPTES, EXPEDIER, FACTURER, LIVRER, NOMMER_FACTURE, REGLER, ecranFerme, rolesProposes } from "@/lib/gestion/roles";
+import { COMPTES, DEXECUTION, EXPEDIER, FACTURER, LIVRER, NOMMER_FACTURE, REGLER, ecranFerme, lieuEnvoye, lieuxDuMembre, rolesProposes } from "@/lib/gestion/roles";
 import type { Role } from "@/lib/console/session";
 
 /* Ce que chaque rôle ouvre (…_droits_des_roles, …_preparation_restreinte_etendue). */
@@ -53,5 +53,25 @@ describe("les listes de rôles", () => {
     expect(EXPEDIER.includes("vendeur") && LIVRER.includes("vendeur") && FACTURER.includes("vendeur") && NOMMER_FACTURE.includes("vendeur")).toBe(true);
     expect(COMPTES.includes("comptable") && REGLER.includes("comptable") && FACTURER.includes("comptable") && NOMMER_FACTURE.includes("comptable")).toBe(true);
     expect(EXPEDIER.includes("comptable") || LIVRER.includes("comptable") || REGLER.includes("vendeur") || REGLER.includes("lecture")).toBe(false);
+  });
+});
+
+describe("une personne, un lieu", () => {
+  const lieux = [{ id: "s", nom: "Sfax" }, { id: "g", nom: "Gabès" }];
+  test("elle ne bouge le stock que du sien ; sans lieu, de tous", () => {
+    expect(lieuxDuMembre({ lieu_id: "g" }, lieux)).toEqual([lieux[1]]);
+    expect(lieuxDuMembre({ lieu_id: null }, lieux)).toBe(lieux);
+    expect(lieuxDuMembre({}, lieux)).toBe(lieux);
+  });
+  test("le lieu envoyé : rien dans le formulaire, on n'y touche pas ; vide, tous les lieux", () => {
+    const f = new FormData();
+    expect(lieuEnvoye(f)).toBeNull();
+    f.set("lieu", " ");
+    expect(lieuEnvoye(f)).toBe("");
+    f.set("lieu", "g");
+    expect(lieuEnvoye(f)).toBe("g");
+  });
+  test("la direction, la comptabilité et la lecture suivent toute la boutique", () => {
+    expect(DEXECUTION).toEqual(["confirmateur", "preparateur", "vendeur"]);
   });
 });

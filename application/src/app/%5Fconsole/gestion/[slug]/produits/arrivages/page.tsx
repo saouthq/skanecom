@@ -11,6 +11,7 @@ import { Prix } from "@/components/Prix";
 import { etatAchats, type AchatsArrivages } from "@/lib/gestion/achats";
 import { NavStock } from "@/components/console/NavStock";
 import { lieuxActifs, lieuxDe, type Lieu } from "@/lib/gestion/stock";
+import { lieuxDuMembre } from "@/lib/gestion/roles";
 import { Liste } from "@/components/console/Liste";
 
 export const metadata: Metadata = { title: "Arrivages" };
@@ -52,7 +53,7 @@ export default async function Arrivages({
   const { data: lusAchats } = etat.lisible ? await sb.rpc("gestion_arrivages_achats", { p_boutique_id: boutique.boutique_id }) : { data: null };
   const achats = lusAchats as AchatsArrivages | null;
   // Plusieurs lieux de stock (réglage stock.lieux) : la réception dit où entrent les pièces.
-  const lieux = await lieuxDe(sb, boutique.boutique_id);
+  const lieux = lieuxDuMembre(boutique, await lieuxDe(sb, boutique.boutique_id));
   const base = `${catalogue}/arrivages`;
   const action = `${base}/action`;
   const attendus = ecran.arrivages.filter((a) => a.statut === "attendu");

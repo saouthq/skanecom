@@ -306,7 +306,7 @@ export default async function BackofficeBoutique({
       // le rôle les ouvrent ; Réglages prend la cinquième place s'il en reste une
       // (sinon il est dans le menu, comme tout le reste).
       onglets={[
-        ...(vitrineSeule ? lienDemandes : [lienCommandes]),
+        ...(vitrineSeule ? lienDemandes : [boutique.role === "vendeur" ? { ...lienCommandes, sauf: `/gestion/${slug}/commandes/nouvelle` } : lienCommandes]),
         ...(boutique.role === "comptable" ? [lienEncaissements, lienTableau] : []),
         ...(boutique.role === "vendeur" ? [{ href: `/gestion/${slug}/commandes/nouvelle`, libelle: "Vendre", icone: "plus" as const }] : []),
         { href: `/gestion/${slug}/produits`, libelle: "Catalogue", icone: "colis" as const },
@@ -320,7 +320,7 @@ export default async function BackofficeBoutique({
       compte={boutique.support_jusqu_a ? undefined : `/gestion/${slug}/compte`}
       role={boutique.support_jusqu_a
         ? `Support · ${MODES_SUPPORT[boutique.role as ModeSupport]?.court ?? boutique.role}`
-        : (LIBELLES_ROLE[boutique.role] ?? boutique.role)}
+        : [LIBELLES_ROLE[boutique.role] ?? boutique.role, boutique.lieu].filter(Boolean).join(" · ")}
       signalMenu={etatTickets?.a_lire ? "une réponse de SkanEcom à lire dans Assistance" : null}
       recherche={<OuvrirPalette />}
       rechercheCompacte={<OuvrirPalette compact />}

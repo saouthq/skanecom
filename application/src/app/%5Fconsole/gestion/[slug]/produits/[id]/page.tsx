@@ -27,6 +27,7 @@ import { ChampCodeBarres } from "@/components/console/ChampCodeBarres";
 import { Confirmation } from "@/components/console/Confirmation";
 import { EnregistrerDeclinaisons } from "@/components/console/EnregistrerDeclinaisons";
 import { lieuxDe } from "@/lib/gestion/stock";
+import { lieuxDuMembre } from "@/lib/gestion/roles";
 import { AjoutDeclinaisons } from "@/components/console/AjoutDeclinaisons";
 import { propositionsDeclinaisons } from "@/lib/gestion/propositions";
 import { Liste } from "@/components/console/Liste";
@@ -203,7 +204,9 @@ export default async function FicheProduitBackoffice({
     ? await sb.rpc("gestion_stock_lieux_produit", { p_boutique_id: boutique.boutique_id, p_produit_id: f.id })
     : { data: null };
   const parLieu = (rp ?? {}) as Record<string, Record<string, number>>;
-  const lieuArrivages = lieux.find((l) => l.recoit_les_arrivages)?.id ?? lieux[0]?.id ?? "";
+  // Où ce membre bouge des pièces : partout, ou dans son seul lieu (il lit les autres).
+  const miens = lieuxDuMembre(boutique, lieux);
+  const lieuArrivages = miens.find((l) => l.recoit_les_arrivages)?.id ?? miens[0]?.id ?? "";
   // Supprimer le produit (propriétaire, administrateur) : ce qui partira, ce qui le retient.
   const { data: luSuppression } = modifie
     ? await sb.rpc("gestion_suppression_produit", { p_boutique_id: boutique.boutique_id, p_produit_id: f.id })
@@ -833,7 +836,7 @@ export default async function FicheProduitBackoffice({
                               <div className="champ var-lieu">
                                 <label htmlFor={`lieu-${v.id}`}>Lieu</label>
                                 <Liste id={`lieu-${v.id}`} name="lieu" defaultValue={lieuArrivages} title="Le lieu où se fait le mouvement">
-                                  {lieux.map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}
+                                  {miens.map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}
                                 </Liste>
                               </div>
                             ) : null}
@@ -862,13 +865,13 @@ export default async function FicheProduitBackoffice({
                                 <input type="hidden" name="variante_id" value={v.id} />
                                 <label className="champ">
                                   <span>De</span>
-                                  <Liste name="de" defaultValue={lieux.find((l) => (parLieu[v.id]?.[l.id] ?? 0) > 0)?.id ?? lieux[0].id}>
-                                    {lieux.map((l) => <option key={l.id} value={l.id}>{l.nom} ({parLieu[v.id]?.[l.id] ?? 0})</option>)}
+                                  <Liste name="de" defaultValue={miens.find((l) => (parLieu[v.id]?.[l.id] ?? 0) > 0)?.id ?? miens[0].id}>
+                                    {miens.map((l) => <option key={l.id} value={l.id}>{l.nom} ({parLieu[v.id]?.[l.id] ?? 0})</option>)}
                                   </Liste>
                                 </label>
                                 <label className="champ">
                                   <span>Vers</span>
-                                  <Liste name="vers" defaultValue={lieux.find((l) => l.id !== (lieux.find((x) => (parLieu[v.id]?.[x.id] ?? 0) > 0)?.id ?? lieux[0].id))?.id}>
+                                  <Liste name="vers" defaultValue={lieux.find((l) => l.id !== (miens.find((x) => (parLieu[v.id]?.[x.id] ?? 0) > 0)?.id ?? miens[0].id))?.id}>
                                     {lieux.map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}
                                   </Liste>
                                 </label>

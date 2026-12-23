@@ -28,6 +28,8 @@ export type MembreEquipe = {
   /** Un lien d'accès peut-il lui être remis ? Seulement à un compte né d'une invitation de cette
    *  boutique, jamais connecté (migration …_comptes_et_codes) ; sinon « Mot de passe oublié ». */
   lien_possible?: boolean;
+  /** Le seul lieu où cette personne travaille (plusieurs lieux de stock) ; null : tous. */
+  lieu_id?: string | null;
 };
 
 /** Pourquoi la liste ne propose pas de lien (le titre de la mention « Mot de passe oublié »). */

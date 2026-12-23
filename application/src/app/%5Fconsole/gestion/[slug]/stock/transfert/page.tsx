@@ -9,6 +9,7 @@ import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import { urlFichier } from "@/lib/photos";
 import { lieuxDe, type LigneInventaire } from "@/lib/gestion/stock";
+import { lieuxDuMembre } from "@/lib/gestion/roles";
 
 export const metadata: Metadata = { title: "Transférer des pièces" };
 
@@ -36,10 +37,12 @@ export default async function Transfert({
   if (lieux.length < 2) notFound();
   if (!PEUT_STOCKER.includes(boutique.role)) redirect(`${stock}?reserve=transfert`);
 
+  // Quelqu'un qui ne travaille qu'à un lieu envoie depuis chez lui.
+  const departs = lieuxDuMembre(boutique, lieux);
   // Le départ : celui de l'adresse ; sinon le lieu plein qui ne sert pas les commandes (le dépôt), sinon le plus plein.
-  const de = lieux.find((l) => l.id === messages.de)
-    ?? lieux.filter((l) => !l.sert_les_commandes && l.pieces > 0).sort((a, b) => b.pieces - a.pieces)[0]
-    ?? [...lieux].sort((a, b) => b.pieces - a.pieces)[0];
+  const de = departs.find((l) => l.id === messages.de)
+    ?? departs.filter((l) => !l.sert_les_commandes && l.pieces > 0).sort((a, b) => b.pieces - a.pieces)[0]
+    ?? [...departs].sort((a, b) => b.pieces - a.pieces)[0];
   const autres = lieux.filter((l) => l.id !== de.id);
   const vers = autres.find((l) => l.id === messages.vers) ?? autres.find((l) => l.sert_les_commandes) ?? autres[0];
 
@@ -63,7 +66,7 @@ export default async function Transfert({
         {messages.erreur ? <p className="message message-erreur" role="alert">{messages.erreur}</p> : null}
         <nav className="es-etats tr-de" aria-label="Le lieu d'où partent les pièces">
           <span className="discret">Depuis</span>
-          {lieux.map((l) => (
+          {departs.map((l) => (
             <Link key={l.id} className="es-etat" aria-current={l.id === de.id ? "true" : undefined} href={`?${new URLSearchParams({ de: l.id })}`}>
               {l.nom} <span className="tabular-nums tr-compte">{l.pieces.toLocaleString("fr-FR")}</span>
             </Link>
@@ -73,7 +76,7 @@ export default async function Transfert({
           <div className="vide">
             <span className="vide-icone"><Icone nom="lieu" taille={20} /></span>
             <strong>« {de.nom} » est vide</strong>
-            <p>Aucune pièce à vendre ne s&apos;y trouve : choisissez un autre lieu de départ, ou recevez-y un arrivage.</p>
+            <p>Aucune pièce à vendre ne s&apos;y trouve : {departs.length > 1 ? "choisissez un autre lieu de départ, ou " : ""}recevez-y un arrivage.</p>
           </div>
         ) : (
           <SaisieTransfert

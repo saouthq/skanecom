@@ -6,7 +6,7 @@ import { Confirmation } from "@/components/console/Confirmation";
 import type { Metadata } from "next";
 import Image from "@/components/ImageFichier";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Prix } from "@/components/Prix";
 import { EnTetePage, initiales, styleAvatar } from "@/components/console/Coquille";
 import { RetourAppel } from "@/components/console/Raccourcis";
@@ -413,6 +413,10 @@ export default async function FicheCommande({
   const sb = await clientSession();
   const { data, error } = await sb.rpc("gestion_commande", { p_boutique_id: boutique.boutique_id, p_numero: numero });
   if (error) throw new Error(`Commande illisible : ${error.message}`);
+  // Quelqu'un qui ne travaille qu'à un lieu suit le lien d'une commande d'ailleurs : le dire, elle existe.
+  if (!data && boutique.lieu) {
+    redirect(`/gestion/${slug}?${new URLSearchParams({ erreur: `La commande ${numero} n'est pas dans « ${boutique.lieu} », où vous travaillez : elle part d'un autre lieu, ou ce numéro n'existe pas.` })}`);
+  }
   if (!data) notFound();
   const f = data as Fiche;
   // Un compte e-mail n'a pas prouvé son numéro : seul un compte SMS confirmé est « vérifié ».

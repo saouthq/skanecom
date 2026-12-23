@@ -5,6 +5,7 @@ import { boutiqueDe, envoyerAccesParCourriel, envoyerLienParCourriel, equipeDe, 
 import { adresseGestion } from "@/lib/console/portes";
 import { origineLocale } from "@/lib/origine";
 import { LIBELLES_ROLE } from "@/lib/gestion/libelles";
+import { lieuEnvoye } from "@/lib/gestion/roles";
 
 /* Inviter une personne dans l'équipe d'une boutique : son adresse e-mail et
    son rôle. Un compte neuf : un lien d'invitation — le compte naît de cette
@@ -22,7 +23,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   return ecriture(req, async ({ user, formulaire, ip, roleAdmin }) => {
     const email = String(formulaire.get("email") ?? "").trim().toLowerCase();
     const role = String(formulaire.get("role") ?? "");
-    const saisie = { email, role };
+    const lieu = lieuEnvoye(formulaire);
+    const saisie = { email, role, ...(lieu ? { lieu } : {}) };
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return versAvecErreur(retour, "Adresse e-mail invalide.", saisie);
     if (!ROLES_EQUIPE.some((r) => r.code === role)) return versAvecErreur(retour, "Choisissez un rôle.", saisie);
     // Avant tout lien (sinon un compte naîtrait pour un refus) : le support n'ouvre pas les rôles qui engagent.
@@ -63,7 +65,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     }
 
     const { error } = await svc.rpc("console_ajouter_membre", {
-      p_acteur: user.id, p_boutique_id: boutique.id, p_user_id: userId, p_role: role,
+      p_acteur: user.id, p_boutique_id: boutique.id, p_user_id: userId, p_role: role, p_lieu: lieu,
     });
     if (error) return versAvecErreur(retour, error.hint === "membre" ? error.message : messageBase(error), saisie);
 

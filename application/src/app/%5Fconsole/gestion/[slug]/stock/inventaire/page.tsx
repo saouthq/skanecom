@@ -11,6 +11,7 @@ import { urlFichier } from "@/lib/photos";
 import type { LigneInventaire } from "@/lib/gestion/stock";
 import { NavStock } from "@/components/console/NavStock";
 import { lieuxActifs, lieuxDe } from "@/lib/gestion/stock";
+import { lieuxDuMembre } from "@/lib/gestion/roles";
 
 export const metadata: Metadata = { title: "Inventaire" };
 
@@ -37,7 +38,7 @@ export default async function Inventaire({
   const racines = rayons.filter((r) => !r.parent_id);
   const choisi = messages.rayon === "tout" ? "tout" : rayons.find((r) => r.id === messages.rayon) ?? null;
   // Plusieurs lieux de stock : on compte un lieu à la fois (celui qui sert les commandes, d'abord).
-  const lieux = await lieuxDe(sb, boutique.boutique_id);
+  const lieux = lieuxDuMembre(boutique, await lieuxDe(sb, boutique.boutique_id));
   const lieu = lieux.find((l) => l.id === messages.lieu) ?? lieux.find((l) => l.sert_les_commandes) ?? lieux[0] ?? null;
   const avecLieu = (rayon: string) => `?${new URLSearchParams({ rayon, ...(lieu ? { lieu: lieu.id } : {}) })}`;
   let lignes: LigneInventaire[] = [];
@@ -94,7 +95,7 @@ export default async function Inventaire({
           <p className="discret">Aucun produit dans {nomRayon}.</p>
         ) : (
           <>
-            <p className="discret">{lignes.length} déclinaison{lignes.length > 1 ? "s" : ""} dans {nomRayon}{lieux.length > 1 && lieu ? <>, à compter dans <b>{lieu.nom}</b></> : null}.</p>
+            <p className="discret">{lignes.length} déclinaison{lignes.length > 1 ? "s" : ""} dans {nomRayon}{(lieux.length > 1 || boutique.lieu_id) && lieu ? <>, à compter dans <b>{lieu.nom}</b></> : null}.</p>
             <SaisieInventaire
               key={`${typeof choisi === "string" ? choisi : choisi.id}-${lieu?.id ?? ""}`}
               codes={(lusCodes ?? {}) as Record<string, string>}

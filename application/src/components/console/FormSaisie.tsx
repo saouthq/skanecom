@@ -55,17 +55,20 @@ export function FormSaisie({
   gouvernorats,
   telephoneInitial,
   cle: cleInitiale,
+  auMagasin = false,
 }: {
   base: string;
   saisie: Saisie;
   gouvernorats: { code: string; nom: string }[];
   telephoneInitial: string;
   cle: string;
+  /** Le rôle Magasin : il vend au comptoir, l'écran s'ouvre là. */
+  auMagasin?: boolean;
 }) {
   const id = useId();
   // La clé de la première page : un rendu après un refus n'en change pas.
   const [cle] = useState(cleInitiale);
-  const [canal, setCanal] = useState("");
+  const [canal, setCanal] = useState(auMagasin ? "magasin" : "");
   const [telephone, setTelephone] = useState(telephoneInitial);
   const [nom, setNom] = useState("");
   const [email, setEmail] = useState("");
@@ -74,12 +77,13 @@ export function FormSaisie({
   const [lignes, setLignes] = useState<Ligne[]>([]);
   const [recherche, setRecherche] = useState("");
   const [active, setActive] = useState(0);
-  const [mode, setMode] = useState<"domicile" | "retrait" | "comptoir">("domicile");
+  const [mode, setMode] = useState<"domicile" | "retrait" | "comptoir">(auMagasin ? "comptoir" : "domicile");
   // Le magasin de retrait, parmi ceux de la boutique (…_magasins_retrait) : un seul, rien à choisir.
   const magasins = saisie.magasins ?? [];
   const [magasin, setMagasin] = useState(magasins.length === 1 ? (magasins[0].id ?? "") : "");
   // Vendre au comptoir : dans lequel de ses lieux (…_lieu_des_commandes) ; les pièces sortent de là.
-  const [lieu, setLieu] = useState("");
+  // Quelqu'un qui ne travaille qu'à un lieu n'a que le sien : rien à choisir.
+  const [lieu, setLieu] = useState(saisie.lieux?.length === 1 ? saisie.lieux[0].id : "");
   const [adresse, setAdresse] = useState({ ligne1: "", ligne2: "", ville: "", gouvernorat: "", code_postal: "" });
   // Le gouvernorat présélectionné d'après la ville (« Djerba » → Médenine), jamais par-dessus un choix.
   const gouvDevine = useRef<string | null>(null);
@@ -528,7 +532,7 @@ export function FormSaisie({
               <div className="champ sc-lieu">
                 <label htmlFor={`${id}-lieu`}>Vendue à</label>
                 <select id={`${id}-lieu`} name="lieu" value={lieu} onChange={(e) => setLieu(e.target.value)}>
-                  <option value="">Choisir…</option>
+                  {saisie.lieux.length > 1 ? <option value="">Choisir…</option> : null}
                   {saisie.lieux.map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}
                 </select>
                 {manqueIci ? <span className="sc-alerte" role="status">D&apos;après le stock, {manqueIci > 1 ? `${manqueIci} articles n'y sont pas` : "un article n'y est pas"} en quantité suffisante : le manque sera retiré d&apos;un autre lieu.</span> : null}
