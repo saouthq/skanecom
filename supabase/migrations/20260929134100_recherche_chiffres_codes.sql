@@ -13,7 +13,7 @@
 -- La part des mots cherchés que porte un nom, sans accents des deux côtés : un nombre exact (16 dans
 -- « 16A », 2.5 dans « 3G2,5 », jamais 6 dans « 16 ») ou un mot entier compte 1, un début de mot
 -- (trois lettres au moins) 0,7.
-create function private.mots_portes(p_nom text, p_q text)
+create function public.mots_portes(p_nom text, p_q text)
 returns real
 language sql
 immutable
@@ -30,8 +30,8 @@ as $$
                  from regexp_split_to_table(regexp_replace(coalesce(p_q, ''), '([0-9]),([0-9])', '\1.\2', 'g'), '\s+') x(mot)
                 where x.mot <> '') m;
 $$;
--- La vitrine lit public.liste_produits sous le rôle du visiteur (security invoker) : elle appelle celle-ci.
-grant execute on function private.mots_portes(text, text) to anon, authenticated, service_role;
+-- Dans `public`, comme public.sans_accents : un pur calcul, que la vitrine appelle sous le rôle du visiteur.
+grant execute on function public.mots_portes(text, text) to anon, authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION public.liste_produits(p_boutique_id uuid, p_filtres jsonb DEFAULT '{}'::jsonb, p_tri text DEFAULT 'nouveautes'::text, p_page integer DEFAULT 1, p_par_page integer DEFAULT 24)
  RETURNS jsonb
@@ -104,9 +104,9 @@ begin
            || case when v_marques and nullif(btrim(p.marque), '') is not null
                    then jsonb_build_object('marque', btrim(p.marque)) else '{}'::jsonb end as herite,
            case when v_q is null then 0::real
-                -- Chaque mot cherché que porte le nom compte d'abord (private.mots_portes) : « meuleuse 230 »
+                -- Chaque mot cherché que porte le nom compte d'abord (public.mots_portes) : « meuleuse 230 »
                 -- range celles de 230 avant celles de 125, « disj 16 » le 16A avant le 32A.
-                else private.mots_portes(public.sans_accents(coalesce(p.nom_fr, '') || ' ' || coalesce(p.nom_ar, '')), v_qa) * 1.5
+                else public.mots_portes(public.sans_accents(coalesce(p.nom_fr, '') || ' ' || coalesce(p.nom_ar, '')), v_qa) * 1.5
                      + greatest(
                        extensions.similarity(public.sans_accents(coalesce(p.nom_fr, '') || ' ' || coalesce(p.nom_ar, '')), v_qa),
                        extensions.word_similarity(v_qa, public.sans_accents(coalesce(p.nom_fr, '') || ' ' || coalesce(p.nom_ar, ''))) * 0.9,
@@ -120,7 +120,7 @@ begin
             or public.sans_accents(coalesce(p.nom_fr, '') || ' ' || coalesce(p.nom_ar, '') || ' ' || coalesce(p.marque, '')) ilike v_motif_a
             or public.sans_accents(coalesce(p.nom_fr, '') || ' ' || coalesce(p.nom_ar, '')) operator(extensions.%) v_qa
             -- Le nom porte les mots, abrégés ou collés à leur unité : « disj 16 » trouve « Disjoncteur 16A ».
-            or private.mots_portes(public.sans_accents(coalesce(p.nom_fr, '') || ' ' || coalesce(p.nom_ar, '')), v_qa) >= 0.7
+            or public.mots_portes(public.sans_accents(coalesce(p.nom_fr, '') || ' ' || coalesce(p.nom_ar, '')), v_qa) >= 0.7
             -- Une faute de frappe dans un mot (« percuseuse ») : le mot le plus proche du nom.
             or v_qa operator(extensions.<%) public.sans_accents(coalesce(p.nom_fr, '') || ' ' || coalesce(p.nom_ar, ''))
             or to_tsvector('french', public.sans_accents(coalesce(p.nom_fr, '') || ' ' || coalesce(p.marque, '') || ' ' || coalesce(p.description_fr, '')))
