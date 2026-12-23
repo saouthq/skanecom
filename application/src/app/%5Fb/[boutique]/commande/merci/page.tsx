@@ -3,6 +3,7 @@ import Image from "@/components/ImageFichier";
 import { cookies } from "next/headers";
 import { Gabarit } from "@/components/Gabarit";
 import { FinDeCommande } from "@/components/FinDeCommande";
+import { GarderCommande } from "@/components/GarderCommande";
 import { Calendrier, Coche } from "@/components/Icones";
 import { Prix } from "@/components/Prix";
 import { cadre as chargeCadre } from "@/lib/boutique";
@@ -217,6 +218,10 @@ export default async function Merci({ params, searchParams }: {
               <a className="btn btn-primaire merci-continuer" href="/">{t.commande.continuer}</a>
               {cadre.reglages["compte.obligatoire"] !== false || suiviInvite ? <a className="btn-lien" href="/compte#commandes">{t.compte.suivre}</a> : null}
             </p>
+            {["livree", "refusee", "annulee"].includes(commande.statut) || !commande.confirmation ? null : (
+              <GarderCommande numero={commande.numero} confirmation={commande.confirmation} email={discret ? null : commande.contact.email}
+                whatsapp={cadre.whatsapp ? `https://wa.me/${cadre.whatsapp}?text=${encodeURIComponent(t.garder.messageWhatsapp(commande.numero, formatePrix(commande.total_millimes)))}` : null} />
+            )}
             {/* Commandée sans compte : elle se retrouve dans « Mes commandes » en s'y
                 connectant avec ce numéro (le code SMS le prouve ; migration
                 …_rattacher_client). Avant, rien ne disait comment la suivre. */}

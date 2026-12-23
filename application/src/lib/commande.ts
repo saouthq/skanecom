@@ -154,6 +154,9 @@ export type LigneSuivie = {
   image: string | null;
 };
 
+/** Ce qui part au client, et s'il y a une adresse où l'envoyer (migration …_rester_joignable). */
+export type ConfirmationCommande = { courriel: "non" | "a_donner" | "connue"; message: "aucun" | "sms" | "whatsapp" };
+
 export type CommandeSuivie = {
   numero: string;
   statut: string;
@@ -172,6 +175,7 @@ export type CommandeSuivie = {
     gouvernorat: string | null;
     zone: string | null;
   };
+  confirmation?: ConfirmationCommande;
   note_client: string | null;
   sous_total_millimes: number;
   frais_livraison_millimes: number;
@@ -306,6 +310,39 @@ export function commandePasseeRecente(boutique: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** « Se déconnecter » : rien ne reste de la commande dans cet onglet (la saisie, le code demandé, la commande
+ *  passée). Le cookie de la page de fin, HttpOnly, s'efface par le serveur (/commande/oublier). */
+export function oublieAcheteur(boutique: string): void {
+  try {
+    for (const cle of [cleStockage, cleSaisie, clePassee, cleDemande, cleCode]) window.sessionStorage.removeItem(cle(boutique));
+  } catch {}
+}
+
+/* Le code demandé, le temps de lire le SMS : au téléphone, quitter la page pour la messagerie l'effaçait — le
+   numéro à retaper, un second code à demander, et le premier qui ne marche plus (testeurs du 23/12, N016).
+   Dans l'onglet seulement, dix minutes ; jamais le code lui-même. */
+const cleDemande = (boutique: string) => `skanecom.code-demande.${boutique}`;
+export const DEMANDE_VAUT_MS = 10 * 60 * 1000;
+export type DemandeCode = { canal: "sms" | "email"; valeur: string; le: number };
+
+/** La demande gardée, et il y a combien de secondes ; null passé dix minutes. */
+export function demandeGardee(boutique: string, maintenant = Date.now()): (DemandeCode & { age: number }) | null {
+  try {
+    const d = JSON.parse(window.sessionStorage.getItem(cleDemande(boutique)) ?? "null") as Partial<DemandeCode> | null;
+    if (!d || (d.canal !== "sms" && d.canal !== "email") || typeof d.valeur !== "string" || typeof d.le !== "number") return null;
+    return maintenant - d.le < DEMANDE_VAUT_MS && maintenant >= d.le ? { canal: d.canal, valeur: d.valeur.slice(0, 254), le: d.le, age: Math.floor((maintenant - d.le) / 1000) } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function gardeDemande(boutique: string, demande: DemandeCode | null): void {
+  try {
+    if (demande) window.sessionStorage.setItem(cleDemande(boutique), JSON.stringify(demande));
+    else window.sessionStorage.removeItem(cleDemande(boutique));
+  } catch {}
 }
 
 export function oublieCleDeCommande(boutique: string): void {

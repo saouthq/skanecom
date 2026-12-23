@@ -467,3 +467,19 @@ html[data-gabarit="technique"] .merci-suite li[data-fait] .merci-puce { backgrou
 .tunnel-doute p { flex: 1 1 100%; margin: 0; font-weight: 600; }
 .tunnel-doute .legende { font-weight: 400; }
 .tunnel-doute .btn, .tunnel-doute .btn-lien { min-block-size: 44px; }
+
+/* « Gardez une trace » (GarderCommande.tsx), sur la page de fin : le numéro, ce qui part, un e-mail à laisser. */
+.garder { display: grid; gap: .75rem; margin-block-start: 1.5rem; padding: 1.25rem; border: 1px solid var(--theme-filet); border-radius: var(--theme-radius-carte); background: var(--theme-surface); }
+.merci-suite .garder h2 { margin: 0; font-size: 1.125rem; }
+.garder-numero { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; }
+.merci-suite .garder-numero bdi { font-size: 1.125rem; font-weight: 600; letter-spacing: .01em; color: var(--theme-encre); font-variant-numeric: tabular-nums; }
+.garder-numero .btn-lien { min-block-size: 44px; }
+.garder-part { display: flex; align-items: flex-start; gap: .5rem; }
+.garder-part svg { flex: none; margin-block-start: .2rem; color: var(--theme-succes); }
+.garder-part span { min-inline-size: 0; overflow-wrap: anywhere; }
+.garder-email { display: grid; gap: .5rem; }
+.garder-email label { font-size: .875rem; font-weight: 500; color: var(--theme-encre); }
+.garder-email input { flex: 1 1 12rem; min-inline-size: 0; }
+.garder-email .champ-erreur:empty, .garder-email .suggestion-email:empty { display: none; }
+.garder-whatsapp { justify-self: start; }
+@media (max-width: 599px) { .garder-whatsapp { justify-self: stretch; } }

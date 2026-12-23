@@ -484,6 +484,8 @@ export function Tunnel({
   async function changerCompte() {
     // Cet appareil seulement : par défaut, auth-js fermerait aussi les autres sessions du client.
     await supabaseNavigateur().auth.signOut({ scope: "local" });
+    // Un autre client prend la main : la page de fin de la commande d'avant ne se rouvre plus (N026).
+    await fetch("/commande/oublier", { method: "POST" }).catch(() => null);
     window.setTimeout(() => amene(refs.current.telephone), 0);
   }
 

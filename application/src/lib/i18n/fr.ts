@@ -1237,6 +1237,11 @@ export const fr = {
         erreur: "L'annulation n'a pas abouti. Réessayez dans un instant.",
       } as Record<string, string>,
     },
+    /** Le même numéro, mais une commande passée depuis un compte ouvert par e-mail : dit, sans rien en montrer. */
+    ailleursTitre: "Une commande passée avec votre numéro est dans un autre compte,",
+    ailleursTexte: "ouvert avec une adresse e-mail. Connectez-vous avec cette adresse pour la voir, ou suivez-la avec son numéro.",
+    ailleursEmail: "Me connecter par e-mail",
+    ailleursSuivi: "La suivre avec son numéro",
     supprimer: {
       ouvrir: "Supprimer mon compte",
       texte: (boutique: string) =>
@@ -1598,6 +1603,25 @@ export const fr = {
     ruptureExpliquee: (valeurs: string) =>
       `${valeurs} : en rupture. Choisissez-la pour qu'on vous prévienne de son retour.`,
   },
+  /** Garder une trace de sa commande, sur la page de fin (components/GarderCommande.tsx). */
+  garder: {
+    titre: "Gardez une trace",
+    numero: "Notez ce numéro :",
+    copier: "Copier",
+    copie: "Copié",
+    aide: "Avec votre téléphone, il retrouve la commande à tout moment :",
+    parEmail: (email: string | null) => (email ? `La confirmation part à ${email}.` : "La confirmation part à votre adresse e-mail."),
+    parSms: "Un SMS vous arrive à chaque étape.",
+    parWhatsapp: "Un message WhatsApp vous arrive à chaque étape.",
+    email: "Recevoir la confirmation par e-mail",
+    envoyer: "L'envoyer",
+    envoi: "Envoi…",
+    deja: "Une adresse est déjà notée : elle se change dans « Mes informations ».",
+    erreur: "L'adresse n'a pas pu être notée. Réessayez dans un instant.",
+    whatsapp: "L'envoyer à la boutique sur WhatsApp",
+    messageWhatsapp: (numero: string, total: string) => `Bonjour, je viens de passer la commande ${numero} (${total}) sur votre boutique.`,
+  },
+
   /** Corriger sa commande tant que la boutique ne l'a pas confirmée (components/CorrigerCommande.tsx). */
   corriger: {
     ouvrir: "Corriger le nom ou l'adresse",
@@ -1640,7 +1664,8 @@ export const fr = {
   suivi: {
     titre: "Suivre ma commande",
     etiquette: "Sans compte",
-    chapo: "Le numéro de la commande — dans le message de confirmation — et le téléphone qui l'a passée suffisent.",
+    // « Dans le message de confirmation » : la plupart des boutiques n'en envoient pas (N013).
+    chapo: "Il faut deux choses : le numéro de la commande, affiché à la fin de l'achat, et le téléphone qui l'a passée.",
     numero: "Numéro de commande",
     numeroAide: (exemple: string) => `Par exemple ${exemple}`,
     telephone: "Téléphone",

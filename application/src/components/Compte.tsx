@@ -12,8 +12,8 @@ import { MesAdresses, MesInformations, useProfil } from "./EspaceClient";
 import { Accueil, ErreurChargement, MenuCompte, MesDonnees, RUBRIQUES, Securite, SqueletteCommandes, SqueletteCompte, SqueletteFormulaire, type Rubrique } from "./TableauCompte";
 import { Prix } from "./Prix";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
-import { lieu, telephoneLisible, type Magasin } from "@/lib/commande";
-import { sessionAcheteur, type SessionAcheteur, type Verification } from "@/lib/connexion";
+import { lieu, oublieAcheteur, telephoneLisible, type Magasin } from "@/lib/commande";
+import { canauxDe, sessionAcheteur, type SessionAcheteur, type Verification } from "@/lib/connexion";
 import { urlFichier } from "@/lib/photos";
 import { jourPrevu } from "@/lib/catalogue";
 import { t } from "@/lib/i18n";
@@ -162,6 +162,7 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
     return () => { window.removeEventListener("hashchange", lire); window.removeEventListener("popstate", lire); };
   }, []);
   const aller = (r: Rubrique) => {
+    if (r === "commandes" || r === "tableau") setRelectureCommandes((n) => n + 1);
     if (r !== rubrique) history.pushState(null, "", r === "tableau" ? window.location.pathname : `#${r}`);
     deplace.current = true;
     setRubrique(r);
@@ -229,6 +230,40 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
     };
   }, [pret, boutiqueId, relectureCommandes]);
 
+  // « Mes commandes » restait ouverte, et disait « en attente d'appel » une minute après l'e-mail « confirmée »
+  // (N037) : relue quand on revient à l'onglet ou à la rubrique, et toutes les trente secondes tant qu'une
+  // commande avance et que la page est à l'écran.
+  const enRoute = (commandes ?? []).some((c) => ["recue", "a_arbitrer", "confirmee", "expediee"].includes(c.statut));
+  useEffect(() => {
+    if (!pret) return;
+    let derniere = Date.now();
+    const relit = () => {
+      if (document.visibilityState !== "visible" || Date.now() - derniere < 3000) return;
+      derniere = Date.now();
+      setRelectureCommandes((n) => n + 1);
+    };
+    document.addEventListener("visibilitychange", relit);
+    window.addEventListener("pageshow", relit);
+    window.addEventListener("focus", relit);
+    const minuterie = enRoute ? window.setInterval(relit, 30_000) : undefined;
+    return () => {
+      document.removeEventListener("visibilitychange", relit);
+      window.removeEventListener("pageshow", relit);
+      window.removeEventListener("focus", relit);
+      window.clearInterval(minuterie);
+    };
+  }, [pret, enRoute]);
+
+  // Connecté par SMS : une commande passée au même numéro, mais depuis un compte ouvert par e-mail (N019) ?
+  const [ailleurs, setAilleurs] = useState(false);
+  const parSms = Boolean(session?.telephone);
+  useEffect(() => {
+    if (!pret || !parSms) return;
+    let actif = true;
+    supabaseNavigateur().rpc("commandes_autre_compte", { p_boutique_id: boutiqueId }).then(({ data }) => { if (actif) setAilleurs(data === true); });
+    return () => { actif = false; };
+  }, [pret, parSms, boutiqueId]);
+
   // Les demandes de SAV, avec le module ; relues après chaque demande.
   useEffect(() => {
     if (!pret || !sav) return;
@@ -257,10 +292,21 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
     };
   }, [pret, avis, boutiqueId, relectureAvis]);
 
-  async function deconnecter(partout = false) {
+  // Où se connecter ensuite : par e-mail, quand la commande est dans l'autre compte.
+  const [versEmail, setVersEmail] = useState(false);
+  async function deconnecter(partout = false, parEmail = false) {
+    // Avant de fermer la session : la connexion paraît dès qu'elle est fermée, et part de ce choix.
+    setVersEmail(parEmail);
     await supabaseNavigateur().auth.signOut({ scope: partout ? "global" : "local" });
+    // Sur un ordinateur partagé, rien ne reste : ni la page de fin de commande (son cookie), ni la saisie (N026).
+    oublieAcheteur(document.documentElement.dataset.boutique ?? "boutique");
+    await fetch("/commande/oublier", { method: "POST" }).catch(() => null);
     setRattache(false);
     setCommandes(null);
+    setAilleurs(false);
+    // Par e-mail ensuite : la connexion s'ouvre ici, sur l'adresse. Sinon la page repart de zéro : le navigateur
+    // garde en mémoire les pages déjà vues, la page « merci » comprise, et « Retour » les remontrait.
+    if (!parEmail) window.location.replace("/compte");
   }
 
   if (supprime) {
@@ -294,7 +340,7 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
     }
     return (
       <div className="compte-entree">
-        <Connexion titre={t.compte.connexionTitre} texte={t.compte.connexionTexte(verification)} verification={verification} motDePasse={motDePasse} />
+        <Connexion titre={t.compte.connexionTitre} texte={t.compte.connexionTexte(verification)} verification={verification} motDePasse={motDePasse && !versEmail} canalDabord={versEmail ? "email" : undefined} />
         <aside className="compte-avantages" aria-labelledby="compte-avantages-titre">
           <h2 id="compte-avantages-titre">{av.titre(joindre?.boutique ?? "")}</h2>
           <ul role="list">
@@ -313,6 +359,17 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
 
   const identifiant = session.telephone ? telephoneLisible(session.telephone) : session.email ?? "";
   const nomBoutique = joindre?.boutique ?? "La boutique";
+  const autreCompte = ailleurs ? (
+    <div className="compte-ailleurs" role="status">
+      <p><b>{t.compte.ailleursTitre}</b> {t.compte.ailleursTexte}</p>
+      <div className="compte-supprimer-actions">
+        {canauxDe(verification).includes("email") ? (
+          <button type="button" className="btn btn-primaire" onClick={() => void deconnecter(false, true)}>{t.compte.ailleursEmail}</button>
+        ) : null}
+        <a className="btn btn-second" href="/suivi">{t.compte.ailleursSuivi}</a>
+      </div>
+    </div>
+  ) : null;
   const reessayerCommandes = () => { setRelectureCommandes((n) => n + 1); };
   // Une commande corrigée : le carnet et le nom du compte ont pu l'être avec elle (public.corriger_ma_commande).
   const apresCorrection = () => { reessayerCommandes(); relireProfil(); };
@@ -329,6 +386,7 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
       <div className="compte-principal" ref={refPrincipal} tabIndex={-1} aria-labelledby="rubrique-titre">
       {rubrique === "tableau" ? (
         <>
+          {autreCompte}
           <Accueil profil={profil} commandes={commandes} erreur={erreurListe} reessayer={reessayerCommandes} aller={aller} motDePasse={motDePasse} />
           <MaFidelite boutiqueId={boutiqueId} />
         </>
@@ -347,6 +405,7 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
         <h2 id="rubrique-titre">{t.compte.espace.commandes}</h2>
         <p className="legende">{t.compte.espace.commandesTexte}</p>
       </header>
+      {autreCompte}
       {pro ? <EspacePro boutiqueId={boutiqueId} /> : null}
       {devis ? <MesDevis boutiqueId={boutiqueId} /> : null}
 

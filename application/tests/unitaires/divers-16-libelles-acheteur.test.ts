@@ -28,6 +28,14 @@ describe("corriger sa commande", () => {
   });
 });
 
+describe("garder une trace de sa commande", () => {
+  test("où part la confirmation, et le message WhatsApp déjà écrit", () => {
+    expect(fr.garder.parEmail("amira@exemple.tn")).toBe("La confirmation part à amira@exemple.tn.");
+    expect(fr.garder.parEmail(null)).toBe("La confirmation part à votre adresse e-mail.");
+    expect(fr.garder.messageWhatsapp("MAY-1", "196,000 TND")).toContain("la commande MAY-1 (196,000 TND)");
+  });
+});
+
 describe("la recherche, quand rien ne répond", () => {
   test("des conseils, ou les noms les plus proches", () => {
     expect(fr.recherche.resultatsConseils(1, "x")).toContain("un de nos conseils y répond");
