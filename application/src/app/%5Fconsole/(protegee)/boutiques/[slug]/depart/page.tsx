@@ -32,15 +32,17 @@ export default async function PageDepart({ params, searchParams }: {
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const b = await boutiqueDe(slug);
   if (!b) notFound();
-  const [{ data, error }, { data: fiche }] = await Promise.all([
+  const [{ data, error }, { data: fiche }, { data: sf }] = await Promise.all([
     clientService().rpc("console_depart", { p_acteur: user.id, p_boutique_id: b.id }),
     boutiqueConsole(slug),
+    clientService().rpc("console_facturation", { p_boutique_id: b.id }),
   ]);
   if (error) throw new Error(`Départ illisible : ${error.message}`);
   const e = data as Depart;
   const d = e.depart;
   const superAdmin = role === "super_admin";
   const demo = Boolean((fiche as { boutique?: { demonstration?: boolean } } | null)?.boutique?.demonstration);
+  const contrat = Boolean((sf as { lien?: { contrat?: string | null } | null } | null)?.lien?.contrat);
   const enCours = enCoursDit(e.en_cours);
   const base = `/boutiques/${slug}`;
 
@@ -92,7 +94,7 @@ export default async function PageDepart({ params, searchParams }: {
         {enCours.length ? (
           <p className="message message-attention dp-message">En ce moment : {enumere(enCours)}. Ses clients attendent : voyez avec le commerçant qui finit quoi avant de fermer.</p>
         ) : <p className="message message-succes dp-message">Aucune commande, aucun service après-vente ni devis en cours.</p>}
-        {demo ? null : <p className="aide">Son abonnement SkanFact continue tant que vous ne l&apos;arrêtez pas : <Link href={`${base}/facturation`} className="btn-lien">Facturation</Link>.</p>}
+        {!contrat ? null : <p className="aide">Son abonnement SkanFact continue tant que vous ne l&apos;arrêtez pas : <Link href={`${base}/facturation`} className="btn-lien">Facturation</Link>.</p>}
         {superAdmin ? (
           <form action={`${base}/statut`} method="post" className="formulaire carte-pied dp-formulaire">
             <input type="hidden" name="boutique_id" value={b!.id} />

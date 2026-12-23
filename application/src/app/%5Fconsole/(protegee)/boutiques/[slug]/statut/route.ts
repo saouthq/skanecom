@@ -102,10 +102,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
         ? courrielSuspendue({ nom, motif: MOTIFS_SUSPENSION[motif] ?? motif, message: mot.trim() || null, enCours: reste as EnCours, lien: backoffice }, k)
         : courrielRouverte({ nom, lien: backoffice }, k)))).phrase}`;
     }
+    // Rappelé seulement à une boutique dont un contrat court chez SkanFact : les autres n'ont rien à y arrêter (alpha, console).
+    const { data: sf } = suspend ? await clientService(ip).rpc("console_facturation", { p_boutique_id: boutiqueId }) : { data: null };
+    const contrat = Boolean((sf as { lien?: { contrat?: string | null } | null } | null)?.lien?.contrat);
     const message = equipeSeule
       ? "La boutique est ouverte pour son équipe seulement : ses visiteurs voient une page d'attente, son équipe voit la vitrine dans son éditeur (Apparence → Aperçu). Le jour venu : « Ouvrir au public », en haut de cette page."
       : statut === "active" ? "La boutique est ouverte : sa vitrine est servie d'ici quelques secondes."
-      : "La boutique est suspendue : sa vitrine n'est plus servie, et son équipe lit pourquoi en tête de son backoffice. Son abonnement SkanFact continue : il se suspend dans Facturation.";
+      : "La boutique est suspendue : sa vitrine n'est plus servie, et son équipe lit pourquoi en tête de son backoffice." + (contrat ? " Son abonnement SkanFact continue : il se suspend dans Facturation." : "");
     return vers(`/boutiques/${slug}?${new URLSearchParams({ ok: `${message}${ecrit}` })}`);
   });
 }
