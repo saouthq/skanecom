@@ -572,7 +572,9 @@ async function adressesExemple(proprio) {
       if (id) exemples.set("pages/[id]", `${BASE}/pages/${id}`);
     }
     // Un numéro de devis inventé : seulement quand l'écran Devis lui-même est introuvable (module fermé).
-    if (!exemples.has("devis/[numero]") && statuts.get("devis") === 404) exemples.set("devis/[numero]", `${BASE}/devis/DEV-00001`);
+    for (const m of ["devis/[numero]", "devis/[numero]/imprimer"]) {
+      if (!exemples.has(m) && statuts.get("devis") === 404) exemples.set(m, `${BASE}/${m.replace("[numero]", "DEV-00001")}`);
+    }
     exemples.set(INCONNU, `${BASE}/une-adresse-inconnue`);
     for (const m of MODELES) {
       if (!variable(m) && !aParametre.includes(m)) exemples.set(m, adresseFixe(m));

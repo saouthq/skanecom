@@ -3230,7 +3230,7 @@ if (section("4ter")) {
     }, 10000);
     return lu;
   };
-  let lien = "", numero = "", commande = "";
+  let lien = "", numero = "", commande = "", manque = 0;
   /** Le taux de TVA de la boutique (Réglages → Stock et achats), posé et retiré par l'API : le jeu de démo n'en a pas. */
   const cleService = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
   const QUINCAILLERIE = "00000000-0000-4000-8000-000000000002";
@@ -3287,7 +3287,11 @@ if (section("4ter")) {
     await page.keyboard.press("Enter");
     verifie((await lire(page.locator("main"))).includes(SOCIETE), "le client se retrouve par sa raison sociale");
     const casques = await ajoute("CAS-BLA", 60);
-    verifie(/9 en stock/.test(await lire(casques)) && /manque/i.test(await lire(casques)), `la ligne dit ce qui manque (${(await lire(casques)).slice(0, 160)})`);
+    // (neuf au départ ; un autre parcours a pu en vendre)
+    const [, reste] = (await lire(casques)).match(/Il manque (\d+) pièces?/) ?? [];
+    manque = Number(reste ?? 0);
+    const enStock = Number((await lire(casques)).match(/(\d+) en stock/)?.[1] ?? 0);
+    verifie(manque > 0 && manque + enStock === 60, `la ligne dit ce qui manque (${(await lire(casques)).slice(0, 160)})`);
     const forets = await ajoute("FC-4", 57);
     // Une remise qui tombe entre deux dixièmes : l'arrondi se dit (N038 : 55,575 devenu 55,600 sans un mot).
     await page.locator("#dv-remise").fill("2,5");
@@ -3347,7 +3351,7 @@ if (section("4ter")) {
   await etape("la commande sait ce qui manque ; le stock de la vitrine ne passe pas sous zéro", async () => {
     await page.goto(`${Q}/commandes/${commande}`, { waitUntil: "networkidle" });
     const fiche = await lire(page.locator("main"));
-    verifie(/Il manque 51 pièces/.test(fiche), "« Il manque 51 pièces » : neuf mises de côté, le reste attendu");
+    verifie(fiche.includes(`Il manque ${manque} pièces`), `« Il manque ${manque} pièces » : ce qu'il y a est mis de côté, le reste attendu`);
     verifie(fiche.includes("par chèque, 30 jours après la livraison"), "et elle se règle par chèque, à trente jours");
     await capture(page, "gestion-commande-attend-pieces");
     await page.goto(`${Q}?etape=precommandes`, { waitUntil: "networkidle" });
