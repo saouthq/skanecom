@@ -13,6 +13,7 @@ import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import { MOTIFS, lieuxActifs, type JournalStock } from "@/lib/gestion/stock";
 import { articleDuCodeBarres } from "@/lib/gestion/codes";
 import { ScanDansChamp } from "@/components/console/ScanDansChamp";
+import { Liste } from "@/components/console/Liste";
 
 export const metadata: Metadata = { title: "Journal du stock" };
 
@@ -67,16 +68,16 @@ export default async function Journal({
           <EnvoiAuChangement />
           <label className="champ">
             <span>Motif</span>
-            <select name="motif" defaultValue={motif}>
+            <Liste name="motif" defaultValue={motif}>
               <option value="">Tous</option>
               {Object.entries(MOTIFS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
+            </Liste>
           </label>
           <label className="champ">
             <span>Période</span>
-            <select name="jours" defaultValue={jours}>
+            <Liste name="jours" defaultValue={jours}>
               {PERIODES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
+            </Liste>
           </label>
           <label className="champ jr-recherche">
             <span>Produit, référence ou commande</span>

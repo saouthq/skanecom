@@ -12,6 +12,7 @@ import { themeDeLaBoutique } from "@/lib/theme";
 import { urlFichier } from "@/lib/photos";
 import { MOT_OUVERTURE, etatMaintenance } from "@/lib/maintenance";
 import { ETAPES_MISE_EN_PLACE, detailEtape, type CleEtape, type MiseEnPlace } from "@/lib/console/mise-en-place";
+import { Liste } from "@/components/console/Liste";
 
 /** Ce sans quoi une vitrine ouverte déçoit ou trompe : rien à vendre, personne pour répondre, ni mentions ni conditions, ni livreur. */
 const ESSENTIELLES: CleEtape[] = ["catalogue", "equipe", "legal", "conditions", "branchements"];
@@ -123,10 +124,10 @@ export default async function Boutique({ children, params }: {
                     <input type="hidden" name="confirme" value="1" />
                     <div className="champ">
                       <label htmlFor="su-motif">Pourquoi</label>
-                      <select id="su-motif" name="motif" className="entree" required defaultValue="">
+                      <Liste id="su-motif" name="motif" className="entree" required defaultValue="">
                         <option value="" disabled>Choisir un motif…</option>
                         {Object.entries(MOTIFS_SUSPENSION).map(([cle, titre]) => <option key={cle} value={cle}>{titre}</option>)}
-                      </select>
+                      </Liste>
                     </div>
                     <div className="champ">
                       <label htmlFor="su-message">Le message à son équipe <span className="discret">(lu en tête de son backoffice)</span></label>

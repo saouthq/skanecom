@@ -12,6 +12,7 @@ import { urlFichier } from "@/lib/photos";
 import { PhotoRedressee } from "@/components/console/PhotoRedressee";
 import { ChampsGoogle } from "@/components/console/ChampsGoogle";
 import { descriptionRayon, titreGoogle } from "@/lib/seo";
+import { Liste } from "@/components/console/Liste";
 
 export const metadata: Metadata = { title: "Rayons" };
 
@@ -186,10 +187,10 @@ export default async function Rayons({
                                     </div>
                                     <div className="champ">
                                       <label htmlFor={`parent-${r.id}`}>Dans le rayon</label>
-                                      <select id={`parent-${r.id}`} name="parent_id" defaultValue={r.parent_id ?? ""}>
+                                      <Liste id={`parent-${r.id}`} name="parent_id" defaultValue={r.parent_id ?? ""}>
                                         <option value="">À la racine (menu principal)</option>
                                         {parents.map((p) => <option key={p.id} value={p.id}>{libelleOption(p)}</option>)}
-                                      </select>
+                                      </Liste>
                                     </div>
                                   </div>
                                   <div className="champ">
@@ -279,10 +280,10 @@ export default async function Rayons({
                               {r.produits ? (
                                 <div className="champ">
                                   <label htmlFor={`vers-${r.id}`}>{r.produits > 1 ? `Ses ${r.produits} produits vont dans` : "Son produit va dans"}</label>
-                                  <select id={`vers-${r.id}`} name="vers" defaultValue={r.parent_id ?? ""}>
+                                  <Liste id={`vers-${r.id}`} name="vers" defaultValue={r.parent_id ?? ""}>
                                     <option value="">Sans rayon</option>
                                     {destinations.map((p) => <option key={p.id} value={p.id}>{libelleOption(p)}</option>)}
-                                  </select>
+                                  </Liste>
                                 </div>
                               ) : <p>Aucun produit n&apos;y est rangé.</p>}
                               {r.sous_rayons ? <p>{r.sous_rayons > 1 ? `Ses ${r.sous_rayons} sous-rayons remontent` : "Son sous-rayon remonte"} d&apos;un niveau.</p> : null}
@@ -319,10 +320,10 @@ export default async function Rayons({
                 </div>
                 <div className="champ">
                   <label htmlFor="nouveau-parent">Dans le rayon</label>
-                  <select id="nouveau-parent" name="parent_id" defaultValue={parentPropose}>
+                  <Liste id="nouveau-parent" name="parent_id" defaultValue={parentPropose}>
                     <option value="">À la racine (menu principal)</option>
                     {aPlat.filter((p) => p.niveau < NIVEAUX).map((p) => <option key={p.id} value={p.id}>{libelleOption(p)}</option>)}
-                  </select>
+                  </Liste>
                 </div>
                 <div className="champ">
                   <label htmlFor="nouveau-slug">Adresse <span className="facultatif">(tirée du nom si vide)</span></label>

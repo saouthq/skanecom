@@ -1,6 +1,7 @@
 import { Icone } from "@/components/console/Icone";
 import { Confirmation } from "@/components/console/Confirmation";
 import { formateMontant } from "@/lib/prix";
+import { Liste } from "@/components/console/Liste";
 
 /* ============================================================================
    LE RETOUR D'UN CLIENT — sur une commande livrée : les pièces qui reviennent,
@@ -161,16 +162,16 @@ export function RetourClient({ action, retours, peutRetourner, annulable = null,
             <div className="bo-retour-bas">
               <label className="champ">
                 <span>Pourquoi</span>
-                <select name="raison" defaultValue="" required>
+                <Liste name="raison" defaultValue="" required>
                   <option value="" disabled>Choisir un motif…</option>
                   {RAISONS_RETOUR.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
-                </select>
+                </Liste>
               </label>
               <label className="champ">
                 <span>Rendu au client</span>
-                <select name="mode_remboursement" defaultValue="especes">
+                <Liste name="mode_remboursement" defaultValue="especes">
                   {MODES_REMBOURSEMENT.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
-                </select>
+                </Liste>
               </label>
               <label className="champ bo-retour-montant">
                 <span>Montant rendu <span className="facultatif">(TND)</span></span>

@@ -20,7 +20,7 @@ mock.module("@/principaux.genere.json", () => ({ default: { maymar: "maymar.tn",
    avec l'instantané vide du dépôt (par un module qui l'importe), ou rester
    simulé par un autre fichier (mock.module est global au processus) ; il ne
    relirait pas l'instantané simulé ci-dessus. */
-const { hoteDe, resoudre } = (await import(`${RACINE}lib/annuaire.ts?instantane-simule`)) as typeof import("@/lib/annuaire");
+const { hoteDe, plusOuverte, resoudre } = (await import(`${RACINE}lib/annuaire.ts?instantane-simule`)) as typeof import("@/lib/annuaire");
 
 /* ---- La base simulée -------------------------------------------------------- */
 
@@ -278,6 +278,42 @@ describe("resoudre — un domaine de l'instantané (la base dit son état d'aujo
     base = () => json({}, 503);
     a(60_000);
     expect(await resoudre("maymar.tn")).toEqual({ etat: "fermee", statut: "fermee", nom: "Maymar", slug: "maymar" });
+  });
+});
+
+/* ---- plusOuverte : avant de servir « introuvable » -------------------------------- */
+
+describe("plusOuverte — une boutique suspendue depuis la dernière réponse", () => {
+  test("suspendue : la base est redemandée, et la page de fermeture suit aussitôt", async () => {
+    base = () => json([{ slug: "lac", nom: "Du Lac", statut: "active" }]);
+    await resoudre("lac.tn");
+    base = () => json([{ slug: "lac", nom: "Du Lac", statut: "suspendue" }]);
+    a(60_000);
+    expect(await plusOuverte("lac.tn")).toBe(true);
+    expect(await resoudre("lac.tn")).toEqual({ etat: "fermee", statut: "suspendue", nom: "Du Lac", slug: "lac" });
+  });
+  test("toujours ouverte : la page est vraiment introuvable, et la réponse vaut de nouveau cinq minutes", async () => {
+    base = () => json([{ slug: "ouverte", nom: "Ouverte", statut: "active" }]);
+    await resoudre("ouverte.tn");
+    a(60_000);
+    expect(await plusOuverte("ouverte.tn")).toBe(false);
+    appels.length = 0;
+    expect(await plusOuverte("ouverte.tn")).toBe(false); // redemandée il y a un instant
+    expect(appels).toHaveLength(0);
+  });
+  test("un domaine jamais vu, ou déjà fermé : rien à redemander", async () => {
+    expect(await plusOuverte("jamais-vu.tn")).toBe(false);
+    base = () => json([{ slug: "deja", nom: "Déjà", statut: "fermee" }]);
+    await resoudre("deja.tn");
+    a(5_000);
+    expect(await plusOuverte("deja.tn")).toBe(false);
+  });
+  test("la base ne répond pas : la dernière réponse vaut toujours", async () => {
+    base = () => json([{ slug: "panne", nom: "Panne", statut: "active" }]);
+    await resoudre("panne.tn");
+    base = () => json({}, 503);
+    a(60_000);
+    expect(await plusOuverte("panne.tn")).toBe(false);
   });
 });
 

@@ -10,6 +10,7 @@ import { exemplesProduit } from "@/lib/gestion/exemples";
 import { ChoixDeclinaisons } from "@/components/console/ChoixDeclinaisons";
 import { ChampCodeBarres } from "@/components/console/ChampCodeBarres";
 import { PhotoRedressee } from "@/components/console/PhotoRedressee";
+import { Liste } from "@/components/console/Liste";
 
 export const metadata: Metadata = { title: "Nouveau produit" };
 
@@ -63,10 +64,10 @@ export default async function NouveauProduit({ params, searchParams }: {
         <div className="deux-colonnes">
           <div className="champ">
             <label htmlFor="categorie">Rayon</label>
-            <select id="categorie" name="categorie_id" defaultValue={v.categorie_id ?? ""}>
+            <Liste id="categorie" name="categorie_id" defaultValue={v.categorie_id ?? ""}>
               <option value="">Sans rayon</option>
               {categories.map((c) => <option key={c.id} value={c.id}>{nomDe(c)}</option>)}
-            </select>
+            </Liste>
           </div>
           <div className="champ">
             <label htmlFor="marque">Marque <span className="facultatif">(facultatif)</span></label>

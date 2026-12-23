@@ -8,6 +8,7 @@ import { DUREES_SUPPORT, MODES_SUPPORT, heureSupport, resteSupport, type AccesSu
 import { ListeAcces } from "@/components/console/AccesSupport";
 import { Icone, type NomIcone } from "@/components/console/Icone";
 import { titreBoutique } from "@/lib/console/titre-boutique";
+import { Liste } from "@/components/console/Liste";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   return { title: await titreBoutique(params, "Support") };
@@ -108,9 +109,9 @@ export default async function Support({ params, searchParams }: {
             </fieldset>
             <div className="champ">
               <label htmlFor="sp-duree">Pendant</label>
-              <select id="sp-duree" name="minutes" defaultValue="60" className="entree">
+              <Liste id="sp-duree" name="minutes" defaultValue="60" className="entree">
                 {DUREES_SUPPORT.map((d) => <option key={d.minutes} value={d.minutes}>{d.libelle}</option>)}
-              </select>
+              </Liste>
               <p className="aide">L&apos;accès se ferme seul au bout de ce temps ; vous pouvez le fermer avant.</p>
             </div>
             <button type="submit" className="btn btn-primaire btn-bloc">

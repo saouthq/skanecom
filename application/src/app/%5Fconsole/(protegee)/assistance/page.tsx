@@ -9,6 +9,7 @@ import { exigeAdmin } from "@/lib/console/session";
 import type { DonneesFormules } from "@/lib/console/formules";
 import { age, quand } from "@/lib/gestion/libelles";
 import { CATEGORIES, ETAT_CONSOLE, LIBELLE_CATEGORIE, type ResumeTicket } from "@/lib/assistance";
+import { Liste } from "@/components/console/Liste";
 
 export const metadata: Metadata = { title: "Assistance" };
 
@@ -71,16 +72,16 @@ export default async function AssistanceConsole({
           <div className="tk-ouvrir-rang">
             <div className="champ">
               <label htmlFor="tk-pour">Boutique</label>
-              <select id="tk-pour" name="boutique" required defaultValue={v.pour ?? file.boutique?.slug ?? ""}>
+              <Liste id="tk-pour" name="boutique" required defaultValue={v.pour ?? file.boutique?.slug ?? ""}>
                 <option value="" disabled>Choisir…</option>
                 {boutiques.map((b) => <option key={b.id} value={b.slug}>{b.nom}{b.demonstration ? " (démonstration)" : ""}</option>)}
-              </select>
+              </Liste>
             </div>
             <div className="champ">
               <label htmlFor="tk-categorie">Catégorie</label>
-              <select id="tk-categorie" name="categorie" defaultValue={v.categorie ?? "probleme"}>
+              <Liste id="tk-categorie" name="categorie" defaultValue={v.categorie ?? "probleme"}>
                 {CATEGORIES.map((c) => <option key={c.cle} value={c.cle}>{c.court}</option>)}
-              </select>
+              </Liste>
             </div>
           </div>
           <div className="champ">

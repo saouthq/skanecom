@@ -38,6 +38,7 @@ import { phraseEcheance, type Echeance } from "@/lib/gestion/expiration";
 import { pastilleConfiance, type Confiance } from "@/lib/gestion/clients";
 import { etatAchats, libelleTaux, tauxMarge, type MargeCommande } from "@/lib/gestion/achats";
 import { TRANSPORTEURS, type CodeTransporteur } from "@/lib/transporteurs";
+import { Liste } from "@/components/console/Liste";
 
 /* ============================================================================
    LA FICHE D'UNE COMMANDE — en tête, le geste du moment, selon l'étape :
@@ -622,10 +623,10 @@ export default async function FicheCommande({
           {prise.peut_confier ? (
             <span className="bo-prise-confier">
               <label htmlFor="prise-qui" className="sr-only">Confier à</label>
-              <select id="prise-qui" name="qui" defaultValue={prise.pris_par ?? ""}>
+              <Liste id="prise-qui" name="qui" defaultValue={prise.pris_par ?? ""}>
                 <option value="">Personne</option>
                 {prise.equipe.map((m) => <option key={m.user_id} value={m.user_id}>{m.user_id === prise.moi ? `Moi (${m.email})` : m.email}</option>)}
-              </select>
+              </Liste>
               <button type="submit" className="btn btn-second btn-petit">Confier</button>
             </span>
           ) : prise.pris_par === prise.moi ? (

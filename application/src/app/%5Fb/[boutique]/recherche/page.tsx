@@ -11,7 +11,7 @@ import { listeProduits, type CriteresSql, type Liste, type TriSql } from "@/lib/
 import { chercheConseils } from "@/lib/conseils";
 import { champ, t } from "@/lib/i18n";
 import { dinarsVersMillimes } from "@/lib/prix";
-import { comprendre, motsUtiles, type Comprise } from "@/lib/recherche-phrase";
+import { comprendre, motsUtiles, nomme, type Comprise } from "@/lib/recherche-phrase";
 import { contactDe } from "@/lib/contact";
 
 /* La recherche lit son terme dans l'adresse (`?q=`) : c'est la seule page de
@@ -27,6 +27,18 @@ import { contactDe } from "@/lib/contact";
    Les conseils de la boutique qui répondent à la question se montrent aussi
    (public.chercher_conseils) : sous les pièces trouvées, ou d'abord quand
    aucune ne correspond à tous les mots. */
+
+/** Ce que la phrase comprise a trouvé, précédé des pièces qui portent ce nom : « valise cabine » est
+ *  un rayon et une taille, mais aussi la « Valise cabine business » — les suggestions la montraient,
+ *  la page la cachait (alpha, 23/12). */
+async function avecCellesDeCeNom(cadre: Cadre, requete: string, liste: Liste): Promise<Liste> {
+  const nom = motsUtiles(requete) ?? requete;
+  const exactes = (await listeProduits(cadre.boutique.id, { q: nom }, "pertinence", 1, 12)).produits.filter((p) => nomme(champ(p, "nom"), nom));
+  const dejaLa = new Set(liste.produits.map((p) => p.id));
+  const oubliees = exactes.filter((p) => !dejaLa.has(p.id));
+  const devant = new Set(exactes.map((p) => p.id));
+  return { ...liste, total: liste.total + oubliees.length, produits: [...exactes, ...liste.produits.filter((p) => !devant.has(p.id))] };
+}
 
 /** La phrase comprise, cherchée : avec ses mots restants, puis sans eux
  *  (`ignores` : les mots qui n'ont rien donné, dits à l'écran). */
@@ -50,10 +62,10 @@ async function chercheComprise(cadre: Cadre, requete: string): Promise<{ compris
   };
   if (comprise.reste) {
     const avecTexte = await listeProduits(cadre.boutique.id, { ...criteres, q: comprise.reste }, "pertinence", 1, 48);
-    if (avecTexte.total > 0) return { comprise, liste: avecTexte, ignores: null };
+    if (avecTexte.total > 0) return { comprise, liste: await avecCellesDeCeNom(cadre, requete, avecTexte), ignores: null };
   }
   const sansTexte = await listeProduits(cadre.boutique.id, criteres, "pertinence", 1, 48);
-  return sansTexte.total > 0 ? { comprise: { ...comprise, reste: "" }, liste: sansTexte, ignores: comprise.reste || null } : null;
+  return sansTexte.total > 0 ? { comprise: { ...comprise, reste: "" }, liste: await avecCellesDeCeNom(cadre, requete, sansTexte), ignores: comprise.reste || null } : null;
 }
 
 export const metadata: Metadata = {

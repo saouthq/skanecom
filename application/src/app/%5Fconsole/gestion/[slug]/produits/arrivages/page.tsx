@@ -11,6 +11,7 @@ import { Prix } from "@/components/Prix";
 import { etatAchats, type AchatsArrivages } from "@/lib/gestion/achats";
 import { NavStock } from "@/components/console/NavStock";
 import { lieuxActifs, lieuxDe, type Lieu } from "@/lib/gestion/stock";
+import { Liste } from "@/components/console/Liste";
 
 export const metadata: Metadata = { title: "Arrivages" };
 
@@ -214,9 +215,9 @@ function CarteArrivage({ a, base, action, maintenant, achat, lieux }: {
               {lieux.length > 1 ? (
                 <label className="champ ar-lieu">
                   <span>Les pièces entrent dans</span>
-                  <select name="lieu" className="entree rc-lieu" defaultValue={lieux.find((l) => l.recoit_les_arrivages)?.id ?? lieux[0].id}>
+                  <Liste name="lieu" className="entree rc-lieu" defaultValue={lieux.find((l) => l.recoit_les_arrivages)?.id ?? lieux[0].id}>
                     {lieux.map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}
-                  </select>
+                  </Liste>
                 </label>
               ) : null}
               <button type="submit" className="btn btn-primaire"><Icone nom="colis" taille={15} /> Enregistrer la réception</button>

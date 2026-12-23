@@ -11,6 +11,7 @@ import { formateMontant } from "@/lib/prix";
 import { adresseVitrine } from "@/lib/console/libelles";
 import { cadreDeGestion } from "@/lib/gestion/pages";
 import { PEUT_PROMOUVOIR, pluriel, type ApercuPrix, type EcranPrixBarres, type OperationPrix } from "@/lib/gestion/promotions";
+import { Liste } from "@/components/console/Liste";
 
 export const metadata: Metadata = { title: "Prix barrés" };
 
@@ -135,12 +136,12 @@ export default async function PrixBarres({
                 <label htmlFor="pb-rayon">Le rayon</label>
                 {/* La clé : un select ne relit pas sa valeur par défaut ; après
                     l'aperçu, il repart de celle que l'adresse porte. */}
-                <select id="pb-rayon" name="rayon" defaultValue={saisie.rayon} key={saisie.rayon}>
+                <Liste id="pb-rayon" name="rayon" defaultValue={saisie.rayon} key={saisie.rayon}>
                   <option value="">Tout le catalogue ({pluriel(ecran.declinaisons, "déclinaison")})</option>
                   {ecran.rayons.map((r) => (
                     <option key={r.id} value={r.id}>{r.nom} ({pluriel(r.declinaisons, "déclinaison")})</option>
                   ))}
-                </select>
+                </Liste>
               </div>
               <div className="champ">
                 <label htmlFor="pb-remise">La remise</label>

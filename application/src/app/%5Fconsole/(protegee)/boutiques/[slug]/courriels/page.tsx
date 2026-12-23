@@ -9,6 +9,7 @@ import { titreBoutique } from "@/lib/console/titre-boutique";
 import { adresseOuEtat, ceQuePart, domaineSuggere, LIBELLES_STATUT_DOMAINE, quandLisible, type CourrielsBoutique } from "@/lib/console/courriels";
 import { fournisseurCourant, hoteRelatif, LIBELLES_FOURNISSEUR, type Enregistrement } from "@/lib/courriels/domaines";
 import { MODELES_ESSAI } from "@/lib/courriels/essai";
+import { Liste } from "@/components/console/Liste";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   return { title: await titreBoutique(params, "E-mails") };
@@ -185,9 +186,9 @@ export default async function CourrielsDeLaBoutique({ params, searchParams }: {
             </div>
             <div className="champ">
               <label htmlFor="ce-modele">Le modèle</label>
-              <select id="ce-modele" name="modele" className="entree" defaultValue="code">
+              <Liste id="ce-modele" name="modele" className="entree" defaultValue="code">
                 {MODELES_ESSAI.filter((x) => x.boutique).map((x) => <option key={x.cle} value={x.cle}>{x.libelle}</option>)}
-              </select>
+              </Liste>
             </div>
             <div className="ce-gestes">
               <button type="submit" className="btn btn-second"><Icone nom="courriel" taille={16} /> Envoyer l&apos;essai</button>

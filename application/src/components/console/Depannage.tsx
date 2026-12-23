@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Icone } from "./Icone";
 import { dateJournal } from "@/lib/console/libelles";
 import { MOT_OUVERTURE } from "@/lib/maintenance";
+import { Liste } from "@/components/console/Liste";
 
 /* ============================================================================
    LE DÉPANNAGE — les gestes quand quelque chose casse, au même endroit :
@@ -78,10 +79,10 @@ export function DepannagePlateforme({ m, boutiques, choisie, superAdmin, message
       <form action="/etat/remede" method="post" className="formulaire dp-boutique">
         <div className="champ">
           <label htmlFor="dp-boutique">La boutique</label>
-          <select id="dp-boutique" name="boutique" defaultValue={boutiques.find((b) => b.slug === choisie) ? `${boutiques.find((b) => b.slug === choisie)!.id}:${choisie}` : ""} required>
+          <Liste id="dp-boutique" name="boutique" defaultValue={boutiques.find((b) => b.slug === choisie) ? `${boutiques.find((b) => b.slug === choisie)!.id}:${choisie}` : ""} required>
             <option value="" disabled>Choisir…</option>
             {boutiques.map((b) => <option key={b.id} value={`${b.id}:${b.slug}`}>{b.nom}{b.demonstration ? " (démonstration)" : ""}</option>)}
-          </select>
+          </Liste>
         </div>
         <div className="dp-gestes">
           <input type="hidden" name="retour" value="etat" />

@@ -15,6 +15,7 @@ import { RayonVisible } from "@/components/console/RayonVisible";
 import { ScanVersFiche } from "@/components/console/ScanVersFiche";
 import { RaccourciRecherche } from "@/components/console/Raccourcis";
 import { BarreCatalogue } from "@/components/console/BarreCatalogue";
+import { Liste } from "@/components/console/Liste";
 
 export const metadata: Metadata = { title: "Catalogue" };
 
@@ -230,17 +231,17 @@ export default async function Catalogue({
             {marques.length > 1 ? (
               <label>
                 <span>Marque</span>
-                <select name="marque" className="entree" defaultValue={marque ?? ""} data-envoi-auto>
+                <Liste name="marque" className="entree" defaultValue={marque ?? ""} data-envoi-auto>
                   <option value="">Toutes ({totalEtat})</option>
                   {marques.map((m) => <option key={m.nom} value={m.nom}>{m.nom} ({m.compte})</option>)}
-                </select>
+                </Liste>
               </label>
             ) : null}
             <label>
               <span>Trier</span>
-              <select name="tri" className="entree" defaultValue={tri} data-envoi-auto>
+              <Liste name="tri" className="entree" defaultValue={tri} data-envoi-auto>
                 {TRIS_CATALOGUE.map((t) => <option key={t.cle} value={t.cle}>{t.libelle}</option>)}
-              </select>
+              </Liste>
             </label>
             <noscript><button type="submit" className="btn btn-second">Voir</button></noscript>
           </form>

@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(19);
+select plan(22);
 
 -- Portes
 reset role; select tests.anonyme();
@@ -64,6 +64,15 @@ insert into public.reglages (boutique_id, cle, valeur) values (tests.id('A'), 'l
 on conflict (boutique_id, cle) do update set valeur = excluded.valeur;
 select tests.service();
 select is(public.console_facturation(tests.id('A')) ->> 'matricule', '1234567A/M/000', 'le matricule déclaré par la boutique se lit');
+select is(public.console_facturation(tests.id('A')) ->> 'matricule_de', 'mentions', 'et vient de ses mentions légales');
+-- Sans mentions légales : celui que l'équipe SkanEcom a noté sur la fiche du client.
+reset role;
+delete from public.reglages where boutique_id = tests.id('A') and cle = 'legal.matricule_fiscal';
+insert into plateforme.contacts_boutiques (boutique_id, matricule) values (tests.id('A'), '7654321B/M/000')
+on conflict (boutique_id) do update set matricule = excluded.matricule;
+select tests.service();
+select is(public.console_facturation(tests.id('A')) ->> 'matricule', '7654321B/M/000', 'sans mentions légales : celui de la fiche du client');
+select is(public.console_facturation(tests.id('A')) ->> 'matricule_de', 'fiche', 'et l''écran dit d''où il vient');
 
 select * from finish();
 rollback;

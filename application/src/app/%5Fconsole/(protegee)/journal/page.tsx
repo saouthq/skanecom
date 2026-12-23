@@ -8,6 +8,7 @@ import { clientService } from "@/lib/console/service";
 import { exigeAdmin } from "@/lib/console/session";
 import { GENRES_JOURNAL, detailJournal, jourValide, libelleAction } from "@/lib/console/journal";
 import type { DonneesFormules } from "@/lib/console/formules";
+import { Liste } from "@/components/console/Liste";
 
 export const metadata: Metadata = { title: "Journal" };
 
@@ -129,15 +130,15 @@ export default async function Journal({ searchParams }: { searchParams: Promise<
       <EnTetePage titre="Journal" description="Chaque geste fait sur la plateforme, par qui et d'où : la console, et les réglages des back-offices." actions={onglets} />
       <form action="/journal" method="get" className="jr-filtres">
         <label className="sr-only" htmlFor="jr-boutique">Boutique</label>
-        <select id="jr-boutique" className="entree" name="boutique" defaultValue={choisie?.slug ?? ""}>
+        <Liste id="jr-boutique" className="entree" name="boutique" defaultValue={choisie?.slug ?? ""}>
           <option value="">Toutes les boutiques</option>
           {boutiques.map((b) => <option key={b.id} value={b.slug}>{b.nom}</option>)}
-        </select>
+        </Liste>
         <label className="sr-only" htmlFor="jr-genre">Genre de geste</label>
-        <select id="jr-genre" className="entree" name="genre" defaultValue={genre?.cle ?? ""}>
+        <Liste id="jr-genre" className="entree" name="genre" defaultValue={genre?.cle ?? ""}>
           <option value="">Tous les gestes</option>
           {GENRES_JOURNAL.map((g) => <option key={g.cle} value={g.cle}>{g.titre}</option>)}
-        </select>
+        </Liste>
         <span className="jr-periode">
           <label htmlFor="jr-du">Du</label>
           <input id="jr-du" className="entree" type="date" name="du" defaultValue={du ?? ""} />

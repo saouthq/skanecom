@@ -10,6 +10,7 @@ import { courrielChangementEmail, courrielCode, courrielInvitation, courrielLett
 import type { Courriel } from "@/lib/courriels/modele";
 import { courrielCommande, type CourrielDu } from "@/lib/courriels/commandes";
 import { commandeExemple } from "@/lib/courriels/essai";
+import { Liste } from "@/components/console/Liste";
 
 export const metadata: Metadata = { title: "E-mails" };
 
@@ -71,9 +72,9 @@ export default async function Courriels({ searchParams }: { searchParams: Promis
         {/* Une liste, pas une rangée d'onglets : elle tient à trente boutiques comme à trois. */}
         <form action="/courriels" method="get" className="crl-boutique">
           <label htmlFor="crl-boutique">Aux couleurs de</label>
-          <select id="crl-boutique" name="boutique" className="entree" defaultValue={choisie?.slug} data-envoi-auto>
+          <Liste id="crl-boutique" name="boutique" className="entree" defaultValue={choisie?.slug} data-envoi-auto>
             {boutiques.map((b) => <option key={b.slug} value={b.slug}>{b.nom}</option>)}
-          </select>
+          </Liste>
           {p.vue ? <input type="hidden" name="vue" value={p.vue} /> : null}
           {vu && vu.cle !== exemples[0]?.cle ? <input type="hidden" name="courriel" value={vu.cle} /> : null}
           <noscript><button type="submit" className="btn btn-second btn-petit">Voir</button></noscript>

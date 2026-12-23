@@ -4,6 +4,7 @@ import {
 } from "@/lib/console/skanfact";
 import { deNom } from "@/lib/console/libelles";
 import { Icone } from "./Icone";
+import { Liste } from "@/components/console/Liste";
 
 /* L'ABONNEMENT D'UNE BOUTIQUE (onglet Facturation, brique 130 de SkanFact) —
    le contrat de « Facturation récurrente » de son client : suivi (prix,
@@ -165,17 +166,17 @@ export function AbonnementSkanFact({ base, config, nom, suivi, contrats, valeurs
               </div>
               <div className="champ">
                 <label htmlFor="fa-tva">TVA</label>
-                <select id="fa-tva" name="tva" className="entree" defaultValue={valeurs.tva ?? "19"}>
+                <Liste id="fa-tva" name="tva" className="entree" defaultValue={valeurs.tva ?? "19"}>
                   {["19", "13", "7", "0"].map((t) => <option key={t} value={t}>{t} %</option>)}
-                </select>
+                </Liste>
               </div>
               <div className="champ">
                 <label htmlFor="fa-periode">Période</label>
-                <select id="fa-periode" name="periode" className="entree" defaultValue={valeurs.periode ?? "mois"}>
+                <Liste id="fa-periode" name="periode" className="entree" defaultValue={valeurs.periode ?? "mois"}>
                   {(Object.keys(PERIODES) as ContratSkanFact["periode"][]).map((p) => (
                     <option key={p} value={p}>{PERIODES[p].replace(/^chaque /, "").replace(/^./, (c) => c.toUpperCase())}</option>
                   ))}
-                </select>
+                </Liste>
               </div>
               <div className="champ">
                 <label htmlFor="fa-prochaine">Première facture le</label>

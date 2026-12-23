@@ -12,6 +12,7 @@ import { urlFichier } from "@/lib/photos";
 import { NavStock } from "@/components/console/NavStock";
 import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import { FILTRES_ETAT, lieuxActifs, lieuxDe, type EtatStock } from "@/lib/gestion/stock";
+import { Liste } from "@/components/console/Liste";
 
 export const metadata: Metadata = { title: "Tout le stock" };
 
@@ -87,13 +88,13 @@ export default async function ToutLeStock({
           {rayons.length ? (
             <label className="champ">
               <span>Rayon</span>
-              <select name="rayon" defaultValue={rayon}>
+              <Liste name="rayon" defaultValue={rayon}>
                 <option value="">Tous les rayons</option>
                 {rayons.filter((x) => !x.parent_id).map((x) => (
                   [<option key={x.id} value={x.id}>{nomRayon(x)}</option>,
                     ...rayons.filter((s) => s.parent_id === x.id).map((s) => <option key={s.id} value={s.id}>— {nomRayon(s)}</option>)]
                 ))}
-              </select>
+              </Liste>
             </label>
           ) : null}
           <button type="submit" className="btn btn-second">Chercher</button>

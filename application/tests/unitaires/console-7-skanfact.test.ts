@@ -380,6 +380,13 @@ describe("les lectures : chercher un client, sa situation", () => {
     expect(appels[0].signal).toBeInstanceOf(AbortSignal);
   });
 
+  test("chercherClients : rien sous cette écriture, le matricule se cherche sous les autres", async () => {
+    const client = { id: "c1", raison_sociale: "Maymar SARL", identifiant: "1234567A/M/000" };
+    repondre = () => Response.json({ clients: appels.at(-1)!.url.endsWith("1234567A%2FM%2F000") ? [client] : [] });
+    expect(await chercherClients(CONFIG, "1234567/A/M/000")).toEqual({ ok: true, donnees: [client] } as never);
+    expect(appels.map((x) => decodeURIComponent(x.url.split("=")[1]))).toEqual(["1234567/A/M/000", "1234567A/M/000"]);
+  });
+
   test("chercherClients : une réponse sans liste donne une liste vide", async () => {
     repondre = () => Response.json({});
     expect(await chercherClients(CONFIG, "x")).toEqual({ ok: true, donnees: [] });

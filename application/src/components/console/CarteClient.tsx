@@ -100,7 +100,7 @@ export function CarteClient({ slug, boutiqueId, contact, retour }: {
             </div>
             <div className="champ">
               <label htmlFor="cl-matricule">Matricule fiscal</label>
-              <input id="cl-matricule" name="matricule" className="entree" maxLength={40} defaultValue={c?.matricule ?? ""} autoComplete="off" placeholder="1234567/A/M/000" />
+              <input id="cl-matricule" name="matricule" className="entree" maxLength={40} defaultValue={c?.matricule ?? ""} autoComplete="off" placeholder="1234567A/M/000" />
             </div>
             <div className="champ">
               <label htmlFor="cl-adresse">Adresse</label>

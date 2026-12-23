@@ -138,3 +138,15 @@ export async function resoudre(hote: string): Promise<Resolution> {
     return connu?.resolution ?? { etat: "injoignable" };
   }
 }
+
+/** Une boutique qu'on vient de suspendre reste « ouverte » dans la mémoire d'un Worker jusqu'à cinq
+ *  minutes, et ses pages y sont introuvables : le visiteur lisait « Page introuvable » de la console au
+ *  lieu de « momentanément fermée » (alpha, 23/12). Avant de servir une page introuvable, le Worker
+ *  redemande donc à la base (src/worker.ts) — sauf si la réponse a moins de dix secondes. Vrai : la
+ *  boutique n'est plus ouverte, la page se redemande. Une base muette : faux, rien ne change. */
+export async function plusOuverte(hote: string): Promise<boolean> {
+  const connu = memoire.get(hote);
+  if (!connu || connu.resolution.etat !== "boutique" || connu.expire - Date.now() > DUREE_CONNU - DUREE_FERMEE) return false;
+  connu.expire = 0;
+  return (await resoudre(hote)).etat !== "boutique";
+}

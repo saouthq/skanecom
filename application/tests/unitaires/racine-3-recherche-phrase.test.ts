@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { comprendre, motsUtiles, normalise, type ContexteRecherche } from "@/lib/recherche-phrase";
+import { comprendre, motsUtiles, nomme, normalise, type ContexteRecherche } from "@/lib/recherche-phrase";
 
 /* « valise cabine noire à moins de 200 dinars » devient : le rayon Valises,
    la taille Cabine 55 cm, la couleur Noir, au plus 200 TND. Ne se comprend
@@ -330,5 +330,17 @@ describe("motsUtiles — ce qu'une question nomme", () => {
     expect(motsUtiles("valise cabine")).toBeNull();
     expect(motsUtiles("comment choisir ?")).toBeNull();
     expect(motsUtiles("")).toBeNull();
+  });
+});
+
+describe("nomme — une pièce qui porte ce nom", () => {
+  test("tous les mots cherchés sont dans le nom, au pluriel et sans accent aussi", () => {
+    expect(nomme("Valise cabine business", "valise cabine")).toBe(true);
+    expect(nomme("Valise cabine business", "Valises cabine")).toBe(true);
+    expect(nomme("Étui à lunettes", "etui lunette")).toBe(true);
+  });
+  test("un mot absent, ou rien de cherché : non", () => {
+    expect(nomme("Valise rigide ABS", "valise cabine")).toBe(false);
+    expect(nomme("Valise rigide ABS", "")).toBe(false);
   });
 });

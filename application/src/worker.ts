@@ -2,6 +2,7 @@ import entree from "vinext/server/fetch-handler";
 import { oublierJetonInterne, tirerJetonInterne } from "@/lib/console/interne";
 import { pagePanne } from "@/lib/maintenance";
 import { politiquePublique } from "@/lib/cache-public";
+import { hoteDe, plusOuverte } from "@/lib/annuaire";
 
 export * from "vinext/server/fetch-handler";
 
@@ -35,7 +36,11 @@ const worker = {
   // mais la page « Un contretemps », qui réessaie seule.
   async fetch(requete: Request, env: unknown, ctx: Contexte): Promise<Response> {
     try {
-      const r = await application.fetch(requete, env, ctx);
+      let r = await application.fetch(requete, env, ctx);
+      // Introuvable parce que la boutique vient d'être suspendue : sa page de fermeture, pas la nôtre.
+      if (r.status === 404 && pageDemandee(requete) && await plusOuverte(hoteDe(requete.headers.get("host") ?? new URL(requete.url).host))) {
+        r = await application.fetch(requete, env, ctx);
+      }
       if (r.status >= 500 && pageDemandee(requete) && !(r.headers.get("content-type") ?? "").includes("text/html")) {
         console.error(`page en panne (${r.status}) : ${new URL(requete.url).pathname} ${(await r.text().catch(() => "")).slice(0, 200)}`);
         return pagePanne();

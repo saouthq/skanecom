@@ -8,6 +8,7 @@ import { exigeAdmin } from "@/lib/console/session";
 import { dateJournal } from "@/lib/console/libelles";
 import { numeroLisible } from "@/lib/legal";
 import type { Metier } from "@/lib/console/metiers";
+import { Liste } from "@/components/console/Liste";
 import {
   ETAPES_PROSPECT, LIBELLE_ETAPE, SOURCES_PROSPECT, aRelancer, aujourdhui, echeance, enCours, lienCreation,
   type EtapeProspect, type Prospect,
@@ -158,9 +159,9 @@ export default async function Prospects({ searchParams }: { searchParams: Promis
                             <form action="/prospects/etape" method="post" className="formulaire pr-etape">
                               <input type="hidden" name="id" value={p.id} />
                               <label htmlFor={`pe-${p.id}`}>Étape</label>
-                              <select id={`pe-${p.id}`} name="etape" defaultValue={p.etape} data-envoi-auto>
+                              <Liste id={`pe-${p.id}`} name="etape" defaultValue={p.etape} data-envoi-auto>
                                 {ETAPES_PROSPECT.filter((x) => x.code !== "perdu").map((x) => <option key={x.code} value={x.code}>{x.libelle}</option>)}
-                              </select>
+                              </Liste>
                               <noscript><button type="submit" className="btn btn-second btn-petit">Changer</button></noscript>
                             </form>
                             <form action="/prospects/etape" method="post" className="formulaire pr-perdu">
@@ -246,10 +247,10 @@ function FormProspect({ p, metiers, saisie = {} }: { p: Prospect | null; metiers
         </div>
         <div className="champ">
           <label htmlFor={`pr-metier-${id}`}>Métier</label>
-          <select id={`pr-metier-${id}`} name="metier" defaultValue={val("metier")}>
+          <Liste id={`pr-metier-${id}`} name="metier" defaultValue={val("metier")}>
             <option value="">À préciser</option>
             {metiers.map((m) => <option key={m.code} value={m.code}>{m.nom}</option>)}
-          </select>
+          </Liste>
         </div>
       </div>
       {/* La prochaine action se lit en entier ; sa date, à sa mesure, dessous. */}
@@ -270,9 +271,9 @@ function FormProspect({ p, metiers, saisie = {} }: { p: Prospect | null; metiers
           </div>
           <div className="champ">
             <label htmlFor={`pr-source-${id}`}>D&apos;où il vient</label>
-            <select id={`pr-source-${id}`} name="source" defaultValue={p?.source ?? saisie.source ?? "autre"}>
+            <Liste id={`pr-source-${id}`} name="source" defaultValue={p?.source ?? saisie.source ?? "autre"}>
               {Object.entries(SOURCES_PROSPECT).map(([c, l]) => <option key={c} value={c}>{l}</option>)}
-            </select>
+            </Liste>
           </div>
           <div className="champ">
             <label htmlFor={`pr-note-${id}`}>Note</label>

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Icone } from "./Icone";
+import { Liste } from "@/components/console/Liste";
 
 /* ============================================================================
    LES GESTES GROUPÉS DU CATALOGUE — chaque ligne a sa case (input
@@ -132,11 +133,11 @@ export function BarreCatalogue({ formulaire, total, rayons, marques }: {
         <p id="cl-rayon-titre" className="confirmation-titre">Ranger {produits} dans un rayon</p>
         <label className="champ">
           <span className="sr-only">Rayon</span>
-          <select name="valeur_rayon" form={formulaire} defaultValue="" className="entree">
+          <Liste name="valeur_rayon" form={formulaire} defaultValue="" className="entree">
             <option value="" disabled>Choisir le rayon…</option>
             {rayons.map((r) => <option key={r.id} value={r.id}>{r.nom}</option>)}
             <option value="__sans">Sans rayon</option>
-          </select>
+          </Liste>
         </label>
         <p className="confirmation-texte">Le geste s&apos;annule pendant 24 heures.</p>
         <div className="confirmation-gestes">

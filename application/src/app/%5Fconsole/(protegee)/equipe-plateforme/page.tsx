@@ -9,6 +9,7 @@ import { clientService } from "@/lib/console/service";
 import { exigeAdmin } from "@/lib/console/session";
 import { COOKIE_LIEN_ADMIN, LIBELLES_ROLE_PLATEFORME, ROLES_PLATEFORME, type AdministrateurPlateforme } from "@/lib/console/equipe-plateforme";
 import { courrielsBranches } from "@/lib/courriels/envoi";
+import { Liste } from "@/components/console/Liste";
 
 export const metadata: Metadata = { title: "Équipe SkanEcom" };
 
@@ -99,9 +100,9 @@ export default async function EquipePlateforme({ searchParams }: { searchParams:
                   <form action="/equipe-plateforme/changer" method="post" className="ep-gestes">
                     <input type="hidden" name="user_id" value={a.user_id} />
                     <label className="sr-only" htmlFor={`ep-role-${a.user_id}`}>Rôle de {a.email}</label>
-                    <select id={`ep-role-${a.user_id}`} className="entree" name="role" defaultValue={a.role}>
+                    <Liste id={`ep-role-${a.user_id}`} className="entree" name="role" defaultValue={a.role}>
                       {ROLES_PLATEFORME.map((r) => <option key={r.code} value={r.code}>{r.titre}</option>)}
-                    </select>
+                    </Liste>
                     <button type="submit" name="geste" value="role" className="btn btn-second btn-petit">Changer</button>
                     <button type="submit" name="geste" value="retirer" className="btn btn-danger btn-petit" aria-label={`Retirer ${a.email} de l'équipe SkanEcom`}>Retirer</button>
                   </form>

@@ -12,6 +12,7 @@ import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { Semaine, TuileBoutique } from "@/components/console/TuileBoutique";
 import { SANS_FORMULE } from "@/lib/console/formules";
+import { Liste } from "@/components/console/Liste";
 
 export const metadata: Metadata = { title: "Boutiques" };
 
@@ -229,25 +230,25 @@ export default async function Tableau({ searchParams }: { searchParams: Promise<
               <input id="pl-q" name="q" type="search" className="entree" defaultValue={f.q} placeholder="Nom ou domaine" autoComplete="off" />
             </span>
             <label className="sr-only" htmlFor="pl-statut">Statut</label>
-            <select id="pl-statut" name="statut" className="entree" defaultValue={f.statut} data-envoi-auto>
+            <Liste id="pl-statut" name="statut" className="entree" defaultValue={f.statut} data-envoi-auto>
               {STATUTS_FILTRE.map((x) => <option key={x.cle} value={x.cle}>{x.titre}{x.cle === "fermee" && fermees ? ` (${fermees})` : ""}</option>)}
-            </select>
+            </Liste>
             <label className="sr-only" htmlFor="pl-formule">Formule</label>
-            <select id="pl-formule" name="formule" className="entree" defaultValue={f.formule} data-envoi-auto>
+            <Liste id="pl-formule" name="formule" className="entree" defaultValue={f.formule} data-envoi-auto>
               <option value="">Toute formule</option>
               {formules.formules.map((x) => <option key={x.code} value={x.code}>{x.nom}</option>)}
               <option value="sur-mesure">{SANS_FORMULE}</option>
-            </select>
+            </Liste>
             <label className="sr-only" htmlFor="pl-type">Clientes ou démonstrations</label>
-            <select id="pl-type" name="type" className="entree" defaultValue={f.type} data-envoi-auto>
+            <Liste id="pl-type" name="type" className="entree" defaultValue={f.type} data-envoi-auto>
               <option value="">Clientes et démos</option>
               <option value="clientes">Clientes</option>
               <option value="demos">Démos</option>
-            </select>
+            </Liste>
             <label className="sr-only" htmlFor="pl-tri">Trier</label>
-            <select id="pl-tri" name="tri" className="entree" defaultValue={f.tri} data-envoi-auto>
+            <Liste id="pl-tri" name="tri" className="entree" defaultValue={f.tri} data-envoi-auto>
               {TRIS.map((x) => <option key={x.cle} value={x.cle}>{x.cle ? `Tri : ${x.titre.toLowerCase()}` : x.titre}</option>)}
-            </select>
+            </Liste>
             <button type="submit" className="btn btn-second">Filtrer</button>
           </form>
           <div className="pl-filtres-pied">

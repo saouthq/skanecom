@@ -115,6 +115,14 @@ export function motsUtiles(phrase: string): string | null {
   return reste.length >= 2 && reste !== tous.join(" ") ? reste : null;
 }
 
+/** Ce nom porte-t-il tous les mots de la recherche (« valise cabine » → « Valise cabine business »),
+ *  au singulier comme au pluriel, accents ignorés ? */
+export function nomme(nom: string, recherche: string): boolean {
+  const duNom = mots(nom);
+  const cherches = mots(recherche);
+  return cherches.length > 0 && cherches.every((m) => duNom.some((n) => accorde(n, m)));
+}
+
 /** Les montants : « 200 », « 200dt », « 1 200 », « 199,5 ». Une espace ne
  *  sépare les milliers que devant trois chiffres : « moins de 200, 4 roues »
  *  s'arrête à 200, et non à 2004. */

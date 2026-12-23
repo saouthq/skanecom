@@ -9,6 +9,7 @@ import { adresseDesCodes, useArticleDuCode } from "./CodesBarres";
 import { urlFichier } from "@/lib/photos";
 import type { ProduitReception } from "@/lib/gestion/reception";
 import type { Arrivage } from "@/lib/gestion/arrivages";
+import { Liste } from "@/components/console/Liste";
 
 /* ============================================================================
    ANNONCER UN ARRIVAGE (ou le changer tant qu'il est attendu) — son nom, sa
@@ -141,10 +142,10 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
           <div className="champ">
             <input type="hidden" name="achats" value="1" />
             <label htmlFor={id("fournisseur")}>Fournisseur</label>
-            <select id={id("fournisseur")} name="fournisseur_id" className="entree" defaultValue={achats.fournisseur_id ?? ""}>
+            <Liste id={id("fournisseur")} name="fournisseur_id" className="entree" defaultValue={achats.fournisseur_id ?? ""}>
               <option value="">Sans fournisseur</option>
               {achats.fournisseurs.map((f) => <option key={f.id} value={f.id}>{f.nom}</option>)}
-            </select>
+            </Liste>
           </div>
         ) : null}
         <div className="champ ar-champ-note">

@@ -30,6 +30,7 @@ import { CANAUX, nomMois, type DonneesConsommation } from "@/lib/console/consomm
 import { Mesure } from "@/components/console/JaugeEnvois";
 import { resumeEcarts, type DonneesDroits } from "@/lib/console/droits";
 import { configSkanFact } from "@/lib/console/skanfact";
+import { Liste } from "@/components/console/Liste";
 
 /** Ce que rend public.console_tableau pour une boutique, sur la période. */
 type Activite = { id: string; recues: number; livrees: number; refusees: number; chiffre: number; precedent: { recues: number; chiffre: number } };
@@ -465,10 +466,10 @@ export default async function FicheBoutique({ params, searchParams }: {
             ) : <form action={`/boutiques/${b.slug}/formule`} method="post" className="carte-pied bt-formule">
               <input type="hidden" name="boutique_id" value={b.id} />
               <label className="sr-only" htmlFor="bt-formule">Formule de {b.nom}</label>
-              <select id="bt-formule" className="entree" key={codeFormule ?? "sur-mesure"} name="formule" defaultValue={codeFormule ?? ""}>
+              <Liste id="bt-formule" className="entree" key={codeFormule ?? "sur-mesure"} name="formule" defaultValue={codeFormule ?? ""}>
                 <option value="">{SANS_FORMULE}</option>
                 {formules.formules.map((x) => <option key={x.code} value={x.code}>{x.nom}{x.prix !== null ? ` · ${formateMontant(x.prix)} TND` : ""}</option>)}
-              </select>
+              </Liste>
               <button type="submit" className="btn btn-second">Changer</button>
               <Link href={`/boutiques/${b.slug}/droits`} className="aide bt-formule-lien">Personnaliser ses droits et son prix</Link>
             </form>}
@@ -546,13 +547,13 @@ export default async function FicheBoutique({ params, searchParams }: {
                 </p>
                 <label className="champ">
                   <span>Catalogue de</span>
-                  <select name="source" className="entree" defaultValue={sourcesDemo[0].id}>
+                  <Liste name="source" className="entree" defaultValue={sourcesDemo[0].id}>
                     {sourcesDemo.map((d) => (
                       <option key={d.id} value={d.id}>
                         {d.nom} — {d.nb_produits} article{d.nb_produits > 1 ? "s" : ""}{d.rayons_communs ? " · mêmes rayons" : ""}
                       </option>
                     ))}
-                  </select>
+                  </Liste>
                 </label>
                 <button type="submit" className="btn btn-primaire btn-bloc"><Icone nom="colis" /> Remplir la démonstration</button>
               </form>

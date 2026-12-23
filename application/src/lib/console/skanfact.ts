@@ -1,3 +1,4 @@
+import { ecrituresDuMatricule } from "@/lib/matricule";
 import { HOTE_GESTION } from "./portes";
 import { clientService } from "./service";
 
@@ -173,10 +174,15 @@ async function appel<T>(c: ConfigSkanFact, chemin: string, ecriture?: Ecriture):
   }
 }
 
-/** S1 — les clients qui ont ce matricule (espaces et casse ignorés par SkanFact). */
+/** S1 — les clients qui ont ce matricule. SkanFact ignore les espaces et la casse, pas les barres : les autres
+ *  écritures du même matricule se cherchent tour à tour, jusqu'à la première qui répond. */
 export async function chercherClients(c: ConfigSkanFact, identifiant: string): Promise<Lecture<ClientSkanFact[]>> {
-  const r = await appel<{ clients: ClientSkanFact[] }>(c, `/clients?identifiant=${encodeURIComponent(identifiant)}`);
-  return r.ok ? { ok: true, donnees: r.donnees.clients ?? [] } : r;
+  for (const ecriture of ecrituresDuMatricule(identifiant)) {
+    const r = await appel<{ clients: ClientSkanFact[] }>(c, `/clients?identifiant=${encodeURIComponent(ecriture)}`);
+    if (!r.ok) return r;
+    if (r.donnees.clients?.length) return { ok: true, donnees: r.donnees.clients };
+  }
+  return { ok: true, donnees: [] };
 }
 
 /** S3 — la situation d'un client (404 : ce n'est pas un client de l'entreprise). */

@@ -9,6 +9,7 @@ import { chiffrementPret } from "@/lib/gestion/chiffre";
 import { quand } from "@/lib/gestion/libelles";
 import { GENRES_SKANFACT, GESTES_SKANFACT, ecranSkanFact } from "@/lib/gestion/skanfact-libelles";
 import { DIRECTION } from "@/lib/gestion/tableau";
+import { Liste } from "@/components/console/Liste";
 
 export const metadata: Metadata = { title: "Facturation SkanFact" };
 
@@ -342,17 +343,17 @@ function ChoixTva({ produits, livraison }: { produits?: string | null; livraison
     <div className="deux-colonnes sf-taux">
       <div className="champ">
         <label htmlFor="sf-tva-produits">TVA de vos produits</label>
-        <select id="sf-tva-produits" name="tva_produits" required className="entree" defaultValue={produits ?? ""}>
+        <Liste id="sf-tva-produits" name="tva_produits" required className="entree" defaultValue={produits ?? ""}>
           <option value="" disabled>Choisir…</option>
           {TAUX.map((t) => <option key={t} value={t}>{t} %</option>)}
-        </select>
+        </Liste>
       </div>
       <div className="champ">
         <label htmlFor="sf-tva-livraison">TVA de la livraison</label>
-        <select id="sf-tva-livraison" name="tva_livraison" required className="entree" defaultValue={livraison ?? ""}>
+        <Liste id="sf-tva-livraison" name="tva_livraison" required className="entree" defaultValue={livraison ?? ""}>
           <option value="" disabled>Choisir…</option>
           {TAUX.map((t) => <option key={t} value={t}>{t} %</option>)}
-        </select>
+        </Liste>
       </div>
       <p className="aide sf-taux-aide">Les prix de la boutique sont TTC : SkanFact en retrouve le HT au millime, avec ces taux. Votre comptable vous les dit.</p>
     </div>

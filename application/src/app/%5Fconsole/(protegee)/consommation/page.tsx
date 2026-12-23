@@ -11,6 +11,7 @@ import { exigeAdmin } from "@/lib/console/session";
 import { lireEnvoi } from "@/lib/courriels/envoi";
 import { lireSms } from "@/lib/sms/envoi";
 import { formateMontant } from "@/lib/prix";
+import { Liste } from "@/components/console/Liste";
 import {
   CANAUX, LIBELLES_DEPASSEMENT, NATURES, coutDepassement, moisHistorique, niveauQuota, nombre, nomMois, projection,
   type BoutiqueConso, type Canal, type DonneesConsommation, type FormuleQuotas, type Niveau,
@@ -74,9 +75,9 @@ export default async function Consommation({ searchParams }: { searchParams: Pro
             {d.courant ? <EnDirect lue={HEURE.format(new Date())} /> : null}
             <form method="get" action="/consommation" className="cs-mois">
               <label htmlFor="cs-mois" className="sr-only">Mois affiché</label>
-              <select id="cs-mois" className="entree" name="mois" data-envoi-auto defaultValue={d.mois.slice(0, 7)}>
+              <Liste id="cs-mois" className="entree" name="mois" data-envoi-auto defaultValue={d.mois.slice(0, 7)}>
                 {d.mois_disponibles.map((m) => <option key={m} value={m.slice(0, 7)}>{majuscule(nomMois(m))}</option>)}
-              </select>
+              </Liste>
               <noscript><button type="submit" className="btn btn-second btn-petit">Voir</button></noscript>
             </form>
           </div>
@@ -263,10 +264,10 @@ function LigneBoutique({ b, d, f, peutRegler, message }: {
                   </div>
                   <div className="champ">
                     <label htmlFor={`c-c-${b.slug}`}>De quoi</label>
-                    <select id={`c-c-${b.slug}`} name="canal" defaultValue="email">
+                    <Liste id={`c-c-${b.slug}`} name="canal" defaultValue="email">
                       <option value="email">E-mails</option>
                       <option value="sms">SMS</option>
-                    </select>
+                    </Liste>
                   </div>
                   <div className="champ cs-motif">
                     <label htmlFor={`c-m-${b.slug}`}>Pourquoi <span className="discret">(facultatif)</span></label>

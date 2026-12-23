@@ -786,7 +786,8 @@ if (joue("conditions")) {
     if (version > 1) {
       await envoie(page, page.getByRole("button", { name: "Enregistrer le brouillon" }));
       verifie(await page.locator(".cdt-brouillon .cdt-a-completer").count() === 0, "plus rien entre crochets, ni dans l'avertissement ni dans le rendu");
-      await envoie(page, page.getByRole("button", { name: `Publier la version ${version}` }));
+      await clic(page, page.getByRole("button", { name: `Publier la version ${version}` }));
+    await envoie(page, page.getByRole("button", { name: "Publier définitivement" }));
       verifie((await erreur(page)) === "Dites ce qui change par rapport à la version d'avant : le commerçant le lit avant d'accepter.",
         `sans « Ce qui change » : refusé (« ${await erreur(page)} »)`);
       verifie(new URL(page.url()).hash === "#cdt-brouillon", `le refus ramène à la carte du brouillon (${new URL(page.url()).hash})`);
@@ -801,7 +802,8 @@ if (joue("conditions")) {
     verifie(rendu.includes(MARQUE_ESSAI) && await page.locator(".cdt-brouillon .cdt-lire h2, .cdt-brouillon .cdt-lire h3", { hasText: /^Version d'essai$/ }).count() === 1,
       "« Voir le rendu » : le paragraphe de CE passage, sous un seul titre « Version d'essai »");
     await capture(page, "pf-conditions-brouillon-pret", true);
-    await envoie(page, page.getByRole("button", { name: `Publier la version ${version}` }));
+    await clic(page, page.getByRole("button", { name: `Publier la version ${version}` }));
+    await envoie(page, page.getByRole("button", { name: "Publier définitivement" }));
     verifie((await succes(page)) === `Version ${version} publiée : chaque propriétaire la trouve dans son backoffice, à accepter.`, `« ${await succes(page)} »`);
     verifie(enVigueur() === version && sql(`select titre from plateforme.conditions_service where version = ${version}`) === TITRE_ESSAI,
       `en base : la version ${version} en vigueur, titrée « ${TITRE_ESSAI} »`);

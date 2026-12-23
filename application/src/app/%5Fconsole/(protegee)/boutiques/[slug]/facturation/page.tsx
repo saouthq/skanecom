@@ -24,6 +24,8 @@ type Facturation = {
   factures: FactureAPayer[] | null;
   lue_le: string | null;
   matricule: string | null;
+  /** D'où il vient : les mentions légales de la boutique, ou la fiche du client. */
+  matricule_de: "mentions" | "fiche" | null;
   dernier_avis: { evenement: string; recu_le: string } | null;
 };
 
@@ -124,8 +126,8 @@ export default async function PageFacturation({ params, searchParams }: {
                 defaultValue={cherche || f.matricule || ""} placeholder="1234567A/M/000" />
               <p className="aide">
                 {f.matricule && !cherche
-                  ? "Celui que la boutique a déclaré dans ses mentions légales. Les espaces et les majuscules ne comptent pas."
-                  : "Les espaces et les majuscules ne comptent pas."}
+                  ? `${f.matricule_de === "fiche" ? "Celui de la fiche du client." : "Celui que la boutique a déclaré dans ses mentions légales."} Les espaces, les barres et les majuscules ne comptent pas.`
+                  : "Les espaces, les barres et les majuscules ne comptent pas."}
               </p>
             </div>
             <button type="submit" className="btn btn-primaire"><Icone nom="recherche" taille={16} /> Chercher dans SkanFact</button>

@@ -3,6 +3,7 @@ import { Icone, type NomIcone } from "./Icone";
 import { dateJournal, deNom } from "@/lib/console/libelles";
 import { detailJournal, libelleAction } from "@/lib/console/journal";
 import { VERSION } from "@/lib/version";
+import { Liste } from "@/components/console/Liste";
 
 /* ============================================================================
    LA CHRONOLOGIE — « qu'est-ce qui a changé juste avant que ça casse ? »
@@ -157,16 +158,16 @@ export function CarteChronologie({ d, boutiques, pour, maintenant }: { d: Donnee
       <form method="get" action="/etat#t-chronologie" className="ch-filtres">
         <div className="champ">
           <label htmlFor="ch-periode">Période</label>
-          <select id="ch-periode" name="periode" defaultValue={String(d.jours)}>
+          <Liste id="ch-periode" name="periode" defaultValue={String(d.jours)}>
             {PERIODES.map((p) => <option key={p.jours} value={p.jours}>{p.libelle}</option>)}
-          </select>
+          </Liste>
         </div>
         <div className="champ">
           <label htmlFor="ch-pour">Autour de</label>
-          <select id="ch-pour" name="pour" defaultValue={pour?.slug ?? ""}>
+          <Liste id="ch-pour" name="pour" defaultValue={pour?.slug ?? ""}>
             <option value="">Toute la plateforme</option>
             {boutiques.map((b) => <option key={b.slug} value={b.slug}>{b.nom}{b.demonstration ? " (démonstration)" : ""}</option>)}
-          </select>
+          </Liste>
         </div>
         <button type="submit" className="btn btn-second">Afficher</button>
       </form>

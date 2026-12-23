@@ -5,6 +5,7 @@ import { Icone } from "./Icone";
 import { formateMontant } from "@/lib/prix";
 import { millimes } from "@/lib/console/import";
 import type { LigneDevisGestion } from "@/lib/gestion/devis";
+import { Liste } from "@/components/console/Liste";
 
 /* ============================================================================
    LE CHIFFRAGE D'UN DEVIS — une ligne par article : ce qu'il vaut au
@@ -130,12 +131,12 @@ export function FormDevis({ action, lignes, frais, note, version, envoye }: {
         </fieldset>
         <div className="champ dv-validite">
           <label htmlFor="dv-validite">Valable</label>
-          <select id="dv-validite" name="validite" defaultValue="15">
+          <Liste id="dv-validite" name="validite" defaultValue="15">
             <option value="7">7 jours</option>
             <option value="15">15 jours</option>
             <option value="30">30 jours</option>
             <option value="60">60 jours</option>
-          </select>
+          </Liste>
         </div>
         <div className="champ dv-note">
           <label htmlFor="dv-note">Le mot au client <span className="facultatif">facultatif, il le lira avec les prix</span></label>

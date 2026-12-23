@@ -7,6 +7,7 @@ import { Icone } from "./Icone";
 import { ScanCode, type Lecture } from "./ScanCode";
 import { urlFichier } from "@/lib/photos";
 import type { ProduitReception } from "@/lib/gestion/reception";
+import { Liste } from "@/components/console/Liste";
 
 /* ============================================================================
    LA RÉCEPTION D'UN ARRIVAGE — toutes les déclinaisons en vente, produit par
@@ -278,9 +279,9 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
           {invalides - negatives ? <span className="rc-invalide"> · {invalides - negatives} quantité{invalides - negatives > 1 ? "s" : ""} illisible{invalides - negatives > 1 ? "s" : ""}</span> : null}
         </p>
         {lieux.length > 0 ? (
-          <select name="lieu" className="entree rc-lieu" aria-label="Le lieu où entrent les pièces" defaultValue={lieux.find((l) => l.recoit_les_arrivages)?.id ?? lieux[0].id}>
+          <Liste name="lieu" className="entree rc-lieu" aria-label="Le lieu où entrent les pièces" defaultValue={lieux.find((l) => l.recoit_les_arrivages)?.id ?? lieux[0].id}>
             {lieux.map((l) => <option key={l.id} value={l.id}>Dans : {l.nom}</option>)}
-          </select>
+          </Liste>
         ) : null}
         <input name="note" className="entree rc-note" maxLength={300} placeholder="Note : n° du bon de livraison, fournisseur…" aria-label="Note de la réception" />
         <button type="submit" className="btn btn-primaire" disabled={envoi || saisies.length === 0 || invalides > 0} aria-busy={envoi || undefined}>

@@ -19,6 +19,7 @@ import { cadreDeGestion } from "@/lib/gestion/pages";
 import { adresseVitrine } from "@/lib/console/libelles";
 import { descriptionBoutique, titreBoutique } from "@/lib/seo";
 import { etatCompte } from "@/lib/search-console";
+import { Liste } from "@/components/console/Liste";
 
 /* ============================================================================
    LES RÉGLAGES DE LA BOUTIQUE — « quand t'as un doute, fais les deux et
@@ -151,11 +152,10 @@ function Pied({ modifie, retour, texte = "Enregistrer" }: { modifie: boolean; re
     <div className="carte-pied" data-retour={retour?.ok ? "ok" : retour?.erreur ? "erreur" : undefined}>
       {retour?.ok ? <span className="rg-pied-retour rg-pied-ok" role="status"><Icone nom="succes" taille={15} /> {retour.ok}</span>
         : retour?.erreur ? <span className="rg-pied-retour rg-pied-erreur" role="alert"><Icone nom="alerte" taille={15} /> {retour.erreur}</span>
-        : <>
-            <span className="aide rg-pied-repos">La vitrine en tient compte aussitôt.</span>
-            {/* Une modification attend (le formulaire porte data-modifie) : le pied le dit, collé en bas de l'écran. */}
-            <span className="rg-pied-attente"><Icone nom="alerte" taille={15} /> Pas encore enregistré</span>
-          </>}
+        : <span className="aide rg-pied-repos">La vitrine en tient compte aussitôt.</span>}
+      {/* Une modification attend (le formulaire porte data-modifie) : le pied le dit, collé en bas de l'écran — à la
+          place du « Réglages enregistrés » d'avant, qui ne parle plus de ce qu'on voit (alpha, 23/12). */}
+      <span className="rg-pied-attente"><Icone nom="alerte" taille={15} /> Pas encore enregistré</span>
       <button className="btn btn-primaire">{texte}</button>
     </div>
   );
@@ -807,10 +807,10 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                       {e.gouvernorats.map((gv) => (
                         <div key={gv.code} className="rg-gouv">
                           <label htmlFor={`g-${gv.code}`}>{gv.nom}</label>
-                          <select id={`g-${gv.code}`} name={`g.${gv.code}`} className="entree" defaultValue={gv.zone_id ?? ""}>
+                          <Liste id={`g-${gv.code}`} name={`g.${gv.code}`} className="entree" defaultValue={gv.zone_id ?? ""}>
                             <option value="">Tarif fixe</option>
                             {e.zones.map((z) => <option key={z.id} value={z.id}>{z.nom}</option>)}
-                          </select>
+                          </Liste>
                         </div>
                       ))}
                     </fieldset>
@@ -1434,10 +1434,10 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     </div>
                     <div className="champ">
                       <label htmlFor="retour_frais">Frais de retour</label>
-                      <select id="retour_frais" name="legal.retour_frais" className="entree" defaultValue={String(v("legal.retour_frais") ?? "client")}>
+                      <Liste id="retour_frais" name="legal.retour_frais" className="entree" defaultValue={String(v("legal.retour_frais") ?? "client")}>
                         <option value="client">À la charge du client (la règle)</option>
                         <option value="boutique">Offerts par la boutique</option>
-                      </select>
+                      </Liste>
                       <span className="aide">En cas de rétractation.</span>
                     </div>
                   </div>

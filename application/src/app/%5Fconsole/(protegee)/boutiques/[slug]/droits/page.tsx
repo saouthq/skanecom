@@ -8,6 +8,7 @@ import { titreBoutique } from "@/lib/console/titre-boutique";
 import { GROUPES_DROITS, SANS_FORMULE, type DonneesFormules } from "@/lib/console/formules";
 import { resumeEcarts, type DonneesDroits } from "@/lib/console/droits";
 import { formateMontant } from "@/lib/prix";
+import { Liste } from "@/components/console/Liste";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   return { title: await titreBoutique(params, "Formule") };
@@ -76,10 +77,10 @@ export default async function FormuleBoutique({ params, searchParams }: {
               <input type="hidden" name="boutique_id" value={boutique.id} />
               <input type="hidden" name="retour" value="droits" />
               <label className="sr-only" htmlFor="dr-base">Formule de départ</label>
-              <select id="dr-base" className="entree" name="formule" defaultValue={d.formule?.code ?? ""} key={d.formule?.code ?? "sur-mesure"}>
+              <Liste id="dr-base" className="entree" name="formule" defaultValue={d.formule?.code ?? ""} key={d.formule?.code ?? "sur-mesure"}>
                 <option value="">{SANS_FORMULE} (tout ouvert)</option>
                 {formules.map((f) => <option key={f.code} value={f.code}>{f.nom}{f.prix !== null ? ` · ${formateMontant(f.prix)} TND` : ""}</option>)}
-              </select>
+              </Liste>
               <button type="submit" className="btn btn-second btn-petit">Partir de celle-ci</button>
             </form>
           ) : null}

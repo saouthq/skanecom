@@ -1,3 +1,4 @@
+import { Confirmation } from "@/components/console/Confirmation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EnTetePage } from "@/components/console/Coquille";
@@ -135,13 +136,19 @@ export default async function Conditions({ searchParams }: { searchParams: Promi
               </form>
             ) : <p className="aide">Un super-administrateur écrit et publie les conditions.</p>}
             {superAdmin && d.brouillon ? (
-              <form action="/conditions/publier" method="post" className="cdt-publier">
-                <input type="hidden" name="version" value={d.brouillon.version} />
-                <button type="submit" className="btn btn-primaire" disabled={d.brouillon.a_completer.length > 0}>Publier la version {d.brouillon.version}</button>
+              <div className="cdt-publier">
+                {d.brouillon.a_completer.length ? (
+                  <button type="button" className="btn btn-primaire" disabled>Publier la version {d.brouillon.version}</button>
+                ) : (
+                  <Confirmation id="cdt-confirmer" declencheur={`Publier la version ${d.brouillon.version}`} classeDeclencheur="btn btn-primaire"
+                    titre={`Publier la version ${d.brouillon.version} ?`}
+                    texte="C'est définitif : ce texte ne changera plus, et chaque propriétaire de boutique le recevra dans son backoffice, à accepter. Un avocat l'a-t-il relu ?"
+                    action="/conditions/publier" champs={{ version: String(d.brouillon.version) }} bouton="Publier définitivement" />
+                )}
                 <p className="aide">{d.brouillon.a_completer.length
                   ? "Possible une fois chaque champ entre crochets complété."
                   : "Une fois publiée, elle ne change plus ; le propriétaire de chaque boutique la verra dans son backoffice, à accepter."}</p>
-              </form>
+              </div>
             ) : null}
             <details className="cdt-lire">
               <summary>Voir le rendu</summary>

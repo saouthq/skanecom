@@ -9,6 +9,7 @@ import { adresseOuEtat, ceQuePart, LIBELLES_STATUT_DOMAINE, quandLisible, type D
 import { domainePlateforme, fournisseurCourant, LIBELLES_FOURNISSEUR } from "@/lib/courriels/domaines";
 import { MODELES_ESSAI } from "@/lib/courriels/essai";
 import { nombre } from "@/lib/console/consommation";
+import { Liste } from "@/components/console/Liste";
 
 export const metadata: Metadata = { title: "E-mails · Envoi" };
 
@@ -141,16 +142,16 @@ export default async function Envoi({ searchParams }: { searchParams: Promise<Me
             </div>
             <div className="champ">
               <label htmlFor="ep-boutique">Aux couleurs de</label>
-              <select id="ep-boutique" name="boutique_id" className="entree" defaultValue={d.boutiques[0]?.id ?? ""}>
+              <Liste id="ep-boutique" name="boutique_id" className="entree" defaultValue={d.boutiques[0]?.id ?? ""}>
                 {d.boutiques.map((b) => <option key={b.id} value={b.id}>{b.nom}{b.demonstration ? " (démonstration)" : ""}</option>)}
                 <option value="">SkanEcom</option>
-              </select>
+              </Liste>
             </div>
             <div className="champ">
               <label htmlFor="ep-modele">Le modèle</label>
-              <select id="ep-modele" name="modele" className="entree" defaultValue="code">
+              <Liste id="ep-modele" name="modele" className="entree" defaultValue="code">
                 {MODELES_ESSAI.map((x) => <option key={x.cle} value={x.cle}>{x.libelle}</option>)}
-              </select>
+              </Liste>
             </div>
             <div className="ce-gestes">
               <button type="submit" className="btn btn-second"><Icone nom="courriel" taille={16} /> Envoyer l&apos;essai</button>

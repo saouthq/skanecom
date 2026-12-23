@@ -3,6 +3,7 @@
 import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Icone } from "./Icone";
 import { ScanCode, type Lecture } from "./ScanCode";
+import { Liste } from "@/components/console/Liste";
 
 /* ============================================================================
    LE TRANSFERT EN SÉRIE (Stock › Lieux › Transférer des pièces) — réassortir
@@ -165,9 +166,9 @@ export function SaisieTransfert({ action, lignes, de, vers, autres, codes = {} }
       <div className="ss-bas tr-bas">
         <label className="champ tr-vers">
           <span>De « {de.nom} » vers</span>
-          <select name="vers" defaultValue={vers}>
+          <Liste name="vers" defaultValue={vers}>
             {autres.map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}
-          </select>
+          </Liste>
         </label>
         <p className="discret" aria-live="polite">
           {trop.length

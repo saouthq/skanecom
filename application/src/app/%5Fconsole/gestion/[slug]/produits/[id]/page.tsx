@@ -27,6 +27,7 @@ import { EnregistrerDeclinaisons } from "@/components/console/EnregistrerDeclina
 import { lieuxDe } from "@/lib/gestion/stock";
 import { AjoutDeclinaisons } from "@/components/console/AjoutDeclinaisons";
 import { propositionsDeclinaisons } from "@/lib/gestion/propositions";
+import { Liste } from "@/components/console/Liste";
 import {
   LIBELLES_MOTIF,
   MODES_STOCK,
@@ -394,10 +395,10 @@ export default async function FicheProduitBackoffice({
                     </div>
                     <div className="champ">
                       <label htmlFor="categorie">Rayon</label>
-                      <select id="categorie" name="categorie_id" defaultValue={f.categorie_id ?? ""}>
+                      <Liste id="categorie" name="categorie_id" defaultValue={f.categorie_id ?? ""}>
                         <option value="">Sans rayon</option>
                         {f.categories.map((c) => <option key={c.id} value={c.id}>{c.nom}</option>)}
-                      </select>
+                      </Liste>
                     </div>
                   </div>
                   <div className="choix choix-2">
@@ -544,12 +545,12 @@ export default async function FicheProduitBackoffice({
                                   {f.variantes.length > 1 ? (
                                     <label className="champ">
                                       <span>Montrée pour</span>
-                                      <select className="entree" name="variante_id" defaultValue={img.variante_id ? (representant.get(img.variante_id) ?? img.variante_id) : ""}>
+                                      <Liste className="entree" name="variante_id" defaultValue={img.variante_id ? (representant.get(img.variante_id) ?? img.variante_id) : ""}>
                                         <option value="">Tout le produit</option>
                                         {allures.map((g) => (
                                           <option key={g.id} value={g.id}>{g.libelle}</option>
                                         ))}
-                                      </select>
+                                      </Liste>
                                       <span className="aide">Attitrée à une déclinaison, elle s&apos;affiche quand le client la choisit.</span>
                                     </label>
                                   ) : null}
@@ -779,16 +780,16 @@ export default async function FicheProduitBackoffice({
                             {/* « Autre… » : le mouvement se choisit ; il porte son nom au journal. */}
                             <div className="champ var-autre">
                               <label htmlFor={`motif-${v.id}`} className="sr-only">Quel mouvement</label>
-                              <select id={`motif-${v.id}`} name="motif" defaultValue="retour_client">
+                              <Liste id={`motif-${v.id}`} name="motif" defaultValue="retour_client">
                                 {AUTRES_MOUVEMENTS.map((m) => <option key={m.cle} value={m.cle}>{m.sens} {m.libelle}</option>)}
-                              </select>
+                              </Liste>
                             </div>
                             {lieux.length > 0 ? (
                               <div className="champ var-lieu">
                                 <label htmlFor={`lieu-${v.id}`}>Lieu</label>
-                                <select id={`lieu-${v.id}`} name="lieu" defaultValue={lieuArrivages} title="Le lieu où se fait le mouvement">
+                                <Liste id={`lieu-${v.id}`} name="lieu" defaultValue={lieuArrivages} title="Le lieu où se fait le mouvement">
                                   {lieux.map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}
-                                </select>
+                                </Liste>
                               </div>
                             ) : null}
                             <div className="champ var-nombre">
@@ -816,15 +817,15 @@ export default async function FicheProduitBackoffice({
                                 <input type="hidden" name="variante_id" value={v.id} />
                                 <label className="champ">
                                   <span>De</span>
-                                  <select name="de" defaultValue={lieux.find((l) => (parLieu[v.id]?.[l.id] ?? 0) > 0)?.id ?? lieux[0].id}>
+                                  <Liste name="de" defaultValue={lieux.find((l) => (parLieu[v.id]?.[l.id] ?? 0) > 0)?.id ?? lieux[0].id}>
                                     {lieux.map((l) => <option key={l.id} value={l.id}>{l.nom} ({parLieu[v.id]?.[l.id] ?? 0})</option>)}
-                                  </select>
+                                  </Liste>
                                 </label>
                                 <label className="champ">
                                   <span>Vers</span>
-                                  <select name="vers" defaultValue={lieux.find((l) => l.id !== (lieux.find((x) => (parLieu[v.id]?.[x.id] ?? 0) > 0)?.id ?? lieux[0].id))?.id}>
+                                  <Liste name="vers" defaultValue={lieux.find((l) => l.id !== (lieux.find((x) => (parLieu[v.id]?.[x.id] ?? 0) > 0)?.id ?? lieux[0].id))?.id}>
                                     {lieux.map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}
-                                  </select>
+                                  </Liste>
                                 </label>
                                 <label className="champ var-nombre">
                                   <span>Pièces</span>

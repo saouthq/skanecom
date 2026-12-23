@@ -7,6 +7,7 @@ import { Icone } from "@/components/console/Icone";
 import { Confirmation } from "@/components/console/Confirmation";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_MODIFIER } from "@/lib/gestion/catalogue";
+import { Liste } from "@/components/console/Liste";
 
 export const metadata: Metadata = { title: "Prix en série" };
 
@@ -138,17 +139,17 @@ export default async function PrixEnSerie({ params, searchParams }: {
           <div className="deux-colonnes">
             <div className="champ">
               <label htmlFor="ps-marque">Marque</label>
-              <select id="ps-marque" name="marque" defaultValue={marque}>
+              <Liste id="ps-marque" name="marque" defaultValue={marque}>
                 <option value="">Toutes les marques</option>
                 {marques.map((m) => <option key={m} value={m}>{m}</option>)}
-              </select>
+              </Liste>
             </div>
             <div className="champ">
               <label htmlFor="ps-rayon">Rayon <span className="facultatif">sous-rayons compris</span></label>
-              <select id="ps-rayon" name="rayon" defaultValue={rayon?.slug ?? ""}>
+              <Liste id="ps-rayon" name="rayon" defaultValue={rayon?.slug ?? ""}>
                 <option value="">Tous les rayons</option>
                 {categories.map((c) => <option key={c.id} value={c.slug}>{nomDe(c)}</option>)}
-              </select>
+              </Liste>
             </div>
           </div>
           <div className="champ">
@@ -166,9 +167,9 @@ export default async function PrixEnSerie({ params, searchParams }: {
             </div>
             <div className="champ">
               <label htmlFor="ps-arrondi">Arrondi</label>
-              <select id="ps-arrondi" name="arrondi" defaultValue={arrondi}>
+              <Liste id="ps-arrondi" name="arrondi" defaultValue={arrondi}>
                 {ARRONDIS.map((a) => <option key={a.cle} value={a.cle}>{a.libelle}</option>)}
-              </select>
+              </Liste>
             </div>
           </div>
           <div className="carte-pied">

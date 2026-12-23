@@ -875,7 +875,7 @@ form[data-modifie] .carte-pied {
   background: color-mix(in srgb, var(--ui-panneau) 96%, transparent); backdrop-filter: blur(10px) saturate(1.5);
   border-block-start-color: var(--ui-ambre-bord); box-shadow: 0 -8px 24px -12px rgb(0 0 0 / .18);
 }
-form[data-modifie] .carte-pied .rg-pied-repos { display: none; }
+form[data-modifie] .carte-pied :is(.rg-pied-repos, .rg-pied-ok) { display: none; }
 form[data-modifie] .carte-pied .rg-pied-attente {
   display: inline-flex; align-items: center; gap: .375rem; font-size: .875rem; font-weight: 500; color: var(--ui-ambre);
 }

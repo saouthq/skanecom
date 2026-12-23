@@ -11,6 +11,7 @@ import { initiales, styleAvatar } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { Confirmation } from "@/components/console/Confirmation";
 import { titreBoutique } from "@/lib/console/titre-boutique";
+import { Liste } from "@/components/console/Liste";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   return { title: await titreBoutique(params, "Équipe") };
@@ -152,9 +153,9 @@ export default async function Equipe({ params, searchParams }: {
                         <form action={`${action}/modifier`} method="post" className="membre-role">
                           <input type="hidden" name="user_id" value={m.user_id} />
                           <label className="sr-only" htmlFor={`role-${m.user_id}`}>Rôle de {qui}</label>
-                          <select id={`role-${m.user_id}`} name="role" defaultValue={m.role} className="entree">
+                          <Liste id={`role-${m.user_id}`} name="role" defaultValue={m.role} className="entree">
                             {rolesPermis.map((r) => <option key={r.code} value={r.code}>{LIBELLES_ROLE[r.code]}</option>)}
-                          </select>
+                          </Liste>
                           <button type="submit" className="btn btn-second btn-petit">Changer</button>
                         </form>
                       ) : (

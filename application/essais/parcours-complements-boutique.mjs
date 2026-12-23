@@ -339,7 +339,9 @@ await etape("les conditions de service : une version en vigueur, à accepter par
   verifie(await konsole.locator(".cdt-brouillon .cdt-a-completer").count() === 0, "plus rien à compléter entre crochets");
   const publier = konsole.getByRole("button", { name: `Publier la version ${n}` });
   verifie(!(await publier.isDisabled()), "« Publier » s'allume");
-  await t.envoie(konsole, publier);
+  await clic(konsole, publier);
+  verifie(/C'est définitif/.test(await konsole.locator("#cdt-confirmer").innerText()) && enVigueur() !== n, "un premier appui demande confirmation : rien n'est publié");
+  await t.envoie(konsole, konsole.getByRole("button", { name: "Publier définitivement" }));
   verifie((await message(konsole)).includes(`Version ${n} publiée : chaque propriétaire la trouve dans son backoffice, à accepter.`),
     `la version ${n} est publiée (« ${espaces(await message(konsole))} »)`);
   verifie(enVigueur() === n, `en base : la version ${n} est en vigueur`);
