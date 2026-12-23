@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { comprendre, motsUtiles, nomme, normalise, type ContexteRecherche } from "@/lib/recherche-phrase";
+import { comprendre, motsUtiles, neNommeRien, nomme, normalise, type ContexteRecherche } from "@/lib/recherche-phrase";
 
 /* « valise cabine noire à moins de 200 dinars » devient : le rayon Valises,
    la taille Cabine 55 cm, la couleur Noir, au plus 200 TND. Ne se comprend
@@ -316,6 +316,15 @@ describe("comprendre — le stock", () => {
   test("l'ordre des morceaux : le rayon d'abord, puis prix, stock, options", () => {
     const c = comprendre("sac à dos bleu marine dispo moins de 90 dt", boutique)!;
     expect(c.morceaux.map((m) => m.genre)).toEqual(["rayon", "prix", "stock", "option"]);
+  });
+});
+
+describe("neNommeRien — une question sans rien à chercher", () => {
+  test("des mots vides, de question, ou les deux", () => {
+    for (const q of ["la", "l'", "comment la choisir", "Quel est le meilleur prix ?", "avez-vous"]) expect([q, neNommeRien(q)]).toEqual([q, true]);
+  });
+  test("un nom, un chiffre, une autre écriture : il y a quelque chose à chercher", () => {
+    for (const q of ["comment choisir la valise", "taille 38", "حقيبة", ""]) expect([q, neNommeRien(q)]).toEqual([q, false]);
   });
 });
 

@@ -103,6 +103,13 @@ const DE_QUESTION = new Set([
   "acheter", "choisir", "bien", "bon", "bonne", "meilleur", "meilleure", "svp", "bonjour", "sa", "son", "ses", "votre", "vos", "dans", "sur", "plus",
 ]);
 
+/** Rien que des mots vides ou de question (« la », « comment la choisir ») : il n'y a rien à chercher de plus.
+ *  Essayer « la » tout seul montrait la moitié de la boutique (« 54 pièces pour la »). */
+export function neNommeRien(phrase: string): boolean {
+  const bouts = normalise(phrase).split(/[ -]+/).filter(Boolean); // vide en arabe : on ne juge pas
+  return bouts.length > 0 && bouts.every((b) => VIDES.has(b) || DE_QUESTION.has(b));
+}
+
 /** Ce qu'une phrase nomme, sans ses mots vides ni ses mots de question, tel que tapé : « comment choisir
  *  une valise cabine » → « valise cabine ». Rien à retirer, ou rien qui reste : `null`. */
 export function motsUtiles(phrase: string): string | null {

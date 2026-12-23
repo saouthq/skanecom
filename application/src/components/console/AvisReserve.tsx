@@ -36,6 +36,7 @@ export const ECRANS_RESERVES: Record<string, { nom: string; qui: string }> = {
   reception: { nom: "Réception d'un arrivage", qui: "au propriétaire, à l'administrateur et à la préparation" },
   arrivages: { nom: "Arrivages", qui: "au propriétaire, à l'administrateur et à la préparation" },
   inventaire: { nom: "Inventaire", qui: "au propriétaire, à l'administrateur et à la préparation" },
+  ticket: { nom: "Ticket d'un collègue", qui: "à la personne qui l'a ouvert, au propriétaire et à l'administrateur" },
   transfert: { nom: "Transférer des pièces", qui: "au propriétaire, à l'administrateur et à la préparation" },
 };
 
