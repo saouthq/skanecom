@@ -972,7 +972,7 @@ export function EditeurApparence({
       : Math.min(1, (taille.h - 32) / (TELEPHONE.h + 28), (taille.l - 16) / (TELEPHONE.l + 28));
   const dimensions = appareil === "ordinateur"
     ? { inlineSize: LARGEUR_ORDINATEUR, blockSize: Math.max(480, taille.h / Math.max(echelle, 0.1)) }
-    : { inlineSize: TELEPHONE.l, blockSize: TELEPHONE.h };
+    : { inlineSize: TELEPHONE.l, blockSize: nu ? Math.max(320, taille.h / Math.max(echelle, 0.1)) : TELEPHONE.h };
 
   const c = contenu.couleurs;
   const v = verdicts(c);
@@ -1327,9 +1327,12 @@ export function EditeurApparence({
         {/* L'aperçu : la vraie vitrine. */}
         <div className="ap-apercu">
           <div className="ap-apercu-tete">
+            {/* Au téléphone, l'aperçu prend tout l'écran (alpha, 23/12 : la vitrine se regardait « par une fente ») :
+                ce bouton en revient. */}
+            <button type="button" className="ap-revenir" onClick={() => setOnglet("reglages")}><Icone nom="gauche" /> Réglages</button>
             <div className="ap-appareils" role="group" aria-label="Appareil de l'aperçu">
-              <button type="button" aria-pressed={appareil === "ordinateur"} onClick={() => setChoixAppareil("ordinateur")}><Icone nom="ecran" /> Ordinateur</button>
-              <button type="button" aria-pressed={appareil === "telephone"} onClick={() => setChoixAppareil("telephone")}><Icone nom="mobile" /> Téléphone</button>
+              <button type="button" aria-pressed={appareil === "ordinateur"} onClick={() => setChoixAppareil("ordinateur")}><Icone nom="ecran" /> <span className="ap-appareil-nom">Ordinateur</span></button>
+              <button type="button" aria-pressed={appareil === "telephone"} onClick={() => setChoixAppareil("telephone")}><Icone nom="mobile" /> <span className="ap-appareil-nom">Téléphone</span></button>
             </div>
             {vitrine ? (
               <button type="button" className="ap-comparer" aria-pressed={comparer && comparable} disabled={!comparable} aria-label={comparer && comparable ? "Version publiée" : "Avant / après"}
@@ -1349,7 +1352,7 @@ export function EditeurApparence({
             ) : null}
           </div>
           <div className="ap-scene" ref={scene} data-appareil={appareil} data-nu={nu ? "" : undefined} data-compare={comparer && comparable ? "" : undefined}
-            style={nu ? { blockSize: Math.round(TELEPHONE.h * echelle) } : undefined}>
+>
             {comparer && comparable ? <span className="ap-badge-compare" aria-hidden="true">Version publiée</span> : null}
             {src ? (
               <div className="ap-ecran" data-appareil={appareil}

@@ -135,7 +135,17 @@
 .app-marque-nom { font-weight: 600; font-size: .875rem; letter-spacing: -0.011em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app-marque-sous { font-size: .75rem; color: var(--ui-texte-3); }
 
-.app-nav { display: grid; gap: 1.25rem; flex: 1; align-content: start; overflow-y: auto; }
+/* Quand il déborde, un filet d'ombre au bord dit qu'il continue (il disparaît arrivé au bout). */
+.app-nav {
+  display: grid; gap: 1.25rem; flex: 1; align-content: start; overflow-y: auto; scrollbar-width: thin;
+  background:
+    linear-gradient(var(--ui-fond) 40%, transparent) top / 100% 2rem no-repeat local,
+    linear-gradient(transparent, var(--ui-fond) 60%) bottom / 100% 2rem no-repeat local,
+    linear-gradient(rgb(24 24 27 / .1), transparent) top / 100% .625rem no-repeat scroll,
+    linear-gradient(transparent, rgb(24 24 27 / .12)) bottom / 100% .75rem no-repeat scroll;
+}
+.app-nav-bas { flex: none; overflow: visible; background: none; padding-block-start: .5rem; border-block-start: 1px solid var(--ui-bord-leger); }
+.app-menu-feuille .app-nav { background: none; }
 .app-nav-titre { padding: 0 .625rem .375rem; font-size: .6875rem; font-weight: 500; color: var(--ui-texte-3); text-transform: uppercase; letter-spacing: .06em; }
 .app-nav ul { display: grid; gap: 1px; }
 .app-nav-lien {

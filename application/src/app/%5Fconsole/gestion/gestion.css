@@ -3812,7 +3812,7 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .pp-etape[data-fait] .pp-texte b { color: var(--ui-texte-2); }
 @media (max-width: 640px) {
   .pp-etape { grid-template-columns: 1.5rem minmax(0, 1fr); }
-  .pp-etape > .btn { grid-column: 2; justify-self: start; }
+  .pp-etape > .btn, .pp-etape > form { grid-column: 2; justify-self: start; }
 }
 /* L'éditeur sans aperçu (boutique en préparation) : « Demander l'aperçu », au-dessus de l'explication. */
 .ap-sans-vitrine > .btn { margin-block: .25rem .5rem; }

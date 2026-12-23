@@ -3622,6 +3622,10 @@ if (section("6")) {
     verifie((await page.locator(".ap-appareils button[aria-pressed='true']").innerText()).includes("Téléphone"), "l'aperçu se met d'office en téléphone");
     await pause(1200);
     await capture(page, "apparence-tel-apercu");
+    const scene = await page.locator(".ap-scene").boundingBox();
+    verifie(scene && scene.y < 80 && scene.height > 740, `l'aperçu prend tout l'écran (il commence à ${Math.round(scene?.y ?? 0)} px, haut de ${Math.round(scene?.height ?? 0)})`);
+    await clic(page, page.locator(".ap-revenir"));
+    verifie(await page.locator(".ap-reglages").isVisible(), "« Réglages » en revient d'un geste");
     const abandon = page.getByRole("button", { name: "Revenir à la version publiée" });
     verifie((await abandon.innerText()).trim() === "Tout annuler", "au téléphone, il se lit « Tout annuler » (une flèche seule s'y prenait pour « retour »)");
     await clic(page, abandon);
@@ -3641,6 +3645,8 @@ if (section("6")) {
     const commandes = page.locator("section:has(#t-commandes)");
     const statut = () => page.getByRole("status").first().innerText().catch(() => "");
     verifie(await commandes.getByLabel("Une boutique en ligne").isChecked(), "au départ : une boutique en ligne");
+    // Un réglage rare : sous « Le site et l'achat », qui dit déjà où il en est.
+    await clic(page, commandes.locator(".rg-rare > summary", { hasText: "Le site et l'achat" }));
     await clic(page, commandes.getByText("Un site vitrine", { exact: true }));
     await t.envoie(page, commandes.getByRole("button", { name: "Enregistrer" }));
     verifie((await statut()).includes("Réglages enregistrés"), `« ${await statut()} »`);

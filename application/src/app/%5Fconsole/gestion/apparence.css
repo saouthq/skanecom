@@ -253,6 +253,7 @@
 .ap-lien code { flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: .5rem .625rem; border-radius: var(--ui-r-s); background: var(--ui-doux); font-size: .75rem; }
 
 /* ---- L'aperçu --------------------------------------------------------------------- */
+.ap-revenir { display: none; }
 .ap-apercu { display: flex; flex-direction: column; gap: .75rem; min-inline-size: 0; }
 .ap-apercu-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
 .ap-appareils { display: inline-grid; grid-auto-flow: column; gap: .25rem; padding: .25rem; background: var(--ui-doux); border: 1px solid var(--ui-bord); border-radius: calc(var(--ui-r) + 4px); }
@@ -285,9 +286,8 @@
   box-shadow: 0 30px 60px -24px rgb(24 24 27 / .45), 0 0 0 1px rgb(24 24 27 / .2);
 }
 .ap-scene[data-appareil="ordinateur"] .ap-ecran { box-shadow: 0 1px 3px rgb(24 24 27 / .08); }
-/* Au téléphone : la vitrine à la largeur de l'écran, sans cadre dessiné (la
-   hauteur de la scène suit l'échelle, posée par l'éditeur). */
-.ap-scene[data-nu] { flex: none; min-block-size: 0; background: var(--ui-panneau); }
+/* Au téléphone : la vitrine à la largeur de l'écran, sans cadre dessiné. */
+.ap-scene[data-nu] { min-block-size: 0; background: var(--ui-panneau); }
 .ap-scene[data-nu] .ap-ecran { inset-inline-start: 0; inset-block-start: 0; translate: none; transform-origin: 0 0; border: 0; border-radius: 0; box-shadow: none; }
 @media (max-width: 480px) {
   .ap-comparer-texte { display: none; }
@@ -466,4 +466,31 @@
 @media (pointer: coarse) {
   .pk-lie-gestes .btn-icone { inline-size: 40px; block-size: 40px; }
   .pk-propose { min-block-size: 44px; }
+}
+
+/* ---- Au téléphone, « Aperçu » : la vitrine prend tout l'écran ----------------------
+   Le bandeau, le titre, « Publier », les onglets : la boutique commençait aux deux
+   tiers de l'écran (alpha, 23/12). Une seule ligne au-dessus d'elle : revenir aux
+   réglages, l'appareil, avant et après, la page regardée. */
+@media (max-width: 959px) {
+  .app:has(.ap-editeur) .ann-preparation { display: none; }
+  html:has(.ap-editeur[data-onglet="apercu"]) { overflow: hidden; }
+  .ap-editeur[data-onglet="apercu"] .ap-apercu { position: fixed; inset: 0; z-index: 30; gap: 0; background: var(--ui-panneau); }
+  .ap-editeur[data-onglet="apercu"] .ap-apercu-tete {
+    flex-wrap: nowrap; gap: .375rem; padding: calc(.375rem + env(safe-area-inset-top)) .5rem .375rem; border-block-end: 1px solid var(--ui-bord);
+  }
+  .ap-editeur[data-onglet="apercu"] .ap-scene { flex: 1; block-size: auto; min-block-size: 0; border: 0; border-radius: 0; }
+  .ap-revenir {
+    display: inline-flex; align-items: center; gap: .25rem; flex: none; min-block-size: 40px; padding-inline: .375rem .75rem;
+    border: 1px solid var(--ui-bord); border-radius: var(--ui-r); background: var(--ui-panneau); color: var(--ui-texte); font: inherit; font-size: .875rem; font-weight: 500; cursor: pointer;
+  }
+  .ap-revenir:focus-visible { outline: none; box-shadow: var(--ui-anneau); }
+  .ap-appareils { flex: none; }
+  .ap-appareils button { min-block-size: 32px; padding-inline: .5rem; }
+  .ap-page { flex: 1 1 5rem; min-inline-size: 0; }
+  .ap-page select { inline-size: 100%; min-inline-size: 0; }
+}
+@media (max-width: 720px) {
+  .ap-appareil-nom, .ap-comparer-texte { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .ap-comparer { margin-inline-start: 0; padding-inline: .625rem; }
 }
