@@ -1,7 +1,7 @@
 import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session";
 import { memeOrigine, vers } from "@/lib/console/http";
 import { millimes, slug as slugDe } from "@/lib/console/import";
-import { combinaisons, messageCatalogue, referenceProposee } from "@/lib/gestion/catalogue";
+import { combinaisons, grammesDe, messageCatalogue, referenceProposee } from "@/lib/gestion/catalogue";
 import { POIDS_MAX, deposerPhoto, retirerPhoto, typeImage } from "@/lib/gestion/fichiers";
 import { messageReception } from "@/lib/gestion/reception";
 import { valeursSaisies } from "@/lib/gestion/valeurs";
@@ -52,6 +52,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   }
   const stockDepart = (saisie.stock ?? "").replace(/\s/g, "");
   if (stockDepart && !/^\d{1,5}$/.test(stockDepart)) return retour("Stock de départ illisible : un nombre de pièces, par exemple 5.");
+  const poids = grammesDe(saisie.poids ?? "", saisie.poids_unite ?? "kg");
+  if (Number.isNaN(poids)) return retour("Poids illisible : écrivez par exemple 2,5 en kg, ou 800 en g.");
   const photo = f.get("photo");
   let corpsPhoto: ArrayBuffer | null = null;
   if (photo instanceof File && photo.size > 0) {
@@ -115,6 +117,19 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       if (chemin) await retirerPhoto(chemin).catch(() => {});
       manque.push("la photo (à ajouter dans l'onglet Photos)");
     }
+  }
+
+  // Le poids d'une pièce (le même pour chaque déclinaison) et le taux de TVA.
+  if (poids !== null) {
+    const { data: ids } = await sb.from("variantes").select("id").eq("boutique_id", boutique.boutique_id).eq("produit_id", cree.id);
+    const { error: e } = await sb.rpc("gestion_enregistrer_poids", {
+      p_boutique_id: boutique.boutique_id, p_variantes: ((ids ?? []) as { id: string }[]).map((x) => x.id), p_grammes: poids,
+    });
+    if (e) manque.push(`le poids (${e.hint === "poids" ? e.message : "à écrire sur la fiche, onglet Prix et stock"})`);
+  }
+  if (saisie.tva) {
+    const { error: e } = await sb.rpc("gestion_enregistrer_tva", { p_boutique_id: boutique.boutique_id, p_produit_id: cree.id, p_tva: saisie.tva });
+    if (e) manque.push("la TVA (à choisir sur la fiche, onglet Prix et stock)");
   }
 
   // Le code-barres scanné à la création : celui de la déclinaison, quand il n'y en a qu'une.

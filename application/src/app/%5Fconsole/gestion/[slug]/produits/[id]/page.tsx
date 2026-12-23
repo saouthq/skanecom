@@ -37,6 +37,7 @@ import {
   PEUT_MODIFIER,
   PEUT_STOCKER,
   etatStock,
+  poidsChamp,
   valeurSaisie,
   type FicheProduit,
   type FicheTechnique,
@@ -110,7 +111,7 @@ export default async function FicheProduitBackoffice({
   // Les prix de vente sont TTC : le taux de l'article, à défaut celui de la boutique, donne le HT et la marge.
   const tva = f.tva ?? f.tva_defaut;
   const marge = (v: FicheProduit["variantes"][number]) => margeArticle(v.prix, couts[v.id], tva);
-  const sansTva = f.tva_defaut === null ? "Non indiqué" : `Celui de la boutique (${libelleTva(f.tva_defaut)})`;
+  const sansTva = f.tva_defaut === null ? "Non indiquée" : `Celle de la boutique (${libelleTva(f.tva_defaut)})`;
   // Le code-barres de chaque déclinaison (scanné en réception, en inventaire, en préparation).
   const { data: lusCodes } = await sb.from("variantes").select("id, code_barres").eq("boutique_id", boutique.boutique_id).eq("produit_id", f.id);
   const codeDe = new Map(((lusCodes ?? []) as { id: string; code_barres: string | null }[]).map((x) => [x.id, x.code_barres ?? ""]));
@@ -184,6 +185,11 @@ export default async function FicheProduitBackoffice({
     },
     { libelle: `Trois photos au moins (${f.images.length})`, ok: f.images.length >= 3, onglet: "photos" },
     { libelle: "Du stock à vendre", ok: stockTotal > 0, onglet: "prix" },
+    // Le poids ne manque que si la livraison s'en sert (supplément au poids).
+    ...(cadre?.tranchesPoids && actives.length ? [{
+      libelle: actives.length > 1 ? `Le poids de chaque déclinaison (${actives.filter((v) => v.poids !== null).length} sur ${actives.length})` : "Son poids",
+      ok: actives.every((v) => v.poids !== null), onglet: "prix",
+    }] : []),
     ...(lignesTechniques.length ? [{ libelle: `La fiche technique (${techRemplies} sur ${lignesTechniques.length})`, ok: techRemplies === lignesTechniques.length, onglet: "technique" }] : []),
   ];
   const complet = Math.round((100 * aFaire.filter((x) => x.ok).length) / aFaire.length);
@@ -731,6 +737,17 @@ export default async function FicheProduitBackoffice({
                                      aria-describedby={`min-aide-${v.id}`} />
                               <span id={`min-aide-${v.id}`} className="sr-only">Quantité minimale par commande, 1 pour vendre à l&apos;unité</span>
                             </div>
+                            {/* Le poids d'une pièce : le colis pèse la somme de ses articles (supplément au poids). */}
+                            <div className="champ var-poids">
+                              <label htmlFor={`poids-${v.id}`} title="Le poids d'une pièce emballée ; vide : inconnu, elle compte pour 0 dans le colis">Poids d&apos;une pièce</label>
+                              <span className="var-poids-saisie">
+                                <input id={`poids-${v.id}`} name="poids" inputMode="decimal" maxLength={12} placeholder="—" defaultValue={poidsChamp(v.poids).valeur} />
+                                <Liste name="poids_unite" className="entree" aria-label="Unité du poids" defaultValue={poidsChamp(v.poids).unite}>
+                                  <option value="kg">kg</option>
+                                  <option value="g">g</option>
+                                </Liste>
+                              </span>
+                            </div>
                             {achats.lisible ? (
                               <div className="champ var-achat">
                                 <label htmlFor={`achat-${v.id}`} title="Ce que la pièce vous coûte hors taxe (moyenne des arrivages reçus) ; vide : inconnu">
@@ -767,6 +784,7 @@ export default async function FicheProduitBackoffice({
                             <div><dt>Prix</dt><dd><Prix millimes={v.prix} /></dd></div>
                             {v.prix_barre ? <div><dt>Prix barré</dt><dd><Prix millimes={v.prix_barre} /></dd></div> : null}
                             {v.minimum > 1 ? <div><dt>Min. par commande</dt><dd>{v.minimum} pièces</dd></div> : null}
+                            {v.poids !== null ? <div><dt>Poids d&apos;une pièce</dt><dd>{poidsChamp(v.poids).valeur} {poidsChamp(v.poids).unite}</dd></div> : null}
                             {avecPrixPro && v.prix_pro ? <div><dt>Prix pro</dt><dd><Prix millimes={v.prix_pro} /></dd></div> : null}
                           </dl>
                         )}

@@ -646,6 +646,41 @@ await etape("la TVA de l'article : le hors taxe sous le prix, la marge juste, le
   verifie(await section.locator(".ui-etat").first().innerText() === "Non suivie", "le taux de la boutique retiré, comme au départ");
 });
 
+await etape("le poids d'une pièce : sur la fiche, en kg ou en g, et la liste de celles qui n'en ont pas", async () => {
+  await page.goto(`${B}/stock/etat?q=${encodeURIComponent(S.sku)}`, { waitUntil: "networkidle" });
+  await clic(page, page.locator(".es-article", { has: page.locator(`li.es-case[title^="${S.sku}"]`) }).locator(".ss-produit a"));
+  await page.waitForURL(/\/produits\/[0-9a-f-]{36}/);
+  await page.waitForLoadState("networkidle");
+  await onglet(page, "Prix et stock");
+  const v = page.locator(".var", { has: page.locator(".var-sku", { hasText: new RegExp(`^${S.sku}$`) }) });
+  const enregistre = async (valeur, unite) => {
+    await v.locator("input[name=poids]").fill(valeur);
+    await v.locator("select[name=poids_unite]").selectOption(unite);
+    await envoie(v.locator("form.var-prix").getByRole("button", { name: "Enregistrer" }));
+    await onglet(page, "Prix et stock");
+    return `${await v.locator("input[name=poids]").inputValue()} ${await v.locator("select[name=poids_unite]").inputValue()}`;
+  };
+  const avantPoids = [await v.locator("input[name=poids]").inputValue(), await v.locator("select[name=poids_unite]").inputValue()];
+  verifie(await enregistre("lourd", "kg").then(() => erreur(page)).then((m) => m.includes("Poids illisible")), "un poids illisible est refusé, avec un exemple");
+  const [enKg, enG] = [await enregistre("2,45", "kg"), await enregistre("800", "g")];
+  verifie(enKg === "2,45 kg" && enG === "800 g", `2,45 kg puis 800 g, relus tels quels (« ${enKg} », « ${enG} »)`);
+  await capture(page, "achats-fiche-poids");
+  // Sans poids : les réglages de livraison le comptent, et leur lien mène à la liste où il se retrouve.
+  await enregistre("", "kg");
+  const nom = espaces(await page.locator("h1").innerText()).replace(/ (En vitrine|Brouillon).*$/, "");
+  const fiche = page.url().split(/[?#]/)[0];
+  await page.goto(`${B}/reglages/livraison`, { waitUntil: "networkidle" });
+  await clic(page, page.locator("section:has(#t-poids) .rg-poids-manque a"));
+  await page.waitForURL(/filtre=sans_poids/);
+  await page.waitForLoadState("networkidle");
+  verifie((await page.locator(".onglets a[aria-current=page]").innerText()).includes("Sans poids") && espaces(await page.locator(".cat-liste").innerText()).includes(nom),
+    `le lien des réglages mène à la liste des articles sans poids, « ${nom} » dedans`);
+  await page.goto(fiche, { waitUntil: "networkidle" });
+  await onglet(page, "Prix et stock");
+  const rendu = await enregistre(...avantPoids);
+  verifie(rendu.startsWith(avantPoids[0]), "le poids d'avant est remis");
+});
+
 await etape("les marges : la valeur du stock a suivi l'arrivage", async () => {
   await page.goto(`${B}/marges`, { waitUntil: "networkidle" });
   const valeur = millimes(await page.locator(".mg-tuile", { hasText: "Le stock vaut" }).locator(".mg-tuile-valeur").innerText());

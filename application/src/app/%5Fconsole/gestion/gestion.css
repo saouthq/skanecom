@@ -1742,6 +1742,11 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .fp-tva .entree { inline-size: auto; max-inline-size: 100%; }
 .fp-tva .aide { flex: 1 1 100%; margin: 0; }
 .fp-tva-lecture { margin-block-end: 1rem; }
+/* Un poids et son unité : un seul champ, à deux touches. */
+.var-poids-saisie { display: flex; align-items: stretch; }
+.console .champ .var-poids-saisie > input { flex: 1 1 0; min-inline-size: 0; border-start-end-radius: 0 !important; border-end-end-radius: 0 !important; }
+.console .champ .var-poids-saisie > select { flex: 0 0 auto; inline-size: 4rem; padding-inline: .625rem 1.5rem; border-start-start-radius: 0; border-end-start-radius: 0; margin-inline-start: -1px; }
+.var-corps > .var-prix .var-poids { inline-size: 9.5rem; }
 .var-prix .champ:has(> .var-ht) { position: relative; }
 .var-ht { position: absolute; inset-block-start: 100%; inset-inline-start: 0; margin-block-start: .125rem; font-size: .6875rem; color: var(--ui-texte-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
 

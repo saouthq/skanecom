@@ -5,7 +5,7 @@ import { formateMontant } from "@/lib/prix";
 import { rafraichirVitrine } from "@/lib/console/vitrine-cache";
 import { retirerPhoto } from "@/lib/gestion/fichiers";
 import { messageAchats } from "@/lib/gestion/achats";
-import { messageCatalogue, referenceProposee, type FicheProduit } from "@/lib/gestion/catalogue";
+import { grammesDe, messageCatalogue, referenceProposee, type FicheProduit } from "@/lib/gestion/catalogue";
 import type { EcranReassort } from "@/lib/gestion/reassort";
 
 /* ============================================================================
@@ -46,7 +46,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const sb = await clientSession();
 
   /** Enregistre une déclinaison (prix, prix barré, alerte, minimum, mise en vente, et — s'ils sont à
-   *  l'écran — code-barres, prix d'achat, prix pro). `lit` et `a` lisent ses champs dans le formulaire. */
+   *  l'écran — code-barres, poids, prix d'achat, prix pro). `lit` et `a` lisent ses champs dans le formulaire. */
   const enregistreVariante = async (
     vid: string, lit: (k: string) => FormDataEntryValue | null, a: (k: string) => boolean,
   ): Promise<{ ok: string } | { erreur: string }> => {
@@ -58,6 +58,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     if (pb === undefined) return { erreur: "Prix barré illisible : écrivez par exemple 229,000, ou laissez vide." };
     // Le minimum : absent du formulaire, il reste tel quel en base.
     const minimum = txt("minimum") ? Number.parseInt(txt("minimum"), 10) : null;
+    // Le poids d'une pièce, en kg ou en g : lu avant d'enregistrer quoi que ce soit.
+    const poids = a("poids") ? grammesDe(txt("poids"), txt("poids_unite")) : null;
+    if (Number.isNaN(poids)) return { erreur: "Poids illisible : écrivez par exemple 2,5 en kg, ou 800 en g." };
     if (minimum !== null && !(minimum >= 1 && minimum <= 999)) return { erreur: "Minimum illisible : de 1 (à l'unité) à 999 pièces." };
     const { error } = await sb.rpc("gestion_enregistrer_variante", {
       p_boutique_id: b, p_variante_id: vid, p_prix: p, p_prix_barre: pb, p_seuil: Number.parseInt(txt("seuil"), 10), p_actif: lit("actif") === "1",
@@ -68,6 +71,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     if (a("code_barres")) {
       const { error: e } = await sb.rpc("gestion_enregistrer_code_barres", { p_boutique_id: b, p_variante_id: vid, p_code: txt("code_barres") || null });
       if (e) return { erreur: e.hint === "code_double" || e.hint === "code_barres" ? `${e.message}.` : messageCatalogue(e.hint, e.message) };
+    }
+    // Vide : le poids se retire (la pièce compte alors pour 0 dans le colis).
+    if (a("poids")) {
+      const { error: e } = await sb.rpc("gestion_enregistrer_poids", { p_boutique_id: b, p_variantes: [vid], p_grammes: poids });
+      if (e) return { erreur: `${messageCatalogue(e.hint, e.message)}.` };
     }
     // Le prix d'achat (réglage achats.suivi) : seulement si le champ est à l'écran ; vide le retire.
     if (a("prix_achat")) {
