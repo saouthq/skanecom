@@ -22,7 +22,7 @@ mock.module("cloudflare:workers", () => ({
 }));
 
 const {
-  POIDS_MAX, deposerFichier, deposerPhoto, dimensionsImage, modeFichiers, nomAuHasard, retirerFichier, retirerPhoto, sansMetadonnees, typeImage,
+  POIDS_MAX, deposerFichier, deposerPhoto, dimensionsImage, lireFichier, listerFichiers, modeFichiers, nomAuHasard, retirerFichier, retirerFichiers, retirerPhoto, sansMetadonnees, typeImage,
 } = await import("@/lib/gestion/fichiers");
 
 const fetchAvant = globalThis.fetch;
@@ -41,11 +41,17 @@ const bucket = {
     puts.push({ cle, corps, options });
     return {};
   },
-  delete: async (cle: string) => {
+  delete: async (cle: string | string[]) => {
     if (deleteEchoue) throw new Error("R2 : retrait impossible");
-    deletes.push(cle);
+    deletes.push(...[cle].flat());
+  },
+  get: async (cle: string) => (cle.endsWith("perdue.webp") ? null : { arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer }),
+  list: async (o: { prefix: string; cursor?: string }) => {
+    listes.push(o);
+    return o.cursor ? { objects: [{ key: `${o.prefix}b.webp` }], truncated: false } : { objects: [{ key: `${o.prefix}a.webp` }], truncated: true, cursor: "suite" };
   },
 };
+const listes: { prefix: string; cursor?: string }[] = [];
 
 function enProduction() {
   process.env.NEXT_PUBLIC_FICHIERS_URL = "https://fichiers.skanecom.tn";
@@ -653,5 +659,47 @@ describe("retirerPhoto — la photo et sa sœur", () => {
     await retirerPhoto("maymar/0a1b2c3d4e5f-800.png");
     expect(appelsFetch.map((a) => a.init.method)).toEqual(["DELETE", "DELETE"]);
     expect(appelsFetch.map((a) => a.url.split("/").pop()).sort()).toEqual(["0a1b2c3d4e5f-400.png", "0a1b2c3d4e5f-800.png"]);
+  });
+});
+
+describe("lire, lister, retirer en nombre (l'export des photos, l'effacement d'une boutique)", () => {
+  test("R2 : un fichier entier, ou rien s'il n'est plus là", async () => {
+    enProduction();
+    expect(await lireFichier("maymar/a.webp")).toEqual(new Uint8Array([1, 2, 3]));
+    expect(await lireFichier("maymar/perdue.webp")).toBeNull();
+  });
+
+  test("R2 : le dossier de la boutique finit par une barre, et se lit page à page", async () => {
+    enProduction();
+    expect(await listerFichiers("maymar")).toEqual({ chemins: ["maymar/a.webp"], suite: "suite" });
+    expect(await listerFichiers("maymar", "suite")).toEqual({ chemins: ["maymar/b.webp"], suite: null });
+    expect(listes.at(-1)).toEqual({ prefix: "maymar/", limit: 1000, cursor: "suite" } as never);
+  });
+
+  test("jamais tout le dépôt : un nom vide ou curieux est refusé", async () => {
+    enProduction();
+    for (const slug of ["", "/", "maymar/", "../maymar", "May mar"]) await expect(listerFichiers(slug)).rejects.toThrow("inattendu");
+  });
+
+  test("R2 : plusieurs fichiers partent d'un coup ; aucun : aucun appel", async () => {
+    enProduction();
+    await retirerFichiers([]);
+    await retirerFichiers(["maymar/a.webp", "maymar/b.webp"]);
+    expect(deletes).toEqual(["maymar/a.webp", "maymar/b.webp"]);
+  });
+
+  test("en local, par le relais", async () => {
+    enLocal();
+    reponseFetch = (a) => (a.url.includes("/fichiers-liste") ? Response.json({ chemins: ["maymar/a.webp"], suite: null }) : new Response(new Uint8Array([7]), { status: 200 }));
+    expect(await listerFichiers("maymar", "maymar/0.webp")).toEqual({ chemins: ["maymar/a.webp"], suite: null });
+    expect(appelsFetch[0].url).toContain("prefixe=maymar%2F&suite=maymar%2F0.webp");
+    expect(await lireFichier("maymar/a.webp")).toEqual(new Uint8Array([7]));
+    await retirerFichiers(["maymar/a.webp"]);
+    expect(appelsFetch.at(-1)!.init.method).toBe("DELETE");
+    reponseFetch = () => new Response(null, { status: 404 });
+    expect(await lireFichier("maymar/a.webp")).toBeNull();
+    reponseFetch = () => new Response(null, { status: 500 });
+    await expect(lireFichier("maymar/a.webp")).rejects.toThrow("500");
+    await expect(listerFichiers("maymar")).rejects.toThrow("500");
   });
 });

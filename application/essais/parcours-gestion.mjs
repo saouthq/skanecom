@@ -5037,7 +5037,7 @@ if (section("12")) {
   const lieuNomme = (nom) => page.locator(".lx-lieu").filter({ has: page.locator(`.lx-quoi b:text-is("${nom}")`) });
   let retrait = "", colis = "", promise = "";
 
-  await etape("un seul stock : ni lieu ni rôle de magasin à l'écran", async () => {
+  await etape("un seul stock : aucun lieu à l'écran ; les rôles de magasin, eux, se donnent déjà", async () => {
     await regle("stock.lieux", false);
     for (const c of ["compte.obligatoire", "commande.max_en_attente", "commande.max_par_visiteur"]) await regle(c, REGLAGES[c]);
     await connexion(page, "gerant@quincaillerie.test");
@@ -5047,8 +5047,8 @@ if (section("12")) {
     await page.keyboard.press("Enter");
     await entre(page, "quincaillerie-demo");
     await page.goto(`${G}/equipe`, { waitUntil: "networkidle" });
-    verifie(await page.locator('.role-choix input[value="vendeur"], .role-choix input[value="comptable"]').count() === 0 && await page.locator(".eq-lieu").count() === 0,
-      "l'écran Équipe propose les cinq rôles d'avant, sans lieu de travail");
+    verifie(await page.locator('.role-choix input[value="vendeur"], .role-choix input[value="comptable"]').count() === 2 && await page.locator(".eq-lieu").count() === 0,
+      "l'écran Équipe propose Magasin et Comptabilité dès le premier stock, sans lieu de travail");
     await page.goto(`${G}/tableau`, { waitUntil: "networkidle" });
     verifie(!/Par lieu|Tous les lieux/.test(await page.locator("main").innerText()), "le tableau de bord ne parle d'aucun lieu");
     await page.goto(`${G}/encaissements`, { waitUntil: "networkidle" });

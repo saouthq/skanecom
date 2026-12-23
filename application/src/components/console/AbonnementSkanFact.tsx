@@ -1,8 +1,11 @@
 import {
-  PERIODES, jourLisible, lienEcran, montant, objetLisible, prixHT,
+  PERIODES, jourLisible, lienEcran, montant, objetLisible, prixHT, totauxContrat,
   type ConfigSkanFact, type ContratSkanFact, type Lecture,
 } from "@/lib/console/skanfact";
 import { deNom } from "@/lib/console/libelles";
+import { prixDit, type Offre } from "@/lib/console/formules";
+import { auPrixConvenu } from "@/lib/console/factures-du-mois";
+import { formateMontant } from "@/lib/prix";
 import { Icone } from "./Icone";
 import { Liste } from "@/components/console/Liste";
 
@@ -12,7 +15,7 @@ import { Liste } from "@/components/console/Liste";
    reprendre), ou à créer, ou à reprendre parmi les contrats déjà faits à
    l'écran de SkanFact. */
 
-export type ValeursAbonnement = { objet?: string; designation?: string; prix?: string; tva?: string; periode?: string; prochaine?: string; emettre_seul?: string };
+export type ValeursAbonnement = { objet?: string; designation?: string; prix?: string; prix_en?: string; tva?: string; periode?: string; prochaine?: string; emettre_seul?: string };
 
 const JOUR = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis", year: "numeric", month: "2-digit", day: "2-digit" });
 
@@ -22,15 +25,9 @@ function moisProchain(maintenant: Date): string {
   return new Date(Date.UTC(a, m, 1)).toISOString().slice(0, 10);
 }
 
-/** Le prix d'un contrat au mois, en millimes HT ; null s'il ne se compare pas (plusieurs lignes, une autre période). */
-function mensuelHt(k: ContratSkanFact): number | null {
-  if (k.periode !== "mois" || k.lignes.length !== 1) return null;
-  const m = Math.round(Number(k.lignes[0].prixUnitaire) * Number(k.lignes[0].quantite || 1) * 1000);
-  return Number.isFinite(m) ? m : null;
-}
-
 function Contrat({ k, config, suivi }: { k: ContratSkanFact; config: ConfigSkanFact; suivi: boolean }) {
   const l = k.lignes[0];
+  const total = totauxContrat(k);
   return (
     <div className="fa-contrat">
       <div className="fa-contrat-tete">
@@ -42,11 +39,12 @@ function Contrat({ k, config, suivi }: { k: ContratSkanFact; config: ConfigSkanF
           <div>
             <dt>Prix</dt>
             <dd className="tabular-nums">
-              {montant(prixHT(l.prixUnitaire))} HT{k.lignes.length > 1 ? ` + ${k.lignes.length - 1} ligne${k.lignes.length > 2 ? "s" : ""}` : ""} · TVA {l.tauxTva} %
+              {total ? <>{formateMontant(total.ht)} DT HT · TVA {l.tauxTva} % · <b>{formateMontant(total.ttc)} DT TTC</b></>
+                : <>{montant(prixHT(l.prixUnitaire))} HT · TVA {l.tauxTva} %</>}
             </dd>
           </div>
         ) : null}
-        <div><dt>Rythme</dt><dd>{PERIODES[k.periode] ?? k.periode}, le {k.jour}</dd></div>
+        <div><dt>Rythme</dt><dd>{PERIODES[k.periode] ?? k.periode}, le {k.jour === 1 ? "1er" : k.jour}</dd></div>
         <div><dt>Prochaine facture</dt><dd className="tabular-nums">{k.actif ? jourLisible(k.prochaine) : "— (suspendu)"}</dd></div>
         <div><dt>Dernière</dt><dd className="tabular-nums">{k.derniere ? jourLisible(k.derniere) : "aucune encore"}</dd></div>
       </dl>
@@ -70,13 +68,15 @@ function Contrat({ k, config, suivi }: { k: ContratSkanFact; config: ConfigSkanF
   );
 }
 
-export function AbonnementSkanFact({ base, config, nom, suivi, contrats, valeurs, maintenant, convenu = null }: {
+export function AbonnementSkanFact({ base, config, nom, suivi, contrats, valeurs, maintenant, offre = null, premiereLe = null }: {
   base: string;
   config: ConfigSkanFact;
   nom: string;
   suivi: string | null;
-  /** Le prix mensuel de la boutique, en millimes HT : le sien, ou celui de sa formule. */
-  convenu?: number | null;
+  /** Ce que la boutique paie : son prix, hors taxe ou tout compris, ou celui de sa formule. */
+  offre?: Offre | null;
+  /** La date convenue de sa première facture. */
+  premiereLe?: string | null;
   contrats: Lecture<ContratSkanFact[]>;
   valeurs: ValeursAbonnement;
   maintenant: Date;
@@ -86,6 +86,11 @@ export function AbonnementSkanFact({ base, config, nom, suivi, contrats, valeurs
   const autres = liste.filter((k) => k.id !== suivi);
   const action = `${base}/abonnement`;
   const enErreur = valeurs.objet !== undefined;
+  const convenu = prixDit(offre);
+  const total = contrat ? totauxContrat(contrat) : null;
+  const enTtc = (valeurs.prix_en ?? (offre?.ttc_fixe ? "ttc" : "ht")) === "ttc";
+  const montantConvenu = offre?.ttc_fixe ? offre.ttc : offre?.prix;
+  const aujourdhui = JOUR.format(maintenant);
 
   return (
     <section className="carte" aria-labelledby="t-fa-abonnement">
@@ -114,10 +119,9 @@ export function AbonnementSkanFact({ base, config, nom, suivi, contrats, valeurs
       {contrat ? (
         <div className="pile">
           <Contrat k={contrat} config={config} suivi />
-          {contrat.actif && convenu !== null && mensuelHt(contrat) !== null && mensuelHt(contrat) !== convenu ? (
+          {contrat.actif && contrat.periode === "mois" && convenu && offre && total && !auPrixConvenu(total, offre) ? (
             <p className="message message-attention" role="note">
-              <Icone nom="alerte" taille={15} />
-              <span>Le contrat facture <b>{montant(prixHT(contrat.lignes[0].prixUnitaire))} HT</b> par mois, mais le prix de {nom} est de <b>{montant((convenu / 1000).toFixed(3))} HT</b>. Changez le contrat dans SkanFact, ou le prix sur sa fiche.</span>
+              <span>Le contrat facture <b>{formateMontant(total.ttc)} TND TTC</b> par mois ({formateMontant(total.ht)} HT), mais le prix de {nom} est de <b>{convenu.montant}</b>, {convenu.suite}. Changez le contrat dans SkanFact, ou le prix dans Formule.</span>
             </p>
           ) : null}
           <div className="fa-gestes">
@@ -175,10 +179,16 @@ export function AbonnementSkanFact({ base, config, nom, suivi, contrats, valeurs
             </div>
             <div className="deux-colonnes">
               <div className="champ">
-                <label htmlFor="fa-prix">Prix HT (DT)</label>
-                <input id="fa-prix" name="prix" required inputMode="decimal" autoComplete="off" placeholder="75,000"
-                  pattern="\d{1,9}([.,]\d{1,3})?" defaultValue={valeurs.prix ?? (convenu ? (convenu / 1000).toFixed(3).replace(".", ",") : "")} />
-                {convenu ? <p className="aide">Le prix convenu, repris de sa formule ou de sa fiche.</p> : null}
+                <label htmlFor="fa-prix">Prix (DT)</label>
+                <span className="fa-prix-rang">
+                  <input id="fa-prix" name="prix" required inputMode="decimal" autoComplete="off" placeholder="75,000"
+                    pattern="\d{1,9}([.,]\d{1,3})?" defaultValue={valeurs.prix ?? (montantConvenu ? (montantConvenu / 1000).toFixed(3).replace(".", ",") : "")} />
+                  <Liste name="prix_en" className="entree" defaultValue={enTtc ? "ttc" : "ht"} aria-label="Ce prix est">
+                    <option value="ht">HT</option>
+                    <option value="ttc">TTC</option>
+                  </Liste>
+                </span>
+                {convenu ? <p className="aide">Le prix convenu : {convenu.phrase}.</p> : null}
               </div>
               <div className="champ">
                 <label htmlFor="fa-tva">TVA</label>
@@ -196,7 +206,8 @@ export function AbonnementSkanFact({ base, config, nom, suivi, contrats, valeurs
               </div>
               <div className="champ">
                 <label htmlFor="fa-prochaine">Première facture le</label>
-                <input id="fa-prochaine" name="prochaine" type="date" required min={JOUR.format(maintenant)} defaultValue={valeurs.prochaine ?? moisProchain(maintenant)} />
+                <input id="fa-prochaine" name="prochaine" type="date" required min={aujourdhui} defaultValue={valeurs.prochaine ?? (premiereLe && premiereLe >= aujourdhui ? premiereLe : moisProchain(maintenant))} />
+                {premiereLe && premiereLe >= aujourdhui ? <p className="aide">La date convenue avec {nom}.</p> : null}
               </div>
             </div>
             <label className="choix-carte">

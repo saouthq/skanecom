@@ -127,6 +127,29 @@ describe("vigilances — rien à dire", () => {
 });
 
 describe("vigilances — commandes à confirmer", () => {
+  test("aucun numéro pour joindre SkanEcom : rappelé dès qu'une cliente est ouverte, tu une fois réglé", () => {
+    const lu = (contact: { telephone: string | null; whatsapp: string | null } | null, l = [ligne({})]) => vigilances(l, MAINTENANT, { contact }).filter((v) => v.cle === "plateforme:contact");
+    expect(lu({ telephone: null, whatsapp: null })[0]).toMatchObject({ niveau: "attention", href: "/courriels/envoi", boutique: null });
+    expect(lu({ telephone: null, whatsapp: "+21620000000" })).toEqual([]);
+    expect(lu(null)).toEqual([]);
+    expect(lu({ telephone: null, whatsapp: null }, [ligne({ demonstration: true })])).toEqual([]);
+  });
+
+  test("trois jours sans qu'une commande avance : urgent, un seul signal, avec le dernier geste de l'équipe", () => {
+    const c = { a_confirmer: 0, attente_depuis: null, semaine: 0, encaisse_semaine: 0 };
+    const lu = (x: object, b: Partial<LignePilotage> = {}) => vigilances([ligne({ commandes: { ...c, ...x }, ...b })], MAINTENANT);
+    const arret = lu({ a_confirmer: 5, attente_depuis: ilYaJ(5), a_preparer: 2, preparer_depuis: ilYaJ(4), dernier_geste: null });
+    expect(arret).toHaveLength(1);
+    expect(arret[0]).toMatchObject({ niveau: "urgent", type: "arret" });
+    expect(arret[0].texte).toBe("ne traite plus ses commandes : 5 commandes à confirmer depuis 5 jours, 2 à préparer depuis 4 jours. Son équipe n'a encore traité aucune commande");
+    // Une seule à préparer, et personne n'y touche plus.
+    expect(lu({ a_preparer: 1, preparer_depuis: ilYaJ(4), dernier_geste: ilYaJ(4) })[0].texte).toContain("1 commande à préparer depuis 4 jours");
+    // Une fabrication qui dure, l'équipe au travail : pas un arrêt. Une démonstration : jamais.
+    expect(lu({ a_preparer: 2, preparer_depuis: ilYaJ(6), dernier_geste: ilYaH(3) })).toEqual([]);
+    expect(lu({ a_confirmer: 5, attente_depuis: ilYaJ(5) }, { demonstration: true })).toEqual([]);
+    expect(lu({ a_confirmer: 1, attente_depuis: ilYaJ(4), a_preparer: 1, preparer_depuis: ilYaH(2) })[0].texte).toContain("1 commande à confirmer depuis 4 jours, 1 à préparer.");
+  });
+
   const attente = (a_confirmer: number, heures: number, b: Partial<LignePilotage> = {}) =>
     vigilances([ligne({ commandes: { a_confirmer, attente_depuis: ilYaH(heures), semaine: 0, encaisse_semaine: 0 }, ...b })], MAINTENANT);
 

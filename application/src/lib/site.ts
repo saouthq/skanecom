@@ -1,5 +1,7 @@
 import { STRUCTURES_CONSOLE } from "@/lib/console/structures";
 import { LIBELLES_THEME } from "@/lib/console/libelles";
+import { ttcAbonnement } from "@/lib/console/formules";
+import { formateMontant } from "@/lib/prix";
 
 /* ============================================================================
    LE SITE PUBLIC DE SKANECOM (skanecom.com) — ce qu'il montre et ce qu'il
@@ -41,6 +43,11 @@ export function contenuSite(brut: unknown): ContenuSite {
 // --- Les formules ----------------------------------------------------------------------------
 
 const NOMBRE = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 3 });
+
+/** Le même prix, avec la TVA de l'abonnement (« 58,310 TND avec la TVA ») : ce que la facture demandera. */
+export function prixFormuleTtc(millimes: number | null | undefined): string | null {
+  return prixFormule(millimes) === null ? null : `${formateMontant(ttcAbonnement(millimes!))}\u00a0TND avec la TVA`;
+}
 
 /** Le prix mensuel d'une formule, lisible, hors taxe (« 49 TND HT par mois ») ; null tant que SkanEcom ne l'a pas fixé. */
 export function prixFormule(millimes: number | null | undefined): string | null {

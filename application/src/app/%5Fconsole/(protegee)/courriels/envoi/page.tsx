@@ -10,6 +10,8 @@ import { domainePlateforme, fournisseurCourant, LIBELLES_FOURNISSEUR } from "@/l
 import { MODELES_ESSAI } from "@/lib/courriels/essai";
 import { nombre } from "@/lib/console/consommation";
 import { Liste } from "@/components/console/Liste";
+import { contactSkanEcom } from "@/lib/console/joindre";
+import { numeroLisible } from "@/lib/legal";
 
 export const metadata: Metadata = { title: "E-mails · Envoi" };
 
@@ -17,19 +19,21 @@ export const metadata: Metadata = { title: "E-mails · Envoi" };
    L'ENVOI DES E-MAILS (migration …_courriels_expediteur) — l'expéditeur de
    la plateforme tel que le secret COURRIELS_ENVOI le branche (la clé n'est
    jamais montrée), son domaine chez le fournisseur, ce qui part et ce qui
-   casse ce mois-ci ; où vont les réponses de l'équipe ; un essai ; et, pour
+   casse ce mois-ci ; comment nous joindre (son adresse est aussi celle où
+   vont les réponses des équipes) ; un essai ; et, pour
    chaque boutique, de qui partent ses e-mails et où vont les réponses.
    ========================================================================== */
 
-type Messages = { ok?: string; erreur?: string; carte?: string };
+type Messages = { ok?: string; erreur?: string; carte?: string; telephone?: string; whatsapp?: string; reponse_a?: string };
 
 export default async function Envoi({ searchParams }: { searchParams: Promise<Messages> }) {
   const { user, role } = await exigeAdmin();
   const peutRegler = role === "super_admin";
   const m = await searchParams;
-  const [{ data, error }, domaine] = await Promise.all([
+  const [{ data, error }, domaine, contact] = await Promise.all([
     clientService().rpc("console_courriels", { p_acteur: user.id }),
     domainePlateforme(),
+    contactSkanEcom(),
   ]);
   if (error) throw new Error(`Envoi illisible : ${error.message}`);
   const d = data as DonneesCourriels;
@@ -108,21 +112,29 @@ export default async function Envoi({ searchParams }: { searchParams: Promise<Me
         <section className="carte" aria-labelledby="t-reponse-titre" id="t-reponse">
           <div className="carte-tete">
             <div>
-            <h2 id="t-reponse-titre" className="carte-titre-icone"><Icone nom="message" /> Les réponses de l&apos;équipe</h2>
-            <p>Quand un commerçant répond à une invitation ou à un mot de passe oublié : l&apos;adresse où sa réponse arrive.</p>
+            <h2 id="t-reponse-titre" className="carte-titre-icone"><Icone nom="message" /> Comment vous joindre</h2>
+            <p>Montré sur la page de connexion du backoffice, à qui n&apos;arrive plus à entrer, et dans vos e-mails. Un commerçant enfermé dehors ne peut pas ouvrir de ticket.</p>
           </div>
           </div>
           {message("reponse")}
-          <form action="/courriels/envoi/reponse" method="post" className="ce-form">
+          <form action="/courriels/envoi/reponse" method="post" className="ce-form ce-joindre">
             <div className="champ">
-              <label htmlFor="cr-reponse">Les réponses vont à</label>
-              <div className="ce-ligne">
-                <input id="cr-reponse" name="reponse_a" type="email" inputMode="email" autoComplete="off" className="entree"
-                  defaultValue={d.reponse_plateforme ?? ""} placeholder="support@skanecom.tn" disabled={!peutRegler} aria-describedby="cr-reponse-aide" />
-                {peutRegler ? <button type="submit" className="btn btn-primaire">Enregistrer</button> : null}
-              </div>
-              <span className="aide" id="cr-reponse-aide">Vide : à l&apos;adresse d&apos;expédition{expediteur ? ` (${expediteur})` : ""}.</span>
+              <label htmlFor="cr-telephone">Téléphone</label>
+              <input id="cr-telephone" name="telephone" type="tel" inputMode="tel" autoComplete="off" className="entree"
+                defaultValue={m.telephone ?? (contact.telephone ? numeroLisible(contact.telephone) : "")} placeholder="71 000 000" disabled={!peutRegler} />
             </div>
+            <div className="champ">
+              <label htmlFor="cr-whatsapp">WhatsApp</label>
+              <input id="cr-whatsapp" name="whatsapp" type="tel" inputMode="tel" autoComplete="off" className="entree"
+                defaultValue={m.whatsapp ?? (contact.whatsapp ? numeroLisible(contact.whatsapp) : "")} placeholder="20 000 000" disabled={!peutRegler} />
+            </div>
+            <div className="champ">
+              <label htmlFor="cr-reponse">E-mail, où vont aussi les réponses des équipes</label>
+              <input id="cr-reponse" name="reponse_a" type="email" inputMode="email" autoComplete="off" className="entree"
+                defaultValue={m.reponse_a ?? d.reponse_plateforme ?? ""} placeholder="support@skanecom.tn" disabled={!peutRegler} aria-describedby="cr-reponse-aide" />
+              <span className="aide" id="cr-reponse-aide">Vide : les réponses vont à l&apos;adresse d&apos;expédition{expediteur ? ` (${expediteur})` : ""}, et la page de connexion n&apos;en montre aucune.</span>
+            </div>
+            {peutRegler ? <div className="ce-gestes"><button type="submit" className="btn btn-primaire">Enregistrer</button></div> : null}
           </form>
         </section>
 

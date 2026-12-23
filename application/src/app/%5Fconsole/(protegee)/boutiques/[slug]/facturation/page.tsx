@@ -8,12 +8,14 @@ import { boutiqueDe } from "@/lib/console/equipe-serveur";
 import { dateJournal, deNom } from "@/lib/console/libelles";
 import {
   accueilSkanFact, chercherClients, configSkanFact, contratsDuClient, jourLisible, joursDepuis, lienEcran, montant, relire,
-  type ClientSkanFact, type FactureAPayer, type Lecture, type SituationSkanFact,
+  type FactureAPayer, type Lecture, type RechercheClients, type SituationSkanFact,
 } from "@/lib/console/skanfact";
 import { Icone, type NomIcone } from "@/components/console/Icone";
 import { AbonnementSkanFact, type ValeursAbonnement } from "@/components/console/AbonnementSkanFact";
 import type { DonneesDroits } from "@/lib/console/droits";
 import { titreBoutique } from "@/lib/console/titre-boutique";
+import { Confirmation } from "@/components/console/Confirmation";
+import { memeMatricule, noyauMatricule } from "@/lib/matricule";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   return { title: await titreBoutique(params, "Facturation") };
@@ -27,6 +29,8 @@ type Facturation = {
   matricule: string | null;
   /** D'où il vient : les mentions légales de la boutique, ou la fiche du client. */
   matricule_de: "mentions" | "fiche" | null;
+  /** Les clients SkanFact déjà reliés à d'autres boutiques. */
+  autres: { client: string; slug: string; nom: string }[];
   dernier_avis: { evenement: string; recu_le: string } | null;
 };
 
@@ -44,7 +48,8 @@ const REGLES: { icone: NomIcone; texte: string }[] = [
 
 /* La facturation d'une boutique cliente (cadrage 06, D20) : ses factures se
    font dans SkanFact, au nom de son client ; la console relie la boutique à
-   ce client (retrouvé par son matricule), puis lit sa situation et ses
+   ce client (retrouvé par son matricule ou son nom ; s'ils sont plusieurs à
+   porter le même matricule, tous, avec un avertissement), puis lit sa situation et ses
    factures à payer, à chaque visite. SkanFact injoignable : la dernière
    lecture, avec son heure. */
 export default async function PageFacturation({ params, searchParams }: {
@@ -105,8 +110,11 @@ export default async function PageFacturation({ params, searchParams }: {
 
   /* ------------------------------------------------ pas encore reliée */
   if (!f.lien) {
-    const cherche = (messages.identifiant ?? "").trim().slice(0, 40);
-    const recherche: Lecture<ClientSkanFact[]> | null = cherche ? await chercherClients(config, cherche) : null;
+    const cherche = (messages.identifiant ?? "").trim().slice(0, 80);
+    const recherche: Lecture<RechercheClients> | null = cherche ? await chercherClients(config, cherche) : null;
+    const trouves = recherche?.ok ? recherche.donnees.clients : [];
+    // Le même matricule sur deux fiches : une facture part vite au mauvais nom (alpha, 28/12).
+    const jumeaux = trouves.filter((c) => trouves.some((x) => x.id !== c.id && memeMatricule(x.identifiant, c.identifiant)));
     return (
       <div className="pile">
         {bandeaux}
@@ -115,22 +123,21 @@ export default async function PageFacturation({ params, searchParams }: {
             <div>
               <h2 id="t-fa-relier" className="carte-titre-icone"><Icone nom="lien" /> Relier {boutique.nom} à son client SkanFact</h2>
               <p>
-                Ses factures se font dans SkanFact, au nom de son client. Retrouvez-le par son matricule fiscal, ou par l&apos;identifiant que porte sa fiche dans SkanFact : la console lira
+                Ses factures se font dans SkanFact, au nom de son client. Retrouvez-le par son matricule fiscal ou par son nom : la console lira
                 ensuite ce qu&apos;il doit, ce qui est échu et son dernier règlement.
               </p>
             </div>
           </div>
           <form action={base} method="get" className="fa-recherche" role="search" aria-label="Chercher un client dans SkanFact">
             <div className="champ">
-              <label htmlFor="fa-identifiant">Matricule fiscal ou identifiant du client</label>
-              <input id="fa-identifiant" name="identifiant" required maxLength={40} autoComplete="off" spellCheck={false}
-                defaultValue={cherche || f.matricule || ""} placeholder="1234567A/M/000" />
+              <label htmlFor="fa-identifiant">Matricule fiscal, ou nom du client</label>
+              <input id="fa-identifiant" name="identifiant" required maxLength={80} autoComplete="off" spellCheck={false}
+                defaultValue={cherche || f.matricule || boutique.nom} placeholder="1234567A/M/000" />
               <p className="aide">
                 {f.matricule && !cherche
                   ? `${f.matricule_de === "fiche" ? "Celui de la fiche du client." : "Celui que la boutique a déclaré dans ses mentions légales."} Les espaces, les barres et les majuscules ne comptent pas.`
-                  : "Les espaces, les barres et les majuscules ne comptent pas."}
+                  : "Les espaces, les barres et les majuscules ne comptent pas. Pas de matricule : son nom, tel qu'il est écrit dans SkanFact."}
               </p>
-              <p className="aide">Pas de matricule fiscal ? Cherchez l&apos;identifiant inscrit sur sa fiche dans SkanFact.</p>
             </div>
             <button type="submit" className="btn btn-primaire"><Icone nom="recherche" taille={16} /> Chercher dans SkanFact</button>
           </form>
@@ -138,25 +145,40 @@ export default async function PageFacturation({ params, searchParams }: {
           {recherche && !recherche.ok ? (
             <p className="message message-erreur" role="alert">{recherche.raison}.</p>
           ) : null}
-          {recherche && recherche.ok && recherche.donnees.length === 0 ? (
+          {recherche?.ok && !recherche.donnees.complete ? (
+            <p className="message message-attention" role="note"><span>SkanFact n&apos;a pas donné la liste entière de ses clients : un autre client peut porter ce matricule, écrit autrement. Vérifiez dans SkanFact avant de relier.</span></p>
+          ) : null}
+          {recherche?.ok && trouves.length === 0 ? (
             <div className="fa-aucun" role="status">
-              <p><b>Aucun client de l&apos;entreprise SkanEcom n&apos;a l&apos;identifiant « {cherche} » dans SkanFact.</b></p>
-              <p className="aide">Créez-le dans SkanFact, avec cet identifiant, puis cherchez à nouveau.</p>
+              <p><b>Aucun client de l&apos;entreprise SkanEcom ne correspond à « {cherche} » dans SkanFact.</b></p>
+              <p className="aide">Essayez son nom, ou une partie. S&apos;il n&apos;y est vraiment pas, créez-le dans SkanFact, puis cherchez à nouveau.</p>
               <a className="btn btn-second" href={accueilSkanFact(config)} target="_blank" rel="noopener">
                 Ouvrir SkanFact <Icone nom="externe" taille={14} />
               </a>
             </div>
           ) : null}
-          {recherche && recherche.ok && recherche.donnees.length > 0 ? (
+          {jumeaux.length ? (
+            <p className="message message-attention" role="alert">
+              <span>
+                <b>{jumeaux.length} clients portent ce matricule dans SkanFact</b>, écrit autrement : {jumeaux.map((c) => c.raison_sociale).join(", ")}. Un seul est le bon. Ouvrez leurs
+                fiches, reliez celui qui doit recevoir les factures {deNom(boutique.nom)}, et corrigez l&apos;autre dans SkanFact.
+              </span>
+            </p>
+          ) : null}
+          {trouves.length > 0 ? (
             <ul className="fa-clients" role="list" aria-label="Clients trouvés dans SkanFact">
-              {recherche.donnees.map((c) => {
+              {trouves.map((c) => {
                 const fiche = lienEcran(config, c.ecran);
+                const deja = f.autres.filter((x) => x.client === c.id);
+                const autreMatricule = f.matricule && c.identifiant && noyauMatricule(f.matricule) && noyauMatricule(c.identifiant) && !memeMatricule(f.matricule, c.identifiant);
                 return (
                   <li key={c.id} className="fa-client">
                     <span className="initiale" aria-hidden="true">{c.raison_sociale.trim().charAt(0).toUpperCase()}</span>
                     <span className="fa-client-nom">
                       <b>{c.raison_sociale}</b>
-                      <span className="discret">{[c.identifiant, c.pays, c.devise].filter(Boolean).join(" · ")}</span>
+                      <span className="discret">{[c.identifiant ?? "sans matricule", c.pays, c.devise].filter(Boolean).join(" · ")}</span>
+                      {autreMatricule ? <span className="ui-etat ui-etat-point ui-etat-ambre">Pas le matricule de la boutique ({f.matricule})</span> : null}
+                      {deja.length ? <span className="ui-etat ui-etat-point ui-etat-ambre">Déjà relié à {deja.map((x) => x.nom).join(", ")}</span> : null}
                     </span>
                     <span className="fa-client-gestes">
                       {fiche ? (
@@ -165,12 +187,20 @@ export default async function PageFacturation({ params, searchParams }: {
                           Voir <Icone nom="externe" taille={14} />
                         </a>
                       ) : null}
-                      {superAdmin ? (
-                        <form action={`${base}/lier`} method="post">
-                          <input type="hidden" name="client" value={c.id} />
-                          <button type="submit" className="btn btn-primaire">Relier à ce client</button>
-                        </form>
-                      ) : <span className="aide">Un super-administrateur le relie.</span>}
+                      {!superAdmin ? <span className="aide">Un super-administrateur le relie.</span>
+                        : jumeaux.includes(c) || autreMatricule || deja.length ? (
+                          // Un doute sur le bon client : le geste demande d'abord, avec ce qui cloche.
+                          <Confirmation id={`relier-${c.id}`} declencheur="Relier à ce client" classeDeclencheur="btn btn-second"
+                            titre={`Facturer ${boutique.nom} au nom de « ${c.raison_sociale} » ?`}
+                            texte={[jumeaux.includes(c) ? "Un autre client porte le même matricule." : null, autreMatricule ? `Son matricule (${c.identifiant}) n'est pas celui de la boutique (${f.matricule}).` : null,
+                              deja.length ? `Il est déjà relié à ${deja.map((x) => x.nom).join(", ")}.` : null, "Les factures de l'abonnement partiront à ce nom."].filter(Boolean).join(" ")}
+                            action={`${base}/lier`} champs={{ client: c.id }} bouton="Oui, c'est lui" classeBouton="btn btn-primaire btn-petit" />
+                        ) : (
+                          <form action={`${base}/lier`} method="post">
+                            <input type="hidden" name="client" value={c.id} />
+                            <button type="submit" className="btn btn-primaire">Relier à ce client</button>
+                          </form>
+                        )}
                     </span>
                   </li>
                 );
@@ -196,14 +226,20 @@ export default async function PageFacturation({ params, searchParams }: {
       p_boutique_id: boutique.id, p_contrat: suivi.id, p_prochaine: suivi.actif ? suivi.prochaine.slice(0, 10) : null, p_periode: suivi.periode,
     });
   }
-  const d = droits as Pick<DonneesDroits, "formule" | "prix_boutique"> | null;
-  const convenu = d?.prix_boutique ?? d?.formule?.prix ?? null;
+  const d = droits as DonneesDroits | null;
   const situation = lecture.ok ? lecture.donnees.situation : f.situation;
   const factures = lecture.ok ? lecture.donnees.factures : (f.factures ?? []);
   const instant = new Date();
   const lueLe = lecture.ok ? instant.toISOString() : f.lue_le;
   const maintenant = instant.getTime();
   const fiche = lienEcran(config, situation?.client.ecran);
+  const sonMatricule = situation?.client.identifiant ?? lien.identifiant;
+  const aussi = f.autres.filter((x) => x.client === lien.client).map((x) => x.nom);
+  const mauvais = [
+    noyauMatricule(f.matricule) && noyauMatricule(sonMatricule) && !memeMatricule(f.matricule, sonMatricule)
+      ? `Son matricule n'est pas celui que ${f.matricule_de === "fiche" ? "porte la fiche du client" : "déclare la boutique"} (${f.matricule}).` : null,
+    aussi.length ? `Ce client est aussi relié à ${aussi.join(", ")}.` : null,
+  ].filter((x): x is string => x !== null);
 
   return (
     <div className="pile">
@@ -303,6 +339,9 @@ export default async function PageFacturation({ params, searchParams }: {
               <div><dt>Matricule</dt><dd className="tabular-nums">{situation?.client.identifiant ?? lien.identifiant ?? "—"}</dd></div>
               <div><dt>Relié le</dt><dd className="tabular-nums">{dateJournal(lien.lie_le)}{lien.lie_par ? <span className="discret"> · {lien.lie_par}</span> : null}</dd></div>
             </dl>
+            {mauvais.length ? (
+              <p className="message message-attention" role="note"><span>{mauvais.join(" ")} Si ce n&apos;est pas le bon client, déliez-le et cherchez à nouveau.</span></p>
+            ) : null}
             <div className="carte-pied fa-pied">
               {fiche ? (
                 <a href={fiche} target="_blank" rel="noopener" className="btn btn-second">
@@ -319,8 +358,8 @@ export default async function PageFacturation({ params, searchParams }: {
             </div>
           </section>
           {superAdmin ? (
-            <AbonnementSkanFact base={base} config={config} nom={boutique.nom} suivi={lien.contrat} convenu={convenu} contrats={contrats} maintenant={instant}
-              valeurs={{ objet: messages.objet, designation: messages.designation, prix: messages.prix, tva: messages.tva, periode: messages.periode,
+            <AbonnementSkanFact base={base} config={config} nom={boutique.nom} suivi={lien.contrat} offre={d?.offre ?? null} premiereLe={d?.premiere_le ?? null} contrats={contrats} maintenant={instant}
+              valeurs={{ objet: messages.objet, designation: messages.designation, prix: messages.prix, prix_en: messages.prix_en, tva: messages.tva, periode: messages.periode,
                 prochaine: messages.prochaine, emettre_seul: messages.emettre_seul }} />
           ) : <p className="message">L&apos;abonnement de {boutique.nom} se tient dans SkanFact, par un super-administrateur.</p>}
           <Regles config={config} hote={hote} avis={f.dernier_avis} />

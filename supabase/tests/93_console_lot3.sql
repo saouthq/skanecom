@@ -23,7 +23,7 @@ select throws_ok(format($$ select public.console_reinitialiser_double_auth(%L, %
   '42501', null, 'le support ne réinitialise pas une double authentification');
 select throws_ok(format($$ select public.console_reinitialiser_double_auth(%L, %L) $$, tests.id('admin_plateforme'), tests.id('admin_plateforme')),
   '23514', null, 'un super-administrateur ne réinitialise pas la sienne');
-select is(public.console_reinitialiser_double_auth(tests.id('admin_plateforme'), tests.id('proprio_a')), 1,
+select is(public.console_reinitialiser_double_auth(tests.id('admin_plateforme'), tests.id('proprio_a'), tests.id('A'), true) -> 'facteurs', '1'::jsonb,
   'celle d''un propriétaire : un facteur retiré');
 reset role;
 select is((select count(*)::int from auth.mfa_factors where user_id = tests.id('proprio_a')), 0, 'plus aucun facteur');

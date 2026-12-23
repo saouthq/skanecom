@@ -3,6 +3,7 @@ import { lienModule, phraseModule, type ModuleAFinir } from "@/lib/gestion/modul
 import { headers } from "next/headers";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Confirmation } from "@/components/console/Confirmation";
+import { ExportEntier } from "@/components/console/ExportEntier";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { formateMontant } from "@/lib/prix";
@@ -286,6 +287,10 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   const auPoids = Boolean(v("livraison.supplement_poids"));
   const dernier = e.tranches.at(-1);
   const exports = Object.entries(EXPORTS).filter(([, x]) => !x.periode && (!x.module || (x.module === "sav" && savActif)) && (!x.reglage || Boolean(v(x.reglage))));
+  // Combien de photos emporter (l'export entier les range en archives de deux cents).
+  const nbPhotos = groupe === "donnees" && modifie
+    ? ((await sb.rpc("gestion_export_photos", { p_boutique_id: boutique.boutique_id, p_partie: 1, p_par_partie: 0 })).data as { total: number } | null)?.total ?? 0
+    : 0;
   // Les déclinaisons en vente sans poids : elles pèsent 0 kg dans le supplément.
   const { count: sansPoids } = await sb.from("variantes").select("id", { count: "exact", head: true })
     .eq("boutique_id", boutique.boutique_id).eq("actif", true).is("poids_grammes", null);
@@ -1673,6 +1678,8 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
           {groupe === "donnees" && modifie ? (
             <Section id="donnees" retour={retourDe("donnees")} titre="Télécharger vos données"
               description="Tout ce que la boutique a enregistré, dans un tableur : ses données sont à elle, elle les emporte quand elle veut.">
+              <ExportEntier photos={nbPhotos} adresse={(quoi, partie) => `/gestion/${slug}/export/${quoi}${partie && partie > 1 ? `?partie=${partie}` : ""}`} />
+              <h3 className="rg-exports-titre">Ou un tableau à la fois</h3>
               <ul className="rg-exports" role="list">
                 {exports.map(([cle, x]) => (
                   <li key={cle} className="rg-export">

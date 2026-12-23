@@ -1,4 +1,3 @@
-import { ROLES_EQUIPE } from "@/lib/console/equipe";
 import type { Membre, Role } from "@/lib/console/session";
 
 /* ============================================================================
@@ -39,15 +38,6 @@ export function lieuxDuMembre<L extends { id: string }>(m: Pick<Membre, "lieu_id
 /** Le lieu envoyé avec un rôle, comme la base l'attend : null, on n'y touche pas ; vide, tous les lieux. */
 export function lieuEnvoye(f: FormData): string | null {
   return f.has("lieu") ? String(f.get("lieu")).trim() : null;
-}
-
-/** Les deux rôles venus avec les magasins (alpha, N022). */
-export const ROLES_MAGASINS: Role[] = ["vendeur", "comptable"];
-
-/** Les rôles que l'écran Équipe propose. Une boutique d'un seul lieu, dont personne ne porte ces deux rôles,
- *  garde sa liste d'avant (SkanEcom peut toujours les donner, depuis la console). */
-export function rolesProposes(plusieursLieux: boolean, portes: string[]) {
-  return ROLES_EQUIPE.filter((r) => plusieursLieux || !(ROLES_MAGASINS as string[]).includes(r.code) || portes.includes(r.code));
 }
 
 // La coquille, l'assistance, son compte : à toute l'équipe.

@@ -2,6 +2,9 @@ import { Icone } from "./Icone";
 import { initiales, styleAvatar } from "./Coquille";
 import { numeroLisible } from "@/lib/legal";
 import { dateJournal } from "@/lib/console/libelles";
+import Link from "next/link";
+import { LirePiece } from "./LirePiece";
+import { PIECES, pieceDite, type Piece } from "@/lib/identite";
 
 /* ============================================================================
    LE CLIENT — sur la fiche d'une boutique, qui l'on appelle : son nom, son
@@ -26,11 +29,14 @@ export type Contact = {
 /** « +21620123456 » → « 21620123456 » : le numéro de wa.me. */
 const pourWhatsApp = (n: string) => n.replace(/\D/g, "");
 
-export function CarteClient({ slug, boutiqueId, contact, retour }: {
+export function CarteClient({ slug, boutiqueId, contact, retour, piece = null, peutLire = false }: {
   slug: string;
   boutiqueId: string;
   contact: Contact | null;
   retour: React.ReactNode;
+  /** La pièce d'identité que le propriétaire a donnée, faute de matricule : son genre et sa fin. */
+  piece?: Piece | null;
+  peutLire?: boolean;
 }) {
   const c = contact;
   // Sans WhatsApp à part, celui du téléphone (c'est le cas le plus courant).
@@ -77,6 +83,16 @@ export function CarteClient({ slug, boutiqueId, contact, retour }: {
           <p className="aide fb-client-maj">Mis à jour le {dateJournal(c!.modifie_le)}{c!.par ? ` par ${c!.par}` : ""}.</p>
         </>
       )}
+      {piece ? (
+        <dl className="fb-client-infos fb-client-piece">
+          <div><dt>{PIECES[piece.genre].court}</dt><dd>{peutLire ? <LirePiece slug={slug} resume={`${piece.nom}, se terminant par ${piece.fin}`} /> : `${piece.nom}, ${pieceDite(piece)}`}</dd></div>
+        </dl>
+      ) : !rien && !c!.matricule ? (
+        <p className="aide">Sans matricule fiscal ? Le propriétaire donne sa pièce d&apos;identité dans son Abonnement, chiffrée : jamais dans un ticket.{" "}
+          <Link className="btn-lien" href={`/assistance?${new URLSearchParams({ pour: slug, categorie: "abonnement", sujet: "Votre pièce d'identité, pour la facture",
+            texte: "Bonjour, vous n'avez pas de matricule fiscal : pour établir votre facture, il nous faut votre pièce d'identité. Donnez-la dans votre backoffice : Réglages, Abonnement, « Qui est facturé ». Ne l'écrivez pas ici." })}`}>La lui demander</Link>
+        </p>
+      ) : null}
       <details className="fb-client-modifier">
         <summary className="btn btn-fantome btn-petit"><Icone nom="crayon" taille={14} /> {rien ? "Noter ses coordonnées" : "Modifier"}</summary>
         <form action={`/boutiques/${slug}/contact`} method="post" className="formulaire">

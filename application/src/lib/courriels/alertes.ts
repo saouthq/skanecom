@@ -11,7 +11,7 @@ import { rendre, type Courriel } from "./modele";
 
 export type IncidentAlerte = {
   id: number;
-  genre: "page" | "courriels" | "skanfact" | "domaine_envoi" | "erreurs";
+  genre: "page" | "courriels" | "skanfact" | "domaine_envoi" | "erreurs" | "commandes";
   cible: string;
   detail: string | null;
   echecs: number;
@@ -26,6 +26,7 @@ const QUOI: Record<IncidentAlerte["genre"], string> = {
   skanfact: "Des factures n'arrivent pas à SkanFact",
   domaine_envoi: "Le domaine d'envoi n'est plus vérifié",
   erreurs: "Des erreurs de l'application s'enchaînent",
+  commandes: "Les commandes ne sont plus traitées",
 };
 
 /** Ce qui est revenu, dit à l'endroit. */
@@ -35,6 +36,7 @@ const RETOUR: Record<IncidentAlerte["genre"], string> = {
   skanfact: "Les factures arrivent de nouveau à SkanFact",
   domaine_envoi: "Le domaine d'envoi est de nouveau vérifié",
   erreurs: "Les erreurs de l'application ont cessé",
+  commandes: "Les commandes sont de nouveau traitées",
 };
 
 const jour = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { timeZone: "Africa/Tunis", day: "2-digit", month: "2-digit" });
@@ -76,7 +78,7 @@ export function courrielAlerte(ouverts: IncidentAlerte[], retablis: IncidentAler
   ].filter((x): x is string => Boolean(x));
   const lignesRetabli = (i: IncidentAlerte) => [
     `${RETOUR[i.genre]}${i.genre === "page" || i.genre === "domaine_envoi" ? ` (${i.cible})` : ""}.`,
-    `En panne ${duree(i.ouvert_le, i.clos_le ?? maintenant)}, ${periode(i.ouvert_le, i.clos_le ?? maintenant)}.`,
+    `${i.genre === "commandes" ? "Laissées" : "En panne"} ${duree(i.ouvert_le, i.clos_le ?? maintenant)}, ${periode(i.ouvert_le, i.clos_le ?? maintenant)}.`,
   ];
   const s = sujet(ouverts, retablis);
   return rendre(MARQUE_PLATEFORME, {

@@ -50,11 +50,11 @@ export function adresseGestion(): string | null {
 }
 
 /** Ce que la porte des boutiques sert, en plus du backoffice lui-même : de quoi entrer (connexion,
- *  second facteur, lien d'accès, mot de passe oublié), les gestes de « Mon compte », le retour de
+ *  second facteur, lien d'accès, mot de passe oublié, nouvelle adresse), les gestes de « Mon compte », le retour de
  *  SkanFact, le signalement d'une page cassée. Tout le reste est la console : il n'y existe pas. */
 const CHEMINS_GESTION = [
-  "/gestion", "/connexion", "/session", "/double-authentification", "/mot-de-passe-oublie", "/bienvenue", "/refuse",
-  "/compte/mot-de-passe", "/compte/nom", "/compte/codes-secours", "/compte/deconnexion", "/skanfact", "/erreur", "/favicon.ico",
+  "/gestion", "/connexion", "/session", "/double-authentification", "/mot-de-passe-oublie", "/bienvenue", "/refuse", "/changer-adresse",
+  "/compte/adresse", "/compte/mot-de-passe", "/compte/nom", "/compte/codes-secours", "/compte/deconnexion", "/skanfact", "/erreur", "/favicon.ico",
 ];
 
 export function cheminDeGestion(chemin: string): boolean {

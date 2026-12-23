@@ -75,13 +75,22 @@ export const ACTIONS: Record<string, string> = {
   "administrateur.double_auth": "Double authentification réinitialisée",
   "reglages.modifier": "Réglages modifiés (back-office)",
   "compte.mot_de_passe": "Mot de passe changé",
+  "compte.adresse": "Adresse de connexion changée",
   "compte.deconnexion_partout": "Déconnecté de tous les appareils",
   "compte.codes_secours": "Codes de secours créés",
   "compte.code_secours": "Code de secours utilisé",
+  "compte.double_auth_refaite": "Nouvelle application d'authentification enregistrée",
   "export.journal": "Journal exporté",
   "export.tableau": "Tableau de bord exporté",
   "export.boutiques": "Liste des boutiques exportée",
   "boutique.contact": "Coordonnées du client",
+  "ticket.fichier_pris": "Fichier d'un ticket téléchargé par SkanEcom",
+  "identite.donnee": "Pièce d'identité donnée pour la facture",
+  "identite.lue": "Pièce d'identité lue par SkanEcom",
+  "identite.retiree": "Pièce d'identité retirée",
+  "boutique.effacee": "Données de la boutique effacées",
+  "boutique.fichiers_effaces": "Fichiers de la boutique effacés",
+  "plateforme.delai_effacement": "Délai avant d'effacer une boutique partie",
   "administrateur.double_auth_exigee": "Double authentification de l'équipe SkanEcom : réglage changé",
   "administrateur.double_auth_boutiques": "Double authentification de toutes les boutiques : réglage changé",
   "administrateur.lien_affiche": "Liens d'accès : montrés à qui invite, ou envoyés par e-mail seulement",
@@ -114,6 +123,7 @@ export const ACTIONS: Record<string, string> = {
   "boutique.domaine_branche": "Domaine branché chez Cloudflare",
   "boutique.domaine_achete": "Domaine acheté",
   "plateforme.courriels": "E-mails de l'équipe : adresse de réponse",
+  "plateforme.contact": "Téléphone et WhatsApp de SkanEcom",
   "konnect.brancher": "Compte Konnect branché (paiement en ligne)",
   "konnect.retirer": "Compte Konnect retiré",
   "transporteur.brancher": "Transporteur branché",
@@ -155,6 +165,7 @@ export const ACTIONS: Record<string, string> = {
   "export.commandes": "Commandes exportées", "export.tva": "TVA du mois exportée", "export.lettre": "Inscrits à la lettre exportés",
   "export.articles": "Articles des commandes exportés", "export.clients": "Clients exportés",
   "export.catalogue": "Catalogue exporté", "export.stock": "Journal du stock exporté",
+  "export.complet": "Toutes les données exportées", "export.photos": "Photos exportées",
   "export.sav": "Demandes de SAV exportées", "export.versements": "Versements des livreurs exportés", "export.reglements": "Règlements reçus exportés",
   "catalogue.saisie_serie": "Prix, poids et TVA saisis en série", "prix.pro_en_serie": "Prix pro posés en série",
   "catalogue.geste_groupe": "Geste groupé sur le catalogue", "catalogue.geste_groupe_annule": "Geste groupé sur le catalogue annulé",
@@ -198,6 +209,7 @@ export const GENRES_JOURNAL: { cle: string; titre: string }[] = [
   { cle: "administrateur", titre: "Équipe SkanEcom" },
   { cle: "mise_en_place", titre: "Mise en place" },
   { cle: "compte", titre: "Comptes (mot de passe, codes de secours)" },
+  { cle: "identite", titre: "Pièces d'identité" },
   { cle: "export", titre: "Exports" },
   { cle: "vigilance", titre: "À surveiller (mis à plus tard)" },
   { cle: "prospect", titre: "Prospects" },
@@ -301,11 +313,25 @@ export function changementsJournal(
       if (avant && apres) dits.push(`${nom(avant)} → ${nom(apres)}`);
       break;
     }
+    case "compte.adresse":
+      if (avant?.email && apres?.email) dits.push(`${avant.email} → ${apres.email}`);
+      break;
     case "boutique.statut": {
       const nom = (e: Etat) => LIBELLES_STATUT[String(e?.statut)] ?? String(e?.statut);
       if (avant?.statut && apres?.statut) dits.push(`${nom(avant)} → ${nom(apres)}`);
       break;
     }
+    case "boutique.effacee": {
+      const n = (cle: string, un: string) => (typeof apres?.[cle] === "number" ? `${apres[cle].toLocaleString("fr-FR")} ${un}${(apres[cle] as number) > 1 ? "s" : ""}` : null);
+      dits.push(...[n("commandes", "commande"), n("clients", "client"), n("produits", "produit"), apres?.sans_export ? "sans export : le commerçant n'en voulait pas" : null].filter((x) => x !== null));
+      break;
+    }
+    case "boutique.fichiers_effaces":
+      if (typeof apres?.fichiers === "number") dits.push(`${apres.fichiers.toLocaleString("fr-FR")} fichier${apres.fichiers > 1 ? "s" : ""}`);
+      break;
+    case "plateforme.delai_effacement":
+      if (avant?.jours && apres?.jours) dits.push(`${avant.jours} → ${apres.jours} jours`);
+      break;
     case "prospect.etape": {
       const nom = (e: Etat) => LIBELLE_ETAPE[String(e?.etape) as EtapeProspect] ?? String(e?.etape);
       if (avant?.etape && apres?.etape) dits.push(`${l.cible ? `${l.cible} : ` : ""}${nom(avant)} → ${nom(apres)}`);
@@ -408,13 +434,14 @@ export function jourValide(v: string | null | undefined): string | null {
  *  (sa clé : « <boutique>:<genre>[:<détail>] », lib/console/pilotage.ts),
  *  lisible au journal. */
 const SIGNAUX: Record<string, string> = {
-  attente: "Commandes à confirmer", refus: "Refus à la livraison", silence: "Aucune commande récente",
+  attente: "Commandes à confirmer", arret: "Commandes qui ne sont plus traitées", refus: "Refus à la livraison", silence: "Aucune commande récente",
   formule: "Ouverte sans formule", sav: "SAV sans réponse", devis: "Devis à chiffrer", avis: "Avis à relire",
   epuises: "Produits épuisés", facturation: "Facture en retard", "sans-client": "Sans client SkanFact",
   preparation: "Mise en place à finir", support: "Accès support ouvert", suspendue: "Boutique suspendue",
   rappel: "Rappel d'une note", "quota-email": "Quota d'e-mails", "quota-sms": "Quota de SMS",
   "forfait-email": "Forfait d'e-mails du fournisseur", "forfait-sms": "Forfait de SMS du fournisseur",
   erreurs: "Erreurs de l'application", maintenance: "En maintenance",
+  depart: "Données d'une boutique partie à effacer", fichiers: "Fichiers d'une boutique effacée",
   conditions: "Conditions de service non acceptées", envois: "E-mails refusés",
   // La surveillance horaire
   lente: "Vitrine lente", panne: "Vitrine qui ne s'ouvre pas",
@@ -422,7 +449,7 @@ const SIGNAUX: Record<string, string> = {
   "domaine-envoi": "Domaine d'envoi éteint", surveillance: "Surveillance horaire arrêtée",
 };
 /** Le même genre, quand c'est la plateforme elle-même qu'il désigne. */
-const SIGNAUX_PLATEFORME: Record<string, string> = { conditions: "Conditions de service pas encore publiées" };
+const SIGNAUX_PLATEFORME: Record<string, string> = { conditions: "Conditions de service pas encore publiées", contact: "Aucun numéro pour vous joindre" };
 export function libelleSignal(cle: string | null): string {
   if (!cle) return "";
   const [qui, genre = "", detail] = cle.split(":");

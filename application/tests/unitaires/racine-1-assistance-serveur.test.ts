@@ -103,7 +103,7 @@ describe("deposeCapture — la capture d'écran jointe à un message de ticket",
 
   test("une capture de plus de 10 Mo est refusée avant même d'être lue", async () => {
     const lourde = new File([new Uint8Array(POIDS_MAX + 1)], "lourde.png", { type: "image/png" });
-    expect(await deposeCapture("maymar", lourde)).toEqual({ erreur: "Cette capture pèse plus de 10 Mo." });
+    expect(await deposeCapture("maymar", lourde)).toEqual({ erreur: "Ce fichier pèse plus de 10 Mo." });
     expect(envois).toHaveLength(0);
   });
 
@@ -111,12 +111,15 @@ describe("deposeCapture — la capture d'écran jointe à un message de ticket",
     const pile = new Uint8Array(POIDS_MAX);
     pile.set(png(1080, 2400));
     const r = await deposeCapture("maymar", fichier(pile));
-    expect(r).not.toEqual({ erreur: "Cette capture pèse plus de 10 Mo." });
+    expect(r).not.toEqual({ erreur: "Ce fichier pèse plus de 10 Mo." });
   });
 
   test("un fichier qui n'est pas une image est refusé, quel que soit son nom ou son type annoncé", async () => {
     const pdf = fichier(new Uint8Array(ascii("%PDF-1.7 une facture")), "capture.png", "image/png");
-    expect(await deposeCapture("maymar", pdf)).toEqual({ erreur: "La capture doit être une image JPEG, PNG ou WebP (une capture d'écran, une photo)." });
+    // (reconnu pour ce qu'il est, un PDF ; sans le secret du serveur, rien ne se dépose en clair)
+    expect(await deposeCapture("maymar", pdf)).toEqual({ erreur: "Les documents ne sont pas encore protégés sur ce serveur : joignez une image, ou prévenez SkanEcom." });
+    expect(await deposeCapture("maymar", fichier(new Uint8Array(ascii("MZ un programme")), "capture.png")))
+      .toEqual({ erreur: "On joint une image (JPEG, PNG, WebP), un tableur (CSV, Excel .xlsx) ou un PDF." });
     expect(envois).toHaveLength(0);
   });
 
@@ -181,7 +184,7 @@ describe("deposeCapture — la capture d'écran jointe à un message de ticket",
     statut = 500;
     erreurs.mockClear();
     const r = await deposeCapture("maymar", fichier(png(1080, 2400)));
-    expect(r).toEqual({ erreur: "Le dépôt de la capture a échoué : recommencez dans un instant, ou envoyez le message sans elle." });
+    expect(r).toEqual({ erreur: "Le dépôt du fichier a échoué : recommencez dans un instant, ou envoyez le message sans lui." });
     expect(erreurs).toHaveBeenCalledTimes(1);
     expect(String(erreurs.mock.calls[0][0])).toContain("dépôt de la capture en échec");
   });

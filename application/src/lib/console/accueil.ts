@@ -91,6 +91,7 @@ export const GROUPES_INFO: Record<string, string> = {
   "quota-sms": "À plus de 80 % de leur quota de SMS du mois",
   conditions: "Conditions de service pas encore publiées : rien n'est encore accepté par les commerçants",
   maintenance: "Ouvertes pour leur équipe seulement : leurs visiteurs voient « Ouverture prochaine »",
+  depart: "Parties : leurs données s'effacent à la date promise",
 };
 
 /** Le même genre, en deux mots, pour le résumé replié (« sans formule (2) »). */
@@ -104,6 +105,7 @@ export const GROUPES_INFO_COURT: Record<string, string> = {
   "quota-sms": "quota de SMS à 80 %",
   conditions: "conditions à publier",
   maintenance: "ouvertes pour l'équipe",
+  depart: "parties",
 };
 
 export type GroupeInfo = { type: string; titre: string; signaux: Vigilance[] };

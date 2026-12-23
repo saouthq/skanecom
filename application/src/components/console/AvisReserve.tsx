@@ -63,13 +63,13 @@ export const ECRANS_RESERVES: Record<string, { nom: string; qui: string; aussi?:
   transfert: { nom: "Transférer des pièces", qui: "au propriétaire, à l'administrateur et à la préparation", aussi: "au magasin" },
 };
 
-export function AvisReserve({ role, magasins }: { role: string; magasins: boolean }) {
+export function AvisReserve({ role }: { role: string }) {
   const e = ECRANS_RESERVES[useSearchParams().get("reserve") ?? ""];
   if (!e) return null;
   return (
     <p className="message avis-reserve" role="status">
       <b>« {e.nom} » n&apos;est pas ouvert à votre rôle{role ? ` (${role})` : ""}.</b>{" "}
-      Cet écran est réservé {e.qui}{magasins && e.aussi ? `, ainsi qu'${e.aussi}` : ""} : demandez au propriétaire de la boutique s&apos;il vous le faut.
+      Cet écran est réservé {e.qui}{e.aussi ? `, ainsi qu'${e.aussi}` : ""} : demandez au propriétaire de la boutique s&apos;il vous le faut.
     </p>
   );
 }

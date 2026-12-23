@@ -1,5 +1,7 @@
 import { initiales, styleAvatar, LogoSkanEcom } from "./Coquille";
 import { porte } from "@/lib/console/session";
+import { contactSkanEcom, moyensDeJoindre } from "@/lib/console/joindre";
+import { Joindre } from "./Joindre";
 
 /* Les pages d'entrée (connexion, double authentification, lien d'accès,
    refus) : sur ordinateur, deux panneaux — la marque à gauche, avec une
@@ -10,7 +12,10 @@ import { porte } from "@/lib/console/session";
 
    La porte de la console (lib/console/portes.ts) ne ressemble pas à celle
    des boutiques : une autre lumière, une autre scène, et le mot « Console »
-   à côté de la marque — on sait d'un coup d'œil à quelle adresse on est. */
+   à côté de la marque — on sait d'un coup d'œil à quelle adresse on est.
+
+   Celle des boutiques dit où nous joindre : qui n'arrive pas à entrer ne
+   peut pas ouvrir de ticket (alpha, 28/12). */
 const BOUTIQUES_SCENE: [string, string, boolean, number[]][] = [
   ["Mode et bagages", "M", true, [40, 62, 48, 80, 66, 92]],
   ["Outillage", "O", true, [58, 44, 70, 52, 84, 76]],
@@ -27,6 +32,7 @@ export async function Porte({ titre, description, qui, large = false, pied, chil
   children?: React.ReactNode;
 }) {
   const console = (await porte()) === "console";
+  const contact = console ? null : await contactSkanEcom();
   return (
     <main id="principal" className={`porte${console ? " porte-console" : ""}`}>
       {console ? (
@@ -99,6 +105,9 @@ export async function Porte({ titre, description, qui, large = false, pied, chil
           </div>
           {children}
           {pied ? <div className="porte-pied">{pied}</div> : null}
+          {contact && moyensDeJoindre(contact).length ? (
+            <p className="porte-pied porte-joindre"><b>Vous n&apos;arrivez pas à entrer ?</b> Joignez SkanEcom <Joindre contact={contact} />.</p>
+          ) : null}
         </div>
       </div>
     </main>

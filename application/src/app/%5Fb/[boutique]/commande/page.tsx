@@ -79,6 +79,7 @@ export default async function Commande({
         gabarit={cadre.theme.code}
         boutiqueId={cadre.boutique.id}
         boutique={cadre.boutique.slug}
+        tarifUnique={cadre.fraisMillimes !== null}
         compteObligatoire={cadre.reglages["compte.obligatoire"] !== false}
         verification={await verificationVitrine(cadre)}
         rappel={cadre.livraison.rappel}

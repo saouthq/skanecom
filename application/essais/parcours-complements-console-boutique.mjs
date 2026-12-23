@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import http from "node:http";
+import { unzipSync, strFromU8 } from "fflate";
 import { creeTesteur } from "./testeur.mjs";
 
 /* ============================================================================
@@ -38,7 +39,16 @@ import { creeTesteur } from "./testeur.mjs";
       chez SkanFact, retour rejoué (skanfact/refus), une erreur et un code
       illisibles, la session fermée entre-temps, puis autorisé ; des états
       falsifiés sont refusés.
-  12. Rangement : l'administrateur du parcours quitte l'équipe SkanEcom.
+  12. Devenue cliente, sans matricule : le propriétaire donne sa CIN dans son
+      Abonnement, chiffrée ; la console la lit, et cela se voit (nadia N076).
+      Il joint son tarif (CSV) à un ticket ; la console le télécharge ; un
+      programme déguisé est refusé (console N008).
+  13. Le départ (console N065, N066, N067) : la fiche dit ce qui est en
+      cours ; fermée avec un mot, le propriétaire l'apprend par e-mail et en
+      tête de son backoffice, et emporte tout (données, photos). Rien ne
+      s'efface avant sept jours, ni sous un nom approchant ; puis le nom tapé
+      juste efface cette boutique, et elle seule.
+  14. Rangement : l'administrateur du parcours quitte l'équipe SkanEcom.
 
      cd application && set -a; . ../.outils/api-locale.env; set +a
      node essais/parcours-complements-console-boutique.mjs
@@ -47,7 +57,8 @@ import { creeTesteur } from "./testeur.mjs";
      la boutique. Chaque passage crée sa boutique, son propriétaire et ses
      numéros (suffixe horodaté) : il se rejoue sans réinitialiser la base.
      Escale Bagages n'est que lue. À la fin, l'administrateur du parcours
-     quitte l'équipe SkanEcom ; la démonstration reste en préparation.)
+     quitte l'équipe SkanEcom ; la boutique du passage est effacée, sauf
+     sa ligne et son journal.)
 
    Défauts du produit relevés le 05/12/2026, corrigés le 06/12/2026 et
    vérifiés depuis comme le bon comportement : la phrase sous « Numéros »
@@ -283,7 +294,8 @@ await etape("« Nouvelle boutique » : une démonstration, l'adresse gratuite, s
   verifie(await demo.locator("input[name=demonstration]").isChecked(), "« C'est une boutique de démonstration » est cochée dès la première étape");
   await capture(page, "cb-nouvelle-demonstration");
   await continuer();
-  verifie((await etapeVisible()) === "2. Le domaine", "« Continuer » : l'étape du domaine");
+  // (l'étape vérifie d'abord au serveur que l'identifiant est libre)
+  verifie(await attend(async () => (await etapeVisible()) === "2. Le domaine"), "« Continuer » : l'étape du domaine");
   verifie(await page.locator("input[name=domaine_mode][value=provisoire]").isChecked()
     && (await page.locator("[data-adresse-provisoire]").innerText()) === HOTE, `par défaut, l'adresse gratuite : ${HOTE}`);
   await continuer();
@@ -928,7 +940,169 @@ await etape("la page de refus, raison par raison", async () => {
 });
 
 /* ------------------------------------------------------------------ */
-console.log("\n== 12. Rangement ==");
+console.log("\n== 12. Une cliente sans matricule, et un fichier dans un ticket ==");
+
+// La démonstration devient une cliente : la suite parle de contrat, de facture, d'e-mails.
+sql(`update plateforme.boutiques set demonstration = false where id = '${boutiqueId}'`);
+const CIN = "09481678";
+
+await etape("le propriétaire donne sa CIN dans son Abonnement : il n'en relit que la fin", async () => {
+  await tel.goto(`${GESTION}/gestion/${SLUG}/abonnement`, { waitUntil: "networkidle" });
+  const carte = tel.locator("section:has(#t-ab-identite)");
+  await touche(tel, carte.getByText("Je n'ai pas de matricule fiscal"));
+  await tel.locator("#ab-nom").fill("Hela Ben Salah");
+  await tel.locator("#ab-numero").fill("0948");
+  await envoie(tel, () => touche(tel, carte.getByRole("button", { name: "Enregistrer" })));
+  verifie((await carte.innerText()).includes("Une CIN compte 8 chiffres.") && !tel.url().includes("0948"), "quatre chiffres : refusé, et le numéro n'est pas dans l'adresse");
+  await tel.locator("#ab-numero").fill(CIN);
+  await envoie(tel, () => touche(tel, carte.getByRole("button", { name: "Enregistrer" })));
+  verifie((await carte.innerText()).includes("CIN se terminant par 678") && !(await tel.content()).includes(CIN), "« CIN se terminant par 678 », jamais le numéro entier");
+  await capture(tel, "cb-tel-identite");
+  const range = sql(`select numero_chiffre from plateforme.identites_facturation where boutique_id = '${boutiqueId}'`);
+  verifie(range.length > 20 && !range.includes(CIN), "en base, elle est chiffrée");
+});
+
+await etape("la console la lit d'un geste, et le propriétaire le voit", async () => {
+  await fiche();
+  const carte = page.locator("section#client");
+  verifie((await carte.innerText()).includes("Hela Ben Salah, se terminant par 678"), "la fiche dit qu'elle est là");
+  await clic(page, carte.getByRole("button", { name: "Lire" }));
+  verifie(await attend(async () => (await carte.innerText()).includes(CIN)), "lue : le numéro s'affiche");
+  await tel.goto(`${GESTION}/gestion/${SLUG}/abonnement`, { waitUntil: "networkidle" });
+  verifie((await tel.locator("section:has(#t-ab-identite)").innerText()).includes("SkanEcom l'a lue le"), "le propriétaire voit que SkanEcom l'a lue");
+});
+
+let numeroTicket = "";
+await etape("un ticket avec son tarif en CSV ; un programme renommé est refusé", async () => {
+  await tel.goto(`${GESTION}/gestion/${SLUG}/assistance/nouveau`, { waitUntil: "networkidle" });
+  await tel.locator("#tk-sujet").fill("Mon tarif de janvier");
+  await tel.locator("#tk-texte").fill("Voici les nouveaux prix du grossiste, à importer avec moi.");
+  await tel.locator("#tk-capture").setInputFiles({ name: "tarif.csv", mimeType: "text/csv", buffer: Buffer.from([0x4d, 0x5a, 0, 1, 2]) });
+  await envoie(tel, () => touche(tel, tel.getByRole("button", { name: "Envoyer à SkanEcom" })));
+  verifie((await tel.locator("main").innerText()).includes("On joint une image"), "un programme nommé « tarif.csv » : refusé, avec ce qu'on peut joindre");
+  await tel.locator("#tk-capture").setInputFiles({ name: "Tarif janvier.csv", mimeType: "text/csv", buffer: Buffer.from("réf;prix d'achat\nV-1;42,500\n") });
+  await envoie(tel, () => touche(tel, tel.getByRole("button", { name: "Envoyer à SkanEcom" })));
+  numeroTicket = new URL(tel.url()).pathname.split("/").pop();
+  verifie(/^\d+$/.test(numeroTicket) && (await tel.locator(".tk-document").innerText()).includes("Tarif janvier.csv"), `le ticket n° ${numeroTicket} porte « Tarif janvier.csv »`);
+  await capture(tel, "cb-tel-ticket-fichier");
+});
+
+await etape("la console le télécharge ; sans session, rien", async () => {
+  await page.goto(`${CONSOLE}/assistance/${numeroTicket}`, { waitUntil: "networkidle" });
+  const [recu] = await Promise.all([page.waitForEvent("download"), clic(page, page.locator(".tk-document"))]);
+  const contenu = readFileSync(await recu.path(), "utf8");
+  verifie(recu.suggestedFilename().normalize("NFC") === "Tarif janvier.csv" && contenu.includes("V-1;42,500"), `le même fichier, sous son nom : « ${recu.suggestedFilename()} »`);
+  await capture(page, "cb-ticket-fichier");
+  const chemin = new URL(await page.locator(".tk-document").getAttribute("href"), CONSOLE);
+  const sans = await brut(CONSOLE, "GET", chemin.pathname + chemin.search);
+  verifie(sans.status === 303 && sans.location === "/connexion", `sans session : ${sans.status} → ${sans.location}`);
+});
+
+/* ------------------------------------------------------------------ */
+console.log("\n== 13. Le départ ==");
+
+const depart = () => page.goto(`${CONSOLE}/boutiques/${SLUG}/depart`, { waitUntil: "networkidle" });
+const formulaireEffacer = () => page.locator("form[action$='/depart/effacer']");
+/* L'empreinte de tout ce qui n'est pas à cette boutique, table par table (sauf le relevé des envois : l'adieu y paraît). */
+const empreinteAilleurs = () => sql(`select md5(string_agg(x, '|' order by x)) from (
+  select t.tableau || (xpath('/row/n/text()', query_to_xml(format('select count(*) || md5(coalesce(string_agg(md5(x::text), '''' order by md5(x::text)), '''')) as n from %s x where x.boutique_id <> %L',
+    t.tableau, '${boutiqueId}'), false, true, '')))[1]::text as x from private.effacement_tables() t) y`);
+
+await etape("avant de fermer, la console dit ce qui est en cours", async () => {
+  await fiche();
+  await clic(page, carteVie().getByRole("link", { name: "Fermer la boutique…" }));
+  await page.waitForURL(/\/depart$/);
+  await page.waitForLoadState("networkidle");
+  const corps = await page.locator("main").innerText();
+  verifie(/En ce moment : .*command/.test(corps), "les commandes en cours sont comptées avant le geste");
+  verifie(corps.includes("Rien ne s'efface tout seul"), "et l'écran dit ce qui va se passer");
+  await capture(page, "cb-depart-fermer");
+});
+
+await etape("fermée, avec un mot : l'e-mail part, avec la date", async () => {
+  await page.locator("#dp-message").fill("Merci pour ce bout de chemin.");
+  await page.locator(".dp-formulaire input[name=confirme]").check();
+  await envoie(page, page.locator(".dp-formulaire button[value=fermee]"));
+  const ok = await messageOk();
+  verifie(ok.includes(`Un e-mail est parti à ${PROPRIETAIRE.email}.`), `« ${ok} »`);
+  const lettre = await (await fetch(`${RELAIS}/email-dev/rendu/dernier?email=${encodeURIComponent(PROPRIETAIRE.email)}`)).json();
+  verifie(lettre.sujet.startsWith(`${NOM} est fermée`) && lettre.texte.includes("Merci pour ce bout de chemin."), `l'e-mail : « ${lettre.sujet} »`);
+  verifie(await formulaireEffacer().count() === 0 && (await page.locator("section#effacer").innerText()).includes("7 jours pour se raviser"), "rien ne s'efface avant sept jours");
+  await capture(page, "cb-depart-fermee");
+});
+
+await etape("le propriétaire lit la fermeture en tête de son backoffice, et emporte tout", async () => {
+  await tel.goto(`${GESTION}/gestion/${SLUG}/reglages/donnees`, { waitUntil: "networkidle" });
+  const bandeau = await tel.locator(".ann-suspension").innerText();
+  verifie(bandeau.includes("Votre boutique est fermée") && bandeau.includes("Vos données seront effacées au plus tard le"), "le bandeau dit la fermeture et la date");
+  await capture(tel, "cb-tel-fermee");
+  verifie(await tel.evaluate(() => document.documentElement.scrollWidth) <= 390, "au téléphone, la page tient dans la largeur");
+  const [recu] = await Promise.all([tel.waitForEvent("download"), touche(tel, tel.getByRole("link", { name: "Tout télécharger (ZIP)" }))]);
+  const z = unzipSync(new Uint8Array(readFileSync(await recu.path())));
+  verifie(Boolean(z["LISEZ-MOI.txt"] && z["tout/commandes.csv"]) && strFromU8(z["Commandes.csv"]).includes(numeroComptoir), `${Object.keys(z).length} fichiers dans l'archive, dont la vente ${numeroComptoir}`);
+  verifie(!Object.values(z).some((f) => strFromU8(f).includes(CIN)), "la CIN n'est dans aucun fichier");
+  const [photos] = await Promise.all([tel.waitForEvent("download"), touche(tel, tel.getByRole("link", { name: /Télécharger \(ZIP\)|Partie 1 sur/ }).filter({ hasNotText: "Tout" }).first())]);
+  const zp = unzipSync(new Uint8Array(readFileSync(await photos.path())));
+  verifie(Object.keys(zp).some((n) => n.startsWith("produits/")), `${Object.keys(zp).length} photos, rangées par produit`);
+});
+
+await etape("SkanEcom peut les prendre aussi, par un accès support que l'équipe voit", async () => {
+  await depart();
+  verifie((await page.locator("section#rendre").innerText()).includes("Son équipe les a téléchargées"), "l'écran sait que c'est rendu");
+  const [recu] = await Promise.all([page.waitForEvent("download"), clic(page, page.getByRole("link", { name: "Tout télécharger (ZIP)" }))]);
+  verifie(recu.suggestedFilename().startsWith(`${SLUG}-donnees-`), recu.suggestedFilename());
+  await recu.path();
+  verifie(await attend(async () => sql(`select count(*) from plateforme.acces_support where boutique_id = '${boutiqueId}' and motif like 'Télécharger vos données%' and ferme_le is not null`) === "1"), "l'accès s'est refermé avec le téléchargement");
+});
+
+await etape("sept jours passés : la date approche, l'accueil le rappelle", async () => {
+  sql(`update plateforme.departs set fermee_le = now() - interval '86 days', effacer_avant = current_date + 4 where boutique_id = '${boutiqueId}'`);
+  await page.goto(CONSOLE, { waitUntil: "networkidle" });
+  verifie((await page.locator(".pl-vigilance").innerText()).includes(`${NOM} : partie : ses données sont à effacer`), "« À surveiller » le dit, avec le jour");
+});
+
+await etape("un nom approchant n'efface rien ; ni une demande forgée", async () => {
+  await depart();
+  await formulaireEffacer().locator("input[name=compris]").check();
+  await page.locator("#dp-nom").fill(NOM.toLowerCase());
+  await envoie(page, formulaireEffacer().locator("button[type=submit]"));
+  verifie((await messageErreur()).includes("Le nom tapé n'est pas celui de la boutique"), "le nom en minuscules : refusé, l'écran dit pourquoi");
+  // La page d'une boutique ne peut pas en effacer une autre : ni par son identifiant, ni par son adresse.
+  const forge = await posteFiche(ctx, "depart/effacer", { boutique_id: escaleId, nom: ESCALE.nom, compris: "1", sans_export: "1" });
+  verifie(parametre(forge.location, "erreur").includes("n'est pas celui de cette boutique"), "l'identifiant d'Escale Bagages glissé dans le formulaire : refusé");
+  verifie(sql(`select count(*) from public.produits where boutique_id = '${escaleId}'`) !== "0" && sql(`select count(*) from public.commandes where boutique_id = '${boutiqueId}'`) !== "0", "aucune des deux n'a perdu une ligne");
+});
+
+await etape("le nom juste : cette boutique est effacée, et elle seule", async () => {
+  const avant = empreinteAilleurs();
+  await depart();
+  await formulaireEffacer().locator("input[name=compris]").check();
+  await page.locator("#dp-nom").fill(NOM);
+  await capture(page, "cb-depart-effacer");
+  await envoie(page, formulaireEffacer().locator("button[type=submit]"));
+  verifie((await messageOk()).includes("Les données de cette boutique sont effacées"), `« ${await messageOk()} »`);
+  await capture(page, "cb-depart-effacee");
+  verifie(empreinteAilleurs() === avant, "les autres boutiques n'ont pas changé d'une ligne");
+  verifie(sql(`select (select count(*) from public.commandes where boutique_id = '${boutiqueId}') + (select count(*) from public.clients where boutique_id = '${boutiqueId}')
+                    + (select count(*) from public.produits where boutique_id = '${boutiqueId}') + (select count(*) from plateforme.identites_facturation where boutique_id = '${boutiqueId}')
+                    + (select count(*) from plateforme.ticket_fichiers where boutique_id = '${boutiqueId}')`) === "0", "ni commande, ni client, ni produit, ni CIN, ni fichier de ticket");
+  verifie(sql(`select count(*) from auth.users where id = '${proprietaire.id}'`) === "0", "le compte du propriétaire, qui n'avait que cette boutique, est parti");
+  verifie(Number(sql(`select count(*) from plateforme.pieces_conservees where boutique_id = '${boutiqueId}'`)) > 0, "ses ventes livrées restent, sans leurs acheteurs");
+  verifie(sql(`select count(*) from plateforme.journal_audit where boutique_id = '${boutiqueId}' and action = 'boutique.effacee' and acteur = '${admin.id}'`) === "1", "le journal dit qui l'a fait");
+});
+
+await etape("après : sa fiche mène au départ, personne n'y entre plus", async () => {
+  await fiche();
+  verifie(new URL(page.url()).pathname === `/boutiques/${SLUG}/depart` && await page.getByRole("button", { name: "Rouvrir la boutique" }).count() === 0, "plus de vue d'ensemble, plus rien à rouvrir");
+  const p = await ctxTel.newPage();
+  await p.goto(`${GESTION}/gestion/${SLUG}`, { waitUntil: "networkidle" });
+  verifie(!new URL(p.url()).pathname.startsWith(`/gestion/${SLUG}`), `la session du propriétaire ne mène plus nulle part (${new URL(p.url()).pathname})`);
+  const encore = await posteFiche(ctx, "depart/fichiers", { boutique_id: boutiqueId });
+  verifie(encore.status === 303, "« Terminer l'effacement des fichiers » se rejoue sans dommage");
+});
+
+/* ------------------------------------------------------------------ */
+console.log("\n== 14. Rangement ==");
 
 await ctxTel.close();
 await ctx.close();
@@ -940,5 +1114,5 @@ await etape("l'administrateur du parcours quitte l'équipe SkanEcom", async () =
   verifie(restants === "1" && sql(`select count(*) from plateforme.administrateurs where user_id = '${admin.id}'`) === "0",
     "l'administrateur du parcours n'est plus dans l'équipe SkanEcom");
 });
-note("NOTE  ", `boutique de ce passage : ${SLUG} (${NOM}), en préparation, ${nbSimulees} commandes simulées, vente ${numeroComptoir}`);
+note("NOTE  ", `boutique de ce passage : ${SLUG} (${NOM}), effacée ; ${nbSimulees} commandes simulées, vente ${numeroComptoir}`);
 process.exit(t.bilan());

@@ -658,7 +658,7 @@ export default async function EtatTechnique({ searchParams }: { searchParams: Pr
 
 const QUOI_INCIDENT: Record<IncidentLu["genre"], string> = {
   page: "Vitrine sans réponse", courriels: "E-mails de commande en attente", skanfact: "Envois à SkanFact en attente", domaine_envoi: "Domaine d'envoi non vérifié",
-  erreurs: "Erreurs de l'application en série",
+  erreurs: "Erreurs de l'application en série", commandes: "Commandes qui ne sont plus traitées",
 };
 
 /** Un incident : quoi, où, depuis quand (ou combien de temps), et s'il a été annoncé. */

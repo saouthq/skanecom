@@ -516,7 +516,7 @@ describe("surveillanceMuette — le passage de l'heure ne tourne plus", () => {
 describe("LIBELLES_GENRE — ce que la console écrit de chaque relevé", () => {
   test("chaque genre a son libellé en français", () => {
     expect(LIBELLES_GENRE).toEqual({
-      page: "Vitrine", courriels: "E-mails de commande", skanfact: "SkanFact", domaine_envoi: "Domaine d'envoi", erreurs: "Erreurs de l'application",
+      page: "Vitrine", courriels: "E-mails de commande", skanfact: "SkanFact", domaine_envoi: "Domaine d'envoi", erreurs: "Erreurs de l'application", commandes: "Commandes à traiter",
     });
   });
 });

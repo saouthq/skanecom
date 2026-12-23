@@ -4,11 +4,13 @@ import { redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
-import { GROUPES_DROITS, SANS_FORMULE, TVA_ABONNEMENT, ttcAbonnement, type Offre } from "@/lib/console/formules";
+import { GROUPES_DROITS, SANS_FORMULE, prixDit, ttcAbonnement, type Offre } from "@/lib/console/formules";
 import { jourLisible, joursDepuis, montant } from "@/lib/console/skanfact";
 import { quand } from "@/lib/gestion/libelles";
 import { DIRECTION } from "@/lib/gestion/tableau";
 import { formateMontant } from "@/lib/prix";
+import { Confirmation } from "@/components/console/Confirmation";
+import { PIECES, pieceDite, type GenrePiece, type Piece } from "@/lib/identite";
 
 export const metadata: Metadata = { title: "Abonnement" };
 
@@ -21,7 +23,7 @@ type Abonnement = {
   droits: { code: string; groupe: string; libelle: string; description: string | null; ouvert: boolean; requise: string | null }[];
   offre: Offre | null;
   /** Les formules qui ajoutent quelque chose à la sienne. */
-  formules: { nom: string; description: string | null; prix: number | null; en_plus: string[] }[];
+  formules: { nom: string; description: string | null; prix: number | null; ttc?: number | null; en_plus: string[] }[];
   facturation: {
     raison_sociale: string;
     lue_le: string | null;
@@ -34,6 +36,7 @@ type Abonnement = {
 };
 
 const MOIS = new Intl.DateTimeFormat("fr-FR", { month: "long", timeZone: "UTC" });
+const LE = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" });
 const nombre = (n: number) => n.toLocaleString("fr-FR");
 
 /* ============================================================================
@@ -45,17 +48,28 @@ const nombre = (n: number) => n.toLocaleString("fr-FR");
    saisit ici : aucune carte n'est demandée sur SkanEcom.
    La direction de la boutique.
    ========================================================================== */
-export default async function PageAbonnement({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+export default async function PageAbonnement({ params, searchParams }: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ ok?: string; erreur?: string; champ?: string; nom?: string; genre?: string }>;
+}) {
+  const [{ slug }, v] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   // Les autres rôles : vers les Réglages (sa place au menu), avec l'avis « réservé ».
   if (!DIRECTION.includes(boutique.role)) redirect(`/gestion/${slug}/reglages?reserve=abonnement`);
-  const { data, error } = await (await clientSession()).rpc("gestion_abonnement", { p_boutique_id: boutique.boutique_id });
+  const sb = await clientSession();
+  // Sa pièce d'identité, s'il n'a pas de matricule : le propriétaire seul la donne et la voit.
+  const proprietaire = boutique.role === "proprietaire" && !boutique.support_jusqu_a;
+  const [{ data, error }, { data: di }] = await Promise.all([
+    sb.rpc("gestion_abonnement", { p_boutique_id: boutique.boutique_id }),
+    proprietaire ? sb.rpc("gestion_identite", { p_boutique_id: boutique.boutique_id }) : Promise.resolve({ data: null }),
+  ]);
+  const identite = di as { matricule: string | null; piece: Piece | null } | null;
   if (error) throw new Error(`Abonnement illisible : ${error.message}`);
   const a = data as Abonnement;
   const maintenant = new Date();
   const ouverts = a.droits.filter((d) => d.ouvert).length;
   const f = a.facturation;
+  const prix = prixDit(a.offre ?? { prix: a.prix });
   const ecrire = (sujet: string) => (a.contact ? `mailto:${a.contact}?subject=${encodeURIComponent(`${sujet} — ${boutique.nom}`)}` : null);
   const moisLu = MOIS.format(new Date(`${a.envois.mois}T00:00:00Z`));
   // « Envois d'octobre », « Envois de mai ».
@@ -156,6 +170,54 @@ export default async function PageAbonnement({ params }: { params: Promise<{ slu
             ) : null}
           </section>
 
+          {identite && !a.demonstration ? (
+            <section className="carte" aria-labelledby="t-ab-identite">
+              <div className="carte-tete">
+                <div>
+                  <h2 id="t-ab-identite" className="carte-titre-icone"><Icone nom="bouclier" /> Qui est facturé</h2>
+                  <p>Ce que la loi demande d&apos;écrire sur vos factures SkanEcom.</p>
+                </div>
+              </div>
+              {v.ok ? <p className="message message-succes" role="status">{v.ok}</p> : v.erreur ? <p className="message message-erreur" role="alert">{v.erreur}</p> : null}
+              {identite.piece ? (
+                <div className="ab-piece">
+                  <p><b>{identite.piece.nom}</b><br />{pieceDite(identite.piece)}</p>
+                  <p className="aide">Donnée le {LE.format(new Date(identite.piece.donnee_le))}. {identite.piece.lue_le ? `SkanEcom l'a lue le ${LE.format(new Date(identite.piece.lue_le))}, pour votre facture.` : "SkanEcom ne l'a pas encore lue."}</p>
+                  <Confirmation id="retirer-piece" declencheur="Retirer" classeDeclencheur="btn btn-fantome btn-petit" titre="Retirer votre pièce d'identité ?"
+                    texte="Son numéro est effacé pour de bon. Sans matricule ni pièce d'identité, SkanEcom ne peut pas établir votre prochaine facture."
+                    action={`/gestion/${slug}/abonnement/identite`} champs={{ geste: "retirer" }} bouton="Retirer" />
+                </div>
+              ) : identite.matricule ? (
+                <p>Matricule fiscal <b className="whitespace-nowrap">{identite.matricule}</b> <span className="discret">(<Link href={`/gestion/${slug}/reglages/legal`} className="btn-lien">Informations légales</Link>)</span></p>
+              ) : (
+                <p>Votre matricule fiscal n&apos;est pas noté : écrivez-le dans <Link href={`/gestion/${slug}/reglages/legal`} className="btn-lien">Informations légales</Link>. Vous n&apos;en avez pas ? Donnez votre pièce d&apos;identité ici.</p>
+              )}
+              <details className="ab-piece-pli" open={Boolean(v.erreur) || undefined}>
+                <summary className="btn btn-second btn-petit">{identite.piece ? "Changer la pièce" : "Je n'ai pas de matricule fiscal"}</summary>
+                <form action={`/gestion/${slug}/abonnement/identite`} method="post" className="formulaire" autoComplete="off">
+                  <fieldset className="champ">
+                    <legend>Votre pièce</legend>
+                    <div className="tk-apres-choix">
+                      {(Object.keys(PIECES) as GenrePiece[]).map((g) => (
+                        <label key={g} className="tk-puce"><input type="radio" name="genre" value={g} defaultChecked={(v.genre ?? identite.piece?.genre ?? "cin") === g} /> <span>{PIECES[g].titre}</span></label>
+                      ))}
+                    </div>
+                  </fieldset>
+                  <div className="champ">
+                    <label htmlFor="ab-nom">Nom et prénom, comme sur la pièce</label>
+                    <input id="ab-nom" name="nom" className="entree" required minLength={3} maxLength={120} defaultValue={v.nom ?? identite.piece?.nom ?? ""} />
+                  </div>
+                  <div className="champ">
+                    <label htmlFor="ab-numero">Son numéro</label>
+                    <input id="ab-numero" name="numero" className="entree" required maxLength={24} spellCheck={false} aria-describedby="ab-numero-aide" />
+                    <span className="aide" id="ab-numero-aide">Il est chiffré dès l&apos;envoi. Vous seul et le responsable de SkanEcom pouvez y accéder ; il ne part dans aucun e-mail, et chaque lecture se voit ici.</span>
+                  </div>
+                  <div><button type="submit" className="btn btn-primaire">Enregistrer</button></div>
+                </form>
+              </details>
+            </section>
+          ) : null}
+
           <section className="carte" aria-labelledby="t-ab-envois">
             <div className="carte-tete">
               <div>
@@ -203,13 +265,13 @@ export default async function PageAbonnement({ params }: { params: Promise<{ slu
                 <b>{a.formule?.nom ?? SANS_FORMULE}</b>
                 {a.personnalisee ? <span className="ui-etat ui-etat-point ui-etat-bleu">ajustée pour votre boutique</span> : null}
               </p>
-              {a.prix !== null ? (
-                <p className="ab-formule-prix"><b className="tabular-nums">{formateMontant(a.prix)} TND HT</b> <span className="discret">par mois, soit {formateMontant(ttcAbonnement(a.prix))} TND avec la TVA ({TVA_ABONNEMENT} %)</span></p>
+              {prix ? (
+                <p className="ab-formule-prix"><b className="tabular-nums">{prix.montant}</b> <span className="discret">par mois, {prix.suite}</span></p>
               ) : null}
               {a.formule?.description ? <p className="aide">{a.formule.description}</p> : null}
               {a.demonstration ? null : (
                 <p className="aide">
-                  {a.offre?.prochaine_le ? <>Prochaine facture le <b>{jourLisible(a.offre.prochaine_le)}</b>.</> : "Aucune facture programmée pour l'instant : SkanEcom vous dira la date avant."}{" "}
+                  {a.offre?.prochaine_le ? <>{a.offre.convenue ? "Première" : "Prochaine"} facture le <b>{jourLisible(a.offre.prochaine_le)}</b>.</> : "Aucune facture programmée pour l'instant : SkanEcom vous dira la date avant."}{" "}
                   Les règles de paiement et d&apos;arrêt sont dans les <Link href={`/gestion/${slug}/conditions`}>conditions de service</Link>.
                 </p>
               )}
@@ -253,7 +315,7 @@ export default async function PageAbonnement({ params }: { params: Promise<{ slu
               <ul className="ab-autres" role="list">
                 {a.formules.map((x) => (
                   <li key={x.nom}>
-                    <p className="ab-autre-tete"><b>{x.nom}</b> <span className="tabular-nums">{x.prix !== null ? `${formateMontant(x.prix)} TND HT par mois` : "prix sur demande"}</span></p>
+                    <p className="ab-autre-tete"><b>{x.nom}</b> <span className="tabular-nums">{x.prix !== null ? `${formateMontant(x.prix)} TND HT par mois, ${formateMontant(x.ttc ?? ttcAbonnement(x.prix))} avec la TVA` : "prix sur demande"}</span></p>
                     <details>
                       <summary>{x.en_plus.length} fonction{x.en_plus.length > 1 ? "s" : ""} de plus</summary>
                       <ul className="ab-autre-plus">{x.en_plus.map((p) => <li key={p}>{p}</li>)}</ul>

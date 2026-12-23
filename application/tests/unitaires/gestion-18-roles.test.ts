@@ -3,7 +3,7 @@ import { readdirSync } from "node:fs";
 import { ECRANS_RESERVES } from "@/components/console/AvisReserve";
 import { ROLES_EQUIPE } from "@/lib/console/equipe";
 import { LIBELLES_ROLE } from "@/lib/gestion/libelles";
-import { COMPTES, DEXECUTION, EXPEDIER, FACTURER, LIVRER, NOMMER_FACTURE, REGLER, ecranFerme, lieuEnvoye, lieuxDuMembre, rolesProposes } from "@/lib/gestion/roles";
+import { COMPTES, DEXECUTION, EXPEDIER, FACTURER, LIVRER, NOMMER_FACTURE, REGLER, ecranFerme, lieuEnvoye, lieuxDuMembre } from "@/lib/gestion/roles";
 import type { Role } from "@/lib/console/session";
 
 /* Ce que chaque rôle ouvre (…_droits_des_roles, …_preparation_restreinte_etendue). */
@@ -70,12 +70,6 @@ describe("les listes de rôles", () => {
       expect(r.aide.endsWith(".")).toBe(true);
     }
     expect(ROLES_EQUIPE).toHaveLength(7);
-  });
-  test("une boutique d'un seul lieu garde sa liste d'avant, sauf si quelqu'un porte déjà un de ces rôles", () => {
-    const codes = (l: { code: string }[]) => l.map((r) => r.code);
-    expect(codes(rolesProposes(false, ["proprietaire"]))).toEqual(["proprietaire", "admin", "confirmateur", "preparateur", "lecture"]);
-    expect(codes(rolesProposes(false, ["comptable"]))).toEqual(["proprietaire", "admin", "confirmateur", "preparateur", "comptable", "lecture"]);
-    expect(rolesProposes(true, [])).toHaveLength(7);
   });
   test("le magasin prépare et remet, la comptabilité règle et facture", () => {
     expect(EXPEDIER.includes("vendeur") && LIVRER.includes("vendeur") && FACTURER.includes("vendeur") && NOMMER_FACTURE.includes("vendeur")).toBe(true);

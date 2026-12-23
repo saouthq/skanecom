@@ -246,6 +246,7 @@ body.sp {
 .sp-formule h3 { font-family: var(--sp-titres); font-weight: 400; font-size: 2rem; line-height: 1.05; }
 .sp-formule-pour { color: var(--sp-encre-2); font-size: .9688rem; }
 .sp-formule-prix { margin-block-start: auto; padding-block-start: 1rem; font-size: 1.0625rem; font-weight: 600; }
+.sp-formule-prix small { display: block; margin-block-start: .125rem; font-size: .8125rem; font-weight: 400; opacity: .72; }
 .sp-formule-compte { color: var(--sp-encre-3); font-size: .875rem; }
 .sp-formule .sp-bouton { margin-block-start: .75rem; }
 .sp-formule[data-mise-en-avant] .sp-bouton { border-color: var(--sp-encre); background: var(--sp-encre); color: #fff; }

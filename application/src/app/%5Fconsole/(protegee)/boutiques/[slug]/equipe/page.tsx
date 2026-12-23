@@ -11,6 +11,7 @@ import { BoutonCopier } from "@/components/console/BoutonCopier";
 import { initiales, styleAvatar } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { Confirmation } from "@/components/console/Confirmation";
+import { ReinitialiserDoubleAuth } from "@/components/console/ReinitialiserDoubleAuth";
 import { titreBoutique } from "@/lib/console/titre-boutique";
 import { Liste } from "@/components/console/Liste";
 import { ChampLieu, ListeLieu } from "@/components/console/LieuDuMembre";
@@ -80,7 +81,7 @@ export default async function Equipe({ params, searchParams }: {
   const [equipe, remise, lieux, { data: fiche }] = await Promise.all([
     equipeDe(boutique.id), modeRemise(), lieuxDeTravail(boutique.id), clientService().rpc("console_contact", { p_acteur: user.id, p_boutique_id: boutique.id }),
   ]);
-  const contact = fiche as { telephone: string | null; whatsapp: string | null; email: string | null } | null;
+  const contact = fiche as { nom: string | null; telephone: string | null; whatsapp: string | null; email: string | null } | null;
   // Une boutique sans propriétaire : c'est lui qu'on invite d'abord.
   const roleParDefaut = equipe.some((m) => m.role === "proprietaire") ? "confirmateur" : "proprietaire";
   // Un lien remis s'affiche seulement si la plateforme le permet (réglage « invitations.lien_affiche ») :
@@ -152,9 +153,9 @@ export default async function Equipe({ params, searchParams }: {
                         <p className="membre-infos">
                           <span className={etat.classe}>{etat.texte}</span>
                           {m.actif && !m.en_attente
-                            ? <span>{m.derniere_connexion ? `vu le ${dateJournal(m.derniere_connexion)}` : "jamais connecté"}</span>
+                            ? <span title="Sa dernière visite du backoffice">{m.vu_le ?? m.derniere_connexion ? `vu le ${dateJournal((m.vu_le ?? m.derniere_connexion)!)}` : "jamais connecté"}</span>
                             : null}
-                          {m.actif && aal2 ? (
+                          {m.actif && (aal2 || m.double_auth) ? (
                             <span className="inline-flex items-center gap-1">
                               <Icone nom="bouclier" taille={13} />
                               {m.double_auth ? "double authentification active" : "double authentification pas encore activée"}
@@ -190,24 +191,26 @@ export default async function Equipe({ params, searchParams }: {
                       ) : m.actif ? (
                         <span className="aide eq-ailleurs" title={SANS_LIEN}>Lien : « Mot de passe oublié »</span>
                       ) : null}
-                      <form action={`${action}/modifier`} method="post">
-                        <input type="hidden" name="user_id" value={m.user_id} />
-                        <input type="hidden" name="actif" value={m.actif ? "0" : "1"} />
-                        <button type="submit" className={`btn btn-petit ${m.actif ? "btn-danger" : "btn-second"}`}>
-                          <Icone nom={m.actif ? "retirer" : "rendre"} taille={14} />
-                          {m.actif ? "Retirer l'accès" : "Rendre l'accès"}
-                        </button>
-                      </form>
-                      {superAdmin && m.actif && aal2 && m.double_auth ? (
-                    <Confirmation
-                      id={`double-auth-${m.user_id}`}
-                      declencheur={<><Icone nom="bouclier" taille={14} /> Réinitialiser la double auth</>}
-                      titre={`Réinitialiser la double authentification de ${qui} ?`}
-                      texte="Pour un téléphone perdu : son application d'authentification est oubliée et ses sessions se ferment. La prochaine connexion demandera d'en enregistrer une nouvelle."
-                      action="/equipe-plateforme/double-auth"
-                      champs={{ user_id: m.user_id, email: qui, retour: `/boutiques/${slug}/equipe` }}
-                      bouton="Réinitialiser"
-                    />
+                      {m.actif ? (
+                        <Confirmation
+                          id={`retirer-${m.user_id}`}
+                          declencheur={<><Icone nom="retirer" taille={14} /> Retirer l&apos;accès</>}
+                          classeDeclencheur="btn btn-danger btn-petit"
+                          titre={`Retirer l'accès de ${qui} ?`}
+                          texte={`Cette personne n'entre plus dans le backoffice ${deNom(boutique.nom)}. Ce qu'elle a fait reste à son nom, et l'accès se rend d'un geste.`}
+                          action={`${action}/modifier`}
+                          champs={{ user_id: m.user_id, actif: "0" }}
+                          bouton="Retirer l'accès"
+                        />
+                      ) : (
+                        <form action={`${action}/modifier`} method="post">
+                          <input type="hidden" name="user_id" value={m.user_id} />
+                          <input type="hidden" name="actif" value="1" />
+                          <button type="submit" className="btn btn-petit btn-second"><Icone nom="rendre" taille={14} /> Rendre l&apos;accès</button>
+                        </form>
+                      )}
+                      {superAdmin && m.actif && m.double_auth && m.email ? (
+                        <ReinitialiserDoubleAuth userId={m.user_id} email={m.email} retour={`/boutiques/${slug}/equipe`} client={contact} />
                       ) : null}
                     </div>}
                   </li>

@@ -5,7 +5,7 @@ import { Icone } from "@/components/console/Icone";
 import { clientService } from "@/lib/console/service";
 import { exigeAdmin } from "@/lib/console/session";
 import { titreBoutique } from "@/lib/console/titre-boutique";
-import { GROUPES_DROITS, SANS_FORMULE, type DonneesFormules } from "@/lib/console/formules";
+import { GROUPES_DROITS, SANS_FORMULE, prixDit, type DonneesFormules } from "@/lib/console/formules";
 import { resumeEcarts, type DonneesDroits } from "@/lib/console/droits";
 import { formateMontant } from "@/lib/prix";
 import { Liste } from "@/components/console/Liste";
@@ -46,6 +46,9 @@ export default async function FormuleBoutique({ params, searchParams }: {
   const ouverts = d.droits.filter((x) => x.effectif).length;
   const nomBase = d.formule?.nom ?? SANS_FORMULE;
   const FORM = "dr-formulaire";
+  const prix = prixDit(d.offre ?? { prix: d.prix_boutique ?? d.formule?.prix ?? null });
+  const enTtc = d.prix_ttc != null;
+  const saisi = enTtc ? d.prix_ttc! : d.prix_boutique;
 
   return (
     <>
@@ -68,8 +71,7 @@ export default async function FormuleBoutique({ params, searchParams }: {
               {ouverts} droit{ouverts > 1 ? "s" : ""} ouvert{ouverts > 1 ? "s" : ""} sur {d.droits.length}
               {ajoutes || retires ? ` · ${[ajoutes ? `${ajoutes} ajouté${ajoutes > 1 ? "s" : ""}` : null, retires ? `${retires} retiré${retires > 1 ? "s" : ""}` : null].filter(Boolean).join(", ")} pour cette boutique` : d.formule ? " · exactement sa formule" : " · tout ouvert"}
               {" · "}
-              {d.prix_boutique !== null ? `${formateMontant(d.prix_boutique)} TND HT / mois (son prix)`
-                : d.formule?.prix != null ? `${formateMontant(d.formule.prix)} TND HT / mois (celui de ${d.formule.nom})` : "prix à fixer"}
+              {prix ? `${prix.phrase}${d.prix_boutique !== null ? " (son prix)" : d.formule ? ` (celui de ${d.formule.nom})` : ""}` : "prix à fixer"}
             </p>
           </div>
           {peutChanger ? (
@@ -79,12 +81,41 @@ export default async function FormuleBoutique({ params, searchParams }: {
               <label className="sr-only" htmlFor="dr-base">Formule de départ</label>
               <Liste id="dr-base" className="entree" name="formule" defaultValue={d.formule?.code ?? ""} key={d.formule?.code ?? "sur-mesure"}>
                 <option value="">{SANS_FORMULE} (tout ouvert)</option>
-                {formules.map((f) => <option key={f.code} value={f.code}>{f.nom}{f.prix !== null ? ` · ${formateMontant(f.prix)} TND` : ""}</option>)}
+                {formules.map((f) => <option key={f.code} value={f.code}>{f.nom}{f.prix !== null ? ` · ${formateMontant(f.prix)} TND HT` : ""}</option>)}
               </Liste>
               <button type="submit" className="btn btn-second btn-petit">Partir de celle-ci</button>
             </form>
           ) : null}
         </section>
+
+        {peutChanger ? (
+          <section className="carte dr-prix" aria-labelledby="t-prix">
+            <div>
+              <h3 id="t-prix">Son prix</h3>
+              <p className="aide">Écrivez le montant promis, tel que vous l&apos;avez promis : hors taxe, ou tout compris. L&apos;invitation, l&apos;abonnement du commerçant, ses conditions et sa facture diront le même.</p>
+            </div>
+            <div className="dr-prix-champs">
+              <div className="champ">
+                <label htmlFor="dr-prix">Par mois, en TND</label>
+                <span className="fa-prix-rang">
+                  <input id="dr-prix" form={FORM} name="prix" inputMode="decimal" autoComplete="off" className="entree"
+                    defaultValue={saisi === null ? "" : formateMontant(saisi)}
+                    placeholder={d.formule?.prix != null ? formateMontant(d.formule.prix) : "À fixer"} aria-describedby="dr-prix-aide" />
+                  <Liste form={FORM} name="prix_en" className="entree" defaultValue={enTtc ? "ttc" : "ht"} aria-label="Ce prix est">
+                    <option value="ht">HT</option>
+                    <option value="ttc">TTC</option>
+                  </Liste>
+                </span>
+                <span className="aide" id="dr-prix-aide">Vide : {d.formule?.prix != null ? `celui de ${d.formule.nom}, ${formateMontant(d.formule.prix)} HT` : "à fixer"}.</span>
+              </div>
+              <div className="champ">
+                <label htmlFor="dr-premiere">Première facture convenue le</label>
+                <input id="dr-premiere" form={FORM} type="date" name="premiere_le" className="entree" defaultValue={d.premiere_le ?? ""} aria-describedby="dr-premiere-aide" />
+                <span className="aide" id="dr-premiere-aide">Dite au commerçant tant que son contrat SkanFact n&apos;existe pas ; ensuite, c&apos;est la date du contrat.</span>
+              </div>
+            </div>
+          </section>
+        ) : null}
 
         <section className="carte carte-plate" aria-labelledby="t-droits">
           <div className="md-tete">
@@ -126,16 +157,7 @@ export default async function FormuleBoutique({ params, searchParams }: {
         {peutChanger ? (
           <form id={FORM} action={`/boutiques/${slug}/droits/enregistrer`} method="post" className="carte dr-pied">
             <input type="hidden" name="boutique_id" value={boutique.id} />
-            <div className="dr-prix">
-              <label htmlFor="dr-prix">Son prix</label>
-              <span className="dr-prix-champ">
-                <input id="dr-prix" name="prix" inputMode="decimal" autoComplete="off" className="entree"
-                  defaultValue={d.prix_boutique === null ? "" : formateMontant(d.prix_boutique)}
-                  placeholder={d.formule?.prix != null ? formateMontant(d.formule.prix) : "À fixer"} aria-describedby="dr-prix-aide" />
-                <span>TND HT / mois</span>
-              </span>
-              <span className="aide" id="dr-prix-aide">Vide : {d.formule?.prix != null ? `celui de ${d.formule.nom}` : "à fixer"} · compté dans Revenus · tracé au journal</span>
-            </div>
+            <span className="aide">Droits et prix s&apos;enregistrent ensemble ; chaque changement est au journal.</span>
             <div className="dr-gestes">
               <button type="submit" className="btn btn-primaire">Enregistrer</button>
               {ajoutes || retires ? (

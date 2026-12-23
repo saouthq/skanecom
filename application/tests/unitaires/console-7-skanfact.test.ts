@@ -268,7 +268,8 @@ describe("jourLisible — un jour du calendrier", () => {
   });
 
   test("le premier et le dernier jour de l'année restent les leurs, quel que soit le fuseau", () => {
-    expect(jourLisible("2026-01-01")).toBe("1 janv. 2026");
+    expect(jourLisible("2026-01-01")).toBe("1er janv. 2026");
+    expect(jourLisible("2026-01-11")).toBe("11 janv. 2026");
     expect(jourLisible("2026-12-31")).toBe("31 déc. 2026");
   });
 
@@ -364,32 +365,95 @@ beforeEach(() => {
 const PREFIXE = "https://skanfact.essai.invalid/v1/entreprises/skan%20ecom%2F1";
 
 describe("les lectures : chercher un client, sa situation", () => {
-  test("chercherClients : par le matricule, encodé, avec la clé en Bearer et sans cache", async () => {
-    const client = { id: "c1", raison_sociale: "Maymar SARL", nature: "societe", identifiant: "1234567A/B/M/000", pays: "TN", devise: "TND", ecran: "/v10/clients/c1" };
-    repondre = () => Response.json({ clients: [client] });
-    const r = await chercherClients(CONFIG, "1234567A/B/M/000");
-    expect(r).toEqual({ ok: true, donnees: [client] });
-    expect(appels).toHaveLength(1);
-    expect(appels[0].url).toBe(`${PREFIXE}/clients?identifiant=1234567A%2FB%2FM%2F000`);
-    expect(appels[0].methode).toBe("GET");
-    expect(appels[0].entetes.get("authorization")).toBe("Bearer cle-lecture");
-    expect(appels[0].entetes.get("accept")).toBe("application/json");
-    expect(appels[0].entetes.get("content-type")).toBeNull();
-    expect(appels[0].corps).toBeUndefined();
-    expect(appels[0].cache).toBe("no-store");
-    expect(appels[0].signal).toBeInstanceOf(AbortSignal);
+  /* Un SkanFact comme le vrai : les espaces et la casse ignorés, pas les barres ; la liste entière page par page. */
+  const KHELIL = { id: "k", raison_sociale: "Khelil Matériaux SARL", identifiant: "1234567/A/M/000" };
+  const LAC = { id: "l", raison_sociale: "Menuiserie du Lac", identifiant: "1234567a m 000" };
+  const NADIA = { id: "n", raison_sociale: "Nadia Gharbi", identifiant: null };
+  const ENCRE = { id: "e", raison_sociale: "Librairie L'Encre d'Été", identifiant: "09876543" };
+  const TOUS = [KHELIL, ENCRE, LAC, NADIA];
+  const sf4 = (taille = 2) => () => {
+    const q = new URL(appels.at(-1)!.url).searchParams;
+    const n = (t: string | null) => (t ?? "").replace(/\s+/g, "").toLowerCase();
+    if (q.has("identifiant")) return Response.json({ clients: TOUS.filter((x) => x.identifiant && n(x.identifiant) === n(q.get("identifiant"))) });
+    const debut = q.has("apres") ? TOUS.findIndex((x) => x.id === q.get("apres")) + 1 : 0;
+    return Response.json({ clients: TOUS.slice(debut, debut + taille), suite: debut + taille < TOUS.length ? TOUS[debut + taille - 1].id : null });
+  };
+  const trouves = async (q: string) => {
+    const r = await chercherClients(CONFIG, q);
+    if (!r.ok) throw new Error(r.raison);
+    return { qui: r.donnees.clients.map((x) => `${x.id}:${x.par}`), complete: r.donnees.complete };
+  };
+
+  test("chercherClients : le même matricule, avec ou sans barres, donne les MÊMES clients, tous (alpha, N050)", async () => {
+    repondre = sf4();
+    expect(await trouves("1234567/A/M/000")).toEqual({ qui: ["k:matricule", "l:matricule"], complete: true });
+    expect((await trouves("1234567AM000")).qui.sort()).toEqual(["k:matricule", "l:matricule"]);
+    expect((await trouves("MF 1234567-a-m-000")).qui.sort()).toEqual(["k:matricule", "l:matricule"]);
+    expect((await trouves("1234567A")).qui.sort()).toEqual(["k:matricule", "l:matricule"]);
+    expect(appels.every((x) => x.entetes.get("authorization") === "Bearer cle-lecture" && x.cache === "no-store" && x.methode === "GET")).toBe(true);
   });
 
-  test("chercherClients : rien sous cette écriture, le matricule se cherche sous les autres", async () => {
-    const client = { id: "c1", raison_sociale: "Maymar SARL", identifiant: "1234567A/M/000" };
-    repondre = () => Response.json({ clients: appels.at(-1)!.url.endsWith("1234567A%2FM%2F000") ? [client] : [] });
-    expect(await chercherClients(CONFIG, "1234567/A/M/000")).toEqual({ ok: true, donnees: [client] } as never);
-    expect(appels.map((x) => decodeURIComponent(x.url.split("=")[1]))).toEqual(["1234567/A/M/000", "1234567A/M/000"]);
+  test("chercherClients : par le nom, sans accents ni ordre, et par un autre identifiant", async () => {
+    repondre = sf4();
+    expect((await trouves("gharbi nadia")).qui).toEqual(["n:nom"]);
+    expect((await trouves("encre ete")).qui).toEqual(["e:nom"]);
+    expect((await trouves(" 0987 6543 ")).qui).toEqual(["e:identifiant"]);
+    expect((await trouves("rien de tel")).qui).toEqual([]);
+    // Un matricule inconnu ne se rabat pas sur un nom.
+    expect((await trouves("7777777B")).qui).toEqual([]);
+  });
+
+  test("chercherClients : la liste refusée, les écritures courantes restent cherchées, et l'écran saura que ce n'est pas tout", async () => {
+    const entier = sf4();
+    repondre = () => (appels.at(-1)!.url.includes("identifiant=") ? entier() : new Response("{}", { status: 403 }));
+    expect(await trouves("1234567AM000")).toEqual({ qui: ["k:matricule", "l:matricule"], complete: false });
+    // Une page qui casse en route : ce qui est lu compte, sans être dit complet.
+    repondre = () => (appels.at(-1)!.url.includes("apres=") ? new Response("{}", { status: 500 }) : entier());
+    expect((await trouves("nadia")).complete).toBe(false);
+  });
+
+  test("chercherClients : SkanFact muet, la raison ; rien à chercher, rien demandé ; une liste sans fin s'arrête", async () => {
+    repondre = () => new Response("{}", { status: 401 });
+    expect(await chercherClients(CONFIG, "1234567A")).toMatchObject({ ok: false, statut: 401 });
+    appels.length = 0;
+    expect(await chercherClients(CONFIG, "  ")).toEqual({ ok: true, donnees: { clients: [], complete: true } });
+    expect(appels).toHaveLength(0);
+    let n = 0;
+    repondre = () => Response.json({ clients: [{ ...NADIA, id: `x${n}` }], suite: `s${n++}` });
+    expect((await trouves("nadia")).complete).toBe(false);
+    expect(appels.length).toBeLessThan(25);
   });
 
   test("chercherClients : une réponse sans liste donne une liste vide", async () => {
     repondre = () => Response.json({});
-    expect(await chercherClients(CONFIG, "x")).toEqual({ ok: true, donnees: [] });
+    expect(await chercherClients(CONFIG, "x")).toEqual({ ok: true, donnees: { clients: [], complete: true } });
+  });
+
+  test("contratsDesClients : tous d'un coup, sinon client par client ; muet, la raison", async () => {
+    const k = { id: "c1" };
+    expect(await sf.contratsDesClients(CONFIG, [])).toEqual({ ok: true, donnees: [] });
+    repondre = () => Response.json({ contrats: [k] });
+    expect(await sf.contratsDesClients(CONFIG, ["a", "b"])).toEqual({ ok: true, donnees: [k] } as never);
+    expect(appels).toHaveLength(1);
+    repondre = () => (appels.at(-1)!.url.includes("client=") ? Response.json({ contrats: [k] }) : new Response("{}", { status: 400 }));
+    expect(await sf.contratsDesClients(CONFIG, ["a", "b"])).toEqual({ ok: true, donnees: [k, k] } as never);
+    repondre = () => new Response("{}", { status: 503 });
+    expect(await sf.contratsDesClients(CONFIG, ["a"])).toMatchObject({ ok: false, statut: 503 });
+    repondre = () => new Response("{}", { status: appels.at(-1)!.url.includes("client=") ? 404 : 400 });
+    expect(await sf.contratsDesClients(CONFIG, ["a"])).toMatchObject({ ok: false, statut: 404 });
+  });
+
+  test("le prix d'un contrat : hors taxe, ou tout compris avec le millime d'arrondi", () => {
+    expect(sf.lignesDuPrix("Abonnement", 49_000, false, "19")).toEqual([{ designation: "Abonnement", quantite: "1", prixUnitaire: "49.000", tauxTva: "19" }]);
+    const ttc = sf.lignesDuPrix("Abonnement", 49_000, true, "19");
+    expect(ttc.map((l) => [l.designation, l.prixUnitaire, l.tauxTva])).toEqual([["Abonnement", "41.176", "19"], ["Arrondi", "0.001", "0"]]);
+    expect(sf.totauxContrat({ lignes: ttc })).toEqual({ ht: 41_176, tva: 7_823, arrondi: 1, ttc: 49_000 });
+    // 99,000 tombe juste : pas de ligne d'arrondi.
+    expect(sf.lignesDuPrix("Abonnement", 99_000, true, "19")).toHaveLength(1);
+    expect(sf.lignesDuPrix("Abonnement", 50_000, true, "0")).toEqual([{ designation: "Abonnement", quantite: "1", prixUnitaire: "50.000", tauxTva: "0" }]);
+    expect(sf.totauxContrat({ lignes: [{ designation: "A", quantite: "1", prixUnitaire: "abc", tauxTva: "19" }] })).toBeNull();
+    // Un prix à six décimales, tel que SkanFact le garde.
+    expect(sf.totauxContrat({ lignes: [{ designation: "A", quantite: "1", prixUnitaire: "210.084034", tauxTva: "19" }] })?.ttc).toBe(250_000);
   });
 
   test("situationDe : le client encodé dans le chemin, la situation telle que SkanFact la rend", async () => {

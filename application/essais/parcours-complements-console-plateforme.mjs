@@ -438,6 +438,7 @@ let lienRecrue = "";
 if (joue("equipe")) {
   console.log("\n== 4. Les e-mails de l'équipe : où vont les réponses, une recrue invitée ==");
 
+  let departTelephone = "";
   await etape("l'adresse des réponses de l'équipe : une adresse illisible refusée, puis réglée", async () => {
     // L'onglet « Envoi » des E-mails, ouvert directement : l'onglet des modèles montre ses aperçus dans des cadres
     // isolés (sandbox), où la mesure de couverture (COUVERTURE, service workers bloqués) lève une erreur qui n'est pas celle de la page.
@@ -451,8 +452,15 @@ if (joue("equipe")) {
     await carte.locator("#cr-reponse").fill("");
     await clic(page, carte.locator("#cr-reponse"));
     await tape(page, REPONSES.toUpperCase());
+    // Et un numéro : un commerçant enfermé dehors ne peut pas ouvrir de ticket (alpha, console N062).
+    departTelephone = await carte.locator("#cr-telephone").inputValue();
+    await carte.locator("#cr-telephone").fill("71 000 000");
     await envoie(page, carte.getByRole("button", { name: "Enregistrer" }));
-    verifie((await succes(page, "#t-reponse")) === `Enregistré : les réponses des équipes vont à ${REPONSES}.`, `« ${await succes(page, "#t-reponse")} »`);
+    verifie((await succes(page, "#t-reponse")) === "Enregistré : la page de connexion des boutiques le montre dès maintenant.", `« ${await succes(page, "#t-reponse")} »`);
+    const porte = await (await navigateur.newContext({ viewport: { width: 390, height: 844 }, locale: "fr-FR" })).newPage();
+    await porte.goto(`${GESTION}/connexion`, { waitUntil: "networkidle" });
+    verifie((await porte.locator("body").innerText()).includes("+216 71 000 000"), "la page de connexion des boutiques montre ce numéro");
+    await porte.context().close();
     verifie(reponseA() === REPONSES, "en base : l'adresse, en minuscules");
     verifie((await page.locator("#cr-reponse").inputValue()) === REPONSES, "le champ la garde");
     await capture(page, "pf-courriels-reponses");
@@ -493,9 +501,9 @@ if (joue("equipe")) {
     const carte = page.locator("#t-reponse");
     await carte.locator("#cr-reponse").fill("");
     if (DEPART.reponse) { await clic(page, carte.locator("#cr-reponse")); await tape(page, DEPART.reponse); }
+    await carte.locator("#cr-telephone").fill(departTelephone);
     await envoie(page, carte.getByRole("button", { name: "Enregistrer" }));
-    const attendu = DEPART.reponse ? `Enregistré : les réponses des équipes vont à ${DEPART.reponse}.` : "Enregistré : elles reviennent à l'adresse d'expédition.";
-    verifie((await succes(page, "#t-reponse")) === attendu, `« ${await succes(page, "#t-reponse")} »`);
+    verifie((await succes(page, "#t-reponse")).startsWith("Enregistré : la page de connexion"), `« ${await succes(page, "#t-reponse")} »`);
     verifie(reponseA() === DEPART.reponse, "en base : la valeur de départ");
     verifie(journal("plateforme.courriels", "courriels.reponse_a") === 2, "le journal garde les deux changements");
   });
@@ -598,9 +606,14 @@ if (joue("equipe")) {
     await clic(page, boite.getByRole("button", { name: "Annuler" }));
     verifie(!(await boite.isVisible()) && await facteursDe(recrue.id) === 1, "« Annuler » : la boîte se ferme, rien n'est fait");
     await clic(page, ligne.getByRole("button", { name: "Réinitialiser la double auth" }));
+    // Un voleur du mot de passe n'a qu'à téléphoner : on rappelle d'abord, et on le coche (alpha, console N061).
+    verifie((await boite.innerText()).includes("Rappelez cette personne d'abord"), "la boîte dit de rappeler la personne soi-même");
+    const sansRappel = await brut(ctx, "POST", "/equipe-plateforme/double-auth", { formulaire: { user_id: recrue.id, email: RECRUE.email, retour: "/equipe-plateforme" } });
+    verifie(messageDe(sansRappel.location).length > 0 && await facteursDe(recrue.id) === 1, `posté sans la case : refusé (« ${messageDe(sansRappel.location)} »)`);
+    await boite.locator("input[name=rappelee]").check();
     await envoie(page, boite.getByRole("button", { name: "Réinitialiser" }));
     const ok = await succes(page);
-    verifie(ok.startsWith(`Double authentification de ${RECRUE.email} réinitialisée : ses sessions sont fermées`), `« ${ok.slice(0, 120)} »`);
+    verifie(ok.startsWith(`Double authentification de ${RECRUE.email} réinitialisée.`) && ok.includes("un lien vient de partir à son adresse"), `« ${ok.slice(0, 160)} »`);
     verifie(espaces(await page.locator(".ep-liste > li", { hasText: RECRUE.email }).innerText()).includes("sans double authentification"),
       "sa ligne dit maintenant « sans double authentification »");
     verifie(await facteursDe(recrue.id) === 0, "en base : plus d'application enregistrée");
@@ -620,17 +633,27 @@ if (joue("equipe")) {
     await p.locator("#mot_de_passe").tap();
     await tape(p, RECRUE.mdp);
     await p.keyboard.press("Enter");
+    await p.waitForURL(/erreur=/);
+    verifie(new URL(p.url()).pathname === "/connexion", "son ancien mot de passe ne vaut plus rien : qui l'aurait volé reste dehors");
+    // Le lien arrivé à son adresse, et à elle seule.
+    const lettre = await (await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/email-dev/rendu/dernier?email=${encodeURIComponent(RECRUE.email)}`)).json();
+    const lien = /https?:\/\/\S+bienvenue\S*/.exec(lettre.texte)?.[0];
+    verifie(lettre.sujet === "Votre double authentification est réinitialisée" && Boolean(lien), `l'e-mail : « ${lettre.sujet} »`);
+    await p.goto(lien, { waitUntil: "networkidle" });
+    await p.locator("input[type=password]").first().waitFor();
+    for (const champ of await p.locator("input[type=password]").all()) await champ.fill(RECRUE.mdp);
+    await p.locator("button[type=submit]").first().tap();
     await p.waitForURL(/double-authentification/);
     await p.waitForLoadState("networkidle");
     const nouveau = (await p.locator("[data-secret-totp]").textContent()).trim();
-    verifie(/^[A-Z2-7]{16,}$/.test(nouveau) && nouveau !== recrue.secret, "le mot de passe suffit à revenir à la porte, qui montre un NOUVEAU QR code à enregistrer");
+    verifie(/^[A-Z2-7]{16,}$/.test(nouveau) && nouveau !== recrue.secret, "le nouveau mot de passe mène à un NOUVEAU QR code, à enregistrer avant d'entrer");
     await capture(p, "pf-recrue-nouvelle-application");
     await recrue.ctx.close();
   });
 
   await etape("la sienne propre ne se réinitialise pas ; la recrue retirée de l'équipe", async () => {
     const soi = await brut(ctx, "POST", "/equipe-plateforme/double-auth", { formulaire: { user_id: admin.id, email: ADMIN.email, retour: "/equipe-plateforme" } });
-    verifie(soi.status === 303 && messageDe(soi.location) === "On ne réinitialise pas sa propre double authentification : un autre super-administrateur le fera",
+    verifie(soi.status === 303 && messageDe(soi.location) === "On ne réinitialise pas sa propre double authentification : un autre super-administrateur le fera.",
       `posté à la main pour soi : refusé (« ${messageDe(soi.location)} »)`);
     verifie(await facteursDe(admin.id) === 1, "en base : son application reste");
     if (!recrue) return;
@@ -707,6 +730,19 @@ if (joue("conditions")) {
   // La version de ce passage, pas encore publiée, et rien de publié par lui (une autre console peut publier en même temps).
   const toujoursBrouillon = (v) => sql(`select coalesce((select publie_le is null from plateforme.conditions_service where version = ${Number(v)}), false)`) === "t"
     && journal("plateforme.conditions_publiees") === 0;
+
+  await etape("le délai avant d'effacer une boutique partie : trop court, refusé ; réglé, puis remis", async () => {
+    await page.goto(`${CONSOLE}/conditions`, { waitUntil: "networkidle" });
+    const depart = await page.locator("#cdt-jours").inputValue();
+    const court = await brut(ctx, "POST", "/conditions/delai", { formulaire: { jours: "5" } });
+    verifie(messageDe(court.location) === "Le délai va de 30 à 365 jours.", `cinq jours, posté à la main : « ${messageDe(court.location)} »`);
+    for (const j of [String(Number(depart) === 60 ? 61 : 60), depart]) {
+      await page.locator("#cdt-jours").fill(j);
+      await envoie(page, page.locator("section:has(#t-cdt-delai)").getByRole("button", { name: "Enregistrer" }));
+      verifie((await succes(page)).includes(`auront ${j} jours pour reprendre leurs données`), `« ${await succes(page)} »`);
+    }
+    await capture(page, "pf-conditions-delai");
+  });
 
   await etape("le brouillon de la version suivante : trop court, refusé ; un champ entre crochets, la publication refusée", async () => {
     await clic(page, page.locator(".app-cote").getByRole("link", { name: "Conditions de service" }));

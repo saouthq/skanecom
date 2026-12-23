@@ -1,5 +1,5 @@
 import { clientService } from "./service";
-import { configSkanFact, chercherClients } from "./skanfact";
+import { configSkanFact, essayerSkanFact } from "./skanfact";
 import { configDomaines } from "./domaines-cloudflare";
 import { lireEnvoi } from "@/lib/courriels/envoi";
 import { lireSms } from "@/lib/sms/envoi";
@@ -75,8 +75,7 @@ async function skanfact(): Promise<Essai> {
   if (!c) return { cle: "skanfact", mode: "aucun", ok: null, duree_ms: null, detail: "Non branché (SKANFACT_URL « aucune »)." };
   const mode = /^http:\/\/(127\.0\.0\.1|localhost)/.test(c.url) ? "local" : "reel";
   const debut = Date.now();
-  // Une recherche de client sans résultat : la clé est lue, rien n'est créé.
-  const r = await chercherClients(c, "skanecom-essai");
+  const r = await essayerSkanFact(c);
   const duree = Date.now() - debut;
   if (r.ok) return { cle: "skanfact", mode, ok: true, duree_ms: duree, detail: null };
   if (r.statut === 401 || r.statut === 403) return { cle: "skanfact", mode, ok: false, duree_ms: duree, detail: `Clé refusée (HTTP ${r.statut})` };

@@ -157,6 +157,23 @@ Trois filets :
 Essayé le 01/12 sur Postgres 16 et 17 (la version de la production), avec la base de
 démonstration : 118 tables, 13 887 lignes, aucun écart.
 
+### Quand une boutique part (fermer, rendre, effacer)
+
+Tout se passe dans la console, onglet **Départ** de sa fiche (migration `…_depart_d_une_boutique`) :
+
+1. **Fermer** : la vitrine s'arrête, le commerçant reçoit la date promise (Conditions → « Quand une
+   boutique part », 90 jours au départ) et de quoi tout télécharger.
+2. **Rendre** : lui, depuis Réglages → Vos données ; ou vous, depuis l'onglet Départ.
+3. **Effacer** : un super-administrateur tape le nom de la boutique. **Rien ne s'efface seul** : la
+   date passée, l'accueil le dit en urgent, et attend. Les photos partent de R2 juste après la base ;
+   interrompu, « Terminer l'effacement des fichiers » reprend.
+
+À faire à la main ensuite : arrêter son contrat dans SkanFact, retirer son domaine chez Cloudflare
+(*Custom hostnames*). Les sauvegardes gardent encore ses données, 7 jours chez Supabase et 35 jours
+dans R2 : c'est dit au commerçant. **Après une restauration, refaire les effacements** passés depuis la
+date de la sauvegarde : le journal (« Données de la boutique effacées ») les liste, mais lui aussi est
+revenu en arrière ; l'e-mail « Les données de … sont effacées » en garde la date.
+
 ### Restaurer notre sauvegarde dans un projet Supabase neuf
 
 ```bash

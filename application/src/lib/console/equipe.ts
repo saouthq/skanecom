@@ -23,6 +23,8 @@ export type MembreEquipe = {
   actif: boolean;
   depuis: string;
   derniere_connexion: string | null;
+  /** Sa dernière visite du backoffice, plus récente que sa connexion : une session dure des semaines (alpha, N068). */
+  vu_le?: string | null;
   en_attente: boolean;
   double_auth: boolean;
   /** Un lien d'accès peut-il lui être remis ? Seulement à un compte né d'une invitation de cette

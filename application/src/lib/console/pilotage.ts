@@ -1,6 +1,8 @@
 import { themeDeLaBoutique } from "@/lib/theme";
 import { attendOuverture } from "@/lib/maintenance";
 import { ETAPES_MISE_EN_PLACE, type CleEtape } from "./mise-en-place";
+import { arretDeLEquipe, type Attente } from "./attente";
+import { echeance, jourEntier, type DepartLu } from "./depart";
 import { SEUIL_RETARD_JOURS, joursDepuis, type SituationSkanFact } from "./skanfact";
 
 /* ============================================================================
@@ -16,6 +18,8 @@ export type LignePilotage = {
   statut: "active" | "en_preparation" | "suspendue" | string;
   /** Active, mais ouverte pour son équipe seulement (accueil-serveur.ts) : pas encore au public. */
   pour_equipe?: boolean;
+  /** Fermée, et ses données effacées (accueil-serveur.ts) : il n'en reste que le contrat et le journal. */
+  effacee?: boolean;
   /** Montrée aux prospects, pas une cliente (migration 78). */
   demonstration: boolean;
   creee_le: string;
@@ -30,7 +34,7 @@ export type LignePilotage = {
     image: string | null;
   };
   mise_en_place: { faites: number; total: number; prochaine: CleEtape | null };
-  commandes: { a_confirmer: number; attente_depuis: string | null; semaine: number; encaisse_semaine: number };
+  commandes: Attente & { semaine: number; encaisse_semaine: number };
   /** Les commandes reçues chaque jour, du plus ancien (J-6) à aujourd'hui. */
   jours: number[];
   produits: number;
@@ -169,7 +173,7 @@ export const SEUILS = {
 export function vigilances(
   lignes: LignePilotage[],
   maintenant: number,
-  options: { skanfact?: boolean; sante?: Sante[]; rappels?: Rappel[]; envoisRefuses?: number; quotas?: Quotas | null; surveillance?: SurveillanceLue | null; conditions?: ConditionsLues | null; erreurs?: ErreursLues | null; maintenance?: MaintenanceLue | null } = {},
+  options: { skanfact?: boolean; sante?: Sante[]; rappels?: Rappel[]; envoisRefuses?: number; quotas?: Quotas | null; surveillance?: SurveillanceLue | null; conditions?: ConditionsLues | null; erreurs?: ErreursLues | null; maintenance?: MaintenanceLue | null; departs?: DepartLu[]; contact?: { telephone: string | null; whatsapp: string | null } | null } = {},
 ): Vigilance[] {
   const out: Omit<Vigilance, "type">[] = [];
   // Les conditions de service : aucune publiée (avant le premier vrai client), ou pas encore acceptées.
@@ -178,6 +182,13 @@ export function vigilances(
     out.push({
       cle: "plateforme:conditions", niveau: "info", boutique: null, href: "/conditions",
       texte: `conditions de service pas encore publiées${cg.brouillon ? " (un brouillon attend)" : ""} : rien n'est encore accepté par les commerçants`,
+    });
+  }
+  // Un commerçant enfermé dehors ne peut pas ouvrir de ticket : sans numéro à lui montrer, il ne nous joint pas (alpha, N062).
+  if (options.contact && !options.contact.telephone && !options.contact.whatsapp && lignes.some((b) => !b.demonstration && b.statut === "active")) {
+    out.push({
+      cle: "plateforme:contact", niveau: "attention", boutique: null, href: "/courriels/envoi",
+      texte: "aucun numéro pour vous joindre : un commerçant qui n'arrive plus à entrer ne sait pas où vous appeler",
     });
   }
   const sansAccord = new Set(cg?.manquantes ?? []);
@@ -214,6 +225,7 @@ export function vigilances(
       texte: `rappel${r.rappel < jour ? ` du ${JOUR_RAPPEL.format(new Date(`${r.rappel}T00:00:00Z`))}` : " du jour"} — « ${extrait} »`,
     });
   }
+  for (const d of options.departs ?? []) out.push(...signesDeDepart(d, parId.get(d.id)));
   const santes = new Map((options.sante ?? []).map((x) => [x.id, x]));
   for (const b of lignes) {
     const sa = santes.get(b.id);
@@ -234,7 +246,11 @@ export function vigilances(
       });
     }
     const c = b.commandes;
-    if (c.a_confirmer > 0 && c.attente_depuis && !b.demonstration) {
+    // Trois jours que rien n'avance : ce n'est plus une commande à confirmer, c'est une boutique à appeler.
+    const arret = b.demonstration ? null : arretDeLEquipe(c, maintenant);
+    if (arret) {
+      out.push({ cle: `${b.id}:arret`, niveau: "urgent", boutique: b, href: `/boutiques/${b.slug}#client`, texte: `ne traite plus ses commandes : ${arret}` });
+    } else if (c.a_confirmer > 0 && c.attente_depuis && !b.demonstration) {
       const heures = (maintenant - new Date(c.attente_depuis).getTime()) / 3_600_000;
       if (heures >= 2) {
         out.push({
@@ -294,6 +310,27 @@ export function vigilances(
   return out.map((v) => ({ ...v, type: typeDe(v.cle) })).sort((a, b) => rang[a.niveau] - rang[b.niveau]);
 }
 
+
+/** Une boutique partie : la date promise pour effacer ses données approche, ou elle est passée. La console
+ *  insiste ; elle n'efface jamais seule. Une démonstration n'a rien promis à personne. */
+function signesDeDepart(d: DepartLu, b: LignePilotage | undefined): Omit<Vigilance, "type">[] {
+  if (!b) return [];
+  const href = `/boutiques/${d.slug}/depart`;
+  if (d.efface_le) {
+    return d.fichiers_restent
+      ? [{ cle: `${d.id}:fichiers`, niveau: "attention", boutique: b, href, texte: "données effacées, mais ses photos sont encore dans le dépôt de fichiers : terminez l'effacement" }]
+      : [];
+  }
+  if (d.demonstration || d.jours > 30) return [];
+  const rendu = d.export_le ? "" : " ; ses données n'ont pas encore été rendues";
+  return [{
+    cle: `${d.id}:depart`, niveau: d.jours < 0 ? "urgent" : d.jours <= 7 ? "attention" : "info", boutique: b, href,
+    texte: d.jours < 0
+      ? `partie : ses données devaient être effacées le ${jourEntier(d.effacer_avant)} (${echeance(d.jours)})${rendu}`
+      : `partie : ses données sont à effacer au plus tard le ${jourEntier(d.effacer_avant)}, ${echeance(d.jours)}${rendu}`,
+    court: echeance(d.jours),
+  }];
+}
 
 /** La santé d'une boutique cliente : refus, silence, demandes qui attendent,
  *  certificat, vitrine vidée par les ruptures, formule à poser. */

@@ -217,3 +217,19 @@ planifiée du Worker) ; l'argent rendu d'une commande payée en ligne puis annul
 > les factures périodiques, avec leur API (créer, lire, suspendre, reprendre, arrêter, changer le prix).
 > Les montants restent en texte exact, les gestes des clés inchangés : SkanEcom n'a besoin que de
 > `ventes.pieces.voir` et `ventes.client.modifier`.
+
+---
+
+## Ce que la console attend de SkanFact depuis le 28/12/2026 (alpha, N050, N059, N060)
+
+Vérifié sur le simulateur (`outils/skanfact-dev.mjs`) seulement : à essayer sur le vrai SkanFact avant de
+s'y fier.
+
+- **Retrouver un client** : la console lit la liste entière (`GET …/clients`, page par page, curseur
+  `apres`) et compare les matricules sans leurs barres ni leurs espaces, parce que `?identifiant=` ne
+  trouve que l'écriture exacte. Elle dit quand la liste n'a pas pu être lue jusqu'au bout.
+- **Un prix convenu tout compris** (49,000 TND) ne tombe pas toujours juste hors taxe : le contrat porte
+  alors une seconde ligne « Arrondi » d'un millime, à 0 % de TVA. Si SkanFact la refuse, le prix se
+  convient hors taxe.
+- **Les factures du mois** (Revenus → Factures) lisent `GET …/contrats` sans client, pour dire qui sera
+  facturé, et quand.

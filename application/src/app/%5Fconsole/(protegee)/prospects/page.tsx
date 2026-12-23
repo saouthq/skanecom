@@ -133,6 +133,13 @@ export default async function Prospects({ searchParams }: { searchParams: Promis
                       </p>
                       {p.etape === "perdu" && p.motif_perte ? <p className="aide pr-motif">Perdu : {p.motif_perte}</p> : null}
                       {p.boutique ? <p className="aide">Sa boutique : <Link href={`/boutiques/${p.boutique.slug}`} className="btn-lien">{p.boutique.nom}</Link></p> : null}
+                      {enCours(p) && p.clientes?.length ? (
+                        <p className="message message-attention pr-deja">
+                          <span>{p.clientes.length > 1 ? "Déjà client" : "Déjà cliente"}, {p.clientes[0].par === "telephone" ? "ce numéro est celui de" : "cette adresse est celle de"}{" "}
+                            {p.clientes.map((c, i) => <span key={c.slug}>{i ? ", " : ""}<Link href={`/boutiques/${c.slug}`} className="btn-lien">{c.nom}</Link></span>)}.
+                            Voyez ce qu&apos;il lui faut avant de créer une boutique de plus.</span>
+                        </p>
+                      ) : null}
                       {enCours(p) ? (
                         <p className="pr-prochaine" data-echeance={e ?? undefined}>
                           <Icone nom="calendrier" taille={14} />
@@ -148,7 +155,7 @@ export default async function Prospects({ searchParams }: { searchParams: Promis
                         <a href={`https://wa.me/${whatsapp}`} target="_blank" rel="noopener" className="btn btn-second btn-petit"><Icone nom="message" taille={14} /> WhatsApp</a>
                       ) : null}
                       {enCours(p) && !p.boutique ? (
-                        <a href={lienCreation(p)} className={`btn ${p.etape === "offre" || p.etape === "demo" ? "btn-primaire" : "btn-second"} btn-petit`}><Icone nom="boutique" taille={14} /> Créer sa boutique</a>
+                        <a href={lienCreation(p)} className={`btn ${!p.clientes?.length && (p.etape === "offre" || p.etape === "demo") ? "btn-primaire" : "btn-second"} btn-petit`}><Icone nom="boutique" taille={14} /> {p.clientes?.length ? "Créer une autre boutique" : "Créer sa boutique"}</a>
                       ) : null}
                     </div>
                     <details className="pr-detail" open={v.ouvert === p.id}>

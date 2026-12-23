@@ -10,7 +10,7 @@ import { chargeAccueil } from "@/lib/console/accueil-serveur";
 import { titreEtape } from "@/lib/console/pilotage";
 import { numeroLisible } from "@/lib/legal";
 
-type Contact = { id: string; nom: string | null; telephone: string | null; whatsapp: string | null; email: string | null; matricule: string | null; prix: number | null; reste: string | null };
+type Contact = { id: string; nom: string | null; telephone: string | null; whatsapp: string | null; email: string | null; matricule: string | null; ttc?: number | null; prix: number | null; reste: string | null };
 
 /* ============================================================================
    EXPORTER LA LISTE DES BOUTIQUES — /export/boutiques?<les filtres de
@@ -43,7 +43,7 @@ export async function GET(req: Request) {
     ["Boutique", "Identifiant", "Domaine", "Statut", "Démonstration", "Formule", "Créée le", "Mise en place", "Prochaine étape",
      "À confirmer", "Commandes 7 jours", "Encaissé 7 jours (TND)", "Produits", "En vitrine", "Équipe",
      // Pour facturer et appeler en fin de mois (alpha).
-     "Contact", "Téléphone", "WhatsApp", "E-mail", "Matricule fiscal", "Prix mensuel HT (TND)", "Reste dû SkanFact (TND)"],
+     "Contact", "Téléphone", "WhatsApp", "E-mail", "Matricule fiscal", "Prix mensuel HT (TND)", "Prix mensuel TTC (TND)", "Reste dû SkanFact (TND)"],
     lignes.map((b) => {
       const code = codeFormuleDe.get(b.id);
       const c = contacts.get(b.id);
@@ -55,7 +55,7 @@ export async function GET(req: Request) {
         String(b.commandes.a_confirmer), String(b.commandes.semaine), formateMontant(b.commandes.encaisse_semaine),
         String(b.produits), String(b.publies), String(b.equipe),
         c?.nom ?? "", tel(c?.telephone), tel(c?.whatsapp), c?.email ?? "", c?.matricule ?? "",
-        c?.prix === null || c?.prix === undefined ? "" : formateMontant(c.prix), c?.reste ? c.reste.replace(".", ",") : "",
+        c?.prix === null || c?.prix === undefined ? "" : formateMontant(c.prix), c?.ttc === null || c?.ttc === undefined ? "" : formateMontant(c.ttc), c?.reste ? c.reste.replace(".", ",") : "",
       ];
     }),
   );

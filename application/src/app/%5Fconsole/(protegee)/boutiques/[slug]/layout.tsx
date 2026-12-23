@@ -4,8 +4,9 @@ import Link from "next/link";
 import { clientService } from "@/lib/console/service";
 import { boutiqueConsole } from "@/lib/console/boutique-lue";
 import { exigeAdmin } from "@/lib/console/session";
-import { LIBELLES_STATUT, POUR_EQUIPE, MOTIFS_SUSPENSION, adresseVitrine, deNom } from "@/lib/console/libelles";
+import { DONNEES_EFFACEES, LIBELLES_STATUT, POUR_EQUIPE, MOTIFS_SUSPENSION, adresseVitrine, deNom } from "@/lib/console/libelles";
 import { equipeDe } from "@/lib/console/equipe-serveur";
+import { enCoursDit, enumere, type DepartLu, type EnCours } from "@/lib/console/depart";
 import { Icone } from "@/components/console/Icone";
 import { Onglets } from "@/components/console/Onglets";
 import { themeDeLaBoutique } from "@/lib/theme";
@@ -41,13 +42,19 @@ export default async function Boutique({ children, params }: {
   const enPreparation = b.statut === "en_preparation";
   // Ouverte « pour l'équipe seulement » : active, mais ses visiteurs voient la page « Ouverture prochaine ».
   const equipeSeule = b.statut === "active" && attendOuverture((await etatMaintenance()).boutiques[b.slug]?.message);
-  const [equipe, { data: modules }, { data: mep }] = await Promise.all([
+  const [equipe, { data: modules }, { data: mep }, { data: reste }, { data: departs }] = await Promise.all([
     equipeDe(b.id),
     clientService().rpc("console_modules", { p_boutique_id: b.id }),
     // Ouvrir pour la première fois, ou au public après l'équipe : ce qui manque encore, dit avant
     // (revue de Luna n° 2, P5 — depuis « pour l'équipe », le public s'ouvrait d'un clic, sans rappel).
     enPreparation || equipeSeule ? clientService().rpc("console_mise_en_place", { p_boutique_id: b.id }) : Promise.resolve({ data: null }),
+    // Avant de suspendre : ce qui attend encore quelqu'un (alpha, N066).
+    role === "super_admin" && b.statut === "active" ? clientService().rpc("console_en_cours", { p_boutique_id: b.id }) : Promise.resolve({ data: null }),
+    b.statut === "fermee" ? clientService().rpc("console_departs") : Promise.resolve({ data: null }),
   ]);
+  const enCours = reste ? enCoursDit(reste as EnCours) : [];
+  // Fermée : son départ a une page. Effacée : il ne reste d'elle que ce départ, son contrat et le journal.
+  const effacee = Boolean(((departs ?? []) as DepartLu[]).find((d) => d.id === b.id)?.efface_le);
   const actifs = equipe.filter((m) => m.actif).length;
   const modulesActifs = ((modules ?? []) as { actif: boolean }[]).filter((m) => m.actif).length;
   const base = `/boutiques/${b.slug}`;
@@ -75,7 +82,7 @@ export default async function Boutique({ children, params }: {
                 {b.nom}
                 {equipeSeule
                   ? <span className="statut statut-en_preparation">{POUR_EQUIPE}</span>
-                  : <span className={`statut statut-${b.statut}`}>{LIBELLES_STATUT[b.statut] ?? b.statut}</span>}
+                  : <span className={`statut statut-${b.statut}`}>{effacee ? DONNEES_EFFACEES : LIBELLES_STATUT[b.statut] ?? b.statut}</span>}
                 {b.demonstration ? <span className="pl-demo">Démonstration</span> : null}
               </h1>
               <span className="discret">
@@ -128,6 +135,8 @@ export default async function Boutique({ children, params }: {
                   <summary className="btn btn-second"><Icone nom="alimentation" taille={16} /> Suspendre la boutique</summary>
                   <div className="bt-confirmer-panneau fb-suspendre" role="group" aria-label="Confirmer la suspension">
                     <p>Sa vitrine cesse d&apos;être servie aux visiteurs. Les commandes déjà passées restent à traiter au backoffice ; la boutique se rouvre d&apos;un geste.</p>
+                    {/* Des clients attendent encore : le dire avant, avec les comptes (alpha, N066). */}
+                    {enCours.length ? <p className="message message-attention">En ce moment : {enumere(enCours)}. Son équipe devra les finir, vitrine fermée.</p> : null}
                     {/* La vitrine et l'abonnement sont deux gestes : le dire avant, pas à la facture suivante (alpha). */}
                     {b.demonstration ? null : <p className="aide">Son abonnement SkanFact, lui, continue : pour ne plus la facturer, suspendez-le aussi dans <Link href={`${base}/facturation`}>Facturation</Link>.</p>}
                     <input type="hidden" name="confirme" value="1" />
@@ -143,12 +152,18 @@ export default async function Boutique({ children, params }: {
                       <textarea id="su-message" name="message" className="entree" rows={3} maxLength={600}
                         placeholder="Votre abonnement d'octobre reste à régler : appelez-nous pour rouvrir la vitrine." />
                     </div>
+                    {b.demonstration ? null : (
+                      <label className="opt"><input type="checkbox" name="prevenir" value="1" defaultChecked /> Prévenir ses propriétaires par e-mail : la raison, le message, ce qui reste à faire</label>
+                    )}
                     <button type="submit" name="statut" value="suspendue" className="btn btn-danger btn-petit">Suspendre maintenant</button>
                   </div>
                 </details>
-              ) : b.statut === "suspendue" || b.statut === "fermee" ? (
-                // Déjà ouverte un jour : elle se rouvre d'un geste, telle qu'elle était.
-                <button type="submit" name="statut" value="active" className="btn btn-primaire"><Icone nom="alimentation" taille={16} /> Rouvrir la boutique</button>
+              ) : effacee ? null : b.statut === "suspendue" || b.statut === "fermee" ? (
+                // Déjà ouverte un jour : elle se rouvre d'un geste, telle qu'elle était (ses propriétaires l'apprennent).
+                <>
+                  <input type="hidden" name="prevenir" value="1" />
+                  <button type="submit" name="statut" value="active" className="btn btn-primaire"><Icone nom="alimentation" taille={16} /> Rouvrir la boutique</button>
+                </>
               ) : b.demonstration ? (
                 // Une démonstration n'a ni mentions légales ni livreur à régler : elle s'ouvre telle quelle.
                 <details className="bt-confirmer" data-reste-ouvert>
@@ -202,8 +217,12 @@ export default async function Boutique({ children, params }: {
       </div>
       <Onglets
         libelle={`Pages ${deNom(b.nom)}`}
-        onglets={[
+        onglets={effacee ? [
+          { href: `${base}/depart`, libelle: "Départ", icone: "sortie" },
+          { href: `${base}/facturation`, libelle: "Facturation", icone: "billet" },
+        ] : [
           { href: base, libelle: "Vue d'ensemble", icone: "apercu", exact: true },
+          ...(b.statut === "fermee" ? [{ href: `${base}/depart`, libelle: "Départ", icone: "sortie" as const }] : []),
           { href: `${base}/equipe`, libelle: "Équipe", icone: "equipe", compte: actifs },
           { href: `${base}/marque`, libelle: "Marque", icone: "marque" },
           { href: `${base}/droits`, libelle: "Formule", icone: "etiquette" },

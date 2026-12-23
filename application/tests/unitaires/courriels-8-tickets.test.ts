@@ -104,7 +104,7 @@ describe("courrielTicketBoutique — à SkanEcom : une boutique a écrit", () =>
   });
   test("une capture jointe est signalée ; sans texte, seule la mention reste", () => {
     const c = courrielTicketBoutique(deLaBoutique({ texte: null, capture: true }), null);
-    expect(c.texte).toContain("Son message :\n(une capture d'écran est jointe au ticket)\n\n");
+    expect(c.texte).toContain("Son message :\n(un fichier est joint au ticket)\n\n");
   });
   test("le bouton « Ouvrir le ticket » quand le lien est connu", () => {
     expect(courrielTicketBoutique(deLaBoutique(), "https://console.skanecom.tn/assistance/42").texte)
@@ -149,7 +149,7 @@ describe("courrielTicketSkanEcom — à la boutique : SkanEcom a écrit", () => 
   });
   test("une capture jointe est signalée après le message", () => {
     expect(courrielTicketSkanEcom(deSkanEcom({ capture: true }), null).texte)
-      .toContain("Notre message :\nC'est réparé.\n(une capture d'écran est jointe au ticket)\n\n");
+      .toContain("Notre message :\nC'est réparé.\n(un fichier est joint au ticket)\n\n");
   });
 });
 

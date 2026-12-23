@@ -767,6 +767,8 @@ export const fr = {
     modeLivraison: "Mode de livraison",
     modeDomicile: "Livraison à domicile",
     modeDomicileTexte: "Partout en Tunisie. Les frais dépendent du gouvernorat.",
+    /** Un seul tarif de livraison : parler de gouvernorat faisait craindre un autre prix (alpha, N057). */
+    modeDomicileUnique: "Partout en Tunisie, au même tarif.",
     modeDomicileDevis: (frais: string | null) =>
       frais ? `Partout en Tunisie, pour ${frais} : les frais convenus au devis.` : "Partout en Tunisie. Livraison offerte, comme convenu au devis.",
     modeRetrait: "Retrait en magasin",

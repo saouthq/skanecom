@@ -2,6 +2,7 @@ import { clientService } from "./service";
 import { tourCourriels } from "@/lib/courriels/commandes";
 import { tourCourrielsEquipe } from "@/lib/courriels/equipe";
 import { tourNotifications } from "@/lib/notifications";
+import { tourRappelsDepart } from "./depart-serveur";
 import { envoyerFile } from "@/lib/gestion/skanfact";
 import { tourLettres } from "@/lib/courriels/lettre";
 import { tourIndexNow, type TourIndexNow } from "@/lib/indexnow";
@@ -100,12 +101,13 @@ export async function viderFiles(declencheur: Declencheur, budgetMs = 25_000): P
     });
   }
 
-  // 1. Les e-mails de commande, ceux des demandes (compte pro, devis) à l'équipe, puis les notifications :
+  // 1. Les e-mails de commande, ceux des demandes (compte pro, devis) à l'équipe, puis les notifications,
+  //    et le rappel aux commerçants partis (leurs données bientôt effacées : la tâche écrit, elle n'efface rien) :
   //    dix par tour de file, tant qu'il en reste de dus.
   const debutC = new Date().toISOString();
   let okC = true;
   try {
-    for (const tour of [tourCourriels, tourCourrielsEquipe, tourNotifications]) {
+    for (const tour of [tourCourriels, tourCourrielsEquipe, tourNotifications, tourRappelsDepart]) {
       for (let i = 0; i < 10 && Date.now() < fin; i++) {
         const r = await tour(null);
         bilan.courriels.faits += r.partis;

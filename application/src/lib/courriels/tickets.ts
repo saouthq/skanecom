@@ -30,7 +30,7 @@ export function courrielTicketBoutique(d: {
       `${d.boutique.nom}${d.auteur ? ` (${d.auteur})` : ""} ${d.nouveau ? "a ouvert un ticket" : d.rouvert ? "a rouvert un ticket résolu" : "a répondu"} : « ${d.sujet} ».`,
       ...(d.bloquant ? ["La boutique dit que ce problème l'empêche de travailler."] : []),
     ],
-    encarts: [{ titre: "Son message", lignes: [...lignes(d.texte), ...(d.capture ? ["(une capture d'écran est jointe au ticket)"] : [])] }],
+    encarts: [{ titre: "Son message", lignes: [...lignes(d.texte), ...(d.capture ? ["(un fichier est joint au ticket)"] : [])] }],
     bouton: lien ? { libelle: "Ouvrir le ticket", url: lien } : undefined,
     notes: [],
     raison: "Vous recevez cet e-mail parce que vous êtes de l'équipe SkanEcom.",
@@ -53,7 +53,7 @@ export function courrielTicketSkanEcom(d: {
         ? `Nous avons ouvert un ticket pour ${d.boutique.nom}, pour garder la trace de ce que nous nous sommes dit : « ${d.sujet} ».`
         : `Voici notre réponse à votre ticket « ${d.sujet} ».`,
     ],
-    encarts: [{ titre: "Notre message", lignes: [...lignes(d.texte), ...(d.capture ? ["(une capture d'écran est jointe au ticket)"] : [])] }],
+    encarts: [{ titre: "Notre message", lignes: [...lignes(d.texte), ...(d.capture ? ["(un fichier est joint au ticket)"] : [])] }],
     bouton: lien ? { libelle: "Lire et répondre", url: lien } : undefined,
     notes: [suite],
     raison: `Vous recevez cet e-mail parce que vous suivez ce ticket pour ${d.boutique.nom}. Répondez depuis le backoffice, pas à cet e-mail.`,

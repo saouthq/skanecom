@@ -12,13 +12,56 @@ import { formateMontant } from "@/lib/prix";
 export const TVA_ABONNEMENT = 19;
 export const ttcAbonnement = (millimesHt: number): number => Math.round((millimesHt * (100 + TVA_ABONNEMENT)) / 100);
 
-/** Ce qu'une boutique paie (private.offre_de) : sa formule, son prix mensuel HT, sa prochaine facture. */
-export type Offre = { formule: string | null; prix: number | null; prochaine_le: string | null; periode: "mois" | "trimestre" | "annee" | null };
+/** Le plus grand hors taxe dont le tout compris ne dépasse pas ce prix (private.abonnement_ht) : 49,000 n'a pas de
+ *  hors taxe juste au millime (41,176 donne 48,999 ; 41,177 donne 49,001). */
+export function htAbonnement(millimesTtc: number, taux: number = TVA_ABONNEMENT): number {
+  const ttc = (ht: number) => ht + Math.round((ht * taux) / 100);
+  let ht = Math.floor((millimesTtc * 100) / (100 + taux)) + 1;
+  while (ht > 0 && ttc(ht) > millimesTtc) ht -= 1;
+  return ht;
+}
+
+/** Un prix, comme la facture le découpe : le hors taxe, la TVA, et le millime d'arrondi (sans TVA) qui fait
+ *  tomber juste un prix convenu tout compris. */
+export type Decoupe = { ht: number; tva: number; arrondi: number; ttc: number };
+export function decoupe(ht: number, ttcConvenu: number | null = null, taux: number = TVA_ABONNEMENT): Decoupe {
+  const tva = Math.round((ht * taux) / 100);
+  const ttc = ttcConvenu ?? ht + tva;
+  return { ht, tva, arrondi: ttc - ht - tva, ttc };
+}
+
+/** Ce qu'une boutique paie (private.offre_de) : sa formule, son prix mensuel, sa prochaine facture. */
+export type Offre = {
+  formule: string | null;
+  /** Hors taxe. */
+  prix: number | null;
+  /** Tout compris ; absent d'un accord d'avant (…_factures_du_mois). */
+  ttc?: number | null;
+  /** C'est le prix tout compris qui a été convenu, pas le hors taxe. */
+  ttc_fixe?: boolean;
+  prochaine_le: string | null;
+  /** La date vient de ce qu'on a convenu : aucun contrat ne la porte encore. */
+  convenue?: boolean;
+  periode: "mois" | "trimestre" | "annee" | null;
+};
+type Prix = Pick<Offre, "prix" | "ttc" | "ttc_fixe">;
+
+/** Le prix par mois, dit partout de la même façon : le montant convenu d'abord, l'autre à côté.
+ *  « 49,000 TND HT », « soit 58,310 TND avec la TVA (19 %) » ; ou « 49,000 TND TTC », « dont 41,176 TND HT ».
+ *  null tant qu'aucun prix n'est fixé. */
+export function prixDit(o: Prix | null | undefined): { montant: string; suite: string; phrase: string } | null {
+  if (!o || o.prix === null || o.prix === undefined) return null;
+  const ttc = o.ttc ?? ttcAbonnement(o.prix);
+  const [montant, suite] = o.ttc_fixe
+    ? [`${formateMontant(ttc)} TND TTC`, `dont ${formateMontant(o.prix)} TND HT`]
+    : [`${formateMontant(o.prix)} TND HT`, `soit ${formateMontant(ttc)} TND avec la TVA (${TVA_ABONNEMENT} %)`];
+  return { montant, suite, phrase: `${montant} par mois, ${suite}` };
+}
 
 /** « Formule Essentiel, 49,000 TND HT par mois (58,310 TND avec la TVA) » ; rien tant qu'aucun prix n'est fixé. */
-export function phraseOffre(o: Pick<Offre, "formule" | "prix"> | null | undefined): string | null {
-  if (!o || o.prix === null || o.prix === undefined) return null;
-  return `${o.formule ? `Formule ${o.formule}` : SANS_FORMULE}, ${formateMontant(o.prix)} TND HT par mois (${formateMontant(ttcAbonnement(o.prix))} TND avec la TVA)`;
+export function phraseOffre(o: (Prix & Pick<Offre, "formule">) | null | undefined): string | null {
+  const p = prixDit(o);
+  return p && o ? `${o.formule ? `Formule ${o.formule}` : SANS_FORMULE}, ${p.montant} par mois (${p.suite.replace(/^soit /, "").replace(` (${TVA_ABONNEMENT} %)`, "")})` : null;
 }
 
 export type Droit = {

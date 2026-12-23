@@ -71,7 +71,9 @@ export default async function Rayons({
   const vitrine = hote ? voirSurVitrine(slug, "/") : null;
   const action = `/gestion/${slug}/produits/rayons/action`;
 
-  const choix = (aChoisir ?? []) as { slug: string; nom: string; present: boolean; sous: string[]; produits: number }[];
+  // Rien à y décider quand chaque rayon a déjà ses articles : des cases toutes grisées (alpha, N057).
+  const proposes = (aChoisir ?? []) as { slug: string; nom: string; present: boolean; sous: string[]; produits: number }[];
+  const choix = proposes.some((c) => c.produits === 0) ? proposes : [];
 
   // L'arbre, dans l'ordre du menu ; à plat ensuite, chaque parent suivi des siens.
   const noeud = (r: Rayon, niveau: number): Noeud => ({
@@ -117,7 +119,7 @@ export default async function Rayons({
             <div className="carte-tete">
               <div>
                 <h2 id="t-choisir" className="carte-titre-icone"><Icone nom="boutique" /> Que vendez-vous ?</h2>
-                <p>Voici les rayons de votre métier. Décochez ce que vous ne vendez pas : il s&apos;en va, avec ses sous-rayons. Tout se change ensuite.</p>
+                <p>Voici vos rayons de départ. Décochez ce que vous ne vendez pas : il s&apos;en va, avec ses sous-rayons. Tout se change ensuite.</p>
               </div>
             </div>
             {message("choisir")}

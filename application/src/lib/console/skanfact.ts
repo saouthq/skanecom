@@ -1,4 +1,6 @@
-import { ecrituresDuMatricule } from "@/lib/matricule";
+import { ecrituresDuMatricule, formeUnique, memeMatricule, noyauMatricule } from "@/lib/matricule";
+import { plat } from "./accueil";
+import { decoupe, htAbonnement, type Decoupe } from "./formules";
 import { HOTE_GESTION } from "./portes";
 import { clientService } from "./service";
 
@@ -174,15 +176,68 @@ async function appel<T>(c: ConfigSkanFact, chemin: string, ecriture?: Ecriture):
   }
 }
 
-/** S1 — les clients qui ont ce matricule. SkanFact ignore les espaces et la casse, pas les barres : les autres
- *  écritures du même matricule se cherchent tour à tour, jusqu'à la première qui répond. */
-export async function chercherClients(c: ConfigSkanFact, identifiant: string): Promise<Lecture<ClientSkanFact[]>> {
-  for (const ecriture of ecrituresDuMatricule(identifiant)) {
-    const r = await appel<{ clients: ClientSkanFact[] }>(c, `/clients?identifiant=${encodeURIComponent(ecriture)}`);
-    if (!r.ok) return r;
-    if (r.donnees.clients?.length) return { ok: true, donnees: r.donnees.clients };
+/** Un client trouvé, et ce qui l'a fait trouver. */
+export type ClientTrouve = ClientSkanFact & { par: "matricule" | "identifiant" | "nom" };
+/** `complete` : toute la liste des clients a été lue ; sinon, seules les écritures courantes du matricule ont été
+ *  cherchées, et un autre client peut encore le porter. */
+export type RechercheClients = { clients: ClientTrouve[]; complete: boolean };
+
+const PAGES_CLIENTS_MAX = 20;
+
+/** S1 — tous les clients de l'entreprise, page par page (curseur `apres`). */
+async function tousLesClients(c: ConfigSkanFact): Promise<Lecture<ClientSkanFact[]> & { complete?: boolean }> {
+  const tous: ClientSkanFact[] = [];
+  let apres: string | null = null;
+  for (let page = 0; page < PAGES_CLIENTS_MAX; page++) {
+    const r: Lecture<{ clients?: ClientSkanFact[]; suite?: string | null }> = await appel(c, `/clients${apres ? `?${new URLSearchParams({ apres })}` : ""}`);
+    if (!r.ok) return tous.length ? { ok: true, donnees: tous, complete: false } : r;
+    tous.push(...(r.donnees.clients ?? []));
+    // (un curseur qui n'avance pas : on s'arrête là)
+    if (!r.donnees.suite || r.donnees.suite === apres) return { ok: true, donnees: tous, complete: true };
+    apres = r.donnees.suite;
   }
-  return { ok: true, donnees: [] };
+  return { ok: true, donnees: tous, complete: false };
+}
+
+const mots = (t: string) => plat(t).replace(/[^a-z0-9]+/g, " ").trim();
+
+/** Une recherche qui ne trouve rien : la clé est lue, rien n'est créé (l'essai du fournisseur, chaque heure). */
+export const essayerSkanFact = (c: ConfigSkanFact) => appel<unknown>(c, "/clients?identifiant=skanecom-essai");
+
+/** S1 — les clients de l'entreprise SkanEcom qui ont ce matricule, cet identifiant ou ce nom : TOUS, pas le
+ *  premier venu. SkanFact ignore les espaces et la casse, pas les barres : « 1234567/A/M/000 » menait à un
+ *  client et « 1234567AM000 » à un autre, sans que rien le dise (alpha, 28/12). La comparaison se fait donc
+ *  ici, sur une forme unique, dans la liste entière ; les recherches par écriture restent, au cas où la clé
+ *  ne pourrait pas lire la liste. */
+export async function chercherClients(c: ConfigSkanFact, cherche: string): Promise<Lecture<RechercheClients>> {
+  const q = cherche.trim();
+  if (!q) return { ok: true, donnees: { clients: [], complete: true } };
+  const [liste, ...exactes] = await Promise.all([
+    tousLesClients(c),
+    ...ecrituresDuMatricule(q).map((x) => appel<{ clients?: ClientSkanFact[] }>(c, `/clients?${new URLSearchParams({ identifiant: x })}`)),
+  ]);
+  const lues = exactes.flatMap((r) => (r.ok ? [r] : []));
+  if (!liste.ok && !lues.length) return liste;
+
+  const matricule = noyauMatricule(q);
+  const forme = formeUnique(q);
+  const voulus = mots(q).split(" ").filter(Boolean);
+  const trouve = (x: ClientSkanFact): ClientTrouve["par"] | null => {
+    if (matricule && memeMatricule(q, x.identifiant)) return "matricule";
+    if (forme && x.identifiant && formeUnique(x.identifiant) === forme) return "identifiant";
+    const nom = ` ${mots(x.raison_sociale)}`;
+    return !matricule && voulus.length && voulus.every((m) => nom.includes(` ${m}`)) ? "nom" : null;
+  };
+  const parId = new Map<string, ClientTrouve>();
+  for (const x of lues.flatMap((r) => r.donnees.clients ?? [])) parId.set(x.id, { ...x, par: trouve(x) ?? "identifiant" });
+  for (const x of liste.ok ? liste.donnees : []) {
+    const par = trouve(x);
+    if (par && !parId.has(x.id)) parId.set(x.id, { ...x, par });
+  }
+  // L'écriture exacte d'abord, puis le même matricule autrement écrit, puis les noms.
+  const rang = (x: ClientTrouve) => (x.identifiant && formeUnique(x.identifiant) === forme ? 0 : { matricule: 1, identifiant: 2, nom: 3 }[x.par]);
+  const clients = [...parId.values()].sort((a, b) => rang(a) - rang(b) || a.raison_sociale.localeCompare(b.raison_sociale, "fr"));
+  return { ok: true, donnees: { clients, complete: liste.ok && liste.complete === true } };
 }
 
 /** S3 — la situation d'un client (404 : ce n'est pas un client de l'entreprise). */
@@ -225,6 +280,49 @@ export function creerContrat(c: ConfigSkanFact, corps: CorpsContrat): Promise<Le
 /** S8 — suspendre ou reprendre un contrat (repris, il ne facture pas les échéances passées). */
 export function changerContrat(c: ConfigSkanFact, contrat: string, geste: "suspendre" | "reprendre"): Promise<Lecture<ContratSkanFact>> {
   return appel<ContratSkanFact>(c, `/contrats/${encodeURIComponent(contrat)}/${geste}`, { methode: "POST", refus: REFUS_CONTRAT });
+}
+
+/** S8 — les contrats de ces clients, tous ensemble si SkanFact le permet, sinon client par client. */
+export async function contratsDesClients(c: ConfigSkanFact, clients: string[]): Promise<Lecture<ContratSkanFact[]>> {
+  if (!clients.length) return { ok: true, donnees: [] };
+  const tous = await appel<{ contrats?: (ContratSkanFact & { client?: string | null })[]; suite?: string | null }>(c, "/contrats");
+  // (une liste qui a une suite n'est pas complète : on demande alors client par client)
+  if (tous.ok && Array.isArray(tous.donnees.contrats) && !tous.donnees.suite) return { ok: true, donnees: tous.donnees.contrats };
+  if (!tous.ok && (tous.statut === 0 || tous.statut === 401 || tous.statut >= 500)) return tous;
+  const un = await Promise.all(clients.slice(0, 30).map((x) => contratsDuClient(c, x)));
+  const manque = un.find((r) => !r.ok);
+  return manque ?? { ok: true, donnees: un.flatMap((r) => (r.ok ? r.donnees : [])) };
+}
+
+/** La ligne qui fait tomber juste un prix convenu tout compris : un millime, sans TVA. */
+const ARRONDI = "Arrondi";
+
+/** Ce qu'un contrat facture à chaque échéance, au millime, TVA taux par taux (comme SkanFact arrondit une facture),
+ *  sa ligne d'arrondi à part. null si une ligne est illisible. */
+export function totauxContrat(k: Pick<ContratSkanFact, "lignes">): Decoupe | null {
+  const parTaux = new Map<number, number>();
+  let arrondi = 0;
+  for (const l of k.lignes) {
+    const [q, pu, taux] = [Number(l.quantite || 1), Number(l.prixUnitaire), Number(l.tauxTva)];
+    if (![q, pu, taux].every(Number.isFinite)) return null;
+    const montant = Math.round(q * pu * 1000);
+    if (l.designation === ARRONDI && taux === 0) arrondi += montant;
+    else parTaux.set(taux, (parTaux.get(taux) ?? 0) + montant);
+  }
+  const ht = [...parTaux.values()].reduce((s, n) => s + n, 0);
+  const tva = [...parTaux].reduce((s, [taux, n]) => s + Math.round((n * taux) / 100), 0);
+  return { ht, tva, arrondi, ttc: ht + tva + arrondi };
+}
+
+const texteDinars = (millimes: number) => `${Math.floor(millimes / 1000)}.${String(millimes % 1000).padStart(3, "0")}`;
+
+/** Les lignes d'un contrat pour un prix en millimes, hors taxe ou tout compris. Tout compris, le millime que
+ *  l'arrondi laisse devient une ligne sans TVA : la facture fait exactement le prix convenu. */
+export function lignesDuPrix(designation: string, prix: number, ttc: boolean, taux: string): CorpsContrat["lignes"] {
+  const ht = ttc ? htAbonnement(prix, Number(taux)) : prix;
+  const d = decoupe(ht, ttc ? prix : null, Number(taux));
+  const ligne = (nom: string, millimes: number, t: string) => ({ designation: nom, quantite: "1", prixUnitaire: texteDinars(millimes), tauxTva: t });
+  return [ligne(designation, ht, taux), ...(d.arrondi > 0 ? [ligne(ARRONDI, d.arrondi, "0")] : [])];
 }
 
 export const PERIODES: Record<ContratSkanFact["periode"], string> = { mois: "chaque mois", trimestre: "chaque trimestre", annee: "chaque année" };
@@ -285,10 +383,10 @@ export function montant(texte: string | null | undefined, devise = "TND", symbol
 
 const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
-/** « 2026-09-15 » → « 15 sept. 2026 » (un jour du calendrier, pas un instant). */
+/** « 2026-09-15 » → « 15 sept. 2026 », « 2027-01-01 » → « 1er janv. 2027 » (un jour du calendrier, pas un instant). */
 export function jourLisible(jour: string | null | undefined): string {
   if (!jour || !/^\d{4}-\d{2}-\d{2}$/.test(jour)) return "—";
-  return JOUR.format(new Date(`${jour}T00:00:00Z`));
+  return JOUR.format(new Date(`${jour}T00:00:00Z`)).replace(/^1 /, "1er ");
 }
 
 const AUJOURDHUI = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis", year: "numeric", month: "2-digit", day: "2-digit" });

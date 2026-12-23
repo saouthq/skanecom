@@ -33,7 +33,7 @@ const GENRES: Record<Evenement["genre"], { libelle: string; icone: NomIcone }> =
 };
 const PANNES: Record<string, string> = {
   page: "Vitrine sans réponse", courriels: "E-mails de commande en attente", skanfact: "Envois à SkanFact en attente",
-  domaine_envoi: "Domaine d'envoi non vérifié", erreurs: "Erreurs de l'application en série",
+  domaine_envoi: "Domaine d'envoi non vérifié", erreurs: "Erreurs de l'application en série", commandes: "Commandes qui ne sont plus traitées",
 };
 const SURFACES: Record<string, string> = { vitrine: "vitrine", backoffice: "backoffice", console: "console", serveur: "serveur" };
 const PERIODES = [{ jours: 1, libelle: "24 heures" }, { jours: 7, libelle: "7 jours" }, { jours: 30, libelle: "30 jours" }];

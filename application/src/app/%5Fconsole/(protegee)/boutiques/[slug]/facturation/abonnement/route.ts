@@ -2,14 +2,15 @@ import { clientService } from "@/lib/console/service";
 import { boutiqueDe } from "@/lib/console/equipe-serveur";
 import { aujourdhui } from "@/lib/console/prospects";
 import {
-  PERIODES, changerContrat, configSkanFact, contratsDuClient, creerContrat, jourLisible, montant, objetLisible, prixHT, type ContratSkanFact,
+  PERIODES, changerContrat, configSkanFact, contratsDuClient, creerContrat, jourLisible, lignesDuPrix, objetLisible, totauxContrat, type ContratSkanFact,
 } from "@/lib/console/skanfact";
+import { formateMontant } from "@/lib/prix";
 import { ecriture, messageBase, vers, versAvecErreur } from "@/lib/console/http";
 
 /* L'ABONNEMENT D'UNE BOUTIQUE (brique 130 de SkanFact) — un contrat de
    « Facturation récurrente » au nom de son client SkanFact :
-   · creer      : le contrat créé par l'API (objet, prix HT, TVA, période,
-                  première facture, « Émise seule ») ;
+   · creer      : le contrat créé par l'API (objet, prix hors taxe ou tout
+                  compris, TVA, période, première facture, « Émise seule ») ;
    · reprendre-contrat : un contrat déjà fait à l'écran de SkanFact, suivi ;
    · suspendre, reprendre : comme le bouton de l'écran ;
    · oublier    : la console ne le suit plus (dans SkanFact, il continue).
@@ -46,25 +47,23 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       const objet = String(formulaire.get("objet") ?? "").trim();
       const designation = String(formulaire.get("designation") ?? "").trim();
       const saisi = String(formulaire.get("prix") ?? "").trim().replace(",", ".").replace(/\s/g, "");
+      const enTtc = formulaire.get("prix_en") === "ttc";
       const tva = String(formulaire.get("tva") ?? "");
       const periode = String(formulaire.get("periode") ?? "") as ContratSkanFact["periode"];
       const prochaine = String(formulaire.get("prochaine") ?? "");
       const emettreSeul = formulaire.get("emettre_seul") === "1";
-      const valeurs = { objet, designation, prix: String(formulaire.get("prix") ?? ""), tva, periode, prochaine, emettre_seul: emettreSeul ? "1" : "0" };
+      const valeurs = { objet, designation, prix: String(formulaire.get("prix") ?? ""), prix_en: enTtc ? "ttc" : "ht", tva, periode, prochaine, emettre_seul: emettreSeul ? "1" : "0" };
       const refus = (m: string) => vers(`${retour}?${new URLSearchParams({ ...valeurs, erreur: m })}#t-fa-abonnement`);
       if (!objet || objet.length > 300) return refus("L'objet des factures est attendu (300 caractères au plus).");
       if (!designation || designation.length > 300) return refus("La désignation de la ligne est attendue.");
-      if (!PRIX.test(saisi) || !/[1-9]/.test(saisi)) return refus("Le prix HT s'écrit en dinars, au millime au plus (par exemple 75 ou 75,500).");
-      const prix = prixHT(saisi);
+      if (!PRIX.test(saisi) || !/[1-9]/.test(saisi)) return refus("Le prix s'écrit en dinars, au millime au plus (par exemple 75 ou 75,500).");
       if (!TAUX.includes(tva)) return refus("Choisissez le taux de TVA.");
       if (!(periode in PERIODES)) return refus("Choisissez la période.");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(prochaine)) return refus("La date de la première facture est attendue.");
       // Une date passée ferait partir une facture tout de suite, sans qu'on l'ait voulu (alpha, 23/12).
       if (prochaine < aujourdhui()) return refus(`Le ${jourLisible(prochaine)} est passé : la première facture part aujourd'hui ou plus tard.`);
-      const r = await creerContrat(config, {
-        client: lien.client, objet, periode, prochaine, emettreSeul,
-        lignes: [{ designation, quantite: "1", prixUnitaire: prix, tauxTva: tva }],
-      });
+      const lignes = lignesDuPrix(designation, Math.round(Number(saisi) * 1000), enTtc, tva);
+      const r = await creerContrat(config, { client: lien.client, objet, periode, prochaine, emettreSeul, lignes });
       if (!r.ok) {
         return refus(r.statut === 0
           ? "SkanFact n'a pas répondu : vérifiez dans la liste ci-dessous si le contrat a été créé avant d'en refaire un."
@@ -73,7 +72,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       const e = await garder(r.donnees.id, objet);
       if (e) return refus(`Le contrat est créé dans SkanFact, mais la console n'a pas pu le garder : ${messageBase(e)}`);
       await echeance(r.donnees.id, prochaine, periode);
-      return ok(`Abonnement créé dans SkanFact : ${montant(prix)} HT ${PERIODES[periode]}, première facture le ${jourLisible(prochaine)}${emettreSeul ? ", émise par SkanFact" : ""}.`);
+      const t = totauxContrat({ lignes });
+      return ok(`Abonnement créé dans SkanFact : ${t ? `${formateMontant(t.ht)} DT HT, ${formateMontant(t.ttc)} DT TTC, ` : ""}${PERIODES[periode]}, première facture le ${jourLisible(prochaine)}${emettreSeul ? ", émise par SkanFact" : ""}.`);
     }
 
     if (geste === "reprendre-contrat") {

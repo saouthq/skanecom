@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
-import { dateJournal, LIBELLES_STATUT, POUR_EQUIPE } from "@/lib/console/libelles";
+import { dateJournal, jourTunis, LIBELLES_STATUT, POUR_EQUIPE } from "@/lib/console/libelles";
 import { clientService } from "@/lib/console/service";
 import { exigeAdmin } from "@/lib/console/session";
 import { montant } from "@/lib/console/skanfact";
 import { formateMontant } from "@/lib/prix";
+import { facturesDuMois, moisVoisin, type Echeance } from "@/lib/console/factures-du-mois";
 import { bilanRevenus, slugsPourEquipe, type DonneesRevenus } from "@/lib/console/revenus";
 import { CANAUX, coutDepassement, niveauQuota, nomMois, type DonneesConsommation } from "@/lib/console/consommation";
 
@@ -29,10 +30,11 @@ const nul = (texte: string | null) => !texte || /^0+(\.0+)?$/.test(texte);
 
 export default async function Revenus() {
   const { user } = await exigeAdmin();
-  const [{ data, error }, { data: dc }, { data: dm }] = await Promise.all([
+  const [{ data, error }, { data: dc }, { data: dm }, { data: de }] = await Promise.all([
     clientService().rpc("console_revenus", { p_acteur: user.id }),
     clientService().rpc("console_consommation", { p_acteur: user.id }),
     clientService().rpc("console_maintenance", { p_acteur: user.id }),
+    clientService().rpc("console_echeances", { p_acteur: user.id }),
   ]);
   if (error) throw new Error(`Revenus illisibles : ${error.message}`);
   const r = data as DonneesRevenus;
@@ -47,6 +49,10 @@ export default async function Revenus() {
 
   // « Ouverte pour l'équipe » : active en base, mais pas encore au public — elle compte à l'ouverture.
   const v = bilanRevenus(r, slugsPourEquipe((dm as { boutiques: { slug: string; message: string | null }[] } | null)?.boutiques));
+
+  // Le mois prochain, d'après ce que la console sait déjà (sans attendre SkanFact) : qui sera facturé, qui ne le sera pas.
+  const mois = moisVoisin(jourTunis().slice(0, 7));
+  const fm = facturesDuMois((de ?? []) as Echeance[], null, mois);
 
   return (
     <>
@@ -94,6 +100,18 @@ export default async function Revenus() {
         </li>
       </ul>
 
+      <Link href="/revenus/factures" className="carte rv-prochain" data-niveau={fm.soucis ? "attention" : undefined}>
+        <Icone nom={fm.soucis ? "alerte" : "billet"} taille={18} />
+        <span>
+          <b>Factures {/^[aeiouéâ]/i.test(nomMois(`${mois}-01`)) ? "d'" : "de "}{nomMois(`${mois}-01`)}</b>
+          <span className="aide">
+            {fm.partent.n ? `${pluriel(fm.partent.n, "facture partira", "factures partiront")}, ${tnd(fm.partent.ttc)} TTC` : "Aucune facture ne partira"}
+            {fm.manquent.n ? ` ; ${pluriel(fm.manquent.n, "boutique payante n'en aura pas", "boutiques payantes n'en auront pas")}` : ""}.
+          </span>
+        </span>
+        <Icone nom="droite" taille={16} />
+      </Link>
+
       <section className="carte carte-plate rv-bloc" aria-labelledby="t-formules">
         <header className="rv-tete">
           <h2 id="t-formules">Par formule</h2>
@@ -102,7 +120,7 @@ export default async function Revenus() {
         <div className="defile">
           <table className="tableau rv-tableau">
             <thead>
-              <tr><th>Formule</th><th>Prix mensuel</th><th className="rv-n">Ouvertes</th><th className="rv-n">En préparation</th><th className="rv-n">Suspendues</th><th className="rv-n">Revenu mensuel</th></tr>
+              <tr><th>Formule</th><th>Prix mensuel HT</th><th className="rv-n">Ouvertes</th><th className="rv-n">En préparation</th><th className="rv-n">Suspendues</th><th className="rv-n">Revenu mensuel HT</th></tr>
             </thead>
             <tbody>
               {v.formules.map((f) => (
@@ -136,7 +154,7 @@ export default async function Revenus() {
           <div className="defile">
             <table className="tableau rv-tableau">
               <thead>
-                <tr><th>Boutique</th><th>Statut</th><th>Formule</th><th className="rv-n">Par mois</th><th>SkanFact</th></tr>
+                <tr><th>Boutique</th><th>Statut</th><th>Formule</th><th className="rv-n">Par mois HT</th><th>SkanFact</th></tr>
               </thead>
               <tbody>
                 {v.boutiques.map((b) => (
