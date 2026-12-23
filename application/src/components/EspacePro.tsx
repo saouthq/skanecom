@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Coche, Lot } from "./Icones";
 import { ChampTelephoneDuCompte, renseigneTelephone, useTelephoneDuCompte } from "./TelephoneDuCompte";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
+import { previensEquipe } from "@/lib/prevenir-equipe";
 import { t } from "@/lib/i18n";
 
 /* ============================================================================
@@ -91,6 +92,7 @@ export function EspacePro({ boutiqueId }: { boutiqueId: string }) {
       setErreur({ indice, texte: INDICES_LISIBLES.includes(indice ?? "") ? error.message : t.pro.erreur });
       return;
     }
+    previensEquipe();
     setCompte(data as ComptePro);
     setOuvert(false);
     setEnvoyee(true);

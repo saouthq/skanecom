@@ -543,6 +543,38 @@ describe("exigeMembre — le backoffice d'une boutique", () => {
     expect(r).toEqual({ valeur: { user: SELMA, boutique: lignesAcces[1] as never, boutiques: lignesAcces as never } });
   });
 
+  test("sa page ouverte est notée (« vu à » de la page Équipe), une fois par minute au plus", async () => {
+    utilisateur = SELMA;
+    niveau = AAL2;
+    lignesAcces = [ligne("vue-souvent", "proprietaire")];
+    await issue(exigeMembre("vue-souvent"));
+    await issue(exigeMembre("vue-souvent"));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(appelsSession.filter((x) => x === "gestion_vu")).toHaveLength(1);
+  });
+
+  test("un accès du support n'est pas une activité de l'équipe", async () => {
+    utilisateur = SELMA;
+    niveau = AAL2;
+    lignesAcces = [{ ...ligne("aidee", "admin"), support_jusqu_a: "2099-01-01T00:00:00Z" }];
+    await issue(exigeMembre("aidee"));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(appelsSession).not.toContain("gestion_vu");
+  });
+
+  test("après cinq cents noms, la mémoire repart de rien : la minute de chacun aussi", async () => {
+    utilisateur = SELMA;
+    niveau = AAL2;
+    const slugs = Array.from({ length: 502 }, (_, i) => `b${i}`);
+    lignesAcces = ["vue-souvent", ...slugs].map((x) => ligne(x, "proprietaire"));
+    for (const slug of slugs) await issue(exigeMembre(slug));
+    await new Promise((r) => setTimeout(r, 0));
+    appelsSession = [];
+    await issue(exigeMembre("vue-souvent"));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(appelsSession).toContain("gestion_vu");
+  });
+
   test("une boutique dont on n'est pas membre n'existe pas (404), comme pour un visiteur", async () => {
     utilisateur = SELMA;
     niveau = AAL2;

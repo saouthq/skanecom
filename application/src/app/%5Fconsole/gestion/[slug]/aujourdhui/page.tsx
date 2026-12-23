@@ -20,6 +20,8 @@ import { joursDepuis, type Encaissements } from "@/lib/gestion/encaissements";
 import { formateMontant } from "@/lib/prix";
 
 import { MOT_OUVERTURE, etatMaintenance } from "@/lib/maintenance";
+import { mesVitrines } from "@/lib/gestion/vitrines";
+import { PartagerBoutique } from "@/components/console/PartagerBoutique";
 import { PremiersPas, etapesPremiersPas } from "@/components/console/PremiersPas";
 
 export const metadata: Metadata = { title: "Aujourd'hui" };
@@ -288,6 +290,8 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
     || (visible && ((await etatMaintenance()).boutiques[slug]?.message ?? "").trim() === MOT_OUVERTURE);
   // Une boutique qui n'a pas encore ouvert entre son stock : rien à réassortir (« 34 sous le seuil », le premier soir).
   const stockAlerte = vitrineSeule || pasEncoreOuverte ? 0 : e.stock.ruptures + e.stock.bas;
+  // Ouverte au public : le lien à envoyer, à portée de pouce de qui la dirige.
+  const adresse = visible && !pasEncoreOuverte && DIRECTION.includes(boutique.role) ? (await mesVitrines()).get(boutique.boutique_id) : undefined;
   const premiersPas = pasEncoreOuverte ? await etapesPremiersPas(sb, boutique.boutique_id, slug, visible) : null;
 
   return (
@@ -303,6 +307,7 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
               : "Tout est à jour : rien n'attend."}
           </>
         }
+        actions={adresse ? <PartagerBoutique nom={boutique.nom} adresse={adresse} /> : undefined}
       />
 
       {erreur ? <p className="message message-erreur" role="alert">{erreur.slice(0, 300)}</p> : null}

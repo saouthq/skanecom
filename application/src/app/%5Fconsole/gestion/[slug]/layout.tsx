@@ -34,6 +34,7 @@ import { MOT_OUVERTURE } from "@/lib/maintenance";
 import { GardeModifications } from "@/components/console/GardeModifications";
 import type { AnnonceBoutique } from "@/lib/console/annonces";
 import { envoyerCourrielsCommandes } from "@/lib/courriels/commandes";
+import { tourCourrielsEquipe } from "@/lib/courriels/equipe";
 import { envoyerMessagesCommandes } from "@/lib/messages/commandes";
 
 /* ============================================================================
@@ -56,10 +57,12 @@ const coquilleDe = parRequete("gestion.coquille", async (boutiqueId: string, sus
 });
 
 /** Ce qui attendait une panne repart, en fond — une fois par requête. */
-const relancerFiles = parRequete("gestion.files", async (boutiqueId: string, skanfact: boolean, lettre: boolean) => {
+const relancerFiles = parRequete("gestion.files", async (boutiqueId: string, skanfact: boolean, lettre: boolean, demandes: boolean) => {
   if (skanfact) enFond(envoyerFile(boutiqueId));
   // Une lettre en cours d'envoi : un lot de plus part.
   if (lettre) enFond(tourLettres(boutiqueId));
+  // Les demandes de compte pro et de devis, à l'équipe : seulement où ces modules existent.
+  if (demandes) enFond(tourCourrielsEquipe(boutiqueId));
   enFond(envoyerCourrielsCommandes(boutiqueId));
   enFond(envoyerMessagesCommandes(boutiqueId));
 });
@@ -112,7 +115,8 @@ export default async function BackofficeBoutique({
                                dus: number; refuses: number } | null;
   // Les e-mails de commande restés dans leur file (une panne passée) repartent, en fond.
   // (une fois par requête : l'essai du layout ne les relance pas une seconde fois)
-  await relancerFiles(boutique.boutique_id, Boolean(etatSkanFact?.dus), Boolean((lt as { envoi_en_cours?: boolean } | null)?.envoi_en_cours));
+  await relancerFiles(boutique.boutique_id, Boolean(etatSkanFact?.dus), Boolean((lt as { envoi_en_cours?: boolean } | null)?.envoi_en_cours),
+    Boolean((pro as { actif?: boolean } | null)?.actif || (dv as { actif?: boolean } | null)?.actif));
   const alerteSkanFact = etatSkanFact?.coupee ? "connexion coupée" : etatSkanFact?.a_regler ? "taux de TVA à choisir"
     : etatSkanFact?.expire_bientot ? "connexion à renouveler" : null;
   const lienSkanFact = DIRECTION.includes(boutique.role) && (etatSkanFact?.actif || etatSkanFact?.connecte)

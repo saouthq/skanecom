@@ -42,6 +42,26 @@ async function codeEmail(adresse) {
   throw new Error(`aucun e-mail pour ${adresse}`);
 }
 
+/** « Prévenir l'équipe : aussi par e-mail » (commande.courriel_equipe) chez la quincaillerie, comme le réglerait son gérant. */
+async function previensEquipe(oui) {
+  const cle = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+  await fetch(`${RELAIS}/rest/v1/reglages?on_conflict=boutique_id,cle`, {
+    method: "POST", headers: { apikey: cle, authorization: `Bearer ${cle}`, "content-type": "application/json", prefer: "return=minimal,resolution=merge-duplicates" },
+    body: JSON.stringify({ boutique_id: "00000000-0000-4000-8000-000000000002", cle: "commande.courriel_equipe", valeur: oui }),
+  });
+}
+
+/** Le dernier e-mail reçu à cette adresse dont le sujet contient ce mot (dix secondes au plus). */
+async function courrielRecu(adresse, mot) {
+  for (let i = 0; i < 40; i++) {
+    const r = await fetch(`${RELAIS}/email-dev/rendu/dernier?email=${encodeURIComponent(adresse)}`).catch(() => null);
+    const e = r?.ok ? await r.json() : null;
+    if (e && JSON.stringify(e).includes(mot)) return e;
+    await pause(250);
+  }
+  return null;
+}
+
 /** Pendant le code faux tapé exprès : le refus du serveur (403 sur /auth/v1/verify) et sa ligne de console sont attendus. */
 let codeFauxEnCours = false;
 const refusDuCodeFaux = (url, texte) => codeFauxEnCours && (/\/auth\/v1\/verify/.test(url) || /status of 403/.test(texte));
@@ -882,9 +902,11 @@ console.log("\n== 3. Quincaillerie du Sud (gabarit technique), grand écran ==")
     await clic(page, espace.getByRole("button", { name: "Demander un compte pro" }));
     await clic(page, page.getByLabel("Raison sociale"));
     await tape(page, "Atelier Hédi");
+    await previensEquipe(true);
     await clic(page, espace.getByRole("button", { name: "Envoyer la demande" }));
     await page.locator(".pro-espace[data-statut=demande]").waitFor({ timeout: 8000 });
     verifie((await espace.innerText()).includes("Demande envoyée"), "la demande part, la page le dit");
+    verifie(await courrielRecu("gerant@quincaillerie.test", "Atelier Hédi demande un compte professionnel"), "le gérant l'apprend par e-mail aussitôt (« Prévenir l'équipe : aussi par e-mail »)");
     await capture(page, "quincaillerie-compte-pro-demande");
     // La boutique valide (clé de service de l'API locale, comme le ferait le backoffice).
     const cle = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
@@ -942,6 +964,8 @@ console.log("\n== 3. Quincaillerie du Sud (gabarit technique), grand écran ==")
     await page.locator(".devis-envoyee").waitFor({ timeout: 8000 });
     const numero = (await page.locator(".devis-envoyee h2").innerText()).match(/DEV-\d+/)?.[0] ?? "";
     verifie(numero === "DEV-00003", `la demande part (${numero}), le panier devient une demande`);
+    verifie(await courrielRecu("gerant@quincaillerie.test", "Demande de devis DEV-00003 de Atelier Hédi"), "et le gérant reçoit la liste par e-mail, sans ouvrir son backoffice");
+    await previensEquipe(false);
     await capture(page, "quincaillerie-devis-envoye");
     // La boutique chiffre et envoie (clé de service de l'API locale, comme le ferait le backoffice).
     const cle = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";

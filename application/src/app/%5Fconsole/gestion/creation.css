@@ -81,3 +81,7 @@
 /* Un champ hors formule : sa petite clé, avant qu'on le remplisse. */
 .fp-cle { gap: .1875rem; padding: 0 .375rem; font-size: .6875rem; white-space: nowrap; }
 .console .var-prix input[readonly] { background: var(--ui-survol); color: var(--ui-texte-3); border-style: dashed; }
+
+/* ---- Partager ma boutique (components/console/PartagerBoutique) ---- */
+.partage-gestes { display: flex; flex-wrap: wrap; gap: .5rem; }
+.partage-gestes .btn { flex: 1 1 9rem; justify-content: center; }

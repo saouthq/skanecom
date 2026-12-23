@@ -1901,6 +1901,32 @@ export const fr = {
   },
 
   /** L'e-mail que l'équipe reçoit pour chaque demande du formulaire. */
+  /** Les e-mails d'une demande de compte pro ou de devis, à l'équipe (src/lib/courriels/equipe.ts). */
+  courrielEquipe: {
+    pourRepondre: "Pour répondre",
+    message: "Son message",
+    raison: "Vous recevez cet e-mail parce que la boutique a choisi d'être prévenue par e-mail (Réglages, Commandes, « Prévenir l'équipe »).",
+    pro: {
+      sujet: (nom: string) => `${nom} demande un compte professionnel`,
+      apercu: "Une demande à accepter ou à refuser.",
+      titre: "Une demande de compte professionnel",
+      texte: (nom: string) => `${nom} demande un compte professionnel sur votre boutique. Tant que vous n'avez pas répondu, elle voit les prix de tout le monde.`,
+      societe: "La société",
+      matricule: (x: string) => `Matricule fiscal : ${x}`,
+      bouton: "Voir la demande",
+    },
+    devis: {
+      sujet: (numero: string, nom: string) => `Demande de devis ${numero} de ${nom}`,
+      apercu: (n: number) => (n > 1 ? `${n} articles à chiffrer.` : "Un article à chiffrer."),
+      titre: "Une demande de devis",
+      texte: (nom: string) => `${nom} vous demande un prix pour cette liste.`,
+      demande: "Sa liste",
+      ligne: (quantite: number, nom: string) => `${quantite} × ${nom}`,
+      reste: (n: number) => `et ${n} autre${n > 1 ? "s" : ""}`,
+      bouton: "Répondre à la demande",
+    },
+  },
+
   courrielDemande: {
     sujet: (numero: string, nom: string) => `Nouvelle demande ${numero} — ${nom}`,
     apercu: (sujet: string | null) => (sujet ? `${sujet} : à rappeler.` : "Une demande à rappeler."),

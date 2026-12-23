@@ -1,5 +1,6 @@
 import { clientService } from "./service";
 import { tourCourriels } from "@/lib/courriels/commandes";
+import { tourCourrielsEquipe } from "@/lib/courriels/equipe";
 import { envoyerFile } from "@/lib/gestion/skanfact";
 import { tourLettres } from "@/lib/courriels/lettre";
 import { tourIndexNow, type TourIndexNow } from "@/lib/indexnow";
@@ -64,17 +65,20 @@ export async function viderFiles(declencheur: Declencheur, budgetMs = 25_000): P
     });
   }
 
-  // 1. Les e-mails de commande : dix par tour de file, tant qu'il en reste de dus.
+  // 1. Les e-mails de commande, puis ceux des demandes (compte pro, devis) à l'équipe : dix par tour de
+  //    file, tant qu'il en reste de dus.
   const debutC = new Date().toISOString();
   let okC = true;
   try {
-    for (let i = 0; i < 10 && Date.now() < fin; i++) {
-      const r = await tourCourriels(null);
-      bilan.courriels.faits += r.partis;
-      bilan.courriels.echecs += r.essayes - r.partis;
-      if (r.raison) bilan.courriels.raison = r.raison;
-      if (r.erreur) { okC = false; bilan.courriels.raison = r.erreur; break; }
-      if (r.essayes < 10) break;
+    for (const tour of [tourCourriels, tourCourrielsEquipe]) {
+      for (let i = 0; i < 10 && Date.now() < fin; i++) {
+        const r = await tour(null);
+        bilan.courriels.faits += r.partis;
+        bilan.courriels.echecs += r.essayes - r.partis;
+        if (r.raison) bilan.courriels.raison = r.raison;
+        if (r.erreur) { okC = false; bilan.courriels.raison = r.erreur; break; }
+        if (r.essayes < 10) break;
+      }
     }
   } catch (e) {
     okC = false;

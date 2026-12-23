@@ -53,12 +53,16 @@ export default async function EquipeBoutique({
   const gere = boutique.role === "proprietaire";
 
   const sb = await clientSession();
-  const [{ data, error }, { data: dataSupport, error: erreurSupport }, { data: da }, remise] = await Promise.all([
+  const [{ data, error }, { data: dataSupport, error: erreurSupport }, { data: da }, remise, { data: vus }] = await Promise.all([
     sb.rpc("gestion_equipe", { p_boutique_id: boutique.boutique_id }),
     sb.rpc("gestion_acces_support", { p_boutique_id: boutique.boutique_id }),
     sb.rpc("gestion_double_auth", { p_boutique_id: boutique.boutique_id }),
     modeRemise(),
+    // La dernière page ouverte par chacun : la connexion, elle, peut dater de la veille.
+    sb.rpc("gestion_equipe_vus", { p_boutique_id: boutique.boutique_id }),
   ]);
+  const activite = (m: MembreBoutique) => [m.derniere_connexion, (vus as Record<string, string> | null)?.[m.user_id]]
+    .filter((x): x is string => Boolean(x)).sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null;
   // La double authentification des propriétaires et administrateurs : exigée ou proposée (réglage du propriétaire).
   // SkanEcom peut l'imposer à toutes les boutiques (…_double_auth_boutiques) : le choix de la boutique n'y change rien.
   const impose = (da as { impose?: boolean } | null)?.impose === true;
@@ -142,7 +146,7 @@ export default async function EquipeBoutique({
                           <span className={etat.classe}>{etat.texte}</span>
                           {!gere || !m.actif ? <span>{LIBELLES_ROLE[m.role] ?? m.role}</span> : null}
                           {m.actif && !m.en_attente
-                            ? <span>{m.derniere_connexion ? vuLe(m.derniere_connexion) : "jamais connecté"}</span>
+                            ? <span>{activite(m) ? vuLe(activite(m)!) : "jamais connecté"}</span>
                             : null}
                           {m.actif && aal2 ? (
                             <span className="inline-flex items-center gap-1">
