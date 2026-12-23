@@ -7,7 +7,7 @@ import type { Lignes } from "./tableur";
    L'IMPORT DE CATALOGUE — du fichier du commerçant aux lignes que la base sait
    vérifier puis appliquer (migration 134220 : private.import_preparer).
 
-   Le même moteur sert le backoffice (Produits → « Importer un fichier ») et la
+   Le même moteur sert le backoffice (Catalogue → « Importer un fichier ») et la
    console. Les colonnes sont choisies avant (lib/console/import-colonnes.ts) ;
    ici chaque ligne se lit d'après ce choix.
 

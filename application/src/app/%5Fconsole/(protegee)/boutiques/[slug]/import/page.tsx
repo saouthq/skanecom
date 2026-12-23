@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 /* C5 · Importer un catalogue pour un client : le même écran et le même moteur
-   que son backoffice (Produits → « Importer un fichier »), et ses photos. */
+   que son backoffice (Catalogue → « Importer un fichier »), et ses photos. */
 export default async function Import({ params, searchParams }: {
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ erreur?: string; ok?: string }>;
@@ -30,7 +30,7 @@ export default async function Import({ params, searchParams }: {
     <div className="imp">
       <div className="sous-tete">
         <h2>Importer un catalogue</h2>
-        <p>Le propriétaire et les administrateurs de la boutique ont le même écran chez eux, dans Produits.</p>
+        <p>Le propriétaire et les administrateurs de la boutique ont le même écran chez eux : Catalogue, « Importer un fichier ».</p>
       </div>
       <DeposerImport base={`/boutiques/${slug}/import`} erreur={erreur} ok={ok} rayons={dejaLa} />
       <section className="carte mt-5" aria-labelledby="t-photos">

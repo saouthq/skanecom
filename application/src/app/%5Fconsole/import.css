@@ -3,6 +3,7 @@
    backoffice et à la console.
    ========================================================================== */
 .imp { max-inline-size: 60rem; }
+.imp > .page-avant { margin-block-end: 1rem; }
 .imp .pile { grid-template-columns: minmax(0, 1fr); }
 
 /* Où l'on en est : quatre étapes, sur une ligne même au téléphone. */

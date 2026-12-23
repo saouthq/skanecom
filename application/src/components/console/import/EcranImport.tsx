@@ -13,7 +13,7 @@ import { choixDeClair, groupesAlertes, phraseBilan, type AnnulationImport, type 
 
 /* ============================================================================
    L'IMPORT D'UN FICHIER, ÉTAPE PAR ÉTAPE — le même écran au backoffice du
-   commerçant (Produits → « Importer un fichier ») et à la console :
+   commerçant (Catalogue → « Importer un fichier ») et à la console :
      1. le fichier ; 2. vos colonnes ; 3. vérifier ; 4. c'est importé.
    Tout est rendu par le serveur : des formulaires ordinaires, qui marchent sans
    script. Rien ne s'écrit au catalogue avant le bouton « Importer ».
@@ -247,7 +247,7 @@ function Refusees({ imp, page }: { imp: ImportLu; page: string }) {
   );
 }
 
-type ColonneApercu = { titre: string; valeur: (l: LigneImport) => string; nombre?: boolean; large?: boolean };
+type ColonneApercu = { titre: string; valeur: (l: LigneImport) => string; nombre?: boolean; large?: boolean; serre?: boolean };
 
 /** Les colonnes de l'aperçu : celles que le fichier remplit, dans l'ordre d'une fiche. */
 function colonnesApercu(imp: ImportLu): ColonneApercu[] {
@@ -256,7 +256,7 @@ function colonnesApercu(imp: ImportLu): ColonneApercu[] {
   // Un code-barres laissé de côté ne se montre pas comme s'il allait entrer.
   const codeEcarte = new Set((imp.rapport.alertes ?? []).filter((l) => l.motifs.some((m) => /code-barres/i.test(m))).map((l) => l.ligne));
   const toutes: ColonneApercu[] = [
-    { titre: "Référence", valeur: (l) => l.reference },
+    { titre: "Référence", serre: true, valeur: (l) => l.reference },
     { titre: "Article", large: true, valeur: (l) => l.produit },
     ...imp.axes.map((a) => ({ titre: a.label, valeur: (l: LigneImport) => l.options[a.cle] ?? "" })),
     { titre: "Rayon", valeur: (l) => l.rayon.map((x) => x.nom).join(" › ") },
@@ -395,10 +395,10 @@ export function VerifierImport({ imp, base, console: dansLaConsole, erreur }: { 
         <section className="carte defile" aria-labelledby="t-apercu">
           <h2 id="t-apercu">Aperçu{r.bonnes > imp.apercu.length ? ` des ${imp.apercu.length} premières lignes` : ""}</h2>
           <table className="tableau mt-3">
-            <thead><tr>{apercu.map((c) => <th key={c.titre} className={c.nombre ? "imp-nombre" : c.large ? "imp-large" : undefined}>{c.titre}</th>)}</tr></thead>
+            <thead><tr>{apercu.map((c) => <th key={c.titre} className={c.nombre ? "imp-nombre" : c.large ? "imp-large" : c.serre ? "whitespace-nowrap" : undefined}>{c.titre}</th>)}</tr></thead>
             <tbody>
               {imp.apercu.map((l) => (
-                <tr key={l.ligne}>{apercu.map((c) => <td key={c.titre} className={c.nombre ? "imp-nombre" : c.large ? "imp-large" : undefined}>{c.valeur(l)}</td>)}</tr>
+                <tr key={l.ligne}>{apercu.map((c) => <td key={c.titre} className={c.nombre ? "imp-nombre" : c.large ? "imp-large" : c.serre ? "whitespace-nowrap" : undefined}>{c.valeur(l)}</td>)}</tr>
               ))}
             </tbody>
           </table>
