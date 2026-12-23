@@ -96,6 +96,15 @@ export function delta(maintenant: number | null | undefined, avant: number | nul
   return { sens: arrondi > 0 ? 1 : arrondi < 0 ? -1 : 0, texte: arrondi === 0 ? "stable" : `${Math.abs(arrondi)} %` };
 }
 
+/** Les jours nommés sous le graphique : chacun sur une semaine, un par semaine sur un mois, un par mois au-delà. */
+export function reperes(n: number): number[] {
+  const pas = n <= 7 ? 1 : n <= 31 ? 7 : 30;
+  const r = Array.from({ length: Math.ceil(n / pas) }, (_, i) => i * pas);
+  // Le dernier jour ferme l'axe : le repère juste avant s'efface s'il le touche.
+  if (n > 7) { if (n - 1 - r[r.length - 1] < pas / 2) r.pop(); r.push(n - 1); }
+  return r;
+}
+
 /** Les commandes passées entre deux dates (gestion_chiffres_periode) et ce qu'elles sont devenues. */
 export type ChiffresPeriode = {
   du: string; au: string; jours: number;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { DIRECTION, delta, duree, pourcent, ventilation, type ArgentLivre } from "@/lib/gestion/tableau";
+import { reperes, DIRECTION, delta, duree, pourcent, ventilation, type ArgentLivre } from "@/lib/gestion/tableau";
 
 /* Le tableau de bord : qui le lit, les pourcentages à la française, les
    durées (espaces insécables), les évolutions d'une période à l'autre et la
@@ -155,4 +155,10 @@ describe("ventilation : où est l'argent livré", () => {
     expect(ventilation(argent({ recu_millimes: 0, chez_livreurs_millimes: 0, retenu_millimes: 0, rembourse_millimes: 0 }))).toEqual([]);
     expect(ventilation(undefined)).toEqual([]);
   });
+});
+
+test("reperes : les jours nommés sous le graphique", () => {
+  expect(reperes(7)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  expect(reperes(30)).toEqual([0, 7, 14, 21, 29]);
+  expect(reperes(90)).toEqual([0, 30, 60, 89]);
 });

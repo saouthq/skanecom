@@ -8,7 +8,7 @@ import { ObjectifMois } from "@/components/console/ObjectifMois";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_FIXER, type Objectif } from "@/lib/gestion/objectif";
 import { formateMontant } from "@/lib/prix";
-import { sansLieu, delta, duree, pourcent, ventilation, type ChiffresPeriode, type Synthese, type Tableau } from "@/lib/gestion/tableau";
+import { sansLieu, delta, duree, pourcent, ventilation, type ChiffresPeriode, type Synthese, type Tableau, reperes } from "@/lib/gestion/tableau";
 import { COMPTES, REGLER } from "@/lib/gestion/roles";
 import { PucesLieux } from "@/components/console/PucesLieux";
 import { lieuDemande } from "@/lib/gestion/lieux";
@@ -33,6 +33,7 @@ const PERIODES = [7, 30, 90] as const;
 /** D'où vient un refus, en un mot (les jauges sont étroites). */
 const ORIGINES: Record<string, string> = { client: "Le client", livreur: "Le livreur", injoignable: "Injoignable", autre: "Autre raison" };
 const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
+const JOUR_COURT = new Intl.DateTimeFormat("fr-FR", { weekday: "short", timeZone: "UTC" });
 const JOUR_ENTIER = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const JOUR_LONG = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
@@ -88,6 +89,7 @@ export default async function TableauDeBord({
   const montrerCanaux = canaux.some((c) => c.canal !== "vitrine");
   const vide = !c.recues;
   const enRoute = (c.en_cours ?? 0) - (c.a_confirmer ?? 0);
+  const carteObjectif = ici ? null : <ObjectifMois o={objectif} slug={slug} peutFixer={PEUT_FIXER.includes(boutique.role)} />;
 
   return (
     <>
@@ -116,12 +118,9 @@ export default async function TableauDeBord({
       {recherche.ok ? <p className="message message-succes mb-4" role="status">{recherche.ok}</p> : null}
       {recherche.erreur ? <p className="message message-erreur mb-4" role="alert">{recherche.erreur}</p> : null}
       <PucesLieux lieux={t.lieux} ici={ici} lien={(l) => `/gestion/${slug}/tableau?jours=${jours}${l ? `&lieu=${l}` : ""}`} />
-      {/* L'objectif du mois : il ne dépend pas de la période choisie ; il est celui de toute la boutique. */}
-      {ici ? null : (
-        <div className="mb-6">
-          <ObjectifMois o={objectif} slug={slug} peutFixer={PEUT_FIXER.includes(boutique.role)} />
-        </div>
-      )}
+      {/* L'objectif du mois : il ne dépend pas de la période choisie ; il est celui de toute la boutique. Fixé, on s'y
+          mesure d'abord ; sinon son formulaire attend plus bas : il prenait la place des chiffres. */}
+      {carteObjectif && objectif.objectif !== null ? <div className="mb-6">{carteObjectif}</div> : null}
 
       {vide ? (
         <div className="vide bo-vide">
@@ -149,29 +148,30 @@ export default async function TableauDeBord({
             <article className="carte tb-chiffre">
               <p className="tb-libelle">Commandes reçues</p>
               <p className="tb-valeur"><Compteur valeur={c.recues ?? 0} /></p>
-              <p className="tb-detail">
-                {c.a_confirmer ? <Link href={`/gestion/${slug}?etape=a_confirmer`}>{c.a_confirmer} à confirmer</Link> : "aucune à confirmer"}
-                {enRoute > 0 ? ` · ${enRoute} en préparation ou en route` : ""}
+              <p className="tb-detail tb-detail-lignes">
+                {/* Une chose par ligne : à la file, un point restait seul au bout (« en route · »). */}
+                <span>{c.a_confirmer ? <Link href={`/gestion/${slug}?etape=a_confirmer`}>{c.a_confirmer} à confirmer</Link> : "aucune à confirmer"}</span>
+                {enRoute > 0 ? <span>{enRoute} en préparation ou en route</span> : null}
                 {/* Sur les commandes reçues (non annulées), pas sur les livrées :
                     rangé ici, il ne se lit pas comme l'encaissé divisé par les livrées. */}
-                {c.panier_moyen_millimes ? <> · <span className="whitespace-nowrap">panier moyen {formateMontant(c.panier_moyen_millimes)} TND</span></> : null}
+                {c.panier_moyen_millimes ? <span>panier moyen {formateMontant(c.panier_moyen_millimes)} TND</span> : null}
               </p>
               <Evolution maintenant={c.recues} avant={p.recues} />
             </article>
             <article className="carte tb-chiffre">
               <p className="tb-libelle">Taux de confirmation</p>
               <p className="tb-valeur">{c.taux_confirmation != null ? <Compteur valeur={c.taux_confirmation} format="pourcent" /> : pourcent(null)}</p>
-              <p className="tb-detail">
-                {c.confirmees} confirmée{(c.confirmees ?? 0) > 1 ? "s" : ""}
-                {c.confirmation_minutes != null ? ` · en ${duree(c.confirmation_minutes)} (médiane)` : ""}
+              <p className="tb-detail tb-detail-lignes">
+                <span>{c.confirmees} confirmée{(c.confirmees ?? 0) > 1 ? "s" : ""}</span>
+                {c.confirmation_minutes != null ? <span>la moitié en moins de {duree(c.confirmation_minutes)}</span> : null}
               </p>
               <Evolution maintenant={c.taux_confirmation} avant={p.taux_confirmation} points />
             </article>
             <article className="carte tb-chiffre">
               <p className="tb-libelle">Refus à la livraison</p>
               <p className="tb-valeur">{c.taux_refus != null ? <Compteur valeur={c.taux_refus} format="pourcent" /> : pourcent(null)}</p>
-              <p className="tb-detail">
-                {c.refusees ? `${c.refusees} colis revenu${(c.refusees ?? 0) > 1 ? "s" : ""} · ${formateMontant(c.perdu_millimes ?? 0)} TND non encaissés` : "aucun colis revenu"}
+              <p className="tb-detail tb-detail-lignes">
+                {c.refusees ? <><span>{c.refusees} colis revenu{(c.refusees ?? 0) > 1 ? "s" : ""}</span><span>{formateMontant(c.perdu_millimes ?? 0)} TND non encaissés</span></> : "aucun colis revenu"}
               </p>
               <Evolution maintenant={c.taux_refus} avant={p.taux_refus} inverse points />
             </article>
@@ -230,18 +230,23 @@ export default async function TableauDeBord({
             </span>
             <ol className="tb-barres" data-jours={jours} data-milieu={max % 2 === 0 && max > 2 ? "" : undefined} aria-label="Commandes par jour">
               {t.par_jour.map((j, i) => (
-                <li key={j.jour} style={{ "--i": i } as React.CSSProperties} title={`${JOUR_LONG.format(new Date(j.jour))} : ${j.recues} reçue${j.recues > 1 ? "s" : ""}, ${j.livrees} livrée${j.livrees > 1 ? "s" : ""}`}>
+                <li key={j.jour} tabIndex={0} style={{ "--i": i } as React.CSSProperties} data-bord={i < jours * 0.15 ? "debut" : i >= jours * 0.85 ? "fin" : undefined}
+                    aria-label={`${JOUR_LONG.format(new Date(j.jour))} : ${j.recues} reçue${j.recues > 1 ? "s" : ""}, ${j.livrees} livrée${j.livrees > 1 ? "s" : ""}`}>
                   <span className="tb-barre" style={{ blockSize: `${(j.recues / max) * 100}%` }}>
                     <span className="tb-barre-livrees" style={{ blockSize: j.recues ? `${(j.livrees / j.recues) * 100}%` : 0 }} />
                   </span>
-                  <span className="sr-only">{JOUR_LONG.format(new Date(j.jour))} : {j.recues} reçues, {j.livrees} livrées</span>
+                  <span className="tb-bulle" aria-hidden="true">
+                    <span>{JOUR_LONG.format(new Date(j.jour))}</span>
+                    <b>{j.recues} reçue{j.recues > 1 ? "s" : ""}{j.recues ? `, ${j.livrees} livrée${j.livrees > 1 ? "s" : ""}` : ""}</b>
+                  </span>
                 </li>
               ))}
             </ol>
             </div>
             <p className="tb-axe" aria-hidden="true">
-              <span>{JOUR.format(new Date(t.du))}</span>
-              <span>{JOUR.format(new Date(t.au))}</span>
+              {reperes(t.par_jour.length).map((i) => (
+                <span key={i} style={{ insetInlineStart: `${((i + 0.5) / t.par_jour.length) * 100}%` }}>{(jours === 7 ? JOUR_COURT : JOUR).format(new Date(t.par_jour[i].jour))}</span>
+              ))}
             </p>
           </section>
 
@@ -338,6 +343,8 @@ export default async function TableauDeBord({
           ) : null}
         </div>
       )}
+
+      {carteObjectif && objectif.objectif === null ? <div className="tb-periode">{carteObjectif}</div> : null}
 
       {/* ---------------- Une période précise ---------------- */}
       <section className="carte tb-periode" id="periode" aria-labelledby="tb-periode">

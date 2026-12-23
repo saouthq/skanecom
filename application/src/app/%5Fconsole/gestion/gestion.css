@@ -1277,6 +1277,7 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .tb-valeur { font-size: clamp(1.625rem, 2.6vw, 2rem); font-weight: 600; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tb-valeur span:not([data-compteur]) { font-size: .875rem; font-weight: 500; color: var(--ui-texte-3); letter-spacing: 0; }
 .tb-detail { font-size: .8125rem; color: var(--ui-texte-2); }
+.tb-detail-lignes > span { display: block; }
 .tb-detail a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .tb-evolution { font-size: .75rem; font-weight: 600; margin-block-start: .25rem; }
 .tb-evolution .discret { font-weight: 400; }
@@ -1309,7 +1310,23 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .tb-barre { transform-origin: bottom; animation: tb-pousse .7s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(120ms + var(--i, 0) * 14ms); }
 @keyframes tb-pousse { from { transform: scaleY(0); } }
 .tb-barre-livrees { display: block; inline-size: 100%; background: var(--ui-texte); }
-.tb-axe { display: flex; justify-content: space-between; margin-block-start: .5rem; margin-inline-start: 2rem; font-size: .75rem; color: var(--ui-texte-3); }
+.tb-axe { position: relative; block-size: 1.125rem; margin-block-start: .5rem; margin-inline-start: 2rem; font-size: .75rem; color: var(--ui-texte-3); }
+.tb-axe > span { position: absolute; translate: -50% 0; white-space: nowrap; }
+.tb-axe:not(:has(> :nth-child(7))) > span:first-child { inset-inline-start: 0 !important; translate: none; }
+.tb-axe:not(:has(> :nth-child(7))) > span:last-child { inset-inline: auto 0 !important; translate: none; }
+/* Le jour et ses chiffres, au survol, au doigt ou au clavier (un « title » se faisait attendre, et rien au téléphone). */
+.tb-barres li { position: relative; }
+.tb-bulle {
+  position: absolute; inset-block-end: calc(100% + .375rem); inset-inline-start: 50%; translate: -50% 0; z-index: 3; display: none; gap: .125rem;
+  padding: .375rem .625rem; border-radius: var(--ui-r-s); background: var(--ui-texte); color: var(--ui-panneau); font-size: .75rem; line-height: 1.35;
+  white-space: nowrap; pointer-events: none; box-shadow: var(--ui-ombre-m);
+}
+.tb-bulle span { color: color-mix(in srgb, var(--ui-panneau) 75%, transparent); }
+.tb-bulle b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.tb-barres li:hover .tb-bulle, .tb-barres li:focus .tb-bulle { display: grid; }
+.tb-barres li:focus-visible { outline: none; box-shadow: var(--ui-anneau); border-radius: 3px; }
+.tb-barres li[data-bord="debut"] .tb-bulle { inset-inline-start: 0; translate: none; }
+.tb-barres li[data-bord="fin"] .tb-bulle { inset-inline: auto 0; translate: none; }
 /* L'échelle à gauche et ses lignes : on lit « 4 commandes ce jour-là » sans survoler. */
 .tb-graphe { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr); gap: .5rem; }
 .tb-echelle { display: flex; flex-direction: column; justify-content: space-between; block-size: 11rem; margin-block: -.4375rem; font-size: .6875rem; line-height: .875rem; text-align: end; color: var(--ui-texte-3); font-variant-numeric: tabular-nums; }
