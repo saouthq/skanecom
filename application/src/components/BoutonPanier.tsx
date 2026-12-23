@@ -13,6 +13,7 @@ import { ChampQuantite, NoteQuantite } from "./ChampQuantite";
 import { LigneManque, useManques } from "./ManquesPanier";
 import { manqueDe } from "@/lib/panier-manques";
 import { changeQuantitePanier, remetDansPanier, retireDuPanier, usePanier, usePanierLu } from "@/lib/panier";
+import { usePanierPro } from "@/lib/prix-pro";
 import { minimumLigne, nombreArticles, PANIER_AJOUT, PANIER_OUVRIR, totalLigne, totalMillimes, type AjoutAnnonce, type LignePanier } from "@/lib/panier-contrat";
 import { envole } from "@/lib/envol";
 import { appliqueLots } from "@/lib/lots";
@@ -63,7 +64,9 @@ export function BoutonPanier({
   /** Les lots (module promotions) : appliqués au total, proposés à compléter. */
   lots?: boolean;
 }) {
-  const panier = usePanier();
+  const garde = usePanier();
+  // Un pro connecté après avoir rempli son panier : ses prix, ici aussi (lib/prix-pro).
+  const { panier } = usePanierPro(garde);
   const [ouvert, setOuvert] = useState(false);
   const n = nombreArticles(panier);
   // Les lots que le panier réunit : déjà moins chers dans le tiroir, comme à la commande.
@@ -150,7 +153,7 @@ export function BoutonPanier({
     if (!lien) return;
     remise.current = null;
     lien.focus({ preventScroll: true });
-  }, [panier]);
+  }, [garde]);
   // Ce que le champ a compris d'un nombre tapé (« 2,5 », « 0 ») : sous sa ligne, jusqu'au geste suivant.
   const [note, setNote] = useState<{ varianteId: string; texte: string } | null>(null);
   // Le tiroir refermé oublie la ligne retirée : rouvert, il ne la propose plus.

@@ -483,3 +483,4 @@ html[data-gabarit="technique"] .merci-suite li[data-fait] .merci-puce { backgrou
 .garder-email .champ-erreur:empty, .garder-email .suggestion-email:empty { display: none; }
 .garder-whatsapp { justify-self: start; }
 @media (max-width: 599px) { .garder-whatsapp { justify-self: stretch; } }
+.tunnel-seuil-pro { margin: 0; }

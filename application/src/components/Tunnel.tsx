@@ -35,6 +35,7 @@ import { sessionAcheteur, type SessionAcheteur, type Verification } from "@/lib/
 import { urlFichier } from "@/lib/photos";
 import { formatePrix } from "@/lib/prix";
 import { poidsLisible } from "@/lib/caracteristiques";
+import { matriculeValide } from "@/lib/matricule";
 import { t } from "@/lib/i18n";
 import type { CodeTheme } from "@/lib/theme";
 import { adresseDouteuse, nomDouteux } from "@/lib/saisie-douteuse";
@@ -92,8 +93,6 @@ type Erreurs = Partial<Record<keyof Champs | "code", string>>;
 type Facture = { raison: string; matricule: string; identique: boolean; ligne1: string; ville: string; codePostal: string };
 const FACTURE_VIDE: Facture = { raison: "", matricule: "", identique: true, ligne1: "", ville: "", codePostal: "" };
 const ORDRE_FACTURE: (keyof Facture)[] = ["raison", "matricule", "ligne1", "ville", "codePostal"];
-/** Le matricule fiscal tunisien : sept chiffres (huit pour les récents), la lettre de contrôle, le reste (1234567A/M/000). */
-const MATRICULE = /^\d{7,8}[A-Z][A-Z0-9]{0,8}$/;
 
 type AdresseCarnet = { id: string; nom_destinataire: string; ligne1: string; ligne2: string | null; ville: string; gouvernorat_code: string; code_postal: string | null };
 
@@ -136,6 +135,7 @@ export function Tunnel({
   relancePaniers = false,
   contact = null,
   factureSociete = false,
+  comptesPro = false,
   integre = false,
 }: {
   gabarit: CodeTheme;
@@ -165,6 +165,8 @@ export function Tunnel({
   contact?: { whatsapp: string | null; telephone: string | null } | null;
   /** Réglage `commande.facture_societe` : la facture au nom d'une société (raison sociale, matricule, adresse). */
   factureSociete?: boolean;
+  /** Module comptes_pro : la facture reprend la société du compte professionnel. */
+  comptesPro?: boolean;
   /** Posé sur la page de vente : « la commande ouverte » (le pixel, l'étape
    *  de l'entonnoir) part au premier geste dans le formulaire, pas à chaque
    *  visite de la page. */
@@ -195,6 +197,9 @@ export function Tunnel({
   // La facture au nom d'une société : demandée d'une case, ses champs dessous.
   const [facture, setFacture] = useState(false);
   const [fact, setFact] = useState<Facture>(FACTURE_VIDE);
+  // La société du compte pro : la facture la redemandait à chaque commande (N032). Reprise dans les champs
+  // encore vides, jamais par-dessus ce qu'il a tapé.
+  const [societe, setSociete] = useState<{ raison: string; matricule: string } | null>(null);
   const refsFacture = useRef<Partial<Record<keyof Facture, HTMLElement | null>>>({});
   const [accepte, setAccepte] = useState(false);
   const refConditions = useRef<HTMLInputElement>(null);
@@ -397,6 +402,19 @@ export function Tunnel({
   }, [session, boutiqueId]);
 
   useEffect(() => {
+    if (!session || !factureSociete || !comptesPro) return;
+    let actif = true;
+    supabaseNavigateur().rpc("mon_compte_pro", { p_boutique_id: boutiqueId }).then(({ data }) => {
+      const c = data as { statut?: string; raison_sociale?: string; matricule_fiscal?: string | null } | null;
+      if (!actif || !c?.raison_sociale || (c.statut !== "valide" && c.statut !== "demande")) return;
+      const s = { raison: c.raison_sociale, matricule: c.matricule_fiscal ?? "" };
+      setSociete(s);
+      setFact((f) => ({ ...f, raison: f.raison || s.raison, matricule: f.matricule || s.matricule }));
+    });
+    return () => { actif = false; };
+  }, [session, factureSociete, comptesPro, boutiqueId]);
+
+  useEffect(() => {
     if (alerte && focusAlerte.current) {
       focusAlerte.current = false;
       refAlerte.current?.focus();
@@ -437,7 +455,7 @@ export function Tunnel({
     if (!factureSociete || !facture) return e;
     const raison = fact.raison.trim();
     if (raison.length < 2 || raison.length > 120) e.raison = t.facture.raisonInvalide;
-    if (!MATRICULE.test(fact.matricule.toUpperCase().replace(/[^A-Z0-9]/g, ""))) e.matricule = t.facture.matriculeInvalide;
+    if (!matriculeValide(fact.matricule)) e.matricule = t.facture.matriculeInvalide;
     if (adresseFacture) {
       const rempli = fact.ligne1.trim() || fact.ville.trim() || fact.codePostal.trim();
       // Au retrait, l'adresse est facultative ; à domicile, « une autre adresse » la demande.
@@ -1052,6 +1070,14 @@ export function Tunnel({
               </span>
             </p>
           ) : null}
+          {/* « La livraison vous est offerte », disait la fiche au prix public ; au tarif pro, le panier passe sous le seuil. */}
+          {!enRetrait && devis?.tarif === "pro" && devis.frais_livraison_millimes && !livraisonParCode(devis) && devis.seuil_gratuite_millimes
+            && devis.sous_total_millimes < devis.seuil_gratuite_millimes
+            && devis.sous_total_millimes + (devis.economie_pro_millimes ?? 0) >= devis.seuil_gratuite_millimes ? (
+            <p className="tunnel-seuil-pro legende" data-large="">
+              {t.pro.seuilPro(formatePrix(devis.seuil_gratuite_millimes), formatePrix(devis.seuil_gratuite_millimes - devis.sous_total_millimes))}
+            </p>
+          ) : null}
         </fieldset>
 
         {/* 3 — Paiement */}
@@ -1095,6 +1121,7 @@ export function Tunnel({
               </label>
               {facture ? (
                 <div className="tunnel-grille tunnel-facture-champs">
+                  {societe && fact.raison === societe.raison ? <p className="legende" data-large="">{t.facture.reprise}</p> : null}
                   <Champ
                     id={`${id}-raison`}
                     libelle={t.facture.raison}

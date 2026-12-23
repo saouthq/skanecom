@@ -21,7 +21,7 @@ process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??= "cle-anon-de-test";
 
 const { supabaseNavigateur } = await import("@/lib/supabase-navigateur");
 const client = supabaseNavigateur();
-const { prixApplique } = await import("@/lib/prix-pro");
+const { auxPrixPro, prixApplique, usePanierPro } = await import("@/lib/prix-pro");
 
 type ModulePrixPro = typeof import("@/lib/prix-pro");
 const CHEMIN = new URL("../../src/lib/prix-pro.ts", import.meta.url).pathname;
@@ -318,5 +318,24 @@ describe.skipIf(!internes)("usePrixPro — au navigateur, au fil d'une visite", 
     await attendre();
     expect(source.lit()).toEqual({ v9: 1 });
     expect(prevenus).toBe(0);
+  });
+});
+
+describe("le panier rempli avant de se connecter, relu aux prix pro (N034)", () => {
+  const ligne = (varianteId: string, prix: number, o = {}) => ({ varianteId, produitSlug: "p", sku: varianteId, libelle: varianteId, options: [], prixMillimesAjout: prix, quantite: 2, image: null, stock: 9, ...o }) as unknown as import("@/lib/panier-contrat").LignePanier;
+  test("ses prix à la place du prix public ; une ligne sans prix pro garde le sien", () => {
+    const r = auxPrixPro({ v1: 131_000, v2: 5_000 }, [ligne("v1", 149_000), ligne("v2", 4_000), ligne("v3", 7_000)]);
+    expect(r.lignes.map((l) => l.prixMillimesAjout)).toEqual([131_000, 4_000, 7_000]);
+    expect(r.pro).toBe(true);
+  });
+  test("ajouté déjà au prix pro : le panier le dit encore ; au public : rien", () => {
+    expect(auxPrixPro({ v1: 131_000 }, [ligne("v1", 131_000)]).pro).toBe(true);
+    const publics = [ligne("v3", 7_000)];
+    expect(auxPrixPro({ v1: 131_000 }, publics)).toEqual({ lignes: publics, pro: false });
+  });
+  test("dans la page : le même panier, tant que rien n'est lu (serveur compris)", () => {
+    let lu: unknown;
+    renderToString(createElement(() => { lu = usePanierPro({ version: 1, lignes: [ligne("v1", 149_000, { produitId: "p1" }), ligne("v3", 7_000)] }); return null; }));
+    expect(lu).toMatchObject({ panier: { version: 1, lignes: [{ prixMillimesAjout: 149_000 }, {}] }, pro: false });
   });
 });

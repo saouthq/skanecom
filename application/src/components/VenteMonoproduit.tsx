@@ -158,6 +158,7 @@ export function VenteMonoproduit({
     ajouteAuPanier(
       {
         varianteId: variante.id,
+        produitId: produit.id,
         produitSlug: produit.slug,
         sku: variante.sku,
         libelle: libelle(),

@@ -909,6 +909,8 @@ export const fr = {
     raisonInvalide: "La raison sociale de la société, telle qu'elle doit paraître sur la facture.",
     matricule: "Matricule fiscal",
     matriculeAide: "Par exemple 1234567A/M/000.",
+    /** La société du compte pro, reprise (N032). */
+    reprise: "Reprise de votre compte professionnel. Vous pouvez la changer pour cette commande.",
     matriculeInvalide: "Le matricule fiscal : sept chiffres et une lettre, puis le reste (1234567A/M/000).",
     identique: "Adresse de facturation : la même que celle de la livraison",
     adresse: "Adresse de facturation",
@@ -985,6 +987,9 @@ export const fr = {
     prixPublic: "Prix public",
     economie: (montant: string) => `Vous économisez ${montant}`,
     tarifApplique: "Tarif professionnel appliqué",
+    /** Au prix public, le panier passait le seuil ; au tarif pro, il ne le passe plus (N034). */
+    seuilPro: (seuil: string, manque: string) =>
+      `La livraison est offerte dès ${seuil}, comptés à vos prix pro : il vous manque ${manque}. D'ici là, elle s'ajoute au total.`,
   },
 
   devis: {
@@ -997,6 +1002,7 @@ export const fr = {
     panierVideTexte: "Ajoutez les articles de votre chantier, puis revenez demander votre devis.",
     articles: (n: number) => `${n} article${n > 1 ? "s" : ""}`,
     prixIndicatif: "Prix catalogue, à titre indicatif",
+    prixIndicatifPro: "Vos prix pro, à titre indicatif",
     connexionTitre: (v: Verification) => (v === "sms" ? "Votre numéro, pour recevoir la réponse" : "Connectez-vous, pour recevoir la réponse"),
     connexionTexte: (v: Verification) =>
       v === "sms"
@@ -1603,6 +1609,28 @@ export const fr = {
     ruptureExpliquee: (valeurs: string) =>
       `${valeurs} : en rupture. Choisissez-la pour qu'on vous prévienne de son retour.`,
   },
+  /** La réponse à une demande de compte professionnel (lib/courriels/compte-pro.ts). */
+  courrielPro: {
+    valide: {
+      sujet: (boutique: string) => `Votre compte professionnel est ouvert — ${boutique}`,
+      apercu: (raison: string) => `${raison} : vos prix pro s'affichent dès maintenant.`,
+      titre: "Votre compte professionnel est ouvert",
+      texte: (raison: string) => `La demande de ${raison} est acceptée. Connectez-vous comme d'habitude : vos prix professionnels s'affichent sur les fiches, au panier et à la commande.`,
+      bouton: "Voir le catalogue à mes prix",
+    },
+    refuse: {
+      sujet: (boutique: string) => `Votre demande de compte professionnel — ${boutique}`,
+      apercu: (raison: string) => `La réponse à la demande de ${raison}.`,
+      titre: "Votre demande n'a pas été acceptée",
+      texte: (raison: string) => `La boutique n'a pas ouvert de compte professionnel pour ${raison}. Vous pouvez commander au prix public, et compléter votre demande si elle a changé.`,
+      bouton: "Revoir ma demande",
+    },
+    motif: (motif: string) => `La boutique précise : ${motif}`,
+    raison: (boutique: string) => `Vous recevez cet e-mail parce que vous avez demandé un compte professionnel à ${boutique}.`,
+    smsValide: (boutique: string) => `${boutique} : votre compte professionnel est ouvert. Connectez-vous : vos prix pro s'affichent.`,
+    smsRefuse: (boutique: string) => `${boutique} : votre demande de compte professionnel n'est pas acceptée. La raison est dans votre compte.`,
+  },
+
   /** Garder une trace de sa commande, sur la page de fin (components/GarderCommande.tsx). */
   garder: {
     titre: "Gardez une trace",

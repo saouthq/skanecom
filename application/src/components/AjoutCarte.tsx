@@ -131,6 +131,7 @@ export function AjoutCarte({ produitId, slug, nom, axe, choix: servis, paliers }
     ajouteAuPanier(
       {
         varianteId: c.varianteId,
+        produitId,
         produitSlug: slug,
         sku: c.sku,
         libelle,

@@ -36,6 +36,10 @@ describe("garder une trace de sa commande", () => {
   });
 });
 
+test("au tarif pro, le panier passe sous le seuil de la livraison offerte (N034)", () => {
+  expect(fr.pro.seuilPro("500,000 TND", "17,500 TND")).toContain("il vous manque 17,500 TND");
+});
+
 describe("la recherche, quand rien ne répond", () => {
   test("des conseils, ou les noms les plus proches", () => {
     expect(fr.recherche.resultatsConseils(1, "x")).toContain("un de nos conseils y répond");

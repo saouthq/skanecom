@@ -135,6 +135,7 @@ function PageVente({ rang, section, produit, cadre, donnees, premiere }: {
             cod: cadre.livraison.cod,
             konnect: cadre.konnectActif,
             factureSociete: cadre.factureSociete,
+            comptesPro: cadre.comptesPro,
             gouvernorats: donnees.vente?.gouvernorats ?? [],
             retractationJours: identiteLegale(cadre).retractationJours,
             retrait: cadre.retrait,

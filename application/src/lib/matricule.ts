@@ -5,6 +5,12 @@
 
 const FORME = /^(\d{7,8})([A-Z])([A-Z]{0,2})(\d{3})?$/;
 
+/** Sept ou huit chiffres, la lettre de contrôle, puis le reste : la même règle que la base, à la demande de
+ *  compte pro comme sur la facture (public.facturation_lisible, public.demander_compte_pro). */
+export function matriculeValide(brut: string): boolean {
+  return brut.trim().length <= 30 && /^\d{7,8}[A-Z][A-Z0-9]{0,8}$/.test(brut.toUpperCase().replace(/[^A-Z0-9]/g, ""));
+}
+
 /** L'écriture retenue partout : « 1234567A/M/000 ». Ce qui n'est pas un matricule est rendu tel
  *  quel, en majuscules, sans espaces en trop. */
 export function matriculeLisible(brut: string): string {

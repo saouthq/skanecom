@@ -12,11 +12,15 @@ function enGsm(nom: string): string {
     .join("");
 }
 
-/** Le nom de la boutique d'abord — c'est lui que l'acheteur reconnaît —, puis le code, puis la consigne. */
-export function texteSms(nom: string, code: string): string {
+/** Le nom de la boutique, écrit et raccourci pour un SMS. */
+export function nomPourSms(nom: string): string {
   const propre = enGsm(nom.trim());
   // Quarante signes tiennent largement ; hors de l'alphabet ordinaire (l'arabe), dix-huit pour rester en un SMS.
   const max = GSM.test(propre) ? 40 : 18;
-  const qui = propre.length > max ? `${propre.slice(0, max - 1).trimEnd()}.` : propre;
-  return `${qui} : votre code est ${code}. Ne le donnez à personne.`;
+  return propre.length > max ? `${propre.slice(0, max - 1).trimEnd()}.` : propre;
+}
+
+/** Le nom de la boutique d'abord — c'est lui que l'acheteur reconnaît —, puis le code, puis la consigne. */
+export function texteSms(nom: string, code: string): string {
+  return `${nomPourSms(nom)} : votre code est ${code}. Ne le donnez à personne.`;
 }

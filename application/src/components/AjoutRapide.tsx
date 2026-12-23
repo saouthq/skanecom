@@ -42,7 +42,7 @@ export function AjoutRapide({ ligne, stock: servi, nom, produitId, repli }: {
       onClick={(e) => {
         if (doubleAppui(ligne.varianteId)) return;
         const prix = prixApplique(pro, { id: ligne.varianteId, prix_millimes: ligne.prixMillimesAjout });
-        ajouteAuPanier({ ...ligne, prixMillimesAjout: prix }, stock);
+        ajouteAuPanier({ ...ligne, produitId, prixMillimesAjout: prix }, stock);
         setAjoute(true);
         // La photo de la carte part vers le panier.
         const bouton = e.currentTarget;
