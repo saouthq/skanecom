@@ -491,3 +491,6 @@ html[data-gabarit="technique"] .merci-suite li[data-fait] .merci-puce { backgrou
 .garder-whatsapp { justify-self: start; }
 @media (max-width: 599px) { .garder-whatsapp { justify-self: stretch; } }
 .tunnel-seuil-pro { margin: 0; }
+
+/* Un client professionnel qui règle plus tard, par chèque ou virement : la page ne lui dit pas de payer le livreur. */
+.tunnel-page:has(.tunnel-mode[data-convenu]) .tunnel-tete .legende { display: none; }
