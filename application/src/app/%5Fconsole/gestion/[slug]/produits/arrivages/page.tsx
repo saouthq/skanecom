@@ -171,7 +171,7 @@ function CarteArrivage({ a, base, action, maintenant, achat, horsTva, lieux }: {
               <span className="discret">{[l.libelle, l.sku].filter(Boolean).join(" · ")}</span>
             </span>
             <span className="ar-chiffres tabular-nums">
-              <span>{l.quantite} attendue{l.quantite > 1 ? "s" : ""}</span>
+              <span>{l.quantite} {attendu ? "attendue" : "annoncée"}{l.quantite > 1 ? "s" : ""}</span>
               {l.precommandees > 0 ? <span className="ar-pre">{l.precommandees} précommandée{l.precommandees > 1 ? "s" : ""}</span> : null}
             </span>
           </li>

@@ -44,6 +44,8 @@ type Fiche = {
   reglement?: ReglementConvenu | null;
   mode_livraison: "domicile" | "retrait";
   retrait: Magasin | null;
+  /** D'où elle est partie, avec son adresse (…_recu_du_magasin) ; null à un seul lieu. */
+  lieu?: { nom: string; adresse: string | null; telephone: string | null } | null;
   contact: { nom: string; telephone: string };
   livraison: { ligne1: string | null; ville: string | null; gouvernorat: string | null };
   sous_total_millimes: number;
@@ -162,7 +164,10 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
   const echangees = [...new Set((retours?.retours ?? []).flatMap((x) => (x.echange ? [x.echange] : [])))]
     .map((n) => ({ numero: n, pieces: enPieces((retours?.retours ?? []).filter((x) => x.echange === n)) }));
   const raison = r.get("legal.raison_sociale");
-  const adresse = r.get("legal.adresse") || (f.retrait ? `${f.retrait.adresse}, ${f.retrait.ville}` : "");
+  // Vendue ou retirée dans un magasin : le sien se lit, avec l'adresse de la société (alpha, Mourad N074).
+  const vendeur = (f.sur_place || retrait) && f.lieu?.adresse ? f.lieu : null;
+  const siege = r.get("legal.adresse") ?? "";
+  const adresse = siege || (vendeur ? "" : f.retrait ? `${f.retrait.adresse}, ${f.retrait.ville}` : "");
 
   const facture = ouFaireLaFacture({
     slug, numero: f.numero, sf: sf as EtatFacture,
@@ -196,7 +201,8 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
               <p className="rcu-nom">{boutique.nom}</p>
             )}
             {raison && raison !== boutique.nom ? <p>{raison}</p> : null}
-            {adresse ? <p>{adresse}</p> : null}
+            {adresse && adresse !== vendeur?.adresse ? <p>{adresse}</p> : null}
+            {vendeur ? <p>{vendeur.nom} : {vendeur.adresse}{vendeur.telephone && vendeur.telephone !== r.get("contact.telephone") ? `, ${telephoneLisible(vendeur.telephone)}` : ""}</p> : null}
             {r.get("contact.telephone") ? <p>{telephoneLisible(r.get("contact.telephone")!)}</p> : null}
             {r.get("legal.matricule_fiscal") ? <p>Matricule fiscal : {r.get("legal.matricule_fiscal")}</p> : null}
           </div>

@@ -56,7 +56,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const lot = t("lot");
     if (!UUID.test(lot)) return retour({ erreur: "Ce geste n'existe plus." });
     const { data, error } = await sb.rpc("gestion_annuler_catalogue_lot", { p_boutique_id: b, p_lot_id: lot });
-    if (error) return retour({ erreur: error.hint === "role" ? "Seuls la propriétaire et les administrateurs font les gestes groupés." : error.message });
+    if (error) return retour({ erreur: error.hint === "role" ? "Seuls le propriétaire et les administrateurs font les gestes groupés." : error.message });
     const r = data as { rendus: number; gardes: number; libelle: string };
     rafraichirVitrine(slug);
     return retour({
@@ -98,7 +98,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     for (const id of ids) {
       const { data, error } = await sb.rpc("gestion_supprimer_produit", { p_boutique_id: b, p_produit_id: id });
       if (error) {
-        if (error.hint === "role") return retour({ erreur: "Seuls la propriétaire et les administrateurs suppriment des produits." });
+        if (error.hint === "role") return retour({ erreur: "Seuls le propriétaire et les administrateurs suppriment des produits." });
         const { data: p } = await sb.from("produits").select("nom_fr").eq("boutique_id", b).eq("id", id).maybeSingle();
         gardes.push({ nom: (p as { nom_fr: string } | null)?.nom_fr ?? null, raison: error.message });
         continue;
@@ -123,7 +123,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const { data, error } = await sb.rpc("gestion_catalogue_lot", {
     p_boutique_id: b, p_produits: ids, p_geste: geste, p_valeur: valeur === "__sans" ? null : valeur,
   });
-  if (error) return retour({ erreur: error.hint === "role" ? "Seuls la propriétaire et les administrateurs font les gestes groupés." : error.message });
+  if (error) return retour({ erreur: error.hint === "role" ? "Seuls le propriétaire et les administrateurs font les gestes groupés." : error.message });
   const r = data as { lot_id: string | null; faits: number; deja: number; ignores: number; ignores_noms: { nom: string; raison: string }[]; libelle: string };
   if (r.faits) rafraichirVitrine(slug);
   // Ceux qui étaient déjà ainsi : dit selon le geste.

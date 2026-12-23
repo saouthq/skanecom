@@ -3372,6 +3372,8 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .bo-lieu { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .625rem .875rem; margin-block: .25rem .75rem; padding: .625rem .875rem; border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-r); background: var(--ui-survol); font-size: .875rem; }
 .bo-lieu p { display: flex; align-items: center; gap: .375rem; margin: 0; }
 .bo-lieu form { display: flex; flex-wrap: wrap; gap: .5rem; min-inline-size: 0; }
+.bo-lieu .bo-lieu-ici { flex: 1 1 100%; align-items: center; justify-content: space-between; padding-block-start: .625rem; border-block-start: 1px solid var(--ui-bord-leger); }
+.bo-lieu-ici p { flex: 1 1 14rem; }
 .bo-lieu select { inline-size: auto; max-inline-size: 100%; font-size: .8125rem; padding-block: .375rem; }
 .bo-article-prises { display: inline-flex; align-items: center; gap: .25rem; color: var(--ui-texte-2); }
 .bo-article-prises[data-partage] { color: var(--ui-ambre); font-weight: 600; }

@@ -173,9 +173,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       const lieu = texte("lieu");
       const { data: r, error } = await sb.rpc("gestion_changer_lieu_commande", { ...base, p_lieu_id: lieu && /^[0-9a-f-]{36}$/.test(lieu) ? lieu : null, p_statut_attendu: statut });
       erreur = error;
-      const change = r as { ailleurs: number; retrait?: boolean; inchange?: boolean } | null;
+      const change = r as { ailleurs: number; retrait?: boolean; inchange?: boolean; pris_ici?: boolean } | null;
       if (change?.inchange) return vers(fiche);
-      fait = change?.retrait ? "lieu-retrait" : change?.ailleurs ? "lieu-partiel" : "lieu";
+      fait = change?.pris_ici ? "lieu-ici" : change?.retrait ? "lieu-retrait" : change?.ailleurs ? "lieu-partiel" : "lieu";
       break;
     }
     case "a-la-livraison":

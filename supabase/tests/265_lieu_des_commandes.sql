@@ -5,7 +5,7 @@
 begin;
 \ir outils.psql
 
-select plan(53);
+select plan(57);
 
 create function tests.lieu(p_nom text) returns uuid language sql stable security definer set search_path = '' as $$
   select id from public.lieux_stock where boutique_id = tests.id('A') and nom = p_nom $$;
@@ -116,6 +116,17 @@ select matches((select h ->> 'commentaire' from n, jsonb_array_elements(public.g
 select is(public.gestion_changer_lieu_commande(tests.id('A'), numero, tests.lieu('Dépôt')) ->> 'inchange', 'true', 'le même lieu deux fois : rien à refaire') from n where qui = 'gabes';
 select is(public.gestion_changer_lieu_commande(tests.id('A'), numero, tests.lieu('Sfax')) ->> 'ailleurs', '3', 'Sfax n''en a aucune : la commande part de Sfax, ses pièces se prennent toujours au dépôt') from n where qui = 'gabes';
 select throws_ok(format($$ select public.gestion_changer_lieu_commande(%L, %L, %L, 'confirmee') $$, tests.id('A'), numero, tests.lieu('Gabès')), '23514', null, 'l''écran était en retard : refusé') from n where qui = 'gabes';
+-- La marchandise arrive à Sfax : les trois pièces s'y prennent, sans passer par un autre lieu (alpha, Mourad N064).
+select is((public.gestion_changer_lieu_commande(tests.id('A'), numero, tests.lieu('Sfax')) - 'lieu')::text, '{"pieces": 0, "ailleurs": 3, "inchange": true}', 'Sfax n''a toujours rien : rien ne change') from n where qui = 'gabes';
+select public.gestion_mouvement_stock_lieu(tests.id('A'), tests.id('rouge'), tests.lieu('Sfax'), 'reception', 3);
+create temp table ici on commit drop as select public.gestion_changer_lieu_commande(tests.id('A'), numero, tests.lieu('Sfax'), 'recue') as r from n where qui = 'gabes';
+select is((r - 'lieu')::text, '{"pieces": 3, "ailleurs": 0, "pris_ici": true}', 'le même lieu, qui a maintenant tout : les trois pièces s''y prennent') from ici;
+select is(tests.dans('Sfax') || ' ' || tests.dans('Dépôt'), '0 6', 'le dépôt retrouve les siennes');
+select is((select h ->> 'commentaire' from n, jsonb_array_elements(public.gestion_commande(tests.id('A'), numero) -> 'historique') h where qui = 'gabes' and h ->> 'commentaire' like 'Prise à%'),
+  'Prise à Sfax : 3 pièces qui devaient venir d''ailleurs', 'l''historique le dit');
+-- (retour à la situation d'avant : les pièces au dépôt, rien à Sfax)
+select public.gestion_changer_lieu_commande(tests.id('A'), numero, tests.lieu('Dépôt')) from n where qui = 'gabes';
+select public.gestion_mouvement_stock_lieu(tests.id('A'), tests.id('rouge'), tests.lieu('Sfax'), 'casse', 3);
 reset role;
 select is((select sum(reserve)::int from private.stock_reserve_lieux(tests.id('A')) where variante_id = tests.id('rouge') and lieu_id = tests.lieu('Gabès')), 1, 'l''inventaire de Gabès n''attend plus que la pièce qu''il a promise');
 

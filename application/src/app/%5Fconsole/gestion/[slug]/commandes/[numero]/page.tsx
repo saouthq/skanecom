@@ -231,6 +231,7 @@ const FAIT: Record<string, string> = {
   "facture-remise": "Facture remise : le client le lit sur sa commande.",
   "facture-a-remettre": "Facture de nouveau à remettre.",
   lieu: "Lieu changé : les pièces réservées ont suivi.",
+  "lieu-ici": "C'est noté : toutes ses pièces se prennent ici.",
   "lieu-partiel": "Lieu changé. Il n'a pas toutes les pièces : les autres se prennent ailleurs, article par article ci-dessous.",
   "lieu-retrait": "Magasin changé. Sa commande le dit au client, sur sa page.",
   modifiee: "Articles modifiés : le stock et le total suivent. Sa commande le dit au client, sur sa page.",
@@ -444,7 +445,7 @@ const REGLEMENT = /^(Règlement [^:]+|Chèque revenu impayé|Traite revenue impa
 /** … le moyen de paiement corrigé après coup (…_caisse_du_magasin). */
 const PAYE_AU_MAGASIN = /^Payée (en espèces|par carte|par chèque|par virement)/;
 /** … et ceux des pièces qui voyagent (…_envois_entre_magasins). */
-const ENVOI = /^(Envoyé|Reçu à [^:]+|Réception défaite|Envoi défait) : /;
+const ENVOI = /^(Envoyé|Reçu à [^:]+|Prise à [^:]+|Réception défaite|Envoi défait) : /;
 
 /** … ceux d'un échange (…_echange_contre) : le début du commentaire, et le titre à l'historique. */
 const DEBUTS_ECHANGE: [string, string][] = [
@@ -464,7 +465,7 @@ function libelleEvenement(e: Fiche["historique"][number], retrait: boolean, f: P
   if (reglement) return reglement[1];
   if (e.avant === e.apres && e.commentaire && PAYE_AU_MAGASIN.test(e.commentaire)) return "Moyen de paiement corrigé";
   const envoi = ENVOI.exec(e.commentaire ?? "");
-  if (envoi) return envoi[1] === "Envoyé" ? "Pièces envoyées" : envoi[1].startsWith("Reçu") ? `Pièces reçues${envoi[1].slice(4)}` : envoi[1];
+  if (envoi) return envoi[1] === "Envoyé" ? "Pièces envoyées" : envoi[1].startsWith("Reçu") ? `Pièces reçues${envoi[1].slice(4)}` : envoi[1].startsWith("Prise") ? `Tout pris${envoi[1].slice(5)}` : envoi[1];
   if (e.avant === null) {
     if (f.echange) return "Échange enregistré par l'équipe";
     if (f.origine !== "manuelle") return "Commande passée sur la boutique";
@@ -540,7 +541,7 @@ export default async function FicheCommande({
   const numeroVerifie = ((verifiees as string[] | null) ?? []).includes(f.numero);
   // Le dernier geste, s'il se défait encore (24 heures, rien d'engagé après ; migration …_defaire_geste).
   const { data: lueDefaire } = await sb.rpc("gestion_geste_defaisable", { p_boutique_id: boutique.boutique_id, p_numero: f.numero });
-  const defaire = (lueDefaire ?? null) as { possible: boolean; raison?: string | null; de?: string; vers?: string; jusqu_a?: string; pas_recue?: boolean } | null;
+  const defaire = (lueDefaire ?? null) as { possible: boolean; raison?: string | null; de?: string; vers?: string; jusqu_a?: string; pas_recue?: boolean; role?: boolean } | null;
   // La rétractation demandée par le client depuis son compte (migration …_retractation_suivie).
   const { data: lueRetractation } = await sb.from("commandes")
     .select("retractation_demandee_le, retractation_message, retractation_lignes, retractation_traitee_le, retractation_reponse, retractation_reponses, facture_remise_le")
@@ -671,6 +672,10 @@ export default async function FicheCommande({
   const prenom = f.contact.nom.trim().split(/\s+/)[0] ?? f.contact.nom;
   // (un échange s'annule de sa carte : la pièce rendue et l'argent suivent)
   const annulable = !estEchange && (aConfirmer || f.statut === "confirmee");
+  // Des pièces devaient venir d'un autre lieu, et le sien les a maintenant toutes (alpha, Mourad N064).
+  const ailleurs = f.lignes.flatMap((l) => l.prises ?? []).reduce((n, p) => n + (p.ici ? 0 : p.quantite), 0);
+  const monLieu = f.lieux?.find((l) => l.id === f.lieu?.id);
+  const toutEstIci = ailleurs > 0 && Boolean(monLieu && monLieu.articles > 0 && monLieu.complets >= monLieu.articles);
   const echangeEgal = estEchange !== null && f.total_millimes === 0;
   // Tout pris sur un avoir (ou un code) : « 0,000 TND à la livraison » ne disait rien (alpha, mourad N074).
   const rienAEncaisser = f.total_millimes === 0;
@@ -963,7 +968,7 @@ export default async function FicheCommande({
           <section className="carte bo-defaire" aria-labelledby="t-defaire" data-possible={defaire.possible ? "" : undefined}>
             <span className="bo-defaire-icone" aria-hidden="true"><Icone nom="defaire" /></span>
             <div className="bo-defaire-texte">
-              <h2 id="t-defaire">{defaire.possible ? (defaire.pas_recue ? "Notée « Livrée » trop tôt ?" : `« ${etapeDefaite(defaire.de)} » par erreur ?`) : `« ${etapeDefaite(defaire.de)} » ne se défait plus`}</h2>
+              <h2 id="t-defaire">{defaire.possible || defaire.role ? (defaire.pas_recue ? "Notée « Livrée » trop tôt ?" : `« ${etapeDefaite(defaire.de)} » par erreur ?`) : `« ${etapeDefaite(defaire.de)} » ne se défait plus`}</h2>
               <p className="aide">
                 {defaire.possible
                   ? defaire.pas_recue
@@ -1500,6 +1505,15 @@ export default async function FicheCommande({
                         {f.lieux.map((l) => <option key={l.id} value={l.id}>{libelleLieuPossible(l)}</option>)}
                       </Liste>
                       <button type="submit" className="btn btn-second btn-petit">{f.retrait?.id ? "Changer de magasin" : "Changer le lieu"}</button>
+                    </form>
+                  ) : null}
+                  {toutEstIci && peut(role, LIVRER) ? (
+                    <form action={action} method="post" className="bo-lieu-ici">
+                      <input type="hidden" name="action" value="lieu" />
+                      <input type="hidden" name="statut" value={f.statut} />
+                      <input type="hidden" name="lieu" value={f.lieu.id} />
+                      <p>{ailleurs > 1 ? `${ailleurs} pièces devaient venir d'ailleurs : elles sont maintenant ici aussi.` : "Une pièce devait venir d'ailleurs : elle est maintenant ici aussi."}</p>
+                      <button type="submit" className="btn btn-second btn-petit">Tout prendre ici</button>
                     </form>
                   ) : null}
                 </div>

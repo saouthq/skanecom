@@ -24,7 +24,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
 
   const sb = await clientSession();
   const { data, error } = await sb.rpc("gestion_annuler_prix_serie", { p_boutique_id: boutique.boutique_id, p_serie_id: serie });
-  if (error) return page({ erreur: error.hint === "role" ? "Seuls la propriétaire et les administrateurs changent les prix." : error.message });
+  if (error) return page({ erreur: error.hint === "role" ? "Seuls le propriétaire et les administrateurs changent les prix." : error.message });
   const r = data as { rendus: number; pro_rendus: number; laisses: number };
   rafraichirVitrine(slug);
   const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;

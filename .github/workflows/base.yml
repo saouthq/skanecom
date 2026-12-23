@@ -47,8 +47,12 @@ jobs:
         with:
           version: 3.4.0
 
+      # Le port de la base est dans la plage éphémère de Linux : réservé, aucune connexion de
+      # passage ne le prend (« address already in use » au démarrage, le 23/12).
       - name: Démarrer la base Supabase (migrations et jeu de démo)
-        run: supabase db start
+        run: |
+          sudo sysctl -q -w net.ipv4.ip_local_reserved_ports=54321-54340
+          supabase db start
 
       - name: Installer pg_prove
         run: sudo apt-get update -q && sudo apt-get install -y -q libtap-parser-sourcehandler-pgtap-perl

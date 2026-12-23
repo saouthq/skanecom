@@ -60,7 +60,7 @@ select is(pg_temp.peut() - 'id' - 'le' - 'jusqu_a',
 
 -- Un préparateur qui ne l'a pas enregistré : non.
 reset role; select tests.connecte('prepa_a');
-select alike(pg_temp.peut() ->> 'raison', 'La propriétaire%', 'un préparateur qui ne l''a pas enregistré ne voit pas « Annuler »');
+select alike(pg_temp.peut() ->> 'raison', 'Le propriétaire%', 'un préparateur qui ne l''a pas enregistré ne voit pas « Annuler »');
 select throws_ok($$ select pg_temp.annule() $$, '42501', null, 'ni ne peut le faire');
 
 -- Un autre retour que celui que montrait la fiche : non.

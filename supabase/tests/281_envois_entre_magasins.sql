@@ -5,7 +5,7 @@
 begin;
 \ir outils.psql
 
-select plan(84);
+select plan(85);
 
 create function tests.lieu(p_nom text) returns uuid language sql stable security definer set search_path = '' as $$
   select id from public.lieux_stock where boutique_id = tests.id('A') and nom = p_nom $$;
@@ -138,6 +138,9 @@ select is(public.gestion_recevoir_pieces(tests.id('A'), tests.envoi('retrait')),
 select is((public.gestion_recevoir_pieces(tests.id('A'), tests.envoi('retrait')) ->> 'pieces')::int, 0, 'deux clics : rien de plus');
 reset role;
 select is(tests.compte('gants'), 'Sfax 17+0, Gabès 0+2, route 0, dehors 0 = 19', 'les deux gants sont sur l''étagère de Gabès, promis');
+select tests.connecte('proprio_a');
+select is((public.gestion_stock_tableau(tests.id('A'), tests.lieu('Gabès')) #>> '{chiffres,reserve}')::int, (public.gestion_etat_stock(tests.id('A'), null, null, 'tout', 200, 0, tests.lieu('Gabès')) ->> 'reserve')::int,
+  'un article que Gabès n''a jamais tenu : ses pièces promises se comptent en haut comme dans la liste (alpha, Mourad N060)');
 select tests.connecte('tarek');
 select is(public.gestion_commande(tests.id('A'), tests.n('retrait')) -> 'attend', 'null'::jsonb, 'elle n''attend plus rien');
 select is(public.gestion_commande(tests.id('A'), tests.n('retrait')) #>> '{lignes,0,prises,0,lieu}', 'Gabès', 'tout se prend à Gabès');

@@ -134,7 +134,7 @@ function CarteDevis({ d, boutiqueId, relire }: { d: Devis; boutiqueId: string; r
           <b>{d.numero}</b>
           <span className="legende">{d.origine === "equipe" ? t.devis.faitLe(jour(d.envoye_le ?? d.cree_le)) : t.devis.demandeLe(jour(d.cree_le))}</span>
         </span>
-        <span className="devis-statut">{t.devis.statut[d.statut] ?? d.statut}</span>
+        <span className="devis-statut">{t.devis.statut[d.statut === "refuse" && !d.envoye_le ? "retire" : d.statut] ?? d.statut}</span>
       </div>
 
       <ul className="devis-lignes" role="list">

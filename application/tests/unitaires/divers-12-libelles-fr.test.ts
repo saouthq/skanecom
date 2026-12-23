@@ -515,7 +515,9 @@ describe("comptes pro et devis", () => {
     expect(fr.devis.commande("CMD-2026-00042")).toBe("Commande CMD-2026-00042");
     expect(fr.devis.tunnelTitre("D-2026-0012")).toBe("Accepter le devis D-2026-0012");
     expect(fr.devis.tarif("D-2026-0012")).toBe("Prix du devis D-2026-0012");
-    expect(fr.devis.statut.refuse).toBe("Retiré");
+    // Le client qui refuse un devis chiffré lit « Refusé » ; celui qui retire sa demande, « Demande retirée » (alpha, Mourad N074).
+    expect(fr.devis.statut.refuse).toBe("Refusé");
+    expect(fr.devis.statut.retire).toBe("Demande retirée");
   });
 });
 

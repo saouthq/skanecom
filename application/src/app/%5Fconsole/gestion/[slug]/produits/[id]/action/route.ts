@@ -398,7 +398,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
         paliers.push({ quantite: Number(q), prix_millimes: p });
       }
       const { error } = await sb.rpc("gestion_enregistrer_paliers", { p_boutique_id: b, p_produit_id: id, p_paliers: paliers });
-      if (error) return retour(error.hint === "role" ? "Seuls la propriétaire et les administrateurs règlent les prix." : error.message);
+      if (error) return retour(error.hint === "role" ? "Seuls le propriétaire et les administrateurs règlent les prix." : error.message);
       return retour(paliers.length ? "Prix par quantité enregistrés : la vitrine et la commande les appliquent." : "Plus de prix par quantité sur ce produit.", true);
     }
 

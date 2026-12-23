@@ -35,7 +35,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     p_boutique_id: boutique.boutique_id, p_marque: choix.marque || null, p_categorie_id: categorie,
     p_recherche: choix.q || null, p_produits: choisis.length ? choisis : null, p_pourcent: pourcent, p_arrondi: choix.arrondi, p_appliquer: true, p_avec_pro: avecPro,
   });
-  if (error) return page({ ...choix, pourcent: t("pourcent"), erreur: error.hint === "role" ? "Seuls la propriétaire et les administrateurs changent les prix." : error.message });
+  if (error) return page({ ...choix, pourcent: t("pourcent"), erreur: error.hint === "role" ? "Seuls le propriétaire et les administrateurs changent les prix." : error.message });
   const r = data as { declinaisons: number; produits: number; avec_prix_pro: number };
   rafraichirVitrine(slug);
   return page({

@@ -1,6 +1,7 @@
 import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session";
 import { memeOrigine, vers } from "@/lib/console/http";
 import { messageClients } from "@/lib/gestion/clients";
+import { gardeSaisie } from "@/lib/gestion/saisie-gardee";
 
 /* ============================================================================
    CRÉER UN CLIENT — nom, téléphone, e-mail. La base revérifie le rôle, le
@@ -30,9 +31,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     p_raison_sociale: t("raison_sociale"), p_matricule: t("matricule"),
   });
   if (error) {
+    await gardeSaisie(req, `${clients}/nouveau`, { nom: t("nom"), telephone: t("telephone"), email: t("email"), raison_sociale: t("raison_sociale"), matricule: t("matricule") });
     return vers(`${clients}/nouveau?${new URLSearchParams({
       erreur: ["nom", "telephone", "email", "double", "raison_sociale", "matricule", "facturation"].includes(error.hint ?? "") ? `${error.message}.` : messageClients(error.hint, error.message),
-      nom: t("nom"), telephone: t("telephone"), email: t("email"), raison_sociale: t("raison_sociale"), matricule: t("matricule"),
     })}`);
   }
   const r = data as { id: string; nom: string };

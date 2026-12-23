@@ -5,6 +5,7 @@ import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { exigeMembre } from "@/lib/console/session";
 import { PEUT_SAISIR } from "@/lib/gestion/saisie";
+import { saisieGardee } from "@/lib/gestion/saisie-gardee";
 
 export const metadata: Metadata = { title: "Nouveau client" };
 
@@ -19,9 +20,10 @@ export default async function NouveauClient({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ erreur?: string; nom?: string; telephone?: string; email?: string; raison_sociale?: string; matricule?: string }>;
+  searchParams: Promise<{ erreur?: string }>;
 }) {
-  const [{ slug }, v] = await Promise.all([params, searchParams]);
+  const [{ slug }, { erreur }] = await Promise.all([params, searchParams]);
+  const v = erreur ? await saisieGardee() : {};
   const { boutique } = await exigeMembre(slug);
   const clients = `/gestion/${slug}/clients`;
   if (!PEUT_SAISIR.includes(boutique.role)) redirect(`${clients}?reserve=client`);
@@ -34,7 +36,7 @@ export default async function NouveauClient({
         description="Sa fiche avant sa première commande : vous le retrouverez par son nom ou son numéro, et « Nouvelle commande » sera préremplie."
       />
       <div className="pile">
-        {v.erreur ? <p className="message message-erreur" role="alert">{v.erreur}</p> : null}
+        {erreur ? <p className="message message-erreur" role="alert">{erreur}</p> : null}
         <form action={`${clients}/nouveau/action`} method="post" className="carte formulaire cl-nouveau">
           <div className="champ">
             <label htmlFor="nom">Nom <span className="facultatif">ou la raison sociale, plus bas</span></label>
