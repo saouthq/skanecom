@@ -865,3 +865,13 @@ describe("la recherche qui ne trouve pas tout", () => {
     expect(r.resultatsProches(4, "percuseuse")).toContain("Les 4 pièces au nom le plus proche");
   });
 });
+
+describe("le devis fait par la boutique, à l'écran et sur sa feuille", () => {
+  test("qui l'a fait, son numéro, ses jours, le règlement convenu", () => {
+    const f = fr.feuilleDevis;
+    expect(fr.devis.faitLe("3 janvier")).toBe("Fait par la boutique le 3 janvier");
+    expect(fr.devis.expire("demain")).toBe("expire demain");
+    expect([f.titreNumero("DEV-00012"), f.le("3 janvier 2027"), f.valable("18 janvier 2027"), f.matricule("1234567A/M/000"), f.reglement("par chèque, 30 jours après la livraison")])
+      .toEqual(["Devis DEV-00012", "Le 3 janvier 2027", "Valable jusqu'au 18 janvier 2027", "Matricule fiscal : 1234567A/M/000", "Règlement par chèque, 30 jours après la livraison."]);
+  });
+});
