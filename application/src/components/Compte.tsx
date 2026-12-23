@@ -363,13 +363,17 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
 
   // Où se connecter ensuite, quand les commandes sont dans l'autre compte : par e-mail, ou par SMS.
   const [vers, setVers] = useState<"email" | "sms" | null>(null);
+  // La page va se recharger : la connexion attend ce moment. Montrée avant, elle s'effaçait sous les doigts,
+  // le choix « E-mail » et l'adresse déjà tapée avec elle.
+  const [depart, setDepart] = useState(false);
   async function deconnecter(partout = false, ensuite: "email" | "sms" | null = null) {
     // Avant de fermer la session : la connexion paraît dès qu'elle est fermée, et part de ce choix.
     setVers(ensuite);
+    setDepart(!ensuite);
     await supabaseNavigateur().auth.signOut({ scope: partout ? "global" : "local" });
     // Sur un ordinateur partagé, rien ne reste : ni la page de fin de commande (son cookie), ni la saisie (N026).
     oublieAcheteur(document.documentElement.dataset.boutique ?? "boutique");
-    await fetch("/commande/oublier", { method: "POST" }).catch(() => null);
+    await fetch("/commande/oublier", { method: "POST", signal: AbortSignal.timeout(5000) }).catch(() => null);
     setRattache(false);
     setCommandes(null);
     setAilleurs(false);
@@ -391,7 +395,7 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
     );
   }
 
-  if (session === undefined) {
+  if (session === undefined || depart) {
     return <SqueletteCompte />;
   }
 

@@ -492,11 +492,17 @@ if (joue("telephone")) {
     await page.goto(S + "/compte#commandes", { waitUntil: "networkidle" });
     await page.locator(".compte-carte").first().waitFor({ timeout: 8000 });
     verifie((await page.locator(".compte-moi").innerText()).includes("leila.gharbi@exemple.tn"), "le compte, c'est l'adresse e-mail");
+    // Un réseau lent entre la session fermée et la page rechargée : la connexion ne doit paraître qu'une fois,
+    // sinon ce qu'on y tape s'efface.
+    await page.route("**/commande/oublier", async (r) => { await pause(1500); await r.continue(); });
     await page.getByRole("button", { name: "Se déconnecter" }).tap();
     await page.locator(".compte-connexion").waitFor();
     verifie((await page.locator(".compte-connexion").innerText()).includes("par SMS ou par e-mail"), "on se reconnecte comme à la commande, par SMS ou par e-mail");
     await page.getByRole("radio", { name: "E-mail" }).check();
     await page.getByLabel("Adresse e-mail").fill("leila.gharbi@exemple.tn");
+    await pause(2000);
+    verifie(await page.getByLabel("Adresse e-mail").inputValue().catch(() => "") === "leila.gharbi@exemple.tn", "déconnectée, l'adresse tapée aussitôt reste dans le champ");
+    await page.unroute("**/commande/oublier");
     await page.getByRole("button", { name: "Recevoir le code" }).tap();
     // Le champ du code d'abord : le relais garde encore le code d'avant tant que le nouveau n'est pas parti.
     const champCode = page.getByLabel("Code reçu par e-mail");
