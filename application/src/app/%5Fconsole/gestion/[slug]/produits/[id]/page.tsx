@@ -33,6 +33,7 @@ import { AjoutDeclinaisons } from "@/components/console/AjoutDeclinaisons";
 import { propositionsDeclinaisons } from "@/lib/gestion/propositions";
 import { Liste } from "@/components/console/Liste";
 import { compteVersions, titreVersions } from "@/lib/gestion/mots";
+import { jusquA } from "@/lib/gestion/promotions";
 import type { StockACorriger } from "@/lib/gestion/stock";
 import {
   LIBELLES_MOTIF,
@@ -107,7 +108,7 @@ export default async function FicheProduitBackoffice({
   const reglePrix = ["proprietaire", "admin"].includes(boutique.role);
   // Les prix barrés en cours sur ce produit (module promotions) : chaque
   // déclinaison remisée le dit, et ce qu'il advient d'un prix changé ici.
-  const operations = (remises as { id: string; nom: string; pourcentage: number; variantes: string[] }[] | null) ?? [];
+  const operations = (remises as { id: string; nom: string; pourcentage: number; variantes: string[]; dernier_jour: string | null }[] | null) ?? [];
   const operationDe = new Map(operations.flatMap((o) => o.variantes.map((v) => [v, o] as const)));
   // Le prix pro de chaque déclinaison, avec le module des comptes professionnels.
   const avecPrixPro = Boolean((pro as { actif: boolean } | null)?.actif);
@@ -695,7 +696,7 @@ export default async function FicheProduitBackoffice({
                 <p className="message mb-4">
                   <span>
                     En prix barrés : {operations.map((o, i) => (
-                      <span key={o.id}>{i > 0 ? ", " : ""}« {o.nom} » (−{o.pourcentage}&nbsp;%)</span>
+                      <span key={o.id}>{i > 0 ? ", " : ""}« {o.nom} » (−{o.pourcentage}&nbsp;%{o.dernier_jour ? `, ${jusquA(o.dernier_jour, new Date())}` : ""})</span>
                     ))}. À la fin, chaque version retrouve son prix d&apos;avant ; un prix changé ici entre-temps reste tel qu&apos;il est saisi.{" "}
                     <Link href={`/gestion/${slug}/promotions/prix-barres`}>Voir les prix barrés</Link>
                   </span>

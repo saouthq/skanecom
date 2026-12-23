@@ -26,7 +26,7 @@ select ok(not has_function_privilege('authenticated', 'public.console_appliquer_
   'la console seule (service_role) applique un métier');
 
 select tests.service();
-select is(jsonb_array_length(public.console_metiers(tests.id('admin_plateforme'))), 8, 'huit métiers');
+select is(jsonb_array_length(public.console_metiers(tests.id('admin_plateforme'))), 12, 'douze métiers');
 select results_eq($$ select x ->> 'code', x ->> 'gabarit' from jsonb_array_elements(public.console_metiers(tests.id('admin_plateforme'))) x
                      where x ->> 'code' in ('beaute', 'high_tech') order by 1 $$,
   $$ values ('beaute'::text, 'editorial'::text), ('high_tech', 'commerce') $$, 'chacun avec sa structure (migration 74)');

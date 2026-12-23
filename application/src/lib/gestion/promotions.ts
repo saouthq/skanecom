@@ -133,6 +133,10 @@ export type OperationPrix = {
   terminees_le: string | null;
   lancees_par: string | null;
   terminees_par: string | null;
+  /** Le dernier jour, inclus (AAAA-MM-JJ, heure de Tunis) ; vide : on la termine à la main. */
+  dernier_jour: string | null;
+  /** Terminée à minuit, d'elle-même. */
+  d_office: boolean;
   declinaisons: number;
   produits: number;
   /** Terminée : les déclinaisons dont l'équipe avait changé le prix, gardé tel quel. */
@@ -157,6 +161,16 @@ export type ApercuPrix = {
   produits: number;
   exemples: { avant: number; apres: number }[];
 };
+
+/** « jusqu'au 31 décembre inclus », « jusqu'à ce soir, minuit ». `aujourdhui` : le jour de Tunis. */
+export function jusquA(dernierJour: string, maintenant: Date): string {
+  return dernierJour === jourDeTunis(maintenant) ? "jusqu'à ce soir, minuit" : `jusqu'au ${jourLisible(dernierJour, maintenant)} inclus`;
+}
+
+/** Le jour qu'il est à Tunis, en AAAA-MM-JJ. */
+export function jourDeTunis(maintenant: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis", year: "numeric", month: "2-digit", day: "2-digit" }).format(maintenant);
+}
 
 /** « 1 déclinaison », « 12 déclinaisons ». */
 export function pluriel(n: number, un: string, plusieurs = `${un}s`): string {

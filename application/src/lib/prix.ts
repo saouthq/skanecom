@@ -73,3 +73,12 @@ export function dinarsVersMillimes(dinars: number): number {
 export function millimesVersDinars(millimes: number): number {
   return millimes / MILLIMES_PAR_DINAR;
 }
+
+/** L'ancien prix à barrer à côté du prix d'une carte : celui de la déclinaison au prix affiché (le plus bas).
+ *  « −15 % » sans l'ancien prix laissait le client chercher de quoi (alpha, nadia N075) ; et barrer celui d'une
+ *  autre déclinaison annoncerait une remise que ce prix n'a pas. */
+export function ancienPrixCarte(variantes: { prix_millimes: number; prix_barre_millimes?: number | null }[]): number | null {
+  const bas = Math.min(...variantes.map((v) => v.prix_millimes));
+  const barres = variantes.flatMap((v) => (v.prix_millimes === bas && v.prix_barre_millimes && v.prix_barre_millimes > bas ? [v.prix_barre_millimes] : []));
+  return barres.length ? Math.max(...barres) : null;
+}

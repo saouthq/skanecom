@@ -315,14 +315,21 @@ html[data-marque-carte] .ed-carte-marque { display: block; }
 @media (max-width: 699.98px) {
   .ed-carte-nom { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-block-size: 2.8em; }
 }
-.ed-carte-prix { font-size: var(--ed-texte-ui); color: var(--theme-encre); white-space: nowrap; }
+/* (au téléphone, « dès 211,000 » et l'ancien prix ne tiennent pas toujours sur une ligne : le second passe dessous) */
+.ed-carte-prix { font-size: var(--ed-texte-ui); color: var(--theme-encre); }
+.ed-carte-prix .prix { white-space: nowrap; }
 /* Les millimes d'une carte : toujours là, un ton en dessous — l'œil lit « 1 579 » d'abord. */
 .ed-carte-prix .mil { font-size: .8em; font-weight: 400; color: var(--theme-encre-doux); }
+.ed-carte-prix .prix-barre { margin-inline-start: .25rem; font-size: .8125rem; }
+.ed-carte-prix .prix-barre .mil { font-size: 1em; }
 .ed-carte-prix .dès { margin-inline-end: .3rem; font-size: .8125rem; color: var(--theme-encre-doux); }
 .ed-carte-nom { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size .35s var(--theme-courbe); align-self: flex-start; }
 .ed-carte:hover .ed-carte-nom { background-size: 100% 1px; }
 @media (min-width: 700px) {
   .ed-carte-ligne { flex-direction: row; justify-content: space-between; align-items: baseline; gap: 1rem; }
+  /* Le nom et le prix sur une ligne : l'ancien prix passe dessous, il ne serre pas le nom. */
+  .ed-carte-prix { text-align: end; white-space: nowrap; }
+  .ed-carte-prix .prix-barre { display: block; margin: 0; }
 }
 .ed-coloris { display: flex; align-items: center; gap: .4375rem; font-size: .75rem; color: var(--theme-encre-doux); }
 .ed-coloris i { inline-size: .6875rem; block-size: .6875rem; border-radius: 50%; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--theme-encre) 18%, transparent); }

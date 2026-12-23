@@ -24,6 +24,9 @@ const PAR_RAYON: [RegExp, string, Omit<Suggestion, "pour">[]][] = [
   [/valise|bagage|sac/i, "les bagages", [{ nom: "Volume", unite: "L", type: "nombre" }, { nom: "Dimensions", type: "texte" }, { nom: "Nombre de roues", type: "nombre" }]],
   [/v[eê]tement|robe|chemise|pantalon|mode/i, "la mode", [{ nom: "Matière", type: "texte" }, { nom: "Coupe", type: "texte" }, { nom: "Entretien", type: "texte" }]],
   [/beaut|cosm[eé]t|soin|parfum/i, "la beauté", [{ nom: "Contenance", unite: "ml", type: "nombre" }, { nom: "Type de peau", type: "texte" }]],
+  [/livre|roman|jeunesse|manga|\bbd\b|scolaire/i, "les livres", [{ nom: "Auteur", type: "texte" }, { nom: "Langue", type: "texte" }, { nom: "Nombre de pages", type: "nombre" }]],
+  [/b[eé]b[eé]|enfant|jouet|gar[cç]on|fille/i, "les enfants", [{ nom: "Âge conseillé", type: "texte" }, { nom: "Matière", type: "texte" }]],
+  [/m[eé]nager|r[eé]frig|cong[eé]l|lave-|cuisson|climatis/i, "l'électroménager", [{ nom: "Capacité", unite: "L", type: "nombre" }, { nom: "Puissance", unite: "W", type: "nombre" }, { nom: "Classe d'énergie", type: "texte" }]],
   [/meuble|d[eé]co|maison|cuisine/i, "la maison", [{ nom: "Dimensions", type: "texte" }, { nom: "Matière", type: "texte" }, { nom: "Couleur", type: "texte" }]],
 ];
 

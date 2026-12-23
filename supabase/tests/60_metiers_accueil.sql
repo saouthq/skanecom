@@ -24,9 +24,9 @@ end;
 $$;
 
 reset role;
-select is((select count(*)::integer from plateforme.metiers where jsonb_typeof(definition -> 'sections') = 'array'), 8,
+select is((select count(*)::integer from plateforme.metiers where jsonb_typeof(definition -> 'sections') = 'array'), 12,
   'chacun des huit métiers a son accueil');
-select is(tests.accueils_valides(), 8, 'et chaque accueil passe la validation du thème');
+select is(tests.accueils_valides(), 12, 'et chaque accueil passe la validation du thème');
 select is((select count(*)::integer from plateforme.metiers m, jsonb_array_elements(m.definition -> 'sections') s where s ? 'textes'), 0,
   'aucun texte écrit d''avance : chaque section prend son titre par défaut');
 

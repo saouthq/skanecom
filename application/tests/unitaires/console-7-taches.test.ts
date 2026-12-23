@@ -71,7 +71,11 @@ mock.module("@/lib/courriels/lettre", () => ({
   },
 }));
 
-const { viderFiles } = await import("@/lib/console/taches");
+const vraiCache = { ...(await import("@/lib/console/vitrine-cache")) };
+let vitrines: string[] = [];
+mock.module("@/lib/console/vitrine-cache", () => ({ ...vraiCache, rafraichirVitrine: (slug: string) => { vitrines.push(slug); } }));
+
+const { rendrePrixEchus, viderFiles } = await import("@/lib/console/taches");
 
 afterAll(() => {
   mock.module("@/lib/courriels/commandes", () => vraisCommandes);
@@ -81,6 +85,7 @@ afterAll(() => {
   mock.module("@/lib/courriels/lettre", () => vraieLettre);
   mock.module("@/lib/indexnow", () => vraiIndexNow);
   mock.module("@/lib/search-console", () => vraieSearchConsole);
+  mock.module("@/lib/console/vitrine-cache", () => vraiCache);
   globalThis.fetch = fetchAvant;
   for (const k of ENV) {
     if (envAvant[k] === undefined) delete process.env[k];
@@ -94,6 +99,8 @@ let dues: unknown = [];
 let erreurDues: string | null = null;
 let expirees: unknown = 0;
 let erreurExpirer: string | null = null;
+let echus: unknown = { faits: 0, echecs: 0, raison: null, boutiques: [] };
+let erreurEchus: string | null = null;
 
 beforeEach(() => {
   process.env.NEXT_PUBLIC_SUPABASE_URL = BASE;
@@ -103,6 +110,9 @@ beforeEach(() => {
   erreurDues = null;
   expirees = 0;
   erreurExpirer = null;
+  echus = { faits: 0, echecs: 0, raison: null, boutiques: [] };
+  erreurEchus = null;
+  vitrines = [];
   toursCourriels = [];
   toursEquipe = [];
   toursLettres = [];
@@ -114,6 +124,9 @@ beforeEach(() => {
   globalThis.fetch = mock(async (url: string | URL | Request, init?: RequestInit) => {
     const fn = String(url).replace(`${BASE}/rest/v1/rpc/`, "");
     rpcs.push({ fn, args: JSON.parse(String(init?.body ?? "{}")) });
+    if (fn === "soldes_terminer_dues") {
+      return erreurEchus ? Response.json({ code: "P0001", message: erreurEchus, details: null, hint: null }, { status: 400 }) : Response.json(echus);
+    }
     if (fn === "commandes_expirer") {
       return erreurExpirer ? Response.json({ code: "P0001", message: erreurExpirer, details: null, hint: null }, { status: 400 }) : Response.json(expirees);
     }
@@ -128,6 +141,32 @@ const notes = (tache?: string) => rpcs.filter((r) => r.fn === "taches_noter" && 
 const tour = (partis: number, essayes: number, extra: Partial<Tour> = {}) => () => ({ partis, essayes, raison: null, erreur: null, ...extra });
 const tourL = (partis: number, essayes: number, extra: Partial<TourL> = {}) => () => ({ partis, essayes, restants: 0, raison: null, erreur: null, ...extra });
 
+describe("les prix barrés à leur dernier jour", () => {
+  test("rendus avant tout le reste ; la vitrine de chaque boutique se renouvelle ; le tour est noté", async () => {
+    echus = { faits: 2, echecs: 1, raison: "verrou", boutiques: ["nadia", "mourad"] };
+    const b = await viderFiles("heure");
+    expect(rpcs[0]).toEqual({ fn: "soldes_terminer_dues", args: { p_limite: 500 } });
+    expect(b.prix_barres).toEqual({ faits: 2, echecs: 1, raison: "verrou" });
+    expect(vitrines).toEqual(["nadia", "mourad"]);
+    expect(notes("prix_barres")).toEqual([expect.objectContaining({ p_ok: true, p_faits: 2, p_echecs: 1, p_detail: "verrou", p_declencheur: "heure" })]);
+  });
+  test("rien d'échu : rien de noté, mais une vitrine dont le panier a rendu les prix se renouvelle", async () => {
+    echus = { boutiques: ["nadia"] };
+    expect(await rendrePrixEchus("heure")).toEqual({ faits: 0, echecs: 0, raison: null });
+    expect(vitrines).toEqual(["nadia"]);
+    expect(notes("prix_barres")).toEqual([]);
+    echus = null;
+    expect(await rendrePrixEchus("heure")).toEqual({ faits: 0, echecs: 0, raison: null });
+  });
+  test("la base ne répond pas : le tour cassé est noté, et les autres files passent", async () => {
+    erreurEchus = "base occupée";
+    const b = await viderFiles("heure");
+    expect(b.prix_barres.raison).toBe("base occupée");
+    expect(notes("prix_barres")).toEqual([expect.objectContaining({ p_ok: false, p_detail: "base occupée" })]);
+    expect(notes("courriels")).toHaveLength(1);
+  });
+});
+
 describe("viderFiles — rien de dû", () => {
   test("un bilan tout à zéro ; les e-mails et SkanFact sont notés, pas les lettres", async () => {
     const b = await viderFiles("console");
@@ -136,10 +175,11 @@ describe("viderFiles — rien de dû", () => {
       skanfact: { faits: 0, echecs: 0, plus_tard: 0, boutiques: 0, raison: null },
       lettres: { faits: 0, echecs: 0, raison: null },
       expirations: { faits: 0, raison: null },
+      prix_barres: { faits: 0, echecs: 0, raison: null },
       indexnow: { faits: 0, echecs: 0, raison: null },
       search_console: { faits: 0, echecs: 0, raison: null },
     });
-    expect(rpcs.map((r) => r.fn)).toEqual(["commandes_expirer", "taches_noter", "taches_skanfact_dues", "taches_noter"]);
+    expect(rpcs.map((r) => r.fn)).toEqual(["soldes_terminer_dues", "commandes_expirer", "taches_noter", "taches_skanfact_dues", "taches_noter"]);
     expect(notes().map((n) => n.p_tache)).toEqual(["courriels", "skanfact"]);
   });
 
@@ -357,7 +397,7 @@ describe("viderFiles — les commandes jamais confirmées (commande.expiration_h
   test("d'abord, avant les e-mails (ceux des annulations partent dans le même passage) ; cinq cents au plus", async () => {
     expirees = 3;
     const b = await viderFiles("heure");
-    expect(rpcs[0]).toEqual({ fn: "commandes_expirer", args: { p_limite: 500 } });
+    expect(rpcs[1]).toEqual({ fn: "commandes_expirer", args: { p_limite: 500 } });
     expect(b.expirations).toEqual({ faits: 3, raison: null });
     expect(notes("expirations")[0]).toMatchObject({ p_tache: "expirations", p_declencheur: "heure", p_ok: true, p_faits: 3, p_echecs: 0, p_detail: null });
     expect(notes().map((n) => n.p_tache)).toEqual(["expirations", "courriels", "skanfact"]);

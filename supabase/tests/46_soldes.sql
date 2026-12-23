@@ -148,7 +148,7 @@ select throws_ok($$ select public.gestion_terminer_soldes(tests.id('A'), pg_temp
   'la lecture ne les termine pas');
 reset role; select tests.connecte('proprio_b');
 select is((select count(*)::integer from public.soldes where boutique_id = tests.id('A')), 0, 'une autre boutique ne voit pas les opérations de A');
-select ok(not has_function_privilege('anon', 'public.gestion_lancer_soldes(uuid, text, uuid, integer)', 'execute')
+select ok(not has_function_privilege('anon', 'public.gestion_lancer_soldes(uuid, text, uuid, integer, date)', 'execute')
           and not has_function_privilege('authenticated', 'private.prix_solde(bigint, integer)', 'execute'),
   'rien pour un visiteur ; l''arrondi reste interne');
 

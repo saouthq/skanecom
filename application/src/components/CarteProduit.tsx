@@ -11,7 +11,6 @@ import { couleurDeColoris } from "@/lib/coloris";
 import { ColorisCarte } from "./ColorisCarte";
 import { champ, t } from "@/lib/i18n";
 import { cheminDeDeclinaison, photoSurvol, urlFichier, urlPhoto } from "@/lib/photos";
-import { formatePrix } from "@/lib/prix";
 import { valeurAvecUnite } from "@/lib/caracteristiques";
 import { paliersDe } from "@/lib/paliers";
 import {
@@ -138,7 +137,7 @@ function CarteEditoriale({ produit, tailles, prixBarres = false, prioritaire = f
         {produit.marque ? <span className="ed-carte-marque">{produit.marque}</span> : null}
         <span className="ed-carte-ligne">
           <h3 className="ed-carte-nom">{champ(produit, "nom")}</h3>
-          {prix !== null ? <PrixCarte classe="ed-carte-prix" produitId={produit.id} variantes={produit.variantes} /> : null}
+          {prix !== null ? <PrixCarte classe="ed-carte-prix" produitId={produit.id} variantes={produit.variantes} barre={prixBarres} /> : null}
         </span>
         <NoteCarte note={produit.note} classe="ed-carte-note" />
         {couleurs.length === 1 || (couleurs.length === 0 && autres.length > 0) ? (
@@ -173,7 +172,6 @@ function CarteTechnique({ produit, tailles, prixBarres = false, prioritaire = fa
   const nom = champ(produit, "nom");
   const autres = declinaisons(produit);
   const couleurs = colorisDe(produit);
-  const prixBarre = unique && prixBarres && unique.prix_barre_millimes ? unique.prix_barre_millimes : null;
   // Les caractéristiques que la boutique montre sur la carte (B9) : l'alimentation, la plateforme de batterie…
   const pastilles = (produit.caracteristiques ?? []).filter((c) => c.en_carte).slice(0, 3);
 
@@ -215,8 +213,7 @@ function CarteTechnique({ produit, tailles, prixBarres = false, prioritaire = fa
         {prixMasques ? null : <EtatCarte produitId={produit.id} variantes={produit.variantes} />}
         {prix !== null ? (
           <p className="te-carte-prix">
-            <PrixCarte classe="prix-carte" produitId={produit.id} variantes={produit.variantes} fort ttc />
-            {prixBarre ? <s className="prix-barre">{formatePrix(prixBarre)}</s> : null}
+            <PrixCarte classe="prix-carte" produitId={produit.id} variantes={produit.variantes} fort ttc barre={prixBarres} />
           </p>
         ) : null}
         {!prixMasques && unique && unique.stock > 0 && unique.stock >= minimumVariante(unique) ? (
