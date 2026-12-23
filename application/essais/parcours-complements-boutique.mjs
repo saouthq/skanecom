@@ -871,6 +871,8 @@ await etape("la gérante valide le compte professionnel", async () => {
   await capture(dar, "cb-dar-pros-demande", true);
   await t.envoie(dar, ligne.getByRole("button", { name: "Valider" }));
   verifie((await message(dar)).includes("Compte professionnel ouvert : ses prix pro s'affichent dès sa prochaine visite."), `validé (« ${espaces(await message(dar))} »)`);
+  // La réponse part au client si la boutique lui écrit ; sinon l'écran dit à l'équipe de le prévenir (testeurs du 23/12, N033).
+  verifie(/Le client est prévenu par|Aucun message n'est parti/.test(espaces(await message(dar))), "et l'écran dit si le client l'apprend par un message");
   verifie(await dar.locator("li.pro-ligne", { hasText: RAISON_PRO }).count() === 0, "il quitte les demandes");
   await clic(dar, dar.locator(".onglets a", { hasText: "Comptes ouverts" }));
   await dar.waitForURL(/filtre=valides/);

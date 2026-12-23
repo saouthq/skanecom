@@ -14,6 +14,8 @@ import { creeTesteur } from "./testeur.mjs";
    compte.verification) : http://127.0.0.1:54321/email-dev/dernier?email=…
    Jeu de démo requis (supabase/seed.sql), base fraîche de préférence : les
    numéros de commande vérifiés sont les premiers de chaque boutique.
+   PARTIES=selma,telephone,promo,pack,precommande,quincaillerie,compte,acheteur :
+   n'en jouer que certaines (« compte » annule la commande de « selma »).
    ========================================================================== */
 
 const t = creeTesteur();
@@ -23,6 +25,8 @@ const Q = t.adresse("quincaillerie.localhost");
 const RELAIS = process.env.RELAIS ?? "http://127.0.0.1:54321";
 const navigateur = await t.navigateur();
 const annee = new Date().getFullYear();
+const PARTIES = (process.env.PARTIES ?? "selma,telephone,promo,pack,precommande,quincaillerie,compte,acheteur").split(",").map((x) => x.trim());
+const joue = (partie) => PARTIES.includes(partie);
 
 async function codeRecu(numero) {
   for (let i = 0; i < 40; i++) {
@@ -84,8 +88,8 @@ async function remplitAdresse(page, { nom, adresse, ville, gouvernorat }) {
 }
 
 /* ------------------------------------------------------------------ */
-console.log("\n== 1. Maison Selma (gabarit éditorial), grand écran ==");
-{
+if (joue("selma")) {
+  console.log("\n== 1. Maison Selma (gabarit éditorial), grand écran ==");
   // Cette cliente a accepté les pixels de Selma (supabase/seed-pixels.sql) : le
   // tunnel et la page de fin leur disent la commande (scripts : le bouchon du testeur).
   const ctx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR", consentementPub: "accepte" });
@@ -314,8 +318,8 @@ console.log("\n== 1. Maison Selma (gabarit éditorial), grand écran ==");
 }
 
 /* ------------------------------------------------------------------ */
-console.log("\n== 2. Maison Selma, sur téléphone ==");
-{
+if (joue("telephone")) {
+  console.log("\n== 2. Maison Selma, sur téléphone ==");
   const ctx = await navigateur.newContext({
     viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "fr-FR",
   });
@@ -460,8 +464,8 @@ console.log("\n== 2. Maison Selma, sur téléphone ==");
 }
 
 /* ------------------------------------------------------------------ */
-console.log("\n== 2 bis. Maison Selma : un code promo, au clavier ==");
-{
+if (joue("promo")) {
+  console.log("\n== 2 bis. Maison Selma : un code promo, au clavier ==");
   // Selma a le module promotions (supabase/seed-promotions.sql) : BIENVENUE10
   // (−10 % dès 100 TND, une fois par client), LIVRAISON (offerte dès 150 TND).
   const ctx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" });
@@ -557,8 +561,8 @@ console.log("\n== 2 bis. Maison Selma : un code promo, au clavier ==");
 }
 
 /* ------------------------------------------------------------------ */
-console.log("\n== 2 ter. Maison Selma : un pack, commandé ==");
-{
+if (joue("pack")) {
+  console.log("\n== 2 ter. Maison Selma : un pack, commandé ==");
   // Selma a ses packs (supabase/seed-lots.sql) : « La tenue du week-end », la
   // chemise en lin et les mocassins, 359,000 au lieu de 408,000.
   const ctx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" });
@@ -614,8 +618,8 @@ console.log("\n== 2 ter. Maison Selma : un pack, commandé ==");
 }
 
 /* ------------------------------------------------------------------ */
-console.log("\n== 2 quater. Maison Selma : une précommande sur arrivage ==");
-{
+if (joue("precommande")) {
+  console.log("\n== 2 quater. Maison Selma : une précommande sur arrivage ==");
   // Selma a allumé les précommandes et annoncé « Le conteneur de Marseille »
   // (supabase/seed-precommandes.sql) : le polo vert olive XL, épuisé, en
   // apporte six. La fiche le propose, la commande attend l'arrivage.
@@ -660,8 +664,8 @@ console.log("\n== 2 quater. Maison Selma : une précommande sur arrivage ==");
 }
 
 /* ------------------------------------------------------------------ */
-console.log("\n== 3. Quincaillerie du Sud (gabarit technique), grand écran ==");
-{
+if (joue("quincaillerie")) {
+  console.log("\n== 3. Quincaillerie du Sud (gabarit technique), grand écran ==");
   const ctx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" });
   const page = await ctx.newPage();
   t.espion(page, "quincaillerie-commande");
@@ -882,6 +886,14 @@ console.log("\n== 3. Quincaillerie du Sud (gabarit technique), grand écran ==")
     await clic(page, espace.getByRole("button", { name: "Demander un compte pro" }));
     await clic(page, page.getByLabel("Raison sociale"));
     await tape(page, "Atelier Hédi");
+    // Le même contrôle qu'à la facture (testeurs du 23/12, N031) : sans sa lettre, le matricule est refusé ici, pas à la commande.
+    await clic(page, page.getByLabel("Matricule fiscal"));
+    await tape(page, "7654321");
+    await clic(page, espace.getByRole("button", { name: "Envoyer la demande" }));
+    verifie((await espace.innerText()).includes("sept chiffres et une lettre") && await page.evaluate(() => document.activeElement?.getAttribute("name")) === "matricule_fiscal",
+      "un matricule sans sa lettre : refusé tout de suite, le curseur dessus");
+    await page.keyboard.press("End");
+    await tape(page, "B/A/000");
     await clic(page, espace.getByRole("button", { name: "Envoyer la demande" }));
     await page.locator(".pro-espace[data-statut=demande]").waitFor({ timeout: 8000 });
     verifie((await espace.innerText()).includes("Demande envoyée"), "la demande part, la page le dit");
@@ -911,6 +923,11 @@ console.log("\n== 3. Quincaillerie du Sud (gabarit technique), grand écran ==")
     // Le devis lit la session de l'acheteur, comme la commande : même prix des deux côtés.
     await page.locator(".tunnel-tarif-pro").waitFor({ timeout: 8000 });
     verifie((await page.locator(".tunnel-tarif-pro").innerText()).includes("18,000"), "le récapitulatif : tarif pro, 18 TND d'économie");
+    // La facture reprend la société du compte professionnel (N032).
+    await clic(page, page.getByLabel(/Je veux une facture au nom d'une société/));
+    const societe = await page.locator(".tunnel-facture-champs input:not([type=checkbox])").evaluateAll((l) => l.map((x) => x.value));
+    verifie(societe[0] === "Atelier Hédi" && societe[1] === "7654321B/A/000" && (await page.locator(".tunnel-facture-champs").innerText()).includes("Reprise de votre compte professionnel"),
+      `la facture au nom de sa société, sans rien retaper (${societe.join(" · ")})`);
     await capture(page, "quincaillerie-tunnel-tarif-pro");
     // Les cartes d'un rayon aussi : « Pro » et le prix pro, en une lecture pour la page.
     await page.goto(Q + "/categorie/outillage", { waitUntil: "networkidle" });
@@ -998,8 +1015,8 @@ console.log("\n== 3. Quincaillerie du Sud (gabarit technique), grand écran ==")
   await ctx.close();
 }
 
-console.log("\n== Supprimer mon compte, au téléphone (Maymar) ==");
-{
+if (joue("compte")) {
+  console.log("\n== Supprimer mon compte, au téléphone (Maymar) ==");
   const M = t.adresse("maymar.localhost");
   const tel = await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "fr-FR" });
   const p = await tel.newPage();
@@ -1097,6 +1114,213 @@ console.log("\n== Supprimer mon compte, au téléphone (Maymar) ==");
     await capture(p, "compte-commander-a-nouveau");
   });
   await tel.close();
+}
+
+/* ------------------------------------------------------------------
+   Ce que vit l'acheteur (testeurs du 23/12) : au téléphone d'abord, puis au
+   bureau. Chaque passage a son numéro ; le stock et la commande sont rendus.
+   ------------------------------------------------------------------ */
+if (joue("acheteur")) {
+  const SELMA = "00000000-0000-4000-8000-000000000003";
+  const cle = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+  const service = { apikey: cle, authorization: `Bearer ${cle}`, "content-type": "application/json" };
+  const lis = async (chemin) => (await fetch(`${RELAIS}/rest/v1/${chemin}`, { headers: service })).json();
+  /** Le stock d'une déclinaison, mené à n par la voie prévue (public.mouvement_stock) ; rend celui d'avant. */
+  const stock = async (sku, n) => {
+    const [v] = await lis(`variantes?boutique_id=eq.${SELMA}&sku=eq.${sku}&select=id,stock`);
+    if (v.stock !== n) {
+      const r = await fetch(`${RELAIS}/rest/v1/rpc/mouvement_stock`, { method: "POST", headers: service,
+        body: JSON.stringify({ p_boutique_id: SELMA, p_variante_id: v.id, p_delta: n - v.stock, p_motif: "correction", p_commentaire: "parcours de commande" }) });
+      if (!r.ok) throw new Error(`stock ${sku} : ${await r.text()}`);
+    }
+    return v.stock;
+  };
+  const plat = async (l) => (await l.innerText()).replace(/\s+/g, " ").trim();
+
+  // Un numéro neuf à chaque passage : l'adresse d'un passage d'avant reviendrait dans les champs.
+  const neuf = Number(String(Date.now()).slice(-5));
+  for (const [nom, options, rang] of [
+    ["au téléphone", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, 1],
+    ["au bureau", { viewport: { width: 1440, height: 900 } }, 2],
+  ]) {
+    const numero = `26${rang}${String(neuf).padStart(5, "0")}`;
+    const lisible = numero.replace(/(\d{2})(\d{3})(\d{3})/, "$1 $2 $3");
+    console.log(`\n== 4. Ce que vit l'acheteur, ${nom} (Maison Selma) ==`);
+    const ctx = await navigateur.newContext({ locale: "fr-FR", ...options });
+    const p = await ctx.newPage();
+    // Le stock qui manque se dit par un 409 du serveur : c'est ce qu'on éprouve.
+    t.espion(p, `acheteur-${options.isMobile ? "tel" : "bureau"}`, (_url, texte) => /status of 409/.test(texte));
+    const vue = options.isMobile ? "tel" : "bureau";
+    const taille = (x) => p.locator(".fiche-achat button.valeur", { hasText: new RegExp(`^${x}$`) });
+    const etat = () => plat(p.locator(".fiche-stock"));
+    const quantite = () => p.locator(".achat .qte-saisie");
+    const dansLePanier = () => p.locator(".bouton-panier").first().getAttribute("aria-label");
+    let commande = null;
+    const avant = { L: await stock("SEL01-TER-L", 1), S: await stock("SEL01-TER-S", 6) };
+
+    await etape("la fiche : le stock d'une taille quand on l'a choisie, et celui de maintenant", async () => {
+      await p.goto(S + "/produit/robe-bretelles-terracotta", { waitUntil: "networkidle" });
+      verifie(await etat() === "En stock", `aucune taille choisie : pas de nombre (« ${await etat()} »)`);
+      await clic(p, taille("L"));
+      verifie(await etat() === "Dernière pièce en L", `L choisie : « ${await etat()} »`);
+      await capture(p, `acheteur-${vue}-fiche-taille`);
+      // Une autre cliente la prend : la page servie est la même (cinq minutes de cache), le stock non.
+      await stock("SEL01-TER-L", 0);
+      await p.reload({ waitUntil: "networkidle" });
+      await taille("L").waitFor();
+      await p.waitForFunction(() => [...document.querySelectorAll(".fiche-achat button.valeur")].some((b) => b.textContent?.trim().startsWith("L") && (b.disabled || b.hasAttribute("data-epuise") || /épuis/i.test(b.getAttribute("aria-label") ?? ""))), null, { timeout: 8000 });
+      verifie(true, "vendue entre-temps : rechargée, la page dit L épuisée");
+    });
+
+    await etape("une quantité mal tapée, un bouton appuyé deux fois", async () => {
+      await clic(p, taille("S"));
+      await quantite().fill("2,5");
+      await p.keyboard.press("Enter");
+      verifie(await quantite().inputValue() === "2" && await p.locator(".fiche-achat .qte-note").count() === 1, `« 2,5 » : 2, et la fiche le dit (« ${await plat(p.locator(".fiche-achat .qte-note"))} »)`);
+      await quantite().fill("1");
+      await p.keyboard.press("Enter");
+      await p.locator(".achat .btn-ajout").dblclick();
+      await p.locator(".confirmation-ajout").waitFor({ timeout: 4000 });
+      verifie(/1 article/.test(await dansLePanier() ?? ""), `deux appuis coup sur coup : un seul article (« ${await dansLePanier()} »)`);
+    });
+
+    await etape("le panier dit ce qui reste ; « retour » le referme sans quitter la fiche", async () => {
+      await pause(900);
+      await p.goto(S + "/produit/robe-bretelles-terracotta?taille=S", { waitUntil: "networkidle" });
+      await clic(p, p.locator(".bouton-panier").first());
+      const tiroir = p.locator(".tiroir-panier[role=dialog]");
+      await tiroir.waitFor();
+      await tiroir.locator(".qte-saisie").first().fill("20");
+      await p.keyboard.press("Enter");
+      const ramener = tiroir.getByRole("button", { name: /^Ramener à 6/ });
+      await ramener.waitFor({ timeout: 8000 });
+      verifie(/6/.test(await plat(tiroir.locator(".panier-manque").first())), `vingt demandées, six en stock : « ${await plat(tiroir.locator(".panier-manque").first())} »`);
+      await capture(p, `acheteur-${vue}-panier-manque`);
+      await clic(p, ramener);
+      await p.waitForFunction(() => document.querySelector(".tiroir-panier .qte-saisie")?.value === "6", null, { timeout: 5000 });
+      verifie(await tiroir.locator(".panier-manque").count() === 0, "ramenée à six d'un geste, l'alerte s'en va");
+      await tiroir.locator(".qte-saisie").first().fill("1");
+      await p.keyboard.press("Enter");
+      await pause(500);
+      await p.goBack();
+      await tiroir.waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+      verifie(await tiroir.count() === 0 && /robe-bretelles/.test(p.url()), "« retour » ferme le panier ; la fiche est toujours là");
+    });
+
+    await etape("la commande : un nom qui n'en est pas un, puis la page de fin", async () => {
+      await p.goto(S + "/commande", { waitUntil: "networkidle" });
+      await confirmeNumero(p, numero, lisible);
+      await remplitAdresse(p, { nom: "98104566", adresse: "12 rue de Marseille", ville: "Tunis", gouvernorat: "Tunis" });
+      verifie((await plat(p.locator(".tunnel-livraison"))).includes("Livraison vers Tunis"), `la région du client, pas le nom de la zone (« ${await plat(p.locator(".tunnel-livraison"))} »)`);
+      await p.locator(".tunnel-conditions input[type=checkbox]").check();
+      await clic(p, p.locator(".tunnel-bouton"));
+      await p.locator(".tunnel-doute").waitFor({ timeout: 5000 });
+      verifie(!/merci/.test(p.url()), `un numéro à la place du nom : la page demande d'abord (« ${(await plat(p.locator(".tunnel-doute"))).slice(0, 90)} »)`);
+      await capture(p, `acheteur-${vue}-doute`);
+      await p.getByLabel("Nom et prénom").fill("Amira Gharbi");
+      await clic(p, p.locator(".tunnel-bouton"));
+      await p.waitForURL(/\/commande\/merci/, { timeout: 15000 });
+      await p.locator(".garder").waitFor({ timeout: 8000 });
+      commande = (await p.locator(".garder").innerText()).match(/SEL-\d{4}-\d{5}/)?.[0] ?? null;
+      verifie(Boolean(commande) && (await plat(p.locator(".merci"))).includes("Une faute ?"), `la page de fin : le numéro à garder (${commande}), et de quoi corriger une faute`);
+      verifie(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "rien ne déborde en largeur");
+      await capture(p, `acheteur-${vue}-merci`, true);
+    });
+
+    await etape("« Mes commandes » : corriger l'adresse avant l'appel", async () => {
+      await p.goto(S + "/compte#commandes", { waitUntil: "networkidle" });
+      const carte = p.locator(".compte-carte", { hasText: commande });
+      await clic(p, carte.getByRole("button", { name: /Corriger le nom/ }));
+      const f = p.locator(".corriger");
+      await f.getByLabel(/^Adresse/).first().fill("14 avenue Habib Bourguiba");
+      await capture(p, `acheteur-${vue}-corriger`);
+      await clic(p, f.locator("button[type=submit]"));
+      await p.locator(".corriger-faite").waitFor({ timeout: 8000 });
+      const [c] = await lis(`commandes?numero=eq.${commande}&select=livraison_ligne1,contact_nom`);
+      verifie(c.livraison_ligne1 === "14 avenue Habib Bourguiba" && c.contact_nom === "Amira Gharbi", `« ${await plat(p.locator(".corriger-faite"))} » : la boutique lit la bonne adresse (${c.livraison_ligne1})`);
+    });
+
+    await etape("sans compte : l'exemple d'un vrai numéro, la commande, et sa correction", async () => {
+      const autre = await navigateur.newContext({ locale: "fr-FR", ...options });
+      const q = await autre.newPage();
+      t.espion(q, `suivi-${vue}`);
+      await q.goto(S + "/suivi", { waitUntil: "networkidle" });
+      verifie(await q.locator("#suivi-numero").getAttribute("placeholder") === `SEL-${annee}-00012`, "l'exemple porte le début des numéros de la boutique, pas « CMD »");
+      await clic(q, q.locator("#suivi-numero"));
+      await tape(q, commande);
+      await clic(q, q.locator("#suivi-telephone"));
+      await tape(q, lisible);
+      await q.keyboard.press("Enter");
+      const r = q.locator(".suivi-resultat");
+      await r.waitFor({ timeout: 8000 });
+      verifie(!(await r.innerText()).includes("Bourguiba"), "un numéro et un téléphone ne suffisent pas à lire l'adresse");
+      await clic(q, r.getByRole("button", { name: /Corriger le nom/ }));
+      await q.getByLabel("Nom et prénom").fill("Amira Ben Gharbi");
+      await capture(q, `acheteur-${vue}-suivi-corriger`);
+      await clic(q, q.locator(".corriger button[type=submit]"));
+      await q.locator(".corriger-faite").waitFor({ timeout: 8000 });
+      const [c] = await lis(`commandes?numero=eq.${commande}&select=livraison_ligne1,contact_nom`);
+      verifie(c.contact_nom === "Amira Ben Gharbi" && c.livraison_ligne1.includes("Bourguiba"), "le nom corrigé sans compte ; l'adresse n'a pas bougé");
+      await autre.close();
+    });
+
+    await etape("se déconnecter ne laisse rien sur l'appareil", async () => {
+      await p.goto(S + "/commande/merci", { waitUntil: "networkidle" });
+      verifie((await p.locator("main").innerText()).includes(commande), "connectée : sa page de fin est encore là");
+      await p.goto(S + "/compte#commandes", { waitUntil: "networkidle" });
+      await clic(p, p.getByRole("button", { name: "Se déconnecter" }).first());
+      await p.getByLabel("Téléphone").waitFor({ timeout: 10000 });
+      await p.goto(S + "/commande/merci", { waitUntil: "networkidle" });
+      const reste = await p.locator("main").innerText();
+      verifie(!reste.includes(commande) && !reste.includes("Amira"), "déconnectée : ni le numéro, ni le nom");
+    });
+
+    await etape("le filtre de prix compte juste ; les cartes se comprennent à l'oreille ; la bulle ne cache rien", async () => {
+      await p.goto(S + "/catalogue", { waitUntil: "networkidle" });
+      const carte = await p.locator(".ed-carte", { hasText: "Robe à bretelles en lin" }).first().ariaSnapshot();
+      verifie(/\d TND/.test(carte) && /Noté \d,\d sur 5, \d+ avis/.test(carte) && !/\dTND/.test(carte), "au lecteur d'écran : le prix et sa monnaie séparés, la note dite une fois");
+      await clic(p, p.locator(".btn-filtrer").first());
+      const f = p.locator(".tiroir-filtres");
+      const voir = f.locator("[data-voir]");
+      const tous = Number((await plat(voir)).match(/\d+/)?.[0]);
+      await clic(p, f.locator("input[name=max]"));
+      await tape(p, "200");
+      await p.waitForFunction((n) => { const m = document.querySelector(".tiroir-filtres [data-voir]")?.textContent?.match(/\d+/); return m && Number(m[0]) < n; }, tous, { timeout: 8000 });
+      const annonces = Number((await plat(voir)).match(/\d+/)?.[0]);
+      verifie(await p.evaluate(() => document.activeElement?.getAttribute("name")) === "max", "le curseur n'a pas quitté le champ");
+      await capture(p, `acheteur-${vue}-filtre-prix`);
+      await clic(p, voir);
+      await p.waitForURL(/prix=/);
+      await p.waitForLoadState("networkidle");
+      verifie(await p.locator(".ed-listing .ed-carte").count() === annonces, `« Voir les ${annonces} résultats » (sur ${tous}) : on en trouve ${await p.locator(".ed-listing .ed-carte").count()}`);
+      await p.goto(S + "/", { waitUntil: "networkidle" });
+      let cache = 0;
+      for (let y = 0; y < 3600; y += 600) {
+        // Au téléphone, elle revient quand on remonte un peu.
+        await p.evaluate((v) => { scrollTo({ top: v + 60, behavior: "instant" }); }, y);
+        await pause(80);
+        await p.evaluate((v) => { scrollTo({ top: v, behavior: "instant" }); }, y);
+        await pause(750);
+        cache += await p.evaluate(() => {
+          const b = document.querySelector(".whatsapp-flottant");
+          if (!b || getComputedStyle(b).opacity === "0") return 0;
+          const r = b.getBoundingClientRect();
+          const dessous = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2).find((e) => !e.closest(".whatsapp-flottant"));
+          const geste = dessous?.closest("button, input, select, label, summary, a[href]");
+          return geste && !(geste.matches("a") && geste.getBoundingClientRect().height > 120) ? 1 : 0;
+        });
+      }
+      verifie(cache === 0, "à chaque arrêt, la bulle WhatsApp ne couvre aucun bouton");
+    });
+
+    // Rendre : la commande annulée (son stock revient), les deux tailles comme avant.
+    if (commande) {
+      await fetch(`${RELAIS}/rest/v1/commandes?numero=eq.${commande}`, { method: "PATCH", headers: { ...service, prefer: "return=minimal" }, body: JSON.stringify({ statut: "annulee" }) });
+    }
+    await stock("SEL01-TER-L", avant.L);
+    await stock("SEL01-TER-S", avant.S);
+    await ctx.close();
+  }
 }
 
 await navigateur.close();
