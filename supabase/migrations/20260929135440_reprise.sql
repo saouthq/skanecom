@@ -51,6 +51,7 @@ create table public.commande_reprises (
   cree_le           timestamptz not null default now(),
   close_le          timestamptz,
   issue             text check (issue in ('revenue', 'annulee')),
+  unique (boutique_id, id),
   constraint commande_reprises_close check ((close_le is null) = (issue is null)),
   constraint commande_reprises_commande_fk foreign key (boutique_id, commande_id) references public.commandes (boutique_id, id) on delete cascade
 );
