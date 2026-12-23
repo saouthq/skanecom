@@ -206,6 +206,8 @@ const FIXES = MODELES.filter((m) => !variable(m));
 const VARIABLES = MODELES.filter((m) => variable(m) && m !== INCONNU)
   .sort((a, b) => b.split("/").filter((s) => !s.startsWith("[")).length - a.split("/").filter((s) => !s.startsWith("[")).length);
 function modeleDe(chemin) {
+  // Un fichier à télécharger (« importer/modele.csv ») n'est pas un écran, même là où un écran attend un numéro.
+  if (/\.[a-z]{2,4}$/.test(chemin)) return null;
   const f = FIXES.find((m) => adresseFixe(m) === chemin);
   return f ?? VARIABLES.find((m) => motif(m).test(chemin)) ?? null;
 }
@@ -407,7 +409,7 @@ const affichee = (o, chemin) => !o.panne && o.statut === 200 && o.coquille && !o
 /* ---------------------------------------------------------------------------
    L'état partagé des étapes (la matrice s'écrit à la fin, même après un arrêt).
    --------------------------------------------------------------------------- */
-const essai = { ticket: null, arrivage: null, attribut: null };
+const essai = { ticket: null, arrivage: null, attribut: null, fichier: null };
 const nomArrivage = `Essai des rôles ${MARQUE}`;
 const nomAttribut = `Essai rôles ${MARQUE}`;
 const exemples = new Map(); // modèle → adresse concrète
@@ -495,6 +497,15 @@ async function creations(proprio) {
     await capture(page, "proprietaire-arrivage-annonce");
   });
 
+  await etape("propriétaire : un fichier de caisse déposé, pour avoir ses colonnes à choisir (rien n'est importé)", async () => {
+    const page = proprio.page;
+    await page.goto(`${C}${BASE}/produits/importer`, { waitUntil: "networkidle" });
+    await page.locator("#fichier").setInputFiles({ name: `essai-roles-${MARQUE}.csv`, mimeType: "text/csv", buffer: Buffer.from("REF;DESIGNATION;PV TTC\nESSAI-1;Article d'essai;10,000\n") });
+    await t.envoie(page, page.getByRole("button", { name: "Continuer" }));
+    essai.fichier = /\/importer\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? null;
+    verifie(Boolean(essai.fichier), "le fichier est lu, ses colonnes se choisissent ; laissé là, il ne change rien au catalogue");
+  });
+
   await etape("propriétaire : une caractéristique sans valeur, pour avoir « Compléter » à ouvrir", async () => {
     const page = proprio.page;
     await page.goto(`${C}${BASE}/produits/caracteristiques`, { waitUntil: "networkidle" });
@@ -551,6 +562,7 @@ async function adressesExemple(proprio) {
     // Ce que le propriétaire vient de créer passe d'abord (un passage interrompu a pu laisser les siens) ;
     // puis ce qu'aucun lien ne donne.
     if (essai.ticket) exemples.set("assistance/[numero]", `${BASE}/assistance/${essai.ticket}`);
+    if (essai.fichier) exemples.set("produits/importer/[id]", `${BASE}/produits/importer/${essai.fichier}`);
     if (essai.arrivage) exemples.set("produits/arrivages/[id]", `${BASE}/produits/arrivages/${essai.arrivage}`);
     if (essai.attribut && aParametre.includes("produits/caracteristiques/completer")) {
       exemples.set("produits/caracteristiques/completer", `${BASE}/produits/caracteristiques/completer?a=${essai.attribut}`);
