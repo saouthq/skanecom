@@ -36,6 +36,7 @@ type Abonnement = {
 };
 
 const MOIS = new Intl.DateTimeFormat("fr-FR", { month: "long", timeZone: "UTC" });
+const LE = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" });
 const nombre = (n: number) => n.toLocaleString("fr-FR");
 
 /* ============================================================================
@@ -181,7 +182,7 @@ export default async function PageAbonnement({ params, searchParams }: {
               {identite.piece ? (
                 <div className="ab-piece">
                   <p><b>{identite.piece.nom}</b><br />{pieceDite(identite.piece)}</p>
-                  <p className="aide">Donnée le {jourLisible(identite.piece.donnee_le)}. {identite.piece.lue_le ? `SkanEcom l'a lue le ${jourLisible(identite.piece.lue_le)}, pour votre facture.` : "SkanEcom ne l'a pas encore lue."}</p>
+                  <p className="aide">Donnée le {LE.format(new Date(identite.piece.donnee_le))}. {identite.piece.lue_le ? `SkanEcom l'a lue le ${LE.format(new Date(identite.piece.lue_le))}, pour votre facture.` : "SkanEcom ne l'a pas encore lue."}</p>
                   <Confirmation id="retirer-piece" declencheur="Retirer" classeDeclencheur="btn btn-fantome btn-petit" titre="Retirer votre pièce d'identité ?"
                     texte="Son numéro est effacé pour de bon. Sans matricule ni pièce d'identité, SkanEcom ne peut pas établir votre prochaine facture."
                     action={`/gestion/${slug}/abonnement/identite`} champs={{ geste: "retirer" }} bouton="Retirer" />

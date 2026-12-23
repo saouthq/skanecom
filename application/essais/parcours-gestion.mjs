@@ -4721,7 +4721,7 @@ if (section("12")) {
   const lieuNomme = (nom) => page.locator(".lx-lieu").filter({ has: page.locator(`.lx-quoi b:text-is("${nom}")`) });
   let retrait = "", colis = "";
 
-  await etape("un seul stock : ni lieu ni rôle de magasin à l'écran", async () => {
+  await etape("un seul stock : aucun lieu à l'écran ; les rôles de magasin, eux, se donnent déjà", async () => {
     await regle("stock.lieux", false);
     for (const c of ["compte.obligatoire", "commande.max_en_attente", "commande.max_par_visiteur"]) await regle(c, REGLAGES[c]);
     await connexion(page, "gerant@quincaillerie.test");

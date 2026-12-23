@@ -43,6 +43,16 @@ describe("l'archive des données", () => {
     expect(appels.at(-1)).toEqual(["gestion_export_fini", { p_boutique_id: "b1", p_quoi: "tout" }]);
   });
 
+  test("le catalogue : l'adresse entière de chaque photo", async () => {
+    const { rpc } = base();
+    const ligne = { reference: "VAL-1", lieux: {}, options: {}, caracteristiques: {}, photos: ["maymar/a.webp"] };
+    const avecUne = async (nom: string, args: Record<string, unknown>) =>
+      nom === "gestion_export_catalogue" ? { data: { lieux: [], axes: [], attributs: [], pros: false, achats: false, lignes: [ligne] }, error: null } : rpc(nom, args);
+    const z = await lis((await reponseExport(avecUne, B, "tout", 1, REQ)) as Response);
+    const catalogue = Object.entries(z).find(([n]) => /catalogue/i.test(n) && n.endsWith(".csv"))!;
+    expect(strFromU8(catalogue[1])).toMatch(/https:\/\/[^ ;"]*maymar\/a\.webp/);
+  });
+
   test("une erreur en route coupe le téléchargement, et n'est pas notée comme rendue", async () => {
     const { rpc, appels } = base({ erreur: { sur: "gestion_export_tables", hint: "role" } });
     let referme = 0;

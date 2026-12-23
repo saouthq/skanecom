@@ -24,7 +24,7 @@ export function BandeauSuspension({ s, slug }: { s: EtatArret; slug: string }) {
           <b>
             {s.fermee ? `Votre boutique est fermée${depuis}.` : `Votre vitrine est suspendue par SkanEcom${depuis}${s.motif ? ` · ${MOTIFS_SUSPENSION[s.motif] ?? s.motif}` : ""}.`}
           </b>{" "}
-          {s.message ? <>« {s.message} » </> : null}
+          {s.message ? <>«&nbsp;{s.message}&nbsp;» </> : null}
           {s.fermee ? (
             <>
               Vos commandes en cours restent à finir ici.

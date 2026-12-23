@@ -359,6 +359,10 @@ describe("changementsJournal — « avant → après »", () => {
     expect(dit("boutique.statut", { statut: "gelee" }, { statut: "archivee" })).toEqual(["gelee → archivee"]);
     expect(dit("boutique.statut", null, null)).toEqual([]);
   });
+  test("l'adresse de connexion d'un compte", () => {
+    expect(dit("compte.adresse", { email: "a@x.test" }, { email: "b@x.test" })).toEqual(["a@x.test → b@x.test"]);
+    expect(dit("compte.adresse", null, { email: "b@x.test" })).toEqual([]);
+  });
   test("l'étape d'un prospect, avec son nom", () => {
     expect(dit("prospect.etape", { etape: "a_contacter" }, { etape: "perdu", motif: "Essai" }, "Épicerie")).toEqual(["Épicerie : À contacter → Perdu"]);
     expect(dit("prospect.etape", { etape: "x" }, { etape: "y" })).toEqual(["x → y"]);

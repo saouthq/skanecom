@@ -96,7 +96,7 @@ export async function rendreDocument(d: { chemin: string; nom: string } | null):
   const type = TYPES[d.chemin.split(".").pop() as TypeDocument];
   return new Response(clair, {
     headers: {
-      "content-type": type, "x-content-type-options": "nosniff", "content-security-policy": "sandbox; default-src 'none'", "cache-control": "private, no-store",
+      "content-type": type, "x-content-type-options": "nosniff", "cache-control": "private, no-store",
       "content-disposition": `attachment; filename="${d.nom.normalize("NFD").replace(/[^\x20-\x7e]/g, "").replace(/["\\]/g, "")}"; filename*=UTF-8''${encodeURIComponent(d.nom)}`,
     },
   });

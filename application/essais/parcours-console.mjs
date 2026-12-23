@@ -1234,13 +1234,16 @@ await etape("la liste de l'équipe suit : invitations acceptées, journal", asyn
 
 await etape("le seul propriétaire ne peut pas perdre son accès", async () => {
   await page.goto(`${CONSOLE}/boutiques/${SLUG}/equipe`, { waitUntil: "networkidle" });
-  await envoie(page, ligneDe(GERANT).getByRole("button", { name: "Retirer l'accès" }));
+  await clic(page, ligneDe(GERANT).getByRole("button", { name: "Retirer l'accès" }));
+  await envoie(page, page.getByRole("dialog").getByRole("button", { name: /retirer/i }));
   await page.waitForURL(/erreur=/);
   verifie((await page.getByRole("alert").innerText()).includes("au moins un propriétaire actif"), `refusé : « ${await page.getByRole("alert").innerText()} »`);
 });
 
 await etape("retirer l'accès : elle est dehors aussitôt ; le rendre", async () => {
-  await envoie(page, ligneDe(APPELS).getByRole("button", { name: "Retirer l'accès" }));
+  // Un second geste le confirme : la personne est dehors tout de suite (alpha, console N061).
+  await clic(page, ligneDe(APPELS).getByRole("button", { name: "Retirer l'accès" }));
+  await envoie(page, page.getByRole("dialog").getByRole("button", { name: /retirer/i }));
   await page.waitForURL(/ok=/);
   verifie((await ligneDe(APPELS).innerText()).includes("Accès retiré"), "la liste la montre sans accès");
   const r = await brut(appels, "GET", `/gestion/${SLUG}`);
@@ -1925,9 +1928,11 @@ await etape("le client : ses coordonnées notées, puis appelé d'un geste", asy
 await etape("suspendre en disant pourquoi : l'équipe de la boutique le lit", async () => {
   await page.goto(`${CONSOLE}/boutiques/${SLUG}`, { waitUntil: "networkidle" });
   await clic(page, page.locator("summary", { hasText: "Suspendre la boutique" }));
+  verifie(await page.locator(".fb-suspendre input[name=prevenir]").isChecked(), "prévenir ses propriétaires par e-mail est proposé d'office");
   await page.locator("#su-motif").selectOption("impaye");
   await page.locator("#su-message").fill("Votre abonnement d'octobre reste à régler : appelez-nous pour rouvrir.");
   await envoie(page, page.getByRole("button", { name: "Suspendre maintenant" }));
+  verifie((await page.locator("main").innerText()).includes(`Un e-mail est parti à ${GERANT}`), `le propriétaire l'apprend par e-mail (${GERANT})`);
   verifie((await page.locator(".fb-suspension").innerText()).includes("Abonnement impayé") && (await page.locator(".fb-suspension").innerText()).includes("appelez-nous"),
     "la fiche dit la suspension, son motif et le message");
   const tel = await navigateur.newContext(TELEPHONE);
@@ -1974,7 +1979,9 @@ await etape("facturation : retrouver le client SkanFact par son matricule, et le
   await clic(page, page.getByRole("link", { name: "Facturation" }));
   await page.waitForURL(new RegExp(`/boutiques/${SLUG}/facturation$`));
   await page.locator("#fa-identifiant").waitFor();
+  // Le champ part du matricule de la fiche du client : on le remplace, comme on le ferait à la main.
   await clic(page, page.locator("#fa-identifiant"));
+  await page.keyboard.press("ControlOrMeta+a");
   await tape(page, "7654321 b/a/000");
   await page.keyboard.press("Enter");
   await page.waitForURL(/identifiant=/);
@@ -2178,9 +2185,14 @@ await etape("le cycle de vie : renommer, cloner la configuration, fermer", async
   await page.waitForLoadState("networkidle");
   verifie((await page.getByRole("status").first().innerText()).includes("avec l'apparence, les réglages, la livraison et les rayons"),
     "le clone naît avec la configuration de sa source");
+  // Fermer a sa page (alpha, console N066) : ce qui est en cours, ce qui va se passer, puis le geste.
+  await clic(page, page.locator("#vie").getByRole("link", { name: "Fermer la boutique…" }));
+  await page.waitForURL(/\/depart$/);
+  await page.waitForLoadState("networkidle");
+  verifie((await page.locator("main").innerText()).includes("Aucune commande, aucun service après-vente ni devis en cours."), "rien en cours : l'écran le dit");
   await clic(page, page.getByRole("button", { name: "Fermer la boutique" }));
-  verifie(page.url().includes(`/boutiques/${CLONE}`) && !page.url().includes("ok="), "sans la case cochée, rien ne part");
-  await clic(page, page.getByLabel("Le contrat est fini : fermer la boutique"));
+  verifie(page.url().endsWith(`/boutiques/${CLONE}/depart`), "sans la case cochée, rien ne part");
+  await clic(page, page.getByLabel(/Le contrat est fini : fermer/));
   await envoie(page, page.getByRole("button", { name: "Fermer la boutique" }));
   verifie((await page.locator(".statut-fermee").innerText()).includes("Fermée"), "fermée : son statut le dit");
   await capture(page, "console-boutique-fermee");
