@@ -287,6 +287,26 @@ export function etatCarte(p: Pick<Produit, "variantes">): { etat: EtatStock | "p
   return { etat: seule && seule.faible ? "faible" : "en-stock", restant: total };
 }
 
+/** Les axes dont la valeur se dit après « en » : « Plus que 2 en L », « en noir ». Un kit, un format : le nombre seul. */
+const AXES_QUI_SE_DISENT = ["taille", "pointure", "couleur", "teinte"];
+
+/** Ce que dit la FICHE. Une taille reste à choisir : le nombre serait celui d'une taille que personne n'a choisie
+ *  (« Plus que 2 » était le S, il restait 4 M ; testeurs du 23/12, N047) — on dit seulement s'il y en a. Une fois
+ *  choisie : le nombre, et de quoi. */
+export function etatFiche(p: Pick<Produit, "variantes" | "options">, variante: Variante | null, choix: Record<string, string>, aChoisir: string[]):
+  { etat: EtatStock | "precommande"; restant: number; pour: string | null } {
+  if (aChoisir.length > 0) {
+    const poses = p.options.map((o) => o.cle).filter((cle) => !aChoisir.includes(cle));
+    const restantes = p.variantes.filter((v) => poses.every((cle) => v.options?.[cle] === choix[cle]));
+    const { etat } = etatCarte({ variantes: restantes });
+    return { etat: etat === "faible" ? "en-stock" : etat, restant: 0, pour: null };
+  }
+  if (!variante) return { etat: "rupture", restant: 0, pour: null };
+  if (precommandeDe(variante)) return { etat: "precommande", restant: 0, pour: null };
+  const axe = AXES_QUI_SE_DISENT.find((cle) => new Set(p.variantes.map((v) => v.options?.[cle]).filter(Boolean)).size > 1);
+  return { etat: etatVariante(variante), restant: variante.stock, pour: (axe && variante.options?.[axe]) || null };
+}
+
 /** Le stock relu une fois la page affichée (public.stock_vitrine), par déclinaison. */
 export type StockFrais = Record<string, { stock: number; faible: boolean; precommande?: Precommande }>;
 

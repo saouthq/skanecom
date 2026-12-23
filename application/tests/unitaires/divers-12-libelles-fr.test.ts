@@ -187,6 +187,9 @@ describe("produit et stock", () => {
   test("le stock faible d'une valeur : la valeur en minuscules après « en »", () => {
     expect(fr.stock.faibleSur(1, "Noir")).toBe("Dernière pièce en noir");
     expect(fr.stock.faibleSur(2, "Bleu Nuit")).toBe("Plus que 2 en bleu nuit");
+    // Une taille garde sa majuscule : « en l » ne se lisait pas.
+    expect(fr.stock.faibleSur(2, "L")).toBe("Plus que 2 en L");
+    expect(fr.stock.faibleSur(1, "XL")).toBe("Dernière pièce en XL");
   });
   test("les pièces disponibles toutes déclinaisons", () => {
     expect(fr.stock.disponibles(1)).toBe("1 pièce disponible");

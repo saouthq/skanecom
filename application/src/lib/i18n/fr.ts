@@ -327,8 +327,9 @@ export const fr = {
     rupture: "Rupture",
     /** n <= seuil d'alerte de la variante */
     faible: (n: number) => (n > 1 ? `Plus que ${n}` : "Dernière pièce"),
+    /** De la taille ou de la couleur choisie : « Plus que 2 en L », « Dernière pièce en rose poudré ». */
     faibleSur: (n: number, valeur: string) =>
-      n > 1 ? `Plus que ${n} en ${valeur.toLowerCase()}` : `Dernière pièce en ${valeur.toLowerCase()}`,
+      `${n > 1 ? `Plus que ${n}` : "Dernière pièce"} en ${valeur.replace(/(?<!\p{L})\p{Lu}(?=\p{Ll})/gu, (x) => x.toLowerCase())}`,
     epuise: "Épuisé pour le moment",
     /** Récapitulatif d'une carte : quantité totale toutes déclinaisons */
     disponibles: (n: number) => (n > 1 ? `${n} pièces disponibles` : "1 pièce disponible"),

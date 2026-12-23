@@ -15,10 +15,13 @@ import type { EtatStock as Etat } from "@/lib/catalogue";
 export function EtatStock({
   etat,
   restant,
+  pour = null,
   discret = false,
 }: {
   etat: Etat;
   restant: number;
+  /** La taille ou la couleur choisie : le nombre est le sien (« Plus que 2 en L »). */
+  pour?: string | null;
   /** Sur une grille : l'état normal se dit en gris, sans coche. Quatre marques
    *  vertes de poids identique ne signalent plus rien (juge visuel, 11/08). */
   discret?: boolean;
@@ -27,7 +30,7 @@ export function EtatStock({
     return <span className="etat etat-rupture">{t.stock.rupture}</span>;
   }
   if (etat === "faible") {
-    return <span className="etat etat-faible">{t.stock.faible(restant)}</span>;
+    return <span className="etat etat-faible">{pour ? t.stock.faibleSur(restant, pour) : t.stock.faible(restant)}</span>;
   }
   // Grille : rien. Le silence EST le signal « tout va bien », et il rend leur
   // force aux deux états qui méritent un cadre.
