@@ -8,8 +8,10 @@ import { ObjectifMois } from "@/components/console/ObjectifMois";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_FIXER, type Objectif } from "@/lib/gestion/objectif";
 import { formateMontant } from "@/lib/prix";
-import { delta, duree, pourcent, ventilation, type ChiffresPeriode, type Synthese, type Tableau } from "@/lib/gestion/tableau";
+import { sansLieu, delta, duree, pourcent, ventilation, type ChiffresPeriode, type Synthese, type Tableau } from "@/lib/gestion/tableau";
 import { COMPTES, REGLER } from "@/lib/gestion/roles";
+import { PucesLieux } from "@/components/console/PucesLieux";
+import { lieuDemande } from "@/lib/gestion/lieux";
 import { canal as canalDe } from "@/lib/gestion/saisie";
 import { etatAchats } from "@/lib/gestion/achats";
 
@@ -51,15 +53,17 @@ export default async function TableauDeBord({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ jours?: string; du?: string; au?: string; ok?: string; erreur?: string }>;
+  searchParams: Promise<{ jours?: string; du?: string; au?: string; lieu?: string; ok?: string; erreur?: string }>;
 }) {
   const [{ slug }, recherche] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   if (!COMPTES.includes(boutique.role)) redirect(`/gestion/${slug}?reserve=tableau`);
   const jours = PERIODES.find((p) => String(p) === recherche.jours) ?? 30;
+  // Un seul magasin, ou toute la boutique (…_voir_par_magasin).
+  const ici = lieuDemande(recherche.lieu);
   const sb = await clientSession();
   const [{ data, error }, { data: dob, error: eob }] = await Promise.all([
-    sb.rpc("gestion_tableau_de_bord", { p_boutique_id: boutique.boutique_id, p_jours: jours }),
+    sb.rpc("gestion_tableau_de_bord", { p_boutique_id: boutique.boutique_id, p_jours: jours, p_lieu: ici }),
     sb.rpc("gestion_objectif", { p_boutique_id: boutique.boutique_id }),
   ]);
   if (error || eob) throw new Error(`Tableau de bord illisible : ${(error ?? eob)?.message}`);
@@ -69,7 +73,7 @@ export default async function TableauDeBord({
   const du = DATE.test(recherche.du ?? "") ? recherche.du! : "";
   const au = DATE.test(recherche.au ?? "") ? recherche.au! : "";
   const { data: lusPeriode, error: refusPeriode } = du && au
-    ? await sb.rpc("gestion_chiffres_periode", { p_boutique_id: boutique.boutique_id, p_du: du, p_au: au })
+    ? await sb.rpc("gestion_chiffres_periode", { p_boutique_id: boutique.boutique_id, p_du: du, p_au: au, p_lieu: ici })
     : { data: null, error: null };
   const periode = lusPeriode as ChiffresPeriode | null;
   const achats = await etatAchats(sb, boutique.boutique_id);
@@ -94,7 +98,7 @@ export default async function TableauDeBord({
           {achats.lisible ? <Link className="btn btn-second" href={`/gestion/${slug}/marges`}><Icone nom="tendance" taille={16} /> Marges</Link> : null}
           <nav className="segments tb-periodes" aria-label="Période">
             {PERIODES.map((n) => (
-              <Link key={n} href={`/gestion/${slug}/tableau?jours=${n}`} aria-current={n === jours ? "page" : undefined}>
+              <Link key={n} href={`/gestion/${slug}/tableau?jours=${n}${ici ? `&lieu=${ici}` : ""}`} aria-current={n === jours ? "page" : undefined}>
                 {n} jours
               </Link>
             ))}
@@ -111,10 +115,13 @@ export default async function TableauDeBord({
 
       {recherche.ok ? <p className="message message-succes mb-4" role="status">{recherche.ok}</p> : null}
       {recherche.erreur ? <p className="message message-erreur mb-4" role="alert">{recherche.erreur}</p> : null}
-      {/* L'objectif du mois : il ne dépend pas de la période choisie. */}
-      <div className="mb-6">
-        <ObjectifMois o={objectif} slug={slug} peutFixer={PEUT_FIXER.includes(boutique.role)} />
-      </div>
+      <PucesLieux lieux={t.lieux} ici={ici} lien={(l) => `/gestion/${slug}/tableau?jours=${jours}${l ? `&lieu=${l}` : ""}`} />
+      {/* L'objectif du mois : il ne dépend pas de la période choisie ; il est celui de toute la boutique. */}
+      {ici ? null : (
+        <div className="mb-6">
+          <ObjectifMois o={objectif} slug={slug} peutFixer={PEUT_FIXER.includes(boutique.role)} />
+        </div>
+      )}
 
       {vide ? (
         <div className="vide bo-vide">
@@ -169,6 +176,38 @@ export default async function TableauDeBord({
               <Evolution maintenant={c.taux_refus} avant={p.taux_refus} inverse points />
             </article>
           </section>
+
+          {/* ---------------- Les magasins côte à côte (deux lieux au moins) ---------------- */}
+          {t.par_lieu?.length ? (
+            <section className="carte" aria-labelledby="tb-lieux">
+              <div className="carte-tete">
+                <div>
+                  <h2 id="tb-lieux" className="carte-titre-icone"><Icone nom="lieu" /> Par lieu</h2>
+                  <p>D&apos;où partent les commandes de la période, ce qu&apos;on vient y retirer, ce qui s&apos;y vend au comptoir.</p>
+                </div>
+              </div>
+              <table className="tb-table tb-lieux">
+                <caption className="sr-only">Les commandes par lieu</caption>
+                <thead>
+                  <tr><th scope="col">Lieu</th><th scope="col">Commandes</th><th scope="col">Retraits</th><th scope="col">Comptoir</th><th scope="col">Livré (TND)</th></tr>
+                </thead>
+                <tbody>
+                  {t.par_lieu.map((l) => (
+                    <tr key={l.id}>
+                      <th scope="row"><Link href={`/gestion/${slug}/tableau?jours=${jours}&lieu=${l.id}`} className="lien">{l.nom}</Link></th>
+                      <td>{l.recues}</td>
+                      <td>{l.retraits}</td>
+                      <td>{l.comptoir}</td>
+                      <td>{formateMontant(l.encaisse_millimes)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {sansLieu(c.recues, t.par_lieu) ? (
+                <p className="aide">{sansLieu(c.recues, t.par_lieu)} commande{sansLieu(c.recues, t.par_lieu) > 1 ? "s" : ""} d&apos;avant vos lieux : comptée{sansLieu(c.recues, t.par_lieu) > 1 ? "s" : ""} dans toute la boutique, dans aucun lieu.</p>
+              ) : null}
+            </section>
+          ) : null}
 
           {/* ---------------- Jour par jour ---------------- */}
           <section className="carte" aria-labelledby="tb-jours">
@@ -310,6 +349,7 @@ export default async function TableauDeBord({
         </div>
         <form method="get" action={`/gestion/${slug}/tableau#periode`} className="tb-periode-form">
           {jours !== 30 ? <input type="hidden" name="jours" value={jours} /> : null}
+          {ici ? <input type="hidden" name="lieu" value={ici} /> : null}
           <label className="champ"><span>Du</span><input type="date" name="du" required defaultValue={du} max={t.au} /></label>
           <label className="champ"><span>Au</span><input type="date" name="au" required defaultValue={au} max={t.au} /></label>
           <button type="submit" className="btn btn-second">Voir ces chiffres</button>

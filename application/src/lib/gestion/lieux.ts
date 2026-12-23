@@ -7,6 +7,11 @@
 /** Un lieu, dans les choix (filtres, listes déroulantes). */
 export type ChoixLieu = { id: string; nom: string };
 
+/** Le lieu demandé dans l'adresse (?lieu=…), s'il a la forme d'un identifiant ; sinon tous. */
+export function lieuDemande(x: string | undefined): string | null {
+  return /^[0-9a-f-]{36}$/.test(x ?? "") ? x! : null;
+}
+
 /** Des pièces à prendre dans un lieu ; `ici` : le lieu de la commande. */
 export type Prise = { lieu: string; quantite: number; ici: boolean };
 

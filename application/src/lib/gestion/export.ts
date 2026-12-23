@@ -167,7 +167,8 @@ export function tableurCsv(titres: string[], lignes: string[][]): string {
 }
 
 export function versCsv(quoi: string, lignes: Record<string, unknown>[]): string {
-  const { colonnes } = EXPORTS[quoi];
+  // Le lieu (journal du stock, commandes) : la base ne le donne qu'à une boutique qui en a plusieurs.
+  const colonnes: Colonne[] = lignes.some((l) => "lieu" in l) ? [...EXPORTS[quoi].colonnes, { cle: "lieu", titre: "Lieu" }] : EXPORTS[quoi].colonnes;
   const tete = colonnes.map((c) => cellule(c.titre)).join(";");
   const corps = lignes.map((l) => colonnes.map((c) => {
     const brut = l[c.cle];

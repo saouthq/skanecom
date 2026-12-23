@@ -3191,8 +3191,12 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .jr-quoi { display: grid; min-inline-size: 0; }
 .jr-quoi .discret { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .jr-quand { font-size: .75rem; text-align: end; }
+/* Plusieurs lieux : une colonne pour dire lequel. */
+.jr-ligne-lieu { grid-template-columns: 3.25rem minmax(0, 1fr) minmax(7rem, 11rem) 8.5rem; }
+.jr-lieu { display: flex; align-items: center; gap: .375rem; font-size: .8125rem; font-weight: 500; }
+.jr-lieu .icone { flex: none; color: var(--ui-texte-3); }
 @media (max-width: 640px) {
-  .jr-ligne { grid-template-columns: 3rem minmax(0, 1fr); padding-inline: 1rem; } .jr-quand { grid-column: 2; text-align: start; }
+  .jr-ligne { grid-template-columns: 3rem minmax(0, 1fr); padding-inline: 1rem; } .jr-quand { grid-column: 2; text-align: start; } .jr-lieu { grid-column: 2; }
   /* L'article du mouvement : deux lignes au téléphone, pas une seule coupée. */
   .jr-quoi .discret { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
 }
