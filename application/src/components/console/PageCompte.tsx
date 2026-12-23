@@ -6,16 +6,18 @@ import { ChampMotDePasse } from "@/components/console/ChampMotDePasse";
 import { Confirmation } from "@/components/console/Confirmation";
 import { LONGUEUR_MOT_DE_PASSE } from "@/lib/console/equipe";
 import { InstallerApplication } from "@/components/console/ApplicationBackoffice";
+import type { AdresseEnCours } from "@/lib/console/adresse";
 import { PrevenirAppareil, type EtatAppareils } from "@/components/console/PrevenirAppareil";
 
 /* ============================================================================
    MON COMPTE — la même page pour l'équipe SkanEcom (/compte) et pour celle
-   d'une boutique (/gestion/<boutique>/compte) : qui l'on est, son mot de
-   passe, sa double authentification et ses codes de secours, ses sessions.
+   d'une boutique (/gestion/<boutique>/compte) : qui l'on est, son adresse de
+   connexion, son mot de passe, sa double authentification et ses codes de secours, ses sessions.
    Chaque carte dit le résultat de son geste à sa place (?carte=…).
    ========================================================================== */
 
 const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
+const QUAND = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
 
 export type DonneesCompte = {
   email: string;
@@ -27,7 +29,11 @@ export type DonneesCompte = {
   doubleAuth: boolean;
   codes: { restants: number; crees_le: string | null };
   codesNeufs: string[] | null;
-  messages: { ok?: string; erreur?: string; carte?: string };
+  messages: { ok?: string; erreur?: string; carte?: string; nouvelle?: string };
+  /** Une nouvelle adresse de connexion demandée, qui attend ses deux confirmations. */
+  adresse?: AdresseEnCours | null;
+  /** Un compte de démonstration, ouvert à tous : son adresse ne se change pas. */
+  demonstration?: boolean;
   /** Ce qui s'installe sur le téléphone ou l'ordinateur, en tête de phrase (« Le backoffice de Maymar »,
    *  « La console SkanEcom ») ; rien pendant un accès support, par la porte de la console. */
   application?: string | null;
@@ -78,6 +84,51 @@ export function PageCompte({ d }: { d: DonneesCompte }) {
             </div>
           </form>
         </section>
+
+        {d.demonstration ? null : (
+          <section className="carte" aria-labelledby="t-adresse" id="adresse">
+            <div className="carte-tete">
+              <div>
+                <h2 id="t-adresse" className="carte-titre-icone"><Icone nom="courriel" /> Adresse de connexion</h2>
+                <p>Aujourd&apos;hui : <b>{d.email}</b>. Pour en changer, confirmez dans les deux boîtes, l&apos;ancienne et la nouvelle.</p>
+              </div>
+            </div>
+            <Retour carte="adresse" messages={d.messages} />
+            {d.adresse ? (
+              <div className="cp-adresse-attente">
+                <p><b>{d.adresse.nouvelle}</b> attend ses confirmations, jusqu&apos;au {QUAND.format(new Date(d.adresse.expire_le))} :</p>
+                <ul role="list">
+                  {[[d.email, d.adresse.ancienne_ok], [d.adresse.nouvelle, d.adresse.nouvelle_ok]].map(([a, ok]) => (
+                    <li key={String(a)}><span className={`ui-etat ui-etat-point ${ok ? "ui-etat-vert" : "ui-etat-ambre"}`}>{ok ? "Confirmé" : "En attente"}</span> <span>{a}</span></li>
+                  ))}
+                </ul>
+                <form action="/compte/adresse" method="post">
+                  <input type="hidden" name="retour" value={d.retour} />
+                  <button type="submit" name="geste" value="annuler" className="btn btn-second">Annuler la demande</button>
+                </form>
+              </div>
+            ) : (
+              <details className="cp-adresse" open={d.messages.carte === "adresse" && Boolean(d.messages.erreur)}>
+                <summary className="btn btn-second">Changer d&apos;adresse</summary>
+                <form action="/compte/adresse" method="post" className="formulaire" noValidate>
+                  <input type="hidden" name="retour" value={d.retour} />
+                  <div className="grille-champs">
+                    <div className="champ">
+                      <label htmlFor="cp-nouvelle">Nouvelle adresse e-mail</label>
+                      <input id="cp-nouvelle" name="nouvelle" type="email" inputMode="email" autoComplete="off" defaultValue={d.messages.nouvelle ?? ""} placeholder="prenom@exemple.tn" />
+                    </div>
+                    <div className="champ">
+                      <label htmlFor="cp-adresse-actuel">Votre mot de passe</label>
+                      <ChampMotDePasse id="cp-adresse-actuel" name="actuel" autoComplete="current-password" />
+                    </div>
+                  </div>
+                  <p className="aide">Votre mot de passe, vos accès et votre double authentification ne changent pas.{d.retour === "/compte" ? null : <> Vous n&apos;ouvrez plus l&apos;ancienne boîte ? <a className="lien" href={d.retour.replace(/compte$/, "assistance/nouveau")}>Écrivez-nous</a>, nous vous rappelons.</>}</p>
+                  <div><button type="submit" className="btn btn-primaire">Envoyer les deux e-mails</button></div>
+                </form>
+              </details>
+            )}
+          </section>
+        )}
 
         <section className="carte" aria-labelledby="t-mot-de-passe" id="mot-de-passe">
           <div className="carte-tete">

@@ -36,6 +36,8 @@ import { EN_TETE_PORTE, PORTES_SEPAREES, adresseConsole, type Porte } from "./po
    LA DOUBLE AUTHENTIFICATION (migration …_double_auth_facultative) :
    · qui a enregistré une application donne TOUJOURS son code (aal2) :
      sans quoi un mot de passe volé suffirait ;
+   · qui vient d'être réinitialisé par SkanEcom (téléphone perdu) en
+     enregistre une nouvelle avant d'entrer, sans « Plus tard » ;
    · qui n'en a pas en est tenu seulement si un réglage l'exige — celui de
      la plateforme pour son équipe, celui de la boutique pour ses
      propriétaires et administrateurs ; coupés par défaut. Sinon elle lui
@@ -83,6 +85,11 @@ export async function clientSession() {
   });
 }
 
+/** SkanEcom vient de réinitialiser sa double authentification (…_double_auth_reinitialisee) : il n'entre
+ *  qu'après avoir enregistré une nouvelle application. Rangé par la base dans app_metadata, que GoTrue rend
+ *  avec la personne et qu'elle ne peut pas changer : lu sans un appel de plus. */
+export const doubleAuthARefaire = (user: User): boolean => Boolean(user.app_metadata?.double_auth_a_refaire);
+
 export type Acces =
   | { etat: "anonyme" }
   | { etat: "refuse"; user: User }
@@ -108,8 +115,8 @@ export const acces = parRequete("console.acces", async function acces(): Promise
   if (!role) return { etat: "refuse", user };
 
   if (!enDoubleAuthentification(niveau)) {
-    // Une application enregistrée : son code, toujours.
-    if (niveau?.nextLevel === "aal2") return { etat: "aal1", user, role: role as string };
+    // Une application enregistrée : son code, toujours ; ou une nouvelle à enregistrer après une réinitialisation.
+    if (niveau?.nextLevel === "aal2" || doubleAuthARefaire(user)) return { etat: "aal1", user, role: role as string };
     // Aucune : seulement si la plateforme l'exige de son équipe.
     const { data: exigee } = await clientService().rpc("console_double_auth_exigee");
     if (exigee === true) return { etat: "aal1", user, role: role as string };
@@ -203,8 +210,9 @@ export const accesEquipe = parRequete("console.accesEquipe", async function acce
   if (boutiques.length === 0) return { etat: "aucune", user };
 
   if (!enDoubleAuthentification(niveau)) {
-    // Une application enregistrée (quel que soit le rôle) : son code, toujours.
-    if (niveau?.nextLevel === "aal2") return { etat: "aal1", user, boutiques };
+    // Une application enregistrée (quel que soit le rôle) : son code, toujours ; de même pour qui doit en
+    // enregistrer une nouvelle après une réinitialisation (la base le refuserait : double_auth_exigee_pour_moi).
+    if (niveau?.nextLevel === "aal2" || doubleAuthARefaire(user)) return { etat: "aal1", user, boutiques };
     // Aucune : seulement si une boutique (ou la plateforme, pour l'accès
     // support) l'exige des rôles qui ont la main.
     if (boutiques.some((b) => ROLES_AAL2.includes(b.role) || b.support_jusqu_a)) {

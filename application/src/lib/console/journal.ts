@@ -68,9 +68,11 @@ export const ACTIONS: Record<string, string> = {
   "administrateur.double_auth": "Double authentification réinitialisée",
   "reglages.modifier": "Réglages modifiés (back-office)",
   "compte.mot_de_passe": "Mot de passe changé",
+  "compte.adresse": "Adresse de connexion changée",
   "compte.deconnexion_partout": "Déconnecté de tous les appareils",
   "compte.codes_secours": "Codes de secours créés",
   "compte.code_secours": "Code de secours utilisé",
+  "compte.double_auth_refaite": "Nouvelle application d'authentification enregistrée",
   "export.journal": "Journal exporté",
   "export.tableau": "Tableau de bord exporté",
   "export.boutiques": "Liste des boutiques exportée",
@@ -107,6 +109,7 @@ export const ACTIONS: Record<string, string> = {
   "boutique.domaine_branche": "Domaine branché chez Cloudflare",
   "boutique.domaine_achete": "Domaine acheté",
   "plateforme.courriels": "E-mails de l'équipe : adresse de réponse",
+  "plateforme.contact": "Téléphone et WhatsApp de SkanEcom",
   "konnect.brancher": "Compte Konnect branché (paiement en ligne)",
   "konnect.retirer": "Compte Konnect retiré",
   "transporteur.brancher": "Transporteur branché",
@@ -286,6 +289,9 @@ export function changementsJournal(
       if (avant && apres) dits.push(`${nom(avant)} → ${nom(apres)}`);
       break;
     }
+    case "compte.adresse":
+      if (avant?.email && apres?.email) dits.push(`${avant.email} → ${apres.email}`);
+      break;
     case "boutique.statut": {
       const nom = (e: Etat) => LIBELLES_STATUT[String(e?.statut)] ?? String(e?.statut);
       if (avant?.statut && apres?.statut) dits.push(`${nom(avant)} → ${nom(apres)}`);

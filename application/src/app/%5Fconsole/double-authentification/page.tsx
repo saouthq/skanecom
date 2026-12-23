@@ -3,11 +3,13 @@ import "../feuille.css";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
-import { ROLES_AAL2, acces, accesEquipe, clientSession, repriseMotDePasse, type Acces } from "@/lib/console/session";
+import { ROLES_AAL2, acces, accesEquipe, clientSession, doubleAuthARefaire, repriseMotDePasse, type Acces } from "@/lib/console/session";
 import { COOKIE_PLUS_TARD, retourCompte } from "@/lib/console/compte";
 import { FormulaireCode } from "./FormulaireCode";
 import { Porte } from "@/components/console/Porte";
 import { messageDoubleAuth } from "@/lib/console/messages-porte";
+import { contactSkanEcom, moyensDeJoindre } from "@/lib/console/joindre";
+import { Joindre } from "@/components/console/Joindre";
 
 export const metadata: Metadata = { title: "Double authentification" };
 
@@ -89,6 +91,9 @@ export default async function DoubleAuthentification({ searchParams }: {
     restants = (data as { restants?: number } | null)?.restants ?? null;
   }
 
+  const contact = await contactSkanEcom();
+  const joindre = moyensDeJoindre(contact).length > 0;
+
   return (
     <Porte
       titre="Double authentification"
@@ -99,6 +104,8 @@ export default async function DoubleAuthentification({ searchParams }: {
           ? "Reliez votre compte à une application d'authentification, puis saisissez le code qu'elle affiche. Il vous sera ensuite demandé à chaque connexion."
         : inscription && !tenu
           ? "Conseillée : avec elle, un mot de passe volé ne suffit plus pour entrer. Reliez votre compte à une application d'authentification, puis saisissez le code qu'elle affiche."
+          : inscription && doubleAuthARefaire(a.user)
+            ? "SkanEcom a réinitialisé votre double authentification. Avant d'entrer, reliez votre compte à une nouvelle application d'authentification, puis saisissez le code qu'elle affiche."
           : inscription
             ? "Exigée pour votre compte : reliez-le à une application d'authentification, puis saisissez le code qu'elle affiche."
             : "Saisissez le code à six chiffres affiché par votre application d'authentification."}
@@ -179,7 +186,7 @@ export default async function DoubleAuthentification({ searchParams }: {
               <label htmlFor="code_secours">Un de vos dix codes de secours</label>
               <input id="code_secours" name="code_secours" className="chiffres" required autoComplete="off" autoCapitalize="characters"
                 spellCheck={false} placeholder="K7Q2M-9XR4T" autoFocus={Boolean(secours)} />
-              <p className="aide">Il ne servira qu&apos;une fois ; vous enregistrerez ensuite votre nouvelle application. Pas de codes ? Un super-administrateur SkanEcom réinitialise votre double authentification.</p>
+              <p className="aide">Il ne servira qu&apos;une fois ; vous enregistrerez ensuite votre nouvelle application. Pas de codes ? Joignez SkanEcom{joindre ? <> <Joindre contact={contact} /></> : null} : nous vous rappelons au numéro que nous connaissons, puis un lien vous arrive par e-mail.</p>
             </div>
             <button type="submit" className="btn btn-second btn-bloc">Utiliser ce code</button>
           </form>

@@ -20,7 +20,7 @@ const envAvant = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
 
 /* ---- l'état simulé ---- */
 
-type Utilisateur = { id: string; email: string };
+type Utilisateur = { id: string; email: string; app_metadata?: Record<string, unknown> };
 type Niveau = { currentLevel: string | null; nextLevel: string | null; currentAuthenticationMethods?: unknown[] } | null;
 type Ligne = {
   boutique_id: string; slug: string; nom: string; statut: string; role: string;
@@ -425,6 +425,17 @@ describe("accesEquipe — qui entre dans le backoffice", () => {
     lignesAcces = [ligne("maymar", "lecture")];
     expect((await accesEquipe()).etat).toBe("aal1");
     expect(appelsSession).not.toContain("double_auth_exigee_pour_moi");
+  });
+
+  test("réinitialisé par SkanEcom : une nouvelle application avant d'entrer, quel que soit le rôle, sans rien demander à la base", async () => {
+    utilisateur = { ...SELMA, app_metadata: { double_auth_a_refaire: "2026-12-28T09:00:00Z" } };
+    lignesAcces = [ligne("maymar", "preparateur")];
+    expect((await accesEquipe()).etat).toBe("aal1");
+    expect(appelsSession).not.toContain("double_auth_exigee_pour_moi");
+    // Une fois son code donné, il entre.
+    entetes = new Headers();
+    niveau = AAL2;
+    expect((await accesEquipe()).etat).toBe("ok");
   });
 
   test("propriétaire ou administrateur sans application : dû si la boutique l'exige", async () => {

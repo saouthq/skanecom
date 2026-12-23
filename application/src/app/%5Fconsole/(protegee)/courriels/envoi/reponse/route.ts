@@ -1,17 +1,26 @@
 import { clientService } from "@/lib/console/service";
-import { ecriture, messageBase, versCarte } from "@/lib/console/http";
+import { ecriture, messageBase, vers, versCarte } from "@/lib/console/http";
 
-/* L'adresse où vont les réponses des équipes (invitations, mots de passe) ;
-   vide : l'adresse d'expédition. La base revérifie le super-administrateur
-   et trace (public.console_regler_reponse_plateforme). */
+/* Comment joindre SkanEcom : le téléphone et le WhatsApp montrés à qui
+   n'arrive plus à entrer (public.console_regler_contact), et l'adresse, qui
+   est aussi celle où vont les réponses des équipes (vide : l'adresse
+   d'expédition ; public.console_regler_reponse_plateforme). La base
+   revérifie le super-administrateur et trace. Un refus rend la saisie. */
 export async function POST(req: Request) {
   return ecriture(req, async ({ user, formulaire, ip }) => {
-    const reponse = String(formulaire.get("reponse_a") ?? "");
-    const { data, error } = await clientService(ip).rpc("console_regler_reponse_plateforme", { p_acteur: user.id, p_reponse_a: reponse });
-    if (error) return versCarte("/courriels/envoi", "reponse", { erreur: messageBase(error) });
-    if (data === false) return versCarte("/courriels/envoi", "reponse", { ok: "Rien n'a changé." });
+    const champ = (cle: string) => String(formulaire.get(cle) ?? "").trim().slice(0, 200);
+    const saisie = { telephone: champ("telephone"), whatsapp: champ("whatsapp"), reponse_a: champ("reponse_a") };
+    const refus = (e: { hint?: string; code?: string; message?: string }) =>
+      vers(`/courriels/envoi?${new URLSearchParams({ ...saisie, carte: "reponse", ancre: "t-reponse", erreur: e.hint === "numero" || e.code === "22023" ? `${e.message}.` : messageBase(e) })}#t-reponse`);
+    const service = clientService(ip);
+    const { data: numeros, error: e1 } = await service.rpc("console_regler_contact", { p_acteur: user.id, p_telephone: saisie.telephone, p_whatsapp: saisie.whatsapp });
+    if (e1) return refus(e1);
+    const { data: adresse, error: e2 } = await service.rpc("console_regler_reponse_plateforme", { p_acteur: user.id, p_reponse_a: saisie.reponse_a });
+    if (e2) return refus(e2);
+    if (!numeros && !adresse) return versCarte("/courriels/envoi", "reponse", { ok: "Rien n'a changé." });
+    const montre = saisie.telephone || saisie.whatsapp || saisie.reponse_a;
     return versCarte("/courriels/envoi", "reponse", {
-      ok: reponse.trim() ? `Enregistré : les réponses des équipes vont à ${reponse.trim().toLowerCase()}.` : "Enregistré : elles reviennent à l'adresse d'expédition.",
+      ok: montre ? "Enregistré : la page de connexion des boutiques le montre dès maintenant." : "Enregistré : la page de connexion ne montre plus aucun moyen de vous joindre.",
     });
   });
 }
