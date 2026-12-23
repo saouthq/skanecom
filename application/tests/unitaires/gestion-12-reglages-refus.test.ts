@@ -25,6 +25,8 @@ describe("compteColle : ce que l'application donne quand on partage son profil",
     expect(compteColle("instagram", "https://www.instagram.com/p/C1abc/?igsh=1")).toBe("https://www.instagram.com/p/C1abc/?igsh=1");
     expect(compteColle("instagram", "https://www.instagram.com/")).toBe("https://www.instagram.com/");
     expect(compteColle("instagram", "https://exemple.tn/chez.nadia")).toBe("https://exemple.tn/chez.nadia");
+    // Une adresse qu'aucun navigateur n'ouvrirait : rendue telle quelle, sans planter.
+    expect(compteColle("instagram", "https://xn--a.com/chez.nadia")).toBe("https://xn--a.com/chez.nadia");
     expect(compteColle("instagram", "http://[instagram.com/x")).toBe("http://[instagram.com/x");
   });
 
@@ -80,6 +82,10 @@ describe("champDuRefus : de quel champ parle la base", () => {
   test("le réglage que la phrase cite", () => {
     expect(champDuRefus("Valeur hors limites pour Pièces par commande", { "commande.max_pieces": 1 }, reglages)).toBe("commande.max_pieces");
     expect(champDuRefus("Valeur hors limites pour Pièces par commande", { "legal.email": "x" }, reglages)).toBeNull();
+  });
+  test("deux réglages reconnus dans la phrase : le nom le plus précis l'emporte", () => {
+    const proches = [{ cle: "contact.whatsapp", libelle: "WhatsApp" }, { cle: "vitrine.whatsapp_flottant", libelle: "Bouton WhatsApp" }];
+    expect(champDuRefus("Valeur illisible pour Bouton WhatsApp", { "contact.whatsapp": "1", "vitrine.whatsapp_flottant": "x" }, proches)).toBe("vitrine.whatsapp_flottant");
   });
   test("le texte trop long", () => {
     expect(champDuRefus("Texte trop long (80 caractères au plus)", { "retrait.adresse": "court", "retrait.ville": "v".repeat(81) }, [])).toBe("retrait.ville");
