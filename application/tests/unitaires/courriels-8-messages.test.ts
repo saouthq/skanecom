@@ -167,6 +167,12 @@ describe("courrielInvitation et courrielMotDePasse — les liens de l'équipe", 
     expect(c.texte).toContain("vous pouvez tout essayer");
   });
 
+  test("le propriétaire lit ce que coûte sa boutique avant de choisir son mot de passe", () => {
+    const c = courrielInvitation(MARQUE_PLATEFORME, lien, "Chez Nadia", "Formule Essentiel, 49,000 TND HT par mois (58,310 TND avec la TVA)");
+    expect(c.texte).toContain("Votre abonnement : formule Essentiel, 49,000 TND HT par mois (58,310 TND avec la TVA).");
+    expect(courrielInvitation(MARQUE_PLATEFORME, lien, "Chez Nadia").texte).not.toContain("Votre abonnement");
+  });
+
   test("l'invitation au nom d'une boutique porte son nom dans le titre", () => {
     expect(courrielInvitation(maymar, lien).texte).toContain("\nVotre accès à Maymar\n");
   });

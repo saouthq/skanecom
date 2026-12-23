@@ -22,11 +22,11 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | Gravité | Corrigé | En cours | À venir | À décider | Contenu | Écarté | Total |
 |---|---|---|---|---|---|---|---|
 | Bloquant | 2 | 1 |  |  |  |  | 3 |
-| Grave | 15 | 19 | 4 |  | 3 |  | 41 |
-| Gênant | 31 | 41 | 5 | 3 | 1 | 1 | 82 |
+| Grave | 16 | 19 | 3 |  | 3 |  | 41 |
+| Gênant | 32 | 41 | 4 | 3 | 1 | 1 | 82 |
 | Détail | 13 | 26 | 4 | 1 |  |  | 44 |
 | Idée | 1 | 1 | 5 |  |  | 1 | 8 |
-| **Total** | **62** | **88** | **18** | **4** | **4** | **2** | **178** |
+| **Total** | **64** | **88** | **16** | **4** | **4** | **2** | **178** |
 
 ## Nadia, commerçante débutante, au téléphone
 
@@ -45,14 +45,14 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N011 | détail | Infos légales : les erreurs ne montrent pas le champ | en cours : le quotidien du commerçant |
 | N012 | gênant | « Réglages enregistrés » reste vert alors que j'ai changé autre chose après | corrigé |
 | N013 | gênant | Le lien Instagram copié depuis l'application est refusé | en cours : le quotidien du commerçant |
-| N014 | grave | Le prix n'apparaît qu'après avoir ouvert mon compte : 49 TND par mois | à venir : le prix, sa première échéance et les autres formules, dits avant le contrat |
+| N014 | grave | Le prix n'apparaît qu'après avoir ouvert mon compte : 49 TND par mois | corrigé |
 | N015 | détail | Combien de fonctions ai-je ? Chaque écran dit un chiffre différent | en cours : le quotidien du commerçant |
 | N016 | détail | Livraison : un écran qui parle de choses qui n'existent pas encore | en cours : le quotidien du commerçant |
 | N017 | grave | Gouvernorats : après l'enregistrement la liste affiche l'ancien choix, et réenregistrer DÉFAIT mon réglage | corrigé |
 | N018 | détail | « Les 1 zones préparées » — Où : même écran. | en cours : le quotidien du commerçant |
 | N019 | gênant | Réglages « Commandes » : l'écran dépasse du téléphone, et il est interminable | en cours : le quotidien du commerçant |
 | N020 | grave | Par défaut, PERSONNE ne me prévient d'une commande | corrigé |
-| N021 | gênant | Je dois accepter un contrat « au prix convenu » que personne n'a convenu | à venir : le prix, sa première échéance et les autres formules, dits avant le contrat |
+| N021 | gênant | Je dois accepter un contrat « au prix convenu » que personne n'a convenu | corrigé |
 | N022 | gênant | « Nouveau produit » parle une langue d'informaticien | en cours : le quotidien du commerçant |
 | N023 | détail | Rayons préparés pour un autre commerce que le mien | en cours : le quotidien du commerçant |
 | N024 | gênant | Le premier appui sur « + Couleur » ne fait rien quand je viens de taper mes tailles | en cours : le quotidien du commerçant |

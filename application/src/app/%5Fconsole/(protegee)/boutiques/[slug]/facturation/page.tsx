@@ -189,6 +189,13 @@ export default async function PageFacturation({ params, searchParams }: {
     relire(config, boutique.id, lien.client), contratsDuClient(config, lien.client),
     clientService().rpc("console_droits_boutique", { p_acteur: user.id, p_boutique_id: boutique.id }),
   ]);
+  // La prochaine facture, gardée pour le commerçant (son Abonnement, ses conditions) : la console seule lit SkanFact.
+  const suivi = lien.contrat && contrats.ok ? contrats.donnees.find((c) => c.id === lien.contrat) : null;
+  if (suivi) {
+    await clientService().rpc("console_noter_echeance", {
+      p_boutique_id: boutique.id, p_contrat: suivi.id, p_prochaine: suivi.actif ? suivi.prochaine.slice(0, 10) : null, p_periode: suivi.periode,
+    });
+  }
   const d = droits as Pick<DonneesDroits, "formule" | "prix_boutique"> | null;
   const convenu = d?.prix_boutique ?? d?.formule?.prix ?? null;
   const situation = lecture.ok ? lecture.donnees.situation : f.situation;

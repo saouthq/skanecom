@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
-import { GROUPES_DROITS, SANS_FORMULE, TVA_ABONNEMENT, ttcAbonnement } from "@/lib/console/formules";
+import { GROUPES_DROITS, SANS_FORMULE, TVA_ABONNEMENT, ttcAbonnement, type Offre } from "@/lib/console/formules";
 import { jourLisible, joursDepuis, montant } from "@/lib/console/skanfact";
 import { quand } from "@/lib/gestion/libelles";
 import { DIRECTION } from "@/lib/gestion/tableau";
@@ -19,6 +19,9 @@ type Abonnement = {
   demonstration: boolean;
   contact: string | null;
   droits: { code: string; groupe: string; libelle: string; description: string | null; ouvert: boolean; requise: string | null }[];
+  offre: Offre | null;
+  /** Les formules qui ajoutent quelque chose à la sienne. */
+  formules: { nom: string; description: string | null; prix: number | null; en_plus: string[] }[];
   facturation: {
     raison_sociale: string;
     lue_le: string | null;
@@ -204,6 +207,12 @@ export default async function PageAbonnement({ params }: { params: Promise<{ slu
                 <p className="ab-formule-prix"><b className="tabular-nums">{formateMontant(a.prix)} TND HT</b> <span className="discret">par mois, soit {formateMontant(ttcAbonnement(a.prix))} TND avec la TVA ({TVA_ABONNEMENT} %)</span></p>
               ) : null}
               {a.formule?.description ? <p className="aide">{a.formule.description}</p> : null}
+              {a.demonstration ? null : (
+                <p className="aide">
+                  {a.offre?.prochaine_le ? <>Prochaine facture le <b>{jourLisible(a.offre.prochaine_le)}</b>.</> : "Aucune facture programmée pour l'instant : SkanEcom vous dira la date avant."}{" "}
+                  Les règles de paiement et d&apos;arrêt sont dans les <Link href={`/gestion/${slug}/conditions`}>conditions de service</Link>.
+                </p>
+              )}
             </div>
             {GROUPES_DROITS.map((g) => {
               const droits = a.droits.filter((d) => d.groupe === g.cle);
@@ -232,6 +241,29 @@ export default async function PageAbonnement({ params }: { params: Promise<{ slu
               ) : null}
             </div>
           </section>
+
+          {a.formules.length ? (
+            <section className="carte" aria-labelledby="t-ab-autres">
+              <div className="carte-tete">
+                <div>
+                  <h2 id="t-ab-autres" className="carte-titre-icone"><Icone nom="etiquette" /> Pour aller plus loin</h2>
+                  <p>Ce que les autres formules ajoutent à la vôtre. Rien ne change sans votre accord.</p>
+                </div>
+              </div>
+              <ul className="ab-autres" role="list">
+                {a.formules.map((x) => (
+                  <li key={x.nom}>
+                    <p className="ab-autre-tete"><b>{x.nom}</b> <span className="tabular-nums">{x.prix !== null ? `${formateMontant(x.prix)} TND HT par mois` : "prix sur demande"}</span></p>
+                    <details>
+                      <summary>{x.en_plus.length} fonction{x.en_plus.length > 1 ? "s" : ""} de plus</summary>
+                      <ul className="ab-autre-plus">{x.en_plus.map((p) => <li key={p}>{p}</li>)}</ul>
+                    </details>
+                    <Link className="btn btn-second btn-petit" href={`/gestion/${slug}/assistance/nouveau?${new URLSearchParams({ sujet: `Passer à la formule ${x.nom}`, categorie: "abonnement", texte: `Bonjour, je voudrais en savoir plus sur la formule ${x.nom} pour ${boutique.nom}.` })}`}>Demander {x.nom}</Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
         </div>
       </div>
     </>

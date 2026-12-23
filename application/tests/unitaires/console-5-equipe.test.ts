@@ -71,6 +71,15 @@ describe("messageLien — le message WhatsApp, lien compris", () => {
   });
 });
 
+describe("messageLien — l'abonnement du propriétaire", () => {
+  test("dit avec une invitation, jamais avec un mot de passe à rechoisir", () => {
+    const offre = "Formule Pro, 99,000 TND HT par mois (117,810 TND avec la TVA)";
+    expect(messageLien(remis({ type: "invite", offre }))).toEndWith(`\nVotre abonnement : ${offre}.`);
+    expect(messageLien(remis({ type: "recovery", offre }))).not.toContain("Votre abonnement");
+    expect(messageLien(remis({ type: "invite" }))).not.toContain("Votre abonnement");
+  });
+});
+
 describe("lienWhatsAppPartage — le lien wa.me qui ouvre WhatsApp, message prêt", () => {
   test("le texte est encodé, retours à la ligne et accents compris, et se relit à l'identique", () => {
     const texte = messageLien(remis());

@@ -1715,6 +1715,8 @@ export const fr = {
       titrePrete: (boutique: string) => `${boutique} vous attend`,
       textePrete: (boutique: string) => `La boutique ${boutique} est créée chez SkanEcom. Choisissez votre mot de passe : vous y entrez aussitôt, depuis votre téléphone ou un ordinateur.`,
       suite: "Un premier article, une photo, un prix, et vous voyez déjà votre vitrine. Personne d'autre que vous et votre équipe ne la voit avant l'ouverture : vous pouvez tout essayer.",
+      /** Ce que coûte la boutique, dit avant le mot de passe (alpha, 23/12 : découvert après, dans les Réglages). */
+      offre: (offre: string) => `Votre abonnement : ${offre.charAt(0).toLowerCase()}${offre.slice(1)}. Vous le retrouvez à tout moment dans Réglages, Abonnement.`,
       bouton: "Choisir mon mot de passe",
     },
     /** L'accusé d'une demande laissée sur le site de SkanEcom (app/_site/demander). */
