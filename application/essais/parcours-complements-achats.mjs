@@ -382,7 +382,7 @@ await etape("les marges : ce que vaut le stock au prix d'achat", async () => {
   const tuile = page.locator(".mg-tuile", { hasText: "Le stock vaut" });
   marges.valeur = millimes(await tuile.locator(".mg-tuile-valeur").innerText());
   const attention = await page.locator(".message-attention", { hasText: "sans prix d'achat" }).innerText().catch(() => "");
-  marges.sansCout = Number(attention.match(/^(\d+) déclinaison/)?.[1] ?? 0);
+  marges.sansCout = Number(attention.match(/^(\d+) version/)?.[1] ?? 0);
   verifie(await page.locator(".mg-tuile").count() === 3 && await page.locator(".mg-table tbody tr").count() >= 1,
     `trois tuiles (ce mois-ci, 12 mois, le stock) et le tableau mois par mois ; le stock vaut ${marges.valeur / 1000} TND, ${marges.sansCout} déclinaison(s) sans prix d'achat`);
   await capture(page, "achats-marges-avant", true);
@@ -690,7 +690,7 @@ await etape("les marges : la valeur du stock a suivi l'arrivage", async () => {
   }, 0);
   verifie(valeur - marges.valeur === ecart, `le stock vaut ${valeur / 1000} TND : ${ecart / 1000} TND de plus, ce que valent les pièces reçues au prix d'achat`);
   const attention = await page.locator(".message-attention", { hasText: "sans prix d'achat" }).innerText().catch(() => "");
-  const sansCout = Number(attention.match(/^(\d+) déclinaison/)?.[1] ?? 0);
+  const sansCout = Number(attention.match(/^(\d+) version/)?.[1] ?? 0);
   const couvertes = [A, S].filter((x) => art[x.sku].coutAvant === null && art[x.sku].avant > 0).length;
   verifie(sansCout === marges.sansCout - couvertes, `les déclinaisons sans prix d'achat : ${marges.sansCout} → ${sansCout}`);
   await capture(page, "achats-marges-apres", true);

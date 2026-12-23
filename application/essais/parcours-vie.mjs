@@ -255,11 +255,12 @@ await etape("il veut voir sa vitrine : un bouton, sans rien demander à personne
   await nabil.goto(`${GESTION}/gestion/${SLUG}/aujourdhui`, { waitUntil: "networkidle" });
   await capture(nabil, "vie-premiers-pas", true);
   await nabil.getByRole("button", { name: "Voir ma vitrine" }).tap();
-  await nabil.waitForURL(/\/apparence\?ok=/, { timeout: 20000 });
+  await nabil.waitForURL(/\/apparence\?vue=apercu/, { timeout: 20000 });
   const cadre = nabil.frameLocator("iframe[title^='Aperçu de la vitrine']");
   await nabil.waitForLoadState("networkidle");
   const montre = await nabil.locator("iframe[title^='Aperçu de la vitrine']").count();
   verifie(montre === 1 && (await cadre.locator("body").innerText({ timeout: 20000 })).includes(NOM), "sa vitrine est là, à lui seul");
+  verifie(await nabil.locator(".ap-revenir").isVisible() && !(await nabil.locator(".ap-reglages").isVisible()), "au téléphone, c'est elle qu'il voit d'abord, en grand ; « Réglages » est à côté");
   await capture(nabil, "vie-apercu-equipe");
   const v = await ctxConsole.newPage();
   const r = await v.goto(VITRINE + "/", { waitUntil: "networkidle" });
