@@ -29,12 +29,14 @@ reset role;
 -- Celles-ci ne refusent pas : elles répondent « non » (vérifié plus bas), ou assemblent des lectures qui refusent, elles.
 create temp table disent_non as select unnest('{coquille,double_auth,modules_a_finir,commande_modifiable,geste_defaisable,retour_annulable,suspension}'::text[]) as f;
 create temp table commun as select unnest('{acces_etat,achats_etat,annonces,aujourdhui,fermer_annonce,lieux,noms_equipe,ouvrir_ticket,regard,repondre_ticket,resoudre_ticket,ticket,tickets,tickets_etat,veille,vu}'::text[]) as f;
-create temp table commandes_lues as select unnest('{commande,echeance_commande,facturation,liste_commandes,messages_commande,numeros_verifies,prise_en_charge,retours_commande,skanfact_commande,skanfact_etat,transporteur_branche}'::text[]) as f;
+create temp table commandes_lues as select unnest('{commande,echeance_commande,facturation,liste_commandes,messages_commande,numeros_verifies,prise_en_charge,reglement_commande,retours_commande,skanfact_commande,skanfact_etat,transporteur_branche}'::text[]) as f;
 
 select is((select array_agg(x order by x) from unnest((select liste from vu where qui = 'comptable')) x where x not in (select f from disent_non)),
   (select array_agg(f order by f) from (select f from commun union select f from commandes_lues union select unnest(array[
     -- l'argent : le tableau de bord, les encaissements, les règlements
     'annuler_versement', 'chiffres_periode', 'encaissements', 'enregistrer_versement', 'export_commandes_periode', 'objectif', 'paiement_rembourse', 'tableau_de_bord',
+    -- ce que doivent les comptes professionnels, et leurs chèques (…_paiement_a_echeance)
+    'reglements_dus', 'noter_reglement', 'annuler_reglement',
     -- les factures
     'regler_facturation', 'skanfact', 'skanfact_avancer', 'skanfact_coupures', 'skanfact_facturer', 'skanfact_reessayer', 'tva_etat'])) l(f)),
   'la comptabilité ouvre ceci, et rien d''autre de tout le backoffice');
