@@ -14,6 +14,7 @@ import { contenuDe, reglagesLus } from "@/lib/apparence";
 import { etatMaintenance } from "@/lib/maintenance";
 import { conseilsDe } from "@/lib/gestion/conseils";
 import { t } from "@/lib/i18n";
+import { nomsEquipe } from "@/lib/gestion/noms";
 import "../../apparence.css";
 
 import { ouvrirPourEquipe } from "@/components/console/PremiersPas";
@@ -81,6 +82,7 @@ export default async function Apparence({
   if (lusConseils.error) throw new Error(`Conseils illisibles : ${lusConseils.error.message}`);
   const conseils = conseilsDe(lusConseils.data);
   const a = data as ApparenceGestion;
+  const nomDe = await nomsEquipe(boutique.boutique_id);
   const infos = accueil.data as AccueilGestion;
   const hote = cadre?.boutique.hote_principal ?? null;
   const ouverte = boutique.statut === "active";
@@ -142,7 +144,7 @@ export default async function Apparence({
         contenu: brouillon,
         version: a.brouillon.version,
         jeton: a.brouillon.jeton,
-        auteur: a.brouillon.modifie_par,
+        auteur: nomDe(a.brouillon.modifie_par),
         quand: quand(a.brouillon.modifie_le),
       } : null}
       message={message}

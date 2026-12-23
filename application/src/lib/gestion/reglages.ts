@@ -1,6 +1,7 @@
 import { codeDeValidation, proprieteSearchConsole } from "@/lib/seo";
 import { millimes } from "@/lib/console/import";
 import { formateMontant } from "@/lib/prix";
+import { compteColle, refusReseau, type Reseau } from "@/lib/reseaux";
 
 /* ============================================================================
    LES RÉGLAGES DE LA BOUTIQUE AU BACKOFFICE — types, champs de chaque
@@ -44,7 +45,7 @@ export type EtatReglages = {
 };
 
 /** Comment un champ de formulaire devient une valeur de réglage. */
-type Genre = "booleen" | "choix" | "entier" | "montant" | "texte" | "numero" | "pixel" | "validation" | "propriete";
+type Genre = "booleen" | "choix" | "entier" | "montant" | "texte" | "numero" | "pixel" | "validation" | "propriete" | "reseau";
 
 /** Les champs de chaque section de l'écran, dans l'ordre. */
 export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
@@ -131,9 +132,9 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
     { cle: "vitrine.formulaire_contact", genre: "booleen" },
     { cle: "vitrine.contact_sujets", genre: "texte" },
     { cle: "contact.horaires", genre: "texte" },
-    { cle: "contact.instagram", genre: "texte" },
-    { cle: "contact.facebook", genre: "texte" },
-    { cle: "contact.tiktok", genre: "texte" },
+    { cle: "contact.instagram", genre: "reseau" },
+    { cle: "contact.facebook", genre: "reseau" },
+    { cle: "contact.tiktok", genre: "reseau" },
   ],
   publicite: [
     { cle: "pub.pixel_meta", genre: "pixel" },
@@ -196,6 +197,79 @@ export function numeroInternational(texte: string): string {
   return n;
 }
 
+/** Une saisie devient une valeur, ou la phrase qui dit ce qui ne va pas. */
+function lisChamp(cle: string, genre: Genre, brut: string): { valeur: unknown } | { refus: string } {
+  switch (genre) {
+    case "booleen":
+      return { valeur: brut === "1" };
+    case "choix":
+      return { valeur: brut };
+    case "entier": {
+      const n = Number.parseInt(brut || "0", 10);
+      return !Number.isFinite(n) || n < 0 ? { refus: "Nombre illisible." } : { valeur: n };
+    }
+    case "montant": {
+      const m = millimes(brut);
+      return m !== null && Number.isNaN(m) ? { refus: "Montant illisible : écrivez par exemple 7,000." } : { valeur: m ?? 0 };
+    }
+    case "numero": {
+      const n = numeroInternational(brut);
+      return n && !/^[0-9]{8,15}$/.test(n) ? { refus: "Numéro illisible : huit chiffres, ou l'indicatif du pays et le numéro." } : { valeur: n };
+    }
+    case "validation":
+      // Collé depuis Google ou Bing : la balise entière est acceptée, on en garde le code.
+      return { valeur: codeDeValidation(brut) };
+    case "propriete":
+      // « maymar.tn » → « sc-domain:maymar.tn » ; une adresse reçoit sa barre finale, comme chez Google.
+      return { valeur: proprieteSearchConsole(brut) };
+    case "pixel":
+      // Copié depuis le gestionnaire d'événements : sans espaces, en majuscules (TikTok).
+      return { valeur: brut.replace(/\s+/g, "").toUpperCase() };
+    case "reseau": {
+      // Le lien copié depuis l'application : on en garde le compte (lib/reseaux.ts).
+      const reseau = cle.replace("contact.", "") as Reseau["reseau"];
+      const compte = compteColle(reseau, brut);
+      const refus = refusReseau(reseau, compte);
+      return refus ? { refus } : { valeur: compte };
+    }
+    default:
+      // Un texte de plusieurs lignes (les objets du formulaire) : des sauts « \n », pas « \r\n ».
+      return { valeur: brut.replace(/\r\n?/g, "\n") };
+  }
+}
+
+/** Tout ce qui ne se lit pas dans une section, chaque refus avec son champ : on les corrige d'un coup,
+ *  sans en découvrir un nouveau à chaque envoi. */
+export function refusDe(section: string, f: FormData, modulesActifs: (cle: string) => boolean): { cle: string; refus: string }[] {
+  return (SECTIONS[section] ?? []).flatMap(({ cle, genre }) => {
+    if ((!f.has(cle) && !f.has(`champ.${cle}`)) || !modulesActifs(cle)) return [];
+    const lu = lisChamp(cle, genre, String(f.get(cle) ?? "").trim());
+    return "refus" in lu ? [{ cle, refus: lu.refus }] : [];
+  });
+}
+
+/** Le champ dont parle un refus de la base : elle dit une phrase, l'écran doit montrer où. Le nom du réglage
+ *  cité dans la phrase, sinon le texte trop long, sinon ce que la phrase reconnaît. */
+export function champDuRefus(message: string, valeurs: Record<string, unknown>, reglages: Pick<Reglage, "cle" | "libelle">[]): string | null {
+  const envoyes = Object.keys(valeurs);
+  const cite = reglages.filter((r) => envoyes.includes(r.cle) && r.libelle && message.includes(r.libelle)).sort((a, b) => b.libelle.length - a.libelle.length)[0];
+  if (cite) return cite.cle;
+  const limite = Number(/\((\d+) caractères au plus\)/.exec(message)?.[1] ?? 0);
+  if (limite) {
+    const long = envoyes.find((c) => typeof valeurs[c] === "string" && (valeurs[c] as string).length > limite);
+    if (long) return long;
+  }
+  const MOTS: [RegExp, string][] = [
+    [/rétractation/i, "legal.retractation_jours"], [/électronique/i, "legal.email"], [/matricule/i, "legal.matricule_fiscal"], [/RNE/, "legal.identifiant_rne"],
+    [/annonce/i, "vitrine.annonce"], [/horaires/i, "contact.horaires"], [/objets/i, "vitrine.contact_sujets"], [/garantie/i, "sav.garantie_mois"],
+    [/temps de préparation/i, "retrait.delai_heures"], [/pixel Meta/i, "pub.pixel_meta"], [/pixel TikTok/i, "pub.pixel_tiktok"],
+    [/validation Google/i, "seo.google_verification"], [/validation Bing/i, "seo.bing_verification"], [/titre pour Google/i, "seo.titre"],
+    [/description pour Google/i, "seo.description"], [/Search Console/i, "seo.search_console_propriete"], [/alerte de stock/i, "stock.seuil_alerte"],
+    [/remise de fidélité/i, "fidelite.remise_pourcentage"], [/palier de fidélité/i, "fidelite.palier_millimes"], [/moyen de paiement/i, "paiement.cod_actif"],
+  ];
+  return MOTS.find(([mot, cle]) => mot.test(message) && envoyes.includes(cle))?.[1] ?? null;
+}
+
 /** Les valeurs d'une section, lues dans son formulaire. Une case à cocher
  *  absente vaut « non » (le formulaire porte `champ.<cle>` pour dire qu'elle
  *  y était). Rend un message si une saisie est illisible. */
@@ -207,44 +281,9 @@ export function valeursDe(section: string, f: FormData, modulesActifs: (cle: str
     if (!f.has(cle) && !f.has(`champ.${cle}`)) continue;
     if (!modulesActifs(cle)) continue;
     const brut = String(f.get(cle) ?? "").trim();
-    switch (genre) {
-      case "booleen":
-        valeurs[cle] = brut === "1";
-        break;
-      case "choix":
-        valeurs[cle] = brut;
-        break;
-      case "entier": {
-        const n = Number.parseInt(brut || "0", 10);
-        if (!Number.isFinite(n) || n < 0) return "Nombre illisible.";
-        valeurs[cle] = n;
-        break;
-      }
-      case "montant": {
-        const m = millimes(brut);
-        if (m !== null && Number.isNaN(m)) return "Montant illisible : écrivez par exemple 7,000.";
-        valeurs[cle] = m ?? 0;
-        break;
-      }
-      case "numero":
-        valeurs[cle] = numeroInternational(brut);
-        break;
-      case "validation":
-        // Collé depuis Google ou Bing : la balise entière est acceptée, on en garde le code.
-        valeurs[cle] = codeDeValidation(brut);
-        break;
-      case "propriete":
-        // « maymar.tn » → « sc-domain:maymar.tn » ; une adresse reçoit sa barre finale, comme chez Google.
-        valeurs[cle] = proprieteSearchConsole(brut);
-        break;
-      case "pixel":
-        // Copié depuis le gestionnaire d'événements : sans espaces, en majuscules (TikTok).
-        valeurs[cle] = brut.replace(/\s+/g, "").toUpperCase();
-        break;
-      default:
-        // Un texte de plusieurs lignes (les objets du formulaire) : des sauts « \n », pas « \r\n ».
-        valeurs[cle] = brut.replace(/\r\n?/g, "\n");
-    }
+    const lu = lisChamp(cle, genre, brut);
+    if ("refus" in lu) return lu.refus;
+    valeurs[cle] = lu.valeur;
   }
   return valeurs;
 }

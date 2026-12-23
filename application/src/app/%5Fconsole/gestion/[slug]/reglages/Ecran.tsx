@@ -20,6 +20,8 @@ import { adresseVitrine } from "@/lib/console/libelles";
 import { descriptionBoutique, titreBoutique } from "@/lib/seo";
 import { etatCompte } from "@/lib/search-console";
 import { Liste } from "@/components/console/Liste";
+import { nomsEquipe } from "@/lib/gestion/noms";
+import { t } from "@/lib/i18n";
 
 /* ============================================================================
    LES RÉGLAGES DE LA BOUTIQUE — « quand t'as un doute, fais les deux et
@@ -172,7 +174,9 @@ function Pied({ modifie, retour, texte = "Enregistrer" }: { modifie: boolean; re
 }
 
 /** Le journal d'une page (ses seuls changements), ou tout entier. */
-function Journal({ lignes, titre, lienTout, vide, max, zones, gouvernorats, maintenant }: {
+function Journal({ nomDe, lignes, titre, lienTout, vide, max, zones, gouvernorats, maintenant }: {
+  /** Le nom que chacun s'est donné (Mon compte), à la place de son adresse. */
+  nomDe: (qui: string | null) => string | null;
   lignes: EtatReglages["journal"]; titre: string; lienTout?: string; vide: string; max?: number;
   zones: Map<string, string>; gouvernorats: Map<string, string>; maintenant: Date;
 }) {
@@ -193,7 +197,7 @@ function Journal({ lignes, titre, lienTout, vide, max, zones, gouvernorats, main
               <span className="bo-journal-texte rg-lignes">
                 {lignesJournal(j, zones, gouvernorats).map((l, k) => <span key={k}>{l}</span>)}
               </span>
-              <span className="bo-journal-meta">{j.auteur ?? "SkanEcom"} · {quand(j.le, maintenant)}</span>
+              <span className="bo-journal-meta">{nomDe(j.auteur) ?? "SkanEcom"} · {quand(j.le, maintenant)}</span>
             </li>
           ))}
         </ol>
@@ -217,6 +221,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   const ferme = (cle: string): string | undefined => (cle in formule.fermes ? (formule.fermes[cle]?.nom ?? "") : undefined);
 
   const modifie = PEUT_MODIFIER.includes(boutique.role);
+  const nomDe = await nomsEquipe(boutique.boutique_id);
   const base = `/gestion/${slug}/reglages`;
   const action = `${base}/enregistrer`;
   const r = new Map<string, Reglage>(e.reglages.map((x) => [x.cle, x]));
@@ -238,7 +243,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   // La simulation (des colis fictifs) : pour une boutique de démonstration seulement (migration 126100).
   const simulation = tr !== undefined && (await sb.rpc("gestion_simulation_permise", { p_boutique_id: boutique.boutique_id })).data === true;
   // La fidélité donne des codes promo : sans le module Promotions, la vitrine ne les prendrait pas.
-  const promotionsOuvert = groupe === "commandes"
+  const promotionsOuvert = groupe === "commandes" || groupe === "livraison"
     ? Boolean(((await sb.rpc("gestion_promotions_etat", { p_boutique_id: boutique.boutique_id })).data as { actif?: boolean } | null)?.actif)
     : true;
   // Le référencement : l'adresse publique de la vitrine, et l'état de ses fiches (migration …_referencement).
@@ -277,6 +282,8 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
     "catalogue.afficher_prix_barres", "catalogue.prevenir_retour", "catalogue.precommandes", "catalogue.favoris", "vitrine.partage",
     "vitrine.lettre", "vitrine.statistiques", "vitrine.installable", "catalogue.achetes_ensemble", "catalogue.ajout_carte", "catalogue.marque_carte", "catalogue.filtres_rapides", "catalogue.guide_pointures", "catalogue.recherche_phrase",
   ];
+  // Celles que la formule ouvre : on ne compte pas contre la boutique ce qu'elle ne peut pas allumer.
+  const possibles = fonctions.filter((c) => ferme(c) === undefined);
   const allumees = fonctions.filter((c) => Boolean(v(c))).length;
   const reseaux = ["contact.instagram", "contact.facebook", "contact.tiktok"].filter((c) => texteDe(c)).length;
   const sansContact = !texteDe("contact.whatsapp") && !texteDe("contact.telephone");
@@ -292,7 +299,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
     ...(sansContact ? [{ groupe: "contact" as Groupe, texte: "Aucun numéro pour vous joindre : ni WhatsApp, ni téléphone" }] : []),
     // Une formule qui ouvre tout, et rien d'allumé : le dire ici (revue de Luna n° 2, P6) — les fonctions
     // restent coupées tant que la boutique ne les choisit pas (rien ne s'allume à sa place).
-    ...(allumees === 0 ? [{ groupe: "vitrine" as Groupe, texte: `Aucune fonction de la vitrine allumée (0 sur ${fonctions.length}) : choisissez celles qui servent votre métier` }] : []),
+    ...(allumees === 0 ? [{ groupe: "vitrine" as Groupe, texte: `Aucune fonction de la vitrine allumée (0 sur ${possibles.length}) : choisissez celles qui servent votre métier` }] : []),
     ...(retraitIncomplet ? [{ groupe: "livraison" as Groupe, ancre: "retrait", texte: "Retrait en magasin : l'adresse ou la ville du magasin manque" }] : []),
     ...modulesAFinir.map((m) => ({ groupe: null, href: lienModule(slug, m.module), texte: phraseModule(m) })),
     ...(parZone && sansZone ? [{ groupe: "livraison" as Groupe, ancre: "gouvernorats", texte: `${sansZone} gouvernorat${sansZone > 1 ? "s" : ""} sans zone, au tarif fixe` }] : []),
@@ -320,7 +327,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
       retraitActif ? "retrait en magasin" : null,
     ].filter(Boolean).join(" · "),
     paiement: [v("paiement.cod_actif") ? "À la livraison" : null, konnect?.module_actif && konnect.valeur ? "en ligne (Konnect)" : null].filter(Boolean).join(" · ") || "Aucun moyen actif",
-    vitrine: `${compteAllumees(allumees, fonctions.length)}${texteDe("vitrine.annonce") ? " · une annonce en tête" : ""}`,
+    vitrine: `${compteAllumees(allumees, possibles.length, possibles.length < fonctions.length)}${texteDe("vitrine.annonce") ? " · une annonce en tête" : ""}`,
     contact: sansContact && !v("vitrine.formulaire_contact") ? "Aucun numéro" : [texteDe("contact.whatsapp") ? "WhatsApp" : null, texteDe("contact.telephone") ? "téléphone" : null,
       v("vitrine.formulaire_contact") ? "formulaire" : null,
       reseaux ? `${reseaux} réseau${reseaux > 1 ? "x" : ""}` : null].filter(Boolean).join(" · "),
@@ -333,7 +340,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
       .filter(Boolean).join(" · ") || "À déclarer à Google",
     legal: manquants.length ? `${manquants.length} information${manquants.length > 1 ? "s" : ""} à compléter` : "Complètes",
     donnees: `${exports.length} fichiers à télécharger`,
-    journal: e.journal[0] ? `Dernier changement ${quand(e.journal[0].le, maintenant)}${e.journal[0].auteur ? `, par ${e.journal[0].auteur}` : ""}` : "Aucun changement",
+    journal: e.journal[0] ? `Dernier changement ${quand(e.journal[0].le, maintenant)}${e.journal[0].auteur ? `, par ${nomDe(e.journal[0].auteur)}` : ""}` : "Aucun changement",
   };
   const alerte = (g: Groupe) => attentions.some((a) => a.groupe === g);
 
@@ -348,11 +355,12 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
     <p className="message">Lecture seule : le propriétaire ou l&apos;administrateur de la boutique change les réglages.</p>
   ) : null;
   // La formule, dite là où elle limite : l'accueil, les fonctions de la vitrine, la publicité.
-  const nbFermes = Object.keys(formule.fermes).filter((c) => !c.startsWith("module.")).length;
+  // Le même compte que l'écran « Abonnement » (alpha, 23/12 : trois écrans, trois chiffres).
+  const nbFermes = Object.keys(formule.fermes).length;
   const bandeauFormule = formule.formule && nbFermes > 0 ? (
     <p className="rg-formule">
       <Icone nom="cle" taille={15} />
-      <span>Formule <b>{formule.formule.nom}</b> : {nbFermes} fonction{nbFermes > 1 ? "s" : ""} viennent avec une formule supérieure, marquées d&apos;une clé. SkanEcom vous l&apos;ouvre sur demande.{DIRECTION.includes(boutique.role) ? <> <Link href={`/gestion/${slug}/abonnement`}>Voir votre abonnement</Link></> : null}</span>
+      <span>Formule <b>{formule.formule.nom}</b> : {nbFermes} fonction{nbFermes > 1 ? "s" : ""} {nbFermes > 1 ? "viennent" : "vient"} avec une formule supérieure ; ici, une clé les marque. SkanEcom vous l&apos;ouvre sur demande.{DIRECTION.includes(boutique.role) ? <> <Link href={`/gestion/${slug}/abonnement`}>Voir votre abonnement</Link></> : null}</span>
     </p>
   ) : null;
 
@@ -405,7 +413,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
               </li>
             ) : null}
           </ul>
-          <Journal lignes={journalDe(null)} titre="Derniers changements" lienTout={lien("journal")} max={5}
+          <Journal nomDe={nomDe} lignes={journalDe(null)} titre="Derniers changements" lienTout={lien("journal")} max={5}
             vide="Aucun changement : la boutique suit les réglages de départ de SkanEcom." zones={zonesParId} gouvernorats={gouvParCode} maintenant={maintenant} />
         </div>
       </>
@@ -730,9 +738,10 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     <ul className="rg-inters" role="list">
                       <Interrupteur cle="livraison.supplement_poids" valeur={auPoids} titre="Supplément selon le poids du colis"
                         aide="Le supplément de sa tranche (plus bas) s'ajoute au tarif. La livraison offerte reste offerte, supplément compris." />
-                      <Interrupteur cle="livraison.seuil_apres_remise" valeur={Boolean(v("livraison.seuil_apres_remise"))}
+                      {/* Sans codes promo dans la formule, ce réglage ne parle de rien. */}
+                      {promotionsOuvert ? <Interrupteur cle="livraison.seuil_apres_remise" valeur={Boolean(v("livraison.seuil_apres_remise"))}
                         titre="La livraison offerte se juge après le code promo"
-                        aide="Éteint : le seuil compte les articles avant la remise d'un code (310 TND d'articles, 20 TND de remise : livraison offerte dès 300). Allumé : il compte ce que le client paie (290 TND : la livraison est payée)." />
+                        aide="Éteint : le seuil compte les articles avant la remise d'un code (310 TND d'articles, 20 TND de remise : livraison offerte dès 300). Allumé : il compte ce que le client paie (290 TND : la livraison est payée)." /> : null}
                     </ul>
                   </fieldset>
                   <Pied modifie={modifie} retour={retourDe("livraison")} />
@@ -746,7 +755,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                   ? "Chaque zone a son tarif et son délai, annoncés à l'acheteur dès qu'il choisit son gouvernorat."
                   : "Préparées ici, elles ne s'appliquent qu'avec « Tarif par zone » (ci-dessus)."}>
                 <details className="rg-pli rg-eteignable" data-reste-ouvert data-eteinte={parZone ? undefined : ""} open={parZone || messages.dans === "zones" ? true : undefined}>
-                  <summary className="btn btn-second btn-petit">{e.zones.length ? `Les ${e.zones.length} zones préparées` : "Préparer des zones"}</summary>
+                  <summary className="btn btn-second btn-petit">{e.zones.length ? e.zones.length > 1 ? `Les ${e.zones.length} zones` : "Votre zone" : "Préparer des zones"}</summary>
                   <ul className="rg-zones" role="list">
                     {e.zones.map((z) => (
                       <li key={z.id} className="rg-zone">
@@ -980,7 +989,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                           <input id="retrait_delai" name="retrait.delai_heures" type="number" min={1} max={720} inputMode="numeric" defaultValue={Number(v("retrait.delai_heures") ?? 24)} />
                           <span>heures</span>
                         </span>
-                        <span className="aide">Le temps de préparer une commande confirmée. L&apos;acheteur lit « prête sous 2 heures ».</span>
+                        <span className="aide">Le temps de préparer une commande confirmée. L&apos;acheteur lit : « {t.commande.pretSous(Number(v("retrait.delai_heures") ?? 24))} ».</span>
                       </div>
                     </fieldset>
                     <Pied modifie={modifie} retour={retourDe("retrait")} />
@@ -1040,7 +1049,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
             <Section id="transporteur" titre="Transporteur connecté" retour={retourDe("transporteur")}
               etat={tr ? <span className={tr.mode === "reel" ? "ui-etat ui-etat-point ui-etat-vert" : "ui-etat ui-etat-point ui-etat-ambre"}>{tr.mode === "reel" ? "Réel" : "Essai"}</span> : null}
               description="Avec votre compte chez un transporteur, « Créer le colis » sur une commande à préparer le crée chez lui et relève le numéro de suivi. Sans transporteur branché, rien ne change : vous l'écrivez à la main.">
-              <CompteTransporteur t={tr} simulation={simulation} action={`/gestion/${slug}/reglages/transporteur`} />
+              <CompteTransporteur t={tr} simulation={simulation} action={`/gestion/${slug}/reglages/transporteur`} assistance={`/gestion/${slug}/assistance/nouveau`} />
             </Section>
           ) : null}
           {groupe === "paiement" && k ? (
@@ -1054,7 +1063,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
           {/* ---------------- Fonctions de la vitrine ---------------- */}
           {groupe === "vitrine" ? (
             <Section id="vitrine" titre="Ce que la vitrine propose"
-              description={`${compteAllumees(allumees, fonctions.length)}. Chacune s'allume ou se coupe ici, la vitrine suit aussitôt.`}>
+              description={`${compteAllumees(allumees, possibles.length, possibles.length < fonctions.length)}. Chacune s'allume ou se coupe ici, la vitrine suit aussitôt.`}>
               <form action={action} method="post">
                 <input type="hidden" name="section" value="vitrine" />
                 <fieldset className="pile rg-corps" disabled={!modifie}>
@@ -1161,18 +1170,18 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                   <div className="grille-champs">
                     <div className="champ">
                       <label htmlFor="instagram">Instagram <span className="discret">(facultatif)</span></label>
-                      <input id="instagram" name="contact.instagram" defaultValue={texteDe("contact.instagram")} maxLength={200} placeholder="@votre.boutique" />
+                      <input id="instagram" name="contact.instagram" defaultValue={texteDe("contact.instagram")} maxLength={500} placeholder="@votre.boutique" />
                     </div>
                     <div className="champ">
                       <label htmlFor="facebook">Facebook <span className="discret">(facultatif)</span></label>
-                      <input id="facebook" name="contact.facebook" defaultValue={texteDe("contact.facebook")} maxLength={200} placeholder="votre.boutique" />
+                      <input id="facebook" name="contact.facebook" defaultValue={texteDe("contact.facebook")} maxLength={500} placeholder="votre.boutique" />
                     </div>
                     <div className="champ">
                       <label htmlFor="tiktok">TikTok <span className="discret">(facultatif)</span></label>
-                      <input id="tiktok" name="contact.tiktok" defaultValue={texteDe("contact.tiktok")} maxLength={200} placeholder="@votre.boutique" />
+                      <input id="tiktok" name="contact.tiktok" defaultValue={texteDe("contact.tiktok")} maxLength={500} placeholder="@votre.boutique" />
                     </div>
                   </div>
-                  <span className="aide rg-aide-reseaux">Le compte (« @votre.boutique ») ou l&apos;adresse du profil : au pied de page et sur la page Contact.</span>
+                  <span className="aide rg-aide-reseaux">Votre compte (« @votre.boutique »), ou le lien que l&apos;application donne avec « Partager le profil » : collez-le tel quel. Au pied de page et sur la page Contact.</span>
                 </fieldset>
                 <Pied modifie={modifie} retour={retourDe("contact")} />
               </form>
@@ -1443,7 +1452,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     </div>
                     <div className="champ">
                       <label htmlFor="matricule">Matricule fiscal</label>
-                      <input id="matricule" name="legal.matricule_fiscal" defaultValue={texteDe("legal.matricule_fiscal")} maxLength={300} placeholder="Ex. 1234567/A/M/000" autoComplete="off" />
+                      <input id="matricule" name="legal.matricule_fiscal" defaultValue={texteDe("legal.matricule_fiscal")} maxLength={300} placeholder="Ex. 1234567A/M/000" autoComplete="off" />
                     </div>
                   </div>
                   <div className="champ">
@@ -1454,7 +1463,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                   <div className="grille-champs">
                     <div className="champ">
                       <label htmlFor="retractation">Délai de rétractation <span className="discret">jours ouvrables</span></label>
-                      <input id="retractation" name="legal.retractation_jours" type="number" min={10} max={60} defaultValue={Number(v("legal.retractation_jours") ?? 10)} />
+                      <input id="retractation" name="legal.retractation_jours" type="number" min={10} max={60} data-unite="jours" defaultValue={Number(v("legal.retractation_jours") ?? 10)} />
                       <span className="aide">Dix au moins (loi n° 2000-83), à compter de la réception.</span>
                     </div>
                     <div className="champ">
@@ -1507,10 +1516,10 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
 
           {/* Le journal : celui de la page, ou tout entier (« Vos données » n'a pas de réglage : pas de journal). */}
           {groupe === "donnees" ? null : groupe === "journal" ? (
-            <Journal lignes={journalDe(null)} titre="Tous les changements"
+            <Journal nomDe={nomDe} lignes={journalDe(null)} titre="Tous les changements"
               vide="Aucun changement : la boutique suit les réglages de départ de SkanEcom." zones={zonesParId} gouvernorats={gouvParCode} maintenant={maintenant} />
           ) : (
-            <Journal lignes={journalDe(groupe)} titre="Derniers changements ici" lienTout={lien("journal")} max={6}
+            <Journal nomDe={nomDe} lignes={journalDe(groupe)} titre="Derniers changements ici" lienTout={lien("journal")} max={6}
               vide="Rien n'a changé ici : les réglages de départ de SkanEcom." zones={zonesParId} gouvernorats={gouvParCode} maintenant={maintenant} />
           )}
         </div>
@@ -1520,9 +1529,10 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
 }
 
 /** « Aucune fonction allumée sur 9 », « 1 fonction allumée sur 9 », « 3 fonctions… ». */
-function compteAllumees(n: number, total: number): string {
-  if (n === 0) return `Aucune fonction allumée sur ${total}`;
-  return `${n} fonction${n > 1 ? "s" : ""} allumée${n > 1 ? "s" : ""} sur ${total}`;
+function compteAllumees(n: number, total: number, limitees = false): string {
+  const sur = limitees ? `sur les ${total} de votre formule` : `sur ${total}`;
+  if (n === 0) return `Aucune fonction allumée ${sur}`;
+  return `${n} fonction${n > 1 ? "s" : ""} allumée${n > 1 ? "s" : ""} ${sur}`;
 }
 
 /** Le compte Konnect de la boutique (public.gestion_konnect). */
@@ -1605,7 +1615,7 @@ function CompteKonnect({ k, action }: { k: EtatKonnect; action: string }) {
 /** Le transporteur connecté de la boutique (public.gestion_transporteur). */
 type EtatTransporteur = { transporteur: string; cle_fin: string | null; mode: "essai" | "reel"; branche_le: string };
 
-function CompteTransporteur({ t, simulation, action }: { t: EtatTransporteur | null; simulation: boolean; action: string }) {
+function CompteTransporteur({ t, simulation, action, assistance }: { t: EtatTransporteur | null; simulation: boolean; action: string; assistance: string }) {
   if (t) {
     const a = TRANSPORTEURS[t.transporteur as CodeTransporteur];
     return (
@@ -1619,6 +1629,20 @@ function CompteTransporteur({ t, simulation, action }: { t: EtatTransporteur | n
           <input type="hidden" name="geste" value="retirer" />
           <button type="submit" className="btn btn-second">Retirer le transporteur</button>
         </form>
+      </div>
+    );
+  }
+  // Aucun n'est encore relié : ni clé d'API, ni mode, ni « Brancher » (une commerçante de l'alpha en a eu peur, 23/12).
+  if (!simulation && !Object.entries(TRANSPORTEURS).some(([code, a]) => code !== "simulation" && a.relie)) {
+    return (
+      <div className="rg-corps pile">
+        <p className="m-0">
+          Bientôt : {Object.entries(TRANSPORTEURS).filter(([code]) => code !== "simulation").map(([, a]) => a.nom).join(", ")}.
+          D&apos;ici là, rien à faire : le transporteur et le numéro de suivi s&apos;écrivent sur chaque commande, au moment de l&apos;expédier.
+        </p>
+        <p className="m-0">
+          <Link className="lien" href={`${assistance}?${new URLSearchParams({ categorie: "question", sujet: "Mon transporteur", texte: "Bonjour, je travaille avec ce transporteur : " })}`}>Dites-nous lequel est le vôtre</Link>, on commence par lui.
+        </p>
       </div>
     );
   }

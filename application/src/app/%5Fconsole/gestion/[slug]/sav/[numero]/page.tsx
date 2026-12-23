@@ -255,7 +255,7 @@ export default async function FicheSav({
                   return convenu ? (
                     <p className="bo-convenu">
                       <b>Dernière note :</b> {convenu.note}
-                      <span className="bo-convenu-meta"> — {convenu.auteur ?? "équipe"}, {quand(convenu.le, maintenant)}</span>
+                      <span className="bo-convenu-meta"> — {nomDe(convenu.auteur) ?? "équipe"}, {quand(convenu.le, maintenant)}</span>
                     </p>
                   ) : null;
                 })()}

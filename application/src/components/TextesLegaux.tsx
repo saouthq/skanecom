@@ -3,7 +3,7 @@ import type { Cadre } from "@/lib/boutique";
 import { verificationDe } from "@/lib/connexion";
 import { formatePrix } from "@/lib/prix";
 import { poidsLisible } from "@/lib/caracteristiques";
-import { identiteLegale, moyensDeContact, numeroLisible, type IdentiteLegale } from "@/lib/legal";
+import { nomJuridique, identiteLegale, moyensDeContact, numeroLisible, type IdentiteLegale } from "@/lib/legal";
 import type { SectionLegale } from "./PageLegale";
 
 /* ============================================================================
@@ -19,7 +19,7 @@ import type { SectionLegale } from "./PageLegale";
 
 function Editeur({ id }: { id: IdentiteLegale }) {
   const lignes: [string, string | null][] = [
-    ["Raison sociale", id.raisonSociale ? `${id.raisonSociale}${id.forme ? `, ${id.forme}` : ""}` : null],
+    ["Raison sociale", nomJuridique(id)],
     ["Nom commercial", id.nom],
     ["Siège", id.adresse],
     ["Identifiant unique (RNE)", id.rne],

@@ -218,7 +218,7 @@ export default async function FicheClientBackoffice({
 
           <aside className="pile">
             {fichePro && (fichePro.actif || fichePro.compte) ? (
-              <CarteComptePro fiche={fichePro} action={action} decide={PEUT_DECIDER_PRO.includes(boutique.role)} maintenant={maintenant} />
+              <CarteComptePro fiche={{ ...fichePro, journal: fichePro.journal.map((j) => ({ ...j, auteur: nomDe(j.auteur) })) }} action={action} decide={PEUT_DECIDER_PRO.includes(boutique.role)} maintenant={maintenant} />
             ) : null}
 
             {/* ---------------- Adresses ---------------- */}

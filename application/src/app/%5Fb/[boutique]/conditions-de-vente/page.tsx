@@ -14,5 +14,5 @@ export default async function ConditionsDeVente({ params }: { params: Promise<{ 
   const { boutique } = await params;
   const cadre = await chargeCadre(boutique);
   const { intro, sections } = conditionsDeVente(cadre);
-  return <PageLegale chemin="/conditions-de-vente" titre="Conditions de vente" boutique={cadre.boutique.nom} intro={intro} sections={sections} />;
+  return <PageLegale chemin="/conditions-de-vente" titre="Conditions de vente" boutique={cadre.boutique.nom} boutiqueId={cadre.boutique.id} intro={intro} sections={sections} />;
 }

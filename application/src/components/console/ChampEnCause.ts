@@ -53,14 +53,18 @@ export function vaAuChamp(champ: Champ) {
   champ.focus({ preventScroll: true });
 }
 
-/** Le refus d'une adresse (`?erreur=…&champ=…`) montré sur son champ. Vrai s'il a trouvé où. */
+/** Le refus d'une adresse (`?erreur=…&champ=…`) montré sur son champ ; plusieurs à la fois, chacun avec sa phrase
+ *  (`&champ=a&dit=…&champ=b&dit=…`), et l'écran va au premier. Vrai s'il a trouvé où. */
 export function montreLeChamp(adresse: URL, form: HTMLFormElement | null = null): boolean {
-  const nom = adresse.searchParams.get("champ");
   const texte = adresse.searchParams.get("erreur");
-  if (!nom || !texte) return false;
-  const champ = trouve(nom, form);
-  if (!champ) return false;
-  ecritSous(champ, texte);
-  vaAuChamp(champ);
+  if (!texte) return false;
+  const phrases = adresse.searchParams.getAll("dit");
+  const champs = adresse.searchParams.getAll("champ").flatMap((nom, i) => {
+    const champ = trouve(nom, form);
+    return champ ? [{ champ, phrase: phrases[i] || texte }] : [];
+  });
+  if (!champs.length) return false;
+  for (const { champ, phrase } of champs) ecritSous(champ, phrase);
+  vaAuChamp(champs[0].champ);
   return true;
 }
