@@ -13,6 +13,7 @@ import { champ, t } from "@/lib/i18n";
 import { dinarsVersMillimes } from "@/lib/prix";
 import { comprendre, motsUtiles, neNommeRien, nomme, type Comprise } from "@/lib/recherche-phrase";
 import { contactDe } from "@/lib/contact";
+import { motsDIci } from "@/lib/mots-dici";
 
 /* La recherche lit son terme dans l'adresse (`?q=`) : c'est la seule page de
    la vitrine qui n'est pas mise en cache. Elle cherche en base (nom, marque,
@@ -98,8 +99,10 @@ export default async function Recherche({
   if (!comprise && !affine && liste && liste.total === 0) {
     const utile = motsUtiles(requete);
     const mots = (utile ?? requete).split(" ").filter((m) => m.length > 1 && !neNommeRien(m));
-    const essais = [...(utile ? [utile] : []), ...mots.slice(0, -1).map((_, i) => mots.slice(0, mots.length - 1 - i).join(" ")), ...mots.slice(1)]
-      .filter((e, i, tous) => e.length >= 2 && e !== requete && tous.indexOf(e) === i).slice(0, 4);
+    // « trolley », « شنطة » : le mot des boutiques d'abord (lib/mots-dici.ts).
+    const dIci = motsDIci(utile ?? requete);
+    const essais = [...dIci, ...(utile ? [utile] : []), ...mots.slice(0, -1).map((_, i) => mots.slice(0, mots.length - 1 - i).join(" ")), ...mots.slice(1)]
+      .filter((e, i, tous) => e.length >= 2 && e !== requete && tous.indexOf(e) === i).slice(0, 4 + dIci.length);
     for (const e of essais) {
       const l = await listeProduits(cadre.boutique.id, { q: e }, "pertinence", 1, 48);
       if (l.total > 0) { liste = l; elargie = e; break; }

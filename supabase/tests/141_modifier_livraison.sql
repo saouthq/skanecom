@@ -30,7 +30,7 @@ insert into t_res select 2, public.gestion_modifier_livraison(tests.id('A'), (se
   (select (r ->> 'total_millimes')::bigint from t_res where n = 1));
 reset role;
 select is((select livraison_gouvernorat || ' ' || frais_livraison_millimes from public.commandes where id = tests.id('commande_a')), 'sfax 9000', 'enregistré : l''adresse et les frais');
-select ok(exists (select 1 from public.commande_evenements where commande_id = tests.id('commande_a') and commentaire like 'Adresse changée : 1 rue de Rome, Tunis% → 12 rue Habib Thameur, 3000 Sfax, Sfax'),
+select ok(exists (select 1 from public.commande_evenements where commande_id = tests.id('commande_a') and commentaire like 'Adresse changée : 1 rue de Rome, Tunis% → 12 rue Habib Thameur, 3000 Sfax'),
   'le journal garde l''ancienne adresse et la nouvelle');
 
 select tests.connecte('confirm_a');

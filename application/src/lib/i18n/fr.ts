@@ -1398,14 +1398,14 @@ export const fr = {
     commentTitre: "Faire une demande",
     etapes: [
       "Ouvrez « Mes commandes », connecté comme lors de votre commande (numéro ou adresse e-mail) : un code vous est envoyé.",
-      "Sur la commande livrée, choisissez l'article et dites ce qui ne va pas — avec son numéro de série si vous l'avez.",
+      "Sur la commande livrée, choisissez l'article, dites combien sont touchés et ce qui ne va pas — avec une photo, et son numéro de série si vous l'avez.",
       "La boutique vous rappelle pour convenir de la suite : dépôt, réparation, échange ou remboursement.",
     ],
     preparerTitre: "À garder sous la main",
     preparer: [
       "le numéro de la commande (il figure sur « Mes commandes ») ;",
       "le numéro de série, s'il y en a un : sur l'étiquette de l'article (sous une machine, dans une valise) ;",
-      "une photo du problème, si la boutique vous la demande.",
+      "une photo du problème : elle se joint à la demande.",
     ],
     faireDemande: "Faire une demande",
     ailleurs: "Vous pouvez aussi joindre la boutique :",
@@ -1413,6 +1413,12 @@ export const fr = {
     signaler: "Un problème avec un article ?",
     formulaireTitre: "Signaler un problème",
     quelArticle: "Quel article ?",
+    articleRequis: "Choisissez l'article concerné.",
+    combien: "Combien sont touchés ?",
+    surRecues: (n: number, recues: number) => `${n} sur ${recues}`,
+    photosTitre: "Des photos du problème",
+    photosAide: (n: number) => `facultatif, ${n} au plus : le défaut de près, l'étiquette`,
+    photosJointes: (n: number) => (n > 1 ? `Vos ${n} photos sont jointes.` : "Votre photo est jointe."),
     serie: "Numéro de série",
     serieAide: "S'il y en a un, sur l'étiquette de l'article.",
     probleme: "Ce qui ne va pas",
@@ -1441,6 +1447,8 @@ export const fr = {
   },
 
   pied: {
+    /** Le même délai qu'à la fiche et aux conditions de vente (N008). */
+    retractation: (jours: number) => `${jours} jours ouvrables après la réception pour changer d'avis et être remboursé.`,
     catalogue: "Catalogue",
     commander: "Commander",
     laMaison: "La maison",

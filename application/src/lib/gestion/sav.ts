@@ -53,9 +53,9 @@ export function etapeSavDe(statut: string): EtapeSav {
 }
 
 /** Le message WhatsApp prêt à envoyer au client, au sujet de sa demande. */
-export function messageSav(c: { prenom: string; boutique: string; numero: string; produit: string }): string {
+export function messageSav(c: { prenom: string; boutique: string; numero: string; produit: string; /** Il en a déjà joint : on ne les redemande pas. */ photos?: boolean }): string {
   return `Bonjour ${c.prenom}, c'est ${c.boutique} au sujet de votre demande ${c.numero} (${c.produit}). `
-    + "Pouvez-vous nous envoyer une photo du problème, et nous dire quand vous êtes disponible ?";
+    + (c.photos ? "Merci pour vos photos. Quand êtes-vous disponible ?" : "Pouvez-vous nous envoyer une photo du problème, et nous dire quand vous êtes disponible ?");
 }
 
 /** Le texte d'une erreur de la base, pour l'équipe. */

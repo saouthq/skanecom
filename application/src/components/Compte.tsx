@@ -25,6 +25,7 @@ import { CorrigerCommande } from "./CorrigerCommande";
 import type { MonAvis } from "@/lib/avis";
 import { FERIES_FIXES } from "@/lib/jours";
 import type { SuitesClient } from "@/lib/suites";
+import { PHOTOS_MAX, PhotosJointes, envoyerPhotos, usePhotosJointes, type EnvoiPhotos } from "./PhotosJointes";
 import { DireALaBoutique, LireSuites, ReponseBoutique } from "./SuitesCommande";
 
 /* ============================================================================
@@ -60,6 +61,7 @@ type DemandeMienne = {
   ligne_id: string;
   produit_nom: string;
   variante_libelle: string | null;
+  quantite?: number;
   cree_le: string;
 };
 
@@ -436,7 +438,7 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
                   return (
                     <li key={d.numero} className="sav-mes-ligne" data-statut={d.statut}>
                       <span className="sav-mes-texte">
-                        <b>{d.produit_nom}</b>
+                        <b>{d.quantite && d.quantite > 1 ? `${d.quantite} × ` : ""}{d.produit_nom}</b>
                         <span className="legende">{d.numero} · {t.sav.surCommande(d.commande)}</span>
                       </span>
                       <span className="sav-mes-statut">{t.sav.statut[d.statut] ?? d.statut}{issue ? ` : ${issue}` : ""}</span>
@@ -620,6 +622,7 @@ function Retractation({ c, joindre, jours, boutiqueId, surDemande }: {
       setRefus(t.compte.retractationRefus[r?.raison ?? "erreur"] ?? t.compte.retractationRefus.erreur);
       return;
     }
+    previensEquipe();
     surDemande();
   }
   return (
@@ -812,7 +815,7 @@ function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mes
   surCorrection: () => void;
 }) {
   const [ouvert, setOuvert] = useState(false);
-  const [envoyee, setEnvoyee] = useState<string | null>(null);
+  const [envoyee, setEnvoyee] = useState<{ numero: string; photos: EnvoiPhotos } | null>(null);
   // Le formulaire refermé : le focus revient au message « Demande envoyée »,
   // ou (« Annuler ») au bouton qui l'avait ouvert — au premier des deux rendu.
   const rendreFocus = useRef(false);
@@ -836,7 +839,7 @@ function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mes
       {c.statut === "livree" ? <Recommander boutiqueId={boutiqueId} numero={c.numero} /> : null}
       {sav && c.statut === "livree" ? (
         <div className="sav-carte">
-          {envoyee ? <p className="sav-envoyee" role="status" tabIndex={-1} ref={(m) => { if (m && rendreFocus.current) { rendreFocus.current = false; m.focus({ preventScroll: true }); } }}><Coche taille={16} /> {t.sav.envoyee(envoyee)}</p> : null}
+          {envoyee ? <p className="sav-envoyee" role="status" tabIndex={-1} ref={(m) => { if (m && rendreFocus.current) { rendreFocus.current = false; m.focus({ preventScroll: true }); } }}><Coche taille={16} /> {t.sav.envoyee(envoyee.numero)}{envoyee.photos.photos ? ` ${t.sav.photosJointes(envoyee.photos.photos)}` : ""}{envoyee.photos.erreur ? ` ${t.avis.photoRatee(envoyee.photos.erreur)}` : ""}</p> : null}
           {toutesPrises ? (
             /* Chaque article a déjà sa demande ouverte : un formulaire qui ne
                peut rien envoyer s'ouvrait (« Envoyer » grisé, sans un mot).
@@ -852,10 +855,10 @@ function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mes
               commande={c}
               ouvertes={ouvertesIci}
               fermer={() => { rendreFocus.current = true; setOuvert(false); }}
-              envoye={(numero) => {
+              envoye={(numero, photos) => {
                 rendreFocus.current = true;
                 setOuvert(false);
-                setEnvoyee(numero);
+                setEnvoyee({ numero, photos });
                 surDemande();
               }}
             />
@@ -938,10 +941,14 @@ function Signaler({ boutiqueId, commande, ouvertes, fermer, envoye }: {
   commande: CommandeMienne;
   ouvertes: DemandeMienne[];
   fermer: () => void;
-  envoye: (numero: string) => void;
+  envoye: (numero: string, photos: EnvoiPhotos) => void;
 }) {
   const libres = commande.lignes.filter((l) => !ouvertes.some((d) => d.ligne_id === l.id));
-  const [article, setArticle] = useState(libres[0]?.id ?? "");
+  // Plusieurs articles : aucun n'est choisi d'office, on signalait le premier sans le voir (alpha, clients N050).
+  const [article, setArticle] = useState(commande.lignes.length === 1 ? libres[0]?.id ?? "" : "");
+  const [quantite, setQuantite] = useState(1);
+  const recues = commande.lignes.find((l) => l.id === article)?.quantite ?? 1;
+  const { choisies, setChoisies } = usePhotosJointes();
   const [serie, setSerie] = useState("");
   const [probleme, setProbleme] = useState("");
   const [envoi, setEnvoi] = useState(false);
@@ -953,13 +960,18 @@ function Signaler({ boutiqueId, commande, ouvertes, fermer, envoye }: {
   // plusieurs ; sinon ce qui ne va pas) — il restait sur la page.
   useEffect(() => {
     const premier = commande.lignes.length > 1
-      ? refFormulaire.current?.querySelector<HTMLInputElement>("input[type=radio]:checked, input[type=radio]:not(:disabled)")
+      ? refFormulaire.current?.querySelector<HTMLInputElement>("input[type=radio]:not(:disabled)")
       : refProbleme.current;
     premier?.focus({ preventScroll: true });
     refFormulaire.current?.scrollIntoView({ block: "nearest" });
   }, [commande.lignes.length]);
 
   async function envoyer() {
+    if (!article) {
+      setErreur(t.sav.articleRequis);
+      refFormulaire.current?.querySelector<HTMLInputElement>("input[type=radio]:not(:disabled)")?.focus();
+      return;
+    }
     if (probleme.trim().length < 10) {
       setErreur(t.sav.problemeInvalide);
       refProbleme.current?.focus();
@@ -969,15 +981,19 @@ function Signaler({ boutiqueId, commande, ouvertes, fermer, envoye }: {
     setErreur(null);
     const { data, error } = await supabaseNavigateur().rpc("sav_demander", {
       p_boutique_id: boutiqueId, p_numero_commande: commande.numero, p_ligne_id: article,
-      p_numero_serie: serie.trim() || null, p_description: probleme.trim(),
+      p_numero_serie: serie.trim() || null, p_description: probleme.trim(), p_quantite: Math.min(quantite, recues),
     });
-    setEnvoi(false);
     if (error) {
-      setErreur(["deja", "trop", "description", "serie", "statut", "module"].includes(error.hint ?? "") ? error.message : t.sav.erreur);
+      setEnvoi(false);
+      setErreur(["deja", "quantite", "trop", "description", "serie", "statut", "module"].includes(error.hint ?? "") ? error.message : t.sav.erreur);
       return;
     }
+    // La demande est partie ; ses photos la suivent, et si l'une n'arrive pas, le message le dit.
+    const rendu = data as { numero: string; id: string };
+    const suite = choisies.length ? await envoyerPhotos("/compte/sav/photos", "sav_id", rendu.id, choisies) : { photos: 0, erreur: null };
+    setEnvoi(false);
     previensEquipe();
-    envoye(String((data as { numero: string }).numero));
+    envoye(rendu.numero, suite);
   }
 
   return (
@@ -1001,7 +1017,7 @@ function Signaler({ boutiqueId, commande, ouvertes, fermer, envoye }: {
             const prise = ouvertes.some((d) => d.ligne_id === l.id);
             return (
               <label key={l.id} className="sav-article-choix" data-pris={prise ? "" : undefined}>
-                <input type="radio" name={`${id}-article`} value={l.id} checked={article === l.id} disabled={prise} onChange={() => setArticle(l.id)} />
+                <input type="radio" name={`${id}-article`} value={l.id} checked={article === l.id} disabled={prise} onChange={() => { setArticle(l.id); setQuantite(1); if (erreur === t.sav.articleRequis) setErreur(null); }} />
                 <span className="tunnel-vignette">
                   {l.image ? <Image src={urlFichier(l.image)} alt="" fill sizes="40px" /> : <span className="attente-photo"><span className="filigrane" /></span>}
                 </span>
@@ -1019,6 +1035,14 @@ function Signaler({ boutiqueId, commande, ouvertes, fermer, envoye }: {
           {commande.lignes[0]?.variante_libelle ? <span className="legende"> · {commande.lignes[0].variante_libelle}</span> : null}
         </p>
       )}
+      {recues > 1 ? (
+        <div className="champ sav-quantite">
+          <label htmlFor={`${id}-quantite`}>{t.sav.combien}</label>
+          <select id={`${id}-quantite`} value={Math.min(quantite, recues)} onChange={(e) => setQuantite(Number(e.target.value))}>
+            {Array.from({ length: Math.min(recues, 200) }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{t.sav.surRecues(n, recues)}</option>)}
+          </select>
+        </div>
+      ) : null}
       <div className="champ">
         <label htmlFor={`${id}-probleme`}>{t.sav.probleme}</label>
         <textarea
@@ -1041,9 +1065,10 @@ function Signaler({ boutiqueId, commande, ouvertes, fermer, envoye }: {
         <input id={`${id}-serie`} maxLength={60} value={serie} onChange={(e) => setSerie(e.target.value)} autoComplete="off" aria-describedby={`${id}-serie-aide`} />
         <span id={`${id}-serie-aide`} className="legende">{t.sav.serieAide}</span>
       </div>
+      <PhotosJointes id={id} titre={t.sav.photosTitre} aide={t.sav.photosAide(PHOTOS_MAX)} choisies={choisies} setChoisies={setChoisies} />
       {erreur ? <p className="champ-erreur" role="alert">{erreur}</p> : null}
       <div className="sav-gestes">
-        <button type="submit" className="btn btn-primaire" disabled={envoi || !article}>{envoi ? t.sav.envoi : t.sav.envoyer}</button>
+        <button type="submit" className="btn btn-primaire" disabled={envoi} aria-busy={envoi || undefined}>{envoi ? t.sav.envoi : t.sav.envoyer}</button>
         <button type="button" className="btn-lien" onClick={fermer}>{t.sav.annuler}</button>
       </div>
     </form>

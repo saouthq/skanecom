@@ -58,9 +58,9 @@ select is(pg_temp.dit('{"genre": "retard"}'), 'deja', 'deux clics : une demande'
 select is(pg_temp.lue() -> 'peut_dire', '[]'::jsonb, 'et ne se propose plus');
 select is(pg_temp.lue() #>> '{demandes,0,message}', 'On m''avait dit deux jours.', 'il relit ce qu''il a dit');
 reset role;
-select is((select count(*)::int from public.commande_demandes), 1, 'une ligne');
+select is((select count(*)::int from public.commande_demandes where boutique_id = tests.id('A')), 1, 'une ligne');
 select is((select detail -> 0 ->> 'genre' from public.courriels_commandes where commande_id = tests.id('commande_a') and evenement = 'equipe_demande'), 'retard', 'l''équipe la reçoit par e-mail');
-select is((select count(*)::int from plateforme.notifications where genre = 'demande'), 1, 'et sur son téléphone');
+select is((select count(*)::int from plateforme.notifications where genre = 'demande' and boutique_id = tests.id('A')), 1, 'et sur son téléphone');
 select tests.service();
 select is((select f -> 'faits' from jsonb_array_elements(public.push_file(tests.id('A'), 5)) f where f ->> 'genre' = 'demande'), jsonb_build_object('numero', pg_temp.num(), 'sujet', 'retard'), 'la notification dit laquelle, sans nom ni téléphone');
 reset role;

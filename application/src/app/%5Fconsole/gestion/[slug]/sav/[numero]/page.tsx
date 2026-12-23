@@ -2,7 +2,9 @@ import { nomsEquipe } from "@/lib/gestion/noms";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import Image from "@/components/ImageFichier";
 import { Prix } from "@/components/Prix";
+import { urlFichier } from "@/lib/photos";
 import { EnTetePage, initiales, styleAvatar } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre, type Role } from "@/lib/console/session";
@@ -42,6 +44,9 @@ type Fiche = {
   sku: string | null;
   numero_serie: string | null;
   description: string;
+  /** Combien de pièces sont touchées, et les photos que le client a jointes. */
+  quantite: number;
+  photos: string[];
   ligne: { quantite: number; prix_unitaire_millimes: number } | null;
   commande: { numero: string; cree_le: string; livree_le: string | null; mode_livraison: string; total_millimes: number };
   client: { id: string; nom: string; telephone: string; compte: boolean; nb_commandes: number; nb_refus: number; niveau_risque: string; sav: number } | null;
@@ -89,7 +94,7 @@ function Clore({ action, statut }: { action: string; statut: StatutSav }) {
             <label htmlFor="note-resolue">Note pour l&apos;équipe <span className="facultatif">(obligatoire pour « Autre »)</span></label>
             <input id="note-resolue" name="note" maxLength={1000} placeholder="Roue changée, rendue au client le 3 octobre" />
           </div>
-          <p className="aide">Le client lit « réparé », « échangé »… sur sa page « Mes commandes » ; la note reste à l&apos;équipe. Échangé ou remboursé : la fiche vous mène ensuite au retour sur la commande, pour le stock et l&apos;argent.</p>
+          <p className="aide">Le client lit « réparé », « échangé »… sur sa page « Mes commandes » ; la note reste à l&apos;équipe. Échangé ou remboursé : la fiche vous mène ensuite à l&apos;échange ou au retour sur la commande, pour le stock et l&apos;argent.</p>
           <div className="bo-boutons">
             <button type="submit" className="btn btn-succes"><Icone nom="coche" /> Enregistrer : résolue</button>
           </div>
@@ -155,7 +160,7 @@ export default async function FicheSav({
   const telephone = f.client?.telephone ?? null;
   const issue = libelleIssue(f.statut, f.issue);
   const article = `${f.produit_nom}${f.variante_libelle ? ` (${f.variante_libelle})` : ""}`;
-  const whatsapp = telephone ? lienWhatsApp(telephone, messageSav({ prenom, boutique: boutique.nom, numero: f.numero, produit: f.produit_nom })) : null;
+  const whatsapp = telephone ? lienWhatsApp(telephone, messageSav({ prenom, boutique: boutique.nom, numero: f.numero, produit: f.produit_nom, photos: f.photos.length > 0 })) : null;
 
   return (
     <>
@@ -185,8 +190,10 @@ export default async function FicheSav({
             <Icone nom="rendre" taille={16} />
             <span>
               {messages.issue === "echange" ? "La pièce défectueuse revient, une autre part ?" : "La pièce revient, l'argent est rendu ?"}{" "}
-              <Link href={`/gestion/${slug}/commandes/${f.commande.numero}#retour`}>Enregistrez le retour sur la commande {f.commande.numero}</Link>
-              {messages.issue === "echange" ? " : le stock suit ; l'échange se saisit ensuite comme une commande." : " : le stock et le montant rendu suivent, au tableau de bord comme sur la fiche du client."}
+              {messages.issue === "echange"
+                ? <Link href={`/gestion/${slug}/commandes/${f.commande.numero}#echange`}>Échangez-la sur la commande {f.commande.numero}</Link>
+                : <Link href={`/gestion/${slug}/commandes/${f.commande.numero}#retour`}>Enregistrez le retour sur la commande {f.commande.numero}</Link>}
+              {messages.issue === "echange" ? " : la nouvelle pièce y est réservée, le stock et l'écart de prix suivent." : " : le stock et le montant rendu suivent, au tableau de bord comme sur la fiche du client."}
             </span>
           </p>
         ) : null}
@@ -207,7 +214,7 @@ export default async function FicheSav({
                 {agit ? (
                   <>
                     <p className="bo-action-aide">
-                      Demandez une photo du problème et convenez de la suite (dépôt au magasin, envoi, échange), puis prenez la demande en charge.
+                      {f.photos.length ? "Convenez" : "Demandez une photo du problème et convenez"} de la suite (dépôt au magasin, envoi, échange), puis prenez la demande en charge.
                     </p>
                     {telephone ? (
                       <div className="bo-contact">
@@ -300,11 +307,28 @@ export default async function FicheSav({
               <div className="sav-article">
                 <span className="sav-article-nom">{f.produit_nom}</span>
                 <span className="text-petit discret">
-                  {[f.variante_libelle, f.sku ? `Réf. ${f.sku}` : null, f.ligne ? `× ${f.ligne.quantite}` : null].filter(Boolean).join(" · ")}
+                  {[f.variante_libelle, f.sku ? `Réf. ${f.sku}` : null, f.ligne && f.ligne.quantite > 1 ? `${f.ligne.quantite} achetés` : null].filter(Boolean).join(" · ")}
                 </span>
               </div>
               <blockquote className="sav-description">{f.description}</blockquote>
+              {f.photos.length ? (
+                <ul className="sav-photos" role="list" aria-label="Photos jointes par le client">
+                  {f.photos.map((p, i) => (
+                    <li key={p}>
+                      <a href={urlFichier(p)} target="_blank" rel="noopener noreferrer" aria-label={`Agrandir la photo ${i + 1} sur ${f.photos.length} (nouvel onglet)`}>
+                        <Image src={urlFichier(p)} alt={`Le défaut, photo ${i + 1}`} fill sizes="112px" />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
               <dl className="liste-def sav-faits">
+                {f.ligne && f.ligne.quantite > 1 ? (
+                  <div>
+                    <dt>Pièces touchées</dt>
+                    <dd><b>{f.quantite} sur {f.ligne.quantite}</b></dd>
+                  </div>
+                ) : null}
                 <div>
                   <dt>Numéro de série</dt>
                   <dd>{f.numero_serie ?? <span className="discret">non donné</span>}</dd>

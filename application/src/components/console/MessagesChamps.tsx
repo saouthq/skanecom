@@ -17,8 +17,16 @@ import { REFUS_DE_PAGE, ecritSous, estChamp, montreLeChamp, vaAuChamp, type Cham
    Un refus du serveur fait de même (ChampEnCause.ts).
    ========================================================================== */
 
+/** Le texte d'une étiquette, sans ce qu'elle enveloppe : autour d'une liste, `textContent` ramenait toutes
+ *  ses options (« Choisissez : pourquoichoisir un motif…la taille… », alpha, nadia N067), et l'aide avec. */
+export function texteEtiquette(etiquette: Element): string {
+  const copie = etiquette.cloneNode(true) as Element;
+  copie.querySelectorAll("select, input, textarea, button, .aide, .legende, .facultatif, [aria-hidden=true]").forEach((e) => e.remove());
+  return copie.textContent ?? "";
+}
+
 function libelleDe(champ: Champ): string | null {
-  const l = champ.labels?.[0]?.textContent ?? champ.getAttribute("aria-label") ?? null;
+  const l = (champ.labels?.[0] ? texteEtiquette(champ.labels[0]) : null) || champ.getAttribute("aria-label");
   const t = l?.replace(/\(facultatif\)/i, "").replace(/\s+/g, " ").trim();
   return t ? t.replace(/[:\s]+$/, "") : null;
 }

@@ -4181,7 +4181,7 @@ p.bo-retour-annuler { font-size: .8125rem; }
 .bo-retractation-texte .bo-reponse { margin-block-start: .25rem; }
 .bo-reponse b { display: block; font-size: .75rem; font-weight: 600; color: var(--ui-texte-3); }
 /* La note du client, avant le bouton « Appeler ». */
-.bo-note-appel { margin-block: 0 .875rem; font-size: .875rem; overflow-wrap: anywhere; }
+.bo-note-appel { margin-block: .75rem; font-size: .875rem; overflow-wrap: anywhere; }
 .jd-prochain-qui .jd-prochain-note { display: flex; gap: .375rem; align-items: baseline; font-size: .875rem; color: var(--ui-texte); font-style: italic; overflow-wrap: anywhere; }
 .jd-prochain-note > svg { flex: none; translate: 0 2px; }
 .bo-facture-remise { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin-block-start: .75rem; }
@@ -4189,3 +4189,7 @@ p.bo-retour-annuler { font-size: .8125rem; }
 @media (max-width: 640px) {
   .bo-prevenir .bo-boutons > .btn, .bo-demande-form .bo-boutons > .btn { flex: 1 1 100%; justify-content: center; }
 }
+/* Les photos du défaut, jointes par le client (sav/[numero]). */
+.sav-photos { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0 0; padding: 0; list-style: none; }
+.sav-photos a { position: relative; display: block; inline-size: 7rem; block-size: 7rem; border-radius: 10px; overflow: hidden; border: 1px solid var(--ui-bord-leger); }
+.sav-photos img { object-fit: cover; }

@@ -30,6 +30,9 @@ export const TITRE_SUJET: Record<Sujet, (prenom: string) => string> = {
   reponse: (p) => `Prévenir ${p} : vous lui avez répondu`,
 };
 
+/** Prévenu : de quoi. */
+const DE_QUOI: Record<Sujet, string> = { prete: "Commande prête", modifiee: "Commande changée", reponse: "Votre réponse" };
+
 /** Un numéro fixe tunisien (7x, 3x…) ne reçoit ni SMS ni WhatsApp : on l'appelle. */
 export function recoitDesMessages(telephone: string): boolean {
   const n = telephone.replace(/\D/g, "").replace(/^00/, "");
@@ -39,15 +42,15 @@ export function recoitDesMessages(telephone: string): boolean {
 
 const PAR: Record<string, string> = { whatsapp: "sur WhatsApp", sms: "par SMS", appel: "au téléphone" };
 
-/** Ce qui l'a prévenu, ou null : « E-mail envoyé aujourd'hui à 10:12. » */
+/** Ce qui l'a prévenu, ou null : « Commande prête : e-mail envoyé aujourd'hui à 10:12. » */
 export function dejaPrevenu(s: EtatSujet, nomDe: (qui: string | null) => string | null | undefined, maintenant: Date): string | null {
   if (s.note) {
     const qui = nomDe(s.note.auteur);
-    return `Prévenu ${PAR[s.note.canal] ?? ""}${qui ? ` par ${qui}` : ""}, ${quand(s.note.le, maintenant)}.`;
+    return `${DE_QUOI[s.sujet]} : client prévenu ${PAR[s.note.canal] ?? ""}${qui ? ` par ${qui}` : ""}, ${quand(s.note.le, maintenant)}.`;
   }
-  for (const [nom, e] of [["E-mail", s.courriel], [s.message?.canal === "whatsapp" ? "WhatsApp" : "SMS", s.message]] as const) {
-    if (e?.etat === "fait") return `${nom} envoyé ${quand(e.le, maintenant)}.`;
-    if (e?.etat === "a_envoyer") return `${nom} en cours d'envoi.`;
+  for (const [nom, e] of [["e-mail", s.courriel], [s.message?.canal === "whatsapp" ? "WhatsApp" : "SMS", s.message]] as const) {
+    if (e?.etat === "fait") return `${DE_QUOI[s.sujet]} : ${nom} envoyé ${quand(e.le, maintenant)}.`;
+    if (e?.etat === "a_envoyer") return `${DE_QUOI[s.sujet]} : ${nom} en cours d'envoi.`;
   }
   return null;
 }

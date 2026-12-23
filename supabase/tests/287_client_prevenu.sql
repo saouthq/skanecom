@@ -51,7 +51,7 @@ select is(pg_temp.sujet('modifiee') #>> '{note,canal}', 'whatsapp', 'c''est rete
 select is(pg_temp.sujet('modifiee') #>> '{note,auteur}', 'proprio_a@tests.skanecom.local', 'avec qui');
 select is(pg_temp.sujet('modifiee') ->> 'reste', 'false', 'il n''y a plus rien à faire');
 reset role;
-select is((select count(*)::int from public.commande_prevenances), 1, 'deux clics : une note');
+select is((select count(*)::int from public.commande_prevenances where boutique_id = tests.id('A')), 1, 'deux clics : une note');
 select tests.connecte('lecture_a');
 select is(tests.indice($$ select public.gestion_noter_prevenu(tests.id('A'), pg_temp.num(), 'modifiee', 'appel') $$), 'role', 'la lecture ne note rien');
 
@@ -60,7 +60,7 @@ select is(tests.indice($$ select public.gestion_noter_prevenu(tests.id('A'), pg_
 -- ---------------------------------------------------------------------
 select tests.connecte('client_a');
 select is(jsonb_array_length(pg_temp.lue() -> 'changements'), 1, 'un changement');
-select is(pg_temp.lue() #>> '{changements,0,avant}', '1 rue de Rome, Tunis, Tunis', 'dans son compte : l''adresse d''avant, en entier');
+select is(pg_temp.lue() #>> '{changements,0,avant}', '1 rue de Rome, Tunis', 'dans son compte : l''adresse d''avant, en entier');
 select is(pg_temp.lue() #>> '{changements,0,total_avant}', '195000', 'et le total d''avant');
 select is((pg_temp.lue() #>> '{changements,0,total_apres}')::bigint, (select total from t), 'et celui d''après');
 reset role; select tests.anonyme();

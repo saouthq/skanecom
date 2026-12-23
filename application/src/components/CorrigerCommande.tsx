@@ -6,6 +6,7 @@ import { supabaseNavigateur } from "@/lib/supabase-navigateur";
 import { GOUVERNORATS_SECOURS, gouvernoratsOuSecours, type GouvernoratListe } from "@/lib/gouvernorats";
 import { ADRESSE_VIDE, champRefuse, memeAdresse, type AdresseCommande, type RaisonCorrection, type ReponseCorrection } from "@/lib/correction";
 import { formatePrix } from "@/lib/prix";
+import { adresseDouteuse, nomDouteux } from "@/lib/saisie-douteuse";
 import { t } from "@/lib/i18n";
 
 /* ============================================================================
@@ -109,6 +110,10 @@ export function CorrigerCommande({ numero, telephone, adresse, retrait, surCorre
   const c = useCorrection(numero, telephone, () => { setOuvert(false); surCorrection(); });
   const { etat } = c;
   const premier = useRef<HTMLInputElement>(null);
+  const refQuestion = useRef<HTMLButtonElement>(null);
+  /** « C'est bien votre nom ? » : demandé une fois, comme à la commande ; gardé, on n'y revient pas (alpha, clients N006). */
+  const [doute, setDoute] = useState<"nom" | "ligne1" | null>(null);
+  const gardes = useRef<{ nom?: string; ligne1?: string }>({});
   const message = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
@@ -117,6 +122,7 @@ export function CorrigerCommande({ numero, telephone, adresse, retrait, surCorre
     supabaseNavigateur().from("gouvernorats").select("code, nom_fr").eq("actif", true).order("position")
       .then(({ data }) => setGouvernorats(gouvernoratsOuSecours(data)), () => {});
   }, [ouvert]);
+  useEffect(() => { if (doute) refQuestion.current?.focus(); }, [doute]);
   useEffect(() => {
     if (etat.nom === "faite") message.current?.focus({ preventScroll: true });
   }, [etat.nom]);
@@ -125,7 +131,7 @@ export function CorrigerCommande({ numero, telephone, adresse, retrait, surCorre
     return (
       <div className="corriger">
         {etat.nom === "faite" ? <p className="corriger-faite" role="status" tabIndex={-1} ref={message}><Coche taille={16} /> {t.corriger.faite}</p> : null}
-        <button type="button" className="btn-lien" onClick={() => { c.reprendre(); setChamps(adresse ?? ADRESSE_VIDE); setOuvert(true); }}>
+        <button type="button" className="btn-lien" onClick={() => { c.reprendre(); setChamps(adresse ?? ADRESSE_VIDE); setDoute(null); setOuvert(true); }}>
           {retrait ? t.corriger.ouvrirNom : t.corriger.ouvrir}
         </button>
       </div>
@@ -139,12 +145,27 @@ export function CorrigerCommande({ numero, telephone, adresse, retrait, surCorre
     <div className="champ">
       <label htmlFor={`${id}-${cle}`}>{libelle} {facultatif ? <span className="facultatif">({t.commande.facultatif})</span> : null}</label>
       <input id={`${id}-${cle}`} ref={cle === "nom" ? premier : undefined} value={champs[cle]} aria-invalid={refuse === cle || undefined}
-        onChange={(e) => setChamps((x) => ({ ...x, [cle]: e.target.value }))} {...props} />
+        onChange={(e) => { setChamps((x) => ({ ...x, [cle]: e.target.value })); if (doute === cle) setDoute(null); }} {...props} />
+      {doute === cle ? (
+        <div className="tunnel-doute" data-large="" role="group" aria-label={doute === "nom" ? t.commande.nomDoute : t.commande.adresseDoute}>
+          <p>{doute === "nom" ? t.commande.nomDoute : t.commande.adresseDoute} <span className="legende">{doute === "nom" ? t.commande.nomDouteAide : t.commande.adresseDouteAide}</span></p>
+          <button type="button" className="btn btn-second" ref={refQuestion} onClick={() => { const quoi = doute; setDoute(null); document.getElementById(`${id}-${quoi}`)?.focus(); }}>{t.commande.douteCorriger}</button>
+          <button type="button" className="btn-lien" onClick={() => { gardes.current[doute] = champs[doute]; setDoute(null); envoyer(); }}>{t.commande.douteGarder}</button>
+        </div>
+      ) : null}
     </div>
   );
+  /** Ce qui étonne se demande d'abord : un numéro à la place du nom, la ville pour toute adresse. */
+  function envoyer() {
+    const avant = adresse ?? ADRESSE_VIDE;
+    if (champs.nom !== avant.nom && gardes.current.nom !== champs.nom && nomDouteux(champs.nom)) return setDoute("nom");
+    if (!retrait && champs.ligne1 !== avant.ligne1 && gardes.current.ligne1 !== champs.ligne1
+        && adresseDouteuse({ ligne1: champs.ligne1, ligne2: champs.ligne2, ville: champs.ville, gouvernorat: gouvernorats.find((g) => g.code === champs.gouvernorat)?.nom }, gouvernorats.map((g) => g.nom))) return setDoute("ligne1");
+    void c.corriger(champs);
+  }
   return (
     <form className="corriger corriger-ouvert espace-formulaire" noValidate aria-label={retrait ? t.corriger.ouvrirNom : t.corriger.ouvrir}
-      onSubmit={(e) => { e.preventDefault(); if (!envoi && !inchange) void c.corriger(champs); }}>
+      onSubmit={(e) => { e.preventDefault(); if (!envoi && !inchange) envoyer(); }}>
       <p className="legende">{adresse ? t.corriger.texte : t.corriger.texteSuivi}</p>
       {etat.nom === "accord" ? null : (
         <>

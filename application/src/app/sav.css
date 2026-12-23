@@ -90,7 +90,7 @@
 .sav-formulaire h3 { font-size: 1.0625rem; }
 .sav-formulaire .champ { display: grid; gap: .375rem; }
 .sav-formulaire .legende { color: var(--theme-encre-doux); font-size: .8125rem; }
-.sav-formulaire textarea, .sav-formulaire input:not([type="radio"]) {
+.sav-formulaire textarea, .sav-formulaire input:not([type="radio"]):not([type="file"]) {
   inline-size: 100%; padding: .75rem .875rem; font: inherit; font-size: 1rem; color: var(--theme-encre);
   background: var(--theme-surface); border: 1px solid var(--theme-contour-champ, var(--theme-filet-fort)); border-radius: var(--theme-radius-doux);
 }

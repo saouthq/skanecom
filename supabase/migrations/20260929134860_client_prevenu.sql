@@ -297,8 +297,9 @@ begin
   v_zone := coalesce(v_devis -> 'zone' ->> 'nom_fr', v_devis -> 'zone' ->> 'nom_ar');
 
   v_avant := concat_ws(', ', v_c.livraison_ligne1, v_c.livraison_ligne2, concat_ws(' ', v_c.livraison_code_postal, v_c.livraison_ville),
-                       (select g.nom_fr from public.gouvernorats g where g.code = v_c.livraison_gouvernorat));
-  v_apres := concat_ws(', ', v_ligne1, v_ligne2, concat_ws(' ', v_cp, v_ville), (select g.nom_fr from public.gouvernorats g where g.code = v_gouv));
+                       (select nullif(g.nom_fr, v_c.livraison_ville) from public.gouvernorats g where g.code = v_c.livraison_gouvernorat));
+  -- « Sfax », pas « Sfax, Sfax » : le client relit cette phrase sur sa commande.
+  v_apres := concat_ws(', ', v_ligne1, v_ligne2, concat_ws(' ', v_cp, v_ville), (select nullif(g.nom_fr, v_ville) from public.gouvernorats g where g.code = v_gouv));
 
   if p_simuler or p_total_attendu is distinct from v_total then
     return jsonb_build_object('ok', true, 'enregistree', false, 'total_change', not p_simuler,
