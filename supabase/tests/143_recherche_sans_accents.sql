@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(10);
+select plan(14);
 
 -- produit_a devient « Sérum éclat » ; sa déclinaison noire, terracotta.
 update public.produits set nom_fr = 'Sérum éclat à la vitamine C' where id = tests.id('produit_a');
@@ -29,6 +29,11 @@ select is(jsonb_array_length(public.gestion_liste_produits(tests.id('A'), 'tous'
   'le backoffice : « serum » trouve le sérum');
 select is(jsonb_array_length(public.gestion_liste_produits(tests.id('A'), 'tous', 'SÉRUM ÉCLAT') -> 'produits'), 1,
   'le backoffice : en majuscules accentuées aussi');
+-- Mot par mot, dans n'importe quel ordre, au pluriel ou non (…_recherche_par_mots).
+select is(jsonb_array_length(public.gestion_liste_produits(tests.id('A'), 'tous', 'vitamine sérums') -> 'produits'), 1, 'dans le désordre et au pluriel, il se trouve');
+select is(jsonb_array_length(public.gestion_liste_produits(tests.id('A'), 'tous', 'sérum rétinol') -> 'produits'), 0, 'un mot qui n''y est pas : rien');
+select is(jsonb_array_length(public.gestion_etat_stock(tests.id('A'), 'serums eclat') -> 'produits'), 1, 'l''état du stock cherche de même');
+select ok(not has_function_privilege('authenticated', 'private.dit(text, text)', 'execute'), 'l''outil reste à la base');
 
 select * from finish();
 rollback;

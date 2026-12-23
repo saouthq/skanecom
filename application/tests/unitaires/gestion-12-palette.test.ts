@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { fonctionsTrouvees } from "@/lib/gestion/palette";
+import { fonctionsTrouvees, rayonsTrouves } from "@/lib/gestion/palette";
 
 /* La loupe du backoffice trouve une fonction par ses mots (lib/gestion/palette.ts). */
 
@@ -31,5 +31,22 @@ describe("fonctionsTrouvees", () => {
     expect(cherche("pr").length).toBeLessThanOrEqual(5);
     expect(cherche("Yosra")).toEqual([]);
     expect(cherche("a")).toEqual([]);
+  });
+});
+
+describe("rayonsTrouves — « bijoux » : rien (alpha, Nadia N083)", () => {
+  const rayons = [
+    { id: "f", nom: "Femme", parent_id: null, actif: true, produits: 0 },
+    { id: "r", nom: "Robes d'été", parent_id: "f", actif: true, produits: 6 },
+    { id: "b", nom: "Bijoux", parent_id: null, actif: false, produits: 1 },
+  ];
+  const cherche = (q: string) => rayonsTrouves(q, "/gestion/selma/produits/rayons", rayons);
+  test("le rayon, sous son parent, avec ce qu'il contient", () => {
+    expect(cherche("bijou")).toEqual([{ groupe: "Rayons", icone: "boutique", href: "/gestion/selma/produits/rayons#rayon-b", titre: "Bijoux", detail: "1 produit · masqué" }]);
+    expect(cherche("robe ete")[0]).toMatchObject({ titre: "Femme › Robes d'été", detail: "6 produits" });
+  });
+  test("un mot qui n'y est pas, ou une lettre : rien", () => {
+    expect(cherche("robe hiver")).toEqual([]);
+    expect(cherche("b")).toEqual([]);
   });
 });

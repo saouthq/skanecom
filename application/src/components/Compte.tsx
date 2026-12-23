@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "@/components/ImageFichier";
 import { Bouclier, Calendrier, Camion, Coche, Coeur, Etiquette, Maison } from "./Icones";
 import { EspacePro } from "./EspacePro";
+import { AttenduAuCompte } from "./AttenduAuCompte";
 import { MesDevis } from "./MesDevis";
 import { MesMessages } from "./MesMessages";
 import { MaFidelite } from "./MaFidelite";
@@ -128,7 +129,7 @@ export const aUnRecu = (c: Pick<CommandeMienne, "statut" | "payee_en_ligne">): b
   c.statut === "livree" || (Boolean(c.payee_en_ligne) && !["annulee", "refusee"].includes(c.statut));
 
 /** Les liens qui mènent à un bloc de « Mes commandes », par leur ancre. */
-const BLOCS: Record<string, string | undefined> = { pro: "pro", devis: "mes-devis", "mes-devis": "mes-devis", "mes-messages": "mes-messages" };
+const BLOCS: Record<string, string | undefined> = { pro: "pro", devis: "mes-devis", "mes-devis": "mes-devis", "mes-messages": "mes-messages", "mes-sav": "mes-sav" };
 
 export function Compte({ boutiqueId, verification, sav = false, pro = false, devis = false, avis = false, avisPhotos = false, joindre = null, retractationJours = 10, retourOffert = false, motDePasse = false, favoris = false }: {
   boutiqueId: string;
@@ -465,7 +466,8 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
       {rubrique === "tableau" ? (
         <>
           {autreCompte}
-          <Accueil profil={profil} commandes={commandes} erreur={erreurListe} reessayer={reessayerCommandes} aller={aller} motDePasse={motDePasse} />
+          <Accueil profil={profil} commandes={commandes} erreur={erreurListe} reessayer={reessayerCommandes} aller={aller} motDePasse={motDePasse}
+            attendu={<AttenduAuCompte boutiqueId={boutiqueId} devis={devis} demandes={demandes} />} />
           <MesAvoirs boutiqueId={boutiqueId} />
           <MaFidelite boutiqueId={boutiqueId} />
         </>
@@ -502,7 +504,7 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
       ) : (
         <>
           {demandes.length > 0 ? (
-            <section className="sav-mes" aria-labelledby="sav-mes-titre">
+            <section className="sav-mes" id="mes-sav" aria-labelledby="sav-mes-titre">
               <h2 id="sav-mes-titre">{t.sav.mesDemandes}</h2>
               <ul role="list">
                 {demandes.map((d) => {

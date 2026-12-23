@@ -23,7 +23,7 @@ export const PALETTE_OUVRIR = "palette:ouvrir";
 
 const plat = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function Palette({ source, pages, invite = "Une commande, un client, un produit, une page…", scanner = false }: {
+export function Palette({ source, pages, invite = "Commande, client, produit, rayon, page…", scanner = false }: {
   source: string; pages: ElementPalette[];
   /** Le backoffice : un bouton « Scanner » — le code-barres d'un article l'ouvre. */
   scanner?: boolean;

@@ -78,3 +78,20 @@ export function fonctionsTrouvees(q: string, base: string, fermes: Record<string
     };
   });
 }
+
+export type RayonTrouve = { id: string; nom: string; parent_id: string | null; actif: boolean; produits: number };
+
+/** Les rayons dont le nom dit chaque mot tapé, avec leur rayon parent (« Femme › Robes »). */
+export function rayonsTrouves(q: string, base: string, rayons: RayonTrouve[]): ElementPalette[] {
+  const mots = plat(q).split(" ").map((m) => (m.length > 3 ? m.replace(/[sx]$/, "") : m)).filter((m) => m.length > 1);
+  if (!mots.length) return [];
+  const parId = new Map(rayons.map((r) => [r.id, r]));
+  return rayons.filter((r) => mots.every((m) => plat(r.nom).split(/[^a-z0-9]+/).some((x) => x.startsWith(m)))).slice(0, 4).map((r) => {
+    const parent = r.parent_id ? parId.get(r.parent_id) : undefined;
+    return {
+      groupe: "Rayons", icone: "boutique" as const, href: `${base}#rayon-${r.id}`,
+      titre: parent ? `${parent.nom} › ${r.nom}` : r.nom,
+      detail: `${r.produits} produit${r.produits > 1 ? "s" : ""}${r.actif ? "" : " · masqué"}`,
+    };
+  });
+}

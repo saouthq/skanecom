@@ -159,6 +159,11 @@ describe("couleurSansPhoto — « Rouge ou Bleu, la même photo » (clients N056
     expect(couleurSansPhoto(produit([], [bleu, rouge]), rouge)).toBe(false);
     expect(couleurSansPhoto(produit([image("a.webp")], [variante("s", { taille: "S" }), variante("m", { taille: "M" })]), variante("s", { taille: "S" }))).toBe(false);
   });
+  test("la description de la photo nomme la couleur choisie : rien ; une autre : la fiche le dit", () => {
+    const dite = [image("a.webp", null, "Pull en coton Bleu, porté")];
+    expect(couleurSansPhoto(produit(dite, [bleu, rouge]), bleu)).toBe(false);
+    expect(couleurSansPhoto(produit(dite, [bleu, rouge]), rouge)).toBe(true);
+  });
 });
 
 describe("imageDeDeclinaison — la photo attitrée d'une déclinaison", () => {

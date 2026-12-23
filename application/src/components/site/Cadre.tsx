@@ -9,7 +9,7 @@ import { adresseHote, hoteSite, type ContenuSite } from "@/lib/site";
    n'importe quelle page (« /#google ») ; sur l'accueil, elle reste dans la page.
    ========================================================================== */
 
-export type PageSite = "accueil" | "gestion";
+export type PageSite = "accueil" | "gestion" | "introuvable";
 
 export function metadonnees({ titre, description, chemin }: { titre: string; description: string; chemin: "/" | "/gestion" }): Metadata {
   const hote = hoteSite();

@@ -113,13 +113,15 @@ function Sortie() {
 
 /* --- Le tableau de bord ------------------------------------------------------ */
 
-export function Accueil({ profil, commandes, erreur, reessayer, aller, motDePasse }: {
+export function Accueil({ profil, commandes, erreur, reessayer, aller, motDePasse, attendu }: {
   profil: Profil | null;
   commandes: CommandeMienne[] | null;
   erreur: boolean;
   reessayer: () => void;
   aller: (r: Rubrique) => void;
   motDePasse: boolean;
+  /** Ce qui attend sa réponse, sous le bonjour (AttenduAuCompte). */
+  attendu?: ReactNode;
 }) {
   const e = t.compte.espace;
   const client = profil?.client ?? null;
@@ -141,6 +143,7 @@ export function Accueil({ profil, commandes, erreur, reessayer, aller, motDePass
         <h2 id="rubrique-titre">{profil ? e.bonjour(prenom) : <><span className="sr-only">{e.tableau}</span><Sq l="10rem" h="1.75rem" /></>}</h2>
         {!profil ? <Sq l="16rem" h=".875rem" /> : client ? <p className="legende">{e.depuis(jour(client.depuis) ?? "")}</p> : null}
       </header>
+      {attendu}
 
       <ul className="compte-chiffres" role="list">
         {([

@@ -393,6 +393,16 @@ p.compte-suite.legende { font-size: .875rem; }
 .espace-actions .compte-bloc-lien { margin-block: 0; }
 .compte-bloc-lien:hover { text-decoration-color: currentColor; }
 .compte-bloc-lien:focus-visible { outline: 2px solid var(--theme-accent); outline-offset: 2px; }
+/* En ce moment : un devis prêt, un dossier de service après-vente ouvert. */
+.compte-attendu { gap: .25rem; padding-block-end: .5rem; }
+.compte-attendu h3 { margin: 0; font-size: 1.0625rem; }
+.compte-attendu ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.compte-attendu li + li { border-block-start: 1px solid var(--theme-filet); }
+.compte-attendu a { display: grid; gap: .125rem; padding-block: .625rem; color: inherit; text-decoration: none; }
+.compte-attendu a b { font-size: .9375rem; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); }
+.compte-attendu a:hover b { text-decoration-color: currentColor; }
+.compte-attendu a:focus-visible { outline: 2px solid var(--theme-accent); outline-offset: 2px; }
+.compte-attendu .compte-attendu-fin { color: var(--theme-erreur); font-weight: 600; }
 .compte-bloc .compte-carte { box-shadow: none; background: var(--theme-fond); }
 .compte-carte-lien { display: grid; gap: .75rem; color: inherit; text-decoration: none; }
 .compte-carte-lien:hover { border-color: var(--theme-encre); }

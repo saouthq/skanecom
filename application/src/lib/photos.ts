@@ -83,7 +83,10 @@ export function imageDeDeclinaison(produit: Produit, variante: Variante): Image 
 export function couleurSansPhoto(produit: Produit, variante: Variante): boolean {
   if (!(produit.images ?? []).length || cheminDeDeclinaison(produit, variante)) return false;
   const cle = Object.keys(variante.options ?? {}).find((k) => /^(couleur|coloris|teinte)$/i.test(k));
-  return cle !== undefined && new Set(produit.variantes.map((v) => v.options?.[cle])).size > 1;
+  if (cle === undefined || new Set(produit.variantes.map((v) => v.options?.[cle])).size < 2) return false;
+  // La description de la photo nomme la couleur (« Pull bleu marine, porté ») : c'est bien elle qu'on voit.
+  const nu = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+  return !(produit.images ?? []).some((i) => !i.variante_id && nu(i.alt_fr ?? "").includes(nu(String(variante.options[cle]))));
 }
 
 /** L'événement que le bloc d'achat envoie quand la déclinaison choisie a sa photo (`detail.src`) :
