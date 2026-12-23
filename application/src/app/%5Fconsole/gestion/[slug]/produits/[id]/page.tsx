@@ -2,7 +2,6 @@ import { nomsEquipe } from "@/lib/gestion/noms";
 import type { Metadata } from "next";
 import Image from "@/components/ImageFichier";
 import Link from "next/link";
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Prix } from "@/components/Prix";
 import { EnTetePage } from "@/components/console/Coquille";
@@ -17,7 +16,8 @@ import { texteBrut } from "@/lib/seo";
 import { paliersDe } from "@/lib/paliers";
 import { quand } from "@/lib/gestion/libelles";
 import { etatAchats, libelleTaux, tauxMarge } from "@/lib/gestion/achats";
-import { adresseVitrine } from "@/lib/console/libelles";
+import { voirSurVitrine } from "@/lib/gestion/regard";
+import { ouvrirPourEquipe } from "@/components/console/PremiersPas";
 import { cadreDeGestion } from "@/lib/gestion/pages";
 import { redactionOuverte } from "@/lib/gestion/claude";
 import type { EtatRedaction } from "@/lib/gestion/redaction";
@@ -71,17 +71,26 @@ export default async function FicheProduitBackoffice({
   const { boutique } = await exigeMembre(slug);
   const nomDe = await nomsEquipe(boutique.boutique_id);
   const sb = await clientSession();
-  const [{ data, error }, { data: technique }, { data: pro }, { data: remises }, { data: lusPaliers }, cadre, hoteConsole, { data: studio }, { data: redaction }] = await Promise.all([
+  const [{ data: df }, { data, error }, { data: technique }, { data: pro }, { data: remises }, { data: lusPaliers }, cadre, { data: studio }, { data: redaction }] = await Promise.all([
+    // La formule de la boutique : un champ qu'elle n'ouvre pas le dit avant qu'on le remplisse.
+    sb.rpc("gestion_formule", { p_boutique_id: boutique.boutique_id }),
     sb.rpc("gestion_produit", { p_boutique_id: boutique.boutique_id, p_produit_id: id }),
     sb.rpc("gestion_fiche_technique", { p_boutique_id: boutique.boutique_id, p_produit_id: id }),
     sb.rpc("gestion_pro_etat", { p_boutique_id: boutique.boutique_id }),
     sb.rpc("gestion_soldes_du_produit", { p_boutique_id: boutique.boutique_id, p_produit_id: id }),
     sb.rpc("gestion_paliers", { p_boutique_id: boutique.boutique_id, p_produit_id: id }),
     cadreDeGestion(sb, boutique.boutique_id),
-    headers().then((h) => h.get("host")),
     sb.rpc("gestion_studio_etat", { p_boutique_id: boutique.boutique_id }),
     sb.rpc("gestion_redaction_etat", { p_boutique_id: boutique.boutique_id }),
   ]);
+  const fermes = (df as { fermes?: Record<string, { nom: string } | null> } | null)?.fermes ?? {};
+  // « Prix barré » hors formule : la vitrine ne le montrera pas (null : ouvert ; « » : aucune formule ne l'ouvre).
+  const barreFerme = "catalogue.afficher_prix_barres" in fermes ? (fermes["catalogue.afficher_prix_barres"]?.nom ?? "") : null;
+  const cleBarre = barreFerme === null ? null : (
+    <span className="ui-etat fp-cle" title={`La vitrine n'affiche pas les prix barrés avec votre formule${barreFerme ? ` : ils viennent avec la formule ${barreFerme}` : ""}`}>
+      <Icone nom="cle" taille={11} /> {barreFerme ? `Formule ${barreFerme}` : "Hors formule"}
+    </span>
+  );
   // Le studio photo (module studio_photo) : une photo du téléphone devient une photo de catalogue.
   const avecStudio = Boolean((studio as { actif?: boolean } | null)?.actif);
   // La rédaction par l'IA (module redaction, clé de l'API posée, lib/gestion/claude.ts) : des propositions à
@@ -154,7 +163,9 @@ export default async function FicheProduitBackoffice({
   const maintenant = new Date();
   // La fiche sur la vitrine : ce que le client voit (un brouillon : l'aperçu n'existe pas encore).
   const hote = cadre?.boutique.hote_principal ?? null;
-  const surVitrine = hote && f.publie ? `${adresseVitrine(hote, hoteConsole)}/produit/${f.slug}` : null;
+  // La boutique est encore fermée à tous : le même bouton l'ouvre d'abord à l'équipe (propriétaire, administrateur).
+  const surVitrine = hote && f.publie && boutique.statut !== "en_preparation" ? voirSurVitrine(slug, `/produit/${f.slug}`) : null;
+  const ouvreEtMontre = hote && f.publie && boutique.statut === "en_preparation" && modifie;
   // Dans Google (migration …_referencement) : le titre et la description écrits pour lui, sinon ce que la vitrine compose.
   const { data: luSeo } = await sb.rpc("gestion_referencement_produit", { p_boutique_id: boutique.boutique_id, p_produit_id: id });
   const seo = luSeo as { titre: string | null; description: string | null } | null;
@@ -339,6 +350,11 @@ export default async function FicheProduitBackoffice({
           <a className="btn btn-second" href={surVitrine} target="_blank" rel="noopener">
             Voir sur la vitrine <Icone nom="externe" taille={14} />
           </a>
+        ) : ouvreEtMontre ? (
+          <form action={ouvrirPourEquipe(slug)} method="post" target="_blank">
+            <input type="hidden" name="chemin" value={`/produit/${f.slug}`} />
+            <button type="submit" className="btn btn-second" title="Votre équipe et vous serez seuls à la voir">Voir sur la vitrine <Icone nom="externe" taille={14} /></button>
+          </form>
         ) : modifie && stockTotal > 0 ? (
           /* Un brouillon prêt (son stock reçu) : le mettre en vitrine d'un geste, sans chercher
              la case au bas de la fiche puis « Enregistrer ». La fiche part telle qu'elle est,
@@ -658,9 +674,9 @@ export default async function FicheProduitBackoffice({
                 <div className="message message-attention mb-4 var-barres-masques" id="barres-masques">
                   <span>
                     La vitrine n&apos;affiche pas les prix barrés : le client voit le nouveau prix seul, sans l&apos;ancien.
-                    {reglePrix ? null : " Le propriétaire ou l'administrateur peut les afficher (Réglages → Fonctions de la vitrine)."}
+                    {cleBarre ? ` ${barreFerme ? `Ils viennent avec la formule ${barreFerme}` : "Ils ne sont pas dans votre formule"} : demandez-la à SkanEcom.` : reglePrix ? null : " Le propriétaire ou l'administrateur peut les afficher (Réglages → Fonctions de la vitrine)."}
                   </span>
-                  {reglePrix ? (
+                  {reglePrix && !cleBarre ? (
                     <form action={action} method="post">
                       <input type="hidden" name="action" value="afficher_prix_barres" />
                       <button className="btn btn-second btn-petit">Les afficher sur la vitrine</button>
@@ -681,8 +697,8 @@ export default async function FicheProduitBackoffice({
                       <input id="prix-toutes" name="prix" inputMode="decimal" required placeholder={formateMontant(f.variantes[0].prix)} />
                     </div>
                     <div className="champ">
-                      <label htmlFor="barre-toutes">Prix barré <span className="facultatif">TND</span></label>
-                      <input id="barre-toutes" name="prix_barre" inputMode="decimal" placeholder="—" aria-describedby="toutes-aide" />
+                      <label htmlFor="barre-toutes">Prix barré {cleBarre ?? <span className="facultatif">TND</span>}</label>
+                      <input id="barre-toutes" name="prix_barre" readOnly={cleBarre !== null} inputMode="decimal" placeholder="—" aria-describedby="toutes-aide" />
                     </div>
                     <button type="submit" className="btn btn-primaire btn-petit">Appliquer aux {f.variantes.length}</button>
                     <p id="toutes-aide" className="legende var-toutes-aide">Prix barré vide : il est retiré partout. Le stock, l&apos;alerte, le minimum et la mise en vente ne bougent pas.</p>
@@ -721,8 +737,8 @@ export default async function FicheProduitBackoffice({
                               <input id={`prix-${v.id}`} name="prix" inputMode="decimal" required defaultValue={formateMontant(v.prix)} />
                             </div>
                             <div className="champ">
-                              <label htmlFor={`barre-${v.id}`}>Prix barré <span className="facultatif">TND</span></label>
-                              <input id={`barre-${v.id}`} name="prix_barre" inputMode="decimal" defaultValue={v.prix_barre ? formateMontant(v.prix_barre) : ""} placeholder="—" />
+                              <label htmlFor={`barre-${v.id}`}>Prix barré {cleBarre ?? <span className="facultatif">TND</span>}</label>
+                              <input id={`barre-${v.id}`} name="prix_barre" readOnly={cleBarre !== null} inputMode="decimal" defaultValue={v.prix_barre ? formateMontant(v.prix_barre) : ""} placeholder="—" />
                             </div>
                             <div className="champ var-seuil">
                               <label htmlFor={`seuil-${v.id}`} title="En dessous de ce stock, on vous prévient : « stock bas »">Alerte de stock sous</label>

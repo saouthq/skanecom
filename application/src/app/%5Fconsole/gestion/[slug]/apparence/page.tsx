@@ -52,7 +52,7 @@ export default async function Apparence({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ ok?: string; erreur?: string; panneau?: string; page?: string; conseil?: string }>;
+  searchParams: Promise<{ ok?: string; erreur?: string; panneau?: string; page?: string; conseil?: string; vue?: string }>;
 }) {
   const [{ slug }, q] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -124,6 +124,7 @@ export default async function Apparence({
       nom={boutique.nom}
       fiche={piece ? { chemin: `/produit/${piece.slug}`, nom: piece.nom_fr ?? "Une fiche produit" } : null}
       panneau={panneau}
+      vue={q.vue === "apercu" ? "apercu" : "reglages"}
       pages={pages}
       pageOuverte={q.page && (q.page === "nouvelle" || pages.some((p) => p.id === q.page)) ? q.page : null}
       conseils={conseils}

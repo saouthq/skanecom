@@ -133,7 +133,7 @@ const heureTunis = () => new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", min
 const empreinteRendu = (b: { sections?: unknown; reglages?: unknown }) => JSON.stringify({ sections: b.sections ?? null, reglages: b.reglages ?? null });
 
 export function EditeurApparence({
-  action, photoAction, logo, retour: lienRetour, vitrine, ouvrirAEquipe = null, ecrit, nom, fiche, panneau: panneauInitial, infos, reglages: reglagesInitiaux, whatsapp,
+  action, photoAction, logo, retour: lienRetour, vitrine, ouvrirAEquipe = null, ecrit, nom, fiche, panneau: panneauInitial, vue = "reglages", infos, reglages: reglagesInitiaux, whatsapp,
   pages: pagesInitiales, pageOuverte, modeles, office, affichee, gabaritTitre, conseils: conseilsInitiaux, conseilOuvert,
   version: versionInitiale, publie: publieInitial, brouillon: brouillonInitial, message, regard,
 }: {
@@ -156,6 +156,8 @@ export function EditeurApparence({
   fiche: { chemin: string; nom: string } | null;
   /** Le panneau ouvert d'abord (l'ancienne adresse « Page d'accueil » ouvre l'accueil). */
   panneau: Panneau;
+  /** Au téléphone, ce qu'on voit d'abord : les réglages, ou l'aperçu (« Voir ma vitrine »). */
+  vue?: "reglages" | "apercu";
   /** Ce que l'accueil peut montrer : rayons, pages, avis, marques, produits. */
   infos: InfosAccueil;
   /** Les réglages de l'en-tête et du pied de page en vigueur. */
@@ -199,7 +201,7 @@ export function EditeurApparence({
   const petitEcran = useSyncExternalStore(abonneEcran, () => matchMedia("(max-width: 959px)").matches, () => false);
   const [choixAppareil, setChoixAppareil] = useState<"ordinateur" | "telephone" | null>(null);
   const appareil = choixAppareil ?? (petitEcran ? "telephone" : "ordinateur");
-  const [onglet, setOnglet] = useState<"reglages" | "apercu">("reglages");
+  const [onglet, setOnglet] = useState<"reglages" | "apercu">(vue);
   const [historique, setHistorique] = useState<{ passe: ContenuApparence[]; futur: ContenuApparence[] }>({ passe: [], futur: [] });
   const dernierGeste = useRef<string | null>(null);
   const enVol = useRef(false);
@@ -232,7 +234,9 @@ export function EditeurApparence({
 
   /* --- Le cadre d'aperçu. */
   // Sans brouillon : la version publiée (« fin ») — ou, derrière une page d'attente, le regard de l'équipe.
-  const sansBrouillon = regard ? `${regard}.0` : "fin";
+  // Son numéro suit la version publiée : après « Publier », le cadre montre la neuve, pas la page d'attente (alpha, 23/12).
+  const sansBrouillonA = (v: number | null) => (regard ? `${regard}.${v ?? 0}` : "fin");
+  const sansBrouillon = sansBrouillonA(version);
   const origine = useMemo(() => (vitrine ? new URL(vitrine).origin : null), [vitrine]);
   // Une page ouverte d'emblée (l'ancienne adresse de l'écran « Pages »), un conseil : l'aperçu y va.
   const pageDepart = pagesInitiales.find((p) => p.id === pageOuverte) ?? null;
@@ -445,7 +449,7 @@ export function EditeurApparence({
       setPagesEtat((v) => ids.map((id) => v.find((x) => x.id === id)).filter((x): x is PageEditeur => Boolean(x)));
       const b = rep.brouillon ?? null;
       if (b) setBrouillon(b);
-      rafraichir(b ? `${b.jeton}.${b.version}` : "fin");
+      rafraichir(b ? `${b.jeton}.${b.version}` : sansBrouillon);
       return null;
     } catch {
       return coupure;
@@ -462,7 +466,7 @@ export function EditeurApparence({
       const j = b ? `${b.jeton}.${b.version}` : null;
       // La vitrine du cadre était sur la page : elle revient à l'accueil.
       if (chemin === `/${p.slug}`) recharger(j, "/");
-      else rafraichir(j ?? "fin");
+      else rafraichir(j ?? sansBrouillon);
       return null;
     } catch {
       return coupure;
@@ -558,7 +562,7 @@ export function EditeurApparence({
       const j = b ? `${b.jeton}.${b.version}` : null;
       // La vitrine du cadre était sur le conseil : elle revient à l'accueil.
       if (chemin === `/conseils/${x.slug}`) recharger(j, "/");
-      else rafraichir(j ?? "fin");
+      else rafraichir(j ?? sansBrouillon);
       return null;
     } catch {
       return coupure;
@@ -619,7 +623,7 @@ export function EditeurApparence({
       // Une autre structure (d'autres composants), un autre accueil : la
       // vitrine du cadre se rend de nouveau, sur place.
       const structureChange = gabaritCadre !== null && gabaritCadre !== c.code;
-      if ((structureChange || accueilChange) && !(comparer && parRechargement)) rafraichir(nouveau ? `${nouveau.jeton}.${nouveau.version}` : "fin");
+      if ((structureChange || accueilChange) && !(comparer && parRechargement)) rafraichir(nouveau ? `${nouveau.jeton}.${nouveau.version}` : sansBrouillon);
     } catch {
       setEtat({ genre: "erreur", texte: "L'enregistrement n'a pas abouti (réseau coupé ?). Vos réglages sont toujours là." });
     } finally {
@@ -666,14 +670,14 @@ export function EditeurApparence({
   const sortirDeComparer = () => {
     if (!comparer) return;
     setComparer(false);
-    if (parRechargement) rafraichir(brouillon ? `${brouillon.jeton}.${brouillon.version}` : "fin");
+    if (parRechargement) rafraichir(brouillon ? `${brouillon.jeton}.${brouillon.version}` : sansBrouillon);
   };
 
   const basculerComparer = () => {
     const vers = !comparer;
     setComparer(vers);
     setAnnonce(vers ? "Aperçu : la version publiée" : "Aperçu : votre essai");
-    if (parRechargement) rafraichir(vers || !brouillon ? "fin" : `${brouillon.jeton}.${brouillon.version}`);
+    if (parRechargement) rafraichir(vers || !brouillon ? sansBrouillon : `${brouillon.jeton}.${brouillon.version}`);
   };
 
   // Un autre panneau s'ouvre en haut (pas là où le précédent était défilé) ;
@@ -894,7 +898,7 @@ export function EditeurApparence({
       if ("orphelins" in rep) oublier(rep.orphelins);
       setRetour({ ok: true, texte: rep.message });
       // Ce que montre le cadre est ce qui est publié : il quitte l'aperçu, sur place.
-      rafraichir("fin");
+      rafraichir(sansBrouillonA(rep.version ?? version));
     } catch {
       setEtat({ genre: "erreur", texte: "La publication n'a pas abouti (réseau coupé ?). Vos réglages sont toujours là : réessayez." });
     } finally {
@@ -930,7 +934,7 @@ export function EditeurApparence({
       setComparer(false);
       setEtat({ genre: "repos" });
       setRetour({ ok: true, texte: "Retour à la version publiée.", reprendre: !oublie });
-      rafraichir("fin");
+      rafraichir(sansBrouillon);
     } catch {
       setEtat({ genre: "erreur", texte: "L'abandon du brouillon n'a pas abouti (réseau coupé ?) : réessayez." });
     } finally {
@@ -955,7 +959,8 @@ export function EditeurApparence({
         : enAttente ? "Modifications…"
           : brouillon ? `Brouillon enregistré ${sauveA ?? ""}`.trim()
             : identique ? "C'est la version publiée" : "Essai non enregistré";
-  const lienTelephone = vitrine && brouillon ? `${vitrine}/?apercu=${brouillon.jeton}.${brouillon.version}` : null;
+  // Sans brouillon, derrière une page d'attente : le lien reste, sur la version publiée (il disparaissait après « Publier »).
+  const lienTelephone = !vitrine ? null : brouillon ? `${vitrine}/?apercu=${brouillon.jeton}.${brouillon.version}` : regard ? `${vitrine}/?apercu=${sansBrouillon}` : null;
 
   // Au téléphone, l'aperçu « téléphone » est la vitrine elle-même, à la
   // largeur de l'écran : pas un téléphone dessiné dans le téléphone, réduit
@@ -1305,7 +1310,7 @@ export function EditeurApparence({
           {lienTelephone ? (
             <section className="carte ap-groupe ap-telephone" aria-labelledby="ap-t-tel">
               <h2 id="ap-t-tel"><Icone nom="mobile" /> Sur votre téléphone</h2>
-              <p className="aide">Ce lien ouvre le brouillon sur n&apos;importe quel appareil, pendant deux heures. Les visiteurs, eux, voient la version publiée.</p>
+              <p className="aide">{brouillon ? "Ce lien ouvre votre essai sur n'importe quel appareil, pendant deux heures. Les visiteurs, eux, voient la version publiée." : "Ce lien ouvre votre vitrine avant l'ouverture, sur n'importe quel appareil. Gardez-le pour votre équipe : les visiteurs, eux, ont la page « Ouverture prochaine »."}</p>
               <div className="ap-lien">
                 <code>{lienTelephone}</code>
                 <BoutonCopier texte={lienTelephone} classe="btn btn-second btn-petit" />

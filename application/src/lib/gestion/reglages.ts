@@ -79,6 +79,8 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
   stock: [
     { cle: "stock.retour_au_colis_revenu", genre: "booleen" },
     { cle: "stock.lieux", genre: "booleen" },
+    // Le seuil d'alerte des versions neuves (…_stock_bas_raisonnable).
+    { cle: "stock.seuil_alerte", genre: "entier" },
     { cle: "achats.suivi", genre: "booleen" },
   ],
   equipe: [
@@ -265,6 +267,7 @@ const LIBELLES_COURTS: Record<string, string> = {
   "compte.mot_de_passe": "Mot de passe client",
   "stock.retour_au_colis_revenu": "Stock rendu au retour du colis",
   "stock.lieux": "Plusieurs lieux de stock",
+  "stock.seuil_alerte": "Alerte de stock bas",
   "achats.suivi": "Prix d'achat, marges et fournisseurs",
   "equipe.preparation_restreinte": "La préparation sans le fichier clients",
   "commande.messages_client": "Messages au client",
@@ -362,6 +365,7 @@ function lisible(cle: string, v: unknown): string {
   if (cle === "commande.max_par_article") return Number(v) > 0 ? String(v) : "999 (la limite technique)";
   if (cle === "commande.max_pieces") return Number(v) > 0 ? String(v) : "sans plafond";
   if (cle === "commande.expiration_heures") return Number(v) > 0 ? `après ${v} heure${Number(v) > 1 ? "s" : ""}` : "jamais";
+  if (cle === "stock.seuil_alerte") return Number(v) > 0 ? `à ${v} pièce${Number(v) > 1 ? "s" : ""}` : "seulement quand il n'y en a plus";
   if (cle === "legal.retractation_jours") return `${v} jours ouvrables`;
   if (cle === "sav.garantie_mois") return Number(v) > 0 ? `${v} mois` : "aucune durée";
   if (cle === "retrait.delai_heures" && Number(v) > 0) return `${v} heure${Number(v) > 1 ? "s" : ""}`;

@@ -374,6 +374,21 @@
         ]
       }
     },
+    "stock.seuil_alerte": {
+      "effet": "combien de pièces restantes font paraître « stock bas », pour toute la boutique",
+      "borne": "0 = seulement quand il n'y en a plus",
+      "etats": {
+        "défaut": [
+          "supabase/tests/256_stock_bas_regard.sql » une version neuve prend le seuil de sa boutique : 2 par défaut"
+        ],
+        "autre": [
+          "supabase/tests/256_stock_bas_regard.sql » stock.seuil_alerte à 3 : celles qui avaient gardé 2 suivent, pas les autres"
+        ],
+        "borne": [
+          "supabase/tests/256_stock_bas_regard.sql » stock.seuil_alerte à 0 : seulement quand il n'y en a plus"
+        ]
+      }
+    },
     "stock.retour_au_colis_revenu": {
       "effet": "un colis refusé rend son stock au refus, ou quand il revient (« Colis revenu »)",
       "etats": {

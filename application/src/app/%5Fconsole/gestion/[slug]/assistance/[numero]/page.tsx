@@ -74,24 +74,26 @@ export default async function Ticket({
         {!peutEcrire ? (
           <p className="message message-attention">En accès support, répondez à ce ticket depuis la console SkanEcom.</p>
         ) : resolu ? (
-          /* Résolu : rien à écrire. Si ça recommence, on le rouvre en disant ce qui se passe. */
+          /* Résolu : la réponse reste possible, et rouvre le ticket. SkanEcom écrivait « dites-moi : prête »
+             sur un ticket résolu, sans case pour répondre (alpha, 23/12). */
           <section className="carte tk-clos" aria-label="Ticket résolu" id="repondre">
             <p className="tk-clos-etat">
               <Icone nom="succes" taille={18} />
               <span><strong>Ticket résolu.</strong> Il reste ici, avec tout son historique.</span>
             </p>
             <details className="tk-plus" open={Boolean(v.erreur || v.texte) || undefined}>
-              <summary className="btn btn-second"><Icone nom="defaire" taille={15} /> Ça recommence ? Rouvrir le ticket</summary>
+              <summary className="btn btn-second"><Icone nom="message" taille={15} /> Répondre</summary>
               <form action={`${base}/action`} method="post" encType="multipart/form-data" className="tk-note-form">
                 <input type="hidden" name="geste" value="repondre" />
                 <input type="hidden" name="numero" value={t.numero} />
                 <div className="champ">
-                  <label htmlFor="tk-texte">Ce qui se passe de nouveau</label>
-                  <textarea id="tk-texte" name="texte" rows={4} maxLength={4000} required defaultValue={v.texte ?? ""} placeholder="Depuis quand, sur quel écran, ce que vous voyez" />
+                  <label htmlFor="tk-texte">Votre réponse</label>
+                  <textarea id="tk-texte" name="texte" rows={4} maxLength={4000} required defaultValue={v.texte ?? ""} placeholder="Une question, une précision, un problème qui revient" />
+                  <span className="aide">Le ticket se rouvre : SkanEcom est prévenu.</span>
                 </div>
                 <div className="tk-repondre-pied">
                   <ChampCapture />
-                  <button type="submit" className="btn btn-primaire">Rouvrir et envoyer</button>
+                  <button type="submit" className="btn btn-primaire">Envoyer</button>
                 </div>
               </form>
             </details>

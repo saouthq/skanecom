@@ -21,6 +21,7 @@ import { formateMontant } from "@/lib/prix";
 
 import { MOT_OUVERTURE, etatMaintenance } from "@/lib/maintenance";
 import { PremiersPas, etapesPremiersPas } from "@/components/console/PremiersPas";
+
 export const metadata: Metadata = { title: "Aujourd'hui" };
 
 /* ============================================================================
@@ -278,7 +279,6 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
   const aFaire = montrees.filter((x) => x.nombre > 0);
   const aJour = montrees.filter((x) => x.nombre === 0);
   // Un site vitrine ne vend ni ne livre : ni stock à réassortir, ni chiffres de commandes.
-  const stockAlerte = vitrineSeule ? 0 : e.stock.ruptures + e.stock.bas;
   // Ce qui attend un geste : pas ce qui suit son cours (les colis en route, les
   // précommandes) — seulement les colis en retard, qui demandent un appel.
   const total = aFaire.reduce((n, x) => n + (x.enCours ? 0 : x.nombre), 0) + c.en_retard;
@@ -286,6 +286,8 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
   const visible = boutique.statut === "active";
   const pasEncoreOuverte = boutique.statut === "en_preparation"
     || (visible && ((await etatMaintenance()).boutiques[slug]?.message ?? "").trim() === MOT_OUVERTURE);
+  // Une boutique qui n'a pas encore ouvert entre son stock : rien à réassortir (« 34 sous le seuil », le premier soir).
+  const stockAlerte = vitrineSeule || pasEncoreOuverte ? 0 : e.stock.ruptures + e.stock.bas;
   const premiersPas = pasEncoreOuverte ? await etapesPremiersPas(sb, boutique.boutique_id, slug, visible) : null;
 
   return (

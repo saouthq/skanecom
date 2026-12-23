@@ -607,6 +607,11 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
               <form action={action} method="post">
                 <input type="hidden" name="section" value="stock" />
                 <fieldset className="pile rg-corps" disabled={!modifie}>
+                  <div className="champ rg-court">
+                    <label htmlFor="stock-seuil">Me prévenir quand il reste <span className="facultatif">pièces, dans une taille ou une couleur</span></label>
+                    <input id="stock-seuil" name="stock.seuil_alerte" type="number" inputMode="numeric" min={0} max={1000} required defaultValue={Number(v("stock.seuil_alerte") ?? 2)} data-unite="pièces" />
+                    <span className="aide">« Stock bas » s&apos;affiche alors dans le catalogue et dans Aujourd&apos;hui. Vous n&apos;avez que deux ou trois pièces par taille ? Mettez 1. À 0, seulement quand il n&apos;y en a plus. Les articles que vous avez réglés vous-même gardent leur chiffre.</span>
+                  </div>
                   <Alternative
                     nom="stock.retour_au_colis_revenu" legende="Un colis refusé à la livraison" valeur={v("stock.retour_au_colis_revenu") ? "1" : "0"}
                     options={[

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
@@ -8,7 +7,8 @@ import { OngletsPromotions } from "@/components/console/OngletsPromotions";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { quand } from "@/lib/gestion/libelles";
 import { formateMontant } from "@/lib/prix";
-import { adresseVitrine } from "@/lib/console/libelles";
+import { nomsEquipe } from "@/lib/gestion/noms";
+import { voirSurVitrine } from "@/lib/gestion/regard";
 import { cadreDeGestion } from "@/lib/gestion/pages";
 import { PEUT_PROMOUVOIR, pluriel, type ApercuPrix, type EcranPrixBarres, type OperationPrix } from "@/lib/gestion/promotions";
 import { Liste } from "@/components/console/Liste";
@@ -37,17 +37,18 @@ export default async function PrixBarres({
   const [{ slug }, recherche] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   const sb = await clientSession();
-  const [{ data, error }, cadre, hoteConsole] = await Promise.all([
+  const [{ data, error }, cadre] = await Promise.all([
     sb.rpc("gestion_soldes", { p_boutique_id: boutique.boutique_id }),
     cadreDeGestion(sb, boutique.boutique_id),
-    headers().then((h) => h.get("host")),
   ]);
   if (error) throw new Error(`Prix barrés illisibles : ${error.message}`);
-  const ecran = data as EcranPrixBarres;
+  const lu = data as EcranPrixBarres;
+  const nomDe = await nomsEquipe(boutique.boutique_id);
+  const ecran = { ...lu, soldes: lu.soldes.map((s) => ({ ...s, lancees_par: nomDe(s.lancees_par), terminees_par: nomDe(s.terminees_par) })) };
   // Module coupé, sans opération : il reste peut-être des packs à voir.
   if (!ecran.actif && ecran.soldes.length === 0) redirect(`/gestion/${slug}/promotions/packs`);
   const hote = cadre?.boutique.hote_principal ?? null;
-  const vitrine = hote ? adresseVitrine(hote, hoteConsole) : null;
+  const vitrine = hote ? slug : null;
 
   const action = `/gestion/${slug}/promotions/prix-barres/action`;
   const direction = PEUT_PROMOUVOIR.includes(boutique.role);
@@ -233,6 +234,7 @@ export default async function PrixBarres({
 
 /** Une opération : sa remise, son rayon, ce qu'elle a vendu, ses gestes. */
 function CarteOperation({ s, vitrine, maintenant, termine, action }: {
+  /** La boutique (son nom dans l'adresse), si sa vitrine en a une. */
   s: OperationPrix; vitrine: string | null; maintenant: Date; termine: boolean; action: string;
 }) {
   const enCours = s.statut === "en_cours";
@@ -277,7 +279,7 @@ function CarteOperation({ s, vitrine, maintenant, termine, action }: {
       {enCours && (vitrine || termine) ? (
         <div className="pm-gestes">
           {vitrine ? (
-            <a className="btn btn-second" href={`${vitrine}${ou}`} target="_blank" rel="noopener">
+            <a className="btn btn-second" href={voirSurVitrine(vitrine, ou)} target="_blank" rel="noopener">
               <Icone nom="externe" /> Voir en vitrine
             </a>
           ) : null}
