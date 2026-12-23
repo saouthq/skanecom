@@ -1,3 +1,4 @@
+import { request as requeteHttp } from "node:http";
 import { creeTesteur } from "./testeur.mjs";
 
 /* ============================================================================
@@ -14,7 +15,7 @@ import { creeTesteur } from "./testeur.mjs";
    compte.verification) : http://127.0.0.1:54321/email-dev/dernier?email=…
    Jeu de démo requis (supabase/seed.sql), base fraîche de préférence : les
    numéros de commande vérifiés sont les premiers de chaque boutique.
-   PARTIES=selma,telephone,promo,pack,precommande,quincaillerie,compte,acheteur,suites :
+   PARTIES=selma,telephone,promo,pack,precommande,reponse,quincaillerie,compte,acheteur,suites :
    n'en jouer que certaines (« compte » annule la commande de « selma »).
    ========================================================================== */
 
@@ -25,7 +26,7 @@ const Q = t.adresse("quincaillerie.localhost");
 const RELAIS = process.env.RELAIS ?? "http://127.0.0.1:54321";
 const navigateur = await t.navigateur();
 const annee = new Date().getFullYear();
-const PARTIES = (process.env.PARTIES ?? "selma,telephone,promo,pack,precommande,quincaillerie,compte,acheteur,suites").split(",").map((x) => x.trim());
+const PARTIES = (process.env.PARTIES ?? "selma,telephone,promo,pack,precommande,reponse,quincaillerie,compte,acheteur,suites").split(",").map((x) => x.trim());
 const joue = (partie) => PARTIES.includes(partie);
 
 async function codeRecu(numero) {
@@ -700,6 +701,91 @@ if (joue("precommande")) {
     verifie(c?.en_attente_arrivage === true, "en base : la commande attend son arrivage");
     await pause(1200);
     await capture(page, "selma-precommande-merci");
+  });
+  await ctx.close();
+}
+
+/* ------------------------------------------------------------------ */
+if (joue("reponse")) {
+  console.log("\n== 2 quinquies. Maison Selma : la réponse se perd, la commande non ==");
+  // Alpha du 04/01 (clients N058, nadia N086) : la page fermée pendant « Envoi de la commande », la commande
+  // était passée, le panier restait plein, et l'on commandait deux fois.
+  const ctx = await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "fr-FR" });
+  const cle = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+  const passees = async () => (await fetch(`${RELAIS}/rest/v1/commandes?boutique_id=eq.00000000-0000-4000-8000-000000000003&contact_telephone=eq.%2B21620555999&select=numero&order=created_at`, {
+    headers: { apikey: cle, authorization: `Bearer ${cle}` },
+  })).json();
+  const remplis = async (page) => {
+    await page.goto(S + "/produit/pull-merinos", { waitUntil: "networkidle" });
+    await clic(page, page.locator(".valeur", { hasText: /^M/ }).first());
+    await clic(page, page.locator(".achat .btn-ajout"));
+    await page.locator(".confirmation-ajout").waitFor({ timeout: 5000 });
+    await page.goto(S + "/commande", { waitUntil: "networkidle" });
+  };
+  const confirme = async (page) => {
+    // La seconde fois, l'adresse est déjà là.
+    if (!(await page.getByLabel("Nom et prénom").inputValue())) await remplitAdresse(page, { nom: "Amel Trabelsi", adresse: "3 rue du Lac", ville: "Tunis", gouvernorat: "Tunis" });
+    await page.locator(".tunnel-conditions input[type=checkbox]").check();
+    await clic(page, page.locator(".tunnel-bouton"));
+  };
+  // L'envoi arrive au serveur, sans que la page reçoive sa réponse. Par node:http, vers 127.0.0.1 : « route.fetch » ne connaît pas *.localhost.
+  const arrive = async (route) => {
+    const q = route.request();
+    const u = new URL(q.url());
+    const entetes = { ...(await q.allHeaders()), host: u.host };
+    for (const k of Object.keys(entetes)) if (k.startsWith(":")) delete entetes[k];
+    return new Promise((ok, non) => {
+      const envoi = requeteHttp({ host: "127.0.0.1", port: u.port, path: u.pathname, method: "POST", headers: entetes }, (rep) => { rep.resume(); rep.on("end", () => ok(rep.statusCode)); });
+      envoi.on("error", non);
+      envoi.end(q.postDataBuffer());
+    });
+  };
+  let numero = "";
+
+  await etape("la page fermée pendant l'envoi : au retour, la boutique dit que la commande est passée, le panier est vide", async () => {
+    const page = await ctx.newPage();
+    t.espion(page, "selma-reponse-fermee", () => true);
+    await remplis(page);
+    await confirmeNumero(page, "20555999", "20 555 999");
+    const arrivee = new Promise((ok) => void page.route("**/commande/passer", async (r) => ok(await arrive(r))));
+    await confirme(page);
+    verifie((await arrivee) === 200, "la commande arrive au serveur");
+    await page.close({ runBeforeUnload: false });
+    [{ numero } = { numero: "" }] = await passees();
+    verifie(/^SEL-/.test(numero), `la commande est en base (${numero}), la page n'en a rien su`);
+    const retour = await ctx.newPage();
+    t.espion(retour, "selma-reponse-retour");
+    await retour.goto(S + "/", { waitUntil: "networkidle" });
+    const ligne = retour.locator(".commande-retrouvee");
+    await ligne.waitFor({ timeout: 8000 });
+    verifie((await ligne.innerText()).replace(/\s+/g, " ").includes(`Votre commande ${numero} est bien enregistrée`), `l'accueil : « ${(await ligne.innerText()).replace(/\s+/g, " ").trim()} »`);
+    verifie(await retour.evaluate(() => document.documentElement.scrollWidth) <= 390, "rien ne déborde en largeur");
+    await capture(retour, "selma-commande-retrouvee");
+    await retour.goto(S + "/commande", { waitUntil: "networkidle" });
+    verifie((await retour.locator(".tunnel-deja-numero").innerText()) === numero, "la page de commande : « Votre commande … est enregistrée », le panier est vide");
+    await clic(retour, retour.getByRole("link", { name: "Revoir ma commande" }));
+    await retour.waitForURL(/\/commande\/merci$/, { timeout: 15000 });
+    verifie((await retour.locator(".merci").innerText()).includes(numero), "et la page de fin s'ouvre");
+    await retour.goto(S + "/catalogue", { waitUntil: "networkidle" });
+    verifie((await retour.locator(".commande-retrouvee").count()) === 0, "dite une fois, pas à chaque page");
+    await retour.close();
+  });
+
+  await etape("le réseau coupé avant la réponse : la page de fin s'ouvre quand même ; coupé avant l'envoi : le panier reste", async () => {
+    const page = await ctx.newPage();
+    t.espion(page, "selma-reponse-coupee", () => true);
+    await remplis(page);
+    await page.route("**/commande/passer", (r) => r.abort("connectionreset"), { times: 1 });
+    await confirme(page);
+    await page.locator(".tunnel [role=alert]", { hasText: /connexion|réseau|hors ligne/i }).first().waitFor({ timeout: 8000 });
+    verifie((await passees()).length === 1 && (await page.locator(".tunnel-ligne").count()) === 1, "rien n'est arrivé : la page le dit, le panier reste");
+    await page.route("**/commande/passer", async (r) => { await arrive(r); await r.abort("connectionreset"); }, { times: 1 });
+    await clic(page, page.locator(".tunnel-bouton"));
+    await page.waitForURL(/\/commande\/merci$/, { timeout: 15000 });
+    await page.locator(".merci").waitFor();
+    const deux = await passees();
+    verifie(deux.length === 2 && (await page.locator(".merci").innerText()).includes(deux[1].numero), `arrivée, la réponse perdue : la page de fin de ${deux[1]?.numero} s'ouvre, une seule commande`);
+    await page.close();
   });
   await ctx.close();
 }
@@ -1595,6 +1681,53 @@ if (joue("suites")) {
       const d = gerante.locator(".bo-demande", { hasText: "n'a pas reçu ce colis" });
       await d.getByLabel("Votre réponse").fill("Le livreur l'a laissé chez votre voisine, au 2.");
       await envoie(gerante, d.getByRole("button", { name: "Répondre" }));
+    });
+
+    await etape("douze jours sans un appel : la cliente relance la boutique, puis annule elle-même", async () => {
+      const n = await saisir(selma, SELMA, "SEL01-TER-M", domicile);
+      await mesCommandes(S);
+      verifie(!/tarde/.test(await plat(carte(n))) && await carte(n).getByRole("button", { name: /la relancer/ }).count() === 0, "passée à l'instant : rien à relancer");
+      await change(`commandes?numero=eq.${n}`, { created_at: new Date(Date.now() - 12 * 86_400_000).toISOString() });
+      await mesCommandes(S);
+      verifie(/La boutique tarde à la confirmer/.test(await plat(carte(n))), "douze jours plus tard, sa page ne répète plus « la boutique vous appelle »");
+      verifie(await carte(n).getByRole("button", { name: "Annuler ma commande" }).count() === 0, "l'annuler seule : pas encore, le réglage est éteint");
+      await clic(cliente, carte(n).getByRole("button", { name: "La boutique tarde : la relancer" }));
+      const f = carte(n).locator(".compte-dire-formulaire");
+      verifie(/Sans réponse d'ici un jour, vous pourrez annuler vous-même/.test(await plat(f)), "elle sait ce qui suit avant d'envoyer");
+      await f.locator("textarea").fill("Personne ne m'appelle, je réponds après 17 h.");
+      await capture(cliente, `suites-${vue}-relance`);
+      await clic(cliente, f.getByRole("button", { name: "Relancer la boutique" }));
+      await carte(n).locator(".compte-suite", { hasText: "vous avez relancé la boutique" }).waitFor({ timeout: 10000 });
+      verifie(/vous pourrez annuler vous-même à partir du/.test(await plat(carte(n))), `« ${(await plat(carte(n).locator(".compte-suite"))).slice(0, 170)} »`);
+      await sansDebord(cliente, "« Mes commandes »");
+      await gerante.goto(`${C}/gestion/maison-selma/aujourdhui`, { waitUntil: "networkidle" });
+      await clic(gerante, gerante.locator(".jd-carte-lien", { hasText: /vous relance/ }));
+      await gerante.waitForURL(new RegExp(n), { timeout: 10000 });
+      await gerante.waitForLoadState("networkidle");
+      const d = gerante.locator(".bo-demande").first();
+      verifie(/Le client vous relance/.test(await plat(d)) && /je réponds après 17 h/.test(await plat(d)) && /annuler lui-même demain/.test(await plat(d)), "« Aujourd'hui » y mène : son mot, et ce qui arrive sans réponse");
+      await capture(gerante, `suites-${vue}-relance-boutique`);
+      await sansDebord(gerante, "la fiche");
+      // Un jour plus tard, toujours rien : par le suivi, sans compte, elle annule.
+      const [c] = await lis(`commandes?numero=eq.${n}&boutique_id=eq.${SELMA}&select=id`);
+      await change(`commande_demandes?commande_id=eq.${c.id}`, { cree_le: new Date(Date.now() - 25 * 3_600_000).toISOString() });
+      const q = await (await navigateur.newContext({ locale: "fr-FR", ...options })).newPage();
+      t.espion(q, `suites-suivi-annule-${vue}`);
+      await q.goto(S + "/suivi", { waitUntil: "networkidle" });
+      await q.locator("#suivi-numero").fill(n);
+      await q.locator("#suivi-telephone").fill(lisible);
+      await q.keyboard.press("Enter");
+      const r = q.locator(".suivi-resultat");
+      await r.waitFor({ timeout: 8000 });
+      await clic(q, r.getByRole("button", { name: "Annuler ma commande" }));
+      await capture(q, `suites-${vue}-suivi-annuler`);
+      await clic(q, r.getByRole("button", { name: "Oui, l'annuler" }));
+      await r.locator('.compte-carte[data-statut="annulee"]').waitFor({ timeout: 10000 });
+      verifie(await r.getByRole("button", { name: "Annuler ma commande" }).count() === 0, "annulée depuis le suivi, sans compte");
+      await sansDebord(q, "le suivi");
+      await q.context().close();
+      const [fin] = await lis(`commandes?id=eq.${c.id}&select=statut,motif_annulation`);
+      verifie(fin.statut === "annulee" && fin.motif_annulation === "Annulée par le client, depuis le suivi", `la boutique lit pourquoi : « ${fin.motif_annulation} »`);
     });
 
     await etape("l'échange demandé en ligne (réglé à sept jours), enregistré : la pièce réservée, rien de compté deux fois", async () => {

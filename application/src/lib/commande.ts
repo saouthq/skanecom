@@ -297,6 +297,37 @@ export function cleDeCommande(boutique: string, empreinte: string): string {
   return nouvelle;
 }
 
+/* L'envoi parti, sa réponse pas encore reçue. La page fermée pendant « Envoi de la commande », la commande était
+   passée et rien ne le disait : le panier restait plein, on commandait deux fois (testeurs du 4/01, N058). La clé
+   de l'envoi survit donc à l'onglet, un jour, sur l'appareil : elle seule, un nombre au hasard — ni nom, ni
+   adresse. Au retour, elle retrouve la commande (lib/commande-retrouvee.ts). */
+export const CLE_ENVOI = /^cmd-[0-9a-f]{32}$/;
+const cleEnvoi = (boutique: string) => `skanecom.envoi.${boutique}`;
+const ENVOI_VAUT_MS = 24 * 60 * 60 * 1000;
+export type Envoi = { cle: string; le: number; express: boolean };
+
+export function noteEnvoi(boutique: string, cle: string, express: boolean): void {
+  try {
+    window.localStorage.setItem(cleEnvoi(boutique), JSON.stringify({ cle, le: Date.now(), express }));
+  } catch {}
+}
+
+export function envoiSansReponse(boutique: string, maintenant = Date.now()): Envoi | null {
+  try {
+    const e = JSON.parse(window.localStorage.getItem(cleEnvoi(boutique)) ?? "null") as Partial<Envoi> | null;
+    if (!e || typeof e.cle !== "string" || !CLE_ENVOI.test(e.cle) || typeof e.le !== "number") return null;
+    return maintenant - e.le < ENVOI_VAUT_MS && maintenant >= e.le ? { cle: e.cle, le: e.le, express: e.express === true } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function oublieEnvoi(boutique: string): void {
+  try {
+    window.localStorage.removeItem(cleEnvoi(boutique));
+  } catch {}
+}
+
 /* Le code promo appliqué, gardé le temps de la visite (onglet) : revenir au
    panier puis au tunnel ne le fait pas retaper. Oublié à la commande. */
 const cleCode = (boutique: string) => `skanecom.code.${boutique}`;
@@ -346,6 +377,7 @@ export function oublieAcheteur(boutique: string): void {
   try {
     for (const cle of [cleStockage, cleSaisie, clePassee, cleDemande, cleCode]) window.sessionStorage.removeItem(cle(boutique));
   } catch {}
+  oublieEnvoi(boutique);
 }
 
 /* Le code demandé, le temps de lire le SMS : au téléphone, quitter la page pour la messagerie l'effaçait — le
@@ -378,6 +410,7 @@ export function oublieCleDeCommande(boutique: string): void {
     window.sessionStorage.removeItem(cleStockage(boutique));
     window.sessionStorage.removeItem(cleSaisie(boutique));
   } catch {}
+  oublieEnvoi(boutique);
 }
 
 /* La saisie du tunnel (numéro, adresse, précision), gardée le temps de

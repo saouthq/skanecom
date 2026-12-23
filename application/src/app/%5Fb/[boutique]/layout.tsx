@@ -16,6 +16,7 @@ import { Entete } from "@/components/Entete";
 import { Pied } from "@/components/Pied";
 import { BoutonWhatsApp } from "@/components/BoutonWhatsApp";
 import { BarreComparaison, ComparaisonActive } from "@/components/Comparaison";
+import { CommandeRetrouvee } from "@/components/CommandeRetrouvee";
 import { FournisseurCommande } from "@/components/CommandeEnLigne";
 import { BarreOnglets } from "@/components/BarreOnglets";
 import { Apparitions } from "@/components/Apparitions";
@@ -122,6 +123,8 @@ export default async function RacineBoutique({ children, params }: Props) {
             <a href="/?apercu=fin">{t.apercu.quitter}</a>
           </p>
         ) : null}
+        {/* La commande partie dont la réponse s'est perdue : retrouvée au retour, sur toutes les pages. */}
+        {cadre.siteVitrine || cadre.apercu ? null : <CommandeRetrouvee boutique={cadre.boutique.slug} />}
         <FournisseurCommande ouverte={!cadre.siteVitrine}>
         <FavorisActifs actif={cadre.favoris}>
         <AjoutCarteActif actif={cadre.ajoutCarte}>

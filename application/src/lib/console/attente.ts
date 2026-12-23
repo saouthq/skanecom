@@ -13,7 +13,13 @@ export type Attente = {
   a_preparer?: number; preparer_depuis?: string | null;
   /** La dernière fois que quelqu'un de la boutique a touché à une commande. */
   dernier_geste?: string | null;
+  /** Des clients ont relancé la boutique, et attendent encore (…_relance_boutique). */
+  relances?: number;
 };
+
+/** « 2 clients relancent » ; null : aucun. */
+export const relancesDites = (a: Pick<Attente, "relances">): string | null =>
+  a.relances ? `${a.relances} client${a.relances > 1 ? "s relancent" : " relance"}` : null;
 
 export const JOURS_ARRET = 3;
 const JOUR = 86_400_000;
@@ -30,6 +36,7 @@ export function arretDeLEquipe(a: Attente, maintenant: number): string | null {
   const quoi = [
     a.a_confirmer > 0 ? `${a.a_confirmer} commande${a.a_confirmer > 1 ? "s" : ""} à confirmer${confirmer >= 1 ? ` depuis ${confirmer} jour${confirmer > 1 ? "s" : ""}` : ""}` : null,
     (a.a_preparer ?? 0) > 0 ? `${a.a_preparer}${a.a_confirmer > 0 ? "" : ` commande${a.a_preparer! > 1 ? "s" : ""}`} à préparer${preparer >= 1 ? ` depuis ${preparer} jour${preparer > 1 ? "s" : ""}` : ""}` : null,
+    relancesDites(a),
   ].filter(Boolean).join(", ");
   return `${quoi}. ${a.dernier_geste ? `Dernier geste de son équipe le ${LE.format(new Date(a.dernier_geste)).replace(/^1 /, "1er ")}` : "Son équipe n'a encore traité aucune commande"}`;
 }

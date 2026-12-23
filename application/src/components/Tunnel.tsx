@@ -19,6 +19,8 @@ import {
   commandePasseeRecente,
   gouvernoratDeVille,
   gardeCode,
+  noteEnvoi,
+  oublieEnvoi,
   gardeSaisie,
   manqueGratuite,
   saisieGardee,
@@ -32,6 +34,7 @@ import {
   type ReponseDevis,
   type ReponsePasser,
 } from "@/lib/commande";
+import { retrouveCommande } from "@/lib/commande-retrouvee";
 import { sessionAcheteur, type SessionAcheteur, type Verification } from "@/lib/connexion";
 import { urlFichier } from "@/lib/photos";
 import { formatePrix } from "@/lib/prix";
@@ -648,17 +651,20 @@ export function Tunnel({
     setAlerte(null);
     setBloque(false);
     const telephone = session?.telephone ?? `+216${chiffresTelephone(champs.telephone)}`;
+    // La clé ne change pas pour un renvoi à l'identique (réponse perdue) ; elle change si le client a corrigé son
+    // adresse, son mode de livraison, son téléphone ou son paiement : sinon la base rendrait l'ancienne commande,
+    // à l'ancienne adresse, sans rien dire.
+    const cle = cleDeCommande(boutique, [cleDevis, telephone, enRetrait ? ["retrait", magasinId].filter(Boolean).join(":") : [champs.gouvernorat, champs.ville.trim(), champs.ligne1.trim(), champs.ligne2.trim(), champs.codePostal.trim()].join("|"), enLigne ? "konnect" : "cod", code ?? ""].join("§"));
     try {
       // Le jeton de Turnstile (null sans les clés de la plateforme), demandé au moment d'envoyer.
       const turnstile = devisNumero || !jetonRobot.current ? null : await jetonRobot.current();
+      // Notée avant de partir, oubliée à la réponse : la page fermée entre les deux, la commande se retrouve au retour.
+      noteEnvoi(boutique, cle, Boolean(express));
       const r = await fetch("/commande/passer", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          // La clé ne change pas pour un renvoi à l'identique (réponse perdue) ; elle change si le client
-          // a corrigé son adresse, son mode de livraison, son téléphone ou son paiement : sinon la base
-          // rendrait l'ancienne commande, à l'ancienne adresse, sans rien dire.
-          cle: cleDeCommande(boutique, [cleDevis, telephone, enRetrait ? ["retrait", magasinId].filter(Boolean).join(":") : [champs.gouvernorat, champs.ville.trim(), champs.ligne1.trim(), champs.ligne2.trim(), champs.codePostal.trim()].join("|"), enLigne ? "konnect" : "cod", code ?? ""].join("§")),
+          cle,
           ...(devisNumero ? { devis: devisNumero } : {}),
           ...(express ? { origine: "express" } : {}),
           lignes,
@@ -693,6 +699,7 @@ export function Tunnel({
         }),
       });
       const rep = (await r.json()) as ReponsePasser;
+      if (r.status < 500) oublieEnvoi(boutique);
       if (rep.ok) {
         // La page de fin vide le panier et oublie la clé : d'ici là, un
         // nouvel envoi du même panier rendrait la même commande.
@@ -707,6 +714,11 @@ export function Tunnel({
       }
       refus(rep.raison, rep.message);
     } catch {
+      // La réponse s'est perdue ; la commande, peut-être pas.
+      if (typeof (await retrouveCommande(boutique)) === "object") {
+        router.push("/commande/merci");
+        return;
+      }
       focusAlerte.current = true;
       setAlerte(t.commande.horsLigne);
     }

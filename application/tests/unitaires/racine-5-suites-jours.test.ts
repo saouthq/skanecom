@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { FERIES_FIXES, ecrisFermetures, estFerme, jourHegire, lisFermetures, periodeClaire, prochainesFetes } from "@/lib/jours";
 import { fenetreLivraison } from "@/lib/livraison";
 import { motsDIci } from "@/lib/mots-dici";
-import { jourDit, phraseChangement, phraseDemande, phraseFacture, type DemandeDite } from "@/lib/suites";
+import { arretDeLEquipe, relancesDites } from "@/lib/console/attente";
+import { boutiqueTarde, jourDit, momentDit, phraseChangement, phraseDemande, phraseFacture, type DemandeDite } from "@/lib/suites";
 
 /* Ce que le client lit après sa commande (la facture, ce qui a changé, ce qu'il a dit) ; les jours où l'on ne livre
    pas ; et les mots d'ici que la recherche traduit. */
@@ -51,6 +52,26 @@ describe("les jours sans livraison", () => {
 });
 
 describe("ce que le client lit sous sa commande", () => {
+  test("la boutique tarde : relancée, puis annulable par le client (…_relance_boutique)", () => {
+    const relance: DemandeDite = { genre: "relance", message: null, cree_le: "2027-01-04T08:00:00Z", traitee_le: null, issue: null, reponse: null, piece: null, voulue: null, echange: null };
+    expect(phraseDemande(relance, "2027-01-05T08:05:00Z")).toBe("Le 4 janvier, vous avez relancé la boutique. Sans réponse de sa part, vous pourrez annuler vous-même à partir du 5 janvier à 9 h 05.");
+    expect(phraseDemande(relance, "ici")).toBe("Le 4 janvier, vous avez relancé la boutique. La boutique ne vous a pas répondu : vous pouvez l'annuler vous-même.");
+    expect(phraseDemande(relance)).toBe("Le 4 janvier, vous avez relancé la boutique. La boutique ne vous a pas encore répondu.");
+    expect(phraseDemande({ ...relance, traitee_le: "2027-01-04T12:00:00Z" }, null)).toBe("Le 4 janvier, vous avez relancé la boutique.");
+    expect(momentDit("2027-01-01T08:00:00Z")).toBe("1er janvier à 9 h");
+    expect(boutiqueTarde({ peut_dire: ["relance"] })).toBe(true);
+    expect(boutiqueTarde({ peut_dire: [], demandes: [relance] })).toBe(true);
+    expect(boutiqueTarde({ peut_dire: ["retard"], demandes: [{ ...relance, traitee_le: "2027-01-04T12:00:00Z" }] })).toBe(false);
+    expect(boutiqueTarde({})).toBe(false);
+  });
+  test("la console dit combien de clients relancent", () => {
+    expect(relancesDites({ relances: 1 })).toBe("1 client relance");
+    expect(relancesDites({ relances: 3 })).toBe("3 clients relancent");
+    expect(relancesDites({ relances: 0 })).toBeNull();
+    expect(relancesDites({})).toBeNull();
+    const maintenant = new Date("2027-01-04T10:00:00Z").getTime();
+    expect(arretDeLEquipe({ a_confirmer: 4, attente_depuis: "2026-12-23T09:00:00Z", relances: 2 }, maintenant)).toBe("4 commandes à confirmer depuis 12 jours, 2 clients relancent. Son équipe n'a encore traité aucune commande");
+  });
   test("la facture : demandée, faite, remise", () => {
     expect(phraseFacture({ societe: "Bâtiplus", numero: null, remise_le: null })).toBe("Facture demandée au nom de Bâtiplus : la boutique vous la remet.");
     expect(phraseFacture({ societe: "Bâtiplus", numero: "F-12", remise_le: null })).toBe("Facture n° F-12, au nom de Bâtiplus : la boutique vous la remet.");

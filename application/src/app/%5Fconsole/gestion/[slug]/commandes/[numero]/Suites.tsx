@@ -1,4 +1,5 @@
 import { Icone } from "@/components/console/Icone";
+import { quandAVenir } from "@/lib/gestion/expiration";
 import { lienAppel, lienWhatsApp, quand } from "@/lib/gestion/libelles";
 import { TITRE_SUJET, dejaPrevenu, pourquoiRien, recoitDesMessages, type EtatSujet, type Prevenir } from "@/lib/gestion/prevenir";
 
@@ -55,18 +56,19 @@ export function PrevenirClient({ p, s, action, prenom, telephone, texte, nomDe, 
 }
 
 export type DemandeLue = {
-  id: string; genre: "non_recue" | "retard" | "echange"; message: string | null; cree_le: string; traitee_le: string | null; issue: "acceptee" | "refusee" | null;
+  id: string; genre: "relance" | "non_recue" | "retard" | "echange"; message: string | null; cree_le: string; traitee_le: string | null; issue: "acceptee" | "refusee" | null;
   reponse: string | null; auteur: string | null; ligne_id: string | null; variante_id: string | null; quantite: number | null;
   piece: string | null; voulue: string | null; voulue_stock: number | null; echange: string | null; courriel: boolean;
 };
 
 const TITRE: Record<DemandeLue["genre"], string> = {
-  non_recue: "Le client n'a pas reçu ce colis", retard: "Le client trouve que ce colis tarde", echange: "Le client demande un échange",
+  relance: "Le client vous relance", non_recue: "Le client n'a pas reçu ce colis", retard: "Le client trouve que ce colis tarde", echange: "Le client demande un échange",
 };
 const TITRE_FAIT: Record<DemandeLue["genre"], string> = {
-  non_recue: "Colis dit non reçu : vous avez répondu", retard: "Colis en retard : vous avez répondu", echange: "Échange demandé : vous avez répondu",
+  relance: "Le client vous avait relancé", non_recue: "Colis dit non reçu : vous avez répondu", retard: "Colis en retard : vous avez répondu", echange: "Échange demandé : vous avez répondu",
 };
 const EXEMPLE: Record<DemandeLue["genre"], string> = {
+  relance: "Pardon pour l'attente. Je vous appelle cet après-midi, après 15 h.",
   non_recue: "Pardon pour ce colis. Je vois avec le livreur et je vous rappelle avant ce soir.",
   retard: "Le livreur a votre colis, il passe demain matin.",
   echange: "C'est d'accord, je vous garde la taille 40. Le livreur vous l'apporte jeudi et reprend l'autre.",
@@ -86,17 +88,25 @@ export function CaseReponse({ id, courriel, exemple, facultatif }: { id: string;
   );
 }
 
+/** Relancée, sans appel ni réponse un jour plus tard : le client annule lui-même (private.annulable_des). */
+function phraseAnnulation(relance: string, maintenant: Date): string {
+  const des = new Date(new Date(relance).getTime() + 86_400_000);
+  return des <= maintenant ? "Il peut maintenant annuler lui-même." : `Sans l'un ni l'autre, il pourra annuler lui-même ${quandAVenir(des.toISOString(), maintenant)}.`;
+}
+
 /** Ce que le client a dit de sa commande : en tête de la fiche tant qu'on ne lui a pas répondu. */
-export function DemandesClient({ demandes, action, peutRepondre, nomDe, maintenant, transporteur, suivi, echangeable }: {
+export function DemandesClient({ demandes, action, peutRepondre, nomDe, maintenant, transporteur, suivi, echangeable, aAppeler, annuleSeul }: {
   demandes: DemandeLue[]; action: string; peutRepondre: boolean; nomDe: NomDe; maintenant: Date; transporteur: string | null; suivi: string | null; echangeable: boolean;
+  /** Pas encore confirmée ; et rien de payé : relancé, le client annule lui-même un jour plus tard. */
+  aAppeler: boolean; annuleSeul: boolean;
 }) {
   return demandes.map((d) => (
     <section key={d.id} className="carte bo-retractation bo-demande" id={`demande-${d.id}`} data-traitee={d.traitee_le ? "" : undefined} aria-labelledby={`t-${d.id}`}>
-      <span className="bo-retractation-icone" aria-hidden="true"><Icone nom={d.genre === "echange" ? "echange" : "camion"} /></span>
+      <span className="bo-retractation-icone" aria-hidden="true"><Icone nom={d.genre === "echange" ? "echange" : d.genre === "relance" ? "telephone" : "camion"} /></span>
       <div className="bo-retractation-texte">
-        <h2 id={`t-${d.id}`}>{d.traitee_le ? TITRE_FAIT[d.genre] : TITRE[d.genre]}</h2>
+        <h2 id={`t-${d.id}`}>{d.traitee_le ? (d.genre === "relance" && d.reponse ? "Le client vous relançait : vous avez répondu" : TITRE_FAIT[d.genre]) : TITRE[d.genre]}</h2>
         <p className="discret">
-          Dit {quand(d.cree_le, maintenant)}{d.traitee_le ? ` · répondu ${quand(d.traitee_le, maintenant)}${d.auteur ? ` par ${nomDe(d.auteur)}` : ""}` : ""}.
+          Dit {quand(d.cree_le, maintenant)}{d.traitee_le ? ` · ${d.genre === "relance" && !d.reponse ? "réglé" : "répondu"} ${quand(d.traitee_le, maintenant)}${d.auteur ? ` par ${nomDe(d.auteur)}` : ""}` : ""}.
         </p>
         {d.genre === "echange" ? (
           <p>
@@ -106,7 +116,13 @@ export function DemandesClient({ demandes, action, peutRepondre, nomDe, maintena
         ) : null}
         {d.message ? <p className="bo-retractation-mot">« {d.message} »</p> : null}
         {d.reponse ? <p className="bo-reponse"><b>Votre réponse</b> {d.reponse}</p> : null}
-        {!d.traitee_le && d.genre !== "echange" ? (
+        {!d.traitee_le && d.genre === "relance" ? (
+          <p className="aide">
+            {aAppeler ? "Il attend toujours votre appel : appelez-le, ou répondez-lui ici." : "Sa commande est confirmée et n'est pas encore prête : dites-lui quand elle le sera."}
+            {annuleSeul ? ` ${phraseAnnulation(d.cree_le, maintenant)}` : ""}
+          </p>
+        ) : null}
+        {!d.traitee_le && d.genre !== "echange" && d.genre !== "relance" ? (
           <p className="aide">{transporteur ? `Voyez avec ${transporteur}${suivi ? ` (suivi ${suivi})` : ""}` : "Voyez avec le livreur"}, puis répondez-lui.</p>
         ) : null}
         {!d.traitee_le && d.genre === "echange" && echangeable ? (

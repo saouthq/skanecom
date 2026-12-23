@@ -31,7 +31,7 @@ export default async function Suivi({ params }: { params: Promise<{ boutique: st
         <h1>{t.suivi.titre}</h1>
         <p className="chapo">{t.suivi.chapo}</p>
       </header>
-      <SuiviCommande exemple={exemple} joindre={joindreDe(cadre)} annulation={cadre.annulationClient && avecComptes} />
+      <SuiviCommande exemple={exemple} joindre={joindreDe(cadre)} />
       {avecComptes ? (
         <p className="legende suivi-compte">
           <Link className="lien-souligne" href="/compte#commandes">{t.suivi.compte}</Link>

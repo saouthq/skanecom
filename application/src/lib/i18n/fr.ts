@@ -715,6 +715,9 @@ export const fr = {
     dejaPasseeApres: "est enregistrée.",
     dejaPasseeTexte: "Votre panier est devenu cette commande : il n'y a rien à renvoyer.",
     dejaPasseeRevoir: "Revoir ma commande",
+    // La réponse perdue, la commande retrouvée au retour (components/CommandeRetrouvee.tsx).
+    retrouveeAvant: "Votre commande",
+    retrouveeApres: "est bien enregistrée : il n'y a rien à renvoyer.",
     expressChapo: "Cet article seul, payé à la livraison : votre panier n'est pas touché.",
     expressChapoEnLigne: "Cet article seul : votre panier n'est pas touché.",
     expressIndisponible: "Cet article ne peut pas être commandé pour l'instant.",
@@ -1287,7 +1290,8 @@ export const fr = {
         reglage: "Pour l'annuler, écrivez à la boutique ou appelez-la.",
         payee: "Payée en ligne : écrivez à la boutique pour l'annuler et être remboursé.",
         anonyme: "Votre session a expiré : reconnectez-vous pour l'annuler.",
-        introuvable: "Cette commande n'est pas trouvée sur votre compte.",
+        introuvable: "Cette commande n'est pas trouvée.",
+        essais: "Trop d'essais : réessayez dans une heure, ou appelez la boutique.",
         erreur: "L'annulation n'a pas abouti. Réessayez dans un instant.",
       } as Record<string, string>,
     },
@@ -1331,7 +1335,6 @@ export const fr = {
     laContacter: "Écrire à la boutique",
     ou: "ou",
     ouAppeler: "l'appeler",
-    annulerCompte: "Pour l'annuler vous-même, ouvrez « Mes commandes »",
     ecrireBoutique: "Écrire à la boutique",
     appelerBoutique: "Appeler la boutique",
     messageCommande: (numero: string) => `Bonjour, à propos de ma commande ${numero} : `,
@@ -1376,6 +1379,12 @@ export const fr = {
       expediee: "En route : le livreur vous appelle avant de passer.",
       livree: "Livrée. Merci de votre confiance.",
       annulee: "",
+    } as Record<string, string>,
+    /** Des jours sans nouvelles : la page ne répète plus « la boutique vous appelle » (…_relance_boutique). */
+    etatTarde: {
+      a_arbitrer: "La boutique tarde à la confirmer.",
+      recue: "La boutique tarde à la confirmer.",
+      confirmee: "Confirmée depuis plusieurs jours, elle n'est pas encore prête.",
     } as Record<string, string>,
     /** Revenue sans être livrée, selon d'où vient le refus (l'équipe le note) : le client n'est accusé de rien
      *  qu'il n'a pas fait. La pastille dit « Non livrée », sauf s'il l'a refusée. */
@@ -2122,11 +2131,11 @@ export const fr = {
       },
       /** Ce que le client a dit, tel que l'équipe et lui le lisent. */
       demandes: {
-        non_recue: "« Je n'ai pas reçu ce colis »", retard: "« Mon colis tarde »", echange: "Un échange", retractation: "Une rétractation",
+        relance: "« La boutique tarde : la relancer »", non_recue: "« Je n'ai pas reçu ce colis »", retard: "« Mon colis tarde »", echange: "Un échange", retractation: "Une rétractation",
       } as Record<string, string>,
       equipeDemande: {
         sujet: (numero: string, quoi: string) => `Commande ${numero} : ${quoi}`,
-        quoi: { non_recue: "le client dit ne pas l'avoir reçue", retard: "le client attend son colis", echange: "un échange demandé", retractation: "le client se rétracte" } as Record<string, string>,
+        quoi: { relance: "le client attend votre appel", non_recue: "le client dit ne pas l'avoir reçue", retard: "le client attend son colis", echange: "un échange demandé", retractation: "le client se rétracte" } as Record<string, string>,
         apercu: (qui: string) => `${qui} attend votre réponse.`,
         titre: "Un client attend votre réponse",
         texte: (qui: string, quoi: string) => `${qui}, à propos de sa commande : ${quoi}. Répondez-lui depuis la commande : il lit votre réponse, et la reçoit s'il a une adresse e-mail.`,
@@ -2284,7 +2293,13 @@ export const fr = {
       avant: (avant: string) => `Avant : ${avant}.`,
       total: (avant: string, apres: string) => `Total : ${avant}, maintenant ${apres}.`,
     },
+    moment: (jour: string, heure: string) => `${jour} à ${heure}`,
+    /** Elle a essayé de l'appeler pour confirmer : il croyait à un silence. */
+    appelManque: (le: string) => `La boutique vous a appelé le ${le}, sans vous joindre. Gardez votre téléphone près de vous.`,
     demande: {
+      relance: (le: string) => `Le ${le}, vous avez relancé la boutique.`,
+      annulableDes: (moment: string) => `Sans réponse de sa part, vous pourrez annuler vous-même à partir du ${moment}.`,
+      annulableIci: "La boutique ne vous a pas répondu : vous pouvez l'annuler vous-même.",
       non_recue: (le: string) => `Le ${le}, vous avez dit ne pas avoir reçu ce colis.`,
       retard: (le: string) => `Le ${le}, vous avez dit que ce colis tarde.`,
       echange: (piece: string, voulue: string | null, le: string) => `Le ${le}, vous avez demandé un échange : ${piece}${voulue ? `, contre ${voulue}` : ""}.`,
@@ -2295,6 +2310,7 @@ export const fr = {
       reponse: (boutique: string) => `Réponse de ${boutique}`,
     },
     dire: {
+      relance: { bouton: "La boutique tarde : la relancer", titre: "Relancer la boutique ?", texte: "Elle voit votre relance tout de suite, et vous appelle ou vous répond ici.", ensuite: "Sans réponse d'ici un jour, vous pourrez annuler vous-même.", mot: "Un mot pour la boutique", exemple: "J'attends votre appel depuis lundi, je réponds après 17 h…", envoyer: "Relancer la boutique" },
       non_recue: { bouton: "Je n'ai pas reçu ce colis", titre: "Vous n'avez pas reçu ce colis ?", texte: "La boutique est prévenue tout de suite, et voit avec le livreur.", mot: "Ce qu'il faut savoir", exemple: "Personne n'est passé, j'habite toujours à Gabès…", envoyer: "Prévenir la boutique" },
       retard: { bouton: "Mon colis tarde : prévenir la boutique", titre: "Votre colis tarde ?", texte: "La boutique est prévenue, et le relance auprès du livreur.", mot: "Ce qu'il faut savoir", exemple: "On m'avait dit mercredi, je suis chez moi jusqu'à 17 h…", envoyer: "Prévenir la boutique" },
       facultatif: "(facultatif)",
@@ -2339,7 +2355,7 @@ export const fr = {
     contact: "Un message sur la vitrine",
     sav: "Une demande de service après-vente",
     /** Ce qu'un client dit de sa commande (…_demandes_client). */
-    demande: { non_recue: "Un client n'a pas reçu son colis", retard: "Un client attend son colis", echange: "Un échange demandé" } as Record<string, string>,
+    demande: { relance: "Un client vous relance", non_recue: "Un client n'a pas reçu son colis", retard: "Un client attend son colis", echange: "Un échange demandé" } as Record<string, string>,
     demandeTexte: "Il attend votre réponse",
     devis: "Une demande de devis",
     comptePro: "Une demande de compte professionnel",

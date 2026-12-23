@@ -151,7 +151,8 @@ type Fiche = {
     note: string | null;
     vigilance: { motif: string | null; le: string; auteur: string | null } | null;
   } | null;
-  autres: { numero: string; statut: string; cree_le: string; total_millimes: number }[];
+  /** `doublon` : les mêmes articles, moins d'un jour d'écart, aucune des deux partie (migration …_commande_retrouvee). */
+  autres: { numero: string; statut: string; cree_le: string; total_millimes: number; doublon?: boolean }[];
 };
 
 /** Défaire un geste : le nom des étapes, et ce que le retour en arrière remet en place. */
@@ -665,6 +666,7 @@ export default async function FicheCommande({
     }),
   );
   const progression = progressionDe(f);
+  const jumelle = f.autres.find((o) => o.doublon);
   // Des pièces dans un autre magasin, ou en route : lesquelles, et « Tout est arrivé » (même si l'autre n'a rien noté).
   const attend = f.attend?.length ? f.attend : null;
   const piecesAttendues = attend ? (
@@ -841,7 +843,8 @@ export default async function FicheCommande({
           </section>
         ) : null}
         <DemandesClient demandes={demandes} action={action} peutRepondre={peut(role, CONFIRMER)} nomDe={nomDe} maintenant={maintenant}
-          transporteur={f.transporteur} suivi={f.numero_suivi} echangeable={echangeable} />
+          transporteur={f.transporteur} suivi={f.numero_suivi} echangeable={echangeable}
+          aAppeler={aConfirmer} annuleSeul={aConfirmer && !(f.mode_paiement !== "cod" && f.statut_paiement === "paye") && !plusTard?.regle_millimes} />
         {fait ? (
           <p className="message message-succes bo-message" role="status">
             <span>
@@ -901,6 +904,14 @@ export default async function FicheCommande({
               Il manque {aRecevoir} pièce{aRecevoir > 1 ? "s" : ""} : {f.arrivage_prevu ? `l'arrivage est prévu le ${jourArrivage(f.arrivage_prevu)}` : "aucun arrivage n'est encore annoncé"}.
               {" "}Ce qui est en stock est mis de côté ; elle part quand tout est là.{" "}
               {peut(role, EXPEDIER) ? <Link href={`/gestion/${slug}/produits/arrivages`}>Arrivages</Link> : null}
+            </span>
+          </p>
+        ) : null}
+        {jumelle ? (
+          <p className="message message-attention bo-message">
+            <span>
+              Commandée deux fois ? <Link href={`/gestion/${slug}/commandes/${jumelle.numero}`}>{jumelle.numero}</Link> a les mêmes articles, passée {quand(jumelle.cree_le, maintenant)}.
+              {" "}Demandez à {prenom} s&apos;il en faut une ou deux, puis annulez celle en trop.
             </span>
           </p>
         ) : null}

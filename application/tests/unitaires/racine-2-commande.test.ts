@@ -27,6 +27,9 @@ import {
   telephoneDiscret,
   telephoneLisible,
   exempleNumero,
+  envoiSansReponse,
+  noteEnvoi,
+  oublieEnvoi,
 } from "@/lib/commande";
 import { GOUVERNORATS_SECOURS } from "@/lib/gouvernorats";
 
@@ -57,8 +60,10 @@ const stockageRefuse: Stockage = {
 const g = globalThis as unknown as { window?: unknown };
 const fenetreAvant = Object.getOwnPropertyDescriptor(globalThis, "window");
 let session = stockageFactice();
-function poseSession(s: Stockage) {
-  g.window = { sessionStorage: s };
+/* localStorage : à part, comme dans le navigateur. Seul l'envoi sans réponse y est gardé. */
+let appareil = stockageFactice();
+function poseSession(s: Stockage, a: Stockage = appareil) {
+  g.window = { sessionStorage: s, localStorage: a };
 }
 
 beforeAll(() => poseSession(session));
@@ -484,6 +489,47 @@ describe("demandeGardee / gardeDemande : le code demandé, le temps de lire le S
     poseSession(stockageRefuse);
     expect(() => { gardeDemande("maison", demande); gardeDemande("maison", null); oublieAcheteur("maison"); }).not.toThrow();
     expect(demandeGardee("maison")).toBeNull();
+  });
+});
+
+describe("l'envoi sans réponse : la clé seule, un jour, sur l'appareil (alpha, clients N058)", () => {
+  const cle = `cmd-${"0123456789abcdef".repeat(2)}`;
+  beforeEach(() => { session = stockageFactice(); appareil = stockageFactice(); poseSession(session); });
+  afterEach(() => setSystemTime());
+  test("noté puis relu, même dans un autre onglet ; rien d'autre que la clé, l'heure et l'express", () => {
+    noteEnvoi("maison", cle, false);
+    poseSession(stockageFactice());
+    expect(envoiSansReponse("maison")).toMatchObject({ cle, express: false });
+    expect(envoiSansReponse("autre")).toBeNull();
+    expect(Object.keys(JSON.parse(appareil.donnees.get("skanecom.envoi.maison")!)).sort()).toEqual(["cle", "express", "le"]);
+    noteEnvoi("maison", cle, true);
+    expect(envoiSansReponse("maison")?.express).toBe(true);
+  });
+  test("passé un jour, il ne vaut plus ; une heure d'avance non plus", () => {
+    setSystemTime(new Date("2027-01-04T10:00:00Z"));
+    noteEnvoi("maison", cle, false);
+    setSystemTime(new Date("2027-01-05T09:59:00Z"));
+    expect(envoiSansReponse("maison")).not.toBeNull();
+    setSystemTime(new Date("2027-01-05T10:00:00Z"));
+    expect(envoiSansReponse("maison")).toBeNull();
+    setSystemTime(new Date("2027-01-04T09:00:00Z"));
+    expect(envoiSansReponse("maison")).toBeNull();
+  });
+  test("oublié à la réponse, à la page de fin et à la déconnexion", () => {
+    for (const oublie of [oublieEnvoi, oublieCleDeCommande, oublieAcheteur]) {
+      noteEnvoi("maison", cle, false);
+      oublie("maison");
+      expect(envoiSansReponse("maison")).toBeNull();
+    }
+  });
+  test("une valeur étrangère ou un stockage bloqué : rien, sans erreur", () => {
+    for (const v of ["", "null", "{", "[]", '{"cle":"x","le":1}', JSON.stringify({ cle: "cmd-court", le: Date.now() })]) {
+      appareil.donnees.set("skanecom.envoi.maison", v);
+      expect(envoiSansReponse("maison")).toBeNull();
+    }
+    poseSession(stockageRefuse, stockageRefuse);
+    expect(() => { noteEnvoi("maison", cle, false); oublieEnvoi("maison"); }).not.toThrow();
+    expect(envoiSansReponse("maison")).toBeNull();
   });
 });
 

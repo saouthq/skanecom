@@ -82,12 +82,14 @@ export const messageReponse = (c: { prenom: string; boutique: string; numero: st
   `Bonjour ${c.prenom}, ici ${c.boutique}, au sujet de votre commande ${c.numero}. ${c.reponse}`;
 
 /** Ce que la liste des commandes dit d'une commande déjà partie ou livrée (public.gestion_signes). */
-export const SIGNES: Record<string, { texte: string; classe: string; icone: "echange" | "camion" | "rendre" | "cloche" | "fichier" }> = {
+export const SIGNES: Record<string, { texte: string; classe: string; icone: "echange" | "camion" | "telephone" | "rendre" | "cloche" | "fichier" }> = {
   echange: { texte: "Échange", classe: "ui-etat ui-etat-bleu", icone: "echange" },
+  demande_relance: { texte: "Le client vous relance", classe: "ui-etat ui-etat-rouge", icone: "telephone" },
   demande_non_recue: { texte: "Pas reçue, dit le client", classe: "ui-etat ui-etat-rouge", icone: "camion" },
   demande_retard: { texte: "Le client attend son colis", classe: "ui-etat ui-etat-ambre", icone: "camion" },
   demande_echange: { texte: "Échange demandé", classe: "ui-etat ui-etat-ambre", icone: "echange" },
   retractation: { texte: "Rétractation demandée", classe: "ui-etat ui-etat-ambre", icone: "rendre" },
+  doublon: { texte: "Doublon ?", classe: "ui-etat ui-etat-ambre", icone: "fichier" },
   a_prevenir: { texte: "Client à prévenir", classe: "ui-etat ui-etat-ambre", icone: "cloche" },
   facture: { texte: "Facture à remettre", classe: "ui-etat ui-etat-ambre", icone: "fichier" },
 };

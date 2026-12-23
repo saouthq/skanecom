@@ -26,9 +26,9 @@ import { ouEnEstLeReglement, type ReglementConvenu } from "@/lib/reglement";
 import { CorrigerCommande } from "./CorrigerCommande";
 import type { MonAvis } from "@/lib/avis";
 import { FERIES_FIXES } from "@/lib/jours";
-import type { SuitesClient } from "@/lib/suites";
+import { boutiqueTarde, type SuitesClient } from "@/lib/suites";
 import { PHOTOS_MAX, PhotosJointes, envoyerPhotos, usePhotosJointes, type EnvoiPhotos } from "./PhotosJointes";
-import { DireALaBoutique, LireSuites, ReponseBoutique } from "./SuitesCommande";
+import { AnnulerMaCommande, DireALaBoutique, LireSuites, ReponseBoutique } from "./SuitesCommande";
 
 /* ============================================================================
    MES COMMANDES — le compte de l'acheteur dans cette boutique : son numéro
@@ -102,7 +102,7 @@ export type CommandeMienne = {
 
 const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
 
-export function Compte({ boutiqueId, verification, sav = false, pro = false, devis = false, avis = false, avisPhotos = false, joindre = null, annulation = false, retractationJours = 10, motDePasse = false, favoris = false }: {
+export function Compte({ boutiqueId, verification, sav = false, pro = false, devis = false, avis = false, avisPhotos = false, joindre = null, retractationJours = 10, motDePasse = false, favoris = false }: {
   boutiqueId: string;
   verification: Verification;
   /** Réglage compte.mot_de_passe : le client peut créer un mot de passe et s'en servir pour se connecter. */
@@ -118,8 +118,6 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
   avis?: boolean;
   /** Réglage avis.photos : des photos jointes à l'avis. */
   avisPhotos?: boolean;
-  /** Réglage commande.annulation_client : « Annuler ma commande » tant qu'elle n'est pas confirmée. */
-  annulation?: boolean;
   /** Les jours ouvrables de rétractation de la boutique (au moins 10, loi 2000-83). */
   retractationJours?: number;
 }) {
@@ -483,7 +481,6 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
                 mesAvis={mesAvis}
                 surAvis={() => setRelectureAvis((n) => n + 1)}
                 joindre={joindre}
-                annulation={annulation}
                 retractationJours={retractationJours}
                 surAnnulation={() => setRelectureCommandes((n) => n + 1)}
                 surCorrection={apresCorrection}
@@ -541,47 +538,6 @@ function SupprimerCompte({ boutiqueId, boutique, surSuppression }: { boutiqueId:
         </div>
       )}
     </section>
-  );
-}
-
-/** « Annuler ma commande » (réglage commande.annulation_client) : tant qu'elle
- *  n'est pas confirmée ; une confirmation d'abord, puis la liste se relit
- *  (public.annuler_ma_commande : le stock revient, le journal le trace). */
-function AnnulerMaCommande({ boutiqueId, numero, surAnnulation }: { boutiqueId: string; numero: string; surAnnulation: () => void }) {
-  const [ouvert, setOuvert] = useState(false);
-  const [envoi, setEnvoi] = useState(false);
-  const [refus, setRefus] = useState<string | null>(null);
-  async function annuler() {
-    setEnvoi(true);
-    setRefus(null);
-    const { data, error } = await supabaseNavigateur().rpc("annuler_ma_commande", { p_boutique_id: boutiqueId, p_numero: numero });
-    const r = data as { ok?: boolean; raison?: string } | null;
-    setEnvoi(false);
-    if (error || !r?.ok) {
-      setRefus(t.compte.annuler.refus[r?.raison ?? "erreur"] ?? t.compte.annuler.refus.erreur);
-      return;
-    }
-    previensEquipe();
-    surAnnulation();
-  }
-  if (!ouvert) {
-    return (
-      <p className="compte-annuler legende">
-        <button type="button" className="btn-lien" onClick={() => setOuvert(true)}>{t.compte.annuler.ouvrir}</button>
-      </p>
-    );
-  }
-  return (
-    <div className="compte-annuler compte-annuler-ouvert" role="group" aria-label={t.compte.annuler.ouvrir}>
-      <p>{t.compte.annuler.texte}</p>
-      {refus ? <p className="tunnel-alerte" role="alert">{refus}</p> : null}
-      <div className="compte-supprimer-actions">
-        <button type="button" className="btn btn-second compte-supprimer-oui" disabled={envoi} aria-busy={envoi || undefined} onClick={() => void annuler()}>
-          {envoi ? t.compte.annuler.enCours : t.compte.annuler.confirmer}
-        </button>
-        <button type="button" className="btn btn-second" disabled={envoi} onClick={() => { setOuvert(false); setRefus(null); }}>{t.compte.annuler.garder}</button>
-      </div>
-    </div>
   );
 }
 
@@ -711,7 +667,8 @@ export function ResumeCommande({ c }: { c: CommandeMienne }) {
   const statut = (retrait ? t.commande.statutRetrait[c.statut] : undefined)
     ?? (nonLivree && c.refus_origine !== "client" ? t.compte.nonLivree : undefined)
     ?? t.commande.statut[c.statut] ?? c.statut;
-  const etat = (retrait ? t.compte.etatRetrait[c.statut] : undefined)
+  const etat = (boutiqueTarde(c) ? t.compte.etatTarde[c.statut] : undefined)
+    ?? (retrait ? t.compte.etatRetrait[c.statut] : undefined)
     ?? (nonLivree ? t.compte.etatRefus[c.refus_origine ?? "autre"] ?? t.compte.etatRefus.autre : undefined)
     ?? t.compte.etat[c.statut] ?? "";
   const articles = c.lignes.reduce((n, l) => n + l.quantite, 0);
@@ -778,21 +735,18 @@ export type Joindre = {
 };
 
 /** Pas encore partie : une taille à changer, ou l'annuler — on le dit à la boutique, le numéro déjà écrit (« Mes
- *  commandes », et « Suivre ma commande » sans compte). `annulable` : le client l'annule lui-même (ici, ou dans son
- *  compte). Une boutique qui ne donne aucun moyen de la joindre laissait le client sans un mot (N014) : on lui dit
+ *  commandes », et « Suivre ma commande » sans compte). Celle qu'il annule lui-même a son bouton au-dessus. Une boutique qui ne donne aucun moyen de la joindre laissait le client sans un mot (N014) : on lui dit
  *  alors l'issue qui reste — l'appel de confirmation, ou le refus du colis.
  *  Revenue sans que le client l'ait refusée (absent, un souci du livreur), ou pas retirée : la reprendre. */
-export function JoindreBoutique({ c, joindre, annulable = null }: {
-  c: Pick<CommandeMienne, "numero" | "statut" | "mode_livraison" | "refus_origine" | "corrigeable" | "payee_en_ligne">;
+export function JoindreBoutique({ c, joindre }: {
+  c: Pick<CommandeMienne, "numero" | "statut" | "mode_livraison" | "refus_origine" | "corrigeable" | "payee_en_ligne" | "annulable" | "peut_dire" | "demandes">;
   joindre: Joindre | null;
-  annulable?: "ici" | "compte" | null;
 }) {
   const enCours = ["recue", "a_arbitrer", "confirmee"].includes(c.statut);
   // En route, ou prête au magasin : c'est là qu'on a le plus de questions (N047, la ligne disparaissait).
   const enRoute = c.statut === "expediee";
   const aReprendre = c.statut === "refusee" && c.refus_origine !== "client";
   if (!joindre || (!enCours && !enRoute && !aReprendre)) return null;
-  const parElleMeme = annulable && ["recue", "a_arbitrer"].includes(c.statut) ? annulable : null;
   const retrait = c.mode_livraison === "retrait";
   const message = enCours || enRoute ? t.compte.messageCommande(c.numero) : retrait ? t.compte.messageRetrait(c.numero) : t.compte.messageRenvoi(c.numero);
   const liens = [
@@ -801,25 +755,25 @@ export function JoindreBoutique({ c, joindre, annulable = null }: {
   ].filter(Boolean);
   if (liens.length === 0 && joindre.email) liens.push(<a key="e" href={`mailto:${joindre.email}?subject=${encodeURIComponent(c.numero)}&body=${encodeURIComponent(message)}`}>{t.compte.laContacter}</a>);
   if (liens.length === 0 && joindre.formulaire) liens.push(<a key="f" href="/contact">{t.compte.laContacter}</a>);
-  const issue = liens.length > 0 || !enCours ? null
+  // Elle n'appelle pas : « dites-le-lui quand elle vous appelle » n'est plus une issue, la relance (dessous) en est une.
+  const issue = liens.length > 0 || !enCours || boutiqueTarde(c) ? null
     : joindre.rappel && c.statut !== "confirmee" ? t.compte.auMomentDeLAppel
     : c.payee_en_ligne ? null
     : retrait ? t.compte.neVenezPas : t.compte.refuserALaRemise;
   if (liens.length === 0 && !issue) return null;
   const question = enRoute ? (retrait ? t.compte.questionRetrait : t.compte.questionColis)
     : !enCours ? t.compte.laVeutToujours
-    : parElleMeme ? (c.corrigeable ? t.compte.changerArticlesSeuls : t.compte.changerCommande)
+    : c.annulable ? (c.corrigeable ? t.compte.changerArticlesSeuls : t.compte.changerCommande)
     : c.corrigeable ? t.compte.changerArticles : t.compte.changerCommande;
   return (
     <p className="compte-joindre legende">
-      {parElleMeme === "compte" ? <><a href="/compte#commandes">{t.compte.annulerCompte}</a>.{" "}</> : null}
       {question}{" "}
       {issue ?? liens.map((l, i) => <span key={i}>{i > 0 ? ` ${t.compte.ou} ` : null}{l}</span>)}
     </p>
   );
 }
 
-function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mesAvis, surAvis, joindre, annulation, retractationJours, surAnnulation, surCorrection }: {
+function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mesAvis, surAvis, joindre, retractationJours, surAnnulation, surCorrection }: {
   c: CommandeMienne;
   boutiqueId: string;
   sav: boolean;
@@ -830,7 +784,6 @@ function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mes
   mesAvis: MonAvis[];
   surAvis: () => void;
   joindre: Joindre | null;
-  annulation: boolean;
   retractationJours: number;
   surAnnulation: () => void;
   surCorrection: () => void;
@@ -850,10 +803,8 @@ function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mes
       {c.corrigeable ? (
         <CorrigerCommande key={c.numero} numero={c.numero} adresse={adresseDe(c.adresse)} retrait={c.mode_livraison === "retrait"} surCorrection={surCorrection} />
       ) : null}
-      {annulation && (c.statut === "recue" || c.statut === "a_arbitrer")
-        ? <AnnulerMaCommande boutiqueId={boutiqueId} numero={c.numero} surAnnulation={surAnnulation} />
-        : null}
-      <JoindreBoutique c={c} joindre={joindre} annulable={annulation && !c.payee_en_ligne ? "ici" : null} />
+      {c.annulable ? <AnnulerMaCommande boutiqueId={boutiqueId} numero={c.numero} surAnnulation={surAnnulation} /> : null}
+      <JoindreBoutique c={c} joindre={joindre} />
       <LireSuites s={c} boutique={joindre?.boutique ?? t.compte.laBoutique} />
       <DireALaBoutique numero={c.numero} lignes={c.lignes} s={c} surDemande={surAnnulation} />
       <Retractation c={c} joindre={joindre} jours={retractationJours} boutiqueId={boutiqueId} surDemande={surAnnulation} />

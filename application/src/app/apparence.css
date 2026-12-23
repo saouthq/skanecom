@@ -172,5 +172,18 @@ html[data-animations="non"] .ed-carte:hover .photo-principale { transform: none;
 }
 .bandeau-apercu a { color: #FFFFFF; font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
 .bandeau-apercu a:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
+/* La commande retrouvée au retour (components/CommandeRetrouvee.tsx), à la même place, sur fond clair : elle ne se fond ni
+   dans le ruban de démonstration, ni dans l'annonce. */
+.commande-retrouvee {
+  position: sticky; inset-block-start: 0; z-index: 60; display: flex; align-items: center; justify-content: center; gap: .625rem;
+  padding: .5rem .5rem .5rem 1rem; background: var(--theme-surface); color: var(--theme-encre); border-block-end: 1px solid var(--theme-filet);
+  font-size: .9375rem; line-height: 1.4;
+}
+.commande-retrouvee > svg { flex: none; color: var(--theme-succes); }
+.commande-retrouvee p { margin: 0; }
+.commande-retrouvee bdi { font-weight: 600; white-space: nowrap; }
+.commande-retrouvee a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: .2em; white-space: nowrap; }
+.commande-retrouvee-fermer { flex: none; display: inline-grid; place-items: center; inline-size: 2.75rem; block-size: 2.75rem; border: 0; background: none; color: inherit; cursor: pointer; }
+.commande-retrouvee :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 /* Dans le cadre du backoffice, l'éditeur le dit déjà. */
 html[data-dans-cadre] .bandeau-apercu { display: none; }

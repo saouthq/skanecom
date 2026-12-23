@@ -96,8 +96,9 @@ type Tache = {
 };
 
 /** Ce que rend public.gestion_suites, dans l'ordre où l'équipe s'en occupe. */
-type CleSuite = "non_recue" | "retard" | "echange" | "a_prevenir" | "piece_attendue" | "echange_a_regler" | "facture";
+type CleSuite = "relance" | "non_recue" | "retard" | "echange" | "a_prevenir" | "piece_attendue" | "echange_a_regler" | "facture";
 const SUITES: [CleSuite, { icone: NomIcone; roles: Role[]; titres: [string, string]; detail: string; alerte?: boolean; ancre?: string }][] = [
+  ["relance", { icone: "telephone", roles: CONFIRMER, alerte: true, titres: ["Client qui vous relance", "Clients qui vous relancent"], detail: "Il attend de vos nouvelles depuis des jours : appelez-le, ou répondez-lui. Sans réponse d'ici un jour, il peut annuler." }],
   ["non_recue", { icone: "camion", roles: CONFIRMER, alerte: true, titres: ["Colis dit non reçu", "Colis dits non reçus"], detail: "La commande est marquée livrée, le client dit que non : voyez avec le livreur, puis répondez-lui." }],
   ["retard", { icone: "camion", roles: CONFIRMER, titres: ["Client qui attend son colis", "Clients qui attendent leur colis"], detail: "Il trouve que son colis tarde : relancez le livreur, puis répondez-lui." }],
   ["echange", { icone: "echange", roles: CONFIRMER, titres: ["Échange demandé", "Échanges demandés"], detail: "Depuis son compte : enregistrez l'échange, ou répondez-lui." }],

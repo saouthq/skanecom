@@ -2,16 +2,19 @@
 
 import { useId, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
-import { jourDit, phraseChangement, phraseDemande, phraseFacture, type GenreDemande, type SuitesClient } from "@/lib/suites";
+import { previensEquipe } from "@/lib/prevenir-equipe";
+import { supabaseNavigateur } from "@/lib/supabase-navigateur";
+import { jourDit, momentDit, phraseChangement, phraseDemande, phraseFacture, type GenreDemande, type SuitesClient } from "@/lib/suites";
 
 /* ============================================================================
    CE QUI SUIT LA COMMANDE — sous « Mes commandes » et au suivi sans compte :
    · ce que la boutique a changé, quand, et de combien le total a bougé ;
    · la facture au nom d'une société, où elle en est ;
    · ce que le client a dit, et ce que la boutique lui a répondu ;
-   · ce qu'il peut dire maintenant : « Je n'ai pas reçu ce colis », « Mon
-     colis tarde », « Échanger une pièce ». Chacun ouvre son petit formulaire,
-     ici même (/commande/dire).
+   · ce qu'il peut dire maintenant : « La boutique tarde : la relancer », « Je
+     n'ai pas reçu ce colis », « Mon colis tarde », « Échanger une pièce ».
+     Chacun ouvre son petit formulaire, ici même (/commande/dire) ;
+   · « Annuler ma commande », quand il le peut lui-même.
    ========================================================================== */
 
 type LigneSuite = { id: string; produit_nom: string; variante_libelle: string | null; quantite: number };
@@ -20,17 +23,18 @@ type LigneSuite = { id: string; produit_nom: string; variante_libelle: string | 
 export function LireSuites({ s, boutique }: { s: SuitesClient; boutique: string }) {
   const changements = s.changements ?? [];
   const demandes = s.demandes ?? [];
-  if (!changements.length && !demandes.length && !s.facture) return null;
+  if (!changements.length && !demandes.length && !s.facture && !s.appel_manque) return null;
   return (
     <div className="compte-suites">
       {changements.map((c, i) => <p key={`c${i}`} className="compte-suite" data-genre="changement">{phraseChangement(c)}</p>)}
       {s.facture ? <p className="compte-suite legende">{phraseFacture(s.facture)}</p> : null}
       {demandes.map((d, i) => (
         <div key={`d${i}`} className="compte-suite">
-          <p className="legende">{phraseDemande(d)}</p>
+          <p className="legende">{phraseDemande(d, s.annulable ? "ici" : s.annulable_des)}</p>
           {d.reponse ? <ReponseBoutique texte={d.reponse} le={d.traitee_le} boutique={boutique} /> : null}
         </div>
       ))}
+      {s.appel_manque ? <p className="compte-suite" data-genre="changement">{t.suites.appelManque(momentDit(s.appel_manque))}</p> : null}
     </div>
   );
 }
@@ -95,7 +99,7 @@ export function DireALaBoutique({ numero, telephone, lignes, s, surDemande }: {
   return (
     <form className="compte-dire-formulaire" aria-labelledby={`${id}-titre`} onSubmit={(e) => { e.preventDefault(); void dire(ouvert); }}>
       <p id={`${id}-titre`} className="compte-dire-titre">{f.titre}</p>
-      <p>{f.texte}</p>
+      <p>{f.texte}{ouvert === "relance" && s.annulable_apres_relance && !s.annulable ? ` ${x.relance.ensuite}` : ""}</p>
       {ouvert === "echange" ? (
         <>
           {echangeables.length > 1 ? (
@@ -129,5 +133,50 @@ export function DireALaBoutique({ numero, telephone, lignes, s, surDemande }: {
         <button type="button" className="btn btn-second" disabled={envoi} onClick={() => { setOuvert(null); setRefus(null); }}>{x.annuler}</button>
       </div>
     </form>
+  );
+}
+
+/** « Annuler ma commande » : tant qu'elle n'est pas confirmée, si la boutique l'a permis (réglage
+ *  commande.annulation_client) ou si elle laisse sa relance un jour sans réponse. Une confirmation d'abord,
+ *  puis la commande se relit : le stock revient, le journal le trace. `telephone` : au suivi, sans compte
+ *  (/commande/annuler) ; sinon, la session (public.annuler_ma_commande). */
+export function AnnulerMaCommande({ boutiqueId, numero, telephone, surAnnulation }: { boutiqueId?: string; numero: string; telephone?: string; surAnnulation: () => void }) {
+  const [ouvert, setOuvert] = useState(false);
+  const [envoi, setEnvoi] = useState(false);
+  const [refus, setRefus] = useState<string | null>(null);
+  const x = t.compte.annuler;
+  async function annuler() {
+    setEnvoi(true);
+    setRefus(null);
+    const r: { ok?: boolean; raison?: string } | null = telephone
+      ? await fetch("/commande/annuler", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ numero, telephone }) })
+          .then((y) => y.json() as Promise<{ ok: boolean; raison?: string }>).catch(() => null)
+      : ((await supabaseNavigateur().rpc("annuler_ma_commande", { p_boutique_id: boutiqueId, p_numero: numero })).data as { ok?: boolean; raison?: string } | null);
+    setEnvoi(false);
+    if (!r?.ok) {
+      setRefus(x.refus[r?.raison ?? "erreur"] ?? x.refus.erreur);
+      return;
+    }
+    if (!telephone) previensEquipe();
+    surAnnulation();
+  }
+  if (!ouvert) {
+    return (
+      <p className="compte-annuler legende">
+        <button type="button" className="btn-lien" onClick={() => setOuvert(true)}>{x.ouvrir}</button>
+      </p>
+    );
+  }
+  return (
+    <div className="compte-annuler compte-annuler-ouvert" role="group" aria-label={x.ouvrir}>
+      <p>{x.texte}</p>
+      {refus ? <p className="tunnel-alerte" role="alert">{refus}</p> : null}
+      <div className="compte-supprimer-actions">
+        <button type="button" className="btn btn-second compte-supprimer-oui" disabled={envoi} aria-busy={envoi || undefined} onClick={() => void annuler()}>
+          {envoi ? x.enCours : x.confirmer}
+        </button>
+        <button type="button" className="btn btn-second" disabled={envoi} onClick={() => { setOuvert(false); setRefus(null); }}>{x.garder}</button>
+      </div>
+    </div>
   );
 }

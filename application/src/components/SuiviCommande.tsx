@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { CorrigerCommande } from "./CorrigerCommande";
 import { JoindreBoutique, ResumeCommande, type CommandeMienne, type Joindre } from "./Compte";
-import { DireALaBoutique, LireSuites } from "./SuitesCommande";
+import { AnnulerMaCommande, DireALaBoutique, LireSuites } from "./SuitesCommande";
 import { t } from "@/lib/i18n";
 import { chiffresLatins } from "@/lib/chiffres";
 
@@ -16,11 +16,9 @@ import { chiffresLatins } from "@/lib/chiffres";
 
 type Reponse = { ok: true; commande: CommandeMienne } | { ok: false; raison: string; message?: string };
 
-export function SuiviCommande({ exemple, joindre = null, annulation = false }: {
+export function SuiviCommande({ exemple, joindre = null }: {
   exemple: string;
   joindre?: Joindre | null;
-  /** Réglage commande.annulation_client (avec des comptes) : elle s'annule depuis « Mes commandes ». */
-  annulation?: boolean;
 }) {
   const [numero, setNumero] = useState("");
   const [telephone, setTelephone] = useState("");
@@ -76,7 +74,8 @@ export function SuiviCommande({ exemple, joindre = null, annulation = false }: {
           {commande.corrigeable ? (
             <CorrigerCommande numero={commande.numero} telephone={telephone} adresse={null} retrait={commande.mode_livraison === "retrait"} surCorrection={() => void chercher()} />
           ) : null}
-          <JoindreBoutique c={commande} joindre={joindre} annulable={annulation && !commande.payee_en_ligne ? "compte" : null} />
+          {commande.annulable ? <AnnulerMaCommande numero={commande.numero} telephone={telephone} surAnnulation={() => void chercher()} /> : null}
+          <JoindreBoutique c={commande} joindre={joindre} />
           <LireSuites s={commande} boutique={joindre?.boutique ?? t.compte.laBoutique} />
           <DireALaBoutique numero={commande.numero} telephone={telephone} lignes={commande.lignes} s={commande} surDemande={() => void chercher()} />
         </div>

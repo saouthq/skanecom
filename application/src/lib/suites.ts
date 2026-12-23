@@ -11,7 +11,7 @@ import { formatePrix } from "./prix";
 /** La facture au nom d'une société : demandée ; faite (son numéro, SkanFact) ; remise. */
 export type FactureDite = { societe: string; numero: string | null; remise_le: string | null };
 export type Changement = { le: string; quoi: "adresse" | "articles" | "magasin"; avant?: string; apres?: string; total_avant?: number; total_apres?: number };
-export type GenreDemande = "non_recue" | "retard" | "echange";
+export type GenreDemande = "relance" | "non_recue" | "retard" | "echange";
 export type DemandeDite = {
   genre: GenreDemande; message: string | null; cree_le: string; traitee_le: string | null; issue: "acceptee" | "refusee" | null; reponse: string | null;
   piece: string | null; voulue: string | null; echange: string | null;
@@ -23,6 +23,12 @@ export type SuitesClient = {
   /** Ce que le client peut dire maintenant de sa commande. */
   peut_dire?: GenreDemande[];
   retractation_reponse?: string | null;
+  /** Peut-il l'annuler lui-même : maintenant ; à partir de quand (il a relancé) ; s'il relançait. */
+  annulable?: boolean;
+  annulable_des?: string | null;
+  annulable_apres_relance?: boolean;
+  /** La boutique a essayé de l'appeler pour confirmer, sans le joindre. */
+  appel_manque?: string | null;
   /** L'échange, s'il se demande encore : jusqu'à quand, et les autres versions en stock de chaque ligne. */
   echange_possible?: { jusqu_a: string; versions: Record<string, { id: string; libelle: string }[]> } | null;
   /** Cette commande EST un échange : d'où vient la pièce, ce qu'il reste à rendre au livreur. */
@@ -34,6 +40,13 @@ export type SuitesClient = {
 
 const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" });
 export const jourDit = (iso: string): string => JOUR.format(new Date(iso)).replace(/^1 /, "1er ");
+const HEURE = new Intl.DateTimeFormat("fr-FR", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Tunis" });
+/** « 5 janvier à 9 h 05 » */
+export const momentDit = (iso: string): string => t.suites.moment(jourDit(iso), HEURE.format(new Date(iso)).replace(":", " h ").replace(/ h 00$/, " h"));
+
+/** La boutique laisse la commande sans nouvelles : il peut la relancer, ou l'a relancée sans réponse. */
+export const boutiqueTarde = (s: SuitesClient): boolean =>
+  (s.peut_dire ?? []).includes("relance") || (s.demandes ?? []).some((d) => d.genre === "relance" && !d.traitee_le);
 
 /** « Facture n° F-2026-0012, au nom de Bâtiplus SARL : la boutique vous la remet. » */
 export function phraseFacture(f: FactureDite): string {
@@ -51,8 +64,8 @@ export function phraseChangement(c: Changement): string {
   ].filter(Boolean).join(" ");
 }
 
-/** Ce qu'il a dit, et où ça en est. */
-export function phraseDemande(d: DemandeDite): string {
+/** Ce qu'il a dit, et où ça en est. `annulableDes` : relancée sans réponse, quand il pourra l'annuler lui-même (« ici » : maintenant). */
+export function phraseDemande(d: DemandeDite, annulableDes: string | null = null): string {
   const x = t.suites.demande;
   const le = jourDit(d.cree_le);
   if (d.genre === "echange") {
@@ -61,5 +74,6 @@ export function phraseDemande(d: DemandeDite): string {
     if (d.issue === "refusee") return `${quoi} ${x.refuse}`;
     return d.traitee_le ? quoi : `${quoi} ${x.attend}`;
   }
+  if (d.genre === "relance" && !d.traitee_le && annulableDes) return `${x.relance(le)} ${annulableDes === "ici" ? x.annulableIci : x.annulableDes(momentDit(annulableDes))}`;
   return `${x[d.genre](le)}${d.traitee_le ? "" : ` ${x.attend}`}`;
 }

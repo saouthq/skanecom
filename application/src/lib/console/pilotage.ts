@@ -1,7 +1,7 @@
 import { themeDeLaBoutique } from "@/lib/theme";
 import { attendOuverture } from "@/lib/maintenance";
 import { ETAPES_MISE_EN_PLACE, type CleEtape } from "./mise-en-place";
-import { arretDeLEquipe, type Attente } from "./attente";
+import { arretDeLEquipe, relancesDites, type Attente } from "./attente";
 import { echeance, jourEntier, type DepartLu } from "./depart";
 import { SEUIL_RETARD_JOURS, joursDepuis, type SituationSkanFact } from "./skanfact";
 
@@ -257,7 +257,7 @@ export function vigilances(
           cle: `${b.id}:attente`, niveau: heures >= 24 ? "urgent" : "attention", boutique: b,
           // Vers l'accès support, motif prérempli : la fiche, elle, propose aussi d'appeler le commerçant.
           href: `/boutiques/${b.slug}/support?${new URLSearchParams({ motif: `Aider à confirmer ${c.a_confirmer} commande${c.a_confirmer > 1 ? "s" : ""} en attente` })}#ouvrir`,
-          texte: `${c.a_confirmer} commande${c.a_confirmer > 1 ? "s" : ""} à confirmer, la plus ancienne depuis ${depuis(c.attente_depuis, maintenant)}`,
+          texte: `${c.a_confirmer} commande${c.a_confirmer > 1 ? "s" : ""} à confirmer, la plus ancienne depuis ${depuis(c.attente_depuis, maintenant)}${c.relances ? `, ${relancesDites(c)}` : ""}`,
         });
       }
     }

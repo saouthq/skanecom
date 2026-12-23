@@ -7,8 +7,8 @@ import { memeOrigine } from "@/lib/origine";
 import { clientAcheteur } from "@/lib/supabase-acheteur";
 
 /* ============================================================================
-   DIRE QUELQUE CHOSE DE SA COMMANDE — « je ne l'ai pas reçue », « elle
-   tarde », « échanger une pièce » (public.demander_a_la_boutique). La
+   DIRE QUELQUE CHOSE DE SA COMMANDE — « la boutique tarde », « je ne l'ai pas
+   reçue », « elle tarde », « échanger une pièce » (public.demander_a_la_boutique). La
    boutique le voit sur la commande et dans « Aujourd'hui » ; son e-mail et sa
    notification partent aussitôt.
 
@@ -33,7 +33,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
   const commun = {
     p_boutique_id: cadre.boutique.id, p_numero: c.numero.slice(0, 40),
     p_champs: {
-      genre: ["non_recue", "retard", "echange"].includes(String(c.genre)) ? String(c.genre) : "", message: typeof c.message === "string" ? c.message.slice(0, 500) : "",
+      genre: ["relance", "non_recue", "retard", "echange"].includes(String(c.genre)) ? String(c.genre) : "", message: typeof c.message === "string" ? c.message.slice(0, 500) : "",
       ligne_id: id(c.ligne_id), variante_id: id(c.variante_id), quantite: Number.isInteger(quantite) && quantite > 0 && quantite < 1000 ? quantite : 1,
     },
   };
