@@ -52,6 +52,7 @@ import { jourArrivage } from "@/lib/gestion/arrivages";
 import type { EtatEchange } from "@/lib/gestion/echange";
 import { contactChange } from "@/lib/contact-change";
 import { PEUT_SAISIR } from "@/lib/gestion/saisie";
+import { ouFaireLaFacture, type OuFacture } from "@/lib/gestion/facture-ou";
 import { phraseEcheance, type Echeance } from "@/lib/gestion/expiration";
 import { pastilleConfiance, type Confiance } from "@/lib/gestion/clients";
 import { etatAchats, libelleTaux, tauxMarge, type MargeCommande } from "@/lib/gestion/achats";
@@ -271,8 +272,10 @@ type EtatFacturation = {
 /** La facture au nom d'une société : ce qui est demandé, et le geste pour la
  *  noter (une demande au téléphone), la corriger ou la retirer — tant que
  *  SkanFact ne l'a pas émise. */
-function CarteFacture({ fact, action, peutModifier, remise, peutRemettre }: {
+function CarteFacture({ fact, action, peutModifier, remise, peutRemettre, ou }: {
   fact: EtatFacturation; action: string; peutModifier: boolean; remise: { le: string | null; attendue: boolean }; peutRemettre: boolean;
+  /** Où elle se fait, tant que SkanFact n'est pas relié (bêta, Slim S026). */
+  ou: OuFacture | null;
 }) {
   const f = fact.facturation;
   const depart = f ?? (fact.compte_pro ? { raison_sociale: fact.compte_pro.raison_sociale, matricule_fiscal: fact.compte_pro.matricule_fiscal ?? "", adresse: null } : null);
@@ -338,6 +341,7 @@ function CarteFacture({ fact, action, peutModifier, remise, peutRemettre }: {
           {peutRemettre ? <button type="submit" className={remise.le ? "btn-lien text-petit" : "btn btn-second btn-petit"}>{remise.le ? "Pas encore remise" : "Je l'ai remise"}</button> : null}
         </form>
       ) : null}
+      {ou ? <p className="aide mt-2">{ou.phrase}{ou.lien ? <> <Link className="lien" href={ou.lien.href}>{ou.lien.texte}</Link></> : null}</p> : null}
       {fact.facturee ? (
         <p className="aide mt-2">Émise dans SkanFact : elle se corrige dans SkanFact.</p>
       ) : peutModifier ? (
@@ -554,6 +558,12 @@ export default async function FicheCommande({
     : { data: null };
   const transporteursConnus = [...new Set([transporteurParDefaut, ...((tu ?? []) as { transporteur: string | null }[]).map((t) => (t.transporteur ?? "").trim())].filter(Boolean))].slice(0, 12);
   const etatSkanFact = sf as EtatFactureSkanFact | null;
+  // SkanFact pas relié : la carte Facture dit où elle se fait, et la formule qui l'ouvre.
+  const { data: df } = etatSkanFact?.actif && etatSkanFact.connecte ? { data: null } : await sb.rpc("gestion_formule", { p_boutique_id: boutique.boutique_id });
+  const ouFacture = etatSkanFact?.actif && etatSkanFact.connecte ? null : ouFaireLaFacture({
+    slug, numero: f.numero, sf: etatSkanFact, direction: peut(boutique.role, ["proprietaire", "admin"]),
+    ferme: (df as { fermes?: Record<string, { nom: string } | null> } | null)?.fermes?.["module.skanfact"],
+  });
   // Chèque, virement, échéance : pour les clients professionnels, quand la boutique l'a allumé (ou l'avait).
   const { data: rg } = await sb.rpc("gestion_reglement_commande", { p_boutique_id: boutique.boutique_id, p_numero: f.numero });
   const reglement = rg as ReglementDeCommande | null;
@@ -1682,7 +1692,7 @@ export default async function FicheCommande({
 
             {/* ---------------- La facture au nom d'une société ---------------- */}
             {fact && (fact.facturation || fact.reglage || fact.compte_pro) ? (
-              <CarteFacture fact={fact} action={action} peutModifier={peut(role, NOMMER_FACTURE)} peutRemettre={peut(role, FACTURER)}
+              <CarteFacture fact={fact} ou={fact.facturee || ["annulee", "refusee"].includes(f.statut) ? null : ouFacture} action={action} peutModifier={peut(role, NOMMER_FACTURE)} peutRemettre={peut(role, FACTURER)}
                 remise={{ le: retractation?.facture_remise_le ?? null, attendue: !["annulee", "refusee"].includes(f.statut) && !echangeEgal }} />
             ) : null}
 

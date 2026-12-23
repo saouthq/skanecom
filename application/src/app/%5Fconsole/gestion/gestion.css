@@ -1078,6 +1078,8 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .rcu-paiement { padding: 2.5mm 3mm; border: 1.5px solid #111; border-radius: 2mm; font-weight: 600; text-align: center; }
 .rcu-paye { background: #111; color: #fff; }
 .rcu-pied { display: grid; gap: .5mm; padding-block-start: 3mm; border-block-start: 1px dashed #999; font-size: 8.5pt; color: #444; text-align: center; }
+/* Pas sur le papier : où se fait la facture que le client demande (bêta, Slim S026). */
+.rcu-facture { inline-size: min(100%, 148mm); margin: 0 auto 1rem; }
 @media print {
   .rcu-ecran { display: none !important; }
   .rcu { inline-size: min(100%, 148mm); margin: 0 auto; padding: 0; border: 0; border-radius: 0; box-shadow: none; }

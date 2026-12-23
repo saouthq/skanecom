@@ -11,6 +11,7 @@ import { telephoneLisible } from "@/lib/gestion/libelles";
 import { urlFichier } from "@/lib/photos";
 import { formatePrix } from "@/lib/prix";
 import { aRemettre, type EtatEchange } from "@/lib/gestion/echange";
+import { ouFaireLaFacture, type EtatFacture } from "@/lib/gestion/facture-ou";
 import { direReglement, parMoyen, type ReglementConvenu } from "@/lib/reglement";
 
 /* ============================================================================
@@ -20,7 +21,8 @@ import { direReglement, parMoyen, type ReglementConvenu } from "@/lib/reglement"
    matricule fiscal s'ils sont renseignés), à qui, quoi, à quel prix, et ce
    qui est payé ou reste à payer.
 
-   Ce n'est pas une facture (SkanFact les émet) : le reçu le dit. Format A5,
+   Ce n'est pas une facture (SkanFact les émet) : le reçu le dit, et l'écran
+   dit où elle se fait (lib/gestion/facture-ou.ts). Format A5,
    fluide : sur une feuille A4 il se découpe, sur un rouleau de 80 mm il
    prend la largeur. Une commande annulée ou refusée n'en a pas.
    ========================================================================== */
@@ -85,12 +87,14 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
   const { slug, numero } = await params;
   const { boutique } = await exigeMembre(slug);
   const sb = await clientSession();
-  const [{ data, error }, { data: reglages }, { data: theme }, { data: fa }, { data: le }] = await Promise.all([
+  const [{ data, error }, { data: reglages }, { data: theme }, { data: fa }, { data: le }, { data: sf }, { data: df }] = await Promise.all([
     sb.rpc("gestion_commande", { p_boutique_id: boutique.boutique_id, p_numero: numero }),
     sb.from("reglages").select("cle, valeur").eq("boutique_id", boutique.boutique_id).in("cle", IDENTITE),
     sb.from("themes").select("logo_chemin, logo_ratio, logo_mode").eq("boutique_id", boutique.boutique_id).maybeSingle(),
     sb.rpc("gestion_facturation", { p_boutique_id: boutique.boutique_id, p_numero: numero }),
     sb.rpc("gestion_echange", { p_boutique_id: boutique.boutique_id, p_numero: numero }),
+    sb.rpc("gestion_skanfact_commande", { p_boutique_id: boutique.boutique_id, p_numero: numero }),
+    sb.rpc("gestion_formule", { p_boutique_id: boutique.boutique_id }),
   ]);
   if (error) throw new Error(`Commande illisible : ${error.message}`);
   if (!data) notFound();
@@ -154,6 +158,12 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
   const raison = r.get("legal.raison_sociale");
   const adresse = r.get("legal.adresse") || (f.retrait ? `${f.retrait.adresse}, ${f.retrait.ville}` : "");
 
+  const facture = ouFaireLaFacture({
+    slug, numero: f.numero, sf: sf as EtatFacture,
+    ferme: (df as { fermes?: Record<string, { nom: string } | null> } | null)?.fermes?.["module.skanfact"],
+    direction: ["proprietaire", "admin"].includes(boutique.role),
+  });
+
   return (
     <>
       <div className="rcu-ecran">
@@ -163,6 +173,9 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
           description="À remettre au client. Dans la boîte d'impression, « Enregistrer en PDF » en fait un fichier à lui envoyer."
           actions={<BoutonImprimer libelle="Imprimer le reçu" />}
         />
+        <p className="message rcu-facture" role="note">
+          <span><b>Le client veut une facture ?</b> {facture.phrase}{facture.lien ? <> <Link href={facture.lien.href}>{facture.lien.texte}</Link></> : null}</span>
+        </p>
       </div>
 
       <article className="rcu" aria-label={`Reçu de la commande ${f.numero}`}>
