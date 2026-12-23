@@ -9,7 +9,7 @@ import { Tiroir } from "./Tiroir";
 import { ConfirmationAjout } from "./ConfirmationAjout";
 import { EnsembleDuPanier } from "./EnsembleDuPanier";
 import { CompleterLots, RemiseLot, useLotsDuPanier } from "./LotsDuPanier";
-import { ChampQuantite } from "./ChampQuantite";
+import { ChampQuantite, NoteQuantite } from "./ChampQuantite";
 import { LigneManque, useManques } from "./ManquesPanier";
 import { manqueDe } from "@/lib/panier-manques";
 import { changeQuantitePanier, remetDansPanier, retireDuPanier, usePanier, usePanierLu } from "@/lib/panier";
@@ -151,12 +151,21 @@ export function BoutonPanier({
     remise.current = null;
     lien.focus({ preventScroll: true });
   }, [panier]);
+  // Ce que le champ a compris d'un nombre tapé (« 2,5 », « 0 ») : sous sa ligne, jusqu'au geste suivant.
+  const [note, setNote] = useState<{ varianteId: string; texte: string } | null>(null);
   // Le tiroir refermé oublie la ligne retirée : rouvert, il ne la propose plus.
   const [ouvertVu, setOuvertVu] = useState(ouvert);
   if (ouvertVu !== ouvert) {
     setOuvertVu(ouvert);
-    if (!ouvert) setRetiree(null);
+    if (!ouvert) {
+      setRetiree(null);
+      setNote(null);
+    }
   }
+  const regle = (ligne: LignePanier, quantite: number) => {
+    setNote(null);
+    changeQuantitePanier(ligne.varianteId, quantite);
+  };
   const retireeVisible = retiree && !panier.lignes.some((l) => l.varianteId === retiree.ligne.varianteId) ? retiree : null;
 
   // Ce qui dépasse le stock : dit sous la ligne, et dans la confirmation d'un ajout.
@@ -312,12 +321,13 @@ export function BoutonPanier({
                   <div className="panier-ligne-actions">
                     <div className="qte qte-petite" role="group" aria-label={t.produit.quantite}>
                       <button type="button" aria-label={t.produit.retirerUnArticle} disabled={minimum > 1 && ligne.quantite <= minimum}
-                              onClick={() => (ligne.quantite <= 1 ? retirer(ligne) : changeQuantitePanier(ligne.varianteId, ligne.quantite - 1))}>
+                              onClick={() => (ligne.quantite <= 1 ? retirer(ligne) : regle(ligne, ligne.quantite - 1))}>
                         −
                       </button>
                       <ChampQuantite valeur={ligne.quantite} minimum={Math.max(1, minimum)} maximum={999} libelle={t.panier.quantiteDe(ligne.libelle)}
-                        onChange={(q) => changeQuantitePanier(ligne.varianteId, q)} />
-                      <button type="button" aria-label={t.produit.ajouterUnArticle} onClick={() => changeQuantitePanier(ligne.varianteId, ligne.quantite + 1)}>
+                        onChange={(q) => regle(ligne, q)}
+                        onNote={(texte) => setNote(texte ? { varianteId: ligne.varianteId, texte: texte === t.quantite.minimum(1) ? t.quantite.zeroAuPanier : texte } : null)} />
+                      <button type="button" aria-label={t.produit.ajouterUnArticle} onClick={() => regle(ligne, ligne.quantite + 1)}>
                         +
                       </button>
                     </div>
@@ -325,6 +335,7 @@ export function BoutonPanier({
                       {t.panier.retirerCourt}
                     </button>
                   </div>
+                  <NoteQuantite note={note?.varianteId === ligne.varianteId ? note.texte : null} />
                   {manque ? <LigneManque ligne={ligne} manque={manque} onRetirer={() => retirer(ligne)} /> : null}
                 </div>
               </li>

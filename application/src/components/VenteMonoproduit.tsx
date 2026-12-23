@@ -10,9 +10,10 @@ import { Tunnel } from "./Tunnel";
 import { Coche } from "./Icones";
 import { ContactProduit, type ContactVente } from "./ContactProduit";
 import { useSelection } from "./SelectionVariante";
-import { ChampQuantite } from "./ChampQuantite";
+import { ChampQuantite, NoteQuantite } from "./ChampQuantite";
 import { ajouteAuPanier, annonceAjout } from "@/lib/panier";
 import { photoVisible } from "@/lib/envol";
+import { doubleAppui } from "@/lib/double-appui";
 import { evenementPub } from "@/lib/pixels";
 import { signaleEtape } from "@/lib/etapes-visite";
 import { usePrixPro } from "@/lib/prix-pro";
@@ -72,6 +73,7 @@ export function VenteMonoproduit({
   };
   const minimum = minimumVariante(variante);
   const [quantite, setQuantite] = useState(minimum);
+  const [noteQuantite, setNoteQuantite] = useState<string | null>(null);
   const [ajoute, setAjoute] = useState(false);
 
   const prixPros = usePrixPro([produit.id]);
@@ -92,6 +94,7 @@ export function VenteMonoproduit({
     setDeclinaisonVue(cleDeclinaison);
     setQuantite((q) => Math.max(minimum, Math.min(q, Math.max(minimum, stock))));
     setAjoute(false);
+    setNoteQuantite(null);
   }
 
   // Le produit regardé : le pixel (une fois), et l'étape de l'entonnoir après deux secondes sur la page.
@@ -147,7 +150,7 @@ export function VenteMonoproduit({
 
   const auPanier = (e: MouseEvent<HTMLButtonElement>) => {
     if (exigeChoix(e)) return;
-    if (!variante || !disponible) return;
+    if (!variante || !disponible || doubleAppui(variante.id)) return;
     const image =
       variante.image_chemin ??
       produit.images.find((i) => i.variante_id === variante.id)?.chemin ??
@@ -223,15 +226,18 @@ export function VenteMonoproduit({
 
             {/* Sans prix par quantité, la quantité se règle à la main. */}
             {!paliers.length && disponible && !contact ? (
+              <>
               <div className="qte pv-qte" role="group" aria-label={t.produit.quantite}>
-                <button type="button" aria-label={t.produit.retirerUnArticle} disabled={quantite <= minimum} onClick={() => setQuantite((q) => Math.max(minimum, q - 1))}>
+                <button type="button" aria-label={t.produit.retirerUnArticle} disabled={quantite <= minimum} onClick={() => { setQuantite((q) => Math.max(minimum, q - 1)); setNoteQuantite(null); }}>
                   −
                 </button>
-                <ChampQuantite valeur={quantite} minimum={minimum} maximum={stock} libelle={t.produit.quantite} onChange={setQuantite} />
-                <button type="button" aria-label={t.produit.ajouterUnArticle} disabled={quantite >= stock} onClick={() => setQuantite((q) => Math.min(stock, q + 1))}>
+                <ChampQuantite valeur={quantite} minimum={minimum} maximum={stock} libelle={t.produit.quantite} onChange={setQuantite} onNote={setNoteQuantite} />
+                <button type="button" aria-label={t.produit.ajouterUnArticle} disabled={quantite >= stock} onClick={() => { setQuantite((q) => Math.min(stock, q + 1)); setNoteQuantite(null); }}>
                   +
                 </button>
               </div>
+              <NoteQuantite note={noteQuantite} />
+              </>
             ) : null}
 
             {contact ? (

@@ -584,6 +584,15 @@ export const fr = {
     effacerAria: "Effacer les produits vus récemment",
   },
 
+  /** Le nombre tapé qu'on ne peut pas commander tel quel (lib/quantite.ts). */
+  quantite: {
+    entier: (n: number) => `En pièces entières : ${n}.`,
+    minimum: (n: number) => (n > 1 ? `Se commande par ${n} au moins.` : "Une pièce au moins."),
+    maximum: (n: number) => (n >= 999 ? `Au plus ${n} pièces par article.` : `Il n'en reste que\u00a0${n}.`),
+    /** Au panier : zéro ne retire pas l'article, un bouton est là pour cela. */
+    zeroAuPanier: "Une pièce au moins. Pour l'enlever, touchez « Retirer ».",
+  },
+
   panier: {
     palierApplique: (n: number, prix: string) => `${n} pour ${prix}`,
     titre: "Votre panier",

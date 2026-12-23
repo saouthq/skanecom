@@ -5,6 +5,7 @@ import { Coche, Croix, Plus } from "./Icones";
 import { Prix } from "./Prix";
 import { ajouteAuPanier, annonceAjout } from "@/lib/panier";
 import { photoVisible } from "@/lib/envol";
+import { doubleAppui } from "@/lib/double-appui";
 import { prixApplique, usePrixPro } from "@/lib/prix-pro";
 import { couleurDeColoris } from "@/lib/coloris";
 import { t } from "@/lib/i18n";
@@ -124,6 +125,7 @@ export function AjoutCarte({ produitId, slug, nom, axe, choix: servis, paliers }
   const seule = choix.length === 1 ? choix[0] : null;
 
   const met = (c: ChoixCarte, auClavier: boolean) => {
+    if (doubleAppui(c.varianteId)) return;
     const prix = prixDe(c);
     const libelle = c.libelle ? `${nom} · ${c.libelle}` : nom;
     ajouteAuPanier(

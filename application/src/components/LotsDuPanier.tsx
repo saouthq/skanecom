@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Coche, Fleche, Plus } from "./Icones";
 import { ajouteAuPanier } from "@/lib/panier";
+import { doubleAppui } from "@/lib/double-appui";
 import { prixApplique, usePrixPro } from "@/lib/prix-pro";
 import { lotsEntames, seuleDeclinaison, type Lot, type ProduitLot, type ReponseLots } from "@/lib/lots";
 import type { LignePanier } from "@/lib/panier-contrat";
@@ -45,7 +46,7 @@ export function CompleterLots({ lignes, lots, onChoix }: { lignes: LignePanier[]
 
   function ajouter(p: ProduitLot) {
     const v = seuleDeclinaison(p);
-    if (!v) return;
+    if (!v || doubleAppui(v.id)) return;
     const minimum = Math.max(1, v.quantite_min ?? 1);
     const image = v.image ?? p.image;
     ajouteAuPanier(

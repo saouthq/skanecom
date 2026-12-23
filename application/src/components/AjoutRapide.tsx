@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Coche, Panier } from "./Icones";
 import { ajouteAuPanier, annonceAjout } from "@/lib/panier";
 import { photoVisible } from "@/lib/envol";
+import { doubleAppui } from "@/lib/double-appui";
 import { prixApplique, usePrixPro } from "@/lib/prix-pro";
 import { t } from "@/lib/i18n";
 import type { LignePanier } from "@/lib/panier-contrat";
@@ -39,6 +40,7 @@ export function AjoutRapide({ ligne, stock: servi, nom, produitId, repli }: {
       data-ajoute={ajoute ? "" : undefined}
       aria-label={`${ligne.quantite > 1 ? t.produit.ajouterLot(ligne.quantite) : t.produit.ajouterAuPanier} — ${nom}`}
       onClick={(e) => {
+        if (doubleAppui(ligne.varianteId)) return;
         const prix = prixApplique(pro, { id: ligne.varianteId, prix_millimes: ligne.prixMillimesAjout });
         ajouteAuPanier({ ...ligne, prixMillimesAjout: prix }, stock);
         setAjoute(true);

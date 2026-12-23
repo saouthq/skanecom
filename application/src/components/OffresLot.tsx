@@ -6,6 +6,7 @@ import { useState, type MouseEvent } from "react";
 import { Coche, Plus } from "./Icones";
 import { Prix } from "./Prix";
 import { ajouteAuPanier, annonceAjout } from "@/lib/panier";
+import { doubleAppui } from "@/lib/double-appui";
 import { prixApplique, usePrixPro } from "@/lib/prix-pro";
 import { seuleDeclinaison, type Lot } from "@/lib/lots";
 import { urlFichier } from "@/lib/photos";
@@ -64,6 +65,7 @@ function CarteLot({ lot, pro }: { lot: Lot; pro: ReturnType<typeof usePrixPro> }
       return;
     }
     setManque(null);
+    if (doubleAppui(`lot:${lot.id}`)) return;
     for (const p of lot.produits) {
       const v = declinaison(p.slug)!;
       const minimum = Math.max(1, v.quantite_min ?? 1);
