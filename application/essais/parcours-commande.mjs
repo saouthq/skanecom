@@ -1257,6 +1257,31 @@ if (joue("compte")) {
     verifie(await r.locator("a").count() === 1, "avec un lien pour l'exercer");
     await capture(p, "compte-retractation");
   });
+  await etape("la commande en détail, son reçu, et ce qu'on veut rendre (bêta, Hajer H013 et H031)", async () => {
+    const plat = async (l) => (await l.innerText()).replace(/\s+/g, " ").trim();
+    const carte = p.locator(".compte-carte", { hasText: "00005" });
+    await carte.locator(".compte-detail > summary").tap();
+    const detail = await plat(carte.locator(".compte-detail"));
+    verifie(/\d × [\d ,]+ TND/.test(detail) && /Sous-total/.test(detail) && /Livraison/.test(detail) && /Total/.test(detail), `le détail se déplie : « ${detail.slice(0, 160)}… »`);
+    await capture(p, "compte-detail");
+    const total = (await plat(carte.locator(".compte-detail-total dd")));
+    // Une seule pièce : rien à cocher. Rien n'est envoyé ici, la commande sert aux étapes d'après.
+    const r = carte.locator(".compte-retractation");
+    await r.locator("button.btn-lien").first().tap();
+    verifie(await r.locator("input[type=checkbox]").count() === 0, "une seule pièce : rien à cocher");
+    verifie(/TND/.test(await plat(r.locator("[role=status]"))) && /retour/.test(await plat(r.locator("[role=status]"))), `ce qu'il recevra, et qui paie le retour : « ${await plat(r.locator("[role=status]"))} »`);
+    await capture(p, "compte-retractation-choix");
+    await r.locator(".compte-supprimer-actions .btn-second").tap();
+    await carte.locator(".compte-detail a.btn-lien").tap();
+    await p.waitForURL(/\/compte\/recu\?n=/, { timeout: 10000 });
+    const recu = p.locator("article.fd");
+    await recu.waitFor({ timeout: 10000 });
+    verifie((await plat(recu)).includes(total), `le reçu porte le même total : ${total}`);
+    verifie(/ne vaut pas facture/.test(await plat(recu)), "et dit qu'il n'est pas une facture");
+    await capture(p, "compte-recu", true);
+    await p.goto(p.url().replace(/\/recu.*$/, "#commandes"), { waitUntil: "networkidle" });
+    await p.locator(".compte-carte").first().waitFor({ timeout: 10000 });
+  });
   await etape("« Commander à nouveau » : la commande livrée revient au panier, au prix du jour", async () => {
     const carte = p.locator(".compte-carte", { hasText: "00005" });
     const bouton = carte.getByRole("button", { name: "Commander à nouveau" });
@@ -1885,6 +1910,7 @@ if (joue("suites")) {
       await c.locator(".compte-retractation[data-demandee]").waitFor({ timeout: 10000 });
       await fiche("maison-selma", n1);
       const r = gerante.locator(".bo-retractation").first();
+      verifie(/Il rend : 1 × /.test(await plat(r)), "la boutique lit quel article revient (bêta, Hajer H031)");
       await r.getByLabel(/Votre réponse/).fill("Toutes nos excuses. Rapportez-la quand vous voulez, je vous rembourse.");
       await capture(gerante, `suites-${vue}-retractation`);
       await envoie(gerante, r.getByRole("button", { name: "Répondre", exact: true }));
@@ -1923,6 +1949,16 @@ if (joue("suites")) {
       await envoie(gerante, facture.getByRole("button", { name: "Je l'ai remise" }));
       await mesCommandes(Q);
       verifie(/Facture au nom de Bâtiplus SARL, remise le/.test(await plat(carte(n2))), "remise : le client le lit aussi");
+      // Cinq pièces : il dit combien il en rend (bêta, Hajer H031). Rien n'est envoyé : la suite se joue au SAV.
+      const rend = carte(n2).locator(".compte-retractation");
+      await clic(cliente, rend.locator("button.btn-lien").first());
+      await clic(cliente, rend.locator(".btn-primaire"));
+      verifie(/Cochez ce que vous rendez/.test(await plat(rend.locator("[role=alert]"))), "sans rien cocher, la demande ne part pas");
+      await rend.locator("input[type=checkbox]").first().check();
+      await rend.locator("select").selectOption("2");
+      verifie(/Vous les avez payés [\d ,]+ TND/.test(await plat(rend.locator("[role=status]"))), `deux pièces sur cinq : « ${(await plat(rend.locator("[role=status]"))).slice(0, 90)}… »`);
+      await capture(cliente, `suites-${vue}-rendre-deux`);
+      await clic(cliente, rend.locator(".compte-supprimer-actions .btn-second"));
     });
 
     await etape("deux pièces sur cinq sont mauvaises : le client le dit, avec une photo ; la boutique la voit", async () => {

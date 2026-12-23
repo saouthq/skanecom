@@ -51,11 +51,13 @@ export function ReponseBoutique({ texte, le, boutique }: { texte: string; le?: s
   );
 }
 
-export function DireALaBoutique({ numero, telephone, lignes, s, surDemande }: {
+export function DireALaBoutique({ numero, telephone, lignes, s, surDemande, amorce = null }: {
   numero: string; telephone?: string; lignes: LigneSuite[]; s: SuitesClient; surDemande: () => void;
+  /** Le message ouvert d'avance, déjà commencé (« il me faut une facture… ») ; à remonter par sa clé. */
+  amorce?: string | null;
 }) {
-  const [ouvert, setOuvert] = useState<Exclude<GenreDemande, "correction"> | null>(null);
-  const [mot, setMot] = useState("");
+  const [ouvert, setOuvert] = useState<Exclude<GenreDemande, "correction"> | null>(amorce ? "message" : null);
+  const [mot, setMot] = useState(amorce ?? "");
   const versions = s.echange_possible?.versions ?? {};
   const echangeables = lignes.filter((l) => l.id in versions);
   const [ligne, setLigne] = useState("");
@@ -143,7 +145,7 @@ export function DireALaBoutique({ numero, telephone, lignes, s, surDemande }: {
       ) : null}
       <div className="champ">
         <label htmlFor={`${id}-mot`}>{f.mot} {libre ? null : <span className="legende">{x.facultatif}</span>}</label>
-        <textarea id={`${id}-mot`} rows={ouvert === "message" ? 3 : 2} maxLength={500} value={mot} required={libre} placeholder={f.exemple} onChange={(e) => setMot(e.target.value)} autoFocus={ouvert !== "echange"} />
+        <textarea id={`${id}-mot`} rows={amorce ? 4 : ouvert === "message" ? 3 : 2} maxLength={500} value={mot} required={libre} placeholder={f.exemple} onChange={(e) => setMot(e.target.value)} autoFocus={ouvert !== "echange"} />
       </div>
       {refus ? <p className="tunnel-alerte" role="alert">{refus}</p> : null}
       <div className="compte-supprimer-actions">

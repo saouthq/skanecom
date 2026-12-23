@@ -103,6 +103,13 @@ div.compte-retractation > p { margin: 0; }
 .compte-retractation-mot { display: grid; gap: .25rem; font-size: .875rem; color: var(--theme-encre); }
 .compte-retractation-mot textarea { inline-size: 100%; min-block-size: 3.5rem; padding: .5rem .625rem; border: 1px solid var(--theme-filet-fort, var(--theme-filet)); border-radius: var(--theme-radius-doux); font: inherit; background: var(--theme-fond, #fff); color: var(--theme-encre); }
 .compte-retractation[data-demandee] { color: var(--theme-encre); }
+.compte-retractation-choix { display: grid; gap: .25rem; margin: 0; padding: 0; border: 0; min-inline-size: 0; font-size: .9375rem; color: var(--theme-encre); }
+.compte-retractation-choix legend { padding: 0; font-weight: 600; }
+.compte-retractation-choix > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem; }
+.compte-retractation-choix label { display: flex; align-items: center; gap: .625rem; min-block-size: 2.75rem; cursor: pointer; }
+.compte-retractation-choix input { flex: none; inline-size: 1.25rem; block-size: 1.25rem; accent-color: var(--theme-encre); }
+.compte-retractation-combien { display: inline-flex; align-items: center; gap: .5rem; }
+.compte-retractation-combien select { min-block-size: 2.5rem; padding: .25rem .625rem; border: 1px solid var(--theme-filet-fort, var(--theme-filet)); border-radius: var(--theme-radius-doux); font: inherit; background: var(--theme-fond, #fff); color: var(--theme-encre); }
 .compte-joindre a { color: var(--theme-encre); text-decoration: underline; text-underline-offset: .2em; white-space: nowrap; }
 /* Au téléphone, un état long (« Reçue, en attente d'appel ») passe sous le numéro plutôt que de
    couper la date en deux lignes (« Passée le 7 / novembre 2026 »). */
@@ -115,8 +122,9 @@ div.compte-retractation > p { margin: 0; }
   background: var(--theme-surface-2); color: var(--theme-encre);
 }
 .compte-carte[data-statut="livree"] .compte-statut { background: color-mix(in srgb, var(--theme-succes) 14%, var(--theme-surface)); color: var(--theme-succes); }
-.compte-carte[data-statut="refusee"] .compte-statut,
-.compte-carte[data-statut="annulee"] .compte-statut { background: color-mix(in srgb, var(--theme-erreur) 10%, var(--theme-surface)); color: var(--theme-erreur); }
+/* Annulée : neutre. En rouge, on croyait que la boutique l'avait rejetée (bêta, Hajer H026). */
+.compte-carte[data-statut="annulee"] .compte-statut { color: var(--theme-encre-doux); }
+.compte-carte[data-statut="refusee"] .compte-statut { background: color-mix(in srgb, var(--theme-erreur) 10%, var(--theme-surface)); color: var(--theme-erreur); }
 .compte-carte[data-statut="expediee"] .compte-statut { background: var(--theme-encre); color: var(--theme-surface); }
 .compte-etat { margin: 0; font-size: .9375rem; line-height: 1.45; }
 
@@ -188,6 +196,23 @@ div.compte-retractation > p { margin: 0; }
 .compte-resume { display: grid; gap: .125rem; min-inline-size: 0; }
 .compte-resume > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9375rem; }
 .compte-resume .legende { color: var(--theme-encre-doux); }
+/* Le détail d'une commande, replié (DetailCommande.tsx). */
+.compte-detail > summary { inline-size: fit-content; min-block-size: 2.25rem; display: flex; align-items: center; gap: .375rem; cursor: pointer; font-size: .9375rem; text-decoration: underline; text-underline-offset: .2em; list-style: none; }
+.compte-detail > summary::-webkit-details-marker { display: none; }
+.compte-detail > summary::after { content: ""; inline-size: .4375rem; block-size: .4375rem; margin-block-start: -.25rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform .2s; }
+.compte-detail[open] > summary::after { transform: rotate(-135deg); margin-block-start: .25rem; }
+.compte-detail > summary:focus-visible { outline: 2px solid var(--theme-accent); outline-offset: 2px; border-radius: var(--theme-radius-doux); }
+.compte-detail-lignes { display: grid; margin: .25rem 0 0; padding: 0; list-style: none; font-size: .9375rem; }
+.compte-detail-lignes li { display: flex; justify-content: space-between; gap: 1rem; padding-block: .625rem; border-block-end: 1px solid var(--theme-filet); }
+.compte-detail-lignes li > span:first-child { min-inline-size: 0; overflow-wrap: anywhere; }
+.compte-detail-lignes li > :last-child, .compte-detail-totaux dd { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.compte-detail-combien { display: block; }
+.compte-detail-totaux { display: grid; gap: .25rem; margin: .625rem 0 0; font-size: .9375rem; }
+.compte-detail-totaux > div { display: flex; justify-content: space-between; gap: 1rem; }
+.compte-detail-totaux dd { margin: 0; }
+.compte-detail-totaux dt { min-inline-size: 0; overflow-wrap: anywhere; }
+.compte-detail-total { font-weight: 700; padding-block-start: .375rem; }
+.compte-detail .compte-dire { margin-block-start: .5rem; }
 .compte-destination { margin: 0; padding-block-start: .75rem; border-block-start: 1px solid var(--theme-filet); color: var(--theme-encre-doux); }
 
 html[data-gabarit="technique"] .compte-tete h1 { text-transform: uppercase; }
@@ -226,6 +251,7 @@ p.compte-suite.legende { font-size: .875rem; }
 .compte-reponse-qui { font-size: .8125rem; font-weight: 600; }
 .compte-dire { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: 0; }
 .compte-dire .btn-lien { min-block-size: 2.25rem; text-align: start; }
+.compte-dire a.btn-lien { display: inline-flex; align-items: center; }
 .compte-dire-formulaire { display: grid; gap: .625rem; padding: .875rem 1rem; border-radius: var(--theme-radius-doux); border: 1px solid var(--theme-filet); background: var(--theme-surface); }
 .compte-dire-formulaire p { margin: 0; font-size: .9375rem; line-height: 1.5; }
 .compte-dire-titre { font-weight: 600; }

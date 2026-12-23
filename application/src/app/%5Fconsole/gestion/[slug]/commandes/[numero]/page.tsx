@@ -262,6 +262,7 @@ const SUITE_RETRAIT: Record<string, string> = {
   refuser: "Les autres commandes à retirer",
 };
 
+const MOTIF_LU = "Le client le lit dans son e-mail d'annulation et dans son compte.";
 const REMBOURSER = "Payée en ligne : le remboursement du client se fait depuis votre espace Konnect, l'argent n'est jamais passé par SkanEcom.";
 
 type Facturation = { raison_sociale: string; matricule_fiscal: string; adresse: { ligne1: string; ville: string; code_postal: string | null } | null };
@@ -526,9 +527,9 @@ export default async function FicheCommande({
   const defaire = (lueDefaire ?? null) as { possible: boolean; raison?: string | null; de?: string; vers?: string; jusqu_a?: string; pas_recue?: boolean } | null;
   // La rétractation demandée par le client depuis son compte (migration …_retractation_suivie).
   const { data: lueRetractation } = await sb.from("commandes")
-    .select("retractation_demandee_le, retractation_message, retractation_traitee_le, retractation_reponse, retractation_reponses, facture_remise_le")
+    .select("retractation_demandee_le, retractation_message, retractation_lignes, retractation_traitee_le, retractation_reponse, retractation_reponses, facture_remise_le")
     .eq("boutique_id", boutique.boutique_id).eq("numero", f.numero).maybeSingle();
-  const retractation = lueRetractation as { retractation_demandee_le: string | null; retractation_message: string | null; retractation_traitee_le: string | null; retractation_reponse: string | null; retractation_reponses: { le: string; texte: string }[]; facture_remise_le: string | null } | null;
+  const retractation = lueRetractation as { retractation_demandee_le: string | null; retractation_message: string | null; retractation_lignes: { ligne_id: string; quantite: number }[] | null; retractation_traitee_le: string | null; retractation_reponse: string | null; retractation_reponses: { le: string; texte: string }[]; facture_remise_le: string | null } | null;
   // La marge de la commande (réglage achats.suivi ; propriétaire et administrateur).
   const achats = await etatAchats(sb, boutique.boutique_id);
   const [{ data: lueMarge }, horsTva] = achats.lisible
@@ -740,6 +741,11 @@ export default async function FicheCommande({
     </div>
   ) : null;
   // Prévenir ce client : le message prêt, selon ce qu'il y a à lui dire.
+  // Ce qu'il rend, choisi dans son compte (…_retractation_par_article).
+  const rendDemande = (retractation?.retractation_lignes ?? []).flatMap((x) => {
+    const l = retoursClient?.lignes.find((y) => y.ligne_id === x.ligne_id);
+    return l ? [`${x.quantite} × ${l.nom}${l.libelle ? ` · ${l.libelle}` : ""}`] : [];
+  });
   const reponseDite = [...demandes].filter((d) => d.reponse).sort((a, b) => (b.traitee_le ?? "").localeCompare(a.traitee_le ?? ""))[0]?.reponse ?? retractation?.retractation_reponse ?? "";
   const texteSujet = (s: EtatSujet["sujet"]): string => s === "prete" && f.retrait
     ? messagePrete({ prenom, boutique: boutique.nom, numero: f.numero, totalMillimes: f.total_millimes, payee: payeeEnLigne, magasin: f.retrait })
@@ -870,6 +876,7 @@ export default async function FicheCommande({
                 {retractation.retractation_traitee_le ? ` · traitée ${quand(retractation.retractation_traitee_le, maintenant)}` : ""}.
               </p>
               {retractation.retractation_message ? <p className="bo-retractation-mot">« {retractation.retractation_message} »</p> : null}
+              {rendDemande.length ? <p><b>Il rend :</b> {rendDemande.join(", ")}.</p> : null}
               {/* Toutes les réponses, avec leur jour : la seconde effaçait la première (bêta, Slim S031, Hajer H037). */}
               {retractation.retractation_reponses.map((r, i) => <p key={i} className="bo-reponse"><b>Votre réponse, {quand(r.le, maintenant)}</b> {r.texte}</p>)}
               {!retractation.retractation_traitee_le ? (
@@ -1381,6 +1388,7 @@ export default async function FicheCommande({
                 ) : null}
                 {retoursClient ? (
                   <RetourClient action={action} a={{ prenom, telephone: f.contact.telephone, boutique: boutique.nom }} numero={f.numero} retours={{ ...retoursClient, retours: retoursClient.retours.map((x) => ({ ...x, auteur: nomDe(x.auteur) })), remboursements: retoursClient.remboursements.map((x) => ({ ...x, auteur: nomDe(x.auteur) })) }} peutRetourner={peut(role, LIVRER)} annulable={retourAnnulable}
+                    demandees={rendDemande.length && !retractation?.retractation_traitee_le ? Object.fromEntries((retractation?.retractation_lignes ?? []).map((x) => [x.ligne_id, x.quantite])) : null}
                                 du={reglement?.a_echeance ? reglement.reste_millimes ?? 0 : 0} regle={reglement?.regle_millimes ?? 0}
                                 erreur={messages.geste === "retour" ? messages.erreur ?? null : null} />
                 ) : null}
@@ -1408,7 +1416,8 @@ export default async function FicheCommande({
                   <input type="hidden" name="statut" value={f.statut} />
                   <div className="champ">
                     <label htmlFor="motif">Motif de l&apos;annulation</label>
-                    <input id="motif" name="motif" required minLength={3} maxLength={500} placeholder="Doublon, rupture, demande du client…" />
+                    <input id="motif" name="motif" required minLength={3} maxLength={500} placeholder="Doublon, rupture, demande du client…" aria-describedby="motif-aide" />
+                    <p className="aide" id="motif-aide">{MOTIF_LU}</p>
                   </div>
                   {payeeEnLigne ? <p className="aide">{REMBOURSER}</p> : null}
                   <div className="bo-boutons">

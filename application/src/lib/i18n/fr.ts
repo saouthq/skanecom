@@ -777,6 +777,7 @@ export const fr = {
     gouvernorat: "Gouvernorat",
     choisirGouvernorat: "Choisir le gouvernorat",
     gouvernoratInvalide: "Choisissez le gouvernorat : il décide des frais de livraison.",
+    gouvernoratInvalideUnique: "Choisissez le gouvernorat : le livreur en a besoin.",
     codePostal: "Code postal",
     codePostalInvalide: "Le code postal compte 4 chiffres.",
     /** Le gouvernorat de l'adresse ; le nom de la zone (« Reste de la Tunisie ») est celui que la boutique lui donne pour elle. */
@@ -1383,16 +1384,27 @@ export const fr = {
     voirRetractation: "Comment faire",
     /** La rétractation suivie (migration …_retractation_suivie) : déposée depuis le compte. */
     demanderRetractation: "Demander ma rétractation",
-    retractationTexte: "La boutique reçoit votre demande et vous recontacte pour reprendre les articles. Vous êtes remboursé du prix payé à leur retour.",
+    retractationTexte: "La boutique reçoit votre demande et vous recontacte pour reprendre les articles.",
+    /** Deux articles, un seul à rendre : il choisit (bêta, Hajer H031). */
+    retractationQuoi: "Que rendez-vous ?",
+    retractationCombien: (article: string) => `Combien : ${article}`,
+    retractationSur: (n: number) => `sur ${n}`,
+    retractationRien: "Cochez ce que vous rendez.",
+    /** Ce que disent les conditions de vente : le délai, les frais de retour. */
+    retractationPrix: (somme: string | null, offert: boolean, pieces = 0) =>
+      `${somme ? `Vous ${pieces === 1 ? "l'avez payé" : "les avez payés"} ${somme}. ` : ""}La boutique vous rembourse dans les dix jours ouvrables qui suivent le retour ; les frais de retour sont ${offert ? "pour elle" : "à votre charge"}.`,
+    retractationRendez: (articles: string) => `Vous rendez : ${articles}.`,
     /** Une autre taille ? Ce n'est pas une rétractation (nadia N085). */
     retractationEchange: "Une autre taille ou une autre couleur ? Demandez plutôt un échange : le bouton est au-dessus.",
     retractationMessage: "Une autre taille ou une autre couleur ? Écrivez plutôt à la boutique : le bouton est au-dessus.",
     retractationMot: "Un mot pour la boutique (facultatif)",
     retractationConfirmer: "Envoyer ma demande",
     retractationEnCours: "Envoi…",
+    retractationFermer: "Ne rien rendre",
     retractationEnvoyee: (le: string) => `Demande de rétractation envoyée le ${le} : la boutique vous recontacte pour reprendre les articles.`,
     retractationTraitee: (le: string, traitee: string) => `Rétractation demandée le ${le}, traitée par la boutique le ${traitee}.`,
     retractationRefus: {
+      articles: "Un de ces articles est déjà revenu à la boutique : rechargez la page, puis choisissez à nouveau.",
       pas_livree: "Cette commande n'est pas encore livrée : la rétractation se demande après la réception.",
       delai: "Le délai de rétractation est passé : écrivez à la boutique.",
       anonyme: "Votre session a expiré : reconnectez-vous pour envoyer la demande.",
@@ -1420,6 +1432,15 @@ export const fr = {
       livree: "Livrée. Merci de votre confiance.",
       annulee: "",
     } as Record<string, string>,
+    /** Annulée : quand, par qui, et ce que ça change (bêta, Hajer H026). */
+    etatAnnulee: {
+      client: (le: string | null) => `Annulée par vous${le ? ` le ${le}` : ""} : rien ne vous sera livré ni demandé.`,
+      appel: (le: string | null) => `Annulée${le ? ` le ${le}` : ""}, comme convenu au téléphone : rien ne vous sera livré ni demandé.`,
+      delai: (le: string | null) => `Annulée${le ? ` le ${le}` : ""} : la boutique ne l'a pas confirmée à temps. Vous n'avez rien à payer.`,
+      boutique: (le: string | null, motif: string | null) => `Annulée par la boutique${le ? ` le ${le}` : ""} : elle ne vous sera pas livrée, et vous n'avez rien à payer.${motif ? ` Motif : ${motif.replace(/[.\s]+$/, "")}.` : ""}`,
+      /** Payée en ligne : on ne dit pas « rien à payer » à qui a déjà payé. */
+      payee: (le: string | null, motif: string | null) => `Annulée par la boutique${le ? ` le ${le}` : ""} : elle ne vous sera pas livrée. Vous l'aviez payée en ligne : la boutique vous rembourse.${motif ? ` Motif : ${motif.replace(/[.\s]+$/, "")}.` : ""}`,
+    },
     /** Notée livrée par la boutique, et le client dit que non. */
     etatNonRecue: "La boutique l'a notée livrée ; vous lui avez dit ne pas l'avoir reçue.",
     /** Des jours sans nouvelles : la page ne répète plus « la boutique vous appelle » (…_relance_boutique). */
@@ -1445,6 +1466,38 @@ export const fr = {
     } as Record<string, string>,
     commander: "Voir le catalogue",
     suivre: "Suivre mes commandes",
+    /** Le détail d'une commande, replié sous sa carte (DetailCommande.tsx), et son reçu à imprimer (bêta, Hajer H013). */
+    detail: {
+      ouvrir: "Voir le détail",
+      sousTotal: "Articles",
+      remise: "Remise",
+      code: (code: string) => `Code ${code}`,
+      avoir: (code: string | null) => `Réglé avec un avoir${code ? ` (${code})` : ""}`,
+      ancienne: "Payé avec l'ancienne pièce",
+      lot: (nom: string) => `pack ${nom}`,
+      recu: "Le reçu, à imprimer",
+      facture: "Demander une facture",
+      factureAmorce: "Bonjour, il me faut une facture pour cette commande.\nAu nom de :\nMatricule fiscal :",
+      rendu: (somme: string, le: string, comment: string) => `Remboursé le ${le} : ${somme}${comment}.`,
+      deduit: (somme: string, le: string) => `Le ${le}, ${somme} déduits de ce que vous deviez.`,
+      comment: { especes: ", en espèces", virement: ", par virement" } as Record<string, string>,
+      enAvoir: (code: string | null) => `, en avoir${code ? ` (code ${code}, à taper en commandant)` : ""}`,
+    },
+    recu: {
+      titre: "Reçu",
+      meta: "Reçu de votre commande",
+      chapo: "Dans la boîte d'impression, « Enregistrer en PDF » en fait un fichier.",
+      imprimer: "Imprimer",
+      retour: "Mes commandes",
+      client: "Client",
+      article: "Article", quantite: "Qté", prix: "Prix", total: "Total",
+      le: (date: string) => `Le ${date}`,
+      paye: { livraison: (le: string) => `Payé au livreur le ${le}.`, retrait: (le: string) => `Payé au magasin le ${le}.`, comptoir: (le: string) => `Payé au magasin le ${le}.`, enLigne: "Payé en ligne.", rien: "Rien à payer." },
+      pasFacture: "Ce reçu ne vaut pas facture.",
+      introuvable: "Ce reçu n'est pas dans votre compte.",
+      introuvableTexte: "Connectez-vous avec le numéro ou l'e-mail de la commande. Le reçu existe une fois la commande livrée ou payée.",
+      chargement: "Chargement du reçu",
+    },
     /** La frise de suivi d'une commande en cours ou livrée. */
     friseAria: "Où en est la commande",
     frise: ["Reçue", "Confirmée", "Expédiée", "Livrée"],
@@ -2169,6 +2222,10 @@ export const fr = {
         titre: "Votre commande est annulée",
         texte: (numero: string) => `Votre commande ${numero} est annulée : elle ne vous sera pas livrée, et vous n'avez rien à payer.`,
         motif: (motif: string) => `Motif : ${motif}`,
+        /** Annulée par lui-même : une confirmation, pas une nouvelle (bêta, Hajer H026). */
+        parVous: (numero: string) => `Vous avez annulé votre commande ${numero} : rien ne vous sera livré ni demandé.`,
+        auTelephone: (numero: string) => `Comme convenu au téléphone, votre commande ${numero} est annulée : rien ne vous sera livré ni demandé.`,
+        delai: (numero: string) => `Nous n'avons pas confirmé votre commande ${numero} à temps : elle est annulée, et vous n'avez rien à payer.`,
       },
       equipe: {
         sujet: (numero: string, total: string) => `Nouvelle commande ${numero} — ${total}`,
@@ -2285,11 +2342,13 @@ export const fr = {
       livraison: "Livraison",
       livraisonOfferte: "Offerte",
       retrait: "Retrait au magasin",
+      retraitGratuit: "Gratuit",
       remise: (code: string | null) => code ? `Remise (${code})` : "Remise",
       total: "Total",
       encartLivraison: "Livraison",
-      encartRetrait: "Retrait",
+      encartRetrait: "Au nom de",
       encartMagasin: "Où la retirer",
+      itineraire: "Itinéraire",
       encartPaiement: "Paiement",
       encartColis: "Le colis",
       paiementCod: (total: string) => `À la livraison, en espèces : ${total}.`,

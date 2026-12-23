@@ -26,7 +26,7 @@ export function commandeExemple(b: { slug: string; nom: string }, evenement: Cou
       contact_nom: "Amel B.", contact_telephone: "+21620123456",
       livraison: { ligne1: "12 rue de Marseille", ligne2: null, ville: "Tunis", gouvernorat: "Tunis", code_postal: "1000" },
       sous_total_millimes: 267000, frais_livraison_millimes: 7000, remise_millimes: 0, total_millimes: 274000,
-      code_promo: null, transporteur: "Aramex", numero_suivi: "AR-58201", motif_annulation: null, cree_le: new Date().toISOString(),
+      code_promo: null, transporteur: "Aramex", numero_suivi: "AR-58201", cree_le: new Date().toISOString(),
     },
     lignes: [
       { nom: "Un article du catalogue", detail: "Noir", quantite: 2, total_millimes: 178000, lot: null, precommande: false },

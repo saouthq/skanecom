@@ -474,10 +474,11 @@ export function Tunnel({
     }
     if (champs.ligne1.trim().length < 3) e.ligne1 = t.commande.adresseInvalide;
     if (champs.ville.trim().length < 2) e.ville = t.commande.villeInvalide;
-    if (!champs.gouvernorat) e.gouvernorat = t.commande.gouvernoratInvalide;
+    // Un seul tarif partout : le gouvernorat ne « décide » d'aucun frais (bêta, Hajer H005).
+    if (!champs.gouvernorat) e.gouvernorat = tarifUnique ? t.commande.gouvernoratInvalideUnique : t.commande.gouvernoratInvalide;
     if (champs.codePostal.trim() && !/^\d{4}$/.test(champs.codePostal.trim())) e.codePostal = t.commande.codePostalInvalide;
     return e;
-  }, [champs, compteObligatoire, session, enRetrait, verification]);
+  }, [champs, compteObligatoire, session, enRetrait, verification, tarifUnique]);
 
   // La facture : ce qui manque, seulement quand elle est demandée.
   const adresseFacture = facture && (enRetrait || !fact.identique);

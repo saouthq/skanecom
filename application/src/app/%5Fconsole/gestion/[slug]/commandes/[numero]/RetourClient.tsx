@@ -85,11 +85,13 @@ function AnnulerRetour({ action, a }: { action: string; a: RetourAnnulable }) {
   );
 }
 
-export function RetourClient({ action, retours, peutRetourner, a, numero, annulable = null, erreur = null, du = 0, regle = 0 }: { action: string; retours: RetoursCommande; peutRetourner: boolean;
+export function RetourClient({ action, retours, peutRetourner, a, numero, annulable = null, erreur = null, du = 0, regle = 0, demandees = null }: { action: string; retours: RetoursCommande; peutRetourner: boolean;
   /** À qui envoyer l'avoir, et pour quelle commande. */
   a: AQui; numero: string;
   /** Réglée par chèque ou virement, plus tard : ce qu'il doit encore, et ce qu'il a déjà réglé (millimes). */
-  du?: number; regle?: number; annulable?: RetourAnnulable | null; erreur?: string | null }) {
+  du?: number; regle?: number;
+  /** Ce que le client a demandé de rendre en se rétractant (ligne → pièces) : le formulaire s'ouvre rempli (bêta, Hajer H031). */
+  demandees?: Record<string, number> | null; annulable?: RetourAnnulable | null; erreur?: string | null }) {
   const restantes = retours.lignes.filter((l) => l.quantite - l.retournees > 0);
   const parAvoir = retours.par_avoir_millimes ?? 0;
   const resteARendre = retours.valeur_millimes - retours.rembourse_millimes;
@@ -98,7 +100,10 @@ export function RetourClient({ action, retours, peutRetourner, a, numero, annula
   // Un seul article qui revient : sa valeur est proposée comme montant rendu.
   const modes = du > 0 ? [DEDUIRE, ...MODES_REMBOURSEMENT.filter(([c]) => regle > 0 || c === "echange" || c === "aucun" || (c === "avoir" && parAvoir > 0))] : MODES_REMBOURSEMENT;
   const surMontant = Boolean(erreur && /montant|On ne rend pas plus|rendez/i.test(erreur));
-  const propose = restantes.length === 1 ? Math.min(restantes[0].prix_unitaire_millimes, resteARendre) : null;
+  const revient = (l: (typeof restantes)[number]) => Math.min(demandees?.[l.ligne_id] ?? (!demandees && restantes.length === 1 ? 1 : 0), l.quantite - l.retournees);
+  // (le prix de chaque ligne est déjà celui qu'il a payé, sa part de la remise en moins)
+  const valeur = restantes.reduce((s, l) => s + l.prix_unitaire_millimes * revient(l), 0);
+  const propose = valeur > 0 ? Math.min(valeur, resteARendre) : null;
   return (
     <div className="bo-retour-client">
       {revenues.length || rendus.length ? (
@@ -142,6 +147,7 @@ export function RetourClient({ action, retours, peutRetourner, a, numero, annula
             {/* Une erreur sur le montant se lit sous le montant (alpha, nadia N080 : elle était en haut, loin du champ). */}
             {erreur && !surMontant ? <p className="message message-erreur" role="alert">{erreur}</p> : null}
             <p className="aide">Indiquez ce qui revient, puis ce que vous rendez au client. Contre une autre pièce, choisissez plutôt « Échanger une pièce ». Une pièce remise en vente retourne au stock ; une pièce abîmée est notée sans y revenir. Ce que vous rendez sort de vos chiffres (tableau de bord, marges, fiche du client).</p>
+            {demandees ? <p className="aide"><b>Rempli d&apos;après sa rétractation</b> : corrigez si autre chose est revenu.</p> : null}
             <ul className="bo-retour-lignes" role="list">
               {restantes.map((l) => {
                 const max = l.quantite - l.retournees;
@@ -154,7 +160,7 @@ export function RetourClient({ action, retours, peutRetourner, a, numero, annula
                     <label className="bo-retour-qte">
                       <span>Revient</span>
                       {/* Une seule pièce possible : elle est déjà comptée, il reste à dire pourquoi. */}
-                      <input name={`q_${l.ligne_id}`} type="number" inputMode="numeric" min={0} max={max} defaultValue={restantes.length === 1 ? 1 : 0} aria-label={`Pièces qui reviennent : ${l.nom}`} />
+                      <input name={`q_${l.ligne_id}`} type="number" inputMode="numeric" min={0} max={max} defaultValue={revient(l)} aria-label={`Pièces qui reviennent : ${l.nom}`} />
                     </label>
                     <label className="bo-retour-vente" title={l.en_catalogue ? undefined : "Sa fiche a été supprimée : la pièce ne peut plus être remise en vente"}>
                       <input type="checkbox" name={`v_${l.ligne_id}`} defaultChecked={l.en_catalogue} disabled={!l.en_catalogue} /> remettre en vente
@@ -166,7 +172,7 @@ export function RetourClient({ action, retours, peutRetourner, a, numero, annula
             <div className="bo-retour-bas">
               <label className="champ">
                 <span>Pourquoi</span>
-                <Liste name="raison" defaultValue="" required title="Dites pourquoi la pièce revient.">
+                <Liste name="raison" defaultValue={demandees ? "avis" : ""} required title="Dites pourquoi la pièce revient.">
                   <option value="" disabled>Choisir un motif…</option>
                   {RAISONS_RETOUR.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
                 </Liste>

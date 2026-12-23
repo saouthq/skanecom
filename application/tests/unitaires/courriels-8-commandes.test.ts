@@ -105,7 +105,7 @@ const du = (evenement: CourrielDu["evenement"], c: Partial<Commande> = {}, p: Pa
     contact_nom: "Amel Bouazizi", contact_telephone: "21620123456",
     livraison: { ligne1: "12 rue de Marseille", ligne2: null, ville: "Tunis", gouvernorat: "Tunis", code_postal: "1000" },
     sous_total_millimes: 267000, frais_livraison_millimes: 7000, remise_millimes: 0, total_millimes: 274000,
-    code_promo: null, transporteur: null, numero_suivi: null, motif_annulation: null, cree_le: "2026-10-12T14:06:00Z",
+    code_promo: null, transporteur: null, numero_suivi: null, cree_le: "2026-10-12T14:06:00Z",
     ...c,
   },
   lignes: [
@@ -166,7 +166,7 @@ describe("courrielCommande — le récapitulatif en dinars", () => {
   });
   test("un retrait au magasin : la ligne s'appelle « Retrait au magasin »", () => {
     expect(courrielCommande(maymar, du("recue", { mode_livraison: "retrait", frais_livraison_millimes: 0 }), liens).texte)
-      .toContain("Retrait au magasin : Offerte\n");
+      .toContain("Retrait au magasin : Gratuit\n");
   });
   test("une remise avec son code : « Remise (ETE10) : − 10,000 TND », avant le total", () => {
     const { texte } = courrielCommande(maymar, du("recue", { remise_millimes: 10000, code_promo: "ETE10", total_millimes: 264000 }), liens);
@@ -215,7 +215,7 @@ describe("courrielCommande — les encarts : où elle va, comment on la paie, le
   });
   test("un retrait : l'encart « Retrait », nom et téléphone, sans adresse", () => {
     const { texte } = courrielCommande(maymar, du("recue", { mode_livraison: "retrait" }), liens);
-    expect(texte).toContain("Retrait :\nAmel Bouazizi\n+216 20 123 456\n\n");
+    expect(texte).toContain("Au nom de :\nAmel Bouazizi\n+216 20 123 456\n\n");
     expect(texte).not.toContain("12 rue de Marseille");
     expect(texte).not.toContain("Où la retirer");
   });
@@ -303,7 +303,7 @@ describe("courrielCommande — au client, étape par étape", () => {
     expect(c.texte).not.toContain("Valise cabine");
   });
   test("annulée : rien à payer, le motif s'il est donné, et aucun bouton", () => {
-    const c = courrielCommande(maymar, du("annulee", { motif_annulation: "Article en rupture" }), liens);
+    const c = courrielCommande(maymar, du("annulee", { annulation: { par: "boutique", motif: "Article en rupture" } }), liens);
     expect(c.sujet).toBe("Commande CMD-2026-00042 annulée — Maymar");
     expect(c.texte).toContain("vous n'avez rien à payer.\n\nMotif : Article en rupture\n");
     expect(c.texte).not.toContain("Voir ma commande");

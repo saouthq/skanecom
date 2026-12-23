@@ -23,13 +23,14 @@ export default async function PageCompte({ params }: { params: Promise<{ boutiqu
   const { boutique } = await params;
   const cadre = await chargeCadre(boutique);
   const verification = await verificationVitrine(cadre);
+  const legal = identiteLegale(cadre);
   return (
     <Gabarit className="enveloppe flex-1 compte-page">
       <header className="compte-tete">
         <h1>{t.compte.titre}</h1>
         <p className="legende">{t.compte.chapo(verification)}</p>
       </header>
-      <Compte boutiqueId={cadre.boutique.id} verification={verification} sav={Boolean(cadre.sav)} pro={cadre.comptesPro} devis={cadre.devis} avis={cadre.avis} avisPhotos={cadre.avisPhotos} retractationJours={identiteLegale(cadre).retractationJours}
+      <Compte boutiqueId={cadre.boutique.id} verification={verification} sav={Boolean(cadre.sav)} pro={cadre.comptesPro} devis={cadre.devis} avis={cadre.avis} avisPhotos={cadre.avisPhotos} retractationJours={legal.retractationJours} retourOffert={legal.retourOffert}
         motDePasse={cadre.motDePasse} favoris={cadre.favoris}
         joindre={joindreDe(cadre)} />
     </Gabarit>

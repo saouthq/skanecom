@@ -36,6 +36,24 @@ export type DevisImprime = {
   lignes: { id: string; nom: string; libelle: string | null; sku: string | null; quantite: number; prix: number; tva: number | null }[];
 };
 
+/** Qui vend : le logo (ou le nom), la raison sociale, l'adresse, le matricule fiscal. Sur le devis, et sur le reçu du client. */
+export function Vendeur({ vendeur }: { vendeur: VendeurDevis }) {
+  return (
+    <div className="fd-vendeur">
+      {vendeur.logo ? (
+        // Le logo tel que la vitrine le montre ; monochrome, il s'imprime en noir.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={vendeur.logo.src} alt={vendeur.nom} className={vendeur.logo.image ? "fd-logo" : "fd-logo fd-logo-mono"}
+             style={{ aspectRatio: String(vendeur.logo.ratio), inlineSize: `min(46mm, ${(13 * vendeur.logo.ratio).toFixed(1)}mm)` }} />
+      ) : <p className="fd-nom">{vendeur.nom}</p>}
+      {vendeur.raison && vendeur.raison !== vendeur.nom ? <p>{vendeur.raison}</p> : null}
+      {vendeur.adresse ? <p>{vendeur.adresse}</p> : null}
+      {vendeur.telephone || vendeur.email ? <p>{[vendeur.telephone ? numeroLisible(vendeur.telephone) : null, vendeur.email].filter(Boolean).join(" · ")}</p> : null}
+      {vendeur.matricule ? <p>{t.feuilleDevis.matricule(vendeur.matricule)}</p> : null}
+    </div>
+  );
+}
+
 export function FeuilleDevis({ vendeur, devis: d, signature = true, bandeau }: {
   vendeur: VendeurDevis;
   devis: DevisImprime;
@@ -57,18 +75,7 @@ export function FeuilleDevis({ vendeur, devis: d, signature = true, bandeau }: {
     <article className="fd" aria-label={x.titreNumero(d.numero)} data-ht={v ? "" : undefined}>
       {bandeau ? <p className="fd-bandeau">{bandeau}</p> : null}
       <header className="fd-tete">
-        <div className="fd-vendeur">
-          {vendeur.logo ? (
-            // Le logo tel que la vitrine le montre ; monochrome, il s'imprime en noir.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={vendeur.logo.src} alt={vendeur.nom} className={vendeur.logo.image ? "fd-logo" : "fd-logo fd-logo-mono"}
-                 style={{ aspectRatio: String(vendeur.logo.ratio), inlineSize: `min(46mm, ${(13 * vendeur.logo.ratio).toFixed(1)}mm)` }} />
-          ) : <p className="fd-nom">{vendeur.nom}</p>}
-          {vendeur.raison && vendeur.raison !== vendeur.nom ? <p>{vendeur.raison}</p> : null}
-          {vendeur.adresse ? <p>{vendeur.adresse}</p> : null}
-          {vendeur.telephone || vendeur.email ? <p>{[vendeur.telephone ? numeroLisible(vendeur.telephone) : null, vendeur.email].filter(Boolean).join(" · ")}</p> : null}
-          {vendeur.matricule ? <p>{x.matricule(vendeur.matricule)}</p> : null}
-        </div>
+        <Vendeur vendeur={vendeur} />
         <div className="fd-ref">
           <p className="fd-titre">{x.titre}</p>
           <p className="fd-num">{d.numero}</p>

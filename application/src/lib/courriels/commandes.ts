@@ -5,6 +5,7 @@ import { contactQuiChange } from "@/lib/contact-change";
 import { t } from "@/lib/i18n";
 import { formatePrix } from "@/lib/prix";
 import { numeroLisible } from "@/lib/legal";
+import { lienItineraire } from "@/lib/contact";
 import { magasinEnLigne, pretDans } from "@/lib/magasins";
 import { direReglement, type ReglementConvenu } from "@/lib/reglement";
 import type { Magasin } from "@/lib/commande";
@@ -47,7 +48,7 @@ export type CourrielDu = {
     /** nom, telephone : qui reçoit, si ce n'est pas qui a commandé (…_a_qui_on_livre). */
     livraison: { nom?: string | null; telephone?: string | null; ligne1: string | null; ligne2: string | null; ville: string | null; gouvernorat: string | null; code_postal: string | null };
     sous_total_millimes: number; frais_livraison_millimes: number; remise_millimes: number; total_millimes: number;
-    code_promo: string | null; transporteur: string | null; numero_suivi: string | null; motif_annulation: string | null; cree_le: string;
+    code_promo: string | null; transporteur: string | null; numero_suivi: string | null; annulation?: { par: "client" | "appel" | "delai" | "boutique"; motif?: string | null } | null; cree_le: string;
     /** Le magasin choisi, parmi les lieux ouverts au retrait (…_magasins_retrait) ; null à l'adresse des réglages. */
     magasin?: Magasin | null;
     /** Ce que le client a écrit en commandant : l'équipe le lit avant d'appeler (N073). */
@@ -82,7 +83,7 @@ function recapitulatif(e: CourrielDu): Contenu["recapitulatif"] {
   const retrait = c.mode_livraison === "retrait";
   const totaux: NonNullable<Contenu["recapitulatif"]>["totaux"] = [
     { libelle: tc().sousTotal, montant: formatePrix(c.sous_total_millimes) },
-    { libelle: retrait ? tc().retrait : tc().livraison, montant: c.frais_livraison_millimes > 0 ? formatePrix(c.frais_livraison_millimes) : tc().livraisonOfferte },
+    { libelle: retrait ? tc().retrait : tc().livraison, montant: c.frais_livraison_millimes > 0 ? formatePrix(c.frais_livraison_millimes) : retrait ? tc().retraitGratuit : tc().livraisonOfferte },
   ];
   // Échangée contre moins cher : ce qu'il avait vraiment payé, et ce qui lui revient (H025).
   const rendu = c.echange_de && c.total_millimes === 0 ? c.rendu?.montant_millimes ?? 0 : 0;
@@ -121,7 +122,7 @@ function encarts(e: CourrielDu): NonNullable<Contenu["encarts"]> {
         .filter((x): x is string => Boolean(x && x.trim())),
     });
   } else {
-    sortie.push({ titre: tc().encartRetrait, lignes: [c.contact_nom, numeroLisible(c.contact_telephone)] });
+    // Où, et jusqu'à quelle heure, d'abord : c'est l'e-mail qu'on rouvre en route (bêta, Hajer H030).
     const m = c.magasin;
     if (m) {
       sortie.push({
@@ -130,8 +131,10 @@ function encarts(e: CourrielDu): NonNullable<Contenu["encarts"]> {
         lignes: [m.nom, `${m.adresse}, ${m.ville}`, m.horaires, m.telephone ? numeroLisible(m.telephone) : null,
           c.statut === "recue" || c.statut === "a_arbitrer" || c.statut === "confirmee" ? pretDans(m.a_faire_venir, m.delai_heures) : null]
           .filter((x): x is string => Boolean(x)),
+        lien: { libelle: tc().itineraire, url: lienItineraire(`${m.adresse}, ${m.ville}`) },
       });
     }
+    sortie.push({ titre: tc().encartRetrait, lignes: [c.contact_nom, numeroLisible(c.contact_telephone)] });
   }
   if (c.echange_de && c.a_rendre?.length && ["confirmee", "expediee"].includes(e.evenement)) {
     sortie.push({ titre: tc().echange.aRendre(retrait), lignes: c.a_rendre.map((p) => `${p.quantite} × ${p.nom}${p.libelle ? ` · ${p.libelle}` : ""}`) });
@@ -273,8 +276,12 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
     case "annulee":
       return rendre(m, {
         sujet: tc().annulee.sujet(n, marque), apercu: tc().annulee.apercu, titre: tc().annulee.titre,
-        paragraphes: [tc().annulee.texte(n), ...(c.motif_annulation ? [tc().annulee.motif(c.motif_annulation)] : [])],
-        ...commun, bouton: undefined,
+        paragraphes: c.annulation?.par === "client" ? [tc().annulee.parVous(n)]
+          : c.annulation?.par === "appel" ? [tc().annulee.auTelephone(n)]
+            : c.annulation?.par === "delai" ? [tc().annulee.delai(n)]
+              : [tc().annulee.texte(n), ...(c.annulation?.motif ? [tc().annulee.motif(c.annulation.motif)] : [])],
+        // Plus rien à recevoir : ni adresse, ni magasin où venir pour rien.
+        ...commun, encarts: undefined, bouton: undefined,
       });
   }
 }

@@ -24,7 +24,7 @@
 .dl-fini .dl-joindre { justify-content: center; }
 /* Le papier : la feuille seule, sans l'en-tête ni le pied de la boutique. */
 @media print {
-  body:has(.fd) :is(header:not(.fd-tete), footer, .barre-onglets, .whatsapp-flottant, .haut-de-page, .annonce, .ruban-demonstration, .lien-evitement) { display: none !important; }
+  body:has(.fd) :is(header:not(.fd-tete), footer, .barre-onglets, .whatsapp-flottant, .haut-de-page, .ed-annonce, .ruban-demo, .pub-consentement, .lien-evitement) { display: none !important; }
   body:has(.fd) main { padding: 0 !important; margin: 0 !important; }
   body:has(.fd), body:has(.fd) main { background: #fff !important; }
 }

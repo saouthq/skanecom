@@ -56,7 +56,7 @@ export type Contenu = {
     totaux: { libelle: string; montant: string; fort?: boolean }[];
   };
   /** Des encarts teintés : la livraison, le paiement, le suivi (un titre, des lignes). */
-  encarts?: { titre: string; lignes: string[] }[];
+  encarts?: { titre: string; lignes: string[]; /** Sous ses lignes : l'itinéraire vers le magasin… */ lien?: { libelle: string; url: string } }[];
   /** Sous le code ou le bouton : la consigne, la sécurité. */
   notes: string[];
   raison: string;
@@ -148,6 +148,7 @@ export function rendre(m: Marque, c: Contenu): Courriel {
           <td style="padding:16px 18px;border-radius:${r}px;background:${teinte};">
             <p style="margin:0 0 6px;font:600 12px/1.4 ${texte};letter-spacing:0.6px;text-transform:uppercase;color:${k.encreDoux};">${echappe(e.titre)}</p>
             ${e.lignes.map((x) => `<p style="margin:0;font:400 15px/1.55 ${texte};color:${k.encre};">${echappe(x)}</p>`).join("")}
+            ${e.lien && lienSur(e.lien.url) ? `<p style="margin:6px 0 0;font:500 15px/1.55 ${texte};"><a href="${echappe(lienSur(e.lien.url)!)}" style="color:${k.encre};text-decoration:underline;">${echappe(e.lien.libelle)}</a></p>` : ""}
           </td>
         </tr></table>
       </td></tr>`).join("")
@@ -251,7 +252,7 @@ export function rendre(m: Marque, c: Contenu): Courriel {
         "",
       ]
       : []),
-    ...(c.encarts ?? []).flatMap((e) => [`${e.titre} :`, ...e.lignes, ""]),
+    ...(c.encarts ?? []).flatMap((e) => [`${e.titre} :`, ...e.lignes, ...(e.lien && lienSur(e.lien.url) ? [`${e.lien.libelle} : ${lienSur(e.lien.url)}`] : []), ""]),
     ...(c.code ? [c.code, ...(c.codeLegende ? [c.codeLegende] : []), ""] : []),
     ...(lien && c.bouton ? [`${c.bouton.libelle} : ${lien}`, ""] : []),
     ...c.notes.flatMap((x) => [x, ""]),
