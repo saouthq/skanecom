@@ -5637,7 +5637,7 @@ if (section("12")) {
       `${servie} part de Gabès, ses gants se prennent à Sfax : rien à prendre ici`);
     const lieuSfax = (await lit(`lieux_stock?select=id&boutique_id=eq.${SUD}&nom=eq.${encodeURIComponent("Magasin Sfax")}`))[0].id;
     await page.goto(`${G}/stock/transfert?de=${lieuSfax}`, { waitUntil: "networkidle" });
-    await clic(page, page.locator(".inv-groupe", { hasText: "GNT-9" }).first().locator(".tr-case input").first());
+    await clic(page, page.locator('.tr-case[title="GNT-9"] input'));
     await tape(page, "5");
     await page.locator('select[name="vers"]').selectOption({ label: "Magasin Gabès" });
     await envoie(page.getByRole("button", { name: /^Transférer 5 pièces/ }));
