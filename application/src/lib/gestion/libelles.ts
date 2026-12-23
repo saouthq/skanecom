@@ -13,6 +13,8 @@ export const LIBELLES_ROLE: Record<string, string> = {
   admin: "Administrateur",
   confirmateur: "Confirmation",
   preparateur: "Préparation",
+  vendeur: "Magasin",
+  comptable: "Comptabilité",
   lecture: "Lecture seule",
 };
 

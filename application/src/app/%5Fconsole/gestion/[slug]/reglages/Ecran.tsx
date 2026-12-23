@@ -686,8 +686,8 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                   <Alternative
                     nom="equipe.preparation_restreinte" legende="Ce que voit le rôle Préparation" valeur={v("equipe.preparation_restreinte") ? "1" : "0"}
                     options={[
-                      { valeur: "0", titre: "Tout, comme le reste de l'équipe", aide: "La préparation ouvre aussi la liste des clients et les devis. Pour une petite équipe où chacun fait un peu tout." },
-                      { valeur: "1", titre: "Les commandes, le catalogue et le stock seulement", aide: "La préparation n'ouvre ni la liste des clients ni les devis. Elle garde, sur chaque commande à préparer, le nom, le numéro et l'adresse du client." },
+                      { valeur: "0", titre: "Tout, comme le reste de l'équipe", aide: "La préparation ouvre aussi les clients, les devis, les paniers abandonnés, les demandes de contact, les avis, les promotions et les réglages. Pour une petite équipe où chacun fait un peu tout." },
+                      { valeur: "1", titre: "Les commandes, le catalogue et le stock seulement", aide: "La préparation n'ouvre rien d'autre, sauf le SAV (les pièces qui reviennent, c'est elle qui les reçoit). Elle garde, sur chaque commande à préparer, le nom, le numéro et l'adresse du client." },
                     ]}
                   />
                   <Alternative

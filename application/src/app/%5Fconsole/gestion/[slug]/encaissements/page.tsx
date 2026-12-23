@@ -9,7 +9,7 @@ import { FormVersement } from "@/components/console/FormVersement";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { formateMontant } from "@/lib/prix";
-import { DIRECTION } from "@/lib/gestion/tableau";
+import { COMPTES } from "@/lib/gestion/roles";
 import { joursDepuis, nomTransporteur, TRESORERIE, type Encaissements } from "@/lib/gestion/encaissements";
 
 export const metadata: Metadata = { title: "Encaissements" };
@@ -46,7 +46,7 @@ export default async function EncaissementsPage({
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   const nomDe = await nomsEquipe(boutique.boutique_id);
-  if (!DIRECTION.includes(boutique.role)) redirect(`/gestion/${slug}?reserve=encaissements`);
+  if (!COMPTES.includes(boutique.role)) redirect(`/gestion/${slug}?reserve=encaissements`);
   const sb = await clientSession();
   const { data, error } = await sb.rpc("gestion_encaissements", { p_boutique_id: boutique.boutique_id });
   if (error) throw new Error(`Encaissements illisibles : ${error.message}`);
@@ -66,6 +66,16 @@ export default async function EncaissementsPage({
       <EnTetePage
         titre="Encaissements"
         description="L'argent des colis livrés : ce que les livreurs ont encaissé pour vous, et ce qu'ils vous ont reversé."
+        // La direction exporte depuis Réglages → Données, que la comptabilité n'ouvre pas : ses trois tableaux sont ici.
+        actions={boutique.role === "comptable" ? (
+          <>
+            {([["versements", "Exporter les versements"], ["commandes", "Les commandes"], ["articles", "Les articles vendus"]] as const).map(([quoi, libelle]) => (
+              <a key={quoi} className="btn btn-second" href={`/gestion/${slug}/export/${quoi}`} download title="Dans un tableur">
+                <Icone nom="fichier" taille={16} /> {libelle}
+              </a>
+            ))}
+          </>
+        ) : undefined}
       />
       <div className="pile">
         {messages.fait === "verse" ? (

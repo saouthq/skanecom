@@ -7,7 +7,8 @@ import { Pagination } from "@/components/console/Pagination";
 import { Icone } from "@/components/console/Icone";
 import { AlertesCommandes } from "@/components/console/Veille";
 import { RaccourciRecherche } from "@/components/console/Raccourcis";
-import { clientSession, exigeMembre, type Role } from "@/lib/console/session";
+import { clientSession, exigeMembre } from "@/lib/console/session";
+import { EXPEDIER, LIVRER, ecranFerme } from "@/lib/gestion/roles";
 import { lieu } from "@/lib/commande";
 import {
   ETAPES,
@@ -78,8 +79,6 @@ type Liste = {
 const PAR_PAGE = 50;
 
 /* Les gestes groupés (…_gestes_groupes.sql) : remettre au livreur, le point du livreur. */
-const EXPEDIER_LOT: Role[] = ["proprietaire", "admin", "preparateur"];
-const LIVRER_LOT: Role[] = ["proprietaire", "admin", "confirmateur", "preparateur"];
 const FORMULAIRE_LOT = "lot-commandes";
 
 function bilanLot(fait: string | undefined, n: string | undefined, ignorees: string | undefined): string | null {
@@ -104,9 +103,9 @@ export default async function Commandes({
 }) {
   const [{ slug }, recherche] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
-  // Sans onglet demandé, chacun arrive sur son travail : le préparateur sur
-  // « À préparer », les autres sur « À confirmer ».
-  const parDefaut = boutique.role === "preparateur" ? "a_preparer" : "a_confirmer";
+  // Sans onglet demandé, chacun arrive sur son travail : la préparation et le magasin
+  // sur « À préparer », la comptabilité sur toutes, les autres sur « À confirmer ».
+  const parDefaut = boutique.role === "preparateur" || boutique.role === "vendeur" ? "a_preparer" : boutique.role === "comptable" ? "toutes" : "a_confirmer";
   const etape = ETAPES.find((e) => e.cle === (recherche.etape ?? parDefaut)) ?? ETAPES[0];
   const q = (recherche.q ?? "").trim().slice(0, 60);
   // « À moi » : les commandes dont je m'occupe (la répartition dans l'équipe).
@@ -161,8 +160,9 @@ export default async function Commandes({
     ? liste.commandes.filter((c) => c.mode_livraison !== "retrait").length
     : liste.compteurs.a_preparer;
   // Le geste groupé de cette étape, si le rôle le permet.
-  const geste = etape.cle === "a_preparer" && EXPEDIER_LOT.includes(boutique.role) ? "expedier"
-    : etape.cle === "expediees" && LIVRER_LOT.includes(boutique.role) ? "livrer" : null;
+  const geste = etape.cle === "a_preparer" && EXPEDIER.includes(boutique.role) ? "expedier"
+    : etape.cle === "expediees" && LIVRER.includes(boutique.role) ? "livrer" : null;
+  const imprime = ecranFerme(boutique, `/gestion/${slug}/bordereaux`) === null;
   const statutLot = geste === "expedier" ? "confirmee" : "expediee";
   // Les appels (le bouton, l'ordre d'appel, les alertes) : pour qui confirme.
   const appelle = PEUT_CONFIRMER.includes(boutique.role);
@@ -205,12 +205,12 @@ export default async function Commandes({
                 <Icone nom="plus" /> Saisir une commande
               </Link>
             ) : null}
-            {etape.cle === "a_preparer" && aExpedier > 0 ? (
+            {etape.cle === "a_preparer" && aExpedier > 0 && imprime ? (
               <Link href={`/gestion/${slug}/bordereaux?etape=a_preparer${ici ? `&lieu=${ici}` : ""}`} className="btn btn-primaire">
                 <Icone nom="fichier" /> Bordereaux ({aExpedier})
               </Link>
             ) : null}
-            {etape.cle === "a_preparer" && aExpedier > 1 ? (
+            {etape.cle === "a_preparer" && aExpedier > 1 && imprime ? (
               <Link href={`/gestion/${slug}/bordereaux?etape=a_preparer&vue=liste${ici ? `&lieu=${ici}` : ""}`} className="btn btn-second">
                 <Icone nom="liste" /> Liste de préparation
               </Link>

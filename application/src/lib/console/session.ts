@@ -6,6 +6,7 @@ import type { User } from "@supabase/supabase-js";
 import { clientService } from "./service";
 import { COOKIE_REPRISE_MDP, EN_TETE_CHEMIN, EN_TETE_GESTE, suiteSure } from "./suite";
 import { enDoubleAuthentification, ouverteParMotDePasse } from "./methodes";
+import { ecranFerme } from "@/lib/gestion/roles";
 import { EN_TETE_PORTE, PORTES_SEPAREES, adresseConsole, type Porte } from "./portes";
 
 /* ============================================================================
@@ -147,7 +148,7 @@ export async function exigeAdmin(): Promise<{ user: User; role: string }> {
    Le backoffice des boutiques
    ------------------------------------------------------------------------- */
 
-export type Role = "proprietaire" | "admin" | "confirmateur" | "preparateur" | "lecture";
+export type Role = "proprietaire" | "admin" | "confirmateur" | "preparateur" | "vendeur" | "comptable" | "lecture";
 export type Membre = {
   boutique_id: string;
   slug: string;
@@ -159,6 +160,10 @@ export type Membre = {
   support_motif: string | null;
   /** Une boutique de démonstration : ses commandes et ses clients sont fictifs. */
   demonstration?: boolean;
+  /** La préparation, dans une boutique qui l'a limitée aux commandes, au catalogue, au stock et au SAV. */
+  restreint?: boolean;
+  /** La boutique range son stock en plusieurs lieux. */
+  plusieurs_lieux?: boolean;
 };
 
 /** Les rôles à qui la double authentification est proposée à la connexion
@@ -231,6 +236,11 @@ export async function exigeMembre(slug: string): Promise<{ user: User; boutique:
     if (a.etat === "aucune") redirect("/refuse");
     notFound();
   }
+  // Un écran que ce rôle n'ouvre pas : retour à « Aujourd'hui », qui dit lequel (lib/gestion/roles.ts).
+  // Un geste envoyé (POST) n'est pas renvoyé d'ici : la base le refuse, et l'écran dit pourquoi.
+  const h = await headers();
+  const ferme = h.get(EN_TETE_GESTE) ? null : ecranFerme(boutique, h.get(EN_TETE_CHEMIN) ?? "");
+  if (ferme) redirect(`/gestion/${slug}/aujourdhui?reserve=${ferme}`);
   return { user: a.user, boutique, boutiques: a.etat === "ok" ? a.boutiques : [] };
 }
 

@@ -44,7 +44,7 @@ export type Encaissements = {
 };
 
 /** Qui enregistre et annule un versement (la base revérifie). */
-export const TRESORERIE = ["proprietaire", "admin"];
+export const TRESORERIE = ["proprietaire", "admin", "comptable"];
 
 /** Le nom d'un livreur, ou ce qu'on dit quand il n'a pas été saisi. */
 export function nomTransporteur(t: string | null): string {

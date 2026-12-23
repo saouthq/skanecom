@@ -8,7 +8,8 @@ import { EnTetePage, initiales, styleAvatar } from "@/components/console/Coquill
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { deNom } from "@/lib/console/libelles";
-import { COOKIE_LIEN, ROLES_EQUIPE, SANS_LIEN, VALIDITE_LIEN, lienWhatsAppPartage, messageLien } from "@/lib/console/equipe";
+import { COOKIE_LIEN, SANS_LIEN, VALIDITE_LIEN, lienWhatsAppPartage, messageLien } from "@/lib/console/equipe";
+import { rolesProposes } from "@/lib/gestion/roles";
 import { modeRemise } from "@/lib/console/equipe-serveur";
 import { cheminEquipeBoutique, lienEncoreUtile, lienRemis, type MembreBoutique } from "@/lib/gestion/equipe";
 import { LIBELLES_ROLE, quand } from "@/lib/gestion/libelles";
@@ -72,6 +73,7 @@ export default async function EquipeBoutique({
   // Un lien remis s'affiche seulement si la plateforme le permet (réglage « invitations.lien_affiche ») :
   // éteint, même celui d'avant (son cookie vit un quart d'heure) ne se montre plus.
   const lien = gere && remise === "afficher" ? lienEncoreUtile(lienRemis((await cookies()).get(COOKIE_LIEN)?.value), equipe) : null;
+  const roles = rolesProposes(Boolean(boutique.plusieurs_lieux), equipe.map((m) => m.role));
   const actifs = equipe.filter((m) => m.actif).length;
   const action = cheminEquipeBoutique(slug);
 
@@ -160,7 +162,7 @@ export default async function EquipeBoutique({
                             <input type="hidden" name="user_id" value={m.user_id} />
                             <label className="sr-only" htmlFor={`role-${m.user_id}`}>Rôle de {qui}</label>
                             <Liste id={`role-${m.user_id}`} name="role" defaultValue={m.role} className="entree">
-                              {ROLES_EQUIPE.map((r) => <option key={r.code} value={r.code}>{LIBELLES_ROLE[r.code]}</option>)}
+                              {roles.map((r) => <option key={r.code} value={r.code}>{LIBELLES_ROLE[r.code]}</option>)}
                             </Liste>
                             <button type="submit" className="btn btn-second btn-petit">Changer</button>
                           </form>
@@ -228,7 +230,7 @@ export default async function EquipeBoutique({
                 </div>
                 <fieldset className="choix">
                   <legend>Rôle</legend>
-                  {ROLES_EQUIPE.map((r) => (
+                  {roles.map((r) => (
                     <label key={r.code} className="choix-carte role-choix">
                       <input type="radio" name="role" value={r.code} required defaultChecked={(messages.role ?? "confirmateur") === r.code} />
                       <span>

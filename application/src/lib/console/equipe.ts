@@ -39,6 +39,8 @@ export const ROLES_EQUIPE = [
   { code: "admin", aide: "Tout le backoffice, sauf l'équipe (le propriétaire invite et retire). Double authentification conseillée." },
   { code: "confirmateur", aide: "Appelle les clients et confirme les commandes." },
   { code: "preparateur", aide: "Prépare et expédie les colis." },
+  { code: "vendeur", aide: "Tient le magasin : saisit une vente au comptoir, prépare, remet les retraits, bouge le stock. Ni fichier clients, ni réglages, ni vitrine." },
+  { code: "comptable", aide: "Lit les commandes, enregistre les encaissements et les règlements, sort les factures, les reçus et les exports. Ni prix d'achat, ni marges, ni réglages, ni vitrine." },
   { code: "lecture", aide: "Consulte, sans rien modifier." },
 ] as const;
 

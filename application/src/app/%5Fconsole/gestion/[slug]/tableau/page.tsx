@@ -8,7 +8,8 @@ import { ObjectifMois } from "@/components/console/ObjectifMois";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_FIXER, type Objectif } from "@/lib/gestion/objectif";
 import { formateMontant } from "@/lib/prix";
-import { DIRECTION, delta, duree, pourcent, ventilation, type ChiffresPeriode, type Synthese, type Tableau } from "@/lib/gestion/tableau";
+import { delta, duree, pourcent, ventilation, type ChiffresPeriode, type Synthese, type Tableau } from "@/lib/gestion/tableau";
+import { COMPTES, REGLER } from "@/lib/gestion/roles";
 import { canal as canalDe } from "@/lib/gestion/saisie";
 import { etatAchats } from "@/lib/gestion/achats";
 
@@ -54,7 +55,7 @@ export default async function TableauDeBord({
 }) {
   const [{ slug }, recherche] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
-  if (!DIRECTION.includes(boutique.role)) redirect(`/gestion/${slug}?reserve=tableau`);
+  if (!COMPTES.includes(boutique.role)) redirect(`/gestion/${slug}?reserve=tableau`);
   const jours = PERIODES.find((p) => String(p) === recherche.jours) ?? 30;
   const sb = await clientSession();
   const [{ data, error }, { data: dob, error: eob }] = await Promise.all([
@@ -99,7 +100,7 @@ export default async function TableauDeBord({
             ))}
           </nav>
           {/* L'export sur la période affichée aussi, pas seulement « Une période précise » (revue de Luna, C4). */}
-          {PEUT_FIXER.includes(boutique.role) ? (
+          {REGLER.includes(boutique.role) ? (
             <a className="btn btn-second" href={`/gestion/${slug}/export/commandes?${new URLSearchParams({ du: String(t.du).slice(0, 10), au: String(t.au).slice(0, 10) })}`} download
                title={`Les commandes des ${jours} derniers jours, dans un tableur`}>
               <Icone nom="fichier" taille={16} /> Exporter
@@ -330,7 +331,7 @@ export default async function TableauDeBord({
                   <div><dt>Encore en cours</dt><dd className="tabular-nums">{periode.en_cours}</dd><dd className="discret">{periode.en_cours ? `${formateMontant(periode.en_cours_millimes)} TND à venir` : "tout est arrivé au bout"}</dd></div>
                   <div><dt>Refusées · annulées</dt><dd className="tabular-nums">{periode.refusees} · {periode.annulees}</dd><dd className="discret">{periode.refusees ? `${formateMontant(periode.perdu_millimes)} TND refusés à la livraison` : "aucun refus"}</dd></div>
                 </dl>
-                {PEUT_FIXER.includes(boutique.role) ? (
+                {REGLER.includes(boutique.role) ? (
                   <a className="btn btn-second btn-petit" href={`/gestion/${slug}/export/commandes?${new URLSearchParams({ du: periode.du, au: periode.au })}`} download>
                     <Icone nom="fichier" taille={14} /> Exporter ces commandes (CSV)
                   </a>

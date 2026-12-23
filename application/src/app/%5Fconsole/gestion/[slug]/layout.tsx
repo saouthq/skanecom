@@ -11,6 +11,7 @@ import { MODES_SUPPORT, type ModeSupport } from "@/lib/console/support";
 import { BandeauSupport } from "@/components/console/AccesSupport";
 import { enFond, envoyerFile } from "@/lib/gestion/skanfact";
 import { DIRECTION } from "@/lib/gestion/tableau";
+import { COMPTES, ROLES_MAGASINS, ecranFerme } from "@/lib/gestion/roles";
 import { PEUT_MODIFIER, PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import { PEUT_ECRIRE } from "@/lib/gestion/pages";
 import { PEUT_DECIDER_PRO } from "@/lib/gestion/pro";
@@ -112,7 +113,7 @@ export default async function BackofficeBoutique({
   await relancerFiles(boutique.boutique_id, Boolean(etatSkanFact?.dus), Boolean((lt as { envoi_en_cours?: boolean } | null)?.envoi_en_cours));
   const alerteSkanFact = etatSkanFact?.coupee ? "connexion coupée" : etatSkanFact?.a_regler ? "taux de TVA à choisir"
     : etatSkanFact?.expire_bientot ? "connexion à renouveler" : null;
-  const lienSkanFact = DIRECTION.includes(boutique.role) && (etatSkanFact?.actif || etatSkanFact?.connecte)
+  const lienSkanFact = COMPTES.includes(boutique.role) && (etatSkanFact?.actif || etatSkanFact?.connecte)
     ? [{
         href: `/gestion/${slug}/skanfact`, libelle: "SkanFact", icone: "billet" as const,
         extra: etatSkanFact.refuses
@@ -207,13 +208,18 @@ export default async function BackofficeBoutique({
     extra: <CompteurCommandes slug={slug} muet={!PEUT_CONFIRMER.includes(boutique.role)} />,
   };
 
-  const liens: LienCoquille[] = [
+  // Le menu, les onglets du téléphone et la palette ne montrent que ce que le rôle ouvre (lib/gestion/roles.ts).
+  const ouvre = (l: { href?: string }) => ecranFerme(boutique, l.href ?? "") === null;
+  const lienEncaissements = { href: `/gestion/${slug}/encaissements`, libelle: "Encaissements", icone: "billet" as const };
+  const lienTableau = { href: `/gestion/${slug}/tableau`, libelle: "Tableau de bord", icone: "graphique" as const };
+
+  const liens: LienCoquille[] = ([
     { href: `/gestion/${slug}/aujourdhui`, libelle: "Aujourd'hui", icone: "horloge" },
     ...(vitrineSeule ? lienDemandes : []),
     ...(sansVente ? [] : [lienCommandes]),
-    ...(DIRECTION.includes(boutique.role)
+    ...(COMPTES.includes(boutique.role)
       ? [
-          ...(sansVente ? [] : [{ href: `/gestion/${slug}/tableau`, libelle: "Tableau de bord", icone: "graphique" as const }]),
+          ...(sansVente ? [] : [lienTableau]),
           // Les visites de la vitrine, si la boutique les mesure (ou les a mesurées).
           ...((vi as { actif: boolean; compte: boolean } | null)?.actif || (vi as { compte: boolean } | null)?.compte
             ? [{ href: `/gestion/${slug}/visites`, libelle: "Visites", icone: "oeil" as const }]
@@ -222,7 +228,7 @@ export default async function BackofficeBoutique({
           ...((lt as { actif: boolean; inscrits: number } | null)?.actif || (lt as { inscrits: number } | null)?.inscrits
             ? [{ href: `/gestion/${slug}/lettre`, libelle: "Lettre", icone: "courriel" as const }]
             : []),
-          ...(sansVente ? [] : [{ href: `/gestion/${slug}/encaissements`, libelle: "Encaissements", icone: "billet" as const }]),
+          ...(sansVente ? [] : [lienEncaissements]),
           ...lienSkanFact,
         ]
       : []),
@@ -254,9 +260,9 @@ export default async function BackofficeBoutique({
         ? <span className="app-nav-compte" aria-label={`${etatTickets.a_lire} réponse${etatTickets.a_lire > 1 ? "s" : ""} de SkanEcom à lire`}>{etatTickets.a_lire}</span>
         : undefined,
     },
-  ];
+  ] satisfies LienCoquille[]).filter(ouvre);
   // La palette (⌘K) : les pages, puis ce que la recherche trouve.
-  const pages: ElementPalette[] = [
+  const pages: ElementPalette[] = ([
     ...liens.map((l) => ({ groupe: "Aller à", icone: l.icone, href: l.href, titre: l.libelle })),
     ...(PEUT_STOCKER.includes(boutique.role)
       ? [
@@ -281,7 +287,7 @@ export default async function BackofficeBoutique({
           { groupe: "Aller à", icone: "note" as const, href: `/gestion/${slug}/apparence?panneau=pages&page=nouvelle`, titre: "Nouvelle page de la boutique" },
         ]
       : []),
-  ];
+  ] satisfies ElementPalette[]).filter(ouvre);
 
   // L'application du backoffice (écran d'accueil du téléphone) : depuis son adresse, pas depuis la console.
   const application = (await porte()) !== "console";
@@ -301,12 +307,14 @@ export default async function BackofficeBoutique({
       // (sinon il est dans le menu, comme tout le reste).
       onglets={[
         ...(vitrineSeule ? lienDemandes : [lienCommandes]),
+        ...(boutique.role === "comptable" ? [lienEncaissements, lienTableau] : []),
+        ...(boutique.role === "vendeur" ? [{ href: `/gestion/${slug}/commandes/nouvelle`, libelle: "Vendre", icone: "plus" as const }] : []),
         { href: `/gestion/${slug}/produits`, libelle: "Catalogue", icone: "colis" as const },
         ...(vitrineSeule ? [] : [{ href: `/gestion/${slug}/stock`, libelle: "Stock", icone: "jauge" as const, aussi: [`/gestion/${slug}/reassort`] }]),
         ...(etatSav?.actif ? [{ href: `/gestion/${slug}/sav`, libelle: "SAV", icone: "outil" as const, extra: badgeSav }] : []),
         ...(fichierClients ? [{ href: `/gestion/${slug}/clients`, libelle: "Clients", icone: "personne" as const, extra: badgePro }] : []),
         { href: `/gestion/${slug}/reglages`, libelle: "Réglages", icone: "reglages" as const, aussi: [`/gestion/${slug}/abonnement`] },
-      ].slice(0, 5)}
+      ].filter(ouvre).slice(0, 5)}
       email={user.email ?? ""}
       nom={(c?.mon_profil as { nom?: string | null } | null)?.nom ?? null}
       compte={boutique.support_jusqu_a ? undefined : `/gestion/${slug}/compte`}
@@ -336,7 +344,7 @@ export default async function BackofficeBoutique({
       ) : undefined}
     >
       <GardeModifications />
-      <Suspense fallback={null}><AvisReserve role={LIBELLES_ROLE[boutique.role] ?? ""} /></Suspense>
+      <Suspense fallback={null}><AvisReserve role={LIBELLES_ROLE[boutique.role] ?? ""} magasins={Boolean(boutique.plusieurs_lieux) || ROLES_MAGASINS.includes(boutique.role)} /></Suspense>
       {children}
     </Coquille>
     </>

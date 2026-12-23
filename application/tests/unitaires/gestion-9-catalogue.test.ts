@@ -190,9 +190,9 @@ describe("les listes de l'écran", () => {
     expect(LIBELLES_MOTIF.casse).toBe(MODES_STOCK[2].libelle);
   });
 
-  test("la fiche et les prix : propriétaire et administrateur ; le stock : la préparation en plus", () => {
+  test("la fiche et les prix : propriétaire et administrateur ; le stock : la préparation et le magasin en plus", () => {
     expect(PEUT_MODIFIER).toEqual(["proprietaire", "admin"]);
-    expect(PEUT_STOCKER).toEqual(["proprietaire", "admin", "preparateur"]);
+    expect(PEUT_STOCKER).toEqual(["proprietaire", "admin", "preparateur", "vendeur"]);
     for (const r of PEUT_MODIFIER) expect(PEUT_STOCKER).toContain(r);
   });
 });

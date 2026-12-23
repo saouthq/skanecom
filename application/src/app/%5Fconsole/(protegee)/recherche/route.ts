@@ -3,7 +3,7 @@ import { clientService } from "@/lib/console/service";
 import { LIBELLES_STATUT } from "@/lib/console/libelles";
 import { LIBELLES_ROLE_PLATEFORME } from "@/lib/console/equipe-plateforme";
 import { LIBELLE_ETAPE, type EtapeProspect } from "@/lib/console/prospects";
-import { LIBELLES_STATUT as LIBELLES_COMMANDE } from "@/lib/gestion/libelles";
+import { LIBELLES_ROLE, LIBELLES_STATUT as LIBELLES_COMMANDE } from "@/lib/gestion/libelles";
 import { numeroLisible } from "@/lib/legal";
 import type { ElementPalette } from "@/lib/gestion/palette";
 
@@ -17,9 +17,7 @@ import type { ElementPalette } from "@/lib/gestion/palette";
 
 export const dynamic = "force-dynamic";
 
-const ROLES_BOUTIQUE: Record<string, string> = {
-  proprietaire: "Propriétaire", admin: "Administrateur", confirmateur: "Confirmation", preparateur: "Préparation", lecture: "Lecture",
-};
+const ROLES_BOUTIQUE: Record<string, string> = { ...LIBELLES_ROLE, lecture: "Lecture" };
 
 type Trouve = {
   genre: "commande" | "reference" | "facturation" | "boutique" | "client" | "prospect" | "membre" | "administrateur";

@@ -14,6 +14,7 @@ import { Icone } from "@/components/console/Icone";
 import { FactureSkanFact, type EtatFactureSkanFact } from "@/components/console/FactureSkanFact";
 import { adresseSkanFact } from "@/lib/console/skanfact";
 import { clientSession, exigeMembre, type Role } from "@/lib/console/session";
+import { EXPEDIER, FACTURER, LIVRER, NOMMER_FACTURE, REGLER, ecranFerme } from "@/lib/gestion/roles";
 import { lieu, type Magasin } from "@/lib/commande";
 import {
   LIBELLES_CANAL,
@@ -297,8 +298,6 @@ const FAIT_RETRAIT: Record<string, string> = {
 
 const peut = (role: Role, roles: Role[]) => roles.includes(role);
 const CONFIRMER: Role[] = PEUT_CONFIRMER;
-const EXPEDIER: Role[] = ["proprietaire", "admin", "preparateur"];
-const LIVRER: Role[] = ["proprietaire", "admin", "confirmateur", "preparateur"];
 
 /** Ce que l'équipe sait du client — pourquoi il est surveillé ou bloqué, la note de sa fiche : à lire avant d'appeler, de préparer, de livrer. */
 function ASavoir({ client, maintenant, titre }: { client: NonNullable<Fiche["client"]>; maintenant: Date; titre?: string }) {
@@ -658,7 +657,7 @@ export default async function FicheCommande({
             </span>
           ) : prise.pris_par === prise.moi ? (
             <button type="submit" name="qui" value="" className="btn btn-second btn-petit">Ne plus m&apos;en occuper</button>
-          ) : role === "lecture" ? null : (
+          ) : role === "lecture" || role === "comptable" ? null : (
             // Le rôle Lecture seule ne prend rien en charge : le bouton ne lui est plus proposé pour être refusé (revue de Luna, C7).
             <button type="submit" name="qui" value="moi" className="btn btn-second btn-petit">Je m&apos;en occupe</button>
           )}
@@ -1087,7 +1086,7 @@ export default async function FicheCommande({
                 {payeeEnLigne && f.statut !== "livree" ? (
                   <div className="message message-attention bo-a-rembourser" role="note" id="a-rembourser">
                     <p><b>{formatePrix(f.total_millimes)} payés en ligne : à rembourser au client.</b> {REMBOURSER}</p>
-                    {peut(role, ["proprietaire", "admin"]) ? (
+                    {peut(role, REGLER) ? (
                       <Confirmation
                         id="paiement-rembourse"
                         declencheur="Remboursement fait"
@@ -1108,7 +1107,7 @@ export default async function FicheCommande({
                     <p className="bo-action-aide"><b>Le colis revient.</b> {articles > 1
                       ? <>Ses {articles} pièces ne sont pas encore en stock : le site ne les revend pas tant qu&apos;elles ne sont pas sur l&apos;étagère.</>
                       : <>Sa pièce n&apos;est pas encore en stock : le site ne la revend pas tant qu&apos;elle n&apos;est pas sur l&apos;étagère.</>}</p>
-                    {peut(role, ["proprietaire", "admin", "confirmateur", "preparateur"]) ? (
+                    {peut(role, LIVRER) ? (
                       <form action={action} method="post">
                         <input type="hidden" name="action" value="colis-revenu" />
                         <button type="submit" className="btn btn-primaire bo-retour-bouton"><Icone nom="colis" /> Colis revenu : remettre en stock</button>
@@ -1130,7 +1129,7 @@ export default async function FicheCommande({
                 ) : null}
                 {colisPerdu ? <p className="bo-action-aide">Colis perdu, constaté {quand(colisPerdu, maintenant)} : ses pièces n&apos;ont pas été remises en stock.</p> : null}
                 {retoursClient ? (
-                  <RetourClient action={action} retours={retoursClient} peutRetourner={peut(role, ["proprietaire", "admin", "confirmateur", "preparateur"])} annulable={retourAnnulable}
+                  <RetourClient action={action} retours={retoursClient} peutRetourner={peut(role, LIVRER)} annulable={retourAnnulable}
                                 erreur={messages.geste === "retour" ? messages.erreur ?? null : null} />
                 ) : null}
               </section>
@@ -1140,7 +1139,7 @@ export default async function FicheCommande({
               || (etatSkanFact.actif && etatSkanFact.connecte && ["confirmee", "expediee", "livree"].includes(f.statut))) ? (
               <FactureSkanFact e={etatSkanFact} statut={f.statut} numero={f.numero} action={`/gestion/${slug}/skanfact/action`}
                 fiche={`/gestion/${slug}/commandes/${f.numero}`}
-                peutAgir={["proprietaire", "admin", "confirmateur", "preparateur"].includes(role)} url={adresseSkanFact()} maintenant={maintenant} />
+                peutAgir={peut(role, FACTURER)} url={adresseSkanFact()} maintenant={maintenant} />
             ) : null}
 
             {annulable && peut(role, CONFIRMER) ? (
@@ -1338,7 +1337,9 @@ export default async function FicheCommande({
                   {aConfirmer && peut(role, CONFIRMER) ? null : <ASavoir client={f.client} maintenant={maintenant} />}
                   <p className="text-petit discret mt-3 bo-client-depuis">
                     Client depuis le {new Date(f.client.depuis).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" })}
-                    <Link href={`/gestion/${slug}/clients/${f.client.telephone.replace(/\D/g, "")}`} className="lien">Voir sa fiche <Icone nom="droite" taille={12} /></Link>
+                    {ecranFerme(boutique, `/gestion/${slug}/clients`) ? null : (
+                      <Link href={`/gestion/${slug}/clients/${f.client.telephone.replace(/\D/g, "")}`} className="lien">Voir sa fiche <Icone nom="droite" taille={12} /></Link>
+                    )}
                   </p>
                 </>
               ) : null}
@@ -1421,13 +1422,13 @@ export default async function FicheCommande({
 
             {/* ---------------- La facture au nom d'une société ---------------- */}
             {fact && (fact.facturation || fact.reglage || fact.compte_pro) ? (
-              <CarteFacture fact={fact} action={action} peutModifier={peut(role, CONFIRMER)} />
+              <CarteFacture fact={fact} action={action} peutModifier={peut(role, NOMMER_FACTURE)} />
             ) : null}
 
             {/* ---------------- La note interne ---------------- */}
             <section className="carte" aria-labelledby="note-titre">
               <h2 id="note-titre" className="carte-titre-icone"><Icone nom="note" /> Note interne</h2>
-              {role !== "lecture" ? (
+              {role !== "lecture" && role !== "comptable" ? (
                 <form action={action} method="post" className="bo-formulaire mt-3">
                   <input type="hidden" name="action" value="note" />
                   <input type="hidden" name="note_avant" value={f.note_interne ?? ""} />

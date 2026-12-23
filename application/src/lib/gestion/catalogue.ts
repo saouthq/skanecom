@@ -144,7 +144,7 @@ export const AUTRES_MOUVEMENTS = [
 
 /** Qui modifie la fiche et les prix ; qui tient le stock. */
 export const PEUT_MODIFIER: Role[] = ["proprietaire", "admin"];
-export const PEUT_STOCKER: Role[] = ["proprietaire", "admin", "preparateur"];
+export const PEUT_STOCKER: Role[] = ["proprietaire", "admin", "preparateur", "vendeur"];
 
 /** L'état du stock d'une déclinaison, pour sa pastille. */
 export function etatStock(stock: number, seuil: number, brouillon = false): { texte: string; classe: string } {

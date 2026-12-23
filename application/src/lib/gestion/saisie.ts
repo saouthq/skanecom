@@ -11,7 +11,7 @@ import type { Role } from "@/lib/console/session";
    ========================================================================== */
 
 /** Qui saisit (la base revérifie) ; la direction seule ajuste le prix. */
-export const PEUT_SAISIR: Role[] = ["proprietaire", "admin", "confirmateur"];
+export const PEUT_SAISIR: Role[] = ["proprietaire", "admin", "confirmateur", "vendeur"];
 
 export const CANAUX: { cle: string; libelle: string; par: string; icone: NomIcone }[] = [
   { cle: "telephone", libelle: "Téléphone", par: "par téléphone", icone: "telephone" },
