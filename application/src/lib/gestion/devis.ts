@@ -53,6 +53,8 @@ export type LigneDevisGestion = {
   stock: number;
   en_vente: boolean;
   produit_id: string;
+  /** Le taux de TVA de l'article, à défaut celui de la boutique (null : aucun des deux). */
+  tva: number | null;
 };
 
 export type FicheDevis = {
@@ -68,6 +70,7 @@ export type FicheDevis = {
   note: string | null;
   motif: string | null;
   frais_livraison_millimes: number | null;
+  tva_livraison: number | null;
   total_millimes: number | null;
   commande: string | null;
   client: { id: string; nom: string | null; telephone: string; commandes: number; refus: number; niveau_risque: string; pro: string | null };

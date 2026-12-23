@@ -100,7 +100,7 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
           </Link>
         </section>
 
-        {achats.lisible ? <p className="discret st-marges"><Link className="lien" href={`/gestion/${slug}/marges`}>La valeur du stock au prix d&apos;achat, les marges</Link></p> : null}
+        {achats.lisible ? <p className="discret st-marges"><Link className="lien" href={`/gestion/${slug}/marges`}>La valeur du stock au prix d&apos;achat HT, les marges</Link></p> : null}
 
         <section className="carte" id="a-commander" aria-labelledby="t-a-commander">
           <div className="carte-tete">

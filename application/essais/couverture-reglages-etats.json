@@ -162,6 +162,27 @@
         ]
       }
     },
+    "catalogue.tva_defaut": {
+      "effet": "le taux des articles sans taux : le hors taxe, la marge, le devis d'un professionnel, la facture SkanFact ; vide, la marge reste sur le TTC",
+      "etats": {
+        "": [
+          "supabase/tests/246_tva_marges.sql » catalogue.tva_defaut vide : la boutique ne s'occupe pas de TVA",
+          "supabase/tests/246_tva_marges.sql » taux inconnu : la marge reste celle du prix TTC (comme avant)"
+        ],
+        "19": [
+          "supabase/tests/246_tva_marges.sql » catalogue.tva_defaut à 19 : la marge des articles sans taux passe au HT à 19 %"
+        ],
+        "13": [
+          "supabase/tests/246_tva_marges.sql » catalogue.tva_defaut à 13 : le HT à 13 %"
+        ],
+        "7": [
+          "supabase/tests/246_tva_marges.sql » catalogue.tva_defaut à 7 : le HT à 7 %"
+        ],
+        "0": [
+          "supabase/tests/246_tva_marges.sql » catalogue.tva_defaut à 0 : exonéré, le taux est connu"
+        ]
+      }
+    },
     "commande.achat_express": {
       "effet": "« Commander maintenant » sur la fiche (le cadre de la vitrine)",
       "etats": {

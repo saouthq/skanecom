@@ -42,7 +42,7 @@ begin
     (b, 'contact.whatsapp',                  '"21670000007"'),
     (b, 'contact.horaires',                  '"Du lundi au samedi, de 8 h à 18 h"'),
     (b, 'legal.email',                       '"contact@dewalt-tunisie.exemple.tn"'),
-    (b, 'vitrine.annonce',                   '"Boutique de démonstration · Livraison offerte dès 500 dinars, partout en Tunisie"');
+    (b, 'vitrine.annonce',                   '"Livraison offerte dès 500 dinars, partout en Tunisie"');
 
   insert into public.zones_livraison (id, boutique_id, nom_fr, frais_millimes, delai_jours_min, delai_jours_max, position) values
     ('00000000-0000-4000-8001-000000000071', b, 'Grand Tunis',         8000, 1, 2, 1),

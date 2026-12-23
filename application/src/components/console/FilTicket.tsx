@@ -33,7 +33,8 @@ export function FilTicket({ messages, pour, maintenant, numero }: {
           : m.moi ? "Vous" : (m.auteur ?? "La boutique");
         return (
           <li key={m.id} id={`m-${m.id}`} className="tk-msg" data-notre={m.cote === pour ? "" : undefined} data-interne={m.interne ? "" : undefined}>
-            <p className="tk-msg-tete">
+            {/* (un div : « Effacer » porte une boîte et un formulaire, qu'un paragraphe ne peut pas contenir) */}
+            <div className="tk-msg-tete">
               {m.interne ? <Icone nom="cle" taille={12} /> : null}
               <strong>{qui}</strong>
               <time dateTime={m.cree_le}>{quand(m.cree_le, maintenant)}</time>
@@ -42,7 +43,7 @@ export function FilTicket({ messages, pour, maintenant, numero }: {
                   texte="Son texte et sa capture disparaissent pour tout le monde, pour de bon. Il restera « message effacé », et le geste au journal."
                   action="/assistance/effacer" champs={{ numero: String(numero), message: m.id }} bouton="Effacer" />
               ) : null}
-            </p>
+            </div>
             {m.texte ? <p className="tk-msg-texte">{m.texte}</p> : null}
             {m.capture ? (
               <a className="tk-capture" href={urlFichier(m.capture)} target="_blank" rel="noopener" aria-label="Ouvrir la capture d'écran en grand">

@@ -843,3 +843,17 @@ describe("Studio, formulaire de contact, e-mail de demande", () => {
     expect(fr.courrielDemande.aPropos("Riad")).toBe("À propos de : Riad");
   });
 });
+
+describe("la recherche qui ne trouve pas tout", () => {
+  const r = Object.values(fr as unknown as Record<string, Record<string, unknown>>).find((x) => x && typeof x === "object" && "resultatsConseils" in x) as unknown as {
+    resultatsConseils: (n: number, q: string) => string; resultatsProches: (n: number, q: string) => string;
+  };
+  test("des conseils y répondent, au singulier et au pluriel", () => {
+    expect(r.resultatsConseils(1, "derby")).toBe("Aucune pièce trouvée pour « derby », mais un de nos conseils y répond");
+    expect(r.resultatsConseils(3, "derby")).toEndWith("mais 3 de nos conseils y répondent");
+  });
+  test("les noms les plus proches", () => {
+    expect(r.resultatsProches(1, "percuseuse")).toBe("Rien pour « percuseuse ». La pièce au nom le plus proche :");
+    expect(r.resultatsProches(4, "percuseuse")).toContain("Les 4 pièces au nom le plus proche");
+  });
+});

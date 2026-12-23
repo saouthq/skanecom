@@ -34,8 +34,9 @@ function Oui({ oui, titre }: { oui: boolean; titre: string }) {
     : <span className="rf-non discret" title={titre}>—<span className="sr-only">{titre} : non</span></span>;
 }
 
-export default async function Referencement() {
+export default async function Referencement({ searchParams }: { searchParams: Promise<{ ok?: string; erreur?: string }> }) {
   const { user } = await exigeAdmin();
+  const v0 = await searchParams;
   const { data, error } = await clientService().rpc("console_referencement", { p_acteur: user.id });
   if (error) throw new Error(`Référencement illisible : ${error.message}`);
   const boutiques = rangees(((data ?? { boutiques: [] }) as { boutiques: BoutiqueReferencement[] }).boutiques);
@@ -50,6 +51,8 @@ export default async function Referencement() {
         titre="Référencement"
         description="Ce que Google voit de chaque boutique : son domaine, sa validation, son flux, ses chiffres dans Search Console, ses fiches, sa vitesse. Pour le montrer au commerçant."
       />
+      {v0.ok ? <p className="message message-succes" role="status">{v0.ok}</p> : null}
+      {v0.erreur ? <p className="message message-erreur" role="alert">{v0.erreur}</p> : null}
 
       {compte.etat !== "pose" ? (
         <p className="message" role="status">
@@ -137,6 +140,12 @@ export default async function Referencement() {
                                 {NOMBRE.format(sc.periode.apparitions)} apparitions · {NOMBRE.format(sc.periode.clics)} clic{sc.periode.clics > 1 ? "s" : ""}
                                 <small className="discret"> du {JOUR.format(new Date(sc.periode.du))} au {JOUR.format(new Date(sc.periode.au))}</small>
                               </span>
+                            ) : null}
+                            {compte.etat === "pose" && b.eligible && !essai ? (
+                              <form action="/referencement/relever" method="post" className="rf-relever">
+                                <input type="hidden" name="boutique_id" value={b.id} /><input type="hidden" name="nom" value={b.nom} />
+                                <button type="submit" className="btn-lien" aria-label={`Relever ${b.nom} maintenant`}>Relever</button>
+                              </form>
                             ) : null}
                             {sc?.releve_le ? <small className="discret">relevée {quand(sc.releve_le, maintenant)}</small> : null}
                             {sc && sc.etat !== "reliee" && sc.detail ? <small className="discret rf-detail" title={sc.detail}>{sc.detail}</small> : null}

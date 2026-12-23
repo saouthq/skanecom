@@ -19,6 +19,7 @@ import {
   etatProduit,
   minimumVariante,
   prixDepuis,
+  remiseCarte,
   sePrecommande,
   valeursAxe,
   type Produit,
@@ -53,15 +54,10 @@ type Props = {
   choix?: string;
 };
 
-/** Le plus fort écart prix barré / prix parmi les variantes, en %. */
-function remise(produit: Produit): number | null {
-  let meilleure = 0;
-  for (const v of produit.variantes) {
-    if (v.prix_barre_millimes && v.prix_barre_millimes > v.prix_millimes) {
-      meilleure = Math.max(meilleure, Math.round((1 - v.prix_millimes / v.prix_barre_millimes) * 100));
-    }
-  }
-  return meilleure > 0 ? meilleure : null;
+/** Ce que dit la pastille de remise, ou null. */
+function remise(produit: Produit): string | null {
+  const r = remiseCarte(produit);
+  return r ? t.catalogue.remise(r.pourcent, r.partout) : null;
 }
 
 /** Le pluriel d'un nom d'axe : « dimensions » (déjà au pluriel : tel quel),
@@ -192,7 +188,7 @@ function CarteTechnique({ produit, tailles, prixBarres = false, prioritaire = fa
     <article className="te-carte">
       <Link className="te-carte-lien" href={`/produit/${produit.slug}${choix}`}>
         <Photo photo={photo} ratio="var(--theme-ratio-carte)" tailles={tailles ?? "(min-width: 1100px) 20vw, (min-width: 700px) 30vw, 48vw"} prioritaire={prioritaire}>
-          {reduction ? <span className="te-remise">−{reduction} %</span> : null}
+          {reduction ? <span className="te-remise">{reduction}</span> : null}
         </Photo>
         {produit.marque ? <span className="te-carte-marque">{produit.marque}</span> : null}
         <h3 className="te-carte-nom">{nom}</h3>

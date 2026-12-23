@@ -21,12 +21,12 @@ function useEtatCarte({ produitId, variantes }: Props) {
 }
 
 /** La pastille posée sur la photo (gabarit éditorial) : l'état s'il mérite un mot, sinon la remise. */
-export function MarqueurCarte({ reduction, ...carte }: Props & { reduction: number | null }) {
+export function MarqueurCarte({ reduction, ...carte }: Props & { reduction: string | null }) {
   const { etat, restant } = useEtatCarte(carte);
   const texte = etat === "precommande" ? t.precommande.etat
     : etat === "rupture" ? t.stock.epuise
     : etat === "faible" ? t.stock.faible(restant)
-    : reduction ? `−${reduction} %` : null;
+    : reduction;
   return texte ? <span className="ed-marqueur" data-etat={etat}>{texte}</span> : null;
 }
 

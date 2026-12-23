@@ -3,10 +3,13 @@
    (console et back-office), et ce qu'on en dit.
    ========================================================================== */
 
+import { lignesJournal, type EtatReglages } from "@/lib/gestion/reglages";
+import { formateMontant } from "@/lib/prix";
 import { SANS_FORMULE } from "./formules";
 import { REGLES, type Emplacement } from "./images-marque";
 import { LIBELLES_MODULES, LIBELLES_STATUT } from "./libelles";
 import { ETAPES_MISE_EN_PLACE, type CleEtape } from "./mise-en-place";
+import { LIBELLE_ETAPE, type EtapeProspect } from "./prospects";
 import { MODES_SUPPORT, type ModeSupport } from "./support";
 
 export const ACTIONS: Record<string, string> = {
@@ -109,7 +112,7 @@ export const ACTIONS: Record<string, string> = {
   "transporteur.retirer": "Transporteur retiré",
   // Les gestes des back-offices (tracés par la boutique elle-même)
   "accueil.modifier": "Accueil de la vitrine modifié",
-  "produit.supprimer": "Produit supprimé",
+  "produit.supprimer": "Produit supprimé", "produit.tva": "TVA d'un article changée",
   "commande.retour_client": "Retour d'un client", "commande.colis_perdu": "Colis refusé perdu",
   "lieu.creer": "Lieu de stock créé", "lieu.modifier": "Lieu de stock modifié", "lieu.retirer": "Lieu de stock retiré",
   "declinaison.supprimer": "Déclinaison supprimée", "fournisseur.supprimer": "Fournisseur retiré",
@@ -254,6 +257,77 @@ export function detailJournal(action: string, cible: string | null, noms: { form
   if (action === "boutique.file_relancee") return cible === "courriels" ? "E-mails de commande" : cible === "skanfact" ? "Envois à SkanFact" : cible;
   if (action.startsWith("catalogue.geste_groupe")) return GESTES_CATALOGUE[cible] ?? cible;
   return cibleLisible(cible);
+}
+
+type Etat = Record<string, unknown> | null | undefined;
+const liste = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+const prixDit = (v: unknown, sinon: string) => (typeof v === "number" ? `${formateMontant(v)} TND HT` : sinon);
+/** Au-delà, une ligne du journal devient illisible : le reste se compte. */
+const CHANGEMENTS_DITS = 4;
+
+/** Ce qui a changé, « avant → après » : un prix, une formule, un réglage — ce
+ *  qu'il faut relire le jour d'un litige (alpha, 23/12 : « Formule changée ·
+ *  Essentiel », mais depuis quoi ?). Rien à en dire : une liste vide, et la
+ *  ligne garde son détail (detailJournal). */
+export function changementsJournal(
+  l: { action: string; cible: string | null; avant?: Etat; apres?: Etat },
+  noms: { formules?: Map<string, string>; droits?: Map<string, string>; zones?: Map<string, string> } = {},
+): string[] {
+  const { avant, apres } = l;
+  const droit = (code: string) => noms.droits?.get(code) ?? code;
+  const dits: string[] = [];
+  switch (l.action) {
+    case "boutique.formule": {
+      const nom = (e: Etat) => (typeof e?.formule === "string" ? noms.formules?.get(e.formule) ?? e.formule : SANS_FORMULE);
+      if (avant && apres) dits.push(`${nom(avant)} → ${nom(apres)}`);
+      break;
+    }
+    case "boutique.statut": {
+      const nom = (e: Etat) => LIBELLES_STATUT[String(e?.statut)] ?? String(e?.statut);
+      if (avant?.statut && apres?.statut) dits.push(`${nom(avant)} → ${nom(apres)}`);
+      break;
+    }
+    case "prospect.etape": {
+      const nom = (e: Etat) => LIBELLE_ETAPE[String(e?.etape) as EtapeProspect] ?? String(e?.etape);
+      if (avant?.etape && apres?.etape) dits.push(`${l.cible ? `${l.cible} : ` : ""}${nom(avant)} → ${nom(apres)}`);
+      break;
+    }
+    case "boutique.droits": {
+      // (un droit ouvert ou fermé d'un geste : sa cible ; sinon le prix et les écarts à la formule)
+      if (l.cible) dits.push(`${droit(l.cible)} : ${avant?.[l.cible] ? "ouvert" : "fermé"} → ${apres?.[l.cible] ? "ouvert" : "fermé"}`);
+      else {
+        if (avant?.prix !== apres?.prix) dits.push(`prix ${prixDit(avant?.prix, "de la formule")} → ${prixDit(apres?.prix, "de la formule")}`);
+        const a = (avant?.exceptions ?? {}) as Record<string, boolean>;
+        const b = (apres?.exceptions ?? {}) as Record<string, boolean>;
+        const dit = (v: boolean | undefined) => (v === undefined ? "comme la formule" : v ? "ouvert" : "fermé");
+        for (const code of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
+          if (a[code] !== b[code]) dits.push(`${droit(code)} : ${dit(a[code])} → ${dit(b[code])}`);
+        }
+      }
+      break;
+    }
+    case "formule.modifier": {
+      if (avant?.nom !== apres?.nom && avant?.nom) dits.push(`${avant.nom} → ${apres?.nom}`);
+      else if (apres?.nom) dits.push(String(apres.nom));
+      if (avant?.prix !== apres?.prix) dits.push(`prix ${prixDit(avant?.prix, "à fixer")} → ${prixDit(apres?.prix, "à fixer")}`);
+      const [a, b] = [liste(avant?.droits), liste(apres?.droits)];
+      dits.push(...b.filter((d) => !a.includes(d)).map((d) => `+ ${droit(d)}`), ...a.filter((d) => !b.includes(d)).map((d) => `− ${droit(d)}`));
+      break;
+    }
+    case "reglages.modifier":
+    case "reglages.zone":
+      if (apres) dits.push(...lignesJournal({ ...l, avant: avant ?? null, apres } as EtatReglages["journal"][number], noms.zones ?? new Map(), new Map()));
+      break;
+  }
+  return dits.length > CHANGEMENTS_DITS + 1 ? [...dits.slice(0, CHANGEMENTS_DITS), `et ${dits.length - CHANGEMENTS_DITS} autres changements`] : dits;
+}
+
+/** Le détail d'une ligne : ce qui a changé, sinon ce qu'elle désigne. */
+export function detailComplet(
+  l: { action: string; cible: string | null; avant?: Etat; apres?: Etat },
+  noms: { formules?: Map<string, string>; metiers?: Map<string, string>; droits?: Map<string, string> } = {},
+): string {
+  return changementsJournal(l, noms).join(" · ") || detailJournal(l.action, l.cible, noms);
 }
 
 /** Un jour « 2026-10-05 » d'un formulaire, ou rien. */

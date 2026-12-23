@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   AUTRES_MOUVEMENTS, FILTRES_CATALOGUE, LIBELLES_MOTIF, MODES_STOCK, PEUT_MODIFIER, PEUT_STOCKER, TRIS_CATALOGUE,
-  combinaisons, etatStock, messageCatalogue, referenceProposee, valeurSaisie,
+  combinaisons, etatStock, grammesDe, messageCatalogue, poidsChamp, referenceProposee, valeurSaisie,
 } from "@/lib/gestion/catalogue";
 
 /* Le catalogue au backoffice : la pastille de stock, la saisie d'une valeur
@@ -32,6 +32,30 @@ describe("etatStock : la pastille d'une déclinaison", () => {
   test("un brouillon qui a du stock se lit comme les autres", () => {
     expect(etatStock(2, 3, true).texte).toBe("Stock bas · 2");
     expect(etatStock(20, 3, true).texte).toBe("20 en stock");
+  });
+});
+
+describe("le poids d'une pièce : saisi en kg ou en g", () => {
+  test("dans l'unité choisie, à la virgule ou au point", () => {
+    expect(grammesDe("2,5", "kg")).toBe(2500);
+    expect(grammesDe("0.045", "kg")).toBe(45);
+    expect(grammesDe("800", "g")).toBe(800);
+    expect(grammesDe("1 250", "g")).toBe(1250);
+  });
+  test("l'unité écrite avec le nombre l'emporte", () => {
+    expect(grammesDe("800 g", "kg")).toBe(800);
+    expect(grammesDe("25 KG", "g")).toBe(25000);
+  });
+  test("vide : inconnu (null) ; illisible : NaN", () => {
+    expect(grammesDe("  ", "kg")).toBeNull();
+    expect(grammesDe("lourd", "kg")).toBeNaN();
+    expect(grammesDe("-3", "kg")).toBeNaN();
+  });
+  test("relu dans son champ : en kg à partir d'un kilo, en grammes dessous", () => {
+    expect(poidsChamp(2450)).toEqual({ valeur: "2,45", unite: "kg" });
+    expect(poidsChamp(800)).toEqual({ valeur: "800", unite: "g" });
+    expect(poidsChamp(0)).toEqual({ valeur: "0", unite: "g" });
+    expect(poidsChamp(null)).toEqual({ valeur: "", unite: "kg" });
   });
 });
 
@@ -144,8 +168,8 @@ describe("messageCatalogue : les mots des refus", () => {
 });
 
 describe("les listes de l'écran", () => {
-  test("cinq filtres et six tris, aux clés uniques", () => {
-    expect(FILTRES_CATALOGUE.map((f) => f.cle)).toEqual(["tous", "publies", "brouillons", "stock_bas", "rupture"]);
+  test("six filtres et six tris, aux clés uniques", () => {
+    expect(FILTRES_CATALOGUE.map((f) => f.cle)).toEqual(["tous", "publies", "brouillons", "stock_bas", "rupture", "sans_poids"]);
     expect(new Set(TRIS_CATALOGUE.map((t) => t.cle)).size).toBe(6);
     expect(TRIS_CATALOGUE[0].cle).toBe("rayon");
   });

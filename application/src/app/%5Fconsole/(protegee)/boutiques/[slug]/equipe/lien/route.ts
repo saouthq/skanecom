@@ -1,7 +1,7 @@
 import { clientService } from "@/lib/console/service";
 import { ecriture, messageBase, versAvecErreur, vers } from "@/lib/console/http";
 import { cheminEquipe, lienBienvenue, texteLienEnvoye, texteLienImpossible } from "@/lib/console/equipe";
-import { boutiqueDe, envoyerLienParCourriel, equipeDe, jetonAcces, modeRemise, remettreLien } from "@/lib/console/equipe-serveur";
+import { boutiqueDe, envoyerLienParCourriel, equipeDe, jetonAcces, modeRemise, offreInvitation, remettreLien } from "@/lib/console/equipe-serveur";
 import { adresseGestion } from "@/lib/console/portes";
 import { origineLocale } from "@/lib/origine";
 
@@ -38,16 +38,17 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const type = membre.en_attente ? "invite" : "recovery";
     const j = await jetonAcces(ip, membre.email, type, { boutique: boutique.id });
     if (!j.ok) return versAvecErreur(retour, j.message);
+    const offre = type === "invite" ? await offreInvitation(user.id, boutique.id, membre.role) : null;
     if (remise === "courriel") {
       const origine = adresseGestion() ?? origineLocale(req);
       if (!origine) return versAvecErreur(retour, "L'adresse du backoffice n'est pas réglée : aucun e-mail ne peut partir.");
       const { error: trace } = await clientService(ip).rpc("console_tracer_lien", { p_acteur: user.id, p_boutique_id: boutique.id, p_user_id: userId });
       if (trace) return versAvecErreur(retour, trace.message);
-      const r = await envoyerLienParCourriel({ email: membre.email, lien: lienBienvenue(origine, j.jeton, type, membre.email), type }, slug);
+      const r = await envoyerLienParCourriel({ email: membre.email, lien: lienBienvenue(origine, j.jeton, type, membre.email), type, offre }, slug);
       if (!r.ok) return versAvecErreur(retour, `L'e-mail n'est pas parti (${r.raison}) : réessayez dans un instant.`);
       return vers(`${retour}?${new URLSearchParams({ ok: texteLienEnvoye(type, membre.email) })}`);
     }
-    const echec = await remettreLien(req, { acteur: user.id, ip, boutique, userId, email: membre.email, jeton: j.jeton, type });
+    const echec = await remettreLien(req, { acteur: user.id, ip, boutique, userId, email: membre.email, jeton: j.jeton, type, offre });
     if (echec) return versAvecErreur(retour, echec);
     const ok = type === "invite"
       ? `Nouvelle invitation pour ${membre.email} : l'ancien lien ne marche plus.`

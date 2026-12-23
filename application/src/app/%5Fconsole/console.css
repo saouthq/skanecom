@@ -533,6 +533,8 @@ html:has(.app-menu[open]) { overflow: hidden; }
   padding: .625rem .625rem .75rem; color: var(--ui-texte-2); font-weight: 500; white-space: nowrap;
 }
 /* Neuf onglets pour une boutique : resserrés sous 1 500 px, ils tiennent encore sur un écran de 1 366 px. */
+/* Neuf onglets et plus : sans icônes sur un écran moyen, ils tiennent tous. */
+@media (min-width: 64rem) and (max-width: 93.74rem) { .onglets:has(> :nth-child(9)) a .icone { display: none; } }
 @media (max-width: 93.74rem) { .onglets a { gap: .375rem; padding-inline: .5rem; } .onglets a[aria-current="page"]::after { inset-inline: .25rem; } }
 .onglets a .icone { color: var(--ui-texte-3); }
 .onglets a:hover { color: var(--ui-texte); }
@@ -1089,6 +1091,8 @@ html:has(.mq-pied) { scroll-padding-block-end: 6rem; }
 /* Le lien s'étire sur toute la ligne ; le menu « Plus tard » reste au-dessus. */
 .pl-vigilance-lien::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .pl-vigilance-liste .pl-plus-tard { position: relative; z-index: 1; }
+/* Le menu ouvert passe au-dessus des lignes suivantes (leur « Plus tard » porte le même rang). */
+.pl-vigilance-liste .pl-plus-tard[open] { z-index: 6; }
 .pl-vigilance-liste li:first-child { border-start-start-radius: inherit; border-start-end-radius: inherit; }
 .pl-vigilance-liste li:last-child { border-end-start-radius: inherit; border-end-end-radius: inherit; }
 .pl-vigilance-liste li + li { border-block-start: 1px solid var(--ui-bord-leger); }
@@ -1488,7 +1492,7 @@ a.sf-numero .icone { color: var(--ui-texte-3); }
 
 /* ---- Le tableau de bord de la plateforme ---- */
 .tbp-chiffres { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); margin: 0 0 1.25rem; padding: 0; list-style: none; }
-.tbp-chiffres > li { display: grid; gap: .25rem; padding: 1rem 1.125rem; }
+.tbp-chiffres > li { display: grid; align-content: start; gap: .25rem; padding: 1rem 1.125rem; }
 .tbp-chiffres > li[data-alerte] { box-shadow: inset 3px 0 0 var(--ui-rouge); }
 .tbp-libelle { font-size: .8125rem; color: var(--ui-texte-2); }
 .tbp-valeur { font-size: 1.5rem; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -1960,6 +1964,9 @@ form:has(.mt-choix input[name="metier"]:checked:not([value=""])) .nb-structure-m
 /* Cinq chiffres : sur une ligne à l'ordinateur. */
 .tbp-chiffres.rv-chiffres { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
 .rv-chiffres > li[data-niveau="attention"] { box-shadow: var(--ui-ombre-xs), inset 3px 0 0 var(--ui-ambre); }
+/* Un montant long se réduit à la largeur de sa carte : jamais contre son bord. */
+.rv-chiffres > li { container-type: inline-size; }
+.rv-chiffres .tbp-valeur { font-size: clamp(1rem, 11.5cqi, 1.5rem); }
 .rv-chiffres .tbp-valeur small { font-size: .875rem; font-weight: 500; color: var(--ui-texte-3); }
 .rv-bloc { margin-block-end: 1.25rem; }
 .rv-tete { display: grid; gap: .25rem; padding: 1rem 1.25rem .75rem; }
@@ -2521,6 +2528,7 @@ li[data-fait] > .ce-puce { background: var(--ui-vert); border-color: var(--ui-ve
 .rf-hote { display: block; font-size: .8125rem; white-space: nowrap; }
 .rf-vrai { color: var(--ui-vert); }
 .rf-oui { display: inline-flex; color: var(--ui-vert); }
+.message + .rf-compte { margin-block-start: .75rem; }
 .rf-sc { display: grid; gap: .2rem; justify-items: start; min-inline-size: 11rem; }
 .rf-sc-chiffres { font-size: .8125rem; font-variant-numeric: tabular-nums; }
 .rf-detail { max-inline-size: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

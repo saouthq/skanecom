@@ -279,7 +279,9 @@ picture > img { inline-size: 100%; block-size: 100%; object-fit: cover; }
     flex: 1; min-inline-size: 0; display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding-inline: 0;
   }
   :is(.ed-annonce, .te-utilitaire) .bandeau-defilant > :is(p, ul) > * {
-    grid-area: 1 / 1; justify-self: center; max-inline-size: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    /* Une annonce trop longue passe à la ligne, jamais coupée (« Livraison offerte dès 50… » cachait le montant) :
+       posées l'une sur l'autre, la plus haute donne la hauteur, et rien ne saute en défilant. */
+    grid-area: 1 / 1; place-self: center; max-inline-size: 100%; white-space: normal; text-align: center; text-wrap: balance;
     opacity: 0; transform: translateY(70%); pointer-events: none;
     transition: opacity .45s var(--theme-courbe, ease), transform .45s var(--theme-courbe, ease);
   }
@@ -1382,11 +1384,9 @@ html[data-gabarit=technique] .lot-piece-photo { aspect-ratio: 1; background: var
   .listing-outils form select { max-inline-size: 11rem; }
 }
 
-/* La recherche : au téléphone, quand l'en-tête porte déjà le champ (gabarit
-   technique) et le terme, le second champ de la page s'efface. */
-@media (max-width: 899px) {
-  html:has(#q-entete) .recherche-page[data-terme] { display: none; }
-}
+/* La recherche : quand l'en-tête porte déjà le champ (gabarit technique) et le terme, le second champ
+   de la page s'efface, au téléphone comme sur ordinateur (deux barres identiques l'une au-dessus de l'autre). */
+html:has(#q-entete) .recherche-page[data-terme] { display: none; }
 /* Trier les résultats, garder l'en-stock : une rangée de puces, au doigt. */
 .recherche-tri {
   display: flex; gap: .5rem; margin-block-start: 1rem; overflow-x: auto; scrollbar-width: none;

@@ -2,9 +2,14 @@
    LES ACHATS (réglage achats.suivi, migration 125200) — prix d'achat, marges,
    fournisseurs. Lisibles du propriétaire et de l'administrateur seulement :
    la base refuse les autres (private.achats_exige).
+
+   Un prix d'achat est HT, un prix de vente TTC : la marge se compte hors taxe
+   dès que le taux de TVA est connu (migration 134200) ; sinon sur le TTC,
+   comme avant, et l'écran le dit.
    ========================================================================== */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { htDe } from "@/lib/tva";
 
 export type EtatAchats = { actif: boolean; lisible: boolean };
 
@@ -20,13 +25,24 @@ export function tauxMarge(prixVente: number, cout: number | null | undefined): n
   return Math.round(((prixVente - cout) / prixVente) * 1000) / 10;
 }
 
+/** La marge d'un article : hors taxe si son taux de TVA est connu, sinon sur son prix TTC (`surTtc`). */
+export function margeArticle(prixTtc: number, cout: number | null | undefined, tva: number | null | undefined): { taux: number | null; surTtc: boolean } {
+  const ht = htDe(prixTtc, tva);
+  return { taux: tauxMarge(ht ?? prixTtc, cout), surTtc: ht === null };
+}
+
 export const libelleTaux = (t: number | null) => (t === null ? "—" : `${String(t).replace(".", ",")} %`);
 
-export type MargeCommande = { ventes: number; ventes_couvertes: number; cout: number; marge: number; lignes: number; lignes_sans_cout: number };
+/** `base` : ce que rapportent les ventes au coût connu, hors taxe quand leur taux l'est ; `…sans_tva` : combien ne le sont pas. */
+export type MargeCommande = {
+  ventes: number; ventes_couvertes: number; base: number; cout: number; marge: number;
+  lignes: number; lignes_sans_cout: number; lignes_sans_tva: number;
+};
 
 export type Marges = {
-  mois: { mois: string; ventes: number; ventes_couvertes: number; cout: number; commandes: number }[];
-  produits: { produit_id: string; produit: string; pieces: number; ventes: number; marge: number }[];
+  tva_defaut: number | null;
+  mois: { mois: string; ventes: number; ventes_couvertes: number; base: number; sans_tva: number; cout: number; commandes: number }[];
+  produits: { produit_id: string; produit: string; pieces: number; ventes: number; base: number; sans_tva: number; marge: number }[];
   stock: { valeur_achat: number; valeur_vente: number; valeur_vente_couverte: number; pieces: number; declinaisons_sans_cout: number };
 };
 
@@ -46,9 +62,9 @@ export type AchatsArrivages = {
 };
 
 const MESSAGES: Record<string, string> = {
-  role: "Seuls le propriétaire et l'administrateur voient et changent les prix d'achat.",
+  role: "Seuls le propriétaire et l'administrateur voient et changent les prix d'achat HT.",
   coupe: "Le suivi des achats est coupé : allumez-le dans Réglages → Stock et achats.",
-  prix_achat: "Prix d'achat illisible : écrivez par exemple 120,500.",
+  prix_achat: "Prix d'achat HT illisible : écrivez par exemple 120,500.",
   nom: "Le nom du fournisseur : de 2 à 80 caractères.",
   double: "Un fournisseur porte déjà ce nom.",
   introuvable: "Ce fournisseur n'existe plus.",

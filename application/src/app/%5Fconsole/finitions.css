@@ -525,6 +525,22 @@ a.tk-boutique:hover { text-decoration: underline; }
 .tk-fiche dt { color: var(--ui-texte-2); }
 .tk-fiche dd { margin: 0; min-inline-size: 0; }
 .tk-coupe { overflow-wrap: anywhere; }
+/* L'abonnement dit à côté du contrat, et ce qu'ajoutent les autres formules. */
+.cdt-offre { display: flex; gap: .625rem; align-items: flex-start; }
+.cdt-offre > svg { flex: none; margin-block-start: .1875rem; color: var(--ui-texte-3); }
+.cdt-offre a { text-decoration: underline; text-underline-offset: 2px; }
+.ab-autres { display: grid; margin: 0; padding: 0; list-style: none; }
+.ab-autres > li { display: grid; justify-items: start; gap: .5rem; padding-block: .875rem; border-block-start: 1px solid var(--ui-bord-leger); }
+.ab-autres > li:first-child { border-block-start: 0; padding-block-start: 0; }
+.ab-autre-tete { margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; inline-size: 100%; }
+.ab-autres summary { cursor: pointer; color: var(--ui-texte-2); font-size: .875rem; }
+.ab-autre-plus { margin: .5rem 0 0; padding-inline-start: 1.125rem; color: var(--ui-texte-2); font-size: .875rem; columns: 2 12rem; }
+/* Ce qu'un champ n'a pas gardé, ou la limite qui approche (LimitesTexte). */
+.limite-texte { display: block; margin-block-start: .25rem; }
+.limite-perdue { color: var(--ui-rouge); font-weight: 500; }
+.tk-rappel { padding-block-start: .75rem; border-block-start: 1px solid var(--ui-bord-leger); }
+.tk-rappel-rang { display: flex; gap: .5rem; align-items: center; }
+.tk-rappel-rang .entree { min-inline-size: 0; flex: 1 1 auto; }
 .tk-fiche-liens { margin: 0; padding-block-start: .75rem; border-block-start: 1px solid var(--ui-bord-leger); display: grid; gap: .375rem; }
 .tk-ouvrir { padding: 0; margin-block-end: 1rem; }
 .tk-ouvrir > summary { list-style: none; cursor: pointer; padding: .8125rem 1.125rem; display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .5rem; font-weight: 500; }

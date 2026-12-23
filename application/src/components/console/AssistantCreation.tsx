@@ -12,6 +12,9 @@ import { useEffect, useRef } from "react";
    · « Continuer » vérifie les champs de l'étape avant de passer à la
      suivante ; Entrée dans un champ fait de même (le formulaire ne part
      qu'à la dernière étape).
+   · Un identifiant déjà pris se dit en quittant la première étape.
+   · Choisir une formule coche les modules qu'elle comprend : le client les
+     a achetés ; ce qu'on décoche ensuite reste décoché.
    · Choisir un métier dit la structure qu'il pose ([data-structure-metier]).
    · Le domaine : seuls les champs du cas choisi comptent ([data-pour],
      les autres désactivés) ; l'adresse provisoire suit l'identifiant ; un
@@ -161,12 +164,44 @@ export function AssistantCreation({ etapeInitiale = 0 }: { etapeInitiale?: numbe
       return true;
     };
 
+    // L'identifiant, demandé à la base en quittant l'étape 1 (une base muette ne bloque pas : la création le redira).
+    let identifiantVu = "";
+    const identifiantLibre = async (): Promise<boolean> => {
+      const champ = form.elements.namedItem("slug") as HTMLInputElement | null;
+      const slug = valeur("slug").toLowerCase();
+      if (!champ || !slug || slug === identifiantVu) return true;
+      try {
+        const r = await fetch(`/nouvelle-boutique/identifiant?${new URLSearchParams({ slug })}`, { headers: { accept: "application/json" } });
+        const j = (await r.json()) as { ok: boolean; prise?: string | null };
+        if (j.ok && j.prise) {
+          champ.setCustomValidity(`« ${slug} » est déjà l'identifiant de ${j.prise} : choisissez-en un autre.`);
+          champ.reportValidity();
+          champ.addEventListener("input", () => champ.setCustomValidity(""), { once: true });
+          return false;
+        }
+        if (j.ok) identifiantVu = slug;
+      } catch { /* pas de réponse : la création le dira */ }
+      return true;
+    };
+    const suivante = async () => {
+      if (!valide(courante)) return;
+      if (courante === 0 && !(await identifiantLibre())) return;
+      montre(courante + 1);
+    };
+    const cocherFormule = () => {
+      const code = form.querySelector<HTMLInputElement>('input[name="formule"]:checked')?.value ?? "";
+      form.querySelectorAll<HTMLElement>("[data-formules]").forEach((m) => {
+        const c = m.querySelector<HTMLInputElement>('input[name="module"]');
+        if (c) c.checked = Boolean(code) && (m.dataset.formules ?? "").split(" ").includes(code);
+      });
+    };
+
     const clic = (e: MouseEvent) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>("[data-suivant], [data-precedent], [data-aller], [data-verifier-achat]");
       if (!b || !form.contains(b)) return;
       e.preventDefault();
       if (b.hasAttribute("data-verifier-achat")) { void verifierAchat(); return; }
-      if (b.hasAttribute("data-suivant")) { if (valide(courante)) montre(courante + 1); return; }
+      if (b.hasAttribute("data-suivant")) { void suivante(); return; }
       if (b.hasAttribute("data-precedent")) { montre(Math.max(0, courante - 1)); return; }
       const cible = Number(b.dataset.aller);
       // En arrière, toujours ; en avant, seulement si les étapes d'avant sont bonnes.
@@ -193,11 +228,12 @@ export function AssistantCreation({ etapeInitiale = 0 }: { etapeInitiale?: numbe
       }
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (valide(courante)) montre(courante + 1);
+      void suivante();
     };
     const change = (e: Event) => {
       const t = e.target as HTMLInputElement;
       if (t.name === "metier") disStructure();
+      if (t.name === "formule") cocherFormule();
       if (t.name === "domaine_mode") appliqueDomaine();
       if (courante === etapes.length - 1) recap();
     };

@@ -11,7 +11,7 @@ import { LIBELLES_THEME, adresseVitrine, dateJournal, jourCourt, jourTunis } fro
 import { equipeDe } from "@/lib/console/equipe-serveur";
 import { LIBELLES_ROLE } from "@/lib/gestion/libelles";
 import { formateMontant } from "@/lib/prix";
-import { detailJournal, libelleAction } from "@/lib/console/journal";
+import { detailComplet, libelleAction } from "@/lib/console/journal";
 import { hoteLocal } from "@/lib/console/etat";
 import { SANS_FORMULE, type DonneesFormules } from "@/lib/console/formules";
 import { initiales, styleAvatar } from "@/components/console/Coquille";
@@ -40,7 +40,7 @@ type Fiche = {
   domaines: { hote: string; type: string; principal: boolean; statut_certificat: string }[];
   theme: { code: string; version: number; updated_at: string } | null;
   compteurs: { produits: number; publies: number; variantes: number; categories: number };
-  journal: { at: string; action: string; cible: string | null; acteur: string | null }[];
+  journal: { at: string; action: string; cible: string | null; acteur: string | null; acteur_nom: string | null; avant: Record<string, unknown> | null; apres: Record<string, unknown> | null }[];
 };
 
 const CERTIFICAT: Record<string, { texte: string; classe: string }> = {
@@ -135,8 +135,12 @@ export default async function FicheBoutique({ params, searchParams }: {
   const etapeSuivante = (miseEnPlace as DonneesMiseEnPlace | null)?.etapes.find((e) => !e.fait) ?? null;
   // Ouverte sans un produit en vitrine : elle « tournait », disait la page.
   const vitrineVide = b.statut === "active" && (miseEnPlace as DonneesMiseEnPlace | null)?.etapes.some((e) => e.cle === "catalogue" && !e.fait);
+  // Des commandes à confirmer : ce n'est pas à nous de les confirmer. Appeler le commerçant, ou entrer l'aider.
+  const contact = (dc ?? null) as Contact | null;
+  const attente = pressants[0]?.cle === `${b.id}:attente`;
+  const numeroClient = contact?.telephone ?? contact?.whatsapp ?? null;
   const maintenantFaire: { niveau: string; texte: string; href?: string; geste?: string } = pressants.length
-    ? { niveau: pressants[0].niveau, texte: `${pressants[0].texte}${pressants.length > 1 ? ` (et ${pressants.length - 1} autre${pressants.length > 2 ? "s" : ""} signal${pressants.length > 2 ? "s" : ""} plus bas)` : ""}`, href: pressants[0].href, geste: "Voir" }
+    ? { niveau: pressants[0].niveau, texte: `${pressants[0].texte}${pressants.length > 1 ? ` (et ${pressants.length - 1} autre${pressants.length > 2 ? "s" : ""} signal${pressants.length > 2 ? "s" : ""} plus bas)` : ""}`, href: pressants[0].href, geste: attente ? "Entrer l'aider" : "Voir" }
     : vitrineVide
       ? { niveau: "attention", texte: "sa vitrine est ouverte sans un produit à vendre : importez son catalogue.", href: `/boutiques/${b.slug}/import`, geste: "Le catalogue" }
     : b.statut === "en_preparation" && etapeSuivante
@@ -162,6 +166,7 @@ export default async function FicheBoutique({ params, searchParams }: {
     : null;
   const nomsFormules = new Map(formules.formules.map((x) => [x.code, x.nom]));
   const nomsMetiers = new Map(metiers.map((m) => [m.code, m.nom]));
+  const nomsDroits = new Map(formules.droits.map((d) => [d.code, d.libelle]));
   const actifs = equipe.filter((m) => m.actif);
   const enAttente = actifs.filter((m) => m.en_attente).length;
   // Le retour d'un geste fait dans une carte s'affiche dans cette carte.
@@ -197,11 +202,12 @@ export default async function FicheBoutique({ params, searchParams }: {
       <p className="fb-maintenant" data-niveau={maintenantFaire.niveau}>
         <Icone nom={maintenantFaire.niveau === "calme" ? "succes" : "alerte"} taille={16} />
         <span><b>{maintenantFaire.niveau === "calme" ? "Rien à faire maintenant" : "À faire maintenant"}</b> : {maintenantFaire.texte}</span>
+        {attente && numeroClient ? <a href={`tel:${numeroClient}`} className="btn btn-primaire btn-petit"><Icone nom="telephone" taille={13} /> Appeler {contact?.nom ?? "le commerçant"}</a> : null}
         {maintenantFaire.href ? <Link href={maintenantFaire.href} className="btn btn-second btn-petit">{maintenantFaire.geste} <Icone nom="droite" taille={13} /></Link> : null}
       </p>
 
       <div className="grille-2 fb-tete">
-        <CarteClient slug={b.slug} boutiqueId={b.id} contact={(dc ?? null) as Contact | null} retour={retour("client")} />
+        <CarteClient slug={b.slug} boutiqueId={b.id} contact={contact} retour={retour("client")} />
         {activite ? (
           <section className="carte" aria-labelledby="t-activite" id="activite">
             <div className="carte-tete">
@@ -229,7 +235,7 @@ export default async function FicheBoutique({ params, searchParams }: {
               </ul>
             ) : <p className="aide bt-signaux-calme"><Icone nom="coche" taille={14} /> Rien à signaler.</p>}
             <div className="carte-pied">
-              <Link href={`/tableau?boutique=${b.slug}`} className="btn-lien aide inline-flex items-center gap-1 whitespace-nowrap">Au tableau de bord <Icone nom="droite" taille={12} /></Link>
+              <Link href={`/tableau?boutique=${b.slug}`} className="btn-lien aide inline-flex items-center gap-1 whitespace-nowrap">Comparer aux autres boutiques <Icone nom="droite" taille={12} /></Link>
             </div>
           </section>
         ) : null}
@@ -366,15 +372,15 @@ export default async function FicheBoutique({ params, searchParams }: {
               <>
                 <ol className="bt-journal" role="list">
                   {f.journal.map((j, i) => {
-                    const d = detailJournal(j.action, j.cible, { formules: nomsFormules, metiers: nomsMetiers });
+                    const d = detailComplet(j, { formules: nomsFormules, metiers: nomsMetiers, droits: nomsDroits });
                     return (
                       <li key={i}>
                         <p className="bt-journal-quoi"><b>{libelleAction(j.action)}</b>{d ? <span className="discret"> · {d}</span> : null}</p>
                         <p className="bt-journal-qui">
                           {j.acteur ? (
                             <span className="bt-journal-acteur">
-                              <span className="avatar" style={styleAvatar(j.acteur, { inlineSize: 20, blockSize: 20, fontSize: ".5rem" })} aria-hidden="true">{initiales(j.acteur)}</span>
-                              <span>{j.acteur}</span>
+                              <span className="avatar" style={styleAvatar(j.acteur, { inlineSize: 20, blockSize: 20, fontSize: ".5rem" })} aria-hidden="true">{initiales(j.acteur_nom ?? j.acteur)}</span>
+                              <span title={j.acteur}>{j.acteur_nom ?? j.acteur}</span>
                             </span>
                           ) : <span className="discret">—</span>}
                           <time className="tabular-nums discret" dateTime={j.at}>{dateJournal(j.at)}</time>
@@ -450,12 +456,12 @@ export default async function FicheBoutique({ params, searchParams }: {
                 <h2 id="t-formule" className="carte-titre-icone"><Icone nom="billet" /> Formule</h2>
                 <p>
                   {formule
-                    ? <>{formule.nom}{droitsBoutique?.prix_boutique == null && formule.prix !== null ? <> · {formateMontant(formule.prix)} TND / mois</> : null} · {ouvertsBoutique} droit{ouvertsBoutique > 1 ? "s" : ""} sur {formules.droits.length}</>
+                    ? <>{formule.nom}{droitsBoutique?.prix_boutique == null && formule.prix !== null ? <> · {formateMontant(formule.prix)} TND HT / mois</> : null} · {ouvertsBoutique} droit{ouvertsBoutique > 1 ? "s" : ""} sur {formules.droits.length}</>
                     : <>{SANS_FORMULE}{ecarts.retires ? "" : " : tout est ouvert"}</>}
                   {ecarts.ajoutes || ecarts.retires
                     ? <> · <b className="bt-ecarts">{[ecarts.ajoutes ? `${ecarts.ajoutes} ajouté${ecarts.ajoutes > 1 ? "s" : ""}` : null, ecarts.retires ? `${ecarts.retires} retiré${ecarts.retires > 1 ? "s" : ""}` : null].filter(Boolean).join(", ")}</b></>
                     : null}
-                  {droitsBoutique?.prix_boutique != null ? <> · son prix : {formateMontant(droitsBoutique.prix_boutique)} TND / mois</> : null}
+                  {droitsBoutique?.prix_boutique != null ? <> · son prix : {formateMontant(droitsBoutique.prix_boutique)} TND HT / mois</> : null}
                 </p>
               </div>
             </div>

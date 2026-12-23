@@ -85,6 +85,9 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
     { cle: "stock.lieux", genre: "booleen" },
     { cle: "achats.suivi", genre: "booleen" },
   ],
+  tva: [
+    { cle: "catalogue.tva_defaut", genre: "choix" },
+  ],
   equipe: [
     { cle: "equipe.preparation_restreinte", genre: "booleen" },
     { cle: "backoffice.accueil", genre: "choix" },
@@ -290,6 +293,7 @@ const LIBELLES_COURTS: Record<string, string> = {
   "stock.retour_au_colis_revenu": "Stock rendu au retour du colis",
   "stock.lieux": "Plusieurs lieux de stock",
   "achats.suivi": "Prix d'achat, marges et fournisseurs",
+  "catalogue.tva_defaut": "TVA par défaut",
   "equipe.preparation_restreinte": "La préparation sans le fichier clients",
   "commande.messages_client": "Messages au client",
   "fidelite.actif": "Fidélité",
@@ -396,6 +400,7 @@ function lisible(cle: string, v: unknown): string {
   if (cle === "sav.garantie_mois") return Number(v) > 0 ? `${v} mois` : "aucune durée";
   if (cle === "retrait.delai_heures" && Number(v) > 0) return `${v} heure${Number(v) > 1 ? "s" : ""}`;
   if (cle === "legal.retour_frais") return v === "boutique" ? "offerts par la boutique" : "à la charge du client";
+  if (cle === "catalogue.tva_defaut") return v === "" || v === null || v === undefined ? "aucune" : `${v} %`;
   if (typeof v === "boolean") return v ? "oui" : "non";
   return v === "" || v === null || v === undefined ? "vide" : String(v);
 }

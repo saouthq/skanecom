@@ -179,6 +179,8 @@ export const fr = {
     enStockSeulement: "En stock seulement",
     prixTnd: "Prix (TND)",
     aPartirDe: "dès",
+    /** La remise sur la photo d'une carte ; « jusqu'à » quand le prix affiché n'est pas celui qu'elle baisse. */
+    remise: (pourcent: number, partout: boolean) => (partout ? `−${pourcent} %` : `Jusqu'à −${pourcent} %`),
     prixMin: "Prix minimum en dinars",
     prixMax: "Prix maximum en dinars",
     trier: "Trier",
@@ -667,6 +669,11 @@ export const fr = {
     codeEmail: "Code reçu par e-mail",
     modifierEmail: "Modifier l'e-mail",
     codeIncorrectEmail: "Code incorrect ou expiré. Vérifiez l'e-mail, ou demandez un nouveau code.",
+    /** Dit après le code faux, dès qu'il ne reste plus que trois essais. */
+    essaisRestants: (n: number) => (n === 1 ? "Dernier essai avec ce code." : `Encore ${n} essais avec ce code.`),
+    codeEpuise: "Trop de codes faux. Demandez un nouveau code : celui-ci ne peut plus être essayé ici.",
+    tropDEssais: "Trop d'essais depuis cette connexion. Attendez cinq minutes, puis réessayez.",
+    verificationEchec: "Le code n'a pas pu être vérifié. Regardez votre connexion internet, puis réessayez.",
     emailEchec: "L'e-mail n'a pas pu partir. Réessayez dans un instant.",
     connecteEmail: (email: string) => `E-mail confirmé : ${email}`,
     changerEmail: "Changer d'e-mail",
@@ -1050,6 +1057,9 @@ export const fr = {
     livraisonSelon: "Livraison selon le gouvernorat",
     livraison: "Livraison",
     total: "Total du devis",
+    totalTtc: "Total du devis TTC",
+    totalHt: "Total HT",
+    tva: (taux: string) => `TVA ${taux}`,
     noteBoutique: "Le mot de la boutique",
     accepter: "Accepter et commander",
     refuser: "Refuser",
@@ -1762,7 +1772,7 @@ export const fr = {
   /** Le ruban des boutiques de démonstration (components/RubanDemonstration.tsx). */
   demonstration: {
     titre: "Boutique de démonstration",
-    fictif: "Rien n'est livré : les commandes sont fictives.",
+    fictif: "Rien n'est livré ni payé.",
     appel: "Vous voulez la même ?",
     piedAppel: "Demander ma boutique",
     feuilleTitre: "Votre boutique, comme celle-ci",
@@ -1858,7 +1868,19 @@ export const fr = {
       titrePrete: (boutique: string) => `${boutique} vous attend`,
       textePrete: (boutique: string) => `La boutique ${boutique} est créée chez SkanEcom. Choisissez votre mot de passe : vous y entrez aussitôt, depuis votre téléphone ou un ordinateur.`,
       suite: "Un premier article, une photo, un prix, et vous voyez déjà votre vitrine. Personne d'autre que vous et votre équipe ne la voit avant l'ouverture : vous pouvez tout essayer.",
+      /** Ce que coûte la boutique, dit avant le mot de passe (alpha, 23/12 : découvert après, dans les Réglages). */
+      offre: (offre: string) => `Votre abonnement : ${offre.charAt(0).toLowerCase()}${offre.slice(1)}. Vous le retrouvez à tout moment dans Réglages, Abonnement.`,
       bouton: "Choisir mon mot de passe",
+    },
+    /** L'accusé d'une demande laissée sur le site de SkanEcom (app/_site/demander). */
+    demandeRecue: {
+      sujet: "Votre demande de boutique est bien arrivée",
+      apercu: "Nous vous rappelons au numéro que vous avez laissé.",
+      titre: "Merci, c'est noté.",
+      texte: "Nous avons bien reçu votre demande. Nous vous rappelons au numéro que vous avez laissé, pour parler de votre boutique et vous montrer la démonstration de votre métier.",
+      suite: "D'ici là, réunissez ce que vous avez déjà : quelques photos de vos articles, vos prix, et la façon dont vous livrez aujourd'hui. Rien n'est obligatoire.",
+      ignorer: "Vous n'avez rien demandé ? Quelqu'un a sans doute tapé votre adresse par erreur : ignorez ce message, vous n'en recevrez pas d'autre.",
+      raison: "Vous recevez cet e-mail parce que cette adresse a été laissée sur le site de SkanEcom.",
     },
     motDePasse: {
       sujet: (marque: string) => `Nouveau mot de passe — ${marque}`,

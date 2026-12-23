@@ -1,3 +1,4 @@
+import { attendOuverture } from "@/lib/maintenance";
 import { LIBELLES_STATUT } from "./libelles";
 import type { Releve } from "./surveillance";
 
@@ -41,7 +42,16 @@ export function constats(d: DonneesDiagnostic, essai: Releve | null, maintenant:
   const out: Constat[] = [];
 
   // 1. La vitrine, essayée à l'instant.
-  if (d.maintenance || d.maintenance_plateforme) {
+  const pourEquipe = d.boutique.statut === "active" && d.maintenance !== null && attendOuverture(d.maintenance.message);
+  if (d.boutique.statut === "en_preparation") {
+    // Jamais ouverte : son adresse répond « introuvable » aux visiteurs, et c'est voulu.
+    out.push({ cle: "vitrine", titre: "Sa vitrine", niveau: "neutre", vu: "Pas encore ouverte : personne ne la voit, c'est normal pendant sa mise en place.",
+      ...(d.domaine ? {} : { faire: "Lui donner une adresse (un domaine).", lien: { href: `${fiche}#t-domaines`, libelle: "Domaines" } }) });
+  } else if (pourEquipe && !d.maintenance_plateforme) {
+    out.push({ cle: "vitrine", titre: "Sa vitrine", niveau: "neutre",
+      vu: `Ouverte pour son équipe seulement depuis le ${date(d.maintenance!.depuis)} : ses visiteurs voient « Ouverture prochaine ».`,
+      faire: "Le jour venu, « Ouvrir au public », en haut de sa fiche.", lien: { href: fiche, libelle: "Sa fiche" } });
+  } else if (d.maintenance || d.maintenance_plateforme) {
     out.push({ cle: "vitrine", titre: "Sa vitrine", niveau: "attention",
       vu: d.maintenance ? `En maintenance depuis le ${date(d.maintenance.depuis)}${d.maintenance.message ? ` (« ${d.maintenance.message} »)` : ""} : ses clients voient la page d'attente.`
         : "Toute la plateforme est en maintenance : ses clients voient la page d'attente.",
@@ -77,13 +87,13 @@ export function constats(d: DonneesDiagnostic, essai: Releve | null, maintenant:
   // 3. Son statut, ses conditions de service.
   if (d.boutique.statut !== "active") {
     const enPreparation = d.boutique.statut === "en_preparation";
-    out.push({ cle: "statut", titre: "Son statut", niveau: "panne",
+    out.push({ cle: "statut", titre: "Son statut", niveau: enPreparation ? "neutre" : "panne",
       vu: d.boutique.statut === "suspendue" ? "Suspendue : sa vitrine n'est plus servie." : `${LIBELLES_STATUT[d.boutique.statut] ?? d.boutique.statut} : sa vitrine n'est pas servie.`,
       // Une boutique en préparation n'a jamais ouvert : rien à rouvrir, aucun motif à lever.
       faire: enPreparation ? "L'ouvrir depuis l'en-tête de sa fiche, une fois sa mise en place faite." : "La rouvrir depuis l'en-tête de sa fiche, si le motif est levé.",
       lien: { href: fiche, libelle: "Sa fiche" } });
   } else {
-    out.push({ cle: "statut", titre: "Son statut", niveau: "ok", vu: d.boutique.demonstration ? "Ouverte (boutique de démonstration)." : "Ouverte." });
+    out.push({ cle: "statut", titre: "Son statut", niveau: "ok", vu: d.boutique.demonstration ? "Ouverte (boutique de démonstration)." : pourEquipe ? "Ouverte pour son équipe seulement." : "Ouverte." });
   }
   if (d.conditions.publiee && (d.conditions.acceptee ?? 0) < d.conditions.publiee) {
     out.push({ cle: "conditions", titre: "Ses conditions de service", niveau: "attention",

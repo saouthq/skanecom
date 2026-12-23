@@ -75,7 +75,7 @@ export default async function Support({ params, searchParams }: {
       ) : null}
 
       <div className="grille-2">
-        <section className="carte" aria-labelledby="t-sp-entrer">
+        <section className="carte" aria-labelledby="t-sp-entrer" id="ouvrir">
           <div className="carte-tete">
             <div>
               <h2 id="t-sp-entrer" className="carte-titre-icone">

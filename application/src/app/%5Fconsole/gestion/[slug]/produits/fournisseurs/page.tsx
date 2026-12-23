@@ -84,7 +84,7 @@ export default async function Fournisseurs({ params, searchParams }: {
             <dl className="frn-faits">
               <div><dt>Arrivages attendus</dt><dd className="tabular-nums">{f.attendus}</dd></div>
               <div><dt>Pièces à recevoir</dt><dd className="tabular-nums">{f.pieces_attendues}</dd></div>
-              <div><dt>Reste à recevoir</dt><dd>{f.montant_attendu ? <Prix millimes={f.montant_attendu} /> : <span className="discret">—</span>}</dd></div>
+              <div><dt>Reste à recevoir</dt><dd>{f.montant_attendu ? <><Prix millimes={f.montant_attendu} /> HT</> : <span className="discret">—</span>}</dd></div>
               <div><dt>Arrivages reçus</dt><dd className="tabular-nums">{f.recus}</dd></div>
             </dl>
             <details className="frn-pli" open={v.f === f.id ? true : undefined}>

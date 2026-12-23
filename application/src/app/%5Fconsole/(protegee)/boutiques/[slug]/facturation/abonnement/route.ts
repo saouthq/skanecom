@@ -1,5 +1,6 @@
 import { clientService } from "@/lib/console/service";
 import { boutiqueDe } from "@/lib/console/equipe-serveur";
+import { aujourdhui } from "@/lib/console/prospects";
 import {
   PERIODES, changerContrat, configSkanFact, contratsDuClient, creerContrat, jourLisible, montant, objetLisible, prixHT, type ContratSkanFact,
 } from "@/lib/console/skanfact";
@@ -37,6 +38,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const garder = async (contrat: string | null, objet: string | null) =>
       (await service.rpc("console_garder_contrat", { p_acteur: user.id, p_boutique_id: boutique.id, p_contrat: contrat, p_objet: objet })).error;
 
+    // Ce que le commerçant lira dans son Abonnement : quand part sa prochaine facture.
+    const echeance = (contrat: string, prochaine: string | null, periode: string) =>
+      service.rpc("console_noter_echeance", { p_boutique_id: boutique.id, p_contrat: contrat, p_prochaine: prochaine?.slice(0, 10) ?? null, p_periode: periode });
+
     if (geste === "creer") {
       const objet = String(formulaire.get("objet") ?? "").trim();
       const designation = String(formulaire.get("designation") ?? "").trim();
@@ -54,6 +59,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       if (!TAUX.includes(tva)) return refus("Choisissez le taux de TVA.");
       if (!(periode in PERIODES)) return refus("Choisissez la période.");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(prochaine)) return refus("La date de la première facture est attendue.");
+      // Une date passée ferait partir une facture tout de suite, sans qu'on l'ait voulu (alpha, 23/12).
+      if (prochaine < aujourdhui()) return refus(`Le ${jourLisible(prochaine)} est passé : la première facture part aujourd'hui ou plus tard.`);
       const r = await creerContrat(config, {
         client: lien.client, objet, periode, prochaine, emettreSeul,
         lignes: [{ designation, quantite: "1", prixUnitaire: prix, tauxTva: tva }],
@@ -65,6 +72,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       }
       const e = await garder(r.donnees.id, objet);
       if (e) return refus(`Le contrat est créé dans SkanFact, mais la console n'a pas pu le garder : ${messageBase(e)}`);
+      await echeance(r.donnees.id, prochaine, periode);
       return ok(`Abonnement créé dans SkanFact : ${montant(prix)} HT ${PERIODES[periode]}, première facture le ${jourLisible(prochaine)}${emettreSeul ? ", émise par SkanFact" : ""}.`);
     }
 
@@ -76,6 +84,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       if (!k) return versAvecErreur(retour, "Ce contrat n'est pas un contrat de ce client dans SkanFact.");
       const e = await garder(k.id, k.objet);
       if (e) return versAvecErreur(retour, messageBase(e));
+      await echeance(k.id, k.actif ? k.prochaine : null, k.periode);
       return ok(`La console suit maintenant le contrat « ${objetLisible(k.objet)} ».`);
     }
 
@@ -92,6 +101,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       await service.rpc("console_noter_abonnement", {
         p_acteur: user.id, p_boutique_id: boutique.id, p_geste: geste === "suspendre" ? "suspendu" : "repris", p_objet: r.donnees.objet,
       });
+      await echeance(lien.contrat, geste === "reprendre" ? r.donnees.prochaine : null, r.donnees.periode);
       return ok(geste === "suspendre"
         ? "Abonnement suspendu : SkanFact n'émet plus ses factures jusqu'à sa reprise."
         : `Abonnement repris : prochaine facture le ${jourLisible(r.donnees.prochaine)} (les échéances passées pendant la suspension ne sont pas facturées).`);

@@ -4,6 +4,23 @@
    dans ses réglages, et des modules que la console active.
    ========================================================================== */
 
+import { formateMontant } from "@/lib/prix";
+
+/* Le prix d'une formule est HORS TAXE : c'est celui de la facture que SkanFact établit, la TVA en plus.
+   Il se dit « HT » partout, et le TTC à côté là où un commerçant le lit (alpha, 23/12 : « 49,000 TND par
+   mois » se lisait TTC, la facture disait 58,310). */
+export const TVA_ABONNEMENT = 19;
+export const ttcAbonnement = (millimesHt: number): number => Math.round((millimesHt * (100 + TVA_ABONNEMENT)) / 100);
+
+/** Ce qu'une boutique paie (private.offre_de) : sa formule, son prix mensuel HT, sa prochaine facture. */
+export type Offre = { formule: string | null; prix: number | null; prochaine_le: string | null; periode: "mois" | "trimestre" | "annee" | null };
+
+/** « Formule Essentiel, 49,000 TND HT par mois (58,310 TND avec la TVA) » ; rien tant qu'aucun prix n'est fixé. */
+export function phraseOffre(o: Pick<Offre, "formule" | "prix"> | null | undefined): string | null {
+  if (!o || o.prix === null || o.prix === undefined) return null;
+  return `${o.formule ? `Formule ${o.formule}` : SANS_FORMULE}, ${formateMontant(o.prix)} TND HT par mois (${formateMontant(ttcAbonnement(o.prix))} TND avec la TVA)`;
+}
+
 export type Droit = {
   code: string;
   genre: "reglage" | "module";

@@ -2,6 +2,7 @@ import { parRequete } from "@/lib/par-requete";
 import { lecture } from "./lecture";
 import { configSkanFact } from "./skanfact";
 import { vigilances, type ConditionsLues, type ErreursLues, type LignePilotage, type MaintenanceLue, type Quotas, type Rappel, type Sante, type SurveillanceLue } from "./pilotage";
+import { attendOuverture } from "@/lib/maintenance";
 import { rangeVigilances, type Reportee } from "./accueil";
 import type { DonneesFormules } from "./formules";
 
@@ -24,7 +25,9 @@ export const chargeAccueil = parRequete("console.chargeAccueil", async (acteur: 
     lecture("console_maintenance", { p_acteur: acteur }),
   ]);
   if (error) throw new Error(`Boutiques illisibles : ${error.message}`);
-  const boutiques = (data ?? []) as LignePilotage[];
+  const maintenance = (dm as MaintenanceLue | null) ?? null;
+  const pourEquipe = new Set((maintenance?.boutiques ?? []).filter((x) => attendOuverture(x.message)).map((x) => x.id));
+  const boutiques = ((data ?? []) as LignePilotage[]).map((b) => (b.statut === "active" && pourEquipe.has(b.id) ? { ...b, pour_equipe: true } : b));
   const formules = (df ?? { formules: [], droits: [], boutiques: [] }) as DonneesFormules;
   const maintenant = new Date().getTime();
   const signaux = vigilances(boutiques, maintenant, {
@@ -33,7 +36,7 @@ export const chargeAccueil = parRequete("console.chargeAccueil", async (acteur: 
     quotas: (dq as Quotas | null) ?? null, surveillance: (dw as SurveillanceLue | null) ?? null,
     conditions: (dc as ConditionsLues | null) ?? null,
     erreurs: (Array.isArray(dx) ? dx : []) as ErreursLues,
-    maintenance: (dm as MaintenanceLue | null) ?? null,
+    maintenance,
   });
   const reportees = (Array.isArray(dv) ? dv : []) as Reportee[];
   return { boutiques, formules, signaux, ...rangeVigilances(signaux, reportees), maintenant };

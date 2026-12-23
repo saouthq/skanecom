@@ -6,6 +6,8 @@ import { Prix } from "@/components/Prix";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { FormDevis } from "@/components/console/FormDevis";
+import { TotauxTva } from "@/components/TotauxTva";
+import { ventilation } from "@/lib/tva";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { lienAppel, lienWhatsApp, quand, telephoneLisible } from "@/lib/gestion/libelles";
 import { formateMontant } from "@/lib/prix";
@@ -47,6 +49,11 @@ export default async function FicheDevisBackoffice({
   const maintenant = new Date();
   const prenom = (d.client.nom ?? "").split(/\s+/)[0] || "";
   const totalAvecFrais = d.total_millimes !== null ? d.total_millimes + (d.frais_livraison_millimes ?? 0) : null;
+  // Le devis d'une société : hors taxe, TVA et TTC, quand chaque article a son taux.
+  const horsTaxe = d.client.pro && d.total_millimes !== null ? ventilation([
+    ...d.lignes.map((l) => ({ ttc: (l.prix_devis_millimes ?? 0) * l.quantite, tva: l.tva })),
+    ...(d.frais_livraison_millimes ? [{ ttc: d.frais_livraison_millimes, tva: d.tva_livraison }] : []),
+  ]) : null;
   const messageWhatsApp =
     d.statut === "envoye" && totalAvecFrais !== null && d.valide_jusqu_au
       ? `Bonjour${prenom ? ` ${prenom}` : ""}, ici ${boutique.nom}. Votre devis ${d.numero} est prêt : ${formateMontant(totalAvecFrais)} TND${d.frais_livraison_millimes === null ? " (plus la livraison)" : ""}, valable jusqu'au ${jour(d.valide_jusqu_au)}. Vous le retrouvez dans « Mes commandes » sur notre boutique en ligne, pour l'accepter en un clic.`
@@ -116,7 +123,7 @@ export default async function FicheDevisBackoffice({
             </div>
           </div>
           {ouvert && chiffre ? (
-            <FormDevis action={action} lignes={d.lignes} frais={d.frais_livraison_millimes} note={d.note} version={d.version} envoye={d.statut === "envoye"} />
+            <FormDevis action={action} lignes={d.lignes} frais={d.frais_livraison_millimes} tvaLivraison={d.tva_livraison} pro={Boolean(d.client.pro)} note={d.note} version={d.version} envoye={d.statut === "envoye"} />
           ) : (
             <ul className="dv-lignes dv-lecture" role="list">
               {d.lignes.map((l) => (
@@ -131,6 +138,13 @@ export default async function FicheDevisBackoffice({
               ))}
             </ul>
           )}
+          {!(ouvert && chiffre) && totalAvecFrais !== null ? (
+            <dl className="dv-totaux dv-totaux-lecture">
+              {d.frais_livraison_millimes ? <div><dt>Livraison</dt><dd><Prix millimes={d.frais_livraison_millimes} /></dd></div> : null}
+              {horsTaxe ? <TotauxTva v={horsTaxe} /> : null}
+              <div className="dv-total"><dt>Total{horsTaxe ? " TTC" : ""}</dt><dd><Prix millimes={totalAvecFrais} /></dd></div>
+            </dl>
+          ) : null}
         </section>
 
         {ouvert && chiffre ? (

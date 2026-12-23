@@ -15,7 +15,7 @@ export type Groupe =
 
 export const GROUPES: { cle: Groupe; titre: string; icone: NomIcone; description: string }[] = [
   { cle: "commandes", titre: "Commandes", icone: "commandes", description: "Qui peut commander, le code de connexion, la confirmation." },
-  { cle: "stock", titre: "Stock et achats", icone: "colis", description: "Lieux de stock, colis refusés, prix d'achat et marges." },
+  { cle: "stock", titre: "Stock et achats", icone: "colis", description: "Lieux de stock, colis refusés, prix d'achat, marges et TVA." },
   { cle: "equipe", titre: "Équipe", icone: "equipe", description: "Ce que voit le rôle Préparation, l'écran d'arrivée." },
   { cle: "livraison", titre: "Livraison", icone: "camion", description: "Tarifs, zones, gouvernorats, poids, retrait en magasin." },
   { cle: "paiement", titre: "Paiement", icone: "billet", description: "Comment l'acheteur règle sa commande." },
@@ -30,7 +30,7 @@ export const GROUPES: { cle: Groupe; titre: string; icone: NomIcone; description
 ];
 
 const SECTION_GROUPE: Record<string, Groupe> = {
-  commandes: "commandes", stock: "stock", equipe: "equipe",
+  commandes: "commandes", stock: "stock", tva: "stock", equipe: "equipe",
   livraison: "livraison", zones: "livraison", gouvernorats: "livraison", poids: "livraison", retrait: "livraison",
   paiement: "paiement", konnect: "paiement",
   vitrine: "vitrine",
