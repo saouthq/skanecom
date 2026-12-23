@@ -352,7 +352,11 @@ export async function releverMaintenant(boutiqueId: string): Promise<{ ok: boole
   if (process.env.NEXT_PUBLIC_SANS_INDEX === "1") return { ok: false, message: "Cet environnement d'essai n'est pas référencé par Google." };
   const service = clientService();
   const { data, error } = await service.rpc("search_console_prendre_une", { p_boutique_id: boutiqueId });
-  if (error) return { ok: false, message: error.hint === "attente" || error.hint === "eligible" ? `${error.message}.` : "Le relevé n'a pas pu commencer : réessayez dans un instant." };
+  if (error) {
+    if (error.hint === "attente" || error.hint === "eligible") return { ok: false, message: `${error.message}.` };
+    console.error(`relever maintenant (${boutiqueId}) : ${error.message}`);
+    return { ok: false, message: "Le relevé n'a pas pu commencer : réessayez dans un instant." };
+  }
   const b = data as BoutiqueDue;
   let releve: Releve;
   try {
