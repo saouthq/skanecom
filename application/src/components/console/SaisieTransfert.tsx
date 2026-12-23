@@ -173,7 +173,7 @@ export function SaisieTransfert({ action, lignes, de, vers, autres, codes = {} }
         <p className="discret" aria-live="polite">
           {trop.length
             ? `${trop.length} quantité${trop.length > 1 ? "s dépassent" : " dépasse"} ce que « ${de.nom} » contient.`
-            : saisies.length ? `${pieces} pièce${pieces > 1 ? "s" : ""} · ${saisies.length} déclinaison${saisies.length > 1 ? "s" : ""}` : "Tapez ce qui part ; une case vide ne bouge pas."}
+            : saisies.length ? `${pieces} pièce${pieces > 1 ? "s" : ""} · ${saisies.length} version${saisies.length > 1 ? "s" : ""}` : "Tapez ce qui part ; une case vide ne bouge pas."}
         </p>
         <button type="submit" className="btn btn-primaire" disabled={!saisies.length || trop.length > 0}>
           <Icone nom="echange" taille={15} /> {saisies.length && !trop.length ? `Transférer ${pieces} pièce${pieces > 1 ? "s" : ""}` : "Transférer"}

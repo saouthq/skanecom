@@ -13,8 +13,8 @@ describe("messageReception — les refus de la réception", () => {
   test("aucune quantité, une quantité illisible, une déclinaison retirée, un doublon, une note trop longue", () => {
     expect(messageReception("lignes", "x")).toBe("Indiquez au moins une quantité reçue.");
     expect(messageReception("quantite", "x")).toBe("Une quantité est illisible : un nombre entier de pièces, de 1 à 100 000.");
-    expect(messageReception("variante", "x")).toBe("Une déclinaison a été retirée de la vente entre-temps : la liste est à jour.");
-    expect(messageReception("double", "x")).toBe("Une déclinaison apparaît deux fois.");
+    expect(messageReception("variante", "x")).toBe("Une version a été retirée de la vente entre-temps : la liste est à jour.");
+    expect(messageReception("double", "x")).toBe("Une version apparaît deux fois.");
     expect(messageReception("commentaire", "x")).toBe("La note est trop longue (300 caractères).");
   });
 

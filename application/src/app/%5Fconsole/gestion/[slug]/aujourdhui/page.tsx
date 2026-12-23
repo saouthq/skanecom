@@ -331,7 +331,7 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
           <div className="jd-stock-tete">
             <h2 id="jd-stock" className="carte-titre-icone"><Icone nom="alerte" /> Stock à réassortir</h2>
             <span className="aide">
-              {[e.stock.ruptures ? pluriel(e.stock.ruptures, "déclinaison épuisée", "déclinaisons épuisées") : null,
+              {[e.stock.ruptures ? pluriel(e.stock.ruptures, "version épuisée", "versions épuisées") : null,
                 e.stock.bas ? `${e.stock.bas} sous le seuil d'alerte` : null].filter(Boolean).join(" · ")}
             </span>
           </div>

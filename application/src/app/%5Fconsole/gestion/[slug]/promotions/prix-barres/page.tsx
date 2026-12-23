@@ -119,7 +119,7 @@ export default async function PrixBarres({
           <div className="carte-tete">
             <div>
               <h2 id="t-nouvelle" className="carte-titre-icone"><Icone nom="etiquette" /> Nouvelle opération</h2>
-              <p>Chaque déclinaison en vente du rayon (ses sous-rayons compris) prend le prix remisé, arrondi au dinar en dessous ; l&apos;ancien prix devient le prix barré.</p>
+              <p>Chaque version en vente du rayon (ses sous-rayons compris) prend le prix remisé, arrondi au dinar en dessous ; l&apos;ancien prix devient le prix barré.</p>
             </div>
           </div>
           <form action={action} method="post" className="pm-form">
@@ -137,9 +137,9 @@ export default async function PrixBarres({
                 {/* La clé : un select ne relit pas sa valeur par défaut ; après
                     l'aperçu, il repart de celle que l'adresse porte. */}
                 <Liste id="pb-rayon" name="rayon" defaultValue={saisie.rayon} key={saisie.rayon}>
-                  <option value="">Tout le catalogue ({pluriel(ecran.declinaisons, "déclinaison")})</option>
+                  <option value="">Tout le catalogue ({pluriel(ecran.declinaisons, "version")})</option>
                   {ecran.rayons.map((r) => (
-                    <option key={r.id} value={r.id}>{r.nom} ({pluriel(r.declinaisons, "déclinaison")})</option>
+                    <option key={r.id} value={r.id}>{r.nom} ({pluriel(r.declinaisons, "version")})</option>
                   ))}
                 </Liste>
               </div>
@@ -179,7 +179,7 @@ export default async function PrixBarres({
               <input type="hidden" name="rayon" value={saisie.rayon} />
               <input type="hidden" name="remise" value={saisie.remise} />
               <p className="pb-apercu-total">
-                <b className="tabular-nums">{pluriel(apercu.declinaisons, "déclinaison")}</b> de {pluriel(apercu.produits, "produit")} {apercu.declinaisons > 1 ? "passent" : "passe"} en prix barrés, par exemple :
+                <b className="tabular-nums">{pluriel(apercu.declinaisons, "version")}</b> de {pluriel(apercu.produits, "produit")} {apercu.declinaisons > 1 ? "passent" : "passe"} en prix barrés, par exemple :
               </p>
               <ul className="pb-exemples" role="list">
                 {apercu.exemples.map((x) => (
@@ -192,7 +192,7 @@ export default async function PrixBarres({
               </ul>
               {apercu.deja_soldees > 0 ? (
                 <p className="aide">
-                  {pluriel(apercu.deja_soldees, "déclinaison est déjà", "déclinaisons sont déjà")} dans une autre opération en cours : {apercu.deja_soldees > 1 ? "elles restent telles quelles" : "elle reste telle quelle"}.
+                  {pluriel(apercu.deja_soldees, "version est déjà", "versions sont déjà")} dans une autre opération en cours : {apercu.deja_soldees > 1 ? "elles restent telles quelles" : "elle reste telle quelle"}.
                 </p>
               ) : null}
               {!ecran.prix_barres ? (
@@ -212,8 +212,8 @@ export default async function PrixBarres({
           ) : (
             <p className="message">
               Rien à remiser ici : {apercu && apercu.deja_soldees > 0
-                ? `${pluriel(apercu.deja_soldees, "déclinaison est déjà", "déclinaisons sont déjà")} dans une opération en cours.`
-                : "aucune déclinaison en vente dans ce rayon."}
+                ? `${pluriel(apercu.deja_soldees, "version est déjà", "versions sont déjà")} dans une opération en cours.`
+                : "aucune version en vente dans ce rayon."}
             </p>
           )}
         </section>
@@ -248,7 +248,7 @@ function CarteOperation({ s, vitrine, maintenant, termine, action }: {
       <p className="pm-conditions">
         <span className="ligne-points">
           <span>{s.rayon ? <>{s.rayon.nom}{s.rayon.sous_rayons > 0 ? <span className="discret"> (et ses sous-rayons)</span> : null}</> : "Tout le catalogue"}</span>
-          <span>{pluriel(s.declinaisons, "déclinaison")} de {pluriel(s.produits, "produit")}</span>
+          <span>{pluriel(s.declinaisons, "version")} de {pluriel(s.produits, "produit")}</span>
         </span>
       </p>
       <div className="pm-chiffres">
@@ -288,7 +288,7 @@ function CarteOperation({ s, vitrine, maintenant, termine, action }: {
                 <input type="hidden" name="geste" value="terminer" />
                 <input type="hidden" name="solde_id" value={s.id} />
                 <p className="aide">
-                  {s.declinaisons > 1 ? `Les ${s.declinaisons} déclinaisons retrouvent` : "La déclinaison retrouve"} leur prix d&apos;avant, sans prix barré s&apos;il n&apos;y en avait pas. Un prix changé à la main pendant l&apos;opération reste tel qu&apos;il a été saisi.
+                  {s.declinaisons > 1 ? `Les ${s.declinaisons} versions retrouvent` : "La version retrouve"} leur prix d&apos;avant, sans prix barré s&apos;il n&apos;y en avait pas. Un prix changé à la main pendant l&apos;opération reste tel qu&apos;il a été saisi.
                 </p>
                 <button className="btn btn-primaire"><Icone nom="coche" taille={15} /> Terminer et rendre les prix</button>
               </form>

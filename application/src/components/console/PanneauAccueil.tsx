@@ -454,7 +454,7 @@ function Reglages({
             {s.produit && !accueil.catalogue.some((c) => c.slug === s.produit) ? <option value={s.produit}>{s.produit} (plus publiée)</option> : null}
             {accueil.catalogue.map((c) => <option key={c.slug} value={c.slug}>{c.nom}</option>)}
           </select>
-          <p className="aide">Ses photos, ses déclinaisons et son prix viennent de sa fiche : on la met au panier sans quitter l&apos;accueil.</p>
+          <p className="aide">Ses photos, ses versions et son prix viennent de sa fiche : on la met au panier sans quitter l&apos;accueil.</p>
         </div>
       ) : null}
 

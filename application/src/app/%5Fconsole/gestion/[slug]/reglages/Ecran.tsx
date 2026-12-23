@@ -286,7 +286,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
     ...(retraitIncomplet ? [{ groupe: "livraison" as Groupe, ancre: "retrait", texte: "Retrait en magasin : l'adresse ou la ville du magasin manque" }] : []),
     ...modulesAFinir.map((m) => ({ groupe: null, href: lienModule(slug, m.module), texte: phraseModule(m) })),
     ...(parZone && sansZone ? [{ groupe: "livraison" as Groupe, ancre: "gouvernorats", texte: `${sansZone} gouvernorat${sansZone > 1 ? "s" : ""} sans zone, au tarif fixe` }] : []),
-    ...(auPoids && sansPoids ? [{ groupe: "livraison" as Groupe, ancre: "poids", texte: `${sansPoids} déclinaison${sansPoids > 1 ? "s" : ""} sans poids : 0 kg dans le supplément` }] : []),
+    ...(auPoids && sansPoids ? [{ groupe: "livraison" as Groupe, ancre: "poids", texte: `${sansPoids} version${sansPoids > 1 ? "s" : ""} sans poids : 0 kg dans le supplément` }] : []),
   ];
 
   const resumes: Record<Groupe, string> = {
@@ -617,7 +617,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                   <Alternative
                     nom="stock.lieux" legende="Où est rangé le stock" valeur={v("stock.lieux") ? "1" : "0"}
                     options={[
-                      { valeur: "0", titre: "Un seul stock", aide: "Tout est au même endroit : une quantité par déclinaison, rien de plus à tenir." },
+                      { valeur: "0", titre: "Un seul stock", aide: "Tout est au même endroit : une quantité par taille ou couleur, rien de plus à tenir." },
                       { valeur: "1", titre: "Plusieurs lieux (dépôt, magasin, réserve)", aide: "Vous nommez vos lieux dans Stock → Lieux. Chaque réception, inventaire ou casse se fait dans un lieu, et vous transférez des pièces de l'un à l'autre. La vitrine vend toujours le total." },
                     ]}
                   />
@@ -625,7 +625,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     nom="achats.suivi" legende="Les achats" valeur={v("achats.suivi") ? "1" : "0"}
                     options={[
                       { valeur: "0", titre: "Seulement les prix de vente", aide: "Le backoffice ne parle ni de prix d'achat ni de marge. Un arrivage reçu en partie se clôt sur ce qui est venu." },
-                      { valeur: "1", titre: "Prix d'achat, marges et fournisseurs", aide: "Un prix d'achat par déclinaison (moyen, recalculé à chaque arrivage), la marge de chaque commande et du mois, la valeur du stock, vos fournisseurs. Un arrivage reçu en partie laisse un reliquat attendu. Visible du propriétaire et de l'administrateur seulement." },
+                      { valeur: "1", titre: "Prix d'achat, marges et fournisseurs", aide: "Un prix d'achat par version (moyen, recalculé à chaque arrivage), la marge de chaque commande et du mois, la valeur du stock, vos fournisseurs. Un arrivage reçu en partie laisse un reliquat attendu. Visible du propriétaire et de l'administrateur seulement." },
                     ]}
                   />
                 </fieldset>
@@ -832,7 +832,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                   : "Préparées ici, les tranches ne s'appliquent qu'avec « Supplément selon le poids du colis » (ci-dessus)."}>
                 {sansPoids ? (
                   <p className={`message ${auPoids ? "rg-manque" : ""} rg-poids-manque`} role="note">
-                    {sansPoids} déclinaison{sansPoids > 1 ? "s actives" : " active"} sans poids : {sansPoids > 1 ? "elles comptent" : "elle compte"} pour 0 kg.{" "}
+                    {sansPoids} version{sansPoids > 1 ? "s actives" : " active"} sans poids : {sansPoids > 1 ? "elles comptent" : "elle compte"} pour 0 kg.{" "}
                     <a href={`/gestion/${slug}/produits`}>Renseigner au catalogue</a>
                   </p>
                 ) : null}
@@ -1036,12 +1036,12 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                   <h3 className="rg-sous-titre">Pour trouver une pièce</h3>
                   <ul className="rg-inters" role="list">
                     <Interrupteur cle="catalogue.recherche_phrase" ferme={ferme("catalogue.recherche_phrase")} valeur={Boolean(v("catalogue.recherche_phrase"))} titre="Recherche en phrase"
-                      aide="« Valise cabine noire à moins de 200 dinars » : la recherche en tire le rayon, la taille, la couleur et le prix, les montre au client et filtre d'après eux. Elle ne comprend que vos rayons et vos déclinaisons ; le client peut toujours chercher mot pour mot." />
+                      aide="« Valise cabine noire à moins de 200 dinars » : la recherche en tire le rayon, la taille, la couleur et le prix, les montre au client et filtre d'après eux. Elle ne comprend que vos rayons et vos versions ; le client peut toujours chercher mot pour mot." />
                   </ul>
                   <h3 className="rg-sous-titre">Sur les fiches et les cartes</h3>
                   <ul className="rg-inters" role="list">
                     <Interrupteur cle="catalogue.afficher_prix_barres" ferme={ferme("catalogue.afficher_prix_barres")} valeur={Boolean(v("catalogue.afficher_prix_barres"))} titre="Afficher les prix barrés"
-                      aide="L'ancien prix, barré, à côté du prix payé — pour les déclinaisons qui en ont un." />
+                      aide="L'ancien prix, barré, à côté du prix payé — pour les versions qui en ont un." />
                     <Interrupteur cle="catalogue.ajout_carte" ferme={ferme("catalogue.ajout_carte")} valeur={Boolean(v("catalogue.ajout_carte"))} titre="Ajouter au panier depuis la carte"
                       aide="Un « + » sur la photo de chaque carte met la pièce au panier sans ouvrir sa fiche ; s'il y a un choix (taille, couleur, format : huit au plus), il se fait sur la photo." />
                     <Interrupteur cle="catalogue.marque_carte" ferme={ferme("catalogue.marque_carte")} valeur={Boolean(v("catalogue.marque_carte"))} titre="Marque sur les cartes"
@@ -1049,7 +1049,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     <Interrupteur cle="catalogue.filtres_rapides" ferme={ferme("catalogue.filtres_rapides")} valeur={Boolean(v("catalogue.filtres_rapides"))} titre="Filtre rapide au-dessus des listes"
                       aide="La pointure, la taille ou le format, en pastilles au-dessus de chaque rayon : un geste pour ne voir que sa pointure, sans ouvrir les filtres. (Les structures Éditoriale, Bento, Immersif.)" />
                     <Interrupteur cle="catalogue.guide_pointures" ferme={ferme("catalogue.guide_pointures")} valeur={Boolean(v("catalogue.guide_pointures"))} titre="Guide des pointures"
-                      aide="Sur la fiche d'un soulier (une déclinaison « pointure »), sous le choix de la pointure : la longueur de pied de chaque pointure, et comment se mesurer." />
+                      aide="Sur la fiche d'un soulier (une version « pointure »), sous le choix de la pointure : la longueur de pied de chaque pointure, et comment se mesurer." />
                     <Interrupteur cle="catalogue.achetes_ensemble" ferme={ferme("catalogue.achetes_ensemble")} valeur={Boolean(v("catalogue.achetes_ensemble"))} titre="Souvent achetés ensemble"
                       aide="Sous la fiche et dans le tiroir du panier, les pièces que vos clients prennent avec celle-ci, d'après les commandes des six derniers mois." />
                     <Interrupteur cle="catalogue.favoris" ferme={ferme("catalogue.favoris")} valeur={Boolean(v("catalogue.favoris"))} titre="Les favoris"

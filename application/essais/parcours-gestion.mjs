@@ -754,7 +754,7 @@ if (section("2")) {
       "« Tout » prend ce que le lieu a du modèle ; le bouton dit le nombre");
     await capture(page, "gestion-transfert-en-serie");
     await envoie(page.getByRole("button", { name: /^Transférer 2 pièces/ }));
-    verifie((await ok()).includes("2 pièces (1 déclinaison) transférées de « Dépôt » vers « Magasin »"), `le lot est transféré (« ${await ok()} »)`);
+    verifie((await ok()).includes("2 pièces (1 version) transférées de « Dépôt » vers « Magasin »"), `le lot est transféré (« ${await ok()} »)`);
     verifie((await page.locator(".vide").innerText().catch(() => "")).includes("« Dépôt » est vide") && (await page.locator(".tr-de").innerText()).replace(/\s+/g, " ").includes("Dépôt 0"),
       "le dépôt est vide : la page le dit, et propose un autre lieu de départ");
     await page.goto(`${C}/gestion/maymar/reglages/stock`, { waitUntil: "networkidle" });
@@ -847,12 +847,12 @@ if (section("2")) {
       "Entrée passe à la déclinaison suivante (sans envoyer)");
     await tape(page, "6");
     verifie((await lignes.nth(0).locator(".rc-stock").innerText()).includes(`→ ${avant[0] + 10}`), "le nouveau stock s'affiche avant l'envoi");
-    verifie((await page.locator(".rc-total").innerText()).includes("16 pièces sur 2 déclinaisons"), "le total de l'arrivage suit la saisie");
+    verifie((await page.locator(".rc-total").innerText()).includes("16 pièces sur 2 versions"), "le total de l'arrivage suit la saisie");
     await clic(page, page.locator(".rc-note"));
     await tape(page, "BL 2026-114");
     await capture(page, "gestion-reception");
     await envoie(page.getByRole("button", { name: "Enregistrer la réception" }));
-    verifie((await ok()).includes("16 pièces sur 2 déclinaisons"), `« ${await ok()} »`);
+    verifie((await ok()).includes("16 pièces sur 2 versions"), `« ${await ok()} »`);
     // Sans rechargement : le filtre reste posé, sur la valise qu'on vient de recevoir.
     verifie(await page.locator(".rc-filtre input").inputValue() === "business" && await visibles.count() === 1, "le filtre reste : la valise business, toujours sous les yeux");
     const apres = await Promise.all([0, 1].map(async (i) => Number((await lignes.nth(i).locator(".rc-stock").innerText()).match(/(\d+) en stock/)[1])));
@@ -2582,7 +2582,7 @@ if (section("4bis")) {
     const apercu = page.locator("#apercu");
     await apercu.waitFor({ timeout: 8000 }).catch(() => {});
     const texteApercu = (await apercu.innerText().catch(() => "")).replace(/\s+/g, " ");
-    verifie(texteApercu.includes("8 déclinaisons") && texteApercu.includes("199,000") && texteApercu.includes("159,000 TND"),
+    verifie(texteApercu.includes("8 versions") && texteApercu.includes("199,000") && texteApercu.includes("159,000 TND"),
       `« Voir ce que ça change » : huit déclinaisons, des exemples de prix (${texteApercu.slice(0, 110)})`);
     verifie(await page.evaluate(() => document.activeElement?.id === "apercu"), "l'écran va à l'aperçu, le focus aussi");
     verifie((await page.locator("#t-en-cours .compte-onglet").innerText()).trim() === "0", "rien n'est encore lancé");
@@ -2590,7 +2590,7 @@ if (section("4bis")) {
     await capture(page, "gestion-prix-barres-apercu");
     await t.envoie(page, apercu.getByRole("button", { name: /Lancer à −20\s%/ }));
     const lancee = (await page.locator(".message-succes").first().innerText()).replace(/\s+/g, " ");
-    verifie(lancee.includes("« Promo de la rentrée » lancée : 8 déclinaisons à −20 %") && lancee.includes("affiche maintenant les prix barrés"),
+    verifie(lancee.includes("« Promo de la rentrée » lancée : 8 versions à −20 %") && lancee.includes("affiche maintenant les prix barrés"),
       `lancée : la page le dit (${lancee.slice(0, 90)}…)`);
     const operation = page.locator(".pm-carte", { hasText: "Promo de la rentrée" });
     const vue = await page.waitForFunction(() => {

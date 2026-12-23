@@ -175,7 +175,7 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
               <b>« {inconnu.code} » n&apos;est encore sur aucune fiche.</b>{" "}
               {associer
                 ? <>Cherchez l&apos;article qu&apos;il désigne, puis touchez <b>C&apos;est lui</b> sur sa ligne : le code est enregistré sur sa fiche{inconnu.compter ? ", et la pièce comptée" : ""}.</>
-                : <>Ouvrez la fiche de l&apos;article (Catalogue), onglet « Prix et stock » : chaque déclinaison a son champ « Code-barres ».</>}
+                : <>Ouvrez la fiche de l&apos;article (Catalogue), onglet « Prix et stock » : chaque version a son champ « Code-barres ».</>}
             </p>
             {rattache.erreur ? <p className="rc-inconnu-erreur">{rattache.erreur}</p> : null}
             <button type="button" className="lien" onClick={() => { setInconnu(null); setRattache({ envoi: null, erreur: null }); }}>Ne pas le rattacher</button>
@@ -272,7 +272,7 @@ export function FormReception({ action, produits, filtreInitial = "", produit = 
             "Tapez les quantités reçues."
           ) : (
             <>
-              <b className="tabular-nums">{pieces}</b> pièce{pieces > 1 ? "s" : ""} sur <b className="tabular-nums">{saisies.length}</b> déclinaison{saisies.length > 1 ? "s" : ""}
+              <b className="tabular-nums">{pieces}</b> pièce{pieces > 1 ? "s" : ""} sur <b className="tabular-nums">{saisies.length}</b> version{saisies.length > 1 ? "s" : ""}
             </>
           )}
           {negatives ? <span className="rc-invalide"> · {negatives} quantité{negatives > 1 ? "s" : ""} négative{negatives > 1 ? "s" : ""} : on reçoit des pièces, en chiffres positifs</span> : null}

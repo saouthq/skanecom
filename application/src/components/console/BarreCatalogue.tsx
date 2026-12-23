@@ -165,7 +165,7 @@ export function BarreCatalogue({ formulaire, total, rayons, marques }: {
       <div id="cl-supprimer" popover="auto" className="confirmation" role="dialog" aria-labelledby="cl-supprimer-titre">
         <p id="cl-supprimer-titre" className="confirmation-titre">Supprimer {produits} ?</p>
         <p className="confirmation-texte">
-          Ils quittent le catalogue avec leurs déclinaisons, leurs photos et leur stock. Les commandes passées gardent leurs lignes.
+          Ils quittent le catalogue avec leurs versions, leurs photos et leur stock. Les commandes passées gardent leurs lignes.
           Un produit encore engagé (commande ou devis en cours, lot) est gardé.
         </p>
         <p className="confirmation-texte cl-avertir">La suppression ne s&apos;annule pas. Pour ne plus vendre, « Brouillon » suffit.</p>

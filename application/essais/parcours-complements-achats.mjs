@@ -431,7 +431,7 @@ await etape("annoncer le conteneur : fournisseur, prix d'achat, quantités", asy
   }
   await form.getByRole("searchbox", { name: "Filtrer les produits" }).fill("");
   const total = espaces(await form.locator(".rc-total").innerText());
-  verifie(total.startsWith("10 pièces sur 2 déclinaisons") && millimes(total.split("·")[1] ?? "") === commande((x) => x.annonce),
+  verifie(total.startsWith("10 pièces sur 2 versions") && millimes(total.split("·")[1] ?? "") === commande((x) => x.annonce),
     `le pied fait le compte : pièces, déclinaisons, montant au prix d'achat (« ${total} »)`);
   await capture(page, "achats-annoncer");
   await envoie(form.getByRole("button", { name: "Annoncer l'arrivage" }));
@@ -473,7 +473,7 @@ await etape("changer l'arrivage : la date glisse, une quantité revue par le fou
   await clic(page, ligneA.locator(".rc-quantite"));
   await tape(page, String(A.change));
   const total = espaces(await form.locator(".rc-total").innerText());
-  verifie(total.startsWith("11 pièces sur 2 déclinaisons") && millimes(total.split("·")[1] ?? "") === commande((x) => x.change), `le pied suit (« ${total} »)`);
+  verifie(total.startsWith("11 pièces sur 2 versions") && millimes(total.split("·")[1] ?? "") === commande((x) => x.change), `le pied suit (« ${total} »)`);
   await capture(page, "achats-arrivage-changer");
   await envoie(form.getByRole("button", { name: "Enregistrer les changements" }));
   await page.waitForURL(/\/produits\/arrivages\?/);
@@ -1044,7 +1044,7 @@ await etape("leur fiche : le stock et le prix d'achat d'avant", async () => {
     if (a.coutAvant !== null) { await clic(page, champ); await tape(page, tape3(a.coutAvant)); }
     const prix = millimes(await v.locator("input[name=prix]").inputValue());
     await envoie(v.locator("form.var-prix").getByRole("button", { name: "Enregistrer" }));
-    verifie((await message(page)).includes(`Déclinaison enregistrée : ${tape3(prix)} TND`), `${x.sku} : enregistrée (« ${espaces(await message(page))} »)`);
+    verifie((await message(page)).includes(`Version enregistrée : ${tape3(prix)} TND`), `${x.sku} : enregistrée (« ${espaces(await message(page))} »)`);
     await onglet(page, "Prix et stock");
     const relu = await champ.inputValue();
     const marge = espaces(await v.locator(".var-marge").innerText());

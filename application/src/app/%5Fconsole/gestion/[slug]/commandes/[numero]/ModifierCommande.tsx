@@ -32,7 +32,7 @@ type Chiffrage = {
 };
 
 const REFUS: Record<string, string> = {
-  stock: "Pas assez de stock pour une des lignes : baissez la quantité ou choisissez une autre déclinaison.",
+  stock: "Pas assez de stock pour une des lignes : baissez la quantité ou choisissez une autre version.",
   facturee: "Elle est déjà facturée dans SkanFact : la modifier changerait la facture. Annulez-la et ressaisissez-la.",
   devis: "Elle vient d'un devis accepté (prix et frais négociés) : la modifier les remettrait au tarif du jour. Annulez-la et ressaisissez-la.",
   ligne_retiree: "Un article de la commande n'est plus au catalogue : la modifier le ferait disparaître. Annulez-la et ressaisissez-la.",
@@ -169,7 +169,7 @@ export function ModifierCommande({ slug, numero, lignes }: { slug: string; numer
               <span className="bo-modif-nom">{l.produit}</span>
               {l.choix.length > 1 ? (
                 <label className="bo-modif-champ">
-                  <span className="sr-only">Déclinaison de {l.produit}</span>
+                  <span className="sr-only">Version de {l.produit}</span>
                   <select className="entree" value={c.variante_id} disabled={c.retiree} onChange={(e) => change(i, { variante_id: e.target.value })}>
                     {l.choix.map((x) => (
                       <option key={x.variante_id} value={x.variante_id} disabled={x.disponible <= 0}>

@@ -45,7 +45,7 @@ const PROBLEMES: Record<Probleme, { court: string; titre: string; pourquoi: stri
   photo: { court: "Sans photo", titre: "Sans photo", gravite: "bloquant",
     pourquoi: "Google refuse un produit sans photo dans son flux, et personne ne clique sur une fiche vide." },
   prix: { court: "Sans prix", titre: "Sans prix", gravite: "bloquant",
-    pourquoi: "Aucune déclinaison en vente n'a de prix : la fiche n'entre pas dans le flux." },
+    pourquoi: "Aucune version en vente n'a de prix : la fiche n'entre pas dans le flux." },
   description: { court: "Description trop courte", titre: "Description absente ou trop courte", gravite: "important",
     pourquoi: "Moins de 80 caractères : Google n'a rien à lire, et un assistant n'a rien à citer. Quelques phrases suffisent — la rédaction peut les proposer." },
   marque: { court: "Sans marque", titre: "Sans marque", gravite: "important",

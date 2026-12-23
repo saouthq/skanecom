@@ -270,7 +270,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       const { data, error } = await sb.rpc("gestion_transferer_stock", {
         p_boutique_id: b, p_variante_id: vid, p_de: texte("de") || null, p_vers: texte("vers") || null, p_quantite: quantite, p_note: texte("commentaire") || null,
       });
-      if (error) return retour(["lieu", "stock", "quantite"].includes(error.hint ?? "") ? `${error.message}.` : messageCatalogue(error.hint, error.message));
+      if (error) return retour(["lieu", "stock", "quantite"].includes(error.hint ?? "") ? `${messageCatalogue(undefined, error.message)}.` : messageCatalogue(error.hint, error.message));
       const t = data as { de: string; vers: string; quantite: number; reste: number; la_bas: number };
       return retour(`${t.quantite} pièce${t.quantite > 1 ? "s" : ""} transférée${t.quantite > 1 ? "s" : ""} : il en reste ${t.reste} à « ${t.de} », ${t.la_bas} à « ${t.vers} ».`, true);
     }
@@ -402,7 +402,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       // Une déclinaison créée par erreur : elle quitte le produit. Refusée pour la dernière, ou tant
       // qu'une commande ou un devis en cours la porte (la base dit pourquoi).
       const { data, error } = await sb.rpc("gestion_supprimer_declinaison", { p_boutique_id: b, p_variante_id: texte("variante_id") });
-      if (error) return ici("t-declinaisons")(error.hint === "retenu" ? `${error.message}.` : messageCatalogue(error.hint, error.message));
+      if (error) return ici("t-declinaisons")(error.hint === "retenu" ? `${messageCatalogue(undefined, error.message)}.` : messageCatalogue(error.hint, error.message));
       const fait = data as { libelle: string; stock: number; fichiers: string[] };
       await Promise.all((fait.fichiers ?? []).map((chemin) =>
         retirerPhoto(chemin).catch((e) => console.error("déclinaison supprimée : retrait du fichier en échec", chemin, e))));
@@ -413,7 +413,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       // Le produit quitte le catalogue ; ses commandes passées gardent leurs lignes. Refusé tant qu'il
       // est dans une commande ou un devis en cours, ou dans un lot (la base dit pourquoi).
       const { data, error } = await sb.rpc("gestion_supprimer_produit", { p_boutique_id: b, p_produit_id: id });
-      if (error) return ici()(error.hint === "retenu" ? `${error.message}.` : messageCatalogue(error.hint, error.message));
+      if (error) return ici()(error.hint === "retenu" ? `${messageCatalogue(undefined, error.message)}.` : messageCatalogue(error.hint, error.message));
       const fait = data as { nom: string; fichiers: string[] };
       // Ses photos que plus rien n'emploie quittent le dépôt (un échec ne défait pas la suppression).
       await Promise.all((fait.fichiers ?? []).map((chemin) =>

@@ -229,7 +229,7 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
                 <h2 id="t-hors-vente" className="carte-titre-icone"><Icone nom="colis" /> Du stock que la vitrine ne propose pas</h2>
                 <p>
                   {pl(c.hors_vente_pieces ?? horsVente.reduce((n, h) => n + h.stock, 0), "pièce", "pièces")} sur {pl(c.hors_vente_references ?? horsVente.length, "référence", "références")} :
-                  une déclinaison mise hors vente, ou un produit retiré de la vitrine. Elles ne comptent pas dans les chiffres du haut.
+                  une version mise hors vente, ou un produit retiré de la vitrine. Elles ne comptent pas dans les chiffres du haut.
                 </p>
               </div>
             </div>
@@ -239,7 +239,7 @@ export default async function Stock({ params }: { params: Promise<{ slug: string
                   <span className="ss-vignette" aria-hidden="true">{h.photo ? <Image src={urlFichier(h.photo)} alt="" width={44} height={44} /> : null}</span>
                   <span className="ss-produit">
                     <Link href={`${catalogue}/${h.produit_id}`}><span className="ss-nom">{h.nom}</span>{h.libelle ? <b className="ss-decl">{h.libelle}</b> : null}</Link>
-                    <span className="discret">{[h.sku, h.raison === "produit" ? "produit hors vitrine" : "déclinaison hors vente"].filter(Boolean).join(" · ")}</span>
+                    <span className="discret">{[h.sku, h.raison === "produit" ? "produit hors vitrine" : "version hors vente"].filter(Boolean).join(" · ")}</span>
                   </span>
                   <span className="st-dort"><b className="tabular-nums">{h.stock} en stock</b></span>
                   <span className="st-valeur tabular-nums">{formateMontant(h.valeur_millimes)} <span className="discret">TND</span></span>

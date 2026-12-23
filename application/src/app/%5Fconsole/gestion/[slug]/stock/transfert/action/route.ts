@@ -45,7 +45,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   if (error) return retour(["lieu", "stock", "quantite"].includes(error.hint ?? "") ? `${error.message}.` : messageCatalogue(error.hint, error.message));
   const r = data as { declinaisons: number; pieces: number; de: string; vers: string };
   return retour(
-    `${r.pieces} pièce${r.pieces > 1 ? "s" : ""} (${r.declinaisons} déclinaison${r.declinaisons > 1 ? "s" : ""}) transférée${r.pieces > 1 ? "s" : ""} de « ${r.de} » vers « ${r.vers} ». Le journal du stock garde le détail.`,
+    `${r.pieces} pièce${r.pieces > 1 ? "s" : ""} (${r.declinaisons} version${r.declinaisons > 1 ? "s" : ""}) transférée${r.pieces > 1 ? "s" : ""} de « ${r.de} » vers « ${r.vers} ». Le journal du stock garde le détail.`,
     true,
   );
 }

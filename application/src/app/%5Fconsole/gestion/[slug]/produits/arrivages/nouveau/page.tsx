@@ -43,7 +43,7 @@ export default async function NouvelArrivage({
       <EnTetePage
         avant={<Link href={`${catalogue}/arrivages`}><Icone nom="retour" taille={14} /> Arrivages</Link>}
         titre="Annoncer un arrivage"
-        description="Ce que le conteneur apporte, déclinaison par déclinaison, et quand. Les pièces épuisées se précommandent dès l'annonce, si le réglage est allumé."
+        description="Ce que le conteneur apporte, version par version, et quand. Les pièces épuisées se précommandent dès l'annonce, si le réglage est allumé."
       />
       <div className="pile">
         {messages.erreur ? <p className="message message-erreur" role="alert">{messages.erreur}</p> : null}
@@ -51,7 +51,7 @@ export default async function NouvelArrivage({
           <div className="vide bo-vide">
             <span className="vide-icone"><Icone nom="colis" taille={20} /></span>
             <strong>Rien à annoncer</strong>
-            <p>Aucune déclinaison en vente pour le moment : créez d&apos;abord un produit.</p>
+            <p>Aucune version en vente pour le moment : créez d&apos;abord un produit.</p>
           </div>
         ) : (
           <FormArrivage action={`${catalogue}/arrivages/action`} produits={produits} aujourdhui={aujourdhui} suffixe="nouveau" achats={achats} initiales={initiales} />
