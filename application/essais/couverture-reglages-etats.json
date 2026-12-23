@@ -981,6 +981,43 @@
           "supabase/tests/222_expiration_commandes.sql » trente jours au plus (720 heures)"
         ]
       }
+    },
+    "livraison.delai_ailleurs": {
+      "effet": "le délai des gouvernorats sans zone, ou dont la zone n'en a pas : annoncé à la commande, et sur la vitrine pour toute la Tunisie dès que chacun en a un",
+      "etats": {
+        "vide": [
+          "supabase/tests/254_promesses_de_la_boutique.sql » rien de réglé, hors de toute zone : aucun délai",
+          "application/tests/unitaires/racine-1-boutique.test.ts » un gouvernorat hors zone : il faut le délai de « partout ailleurs »"
+        ],
+        "rempli": [
+          "supabase/tests/254_promesses_de_la_boutique.sql » hors de toute zone : le délai de partout ailleurs",
+          "application/tests/unitaires/racine-1-boutique.test.ts » un gouvernorat hors zone : il faut le délai de « partout ailleurs »"
+        ]
+      }
+    },
+    "legal.echanges": {
+      "effet": "les échanges et retours annoncés au pied de page, sur la fiche, dans les conditions de vente et les pages composées ; vidé, rien n'est promis (jamais écrit : le texte de l'apparence)",
+      "etats": {
+        "vide": [
+          "supabase/tests/254_promesses_de_la_boutique.sql » effacé n'est pas « pas encore écrit » : rien n'est promis",
+          "application/tests/unitaires/racine-1-boutique.test.ts » les échanges : le réglage écrit, sinon le texte de l'apparence"
+        ],
+        "rempli": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » les échanges : le réglage écrit, sinon le texte de l'apparence"
+        ]
+      }
+    },
+    "contact.adresse_visite": {
+      "effet": "l'adresse du siège sur la page Contact, avec l'itinéraire, ou seulement dans les textes légaux",
+      "etats": {
+        "oui": [
+          "application/tests/unitaires/racine-2-contact.test.ts » l'adresse du siège n'est pas un lieu où venir quand la boutique l'a dit"
+        ],
+        "non": [
+          "application/tests/unitaires/racine-2-contact.test.ts » l'adresse du siège n'est pas un lieu où venir quand la boutique l'a dit",
+          "supabase/tests/254_promesses_de_la_boutique.sql » une boutique créée par la console part éteinte"
+        ]
+      }
     }
   }
 }

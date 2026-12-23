@@ -314,8 +314,8 @@ function Engagements({ rang, cadre }: { rang: number; cadre: Cadre }) {
   const { livraison } = cadre;
   const faits = [
     livraison.cod ? { icone: <Billets />, titre: t.produit.payezALaLivraison, texte: t.produit.payezALaLivraisonTexte } : null,
-    livraison.delai
-      ? { icone: <Camion />, titre: livraison.delai, texte: cadre.seuilGratuiteMillimes ? t.annonce.livraisonOfferte(formatePrix(cadre.seuilGratuiteMillimes)) : (livraison.frais ?? "") }
+    livraison.titre
+      ? { icone: <Camion />, titre: livraison.titre, texte: cadre.seuilGratuiteMillimes ? t.annonce.livraisonOfferte(formatePrix(cadre.seuilGratuiteMillimes)) : (livraison.frais ?? "") }
       : null,
     livraison.cod && livraison.rappel ? { icone: <Telephone />, titre: t.produit.confirmationTelephonique, texte: t.produit.confirmationTelephoniqueTexte } : null,
     { icone: <Retour />, titre: t.produit.refusPossible, texte: t.produit.refusPossibleTexte },

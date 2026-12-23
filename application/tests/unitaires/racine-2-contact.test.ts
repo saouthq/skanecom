@@ -55,6 +55,13 @@ describe("contactDe : les moyens de joindre la boutique, lus dans ses réglages"
   test("l'e-mail (legal.email) : un lien mailto", () => {
     expect(contactDe(cadre({ reglages: { "legal.email": " contact@selma.tn " } })).email).toEqual({ href: "mailto:contact@selma.tn", lisible: "contact@selma.tn" });
   });
+  test("l'adresse du siège n'est pas un lieu où venir quand la boutique l'a dit (contact.adresse_visite, N046)", () => {
+    const r = { "legal.adresse": "14 rue de l'Olivier" };
+    expect(contactDe(cadre({ reglages: { ...r, "contact.adresse_visite": false } })).adresse).toBeNull();
+    expect(contactDe(cadre({ reglages: { ...r, "contact.adresse_visite": true } })).adresse).toBe("14 rue de l'Olivier");
+    // Le magasin de retrait, lui, se montre toujours.
+    expect(contactDe(cadre({ reglages: { ...r, "contact.adresse_visite": false }, retrait: magasin })).magasin).toEqual(magasin);
+  });
   test("l'adresse (legal.adresse), le magasin, les horaires et les réseaux sont repris", () => {
     const c = contactDe(cadre({ reglages: { "legal.adresse": "12 rue de Marseille, Tunis" }, retrait: magasin, horaires: "Du lundi au samedi", reseaux: [instagram] }));
     expect(c.adresse).toBe("12 rue de Marseille, Tunis");

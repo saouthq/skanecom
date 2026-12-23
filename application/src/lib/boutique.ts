@@ -1,8 +1,10 @@
 import { cache } from "react";
 import { supabase } from "./supabase";
 import { etiqueterBoutique } from "./cache-boutique";
-import { themeDeLaBoutique, type Theme } from "./theme";
+import { texte, themeDeLaBoutique, type Theme } from "./theme";
+import { delaisConnus, lisDelai, phraseDelai, type Delai, type DelaisConnus, type ZoneLivree } from "./delais";
 import { formatePrix } from "./prix";
+import { enPhrase, typographie } from "./typographie";
 import { reseauxDe, type Reseau } from "./reseaux";
 import { t } from "./i18n";
 import type { Categorie } from "./catalogue";
@@ -22,13 +24,7 @@ import type { Pixels } from "./pixels";
    demandent le cadre.
    ========================================================================== */
 
-export type Zone = {
-  nom_fr: string | null;
-  nom_ar: string | null;
-  frais_millimes: number;
-  delai_jours_min: number | null;
-  delai_jours_max: number | null;
-};
+export type Zone = ZoneLivree & { frais_millimes: number };
 
 export type TranchePoids = { jusqu_a_grammes: number | null; supplement_millimes: number };
 
@@ -61,7 +57,28 @@ export type Cadre = {
   fraisMillimes: number | null;
   /** Livraison offerte à partir de ce montant d'achat ; `null` = jamais. */
   seuilGratuiteMillimes: number | null;
-  livraison: { frais: string | null; delai: string | null; delaiJours: { min: number; max: number } | null; cod: boolean; rappel: boolean };
+  livraison: {
+    frais: string | null;
+    /** Le délai en une ligne : pour toute la Tunisie, ou pour la seule zone connue ; sinon rien (lib/delais.ts). */
+    delai: string | null;
+    /** Le titre au-dessus des frais : le délai, ou « Livraison partout en Tunisie » quand il dépend trop de la région. */
+    titre: string | null;
+    /** Le délai qui vaut pour tout le pays : la date annoncée sur la fiche, les données lues par Google. */
+    delaiJours: Delai | null;
+    /** Tout ce qu'on sait, zone par zone. */
+    delais: DelaisConnus;
+    /** Réglage `livraison.delai_ailleurs` : hors de toute zone, ou dans une zone sans délai. */
+    delaiAilleurs: Delai | null;
+    cod: boolean;
+    rappel: boolean;
+  };
+  /** Un gouvernorat au moins n'est dans aucune zone : il paie le tarif fixe. */
+  horsZone: boolean;
+  /** Les échanges et retours que la boutique accepte (réglage `legal.echanges` ; pas encore écrit : le texte de
+   *  son apparence). `null` : rien n'est promis, nulle part. */
+  echanges: string | null;
+  /** Le jour de ses textes légaux (AAAA-MM-JJ) : le modèle, ou un réglage qui les compose, changé après. */
+  textesLegauxLe: string | null;
   konnectActif: boolean;
   /** Réglage `commande.facture_societe` : l'acheteur peut demander une facture au nom de sa société. */
   factureSociete: boolean;
@@ -183,6 +200,8 @@ export type CadreBrut = {
   hors_zone?: boolean;
   tranches_poids: TranchePoids[] | null;
   pages?: PageDeBoutique[];
+  /** Le jour des textes légaux (migration …_delai_ailleurs). */
+  textes_legaux_le?: string;
   /** Ses conseils en ligne (migration …_conseils). */
   conseils?: number;
   demonstration?: boolean;
@@ -201,8 +220,6 @@ function reglage<T>(reglages: Record<string, unknown>, cle: string, defaut: T): 
   return valeur === undefined || valeur === null ? defaut : (valeur as T);
 }
 
-/** Le délai annoncé : l'enveloppe RÉELLE des zones, jamais un « 48 à 72 h »
- *  écrit à la main. Sans zone lisible, on n'annonce rien. */
 /** Au tarif par zone, ce que la livraison peut coûter : du moins cher au plus
  *  cher des zones actives — et le tarif fixe, si un gouvernorat n'est dans
  *  aucune. Tout à zéro : { min: 0, max: 0 }, la livraison offerte partout.
@@ -212,13 +229,6 @@ function fourchette(zones: Zone[], horsZone: boolean, fixe: number): { min: numb
   if (horsZone || frais.length === 0) frais.push(fixe);
   const max = Math.max(...frais);
   return Number.isFinite(max) ? { min: Math.min(...frais), max } : null;
-}
-
-function delai(zones: Zone[]): { min: number; max: number } | null {
-  const mins = zones.map((z) => z.delai_jours_min).filter((d): d is number => d !== null);
-  const maxs = zones.map((z) => z.delai_jours_max).filter((d): d is number => d !== null);
-  if (mins.length === 0 || maxs.length === 0) return null;
-  return { min: Math.min(...mins), max: Math.max(...maxs) };
 }
 
 /** La boutique publique, lue en base. Le client coupe une requête au bout de
@@ -271,7 +281,10 @@ export function cadreDe(brut: CadreBrut): Cadre {
   const fraisMillimes = Number(reglage(reglages, "livraison.frais_fixes_millimes", 0));
   const seuil = Number(reglage(reglages, "livraison.seuil_gratuite_millimes", 0));
   const seuilTexte = seuil > 0 ? formatePrix(seuil) : undefined;
-  const bornes = delai(brut.zones);
+  // Les délais annoncés : ceux des zones et de « partout ailleurs », jamais un « 48 à 72 h » écrit à la main.
+  const delaiAilleurs = lisDelai(reglages["livraison.delai_ailleurs"]);
+  const delais = delaisConnus(brut.zones, brut.hors_zone === true, delaiAilleurs);
+  const phrase = phraseDelai(delais);
   // Ce que la livraison coûte : le tarif fixe, ou la fourchette des zones. Un
   // tarif fixe ABSENT n'est pas un tarif à 0 : public.configuration_publique ne
   // rend rien pour une boutique pas encore ouverte (le backoffice, en
@@ -316,11 +329,20 @@ export function cadreDe(brut: CadreBrut): Cadre {
             ? t.livraison.fraisFixes(formatePrix(tarif.max), seuilTexte)
             : t.livraison.fraisSelonRegion(tarif.min > 0 ? formatePrix(tarif.min) : null, formatePrix(tarif.max), seuilTexte))
           + (auPoids ? ` ${t.livraison.supplementPoids}` : ""),
-      delai: bornes ? t.livraison.delai(bornes.min, bornes.max) : null,
-      delaiJours: bornes,
+      delai: phrase,
+      titre: phrase ?? (delais.parZone.length ? t.pied.partout : null),
+      delaiJours: delais.partout,
+      delais,
+      delaiAilleurs,
       cod: reglage(reglages, "paiement.cod_actif", true),
       rappel: reglage(reglages, "commande.mode_confirmation", "telephonique") === "telephonique",
     },
+    horsZone: brut.hors_zone === true,
+    // `null` en base : la boutique n'a rien écrit ; son apparence, si. Une chaîne vide est une réponse.
+    echanges: enPhrase(typeof reglages["legal.echanges"] === "string"
+      ? typographie(texteDe("legal.echanges"))
+      : texte(themeDeLaBoutique(brut.theme).textes, "politique_retour")) || null,
+    textesLegauxLe: brut.textes_legaux_le ?? null,
     konnectActif: reglage(reglages, "paiement.konnect_actif", false),
     factureSociete: reglage(reglages, "commande.facture_societe", false),
     recherchePhrase: reglage<boolean>(reglages, "catalogue.recherche_phrase", false) === true,

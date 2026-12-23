@@ -13,7 +13,7 @@ export function rassurances(cadre: Cadre) {
     cadre.retrait
       ? { cle: "retrait", icone: <Magasin />, titre: t.produit.retraitMagasin, texte: t.produit.retraitMagasinTexte(cadre.retrait.ville, t.commande.pretSous(cadre.retrait.delai_heures), cadre.livraison.rappel) }
       : null,
-    cadre.livraison.delai ? { cle: "livraison", icone: <Camion />, titre: cadre.livraison.delai, texte: cadre.livraison.frais ?? "" } : null,
+    cadre.livraison.titre ? { cle: "livraison", icone: <Camion />, titre: cadre.livraison.titre, texte: cadre.livraison.frais ?? "" } : null,
     cadre.livraison.cod
       ? { cle: "cod", icone: <Billets />, titre: t.produit.payezALaLivraison,
           texte: cadre.konnectActif ? t.produit.payezALaLivraisonTexteCourt : t.produit.payezALaLivraisonTexte }

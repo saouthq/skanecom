@@ -3,6 +3,8 @@ import type { Cadre } from "@/lib/boutique";
 import { verificationDe } from "@/lib/connexion";
 import { formatePrix } from "@/lib/prix";
 import { poidsLisible } from "@/lib/caracteristiques";
+import { delaiDeZone, type Delai } from "@/lib/delais";
+import { t } from "@/lib/i18n";
 import { identiteLegale, moyensDeContact, numeroLisible, type IdentiteLegale } from "@/lib/legal";
 import type { SectionLegale } from "./PageLegale";
 
@@ -77,6 +79,9 @@ export function mentionsLegales(cadre: Cadre): { intro: React.ReactNode; section
   };
 }
 
+/** « 1 à 2 jours ouvrés », ou un tiret quand la boutique n'a rien dit. */
+const delaiEcrit = (d: Delai | null): string => (d ? t.commande.delai(d.min, d.max) : "—");
+
 /* ---------------------------------------------------------------------- */
 
 export function conditionsDeVente(cadre: Cadre): { intro: React.ReactNode; sections: SectionLegale[] } {
@@ -87,6 +92,8 @@ export function conditionsDeVente(cadre: Cadre): { intro: React.ReactNode; secti
   const transporteur = typeof cadre.reglages["livraison.transporteur"] === "string" ? String(cadre.reglages["livraison.transporteur"]).trim() : "";
   const zones = cadre.zones.filter((z) => z.nom_fr || z.nom_ar);
   const jours = id.retractationJours;
+  const fixe = Number(cadre.reglages["livraison.frais_fixes_millimes"] ?? NaN);
+  const tarifFixe = Number.isFinite(fixe) ? fixe : null;
 
   return {
     intro: (
@@ -182,7 +189,11 @@ export function conditionsDeVente(cadre: Cadre): { intro: React.ReactNode; secti
               partir de la confirmation de la commande.
             </p>
             {cadre.fraisMillimes !== null ? (
-              <p>Les frais de livraison sont de {formatePrix(cadre.fraisMillimes)} par commande.</p>
+              <p>
+                Les frais de livraison sont de {formatePrix(cadre.fraisMillimes)} par commande.
+                {cadre.livraison.delais.partout ? ` Délai indicatif : ${delaiEcrit(cadre.livraison.delais.partout)}.`
+                  : cadre.livraison.delais.parZone.length ? ` Délais indicatifs : ${cadre.livraison.delais.parZone.map((d) => `${d.ou}, ${delaiEcrit(d)}`).join(" ; ")}.` : ""}
+              </p>
             ) : zones.length ? (
               <table className="legal-table">
                 <caption>Frais et délais de livraison, par zone</caption>
@@ -192,9 +203,16 @@ export function conditionsDeVente(cadre: Cadre): { intro: React.ReactNode; secti
                     <tr key={`${z.nom_fr}-${z.frais_millimes}`}>
                       <th scope="row">{z.nom_fr ?? z.nom_ar}</th>
                       <td>{formatePrix(z.frais_millimes)}</td>
-                      <td>{z.delai_jours_min != null && z.delai_jours_max != null ? `${z.delai_jours_min} à ${z.delai_jours_max} jours ouvrés` : "—"}</td>
+                      <td>{delaiEcrit(delaiDeZone(z, cadre.livraison.delaiAilleurs))}</td>
                     </tr>
                   ))}
+                  {cadre.horsZone && tarifFixe !== null ? (
+                    <tr>
+                      <th scope="row">{t.livraison.ailleurs}</th>
+                      <td>{formatePrix(tarifFixe)}</td>
+                      <td>{delaiEcrit(cadre.livraison.delaiAilleurs)}</td>
+                    </tr>
+                  ) : null}
                 </tbody>
               </table>
             ) : (
@@ -287,6 +305,19 @@ export function conditionsDeVente(cadre: Cadre): { intro: React.ReactNode; secti
           </>
         ),
       },
+      // Ce que la boutique accepte d'elle-même, dans ses mots : comme sur la fiche et au pied de page (N008, N044).
+      ...(cadre.echanges
+        ? [{
+            id: "echanges",
+            titre: "Échanges et retours",
+            corps: (
+              <>
+                <p>{cadre.echanges}</p>
+                <p>Cette règle de la boutique s&apos;ajoute au droit de rétractation ci-dessus : elle ne le remplace pas.</p>
+              </>
+            ),
+          }]
+        : []),
       {
         id: "garanties",
         titre: "Garanties",

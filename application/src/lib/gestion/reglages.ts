@@ -1,6 +1,7 @@
 import { codeDeValidation, proprieteSearchConsole } from "@/lib/seo";
 import { millimes } from "@/lib/console/import";
 import { formateMontant } from "@/lib/prix";
+import { lisDelai } from "@/lib/delais";
 
 /* ============================================================================
    LES RÉGLAGES DE LA BOUTIQUE AU BACKOFFICE — types, champs de chaque
@@ -40,11 +41,13 @@ export type EtatReglages = {
   /** Le supplément selon le poids : jusqu'à N grammes (null : au-delà). */
   tranches: { id: string; jusqu_a_grammes: number | null; supplement: number }[];
   gouvernorats: { code: string; nom: string; zone_id: string | null }[];
+  /** L'exemple d'« Échanges et retours » de son métier, montré dans l'aide. */
+  exemple_echanges?: string | null;
   journal: { le: string; action: string; cible: string | null; avant: Record<string, unknown> | null; apres: Record<string, unknown> | null; auteur: string | null }[];
 };
 
 /** Comment un champ de formulaire devient une valeur de réglage. */
-type Genre = "booleen" | "choix" | "entier" | "montant" | "texte" | "numero" | "pixel" | "validation" | "propriete";
+type Genre = "booleen" | "choix" | "entier" | "montant" | "texte" | "numero" | "pixel" | "validation" | "propriete" | "delai";
 
 /** Les champs de chaque section de l'écran, dans l'ordre. */
 export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
@@ -89,6 +92,7 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
   livraison: [
     { cle: "livraison.mode_frais", genre: "choix" },
     { cle: "livraison.frais_fixes_millimes", genre: "montant" },
+    { cle: "livraison.delai_ailleurs", genre: "delai" },
     { cle: "livraison.seuil_gratuite_millimes", genre: "montant" },
     { cle: "livraison.transporteur", genre: "texte" },
     { cle: "livraison.supplement_poids", genre: "booleen" },
@@ -130,6 +134,7 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
     { cle: "vitrine.formulaire_contact", genre: "booleen" },
     { cle: "vitrine.contact_sujets", genre: "texte" },
     { cle: "contact.horaires", genre: "texte" },
+    { cle: "contact.adresse_visite", genre: "booleen" },
     { cle: "contact.instagram", genre: "texte" },
     { cle: "contact.facebook", genre: "texte" },
     { cle: "contact.tiktok", genre: "texte" },
@@ -168,6 +173,7 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
     { cle: "legal.matricule_fiscal", genre: "texte" },
     { cle: "legal.email", genre: "texte" },
     { cle: "legal.retractation_jours", genre: "entier" },
+    { cle: "legal.echanges", genre: "texte" },
     { cle: "legal.retour_frais", genre: "choix" },
     { cle: "legal.inpdp_reference", genre: "texte" },
   ],
@@ -225,6 +231,15 @@ export function valeursDe(section: string, f: FormData, modulesActifs: (cle: str
         valeurs[cle] = m ?? 0;
         break;
       }
+      case "delai": {
+        // Deux champs, « de 2 à 4 jours » ; un seul rempli vaut pour les deux.
+        const bornes = [`${cle}.min`, `${cle}.max`].map((k) => String(f.get(k) ?? "").trim());
+        if (bornes.some((x) => x && !/^\d{1,2}$/.test(x))) return "Délai illisible : un nombre de jours, de 0 à 60.";
+        const [min, max] = [bornes[0] || bornes[1], bornes[1] || bornes[0]];
+        if (min && Number(min) > Number(max)) return "Délai : le plus tôt d'abord, puis le plus tard, par exemple de 2 à 4.";
+        valeurs[cle] = min ? `${Number(min)}-${Number(max)}` : "";
+        break;
+      }
       case "numero":
         valeurs[cle] = numeroInternational(brut);
         break;
@@ -246,6 +261,14 @@ export function valeursDe(section: string, f: FormData, modulesActifs: (cle: str
     }
   }
   return valeurs;
+}
+
+/** Les gouvernorats dont on ne sait pas dire le délai : ni leur zone, ni « partout ailleurs » n'en a un. Tant qu'il
+ *  en reste, la vitrine n'annonce plus de délai pour toute la Tunisie (lib/delais.ts, N034). */
+export function sansDelai(e: Pick<EtatReglages, "zones" | "gouvernorats">, ailleurs: unknown): string[] {
+  if (lisDelai(ailleurs)) return [];
+  const connues = new Set(e.zones.filter((z) => z.actif && z.delai_min !== null && z.delai_max !== null).map((z) => z.id));
+  return e.gouvernorats.filter((g) => !g.zone_id || !connues.has(g.zone_id)).map((g) => g.nom);
 }
 
 /** Le montant d'un réglage en millimes, pour un champ (« 7,000 »). */
@@ -344,7 +367,10 @@ const LIBELLES_COURTS: Record<string, string> = {
   "legal.matricule_fiscal": "Matricule fiscal",
   "legal.email": "Courriel",
   "legal.retractation_jours": "Rétractation",
+  "legal.echanges": "Échanges et retours",
   "legal.retour_frais": "Frais de retour",
+  "livraison.delai_ailleurs": "Délai partout ailleurs",
+  "contact.adresse_visite": "Venir à l'adresse",
   "legal.inpdp_reference": "Déclaration INPDP",
   "retrait.adresse": "Adresse du magasin",
   "retrait.ville": "Ville du magasin",
@@ -359,6 +385,8 @@ function lisible(cle: string, v: unknown): string {
   if (cle === "commande.mode_confirmation") return v === "automatique" ? "automatique" : "par téléphone";
   if (cle === "livraison.mode_frais") return v === "zone" ? "par zone" : "même tarif partout";
   if (cle === "livraison.seuil_gratuite_millimes") return Number(v) > 0 ? `${formateMontant(Number(v))} TND` : "jamais";
+  if (cle === "livraison.delai_ailleurs") return v ? `${String(v).replace("-", " à ")} jours ouvrés` : "non annoncé";
+  if (cle === "legal.echanges" && (v === null || v === undefined)) return "le texte de l'apparence";
   if (cle.endsWith("_millimes")) return `${formateMontant(Number(v ?? 0))} TND`;
   if (cle === "commande.max_en_attente" || cle === "commande.max_par_visiteur" || cle === "compte.max_codes_par_visiteur") return Number(v) > 0 ? String(v) : "sans limite";
   if (cle === "commande.max_par_article") return Number(v) > 0 ? String(v) : "999 (la limite technique)";

@@ -211,7 +211,6 @@ function Droits({ cadre }: { cadre: Cadre }) {
 function PiedEditorial({ cadre }: { cadre: Cadre }) {
   const { livraison, theme } = cadre;
   const resume = texte(theme.textes, "resume");
-  const retour = texte(theme.textes, "politique_retour");
   // Le Studio : un pied tenu, sans nom géant ; son nom en tête de la première colonne.
   const studio = theme.structure === "studio";
   return (
@@ -243,7 +242,7 @@ function PiedEditorial({ cadre }: { cadre: Cadre }) {
               {livraison.cod ? <li>{t.pied.paiementLivraison}</li> : null}
               {livraison.delai ? <li>{livraison.delai}</li> : null}
               <li>{t.produit.refusPossible}</li>
-              {retour ? <li>{retour}</li> : null}
+              {cadre.echanges ? <li>{cadre.echanges}</li> : null}
             </ul>
           </div>
         )}
@@ -269,7 +268,7 @@ function PiedTechnique({ cadre }: { cadre: Cadre }) {
   const conseil = lienConseil(cadre);
   const services = [
     livraison.cod ? { icone: <Billets taille={22} />, titre: t.produit.payezALaLivraison, texte: t.produit.payezALaLivraisonTexte } : null,
-    livraison.delai ? { icone: <Camion taille={22} />, titre: livraison.delai, texte: livraison.frais ?? "" } : null,
+    livraison.titre ? { icone: <Camion taille={22} />, titre: livraison.titre, texte: livraison.frais ?? "" } : null,
     cadre.retrait ? { icone: <Magasin taille={22} />, titre: t.produit.retraitMagasin, texte: t.produit.retraitMagasinTexte(cadre.retrait.ville, t.commande.pretSous(cadre.retrait.delai_heures), cadre.livraison.rappel) } : null,
     cadre.sav?.garantieMois ? { icone: <Bouclier taille={22} />, titre: t.annonce.garantie(cadre.sav.garantieMois), texte: t.sav.garantieTexte } : null,
     { icone: <Retour taille={22} />, titre: t.produit.refusPossible, texte: t.produit.refusPossibleTexte },
@@ -327,6 +326,7 @@ function PiedTechnique({ cadre }: { cadre: Cadre }) {
               {livraison.cod ? <li>{t.pied.paiementLivraison}</li> : null}
               {livraison.delai ? <li>{livraison.delai}</li> : null}
               {cadre.retrait ? <li>{t.produit.retraitMagasin}</li> : null}
+              {cadre.echanges ? <li>{cadre.echanges}</li> : null}
             </ul>
           </div>
         )}

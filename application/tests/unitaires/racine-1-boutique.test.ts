@@ -222,12 +222,41 @@ describe("cadreDe — le délai annoncé, l'enveloppe réelle des zones", () => 
     expect(cadreDe(brut({}, { zones: [zone(7000, 2, 2)] })).livraison.delai).toBe("Livré en 2 jours ouvrés");
   });
 
-  test("une zone sans délai ne compte pas ; aucune zone lisible, rien d'annoncé", () => {
-    expect(cadreDe(brut({}, { zones: [zone(7000, null, null), zone(7000, 2, 4)] })).livraison.delaiJours).toEqual({ min: 2, max: 4 });
+  test("une zone sans délai : celui des autres ne vaut plus pour tout le pays (N034) ; aucune zone lisible, rien d'annoncé", () => {
+    const c = cadreDe(brut({}, { zones: [zone(7000, null, null), { ...zone(7000, 2, 4), gouvernorats: ["Sousse", "Monastir", "Mahdia"] }] }));
+    expect(c.livraison.delaiJours).toBeNull();
+    expect(c.livraison.delai).toBe("Sousse, Monastir, Mahdia : livré en 2 à 4 jours ouvrés");
+    expect(c.livraison.titre).toBe("Sousse, Monastir, Mahdia : livré en 2 à 4 jours ouvrés");
     const sans = cadreDe(brut({}, { zones: [zone(7000, null, null)] }));
     expect(sans.livraison.delai).toBeNull();
     expect(sans.livraison.delaiJours).toBeNull();
     expect(cadreDe(brut()).livraison.delai).toBeNull();
+  });
+
+  test("un gouvernorat hors zone : il faut le délai de « partout ailleurs » pour annoncer tout le pays", () => {
+    const zones = [{ ...zone(7000, 1, 2), gouvernorats: ["Tunis"] }, { ...zone(8000, 2, 3), nom_fr: "Sahel", gouvernorats: ["Sousse"] }];
+    const sans = cadreDe(brut({}, { zones, hors_zone: true }));
+    expect(sans.horsZone).toBe(true);
+    expect(sans.livraison.delai).toBeNull();
+    // Deux délais connus, d'autres non : pas de phrase courte juste ; le bloc garde ses frais.
+    expect(sans.livraison.titre).toBe("Livraison partout en Tunisie");
+    const avec = cadreDe(brut({ "livraison.delai_ailleurs": "2-5" }, { zones, hors_zone: true }));
+    expect(avec.livraison.delaiAilleurs).toEqual({ min: 2, max: 5 });
+    expect(avec.livraison.delai).toBe("Livré en 1 à 5 jours ouvrés");
+  });
+
+  test("les échanges : le réglage écrit, sinon le texte de l'apparence ; vidé, rien n'est promis (N044)", () => {
+    const theme = { textes: { politique_retour_fr: "Échange possible sous 14 jours" } };
+    expect(cadreDe(brut({}, { theme })).echanges).toBe("Échange possible sous 14 jours.");
+    expect(cadreDe(brut({ "legal.echanges": null }, { theme })).echanges).toBe("Échange possible sous 14 jours.");
+    expect(cadreDe(brut({ "legal.echanges": " Sous 3 jours, non porté. " }, { theme })).echanges).toBe("Sous 3 jours, non porté.");
+    expect(cadreDe(brut({ "legal.echanges": "" }, { theme })).echanges).toBeNull();
+    expect(cadreDe(brut()).echanges).toBeNull();
+  });
+
+  test("le jour des textes légaux vient de la base", () => {
+    expect(cadreDe(brut({}, { textes_legaux_le: "2026-12-23" })).textesLegauxLe).toBe("2026-12-23");
+    expect(cadreDe(brut()).textesLegauxLe).toBeNull();
   });
 
   test("le paiement à la livraison est actif par défaut, et peut être coupé", () => {

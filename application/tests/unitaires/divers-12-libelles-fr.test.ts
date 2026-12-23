@@ -384,7 +384,7 @@ describe("commande — le tunnel", () => {
   test("palier, pack, zone de livraison", () => {
     expect(fr.commande.palier(3)).toBe("Prix par 3");
     expect(fr.commande.lot("Duo voyage")).toBe("Pack « Duo voyage »");
-    expect(fr.commande.livraisonVers("vers Sfax")).toBe("Livraison vers Sfax");
+    expect(fr.commande.livraisonVers("Sfax")).toBe("Livraison vers Sfax");
   });
   test("la livraison d'un devis : ses frais convenus, ou offerte", () => {
     expect(fr.commande.modeDomicileDevis(prix(8000))).toBe("Partout en Tunisie, pour 8,000 TND : les frais convenus au devis.");

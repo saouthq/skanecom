@@ -48,3 +48,7 @@ describe("la recherche, quand rien ne répond", () => {
     expect(fr.recherche.resultatsProches(2, "x")).toContain("Les 2 pièces");
   });
 });
+
+test("la fiche dit la rétractation comme les conditions de vente (N008)", () => {
+  expect(fr.produit.retractationTexte(10)).toContain("10 jours ouvrables pour changer d'avis et être remboursé");
+});
