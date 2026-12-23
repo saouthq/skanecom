@@ -45,6 +45,8 @@ type Commande = {
   reglement_moyen?: string | null;
   client_id: string | null; nom: string; telephone: string | null; email: string | null; adresse: string;
   matricule: string | null; raison_sociale: string | null; frais: number; remise: number; total: number;
+  /** Un échange (…_echange_contre) : la commande d'où vient la pièce. Sa facture ne porte que l'écart, et le dit. */
+  echange_de?: string | null;
 };
 
 type Corps = Record<string, unknown>;
@@ -190,7 +192,8 @@ type Construit = { corps: Corps } | { erreur: string } | { rien: true };
 export function construire(e: EnvoiFile, f: Pick<File, "connexion" | "jour">, factureFaite: Corps | null): Construit {
   const c = e.commande;
   if (e.genre === "facture") {
-    const l = lignesDeFacture(e.lignes, c.remise, c.frais, f.connexion.tva_produits, f.connexion.tva_livraison);
+    const lignes = c.echange_de ? e.lignes.map((x) => ({ ...x, designation: `${x.designation} (échange, commande ${c.echange_de})` })) : e.lignes;
+    const l = lignesDeFacture(lignes, c.remise, c.frais, f.connexion.tva_produits, f.connexion.tva_livraison);
     if ("erreur" in l) return { erreur: l.erreur };
     if (l.total !== c.total) return { erreur: `Les lignes font ${texte(l.total)} TND et la commande ${texte(c.total)} TND` };
     // L'encaissement, s'il est fait — et qu'il ne part pas à part (B3 : le paiement à la livraison, les règlements à échéance).

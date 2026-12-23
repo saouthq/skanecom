@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { CorrigerCommande } from "./CorrigerCommande";
 import { JoindreBoutique, ResumeCommande, type CommandeMienne, type Joindre } from "./Compte";
+import { DireALaBoutique, LireSuites } from "./SuitesCommande";
 import { t } from "@/lib/i18n";
 import { chiffresLatins } from "@/lib/chiffres";
 
@@ -76,6 +77,8 @@ export function SuiviCommande({ exemple, joindre = null, annulation = false }: {
             <CorrigerCommande numero={commande.numero} telephone={telephone} adresse={null} retrait={commande.mode_livraison === "retrait"} surCorrection={() => void chercher()} />
           ) : null}
           <JoindreBoutique c={commande} joindre={joindre} annulable={annulation && !commande.payee_en_ligne ? "compte" : null} />
+          <LireSuites s={commande} boutique={joindre?.boutique ?? t.compte.laBoutique} />
+          <DireALaBoutique numero={commande.numero} telephone={telephone} lignes={commande.lignes} s={commande} surDemande={() => void chercher()} />
         </div>
         <button type="button" className="btn-lien legende" onClick={() => { retourAuFormulaire.current = true; setCommande(null); setNumero(""); }}>
           {t.suivi.autre}

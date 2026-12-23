@@ -4294,3 +4294,98 @@ label.em-ligne { cursor: pointer; }
 @media print {
   .bdx-envois { border: 0; box-shadow: none; padding: 0; font-size: 11pt; break-inside: avoid; }
 }
+
+/* ---- L'échange d'une pièce (EchangeClient, Echanges) : ce qui revient, contre quoi, l'écart ---- */
+.bo-echange-ouvrir, .bo-action > .bo-echange, .bo-action > .bo-echanges-faits { margin-block-start: .75rem; }
+.bo-action:has(> .bo-echange-ouvrir) > .bo-retour-client { margin-block-start: .5rem; padding-block-start: 0; border: 0; }
+.bo-echange { display: grid; gap: .875rem; padding: .875rem; border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-r); background: var(--ui-survol); }
+.bo-echange-titre { margin: 0; }
+.bo-echange-bloc { display: grid; gap: .625rem; margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.bo-echange-bloc > legend { padding: 0; margin-block-end: .375rem; font-weight: 600; font-size: .875rem; }
+.bo-echange .champ { margin: 0; display: grid; gap: .25rem; font-size: .8125rem; }
+.bo-echange .champ > .entree { inline-size: 100%; min-block-size: 2.5rem; }
+.bo-echange-contre { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.bo-echange-contre li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: .5rem .875rem; padding: .5rem .625rem; border-radius: 10px; background: var(--ui-panneau); border: 1px solid var(--ui-bord-leger); }
+.bo-echange-manque { color: var(--ui-rouge); font-weight: 600; }
+.bo-echange-choix { display: grid; gap: .375rem; font-size: .875rem; }
+.bo-echange-choix label, .bo-echange-case { display: flex; align-items: baseline; gap: .5rem; padding-block: .25rem; cursor: pointer; }
+.bo-echange-choix input, .bo-echange-case input { flex: none; translate: 0 2px; }
+.bo-echange-case { font-size: .875rem; }
+.bo-echange-ecart { display: grid; gap: .5rem; padding: .625rem .75rem; border-radius: 10px; background: var(--ui-panneau); border: 1px solid var(--ui-bord-leger); }
+.bo-echange-ecart dl { margin: 0; }
+.bo-echange-ecart .aide { margin: 0; }
+.bo-carte-echange { display: grid; gap: .5rem; }
+.bo-carte-echange > h2 { flex-wrap: wrap; }
+.bo-carte-echange[data-regler], .bo-echanges-faits > li[data-regler] { border-color: var(--ui-ambre, #D97706); }
+.bo-echange-ligne { display: flex; flex-wrap: wrap; align-items: baseline; gap: .375rem; margin: 0; font-size: .875rem; }
+.bo-echange-ligne > svg { flex: none; translate: 0 2px; color: var(--ui-texte-3); }
+.bo-echange-ligne > svg + span { flex: 1; min-inline-size: 0; }
+.bo-echange-argent { display: block; font-size: .8125rem; }
+.bo-echange-rendues { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; font-size: .875rem; }
+.bo-echange-rendues li { display: grid; gap: .375rem; }
+.bo-echange-gestes { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.bo-echanges-faits { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.bo-echanges-faits > li { display: grid; gap: .5rem; padding: .625rem .75rem; border: 1px solid var(--ui-bord-leger); border-radius: 10px; }
+.bo-echanges-faits .bo-echange-rendues { padding-inline-start: 1.375rem; }
+.bo-echange-regler { display: grid; gap: .5rem; }
+.bo-echange-regler > p { margin: 0; font-size: .875rem; }
+.bo-suite-echange { display: grid; gap: .5rem; margin-block-start: .5rem; }
+.bo-suite-choix { display: flex; gap: .5rem; align-items: baseline; font-size: .875rem; cursor: pointer; }
+.bo-suite-choix input { flex: none; translate: 0 2px; }
+.bo-suite-choix .aide { display: block; margin: 0; }
+.bo-suite-rendre { display: flex; flex-wrap: wrap; gap: .625rem; padding-inline-start: 1.375rem; }
+.bo-suite-rendre .champ { flex: 1 1 9rem; margin: 0; display: grid; gap: .25rem; font-size: .8125rem; }
+.bo-suite-echange:not(:has(input[value="rendre"]:checked)) .bo-suite-rendre { display: none; }
+.bo-suite-echange > .btn { justify-self: start; }
+@media (max-width: 640px) {
+  .bo-echange-contre li { grid-template-columns: minmax(0, 1fr) auto; }
+  .bo-echange-contre .bo-retour-nom { grid-column: 1 / -1; }
+  .bo-echange-gestes .btn, .bo-suite-echange > .btn, .bo-echange-ouvrir { inline-size: 100%; justify-content: center; }
+}
+
+/* ---- Les jours sans livraison (Réglages → Livraison) ---- */
+.rg-jours { border: 0; padding: 0; margin: 0; min-inline-size: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+.rg-jours legend { padding: 0; margin-block-end: .125rem; }
+.rg-jour { display: grid; grid-template-columns: minmax(0, 9.5rem) auto minmax(0, 9.5rem) minmax(0, 1fr); gap: .5rem; align-items: center; color: var(--ui-texte-3); font-size: .8125rem; }
+.rg-jour input { inline-size: 100%; min-inline-size: 0; }
+.rg-fetes { display: grid; gap: .25rem; padding-block: .25rem; }
+@media (max-width: 640px) {
+  /* Deux dates côte à côte ne tiennent pas en 390 px : « du » et « au » l'une sous l'autre, puis pourquoi. */
+  .rg-jour { grid-template-columns: 1.5rem minmax(0, 1fr); padding-block-end: .625rem; border-block-end: 1px solid var(--ui-bord-leger); }
+  .rg-jour::before { content: "du"; }
+  .rg-jour input[type="text"] { grid-column: 1 / -1; }
+  .rg-fetes label { flex-wrap: wrap; white-space: normal; block-size: auto; min-block-size: var(--ui-h); padding-block: .375rem; gap: .125rem .5rem; }
+}
+
+/* ---- Ce qui suit la commande (commandes/[numero]/Suites.tsx) ---- */
+/* Prévenir ce client : ce qui est parti tout seul, sinon le geste qui l'atteint, et « c'est fait ». */
+.bo-prevenir { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem .75rem; padding: .75rem .875rem; border-radius: 10px;
+  border: 1px solid var(--ui-bord-leger); border-inline-start: 3px solid var(--ui-ambre, #B45309); background: var(--ui-panneau); font-size: .875rem; }
+.bo-action .bo-prevenir { margin-block-end: 1rem; }
+.bo-prevenir > .icone, .bo-prevenir > svg { margin-block-start: .1875rem; color: var(--ui-ambre, #B45309); }
+.bo-prevenir[data-fait] { border-inline-start-color: var(--ui-vert, #15803D); padding-block: .5rem; }
+.bo-prevenir[data-fait] > svg { color: var(--ui-vert, #15803D); }
+.bo-prevenir p { margin: 0; line-height: 1.45; }
+.bo-prevenir-corps { display: grid; gap: .625rem; min-inline-size: 0; }
+.bo-prevenir-note { display: flex; flex-wrap: wrap; gap: .25rem .75rem; font-size: .8125rem; }
+/* Ce que le client a dit de sa commande, et la réponse. */
+.bo-demande .bo-retractation-icone { color: var(--ui-ambre, #B45309); }
+.bo-demande[data-traitee] .bo-retractation-icone, .bo-retractation[data-traitee] .bo-retractation-icone { color: var(--ui-vert, #15803D); }
+.bo-demande-form { margin-block-start: .5rem; }
+.bo-demande-form .aide { margin: 0; }
+.bo-reponse { padding: .5rem .75rem; border-radius: 8px; background: var(--ui-survol); font-size: .875rem; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.bo-retractation-texte .bo-reponse { margin-block-start: .25rem; }
+.bo-reponse b { display: block; font-size: .75rem; font-weight: 600; color: var(--ui-texte-3); }
+/* La note du client, avant le bouton « Appeler ». */
+.bo-note-appel { margin-block: .75rem; font-size: .875rem; overflow-wrap: anywhere; }
+.jd-prochain-qui .jd-prochain-note { display: flex; gap: .375rem; align-items: baseline; font-size: .875rem; color: var(--ui-texte); font-style: italic; overflow-wrap: anywhere; }
+.jd-prochain-note > svg { flex: none; translate: 0 2px; }
+.bo-facture-remise { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin-block-start: .75rem; }
+.bdx-reprendre { margin-block-start: 1.5mm !important; padding: 1.5mm 2mm; border: 1px solid #111; font-size: 10pt; }
+@media (max-width: 640px) {
+  .bo-prevenir .bo-boutons > .btn, .bo-demande-form .bo-boutons > .btn { flex: 1 1 100%; justify-content: center; }
+}
+/* Les photos du défaut, jointes par le client (sav/[numero]). */
+.sav-photos { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0 0; padding: 0; list-style: none; }
+.sav-photos a { position: relative; display: block; inline-size: 7rem; block-size: 7rem; border-radius: 10px; overflow: hidden; border: 1px solid var(--ui-bord-leger); }
+.sav-photos img { object-fit: cover; }

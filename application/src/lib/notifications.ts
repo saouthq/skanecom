@@ -12,7 +12,7 @@ import { envoiePush, paireNeuve, type AppareilPush, type ClesPush } from "@/lib/
    verrouillé se lit par-dessus l'épaule.
    ========================================================================== */
 
-export type GenreNotification = "commande" | "annulation" | "contact" | "sav" | "devis" | "compte_pro";
+export type GenreNotification = "commande" | "annulation" | "contact" | "sav" | "devis" | "compte_pro" | "demande";
 export type NotificationDue = {
   id: number;
   genre: GenreNotification | "essai";
@@ -41,6 +41,8 @@ export function contenuNotification(n: Pick<NotificationDue, "genre" | "boutique
       return { titre: tn.contact, chemin: `${base}/demandes`, etiquette: `contact-${f.numero}`, texte: suite(boutique.nom, f.sujet, f.numero) };
     case "sav":
       return { titre: tn.sav, chemin: `${base}/sav/${numero}`, etiquette: `sav-${f.numero}`, texte: suite(boutique.nom, f.article, f.numero) };
+    case "demande":
+      return { titre: tn.demande[f.sujet ?? ""] ?? tn.demandeTexte, chemin: `${base}/commandes/${numero}`, etiquette: `demande-${f.numero}`, texte: suite(boutique.nom, tn.demandeTexte, f.numero) };
     case "devis":
       return { titre: tn.devis, chemin: `${base}/devis/${numero}`, etiquette: `devis-${f.numero}`, texte: suite(boutique.nom, tn.pieces(f.pieces ?? 0), f.numero) };
     case "compte_pro":

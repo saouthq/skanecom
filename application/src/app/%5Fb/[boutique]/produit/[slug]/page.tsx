@@ -263,7 +263,7 @@ function FicheEditoriale({ cadre, produit, fil, avis, lots }: { cadre: Cadre; pr
             {marqueAffichee(produit.marque, cadre) ? <p className="etiquette">{marqueAffichee(produit.marque, cadre)}</p> : null}
             <h1>{champ(produit, "nom")}</h1>
             <ResumeAvis avis={avis} />
-            <FicheAchat gabarit="editorial" prixBarres={cadre.prixBarres} prixMasques={cadre.prixMasques} delaiJours={cadre.livraison.delaiJours} achatExpress={cadre.achatExpress} prevenirRetour={cadre.prevenirRetour} guidePointures={cadre.guidePointures} paiement={paiementsDe(cadre)}
+            <FicheAchat gabarit="editorial" prixBarres={cadre.prixBarres} prixMasques={cadre.prixMasques} delaiJours={cadre.livraison.delaiJours} fermes={cadre.livraison.fermes} achatExpress={cadre.achatExpress} prevenirRetour={cadre.prevenirRetour} guidePointures={cadre.guidePointures} paiement={paiementsDe(cadre)}
             partage={cadre.partage ? { boutique: cadre.boutique.nom } : null} contact={cadre.siteVitrine ? contactVente(cadre) : null} />
             <AppelLot lots={lots} />
 
@@ -343,7 +343,7 @@ function FicheTechnique({ cadre, produit, fil, avis, lots }: { cadre: Cadre; pro
           <ResumeAvis avis={avis} />
           <SpecsVariante mode="ref" />
           <SpecsVariante mode="cles" />
-          <FicheAchat gabarit="technique" prixBarres={cadre.prixBarres} prixMasques={cadre.prixMasques} delaiJours={cadre.livraison.delaiJours} achatExpress={cadre.achatExpress} prevenirRetour={cadre.prevenirRetour} guidePointures={cadre.guidePointures} paiement={paiementsDe(cadre)}
+          <FicheAchat gabarit="technique" prixBarres={cadre.prixBarres} prixMasques={cadre.prixMasques} delaiJours={cadre.livraison.delaiJours} fermes={cadre.livraison.fermes} achatExpress={cadre.achatExpress} prevenirRetour={cadre.prevenirRetour} guidePointures={cadre.guidePointures} paiement={paiementsDe(cadre)}
             partage={cadre.partage ? { boutique: cadre.boutique.nom } : null} contact={cadre.siteVitrine ? contactVente(cadre) : null} />
           <AppelLot lots={lots} />
 

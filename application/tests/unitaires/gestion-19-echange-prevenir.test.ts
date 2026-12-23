@@ -1,0 +1,124 @@
+import { describe, expect, test } from "bun:test";
+import { etatPieceRendue, lireEchange, messageEchange, phraseEcart, piecesEnClair, type PieceRendue } from "@/lib/gestion/echange";
+import { SIGNES, TITRE_SUJET, dejaPrevenu, messageModifiee, messageReponse, pourquoiRien, recoitDesMessages, type EtatSujet, type Prevenir } from "@/lib/gestion/prevenir";
+import { RAISONS_RETOUR } from "@/lib/gestion/retours";
+import { messagePrete, messageRefus } from "@/lib/gestion/libelles";
+import { messageSav } from "@/lib/gestion/sav";
+
+/* Ce qui suit la commande, au backoffice : les phrases de l'échange (l'écart de prix, la pièce rendue), ce que
+   l'écran envoie à la base relu au serveur, et le client à prévenir — ce qui est parti, pourquoi rien, le bon geste. */
+
+const clair = (s: string) => s.replace(/[\u00a0\u202f]/g, " ");
+const A = "11111111-1111-4111-8111-111111111111";
+const B = "22222222-2222-4222-8222-222222222222";
+
+describe("l'écart de prix d'un échange", () => {
+  const e = (x: Partial<Parameters<typeof phraseEcart>[0]> = {}) => clair(phraseEcart({
+    a_encaisser_millimes: 0, frais_livraison_millimes: 0, offert_millimes: 0, rendu: null, statut: "confirmee", sur_place: false, mode_livraison: "domicile", ...x }));
+  test("même prix : rien ne bouge", () => expect(e()).toBe("Même prix : rien à encaisser, rien à rendre."));
+  test("la nouvelle vaut plus : à encaisser, où et quand", () => {
+    expect(e({ a_encaisser_millimes: 60_000 })).toBe("60,000 TND d'écart de prix, à encaisser à la livraison.");
+    expect(e({ a_encaisser_millimes: 60_000, mode_livraison: "retrait" })).toBe("60,000 TND d'écart de prix, à encaisser au retrait.");
+    expect(e({ a_encaisser_millimes: 60_000, statut: "livree" })).toBe("60,000 TND d'écart de prix, encaissés.");
+    expect(e({ a_encaisser_millimes: 60_000, statut: "refusee" })).toBe("60,000 TND d'écart de prix, non encaissés.");
+    expect(e({ a_encaisser_millimes: 60_000, statut: "annulee" })).toContain("non encaissés");
+  });
+  test("la livraison, seule ou comprise", () => {
+    expect(e({ a_encaisser_millimes: 7_000, frais_livraison_millimes: 7_000 })).toBe("7,000 TND de livraison, à encaisser à la livraison.");
+    expect(e({ a_encaisser_millimes: 67_000, frais_livraison_millimes: 7_000 })).toBe("67,000 TND, livraison comprise (7,000 TND), à encaisser à la livraison.");
+  });
+  test("la nouvelle vaut moins : rendu, et comment ; ou l'écart offert", () => {
+    expect(e({ rendu: { montant_millimes: 20_000, mode: "especes", code: null } })).toBe("20,000 TND d'écart rendus au client en espèces.");
+    expect(e({ rendu: { montant_millimes: 20_000, mode: "avoir", code: "AVOIR-1" } })).toBe("20,000 TND d'écart rendus au client en avoir (code AVOIR-1).");
+    expect(e({ rendu: { montant_millimes: 20_000, mode: "autre", code: null } })).toBe("20,000 TND d'écart rendus au client .");
+    expect(e({ offert_millimes: 15_000 })).toBe("L'écart de prix (15,000 TND) est offert : rien à encaisser.");
+  });
+});
+
+describe("les pièces d'un échange", () => {
+  const p = (x: Partial<PieceRendue> = {}): PieceRendue => ({ id: A, nom: "Blazer", libelle: "38", quantite: 1, attendue: false, remis_en_stock: false, en_catalogue: true, note: null, ...x });
+  test("en clair", () => expect(piecesEnClair([p(), { nom: "Pull", libelle: null, quantite: 2 }])).toBe("1 × Blazer · 38, 2 × Pull"));
+  test("où en est celle que le client rend", () => {
+    expect(etatPieceRendue(p({ attendue: true }), "expediee")).toBe("le livreur la reprend en livrant");
+    expect(etatPieceRendue(p({ attendue: true }), "livree")).toBe("le livreur doit vous la rapporter");
+    expect(etatPieceRendue(p({ remis_en_stock: true }), "livree")).toBe("revenue, remise en vente");
+    expect(etatPieceRendue(p(), "livree")).toBe("revenue, pas remise en vente");
+    expect(etatPieceRendue(p({ note: "jamais revenue" }), "livree")).toBe("jamais revenue");
+  });
+  test("les mêmes raisons qu'un retour", () => expect(RAISONS_RETOUR.map(([c]) => c)).toEqual(["taille", "defaut", "erreur", "avis", "autre"]));
+});
+
+describe("ce que l'écran d'échange envoie, relu", () => {
+  test("rien d'utilisable : une simulation, remise au magasin", () => {
+    for (const x of [null, "x", []]) {
+      expect(lireEchange(x)).toEqual({ p_cle: null, p_lignes: [], p_contre: [], p_raison: null, p_note: null,
+        p_remise: { mode: "place", piece: "la", frais: false }, p_ecart: { cadeau: false, mode: null }, p_simuler: true, p_encaisser_attendu: null, p_rendre_attendu: null });
+    }
+  });
+  test("un échange complet", () => {
+    expect(lireEchange({ cle: " c-1 ", rendues: [{ ligne_id: A, quantite: "2", remettre: true }, { ligne_id: "x", quantite: 1 }, { ligne_id: B, quantite: 0 }, null],
+      contre: [{ variante_id: B, quantite: 1, remettre: true }], raison: "taille", note: "  ", remise: { mode: "envoi", piece: "livreur", frais: true, lieu: A },
+      ecart: { cadeau: true, mode: "especes" }, simuler: false, a_encaisser: 7000, a_rendre: -1 })).toEqual({
+      p_cle: "c-1", p_lignes: [{ ligne_id: A, quantite: 2, remettre: true }], p_contre: [{ variante_id: B, quantite: 1 }], p_raison: "taille", p_note: null,
+      p_remise: { mode: "envoi", piece: "livreur", frais: true, lieu: A }, p_ecart: { cadeau: true, mode: "especes" }, p_simuler: false, p_encaisser_attendu: 7000, p_rendre_attendu: null });
+  });
+  test("un refus : notre phrase, celle de la base, ou la nôtre par défaut", () => {
+    expect(messageEchange("contre", "x")).toBe("Choisissez la pièce donnée à la place.");
+    expect(messageEchange("stock", "Il reste 1 Blazer")).toBe("Il reste 1 Blazer");
+    expect(messageEchange(undefined, "")).toContain("Réessayez");
+  });
+});
+
+describe("prévenir le client", () => {
+  const maintenant = new Date("2026-12-28T10:00:00Z");
+  const s = (x: Partial<EtatSujet> = {}): EtatSujet => ({ sujet: "prete", depuis: "2026-12-28T08:00:00Z", courriel: null, message: null, note: null, reste: true, ...x });
+  const p = (x: Partial<Prevenir> = {}): Prevenir => ({ courriels: true, adresse: true, messages: "aucun", sujets: [], changements: [], ...x });
+  const nom = (q: string | null) => (q === "nadia@boutique.tn" ? "Nadia" : q);
+  const le = "2026-12-28T09:12:00Z";
+  test("un mobile tunisien reçoit des messages, un fixe non", () => {
+    for (const n of ["+21698123456", "20 123 456", "0021655123456", "+33612345678"]) expect(recoitDesMessages(n)).toBe(true);
+    for (const n of ["+21671123456", "73 123 456", "123"]) expect(recoitDesMessages(n)).toBe(false);
+  });
+  test("prévenu par l'équipe : comment, par qui, quand", () => {
+    expect(dejaPrevenu(s({ note: { canal: "whatsapp", le, auteur: "nadia@boutique.tn" } }), nom, maintenant)).toBe("Commande prête : client prévenu sur WhatsApp par Nadia, aujourd'hui à 10:12.");
+    expect(dejaPrevenu(s({ sujet: "modifiee", note: { canal: "autre", le, auteur: null } }), nom, maintenant)).toBe("Commande changée : client prévenu , aujourd'hui à 10:12.");
+  });
+  test("parti tout seul, ou en route", () => {
+    expect(dejaPrevenu(s({ courriel: { etat: "fait", le } }), nom, maintenant)).toBe("Commande prête : e-mail envoyé aujourd'hui à 10:12.");
+    expect(dejaPrevenu(s({ sujet: "reponse", courriel: { etat: "a_envoyer", le } }), nom, maintenant)).toBe("Votre réponse : e-mail en cours d'envoi.");
+    expect(dejaPrevenu(s({ message: { etat: "fait", canal: "sms", le } }), nom, maintenant)).toContain("SMS envoyé");
+    expect(dejaPrevenu(s({ message: { etat: "fait", canal: "whatsapp", le } }), nom, maintenant)).toContain("WhatsApp envoyé");
+  });
+  test("rien n'est parti : null, et pourquoi", () => {
+    expect(dejaPrevenu(s({ courriel: { etat: "refuse", le } }), nom, maintenant)).toBeNull();
+    expect(pourquoiRien(p(), s({ courriel: { etat: "refuse", le } }))).toContain("e-mail n'est pas parti");
+    expect(pourquoiRien(p(), s({ message: { etat: "refuse", canal: "sms", le } }))).toContain("message n'est pas parti");
+    expect(pourquoiRien(p({ adresse: false }), s())).toContain("n'a pas donné d'adresse e-mail");
+    expect(pourquoiRien(p({ courriels: false }), s())).toContain("n'envoie pas d'e-mail aux clients");
+    expect(pourquoiRien(p(), s())).toBe("Aucun message n'est parti : c'est à vous de lui dire.");
+  });
+  test("chaque sujet a son titre, chaque signe de la liste son mot", () => {
+    expect(TITRE_SUJET.prete("Ines")).toBe("Prévenir Ines : sa commande est prête");
+    expect(TITRE_SUJET.modifiee("Ines")).toContain("a changé");
+    expect(TITRE_SUJET.reponse("Ines")).toContain("répondu");
+    expect(Object.values(SIGNES).every((x) => x.texte && x.classe && x.icone)).toBe(true);
+  });
+  test("le message écrit : ce qui a changé, le total s'il a bougé", () => {
+    const base = { prenom: "Sana", boutique: "Chez Nadia", numero: "CHE-7", totalMillimes: 64_000 };
+    expect(clair(messageModifiee({ ...base, changement: { le, quoi: "adresse", apres: "3 rue du Lac, Sfax", total_avant: 67_000, total_apres: 64_000 } })))
+      .toBe("Bonjour Sana, ici Chez Nadia. Nous avons changé l'adresse de livraison de votre commande CHE-7 : 3 rue du Lac, Sfax. Nouveau total : 64,000 TND, au lieu de 67,000 TND. Est-ce que cela vous convient ?");
+    expect(clair(messageModifiee({ ...base, changement: { le, quoi: "articles" } }))).toContain("les articles de votre commande CHE-7. Le total ne change pas : 64,000 TND.");
+    expect(messageModifiee({ ...base, changement: null })).toContain("Nous avons changé votre commande CHE-7.");
+    expect(messageReponse({ ...base, reponse: "Il passe demain." })).toBe("Bonjour Sana, ici Chez Nadia, au sujet de votre commande CHE-7. Il passe demain.");
+  });
+  test("prête, mais rien à régler : on ne réclame pas d'argent", () => {
+    const c = { prenom: "Sana", boutique: "Chez Nadia", numero: "CHE-7", totalMillimes: 0, magasin: { adresse: "Rue 1", ville: "Tunis", horaires: null } };
+    expect(messagePrete(c)).toContain("Rien à régler en la retirant.");
+    expect(messagePrete({ ...c, totalMillimes: 5000, payee: true })).toContain("Rien à régler en la retirant.");
+    expect(messageRefus("deja", "x")).toContain("déjà répondu");
+  });
+  test("service après-vente : des photos déjà jointes ne se redemandent pas", () => {
+    expect(messageSav({ prenom: "Ali", boutique: "Q", numero: "SAV-1", produit: "Disjoncteur", photos: true })).toContain("Merci pour vos photos.");
+  });
+});
+

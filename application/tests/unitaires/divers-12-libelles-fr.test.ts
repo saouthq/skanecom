@@ -875,3 +875,20 @@ describe("le devis fait par la boutique, à l'écran et sur sa feuille", () => {
       .toEqual(["Devis DEV-00012", "Le 3 janvier 2027", "Valable jusqu'au 18 janvier 2027", "Matricule fiscal : 1234567A/M/000", "Règlement par chèque, 30 jours après la livraison."]);
   });
 });
+
+describe("ce qui suit la commande", () => {
+  test("l'échange, vu du client", () => {
+    expect(fr.suites.echangeDe("SEL-7")).toBe("Échange de la commande SEL-7");
+    expect(fr.suites.aRendre("1 × Blazer · 40")).toBe("À rendre au livreur : 1 × Blazer · 40.");
+    expect(fr.suites.dire.echange.jusquau("4 janvier")).toBe("possible jusqu'au 4 janvier");
+    expect(fr.suites.demande.reponse("Chez Nadia")).toBe("Réponse de Chez Nadia");
+  });
+  test("le signalement : combien, et les photos (alpha, clients N050)", () => {
+    expect(fr.sav.surRecues(2, 5)).toBe("2 sur 5");
+    expect(fr.sav.photosAide(3)).toContain("3 au plus");
+    expect([fr.sav.photosJointes(1), fr.sav.photosJointes(2)]).toEqual(["Votre photo est jointe.", "Vos 2 photos sont jointes."]);
+  });
+  test("le bas de page dit aussi le remboursement (alpha, clients N008)", () => {
+    expect(fr.pied.retractation(10)).toBe("10 jours ouvrables après la réception pour changer d'avis et être remboursé.");
+  });
+});

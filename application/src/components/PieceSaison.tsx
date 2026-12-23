@@ -46,7 +46,7 @@ export function PieceSaison({ rang, section, produit, cadre, gabarit = "editoria
             <p className="etiquette" key={etiquette} data-texte="etiquette">{etiquette}</p>
             <h2 key={titre} data-texte="titre">{titre}</h2>
             {corps ? <p className="ps-corps" key={corps} data-texte="texte">{corps}</p> : null}
-            <FicheAchat gabarit={gabarit} prixBarres={cadre.prixBarres} delaiJours={cadre.livraison.delaiJours}
+            <FicheAchat gabarit={gabarit} prixBarres={cadre.prixBarres} delaiJours={cadre.livraison.delaiJours} fermes={cadre.livraison.fermes}
               achatExpress={cadre.achatExpress} prevenirRetour={cadre.prevenirRetour} paiement={paiementsDe(cadre)} contact={cadre.siteVitrine ? contactVente(cadre) : null} />
             <Link className="lien-souligne ps-fiche" href={`/produit/${produit.slug}`}>
               {t.accueil.voirLaFiche} <Fleche taille={14} className="rtl:-scale-x-100" />

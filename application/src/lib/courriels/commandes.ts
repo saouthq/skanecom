@@ -7,6 +7,7 @@ import { numeroLisible } from "@/lib/legal";
 import { magasinEnLigne, pretDans } from "@/lib/magasins";
 import { direReglement, type ReglementConvenu } from "@/lib/reglement";
 import type { Magasin } from "@/lib/commande";
+import { phraseFacture, type FactureDite } from "@/lib/suites";
 import { envoyer } from "./envoi";
 import { marqueDeBoutique } from "./messages";
 import { rendre, type Contenu, type Courriel, type Marque } from "./modele";
@@ -21,7 +22,13 @@ import { rendre, type Contenu, type Courriel, type Marque } from "./modele";
    boutique ; un envoi manqué est retenté.
    ========================================================================== */
 
-export type EvenementCommande = "recue" | "confirmee" | "expediee" | "livree" | "annulee" | "equipe" | "equipe_annulee" | "equipe_corrigee";
+export type EvenementCommande = "recue" | "confirmee" | "expediee" | "livree" | "annulee" | "modifiee" | "reponse" | "equipe" | "equipe_annulee" | "equipe_corrigee" | "equipe_demande";
+
+/** Ce qu'un e-mail raconte en plus de la commande : un changement, une réponse, une demande (courriels_commandes.detail). */
+export type DetailCourriel = {
+  quoi?: string; avant?: string | null; apres?: string | null; total_avant?: number; total_apres?: number;
+  genre?: string; message?: string | null; reponse?: string; piece?: string | null; voulue?: string | null;
+};
 
 /** Ce que la file rend pour un e-mail (courriels_commandes_file). */
 export type CourrielDu = {
@@ -37,7 +44,15 @@ export type CourrielDu = {
     code_promo: string | null; transporteur: string | null; numero_suivi: string | null; motif_annulation: string | null; cree_le: string;
     /** Le magasin choisi, parmi les lieux ouverts au retrait (…_magasins_retrait) ; null à l'adresse des réglages. */
     magasin?: Magasin | null;
+    /** Ce que le client a écrit en commandant : l'équipe le lit avant d'appeler (N073). */
+    note_client?: string | null;
+    /** Un échange : la commande d'où vient la pièce, et celles que le client rend au livreur. */
+    echange_de?: string | null;
+    a_rendre?: { nom: string; libelle: string | null; quantite: number }[] | null;
+    /** La facture au nom d'une société : demandée, faite, remise. */
+    facture?: FactureDite | null;
   };
+  detail?: DetailCourriel[] | null;
   lignes: { nom: string; detail: string | null; quantite: number; total_millimes: number; lot: string | null; precommande: boolean }[];
 };
 
@@ -58,7 +73,7 @@ function recapitulatif(e: CourrielDu): Contenu["recapitulatif"] {
     { libelle: tc().sousTotal, montant: formatePrix(c.sous_total_millimes) },
     { libelle: retrait ? tc().retrait : tc().livraison, montant: c.frais_livraison_millimes > 0 ? formatePrix(c.frais_livraison_millimes) : tc().livraisonOfferte },
   ];
-  if (c.remise_millimes > 0) totaux.push({ libelle: tc().remise(c.code_promo), montant: `− ${formatePrix(c.remise_millimes)}` });
+  if (c.remise_millimes > 0) totaux.push({ libelle: c.echange_de ? tc().echange.dejaPaye : tc().remise(c.code_promo), montant: `− ${formatePrix(c.remise_millimes)}` });
   totaux.push({ libelle: tc().total, montant: formatePrix(c.total_millimes), fort: true });
   return {
     lignes: e.lignes.map((l) => ({
@@ -100,12 +115,18 @@ function encarts(e: CourrielDu): NonNullable<Contenu["encarts"]> {
       });
     }
   }
-  if (e.evenement !== "annulee" && e.evenement !== "livree" && e.evenement !== "equipe_annulee") {
+  if (c.echange_de && c.a_rendre?.length && ["confirmee", "expediee"].includes(e.evenement)) {
+    sortie.push({ titre: tc().echange.aRendre, lignes: c.a_rendre.map((p) => `${p.quantite} × ${p.nom}${p.libelle ? ` · ${p.libelle}` : ""}`) });
+  }
+  if (c.echange_de && c.total_millimes === 0) {
+    if (e.evenement !== "annulee" && e.evenement !== "livree") sortie.push({ titre: tc().encartPaiement, lignes: [tc().echange.rien] });
+  } else if (e.evenement !== "annulee" && e.evenement !== "livree" && e.evenement !== "equipe_annulee") {
     sortie.push({ titre: tc().encartPaiement, lignes: [c.reglement ? tc().paiementEcheance(total, direReglement(c.reglement)) : c.mode_paiement === "cod" ? (retrait ? tc().paiementCodRetrait(total) : tc().paiementCod(total)) : tc().paiementEnLigne] });
   }
   if (e.evenement === "expediee" && !retrait && (c.transporteur || c.numero_suivi)) {
     sortie.push({ titre: tc().encartColis, lignes: [tc().colis(c.transporteur, c.numero_suivi)] });
   }
+  if (c.facture && ["confirmee", "expediee", "livree"].includes(e.evenement)) sortie.push({ titre: tc().encartFacture, lignes: [phraseFacture(c.facture)] });
   return sortie;
 }
 
@@ -117,6 +138,19 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
   const retrait = c.mode_livraison === "retrait";
   const total = formatePrix(c.total_millimes);
 
+  const detail = e.detail ?? [];
+  if (e.evenement === "equipe_demande") {
+    const qui = c.livraison.ville ? `${c.contact_nom} (${c.livraison.ville})` : c.contact_nom;
+    const x = tc().equipeDemande;
+    const quoi = x.quoi[detail.at(-1)?.genre ?? ""] ?? x.titre;
+    return rendre(m, {
+      sujet: x.sujet(n, quoi), apercu: x.apercu(qui), titre: x.titre, paragraphes: [x.texte(qui, quoi)],
+      encarts: detail.map((d) => ({ titre: tc().demandes[d.genre ?? ""] ?? x.encart, lignes: [d.piece ? x.contre(d.piece, d.voulue) : null, d.message ?? null].filter((l): l is string => Boolean(l)) }))
+        .filter((d) => d.lignes.length),
+      bouton: liens.console ? { libelle: x.bouton, url: `${liens.console}/gestion/${e.boutique.slug}/commandes/${encodeURIComponent(n)}` } : undefined,
+      notes: [], raison: x.raison,
+    });
+  }
   if (e.evenement === "equipe" || e.evenement === "equipe_annulee" || e.evenement === "equipe_corrigee") {
     // « Hela Mansour (Sousse) a annulé… » : la ville entre parenthèses, la phrase se lit.
     const qui = c.livraison.ville ? `${c.contact_nom} (${c.livraison.ville})` : c.contact_nom;
@@ -127,7 +161,8 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
       titre: x.titre,
       paragraphes: [x.texte(qui)],
       recapitulatif: recapitulatif(e),
-      encarts: encarts(e),
+      // Sa note d'abord : « avant jeudi », « appelez avant 18 h ».
+      encarts: [...(c.note_client && e.evenement !== "equipe_annulee" ? [{ titre: tc().encartNote, lignes: [c.note_client] }] : []), ...encarts(e)],
       bouton: liens.console ? { libelle: x.bouton, url: `${liens.console}/gestion/${e.boutique.slug}/commandes/${encodeURIComponent(n)}` } : undefined,
       notes: [],
       raison: x.raison,
@@ -147,6 +182,38 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
     raison: tc().raison(marque),
     propulse: t.courriels.propulse,
   };
+  if (e.evenement === "modifiee") {
+    const x = tc().modifiee;
+    // Plusieurs changements avant l'envoi : le total du premier « avant » au dernier « après ».
+    const avant = detail.find((d) => d.total_avant !== undefined)?.total_avant;
+    const apres = [...detail].reverse().find((d) => d.total_apres !== undefined)?.total_apres;
+    return rendre(m, {
+      sujet: x.sujet(n, marque), apercu: x.apercu, titre: x.titre, paragraphes: [x.texte(n, marque)], ...commun,
+      encarts: [{ titre: x.encart, lignes: [...detail.filter((d) => d.avant !== d.apres).map((d) => x.change(x.quoi[d.quoi ?? ""] ?? x.titre, d.avant, d.apres)),
+        ...(avant !== undefined && apres !== undefined && avant !== apres ? [x.total(formatePrix(avant), formatePrix(apres))] : [])] }, ...encarts(e)],
+    });
+  }
+  if (e.evenement === "reponse") {
+    const x = tc().reponse;
+    return rendre(m, {
+      sujet: x.sujet(n, marque), apercu: x.apercu(detail.at(-1)?.reponse ?? ""), titre: x.titre, paragraphes: [x.texte(n)], ...commun, recapitulatif: undefined,
+      encarts: detail.flatMap((d) => [...(d.message ? [{ titre: x.vousDisiez, lignes: [d.message] }] : []), { titre: x.nous(marque), lignes: (d.reponse ?? "").split("\n").filter(Boolean) }]),
+    });
+  }
+  if (c.echange_de) {
+    const x = tc().echange;
+    switch (e.evenement) {
+      case "expediee":
+        return rendre(m, { sujet: x.expediee.sujet(n, marque, retrait), apercu: x.expediee.apercu(retrait), titre: x.expediee.titre(retrait),
+          paragraphes: [x.expediee.texte(c.echange_de, retrait, c.magasin ? magasinEnLigne(c.magasin) : undefined)], ...commun });
+      case "livree":
+        return rendre(m, { sujet: x.livree.sujet(n, marque), apercu: x.livree.apercu, titre: x.livree.titre, paragraphes: [x.livree.texte(c.echange_de)], ...commun, recapitulatif: undefined });
+      case "annulee":
+        return rendre(m, { sujet: x.annulee.sujet(n, marque), apercu: x.annulee.apercu, titre: x.annulee.titre, paragraphes: [x.annulee.texte(c.echange_de)], ...commun, bouton: undefined });
+      default:
+        return rendre(m, { sujet: x.confirmee.sujet(n, marque), apercu: x.confirmee.apercu, titre: x.confirmee.titre, paragraphes: [x.confirmee.texte(c.echange_de, retrait)], ...commun });
+    }
+  }
   switch (e.evenement) {
     case "recue":
       return rendre(m, { sujet: tc().recue.sujet(n, marque), apercu: tc().recue.apercu, titre: tc().recue.titre, paragraphes: [tc().recue.texte(n)], ...commun });

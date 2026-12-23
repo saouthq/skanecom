@@ -10,7 +10,7 @@ import { texte } from "@/lib/theme";
 import { lienConseil } from "@/lib/faits";
 import { aUnContact, contactDe, lienItineraire } from "@/lib/contact";
 import { magasinsDe, texteRetrait, villesApresA } from "@/lib/magasins";
-import { PAGES_LEGALES } from "@/lib/legal";
+import { PAGES_LEGALES, identiteLegale } from "@/lib/legal";
 import type { Cadre } from "@/lib/boutique";
 
 const ICONES_RESEAU = { instagram: Instagram, facebook: Facebook, tiktok: TikTok };
@@ -242,6 +242,8 @@ function PiedEditorial({ cadre }: { cadre: Cadre }) {
               {livraison.cod ? <li>{t.pied.paiementLivraison}</li> : null}
               {livraison.delai ? <li>{livraison.delai}</li> : null}
               <li>{t.produit.refusPossible}</li>
+              {/* L'échange seul se lisait comme « pas de remboursement » : le délai légal d'abord (alpha, clients N008). */}
+              {cadre.echanges ? <li>{t.pied.retractation(identiteLegale(cadre).retractationJours)}</li> : null}
               {cadre.echanges ? <li>{cadre.echanges}</li> : null}
             </ul>
           </div>
@@ -326,6 +328,8 @@ function PiedTechnique({ cadre }: { cadre: Cadre }) {
               {livraison.cod ? <li>{t.pied.paiementLivraison}</li> : null}
               {livraison.delai ? <li>{livraison.delai}</li> : null}
               {cadre.retrait ? <li>{t.produit.retraitMagasin}</li> : null}
+              {/* L'échange seul se lisait comme « pas de remboursement » : le délai légal d'abord (alpha, clients N008). */}
+              {cadre.echanges ? <li>{t.pied.retractation(identiteLegale(cadre).retractationJours)}</li> : null}
               {cadre.echanges ? <li>{cadre.echanges}</li> : null}
             </ul>
           </div>

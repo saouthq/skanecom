@@ -1,0 +1,335 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Icone } from "@/components/console/Icone";
+import { useArticleDuCode } from "@/components/console/CodesBarres";
+import { ScanCode, type Lecture } from "@/components/console/ScanCode";
+import type { ChiffreEchange, EtatEchange } from "@/lib/gestion/echange";
+import type { ProduitSaisie } from "@/lib/gestion/saisie";
+import { formatePrix } from "@/lib/prix";
+import { RAISONS_RETOUR } from "@/lib/gestion/retours";
+
+/* ============================================================================
+   ÉCHANGER UNE PIÈCE — sur une commande livrée : ce que le client rend, et
+   CONTRE QUOI (alpha, nadia N066 : la pièce donnée restait en stock, rien
+   n'était à préparer, l'écart de prix ne se comptait pas). Les autres
+   versions du même article d'abord ; sinon, tout le catalogue.
+   L'écart se chiffre à chaque choix (route …/echange, sans rien écrire) ;
+   « Enregistrer » écrit à l'écart vu, puis ouvre la commande d'échange : la
+   nouvelle pièce y est réservée, à préparer ou déjà remise.
+   ========================================================================== */
+
+export type LigneEchangeable = { ligne_id: string; nom: string; libelle: string | null; reste: number; en_catalogue: boolean };
+type Rendue = { quantite: number; remettre: boolean };
+type Contre = { variante_id: string; quantite: number; nom: string; libelle: string | null; stock: number };
+type Mode = "place" | "envoi" | "retrait";
+/** Ce que le client a demandé depuis son compte : la pièce, et la version voulue. */
+export type SouhaitEchange = { ligne_id: string; variante_id: string | null; quantite: number } | null;
+
+const uneCle = () => (typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-echange`);
+
+export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = null, ouvertDOffice = false }: {
+  slug: string; numero: string; lignes: LigneEchangeable[]; etat: EtatEchange; prenom: string; souhait?: SouhaitEchange; ouvertDOffice?: boolean;
+}) {
+  const router = useRouter();
+  const [ouvert, setOuvert] = useState(ouvertDOffice);
+  const [rendues, setRendues] = useState<Record<string, Rendue>>(() => Object.fromEntries(lignes.map((l) => [l.ligne_id, {
+    quantite: souhait ? (souhait.ligne_id === l.ligne_id ? Math.min(l.reste, souhait.quantite) : 0) : lignes.length === 1 ? 1 : 0, remettre: l.en_catalogue,
+  }])));
+  const [contre, setContre] = useState<Contre[]>([]);
+  const [raison, setRaison] = useState(souhait ? "taille" : "");
+  const [note, setNote] = useState("");
+  const [mode, setMode] = useState<Mode>(etat.envoi ? "envoi" : "place");
+  const [piece, setPiece] = useState<"la" | "livreur">("livreur");
+  const [frais, setFrais] = useState(false);
+  const [cadeau, setCadeau] = useState(false);
+  const [rendreMode, setRendreMode] = useState("");
+  const [lieu, setLieu] = useState(etat.lieu ?? "");
+  const [chiffre, setChiffre] = useState<ChiffreEchange | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [envoi, setEnvoi] = useState(false);
+  const [catalogue, setCatalogue] = useState<ProduitSaisie[] | null>(null);
+  const [cherche, setCherche] = useState<string | null>(null);
+  // Une clé par échange voulu : renvoyé tel quel (double clic, réseau coupé), il ne s'enregistre qu'une fois.
+  const cle = useRef<string | null>(null);
+
+  // Le catalogue de la saisie, à l'ouverture ; le souhait du client y est déjà choisi.
+  useEffect(() => {
+    if (!ouvert || catalogue) return;
+    let vivant = true;
+    void fetch(`/gestion/${slug}/commandes/nouvelle/catalogue`, { cache: "no-store" })
+      .then((x) => x.json() as Promise<{ produits: ProduitSaisie[] }>).catch(() => ({ produits: [] as ProduitSaisie[] }))
+      .then((r) => {
+        if (!vivant) return;
+        setCatalogue(r.produits);
+        const p = souhait?.variante_id ? r.produits.find((x) => x.variantes.some((v) => v.id === souhait.variante_id)) : undefined;
+        const v = p?.variantes.find((x) => x.id === souhait?.variante_id);
+        if (p && v && v.stock > 0) setContre((c) => (c.length ? c : [{ variante_id: v.id, quantite: souhait?.quantite ?? 1, nom: p.nom, libelle: v.libelle, stock: v.stock }]));
+      });
+    return () => { vivant = false; };
+  }, [ouvert, catalogue, slug, souhait]);
+
+  const change = () => { cle.current = null; setMessage(null); };
+  const choisies = lignes.filter((l) => (rendues[l.ligne_id]?.quantite ?? 0) > 0);
+  // Les autres versions des articles rendus : ce qu'on donne neuf fois sur dix.
+  const memes = useMemo(() => {
+    const produits = new Set(etat.pieces.filter((p) => (rendues[p.ligne_id]?.quantite ?? 0) > 0).map((p) => p.produit_id));
+    return (catalogue ?? []).filter((p) => produits.has(p.id));
+  }, [catalogue, etat.pieces, rendues]);
+  const references = useMemo(() => new Map((catalogue ?? []).flatMap((p) => p.variantes.map((v) => [v.sku.toUpperCase(), v.id] as const))), [catalogue]);
+  const articleDuCode = useArticleDuCode(`/gestion/${slug}/produits/code`, references);
+  const trouves = useMemo(() => {
+    const q = (cherche ?? "").trim().toLowerCase();
+    if (!catalogue || q.length < 2) return [];
+    const duCode = articleDuCode(q);
+    const tous = catalogue.flatMap((p) => p.variantes.map((v) => ({ p, v })));
+    return [...tous.filter(({ v }) => v.id === duCode), ...tous.filter(({ p, v }) => v.id !== duCode && `${p.nom} ${p.marque ?? ""} ${v.sku} ${v.libelle ?? ""}`.toLowerCase().includes(q))].slice(0, 6);
+  }, [catalogue, cherche, articleDuCode]);
+
+  function donne(p: ProduitSaisie, v: ProduitSaisie["variantes"][number]) {
+    change();
+    setContre((c) => (c.some((x) => x.variante_id === v.id) ? c : [...c, { variante_id: v.id, quantite: 1, nom: p.nom, libelle: v.libelle, stock: v.stock }]));
+    setCherche(null);
+  }
+  const scanne = (code: string): Lecture => {
+    const id = articleDuCode(code);
+    const p = catalogue?.find((x) => x.variantes.some((v) => v.id === id));
+    const v = p?.variantes.find((x) => x.id === id);
+    if (!p || !v) return { ok: false, texte: `« ${code} » : aucun article ne porte ce code.` };
+    const nom = `${p.nom}${v.libelle ? ` · ${v.libelle}` : ""}`;
+    if (v.stock <= 0) return { ok: false, texte: `${nom} : épuisé.` };
+    donne(p, v);
+    return { ok: true, texte: `${nom} : choisi` };
+  };
+
+  const corps = useMemo(() => ({
+    rendues: Object.entries(rendues).filter(([, r]) => r.quantite > 0).map(([ligne_id, r]) => ({ ligne_id, ...r })),
+    contre: contre.map(({ variante_id, quantite }) => ({ variante_id, quantite })),
+    remise: { mode, piece: mode === "place" ? "la" : piece, frais: mode === "envoi" && frais, ...(lieu ? { lieu } : {}) },
+    ecart: { cadeau, mode: rendreMode },
+  }), [rendues, contre, mode, piece, frais, lieu, cadeau, rendreMode]);
+  const complet = corps.rendues.length > 0 && corps.contre.length > 0;
+  const enPartie = JSON.stringify([corps.rendues, corps.contre, corps.remise, cadeau]);
+
+  // L'écart suit chaque choix, sans bouton « calculer ».
+  useEffect(() => {
+    if (!ouvert || !complet) return;
+    const arret = new AbortController();
+    const t = window.setTimeout(() => {
+      void fetch(`/gestion/${slug}/commandes/${encodeURIComponent(numero)}/echange`, {
+        method: "POST", headers: { "content-type": "application/json" }, signal: arret.signal, body: JSON.stringify({ ...corps, simuler: true }),
+      }).then((x) => x.json() as Promise<ChiffreEchange & { message?: string }>).then((r) => {
+        setChiffre(r.ok ? r : null);
+        if (!r.ok) setMessage(r.message ?? null);
+      }).catch(() => { /* remplacé par un choix plus récent, ou réseau coupé : l'enregistrement redira l'écart */ });
+    }, 200);
+    return () => { window.clearTimeout(t); arret.abort(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- le contenu (enPartie), pas l'identité de `corps`
+  }, [ouvert, complet, enPartie, slug, numero]);
+  const vu = complet ? chiffre : null;
+
+  async function enregistrer() {
+    if (envoi) return;
+    if (!corps.rendues.length) { setMessage("Indiquez au moins une pièce qui revient."); return; }
+    if (!corps.contre.length) { setMessage("Choisissez la pièce donnée à la place."); return; }
+    if (!raison) { setMessage("Dites pourquoi la pièce revient."); return; }
+    if (vu && vu.a_rendre_millimes > 0 && !rendreMode) { setMessage("Dites comment vous rendez l'écart au client."); return; }
+    setEnvoi(true);
+    setMessage(null);
+    cle.current ??= uneCle();
+    const r = await fetch(`/gestion/${slug}/commandes/${encodeURIComponent(numero)}/echange`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...corps, cle: cle.current, raison, note, simuler: false, a_encaisser: vu?.a_encaisser_millimes ?? null, a_rendre: vu?.a_rendre_millimes ?? null }),
+    }).then((x) => x.json() as Promise<ChiffreEchange & { message?: string }>)
+      .catch(() => ({ ok: false, message: "La connexion a coupé. Réessayez : un échange déjà enregistré ne le sera pas deux fois." }) as ChiffreEchange & { message?: string });
+    if (r.ok && r.enregistre && r.numero) {
+      router.push(`/gestion/${slug}/commandes/${encodeURIComponent(r.numero)}?fait=${mode === "place" ? "echange-remis" : "echange"}`);
+      return;
+    }
+    setEnvoi(false);
+    if (r.ok && r.change) {
+      setChiffre(r);
+      setMessage("L'écart de prix a changé entre-temps : relisez-le, puis enregistrez.");
+    } else setMessage(r.message ?? "L'échange n'a pas pu être enregistré. Réessayez dans un instant.");
+  }
+
+  if (!ouvert) {
+    return (
+      <button type="button" className="btn btn-second bo-echange-ouvrir" id="echange" onClick={() => setOuvert(true)}>
+        <Icone nom="echange" taille={15} /> Échanger une pièce
+      </button>
+    );
+  }
+
+  const ecart = vu ? vu.sous_total_millimes - vu.credit_millimes : 0;
+  return (
+    <div className="bo-echange" id="echange" role="group" aria-labelledby="bo-echange-titre">
+      <p id="bo-echange-titre" className="bo-echange-titre"><b>Échanger une pièce</b></p>
+
+      <fieldset className="bo-echange-bloc">
+        <legend>{prenom} rend</legend>
+        <ul className="bo-retour-lignes" role="list">
+          {lignes.map((l) => {
+            const r = rendues[l.ligne_id];
+            return (
+              <li key={l.ligne_id}>
+                <span className="bo-retour-nom"><b>{l.nom}{l.libelle ? ` · ${l.libelle}` : ""}</b><span className="discret">{l.reste} chez le client</span></span>
+                <label className="bo-retour-qte">
+                  <span>Revient</span>
+                  <input type="number" inputMode="numeric" min={0} max={l.reste} value={r.quantite} aria-label={`Pièces rendues : ${l.nom}`}
+                    onChange={(e) => { change(); const q = Math.min(l.reste, Math.max(0, Math.floor(Number(e.target.value) || 0))); setRendues((x) => ({ ...x, [l.ligne_id]: { ...x[l.ligne_id], quantite: q } })); }} />
+                </label>
+                {mode === "place" || piece === "la" ? (
+                  <label className="bo-retour-vente" title={l.en_catalogue ? undefined : "Sa fiche a été supprimée : la pièce ne peut plus être remise en vente"}>
+                    <input type="checkbox" checked={r.remettre} disabled={!l.en_catalogue} onChange={(e) => { change(); const v = e.target.checked; setRendues((x) => ({ ...x, [l.ligne_id]: { ...x[l.ligne_id], remettre: v } })); }} /> remettre en vente
+                  </label>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+        <label className="champ">
+          <span>Pourquoi</span>
+          <select className="entree" value={raison} onChange={(e) => { change(); setRaison(e.target.value); }}>
+            <option value="" disabled>Choisir un motif…</option>
+            {RAISONS_RETOUR.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
+          </select>
+        </label>
+      </fieldset>
+
+      <fieldset className="bo-echange-bloc">
+        <legend>Contre</legend>
+        {contre.length ? (
+          <ul className="bo-echange-contre" role="list">
+            {contre.map((c) => {
+              const l = vu?.nouvelles.find((x) => x.variante_id === c.variante_id);
+              return (
+                <li key={c.variante_id}>
+                  <span className="bo-retour-nom">
+                    <b>{c.nom}{c.libelle ? ` · ${c.libelle}` : ""}</b>
+                    <span className="discret">{l && !l.disponible ? <span className="bo-echange-manque">il n&apos;en reste que {l.stock}</span> : l ? formatePrix(l.total_ligne_millimes) : `${c.stock} en stock`}</span>
+                  </span>
+                  <label className="bo-retour-qte">
+                    <span>Donnée{c.quantite > 1 ? "s" : ""}</span>
+                    <input type="number" inputMode="numeric" min={1} max={999} value={c.quantite} aria-label={`Pièces données : ${c.nom}`}
+                      onChange={(e) => { change(); const q = Math.min(999, Math.max(1, Math.floor(Number(e.target.value) || 1))); setContre((x) => x.map((y) => (y.variante_id === c.variante_id ? { ...y, quantite: q } : y))); }} />
+                  </label>
+                  <button type="button" className="btn-lien text-petit" aria-label={`Retirer ${c.nom}`} onClick={() => { change(); setContre((x) => x.filter((y) => y.variante_id !== c.variante_id)); }}>Retirer</button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+        {!catalogue ? <p className="discret text-petit" role="status">Chargement des articles…</p> : choisies.length === 0 ? <p className="discret text-petit">Dites d&apos;abord ce qui revient.</p> : null}
+        {memes.map((p) => (p.variantes.length > 1 ? (
+          <label key={p.id} className="champ">
+            <span>{p.nom} : une autre version</span>
+            <select className="entree" value="" onChange={(e) => { const v = p.variantes.find((x) => x.id === e.target.value); if (v) donne(p, v); }}>
+              <option value="">Choisir…</option>
+              {p.variantes.map((v) => (
+                <option key={v.id} value={v.id} disabled={v.stock <= 0}>{v.libelle ?? v.sku} : {v.stock > 0 ? `${v.stock} en stock` : "épuisé"}</option>
+              ))}
+            </select>
+          </label>
+        ) : null))}
+        {catalogue ? (cherche === null ? (
+          <button type="button" className="btn btn-second btn-petit bo-modif-ajouter" onClick={() => setCherche("")}><Icone nom="recherche" taille={14} /> Un autre article</button>
+        ) : (
+          <div className="bo-modif-recherche">
+            <label htmlFor={`echange-${numero}`} className="sr-only">Chercher l&apos;article donné à la place</label>
+            <span className="bo-modif-recherche-ligne">
+              <input id={`echange-${numero}`} className="entree" type="search" autoFocus value={cherche} autoComplete="off" placeholder="Nom, marque, référence ou code-barres"
+                onChange={(e) => setCherche(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const t = trouves.find(({ v }) => v.stock > 0); if (t) donne(t.p, t.v); } if (e.key === "Escape") setCherche(null); }} />
+              <ScanCode onCode={scanne} libelle="Scanner" />
+            </span>
+            {trouves.length ? (
+              <ul className="bo-modif-trouves" role="list">
+                {trouves.map(({ p, v }) => (
+                  <li key={v.id}>
+                    <button type="button" onClick={() => donne(p, v)} disabled={v.stock <= 0}>
+                      <span>{p.nom}{v.libelle ? ` · ${v.libelle}` : ""}<span className="discret"> · {v.sku}</span></span>
+                      <span className="tabular-nums">{v.stock > 0 ? formatePrix(v.prix_millimes) : "épuisé"}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : cherche.trim().length >= 2 ? <p className="discret text-petit">Aucun article ne correspond.</p> : null}
+            <button type="button" className="btn-lien text-petit" onClick={() => setCherche(null)}>Fermer la recherche</button>
+          </div>
+        )) : null}
+      </fieldset>
+
+      <fieldset className="bo-echange-bloc">
+        <legend>La nouvelle pièce</legend>
+        <div className="bo-echange-choix">
+          {etat.envoi ? <label><input type="radio" name="echange-mode" checked={mode === "envoi"} onChange={() => { change(); setMode("envoi"); }} /> <span><b>Part chez le client</b> : un colis à préparer, avec son bordereau</span></label> : null}
+          <label><input type="radio" name="echange-mode" checked={mode === "place"} onChange={() => { change(); setMode("place"); }} /> <span><b>Remise sur place</b> : le client est là, il repart avec</span></label>
+          {etat.retrait ? <label><input type="radio" name="echange-mode" checked={mode === "retrait"} onChange={() => { change(); setMode("retrait"); }} /> <span><b>À retirer au magasin</b> : le client viendra la chercher</span></label> : null}
+        </div>
+        {mode === "envoi" ? <label className="bo-echange-case"><input type="checkbox" checked={frais} onChange={(e) => { change(); setFrais(e.target.checked); }} /> Le client paie cette livraison{vu && vu.livraison_millimes > 0 ? ` (${formatePrix(vu.livraison_millimes)})` : ""}</label> : null}
+        {(mode === "retrait" ? etat.magasins : etat.lieux)?.length ? (
+          <label className="champ">
+            <span>{mode === "retrait" ? "Magasin" : mode === "place" ? "Vous êtes à" : "Elle part de"}</span>
+            <select className="entree" value={lieu} onChange={(e) => { change(); setLieu(e.target.value); }}>
+              <option value="">{mode === "envoi" ? "Comme d'habitude" : "Choisir…"}</option>
+              {(mode === "retrait" ? etat.magasins! : etat.lieux!).map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}
+            </select>
+          </label>
+        ) : null}
+      </fieldset>
+
+      {mode !== "place" ? (
+        <fieldset className="bo-echange-bloc">
+          <legend>L&apos;ancienne pièce</legend>
+          <div className="bo-echange-choix">
+            <label><input type="radio" name="echange-piece" checked={piece === "livreur"} onChange={() => { change(); setPiece("livreur"); }} /> <span><b>{mode === "envoi" ? "Le livreur la reprend en livrant" : "Le client la rapporte en venant"}</b> : elle entrera en stock à son retour</span></label>
+            <label><input type="radio" name="echange-piece" checked={piece === "la"} onChange={() => { change(); setPiece("la"); }} /> <span><b>Elle est déjà chez vous</b></span></label>
+          </div>
+        </fieldset>
+      ) : null}
+
+      {vu ? (
+        <div className="bo-echange-ecart" aria-live="polite">
+          <dl className="liste-def">
+            <div><dt>Pièce{vu.nouvelles.length > 1 ? "s" : ""} donnée{vu.nouvelles.length > 1 ? "s" : ""}</dt><dd>{formatePrix(vu.sous_total_millimes)}</dd></div>
+            <div><dt>Déjà payé pour l&apos;ancienne</dt><dd>−{formatePrix(vu.credit_millimes)}</dd></div>
+            {vu.offert_millimes > 0 ? <div><dt>Écart offert</dt><dd>−{formatePrix(vu.offert_millimes)}</dd></div> : null}
+            {vu.livraison_millimes > 0 ? <div><dt>Livraison</dt><dd>{formatePrix(vu.livraison_millimes)}</dd></div> : null}
+            <div className="bo-total">
+              <dt>{vu.a_rendre_millimes > 0 ? "À rendre au client" : "À encaisser"}</dt>
+              <dd><b>{vu.a_rendre_millimes > 0 ? formatePrix(vu.a_rendre_millimes) : vu.a_encaisser_millimes > 0 ? formatePrix(vu.a_encaisser_millimes) : "Rien"}</b></dd>
+            </div>
+          </dl>
+          {vu.nouvelles.some((n) => n.meme_article) ? <p className="aide">Le même article : seule la différence entre les deux versions compte, pas une promotion passée.</p> : null}
+          {ecart > 0 && etat.direction ? <label className="bo-echange-case"><input type="checkbox" checked={cadeau} onChange={(e) => { change(); setCadeau(e.target.checked); }} /> Faire cadeau de l&apos;écart ({formatePrix(ecart)})</label> : null}
+          {vu.a_rendre_millimes > 0 ? (
+            <label className="champ">
+              <span>Rendu comment</span>
+              <select className="entree" value={rendreMode} onChange={(e) => { change(); setRendreMode(e.target.value); }}>
+                <option value="" disabled>Choisir…</option>
+                <option value="especes">En espèces</option>
+                <option value="virement">Par virement</option>
+                <option value="avoir">En avoir : un code à donner au client</option>
+                <option value="aucun">Le client laisse la différence</option>
+              </select>
+            </label>
+          ) : null}
+        </div>
+      ) : null}
+
+      <label className="champ">
+        <span>Note <span className="facultatif">(facultatif)</span></span>
+        <input className="entree" value={note} maxLength={300} placeholder="Trop petit, elle préfère le 38" onChange={(e) => { change(); setNote(e.target.value); }} />
+      </label>
+      {message ? <p className="bo-modif-refus" role="alert">{message}</p> : null}
+      <div className="bo-modif-actions">
+        <button type="button" className="btn btn-primaire" disabled={envoi || !complet || (vu !== null && !vu.complet)} aria-busy={envoi || undefined} onClick={() => void enregistrer()}>
+          <Icone nom="coche" taille={16} /> Enregistrer l&apos;échange
+        </button>
+        <button type="button" className="btn btn-second" disabled={envoi} onClick={() => { setOuvert(false); setMessage(null); }}>Fermer</button>
+      </div>
+    </div>
+  );
+}

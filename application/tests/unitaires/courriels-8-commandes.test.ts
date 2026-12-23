@@ -491,3 +491,68 @@ describe("tourCourriels — un tour de la file", () => {
     expect(await envoyerCourrielsCommandes()).toBe(0);
   });
 });
+
+describe("ce qui suit la commande (…_demandes_client, …_client_prevenu, …_echange_contre)", () => {
+  const clair = (s: string) => s.replace(/[\u00a0\u202f]/g, " ");
+  test("la boutique a changé la commande : quoi, avant, après, et le total du premier au dernier changement", () => {
+    const m = courrielCommande(maymar, du("modifiee", {}, { detail: [
+      { quoi: "adresse", avant: "12 rue de Marseille, Tunis", apres: "3 rue du Lac, Sfax", total_avant: 274000, total_apres: 277000 },
+      { quoi: "magasin", avant: null, apres: "Sfax" }, { quoi: "inconnu", avant: "a", apres: "b" }, { quoi: "articles", avant: "x", apres: "x", total_avant: 277000, total_apres: 280000 }] }), liens);
+    expect(m.sujet).toBe("Votre commande CMD-2026-00042 a changé — Maymar");
+    const t = clair(m.texte);
+    expect(t).toContain("Adresse : 12 rue de Marseille, Tunis → 3 rue du Lac, Sfax");
+    expect(t).toContain("Magasin : Sfax");
+    expect(t).toContain("Total : 274,000 TND → 280,000 TND");
+    expect(courrielCommande(maymar, du("modifiee"), liens).texte).not.toContain("→");
+  });
+  test("la boutique répond : ce qu'il disait, puis la réponse, sans le récapitulatif", () => {
+    const { sujet, texte } = courrielCommande(maymar, du("reponse", {}, { detail: [{ genre: "retard", message: "On m'avait dit mercredi", reponse: "Pardon.\n\nIl passe demain." }, { genre: "retractation" }] }), liens);
+    expect(sujet).toBe("Maymar vous répond — commande CMD-2026-00042");
+    expect(texte).toContain("On m'avait dit mercredi");
+    expect(texte).toContain("Il passe demain.");
+    expect(texte).not.toContain("Sous-total");
+    expect(courrielCommande(maymar, du("reponse"), liens).texte).toContain("CMD-2026-00042");
+  });
+  test("un client attend une réponse : l'équipe lit quoi, et ouvre la commande", () => {
+    const m = courrielCommande(maymar, du("equipe_demande", {}, { detail: [{ genre: "echange", piece: "Valise · Noir", voulue: "Bleu", message: "Trop sombre" }] }), liens);
+    expect(m.sujet).toBe("Commande CMD-2026-00042 : un échange demandé");
+    expect(m.texte).toContain("Valise · Noir, contre : Bleu");
+    expect(m.texte).toContain("Amel Bouazizi (Tunis)");
+    expect(m.texte).toContain("https://app.skanecom.tn/gestion/maymar/commandes/CMD-2026-00042");
+    // Sans ville, sans détail, sans adresse de backoffice : la phrase tient debout.
+    const nu = courrielCommande(maymar, du("equipe_demande", { livraison: { ligne1: null, ligne2: null, ville: null, gouvernorat: null, code_postal: null } }, { detail: [{ genre: "x" }] }), { site: null, console: null });
+    expect(nu.sujet).toBe("Commande CMD-2026-00042 : Un client attend votre réponse");
+    expect(nu.texte).not.toContain("https://app");
+    expect(courrielCommande(maymar, du("equipe_demande"), liens).sujet).toContain("Un client attend");
+  });
+  test("la note du client est dans « Nouvelle commande », avant l'adresse (alpha, nadia N073)", () => {
+    const { texte } = courrielCommande(maymar, du("equipe", { note_client: "Avant jeudi svp !" }), liens);
+    expect(texte.indexOf("Avant jeudi svp !")).toBeGreaterThan(0);
+    expect(texte.indexOf("Avant jeudi svp !")).toBeLessThan(texte.indexOf("12 rue de Marseille"));
+    expect(courrielCommande(maymar, du("equipe_annulee", { note_client: "Avant jeudi svp !" }), liens).texte).not.toContain("Avant jeudi");
+  });
+  test("la facture au nom d'une société, dite une fois la commande confirmée", () => {
+    const facture = { societe: "Bâtiplus SARL", numero: null, remise_le: null };
+    expect(courrielCommande(maymar, du("confirmee", { facture }), liens).texte).toContain("Facture demandée au nom de Bâtiplus SARL : la boutique vous la remet.");
+    expect(courrielCommande(maymar, du("recue", { facture }), liens).texte).not.toContain("Bâtiplus");
+  });
+  test("un échange se dit échange, à chaque étape, avec la pièce à rendre et rien à payer", () => {
+    const e = { echange_de: "CMD-2026-00007", remise_millimes: 267000, total_millimes: 0, frais_livraison_millimes: 0, a_rendre: [{ nom: "Valise cabine", libelle: "Noir", quantite: 1 }, { nom: "Trousse", libelle: null, quantite: 2 }] };
+    const lit = (ev: CourrielDu["evenement"], c: Partial<Commande> = {}) => courrielCommande(maymar, du(ev, { ...e, ...c }), liens);
+    expect(lit("confirmee").sujet).toBe("Votre échange CMD-2026-00042 se prépare — Maymar");
+    expect(lit("confirmee").texte).toContain("1 × Valise cabine · Noir");
+    expect(lit("confirmee").texte).toContain("2 × Trousse");
+    expect(lit("confirmee").texte).toContain("Même prix : vous n'avez rien à payer.");
+    expect(lit("confirmee").texte).toContain("Déjà payé avec la pièce rendue");
+    expect(lit("confirmee", { mode_livraison: "retrait" }).texte).toContain("Nous vous dirons quand venir la chercher.");
+    expect(lit("expediee").sujet).toContain("est en route");
+    const magasin = { nom: "Sfax", adresse: "Route de Tunis", ville: "Sfax", horaires: null, telephone: null } as unknown as Commande["magasin"];
+    expect(lit("expediee", { mode_livraison: "retrait", magasin }).texte).toContain("vous attend à :");
+    expect(lit("expediee", { mode_livraison: "retrait" }).sujet).toContain("vous attend");
+    expect(lit("expediee", { mode_livraison: "retrait" }).texte).toContain("au magasin");
+    expect(lit("livree").sujet).toBe("Votre échange CMD-2026-00042 : merci — Maymar");
+    expect(lit("livree").texte).not.toContain("rien à payer");
+    expect(lit("annulee").sujet).toContain("est annulé");
+    expect(lit("confirmee", { total_millimes: 7000 }).texte).not.toContain("rien à payer");
+  });
+});

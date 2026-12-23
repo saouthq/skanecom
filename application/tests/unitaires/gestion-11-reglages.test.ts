@@ -438,3 +438,27 @@ describe("le délai de partout ailleurs (N039)", () => {
     expect(dit("contact.adresse_visite", true, false)).toBe("Venir à l'adresse : oui → non");
   });
 });
+
+describe("les jours sans livraison, tapés en lignes (alpha, nadia N054)", () => {
+  const f = (lignes: [string, string, string][], fetes: string[] = []) => {
+    const x = new FormData();
+    x.append("champ.livraison.jours_fermes", "1");
+    for (const [du, au, nom] of lignes) { x.append("livraison.jours_fermes.du", du); x.append("livraison.jours_fermes.au", au); x.append("livraison.jours_fermes.nom", nom); }
+    for (const v of fetes) x.append("livraison.jours_fermes.fete", v);
+    return valeursDe("livraison", x, tousActifs);
+  };
+  test("un seul jour rempli vaut pour les deux ; les fêtes cochées s'ajoutent ; les lignes vides s'oublient", () => {
+    expect(f([["2099-08-01", "", "Congés"], ["", "2099-08-20", ""], ["", "", ""]], ["2099-03-10/2099-03-11 Aïd el-Fitr"])).toEqual({
+      "livraison.jours_fermes": "2099-03-10/2099-03-11 Aïd el-Fitr\n2099-08-01/2099-08-01 Congés\n2099-08-20/2099-08-20" });
+    expect(f([])).toEqual({ "livraison.jours_fermes": "" });
+  });
+  test("à l'envers, ou un nom sans date : la phrase le dit", () => {
+    expect(f([["2099-08-20", "2099-08-01", ""]])).toContain("Jours sans livraison");
+    expect(f([["", "", "Congés"]])).toContain("Jours sans livraison");
+  });
+});
+
+test("le journal nomme les jours sans livraison ajoutés", () => {
+  expect(ligne("livraison.jours_fermes", "", "2027-03-10/2027-03-11 Aïd el-Fitr\n2027-08-01/2027-08-01")[0]).toContain("Aïd el-Fitr, 2027-08-01");
+  expect(ligne("livraison.jours_fermes", "2027-08-01/2027-08-01", "")[0]).toContain("aucun");
+});

@@ -25,6 +25,10 @@ import { formatePrix } from "@/lib/prix";
 import { ouEnEstLeReglement, type ReglementConvenu } from "@/lib/reglement";
 import { CorrigerCommande } from "./CorrigerCommande";
 import type { MonAvis } from "@/lib/avis";
+import { FERIES_FIXES } from "@/lib/jours";
+import type { SuitesClient } from "@/lib/suites";
+import { PHOTOS_MAX, PhotosJointes, envoyerPhotos, usePhotosJointes, type EnvoiPhotos } from "./PhotosJointes";
+import { DireALaBoutique, LireSuites, ReponseBoutique } from "./SuitesCommande";
 
 /* ============================================================================
    MES COMMANDES — le compte de l'acheteur dans cette boutique : son numéro
@@ -59,6 +63,7 @@ type DemandeMienne = {
   ligne_id: string;
   produit_nom: string;
   variante_libelle: string | null;
+  quantite?: number;
   cree_le: string;
 };
 
@@ -93,7 +98,7 @@ export type CommandeMienne = {
   /** Convenu avec la boutique : par chèque ou virement, à échéance (…_paiement_a_echeance). */
   reglement?: ReglementConvenu | null;
   lignes: LigneMienne[];
-};
+} & SuitesClient;
 
 const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
 
@@ -438,7 +443,7 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
                   return (
                     <li key={d.numero} className="sav-mes-ligne" data-statut={d.statut}>
                       <span className="sav-mes-texte">
-                        <b>{d.produit_nom}</b>
+                        <b>{d.quantite && d.quantite > 1 ? `${d.quantite} × ` : ""}{d.produit_nom}</b>
                         <span className="legende">{d.numero} · {t.sav.surCommande(d.commande)}</span>
                       </span>
                       <span className="sav-mes-statut">{t.sav.statut[d.statut] ?? d.statut}{issue ? ` : ${issue}` : ""}</span>
@@ -564,10 +569,6 @@ function AnnulerMaCommande({ boutiqueId, numero, surAnnulation }: { boutiqueId: 
   );
 }
 
-/** Les jours fériés fixes de Tunisie (mois-jour) : les fêtes religieuses,
- *  mobiles, n'y sont pas — d'où la marge plus bas. */
-const FERIES_FIXES = new Set(["01-01", "03-20", "04-09", "05-01", "07-25", "08-13", "10-15", "12-17"]);
-
 /** Le dernier jour pour se rétracter, au plus tôt : `jours` jours ouvrables
  *  après la réception (ni dimanche ni jour férié fixe). */
 function finRetractation(livree: Date, jours: number): Date {
@@ -575,6 +576,7 @@ function finRetractation(livree: Date, jours: number): Date {
   let n = 0;
   while (n < jours) {
     d.setDate(d.getDate() + 1);
+    // Les fêtes religieuses, mobiles, n'y sont pas : d'où la marge plus bas.
     const md = `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     if (d.getDay() !== 0 && !FERIES_FIXES.has(md)) n += 1;
   }
@@ -600,11 +602,14 @@ function Retractation({ c, joindre, jours, boutiqueId, surDemande }: {
   // Déjà demandée : elle se dit, avec la suite (revue de Luna : la demande vivait dans WhatsApp, rien au backoffice).
   if (c.retractation_demandee_le) {
     return (
-      <p className="compte-joindre legende compte-retractation" data-demandee="">
-        {c.retractation_traitee_le
-          ? t.compte.retractationTraitee(jour(c.retractation_demandee_le), jour(c.retractation_traitee_le))
-          : t.compte.retractationEnvoyee(jour(c.retractation_demandee_le))}
-      </p>
+      <div className="compte-joindre legende compte-retractation" data-demandee="">
+        <p>
+          {c.retractation_traitee_le
+            ? t.compte.retractationTraitee(jour(c.retractation_demandee_le), jour(c.retractation_traitee_le))
+            : t.compte.retractationEnvoyee(jour(c.retractation_demandee_le))}
+        </p>
+        {c.retractation_reponse ? <ReponseBoutique texte={c.retractation_reponse} boutique={joindre?.boutique ?? t.compte.laBoutique} /> : null}
+      </div>
     );
   }
   const livree = new Date(c.livree_le);
@@ -622,6 +627,7 @@ function Retractation({ c, joindre, jours, boutiqueId, surDemande }: {
       setRefus(t.compte.retractationRefus[r?.raison ?? "erreur"] ?? t.compte.retractationRefus.erreur);
       return;
     }
+    previensEquipe();
     surDemande();
   }
   return (
@@ -706,6 +712,7 @@ export function ResumeCommande({ c }: { c: CommandeMienne }) {
       <div className="compte-carte-tete">
         <div>
           <p className="compte-numero">{c.numero}</p>
+          {c.echange_de ? <p className="legende">{t.suites.echangeDe(c.echange_de)}</p> : null}
           <p className="legende">{t.compte.passeeLe(JOUR.format(new Date(c.cree_le)))}</p>
         </div>
         <span className="compte-statut">{statut}</span>
@@ -726,7 +733,7 @@ export function ResumeCommande({ c }: { c: CommandeMienne }) {
         </span>
         <span className="compte-resume">
           <span>{c.lignes.map((l) => l.produit_nom).join(", ")}</span>
-          <span className="legende">{t.compte.articles(articles)} · <Prix millimes={c.total_millimes} />{c.payee_en_ligne ? ` · ${t.compte.payeeEnLigne}` : c.reglement && !["annulee", "refusee"].includes(c.statut) ? ` · ${ouEnEstLeReglement(c.reglement, c.total_millimes, formatePrix).texte}` : null}</span>
+          <span className="legende">{t.compte.articles(articles)} · {c.echange_de && c.total_millimes === 0 ? t.suites.rienAPayer : <Prix millimes={c.total_millimes} />}{c.payee_en_ligne ? ` · ${t.compte.payeeEnLigne}` : c.reglement && !["annulee", "refusee"].includes(c.statut) ? ` · ${ouEnEstLeReglement(c.reglement, c.total_millimes, formatePrix).texte}` : null}</span>
         </span>
       </div>
       {destination || suivi ? (
@@ -735,6 +742,9 @@ export function ResumeCommande({ c }: { c: CommandeMienne }) {
           {destination && suivi ? " · " : ""}
           {suivi}
         </p>
+      ) : null}
+      {c.a_rendre?.length && ["confirmee", "expediee"].includes(c.statut) ? (
+        <p className="compte-suite" data-genre="changement">{t.suites.aRendre(c.a_rendre.map((p) => `${p.quantite} × ${p.nom}${p.libelle ? ` · ${p.libelle}` : ""}`).join(", "))}</p>
       ) : null}
     </>
   );
@@ -762,11 +772,13 @@ export function JoindreBoutique({ c, joindre, annulable = null }: {
   annulable?: "ici" | "compte" | null;
 }) {
   const enCours = ["recue", "a_arbitrer", "confirmee"].includes(c.statut);
+  // En route, ou prête au magasin : c'est là qu'on a le plus de questions (N047, la ligne disparaissait).
+  const enRoute = c.statut === "expediee";
   const aReprendre = c.statut === "refusee" && c.refus_origine !== "client";
-  if (!joindre || (!enCours && !aReprendre)) return null;
+  if (!joindre || (!enCours && !enRoute && !aReprendre)) return null;
   const parElleMeme = annulable && ["recue", "a_arbitrer"].includes(c.statut) ? annulable : null;
   const retrait = c.mode_livraison === "retrait";
-  const message = enCours ? t.compte.messageCommande(c.numero) : retrait ? t.compte.messageRetrait(c.numero) : t.compte.messageRenvoi(c.numero);
+  const message = enCours || enRoute ? t.compte.messageCommande(c.numero) : retrait ? t.compte.messageRetrait(c.numero) : t.compte.messageRenvoi(c.numero);
   const liens = [
     joindre.whatsapp ? <a key="w" href={`https://wa.me/${joindre.whatsapp}?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer">{t.compte.ecrireBoutique}</a> : null,
     joindre.telephone ? <a key="t" href={joindre.telephone}>{joindre.whatsapp ? t.compte.ouAppeler : t.compte.appelerBoutique}</a> : null,
@@ -778,7 +790,8 @@ export function JoindreBoutique({ c, joindre, annulable = null }: {
     : c.payee_en_ligne ? null
     : retrait ? t.compte.neVenezPas : t.compte.refuserALaRemise;
   if (liens.length === 0 && !issue) return null;
-  const question = !enCours ? t.compte.laVeutToujours
+  const question = enRoute ? (retrait ? t.compte.questionRetrait : t.compte.questionColis)
+    : !enCours ? t.compte.laVeutToujours
     : parElleMeme ? (c.corrigeable ? t.compte.changerArticlesSeuls : t.compte.changerCommande)
     : c.corrigeable ? t.compte.changerArticles : t.compte.changerCommande;
   return (
@@ -807,7 +820,7 @@ function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mes
   surCorrection: () => void;
 }) {
   const [ouvert, setOuvert] = useState(false);
-  const [envoyee, setEnvoyee] = useState<string | null>(null);
+  const [envoyee, setEnvoyee] = useState<{ numero: string; photos: EnvoiPhotos } | null>(null);
   // Le formulaire refermé : le focus revient au message « Demande envoyée »,
   // ou (« Annuler ») au bouton qui l'avait ouvert — au premier des deux rendu.
   const rendreFocus = useRef(false);
@@ -825,11 +838,13 @@ function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mes
         ? <AnnulerMaCommande boutiqueId={boutiqueId} numero={c.numero} surAnnulation={surAnnulation} />
         : null}
       <JoindreBoutique c={c} joindre={joindre} annulable={annulation && !c.payee_en_ligne ? "ici" : null} />
+      <LireSuites s={c} boutique={joindre?.boutique ?? t.compte.laBoutique} />
+      <DireALaBoutique numero={c.numero} lignes={c.lignes} s={c} surDemande={surAnnulation} />
       <Retractation c={c} joindre={joindre} jours={retractationJours} boutiqueId={boutiqueId} surDemande={surAnnulation} />
       {c.statut === "livree" ? <Recommander boutiqueId={boutiqueId} numero={c.numero} /> : null}
       {sav && c.statut === "livree" ? (
         <div className="sav-carte">
-          {envoyee ? <p className="sav-envoyee" role="status" tabIndex={-1} ref={(m) => { if (m && rendreFocus.current) { rendreFocus.current = false; m.focus({ preventScroll: true }); } }}><Coche taille={16} /> {t.sav.envoyee(envoyee)}</p> : null}
+          {envoyee ? <p className="sav-envoyee" role="status" tabIndex={-1} ref={(m) => { if (m && rendreFocus.current) { rendreFocus.current = false; m.focus({ preventScroll: true }); } }}><Coche taille={16} /> {t.sav.envoyee(envoyee.numero)}{envoyee.photos.photos ? ` ${t.sav.photosJointes(envoyee.photos.photos)}` : ""}{envoyee.photos.erreur ? ` ${t.avis.photoRatee(envoyee.photos.erreur)}` : ""}</p> : null}
           {toutesPrises ? (
             /* Chaque article a déjà sa demande ouverte : un formulaire qui ne
                peut rien envoyer s'ouvrait (« Envoyer » grisé, sans un mot).
@@ -845,10 +860,10 @@ function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mes
               commande={c}
               ouvertes={ouvertesIci}
               fermer={() => { rendreFocus.current = true; setOuvert(false); }}
-              envoye={(numero) => {
+              envoye={(numero, photos) => {
                 rendreFocus.current = true;
                 setOuvert(false);
-                setEnvoyee(numero);
+                setEnvoyee({ numero, photos });
                 surDemande();
               }}
             />
@@ -931,10 +946,14 @@ function Signaler({ boutiqueId, commande, ouvertes, fermer, envoye }: {
   commande: CommandeMienne;
   ouvertes: DemandeMienne[];
   fermer: () => void;
-  envoye: (numero: string) => void;
+  envoye: (numero: string, photos: EnvoiPhotos) => void;
 }) {
   const libres = commande.lignes.filter((l) => !ouvertes.some((d) => d.ligne_id === l.id));
-  const [article, setArticle] = useState(libres[0]?.id ?? "");
+  // Plusieurs articles : aucun n'est choisi d'office, on signalait le premier sans le voir (alpha, clients N050).
+  const [article, setArticle] = useState(commande.lignes.length === 1 ? libres[0]?.id ?? "" : "");
+  const [quantite, setQuantite] = useState(1);
+  const recues = commande.lignes.find((l) => l.id === article)?.quantite ?? 1;
+  const { choisies, setChoisies } = usePhotosJointes();
   const [serie, setSerie] = useState("");
   const [probleme, setProbleme] = useState("");
   const [envoi, setEnvoi] = useState(false);
@@ -946,13 +965,18 @@ function Signaler({ boutiqueId, commande, ouvertes, fermer, envoye }: {
   // plusieurs ; sinon ce qui ne va pas) — il restait sur la page.
   useEffect(() => {
     const premier = commande.lignes.length > 1
-      ? refFormulaire.current?.querySelector<HTMLInputElement>("input[type=radio]:checked, input[type=radio]:not(:disabled)")
+      ? refFormulaire.current?.querySelector<HTMLInputElement>("input[type=radio]:not(:disabled)")
       : refProbleme.current;
     premier?.focus({ preventScroll: true });
     refFormulaire.current?.scrollIntoView({ block: "nearest" });
   }, [commande.lignes.length]);
 
   async function envoyer() {
+    if (!article) {
+      setErreur(t.sav.articleRequis);
+      refFormulaire.current?.querySelector<HTMLInputElement>("input[type=radio]:not(:disabled)")?.focus();
+      return;
+    }
     if (probleme.trim().length < 10) {
       setErreur(t.sav.problemeInvalide);
       refProbleme.current?.focus();
@@ -962,15 +986,19 @@ function Signaler({ boutiqueId, commande, ouvertes, fermer, envoye }: {
     setErreur(null);
     const { data, error } = await supabaseNavigateur().rpc("sav_demander", {
       p_boutique_id: boutiqueId, p_numero_commande: commande.numero, p_ligne_id: article,
-      p_numero_serie: serie.trim() || null, p_description: probleme.trim(),
+      p_numero_serie: serie.trim() || null, p_description: probleme.trim(), p_quantite: Math.min(quantite, recues),
     });
-    setEnvoi(false);
     if (error) {
-      setErreur(["deja", "trop", "description", "serie", "statut", "module"].includes(error.hint ?? "") ? error.message : t.sav.erreur);
+      setEnvoi(false);
+      setErreur(["deja", "quantite", "trop", "description", "serie", "statut", "module"].includes(error.hint ?? "") ? error.message : t.sav.erreur);
       return;
     }
+    // La demande est partie ; ses photos la suivent, et si l'une n'arrive pas, le message le dit.
+    const rendu = data as { numero: string; id: string };
+    const suite = choisies.length ? await envoyerPhotos("/compte/sav/photos", "sav_id", rendu.id, choisies) : { photos: 0, erreur: null };
+    setEnvoi(false);
     previensEquipe();
-    envoye(String((data as { numero: string }).numero));
+    envoye(rendu.numero, suite);
   }
 
   return (
@@ -994,7 +1022,7 @@ function Signaler({ boutiqueId, commande, ouvertes, fermer, envoye }: {
             const prise = ouvertes.some((d) => d.ligne_id === l.id);
             return (
               <label key={l.id} className="sav-article-choix" data-pris={prise ? "" : undefined}>
-                <input type="radio" name={`${id}-article`} value={l.id} checked={article === l.id} disabled={prise} onChange={() => setArticle(l.id)} />
+                <input type="radio" name={`${id}-article`} value={l.id} checked={article === l.id} disabled={prise} onChange={() => { setArticle(l.id); setQuantite(1); if (erreur === t.sav.articleRequis) setErreur(null); }} />
                 <span className="tunnel-vignette">
                   {l.image ? <Image src={urlFichier(l.image)} alt="" fill sizes="40px" /> : <span className="attente-photo"><span className="filigrane" /></span>}
                 </span>
@@ -1012,6 +1040,14 @@ function Signaler({ boutiqueId, commande, ouvertes, fermer, envoye }: {
           {commande.lignes[0]?.variante_libelle ? <span className="legende"> · {commande.lignes[0].variante_libelle}</span> : null}
         </p>
       )}
+      {recues > 1 ? (
+        <div className="champ sav-quantite">
+          <label htmlFor={`${id}-quantite`}>{t.sav.combien}</label>
+          <select id={`${id}-quantite`} value={Math.min(quantite, recues)} onChange={(e) => setQuantite(Number(e.target.value))}>
+            {Array.from({ length: Math.min(recues, 200) }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{t.sav.surRecues(n, recues)}</option>)}
+          </select>
+        </div>
+      ) : null}
       <div className="champ">
         <label htmlFor={`${id}-probleme`}>{t.sav.probleme}</label>
         <textarea
@@ -1034,9 +1070,10 @@ function Signaler({ boutiqueId, commande, ouvertes, fermer, envoye }: {
         <input id={`${id}-serie`} maxLength={60} value={serie} onChange={(e) => setSerie(e.target.value)} autoComplete="off" aria-describedby={`${id}-serie-aide`} />
         <span id={`${id}-serie-aide`} className="legende">{t.sav.serieAide}</span>
       </div>
+      <PhotosJointes id={id} titre={t.sav.photosTitre} aide={t.sav.photosAide(PHOTOS_MAX)} choisies={choisies} setChoisies={setChoisies} />
       {erreur ? <p className="champ-erreur" role="alert">{erreur}</p> : null}
       <div className="sav-gestes">
-        <button type="submit" className="btn btn-primaire" disabled={envoi || !article}>{envoi ? t.sav.envoi : t.sav.envoyer}</button>
+        <button type="submit" className="btn btn-primaire" disabled={envoi} aria-busy={envoi || undefined}>{envoi ? t.sav.envoi : t.sav.envoyer}</button>
         <button type="button" className="btn-lien" onClick={fermer}>{t.sav.annuler}</button>
       </div>
     </form>

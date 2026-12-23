@@ -162,12 +162,15 @@ export function messagePrete(c: {
   boutique: string;
   numero: string;
   totalMillimes: number;
+  /** Payée en ligne : rien à régler en la retirant. */
+  payee?: boolean;
   magasin: { nom?: string; adresse: string; ville: string; horaires: string | null };
 }): string {
   return (
     `Bonjour ${c.prenom}, ici ${c.boutique}. Votre commande ${c.numero} est prête : elle vous attend au magasin, ` +
     `${c.magasin.nom ? `${c.magasin.nom}, ` : ""}${c.magasin.adresse}, ${c.magasin.ville}${c.magasin.horaires ? ` (${c.magasin.horaires.charAt(0).toLowerCase()}${c.magasin.horaires.slice(1)})` : ""}. ` +
-    `À régler en la retirant : ${formatePrix(c.totalMillimes)}. À bientôt !`
+    // Un échange au même prix, une commande payée en ligne : ne pas réclamer d'argent.
+    `${c.payee || c.totalMillimes === 0 ? "Rien à régler en la retirant" : `À régler en la retirant : ${formatePrix(c.totalMillimes)}`}. À bientôt !`
   );
 }
 
@@ -180,6 +183,8 @@ export function messageRefus(indice: string | undefined, message: string): strin
       // Le message de la base nomme le statut technique ; l'équipe, elle,
       // a besoin de savoir qu'un collègue vient d'agir.
       return "La commande a changé entre-temps : quelqu'un vient d'agir dessus. La fiche est à jour, vérifiez avant de recommencer.";
+    case "deja":
+      return "Un collègue lui a déjà répondu : relisez sa réponse ci-dessous.";
     case "commande":
       return "Cette commande n'existe pas dans cette boutique.";
     case "arrivage":

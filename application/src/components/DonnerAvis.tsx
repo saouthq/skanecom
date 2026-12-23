@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Coche, Croix } from "./Icones";
+import { Coche } from "./Icones";
 import { Etoiles } from "./Etoiles";
+import { PHOTOS_MAX, PhotosJointes, envoyerPhotos, usePhotosJointes, type EnvoiPhotos } from "./PhotosJointes";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
-import { nomPour, reduire } from "@/lib/reduire-photo";
 import { t } from "@/lib/i18n";
 import type { MonAvis } from "@/lib/avis";
 
@@ -21,8 +21,6 @@ import type { MonAvis } from "@/lib/avis";
    partent juste après l'avis (compte/avis/photos) ; si l'une n'y arrive
    pas, l'avis reste donné et le message le dit.
    ========================================================================== */
-
-const PHOTOS_MAX = 3;
 
 type Ligne = { id: string; produit_nom: string; variante_libelle: string | null };
 
@@ -101,42 +99,20 @@ export function AvisCommande({ boutiqueId, numero, lignes, mesAvis, surAvis, pho
   );
 }
 
-type Envoi = { photos: number; erreur: string | null };
-
-/** Les photos choisies, avec l'adresse de leur aperçu (révoquée au retrait). */
-type Choisie = { fichier: File; apercu: string };
-
-async function envoyerPhotos(avisId: string, choisies: Choisie[]): Promise<Envoi> {
-  const f = new FormData();
-  f.set("avis_id", avisId);
-  for (const c of choisies) {
-    const blob = await reduire(c.fichier, 1600);
-    f.append("photos", blob, nomPour(c.fichier, blob));
-  }
-  try {
-    const r = await fetch("/compte/avis/photos", { method: "POST", body: f });
-    const rep = (await r.json().catch(() => null)) as { passees?: number; erreur?: string | null } | null;
-    return { photos: rep?.passees ?? 0, erreur: rep ? (rep.erreur ?? null) : t.avis.photosErreur };
-  } catch {
-    return { photos: 0, erreur: t.avis.photosErreur };
-  }
-}
-
 function Formulaire({ boutiqueId, numero, ligne, photos, fermer, envoye }: {
   boutiqueId: string;
   numero: string;
   ligne: Ligne;
   photos: boolean;
   fermer: () => void;
-  envoye: (publie: boolean, envoi: Envoi) => void;
+  envoye: (publie: boolean, envoi: EnvoiPhotos) => void;
 }) {
   const [note, setNote] = useState(0);
   const [survol, setSurvol] = useState<number | null>(null);
   const [texte, setTexte] = useState("");
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
-  const [choisies, setChoisies] = useState<Choisie[]>([]);
-  const entree = useRef<HTMLInputElement>(null);
+  const { choisies, setChoisies } = usePhotosJointes();
   const refFormulaire = useRef<HTMLFormElement>(null);
   const id = `avis-${ligne.id}`;
   const allumees = survol ?? note;
@@ -148,26 +124,6 @@ function Formulaire({ boutiqueId, numero, ligne, photos, fermer, envoye }: {
     refFormulaire.current?.querySelector<HTMLInputElement>("input[type=radio]")?.focus({ preventScroll: true });
     refFormulaire.current?.scrollIntoView({ block: "nearest" });
   }, []);
-
-  // Les aperçus vivent le temps du formulaire.
-  const vues = useRef<Choisie[]>([]);
-  useEffect(() => {
-    vues.current = choisies;
-  }, [choisies]);
-  useEffect(() => () => vues.current.forEach((c) => URL.revokeObjectURL(c.apercu)), []);
-
-  function ajoute(liste: FileList | null) {
-    const nouvelles = [...(liste ?? [])]
-      .filter((f) => f.type.startsWith("image/") || f.type === "")
-      .slice(0, PHOTOS_MAX - choisies.length)
-      .map((fichier) => ({ fichier, apercu: URL.createObjectURL(fichier) }));
-    if (nouvelles.length) setChoisies((c) => [...c, ...nouvelles]);
-    if (entree.current) entree.current.value = "";
-  }
-  function retire(i: number) {
-    URL.revokeObjectURL(choisies[i].apercu);
-    setChoisies((c) => c.filter((_, j) => j !== i));
-  }
 
   async function envoyer() {
     if (note < 1) {
@@ -190,7 +146,7 @@ function Formulaire({ boutiqueId, numero, ligne, photos, fermer, envoye }: {
     }
     const rendu = data as { statut: string; id?: string; photos?: boolean };
     const suite = photos && rendu.photos && rendu.id && choisies.length > 0
-      ? await envoyerPhotos(rendu.id, choisies)
+      ? await envoyerPhotos("/compte/avis/photos", "avis_id", rendu.id, choisies)
       : { photos: 0, erreur: null };
     setEnvoi(false);
     envoye(rendu.statut === "publie", suite);
@@ -241,34 +197,7 @@ function Formulaire({ boutiqueId, numero, ligne, photos, fermer, envoye }: {
           onChange={(e) => setTexte(e.target.value)}
         />
       </div>
-      {photos ? (
-        <div className="avis-depot">
-          <span className="avis-depot-titre" id={`${id}-photos`}>
-            {t.avis.photosTitre} <span className="legende">({t.avis.photosAide(PHOTOS_MAX)})</span>
-          </span>
-          <ul className="avis-depot-liste" role="list" aria-labelledby={`${id}-photos`}>
-            {choisies.map((c, i) => (
-              <li key={c.apercu} className="avis-depot-apercu">
-                {/* eslint-disable-next-line @next/next/no-img-element -- un aperçu local (blob:), pas une image du site */}
-                <img src={c.apercu} alt={t.avis.photoChoisie(i + 1)} />
-                <button type="button" className="avis-depot-retirer" aria-label={t.avis.retirerPhoto(i + 1)} onClick={() => retire(i)}>
-                  <Croix taille={14} />
-                </button>
-              </li>
-            ))}
-            {choisies.length < PHOTOS_MAX ? (
-              <li>
-                <label className="avis-depot-ajout">
-                  <input ref={entree} type="file" className="sr-only" accept="image/jpeg,image/png,image/webp" multiple
-                    onChange={(e) => ajoute(e.target.files)} />
-                  <span aria-hidden="true">＋</span>
-                  {t.avis.ajouterPhoto}
-                </label>
-              </li>
-            ) : null}
-          </ul>
-        </div>
-      ) : null}
+      {photos ? <PhotosJointes id={id} titre={t.avis.photosTitre} aide={t.avis.photosAide(PHOTOS_MAX)} choisies={choisies} setChoisies={setChoisies} /> : null}
       <p className="champ-erreur" role={erreur ? "alert" : undefined}>{erreur}</p>
       <div className="avis-gestes">
         <button type="submit" className="btn btn-primaire" disabled={envoi}>{envoi ? t.avis.envoi : t.avis.publier}</button>

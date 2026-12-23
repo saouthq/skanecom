@@ -8,7 +8,9 @@ import { lieu } from "@/lib/commande";
 import { LIBELLES_RESULTAT, lienAppel, lienWhatsApp, messageConfirmation, telephoneLisible } from "@/lib/gestion/libelles";
 import { DIRECTION } from "@/lib/gestion/tableau";
 import { rappelEnvois, type EtatEnvois } from "@/lib/gestion/envois";
-import { COMPTES, ecranFerme } from "@/lib/gestion/roles";
+import { COMPTES, FACTURER, LIVRER, ecranFerme } from "@/lib/gestion/roles";
+import { PEUT_SAISIR } from "@/lib/gestion/saisie";
+import type { ProchainAppel as AAppeler } from "@/lib/gestion/prevenir";
 import { lienModule, phraseModule, type ModuleAFinir } from "@/lib/gestion/modules";
 import { PEUT_DECIDER_PRO } from "@/lib/gestion/pro";
 import { PEUT_CHIFFRER, PEUT_PREPARER } from "@/lib/gestion/devis";
@@ -92,6 +94,18 @@ type Tache = {
   roles?: Role[];
 };
 
+/** Ce que rend public.gestion_suites, dans l'ordre où l'équipe s'en occupe. */
+type CleSuite = "non_recue" | "retard" | "echange" | "a_prevenir" | "piece_attendue" | "echange_a_regler" | "facture";
+const SUITES: [CleSuite, { icone: NomIcone; roles: Role[]; titres: [string, string]; detail: string; alerte?: boolean; ancre?: string }][] = [
+  ["non_recue", { icone: "camion", roles: CONFIRMER, alerte: true, titres: ["Colis dit non reçu", "Colis dits non reçus"], detail: "La commande est marquée livrée, le client dit que non : voyez avec le livreur, puis répondez-lui." }],
+  ["retard", { icone: "camion", roles: CONFIRMER, titres: ["Client qui attend son colis", "Clients qui attendent leur colis"], detail: "Il trouve que son colis tarde : relancez le livreur, puis répondez-lui." }],
+  ["echange", { icone: "echange", roles: CONFIRMER, titres: ["Échange demandé", "Échanges demandés"], detail: "Depuis son compte : enregistrez l'échange, ou répondez-lui." }],
+  ["a_prevenir", { icone: "cloche", roles: LIVRER, titres: ["Client à prévenir : c'est prêt", "Clients à prévenir : c'est prêt"], detail: "Sa commande l'attend au magasin, et personne ne le lui a dit." }],
+  ["piece_attendue", { icone: "echange", roles: LIVRER, titres: ["Pièce échangée à récupérer", "Pièces échangées à récupérer"], detail: "Le livreur a remis la nouvelle : il doit vous rapporter l'ancienne." }],
+  ["echange_a_regler", { icone: "echange", roles: PEUT_SAISIR, titres: ["Échange arrêté à régler", "Échanges arrêtés à régler"], detail: "La nouvelle pièce n'a pas été remise, l'ancienne est chez vous : rendez-la, ou remboursez." }],
+  ["facture", { icone: "fichier", roles: FACTURER, ancre: "#facture-titre", titres: ["Facture à remettre", "Factures à remettre"], detail: "Au nom d'une société, sur une commande livrée : remettez-la, puis « Je l'ai remise »." }],
+];
+
 const JOUR = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Tunis" });
 
 /** « 35 min », « 2 h », « 3 jours » : depuis quand la plus ancienne attend. */
@@ -103,6 +117,24 @@ function depuis(iso: string, maintenant: Date): string {
   return `${Math.round(heures / 24)}\u00a0jours`;
 }
 
+/** « 19 h », « demain à 9 h » : quand rappeler celle qu'on vient d'essayer. */
+const HEURE = new Intl.DateTimeFormat("fr-FR", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Tunis" });
+const JOUR_CLE = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });
+function versQuand(iso: string, maintenant: Date): string {
+  const d = new Date(iso);
+  return `${JOUR_CLE.format(d) === JOUR_CLE.format(maintenant) ? "vers" : "demain vers"} ${HEURE.format(d).replace(":", " h ").replace(/ h 00$/, " h")}`;
+}
+
+/** La commande à appeler, avec tout ce qu'on en montre (public.gestion_prochain_appel, puis sa ligne). */
+async function prochaineAAppeler(sb: Awaited<ReturnType<typeof clientSession>>, boutiqueId: string): Promise<{ data: { commande: Prochaine; appel: AAppeler } | null }> {
+  const { data } = await sb.rpc("gestion_prochain_appel", { p_boutique_id: boutiqueId });
+  const appel = data as AAppeler | null;
+  if (!appel) return { data: null };
+  const { data: l } = await sb.rpc("gestion_liste_commandes", { p_boutique_id: boutiqueId, p_etape: "a_confirmer", p_recherche: appel.numero, p_limite: 5, p_decalage: 0 });
+  const commande = ((l as { commandes?: Prochaine[] } | null)?.commandes ?? []).find((x) => x.numero === appel.numero);
+  return { data: commande ? { commande, appel } : null };
+}
+
 const pluriel = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`;
 const majuscule = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 
@@ -111,12 +143,10 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
   const { boutique } = await exigeMembre(slug);
   const sb = await clientSession();
   const confirme = CONFIRMER.includes(boutique.role);
-  const [{ data, error }, { data: file }, { data: alertes }, { data: paniers }, { data: dob }, { data: arr }, { data: dem }, { data: enc }] = await Promise.all([
+  const [{ data, error }, { data: file }, { data: alertes }, { data: paniers }, { data: dob }, { data: arr }, { data: dem }, { data: enc }, { data: lues }] = await Promise.all([
     sb.rpc("gestion_aujourdhui", { p_boutique_id: boutique.boutique_id }),
-    // La première de la file « à confirmer » : la plus ancienne (gestion_liste_commandes).
-    confirme
-      ? sb.rpc("gestion_liste_commandes", { p_boutique_id: boutique.boutique_id, p_etape: "a_confirmer", p_recherche: null, p_limite: 1, p_decalage: 0 })
-      : Promise.resolve({ data: null }),
+    // Qui appeler maintenant : la plus ancienne « à confirmer », sauf celles qu'on vient d'essayer.
+    confirme ? prochaineAAppeler(sb, boutique.boutique_id) : Promise.resolve({ data: null }),
     // Les clients dont la pièce est revenue (« Prévenez-moi de son retour »).
     sb.rpc("gestion_alertes_etat", { p_boutique_id: boutique.boutique_id }),
     // Les paniers laissés sans commande (réglage commande.relance_paniers).
@@ -131,6 +161,8 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
     sb.rpc("gestion_demandes_etat", { p_boutique_id: boutique.boutique_id }),
     // L'argent chez les livreurs : la direction le suit chaque jour (Encaissements).
     COMPTES.includes(boutique.role) ? sb.rpc("gestion_encaissements", { p_boutique_id: boutique.boutique_id }) : Promise.resolve({ data: null }),
+    // Ce qui suit les commandes parties ou livrées : ce que les clients en disent, qui prévenir, les échanges, les factures.
+    sb.rpc("gestion_suites", { p_boutique_id: boutique.boutique_id }),
   ]);
   // Référence → la date du premier arrivage attendu qui l'apporte (recette du 05/10).
   const arrivePar = new Map<string, string>();
@@ -142,7 +174,7 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
   const reassort = alertes as { actif: boolean; a_prevenir: number; ouvertes: number } | null;
   if (error) throw new Error(`Aujourd'hui illisible : ${error.message}`);
   const e = data as Etat;
-  const prochaine = ((file as { commandes?: Prochaine[] } | null)?.commandes ?? [])[0] ?? null;
+  const prochaine = file as { commande: Prochaine; appel: AAppeler } | null;
   const base = `/gestion/${slug}`;
   const maintenant = new Date();
   const c = e.commandes;
@@ -188,8 +220,17 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
     ? await sb.rpc("gestion_modules_a_finir", { p_boutique_id: boutique.boutique_id })
     : { data: null };
   const aFinir = (maf ?? []) as ModuleAFinir[];
+  // Ce qui suit la commande : la carte mène à la plus ancienne, sur sa fiche.
+  const suites = (lues ?? {}) as Partial<Record<CleSuite, { nombre: number; numero: string }>>;
+  const tachesSuites: Tache[] = SUITES.flatMap(([cle, x]) => {
+    const s = suites[cle];
+    return s ? [{ cle, nombre: s.nombre, icone: x.icone, roles: x.roles, alerte: x.alerte, titre: s.nombre > 1 ? x.titres[1] : x.titres[0], detail: x.detail,
+      href: `${base}/commandes/${encodeURIComponent(s.numero)}${x.ancre ?? ""}` }] : [];
+  });
   const taches: Tache[] = [
     ...(vitrineSeule ? tacheDemandes : []),
+    // Un colis payé jamais arrivé : le premier message du matin.
+    ...tachesSuites.filter((x) => x.alerte),
     {
       cle: "a_confirmer", nombre: c.a_confirmer, icone: "telephone", href: `${base}?etape=a_confirmer`,
       titre: c.a_confirmer > 1 ? "Commandes à confirmer" : "Commande à confirmer",
@@ -235,6 +276,7 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
       ? [{ cle: "retraits", nombre: c.retraits_prets, icone: "boutique" as const, href: `${base}?etape=expediees`,
           titre: "Prêtes au comptoir", detail: "Le client vient la retirer : la commande l'attend au magasin." }]
       : []),
+    ...tachesSuites.filter((x) => !x.alerte),
     ...(vitrineSeule ? [] : tacheDemandes),
     ...(encaisse && encaisse.colis
       ? [{ cle: "encaissements", nombre: encaisse.colis, icone: "billet" as NomIcone, href: `${base}/encaissements`, enCours: true, alerte: encaisse.enRetard,
@@ -332,7 +374,7 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
       {erreur ? <p className="message message-erreur" role="alert">{erreur.slice(0, 300)}</p> : null}
       {premiersPas ? <PremiersPas etapes={premiersPas} /> : null}
 
-      {prochaine ? <ProchainAppel commande={prochaine} base={base} boutique={boutique.nom} maintenant={maintenant} /> : null}
+      {prochaine ? <ProchainAppel commande={prochaine.commande} appel={prochaine.appel} base={base} boutique={boutique.nom} maintenant={maintenant} /> : null}
 
       {aFaire.length ? (
         <section aria-labelledby="jd-a-faire">
@@ -482,7 +524,7 @@ function Carte({ tache, rang }: { tache: Tache; rang: number }) {
 }
 
 /* Le prochain appel : qui, depuis quand, quoi, ce qu'on sait — et le geste. */
-function ProchainAppel({ commande: c, base, boutique, maintenant }: { commande: Prochaine; base: string; boutique: string; maintenant: Date }) {
+function ProchainAppel({ commande: c, appel, base, boutique, maintenant }: { commande: Prochaine; appel: AAppeler; base: string; boutique: string; maintenant: Date }) {
   const prenom = c.contact_nom.trim().split(/\s+/)[0] ?? c.contact_nom;
   const whatsapp = lienWhatsApp(
     c.contact_telephone,
@@ -500,7 +542,8 @@ function ProchainAppel({ commande: c, base, boutique, maintenant }: { commande: 
     <section className="jd-prochain" aria-labelledby="jd-prochain-titre">
       <p className="jd-prochain-sur" id="jd-prochain-titre">
         <span className="jd-prochain-pouls" aria-hidden="true" />
-        Le prochain appel · attend depuis {depuis(c.cree_le, maintenant)}
+        {/* Toutes viennent d'être essayées : la première à rappeler, et quand. */}
+        {appel.pas_avant ? <>À rappeler {versQuand(appel.pas_avant, maintenant)}</> : <>Le prochain appel · attend depuis {depuis(c.cree_le, maintenant)}</>}
       </p>
       <div className="jd-prochain-corps">
         <span className="avatar jd-prochain-avatar" style={styleAvatar(c.contact_nom)} aria-hidden="true">{initiales(c.contact_nom)}</span>
@@ -514,6 +557,8 @@ function ProchainAppel({ commande: c, base, boutique, maintenant }: { commande: 
             {c.articles > 1 && c.premier_article ? ` et ${pluriel(c.articles - 1, "autre", "autres")}` : ""} · <Prix millimes={c.total_millimes} />
           </span>
           {faits.length ? <span className="jd-prochain-faits">{faits.join(" · ")}</span> : null}
+          {/* « Appelez avant 18 h » : avant d'appeler, pas après (alpha, nadia N060). */}
+          {appel.note_client ? <span className="jd-prochain-note"><Icone nom="note" taille={14} /> « {appel.note_client} »</span> : null}
         </div>
       </div>
       <div className="jd-prochain-gestes">

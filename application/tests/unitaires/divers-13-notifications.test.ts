@@ -37,6 +37,8 @@ describe("contenuNotification", () => {
     expect(de("devis", { numero: "DEV-1", pieces: 60 }).texte).toBe("Chez Nadia · 60 articles · DEV-1");
     expect(de("devis", {}).texte).toBe("Chez Nadia · 0 article");
     expect(de("compte_pro", { client_id: "c1", societe: "Bâtiplus" })).toMatchObject({ chemin: "/gestion/chez-nadia/clients/c1", texte: "Chez Nadia · Bâtiplus" });
+    expect(de("demande", { numero: "CHE-1", sujet: "non_recue" })).toMatchObject({ titre: "Un client n'a pas reçu son colis", chemin: "/gestion/chez-nadia/commandes/CHE-1", texte: "Chez Nadia · Il attend votre réponse · CHE-1", etiquette: "demande-CHE-1" });
+    expect(de("demande", {}).titre).toBe("Il attend votre réponse");
     expect(de("essai", {})).toMatchObject({ titre: "C'est branché", etiquette: "essai" });
     expect(de("commande", {}).texte).toBe("Chez Nadia · 0 article");
   });

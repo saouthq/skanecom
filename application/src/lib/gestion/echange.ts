@@ -1,0 +1,124 @@
+import { formatePrix } from "@/lib/prix";
+
+/* ============================================================================
+   L'ÉCHANGE D'UNE PIÈCE — ce que rendent public.gestion_echanger (chiffré ou
+   enregistré), gestion_echange et gestion_echanges (…_echange_contre.sql) ;
+   ce que l'écran lui envoie, relu au serveur ; et ses phrases. Un échange est
+   une commande attachée à celle d'où vient la pièce : elle porte la pièce
+   donnée à la place, et l'écart de prix.
+   ========================================================================== */
+
+export type PieceEchange = { nom: string; libelle: string | null; quantite: number };
+export type PieceRendue = PieceEchange & { id: string; attendue: boolean; remis_en_stock: boolean; en_catalogue: boolean; note: string | null };
+
+/** Un échange, tel que la base le lit (private.echange_lu). */
+export type EchangeLu = {
+  numero: string; statut: string; mode_livraison: "domicile" | "retrait"; sur_place: boolean; cree_le: string; origine: string;
+  a_encaisser_millimes: number; credit_millimes: number; frais_livraison_millimes: number; offert_millimes: number;
+  nouvelles: PieceEchange[]; rendues: PieceRendue[];
+  rendu: { montant_millimes: number; mode: string; code: string | null } | null;
+  /** Annulé ou refusé, la pièce rendue est restée : il faut encore dire ce qu'on en fait. */
+  a_regler: boolean;
+  annulable: boolean;
+};
+
+export type EtatEchange = {
+  lui: EchangeLu | null;
+  echanges: EchangeLu[];
+  pieces: { ligne_id: string; variante_id: string | null; produit_id: string | null }[];
+  peut_echanger: boolean; direction: boolean; envoi: boolean; retrait: boolean;
+  magasins: { id: string; nom: string }[] | null;
+  lieux: { id: string; nom: string }[] | null;
+  lieu: string | null;
+};
+
+/** Ce que rend l'échange chiffré. */
+export type ChiffreEchange = {
+  ok: boolean; enregistre: boolean; change?: boolean; numero?: string; complet: boolean;
+  nouvelles: (PieceEchange & { variante_id: string; total_ligne_millimes: number; meme_article: boolean; stock: number; disponible: boolean })[];
+  credit_millimes: number; sous_total_millimes: number; offert_millimes: number; frais_livraison_millimes: number; livraison_millimes: number;
+  a_encaisser_millimes: number; a_rendre_millimes: number;
+};
+
+/** « 1 × Blazer · 38, 2 × Pull ». */
+export const piecesEnClair = (pieces: PieceEchange[]): string =>
+  pieces.map((p) => `${p.quantite} × ${p.nom}${p.libelle ? ` · ${p.libelle}` : ""}`).join(", ");
+
+export const RENDU_PAR: Record<string, string> = { especes: "en espèces", virement: "par virement", avoir: "en avoir" };
+
+/** L'écart de prix, en une phrase : ce qu'il reste à encaisser, ou ce qui a été rendu. */
+export function phraseEcart(e: Pick<EchangeLu, "a_encaisser_millimes" | "frais_livraison_millimes" | "offert_millimes" | "rendu" | "statut" | "sur_place" | "mode_livraison">): string {
+  if (e.a_encaisser_millimes > 0) {
+    const quoi = formatePrix(e.a_encaisser_millimes);
+    const dont = e.frais_livraison_millimes > 0 ? (e.frais_livraison_millimes === e.a_encaisser_millimes ? " de livraison" : `, livraison comprise (${formatePrix(e.frais_livraison_millimes)})`) : " d'écart de prix";
+    if (e.statut === "annulee" || e.statut === "refusee") return `${quoi}${dont}, non encaissés.`;
+    if (e.statut === "livree") return `${quoi}${dont}, encaissés.`;
+    return `${quoi}${dont}, à encaisser ${e.mode_livraison === "retrait" ? "au retrait" : "à la livraison"}.`;
+  }
+  if (e.rendu) return `${formatePrix(e.rendu.montant_millimes)} d'écart rendus au client ${RENDU_PAR[e.rendu.mode] ?? ""}${e.rendu.code ? ` (code ${e.rendu.code})` : ""}.`;
+  if (e.offert_millimes > 0) return `L'écart de prix (${formatePrix(e.offert_millimes)}) est offert : rien à encaisser.`;
+  return "Même prix : rien à encaisser, rien à rendre.";
+}
+
+/** Où en est la pièce que le client rend. */
+export function etatPieceRendue(p: PieceRendue, statut: string): string {
+  if (p.attendue) return statut === "livree" ? "le livreur doit vous la rapporter" : "le livreur la reprend en livrant";
+  if (p.remis_en_stock) return "revenue, remise en vente";
+  return p.note?.includes("jamais revenue") ? "jamais revenue" : "revenue, pas remise en vente";
+}
+
+const MESSAGES: Record<string, string> = {
+  role: "Échanger une pièce revient à qui saisit les commandes : la direction, les appels ou le magasin.",
+  ajustement: "Seule la direction (propriétaire, administrateur) fait cadeau de l'écart.",
+  lignes: "Indiquez au moins une pièce qui revient.",
+  contre: "Choisissez la pièce donnée à la place.",
+  article: "Cet article n'est plus en vente : choisissez-en un autre.",
+  raison: "Dites pourquoi la pièce revient.",
+  mode: "Dites comment vous rendez l'écart au client.",
+  note: "La note compte 300 caractères au plus.",
+  cle: "L'échange a expiré : rechargez la page.",
+  adresse: "Cette commande n'a pas d'adresse de livraison : remettez la pièce sur place, ou au retrait.",
+  retrait: "Cette boutique ne propose pas le retrait au magasin.",
+  magasin: "Choisissez le magasin où le client vient chercher sa pièce.",
+  change: "La commande a changé entre-temps : rechargez la fiche avant de recommencer.",
+};
+
+/** Un refus de la base, dit pour l'équipe ; sans phrase à nous, celle de la base (elle nomme la pièce et le stock). */
+export const messageEchange = (indice: string | undefined, message: string): string =>
+  (indice && MESSAGES[indice]) || message || "L'échange n'a pas pu être enregistré. Réessayez dans un instant.";
+
+const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const objet = (x: unknown): Record<string, unknown> => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : {});
+const mot = (x: unknown, max: number): string | null => (typeof x === "string" && x.trim() ? x.trim().slice(0, max) : null);
+const entier = (x: unknown): number | null => (typeof x === "number" && Number.isSafeInteger(x) && x >= 0 ? x : null);
+const lignes = (x: unknown, cle: "ligne_id" | "variante_id") => (Array.isArray(x) ? x : []).slice(0, 50).flatMap((l) => {
+  const o = objet(l);
+  const q = Number(o.quantite);
+  const id = o[cle];
+  return typeof id === "string" && ID.test(id) && Number.isInteger(q) && q > 0 && q <= 999
+    ? [{ [cle]: id, quantite: q, ...(cle === "ligne_id" ? { remettre: o.remettre === true } : {}) }] : [];
+});
+
+/** Ce que l'écran envoie, relu : les arguments de public.gestion_echanger. */
+export function lireEchange(corps: unknown) {
+  const c = objet(corps);
+  const remise = objet(c.remise);
+  const ecart = objet(c.ecart);
+  return {
+    p_cle: mot(c.cle, 100),
+    p_lignes: lignes(c.rendues, "ligne_id"),
+    p_contre: lignes(c.contre, "variante_id"),
+    p_raison: mot(c.raison, 20),
+    p_note: mot(c.note, 300),
+    p_remise: {
+      mode: ["place", "envoi", "retrait"].includes(String(remise.mode)) ? String(remise.mode) : "place",
+      piece: remise.piece === "livreur" ? "livreur" : "la",
+      frais: remise.frais === true,
+      ...(typeof remise.lieu === "string" && ID.test(remise.lieu) ? { lieu: remise.lieu } : {}),
+    },
+    p_ecart: { cadeau: ecart.cadeau === true, mode: mot(ecart.mode, 20) },
+    p_simuler: c.simuler !== false,
+    p_encaisser_attendu: entier(c.a_encaisser),
+    p_rendre_attendu: entier(c.a_rendre),
+  };
+}

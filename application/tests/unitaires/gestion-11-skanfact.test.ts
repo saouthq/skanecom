@@ -437,6 +437,12 @@ describe("construire : la facture", () => {
     });
   });
 
+  test("un échange ne facture que l'écart, et dit d'où il vient", () => {
+    const r = construire(envoi("facture", { commande: commande({ echange_de: "CMD-1007", remise: 39800, frais: 0, total: 20000 }) }), F, null) as { corps: { lignes: LigneSf[]; totalAttendu: string } };
+    expect(r.corps.lignes).toEqual([{ ...VALISE, designation: "Valise cabine 55 cm (échange, commande CMD-1007)", prixUnitaireTTC: "10.000" }]);
+    expect(r.corps.totalAttendu).toBe("20.000");
+  });
+
   test("payée à la livraison (COD) : l'encaissement part avec la facture, en espèces", () => {
     const r = construire(envoi("facture", { commande: commande({ statut_paiement: "paye" }) }), F, null);
     expect(r).toMatchObject({ corps: { paiement: { id: "commande", mode: "especes", montant: "66.800", date: "2026-12-05", reference: "" } } });

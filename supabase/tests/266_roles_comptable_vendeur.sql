@@ -30,7 +30,7 @@ reset role;
 create temp table disent_non as select unnest('{coquille,double_auth,modules_a_finir,commande_modifiable,geste_defaisable,retour_annulable,suspension}'::text[]) as f;
 -- (ses propres appareils à prévenir, …_notifications : chacun les siens)
 create temp table commun as select unnest('{acces_etat,achats_etat,annonces,aujourdhui,essayer_appareil,fermer_annonce,lieux,mes_appareils,noms_equipe,oublier_appareil,ouvrir_ticket,prevenir_appareil,regard,repondre_ticket,resoudre_ticket,ticket,tickets,tickets_etat,veille,vu}'::text[]) as f;
-create temp table commandes_lues as select unnest('{commande,echeance_commande,facturation,liste_commandes,messages_commande,numeros_verifies,prise_en_charge,reglement_commande,retours_commande,skanfact_commande,skanfact_etat,transporteur_branche}'::text[]) as f;
+create temp table commandes_lues as select unnest('{commande,demandes_commande,echange,echanges,echeance_commande,facturation,facture_remise,liste_commandes,messages_commande,numeros_verifies,prevenir,prise_en_charge,prochain_appel,reglement_commande,retours_commande,signes,skanfact_commande,skanfact_etat,suites,transporteur_branche}'::text[]) as f;
 
 select is((select array_agg(x order by x) from unnest((select liste from vu where qui = 'comptable')) x where x not in (select f from disent_non)),
   (select array_agg(f order by f) from (select f from commun union select f from commandes_lues union select unnest(array[
@@ -51,8 +51,8 @@ select is((select array_agg(x order by x) from unnest((select liste from vu wher
     -- vendre au comptoir
     'chiffrer_saisie', 'saisie', 'saisie_client', 'saisir_commande', 'regler_facturation', 'skanfact_avancer', 'skanfact_facturer', 'skanfact_reessayer',
     -- préparer, remettre, reprendre
-    'annuler_retour', 'changer_lieu_commande', 'colis_a_creer', 'colis_revenu', 'defaire_geste', 'expedier', 'expedier_lot', 'livrer', 'livrer_lot', 'note',
-    'noter_colis', 'prendre_commande', 'refuser', 'retour_client',
+    'annuler_retour', 'annuler_echange', 'changer_lieu_commande', 'colis_a_creer', 'colis_revenu', 'defaire_geste', 'echanger', 'expedier', 'expedier_lot', 'livrer', 'livrer_lot', 'note',
+    'noter_colis', 'noter_prevenu', 'piece_echange', 'prendre_commande', 'refuser', 'retour_client',
     -- envoyer à l'autre magasin, recevoir
     'envois', 'envois_etat', 'envoyer_pieces', 'recevoir_pieces', 'pieces_arrivees', 'defaire_envoi',
     -- bouger le stock
