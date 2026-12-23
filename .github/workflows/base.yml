@@ -15,6 +15,7 @@ on:
       - "supabase/**"
       - "outils/**"
       - ".github/workflows/base.yml"
+      - ".github/workflows/apercu.yml"
   pull_request:
     paths:
       - "supabase/**"
@@ -77,6 +78,12 @@ jobs:
 
       - name: Tests pgTAP
         run: outils/base-locale.sh tester
+
+      # Des jeux ne sont joués que sur l'aperçu : ici, avant qu'une mise en ligne s'y arrête.
+      - name: Les jeux de démonstration de l'aperçu, dans son ordre
+        env:
+          PG_BIN: /usr/lib/postgresql/16/bin
+        run: outils/jeux-apercu.sh
 
       # Les courses : de vraies sessions simultanées (la dernière pièce, le double clic, deux
       # employés sur la même commande…), trois tours chacune ici ; vingt à la main
