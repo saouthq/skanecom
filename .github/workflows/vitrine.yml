@@ -149,7 +149,10 @@ jobs:
           - { nom: commande, script: "parcours:commande", dossier: commande }
           # Le backoffice : l'équipe confirme, expédie, livre, refuse, annule ;
           # rôles, double authentification du gérant, éditeur de la vitrine.
-          - { nom: backoffice, script: "parcours:gestion", dossier: gestion }
+          # En deux moitiés qui tournent en même temps (d'une traite, 25 min ne suffisaient plus) :
+          # chacune sur sa base fraîche, aucune section ne compte sur l'autre moitié.
+          - { nom: "backoffice, première moitié", script: "parcours:gestion", dossier: gestion-1, sections: "1,2,3" }
+          - { nom: "backoffice, seconde moitié", script: "parcours:gestion", dossier: gestion-2, sections: "4,4bis,4ter,5,6,7,8,9,10,11,12,13" }
           # La vie d'un commerçant, d'une traite, sur une boutique neuve : la console la
           # crée, le propriétaire entre au téléphone, livraison, produits, ouverture,
           # trois clientes, la journée (confirmer, livrer, refus, versement, retour),
@@ -224,6 +227,8 @@ jobs:
         working-directory: application
         env:
           CAPTURES: ${{ github.workspace }}/.outils/captures/${{ matrix.dossier }}
+          # Vide : toutes les sections du parcours.
+          SECTIONS: ${{ matrix.sections }}
         run: |
           set -a; . ../.outils/api-locale.env; set +a
           bun run ${{ matrix.script }}
