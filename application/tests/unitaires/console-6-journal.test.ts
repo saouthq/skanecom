@@ -399,3 +399,20 @@ describe("changementsJournal — « avant → après »", () => {
     expect(detailComplet({ action: "domaine.ajouter", cible: "maymar.tn" })).toBe("maymar.tn");
   });
 });
+
+describe("les devis et les règlements au journal", () => {
+  const n = (x: string) => x.replace(/[\u00a0\u202f]/g, " ");
+  const dit = (l: Parameters<typeof changementsJournal>[0]) => n(changementsJournal(l).join(" · "));
+  test("un devis envoyé dit son vrai total, transport compris (N038)", () => {
+    expect(dit({ action: "devis.envoyer", cible: "DEV-00001", apres: { articles: 3_330_000, frais: 60_000, total: 3_390_000 } })).toBe("DEV-00001 · 3 390,000 TND, dont 60,000 de livraison");
+    expect(dit({ action: "devis.envoyer", cible: null, apres: { articles: 1000, frais: 0, total: 1000 } })).toBe("1,000 TND");
+  });
+  test("un règlement noté, puis annulé : combien, comment, sa référence", () => {
+    expect(dit({ action: "reglement.noter", cible: "KHE-1", apres: { montant: 50_000, moyen: "cheque", reference: "0012" } })).toBe("KHE-1 · 50,000 TND par chèque (0012)");
+    expect(dit({ action: "reglement.annuler", cible: "KHE-1", avant: { montant: 50_000, moyen: "virement" }, apres: { motif: "impaye" } })).toBe("KHE-1 · 50,000 TND par virement");
+    expect(dit({ action: "reglement.noter", cible: "KHE-1", apres: null })).toBe("");
+  });
+  test("les conditions d'un client, avant et après", () => {
+    expect(dit({ action: "clients.conditions", cible: "x", avant: { moyen: null, delai: null }, apres: { moyen: "cheque", delai: 30 } })).toBe("à la livraison → par chèque, 30 jours après la livraison");
+  });
+});

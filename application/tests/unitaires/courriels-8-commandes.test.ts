@@ -180,11 +180,11 @@ describe("courrielCommande — le récapitulatif en dinars", () => {
   });
   test("le détail d'une ligne réunit déclinaison, lot et précommande", () => {
     const e = du("recue", {}, { lignes: [{ nom: "Mocassin", detail: "Cognac · 42", quantite: 1, total_millimes: 189000, lot: "Lot A", precommande: true }] });
-    expect(courrielCommande(maymar, e, liens).texte).toContain("1 × Mocassin (Cognac · 42 · Lot A · précommande) — 189,000 TND\n");
+    expect(courrielCommande(maymar, e, liens).texte).toContain("1 × Mocassin (Cognac · 42 · Lot A · à recevoir) — 189,000 TND\n");
   });
-  test("une précommande sans déclinaison : seul « précommande »", () => {
+  test("une précommande sans déclinaison : seul « à recevoir »", () => {
     const e = du("recue", {}, { lignes: [{ nom: "Mocassin", detail: null, quantite: 3, total_millimes: 567000, lot: null, precommande: true }] });
-    expect(courrielCommande(maymar, e, liens).texte).toContain("3 × Mocassin (précommande) — 567,000 TND\n");
+    expect(courrielCommande(maymar, e, liens).texte).toContain("3 × Mocassin (à recevoir) — 567,000 TND\n");
   });
   test("le total est en gras dans le HTML", () => {
     expect(courrielCommande(maymar, du("recue"), liens).html).toMatch(/font:700 16px\/1\.4[^"]*">Total<\/td>/);

@@ -40,7 +40,7 @@ export type LigneDevis = {
   total_sans_lot_millimes?: number | null;
   /** Épuisée, la déclinaison se précommande sur un arrivage annoncé
    *  (réglage catalogue.precommandes, migration 88) : la date prévue. */
-  precommande?: { arrivage_id: string; date_prevue: string } | null;
+  precommande?: { arrivage_id: string | null; date_prevue: string | null; /** Au devis : combien de pièces sont à recevoir. */ manque?: number } | null;
   total_ligne_millimes: number | null;
 };
 
@@ -96,7 +96,7 @@ export type Devis = {
   economie_lots_millimes?: number | null;
   /** Une ligne au moins en précommande : la commande part quand le dernier
    *  arrivage qu'elle attend est là (sa date prévue). */
-  precommande?: { date_prevue: string } | null;
+  precommande?: { date_prevue: string | null } | null;
   /** Au tunnel d'un devis (module devis) : son numéro, sa validité, la note. */
   devis?: { numero: string; valide_jusqu_au: string; note: string | null;
     /** Les frais fixés par le devis : null = ceux de la zone, 0 = offerte. */
@@ -206,6 +206,8 @@ export type CommandeSuivie = {
   total_millimes: number;
   /** La commande attend un arrivage : la date prévue du dernier (migration 88). */
   arrivage_prevu?: string | null;
+  /** Des pièces sont à recevoir (`arrivage_prevu` : quand, si c'est annoncé). */
+  attend_pieces?: boolean;
   lignes: LigneSuivie[];
 };
 

@@ -506,6 +506,7 @@ export default async function FicheCommande({
   const echeance = phraseEcheance(lueEcheance as Echeance | null, maintenant);
   // Une précommande qui attend son arrivage (annulée ou refusée, elle n'attend plus rien).
   const attendArrivage = f.en_attente_arrivage && ["a_arbitrer", "recue", "confirmee"].includes(f.statut);
+  const aRecevoir = f.lignes.reduce((n, l) => n + (l.precommande && !l.precommande_servie_le ? l.quantite : 0), 0);
   const articles = f.lignes.reduce((n, l) => n + l.quantite, 0);
   // Les articles se changent tant que la commande n'est pas partie (à l'appel de confirmation).
   const { data: dm } = CONFIRMER.includes(boutique.role) && ["a_arbitrer", "recue", "confirmee"].includes(f.statut)
@@ -751,7 +752,8 @@ export default async function FicheCommande({
         {attendArrivage ? (
           <p className="message ar-attente bo-message">
             <span>
-              Précommande : elle attend son arrivage, prévu le {f.arrivage_prevu ? jourArrivage(f.arrivage_prevu) : "…"}. Elle part dès qu&apos;il est réceptionné.{" "}
+              Il manque {aRecevoir} pièce{aRecevoir > 1 ? "s" : ""} : {f.arrivage_prevu ? `l'arrivage est prévu le ${jourArrivage(f.arrivage_prevu)}` : "aucun arrivage n'est encore annoncé"}.
+              {" "}Ce qui est en stock est mis de côté ; elle part quand tout est là.{" "}
               {peut(role, EXPEDIER) ? <Link href={`/gestion/${slug}/produits/arrivages`}>Arrivages</Link> : null}
             </span>
           </p>
@@ -956,8 +958,10 @@ export default async function FicheCommande({
                   </div>
                 </div>
                 <p className="bo-action-aide">
-                  Confirmée {f.confirmee_le ? quand(f.confirmee_le, maintenant) : ""}. Ses pièces précommandées arrivent vers le {f.arrivage_prevu ? jourArrivage(f.arrivage_prevu) : "…"} :
-                  à la réception de l&apos;arrivage, elle est servie la première et passe « À préparer ».
+                  Confirmée {f.confirmee_le ? quand(f.confirmee_le, maintenant) : ""}. {f.arrivage_prevu
+                    ? `Les pièces qui manquent arrivent vers le ${jourArrivage(f.arrivage_prevu)}`
+                    : "Annoncez l'arrivage des pièces qui manquent : son client en lira la date"} :
+                  à la réception, elle est servie dans l&apos;ordre et passe « À préparer ».
                 </p>
                 {peut(role, EXPEDIER) ? (
                   <div className="bo-boutons">
@@ -1210,7 +1214,7 @@ export default async function FicheCommande({
                       {l.precommande ? (
                         <span className="text-petit bo-article-pre" data-servie={l.precommande_servie_le ? "" : undefined}>
                           <Icone nom="calendrier" taille={12} />{" "}
-                          {l.precommande_servie_le ? `Précommande · servie ${quand(l.precommande_servie_le, maintenant)}` : "Précommande · attend l'arrivage"}
+                          {l.precommande_servie_le ? `Arrivée ${quand(l.precommande_servie_le, maintenant)}, mise de côté` : "À recevoir : pas encore en stock"}
                         </span>
                       ) : null}
                       {l.lot ? (

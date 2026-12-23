@@ -1612,7 +1612,7 @@ function Recap({
                   <span className="legende">{t.commande.quantite(ligne.quantite)}</span>
                   {d?.precommande && !indisponible ? (
                     <span className="tunnel-ligne-precommande">
-                      <Calendrier taille={13} /> {t.precommande.ligne(jourPrevu(d.precommande.date_prevue))}
+                      <Calendrier taille={13} /> {(() => { const j = d.precommande.date_prevue ? jourPrevu(d.precommande.date_prevue) : null; return d.precommande.manque || !j ? t.precommande.aRecevoir(d.precommande.manque ?? ligne.quantite, j) : t.precommande.ligne(j); })()}
                     </span>
                   ) : null}
                   {indisponible ? (
@@ -1665,8 +1665,8 @@ function Recap({
 
         {/* Une précommande : la commande part à l'arrivage, on le dit avant qu'elle soit passée. */}
         {devis?.precommande ? (
-          <p className="tunnel-precommande legende" data-precommande={devis.precommande.date_prevue}>
-            {t.precommande.tunnel(jourPrevu(devis.precommande.date_prevue), enLigne)}
+          <p className="tunnel-precommande legende" data-precommande={devis.precommande.date_prevue ?? ""}>
+            {t.precommande.tunnel(devis.precommande.date_prevue ? jourPrevu(devis.precommande.date_prevue) : null, enLigne)}
           </p>
         ) : null}
 

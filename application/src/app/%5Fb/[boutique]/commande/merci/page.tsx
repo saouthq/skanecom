@@ -127,15 +127,15 @@ export default async function Merci({ params, searchParams }: {
         }]
       : []),
     // Une précommande : elle attend son arrivage avant de partir (migration 88).
-    ...(commande.arrivage_prevu
-      ? [{ titre: t.precommande.suiteTitre, texte: t.precommande.merci(jourPrevu(commande.arrivage_prevu), enLigne), fait: false }]
+    ...(commande.attend_pieces
+      ? [{ titre: t.precommande.suiteTitre, texte: t.precommande.merci(commande.arrivage_prevu ? jourPrevu(commande.arrivage_prevu) : null, enLigne), fait: false }]
       : []),
     // Pas encore payée en ligne : le paiement attend, ou a échoué.
     ...(enLigne && !payee ? [{ titre: t.commande.suitePaiement, texte: enAttente ? t.commande.paiementAttente : t.commande.paiementEchoue, fait: false }] : []),
     ...(retrait
       ? [
           { titre: t.commande.suitePreparation,
-            texte: (commande.arrivage_prevu ? t.commande.suitePreparationTexteArrivage : aConfirmer ? t.commande.suitePreparationTexte : t.commande.suitePreparationTexteConfirmee)(delaiRetrait), fait: false },
+            texte: (commande.attend_pieces ? t.commande.suitePreparationTexteArrivage : aConfirmer ? t.commande.suitePreparationTexte : t.commande.suitePreparationTexteConfirmee)(delaiRetrait), fait: false },
           payee
             ? { titre: t.commande.suiteRemiseRetrait, texte: t.commande.suitePayeeTexteRetrait, fait: false }
             : { titre: t.commande.suiteRetrait, texte: t.commande.suiteRetraitTexte(formatePrix(commande.total_millimes)), fait: false },
@@ -143,7 +143,7 @@ export default async function Merci({ params, searchParams }: {
       : ([
           { titre: t.commande.suiteExpedition,
             // Confirmée d'office (réglage) : elle n'attend plus de confirmation.
-            texte: commande.arrivage_prevu ? t.commande.suiteExpeditionTexteArrivage(delai) : aConfirmer ? t.commande.suiteExpeditionTexte(delai) : t.commande.suiteExpeditionTexteConfirmee(delai), fait: false },
+            texte: commande.attend_pieces ? t.commande.suiteExpeditionTexteArrivage(delai) : aConfirmer ? t.commande.suiteExpeditionTexte(delai) : t.commande.suiteExpeditionTexteConfirmee(delai), fait: false },
           payee
             ? { titre: t.commande.suiteRemise, texte: t.commande.suitePayeeTexte, fait: false }
             : enLigne ? null

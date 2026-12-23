@@ -58,6 +58,7 @@ type Ligne = {
   client: { nb_commandes: number; nb_refus: number; niveau_risque: string; compte: boolean } | null;
   /** Elle attend un arrivage (précommande) : la date prévue du dernier. */
   arrivage_prevu?: string | null;
+  attend_pieces?: boolean;
   /** Qui s'en occupe (migration 125500) : son adresse, et si c'est moi. */
   pris_par?: string | null;
   a_moi?: boolean;
@@ -185,7 +186,7 @@ export default async function Commandes({
       <EnTetePage
         titre="Commandes"
         description={etape.cle === "a_confirmer" ? (appelle ? "La plus ancienne en haut : c'est elle qu'on appelle d'abord." : "La plus ancienne en haut. L'équipe des appels les confirme.")
-          : etape.cle === "precommandes" ? "Elles attendent leur arrivage : à la réception (Catalogue → Arrivages), elles sont servies dans l'ordre et passent « À préparer »." : undefined}
+          : etape.cle === "precommandes" ? "Des pièces sont à recevoir. À la réception (Catalogue → Arrivages), elles sont servies dans l'ordre et passent « À préparer »." : undefined}
         actions={
           <>
             <form role="search" method="get" action={`/gestion/${slug}`} className="bo-recherche">
@@ -319,8 +320,8 @@ export default async function Commandes({
                     {c.premier_article ? <span> · {c.premier_article}</span> : null}
                   </span>
                   <span className="bo-badges ui-etats">
-                    {c.arrivage_prevu ? (
-                      <span className="ui-etat ui-etat-bleu"><Icone nom="calendrier" taille={12} /> Attend l&apos;arrivage · {jourArrivageCourt(c.arrivage_prevu)}</span>
+                    {c.attend_pieces ? (
+                      <span className="ui-etat ui-etat-bleu"><Icone nom="calendrier" taille={12} /> {c.arrivage_prevu ? <>Attend l&apos;arrivage · {jourArrivageCourt(c.arrivage_prevu)}</> : "Attend des pièces"}</span>
                     ) : null}
                     {c.mode_livraison === "retrait" ? <span className="ui-etat ui-etat-violet"><Icone nom="boutique" taille={12} /> À retirer</span> : null}
                     {/* Où prendre les pièces ; d'où elle part, aux autres étapes. */}

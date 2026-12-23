@@ -5,6 +5,8 @@
 
 import { lignesJournal, type EtatReglages } from "@/lib/gestion/reglages";
 import { formateMontant } from "@/lib/prix";
+import { direReglement, parMoyen, type Reglement } from "@/lib/reglement";
+import { direJournal, type EntreeJournal } from "@/lib/gestion/devis";
 import { SANS_FORMULE } from "./formules";
 import { REGLES, type Emplacement } from "./images-marque";
 import { LIBELLES_MODULES, LIBELLES_STATUT } from "./libelles";
@@ -130,7 +132,7 @@ export const ACTIONS: Record<string, string> = {
   "page.creer": "Page créée", "page.modifier": "Page modifiée", "page.ordonner": "Pages réordonnées", "page.retirer": "Page retirée",
   "arrivage.annoncer": "Arrivage annoncé", "arrivage.modifier": "Arrivage modifié", "arrivage.annuler": "Arrivage annulé", "arrivage.recevoir": "Arrivage reçu",
   "avis.publier": "Avis publié", "avis.ecarter": "Avis écarté", "avis.repondre": "Réponse à un avis", "avis.retirer_photo": "Photo d'un avis retirée",
-  "clients.compte_pro": "Compte pro d'un client", "clients.confiance": "Confiance accordée à un client",
+  "clients.compte_pro": "Compte pro d'un client", "clients.confiance": "Confiance accordée à un client", "clients.conditions": "Conditions de règlement d'un client",
   "code_promo.creer": "Code promo créé", "code_promo.modifier": "Code promo modifié", "code_promo.retirer": "Code promo retiré",
   "code_promo.couper": "Code promo coupé", "code_promo.reactiver": "Code promo réactivé",
   "soldes.lancer": "Soldes lancés", "soldes.terminer": "Soldes terminés",
@@ -139,13 +141,15 @@ export const ACTIONS: Record<string, string> = {
   "panier.relance": "Panier abandonné relancé", "panier.ignore": "Panier abandonné laissé",
   "alerte_retour.prevenue": "Clients prévenus du retour en stock", "alerte_retour.annulee": "Demandes de retour en stock closes",
   "commande.facturation": "Facturation d'une commande corrigée",
-  "devis.envoyer": "Devis envoyé", "devis.annuler": "Devis annulé",
+  "devis.creer": "Devis commencé", "devis.envoyer": "Devis envoyé", "devis.annuler": "Devis annulé",
+  "devis.accord": "Devis accepté", "devis.refus": "Devis refusé par le client",
+  "reglement.noter": "Règlement reçu noté", "reglement.annuler": "Règlement annulé",
   "objectif.fixer": "Objectif du mois fixé",
   "lettre.retirer": "Inscrit à la lettre retiré",
   "export.commandes": "Commandes exportées", "export.lettre": "Inscrits à la lettre exportés",
   "export.articles": "Articles des commandes exportés", "export.clients": "Clients exportés",
   "export.catalogue": "Catalogue exporté", "export.stock": "Journal du stock exporté",
-  "export.sav": "Demandes de SAV exportées", "export.versements": "Versements des livreurs exportés",
+  "export.sav": "Demandes de SAV exportées", "export.versements": "Versements des livreurs exportés", "export.reglements": "Règlements reçus exportés",
   "catalogue.saisie_serie": "Prix, poids et TVA saisis en série", "prix.pro_en_serie": "Prix pro posés en série",
   "catalogue.geste_groupe": "Geste groupé sur le catalogue", "catalogue.geste_groupe_annule": "Geste groupé sur le catalogue annulé",
   "prix.annuler_serie": "Prix en série annulés",
@@ -198,6 +202,7 @@ export const GENRES_JOURNAL: { cle: string; titre: string }[] = [
   { cle: "lot", titre: "Packs" },
   { cle: "arrivage", titre: "Arrivages" },
   { cle: "devis", titre: "Devis" },
+  { cle: "reglement", titre: "Règlements des professionnels" },
   { cle: "client", titre: "Clients (création, coordonnées)" },
   { cle: "clients", titre: "Clients (compte pro, confiance)" },
   { cle: "ticket", titre: "Tickets d'assistance" },
@@ -316,6 +321,21 @@ export function changementsJournal(
       if (avant?.prix !== apres?.prix) dits.push(`prix ${prixDit(avant?.prix, "à fixer")} → ${prixDit(apres?.prix, "à fixer")}`);
       const [a, b] = [liste(avant?.droits), liste(apres?.droits)];
       dits.push(...b.filter((d) => !a.includes(d)).map((d) => `+ ${droit(d)}`), ...a.filter((d) => !b.includes(d)).map((d) => `− ${droit(d)}`));
+      break;
+    }
+    case "devis.envoyer":
+      // Le vrai total, transport compris (alpha, N038).
+      dits.push(`${l.cible ?? ""} · ${direJournal({ action: l.action, apres: apres as EntreeJournal["apres"] }).replace(/^Envoyé : /, "")}`.replace(/^ · /, ""));
+      break;
+    case "reglement.noter":
+    case "reglement.annuler": {
+      const r = (l.action === "reglement.noter" ? apres : avant) as { montant?: number; moyen?: string; reference?: string | null } | null | undefined;
+      if (typeof r?.montant === "number") dits.push(`${l.cible ?? ""} · ${formateMontant(r.montant)} TND ${parMoyen(r.moyen)}${r.reference ? ` (${r.reference})` : ""}`);
+      break;
+    }
+    case "clients.conditions": {
+      const dit = (e: Etat) => (e?.moyen ? direReglement(e as Reglement) : "à la livraison");
+      dits.push(`${dit(avant)} → ${dit(apres)}`);
       break;
     }
     case "reglages.modifier":

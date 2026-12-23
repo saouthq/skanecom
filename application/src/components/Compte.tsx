@@ -80,6 +80,7 @@ export type CommandeMienne = {
   refus_origine?: string | null;
   /** Elle attend un arrivage (précommande, migration 88) : sa date prévue. */
   arrivage_prevu?: string | null;
+  attend_pieces?: boolean;
   /** Pas encore confirmée : le client en corrige le nom et l'adresse (migration …_corriger_commande). */
   corrigeable?: boolean;
   /** Ce qu'elle porte — dans son compte seulement, jamais au suivi par numéro. */
@@ -705,8 +706,8 @@ export function ResumeCommande({ c }: { c: CommandeMienne }) {
       </div>
       <Frise statut={c.statut} retrait={retrait} />
       {etat ? <p className="compte-etat">{etat}</p> : null}
-      {c.arrivage_prevu && ["a_arbitrer", "recue", "confirmee"].includes(c.statut) ? (
-        <p className="compte-precommande"><Calendrier taille={15} /> {t.precommande.suivi(jourPrevu(c.arrivage_prevu))}</p>
+      {c.attend_pieces && ["a_arbitrer", "recue", "confirmee"].includes(c.statut) ? (
+        <p className="compte-precommande"><Calendrier taille={15} /> {t.precommande.suivi(c.arrivage_prevu ? jourPrevu(c.arrivage_prevu) : null)}</p>
       ) : null}
       <div className="compte-contenu">
         <span className="compte-vignettes" aria-hidden="true">
