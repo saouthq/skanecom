@@ -1153,7 +1153,8 @@ export function Tunnel({
           </legend>
           <div className={(cod || convenu) && konnect && !(devisNumero && convenu) ? "tunnel-choix tunnel-choix-paiement" : "tunnel-choix-paiement"}>
           {convenu ? (
-            <label className="tunnel-mode">
+            // (« vous réglez au livreur », sous le titre de la page, ne vaut plus : la feuille de style le retire)
+            <label className="tunnel-mode" data-convenu="">
               <input type="radio" name="paiement" value="cod" checked={!enLigne} onChange={() => setPaiement("cod")} />
               <span className="tunnel-mode-corps">
                 <strong>{t.commande.reglementConvenu}</strong>

@@ -133,6 +133,13 @@ describe("ce que le client lit de son devis et de son règlement", () => {
     expect(t.lienDevis.accepteTexte("K-1")).toContain("C'est la commande K-1.");
     expect(t.lienDevis.regleComment("par chèque")).toBe("Vous réglez par chèque.");
     expect(t.lienDevis.titre("Khelil")).toBe("Votre devis de Khelil");
+    expect([t.devis.faitLe("22 décembre"), t.devis.expire("demain")]).toEqual(["Fait par la boutique le 22 décembre", "expire demain"]);
+    const f = t.feuilleDevis;
+    expect([f.titreNumero("DEV-1"), f.le("22 décembre"), f.valable("7 janvier"), f.matricule("1234567/A/M/000"), f.reglement("par chèque, 30 jours après la livraison")])
+      .toEqual(["Devis DEV-1", "Le 22 décembre", "Valable jusqu'au 7 janvier", "Matricule fiscal : 1234567/A/M/000", "Règlement par chèque, 30 jours après la livraison."]);
+    expect(t.precommande.aRecevoir(3, "5 janvier")).toBe("3 à recevoir, vers le 5 janvier");
+    expect(t.precommande.aRecevoir(3, null)).toBe("3 à recevoir");
+    expect(t.courrielPro.smsOuvert("Khelil")).toContain("Khelil vous ouvre un compte professionnel.");
     expect(t.lienDevis.chapo("22 décembre")).toContain("valables jusqu'au 22 décembre");
     expect(t.lienDevis.messageWhatsapp("DEV-1")).toContain("DEV-1");
   });
