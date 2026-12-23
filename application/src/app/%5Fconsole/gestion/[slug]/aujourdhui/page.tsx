@@ -307,7 +307,7 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
               : "Tout est à jour : rien n'attend."}
           </>
         }
-        actions={adresse ? <PartagerBoutique nom={boutique.nom} adresse={adresse} /> : undefined}
+        actions={adresse ? <div className="jd-partage-tete"><PartagerBoutique nom={boutique.nom} adresse={adresse} /></div> : undefined}
       />
 
       {erreur ? <p className="message message-erreur" role="alert">{erreur.slice(0, 300)}</p> : null}
@@ -426,6 +426,8 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
           <Link className="btn-lien aide" href={`${base}/tableau`}>Le tableau de bord, sur 30 jours →</Link>
         </section>
       ) : null}
+      {/* Au téléphone, il ne passe pas devant ce qui reste à faire (creation.css). */}
+      {adresse ? <div className="jd-partage-bas"><PartagerBoutique nom={boutique.nom} adresse={adresse} /></div> : null}
 
       {aJour.length ? (
         <section aria-labelledby="jd-a-jour">

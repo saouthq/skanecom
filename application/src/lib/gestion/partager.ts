@@ -11,7 +11,7 @@ export function adresseDite(adresse: string): string {
 }
 
 export function messageDePartage(nom: string): string {
-  return `La boutique ${nom} est en ligne ! Regardez les articles et commandez depuis votre téléphone.`;
+  return `La boutique ${nom} est en ligne\u00a0! Regardez les articles et commandez depuis votre téléphone.`;
 }
 
 /** Le message et le lien, comme ils se collent dans une conversation : le lien seul sur sa ligne s'y ouvre d'un doigt. */

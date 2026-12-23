@@ -85,3 +85,9 @@
 /* ---- Partager ma boutique (components/console/PartagerBoutique) ---- */
 .partage-gestes { display: flex; flex-wrap: wrap; gap: .5rem; }
 .partage-gestes .btn { flex: 1 1 9rem; justify-content: center; }
+/* En tête sur un ordinateur ; au téléphone, sous « La journée » : le travail d'abord. */
+.jd-partage-bas { display: none; margin: 0; }
+@media (max-width: 767px) {
+  .page-actions:has(> .jd-partage-tete) { display: none; }
+  .jd-partage-bas { display: block; }
+}
