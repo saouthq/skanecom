@@ -14,9 +14,8 @@
 --     des échéances ;
 --   · qui l'a fait, l'accord noté, et le lien du client (à la direction).
 --
--- La liste montre le total transport compris ; « Acceptés » réunit les
--- commandes nées d'un devis et les accords qui attendent leurs pièces, qu'
--- « Aujourd'hui » rappelle.
+-- La liste montre le total, transport compris ; « Aujourd'hui » rappelle les
+-- devis sans réponse qui expirent dans les deux jours.
 
 create or replace function pg_temp.retouche(p_fonction text, variadic p_avant_apres text[])
 returns void
@@ -78,12 +77,12 @@ begin$b$,
   $b$    'origine', v_d.origine, 'cree_par', (select u.email from auth.users u where u.id = v_d.cree_par), 'a_moi', v_d.cree_par = auth.uid(),
     'marge', v_achats,
     'reglement', case when v_d.reglement_moyen is not null then jsonb_build_object('moyen', v_d.reglement_moyen, 'delai', v_d.reglement_delai, 'date', v_d.reglement_date) end,
-    'accord', case when v_d.accord_le is not null then jsonb_build_object('le', v_d.accord_le, 'par', v_d.accord_par) || coalesce(v_d.accord, '{}'::jsonb) end,
+    'accord', case when v_d.accord_le is not null then jsonb_build_object('le', v_d.accord_le, 'par', v_d.accord_par) end,
     -- Le lien du client : à qui peut l'envoyer.
-    'jeton', case when v_direction and v_d.statut in ('envoye', 'accorde') then (select l.jeton from private.devis_liens l where l.devis_id = v_d.id) end,
+    'jeton', case when v_direction and v_d.statut = 'envoye' then (select l.jeton from private.devis_liens l where l.devis_id = v_d.id) end,
     'vitrine_ouverte', (select b.statut = 'active' from plateforme.boutiques b where b.id = p_boutique_id),
     -- Comment la commande peut partir, si l'équipe note l'accord au téléphone : les choix de la saisie.
-    'remise', case when v_d.statut in ('demande', 'envoye', 'accorde') then jsonb_build_object(
+    'remise', case when v_d.statut in ('demande', 'envoye') then jsonb_build_object(
       'retrait', private.retrait_propose(p_boutique_id),
       'magasins', case when private.retrait_propose(p_boutique_id) is not null then private.a_moi_seul(p_boutique_id, private.magasins_ouverts(p_boutique_id)) end,
       'lieux', private.a_moi_seul(p_boutique_id, private.lieux_du_panier(p_boutique_id, '[]'))) end,
@@ -191,16 +190,13 @@ $$;
 revoke execute on function public.gestion_devis_catalogue(uuid), public.gestion_devis_stock(uuid, uuid[]), public.gestion_chercher_client(uuid, text) from public, anon;
 grant execute on function public.gestion_devis_catalogue(uuid), public.gestion_devis_stock(uuid, uuid[]), public.gestion_chercher_client(uuid, text) to authenticated, service_role;
 
--- La liste : le total du client (transport compris), qui a fait le devis, les accords qui attendent leurs pièces.
+-- La liste : le total du client (transport compris), qui a fait le devis.
 select pg_temp.retouche('public.gestion_liste_devis(uuid, text, integer, integer)',
-  $a$when 'acceptes'   then b.lu = 'accepte'$a$, $b$when 'acceptes'   then b.lu in ('accepte', 'accorde')$b$,
-  $a$count(*) filter (where b.lu = 'accepte'),$a$, $b$count(*) filter (where b.lu in ('accepte', 'accorde')),$b$,
-  -- Un accord qui attend passe devant les commandes déjà nées.
-  $a$order by case when p_filtre = 'a_chiffrer' then c.created_at end,$a$, $b$order by case when p_filtre = 'a_chiffrer' then c.created_at end, c.statut <> 'accorde',$b$,
   $a$'message', b.message,$a$, $b$'message', b.message, 'origine', b.origine, 'frais_livraison_millimes', b.frais_livraison_millimes,$b$);
+-- Un devis envoyé qui expire aujourd'hui, demain ou après-demain, sans réponse : « Aujourd'hui » le rappelle.
 select pg_temp.retouche('public.gestion_aujourdhui(uuid)',
   $a$      'avis',        case when v_base and private.avis_actif(p_boutique_id) then$a$,
-  $b$      -- Le client a dit oui, des pièces manquaient : la commande reste à créer.
-      'devis_accordes', case when v_base and private.devis_actif(p_boutique_id) then
-                       (select count(*) from public.devis d where d.boutique_id = p_boutique_id and d.statut = 'accorde') end,
+  $b$      'devis_finissent', case when v_base and private.devis_actif(p_boutique_id) then
+                       (select count(*) from public.devis d where d.boutique_id = p_boutique_id and d.statut = 'envoye'
+                           and d.valide_jusqu_au between (now() at time zone 'Africa/Tunis')::date and (now() at time zone 'Africa/Tunis')::date + 2) end,
       'avis',        case when v_base and private.avis_actif(p_boutique_id) then$b$);

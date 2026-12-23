@@ -62,7 +62,7 @@ select is((pg_temp.jour('{journee,recues_millimes}'))::bigint,
 -- ---------------------------------------------------------------------
 -- Les modules, le stock
 -- ---------------------------------------------------------------------
-select is(pg_temp.jour('{modules}'), '{"sav": null, "avis": null, "devis": null, "comptes_pro": null, "devis_accordes": null}'::jsonb,
+select is(pg_temp.jour('{modules}'), '{"sav": null, "avis": null, "devis": null, "comptes_pro": null, "devis_finissent": null}'::jsonb,
   'sans module : rien à signaler (null, pas zéro)');
 reset role;
 insert into plateforme.modules_actifs (boutique_id, module) values (tests.id('A'), 'avis'), (tests.id('A'), 'sav');

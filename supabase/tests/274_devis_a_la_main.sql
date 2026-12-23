@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(67);
+select plan(82);
 
 create function tests.indice(p_sql text) returns text
 language plpgsql as $$
@@ -142,35 +142,75 @@ select tests.connecte('proprio_a');
 select is(tests.indice($$ select pg_temp.accord('DEV-00001') $$), 'etat', 'un devis ne s''accepte qu''une fois');
 select ok(exists (select 1 from jsonb_array_elements(pg_temp.d('DEV-00001') -> 'journal') j where j ->> 'action' = 'devis.accord' and j -> 'apres' ->> 'par' = 'equipe'), 'l''accord est au journal');
 
--- 40 demandées, 30 en stock : l'accord n'est pas perdu.
+-- ---------------------------------------------------------------------
+-- 40 demandées, 30 en stock : un devis envoyé s'accepte, sa commande attend ce qui manque (N043)
+-- ---------------------------------------------------------------------
 select pg_temp.enr(pg_temp.batiplus(), jsonb_build_array(jsonb_build_object('variante_id', tests.id('gaine'), 'quantite', 40, 'prix_millimes', 54000)), '{"frais": 0}', true);
-select is(pg_temp.accord('DEV-00004') -> 'attente', 'true'::jsonb, 'il manque dix pièces : l''accord est noté, la commande attend');
-select results_eq($$ select x ->> 'statut', x -> 'accord' ->> 'par', x -> 'accord' -> 'livraison' ->> 'ligne1' from (select pg_temp.d('DEV-00004') x) q $$,
-  $$ values ('accorde'::text, 'equipe'::text, 'Zone industrielle'::text) $$, '… avec l''adresse donnée au téléphone');
-select is((public.gestion_liste_devis(tests.id('A'), 'acceptes') -> 'devis' -> 0 ->> 'numero'), 'DEV-00004', 'il passe devant dans « Acceptés »');
-select is((public.gestion_aujourdhui(tests.id('A')) -> 'modules' ->> 'devis_accordes')::int, 1, '« Aujourd''hui » le rappelle');
-select is(tests.indice($$ select pg_temp.enr(null, pg_temp.liste(), '{}', true, 'DEV-00004') $$), 'etat', 'ses prix sont dits : ils ne changent plus');
-select public.gestion_reception(tests.id('A'), jsonb_build_array(jsonb_build_object('variante_id', tests.id('gaine'), 'quantite', 10)), 'Arrivage');
+create temp table attend as select pg_temp.accord('DEV-00004') as r;
+select is((select r ->> 'statut' from attend), 'confirmee', 'il manque dix pièces : la commande naît quand même, confirmée');
 reset role;
-update public.devis set valide_jusqu_au = current_date - 3 where boutique_id = tests.id('A') and numero = 'DEV-00004';
+create function pg_temp.c2() returns public.commandes language sql as $$ select c.* from public.commandes c join attend on c.numero = r ->> 'numero' where c.boutique_id = tests.id('A') $$;
+create function pg_temp.lignes2() returns setof text language sql as $$ select l.quantite || case when l.precommande and l.precommande_servie_le is null then ' attendues' else ' réservées' end || ' ' || l.total_ligne_millimes from public.commande_lignes l where l.commande_id = (pg_temp.c2()).id order by l.precommande and l.precommande_servie_le is null $$;
+select results_eq($$ select * from pg_temp.lignes2() $$, $$ values ('30 réservées 1620000'::text), ('10 attendues 540000'::text) $$, 'trente réservées, dix attendues, aux prix du devis');
+select results_eq($$ select total_millimes, en_attente_arrivage from pg_temp.c2() $$, $$ values (2160000::bigint, true) $$, 'le total du devis ; la commande sait qu''elle attend');
+select is((select stock from public.variantes where id = tests.id('gaine')), 0, 'plus rien à vendre, et jamais moins que zéro');
 select tests.connecte('proprio_a');
-select is(pg_temp.accord('DEV-00004') ->> 'statut', 'confirmee', 'les pièces arrivées, la commande se crée, même la validité passée');
-select is((public.gestion_aujourdhui(tests.id('A')) -> 'modules' ->> 'devis_accordes')::int, 0, '… plus rien n''attend');
+select results_eq($$ select (x ->> 'attend_pieces')::boolean, x -> 'arrivage_prevu' from (select public.gestion_commande(tests.id('A'), (select r ->> 'numero' from attend)) x) q $$,
+  $$ values (true, 'null'::jsonb) $$, 'la fiche dit qu''elle attend ; aucune date : rien n''est annoncé');
+select results_eq($$ select (c ->> 'a_preparer')::int, (c ->> 'precommandes')::int from (select public.gestion_liste_commandes(tests.id('A'), 'precommandes') -> 'compteurs' as c) x $$,
+  $$ values (1, 1) $$, 'hors de « À préparer » : seule la première commande s''y trouve');
+select throws_ok(format($$ select public.gestion_expedier(%L, %L, null, null, null) $$, tests.id('A'), (select r ->> 'numero' from attend)), '23514', 'Cette commande attend son arrivage : elle part quand toutes ses pièces sont arrivées', 'elle ne part pas incomplète');
+select is(tests.indice($$ select pg_temp.enr(null, pg_temp.liste(), '{}', true, 'DEV-00004') $$), 'etat', 'ses prix sont dits : ils ne changent plus');
 
--- « C'est bon, envoie » pendant l'appel : le brouillon de la direction devient une commande.
-select is(pg_temp.accord('DEV-00003', 'cle-accord-000000009', '{"mode": "domicile", "ligne1": "1 rue", "ville": "Tunis", "gouvernorat": "tunis"}', '23 555 777') -> 'attente', 'true'::jsonb, 'un brouillon de la direction, accepté pendant l''appel (les gaines manquent : il attend)');
+-- Un arrivage trop petit, puis un qui couvre : la date, et ce qui se précommande encore à la vitrine.
+reset role;
+insert into public.arrivages (id, boutique_id, nom, date_prevue) values (tests.nouvel_id('petit'), tests.id('A'), 'Petit', current_date + 5), (tests.nouvel_id('grand'), tests.id('A'), 'Grand', current_date + 12);
+insert into public.arrivage_lignes (boutique_id, arrivage_id, variante_id, quantite) values (tests.id('A'), tests.id('petit'), tests.id('gaine'), 4);
+select is(private.arrivage_prevu(tests.id('A'), (pg_temp.c2()).id), null, 'quatre annoncées pour dix : toujours pas de date');
+insert into public.arrivage_lignes (boutique_id, arrivage_id, variante_id, quantite) values (tests.id('A'), tests.id('grand'), tests.id('gaine'), 20);
+select is(private.arrivage_prevu(tests.id('A'), (pg_temp.c2()).id), current_date + 12, 'vingt de plus : la date de celui qui complète');
+select is(private.capacite_precommande(tests.id('A'), tests.id('gaine')), 14, 'des vingt-quatre à venir, dix sont promises : la vitrine n''en offre que quatorze');
+update public.arrivages set statut = 'annule' where id = tests.id('grand');
+select is(private.arrivage_prevu(tests.id('A'), (pg_temp.c2()).id), null, 'annulé : la date s''efface, on ne promet plus rien');
+
+-- Ce qui arrive est mis de côté, même s'il en manque encore ; puis la ligne se referme.
+select tests.connecte('proprio_a');
+select public.gestion_reception(tests.id('A'), jsonb_build_array(jsonb_build_object('variante_id', tests.id('gaine'), 'quantite', 4)), 'Arrivage');
+reset role;
+select results_eq($$ select * from pg_temp.lignes2() $$, $$ values ('34 réservées 1836000'::text), ('6 attendues 324000'::text) $$, 'quatre arrivent : mises de côté, pas revendues');
+select is((select stock from public.variantes where id = tests.id('gaine')), 0, '… le stock de la vitrine reste à zéro');
+select tests.connecte('proprio_a');
+select public.gestion_reception(tests.id('A'), jsonb_build_array(jsonb_build_object('variante_id', tests.id('gaine'), 'quantite', 16)), 'Arrivage');
+reset role;
+select results_eq($$ select * from pg_temp.lignes2() $$, $$ values ('40 réservées 2160000'::text) $$, 'tout est là : une seule ligne, comme au devis');
+select results_eq($$ select total_millimes, en_attente_arrivage from pg_temp.c2() $$, $$ values (2160000::bigint, false) $$, 'elle passe « à préparer », au même total');
+select is((select stock from public.variantes where id = tests.id('gaine')), 10, 'les dix de trop se vendent');
+select is((select sum(delta)::int from public.stock_mouvements where commande_id = (pg_temp.c2()).id), -40, 'le journal du stock en a sorti quarante, ni plus ni moins');
+select tests.connecte('proprio_a');
+
+-- « C'est bon, envoie » pendant l'appel : le brouillon de la direction devient une commande. Annulée, elle rend ce qu'elle avait.
+create temp table appel as select pg_temp.accord('DEV-00003', 'cle-accord-000000009', '{"mode": "domicile", "ligne1": "1 rue", "ville": "Tunis", "gouvernorat": "tunis"}', '23 555 777') as r;
+select is((select r ->> 'statut' from appel), 'confirmee', 'un brouillon de la direction, accepté pendant l''appel');
 select ok(pg_temp.d('DEV-00003') ->> 'envoye_le' is not null, '… il est noté envoyé au passage');
+reset role;
+select is((select stock from public.variantes where id = tests.id('gaine')), 0, 'il prend les dix gaines restantes, et attend les autres');
+update public.commandes set statut = 'annulee', motif_annulation = 'Il a changé d''avis' where boutique_id = tests.id('A') and numero = (select r ->> 'numero' from appel);
+select is((select stock from public.variantes where id = tests.id('gaine')), 10, 'annulée : elle rend les dix qu''elle avait, pas celles qu''elle attendait');
+select tests.connecte('proprio_a');
+select is(tests.indice($$ select pg_temp.accord('DEV-00003') $$), 'etat', 'son devis ne s''accepte pas deux fois');
+select pg_temp.enr(pg_temp.batiplus(), jsonb_build_array(jsonb_build_object('variante_id', tests.id('gaine'), 'quantite', 40, 'prix_millimes', 54000)), '{"frais": 0}', true);
+select is(tests.indice($$ select pg_temp.accord('DEV-00005', gen_random_uuid()::text, '{"mode": "comptoir"}') $$), 'comptoir', 'au comptoir on ne remet que ce qu''on a (et il faut être au magasin)');
 
 -- Annulé, expiré.
 select pg_temp.enr('{"telephone": "23 555 888", "nom": "Sami"}');
-select lives_ok($$ select public.gestion_annuler_devis(tests.id('A'), 'DEV-00005', '') $$, 'un brouillon que personne n''a vu s''abandonne sans motif');
+select lives_ok($$ select public.gestion_annuler_devis(tests.id('A'), 'DEV-00006', '') $$, 'un brouillon que personne n''a vu s''abandonne sans motif');
 select pg_temp.enr('{"telephone": "23 555 888", "nom": "Sami"}', pg_temp.liste(1), '{}', true);
-select is(tests.indice($$ select public.gestion_annuler_devis(tests.id('A'), 'DEV-00006', '') $$), 'motif', 'un devis envoyé, non : le client lit pourquoi');
+select is(tests.indice($$ select public.gestion_annuler_devis(tests.id('A'), 'DEV-00007', '') $$), 'motif', 'un devis envoyé, non : le client lit pourquoi');
 reset role;
-update public.devis set valide_jusqu_au = current_date - 1 where boutique_id = tests.id('A') and numero = 'DEV-00006';
+update public.devis set valide_jusqu_au = current_date - 1 where boutique_id = tests.id('A') and numero = 'DEV-00007';
 select tests.connecte('proprio_a');
-select is(tests.indice($$ select pg_temp.accord('DEV-00006') $$), 'expire', 'expiré : on le renvoie d''abord');
-select is(pg_temp.enr(null, pg_temp.liste(1), '{}', true, 'DEV-00006') ->> 'statut', 'envoye', '… ce qui se fait');
+select is(tests.indice($$ select pg_temp.accord('DEV-00007') $$), 'expire', 'expiré : on le renvoie d''abord');
+select is(pg_temp.enr(null, pg_temp.liste(1), '{}', true, 'DEV-00007') ->> 'statut', 'envoye', '… ce qui se fait');
 
 -- La boutique suspendue ne fait plus de devis.
 reset role;

@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(53);
+select plan(54);
 
 create function tests.indice(p_sql text) returns text
 language plpgsql as $$
@@ -89,7 +89,7 @@ select is(tests.indice($$ select pg_temp.accepte('DEV-00001', 3360000, 'cle-lien
 select is(tests.indice($$ select pg_temp.accepte('DEV-00001', 1000, 'cle-lien-devis-000001') $$), 'total', 'un total qui n''est pas celui du devis : non');
 select is(tests.indice($$ select public.devis_lien_accepter(tests.id('A'), tests.jeton('DEV-00001'), 'cle-lien-devis-000001', '{"nom": "W", "accepte_conditions": true}', '{}', 0, 'faux passage') $$), 'passage', 'un passage inventé : non');
 create temp table fait as select pg_temp.accepte('DEV-00001', 3360000, 'cle-lien-devis-000001', '{}', '{"ligne1": "Zone industrielle", "ville": "Tunis", "gouvernorat": "tunis"}', 'visiteur-1') as r;
-select ok((select r ->> 'numero' is not null and r ->> 'jeton' ~ '^[0-9a-f]{64}$' and r -> 'attente' = 'false'::jsonb from fait), 'accepté sans compte, même si la boutique en exige un pour commander');
+select ok((select r ->> 'numero' is not null and r ->> 'jeton' ~ '^[0-9a-f]{64}$' from fait), 'accepté sans compte, même si la boutique en exige un pour commander');
 reset role;
 create function pg_temp.commande() returns public.commandes language sql as $$ select c.* from public.commandes c join fait on c.numero = r ->> 'numero' where c.boutique_id = tests.id('A') $$;
 select results_eq($$ select origine::text, statut::text, sous_total_millimes, frais_livraison_millimes, note_client, conditions_acceptees is not null from pg_temp.commande() $$,
@@ -103,18 +103,23 @@ select is(pg_temp.lit('DEV-00001') ->> 'commande', (select r ->> 'numero' from f
 select is(tests.indice($$ select pg_temp.accepte('DEV-00001', 3360000) $$), 'deja', 'un devis ne s''accepte qu''une fois');
 select is(tests.indice($$ select public.devis_lien_refuser(tests.id('A'), tests.jeton('DEV-00001')) $$), 'deja', '… ni ne se refuse après coup');
 
--- Il manque des pièces : 50 demandées, 40 en stock.
-reset role; select tests.connecte('proprio_a');
+-- Il manque des pièces : 50 demandées, 40 en stock. La boutique s'est engagée : son client dit oui (N043).
+reset role;
+insert into public.reglages (boutique_id, cle, valeur) values (tests.id('A'), 'commande.max_par_article', '20'), (tests.id('A'), 'commande.max_en_attente', '1');
+insert into public.arrivages (id, boutique_id, nom, date_prevue) values (tests.nouvel_id('janvier'), tests.id('A'), 'Janvier', current_date + 9);
+insert into public.arrivage_lignes (boutique_id, arrivage_id, variante_id, quantite) values (tests.id('A'), tests.id('janvier'), tests.id('gaine'), 30);
+select tests.connecte('proprio_a');
 select is(tests.envoie(50), 'DEV-00002', 'un second devis : 50 gaines, 40 en stock');
 select tests.service();
-select is(pg_temp.accepte('DEV-00002', 2810000) -> 'attente', 'true'::jsonb, 'l''accord est gardé : la boutique rappelle');
-reset role;
-select results_eq($$ select statut, accord_par, accord -> 'contact' ->> 'nom', accord -> 'livraison' ->> 'ville' from public.devis where boutique_id = tests.id('A') and numero = 'DEV-00002' $$,
-  $$ values ('accorde'::text, 'client'::text, 'Walid Hamdi'::text, 'Tunis'::text) $$, '… avec son nom et son adresse');
-select is((select count(*)::int from public.courriels_equipe where boutique_id = tests.id('A') and genre = 'devis_reponse'), 1, 'l''équipe est prévenue par e-mail : aucune commande ne le lui dira');
-select tests.service();
-select is(public.courriels_equipe_file(tests.id('A')) -> 0 -> 'demande' ->> 'reponse', 'accorde', '… et de quoi');
+select is(pg_temp.lit('DEV-00002') -> 'a_venir', jsonb_build_object('date_prevue', current_date + 9), 'avant d''accepter, il lit que des pièces arrivent, et quand');
+create temp table suite as select pg_temp.accepte('DEV-00002', 2810000) as r;
+select ok((select r ->> 'numero' is not null from suite), 'accepté, au-delà des plafonds d''un panier ordinaire');
+select results_eq($$ select (x ->> 'attend_pieces')::boolean, (x ->> 'arrivage_prevu')::date, (x ->> 'total_millimes')::bigint, (select sum((l ->> 'quantite')::int)::int from jsonb_array_elements(x -> 'lignes') l where (l ->> 'precommande')::boolean)
+  from (select public.commande_suivie(tests.id('A'), r ->> 'numero', r ->> 'jeton') x from suite) q $$,
+  $$ values (true, current_date + 9, 2810000::bigint, 10) $$, 'son client lit que dix pièces arrivent, et quand');
 select is(tests.indice($$ select pg_temp.accepte('DEV-00002', 2810000) $$), 'deja', 'une fois');
+reset role;
+select is((select count(*)::int from public.courriels_equipe where boutique_id = tests.id('A') and genre = 'devis_reponse'), 0, 'accepté, c''est une commande : l''équipe l''apprend comme les autres');
 
 -- Refuser.
 reset role; select tests.connecte('proprio_a');
@@ -122,6 +127,7 @@ select is(tests.envoie(5), 'DEV-00003', 'un troisième');
 select tests.service();
 select is(tests.indice(format($$ select public.devis_lien_refuser(tests.id('A'), tests.jeton('DEV-00003'), %L) $$, repeat('x', 301))), 'motif', 'un motif trop long : non');
 select lives_ok($$ select public.devis_lien_refuser(tests.id('A'), tests.jeton('DEV-00003'), 'Trouvé moins cher') $$, 'refusé, avec son mot');
+select is(public.courriels_equipe_file(tests.id('A')) -> 0 -> 'demande' ->> 'message', 'Trouvé moins cher', 'l''équipe est prévenue par e-mail, avec sa raison');
 select tests.connecte('proprio_a');
 select is(public.gestion_devis(tests.id('A'), 'DEV-00003') ->> 'motif', 'Trouvé moins cher', 'l''équipe le lit');
 select ok(exists (select 1 from jsonb_array_elements(public.gestion_devis(tests.id('A'), 'DEV-00003') -> 'journal') j where j ->> 'action' = 'devis.refus' and j -> 'auteur' = 'null'::jsonb), '… au journal, sans auteur de l''équipe');

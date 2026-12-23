@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(32);
+select plan(36);
 
 update auth.users set phone = '21620000001', phone_confirmed_at = now() where id = tests.id('client_a');
 insert into plateforme.modules_actifs (boutique_id, module) values (tests.id('A'), 'devis'), (tests.id('A'), 'comptes_pro');
@@ -88,6 +88,16 @@ select public.gestion_enregistrer_devis(tests.id('A'), 'DEV-00002', null, null, 
 select tests.connecte('client_a');
 select results_eq($$ select x ->> 'numero', x ->> 'origine', (x ->> 'total_millimes')::bigint from jsonb_array_elements(public.mes_devis(tests.id('A'))) x $$, $$ values ('DEV-00002'::text, 'equipe'::text, 114000::bigint) $$, 'envoyé, il le trouve aussi dans son compte');
 select is(public.demander_devis(tests.id('A'), jsonb_build_array(jsonb_build_object('variante_id', tests.id('gaine'), 'quantite', 1))) ->> 'numero', 'DEV-00003', 'et peut demander les siens : ceux de l''équipe ne comptent pas dans ses trois');
+
+-- N043 : trente gaines au devis, quatorze en stock. Son client l'accepte depuis son compte.
+select tests.connecte('proprio_a');
+select public.gestion_enregistrer_devis(tests.id('A'), null, 'cle-ecran-devis-00004', '{"telephone": "20 000 001"}', jsonb_build_array(jsonb_build_object('variante_id', tests.id('gaine'), 'quantite', 30)), '{"frais": 0, "validite_jours": 1}', true);
+select is((public.gestion_aujourdhui(tests.id('A')) -> 'modules' ->> 'devis_finissent')::int, 1, '« Aujourd''hui » rappelle celui qui expire demain, sans réponse');
+select tests.connecte('client_a');
+select results_eq($$ select x ->> 'complet', (x -> 'lignes' -> 0 -> 'precommande' ->> 'manque')::int from (select public.chiffre_devis(tests.id('A'), 'DEV-00004', 'tunis', 'domicile') x) q $$,
+  $$ values ('true'::text, 16) $$, 'le devis s''accepte tel quel ; seize pièces sont encore à venir');
+select ok(public.accepter_devis(tests.id('A'), 'DEV-00004', 'cle-accepte-devis-0004', '{"nom": "Client A", "telephone": "20 000 001", "accepte_conditions": true}', '{"ligne1": "1 rue", "ville": "Tunis", "gouvernorat": "tunis"}') ->> 'numero' is not null, 'accepté depuis son compte');
+select results_eq($$ select (x ->> 'attend_pieces')::boolean from jsonb_array_elements(public.mes_commandes(tests.id('A'))) x limit 1 $$, $$ values (true) $$, '« Mes commandes » dit qu''elle attend ses pièces');
 
 select * from finish();
 rollback;

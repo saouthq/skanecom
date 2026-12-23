@@ -19,9 +19,9 @@
 --     limite par visiteur du tunnel ne se contournent pas ;
 --   · ACCEPTER : par le lien, ou au téléphone (l'équipe le note). La commande
 --     naît comme aujourd'hui, aux prix du devis, avec son moyen de règlement ;
---   · IL MANQUE DES PIÈCES (60 demandées, 10 en stock) : l'accord n'est pas
---     perdu. Le devis passe « accordé » (statut accorde), garde l'adresse
---     donnée, et la commande se crée d'un geste quand le stock y est ;
+--   · IL MANQUE DES PIÈCES (60 demandées, 10 en stock) : un devis envoyé
+--     s'accepte quand même, sa commande attend ses pièces
+--     (…_devis_pieces_a_venir) ;
 --   · le journal note le vrai total, transport compris (3 390,000, pas
 --     3 330,000).
 
@@ -34,13 +34,8 @@ alter table public.devis
   add column reglement_date  date,
   add column accord_le       timestamptz,
   add column accord_par      text constraint devis_accord_par check (accord_par in ('client', 'equipe')),
-  add column accord          jsonb constraint devis_accord_forme check (accord is null or jsonb_typeof(accord) = 'object'),
-  add constraint devis_cle_unique unique (boutique_id, cle_idempotence),
-  drop constraint devis_statut,
-  add constraint devis_statut check (statut in ('demande', 'envoye', 'accorde', 'accepte', 'refuse', 'annule'));
-comment on column public.devis.statut is
-  'demande (à chiffrer, ou brouillon de l''équipe), envoye, accorde (accepté, des pièces manquent encore), accepte (devenu une commande), refuse, annule.';
-comment on column public.devis.accord is 'L''accord donné avant que le stock y soit : { contact, livraison, canal }, repris pour créer la commande.';
+  add constraint devis_cle_unique unique (boutique_id, cle_idempotence);
+comment on column public.devis.accord_par is 'Qui a accepté : le client lui-même, ou l''équipe qui a noté son accord au téléphone.';
 
 create table private.devis_liens (
   devis_id    uuid primary key references public.devis (id) on delete cascade,
@@ -61,7 +56,7 @@ security definer
 set search_path = ''
 as $$
 begin
-  if new.statut in ('envoye', 'accorde') then
+  if new.statut = 'envoye' then
     insert into private.devis_liens (devis_id, boutique_id, jeton) values (new.id, new.boutique_id, private.nouveau_jeton()) on conflict (devis_id) do nothing;
   end if;
   return null;
@@ -280,7 +275,7 @@ revoke execute on function private.client_du_devis(uuid) from public, anon, auth
 select pg_temp.retouche('private.chiffre_sans_lots(uuid, jsonb, text, boolean)',
   $a$and d.id = v_designe::uuid and d.statut = 'envoye'
        and cl.user_id = auth.uid() and auth.uid() is not null;$a$,
-  $b$and d.id = v_designe::uuid and d.statut in ('envoye', 'accorde')
+  $b$and d.id = v_designe::uuid and d.statut = 'envoye'
        and ((cl.user_id = auth.uid() and auth.uid() is not null) or private.client_du_devis(p_boutique_id) = cl.id);$b$);
 -- Saisie par l'équipe depuis un devis : la fiche est celle du devis, pas celle qu'un numéro retrouverait.
 select pg_temp.retouche('public.gestion_saisir_commande(uuid, text, text, jsonb, jsonb, jsonb, jsonb, boolean, text, bigint)',
@@ -326,13 +321,7 @@ $b$,
   $a$    statut = 'accepte', clos_le = now(),$a$, $b$    statut = 'accepte', clos_le = now(), accord_le = now(), accord_par = 'client',$b$,
   $a$  return v_resultat || $a$, $b$  perform private.console_trace(null, p_boutique_id, 'devis.accord', v_devis.numero, null, jsonb_build_object('par', 'client', 'commande', v_resultat ->> 'numero'));
   return v_resultat || $b$);
-select pg_temp.retouche('private.mon_devis_ouvert(uuid, text)',
-  $a$  if v_devis.statut <> 'envoye' then$a$, $b$  if v_devis.statut = 'accorde' then
-    raise exception 'Votre accord est noté : la boutique réunit les pièces et vous rappelle' using errcode = 'check_violation', hint = 'deja';
-  end if;
-  if v_devis.statut <> 'envoye' then$b$);
-
--- Ce qui part de la boutique pour ce devis : ses lignes, et ce qui manque à la commande. Le devis est déjà désigné.
+-- Les lignes du devis, comme une commande les attend.
 create function private.lignes_du_devis(p_boutique_id uuid, p_devis_id uuid)
 returns jsonb
 language sql
@@ -352,21 +341,21 @@ as $$
 $$;
 revoke execute on function private.lignes_du_devis(uuid, uuid), private.designe_devis(uuid, text) from public, anon, authenticated;
 
--- L'équipe apprend la réponse d'un client qui n'a pas fait de commande (accord en attente de pièces, refus).
+-- L'équipe apprend un refus : accepté, le devis est une commande, qui la prévient déjà.
 alter table public.courriels_equipe drop constraint courriels_equipe_genre_check;
 alter table public.courriels_equipe add constraint courriels_equipe_genre_check check (genre in ('compte_pro', 'devis', 'devis_reponse'));
 select pg_temp.retouche('public.courriels_equipe_file(uuid, integer)',
   $a$       where d.id = v_e.cible and d.statut = 'demande';
 $a$, $b$       where d.id = v_e.cible and d.statut = 'demande';
     elsif v_e.genre = 'devis_reponse' then
-      select jsonb_build_object('numero', d.numero, 'reponse', d.statut, 'message', d.motif, 'client_id', d.client_id,
+      select jsonb_build_object('numero', d.numero, 'message', d.motif, 'client_id', d.client_id,
                                 'nom', private.nom_du_client(c), 'telephone', c.telephone)
         into v_d
         from public.devis d join public.clients c on c.id = d.client_id
-       where d.id = v_e.cible and d.statut in ('accorde', 'refuse');
+       where d.id = v_e.cible and d.statut = 'refuse';
 $b$);
 create trigger devis_reponse_previent_equipe after update of statut on public.devis
-  for each row when (old.statut = 'envoye' and (new.statut = 'refuse' or (new.statut = 'accorde' and new.accord_par = 'client')))
+  for each row when (old.statut = 'envoye' and new.statut = 'refuse')
   execute function private.previent_equipe('devis_reponse');
 
 -- ---------------------------------------------------------------------
@@ -385,7 +374,6 @@ declare
   v_mode    text := coalesce(nullif(btrim(p_livraison ->> 'mode'), ''), 'domicile');
   v_lignes  jsonb;
   v_chiffre jsonb;
-  v_manque  jsonb;
   v_c       jsonb;
 begin
   perform private.catalogue_exige(p_boutique_id, '{proprietaire,admin,confirmateur}');
@@ -399,7 +387,7 @@ begin
   if p_version is not null and v_d.updated_at <> p_version then
     raise exception 'Le devis a changé entre-temps : il est à jour ci-dessous' using errcode = 'check_violation', hint = 'change';
   end if;
-  if v_d.statut not in ('demande', 'envoye', 'accorde') then
+  if v_d.statut not in ('demande', 'envoye') then
     raise exception 'Ce devis est clos : faites-en un nouveau' using errcode = 'check_violation', hint = 'etat';
   end if;
   if private.statut_devis(v_d.statut, v_d.valide_jusqu_au) = 'expire' then
@@ -414,28 +402,20 @@ begin
   v_lignes := private.lignes_du_devis(p_boutique_id, v_d.id);
   perform private.designe_devis(v_d.id, 'equipe');
   v_chiffre := private.chiffre_commande(p_boutique_id, v_lignes, case when v_mode = 'domicile' then nullif(btrim(p_livraison ->> 'gouvernorat'), '') end, v_mode = 'retrait');
-  if not (v_chiffre ->> 'complet')::boolean then
-    perform private.designe_devis(null, null);
-    update public.devis set statut = 'accorde', accord_le = coalesce(accord_le, now()), accord_par = coalesce(accord_par, 'equipe'),
-      accord = jsonb_build_object('contact', p_contact, 'livraison', p_livraison, 'canal', p_canal)
-     where boutique_id = p_boutique_id and id = v_d.id;
-    perform private.console_trace(auth.uid(), p_boutique_id, 'devis.accord', v_d.numero, null, jsonb_build_object('par', 'equipe', 'attente', true));
-    return jsonb_build_object('attente', true);
-  end if;
   -- Aux prix du devis : la remise et les frais de l'équipe y sont déjà. Au comptoir, sans livraison.
   perform set_config('skanecom.reglement', private.reglement_du_devis(v_d), true);
   v_c := public.gestion_saisir_commande(p_boutique_id, p_cle, p_canal, p_contact, v_lignes, p_livraison, '{}'::jsonb, p_confirmee, 'Devis ' || v_d.numero || ' accepté',
            (v_chiffre ->> 'sous_total_millimes')::bigint + case when v_mode = 'domicile' then (v_chiffre ->> 'frais_livraison_millimes')::bigint else 0 end);
   perform private.designe_devis(null, null);
-  update public.devis set statut = 'accepte', clos_le = now(), accord_le = coalesce(accord_le, now()), accord_par = coalesce(accord_par, 'equipe'),
+  update public.devis set statut = 'accepte', clos_le = now(), accord_le = now(), accord_par = 'equipe',
     commande_id = (select c.id from public.commandes c where c.boutique_id = p_boutique_id and c.numero = v_c ->> 'numero')
    where boutique_id = p_boutique_id and id = v_d.id;
   perform private.console_trace(auth.uid(), p_boutique_id, 'devis.accord', v_d.numero, null, jsonb_build_object('par', 'equipe', 'commande', v_c ->> 'numero'));
-  return v_c || jsonb_build_object('attente', false);
+  return v_c;
 end;
 $$;
 comment on function public.gestion_accorder_devis(uuid, text, text, text, jsonb, jsonb, boolean, timestamptz) is
-  'L''accord d''un client donné au téléphone : le devis devient une commande à ses prix, ou attend ses pièces (statut accorde).';
+  'L''accord d''un client donné au téléphone : le devis devient une commande à ses prix.';
 revoke execute on function public.gestion_accorder_devis(uuid, text, text, text, jsonb, jsonb, boolean, timestamptz) from public, anon;
 grant execute on function public.gestion_accorder_devis(uuid, text, text, text, jsonb, jsonb, boolean, timestamptz) to authenticated, service_role;
 
@@ -498,7 +478,7 @@ begin
   if not found or v_d.statut in ('demande', 'annule') then
     raise exception 'Ce devis n''est pas (ou plus) à accepter' using errcode = 'check_violation', hint = 'devis';
   end if;
-  if v_d.statut in ('accepte', 'accorde') then
+  if v_d.statut = 'accepte' then
     raise exception 'Ce devis est déjà accepté' using errcode = 'check_violation', hint = 'deja';
   end if;
   if v_d.statut = 'refuse' then
@@ -543,39 +523,21 @@ set search_path = ''
 as $$
 declare
   v_d       public.devis := private.devis_du_lien_ouvert(p_boutique_id, p_jeton);
-  v_mode    text := coalesce(nullif(btrim(p_livraison ->> 'mode'), ''), 'domicile');
-  v_lignes  jsonb := private.lignes_du_devis(p_boutique_id, v_d.id);
-  v_chiffre jsonb;
   v_r       jsonb;
 begin
   if (p_contact -> 'accepte_conditions') is distinct from 'true'::jsonb then
     raise exception 'Acceptez les conditions de vente et la politique de confidentialité pour commander' using errcode = 'check_violation', hint = 'conditions';
   end if;
   perform private.designe_devis(v_d.id, 'lien');
-  v_chiffre := private.chiffre_commande(p_boutique_id, v_lignes, case when v_mode = 'domicile' then nullif(btrim(p_livraison ->> 'gouvernorat'), '') end, v_mode = 'retrait');
-  -- Il manque des pièces : son accord est gardé, la boutique le rappelle. Son passage n'a pas servi.
-  if not (v_chiffre ->> 'complet')::boolean then
-    perform private.designe_devis(null, null);
-    if private.telephone_tunisien(p_contact ->> 'telephone') is null or char_length(coalesce(btrim(p_contact ->> 'nom'), '')) not between 2 and 80 then
-      raise exception 'Indiquez votre nom et votre numéro : la boutique vous rappelle' using errcode = 'check_violation', hint = 'contact';
-    end if;
-    update public.devis set statut = 'accorde', accord_le = now(), accord_par = 'client',
-      accord = jsonb_build_object('contact', jsonb_build_object('nom', left(p_contact ->> 'nom', 80), 'telephone', left(p_contact ->> 'telephone', 30), 'email', left(p_contact ->> 'email', 254)),
-        'livraison', jsonb_strip_nulls(jsonb_build_object('mode', v_mode, 'ligne1', left(p_livraison ->> 'ligne1', 200), 'ligne2', left(p_livraison ->> 'ligne2', 200), 'ville', left(p_livraison ->> 'ville', 80),
-          'gouvernorat', left(p_livraison ->> 'gouvernorat', 40), 'code_postal', left(p_livraison ->> 'code_postal', 4), 'magasin', left(p_livraison ->> 'magasin', 40))))
-     where boutique_id = p_boutique_id and id = v_d.id;
-    perform private.console_trace(null, p_boutique_id, 'devis.accord', v_d.numero, null, jsonb_build_object('par', 'client', 'attente', true));
-    return jsonb_build_object('attente', true);
-  end if;
   perform set_config('skanecom.reglement', private.reglement_du_devis(v_d), true);
-  v_r := public.passer_commande(p_boutique_id, p_cle, v_lignes, p_contact, p_livraison, p_total_attendu_millimes, 'Devis ' || v_d.numero || ' accepté', null, p_passage);
+  v_r := public.passer_commande(p_boutique_id, p_cle, private.lignes_du_devis(p_boutique_id, v_d.id), p_contact, p_livraison, p_total_attendu_millimes, 'Devis ' || v_d.numero || ' accepté', null, p_passage);
   perform set_config('skanecom.reglement', '', true);
   perform private.designe_devis(null, null);
   update public.devis set statut = 'accepte', clos_le = now(), accord_le = now(), accord_par = 'client',
     commande_id = (select c.id from public.commandes c where c.boutique_id = p_boutique_id and c.numero = v_r ->> 'numero')
    where boutique_id = p_boutique_id and id = v_d.id;
   perform private.console_trace(null, p_boutique_id, 'devis.accord', v_d.numero, null, jsonb_build_object('par', 'client', 'commande', v_r ->> 'numero'));
-  return v_r || jsonb_build_object('attente', false);
+  return v_r;
 end;
 $$;
 
@@ -649,15 +611,8 @@ end;$a$, $b$   where boutique_id = p_boutique_id and id = v_devis.id;
   perform private.console_trace(null, p_boutique_id, 'devis.refus', v_devis.numero, null, jsonb_build_object('motif', v_motif));
 end;$b$);
 select pg_temp.retouche('public.gestion_annuler_devis(uuid, text, text)',
-  $a$  if v_d.statut not in ('demande', 'envoye') then$a$, $b$  if v_d.statut not in ('demande', 'envoye', 'accorde') then$b$,
   -- Un brouillon que le client n'a jamais vu : rien à lui expliquer.
   $a$  if v_motif is null or char_length(v_motif) > 300 then$a$, $b$  if v_d.origine = 'equipe' and v_d.envoye_le is null then
     v_motif := coalesce(v_motif, 'Brouillon abandonné');
   end if;
   if v_motif is null or char_length(v_motif) > 300 then$b$);
-select pg_temp.retouche('private.produit_retenu(uuid, uuid)',
-  $a$private.statut_devis(d.statut, d.valide_jusqu_au) in ('demande', 'envoye')$a$, $b$private.statut_devis(d.statut, d.valide_jusqu_au) in ('demande', 'envoye', 'accorde')$b$);
-select pg_temp.retouche('public.gestion_supprimer_declinaison(uuid, uuid)',
-  $a$private.statut_devis(d.statut, d.valide_jusqu_au) in ('demande', 'envoye')$a$, $b$private.statut_devis(d.statut, d.valide_jusqu_au) in ('demande', 'envoye', 'accorde')$b$);
-select pg_temp.retouche('public.supprimer_mon_compte(uuid)',
-  $a$and d.statut in ('demande', 'envoye')) then$a$, $b$and d.statut in ('demande', 'envoye', 'accorde')) then$b$);
