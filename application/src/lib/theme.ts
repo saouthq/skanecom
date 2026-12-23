@@ -498,14 +498,14 @@ const PROPRE_A: Partial<Record<Structure, { style: Partial<Style>; sections?: Se
       { type: "questions", textes: {}, nombre: 5 },
     ],
   },
-  // Le studio : le site vitrine qui se fait contacter. Une ouverture centrée
-  // et sa photo dans un cadre ; le manifeste ; les réalisations en cartes (la
-  // sélection) ; les domaines (les rayons) en tuiles ; les services ; la
-  // méthode ; le récit ; « Parlons de votre projet » et son formulaire. Des
-  // coins arrondis, des cartes au cadre, des titres amples, des apparitions
-  // sobres (les animations « expressives » restent au choix).
+  // Le studio : le site vitrine qui se fait contacter. Une photo d'un bord à
+  // l'autre et le titre dessous ; le manifeste ; les réalisations (la
+  // sélection) sur un mur aux formats variés ; les domaines (les rayons) en
+  // grands mots ; les services ; la méthode ; le récit ; « Parlons de votre
+  // projet » et son formulaire. Des angles droits, des photos nues, des titres
+  // amples (les animations « expressives » restent au choix).
   studio: {
-    style: { coins: "arrondis", boutons: "pilule", cartes: "cadre", photos: "4-5", titres: "ample", densite: "normale", animations: "oui" },
+    style: { coins: "droits", boutons: "pleins", cartes: "nues", photos: "4-5", titres: "ample", densite: "normale", animations: "oui" },
     sections: [
       { type: "hero", textes: {} },
       { type: "texte", textes: {} },
@@ -598,6 +598,8 @@ export function feuilleDuTheme(theme: Theme, urlFichier: (chemin: string) => str
   v.push(`--theme-sur-bouton:${surBouton}`);
   v.push(`--theme-bouton-trait:${contraste(bouton, c.fond) >= 4.5 ? bouton : c.encre}`);
   v.push(`--theme-sur-accent:${plusLisible(c.accent, [c.surface, c.encre, "#FFFFFF", "#000000"])}`);
+  // Le grand aplat du Studio (le contact) : l'encre de la maison d'abord, si elle s'y lit.
+  v.push(`--theme-sur-accent-clair:${contraste(c.encre, c.accent_clair) >= 4.5 ? c.encre : plusLisible(c.accent_clair, [c.fond, c.surface, "#FFFFFF", "#000000"])}`);
   // Les champs, les barres de défilement et les cases suivent le mode ; « only » :
   // l'assombrissement automatique de Chrome (Android, mode sombre du téléphone)
   // inversait la palette choisie — le logo disparaissait sur la photo d'ouverture.

@@ -55,7 +55,7 @@ const NOMS_STRUCTURES: Record<Structure, { nom: string; aide: string }> = {
   technique: { nom: "Technique", aide: "Grille dense, fiches techniques, recherche par référence. Outillage, matériel pro." },
   commerce: { nom: "Commerce", aide: "La recherche d'abord, le grand menu des rayons, la comparaison, une barre d'onglets au téléphone. High-tech, électroménager, outillage." },
   monoproduit: { nom: "Monoproduit", aide: "Une page de vente pour un produit : ses photos, ses offres par quantité, la commande sur la page. Les boutiques qui vendent par la publicité." },
-  studio: { nom: "Studio", aide: "Le site vitrine qui se fait contacter : titres immenses, réalisations en grand, services, méthode, formulaire. Architectes, agences, artisans, restaurants." },
+  studio: { nom: "Studio", aide: "Le site vitrine qui se fait contacter : de grandes photos d'un bord à l'autre, les réalisations comme sur un mur, services, méthode, formulaire. Architectes, agences, artisans, restaurants." },
 };
 
 const LIBELLES: { [K in CleStyle]: { titre: string; choix: Record<Style[K], string> } } = {

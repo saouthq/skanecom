@@ -1,6 +1,6 @@
 # Photos de démonstration
 
-Images trouvées avec [Openverse](https://openverse.org), sous CC0 ou dans le domaine public : utilisables sans condition, y compris commerciale. Elles habillent les boutiques de démonstration et ne sont jamais présentées comme les photos d'un vrai client.
+Images trouvées avec [Openverse](https://openverse.org), sur Wikimedia Commons ou dans des banques de photos libres, sous CC0 ou dans le domaine public : utilisables sans condition, y compris commerciale. Elles habillent les boutiques de démonstration et ne sont jamais présentées comme les photos d'un vrai client.
 
 | Fichier | Auteur | Licence | Source |
 |---|---|---|---|
@@ -162,6 +162,33 @@ Images trouvées avec [Openverse](https://openverse.org), sous CC0 ou dans le do
 | `tarab-audio/produits/enceinte-darbouka-3` | Matthew Henry | CC0 | [stocksnap](https://stocksnap.io/photo/bluetooth-black-YR8UGC0Z2Y) |
 | `tarab-audio/produits/enceinte-jarre` | Jeff Sheldon | CC0 | [stocksnap](https://stocksnap.io/photo/speaker-sound-C088941D0B) |
 | `tarab-audio/produits/enceintes-bendir` | Nordwood Themes | CC0 | [stocksnap](https://stocksnap.io/photo/audio-speakers-KOZLNZPIFM) |
+| `atelier-ocre/2027/ouverture` | — | CC0 | [ISO Republic](https://isorepublic.com/photo/dining-room-interior/) |
+| `atelier-ocre/2027/ouverture-portrait` | — | CC0 | [ISO Republic](https://isorepublic.com/photo/dining-room-interior/) |
+| `atelier-ocre/2027/plan` | — | CC0 | [Negative Space](https://negativespace.co/architecture-drawing-ruler-pen/) |
+| `atelier-ocre/2027/etabli` | — | CC0 | [Negative Space](https://negativespace.co/craftsman-table-work/) |
+| `atelier-ocre/2027/residentiel` | Nirzar Pangarkar | CC0 | [wikimedia](https://commons.wikimedia.org/wiki/File:Round_table_in_a_bright_room_(Unsplash).jpg) |
+| `atelier-ocre/2027/cafes` | Cater Yang | CC0 | [wikimedia](https://commons.wikimedia.org/wiki/File:Cater_Yang_2017-04-23_(Unsplash).jpg) |
+| `atelier-ocre/2027/bureaux` | Breather | CC0 | [wikimedia](https://commons.wikimedia.org/wiki/File:Minimal_creative_interior_(Unsplash).jpg) |
+| `atelier-ocre/2027/hotellerie` | — | CC0 | [Negative Space](https://negativespace.co/resort-luxury-pool/) |
+| `atelier-ocre/2027/villa-gammarth-1` | — | CC0 | [Negative Space](https://negativespace.co/modern-house-pool/) |
+| `atelier-ocre/2027/villa-gammarth-2` | Grovemade | CC0 | [wikimedia](https://commons.wikimedia.org/wiki/File:Grovemade_2017-04-13_(Unsplash_vfIx29EsLHA).jpg) |
+| `atelier-ocre/2027/villa-gammarth-3` | — | CC0 | [Negative Space](https://negativespace.co/bathroom-bathtub-home/) |
+| `atelier-ocre/2027/villa-gammarth-4` | — | CC0 | [ISO Republic](https://isorepublic.com/photo/interior-dining-room/) |
+| `atelier-ocre/2027/appartement-la-marsa-1` | — | CC0 | [Negative Space](https://negativespace.co/bedroom-lamp/) |
+| `atelier-ocre/2027/appartement-la-marsa-2` | Nirzar Pangarkar | CC0 | [wikimedia](https://commons.wikimedia.org/wiki/File:Round_table_in_a_bright_room_(Unsplash).jpg) |
+| `atelier-ocre/2027/appartement-la-marsa-4` | — | CC0 | [freestocks](https://freestocks.org/photo/indoor-hammock/) |
+| `atelier-ocre/2027/duplex-carthage-1` | Raphael Koh | CC0 | [wikimedia](https://commons.wikimedia.org/wiki/File:Man_on_a_wooden_staircase_(Unsplash).jpg) |
+| `atelier-ocre/2027/duplex-carthage-3` | Grovemade | CC0 | [wikimedia](https://commons.wikimedia.org/wiki/File:Grovemade_2017-04-13_(Unsplash_dS62MvK4CtM).jpg) |
+| `atelier-ocre/2027/cafe-mutuelleville-1` | — | CC0 | [ISO Republic](https://isorepublic.com/photo/cafe-window/) |
+| `atelier-ocre/2027/cafe-mutuelleville-2` | — | CC0 | [ISO Republic](https://isorepublic.com/photo/dining-room-interior/) |
+| `atelier-ocre/2027/maison-hotes-1` | — | CC0 | [ISO Republic](https://isorepublic.com/photo/hotel-reception/) |
+| `atelier-ocre/2027/maison-hotes-2` | — | CC0 | [ISO Republic](https://isorepublic.com/photo/rustic-interior-couch/) |
+| `atelier-ocre/2027/maison-hotes-3` | — | CC0 | [freestocks](https://freestocks.org/photo/old-house-front-door-and-window/) |
+| `atelier-ocre/2027/bureaux-montplaisir-1` | Breather | CC0 | [wikimedia](https://commons.wikimedia.org/wiki/File:Minimal_creative_interior_(Unsplash).jpg) |
+| `atelier-ocre/2027/cuisine-ennasr-1` | Naomi Hébert | CC0 | [wikimedia](https://commons.wikimedia.org/wiki/File:Kitchen_(Unsplash).jpg) |
+| `atelier-ocre/2027/appartement-la-marsa-3` | Atilla Taskiran | CC0 | [wikimedia](https://commons.wikimedia.org/wiki/File:Living_room_furniture_(Unsplash).jpg) |
+| `atelier-ocre/2027/cuisine-ennasr-2` | Jarosław Ceborski | CC0 | [wikimedia](https://commons.wikimedia.org/wiki/File:Kitchen_drawer_(Unsplash).jpg) |
+| `atelier-ocre/2027/duplex-carthage-2` | David Hellmann | CC0 | [wikimedia](https://commons.wikimedia.org/wiki/File:Flat_in_Budapest_(Unsplash).jpg) |
 
 ## Exception : `dewalt-tunisie/` (boutique de présentation pour la marque)
 

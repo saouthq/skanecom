@@ -87,13 +87,13 @@ export function SectionServices({ rang, section }: { rang: number; section: Extr
 export function SectionEtapes({ rang, section }: { rang: number; section: Extract<Section, { type: "etapes" }> }) {
   const elements = elementsNumerotes(section.textes, "e", MAX_ETAPES);
   if (elements.length === 0) return null;
-  const etiquette = texte(section.textes, "etiquette", t.studio.etapesEtiquette);
+  const etiquette = texte(section.textes, "etiquette");
   const titre = texte(section.textes, "titre", t.studio.etapesTitre);
   return (
     <section className="vi-etapes" id="methode" data-section={rang} style={{ "--n": elements.length } as React.CSSProperties}>
       <div className="vi-etapes-collant">
         <div className="enveloppe vi-etapes-tete">
-          <p className="etiquette" key={etiquette} data-texte="etiquette">{etiquette}</p>
+          {etiquette ? <p className="etiquette" key={etiquette} data-texte="etiquette">{etiquette}</p> : null}
           <h2 key={titre} data-texte="titre" data-lignes="" className="vi-titre"><Lignes texte={titre} /></h2>
         </div>
         <ol className="vi-etapes-piste" role="list">
@@ -129,8 +129,7 @@ export function SectionContact({
   principal?: boolean;
 }) {
   const textes = section?.textes ?? {};
-  // Sur une fiche, l'encart « Un projet similaire ? » pose déjà la question : la section garde ses mots.
-  const etiquette = texte(textes, "etiquette", t.studio.contactEtiquette);
+  const etiquette = texte(textes, "etiquette");
   const titre = texte(textes, "titre", t.studio.contactTitre);
   const chapo = texte(textes, "chapo", t.studio.contactChapo);
   const c = contactDe(cadre, produit ? t.siteVitrine.message(cadre.boutique.nom, produit.nom, null) : t.contact.messageWhatsapp(cadre.boutique.nom));
@@ -142,7 +141,7 @@ export function SectionContact({
       <div className="enveloppe">
       <div className="vi-contact-grille">
         <div className="vi-contact-tete">
-          <p className="etiquette" key={etiquette} data-texte={editable ? "etiquette" : undefined}>{etiquette}</p>
+          {etiquette ? <p className="etiquette" key={etiquette} data-texte={editable ? "etiquette" : undefined}>{etiquette}</p> : null}
           {principal ? (
             <h1 key={titre} className="vi-titre vi-contact-titre"><Lignes texte={titre} /></h1>
           ) : (

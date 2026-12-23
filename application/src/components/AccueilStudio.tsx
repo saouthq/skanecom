@@ -5,8 +5,7 @@ import { Engagements } from "./AccueilEditorial";
 import { SectionBannieres, SectionEntrees, SectionLookbook, SectionPiece } from "./SectionsCommunes";
 import { AvisClients, Marques, Partenaires, QuestionsFrequentes } from "./SectionsBibliotheque";
 import { Lignes, SectionContact, SectionEtapes, SectionServices } from "./SectionsVitrine";
-import { CarteProjet } from "./Projets";
-import { Fleche } from "./Icones";
+import { MurProjets } from "./Projets";
 import { descendance, racinesGarnies, type Cadre } from "@/lib/boutique";
 import type { Produit } from "@/lib/catalogue";
 import type { DonneesAccueil } from "@/lib/accueil";
@@ -19,13 +18,12 @@ import { champ, t } from "@/lib/i18n";
    L'ACCUEIL STUDIO — le site vitrine qui se fait contacter : un studio
    d'architecture, une agence, un artisan sur mesure, un restaurant.
 
-   Une page claire et tenue, à la manière des meilleurs sites de produit :
-   l'ouverture centrée (une pastille, le titre, deux gestes), la photo posée
-   dans un cadre ; le manifeste en une phrase forte ; les réalisations en
-   cartes ; les domaines en tuiles ; les services, la méthode, le récit ;
-   « Parlons de votre projet ». Rien ne bouge sans raison : les apparitions
-   sobres de la vitrine, et les animations « expressives » si la boutique les
-   choisit (app/studio.css).
+   On y entre comme dans un lieu : la photo d'abord, bord à bord, sans rien
+   posé dessus ; le titre dessous, à gauche. Les réalisations se suivent
+   comme sur un mur d'accrochage, jamais deux fois au même format. Les
+   domaines sont une liste de grands mots, qui montrent leur photo quand on
+   les désigne. Une seule surface de couleur, l'aplat du contact.
+   Ni cartes, ni pastilles, ni ombres : le blanc tient la page (app/studio.css).
    Les fiches et le catalogue sont ceux du Studio (components/Projets.tsx).
    Préfixe st- (vi- pour les sections communes).
    ========================================================================== */
@@ -113,9 +111,8 @@ function Tete({ titre, etiquette }: { titre: string; etiquette?: string }) {
   );
 }
 
-/* L'ouverture : centrée — la pastille, le titre, le chapô, le geste
-   principal et « Parlons de votre projet » ; dessous, la photo dans son
-   cadre, sur une lueur de la couleur de la maison. */
+/* L'ouverture : la photo d'un bord à l'autre de l'écran, puis le titre à gauche
+   et, à sa droite, le chapô et les deux gestes. */
 function Ouverture({ rang, section, cadre }: { rang: number; section: Extract<Section, { type: "hero" }>; cadre: Cadre }) {
   const titre = texte(section.textes, "titre", cadre.boutique.nom);
   const chapo = texte(section.textes, "chapo") || texte(cadre.theme.textes, "resume");
@@ -127,28 +124,24 @@ function Ouverture({ rang, section, cadre }: { rang: number; section: Extract<Se
   const contact = aUnContact(contactDe(cadre)) || Boolean(cadre.formulaire);
   return (
     <section className="st-ouverture" data-section={rang} data-sans-image={image ? undefined : ""}>
-      <div className="st-ouverture-fond" aria-hidden="true" />
-      <div className="enveloppe st-ouverture-tete">
-        {etiquette ? <p className="etiquette st-ouverture-etiquette" key={etiquette} data-texte="etiquette">{etiquette}</p> : null}
-        <h1 className="vi-titre st-ouverture-titre" key={titre} data-texte="titre" data-lignes=""><Lignes texte={titre} /></h1>
-        {chapo ? <p className="chapo st-ouverture-chapo" key={chapo} data-texte="chapo">{chapo}</p> : null}
-        <div className="st-gestes">
-          <Link className="btn btn-primaire st-geste" href={lien}>
-            <span key={cta} data-texte="cta">{cta}</span>
-            <Fleche taille={16} className="icone-fleche rtl:-scale-x-100" />
-          </Link>
-          {contact && lien !== "/contact" ? <Link className="btn btn-second st-geste" href="/contact">{t.studio.parlonsDeVotreProjet}</Link> : null}
-        </div>
-      </div>
       {image ? (
-        <div className="enveloppe st-ouverture-media">
-          <div className="st-cadre">
-            <div className="st-ouverture-cadre">
-              <PhotoOuverture className="st-ouverture-image" paysage={urlFichier(image.chemin)} portrait={image.portrait ? urlFichier(image.portrait) : undefined} alt={alt} />
-            </div>
-          </div>
+        <div className="st-ouverture-media">
+          <PhotoOuverture className="st-ouverture-image" paysage={urlFichier(image.chemin)} portrait={image.portrait ? urlFichier(image.portrait) : undefined} alt={alt} />
         </div>
       ) : null}
+      <div className="enveloppe st-ouverture-tete">
+        <div className="st-ouverture-titres">
+          {etiquette ? <p className="etiquette" key={etiquette} data-texte="etiquette">{etiquette}</p> : null}
+          <h1 className="vi-titre st-ouverture-titre" key={titre} data-texte="titre" data-lignes=""><Lignes texte={titre} /></h1>
+        </div>
+        <div className="st-ouverture-suite">
+          {chapo ? <p className="chapo" key={chapo} data-texte="chapo">{chapo}</p> : null}
+          <div className="st-gestes">
+            <Link className="btn btn-primaire" href={lien}><span key={cta} data-texte="cta">{cta}</span></Link>
+            {contact && lien !== "/contact" ? <Link className="st-lien" href="/contact">{t.studio.parlonsDeVotreProjet}</Link> : null}
+          </div>
+        </div>
+      </div>
     </section>
   );
 }
@@ -159,7 +152,7 @@ function deuxTemps(corps: string): [string, string] {
   return m ? [m[1], m[2]] : [corps.trim(), ""];
 }
 
-/* Le manifeste : une seule phrase forte, centrée ; la suite en retrait. */
+/* Le manifeste : un paragraphe composé en grand, décalé vers la droite ; sa suite en retrait. */
 function Manifeste({ rang, section }: { rang: number; section: Extract<Section, { type: "texte" }> }) {
   const titre = texte(section.textes, "titre");
   const corps = texte(section.textes, "texte");
@@ -167,7 +160,7 @@ function Manifeste({ rang, section }: { rang: number; section: Extract<Section, 
   const etiquette = texte(section.textes, "etiquette");
   const [fort, suite] = deuxTemps(corps);
   return (
-    <section className="enveloppe st-manifeste" data-section={rang}>
+    <section className="enveloppe st-manifeste st-section" data-section={rang}>
       {etiquette ? <p className="etiquette" key={etiquette} data-texte="etiquette">{etiquette}</p> : null}
       {titre ? <h2 className="st-manifeste-titre" key={titre} data-texte="titre">{titre}</h2> : null}
       {corps ? (
@@ -180,66 +173,52 @@ function Manifeste({ rang, section }: { rang: number; section: Extract<Section, 
   );
 }
 
-/* La tête d'une section : la pastille et le titre ; à droite, son lien. */
+/* La tête d'une section : le titre ; en face, son lien. */
 function TeteSection({ etiquette, titre, lien }: { etiquette?: string; titre: string; lien?: { href: string; texte: string } }) {
   return (
     <div className="enveloppe st-section-tete">
-      <div className="st-section-titres">
+      <div>
         {etiquette ? <p className="etiquette" key={etiquette} data-texte="etiquette">{etiquette}</p> : null}
         <h2 className="vi-titre" key={titre} data-texte="titre" data-lignes=""><Lignes texte={titre} /></h2>
       </div>
-      {lien ? (
-        <Link className="st-lien" href={lien.href}>
-          <span key={lien.texte} data-texte="cta">{lien.texte}</span>
-          <Fleche taille={16} className="icone-fleche rtl:-scale-x-100" />
-        </Link>
-      ) : null}
+      {lien ? <Link className="st-lien" href={lien.href}><span key={lien.texte} data-texte="cta">{lien.texte}</span></Link> : null}
     </div>
   );
 }
 
-/* Les réalisations choisies : des cartes, trois de front sur ordinateur. */
+/* Les réalisations choisies : le mur (components/Projets.tsx). */
 function Realisations({ rang, section, produits }: { rang: number; section: Extract<Section, { type: "selection" }>; produits: Produit[] }) {
   const lien = section.lien ?? (section.rayon ? `/categorie/${section.rayon}` : "/catalogue");
   const titre = texte(section.textes, "titre", t.studio.realisations);
-  const etiquette = texte(section.textes, "etiquette", t.studio.realisationsEtiquette);
   const cta = texte(section.textes, "cta", t.studio.toutesLesRealisations);
   return (
     <section className="st-realisations st-section" data-section={rang}>
-      <TeteSection etiquette={etiquette} titre={titre} lien={{ href: lien, texte: cta }} />
-      <div className="enveloppe st-grille-projets">
-        {produits.map((p) => (
-          <CarteProjet key={p.id} produit={p} />
-        ))}
-      </div>
+      <TeteSection etiquette={texte(section.textes, "etiquette") || undefined} titre={titre} lien={{ href: lien, texte: cta }} />
+      <MurProjets produits={produits} />
     </section>
   );
 }
 
-/* Les domaines (les rayons) en tuiles : la photo du domaine, son nom, le nombre de projets. */
+/* Les domaines (les rayons) : de grands mots, l'un sous l'autre, et le nombre
+   de projets ; en face, la photo du domaine désigné (le premier, sinon). */
 function Domaines({ rang, section, cadre, rayons }: { rang: number; section: Extract<Section, { type: "rayons" }>; cadre: Cadre; rayons: Cadre["racines"] }) {
   const compte = (slug: string) => descendance(cadre.categories, slug).reduce((n, c) => n + (c.nb_produits ?? 0), 0);
   const titre = texte(section.textes, "titre", t.studio.domainesTitre);
-  const etiquette = texte(section.textes, "etiquette");
+  const photos = rayons.some((r) => r.image_chemin);
   return (
     <section className="st-domaines-section st-section" data-section={rang}>
-      <TeteSection etiquette={etiquette || undefined} titre={titre} />
-      <ul className="enveloppe st-domaines-grille" role="list">
+      <TeteSection etiquette={texte(section.textes, "etiquette") || undefined} titre={titre} />
+      <ul className="enveloppe st-domaines" role="list" data-photos={photos ? "" : undefined}>
         {rayons.map((r) => (
-          <li key={r.slug} className="apparait">
-            <Link className="st-carte st-domaine" href={`/categorie/${r.slug}`}>
+          <li key={r.slug}>
+            <Link className="st-domaine" href={`/categorie/${r.slug}`}>
+              <span className="st-domaine-nom">{champ(r, "nom")}</span>
+              <span className="st-domaine-n">{t.studio.domaine(compte(r.slug))}</span>
               {r.image_chemin ? (
-                <span className="st-carte-photo">
-                  <Photo photo={{ src: urlFichier(r.image_chemin), alt: "" }} ratio="4 / 3" tailles="(min-width: 1000px) 22vw, (min-width: 640px) 45vw, 92vw" />
+                <span className="st-domaine-photo">
+                  <Photo photo={{ src: urlFichier(r.image_chemin), alt: "" }} ratio="4 / 5" tailles="(min-width: 900px) 36vw, 28vw" />
                 </span>
               ) : null}
-              <span className="st-carte-corps">
-                <span className="st-carte-textes">
-                  <span className="st-carte-nom">{champ(r, "nom")}</span>
-                  <span className="st-carte-ligne">{t.studio.domaine(compte(r.slug))}</span>
-                </span>
-                <Fleche taille={16} className="st-carte-fleche rtl:-scale-x-100" />
-              </span>
             </Link>
           </li>
         ))}
@@ -248,7 +227,8 @@ function Domaines({ rang, section, cadre, rayons }: { rang: number; section: Ext
   );
 }
 
-/* Le récit : une carte, la photo d'un côté, le texte de l'autre. */
+/* Le récit : la photo d'un bord à l'autre, le texte sur un pan de mur blanc
+   qui vient mordre dessus. */
 function Recit({ rang, section, cadre }: { rang: number; section: Extract<Section, { type: "editorial" }>; cadre: Cadre }) {
   const titre = texte(section.textes, "titre");
   const corps = texte(section.textes, "texte");
@@ -257,24 +237,17 @@ function Recit({ rang, section, cadre }: { rang: number; section: Extract<Sectio
   const cta = texte(section.textes, "cta", t.accueil.recitLien);
   return (
     <section className="st-recit st-section" data-section={rang} data-sans-image={section.image ? undefined : ""}>
-      <div className="enveloppe">
-        <div className="st-recit-carte">
-          {section.image ? (
-            <div className="st-recit-image">
-              <Photo photo={{ src: urlFichier(section.image.chemin), alt: texte(section.textes, "image_alt", cadre.boutique.nom) }} ratio="4 / 5" tailles="(min-width: 900px) 46vw, 100vw" />
-            </div>
-          ) : null}
-          <div className="st-recit-texte">
-            {etiquette ? <p className="etiquette" key={etiquette} data-texte="etiquette">{etiquette}</p> : null}
-            {titre ? <h2 className="vi-titre" key={titre} data-texte="titre" data-lignes=""><Lignes texte={titre} /></h2> : null}
-            {corps ? <p className="chapo" key={corps} data-texte="texte">{corps}</p> : null}
-            {section.lien ? (
-              <Link className="btn btn-second st-geste" href={section.lien}>
-                <span key={cta} data-texte="cta">{cta}</span>
-                <Fleche taille={16} className="icone-fleche rtl:-scale-x-100" />
-              </Link>
-            ) : null}
-          </div>
+      {section.image ? (
+        <div className="st-recit-image">
+          <Photo photo={{ src: urlFichier(section.image.chemin), alt: texte(section.textes, "image_alt", cadre.boutique.nom) }} ratio="21 / 10" tailles="100vw" />
+        </div>
+      ) : null}
+      <div className="enveloppe st-recit-corps">
+        <div className="st-recit-texte">
+          {etiquette ? <p className="etiquette" key={etiquette} data-texte="etiquette">{etiquette}</p> : null}
+          {titre ? <h2 className="vi-titre" key={titre} data-texte="titre" data-lignes=""><Lignes texte={titre} /></h2> : null}
+          {corps ? <p className="chapo" key={corps} data-texte="texte">{corps}</p> : null}
+          {section.lien ? <Link className="st-lien" href={section.lien}><span key={cta} data-texte="cta">{cta}</span></Link> : null}
         </div>
       </div>
     </section>

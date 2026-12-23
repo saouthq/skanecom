@@ -2210,7 +2210,6 @@ export const fr = {
    *  sections qu'elle apporte à toutes : services, méthode, contact. */
   studio: {
     realisations: "Réalisations",
-    realisationsEtiquette: "Sélection",
     realisationsChapo: "Des lieux pensés pour ceux qui les habitent.",
     toutesLesRealisations: "Toutes les réalisations",
     toutes: "Toutes",
@@ -2218,19 +2217,17 @@ export const fr = {
     /** Le titre des domaines, dans le menu du téléphone. */
     domaines: "Domaines",
     domaine: (n: number) => (n > 1 ? `${n} projets` : "1 projet"),
+    /** Le domaine d'un projet, parmi ses faits (« Domaine : Résidentiel »). */
+    domaineFait: "Domaine",
     servicesTitre: "Ce que nous faisons",
     etapesTitre: "Notre méthode",
-    etapesEtiquette: "Comment nous travaillons",
     etape: (n: number) => `Étape ${n}`,
-    contactEtiquette: "Un projet ?",
     contactTitre: "Parlons de\nvotre projet.",
     contactChapo: "Racontez-nous votre lieu et vos envies : nous vous rappelons pour en parler.",
     parlonsEn: "Parlons-en",
     parlonsDeVotreProjet: "Parlons de votre projet",
     voirLeProjet: (nom: string) => `Voir le projet : ${nom}`,
     projetSuivant: "Projet suivant",
-    projetSimilaire: "Un projet similaire ?",
-    projetSimilaireTexte: "Écrivez-nous : nous vous rappelons pour en parler, sans engagement.",
     ecrireAuSujet: "Écrire à propos de ce projet",
     leProjet: "Le projet",
     enImages: "En images",

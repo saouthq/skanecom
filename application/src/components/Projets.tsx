@@ -4,7 +4,6 @@ import { FilAriane, type Etape } from "./FilAriane";
 import { GalerieProjet } from "./GalerieProjet";
 import { TexteDescription } from "./TexteDescription";
 import { SectionContact } from "./SectionsVitrine";
-import { Fleche } from "./Icones";
 import { descendance, type Cadre } from "@/lib/boutique";
 import type { Liste, Produit } from "@/lib/catalogue";
 import { valeurAvecUnite } from "@/lib/caracteristiques";
@@ -19,50 +18,48 @@ import { champ, t } from "@/lib/i18n";
    projet (les caractéristiques « sur la carte » : le lieu, l'année…), puis
    « Parlons de votre projet ».
 
-   · CarteProjet — l'unité des listes : une carte (cadre, ombre ou nue selon
-     le style « cartes »), la photo, le nom, sa ligne ; la photo partagée la
-     mène à la fiche (TransitionsVue).
+   · MurProjets — les projets accrochés comme sur un mur : six places de
+     formats différents, qui se répètent (app/studio.css) ; la photo partagée
+     mène à la fiche (TransitionsVue), la deuxième se montre au survol.
    · ListeProjets — « Toutes les réalisations » et chaque domaine (rayon) :
-     les domaines en onglets, les projets en grille.
-   · FicheProjet — la page d'un projet : son titre, ses faits sur une barre,
-     la photo d'ouverture dans son cadre, le texte et l'encart « Un projet
-     similaire ? », les photos (la visionneuse au clic), le formulaire qui
-     part « à propos de ce projet », et le projet suivant.
+     les domaines en liens, les projets sur le mur.
+   · FicheProjet — la page d'un projet : la photo d'un bord à l'autre, le nom
+     et ses faits, le texte, les photos (la visionneuse au clic), le
+     formulaire qui part « à propos de ce projet », et le projet suivant.
    ========================================================================== */
 
-/** La ligne d'une carte : le domaine (rayon), puis les caractéristiques que
- *  la boutique montre sur la carte (le lieu, l'année…). */
+/** Ce qui situe un projet : les caractéristiques que la boutique montre sur la
+ *  carte (« La Marsa, 2024 ») ; à défaut, son domaine (rayon). */
 function ligneProjet(p: Produit): string {
   const faits = (p.caracteristiques ?? []).filter((c) => c.en_carte).map((c) => valeurAvecUnite(c.valeur, c));
-  return [p.categorie ? champ(p.categorie, "nom") : null, ...faits].filter(Boolean).join(" · ");
+  return faits.length ? faits.join(", ") : p.categorie ? champ(p.categorie, "nom") : "";
 }
 
-export function CarteProjet({
-  produit,
-  tailles = "(min-width: 1000px) 30vw, (min-width: 640px) 45vw, 92vw",
-  prioritaire = false,
-}: {
-  produit: Produit;
-  tailles?: string;
-  prioritaire?: boolean;
-}) {
+/* La largeur de chaque place du mur, dans l'ordre (app/studio.css, .st-mur). */
+const PLACES = ["100vw", "42vw", "50vw", "58vw", "33vw", "66vw"];
+
+function Projet({ produit, rang, prioritaire = false }: { produit: Produit; rang: number; prioritaire?: boolean }) {
   const nom = champ(produit, "nom");
   const ligne = ligneProjet(produit);
+  const [, seconde] = photosProduit(produit);
   return (
-    <article className="st-projet apparait">
-      <Link className="st-carte st-projet-lien" href={`/produit/${produit.slug}`}>
-        <span className="st-carte-photo">
-          <Photo photo={urlPhoto(produit)} ratio="4 / 3" tailles={tailles} prioritaire={prioritaire} nom={nom} />
-        </span>
-        <span className="st-carte-corps">
-          <span className="st-carte-textes">
-            <h3 className="st-carte-nom">{nom}</h3>
-            {ligne ? <span className="st-carte-ligne">{ligne}</span> : null}
-          </span>
-          <Fleche taille={16} className="st-carte-fleche rtl:-scale-x-100" />
+    <article className="st-projet">
+      <Link className="st-projet-lien" href={`/produit/${produit.slug}`}>
+        <Photo photo={urlPhoto(produit)} survol={seconde ?? null} ratio="3 / 2" tailles={`(min-width: 900px) ${PLACES[rang % PLACES.length]}, 100vw`} prioritaire={prioritaire} nom={nom} />
+        <span className="st-projet-legende">
+          <h3 className="st-projet-nom">{nom}</h3>
+          {ligne ? <span className="st-projet-ligne">{ligne}</span> : null}
         </span>
       </Link>
     </article>
+  );
+}
+
+export function MurProjets({ produits, prioritaires = 0 }: { produits: Produit[]; prioritaires?: number }) {
+  return (
+    <div className="enveloppe st-mur" data-n={produits.length}>
+      {produits.map((p, i) => <Projet key={p.id} produit={p} rang={i} prioritaire={i < prioritaires} />)}
+    </div>
   );
 }
 
@@ -109,11 +106,7 @@ export function ListeProjets({
         ) : null}
       </header>
       {liste.produits.length ? (
-        <div className="enveloppe st-grille-projets">
-          {liste.produits.map((p, i) => (
-            <CarteProjet key={p.id} produit={p} prioritaire={i < 3} />
-          ))}
-        </div>
+        <MurProjets produits={liste.produits} prioritaires={1} />
       ) : (
         <div className="enveloppe listing-vide">
           <h2>{t.accueil.selectionVideTitre}</h2>
@@ -144,12 +137,18 @@ export function FicheProjet({ cadre, produit, fil, suivant }: { cadre: Cadre; pr
   const domaine = produit.categorie ? champ(produit.categorie, "nom") : null;
   return (
     <article className="st-fiche" data-fiche={produit.slug}>
-      <header className="enveloppe st-page-tete st-fiche-tete">
-        <FilAriane etapes={fil} />
-        {domaine ? <p className="etiquette">{domaine}</p> : null}
-        <h1 className="vi-titre st-page-titre st-fiche-titre">{nom}</h1>
-        {faits.length ? (
+      <div className="st-fiche-ouverture">
+        <Photo photo={ouverture ?? null} ratio="16 / 9" tailles="100vw" prioritaire nom={nom} />
+      </div>
+
+      <header className="enveloppe st-fiche-tete">
+        <div className="st-fiche-titres">
+          <FilAriane etapes={fil} />
+          <h1 className="vi-titre st-page-titre">{nom}</h1>
+        </div>
+        {faits.length || domaine ? (
           <dl className="st-faits">
+            {domaine ? <div><dt>{t.studio.domaineFait}</dt><dd>{domaine}</dd></div> : null}
             {faits.map((f) => (
               <div key={f.cle}>
                 <dt>{f.label}</dt>
@@ -160,42 +159,29 @@ export function FicheProjet({ cadre, produit, fil, suivant }: { cadre: Cadre; pr
         ) : null}
       </header>
 
-      <div className="enveloppe st-fiche-ouverture">
-        <div className="st-cadre">
-          <Photo photo={ouverture ?? null} ratio="16 / 9" tailles="(min-width: 1280px) 1200px, 100vw" prioritaire nom={nom} />
+      {description ? (
+        <div className="enveloppe st-fiche-corps">
+          <h2 className="sr-only">{t.studio.leProjet}</h2>
+          <div className="st-fiche-texte">
+            <TexteDescription texte={description} />
+            <a className="st-lien" href="#contact">{t.studio.ecrireAuSujet}</a>
+          </div>
         </div>
-      </div>
-
-      <div className="enveloppe st-fiche-corps">
-        <div className="st-fiche-texte">
-          <h2 className="etiquette">{t.studio.leProjet}</h2>
-          {description ? <TexteDescription texte={description} /> : null}
-        </div>
-        <aside className="st-fiche-appel">
-          <p className="st-fiche-appel-titre">{t.studio.projetSimilaire}</p>
-          <p className="st-fiche-appel-texte">{t.studio.projetSimilaireTexte}</p>
-          <a className="btn btn-primaire st-geste" href="#contact">
-            {t.studio.ecrireAuSujet}
-            <Fleche taille={16} className="icone-fleche rtl:-scale-x-100" />
-          </a>
-        </aside>
-      </div>
+      ) : null}
 
       {suite.length ? <GalerieProjet photos={photos} depuis={1} titre={t.studio.enImages} /> : null}
 
       <SectionContact rang={-1} section={null} cadre={cadre} produit={{ slug: produit.slug, nom }} />
 
       {suivant ? (
-        <nav className="enveloppe st-suivant" aria-label={t.studio.projetSuivant}>
-          <Link className="st-carte st-suivant-lien" href={`/produit/${suivant.slug}`}>
-            <span className="st-suivant-photo" aria-hidden="true">
-              <Photo photo={urlPhoto(suivant)} ratio="16 / 10" tailles="(min-width: 900px) 40vw, 92vw" />
-            </span>
-            <span className="st-suivant-textes">
+        <nav className="st-suivant" aria-label={t.studio.projetSuivant}>
+          <Link className="st-suivant-lien" href={`/produit/${suivant.slug}`}>
+            <span className="enveloppe st-suivant-textes">
               <span className="st-suivant-etiquette">{t.studio.projetSuivant}</span>
               <span className="st-suivant-nom">{champ(suivant, "nom")}</span>
-              {ligneProjet(suivant) ? <span className="st-carte-ligne">{ligneProjet(suivant)}</span> : null}
-              <span className="st-suivant-fleche" aria-hidden="true"><Fleche taille={18} className="rtl:-scale-x-100" /></span>
+            </span>
+            <span className="st-suivant-photo" aria-hidden="true">
+              <Photo photo={urlPhoto(suivant)} ratio="21 / 9" tailles="100vw" />
             </span>
           </Link>
         </nav>

@@ -13,7 +13,8 @@ import { fileURLToPath } from "node:url";
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const RACINE = path.resolve(ICI, "../..");
 const API = "https://api.openverse.org/v1/images";
-const UA = { "user-agent": "SkanEcom-photos-demo/1.0 (+https://github.com/saouthq/skanecom)" };
+// Un nom neutre : l'outil n'a pas à dire pour quel projet il cherche.
+const UA = { "user-agent": "photo-search-script/1.0" };
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Openverse limite les demandes : insister ne sert à rien, ce qui est fait est gardé, le reste au passage suivant. */
@@ -144,7 +145,7 @@ async function final() {
     console.log(`${chemin} ← ${id}`);
   }
   writeFileSync(path.join(RACINE, "supabase/fichiers-demo/CREDITS.md"),
-    "# Photos de démonstration\n\nImages trouvées avec [Openverse](https://openverse.org), sous CC0 ou dans le domaine public : utilisables sans condition, y compris commerciale. Elles habillent les boutiques de démonstration et ne sont jamais présentées comme les photos d'un vrai client.\n\n| Fichier | Auteur | Licence | Source |\n|---|---|---|---|\n" +
+    "# Photos de démonstration\n\nImages trouvées avec [Openverse](https://openverse.org), sur Wikimedia Commons ou dans des banques de photos libres, sous CC0 ou dans le domaine public : utilisables sans condition, y compris commerciale. Elles habillent les boutiques de démonstration et ne sont jamais présentées comme les photos d'un vrai client.\n\n| Fichier | Auteur | Licence | Source |\n|---|---|---|---|\n" +
     [...credits, ...anciens.values()].join("\n") + "\n" + suite);
   if (manquees.length > 0) console.log(`Manquent encore : ${manquees.join(", ")}`);
 }
