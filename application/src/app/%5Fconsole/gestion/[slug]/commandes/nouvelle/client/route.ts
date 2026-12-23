@@ -1,4 +1,6 @@
 import { accesEquipe, clientSession } from "@/lib/console/session";
+import { memeOrigine } from "@/lib/console/http";
+import { messageSaisie } from "@/lib/gestion/saisie";
 
 /* ============================================================================
    LE CLIENT D'UN NUMÉRO — pendant la saisie d'une commande, le numéro tapé
@@ -11,6 +13,23 @@ export const dynamic = "force-dynamic";
 
 const reponse = (corps: unknown, statut = 200) =>
   Response.json(corps, { status: statut, headers: { "cache-control": "private, no-store" } });
+
+/** « C'est lui » : l'équipe reconnaît le numéro qu'un compte a déclaré (…_numero_reconnu) ; l'écran relit ensuite le client. */
+export async function POST(req: Request, { params }: { params: Promise<{ slug: string }> }) {
+  if (!memeOrigine(req)) return reponse({ erreur: "Origine refusée" }, 403);
+  const { slug } = await params;
+  const a = await accesEquipe();
+  if (a.etat !== "ok") return reponse({ erreur: "Session terminée : reconnectez-vous." }, 401);
+  const boutique = a.boutiques.find((b) => b.slug === slug);
+  if (!boutique) return reponse({ erreur: "Boutique introuvable" }, 404);
+  const corps = (await req.json().catch(() => null)) as { id?: string; telephone?: string; reconnu?: boolean } | null;
+  if (!corps || !/^[0-9a-f-]{36}$/i.test(String(corps.id ?? ""))) return reponse({ erreur: "Client introuvable" }, 422);
+  const sb = await clientSession();
+  const { error } = await sb.rpc("gestion_reconnaitre_client", {
+    p_boutique_id: boutique.boutique_id, p_client_id: corps.id, p_telephone: String(corps.telephone ?? "").slice(0, 30), p_reconnu: corps.reconnu !== false,
+  });
+  return error ? reponse({ erreur: messageSaisie(error.hint, error.message) }, 422) : reponse({ ok: true });
+}
 
 export async function GET(req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;

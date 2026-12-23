@@ -82,6 +82,12 @@ export function FormSaisie({
   const [email, setEmail] = useState("");
   // La dernière réponse de la base, pour quel numéro ; pour quelle saisie.
   const [trouve, setTrouve] = useState<{ tel: string; client: ClientSaisi | null } | null>(null);
+  // Ce que l'écran a rempli lui-même : un autre numéro le remplace, sans toucher à ce qu'on a tapé.
+  const rempli = useRef({ nom: "", email: "" });
+  // « C'est lui » : le compte reconnu à l'instant, et l'erreur s'il y en a une.
+  const [reconnu, setReconnu] = useState<{ tel: string; id: string } | null>(null);
+  const [erreurReconnu, setErreurReconnu] = useState("");
+  const [relecture, setRelecture] = useState(0);
   const [lignes, setLignes] = useState<Ligne[]>([]);
   const [mode, setMode] = useState<"domicile" | "retrait" | "comptoir">(auMagasin ? "comptoir" : "domicile");
   // Le magasin de retrait, parmi ceux de la boutique (…_magasins_retrait) : un seul, rien à choisir.
@@ -121,15 +127,27 @@ export function FormSaisie({
       .then((r) => r.json() as Promise<{ client: ClientSaisi | null }>)
       .then(({ client: c }) => {
         setTrouve({ tel, client: c });
-        if (c?.connu) {
-          // (une raison sociale peut dépasser les 80 signes d'un nom : la commande la refuserait)
-          if (c.nom) setNom((n) => n || (c.nom ?? "").slice(0, 80).trim());
-          if (c.email) setEmail((e) => e || c.email || "");
-        }
+        // (une raison sociale peut dépasser les 80 signes d'un nom : la commande la refuserait)
+        const avant = rempli.current;
+        const lu = { nom: (c?.nom ?? "").slice(0, 80).trim(), email: c?.email ?? "" };
+        setNom((n) => (!n || n === avant.nom ? lu.nom : n));
+        setEmail((e) => (!e || e === avant.email ? lu.email : e));
+        rempli.current = lu;
       })
       .catch(() => {});
     return () => arret.abort();
-  }, [tel, complet, base]);
+  }, [tel, complet, base, relecture]);
+  const reconnait = (compte: string, oui: boolean) => {
+    setErreurReconnu("");
+    fetch(`${base}/client`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: compte, telephone: tel, reconnu: oui }) })
+      .then((r) => r.json() as Promise<{ ok?: boolean; erreur?: string }>)
+      .then((r) => {
+        if (!r.ok) { setErreurReconnu(r.erreur ?? "Ce compte n'a pas pu être retrouvé : réessayez."); return; }
+        setReconnu(oui ? { tel, id: compte } : null);
+        setRelecture((n) => n + 1);
+      })
+      .catch(() => setErreurReconnu("Pas de réponse : vérifiez la connexion, puis réessayez."));
+  };
   const client = complet && trouve?.tel === tel ? trouve.client : null;
 
   // Le chiffrage par la base, un quart de seconde après le dernier changement.
@@ -138,6 +156,8 @@ export function FormSaisie({
   const remiseMillimes = code ? null : millimes(remise);
   const remiseIllisible = Number.isNaN(remiseMillimes);
   const requete = lignes.length === 0 || remiseIllisible ? null : JSON.stringify({
+    // (« C'est lui » change ses prix : on rechiffre)
+    relecture: relecture || undefined,
     telephone: complet ? tel : "",
     lignes,
     livraison: { mode, gouvernorat: mode === "domicile" ? adresse.gouvernorat || null : null },
@@ -412,6 +432,20 @@ export function FormSaisie({
               ) : (
                 <p className="sc-client-nouveau"><Icone nom="plus" taille={15} /> <span>Nouveau client : sa fiche sera créée avec la commande.</span></p>
               )}
+              {client.peut_etre?.map((c) => (
+                <div key={c.id} className="sc-client-ligne sc-client-peutetre">
+                  <Icone nom="personne" taille={16} />
+                  <span>
+                    <strong>C&apos;est peut-être {c.nom ?? c.email ?? "un compte de la boutique"}{c.raison_sociale && c.raison_sociale !== c.nom ? `, ${c.raison_sociale}` : ""} ?</strong>
+                    <span className="discret">Son compte{c.pro ? " professionnel" : ""}{c.email ? ` (${c.email})` : ""} porte ce numéro, sans l&apos;avoir confirmé par SMS. Si c&apos;est lui, {c.pro ? "ses prix pro s'appliquent et " : ""}cette commande va dans son compte.</span>
+                  </span>
+                  <button type="button" className="btn btn-second btn-petit" onClick={() => reconnait(c.id, true)}>C&apos;est lui</button>
+                </div>
+              ))}
+              {reconnu && reconnu.tel === tel && client.id === reconnu.id ? (
+                <p className="sc-client-texte">Numéro reconnu : la boutique le retrouvera. <button type="button" className="btn-lien" onClick={() => reconnait(reconnu.id, false)}>Ce n&apos;est pas lui</button></p>
+              ) : null}
+              {erreurReconnu ? <p className="message message-erreur" role="alert">{erreurReconnu}</p> : null}
             </div>
           ) : null}
         </fieldset>

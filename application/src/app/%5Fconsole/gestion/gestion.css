@@ -1631,6 +1631,9 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .sc-client-texte { margin: 0; color: var(--ui-texte-2); }
 /* Ses avoirs et ses bons : ce qu'il a, et le bouton pour les prendre, au bout de la ligne. */
 .sc-client-avoir { flex-wrap: wrap; align-items: center; padding-block-start: .5rem; border-block-start: 1px solid var(--ui-bord-leger); }
+.sc-client-peutetre { flex-wrap: wrap; align-items: center; padding-block-start: .5rem; border-block-start: 1px solid var(--ui-bord-leger); }
+.sc-client-peutetre > .icone { align-self: flex-start; }
+.sc-client-peutetre > span { flex: 1 1 12rem; min-inline-size: 0; }
 .sc-client-avoir > .icone { align-self: flex-start; }
 .sc-client-avoir > span:not(.sc-avoir-pris) { flex: 1 1 12rem; min-inline-size: 0; }
 .sc-avoir-pris { display: inline-flex; align-items: center; gap: .25rem; font-size: .8125rem; font-weight: 500; color: var(--ui-vert); }

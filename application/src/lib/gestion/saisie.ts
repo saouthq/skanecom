@@ -84,6 +84,8 @@ export type ClientSaisi = {
   /** Ses avoirs et ses bons : personne ne retient « AVOIR-4911930B6E ». */
   codes?: CodeClient[];
   adresse?: { ligne1: string; ligne2: string | null; ville: string; gouvernorat: string; code_postal: string | null } | null;
+  /** Des comptes qui ont donné ce numéro sans le prouver par SMS : à reconnaître (« C'est lui »), jamais pris d'office. */
+  peut_etre?: { id: string; nom: string | null; raison_sociale: string | null; email: string | null; nb_commandes: number; depuis: string; pro?: boolean }[];
   /** Ses commandes pas encore parties (à confirmer, confirmées) : on y ajoute plutôt l'article. */
   en_attente?: { numero: string; statut: string; total_millimes: number; created_at: string }[];
 };

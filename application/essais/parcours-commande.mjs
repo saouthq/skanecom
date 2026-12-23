@@ -712,7 +712,8 @@ if (joue("reponse")) {
   // était passée, le panier restait plein, et l'on commandait deux fois.
   const ctx = await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "fr-FR" });
   const cle = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
-  const passees = async () => (await fetch(`${RELAIS}/rest/v1/commandes?boutique_id=eq.00000000-0000-4000-8000-000000000003&contact_telephone=eq.%2B21620555999&select=numero&order=created_at`, {
+  // (un numéro à elle : on compte ses commandes, et d'autres parties du parcours en passent sous le 20 555 999)
+  const passees = async () => (await fetch(`${RELAIS}/rest/v1/commandes?boutique_id=eq.00000000-0000-4000-8000-000000000003&contact_telephone=eq.%2B21620555666&select=numero&order=created_at`, {
     headers: { apikey: cle, authorization: `Bearer ${cle}` },
   })).json();
   const remplis = async (page) => {
@@ -746,7 +747,7 @@ if (joue("reponse")) {
     const page = await ctx.newPage();
     t.espion(page, "selma-reponse-fermee", () => true);
     await remplis(page);
-    await confirmeNumero(page, "20555999", "20 555 999");
+    await confirmeNumero(page, "20555666", "20 555 666");
     const arrivee = new Promise((ok) => void page.route("**/commande/passer", async (r) => ok(await arrive(r))));
     await confirme(page);
     verifie((await arrivee) === 200, "la commande arrive au serveur");
@@ -1405,7 +1406,10 @@ if (joue("acheteur")) {
       await p.goto(S + "/commande/merci", { waitUntil: "networkidle" });
       verifie((await p.locator("main").innerText()).includes(commande), "connectée : sa page de fin est encore là");
       await p.goto(S + "/compte#commandes", { waitUntil: "networkidle" });
+      // (la connexion paraît, puis la page se recharge d'elle-même : on attend ce chargement avant d'aller ailleurs)
+      const rechargee = p.waitForEvent("load", { timeout: 15000 });
       await clic(p, p.getByRole("button", { name: "Se déconnecter" }).first());
+      await rechargee;
       await p.getByLabel("Téléphone").waitFor({ timeout: 10000 });
       await p.goto(S + "/commande/merci", { waitUntil: "networkidle" });
       const reste = await p.locator("main").innerText();
