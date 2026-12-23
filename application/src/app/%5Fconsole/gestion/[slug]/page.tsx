@@ -220,7 +220,7 @@ export default async function Commandes({
             {/* La tournée part en message : avant de remettre les colis, ou une fois qu'ils sont en route. */}
             {(etape.cle === "a_preparer" || etape.cle === "expediees") && aLivrer > 0 && imprime ? (
               <Link href={`/gestion/${slug}/bordereaux?etape=${etape.cle}&vue=tournee${ici ? `&lieu=${ici}` : ""}${livreur ? `&livreur=${encodeURIComponent(livreur)}` : ""}`} className="btn btn-second">
-                <Icone nom="message" /> Envoyer au livreur
+                <Icone nom="message" /> Envoyer la tournée
               </Link>
             ) : null}
           </>
