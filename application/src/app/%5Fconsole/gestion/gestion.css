@@ -409,13 +409,20 @@ a[aria-current="page"] .compte-alerte { background: var(--ui-ambre); color: #fff
   .page-actions:has(.cat-actions-sec) .bo-recherche { flex: 1 1 14rem; inline-size: auto; }
 }
 @media (max-width: 699px) {
-  .cat-actions-sec {
-    display: flex; gap: .5rem; flex-basis: 100%; overflow-x: auto; scrollbar-width: none;
-    margin-inline: -1rem; padding-inline: 1rem;
-  }
-  .cat-actions-sec::-webkit-scrollbar { display: none; }
-  .cat-actions-sec .btn { flex: none; }
+  .cat-actions-sec { display: flex; flex-wrap: wrap; gap: .5rem; flex-basis: 100%; }
 }
+/* « Outils » : ce qu'on fait de temps en temps, chaque écran avec ce qu'il fait. */
+.cat-outils > summary { gap: .5rem; }
+.cat-outils[open] > summary .icone:last-child { rotate: 180deg; }
+.cat-outils-menu { gap: .125rem; padding: .375rem; justify-items: stretch; border-radius: var(--ui-r-l); }
+.console .cat-outils-menu a {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: .125rem .75rem;
+  padding: .625rem .75rem; border-radius: var(--ui-r); color: var(--ui-texte); text-decoration: none;
+}
+.cat-outils-menu a > .icone { margin-block-start: .125rem; color: var(--ui-texte-3); }
+.console .cat-outils-menu a:hover, .console .cat-outils-menu a:focus-visible { background: var(--ui-survol); }
+.cat-outils-menu b { display: block; font-size: .875rem; font-weight: 500; }
+.cat-outils-menu small { display: block; font-size: .8125rem; line-height: 1.4; color: var(--ui-texte-3); }
 .cat-parcours { display: grid; gap: .75rem; margin-block: -.5rem 1.25rem; }
 .cat-vide-gestes { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin-block-start: .5rem; }
 .cat-import { display: flex; align-items: baseline; gap: .375rem; margin-block-start: 1.5rem; }

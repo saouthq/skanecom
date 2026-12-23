@@ -6,10 +6,11 @@ import { Fragment } from "react";
 import { Prix } from "@/components/Prix";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Pagination } from "@/components/console/Pagination";
-import { Icone } from "@/components/console/Icone";
+import { Icone, type NomIcone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { urlFichier } from "@/lib/photos";
 import { ecranFerme } from "@/lib/gestion/roles";
+import { enNombre } from "@/lib/gestion/mots";
 import { FILTRES_CATALOGUE, PEUT_MODIFIER, PEUT_STOCKER, TRIS_CATALOGUE, type ListeProduits } from "@/lib/gestion/catalogue";
 import { EnvoiAuChangement } from "@/components/console/EnvoiAuChangement";
 import { RayonVisible } from "@/components/console/RayonVisible";
@@ -104,6 +105,27 @@ export default async function Catalogue({
   const range = ecranFerme(boutique, `${base}/rayons`) === null;
   const peutRecevoir = PEUT_STOCKER.includes(boutique.role) && !siteVitrine;
 
+  // Les prix et la saisie en série reprennent la liste qu'on regarde : son rayon, sa marque, sa recherche.
+  const vers = (ecran: string, plus: Record<string, string> = {}) => {
+    const ici = new URLSearchParams(Object.entries({ marque: marque ?? "", rayon: rayon ?? "", q, ...plus }).filter(([, x]) => x));
+    return `${base}/${ecran}${ici.size ? `?${ici}` : ""}`;
+  };
+  const outils: { href: string; icone: NomIcone; titre: string; aide: string }[] = [
+    ...(peutCreer
+      ? [
+          { href: `${base}/importer`, icone: "importer" as const, titre: "Importer un fichier", aide: "Celui de votre caisse, ou d'un tableur" },
+          { href: vers("saisie", { manque: filtre.cle === "sans_poids" ? "poids" : "" }), icone: "liste" as const, titre: "Saisie en série", aide: "Prix d'achat, poids, TVA : une ligne par article" },
+          { href: vers("prix"), icone: "etiquette" as const, titre: "Prix en série", aide: "Un pourcentage et un arrondi, sur toute une liste" },
+        ]
+      : []),
+    ...(range
+      ? [
+          { href: `${base}/rayons`, icone: "boutique" as const, titre: "Rayons", aide: "Les noms, l'ordre et les sous-rayons" },
+          { href: `${base}/caracteristiques`, icone: "modules" as const, titre: "Caractéristiques", aide: "Taille, couleur, puissance : ce que la fiche précise" },
+        ]
+      : []),
+  ];
+
   const maintenant = new Date();
   // Les gestes groupés (…_catalogue_lot) : les rayons et marques à proposer, le dernier geste encore annulable.
   const [{ data: cats }, { data: mq }, { data: lots }] = peutCreer
@@ -137,7 +159,7 @@ export default async function Catalogue({
     <>
       <EnTetePage
         titre="Catalogue"
-        description={`${liste.compteurs.tous} produit${liste.compteurs.tous > 1 ? "s" : ""}, dont ${liste.compteurs.publies} en vitrine.`}
+        description={`${enNombre(liste.compteurs.tous)} produit${liste.compteurs.tous > 1 ? "s" : ""}, dont ${enNombre(liste.compteurs.publies)} en vitrine.`}
         actions={
           <>
             <form role="search" method="get" action={base} className="bo-recherche">
@@ -159,18 +181,19 @@ export default async function Catalogue({
             <div className="cat-actions-sec">
               {peutRecevoir ? <Link href={`${base}/reception`} className="btn btn-second"><Icone nom="colis" /> Réception</Link> : null}
               {peutRecevoir ? <Link href={`${base}/arrivages`} className="btn btn-second"><Icone nom="calendrier" /> Arrivages</Link> : null}
-              {range ? <Link href={`${base}/rayons`} className="btn btn-second"><Icone nom="boutique" /> Rayons</Link> : null}
-              {range ? <Link href={`${base}/caracteristiques`} className="btn btn-second"><Icone nom="modules" /> Caractéristiques</Link> : null}
-              {peutCreer ? <Link href={`${base}/importer`} className="btn btn-second"><Icone nom="importer" /> Importer un fichier</Link> : null}
-              {peutCreer ? (
-                <Link href={`${base}/prix?${new URLSearchParams(Object.fromEntries(Object.entries({ marque: marque ?? "", rayon: rayon ?? "", q }).filter(([, x]) => x)))}`} className="btn btn-second">
-                  <Icone nom="etiquette" /> Prix en série
-                </Link>
-              ) : null}
-              {peutCreer ? (
-                <Link href={`${base}/saisie?${new URLSearchParams(Object.fromEntries(Object.entries({ marque: marque ?? "", rayon: rayon ?? "", q, manque: filtre.cle === "sans_poids" ? "poids" : "" }).filter(([, x]) => x)))}`} className="btn btn-second">
-                  <Icone nom="liste" /> Saisie en série
-                </Link>
+              {/* Ranger, importer, saisir en série : on y va de temps en temps ; huit boutons noyaient « Nouveau produit » (vu à 1366 × 768). */}
+              {range || peutCreer ? (
+                <details className="bt-confirmer cat-outils">
+                  <summary className="btn btn-second"><Icone nom="outil" /> Outils <Icone nom="bas" taille={14} /></summary>
+                  <div className="bt-confirmer-panneau cat-outils-menu">
+                    {outils.map((o) => (
+                      <Link key={o.href} href={o.href}>
+                        <Icone nom={o.icone} />
+                        <span><b>{o.titre}</b><small>{o.aide}</small></span>
+                      </Link>
+                    ))}
+                  </div>
+                </details>
               ) : null}
             </div>
             {peutCreer ? (
@@ -201,7 +224,7 @@ export default async function Catalogue({
           <Link key={f.cle} href={lien(f.cle)} aria-current={f.cle === filtre.cle ? "page" : undefined}>
             {f.libelle}
             <span className={`compte-onglet${(f.cle === "stock_bas" || f.cle === "rupture") && liste.compteurs[f.cle] > 0 ? " compte-alerte" : ""}`}>
-              {liste.compteurs[f.cle]}
+              {enNombre(liste.compteurs[f.cle])}
             </span>
           </Link>
         ))}
@@ -212,11 +235,11 @@ export default async function Catalogue({
           {racines.length > 1 ? (
             <nav className="cat-rayons" aria-label="Rayons">
               <Link href={lien(filtre.cle, 1, { rayon: null })} aria-current={!rayon ? "true" : undefined}>
-                Tous les rayons <span>{totalEtat}</span>
+                Tous les rayons <span>{enNombre(totalEtat)}</span>
               </Link>
               {racines.map((r) => (
                 <Link key={r.slug} href={lien(filtre.cle, 1, { rayon: r.slug })} aria-current={racineChoisie?.slug === r.slug ? "true" : undefined}>
-                  {r.nom} <span>{r.compte}</span>
+                  {r.nom} <span>{enNombre(r.compte)}</span>
                 </Link>
               ))}
             </nav>
@@ -224,11 +247,11 @@ export default async function Catalogue({
           {sousRayons.length > 1 ? (
             <nav className="cat-rayons cat-sous-rayons" aria-label={`Sous-rayons de ${racineChoisie?.nom}`}>
               <Link href={lien(filtre.cle, 1, { rayon: racineChoisie!.slug })} aria-current={choisi?.slug === racineChoisie?.slug ? "true" : undefined}>
-                Tout le rayon <span>{racineChoisie!.compte}</span>
+                Tout le rayon <span>{enNombre(racineChoisie!.compte)}</span>
               </Link>
               {sousRayons.map((r) => (
                 <Link key={r.slug} href={lien(filtre.cle, 1, { rayon: r.slug })} aria-current={choisi?.slug === r.slug ? "true" : undefined}>
-                  {r.nom} <span>{r.compte}</span>
+                  {r.nom} <span>{enNombre(r.compte)}</span>
                 </Link>
               ))}
             </nav>
@@ -241,8 +264,8 @@ export default async function Catalogue({
               <label>
                 <span>Marque</span>
                 <Liste name="marque" className="entree" defaultValue={marque ?? ""} data-envoi-auto>
-                  <option value="">Toutes ({totalEtat})</option>
-                  {marques.map((m) => <option key={m.nom} value={m.nom}>{m.nom} ({m.compte})</option>)}
+                  <option value="">Toutes ({enNombre(totalEtat)})</option>
+                  {marques.map((m) => <option key={m.nom} value={m.nom}>{m.nom} ({enNombre(m.compte)})</option>)}
                 </Liste>
               </label>
             ) : null}
@@ -261,7 +284,7 @@ export default async function Catalogue({
 
       {(rayon || marque) && !q ? (
         <p className="bo-resultat" role="status">
-          {liste.total} produit{liste.total > 1 ? "s" : ""}
+          {enNombre(liste.total)} produit{liste.total > 1 ? "s" : ""}
           {choisi ? <> dans « {choisi.nom} »</> : null}
           {marque ? <> de la marque {marque}</> : null}
           <Link href={lien(filtre.cle, 1, { rayon: null, marque: null })} className="btn btn-fantome btn-petit"><Icone nom="croix" taille={14} /> Tout voir</Link>
@@ -270,7 +293,7 @@ export default async function Catalogue({
 
       {q ? (
         <p className="bo-resultat" role="status">
-          {liste.total} produit{liste.total > 1 ? "s" : ""} pour « {q} »
+          {enNombre(liste.total)} produit{liste.total > 1 ? "s" : ""} pour « {q} »
           <Link href={lien(filtre.cle, 1, { q: null })} className="btn btn-fantome btn-petit"><Icone nom="croix" taille={14} /> Effacer</Link>
         </p>
       ) : null}

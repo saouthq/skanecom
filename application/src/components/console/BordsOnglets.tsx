@@ -14,7 +14,7 @@ import { useEffect } from "react";
    Revue de Luna n° 2 : les autres rangées qui défilent au téléphone (les
    actions du catalogue « Arrivag… », les onglets d'une fiche, les rayons…)
    n'avaient pas ce bord estompé ; elles l'ont (RANGEES, console.css). */
-const RANGEES = ".onglets, .fo-onglets, .cat-actions-sec, .cat-rayons, .bcf-origines";
+const RANGEES = ".onglets, .fo-onglets, .cat-rayons, .bcf-origines";
 
 export function BordsOnglets() {
   useEffect(() => {

@@ -15,10 +15,14 @@ export function pluriel(label: string): string {
   return /al$/.test(l) ? l.replace(/al$/, "aux") : `${l}s`;
 }
 
+const NOMBRE = new Intl.NumberFormat("fr-FR");
+/** « 3 010 », pas « 3010 » : un compte se lit par milliers. */
+export const enNombre = (n: number): string => NOMBRE.format(n);
+
 /** « 3 tailles », « 1 taille », « 6 versions » : le compte, par le nom de ce qui change. */
 export function compteVersions(labels: string[], n: number): string {
   const seul = labels.length === 1 ? labels[0].trim().toLowerCase() : "version";
-  return `${n} ${n > 1 ? pluriel(seul) : seul}`;
+  return `${enNombre(n)} ${n > 1 ? pluriel(seul) : seul}`;
 }
 
 /** Le titre d'une partie : « Tailles et couleurs », « Diamètres », « Versions ». */

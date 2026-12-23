@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Icone } from "@/components/console/Icone";
+import { enNombre } from "@/lib/gestion/mots";
 
 /** Les numéros à montrer : la première, la dernière, deux de part et
  *  d'autre de la page courante, et « … » pour les trous. */
@@ -37,7 +38,7 @@ export function Pagination({ page, pages, total, parPage, lien, unite }: {
   const fin = Math.min(total, page * parPage);
   const compte = (
     <p className="pagination-compte" aria-live="polite">
-      {pages > 1 ? <><b>{debut}–{fin}</b> sur </> : null}<b>{total}</b> {total > 1 ? unite[1] : unite[0]}
+      {pages > 1 ? <><b>{enNombre(debut)}–{enNombre(fin)}</b> sur </> : null}<b>{enNombre(total)}</b> {total > 1 ? unite[1] : unite[0]}
     </p>
   );
   if (pages <= 1) return <div className="pagination">{compte}</div>;

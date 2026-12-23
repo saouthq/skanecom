@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Icone } from "./Icone";
 import { Liste } from "@/components/console/Liste";
+import { enNombre } from "@/lib/gestion/mots";
 
 /* ============================================================================
    LES GESTES GROUPÉS DU CATALOGUE — chaque ligne a sa case (input
@@ -100,7 +101,7 @@ export function BarreCatalogue({ formulaire, total, rayons, marques }: {
           {n === surPage && total > surPage ? (
             tous
               ? <button type="button" className="btn-lien" onClick={() => setTous(false)}>Seulement les {surPage} de la page</button>
-              : <button type="button" className="btn-lien" onClick={() => setTous(true)}>Prendre les {total} produits de la liste</button>
+              : <button type="button" className="btn-lien" onClick={() => setTous(true)}>Prendre les {enNombre(total)} produits de la liste</button>
           ) : null}
           <button type="button" className="btn-lien cl-vider" onClick={() => toutCocher(false)}>Tout décocher</button>
         </div>

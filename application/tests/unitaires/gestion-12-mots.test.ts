@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { compteVersions, groupesDeStock, pluriel, titreVersions } from "@/lib/gestion/mots";
+import { compteVersions, enNombre, groupesDeStock, pluriel, titreVersions } from "@/lib/gestion/mots";
 
 /* Les mots de tous les jours : ce qui change d'une pièce à l'autre se dit par son nom, pas « déclinaison ». */
 
@@ -14,6 +14,7 @@ describe("les mots de ce qui change", () => {
   test("le compte : par son nom quand une seule chose change, « version » sinon", () => {
     expect(compteVersions(["Taille"], 3)).toBe("3 tailles");
     expect(compteVersions(["Taille"], 1)).toBe("1 taille");
+    expect(enNombre(3010)).toBe("3\u202f010");
     expect(compteVersions(["Taille", "Couleur"], 6)).toBe("6 versions");
     expect(compteVersions([], 1)).toBe("1 version");
   });

@@ -1413,6 +1413,7 @@ if (section("2")) {
 
   await etape("les caractéristiques de la boutique", async () => {
     await page.goto(`${C}/gestion/maymar/produits`, { waitUntil: "networkidle" });
+    await clic(page, page.locator(".cat-outils > summary"));
     await clic(page, page.getByRole("link", { name: "Caractéristiques" }));
     await page.waitForURL(/produits\/caracteristiques$/);
     await page.waitForLoadState("networkidle");
@@ -1484,7 +1485,8 @@ if (section("2")) {
     const ligne = (nom) => page.locator("li.ry-rayon", { has: page.locator(".ft-attribut-nom", { hasText: nom }) });
     const statut = (cle) => page.locator(`#${cle} [role=status]`).first().innerText();
     await page.goto(`${C}/gestion/maymar/produits`, { waitUntil: "networkidle" });
-    await clic(page, page.getByRole("link", { name: "Rayons" }));
+    await clic(page, page.locator(".cat-outils > summary"));
+    await clic(page, page.getByRole("link", { name: /^Rayons/ }));
     await page.waitForURL(/produits\/rayons$/);
     await page.waitForLoadState("networkidle");
     // Un rayon à la racine, son adresse tirée du nom.

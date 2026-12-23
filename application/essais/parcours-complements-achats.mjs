@@ -1081,6 +1081,7 @@ async function deposeCaisse(p) {
 
 await etape("depuis le catalogue : le fichier déposé, ses colonnes reconnues", async () => {
   await page.goto(`${B}/produits`, { waitUntil: "networkidle" });
+  await clic(page, page.locator(".cat-outils > summary"));
   await clic(page, page.getByRole("link", { name: "Importer un fichier" }));
   await page.waitForURL(/\/produits\/importer$/);
   await deposeCaisse(page);
@@ -1157,6 +1158,7 @@ await etape("au téléphone : le même fichier est « déjà à jour », puis l'
 
 await etape("la saisie en série : deux cases à la file, un refus qui garde tout, un seul envoi", async () => {
   await page.goto(`${B}/produits`, { waitUntil: "networkidle" });
+  await clic(page, page.locator(".cat-outils > summary"));
   await clic(page, page.getByRole("link", { name: "Saisie en série" }));
   await page.waitForURL(/\/produits\/saisie/);
   await page.locator(".gr-q input").fill("VAL-SPL-55");
