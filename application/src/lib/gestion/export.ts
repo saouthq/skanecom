@@ -89,7 +89,7 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
     colonnes: [
       { cle: "date", titre: "Date", format: "date" }, { cle: "reference", titre: "Référence" }, { cle: "produit", titre: "Produit" },
       { cle: "motif", titre: "Motif", mots: LIBELLES_MOTIF }, { cle: "mouvement", titre: "Mouvement", format: "nombre" },
-      { cle: "stock_apres", titre: "Stock après", format: "nombre" }, { cle: "commande", titre: "Commande" },
+      { cle: "stock_apres", titre: "Stock après", format: "nombre" }, { cle: "lieu", titre: "Lieu" }, { cle: "commande", titre: "Commande" },
       { cle: "auteur", titre: "Auteur" }, { cle: "commentaire", titre: "Commentaire" },
     ],
   },

@@ -5,7 +5,7 @@
 begin;
 \ir outils.psql
 
-select plan(38);
+select plan(39);
 
 insert into public.reglages (boutique_id, cle, valeur) values
   (tests.id('A'), 'stock.lieux', 'true'), (tests.id('A'), 'catalogue.tva_defaut', '"19"'), (tests.id('A'), 'achats.suivi', 'true');
@@ -64,6 +64,14 @@ select ok(exists (select 1 from jsonb_array_elements(current_setting('tests.expo
 select is(jsonb_array_length(current_setting('tests.export')::jsonb -> 'lignes'), (select count(*)::int from public.variantes where boutique_id = tests.id('A')), 'une ligne par référence');
 reset role;
 select is((select count(*)::int from plateforme.journal_audit where boutique_id = tests.id('A') and action = 'export.catalogue'), 1, 'l''export est au journal');
+
+-- Le journal du stock dit le lieu.
+select tests.connecte('proprio_a');
+select public.gestion_mouvement_stock_lieu(tests.id('A'), (tests.v249('G249-9')).id, tests.id('sfax'), 'casse', 1);
+select is((select x ->> 'mouvement' || '/' || (x ->> 'lieu') from jsonb_array_elements(public.gestion_export(tests.id('A'), 'stock')) x where x ->> 'reference' = 'G249-9' and x ->> 'motif' = 'casse'),
+  '-1/Magasin Sfax', 'le journal du stock, exporté, dit de quel lieu sort la pièce');
+select public.gestion_mouvement_stock_lieu(tests.id('A'), (tests.v249('G249-9')).id, tests.id('sfax'), 'reception', 1);
+reset role;
 
 -- Redonné tel quel à l'import, il ne change rien.
 select tests.connecte('proprio_a');

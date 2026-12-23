@@ -674,10 +674,10 @@ await etape("le poids d'une pièce : sur la fiche, en kg ou en g, et la liste de
   const fiche = page.url().split(/[?#]/)[0];
   await page.goto(`${B}/reglages/livraison`, { waitUntil: "networkidle" });
   await clic(page, page.locator("section:has(#t-poids) .rg-poids-manque a"));
-  await page.waitForURL(/filtre=sans_poids/);
+  await page.waitForURL(/manque=poids/);
   await page.waitForLoadState("networkidle");
-  verifie((await page.locator(".onglets a[aria-current=page]").innerText()).includes("Sans poids") && espaces(await page.locator(".cat-liste").innerText()).includes(nom),
-    `le lien des réglages mène à la liste des articles sans poids, « ${nom} » dedans`);
+  verifie((await page.locator(".onglets a[aria-current=page]").innerText()).includes("Sans poids") && espaces(await page.locator("#grille").innerText()).includes(nom),
+    `le lien des réglages mène à la saisie en série des articles sans poids, « ${nom} » dedans`);
   await page.goto(fiche, { waitUntil: "networkidle" });
   await onglet(page, "Prix et stock");
   const rendu = await enregistre(...avantPoids);
@@ -797,7 +797,7 @@ await etape("le journal du stock, téléchargé et relu", async () => {
   verifie(new RegExp(`^${SLUG}-stock-\\d{4}-\\d{2}-\\d{2}\\.csv$`).test(telechargement.suggestedFilename()), `un fichier nommé ${telechargement.suggestedFilename()}`);
   const texte = await readFile(await telechargement.path(), "utf8");
   const { tete, lignes } = litCsv(texte);
-  verifie(texte.startsWith("﻿") && tete.join(";") === "Date;Référence;Produit;Motif;Mouvement;Stock après;Commande;Auteur;Commentaire",
+  verifie(texte.startsWith("﻿") && tete.join(";") === "Date;Référence;Produit;Motif;Mouvement;Stock après;Lieu;Commande;Auteur;Commentaire",
     "UTF-8 avec BOM, les colonnes du journal en français");
   const recues = lignes.filter((l) => l.Commentaire === `Arrivage « ${ARRIVAGE} »`);
   const ra = recues.find((l) => l["Référence"] === A.sku), rs = recues.find((l) => l["Référence"] === S.sku);
@@ -805,8 +805,8 @@ await etape("le journal du stock, téléchargé et relu", async () => {
     && rs?.Mouvement === String(S.recu) && ra?.Auteur === GERANT && ra?.Produit === "Valise rigide ABS 4 roues",
     `les deux entrées du conteneur : motif, quantité, stock après, auteur (${recues.map((l) => `${l["Référence"]} +${l.Mouvement}`).join(", ")})`);
   const inv = lignes.filter((l) => l.Commentaire === NOTE_INVENTAIRE);
-  verifie(inv.length === 1 && inv[0].Motif === "Inventaire" && inv[0].Mouvement === "-1" && inv[0]["Référence"] === S.sku && inv[0]["Stock après"] === String(art[S.sku].final),
-    `l'écart d'inventaire : « Inventaire », -1 (un nombre pour le tableur), stock après ${art[S.sku].final}`);
+  verifie(inv.length === 1 && inv[0].Motif === "Inventaire" && inv[0].Mouvement === "-1" && inv[0]["Référence"] === S.sku && inv[0]["Stock après"] === String(art[S.sku].final) && inv[0].Lieu === cible,
+    `l'écart d'inventaire : « Inventaire », -1 (un nombre pour le tableur), stock après ${art[S.sku].final}, dans « ${inv[0]?.Lieu} »`);
   // L'heure de l'inventaire, à Tunis (UTC+1, le serveur compte en UTC) : à la minute près.
   const HEURE = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Tunis", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
   const proches = [-2, -1, 0, 1].map((k) => HEURE.format(new Date(momentInventaire + k * 60_000)));
