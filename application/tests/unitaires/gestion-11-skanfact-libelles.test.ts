@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { GENRES_SKANFACT, GESTES_SKANFACT, ecranSkanFact } from "@/lib/gestion/skanfact-libelles";
+import { GENRES_SKANFACT, GESTES_SKANFACT, ecranSkanFact, nomEnvoi } from "@/lib/gestion/skanfact-libelles";
 
 /* Les mots de la facturation SkanFact du commerçant, et le lien vers
    l'écran d'une pièce dans SkanFact (seulement un chemin relatif). */
@@ -7,6 +7,12 @@ import { GENRES_SKANFACT, GESTES_SKANFACT, ecranSkanFact } from "@/lib/gestion/s
 describe("les genres de pièces et les gestes de la clé", () => {
   test("facture, paiement à la livraison, retour (avoir)", () => {
     expect(GENRES_SKANFACT).toEqual({ facture: "Facture", paiement: "Paiement à la livraison", retour: "Retour (avoir)" });
+  });
+
+  test("un chèque ou un virement reçu à échéance n'est pas « à la livraison »", () => {
+    expect(nomEnvoi("paiement", "reglement-1")).toBe("Règlement reçu");
+    expect(nomEnvoi("paiement", "livraison")).toBe("Paiement à la livraison");
+    expect(nomEnvoi("retour", "reglement-1")).toBe("Retour (avoir)");
   });
 
   test("les gestes que la clé de la boutique doit porter, en mots", () => {

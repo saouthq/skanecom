@@ -7,7 +7,7 @@ import { clientSession, exigeMembre } from "@/lib/console/session";
 import { adresseRetourSkanFact, adresseSkanFact, montant, secretPartenaire } from "@/lib/console/skanfact";
 import { chiffrementPret } from "@/lib/gestion/chiffre";
 import { quand } from "@/lib/gestion/libelles";
-import { GENRES_SKANFACT, GESTES_SKANFACT, ecranSkanFact } from "@/lib/gestion/skanfact-libelles";
+import { GESTES_SKANFACT, ecranSkanFact, nomEnvoi } from "@/lib/gestion/skanfact-libelles";
 import { COMPTES } from "@/lib/gestion/roles";
 import { Liste } from "@/components/console/Liste";
 import { lienReglages } from "@/lib/gestion/reglages-ecrans";
@@ -202,7 +202,7 @@ export default async function SkanFact({ params, searchParams }: {
                         <li key={x.id} className="sf-ligne">
                           <span className="sf-ligne-texte">
                             <span>
-                              <b>{GENRES_SKANFACT[x.genre]}</b>{" "}
+                              <b>{nomEnvoi(x.genre, x.cle)}</b>{" "}
                               <span className="discret">· commande <Link className="sf-ref" href={`/gestion/${slug}/commandes/${encodeURIComponent(x.commande)}`}>{x.commande}</Link></span>
                             </span>
                             {x.etat === "refuse" ? (

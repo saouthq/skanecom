@@ -1,7 +1,7 @@
 import { Icone } from "./Icone";
 import { montant } from "@/lib/console/skanfact";
 import { quand } from "@/lib/gestion/libelles";
-import { GENRES_SKANFACT, ecranSkanFact } from "@/lib/gestion/skanfact-libelles";
+import { ecranSkanFact, nomEnvoi } from "@/lib/gestion/skanfact-libelles";
 
 /* Ce que SkanFact sait d'une commande (module skanfact, B1 à B4) : sa
    facture (« Voir la facture dans SkanFact »), le paiement à la livraison,
@@ -69,7 +69,7 @@ export function FactureSkanFact({ e, statut, numero, action, fiche, peutAgir, ur
             return (
               <li key={x.id} className="sf-commande-envoi">
                 <span>
-                  <b>{x.genre === "retour" && x.etat === "fait" && avoir?.numero ? `Avoir ${avoir.numero}` : GENRES_SKANFACT[x.genre]}</b>
+                  <b>{x.genre === "retour" && x.etat === "fait" && avoir?.numero ? `Avoir ${avoir.numero}` : nomEnvoi(x.genre, x.cle)}</b>
                   {x.etat === "fait" ? (
                     <span className="discret">
                       {x.genre === "retour"

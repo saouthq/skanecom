@@ -3,6 +3,8 @@ import { cleAxe } from "@/lib/console/import";
 import { LIBELLES_ORIGINE_REFUS, LIBELLES_STATUT } from "@/lib/gestion/libelles";
 import { LIBELLES_MOTIF } from "@/lib/gestion/catalogue";
 import { LIBELLES_STATUT_SAV } from "@/lib/gestion/sav";
+import { MOTIFS_ANNULATION } from "@/lib/gestion/reglements";
+import { MOYENS } from "@/lib/reglement";
 
 /* ============================================================================
    L'EXPORT DES DONNÉES (B8) — les jeux que la base rend
@@ -23,7 +25,8 @@ const CANAUX: Record<string, string> = {
   telephone: "Téléphone", whatsapp: "WhatsApp", instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", magasin: "Magasin", autre: "Autre",
 };
 const LIVRAISONS: Record<string, string> = { domicile: "À domicile", retrait: "Retrait en magasin" };
-const PAIEMENTS: Record<string, string> = { cod: "Paiement à la livraison", konnect: "En ligne (Konnect)", flouci: "En ligne (Flouci)" };
+const PAIEMENTS: Record<string, string> = { cod: "Paiement à la livraison", konnect: "En ligne (Konnect)", flouci: "En ligne (Flouci)", echeance: "Chèque ou virement, à échéance" };
+const MOYENS_REGLEMENT = Object.fromEntries(MOYENS.map((m) => [m.cle, m.libelle]));
 const STATUTS_PAIEMENT: Record<string, string> = { en_attente: "En attente", paye: "Payé", echoue: "Échoué", rembourse: "Remboursé" };
 const CONFIANCES: Record<string, string> = { normal: "Normale", surveille: "À surveiller", bloque: "Bloqué" };
 
@@ -41,7 +44,10 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
       { cle: "zone", titre: "Zone" }, { cle: "sous_total", titre: "Sous-total", format: "montant" },
       { cle: "frais_livraison", titre: "Frais de livraison", format: "montant" }, { cle: "remise", titre: "Remise", format: "montant" }, { cle: "code_promo", titre: "Code promo" },
       { cle: "total", titre: "Total", format: "montant" }, { cle: "paiement", titre: "Paiement", mots: PAIEMENTS },
-      { cle: "statut_paiement", titre: "Statut du paiement", mots: STATUTS_PAIEMENT }, { cle: "transporteur", titre: "Transporteur" },
+      { cle: "statut_paiement", titre: "Statut du paiement", mots: STATUTS_PAIEMENT },
+      // Un client professionnel qui règle à échéance (paiement.echeance) ; vide pour toutes les autres.
+      { cle: "reglement_moyen", titre: "Règlement convenu", mots: MOYENS_REGLEMENT }, { cle: "echeance_le", titre: "Échéance", format: "jour" },
+      { cle: "regle", titre: "Réglé", format: "montant" }, { cle: "transporteur", titre: "Transporteur" },
       { cle: "suivi", titre: "Numéro de suivi" }, { cle: "refus_origine", titre: "Refus : origine", mots: LIBELLES_ORIGINE_REFUS },
       { cle: "refus_commentaire", titre: "Refus : commentaire" }, { cle: "motif_annulation", titre: "Motif d'annulation" },
       { cle: "note_client", titre: "Note du client" }, { cle: "confirmee_le", titre: "Confirmée le", format: "date" },
@@ -63,7 +69,8 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
     titre: "Clients",
     aide: "Coordonnées, commandes, refus, confiance, note de l'équipe.",
     colonnes: [
-      { cle: "nom", titre: "Nom" }, { cle: "telephone", titre: "Téléphone" }, { cle: "email", titre: "E-mail" },
+      { cle: "nom", titre: "Nom" }, { cle: "raison_sociale", titre: "Raison sociale" }, { cle: "matricule_fiscal", titre: "Matricule fiscal" },
+      { cle: "telephone", titre: "Téléphone" }, { cle: "email", titre: "E-mail" },
       { cle: "compte", titre: "Compte", format: "oui_non" }, { cle: "commandes", titre: "Commandes", format: "nombre" },
       { cle: "refus", titre: "Refus", format: "nombre" }, { cle: "confiance", titre: "Confiance", mots: CONFIANCES },
       { cle: "depuis", titre: "Client depuis", format: "date" }, { cle: "note", titre: "Note de l'équipe" },
@@ -125,6 +132,18 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
       { cle: "commandes", titre: "Commandes" }, { cle: "reference", titre: "Référence" }, { cle: "note", titre: "Note" },
       { cle: "auteur", titre: "Saisi par" }, { cle: "saisi_le", titre: "Saisi le", format: "date" },
       { cle: "annule_le", titre: "Annulé le", format: "date" },
+    ],
+  },
+  reglements: {
+    titre: "Règlements des professionnels",
+    aide: "Chèques et virements reçus : une ligne par commande payée, avec la référence.",
+    reglage: "paiement.echeance",
+    colonnes: [
+      { cle: "recu_le", titre: "Reçu le", format: "jour" }, { cle: "client", titre: "Client" }, { cle: "raison_sociale", titre: "Raison sociale" },
+      { cle: "moyen", titre: "Par", mots: MOYENS_REGLEMENT }, { cle: "reference", titre: "Référence" }, { cle: "commande", titre: "Commande" },
+      { cle: "montant", titre: "Montant sur la commande", format: "montant" }, { cle: "recu_en_tout", titre: "Montant du règlement", format: "montant" },
+      { cle: "note", titre: "Note" }, { cle: "auteur", titre: "Saisi par" }, { cle: "saisi_le", titre: "Saisi le", format: "date" },
+      { cle: "annule_le", titre: "Annulé le", format: "date" }, { cle: "annule_motif", titre: "Annulé parce que", mots: Object.fromEntries(MOTIFS_ANNULATION.map((m) => [m.cle, m.fait])) },
     ],
   },
 };
