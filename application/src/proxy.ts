@@ -4,6 +4,7 @@ import { EN_TETE_PORTE, HOTE_CONSOLE, HOTE_GESTION, PORTES_SEPAREES, cheminDeGes
 import { createServerClient } from "@supabase/ssr";
 import { hoteDe, resoudre } from "@/lib/annuaire";
 import { apercuValide, etatMaintenance, pageMaintenance } from "@/lib/maintenance";
+import { pagePrivee } from "@/lib/page-privee";
 import { echappe, htmlSobre } from "@/lib/page-sobre";
 import { hoteDuSite, hoteSite } from "@/lib/site-hote";
 
@@ -240,6 +241,14 @@ async function aiguiller(request: NextRequest): Promise<Response> {
         reponse.headers.set("cache-control", "private, no-store");
         reponse.headers.set("x-robots-tag", "noindex, nofollow");
         reponse.headers.set("referrer-policy", "same-origin");
+      }
+      // Le lien d'un devis : son adresse est sa clé. Ni gardée, ni indexée, ni passée à la page suivante, ni mise
+      // dans le cadre d'un autre site (on y accepte une commande).
+      if (pagePrivee(pathname)) {
+        reponse.headers.set("cache-control", "private, no-store");
+        reponse.headers.set("x-robots-tag", "noindex, nofollow");
+        reponse.headers.set("referrer-policy", "strict-origin");
+        reponse.headers.set("content-security-policy", "frame-ancestors 'none'");
       }
       return reponse;
     }

@@ -194,6 +194,19 @@ describe("chargePixels — après « Accepter »", () => {
   });
 });
 
+describe("le lien d'un devis (/devis/<jeton>) : son adresse est sa clé", () => {
+  test("ni au chargement, ni après une navigation : les pixels n'en savent rien", () => {
+    const pixels = { meta: "123456789", tiktok: "C9ABC123" };
+    ecrisConsentement("maymar", "accepte");
+    const w = Object.assign(new EventTarget() as Fenetre, { location: { pathname: "/devis/abc" } });
+    Object.assign(w, { self: w, top: w });
+    const avant = tete.length;
+    execute(scriptPixels("maymar", pixels), w);
+    expect(tete.length).toBe(avant);
+    expect(w.fbq).toBeUndefined();
+  });
+});
+
 describe("scriptPixels — le script du début de page", () => {
   const pixels = { meta: "123456789", tiktok: "C9ABC123" };
 

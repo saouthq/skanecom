@@ -19,6 +19,8 @@
    que la page n'émette ses événements.
    ========================================================================== */
 
+import { pagePrivee } from "@/lib/page-privee";
+
 export type Pixels = { meta: string | null; tiktok: string | null };
 export type ChoixPub = "accepte" | "refuse";
 
@@ -86,10 +88,11 @@ export function chargePixels(pixels: Pixels): void {
 }
 
 /** Le script en ligne du début de page : il ne charge que si ce navigateur a déjà accepté —
- *  et jamais dans un cadre (l'éditeur, la galerie des modèles de la console : l'équipe, pas un visiteur). */
+ *  et jamais dans un cadre (l'éditeur, la galerie des modèles de la console : l'équipe, pas un visiteur),
+ *  ni sur le lien d'un devis (son adresse est sa clé : lib/page-privee.ts). */
 export function scriptPixels(boutique: string, pixels: Pixels): string {
   const p = enJson({ c: cleConsentement(boutique), m: pixels.meta, t: pixels.tiktok });
-  return `(function(){try{if(window.self!==window.top)return;var p=${p};var v=JSON.parse(localStorage.getItem(p.c)||"null");if(!v||v.choix!=="accepte")return;(${CHARGEUR})(window,document,p.m,p.t)}catch(e){}})();`;
+  return `(function(){try{if(window.self!==window.top||/^\\/devis\\/./.test((window.location||{}).pathname||""))return;var p=${p};var v=JSON.parse(localStorage.getItem(p.c)||"null");if(!v||v.choix!=="accepte")return;(${CHARGEUR})(window,document,p.m,p.t)}catch(e){}})();`;
 }
 
 /* ---- Les événements ---- */
@@ -143,7 +146,7 @@ export function evenementPub(
 
 /** Une page vue après une navigation dans le site (la première l'est au chargement). */
 export function pageVuePub(): void {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || pagePrivee(window.location?.pathname ?? "")) return;
   const w = window as unknown as { fbq?: Fbq; ttq?: Ttq };
   w.fbq?.("track", "PageView");
   w.ttq?.page();

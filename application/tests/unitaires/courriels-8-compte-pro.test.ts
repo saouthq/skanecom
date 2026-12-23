@@ -54,6 +54,13 @@ describe("courrielComptePro", () => {
     expect(c.texte).toContain("La demande de Bâtiplus SARL est acceptée.");
     expect(c.texte).toContain("https://khelil.tn/catalogue");
   });
+  test("ouvert par la boutique, sans demande : ce que c'est, et comment se connecter", () => {
+    const c = courrielComptePro({ ...MARQUE_PLATEFORME, nom: "Khelil Matériaux" }, r({ origine: "equipe" }), "https://khelil.tn");
+    expect(c.sujet).toBe("Khelil Matériaux vous ouvre un compte professionnel");
+    expect(c.texte).toContain("La boutique a ouvert un compte professionnel à Bâtiplus SARL.");
+    expect(c.texte).toContain("https://khelil.tn/compte\n");
+    expect(c.texte).toContain("parce que Khelil Matériaux vous a ouvert un compte professionnel");
+  });
   test("refusé : le motif de la boutique, et sa demande ; sans domaine, pas de bouton", () => {
     const c = courrielComptePro({ ...MARQUE_PLATEFORME, nom: "Khelil Matériaux" }, r({ statut: "refuse", motif: "Réservé au bâtiment" }), null);
     expect(c.texte).toContain("La boutique précise : Réservé au bâtiment");
@@ -86,4 +93,10 @@ describe("repondreComptePro — par les moyens que la boutique a réglés", () =
     panne = new Error("base injoignable");
     expect(await repondreComptePro("b", "c")).toEqual([]);
   });
+});
+
+test("ouvert par la boutique : le SMS ne parle pas d'une demande", async () => {
+  reponse = r({ origine: "equipe", telephone: "+21622333444" });
+  expect(await repondreComptePro("b", "c")).toEqual(["SMS"]);
+  expect(sms[0].texte).toContain("vous ouvre un compte professionnel");
 });

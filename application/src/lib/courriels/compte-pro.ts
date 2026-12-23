@@ -14,27 +14,33 @@ import { rendre, type Courriel, type Marque } from "./modele";
    réponse part par les moyens que la boutique a choisis pour écrire à ses
    clients (public.compte_pro_reponse) ; rien d'allumé, ou aucune adresse :
    rien ne part, et l'écran le dit à l'équipe.
+
+   Un compte que la boutique ouvre d'elle-même (N029) : le client n'a rien
+   demandé, le message dit ce que c'est et comment se connecter.
    ========================================================================== */
 
 export type ReponsePro = {
   statut: "valide" | "refuse";
   raison_sociale: string;
   motif: string | null;
+  /** « equipe » : ouvert par la boutique, sans demande. */
+  origine?: "client" | "equipe";
   boutique: { id: string; slug: string; nom: string };
   email: string | null;
   telephone: string | null;
 };
 
 export function courrielComptePro(m: Marque, r: ReponsePro, site: string | null): Courriel {
-  const x = r.statut === "valide" ? t.courrielPro.valide : t.courrielPro.refuse;
+  const ouvert = r.statut === "valide" && r.origine === "equipe";
+  const x = ouvert ? t.courrielPro.ouvert : r.statut === "valide" ? t.courrielPro.valide : t.courrielPro.refuse;
   return rendre(m, {
     sujet: x.sujet(m.nom),
     apercu: x.apercu(r.raison_sociale),
     titre: x.titre,
     paragraphes: [x.texte(r.raison_sociale), ...(r.motif ? [t.courrielPro.motif(r.motif)] : [])],
-    bouton: site ? { libelle: x.bouton, url: r.statut === "valide" ? `${site}/catalogue` : `${site}/compte#pro` } : undefined,
+    bouton: site ? { libelle: x.bouton, url: r.statut === "valide" && !ouvert ? `${site}/catalogue` : `${site}/compte${ouvert ? "" : "#pro"}` } : undefined,
     notes: [],
-    raison: t.courrielPro.raison(m.nom),
+    raison: ouvert ? t.courrielPro.ouvert.raison(m.nom) : t.courrielPro.raison(m.nom),
     propulse: t.courriels.propulse,
   });
 }
@@ -56,7 +62,7 @@ export async function repondreComptePro(boutiqueId: string, clientId: string): P
     if (r.telephone) {
       const envoi = await envoyerTexteSms({
         a: r.telephone, nom: r.boutique.nom, boutique: r.boutique.id, sujet: "Compte professionnel",
-        texte: (r.statut === "valide" ? t.courrielPro.smsValide : t.courrielPro.smsRefuse)(nomPourSms(r.boutique.nom)),
+        texte: (r.statut !== "valide" ? t.courrielPro.smsRefuse : r.origine === "equipe" ? t.courrielPro.smsOuvert : t.courrielPro.smsValide)(nomPourSms(r.boutique.nom)),
       });
       if (envoi.ok) partis.push("SMS");
     }
