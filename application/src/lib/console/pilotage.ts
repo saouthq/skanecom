@@ -4,6 +4,7 @@ import { ETAPES_MISE_EN_PLACE, type CleEtape } from "./mise-en-place";
 import { arretDeLEquipe, relancesDites, type Attente } from "./attente";
 import { echeance, jourEntier, type DepartLu } from "./depart";
 import { SEUIL_RETARD_JOURS, jourLisible, joursDepuis, type SituationSkanFact } from "./skanfact";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    LE POSTE DE PILOTAGE (accueil de la console) — ce que rend
@@ -96,7 +97,7 @@ const typeDe = (cle: string) => cle.split(":")[1] ?? cle;
 /** Ce que rend public.console_rappels : les notes de suivi dont le rappel est venu. */
 export type Rappel = { id: number; texte: string; rappel: string; boutique: { id: string; slug: string; nom: string }; auteur: string | null };
 
-const JOUR_RAPPEL = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
+const JOUR_RAPPEL = dateFr({ day: "numeric", month: "short", timeZone: "UTC" });
 
 const HEURE = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
 

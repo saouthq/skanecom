@@ -7,6 +7,7 @@ import { clientService } from "@/lib/console/service";
 import { exigeAdmin } from "@/lib/console/session";
 import { SANS_FORMULE, type DonneesFormules } from "@/lib/console/formules";
 import { SEUILS } from "@/lib/console/pilotage";
+import { dateFr } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Tableau de bord" };
 
@@ -27,7 +28,7 @@ type LigneTableau = {
 type Tableau = { jours: number; du: string; au: string; boutiques: LigneTableau[]; serie: { jour: string; recues: number; chiffre: number }[] };
 
 const PERIODES = [7, 30, 90] as const;
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
+const JOUR = dateFr({ day: "numeric", month: "short", timeZone: "UTC" });
 
 /** « +12 % », « −30 % », « nouveau » quand rien avant. */
 function evolution(maintenant: number, avant: number): { texte: string; sens: "haut" | "bas" | "egal" } {

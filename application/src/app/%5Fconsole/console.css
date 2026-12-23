@@ -281,6 +281,9 @@ html:has(.app-menu[open]) { overflow: hidden; }
   border-end-start-radius: var(--ui-r-l); border-end-end-radius: var(--ui-r-l);
 }
 @media (min-width: 700px) { .carte-pied { margin-inline: -1.5rem; padding-inline: 1.5rem; } }
+/* Créer, ou créer et mettre en vitrine : deux gestes côte à côte, toute la largeur au téléphone. */
+.np-gestes { display: flex; flex-wrap: wrap; gap: .5rem; }
+@media (max-width: 559px) { .np-gestes { inline-size: 100%; } .np-gestes .btn { flex: 1 1 auto; } }
 /* Simuler l'activité d'une démonstration : une phrase, le bouton. */
 .pl-simuler { display: grid; gap: .75rem; margin-block-start: 1rem; }
 .pl-simuler p { margin: 0; color: var(--ui-texte-2); font-size: .9375rem; }

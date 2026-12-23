@@ -13,6 +13,7 @@ import {
   LIMITES_CONSEIL, conseilNeuf, memesConseils, problemesConseil, resumeGoogle,
   type ChampConseil, type ChoixProduit, type ChoixRayon, type ConseilEditeur, type ContenuConseil,
 } from "@/lib/gestion/conseils";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    LES CONSEILS, DANS L'ÉDITEUR DE LA VITRINE (migration …_conseils) — la
@@ -29,7 +30,7 @@ import {
 /** Le résultat d'une écriture : rien (réussie), ou ce qui l'a empêchée. */
 export type RefusConseil = { champ: ChampConseil | null; texte: string } | null;
 
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
+const JOUR = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
 const sansAccents = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 export function PanneauConseils({

@@ -48,6 +48,7 @@ import { aLaLivraison, direReglement, type Reglement } from "@/lib/reglement";
 import type { CodeTheme } from "@/lib/theme";
 import { adresseDouteuse, nomDouteux } from "@/lib/saisie-douteuse";
 import { useControleRobot } from "@/lib/turnstile-navigateur";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    LE TUNNEL DE COMMANDE — une page, trois temps : vos coordonnées, la
@@ -108,7 +109,7 @@ const ORDRE_FACTURE: (keyof Facture)[] = ["raison", "matricule", "ligne1", "vill
 
 const CHAMPS_VIDES: Champs = { telephone: "", nom: "", ligne1: "", ligne2: "", ville: "", gouvernorat: "", codePostal: "", recoit: "", recoitNom: "", recoitTelephone: "", note: "" };
 const ORDRE: (keyof Champs)[] = ["telephone", "nom", "ligne1", "ville", "gouvernorat", "codePostal", "recoitNom", "recoitTelephone"];
-const JOUR_DEVIS = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" });
+const JOUR_DEVIS = dateFr({ day: "numeric", month: "long", timeZone: "Africa/Tunis" });
 
 /** Le focus sur un champ, amené au milieu de l'écran : un champ déjà visible
  *  mais caché par l'en-tête collant, le navigateur ne le déplacerait pas.

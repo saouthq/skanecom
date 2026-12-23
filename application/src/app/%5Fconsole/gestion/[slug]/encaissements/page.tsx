@@ -15,6 +15,7 @@ import { COMPTES, REGLER } from "@/lib/gestion/roles";
 import { PucesLieux } from "@/components/console/PucesLieux";
 import { lieuDemande } from "@/lib/gestion/lieux";
 import { joursDepuis, nomTransporteur, TRESORERIE, type Encaissements, type Versement } from "@/lib/gestion/encaissements";
+import { dateFr } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Encaissements" };
 
@@ -33,7 +34,7 @@ export const metadata: Metadata = { title: "Encaissements" };
    revérifie tout (…_encaissements.sql, …_paiement_a_echeance.sql).
    ========================================================================== */
 
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const JOUR = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 export default async function EncaissementsPage({
   params,

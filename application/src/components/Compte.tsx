@@ -31,6 +31,7 @@ import { FERIES_FIXES } from "@/lib/jours";
 import { attendSonColis, boutiqueTarde, ditNonRecue, phraseRendu, type SuitesClient } from "@/lib/suites";
 import { PHOTOS_MAX, PhotosJointes, envoyerPhotos, usePhotosJointes, type EnvoiPhotos } from "./PhotosJointes";
 import { AnnulerMaCommande, DireALaBoutique, LireSuites, ReponseBoutique } from "./SuitesCommande";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    MES COMMANDES — le compte de l'acheteur dans cette boutique : son numéro
@@ -102,7 +103,7 @@ export type CommandeMienne = {
   lignes: LigneMienne[];
 } & SuitesClient;
 
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
+const JOUR = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
 
 export function Compte({ boutiqueId, verification, sav = false, pro = false, devis = false, avis = false, avisPhotos = false, joindre = null, retractationJours = 10, motDePasse = false, favoris = false }: {
   boutiqueId: string;
@@ -594,7 +595,7 @@ function Retractation({ c, joindre, jours, boutiqueId, surDemande }: {
   const [envoi, setEnvoi] = useState(false);
   const [refus, setRefus] = useState<string | null>(null);
   if (c.statut !== "livree" || !c.livree_le || c.sur_place) return null;
-  const jour = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" });
+  const jour = (iso: string) => dateFr({ day: "numeric", month: "long", timeZone: "Africa/Tunis" }).format(new Date(iso));
   // Déjà demandée : elle se dit, avec la suite (revue de Luna : la demande vivait dans WhatsApp, rien au backoffice).
   if (c.retractation_demandee_le) {
     return (

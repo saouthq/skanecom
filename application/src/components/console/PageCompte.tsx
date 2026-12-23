@@ -8,6 +8,7 @@ import { LONGUEUR_MOT_DE_PASSE } from "@/lib/console/equipe";
 import { InstallerApplication } from "@/components/console/ApplicationBackoffice";
 import type { AdresseEnCours } from "@/lib/console/adresse";
 import { PrevenirAppareil, type EtatAppareils } from "@/components/console/PrevenirAppareil";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    MON COMPTE — la même page pour l'équipe SkanEcom (/compte) et pour celle
@@ -16,8 +17,8 @@ import { PrevenirAppareil, type EtatAppareils } from "@/components/console/Preve
    Chaque carte dit le résultat de son geste à sa place (?carte=…).
    ========================================================================== */
 
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
-const QUAND = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
+const JOUR = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
+const QUAND = dateFr({ day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
 
 export type DonneesCompte = {
   email: string;

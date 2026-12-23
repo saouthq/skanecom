@@ -18,6 +18,7 @@ exception when others then
 end; $$;
 grant execute on function tests.indice(text) to authenticated;
 
+update public.variantes set actif = false where id = tests.id('variante_a_brouillon');
 -- Les chiffres de la boutique partent de zéro : seule la vente de Yosra compte.
 delete from public.commandes where boutique_id = tests.id('A');
 insert into public.reglages (boutique_id, cle, valeur) values (tests.id('A'), 'achats.suivi', 'true')

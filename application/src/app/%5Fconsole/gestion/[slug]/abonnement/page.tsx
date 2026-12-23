@@ -13,6 +13,7 @@ import { TIMBRE_DIT, ribLisible, type Paiement } from "@/lib/console/payer";
 import { BoutonCopier } from "@/components/console/BoutonCopier";
 import { Confirmation } from "@/components/console/Confirmation";
 import { PIECES, pieceDite, type GenrePiece, type Piece } from "@/lib/identite";
+import { dateFr } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Abonnement" };
 
@@ -40,7 +41,7 @@ type Abonnement = {
 };
 
 const MOIS = new Intl.DateTimeFormat("fr-FR", { month: "long", timeZone: "UTC" });
-const LE = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" });
+const LE = dateFr({ day: "numeric", month: "long", timeZone: "Africa/Tunis" });
 const nombre = (n: number) => n.toLocaleString("fr-FR");
 
 /* ============================================================================

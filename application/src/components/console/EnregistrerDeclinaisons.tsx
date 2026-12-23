@@ -12,12 +12,18 @@ import { Icone } from "./Icone";
    enregistre toutes (action « variantes » de la fiche ; la première qui
    refuse arrête la série et dit laquelle).
 
+   Et le bouton d'UNE version, quand une autre attend aussi, les enregistre
+   toutes les deux : au téléphone, Slim change deux prix et touche le bouton
+   qu'il a sous le doigt ; l'autre prix restait à l'écran, sans être gardé
+   (bêta, Slim S001).
+
    Sans JavaScript, rien ne change : chaque déclinaison garde son bouton.
    ========================================================================== */
 
 export function EnregistrerDeclinaisons({ action }: { action: string }) {
   const ancre = useRef<HTMLDivElement>(null);
   const [n, setN] = useState(0);
+  const envoieRef = useRef<(demandee?: HTMLFormElement) => void>(() => {});
 
   const modifiees = () => {
     const liste = ancre.current?.parentElement?.querySelector(".var-liste");
@@ -30,11 +36,20 @@ export function EnregistrerDeclinaisons({ action }: { action: string }) {
     // La garde des modifications marque un formulaire en cours (data-modifie) : on compte ceux-là.
     const o = new MutationObserver(() => setN(liste.querySelectorAll("form.var-prix[data-modifie]").length));
     o.observe(liste, { subtree: true, attributes: true, attributeFilter: ["data-modifie"] });
-    return () => o.disconnect();
+    // Avant la garde des modifications (elle écoute sur le document) : une autre version attend, tout part ensemble.
+    const seule = (e: SubmitEvent) => {
+      const f = e.target as HTMLFormElement;
+      if (!f.matches("form.var-prix") || !liste.contains(f) || !modifiees().some((x) => x !== f)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      envoieRef.current(f);
+    };
+    window.addEventListener("submit", seule, true);
+    return () => { o.disconnect(); window.removeEventListener("submit", seule, true); };
   }, []);
 
-  const envoie = () => {
-    const formulaires = modifiees();
+  const envoie = (demandee?: HTMLFormElement) => {
+    const formulaires = [...new Set([...modifiees(), ...(demandee ? [demandee] : [])])];
     if (!formulaires.length) return;
     const f = document.createElement("form");
     f.method = "post";
@@ -70,13 +85,14 @@ export function EnregistrerDeclinaisons({ action }: { action: string }) {
     ancre.current?.append(f);
     f.requestSubmit();
   };
+  useEffect(() => { envoieRef.current = envoie; });
 
   return (
     <div ref={ancre} className="var-tout" data-visible={n >= 2 ? "" : undefined} aria-live="polite">
       {n >= 2 ? (
         <>
           <span><b className="tabular-nums">{n}</b> versions modifiées, pas encore enregistrées.</span>
-          <button type="button" className="btn btn-primaire" onClick={envoie}>
+          <button type="button" className="btn btn-primaire" onClick={() => envoie()}>
             <Icone nom="coche" taille={15} /> Enregistrer les {n}
           </button>
         </>

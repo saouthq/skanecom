@@ -39,7 +39,7 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
   /** Des quantités déjà connues (le bon de commande du Stock) : { déclinaison: quantité }. */
   initiales?: Record<string, string>;
   /** Le suivi des achats (réglage achats.suivi) : le fournisseur, et un prix d'achat par ligne. */
-  achats?: { fournisseurs: { id: string; nom: string }[]; fournisseur_id: string | null; prix: Record<string, number>; couts: Record<string, number | null> };
+  achats?: { fournisseurs: { id: string; nom: string }[]; fournisseur_id: string | null; prix: Record<string, number>; couts: Record<string, number | null>; sans_tva: boolean };
 }) {
   const [quantites, setQuantites] = useState<Record<string, string>>(
     () => arrivage ? Object.fromEntries(arrivage.lignes.map((l) => [l.variante_id, String(l.quantite)])) : { ...(initiales ?? {}) },
@@ -50,6 +50,8 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
     ...Object.keys(initiales ?? {}).flatMap((k) => (achats?.couts[k] ? [[k, achats.couts[k]!] as const] : [])),
     ...Object.entries(achats?.prix ?? {}),
   ].map(([k, m]) => [k, (Number(m) / 1000).toFixed(3).replace(".", ",")])));
+  // Une boutique qui ne s'occupe pas de TVA tape ce qu'elle a payé (bêta, Slim S007).
+  const ht = achats?.sans_tva ? "" : " HT";
   const [filtre, setFiltre] = useState("");
   const [lu, setLu] = useState<Lecture | null>(null);
   // Les produits qu'un scan a touchés : ils restent à l'écran, même quand la liste ne montre que les stocks bas.
@@ -177,7 +179,7 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
         </span>
         <ScanCode onCode={scanne} continu libelle="Scanner" />
         {lu ? <p className={lu.ok ? "rc-lu" : "rc-lu rc-lu-refus"} role="status">{lu.texte}</p> : null}
-        {achats ? <p className="ar-colonnes discret">Sur chaque ligne : le prix d&apos;achat unitaire hors taxe (TND HT), puis la quantité attendue.</p> : null}
+        {achats ? <p className="ar-colonnes discret">Sur chaque ligne : le prix d&apos;achat unitaire {achats.sans_tva ? "(TND)" : "hors taxe (TND HT)"}, puis la quantité attendue.</p> : null}
         <label className="ar-epuisees">
           <input type="checkbox" checked={epuisees} onChange={(e) => setEpuisees(e.target.checked)} />
           Les épuisées seulement
@@ -229,11 +231,11 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
                         className="entree ar-prix tabular-nums"
                         inputMode="decimal"
                         autoComplete="off"
-                        placeholder={achats.couts[v.id] ? (achats.couts[v.id]! / 1000).toFixed(3).replace(".", ",") : "Prix d'achat HT"}
+                        placeholder={achats.couts[v.id] ? (achats.couts[v.id]! / 1000).toFixed(3).replace(".", ",") : `Prix d'achat${ht}`}
                         value={prix[v.id] ?? ""}
                         onChange={(e) => setPrix((avant) => ({ ...avant, [v.id]: chiffresLatins(e.target.value).replace(/\s/g, "") }))}
-                        aria-label={`Prix d'achat unitaire HT, TND : ${p.nom}${v.libelle ? `, ${v.libelle}` : ""}`}
-                        title="Prix d'achat unitaire (TND HT)"
+                        aria-label={`Prix d'achat unitaire${ht}, TND : ${p.nom}${v.libelle ? `, ${v.libelle}` : ""}`}
+                        title={`Prix d'achat unitaire (TND${ht})`}
                         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); document.getElementById(id(`q-${v.id}`))?.focus(); } }}
                       />
                     ) : null}

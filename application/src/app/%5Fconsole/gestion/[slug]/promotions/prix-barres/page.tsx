@@ -11,10 +11,14 @@ import { formateMontant } from "@/lib/prix";
 import { nomsEquipe } from "@/lib/gestion/noms";
 import { voirSurVitrine } from "@/lib/gestion/regard";
 import { cadreDeGestion } from "@/lib/gestion/pages";
-import { jourDeTunis, jusquA, PEUT_PROMOUVOIR, pluriel, type ApercuPrix, type EcranPrixBarres, type OperationPrix } from "@/lib/gestion/promotions";
+import { libelleTaux } from "@/lib/gestion/achats";
+import { jourDeTunis, jusquA, lignesDeSoldes, PEUT_PROMOUVOIR, phraseCodes, pluriel, type ApercuPrix, type EcranPrixBarres, type LigneSoldee, type OperationPrix } from "@/lib/gestion/promotions";
 import { Liste } from "@/components/console/Liste";
 
 export const metadata: Metadata = { title: "Prix barrés" };
+
+/** Ce qui se voit d'emblée ; le reste se déplie. */
+const PREMIERES = 12;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -126,7 +130,7 @@ export default async function PrixBarres({
           <div className="carte-tete">
             <div>
               <h2 id="t-nouvelle" className="carte-titre-icone"><Icone nom="etiquette" /> Nouvelle opération</h2>
-              <p>Chaque version en vente du rayon (ses sous-rayons compris) prend le prix remisé, arrondi au dinar en dessous ; l&apos;ancien prix devient le prix barré.</p>
+              <p>Chaque version en vente du rayon (ses sous-rayons compris) prend le prix remisé, arrondi en dessous sans dépasser le pourcentage annoncé ; l&apos;ancien prix devient le prix barré.</p>
             </div>
           </div>
           <form action={action} method="post" className="pm-form">
@@ -192,18 +196,16 @@ export default async function PrixBarres({
               <input type="hidden" name="remise" value={saisie.remise} />
               <input type="hidden" name="jour" value={saisie.jour} />
               <p className="pb-apercu-total">
-                <b className="tabular-nums">{pluriel(apercu.declinaisons, "version")}</b> de {pluriel(apercu.produits, "produit")} {apercu.declinaisons > 1 ? "passent" : "passe"} en prix barrés, par exemple :
+                <b className="tabular-nums">{pluriel(apercu.declinaisons, "version")}</b> de {pluriel(apercu.produits, "produit")} {apercu.declinaisons > 1 ? "passent" : "passe"} en prix barrés :
               </p>
-              <ul className="pb-exemples" role="list">
-                {apercu.exemples.map((x) => (
-                  <li key={x.avant}>
-                    {x.nom ? <span className="pb-exemple-nom">{x.nom}</span> : null}
-                    <s className="tabular-nums">{formateMontant(x.avant)}</s>
-                    <span aria-hidden="true">→</span><span className="sr-only">devient</span>
-                    <b className="tabular-nums">{formateMontant(x.apres)} TND</b>
-                  </li>
-                ))}
-              </ul>
+              <AvantApres slug={slug} apercu={apercu} />
+              {apercu.codes.length > 0 ? (
+                <p className="message">
+                  <span>
+                    {phraseCodes(apercu.codes, Number(saisie.remise))} <Link href={`/gestion/${slug}/promotions`}>Voir les codes promo</Link>
+                  </span>
+                </p>
+              ) : null}
               {apercu.deja_soldees > 0 ? (
                 <p className="aide">
                   {pluriel(apercu.deja_soldees, "version est déjà", "versions sont déjà")} dans une autre opération en cours : {apercu.deja_soldees > 1 ? "elles restent telles quelles" : "elle reste telle quelle"}.
@@ -241,6 +243,58 @@ export default async function PrixBarres({
           </ul>
         </section>
       ) : null}
+    </>
+  );
+}
+
+/** Tous les prix, avant et après : on ne lance pas une remise sur trois exemples (bêta, Slim S032). */
+function AvantApres({ slug, apercu }: { slug: string; apercu: ApercuPrix }) {
+  const lignes = lignesDeSoldes(apercu);
+  const aPerte = lignes.filter((l) => l.perte).length;
+  const montrees = lignes.reduce((n, l) => n + l.versions, 0);
+  const plusieurs = lignes.some((l) => l.versions > 1);
+  const ligne = (l: LigneSoldee) => (
+    <tr key={`${l.produit_id}-${l.avant}`} data-perte={l.perte ? "" : undefined}>
+      <th scope="row">
+        <Link href={`/gestion/${slug}/produits/${l.produit_id}`}>{l.nom}</Link>
+        {plusieurs && l.versions > 1 ? <span className="discret"> {l.versions} versions</span> : null}
+      </th>
+      <td><s className="tabular-nums">{formateMontant(l.avant)}</s></td>
+      <td><b className="tabular-nums">{formateMontant(l.apres)}</b></td>
+      {apercu.achats ? (
+        <td>
+          {l.taux === null ? <span className="discret">prix d&apos;achat inconnu</span>
+            : l.perte ? <strong className="pb-perte">à perte</strong>
+              : <><span className="pb-mot">marge </span><span className="tabular-nums">{libelleTaux(l.taux)}</span></>}
+        </td>
+      ) : null}
+    </tr>
+  );
+  const tete = (
+    <thead>
+      <tr>
+        <th scope="col">Article</th>
+        <th scope="col">Avant</th>
+        <th scope="col">Après</th>
+        {apercu.achats ? <th scope="col">Marge restante</th> : null}
+      </tr>
+    </thead>
+  );
+  return (
+    <>
+      {aPerte > 0 ? (
+        <p className="message message-attention">
+          {aPerte > 1 ? `${aPerte} articles se vendraient` : "Un article se vendrait"} moins cher que {aPerte > 1 ? "leur" : "son"} prix d&apos;achat. {aPerte > 1 ? "Ils sont marqués" : "Il est marqué"} « à perte » ci-dessous.
+        </p>
+      ) : null}
+      <table className="mg-table pb-table">{tete}<tbody>{lignes.slice(0, PREMIERES).map(ligne)}</tbody></table>
+      {lignes.length > PREMIERES ? (
+        <details className="pm-pli pb-suite">
+          <summary className="btn btn-second">Voir les {pluriel(lignes.length - PREMIERES, "autre prix", "autres prix")}</summary>
+          <table className="mg-table pb-table">{tete}<tbody>{lignes.slice(PREMIERES).map(ligne)}</tbody></table>
+        </details>
+      ) : null}
+      {montrees < apercu.declinaisons ? <p className="aide">La liste s&apos;arrête à {lignes.length} prix ; les autres suivent la même règle.</p> : null}
     </>
   );
 }

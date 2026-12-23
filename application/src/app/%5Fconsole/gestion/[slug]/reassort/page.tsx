@@ -11,6 +11,7 @@ import { adresseVitrine } from "@/lib/console/libelles";
 import { cadreDeGestion } from "@/lib/gestion/pages";
 import { urlFichier } from "@/lib/photos";
 import { PEUT_PREVENIR, messageRetour, telephoneLisible, type EcranReassort, type PieceAttendue } from "@/lib/gestion/reassort";
+import { dateFr } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Réassort" };
 
@@ -119,7 +120,7 @@ export default async function Reassort({
 
 /** Une pièce demandée : ce qu'il en reste, qui l'attend, les gestes. */
 type Annonce = { id: string; nom: string | null; date: string | null; quantite: number };
-const JOUR_ANNONCE = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const JOUR_ANNONCE = dateFr({ weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
 function CartePiece({ p, boutique, vitrine, slug, maintenant, previent, action, annonce }: {
   p: PieceAttendue; boutique: string; vitrine: string | null; slug: string; maintenant: Date; previent: boolean; action: string; annonce?: Annonce;

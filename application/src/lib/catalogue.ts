@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import type { Lot } from "./lots";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    CATALOGUE — lecture, et tout ce qui se déduit d'une variante.
@@ -408,7 +409,7 @@ export function sePrecommande(p: Pick<Produit, "variantes">): boolean {
   return p.variantes.some((v) => precommandeDe(v) !== null);
 }
 
-const JOUR_PREVU = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" });
+const JOUR_PREVU = dateFr({ day: "numeric", month: "long", timeZone: "Africa/Tunis" });
 
 /** « 17 octobre » : le jour prévu d'un arrivage (une date sans heure). */
 export function jourPrevu(date: string): string {

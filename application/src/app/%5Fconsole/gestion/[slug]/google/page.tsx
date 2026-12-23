@@ -10,6 +10,7 @@ import { quand } from "@/lib/gestion/libelles";
 import { delta } from "@/lib/gestion/tableau";
 import { etatCompte } from "@/lib/search-console";
 import { deuxPeriodes, evolutionPosition, verdictIndexation, type JourLu } from "@/lib/search-console-chiffres";
+import { dateFr } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Votre boutique dans Google" };
 
@@ -45,7 +46,7 @@ type DonneesGoogle = {
 const NOMBRE = new Intl.NumberFormat("fr-FR");
 const UNE_DECIMALE = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const TAUX = new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
+const JOUR = dateFr({ day: "numeric", month: "long", timeZone: "UTC" });
 const MOIS = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" });
 const date = (jour: string) => new Date(`${jour.slice(0, 10)}T00:00:00Z`);
 const TONS = { vert: "ui-etat-vert", ambre: "ui-etat-ambre", rouge: "ui-etat-rouge", neutre: "" } as const;

@@ -56,6 +56,8 @@ export type AccueilGestion = {
   avis: { actif: boolean; montrables: number };
   marques: number;
   produits: number;
+  /** Ses articles publiés mis en avant. */
+  en_avant: number;
   catalogue: PieceCatalogue[];
 };
 
@@ -383,8 +385,19 @@ export function problemesAccueil(sections: SectionBrute[]): { general?: string; 
   return { parSection };
 }
 
-/** Pourquoi la vitrine ne montrera PAS une section (rien à y mettre), ou null. */
-export function sectionMasquee(s: SectionBrute, a: Pick<AccueilGestion, "code" | "rayons" | "pages" | "avis" | "marques" | "produits" | "catalogue">, structure?: Structure): string | null {
+/** Une rangée de tout le catalogue qui répète celle du dessus : la vitrine ne la montre pas (lib/accueil.ts,
+ *  sansRepetition). Au plus, elle apporte les articles mis en avant, et ceux que la première n'a pas montrés. */
+function rangeeRepetee(s: SectionBrute, avant: SectionBrute[], a: Pick<AccueilGestion, "produits" | "en_avant">): boolean {
+  if (s.rayon) return false;
+  const autre = avant.find((x) => x.type === "selection" && !x.rayon);
+  if (!autre) return false;
+  const ici = Math.min(a.produits, s.nombre ?? 8), dessus = Math.min(a.produits, autre.nombre ?? 8);
+  const enAvant = (autre.tri ?? "selection") === (s.tri ?? "selection") ? 0 : a.en_avant;
+  return Math.max(0, Math.min(a.produits - dessus, ici - Math.max(0, dessus - enAvant))) * 2 < ici;
+}
+
+/** Pourquoi la vitrine ne montrera PAS une section (rien à y mettre), ou null. `avant` : les sections du dessus. */
+export function sectionMasquee(s: SectionBrute, a: Pick<AccueilGestion, "code" | "rayons" | "pages" | "avis" | "marques" | "produits" | "en_avant" | "catalogue">, structure?: Structure, avant: SectionBrute[] = []): string | null {
   // La vitrine ne montre que les rayons qui ont des pièces.
   const garnis = a.rayons.filter((r) => !r.parent && r.produits > 0).length;
   switch (s.type) {
@@ -426,6 +439,7 @@ export function sectionMasquee(s: SectionBrute, a: Pick<AccueilGestion, "code" |
     case "selection": {
       // L'accueil Studio n'a pas d'état vide : sans produit, sa sélection est simplement masquée.
       if (a.produits === 0) return structure === "studio" ? "Masquée : aucun produit n'est encore publié." : "Aucun produit publié : la vitrine dit « Le catalogue arrive » (une fois).";
+      if (rangeeRepetee(s, avant, a)) return "Masquée : elle montrerait les mêmes articles que la rangée du dessus. Choisissez-lui un rayon, ou mettez des articles en avant (sur leur fiche).";
       const rayon = s.rayon ? a.rayons.find((r) => r.slug === s.rayon) : null;
       return rayon && rayon.produits === 0 ? `Masquée : le rayon « ${rayon.nom} » n'a pas encore de produit publié.` : null;
     }

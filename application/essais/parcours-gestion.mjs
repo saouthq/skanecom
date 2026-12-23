@@ -2712,8 +2712,8 @@ if (section("4bis")) {
     const apercu = page.locator("#apercu");
     await apercu.waitFor({ timeout: 8000 }).catch(() => {});
     const texteApercu = (await apercu.innerText().catch(() => "")).replace(/\s+/g, " ");
-    verifie(texteApercu.includes("8 versions") && texteApercu.includes("199,000") && texteApercu.includes("159,000 TND"),
-      `« Voir ce que ça change » : huit déclinaisons, des exemples de prix (${texteApercu.slice(0, 110)})`);
+    verifie(texteApercu.includes("8 versions") && texteApercu.includes("199,000") && texteApercu.includes("159,000"),
+      `« Voir ce que ça change » : huit déclinaisons, chaque prix avant et après (${texteApercu.slice(0, 110)})`);
     verifie(await page.evaluate(() => document.activeElement?.id === "apercu"), "l'écran va à l'aperçu, le focus aussi");
     verifie((await page.locator("#t-en-cours .compte-onglet").innerText()).trim() === "0", "rien n'est encore lancé");
     verifie(await apercu.getByLabel("Afficher les prix barrés sur la vitrine").isChecked(), "« afficher les prix barrés » proposé, déjà coché");
@@ -2729,7 +2729,7 @@ if (section("4bis")) {
       return Boolean(c?.textContent?.includes("Promo de la rentrée") && r && r.top >= 0 && r.bottom <= innerHeight);
     }, null, { timeout: 3000, polling: 100 }).then(() => true, () => false);
     verifie(vue && (await operation.innerText()).includes("En cours"), "l'écran va à l'opération, en cours, le focus aussi");
-    const jourFin = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Tunis", day: "numeric", month: "long" }).format(new Date(Date.now() + 8 * 86_400_000));
+    const jourFin = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Tunis", day: "numeric", month: "long" }).format(new Date(Date.now() + 8 * 86_400_000)).replace(/\b1 /, "1er ");
     verifie((await operation.innerText()).replace(/[\u00a0\u202f]/g, " ").toLowerCase().includes(jourFin), `et elle dit son dernier jour (${jourFin})`);
     verifie((await page.locator(".pb-reglage").count()) === 0, "le réglage des prix barrés s'est allumé du même geste");
 
@@ -4524,7 +4524,7 @@ if (section("8")) {
     await page.keyboard.press("Enter");
     await page.locator(".rcu").waitFor({ timeout: 15000 });
     const papier = await page.locator(".rcu").innerText();
-    verifie(/Reçu/i.test(papier) && /Hédi Mansour/.test(papier) && /Business/i.test(papier) && /Total TTC/.test(papier) && /Payé au comptoir le/.test(papier) && /ne vaut pas facture/.test(papier),
+    verifie(/Reçu/i.test(papier) && /Hédi Mansour/.test(papier) && /Business/i.test(papier) && /Total /.test(papier) && /Payé au comptoir le/.test(papier) && /ne vaut pas facture/.test(papier),
       "le reçu : le client, l'article, le total, payé au comptoir — et qu'il ne vaut pas facture");
     verifie(await page.locator(".rcu-logo").evaluate((i) => i.getBoundingClientRect().height > 10).catch(() => false), "le logo de la boutique, à sa taille");
     verifie(await page.getByRole("button", { name: "Imprimer le reçu" }).isVisible(), "un bouton l'imprime");
@@ -4588,7 +4588,7 @@ if (section("8")) {
     verifie((await page.locator("main").innerText()).includes("Réglé avec un avoir"), "la fiche dit « Réglé avec un avoir », pas « remise »");
     await page.goto(`${C}/gestion/maymar/commandes/${numero}/recu`, { waitUntil: "networkidle" });
     const papier = (await page.locator(".rcu-totaux").innerText()).replace(/\s+/g, " ");
-    verifie(papier.includes(`Total TTC ${tnd(2 * prix)}`) && papier.includes(`Réglé avec un avoir (${code})`) && papier.includes(`Payé ${tnd(prix)}`),
+    verifie(papier.replace("Total TTC", "Total").includes(`Total ${tnd(2 * prix)}`) && papier.includes(`Réglé avec un avoir (${code})`) && papier.includes(`Payé ${tnd(prix)}`),
       `le reçu : le vrai total, la part de l'avoir, l'argent reçu (${papier})`);
     await capture(page, "gestion-recu-avoir");
   });

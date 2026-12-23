@@ -94,6 +94,13 @@ describe("la boutique", () => {
     expect(c.sujet).toContain("avant le 1er janvier 2027");
     expect(porte(c, B.lien)).toBe(true);
   });
+  test("ouverte pour la première fois : l'adresse à envoyer, et quoi faire ce jour-là", () => {
+    const c = m.courrielOuverte({ ...B, vitrine: "https://atelier-jasmin.tn" }, CONTACT);
+    expect(c.sujet).toBe("C'est ouvert : Atelier Jasmin est en ligne");
+    expect(c.texte).toContain("à vos clients : atelier-jasmin.tn");
+    expect(porte(c, B.lien)).toBe(true);
+    expect(m.courrielOuverte({ ...B, vitrine: null }, CONTACT).texte).not.toContain("Son adresse");
+  });
   test("rouverte", () => expect(m.courrielRouverte(B, CONTACT).sujet).toBe("Atelier Jasmin est de nouveau ouverte"));
   test("les rappels : déjà téléchargées ou pas, et le dernier jour", () => {
     const rappel = (jours: number, exportLe: string | null) => m.courrielRappelEffacement({ nom: B.nom, effacerAvant: "2027-03-23", jours, exportLe, lien: B.lien }, CONTACT);

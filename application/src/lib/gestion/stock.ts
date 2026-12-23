@@ -23,6 +23,8 @@ export type LigneACommander = {
   ailleurs?: number | null;
   seuil: number;
   vendus: number;
+  /** Sur combien de jours : ceux où l'article était là, de 14 à 60 (…_rythme_des_ventes). */
+  jours?: number;
   attendent: number;
   /** Déjà commandé au fournisseur (arrivages annoncés) : déduit de la quantité proposée. */
   attendu?: number;
@@ -65,6 +67,8 @@ export type TableauStock = {
     /** Promis à des commandes pas encore parties : encore sur l'étagère, plus à vendre. */
     reserve?: number;
     ruptures_a_commander?: number;
+    /** À commander parce qu'elles manqueront avant trois semaines, au rythme des ventes ; les autres sont sous leur seuil (…_rythme_des_ventes). */
+    bientot?: number;
     /** En alerte, mais un arrivage annoncé les couvre. */
     en_commande?: number;
     /** Aucune référence n'a 60 jours de stock : « ce qui dort » ne peut rien dire encore. */

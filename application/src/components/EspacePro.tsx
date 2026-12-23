@@ -7,6 +7,7 @@ import { supabaseNavigateur } from "@/lib/supabase-navigateur";
 import { matriculeValide } from "@/lib/matricule";
 import { previensEquipe } from "@/lib/prevenir-equipe";
 import { t } from "@/lib/i18n";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    L'ESPACE PROFESSIONNEL (module comptes_pro) — dans « Mes commandes » :
@@ -31,7 +32,7 @@ type ComptePro = {
   decide_le: string | null;
 };
 
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
+const JOUR = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
 const INDICES_LISIBLES = ["raison_sociale", "matricule", "metier", "message", "deja", "module", "bloque", "compte", "telephone"];
 
 export function EspacePro({ boutiqueId }: { boutiqueId: string }) {

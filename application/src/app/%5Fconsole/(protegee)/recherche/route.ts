@@ -6,6 +6,7 @@ import { LIBELLE_ETAPE, type EtapeProspect } from "@/lib/console/prospects";
 import { LIBELLES_ROLE, LIBELLES_STATUT as LIBELLES_COMMANDE } from "@/lib/gestion/libelles";
 import { numeroLisible } from "@/lib/legal";
 import type { ElementPalette } from "@/lib/gestion/palette";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    LA RECHERCHE DE LA CONSOLE (Ctrl+K) — un numéro de commande, une référence,
@@ -43,7 +44,7 @@ export async function GET(req: Request) {
       // Le détail d'une commande reste au backoffice de la boutique : on y entre par un accès support, motif prérempli.
       case "commande":
         return { groupe: "Commandes", icone: "panier", href: `/boutiques/${t.slug}/support?${new URLSearchParams({ motif: `Regarder la commande ${t.titre}` })}#ouvrir`, titre: t.titre,
-          detail: joint(t.boutique, LIBELLES_COMMANDE[t.statut ?? ""] ?? t.statut, t.le && new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "Africa/Tunis" }).format(new Date(t.le))) };
+          detail: joint(t.boutique, LIBELLES_COMMANDE[t.statut ?? ""] ?? t.statut, t.le && dateFr({ day: "numeric", month: "short", timeZone: "Africa/Tunis" }).format(new Date(t.le))) };
       case "reference":
         return { groupe: "Articles", icone: "etiquette", href: `/boutiques/${t.slug}/support?${new URLSearchParams({ motif: `Regarder l'article ${t.code}` })}#ouvrir`, titre: t.titre,
           detail: joint(t.code, t.boutique) };

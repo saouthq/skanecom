@@ -349,10 +349,8 @@ describe("jourPrevu — le jour prévu d'un arrivage, « 17 octobre »", () => {
     }
   });
 
-  test("le premier du mois s'écrit « 1 novembre », comme les autres dates du site (seule la fenêtre de livraison écrit « 1er »)", () => {
-    // Voulu : seule la fenêtre de livraison abrégée de lib/livraison.ts écrit « 1er » ; les arrivages
-    // du back-office (jourArrivage, jourArrivageCourt) et les autres dates écrivent « 1 ».
-    expect(cat.jourPrevu("2026-11-01")).toBe("1 novembre");
+  test("le premier du mois s'écrit « 1er novembre »", () => {
+    expect(cat.jourPrevu("2026-11-01")).toBe("1er novembre");
   });
 });
 

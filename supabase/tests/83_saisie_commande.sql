@@ -50,8 +50,9 @@ select ok((select bool_and(p ->> 'nom' = 'Valise cabine') and count(*) = 1
              and (select count(*) from jsonb_array_elements(p -> 'variantes')) = 1
              and p -> 'variantes' -> 0 ->> 'sku' = 'VAL-55-NOIR' and (p -> 'variantes' -> 0 ->> 'prix_millimes')::bigint = 189000
            from jsonb_array_elements(public.gestion_saisie(tests.id('A')) -> 'produits') p
+          where (p ->> 'en_vitrine')::boolean
           group by p),
-  'l''employé des appels lit le catalogue en vente (ni brouillon, ni déclinaison retirée)');
+  'l''employé des appels lit le catalogue en vente (sans la déclinaison retirée ; hors vitrine : 323)');
 select ok((select c ->> 'nom' = 'Client A' and (c ->> 'connu')::boolean and c -> 'adresse' ->> 'ligne1' = '1 rue de Rome'
              from (select public.gestion_saisie_client(tests.id('A'), '20 000 001') c) x),
   'un numéro connu : le client, l''adresse de sa dernière livraison');

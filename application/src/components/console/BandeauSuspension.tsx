@@ -2,12 +2,13 @@ import Link from "next/link";
 import { Icone } from "./Icone";
 import { MOTIFS_SUSPENSION } from "@/lib/console/libelles";
 import { jourEntier } from "@/lib/console/depart";
+import { dateFr } from "@/lib/dates";
 
 /* En tête du backoffice d'une boutique que SkanEcom a suspendue, ou fermée à
    la fin du contrat : pourquoi, le message laissé à son équipe, et, fermée,
    jusqu'à quand reprendre ses données (alpha, N065, N066). Il reste tant que
    dure cet état (on ne le ferme pas : ce n'est pas une annonce). */
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" });
+const JOUR = dateFr({ day: "numeric", month: "long", timeZone: "Africa/Tunis" });
 
 export type EtatArret = {
   motif: string | null; message: string | null; le: string | null;

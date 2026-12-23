@@ -12,6 +12,7 @@ import { ZonePhoto } from "@/components/console/ZonePhoto";
 import { StockDepart } from "@/components/console/StockDepart";
 import { titreVersions } from "@/lib/gestion/mots";
 import { Liste } from "@/components/console/Liste";
+import { sansTva, type EtatTva } from "@/lib/gestion/achats";
 import { TAUX_TVA, libelleTva } from "@/lib/tva";
 
 export const metadata: Metadata = { title: "Nouveau produit" };
@@ -38,7 +39,8 @@ export default async function NouveauProduit({ params, searchParams }: {
     sb.from("produits").select("marque").eq("boutique_id", boutique.boutique_id).not("marque", "is", null).limit(1000),
     sb.rpc("gestion_tva_etat", { p_boutique_id: boutique.boutique_id }),
   ]);
-  const tvaDefaut = (luTva as { defaut: number | null } | null)?.defaut ?? null;
+  const tvaDefaut = (luTva as EtatTva | null)?.defaut ?? null;
+  const horsTva = sansTva(luTva as EtatTva | null);
   // Les marques déjà au catalogue : proposées, pour ne pas écrire « Dewalt » à côté de « DEWALT ».
   const marques = [...new Set(((mq ?? []) as { marque: string | null }[]).map((m) => (m.marque ?? "").trim()).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b, "fr"));
@@ -69,7 +71,7 @@ export default async function NouveauProduit({ params, searchParams }: {
       <EnTetePage
         avant={<Link href={`/gestion/${slug}/produits`}><Icone nom="retour" taille={14} /> Catalogue</Link>}
         titre="Nouveau produit"
-        description="Personne ne le voit tant que vous ne l'avez pas mis en vitrine."
+        description="Personne ne le voit tant que vous ne le mettez pas en vitrine : tout de suite, ou plus tard."
       />
       <form action={`/gestion/${slug}/produits/nouveau/creer`} method="post" encType="multipart/form-data" className="carte formulaire np" data-en-place="">
         {v.erreur ? <p className="message message-erreur" role="alert">{v.erreur}</p> : null}
@@ -102,6 +104,12 @@ export default async function NouveauProduit({ params, searchParams }: {
           defauts={axes.map((i) => ({ nom: v[`axe_nom_${i}`] ?? "", valeurs: v[`axe_valeurs_${i}`] ?? "" }))}
         />
         <StockDepart defauts={stocks} defaut={v.stock ?? ""} />
+        {/* Seize articles à décrire, seize fiches à rouvrir : la description se tape ici, et l'article part en vitrine
+            du même geste (bêta, Slim S003). */}
+        <div className="champ">
+          <label htmlFor="description">Sa description <span className="facultatif">(facultatif)</span></label>
+          <textarea id="description" name="description" maxLength={5000} rows={3} defaultValue={v.description ?? ""} placeholder="Matière, dimensions, entretien, garantie…" />
+        </div>
 
         <details className="np-plus" data-reste-ouvert="" open={detailsRemplis}>
           <summary><span><b>Plus de détails</b> <span className="facultatif">marque, référence, code-barres, poids, TVA</span></span><Icone nom="bas" taille={16} /></summary>
@@ -130,7 +138,7 @@ export default async function NouveauProduit({ params, searchParams }: {
                 </span>
               </div>
               <div className="champ">
-                <label htmlFor="tva">TVA <span className="facultatif">les prix de vente sont TTC</span></label>
+                <label htmlFor="tva">TVA {horsTva ? <span className="facultatif">facultatif</span> : <span className="facultatif">les prix de vente sont TTC</span>}</label>
                 <Liste id="tva" name="tva" defaultValue={v.tva ?? ""}>
                   <option value="">{tvaDefaut === null ? "Non indiquée" : `Celle de la boutique (${libelleTva(tvaDefaut)})`}</option>
                   {TAUX_TVA.map((x) => <option key={x} value={x}>{libelleTva(x)}</option>)}
@@ -141,7 +149,10 @@ export default async function NouveauProduit({ params, searchParams }: {
         </details>
         <div className="carte-pied">
           <span className="aide">Tout se change ensuite sur la fiche.</span>
-          <button type="submit" className="btn btn-primaire">Créer le produit</button>
+          <span className="np-gestes">
+            <button type="submit" className="btn btn-second">Créer le produit</button>
+            <button type="submit" name="vitrine" value="1" className="btn btn-primaire">Créer et mettre en vitrine</button>
+          </span>
         </div>
       </form>
     </div>

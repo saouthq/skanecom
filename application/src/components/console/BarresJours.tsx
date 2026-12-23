@@ -1,4 +1,5 @@
 import { echelleRonde } from "@/lib/search-console-chiffres";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    UNE SÉRIE JOUR PAR JOUR, EN COLONNES (« Votre boutique dans Google ») —
@@ -12,8 +13,8 @@ import { echelleRonde } from "@/lib/search-console-chiffres";
    ========================================================================== */
 
 const NOMBRE = new Intl.NumberFormat("fr-FR");
-const JOUR_COURT = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
-const JOUR_LONG = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const JOUR_COURT = dateFr({ day: "numeric", month: "short", timeZone: "UTC" });
+const JOUR_LONG = dateFr({ weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const date = (jour: string) => new Date(`${jour}T00:00:00Z`);
 
 export type JourBarre = { jour: string; valeur: number; connu: boolean };

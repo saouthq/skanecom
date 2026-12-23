@@ -27,6 +27,7 @@ import {
   PEUT_TRAITER_SAV,
 } from "@/lib/gestion/sav";
 import { PEUT_SAISIR } from "@/lib/gestion/saisie";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    LA FICHE D'UNE DEMANDE DE SAV — en tête, le geste du moment :
@@ -75,7 +76,7 @@ const FAIT: Record<string, string> = {
 };
 
 const AGIR: Role[] = PEUT_TRAITER_SAV;
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
+const JOUR = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
 
 function libelleEvenement(e: Fiche["historique"][number]): string {
   if (e.statut_avant === null) return "Demande faite depuis la boutique en ligne";

@@ -34,6 +34,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   // `champ` : le champ en cause, que l'écran montre (components/console/ChampEnCause.ts).
   const retour = (message: string, champ?: string) =>
     vers(`/gestion/${slug}/produits/nouveau?${new URLSearchParams({ ...saisie, erreur: message, ...(champ ? { champ } : {}) })}`);
+  // « Créer et mettre en vitrine » (bêta, Slim S003).
+  const enVitrine = saisie.vitrine === "1";
+  delete saisie.vitrine;
 
   const nom = (saisie.nom ?? "").trim();
   if (!nom) return retour("Donnez un nom au produit.", "nom");
@@ -73,6 +76,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const stockDe = (options: Record<string, string>) =>
     Number((saisie[`stock:${axes.map((x) => options[x.cle]).join("|")}`] ?? saisie.stock ?? "").replace(/\s/g, "") || 0);
 
+  if (enVitrine && !combis.some((options) => stockDe(options) > 0)) {
+    return retour("Dites combien vous en avez : sans stock, vos clients le verraient épuisé. Ou créez-le sans le mettre en vitrine.", "stock");
+  }
+
   const base = (saisie.sku ?? "").trim() || nom;
   const sb = await clientSession();
   // Jamais une référence déjà prise dans la boutique (« Valise rigide ABS 4 roues cabine » et
@@ -111,13 +118,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   // Le produit existe : ce qui suit ne le défait pas. Un pas qui échoue est dit sur la fiche, où il se refait.
   const manque: string[] = [];
 
-  const marque = (saisie.marque ?? "").trim();
-  if (marque) {
-    const { error: e } = await sb.rpc("gestion_enregistrer_produit", {
-      p_boutique_id: boutique.boutique_id, p_produit_id: cree.id, p_version: null,
-      p_champs: { nom, description: "", marque, categorie_id: saisie.categorie_id || null, publie: false, mis_en_avant: false },
-    });
-    if (e) manque.push("la marque (à écrire dans l'onglet Fiche)");
+  const marque = (saisie.marque ?? "").trim(), description = (saisie.description ?? "").trim();
+  const ecritFiche = (publie: boolean) => sb.rpc("gestion_enregistrer_produit", {
+    p_boutique_id: boutique.boutique_id, p_produit_id: cree.id, p_version: null,
+    p_champs: { nom, description, marque, categorie_id: saisie.categorie_id || null, publie, mis_en_avant: false },
+  });
+  if (marque || description) {
+    const { error: e } = await ecritFiche(false);
+    if (e) manque.push(`${[description ? "la description" : "", marque ? "la marque" : ""].filter(Boolean).join(" et ")} (à écrire dans l'onglet Général)`);
   }
 
   if (corpsPhoto) {
@@ -178,12 +186,25 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   }
 
   const quoi = axes.length ? `, avec ${d}` : "";
-  const ok = recu > 0
+  // En vitrine tout de suite, si tout ce qu'il a tapé est bien enregistré : sinon il reste en brouillon, à finir.
+  let publie = false;
+  if (enVitrine && manque.length === 0) {
+    const { error: e } = await ecritFiche(true);
+    if (e) manque.push("la mise en vitrine (le bouton « Mettre en vitrine », en haut de la fiche)");
+    else publie = true;
+  }
+  const sansRayon = publie && !saisie.categorie_id
+    && Boolean((await sb.from("categories").select("id", { count: "exact", head: true }).eq("boutique_id", boutique.boutique_id)).count);
+  const ok = publie
+    ? `Produit créé et mis en vitrine${quoi}${quoi ? " et" : ", avec"} ${recu} pièce${recu > 1 ? "s" : ""} en stock.${sansRayon ? " Il n'est dans aucun rayon : choisissez-en un, vos clients le trouveront dans le menu." : ""}`
+    : recu > 0
     ? `Produit créé en brouillon${quoi}${quoi ? " et" : ", avec"} ${recu} pièce${recu > 1 ? "s" : ""} en stock. Regardez la fiche, puis mettez-le en vitrine.`
     : `Produit créé en brouillon${quoi}. Dites combien vous en avez, puis mettez-le en vitrine.`;
   const p = new URLSearchParams({ ok });
   if (manque.length) p.set("erreur", `Pas enregistré : ${manque.join(", ")}.`);
   // cree=1 : la fiche mène à son stock, à taper en une fois (s'il n'est pas déjà là).
   if (!recu) p.set("cree", "1");
+  // Seize articles à la suite : le suivant est à un geste.
+  else if (publie) p.set("autre", "1");
   return vers(`${fiche}?${p}`);
 }

@@ -1,5 +1,6 @@
 import { formatePrix } from "@/lib/prix";
 import { telephoneLisible } from "./libelles";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    LA TOURNÉE DU LIVREUR, EN MESSAGE
@@ -42,7 +43,7 @@ export type ColisTournee = {
  *  tournée part en plusieurs messages, jamais au milieu d'un colis. */
 export const LONGUEUR_MESSAGE = 1800;
 
-const JOUR = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Tunis" });
+const JOUR = dateFr({ weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Tunis" });
 
 const pareil = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[-\s]+/g, " ").trim().toLowerCase();
 

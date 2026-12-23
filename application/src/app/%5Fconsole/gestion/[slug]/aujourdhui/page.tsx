@@ -30,6 +30,7 @@ import { attendOuverture, etatMaintenance } from "@/lib/maintenance";
 import { mesVitrines } from "@/lib/gestion/vitrines";
 import { PartagerBoutique } from "@/components/console/PartagerBoutique";
 import { PremiersPas, etapesPremiersPas } from "@/components/console/PremiersPas";
+import { dateFr } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Aujourd'hui" };
 
@@ -71,6 +72,8 @@ const PREPARER: Role[] = PEUT_STOCKER;
 type Etat = {
   jour: string;
   direction: boolean;
+  /** Ouverte au public depuis moins de trois jours : quand. */
+  ouverte_le?: string | null;
   /** Un client peut la joindre depuis la vitrine : téléphone, WhatsApp, e-mail ou formulaire (…_joindre_la_boutique). */
   joignable?: boolean;
   commandes: {
@@ -114,7 +117,15 @@ const SUITES: [CleSuite, { icone: NomIcone; roles: Role[]; titres: [string, stri
   ["facture", { icone: "fichier", roles: FACTURER, ancre: "#facture-titre", titres: ["Facture à remettre", "Factures à remettre"], detail: "Au nom d'une société, sur une commande livrée : remettez-la, puis « Je l'ai remise »." }],
 ];
 
-const JOUR = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Tunis" });
+const JOUR = dateFr({ weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Tunis" });
+
+/** « aujourd'hui », « hier », « vendredi » : le jour où la boutique a ouvert, il y a trois jours au plus. */
+const JOUR_SEMAINE = new Intl.DateTimeFormat("fr-FR", { weekday: "long", timeZone: "Africa/Tunis" });
+function ouverteDepuis(iso: string, maintenant: Date): string {
+  const jour = JOUR_CLE.format(new Date(iso));
+  if (jour === JOUR_CLE.format(maintenant)) return "aujourd'hui";
+  return jour === JOUR_CLE.format(new Date(maintenant.getTime() - 86_400_000)) ? "hier" : JOUR_SEMAINE.format(new Date(iso));
+}
 
 /** « 35 min », « 2 h », « 3 jours » : depuis quand la plus ancienne attend. */
 function depuis(iso: string, maintenant: Date): string {
@@ -397,7 +408,7 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
               : "Tout est à jour : rien n'attend."}
           </>
         }
-        actions={adresse ? <div className="jd-partage-tete"><PartagerBoutique nom={boutique.nom} adresse={adresse} /></div> : undefined}
+        actions={adresse && !e.ouverte_le ? <div className="jd-partage-tete"><PartagerBoutique nom={boutique.nom} adresse={adresse} /></div> : undefined}
       />
 
       {erreur ? <p className="message message-erreur" role="alert">{erreur.slice(0, 300)}</p> : null}
@@ -411,6 +422,20 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
         </p>
       ))}
       {premiersPas ? <PremiersPas etapes={premiersPas} /> : null}
+      {/* Le jour où elle ouvre se fête : Slim l'avait découvert en allant voir lui-même (bêta, S006). */}
+      {e.ouverte_le && adresse ? (
+        <section className="carte jd-ouverte" aria-labelledby="jd-ouverte">
+          <span className="jd-calme-icone"><Icone nom="boutique" taille={22} /></span>
+          <div>
+            <h2 id="jd-ouverte">Votre boutique est ouverte !</h2>
+            <p>Tout le monde peut la voir et commander, depuis {ouverteDepuis(e.ouverte_le, maintenant)}. Envoyez son adresse à vos clients.</p>
+          </div>
+          <div className="jd-ouverte-gestes">
+            <PartagerBoutique nom={boutique.nom} adresse={adresse} />
+            <a className="btn btn-second" href={adresse} target="_blank" rel="noopener"><Icone nom="externe" /> La voir comme un client</a>
+          </div>
+        </section>
+      ) : null}
 
       {prochaine ? <ProchainAppel commande={prochaine.commande} appel={prochaine.appel} base={base} boutique={boutique.nom} maintenant={maintenant} /> : null}
 
@@ -526,7 +551,7 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
         </section>
       ) : null}
       {/* Au téléphone, il ne passe pas devant ce qui reste à faire (creation.css). */}
-      {adresse ? <div className="jd-partage-bas"><PartagerBoutique nom={boutique.nom} adresse={adresse} /></div> : null}
+      {adresse && !e.ouverte_le ? <div className="jd-partage-bas"><PartagerBoutique nom={boutique.nom} adresse={adresse} /></div> : null}
 
       {aJour.length ? (
         <section aria-labelledby="jd-a-jour">

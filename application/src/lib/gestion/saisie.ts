@@ -6,6 +6,7 @@ import type { Reglement } from "@/lib/reglement";
 import type { Du } from "@/lib/gestion/reglements";
 import { enNombre } from "@/lib/gestion/mots";
 import { formatePrix } from "@/lib/prix";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    SAISIR UNE COMMANDE — ce que rendent public.gestion_saisie,
@@ -40,7 +41,7 @@ export type DeclinaisonSaisie = {
   /** Ce que chaque lieu en a, dans l'ordre de `tous_les_lieux` ; absent à un seul stock (…_comptoir_du_magasin). */
   par_lieu?: number[];
 };
-export type ProduitSaisie = { id: string; nom: string; marque: string | null; image: string | null; variantes: DeclinaisonSaisie[] };
+export type ProduitSaisie = { id: string; nom: string; marque: string | null; image: string | null; /** Retiré de la vitrine : l'équipe le vend encore (…_vendre_hors_vitrine). */ en_vitrine?: boolean; variantes: DeclinaisonSaisie[] };
 export type Saisie = {
   direction: boolean;
   /** Ce que le champ « Avoir ou code promo » peut prendre (…_avoir_au_comptoir) : le module Promotions, un avoir encore plein. */
@@ -133,7 +134,7 @@ export type Chiffrage = {
   par_lieu?: Record<string, number[]>;
 };
 
-const JOUR = new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Tunis", day: "numeric", month: "long", year: "numeric" });
+const JOUR = dateFr({ timeZone: "Africa/Tunis", day: "numeric", month: "long", year: "numeric" });
 /** « 1er janvier 2027 ». */
 export const jourAn = (iso: string): string => JOUR.format(new Date(iso)).replace(/^1 /, "1er ");
 

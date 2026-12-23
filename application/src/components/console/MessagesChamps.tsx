@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { REFUS_DE_PAGE, ecritSous, estChamp, montreLeChamp, vaAuChamp, type Champ } from "./ChampEnCause";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    LES MESSAGES DES CHAMPS (revue de Luna n° 2, G1) — un champ obligatoire
@@ -58,7 +59,7 @@ export function messageDuChamp(champ: Champ): string {
     // « Au moins 2027-01-04 » : une date se dit comme on la lit.
     if (champ.type === "date" && (v.rangeUnderflow || v.rangeOverflow)) {
       const borne = new Date(`${v.rangeUnderflow ? champ.min : champ.max}T12:00:00Z`);
-      if (!Number.isNaN(borne.getTime())) return `${v.rangeUnderflow ? "Pas avant" : "Pas après"} le ${new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(borne)}.`;
+      if (!Number.isNaN(borne.getTime())) return `${v.rangeUnderflow ? "Pas avant" : "Pas après"} le ${dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(borne)}.`;
     }
     if (v.rangeUnderflow) return `Au moins ${nombre(champ.min)}${unite}.`;
     if (v.rangeOverflow) return `Au plus ${nombre(champ.max)}${unite}.`;

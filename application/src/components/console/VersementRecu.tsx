@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Confirmation } from "@/components/console/Confirmation";
 import { etatVersement, nomTransporteur, type Versement } from "@/lib/gestion/encaissements";
 import { formateMontant, formatePrix } from "@/lib/prix";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    UN VERSEMENT REÇU, au journal des encaissements — ce qu'il couvre, ce que
@@ -10,7 +11,7 @@ import { formateMontant, formatePrix } from "@/lib/prix";
    annuler le versement ; ou bien on cesse de l'attendre, et l'écart reste.
    ========================================================================== */
 
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" });
+const JOUR = dateFr({ day: "numeric", month: "long", timeZone: "Africa/Tunis" });
 
 export function VersementRecu({ v, slug, action, saisit, aujourdhui, nomDe }: {
   v: Versement; slug: string; action: string; saisit: boolean;

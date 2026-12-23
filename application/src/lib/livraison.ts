@@ -1,4 +1,5 @@
 import { AUCUN_JOUR_FERME, estFerme, type JoursFermes } from "./jours";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    LA FENÊTRE DE LIVRAISON — « livré entre le jeu. 2 et le mar. 7 oct. » :
@@ -9,8 +10,8 @@ import { AUCUN_JOUR_FERME, estFerme, type JoursFermes } from "./jours";
    ========================================================================== */
 
 const JOUR_MS = 86_400_000;
-const JOUR = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", timeZone: "UTC" });
-const JOUR_MOIS = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const JOUR = dateFr({ weekday: "short", day: "numeric", timeZone: "UTC" });
+const JOUR_MOIS = dateFr({ weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const MOIS = new Intl.DateTimeFormat("fr-FR", { month: "numeric", timeZone: "UTC" });
 
 /** Aujourd'hui à Tunis, à midi UTC (l'arithmétique des jours sans fuseau). */
@@ -35,14 +36,9 @@ export function fenetreLivraison(min: number, max: number, maintenant = new Date
   return { du: joursOuvres(base, Math.max(1, min), fermes), au: joursOuvres(base, Math.max(1, min, max), fermes) };
 }
 
-/** « jeu. 1er oct. » : le premier du mois s'écrit « 1er ». */
-function jour(d: Date, format: Intl.DateTimeFormat): string {
-  return format.formatToParts(d).map((p) => (p.type === "day" && p.value === "1" ? "1er" : p.value)).join("");
-}
-
 /** « entre le jeu. 2 et le mar. 7 oct. », « le jeu. 1er oct. ». */
 export function texteFenetre({ du, au }: { du: Date; au: Date }): string {
-  if (du.getTime() === au.getTime()) return `le ${jour(au, JOUR_MOIS)}`;
+  if (du.getTime() === au.getTime()) return `le ${JOUR_MOIS.format(au)}`;
   const memeMois = MOIS.format(du) === MOIS.format(au);
-  return `entre le ${jour(du, memeMois ? JOUR : JOUR_MOIS)} et le ${jour(au, JOUR_MOIS)}`;
+  return `entre le ${(memeMois ? JOUR : JOUR_MOIS).format(du)} et le ${JOUR_MOIS.format(au)}`;
 }

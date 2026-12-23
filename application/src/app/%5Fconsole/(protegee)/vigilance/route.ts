@@ -1,10 +1,11 @@
 import { clientService } from "@/lib/console/service";
 import { ecriture, messageBase, vers } from "@/lib/console/http";
+import { dateFr } from "@/lib/dates";
 
 /* « À surveiller » : mettre un signal à plus tard (jusqu'à demain, ou pour
    une semaine), ou le reprendre. Pour toute l'équipe SkanEcom ; le journal
    le garde. On revient à l'accueil tel qu'il était (ses filtres). */
-const JOUR = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
+const JOUR = dateFr({ weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
 
 export async function POST(req: Request) {
   return ecriture(req, async ({ user, formulaire, ip }) => {

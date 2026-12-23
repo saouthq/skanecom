@@ -13,6 +13,7 @@ import { cadreDeGestion } from "@/lib/gestion/pages";
 import { adresseVitrine } from "@/lib/console/libelles";
 import { DIRECTION, delta, pourcent } from "@/lib/gestion/tableau";
 import { ETAPES, nomPage, nomSource, plusGrandePerte, type Parcours, type Visites } from "@/lib/gestion/visites";
+import { dateFr } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Visites" };
 
@@ -31,8 +32,8 @@ export const metadata: Metadata = { title: "Visites" };
    ========================================================================== */
 
 const PERIODES = [7, 30, 90] as const;
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
-const JOUR_LONG = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const JOUR = dateFr({ day: "numeric", month: "short", timeZone: "UTC" });
+const JOUR_LONG = dateFr({ weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 /** « mardi 13 octobre : 69 visiteurs, 157 pages vues, 1 commande » — la bulle et les lecteurs d'écran disent la même chose. */
 const jourLu = (j: { jour: string; visiteurs: number; vues: number; commandes: number }) =>
   `${JOUR_LONG.format(new Date(j.jour))} : ${j.visiteurs} visiteur${j.visiteurs > 1 ? "s" : ""}, ${j.vues} page${j.vues > 1 ? "s" : ""} vue${j.vues > 1 ? "s" : ""}${j.commandes ? `, ${j.commandes} commande${j.commandes > 1 ? "s" : ""}` : ""}`;

@@ -11,12 +11,13 @@ import { echeance, enCoursDit, enumere, jourEntier, partent, restent, type Depar
 import { enNombre } from "@/lib/gestion/mots";
 import { ExportEntier } from "@/components/console/ExportEntier";
 import { Icone } from "@/components/console/Icone";
+import { dateFr } from "@/lib/dates";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   return { title: await titreBoutique(params, "Départ") };
 }
 
-const QUAND = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
+const QUAND = dateFr({ day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
 const quand = (iso: string) => QUAND.format(new Date(iso)).replace(/^1 /, "1er ");
 
 /* LE DÉPART D'UNE BOUTIQUE (alpha, N065, N066, N067), en trois temps : fermer,

@@ -13,6 +13,7 @@ import { Icone } from "@/components/console/Icone";
 import { Semaine, TuileBoutique } from "@/components/console/TuileBoutique";
 import { SANS_FORMULE } from "@/lib/console/formules";
 import { Liste } from "@/components/console/Liste";
+import { dateFr } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Boutiques" };
 
@@ -29,7 +30,7 @@ const HEURE = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-dig
    que montre le filtre. Sur l'aperçu en ligne seulement
    (supabase/apercu/codes-demo.sql), les codes de connexion que Supabase
    aurait envoyés par SMS ou par e-mail. */
-const RETOUR = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
+const RETOUR = dateFr({ weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
 
 /** Mettre un signal à plus tard : jusqu'à demain, ou pour une semaine. Un
  *  menu qui se ferme comme les autres (Échap, clic dehors : FermeConfirmations). */

@@ -128,6 +128,29 @@ describe("Un devis est demandé", () => {
   });
 });
 
+describe("Un client signale un problème (bêta, Slim S011)", () => {
+  const sav = (d: Partial<DemandeAEcrire["demande"]> = {}) => pro(
+    { numero: "SAV-00001", commande: "KHE-2026-00012", photos: 2, message: "Le bord est ébréché.", contact: null, lignes: [{ nom: "Assiette creuse", detail: "Bleu", quantite: 1 }], ...d },
+    { id: 10, genre: "sav" },
+  );
+  test("ce qu'il dit, sur quel article, qui rappeler ; le bouton mène à la demande", () => {
+    const c = courrielPourEquipe(marque, sav(), "https://app.skanecom.tn");
+    expect(c.sujet).toBe("Service après-vente SAV-00001 : Bâtiplus SARL signale un problème");
+    expect(c.texte).toContain("sa commande KHE-2026-00012");
+    expect(c.texte).toContain("Son message :\nLe bord est ébréché.\n");
+    expect(c.texte).toContain("L'article :\n1 × Assiette creuse · Bleu\n");
+    expect(c.texte).toContain("+216 98 330 412");
+    expect(c.texte).toContain("Avec 2 photos");
+    expect(c.html).toContain("/gestion/khelil/sav/SAV-00001");
+  });
+  test("sans photo ni article lisible, il part quand même", () => {
+    const { texte } = courrielPourEquipe(marque, sav({ photos: 0, lignes: undefined, numero: undefined, commande: undefined }), null);
+    expect(texte).not.toContain("photo");
+    expect(texte).not.toContain("L'article :");
+    expect(courrielPourEquipe(marque, sav({ photos: 1, numero: undefined }), "https://app.skanecom.tn").texte).toContain("Avec une photo");
+  });
+});
+
 describe("Un devis est refusé par le client", () => {
   test("son numéro, sa raison, et le bouton vers le devis ; sans adresse, pas de bouton", () => {
     const refus = pro({ numero: "DEV-00003", message: "Trouvé moins cher", contact: null }, { id: 9, genre: "devis_reponse" });

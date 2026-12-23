@@ -82,6 +82,8 @@ export function GardeModifications() {
         e.stopImmediatePropagation();
         return;
       }
+      // Perdue, elle s'efface aussi de l'écran : la page suivante montrait un prix qui n'était pas gardé (bêta, Slim S001).
+      for (const x of autres) x.reset();
       for (const x of enCours) marque(x, false);
       marque(f, false);
       enCours.clear();

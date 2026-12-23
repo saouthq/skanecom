@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { achatsPourArrivage, etatAchats, libelleTaux, margeArticle, messageAchats, tauxMarge } from "@/lib/gestion/achats";
+import { achatsPourArrivage, boutiqueSansTva, etatAchats, libelleTaux, margeArticle, messageAchats, sansTva, tauxMarge } from "@/lib/gestion/achats";
 
 /* Les achats (prix d'achat, marges, fournisseurs) : le taux de marge et son
    libellé, les messages des refus, et ce que l'écran d'un arrivage reçoit.
@@ -85,9 +85,9 @@ describe("libelleTaux : le taux à la française", () => {
 
 describe("messageAchats : les mots des refus de la base", () => {
   test("chaque indice connu a sa phrase", () => {
-    expect(messageAchats("role", "x")).toBe("Seuls le propriétaire et l'administrateur voient et changent les prix d'achat HT.");
+    expect(messageAchats("role", "x")).toBe("Seuls le propriétaire et l'administrateur voient et changent les prix d'achat.");
     expect(messageAchats("coupe", "x")).toBe("Le suivi des achats est coupé : allumez-le dans Réglages → Stock et achats.");
-    expect(messageAchats("prix_achat", "x")).toBe("Prix d'achat HT illisible : écrivez par exemple 120,500.");
+    expect(messageAchats("prix_achat", "x")).toBe("Prix d'achat illisible : écrivez par exemple 120,500.");
     expect(messageAchats("nom", "x")).toBe("Le nom du fournisseur : de 2 à 80 caractères.");
     expect(messageAchats("double", "x")).toBe("Un fournisseur porte déjà ce nom.");
     expect(messageAchats("etat", "x")).toBe("Cet arrivage est déjà reçu ou annulé.");
@@ -143,20 +143,34 @@ describe("achatsPourArrivage : ce que le formulaire d'un arrivage reçoit", () =
       fournisseur_id: "f1",
       prix: { v1: 120_500 },
       couts: { v1: 118_000, v2: null },
+      sans_tva: false,
     });
-    expect(appels.map((a) => a.nom).sort()).toEqual(["gestion_achats_etat", "gestion_arrivages_achats", "gestion_couts"]);
+    expect(appels.map((a) => a.nom).sort()).toEqual(["gestion_achats_etat", "gestion_arrivages_achats", "gestion_couts", "gestion_tva_etat"]);
     expect(appels.every((a) => a.args.p_boutique_id === "b-1")).toBe(true);
   });
 
   test("un nouvel arrivage (sans identifiant) : les fournisseurs, aucun choisi, aucun prix", async () => {
-    const { sb } = fauxClient({ gestion_achats_etat: { lisible: true }, gestion_arrivages_achats: achats, gestion_couts: {} });
-    expect(await achatsPourArrivage(sb, "b-1")).toEqual({ fournisseurs: achats.fournisseurs, fournisseur_id: null, prix: {}, couts: {} });
+    const { sb } = fauxClient({ gestion_achats_etat: { lisible: true }, gestion_arrivages_achats: achats, gestion_couts: {}, sans_tva: false });
+    expect(await achatsPourArrivage(sb, "b-1")).toEqual({ fournisseurs: achats.fournisseurs, fournisseur_id: null, prix: {}, couts: {}, sans_tva: false });
   });
 
   test("un arrivage inconnu, ou une base muette : des valeurs vides, jamais une erreur", async () => {
     const { sb } = fauxClient({ gestion_achats_etat: { lisible: true }, gestion_arrivages_achats: achats });
-    expect(await achatsPourArrivage(sb, "b-1", "inconnu")).toEqual({ fournisseurs: achats.fournisseurs, fournisseur_id: null, prix: {}, couts: {} });
+    expect(await achatsPourArrivage(sb, "b-1", "inconnu")).toEqual({ fournisseurs: achats.fournisseurs, fournisseur_id: null, prix: {}, couts: {}, sans_tva: false });
     const muette = fauxClient({ gestion_achats_etat: { lisible: true } });
-    expect(await achatsPourArrivage(muette.sb, "b-1", "a1")).toEqual({ fournisseurs: [], fournisseur_id: null, prix: {}, couts: {} });
+    expect(await achatsPourArrivage(muette.sb, "b-1", "a1")).toEqual({ fournisseurs: [], fournisseur_id: null, prix: {}, couts: {}, sans_tva: false });
+  });
+});
+
+describe("sansTva : une boutique qui ne s'occupe pas de TVA (bêta, Slim S007)", () => {
+  test("ni taux habituel, ni taux sur un seul article : pas de HT à l'écran", () => {
+    expect(sansTva({ defaut: null, articles: 16, avec_taux: 0 })).toBe(true);
+    expect(sansTva({ defaut: 19, articles: 16, avec_taux: 0 })).toBe(false);
+    expect(sansTva({ defaut: 0, articles: 16, avec_taux: 0 })).toBe(false);
+    expect(sansTva({ defaut: null, articles: 16, avec_taux: 1 })).toBe(false);
+  });
+  test("état illisible : on garde les mots HT et TTC", async () => {
+    expect(sansTva(null)).toBe(false);
+    expect(await boutiqueSansTva(fauxClient({}).sb, "b-1")).toBe(false);
   });
 });

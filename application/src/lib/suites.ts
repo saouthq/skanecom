@@ -1,6 +1,7 @@
 import { contactQuiChange } from "./contact-change";
 import { t } from "./i18n";
 import { formatePrix } from "./prix";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    CE QUI SUIT LA COMMANDE, VU DU CLIENT (private.commande_pour_acheteur) — sa
@@ -50,7 +51,7 @@ export type SuitesClient = {
 /** L'écart d'un échange contre moins cher : combien, et comment il revient. */
 export type RenduDit = { montant_millimes: number; mode: string; code: string | null };
 
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" });
+const JOUR = dateFr({ day: "numeric", month: "long", timeZone: "Africa/Tunis" });
 export const jourDit = (iso: string): string => JOUR.format(new Date(iso)).replace(/^1 /, "1er ");
 const HEURE = new Intl.DateTimeFormat("fr-FR", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Tunis" });
 /** « 5 janvier à 9 h 05 » */

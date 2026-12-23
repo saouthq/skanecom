@@ -12,6 +12,7 @@ import { phraseFacture, phraseRendu, type FactureDite, type RenduDit } from "@/l
 import { envoyer } from "./envoi";
 import { marqueDeBoutique } from "./messages";
 import { rendre, type Contenu, type Courriel, type Marque } from "./modele";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    LES E-MAILS DE COMMANDE (migration …_courriels_commandes) — au client à
@@ -66,7 +67,7 @@ export type CourrielDu = {
 };
 
 const tc = () => t.courriels.commande;
-const JOUR_AN = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
+const JOUR_AN = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
 
 /** L'adresse d'un hôte (« maymar.tn », « maymar.localhost » en local). */
 export function adresseHote(hote: string | null | undefined): string | null {

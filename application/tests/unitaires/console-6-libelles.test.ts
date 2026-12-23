@@ -99,8 +99,8 @@ describe("jourCourt", () => {
   });
   test("les mois courts du français : mai, juin, juil., déc.", () => {
     expect(jourCourt("2026-05-03")).toBe("3 mai");
-    expect(jourCourt("2026-06-01")).toBe("1 juin");
-    expect(jourCourt("2026-07-01")).toBe("1 juil.");
+    expect(jourCourt("2026-06-01")).toBe("1er juin");
+    expect(jourCourt("2026-07-01")).toBe("1er juil.");
     expect(jourCourt("2026-12-31")).toBe("31 déc.");
   });
   test("une date avec heure garde son jour écrit, quel que soit le fuseau", () => {

@@ -74,7 +74,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
         const brut = texte(`p:${l.variante_id}`);
         if (!brut) continue;
         const m = millimes(brut);
-        if (m === null || Number.isNaN(m)) return retour(`« ${r.nom} » enregistré, mais un prix d'achat HT est illisible (écrivez par exemple 120,500) : corrigez-le ici.`, false, `${base}/${r.id}`);
+        if (m === null || Number.isNaN(m)) return retour(`« ${r.nom} » enregistré, mais un prix d'achat est illisible (écrivez par exemple 120,500) : corrigez-le ici.`, false, `${base}/${r.id}`);
         prixLignes.push({ variante_id: l.variante_id, prix_achat: m });
       }
       const fournisseur = texte("fournisseur_id");

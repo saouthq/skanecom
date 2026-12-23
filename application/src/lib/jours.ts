@@ -1,3 +1,4 @@
+import { dateFr } from "@/lib/dates";
 /* ============================================================================
    LES JOURS OÙ L'ON NE LIVRE PAS — les fêtes tunisiennes à date fixe, et ceux
    que la boutique ajoute (réglage livraison.jours_fermes : les fêtes du
@@ -70,7 +71,7 @@ export function jourHegire(d: Date): { mois: number; jour: number } | null {
   return { mois: p.month, jour: p.day };
 }
 
-const JOUR = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const JOUR = dateFr({ weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const jourClair = (x: string) => JOUR.format(new Date(`${x}T12:00:00Z`));
 /** « mer. 10 mars 2027 », « du mer. 10 mars 2027 au jeu. 11 mars 2027 ». */
 export const periodeClaire = (f: Pick<Fermeture, "du" | "au">): string => (f.du === f.au ? jourClair(f.du) : `du ${jourClair(f.du)} au ${jourClair(f.au)}`);

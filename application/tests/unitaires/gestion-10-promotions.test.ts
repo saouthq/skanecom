@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   ETATS_CODE, PEUT_PROMOUVOIR, TYPES_CODE, conditionsDe, jourLisible, messagePartage, messagePrixBarres, messagePromotions, offreDe, pluriel,
   type CodePromo, type EtatCode,
-  jourDeTunis, jusquA
+  jourDeTunis, jusquA, lignesDeSoldes, phraseCodes,
 } from "@/lib/gestion/promotions";
 
 /* Les promotions : codes promo (ce qu'ils offrent, leurs conditions, le
@@ -53,7 +53,7 @@ describe("jourLisible — « 12 octobre », l'année si ce n'est pas celle en co
   });
 
   test("le jour est lu tel quel, sans glisser d'un fuseau à l'autre : le 1er reste le 1er", () => {
-    expect(jourLisible("2026-03-01", MAINTENANT)).toBe("1 mars");
+    expect(jourLisible("2026-03-01", MAINTENANT)).toBe("1er mars");
     expect(jourLisible("2026-12-31", MAINTENANT)).toBe("31 décembre");
   });
 });
@@ -91,7 +91,7 @@ describe("conditionsDe — dans l'ordre où l'acheteur les rencontre", () => {
   });
 
   test("une période : du premier au dernier jour", () => {
-    expect(conditionsDe(code({ debut_jour: "2026-12-01", fin_jour: "2026-12-31" }), MAINTENANT)).toEqual(["du 1 décembre au 31 décembre"]);
+    expect(conditionsDe(code({ debut_jour: "2026-12-01", fin_jour: "2026-12-31" }), MAINTENANT)).toEqual(["du 1er décembre au 31 décembre"]);
   });
 
   test("une période qui déborde sur l'année suivante dit l'année de la fin", () => {
@@ -118,7 +118,7 @@ describe("conditionsDe — dans l'ordre où l'acheteur les rencontre", () => {
 
   test("tout ensemble, dans l'ordre : minimum, une fois, période, limite", () => {
     expect(conditionsDe(code({ minimum_millimes: 99000, une_fois_par_client: true, debut_jour: "2026-12-01", fin_jour: "2026-12-31", limite_utilisations: 200 }), MAINTENANT))
-      .toEqual(["dès 99,000 TND d'achat", "une fois par client", "du 1 décembre au 31 décembre", "200 utilisations au plus"]);
+      .toEqual(["dès 99,000 TND d'achat", "une fois par client", "du 1er décembre au 31 décembre", "200 utilisations au plus"]);
   });
 });
 
@@ -196,5 +196,30 @@ describe("le dernier jour d'une opération", () => {
   test("le jour est celui de Tunis : une heure avant minuit à Greenwich, on est déjà le lendemain", () => {
     expect(jourDeTunis(new Date("2026-12-31T22:59:59Z"))).toBe("2026-12-31");
     expect(jourDeTunis(new Date("2026-12-31T23:00:00Z"))).toBe("2027-01-01");
+  });
+});
+
+describe("l'aperçu d'une opération (bêta, Slim S032, S034)", () => {
+  const ligne = (nom: string, avant: number, apres: number, achat: number | null, tva: number | null = null) =>
+    ({ produit_id: nom, nom, avant, apres, versions: 1, achat, tva });
+  test("la marge qui reste, hors taxe quand le taux est connu ; ce qui se vend à perte d'abord", () => {
+    const vues = lignesDeSoldes({
+      declinaisons: 3, deja_soldees: 0, produits: 3, achats: true, codes: [],
+      lignes: [ligne("Nappe", 40000, 28000, 14000), ligne("Foulard", 14000, 11900, 10500, 19), ligne("Trousse", 9000, 6300, null)],
+    });
+    expect(vues.map((l) => l.nom)).toEqual(["Foulard", "Nappe", "Trousse"]);
+    // 11,900 TTC à 19 % : 10,000 hors taxe, moins cher que les 10,500 payés.
+    expect(vues[0]).toMatchObject({ taux: -5, perte: true });
+    expect(vues[1]).toMatchObject({ taux: 50, perte: false });
+    expect(vues[2]).toMatchObject({ taux: null, perte: false });
+  });
+  test("un code s'ajoute au prix baissé : le total, pas l'addition", () => {
+    expect(lisible(phraseCodes([{ code: "MERCI10", type: "pourcentage", valeur: 10 }], 30)))
+      .toBe("Le code MERCI10 (−10 %) s'ajoute à ces prix : −30 % puis −10 %, cela fait −37 % pour votre client.");
+    const deux = lisible(phraseCodes([{ code: "MOINS5", type: "montant", valeur: 5000 }, { code: "VIP20", type: "pourcentage", valeur: 20 }], 50));
+    expect(deux).toBe("Les codes MOINS5 (−5,000 TND) et VIP20 (−20 %) s'ajoutent à ces prix : −50 % puis −20 %, cela fait −60 % pour votre client.");
+    expect(lisible(phraseCodes([{ code: "MOINS5", type: "montant", valeur: 5000 }], 50))).toBe("Le code MOINS5 (−5,000 TND) s'ajoute à ces prix.");
+    const cinq = ["A", "B", "C", "D", "E"].map((c) => ({ code: c, type: "montant" as const, valeur: 1000 }));
+    expect(lisible(phraseCodes(cinq, 50))).toContain("et 2 autres s'ajoutent");
   });
 });

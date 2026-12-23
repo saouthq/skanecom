@@ -2526,6 +2526,16 @@ export const fr = {
       texte: (nom: string) => `${nom} n'a pas retenu votre devis.`,
       bouton: "Voir le devis",
     },
+    /** Une pièce arrivée cassée, un défaut : le client l'a signalé depuis sa commande (bêta, Slim S011). */
+    sav: {
+      sujet: (numero: string, nom: string) => `Service après-vente ${numero} : ${nom} signale un problème`,
+      apercu: (article: string) => `Sur ${article}.`,
+      titre: "Un client signale un problème",
+      texte: (nom: string, commande: string) => `${nom} vous écrit au sujet d'un article de sa commande ${commande}. Un appel le jour même rassure plus que tout.`,
+      article: "L'article",
+      photos: (n: number) => (n > 1 ? `Avec ${n} photos, à voir dans la demande.` : "Avec une photo, à voir dans la demande."),
+      bouton: "Voir la demande",
+    },
   },
 
   courrielDemande: {

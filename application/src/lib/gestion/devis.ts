@@ -9,6 +9,7 @@ import { lisReglement } from "@/lib/reglement";
 import { millimes } from "@/lib/console/import";
 import { formateMontant } from "@/lib/prix";
 import { htDe } from "@/lib/tva";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    LES DEVIS AU BACKOFFICE (module devis) — types, libellés et messages des
@@ -226,7 +227,7 @@ export function lisDevis(f: { get(cle: string): unknown; entries(): Iterable<[st
 
 /* ---- Ce qui manque --------------------------------------------------------- */
 
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
+const JOUR = dateFr({ day: "numeric", month: "long", timeZone: "UTC" });
 export const jourDevis = (iso: string) => JOUR.format(new Date(`${iso.slice(0, 10)}T12:00:00Z`));
 const s = (n: number) => (n > 1 ? "s" : "");
 

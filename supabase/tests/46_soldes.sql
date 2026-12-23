@@ -49,7 +49,7 @@ grant execute on all functions in schema pg_temp to anon, authenticated, service
 reset role;
 select results_eq($$ select private.prix_solde(189000, 30), private.prix_solde(95000, 25), private.prix_solde(8500, 30), private.prix_solde(200, 90) $$,
   $$ values (132000::bigint, 71000::bigint, 5900::bigint, 100::bigint) $$,
-  'au dinar en dessous (132,300 → 132 ; 71,250 → 71), au dixième sous 10 TND (5,950 → 5,9), jamais sous 100 millimes');
+  'au dinar en dessous (132,300 → 132 ; 71,250 → 71), au dixième quand le dinar changerait le pourcentage (5,950 → 5,9), jamais sous 100 millimes');
 
 -- ---------------------------------------------------------------------
 -- Module et rôles
@@ -71,13 +71,13 @@ select is(tests.indice($$ select pg_temp.lance('Soldes', 'cat_b', 30) $$), 'rayo
 select results_eq($$ select e ->> 'prix_barres', (select r ->> 'nom' from jsonb_array_elements(e -> 'rayons') r where r ->> 'id' = tests.id('cat_cabine')::text)
                        from (select public.gestion_soldes(tests.id('A')) e) x $$,
   $$ values ('false', 'Valises › Cabine') $$, 'l''écran sait que la vitrine cache les prix barrés, et nomme les sous-rayons');
-select results_eq($$ select (a ->> 'declinaisons')::integer, (a ->> 'produits')::integer, a #>> '{exemples,0,apres}'
+select results_eq($$ select (a ->> 'declinaisons')::integer, (a ->> 'produits')::integer, a #>> '{lignes,0,apres}'
                        from (select public.gestion_apercu_soldes(tests.id('A'), tests.id('cat_a'), 30) a) x $$,
   $$ values (2, 2, '132000') $$, 'l''aperçu : la valise et la petite cabine du sous-rayon, et leur prix remisé');
-select ok(coalesce(public.gestion_apercu_soldes(tests.id('A'), tests.id('cat_a'), 30) #>> '{exemples,0,nom}', '') <> '', 'l''exemple nomme son article');
+select ok(coalesce(public.gestion_apercu_soldes(tests.id('A'), tests.id('cat_a'), 30) #>> '{lignes,0,nom}', '') <> '', 'chaque ligne nomme son article');
 select is((pg_temp.lance('Soldes d''automne', 'cat_a', 30) ->> 'declinaisons')::integer, 2, 'lancée : deux déclinaisons remisées');
 select results_eq($$ select pg_temp.prix('variante_a'), pg_temp.prix('v_cabine'), pg_temp.prix('v_trousse') $$,
-  $$ values ('132000/189000', '66000/95000', '8500/-') $$,
+  $$ values ('132000/189000', '66500/95000', '8500/-') $$,
   'le prix remisé, l''ancien barré (95 TND, pas l''ancien barré de 120 TND) ; la trousse, hors rayon, ne bouge pas');
 select is((select prix_min_millimes from public.produits where id = tests.id('produit_a')), 132000::bigint, 'le « dès » du produit suit');
 select results_eq($$ select (a ->> 'declinaisons')::integer, (a ->> 'deja_soldees')::integer

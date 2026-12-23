@@ -15,7 +15,7 @@ import { formateMontant } from "@/lib/prix";
 import { texteBrut } from "@/lib/seo";
 import { paliersDe } from "@/lib/paliers";
 import { quand } from "@/lib/gestion/libelles";
-import { etatAchats, libelleTaux, margeArticle } from "@/lib/gestion/achats";
+import { boutiqueSansTva, etatAchats, libelleTaux, margeArticle } from "@/lib/gestion/achats";
 import { voirSurVitrine } from "@/lib/gestion/regard";
 import { ouvrirPourEquipe } from "@/components/console/PremiersPas";
 import { TAUX_TVA, htDe, libelleTva } from "@/lib/tva";
@@ -69,7 +69,7 @@ export default async function FicheProduitBackoffice({
   searchParams,
 }: {
   params: Promise<{ slug: string; id: string }>;
-  searchParams: Promise<{ ok?: string; erreur?: string; stock?: string; transfert?: string; toutes?: string; prevenir?: string; cree?: string; corriger?: string; ajouter?: string }>;
+  searchParams: Promise<{ ok?: string; erreur?: string; stock?: string; transfert?: string; toutes?: string; prevenir?: string; cree?: string; autre?: string; corriger?: string; ajouter?: string }>;
 }) {
   const [{ slug, id }, messages] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) notFound();
@@ -117,7 +117,8 @@ export default async function FicheProduitBackoffice({
   const f = data as FicheProduit;
   const lignesTechniques = ((technique as FicheTechnique | null)?.attributs ?? []);
   // Le prix d'achat de chaque déclinaison (réglage achats.suivi ; propriétaire et administrateur).
-  const achats = await etatAchats(sb, boutique.boutique_id);
+  const [achats, horsTva] = await Promise.all([etatAchats(sb, boutique.boutique_id), boutiqueSansTva(sb, boutique.boutique_id)]);
+  const ttc = horsTva ? "" : " TTC";
   const { data: lusCouts } = achats.lisible
     ? await sb.rpc("gestion_couts_produit", { p_boutique_id: boutique.boutique_id, p_produit_id: f.id })
     : { data: null };
@@ -169,6 +170,7 @@ export default async function FicheProduitBackoffice({
   const reception = `/gestion/${slug}/produits/reception?${new URLSearchParams({ q: f.nom, produit: id })}`;
   const stockTotal = actives.reduce((n, v) => n + v.stock, 0);
   const prixMin = actives.length ? Math.min(...actives.map((v) => v.prix)) : null;
+  const prixMax = actives.length ? Math.max(...actives.map((v) => v.prix)) : null;
   const maintenant = new Date();
   // La fiche sur la vitrine : ce que le client voit (un brouillon : l'aperçu n'existe pas encore).
   const hote = cadre?.boutique.hote_principal ?? null;
@@ -309,7 +311,7 @@ export default async function FicheProduitBackoffice({
               {suppression.devis.length ? ` dans ${pluriel(suppression.devis.length, "devis en cours", "devis en cours")} (${suppression.devis.slice(0, 3).join(", ")})` : ""}
               {suppression.devis.length && suppression.lots.length ? "," : ""}
               {suppression.lots.length ? ` dans le lot « ${suppression.lots[0]} »` : ""}.
-              {" "}{f.publie ? "Pour ne plus le vendre dès maintenant, décochez « En vitrine »." : "Il n'est pas en vitrine : personne ne peut plus le commander."}
+              {" "}{f.publie ? "Pour ne plus le vendre dès maintenant, décochez « En vitrine »." : "Il n'est pas en vitrine : vos clients ne peuvent plus le commander ; vous pouvez encore le vendre au magasin."}
             </p>
           )}
         </section>
@@ -336,8 +338,8 @@ export default async function FicheProduitBackoffice({
         description={
           <>
             <span className="tabular-nums">{stockTotal}</span> pièce{stockTotal > 1 ? "s" : ""} en stock ·{" "}
-            {actives.length > 1 || labels.length ? <>{versions(actives.length)}{f.publie ? " en vente" : ""}</> : f.publie ? "en vente" : "pas encore en vente"}
-            {prixMin !== null ? <> · dès <Prix millimes={prixMin} /></> : null}
+            {actives.length > 1 || labels.length ? <>{versions(actives.length)}{f.publie ? " en vente" : ""}</> : f.publie ? "en vente" : "pas en vitrine : vous seul pouvez le vendre, au magasin ou au téléphone"}
+            {prixMin !== null ? <> · {prixMax !== null && prixMax > prixMin ? "dès " : ""}<Prix millimes={prixMin} /></> : null}
             {f.variantes.length > actives.length ? <> · {f.variantes.length - actives.length} hors vente</> : null}
             {" · "}créé {quand(f.cree_le, maintenant)}
           </>
@@ -349,7 +351,7 @@ export default async function FicheProduitBackoffice({
             declencheur={<><Icone nom="copier" taille={14} /> Dupliquer</>}
             classeDeclencheur="btn btn-second"
             titre="Un article qui ressemble à celui-ci"
-            texte={`La copie reprend tout${labels.length ? `, ${titreVersions(labels).toLowerCase()} comprises` : ""}, sauf ses photos. Elle reste cachée : vous la renommez, puis vous la mettez en vitrine.`}
+            texte={`La copie reprend tout${labels.length ? ` (${titreVersions(labels).toLowerCase()}, prix)` : ""}, sauf ses photos. Elle reste cachée : vous la renommez, puis vous la mettez en vitrine.`}
             action={action}
             champs={{ action: "dupliquer" }}
             bouton="Créer la copie"
@@ -418,6 +420,7 @@ export default async function FicheProduitBackoffice({
             {messages.ok}
             {/* Créé à l'instant : son premier stock se tape d'un coup, dans ses cases. */}
             {messages.cree && stocke && f.variantes.length > 0 ? <>{" "}<a href="#prix">Dire combien vous en avez</a></> : null}
+            {messages.autre && modifie ? <>{" "}<Link href={`/gestion/${slug}/produits/nouveau`}>Créer un autre article</Link></> : null}
             {/* Une pièce attendue revenue en stock : prévenir ceux qui l'attendaient. */}
             {Number(messages.prevenir) > 0 ? (
               <>
@@ -690,7 +693,7 @@ export default async function FicheProduitBackoffice({
             <section className="carte" aria-labelledby="t-declinaisons">
               <div className="carte-tete">
                 <div>
-                  <h2 id="t-declinaisons" className="carte-titre-icone"><Icone nom="colis" /> {labels.length ? `${titreVersions(labels)}, une par une` : "Le prix et le reste"}</h2>
+                  <h2 id="t-declinaisons" className="carte-titre-icone"><Icone nom="colis" /> {labels.length ? `Le prix et le reste, par ${labels.map((l) => l.toLowerCase()).join(" et par ")}` : "Le prix et le reste"}</h2>
                   <p>Le prix, l&apos;alerte, le code-barres. Une réception, une casse, un retour : « Mouvement de stock ». Tout est gardé au journal.</p>
                 </div>
                 {stocke && f.variantes.length > 1 ? (
@@ -709,6 +712,7 @@ export default async function FicheProduitBackoffice({
                   <button type="submit" className="btn btn-second btn-petit">Enregistrer</button>
                   <p id="tva-aide" className="aide">
                     {tva !== null ? "Vos prix de vente sont TTC : ce taux donne le hors taxe, la marge et la facture."
+                      : horsTva ? <>Votre boutique ne s&apos;occupe pas de TVA : rien à choisir ici. Si cela change, indiquez-la <Link className="lien" href={lienReglages(slug, "tva")}>pour toute la boutique</Link>.</>
                       : achats.lisible ? <><b>Marge sur prix TTC : indiquez votre TVA.</b> Ici pour cet article, ou <Link className="lien" href={lienReglages(slug, "tva")}>pour toute la boutique</Link>.</>
                       : <>Vos prix de vente sont TTC. Le taux se choisit ici pour cet article, ou <Link className="lien" href={lienReglages(slug, "tva")}>pour toute la boutique</Link>.</>}
                   </p>
@@ -786,11 +790,11 @@ export default async function FicheProduitBackoffice({
                       </div>
                       <div className="var-corps">
                         {modifie ? (
-                          <form action={action} method="post" className="var-prix">
+                          <form action={action} method="post" className="var-prix" data-garde-choix="">
                             <input type="hidden" name="action" value="variante" />
                             <input type="hidden" name="variante_id" value={v.id} />
                             <div className="champ">
-                              <label htmlFor={`prix-${v.id}`}>Prix <span className="facultatif">TND TTC</span></label>
+                              <label htmlFor={`prix-${v.id}`}>Prix <span className="facultatif">TND{ttc}</span></label>
                               <input id={`prix-${v.id}`} name="prix" inputMode="decimal" required defaultValue={formateMontant(v.prix)}
                                      aria-describedby={tva !== null ? `ht-${v.id}` : undefined} />
                               {tva !== null ? <span id={`ht-${v.id}`} className="var-ht">{formateMontant(htDe(v.prix, tva)!)} HT</span> : null}
@@ -822,22 +826,22 @@ export default async function FicheProduitBackoffice({
                             </div>
                             {achats.lisible ? (
                               <div className="champ var-achat">
-                                <label htmlFor={`achat-${v.id}`} title="Ce que la pièce vous coûte hors taxe (moyenne des arrivages reçus) ; vide : inconnu">
-                                  Prix d&apos;achat <span className="facultatif">TND HT</span>
+                                <label htmlFor={`achat-${v.id}`} title={`Ce que la pièce vous coûte${horsTva ? "" : " hors taxe"} (moyenne des arrivages reçus) ; vide : inconnu`}>
+                                  Prix d&apos;achat <span className="facultatif">TND{horsTva ? "" : " HT"}</span>
                                 </label>
                                 <input id={`achat-${v.id}`} name="prix_achat" inputMode="decimal" placeholder="—"
                                        defaultValue={couts[v.id] !== null && couts[v.id] !== undefined ? formateMontant(couts[v.id]!) : ""}
                                        aria-describedby={`marge-${v.id}`} />
                                 <span id={`marge-${v.id}`} className={`var-marge${(marge(v).taux ?? 1) < 0 ? " var-marge-neg" : ""}`}
-                                      title={marge(v).surTtc ? "Calculée sur le prix TTC : indiquez la TVA de l'article" : "Calculée hors taxe"}>
-                                  marge {libelleTaux(marge(v).taux)}{marge(v).surTtc && marge(v).taux !== null ? " sur TTC" : ""}
+                                      title={horsTva ? "Ce qui reste du prix de vente, une fois l'achat payé" : marge(v).surTtc ? "Calculée sur le prix TTC : indiquez la TVA de l'article" : "Calculée hors taxe"}>
+                                  marge {libelleTaux(marge(v).taux)}{marge(v).surTtc && marge(v).taux !== null && !horsTva ? " sur TTC" : ""}
                                 </span>
                               </div>
                             ) : null}
                             {avecPrixPro ? (
                               <div className="champ var-pro">
                                 <label htmlFor={`pro-${v.id}`} title="Le prix des comptes professionnels validés ; vide : ils paient le prix public">
-                                  Prix pro <span className="facultatif">TND TTC</span>
+                                  Prix pro <span className="facultatif">TND{ttc}</span>
                                 </label>
                                 <input id={`pro-${v.id}`} name="prix_pro" inputMode="decimal" defaultValue={v.prix_pro ? formateMontant(v.prix_pro) : ""} placeholder="—" />
                                 {tva !== null && v.prix_pro ? <span className="var-ht">{formateMontant(htDe(v.prix_pro, tva)!)} HT</span> : null}

@@ -1,4 +1,5 @@
 import { reperes } from "@/lib/gestion/tableau";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    CE QUI ACCOMPAGNE UN GRAPHIQUE JOUR PAR JOUR (.tb-barres : tableau de bord,
@@ -7,7 +8,7 @@ import { reperes } from "@/lib/gestion/tableau";
    `aria-label`, et `data-bord` : aux bouts, la bulle s'appuie au bord.
    ========================================================================== */
 
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
+const JOUR = dateFr({ day: "numeric", month: "short", timeZone: "UTC" });
 const JOUR_COURT = new Intl.DateTimeFormat("fr-FR", { weekday: "short", timeZone: "UTC" });
 
 export const bordDe = (i: number, n: number): "debut" | "fin" | undefined => (i < n * 0.15 ? "debut" : i >= n * 0.85 ? "fin" : undefined);

@@ -15,10 +15,11 @@ import { PucesLieux } from "@/components/console/PucesLieux";
 import { lieuDemande } from "@/lib/gestion/lieux";
 import { enNombre } from "@/lib/gestion/mots";
 import { etatAchats } from "@/lib/gestion/achats";
+import { dateFr } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Stock" };
 
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" });
+const JOUR = dateFr({ day: "numeric", month: "long", timeZone: "Africa/Tunis" });
 
 /* ============================================================================
    LE STOCK, EN UN ÉCRAN — ce que le commerçant demande le lundi matin :
@@ -55,7 +56,10 @@ export default async function Stock({ params, searchParams }: { params: Promise<
   const c = t.chiffres;
   const reserve = c.reserve ?? 0;
   const rupturesACommander = c.ruptures_a_commander ?? Math.min(c.ruptures, c.a_commander);
-  const bientot = Math.max(0, c.a_commander - rupturesACommander);
+  // Trois raisons d'être là : en rupture, plus de trois semaines de ventes devant soi, ou seulement sous son seuil d'alerte (bêta, Slim S016).
+  const bientot = c.bientot ?? Math.max(0, c.a_commander - rupturesACommander);
+  const sousSeuil = Math.max(0, c.a_commander - rupturesACommander - bientot);
+  const enBas = bientot + sousSeuil;
   const enCommande = c.en_commande ?? 0;
   const horsVente = t.hors_vente ?? [];
   const pl = (n: number, un: string, plusieurs: string) => `${enNombre(n)} ${n > 1 ? plusieurs : un}`;
@@ -89,7 +93,7 @@ export default async function Stock({ params, searchParams }: { params: Promise<
             <p className="tb-valeur tabular-nums">{enNombre(c.a_commander)}</p>
             <p className="tb-detail">
               {c.a_commander
-                ? [rupturesACommander ? pl(rupturesACommander, "rupture", "ruptures") : null, bientot ? `${bientot} qui ne tiendr${bientot > 1 ? "ont" : "a"} pas trois semaines` : null].filter(Boolean).join(" + ")
+                ? [rupturesACommander ? pl(rupturesACommander, "rupture", "ruptures") : null, bientot ? `${bientot} qui ne tiendr${bientot > 1 ? "ont" : "a"} pas trois semaines` : null, sousSeuil ? `${sousSeuil} sous ${sousSeuil > 1 ? "leur" : "son"} seuil d'alerte` : null].filter(Boolean).join(" + ")
                 : "rien d'urgent"}
             </p>
             {enCommande ? <p className="tb-detail">{pl(enCommande, "autre déjà commandée", "autres déjà commandées")} (arrivage annoncé)</p> : null}
@@ -106,20 +110,20 @@ export default async function Stock({ params, searchParams }: { params: Promise<
           </Link>
         </section>
 
-        {achats.lisible ? <p className="discret st-marges"><Link className="lien" href={`/gestion/${slug}/marges`}>La valeur du stock au prix d&apos;achat HT, les marges</Link></p> : null}
+        {achats.lisible ? <p className="discret st-marges"><Link className="lien" href={`/gestion/${slug}/marges`}>La valeur du stock au prix d&apos;achat, les marges</Link></p> : null}
 
         <section className="carte" id="a-commander" aria-labelledby="t-a-commander">
           <div className="carte-tete">
             <div>
               <h2 id="t-a-commander" className="carte-titre-icone"><Icone nom="tendance" /> {ici ? `À réassortir à ${ici.nom}` : "À commander"}</h2>
-              <p>{ici ? <>Ce qui manque ici, au rythme de ses ventes. « Ailleurs » : vos autres magasins en ont, faites-les venir avant de commander.</> : <>Les ruptures, et ce qui ne tiendra pas trois semaines au rythme des ventes. Ajustez les quantités, puis envoyez le bon au fournisseur.</>}</p>
+              <p>{ici ? <>Ce qui manque ici, au rythme de ses ventes. « Ailleurs » : vos autres magasins en ont, faites-les venir avant de commander.</> : <>Les ruptures, ce qui ne tiendra pas trois semaines au rythme des ventes, et ce qui passe sous son seuil d&apos;alerte. Ajustez les quantités, puis envoyez le bon au fournisseur.</>}</p>
               {/* Le détail du calcul, pour qui le veut : replié, la liste commence plus haut (au téléphone surtout). */}
               {ici ? null : <details className="st-calcul">
                 <summary>Comment c&apos;est calculé</summary>
                 <p>
                   Chaque quantité proposée dit sa raison : 45 jours de ventes, repasser au-dessus du seuil d&apos;alerte, ou servir les clients qui attendent.
                   Ce qui est déjà commandé (un arrivage annoncé) est déduit. Une rupture qui ne se vend pas part décochée : à vous de voir.
-                  {c.bas > bientot ? ` ${pl(c.bas - bientot, "autre référence est", "autres références sont")} sous ${c.bas - bientot > 1 ? "leur" : "son"} seuil d'alerte sans vente récente : pas proposée${c.bas - bientot > 1 ? "s" : ""}.` : ""}
+                  {c.bas > enBas ? ` ${pl(c.bas - enBas, "autre référence est", "autres références sont")} sous ${c.bas - enBas > 1 ? "leur" : "son"} seuil d'alerte sans vente récente : pas proposée${c.bas - enBas > 1 ? "s" : ""}.` : ""}
                 </p>
               </details>}
             </div>
@@ -138,7 +142,7 @@ export default async function Stock({ params, searchParams }: { params: Promise<
                     <span className="ss-vignette" aria-hidden="true">{l.photo ? <Image src={urlFichier(l.photo)} alt="" width={44} height={44} /> : null}</span>
                     <span className="ss-produit">
                       <Link href={`${catalogue}/${l.produit_id}#prix`}><span className="ss-nom">{l.nom}</span>{l.libelle ? <b className="ss-decl">{l.libelle}</b> : null}</Link>
-                      <span className="discret">{[l.sku, l.vendus ? `${pl(l.vendus, "vendue", "vendues")} ici en 60 jours` : null].filter(Boolean).join(" · ")}</span>
+                      <span className="discret">{[l.sku, l.vendus ? `${pl(l.vendus, "vendue", "vendues")} ici en ${l.jours ?? 60} jours` : null].filter(Boolean).join(" · ")}</span>
                     </span>
                     <span className="st-dort">
                       <b className="tabular-nums">{l.stock > 0 ? `${enNombre(l.stock)} ici` : "Aucune ici"}</b>

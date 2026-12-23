@@ -9,9 +9,9 @@ import { MAX_ENTREES, MAX_ETAPES, MAX_PARTENAIRES, MAX_SERVICES, STRUCTURES, typ
 /* Le composeur de l'accueil (backoffice) : la bibliothèque des sections, la
    forme envoyée à la base et ses contrôles, ce que la vitrine masquera. */
 
-type Infos = Pick<AccueilGestion, "code" | "rayons" | "pages" | "avis" | "marques" | "produits" | "catalogue">;
+type Infos = Pick<AccueilGestion, "code" | "rayons" | "pages" | "avis" | "marques" | "produits" | "en_avant" | "catalogue">;
 const infos = (autres: Partial<Infos> = {}): Infos => ({
-  code: "editorial", rayons: [], pages: [], avis: { actif: true, montrables: 0 }, marques: 0, produits: 0, catalogue: [], ...autres,
+  code: "editorial", rayons: [], pages: [], avis: { actif: true, montrables: 0 }, marques: 0, produits: 0, en_avant: 0, catalogue: [], ...autres,
 });
 
 describe("CHEMIN_PHOTO_CONSEIL : les couvertures de conseils que le backoffice retire du dépôt", () => {
@@ -593,6 +593,21 @@ describe("sectionMasquee : pourquoi la vitrine ne montrera pas une section", () 
     expect(sectionMasquee({ type: "selection", rayon: "sacs" }, infos({ produits: 4, rayons }))).toBeNull();
     expect(sectionMasquee({ type: "selection", rayon: "inconnu" }, infos({ produits: 4, rayons }))).toBeNull();
     expect(sectionMasquee({ type: "selection" }, infos({ produits: 4, rayons }))).toBeNull();
+  });
+
+  test("deux rangées de tout le catalogue qui montreraient les mêmes articles : la seconde est masquée (bêta, Slim S005)", () => {
+    const repetee = "Masquée : elle montrerait les mêmes articles que la rangée du dessus. Choisissez-lui un rayon, ou mettez des articles en avant (sur leur fiche).";
+    const premiere: SectionBrute = { type: "selection" }, nouveautes: SectionBrute = { type: "selection", tri: "nouveautes" };
+    expect(sectionMasquee(nouveautes, infos({ produits: 8 }), undefined, [premiere])).toBe(repetee);
+    // Trente articles, aucun en avant : « La sélection » montre déjà les derniers arrivés.
+    expect(sectionMasquee(nouveautes, infos({ produits: 30 }), undefined, [premiere])).toBe(repetee);
+    // Six en avant : deux rangées différentes. Mais pas avec un catalogue de neuf articles.
+    expect(sectionMasquee(nouveautes, infos({ produits: 30, en_avant: 6 }), undefined, [premiere])).toBeNull();
+    expect(sectionMasquee(nouveautes, infos({ produits: 9, en_avant: 6 }), undefined, [premiere])).toBe(repetee);
+    // La première rangée, ou une rangée d'un rayon : jamais.
+    expect(sectionMasquee(premiere, infos({ produits: 8 }), undefined, [])).toBeNull();
+    expect(sectionMasquee(nouveautes, infos({ produits: 8 }), undefined, [{ type: "selection", rayon: "robes" }])).toBeNull();
+    expect(sectionMasquee({ ...nouveautes, rayon: "robes" }, infos({ produits: 8 }), undefined, [premiere])).toBeNull();
   });
 
   test("au Studio, une sélection sans produit publié est simplement masquée — l'accueil Studio ne dit pas « Le catalogue arrive »", () => {

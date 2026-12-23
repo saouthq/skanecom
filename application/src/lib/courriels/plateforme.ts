@@ -205,6 +205,27 @@ export function courrielFermee(b: NouvelleBoutique & { effacerAvant: string }, k
   });
 }
 
+/** Le jour où tout le monde la voit : la première fois seulement (bêta, Slim S006). */
+export function courrielOuverte(b: { nom: string; lien: string; vitrine: string | null }, k: ContactSkanEcom): Courriel {
+  return rendre(MARQUE_PLATEFORME, {
+    sujet: `C'est ouvert : ${b.nom} est en ligne`,
+    apercu: "Tout le monde peut la voir et commander.",
+    titre: "Votre boutique est ouverte",
+    paragraphes: [
+      `La vitrine ${deNom(b.nom)} est en ligne : tout le monde peut la voir et commander, dès maintenant.`,
+      ...(b.vitrine ? [`Son adresse, à envoyer à vos clients : ${b.vitrine.replace(/^https?:\/\//, "")}`] : []),
+    ],
+    encarts: [{ titre: "Ce premier jour", lignes: [
+      "Envoyez le lien à vos proches et à vos clients : « Partager ma boutique », en haut d'« Aujourd'hui ».",
+      "Passez une commande vous-même, puis annulez-la : vous verrez ce que vos clients voient.",
+      "Pour qu'une commande vous sonne dans la poche : Mon compte, « Être prévenu sur cet appareil ».",
+    ] }],
+    bouton: { libelle: "Ouvrir mon backoffice", url: b.lien },
+    notes: [question(k)],
+    raison: RAISON_PROPRIETAIRE,
+  });
+}
+
 export function courrielRouverte(b: { nom: string; lien: string }, k: ContactSkanEcom): Courriel {
   return rendre(MARQUE_PLATEFORME, {
     sujet: `${b.nom} est de nouveau ouverte`,

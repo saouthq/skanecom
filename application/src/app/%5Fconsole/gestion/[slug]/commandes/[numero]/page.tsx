@@ -55,10 +55,11 @@ import { PEUT_SAISIR } from "@/lib/gestion/saisie";
 import { ouFaireLaFacture, type OuFacture } from "@/lib/gestion/facture-ou";
 import { phraseEcheance, type Echeance } from "@/lib/gestion/expiration";
 import { pastilleConfiance, type Confiance } from "@/lib/gestion/clients";
-import { etatAchats, libelleTaux, tauxMarge, type MargeCommande } from "@/lib/gestion/achats";
+import { boutiqueSansTva, etatAchats, libelleTaux, tauxMarge, type MargeCommande } from "@/lib/gestion/achats";
 import { lienReglages } from "@/lib/gestion/reglages-ecrans";
 import { TRANSPORTEURS, type CodeTransporteur } from "@/lib/transporteurs";
 import { Liste } from "@/components/console/Liste";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    LA FICHE D'UNE COMMANDE — en tête, le geste du moment, selon l'étape :
@@ -530,9 +531,12 @@ export default async function FicheCommande({
   const retractation = lueRetractation as { retractation_demandee_le: string | null; retractation_message: string | null; retractation_traitee_le: string | null; retractation_reponse: string | null; retractation_reponses: { le: string; texte: string }[]; facture_remise_le: string | null } | null;
   // La marge de la commande (réglage achats.suivi ; propriétaire et administrateur).
   const achats = await etatAchats(sb, boutique.boutique_id);
-  const { data: lueMarge } = achats.lisible
-    ? await sb.rpc("gestion_marge_commande", { p_boutique_id: boutique.boutique_id, p_numero: f.numero })
-    : { data: null };
+  const [{ data: lueMarge }, horsTva] = achats.lisible
+    ? await Promise.all([
+      sb.rpc("gestion_marge_commande", { p_boutique_id: boutique.boutique_id, p_numero: f.numero }),
+      boutiqueSansTva(sb, boutique.boutique_id),
+    ])
+    : [{ data: null }, false];
   // Annulée ou refusée, elle n'a rien rapporté : pas de marge à montrer (bêta, Slim S017).
   const marge = f.statut === "annulee" || f.statut === "refusee" ? null : lueMarge as MargeCommande | null;
   // Qui s'en occupe (la répartition dans l'équipe, migration 125500).
@@ -1508,7 +1512,7 @@ export default async function FicheCommande({
                     <dt>
                       {marge.lignes_sans_tva === 0 ? "Marge hors taxe sur les articles" : "Marge sur les articles"}
                       {marge.lignes_sans_cout ? <span className="discret"> ({marge.lignes_sans_cout} sans prix d&apos;achat)</span> : null}
-                      {marge.lignes_sans_tva ? (
+                      {marge.lignes_sans_tva && !horsTva ? (
                         <span className="bo-marge-tva discret">
                           marge sur prix TTC{marge.lignes_sans_tva + marge.lignes_sans_cout < marge.lignes ? ` pour ${marge.lignes_sans_tva} article${marge.lignes_sans_tva > 1 ? "s" : ""}` : ""} : <Link href={lienReglages(slug, "tva")}>indiquez votre TVA</Link>
                         </span>
@@ -1522,7 +1526,7 @@ export default async function FicheCommande({
                 ) : marge && marge.lignes > 0 ? (
                   <div className="bo-marge">
                     <dt>Marge</dt>
-                    <dd className="discret">prix d&apos;achat HT inconnus</dd>
+                    <dd className="discret">prix d&apos;achat inconnus</dd>
                   </div>
                 ) : null}
               </dl>
@@ -1597,7 +1601,7 @@ export default async function FicheCommande({
                   {/* À confirmer, l'étape d'appel le dit déjà ; ensuite, c'est ici que le préparateur le lit. */}
                   {aConfirmer && peut(role, CONFIRMER) ? null : <ASavoir nomDe={nomDe} client={f.client} maintenant={maintenant} />}
                   <p className="text-petit discret mt-3 bo-client-depuis">
-                    Client depuis le {new Date(f.client.depuis).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" })}
+                    Client depuis le {dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" }).format(new Date(f.client.depuis))}
                     {ecranFerme(boutique, `/gestion/${slug}/clients`) ? null : (
                       <Link href={`/gestion/${slug}/clients/${f.client.telephone.replace(/\D/g, "")}`} className="lien">Voir sa fiche <Icone nom="droite" taille={12} /></Link>
                     )}

@@ -14,6 +14,7 @@ import { aRemettre, piecesEnClair, RENDU_PAR, type EchangeLu } from "@/lib/gesti
 import { ouPrendre, sommePrises, type ChoixLieu, type Prise } from "@/lib/gestion/lieux";
 import { parMoyen, type ReglementConvenu } from "@/lib/reglement";
 import { aEncaisser as sommeDue, lienTournee, messagesTournee } from "@/lib/gestion/tournee";
+import { dateFr } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Bordereaux" };
 
@@ -58,7 +59,7 @@ type Donnees = {
   a_envoyer?: (ArticleAPrendre & { numero: string; quantite: number; vers: string })[] | null;
 };
 
-const DATE = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
+const DATE = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
 
 /* ============================================================================
    LES BORDEREAUX DE LIVRAISON (B5, en attendant les transporteurs branchés)

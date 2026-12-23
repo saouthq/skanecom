@@ -75,7 +75,7 @@ const commande = (q) => q(A) * A.achat + q(S) * S.achat;
 /* Les jours, à Tunis, comme l'écran les écrit (lib/gestion/arrivages.ts). */
 const jourTunis = (dans = 0) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date(Date.now() + dans * 86_400_000));
 const JOUR = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Tunis" });
-const jourArrivage = (d) => JOUR.format(new Date(`${d}T12:00:00`));
+const jourArrivage = (d) => JOUR.format(new Date(`${d}T12:00:00`)).replace(/\b1 /, "1er ");
 /* Un montant lu à l'écran (« 1 075,000 TND ») → des millimes. */
 const millimes = (texte) => {
   const n = Number(String(texte).replace(/[^\d]/g, ""));
@@ -485,7 +485,7 @@ await etape("changer l'arrivage : la date glisse, une quantité revue par le fou
   const texte = espaces(await c.innerText());
   verifie(texte.includes("Dans 12 jours") && texte.includes("5 attendues") && texte.includes("11 pièces")
     && millimes((await c.locator(".ar-achat").innerText()).split("Commande de")[1] ?? "") === commande((x) => x.change),
-    `la carte suit : dans 12 jours, 5 grandes valises, ${montant(commande((x) => x.change))} TND HT au prix d'achat`);
+    `la carte suit : dans 12 jours, 5 grandes valises, ${montant(commande((x) => x.change))} TND au prix d'achat`);
   await c.scrollIntoViewIfNeeded();
   await capture(page, "achats-arrivage-change");
 });
@@ -607,8 +607,8 @@ await etape("la fiche de chaque article : stock, prix d'achat moyen, marge", asy
     const cout = millimes(await v.locator(`[id="achat-${a.vid}"]`).inputValue());
     const marge = espaces(await v.locator(`[id="marge-${a.vid}"]`).innerText());
     verifie(cout === a.cout, `${x.sku} : prix d'achat moyen ${cout / 1000} TND (attendu ${a.cout / 1000})`);
-    // Maymar n'a pas de taux de TVA : la marge se compte sur le prix TTC, et le dit.
-    verifie(marge === `marge ${taux(prix, a.cout)} sur TTC`, `${x.sku} : la marge sur ${prix / 1000} TND se lit à côté, dite sur TTC (« ${marge} »)`);
+    // Maymar ne s'occupe pas de TVA : ni HT ni TTC, ce qu'elle vend moins ce qu'elle a payé (bêta, Slim S007).
+    verifie(marge === `marge ${taux(prix, a.cout)}`, `${x.sku} : la marge sur ${prix / 1000} TND se lit à côté (« ${marge} »)`);
     const stock = Number((await v.locator(".var-qte b").innerText()).trim());
     verifie(stock === a.apres, `${x.sku} : ${stock} en stock sur la fiche (attendu ${a.apres})`);
     a.ici = Number((await v.locator(".var-lieux li", { hasText: cible }).locator("b").innerText().catch(() => "-1")).trim());
@@ -618,10 +618,11 @@ await etape("la fiche de chaque article : stock, prix d'achat moyen, marge", asy
 });
 
 await etape("la TVA de l'article : le hors taxe sous le prix, la marge juste, le réglage de la boutique", async () => {
-  // Sur la fiche ouverte (la cabine souple) : sans taux, l'écran le réclame ; à 19 %, la marge passe au hors taxe.
+  // Sur la fiche ouverte (la cabine souple) : sans taux, l'écran ne réclame rien ; à 19 %, la marge passe au hors taxe.
   const a = art[S.sku];
   const v = page.locator(".var", { has: page.locator(`[id="achat-${a.vid}"]`) });
-  verifie(espaces(await page.locator("#tva").innerText()).includes("Marge sur prix TTC : indiquez votre TVA."), "sans taux, la fiche réclame la TVA");
+  verifie(espaces(await page.locator("#tva").innerText()).includes("Votre boutique ne s'occupe pas de TVA : rien à choisir ici."), "sans taux, la fiche ne réclame pas de TVA");
+  verifie(!/\b(HT|TTC)\b/.test(await v.innerText()), "et ne parle ni de HT ni de TTC");
   const prix = millimes(await v.locator("input[name=prix]").inputValue());
   const ht = (taux) => Math.round((prix * 100) / (100 + taux));
   await page.locator("#tva-taux").selectOption("19");
@@ -647,6 +648,10 @@ await etape("la TVA de l'article : le hors taxe sous le prix, la marge juste, le
   await section.locator("#tva-defaut").selectOption("");
   await envoie(section.getByRole("button", { name: "Enregistrer" }));
   verifie(await section.locator(".ui-etat").first().innerText() === "Non suivie", "le taux de la boutique retiré, comme au départ");
+  await page.goto(`${B}/marges`, { waitUntil: "networkidle" });
+  verifie(await page.locator("#mg-tva").count() === 0 && !/\b(HT|TTC)\b/.test(await page.locator(".mg-table thead").innerText())
+    && espaces(await page.locator("main").innerText()).includes("Votre boutique ne s'occupe pas de TVA"),
+    "sans TVA, les marges ne réclament rien et ne parlent ni de HT ni de TTC");
 });
 
 await etape("le poids d'une pièce : sur la fiche, en kg ou en g, et la liste de celles qui n'en ont pas", async () => {
@@ -1339,7 +1344,7 @@ await etape("leur fiche : le stock et le prix d'achat d'avant", async () => {
     await onglet(page, "Prix et stock");
     const relu = await champ.inputValue();
     const marge = espaces(await v.locator(".var-marge").innerText());
-    verifie((a.coutAvant === null ? relu === "" : millimes(relu) === a.coutAvant) && marge === `marge ${a.coutAvant === null ? "—" : `${taux(prix, a.coutAvant)} sur TTC`}`,
+    verifie((a.coutAvant === null ? relu === "" : millimes(relu) === a.coutAvant) && marge === `marge ${a.coutAvant === null ? "—" : taux(prix, a.coutAvant)}`,
       `${x.sku} : le prix d'achat d'avant, ${a.coutAvant === null ? "aucun" : `${a.coutAvant / 1000} TND`} (« ${relu || "vide"} », « ${marge} »)`);
   }
 });

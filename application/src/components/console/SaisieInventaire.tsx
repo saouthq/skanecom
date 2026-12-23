@@ -8,6 +8,7 @@ import { MOT_ENTIER, QUANTITE, quantiteIllisible, saisieQuantite } from "@/lib/g
 import { Icone } from "./Icone";
 import { ScanCode, type Lecture } from "./ScanCode";
 import { PAS_DE_LISTE, Suite } from "./Suite";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    L'INVENTAIRE EN SÉRIE (Stock › Faire un inventaire) — une ligne par
@@ -41,7 +42,7 @@ const A_CHERCHER = 20;
 type Groupe = { debut: number; lignes: Ligne[] };
 const enCases = (g: Groupe) => g.lignes.length >= 4 && g.lignes.every((l) => l.libelle && l.libelle.length <= 14);
 
-const LE = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
+const LE = dateFr({ weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
 
 export function SaisieInventaire({ action, lignes, codes = {}, fiches, boutique, lieu = null, reponse = null }: {
   action: string; lignes: Ligne[];

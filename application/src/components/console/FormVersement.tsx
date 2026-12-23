@@ -4,6 +4,7 @@ import { useId, useMemo, useState } from "react";
 import { formateMontant, formatePrix } from "@/lib/prix";
 import { millimes } from "@/lib/console/import";
 import { compteDuVersement, joursDepuis, type ColisARecevoir } from "@/lib/gestion/encaissements";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    UN VERSEMENT D'UN LIVREUR — rapprocher son bordereau des colis livrés.
@@ -28,8 +29,8 @@ import { compteDuVersement, joursDepuis, type ColisARecevoir } from "@/lib/gesti
    (Retours.tsx), le versement enregistré remet le formulaire à zéro.
    ========================================================================== */
 
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "Africa/Tunis" });
-const JOUR_LONG = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
+const JOUR = dateFr({ day: "numeric", month: "short", timeZone: "Africa/Tunis" });
+const JOUR_LONG = dateFr({ day: "numeric", month: "long", timeZone: "UTC" });
 const ISO = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });
 
 /** Le lundi de la semaine d'une date (AAAA-MM-JJ, à l'heure de Tunis). */

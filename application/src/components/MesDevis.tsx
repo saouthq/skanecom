@@ -10,6 +10,7 @@ import { ventilation } from "@/lib/tva";
 import { finProche } from "@/lib/devis-lien";
 import { aLaLivraison, direReglement, jourLong, type Reglement } from "@/lib/reglement";
 import { TotauxTva } from "./TotauxTva";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    MES DEVIS (module devis) — dans « Mes commandes » : chaque demande et où
@@ -56,7 +57,7 @@ type Devis = {
   lignes: LigneDevis[];
 };
 
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
+const JOUR = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
 const jour = (iso: string) => JOUR.format(new Date(iso.length === 10 ? `${iso}T12:00:00` : iso));
 
 export function MesDevis({ boutiqueId }: { boutiqueId: string }) {

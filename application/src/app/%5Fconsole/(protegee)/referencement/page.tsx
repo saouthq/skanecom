@@ -10,6 +10,7 @@ import { etatCompte } from "@/lib/search-console";
 import {
   bilanReferencement, domaineDe, liaisonSearchConsole, rangees, referencable, vitesseTelephone, type BoutiqueReferencement,
 } from "@/lib/console/referencement";
+import { dateFr } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Référencement" };
 
@@ -26,7 +27,7 @@ export const metadata: Metadata = { title: "Référencement" };
 
 const NOMBRE = new Intl.NumberFormat("fr-FR");
 const TONS = { vert: "ui-etat-vert", ambre: "ui-etat-ambre", rouge: "ui-etat-rouge", neutre: "" } as const;
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
+const JOUR = dateFr({ day: "numeric", month: "short", timeZone: "UTC" });
 
 function Oui({ oui, titre }: { oui: boolean; titre: string }) {
   return oui

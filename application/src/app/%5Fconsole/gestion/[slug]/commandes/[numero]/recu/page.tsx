@@ -7,12 +7,14 @@ import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { lieu, type Magasin } from "@/lib/commande";
+import { boutiqueSansTva } from "@/lib/gestion/achats";
 import { telephoneLisible } from "@/lib/gestion/libelles";
 import { urlFichier } from "@/lib/photos";
 import { formatePrix } from "@/lib/prix";
 import { aRemettre, type EtatEchange } from "@/lib/gestion/echange";
 import { ouFaireLaFacture, type EtatFacture } from "@/lib/gestion/facture-ou";
 import { direReglement, parMoyen, type ReglementConvenu } from "@/lib/reglement";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    LE REÇU D'UNE COMMANDE — à remettre au client : au comptoir surtout (il
@@ -69,8 +71,8 @@ const RENDU: Record<string, string> = { especes: "en espèces", virement: "par v
 
 type Facturation = { raison_sociale: string; matricule_fiscal: string; adresse: { ligne1: string; ville: string; code_postal: string | null } | null };
 
-const DATE_HEURE = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
-const DATE = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
+const DATE_HEURE = dateFr({ day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
+const DATE = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
 
 /** Le prix de l'article : celui du pack est fondu dans la ligne, le reçu le rend et montre le pack en remise. */
 function unitaire(l: Fiche["lignes"][number]): number {
@@ -87,7 +89,7 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
   const { slug, numero } = await params;
   const { boutique } = await exigeMembre(slug);
   const sb = await clientSession();
-  const [{ data, error }, { data: reglages }, { data: theme }, { data: fa }, { data: le }, { data: sf }, { data: df }] = await Promise.all([
+  const [{ data, error }, { data: reglages }, { data: theme }, { data: fa }, { data: le }, { data: sf }, { data: df }, horsTva] = await Promise.all([
     sb.rpc("gestion_commande", { p_boutique_id: boutique.boutique_id, p_numero: numero }),
     sb.from("reglages").select("cle, valeur").eq("boutique_id", boutique.boutique_id).in("cle", IDENTITE),
     sb.from("themes").select("logo_chemin, logo_ratio, logo_mode").eq("boutique_id", boutique.boutique_id).maybeSingle(),
@@ -95,6 +97,7 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
     sb.rpc("gestion_echange", { p_boutique_id: boutique.boutique_id, p_numero: numero }),
     sb.rpc("gestion_skanfact_commande", { p_boutique_id: boutique.boutique_id, p_numero: numero }),
     sb.rpc("gestion_formule", { p_boutique_id: boutique.boutique_id }),
+    boutiqueSansTva(sb, boutique.boutique_id),
   ]);
   if (error) throw new Error(`Commande illisible : ${error.message}`);
   if (!data) notFound();
@@ -248,7 +251,7 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
             <div><dt>Livraison{f.livraison.ville ? ` · ${lieu(f.livraison.ville, f.livraison.gouvernorat)}` : ""}</dt><dd>{f.frais_livraison_millimes > 0 ? <Prix millimes={f.frais_livraison_millimes} /> : "Offerte"}</dd></div>
           )}
           {ecartRendu ? <div><dt>{f.statut === "livree" || f.sur_place ? "Rendu" : "À rendre"} au client</dt><dd><Prix millimes={ecartRendu} /></dd></div> : null}
-          <div className="rcu-total"><dt>Total TTC</dt><dd><Prix millimes={totalTtc} /></dd></div>
+          <div className="rcu-total"><dt>{horsTva ? "Total" : "Total TTC"}</dt><dd><Prix millimes={totalTtc} /></dd></div>
           {parAvoir > 0 ? (
             <>
               <div><dt>Réglé avec un avoir <span className="rcu-code">({f.code_promo})</span></dt><dd><Prix millimes={-parAvoir} /></dd></div>

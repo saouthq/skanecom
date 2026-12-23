@@ -7,7 +7,7 @@ describe("jourArrivage : « jeudi 17 octobre », une date sans heure", () => {
   test("le jour de la semaine et le mois s'écrivent en toutes lettres, en français", () => {
     expect(jourArrivage("2024-10-17")).toBe("jeudi 17 octobre");
     expect(jourArrivage("2026-12-05")).toBe("samedi 5 décembre");
-    expect(jourArrivage("2027-01-01")).toBe("vendredi 1 janvier");
+    expect(jourArrivage("2027-01-01")).toBe("vendredi 1er janvier");
   });
 
   test("une date avec une heure garde son jour (seuls les dix premiers caractères comptent)", () => {

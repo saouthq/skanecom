@@ -1,3 +1,4 @@
+import { dateFr } from "@/lib/dates";
 /* ============================================================================
    LES COMMANDES QUI ATTENDENT L'ÉQUIPE D'UNE BOUTIQUE — ce que la base compte
    (private.commandes_en_attente), et quand le dire (alpha, clients N041 : cinq
@@ -37,7 +38,7 @@ export const relancesDites = (a: Pick<Attente, "relances">): string | null =>
 
 export const JOURS_ARRET = 3;
 const JOUR = 86_400_000;
-const LE = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" });
+const LE = dateFr({ day: "numeric", month: "long", timeZone: "Africa/Tunis" });
 const jours = (iso: string, maintenant: number) => Math.floor((maintenant - new Date(iso).getTime()) / JOUR);
 
 /** « 5 commandes à confirmer depuis 5 jours, 2 à préparer depuis 4 jours. Dernier geste de son équipe le 23 décembre.

@@ -6,7 +6,7 @@ import { EnTetePage } from "@/components/console/Coquille";
 import { Confirmation } from "@/components/console/Confirmation";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
-import { etatAchats, type Fournisseur } from "@/lib/gestion/achats";
+import { boutiqueSansTva, etatAchats, type Fournisseur } from "@/lib/gestion/achats";
 
 export const metadata: Metadata = { title: "Fournisseurs" };
 
@@ -54,7 +54,10 @@ export default async function Fournisseurs({ params, searchParams }: {
   // (allumé, mais réservé à la direction : le dire, plutôt que « fonction coupée »)
   if (achats.actif && !achats.lisible) redirect(`/gestion/${slug}/produits?reserve=fournisseurs`);
   if (!achats.lisible) notFound();
-  const { data, error } = await sb.rpc("gestion_fournisseurs", { p_boutique_id: boutique.boutique_id });
+  const [{ data, error }, horsTva] = await Promise.all([
+    sb.rpc("gestion_fournisseurs", { p_boutique_id: boutique.boutique_id }),
+    boutiqueSansTva(sb, boutique.boutique_id),
+  ]);
   if (error) throw new Error(`Fournisseurs illisibles : ${error.message}`);
   const liste = data as Fournisseur[];
   const action = `${catalogue}/fournisseurs/action`;
@@ -86,7 +89,7 @@ export default async function Fournisseurs({ params, searchParams }: {
             <dl className="frn-faits">
               <div><dt>Arrivages attendus</dt><dd className="tabular-nums">{f.attendus}</dd></div>
               <div><dt>Pièces à recevoir</dt><dd className="tabular-nums">{f.pieces_attendues}</dd></div>
-              <div><dt>Reste à recevoir</dt><dd>{f.montant_attendu ? <><Prix millimes={f.montant_attendu} /> HT</> : <span className="discret">—</span>}</dd></div>
+              <div><dt>Reste à recevoir</dt><dd>{f.montant_attendu ? <><Prix millimes={f.montant_attendu} />{horsTva ? "" : " HT"}</> : <span className="discret">—</span>}</dd></div>
               <div><dt>Arrivages reçus</dt><dd className="tabular-nums">{f.recus}</dd></div>
             </dl>
             <details className="frn-pli" open={v.f === f.id ? true : undefined}>

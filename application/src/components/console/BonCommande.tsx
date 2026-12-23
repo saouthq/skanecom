@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import type { LigneACommander } from "@/lib/gestion/stock";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    LE BON DE COMMANDE FOURNISSEUR (écran Stock) — les pièces à commander,
@@ -34,7 +35,7 @@ export function BonCommande({ boutique, lignes, arrivage }: {
   const montrees = origine === null ? lignes : lignes.filter((l) => origineDe(l) === origine);
   const choisies = montrees.filter((l) => gardees.has(l.variante_id) && (qte[l.variante_id] ?? 0) > 0);
   const pieces = choisies.reduce((s, l) => s + (qte[l.variante_id] ?? 0), 0);
-  const date = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric" }).format(new Date());
+  const date = dateFr({ day: "numeric", month: "long", year: "numeric" }).format(new Date());
   const nomDe = (l: Ligne) => `${l.nom}${l.libelle ? ` · ${l.libelle}` : ""}`;
 
   function texte() {
@@ -49,7 +50,7 @@ export function BonCommande({ boutique, lignes, arrivage }: {
   }
   function csv() {
     const echappe = (x: string) => `"${x.replace(/"/g, '""')}"`;
-    const corps = ["Référence;Produit;Quantité;Stock actuel;Vendus (60 j)", ...choisies.map((l) => [l.sku ?? "", nomDe(l), qte[l.variante_id], l.stock, l.vendus].map((x) => echappe(String(x))).join(";"))].join("\r\n");
+    const corps = ["Référence;Produit;Quantité;Stock actuel;Vendus (60 j au plus)", ...choisies.map((l) => [l.sku ?? "", nomDe(l), qte[l.variante_id], l.stock, l.vendus].map((x) => echappe(String(x))).join(";"))].join("\r\n");
     const url = URL.createObjectURL(new Blob(["﻿" + corps], { type: "text/csv;charset=utf-8" }));
     const a = Object.assign(document.createElement("a"), { href: url, download: `bon-de-commande-${new Date().toISOString().slice(0, 10)}.csv` });
     document.body.append(a); a.click(); a.remove();
@@ -97,7 +98,7 @@ export function BonCommande({ boutique, lignes, arrivage }: {
                   {l.stock === 0 ? "En rupture" : `${l.stock} en stock`}
                 </b>
                 <span className="discret tabular-nums">
-                  {l.vendus} vendu{l.vendus > 1 ? "s" : ""} en 60 j{l.couverture_jours !== null && l.stock > 0 ? ` · ≈ ${l.couverture_jours} j` : ""}
+                  {l.vendus} vendu{l.vendus > 1 ? "s" : ""} en {l.jours ?? 60} j{l.couverture_jours !== null && l.stock > 0 ? ` · ≈ ${l.couverture_jours} j` : ""}
                   {l.attendent ? ` · ${l.attendent} client${l.attendent > 1 ? "s" : ""} attend${l.attendent > 1 ? "ent" : ""}` : ""}
                   {l.attendu ? ` · ${l.attendu} déjà commandée${l.attendu > 1 ? "s" : ""}` : ""}
                   {l.sans_vente ? " · à vous de voir" : ""}

@@ -1,5 +1,7 @@
 import type { Role } from "@/lib/console/session";
+import { margeArticle } from "@/lib/gestion/achats";
 import { formateMontant } from "@/lib/prix";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    LES PROMOTIONS AU BACKOFFICE (module promotions) — les codes promo et les
@@ -65,8 +67,8 @@ export const ETATS_CODE: Record<EtatCode, { libelle: string; classe: string }> =
   coupe: { libelle: "Coupé", classe: "ui-etat" },
 };
 
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
-const JOUR_AN = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const JOUR = dateFr({ day: "numeric", month: "long", timeZone: "UTC" });
+const JOUR_AN = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 /** « 12 octobre » (l'année si ce n'est pas celle de `maintenant`). Le jour
  *  vient de la base en AAAA-MM-JJ (heure de Tunis) : lu tel quel, en UTC. */
@@ -159,9 +161,38 @@ export type ApercuPrix = {
   declinaisons: number;
   deja_soldees: number;
   produits: number;
-  /** Un article par exemple, à ce prix-là. */
-  exemples: { nom?: string | null; avant: number; apres: number }[];
+  /** La boutique suit ses achats, et ce compte peut les lire. */
+  achats: boolean;
+  /** Un article à un prix ; les plus chers d'abord. */
+  lignes: { produit_id: string; nom: string; avant: number; apres: number; versions: number; achat: number | null; tva: number | null }[];
+  /** Les codes promo en cours : ils s'ajoutent aux prix baissés. */
+  codes: { code: string; type: "pourcentage" | "montant"; valeur: number }[];
 };
+
+export type LigneSoldee = ApercuPrix["lignes"][number] & { taux: number | null; perte: boolean };
+
+/** Chaque prix avec la marge qui lui reste ; ceux qui se vendraient à perte d'abord. */
+export function lignesDeSoldes(a: ApercuPrix): LigneSoldee[] {
+  const lignes = a.lignes.map((l) => {
+    const { taux } = margeArticle(l.apres, l.achat, l.tva);
+    return { ...l, taux, perte: taux !== null && taux < 0 };
+  });
+  return [...lignes.filter((l) => l.perte), ...lignes.filter((l) => !l.perte)];
+}
+
+/** « Le code MERCI10 (−10 %) s'ajoute à ces prix : −30 % puis −10 %, soit −37 % en tout. » (bêta, Slim S034) */
+export function phraseCodes(codes: ApercuPrix["codes"], remise: number): string {
+  const dit = (c: ApercuPrix["codes"][number]) => `${c.code} (−${c.type === "pourcentage" ? `${c.valeur} %` : `${formateMontant(c.valeur)} TND`})`;
+  const noms = codes.slice(0, 3).map(dit);
+  const reste = codes.length - noms.length;
+  if (reste > 0) noms.push(reste > 1 ? `${reste} autres` : "un autre");
+  const liste = noms.length > 1 ? `${noms.slice(0, -1).join(", ")} et ${noms[noms.length - 1]}` : noms[0];
+  const debut = codes.length > 1 ? `Les codes ${liste} s'ajoutent à ces prix` : `Le code ${liste} s'ajoute à ces prix`;
+  const fort = codes.filter((c) => c.type === "pourcentage").sort((x, y) => y.valeur - x.valeur)[0];
+  if (!fort) return `${debut}.`;
+  const total = Math.round(100 - ((100 - remise) * (100 - fort.valeur)) / 100);
+  return `${debut} : −${remise} % puis −${fort.valeur} %, cela fait −${total} % pour votre client.`;
+}
 
 /** « jusqu'au 31 décembre inclus », « jusqu'à ce soir, minuit ». `aujourdhui` : le jour de Tunis. */
 export function jusquA(dernierJour: string, maintenant: Date): string {

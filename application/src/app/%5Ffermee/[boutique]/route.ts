@@ -1,6 +1,7 @@
 import { echappe, htmlSobre } from "@/lib/page-sobre";
 import { formateMontant } from "@/lib/prix";
 import { t } from "@/lib/i18n";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    UNE BOUTIQUE SUSPENDUE OU FERMÉE (revue de Luna, doc. 6, S3).
@@ -27,7 +28,7 @@ type Commande = {
   lignes: { produit_nom: string; variante_libelle: string | null; quantite: number }[];
 };
 
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
+const JOUR = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
 
 async function rpc<T>(nom: string, corps: Record<string, unknown>): Promise<{ data: T | null; erreur: { message: string; hint?: string } | null }> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;

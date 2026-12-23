@@ -1,3 +1,4 @@
+import { dateFr } from "@/lib/dates";
 /* ============================================================================
    COMMENT UN CLIENT PROFESSIONNEL RÈGLE (réglage paiement.echeance, migration
    …_paiement_a_echeance) : un moyen (espèces, chèque, virement) et une
@@ -28,7 +29,7 @@ export const ECHEANCES: { cle: string; libelle: string }[] = [
   { cle: "date", libelle: "À une date…" },
 ];
 
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const JOUR = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 /** « 2027-01-22 » → « 22 janvier 2027 », sans fuseau. */
 export const jourLong = (iso: string) => JOUR.format(new Date(`${iso.slice(0, 10)}T12:00:00Z`));
 

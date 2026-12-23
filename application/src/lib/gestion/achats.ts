@@ -19,6 +19,16 @@ export async function etatAchats(sb: SupabaseClient, boutiqueId: string): Promis
   return { actif: Boolean(e.actif), lisible: Boolean(e.lisible) };
 }
 
+/** Ce que la boutique sait de sa TVA (gestion_tva_etat). */
+export type EtatTva = { defaut: number | null; articles: number; avec_taux: number };
+
+/** Elle ne s'en occupe pas : ni taux habituel, ni taux sur un seul article. On ne lui parle alors ni de HT, ni de
+ *  TTC : ce qu'elle a payé, ce qu'elle vend (bêta, Slim S007). */
+export const sansTva = (e: EtatTva | null | undefined): boolean => Boolean(e) && e!.defaut === null && e!.avec_taux === 0;
+export async function boutiqueSansTva(sb: SupabaseClient, boutiqueId: string): Promise<boolean> {
+  return sansTva((await sb.rpc("gestion_tva_etat", { p_boutique_id: boutiqueId })).data as EtatTva | null);
+}
+
 /** La marge en % du prix de vente (« 32 % »), ou null si l'on ne sait pas. */
 export function tauxMarge(prixVente: number, cout: number | null | undefined): number | null {
   if (cout === null || cout === undefined || prixVente <= 0) return null;
@@ -62,9 +72,9 @@ export type AchatsArrivages = {
 };
 
 const MESSAGES: Record<string, string> = {
-  role: "Seuls le propriétaire et l'administrateur voient et changent les prix d'achat HT.",
+  role: "Seuls le propriétaire et l'administrateur voient et changent les prix d'achat.",
   coupe: "Le suivi des achats est coupé : allumez-le dans Réglages → Stock et achats.",
-  prix_achat: "Prix d'achat HT illisible : écrivez par exemple 120,500.",
+  prix_achat: "Prix d'achat illisible : écrivez par exemple 120,500.",
   nom: "Le nom du fournisseur : de 2 à 80 caractères.",
   double: "Un fournisseur porte déjà ce nom.",
   introuvable: "Ce fournisseur n'existe plus.",
@@ -79,9 +89,10 @@ export function messageAchats(indice: string | undefined, brut: string): string 
 export async function achatsPourArrivage(sb: SupabaseClient, boutiqueId: string, arrivageId?: string) {
   const etat = await etatAchats(sb, boutiqueId);
   if (!etat.lisible) return undefined;
-  const [{ data: a }, { data: c }] = await Promise.all([
+  const [{ data: a }, { data: c }, horsTva] = await Promise.all([
     sb.rpc("gestion_arrivages_achats", { p_boutique_id: boutiqueId }),
     sb.rpc("gestion_couts", { p_boutique_id: boutiqueId }),
+    boutiqueSansTva(sb, boutiqueId),
   ]);
   const achats = a as AchatsArrivages | null;
   const ici = arrivageId ? achats?.arrivages[arrivageId] : undefined;
@@ -90,5 +101,6 @@ export async function achatsPourArrivage(sb: SupabaseClient, boutiqueId: string,
     fournisseur_id: ici?.fournisseur_id ?? null,
     prix: ici?.prix ?? {},
     couts: (c ?? {}) as Record<string, number | null>,
+    sans_tva: horsTva,
   };
 }

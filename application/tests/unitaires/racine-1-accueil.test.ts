@@ -13,7 +13,7 @@ process.env.NEXT_PUBLIC_SUPABASE_URL ??= "http://127.0.0.1:54321";
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??= "cle-anon-de-test";
 
 const { supabase } = await import("@/lib/supabase");
-const { AVIS_MIN, MARQUES_MIN, donneesAccueil } = await import("@/lib/accueil");
+const { AVIS_MIN, MARQUES_MIN, donneesAccueil, sansRepetition } = await import("@/lib/accueil");
 const { GOUVERNORATS_SECOURS } = await import("@/lib/gouvernorats");
 
 type Reponse = { data: unknown; error: { message: string } | null };
@@ -170,6 +170,23 @@ describe("donneesAccueil — les sélections", () => {
     const d = await donneesAccueil(cadre([{ type: "selection", rayon: "sacs" }, { type: "texte" }, { type: "selection", rayon: "valises" }]));
     expect(d.selections.get(0)!.map((p) => p.slug)).toEqual(["b"]);
     expect(d.selections.get(2)!.map((p) => p.slug)).toEqual(["a"]);
+  });
+
+  test("deux rangées de tout le catalogue, les mêmes articles : la seconde ne s'affiche pas (bêta, Hajer H004)", async () => {
+    catalogue = Array.from({ length: 8 }, (_, i) => produit(`p${i}`, 1, i < 3 ? "vases" : "plaids"));
+    const d = await donneesAccueil(cadre([{ type: "selection" }, { type: "rayons" }, { type: "selection", tri: "nouveautes" }, { type: "selection", rayon: "vases" }]));
+    expect(d.selections.get(0)!).toHaveLength(8);
+    expect(d.selections.get(2)).toEqual([]);
+    // La rangée d'un rayon reste : elle y mène.
+    expect(d.selections.get(3)!.map((p) => p.slug)).toEqual(["p0", "p1", "p2"]);
+  });
+
+  test("la moitié d'articles neufs au moins : la rangée reste", () => {
+    const l = (...n: number[]) => n.map((i) => produit(`p${i}`));
+    const sections = [{ type: "selection", textes: {} }, { type: "selection", textes: {}, tri: "nouveautes" }] as Parameters<typeof sansRepetition>[0];
+    const juge = (a: Produit[], b: Produit[]) => sansRepetition(sections, new Map([[0, a], [1, b]])).get(1)!.length;
+    expect(juge(l(1, 2, 3, 4), l(3, 4, 5, 6))).toBe(4);
+    expect(juge(l(1, 2, 3, 4), l(2, 3, 4, 5))).toBe(0);
   });
 
   test("« Le catalogue arrive » : la première sélection, seulement quand la boutique n'a aucun produit publié", async () => {

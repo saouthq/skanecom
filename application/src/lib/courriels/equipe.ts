@@ -10,7 +10,8 @@ import { rendre, type Courriel, type Marque } from "./modele";
 
 /* ============================================================================
    LES E-MAILS D'UNE DEMANDE, À L'ÉQUIPE (migration …_equipe_prevenue) — un
-   client demande un compte pro ou un devis, ou refuse un devis : le propriétaire et les
+   client demande un compte pro ou un devis, refuse un devis, signale un
+   problème (…_sav_et_ouverture_annonces) : le propriétaire et les
    administrateurs l'apprennent par e-mail, si la boutique l'a réglé
    (commande.courriel_equipe, « Aussi par e-mail »), comme pour une
    commande. La base met l'e-mail dans une file ; on la vide ici : après la
@@ -20,7 +21,7 @@ import { rendre, type Courriel, type Marque } from "./modele";
 /** Ce que la file rend pour un e-mail (courriels_equipe_file). */
 export type DemandeAEcrire = {
   id: number;
-  genre: "compte_pro" | "devis" | "devis_reponse";
+  genre: "compte_pro" | "devis" | "devis_reponse" | "sav";
   a: string[];
   boutique: { id: string; slug: string; nom: string };
   demande: {
@@ -29,6 +30,8 @@ export type DemandeAEcrire = {
     contact?: string | null; metier?: string | null; matricule?: string | null;
     /** Un devis. */
     numero?: string; lignes?: { nom: string; detail: string | null; quantite: number }[];
+    /** Une demande de SAV : la commande, et les photos jointes. */
+    commande?: string; photos?: number;
   };
 };
 
@@ -57,6 +60,24 @@ export function courrielPourEquipe(m: Marque, e: DemandeAEcrire, console: string
       encarts,
       bouton: base ? { libelle: x.bouton, url: `${base}/devis/${encodeURIComponent(d.numero ?? "")}` } : undefined,
       notes: [],
+      raison: tc.raison,
+    });
+  }
+  if (e.genre === "sav") {
+    const x = tc.sav;
+    const article = (d.lignes ?? []).map((l) => tc.devis.ligne(l.quantite, [l.nom, l.detail].filter(Boolean).join(" · ")));
+    return rendre(m, {
+      sujet: x.sujet(d.numero ?? "", d.nom),
+      apercu: x.apercu(d.lignes?.[0]?.nom ?? ""),
+      titre: x.titre,
+      paragraphes: [x.texte(d.nom, d.commande ?? "")],
+      encarts: [
+        ...encarts.filter((y) => y.titre === tc.message),
+        ...(article.length ? [{ titre: x.article, lignes: article }] : []),
+        ...encarts.filter((y) => y.titre !== tc.message),
+      ],
+      bouton: base ? { libelle: x.bouton, url: `${base}/sav/${encodeURIComponent(d.numero ?? "")}` } : undefined,
+      notes: d.photos ? [x.photos(d.photos)] : [],
       raison: tc.raison,
     });
   }

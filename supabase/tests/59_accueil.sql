@@ -5,7 +5,7 @@
 begin;
 \ir outils.psql
 
-select plan(18);
+select plan(19);
 
 create function tests.indice(p_sql text) returns text
 language plpgsql as $$
@@ -34,6 +34,7 @@ select tests.connecte('lecture_a');
 select is(public.gestion_accueil(tests.id('A')) -> 'sections', 'null'::jsonb, 'sans composition : les sections du gabarit (NULL)');
 select is((public.gestion_accueil(tests.id('A')) ->> 'version')::integer, 1, 'avec la version du thème');
 select is(jsonb_array_length(public.gestion_accueil(tests.id('A')) -> 'rayons'), 1, 'les rayons actifs, pour la sélection');
+select is(public.gestion_accueil(tests.id('A')) -> 'en_avant', '0'::jsonb, 'et combien d''articles publiés sont mis en avant');
 reset role; select tests.connecte('proprio_b');
 select throws_ok(format($$ select public.gestion_accueil(%L) $$, tests.id('A')), '42501', null, 'une autre boutique ne lit rien');
 

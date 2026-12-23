@@ -20,7 +20,7 @@ import { enNombre } from "@/lib/gestion/mots";
    ========================================================================== */
 
 export type VersionCherchee = { id: string; sku: string; libelle: string | null; stock: number; prix_millimes: number; image: string | null };
-export type ProduitCherche<V extends VersionCherchee> = { id: string; nom: string; marque: string | null; image: string | null; variantes: V[] };
+export type ProduitCherche<V extends VersionCherchee> = { id: string; nom: string; marque: string | null; image: string | null; en_vitrine?: boolean; variantes: V[] };
 export type Trouvee<V extends VersionCherchee, P extends ProduitCherche<V>> = { produit: P; declinaison: V };
 
 /** Le stock d'une version, dit autrement que le total de la boutique : ce qu'un magasin en a, et où sont les autres. */
@@ -145,7 +145,7 @@ export function RechercheArticle<V extends VersionCherchee, P extends ProduitChe
                 <Vignette image={t.declinaison.image ?? t.produit.image} />
                 <span className="sc-quoi">
                   <b>{t.produit.nom}</b>
-                  <span className="discret">{t.declinaison.libelle ? `${t.declinaison.libelle} · ` : ""}<span className="sc-sku">{t.declinaison.sku}</span></span>
+                  <span className="discret">{t.declinaison.libelle ? `${t.declinaison.libelle} · ` : ""}<span className="sc-sku">{t.declinaison.sku}</span>{t.produit.en_vitrine === false ? " · pas en vitrine" : ""}</span>
                 </span>
                 <span className={`sc-stock${s.nombre <= 0 ? " sc-stock-epuise" : s.nombre <= 2 ? " sc-stock-bas" : ""}`}>
                   {epuise ? "Épuisée" : s.texte}

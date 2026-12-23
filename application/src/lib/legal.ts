@@ -1,4 +1,5 @@
 import type { Cadre } from "./boutique";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    LES PAGES LÉGALES — ce que chaque boutique publie (PRD V8) : mentions
@@ -119,5 +120,5 @@ export function moyensDeContact(id: IdentiteLegale): string {
 
 /** « 29 septembre 2026 » */
 export function dateLisible(iso: string): string {
-  return new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" }).format(new Date(iso));
+  return dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" }).format(new Date(iso));
 }

@@ -127,6 +127,7 @@ export default async function Boutique({ children, params }: {
                         </button>
                       </div>
                     )}
+                    {b.demonstration || muette ? null : <p className="aide">Ses propriétaires l&apos;apprennent par e-mail, avec l&apos;adresse à envoyer à leurs clients.</p>}
                   </div>
                 </details>
               </form>
@@ -195,7 +196,7 @@ export default async function Boutique({ children, params }: {
                       <button type="submit" name="statut" value="active-equipe" className="btn btn-primaire btn-petit">Ouvrir pour l&apos;équipe seulement</button>
                       {muette ? null : <button type="submit" name="statut" value="active" className="btn btn-second btn-petit">Ouvrir au public quand même</button>}
                     </div>
-                    <p className="aide">« Pour l&apos;équipe seulement » : les visiteurs voient une page d&apos;attente ; l&apos;équipe voit la vitrine dans son éditeur et finit de la régler.</p>
+                    <p className="aide">« Pour l&apos;équipe seulement » : les visiteurs voient une page d&apos;attente ; l&apos;équipe voit la vitrine dans son éditeur et finit de la régler. « Au public » : ses propriétaires l&apos;apprennent par e-mail.</p>
                   </div>
                 </details>
               ) : (
@@ -212,7 +213,7 @@ export default async function Boutique({ children, params }: {
                       <button type="submit" name="statut" value="active" className="btn btn-primaire btn-petit">Ouvrir au public</button>
                       <button type="submit" name="statut" value="active-equipe" className="btn btn-second btn-petit">Pour l&apos;équipe seulement</button>
                     </div>
-                    <p className="aide">« Pour l&apos;équipe seulement » : les visiteurs voient une page d&apos;attente, le temps d&apos;un dernier regard sur la vitrine.</p>
+                    <p className="aide">« Pour l&apos;équipe seulement » : les visiteurs voient une page d&apos;attente, le temps d&apos;un dernier regard sur la vitrine. « Au public » : ses propriétaires l&apos;apprennent par e-mail.</p>
                   </div>
                 </details>
               )}

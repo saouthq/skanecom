@@ -5,6 +5,7 @@ import { questions as questionsDe } from "./texte-riche";
 import { chargeAvis, type AvisProduit } from "./avis";
 import type { Cadre } from "./boutique";
 import { gouvernoratsOuSecours } from "./gouvernorats";
+import type { Section } from "./theme";
 
 /* ============================================================================
    CE QUE L'ACCUEIL MONTRE — lu en parallèle, section par section : chaque
@@ -56,6 +57,21 @@ export type PointLook = { x: number; y: number; produit: Produit };
  *  vante, pas une boutique dont on parle. */
 export const AVIS_MIN = 2;
 export const MARQUES_MIN = 2;
+
+/** Une rangée de tout le catalogue qui répète celles du dessus (moins de la moitié d'articles qu'on n'y a pas
+ *  vus) ne s'affiche pas : « La sélection » puis « Les nouveautés », les mêmes huit articles deux fois, une
+ *  boutique neuve en paraissait vide (bêta, Slim S005 et Hajer H004). Une rangée d'un rayon reste : elle y mène. */
+export function sansRepetition(sections: Section[], selections: Map<number, Produit[]>): Map<number, Produit[]> {
+  const vus = new Set<string>();
+  const gardees = new Map(selections);
+  sections.forEach((s, i) => {
+    const liste = selections.get(i);
+    if (s.type !== "selection" || s.rayon || !liste) return;
+    if (vus.size && liste.filter((p) => !vus.has(p.id)).length * 2 < liste.length) gardees.set(i, []);
+    else for (const p of liste) vus.add(p.id);
+  });
+  return gardees;
+}
 
 export async function donneesAccueil(cadre: Cadre): Promise<DonneesAccueil> {
   const sections = cadre.theme.sections;
@@ -140,7 +156,7 @@ export async function donneesAccueil(cadre: Cadre): Promise<DonneesAccueil> {
 
   const premiere = sections.findIndex((s) => s.type === "selection");
   return {
-    selections,
+    selections: sansRepetition(sections, selections),
     selectionVide: cadre.boutique.nb_produits === 0 && premiere >= 0 ? premiere : null,
     avis,
     questions,

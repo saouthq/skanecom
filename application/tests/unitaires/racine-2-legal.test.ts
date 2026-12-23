@@ -155,10 +155,8 @@ describe("dateLisible : « 29 septembre 2026 », à l'heure de Tunis", () => {
     expect(dateLisible("2026-08-15T12:00:00Z")).toBe("15 août 2026");
     expect(dateLisible("2026-12-25T12:00:00Z")).toBe("25 décembre 2026");
   });
-  test("le premier du mois s'écrit « 1 octobre 2026 », comme les autres dates du site (seule la fenêtre de livraison écrit « 1er »)", () => {
-    // Voulu : seule la fenêtre de livraison abrégée de lib/livraison.ts écrit « 1er » ; partout
-    // ailleurs, le site écrit la sortie d'Intl, « 1 octobre ».
-    expect(dateLisible("2026-10-01")).toBe("1 octobre 2026");
-    expect(dateLisible("2027-03-01")).toBe("1 mars 2027");
+  test("le premier du mois s'écrit « 1er octobre 2026 »", () => {
+    expect(dateLisible("2026-10-01")).toBe("1er octobre 2026");
+    expect(dateLisible("2027-03-01")).toBe("1er mars 2027");
   });
 });

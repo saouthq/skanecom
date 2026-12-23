@@ -5,6 +5,7 @@ import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { PucesLieux } from "@/components/console/PucesLieux";
 import { clientSession, exigeMembre } from "@/lib/console/session";
+import { boutiqueSansTva } from "@/lib/gestion/achats";
 import { lieuDemande } from "@/lib/gestion/lieux";
 import { enNombre } from "@/lib/gestion/mots";
 import { lienReglages } from "@/lib/gestion/reglages-ecrans";
@@ -33,7 +34,10 @@ export default async function StockAUneDate({ params, searchParams }: {
   const { le, choix } = jourDeStock(r.le, aujourdhui);
   const ici = lieuDemande(r.lieu);
   const sb = await clientSession();
-  const { data, error } = await sb.rpc("gestion_stock_au", { p_boutique_id: boutique.boutique_id, p_le: le, p_lieu: ici });
+  const [{ data, error }, horsTva] = await Promise.all([
+    sb.rpc("gestion_stock_au", { p_boutique_id: boutique.boutique_id, p_le: le, p_lieu: ici }),
+    boutiqueSansTva(sb, boutique.boutique_id),
+  ]);
   if (error) throw new Error(`Stock illisible : ${error.message}`);
   const s = data as StockAu;
   const base = `/gestion/${slug}/encaissements/stock`;
@@ -83,7 +87,7 @@ export default async function StockAUneDate({ params, searchParams }: {
           <>
             {!s.achats ? (
               <p className="message message-attention" role="note">
-                <span><b>Sans prix d&apos;achat, le stock est compté au prix de vente.</b> Votre comptable a besoin du prix d&apos;achat hors taxe.{" "}
+                <span><b>Sans prix d&apos;achat, le stock est compté au prix de vente.</b> Votre comptable a besoin du prix d&apos;achat{horsTva ? "" : " hors taxe"}.{" "}
                   {regle ? <Link href={lienReglages(slug, "stock")}>Allumer le suivi des achats</Link> : "La direction peut allumer le suivi des achats."}</span>
               </p>
             ) : null}
@@ -97,7 +101,7 @@ export default async function StockAUneDate({ params, searchParams }: {
             <section className="carte" aria-labelledby="t-stock-au">
               <div className="carte-tete">
                 <div>
-                  <h2 id="t-stock-au" className="carte-titre-icone"><Icone nom="colis" /> {s.valeur_achat !== null ? `${formateMontant(s.valeur_achat)} TND hors taxe` : `${formateMontant(s.valeur_vente)} TND au prix de vente`}</h2>
+                  <h2 id="t-stock-au" className="carte-titre-icone"><Icone nom="colis" /> {s.valeur_achat !== null ? `${formateMontant(s.valeur_achat)} TND${horsTva ? " au prix d'achat" : " hors taxe"}` : `${formateMontant(s.valeur_vente)} TND au prix de vente`}</h2>
                   <p>{pl(s.pieces, "pièce", "pièces")}{s.lieu ? ` à ${s.lieu.nom}` : ""}, {pl(s.versions, "version", "versions")}{dont.length ? ` (dont ${dont.join(" et ")})` : ""}.</p>
                 </div>
               </div>
@@ -105,7 +109,7 @@ export default async function StockAUneDate({ params, searchParams }: {
                 <table className="mg-table sa-table">
                   <caption className="sr-only">Le stock au {nomDuJour(le)}, rayon par rayon</caption>
                   <thead>
-                    <tr><th scope="col">Rayon</th><th scope="col">Pièces</th>{s.achats ? <th scope="col">Valeur d&apos;achat HT</th> : null}<th scope="col">Au prix de vente TTC</th></tr>
+                    <tr><th scope="col">Rayon</th><th scope="col">Pièces</th>{s.achats ? <th scope="col">Valeur d&apos;achat{horsTva ? "" : " HT"}</th> : null}<th scope="col">Au prix de vente{horsTva ? "" : " TTC"}</th></tr>
                   </thead>
                   <tbody>
                     {s.rayons.map((x) => (

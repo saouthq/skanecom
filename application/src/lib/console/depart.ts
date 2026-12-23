@@ -1,4 +1,5 @@
 import { enNombre } from "@/lib/gestion/mots";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    LE DÉPART D'UNE BOUTIQUE, EN MOTS — ce qui est en cours avant de fermer, ce
@@ -54,7 +55,7 @@ export const enumere = (x: string[]): string => (x.length < 2 ? x.join("") : `${
 
 /** Un jour sans heure, en entier : « 23 mars 2027 », « 1er janvier 2027 ». */
 export function jourEntier(jour: string): string {
-  return new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
+  return dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
     .format(new Date(`${jour.slice(0, 10)}T00:00:00Z`)).replace(/^1 /, "1er ");
 }
 

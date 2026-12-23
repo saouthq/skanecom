@@ -486,7 +486,7 @@ async function creations(proprio) {
     const changer = await carte.getByRole("link", { name: "Changer" }).getAttribute("href");
     essai.arrivage = /\/arrivages\/([0-9a-f-]{36})/.exec(changer ?? "")?.[1] ?? null;
     // Ce qui est annoncé, relu sur la carte : la date tapée, une seule ligne de 2 pièces, attendu.
-    const prevu = `Prévu le ${new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Tunis" }).format(new Date(`${date}T12:00:00Z`))}`;
+    const prevu = `Prévu le ${new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Tunis" }).format(new Date(`${date}T12:00:00Z`)).replace(/\b1 /, "1er ")}`;
     const dateLue = await texteDe(carte.locator(".ar-date"));
     const lignes = await carte.locator(".ar-ligne").count();
     const chiffres = await texteDe(carte.locator(".ar-ligne .ar-chiffres"));

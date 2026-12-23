@@ -15,6 +15,7 @@ import { formateMontant } from "@/lib/prix";
 import { adresseVitrine } from "@/lib/console/libelles";
 import { cadreDeGestion } from "@/lib/gestion/pages";
 import { ETATS_CODE, PEUT_PROMOUVOIR, conditionsDe, messagePartage, offreDe, type CodePromo, type ListeCodes } from "@/lib/gestion/promotions";
+import { dateFr } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Codes promo" };
 
@@ -165,7 +166,7 @@ export default async function Promotions({
   );
 }
 
-const JOUR_AN = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
+const JOUR_AN = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
 
 /** Un code : ce qu'il offre, ses conditions, ce qu'il a rapporté, ses gestes. */
 function CarteCode({ x, boutique, vitrine, maintenant, regle, action }: {

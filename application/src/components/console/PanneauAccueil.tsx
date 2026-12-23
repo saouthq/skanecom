@@ -62,7 +62,7 @@ export function PanneauAccueil({
 
   const problemes = useMemo(() => problemesAccueil(sections), [sections]);
   const presents = new Set(sections.map((s) => s.type));
-  const masquees = sections.filter((s) => sectionMasquee(s, accueil, structure)).length;
+  const masquees = sections.filter((s, i) => sectionMasquee(s, accueil, structure, sections.slice(0, i))).length;
 
   /* --- Le focus suit la section déplacée : après le rendu, on vise le
      bouton (ou le champ) demandé. */
@@ -161,7 +161,7 @@ export function PanneauAccueil({
           {sections.map((s, i) => {
             const entree = entreeDe(s.type, structure);
             const titre = (s.textes?.titre_fr ?? "").trim() || s.textes?.titre_ar || titreParDefaut(s.type, structure, s.tri);
-            const masquee = sectionMasquee(s, accueil, structure);
+            const masquee = sectionMasquee(s, accueil, structure, sections.slice(0, i));
             const ouvert = ouverte === s.cle;
             const erreur = s.cle ? problemes.parSection[s.cle] : undefined;
             const idReglages = `ac-reglages-${s.cle}`;

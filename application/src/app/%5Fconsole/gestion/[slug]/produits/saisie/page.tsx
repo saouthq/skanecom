@@ -12,6 +12,7 @@ import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_MODIFIER } from "@/lib/gestion/catalogue";
 import { kilosChamp, MANQUES, montantChamp, PAR_PAGE_GRILLE, type Grille, type LigneGrille } from "@/lib/gestion/grille";
 import { lienReglages } from "@/lib/gestion/reglages-ecrans";
+import { boutiqueSansTva } from "@/lib/gestion/achats";
 import { libelleTva, TAUX_TVA } from "@/lib/tva";
 
 export const metadata: Metadata = { title: "Saisie en série" };
@@ -51,13 +52,14 @@ export default async function SaisieEnSerie({ params, searchParams }: { params: 
   const page = Math.max(1, Number.parseInt(v.page ?? "1", 10) || 1);
 
   const sb = await clientSession();
-  const [{ data, error }, { data: cats }, { data: mq }] = await Promise.all([
+  const [{ data, error }, { data: cats }, { data: mq }, horsTva] = await Promise.all([
     sb.rpc("gestion_grille", {
       p_boutique_id: boutique.boutique_id, p_recherche: q || null, p_rayon: rayon || null, p_marque: marque || null, p_manque: manque.cle || null,
       p_limite: PAR_PAGE_GRILLE, p_decalage: (page - 1) * PAR_PAGE_GRILLE,
     }),
     sb.from("categories").select("id, slug, nom_fr, parent_id").eq("boutique_id", boutique.boutique_id).order("position"),
     sb.from("produits").select("marque").eq("boutique_id", boutique.boutique_id).not("marque", "is", null).limit(3000),
+    boutiqueSansTva(sb, boutique.boutique_id),
   ]);
   if (error) throw new Error(`Grille illisible : ${error.message}`);
   const g = data as Grille;
@@ -91,7 +93,8 @@ export default async function SaisieEnSerie({ params, searchParams }: { params: 
   const cible = [rayon ? `le rayon ${nomRayon(categories.find((c) => c.slug === rayon) ?? { id: "", slug: "", nom_fr: rayon, parent_id: null })}` : "", marque ? `la marque ${marque}` : "", q ? `« ${q} »` : ""].filter(Boolean).join(", ") || "tout le catalogue";
 
   const tvaVide = g.tva_defaut === null ? "Aucune" : `Habituelle (${libelleTva(g.tva_defaut)})`;
-  const colonnes = ["Prix TTC", ...(g.pros ? ["Prix pro TTC"] : []), ...(g.achats ? ["Achat HT"] : []), "Poids (kg)", "TVA"];
+  const ttc = horsTva ? "" : " TTC", achat = horsTva ? "Prix d'achat" : "Achat HT";
+  const colonnes = [`Prix${ttc}`, ...(g.pros ? [`Prix pro${ttc}`] : []), ...(g.achats ? [achat] : []), "Poids (kg)", "TVA"];
   const premiere = (l: LigneGrille, i: number) => i === 0 || g.lignes[i - 1].produit_id !== l.produit_id;
   const caseDe = (l: LigneGrille, i: number, nom: string, libelle: string, valeur: string, indice: string) => (
     <label className="gr-case">
@@ -139,7 +142,7 @@ export default async function SaisieEnSerie({ params, searchParams }: { params: 
         </form>
 
         <nav className="onglets" aria-label="Ce qui manque">
-          {MANQUES.filter((m) => (m.cle !== "pro" || g.pros) && (m.cle !== "achat" || g.achats)).map((m) => (
+          {MANQUES.filter((m) => (m.cle !== "pro" || g.pros) && (m.cle !== "achat" || g.achats) && (m.cle !== "tva" || !horsTva || manque.cle === "tva")).map((m) => (
             <Link key={m.cle} href={lien({ manque: m.cle })} aria-current={m.cle === manque.cle ? "page" : undefined}>
               {/* (la boutique a un taux habituel : un article sans le sien le suit, il ne lui manque rien) */}
               {m.cle === "tva" && g.tva_defaut !== null ? "À la TVA habituelle" : m.libelle} <span className="compte-onglet">{n(g.manques[m.cle || "tous"] ?? 0)}</span>
@@ -171,7 +174,7 @@ export default async function SaisieEnSerie({ params, searchParams }: { params: 
               <div className="gr-pro-apercu">
                 <p><b>{pro.declinaisons ? `${s(pro.declinaisons, "prix pro", "prix pro")} à poser` : "Rien à poser : ces articles ont déjà ce prix pro, ou un autre."}</b>
                   {pro.laisses ? <span className="discret"> · {s(pro.laisses, "article laissé", "articles laissés")} : l&apos;arrondi rejoint le prix public</span> : null}</p>
-                {pro.sous_achat ? <p className="message">{s(pro.sous_achat, "article passerait", "articles passeraient")} sous {pro.sous_achat > 1 ? "leur" : "son"} prix d&apos;achat hors taxe.</p> : null}
+                {pro.sous_achat ? <p className="message">{s(pro.sous_achat, "article passerait", "articles passeraient")} sous {pro.sous_achat > 1 ? "leur" : "son"} prix d&apos;achat{horsTva ? "" : " hors taxe"}.</p> : null}
                 {pro.declinaisons ? (
                   <>
                     <ul className="ps-lignes" role="list">
@@ -210,9 +213,9 @@ export default async function SaisieEnSerie({ params, searchParams }: { params: 
                     <Link href={`/gestion/${slug}/produits/${l.produit_id}`}>{l.produit}</Link>
                     <span className="discret">{l.sku}{l.declinaison ? ` · ${l.declinaison}` : ""}{l.publie ? "" : " · brouillon"}</span>
                   </span>
-                  {caseDe(l, i, "prix", "Prix TTC", montantChamp(l.prix), "")}
-                  {g.pros ? caseDe(l, i, "pro", "Prix pro TTC", montantChamp(l.pro), "aucun") : null}
-                  {g.achats ? caseDe(l, i, "achat", "Achat HT", montantChamp(l.achat), "—") : null}
+                  {caseDe(l, i, "prix", `Prix${ttc}`, montantChamp(l.prix), "")}
+                  {g.pros ? caseDe(l, i, "pro", `Prix pro${ttc}`, montantChamp(l.pro), "aucun") : null}
+                  {g.achats ? caseDe(l, i, "achat", achat, montantChamp(l.achat), "—") : null}
                   {caseDe(l, i, "poids", "Poids (kg)", kilosChamp(l.poids), "—")}
                   <span className="gr-case">
                     {premiere(l, i) ? (

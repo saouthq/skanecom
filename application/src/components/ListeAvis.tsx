@@ -7,6 +7,7 @@ import { PhotosAvis } from "./PhotosAvis";
 import { t } from "@/lib/i18n";
 import { AVIS_FILTRABLES_DES, PAGE_AVIS, noteLisible, type FiltreAvis, type PageAvis } from "@/lib/avis-communs";
 import type { AvisProduit as Avis, AvisPublie } from "@/lib/avis";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    LES AVIS DE LA FICHE, DANS LE NAVIGATEUR — la synthèse (moyenne,
@@ -23,7 +24,7 @@ import type { AvisProduit as Avis, AvisPublie } from "@/lib/avis";
    plus », le focus va au premier avis ajouté.
    ========================================================================== */
 
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
+const JOUR = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
 
 type Lu = { total: number; avis: AvisPublie[] };
 

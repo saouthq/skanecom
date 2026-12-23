@@ -231,20 +231,19 @@ await etape("un deuxième produit, sans déclinaison : une trousse de toilette",
   await clic(nabil, nabil.locator("#nom")); await tape(nabil, "Trousse de toilette");
   await clic(nabil, nabil.locator("#prix")); await tape(nabil, "29,500");
   await nabil.locator("#photo").setInputFiles({ name: "trousse.webp", mimeType: "image/webp", buffer: photo("valise-rigide-lutece-se-magenta-600.webp") });
-  if (await nabil.locator("#stock").count()) await nabil.locator("#stock").fill("20");
-  await envoie(nabil, nabil.getByRole("button", { name: "Créer le produit" }));
+  await clic(nabil, nabil.locator("#description")); await tape(nabil, "Doublure lavable, crochet pour la suspendre.");
+  // Sans dire combien il en a, rien ne se crée : le curseur va au stock (bêta, Slim S003).
+  await envoie(nabil, nabil.getByRole("button", { name: "Créer et mettre en vitrine" }));
+  verifie(/\/produits\/nouveau/.test(nabil.url()) && (await nabil.locator("form.np").innerText()).includes("Dites combien vous en avez")
+    && (await nabil.locator("#description").inputValue()).startsWith("Doublure"), "sans stock, pas de mise en vitrine : l'écran demande combien, et garde tout");
+  await nabil.locator("#stock").fill("20");
+  await envoie(nabil, nabil.getByRole("button", { name: "Créer et mettre en vitrine" }));
   await nabil.waitForURL(/\/produits\/[0-9a-f-]{36}/);
   ficheTrousse = nabil.url().split(/[?#]/)[0];
-  if (!(await nabil.locator("#stock").count())) {
-    await nabil.goto(`${GESTION}/gestion/${SLUG}/produits/reception`, { waitUntil: "networkidle" });
-    await nabil.locator(".rc-filtre input").fill("Trousse");
-    await nabil.locator(".rc-produit:not([hidden]) .rc-quantite").first().fill("20");
-    await envoie(nabil, nabil.getByRole("button", { name: "Enregistrer la réception" }));
-  }
-  await nabil.goto(ficheTrousse, { waitUntil: "networkidle" });
-  const bouton = nabil.getByRole("button", { name: "Mettre en vitrine" });
-  if (await bouton.count()) await envoie(nabil, bouton);
-  verifie((await nabil.locator("h1").innerText()).includes("En vitrine"), "la trousse est en vitrine, avec son stock");
+  verifie((await ok(nabil)).includes("Produit créé et mis en vitrine, avec 20 pièces en stock"), `d'un seul geste (« ${await ok(nabil)} »)`);
+  verifie((await nabil.locator("h1").innerText()).includes("En vitrine") && (await nabil.locator("#description").inputValue()) === "Doublure lavable, crochet pour la suspendre.",
+    "la trousse est en vitrine, avec son stock et sa description");
+  verifie(await nabil.locator(".message-succes").getByRole("link", { name: "Créer un autre article" }).count() === 1, "et l'article suivant est à un geste");
 });
 
 /* ======================================================================

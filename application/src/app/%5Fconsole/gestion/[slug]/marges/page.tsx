@@ -5,7 +5,7 @@ import { Prix } from "@/components/Prix";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
-import { etatAchats, libelleTaux, tauxMarge, type Marges } from "@/lib/gestion/achats";
+import { etatAchats, libelleTaux, sansTva, tauxMarge, type EtatTva, type Marges } from "@/lib/gestion/achats";
 import { lienReglages } from "@/lib/gestion/reglages-ecrans";
 
 export const metadata: Metadata = { title: "Marges" };
@@ -27,12 +27,10 @@ export default async function PageMarges({ params }: { params: Promise<{ slug: s
   const { boutique } = await exigeMembre(slug);
   const sb = await clientSession();
   const achats = await etatAchats(sb, boutique.boutique_id);
-  // Allumé, mais pas pour ce rôle : c'est un écran réservé, pas une fonction coupée (alpha, Mourad N046).
-  if (achats.actif && !achats.lisible) redirect(`/gestion/${slug}?reserve=marges`);
   // Le suivi des achats coupé : l'écran « fonction coupée » dit où l'allumer (revue de Luna n° 2, G3).
   // Allumé, mais réservé à la direction (un employé, SkanEcom qui « regarde ») : le dire, au lieu de « coupé »
   // (alpha, console N056 et mourad N046).
-  if (!achats.lisible && achats.actif) redirect(`/gestion/${slug}/aujourdhui?reserve=marges`);
+  if (achats.actif && !achats.lisible) redirect(`/gestion/${slug}?reserve=marges`);
   if (!achats.lisible) notFound();
   const [{ data, error }, { data: lusTaux }] = await Promise.all([
     sb.rpc("gestion_marges", { p_boutique_id: boutique.boutique_id }),
@@ -51,8 +49,11 @@ export default async function PageMarges({ params }: { params: Promise<{ slug: s
   const enHt = m.mois.some((x) => x.base !== x.ventes_couvertes);
   // Les articles sans taux, ni le leur ni celui de la boutique : chacun le sien, il n'y a plus rien à indiquer
   // (alpha, console N055 : 18 articles sur 18 avaient le leur, et la page réclamait encore la TVA).
-  const taux = lusTaux as { defaut: number | null; articles: number; avec_taux: number } | null;
-  const sansTaux = taux && taux.defaut === null ? taux.articles - taux.avec_taux : 0;
+  // Une boutique qui ne s'occupe pas de TVA n'a rien à indiquer du tout (bêta, Slim S007).
+  const taux = lusTaux as EtatTva | null;
+  const horsTva = sansTva(taux);
+  const sansTaux = !horsTva && taux && taux.defaut === null ? taux.articles - taux.avec_taux : 0;
+  const ht = horsTva ? "" : " HT", ttc = horsTva ? "" : " TTC";
   const couverture = (x: { ventes: number; ventes_couvertes: number }) => (x.ventes > 0 ? Math.round((x.ventes_couvertes / x.ventes) * 100) : 100);
 
   return (
@@ -60,7 +61,7 @@ export default async function PageMarges({ params }: { params: Promise<{ slug: s
       <EnTetePage
         avant={<Link href={`/gestion/${slug}/tableau`}><Icone nom="retour" taille={14} /> Tableau de bord</Link>}
         titre="Marges"
-        description="Ce que rapportent les commandes livrées : leur prix de vente hors taxe moins le prix d'achat HT des articles, au moment de la commande. Une remise baisse la vente, un retour compte le mois où il est fait. Frais de livraison à part."
+        description={`Ce que rapportent les commandes livrées : leur prix de vente${horsTva ? "" : " hors taxe"} moins ${horsTva ? "ce que les articles vous ont coûté" : "le prix d'achat HT des articles"}, au moment de la commande. Une remise baisse la vente, un retour compte le mois où il est fait. Frais de livraison à part.`}
         actions={<Link className="btn btn-second" href={`/gestion/${slug}/encaissements/mois`}><Icone nom="billet" taille={16} /> Le mois en argent</Link>}
       />
       <div className="pile">
@@ -85,11 +86,11 @@ export default async function PageMarges({ params }: { params: Promise<{ slug: s
             <p className="mg-tuile-valeur"><Prix millimes={m.stock.valeur_achat} fort /></p>
             {/* Le DERNIER prix d'achat connu de chaque déclinaison, appliqué à toutes ses pièces (revue de Luna
                 n° 2, G7) : le dire, plutôt que de laisser croire à une valeur au centime près. */}
-            <p className="discret">au dernier prix d&apos;achat HT connu · <Prix millimes={m.stock.valeur_vente} /> au prix de vente TTC · {m.stock.pieces.toLocaleString("fr-FR")} pièce{m.stock.pieces > 1 ? "s" : ""}</p>
+            <p className="discret">au dernier prix d&apos;achat{ht} connu · <Prix millimes={m.stock.valeur_vente} /> au prix de vente{ttc} · {m.stock.pieces.toLocaleString("fr-FR")} pièce{m.stock.pieces > 1 ? "s" : ""}</p>
           </section>
         </div>
 
-        {annee.sansTva > 0 || sansTaux > 0 ? (
+        {horsTva ? null : annee.sansTva > 0 || sansTaux > 0 ? (
           <p className="message message-attention" role="note" id="mg-tva">
             <span>
               <b>{sansTaux > 0 ? `${sansTaux.toLocaleString("fr-FR")} article${sansTaux > 1 ? "s" : ""} sans taux de TVA.` : "Des articles vendus n'ont pas de taux de TVA."}</b>{" "}
@@ -102,7 +103,7 @@ export default async function PageMarges({ params }: { params: Promise<{ slug: s
         {m.stock.declinaisons_sans_cout > 0 ? (
           <p className="message message-attention" role="note">
             <span>
-              {m.stock.declinaisons_sans_cout} version{m.stock.declinaisons_sans_cout > 1 ? "s" : ""} en stock sans prix d&apos;achat HT : ni leur marge ni leur valeur ne sont comptées.
+              {m.stock.declinaisons_sans_cout} version{m.stock.declinaisons_sans_cout > 1 ? "s" : ""} en stock sans prix d&apos;achat : ni leur marge ni leur valeur ne sont comptées.
               {" "}Le prix d&apos;achat s&apos;écrit sur la fiche (onglet Prix et stock), ou arrive avec un arrivage reçu.
             </span>
           </p>
@@ -114,8 +115,8 @@ export default async function PageMarges({ params }: { params: Promise<{ slug: s
             <table className="mg-table">
               <thead>
                 <tr>
-                  <th scope="col">Mois</th><th scope="col">Ventes livrées TTC</th>{enHt ? <th scope="col">Hors taxe</th> : null}
-                  <th scope="col">Prix d&apos;achat HT</th><th scope="col">Marge</th><th scope="col">Taux</th>
+                  <th scope="col">Mois</th><th scope="col">Ventes livrées{ttc}</th>{enHt ? <th scope="col">Hors taxe</th> : null}
+                  <th scope="col">Prix d&apos;achat{ht}</th><th scope="col">Marge</th><th scope="col">Taux</th>
                 </tr>
               </thead>
               <tbody>
@@ -147,13 +148,16 @@ export default async function PageMarges({ params }: { params: Promise<{ slug: s
               {m.produits.map((p) => (
                 <li key={p.produit_id}>
                   <Link href={`/gestion/${slug}/produits/${p.produit_id}`}>{p.produit}</Link>
-                  <span className="discret tabular-nums">{p.pieces} vendue{p.pieces > 1 ? "s" : ""} · {libelleTaux(tauxMarge(p.base, p.base - p.marge))}{p.sans_tva ? " sur TTC" : ""}</span>
+                  <span className="discret tabular-nums">{p.pieces} vendue{p.pieces > 1 ? "s" : ""} · {libelleTaux(tauxMarge(p.base, p.base - p.marge))}{p.sans_tva && !horsTva ? " sur TTC" : ""}</span>
                   <b className="tabular-nums"><Prix millimes={p.marge} /></b>
                 </li>
               ))}
             </ol>
           ) : <p className="discret">Aucune vente livrée au prix d&apos;achat connu ces 90 derniers jours.</p>}
         </section>
+        {horsTva ? (
+          <p className="aide">Votre boutique ne s&apos;occupe pas de TVA : la marge est ce que vous vendez, moins ce que vous avez payé. Si cela change, <Link className="lien" href={lienReglages(slug, "tva")}>indiquez son taux</Link>.</p>
+        ) : null}
       </div>
     </>
   );

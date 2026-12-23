@@ -6,6 +6,7 @@ import { champ, t } from "@/lib/i18n";
 import { minutesDeLecture, sommaire, type CarteConseil as Carte } from "@/lib/conseils";
 import { urlFichier } from "@/lib/photos";
 import type { CodeTheme } from "@/lib/theme";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    LES CONSEILS, À LA VITRINE — la carte d'un conseil (la liste, une fiche,
@@ -16,7 +17,7 @@ import type { CodeTheme } from "@/lib/theme";
    règle sous html[data-gabarit="technique"].
    ========================================================================== */
 
-export const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
+export const JOUR = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
 
 /** Une carte : la couverture (ou, sans elle, un aplat à l'initiale du titre), la date et le temps
  *  de lecture, le titre, le chapô. `forme` : « une » (la première de la liste, en grand),

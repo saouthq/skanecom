@@ -1,3 +1,4 @@
+import { dateFr } from "@/lib/dates";
 export const LIBELLES_STATUT: Record<string, string> = {
   en_preparation: "En préparation",
   active: "Ouverte",
@@ -62,7 +63,7 @@ export function jourTunis(decalage = 0): string {
 
 /** Un jour sans heure (« 2026-10-12 ») dit court : « 12 oct. ». */
 export function jourCourt(jour: string): string {
-  return new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${jour.slice(0, 10)}T00:00:00Z`));
+  return dateFr({ day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${jour.slice(0, 10)}T00:00:00Z`));
 }
 
 /** Une date de journal, à l'heure de Tunis. */

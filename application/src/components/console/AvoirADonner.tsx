@@ -3,6 +3,7 @@ import { Icone } from "./Icone";
 import { formateMontant } from "@/lib/prix";
 import { messageAvoir, recoitDesMessages } from "@/lib/gestion/prevenir";
 import { lienWhatsApp } from "@/lib/gestion/libelles";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    UN AVOIR, ET DE QUOI LE DONNER — le code, ce qu'il en reste, puis WhatsApp
@@ -10,7 +11,7 @@ import { lienWhatsApp } from "@/lib/gestion/libelles";
    fallait dicter « AVOIR-29E39E526A » au téléphone (alpha, nadia N081).
    ========================================================================== */
 
-const JOUR_AN = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
+const JOUR_AN = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
 
 export type AQui = { prenom: string; telephone: string; boutique: string };
 

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
 import { formatePrix } from "@/lib/prix";
 import { t } from "@/lib/i18n";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    « MA FIDÉLITÉ » (Mon compte, réglage fidelite.actif) — ce qui manque pour
@@ -16,7 +17,7 @@ type Fidelite = {
   bons?: { code: string; remise: number; fin: string | null; utilise: boolean; expire: boolean }[];
 };
 
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" });
+const JOUR = dateFr({ day: "numeric", month: "long", timeZone: "Africa/Tunis" });
 
 export function MaFidelite({ boutiqueId }: { boutiqueId: string }) {
   const [f, setF] = useState<Fidelite | null>(null);

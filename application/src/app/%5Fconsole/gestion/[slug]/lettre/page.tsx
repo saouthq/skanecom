@@ -18,6 +18,7 @@ import { courrielCampagne } from "@/lib/courriels/lettre";
 import { marqueDeBoutique } from "@/lib/courriels/messages";
 import { quand } from "@/lib/gestion/libelles";
 import { nomPage } from "@/lib/gestion/visites";
+import { dateFr } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Lettre" };
 
@@ -32,8 +33,8 @@ export const metadata: Metadata = { title: "Lettre" };
    ici. Pour la direction ; la base revérifie le rôle.
    ========================================================================== */
 
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Tunis" });
-const SEMAINE = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
+const JOUR = dateFr({ day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Tunis" });
+const SEMAINE = dateFr({ day: "numeric", month: "short", timeZone: "UTC" });
 /** Une page de la liste (la base en rend cinquante : …_listes_paginees.sql). */
 const PAR_PAGE = 50;
 

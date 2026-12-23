@@ -1,3 +1,4 @@
+import { dateFr } from "@/lib/dates";
 /* ============================================================================
    LES ARRIVAGES ANNONCÉS — ce que rend public.gestion_arrivages, et les mots
    des refus de gestion_enregistrer_arrivage, gestion_recevoir_arrivage et
@@ -66,8 +67,8 @@ export function messageArrivage(indice: string | undefined, message: string): st
   return (indice && MESSAGES[indice]) || message || "L'arrivage n'a pas pu être enregistré.";
 }
 
-const JOUR = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Tunis" });
-const JOUR_COURT = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "Africa/Tunis" });
+const JOUR = dateFr({ weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Tunis" });
+const JOUR_COURT = dateFr({ day: "numeric", month: "short", timeZone: "Africa/Tunis" });
 
 /** « jeudi 17 octobre » : une date sans heure (AAAA-MM-JJ). */
 export function jourArrivage(date: string): string {

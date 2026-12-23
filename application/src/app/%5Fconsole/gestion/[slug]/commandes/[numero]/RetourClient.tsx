@@ -4,6 +4,7 @@ import { Confirmation } from "@/components/console/Confirmation";
 import { formateMontant } from "@/lib/prix";
 import { Liste } from "@/components/console/Liste";
 import { RAISONS_RETOUR } from "@/lib/gestion/retours";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    LE RETOUR D'UN CLIENT — sur une commande livrée : les pièces qui reviennent,
@@ -45,7 +46,7 @@ export const MODES_REMBOURSEMENT: [string, string][] = [
 const DEDUIRE: [string, string] = ["deduit", "Déduit de ce qu'il doit encore"];
 const RENDU = { especes: "en espèces", virement: "par virement", avoir: "en avoir" } as Record<string, string>;
 
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" });
+const JOUR = dateFr({ day: "numeric", month: "long", timeZone: "Africa/Tunis" });
 const HEURE = new Intl.DateTimeFormat("fr-FR", { weekday: "long", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
 
 /** Le dernier retour, s'il s'annule encore (24 heures, rien d'engagé après ; migration …_annuler_retour). */

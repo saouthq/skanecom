@@ -3,6 +3,7 @@ import { plat } from "./accueil";
 import { decoupe, htAbonnement, type Decoupe } from "./formules";
 import { HOTE_GESTION } from "./portes";
 import { clientService } from "./service";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    SKANFACT — LA FACTURATION DES CLIENTS DE SKANECOM (cadrage 06, D20).
@@ -381,7 +382,7 @@ export function montant(texte: string | null | undefined, devise = "TND", symbol
   return `${m[1] ? "−" : ""}${entiers}${m[3] ? `,${m[3]}` : ""} ${symbole}`;
 }
 
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const JOUR = dateFr({ day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 /** « 2026-09-15 » → « 15 sept. 2026 », « 2027-01-01 » → « 1er janv. 2027 » (un jour du calendrier, pas un instant). */
 export function jourLisible(jour: string | null | undefined): string {

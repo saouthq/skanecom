@@ -1,4 +1,5 @@
 import type { ChoixLieu } from "@/lib/gestion/lieux";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    LE STOCK À UNE DATE (…_stock_au.sql) — ce que rend gestion_stock_au : les
@@ -19,7 +20,7 @@ export type StockAu = {
   rayons: { nom: string; versions: number; pieces: number; valeur_achat: number | null; valeur_vente: number; sans_prix: number | null }[];
 };
 
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const JOUR = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const jourDe = (d: string) => new Date(`${d}T00:00:00Z`);
 /** « 1er janvier 2027 », « 31 décembre 2026 ». */
 export const nomDuJour = (d: string) => JOUR.format(jourDe(d)).replace(/^1 /, "1er ");

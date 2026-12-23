@@ -553,7 +553,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     nom="commande.courriel_equipe" legende="Prévenir l'équipe" valeur={v("commande.courriel_equipe") ? "1" : "0"}
                     options={[
                       { valeur: "0", titre: "Dans le backoffice", aide: "Les nouvelles commandes attendent dans « Aujourd'hui » et « Commandes »." },
-                      { valeur: "1", titre: "Aussi par e-mail", aide: "Chaque commande passée sur la vitrine part au propriétaire et aux administrateurs, avec son contenu et le lien pour l'ouvrir. Une demande de compte professionnel ou de devis aussi, et ce qu'un client dit de sa commande : pas reçue, en retard, un échange, une rétractation." },
+                      { valeur: "1", titre: "Aussi par e-mail", aide: "Chaque commande passée sur la vitrine part au propriétaire et aux administrateurs, avec son contenu et le lien pour l'ouvrir. Une demande de service après-vente, de devis ou de compte professionnel aussi, et ce qu'un client dit de sa commande : pas reçue, en retard, un échange, une rétractation." },
                     ]}
                   />
                   <p className="aide rg-prevenir"><Icone nom="cloche" taille={14} /> Et sur votre téléphone, l&apos;application fermée : chacun l&apos;allume pour soi dans <Link href={`/gestion/${slug}/compte#prevenir`} className="lien">Mon compte</Link>.</p>

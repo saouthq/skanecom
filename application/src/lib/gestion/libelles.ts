@@ -1,5 +1,6 @@
 import { formatePrix } from "@/lib/prix";
 import type { Role } from "@/lib/console/session";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    LE BACKOFFICE DES BOUTIQUES — ses libellés et ses petits outils.
@@ -90,8 +91,8 @@ export const LIBELLES_CANAL: Record<string, string> = {
 };
 
 const HEURE = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "Africa/Tunis" });
-const JOUR_AN = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Tunis" });
+const JOUR = dateFr({ day: "numeric", month: "short", timeZone: "Africa/Tunis" });
+const JOUR_AN = dateFr({ day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Tunis" });
 const JOUR_CLE = new Intl.DateTimeFormat("fr-CA", { timeZone: "Africa/Tunis" });
 
 /** « à 14:02 » aujourd'hui, « hier à 09:15 », « 27 sept. à 18:40 » ensuite
@@ -137,7 +138,7 @@ export const sansPoint = (texte: string) => texte.trim().replace(/(?<!\.)\.$/, "
 
 /** Après plusieurs appels manqués : le dernier message, avec le jour où ses articles retournent en vente. */
 export function messageDernierEssai(c: { prenom: string; boutique: string; numero: string; appels: number; limite: Date }): string {
-  const jour = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Tunis" }).format(c.limite);
+  const jour = dateFr({ weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Tunis" }).format(c.limite);
   return (
     `Bonjour ${c.prenom}, ici ${c.boutique}. Nous vous avons appelé ${c.appels} fois pour votre commande ${c.numero}, sans vous joindre. ` +
     `Répondez-nous ici avant ${jour} : sans nouvelles, nous l'annulerons et remettrons ses articles en vente. Merci.`

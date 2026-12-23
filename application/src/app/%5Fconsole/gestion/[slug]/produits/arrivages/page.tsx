@@ -8,7 +8,7 @@ import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import { jourArrivage, joursAvant, type Arrivage, type EcranArrivages } from "@/lib/gestion/arrivages";
 import { quand } from "@/lib/gestion/libelles";
 import { Prix } from "@/components/Prix";
-import { etatAchats, type AchatsArrivages } from "@/lib/gestion/achats";
+import { boutiqueSansTva, etatAchats, type AchatsArrivages } from "@/lib/gestion/achats";
 import { NavStock } from "@/components/console/NavStock";
 import { lieuxActifs, lieuxDe, type Lieu } from "@/lib/gestion/stock";
 import { lieuxDuMembre } from "@/lib/gestion/roles";
@@ -50,7 +50,9 @@ export default async function Arrivages({
   const ecran = data as EcranArrivages;
   // Le suivi des achats (réglage achats.suivi) : fournisseur, montant et reliquat de chaque arrivage.
   const etat = await etatAchats(sb, boutique.boutique_id);
-  const { data: lusAchats } = etat.lisible ? await sb.rpc("gestion_arrivages_achats", { p_boutique_id: boutique.boutique_id }) : { data: null };
+  const [{ data: lusAchats }, horsTva] = etat.lisible
+    ? await Promise.all([sb.rpc("gestion_arrivages_achats", { p_boutique_id: boutique.boutique_id }), boutiqueSansTva(sb, boutique.boutique_id)])
+    : [{ data: null }, false];
   const achats = lusAchats as AchatsArrivages | null;
   // Plusieurs lieux de stock (réglage stock.lieux) : la réception dit où entrent les pièces.
   const lieux = lieuxDuMembre(boutique, await lieuxDe(sb, boutique.boutique_id));
@@ -102,7 +104,7 @@ export default async function Arrivages({
             </div>
           ) : (
             <ul className="pm-liste ar-liste" role="list">
-              {attendus.map((a) => <CarteArrivage key={a.id} a={a} base={base} action={action} maintenant={maintenant} achat={achats?.arrivages[a.id]} lieux={lieux} />)}
+              {attendus.map((a) => <CarteArrivage key={a.id} a={a} base={base} action={action} maintenant={maintenant} achat={achats?.arrivages[a.id]} horsTva={horsTva} lieux={lieux} />)}
             </ul>
           )}
         </section>
@@ -111,7 +113,7 @@ export default async function Arrivages({
           <section aria-labelledby="t-passes" className="pm-section">
             <h2 id="t-passes" className="pm-titre">Reçus et annulés, ces 60 derniers jours <span className="compte-onglet">{passes.length}</span></h2>
             <ul className="pm-liste ar-liste" role="list">
-              {passes.map((a) => <CarteArrivage key={a.id} a={a} base={base} action={action} maintenant={maintenant} achat={achats?.arrivages[a.id]} lieux={lieux} />)}
+              {passes.map((a) => <CarteArrivage key={a.id} a={a} base={base} action={action} maintenant={maintenant} achat={achats?.arrivages[a.id]} horsTva={horsTva} lieux={lieux} />)}
             </ul>
           </section>
         ) : null}
@@ -121,11 +123,12 @@ export default async function Arrivages({
 }
 
 /** Un arrivage : sa date, ce qu'il apporte, ce qui en est précommandé, ses gestes. */
-function CarteArrivage({ a, base, action, maintenant, achat, lieux }: {
+function CarteArrivage({ a, base, action, maintenant, achat, horsTva, lieux }: {
   lieux: Lieu[];
   a: Arrivage; base: string; action: string; maintenant: Date;
   /** Avec le suivi des achats : son fournisseur, ses prix d'achat, son reliquat. */
   achat?: AchatsArrivages["arrivages"][string];
+  horsTva: boolean;
 }) {
   const montant = achat ? a.lignes.reduce((t, l) => t + (achat.prix[l.variante_id] ?? 0) * l.quantite, 0) : 0;
   const attendu = a.statut === "attendu";
@@ -145,7 +148,7 @@ function CarteArrivage({ a, base, action, maintenant, achat, lieux }: {
       {achat && (achat.fournisseur || montant > 0 || achat.reliquat_de_nom) ? (
         <p className="ar-achat">
           {achat.fournisseur ? <span><Icone nom="equipe" taille={14} /> {achat.fournisseur}</span> : null}
-          {montant > 0 ? <span>Commande de <Prix millimes={montant} /> HT au prix d&apos;achat</span> : null}
+          {montant > 0 ? <span>Commande de <Prix millimes={montant} />{horsTva ? "" : " HT"} au prix d&apos;achat</span> : null}
           {achat.reliquat_de_nom ? <span className="ar-reliquat">Reliquat de « {achat.reliquat_de_nom} »</span> : null}
         </p>
       ) : null}

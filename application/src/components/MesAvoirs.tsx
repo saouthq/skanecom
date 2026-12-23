@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
 import { formatePrix } from "@/lib/prix";
 import { t } from "@/lib/i18n";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    « MES AVOIRS » (Mon compte) — ce que la boutique lui doit encore : le code
@@ -13,7 +14,7 @@ import { t } from "@/lib/i18n";
 
 type Avoir = { code: string; solde_millimes: number; fin: string | null; commande: string };
 
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
+const JOUR = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
 
 export function MesAvoirs({ boutiqueId }: { boutiqueId: string }) {
   const [avoirs, setAvoirs] = useState<Avoir[]>([]);

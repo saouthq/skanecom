@@ -5,6 +5,7 @@ import { BlocsRendus, Enrichi, questions } from "@/lib/texte-riche";
 import { champ, t } from "@/lib/i18n";
 import type { Cadre } from "@/lib/boutique";
 import type { Page } from "@/lib/pages";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    UNE PAGE DE LA BOUTIQUE — son titre, son texte, dans la colonne de lecture
@@ -12,7 +13,7 @@ import type { Page } from "@/lib/pages";
    réponse repliée), avec l'invitation à écrire à la boutique en bas.
    ========================================================================== */
 
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
+const JOUR = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
 
 export function PageContenu({ cadre, page }: { cadre: Cadre; page: Page }) {
   const titre = champ(page, "titre");

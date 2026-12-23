@@ -14,6 +14,7 @@ import {
   ETAPES_PROSPECT, LIBELLE_ETAPE, SOURCES_PROSPECT, aRelancer, aujourdhui, echeance, enCours, lienCreation,
   type Demonstration, type EtapeProspect, type Prospect,
 } from "@/lib/console/prospects";
+import { dateFr } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Prospects" };
 
@@ -38,7 +39,7 @@ const TEINTES: Record<EtapeProspect, string> = {
 const ECHEANCES = { retard: "en retard", aujourdhui: "aujourd'hui", a_venir: "" } as const;
 
 const jourLisible = (j: string) =>
-  new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${j}T00:00:00Z`));
+  dateFr({ weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${j}T00:00:00Z`));
 
 export default async function Prospects({ searchParams }: { searchParams: Promise<Params> }) {
   const { user, role } = await exigeAdmin();

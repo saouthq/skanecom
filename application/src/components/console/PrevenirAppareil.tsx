@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Icone } from "@/components/console/Icone";
 import { deBase64Url, enBase64Url } from "@/lib/push";
 import { nomAppareil } from "@/lib/gestion/appareil";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    ÊTRE PRÉVENU SUR CET APPAREIL (« Mon compte », migration …_notifications) —
@@ -19,7 +20,7 @@ const GENRES: Record<string, string> = {
   commande: "une nouvelle commande", annulation: "une commande annulée par son client", contact: "un message de la vitrine",
   sav: "une demande de service après-vente", devis: "une demande de devis", compte_pro: "une demande de compte professionnel",
 };
-const LE = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" });
+const LE = dateFr({ day: "numeric", month: "long", timeZone: "Africa/Tunis" });
 
 type Ici = "attente" | "impossible" | "iphone" | "refuse" | "pret";
 

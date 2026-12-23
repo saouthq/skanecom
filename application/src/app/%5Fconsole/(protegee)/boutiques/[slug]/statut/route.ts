@@ -5,7 +5,9 @@ import { boutiqueDe } from "@/lib/console/equipe-serveur";
 import { MOTIFS_SUSPENSION } from "@/lib/console/libelles";
 import { jourEntier, type EnCours } from "@/lib/console/depart";
 import { ecrireAuxProprietaires } from "@/lib/console/depart-serveur";
-import { courrielFermee, courrielRouverte, courrielSuspendue } from "@/lib/courriels/plateforme";
+import { courrielFermee, courrielOuverte, courrielRouverte, courrielSuspendue } from "@/lib/courriels/plateforme";
+import { chargeCadre } from "@/lib/boutique";
+import { adresseHote } from "@/lib/courriels/commandes";
 import { origineLocale } from "@/lib/origine";
 import { MOT_OUVERTURE, oublierMaintenance } from "@/lib/maintenance";
 import { rafraichirVitrine } from "@/lib/console/vitrine-cache";
@@ -36,6 +38,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       const { data: mep } = await clientService(ip).rpc("console_mise_en_place", { p_boutique_id: boutiqueId });
       if (injoignable(mep as MiseEnPlace | null)) return versAvecErreur(page, SANS_CONTACT);
     }
+    // Tout le monde la voit pour la première fois : ses propriétaires l'apprennent (bêta, Slim S006).
+    const annonceOuverture = async () => {
+      if (!lue || lue.demonstration) return "";
+      const [{ data: qui }, cadre] = await Promise.all([
+        clientService(ip).rpc("console_courriels_proprietaires", { p_boutique_id: boutiqueId }),
+        chargeCadre(slug).catch(() => null),
+      ]);
+      const vitrine = adresseHote(cadre?.boutique.hote_principal);
+      return ` ${(await ecrireAuxProprietaires((qui ?? []) as string[], (k) => courrielOuverte({ nom, lien: backoffice, vitrine }, k))).phrase}`;
+    };
     // « public » : la boutique ouverte pour son équipe seulement s'ouvre à tous — sa page d'attente se lève.
     if (demande === "public") {
       const { error: ep } = await clientService(ip).rpc("console_regler_maintenance", {
@@ -44,7 +56,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       if (ep) return versAvecErreur(`/boutiques/${slug}`, messageBase(ep));
       oublierMaintenance();
       rafraichirVitrine(slug);
-      return vers(`/boutiques/${slug}?${new URLSearchParams({ ok: "La boutique est ouverte au public : sa vitrine est servie à tous d'ici une vingtaine de secondes." })}`);
+      return vers(`/boutiques/${slug}?${new URLSearchParams({
+        ok: `La boutique est ouverte au public : sa vitrine est servie à tous d'ici une vingtaine de secondes.${await annonceOuverture()}` })}`);
     }
     if (equipeSeule) {
       const { error: em } = await clientService(ip).rpc("console_regler_maintenance", {
@@ -79,7 +92,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     rafraichirVitrine(slug);
     const suspend = statut === "suspendue";
     let ecrit = "";
-    if (prevenir && (suspend || (statut === "active" && !equipeSeule))) {
+    if (statut === "active" && !equipeSeule && lue?.statut === "en_preparation") ecrit = await annonceOuverture();
+    else if (prevenir && (suspend || (statut === "active" && !equipeSeule))) {
       const [{ data: qui }, { data: reste }] = await Promise.all([
         clientService(ip).rpc("console_courriels_proprietaires", { p_boutique_id: boutiqueId }),
         clientService(ip).rpc("console_en_cours", { p_boutique_id: boutiqueId }),

@@ -7,6 +7,7 @@ import type { Profil } from "./EspaceClient";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
 import { telephoneLisible } from "@/lib/commande";
 import { t } from "@/lib/i18n";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    MON COMPTE EN TABLEAU DE BORD — le menu des rubriques à gauche (au
@@ -25,7 +26,7 @@ import { t } from "@/lib/i18n";
 export type Rubrique = "tableau" | "commandes" | "informations" | "adresses" | "securite" | "donnees";
 export const RUBRIQUES: Rubrique[] = ["tableau", "commandes", "informations", "adresses", "securite", "donnees"];
 const EN_COURS = new Set(["a_arbitrer", "recue", "confirmee", "expediee"]);
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
+const JOUR = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
 const jour = (iso: string | null | undefined) => (iso ? JOUR.format(new Date(iso)) : null);
 
 /** Le nom à afficher, et ses initiales pour la pastille. */

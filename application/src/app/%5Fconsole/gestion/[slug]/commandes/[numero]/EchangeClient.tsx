@@ -271,7 +271,7 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
                 {trouves.map(({ p, v }) => (
                   <li key={v.id}>
                     <button type="button" onClick={() => donne(p, v)} disabled={v.stock <= 0}>
-                      <span>{p.nom}{v.libelle ? ` · ${v.libelle}` : ""}<span className="discret"> · {v.sku}</span></span>
+                      <span>{p.nom}{v.libelle ? ` · ${v.libelle}` : ""}<span className="discret"> · {v.sku}{p.en_vitrine === false ? " · pas en vitrine" : ""}</span></span>
                       <span className="tabular-nums">{v.stock > 0 ? formatePrix(v.prix_millimes) : "épuisé"}</span>
                     </button>
                   </li>

@@ -5,6 +5,7 @@ import { evolutionPosition } from "@/lib/search-console-chiffres";
 import { envoyer } from "./envoi";
 import { MARQUE_PLATEFORME } from "./messages";
 import { rendre, type Courriel } from "./modele";
+import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
    LE RAPPORT MENSUEL DE GOOGLE (réglage seo.rapport_mensuel, éteint par
@@ -35,7 +36,7 @@ const UNE_DECIMALE = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, 
 const TAUX = new Intl.NumberFormat("fr-FR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const MOIS = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" });
 const MOIS_SEUL = new Intl.DateTimeFormat("fr-FR", { month: "long", timeZone: "UTC" });
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
+const JOUR = dateFr({ day: "numeric", month: "long", timeZone: "UTC" });
 const date = (jour: string) => new Date(`${jour.slice(0, 10)}T00:00:00Z`);
 
 /** « (+12 % par rapport à octobre) », « (stable) », ou rien quand le mois d'avant ne dit rien. */

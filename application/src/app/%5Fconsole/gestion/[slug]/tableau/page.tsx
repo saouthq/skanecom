@@ -15,6 +15,7 @@ import { PucesLieux } from "@/components/console/PucesLieux";
 import { lieuDemande } from "@/lib/gestion/lieux";
 import { canal as canalDe } from "@/lib/gestion/saisie";
 import { etatAchats } from "@/lib/gestion/achats";
+import { dateFr } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Tableau de bord" };
 
@@ -33,9 +34,9 @@ export const metadata: Metadata = { title: "Tableau de bord" };
 const PERIODES = [7, 30, 90] as const;
 /** D'où vient un refus, en un mot (les jauges sont étroites). */
 const ORIGINES: Record<string, string> = { client: "Le client", livreur: "Le livreur", injoignable: "Injoignable", autre: "Autre raison" };
-const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
-const JOUR_ENTIER = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-const JOUR_LONG = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const JOUR = dateFr({ day: "numeric", month: "short", timeZone: "UTC" });
+const JOUR_ENTIER = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const JOUR_LONG = dateFr({ weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
 const jourLu = (j: Tableau["par_jour"][number]) =>
   `${JOUR_LONG.format(new Date(j.jour))} : ${j.recues} reçue${j.recues > 1 ? "s" : ""}${j.recues ? `, ${j.livrees} livrée${j.livrees > 1 ? "s" : ""}` : ""}`;

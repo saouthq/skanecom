@@ -1,4 +1,5 @@
 import type { Enregistrement, StatutDomaine } from "@/lib/courriels/domaines";
+import { dateFr } from "@/lib/dates";
 
 /* Les réglages d'envoi des e-mails, tels que la console les lit
    (public.console_courriels, public.console_courriels_boutique). */
@@ -67,5 +68,5 @@ export function quandLisible(iso: string | null): string {
   const minutes = Math.round((Date.now() - d.getTime()) / 60_000);
   if (minutes < 1) return "à l'instant";
   if (minutes < 60) return `il y a ${minutes} min`;
-  return `le ${d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "Africa/Tunis" })} à ${d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" })}`;
+  return `le ${dateFr({ day: "numeric", month: "short", timeZone: "Africa/Tunis" }).format(d)} à ${d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" })}`;
 }

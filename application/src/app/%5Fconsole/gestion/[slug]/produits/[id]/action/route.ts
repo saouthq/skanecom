@@ -80,7 +80,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     // Le prix d'achat (réglage achats.suivi) : seulement si le champ est à l'écran ; vide le retire.
     if (a("prix_achat")) {
       const pa = prix(lit("prix_achat"));
-      if (pa === undefined) return { erreur: "Prix d'achat HT illisible : écrivez par exemple 120,500, ou laissez vide." };
+      if (pa === undefined) return { erreur: "Prix d'achat illisible : écrivez par exemple 120,500, ou laissez vide." };
       const { error: e } = await sb.rpc("gestion_enregistrer_cout", { p_boutique_id: b, p_variante_id: vid, p_prix_achat: pa });
       if (e) return { erreur: messageAchats(e.hint, e.message) };
     }
