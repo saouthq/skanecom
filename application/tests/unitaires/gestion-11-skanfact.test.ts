@@ -791,6 +791,139 @@ describe("couperCles : les clés quittées, coupées dans SkanFact", () => {
 
 /* ---- envoyerFile ---- */
 
+/* ---- une commande réglée avec un avoir (…_skanfact_avoir_paiement) ---- */
+
+// B : une valise à 150, payée 50 à la livraison et 100 avec l'avoir d'un retour sur A.
+const AVOIR = "AVOIR-0123456789";
+const RETOUR_A = { id: "retour-a", date: "2026-12-01", motif: "Articles rapportés par le client", timbre: false, lignes: [], totalAttendu: "100.000" };
+const source = (autres: Record<string, unknown> = {}) => ({ commande: "CMD-1000", cle: "retour-a", etat: "fait", corps: RETOUR_A, montant: 100_000, servi: false, ...autres });
+const commandeB = (autres: Partial<Commande> = {}) => commande({ numero: "CMD-1050", statut: "livree", frais: 0, remise: 100_000, total: 50_000, par_avoir: 100_000, ...autres });
+const LIGNES_B: Envoi["lignes"] = [{ id: "l-b", designation: "Valise", code: "VAL", quantite: 1, prix: 150_000, total: 150_000 }];
+const VALISE_B = (prix: string): LigneSf => ({ designation: "Valise", code: "VAL", quantite: "1", prixUnitaireTTC: prix, tauxTva: "19" });
+const FACTURE_B = { lignes: [VALISE_B("150.000")], totalAttendu: "150.000" };
+const envoiAvoir = (retours: unknown[], autres: Partial<Envoi> = {}) => envoi("paiement", {
+  id: "e-av", cle: "avoir", commande: commandeB(), lignes: LIGNES_B, facture: { etat: "fait", corps: FACTURE_B },
+  avoir: { code: AVOIR, retours } as Envoi["avoir"], ...autres,
+});
+const RENDRE_A = (montant: string) => ({ commande: "CMD-1000", id: "retour-a", corps: { ...RETOUR_A, date: "2026-12-05", remboursement: { mode: "autre", montant, reference: `Avoir ${AVOIR}` } } });
+
+describe("une commande réglée avec un avoir", () => {
+  test("sa facture porte le prix entier : l'avoir a déjà réduit celle du retour", () => {
+    const r = construire(envoi("facture", { commande: commandeB(), lignes: LIGNES_B, paiement_a_part: true }), F, null);
+    expect(r).toMatchObject({ corps: { lignes: [{ quantite: "1", prixUnitaireTTC: "150.000" }], totalAttendu: "150.000" } });
+    expect((r as { corps: object }).corps).not.toHaveProperty("paiement");
+  });
+
+  test("payée en ligne : l'encaissement de la facture est l'argent reçu, pas l'avoir", () => {
+    const r = construire(envoi("facture", { commande: commandeB({ mode_paiement: "konnect", statut_paiement: "paye" }), lignes: LIGNES_B }), F, null);
+    expect(r).toMatchObject({ corps: { paiement: { montant: "50.000" }, totalAttendu: "150.000" } });
+  });
+
+  test("payée toute entière avec l'avoir : aucun encaissement sur la facture", () => {
+    const r = construire(envoi("facture", { commande: commandeB({ remise: 150_000, total: 0, par_avoir: 150_000, statut_paiement: "paye" }), lignes: LIGNES_B }), F, null);
+    expect(r).toMatchObject({ corps: { totalAttendu: "150.000" } });
+    expect((r as { corps: object }).corps).not.toHaveProperty("paiement");
+  });
+
+  test("l'argent sort du retour et entre sur la facture : même montant, même jour, même repère", () => {
+    expect(construire(envoiAvoir([source()]), F, FACTURE_B)).toEqual({
+      corps: {
+        code: AVOIR, montant: "100.000", rendre: [RENDRE_A("100.000")],
+        paiement: { id: "avoir", mode: "autre", montant: "100.000", date: "2026-12-05", reference: `Avoir ${AVOIR}` },
+      },
+    });
+  });
+
+  test("un avoir plus grand que la commande : seulement ce qu'elle en a pris", () => {
+    const r = construire(envoiAvoir([source({ montant: 250_000 })]), F, FACTURE_B);
+    expect(r).toMatchObject({ corps: { rendre: [RENDRE_A("100.000")], paiement: { montant: "100.000" } } });
+    expect((r as { corps: object }).corps).not.toHaveProperty("reste");
+  });
+
+  test("le retour n'est pas encore chez SkanFact : l'avoir attend, rien n'est figé", () => {
+    expect(construire(envoiAvoir([source({ etat: "a_envoyer", corps: null })]), F, FACTURE_B)).toEqual({ attend: true });
+    expect(construire(envoiAvoir([source({ etat: "refuse" })]), F, FACTURE_B)).toEqual({ attend: true });
+  });
+
+  test("un avoir qui avait déjà servi : rien ne part, la somme reste à passer à la main", () => {
+    expect(construire(envoiAvoir([source({ servi: true })]), F, FACTURE_B)).toEqual({
+      corps: { code: AVOIR, montant: "100.000", rendre: [], paiement: null, reste: { montant: "100.000", raison: "servi", commande: "CMD-1000" } },
+    });
+  });
+
+  test("un avoir d'avant la connexion : SkanFact n'a pas ce retour", () => {
+    expect(construire(envoiAvoir([]), F, FACTURE_B)).toEqual({
+      corps: { code: AVOIR, montant: "100.000", rendre: [], paiement: null, reste: { montant: "100.000", raison: "avant" } },
+    });
+  });
+
+  test("une facture partie « remise déduite » (avant cette règle) garde la sienne", () => {
+    const ancienne = { lignes: [VALISE_B("50.000")], totalAttendu: "50.000" };
+    expect(construire(envoiAvoir([source()]), F, ancienne)).toEqual({ rien: true });
+    const retour = envoi("retour", {
+      commande: commandeB({ statut_paiement: "paye" }), lignes: LIGNES_B,
+      retour_client: { montant: 50_000, mode: "especes", lignes: [{ ligne_id: "l-b", quantite: 1 }] },
+    });
+    expect(construire(retour, F, ancienne)).toMatchObject({ corps: { lignes: [{ designation: "Valise", prixUnitaireTTC: "50.000" }], totalAttendu: "50.000" } });
+  });
+
+  test("rapportée à son tour, elle revient à son prix entier, en avoir : aucun argent ne sort", () => {
+    const retour = envoi("retour", {
+      commande: commandeB({ statut_paiement: "paye" }), lignes: LIGNES_B,
+      retour_client: { montant: 150_000, mode: "avoir", lignes: [{ ligne_id: "l-b", quantite: 1 }] },
+    });
+    const r = construire(retour, F, FACTURE_B);
+    expect(r).toMatchObject({ corps: { lignes: [{ designation: "Valise", prixUnitaireTTC: "150.000" }], totalAttendu: "150.000" } });
+    expect((r as { corps: object }).corps).not.toHaveProperty("remboursement");
+  });
+
+  const RENDU = { facture: { id: "F-A", reste: "0.000" }, retour: { avoir: { id: "A-1", numero: "AV-1" }, rembourse: "100.000", deja: true } };
+
+  test("la file : rendu sur le retour, puis encaissé sur la facture", async () => {
+    gestionnaires.skanfact_file = () => fichier([envoiAvoir([source()])]);
+    repondre = (a) => (a.url.endsWith("/retours") ? json(RENDU) : json({ facture: { id: "F-B", reste: "0.000" } }));
+    expect(await envoyerFile("b-1", { numero: "CMD-1050" })).toEqual({ faits: 1, refuses: 0, plus_tard: 0, coupee: false });
+    expect(appelsFetch.map((a) => a.url)).toEqual([
+      `${URL_SF}/v1/entreprises/ent%2F7/commandes-en-ligne/CMD-1000/retours`,
+      `${URL_SF}/v1/entreprises/ent%2F7/commandes-en-ligne/CMD-1050/paiements`,
+    ]);
+    expect(appelsFetch[0].corps).toEqual(RENDRE_A("100.000").corps);
+    expect(noters()).toEqual([{
+      p_envoi: "e-av", p_resultat: "fait", p_erreur: null, p_reponse: { facture: { id: "F-B", reste: "0.000" }, avoir_regle: { code: AVOIR, montant: "100.000" } },
+    }]);
+  });
+
+  test("SkanFact ne rend pas la somme demandée : rien n'est encaissé, le commerçant le lit", async () => {
+    gestionnaires.skanfact_file = () => fichier([envoiAvoir([source()])]);
+    repondre = () => json({ ...RENDU, retour: { ...RENDU.retour, rembourse: "40.000" } });
+    expect(await envoyerFile("b-1", { numero: "CMD-1050" })).toMatchObject({ faits: 0, refuses: 1 });
+    expect(appelsFetch).toHaveLength(1);
+    expect(noters()[0]).toMatchObject({ p_resultat: "refuse" });
+    expect(String(noters()[0].p_erreur)).toContain("CMD-1000 a déjà été rendu dans SkanFact (40.000 TND)");
+  });
+
+  test("une panne entre les deux : tout repart plus tard, à l'identique", async () => {
+    gestionnaires.skanfact_file = () => fichier([envoiAvoir([source()])]);
+    repondre = (a) => (a.url.endsWith("/retours") ? json(RENDU) : new Response("", { status: 503 }));
+    expect(await envoyerFile("b-1", { numero: "CMD-1050" })).toMatchObject({ faits: 0, plus_tard: 1 });
+    expect(noters()[0]).toMatchObject({ p_resultat: "plus_tard" });
+  });
+
+  test("déjà servi : aucun appel, et ce qui reste à passer à la main est gardé", async () => {
+    gestionnaires.skanfact_file = () => fichier([envoiAvoir([source({ servi: true })])]);
+    expect(await envoyerFile("b-1", { numero: "CMD-1050" })).toMatchObject({ faits: 1 });
+    expect(appelsFetch).toEqual([]);
+    expect(noters()[0].p_reponse).toEqual({ avoir_regle: { code: AVOIR, montant: "0.000", reste: { montant: "100.000", raison: "servi", commande: "CMD-1000" } } });
+  });
+
+  test("l'avoir du retour encore en route : l'envoi attend, rien n'est pris", async () => {
+    gestionnaires.skanfact_file = () => fichier([envoiAvoir([source({ etat: "a_envoyer", corps: null })])]);
+    expect(await envoyerFile("b-1", { numero: "CMD-1050" })).toEqual({ faits: 0, refuses: 0, plus_tard: 0, coupee: false });
+    expect(pris()).toEqual([]);
+    expect(noters()).toEqual([]);
+  });
+});
+
 describe("envoyerFile : faire partir la file d'une boutique", () => {
   test("une facture faite : prise avec son corps, envoyée avec la clé de la boutique, notée faite", async () => {
     gestionnaires.skanfact_file = () => fichier([envoi("facture")]);

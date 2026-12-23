@@ -54,7 +54,7 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
       { cle: "ville", titre: "Ville" }, { cle: "gouvernorat", titre: "Gouvernorat" }, { cle: "code_postal", titre: "Code postal" },
       { cle: "zone", titre: "Zone" }, { cle: "sous_total", titre: "Sous-total", format: "montant" },
       { cle: "frais_livraison", titre: "Frais de livraison", format: "montant" }, { cle: "remise", titre: "Remise", format: "montant" }, { cle: "code_promo", titre: "Code promo" },
-      { cle: "total", titre: "Total", format: "montant" },
+      { cle: "par_avoir", titre: "Dont réglé avec un avoir", format: "montant", si_remplie: true }, { cle: "total", titre: "Total", format: "montant" },
       { cle: "ht", titre: "Total HT", format: "montant", si_remplie: true }, { cle: "tva", titre: "TVA", format: "montant", si_remplie: true },
       { cle: "base_19", titre: "HT à 19 %", format: "montant", si_remplie: true }, { cle: "tva_19", titre: "TVA 19 %", format: "montant", si_remplie: true },
       { cle: "base_13", titre: "HT à 13 %", format: "montant", si_remplie: true }, { cle: "tva_13", titre: "TVA 13 %", format: "montant", si_remplie: true },

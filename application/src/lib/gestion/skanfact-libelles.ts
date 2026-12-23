@@ -7,9 +7,12 @@ export const GENRES_SKANFACT: Record<"facture" | "paiement" | "retour", string> 
   retour: "Retour (avoir)",
 };
 
-/** Le nom d'un envoi : un chèque ou un virement reçu à échéance n'est pas « à la livraison ». */
+/** Le nom d'un envoi : un chèque ou un virement reçu à échéance n'est pas « à la livraison », un avoir dont le client se sert non plus. */
 export const nomEnvoi = (genre: "facture" | "paiement" | "retour", cle: string) =>
-  genre === "paiement" && cle.startsWith("reglement-") ? "Règlement reçu" : GENRES_SKANFACT[genre];
+  genre !== "paiement" ? GENRES_SKANFACT[genre] : cle.startsWith("reglement-") ? "Règlement reçu" : cle === "avoir" ? "Réglé avec un avoir" : GENRES_SKANFACT.paiement;
+
+/** Ce que SkanFact a enregistré d'un avoir qui règle une commande ; `reste` : ce qu'il ne sait pas reporter seul. */
+export type AvoirRegle = { code: string; montant: string; reste?: { montant: string; raison: "servi" | "avant"; commande?: string; note_le?: string } };
 
 export const GESTES_SKANFACT: Record<string, string> = {
   "ventes.boutique.facturer": "facturer les commandes de la boutique",

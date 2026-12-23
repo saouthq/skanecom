@@ -180,6 +180,7 @@ SkanFact ; SkanEcom ne refait ni la facturation ni la comptabilité.
 | **La file des envois** : chaque envoi naît dans la base (déclencheurs sur les commandes et le SAV), une fois par clé ; son corps est figé au premier essai ; une panne (réseau, 429, 5xx) le renvoie **à l'identique** à 1 min, 5 min, 30 min, 2 h puis toutes les 6 h ; un refus (400, 403, 404, 409) attend, avec la phrase de SkanFact sur la commande et « Réessayer » (le corps se refait, après correction). La file part après chaque geste de l'équipe, et en fond à chaque page du backoffice tant que quelque chose est dû | migration 81, `lib/gestion/skanfact.ts` |
 | **B1** la facture : les lignes figées, TTC au millime, la remise répartie au millime près (une ligne se coupe en deux quand sa quantité ne divise pas son prix remisé), la livraison à son taux, l'encaissement s'il est fait, `totalAttendu` = ce que le client paie, `timbre: false` (une commande SkanEcom ne fait pas payer de timbre) | `construire()` |
 | **B3** le paiement à la livraison (une facture faite à la confirmation) ; **B4** le retour : toute la commande refusée à la livraison ou annulée après sa facture (le timbre de la facture, pas d'argent rendu), un article remboursé au SAV (une unité, à son prix facturé, l'argent rendu en espèces ou en ligne) | déclencheurs `commandes_skanfact`, `sav_skanfact` |
+| **Une commande réglée avec un avoir** (23/12) : la facture porte le prix entier (l'avoir a déjà réduit celle du retour). Une fois la commande livrée, l'envoi « avoir » fait deux appels, du même montant et du même jour, en mode `autre` : **B4** sur le retour dont il vient (le même `id`, avec son `remboursement`), puis **B3** sur la nouvelle facture (`id` : `avoir`). Il attend que l'avoir du retour soit chez SkanFact ; il vérifie ce que SkanFact dit avoir rendu avant d'encaisser. SkanFact ne rend l'argent d'un retour qu'une fois : un avoir pris en plusieurs fois, ou d'avant la connexion, laisse sa part due sur la facture, et l'écran dit quoi passer à la main (« C'est noté » : direction et comptabilité). Une facture partie avant cette règle garde son ancien total | migration `…135020`, `construireAvoir()`, `reporterAvoir()` |
 | Les données : le client (nom ou raison sociale, référence, e-mail, téléphone, adresse, matricule d'un compte pro), les lignes, les paiements. Jamais les notes, ni le commentaire d'un refus : le motif d'un avoir est fixe | page SkanFact, « Ce qui part vers SkanFact » |
 | **Le vrai SkanFact, de bout en bout** (rejoué le 02/10 contre son serveur d'essai, `main` de la plateforme) : connecter (sa connexion, son code, « Autoriser »), B1 à la confirmation, B3 à la livraison, B4 au SAV (l'avoir de 189,000 et 189,000 rendus) et au refus, renouveler puis déconnecter (l'ancienne clé reçoit 401 ; SkanFact arrêté pendant « Déconnecter », la coupure part au renvoi) — 17/17. Sur un poste : le serveur d'essai de SkanFact (`SKANFACT_ENVIRONNEMENT=test`, SkanEcom déclaré avec `http://console.localhost:4200/skanfact/retour` et l'empreinte du secret de développement), `SKANFACT_REEL=<son adresse> outils/api-locale.sh demarrer` sur une base fraîche, la vitrine relancée, puis `bun run essai:skanfact-reel` (avec `SKANFACT_REEL_ARRETER` et `SKANFACT_REEL_LANCER`, la panne en plus). Pas en CI : il faut le serveur de SkanFact | `application/essais/skanfact-reel.mjs` |
 | SkanFact simulé : la page « Relier SkanEcom à SkanFact » (Autoriser, Refuser), l'échange (le secret reconnu à son empreinte, un code de dix minutes, une fois), B1 à B4 avec les refus de la plateforme ; **sans en-tête CORS**, comme le vrai (le relais ne l'ouvre pas pour lui) : « Connecter SkanFact » part par l'envoi ordinaire du formulaire (`data-rechargement`), jamais par un fetch, qui ne suit pas une redirection vers un autre site (défaut trouvé par SkanFact le 02/10, à l'essai avec son vrai serveur) | `outils/skanfact-dev.mjs`, `outils/relais-rest.mjs` |
@@ -219,6 +220,19 @@ planifiée du Worker) ; l'argent rendu d'une commande payée en ligne puis annul
 > `ventes.pieces.voir` et `ventes.client.modifier`.
 
 ---
+
+## 6 bis. À demander à SkanFact : régler une facture avec un avoir
+
+Ce que SkanEcom fait aujourd'hui en deux appels (§ 4 ter) ne marche qu'une fois par retour. Le message :
+
+> Une boutique donne un avoir à une cliente qui rend une pièce ; elle s'en sert ensuite, en une ou plusieurs
+> commandes. Peux-tu accepter sur `POST …/commandes-en-ligne/:ref/paiements` un mode `avoir`, avec
+> `avoir: { commande, retour }` (la commande et l'`id` du retour dont il vient) ? Un seul appel ferait les deux
+> écritures : rendre la somme sur la facture d'origine, l'encaisser sur celle-ci. Autant de fois que nécessaire,
+> tant que le total ne dépasse pas ce que ce retour laisse au client ; au-delà, un refus avec ce qui reste. Le même
+> `id` de paiement renvoyé ne fait rien de plus, comme aujourd'hui.
+
+Le jour où il l'accepte, « À passer à la main » disparaît, sauf pour les avoirs d'avant la connexion.
 
 ## Ce que la console attend de SkanFact depuis le 28/12/2026 (alpha, N050, N059, N060)
 

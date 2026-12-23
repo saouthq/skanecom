@@ -3,13 +3,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
+import { ResteAvoir } from "@/components/console/FactureSkanFact";
 import { Icone, type NomIcone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { adresseRetourSkanFact, adresseSkanFact, montant, secretPartenaire } from "@/lib/console/skanfact";
 import { chiffrementPret } from "@/lib/gestion/chiffre";
 import { quand } from "@/lib/gestion/libelles";
-import { GESTES_SKANFACT, ecranSkanFact, nomEnvoi } from "@/lib/gestion/skanfact-libelles";
-import { COMPTES } from "@/lib/gestion/roles";
+import { GESTES_SKANFACT, ecranSkanFact, nomEnvoi, type AvoirRegle } from "@/lib/gestion/skanfact-libelles";
+import { COMPTES, REGLER as ENCAISSER } from "@/lib/gestion/roles";
 import { Liste } from "@/components/console/Liste";
 import { lienReglages } from "@/lib/gestion/reglages-ecrans";
 import { libelleTva } from "@/lib/tva";
@@ -33,6 +34,8 @@ type EtatSkanFact = {
   } | null;
   file: Envoi[];
   faits: Fait[];
+  /** Un avoir que SkanFact n'a pas pu reporter en entier : une somme à passer à la main. */
+  a_noter: { id: string; commande: string; regle: AvoirRegle }[];
   compteurs: { factures: number; avoirs: number; avant: number };
 };
 
@@ -211,7 +214,7 @@ export default async function SkanFact({ params, searchParams }: {
                               <span className="sf-erreur">{x.erreur}</span>
                             ) : (
                               <span className="discret">
-                                {x.essais ? `${x.erreur ?? "SkanFact n'a pas répondu"} · ${x.essais} essai${x.essais > 1 ? "s" : ""}, prochain essai ${quand(x.prochain_essai, maintenant)}` : "Part dans un instant."}
+                                {x.essais ? `${x.erreur ?? "SkanFact n'a pas répondu"} · ${x.essais} essai${x.essais > 1 ? "s" : ""}, prochain essai ${quand(x.prochain_essai, maintenant)}` : x.cle === "avoir" ? "Part dès que l'avoir du retour est dans SkanFact." : "Part dans un instant."}
                               </span>
                             )}
                           </span>
@@ -232,6 +235,27 @@ export default async function SkanFact({ params, searchParams }: {
                         <button type="submit" className="btn btn-second btn-bloc">Renvoyer maintenant</button>
                       </form>
                     ) : null}
+                  </section>
+                ) : null}
+
+                {e.a_noter.length ? (
+                  <section className="carte sf-commande-alerte" aria-labelledby="t-sf-noter">
+                    <div className="carte-tete">
+                      <div>
+                        <h2 id="t-sf-noter" className="carte-titre-icone"><Icone nom="billet" /> À passer à la main</h2>
+                        <p>Des avoirs que SkanFact n&apos;a pas pu reporter seul sur la facture qu&apos;ils règlent.</p>
+                      </div>
+                    </div>
+                    <ul className="sf-liste" role="list">
+                      {e.a_noter.map((x) => (
+                        <li key={x.id} className="sf-ligne">
+                          <span className="sf-ligne-texte">
+                            <span className="discret">Commande <Link className="sf-ref" href={`/gestion/${slug}/commandes/${encodeURIComponent(x.commande)}`}>{x.commande}</Link></span>
+                            <ResteAvoir regle={x.regle} envoi={x.id} numero={x.commande} action={action} peutNoter={ENCAISSER.includes(boutique.role)} />
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
                   </section>
                 ) : null}
 

@@ -4158,6 +4158,67 @@ if (section("7")) {
       "l'avoir parti : le retour ne s'annule plus, la fiche dit pourquoi");
   });
 
+  // Payer avec un avoir, c'est payer (…_skanfact_avoir_paiement) : la facture est entière, l'avoir du retour la règle.
+  await etape("un avoir dépensé sur une autre commande : la facture est entière, l'argent vient du retour", async () => {
+    const lire = async (chemin, options = {}) => {
+      const r = await (await fetch(`${SUPA}/rest/v1/${chemin}`, { ...options, headers: { apikey: cle, authorization: `Bearer ${cle}`, "content-type": "application/json", prefer: "resolution=merge-duplicates", ...options.headers } })).text();
+      return r ? JSON.parse(r) : null;
+    };
+    const [v] = await lire(`variantes?select=id,prix_millimes&boutique_id=eq.${maymar.id}&stock=gte.4&order=prix_millimes&limit=1`);
+    // Une cliente qui commande sans compte (Maymar le demande d'habitude), le temps de cet essai.
+    await lire("reglages?on_conflict=boutique_id,cle", { method: "POST", body: JSON.stringify({ boutique_id: maymar.id, cle: "compte.obligatoire", valeur: false }) });
+    const commande = async (quantite, code) => {
+      const passage = await rpc("commande_passage", { p_boutique_id: maymar.id, p_empreinte: "a".repeat(64) });
+      const demande = (total) => rpc("passer_commande", {
+        p_boutique_id: maymar.id, p_cle_idempotence: `essai-avoir-${quantite}-${Date.now()}-000000`, p_lignes: [{ variante_id: v.id, quantite }],
+        p_contact: { nom: "Sonia Trabelsi", telephone: "+21622340118", accepte_conditions: true },
+        p_livraison: { ligne1: "3 rue du Lac", ville: "Tunis", gouvernorat: "tunis" }, p_total_attendu_millimes: total, ...(code ? { p_code: code } : {}),
+        p_passage: passage,
+      });
+      const r = await demande(0);
+      const total = Number(/(\d+) millimes/.exec(r?.message ?? "")?.[1]);
+      return r?.numero ?? (await demande(total))?.numero;
+    };
+    const confirmer = async (numero) => {
+      await page.goto(`${C}/gestion/maymar/commandes/${numero}`, { waitUntil: "networkidle" });
+      await t.envoie(page, page.getByRole("button", { name: /Confirmée/ }));
+      await page.getByRole("button", { name: /Marquer expédiée/ }).waitFor();
+    };
+    const a = await commande(1);
+    verifie(!!a, `la première commande : ${a}`);
+    await confirmer(a);
+    await livrer({ numero: a, statut: "confirmee" });
+    await page.goto(`${C}/gestion/maymar/commandes/${a}`, { waitUntil: "networkidle" });
+    await clic(page, page.locator("#retour summary"));
+    await page.locator(".bo-retour-form select[name=raison]").selectOption("taille");
+    await page.locator(".bo-retour-form select[name=mode_remboursement]").selectOption("avoir");
+    await page.locator(".bo-retour-form input[name=montant_rendu]").fill(String(v.prix_millimes / 1000).replace(".", ","));
+    await clic(page, page.getByRole("button", { name: "Enregistrer le retour" }));
+    await page.waitForURL(/fait=/);
+    const code = (await page.locator(".bo-avoir-code").first().innerText()).trim();
+    const b = await commande(2, code);
+    verifie(!!b, `la seconde, deux pièces, une payée avec ${code} : ${b}`);
+    await confirmer(b);
+    await livrer({ numero: b, statut: "confirmee" });
+    let fa = null, fb = null;
+    for (let i = 0; i < 40 && !fb?.paiements.some((p) => p.id === "avoir"); i++) {
+      const f = await facturesSF();
+      fa = f.find((x) => x.reference === a);
+      fb = f.find((x) => x.reference === b);
+      await pause(250);
+    }
+    const prix = (v.prix_millimes / 1000).toFixed(3);
+    verifie(Number(fb?.net) > 2 * Number(prix) && fb?.reste === "0.000", `la facture porte les deux pièces à leur prix (${fb?.net} DT) et elle est soldée (reste ${fb?.reste})`);
+    verifie(fb?.paiements.some((p) => p.id === "avoir" && p.montant === prix && p.mode === "autre"), `dont ${prix} DT avec l'avoir`);
+    verifie(fa?.paiements.some((p) => p.montant === `-${prix}` && p.mode === "autre") && fa?.reste === "0.000", `sortis du retour de ${a}, dont la facture reste soldée (reste ${fa?.reste})`);
+    await page.goto(`${C}/gestion/maymar/commandes/${b}`, { waitUntil: "networkidle" });
+    verifie((await page.locator("#t-skanfact").innerText()).includes(`avec ${code}, repris du retour dont il vient`), "la fiche de la commande le dit");
+    await capture(page, "gestion-skanfact-avoir-depense");
+    await clic(page, page.locator("#retour summary"));
+    verifie((await page.locator("#bo-retour-montant-aide").innerText()).includes("avec un avoir : rendez plutôt cette part en avoir"), "rapportée à son tour, on propose de rendre cette part en avoir");
+    await lire(`reglages?boutique_id=eq.${maymar.id}&cle=eq.compte.obligatoire`, { method: "DELETE" });
+  });
+
   await etape("un retour enregistré par erreur : l'annuler", async () => {
     const k = await livreeSansFacture(maymar.id);
     if (!k) { verifie(false, "pas de commande livrée sans facture pour le retour"); return; }

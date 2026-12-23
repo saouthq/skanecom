@@ -13,7 +13,9 @@ import { messageRefus } from "@/lib/gestion/libelles";
    · reessayer : un envoi que SkanFact a refusé, après correction — il part
      tout de suite ;
    · facturer : une commande confirmée ou livrée avant la connexion ;
-   · renvoyer : ce qui attend une panne, tout de suite.
+   · renvoyer : ce qui attend une panne, tout de suite ;
+   · reste-note : la part d'un avoir que SkanFact n'a pas pu reporter seul
+     est passée à la main (…_skanfact_avoir_paiement).
    La connexion elle-même passe par SkanFact (./connecter, puis
    /skanfact/retour). La base revérifie le rôle et le module.
    ========================================================================== */
@@ -86,6 +88,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     if (error) return retour(messageRefus(error.hint, error.message));
     const r = await bilanTexte(texte("numero") || undefined);
     return retour(r.m, r.ok);
+  }
+
+  if (geste === "reste-note") {
+    const envoi = texte("envoi");
+    if (!UUID.test(envoi)) return retour("Envoi inconnu.");
+    const { error } = await sb.rpc("gestion_skanfact_reste_note", { p_boutique_id: id, p_envoi: envoi });
+    return error ? retour(messageRefus(error.hint, error.message)) : retour("C'est noté : cette somme ne se montre plus à voir.", true);
   }
 
   if (geste === "facturer") {

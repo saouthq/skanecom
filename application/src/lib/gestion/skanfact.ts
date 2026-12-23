@@ -25,7 +25,14 @@ import { envoyerMessagesCommandes } from "@/lib/messages/commandes";
    · B3 le paiement à la livraison ;
    · B4 le retour : toute la commande (refusée, annulée), l'article
      remboursé au SAV, ou les pièces qu'un client rapporte (l'argent rendu,
-     revue de Luna doc. 6, S2), avec l'argent rendu.
+     revue de Luna doc. 6, S2), avec l'argent rendu ;
+   · une commande réglée avec un avoir (…_skanfact_avoir_paiement) : sa
+     facture porte le prix entier (l'avoir a déjà réduit la première), et
+     l'avoir la règle une fois livrée, en deux appels : l'argent rendu sur
+     le retour d'où il vient (B4, le même id), encaissé sur la nouvelle
+     facture (B3), du même montant et du même jour. SkanFact ne rend
+     l'argent d'un retour qu'une fois : ce qui ne se reporte pas reste dû
+     sur la facture, et la fiche de la commande dit quoi faire.
    Ce qui part se limite au contrat : le client (nom, ref, e-mail,
    téléphone, adresse, matricule), les lignes, les paiements. Rien d'autre.
 
@@ -45,6 +52,8 @@ type Commande = {
   reglement_moyen?: string | null;
   client_id: string | null; nom: string; telephone: string | null; email: string | null; adresse: string;
   matricule: string | null; raison_sociale: string | null; frais: number; remise: number; total: number;
+  /** La part de la « remise » qui est un avoir dont le client s'est servi : elle règle la facture, elle ne la réduit pas. */
+  par_avoir?: number;
   /** Un échange (…_echange_contre) : la commande d'où vient la pièce. Sa facture ne porte que l'écart, et le dit. */
   echange_de?: string | null;
 };
@@ -59,6 +68,18 @@ type EnvoiFile = {
   reglement?: { moyen: string; montant: number; recu_le: string; reference: string | null } | null;
   // Un retour du client après la livraison : l'argent rendu, son mode, et les pièces.
   retour_client?: { montant: number; mode: string; lignes: { ligne_id: string; quantite: number }[] } | null;
+  // L'envoi « avoir » : le code dont le client s'est servi, et le ou les retours dont il vient.
+  avoir?: { code: string | null; retours: RetourSource[] } | null;
+};
+
+/** Le retour dont vient un avoir : son envoi à SkanFact, ce qu'il a rendu ; `servi` : son argent y a déjà été rendu pour une autre commande. */
+export type RetourSource = { commande: string; cle: string; etat: string; corps: Corps | null; montant: number; servi: boolean };
+
+/** Ce que porte l'envoi « avoir », figé au premier essai : l'argent à rendre sur chaque retour, puis à encaisser sur la facture. */
+type CorpsAvoir = {
+  code: string; montant: string; rendre: { commande: string; id: string; corps: Corps }[]; paiement: Corps | null;
+  /** Ce que SkanFact ne sait pas reporter seul, et pourquoi. */
+  reste?: { montant: string; raison: "servi" | "avant"; commande?: string };
 };
 
 type File = {
@@ -130,6 +151,14 @@ function client(c: Commande) {
   };
 }
 
+/**
+ * La remise que la facture porte : celle d'un code promo, jamais la part réglée avec un avoir (elle
+ * a déjà réduit la facture du retour). Une facture partie avant cette règle garde la sienne : son
+ * total est ce que le client a payé en argent.
+ */
+const remiseFacturee = (c: Commande, faite: Corps | null) =>
+  faite && faite.totalAttendu === texte(c.total) ? c.remise : c.remise - (c.par_avoir ?? 0);
+
 const modeDe = (c: Commande) => (c.mode_paiement === "cod" ? "especes" : c.mode_paiement === "echeance" ? (c.reglement_moyen ?? "autre") : "en_ligne");
 
 /**
@@ -186,27 +215,58 @@ export function lignesDuRetour(
   };
 }
 
-type Construit = { corps: Corps } | { erreur: string } | { rien: true };
+type Construit = { corps: Corps } | { erreur: string } | { rien: true } | { attend: true };
+
+/**
+ * L'avoir qui règle une commande livrée : ce qu'il a payé sort du ou des retours dont il vient, et
+ * entre sur la facture. SkanFact ne rend l'argent d'un retour qu'une fois : ce qui a déjà servi, ou
+ * qui date d'avant la connexion, ne se reporte pas seul — rien n'est inventé, la fiche le dit.
+ */
+function construireAvoir(e: EnvoiFile, jour: string, factureFaite: Corps | null): Construit {
+  const du = e.commande.par_avoir ?? 0;
+  if (du <= 0 || factureFaite?.totalAttendu === texte(e.commande.total)) return { rien: true };
+  const sources = e.avoir?.retours ?? [];
+  // L'avoir du retour n'est pas encore chez SkanFact : son argent ne peut pas en sortir. Il part d'abord.
+  if (sources.some((r) => r.etat !== "fait" || !r.corps)) return { attend: true };
+  const code = e.avoir?.code ?? "";
+  const reference = `Avoir ${code}`.trim().slice(0, 80);
+  let reste = du;
+  const rendre: CorpsAvoir["rendre"] = [];
+  for (const r of sources) {
+    const part = Math.min(reste, r.montant);
+    if (r.servi || part <= 0) continue;
+    rendre.push({ commande: r.commande, id: r.cle, corps: { ...r.corps, date: jour, remboursement: { mode: "autre", montant: texte(part), reference } } });
+    reste -= part;
+  }
+  const corps: CorpsAvoir = {
+    code, montant: texte(du), rendre,
+    paiement: du - reste > 0 ? { id: "avoir", mode: "autre", montant: texte(du - reste), date: jour, reference } : null,
+    ...(reste > 0 ? { reste: { montant: texte(reste), ...(sources.length ? { raison: "servi" as const, commande: sources[0].commande } : { raison: "avant" as const }) } } : {}),
+  };
+  return { corps };
+}
 
 /** Le corps d'un envoi, la première fois qu'il part (ensuite, c'est le corps figé). */
 export function construire(e: EnvoiFile, f: Pick<File, "connexion" | "jour">, factureFaite: Corps | null): Construit {
   const c = e.commande;
   if (e.genre === "facture") {
     const lignes = c.echange_de ? e.lignes.map((x) => ({ ...x, designation: `${x.designation} (échange, commande ${c.echange_de})` })) : e.lignes;
-    const l = lignesDeFacture(lignes, c.remise, c.frais, f.connexion.tva_produits, f.connexion.tva_livraison);
+    const l = lignesDeFacture(lignes, remiseFacturee(c, null), c.frais, f.connexion.tva_produits, f.connexion.tva_livraison);
     if ("erreur" in l) return { erreur: l.erreur };
-    if (l.total !== c.total) return { erreur: `Les lignes font ${texte(l.total)} TND et la commande ${texte(c.total)} TND` };
+    const facture = c.total + (c.par_avoir ?? 0);
+    if (l.total !== facture) return { erreur: `Les lignes font ${texte(l.total)} TND et la commande ${texte(facture)} TND` };
     // L'encaissement, s'il est fait — et qu'il ne part pas à part (B3 : le paiement à la livraison, les règlements à échéance).
     const paye = c.statut_paiement === "paye" && !e.paiement_a_part && c.mode_paiement !== "echeance" && c.total > 0;
     return {
       corps: {
         reference: c.numero, date: f.jour, client: client(c), lignes: l.lignes, timbre: false,
         ...(paye ? { paiement: { id: "commande", mode: modeDe(c), montant: texte(c.total), date: f.jour, reference: "" } } : {}),
-        totalAttendu: texte(c.total),
+        totalAttendu: texte(facture),
       },
     };
   }
   if (e.genre === "paiement") {
+    if (e.cle === "avoir") return construireAvoir(e, f.jour, factureFaite);
     if (c.total <= 0) return { rien: true };
     if (e.reglement) {
       const r = e.reglement;
@@ -217,7 +277,7 @@ export function construire(e: EnvoiFile, f: Pick<File, "connexion" | "jour">, fa
   // Un retour : les pièces rapportées par le client, l'article remboursé au SAV, ou toute la commande.
   const facture = factureFaite ?? {};
   if (e.retour_client) {
-    const plan = lignesDeFacture(e.lignes, c.remise, c.frais, f.connexion.tva_produits, f.connexion.tva_livraison);
+    const plan = lignesDeFacture(e.lignes, remiseFacturee(c, factureFaite), c.frais, f.connexion.tva_produits, f.connexion.tva_livraison);
     if ("erreur" in plan) return { erreur: plan.erreur };
     const facturees = Array.isArray(facture.lignes) ? (facture.lignes as LigneSkanFact[]) : plan.lignes;
     const r = lignesDuRetour(facturees, plan.sources, e.retour_client.lignes, e.retour_client.montant, c, f.connexion.tva_produits);
@@ -235,7 +295,7 @@ export function construire(e: EnvoiFile, f: Pick<File, "connexion" | "jour">, fa
   }
   if (e.sav_ligne) {
     // L'article tel qu'il a été facturé (son prix remisé, son taux) : une unité rendue, et l'argent.
-    const plan = lignesDeFacture(e.lignes, c.remise, c.frais, f.connexion.tva_produits, f.connexion.tva_livraison);
+    const plan = lignesDeFacture(e.lignes, remiseFacturee(c, factureFaite), c.frais, f.connexion.tva_produits, f.connexion.tva_livraison);
     const facturees = Array.isArray(facture.lignes) ? (facture.lignes as LigneSkanFact[]) : [];
     const i = "erreur" in plan ? -1 : plan.sources.indexOf(e.sav_ligne);
     const ligne = i >= 0 ? (facturees[i] ?? ("erreur" in plan ? undefined : plan.lignes[i])) : undefined;
@@ -297,10 +357,10 @@ export function classer(statut: number, corps: Record<string, unknown> | null, g
   return { resultat: "plus_tard", erreur: `SkanFact a répondu ${statut} : la demande sera renvoyée` };
 }
 
-const chemin = (entreprise: string, e: EnvoiFile) => {
+const cheminDe = (entreprise: string, numero: string, genre: EnvoiFile["genre"]) => {
   const base = `/v1/entreprises/${encodeURIComponent(entreprise)}/commandes-en-ligne`;
-  const ref = encodeURIComponent(e.commande.numero);
-  return e.genre === "facture" ? base : e.genre === "paiement" ? `${base}/${ref}/paiements` : `${base}/${ref}/retours`;
+  const ref = encodeURIComponent(numero);
+  return genre === "facture" ? base : genre === "paiement" ? `${base}/${ref}/paiements` : `${base}/${ref}/retours`;
 };
 
 async function appeler(url: string, cle: string, route: string, corps: Corps, genre: EnvoiFile["genre"]): Promise<Resultat> {
@@ -323,6 +383,22 @@ async function appeler(url: string, cle: string, route: string, corps: Corps, ge
     // corps illisible : le statut suffit
   }
   return classer(r.status, lu, genre);
+}
+
+/** L'avoir qui règle une commande : rendu sur chaque retour dont il vient, puis encaissé sur sa facture. Chaque appel se redemande sans risque. */
+async function reporterAvoir(url: string, cle: string, entreprise: string, numero: string, corps: CorpsAvoir): Promise<Resultat> {
+  for (const r of corps.rendre) {
+    const fait = await appeler(url, cle, cheminDe(entreprise, r.commande, "retour"), r.corps, "retour");
+    if (fait.resultat !== "fait") return fait;
+    const voulu = (r.corps.remboursement as { montant: string }).montant;
+    if (Number(fait.reponse.rembourse) !== Number(voulu)) {
+      return { resultat: "refuse", erreur: `L'argent du retour de la commande ${r.commande} a déjà été rendu dans SkanFact (${String(fait.reponse.rembourse ?? "0.000")} TND) : l'avoir ${corps.code} ne peut pas en sortir une seconde fois` };
+    }
+  }
+  const regle = { code: corps.code, montant: corps.paiement ? String(corps.paiement.montant) : texte(0), ...(corps.reste ? { reste: corps.reste } : {}) };
+  if (!corps.paiement) return { resultat: "fait", reponse: { avoir_regle: regle } };
+  const paye = await appeler(url, cle, cheminDe(entreprise, numero, "paiement"), corps.paiement, "paiement");
+  return paye.resultat === "fait" ? { resultat: "fait", reponse: { ...paye.reponse, avoir_regle: regle } } : paye;
 }
 
 export type Bilan = { faits: number; refuses: number; plus_tard: number; coupee: boolean; coupures?: Coupures };
@@ -412,6 +488,8 @@ export async function envoyerFile(boutiqueId: string, options: { numero?: string
         if (!factureFaite) continue;
       }
       const construit: Construit = e.corps ? { corps: e.corps } : construire(e, f, factureFaite);
+      // L'avoir dont il a besoin n'est pas encore chez SkanFact : il attend son tour, rien n'est compté.
+      if ("attend" in construit) continue;
       const { data: pris } = await service.rpc("skanfact_prendre", { p_envoi: e.id, p_corps: "corps" in construit ? construit.corps : null });
       if (!pris) continue; // un autre tour l'a pris
       const corps = (pris as { corps: Corps | null }).corps;
@@ -426,7 +504,9 @@ export async function envoyerFile(boutiqueId: string, options: { numero?: string
         await noter("fait", { rien: true }, null);
         continue;
       }
-      const r = await appeler(url, cle, chemin(f.connexion.entreprise, e), corps as Corps, e.genre);
+      const r = e.genre === "paiement" && e.cle === "avoir"
+        ? await reporterAvoir(url, cle, f.connexion.entreprise, e.commande.numero, corps as unknown as CorpsAvoir)
+        : await appeler(url, cle, cheminDe(f.connexion.entreprise, e.commande.numero, e.genre), corps as Corps, e.genre);
       if (r.resultat === "fait") {
         await noter("fait", r.reponse, null);
         if (e.genre === "facture") faites.set(e.commande.id, corps as Corps);

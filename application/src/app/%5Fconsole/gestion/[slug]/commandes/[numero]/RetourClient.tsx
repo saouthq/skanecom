@@ -22,6 +22,8 @@ export type RetoursCommande = {
   rembourse_millimes: number;
   /** Ce que valent ses articles pour le client : l'argent, plus les pièces rendues contre eux (un échange). */
   valeur_millimes: number;
+  /** La part de la commande que le client a réglée avec un avoir : elle vaut de l'argent. */
+  par_avoir_millimes?: number;
   lignes: { ligne_id: string; nom: string; libelle: string | null; sku: string | null; quantite: number; prix_unitaire_millimes: number; retournees: number; en_catalogue: boolean }[];
   retours: { nom: string; libelle: string | null; quantite: number; remis_en_stock: boolean; raison: string; note: string | null; le: string; auteur: string | null;
     /** Rendue contre une autre pièce : la commande d'échange qui porte celle-ci (Echanges.tsx la raconte). */
@@ -86,11 +88,12 @@ export function RetourClient({ action, retours, peutRetourner, annulable = null,
   /** Réglée par chèque ou virement, plus tard : ce qu'il doit encore, et ce qu'il a déjà réglé (millimes). */
   du?: number; regle?: number; annulable?: RetourAnnulable | null; erreur?: string | null }) {
   const restantes = retours.lignes.filter((l) => l.quantite - l.retournees > 0);
+  const parAvoir = retours.par_avoir_millimes ?? 0;
   const resteARendre = retours.valeur_millimes - retours.rembourse_millimes;
   const revenues = retours.retours.filter((r) => !r.echange);
   const rendus = retours.remboursements.filter((r) => !r.echange && (r.montant_millimes > 0 || r.mode === "echange"));
   // Un seul article qui revient : sa valeur est proposée comme montant rendu.
-  const modes = du > 0 ? [DEDUIRE, ...MODES_REMBOURSEMENT.filter(([c]) => regle > 0 || c === "echange" || c === "aucun")] : MODES_REMBOURSEMENT;
+  const modes = du > 0 ? [DEDUIRE, ...MODES_REMBOURSEMENT.filter(([c]) => regle > 0 || c === "echange" || c === "aucun" || (c === "avoir" && parAvoir > 0))] : MODES_REMBOURSEMENT;
   const propose = restantes.length === 1 ? Math.min(restantes[0].prix_unitaire_millimes, resteARendre) : null;
   return (
     <div className="bo-retour-client">
@@ -182,7 +185,7 @@ export function RetourClient({ action, retours, peutRetourner, annulable = null,
                 <input name="montant_rendu" inputMode="decimal" autoComplete="off" maxLength={14}
                        defaultValue={propose !== null ? formateMontant(propose) : ""}
                        placeholder={`au plus ${formateMontant(resteARendre)}`} aria-describedby="bo-retour-montant-aide" />
-                <span id="bo-retour-montant-aide" className="aide">{du > 0 ? `Il doit encore ${formateMontant(du)} TND sur cette commande.` : "Espèces, virement ou avoir."} Laissé de côté quand rien n&apos;est rendu.</span>
+                <span id="bo-retour-montant-aide" className="aide">{du > 0 ? `Il doit encore ${formateMontant(du)} TND sur cette commande.` : "Espèces, virement ou avoir."}{parAvoir > 0 ? ` Il en a réglé ${formateMontant(parAvoir)} TND avec un avoir : rendez plutôt cette part en avoir.` : ""} Laissé de côté quand rien n&apos;est rendu.</span>
               </label>
               <label className="champ bo-retour-note">
                 <span>Note <span className="facultatif">(facultatif)</span></span>

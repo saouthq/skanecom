@@ -44,7 +44,7 @@ select is((select array_agg(x order by x) from unnest((select liste from vu wher
     -- la TVA du mois, et son détail
     'tva_periode', 'export_tva',
     -- les factures
-    'regler_facturation', 'skanfact', 'skanfact_avancer', 'skanfact_coupures', 'skanfact_facturer', 'skanfact_reessayer', 'tva_etat'])) l(f)),
+    'regler_facturation', 'skanfact', 'skanfact_avancer', 'skanfact_coupures', 'skanfact_facturer', 'skanfact_reessayer', 'skanfact_reste_note', 'tva_etat'])) l(f)),
   'la comptabilité ouvre ceci, et rien d''autre de tout le backoffice');
 select is((select array_agg(x order by x) from unnest((select liste from vu where qui = 'vendeur')) x where x not in (select f from disent_non)),
   (select array_agg(f order by f) from (select f from commun union select f from commandes_lues union select unnest(array[

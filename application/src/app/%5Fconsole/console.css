@@ -1403,6 +1403,8 @@ a.fa-numero .icone { color: var(--ui-texte-3); }
 a.sf-numero { text-decoration: underline; text-decoration-color: var(--ui-bord-fort); text-underline-offset: 3px; }
 a.sf-numero .icone { color: var(--ui-texte-3); }
 .sf-erreur { color: #7F1D1D; }
+.sf-a-faire { display: block; margin-block-start: .25rem; padding: .625rem .75rem; border: 1px solid var(--ui-ambre-bord); border-radius: .5rem; background: var(--ui-ambre-fond); color: #78350F; }
+.sf-a-faire form { margin-block-start: .5rem; }
 .sf-montant { margin-inline-start: auto; white-space: nowrap; }
 .sf-renvoyer { border-color: var(--ui-rouge-bord); }
 .sf-avant { margin-block-start: 1rem; }
