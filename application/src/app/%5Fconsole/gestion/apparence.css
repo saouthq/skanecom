@@ -494,3 +494,12 @@
   .ap-appareil-nom, .ap-comparer-texte { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .ap-comparer { margin-inline-start: 0; padding-inline: .625rem; }
 }
+
+/* ---- Une page de questions, sans ses signes (QuestionsPage) ---------------------------- */
+.qp { display: grid; gap: .875rem; }
+.qp-liste { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.qp-question { display: grid; gap: .625rem; padding: .875rem; border: 1px solid var(--ui-bord); border-radius: var(--ui-r); background: var(--ui-panneau); }
+.qp-gestes { display: flex; align-items: center; gap: .25rem; }
+.qp-gestes .btn { margin-inline-start: auto; }
+.pg-conseil { margin: 0; }
+.pg-conseil code { padding: 0 .25rem; border-radius: 4px; background: var(--ui-doux); }

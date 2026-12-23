@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { Icone } from "@/components/console/Icone";
 import { ZoneTexte } from "@/components/console/ZoneTexte";
+import { QuestionsPage } from "@/components/console/QuestionsPage";
 import { ChampsGoogle } from "@/components/console/ChampsGoogle";
 import { LIMITES, problemesPage, resumePage, slugDe } from "@/lib/pages-forme";
 
@@ -273,7 +274,9 @@ function Ecriture({ page, affichee, gabaritTitre, ecrit, retour, ecrire, retirer
               ))}
             </div>
           </fieldset>
-          <ZoneTexte id="pp-corps" valeur={c.corps_fr} genre={c.genre} erreur={erreur("corps")} changer={(corps) => poser({ corps_fr: corps })} desactive={!ecrit} />
+          {c.genre === "questions"
+            ? <QuestionsPage id="pp-corps" valeur={c.corps_fr} erreur={erreur("corps")} changer={(corps) => poser({ corps_fr: corps })} desactive={!ecrit} />
+            : <ZoneTexte id="pp-corps" valeur={c.corps_fr} genre={c.genre} erreur={erreur("corps")} changer={(corps) => poser({ corps_fr: corps })} desactive={!ecrit} />}
           <label className="pc-bascule">
             <input type="checkbox" checked={c.publie} onChange={(e) => poser({ publie: e.currentTarget.checked })} />
             <span><b>En ligne</b><span className="aide">{c.publie ? `À la publication, la boutique la montre à /${page.slug}.` : "Hors ligne : la boutique ne la montre à personne."}</span></span>

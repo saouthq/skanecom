@@ -39,7 +39,11 @@ export default async function NouveauProduit({ params, searchParams }: {
   // Les marques déjà au catalogue : proposées, pour ne pas écrire « Dewalt » à côté de « DEWALT ».
   const marques = [...new Set(((mq ?? []) as { marque: string | null }[]).map((m) => (m.marque ?? "").trim()).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b, "fr"));
-  const categories = (cats ?? []) as { id: string; slug: string; nom_fr: string | null; parent_id: string | null }[];
+  const enVrac = (cats ?? []) as { id: string; slug: string; nom_fr: string | null; parent_id: string | null }[];
+  // Chaque rayon suivi des siens : « Femme », « Femme › Robes », puis « Homme » (rangés par leur seule position, ils se mêlaient).
+  const siens = (parent: string | null): typeof enVrac => enVrac.filter((c) => c.parent_id === parent || (parent === null && c.parent_id !== null && !enVrac.some((p) => p.id === c.parent_id)))
+    .flatMap((c) => [c, ...siens(c.id)]);
+  const categories = siens(null);
   // Les exemples parlent le métier de la boutique (ses rayons, sinon sa structure), pas celui de Maymar.
   const ex = exemplesProduit(theme?.code, categories.filter((c) => !c.parent_id).map((c) => c.slug));
   const nomDe = (c: { nom_fr: string | null; parent_id: string | null }) => {

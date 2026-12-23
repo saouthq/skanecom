@@ -120,15 +120,24 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       rafraichirVitrine(slug);
       return retour("Image retirée.", true, ligne);
     }
+    case "choisir": {
+      // La première visite : on garde ce qu'on vend, le reste s'en va d'un geste (public.gestion_choisir_rayons).
+      const { data, error } = await sb.rpc("gestion_choisir_rayons", { p_boutique_id: b, p_gardes: f.getAll("garde").map(String) });
+      if (error) return retour(error.hint === "aucun" ? "Gardez au moins un rayon : cochez ce que vous vendez." : `${error.message}.`, false, "choisir");
+      const r = data as { retires: string[]; ajoutes: string[] };
+      rafraichirVitrine(slug);
+      return retour(`Vos rayons sont prêts${r.retires.length ? ` : ${r.retires.join(", ")} ${r.retires.length > 1 ? "sont partis" : "est parti"}` : ""}${r.ajoutes.length ? `${r.retires.length ? "," : " :"} ${r.ajoutes.join(", ")} ${r.ajoutes.length > 1 ? "sont ajoutés" : "est ajouté"}` : ""}. Ils se renomment et se complètent ci-dessous.`, true, "rayons");
+    }
     case "retirer": {
       const { data, error } = await sb.rpc("gestion_retirer_rayon", { p_boutique_id: b, p_rayon_id: id, p_vers: texte("vers") || null });
       if (error) return refus(error.hint, error.message, ligne);
-      const r = data as { produits: number; sous_rayons: number; image: string | null };
+      const r = data as { produits: number; sous_rayons: number; image: string | null; caracteristiques_partent?: string[] };
       if (r.image) await retirerFichier(r.image).catch(() => {});
       rafraichirVitrine(slug);
       const morceaux = [
         r.produits ? `${r.produits} produit${r.produits > 1 ? "s" : ""} déplacé${r.produits > 1 ? "s" : ""}` : null,
         r.sous_rayons ? `${r.sous_rayons} sous-rayon${r.sous_rayons > 1 ? "s" : ""} remonté${r.sous_rayons > 1 ? "s" : ""} d'un niveau` : null,
+        r.caracteristiques_partent?.length ? `${r.caracteristiques_partent.join(", ")} : ${r.caracteristiques_partent.length > 1 ? "parties avec lui" : "partie avec lui"}, aucun article ne s'en servait` : null,
       ].filter(Boolean);
       const nom = texte("nom");
       return retour(`${nom ? `« ${nom} » retiré` : "Rayon retiré"}${morceaux.length ? ` : ${morceaux.join(", ")}` : ""}.`, true, "rayons");

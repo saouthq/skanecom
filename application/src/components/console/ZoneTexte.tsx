@@ -127,6 +127,19 @@ export function ZoneTexte({
           ))}
         </div>
       </div>
+      <p className="aide pg-conseil">Les signes comme <code>##</code> ou <code>[ ]</code> ne se voient pas sur la vitrine : les boutons ci-dessus les posent pour vous. Un de travers ne casse rien, il s&apos;affiche tel quel.</p>
+      <details className="pg-aide">
+        <summary>Mise en forme : ce que chaque signe donne</summary>
+        <dl>
+          <div><dt><code>## Livraison</code></dt><dd>un intertitre{genre === "questions" ? " (une question)" : ""}</dd></div>
+          <div><dt><code>### Comment payer ?</code></dt><dd>{genre === "questions" ? "une question, sa réponse en dessous" : "un sous-titre"}</dd></div>
+          <div><dt><code>**important**</code></dt><dd><b>important</b></dd></div>
+          <div><dt><code>*en italique*</code></dt><dd><i>en italique</i></dd></div>
+          <div><dt><code>- un point</code></dt><dd>une liste à puces (<code>1.</code> : numérotée)</dd></div>
+          <div><dt><code>[le catalogue](/catalogue)</code></dt><dd>un lien vers une page de la boutique, ou une adresse https://, mailto:, tel:</dd></div>
+          <div><dt>une ligne vide</dt><dd>un nouveau paragraphe</dd></div>
+        </dl>
+      </details>
       <textarea
         ref={zone}
         id={id}
@@ -147,18 +160,6 @@ export function ZoneTexte({
           {signes.toLocaleString("fr-FR")} / {limite.toLocaleString("fr-FR")} signes
         </span>
       </div>
-      <details className="pg-aide">
-        <summary>Mise en forme : ce que chaque signe donne</summary>
-        <dl>
-          <div><dt><code>## Livraison</code></dt><dd>un intertitre{genre === "questions" ? " (une question)" : ""}</dd></div>
-          <div><dt><code>### Comment payer ?</code></dt><dd>{genre === "questions" ? "une question, sa réponse en dessous" : "un sous-titre"}</dd></div>
-          <div><dt><code>**important**</code></dt><dd><b>important</b></dd></div>
-          <div><dt><code>*en italique*</code></dt><dd><i>en italique</i></dd></div>
-          <div><dt><code>- un point</code></dt><dd>une liste à puces (<code>1.</code> : numérotée)</dd></div>
-          <div><dt><code>[le catalogue](/catalogue)</code></dt><dd>un lien vers une page de la boutique, ou une adresse https://, mailto:, tel:</dd></div>
-          <div><dt>une ligne vide</dt><dd>un nouveau paragraphe</dd></div>
-        </dl>
-      </details>
     </div>
   );
 }

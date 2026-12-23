@@ -74,10 +74,18 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const base = (saisie.sku ?? "").trim() || nom;
   const sb = await clientSession();
   // Jamais une référence déjà prise dans la boutique (« Valise rigide ABS 4 roues cabine » et
-  // « … moyenne » commencent pareil) : on suffixe -2, -3, comme l'ajout de déclinaisons.
-  const { data: prises } = await sb.from("variantes").select("sku").eq("boutique_id", boutique.boutique_id)
+  // « … moyenne » commencent pareil) : composée par nous, on suffixe -2, -3, comme l'ajout de versions.
+  const { data: lues } = await sb.from("variantes").select("sku, produits(nom_fr)").eq("boutique_id", boutique.boutique_id)
     .ilike("sku", `${referenceProposee(base, [])}%`).limit(5000);
-  const vues = new Set(((prises ?? []) as { sku: string }[]).map((x) => x.sku.toUpperCase()));
+  const prises = (lues ?? []) as unknown as { sku: string; produits: { nom_fr: string | null } | null }[];
+  // Une référence TAPÉE et déjà prise se dit : un quincaillier retrouvait « ART1077-2 » dans son catalogue sans
+  // l'avoir voulu (alpha, 23/12). Composée par nous, elle se décale sans déranger personne.
+  if ((saisie.sku ?? "").trim()) {
+    const voulues = new Set(combis.map((options) => referenceProposee(base, axes.map((x) => options[x.cle])).toUpperCase()));
+    const deja = prises.find((x) => voulues.has(x.sku.toUpperCase()));
+    if (deja) return retour(`La référence ${deja.sku} est déjà celle de « ${deja.produits?.nom_fr ?? "un autre article"} ». Mettez-en une autre, ou laissez vide : on la compose pour vous.`, "sku");
+  }
+  const vues = new Set(prises.map((x) => x.sku.toUpperCase()));
   const variantes = combis.map((options) => {
     let sku = referenceProposee(base, axes.map((x) => options[x.cle]));
     for (let n = 2; vues.has(sku.toUpperCase()); n++) sku = `${referenceProposee(base, axes.map((x) => options[x.cle]))}-${n}`;
