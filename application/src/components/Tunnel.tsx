@@ -177,6 +177,9 @@ export function Tunnel({
   const [carnet, setCarnet] = useState<AdresseCarnet[]>([]);
   const [tentee, setTentee] = useState(false);
   const [alerte, setAlerte] = useState<string | null>(null);
+  // Refusée faute de stock : l'alerte nomme les articles et ce qu'il en reste, chacun corrigé d'un geste.
+  const [alerteStock, setAlerteStock] = useState(false);
+  const refConfirmer = useRef<HTMLButtonElement>(null);
   // Le numéro est refusé par la boutique : l'alerte propose de la joindre.
   const [bloque, setBloque] = useState(false);
   const [envoi, setEnvoi] = useState(false);
@@ -284,7 +287,7 @@ export function Tunnel({
           setDevisEnPanne(false);
           // Le stock a baissé depuis l'ajout (« Il n'en reste que 1 ») : au téléphone, le
           // récapitulatif replié le cachait jusqu'à l'envoi — il s'ouvre de lui-même.
-          if (rep.devis.lignes.some((l) => l.quantite_disponible < l.quantite)) setRecapOuvert(true);
+          if (rep.devis.lignes.some(ligneManque)) setRecapOuvert(true);
           // Les pixels publicitaires, s'ils sont chargés : la commande ouverte, une fois, au premier chiffrage.
           if (!debutSignale.current && !integre) {
             debutSignale.current = true;
@@ -463,6 +466,7 @@ export function Tunnel({
 
   function refus(raison: Raison, message: string) {
     focusAlerte.current = true;
+    setAlerteStock(raison === "stock");
     switch (raison) {
       case "total":
         setRafraichir((n) => n + 1);
@@ -519,6 +523,7 @@ export function Tunnel({
     evenement.preventDefault();
     if (envoi) return;
     setTentee(true);
+    setAlerteStock(false);
     const premiere = ORDRE.find((c) => erreurs[c]);
     if (premiere) {
       setAlerte(t.commande.aCorriger);
@@ -541,6 +546,7 @@ export function Tunnel({
       setRafraichir((n) => n + 1);
       setRecapOuvert(true);
       focusAlerte.current = true;
+      setAlerteStock(true);
       const sousMinimum = devis?.lignes.some((l) => l.quantite_disponible > 0 && l.quantite < (l.quantite_min ?? 1));
       setAlerte(sousMinimum ? t.commande.minimumNonAtteint : t.commande.stockChange);
       return;
@@ -700,6 +706,15 @@ export function Tunnel({
     );
   }
 
+  // Les lignes qui dépassent encore ce qui reste : corrigées, l'alerte s'en va d'elle-même.
+  const manquantes = alerteStock
+    ? lignesPanier.flatMap((ligne) => {
+        const d = devis?.lignes.find((x) => x.variante_id === ligne.varianteId);
+        return d && ligneManque({ ...d, quantite: ligne.quantite }) && !(d.insuffisant && ligne.quantite < d.quantite) ? [{ ligne, d }] : [];
+      })
+    : [];
+  const alerteVisible = alerte && !(alerteStock && devis?.complet) ? alerte : null;
+
   const montre = (cle: keyof Champs) => (tentee ? erreurs[cle] : undefined);
   // Le numéro du livreur : en invité, ou connecté par e-mail.
   const champTelephone = (aide: string) => (
@@ -740,9 +755,30 @@ export function Tunnel({
          récapitulatif s'affiche à droite (ordinateur) ou en tête (téléphone)
          par la grille, sans passer avant le premier champ. */}
       <form className="tunnel-formulaire" noValidate onSubmit={confirmer} onFocus={integre ? commence : undefined}>
-        {alerte ? (
+        {alerteVisible ? (
           <div className="tunnel-alerte" role="alert" tabIndex={-1} ref={refAlerte}>
-            {alerte}
+            {manquantes.length === 0 ? alerteVisible : (
+              <ul className="tunnel-alerte-manques" role="list">
+                {manquantes.map(({ ligne, d }) => {
+                  const libelle = fige ? [d.produit_nom, d.variante_libelle].filter(Boolean).join(" · ") : ligne.libelle;
+                  const reste = d.insuffisant ? null : d.quantite_disponible;
+                  // La dernière corrigée : le focus, dont le bouton disparaît, va à « Confirmer ».
+                  const corrige = (geste: () => void) => () => { geste(); if (manquantes.length === 1) amene(refConfirmer.current); };
+                  return (
+                    <li key={ligne.varianteId}>
+                      <span>{phraseDuManque(d, libelle)}</span>
+                      {fige || reste === null ? null : reste > 0 ? (
+                        <button type="button" className="btn btn-second" aria-label={t.panier.ramenerDe(libelle, reste)} onClick={corrige(() => ramenePanier(ligne.varianteId, reste))}>
+                          {t.commande.ramener(reste)}
+                        </button>
+                      ) : (
+                        <button type="button" className="btn btn-second" aria-label={t.panier.retirer(libelle)} onClick={corrige(() => retireDuPanier(ligne.varianteId))}>{t.commande.retirer}</button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
             {bloque && (contact?.whatsapp || contact?.telephone) ? (
               <span className="tunnel-alerte-actions">
                 {contact.whatsapp ? <a className="lien-souligne" href={contact.whatsapp} target="_blank" rel="noopener noreferrer">{t.contact.ecrireWhatsapp}</a> : null}
@@ -1131,7 +1167,7 @@ export function Tunnel({
           {/* La vérification anti-robots (Turnstile) : vide pour un acheteur ordinaire, sa case s'il le faut.
               L'acceptation d'un devis, rédigé par l'équipe pour ce client, n'en a pas besoin. */}
           {devisNumero ? null : <ControleRobot demandeRef={jetonRobot} />}
-          <button type="submit" className="btn btn-primaire btn-bloc tunnel-bouton" disabled={envoi || !peutPayer} aria-busy={envoi || undefined}>
+          <button ref={refConfirmer} type="submit" className="btn btn-primaire btn-bloc tunnel-bouton" disabled={envoi || !peutPayer} aria-busy={envoi || undefined}>
             <span>{envoi ? (enLigne ? t.commande.konnectVers : t.commande.envoi) : enLigne ? t.commande.confirmerEtPayer : t.commande.confirmer}</span>
             {devis?.total_millimes != null && !envoi ? <Prix millimes={devis.total_millimes} /> : null}
           </button>
@@ -1213,6 +1249,17 @@ function ControleRobot({ demandeRef }: { demandeRef: React.RefObject<(() => Prom
     return () => { demandeRef.current = null; };
   }, [demandeRef, jeton]);
   return <div ref={zone} className="controle-robot" />;
+}
+
+/** Une ligne qui dépasse ce qui reste (ou qui n'est plus en vente). */
+function ligneManque(l: LigneDevis): boolean {
+  return l.quantite_disponible < l.quantite || l.insuffisant === true;
+}
+
+/** Ce que l'alerte dit d'une ligne qui dépasse : l'article, ce qui reste. */
+function phraseDuManque(l: LigneDevis, libelle: string): string {
+  return l.insuffisant ? t.commande.manquePasAutant(libelle)
+    : l.quantite_disponible > 0 ? t.commande.manqueReste(libelle, l.quantite_disponible) : t.commande.manqueRien(libelle);
 }
 
 /** La livraison offerte par un code promo appliqué. */
@@ -1406,6 +1453,7 @@ function Recap({
             const image = d?.image ?? ligne.image;
             const indisponible = d !== undefined && d.quantite_disponible === 0;
             const reste = d !== undefined && !indisponible && d.quantite_disponible < ligne.quantite ? d.quantite_disponible : null;
+            const pasAutant = d?.insuffisant === true && ligne.quantite >= d.quantite;
             // Sous le minimum de la déclinaison (des vis par dix) : le devis
             // n'est pas complet ; on propose d'y passer d'un geste.
             const minimum = d?.quantite_min ?? 1;
@@ -1445,10 +1493,12 @@ function Recap({
                       {t.commande.reste(reste)}{" "}
                       {fige ? null : (
                         <button type="button" className="btn-lien" onClick={() => ramenePanier(ligne.varianteId, reste)}>
-                          {t.commande.ajuster(reste)}
+                          {t.commande.ramener(reste)}
                         </button>
                       )}
                     </span>
+                  ) : pasAutant ? (
+                    <span className="tunnel-ligne-alerte">{t.panier.pasAutant}</span>
                   ) : sousMinimum ? (
                     <span className="tunnel-ligne-alerte">
                       {t.commande.sousMinimum(minimum)}{" "}

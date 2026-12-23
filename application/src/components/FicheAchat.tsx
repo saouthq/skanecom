@@ -17,7 +17,7 @@ import { evenementPub } from "@/lib/pixels";
 import { usePrixPro } from "@/lib/prix-pro";
 import { champ, t } from "@/lib/i18n";
 import { useSelection } from "./SelectionVariante";
-import { etatVariante, jourPrevu, minimumVariante, precommandeDe, type Produit } from "@/lib/catalogue";
+import { etatVariante, jourPrevu, minimumVariante, precommandeDe } from "@/lib/catalogue";
 import { AlerteRetour } from "./AlerteRetour";
 import { AxesDeclinaison } from "./AxesDeclinaison";
 import { GuidePointures } from "./GuidePointures";
@@ -56,7 +56,6 @@ export type Paiements = "livraison" | "les-deux" | "en-ligne";
    ========================================================================== */
 
 export function FicheAchat({
-  produit,
   gabarit,
   prixBarres = false,
   delaiJours = null,
@@ -68,7 +67,6 @@ export function FicheAchat({
   paiement = "livraison",
   prixMasques = false,
 }: {
-  produit: Produit;
   /** Les moyens de paiement de la boutique (paiementsDe) : la phrase d'une précommande en dépend. */
   paiement?: Paiements;
   gabarit: CodeTheme;
@@ -95,8 +93,9 @@ export function FicheAchat({
 }) {
   /* L'état de la déclinaison est PARTAGÉ (SelectionVariante.tsx) : le pavé de
      caractéristiques vit ailleurs dans la page et doit suivre le même choix,
-     sans quoi il afficherait la référence d'une autre variante. */
-  const { choix, setChoix, variante, aChoisir, marqueChoisi } = useSelection();
+     sans quoi il afficherait la référence d'une autre variante. Le produit aussi en vient : au stock
+     de maintenant, pas à celui de la page gardée en cache. */
+  const { produit, choix, setChoix, variante, aChoisir, marqueChoisi } = useSelection();
   // La taille que « Ajouter » réclame (revue de Luna, R4) : rien n'entre au panier sans elle.
   const [manque, setManque] = useState<string | null>(null);
   const exigeChoix = (e: React.MouseEvent) => {

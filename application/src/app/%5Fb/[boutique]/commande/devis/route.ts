@@ -1,6 +1,9 @@
 import { chargeCadre } from "@/lib/boutique";
 import { clientAcheteur } from "@/lib/supabase-acheteur";
-import { NUMERO_DEVIS, SAISIE_CODE, raisonDe, type ReponseDevis } from "@/lib/commande";
+import { NUMERO_DEVIS, SAISIE_CODE, raisonDe, type Devis, type ReponseDevis } from "@/lib/commande";
+import { clientService } from "@/lib/console/service";
+import { empreinteVisiteur } from "@/lib/empreinte";
+import type { Manque } from "@/lib/panier-manques";
 
 /* Le devis de la page de commande : le panier du navigateur, relu par la base
    (public.devis_commande) — prix, stock, frais du gouvernorat choisi (ou
@@ -12,6 +15,18 @@ export const dynamic = "force-dynamic";
 
 function reponse(corps: ReponseDevis, statut = 200): Response {
   return Response.json(corps, { status: statut, headers: { "cache-control": "private, no-store" } });
+}
+
+async function ditCeQuiReste(req: Request, boutiqueId: string, lignes: unknown, devis: Devis): Promise<void> {
+  const { data, error } = await clientService().rpc("panier_stock", {
+    p_boutique_id: boutiqueId, p_lignes: lignes, p_empreinte: await empreinteVisiteur(req, "stock"),
+  });
+  if (error) return console.error(`panier_stock (devis) : ${error.code} ${error.message}`);
+  for (const m of (data ?? []) as Manque[]) {
+    const l = devis.lignes.find((x) => x.variante_id === m.variante_id);
+    if (l && m.reste !== null) l.quantite_disponible = m.reste;
+    else if (l) l.insuffisant = true;
+  }
 }
 
 export async function POST(req: Request, { params }: { params: Promise<{ boutique: string }> }) {
@@ -39,6 +54,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
     }
     return reponse({ ok: false, raison, message: error.message }, 422);
   }
+  // Trop demandé : devis_commande, ouverte à tous, ne dit pas combien il reste au-dessus du seuil d'alerte
+  // (audit du 07/12) — le client lisait « Ajustez » sans savoir quoi. Le serveur le demande pour lui, compté
+  // par visiteur (public.panier_stock).
+  if (!devis && (data as Devis).complet === false) await ditCeQuiReste(req, cadre.boutique.id, corps?.lignes, data as Devis);
   // Les paniers abandonnés (réglage commande.relance_paniers, compte
   // obligatoire) : le panier d'une personne connectée est gardé à chaque
   // récapitulatif, relu par la base. Un visiteur : rien, pas même l'appel.

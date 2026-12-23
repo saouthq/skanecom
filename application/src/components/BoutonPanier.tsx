@@ -10,6 +10,8 @@ import { ConfirmationAjout } from "./ConfirmationAjout";
 import { EnsembleDuPanier } from "./EnsembleDuPanier";
 import { CompleterLots, RemiseLot, useLotsDuPanier } from "./LotsDuPanier";
 import { ChampQuantite } from "./ChampQuantite";
+import { LigneManque, useManques } from "./ManquesPanier";
+import { manqueDe } from "@/lib/panier-manques";
 import { changeQuantitePanier, remetDansPanier, retireDuPanier, usePanier, usePanierLu } from "@/lib/panier";
 import { minimumLigne, nombreArticles, PANIER_AJOUT, PANIER_OUVRIR, totalLigne, totalMillimes, type AjoutAnnonce, type LignePanier } from "@/lib/panier-contrat";
 import { envole } from "@/lib/envol";
@@ -157,6 +159,12 @@ export function BoutonPanier({
   }
   const retireeVisible = retiree && !panier.lignes.some((l) => l.varianteId === retiree.ligne.varianteId) ? retiree : null;
 
+  // Ce qui dépasse le stock : dit sous la ligne, et dans la confirmation d'un ajout.
+  const manques = useManques(panier.lignes, ouvert || confirmation !== null);
+  const nManques = panier.lignes.filter((l) => manqueDe(l, manques)).length;
+  const ligneAjoutee = confirmation ? panier.lignes.find((l) => l.libelle === confirmation.libelle) : undefined;
+  const manqueAjoute = ligneAjoutee ? manqueDe(ligneAjoutee, manques) : null;
+
   const reste = seuilGratuite !== null ? Math.max(0, seuilGratuite - total) : null;
 
   return (
@@ -168,6 +176,10 @@ export function BoutonPanier({
           ajout={confirmation}
           n={n}
           reste={panier.lignes.length > 0 ? reste : null}
+          manque={ligneAjoutee && manqueAjoute ? (
+            <LigneManque ligne={ligneAjoutee} manque={manqueAjoute} onRamene={(quantite) =>
+              setConfirmation((c) => c && { ...c, quantite, totalMillimes: totalLigne({ ...ligneAjoutee, quantite }).total, detail: undefined })} />
+          ) : null}
           onFermer={() => setConfirmation(null)}
           onVoir={() => {
             retour.current = confirmation.bouton ?? null;
@@ -214,7 +226,8 @@ export function BoutonPanier({
                   <span>{t.panier.total}</span>
                   <Prix millimes={total} fort />
                 </div>
-                <p className="legende">{reste === 0 ? t.panier.livraisonComprise : t.panier.horsLivraison}</p>
+                {nManques > 0 ? <p className="panier-manque">{t.panier.aAjuster(nManques)}</p>
+                  : <p className="legende">{reste === 0 ? t.panier.livraisonComprise : t.panier.horsLivraison}</p>}
                 <Link href="/commande" className="btn btn-primaire btn-bloc panier-commander" onClick={() => setOuvert(false)}>
                   {t.panier.commander}
                   <Fleche taille={16} className="icone-fleche rtl:-scale-x-100" />
@@ -267,6 +280,7 @@ export function BoutonPanier({
             {panier.lignes.map((ligne) => {
               // Au minimum de la déclinaison, « − » ne descend plus (« Retirer » reste là).
               const minimum = minimumLigne(ligne);
+              const manque = manqueDe(ligne, manques);
               return (
               <li key={ligne.varianteId} className="panier-ligne" data-variante={ligne.varianteId}>
                 <Link href={`/produit/${ligne.produitSlug}`} className="panier-vignette" tabIndex={-1} aria-hidden="true" onClick={() => setOuvert(false)}>
@@ -311,6 +325,7 @@ export function BoutonPanier({
                       {t.panier.retirerCourt}
                     </button>
                   </div>
+                  {manque ? <LigneManque ligne={ligne} manque={manque} onRetirer={() => retirer(ligne)} /> : null}
                 </div>
               </li>
               );

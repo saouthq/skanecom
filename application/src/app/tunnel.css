@@ -268,6 +268,10 @@ html:has(.tunnel-page, .compte-page, .pv-commande) { scroll-padding-block: calc(
   border-inline-start: 3px solid var(--theme-erreur); color: var(--theme-encre);
 }
 .tunnel-alerte:focus { outline: none; }
+.tunnel-alerte-manques { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.tunnel-alerte-manques li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
+.tunnel-alerte-manques span { flex: 1 1 14rem; }
+.tunnel-alerte-manques .btn { min-block-size: 44px; }
 
 /* --- Récapitulatif ---------------------------------------------------------- */
 .tunnel-recap { background: var(--theme-surface-2); border: 1px solid color-mix(in srgb, var(--theme-filet) 70%, transparent); border-radius: var(--theme-radius-carte); }

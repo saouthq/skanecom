@@ -417,7 +417,7 @@ describe("commande — le tunnel", () => {
     expect(fr.commande.retractation(7)).toBe("Vous pouvez vous rétracter dans les 7 jours ouvrables qui suivent la réception.");
     expect(fr.commande.supplementPoids("12 kg")).toBe("dont supplément poids (12 kg)");
     expect(fr.commande.quantite(2)).toBe("Quantité : 2");
-    expect(fr.commande.reste(1)).toBe("Il n'en reste que 1.");
+    expect(fr.commande.reste(1)).toBe("Il n'en reste que\u00a01.");
     expect(fr.commande.sousMinimum(6)).toBe("Se commande par 6 au moins.");
     expect(fr.commande.ajuster(6)).toBe("Passer à 6");
   });

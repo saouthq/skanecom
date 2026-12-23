@@ -10,6 +10,7 @@ import { couleurDeColoris } from "@/lib/coloris";
 import { t } from "@/lib/i18n";
 import type { Palier } from "@/lib/paliers";
 import { useCommandeEnLigne } from "./CommandeEnLigne";
+import { useStockFrais } from "@/lib/stock-frais";
 
 /* ============================================================================
    L'AJOUT DEPUIS LA PHOTO D'UNE CARTE (réglage catalogue.ajout_carte,
@@ -52,7 +53,7 @@ export type ChoixCarte = {
   image?: string;
 };
 
-export function AjoutCarte({ produitId, slug, nom, axe, choix, paliers }: {
+export function AjoutCarte({ produitId, slug, nom, axe, choix: servis, paliers }: {
   produitId: string;
   slug: string;
   nom: string;
@@ -64,6 +65,9 @@ export function AjoutCarte({ produitId, slug, nom, axe, choix, paliers }: {
   const actif = useContext(Actif);
   const ouverte = useCommandeEnLigne();
   const pro = usePrixPro([produitId]);
+  // Le stock de maintenant : une taille vendue depuis que la page a été gardée en cache se barre.
+  const frais = useStockFrais([produitId])[produitId];
+  const choix = frais ? servis.map((c) => ({ ...c, stock: frais[c.varianteId]?.stock ?? 0 })) : servis;
   const [ouvert, setOuvert] = useState(false);
   const [ajoute, setAjoute] = useState(false);
   const plus = useRef<HTMLButtonElement>(null);

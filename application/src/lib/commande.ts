@@ -16,6 +16,8 @@ export type LigneDevis = {
   disponible: boolean;
   quantite: number;
   quantite_disponible: number;
+  /** Il n'en reste pas autant, sans qu'on dise combien (trop de stocks demandés d'ici, …_stock_montre). */
+  insuffisant?: boolean;
   /** Le minimum de commande de la déclinaison (migration 35) ; null si elle
    *  n'est pas vendable. */
   quantite_min?: number | null;

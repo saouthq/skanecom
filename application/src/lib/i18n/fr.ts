@@ -618,6 +618,10 @@ export const fr = {
     titreCompte: (n: number) => `Panier (${n})`,
     resteAvantGratuite: (montant: string) => `Plus que ${montant} pour la livraison offerte.`,
     gratuiteAtteinte: "La livraison vous est offerte.",
+    /** Plus que ce qui reste (components/ManquesPanier.tsx). */
+    pasAutant: "Il n'en reste pas autant : baissez la quantité.",
+    ramenerDe: (libelle: string, n: number) => `Ramener à ${n} : ${libelle}`,
+    aAjuster: (n: number) => (n > 1 ? "Des articles dépassent ce qui reste : ajustez-les ci-dessus." : "Un article dépasse ce qui reste : ajustez-le ci-dessus."),
     commander: "Commander",
   },
 
@@ -795,9 +799,10 @@ export const fr = {
     ttc: "TTC",
     quantite: (n: number) => `Quantité : ${n}`,
     indisponible: "N'est plus disponible.",
-    reste: (n: number) => `Il n'en reste que ${n}.`,
+    reste: (n: number) => `Il n'en reste que\u00a0${n}.`,
     sousMinimum: (n: number) => `Se commande par ${n} au moins.`,
     ajuster: (n: number) => `Passer à ${n}`,
+    ramener: (n: number) => `Ramener à ${n}`,
     retirer: "Retirer",
     calcul: "Calcul du total",
 
@@ -808,6 +813,10 @@ export const fr = {
     totalChange: "Un prix ou un frais a changé. Vérifiez le nouveau total, puis confirmez.",
     relancePaniers: "Si vous ne finissez pas votre commande, la boutique pourra vous écrire une fois pour vous la rappeler.",
     stockChange: "Un article n'est plus disponible dans la quantité demandée. Ajustez le récapitulatif.",
+    /** Le refus nomme l'article, et se corrige sur place (« Ramener à 8 »). */
+    manqueReste: (article: string, n: number) => `${article} : il n'en reste que\u00a0${n}.`,
+    manqueRien: (article: string) => `${article} : plus disponible.`,
+    manquePasAutant: (article: string) => `${article} : il n'en reste pas autant, baissez la quantité.`,
     toutIndisponible: (n: number) => (n > 1 ? "Ces articles ne sont plus disponibles" : "Cet article n'est plus disponible"),
     toutIndisponibleTexte: (n: number) =>
       n > 1

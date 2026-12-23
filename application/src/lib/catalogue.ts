@@ -277,6 +277,36 @@ export function etatProduit(p: Produit): EtatStock {
   return "en-stock";
 }
 
+/** Ce que dit une CARTE (testeurs du 23/12) : « Plus que 8 » additionnait les tailles et les couleurs
+ *  — une cliente en L n'en avait que 2. Le nombre ne se dit que d'une pièce sans rien à choisir ;
+ *  à plusieurs déclinaisons, la carte se tait, et la fiche le dit une fois la taille choisie. */
+export function etatCarte(p: Pick<Produit, "variantes">): { etat: EtatStock | "precommande"; restant: number } {
+  const total = p.variantes.reduce((somme, v) => somme + Math.max(0, v.stock), 0);
+  if (total <= 0) return { etat: p.variantes.some((v) => precommandeDe(v) !== null) ? "precommande" : "rupture", restant: 0 };
+  const seule = p.variantes.length === 1 ? p.variantes[0] : null;
+  return { etat: seule && seule.faible ? "faible" : "en-stock", restant: total };
+}
+
+/** Le stock relu une fois la page affichée (public.stock_vitrine), par déclinaison. */
+export type StockFrais = Record<string, { stock: number; faible: boolean; precommande?: Precommande }>;
+
+/** Le produit de la page, gardée quelques minutes en cache, avec le stock de maintenant. Une
+ *  déclinaison absente de la relecture n'est plus en vente : épuisée. Rien n'a bougé : le même objet. */
+export function avecStockFrais<T extends { variantes: Variante[] }>(produit: T, frais: StockFrais | undefined): T {
+  if (!frais) return produit;
+  let change = false;
+  const variantes = produit.variantes.map((v) => {
+    const f = frais[v.id] ?? { stock: 0, faible: false };
+    const precommande = f.precommande ?? null;
+    const pareille = v.stock === f.stock && v.faible === f.faible
+      && (v.precommande?.date_prevue ?? null) === (precommande?.date_prevue ?? null) && (v.precommande?.reste ?? null) === (precommande?.reste ?? null);
+    if (pareille) return v;
+    change = true;
+    return { ...v, stock: f.stock, faible: f.faible, precommande };
+  });
+  return change ? { ...produit, variantes } : produit;
+}
+
 /** Prix affiché = le plus bas des variantes réellement commandables (jamais
  *  un champ saisi à la main qui pourrait dériver). */
 export function prixDepuis(p: Produit): number | null {

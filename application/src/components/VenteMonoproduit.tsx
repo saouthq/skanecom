@@ -18,7 +18,7 @@ import { signaleEtape } from "@/lib/etapes-visite";
 import { usePrixPro } from "@/lib/prix-pro";
 import { paliersDe, totalAvecPaliers } from "@/lib/paliers";
 import { formatePrix } from "@/lib/prix";
-import { etatVariante, minimumVariante, type Produit } from "@/lib/catalogue";
+import { etatVariante, minimumVariante } from "@/lib/catalogue";
 import { champ, t } from "@/lib/i18n";
 
 /* ============================================================================
@@ -41,9 +41,8 @@ import { champ, t } from "@/lib/i18n";
 type ProprietesTunnel = Omit<ComponentProps<typeof Tunnel>, "express" | "integre">;
 
 export function VenteMonoproduit({
-  produit, galerie, tete, assurances, tunnel, prixBarres, prevenirRetour, rappel, contact = null,
+  galerie, tete, assurances, tunnel, prixBarres, prevenirRetour, rappel, contact = null,
 }: {
-  produit: Produit;
   /** Les photos (rendues par le serveur). */
   galerie: ReactNode;
   /** Le surtitre, le titre, la note, la promesse (rendus par le serveur). */
@@ -58,7 +57,8 @@ export function VenteMonoproduit({
   /** Un site vitrine (sans commande en ligne) : ni offres ni formulaire, les moyens de joindre la boutique. */
   contact?: ContactVente | null;
 }) {
-  const { choix, setChoix, variante, aChoisir, marqueChoisi } = useSelection();
+  // Le produit au stock de maintenant (SelectionVariante.tsx), pas à celui de la page gardée en cache.
+  const { produit, choix, setChoix, variante, aChoisir, marqueChoisi } = useSelection();
   // La taille que « Commander » ou « Ajouter » réclame (revue de Luna, R4).
   const [manque, setManque] = useState<string | null>(null);
   const exigeChoix = (e: { preventDefault: () => void }) => {
