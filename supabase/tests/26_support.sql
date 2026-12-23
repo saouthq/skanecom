@@ -126,7 +126,7 @@ insert into plateforme.administrateurs (user_id, role) values (tests.id('admin_p
 -- Ce qui se voit
 -- ---------------------------------------------------------------------
 select results_eq($$ select action, cible from plateforme.journal_audit
-                      where boutique_id = tests.id('A') and action like 'support.%' order by id $$,
+                      where boutique_id = tests.id('A') and action in ('support.ouvert', 'support.ferme') order by id $$,
   $$ values ('support.ouvert'::text, 'lecture'::text), ('support.ouvert', 'admin'), ('support.ferme', 'admin'),
             ('support.ouvert', 'lecture') $$,
   'chaque ouverture et chaque fermeture au journal d''audit');
@@ -161,7 +161,7 @@ reset role; select tests.connecte_admin('aal2');
 select is(tests.commandes_vues('A'), 0::bigint, 'le support est dehors aussitôt');
 reset role;
 select results_eq($$ select action, acteur from plateforme.journal_audit
-                      where boutique_id = tests.id('A') and action like 'support.%' order by id desc limit 1 $$,
+                      where boutique_id = tests.id('A') and action in ('support.ouvert', 'support.ferme') order by id desc limit 1 $$,
   $$ values ('support.ferme'::text, tests.id('proprio_a')) $$, 'la fermeture est au journal, au nom du propriétaire');
 
 select * from finish();

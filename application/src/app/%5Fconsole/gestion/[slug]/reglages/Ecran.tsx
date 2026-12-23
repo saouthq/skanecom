@@ -11,8 +11,9 @@ import { lieuxDe } from "@/lib/gestion/stock";
 import { DIRECTION } from "@/lib/gestion/tableau";
 import { SMS_BRANCHES } from "@/lib/connexion";
 import { TRANSPORTEURS, type CodeTransporteur } from "@/lib/transporteurs";
-import { SECTIONS, kilos, kilosChamp, libelleTranche, lignesJournal, montantChamp, sansDelai, type EtatReglages, type Reglage } from "@/lib/gestion/reglages";
+import { kilos, kilosChamp, libelleTranche, montantChamp, sansDelai, type EtatReglages, type Reglage } from "@/lib/gestion/reglages";
 import { GROUPES, groupeDe, type Groupe } from "@/lib/gestion/reglages-ecrans";
+import { journalDuGroupe, phrasesDuJournal, signatureDuJournal, vueJournal, VUES_JOURNAL, type LigneDuJournal, type PageDuJournal } from "@/lib/gestion/journal";
 import { CHAMPS_LEGAUX } from "@/lib/legal";
 import { lisDelai } from "@/lib/delais";
 import { EXPORTS } from "@/lib/gestion/export";
@@ -41,15 +42,11 @@ import { TAUX_TVA, libelleTva } from "@/lib/tva";
 
 type Retour = { ok?: string; erreur?: string } | null;
 
-/** Le thème d'une clé de réglage (« vitrine.lettre » → « vitrine »), pour
- *  trier le journal page par page. */
-function groupeDeCle(cle: string): Groupe | null {
-  for (const [section, champs] of Object.entries(SECTIONS)) {
-    if (champs.some((c) => c.cle === cle)) return groupeDe(section);
-  }
-  return null;
-}
-export type MessagesReglages = { ok?: string; erreur?: string; dans?: string };
+export type MessagesReglages = {
+  ok?: string; erreur?: string; dans?: string;
+  /** Le journal : ce qu'on y lit (tout, les réglages, SkanEcom), et la suite, à partir de cette ligne. */
+  vue?: string; avant?: string;
+};
 
 /** Le message de l'enregistrement d'une carte, sous son titre. */
 function MessageRetour({ retour }: { retour?: Retour }) {
@@ -177,11 +174,11 @@ function Pied({ modifie, retour, texte = "Enregistrer" }: { modifie: boolean; re
 }
 
 /** Le journal d'une page (ses seuls changements), ou tout entier. */
-function Journal({ nomDe, lignes, titre, lienTout, vide, max, zones, gouvernorats, maintenant }: {
+function Journal({ nomDe, lignes, titre, entete, pied, lienTout, vide, max, noms, maintenant }: {
   /** Le nom que chacun s'est donné (Mon compte), à la place de son adresse. */
   nomDe: (qui: string | null) => string | null;
-  lignes: EtatReglages["journal"]; titre: string; lienTout?: string; vide: string; max?: number;
-  zones: Map<string, string>; gouvernorats: Map<string, string>; maintenant: Date;
+  lignes: LigneDuJournal[]; titre: string; entete?: React.ReactNode; pied?: React.ReactNode; lienTout?: string; vide: string; max?: number;
+  noms: Parameters<typeof phrasesDuJournal>[1]; maintenant: Date;
 }) {
   const vues = max ? lignes.slice(0, max) : lignes;
   return (
@@ -190,21 +187,23 @@ function Journal({ nomDe, lignes, titre, lienTout, vide, max, zones, gouvernorat
         <h2 id="t-journal" className="carte-titre-icone"><Icone nom="journal" /> {titre}</h2>
         {lienTout && max && lignes.length > max ? <Link href={lienTout} className="lien-discret">Tout le journal <Icone nom="droite" taille={14} /></Link> : null}
       </div>
+      {entete}
       {vues.length === 0 ? (
         <p className="discret mt-3 text-petit">{vide}</p>
       ) : (
         <ol className="bo-journal mt-3">
-          {vues.map((j, i) => (
-            <li key={`${j.le}-${i}`}>
+          {vues.map((j) => (
+            <li key={j.id}>
               <span className="bo-journal-point" aria-hidden="true" />
               <span className="bo-journal-texte rg-lignes">
-                {lignesJournal(j, zones, gouvernorats).map((l, k) => <span key={k}>{l}</span>)}
+                {phrasesDuJournal(j, noms).map((l, k) => <span key={k}>{typographie(l)}</span>)}
               </span>
-              <span className="bo-journal-meta">{nomDe(j.auteur) ?? "SkanEcom"} · {quand(j.le, maintenant)}</span>
+              <span className="bo-journal-meta">{j.qui === "skanecom" ? <b>SkanEcom</b> : signatureDuJournal(j, nomDe)} · {quand(j.le, maintenant)}</span>
             </li>
           ))}
         </ol>
       )}
+      {pied}
     </section>
   );
 }
@@ -236,6 +235,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   const sansZone = e.gouvernorats.filter((g) => !g.zone_id).length;
   // Les délais : celui de « partout ailleurs », et les gouvernorats qui n'en ont encore aucun.
   const ailleurs = lisDelai(v("livraison.delai_ailleurs"));
+  const tarifFixe = Number(v("livraison.frais_fixes_millimes") ?? 0);
   const sansSonDelai = sansDelai(e, v("livraison.delai_ailleurs"));
   // Ce que la boutique dit accepter : son texte, ou la phrase de son apparence tant qu'il n'est pas écrit (lib/boutique.ts).
   const echangesEcrits = typeof v("legal.echanges") === "string";
@@ -318,7 +318,10 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
     ...(allumees === 0 ? [{ groupe: "vitrine" as Groupe, texte: `Aucune fonction de la vitrine allumée (0 sur ${possibles.length}) : choisissez celles qui servent votre métier` }] : []),
     ...(retraitIncomplet ? [{ groupe: "livraison" as Groupe, ancre: "retrait", texte: "Retrait en magasin : l'adresse ou la ville du magasin manque" }] : []),
     ...modulesAFinir.map((m) => ({ groupe: null, href: lienModule(slug, m.module), texte: phraseModule(m) })),
-    ...(parZone && sansZone ? [{ groupe: "livraison" as Groupe, ancre: "gouvernorats", texte: `${sansZone} gouvernorat${sansZone > 1 ? "s" : ""} sans zone, au tarif fixe` }] : []),
+    // Des gouvernorats au tarif fixe, avec un délai « partout ailleurs » : c'est réglé, et voulu (alpha, nadia N057).
+    // Sans ce délai, ou à un tarif de zéro, quelque chose manque sans doute.
+    ...(parZone && sansZone && (!ailleurs || !tarifFixe) ? [{ groupe: "livraison" as Groupe, ancre: "gouvernorats",
+      texte: `${sansZone} gouvernorat${sansZone > 1 ? "s" : ""} sans zone, ${tarifFixe ? "au tarif fixe, sans délai annoncé" : "livrés gratuitement : votre tarif fixe est à zéro"}` }] : []),
     ...(auPoids && sansPoids ? [{ groupe: "livraison" as Groupe, href: `/gestion/${slug}/produits/saisie?manque=poids`, texte: `${sansPoids} version${sansPoids > 1 ? "s" : ""} sans poids : 0 kg dans le supplément` }] : []),
   ];
 
@@ -362,13 +365,18 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   };
   const alerte = (g: Groupe) => attentions.some((a) => a.groupe === g);
 
-  // Le journal d'une page : les changements de ses réglages (zones, tranches et
-  // gouvernorats : la livraison).
-  const journalDe = (g: Groupe | null) => e.journal.filter((j) => {
-    if (!g || g === "journal") return true;
-    if (j.action === "reglages.modifier") return Object.keys(j.apres ?? {}).some((cle) => groupeDeCle(cle) === g);
-    return g === "livraison" && j.action.startsWith("reglages.");
+  // Le journal d'une page : les changements de ses réglages, sans limite de date (alpha, nadia N055 : « rien n'a
+  // changé ici » cinq jours après avoir tout rempli). Le journal entier, page après page, avec ce que SkanEcom a fait.
+  const direction = ["proprietaire", "admin"].includes(boutique.role);
+  const vue = vueJournal(messages.vue, direction);
+  const avantLigne = /^\d{1,15}$/.test(messages.avant ?? "") ? Number(messages.avant) : null;
+  const { data: lu } = groupe === "donnees" ? { data: null } : await sb.rpc("gestion_journal", {
+    p_boutique_id: boutique.boutique_id,
+    ...(groupe === "journal" ? { p_vue: vue, p_avant: avantLigne, p_limite: 30 }
+      : { p_vue: "reglages", p_limite: 7, ...(groupe ? journalDuGroupe(groupe) : {}) }),
   });
+  const journal = (lu ?? { lignes: [], suite: null }) as PageDuJournal;
+  const nomsJournal = { zones: zonesParId, gouvernorats: gouvParCode, droits: new Map(e.reglages.map((x) => [x.cle, x.libelle])) };
   const lecture = !modifie ? (
     <p className="message">Lecture seule : le propriétaire ou l&apos;administrateur de la boutique change les réglages.</p>
   ) : null;
@@ -386,7 +394,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   if (!groupe) {
     return (
       <>
-        <EnTetePage titre="Réglages" description="Ce qui s'applique à la boutique et à ses commandes, thème par thème. Chaque changement est gardé au journal, avec son auteur." />
+        <EnTetePage titre="Réglages" description="Ce qui s'applique à la boutique et à ses commandes, thème par thème. Chaque changement est gardé au journal, avec son auteur : votre équipe, ou SkanEcom." />
         <div className="pile">
           {messages.ok ? <p className="message message-succes" role="status">{messages.ok}</p> : null}
           {messages.erreur ? <p className="message message-erreur" role="alert">{messages.erreur}</p> : null}
@@ -431,8 +439,8 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
               </li>
             ) : null}
           </ul>
-          <Journal nomDe={nomDe} lignes={journalDe(null)} titre="Derniers changements" lienTout={lien("journal")} max={5}
-            vide="Aucun changement : la boutique suit les réglages de départ de SkanEcom." zones={zonesParId} gouvernorats={gouvParCode} maintenant={maintenant} />
+          <Journal nomDe={nomDe} lignes={journal.lignes} titre="Derniers changements" lienTout={lien("journal")} max={5}
+            vide="Aucun changement : la boutique suit les réglages de départ de SkanEcom." noms={nomsJournal} maintenant={maintenant} />
         </div>
       </>
     );
@@ -903,7 +911,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
 
               {/* ---------------- Gouvernorats ---------------- */}
               <Section id="gouvernorats" retour={retourDe("gouvernorats")} titre="Gouvernorats"
-                etat={sansZone ? <span className="ui-etat ui-etat-ambre">{sansZone} au tarif fixe</span> : null}
+                etat={sansZone ? <span className={`ui-etat${ailleurs && tarifFixe ? "" : " ui-etat-ambre"}`}>{sansZone} au tarif fixe</span> : null}
                 description="La zone de chacun des 24 gouvernorats. Sans zone, c'est le tarif de livraison ci-dessus : jamais la gratuité par oubli.">
                 <details className="rg-pli" data-reste-ouvert open={parZone || messages.dans === "gouvernorats" ? true : undefined}>
                   <summary className="btn btn-second btn-petit">Les 24 gouvernorats et leur zone</summary>
@@ -1615,11 +1623,22 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
 
           {/* Le journal : celui de la page, ou tout entier (« Vos données » n'a pas de réglage : pas de journal). */}
           {groupe === "donnees" ? null : groupe === "journal" ? (
-            <Journal nomDe={nomDe} lignes={journalDe(null)} titre="Tous les changements"
-              vide="Aucun changement : la boutique suit les réglages de départ de SkanEcom." zones={zonesParId} gouvernorats={gouvParCode} maintenant={maintenant} />
+            <Journal nomDe={nomDe} lignes={journal.lignes} titre={avantLigne ? "Changements plus anciens" : "Tous les changements"}
+              entete={direction ? (
+                <nav className="rg-vues" aria-label="Ce que montre le journal">
+                  {VUES_JOURNAL.map((x) => <Link key={x.cle} href={`${lien("journal")}${x.cle === "tout" ? "" : `?vue=${x.cle}`}`} aria-current={x.cle === vue ? "page" : undefined}>{x.titre}</Link>)}
+                </nav>
+              ) : null}
+              pied={avantLigne || journal.suite ? (
+                <p className="rg-suite">
+                  {avantLigne ? <Link href={`${lien("journal")}${vue === "tout" ? "" : `?vue=${vue}`}`} className="btn btn-second btn-petit"><Icone nom="gauche" taille={14} /> Les plus récents</Link> : null}
+                  {journal.suite ? <Link href={`${lien("journal")}?${new URLSearchParams({ ...(vue === "tout" ? {} : { vue }), avant: String(journal.suite) })}`} className="btn btn-second btn-petit">Les plus anciens <Icone nom="droite" taille={14} /></Link> : null}
+                </p>
+              ) : null}
+              vide={VUES_JOURNAL.find((x) => x.cle === vue)!.vide} noms={nomsJournal} maintenant={maintenant} />
           ) : (
-            <Journal nomDe={nomDe} lignes={journalDe(groupe)} titre="Derniers changements ici" lienTout={lien("journal")} max={6}
-              vide="Rien n'a changé ici : les réglages de départ de SkanEcom." zones={zonesParId} gouvernorats={gouvParCode} maintenant={maintenant} />
+            <Journal nomDe={nomDe} lignes={journal.lignes} titre="Derniers changements ici" lienTout={lien("journal")} max={6}
+              vide="Rien n'a changé ici depuis la création de la boutique." noms={nomsJournal} maintenant={maintenant} />
           )}
         </div>
       </div>

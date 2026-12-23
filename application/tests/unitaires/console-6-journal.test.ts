@@ -60,6 +60,7 @@ const SUITES: Record<string, string[]> = {
   "panier.": ["relance", "ignore"],
   "alerte_retour.": ["prevenue", "annulee"],
   "facturation.abonnement_": ["suspendu", "repris"],
+  "support.": ["article", "photo", "caracteristique", "commande", "client", "versement", "fournisseur"],
 };
 
 /** Le troisième argument de chaque appel à private.console_trace dans les migrations. */

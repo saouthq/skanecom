@@ -38,6 +38,11 @@ export const ACTIONS: Record<string, string> = {
   "equipe.lien": "Lien d'accès remis",
   "support.ouvert": "Accès support ouvert",
   "support.ferme": "Accès support fermé",
+  // Ce que l'assistance change dans le backoffice pendant un accès (private.support_trace) : toujours noté.
+  "support.article": "Article changé par l'assistance", "support.photo": "Photos changées par l'assistance",
+  "support.caracteristique": "Caractéristiques changées par l'assistance", "support.commande": "Commande changée par l'assistance",
+  "support.client": "Client changé par l'assistance", "support.versement": "Versement changé par l'assistance",
+  "support.fournisseur": "Fournisseur changé par l'assistance",
   "facturation.lier": "Reliée à son client SkanFact",
   "facturation.delier": "Déliée de son client SkanFact",
   "facturation.abonnement": "Abonnement suivi",
@@ -318,12 +323,44 @@ export function changementsJournal(
       dits.push(...b.filter((d) => !a.includes(d)).map((d) => `+ ${droit(d)}`), ...a.filter((d) => !b.includes(d)).map((d) => `− ${droit(d)}`));
       break;
     }
+    case "soldes.lancer": case "soldes.terminer": case "soldes.dater":
+      if (apres?.nom) dits.push(`« ${String(apres.nom)} »${typeof apres.pourcentage === "number" ? `, −${apres.pourcentage} %` : ""}`);
+      break;
+    case "support.article": case "support.photo": case "support.caracteristique": case "support.commande":
+    case "support.client": case "support.versement": case "support.fournisseur":
+      dits.push(...changementsAssistance(avant, apres));
+      break;
     case "reglages.modifier":
     case "reglages.zone":
       if (apres) dits.push(...lignesJournal({ ...l, avant: avant ?? null, apres } as EtatReglages["journal"][number], noms.zones ?? new Map(), new Map()));
       break;
   }
   return dits.length > CHANGEMENTS_DITS + 1 ? [...dits.slice(0, CHANGEMENTS_DITS), `et ${dits.length - CHANGEMENTS_DITS} autres changements`] : dits;
+}
+
+/* Les colonnes qu'un accès de l'assistance peut changer, dites comme à l'écran. */
+const CHAMPS_ASSISTANCE: Record<string, string> = {
+  nom_fr: "nom", nom: "nom", description_fr: "description", marque: "marque", categorie_id: "rayon", tva: "TVA", publie: "en vitrine", mis_en_avant: "mis en avant",
+  prix_millimes: "prix", prix_barre_millimes: "prix barré", stock: "stock", seuil_alerte_stock: "alerte de stock", poids_grammes: "poids", code_barres: "code-barres",
+  sku: "référence", options: "version", actif: "en vente", caracteristiques: "fiche technique", statut: "statut", contact_telephone: "téléphone",
+  contact_nom: "nom du client", total_millimes: "total", note_interne: "note", telephone: "téléphone", email: "e-mail", chemin: "photo", alt_fr: "légende",
+};
+/** « prix 180,000 → 175,000, description ». Une valeur courte se montre, avant et après ; le reste se nomme. */
+function changementsAssistance(avant: Etat, apres: Etat): string[] {
+  const geste = apres?.geste;
+  const nombre = typeof apres?.nombre === "number" ? apres.nombre : 1;
+  if (nombre > 1) return [`${nombre.toLocaleString("fr-FR")} d'un coup`];
+  if (geste === "cree") return ["ajouté"];
+  if (geste === "retire") return ["retiré"];
+  const dit = (cle: string, v: unknown): string | null => (v === null || v === undefined ? "vide"
+    : cle.endsWith("_millimes") && typeof v === "number" ? formateMontant(v)
+      : typeof v === "boolean" ? (v ? "oui" : "non")
+        : typeof v === "number" ? v.toLocaleString("fr-FR") : null);
+  const cles = Object.keys(apres ?? {}).filter((c) => c !== "geste" && c in CHAMPS_ASSISTANCE);
+  return cles.map((c) => {
+    const [a, b] = [dit(c, avant?.[c]), dit(c, apres?.[c])];
+    return a && b ? `${CHAMPS_ASSISTANCE[c]} ${a} → ${b}` : CHAMPS_ASSISTANCE[c];
+  });
 }
 
 /** Le détail d'une ligne : ce qui a changé, sinon ce qu'elle désigne. */
