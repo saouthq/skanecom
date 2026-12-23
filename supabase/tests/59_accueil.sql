@@ -5,7 +5,7 @@
 begin;
 \ir outils.psql
 
-select plan(19);
+select plan(20);
 
 create function tests.indice(p_sql text) returns text
 language plpgsql as $$
@@ -87,6 +87,20 @@ select results_eq($$ select (r ->> 'total')::integer, (r ->> 'moyenne')::numeric
                        from (select public.avis_accueil(tests.id('A'), 6) r) x $$,
   $$ values (2, 3.5::numeric, 1, 'Amel B.'::text, 'essai-a/valise-noire.webp'::text) $$,
   'la citation de 5 étoiles seulement, avec sa pièce ; la note porte sur tous les avis publiés');
+reset role;
+-- Un article qui se vend bien ne prend pas toute la place : d'abord le dernier avis de chaque article (alpha, clients).
+insert into public.produits (id, boutique_id, slug, nom_fr, prix_min_millimes, publie) values (tests.nouvel_id('autre_59'), tests.id('A'), 'autre-59', 'Un autre article', 10000, true);
+with l as (
+  insert into public.commande_lignes (boutique_id, commande_id, produit_nom, quantite, prix_unitaire_millimes, total_ligne_millimes)
+  select tests.id('A'), tests.id('commande_a'), 'Essai 59', 1, 1000, 1000 from generate_series(1, 2) returning id
+), n as (select id, row_number() over (order by id) as rang from l)
+insert into public.avis (boutique_id, produit_id, commande_id, ligne_id, client_id, note, texte, auteur, statut, created_at)
+select tests.id('A'), case n.rang when 1 then tests.id('produit_a') else tests.id('autre_59') end, c.id, n.id, c.client_id, 5, 'Bien.',
+       case n.rang when 1 then 'Même article' else 'Autre article' end, 'publie', now() - case n.rang when 1 then interval '1 day' else interval '9 days' end
+  from n, public.commandes c where c.id = tests.id('commande_a');
+select tests.anonyme();
+select is((select string_agg(x ->> 'auteur', ', ' order by o) from jsonb_array_elements(public.avis_accueil(tests.id('A'), 6) -> 'avis') with ordinality as t(x, o)),
+  'Amel B., Autre article, Même article', 'un avis par article d''abord, le plus récent ; les autres ensuite');
 reset role;
 update plateforme.modules_actifs set actif = false where boutique_id = tests.id('A') and module = 'avis';
 select tests.anonyme();

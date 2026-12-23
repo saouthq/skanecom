@@ -92,6 +92,7 @@ on:
       - "supabase/seed-maymar-2027.sql"
       - "supabase/seed-conseils.sql"
       - "supabase/seed-site.sql"
+      - "supabase/seed-demos-vivantes.sql"
       - "supabase/apercu/**"
       - "supabase/functions/apercu-installer/**"
       - "supabase/fichiers-demo/**"
@@ -269,6 +270,8 @@ jobs:
           installe graines seed-maymar-2027.sql supabase/seed-maymar-2027.sql
           # Le site public de SkanEcom : les démonstrations aux noms inventés y sont montrées.
           installe graines seed-site.sql supabase/seed-site.sql
+          # Des phrases sans saison ; Dar Alia et Yasmine Beauté ont une activité, comme les autres.
+          installe graines seed-demos-vivantes.sql supabase/seed-demos-vivantes.sql
           installe script codes-demo.sql supabase/apercu/codes-demo.sql
 
       - name: Les adresses de l'aperçu

@@ -12,7 +12,7 @@
 begin;
 \ir outils.psql
 
-select plan(13);
+select plan(16);
 
 -- Ce qu'une erreur dit : son code, son indice, sa phrase.
 create function pg_temp.refus(p_sql text) returns text
@@ -50,8 +50,11 @@ select is(pg_temp.refus(format($$ select public.console_simuler_activite(%L, %L,
 -- Les trois refus écrits pour l'administrateur : indice 'demonstration'
 -- ---------------------------------------------------------------------
 select is(pg_temp.refus(format($$ select public.console_simuler_activite(%L, %L, 3) $$, tests.id('admin_plateforme'), tests.id('demo212'))),
-  '23514 | demonstration | La boutique a déjà des commandes : l''activité ne se simule qu''une fois, sur une boutique neuve.',
+  '23514 | demonstration | La boutique a déjà des commandes : l''activité ne se simule qu''une fois.',
   'une seconde simulation est refusée, avec l''indice qui la fait dire telle quelle');
+select is((select v.stock from public.variantes v where v.sku = 'SAC-212'), 30, 'les ventes simulées ne vident pas le rayon : un arrivage d''avant les a fournies');
+select is((select coalesce(sum(m.delta), 0)::int from public.stock_mouvements m join public.variantes v on v.id = m.variante_id where v.sku = 'SAC-212'
+            and (m.commande_id is not null or m.commentaire = 'Arrivage (activité simulée)')), 0, 'l''arrivage couvre exactement ce qui s''est vendu');
 select is(pg_temp.refus(format($$ select public.console_simuler_activite(%L, %L, 3) $$, tests.id('admin_plateforme'), tests.id('vide212'))),
   '23514 | demonstration | Aucun produit en vente : ajoutez d''abord le catalogue.',
   'une démonstration sans produit en vente : refusée, même indice');
@@ -86,6 +89,16 @@ select ok(not has_function_privilege('anon', 'private.simuler_activite(uuid, int
 select ok(not has_function_privilege('anon', 'public.console_simuler_activite(uuid, uuid, integer)', 'execute')
       and not has_function_privilege('authenticated', 'public.console_simuler_activite(uuid, uuid, integer)', 'execute'),
   'le geste de la console reste réservé au serveur');
+
+-- ---------------------------------------------------------------------
+-- Quelques commandes seulement : la démonstration se remplit quand même
+-- ---------------------------------------------------------------------
+reset role;
+delete from public.vitrine_visites where boutique_id = tests.id('demo212');
+select tests.service();
+select is(pg_temp.refus(format($$ select public.console_simuler_activite(%L, %L, 3) $$, tests.id('admin_plateforme'), tests.id('demo212'))),
+  case when (select count(*) from public.commandes where boutique_id = tests.id('demo212')) > 20 then '23514 | demonstration | La boutique a déjà des commandes : l''activité ne se simule qu''une fois.' else 'accepté' end,
+  'quelques commandes sans le reste de l''activité (celles des avis, un essai) : la simulation passe');
 
 select * from finish();
 rollback;

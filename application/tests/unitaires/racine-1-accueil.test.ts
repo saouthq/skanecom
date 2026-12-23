@@ -13,7 +13,7 @@ process.env.NEXT_PUBLIC_SUPABASE_URL ??= "http://127.0.0.1:54321";
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??= "cle-anon-de-test";
 
 const { supabase } = await import("@/lib/supabase");
-const { AVIS_MIN, MARQUES_MIN, donneesAccueil, sansRepetition } = await import("@/lib/accueil");
+const { AVIS_MIN, MARQUES_MIN, donneesAccueil, sansRepetition, sansVendu } = await import("@/lib/accueil");
 const { GOUVERNORATS_SECOURS } = await import("@/lib/gouvernorats");
 
 type Reponse = { data: unknown; error: { message: string } | null };
@@ -187,6 +187,13 @@ describe("donneesAccueil — les sélections", () => {
     const juge = (a: Produit[], b: Produit[]) => sansRepetition(sections, new Map([[0, a], [1, b]])).get(1)!.length;
     expect(juge(l(1, 2, 3, 4), l(3, 4, 5, 6))).toBe(4);
     expect(juge(l(1, 2, 3, 4), l(2, 3, 4, 5))).toBe(0);
+  });
+
+  test("la page de vente ne repropose pas l'article qu'elle vend", () => {
+    const l = [1, 2, 3, 4, 5].map((i) => ({ id: `p${i}` }));
+    expect(sansVendu(l, "p1", 4).map((p) => p.id)).toEqual(["p2", "p3", "p4", "p5"]);
+    expect(sansVendu(l, "p9", 4)).toHaveLength(4);
+    expect(sansVendu(l, undefined, 4)).toHaveLength(4);
   });
 
   test("« Le catalogue arrive » : la première sélection, seulement quand la boutique n'a aucun produit publié", async () => {

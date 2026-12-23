@@ -73,6 +73,11 @@ export function sansRepetition(sections: Section[], selections: Map<number, Prod
   return gardees;
 }
 
+/** « À côté du savon vert » ne propose pas le savon vert : la page le vend déjà. */
+export function sansVendu<P extends { id: string }>(liste: P[], vendu: string | undefined, nombre: number): P[] {
+  return liste.filter((p) => p.id !== vendu).slice(0, nombre);
+}
+
 export async function donneesAccueil(cadre: Cadre): Promise<DonneesAccueil> {
   const sections = cadre.theme.sections;
   const selections = new Map<number, Produit[]>();
@@ -94,7 +99,8 @@ export async function donneesAccueil(cadre: Cadre): Promise<DonneesAccueil> {
   await Promise.all([
     ...sections.map(async (s, i) => {
       if (s.type === "selection") {
-        const liste = await listeProduits(cadre.boutique.id, s.rayon ? { rayon: s.rayon } : {}, s.tri === "nouveautes" ? "nouveautes" : "selection", 1, s.nombre ?? 8);
+        // La page de vente en lit un de plus : le produit qu'elle vend n'y revient pas (plus bas).
+        const liste = await listeProduits(cadre.boutique.id, s.rayon ? { rayon: s.rayon } : {}, s.tri === "nouveautes" ? "nouveautes" : "selection", 1, (s.nombre ?? 8) + (monoproduit ? 1 : 0));
         selections.set(i, liste.produits);
       }
       if (s.type === "questions") {
@@ -146,6 +152,7 @@ export async function donneesAccueil(cadre: Cadre): Promise<DonneesAccueil> {
   // gouvernorats de la commande.
   let vente: DonneesAccueil["vente"] = null;
   const vendu = monoproduit ? [...pieces.values()][0] : undefined;
+  if (monoproduit) for (const [i, liste] of selections) selections.set(i, sansVendu(liste, vendu?.id, (sections[i] as { nombre?: number }).nombre ?? 8));
   if (vendu) {
     const [avisVendu, { data: gouvernorats }] = await Promise.all([
       cadre.avis ? chargeAvis(cadre.boutique.id, vendu.id) : Promise.resolve(null),

@@ -618,13 +618,13 @@ export default async function FicheBoutique({ params, searchParams }: {
               </div>
             </div>
             {b.demonstration && superAdmin ? (
-              nbCommandes === 0 ? (
+              (nbCommandes ?? 0) <= 20 ? (
                 <form action={`/boutiques/${b.slug}/simuler`} method="post" className="carte-corps pl-simuler">
                   <input type="hidden" name="boutique_id" value={b.id} />
                   <p>
-                    Son backoffice est vide. Donnez-lui deux mois et demi de vie tirées de son catalogue : des clients, des commandes à
-                    toutes les étapes (à confirmer, chez le livreur, livrées, refusées, annulées), des visites et des paniers laissés.
-                    Aucun avis client n&apos;est inventé.
+                    Son backoffice est {nbCommandes ? "presque vide" : "vide"}. Donnez-lui deux mois et demi de vie tirés de son catalogue :
+                    des clients, des commandes à toutes les étapes (à confirmer, chez le livreur, livrées, refusées, annulées), des visites
+                    et des paniers laissés. Son stock ne se vide pas. Aucun avis client n&apos;est inventé.
                   </p>
                   <button type="submit" className="btn btn-primaire btn-bloc" disabled={f.compteurs.publies === 0}>Simuler l&apos;activité</button>
                   {f.compteurs.publies === 0 ? <p className="champ-aide">Publiez d&apos;abord des produits : l&apos;activité se tire du catalogue.</p> : null}
