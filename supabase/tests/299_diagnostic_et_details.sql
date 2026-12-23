@@ -39,7 +39,7 @@ delete from public.commande_evenements where boutique_id = tests.id('A');
 insert into public.commande_evenements (boutique_id, commande_id, statut_apres, auteur_id, created_at) values
   (tests.id('A'), tests.id('commande_ab_a'), 'confirmee', tests.id('confirm_a'), now() - interval '4 days'),
   (tests.id('A'), tests.id('commande_a'), 'recue', tests.id('client_a'), now() - interval '1 hour');
-select is(private.commandes_en_attente(tests.id('A')) - 'preparer_depuis' - 'dernier_geste', '{"relances": 0, "a_preparer": 1}'::jsonb, 'une commande confirmée attend de partir');
+select is(private.commandes_en_attente(tests.id('A')) - 'preparer_depuis' - 'dernier_geste' - 'equipe', '{"relances": 0, "a_preparer": 1}'::jsonb, 'une commande confirmée attend de partir');
 select is((private.commandes_en_attente(tests.id('A')) ->> 'dernier_geste')::timestamptz, now() - interval '4 days', 'le dernier geste est celui de l''équipe, pas celui d''un client');
 select tests.service();
 select is((select x -> 'commandes' ->> 'a_preparer' from jsonb_array_elements(public.console_pilotage()) x where x ->> 'slug' = 'essai-a'), '1', 'l''accueil le lit');
@@ -58,6 +58,12 @@ end $$;
 grant execute on function tests.passage() to service_role;
 create function tests.commandes_dites(p jsonb, p_quoi text) returns jsonb language sql stable as $$
   select jsonb_agg(x) from jsonb_array_elements(p -> p_quoi) x where x ->> 'genre' = 'commandes' and x -> 'boutique' ->> 'slug' like 'essai-%' $$;
+-- (son équipe se connecte, un e-mail la prévient, sa fiche a un numéro : rien d'autre à dire)
+select is(private.equipe_joignable(tests.id('A')), '{"vu_le": null, "prevenue": false, "numero": false}'::jsonb, 'jamais connectée, prévenue de rien, sans numéro : la cause se lit');
+update auth.users set last_sign_in_at = now() - interval '20 days' where id = tests.id('proprio_a');
+insert into public.reglages (boutique_id, cle, valeur) values (tests.id('A'), 'commande.courriel_equipe', 'true') on conflict (boutique_id, cle) do update set valeur = 'true';
+insert into plateforme.contacts_boutiques (boutique_id, telephone) values (tests.id('A'), '+21620000000') on conflict (boutique_id) do update set telephone = '+21620000000';
+select is(private.equipe_joignable(tests.id('A')) - 'vu_le', '{"prevenue": true, "numero": true}'::jsonb, 'une fois joignable, elle ne se dit plus');
 delete from plateforme.incidents;
 create temp table p1 as select tests.passage() as j;
 select is((select tests.commandes_dites(j, 'ouverts') -> 0 ->> 'detail' from p1), format('1 à confirmer depuis le %s, 1 à préparer depuis le %s. Dernier geste de son équipe le %s',
@@ -70,6 +76,14 @@ update public.commandes set statut = 'expediee' where id = tests.id('commande_ab
 update public.commandes set statut = 'confirmee', confirmee_at = now() where id = tests.id('commande_a');
 select is(jsonb_array_length(tests.commandes_dites(tests.passage(), 'retablis')), 1, 'l''équipe s''y est remise : rétabli');
 update public.commandes set statut = 'recue' where id = tests.id('commande_a');
+delete from public.commande_evenements where boutique_id = tests.id('A');
+insert into public.commande_evenements (boutique_id, commande_id, statut_apres, auteur_id, created_at) values (tests.id('A'), tests.id('commande_ab_a'), 'expediee', tests.id('confirm_a'), now() - interval '2 hours');
+select is(tests.commandes_dites(tests.passage(), 'ouverts'), null, 'elle a travaillé ce matin : une commande oubliée n''est pas un arrêt');
+delete from public.commande_evenements where boutique_id = tests.id('A');
+delete from public.reglages where boutique_id = tests.id('A') and cle = 'commande.courriel_equipe';
+select matches((select tests.commandes_dites(tests.passage(), 'ouverts') -> 0 ->> 'detail'), 'Personne n''est prévenu quand une commande arrive$', 'l''alerte dit la cause');
+delete from plateforme.contacts_boutiques where boutique_id = tests.id('A');
+update plateforme.incidents set clos_le = now() where genre = 'commandes' and clos_le is null;
 update plateforme.boutiques set demonstration = true where id = tests.id('A');
 select is(tests.commandes_dites(tests.passage(), 'ouverts'), null, 'une démonstration ne dérange personne');
 

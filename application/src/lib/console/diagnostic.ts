@@ -1,6 +1,6 @@
 import { attendOuverture } from "@/lib/maintenance";
 import { formateMontant } from "@/lib/prix";
-import { arretDeLEquipe, type Attente } from "./attente";
+import { arretDeLEquipe, causesDeLArret, type Attente } from "./attente";
 import { LIBELLES_STATUT } from "./libelles";
 import type { Releve } from "./surveillance";
 
@@ -136,13 +136,22 @@ export function constats(d: DonneesDiagnostic, essai: Releve | null, maintenant:
     out.push({ cle: "equipe", titre: "Son équipe", niveau: "attention", vu: "Aucun propriétaire ni administrateur actif : des clients peuvent commander, et personne ne le verra.",
       faire: "Inviter le propriétaire dans son équipe.", lien: { href: `${fiche}/equipe`, libelle: "Équipe" } });
   }
+  // Une cliente ouverte que rien ne prévient : ses commandes attendent qu'elle pense à regarder (alpha, console N071).
+  const eq = d.commandes.equipe;
+  const suivie = d.boutique.statut === "active" && !d.boutique.demonstration;
+  if (suivie && eq && c.destinataires && (!eq.prevenue || !eq.vu_le)) {
+    const [premiere, ...suite] = causesDeLArret({ equipe: { ...eq, numero: true } });
+    out.push({ cle: "prevenue", titre: "Qui voit ses commandes arriver", niveau: "attention", vu: `${premiere.charAt(0).toUpperCase()}${[premiere, ...suite].join(" ; ").slice(1)}.`,
+      faire: eq.prevenue ? "L'appeler, ou lui renvoyer son lien d'invitation." : "Avec lui : Réglages, Commandes, « Prévenir l'équipe : aussi par e-mail » ; et sur son téléphone, dans Mon compte.",
+      lien: { href: `${fiche}/equipe`, libelle: "Équipe" } });
+  }
   if (c.retentes || c.refuses_7j) {
     out.push({ cle: "courriels", titre: "Ses e-mails de commande", niveau: "attention",
       vu: [c.retentes ? fois(c.retentes, "e-mail retenté", "e-mails retentés") : null, c.refuses_7j ? `${fois(c.refuses_7j, "abandonné", "abandonnés")} sur 7 jours` : null].filter(Boolean).join(", ")
         + (c.derniere_erreur ? ` — « ${c.derniere_erreur} »` : "") + ".",
       faire: "Une fois la cause réglée (fournisseur, adresse), les relancer.", lien: { href: `${fiche}#t-depannage`, libelle: "Relancer" } });
   } else {
-    out.push({ cle: "courriels", titre: "Ses e-mails de commande", niveau: "ok", vu: c.dus ? `${fois(c.dus, "e-mail", "e-mails")} en route, rien de coincé.` : "Rien de coincé." });
+    out.push({ cle: "courriels", titre: "La file de ses e-mails", niveau: "ok", vu: c.dus ? `${fois(c.dus, "e-mail", "e-mails")} en route, rien de coincé.` : "Rien de coincé." });
   }
   if (c.domaine_envoi && c.domaine_envoi.statut !== "verifie") {
     out.push({ cle: "domaine_envoi", titre: "Son domaine d'envoi", niveau: "attention", vu: `${c.domaine_envoi.domaine} : pas encore vérifié chez le fournisseur ; ses e-mails partent de l'adresse de SkanEcom.`,
@@ -204,7 +213,7 @@ export function constats(d: DonneesDiagnostic, essai: Releve | null, maintenant:
   const arret = d.boutique.demonstration ? null : arretDeLEquipe({ a_confirmer: 0, attente_depuis: null, ...d.commandes }, maintenant);
   if (arret) {
     out.push({ cle: "commandes", titre: "Ses commandes", niveau: "attention", vu: `Elle ne les traite plus : ${arret}.`,
-      faire: "Appeler le commerçant ; au besoin, entrer l'aider par un accès support.", lien: { href: `${fiche}#client`, libelle: "Qui appeler" } });
+      faire: eq && !eq.numero ? "Noter son numéro sur sa fiche, puis l'appeler ; au besoin, entrer l'aider par un accès support." : "Appeler le commerçant ; au besoin, entrer l'aider par un accès support.", lien: { href: `${fiche}#client`, libelle: eq && !eq.numero ? "Sa fiche client" : "Qui appeler" } });
   } else if (!d.commandes.derniere) {
     out.push({ cle: "commandes", titre: "Ses commandes", niveau: "neutre", vu: "Aucune commande encore." });
   } else {

@@ -15,7 +15,21 @@ export type Attente = {
   dernier_geste?: string | null;
   /** Des clients ont relancé la boutique, et attendent encore (…_relance_boutique). */
   relances?: number;
+  /** De quoi comprendre un arrêt (private.equipe_joignable) : la dernière visite de l'équipe (null : jamais), ce qui
+   *  la prévient d'une commande, un numéro sur la fiche. Absent : pas compté. */
+  equipe?: { vu_le: string | null; prevenue: boolean; numero: boolean };
 };
+
+/** Pourquoi rien n'avance (alpha, console N071) : ce qui explique l'arrêt avant même d'appeler. */
+export function causesDeLArret(a: Pick<Attente, "equipe">): string[] {
+  const e = a.equipe;
+  if (!e) return [];
+  return [
+    e.vu_le ? null : "personne ne s'est jamais connecté à son backoffice",
+    e.prevenue ? null : "personne n'est prévenu quand une commande arrive (ni e-mail, ni téléphone)",
+    e.numero ? null : "sa fiche n'a aucun numéro où l'appeler",
+  ].filter((x) => x !== null);
+}
 
 /** « 2 clients relancent » ; null : aucun. */
 export const relancesDites = (a: Pick<Attente, "relances">): string | null =>
@@ -26,17 +40,21 @@ const JOUR = 86_400_000;
 const LE = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" });
 const jours = (iso: string, maintenant: number) => Math.floor((maintenant - new Date(iso).getTime()) / JOUR);
 
-/** « 5 commandes à confirmer depuis 5 jours, 2 à préparer depuis 4 jours. Dernier geste de son équipe le 23 décembre » ;
+/** « 5 commandes à confirmer depuis 5 jours, 2 à préparer depuis 4 jours. Dernier geste de son équipe le 23 décembre.
+ *  Sa fiche n'a aucun numéro où l'appeler » ;
  *  null : rien n'attend depuis trois jours, ou l'équipe travaille encore (une fabrication qui dure n'est pas un arrêt). */
 export function arretDeLEquipe(a: Attente, maintenant: number): string | null {
   const confirmer = a.a_confirmer > 0 && a.attente_depuis ? jours(a.attente_depuis, maintenant) : 0;
   const preparer = (a.a_preparer ?? 0) > 0 && a.preparer_depuis ? jours(a.preparer_depuis, maintenant) : 0;
   const geste = a.dernier_geste ? jours(a.dernier_geste, maintenant) : Infinity;
-  if (confirmer < JOURS_ARRET && (preparer < JOURS_ARRET || geste < JOURS_ARRET)) return null;
+  // L'équipe a travaillé dans les trois jours : une commande oubliée se dit « à confirmer », pas « ne traite plus » (N082).
+  if (Math.max(confirmer, preparer) < JOURS_ARRET || geste < JOURS_ARRET) return null;
   const quoi = [
     a.a_confirmer > 0 ? `${a.a_confirmer} commande${a.a_confirmer > 1 ? "s" : ""} à confirmer${confirmer >= 1 ? ` depuis ${confirmer} jour${confirmer > 1 ? "s" : ""}` : ""}` : null,
     (a.a_preparer ?? 0) > 0 ? `${a.a_preparer}${a.a_confirmer > 0 ? "" : ` commande${a.a_preparer! > 1 ? "s" : ""}`} à préparer${preparer >= 1 ? ` depuis ${preparer} jour${preparer > 1 ? "s" : ""}` : ""}` : null,
     relancesDites(a),
   ].filter(Boolean).join(", ");
-  return `${quoi}. ${a.dernier_geste ? `Dernier geste de son équipe le ${LE.format(new Date(a.dernier_geste)).replace(/^1 /, "1er ")}` : "Son équipe n'a encore traité aucune commande"}`;
+  const causes = causesDeLArret(a);
+  const pourquoi = causes.length ? `. ${causes[0].charAt(0).toUpperCase()}${causes.join(" ; ").slice(1)}` : "";
+  return `${quoi}. ${a.dernier_geste ? `Dernier geste de son équipe le ${LE.format(new Date(a.dernier_geste)).replace(/^1 /, "1er ")}` : "Son équipe n'a encore traité aucune commande"}${pourquoi}`;
 }

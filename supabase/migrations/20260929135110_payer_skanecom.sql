@@ -48,6 +48,7 @@ as $$
               then 97 - mod((left(p_rib, 18) || '00')::numeric, 97) = right(p_rib, 2)::numeric
               else false end
 $$;
+revoke execute on function private.rib_valide(text) from public;
 
 create function public.paiement_skanecom()
 returns jsonb

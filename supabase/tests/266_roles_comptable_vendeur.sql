@@ -44,7 +44,9 @@ select is((select array_agg(x order by x) from unnest((select liste from vu wher
     -- la TVA du mois, et son détail
     'tva_periode', 'export_tva',
     -- les factures
-    'regler_facturation', 'skanfact', 'skanfact_avancer', 'skanfact_coupures', 'skanfact_facturer', 'skanfact_reessayer', 'skanfact_reste_note', 'tva_etat'])) l(f)),
+    'regler_facturation', 'skanfact', 'skanfact_avancer', 'skanfact_coupures', 'skanfact_facturer', 'skanfact_reessayer', 'skanfact_reste_note', 'tva_etat',
+    -- le stock chiffré au soir d'un jour passé
+    'stock_au', 'export_stock_au'])) l(f)),
   'la comptabilité ouvre ceci, et rien d''autre de tout le backoffice');
 select is((select array_agg(x order by x) from unnest((select liste from vu where qui = 'vendeur')) x where x not in (select f from disent_non)),
   (select array_agg(f order by f) from (select f from commun union select f from commandes_lues union select unnest(array[
@@ -52,7 +54,7 @@ select is((select array_agg(x order by x) from unnest((select liste from vu wher
     'arrivages', 'bordereaux', 'cadre', 'codes_barres', 'etat_stock', 'fiche_technique', 'inventaire_liste', 'inventaire_liste_lieu', 'journal_stock',
     'liste_produits', 'origine_variantes', 'paliers', 'produit', 'soldes_du_produit', 'stock_a_corriger', 'stock_lieux_produit', 'stock_tableau', 'trouver_code',
     -- vendre au comptoir
-    'chiffrer_saisie', 'saisie', 'saisie_client', 'saisir_commande', 'regler_facturation', 'skanfact_avancer', 'skanfact_facturer', 'skanfact_reessayer',
+    'chiffrer_saisie', 'saisie', 'saisie_client', 'reconnaitre_client', 'saisir_commande', 'regler_facturation', 'skanfact_avancer', 'skanfact_facturer', 'skanfact_reessayer',
     -- préparer, remettre, reprendre
     'annuler_retour', 'annuler_echange', 'changer_lieu_commande', 'colis_a_creer', 'colis_revenu', 'defaire_geste', 'echanger', 'expedier', 'expedier_lot', 'livrer', 'livrer_lot', 'note',
     'noter_colis', 'noter_prevenu', 'piece_echange', 'prendre_commande', 'refuser', 'retour_client',

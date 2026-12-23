@@ -333,6 +333,24 @@ describe("constats — catalogue, livraison, paiement", () => {
     expect(c).toMatchObject({ niveau: "attention", vu: "Elle ne les traite plus : 5 commandes à confirmer depuis 5 jours. Dernier geste de son équipe le 1er octobre.", lien: { href: "/boutiques/maymar#client" } });
   });
 
+  test("et pourquoi : personne ne s'est connecté, rien ne prévient, aucun numéro (console N071)", () => {
+    const equipe = { vu_le: null, prevenue: false, numero: false };
+    const commandes = { derniere: "2026-10-18T09:00:00Z", sept_jours: 5, a_confirmer: 5, attente_depuis: "2026-10-15T08:00:00Z", dernier_geste: null, equipe };
+    const lu = (x: object) => constats(donnees({ commandes: { ...commandes, ...x } }), essai(), MAINTENANT);
+    const c = point(lu({}), "commandes")!;
+    expect(c.vu).toEndWith("Son équipe n'a encore traité aucune commande. Personne ne s'est jamais connecté à son backoffice ; personne n'est prévenu quand une commande arrive (ni e-mail, ni téléphone) ; sa fiche n'a aucun numéro où l'appeler.");
+    expect(c.faire).toStartWith("Noter son numéro");
+    expect(point(lu({}), "prevenue")).toMatchObject({ niveau: "attention", vu: "Personne ne s'est jamais connecté à son backoffice ; personne n'est prévenu quand une commande arrive (ni e-mail, ni téléphone).", lien: { href: "/boutiques/maymar/equipe" } });
+    // Elle se connecte, mais rien ne la prévient : dit, même sans arrêt. Tout y est : plus rien.
+    expect(point(lu({ a_confirmer: 0, equipe: { ...equipe, vu_le: "2026-10-18T09:00:00Z" } }), "prevenue")!.vu).toStartWith("Personne n'est prévenu");
+    expect(point(lu({ equipe: { vu_le: "2026-10-18T09:00:00Z", prevenue: true, numero: false } }), "prevenue")).toBeUndefined();
+  });
+
+  test("elle a travaillé ce matin : une commande oubliée n'est pas un arrêt (console N082)", () => {
+    const c = point(constats(donnees({ commandes: { derniere: "2026-10-18T09:00:00Z", sept_jours: 5, a_confirmer: 1, attente_depuis: "2026-10-15T08:00:00Z", dernier_geste: new Date(new Date(MAINTENANT).getTime() - 3_600_000).toISOString() } }), essai(), MAINTENANT), "commandes")!;
+    expect(c.niveau).toBe("ok");
+  });
+
   test("une seule zone active, au singulier", () => {
     expect(point(constats(donnees({ livraison: { zones: 1, site_vitrine: false } }), essai(), MAINTENANT), "livraison")!.vu).toBe("1 zone active.");
   });
