@@ -60,94 +60,94 @@ begin
   from public.gouvernorats g;
 
   insert into public.categories (id, boutique_id, parent_id, slug, nom_fr, description_fr, image_chemin, position) values
-    ('00000000-0000-4000-8002-000000001101', b, null, 'casques',   'Casques',   'Pour la rue, le studio ou le canapé.',             'tarab-audio/rayons/casques-960.webp', 1),
-    ('00000000-0000-4000-8002-000000001102', b, null, 'enceintes', 'Enceintes', 'De la cuisine au salon, sans fil ou en paire.',    'tarab-audio/accueil/enceintes-1200.webp', 2),
-    ('00000000-0000-4000-8002-000000001103', b, null, 'ecouteurs', 'Écouteurs', 'Dans la poche, prêts à partir.',                   'tarab-audio/produits/ecouteurs-fell-960.webp', 3);
+    ('00000000-0000-4000-8002-000000002101', b, null, 'casques',   'Casques',   'Pour la rue, le studio ou le canapé.',             'tarab-audio/rayons/casques-960.webp', 1),
+    ('00000000-0000-4000-8002-000000002102', b, null, 'enceintes', 'Enceintes', 'De la cuisine au salon, sans fil ou en paire.',    'tarab-audio/accueil/enceintes-1200.webp', 2),
+    ('00000000-0000-4000-8002-000000002103', b, null, 'ecouteurs', 'Écouteurs', 'Dans la poche, prêts à partir.',                   'tarab-audio/produits/ecouteurs-fell-960.webp', 3);
 
   insert into public.attributs (id, boutique_id, cle, label_fr, unite, type, filtrable, en_carte, position) values
-    ('00000000-0000-4000-8006-000000001101', b, 'liaison',   'Liaison',   null,   'texte',  true,  true,  0),
-    ('00000000-0000-4000-8006-000000001102', b, 'port',      'Port',      null,   'texte',  true,  false, 1),
-    ('00000000-0000-4000-8006-000000001103', b, 'autonomie', 'Autonomie', 'h',    'nombre', true,  false, 2),
-    ('00000000-0000-4000-8006-000000001104', b, 'membrane',  'Membrane',  'mm',   'nombre', false, false, 3),
-    ('00000000-0000-4000-8006-000000001105', b, 'garantie',  'Garantie',  'mois', 'nombre', false, false, 4);
+    ('00000000-0000-4000-8006-000000002101', b, 'liaison',   'Liaison',   null,   'texte',  true,  true,  0),
+    ('00000000-0000-4000-8006-000000002102', b, 'port',      'Port',      null,   'texte',  true,  false, 1),
+    ('00000000-0000-4000-8006-000000002103', b, 'autonomie', 'Autonomie', 'h',    'nombre', true,  false, 2),
+    ('00000000-0000-4000-8006-000000002104', b, 'membrane',  'Membrane',  'mm',   'nombre', false, false, 3),
+    ('00000000-0000-4000-8006-000000002105', b, 'garantie',  'Garantie',  'mois', 'nombre', false, false, 4);
   insert into public.rayon_attributs (boutique_id, categorie_id, attribut_id)
   select b, c.id, a.id
     from public.categories c cross join public.attributs a
    where c.boutique_id = b and a.boutique_id = b and not (a.cle = 'port' and c.slug = 'enceintes');
 
   insert into public.produits (id, boutique_id, categorie_id, slug, nom_fr, description_fr, marque, prix_min_millimes, publie, mis_en_avant, position) values
-    ('00000000-0000-4000-8003-000000001101', b, '00000000-0000-4000-8002-000000001101', 'casque-malouf', 'Casque Malouf',
+    ('00000000-0000-4000-8003-000000002101', b, '00000000-0000-4000-8002-000000002101', 'casque-malouf', 'Casque Malouf',
      'Sans fil pour la rue, avec son cordon rouge quand la batterie est vide. Les commandes sont sur l''oreillette droite, l''arceau se plie, et il tient dans une poche de manteau.', 'Tarab', null, true, true, 1),
-    ('00000000-0000-4000-8003-000000001102', b, '00000000-0000-4000-8002-000000001101', 'casque-oud', 'Casque Oud',
+    ('00000000-0000-4000-8003-000000002102', b, '00000000-0000-4000-8002-000000002101', 'casque-oud', 'Casque Oud',
      'Le casque qu''on garde : coussinets surpiqués, étriers en métal, cordon tressé qui ne s''emmêle pas. Fermé, il laisse le bruit dehors et la musique dedans.', 'Tarab', null, true, true, 2),
-    ('00000000-0000-4000-8003-000000001103', b, '00000000-0000-4000-8002-000000001101', 'casque-kamanja', 'Casque Kamanja',
+    ('00000000-0000-4000-8003-000000002103', b, '00000000-0000-4000-8002-000000002101', 'casque-kamanja', 'Casque Kamanja',
      'Grand, blanc et léger : ses oreillettes entourent l''oreille sans la serrer. Pour les après-midi entiers, au parc ou au bureau.', 'Tarab', null, true, true, 3),
-    ('00000000-0000-4000-8003-000000001104', b, '00000000-0000-4000-8002-000000001101', 'casque-mizan', 'Casque Mizan',
+    ('00000000-0000-4000-8003-000000002104', b, '00000000-0000-4000-8002-000000002101', 'casque-mizan', 'Casque Mizan',
      'Fait pour répéter : un son droit, sans basses ajoutées, et un long cordon pour rester près de l''instrument.', 'Tarab', null, true, false, 4),
-    ('00000000-0000-4000-8003-000000001105', b, '00000000-0000-4000-8002-000000001101', 'casque-rabab', 'Casque Rabab',
+    ('00000000-0000-4000-8003-000000002105', b, '00000000-0000-4000-8002-000000002101', 'casque-rabab', 'Casque Rabab',
      'Un arceau fin, deux coussinets souples, presque rien sur la tête. Le casque des trajets et des appels.', 'Tarab', null, true, false, 5),
-    ('00000000-0000-4000-8003-000000001106', b, '00000000-0000-4000-8002-000000001101', 'casque-zokra', 'Casque Zokra menthe',
+    ('00000000-0000-4000-8003-000000002106', b, '00000000-0000-4000-8002-000000002101', 'casque-zokra', 'Casque Zokra menthe',
      'Le plus petit et le plus gai de la maison : un fil, deux pastilles vert menthe, et c''est tout.', 'Tarab', null, true, true, 6),
-    ('00000000-0000-4000-8003-000000001107', b, '00000000-0000-4000-8002-000000001102', 'enceinte-darbouka', 'Enceinte Darbouka',
+    ('00000000-0000-4000-8003-000000002107', b, '00000000-0000-4000-8002-000000002102', 'enceinte-darbouka', 'Enceinte Darbouka',
      'Petite, noire, posée n''importe où : la cuisine, le bureau, le bord d''une fenêtre. Douze heures de musique, et on la recharge en USB.', 'Tarab', null, true, true, 7),
-    ('00000000-0000-4000-8003-000000001108', b, '00000000-0000-4000-8002-000000001102', 'enceinte-jarre', 'Enceinte Jarre, céramique et bois',
+    ('00000000-0000-4000-8003-000000002108', b, '00000000-0000-4000-8002-000000002102', 'enceinte-jarre', 'Enceinte Jarre, céramique et bois',
      'Un corps en céramique blanche posé sur un berceau en bois : le son est rond, et l''objet se regarde. Vendue à l''unité, à brancher sur un amplificateur.', 'Tarab', null, true, true, 8),
-    ('00000000-0000-4000-8003-000000001109', b, '00000000-0000-4000-8002-000000001102', 'enceintes-bendir', 'Enceintes Bendir, la paire',
+    ('00000000-0000-4000-8003-000000002109', b, '00000000-0000-4000-8002-000000002102', 'enceintes-bendir', 'Enceintes Bendir, la paire',
      'Deux cubes blancs en équilibre sur leur pointe, tournés vers vous. De chaque côté de l''écran, elles remplissent un bureau.', 'Tarab', null, true, false, 9),
-    ('00000000-0000-4000-8003-000000001110', b, '00000000-0000-4000-8002-000000001103', 'ecouteurs-fell', 'Écouteurs Fell',
+    ('00000000-0000-4000-8003-000000002110', b, '00000000-0000-4000-8002-000000002103', 'ecouteurs-fell', 'Écouteurs Fell',
      'Embouts souples en trois tailles, tiges en métal, cordon mat. Ils isolent bien, et ils se font oublier.', 'Tarab', null, true, true, 10);
 
   insert into public.variantes (boutique_id, produit_id, sku, options, prix_millimes, stock, poids_grammes, position)
   select b, v.produit_id::uuid, v.sku, '{}'::jsonb, v.prix, v.stock, v.poids, 1::smallint
     from (values
-      ('00000000-0000-4000-8003-000000001101', 'TAR-MALOUF',   189000::bigint, 24,  310),
-      ('00000000-0000-4000-8003-000000001102', 'TAR-OUD',      289000::bigint,  9,  360),
-      ('00000000-0000-4000-8003-000000001103', 'TAR-KAMANJA',  149000::bigint, 16,  290),
-      ('00000000-0000-4000-8003-000000001104', 'TAR-MIZAN',    129000::bigint, 12,  270),
-      ('00000000-0000-4000-8003-000000001105', 'TAR-RABAB',     89000::bigint, 30,  180),
-      ('00000000-0000-4000-8003-000000001106', 'TAR-ZOKRA',     69000::bigint, 21,  140),
-      ('00000000-0000-4000-8003-000000001107', 'TAR-DARBOUKA',  99000::bigint, 35,  420),
-      ('00000000-0000-4000-8003-000000001108', 'TAR-JARRE',    459000::bigint,  4, 3900),
-      ('00000000-0000-4000-8003-000000001109', 'TAR-BENDIR-2', 179000::bigint,  8, 1600),
-      ('00000000-0000-4000-8003-000000001110', 'TAR-FELL',      59000::bigint, 48,   70)
+      ('00000000-0000-4000-8003-000000002101', 'TAR-MALOUF',   189000::bigint, 24,  310),
+      ('00000000-0000-4000-8003-000000002102', 'TAR-OUD',      289000::bigint,  9,  360),
+      ('00000000-0000-4000-8003-000000002103', 'TAR-KAMANJA',  149000::bigint, 16,  290),
+      ('00000000-0000-4000-8003-000000002104', 'TAR-MIZAN',    129000::bigint, 12,  270),
+      ('00000000-0000-4000-8003-000000002105', 'TAR-RABAB',     89000::bigint, 30,  180),
+      ('00000000-0000-4000-8003-000000002106', 'TAR-ZOKRA',     69000::bigint, 21,  140),
+      ('00000000-0000-4000-8003-000000002107', 'TAR-DARBOUKA',  99000::bigint, 35,  420),
+      ('00000000-0000-4000-8003-000000002108', 'TAR-JARRE',    459000::bigint,  4, 3900),
+      ('00000000-0000-4000-8003-000000002109', 'TAR-BENDIR-2', 179000::bigint,  8, 1600),
+      ('00000000-0000-4000-8003-000000002110', 'TAR-FELL',      59000::bigint, 48,   70)
     ) as v(produit_id, sku, prix, stock, poids);
 
   insert into public.produit_images (boutique_id, produit_id, chemin, alt_fr, position)
   select b, i.produit_id::uuid, 'tarab-audio/produits/' || i.fichier || '-960.webp', i.alt, i.position
     from (values
-      ('00000000-0000-4000-8003-000000001101', 'casque-malouf-1',     'Casque noir déplié sur fond blanc, un cordon rouge à l''oreillette', 1),
-      ('00000000-0000-4000-8003-000000001101', 'casque-nay',          'Le même casque noir, vu de face',                                     2),
-      ('00000000-0000-4000-8003-000000001101', 'casque-malouf-2',     'L''oreillette de près, le cordon rouge branché',                      3),
-      ('00000000-0000-4000-8003-000000001101', 'casque-malouf-5',     'Une femme, le casque noir autour du cou',                             4),
-      ('00000000-0000-4000-8003-000000001101', 'casque-malouf-3',     'Une main tient le casque sur un quai de métro',                       5),
-      ('00000000-0000-4000-8003-000000001102', 'casque-oud',          'Casque noir à coussinets surpiqués, cordon tressé, sur un bois sombre', 1),
-      ('00000000-0000-4000-8003-000000001103', 'casque-kamanja-1',    'Grand casque blanc posé sur une table, dehors',                       1),
-      ('00000000-0000-4000-8003-000000001103', 'casque-kamanja-2',    'Une femme porte le casque blanc autour du cou, au bord d''une route', 2),
-      ('00000000-0000-4000-8003-000000001103', 'casque-kamanja-3',    'Un homme assis sur un banc, le casque blanc branché à son téléphone', 3),
-      ('00000000-0000-4000-8003-000000001104', 'casque-mizan',        'Casque noir accroché devant des feuilles d''accords',                 1),
-      ('00000000-0000-4000-8003-000000001105', 'casque-rabab-1',      'Casque léger à arceau fin, posé sur un plateau en bois',              1),
-      ('00000000-0000-4000-8003-000000001105', 'casque-rabab-2',      'Les coussinets du casque, de près',                                   2),
-      ('00000000-0000-4000-8003-000000001106', 'casque-zokra',        'Petit casque vert menthe sur un fond menthe et corail',               1),
-      ('00000000-0000-4000-8003-000000001107', 'enceinte-darbouka-1', 'Petite enceinte noire sur un bureau blanc',                           1),
-      ('00000000-0000-4000-8003-000000001107', 'enceinte-darbouka-2', 'La même enceinte sur un plan de cuisine, à côté d''un saladier de citrons', 2),
-      ('00000000-0000-4000-8003-000000001107', 'enceinte-darbouka-3', 'La même enceinte sur une étagère, devant un mur de briques',          3),
-      ('00000000-0000-4000-8003-000000001108', 'enceinte-jarre',      'Enceinte en céramique blanche sur un berceau en bois',                1),
-      ('00000000-0000-4000-8003-000000001109', 'enceintes-bendir',    'Deux petites enceintes blanches en forme de cube, posées sur la pointe', 1),
-      ('00000000-0000-4000-8003-000000001110', 'ecouteurs-fell',      'Écouteurs intra-auriculaires noirs sur fond clair',                   1)
+      ('00000000-0000-4000-8003-000000002101', 'casque-malouf-1',     'Casque noir déplié sur fond blanc, un cordon rouge à l''oreillette', 1),
+      ('00000000-0000-4000-8003-000000002101', 'casque-nay',          'Le même casque noir, vu de face',                                     2),
+      ('00000000-0000-4000-8003-000000002101', 'casque-malouf-2',     'L''oreillette de près, le cordon rouge branché',                      3),
+      ('00000000-0000-4000-8003-000000002101', 'casque-malouf-5',     'Une femme, le casque noir autour du cou',                             4),
+      ('00000000-0000-4000-8003-000000002101', 'casque-malouf-3',     'Une main tient le casque sur un quai de métro',                       5),
+      ('00000000-0000-4000-8003-000000002102', 'casque-oud',          'Casque noir à coussinets surpiqués, cordon tressé, sur un bois sombre', 1),
+      ('00000000-0000-4000-8003-000000002103', 'casque-kamanja-1',    'Grand casque blanc posé sur une table, dehors',                       1),
+      ('00000000-0000-4000-8003-000000002103', 'casque-kamanja-2',    'Une femme porte le casque blanc autour du cou, au bord d''une route', 2),
+      ('00000000-0000-4000-8003-000000002103', 'casque-kamanja-3',    'Un homme assis sur un banc, le casque blanc branché à son téléphone', 3),
+      ('00000000-0000-4000-8003-000000002104', 'casque-mizan',        'Casque noir accroché devant des feuilles d''accords',                 1),
+      ('00000000-0000-4000-8003-000000002105', 'casque-rabab-1',      'Casque léger à arceau fin, posé sur un plateau en bois',              1),
+      ('00000000-0000-4000-8003-000000002105', 'casque-rabab-2',      'Les coussinets du casque, de près',                                   2),
+      ('00000000-0000-4000-8003-000000002106', 'casque-zokra',        'Petit casque vert menthe sur un fond menthe et corail',               1),
+      ('00000000-0000-4000-8003-000000002107', 'enceinte-darbouka-1', 'Petite enceinte noire sur un bureau blanc',                           1),
+      ('00000000-0000-4000-8003-000000002107', 'enceinte-darbouka-2', 'La même enceinte sur un plan de cuisine, à côté d''un saladier de citrons', 2),
+      ('00000000-0000-4000-8003-000000002107', 'enceinte-darbouka-3', 'La même enceinte sur une étagère, devant un mur de briques',          3),
+      ('00000000-0000-4000-8003-000000002108', 'enceinte-jarre',      'Enceinte en céramique blanche sur un berceau en bois',                1),
+      ('00000000-0000-4000-8003-000000002109', 'enceintes-bendir',    'Deux petites enceintes blanches en forme de cube, posées sur la pointe', 1),
+      ('00000000-0000-4000-8003-000000002110', 'ecouteurs-fell',      'Écouteurs intra-auriculaires noirs sur fond clair',                   1)
     ) as i(produit_id, fichier, alt, position);
 
   update public.produits p set caracteristiques = c.valeurs::jsonb
     from (values
-      ('00000000-0000-4000-8003-000000001101', '{"liaison": "Bluetooth et cordon", "port": "Autour de l''oreille", "autonomie": "20", "membrane": "40", "garantie": "24"}'),
-      ('00000000-0000-4000-8003-000000001102', '{"liaison": "Cordon 3,5 mm", "port": "Autour de l''oreille", "membrane": "50", "garantie": "24"}'),
-      ('00000000-0000-4000-8003-000000001103', '{"liaison": "Cordon 3,5 mm", "port": "Autour de l''oreille", "membrane": "40", "garantie": "24"}'),
-      ('00000000-0000-4000-8003-000000001104', '{"liaison": "Cordon 3,5 mm", "port": "Autour de l''oreille", "membrane": "40", "garantie": "24"}'),
-      ('00000000-0000-4000-8003-000000001105', '{"liaison": "Cordon 3,5 mm", "port": "Sur l''oreille", "membrane": "30", "garantie": "24"}'),
-      ('00000000-0000-4000-8003-000000001106', '{"liaison": "Cordon 3,5 mm", "port": "Sur l''oreille", "membrane": "30", "garantie": "24"}'),
-      ('00000000-0000-4000-8003-000000001107', '{"liaison": "Bluetooth", "autonomie": "12", "membrane": "36", "garantie": "24"}'),
-      ('00000000-0000-4000-8003-000000001108', '{"liaison": "Bornes à vis", "membrane": "130", "garantie": "24"}'),
-      ('00000000-0000-4000-8003-000000001109', '{"liaison": "Cordon 3,5 mm", "membrane": "50", "garantie": "24"}'),
-      ('00000000-0000-4000-8003-000000001110', '{"liaison": "Cordon 3,5 mm", "port": "Dans l''oreille", "membrane": "10", "garantie": "24"}')
+      ('00000000-0000-4000-8003-000000002101', '{"liaison": "Bluetooth et cordon", "port": "Autour de l''oreille", "autonomie": "20", "membrane": "40", "garantie": "24"}'),
+      ('00000000-0000-4000-8003-000000002102', '{"liaison": "Cordon 3,5 mm", "port": "Autour de l''oreille", "membrane": "50", "garantie": "24"}'),
+      ('00000000-0000-4000-8003-000000002103', '{"liaison": "Cordon 3,5 mm", "port": "Autour de l''oreille", "membrane": "40", "garantie": "24"}'),
+      ('00000000-0000-4000-8003-000000002104', '{"liaison": "Cordon 3,5 mm", "port": "Autour de l''oreille", "membrane": "40", "garantie": "24"}'),
+      ('00000000-0000-4000-8003-000000002105', '{"liaison": "Cordon 3,5 mm", "port": "Sur l''oreille", "membrane": "30", "garantie": "24"}'),
+      ('00000000-0000-4000-8003-000000002106', '{"liaison": "Cordon 3,5 mm", "port": "Sur l''oreille", "membrane": "30", "garantie": "24"}'),
+      ('00000000-0000-4000-8003-000000002107', '{"liaison": "Bluetooth", "autonomie": "12", "membrane": "36", "garantie": "24"}'),
+      ('00000000-0000-4000-8003-000000002108', '{"liaison": "Bornes à vis", "membrane": "130", "garantie": "24"}'),
+      ('00000000-0000-4000-8003-000000002109', '{"liaison": "Cordon 3,5 mm", "membrane": "50", "garantie": "24"}'),
+      ('00000000-0000-4000-8003-000000002110', '{"liaison": "Cordon 3,5 mm", "port": "Dans l''oreille", "membrane": "10", "garantie": "24"}')
     ) as c(produit_id, valeurs)
    where p.boutique_id = b and p.id = c.produit_id::uuid;
 
