@@ -1275,6 +1275,32 @@ if (joue("acheteur")) {
       verifie(!reste.includes(commande) && !reste.includes("Amira"), "déconnectée : ni le numéro, ni le nom");
     });
 
+    if (!options.isMobile) await etape("la recherche : une souris posée là ne choisit pas à sa place (Quincaillerie du Sud)", async () => {
+      const page = Q + "/recherche?q=vis";
+      const champ = p.locator("#q-entete, #q").locator("visible=true").first();
+      const lignes = p.locator(".recherche-suggestions[data-ouvert] .suggestion");
+      const choisies = p.locator(".recherche-suggestions [aria-selected=true]");
+      const cherche = async () => {
+        await p.goto(page, { waitUntil: "networkidle" });
+        await champ.fill("");
+        await tape(p, "perceuse");
+        await lignes.nth(1).waitFor({ timeout: 5000 });
+        await pause(700);
+      };
+      await cherche();
+      const b = await lignes.nth(1).boundingBox();
+      // Posée là où une ligne va s'ouvrir, et plus un geste : « Entrée » cherche, elle n'ouvre pas la fiche dessous (N012).
+      await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 5 });
+      await cherche();
+      verifie(await choisies.count() === 0, `${await lignes.count()} suggestions sous la souris immobile : aucune n'est choisie`);
+      await p.mouse.move(b.x + b.width / 2 + 8, b.y + b.height / 2 + 4, { steps: 3 });
+      verifie(await choisies.count() === 1, "la souris bouge : la ligne qu'elle vise est choisie");
+      await cherche();
+      await p.keyboard.press("Enter");
+      await p.waitForURL((u) => u.searchParams.get("q") === "perceuse", { timeout: 8000 });
+      verifie(new URL(p.url()).pathname === "/recherche", "« Entrée » : les résultats de ce qu'elle a tapé, pas une fiche");
+    });
+
     await etape("le filtre de prix compte juste ; les cartes se comprennent à l'oreille ; la bulle ne cache rien", async () => {
       await p.goto(S + "/catalogue", { waitUntil: "networkidle" });
       const carte = await p.locator(".ed-carte", { hasText: "Robe à bretelles en lin" }).first().ariaSnapshot();
