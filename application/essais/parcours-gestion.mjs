@@ -3104,6 +3104,12 @@ if (section("4bis")) {
     await page.keyboard.press("Delete");
     await t.envoie(page, avis().getByRole("button", { name: "Enregistrer la réponse" }));
     verifie((await page.locator(".message-succes").first().innerText()).includes("Réponse retirée"), "vidée : « Réponse retirée »");
+    // Une réponse écrite, pas enregistrée, puis « Publier » : elle part avec l'avis (alpha, mourad N057).
+    await clic(page, avis().locator("summary", { hasText: "Répondre" }));
+    await clic(page, avis().locator("textarea"));
+    await tape(page, "Merci Yosra !");
+    await t.envoie(page, avis().getByRole("button", { name: "Publier" }));
+    verifie((await page.locator(".message-succes").first().innerText()).includes("avec votre réponse"), "« Publier » emporte la réponse qu'on vient d'écrire");
   });
 
   await etape("les prix par quantité d'un pull : posés au clavier, vus sur la fiche, retirés", async () => {

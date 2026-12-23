@@ -39,6 +39,7 @@ const FONCTIONS: Fonction[] = [
   { titre: "Avis des clients", icone: "etoile", ou: "/avis", droit: "module.avis", mots: "avis note etoile commentaire temoignage" },
   { titre: "Devis", icone: "fichier", ou: "/devis", droit: "module.devis", mots: "devis chantier proposition" },
   { titre: "Comptes professionnels et prix pro", icone: "etoile", ou: "/clients/pros", droit: "module.comptes_pro", mots: "pro professionnel grossiste gros revendeur prix pro entreprise" },
+  { titre: "Prix pro d'un coup (−8 %)", icone: "etiquette", ou: "/produits/saisie?manque=pro", droit: "module.comptes_pro", mots: "prix pro remise professionnel serie grossiste" },
   { titre: "Factures (SkanFact)", icone: "billet", ou: "/skanfact", droit: "module.skanfact", mots: "facture facturation skanfact comptable" },
   { titre: "Studio photo", icone: "magie", ou: "/produits", droit: "module.studio_photo", mots: "photo studio fond detourer image" },
   { titre: "Rédaction des fiches", icone: "crayon", ou: "/produits", droit: "module.redaction", mots: "redaction description texte ia intelligence artificielle ecrire" },

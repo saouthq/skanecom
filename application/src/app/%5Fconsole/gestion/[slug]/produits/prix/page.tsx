@@ -56,13 +56,14 @@ export default async function PrixEnSerie({ params, searchParams }: {
   if (!PEUT_MODIFIER.includes(boutique.role)) redirect(`/gestion/${slug}/produits?reserve=prix`);
   const sb = await clientSession();
   const maintenant = new Date();
-  const [{ data: cats }, { data: mq }, { data: series }] = await Promise.all([
+  const [{ data: cats }, { data: mq }, { data: series }, { data: pro }] = await Promise.all([
     sb.from("categories").select("id, slug, nom_fr, parent_id").eq("boutique_id", boutique.boutique_id).order("position"),
     sb.from("produits").select("marque").eq("boutique_id", boutique.boutique_id).not("marque", "is", null).limit(2000),
     // Le dernier changement encore annulable (24 heures).
     sb.from("prix_series").select("id, motif, declinaisons, produits, avec_pro, created_at").eq("boutique_id", boutique.boutique_id)
       .is("annulee_le", null).gt("created_at", new Date(maintenant.getTime() - 24 * 3600 * 1000).toISOString())
       .order("created_at", { ascending: false }).limit(1),
+    sb.rpc("gestion_pro_etat", { p_boutique_id: boutique.boutique_id }),
   ]);
   const derniere = ((series ?? []) as Serie[])[0] ?? null;
   const categories = (cats ?? []) as { id: string; slug: string; nom_fr: string | null; parent_id: string | null }[];
@@ -106,6 +107,12 @@ export default async function PrixEnSerie({ params, searchParams }: {
       <div className="pile">
         {v.ok ? <p className="message message-succes" role="status">{v.ok}</p> : null}
         {erreur ? <p className="message message-erreur" role="alert">{erreur}</p> : null}
+        {/* « −8 % pour les pros » se cherchait ici, et se fait à côté (alpha, mourad N040). */}
+        {(pro as { actif?: boolean } | null)?.actif ? (
+          <p className="message">
+            <span>Ici, ce sont les prix publics qui changent. Pour poser les prix pro d&apos;un rayon (« −8 % pour les pros »), ou voir les articles qui n&apos;en ont pas : <Link className="lien" href={`/gestion/${slug}/produits/saisie?manque=pro`}>Saisie en série</Link>.</span>
+          </p>
+        ) : null}
 
         {derniere ? (
           <section className="carte ps-derniere" aria-label="Le dernier changement de prix">

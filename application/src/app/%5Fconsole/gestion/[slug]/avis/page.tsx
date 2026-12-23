@@ -151,7 +151,10 @@ export default async function Avis({
 
               {modere ? (
                 <div className="av-gestes">
-                  {a.statut !== "publie" ? (
+                  {/* À relire : « Publier » emporte la réponse qu'on vient d'écrire (alpha, mourad N057 : elle se perdait). */}
+                  {a.statut === "en_attente" ? (
+                    <button form={`rep-form-${a.id}`} name="geste" value="publier" className="btn btn-primaire btn-petit"><Icone nom="coche" taille={14} /> Publier</button>
+                  ) : a.statut !== "publie" ? (
                     <form action={action} method="post">
                       <input type="hidden" name="avis" value={a.id} />
                       <input type="hidden" name="geste" value="publier" />
@@ -162,16 +165,16 @@ export default async function Avis({
                   {a.statut !== "ecarte" ? (
                     <details className="av-pli">
                       <summary className="btn btn-second btn-petit">{a.reponse ? "Modifier la réponse" : "Répondre"}</summary>
-                      <form action={action} method="post" className="av-pli-form">
+                      <form id={`rep-form-${a.id}`} action={action} method="post" className="av-pli-form">
                         <input type="hidden" name="avis" value={a.id} />
-                        <input type="hidden" name="geste" value="repondre" />
                         <input type="hidden" name="filtre" value={filtre.cle} />
                         {/* Le message qui suit en dépend : la réponse ne paraît qu'avec l'avis publié. */}
                         {a.statut === "publie" ? <input type="hidden" name="publie" value="1" /> : null}
                         <label className="sr-only" htmlFor={`rep-${a.id}`}>Votre réponse</label>
                         <textarea id={`rep-${a.id}`} name="texte" rows={3} maxLength={1000} defaultValue={a.reponse ?? ""}
                           placeholder="Merci pour votre avis… (vide : la réponse s'efface)" />
-                        <button className="btn btn-primaire btn-petit">Enregistrer la réponse</button>
+                        <input type="hidden" name="deja" value={a.reponse ?? ""} />
+                        <button name="geste" value="repondre" className={`btn btn-petit ${a.statut === "publie" ? "btn-primaire" : "btn-second"}`}>Enregistrer la réponse</button>
                       </form>
                     </details>
                   ) : null}

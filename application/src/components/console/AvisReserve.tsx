@@ -38,6 +38,7 @@ export const ECRANS_RESERVES: Record<string, { nom: string; qui: string; aussi?:
   bordereaux: { nom: "Bordereaux", qui: "à ceux qui préparent les colis" },
   organisation: { nom: "L'organisation du catalogue", qui: "au propriétaire, à l'administrateur et à la préparation" },
   marges: { nom: "Marges", qui: "au propriétaire et à l'administrateur" },
+  fournisseurs: { nom: "Fournisseurs", qui: "au propriétaire et à l'administrateur" },
   export: { nom: "Exports", qui: "au propriétaire et à l'administrateur", aussi: "à la comptabilité" },
   encaissements: { nom: "Encaissements", qui: LA_DIRECTION, aussi: "à la comptabilité" },
   tableau: { nom: "Tableau de bord", qui: LA_DIRECTION, aussi: "à la comptabilité" },
