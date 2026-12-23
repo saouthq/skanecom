@@ -348,3 +348,6 @@ begin
   end loop;
 end;
 $x$;
+-- Dans l'e-mail, « à recevoir » : ce qui n'est pas encore arrivé, pas ce qui a été servi depuis.
+select pg_temp.retouche('public.courriels_commandes_file(uuid, integer)',
+  $a$'precommande', l.precommande)$a$, $b$'precommande', l.precommande and l.precommande_servie_le is null)$b$);

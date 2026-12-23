@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(54);
+select plan(55);
 
 create function tests.indice(p_sql text) returns text
 language plpgsql as $$
@@ -95,6 +95,7 @@ create function pg_temp.commande() returns public.commandes language sql as $$ s
 select results_eq($$ select origine::text, statut::text, sous_total_millimes, frais_livraison_millimes, note_client, conditions_acceptees is not null from pg_temp.commande() $$,
   $$ values ('vitrine'::text, 'recue'::text, 3300000::bigint, 60000::bigint, 'Devis DEV-00001 accepté'::text, true) $$, 'la commande naît aux prix du devis, à confirmer comme les autres');
 select is((pg_temp.commande()).client_id, (select client_id from public.devis where boutique_id = tests.id('A') and numero = 'DEV-00001'), 'sur la fiche du client du devis, pas une nouvelle');
+select is((pg_temp.commande()).facturation ->> 'raison_sociale', 'Bâtiplus SARL', 'la facture sera au nom de la société, comme le devis');
 select is((select nom from public.clients where id = (pg_temp.commande()).client_id), 'Walid Hamdi', 'son nom complète la fiche de la société');
 select is((select count(*)::int from private.visiteurs_gestes where boutique_id = tests.id('A') and geste = 'commande'), 1, 'elle compte parmi les commandes de ce visiteur');
 select tests.service();

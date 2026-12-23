@@ -616,3 +616,28 @@ select pg_temp.retouche('public.gestion_annuler_devis(uuid, text, text)',
     v_motif := coalesce(v_motif, 'Brouillon abandonné');
   end if;
   if v_motif is null or char_length(v_motif) > 300 then$b$);
+
+-- Le devis est au nom d'une société, avec son matricule : sa commande et sa facture aussi, sans cocher de case.
+create function private.devis_facture_societe()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_cl public.clients;
+begin
+  select * into v_cl from public.clients c where c.boutique_id = new.boutique_id and c.id = new.client_id;
+  begin
+    update public.commandes c
+       set facturation = public.facturation_lisible(jsonb_build_object('raison_sociale', private.raison_du_client(v_cl), 'matricule_fiscal', private.matricule_du_client(v_cl)))
+     where c.boutique_id = new.boutique_id and c.id = new.commande_id and c.facturation is null and private.raison_du_client(v_cl) is not null;
+  exception when check_violation then
+    null;  -- (un matricule absent ou illisible : la facture part au nom du client, l'équipe la corrige)
+  end;
+  return null;
+end;
+$$;
+revoke execute on function private.devis_facture_societe() from public, anon, authenticated;
+create trigger devis_facture_societe after update of commande_id on public.devis
+  for each row when (new.commande_id is not null and old.commande_id is null) execute function private.devis_facture_societe();
