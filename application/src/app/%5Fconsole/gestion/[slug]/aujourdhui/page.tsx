@@ -8,6 +8,7 @@ import { clientSession, exigeMembre, type Role } from "@/lib/console/session";
 import { lieu } from "@/lib/commande";
 import { LIBELLES_RESULTAT, lienAppel, lienWhatsApp, messageConfirmation, telephoneLisible } from "@/lib/gestion/libelles";
 import { DIRECTION } from "@/lib/gestion/tableau";
+import { lienReglages } from "@/lib/gestion/reglages-ecrans";
 import { rappelEnvois, type EtatEnvois } from "@/lib/gestion/envois";
 import { COMPTES, FACTURER, LIVRER, ecranFerme } from "@/lib/gestion/roles";
 import { PEUT_SAISIR } from "@/lib/gestion/saisie";
@@ -70,6 +71,8 @@ const PREPARER: Role[] = PEUT_STOCKER;
 type Etat = {
   jour: string;
   direction: boolean;
+  /** Un client peut la joindre depuis la vitrine : téléphone, WhatsApp, e-mail ou formulaire (…_joindre_la_boutique). */
+  joignable?: boolean;
   commandes: {
     a_confirmer: number; a_rappeler: number; attente_depuis: string | null;
     a_preparer: number; en_livraison: number; en_retard: number; retraits_prets: number;
@@ -319,6 +322,11 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
       ? [{ cle: "paniers", nombre: relances.a_relancer, icone: "panier" as const, href: `${base}/paniers`, roles: PEUT_RELANCER,
           titre: relances.a_relancer > 1 ? "Paniers à relancer" : "Panier à relancer",
           detail: relances.a_relancer ? "Laissés sans commande depuis plus d'une heure : le message est prêt." : "Aucun panier laissé en route." }]
+      : []),
+    // Ouverte, et personne ne peut la joindre : ses mentions légales n'ont rien à dire (bêta, Hajer H001).
+    ...(e.joignable === false && boutique.statut === "active"
+      ? [{ cle: "contact", nombre: 1, icone: "telephone" as NomIcone, href: lienReglages(slug, "contact"), roles: DIRECTION, alerte: true,
+          titre: "Vos clients ne peuvent pas vous joindre", detail: "Ni téléphone, ni WhatsApp, ni e-mail sur votre vitrine : ajoutez au moins un numéro." }]
       : []),
     ...(aFinir.length
       ? [{ cle: "modules", nombre: aFinir.length, icone: "modules" as NomIcone, href: lienModule(slug, aFinir[0].module),

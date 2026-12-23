@@ -463,7 +463,7 @@ if (joue("telephone")) {
     verifie((await page.locator(".tunnel-identite").innerText()).includes("E-mail confirmé : leila.gharbi@exemple.tn"), "huit chiffres tapés : l'e-mail est confirmé");
     const numero = page.getByLabel("Téléphone");
     verifie(await numero.isVisible() && (await numero.inputValue()) === "", "reste le numéro du livreur, à saisir : un compte e-mail n'en a pas");
-    // Le formulaire garde l'adresse saisie avant le changement de compte : on la réécrit.
+    verifie(await page.getByLabel("Nom et prénom").inputValue() === "" && await page.getByLabel("Adresse", { exact: true }).inputValue() === "", "le nom et l'adresse du compte d'avant ne passent pas à celui-ci");
     await page.getByLabel("Nom et prénom").fill("Leila Gharbi");
     await page.getByLabel("Adresse", { exact: true }).fill("3 avenue Habib Bourguiba");
     await page.getByLabel("Ville ou délégation").fill("Sousse");
@@ -1365,6 +1365,7 @@ if (joue("acheteur")) {
       await p.locator(".garder").waitFor({ timeout: 8000 });
       commande = (await p.locator(".garder").innerText()).match(/SEL-\d{4}-\d{5}/)?.[0] ?? null;
       verifie(Boolean(commande) && await p.locator(".merci").getByRole("button", { name: /Corriger le nom/ }).count() === 1, `la page de fin : le numéro à garder (${commande}), et de quoi corriger une faute`);
+      verifie(/^(Sans e-mail, aucun message|Cette boutique n'envoie pas de message)/.test(await plat(p.locator(".garder-rien"))), "sans e-mail ni SMS, la page dit qu'aucun message ne viendra (bêta, H035)");
       verifie(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "rien ne déborde en largeur");
       await capture(p, `acheteur-${vue}-merci`, true);
     });
@@ -1383,7 +1384,9 @@ if (joue("acheteur")) {
       await p.locator(".corriger-faite").waitFor({ timeout: 8000 });
       const [c] = await lis(`commandes?numero=eq.${commande}&select=contact_nom,livraison_nom,livraison_telephone`);
       verifie(c.livraison_nom === "Zohra Gharbi" && c.livraison_telephone === "+21655310882" && c.contact_nom === "Amira Gharbi", `le colis va à ${c.livraison_nom}, la commande reste à ${c.contact_nom}`);
-      verifie((await plat(p.locator(".merci-adresse").first())).startsWith("Zohra Gharbi"), "la page le dit aussitôt");
+      // La page se relit après l'enregistrement : quelques instants, sans rechargement.
+      const dite = await p.locator(".merci-adresse", { hasText: "Zohra Gharbi" }).first().waitFor({ timeout: 8000 }).then(() => true, () => false);
+      verifie(dite, "la page le dit, sans la recharger");
       verifie(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "rien ne déborde en largeur");
     });
 

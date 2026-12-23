@@ -134,6 +134,8 @@ html[data-gabarit=editorial] .avis-filtre { border-radius: var(--theme-radius-ne
 .avis-commande-article b { font-weight: 500; }
 .avis-commande-etat { display: inline-flex; align-items: center; gap: .5rem; }
 .avis-noter { font-size: .875rem; }
+.avis-commande-ligne[data-note] .avis-commande-article { flex: 1 1 12rem; }
+.avis-signature { margin: 0; }
 .avis-merci { flex-basis: 100%; display: flex; align-items: center; gap: .375rem; margin: 0; font-size: .875rem; color: #1E6B3A; animation: fiche-livraison-arrive .4s var(--theme-courbe) backwards; }
 .avis-formulaire { flex-basis: 100%; display: grid; gap: .875rem; padding: 1rem; background: var(--theme-surface-2); border-radius: var(--theme-radius-doux); animation: fiche-livraison-arrive .35s var(--theme-courbe) backwards; }
 .avis-saisie { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .875rem; margin: 0; padding: 0; border: 0; }

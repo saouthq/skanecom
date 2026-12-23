@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { livraisonDe, remplirDuCarnet, telephoneCourt, type AdresseCarnet } from "@/lib/carnet";
+import { livraisonDe, remplirDuCarnet, retireDuCompte, telephoneCourt, type AdresseCarnet } from "@/lib/carnet";
 
 /* Le tunnel rempli par le compte (bêta, Hajer H014, H016). */
 
@@ -42,5 +42,23 @@ describe("à l'ouverture du tunnel", () => {
     expect(telephoneCourt("+21698204517")).toBe("98 204 517");
     expect(telephoneCourt("+33612345678")).toBe("");
     expect(telephoneCourt(null)).toBe("");
+  });
+});
+
+describe("un autre client prend la main (« Changer de numéro »)", () => {
+  test("ce que le compte d'avant avait rempli s'en va", () => {
+    expect(retireDuCompte(remplirDuCarnet({ ...vide, note: "Sonnez" }, chezMoi, moi), [chezMoi, null], moi)).toEqual({ ...vide, note: "Sonnez" });
+    expect(retireDuCompte(remplirDuCarnet(vide, chezZohra, moi), [undefined, chezZohra], moi)).toEqual(vide);
+  });
+  test("ce qui a été tapé reste", () => {
+    const tape = { ...vide, telephone: "20 111 222", nom: "Riadh", ligne1: "8, avenue Bourguiba", ville: "Tunis", gouvernorat: "tunis" };
+    expect(retireDuCompte(tape, [chezMoi], moi)).toEqual(tape);
+  });
+  test("une adresse tapée sous le nom du compte : le numéro et le nom s'en vont, l'adresse reste", () => {
+    const c = { ...vide, telephone: "98 204 517", nom: "Hajer M'barek", ligne1: "8, avenue Bourguiba", ville: "Tunis" };
+    expect(retireDuCompte(c, [chezMoi], moi)).toEqual({ ...vide, ligne1: "8, avenue Bourguiba", ville: "Tunis" });
+  });
+  test("un compte dont on ne sait rien ne retire rien", () => {
+    expect(retireDuCompte({ ...vide, nom: "Riadh" }, [], { nom: null, telephone: null })).toEqual({ ...vide, nom: "Riadh" });
   });
 });

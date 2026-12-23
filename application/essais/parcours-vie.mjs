@@ -278,6 +278,17 @@ await etape("avant l'ouverture, la vitrine n'est pas servie", async () => {
   await v.close();
 });
 
+await etape("il donne un numéro où le joindre, depuis les premiers pas", async () => {
+  await nabil.goto(`${GESTION}/gestion/${SLUG}/aujourdhui`, { waitUntil: "networkidle" });
+  await clic(nabil, nabil.locator(".pp-etape", { hasText: "Un numéro pour vous joindre" }).getByRole("link"));
+  await nabil.waitForURL(/reglages\/contact/);
+  await nabil.waitForLoadState("networkidle");
+  await clic(nabil, nabil.locator("#telephone")); await tape(nabil, "71 410 330");
+  await envoie(nabil, nabil.locator("form:has(#telephone)").getByRole("button", { name: /Enregistrer/ }).first());
+  await nabil.goto(`${GESTION}/gestion/${SLUG}/aujourdhui`, { waitUntil: "networkidle" });
+  verifie(await nabil.locator(".pp-etape[data-fait]", { hasText: "Un numéro pour vous joindre" }).count() === 1, "fait : l'étape est cochée");
+});
+
 await etape("SkanEcom ouvre la boutique au public", async () => {
   await console_.goto(`${CONSOLE}/boutiques/${SLUG}`, { waitUntil: "networkidle" });
   await clic(console_, console_.locator("summary", { hasText: "Ouvrir au public" }).first());

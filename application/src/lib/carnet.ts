@@ -45,3 +45,14 @@ export function remplirDuCarnet<C extends Livraison & { telephone: string }>(cha
   const { nom, ...lieu } = livraisonDe(a, moi);
   return { ...suite, nom: champs.nom || nom, ...lieu };
 }
+
+/** « Changer de numéro » : un autre client prend la main. Ce que le compte d'avant avait rempli s'en va (son numéro, son nom,
+ *  son adresse d'un bloc) ; ce qui a été tapé à la main reste. */
+export function retireDuCompte<C extends Livraison & { telephone: string }>(champs: C, adresses: (AdresseCarnet | null | undefined)[], moi: Moi): C {
+  const suite = { ...champs };
+  if (telephoneCourt(moi.telephone) && telephoneCourt(champs.telephone) === telephoneCourt(moi.telephone)) suite.telephone = "";
+  const pose = adresses.filter((a) => a !== null && a !== undefined).map((a) => livraisonDe(a, moi)).find((l) => l.ligne1 === champs.ligne1 && l.ville === champs.ville);
+  if (champs.nom && (champs.nom === moi.nom || champs.nom === pose?.nom)) suite.nom = "";
+  if (!pose) return suite;
+  return { ...suite, ligne1: "", ligne2: "", ville: "", gouvernorat: "", codePostal: "", recoit: "", recoitNom: "", recoitTelephone: "" };
+}

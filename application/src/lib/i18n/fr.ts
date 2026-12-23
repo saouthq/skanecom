@@ -450,11 +450,16 @@ export const fr = {
     totalVerifies: (n: number) => `${n} avis vérifié${n > 1 ? "s" : ""}`,
     repartition: "Répartition des notes",
     etoilesCourt: (n: number) => `${n} étoile${n > 1 ? "s" : ""}`,
-    explication: "Seul un client qui a reçu l'article peut le noter, une fois. La boutique peut répondre ; elle ne modifie jamais un avis.",
+    explication: "Seul un client qui a reçu l'article peut le noter : un avis par client, qu'il peut changer. La boutique peut répondre ; elle ne modifie jamais un avis.",
     achatVerifie: "Achat vérifié",
     reponseBoutique: "Réponse de la boutique",
     vosArticles: "Vos articles : votre avis aide le prochain acheteur",
     noter: "Donner mon avis",
+    changer: "Changer mon avis",
+    changerDe: (nom: string) => `Changer mon avis sur ${nom}`,
+    changePublie: "Votre avis est changé : il paraît sur la fiche d'ici quelques minutes, à la place du premier.",
+    changeRelu: "Votre avis est changé : il paraîtra après relecture par la boutique, à la place du premier.",
+    signature: (nom: string) => `Il paraîtra signé « ${nom} », sur la fiche de l'article et parfois à l'accueil de la boutique.`,
     statut: { en_attente: "En relecture", publie: "Publié", ecarte: "Non publié" } as Record<string, string>,
     merciPublie: "Merci pour votre avis : il paraît sur la fiche d'ici quelques minutes.",
     merciRelu: "Merci pour votre avis : il paraîtra après relecture par la boutique.",
@@ -469,6 +474,7 @@ export const fr = {
     texteExemple: "La qualité, la taille, la livraison : ce qui aidera le prochain acheteur.",
     envoi: "Envoi…",
     publier: "Publier mon avis",
+    publierChange: "Mettre à jour mon avis",
     annuler: "Annuler",
     // Les photos des avis (réglage avis.photos).
     photosClients: (n: number) => `Les photos des clients (${n})`,
@@ -1322,6 +1328,11 @@ export const fr = {
     ailleursTexte: "ouvert avec une adresse e-mail. Connectez-vous avec cette adresse pour la voir, ou suivez-la avec son numéro.",
     ailleursEmail: "Me connecter par e-mail",
     ailleursSuivi: "La suivre avec son numéro",
+    /** L'inverse : entré par e-mail, ses commandes sont à un numéro. Les deux derniers chiffres seulement (H027). */
+    ailleursNumeroTitre: "Vos commandes ne sont pas effacées :",
+    ailleursNumeroTexte: (fin: string) => `elles sont au numéro de téléphone qui finit par ${fin}. Connectez-vous avec ce numéro pour les retrouver.`,
+    ailleursNumero: "Me connecter avec ce numéro",
+    ailleursNumeroSuivi: "Suivre une commande sans compte",
     supprimer: {
       ouvrir: "Supprimer mon compte",
       texte: (boutique: string) =>
@@ -1344,6 +1355,7 @@ export const fr = {
     erreur: "Vos commandes n'ont pas pu être chargées.",
     aucune: "Aucune commande pour le moment.",
     aucuneTexte: "Les commandes passées avec ce numéro s'afficheront ici.",
+    aucuneTexteEmail: "Les commandes passées depuis ce compte s'afficheront ici.",
     passeeLe: (date: string) => `Passée le ${date}`,
     /** Sous une commande pas encore partie : la changer ou l'annuler, c'est la boutique qu'on prévient. */
     changerCommande: "Quelque chose à changer, ou l'annuler ?",
@@ -1835,6 +1847,11 @@ export const fr = {
     parSms: "Un SMS vous arrive à chaque étape.",
     parWhatsapp: "Un message WhatsApp vous arrive à chaque étape.",
     email: "Recevoir la confirmation par e-mail",
+    /** Ni e-mail donné, ni SMS chez cette boutique : le dire (bêta, Hajer H035 : « Zohra ne saura jamais que c'est prêt »). */
+    sansEmail: (retrait: boolean) => (retrait
+      ? "Sans e-mail, aucun message ne vous dira que votre commande est prête : revenez la suivre avec son numéro."
+      : "Sans e-mail, aucun message ne vous dira où en est votre colis : revenez le suivre avec ce numéro."),
+    aucunMessage: "Cette boutique n'envoie pas de message : revenez suivre votre commande avec son numéro.",
     envoyer: "L'envoyer",
     envoi: "Envoi…",
     deja: "Une adresse est déjà notée : elle se change dans « Mes informations ».",

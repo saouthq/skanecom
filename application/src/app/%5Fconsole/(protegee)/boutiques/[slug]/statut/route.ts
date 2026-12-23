@@ -9,6 +9,7 @@ import { courrielFermee, courrielRouverte, courrielSuspendue } from "@/lib/courr
 import { origineLocale } from "@/lib/origine";
 import { MOT_OUVERTURE, oublierMaintenance } from "@/lib/maintenance";
 import { rafraichirVitrine } from "@/lib/console/vitrine-cache";
+import { SANS_CONTACT, injoignable, type MiseEnPlace } from "@/lib/console/mise-en-place";
 
 export async function POST(req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -25,11 +26,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
         ? "Cochez la confirmation pour fermer la boutique." : "Confirmez la suspension : la vitrine cesse d'être servie.");
     }
     const boutiqueId = String(formulaire.get("boutique_id") ?? "");
-    const lue = statut === "active" || statut === "suspendue" || statut === "fermee" ? await boutiqueDe(slug) : null;
+    const lue = demande === "public" || statut === "active" || statut === "suspendue" || statut === "fermee" ? await boutiqueDe(slug) : null;
     // Le commerçant l'apprend par e-mail, sauf si l'on décoche ; jamais pour une démonstration, qui n'a pas de client.
     const prevenir = formulaire.get("prevenir") === "1" && !lue?.demonstration;
     const nom = lue?.nom ?? slug;
     const backoffice = `${adresseGestion() ?? origineLocale(req) ?? ""}/gestion/${slug}`;
+    // Une cliente que personne ne peut joindre ne s'ouvre pas au public (bêta, Hajer H001) ; la rouvrir, si : elle l'était.
+    if (lue && !lue.demonstration && !equipeSeule && (demande === "public" || (statut === "active" && lue.statut === "en_preparation"))) {
+      const { data: mep } = await clientService(ip).rpc("console_mise_en_place", { p_boutique_id: boutiqueId });
+      if (injoignable(mep as MiseEnPlace | null)) return versAvecErreur(page, SANS_CONTACT);
+    }
     // « public » : la boutique ouverte pour son équipe seulement s'ouvre à tous — sa page d'attente se lève.
     if (demande === "public") {
       const { error: ep } = await clientService(ip).rpc("console_regler_maintenance", {

@@ -38,9 +38,11 @@ export type AvisProduit = {
 };
 
 
-/** Un avis du client connecté, par article commandé (« Mes commandes »). */
+/** Un avis du client connecté : un par article, même commandé plusieurs fois (…_un_avis_par_client). */
 export type MonAvis = {
   ligne_id: string;
+  /** Toutes ses lignes de commande de cet article : l'avis y vaut aussi. */
+  lignes?: string[];
   commande: string;
   note: number;
   texte: string | null;

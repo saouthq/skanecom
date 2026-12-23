@@ -16,8 +16,10 @@ import { t } from "@/lib/i18n";
    avec le téléphone, il retrouve la commande sans compte.
    ========================================================================== */
 
-export function GarderCommande({ numero, confirmation, email, whatsapp }: {
+export function GarderCommande({ numero, retrait, confirmation, email, whatsapp }: {
   numero: string;
+  /** Au magasin : c'est « prête » qu'il faut savoir, pas où en est le colis. */
+  retrait: boolean;
   confirmation: ConfirmationCommande;
   /** L'adresse de la commande, si elle en porte une. */
   email: string | null;
@@ -74,13 +76,15 @@ export function GarderCommande({ numero, confirmation, email, whatsapp }: {
         <p className="garder-part" role="status"><Enveloppe taille={16} /> <span>{t.garder.parEmail(parti ?? email)}</span></p>
       ) : null}
       {parMessage ? <p className="garder-part"><Coche taille={16} /> <span>{parMessage}</span></p> : null}
+      {confirmation.courriel === "non" && !parMessage ? <p className="legende garder-rien">{t.garder.aucunMessage}</p> : null}
 
       {confirmation.courriel === "a_donner" && !parti ? (
         <form className="garder-email champ" onSubmit={envoyer} noValidate>
           <label htmlFor={`${id}-email`}>{t.garder.email} <span className="facultatif">({t.commande.facultatif})</span></label>
+          {parMessage ? null : <p id={`${id}-sans`} className="legende garder-rien">{t.garder.sansEmail(retrait)}</p>}
           <div className="tunnel-rangee">
             <input ref={champ} id={`${id}-email`} type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false}
-              placeholder={t.connexion.emailExemple} value={saisie} aria-invalid={erreur ? true : undefined} aria-describedby={`${id}-erreur`}
+              placeholder={t.connexion.emailExemple} value={saisie} aria-invalid={erreur ? true : undefined} aria-describedby={parMessage ? `${id}-erreur` : `${id}-sans ${id}-erreur`}
               onChange={(e) => setSaisie(e.target.value.slice(0, 254))} onBlur={() => setQuitte(true)} />
             <button type="submit" className="btn btn-second" disabled={envoi} aria-busy={envoi || undefined}>{envoi ? t.garder.envoi : t.garder.envoyer}</button>
           </div>

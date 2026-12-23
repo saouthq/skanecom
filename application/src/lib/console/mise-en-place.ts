@@ -44,6 +44,12 @@ const LEGAUX: Record<string, string> = {
   "legal.email": "courriel",
 };
 
+/** Personne ne pourrait joindre cette boutique depuis sa vitrine : ni téléphone, ni WhatsApp, ni e-mail, ni formulaire
+ *  (private.joignable ; bêta, Hajer H001). Une réponse d'avant ne le dit pas : on n'empêche rien. */
+export const injoignable = (m: MiseEnPlace | null): boolean =>
+  (m?.etapes ?? []).some((e) => e.cle === "branchements" && e.detail?.joignable === false);
+export const SANS_CONTACT = "Personne ne pourrait la joindre : ni téléphone, ni WhatsApp, ni e-mail. Le commerçant en ajoute un dans Réglages → Contact ; elle s'ouvre au public ensuite.";
+
 /** Ce qu'on sait d'une étape, en une ligne (ou null). */
 export function detailEtape(e: EtapeBrute): string | null {
   const d = (e.detail ?? {}) as Record<string, unknown>;

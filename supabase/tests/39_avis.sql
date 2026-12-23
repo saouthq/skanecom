@@ -71,7 +71,7 @@ select is(tests.indice($$ select tests.avis('commande_a', 0) $$), 'note', 'une n
 select is(tests.indice($$ select tests.avis('commande_a', 6) $$), 'note', 'ni de 6');
 select is(tests.indice(format($$ select tests.avis('commande_a', 4, %L) $$, repeat('x', 1001))), 'texte', 'un texte de plus de 1 000 caractères : non');
 select is(tests.avis('commande_a', 4) ->> 'statut', 'en_attente', 'l''avis part, en attente de relecture (réglage par défaut)');
-select is(tests.indice($$ select tests.avis('commande_a') $$), 'deja', 'un seul avis par article commandé');
+select is(tests.avis('commande_a', 4) ->> 'change', 'false', 'le même avis, renvoyé : rien ne bouge, il n''y en a qu''un');
 select results_eq($$ select x ->> 'note', x ->> 'statut', x ->> 'commande' from jsonb_array_elements(public.mes_avis(tests.id('A'))) x $$,
   $$ values ('4', 'en_attente', tests.numero('commande_a')) $$, 'le client relit son avis');
 select is(public.mes_avis(tests.id('B')), '[]'::jsonb, 'dans une autre boutique, rien');

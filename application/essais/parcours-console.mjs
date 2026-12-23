@@ -671,6 +671,23 @@ await etape("ouvrir la boutique", async () => {
     const rappel = await page.locator(".page-actions details[open] .bt-confirmer-panneau").innerText();
     verifie(rappel.includes("mise en place n'est pas finie") || rappel.includes("Tout est prêt"),
       `avant le public, le pli redit l'état de la mise en place (« ${rappel.replace(/\s+/g, " ").slice(0, 70)}… »)`);
+    // Personne ne pourrait la joindre : elle ne s'ouvre pas au public tant qu'elle n'a ni numéro, ni e-mail (bêta, Hajer H001).
+    verifie(rappel.includes("Personne ne pourrait la joindre") && await page.locator(".page-actions").getByRole("button", { name: /^Ouvrir au public/ }).count() === 0,
+      "sans aucun contact, pas de bouton « Ouvrir au public » : le pli dit pourquoi");
+    const idBoutique = await page.locator(".page-actions input[name=boutique_id]").first().inputValue();
+    const force = await page.evaluate(async ([chemin, id]) => {
+      const r = await fetch(chemin, { method: "POST", body: new URLSearchParams({ boutique_id: id, statut: "public" }) });
+      return new URL(r.url).searchParams.get("erreur") ?? "";
+    }, [`/boutiques/${SLUG}/statut`, idBoutique]);
+    verifie(force.includes("Personne ne pourrait la joindre"), `le geste envoyé quand même est refusé (« ${force.slice(0, 60)}… »)`);
+    const pose = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/reglages`, {
+      method: "POST",
+      headers: { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY, authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`, "content-type": "application/json" },
+      body: JSON.stringify({ boutique_id: idBoutique, cle: "contact.telephone", valeur: "21671000651" }),
+    });
+    verifie(pose.ok, `son numéro ajouté (HTTP ${pose.status})`);
+    await page.goto(`${CONSOLE}/boutiques/${SLUG}`, { waitUntil: "networkidle" });
+    await clic(page, page.locator(".page-actions summary", { hasText: "Ouvrir au public" }));
     await envoie(page, page.locator(".page-actions").getByRole("button", { name: /^Ouvrir au public/ }));
     await page.waitForURL(/ouverte\+au\+public/);
   } else {

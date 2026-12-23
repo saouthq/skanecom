@@ -6,6 +6,7 @@ import { Etoiles } from "./Etoiles";
 import { PHOTOS_MAX, PhotosJointes, envoyerPhotos, usePhotosJointes, type EnvoiPhotos } from "./PhotosJointes";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
 import { t } from "@/lib/i18n";
+import { avisDeLaLigne } from "@/lib/avis-communs";
 import type { MonAvis } from "@/lib/avis";
 
 /* ============================================================================
@@ -13,8 +14,12 @@ import type { MonAvis } from "@/lib/avis";
    commande livrée : chaque article reçu, noté ou à noter. Noter : cinq
    étoiles (des boutons radio, donc les flèches du clavier), un mot
    facultatif, « Publier mon avis ». La base revérifie tout (public.
-   donner_avis : client connecté, commande livrée à lui, un avis par
-   article) et dit si l'avis paraît aussitôt ou après relecture.
+   donner_avis : client connecté, commande livrée à lui) et dit si l'avis
+   paraît aussitôt ou après relecture.
+
+   Un client, un avis par article : déjà noté, dans cette commande ou une
+   autre (l'échange d'une pièce cassée), il le change au lieu d'en donner un
+   second (bêta, Hajer H017). Et il lit sous quel nom il paraîtra (H020).
 
    Avec le réglage avis.photos : jusqu'à trois photos de l'article reçu,
    vues avant l'envoi et retirables. Réduites dans le navigateur, elles
@@ -26,7 +31,7 @@ type Ligne = { id: string; produit_nom: string; variante_libelle: string | null 
 
 const ETOILE = "M12 2.6l2.9 6 6.5.8-4.8 4.5 1.2 6.5L12 17.3l-5.8 3.1 1.2-6.5L2.6 9.4l6.5-.8z";
 
-export function AvisCommande({ boutiqueId, numero, lignes, mesAvis, surAvis, photos = false }: {
+export function AvisCommande({ boutiqueId, numero, lignes, mesAvis, surAvis, photos = false, signature = null }: {
   boutiqueId: string;
   numero: string;
   lignes: Ligne[];
@@ -34,9 +39,11 @@ export function AvisCommande({ boutiqueId, numero, lignes, mesAvis, surAvis, pho
   surAvis: () => void;
   /** Réglage avis.photos : on peut joindre des photos à son avis. */
   photos?: boolean;
+  /** « Hajer M. » : le nom sous lequel l'avis paraîtra. */
+  signature?: string | null;
 }) {
   const [ouverte, setOuverte] = useState<string | null>(null);
-  const [merci, setMerci] = useState<{ ligne: string; publie: boolean; photos: number; erreur: string | null } | null>(null);
+  const [merci, setMerci] = useState<{ ligne: string; publie: boolean; change: boolean; photos: number; erreur: string | null } | null>(null);
   /** Le formulaire refermé emporte le focus : il revient au bouton (Annuler) ou au remerciement (envoyé). */
   const rendreFocus = useRef<{ ligne: string; vers: "bouton" | "merci" } | null>(null);
   const prendFocus = (ligne: string, vers: "bouton" | "merci", options?: FocusOptions) => (el: HTMLElement | null) => {
@@ -50,7 +57,7 @@ export function AvisCommande({ boutiqueId, numero, lignes, mesAvis, surAvis, pho
       <p className="avis-commande-titre">{t.avis.vosArticles}</p>
       <ul role="list">
         {lignes.map((l) => {
-          const mien = mesAvis.find((a) => a.ligne_id === l.id);
+          const mien = avisDeLaLigne(mesAvis, l.id);
           return (
             <li key={l.id} className="avis-commande-ligne" data-note={mien ? "" : undefined}>
               <span className="avis-commande-article">
@@ -62,31 +69,35 @@ export function AvisCommande({ boutiqueId, numero, lignes, mesAvis, surAvis, pho
                   <Etoiles note={mien.note} taille={14} />
                   <span className="legende">{t.avis.statut[mien.statut]}</span>
                 </span>
-              ) : ouverte === l.id ? null : (
+              ) : null}
+              {ouverte === l.id ? null : (
                 <button type="button" className="btn-lien avis-noter" ref={prendFocus(l.id, "bouton")}
+                        aria-label={mien ? t.avis.changerDe(l.produit_nom) : undefined}
                         onClick={() => { setMerci(null); setOuverte(l.id); }}>
-                  {t.avis.noter}
+                  {mien ? t.avis.changer : t.avis.noter}
                 </button>
               )}
               {merci?.ligne === l.id ? (
                 <p className="avis-merci" role="status" tabIndex={-1} ref={prendFocus(l.id, "merci", { preventScroll: true })}
                    data-erreur={merci.erreur ? "" : undefined}>
-                  <Coche taille={16} /> {merci.publie ? t.avis.merciPublie : t.avis.merciRelu}
+                  <Coche taille={16} /> {merci.change ? (merci.publie ? t.avis.changePublie : t.avis.changeRelu) : merci.publie ? t.avis.merciPublie : t.avis.merciRelu}
                   {merci.photos > 0 ? ` ${t.avis.merciPhotos(merci.photos)}` : null}
                   {merci.erreur ? ` ${t.avis.photoRatee(merci.erreur)}` : null}
                 </p>
               ) : null}
-              {ouverte === l.id && !mien ? (
+              {ouverte === l.id ? (
                 <Formulaire
                   boutiqueId={boutiqueId}
                   numero={numero}
                   ligne={l}
-                  photos={photos}
+                  mien={mien}
+                  signature={signature}
+                  photos={photos && !mien}
                   fermer={() => { rendreFocus.current = { ligne: l.id, vers: "bouton" }; setOuverte(null); }}
                   envoye={(publie, envoi) => {
                     rendreFocus.current = { ligne: l.id, vers: "merci" };
                     setOuverte(null);
-                    setMerci({ ligne: l.id, publie, ...envoi });
+                    setMerci({ ligne: l.id, publie, change: mien !== undefined, ...envoi });
                     surAvis();
                   }}
                 />
@@ -99,17 +110,20 @@ export function AvisCommande({ boutiqueId, numero, lignes, mesAvis, surAvis, pho
   );
 }
 
-function Formulaire({ boutiqueId, numero, ligne, photos, fermer, envoye }: {
+function Formulaire({ boutiqueId, numero, ligne, mien, signature, photos, fermer, envoye }: {
   boutiqueId: string;
   numero: string;
   ligne: Ligne;
+  /** L'avis qu'il a déjà donné sur cet article : le formulaire en part. Ses photos y restent. */
+  mien: MonAvis | undefined;
+  signature: string | null;
   photos: boolean;
   fermer: () => void;
   envoye: (publie: boolean, envoi: EnvoiPhotos) => void;
 }) {
-  const [note, setNote] = useState(0);
+  const [note, setNote] = useState(mien?.note ?? 0);
   const [survol, setSurvol] = useState<number | null>(null);
-  const [texte, setTexte] = useState("");
+  const [texte, setTexte] = useState(mien?.texte ?? "");
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const { choisies, setChoisies } = usePhotosJointes();
@@ -121,7 +135,8 @@ function Formulaire({ boutiqueId, numero, ligne, photos, fermer, envoye }: {
   // le focus tombait sur la page) et le formulaire vient à l'écran — au
   // téléphone, il s'ouvrait sous le bord.
   useEffect(() => {
-    refFormulaire.current?.querySelector<HTMLInputElement>("input[type=radio]")?.focus({ preventScroll: true });
+    const radios = refFormulaire.current?.querySelectorAll<HTMLInputElement>("input[type=radio]");
+    ([...(radios ?? [])].find((r) => r.checked) ?? radios?.[0])?.focus({ preventScroll: true });
     refFormulaire.current?.scrollIntoView({ block: "nearest" });
   }, []);
 
@@ -198,9 +213,10 @@ function Formulaire({ boutiqueId, numero, ligne, photos, fermer, envoye }: {
         />
       </div>
       {photos ? <PhotosJointes id={id} titre={t.avis.photosTitre} aide={t.avis.photosAide(PHOTOS_MAX)} choisies={choisies} setChoisies={setChoisies} /> : null}
+      {signature ? <p className="legende avis-signature">{t.avis.signature(signature)}</p> : null}
       <p className="champ-erreur" role={erreur ? "alert" : undefined}>{erreur}</p>
       <div className="avis-gestes">
-        <button type="submit" className="btn btn-primaire" disabled={envoi}>{envoi ? t.avis.envoi : t.avis.publier}</button>
+        <button type="submit" className="btn btn-primaire" disabled={envoi}>{envoi ? t.avis.envoi : mien ? t.avis.publierChange : t.avis.publier}</button>
         <button type="button" className="btn-lien" onClick={fermer}>{t.avis.annuler}</button>
       </div>
     </form>

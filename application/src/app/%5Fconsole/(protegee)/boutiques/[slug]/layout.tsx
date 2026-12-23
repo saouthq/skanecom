@@ -12,7 +12,7 @@ import { Onglets } from "@/components/console/Onglets";
 import { themeDeLaBoutique } from "@/lib/theme";
 import { urlFichier } from "@/lib/photos";
 import { attendOuverture, etatMaintenance } from "@/lib/maintenance";
-import { ETAPES_MISE_EN_PLACE, conseilsAvantOuverture, detailEtape, type CleEtape, type MiseEnPlace } from "@/lib/console/mise-en-place";
+import { ETAPES_MISE_EN_PLACE, SANS_CONTACT, conseilsAvantOuverture, detailEtape, injoignable, type CleEtape, type MiseEnPlace } from "@/lib/console/mise-en-place";
 import { Liste } from "@/components/console/Liste";
 
 /** Ce sans quoi une vitrine ouverte déçoit ou trompe : rien à vendre, personne pour répondre, ni mentions ni conditions, ni livreur. */
@@ -61,6 +61,8 @@ export default async function Boutique({ children, params }: {
   const manques = ((mep as MiseEnPlace | null)?.etapes ?? [])
     .filter((e) => !e.fait && ESSENTIELLES.includes(e.cle))
     .map((e) => ({ cle: e.cle, titre: ETAPES_MISE_EN_PLACE[e.cle].titre, detail: detailEtape(e) }));
+  // Ni téléphone, ni WhatsApp, ni e-mail : une cliente ne s'ouvre pas au public sans ça (statut/route.ts le redit).
+  const muette = !b.demonstration && injoignable(mep as MiseEnPlace | null);
   // Ce qui n'empêche pas d'ouvrir, mais se verra le premier jour : photos, descriptions, commande d'essai.
   const conseils = conseilsAvantOuverture((mep as MiseEnPlace | null)?.etapes ?? []);
 
@@ -118,11 +120,13 @@ export default async function Boutique({ children, params }: {
                         <ul className="bt-manques">{conseils.map((c) => <li key={c}>{c}</li>)}</ul>
                       </>
                     ) : <p><b>Tout est prêt.</b> Sa page d&apos;attente se lève : la vitrine est servie à tous.</p>}
-                    <div className="bt-ouvrir-choix">
-                      <button type="submit" name="statut" value="public" className={manques.length ? "btn btn-second btn-petit" : "btn btn-primaire btn-petit"}>
-                        {manques.length ? "Ouvrir au public quand même" : "Ouvrir au public"}
-                      </button>
-                    </div>
+                    {muette ? <p className="message message-attention">{SANS_CONTACT}</p> : (
+                      <div className="bt-ouvrir-choix">
+                        <button type="submit" name="statut" value="public" className={manques.length ? "btn btn-second btn-petit" : "btn btn-primaire btn-petit"}>
+                          {manques.length ? "Ouvrir au public quand même" : "Ouvrir au public"}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </details>
               </form>
@@ -186,9 +190,10 @@ export default async function Boutique({ children, params }: {
                     <ul className="bt-manques">
                       {manques.map((m) => <li key={m.cle}><b>{m.titre}</b>{m.detail ? <> : {m.detail}</> : null}</li>)}
                     </ul>
+                    {muette ? <p className="message message-attention">{SANS_CONTACT}</p> : null}
                     <div className="bt-ouvrir-choix">
                       <button type="submit" name="statut" value="active-equipe" className="btn btn-primaire btn-petit">Ouvrir pour l&apos;équipe seulement</button>
-                      <button type="submit" name="statut" value="active" className="btn btn-second btn-petit">Ouvrir au public quand même</button>
+                      {muette ? null : <button type="submit" name="statut" value="active" className="btn btn-second btn-petit">Ouvrir au public quand même</button>}
                     </div>
                     <p className="aide">« Pour l&apos;équipe seulement » : les visiteurs voient une page d&apos;attente ; l&apos;équipe voit la vitrine dans son éditeur et finit de la régler.</p>
                   </div>

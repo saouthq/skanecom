@@ -13,7 +13,7 @@ import { origineLocale } from "@/lib/origine";
 /* Côté serveur de la console : fabriquer un lien d'accès, et le faire
    arriver jusqu'à la page de l'équipe. */
 
-type Boutique = { id: string; slug: string; nom: string; demonstration?: boolean };
+type Boutique = { id: string; slug: string; nom: string; statut: string; demonstration?: boolean };
 
 /** La boutique par son identifiant d'adresse (jamais par un champ du
  *  formulaire : la page d'une boutique n'agit que sur elle). */

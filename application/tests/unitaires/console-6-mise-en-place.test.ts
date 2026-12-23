@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ETAPES_MISE_EN_PLACE, conseilsAvantOuverture, detailEtape, jourDe, type CleEtape, type EtapeBrute } from "@/lib/console/mise-en-place";
+import { ETAPES_MISE_EN_PLACE, conseilsAvantOuverture, detailEtape, injoignable, jourDe, type CleEtape, type EtapeBrute } from "@/lib/console/mise-en-place";
 
 /* La mise en place d'une boutique (lib/console/mise-en-place.ts) : ce qu'on
    sait de chaque étape, en une ligne, avec les bons pluriels. */
@@ -136,6 +136,16 @@ describe("detailEtape — équipe et commande test", () => {
   });
   test("le recueil, la formation et la mise en ligne n'ont rien à dire", () => {
     for (const cle of ["recueil", "formation", "mise_en_ligne"] as CleEtape[]) expect(detailEtape(etape(cle, { x: 1 }, true))).toBeNull();
+  });
+});
+
+describe("injoignable : ni téléphone, ni WhatsApp, ni e-mail (bêta, Hajer H001)", () => {
+  const avec = (detail: Record<string, unknown>) => ({ creee_le: "", etapes: [etape("legal"), etape("branchements", detail)] });
+  test("seulement quand la base le dit", () => {
+    expect(injoignable(avec({ joignable: false }))).toBe(true);
+    expect(injoignable(avec({ joignable: true }))).toBe(false);
+    expect(injoignable(avec({}))).toBe(false);
+    expect(injoignable(null)).toBe(false);
   });
 });
 

@@ -36,7 +36,7 @@ import {
   type ReponsePasser,
 } from "@/lib/commande";
 import { retrouveCommande } from "@/lib/commande-retrouvee";
-import { livraisonDe, remplirDuCarnet, telephoneCourt, type AdresseCarnet, type Moi } from "@/lib/carnet";
+import { livraisonDe, remplirDuCarnet, retireDuCompte, telephoneCourt, type AdresseCarnet, type Moi } from "@/lib/carnet";
 import { sessionAcheteur, type SessionAcheteur, type Verification } from "@/lib/connexion";
 import { urlFichier } from "@/lib/photos";
 import { formatePrix } from "@/lib/prix";
@@ -199,6 +199,7 @@ export function Tunnel({
   const [carnet, setCarnet] = useState<AdresseCarnet[]>([]);
   // Ce que le compte sait de lui : son nom et son numéro (mon_profil).
   const [moi, setMoi] = useState<Moi>({ nom: null, telephone: null });
+  const derniereAdresse = useRef<AdresseCarnet | null>(null);
   const [tentee, setTentee] = useState(false);
   const [alerte, setAlerte] = useState<string | null>(null);
   // Refusée faute de stock : l'alerte nomme les articles et ce qu'il en reste, chacun corrigé d'un geste.
@@ -416,6 +417,7 @@ export function Tunnel({
         setMoi(lui);
         // Le carnet (Mon compte → Mes adresses) : plusieurs adresses, un choix au-dessus des champs.
         setCarnet(p.adresses);
+        derniereAdresse.current = p.derniere_adresse ?? null;
         setChamps((c) => remplirDuCarnet(c, p.adresses[0] ?? p.derniere_adresse, lui));
       });
     return () => {
@@ -530,7 +532,12 @@ export function Tunnel({
   async function changerCompte() {
     // Cet appareil seulement : par défaut, auth-js fermerait aussi les autres sessions du client.
     await supabaseNavigateur().auth.signOut({ scope: "local" });
-    // Un autre client prend la main : la page de fin de la commande d'avant ne se rouvre plus (N026).
+    // Un autre client prend la main : le numéro, le nom et l'adresse du compte d'avant ne sont pas les siens.
+    setChamps((c) => retireDuCompte(c, [...carnet, derniereAdresse.current], moi));
+    setMoi({ nom: null, telephone: null });
+    setCarnet([]);
+    derniereAdresse.current = null;
+    // La page de fin de la commande d'avant ne se rouvre plus (N026).
     await fetch("/commande/oublier", { method: "POST" }).catch(() => null);
     window.setTimeout(() => amene(refs.current.telephone), 0);
   }

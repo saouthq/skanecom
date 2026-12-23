@@ -33,6 +33,8 @@ export type IdentiteLegale = {
   email: string | null;
   telephone: string | null;
   whatsapp: string | null;
+  /** Le formulaire de la page Contact est allumé (réglage vitrine.formulaire_contact). */
+  formulaire?: boolean;
   retractationJours: number;
   retourOffert: boolean;
   inpdp: string | null;
@@ -56,6 +58,7 @@ export function identiteLegale(cadre: Cadre): IdentiteLegale {
     email: texte(r, "legal.email"),
     telephone: texte(r, "contact.telephone"),
     whatsapp: cadre.whatsapp,
+    formulaire: Boolean(cadre.formulaire),
     retractationJours: Number.isFinite(jours) && jours >= 10 ? jours : 10,
     retourOffert: r["legal.retour_frais"] === "boutique",
     inpdp: texte(r, "legal.inpdp_reference"),
@@ -101,14 +104,15 @@ export function numeroLisible(n: string): string {
 }
 
 /** Les moyens de joindre la boutique, en une phrase : « par courriel à …,
- *  par téléphone au …, ou sur WhatsApp au … ». */
+ *  par téléphone au …, ou sur WhatsApp au … ». Sans aucun, elle ne renvoie
+ *  pas aux mentions légales, qui n'en disent pas plus (bêta, Hajer H001). */
 export function moyensDeContact(id: IdentiteLegale): string {
   const moyens = [
     id.email ? `par courriel à ${id.email}` : null,
     id.telephone ? `par téléphone au ${numeroLisible(id.telephone)}` : null,
     id.whatsapp ? `sur WhatsApp au ${numeroLisible(id.whatsapp)}` : null,
   ].filter((m): m is string => m !== null);
-  if (moyens.length === 0) return "par les coordonnées indiquées dans les mentions légales";
+  if (moyens.length === 0) return id.formulaire ? "par le formulaire de la page Contact" : "dès qu'elle aura publié son numéro ou son adresse e-mail";
   if (moyens.length === 1) return moyens[0];
   return `${moyens.slice(0, -1).join(", ")} ou ${moyens[moyens.length - 1]}`;
 }

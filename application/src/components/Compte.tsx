@@ -26,6 +26,7 @@ import { formatePrix } from "@/lib/prix";
 import { ouEnEstLeReglement, type ReglementConvenu } from "@/lib/reglement";
 import { CorrigerCommande } from "./CorrigerCommande";
 import type { MonAvis } from "@/lib/avis";
+import { nomPublic } from "@/lib/avis-communs";
 import { FERIES_FIXES } from "@/lib/jours";
 import { boutiqueTarde, phraseRendu, type SuitesClient } from "@/lib/suites";
 import { PHOTOS_MAX, PhotosJointes, envoyerPhotos, usePhotosJointes, type EnvoiPhotos } from "./PhotosJointes";
@@ -283,13 +284,22 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
 
   // Connecté par SMS : une commande passée au même numéro, mais depuis un compte ouvert par e-mail (N019) ?
   const [ailleurs, setAilleurs] = useState(false);
+  // … et l'inverse, connecté par e-mail : les deux derniers chiffres du numéro qui a ses commandes (bêta, Hajer H027).
+  const [numeroAilleurs, setNumeroAilleurs] = useState<string | null>(null);
   const parSms = Boolean(session?.telephone);
+  const smsProposes = canauxDe(verification).includes("sms");
   useEffect(() => {
     if (!pret || !parSms) return;
     let actif = true;
     supabaseNavigateur().rpc("commandes_autre_compte", { p_boutique_id: boutiqueId }).then(({ data }) => { if (actif) setAilleurs(data === true); });
     return () => { actif = false; };
   }, [pret, parSms, boutiqueId]);
+  useEffect(() => {
+    if (!pret || parSms || !smsProposes) return;
+    let actif = true;
+    supabaseNavigateur().rpc("commandes_autre_numero", { p_boutique_id: boutiqueId }).then(({ data }) => { if (actif) setNumeroAilleurs(typeof data === "string" ? data : null); });
+    return () => { actif = false; };
+  }, [pret, parSms, smsProposes, boutiqueId]);
 
   // Les demandes de SAV, avec le module ; relues après chaque demande.
   useEffect(() => {
@@ -319,11 +329,11 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
     };
   }, [pret, avis, boutiqueId, relectureAvis]);
 
-  // Où se connecter ensuite : par e-mail, quand la commande est dans l'autre compte.
-  const [versEmail, setVersEmail] = useState(false);
-  async function deconnecter(partout = false, parEmail = false) {
+  // Où se connecter ensuite, quand les commandes sont dans l'autre compte : par e-mail, ou par SMS.
+  const [vers, setVers] = useState<"email" | "sms" | null>(null);
+  async function deconnecter(partout = false, ensuite: "email" | "sms" | null = null) {
     // Avant de fermer la session : la connexion paraît dès qu'elle est fermée, et part de ce choix.
-    setVersEmail(parEmail);
+    setVers(ensuite);
     await supabaseNavigateur().auth.signOut({ scope: partout ? "global" : "local" });
     // Sur un ordinateur partagé, rien ne reste : ni la page de fin de commande (son cookie), ni la saisie (N026).
     oublieAcheteur(document.documentElement.dataset.boutique ?? "boutique");
@@ -331,10 +341,11 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
     setRattache(false);
     setCommandes(null);
     setAilleurs(false);
-    // Par e-mail ensuite : la connexion s'ouvre ici, sur l'adresse. Sinon la page repart de zéro : le navigateur
+    setNumeroAilleurs(null);
+    // Dans l'autre compte ensuite : la connexion s'ouvre ici, sur l'adresse ou le numéro. Sinon la page repart de zéro : le navigateur
     // garde en mémoire les pages déjà vues, la page « merci » comprise, et « Retour » les remontrait. Rechargée, et non
     // renvoyée à « /compte » : qui se reconnecte aussitôt retrouve la rubrique où il était (« Mes commandes »).
-    if (!parEmail) window.location.reload();
+    if (!ensuite) window.location.reload();
   }
 
   if (supprime) {
@@ -368,7 +379,7 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
     }
     return (
       <div className="compte-entree">
-        <Connexion titre={t.compte.connexionTitre} texte={t.compte.connexionTexte(verification)} verification={verification} motDePasse={motDePasse && !versEmail} canalDabord={versEmail ? "email" : undefined} />
+        <Connexion titre={t.compte.connexionTitre} texte={t.compte.connexionTexte(verification)} verification={verification} motDePasse={motDePasse && !vers} canalDabord={vers ?? undefined} />
         <aside className="compte-avantages" aria-labelledby="compte-avantages-titre">
           <h2 id="compte-avantages-titre">{av.titre(joindre?.boutique ?? "")}</h2>
           <ul role="list">
@@ -392,9 +403,17 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
       <p><b>{t.compte.ailleursTitre}</b> {t.compte.ailleursTexte}</p>
       <div className="compte-supprimer-actions">
         {canauxDe(verification).includes("email") ? (
-          <button type="button" className="btn btn-primaire" onClick={() => void deconnecter(false, true)}>{t.compte.ailleursEmail}</button>
+          <button type="button" className="btn btn-primaire" onClick={() => void deconnecter(false, "email")}>{t.compte.ailleursEmail}</button>
         ) : null}
         <a className="btn btn-second" href="/suivi">{t.compte.ailleursSuivi}</a>
+      </div>
+    </div>
+  ) : numeroAilleurs ? (
+    <div className="compte-ailleurs" role="status">
+      <p><b>{t.compte.ailleursNumeroTitre}</b> {t.compte.ailleursNumeroTexte(numeroAilleurs)}</p>
+      <div className="compte-supprimer-actions">
+        <button type="button" className="btn btn-primaire" onClick={() => void deconnecter(false, "sms")}>{t.compte.ailleursNumero}</button>
+        <a className="btn btn-second" href="/suivi">{t.compte.ailleursNumeroSuivi}</a>
       </div>
     </div>
   ) : null;
@@ -445,7 +464,7 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
       ) : commandes.length === 0 ? (
         <div className="listing-vide compte-vide">
           <h2>{t.compte.aucune}</h2>
-          <p>{t.compte.aucuneTexte}</p>
+          <p>{parSms ? t.compte.aucuneTexte : t.compte.aucuneTexteEmail}</p>
           <a className="btn btn-primaire" href="/catalogue">{t.compte.commander}</a>
         </div>
       ) : (
@@ -852,7 +871,8 @@ function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mes
           boutiqueId={boutiqueId}
           numero={c.numero}
           lignes={c.lignes}
-          mesAvis={mesAvis.filter((a) => a.commande === c.numero)}
+          mesAvis={mesAvis}
+          signature={c.adresse?.nom ? nomPublic(c.adresse.nom) : null}
           surAvis={surAvis}
           photos={avisPhotos}
         />

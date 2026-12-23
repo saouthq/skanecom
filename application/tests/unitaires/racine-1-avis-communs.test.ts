@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { AVIS_FILTRABLES_DES, FILTRES_AVIS, PAGE_AVIS, noteLisible } from "@/lib/avis-communs";
+import { AVIS_FILTRABLES_DES, FILTRES_AVIS, PAGE_AVIS, avisDeLaLigne, noteLisible, nomPublic } from "@/lib/avis-communs";
 
 describe("noteLisible — la note moyenne à la française", () => {
   test("une moyenne de 4.6 s'écrit « 4,6 »", () => {
@@ -42,5 +42,17 @@ describe("les filtres et la pagination des avis", () => {
   test("les filtres n'apparaissent qu'à partir de quatre avis, moins qu'une page", () => {
     expect(AVIS_FILTRABLES_DES).toBe(4);
     expect(AVIS_FILTRABLES_DES).toBeLessThan(PAGE_AVIS);
+  });
+});
+
+describe("un client, un avis par article (bêta, Hajer H017)", () => {
+  const avis = [{ ligne_id: "a", lignes: ["a", "b"], note: 4 }, { ligne_id: "b", note: 5 }];
+  test("l'avis de la ligne d'abord, sinon celui du même article dans une autre commande", () => {
+    expect(avisDeLaLigne(avis, "b")?.note).toBe(5);
+    expect(avisDeLaLigne(avis.slice(0, 1), "b")?.note).toBe(4);
+    expect(avisDeLaLigne(avis, "c")).toBeUndefined();
+  });
+  test("le nom sous lequel il paraît, comme la base l'écrit", () => {
+    expect(["Amel Ben Salah", "  Hédi  ", "", "hajer mansour"].map(nomPublic)).toEqual(["Amel B.", "Hédi", "Client", "hajer M."]);
   });
 });

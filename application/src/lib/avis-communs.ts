@@ -22,3 +22,18 @@ export const AVIS_FILTRABLES_DES = 4;
 export function noteLisible(note: number): string {
   return note.toFixed(1).replace(".", ",");
 }
+
+/**
+ * L'avis qui vaut pour cette ligne de commande : le sien d'abord, sinon celui donné sur le même article dans
+ * une autre commande — un client, un avis par article (…_un_avis_par_client ; bêta, Hajer H017).
+ */
+export function avisDeLaLigne<A extends { ligne_id: string; lignes?: string[] }>(avis: A[], ligne: string): A | undefined {
+  return avis.find((a) => a.ligne_id === ligne) ?? avis.find((a) => a.lignes?.includes(ligne));
+}
+
+/** « Amel Ben Salah » → « Amel B. » : le nom sous lequel l'avis paraît (private.nom_public). */
+export function nomPublic(nom: string): string {
+  const mots = nom.trim().split(/\s+/);
+  if (!mots[0]) return "Client";
+  return mots.length === 1 ? mots[0].slice(0, 30) : `${mots[0].slice(0, 30)} ${mots[1][0].toUpperCase()}.`;
+}

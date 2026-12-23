@@ -18,7 +18,7 @@ const cadre = (reglages: Record<string, unknown>, whatsapp: string | null = null
 
 const identite = (x: Partial<IdentiteLegale>): IdentiteLegale => ({
   nom: "Maison Selma", raisonSociale: null, forme: null, adresse: null, rne: null, matriculeFiscal: null,
-  email: null, telephone: null, whatsapp: null, retractationJours: 10, retourOffert: false, inpdp: null, ...x,
+  email: null, telephone: null, whatsapp: null, formulaire: false, retractationJours: 10, retourOffert: false, inpdp: null, ...x,
 });
 
 describe("le modèle légal et ses pages", () => {
@@ -55,7 +55,7 @@ describe("identiteLegale : ce que les pages disent de la boutique", () => {
     expect(id).toEqual({
       nom: "Maison Selma", raisonSociale: "Selma SARL", forme: "SARL", adresse: "12 rue de Marseille, Tunis",
       rne: "1234567A", matriculeFiscal: "1234567/A/M/000", email: "contact@selma.tn", telephone: "21671234567",
-      whatsapp: "21620123456", retractationJours: 14, retourOffert: true, inpdp: "INPDP-2026-12",
+      whatsapp: "21620123456", formulaire: false, retractationJours: 14, retourOffert: true, inpdp: "INPDP-2026-12",
     });
   });
   test("un réglage vide, d'espaces ou qui n'est pas du texte compte comme absent", () => {
@@ -121,8 +121,9 @@ describe("numeroLisible : « +216 71 234 567 »", () => {
 });
 
 describe("moyensDeContact : les moyens de joindre la boutique, en une phrase", () => {
-  test("aucun moyen : renvoi aux mentions légales", () => {
-    expect(moyensDeContact(identite({}))).toBe("par les coordonnées indiquées dans les mentions légales");
+  test("aucun moyen : le formulaire s'il est là, sinon c'est dit — jamais un renvoi à elles-mêmes (Hajer H001)", () => {
+    expect(moyensDeContact(identite({ formulaire: true }))).toBe("par le formulaire de la page Contact");
+    expect(moyensDeContact(identite({}))).toBe("dès qu'elle aura publié son numéro ou son adresse e-mail");
   });
   test("un seul moyen : la phrase seule", () => {
     expect(moyensDeContact(identite({ email: "a@b.tn" }))).toBe("par courriel à a@b.tn");
