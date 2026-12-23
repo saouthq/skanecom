@@ -1058,10 +1058,11 @@ if (joue("site")) {
     verifie(vus.length > 0 && JSON.stringify(vus) === JSON.stringify(attendus), `les modèles : les démonstrations que la console met sur le site (${vus.join(", ")})`);
     verifie(!vus.some((n) => /DEWALT|Phone House/.test(n)), "aucune démonstration au nom d'une vraie marque");
     const formules = Number(sql("select count(*) from plateforme.formules"));
-    const sansPrix = Number(sql("select count(*) from plateforme.formules where prix_mensuel_millimes is null"));
+    // Un prix ne paraît que s'il est fixé ET que la console le montre (« Vos prix sur le site », page Formules).
+    const sansPrix = Number(sql("select count(*) from plateforme.formules where prix_mensuel_millimes is null or not private.site_prix()"));
     verifie(await visiteur.locator(".sp-formule").count() === formules
       && await visiteur.locator(".sp-formule-prix", { hasText: "Prix donné au premier appel" }).count() === sansPrix,
-      `les ${formules} formules ; un prix pas encore fixé n'est pas inventé`);
+      `les ${formules} formules ; un prix pas fixé, ou pas montré, ne se lit pas`);
     // Une section qui rogne ce qui dépasse (overflow: clip) cacherait un débord : chaque titre, texte et bouton est mesuré.
     const debords = await visiteur.evaluate(() => [...document.querySelectorAll("main :is(h1, h2, h3, p, .sp-bouton)")]
       .filter((e) => e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().right > window.innerWidth + 1).length);

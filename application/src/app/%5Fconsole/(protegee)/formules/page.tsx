@@ -23,8 +23,11 @@ export const metadata: Metadata = { title: "Formules" };
 export default async function Formules({ searchParams }: { searchParams: Promise<{ ok?: string; erreur?: string; nouvelle?: string }> }) {
   const { user, role } = await exigeAdmin();
   const messages = await searchParams;
-  const { data, error } = await clientService().rpc("console_formules", { p_acteur: user.id });
-  if (error) throw new Error(`Formules illisibles : ${error.message}`);
+  const [{ data, error }, { data: surLeSite, error: erreurSite }] = await Promise.all([
+    clientService().rpc("console_formules", { p_acteur: user.id }),
+    clientService().rpc("console_site_prix"),
+  ]);
+  if (error || erreurSite) throw new Error(`Formules illisibles : ${(error ?? erreurSite)!.message}`);
   const d = data as DonneesFormules;
   const peutModifier = role === "super_admin";
   // (une boutique fermée n'achète plus rien)
@@ -53,6 +56,17 @@ export default async function Formules({ searchParams }: { searchParams: Promise
           {sansFormule.map((b, i) => <span key={b.id}>{i ? ", " : ""}<Link href={`/boutiques/${b.slug}#t-formule`}>{b.nom}</Link></span>)}
         </span></p>
       ) : null}
+
+      <form action="/formules/site" method="post" className="carte carte-corps pl-site fo-site">
+        <input type="hidden" name="oui" value={surLeSite ? "0" : "1"} />
+        <p>
+          <b>Vos prix sur le site de SkanEcom : {surLeSite ? "montrés" : "cachés"}.</b>{" "}
+          {surLeSite
+            ? "Chaque prix fixé ci-dessous paraît sur sa formule, et « Combien ça coûte ? » répond avec le plus bas."
+            : "Fixez-les ici pour vos factures, le visiteur lit « Prix donné au premier appel »."}
+        </p>
+        {peutModifier ? <button type="submit" className="btn btn-second btn-petit">{surLeSite ? "Les cacher" : "Les montrer sur le site"}</button> : null}
+      </form>
 
       {/* Au téléphone : une formule à la fois (ces boutons ne sont pas envoyés). */}
       <div className="segments fo-choix" role="radiogroup" aria-label="Formule affichée">

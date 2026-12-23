@@ -13,8 +13,8 @@ import { FormulaireSite } from "@/components/site/FormulaireSite";
    LA PAGE DE SKANECOM — ce qu'on vend, montré tel quel : les vraies vitrines
    de démonstration (celles que la console met sur le site), ce que fait la
    plateforme, la promesse du référencement dite honnêtement, les formules
-   (le prix seulement s'il est fixé), le déroulé, les questions, et la
-   demande qui devient un prospect de la console.
+   (le prix seulement s'il est fixé et que la console le montre), le déroulé,
+   les questions, et la demande qui devient un prospect de la console.
 
    Régénérée toutes les dix minutes, et tout de suite après un geste de la
    console qui change ce qu'elle montre (lib/site-cache.ts) : une démonstration

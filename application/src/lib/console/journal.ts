@@ -91,6 +91,7 @@ export const ACTIONS: Record<string, string> = {
   "boutique.effacee": "Données de la boutique effacées",
   "boutique.fichiers_effaces": "Fichiers de la boutique effacés",
   "plateforme.delai_effacement": "Délai avant d'effacer une boutique partie",
+  "plateforme.site_prix": "Prix des formules sur le site",
   "administrateur.double_auth_exigee": "Double authentification de l'équipe SkanEcom : réglage changé",
   "administrateur.double_auth_boutiques": "Double authentification de toutes les boutiques : réglage changé",
   "administrateur.lien_affiche": "Liens d'accès : montrés à qui invite, ou envoyés par e-mail seulement",
@@ -328,6 +329,9 @@ export function changementsJournal(
     }
     case "boutique.fichiers_effaces":
       if (typeof apres?.fichiers === "number") dits.push(`${apres.fichiers.toLocaleString("fr-FR")} fichier${apres.fichiers > 1 ? "s" : ""}`);
+      break;
+    case "plateforme.site_prix":
+      dits.push(apres?.oui ? "cachés → montrés" : "montrés → cachés");
       break;
     case "plateforme.delai_effacement":
       if (avant?.jours && apres?.jours) dits.push(`${avant.jours} → ${apres.jours} jours`);

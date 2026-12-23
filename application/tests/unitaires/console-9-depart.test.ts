@@ -162,5 +162,6 @@ describe("au journal", () => {
     expect(d("boutique.fichiers_effaces", null, { fichiers: 2 })).toEqual(["2 fichiers"]);
     expect(d("boutique.fichiers_effaces", null, null)).toEqual([]);
     expect(d("plateforme.delai_effacement", { jours: 90 }, { jours: 60 })).toEqual(["90 → 60 jours"]);
+    expect([d("plateforme.site_prix", { oui: false }, { oui: true }), d("plateforme.site_prix", { oui: true }, { oui: false })]).toEqual([["cachés → montrés"], ["montrés → cachés"]]);
   });
 });

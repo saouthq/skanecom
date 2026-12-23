@@ -12,7 +12,7 @@ import { formateMontant } from "@/lib/prix";
    façade traite l'adresse comme une boutique inconnue.
 
    Ce qu'il montre vient de la base (public.site_contenu, migration
-   …_site_public) : les formules (le prix seulement s'il est fixé), les
+   …_site_public) : les formules (le prix seulement s'il est fixé et montré), les
    démonstrations que la console y met, les métiers. Rien d'inventé : pas de
    chiffre de clients, pas d'avis, pas de prix qui n'existe pas.
    ========================================================================== */
