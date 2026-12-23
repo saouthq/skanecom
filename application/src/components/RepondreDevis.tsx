@@ -166,8 +166,8 @@ export function RepondreDevis({ jeton, aVenir, total, frais, reglement, nom, tel
           <label className="tunnel-mode">
             <input type="radio" name={`${id}-mode`} checked={enRetrait} onChange={() => setMode("retrait")} />
             <span className="tunnel-mode-corps">
-              <strong>{tc.modeRetrait} <span className="tunnel-gratuit">{tc.gratuit}</span></strong>
-              {magasins.length > 1 ? null : <span className="legende">{retrait.adresse}, {retrait.ville}</span>}
+              <strong>{magasins.length > 1 ? tc.modeRetrait : tc.modeRetraitA(retrait.ville)}</strong>
+              <span className="legende">{magasins.length > 1 ? null : `${retrait.adresse}. `}<span className="tunnel-gratuit">{tc.gratuit}</span></span>
             </span>
           </label>
         </div>

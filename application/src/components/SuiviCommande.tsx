@@ -72,7 +72,7 @@ export function SuiviCommande({ exemple, joindre = null }: {
         <div className="compte-carte" data-statut={commande.statut}>
           <ResumeCommande c={commande} />
           {commande.corrigeable ? (
-            <CorrigerCommande numero={commande.numero} telephone={telephone} adresse={null} retrait={commande.mode_livraison === "retrait"} surCorrection={() => void chercher()} />
+            <CorrigerCommande numero={commande.numero} telephone={telephone} adresse={null} retrait={commande.mode_livraison === "retrait"} livrable={!commande.echange_de} surCorrection={() => void chercher()} />
           ) : null}
           {commande.annulable ? <AnnulerMaCommande numero={commande.numero} telephone={telephone} surAnnulation={() => void chercher()} /> : null}
           <JoindreBoutique c={commande} joindre={joindre} />

@@ -789,8 +789,10 @@ export const fr = {
     modeDomicileDevis: (frais: string | null) =>
       frais ? `Partout en Tunisie, pour ${frais} : les frais convenus au devis.` : "Partout en Tunisie. Livraison offerte, comme convenu au devis.",
     modeRetrait: "Retrait en magasin",
-    modeRetraitTexte: (ville: string, pret: string) => `Au magasin de ${ville}. ${pret}.`,
-    modeRetraitChoix: (villes: string) => `À ${villes} : vous choisissez le magasin.`,
+    /** Le lieu d'abord, plus gros que « Gratuit », qui l'attirait (bêta, Hajer H036). */
+    modeRetraitA: (ville: string) => `Retrait au magasin ${deNom(ville)}`,
+    modeRetraitTexte: (pret: string) => `Vous venez la chercher. ${pret}.`,
+    modeRetraitChoix: (villes: string) => `Vous venez la chercher, à ${villes}.`,
     choisirMagasin: "Choisissez le magasin où vous viendrez.",
     /** Ce que ce magasin a du panier, et quand : « 1 article à faire venir : prête sous 2 jours ». */
     pretIci: (aFaireVenir: number, pret: string) =>
@@ -1870,6 +1872,15 @@ export const fr = {
     // Au suivi par numéro, on est entré avec le téléphone : il ne s'y change pas.
     ouvrirSuivi: "Corriger le nom ou l'adresse",
     ouvrirNomSuivi: "Corriger le nom",
+    /** À retirer au magasin, choisi par erreur : une adresse, et elle part (bêta, Hajer H036, Slim S033). */
+    livrer: "La faire livrer plutôt",
+    texteLivrer: "Écrivez l'adresse : les frais de livraison se lisent avant que rien ne change.",
+    voirFrais: "Voir les frais",
+    fraisLivrer: (frais: string) => `Livraison à cette adresse : ${frais}, au lieu du retrait au magasin.`,
+    fraisLivrerOfferts: "Livraison offerte à cette adresse, au lieu du retrait au magasin.",
+    accepterLivrer: "D'accord, la faire livrer",
+    revenirRetrait: "Garder le retrait",
+    livree: "C'est noté : elle vous sera livrée. La boutique le voit.",
     carnet: "Corriger aussi cette adresse dans mon carnet",
     uneFaute: "Une faute ?",
     texte: "La boutique ne l'a pas encore confirmée : ce que vous corrigez ici part avec la commande.",
@@ -1893,6 +1904,7 @@ export const fr = {
       facturee: "Sa facture est déjà faite : voyez avec la boutique.",
       payee: "Elle est déjà payée, et la livraison à cette adresse n'a pas le même prix : voyez avec la boutique.",
       devis: "Elle vient d'un devis, au prix convenu : voyez avec la boutique pour une autre région.",
+      echange: "C'est un échange : voyez avec la boutique pour vous le faire livrer.",
       hors_zone: "La boutique ne livre pas ce gouvernorat.",
       introuvable: "Cette commande n'est pas retrouvée. Rechargez la page.",
       anonyme: "Votre session a expiré : reconnectez-vous pour la corriger.",
@@ -2181,7 +2193,7 @@ export const fr = {
         titre: "Votre commande a changé",
         texte: (numero: string, marque: string) => `${marque} a modifié votre commande ${numero}. Voici ce qui a changé, puis la commande telle qu'elle est maintenant. Ce n'est pas ce que vous aviez demandé ? Dites-le-nous avant qu'elle parte.`,
         encart: "Ce qui a changé",
-        quoi: { adresse: "Adresse", contact: "Contact", articles: "Articles", magasin: "Magasin" } as Record<string, string>,
+        quoi: { adresse: "Adresse", contact: "Contact", articles: "Articles", magasin: "Magasin", livraison: "Livraison" } as Record<string, string>,
         /** Il l'a corrigée lui-même : une confirmation ; et du suivi par numéro, une alerte s'il n'y est pour rien (H007). */
         parLui: {
           sujet: (numero: string, marque: string) => `Votre commande ${numero} est corrigée — ${marque}`,
@@ -2379,11 +2391,13 @@ export const fr = {
         articles: (le: string) => `La boutique a changé les articles le ${le}.`,
         magasin: (le: string) => `La boutique a changé le magasin de retrait le ${le}.`,
         contact: (le: string) => `La boutique a corrigé le nom ou le téléphone le ${le}.`,
-      } as Record<"adresse" | "contact" | "articles" | "magasin", (le: string) => string>,
+        livraison: (le: string) => `Depuis le ${le}, elle vous sera livrée.`,
+      } as Record<"adresse" | "contact" | "articles" | "magasin" | "livraison", (le: string) => string>,
       // Par lui (ou par qui a son numéro de commande et son téléphone) : sans dire « vous », qui serait parfois faux.
       parLui: {
         adresse: (le: string) => `L'adresse a été corrigée le ${le}, à votre demande.`,
         contact: (le: string) => `Le nom ou le téléphone a été corrigé le ${le}, à votre demande.`,
+        livraison: (le: string) => `Depuis le ${le}, elle vous sera livrée, à votre demande.`,
       } as Record<string, (le: string) => string>,
       avant: (avant: string) => `Avant : ${avant}.`,
       maintenant: (apres: string) => `Maintenant : ${apres}.`,

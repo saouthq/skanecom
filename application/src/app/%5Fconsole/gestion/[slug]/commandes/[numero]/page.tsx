@@ -223,6 +223,7 @@ const FAIT: Record<string, string> = {
   "lieu-retrait": "Magasin changé. Sa commande le dit au client, sur sa page.",
   modifiee: "Articles modifiés : le stock et le total suivent. Sa commande le dit au client, sur sa page.",
   adresse: "Adresse changée : les frais de livraison suivent. Sa commande le dit au client, sur sa page.",
+  "a-livrer": "Elle sera livrée, au lieu du retrait : les frais et le total ont suivi. Sa commande le dit au client, sur sa page.",
   contact: "Contact corrigé. Sa commande le dit au client, sur sa page.",
   "contact-parti": "Contact corrigé. Le colis est déjà parti : donnez-le aussi au livreur, son bordereau porte l'ancien.",
   "contact-colis": "Contact corrigé. Le colis est déjà créé chez le transporteur, avec l'ancien : corrigez-le aussi chez lui.",
@@ -629,11 +630,11 @@ export default async function FicheCommande({
   const { data: dm } = CONFIRMER.includes(boutique.role) && ["a_arbitrer", "recue", "confirmee"].includes(f.statut)
     ? await sb.rpc("gestion_commande_modifiable", { p_boutique_id: boutique.boutique_id, p_numero: f.numero })
     : { data: null };
-  // L'adresse aussi, livrée à domicile et payée à la livraison.
+  // L'adresse aussi, payée à la livraison ; à retirer au magasin, elle peut finalement être livrée (bêta, Slim S033).
   // Chez le client, et pas encore partie : le bordereau n'est pas imprimé, on peut encore y écrire au livreur.
   const auLivreur = f.mode_livraison === "domicile" && !f.sur_place && ["a_arbitrer", "recue", "confirmee"].includes(f.statut);
   const adresseModifiable = CONFIRMER.includes(boutique.role) && ["a_arbitrer", "recue", "confirmee"].includes(f.statut)
-    && !f.sur_place && f.mode_livraison === "domicile" && (f.mode_paiement === "cod" || (f.mode_paiement === "echeance" && !f.reglement?.regle_millimes));
+    && !f.sur_place && (f.mode_livraison === "domicile" || !estEchange) && (f.mode_paiement === "cod" || (f.mode_paiement === "echeance" && !f.reglement?.regle_millimes));
   const { data: gv } = adresseModifiable ? await sb.from("gouvernorats").select("code, nom_fr").eq("actif", true).order("position") : { data: null };
   const gouvernoratsListe = ((gv ?? []) as { code: string; nom_fr: string }[]).map((g) => ({ code: g.code, nom: g.nom_fr }));
   const codeGouvernorat = gouvernoratsListe.find((g) => g.nom === f.livraison.gouvernorat || g.code === f.livraison.gouvernorat)?.code ?? "";
@@ -1642,6 +1643,9 @@ export default async function FicheCommande({
                       </>
                     ) : " au magasin."}
                   </p>
+                  {adresseModifiable && gv ? (
+                    <ModifierAdresse slug={slug} numero={f.numero} retrait actuelle={{ ligne1: "", ligne2: "", ville: "", gouvernorat: "", code_postal: "" }} gouvernorats={gouvernoratsListe} />
+                  ) : null}
                 </>
               ) : (
                 <>

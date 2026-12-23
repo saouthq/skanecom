@@ -18,10 +18,10 @@ export type ChampsCorrection = AdresseCommande & { telephone: string; recoit_nom
 export const CHAMPS_VIDES: ChampsCorrection = { ...ADRESSE_VIDE, telephone: "", recoit_nom: "", recoit_telephone: "" };
 
 /** Ce que /commande/corriger relit : l'adresse toujours ; le reste seulement s'il est écrit (absent, il ne change pas). */
-export type CorrectionEnvoyee = Partial<ChampsCorrection> & { carnet?: "oui" };
+export type CorrectionEnvoyee = Partial<ChampsCorrection> & { carnet?: "oui"; /** À retirer au magasin : la faire livrer. */ mode?: "domicile" };
 
 export type RaisonCorrection =
-  | "reglage" | "confirmee" | "facturee" | "payee" | "devis" | "hors_zone" | "introuvable" | "anonyme" | "essais"
+  | "reglage" | "confirmee" | "facturee" | "payee" | "devis" | "echange" | "hors_zone" | "introuvable" | "anonyme" | "essais"
   | "telephone" | "telephone_suivi" | "telephone_refuse" | "recoit_nom" | "recoit_telephone"
   | "nom" | "ligne1" | "ville" | "gouvernorat" | "code_postal" | "erreur";
 

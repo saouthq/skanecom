@@ -32,9 +32,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
   const corps = (await req.json().catch(() => null)) as { numero?: unknown; telephone?: unknown; passee?: unknown; champs?: Record<string, unknown>; simuler?: unknown; total?: unknown } | null;
   if (!cadre || typeof corps?.numero !== "string") return reponse({ ok: false, raison: "introuvable" }, 404);
 
-  // L'adresse, toujours ; le téléphone, celui qui reçoit et le carnet, seulement s'ils sont écrits (absents, ils ne changent pas).
+  // L'adresse, toujours ; le téléphone, celui qui reçoit, le carnet et « à livrer », seulement s'ils sont écrits (absents, ils ne changent pas).
   const champs = Object.fromEntries(
-    [...Object.keys(CHAMPS_VIDES), "carnet"].flatMap((k) =>
+    [...Object.keys(CHAMPS_VIDES), "carnet", "mode"].flatMap((k) =>
       typeof corps.champs?.[k] === "string" ? [[k, String(corps.champs[k]).slice(0, 220)]] : k in ADRESSE_VIDE ? [[k, ""]] : []),
   );
   const [numeroPasse, jeton] = corps.passee === true ? ((await cookies()).get(COOKIE_COMMANDE)?.value ?? "").split(".") : [];

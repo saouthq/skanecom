@@ -34,7 +34,7 @@ describe("les magasins de retrait", () => {
     expect(pretDans(3, 1)).toBe("3 articles à faire venir : prête sous 1 heure");
   });
   test("au tunnel : les villes avant de choisir, puis le magasin choisi au récapitulatif", () => {
-    expect(t.commande.modeRetraitChoix(villesApresA([{ ville: "Sfax" }, { ville: "Gabès" }]))).toBe("À Sfax ou à Gabès : vous choisissez le magasin.");
+    expect(t.commande.modeRetraitChoix(villesApresA([{ ville: "Sfax" }, { ville: "Gabès" }]))).toBe("Vous venez la chercher, à Sfax ou à Gabès.");
     expect(t.commande.retraitChez("Magasin Gabès")).toBe("Retrait · Magasin Gabès");
   });
   test("la phrase de la fiche : le délai des réglages ; avec des lieux, il se lit à la commande", () => {

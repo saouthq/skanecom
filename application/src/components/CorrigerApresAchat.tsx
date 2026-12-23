@@ -8,5 +8,5 @@ import type { ChampsCorrection } from "@/lib/correction";
  *  (bêta, Hajer H006 : renvoyée au suivi, elle retapait tout). La page se relit ensuite avec le bon texte. */
 export function CorrigerApresAchat({ numero, adresse, retrait }: { numero: string; adresse: ChampsCorrection; retrait: boolean }) {
   const router = useRouter();
-  return <CorrigerCommande numero={numero} passee adresse={adresse} retrait={retrait} surCorrection={() => router.refresh()} />;
+  return <CorrigerCommande numero={numero} passee adresse={adresse} retrait={retrait} livrable surCorrection={() => router.refresh()} />;
 }

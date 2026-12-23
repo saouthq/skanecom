@@ -996,10 +996,11 @@ export function Tunnel({
               <label className="tunnel-mode">
                 <input type="radio" name="mode-livraison" value="retrait" checked={enRetrait} onChange={() => setMode("retrait")} />
                 <span className="tunnel-mode-corps">
-                  <strong>{t.commande.modeRetrait} <span className="tunnel-gratuit">{t.commande.gratuit}</span></strong>
+                  <strong>{magasins.length > 1 ? t.commande.modeRetrait : t.commande.modeRetraitA(retrait.ville)}</strong>
                   <span className="legende">
                     {magasins.length > 1 ? t.commande.modeRetraitChoix(villesApresA(magasins))
-                      : t.commande.modeRetraitTexte(retrait.ville, t.commande.pretSous(auPanier(magasins[0])?.pret_heures ?? retrait.delai_heures))}
+                      : t.commande.modeRetraitTexte(t.commande.pretSous(auPanier(magasins[0])?.pret_heures ?? retrait.delai_heures))}{" "}
+                    <span className="tunnel-gratuit">{t.commande.gratuit}</span>
                   </span>
                 </span>
                 <IconeMagasin taille={22} />

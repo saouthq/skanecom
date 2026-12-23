@@ -343,6 +343,7 @@
 .bo-modif-refus { margin: 0; color: var(--ui-rouge); }
 .bo-modif-total { margin: 0; }
 .bo-modif-total s { margin-inline-end: .25rem; }
+.bo-modif-total :is(b, s) { white-space: nowrap; }
 .bo-modif-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 @media (max-width: 40rem) {
   .bo-modif-ligne { grid-template-columns: 5rem auto; justify-content: space-between; padding-block-end: .625rem; border-block-end: 1px solid var(--ui-bord-leger); }

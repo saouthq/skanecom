@@ -11,6 +11,8 @@ import { gouvernoratDeVille } from "@/lib/commande";
    chez ma sœur, à Sfax ». « Voir les frais » chiffre la livraison du nouveau
    gouvernorat sans rien écrire ; « Enregistrer » écrit au total vu (route
    …/adresse → public.gestion_modifier_livraison).
+   À retirer au magasin : « Finalement, à livrer », le même geste avec une
+   adresse à écrire (bêta, Slim S033).
    ========================================================================== */
 
 type Adresse = { ligne1: string; ligne2: string; ville: string; gouvernorat: string; code_postal: string };
@@ -26,13 +28,17 @@ const REFUS: Record<string, string> = {
   devis: "Elle vient d'un devis accepté (frais négociés) : changer l'adresse les remettrait au tarif de la zone.",
   partie: "La commande est partie entre-temps : son adresse ne change plus.",
   payee: "Payée en ligne : annulez-la et ressaisissez-la si besoin.",
-  retrait: "Elle se retire au magasin : pas d'adresse de livraison.",
+  retrait: "Elle a été remise au comptoir : rien à livrer.",
+  echange: "C'est un échange : ses comptes sont faits pour un retrait. Annulez-le, puis refaites-le en livraison.",
+  hors_zone: "Vous ne livrez pas ce gouvernorat : ajoutez-le à une zone dans Réglages → Livraison.",
   role: "Changer l'adresse revient à qui confirme la commande.",
   session: "Votre session a expiré : reconnectez-vous, puis recommencez.",
 };
 
-export function ModifierAdresse({ slug, numero, actuelle, gouvernorats }: {
+export function ModifierAdresse({ slug, numero, actuelle, gouvernorats, retrait = false }: {
   slug: string; numero: string; actuelle: Adresse; gouvernorats: { code: string; nom: string }[];
+  /** À retirer au magasin : la livrer, finalement. */
+  retrait?: boolean;
 }) {
   const router = useRouter();
   const id = useId();
@@ -68,7 +74,7 @@ export function ModifierAdresse({ slug, numero, actuelle, gouvernorats }: {
     if (!simuler && r.enregistree) {
       setOuvert(false);
       setChiffrage(null);
-      router.replace(`/gestion/${slug}/commandes/${encodeURIComponent(numero)}?fait=adresse`);
+      router.replace(`/gestion/${slug}/commandes/${encodeURIComponent(numero)}?fait=${retrait ? "a-livrer" : "adresse"}`);
       return;
     }
     setChiffrage(r);
@@ -78,7 +84,7 @@ export function ModifierAdresse({ slug, numero, actuelle, gouvernorats }: {
   if (!ouvert) {
     return (
       <button type="button" className="btn btn-second btn-petit bo-adresse-modifier" onClick={() => setOuvert(true)}>
-        <Icone nom="crayon" taille={14} /> Changer l&apos;adresse
+        {retrait ? <><Icone nom="camion" taille={14} /> Finalement, à livrer</> : <><Icone nom="crayon" taille={14} /> Changer l&apos;adresse</>}
       </button>
     );
   }
@@ -86,7 +92,7 @@ export function ModifierAdresse({ slug, numero, actuelle, gouvernorats }: {
   const memeFrais = chiffrage?.frais_avant_millimes === chiffrage?.frais_livraison_millimes;
   return (
     <div className="bo-modif" role="group" aria-labelledby="bo-adresse-titre">
-      <p id="bo-adresse-titre" className="bo-modif-titre"><b>Changer l&apos;adresse</b> — avant le départ, à la demande du client.</p>
+      <p id="bo-adresse-titre" className="bo-modif-titre"><b>{retrait ? "Finalement, à livrer" : "Changer l'adresse"}</b> — avant le départ, à la demande du client.</p>
       <div className="bo-adresse-champs">
         <div className="champ">
           <label htmlFor={`${id}-l1`}>Adresse</label>
@@ -109,6 +115,7 @@ export function ModifierAdresse({ slug, numero, actuelle, gouvernorats }: {
         <div className="champ">
           <label htmlFor={`${id}-gouv`}>Gouvernorat</label>
           <select id={`${id}-gouv`} value={a.gouvernorat} onChange={(e) => change("gouvernorat", e.target.value)}>
+            {a.gouvernorat ? null : <option value="">Choisir</option>}
             {gouvernorats.map((g) => <option key={g.code} value={g.code}>{g.nom}</option>)}
           </select>
         </div>
@@ -121,7 +128,7 @@ export function ModifierAdresse({ slug, numero, actuelle, gouvernorats }: {
             <dt>Livraison{chiffrage.zone ? ` (${chiffrage.zone})` : ""}</dt>
             <dd>
               {memeFrais ? <>{chiffrage.frais_livraison_millimes ? formatePrix(chiffrage.frais_livraison_millimes) : "Offerte"} <span className="discret">· inchangée</span></>
-                : <><s className="discret">{formatePrix(chiffrage.frais_avant_millimes ?? 0)}</s> → <b>{formatePrix(chiffrage.frais_livraison_millimes ?? 0)}</b></>}
+                : <><s className="discret">{retrait ? "Retrait gratuit" : formatePrix(chiffrage.frais_avant_millimes ?? 0)}</s> → <b>{formatePrix(chiffrage.frais_livraison_millimes ?? 0)}</b></>}
             </dd>
           </div>
           <div className="bo-total">
@@ -135,7 +142,7 @@ export function ModifierAdresse({ slug, numero, actuelle, gouvernorats }: {
       <div className="bo-modif-actions">
         {chiffrage?.ok ? (
           <button type="button" className="btn btn-primaire" disabled={envoi} aria-busy={envoi || undefined} onClick={() => void envoyer(false)}>
-            <Icone nom="coche" taille={16} /> Enregistrer l&apos;adresse
+            <Icone nom="coche" taille={16} /> {retrait ? "La faire livrer" : "Enregistrer l'adresse"}
           </button>
         ) : (
           <button type="button" className="btn btn-primaire" disabled={envoi || inchangee} aria-busy={envoi || undefined} onClick={() => void envoyer(true)}>

@@ -388,7 +388,9 @@ describe("commande — le tunnel", () => {
   test("la livraison d'un devis : ses frais convenus, ou offerte", () => {
     expect(fr.commande.modeDomicileDevis(prix(8000))).toBe("Partout en Tunisie, pour 8,000 TND : les frais convenus au devis.");
     expect(fr.commande.modeDomicileDevis(null)).toBe("Partout en Tunisie. Livraison offerte, comme convenu au devis.");
-    expect(fr.commande.modeRetraitTexte("Sousse", "Prête sous 4 heures")).toBe("Au magasin de Sousse. Prête sous 4 heures.");
+    expect(fr.commande.modeRetraitA("Sousse")).toBe("Retrait au magasin de Sousse");
+    expect(fr.commande.modeRetraitA("Aïn Draham")).toBe("Retrait au magasin d'Aïn Draham");
+    expect(fr.commande.modeRetraitTexte("Prête sous 4 heures")).toBe("Vous venez la chercher. Prête sous 4 heures.");
   });
   test("prête sous : en heures, ou en jours à partir de 48 heures pleines", () => {
     expect(fr.commande.pretSous(1)).toBe("Prête sous 1 heure");

@@ -106,6 +106,10 @@ describe("ce que le client lit sous sa commande", () => {
       .toBe("L'adresse a été corrigée le 28 décembre, à votre demande. Avant : 1 rue de Rome, Tunis. Maintenant : 3 rue de Rome, Tunis.");
     expect(phraseChangement({ le, quoi: "contact", apres: "Hajer, +216 98 204 517" })).toBe("La boutique a corrigé le nom ou le téléphone le 28 décembre. Maintenant : Hajer, +216 98 204 517.");
     // Un genre que lui ne corrige pas : la phrase de la boutique, jamais un trou.
+    // À retirer au magasin, finalement livrée (…_finalement_a_livrer) : ce qui l'attend.
+    expect(clair(phraseChangement({ le, quoi: "livraison", par: "client", avant: "Retrait au magasin (Nabeul)", apres: "Hammam-Lif, Ben Arous", total_avant: 33_000, total_apres: 41_000 })))
+      .toBe("Depuis le 28 décembre, elle vous sera livrée, à votre demande. Avant : Retrait au magasin (Nabeul). Maintenant : Hammam-Lif, Ben Arous. Total : 33,000 TND, maintenant 41,000 TND.");
+    expect(phraseChangement({ le, quoi: "livraison" })).toBe("Depuis le 28 décembre, elle vous sera livrée.");
     expect(phraseChangement({ le, quoi: "articles", par: "client" })).toBe("La boutique a changé les articles le 28 décembre.");
   });
   test("l'écart d'un échange : combien, et par où il revient (bêta, Hajer H025)", () => {

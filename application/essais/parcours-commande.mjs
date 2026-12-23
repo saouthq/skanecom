@@ -820,14 +820,14 @@ if (joue("quincaillerie")) {
     const choix = page.locator(".tunnel-choix");
     verifie((await choix.count()) === 1 && (await choix.locator('input[value="domicile"]').isChecked()),
       "le retrait est proposé ; la livraison à domicile reste le choix par défaut");
-    verifie((await choix.innerText()).includes("Au magasin de Sfax. Prête sous 2 heures"), `le magasin et son temps de préparation : « ${(await choix.locator(".tunnel-mode").nth(1).innerText()).replace(/\s+/g, " ")} »`);
+    verifie(/Retrait au magasin de Sfax\s+Vous venez la chercher\. Prête sous 2 heures/.test(await choix.innerText()), `le magasin et son temps de préparation : « ${(await choix.locator(".tunnel-mode").nth(1).innerText()).replace(/\s+/g, " ")} »`);
     await remplitAdresse(page, { nom: "Karim Trabelsi", adresse: "Route de Gabès km 4", ville: "Sfax", gouvernorat: "Sfax" });
     note("INFO  ", `livraison : ${(await page.locator(".tunnel-livraison").innerText()).replace(/\s+/g, " ")}`);
     await capture(page, "quincaillerie-commande-remplie");
     const totalDomicile = await page.locator(".tunnel-bouton").innerText();
 
     // Finalement, il passe au comptoir.
-    await clic(page, choix.getByText("Retrait en magasin"));
+    await clic(page, choix.getByText("Retrait au magasin de Sfax"));
     await page.waitForFunction(() => document.querySelector(".tunnel-totaux")?.textContent?.includes("Gratuit"), null, { timeout: 5000 }).catch(() => {});
     const sousTotal = (await page.locator(".tunnel-totaux > div").first().innerText()).replace(/\D/g, "");
     const totalRetrait = await page.locator(".tunnel-bouton").innerText();
@@ -890,6 +890,21 @@ if (joue("quincaillerie")) {
     verifie(liens.length === 2 && liens[0].includes(`ma commande QDS-${annee}-00001`) && liens[1].startsWith("tel:"),
       `suivie par numéro : « Écrire à la boutique » aussi, le numéro de commande déjà écrit, ou l'appeler (${liens.join(" · ")})`);
     await capture(page, "quincaillerie-suivi-joindre");
+    // Il ne pourra pas venir (bêta, Hajer H036) : les frais se lisent d'abord, rien n'a changé tant qu'il n'accepte pas.
+    await clic(page, resultat.getByRole("button", { name: "La faire livrer plutôt" }));
+    const chezLui = resultat.locator(".corriger-ouvert");
+    await clic(page, chezLui.getByLabel("Adresse", { exact: true }));
+    await tape(page, "8 rue Ibn Khaldoun");
+    await clic(page, chezLui.getByLabel("Ville"));
+    await tape(page, "Hammam-Lif");
+    await chezLui.getByLabel("Gouvernorat").selectOption({ label: "Ben Arous" });
+    await clic(page, chezLui.getByRole("button", { name: "Voir les frais" }));
+    await chezLui.locator(".corriger-accord").waitFor({ timeout: 8000 });
+    const accord = (await chezLui.locator(".corriger-accord p").innerText()).replace(/\s+/g, " ");
+    verifie(/TND.*TND/.test(accord), `à livrer plutôt : les frais et le nouveau total avant d'accepter (« ${accord} »)`);
+    await capture(page, "quincaillerie-suivi-a-livrer");
+    await clic(page, chezLui.getByRole("button", { name: "Garder le retrait" }));
+    verifie((await resultat.innerText()).includes("À retirer : Route de Tunis, km 3, Sfax"), "« Garder le retrait » : elle attend toujours au magasin");
     await page.goto(Q + "/compte#commandes", { waitUntil: "networkidle" });
   });
 

@@ -22,7 +22,7 @@ export type EtatSujet = {
   /** Personne ne l'a prévenu encore : ni un envoi, ni l'équipe. */
   reste: boolean;
 };
-export type ChangementLu = { le: string; quoi: "adresse" | "contact" | "articles" | "magasin"; /** « client » : corrigé par lui, rien à lui en dire. */ par?: string | null; avant?: string | null; apres?: string | null; total_avant?: number; total_apres?: number };
+export type ChangementLu = { le: string; quoi: "adresse" | "contact" | "articles" | "magasin" | "livraison"; /** « client » : corrigé par lui, rien à lui en dire. */ par?: string | null; avant?: string | null; apres?: string | null; total_avant?: number; total_apres?: number };
 export type Prevenir = { courriels: boolean; adresse: boolean; messages: "aucun" | "sms" | "whatsapp"; sujets: EtatSujet[]; changements: ChangementLu[] };
 
 export const TITRE_SUJET: Record<Sujet, (prenom: string) => string> = {
@@ -65,14 +65,16 @@ export function pourquoiRien(p: Prevenir, s: EtatSujet): string {
   return "Aucun message n'est parti : c'est à vous de lui dire.";
 }
 
-const QUOI: Record<ChangementLu["quoi"], string> = { adresse: "l'adresse de livraison de ", contact: "le nom ou le téléphone de ", articles: "les articles de ", magasin: "le magasin de retrait de " };
+const QUOI: Record<ChangementLu["quoi"], string> = { adresse: "l'adresse de livraison de ", contact: "le nom ou le téléphone de ", articles: "les articles de ", magasin: "le magasin de retrait de ", livraison: "" };
 
 /** « Bonjour Sana, ici Maison Selma. Votre commande … a changé : … » : le message prêt à envoyer. */
 export function messageModifiee(c: { prenom: string; boutique: string; numero: string; totalMillimes: number; changement: ChangementLu | null }): string {
   const lu = c.changement;
   const x = lu?.quoi === "contact" && lu.avant && lu.apres ? { ...lu, apres: contactQuiChange(lu.avant, lu.apres).apres.replace(/^reçoit : (.*)$/, "$1 reçoit le colis") } : lu;
   return (
-    `Bonjour ${c.prenom}, ici ${c.boutique}. Nous avons changé ${x ? QUOI[x.quoi] : ""}votre commande ${c.numero}` +
+    `Bonjour ${c.prenom}, ici ${c.boutique}. ` +
+    // Prise au magasin, finalement livrée (…_finalement_a_livrer) : ce qui l'attend, pas « nous avons changé ».
+    (x?.quoi === "livraison" ? `Votre commande ${c.numero} vous sera livrée, au lieu du retrait au magasin` : `Nous avons changé ${x ? QUOI[x.quoi] : ""}votre commande ${c.numero}`) +
     `${x?.apres ? ` : ${x.apres.replace(/\.$/, "")}` : ""}. ` +
     `${x && x.total_avant !== undefined && x.total_apres !== undefined && x.total_avant !== x.total_apres ? `Nouveau total : ${formatePrix(c.totalMillimes)}, au lieu de ${formatePrix(x.total_avant)}. ` : `Le total ne change pas : ${formatePrix(c.totalMillimes)}. `}` +
     "Est-ce que cela vous convient ?"

@@ -21,7 +21,7 @@ import { urlFichier } from "@/lib/photos";
 import { jourPrevu } from "@/lib/catalogue";
 import { t } from "@/lib/i18n";
 import { ajouteAuPanier, ouvrePanier } from "@/lib/panier";
-import { adresseDe, champsDe, type ChampsCorrection } from "@/lib/correction";
+import { adresseDe, champsDe, type AdresseCommande, type ChampsCorrection } from "@/lib/correction";
 import { formatePrix } from "@/lib/prix";
 import { ouEnEstLeReglement, type ReglementConvenu } from "@/lib/reglement";
 import { CorrigerCommande } from "./CorrigerCommande";
@@ -238,6 +238,8 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
   const pret = Boolean(session) && rattache;
   // Le profil se lit une fois la fiche rattachée : avant, le nom et les adresses manquaient.
   const { profil, setProfil, erreur: erreurProfil, relire: relireProfil } = useProfil(boutiqueId, pret);
+  const parDefaut = profil?.adresses.find((x) => x.par_defaut) ?? profil?.adresses[0];
+  const chezLui = parDefaut ? adresseDe({ ...parDefaut, nom: parDefaut.nom_destinataire, gouvernorat: parDefaut.gouvernorat_code }) : null;
 
   // Les commandes.
   useEffect(() => {
@@ -503,6 +505,7 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
                 surAvis={() => setRelectureAvis((n) => n + 1)}
                 joindre={joindre}
                 retractationJours={retractationJours}
+                chezLui={chezLui}
                 surAnnulation={() => setRelectureCommandes((n) => n + 1)}
                 surCorrection={apresCorrection}
               />
@@ -799,7 +802,7 @@ export function JoindreBoutique({ c, joindre }: {
   );
 }
 
-function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mesAvis, surAvis, joindre, retractationJours, surAnnulation, surCorrection }: {
+function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mesAvis, surAvis, joindre, retractationJours, chezLui, surAnnulation, surCorrection }: {
   c: CommandeMienne;
   boutiqueId: string;
   sav: boolean;
@@ -811,6 +814,8 @@ function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mes
   surAvis: () => void;
   joindre: Joindre | null;
   retractationJours: number;
+  /** Son adresse du carnet, écrite d'avance s'il fait livrer un retrait. */
+  chezLui: AdresseCommande | null;
   surAnnulation: () => void;
   surCorrection: () => void;
 }) {
@@ -827,7 +832,7 @@ function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mes
     <li className="compte-carte" data-statut={c.statut} data-cloturee={cloturee ? "" : undefined}>
       <ResumeCommande c={c} />
       {c.corrigeable ? (
-        <CorrigerCommande key={c.numero} numero={c.numero} adresse={champsDe(c.adresse)} carnet retrait={c.mode_livraison === "retrait"} surCorrection={surCorrection} />
+        <CorrigerCommande key={c.numero} numero={c.numero} adresse={champsDe(c.adresse)} carnet retrait={c.mode_livraison === "retrait"} livrable={!c.echange_de} chezLui={chezLui} surCorrection={surCorrection} />
       ) : null}
       {c.annulable ? <AnnulerMaCommande boutiqueId={boutiqueId} numero={c.numero} surAnnulation={surAnnulation} /> : null}
       <JoindreBoutique c={c} joindre={joindre} />

@@ -23,6 +23,8 @@ import { t } from "@/lib/i18n";
      pour la commande MAY-… ? » (PropositionCorrection).
    Un autre gouvernorat change la livraison : le nouveau total se lit et
    s'accepte avant que rien ne soit écrit.
+   À retirer au magasin, choisi par erreur : « La faire livrer plutôt », une
+   adresse et les frais, au même endroit (bêta, Hajer H036, Slim S033).
    ========================================================================== */
 
 type Etat =
@@ -75,8 +77,8 @@ function useCorrection(numero: string, preuve: Preuve, surCorrection: () => void
 
 type Correction = ReturnType<typeof useCorrection>;
 
-/** Le nouveau total, à accepter ; ou un refus qui ne vient pas d'un champ. */
-function Suite({ c, onRevenir }: { c: Correction; onRevenir: () => void }) {
+/** Le nouveau total, à accepter ; ou un refus qui ne vient pas d'un champ. `livrer` : d'un retrait à une livraison. */
+function Suite({ c, onRevenir, livrer = false }: { c: Correction; onRevenir: () => void; livrer?: boolean }) {
   const accord = useRef<HTMLParagraphElement>(null);
   const { etat } = c;
   useEffect(() => {
@@ -86,12 +88,12 @@ function Suite({ c, onRevenir }: { c: Correction; onRevenir: () => void }) {
     return (
       <div className="corriger-accord">
         <p ref={accord} tabIndex={-1} role="status">
-          {t.corriger.nouveauxFrais(etat.frais ? formatePrix(etat.frais) : t.commande.livraisonOfferte.toLowerCase(), etat.fraisAvant ? formatePrix(etat.fraisAvant) : t.commande.livraisonOfferte.toLowerCase())}{" "}
+          {livrer ? (etat.frais ? t.corriger.fraisLivrer(formatePrix(etat.frais)) : t.corriger.fraisLivrerOfferts) : t.corriger.nouveauxFrais(etat.frais ? formatePrix(etat.frais) : t.commande.livraisonOfferte.toLowerCase(), etat.fraisAvant ? formatePrix(etat.fraisAvant) : t.commande.livraisonOfferte.toLowerCase())}{" "}
           <b>{t.corriger.nouveauTotal(formatePrix(etat.total))}</b>
         </p>
         <div className="compte-supprimer-actions">
-          <button type="button" className="btn btn-primaire" onClick={() => void c.accepter()}>{t.corriger.accepter}</button>
-          <button type="button" className="btn btn-second" onClick={onRevenir}>{t.corriger.revenir}</button>
+          <button type="button" className="btn btn-primaire" onClick={() => void c.accepter()}>{livrer ? t.corriger.accepterLivrer : t.corriger.accepter}</button>
+          <button type="button" className="btn btn-second" onClick={onRevenir}>{livrer ? t.corriger.revenirRetrait : t.corriger.revenir}</button>
         </div>
       </div>
     );
@@ -100,7 +102,7 @@ function Suite({ c, onRevenir }: { c: Correction; onRevenir: () => void }) {
   return null;
 }
 
-export function CorrigerCommande({ numero, telephone, passee, adresse, retrait, carnet = false, surCorrection }: {
+export function CorrigerCommande({ numero, telephone, passee, adresse, retrait: auMagasin, livrable = false, chezLui, carnet = false, surCorrection }: {
   numero: string;
   /** Le suivi sans compte : le téléphone qui a retrouvé la commande. */
   telephone?: string;
@@ -110,18 +112,25 @@ export function CorrigerCommande({ numero, telephone, passee, adresse, retrait, 
   adresse: ChampsCorrection | null;
   /** À retirer au magasin : le nom et le téléphone seuls. */
   retrait: boolean;
+  /** … et elle peut finalement être livrée (pas un échange, dont les comptes sont faits). */
+  livrable?: boolean;
+  /** Son adresse habituelle, déjà écrite quand il la fait livrer. */
+  chezLui?: AdresseCommande | null;
   /** Il a un compte : une adresse corrigée peut l'être aussi dans son carnet, s'il le demande (H033). */
   carnet?: boolean;
   surCorrection: () => void;
 }) {
   const id = useId();
   const [ouvert, setOuvert] = useState(false);
+  const [livrer, setLivrer] = useState(false);
+  const [livree, setLivree] = useState(false);
+  const retrait = auMagasin && !livrer;
   const avant = adresse ?? CHAMPS_VIDES;
   const [champs, setChamps] = useState<ChampsCorrection>(avant);
   const [autre, setAutre] = useState(false);
   const [auCarnet, setAuCarnet] = useState(false);
   const [gouvernorats, setGouvernorats] = useState<GouvernoratListe[]>(GOUVERNORATS_SECOURS);
-  const c = useCorrection(numero, telephone ? { telephone } : passee ? { passee } : {}, () => { setOuvert(false); surCorrection(); });
+  const c = useCorrection(numero, telephone ? { telephone } : passee ? { passee } : {}, () => { setOuvert(false); setLivree(livrer); surCorrection(); });
   const { etat } = c;
   const premier = useRef<HTMLInputElement>(null);
   const refQuestion = useRef<HTMLButtonElement>(null);
@@ -142,13 +151,21 @@ export function CorrigerCommande({ numero, telephone, passee, adresse, retrait, 
   }, [etat.nom]);
 
   const titre = !adresse ? (retrait ? t.corriger.ouvrirNomSuivi : t.corriger.ouvrirSuivi) : retrait ? t.corriger.ouvrirNom : t.corriger.ouvrir;
+  const ouvre = (pourLivrer: boolean) => {
+    c.reprendre();
+    setLivrer(pourLivrer);
+    setChamps(pourLivrer && chezLui ? { ...avant, ...chezLui, nom: avant.nom } : avant);
+    setAutre(Boolean(avant.recoit_nom || avant.recoit_telephone));
+    setAuCarnet(false);
+    setDoute(null);
+    setOuvert(true);
+  };
   if (!ouvert) {
     return (
       <div className="corriger">
-        {etat.nom === "faite" ? <p className="corriger-faite" role="status" tabIndex={-1} ref={message}><Coche taille={16} /> {t.corriger.faite}</p> : null}
-        <button type="button" className="btn-lien" onClick={() => { c.reprendre(); setChamps(avant); setAutre(Boolean(avant.recoit_nom || avant.recoit_telephone)); setAuCarnet(false); setDoute(null); setOuvert(true); }}>
-          {titre}
-        </button>
+        {etat.nom === "faite" ? <p className="corriger-faite" role="status" tabIndex={-1} ref={message}><Coche taille={16} /> {livree ? t.corriger.livree : t.corriger.faite}</p> : null}
+        {auMagasin && livrable ? <button type="button" className="btn-lien" onClick={() => ouvre(true)}>{t.corriger.livrer}</button> : null}
+        <button type="button" className="btn-lien" onClick={() => ouvre(false)}>{titre}</button>
       </div>
     );
   }
@@ -156,12 +173,12 @@ export function CorrigerCommande({ numero, telephone, passee, adresse, retrait, 
   const refuse = etat.nom === "refus" ? champRefuse(etat.raison) : null;
   // Décoché : c'est de nouveau la personne qui commande qui reçoit.
   const voulu: ChampsCorrection = autre ? champs : { ...champs, recoit_nom: "", recoit_telephone: "" };
-  const inchange = memesChamps(voulu, avant);
+  const inchange = livrer ? !champs.ligne1.trim() || !champs.ville.trim() || !champs.gouvernorat : memesChamps(voulu, avant);
   const envoi = etat.nom === "envoi";
   const champ = (cle: keyof ChampsCorrection, libelle: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}, facultatif = false) => (
     <div className="champ">
       <label htmlFor={`${id}-${cle}`}>{libelle} {facultatif ? <span className="facultatif">({t.commande.facultatif})</span> : null}</label>
-      <input id={`${id}-${cle}`} ref={cle === "nom" ? premier : undefined} value={champs[cle]} aria-invalid={refuse === cle || undefined}
+      <input id={`${id}-${cle}`} ref={cle === (livrer ? "ligne1" : "nom") ? premier : undefined} value={champs[cle]} aria-invalid={refuse === cle || undefined}
         onChange={(e) => { setChamps((x) => ({ ...x, [cle]: e.target.value })); if (doute === cle) setDoute(null); }} {...props} />
       {doute === cle ? (
         <div className="tunnel-doute" data-large="" role="group" aria-label={doute === "nom" ? t.commande.nomDoute : t.commande.adresseDoute}>
@@ -179,16 +196,17 @@ export function CorrigerCommande({ numero, telephone, passee, adresse, retrait, 
         && adresseDouteuse({ ligne1: champs.ligne1, ligne2: champs.ligne2, ville: champs.ville, gouvernorat: gouvernorats.find((g) => g.code === champs.gouvernorat)?.nom }, gouvernorats.map((g) => g.nom))) return setDoute("ligne1");
     const { telephone: tel, recoit_nom, recoit_telephone, ...lieu } = voulu;
     // Au suivi, ni le téléphone ni celui qui reçoit ne s'écrivent : absents, ils ne changent pas.
-    void c.corriger(!adresse ? lieu : { ...lieu, telephone: tel, ...(retrait ? {} : { recoit_nom, recoit_telephone }), ...(carnet && auCarnet && autreLieu(champs, avant) ? { carnet: "oui" as const } : {}) });
+    void c.corriger(!adresse ? { ...lieu, ...(livrer ? { mode: "domicile" as const } : {}) } : livrer ? { ...lieu, telephone: tel, recoit_nom, recoit_telephone, mode: "domicile" } : { ...lieu, telephone: tel, ...(retrait ? {} : { recoit_nom, recoit_telephone }), ...(carnet && auCarnet && !livrer && autreLieu(champs, avant) ? { carnet: "oui" as const } : {}) });
   }
   return (
-    <form className="corriger corriger-ouvert espace-formulaire" noValidate aria-label={titre}
+    <form className="corriger corriger-ouvert espace-formulaire" noValidate aria-label={livrer ? t.corriger.livrer : titre}
       onSubmit={(e) => { e.preventDefault(); if (!envoi && !inchange) envoyer(); }}>
-      <p className="legende">{adresse ? t.corriger.texte : t.corriger.texteSuivi}</p>
+      <p className="legende">{livrer ? t.corriger.texteLivrer : adresse ? t.corriger.texte : t.corriger.texteSuivi}</p>
       {etat.nom === "accord" ? null : (
         <>
-          {champ("nom", t.commande.nom, { autoComplete: "name", maxLength: 80 })}
-          {adresse ? champ("telephone", t.commande.telephone, { type: "tel", inputMode: "tel", autoComplete: "tel", maxLength: 20 }) : null}
+          {/* La faire livrer : l'adresse seule, le nom et le téléphone y sont déjà. */}
+          {livrer ? null : champ("nom", t.commande.nom, { autoComplete: "name", maxLength: 80 })}
+          {adresse && !livrer ? champ("telephone", t.commande.telephone, { type: "tel", inputMode: "tel", autoComplete: "tel", maxLength: 20 }) : null}
           {retrait ? null : (
             <>
               {champ("ligne1", t.commande.adresse, { autoComplete: "address-line1", maxLength: 200 })}
@@ -217,7 +235,7 @@ export function CorrigerCommande({ numero, telephone, passee, adresse, retrait, 
                   {champ("recoit_telephone", t.recoit.telephone, { type: "tel", inputMode: "tel", autoComplete: "off", maxLength: 20 })}
                 </>
               ) : null}
-              {carnet && autreLieu(champs, avant) ? (
+              {carnet && !livrer && autreLieu(champs, avant) ? (
                 <label className="espace-case">
                   <input type="checkbox" checked={auCarnet} onChange={(e) => setAuCarnet(e.target.checked)} />
                   <span>{t.corriger.carnet}</span>
@@ -227,10 +245,10 @@ export function CorrigerCommande({ numero, telephone, passee, adresse, retrait, 
           )}
         </>
       )}
-      <Suite c={c} onRevenir={c.reprendre} />
+      <Suite c={c} livrer={livrer} onRevenir={livrer ? () => { c.reprendre(); setOuvert(false); } : c.reprendre} />
       {etat.nom === "accord" ? null : (
         <div className="compte-supprimer-actions">
-          <button type="submit" className="btn btn-primaire" disabled={envoi || inchange} aria-busy={envoi || undefined}>{envoi ? t.corriger.envoi : t.corriger.enregistrer}</button>
+          <button type="submit" className="btn btn-primaire" disabled={envoi || inchange} aria-busy={envoi || undefined}>{livrer ? t.corriger.voirFrais : envoi ? t.corriger.envoi : t.corriger.enregistrer}</button>
           <button type="button" className="btn btn-second" disabled={envoi} onClick={() => { c.reprendre(); setOuvert(false); }}>{t.corriger.fermer}</button>
         </div>
       )}

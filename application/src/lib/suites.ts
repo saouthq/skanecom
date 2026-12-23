@@ -11,7 +11,7 @@ import { formatePrix } from "./prix";
 
 /** La facture au nom d'une société : demandée ; faite (son numéro, SkanFact) ; remise. */
 export type FactureDite = { societe: string; numero: string | null; remise_le: string | null };
-export type Changement = { le: string; quoi: "adresse" | "contact" | "articles" | "magasin"; /** « client » : corrigé par lui (…_a_qui_on_livre). */ par?: string | null; avant?: string; apres?: string; total_avant?: number; total_apres?: number };
+export type Changement = { le: string; quoi: "adresse" | "contact" | "articles" | "magasin" | "livraison"; /** « client » : corrigé par lui (…_a_qui_on_livre). */ par?: string | null; avant?: string; apres?: string; total_avant?: number; total_apres?: number };
 /** `correction` : ce que le client a corrigé lui-même ; la boutique le lit, lui seulement si elle y a répondu. */
 export type GenreDemande = "relance" | "non_recue" | "retard" | "echange" | "message" | "correction";
 export type DemandeDite = {
