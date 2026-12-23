@@ -44,7 +44,9 @@ export function ZonePhoto({ id, name, aideId }: { id: string; name: string; aide
           <span className="zp-invite">
             <span className="cf-icone" aria-hidden="true"><Icone nom="photo" taille={20} /></span>
             <strong>{vue ? "Photo choisie" : "Ajouter une photo"}</strong>
-            <span>{vue ? "Touchez pour en choisir une autre" : "Touchez pour la choisir dans votre galerie"}</span>
+            <span className="zp-au-doigt">{vue ? "Touchez pour en choisir une autre" : "Touchez pour la choisir dans votre galerie"}</span>
+            {/* À la souris : ni galerie ni appareil photo ; le champ couvre la zone, une photo glissée dessus est prise. */}
+            <span className="zp-a-la-souris">{vue ? "Cliquez pour en choisir une autre" : "Cliquez pour la choisir, ou glissez-la ici"}</span>
           </span>
         )}
       </div>

@@ -23,7 +23,11 @@
 .zp-appareil { position: relative; cursor: pointer; }
 .zp-appareil:focus-within { box-shadow: var(--ui-anneau); }
 /* À l'ordinateur, pas d'appareil photo : on choisit un fichier, ou on le glisse sur la zone. */
-@media (hover: hover) and (pointer: fine) { .zp-appareil { display: none; } }
+.zp-a-la-souris { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .console .zp-gestes .zp-appareil, .zp-au-doigt { display: none; }
+  .zp-a-la-souris { display: inline; }
+}
 
 .np-prix { max-inline-size: 16rem; }
 .np-plus { border-block-start: 1px solid var(--ui-bord-leger); padding-block-start: .25rem; }
