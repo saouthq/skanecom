@@ -169,11 +169,11 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
   },
   versements: {
     titre: "Versements des livreurs",
-    aide: "Un versement par ligne : le livreur, le reçu, l'attendu, l'écart, les colis couverts.",
+    aide: "Un versement par ligne : le livreur, le reçu, l'attendu, ses frais, l'écart, les colis couverts.",
     colonnes: [
       { cle: "recu_le", titre: "Reçu le", format: "jour" }, { cle: "transporteur", titre: "Transporteur" },
       { cle: "recu", titre: "Reçu", format: "montant" }, { cle: "attendu", titre: "Attendu", format: "montant" },
-      { cle: "ecart", titre: "Écart", format: "montant" }, { cle: "colis", titre: "Colis", format: "nombre" },
+      { cle: "frais", titre: "Frais du livreur", format: "montant" }, { cle: "ecart", titre: "Écart", format: "montant" }, { cle: "colis", titre: "Colis", format: "nombre" },
       { cle: "commandes", titre: "Commandes" }, { cle: "reference", titre: "Référence" }, { cle: "note", titre: "Note" },
       { cle: "auteur", titre: "Saisi par" }, { cle: "saisi_le", titre: "Saisi le", format: "date" },
       { cle: "annule_le", titre: "Annulé le", format: "date" },

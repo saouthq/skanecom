@@ -531,7 +531,8 @@ export default async function FicheCommande({
   const { data: lueMarge } = achats.lisible
     ? await sb.rpc("gestion_marge_commande", { p_boutique_id: boutique.boutique_id, p_numero: f.numero })
     : { data: null };
-  const marge = lueMarge as MargeCommande | null;
+  // Annulée ou refusée, elle n'a rien rapporté : pas de marge à montrer (bêta, Slim S017).
+  const marge = f.statut === "annulee" || f.statut === "refusee" ? null : lueMarge as MargeCommande | null;
   // Qui s'en occupe (la répartition dans l'équipe, migration 125500).
   const { data: lusPrise } = await sb.rpc("gestion_prise_en_charge", { p_boutique_id: boutique.boutique_id, p_numero: f.numero });
   const prise = lusPrise as { pris_par: string | null; pris_le: string | null; moi: string; peut_confier: boolean; equipe: { user_id: string; email: string; role: string }[] } | null;

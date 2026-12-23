@@ -3,7 +3,7 @@
 import { useId, useMemo, useState } from "react";
 import { formateMontant, formatePrix } from "@/lib/prix";
 import { millimes } from "@/lib/console/import";
-import { joursDepuis, type ColisARecevoir } from "@/lib/gestion/encaissements";
+import { compteDuVersement, joursDepuis, type ColisARecevoir } from "@/lib/gestion/encaissements";
 
 /* ============================================================================
    UN VERSEMENT D'UN LIVREUR — rapprocher son bordereau des colis livrés.
@@ -11,7 +11,9 @@ import { joursDepuis, type ColisARecevoir } from "@/lib/gestion/encaissements";
    On part de rien : aucun colis coché, aucun montant. C'est le contrôle :
    le commerçant coche ce que couvre le bordereau, tape ce qu'il a reçu, et
    l'écart se lit (« −15,000 TND » si le livreur a retenu des frais ou
-   oublié un colis). Proposer « tout, le compte est bon » le faisait valider
+   oublié un colis). Ce qu'il garde par colis se dit une fois : le versement
+   suivant le propose déjà, et l'écart ne montre plus que l'argent qui manque
+   (bêta, Slim S013). Proposer « tout, le compte est bon » le faisait valider
    sans rien vérifier.
 
    Pour aller vite avec beaucoup de colis :
@@ -42,12 +44,15 @@ export function FormVersement({
   action,
   transporteur,
   commandes,
+  fraisColis = null,
   aujourdhui,
   maintenant,
 }: {
   action: string;
   transporteur: string | null;
   commandes: ColisARecevoir[];
+  /** Ce qu'il garde par colis, dit à son dernier versement. */
+  fraisColis?: number | null;
   /** AAAA-MM-JJ, à l'heure de Tunis : la date proposée, et la plus tardive. */
   aujourdhui: string;
   /** L'heure du rendu serveur (ms) : les « il y a N j » ne bougent pas à l'hydratation. */
@@ -56,6 +61,7 @@ export function FormVersement({
   const id = useId();
   const [coches, setCoches] = useState<Set<string>>(() => new Set());
   const [saisi, setSaisi] = useState("");
+  const [garde, setGarde] = useState(fraisColis === null ? "" : formateMontant(fraisColis));
   const [jusquAu, setJusquAu] = useState("");
   const [coller, setColler] = useState<string | null>(null);
   const [collage, setCollage] = useState<{ trouves: number; inconnus: string[] } | null>(null);
@@ -73,8 +79,10 @@ export function FormVersement({
   const attendu = commandes.filter((c) => coches.has(c.numero)).reduce((s, c) => s + c.total_millimes, 0);
   const recu = saisi.trim() ? millimes(saisi) : null;
   const lisible = recu !== null && !Number.isNaN(recu);
-  const ecart = lisible ? recu - attendu : null;
   const n = coches.size;
+  const parColis = garde.trim() ? millimes(garde) : null;
+  const gardeLisible = parColis === null || !Number.isNaN(parColis);
+  const { frais, aRendre, ecart } = compteDuVersement(attendu, n, gardeLisible ? parColis : null, lisible ? recu : null);
   const tous = n === commandes.length;
 
   const poser = (numeros: string[], oui: boolean) =>
@@ -191,9 +199,14 @@ export function FormVersement({
       <div className="ec-bas">
         <div className="ec-saisie">
           <div className="champ">
-            <label htmlFor={`${id}-recu`}>Montant reçu <span className="facultatif">TND, celui du bordereau</span></label>
+            <label htmlFor={`${id}-garde`}>Il garde, par colis <span className="facultatif">TND</span></label>
+            <input id={`${id}-garde`} className="tabular-nums" name="frais_colis" inputMode="decimal" autoComplete="off" placeholder="ses frais : 7,000"
+                   value={garde} onChange={(e) => setGarde(e.target.value)} aria-invalid={gardeLisible ? undefined : true} aria-describedby={`${id}-bilan`} />
+          </div>
+          <div className="champ">
+            <label htmlFor={`${id}-recu`}>Montant reçu <span className="facultatif">TND</span></label>
             <input id={`${id}-recu`} className="tabular-nums" name="recu" inputMode="decimal" autoComplete="off" required
-                   placeholder={attendu ? `attendu : ${formateMontant(attendu)}` : "cochez d'abord les colis"}
+                   placeholder={attendu ? `à rendre : ${formateMontant(aRendre)}` : "cochez d'abord les colis"}
                    value={saisi} onChange={(e) => setSaisi(e.target.value)} aria-describedby={`${id}-bilan`} />
           </div>
           <div className="champ">
@@ -208,12 +221,13 @@ export function FormVersement({
         <div className="ec-pied">
           <p id={`${id}-bilan`} className="ec-bilan" aria-live="polite">
             <span>{n} colis · attendu <b className="tabular-nums">{formateMontant(attendu)}</b></span>
+            {frais ? <span>ses frais <b className="tabular-nums">−{formateMontant(frais)}</b> · à rendre <b className="tabular-nums">{formateMontant(aRendre)}</b></span> : null}
             <span>Reçu <b className="tabular-nums">{lisible ? formateMontant(recu) : "—"}</b></span>
             <span className="ec-ecart" data-sens={n === 0 || ecart === null ? "attente" : ecart === 0 ? "nul" : ecart < 0 ? "moins" : "plus"}>
-              {n === 0 ? "Cochez les colis du bordereau" : ecart === null ? "Tapez le montant reçu" : ecart === 0 ? "Le compte est bon" : `Écart ${ecart > 0 ? "+" : ""}${formateMontant(ecart)} TND`}
+              {n === 0 ? "Cochez les colis du bordereau" : ecart === null ? "Tapez le montant reçu" : ecart === 0 ? "Le compte est bon" : ecart < 0 && parColis !== null ? `Il manque ${formateMontant(-ecart)} TND` : `Écart ${ecart > 0 ? "+" : ""}${formateMontant(ecart)} TND`}
             </span>
           </p>
-          <button type="submit" className="btn btn-primaire" disabled={n === 0 || !lisible}>
+          <button type="submit" className="btn btn-primaire" disabled={n === 0 || !lisible || !gardeLisible}>
             Enregistrer le versement{n > 0 ? ` (${n} colis)` : ""}
           </button>
         </div>

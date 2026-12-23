@@ -143,6 +143,12 @@ describe("ventilation : où est l'argent livré", () => {
     expect(ventilation(argent({ a_regler_millimes: 74000 }))[2]).toEqual(["À régler par les professionnels", 74000]);
   });
 
+  test("ses frais dits au versement : une ligne pour eux, une pour ce qui manque (bêta, Slim S013)", () => {
+    expect(ventilation(argent({ dont_frais_millimes: 42000 })).slice(2, 4)).toEqual([["Frais des livreurs", 42000], ["Manque aux versements", 8000]]);
+    expect(ventilation(argent({ dont_frais_millimes: 50000 })).map(([l]) => l)).not.toContain("Manque aux versements");
+    expect(ventilation(argent({ dont_frais_millimes: 52000 }))[3]).toEqual(["Reçu en trop", -2000]);
+  });
+
   test("les lignes font le livré : le reçu est ce qui est entré, le rendu en ressort (15,500 livrés dont 4,900 rendus)", () => {
     expect(ventilation(argent()).reduce((s, [, m]) => s + m, 0)).toBe(500000);
     expect(ventilation(argent({ livre_millimes: 10600, recu_millimes: 10600, chez_livreurs_millimes: 0, retenu_millimes: 0, rembourse_millimes: 4900 })))

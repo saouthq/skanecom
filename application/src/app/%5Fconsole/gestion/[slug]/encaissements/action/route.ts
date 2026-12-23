@@ -42,6 +42,23 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     return vers(`${page}?fait=annule${ici}#t-versements`);
   }
 
+  // Un versement incomplet : ce qui arrive après coup, ou ce qu'on n'attend plus (bêta, Slim S025).
+  if (texte("geste") === "completer") {
+    const montant = millimes(texte("montant") ?? "");
+    if (montant === null || Number.isNaN(montant)) return versAvecErreur(page, messageEncaissement("montant", ""), suite);
+    const { data, error } = await sb.rpc("gestion_completer_versement", {
+      p_boutique_id: boutique.boutique_id, p_versement_id: texte("versement"), p_montant_millimes: montant, p_recu_le: texte("recu_le"),
+    });
+    if (error) return versAvecErreur(page, messageEncaissement(error.hint, error.message), suite);
+    const r = data as { montant_millimes: number; reste_millimes: number };
+    return vers(`${page}?fait=complete&montant=${r.montant_millimes}&reste=${r.reste_millimes}${ici}#t-versements`);
+  }
+  if (texte("geste") === "solder") {
+    const { error } = await sb.rpc("gestion_solder_versement", { p_boutique_id: boutique.boutique_id, p_versement_id: texte("versement") });
+    if (error) return versAvecErreur(page, messageEncaissement(error.hint, error.message), suite);
+    return vers(`${page}?fait=solde${ici}#t-versements`);
+  }
+
   if (texte("geste") === "regler" || texte("geste") === "annuler_reglement") {
     // Noté depuis la fiche d'une commande : on y revient.
     const numero = new URL(req.url).searchParams.get("depuis");
@@ -70,6 +87,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
 
   const recu = millimes(texte("recu") ?? "");
   if (recu === null || Number.isNaN(recu)) return versAvecErreur(page, messageEncaissement("montant", ""), suite);
+  // Ce qu'il garde par colis : vide, on ne le dit pas (l'écart le mêle alors au reste).
+  const frais = texte("frais_colis") === null ? null : millimes(texte("frais_colis")!);
+  if (frais !== null && Number.isNaN(frais)) return versAvecErreur(page, messageEncaissement("frais", ""), suite);
   const { data, error } = await sb.rpc("gestion_enregistrer_versement", {
     p_boutique_id: boutique.boutique_id,
     p_transporteur: texte("transporteur"),
@@ -78,8 +98,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     p_recu_le: texte("recu_le") ?? "",
     p_reference: texte("reference"),
     p_note: texte("note"),
+    ...(frais !== null ? { p_frais_colis_millimes: frais } : {}),
   });
   if (error) return versAvecErreur(page, messageEncaissement(error.hint, error.message), suite);
   const r = data as { nombre: number; ecart_millimes: number };
-  return vers(`${page}?fait=verse&n=${r.nombre}&ecart=${r.ecart_millimes}${ici}#t-versements`);
+  const manque = frais !== null && r.ecart_millimes < 0 ? `&manque=${-r.ecart_millimes}` : "";
+  return vers(`${page}?fait=verse&n=${r.nombre}&ecart=${r.ecart_millimes}${manque}${ici}#t-versements`);
 }

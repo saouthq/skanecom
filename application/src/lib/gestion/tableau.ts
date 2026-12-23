@@ -34,7 +34,10 @@ export type ArgentLivre = {
   chez_livreurs_millimes: number;
   /** Livré à un client professionnel qui règle à échéance, et pas encore réglé. */
   a_regler_millimes?: number;
+  /** Attendu moins reçu sur les versements : ce que le livreur garde par colis, et ce qui manque. */
   retenu_millimes: number;
+  /** Parmi le retenu : ses frais, convenus au versement (…_frais_du_livreur). */
+  dont_frais_millimes?: number;
   rembourse_millimes: number;
   /** Livré et payé avec un avoir : aucun dinar n'est entré (…_avoir_au_bout). */
   par_avoir_millimes?: number;
@@ -43,9 +46,14 @@ export type ArgentLivre = {
   deduit_millimes?: number;
 };
 
+/** Ce qui a été remis aux clients entre deux dates, retours déduits (private.remis_entre) : compté au jour de la
+ *  livraison, pas à celui de la commande (bêta, Slim S029 : un colis livré hier manquait aux « 7 jours »). */
+export type Remis = { nombre: number; montant_millimes: number };
+
 export type Tableau = {
   jours: number;
   argent?: ArgentLivre;
+  remis: { courante: Remis; precedente: Remis };
   du: string;
   au: string;
   courante: Partial<Synthese>;
@@ -118,6 +126,7 @@ export type ChiffresPeriode = {
   recues: number; livrees: number; refusees: number; annulees: number; en_cours: number;
   encaisse_millimes: number; en_cours_millimes: number; perdu_millimes: number; panier_moyen_millimes: number;
   argent?: ArgentLivre;
+  remis: Remis;
 };
 
 /** [libellé, millimes] : reçu, chez les livreurs, retenu, rendu ; seulement ce qui n'est pas nul. Les lignes font le
@@ -129,12 +138,16 @@ export function ventilation(a: ArgentLivre | undefined): [string, number][] {
   const parAvoir = a.par_avoir_millimes ?? 0;
   const renduAvoir = a.rendu_avoir_millimes ?? 0;
   const deduit = a.deduit_millimes ?? 0;
+  const frais = a.dont_frais_millimes ?? 0;
+  const reste = a.retenu_millimes - frais;
   return ([
     ["Reçu", a.recu_millimes + a.rembourse_millimes - parAvoir - deduit],
     ["Payé avec un avoir", parAvoir],
     ["Chez les livreurs", a.chez_livreurs_millimes],
     ["À régler par les professionnels", a.a_regler_millimes ?? 0],
-    ["Retenu par les livreurs", a.retenu_millimes],
+    ["Frais des livreurs", frais],
+    // Ses frais dits, le reste est de l'argent qui manque (ou de trop) ; jamais dits, on ne sait pas les séparer.
+    [!frais ? "Retenu par les livreurs" : reste > 0 ? "Manque aux versements" : "Reçu en trop", reste],
     ["Rendu aux clients", -(a.rembourse_millimes - renduAvoir - deduit)],
     ["Rendu en avoir", -renduAvoir],
   ] as [string, number][]).filter(([, m]) => Number(m) !== 0);

@@ -90,7 +90,9 @@ export default async function TableauDeBord({
   const canaux = (t.canaux ?? []).filter((c) => c.commandes > 0);
   const canauxTotal = canaux.reduce((n, c) => n + c.commandes, 0);
   const montrerCanaux = canaux.some((c) => c.canal !== "vitrine");
-  const vide = !c.recues;
+  // Livré sur la période, au jour de la remise : une commande d'avant y compte (bêta, Slim S029).
+  const remis = t.remis.courante;
+  const vide = !c.recues && !remis.nombre;
   const enRoute = (c.en_cours ?? 0) - (c.a_confirmer ?? 0);
   const carteObjectif = ici ? null : <ObjectifMois o={objectif} slug={slug} peutFixer={PEUT_FIXER.includes(boutique.role)} />;
 
@@ -98,7 +100,7 @@ export default async function TableauDeBord({
     <>
       <EnTetePage
         titre="Tableau de bord"
-        description={`Du ${JOUR.format(new Date(t.du))} au ${JOUR.format(new Date(t.au))} : les commandes passées sur la période, et ce qu'elles sont devenues.`}
+        description={`Du ${JOUR.format(new Date(t.du))} au ${JOUR.format(new Date(t.au))} : ce qui a été livré ces jours-là, et ce que sont devenues les commandes passées.`}
         actions={<>
           {achats.lisible ? <Link className="btn btn-second" href={`/gestion/${slug}/marges`}><Icone nom="tendance" taille={16} /> Marges</Link> : null}
           <nav className="segments tb-periodes" aria-label="Période">
@@ -134,19 +136,20 @@ export default async function TableauDeBord({
       ) : (
         <div className="pile">
           {/* ---------------- Les quatre chiffres ---------------- */}
-          <section className="tb-chiffres" aria-label="Les chiffres de la période">
+          <section className="tb-chiffres tb-quatre" aria-label="Les chiffres de la période">
             <article className="carte tb-chiffre tb-chiffre-fort">
               {/* Livré, pas « encaissé » : le livreur a l'argent d'un colis livré tant qu'il ne l'a pas reversé
                   (revue de Luna n° 2, P2). Dessous, ce qui en est vraiment arrivé. */}
               <p className="tb-libelle">Livré</p>
-              <p className="tb-valeur"><Compteur valeur={c.encaisse_millimes ?? 0} format="montant" /> <span>TND</span></p>
-              <p className="tb-detail">{c.livrees} commande{(c.livrees ?? 0) > 1 ? "s" : ""} livrée{(c.livrees ?? 0) > 1 ? "s" : ""}</p>
+              <p className="tb-valeur"><Compteur valeur={remis.montant_millimes} format="montant" /> <span>TND</span></p>
+              <p className="tb-detail">{remis.nombre} commande{remis.nombre > 1 ? "s" : ""} livrée{remis.nombre > 1 ? "s" : ""} sur la période</p>
               {ventilation(t.argent).length > 1 || t.argent?.a_regler_millimes ? (
                 <ul className="tb-ventilation" role="list" aria-label="Ce qu'est devenu le livré">
                   {ventilation(t.argent).map(([l, m]) => <li key={l}><span>{l}</span><b className="tabular-nums">{formateMontant(m)}</b></li>)}
                 </ul>
               ) : null}
-              <Evolution maintenant={c.encaisse_millimes} avant={p.encaisse_millimes} />
+              <Evolution maintenant={remis.montant_millimes} avant={t.remis.precedente.montant_millimes} />
+              {ici ? null : <p className="tb-detail"><Link href={`/gestion/${slug}/encaissements/mois`}>Le mois en argent</Link></p>}
             </article>
             <article className="carte tb-chiffre">
               <p className="tb-libelle">Commandes reçues</p>
@@ -296,7 +299,7 @@ export default async function TableauDeBord({
                 </div>
               </div>
               {t.produits.length === 0 ? (
-                <p className="discret tb-rien">Aucune commande livrée sur la période.</p>
+                <p className="discret tb-rien">{remis.nombre ? "Les articles livrés sur la période sont tous revenus." : "Aucune commande livrée sur la période."}</p>
               ) : (
                 <ol className="tb-produits" role="list">
                   {t.produits.map((x, i) => (
@@ -346,7 +349,7 @@ export default async function TableauDeBord({
         <div className="carte-tete">
           <div>
             <h2 id="tb-periode" className="carte-titre-icone"><Icone nom="calendrier" /> Une période précise</h2>
-            <p>Les commandes passées entre deux dates, et ce qu&apos;elles sont devenues : pour le comptable, pour un bilan de quinzaine.</p>
+            <p>Ce qui a été livré entre deux dates, et ce que sont devenues les commandes passées : pour le comptable, pour un bilan de quinzaine.</p>
           </div>
         </div>
         <form method="get" action={`/gestion/${slug}/tableau#periode`} className="tb-periode-form">
@@ -363,12 +366,12 @@ export default async function TableauDeBord({
               Du {JOUR_ENTIER.format(new Date(periode.du))} au {JOUR_ENTIER.format(new Date(periode.au))}
               <span className="discret"> · {periode.jours.toLocaleString("fr-FR")} jour{periode.jours > 1 ? "s" : ""}</span>
             </p>
-            {periode.recues === 0 ? (
-              <p className="discret">Aucune commande passée sur cette période.</p>
+            {periode.recues === 0 && periode.remis.nombre === 0 ? (
+              <p className="discret">Aucune commande passée ni livrée sur cette période.</p>
             ) : (
               <>
                 <dl className="tb-periode-chiffres">
-                  <div><dt>Livré</dt><dd className="tabular-nums">{formateMontant(periode.encaisse_millimes)} <span>TND</span></dd><dd className="discret">{periode.livrees} commande{periode.livrees > 1 ? "s" : ""} livrée{periode.livrees > 1 ? "s" : ""}</dd>{ventilation(periode.argent).length > 1 ? <dd className="discret">{ventilation(periode.argent).map(([l, m]) => `${l.toLowerCase()} ${formateMontant(m)}`).join(" · ")}</dd> : null}</div>
+                  <div><dt>Livré</dt><dd className="tabular-nums">{formateMontant(periode.remis.montant_millimes)} <span>TND</span></dd><dd className="discret">{periode.remis.nombre} commande{periode.remis.nombre > 1 ? "s" : ""} livrée{periode.remis.nombre > 1 ? "s" : ""} ces jours-là</dd>{ventilation(periode.argent).length > 1 ? <dd className="discret">{ventilation(periode.argent).map(([l, m]) => `${l.toLowerCase()} ${formateMontant(m)}`).join(" · ")}</dd> : null}</div>
                   <div><dt>Commandes passées</dt><dd className="tabular-nums">{periode.recues.toLocaleString("fr-FR")}</dd><dd className="discret">panier moyen {formateMontant(periode.panier_moyen_millimes)} TND</dd></div>
                   <div><dt>Encore en cours</dt><dd className="tabular-nums">{periode.en_cours}</dd><dd className="discret">{periode.en_cours ? `${formateMontant(periode.en_cours_millimes)} TND à venir` : "tout est arrivé au bout"}</dd></div>
                   <div><dt>Refusées · annulées</dt><dd className="tabular-nums">{periode.refusees} · {periode.annulees}</dd><dd className="discret">{periode.refusees ? `${formateMontant(periode.perdu_millimes)} TND refusés à la livraison` : "aucun refus"}</dd></div>

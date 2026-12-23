@@ -61,6 +61,7 @@ export default async function PageMarges({ params }: { params: Promise<{ slug: s
         avant={<Link href={`/gestion/${slug}/tableau`}><Icone nom="retour" taille={14} /> Tableau de bord</Link>}
         titre="Marges"
         description="Ce que rapportent les commandes livrées : leur prix de vente hors taxe moins le prix d'achat HT des articles, au moment de la commande. Une remise baisse la vente, un retour compte le mois où il est fait. Frais de livraison à part."
+        actions={<Link className="btn btn-second" href={`/gestion/${slug}/encaissements/mois`}><Icone nom="billet" taille={16} /> Le mois en argent</Link>}
       />
       <div className="pile">
         <div className="mg-tuiles">

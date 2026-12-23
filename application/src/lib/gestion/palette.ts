@@ -52,6 +52,7 @@ const FONCTIONS: Fonction[] = [
   { titre: "Importer un fichier (Excel)", icone: "importer", ou: "/produits/importer", mots: "import importer excel csv fichier caisse cahier" },
   { titre: "Stock à une date", icone: "calendrier", ou: "/encaissements/stock", mots: "inventaire fin annee 31 decembre comptable valeur stock etat bilan" },
   { titre: "Marges et TVA", icone: "graphique", ou: "/marges", mots: "marge benefice prix achat tva gain" },
+  { titre: "Le mois en argent (ce qu'il reste)", icone: "billet", ou: "/encaissements/mois", mots: "mois argent gagne gain benefice bilan reste chiffre affaires profit resultat" },
   { titre: "Vos données à télécharger", icone: "fichier", ou: "/reglages/donnees", mots: "export exporter telecharger donnees sauvegarde" },
   { titre: "Journal des changements", icone: "journal", ou: "/reglages/journal", mots: "journal historique changement qui a change" },
   { titre: "Inviter quelqu'un dans l'équipe", icone: "equipe", ou: "/equipe", mots: "equipe inviter employe role acces collegue mot de passe" },

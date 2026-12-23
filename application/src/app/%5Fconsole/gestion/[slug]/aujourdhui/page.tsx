@@ -291,6 +291,12 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
       : []),
     ...tachesSuites.filter((x) => !x.alerte),
     ...(vitrineSeule ? [] : tacheDemandes),
+    // Un versement incomplet : l'argent manque encore, le livreur doit le rendre (bêta, Slim S025).
+    ...(en?.manque?.nombre
+      ? [{ cle: "manque", nombre: en.manque.nombre, icone: "billet" as NomIcone, href: `${base}/encaissements#t-versements`, alerte: true,
+          titre: en.manque.nombre > 1 ? "Versements incomplets" : "Versement incomplet",
+          detail: `Il manque ${formateMontant(en.manque.millimes)} TND : réclamez-les au livreur, puis notez ce qui arrive.` }]
+      : []),
     ...(encaisse && encaisse.colis
       ? [{ cle: "encaissements", nombre: encaisse.colis, icone: "billet" as NomIcone, href: `${base}/encaissements`, enCours: true, alerte: encaisse.enRetard,
           titre: "Argent chez les livreurs",

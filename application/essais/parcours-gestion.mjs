@@ -2004,6 +2004,46 @@ if (section("2")) {
     verifie((await page.locator(".ec-groupe").first().locator(".ec-colis-ligne").count()) === colis, "ses colis redeviennent à recevoir");
   });
 
+  await etape("ce que garde le livreur, ce qui manque, et le mois en argent (bêta, Slim S013, S025, S035)", async () => {
+    await page.goto(`${C}/gestion/maymar/encaissements`, { waitUntil: "networkidle" });
+    const groupe = page.locator(".ec-groupe").first();
+    const colis = await groupe.locator(".ec-colis-ligne").count();
+    const total = Number((await groupe.locator(".ec-groupe-total").innerText()).replace(/[^\d,]/g, "").replace(",", "."));
+    const dinars = (n) => n.toFixed(3).replace(".", ",");
+    await clic(page, groupe.locator(".ec-tout"));
+    await groupe.locator("input[name=frais_colis]").fill("7");
+    await groupe.locator("input[name=recu]").fill(dinars(total - 7 * colis - 9));
+    verifie((await groupe.locator(".ec-bilan").innerText()).includes("Il manque 9,000 TND"), "ses 7 dinars par colis dits, il ne reste que l'argent qui manque");
+    await groupe.locator("input[name=reference]").fill("VIR-INCOMPLET");
+    await capture(page, "gestion-encaissements-frais", true);
+    await envoie(groupe.getByRole("button", { name: /Enregistrer le versement/ }));
+    await page.waitForURL(/fait=verse/);
+    const saisi = page.locator(".ec-versement", { hasText: "VIR-INCOMPLET" });
+    verifie((await saisi.innerText()).includes("Il manque 9,000 TND"), "au journal, le versement dit ce qui manque");
+    await capture(page, "gestion-versement-incomplet", true);
+    await page.goto(`${C}/gestion/maymar/aujourdhui`, { waitUntil: "networkidle" });
+    verifie((await page.locator("main").innerText()).includes("Versement incomplet"), "et Aujourd'hui le rappelle");
+    await page.goto(`${C}/gestion/maymar/encaissements`, { waitUntil: "networkidle" });
+    await envoie(saisi.getByRole("button", { name: "Ajouter au versement" }));
+    await page.waitForURL(/fait=complete/);
+    verifie(/Le compte est bon/.test(await saisi.innerText()) && /dont\s9,000\sTND/.test(await saisi.innerText()), "les 9 dinars arrivent : ils s'ajoutent au même versement, rien ne manque plus");
+    await clic(page, page.getByRole("link", { name: "Le mois en argent" }));
+    await page.waitForURL(/encaissements\/mois/);
+    const valeurs = (await page.locator(".bm-table tbody td").allInnerTexts()).map((x) => Number(x.replace(/[\s\u202f\u00a0]/g, "").replace("−", "-").replace(",", ".")));
+    const reste = Number((await page.locator(".bm-table tfoot td").innerText()).replace(/[^\d,−]/g, "").replace("−", "-").replace(",", "."));
+    verifie(valeurs.length >= 2 && Math.abs(valeurs.reduce((n, x) => n + x, 0) - reste) < 0.001, `le mois, ligne par ligne : la somme fait ce qu'il reste (${reste} TND)`);
+    verifie((await page.locator(".bm-table").innerText()).includes("Ce que gardent les livreurs"), "ce que gardent les livreurs en est déduit");
+    verifie(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "rien ne déborde en largeur");
+    await capture(page, "gestion-mois-en-argent", true);
+    // Tout remettre comme avant : la suite compte ces colis.
+    await page.goto(`${C}/gestion/maymar/encaissements`, { waitUntil: "networkidle" });
+    await clic(page, saisi.locator("summary"));
+    await clic(page, saisi.getByRole("button", { name: "Annuler ce versement" }));
+    await envoie(saisi.getByRole("button", { name: "Oui, annuler le versement" }));
+    await page.waitForURL(/fait=annule/);
+    verifie((await page.locator(".ec-groupe").first().locator(".ec-colis-ligne").count()) === colis, "annulé, ses colis redeviennent à recevoir");
+  });
+
   await etape("les données de la boutique, dans un tableur", async () => {
     await page.goto(`${C}/gestion/maymar/reglages/donnees`, { waitUntil: "networkidle" });
     const donnees = page.locator("section:has(#t-donnees)");

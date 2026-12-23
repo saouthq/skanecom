@@ -64,7 +64,7 @@ select is((select concat_ws('|', c ->> 'total_millimes', c ->> 'rendu_millimes')
 select is(pg_temp.argent(), '87000|0|87000|0', 'livré 87, tout chez le livreur');
 select is(tests.indice(format($$ select public.gestion_enregistrer_versement(tests.id('A'), 'Sami', array[%L], 0, current_date) $$, (select numero from f where qui = 'e1'))), 'negatif', 'l''échange seul ne fait pas un versement');
 select is(public.gestion_enregistrer_versement(tests.id('A'), 'Sami', array[(select numero from f where qui = 'e1'), pg_temp.num('v1')], 87000, current_date) - 'id',
-  '{"nombre": 2, "recu_millimes": 87000, "ecart_millimes": 0, "attendu_millimes": 87000}'::jsonb, 'avec le premier colis : 87 attendus, 87 reçus');
+  '{"nombre": 2, "recu_millimes": 87000, "frais_millimes": 0, "ecart_millimes": 0, "attendu_millimes": 87000}'::jsonb, 'avec le premier colis : 87 attendus, 87 reçus');
 select is(pg_temp.argent(), '87000|87000|0|0', 'reçu 87, plus rien chez lui');
 
 -- Rendu par virement, ou au magasin : le livreur n'y est pour rien.

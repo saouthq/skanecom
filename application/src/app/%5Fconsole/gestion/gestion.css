@@ -1299,6 +1299,10 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .tb-chiffres-courts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 68rem) { .tb-chiffres-courts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .tb-chiffre { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: .375rem; align-content: start; }
+/* Le tableau de bord, quatre montants : quatre de front, deux par deux, un seul ; jamais trois et un tout seul. */
+.tb-quatre { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 40rem) { .tb-quatre { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 84rem) { .tb-quatre { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 /* Au téléphone, quatre chiffres courts (des nombres, pas des montants) vont
    deux par deux : la lettre (« Copier les adresses » un écran plus tôt), les
    visites (le graphique aussi). Le tableau de bord garde la pleine largeur. */
@@ -1322,7 +1326,7 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .tb-chiffre-fort { background: var(--ui-texte); border-color: var(--ui-texte); color: var(--ui-panneau); }
 .tb-chiffre-fort .tb-libelle, .tb-chiffre-fort .tb-detail, .tb-chiffre-fort .tb-valeur span:not([data-compteur]) { color: color-mix(in srgb, var(--ui-panneau) 72%, transparent); }
 .tb-chiffre-fort .tb-bon { color: #86EFAC; }
-.tb-chiffre-fort .tb-mauvais { color: #FCA5A5; }
+.tb-chiffre-fort :is(.tb-mauvais, .ec-retard) { color: #FCA5A5; }
 .tb-chiffre-fort .tb-neutre, .tb-chiffre-fort .tb-evolution .discret { color: color-mix(in srgb, var(--ui-panneau) 60%, transparent); }
 
 .tb-legende { display: flex; gap: 1rem; font-size: .75rem; color: var(--ui-texte-2); }
@@ -1468,9 +1472,10 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .ec-bas { position: sticky; inset-block-end: 0; z-index: 3; background: var(--ui-panneau); box-shadow: 0 -8px 20px -14px rgb(0 0 0 / .25); }
 .ec-colis-montant { font-size: .9375rem; font-weight: 600; white-space: nowrap; text-align: end; }
 .ec-saisie {
-  display: grid; grid-template-columns: minmax(9rem, 1fr) minmax(9rem, 1fr) minmax(12rem, 1.6fr); gap: 1rem;
+  display: grid; grid-template-columns: repeat(3, minmax(8.5rem, 1fr)) minmax(11rem, 1.4fr); gap: 1rem;
   padding: 1rem var(--ec-marge); border-block-start: 1px solid var(--ui-bord);
 }
+@media (min-width: 700px) and (max-width: 1099px) { .ec-saisie { grid-template-columns: 1fr 1fr; } }
 .ec-pied {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem;
   padding: .875rem var(--ec-marge); border-block-start: 1px solid var(--ui-bord); background: var(--ui-survol);
@@ -1495,7 +1500,6 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
   .ec-pied { gap: .5rem; padding-block: .5rem .625rem; }
   .ec-bilan { gap: .25rem .75rem; font-size: .8125rem; }
   .ec-pied .btn { min-block-size: 2.75rem; }
-  .ec-reference { grid-column: 1 / -1; }
   .ec-pied .btn { inline-size: 100%; }
   .ec-groupe-total { font-size: 1.125rem; justify-items: start; }
 }
@@ -1511,7 +1515,22 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .ec-versement-colis { margin-block-start: .375rem; font-size: .8125rem; }
 .ec-versement-colis > summary { cursor: pointer; color: var(--ui-texte-2); inline-size: fit-content; }
 .ec-numeros { display: flex; flex-wrap: wrap; gap: .25rem .75rem; margin: .5rem 0; }
+/* Ce qui manquait à un versement : ce qui en est arrivé depuis, et de quoi le noter. */
+.ec-complements { margin: .25rem 0 0; padding: 0; list-style: none; font-size: .8125rem; color: var(--ui-texte-2); }
+.ec-complement { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .625rem 1rem; margin-block-start: .625rem; padding: .75rem; border-radius: var(--ui-r-s, 8px); background: var(--ui-survol); }
+.ec-complement > form { display: flex; flex-wrap: wrap; align-items: end; gap: .625rem; }
+.ec-complement .champ { inline-size: 9.5rem; }
+.ec-complement .champ label { font-size: .8125rem; }
 .ec-annuler { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin-block-start: .5rem; padding: .625rem .75rem; border-radius: var(--ui-r-s, 8px); background: var(--ui-survol); }
+/* Au téléphone, l'état du versement passe dessous : la date se lisait « 23 dé… ». */
+@media (max-width: 480px) {
+  .console .ec-versement-tete { grid-template-columns: minmax(0, 1fr) auto; }
+  .ec-versement-tete > .ui-etat { grid-column: 1 / -1; justify-self: start; }
+  .ec-complement, .ec-complement > form { align-items: stretch; }
+  .ec-complement > form { inline-size: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+  .ec-complement .champ { inline-size: auto; min-inline-size: 0; }
+  .ec-complement > form > .btn { grid-column: 1 / -1; min-block-size: 2.75rem; }
+}
 
 /* ===================================================================
    LA RÉCEPTION D'UN ARRIVAGE — produit par produit, une quantité par
@@ -3884,7 +3903,7 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .tb-periode-resultat { display: grid; gap: .75rem; margin-block-start: 1rem; padding-block-start: 1rem; border-block-start: 1px solid var(--ui-bord-leger); justify-items: start; }
 .tb-periode-titre { margin: 0; font-weight: 600; }
 .tb-periode-chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .75rem 1.5rem; margin: 0; inline-size: 100%; }
-.tb-periode-chiffres > div { display: grid; gap: .125rem; }
+.tb-periode-chiffres > div { display: grid; gap: .125rem; align-content: start; }
 .tb-periode-chiffres dt { font-size: .75rem; color: var(--ui-texte-2); }
 .tb-periode-chiffres dd { margin: 0; }
 .tb-periode-chiffres dd:first-of-type { font-size: 1.375rem; font-weight: 600; letter-spacing: -.01em; }
@@ -4352,6 +4371,19 @@ label.em-ligne { cursor: pointer; }
 
 /* La TVA du mois : quatre colonnes de chiffres, celle à déclarer en gras. */
 .tva-mois { display: flex; flex-wrap: wrap; gap: .5rem; }
+/* Le mois en argent : ce qui entre, ce qui en sort, ce qu'il reste. */
+.bm-table { font-size: .9375rem; }
+.bm-table :is(th, td) { padding-block: .75rem; vertical-align: top; }
+.bm-table tbody th { font-weight: 500; white-space: normal; text-transform: none; letter-spacing: 0; color: var(--ui-texte); }
+.bm-table tbody th .discret { display: block; margin-block-start: .125rem; font-size: .8125rem; font-weight: 400; }
+.bm-table td { white-space: nowrap; font-weight: 600; }
+.bm-table tr[data-sens="moins"] td { font-weight: 500; color: var(--ui-texte-2); }
+.bm-table tfoot :is(th, td) { padding-block: 1rem .25rem; border-block-end: 0; border-block-start: 1px solid var(--ui-bord-fort); font-size: 1.125rem; font-weight: 650; color: var(--ui-texte); text-transform: none; letter-spacing: 0; }
+.bm-reserves { margin-block-start: 1.25rem; padding: .875rem 1rem; border-radius: var(--ui-r-s, 8px); background: var(--ui-survol); font-size: .8125rem; color: var(--ui-texte-2); }
+.bm-reserves h3 { margin: 0 0 .375rem; font-size: .8125rem; font-weight: 600; color: var(--ui-texte); }
+.bm-reserves ul { margin: 0; padding-inline-start: 1.125rem; list-style: disc; }
+.bm-reserves li + li { margin-block-start: .25rem; }
+.bm-reserves p { margin: .5rem 0 0; }
 /* Le stock à une date : les jours qu'on demande, puis un autre. */
 .sa-choix { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .75rem 1.5rem; }
 .sa-choix .tb-periode-form { margin: 0; }

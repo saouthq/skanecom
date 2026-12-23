@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { TRESORERIE, joursDepuis, messageEncaissement, nomTransporteur } from "@/lib/gestion/encaissements";
+import { TRESORERIE, compteDuVersement, etatVersement, joursDepuis, messageEncaissement, nomTransporteur } from "@/lib/gestion/encaissements";
 
 /* L'argent des livreurs : le nom d'un transporteur, l'ancienneté d'un colis
    à recevoir, qui tient la trésorerie, et les mots des refus. */
@@ -23,10 +23,12 @@ describe("joursDepuis : les jours écoulés, jamais négatifs", () => {
     expect(joursDepuis("", maintenant)).toBe(0);
   });
 
-  test("par tranches de 24 heures entières", () => {
+  test("les jours du calendrier de Tunis : livré hier soir, « il y a 1 j » dès ce matin (bêta, Slim S020)", () => {
     expect(joursDepuis("2026-12-05T08:00:00Z", maintenant)).toBe(0);
-    expect(joursDepuis("2026-12-04T12:00:00Z", maintenant)).toBe(1);
-    expect(joursDepuis("2026-12-04T12:00:01Z", maintenant)).toBe(0);
+    expect(joursDepuis("2026-12-04T12:00:01Z", maintenant)).toBe(1);
+    // 23 h 30 à Tunis le 4, 0 h 30 le 5 : la veille, puis le jour même.
+    expect(joursDepuis("2026-12-04T22:30:00Z", maintenant)).toBe(1);
+    expect(joursDepuis("2026-12-04T23:30:00Z", maintenant)).toBe(0);
     expect(joursDepuis("2026-11-21T12:00:00Z", maintenant)).toBe(14);
   });
 
@@ -70,5 +72,32 @@ describe("messageEncaissement : les mots des refus", () => {
     expect(messageEncaissement("autre", "Brut")).toBe("Brut");
     expect(messageEncaissement(undefined, "Brut")).toBe("Brut");
     expect(messageEncaissement(undefined, "")).toBe("L'enregistrement a échoué.");
+  });
+});
+
+describe("compteDuVersement : ce que le livreur garde, ce qu'il doit rendre", () => {
+  test("ses frais par colis dits une fois : l'écart ne montre plus que l'argent qui manque (bêta, Slim S013)", () => {
+    expect(compteDuVersement(200_000, 3, 7_000, 179_000)).toEqual({ frais: 21_000, aRendre: 179_000, ecart: 0 });
+    expect(compteDuVersement(200_000, 3, 7_000, 170_000)).toEqual({ frais: 21_000, aRendre: 179_000, ecart: -9_000 });
+  });
+  test("sans frais dits : l'écart se compte sur l'attendu", () => {
+    expect(compteDuVersement(200_000, 3, null, 195_000)).toEqual({ frais: 0, aRendre: 200_000, ecart: -5_000 });
+  });
+  test("rien de reçu encore : pas d'écart", () => {
+    expect(compteDuVersement(200_000, 3, 7_000, null).ecart).toBeNull();
+  });
+});
+
+describe("etatVersement : ce qui se lit au journal", () => {
+  const montant = (m: number) => `${m / 1000} TND`;
+  const v = (x: Partial<Parameters<typeof etatVersement>[0]>) => etatVersement({ ecart_millimes: 0, manque_millimes: 0, solde_le: null, annule_le: null, ...x }, montant);
+  test("il manque de l'argent : c'est ce qui se dit d'abord (S025)", () => {
+    expect(v({ ecart_millimes: -9_000, manque_millimes: 9_000 })).toEqual({ texte: "Il manque 9 TND", ton: "rouge" });
+  });
+  test("le compte y est", () => {
+    expect(v({}).ton).toBe("vert");
+  });
+  test("annulé passe avant le reste", () => {
+    expect(v({ annule_le: "2026-12-05", manque_millimes: 9_000 }).texte).toContain("nnulé");
   });
 });

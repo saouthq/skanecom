@@ -22,11 +22,13 @@ returns void language plpgsql as $$
 declare v_id uuid;
 begin
   insert into public.commandes (id, boutique_id, client_id, contact_nom, contact_telephone, livraison_ligne1, livraison_ville,
-                                livraison_gouvernorat, statut, total_millimes, created_at, confirmee_at, refus_origine)
+                                livraison_gouvernorat, statut, total_millimes, created_at, confirmee_at, refus_origine, livree_at)
   values (tests.nouvel_id(p_nom), tests.id('A'), tests.id('fiche_client_a'), 'Client A', '+21620000001', '1 rue de Rome', 'Tunis',
           p_gouv, p_statut, p_total, now() - make_interval(secs => p_jours_avant * 86400),
           case when p_confirmee_minutes is not null then now() - make_interval(secs => p_jours_avant * 86400) + make_interval(mins => p_confirmee_minutes) end,
-          case when p_statut = 'refusee' then 'client'::public.origine_refus end)
+          case when p_statut = 'refusee' then 'client'::public.origine_refus end,
+          -- Remise le lendemain de la commande.
+          case when p_statut = 'livree' then now() - make_interval(secs => (p_jours_avant - 1) * 86400) end)
   returning id into v_id;
   insert into public.commande_lignes (boutique_id, commande_id, variante_id, produit_nom, prix_unitaire_millimes, quantite, total_ligne_millimes)
   values (tests.id('A'), v_id, tests.id('variante_a'), 'Valise cabine', p_total / p_quantite, p_quantite, p_total);
