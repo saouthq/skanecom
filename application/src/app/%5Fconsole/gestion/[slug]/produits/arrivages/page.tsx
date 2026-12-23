@@ -144,7 +144,7 @@ function CarteArrivage({ a, base, action, maintenant, achat, lieux }: {
       {achat && (achat.fournisseur || montant > 0 || achat.reliquat_de_nom) ? (
         <p className="ar-achat">
           {achat.fournisseur ? <span><Icone nom="equipe" taille={14} /> {achat.fournisseur}</span> : null}
-          {montant > 0 ? <span>Commande de <Prix millimes={montant} /> au prix d&apos;achat</span> : null}
+          {montant > 0 ? <span>Commande de <Prix millimes={montant} /> HT au prix d&apos;achat</span> : null}
           {achat.reliquat_de_nom ? <span className="ar-reliquat">Reliquat de « {achat.reliquat_de_nom} »</span> : null}
         </p>
       ) : null}

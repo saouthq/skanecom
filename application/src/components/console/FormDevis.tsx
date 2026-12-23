@@ -6,13 +6,16 @@ import { formateMontant } from "@/lib/prix";
 import { millimes } from "@/lib/console/import";
 import type { LigneDevisGestion } from "@/lib/gestion/devis";
 import { Liste } from "@/components/console/Liste";
+import { ventilation } from "@/lib/tva";
+import { TotauxTva } from "@/components/TotauxTva";
 
 /* ============================================================================
    LE CHIFFRAGE D'UN DEVIS — une ligne par article : ce qu'il vaut au
    catalogue (et aux pros), le stock, et le prix unitaire du devis, proposé
    d'emblée (le prix pro s'il y en a un, sinon le prix du catalogue). Une
    remise en % se pose sur toutes les lignes d'un geste ; les totaux, les
-   frais et l'écart au catalogue suivent la saisie. « Enregistrer » garde un
+   frais et l'écart au catalogue suivent la saisie (hors taxe, TVA et TTC
+   quand chaque article a son taux : une société raisonne en HT). « Enregistrer » garde un
    brouillon (le client ne voit rien) ; « Envoyer » le met dans son compte.
 
    Un formulaire HTML ordinaire : sans JavaScript, on saisit et on envoie.
@@ -25,10 +28,13 @@ type ModeFrais = "boutique" | "offerte" | "montant";
 
 const arrondi = (m: number) => Math.round(m / 100) * 100;
 
-export function FormDevis({ action, lignes, frais, note, version, envoye }: {
+export function FormDevis({ action, lignes, frais, tvaLivraison, pro, note, version, envoye }: {
   action: string;
   lignes: LigneDevisGestion[];
   frais: number | null;
+  tvaLivraison: number | null;
+  /** Un compte professionnel validé : ses totaux se lisent aussi hors taxe. */
+  pro: boolean;
   note: string | null;
   version: string;
   /** Déjà envoyé : le renvoyer le remplace dans le compte du client. */
@@ -59,6 +65,10 @@ export function FormDevis({ action, lignes, frais, note, version, envoye }: {
   const catalogue = lignes.reduce((s, l) => s + l.prix_actuel_millimes * l.quantite, 0);
   const fraisLus = modeFrais === "montant" ? millimes(montantFrais) : modeFrais === "offerte" ? 0 : null;
   const total = sousTotal + (fraisLus && !Number.isNaN(fraisLus) ? fraisLus : 0);
+  const horsTaxe = pro && !illisibles ? ventilation([
+    ...lus.map(({ l, m }) => ({ ttc: (m ?? 0) * l.quantite, tva: l.tva })),
+    ...(fraisLus && !Number.isNaN(fraisLus) ? [{ ttc: fraisLus, tva: tvaLivraison }] : []),
+  ]) : null;
   const ecart = catalogue > 0 ? Math.round((1 - sousTotal / catalogue) * 1000) / 10 : 0;
 
   const appliqueRemise = () => {
@@ -107,7 +117,7 @@ export function FormDevis({ action, lignes, frais, note, version, envoye }: {
                 </span>
               </span>
               <span className="champ dv-ligne-prix">
-                <label htmlFor={`p-${l.id}`}>Prix unitaire <span className="facultatif">TND</span></label>
+                <label htmlFor={`p-${l.id}`}>Prix unitaire <span className="facultatif">TND TTC</span></label>
                 <input id={`p-${l.id}`} name={`prix:${l.id}`} className="tabular-nums" inputMode="decimal" required value={prix[l.id] ?? ""}
                        aria-invalid={invalide ? true : undefined}
                        onChange={(e) => setPrix((avant) => ({ ...avant, [l.id]: e.target.value }))} />
@@ -149,7 +159,8 @@ export function FormDevis({ action, lignes, frais, note, version, envoye }: {
         <dl className="dv-totaux" aria-live="polite">
           <div><dt>Articles</dt><dd className="tabular-nums">{formateMontant(sousTotal)} TND</dd></div>
           <div><dt>Livraison</dt><dd>{fraisLus === null ? "selon la zone" : fraisLus === 0 ? "offerte" : Number.isNaN(fraisLus) ? "illisible" : `${formateMontant(fraisLus)} TND`}</dd></div>
-          <div className="dv-total"><dt>Total</dt><dd className="tabular-nums">{formateMontant(total)} TND</dd></div>
+          {horsTaxe ? <TotauxTva v={horsTaxe} /> : null}
+          <div className="dv-total"><dt>Total{horsTaxe ? " TTC" : ""}</dt><dd className="tabular-nums">{formateMontant(total)} TND</dd></div>
           {catalogue > 0 && ecart !== 0 ? (
             <div className="dv-ecart" data-hausse={ecart < 0 ? "" : undefined}>
               <dt>Au catalogue</dt>

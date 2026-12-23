@@ -171,7 +171,7 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
         </span>
         <ScanCode onCode={scanne} continu libelle="Scanner" />
         {lu ? <p className={lu.ok ? "rc-lu" : "rc-lu rc-lu-refus"} role="status">{lu.texte}</p> : null}
-        {achats ? <p className="ar-colonnes discret">Sur chaque ligne : le prix d&apos;achat unitaire (TND), puis la quantité attendue.</p> : null}
+        {achats ? <p className="ar-colonnes discret">Sur chaque ligne : le prix d&apos;achat unitaire hors taxe (TND HT), puis la quantité attendue.</p> : null}
         <label className="ar-epuisees">
           <input type="checkbox" checked={epuisees} onChange={(e) => setEpuisees(e.target.checked)} />
           Les épuisées seulement
@@ -223,11 +223,11 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
                         className="entree ar-prix tabular-nums"
                         inputMode="decimal"
                         autoComplete="off"
-                        placeholder={achats.couts[v.id] ? (achats.couts[v.id]! / 1000).toFixed(3).replace(".", ",") : "Prix d'achat"}
+                        placeholder={achats.couts[v.id] ? (achats.couts[v.id]! / 1000).toFixed(3).replace(".", ",") : "Prix d'achat HT"}
                         value={prix[v.id] ?? ""}
                         onChange={(e) => setPrix((avant) => ({ ...avant, [v.id]: chiffresLatins(e.target.value).replace(/\s/g, "") }))}
-                        aria-label={`Prix d'achat unitaire, TND : ${p.nom}${v.libelle ? `, ${v.libelle}` : ""}`}
-                        title="Prix d'achat unitaire (TND)"
+                        aria-label={`Prix d'achat unitaire HT, TND : ${p.nom}${v.libelle ? `, ${v.libelle}` : ""}`}
+                        title="Prix d'achat unitaire (TND HT)"
                         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); document.getElementById(id(`q-${v.id}`))?.focus(); } }}
                       />
                     ) : null}

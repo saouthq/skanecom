@@ -16,7 +16,9 @@ import { formateMontant } from "@/lib/prix";
 import { texteBrut } from "@/lib/seo";
 import { paliersDe } from "@/lib/paliers";
 import { quand } from "@/lib/gestion/libelles";
-import { etatAchats, libelleTaux, tauxMarge } from "@/lib/gestion/achats";
+import { etatAchats, libelleTaux, margeArticle } from "@/lib/gestion/achats";
+import { TAUX_TVA, htDe, libelleTva } from "@/lib/tva";
+import { lienReglages } from "@/lib/gestion/reglages-ecrans";
 import { adresseVitrine } from "@/lib/console/libelles";
 import { cadreDeGestion } from "@/lib/gestion/pages";
 import { redactionOuverte } from "@/lib/gestion/claude";
@@ -35,6 +37,7 @@ import {
   PEUT_MODIFIER,
   PEUT_STOCKER,
   etatStock,
+  poidsChamp,
   valeurSaisie,
   type FicheProduit,
   type FicheTechnique,
@@ -105,6 +108,10 @@ export default async function FicheProduitBackoffice({
     ? await sb.rpc("gestion_couts_produit", { p_boutique_id: boutique.boutique_id, p_produit_id: f.id })
     : { data: null };
   const couts = (lusCouts ?? {}) as Record<string, number | null>;
+  // Les prix de vente sont TTC : le taux de l'article, à défaut celui de la boutique, donne le HT et la marge.
+  const tva = f.tva ?? f.tva_defaut;
+  const marge = (v: FicheProduit["variantes"][number]) => margeArticle(v.prix, couts[v.id], tva);
+  const sansTva = f.tva_defaut === null ? "Non indiquée" : `Celle de la boutique (${libelleTva(f.tva_defaut)})`;
   // Le code-barres de chaque déclinaison (scanné en réception, en inventaire, en préparation).
   const { data: lusCodes } = await sb.from("variantes").select("id, code_barres").eq("boutique_id", boutique.boutique_id).eq("produit_id", f.id);
   const codeDe = new Map(((lusCodes ?? []) as { id: string; code_barres: string | null }[]).map((x) => [x.id, x.code_barres ?? ""]));
@@ -178,6 +185,11 @@ export default async function FicheProduitBackoffice({
     },
     { libelle: `Trois photos au moins (${f.images.length})`, ok: f.images.length >= 3, onglet: "photos" },
     { libelle: "Du stock à vendre", ok: stockTotal > 0, onglet: "prix" },
+    // Le poids ne manque que si la livraison s'en sert (supplément au poids).
+    ...(cadre?.tranchesPoids && actives.length ? [{
+      libelle: actives.length > 1 ? `Le poids de chaque déclinaison (${actives.filter((v) => v.poids !== null).length} sur ${actives.length})` : "Son poids",
+      ok: actives.every((v) => v.poids !== null), onglet: "prix",
+    }] : []),
     ...(lignesTechniques.length ? [{ libelle: `La fiche technique (${techRemplies} sur ${lignesTechniques.length})`, ok: techRemplies === lignesTechniques.length, onglet: "technique" }] : []),
   ];
   const complet = Math.round((100 * aFaire.filter((x) => x.ok).length) / aFaire.length);
@@ -613,6 +625,23 @@ export default async function FicheProduitBackoffice({
                   <Link href={reception} className="btn btn-second btn-petit"><Icone nom="colis" taille={14} /> Recevoir un arrivage</Link>
                 ) : null}
               </div>
+              {/* Le taux de TVA : un par article, pour toutes ses déclinaisons. Les prix saisis dessous sont TTC. */}
+              {modifie ? (
+                <form action={action} method="post" className="fp-tva" id="tva">
+                  <input type="hidden" name="action" value="tva" />
+                  <label htmlFor="tva-taux">TVA de l&apos;article</label>
+                  <Liste id="tva-taux" name="tva" className="entree" defaultValue={f.tva === null ? "" : String(f.tva)} aria-describedby="tva-aide">
+                    <option value="">{sansTva}</option>
+                    {TAUX_TVA.map((x) => <option key={x} value={x}>{libelleTva(x)}</option>)}
+                  </Liste>
+                  <button type="submit" className="btn btn-second btn-petit">Enregistrer</button>
+                  <p id="tva-aide" className="aide">
+                    {tva !== null ? "Vos prix de vente sont TTC : ce taux donne le hors taxe, la marge et la facture."
+                      : achats.lisible ? <><b>Marge sur prix TTC : indiquez votre TVA.</b> Ici pour cet article, ou <Link className="lien" href={lienReglages(slug, "tva")}>pour toute la boutique</Link>.</>
+                      : <>Vos prix de vente sont TTC. Le taux se choisit ici pour cet article, ou <Link className="lien" href={lienReglages(slug, "tva")}>pour toute la boutique</Link>.</>}
+                  </p>
+                </form>
+              ) : tva !== null ? <p className="aide fp-tva-lecture">TVA {libelleTva(tva)}, comprise dans les prix.</p> : null}
               {operations.length > 0 ? (
                 <p className="message mb-4">
                   <span>
@@ -689,8 +718,10 @@ export default async function FicheProduitBackoffice({
                             <input type="hidden" name="action" value="variante" />
                             <input type="hidden" name="variante_id" value={v.id} />
                             <div className="champ">
-                              <label htmlFor={`prix-${v.id}`}>Prix <span className="facultatif">TND</span></label>
-                              <input id={`prix-${v.id}`} name="prix" inputMode="decimal" required defaultValue={formateMontant(v.prix)} />
+                              <label htmlFor={`prix-${v.id}`}>Prix <span className="facultatif">TND TTC</span></label>
+                              <input id={`prix-${v.id}`} name="prix" inputMode="decimal" required defaultValue={formateMontant(v.prix)}
+                                     aria-describedby={tva !== null ? `ht-${v.id}` : undefined} />
+                              {tva !== null ? <span id={`ht-${v.id}`} className="var-ht">{formateMontant(htDe(v.prix, tva)!)} HT</span> : null}
                             </div>
                             <div className="champ">
                               <label htmlFor={`barre-${v.id}`}>Prix barré <span className="facultatif">TND</span></label>
@@ -706,25 +737,38 @@ export default async function FicheProduitBackoffice({
                                      aria-describedby={`min-aide-${v.id}`} />
                               <span id={`min-aide-${v.id}`} className="sr-only">Quantité minimale par commande, 1 pour vendre à l&apos;unité</span>
                             </div>
+                            {/* Le poids d'une pièce : le colis pèse la somme de ses articles (supplément au poids). */}
+                            <div className="champ var-poids">
+                              <label htmlFor={`poids-${v.id}`} title="Le poids d'une pièce emballée ; vide : inconnu, elle compte pour 0 dans le colis">Poids d&apos;une pièce</label>
+                              <span className="var-poids-saisie">
+                                <input id={`poids-${v.id}`} name="poids" inputMode="decimal" maxLength={12} placeholder="—" defaultValue={poidsChamp(v.poids).valeur} />
+                                <Liste name="poids_unite" className="entree" aria-label="Unité du poids" defaultValue={poidsChamp(v.poids).unite}>
+                                  <option value="kg">kg</option>
+                                  <option value="g">g</option>
+                                </Liste>
+                              </span>
+                            </div>
                             {achats.lisible ? (
                               <div className="champ var-achat">
-                                <label htmlFor={`achat-${v.id}`} title="Ce que la pièce vous coûte (moyenne des arrivages reçus) ; vide : inconnu">
-                                  Prix d&apos;achat <span className="facultatif">TND</span>
+                                <label htmlFor={`achat-${v.id}`} title="Ce que la pièce vous coûte hors taxe (moyenne des arrivages reçus) ; vide : inconnu">
+                                  Prix d&apos;achat <span className="facultatif">TND HT</span>
                                 </label>
                                 <input id={`achat-${v.id}`} name="prix_achat" inputMode="decimal" placeholder="—"
                                        defaultValue={couts[v.id] !== null && couts[v.id] !== undefined ? formateMontant(couts[v.id]!) : ""}
                                        aria-describedby={`marge-${v.id}`} />
-                                <span id={`marge-${v.id}`} className={`var-marge${(tauxMarge(v.prix, couts[v.id]) ?? 1) < 0 ? " var-marge-neg" : ""}`}>
-                                  marge {libelleTaux(tauxMarge(v.prix, couts[v.id]))}
+                                <span id={`marge-${v.id}`} className={`var-marge${(marge(v).taux ?? 1) < 0 ? " var-marge-neg" : ""}`}
+                                      title={marge(v).surTtc ? "Calculée sur le prix TTC : indiquez la TVA de l'article" : "Calculée hors taxe"}>
+                                  marge {libelleTaux(marge(v).taux)}{marge(v).surTtc && marge(v).taux !== null ? " sur TTC" : ""}
                                 </span>
                               </div>
                             ) : null}
                             {avecPrixPro ? (
                               <div className="champ var-pro">
                                 <label htmlFor={`pro-${v.id}`} title="Le prix des comptes professionnels validés ; vide : ils paient le prix public">
-                                  Prix pro <span className="facultatif">TND</span>
+                                  Prix pro <span className="facultatif">TND TTC</span>
                                 </label>
                                 <input id={`pro-${v.id}`} name="prix_pro" inputMode="decimal" defaultValue={v.prix_pro ? formateMontant(v.prix_pro) : ""} placeholder="—" />
+                                {tva !== null && v.prix_pro ? <span className="var-ht">{formateMontant(htDe(v.prix_pro, tva)!)} HT</span> : null}
                               </div>
                             ) : null}
                             <ChampCodeBarres id={`code-${v.id}`} defaut={codeDe.get(v.id) ?? ""} />
@@ -740,6 +784,7 @@ export default async function FicheProduitBackoffice({
                             <div><dt>Prix</dt><dd><Prix millimes={v.prix} /></dd></div>
                             {v.prix_barre ? <div><dt>Prix barré</dt><dd><Prix millimes={v.prix_barre} /></dd></div> : null}
                             {v.minimum > 1 ? <div><dt>Min. par commande</dt><dd>{v.minimum} pièces</dd></div> : null}
+                            {v.poids !== null ? <div><dt>Poids d&apos;une pièce</dt><dd>{poidsChamp(v.poids).valeur} {poidsChamp(v.poids).unite}</dd></div> : null}
                             {avecPrixPro && v.prix_pro ? <div><dt>Prix pro</dt><dd><Prix millimes={v.prix_pro} /></dd></div> : null}
                           </dl>
                         )}

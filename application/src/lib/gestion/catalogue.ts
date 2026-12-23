@@ -12,6 +12,8 @@ export const FILTRES_CATALOGUE = [
   { cle: "brouillons", libelle: "Brouillons", vide: "Aucun brouillon : tout est en vitrine." },
   { cle: "stock_bas", libelle: "Stock bas", vide: "Aucune déclinaison sous son seuil d'alerte." },
   { cle: "rupture", libelle: "En rupture", vide: "Aucun produit en rupture." },
+  // (son onglet ne paraît que choisi : le lien des réglages de livraison y mène)
+  { cle: "sans_poids", libelle: "Sans poids", vide: "Chaque déclinaison en vente a son poids." },
 ] as const;
 export type FiltreCatalogue = (typeof FILTRES_CATALOGUE)[number]["cle"];
 
@@ -89,6 +91,9 @@ export type FicheProduit = {
   mis_en_avant: boolean;
   version: string;
   cree_le: string;
+  /** Le taux de TVA de l'article ; null : celui de la boutique (`tva_defaut`), s'il y en a un. */
+  tva: number | null;
+  tva_defaut: number | null;
   axes: { cle: string; label: string; valeurs: string[] }[];
   variantes: Declinaison[];
   images: { id: string; chemin: string; variante_id: string | null; alt: string | null }[];
@@ -177,6 +182,23 @@ export type LigneTechnique = {
 };
 
 export type FicheTechnique = { version: string; attributs: LigneTechnique[] };
+
+/** Un poids saisi, dans l'unité choisie : « 2,5 » en kg → 2500 g, « 800 » en g → 800 ; vide → null, illisible → NaN.
+ *  L'unité écrite avec le nombre l'emporte (« 800 g » dans un champ réglé sur kg). */
+export function grammesDe(texte: string, unite: string): number | null {
+  const m = /^(\d+(?:[.,]\d{1,3})?)(kg|g)?$/i.exec(texte.replace(/[\s\u00a0\u202f]/g, ""));
+  if (!texte.trim()) return null;
+  if (!m) return Number.NaN;
+  const n = Number(m[1].replace(",", "."));
+  return Math.round((m[2] ?? unite).toLowerCase() === "g" ? n : n * 1000);
+}
+
+/** Le poids d'une déclinaison pour son champ : en kg à partir d'un kilo (« 2,5 »), en grammes dessous. */
+export function poidsChamp(grammes: number | null | undefined): { valeur: string; unite: "kg" | "g" } {
+  if (grammes === null || grammes === undefined) return { valeur: "", unite: "kg" };
+  if (grammes < 1000) return { valeur: String(grammes), unite: "g" };
+  return { valeur: String(grammes / 1000).replace(".", ","), unite: "kg" };
+}
 
 /** Ce qu'on saisit : un nombre à la française (« 14,4 »). */
 export function valeurSaisie(l: Pick<LigneTechnique, "type" | "valeur">): string {

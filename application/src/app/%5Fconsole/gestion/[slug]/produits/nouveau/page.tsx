@@ -11,6 +11,7 @@ import { ChoixDeclinaisons } from "@/components/console/ChoixDeclinaisons";
 import { ChampCodeBarres } from "@/components/console/ChampCodeBarres";
 import { PhotoRedressee } from "@/components/console/PhotoRedressee";
 import { Liste } from "@/components/console/Liste";
+import { TAUX_TVA, libelleTva } from "@/lib/tva";
 
 export const metadata: Metadata = { title: "Nouveau produit" };
 
@@ -26,11 +27,13 @@ export default async function NouveauProduit({ params, searchParams }: {
   const { boutique } = await exigeMembre(slug);
   if (!PEUT_MODIFIER.includes(boutique.role)) redirect(`/gestion/${slug}/produits?reserve=produit`);
   const sb = await clientSession();
-  const [{ data: cats }, { data: theme }, { data: mq }] = await Promise.all([
+  const [{ data: cats }, { data: theme }, { data: mq }, { data: luTva }] = await Promise.all([
     sb.from("categories").select("id, slug, nom_fr, parent_id, position").eq("boutique_id", boutique.boutique_id).order("position"),
     sb.from("themes").select("code").eq("boutique_id", boutique.boutique_id).maybeSingle(),
     sb.from("produits").select("marque").eq("boutique_id", boutique.boutique_id).not("marque", "is", null).limit(1000),
+    sb.rpc("gestion_tva_etat", { p_boutique_id: boutique.boutique_id }),
   ]);
+  const tvaDefaut = (luTva as { defaut: number | null } | null)?.defaut ?? null;
   // Les marques déjà au catalogue : proposées, pour ne pas écrire « Dewalt » à côté de « DEWALT ».
   const marques = [...new Set(((mq ?? []) as { marque: string | null }[]).map((m) => (m.marque ?? "").trim()).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b, "fr"));
@@ -77,12 +80,31 @@ export default async function NouveauProduit({ params, searchParams }: {
         </div>
         <div className="deux-colonnes">
           <div className="champ">
-            <label htmlFor="prix">Prix <span className="facultatif">TND, le même pour chaque déclinaison</span></label>
+            <label htmlFor="prix">Prix <span className="facultatif">TND TTC, le même pour chaque déclinaison</span></label>
             <input id="prix" name="prix" required inputMode="decimal" defaultValue={v.prix ?? ""} placeholder="189,000" />
           </div>
           <div className="champ">
             <label htmlFor="stock">Stock de départ <span className="facultatif">pièces, par déclinaison</span></label>
             <input id="stock" name="stock" inputMode="numeric" pattern="[0-9]*" title="Un nombre de pièces : zéro ou plus, en chiffres." maxLength={5} defaultValue={v.stock ?? ""} placeholder="0" />
+          </div>
+        </div>
+        <div className="deux-colonnes">
+          <div className="champ">
+            <label htmlFor="poids">Poids d&apos;une pièce <span className="facultatif">(facultatif)</span></label>
+            <span className="var-poids-saisie">
+              <input id="poids" name="poids" inputMode="decimal" maxLength={12} defaultValue={v.poids ?? ""} placeholder="2,5" />
+              <Liste name="poids_unite" className="entree" aria-label="Unité du poids" defaultValue={v.poids_unite === "g" ? "g" : "kg"}>
+                <option value="kg">kg</option>
+                <option value="g">g</option>
+              </Liste>
+            </span>
+          </div>
+          <div className="champ">
+            <label htmlFor="tva">TVA <span className="facultatif">les prix de vente sont TTC</span></label>
+            <Liste id="tva" name="tva" defaultValue={v.tva ?? ""}>
+              <option value="">{tvaDefaut === null ? "Non indiquée" : `Celle de la boutique (${libelleTva(tvaDefaut)})`}</option>
+              {TAUX_TVA.map((x) => <option key={x} value={x}>{libelleTva(x)}</option>)}
+            </Liste>
           </div>
         </div>
 

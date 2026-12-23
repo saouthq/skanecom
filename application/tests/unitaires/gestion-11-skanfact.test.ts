@@ -295,6 +295,57 @@ describe("lignesDeFacture : les lignes de la facture", () => {
   });
 });
 
+/* ---- Plusieurs taux de TVA sur la même facture (migration 134200) ---- */
+
+describe("la TVA de chaque article", () => {
+  const PANIER = [
+    { id: "l-1", designation: "Disjoncteur 16A", code: "ART1077", quantite: 3, total: 1_238_250, tva: "7" },
+    { id: "l-2", designation: "Vis bois", code: "ART1007", quantite: 7, total: 315_000, tva: "19" },
+    { id: "l-3", designation: "Téflon", code: "ART1280", quantite: 1, total: 89_000, tva: null },
+  ];
+  const milli = (s: string) => Math.round(Number(s) * 1000);
+  const somme = (l: { quantite: string; prixUnitaireTTC: string }[]) => l.reduce((s, x) => s + Number(x.quantite) * milli(x.prixUnitaireTTC), 0);
+
+  test("chaque ligne part à son taux ; sans taux, celui de la connexion", () => {
+    const f = lignesDeFacture(PANIER, 0, 7000, "13", "19");
+    if ("erreur" in f) throw new Error(f.erreur);
+    expect(f.lignes.map((l) => [l.designation, l.tauxTva])).toEqual([["Disjoncteur 16A", "7"], ["Vis bois", "19"], ["Téflon", "13"], ["Livraison", "19"]]);
+    expect(somme(f.lignes)).toBe(f.total);
+  });
+
+  test("avec une remise, chaque taux en porte sa part et le total reste exact au millime", () => {
+    for (const remise of [1, 7, 999, 12_345, 100_001, 1_642_249, 1_642_250]) {
+      const f = lignesDeFacture(PANIER, remise, 7000, "13", "19");
+      if ("erreur" in f) throw new Error(f.erreur);
+      expect(somme(f.lignes)).toBe(1_642_250 - remise + 7000);
+      expect(f.total).toBe(1_642_250 - remise + 7000);
+      // Une ligne coupée en deux par la remise garde le même taux des deux côtés.
+      f.lignes.forEach((l, i) => expect(l.tauxTva).toBe(f.sources[i] === "l-1" ? "7" : f.sources[i] === "l-3" ? "13" : "19"));
+    }
+  });
+
+  test("un montant rendu qui n'est pas le prix des pièces se partage entre leurs taux", () => {
+    const f = lignesDeFacture(PANIER, 0, 0, "13", "19");
+    if ("erreur" in f) throw new Error(f.erreur);
+    const r = lignesDuRetour(f.lignes, f.sources, [{ ligne_id: "l-1", quantite: 1 }, { ligne_id: "l-2", quantite: 1 }], 400_001, { numero: "K-1", frais: 0 }, "13");
+    if ("erreur" in r) throw new Error(r.erreur);
+    expect(r.lignes.map((l) => l.tauxTva)).toEqual(["7", "19"]);
+    expect(somme(r.lignes)).toBe(400_001);
+  });
+
+  test("un geste sans pièce désignée : les taux de toute la facture ; rien de facturé, le taux de la connexion", () => {
+    const f = lignesDeFacture(PANIER, 0, 7000, "13", "19");
+    if ("erreur" in f) throw new Error(f.erreur);
+    const r = lignesDuRetour(f.lignes, f.sources, [], 50_000, { numero: "K-1", frais: 7000 }, "13");
+    if ("erreur" in r) throw new Error(r.erreur);
+    expect(r.lignes.map((l) => l.tauxTva)).toEqual(["7", "19", "13"]);
+    expect(somme(r.lignes)).toBe(50_000);
+    expect(lignesDuRetour([], [], [], 5_000, { numero: "K-1", frais: 0 }, "13")).toEqual({
+      lignes: [{ designation: "Retour sur la commande K-1", quantite: "1", prixUnitaireTTC: "5.000", tauxTva: "13" }],
+    });
+  });
+});
+
 /* ---- lignesDuRetour ---- */
 
 describe("lignesDuRetour : l'avoir d'un retour client", () => {

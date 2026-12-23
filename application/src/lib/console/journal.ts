@@ -112,7 +112,7 @@ export const ACTIONS: Record<string, string> = {
   "transporteur.retirer": "Transporteur retiré",
   // Les gestes des back-offices (tracés par la boutique elle-même)
   "accueil.modifier": "Accueil de la vitrine modifié",
-  "produit.supprimer": "Produit supprimé",
+  "produit.supprimer": "Produit supprimé", "produit.tva": "TVA d'un article changée",
   "commande.retour_client": "Retour d'un client", "commande.colis_perdu": "Colis refusé perdu",
   "lieu.creer": "Lieu de stock créé", "lieu.modifier": "Lieu de stock modifié", "lieu.retirer": "Lieu de stock retiré",
   "declinaison.supprimer": "Déclinaison supprimée", "fournisseur.supprimer": "Fournisseur retiré",

@@ -381,7 +381,7 @@ await etape("les marges : ce que vaut le stock au prix d'achat", async () => {
   verifie((await page.locator("h1").innerText()).includes("Marges"), "l'écran Marges s'ouvre (suivi des achats allumé)");
   const tuile = page.locator(".mg-tuile", { hasText: "Le stock vaut" });
   marges.valeur = millimes(await tuile.locator(".mg-tuile-valeur").innerText());
-  const attention = await page.locator(".message-attention").innerText().catch(() => "");
+  const attention = await page.locator(".message-attention", { hasText: "sans prix d'achat" }).innerText().catch(() => "");
   marges.sansCout = Number(attention.match(/^(\d+) déclinaison/)?.[1] ?? 0);
   verifie(await page.locator(".mg-tuile").count() === 3 && await page.locator(".mg-table tbody tr").count() >= 1,
     `trois tuiles (ce mois-ci, 12 mois, le stock) et le tableau mois par mois ; le stock vaut ${marges.valeur / 1000} TND, ${marges.sansCout} déclinaison(s) sans prix d'achat`);
@@ -482,7 +482,7 @@ await etape("changer l'arrivage : la date glisse, une quantité revue par le fou
   const texte = espaces(await c.innerText());
   verifie(texte.includes("Dans 12 jours") && texte.includes("5 attendues") && texte.includes("11 pièces")
     && millimes((await c.locator(".ar-achat").innerText()).split("Commande de")[1] ?? "") === commande((x) => x.change),
-    `la carte suit : dans 12 jours, 5 grandes valises, ${montant(commande((x) => x.change))} TND au prix d'achat`);
+    `la carte suit : dans 12 jours, 5 grandes valises, ${montant(commande((x) => x.change))} TND HT au prix d'achat`);
   await c.scrollIntoViewIfNeeded();
   await capture(page, "achats-arrivage-change");
 });
@@ -604,13 +604,81 @@ await etape("la fiche de chaque article : stock, prix d'achat moyen, marge", asy
     const cout = millimes(await v.locator(`[id="achat-${a.vid}"]`).inputValue());
     const marge = espaces(await v.locator(`[id="marge-${a.vid}"]`).innerText());
     verifie(cout === a.cout, `${x.sku} : prix d'achat moyen ${cout / 1000} TND (attendu ${a.cout / 1000})`);
-    verifie(marge === `marge ${taux(prix, a.cout)}`, `${x.sku} : la marge sur ${prix / 1000} TND se lit à côté (« ${marge} »)`);
+    // Maymar n'a pas de taux de TVA : la marge se compte sur le prix TTC, et le dit.
+    verifie(marge === `marge ${taux(prix, a.cout)} sur TTC`, `${x.sku} : la marge sur ${prix / 1000} TND se lit à côté, dite sur TTC (« ${marge} »)`);
     const stock = Number((await v.locator(".var-qte b").innerText()).trim());
     verifie(stock === a.apres, `${x.sku} : ${stock} en stock sur la fiche (attendu ${a.apres})`);
     a.ici = Number((await v.locator(".var-lieux li", { hasText: cible }).locator("b").innerText().catch(() => "-1")).trim());
     verifie(a.ici === a.iciAvant + x.recu, `${x.sku} : la fiche dit où sont les pièces, ${a.ici} dans « ${cible} » (${a.iciAvant} + ${x.recu} reçues ; ${espaces(await v.locator(".var-lieux").innerText().catch(() => ""))})`);
   }
   await capture(page, "achats-fiche-marge");
+});
+
+await etape("la TVA de l'article : le hors taxe sous le prix, la marge juste, le réglage de la boutique", async () => {
+  // Sur la fiche ouverte (la cabine souple) : sans taux, l'écran le réclame ; à 19 %, la marge passe au hors taxe.
+  const a = art[S.sku];
+  const v = page.locator(".var", { has: page.locator(`[id="achat-${a.vid}"]`) });
+  verifie(espaces(await page.locator("#tva").innerText()).includes("Marge sur prix TTC : indiquez votre TVA."), "sans taux, la fiche réclame la TVA");
+  const prix = millimes(await v.locator("input[name=prix]").inputValue());
+  const ht = (taux) => Math.round((prix * 100) / (100 + taux));
+  await page.locator("#tva-taux").selectOption("19");
+  await envoie(page.locator("#tva").getByRole("button", { name: "Enregistrer" }));
+  verifie((await message(page)).includes("TVA de l'article : 19 %."), `le taux est posé (« ${espaces(await message(page))} »)`);
+  await onglet(page, "Prix et stock");
+  verifie(millimes((await v.locator(".var-ht").first().innerText()).replace("HT", "")) === ht(19), `${ht(19) / 1000} HT s'écrit sous ${prix / 1000} TTC`);
+  const marge = espaces(await v.locator(".var-marge").innerText());
+  verifie(marge === `marge ${taux(ht(19), a.cout)}`, `la marge se compte hors taxe (« ${marge} », ${taux(prix, a.cout)} sur le TTC)`);
+  await capture(page, "achats-fiche-tva");
+  // Le taux de la boutique vaut pour les articles sans le leur ; celui de la fiche l'emporte.
+  await page.locator("#tva-taux").selectOption("");
+  await envoie(page.locator("#tva").getByRole("button", { name: "Enregistrer" }));
+  await page.goto(`${B}/reglages/stock`, { waitUntil: "networkidle" });
+  const section = page.locator("section:has(#t-tva)");
+  await section.locator("#tva-defaut").selectOption("7");
+  await envoie(section.getByRole("button", { name: "Enregistrer" }));
+  await capture(page, "achats-reglage-tva");
+  await page.goto(`${B}/marges`, { waitUntil: "networkidle" });
+  verifie(await page.locator("#mg-tva").count() === 0 && (await page.locator(".mg-table thead").innerText()).includes("Prix d'achat HT"),
+    "les marges : plus rien à réclamer, l'achat est dit hors taxe");
+  await page.goto(`${B}/reglages/stock`, { waitUntil: "networkidle" });
+  await section.locator("#tva-defaut").selectOption("");
+  await envoie(section.getByRole("button", { name: "Enregistrer" }));
+  verifie(await section.locator(".ui-etat").first().innerText() === "Non suivie", "le taux de la boutique retiré, comme au départ");
+});
+
+await etape("le poids d'une pièce : sur la fiche, en kg ou en g, et la liste de celles qui n'en ont pas", async () => {
+  await page.goto(`${B}/stock/etat?q=${encodeURIComponent(S.sku)}`, { waitUntil: "networkidle" });
+  await clic(page, page.locator(".es-article", { has: page.locator(`li.es-case[title^="${S.sku}"]`) }).locator(".ss-produit a"));
+  await page.waitForURL(/\/produits\/[0-9a-f-]{36}/);
+  await page.waitForLoadState("networkidle");
+  await onglet(page, "Prix et stock");
+  const v = page.locator(".var", { has: page.locator(".var-sku", { hasText: new RegExp(`^${S.sku}$`) }) });
+  const enregistre = async (valeur, unite) => {
+    await v.locator("input[name=poids]").fill(valeur);
+    await v.locator("select[name=poids_unite]").selectOption(unite);
+    await envoie(v.locator("form.var-prix").getByRole("button", { name: "Enregistrer" }));
+    await onglet(page, "Prix et stock");
+    return `${await v.locator("input[name=poids]").inputValue()} ${await v.locator("select[name=poids_unite]").inputValue()}`;
+  };
+  const avantPoids = [await v.locator("input[name=poids]").inputValue(), await v.locator("select[name=poids_unite]").inputValue()];
+  verifie(await enregistre("lourd", "kg").then(() => erreur(page)).then((m) => m.includes("Poids illisible")), "un poids illisible est refusé, avec un exemple");
+  const [enKg, enG] = [await enregistre("2,45", "kg"), await enregistre("800", "g")];
+  verifie(enKg === "2,45 kg" && enG === "800 g", `2,45 kg puis 800 g, relus tels quels (« ${enKg} », « ${enG} »)`);
+  await capture(page, "achats-fiche-poids");
+  // Sans poids : les réglages de livraison le comptent, et leur lien mène à la liste où il se retrouve.
+  await enregistre("", "kg");
+  const nom = espaces(await page.locator("h1").innerText()).replace(/ (En vitrine|Brouillon).*$/, "");
+  const fiche = page.url().split(/[?#]/)[0];
+  await page.goto(`${B}/reglages/livraison`, { waitUntil: "networkidle" });
+  await clic(page, page.locator("section:has(#t-poids) .rg-poids-manque a"));
+  await page.waitForURL(/filtre=sans_poids/);
+  await page.waitForLoadState("networkidle");
+  verifie((await page.locator(".onglets a[aria-current=page]").innerText()).includes("Sans poids") && espaces(await page.locator(".cat-liste").innerText()).includes(nom),
+    `le lien des réglages mène à la liste des articles sans poids, « ${nom} » dedans`);
+  await page.goto(fiche, { waitUntil: "networkidle" });
+  await onglet(page, "Prix et stock");
+  const rendu = await enregistre(...avantPoids);
+  verifie(rendu.startsWith(avantPoids[0]), "le poids d'avant est remis");
 });
 
 await etape("les marges : la valeur du stock a suivi l'arrivage", async () => {
@@ -621,7 +689,7 @@ await etape("les marges : la valeur du stock a suivi l'arrivage", async () => {
     return s + a.apres * a.cout - (a.coutAvant === null ? 0 : Math.max(a.avant, 0) * a.coutAvant);
   }, 0);
   verifie(valeur - marges.valeur === ecart, `le stock vaut ${valeur / 1000} TND : ${ecart / 1000} TND de plus, ce que valent les pièces reçues au prix d'achat`);
-  const attention = await page.locator(".message-attention").innerText().catch(() => "");
+  const attention = await page.locator(".message-attention", { hasText: "sans prix d'achat" }).innerText().catch(() => "");
   const sansCout = Number(attention.match(/^(\d+) déclinaison/)?.[1] ?? 0);
   const couvertes = [A, S].filter((x) => art[x.sku].coutAvant === null && art[x.sku].avant > 0).length;
   verifie(sansCout === marges.sansCout - couvertes, `les déclinaisons sans prix d'achat : ${marges.sansCout} → ${sansCout}`);
@@ -1048,7 +1116,7 @@ await etape("leur fiche : le stock et le prix d'achat d'avant", async () => {
     await onglet(page, "Prix et stock");
     const relu = await champ.inputValue();
     const marge = espaces(await v.locator(".var-marge").innerText());
-    verifie((a.coutAvant === null ? relu === "" : millimes(relu) === a.coutAvant) && marge === `marge ${a.coutAvant === null ? "—" : taux(prix, a.coutAvant)}`,
+    verifie((a.coutAvant === null ? relu === "" : millimes(relu) === a.coutAvant) && marge === `marge ${a.coutAvant === null ? "—" : `${taux(prix, a.coutAvant)} sur TTC`}`,
       `${x.sku} : le prix d'achat d'avant, ${a.coutAvant === null ? "aucun" : `${a.coutAvant / 1000} TND`} (« ${relu || "vide"} », « ${marge} »)`);
   }
 });
