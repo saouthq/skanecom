@@ -29,6 +29,8 @@ export type Envoi = {
   /** La boutique pour qui l'e-mail part (son id) ; absente : SkanEcom elle-même. */
   boutique?: string | null;
   nature?: NatureEnvoi;
+  /** Où vont les réponses si la console n'a rien réglé pour cette boutique : l'adresse de ses mentions légales. */
+  repondreA?: string | null;
 };
 export type Resultat = { ok: true; note?: string } | { ok: false; raison: string };
 
@@ -73,7 +75,7 @@ export async function envoyer(e: Envoi): Promise<Resultat> {
     ...e,
     nom: (e.boutique ? x?.nom : null) || e.nom,
     de: e.boutique ? x?.adresse ?? null : null,
-    reponse_a: (e.boutique ? x?.reponse_a : x?.reponse_plateforme) ?? null,
+    reponse_a: (e.boutique ? x?.reponse_a ?? e.repondreA : x?.reponse_plateforme) ?? null,
   };
   let resultat = await envoyerSansJournal(pret);
   let parti = pret.de;

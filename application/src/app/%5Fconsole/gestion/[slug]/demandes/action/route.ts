@@ -1,5 +1,6 @@
 import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session";
 import { memeOrigine, vers } from "@/lib/console/http";
+import { envoyerReponseDemande, type ReponseAEnvoyer } from "@/lib/courriels/reponse-demande";
 
 /* ============================================================================
    LES GESTES SUR UNE DEMANDE DE CONTACT — formulaires ordinaires, réponse
@@ -24,7 +25,10 @@ function messageDemande(hint: string | undefined, message: string): string {
     case "role": return "Votre rôle ne permet pas ce geste.";
     case "etape": return message.startsWith("La demande a changé") ? message : "Cette demande a changé entre-temps : elle est à jour ci-dessous.";
     case "demande": return "Cette demande n'existe plus : rechargez la page.";
-    case "note": return message;
+    case "note":
+    case "adresse":
+    case "reponse":
+    case "partie": return `${message}.`;
     default: return message;
   }
 }
@@ -55,6 +59,21 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const { error } = await sb.rpc("gestion_retirer_demande", { p_boutique_id: boutique.boutique_id, p_numero: numero });
     if (error) return retour(messageDemande(error.hint, error.message), false, true);
     return retour(`Demande ${numero} effacée.`, true, false);
+  }
+  if (["repondre", "repondre-traiter", "renvoyer"].includes(geste) && numero) {
+    // Gardée d'abord, envoyée ensuite : un e-mail refusé ne perd pas ce qu'on a écrit.
+    const cle = texte("cle");
+    const { data, error } = await sb.rpc("gestion_ecrire_a_la_demande", {
+      p_boutique_id: boutique.boutique_id, p_numero: numero, p_reponse: texte("reponse"), p_traitee: geste === "repondre-traiter",
+      p_cle: geste === "renvoyer" && /^[0-9a-f-]{36}$/.test(cle) ? cle : null,
+    });
+    if (error) return retour(messageDemande(error.hint, error.message), false, true);
+    const r = data as ReponseAEnvoyer & { statut: string };
+    const partie = await envoyerReponseDemande({ id: boutique.boutique_id, slug, nom: boutique.nom }, r);
+    const reste = r.statut === statut;
+    return partie
+      ? retour(`${numero} · Votre réponse est partie à ${r.email}${geste === "repondre-traiter" ? ", et la demande est traitée" : reste ? "" : " : la demande est en cours"}.`, true, reste)
+      : retour(`${numero} · Votre réponse est gardée, mais l'e-mail n'est pas parti : renvoyez-le dans un moment, ou appelez.`, false, reste);
   }
   if (!(geste in VERS) || !numero || !statut) return retour("Geste inconnu.", false, true);
   const { error } = await sb.rpc("gestion_avancer_demande", {

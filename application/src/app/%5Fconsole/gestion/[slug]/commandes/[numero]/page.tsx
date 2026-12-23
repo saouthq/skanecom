@@ -235,6 +235,7 @@ const FAIT: Record<string, string> = {
   liberee: "Plus personne n'est noté sur cette commande.",
   "retractation-traitee": "Rétractation notée traitée : le client le lit dans son compte.",
   "retractation-repondue": "Rétractation traitée : le client lit votre réponse sur sa commande.",
+  "retractation-dite": "Réponse envoyée : le client la lit sur sa commande. Sa demande reste à traiter.",
   "retractation-rouverte": "Rétractation rouverte : elle attend de nouveau d'être traitée.",
   colis: "Colis créé chez le transporteur : son numéro de suivi est noté ci-dessous. Remettez-le au livreur, puis « Marquer expédiée ».",
 };
@@ -520,12 +521,12 @@ export default async function FicheCommande({
   const numeroVerifie = ((verifiees as string[] | null) ?? []).includes(f.numero);
   // Le dernier geste, s'il se défait encore (24 heures, rien d'engagé après ; migration …_defaire_geste).
   const { data: lueDefaire } = await sb.rpc("gestion_geste_defaisable", { p_boutique_id: boutique.boutique_id, p_numero: f.numero });
-  const defaire = (lueDefaire ?? null) as { possible: boolean; raison?: string | null; de?: string; vers?: string; jusqu_a?: string } | null;
+  const defaire = (lueDefaire ?? null) as { possible: boolean; raison?: string | null; de?: string; vers?: string; jusqu_a?: string; pas_recue?: boolean } | null;
   // La rétractation demandée par le client depuis son compte (migration …_retractation_suivie).
   const { data: lueRetractation } = await sb.from("commandes")
-    .select("retractation_demandee_le, retractation_message, retractation_traitee_le, retractation_reponse, facture_remise_le")
+    .select("retractation_demandee_le, retractation_message, retractation_traitee_le, retractation_reponse, retractation_reponses, facture_remise_le")
     .eq("boutique_id", boutique.boutique_id).eq("numero", f.numero).maybeSingle();
-  const retractation = lueRetractation as { retractation_demandee_le: string | null; retractation_message: string | null; retractation_traitee_le: string | null; retractation_reponse: string | null; facture_remise_le: string | null } | null;
+  const retractation = lueRetractation as { retractation_demandee_le: string | null; retractation_message: string | null; retractation_traitee_le: string | null; retractation_reponse: string | null; retractation_reponses: { le: string; texte: string }[]; facture_remise_le: string | null } | null;
   // La marge de la commande (réglage achats.suivi ; propriétaire et administrateur).
   const achats = await etatAchats(sb, boutique.boutique_id);
   const { data: lueMarge } = achats.lisible
@@ -860,19 +861,21 @@ export default async function FicheCommande({
                 {retractation.retractation_traitee_le ? ` · traitée ${quand(retractation.retractation_traitee_le, maintenant)}` : ""}.
               </p>
               {retractation.retractation_message ? <p className="bo-retractation-mot">« {retractation.retractation_message} »</p> : null}
-              {retractation.retractation_reponse ? <p className="bo-reponse"><b>Votre réponse</b> {retractation.retractation_reponse}</p> : null}
+              {/* Toutes les réponses, avec leur jour : la seconde effaçait la première (bêta, Slim S031, Hajer H037). */}
+              {retractation.retractation_reponses.map((r, i) => <p key={i} className="bo-reponse"><b>Votre réponse, {quand(r.le, maintenant)}</b> {r.texte}</p>)}
               {!retractation.retractation_traitee_le ? (
                 <p className="aide">Convenez du retour avec lui ; à l&apos;arrivée des articles, <a href="#retour">enregistrez le retour</a> (le stock et le montant rendu suivent), puis marquez-la traitée.{echangeable ? <> Il préfère une autre pièce ? <a href="#echange">Échangez-la</a> : rien à rembourser.</> : null}</p>
               ) : null}
               {!retractation.retractation_traitee_le && CONFIRMER.includes(role) ? (
                 <form action={action} method="post" className="bo-formulaire bo-demande-form">
                   <input type="hidden" name="action" value="retractation" />
-                  <input type="hidden" name="traitee" value="1" />
-                  {/* Traitée sans un mot, le client en colère lisait « traitée » (alpha, nadia N072). */}
+                  {/* Traitée sans un mot, le client en colère lisait « traitée » (alpha, nadia N072). Et répondre n'est pas
+                      clore : l'article n'est pas revenu (bêta, Slim S031). */}
                   <CaseReponse id="reponse-retractation" courriel={prevenir?.adresse ?? false} facultatif
                     exemple="Je suis désolée que l'article ne vous convienne pas. Rapportez-le quand vous voulez, je vous rembourse aussitôt." />
                   <div className="bo-boutons">
-                    <button type="submit" className="btn btn-primaire btn-petit"><Icone nom="coche" taille={14} /> Marquer traitée</button>
+                    <button type="submit" name="traitee" value="repondre" className="btn btn-primaire btn-petit"><Icone nom="message" taille={14} /> Répondre</button>
+                    <button type="submit" name="traitee" value="1" className="btn btn-second btn-petit"><Icone nom="coche" taille={14} /> Marquer traitée</button>
                   </div>
                 </form>
               ) : null}
@@ -921,10 +924,12 @@ export default async function FicheCommande({
           <section className="carte bo-defaire" aria-labelledby="t-defaire" data-possible={defaire.possible ? "" : undefined}>
             <span className="bo-defaire-icone" aria-hidden="true"><Icone nom="defaire" /></span>
             <div className="bo-defaire-texte">
-              <h2 id="t-defaire">{defaire.possible ? `« ${etapeDefaite(defaire.de)} » par erreur ?` : `« ${etapeDefaite(defaire.de)} » ne se défait plus`}</h2>
+              <h2 id="t-defaire">{defaire.possible ? (defaire.pas_recue ? "Notée « Livrée » trop tôt ?" : `« ${etapeDefaite(defaire.de)} » par erreur ?`) : `« ${etapeDefaite(defaire.de)} » ne se défait plus`}</h2>
               <p className="aide">
                 {defaire.possible
-                  ? <>Vous pouvez revenir à « {etapeDefaite(defaire.vers ?? "")} » jusqu&apos;à {defaire.jusqu_a ? HEURE.format(new Date(defaire.jusqu_a)) : "demain"}.</>
+                  ? defaire.pas_recue
+                    ? <>Le client dit ne pas l&apos;avoir reçue. Revenez à « {etapeDefaite(defaire.vers ?? "")} » : l&apos;argent n&apos;est plus compté, et ses délais partiront du vrai jour de livraison.</>
+                    : <>Vous pouvez revenir à « {etapeDefaite(defaire.vers ?? "")} » jusqu&apos;à {defaire.jusqu_a ? HEURE.format(new Date(defaire.jusqu_a)) : "demain"}.</>
                   : defaire.raison}
               </p>
             </div>

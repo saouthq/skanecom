@@ -25,6 +25,8 @@ export type SuitesClient = {
   /** Ce que le client peut dire maintenant de sa commande. */
   peut_dire?: GenreDemande[];
   retractation_reponse?: string | null;
+  /** Toutes ses réponses, la plus ancienne d'abord (bêta, Hajer H037 : la seconde effaçait la première). */
+  retractation_reponses?: { le: string; texte: string }[];
   /** Peut-il l'annuler lui-même : maintenant ; à partir de quand (il a relancé) ; s'il relançait. */
   annulable?: boolean;
   annulable_des?: string | null;
@@ -54,6 +56,15 @@ export const momentDit = (iso: string): string => t.suites.moment(jourDit(iso), 
 /** La boutique laisse la commande sans nouvelles : il peut la relancer, ou l'a relancée sans réponse. */
 export const boutiqueTarde = (s: SuitesClient): boolean =>
   (s.peut_dire ?? []).includes("relance") || (s.demandes ?? []).some((d) => d.genre === "relance" && !d.traitee_le);
+
+/** Notée livrée, et il a dit ne rien avoir reçu : on ne le remercie pas de sa confiance (bêta, Hajer H023). */
+export const ditNonRecue = (s: SuitesClient & { statut?: string; livree_le?: string | null }): boolean =>
+  // Relivrée depuis : ce qu'il avait dit ne vaut plus.
+  s.statut === "livree" && (s.demandes ?? []).some((d) => d.genre === "non_recue" && Date.parse(d.cree_le) >= Date.parse(s.livree_le ?? ""));
+
+/** Et la boutique ne lui a pas encore répondu : ni avis à donner, ni délai pour rendre ce qu'il attend toujours. */
+export const attendSonColis = (s: Parameters<typeof ditNonRecue>[0]): boolean =>
+  ditNonRecue(s) && (s.demandes ?? []).some((d) => d.genre === "non_recue" && !d.traitee_le);
 
 /** « Facture n° F-2026-0012, au nom de Bâtiplus SARL : la boutique vous la remet. » */
 export function phraseFacture(f: FactureDite): string {

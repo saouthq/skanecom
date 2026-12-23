@@ -183,7 +183,7 @@ export const ACTIONS: Record<string, string> = {
   "commande.demande_vue": "Message d'un client lu, sur sa commande",
   "commande.demande_repondue": "Réponse à un client sur sa commande",
   "commande.facture_remise": "Facture remise au client", "commande.facture_a_remettre": "Facture de nouveau à remettre",
-  "commande.retractation_traitee": "Rétractation traitée", "commande.retractation_rouverte": "Rétractation rouverte",
+  "commande.retractation_repondue": "Rétractation : le client a une réponse", "commande.retractation_traitee": "Rétractation traitée", "commande.retractation_rouverte": "Rétractation rouverte",
   "reglages.zone": "Zone de livraison", "reglages.zone_supprimee": "Zone de livraison supprimée", "reglages.gouvernorats": "Gouvernorats livrés",
   "reglages.tranche_poids": "Tranche de poids", "reglages.tranche_poids_supprimee": "Tranche de poids supprimée",
   "vigilance.reportee": "Signal mis à plus tard",

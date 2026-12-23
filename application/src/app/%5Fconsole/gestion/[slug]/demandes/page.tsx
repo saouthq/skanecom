@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { EnTetePage, initiales, styleAvatar } from "@/components/console/Coquille";
 import { Pagination } from "@/components/console/Pagination";
 import { Icone } from "@/components/console/Icone";
-import { clientSession, exigeMembre } from "@/lib/console/session";
+import { clientSession, exigeMembre, type Role } from "@/lib/console/session";
+import { nomsEquipe } from "@/lib/gestion/noms";
 import { age, lienAppel, quand, lienWhatsApp, telephoneLisible } from "@/lib/gestion/libelles";
 import { PEUT_MODIFIER } from "@/lib/gestion/catalogue";
 
@@ -15,8 +16,9 @@ export const metadata: Metadata = { title: "Demandes" };
    de la vitrine (réglage vitrine.formulaire_contact), par étape : nouvelles
    (la plus ancienne en haut : c'est elle qu'on rappelle), en cours, traitées.
    Chacune dit qui, comment répondre (appeler, WhatsApp, e-mail : d'un
-   geste), quoi, d'où (la réalisation ou le produit), et ce que l'équipe en a
-   noté. Les gestes sont des formulaires ordinaires ; la base revérifie le
+   geste), quoi, d'où (la réalisation ou le produit), ce qu'on lui a répondu
+   (écrit ici, parti par e-mail, gardé : bêta, Slim S028), et ce que l'équipe
+   en a noté. Les gestes sont des formulaires ordinaires ; la base revérifie le
    rôle et l'étape affichée (…_demandes_contact.sql).
    ========================================================================== */
 
@@ -37,6 +39,8 @@ type Demande = {
   cree_le: string;
   traitee_le: string | null;
   precedentes: number;
+  /** Ce que la boutique lui a répondu, gardé ici (…_reponses_gardees) ; `partie_le` null : l'e-mail n'est pas parti. */
+  reponses: { cle: string; le: string; texte: string; auteur: string | null; partie_le: string | null }[];
 };
 
 type Liste = { total: number; compteurs: Record<"nouvelles" | "en_cours" | "traitees", number>; demandes: Demande[] };
@@ -50,6 +54,9 @@ const ETAPES = [
 const LIBELLES: Record<Statut, string> = { nouvelle: "Nouvelle", en_cours: "En cours", traitee: "Traitée" };
 
 const PAR_PAGE = 30;
+
+/** Qui répond au nom de la boutique (la base revérifie). */
+const REPOND: Role[] = ["proprietaire", "admin", "confirmateur", "preparateur"];
 
 export default async function Demandes({
   params,
@@ -77,6 +84,7 @@ export default async function Demandes({
   const lien = (cle: string, p = 1) => `/gestion/${slug}/demandes?etape=${cle}${p > 1 ? `&page=${p}` : ""}`;
   const action = `/gestion/${slug}/demandes/action`;
   const direction = PEUT_MODIFIER.includes(boutique.role);
+  const nomDe = await nomsEquipe(boutique.boutique_id);
   // Le message d'un geste paraît sur la carte où il a été fait (?carte=demande-…), sinon en tête.
   const message = (carte: string | null) => {
     if ((recherche.carte ?? null) !== carte) return null;
@@ -152,20 +160,52 @@ export default async function Demandes({
                     </a>
                   ) : null}
                 </div>
+                {d.reponses.map((r) => (
+                  <div key={r.cle} className="bo-reponse dm-reponse" data-partie={r.partie_le ? "" : undefined}>
+                    <p><b>{r.auteur ? `${nomDe(r.auteur)} a répondu` : "Votre réponse"} <span title={quand(r.le, maintenant)}>{age(r.le, maintenant)}</span></b>{r.texte}</p>
+                    {r.partie_le ? null : (
+                      <form action={action} method="post">
+                        <input type="hidden" name="numero" value={d.numero} /><input type="hidden" name="statut" value={d.statut} />
+                        <input type="hidden" name="etape" value={etape.cle} /><input type="hidden" name="cle" value={r.cle} />
+                        <span className="dm-pas-partie"><Icone nom="alerte" taille={14} /> L&apos;e-mail n&apos;est pas parti.</span>
+                        <button className="btn btn-second btn-petit" name="geste" value="renvoyer">Le renvoyer</button>
+                      </form>
+                    )}
+                  </div>
+                ))}
                 {d.note ? <p className="dm-note"><Icone nom="note" taille={14} /> <span>{d.note}</span></p> : null}
                 {message(carte)}
                 <div className="dm-gestes">
+                  {d.email && REPOND.includes(boutique.role) ? (
+                    <details className="dm-pli dm-repondre" name={`gestes-${d.numero}`}>
+                      <summary className="btn btn-primaire btn-petit"><Icone nom="courriel" taille={15} /> {d.reponses.length ? "Lui réécrire" : "Répondre"}</summary>
+                      <form action={action} method="post" className="formulaire dm-note-form">
+                        <input type="hidden" name="numero" value={d.numero} /><input type="hidden" name="statut" value={d.statut} />
+                        <input type="hidden" name="etape" value={etape.cle} />
+                        <div className="champ">
+                          <label htmlFor={`reponse-${d.numero}`}>Votre réponse à {prenom}</label>
+                          <textarea id={`reponse-${d.numero}`} name="reponse" rows={4} maxLength={2000} required data-brouillon=""
+                            aria-describedby={`reponse-aide-${d.numero}`} placeholder="Merci pour votre message. Oui, nous pouvons…" />
+                          <p id={`reponse-aide-${d.numero}`} className="aide">« Bonjour {prenom}, » et le nom de la boutique sont ajoutés. Elle part à {d.email}, et reste ici.</p>
+                        </div>
+                        <div className="bo-boutons">
+                          <button className="btn btn-primaire btn-petit" name="geste" value="repondre">Envoyer</button>
+                          {d.statut === "traitee" ? null : <button className="btn btn-second btn-petit" name="geste" value="repondre-traiter">Envoyer, c&apos;est traité</button>}
+                        </div>
+                      </form>
+                    </details>
+                  ) : null}
                   {d.statut === "nouvelle" ? (
                     <form action={action} method="post">
                       <input type="hidden" name="numero" value={d.numero} /><input type="hidden" name="statut" value={d.statut} />
                       <input type="hidden" name="etape" value={etape.cle} />
-                      <button className="btn btn-primaire btn-petit" name="geste" value="prendre">Je m&apos;en occupe</button>
+                      <button className={`btn ${d.email ? "btn-second" : "btn-primaire"} btn-petit`} name="geste" value="prendre">Je m&apos;en occupe</button>
                     </form>
                   ) : d.statut === "en_cours" ? (
                     <form action={action} method="post">
                       <input type="hidden" name="numero" value={d.numero} /><input type="hidden" name="statut" value={d.statut} />
                       <input type="hidden" name="etape" value={etape.cle} />
-                      <button className="btn btn-primaire btn-petit" name="geste" value="traiter"><Icone nom="coche" taille={15} /> Traitée</button>
+                      <button className={`btn ${d.email && !d.reponses.length ? "btn-second" : "btn-primaire"} btn-petit`} name="geste" value="traiter"><Icone nom="coche" taille={15} /> Traitée</button>
                     </form>
                   ) : (
                     <form action={action} method="post">

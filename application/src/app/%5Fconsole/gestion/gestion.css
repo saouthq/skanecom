@@ -3055,6 +3055,12 @@ div.rg-verrou { border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-
 .dm-joindre { display: flex; flex-wrap: wrap; gap: .5rem; }
 .dm-joindre .btn { max-inline-size: 100%; }
 .dm-joindre .btn > :last-child { overflow: hidden; text-overflow: ellipsis; }
+/* Ce qu'on lui a répondu, sous son message ; pas parti, de quoi le renvoyer. */
+.dm-reponse { display: grid; gap: .5rem; max-inline-size: 72ch; }
+.dm-reponse > p { margin: 0; }
+.dm-reponse form { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; white-space: normal; }
+.dm-reponse:not([data-partie]) { box-shadow: inset 0 0 0 1px var(--ui-ambre-bord); }
+.dm-pas-partie { display: inline-flex; align-items: center; gap: .375rem; font-weight: 500; color: var(--ui-ambre); }
 .dm-note { margin: 0; display: flex; align-items: flex-start; gap: .5rem; font-size: .875rem; color: var(--ui-texte-2); }
 .dm-note svg { flex: none; margin-block-start: .1875rem; color: var(--ui-texte-3); }
 .dm-note span { white-space: pre-line; overflow-wrap: anywhere; }

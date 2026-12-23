@@ -80,6 +80,7 @@ const RAISON_PRO = `Maison d'hôtes Yasmina ${ID}`;
 const INVITEE = `atelier-${ID}@atelier-ocre.test`;
 // Des numéros neufs à chaque passage (un même numéro n'a qu'un SMS par minute).
 const TEL_VISITEUR = `22${horloge}`;
+const EMAIL_VISITEUR = `nour-${ID}@exemple.tn`;
 const TEL_PRO = `52${horloge}`;
 const TEL_COMMANDE = `98${horloge}`;
 
@@ -439,6 +440,8 @@ await etape("une visiteuse écrit à l'atelier depuis la vitrine", async () => {
   await tape(v, "Nour Ben Ali");
   await touche(v, f.getByLabel("Téléphone"));
   await tape(v, `${TEL_VISITEUR.slice(0, 2)} ${TEL_VISITEUR.slice(2, 5)} ${TEL_VISITEUR.slice(5)}`);
+  await touche(v, f.getByLabel(/E-mail/));
+  await tape(v, EMAIL_VISITEUR);
   await f.getByLabel("Votre demande concerne").selectOption({ label: "Café, restaurant ou hôtel" });
   await touche(v, f.getByLabel("Votre message"));
   await tape(v, `Nous ouvrons un café à La Marsa, 80 m², pour le printemps (réf. ${ID}).`);
@@ -470,6 +473,17 @@ await etape("la demande, prise en main, notée, traitée, rouverte, puis effacé
   verifie(perime.status === 303 && /erreur=(Cette demande a changé|La demande a changé)/.test(perime.location), `le même geste depuis un écran périmé : refusé (« ${perime.location.match(/erreur=([^&#]+)/)?.[1]} »)`);
   await ocre.goto(`${BO}/demandes?etape=en_cours`, { waitUntil: "networkidle" });
   verifie((await carte().getAttribute("data-statut")) === "en_cours", "elle est « en cours »");
+  // Lui répondre d'ici (bêta, Slim S028) : l'e-mail part, la réponse reste sur la carte, la demande reste ouverte.
+  await touche(ocre, carte().locator("summary", { hasText: "Répondre" }));
+  await touche(ocre, carte().getByLabel("Votre réponse à Nour"));
+  await tape(ocre, `Bienvenue. Nous passons mesurer le café jeudi (${ID}).`);
+  await t.envoie(ocre, carte().getByRole("button", { name: "Envoyer", exact: true }));
+  verifie((await carte().locator(".message-succes").innerText().catch(() => "")).includes(`${demande} · Votre réponse est partie à ${EMAIL_VISITEUR}.`), "répondre : l'e-mail est parti, dit sur la carte");
+  verifie((await carte().locator(".dm-reponse").innerText()).includes(`Nous passons mesurer le café jeudi (${ID}).`) && (await carte().getAttribute("data-statut")) === "en_cours", "la réponse reste sur la carte, et la demande reste en cours");
+  const recu = await (await fetch(`${RELAIS}/email-dev/rendu/dernier?email=${encodeURIComponent(EMAIL_VISITEUR)}`)).json().catch(() => null);
+  verifie(recu?.sujet === `Atelier Ocre vous répond (${demande})` && recu.texte.includes("Bonjour Nour,") && recu.texte.includes(`(${ID}).`) && recu.texte.includes("80 m²") && recu.texte.includes("L'équipe d'Atelier Ocre"),
+    `Nour la reçoit, avec son message rappelé (« ${recu?.sujet} »)`);
+  await capture(ocre, "cb-ocre-demande-repondue");
   await touche(ocre, carte().locator("summary", { hasText: /note/ }));
   await touche(ocre, carte().getByLabel("Note de l'équipe"));
   await tape(ocre, "Rappelée : visite du local jeudi à 10 h.");

@@ -28,7 +28,7 @@ import { CorrigerCommande } from "./CorrigerCommande";
 import type { MonAvis } from "@/lib/avis";
 import { nomPublic } from "@/lib/avis-communs";
 import { FERIES_FIXES } from "@/lib/jours";
-import { boutiqueTarde, phraseRendu, type SuitesClient } from "@/lib/suites";
+import { attendSonColis, boutiqueTarde, ditNonRecue, phraseRendu, type SuitesClient } from "@/lib/suites";
 import { PHOTOS_MAX, PhotosJointes, envoyerPhotos, usePhotosJointes, type EnvoiPhotos } from "./PhotosJointes";
 import { AnnulerMaCommande, DireALaBoutique, LireSuites, ReponseBoutique } from "./SuitesCommande";
 
@@ -601,10 +601,11 @@ function Retractation({ c, joindre, jours, boutiqueId, surDemande }: {
             ? t.compte.retractationTraitee(jour(c.retractation_demandee_le), jour(c.retractation_traitee_le))
             : t.compte.retractationEnvoyee(jour(c.retractation_demandee_le))}
         </p>
-        {c.retractation_reponse ? <ReponseBoutique texte={c.retractation_reponse} boutique={joindre?.boutique ?? t.compte.laBoutique} /> : null}
+        {(c.retractation_reponses ?? []).map((r, i) => <ReponseBoutique key={i} texte={r.texte} le={r.le} boutique={joindre?.boutique ?? t.compte.laBoutique} />)}
       </div>
     );
   }
+  if (attendSonColis(c)) return null;
   const livree = new Date(c.livree_le);
   const fin = finRetractation(livree, jours);
   fin.setDate(fin.getDate() + 3);
@@ -690,7 +691,8 @@ export function ResumeCommande({ c }: { c: CommandeMienne }) {
   const statut = (retrait ? t.commande.statutRetrait[c.statut] : undefined)
     ?? (nonLivree && c.refus_origine !== "client" ? t.compte.nonLivree : undefined)
     ?? t.commande.statut[c.statut] ?? c.statut;
-  const etat = (boutiqueTarde(c) ? t.compte.etatTarde[c.statut] : undefined)
+  const etat = (ditNonRecue(c) ? t.compte.etatNonRecue : undefined)
+    ?? (boutiqueTarde(c) ? t.compte.etatTarde[c.statut] : undefined)
     ?? (retrait ? t.compte.etatRetrait[c.statut] : undefined)
     ?? (nonLivree ? t.compte.etatRefus[c.refus_origine ?? "autre"] ?? t.compte.etatRefus.autre : undefined)
     ?? t.compte.etat[c.statut] ?? "";
@@ -866,7 +868,7 @@ function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mes
           )}
         </div>
       ) : null}
-      {avis && c.statut === "livree" ? (
+      {avis && c.statut === "livree" && !attendSonColis(c) ? (
         <AvisCommande
           boutiqueId={boutiqueId}
           numero={c.numero}

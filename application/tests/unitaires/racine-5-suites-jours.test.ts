@@ -3,7 +3,7 @@ import { FERIES_FIXES, ecrisFermetures, estFerme, jourHegire, lisFermetures, per
 import { fenetreLivraison } from "@/lib/livraison";
 import { motsDIci } from "@/lib/mots-dici";
 import { arretDeLEquipe, relancesDites } from "@/lib/console/attente";
-import { boutiqueTarde, jourDit, momentDit, phraseChangement, phraseDemande, phraseFacture, phraseRendu, type DemandeDite } from "@/lib/suites";
+import { attendSonColis, boutiqueTarde, ditNonRecue, jourDit, momentDit, phraseChangement, phraseDemande, phraseFacture, phraseRendu, type DemandeDite } from "@/lib/suites";
 
 /* Ce que le client lit après sa commande (la facture, ce qui a changé, ce qu'il a dit) ; les jours où l'on ne livre
    pas ; et les mots d'ici que la recherche traduit. */
@@ -63,6 +63,20 @@ describe("ce que le client lit sous sa commande", () => {
     expect(boutiqueTarde({ peut_dire: [], demandes: [relance] })).toBe(true);
     expect(boutiqueTarde({ peut_dire: ["retard"], demandes: [{ ...relance, traitee_le: "2027-01-04T12:00:00Z" }] })).toBe(false);
     expect(boutiqueTarde({})).toBe(false);
+  });
+  test("notée livrée, dite non reçue : on ne le remercie pas de sa confiance (bêta, Hajer H023)", () => {
+    const dite: DemandeDite = { genre: "non_recue", message: null, cree_le: "2027-01-06T08:00:00Z", traitee_le: null, issue: null, reponse: null, piece: null, voulue: null, echange: null };
+    const livree = { statut: "livree", livree_le: "2027-01-05T10:00:00Z" };
+    expect(ditNonRecue({ ...livree, demandes: [dite] })).toBe(true);
+    expect(attendSonColis({ ...livree, demandes: [dite] })).toBe(true);
+    // La boutique a répondu : les délais et l'avis reviennent, la phrase reste.
+    const repondue = { ...dite, traitee_le: "2027-01-06T12:00:00Z" };
+    expect(ditNonRecue({ ...livree, demandes: [repondue] })).toBe(true);
+    expect(attendSonColis({ ...livree, demandes: [repondue] })).toBe(false);
+    // Relivrée depuis, ou repartie : ce qu'il avait dit ne vaut plus.
+    expect(ditNonRecue({ statut: "livree", livree_le: "2027-01-08T10:00:00Z", demandes: [dite] })).toBe(false);
+    expect(ditNonRecue({ statut: "expediee", livree_le: null, demandes: [dite] })).toBe(false);
+    expect(ditNonRecue(livree)).toBe(false);
   });
   test("la console dit combien de clients relancent", () => {
     expect(relancesDites({ relances: 1 })).toBe("1 client relance");

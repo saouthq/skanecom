@@ -1760,6 +1760,10 @@ if (joue("suites")) {
       verifie(/Colis dits? non reçus?/.test(await plat(gerante.locator(".jd-grille").first().locator("li").first())), "« Aujourd'hui » : c'est la première carte");
       await capture(gerante, `suites-${vue}-aujourdhui`);
       await fiche("maison-selma", n1);
+      verifie(/Notée « Livrée » trop tôt \?/.test(await plat(gerante.locator("main"))), "la fiche propose de revenir à « Expédiée » (bêta, Slim S021)");
+      await mesCommandes(S);
+      const dite = await plat(carte(n1));
+      verifie(/vous lui avez dit ne pas l'avoir reçue/.test(dite) && !/Merci de votre confiance|changé d'avis|Donner mon avis/.test(dite), "son compte ne la remercie pas d'un colis qu'elle n'a pas (bêta, Hajer H023)");
       const d = gerante.locator(".bo-demande", { hasText: "n'a pas reçu ce colis" });
       await d.getByLabel("Votre réponse").fill("Le livreur l'a laissé chez votre voisine, au 2.");
       await envoie(gerante, d.getByRole("button", { name: "Répondre" }));
@@ -1868,9 +1872,13 @@ if (joue("suites")) {
       const r = gerante.locator(".bo-retractation").first();
       await r.getByLabel(/Votre réponse/).fill("Toutes nos excuses. Rapportez-la quand vous voulez, je vous rembourse.");
       await capture(gerante, `suites-${vue}-retractation`);
+      await envoie(gerante, r.getByRole("button", { name: "Répondre", exact: true }));
+      verifie(/Sa demande reste à traiter/.test(await plat(gerante.locator(".message-succes"))) && /Toutes nos excuses/.test(await plat(r)), "répondre ne la clôt pas (bêta, Slim S031)");
+      await r.getByLabel(/Votre réponse/).fill("Le livreur passe la reprendre vendredi matin.");
       await envoie(gerante, r.getByRole("button", { name: "Marquer traitée" }));
       await mesCommandes(S);
-      verifie(/Toutes nos excuses/.test(await plat(carte(n1).locator(".compte-retractation"))), "la cliente lit la réponse, pas seulement « traitée »");
+      const lue = await plat(carte(n1).locator(".compte-retractation"));
+      verifie(/Toutes nos excuses/.test(lue) && /vendredi matin/.test(lue), "la cliente lit les deux réponses, pas seulement la dernière (bêta, Hajer H037)");
       await capture(cliente, `suites-${vue}-retractation-lue`);
     });
 

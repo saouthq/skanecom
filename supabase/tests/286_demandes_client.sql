@@ -154,7 +154,7 @@ select is((select detail -> -1 ->> 'genre' from public.courriels_commandes where
 select tests.connecte('proprio_a');
 select public.gestion_retractation_traitee(tests.id('A'), pg_temp.num(), false);
 select tests.connecte('client_a');
-select is(pg_temp.lue() ->> 'retractation_reponse', null, 'rouverte : la réponse d''avant ne vaut plus');
+select is(pg_temp.lue() ->> 'retractation_reponse', 'Pardon, le livreur s''est trompé. On vous rend tout.', 'rouverte : ce qu''on lui avait répondu reste (bêta, Hajer H037)');
 
 -- ---------------------------------------------------------------------
 -- Un défaut : combien, et la photo (clients N050)

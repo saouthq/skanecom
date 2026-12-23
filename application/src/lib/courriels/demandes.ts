@@ -20,6 +20,23 @@ export type Demande = {
   produit: string | null;
 };
 
+/** La réponse de la boutique à qui a écrit : ses mots, puis le message d'origine. */
+export function courrielReponse(m: Marque, r: { numero: string; nom: string; message: string; reponse: string }, o: { repondre: boolean; contact: string | null }): Courriel {
+  const tr = t.courrielReponse;
+  const lignes = (x: string) => x.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  return rendre(m, {
+    sujet: tr.sujet(m.nom, r.numero),
+    apercu: lignes(r.reponse)[0] ?? "",
+    titre: tr.titre(r.nom.split(" ")[0]),
+    paragraphes: [...lignes(r.reponse), tr.signature(m.nom)],
+    encarts: [{ titre: tr.encartMessage, lignes: lignes(r.message) }],
+    bouton: !o.repondre && o.contact ? { libelle: tr.bouton, url: o.contact } : undefined,
+    notes: o.repondre ? [tr.suite] : [],
+    raison: tr.raison(m.nom),
+    propulse: t.courriels.propulse,
+  });
+}
+
 export function courrielDemande(m: Marque, d: Demande, lienDemandes: string | null): Courriel {
   const tc = t.courrielDemande;
   return rendre(m, {

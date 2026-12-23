@@ -5,7 +5,7 @@
 begin;
 \ir outils.psql
 
-select plan(17);
+select plan(20);
 
 create function pg_temp.numero() returns text language sql as $$ select numero from public.commandes where id = tests.id('commande_a') $$;
 create function pg_temp.statut() returns text language sql as $$ select statut::text || '/' || statut_paiement::text from public.commandes where id = tests.id('commande_a') $$;
@@ -62,6 +62,16 @@ delete from public.versement_commandes where commande_id = tests.id('commande_a'
 update public.commande_evenements set created_at = now() - interval '25 hours' where commande_id = tests.id('commande_a');
 select tests.connecte('proprio_a');
 select alike(pg_temp.peut() ->> 'raison', 'Plus de 24 heures%', 'au-delà de 24 heures : plus de « Défaire »');
+
+-- Le client dit ne pas l'avoir reçue : plus d'heure limite (…_livree_trop_tot ; bêta, Slim S021).
+reset role;
+insert into public.commande_demandes (boutique_id, commande_id, genre, message) values (tests.id('A'), tests.id('commande_a'), 'non_recue', 'Je n''étais pas là.');
+select tests.connecte('proprio_a');
+select is(pg_temp.peut() - 'le', '{"possible": true, "raison": null, "de": "livree", "vers": "expediee", "jusqu_a": null, "pas_recue": true}'::jsonb,
+  'il n''a rien reçu : « Livrée » se défait, même le lendemain');
+select is(pg_temp.defait(), 'expediee', 'elle revient en route');
+reset role;
+select is((select livree_at from public.commandes where id = tests.id('commande_a')), null, 'sans date de réception : ses délais partiront du vrai jour');
 
 -- ---------------------------------------------------------------------
 -- Refusée par erreur : les pièces revenues ressortent

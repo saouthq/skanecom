@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { courrielDemande, type Demande } from "@/lib/courriels/demandes";
+import { courrielDemande, courrielReponse, type Demande } from "@/lib/courriels/demandes";
 import { MARQUE_PLATEFORME } from "@/lib/courriels/messages";
 import type { Marque } from "@/lib/courriels/modele";
 
@@ -85,5 +85,30 @@ describe("courrielDemande — le bouton vers les demandes", () => {
   });
   test("sans lien, pas de bouton", () => {
     expect(courrielDemande(maymar, demande(), null).texte).not.toContain("Ouvrir les demandes");
+  });
+});
+
+describe("courrielReponse — la boutique répond à qui lui a écrit (bêta, Slim S028)", () => {
+  const r = { numero: "DEM-00002", nom: "Karim Ben Salah", message: "Travaillez-vous à distance ?", reponse: "Oui, en visio.\nJeudi à 10 h ?" };
+  test("ses mots, ligne par ligne, puis le message d'origine", () => {
+    const { sujet, texte } = courrielReponse(maymar, r, { repondre: true, contact: "https://maymar.tn/contact" });
+    expect(sujet).toBe("Maymar vous répond (DEM-00002)");
+    expect(texte).toContain("Bonjour Karim,");
+    expect(texte.indexOf("Oui, en visio.")).toBeLessThan(texte.indexOf("Jeudi à 10 h ?"));
+    expect(texte.indexOf("Jeudi à 10 h ?")).toBeLessThan(texte.indexOf("Travaillez-vous à distance ?"));
+    expect(texte).toContain("L'équipe de Maymar");
+  });
+  test("une adresse où répondre : on répond à l'e-mail, pas de bouton", () => {
+    const { texte, html } = courrielReponse(maymar, r, { repondre: true, contact: "https://maymar.tn/contact" });
+    expect(texte).toContain("Répondez simplement à cet e-mail.");
+    expect(html).not.toContain("https://maymar.tn/contact");
+  });
+  test("sans adresse, le bouton mène à la page Contact, et rien ne dit de répondre", () => {
+    const { texte } = courrielReponse(maymar, r, { repondre: false, contact: "https://maymar.tn/contact" });
+    expect(texte).toContain("https://maymar.tn/contact");
+    expect(texte).not.toContain("Répondez simplement");
+  });
+  test("« L'équipe d'Atelier Ocre » : la préposition s'élide", () => {
+    expect(courrielReponse({ ...maymar, nom: "Atelier Ocre" }, r, { repondre: true, contact: null }).texte).toContain("L'équipe d'Atelier Ocre");
   });
 });

@@ -181,6 +181,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       break;
     }
     case "retractation": {
+      // Lui répondre sans clore : l'article n'est pas encore revenu.
+      if (texte("traitee") === "repondre") {
+        ({ error: erreur } = await sb.rpc("gestion_repondre_retractation", { ...base, p_reponse: texte("reponse") }));
+        fait = "retractation-dite";
+        break;
+      }
       // La rétractation demandée par le client : traitée (ou rouverte).
       const traitee = texte("traitee") !== "0";
       const reponse = traitee ? texte("reponse") : null;

@@ -16,6 +16,7 @@
    ========================================================================== */
 
 import type { Verification } from "@/lib/connexion";
+import { deNom } from "@/lib/de-nom";
 import { chezBoutique } from "@/lib/typographie";
 
 /** Un compte se lit par milliers, comme au backoffice : « 3 057 références », jamais « 3057 » (alpha, Mourad N059). */
@@ -543,7 +544,7 @@ export const fr = {
     envoi: "Envoi…",
     /** La phrase cochée : la base la garde telle quelle, preuve de l'accord. */
     consentement: (boutique: string) =>
-      `J'accepte de recevoir la lettre de ${boutique} par e-mail. Je peux me désinscrire à tout moment, d'un clic.`,
+      `J'accepte de recevoir la lettre ${deNom(boutique)} par e-mail. Je peux me désinscrire à tout moment, d'un clic.`,
     donnees: "Vos données",
     illisible: "Cette adresse e-mail est illisible : vérifiez-la.",
     cochez: "Cochez la case pour accepter de recevoir la lettre.",
@@ -553,13 +554,13 @@ export const fr = {
     robot: "La vérification anti-robots n'a pas abouti : rechargez la page et réessayez.",
     page: {
       confirmerTitre: "Confirmez votre inscription",
-      confirmerTexte: (boutique: string) => `Un geste encore : confirmez, et la lettre de ${boutique} vous arrivera.`,
+      confirmerTexte: (boutique: string) => `Un geste encore : confirmez, et la lettre ${deNom(boutique)} vous arrivera.`,
       confirmer: "Confirmer mon inscription",
       desinscrireTitre: "Vous désinscrire",
-      desinscrireTexte: (boutique: string) => `Vous ne recevrez plus la lettre de ${boutique}, et votre adresse sera effacée.`,
+      desinscrireTexte: (boutique: string) => `Vous ne recevrez plus la lettre ${deNom(boutique)}, et votre adresse sera effacée.`,
       desinscrire: "Me désinscrire",
       inscritTitre: "C'est confirmé",
-      inscritTexte: (boutique: string) => `Bienvenue : la prochaine lettre de ${boutique} sera pour vous. Chaque lettre porte le lien pour vous désinscrire.`,
+      inscritTexte: (boutique: string) => `Bienvenue : la prochaine lettre ${deNom(boutique)} sera pour vous. Chaque lettre porte le lien pour vous désinscrire.`,
       dejaTitre: "Vous êtes déjà inscrit",
       dejaTexte: "Rien à faire : votre inscription est confirmée.",
       desinscritTitre: "Vous êtes désinscrit",
@@ -1417,6 +1418,8 @@ export const fr = {
       livree: "Livrée. Merci de votre confiance.",
       annulee: "",
     } as Record<string, string>,
+    /** Notée livrée par la boutique, et le client dit que non. */
+    etatNonRecue: "La boutique l'a notée livrée ; vous lui avez dit ne pas l'avoir reçue.",
     /** Des jours sans nouvelles : la page ne répète plus « la boutique vous appelle » (…_relance_boutique). */
     etatTarde: {
       a_arbitrer: "La boutique tarde à la confirmer.",
@@ -1749,7 +1752,7 @@ export const fr = {
   /** Le lien d'un devis (/devis/<jeton>) : le lire, l'accepter ou le refuser sans compte (components/RepondreDevis.tsx). */
   lienDevis: {
     meta: "Votre devis",
-    titre: (boutique: string) => `Votre devis de ${boutique}`,
+    titre: (boutique: string) => `Votre devis ${deNom(boutique)}`,
     chapo: (jour: string) => `Ces prix sont valables jusqu'au ${jour}. Vous pouvez répondre ici, sans créer de compte.`,
     fin: (quand: string) => `Il expire ${quand}.`,
     /** Une partie du stock est à recevoir : la boutique s'est engagée, la commande attend. */
@@ -2105,7 +2108,7 @@ export const fr = {
       sujet: (marque: string) => `Confirmez votre inscription à la lettre — ${marque}`,
       apercu: "Un clic pour confirmer : rien ne vous sera envoyé avant.",
       titre: "Confirmez votre inscription",
-      texte: (marque: string) => `Vous avez demandé à recevoir la lettre de ${marque}. Confirmez d'un clic, et elle vous arrivera.`,
+      texte: (marque: string) => `Vous avez demandé à recevoir la lettre ${deNom(marque)}. Confirmez d'un clic, et elle vous arrivera.`,
       bouton: "Confirmer mon inscription",
       validite: "Ce lien vaut sept jours. Sans confirmation, votre adresse est effacée.",
       desinscrire: "Vous changerez d'avis ? Ce même lien vous désinscrit, à tout moment.",
@@ -2113,8 +2116,8 @@ export const fr = {
       dejaSujet: (marque: string) => `Vous êtes déjà inscrit à la lettre — ${marque}`,
       dejaApercu: "Rien à faire : votre inscription est confirmée.",
       dejaTitre: "Vous êtes déjà inscrit",
-      dejaTexte: (marque: string) => `Votre adresse reçoit déjà la lettre de ${marque} : il n'y a rien à faire. Chaque lettre porte le lien pour vous désinscrire.`,
-      raison: (marque: string) => `Vous recevez cet e-mail parce que votre adresse a été inscrite à la lettre de ${marque}.`,
+      dejaTexte: (marque: string) => `Votre adresse reçoit déjà la lettre ${deNom(marque)} : il n'y a rien à faire. Chaque lettre porte le lien pour vous désinscrire.`,
+      raison: (marque: string) => `Vous recevez cet e-mail parce que votre adresse a été inscrite à la lettre ${deNom(marque)}.`,
     },
     commande: {
       recue: {
@@ -2197,7 +2200,7 @@ export const fr = {
         titre: "La boutique vous répond",
         texte: (numero: string) => `À propos de votre commande ${numero} :`,
         vousDisiez: "Vous nous disiez",
-        nous: (marque: string) => `La réponse de ${marque}`,
+        nous: (marque: string) => `La réponse ${deNom(marque)}`,
       },
       /** Un avoir rendu sur un retour (…_avoir_au_bout) : son code, ce qu'il vaut, où le dépenser. */
       avoir: {
@@ -2403,7 +2406,7 @@ export const fr = {
       accepte: (numero: string) => `C'est accepté : suivez-le sous le numéro ${numero}.`,
       accepteSans: "C'est accepté.",
       refuse: "La boutique n'a pas pu l'accepter.",
-      reponse: (boutique: string) => `Réponse de ${boutique}`,
+      reponse: (boutique: string) => `Réponse ${deNom(boutique)}`,
     },
     dire: {
       relance: { bouton: "La boutique tarde : la relancer", titre: "Relancer la boutique ?", texte: "Elle voit votre relance tout de suite, et vous appelle ou vous répond ici.", ensuite: "Sans réponse d'ici un jour, vous pourrez annuler vous-même.", mot: "Un mot pour la boutique", exemple: "J'attends votre appel depuis lundi, je réponds après 17 h…", envoyer: "Relancer la boutique" },
@@ -2484,7 +2487,7 @@ export const fr = {
       bouton: "Voir la demande",
     },
     devis: {
-      sujet: (numero: string, nom: string) => `Demande de devis ${numero} de ${nom}`,
+      sujet: (numero: string, nom: string) => `Demande de devis ${numero} ${deNom(nom)}`,
       apercu: (n: number) => (n > 1 ? `${n} articles à chiffrer.` : "Un article à chiffrer."),
       titre: "Une demande de devis",
       texte: (nom: string) => `${nom} vous demande un prix pour cette liste.`,
@@ -2513,5 +2516,16 @@ export const fr = {
     aPropos: (nom: string) => `À propos de : ${nom}`,
     bouton: "Ouvrir les demandes",
     raison: "Vous recevez cet e-mail parce que le formulaire de contact de la boutique est ouvert.",
+  },
+  /** La boutique répond à une demande de contact (bêta, Slim S028 : sa réponse partait de son téléphone, rien ne la gardait). */
+  courrielReponse: {
+    sujet: (boutique: string, numero: string) => `${boutique} vous répond (${numero})`,
+    titre: (prenom: string) => `Bonjour ${prenom},`,
+    encartMessage: "Vous nous disiez",
+    signature: (boutique: string) => `L'équipe ${deNom(boutique)}`,
+    /** Avec une adresse où la réponse arrive ; sinon par la page Contact. */
+    suite: "Une question de plus ? Répondez simplement à cet e-mail.",
+    bouton: "Nous écrire de nouveau",
+    raison: (boutique: string) => `Vous recevez cet e-mail parce que vous avez écrit à ${boutique} depuis sa boutique en ligne.`,
   },
 } as const;
