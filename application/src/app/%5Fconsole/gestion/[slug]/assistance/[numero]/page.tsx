@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { FilTicket } from "@/components/console/FilTicket";
@@ -41,6 +41,8 @@ export default async function Ticket({
   const { data, error } = await (await clientSession()).rpc("gestion_ticket", { p_boutique_id: boutique.boutique_id, p_numero: n });
   if (error) {
     if (error.hint === "ticket") notFound();
+    // Celui d'un collègue : l'assistance, et le bandeau qui dit à qui il est réservé.
+    if (error.hint === "ticket_reserve") redirect(`/gestion/${slug}/assistance?reserve=ticket`);
     throw new Error(`Ticket illisible : ${error.message}`);
   }
   const { ticket: t, messages, peut_ecrire: peutEcrire } = data as Detail;

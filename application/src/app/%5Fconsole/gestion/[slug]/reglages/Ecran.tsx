@@ -309,7 +309,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
     ...(retraitIncomplet ? [{ groupe: "livraison" as Groupe, ancre: "retrait", texte: "Retrait en magasin : l'adresse ou la ville du magasin manque" }] : []),
     ...modulesAFinir.map((m) => ({ groupe: null, href: lienModule(slug, m.module), texte: phraseModule(m) })),
     ...(parZone && sansZone ? [{ groupe: "livraison" as Groupe, ancre: "gouvernorats", texte: `${sansZone} gouvernorat${sansZone > 1 ? "s" : ""} sans zone, au tarif fixe` }] : []),
-    ...(auPoids && sansPoids ? [{ groupe: "livraison" as Groupe, href: `/gestion/${slug}/produits?filtre=sans_poids`, texte: `${sansPoids} version${sansPoids > 1 ? "s" : ""} sans poids : 0 kg dans le supplément` }] : []),
+    ...(auPoids && sansPoids ? [{ groupe: "livraison" as Groupe, href: `/gestion/${slug}/produits/saisie?manque=poids`, texte: `${sansPoids} version${sansPoids > 1 ? "s" : ""} sans poids : 0 kg dans le supplément` }] : []),
   ];
 
   const resumes: Record<Groupe, string> = {
@@ -907,7 +907,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                 {sansPoids ? (
                   <p className={`message ${auPoids ? "rg-manque" : ""} rg-poids-manque`} role="note">
                     {sansPoids} version{sansPoids > 1 ? "s actives" : " active"} sans poids : {sansPoids > 1 ? "elles comptent" : "elle compte"} pour 0 kg.{" "}
-                    <a href={`/gestion/${slug}/produits?filtre=sans_poids`}>{sansPoids > 1 ? `Voir les ${sansPoids} versions sans poids` : "Voir la version sans poids"}</a>
+                    <a href={`/gestion/${slug}/produits/saisie?manque=poids`}>{sansPoids > 1 ? `Peser les ${sansPoids} versions sans poids` : "Peser la version sans poids"}</a>
                   </p>
                 ) : null}
                 <fieldset className="rg-tranches rg-eteignable" data-eteinte={auPoids ? undefined : ""} disabled={!modifie}>

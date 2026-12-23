@@ -1,4 +1,5 @@
 import { formateMontant } from "@/lib/prix";
+import { cleAxe } from "@/lib/console/import";
 import { LIBELLES_ORIGINE_REFUS, LIBELLES_STATUT } from "@/lib/gestion/libelles";
 import { LIBELLES_MOTIF } from "@/lib/gestion/catalogue";
 import { LIBELLES_STATUT_SAV } from "@/lib/gestion/sav";
@@ -70,14 +71,16 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
   },
   catalogue: {
     titre: "Catalogue",
-    aide: "Une ligne par déclinaison : prix, stock, seuil d'alerte.",
+    aide: "Une ligne par référence : prix, prix pro et d'achat, TVA, stock par lieu, code-barres, poids, description, photos. Corrigé dans Excel, il se redonne à « Importer un fichier ».",
+    // (les colonnes que l'import relit ; catalogueCsv y ajoute les lieux, les déclinaisons et la fiche technique)
     colonnes: [
-      { cle: "produit", titre: "Produit" }, { cle: "adresse", titre: "Adresse" }, { cle: "en_vitrine", titre: "En vitrine", format: "oui_non" },
-      { cle: "marque", titre: "Marque" }, { cle: "rayon", titre: "Rayon" }, { cle: "reference", titre: "Référence" },
-      { cle: "declinaison", titre: "Déclinaison" }, { cle: "prix", titre: "Prix", format: "montant" },
-      { cle: "prix_barre", titre: "Prix barré", format: "montant" }, { cle: "stock", titre: "Stock", format: "nombre" },
-      { cle: "alerte_sous", titre: "Alerte sous", format: "nombre" }, { cle: "en_vente", titre: "En vente", format: "oui_non" },
-      { cle: "poids_grammes", titre: "Poids (g)", format: "nombre" },
+      { cle: "reference", titre: "Référence" }, { cle: "produit", titre: "Désignation" }, { cle: "rayon", titre: "Rayon" }, { cle: "marque", titre: "Marque" },
+      { cle: "en_vitrine", titre: "En vitrine", format: "oui_non" }, { cle: "en_vente", titre: "En vente", format: "oui_non" },
+      { cle: "prix", titre: "PV TTC", format: "montant" }, { cle: "prix_barre", titre: "Prix barré TTC", format: "montant" },
+      { cle: "prix_pro", titre: "Prix pro TTC", format: "montant" }, { cle: "prix_achat", titre: "PA HT", format: "montant" }, { cle: "tva", titre: "TVA", format: "nombre" },
+      { cle: "stock", titre: "Stock à vendre", format: "nombre" }, { cle: "alerte_sous", titre: "Alerte de stock sous", format: "nombre" },
+      { cle: "code_barres", titre: "Code-barres" }, { cle: "poids_grammes", titre: "Poids (g)", format: "nombre" },
+      { cle: "description", titre: "Description" }, { cle: "photos", titre: "Photos (adresses)" }, { cle: "adresse", titre: "Adresse de la fiche" },
     ],
   },
   stock: {
@@ -86,7 +89,7 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
     colonnes: [
       { cle: "date", titre: "Date", format: "date" }, { cle: "reference", titre: "Référence" }, { cle: "produit", titre: "Produit" },
       { cle: "motif", titre: "Motif", mots: LIBELLES_MOTIF }, { cle: "mouvement", titre: "Mouvement", format: "nombre" },
-      { cle: "stock_apres", titre: "Stock après", format: "nombre" }, { cle: "commande", titre: "Commande" },
+      { cle: "stock_apres", titre: "Stock après", format: "nombre" }, { cle: "lieu", titre: "Lieu" }, { cle: "commande", titre: "Commande" },
       { cle: "auteur", titre: "Auteur" }, { cle: "commentaire", titre: "Commentaire" },
     ],
   },
@@ -159,6 +162,34 @@ function cellule(texte: string): string {
   // « -1 249,000 » — milliers à l'espace insécable — ne sont pas des formules)
   const sure = /^[=+\-@\t\r]/.test(texte) && !/^[-+]?\d[\d  ]*([,.]\d+)?$/.test(texte) ? `'${texte}` : texte;
   return /[";\r\n]/.test(sure) ? `"${sure.replace(/"/g, '""')}"` : sure;
+}
+
+/** Ce que rend gestion_export_catalogue (…_export_catalogue.sql). */
+export type ExportCatalogue = {
+  lieux: { id: string; nom: string }[]; axes: { cle: string; label: string }[]; attributs: { cle: string; label: string; unite: string | null }[];
+  pros: boolean; achats: boolean;
+  lignes: (Record<string, unknown> & { lieux: Record<string, number>; options: Record<string, string>; caracteristiques: Record<string, unknown>; photos: string[] })[];
+};
+
+/** Tout le catalogue, dans des colonnes que l'import reconnaît (lib/console/import-colonnes.ts) : redonné tel quel,
+ *  il ne change rien. `adressePhoto` : l'adresse complète d'une photo, depuis son chemin. */
+export function catalogueCsv(e: ExportCatalogue, adressePhoto: (chemin: string) => string): string {
+  type Ligne = ExportCatalogue["lignes"][number];
+  const colonnes: { titre: string; de: (l: Ligne) => string }[] = [];
+  for (const c of EXPORTS.catalogue.colonnes) {
+    if ((c.cle === "prix_pro" && !e.pros) || (c.cle === "prix_achat" && !e.achats)) continue;
+    if (c.cle === "stock" && e.lieux.length) {
+      for (const lieu of e.lieux) colonnes.push({ titre: `Stock à vendre : ${lieu.nom}`, de: (l) => String(l.lieux[lieu.id] ?? 0) });
+      continue;
+    }
+    if (c.cle === "description") {
+      // Le nom de la déclinaison redonne sa clé à l'import ; sinon (« Coloris » pour « couleur »), la clé elle-même.
+      for (const x of e.axes) colonnes.push({ titre: `Déclinaison : ${cleAxe(x.label) === x.cle ? x.label : x.cle}`, de: (l) => l.options[x.cle] ?? "" });
+      for (const x of e.attributs) colonnes.push({ titre: `Caractéristique : ${x.label}${x.unite ? ` (${x.unite})` : ""}`, de: (l) => valeur(l.caracteristiques[x.cle]) });
+    }
+    colonnes.push({ titre: c.titre, de: c.cle === "photos" ? (l) => l.photos.map(adressePhoto).join(" ") : (l) => valeur(l[c.cle], c.format) });
+  }
+  return tableurCsv(colonnes.map((c) => c.titre), e.lignes.map((l) => colonnes.map((c) => c.de(l))));
 }
 
 /** Un tableau quelconque, au même format (la console : journal, tableau de bord). */

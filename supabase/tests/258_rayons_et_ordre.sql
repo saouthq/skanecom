@@ -61,8 +61,8 @@ select is(tests.az(public.liste_produits(tests.id('A'), '{}', 'nom', 1, 60) -> '
 reset role;
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prosrc like '%collate pg_catalog."fr-x-icu"%'
    and p.proname in ('gestion_liste_produits', 'gestion_etat_stock', 'gestion_reception_catalogue', 'gestion_inventaire_liste', 'gestion_inventaire_liste_lieu', 'gestion_saisie',
-                     'gestion_fournisseurs', 'gestion_arrivages_achats', 'gestion_arrivages', 'gestion_lots', 'gestion_a_completer', 'gestion_catalogue_lot', 'liste_produits')), 13,
-  'les treize listes rangées par nom ont l''ordre français');
+                     'gestion_fournisseurs', 'gestion_arrivages_achats', 'gestion_arrivages', 'gestion_lots', 'gestion_a_completer', 'gestion_catalogue_lot', 'gestion_export_catalogue', 'liste_produits')), 14,
+  'les quatorze listes rangées par nom ont l''ordre français');
 
 -- ---------------------------------------------------------------------
 -- Retirer un rayon : ses caractéristiques

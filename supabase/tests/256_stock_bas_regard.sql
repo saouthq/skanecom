@@ -5,7 +5,7 @@
 begin;
 \ir outils.psql
 
-select plan(27);
+select plan(28);
 
 insert into public.produits (id, boutique_id, slug, nom_fr, publie) values
   ('00000000-0000-4000-8000-0000002560a1', tests.id('A'), 'jupe-256', 'Jupe', true);
@@ -70,6 +70,23 @@ insert into public.variantes (id, boutique_id, produit_id, sku, options, prix_mi
 reset role;
 select is((select seuil_alerte_stock from public.variantes where sku = 'J256-36'), 1, 'importée avec 2 pièces : l''alerte se pose à 1');
 select is((select seuil_alerte_stock from public.variantes where sku = 'J256-38'), 2, 'importée avec 7 : le seuil de la boutique');
+
+-- Le fichier importé par le commerçant suit la même règle ; sa colonne « Alerte sous » l'emporte.
+select tests.connecte('proprio_a');
+do $$
+declare
+  v_id uuid := public.gestion_import_deposer(tests.id('A'), 'petites-quantites.csv', '[["Référence"]]', 0);
+begin
+  perform public.gestion_import_verifier(tests.id('A'), v_id, 0, '[]', '[]', '[
+    {"ligne": 2, "reference": "IMP256-2", "produit": "Foulard deux pièces", "produit_slug": "foulard-deux", "prix_millimes": 25000, "stock": 2},
+    {"ligne": 3, "reference": "IMP256-9", "produit": "Foulard neuf pièces", "produit_slug": "foulard-neuf", "prix_millimes": 25000, "stock": 9},
+    {"ligne": 4, "reference": "IMP256-A", "produit": "Foulard alerte cinq", "produit_slug": "foulard-alerte", "prix_millimes": 25000, "stock": 4, "seuil": 5}]', '{}');
+  perform public.gestion_import_appliquer(tests.id('A'), v_id, '{}');
+end;
+$$;
+reset role;
+select is((select string_agg(sku || ' ' || seuil_alerte_stock, ', ' order by sku) from public.variantes where sku like 'IMP256-%'),
+  'IMP256-2 1, IMP256-9 2, IMP256-A 5', 'importées d''un fichier : pas d''alerte le premier jour, sauf celle que le fichier demande');
 
 -- ---------------------------------------------------------------------
 -- Le regard de chacun

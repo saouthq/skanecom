@@ -7,8 +7,11 @@ type Module = typeof import("@/lib/retour-ferme");
 const CHEMIN = new URL("../../src/lib/retour-ferme.ts", import.meta.url).pathname;
 let page = 0;
 let mod: Module;
-const g = globalThis as unknown as { window?: unknown };
+const g = globalThis as unknown as { window?: unknown; document?: unknown };
 const avant = Object.getOwnPropertyDescriptor(globalThis, "window");
+const documentAvant = Object.getOwnPropertyDescriptor(globalThis, "document");
+const corps = {};
+let doc: { body: unknown; activeElement: unknown };
 
 let entrees: { etat: unknown; url: string }[];
 let ici: number;
@@ -32,8 +35,13 @@ function retour() {
 const suit = (url: string) => history.pushState({ routeur: true }, "", url);
 
 beforeAll(() => { g.window = { location, history, addEventListener: (n: string, f: (e: unknown) => void) => { (ecouteurs[n] ??= []).push(f); } }; });
-afterAll(() => { if (avant) Object.defineProperty(globalThis, "window", avant); else delete g.window; });
+afterAll(() => {
+  if (avant) Object.defineProperty(globalThis, "window", avant); else delete g.window;
+  if (documentAvant) Object.defineProperty(globalThis, "document", documentAvant); else delete g.document;
+});
 beforeEach(async () => {
+  doc = { body: corps, activeElement: corps };
+  Object.defineProperty(globalThis, "document", { value: doc, configurable: true, writable: true });
   entrees = [{ etat: null, url: "/catalogue" }, { etat: { routeur: true }, url: "/produit/valise" }];
   ici = 1;
   routeur = [];
@@ -69,6 +77,43 @@ describe("fermeAuRetour", () => {
     suit("/categorie/valises");
     retour();
     expect([ici, location.href, routeur]).toEqual([1, "/produit/valise", ["/produit/valise"]]);
+  });
+
+  /* Une adresse à ancre (« #avis ») : le navigateur donne le focus à l'ancre après l'événement, donc à la page. */
+  const vignette = (reste = true) => ({ isConnected: reste, focus: (o: unknown) => { doc.activeElement = o; } });
+  const plusTard = () => new Promise((r) => setTimeout(r, 1));
+
+  test("refermé à la croix : le focus que l'ancre emporte revient d'où l'on était parti, sans défiler", async () => {
+    const oublie = mod.fermeAuRetour(() => {});
+    doc.activeElement = vignette();
+    oublie(false);
+    doc.activeElement = corps;
+    await plusTard();
+    expect(doc.activeElement).toEqual({ preventScroll: true });
+  });
+
+  test("« retour » : le focus que le panneau vient de rendre est gardé aussi", async () => {
+    mod.fermeAuRetour(() => { doc.activeElement = vignette(); });
+    retour();
+    doc.activeElement = corps;
+    await plusTard();
+    expect(doc.activeElement).toEqual({ preventScroll: true });
+  });
+
+  test("le focus est ailleurs, ou son élément a disparu : on n'y touche pas", async () => {
+    const ailleurs = {};
+    const premier = mod.fermeAuRetour(() => {});
+    doc.activeElement = vignette();
+    premier(false);
+    doc.activeElement = ailleurs;
+    await plusTard();
+    expect(doc.activeElement).toBe(ailleurs);
+    const second = mod.fermeAuRetour(() => {});
+    doc.activeElement = vignette(false);
+    second(false);
+    doc.activeElement = corps;
+    await plusTard();
+    expect(doc.activeElement).toBe(corps);
   });
 
   test("un filtre coché : le panneau rouvert sur la nouvelle liste se ferme, puis l'ancienne revient", () => {

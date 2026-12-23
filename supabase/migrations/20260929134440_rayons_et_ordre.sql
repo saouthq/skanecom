@@ -224,6 +224,7 @@ begin
     ('gestion_arrivages_achats',     'order by lower(f.nom))',                                'order by lower(f.nom)' || c || ')'),
     ('gestion_arrivages',            'order by coalesce(p.nom_fr, p.nom_ar), v.position',     'order by coalesce(p.nom_fr, p.nom_ar)' || c || ', v.position'),
     ('gestion_lots',                 'nulls last, coalesce(p.nom_fr, p.nom_ar), p.id)',       'nulls last, coalesce(p.nom_fr, p.nom_ar)' || c || ', p.id)'),
+    ('gestion_export_catalogue',     'order by coalesce(p.nom_fr, p.nom_ar), p.id, v.position', 'order by coalesce(p.nom_fr, p.nom_ar)' || c || ', p.id, v.position'),
     ('gestion_a_completer',          'order by q.rayon nulls last, q.nom)',                   'order by q.rayon' || c || ' nulls last, q.nom' || c || ')'),
     ('gestion_catalogue_lot',        'order by x.nom_fr, x.id',                               'order by x.nom_fr' || c || ', x.id')
     -- La vitrine (public.liste_produits) : dans …134560_ordre_vitrine, après la recherche qui la réécrit (…134520).

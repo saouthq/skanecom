@@ -35,9 +35,20 @@ function recule() {
   window.history.back();
 }
 
+/** À une adresse qui porte une ancre (« #avis »), le navigateur donne le focus à l'ancre juste après l'événement :
+ *  il quittait la photo d'où l'on était parti, et le clavier repartait du haut de la page. */
+function gardeFocus() {
+  const avant = document.activeElement as HTMLElement | null;
+  if (!avant || avant === document.body) return;
+  setTimeout(() => {
+    if (avant.isConnected && document.activeElement === document.body) avant.focus({ preventScroll: true });
+  }, 0);
+}
+
 function auRetour(e: PopStateEvent) {
   if (demandes > 0) {
     demandes -= 1;
+    gardeFocus();
     // Arrivé sur l'entrée d'un panneau suivi d'un lien : une de plus à sauter.
     if (!restee(e.state)) return e.stopImmediatePropagation();
   }
@@ -46,6 +57,7 @@ function auRetour(e: PopStateEvent) {
     ouverts.pop();
     if (window.location.href === haut.adresse) e.stopImmediatePropagation();
     haut.fermer();
+    gardeFocus();
     return;
   }
   if (restee(e.state)) {

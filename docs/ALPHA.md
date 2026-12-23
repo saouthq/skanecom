@@ -22,11 +22,11 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | Gravité | Corrigé | En cours | À venir | À décider | Contenu | Écarté | Total |
 |---|---|---|---|---|---|---|---|
 | Bloquant | 3 |  |  |  |  |  | 3 |
-| Grave | 22 | 16 |  |  | 3 |  | 41 |
-| Gênant | 44 | 30 | 3 | 3 | 1 | 1 | 82 |
-| Détail | 18 | 21 | 4 | 1 |  |  | 44 |
+| Grave | 25 | 13 |  |  | 3 |  | 41 |
+| Gênant | 46 | 28 | 3 | 3 | 1 | 1 | 82 |
+| Détail | 20 | 21 | 3 |  |  |  | 44 |
 | Idée | 1 | 2 | 4 |  |  | 1 | 8 |
-| **Total** | **88** | **69** | **11** | **4** | **4** | **2** | **178** |
+| **Total** | **95** | **64** | **10** | **3** | **4** | **2** | **178** |
 
 ## Nadia, commerçante débutante, au téléphone
 
@@ -93,7 +93,7 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N002 | gênant | Aucun prix sur le site, même pas un « à partir de » | à décider : afficher les prix sur le site (ils y paraissent dès qu'ils sont fixés dans la console) |
 | N003 | idée | Rien pour une entreprise à plusieurs magasins | en cours : plusieurs magasins |
 | N004 | gênant | Aucun e-mail ni SMS après ma demande | corrigé |
-| N005 | grave | Impossible d'importer mon fichier, et impossible de l'envoyer à celui qui importe | en cours : import, prix d'achat, TVA, poids |
+| N005 | grave | Impossible d'importer mon fichier, et impossible de l'envoyer à celui qui importe | corrigé |
 | N006 | détail | L'e-mail d'invitation ne dit pas quelle boutique ni qui m'invite | corrigé |
 | N007 | gênant | Le texte collé dans un ticket est coupé à 4 000 signes sans un mot | corrigé |
 | N008 | gênant | Le menu de gauche cache Équipe, Réglages, Assistance sur un écran d'ordinateur courant | en cours : le quotidien du commerçant |
@@ -103,12 +103,12 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N012 | détail | Le journal des réglages signe « mourad@khelil-materiaux.test » alors que j'ai donné mon nom | en cours : le quotidien du commerçant |
 | N013 | bloquant | Aucune TVA sur les articles | corrigé |
 | N014 | grave | La marge affichée est fausse : elle soustrait un prix d'achat HT d'un prix de vente TTC | corrigé |
-| N015 | grave | L'import perd le prix d'achat : 54 fiches à rouvrir une par une | en cours : import, prix d'achat, TVA, poids |
+| N015 | grave | L'import perd le prix d'achat : 54 fiches à rouvrir une par une | corrigé |
 | N016 | grave | Le supplément au poids est « appliqué » mais aucun article n'a de poids à saisir | corrigé |
 | N017 | gênant | Retirer un rayon vide accroche ses caractéristiques à TOUT le catalogue | en cours : le quotidien du commerçant |
 | N018 | gênant | Le tri « Nom, de A à Z » range mal les accents | en cours : le quotidien du commerçant |
 | N019 | détail | Une référence déjà prise est changée en « ART1077-2 » sans le dire | en cours : le quotidien du commerçant |
-| N020 | gênant | Tout l'import est parti « En vitrine » sans qu'on me demande | en cours : import, prix d'achat, TVA, poids |
+| N020 | gênant | Tout l'import est parti « En vitrine » sans qu'on me demande | corrigé |
 | N021 | grave | Tous mes employés lisent mes prix d'achat dans l'Assistance | corrigé |
 | N022 | grave | Pas de rôle pour ma comptable, ni pour un responsable de magasin | en cours : plusieurs magasins |
 | N023 | gênant | Préparation « sans le fichier clients », mais avec les paniers abandonnés, les demandes de contact et les promotions | à venir : les droits de la préparation |
@@ -122,13 +122,13 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N031 | détail | « Prix pro » : on ne sait pas si c'est HT ou TTC | corrigé |
 | N032 | détail | Équipe : « vu aujourd'hui à 09:22 » est l'heure de la connexion, pas de la dernière activité | en cours : le quotidien du commerçant |
 | N033 | gênant | Au téléphone, deux bandeaux mangent la moitié de l'écran sur chaque page | en cours : le quotidien du commerçant |
-| N034 | grave | L'export du catalogue est incomplet : ni code-barres, ni prix d'achat, ni prix pro, ni stock par lieu, ni description | en cours : import, prix d'achat, TVA, poids |
+| N034 | grave | L'export du catalogue est incomplet : ni code-barres, ni prix d'achat, ni prix pro, ni stock par lieu, ni description | corrigé |
 | N035 | détail | Pages légales : « Khelil Matériaux SARL, SARL » et « Version du 29 septembre 2026 » | en cours : le quotidien du commerçant |
 | N036 | grave | Une commande pour Gabès part du stock de Sfax, sans choix ni avertissement | en cours : plusieurs magasins |
 | N037 | gênant | Une demande de compte pro (et une demande de devis) ne m'envoie aucun e-mail | en cours : le quotidien du commerçant |
 | N038 | gênant | Devis : ni HT, ni TVA, ni marge, ni alerte de stock claire | à venir : devis et comptes professionnels tenus à la main |
 | N039 | détail | La fiche client de Bâtiplus s'intitule « Sans nom » alors que la raison sociale est connue | à venir : devis et comptes professionnels tenus à la main |
-| N040 | gênant | Les prix pro se saisissent un par un, et rien ne dit combien d'articles en ont | en cours : import, prix d'achat, TVA, poids |
+| N040 | gênant | Les prix pro se saisissent un par un, et rien ne dit combien d'articles en ont | corrigé |
 
 ## Six clients
 
@@ -153,11 +153,11 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N017 | détail | Le SMS du code dit seulement « Votre code : 248389 » | corrigé |
 | N018 | idée | Pas de favoris chez Maymar | écarté : un réglage que Maymar garde éteint |
 | N019 | gênant | Leïla se connecte par SMS et ne voit pas sa commande passée par e-mail | corrigé |
-| N020 | détail | Démonstration DeWalt : titres coupés en pleine lettre | à décider : les démonstrations DEWALT et Phone House |
+| N020 | détail | Démonstration DeWalt : titres coupés en pleine lettre | corrigé |
 | N021 | gênant | Le bouton WhatsApp cache des choses | en cours : ce que vit l'acheteur |
-| N022 | gênant | Démonstration DeWalt : on dirait le vrai DEWALT Tunisie | à décider : les démonstrations DEWALT et Phone House |
-| N023 | détail | Démonstrations, petites choses | à venir : reprise des démonstrations |
-| N024 | idée | Yasmine Beauté : l'offre « 3 pièces, 147 TND, le meilleur prix » rate de 3 dinars la livraison offerte dès 150 | à venir : reprise des démonstrations |
+| N022 | gênant | Démonstration DeWalt : on dirait le vrai DEWALT Tunisie | à décider : garder ou non la démonstration DEWALT (le téléphone dit désormais « Rien n'est livré ni payé ») |
+| N023 | détail | Démonstrations, petites choses | corrigé |
+| N024 | idée | Yasmine Beauté : l'offre « 3 pièces, 147 TND, le meilleur prix » rate de 3 dinars la livraison offerte dès 150 | à venir : dire au tunnel ce qui manque pour la livraison offerte |
 | N025 | gênant | Rien pour une société chez Maymar | écarté : un réglage que Maymar garde éteint |
 | N026 | gênant | Déconnecté, on voit encore la commande : nom, adresse, téléphone | corrigé |
 | N027 | grave | « Me déconnecter de tous les appareils » ne déconnecte pas l'autre appareil | corrigé |

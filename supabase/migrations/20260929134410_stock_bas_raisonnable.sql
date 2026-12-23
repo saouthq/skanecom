@@ -128,3 +128,20 @@ create trigger reglages_seuil_stock
 create trigger reglages_seuil_stock_retire
   after delete on public.reglages
   for each row when (old.cle = 'stock.seuil_alerte') execute function private.seuil_de_la_boutique_change();
+
+-- ---------------------------------------------------------------------
+-- L'import d'un fichier (…134220) posait 2 à chaque version neuve : le
+-- lendemain d'un import de petites quantités, tout le catalogue était en
+-- « stock bas ». Sans colonne « Alerte sous », il laisse la règle d'ici.
+-- ---------------------------------------------------------------------
+do $$
+declare
+  v_def  text := pg_catalog.pg_get_functiondef('private.import_appliquer(uuid, uuid, jsonb)'::regprocedure);
+  v_neuf text := replace(v_def, 'coalesce(l.seuil, 2)', 'l.seuil');
+begin
+  if v_neuf = v_def then
+    raise exception 'private.import_appliquer : le seuil par défaut est introuvable';
+  end if;
+  execute v_neuf;
+end;
+$$;

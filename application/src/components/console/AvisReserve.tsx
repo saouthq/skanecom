@@ -29,6 +29,8 @@ export const ECRANS_RESERVES: Record<string, { nom: string; qui: string }> = {
   apparence: { nom: "Éditeur de la vitrine", qui: LA_DIRECTION },
   produit: { nom: "Nouveau produit", qui: "au propriétaire et à l'administrateur" },
   prix: { nom: "Prix en série", qui: "au propriétaire et à l'administrateur" },
+  import: { nom: "Importer un fichier", qui: "au propriétaire et à l'administrateur" },
+  grille: { nom: "Saisie en série", qui: "au propriétaire et à l'administrateur" },
   propositions: { nom: "Propositions de l'IA à relire", qui: "au propriétaire et à l'administrateur" },
   completer: { nom: "Compléter une caractéristique", qui: "au propriétaire et à l'administrateur" },
   saisie: { nom: "Saisir une commande", qui: "au propriétaire, à l'administrateur et à la confirmation" },
@@ -36,6 +38,7 @@ export const ECRANS_RESERVES: Record<string, { nom: string; qui: string }> = {
   reception: { nom: "Réception d'un arrivage", qui: "au propriétaire, à l'administrateur et à la préparation" },
   arrivages: { nom: "Arrivages", qui: "au propriétaire, à l'administrateur et à la préparation" },
   inventaire: { nom: "Inventaire", qui: "au propriétaire, à l'administrateur et à la préparation" },
+  ticket: { nom: "Ticket d'un collègue", qui: "à la personne qui l'a ouvert, au propriétaire et à l'administrateur" },
   transfert: { nom: "Transférer des pièces", qui: "au propriétaire, à l'administrateur et à la préparation" },
 };
 
