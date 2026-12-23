@@ -1,14 +1,14 @@
 import { dateFr } from "@/lib/dates";
 /* ============================================================================
    COMMENT UN CLIENT PROFESSIONNEL RÈGLE (réglage paiement.echeance, migration
-   …_paiement_a_echeance) : un moyen (espèces, chèque, virement) et une
+   …_paiement_a_echeance) : un moyen (espèces, chèque, virement, traite) et une
    échéance (comptant, 30 ou 60 jours après la livraison, une date). Les mêmes
    mots au backoffice, sur le devis et dans la vitrine.
 
    « Espèces, comptant » est le paiement à la livraison : ni échéance, ni suivi.
    ========================================================================== */
 
-export type Moyen = "especes" | "cheque" | "virement";
+export type Moyen = "especes" | "cheque" | "virement" | "traite";
 export type Reglement = { moyen: Moyen; delai?: number | null; date?: string | null };
 /** Ce qu'une commande à échéance dit d'elle (private.reglement_convenu). */
 export type ReglementConvenu = { moyen: Moyen; delai: number | null; echeance_le: string | null; regle_millimes?: number };
@@ -17,7 +17,19 @@ export const MOYENS: { cle: Moyen; libelle: string; par: string }[] = [
   { cle: "especes", libelle: "Espèces", par: "en espèces" },
   { cle: "cheque", libelle: "Chèque", par: "par chèque" },
   { cle: "virement", libelle: "Virement", par: "par virement" },
+  // Payer plus tard, signé tout de suite : depuis février 2025, un chèque daté d'avance est interdit (…_caisse_du_magasin).
+  { cle: "traite", libelle: "Traite", par: "par traite" },
 ];
+/** Payé au magasin, au comptoir ou en retirant : comment (commandes.paye_par ; rien de dit, en espèces). */
+export const PAYE_PAR: { cle: string; libelle: string; par: string }[] = [
+  { cle: "especes", libelle: "En espèces", par: "en espèces" },
+  { cle: "carte", libelle: "Par carte", par: "par carte" },
+  { cle: "cheque", libelle: "Par chèque", par: "par chèque" },
+  { cle: "virement", libelle: "Par virement", par: "par virement" },
+];
+/** « par carte (ticket 0412) » · « en espèces ». */
+export const ditPayePar = (par: string | null | undefined, reference?: string | null) =>
+  `${PAYE_PAR.find((x) => x.cle === (par ?? "especes"))?.par ?? "en espèces"}${reference ? ` (${reference})` : ""}`;
 export const libelleMoyen = (m: string | null | undefined) => MOYENS.find((x) => x.cle === m)?.libelle ?? "—";
 export const parMoyen = (m: string | null | undefined) => MOYENS.find((x) => x.cle === m)?.par ?? "";
 

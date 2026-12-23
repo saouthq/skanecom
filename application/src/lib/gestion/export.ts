@@ -4,7 +4,7 @@ import { LIBELLES_ORIGINE_REFUS, libelleStatut } from "@/lib/gestion/libelles";
 import { LIBELLES_MOTIF } from "@/lib/gestion/catalogue";
 import { LIBELLES_STATUT_SAV } from "@/lib/gestion/sav";
 import { MOTIFS_ANNULATION } from "@/lib/gestion/reglements";
-import { MOYENS } from "@/lib/reglement";
+import { MOYENS, PAYE_PAR } from "@/lib/reglement";
 
 /* ============================================================================
    L'EXPORT DES DONNÉES (B8) — les jeux que la base rend
@@ -35,7 +35,8 @@ const CANAUX: Record<string, string> = {
 };
 const LIVRAISONS: Record<string, string> = { domicile: "À domicile", retrait: "Retrait en magasin", comptoir: "Vendue au comptoir" };
 const PAIEMENTS: Record<string, string> = { cod: "Paiement à la livraison", retrait: "Payée au retrait", comptoir: "Payée au comptoir",
-  especes: "Rendu en espèces", virement: "Rendu par virement", avoir: "Rendu en avoir", konnect: "En ligne (Konnect)", flouci: "En ligne (Flouci)", echeance: "Chèque ou virement, à échéance" };
+  especes: "Rendu en espèces", virement: "Rendu par virement", avoir: "Rendu en avoir", konnect: "En ligne (Konnect)", flouci: "En ligne (Flouci)", echeance: "À échéance" };
+const PAYEES_PAR = Object.fromEntries(PAYE_PAR.map((m) => [m.cle, m.libelle]));
 const MOYENS_REGLEMENT = Object.fromEntries(MOYENS.map((m) => [m.cle, m.libelle]));
 const STATUTS_PAIEMENT: Record<string, string> = { en_attente: "En attente", paye: "Payé", echoue: "Échoué", rembourse: "Remboursé" };
 const CONFIANCES: Record<string, string> = { normal: "Normale", surveille: "À surveiller", bloque: "Bloqué" };
@@ -62,6 +63,8 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
       { cle: "base_0", titre: "Exonéré (0 %)", format: "montant", si_remplie: true }, { cle: "sans_taux", titre: "Sans taux de TVA (TTC)", format: "montant", si_remplie: true },
       { cle: "rendu", titre: "Rendu au client", format: "montant" }, { cle: "rendu_le", titre: "Rendu le", format: "date" }, { cle: "reste", titre: "Total moins rendu", format: "montant" },
       { cle: "paiement", titre: "Paiement", mots: PAIEMENTS },
+      // Au magasin : en espèces, par carte, par chèque ou par virement (…_caisse_du_magasin).
+      { cle: "paye_par", titre: "Payée au magasin", mots: PAYEES_PAR, si_remplie: true }, { cle: "paye_reference", titre: "Référence du paiement", si_remplie: true },
       { cle: "statut_paiement", titre: "Statut du paiement", mots: STATUTS_PAIEMENT },
       // Un client professionnel qui règle à échéance (paiement.echeance) ; vide pour toutes les autres.
       { cle: "reglement_moyen", titre: "Règlement convenu", mots: MOYENS_REGLEMENT }, { cle: "echeance_le", titre: "Échéance", format: "jour" },
@@ -181,11 +184,13 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
   },
   reglements: {
     titre: "Règlements des professionnels",
-    aide: "Chèques et virements reçus : une ligne par commande payée, avec la référence.",
+    aide: "Chèques, virements et traites reçus : une ligne par commande payée, avec la référence.",
     reglage: "paiement.echeance",
     colonnes: [
       { cle: "recu_le", titre: "Reçu le", format: "jour" }, { cle: "client", titre: "Client" }, { cle: "raison_sociale", titre: "Raison sociale" },
-      { cle: "moyen", titre: "Par", mots: MOYENS_REGLEMENT }, { cle: "reference", titre: "Référence" }, { cle: "commande", titre: "Commande" },
+      { cle: "moyen", titre: "Par", mots: MOYENS_REGLEMENT }, { cle: "reference", titre: "Référence" },
+      { cle: "a_encaisser_le", titre: "À porter à la banque le", format: "jour", si_remplie: true }, { cle: "encaisse_le", titre: "Porté à la banque le", format: "jour", si_remplie: true },
+      { cle: "commande", titre: "Commande" },
       { cle: "montant", titre: "Montant sur la commande", format: "montant" }, { cle: "recu_en_tout", titre: "Montant du règlement", format: "montant" },
       { cle: "note", titre: "Note" }, { cle: "auteur", titre: "Saisi par" }, { cle: "saisi_le", titre: "Saisi le", format: "date" },
       { cle: "annule_le", titre: "Annulé le", format: "date" }, { cle: "annule_motif", titre: "Annulé parce que", mots: Object.fromEntries(MOTIFS_ANNULATION.map((m) => [m.cle, m.fait])) },

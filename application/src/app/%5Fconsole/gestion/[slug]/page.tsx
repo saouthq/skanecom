@@ -373,7 +373,7 @@ export default async function Commandes({
                     {c.lieu ? <span className={!c.attend && c.prises && c.prises.length > 1 ? "ui-etat ui-etat-ambre" : "ui-etat"}><Icone nom="lieu" taille={12} /> {c.attend ? c.lieu : (ouPrendre(c.prises) ?? c.lieu)}</span> : null}
                     {/* Le livreur n'encaisse rien pour elle : la liste le dit, la barre du point ne la compte pas. */}
                     {c.payee_en_ligne ? <span className="ui-etat ui-etat-vert"><Icone nom="coche" taille={12} /> Payée en ligne</span> : null}
-                    {c.a_echeance ? <span className="ui-etat"><Icone nom="billet" taille={12} /> Chèque ou virement</span> : null}
+                    {c.a_echeance ? <span className="ui-etat"><Icone nom="billet" taille={12} /> Se règle à échéance</span> : null}
                     {c.statut === "expediee" && c.transporteur ? <span className="ui-etat"><Icone nom="camion" taille={12} /> {c.transporteur}</span> : null}
                     {c.a_moi ? <span className="ui-etat ui-etat-violet"><Icone nom="personne" taille={12} /> À moi</span>
                       : c.pris_par ? <span className="ui-etat"><Icone nom="personne" taille={12} /> {nomDe(c.pris_par).split("@")[0]}</span> : null}

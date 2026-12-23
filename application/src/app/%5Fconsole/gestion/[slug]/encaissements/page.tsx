@@ -14,7 +14,7 @@ import { formateMontant } from "@/lib/prix";
 import { COMPTES, REGLER } from "@/lib/gestion/roles";
 import { PucesLieux } from "@/components/console/PucesLieux";
 import { lieuDemande } from "@/lib/gestion/lieux";
-import { joursDepuis, nomTransporteur, TRESORERIE, type Encaissements, type Versement } from "@/lib/gestion/encaissements";
+import { joursDepuis, nomTransporteur, TRESORERIE, type Caisse, type Encaissements, type Versement } from "@/lib/gestion/encaissements";
 import { dateFr } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Encaissements" };
@@ -28,13 +28,34 @@ export const metadata: Metadata = { title: "Encaissements" };
 
    Avec le règlement à échéance (réglage paiement.echeance), ce que doivent les
    clients professionnels : par client ou par date, ce qui est en retard, et
-   leurs chèques et virements notés ici (components/console/ReglementsDus.tsx).
+   leurs chèques, virements et traites notés ici (components/console/ReglementsDus.tsx).
 
    Pour la direction et la comptabilité ; la lecture seule regarde. La base
    revérifie tout (…_encaissements.sql, …_paiement_a_echeance.sql).
    ========================================================================== */
 
 const JOUR = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+/** Une caisse, ce soir : les espèces entrées moins celles rendues ; la carte, le chèque et le virement à part ; hier, et trente jours. */
+function CaisseDuSoir({ m }: { m: Caisse }) {
+  const c = m.caisse;
+  const ailleurs = ([["carte", "par carte"], ["cheque", "par chèque"], ["virement", "par virement"]] as const).filter(([k]) => c[k]);
+  const n = m.ventes + m.retraits;
+  const rang = (quoi: string, v: number, signe = "") => <div><dt>{quoi}</dt><dd className="tabular-nums">{signe}{formateMontant(v)}</dd></div>;
+  return (
+    <article className="ec-caisse">
+      {m.nom ? <h3>{m.nom}</h3> : null}
+      <p className="ec-caisse-fort"><span>À trouver en espèces ce soir</span><b className="tabular-nums">{formateMontant(c.dans_la_caisse)} <small>TND</small></b></p>
+      <dl>
+        {rang("Espèces reçues", c.especes)}
+        {c.reglements ? rang("Réglé par des professionnels", c.reglements) : null}
+        {c.rendu ? rang("Rendu à des clients", c.rendu, "− ") : null}
+      </dl>
+      {ailleurs.length ? <p className="ec-caisse-ailleurs">Pas dans la caisse : {ailleurs.map(([k, dit], i) => <span key={k}>{i ? ", " : ""}<b className="tabular-nums">{formateMontant(c[k])}</b> {dit}</span>)}.</p> : null}
+      <p className="ec-caisse-pied">Hier : <b className="tabular-nums">{formateMontant(m.hier.dans_la_caisse)}</b> en espèces. Sur 30 jours : <b className="tabular-nums">{formateMontant(m.trente_millimes)}</b>{n ? `, ${[m.ventes ? `${m.ventes} vente${m.ventes > 1 ? "s" : ""}` : "", m.retraits ? `${m.retraits} retrait${m.retraits > 1 ? "s" : ""}` : ""].filter(Boolean).join(" et ")}` : ""}.</p>
+    </article>
+  );
+}
 
 export default async function EncaissementsPage({
   params,
@@ -71,6 +92,22 @@ export default async function EncaissementsPage({
   const manque = e.manque?.millimes ?? 0;
   const frais30 = e.trente_jours.frais_millimes ?? 0;
   const versement = (v: Versement) => <VersementRecu key={v.id} v={v} slug={slug} action={action} saisit={saisit} aujourdhui={aujourdhui} nomDe={nomDe} />;
+
+  // Ce qui ne passe par aucun livreur : le comptoir et les retraits, une caisse par magasin (alpha, Mourad N071, N073).
+  // Rien chez les livreurs : elle passe devant.
+  const caisses = e.au_magasin?.length ? (
+    <section className="carte" aria-labelledby="t-au-magasin">
+      <div className="carte-tete">
+        <div>
+          <h2 id="t-au-magasin" className="carte-titre-icone"><Icone nom="boutique" /> {e.au_magasin.length > 1 ? "Les caisses des magasins" : "La caisse du magasin"}</h2>
+          <p>Les ventes au comptoir et les commandes retirées : ce que vous devez trouver ce soir, en plus de votre fond de caisse.</p>
+        </div>
+      </div>
+      <div className="ec-caisses">
+        {e.au_magasin.map((m) => <CaisseDuSoir key={m.id ?? "la"} m={m} />)}
+      </div>
+    </section>
+  ) : null;
 
   return (
     <>
@@ -117,6 +154,9 @@ export default async function EncaissementsPage({
             {Number(messages.reste) > 0 ? `. Il reste ${formateMontant(Number(messages.reste))} TND à recevoir sur ${Number(messages.n) > 1 ? "ces commandes" : "cette commande"}.` : ". Le compte est bon."}
           </p>
         ) : null}
+        {messages.fait === "porte" || messages.fait === "pas_porte" ? (
+          <p className="message message-succes" role="status">{messages.fait === "porte" ? "C'est noté : porté à la banque, il quitte la liste." : "Remis dans la liste « À porter à la banque »."}</p>
+        ) : null}
         {messages.fait === "regle_annule" ? (
           <p className="message message-succes" role="status">Règlement annulé : {formateMontant(Number(messages.montant) || 0)} TND redeviennent à recevoir.{messages.skanfact ? " Il était déjà parti dans SkanFact : corrigez-le aussi là-bas." : ""}</p>
         ) : null}
@@ -124,7 +164,7 @@ export default async function EncaissementsPage({
 
         <PucesLieux lieux={e.lieux} ici={ici} lien={(l) => `/gestion/${slug}/encaissements${l ? `?lieu=${l}` : ""}`} />
 
-        <section className="tb-chiffres" aria-label="L'argent en un coup d'œil">
+        <section className={`tb-chiffres${pros ? " ec-chiffres-quatre" : ""}`} aria-label="L'argent en un coup d'œil">
           <article className="carte tb-chiffre tb-chiffre-fort">
             <p className="tb-libelle">Chez les livreurs</p>
             <p className="tb-valeur"><Compteur valeur={chez + manque} format="montant" /> <span>TND</span></p>
@@ -159,6 +199,7 @@ export default async function EncaissementsPage({
           ) : null}
         </section>
 
+        {e.a_recevoir.length === 0 ? caisses : null}
         {e.a_recevoir.length === 0 ? (
           <div className="vide bo-vide ec-vide">
             <span className="vide-icone"><Icone nom="billet" taille={20} /></span>
@@ -194,37 +235,10 @@ export default async function EncaissementsPage({
           ))
         )}
 
+        {e.a_recevoir.length ? caisses : null}
+
         <ReglementsDus dus={dus} slug={slug} boutique={boutique.nom} action={action} saisit={saisit} parDates={messages.vue === "date"} nomDe={nomDe} cle={() => crypto.randomUUID()}
           lien={(vue) => `/gestion/${slug}/encaissements?${new URLSearchParams({ ...(ici ? { lieu: ici } : {}), ...(vue === "date" ? { vue } : {}) })}#t-dus`} />
-
-        {/* Ce qui ne passe par aucun livreur : le comptoir et les retraits, magasin par magasin. */}
-        {e.au_magasin?.length ? (
-          <section className="carte" aria-labelledby="t-au-magasin">
-            <div className="carte-tete">
-              <div>
-                <h2 id="t-au-magasin" className="carte-titre-icone"><Icone nom="boutique" /> Payé au magasin</h2>
-                <p>Les ventes au comptoir et les commandes retirées : cet argent est déjà dans la caisse du lieu.</p>
-              </div>
-            </div>
-            <table className="tb-table tb-lieux">
-              <caption className="sr-only">Payé au magasin, par lieu</caption>
-              <thead>
-                <tr><th scope="col">Lieu</th><th scope="col">Comptoir</th><th scope="col">Retraits</th><th scope="col">Aujourd&apos;hui (TND)</th><th scope="col">30 jours (TND)</th></tr>
-              </thead>
-              <tbody>
-                {e.au_magasin.map((m) => (
-                  <tr key={m.id}>
-                    <th scope="row">{m.nom}</th>
-                    <td>{m.ventes}</td>
-                    <td>{m.retraits}</td>
-                    <td>{formateMontant(m.jour_millimes)}</td>
-                    <td>{formateMontant(m.trente_millimes)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-        ) : null}
 
         <section className="carte" aria-labelledby="t-versements">
           <div className="carte-tete">

@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Icone } from "./Icone";
+import { ChoixPayePar } from "./ChoixPayePar";
 import { ChoixReglement } from "./ChoixReglement";
 import { RechercheArticle, Vignette, type StockDit } from "./RechercheArticle";
 import type { Lecture } from "./ScanCode";
@@ -692,6 +693,8 @@ export function FormSaisie({
               ) : <p className="aide">Il paie {comptoir ? "maintenant" : "à la livraison"} : la direction peut lui accorder une échéance.</p>}
             </fieldset>
           ) : null}
+          {/* Au comptoir : ce qui entre dans la caisse, et ce qui n'y entre pas (alpha, Mourad N071). */}
+          {comptoir && !plusTard && total !== 0 ? <ChoixPayePar /> : null}
           {comptoir ? null : (
             <label className="choix-carte sc-confirmee">
               <input type="checkbox" name="confirmee" checked={confirmee} onChange={(e) => setConfirmee(e.target.checked)} />

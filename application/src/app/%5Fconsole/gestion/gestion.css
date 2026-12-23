@@ -1426,7 +1426,7 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
    ========================================================================== */
 .console .carte.ec-groupe { --ec-marge: 1.5rem; padding: 0; overflow: clip; }
 .ec-groupe-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin: 0; padding: 1.25rem var(--ec-marge) 1rem; }
-.ec-groupe-total { margin: 0; display: grid; justify-items: end; font-size: 1.375rem; font-weight: 650; letter-spacing: -.01em; white-space: nowrap; }
+.ec-groupe-tete .ec-groupe-total { margin: 0; color: var(--ui-texte); display: grid; justify-items: end; font-size: 1.375rem; font-weight: 650; letter-spacing: -.01em; white-space: nowrap; }
 .ec-groupe-total small { font-size: .75rem; font-weight: 500; letter-spacing: 0; color: var(--ui-texte-2); }
 .ec-form { display: grid; }
 .ec-colis-tete { padding: .5rem var(--ec-marge); border-block: 1px solid var(--ui-bord); background: var(--ui-survol); font-size: .8125rem; color: var(--ui-texte-2); }
@@ -1504,7 +1504,7 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
   .ec-bilan { gap: .25rem .75rem; font-size: .8125rem; }
   .ec-pied .btn { min-block-size: 2.75rem; }
   .ec-pied .btn { inline-size: 100%; }
-  .ec-groupe-total { font-size: 1.125rem; justify-items: start; }
+  .ec-groupe-tete .ec-groupe-total { font-size: 1.125rem; justify-items: start; }
 }
 
 .ec-versements { display: grid; margin: 0; padding: 0; list-style: none; }
@@ -1529,6 +1529,7 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 @media (max-width: 480px) {
   .console .ec-versement-tete { grid-template-columns: minmax(0, 1fr) auto; }
   .ec-versement-tete > .ui-etat { grid-column: 1 / -1; justify-self: start; }
+  .ec-versement-quoi .discret { white-space: normal; }
   .ec-complement, .ec-complement > form { align-items: stretch; }
   .ec-complement > form { inline-size: 100%; display: grid; grid-template-columns: 1fr 1fr; }
   .ec-complement .champ { inline-size: auto; min-inline-size: 0; }
@@ -4312,10 +4313,57 @@ p.bo-retour-annuler { font-size: .8125rem; }
 /* Plusieurs clients à l'écran : la saisie de chacun reste sous ses commandes, elle ne colle pas au bas. */
 .rg-form .ec-bas { position: static; box-shadow: none; border-block-start: 1px solid var(--ui-bord); }
 .rg-form:not([data-actif]) .ec-saisie { display: none; }
-.rg-saisie { grid-template-columns: minmax(8rem, 1fr) minmax(8rem, 1fr) minmax(9rem, 1fr) minmax(10rem, 1.6fr); }
+.rg-saisie { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); }
+.rg-saisie .champ label { white-space: nowrap; }
 .ec-vues a { padding: .3125rem .75rem; border-radius: 6px; font-size: .875rem; font-weight: 500; color: var(--ui-texte-2); }
 .ec-vues a[aria-current] { background: var(--ui-panneau); color: var(--ui-texte); box-shadow: var(--ui-ombre-s); }
 @media (max-width: 760px) { .rg-saisie { grid-template-columns: 1fr 1fr; } .ec-vues a { padding-block: .5625rem; } }
+
+@media (min-width: 40rem) { .ec-chiffres-quatre { grid-template-columns: 1fr 1fr; } }
+.bo-action .bo-pli-paye { margin-block-end: 1rem; }
+/* La caisse du magasin, ce soir ; et ce qui part à la banque (…_caisse_du_magasin). */
+.ec-caisses { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem; }
+.ec-caisse { display: grid; align-content: start; gap: .75rem; padding: 1.125rem 1.25rem; border: 1px solid var(--ui-bord); border-radius: var(--ui-r-l); }
+.ec-caisse:only-child { max-inline-size: 28rem; }
+.ec-caisse h3 { margin: 0; font-size: .9375rem; font-weight: 650; }
+.ec-caisse-fort { display: grid; gap: .125rem; margin: 0; }
+.ec-caisse-fort > span { font-size: .8125rem; color: var(--ui-texte-2); }
+.ec-caisse-fort > b { font-size: 1.625rem; font-weight: 650; letter-spacing: -.015em; line-height: 1.2; }
+.ec-caisse-fort small { font-size: .8125rem; font-weight: 500; letter-spacing: 0; color: var(--ui-texte-2); }
+.ec-caisse dl { display: grid; gap: .375rem; margin: 0; padding-block-start: .75rem; border-block-start: 1px solid var(--ui-bord-leger); font-size: .875rem; }
+.ec-caisse dl > div { display: flex; justify-content: space-between; gap: 1rem; }
+.ec-caisse dt { color: var(--ui-texte-2); }
+.ec-caisse dd { margin: 0; font-weight: 500; white-space: nowrap; }
+.ec-caisse-ailleurs, .ec-caisse-pied { margin: 0; font-size: .8125rem; color: var(--ui-texte-2); }
+.ec-caisse :is(.ec-caisse-ailleurs, .ec-caisse-pied) b { font-weight: 600; color: var(--ui-texte); }
+.ec-banque .ec-colis-ligne { grid-template-columns: minmax(0, 1fr) auto auto; cursor: default; }
+.rg-banque { margin: 0; padding: 0 var(--ec-marge) .75rem; }
+.rg-form:not([data-actif]) .rg-banque { display: none; }
+@media (max-width: 47.99rem) {
+  .ec-banque .ec-colis-ligne { grid-template-columns: minmax(0, 1fr) auto; gap: .5rem .875rem; }
+  .ec-banque .ec-colis-qui { grid-row: 1 / span 2; }
+  .ec-banque .ec-colis-montant { grid-column: 2; grid-row: 1; }
+  .ec-banque form { grid-column: 2; grid-row: 2; justify-self: end; }
+}
+
+/* Comment il a payé au magasin : la référence paraît dès que ce n'est pas des espèces. */
+.pp-choix { display: grid; gap: .625rem; margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.pp-choix > legend { padding: 0; margin-block-end: .375rem; font-size: .8125rem; font-weight: 500; }
+.pp-choix > .segments { justify-self: start; max-inline-size: 100%; }
+.pp-choix .pp-reference { max-inline-size: 22rem; }
+.pp-choix:has(input[value="especes"]:checked) .pp-reference { display: none; }
+.sc-carte .pp-choix { margin-block-end: 1.125rem; }
+/* Une phrase longue dans un groupe de champs ne l'élargit pas au-delà de sa carte. */
+.sc-reglement { min-inline-size: 0; }
+.bo-retirer { display: grid; gap: 1rem; }
+@media (max-width: 30rem) {
+  .pp-choix > .segments { display: grid; grid-template-columns: 1fr 1fr; justify-self: stretch; }
+  .pp-choix > .segments label { justify-content: center; min-block-size: 2.75rem; }
+}
+/* Les espèces d'un retour : la caisse d'où elles sortent, et la corriger. */
+.bo-retour-form:not(:has(select[name="mode_remboursement"] option[value="especes"]:checked)) .bo-retour-caisse { display: none; }
+.bo-lien-geste { padding: 0; border: 0; background: none; font: inherit; color: var(--ui-texte-2); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.bo-lien-geste:hover { color: var(--ui-texte); }
 
 /* Le règlement convenu, sur la fiche d'une commande : ce qu'il doit, ce qui est reçu, ce qui reste. */
 .rg-faits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin: 0 0 1rem; }

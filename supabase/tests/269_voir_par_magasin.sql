@@ -88,7 +88,7 @@ select is((select tout #>> '{a_recevoir,0,nombre}' from e), '3', 'à recevoir : 
 select is((select gabes #>> '{a_recevoir,0,nombre}' from e), '1', 'dont un de Gabès');
 select is((select gabes #>> '{a_recevoir,0,total_millimes}' from e), '306000', 'pour son montant');
 select is((select jsonb_array_length(tout -> 'au_magasin') from e), 2, 'payé au magasin : les deux magasins de retrait');
-select is((select x - 'id' from e, jsonb_array_elements(tout -> 'au_magasin') x where x ->> 'nom' = 'Gabès'),
+select is((select x - 'id' - 'caisse' - 'hier' from e, jsonb_array_elements(tout -> 'au_magasin') x where x ->> 'nom' = 'Gabès'),
   '{"nom": "Gabès", "ventes": 1, "retraits": 1, "jour_millimes": 300000, "trente_millimes": 300000}'::jsonb, 'à Gabès : une vente et un retrait, aujourd''hui');
 select is((select x ->> 'trente_millimes' from e, jsonb_array_elements(tout -> 'au_magasin') x where x ->> 'nom' = 'Sfax'), '0', 'à Sfax, rien encore');
 

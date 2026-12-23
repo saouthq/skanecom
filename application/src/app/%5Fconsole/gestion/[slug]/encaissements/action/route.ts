@@ -59,6 +59,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     return vers(`${page}?fait=solde${ici}#t-versements`);
   }
 
+  // Un chèque ou une traite porté à la banque, ou coché trop vite (…_caisse_du_magasin).
+  if (texte("geste") === "porter") {
+    const fait = texte("fait") !== "0";
+    const { error } = await sb.rpc("gestion_porter_en_banque", { p_boutique_id: boutique.boutique_id, p_reglement_id: texte("reglement"), p_fait: fait });
+    if (error) return versAvecErreur(`${page}#t-banque`, messageReglement(error.hint, error.message), suite);
+    return vers(`${page}?fait=${fait ? "porte" : "pas_porte"}${ici}#${fait ? "t-banque" : "t-dus"}`);
+  }
+
   if (texte("geste") === "regler" || texte("geste") === "annuler_reglement") {
     // Noté depuis la fiche d'une commande : on y revient.
     const numero = new URL(req.url).searchParams.get("depuis");
@@ -76,7 +84,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const numeros = f.getAll("numeros").map(String);
     const { data, error } = await sb.rpc("gestion_noter_reglement", {
       p_boutique_id: boutique.boutique_id, p_numeros: numeros, p_moyen: texte("moyen"), p_montant_millimes: montant, p_recu_le: texte("recu_le"),
-      p_reference: texte("reference"), p_note: texte("note"), p_cle: texte("cle"),
+      p_reference: texte("reference"), p_note: texte("note"), p_cle: texte("cle"), p_a_encaisser_le: texte("a_encaisser_le"),
     });
     if (error) return refuse(error.hint, error.message);
     const r = data as { nombre: number; montant_millimes: number; reste_millimes: number };

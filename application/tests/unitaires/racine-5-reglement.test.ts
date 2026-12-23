@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { ECHEANCES, MOYENS, aLaLivraison, choixDe, direReglement, jourLong, libelleMoyen, lisReglement, ouEnEstLeReglement, parMoyen } from "@/lib/reglement";
-import { CLASSES_ECHEANCE, MOTIFS_ANNULATION, PEUT_ACCORDER, etatEcheance, messageRappel, messageReglement, parDate, type ClientQuiDoit, type CommandeDue } from "@/lib/gestion/reglements";
+import { ECHEANCES, MOYENS, PAYE_PAR, aLaLivraison, choixDe, direReglement, ditPayePar, jourLong, libelleMoyen, lisReglement, ouEnEstLeReglement, parMoyen } from "@/lib/reglement";
+import { CLASSES_ECHEANCE, MOTIFS_ANNULATION, PEUT_ACCORDER, etatEcheance, messageRappel, messageReglement, parDate, quandPorter, type ClientQuiDoit, type CommandeDue } from "@/lib/gestion/reglements";
 import { JETON_DEVIS, STATUTS_LIEN, finProche } from "@/lib/devis-lien";
 import { cheminSansCle, pagePrivee } from "@/lib/page-privee";
 import { t } from "@/lib/i18n";
@@ -9,7 +9,7 @@ import { t } from "@/lib/i18n";
 
 describe("un règlement convenu, en mots", () => {
   test("les moyens et les échéances proposés", () => {
-    expect(MOYENS.map((m) => m.cle)).toEqual(["especes", "cheque", "virement"]);
+    expect(MOYENS.map((m) => m.cle)).toEqual(["especes", "cheque", "virement", "traite"]);
     expect(ECHEANCES.map((e) => e.cle)).toEqual(["0", "30", "60", "date"]);
     expect([libelleMoyen("cheque"), libelleMoyen(null)]).toEqual(["Chèque", "—"]);
     expect([parMoyen("virement"), parMoyen("x")]).toEqual(["par virement", ""]);
@@ -23,6 +23,10 @@ describe("un règlement convenu, en mots", () => {
     expect(direReglement({ moyen: "virement", delai: null, echeance_le: "2027-01-22" })).toBe("par virement, le 22 janvier 2027");
     expect(direReglement({ moyen: "cheque", delai: 60, echeance_le: "2027-01-22" })).toBe("par chèque, 60 jours après la livraison");
     expect(jourLong("2027-01-22T10:00:00Z")).toBe("22 janvier 2027");
+  });
+  test("payé au magasin : rien de dit, en espèces ; sinon comment, et sa référence (alpha, Mourad N071)", () => {
+    expect(PAYE_PAR.map((m) => m.cle)).toEqual(["especes", "carte", "cheque", "virement"]);
+    expect([ditPayePar(null), ditPayePar("carte"), ditPayePar("cheque", "0012345, BIAT"), ditPayePar("troc")]).toEqual(["en espèces", "par carte", "par chèque (0012345, BIAT)", "en espèces"]);
   });
   test("le paiement à la livraison n'est pas une échéance", () => {
     expect(aLaLivraison({ moyen: "especes", delai: 0 })).toBe(true);
@@ -49,6 +53,18 @@ describe("un règlement convenu, en mots", () => {
     expect(choixDe(null)).toEqual({ moyen: "especes", delai: "0", date: "" });
     expect(choixDe({ moyen: "virement", date: "2027-01-22" })).toEqual({ moyen: "virement", delai: "date", date: "2027-01-22" });
     expect(choixDe({ moyen: "cheque", delai: 30 })).toEqual({ moyen: "cheque", delai: "30", date: "" });
+  });
+});
+
+describe("à porter à la banque (alpha, Mourad N062)", () => {
+  const jour = "2026-12-23";
+  const dit = (moyen: "cheque" | "traite", a_encaisser_le: string) => { const e = quandPorter({ moyen, a_encaisser_le }, jour); return `${e.ton} ${e.texte}`; };
+  test("un chèque part tout de suite", () => {
+    expect([dit("cheque", "2026-12-23"), dit("cheque", "2026-12-22"), dit("cheque", "2026-12-18")]).toEqual(["bientot Reçu aujourd'hui", "bientot Reçu hier", "bientot Reçu il y a 5 jours"]);
+  });
+  test("une traite, à son échéance", () => {
+    expect([dit("traite", "2027-01-22"), dit("traite", "2026-12-28"), dit("traite", "2026-12-24"), dit("traite", "2026-12-23"), dit("traite", "2026-12-22")])
+      .toEqual(["loin Échéance le 22 janvier 2027", "bientot Échéance dans 5 jours", "bientot Échéance demain", "bientot Échéance aujourd'hui", "retard Échue depuis 1 jour"]);
   });
 });
 

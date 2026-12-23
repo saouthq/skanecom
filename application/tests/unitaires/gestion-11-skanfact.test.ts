@@ -508,8 +508,14 @@ describe("construire : le paiement à la livraison (B3)", () => {
       .toEqual({ corps: { id: "reglement-7", mode: "cheque", montant: "30.000", date: "2026-12-04", reference: "0012345, BIAT" } });
     expect(construire(envoi("paiement", { cle: "reglement-8", commande: echeance, reglement: { moyen: "virement", montant: 36800, recu_le: "2026-12-05", reference: null } }), F, {}))
       .toMatchObject({ corps: { mode: "virement", reference: "" } });
+    // Une traite : SkanFact ne connaît pas ce moyen, il la note « autre » (alpha, Mourad N062).
+    expect(construire(envoi("paiement", { cle: "reglement-9", commande: echeance, reglement: { moyen: "traite", montant: 36800, recu_le: "2026-12-05", reference: "T-01" } }), F, {}))
+      .toMatchObject({ corps: { mode: "autre", reference: "T-01" } });
     // La facture d'une commande à échéance ne porte jamais d'encaissement : ses règlements partent à part.
     expect(JSON.stringify(construire(envoi("facture", { commande: echeance }), F, null))).not.toContain("paiement");
+    // Retirée au magasin et payée par carte : la facture le dit (alpha, Mourad N071).
+    expect(construire(envoi("paiement", { cle: "paiement-CMD-1042", commande: commande({ paye_par: "carte" }) }), F, {})).toMatchObject({ corps: { mode: "carte" } });
+    expect(construire(envoi("facture", { commande: commande({ statut_paiement: "paye", paye_par: "cheque" }) }), F, null)).toMatchObject({ corps: { paiement: { mode: "cheque" } } });
     expect(construire(envoi("paiement", { cle: "paiement-CMD-1042" }), F, {})).toEqual({
       corps: { id: "paiement-CMD-1042", mode: "especes", montant: "66.800", date: "2026-12-05", reference: "" },
     });

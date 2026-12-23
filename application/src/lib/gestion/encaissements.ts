@@ -61,9 +61,22 @@ export type Encaissements = {
   trente_jours: { nombre: number; recu_millimes: number; frais_millimes?: number; ecart_millimes: number };
   /** Ce que les livreurs doivent encore sur des versements incomplets. */
   manque?: { nombre: number; millimes: number };
-  /** Plusieurs lieux de stock (…_voir_par_magasin) : le choix, et ce qui s'est payé sur place ; null à un seul. */
+  /** Plusieurs lieux de stock (…_voir_par_magasin) : le choix ; null à un seul. Payé sur place : une caisse par lieu. */
   lieux?: ChoixLieu[] | null;
-  au_magasin?: (ChoixLieu & { ventes: number; retraits: number; jour_millimes: number; trente_millimes: number })[] | null;
+  au_magasin?: Caisse[] | null;
+};
+
+/** Un jour dans une caisse (private.caisse_du_jour) : ce qui est entré par moyen, les espèces rendues, ce qui doit rester. */
+export type JourDeCaisse = {
+  especes: number; carte: number; cheque: number; virement: number;
+  /** Les espèces d'un client professionnel qui règle plus tard. */
+  reglements: number;
+  rendu: number; dans_la_caisse: number;
+};
+/** La caisse d'un magasin ; sans nom ni id, la seule de la boutique (…_caisse_du_magasin). */
+export type Caisse = Omit<ChoixLieu, "id" | "nom"> & {
+  id: string | null; nom: string | null; ventes: number; retraits: number; jour_millimes: number; trente_millimes: number;
+  caisse: JourDeCaisse; hier: JourDeCaisse;
 };
 
 /** Qui enregistre et annule un versement (la base revérifie). */

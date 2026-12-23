@@ -21,12 +21,19 @@ export type ReglementRecu = {
   id: string; client_id?: string | null; client?: string | null; moyen: Moyen; montant_millimes: number; recu_le: string;
   reference: string | null; note: string | null; numeros?: string[]; auteur: string | null;
   annule_le: string | null; annule_motif: MotifAnnulation | null; annule_par?: string | null;
+  /** Un chèque : le jour où il a été reçu ; une traite : son échéance. Et le jour où il est parti à la banque. */
+  a_encaisser_le?: string | null; encaisse_le?: string | null;
+};
+/** Un chèque ou une traite à porter à la banque (…_caisse_du_magasin). */
+export type APorter = {
+  id: string; moyen: Moyen; montant_millimes: number; reference: string | null; recu_le: string; a_encaisser_le: string; numeros: string[]; client: string | null;
 };
 export type ReglementsDus = {
   actif: boolean; jour: string;
   du_millimes: number; retard_millimes: number; a_livrer_millimes: number; recu_trente_jours: number;
   clients: ClientQuiDoit[];
   a_rendre: { numero: string; client: string; montant_millimes: number; statut: string }[];
+  a_porter?: APorter[];
   reglements: ReglementRecu[];
 };
 /** Le règlement d'une commande, sur sa fiche. */
@@ -70,6 +77,16 @@ export const CLASSES_ECHEANCE: Record<EtatEcheance["ton"], string> = {
   retard: "ui-etat ui-etat-point ui-etat-rouge", bientot: "ui-etat ui-etat-point ui-etat-ambre", loin: "ui-etat", attente: "ui-etat",
 };
 
+/** Quand porter un chèque ou une traite à la banque : tout de suite, ou à son échéance. */
+export function quandPorter(x: Pick<APorter, "moyen" | "a_encaisser_le">, jour: string): EtatEcheance {
+  const n = JOURS(jour, x.a_encaisser_le);
+  if (x.moyen === "cheque") return { ton: "bientot", texte: n < -1 ? `Reçu il y a ${-n} jours` : n === -1 ? "Reçu hier" : "Reçu aujourd'hui" };
+  if (n < 0) return { ton: "retard", texte: `Échue depuis ${-n} jour${s(-n)}` };
+  if (n === 0) return { ton: "bientot", texte: "Échéance aujourd'hui" };
+  if (n <= 7) return { ton: "bientot", texte: n === 1 ? "Échéance demain" : `Échéance dans ${n} jours` };
+  return { ton: "loin", texte: `Échéance le ${jourLong(x.a_encaisser_le)}` };
+}
+
 export type TrancheDue = { cle: string; titre: string; total: number; commandes: (CommandeDue & { client: ClientQuiDoit })[] };
 /** Les mêmes commandes, rangées par date : en retard, dans la semaine, dans le mois, plus tard, pas encore livrées. */
 export function parDate(clients: ClientQuiDoit[], jour: string): TrancheDue[] {
@@ -100,10 +117,12 @@ const MESSAGES: Record<string, string> = {
   reglement_role: "Seule la direction accorde un autre règlement que celui du client.",
   reglement_coupe: "Le règlement à échéance est éteint : Réglages, Paiement.",
   reglement_pro: "Le chèque, le virement et l'échéance sont pour les comptes professionnels ouverts : ouvrez le sien d'abord.",
-  reglement: "Dites comment le client règle : espèces, chèque ou virement.",
+  reglement: "Dites comment le client règle : espèces, chèque, virement ou traite.",
   echeance: "L'échéance : une date à partir d'aujourd'hui, dans l'année.",
   commandes: "Cochez les commandes que ce règlement paie.",
-  moyen: "Dites comment il a réglé : espèces, chèque ou virement.",
+  moyen: "Dites comment il a réglé : espèces, chèque, virement ou traite.",
+  traite: "L'échéance écrite sur la traite : une date après sa réception, dans l'année.",
+  banque: "Ce chèque ou cette traite n'est plus dans la liste : elle est à jour.",
   montant: "Le montant reçu est illisible : écrivez par exemple 1 250,000.",
   date: "La date du règlement ne peut être ni dans le futur, ni il y a plus d'un an.",
   deja: "Une de ces commandes vient d'être réglée : la liste est à jour.",

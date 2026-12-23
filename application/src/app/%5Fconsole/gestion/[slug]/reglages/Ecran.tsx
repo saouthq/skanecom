@@ -1203,7 +1203,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     )}
                     {/* Une affaire de comptes professionnels : sans ce module, le réglage n'a personne à servir. */}
                     {echeance?.module_actif ? (
-                      <Interrupteur cle="paiement.echeance" valeur={Boolean(echeance.valeur)} titre="Chèque ou virement, à échéance (professionnels)"
+                      <Interrupteur cle="paiement.echeance" valeur={Boolean(echeance.valeur)} titre="Chèque, virement ou traite, à échéance (professionnels)"
                         aide="Vous l'accordez client par client, sur sa fiche, un devis ou une commande : comptant, à 30 ou 60 jours, à une date. Le livreur n'encaisse rien ; vous notez le chèque ou le virement reçu dans « Encaissements ». Rien ne change pour vos autres clients." />
                     ) : null}
                   </ul>

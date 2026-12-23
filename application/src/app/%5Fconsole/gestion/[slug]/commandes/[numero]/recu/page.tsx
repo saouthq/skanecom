@@ -13,7 +13,7 @@ import { urlFichier } from "@/lib/photos";
 import { formatePrix } from "@/lib/prix";
 import { aRemettre, type EtatEchange } from "@/lib/gestion/echange";
 import { ouFaireLaFacture, type EtatFacture } from "@/lib/gestion/facture-ou";
-import { direReglement, parMoyen, type ReglementConvenu } from "@/lib/reglement";
+import { direReglement, ditPayePar, parMoyen, type ReglementConvenu } from "@/lib/reglement";
 import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
@@ -35,6 +35,9 @@ type Fiche = {
   sur_place: boolean;
   cree_le: string;
   livree_le: string | null;
+  /** Au magasin : espèces (null), carte, chèque ou virement (…_caisse_du_magasin). */
+  paye_par?: string | null;
+  paye_reference?: string | null;
   mode_paiement: string;
   statut_paiement: string;
   /** Par chèque ou virement, à échéance (paiement.echeance) ; null : à la livraison ou en ligne. */
@@ -139,10 +142,10 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
     ? `Échange de la commande ${echange.origine} : rien à payer.${ecartRendu ? ` ${formatePrix(ecartRendu)} ${f.statut === "livree" || f.sur_place ? "rendus" : "à rendre"} au client${RENDU[echange.rendu!.mode] ? ` ${RENDU[echange.rendu!.mode]}` : ""}${echange.rendu!.code ? ` (${echange.rendu!.code})` : ""}.` : ""}`
     : convenu
     ? (paye ? `Réglé ${parMoyen(convenu.moyen)}.` : `À régler ${direReglement(convenu)}${recu > 0 ? ` : ${formatePrix(recu)} reçus, ${formatePrix(f.total_millimes - recu)} restent dus` : ""}.`)
-    : f.sur_place ? (parAvoir > 0 && f.total_millimes === 0 ? `Réglé au comptoir avec un avoir le ${payeLe}.` : `Payé au comptoir le ${payeLe}.`)
+    : f.sur_place ? (parAvoir > 0 && f.total_millimes === 0 ? `Réglé au comptoir avec un avoir le ${payeLe}.` : `Payé au comptoir ${ditPayePar(f.paye_par, f.paye_reference)} le ${payeLe}.`)
     : !paye ? (retrait ? "À payer au retrait, au comptoir." : "À payer à la livraison, en espèces.")
     : f.mode_paiement !== "cod" ? "Payé en ligne."
-    : retrait ? `Payé au retrait le ${payeLe}.` : `Payé au livreur le ${payeLe}.`;
+    : retrait ? `Payé au retrait ${ditPayePar(f.paye_par, f.paye_reference)} le ${payeLe}.` : `Payé au livreur le ${payeLe}.`;
   // Rapporté et remboursé depuis : le reçu dit ce qui a été rendu, et ce qui reste payé.
   const { data: lr } = f.statut === "livree" ? await sb.rpc("gestion_retours_commande", { p_boutique_id: boutique.boutique_id, p_numero: numero }) : { data: null };
   const retours = lr as Retours | null;

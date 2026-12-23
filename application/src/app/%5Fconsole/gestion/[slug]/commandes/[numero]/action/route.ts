@@ -10,6 +10,8 @@ import { millimes } from "@/lib/console/import";
 const auRetour = (fiche: string, message: string) => vers(`${fiche}?${new URLSearchParams({ geste: "retour", erreur: message, ancre: "retour" })}#retour`);
 /** Et une erreur de la reprise par le livreur, le sien. */
 const aLaReprise = (fiche: string, message: string) => vers(`${fiche}?${new URLSearchParams({ geste: "reprendre", erreur: message, ancre: "reprendre" })}#reprendre`);
+/** La caisse choisie dans une liste : un lieu, « oui » (la seule de la boutique), ou rien (aucune). */
+const caisseDe = (choix: string | null) => ({ p_de_la_caisse: choix !== null, p_lieu: choix === "oui" ? null : choix });
 import { envoyerApres } from "@/lib/gestion/skanfact";
 import { envoyerCourrielsCommandes } from "@/lib/courriels/commandes";
 import { envoyerMessagesCommandes } from "@/lib/messages/commandes";
@@ -77,6 +79,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       break;
     case "livrer":
       ({ error: erreur } = await sb.rpc("gestion_livrer", { ...base, p_statut_attendu: statut }));
+      // Retirée et payée par carte, chèque ou virement : dit avant que la facture parte (…_caisse_du_magasin).
+      if (!erreur && texte("paye_par") && texte("paye_par") !== "especes") ({ error: erreur } = await sb.rpc("gestion_paye_par", { ...base, p_paye_par: texte("paye_par"), p_reference: texte("paye_reference") }));
+      break;
+    case "paye-par":
+      ({ error: erreur } = await sb.rpc("gestion_paye_par", { ...base, p_paye_par: texte("paye_par"), p_reference: texte("paye_reference") }));
+      break;
+    case "sortie-caisse":
+      ({ error: erreur } = await sb.rpc("gestion_sortie_caisse", { ...base, ...caisseDe(texte("caisse")) }));
       break;
     case "annuler-retour":
       // Le dernier retour, enregistré par erreur (24 heures, rien d'engagé après) : la base dit pourquoi sinon.
@@ -113,6 +123,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       ({ error: erreur } = await sb.rpc("gestion_retour_client", {
         ...base, p_lignes: lignes, p_raison: texte("raison"), p_note: texte("note_retour"), p_rembourse_millimes: rendu, p_mode: mode,
       }));
+      if (!lignes.some((l) => l.remettre)) fait = "retour-garde";
+      // D'où sortent les espèces : la caisse dite, ou aucune (le livreur, ailleurs) ; la base en a déjà mis une d'office.
+      if (!erreur && mode === "especes" && rendu > 0 && f.has("caisse")) ({ error: erreur } = await sb.rpc("gestion_sortie_caisse", { ...base, ...caisseDe(texte("caisse")) }));
       break;
     }
     case "reprendre": {
@@ -263,6 +276,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   // Confirmée, livrée, refusée, annulée : ce que la base a mis dans la file du SkanFact
   // du commerçant (module skanfact) part tout de suite — une facture, un paiement, un
   // retour. Ce qui l'empêche reste dans la file ; le geste, lui, est fait.
-  if (!["note", "consigne", "lieu", "pieces-arrivees", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation", "defaire", "annuler-retour", "paiement-rembourse", "reglement", "piece-echange", "reprendre", "annuler-reprise", "repondre", "prevenu", "facture-remise"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
+  if (!["note", "consigne", "lieu", "pieces-arrivees", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation", "defaire", "annuler-retour", "paiement-rembourse", "reglement", "piece-echange", "paye-par", "sortie-caisse", "reprendre", "annuler-reprise", "repondre", "prevenu", "facture-remise"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
   return vers(`${fiche}?fait=${encodeURIComponent(fait)}`);
 }

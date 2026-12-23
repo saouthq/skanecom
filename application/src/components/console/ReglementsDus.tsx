@@ -7,7 +7,7 @@ import { formateMontant } from "@/lib/prix";
 import { lienWhatsApp, telephoneLisible } from "@/lib/gestion/libelles";
 import { prenomDe, societeACote } from "@/lib/gestion/clients";
 import { jourLong, libelleMoyen } from "@/lib/reglement";
-import { CLASSES_ECHEANCE, MOTIFS_ANNULATION, etatEcheance, messageRappel, parDate, type ReglementRecu, type ReglementsDus as Dus } from "@/lib/gestion/reglements";
+import { CLASSES_ECHEANCE, MOTIFS_ANNULATION, etatEcheance, messageRappel, parDate, quandPorter, type ReglementRecu, type ReglementsDus as Dus } from "@/lib/gestion/reglements";
 
 /* ============================================================================
    CE QUE DOIVENT LES CLIENTS PROFESSIONNELS (réglage paiement.echeance) — dans
@@ -126,11 +126,44 @@ export function ReglementsDus({ dus, slug, boutique, action, saisit, parDates, l
         })
       )}
 
+      {/* Ce qui est dans le tiroir et doit partir à la banque : les chèques tout de suite, les traites à leur échéance (alpha, Mourad N062). */}
+      {dus.a_porter?.length ? (
+        <section className="carte ec-groupe" aria-labelledby="t-banque">
+          <div className="carte-tete ec-groupe-tete">
+            <div>
+              <h2 id="t-banque" className="carte-titre-icone"><Icone nom="billet" /> À porter à la banque</h2>
+              <p className="discret">Les chèques dès qu&apos;ils sont reçus, les traites à leur échéance.</p>
+            </div>
+            <p className="ec-groupe-total tabular-nums"><span>{formateMontant(dus.a_porter.reduce((t, x) => t + x.montant_millimes, 0))} <span className="discret">TND</span></span></p>
+          </div>
+          <ul className="ec-colis ec-banque">
+            {dus.a_porter.map((x) => {
+              const e = quandPorter(x, dus.jour);
+              return (
+                <li key={x.id} className="ec-colis-ligne">
+                  <span className="ec-colis-qui">
+                    <span className="ec-qui-tete"><b>{x.client ?? libelleMoyen(x.moyen)}</b> <span>{libelleMoyen(x.moyen)}{x.reference ? ` ${x.reference}` : ""}</span></span>
+                    <span><span className={CLASSES_ECHEANCE[e.ton]}>{e.texte}</span></span>
+                  </span>
+                  <span className="ec-colis-montant"><Montant m={x.montant_millimes} /></span>
+                  {saisit ? (
+                    <form action={action} method="post">
+                      <input type="hidden" name="geste" value="porter" /><input type="hidden" name="reglement" value={x.id} />
+                      <button type="submit" className="btn btn-second btn-petit" aria-label={`Porté à la banque : ${libelleMoyen(x.moyen)} ${x.reference ?? ""} de ${formateMontant(x.montant_millimes)} TND`}><Icone nom="coche" taille={14} /> Porté</button>
+                    </form>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+
       {dus.reglements.length ? (
         <section className="carte" aria-labelledby="t-reglements">
           <div className="carte-tete">
             <h2 id="t-reglements" className="carte-titre-icone"><Icone nom="journal" /> Règlements reçus</h2>
-            <p className="discret">Chèques, virements et espèces des clients professionnels, le plus récent d&apos;abord.</p>
+            <p className="discret">Chèques, virements, traites et espèces des clients professionnels, le plus récent d&apos;abord.</p>
           </div>
           <JournalReglements reglements={dus.reglements} commandes={commandes} action={action} saisit={saisit} nomDe={nomDe} />
         </section>
@@ -154,7 +187,9 @@ export function JournalReglements({ reglements, commandes, action, saisit, nomDe
           <div className="ec-versement-tete">
             <span className="ec-versement-quoi">
               <b>{r.client ?? libelleMoyen(r.moyen)}</b>
-              <span className="discret">{[r.client ? libelleMoyen(r.moyen) : null, jourLong(r.recu_le), r.reference, r.auteur ? nomDe(r.auteur) : null].filter(Boolean).join(" · ")}</span>
+              <span className="discret">{[r.client ? libelleMoyen(r.moyen) : null, jourLong(r.recu_le), r.reference,
+                r.a_encaisser_le && !r.annule_le ? (r.encaisse_le ? `porté à la banque le ${jourLong(r.encaisse_le)}` : r.moyen === "traite" ? `échéance le ${jourLong(r.a_encaisser_le)}` : "à porter à la banque") : null,
+                r.auteur ? nomDe(r.auteur) : null].filter(Boolean).join(" · ")}</span>
             </span>
             <span className="ec-versement-montant"><Montant m={r.montant_millimes} /></span>
             {r.annule_le ? <span className="ui-etat ui-etat-rouge">{MOTIFS_ANNULATION.find((m) => m.cle === r.annule_motif)?.fait ?? "Annulé"}</span> : null}
@@ -164,6 +199,11 @@ export function JournalReglements({ reglements, commandes, action, saisit, nomDe
             {r.numeros?.length ? <p className="ec-numeros">{r.numeros.map((n) => <Link key={n} href={`${commandes}/${encodeURIComponent(n)}`}>{n}</Link>)}</p> : null}
             {r.annule_le ? <p className="discret">Annulé{r.annule_par ? ` par ${nomDe(r.annule_par)}` : ""}.</p> : saisit ? (
               <div className="ec-annuler">
+                {/* Porté, coché trop vite : seulement depuis Encaissements, où est la liste. */}
+                {r.encaisse_le && r.client !== null ? (
+                  <form action={action} method="post"><input type="hidden" name="geste" value="porter" /><input type="hidden" name="fait" value="0" /><input type="hidden" name="reglement" value={r.id} />
+                    <button type="submit" className="btn btn-second btn-petit">Pas encore porté à la banque</button></form>
+                ) : null}
                 <span className="discret">Un chèque revenu impayé, une erreur ? Ses commandes redeviennent à régler ; il reste ici, barré.</span>
                 <Confirmation
                   id={`annuler-reglement-${r.id}`} declencheur="Annuler ce règlement" titre="Annuler ce règlement ?"

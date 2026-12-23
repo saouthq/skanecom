@@ -1,6 +1,7 @@
 import { Icone } from "@/components/console/Icone";
 import { AvoirADonner, type AQui } from "@/components/console/AvoirADonner";
 import { Confirmation } from "@/components/console/Confirmation";
+import { MontantRendu } from "@/components/console/MontantRendu";
 import { formateMontant } from "@/lib/prix";
 import { Liste } from "@/components/console/Liste";
 import { RAISONS_RETOUR } from "@/lib/gestion/retours";
@@ -31,7 +32,12 @@ export type RetoursCommande = {
   retours: { nom: string; libelle: string | null; quantite: number; remis_en_stock: boolean; raison: string; note: string | null; le: string; auteur: string | null;
     /** Rendue contre une autre pièce : la commande d'échange qui porte celle-ci (Echanges.tsx la raconte). */
     echange?: string }[];
+  /** Les caisses d'où peuvent sortir des espèces (null : la boutique ne vend pas au magasin), et celle d'office : un lieu, « oui » (la seule), ou aucune. */
+  caisses?: { id: string | null; nom: string | null }[] | null;
+  caisse_d_office?: string | null;
   remboursements: { montant_millimes: number; mode: string; le: string; auteur: string | null; echange?: string;
+    /** Des espèces : sorties d'une caisse (…_caisse_du_magasin), et laquelle quand il y en a plusieurs. */
+    de_la_caisse?: boolean; caisse?: string | null;
     /** Le code donné au client pour un avoir (…_restes_relecture) : à taper au moment de commander, ou à dire à la boutique (…_avoir_au_comptoir). */
     avoir?: { code: string; fin: string | null; solde_millimes: number } | null }[];
 };
@@ -49,6 +55,16 @@ const RENDU = { especes: "en espèces", virement: "par virement", avoir: "en avo
 
 const JOUR = dateFr({ day: "numeric", month: "long", timeZone: "Africa/Tunis" });
 const HEURE = new Intl.DateTimeFormat("fr-FR", { weekday: "long", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
+
+/** D'où sortent les espèces rendues : une caisse du magasin, ou le livreur, une poche, ailleurs (alpha, Mourad N073). */
+function ListeCaisses({ caisses, choisie, id }: { caisses: { id: string | null; nom: string | null }[]; choisie: string; id: string }) {
+  return (
+    <Liste id={id} name="caisse" defaultValue={choisie}>
+      {caisses.map((c) => <option key={c.id ?? "oui"} value={c.id ?? "oui"}>{c.nom ? `La caisse de ${c.nom}` : "La caisse du magasin"}</option>)}
+      <option value="">Le livreur, ou ailleurs</option>
+    </Liste>
+  );
+}
 
 /** Le dernier retour, s'il s'annule encore (24 heures, rien d'engagé après ; migration …_annuler_retour). */
 export type RetourAnnulable = {
@@ -101,6 +117,9 @@ export function RetourClient({ action, retours, peutRetourner, a, numero, annula
   const resteARendre = retours.valeur_millimes - retours.rembourse_millimes;
   const revenues = retours.retours.filter((r) => !r.echange);
   const rendus = retours.remboursements.filter((r) => !r.echange && (r.montant_millimes > 0 || r.mode === "echange"));
+  const caisses = retours.caisses ?? [];
+  // La caisse se corrige sur les dernières espèces rendues, échange compris (gestion_sortie_caisse).
+  const dernieres = retours.remboursements.filter((r) => r.mode === "especes" && r.montant_millimes > 0).sort((x, y) => y.le.localeCompare(x.le))[0];
   // Un seul article qui revient : sa valeur est proposée comme montant rendu.
   const modes = du > 0 ? [DEDUIRE, ...MODES_REMBOURSEMENT.filter(([c]) => regle > 0 || c === "echange" || c === "aucun" || (c === "avoir" && parAvoir > 0))] : MODES_REMBOURSEMENT;
   const surMontant = Boolean(erreur && /montant|On ne rend pas plus|rendez/i.test(erreur));
@@ -130,7 +149,18 @@ export function RetourClient({ action, retours, peutRetourner, a, numero, annula
               <Icone nom="billet" taille={14} />
               <span>
                 {r.mode === "echange" ? <b>Échangé contre une autre pièce</b> : r.mode === "deduit" ? <><b>{formateMontant(r.montant_millimes)} TND déduits</b> de ce qu&apos;il doit</> : <><b>{formateMontant(r.montant_millimes)} TND rendus</b> {RENDU[r.mode] ?? ""}</>}
+                {r.mode === "especes" && caisses.length ? <span className="discret">{r.de_la_caisse ? `, de la caisse${r.caisse ? ` de ${r.caisse}` : ""}` : ", pas de la caisse"}</span> : null}
                 <span className="discret">{" · "}{JOUR.format(new Date(r.le))}{r.auteur ? `, ${r.auteur}` : ""}</span>
+                {r === dernieres && caisses.length && peutRetourner ? (
+                  <>{" "}<Confirmation
+                    id="sortie-caisse" declencheur="Changer la caisse" classeDeclencheur="bo-lien-geste" titre="D'où sortent ces espèces ?"
+                    texte={`${formateMontant(r.montant_millimes)} TND rendus au client : la caisse choisie les compte en moins, le jour où vous les avez rendus.`}
+                    action={action} champs={{ action: "sortie-caisse" }} bouton="Enregistrer" classeBouton="btn btn-primaire btn-petit"
+                  >
+                    <div className="champ"><label htmlFor="sortie-caisse-liste">Elles sortent de</label>
+                      <ListeCaisses id="sortie-caisse-liste" caisses={caisses} choisie={r.de_la_caisse ? caisses.find((c) => c.nom === (r.caisse ?? null))?.id ?? "oui" : ""} /></div>
+                  </Confirmation></>
+                ) : null}
                 {r.avoir ? <AvoirADonner avoir={r.avoir} montant={r.montant_millimes} a={a} commande={numero} /> : null}
               </span>
             </li>
@@ -190,12 +220,18 @@ export function RetourClient({ action, retours, peutRetourner, a, numero, annula
               </label>
               <label className="champ bo-retour-montant">
                 <span>Montant rendu <span className="facultatif">(TND)</span></span>
-                <input name="montant_rendu" inputMode="decimal" autoComplete="off" maxLength={14} aria-invalid={surMontant ? true : undefined} autoFocus={surMontant ? true : undefined}
+                <MontantRendu name="montant_rendu" prix={Object.fromEntries(restantes.map((l) => [l.ligne_id, l.prix_unitaire_millimes]))} plafond={resteARendre} fige={Boolean(reprise?.a_rendre_millimes)} inputMode="decimal" autoComplete="off" maxLength={14} aria-invalid={surMontant ? true : undefined} autoFocus={surMontant ? true : undefined}
                        defaultValue={propose !== null ? formateMontant(propose) : ""}
                        placeholder={`au plus ${formateMontant(resteARendre)}`} aria-describedby={surMontant ? "bo-retour-montant-erreur bo-retour-montant-aide" : "bo-retour-montant-aide"} />
                 {surMontant ? <span id="bo-retour-montant-erreur" className="champ-erreur" role="alert">{erreur}</span> : null}
                 <span id="bo-retour-montant-aide" className="aide">{du > 0 ? `Il doit encore ${formateMontant(du)} TND sur cette commande.` : "Espèces, virement ou avoir."}{parAvoir > 0 ? ` Il en a réglé ${formateMontant(parAvoir)} TND avec un avoir : rendez plutôt cette part en avoir.` : ""} Laissé de côté quand rien n&apos;est rendu.</span>
               </label>
+              {caisses.length ? (
+                <div className="champ bo-retour-caisse">
+                  <label htmlFor="retour-caisse">Les espèces sortent de</label>
+                  <ListeCaisses id="retour-caisse" caisses={caisses} choisie={retours.caisse_d_office && caisses.some((c) => (c.id ?? "oui") === retours.caisse_d_office) ? retours.caisse_d_office : ""} />
+                </div>
+              ) : null}
               <label className="champ bo-retour-note">
                 <span>Note <span className="facultatif">(facultatif)</span></span>
                 <input name="note_retour" maxLength={300} placeholder="Talon décollé, deux jours après…" />

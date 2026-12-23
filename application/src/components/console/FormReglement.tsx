@@ -9,7 +9,7 @@ import { CLASSES_ECHEANCE, etatEcheance, type CommandeDue } from "@/lib/gestion/
 
 /* ============================================================================
    NOTER LE RÈGLEMENT REÇU D'UN CLIENT PROFESSIONNEL — son chèque, son
-   virement, ses espèces : les commandes qu'il paie, combien, quand, son numéro.
+   virement, sa traite, ses espèces : les commandes qu'il paie, combien, quand, son numéro.
    Un chèque en règle souvent plusieurs ; il peut aussi n'en régler qu'une part :
    la plus ancienne échéance d'abord (…_paiement_a_echeance.sql).
 
@@ -39,6 +39,9 @@ export function FormReglement({ action, commandes, base, jour, cle, toutes = fal
   const lisible = m !== null && !Number.isNaN(m) && m > 0;
   const reste = lisible ? du - m : null;
   const n = coches.size;
+  // Une traite est signée pour l'échéance de ce qu'elle paie ; sinon, dans un mois.
+  const echeance = commandes.filter((c) => coches.has(c.numero)).map((c) => c.echeance_le ?? "").sort().at(-1) || "";
+  const traiteLe = echeance > jour ? echeance : new Date(Date.parse(`${jour}T12:00:00Z`) + 30 * 86_400_000).toISOString().slice(0, 10);
   const pose = (x: string) => { setMontant(null); setCoches((avant) => { const apres = new Set(avant); if (!apres.delete(x)) apres.add(x); return apres; }); };
 
   return (
@@ -83,11 +86,21 @@ export function FormReglement({ action, commandes, base, jour, cle, toutes = fal
             <label htmlFor={`${id}-le`}>Reçu le</label>
             <input id={`${id}-le`} type="date" name="recu_le" defaultValue={jour} max={jour} required />
           </div>
+          {moyen === "traite" ? (
+            <div className="champ">
+              <label htmlFor={`${id}-traite`}>Échéance de la traite</label>
+              <input key={traiteLe} id={`${id}-traite`} type="date" name="a_encaisser_le" defaultValue={traiteLe} min={jour} required />
+            </div>
+          ) : null}
           <div className="champ ec-reference">
-            <label htmlFor={`${id}-ref`}>{moyen === "cheque" ? "N° du chèque" : moyen === "virement" ? "Référence du virement" : "Référence"} <span className="facultatif">(facultatif)</span></label>
+            <label htmlFor={`${id}-ref`}>{moyen === "cheque" ? "N° du chèque" : moyen === "virement" ? "Référence du virement" : moyen === "traite" ? "N° de la traite" : "Référence"} <span className="facultatif">(facultatif)</span></label>
             <input id={`${id}-ref`} name="reference" maxLength={80} autoComplete="off" placeholder={moyen === "cheque" ? "0012345, BIAT" : ""} />
           </div>
         </div>
+        {moyen === "cheque" || moyen === "traite" ? (
+          <p className="aide rg-banque">{moyen === "cheque" ? "Un chèque se dépose dès qu'il est reçu : daté d'avance, il est interdit depuis février 2025. Pour être payé plus tard, demandez une traite."
+            : "Elle compte comme réglée, et attend dans « À porter à la banque » jusqu'à son échéance. Si elle revient impayée, annulez-la : la commande redevient due."}</p>
+        ) : null}
         <div className="ec-pied">
           <p className="ec-bilan" aria-live="polite">
             <span>{toutes ? "Reste dû" : `${n} commande${n > 1 ? "s" : ""}`} <b className="tabular-nums">{formateMontant(du)}</b></span>

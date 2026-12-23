@@ -1262,7 +1262,7 @@ if (joue("compte")) {
     const carte = p.locator(".compte-carte", { hasText: "00005" });
     await carte.locator(".compte-detail > summary").tap();
     const detail = await plat(carte.locator(".compte-detail"));
-    verifie(/\d × [\d ,]+ TND/.test(detail) && /Sous-total/.test(detail) && /Livraison/.test(detail) && /Total/.test(detail), `le détail se déplie : « ${detail.slice(0, 160)}… »`);
+    verifie(/\d × [\d ,]+ TND/.test(detail) && /Articles/.test(detail) && /Livraison/.test(detail) && /Total/.test(detail), `le détail se déplie : « ${detail.slice(0, 160)}… »`);
     await capture(p, "compte-detail");
     const total = (await plat(carte.locator(".compte-detail-total dd")));
     // Une seule pièce : rien à cocher. Rien n'est envoyé ici, la commande sert aux étapes d'après.

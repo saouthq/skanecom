@@ -3372,12 +3372,12 @@ if (section("4ter")) {
     await page.keyboard.press("Enter");
     await entre(page, "quincaillerie-demo");
     await page.goto(`${Q}/reglages/paiement`, { waitUntil: "networkidle" });
-    const bascule = page.getByLabel(/Chèque ou virement, à échéance/);
+    const bascule = page.getByLabel(/Chèque, virement ou traite, à échéance/);
     if (!(await bascule.isChecked())) {
-      await clic(page, page.getByText("Chèque ou virement, à échéance (professionnels)"));
+      await clic(page, page.getByText("Chèque, virement ou traite, à échéance (professionnels)"));
       await envoie(page.locator("section:has(#t-paiement)").getByRole("button", { name: "Enregistrer" }));
     }
-    verifie(await page.getByLabel(/Chèque ou virement, à échéance/).isChecked(), "allumé d'un geste, éteint au départ");
+    verifie(await page.getByLabel(/Chèque, virement ou traite, à échéance/).isChecked(), "allumé d'un geste, éteint au départ");
     await capture(page, "gestion-reglage-echeance");
   });
 
@@ -3514,14 +3514,20 @@ if (section("4ter")) {
     await envoie(page.getByRole("button", { name: "Marquer expédiée" }));
     await envoie(page.getByRole("button", { name: /^Livrée/ }).first());
     await page.goto(`${Q}/encaissements`, { waitUntil: "networkidle" });
-    const groupe = page.locator(".ec-groupe", { hasText: SOCIETE });
+    const groupe = page.locator(".ec-groupe:not([aria-labelledby=t-banque])", { hasText: SOCIETE });
     verifie((await lire(groupe)).includes(n), "Encaissements : ce qu'il doit, à son nom, commande par commande");
     await capture(page, "gestion-encaissements-dus");
     await groupe.getByRole("checkbox").first().check();
     await groupe.getByLabel("N° du chèque").fill("0012345, BIAT");
     await envoie(groupe.getByRole("button", { name: "Noter le règlement" }));
     verifie(/Règlement noté/.test(await succes()), `« ${await succes()} »`);
-    verifie(await page.locator(".ec-groupe", { hasText: SOCIETE }).count() === 0, "il ne doit plus rien");
+    verifie(await page.locator(".ec-groupe:not([aria-labelledby=t-banque])", { hasText: SOCIETE }).count() === 0, "il ne doit plus rien");
+    // Le chèque est dans le tiroir : il reste à le porter à la banque (alpha, Mourad N073).
+    const banque = page.locator("section[aria-labelledby=t-banque]");
+    verifie(/0012345, BIAT/.test(await lire(banque)), "« À porter à la banque » : son chèque attend, avec son numéro");
+    await capture(page, "gestion-encaissements-banque");
+    await envoie(banque.getByRole("button", { name: "Porté" }).first());
+    verifie(await page.locator("section[aria-labelledby=t-banque]", { hasText: "0012345" }).count() === 0, `porté : il quitte la liste (« ${await succes()} »)`);
     await page.goto(`${Q}/commandes/${n}`, { waitUntil: "networkidle" });
     verifie(/Réglée/.test(await lire(page.locator(".rg-panneau"))) && /0012345, BIAT/.test(await lire(page.locator(".rg-panneau"))), "la commande dit « Réglée », avec le numéro du chèque");
     await capture(page, "gestion-commande-reglee");
@@ -3549,9 +3555,9 @@ if (section("4ter")) {
     await page.goto(adresse, { waitUntil: "networkidle" });
     verifie((await lire(page.locator("main"))).includes("Trouvé moins cher à Sakiet Ezzit"), "la fiche du devis dit pourquoi");
     await page.goto(`${Q}/reglages/paiement`, { waitUntil: "networkidle" });
-    await clic(page, page.getByText("Chèque ou virement, à échéance (professionnels)"));
+    await clic(page, page.getByText("Chèque, virement ou traite, à échéance (professionnels)"));
     await envoie(page.locator("section:has(#t-paiement)").getByRole("button", { name: "Enregistrer" }));
-    verifie(!(await page.getByLabel(/Chèque ou virement, à échéance/).isChecked()), "le réglage revient éteint");
+    verifie(!(await page.getByLabel(/Chèque, virement ou traite, à échéance/).isChecked()), "le réglage revient éteint");
     await reglage("DELETE", "catalogue.tva_defaut");
   });
 
@@ -4532,7 +4538,7 @@ if (section("8")) {
     await page.keyboard.press("Enter");
     await page.locator(".rcu").waitFor({ timeout: 15000 });
     const papier = await page.locator(".rcu").innerText();
-    verifie(/Reçu/i.test(papier) && /Hédi Mansour/.test(papier) && /Business/i.test(papier) && /Total\s/.test(papier) && /Payé au comptoir le/.test(papier) && /ne vaut pas facture/.test(papier),
+    verifie(/Reçu/i.test(papier) && /Hédi Mansour/.test(papier) && /Business/i.test(papier) && /Total\s/.test(papier) && /Payé au comptoir en espèces le/.test(papier) && /ne vaut pas facture/.test(papier),
       "le reçu : le client, l'article, le total, payé au comptoir — et qu'il ne vaut pas facture");
     verifie(await page.locator(".rcu-logo").evaluate((i) => i.getBoundingClientRect().height > 10).catch(() => false), "le logo de la boutique, à sa taille");
     verifie(await page.getByRole("button", { name: "Imprimer le reçu" }).isVisible(), "un bouton l'imprime");
@@ -4541,6 +4547,31 @@ if (section("8")) {
     const canaux = page.locator("section", { has: page.getByRole("heading", { name: "D'où viennent les commandes" }) });
     const texte = await canaux.innerText().catch(() => "");
     verifie(/La vitrine/.test(texte) && /WhatsApp/.test(texte) && /Au magasin/.test(texte), "le tableau de bord dit d'où viennent les commandes : la vitrine, WhatsApp, le comptoir");
+  });
+
+  await etape("la caisse du soir : une vente par carte n'y est pas, un remboursement en espèces en sort", async () => {
+    const [vendue] = await lit(`commandes?select=numero,paye_par,total_millimes&boutique_id=eq.${MAYMAR}&contact_telephone=eq.%2B21697111222&order=created_at.desc&limit=1`);
+    verifie(vendue.paye_par === "especes", "sans rien choisir, la vente est notée en espèces");
+    const caisse = async () => {
+      await page.goto(`${C}/gestion/maymar/encaissements`, { waitUntil: "networkidle" });
+      const dit = (await page.locator(".ec-caisses").innerText()).replace(/\s+/g, " ");
+      return { dit, soir: Number((/À trouver en espèces ce soir (−? ?[\d ]+,\d{3})/.exec(dit)?.[1] ?? "x").replace(/ /g, "").replace("−", "-").replace(",", "")) };
+    };
+    const avant = await caisse();
+    verifie(Number.isFinite(avant.soir) && avant.soir >= vendue.total_millimes, `elle est dans la caisse du soir (${avant.dit.slice(0, 90)})`);
+    // Il avait payé par carte : le moyen se corrige sur la fiche, la caisse suit.
+    await page.goto(`${C}/gestion/maymar/commandes/${vendue.numero}`, { waitUntil: "networkidle" });
+    await clic(page, page.locator("summary", { hasText: "Changer le moyen de paiement" }));
+    const pli = page.locator(".bo-pli-paye");
+    verifie(!(await pli.locator("[name=paye_reference]").isVisible()), "en espèces, aucune référence n'est demandée");
+    await clic(page, pli.locator(".pp-choix label", { hasText: "Par carte" }));
+    await pli.locator("[name=paye_reference]").fill("ticket 0412");
+    await capture(page, "gestion-moyen-paiement");
+    await t.envoie(page, pli.getByRole("button", { name: "Enregistrer" }));
+    verifie(/Payé au comptoir, par carte/.test(await page.locator("main").innerText()), "la fiche dit « Payé au comptoir, par carte »");
+    const apres = await caisse();
+    verifie(apres.soir === avant.soir - vendue.total_millimes && /Pas dans la caisse :.* par carte/.test(apres.dit), "la caisse du soir baisse d'autant, et dit ce qui est payé par carte");
+    await capture(page, "gestion-caisse-du-soir");
   });
 
   await etape("un avoir rendu au magasin, dépensé au magasin : le client reconnu, la remise au jugé écartée, le reçu", async () => {
@@ -5283,7 +5314,7 @@ if (section("12")) {
     await page.goto(`${G}/tableau`, { waitUntil: "networkidle" });
     verifie(!/Par lieu|Tous les lieux/.test(await page.locator("main").innerText()), "le tableau de bord ne parle d'aucun lieu");
     await page.goto(`${G}/encaissements`, { waitUntil: "networkidle" });
-    verifie(!/Payé au magasin|Tous les lieux/.test(await page.locator("main").innerText()), "les encaissements non plus");
+    verifie(!/Les caisses des magasins|Tous les lieux/.test(await page.locator("main").innerText()), "les encaissements non plus");
   });
 
   await etape("deux magasins ouverts au retrait, Gabès dessert Gabès", async () => {
@@ -5461,7 +5492,7 @@ if (section("12")) {
     const [passage] = await lit(`commandes?select=contact_nom,contact_telephone,client_id&boutique_id=eq.${SUD}&numero=eq.${encodeURIComponent(vente)}`);
     verifie(passage?.contact_nom === "Client comptoir" && !passage.contact_telephone && passage.client_id === null, "sans nom ni numéro : « Client comptoir », aucune fiche client (N048)");
     await p.goto(`${G}/commandes/${encodeURIComponent(vente)}/recu`, { waitUntil: "networkidle" });
-    verifie(/Payé au comptoir le/.test(await texte(p.locator(".rcu-paiement"))), "son reçu : payé au comptoir");
+    verifie(/Payé au comptoir en espèces le/.test(await texte(p.locator(".rcu-paiement"))), "son reçu : payé au comptoir");
     await p.goto(`${G}/stock`, { waitUntil: "networkidle" });
     verifie(/Stock de Magasin Gabès/.test(await texte(p.locator("h1"))) && /En stock à Magasin Gabès/.test(await texte(p.locator("main"))), "le stock qu'il lit est celui de Gabès (N047)");
     // Il lit le stock de Sfax ; il ne bouge que le sien.
@@ -5551,7 +5582,8 @@ if (section("12")) {
     await p.waitForLoadState("networkidle");
     verifie(await p.locator('nav[aria-label="Par lieu"] a[aria-pressed="true"]').innerText().then((x) => x.includes("Magasin Gabès")) && await p.locator("#tb-lieux").count() === 0, "un seul magasin : ses chiffres");
     await p.goto(`${G}/encaissements`, { waitUntil: "networkidle" });
-    verifie(/Payé au magasin/.test(await p.locator("main").innerText()) && /Magasin Gabès [1-9]/.test(await texte(p.locator(".tb-lieux"))), `payé au magasin, lieu par lieu (${(await texte(p.locator(".tb-lieux"))).slice(0, 160)})`);
+    const gabes = await texte(p.locator(".ec-caisse", { hasText: "Magasin Gabès" }));
+    verifie(/Les caisses des magasins/.test(await p.locator("main").innerText()) && /À trouver en espèces ce soir [1-9]/.test(gabes), `une caisse par magasin, ce qu'on doit y trouver ce soir (${gabes.slice(0, 160)})`);
     await capture(p, "gestion-magasins-encaissements", true);
     const csv = await p.evaluate(async (u) => (await fetch(u)).text(), `${G}/export/commandes`);
     verifie(csv.split("\r\n")[0].endsWith(";Lieu") && csv.includes(";Magasin Gabès"), "elle exporte les commandes, avec leur lieu");

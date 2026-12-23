@@ -60,6 +60,7 @@ export function ChoixReglement({ initial, avecDate = true, aujourdhui, onChange 
       ) : null}
       <p className="aide rg-choix-aide">
         {r.moyen === "especes" && r.delai === "0" ? "Le livreur encaisse à la remise, comme d'habitude." : "Le livreur n'encaisse rien ; la commande se suit dans Encaissements."}
+        {r.moyen === "cheque" && r.delai !== "0" ? " Il vous donnera son chèque ce jour-là : daté d'avance, un chèque est interdit depuis février 2025. Pour un papier signé tout de suite, choisissez la traite." : null}
       </p>
     </div>
   );

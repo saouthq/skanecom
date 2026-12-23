@@ -52,6 +52,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     p_livraison: lisLivraison(f),
     // Rien de dit : les conditions du client s'appliquent d'office (…_paiement_a_echeance).
     p_ajustements: { code: texte("code").slice(0, 40) || null, remise_millimes: remise === null ? null : String(remise), livraison_offerte: f.get("offerte") === "on",
+      ...(texte("paye_par") ? { paye_par: texte("paye_par"), paye_reference: texte("paye_reference").slice(0, 80) || null } : {}),
       reglement: texte("reglement_choix") === "livraison" ? { moyen: "especes", delai: 0 } : lisReglement(f) },
     p_confirmee: f.get("confirmee") === "on",
     p_note: texte("note") || null,

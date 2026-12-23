@@ -50,6 +50,8 @@ type Commande = {
   id: string; numero: string; statut: string; mode_paiement: string; statut_paiement: string;
   /** Convenu avec un client professionnel (paiement.echeance) : son chèque ou son virement arrive plus tard. */
   reglement_moyen?: string | null;
+  /** Payée au magasin : espèces (null), carte, chèque ou virement (…_caisse_du_magasin). */
+  paye_par?: string | null;
   client_id: string | null; nom: string; telephone: string | null; email: string | null; adresse: string;
   matricule: string | null; raison_sociale: string | null; frais: number; remise: number; total: number;
   /** La part de la « remise » qui est un avoir dont le client s'est servi : elle règle la facture, elle ne la réduit pas. */
@@ -159,7 +161,9 @@ function client(c: Commande) {
 const remiseFacturee = (c: Commande, faite: Corps | null) =>
   faite && faite.totalAttendu === texte(c.total) ? c.remise : c.remise - (c.par_avoir ?? 0);
 
-const modeDe = (c: Commande) => (c.mode_paiement === "cod" ? "especes" : c.mode_paiement === "echeance" ? (c.reglement_moyen ?? "autre") : "en_ligne");
+/** Les moyens que SkanFact connaît : une traite y est « autre ». */
+const modeSkanFact = (m: string) => (m === "traite" ? "autre" : m);
+const modeDe = (c: Commande) => (c.mode_paiement === "cod" ? (c.paye_par ?? "especes") : c.mode_paiement === "echeance" ? modeSkanFact(c.reglement_moyen ?? "autre") : "en_ligne");
 
 /**
  * Un montant rendu qui n'est pas le prix des pièces, partagé entre leurs taux de TVA, au prorata de
@@ -270,9 +274,9 @@ export function construire(e: EnvoiFile, f: Pick<File, "connexion" | "jour">, fa
     if (c.total <= 0) return { rien: true };
     if (e.reglement) {
       const r = e.reglement;
-      return { corps: { id: e.cle, mode: r.moyen, montant: texte(r.montant), date: r.recu_le.slice(0, 10), reference: (r.reference ?? "").slice(0, 80) } };
+      return { corps: { id: e.cle, mode: modeSkanFact(r.moyen), montant: texte(r.montant), date: r.recu_le.slice(0, 10), reference: (r.reference ?? "").slice(0, 80) } };
     }
-    return { corps: { id: e.cle, mode: "especes", montant: texte(c.total), date: f.jour, reference: "" } };
+    return { corps: { id: e.cle, mode: c.paye_par ?? "especes", montant: texte(c.total), date: f.jour, reference: "" } };
   }
   // Un retour : les pièces rapportées par le client, l'article remboursé au SAV, ou toute la commande.
   const facture = factureFaite ?? {};
