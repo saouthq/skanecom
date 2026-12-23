@@ -64,6 +64,7 @@ describe("phraseEvenement — une étape de la vie du ticket, écrite dans le fi
     const m = { evenement: "rouvert" as const, cote: "boutique" as const, auteur: "Sami Ben Ali" };
     expect(phraseEvenement(m, "boutique")).toBe("Sami Ben Ali a rouvert le ticket");
     expect(phraseEvenement(m, "skanecom")).toBe("Sami Ben Ali a rouvert le ticket");
+    expect(phraseEvenement({ ...m, evenement: "efface" }, "boutique")).toBe("Message effacé par SkanEcom");
   });
 
   test("un membre de la boutique sans nom devient « La boutique »", () => {

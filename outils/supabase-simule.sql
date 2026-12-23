@@ -47,6 +47,9 @@ $$;
 
 grant anon, authenticated, service_role to postgres;
 grant anon, authenticated, service_role to authenticator;
+-- Comme chez Supabase : `postgres` règle l'API (alter role authenticator set pgrst.…).
+grant authenticator to postgres with admin option;
+grant set on parameter "pgrst.db_pre_request" to postgres;
 
 create schema if not exists extensions authorization postgres;
 grant usage on schema extensions to anon, authenticated, service_role;

@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
+import { fetchSessionVivante } from "./session-fermee";
 
 /* ============================================================================
    LE CLIENT DE LA BASE AVEC LA SESSION DE L'ACHETEUR — pour les routes du
@@ -21,6 +22,7 @@ export async function clientAcheteur() {
         for (const { name, value, options } of liste) magasin.set(name, value, options);
       },
     },
-    global: { headers: { "x-application-name": "skanecom-vitrine" } },
+    // Une session fermée ailleurs : la requête est refaite en visiteur ; le navigateur, lui, l'oubliera.
+    global: { headers: { "x-application-name": "skanecom-vitrine" }, fetch: fetchSessionVivante(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, () => {}) },
   });
 }

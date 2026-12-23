@@ -74,7 +74,7 @@ as $$
 declare
   v_statut text;
 begin
-  if not private.est_membre(p_boutique_id, array['proprietaire', 'administrateur']) then
+  if not private.est_membre(p_boutique_id, array['proprietaire', 'admin']) then
     raise exception 'Seuls le propriétaire et l''administrateur ouvrent la vitrine à l''équipe' using errcode = 'insufficient_privilege', hint = 'role';
   end if;
   select b.statut::text into v_statut from plateforme.boutiques b where b.id = p_boutique_id for update;

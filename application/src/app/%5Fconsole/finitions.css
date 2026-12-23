@@ -445,6 +445,7 @@ a.tk-boutique:hover { text-decoration: underline; }
 .tk-msg[data-notre] { justify-self: end; background: var(--ui-accent-doux); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-accent) 18%, transparent); border-end-start-radius: var(--ui-r-l); border-end-end-radius: var(--ui-r-s); }
 .tk-msg[data-interne] { background: var(--ui-ambre-fond); box-shadow: inset 0 0 0 1px var(--ui-ambre-bord); }
 .tk-msg-tete { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; font-size: .8125rem; color: var(--ui-texte-2); }
+.tk-msg-tete .tk-effacer { margin-inline-start: auto; font-size: .75rem; color: var(--ui-texte-3); }
 .tk-msg-tete strong { color: var(--ui-texte); font-weight: 600; overflow-wrap: anywhere; }
 .tk-msg[data-interne] .tk-msg-tete, .tk-msg[data-interne] .tk-msg-tete strong { color: var(--ui-ambre); }
 .tk-msg-texte { margin: 0; white-space: pre-line; overflow-wrap: anywhere; line-height: 1.5; }

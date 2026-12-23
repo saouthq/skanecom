@@ -115,7 +115,7 @@ export const ACTIONS: Record<string, string> = {
   "declinaison.supprimer": "Déclinaison supprimée", "fournisseur.supprimer": "Fournisseur retiré",
   "lettre.envoyer": "Lettre envoyée aux inscrits", "lettre.arreter": "Envoi d'une lettre arrêté",
   "ticket.ouvrir": "Ticket d'assistance ouvert", "ticket.repondre": "Réponse à un ticket", "ticket.note": "Note interne sur un ticket",
-  "ticket.prendre": "Ticket pris en charge", "ticket.resoudre": "Ticket résolu", "ticket.rouvrir": "Ticket rouvert",
+  "ticket.prendre": "Ticket pris en charge", "ticket.resoudre": "Ticket résolu", "ticket.rouvrir": "Ticket rouvert", "ticket.message_efface": "Message d'un ticket effacé",
   "client.creer": "Client créé", "client.modifier": "Coordonnées d'un client corrigées", "panier.reprendre": "Panier ignoré repris",
   "rayon.creer": "Rayon créé", "rayon.modifier": "Rayon modifié", "rayon.ordonner": "Rayons réordonnés",
   "rayon.image": "Image d'un rayon", "rayon.retirer": "Rayon retiré", "rayon.referencement": "Rayon : titre et description pour Google",

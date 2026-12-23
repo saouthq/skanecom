@@ -1,3 +1,4 @@
+import { Confirmation } from "./Confirmation";
 import { Icone } from "./Icone";
 import { quand } from "@/lib/gestion/libelles";
 import { urlFichier } from "@/lib/photos";
@@ -7,10 +8,16 @@ import { phraseEvenement, type CoteTicket, type MessageTicket } from "@/lib/assi
    LE FIL D'UN TICKET — les messages dans l'ordre, les siens à droite, ceux de
    l'autre côté à gauche ; les étapes (pris en charge, résolu, rouvert) en une
    ligne au milieu ; une note interne (console seulement) teintée, cadenassée.
-   Le même fil des deux côtés : `pour` dit de quel côté on lit.
+   Le même fil des deux côtés : `pour` dit de quel côté on lit. À la console,
+   le contenu d'un message s'efface (un mot de passe, des prix d'achat collés
+   là par erreur) : la place reste, le geste est au journal.
    ========================================================================== */
 
-export function FilTicket({ messages, pour, maintenant }: { messages: MessageTicket[]; pour: CoteTicket; maintenant: Date }) {
+export function FilTicket({ messages, pour, maintenant, numero }: {
+  messages: MessageTicket[]; pour: CoteTicket; maintenant: Date;
+  /** À la console : le numéro du ticket, pour effacer un message. */
+  numero?: number;
+}) {
   return (
     <ol className="tk-fil" aria-label="Les échanges du ticket">
       {messages.map((m) => {
@@ -30,6 +37,11 @@ export function FilTicket({ messages, pour, maintenant }: { messages: MessageTic
               {m.interne ? <Icone nom="cle" taille={12} /> : null}
               <strong>{qui}</strong>
               <time dateTime={m.cree_le}>{quand(m.cree_le, maintenant)}</time>
+              {numero ? (
+                <Confirmation id={`effacer-${m.id}`} declencheur="Effacer" classeDeclencheur="btn-lien tk-effacer" titre="Effacer ce message ?"
+                  texte="Son texte et sa capture disparaissent pour tout le monde, pour de bon. Il restera « message effacé », et le geste au journal."
+                  action="/assistance/effacer" champs={{ numero: String(numero), message: m.id }} bouton="Effacer" />
+              ) : null}
             </p>
             {m.texte ? <p className="tk-msg-texte">{m.texte}</p> : null}
             {m.capture ? (

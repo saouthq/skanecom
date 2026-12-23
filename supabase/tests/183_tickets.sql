@@ -6,13 +6,13 @@
 begin;
 \ir outils.psql
 
-select plan(49);
+select plan(61);
 
 delete from plateforme.tickets;
 -- Les adresses des comptes d'essai, lues une fois (les rôles connectés ne lisent pas auth.users).
 create temp table adr on commit drop as
   select n as nom, (select lower(u.email::text) from auth.users u where u.id = tests.id(n)) as email
-    from unnest(array['prepa_a', 'confirm_a', 'proprio_b']) n;
+    from unnest(array['prepa_a', 'proprio_a', 'confirm_a', 'proprio_b']) n;
 grant select on adr to authenticated, service_role;
 
 -- ---------------------------------------------------------------------
@@ -113,14 +113,20 @@ select is((select m ->> 'auteur' from fil, jsonb_array_elements(r -> 'messages')
 select is((public.gestion_tickets_etat(tests.id('A')) ->> 'a_lire')::int, 0, 'lu : plus rien à lire');
 
 -- Elle répond : le ticket repart chez SkanEcom. Puis elle le clôt, puis le rouvre en écrivant.
+-- Un ticket se lit par qui l'a ouvert et par la direction : un collègue ne le voit pas (alpha, 23/12).
 select tests.connecte('confirm_a');
+select is((public.gestion_tickets(tests.id('A')) -> 'compteurs' ->> 'en_cours')::int, 0, 'un collègue ne voit pas le ticket de la préparation');
+select throws_like(format($$ select public.gestion_repondre_ticket(tests.id('A'), %s, 'Moi aussi.') $$, (select r ->> 'numero' from tk)),
+  'Ticket introuvable%', 'ni ne répond à sa place');
+select is((public.gestion_tickets_etat(tests.id('A')) ->> 'en_cours')::int, 0, 'et son menu n''en compte aucun');
+select tests.connecte('proprio_a');
 select is((public.gestion_repondre_ticket(tests.id('A'), (select (r ->> 'numero')::int from tk), 'Un Samsung A12, avec Chrome.') ->> 'rouvert'), 'false',
-  'un autre membre de l''équipe répond');
+  'le propriétaire, lui, répond');
 reset role;
 select is((select t.etat from plateforme.tickets t where t.numero = (select (r ->> 'numero')::int from tk)), 'en_cours', 'le ticket repart chez SkanEcom');
 select tests.service();
 select is((public.console_repondre_ticket(tests.id('admin_plateforme'), (select (r ->> 'numero')::int from tk), 'Corrigé : rechargez la page.', false, 'resolu')
-  -> 'prevenir'), (select jsonb_agg(email order by email) from adr where nom in ('prepa_a', 'confirm_a')),
+  -> 'prevenir'), (select jsonb_agg(email order by email) from adr where nom in ('prepa_a', 'proprio_a')),
   'résolu en répondant : les deux qui ont écrit sont prévenus');
 select tests.connecte('prepa_a');
 select is((public.gestion_tickets(tests.id('A'), 'resolus') -> 'tickets' -> 0 ->> 'etat'), 'resolu', 'il passe parmi les résolus');
@@ -148,6 +154,36 @@ select tests.connecte('proprio_b');
 select is((public.gestion_tickets(tests.id('B')) -> 'tickets' -> 0 ->> 'etat'), 'en_cours', 'la boutique le voit, déjà pris en charge');
 select is((public.gestion_tickets_etat(tests.id('B')) ->> 'a_lire')::int, 1, 'et son menu l''annonce');
 select is((public.gestion_coquille(tests.id('B')) -> 'gestion_tickets_etat' ->> 'en_cours')::int, 1, 'la coquille du backoffice lit l''état de l''assistance');
+
+-- ---------------------------------------------------------------------
+-- La console efface le contenu d'un message collé par erreur
+-- ---------------------------------------------------------------------
+reset role;
+create temp table mes on commit drop as
+  select m.id from plateforme.ticket_messages m join plateforme.tickets t on t.id = m.ticket_id
+   where t.numero = (select (r ->> 'numero')::int from tk) and m.texte = 'Un Samsung A12, avec Chrome.';
+grant select on mes to service_role;
+select tests.service();
+select throws_ok(format($$ select public.console_effacer_message(%L, %L) $$, tests.id('proprio_a'), (select id from mes)), '42501', null, 'un propriétaire n''efface pas');
+select lives_ok(format($$ select public.console_effacer_message(%L, %L) $$, tests.id('admin_plateforme'), (select id from mes)), 'l''équipe SkanEcom efface');
+select throws_like(format($$ select public.console_effacer_message(%L, %L) $$, tests.id('admin_plateforme'), gen_random_uuid()), 'Message introuvable%', 'un message inconnu se dit');
+reset role;
+select is((select jsonb_build_array(m.texte, m.capture, m.evenement) from plateforme.ticket_messages m where m.id = (select id from mes)), '[null, null, "efface"]'::jsonb,
+  'il ne reste ni texte ni capture, seulement la place');
+select is((select count(*)::int from plateforme.journal_audit j where j.action = 'ticket.message_efface'), 1, 'le geste est au journal');
+
+-- ---------------------------------------------------------------------
+-- Une session fermée ne passe plus (public.session_vivante, avant chaque requête de l'API)
+-- ---------------------------------------------------------------------
+insert into auth.sessions (id, user_id, created_at, updated_at) values ('00000000-0000-4000-8000-000000000183', tests.id('proprio_a'), now(), now());
+select set_config('request.jwt.claims', '{"role": "authenticated", "session_id": "00000000-0000-4000-8000-000000000183"}', true);
+select lives_ok('select public.session_vivante()', 'une session ouverte passe');
+delete from auth.sessions where id = '00000000-0000-4000-8000-000000000183';
+select throws_ok('select public.session_vivante()', 'PT401', null, 'fermée : refusée tout de suite, sans attendre le terme du jeton');
+select set_config('request.jwt.claims', '{"role": "anon"}', true);
+select lives_ok('select public.session_vivante()', 'un visiteur n''a pas de session à vérifier');
+select ok(exists (select 1 from pg_db_role_setting s where s.setrole = 'authenticator'::regrole and 'pgrst.db_pre_request=public.session_vivante' = any (s.setconfig)),
+  'l''API l''appelle avant chaque requête');
 
 select * from finish();
 rollback;

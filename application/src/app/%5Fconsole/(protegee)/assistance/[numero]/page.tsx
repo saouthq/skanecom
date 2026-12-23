@@ -78,7 +78,7 @@ export default async function TicketConsole({
           {v.ok ? <p className="message message-succes" role="status">{v.ok}</p> : null}
           {v.erreur ? <p className="message message-erreur" role="alert">{v.erreur}</p> : null}
 
-          <FilTicket messages={messages} pour="skanecom" maintenant={maintenant} />
+          <FilTicket messages={messages} pour="skanecom" maintenant={maintenant} numero={t.numero} />
 
           {resolu ? (
             /* Résolu : plus rien à écrire à la boutique. On rouvre pour lui répondre ; une note interne reste possible. */

@@ -34,7 +34,7 @@ export type MessageTicket = {
   interne?: boolean;
   texte: string | null;
   capture: string | null;
-  evenement: "pris" | "resolu" | "rouvert" | null;
+  evenement: "pris" | "resolu" | "rouvert" | "efface" | null;
   cree_le: string;
 };
 
@@ -69,6 +69,7 @@ export function phraseEvenement(m: Pick<MessageTicket, "evenement" | "cote" | "a
     case "pris": return `${qui} a pris le ticket en charge`;
     case "resolu": return `${qui} a marqué le ticket résolu`;
     case "rouvert": return `${qui} a rouvert le ticket`;
+    case "efface": return "Message effacé par SkanEcom";
     default: return "";
   }
 }
