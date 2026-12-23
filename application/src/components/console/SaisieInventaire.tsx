@@ -105,7 +105,7 @@ export function SaisieInventaire({ action, lignes, codes = {} }: {
                   <span className="ss-vignette" aria-hidden="true">{t.vignette}</span>
                   <span className="ss-produit">
                     <a href={t.lien} target="_blank" rel="noopener"><span className="ss-nom">{t.nom}</span></a>
-                    <span className="discret tabular-nums">{g.lignes.length} déclinaisons · {total} pièce{total > 1 ? "s" : ""} sur l&apos;étagère</span>
+                    <span className="discret tabular-nums">{g.lignes.length} versions · {total} pièce{total > 1 ? "s" : ""} sur l&apos;étagère</span>
                   </span>
                 </div>
                 <ul className="inv-cases" role="list">

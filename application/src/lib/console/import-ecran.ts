@@ -110,7 +110,7 @@ export function phraseBilan(b: BilanImport): string {
 export function phraseAnnulation(a: AnnulationImport): string {
   const faits = [
     a.articles_retires ? s(a.articles_retires, "article retiré", "articles retirés") : null,
-    a.declinaisons_retirees ? s(a.declinaisons_retirees, "déclinaison retirée", "déclinaisons retirées") : null,
+    a.declinaisons_retirees ? s(a.declinaisons_retirees, "version retirée", "versions retirées") : null,
     a.remis ? s(a.remis, "référence remise comme avant", "références remises comme avant") : null,
     a.stocks_rendus ? s(a.stocks_rendus, "stock repris", "stocks repris") : null,
     a.rayons_retires ? s(a.rayons_retires, "rayon retiré", "rayons retirés") : null,

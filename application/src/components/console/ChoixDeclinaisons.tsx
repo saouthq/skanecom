@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { Icone } from "./Icone";
 import { couleurDeColoris } from "@/lib/coloris";
 import { valeursSaisies } from "@/lib/gestion/valeurs";
@@ -12,8 +12,8 @@ import { valeursSaisies } from "@/lib/gestion/valeurs";
    peut toujours taper une valeur à soi (Entrée ou virgule l'ajoute).
 
    Le formulaire envoie les mêmes champs qu'avant (axe_nom_<i>, axe_valeurs_<i>,
-   valeurs séparées par des virgules) : la route de création ne change pas, et
-   l'aperçu (ApercuDeclinaisons) relit le formulaire à chaque geste.
+   valeurs séparées par des virgules) ; les cases du stock (StockDepart)
+   relisent le formulaire à chaque geste.
    ========================================================================== */
 
 type Axe = { nom: string; valeurs: string[]; saisie: string };
@@ -42,7 +42,9 @@ export function series(nom: string): { libelle: string; valeurs: string[] }[] {
 export const COULEURS = ["Noir", "Blanc", "Gris", "Beige", "Camel", "Marron", "Bleu marine", "Bleu", "Rouge", "Bordeaux", "Vert olive", "Rose"];
 export const estCouleur = (nom: string) => /couleur|coloris|teinte/.test(sansAccent(nom));
 
-export function ChoixDeclinaisons({ exemples, defauts = [] }: {
+export function ChoixDeclinaisons({ titre, exemples, defauts = [] }: {
+  /** « Tailles et couleurs », « Versions et diamètres » : les mots du métier de la boutique. */
+  titre: string;
   /** Les axes que le métier de la boutique emploie d'ordinaire, et des valeurs d'exemple pour chacun. */
   exemples: { axes: string[]; valeurs: string[] };
   /** Ce qui était saisi (retour après une erreur). */
@@ -54,7 +56,7 @@ export function ChoixDeclinaisons({ exemples, defauts = [] }: {
   const racine = useRef<HTMLFieldSetElement>(null);
   const viser = useRef<string | null>(null);
 
-  // L'aperçu relit le formulaire à chaque « input » : un geste sur une pastille doit le lui dire aussi.
+  // Les cases du stock relisent le formulaire à chaque « input » : un geste sur une pastille doit le lui dire aussi.
   useEffect(() => {
     racine.current?.closest("form")?.dispatchEvent(new Event("input", { bubbles: true }));
     if (viser.current) { document.getElementById(viser.current)?.focus(); viser.current = null; }
@@ -81,22 +83,32 @@ export function ChoixDeclinaisons({ exemples, defauts = [] }: {
     if (e.key === "Enter") { e.preventDefault(); valide(i); }
     else if (e.key === "Backspace" && !axes[i].saisie && axes[i].valeurs.length) change(i, (a) => ({ ...a, valeurs: a.valeurs.slice(0, -1) }));
   };
+  /** Pose en pastilles ce qui est resté dans un champ (tapé sans Entrée). */
+  const range = (l: Axe[]) => l.map((a) => (a.saisie.trim()
+    ? { ...a, valeurs: [...new Set([...a.valeurs, ...valeursSaisies(a.saisie).map((x) => x.slice(0, 80))])].slice(0, 40), saisie: "" } : a));
   const ajouteAxe = (nom: string) => {
     if (axes.length >= MAX_AXES) return;
     viser.current = nom ? `axe-val-${axes.length}` : `axe-nom-${axes.length}`;
-    setAxes((avant) => [...avant, { nom, valeurs: [], saisie: "" }]);
+    setAxes((avant) => [...range(avant), { nom, valeurs: [], saisie: "" }]);
   };
 
   const pris = new Set(axes.map((a) => sansAccent(a.nom)));
   const propositions = [...new Set([...exemples.axes, "Taille", "Couleur", "Pointure"])].filter((n) => n && !pris.has(sansAccent(n))).slice(0, 5);
 
+  /* Toucher un bouton pendant qu'on tape une valeur : le champ perdait le focus au moment d'appuyer, posait sa
+     pastille, la page bougeait et le doigt retombait à côté — « + Couleur » ne marchait qu'au second appui
+     (alpha, 23/12). Le champ garde le focus jusqu'au clic ; la valeur en cours se pose avec lui. */
+  const gardeLeFocus = (e: MouseEvent<HTMLFieldSetElement>) => {
+    if ((e.target as HTMLElement).closest("button")) e.preventDefault();
+  };
+
   return (
-    <fieldset className="choix decl" ref={racine}>
-      <legend>Déclinaisons <span className="facultatif">(facultatif)</span></legend>
+    <fieldset className="choix decl" ref={racine} onMouseDown={gardeLeFocus}>
+      <legend>{titre} <span className="facultatif">(facultatif)</span></legend>
       <p className="aide">
         {axes.length === 0
-          ? "Ce produit existe en plusieurs tailles, couleurs ou versions ? Touchez ce qui change : chaque combinaison aura son stock, son prix et son code-barres."
-          : "Chaque combinaison devient une déclinaison, avec son stock, son prix et son code-barres. Retirez une valeur en la touchant."}
+          ? "Il existe en plusieurs tailles, couleurs ou versions ? Touchez ce qui change. Sinon, passez."
+          : "Pour en retirer une, touchez-la."}
       </p>
 
       {axes.map((a, i) => {
@@ -109,11 +121,11 @@ export function ChoixDeclinaisons({ exemples, defauts = [] }: {
           <div key={i} className="decl-axe" data-axe={i}>
             <input type="hidden" name={`axe_valeurs_${i}`} value={envoyees.join(", ")} />
             <div className="decl-tete">
-              <label htmlFor={`axe-nom-${i}`} className="sr-only">Ce qui change (axe {i + 1})</label>
+              <label htmlFor={`axe-nom-${i}`} className="sr-only">Ce qui change ({i + 1})</label>
               <input id={`axe-nom-${i}`} name={`axe_nom_${i}`} className="decl-nom" maxLength={40} value={a.nom} placeholder="Ce qui change : Taille, Couleur…"
                      onChange={(e) => change(i, (x) => ({ ...x, nom: e.target.value }))}
                      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); document.getElementById(`axe-val-${i}`)?.focus(); } }} />
-              <button type="button" className="btn-icone" aria-label={`Retirer ${a.nom || `l'axe ${i + 1}`}`} title="Retirer"
+              <button type="button" className="btn-icone" aria-label={`Retirer ${a.nom || "cette ligne"}`} title="Retirer"
                       onClick={() => setAxes((avant) => avant.filter((_, k) => k !== i))}>
                 <Icone nom="corbeille" />
               </button>

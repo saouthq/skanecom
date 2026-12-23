@@ -112,7 +112,7 @@ export default async function PrixEnSerie({ params, searchParams }: {
             <span className="ps-derniere-texte">
               <b>{derniere.motif}</b>
               <span className="discret">
-                {derniere.declinaisons} déclinaison{derniere.declinaisons > 1 ? "s" : ""} de {derniere.produits} produit{derniere.produits > 1 ? "s" : ""}
+                {derniere.declinaisons} version{derniere.declinaisons > 1 ? "s" : ""} de {derniere.produits} produit{derniere.produits > 1 ? "s" : ""}
                 {derniere.avec_pro ? ", prix pro compris" : ""} · {ilYa(derniere.created_at, maintenant)} · annulable pendant 24 heures
               </span>
             </span>
@@ -120,7 +120,7 @@ export default async function PrixEnSerie({ params, searchParams }: {
               id="annuler-serie"
               declencheur={<><Icone nom="defaire" taille={14} /> Annuler ce changement</>}
               titre="Annuler ce changement de prix ?"
-              texte={<>Chaque déclinaison revient à son prix d&apos;avant{derniere.avec_pro ? ", prix pro compris" : ""}. Un prix retouché depuis à la main reste tel quel. L&apos;historique de chaque fiche garde les deux.</>}
+              texte={<>Chaque version revient à son prix d&apos;avant{derniere.avec_pro ? ", prix pro compris" : ""}. Un prix retouché depuis à la main reste tel quel. L&apos;historique de chaque fiche garde les deux.</>}
               action={`/gestion/${slug}/produits/prix/annuler`}
               champs={{ serie: derniere.id }}
               bouton="Oui, revenir aux anciens prix"
@@ -184,7 +184,7 @@ export default async function PrixEnSerie({ params, searchParams }: {
               <h2 id="ps-titre">{signe(pourcent)} sur {cible}</h2>
               {apercu.declinaisons ? (
                 <p className="discret">
-                  {apercu.declinaisons} déclinaison{apercu.declinaisons > 1 ? "s" : ""} de {apercu.produits} produit{apercu.produits > 1 ? "s" : ""}
+                  {apercu.declinaisons} version{apercu.declinaisons > 1 ? "s" : ""} de {apercu.produits} produit{apercu.produits > 1 ? "s" : ""}
                   {apercu.lignes.some((l) => l.barre_efface) ? " · les prix barrés dépassés par le nouveau prix s'effacent" : ""}
                 </p>
               ) : <p className="discret">Aucun produit ne correspond : changez la marque, le rayon ou la recherche.</p>}
@@ -211,7 +211,7 @@ export default async function PrixEnSerie({ params, searchParams }: {
                   ))}
                 </ul>
                 {apercu.declinaisons > apercu.lignes.length ? (
-                  <p className="discret">… et {apercu.declinaisons - apercu.lignes.length} autre{apercu.declinaisons - apercu.lignes.length > 1 ? "s" : ""} déclinaison{apercu.declinaisons - apercu.lignes.length > 1 ? "s" : ""}.</p>
+                  <p className="discret">… et {apercu.declinaisons - apercu.lignes.length} autre{apercu.declinaisons - apercu.lignes.length > 1 ? "s" : ""} version{apercu.declinaisons - apercu.lignes.length > 1 ? "s" : ""}.</p>
                 ) : null}
                 <form method="post" action={`/gestion/${slug}/produits/prix/appliquer`} className="carte-pied ps-appliquer">
                   <input type="hidden" name="marque" value={marque} />
@@ -224,14 +224,14 @@ export default async function PrixEnSerie({ params, searchParams }: {
                     <label className="opt ps-avec-pro">
                       <input type="checkbox" name="pro" value="1" />
                       <span>
-                        Changer aussi les prix pro <span className="discret">({apercu.avec_prix_pro} déclinaison{apercu.avec_prix_pro > 1 ? "s" : ""} en {apercu.avec_prix_pro > 1 ? "ont" : "a"} un)</span>
+                        Changer aussi les prix pro <span className="discret">({apercu.avec_prix_pro} version{apercu.avec_prix_pro > 1 ? "s" : ""} en {apercu.avec_prix_pro > 1 ? "ont" : "a"} un)</span>
                         <span className="aide">Décoché, les prix pro ne bougent pas : l&apos;écart avec le prix public change.</span>
                       </span>
                     </label>
                   ) : null}
                   <span className="aide">Chaque ancien prix reste dans l&apos;historique de sa fiche ; le changement s&apos;annule pendant 24 heures.</span>
                   <button type="submit" className="btn btn-primaire">
-                    Appliquer à {apercu.declinaisons} déclinaison{apercu.declinaisons > 1 ? "s" : ""}
+                    Appliquer à {apercu.declinaisons} version{apercu.declinaisons > 1 ? "s" : ""}
                   </button>
                 </form>
               </>

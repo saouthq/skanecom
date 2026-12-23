@@ -194,7 +194,7 @@ export default async function PageAbonnement({ params }: { params: Promise<{ slu
                 <p>
                   {!a.droits.length || ouverts === a.droits.length
                     ? `Toutes les fonctions sont ouvertes à ${boutique.nom}.`
-                    : `${ouverts} fonction${ouverts > 1 ? "s" : ""} sur ${a.droits.length} ouverte${ouverts > 1 ? "s" : ""} à ${boutique.nom} ; les autres viennent avec une formule supérieure.`}
+                    : `${ouverts} fonction${ouverts > 1 ? "s" : ""} sur ${a.droits.length} ouverte${ouverts > 1 ? "s" : ""} à ${boutique.nom} ; ${a.droits.length - ouverts > 1 ? `les ${a.droits.length - ouverts} autres viennent` : "la dernière vient"} avec une formule supérieure.`}
                 </p>
               </div>
             </div>

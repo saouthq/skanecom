@@ -47,12 +47,12 @@ export default async function Reception({
       <EnTetePage
         avant={<Link href={catalogue}><Icone nom="retour" taille={14} /> Catalogue</Link>}
         titre="Réception d'un arrivage"
-        description="Le bon de livraison à la main : la quantité reçue de chaque déclinaison. Tout passe au journal du stock en une fois, avec votre note."
+        description="Le bon de livraison à la main : la quantité reçue de chaque version. Tout passe au journal du stock en une fois, avec votre note."
       />
       <div className="pile">
         {n > 0 ? (
           <p className="message message-succes" role="status">
-            Réception enregistrée : {n} pièce{n > 1 ? "s" : ""} sur {messages.declinaisons} déclinaison{Number(messages.declinaisons) > 1 ? "s" : ""}, au journal du stock.
+            Réception enregistrée : {n} pièce{n > 1 ? "s" : ""} sur {messages.declinaisons} version{Number(messages.declinaisons) > 1 ? "s" : ""}, au journal du stock.
             {Number(messages.prevenir) > 0 ? (
               <>{" "}<Link href={`/gestion/${slug}/reassort`}>
                 {Number(messages.prevenir) > 1 ? `${messages.prevenir} clients attendaient ces produits : les prévenir` : "Un client attendait ce produit : le prévenir"}
@@ -68,7 +68,7 @@ export default async function Reception({
           <div className="vide bo-vide">
             <span className="vide-icone"><Icone nom="colis" taille={20} /></span>
             <strong>Rien à recevoir</strong>
-            <p>Aucune déclinaison en vente pour le moment : créez d&apos;abord un produit.</p>
+            <p>Aucune version en vente pour le moment : créez d&apos;abord un produit.</p>
           </div>
         ) : (
           // ?q= : venu de la fiche d'un produit, la réception s'ouvre filtrée sur lui.

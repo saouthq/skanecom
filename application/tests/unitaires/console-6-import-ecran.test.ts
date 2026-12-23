@@ -30,7 +30,7 @@ describe("les phrases", () => {
   });
   test("ce qu'une annulation a défait, et ce qui reste", () => {
     expect(phraseAnnulation(annulation({ articles_retires: 2, declinaisons_retirees: 1, remis: 1, stocks_rendus: 3, rayons_retires: 1, gardes_total: 1 })))
-      .toBe("Import annulé : 2 articles retirés, 1 déclinaison retirée, 1 référence remise comme avant, 3 stocks repris, 1 rayon retiré. 1 article a bougé depuis et reste tel quel.");
+      .toBe("Import annulé : 2 articles retirés, 1 version retirée, 1 référence remise comme avant, 3 stocks repris, 1 rayon retiré. 1 article a bougé depuis et reste tel quel.");
     expect(phraseAnnulation(annulation({}))).toBe("Import annulé : rien à défaire.");
   });
 });

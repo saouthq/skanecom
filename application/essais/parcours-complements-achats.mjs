@@ -385,7 +385,7 @@ await etape("les marges : ce que vaut le stock au prix d'achat", async () => {
   const tuile = page.locator(".mg-tuile", { hasText: "Le stock vaut" });
   marges.valeur = millimes(await tuile.locator(".mg-tuile-valeur").innerText());
   const attention = await page.locator(".message-attention", { hasText: "sans prix d'achat" }).innerText().catch(() => "");
-  marges.sansCout = Number(attention.match(/^(\d+) déclinaison/)?.[1] ?? 0);
+  marges.sansCout = Number(attention.match(/^(\d+) version/)?.[1] ?? 0);
   verifie(await page.locator(".mg-tuile").count() === 3 && await page.locator(".mg-table tbody tr").count() >= 1,
     `trois tuiles (ce mois-ci, 12 mois, le stock) et le tableau mois par mois ; le stock vaut ${marges.valeur / 1000} TND, ${marges.sansCout} déclinaison(s) sans prix d'achat`);
   await capture(page, "achats-marges-avant", true);
@@ -434,7 +434,7 @@ await etape("annoncer le conteneur : fournisseur, prix d'achat, quantités", asy
   }
   await form.getByRole("searchbox", { name: "Filtrer les produits" }).fill("");
   const total = espaces(await form.locator(".rc-total").innerText());
-  verifie(total.startsWith("10 pièces sur 2 déclinaisons") && millimes(total.split("·")[1] ?? "") === commande((x) => x.annonce),
+  verifie(total.startsWith("10 pièces sur 2 versions") && millimes(total.split("·")[1] ?? "") === commande((x) => x.annonce),
     `le pied fait le compte : pièces, déclinaisons, montant au prix d'achat (« ${total} »)`);
   await capture(page, "achats-annoncer");
   await envoie(form.getByRole("button", { name: "Annoncer l'arrivage" }));
@@ -476,7 +476,7 @@ await etape("changer l'arrivage : la date glisse, une quantité revue par le fou
   await clic(page, ligneA.locator(".rc-quantite"));
   await tape(page, String(A.change));
   const total = espaces(await form.locator(".rc-total").innerText());
-  verifie(total.startsWith("11 pièces sur 2 déclinaisons") && millimes(total.split("·")[1] ?? "") === commande((x) => x.change), `le pied suit (« ${total} »)`);
+  verifie(total.startsWith("11 pièces sur 2 versions") && millimes(total.split("·")[1] ?? "") === commande((x) => x.change), `le pied suit (« ${total} »)`);
   await capture(page, "achats-arrivage-changer");
   await envoie(form.getByRole("button", { name: "Enregistrer les changements" }));
   await page.waitForURL(/\/produits\/arrivages\?/);
@@ -693,7 +693,7 @@ await etape("les marges : la valeur du stock a suivi l'arrivage", async () => {
   }, 0);
   verifie(valeur - marges.valeur === ecart, `le stock vaut ${valeur / 1000} TND : ${ecart / 1000} TND de plus, ce que valent les pièces reçues au prix d'achat`);
   const attention = await page.locator(".message-attention", { hasText: "sans prix d'achat" }).innerText().catch(() => "");
-  const sansCout = Number(attention.match(/^(\d+) déclinaison/)?.[1] ?? 0);
+  const sansCout = Number(attention.match(/^(\d+) version/)?.[1] ?? 0);
   const couvertes = [A, S].filter((x) => art[x.sku].coutAvant === null && art[x.sku].avant > 0).length;
   verifie(sansCout === marges.sansCout - couvertes, `les déclinaisons sans prix d'achat : ${marges.sansCout} → ${sansCout}`);
   await capture(page, "achats-marges-apres", true);
@@ -1254,7 +1254,7 @@ await etape("leur fiche : le stock et le prix d'achat d'avant", async () => {
     if (a.coutAvant !== null) { await clic(page, champ); await tape(page, tape3(a.coutAvant)); }
     const prix = millimes(await v.locator("input[name=prix]").inputValue());
     await envoie(v.locator("form.var-prix").getByRole("button", { name: "Enregistrer" }));
-    verifie((await message(page)).includes(`Déclinaison enregistrée : ${tape3(prix)} TND`), `${x.sku} : enregistrée (« ${espaces(await message(page))} »)`);
+    verifie((await message(page)).includes(`Enregistré : ${tape3(prix)} TND`), `${x.sku} : enregistrée (« ${espaces(await message(page))} »)`);
     await onglet(page, "Prix et stock");
     const relu = await champ.inputValue();
     const marge = espaces(await v.locator(".var-marge").innerText());

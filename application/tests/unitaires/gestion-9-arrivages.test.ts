@@ -78,10 +78,10 @@ describe("messageArrivage : les mots des refus", () => {
     expect(messageArrivage("role", "x")).toBe("Seuls le propriétaire, l'administrateur et la préparation annoncent et reçoivent les arrivages.");
     expect(messageArrivage("nom", "x")).toBe("Le nom de l'arrivage : de 2 à 60 caractères (« Conteneur d'octobre »).");
     expect(messageArrivage("date", "x")).toBe("La date prévue : aujourd'hui ou plus tard, dans l'année qui vient.");
-    expect(messageArrivage("lignes", "x")).toBe("Indiquez au moins une déclinaison et la quantité attendue.");
+    expect(messageArrivage("lignes", "x")).toBe("Indiquez au moins une version et la quantité attendue.");
     expect(messageArrivage("quantite", "x")).toBe("Une quantité est illisible : un nombre entier de pièces, de 1 à 100 000.");
     expect(messageArrivage("variante", "x")).toContain("retirée de la vente");
-    expect(messageArrivage("double", "x")).toBe("Une déclinaison apparaît deux fois.");
+    expect(messageArrivage("double", "x")).toBe("Une version apparaît deux fois.");
     expect(messageArrivage("introuvable", "x")).toBe("Cet arrivage n'existe pas (ou plus) dans la boutique.");
     expect(messageArrivage("etat", "x")).toBe("Cet arrivage est déjà reçu ou annulé.");
   });

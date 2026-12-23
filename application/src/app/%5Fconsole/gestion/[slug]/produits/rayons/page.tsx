@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import Image from "@/components/ImageFichier";
 import Link from "next/link";
-import { headers } from "next/headers";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
-import { adresseVitrine } from "@/lib/console/libelles";
+import { voirSurVitrine } from "@/lib/gestion/regard";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_MODIFIER } from "@/lib/gestion/catalogue";
 import { cadreDeGestion } from "@/lib/gestion/pages";
@@ -60,16 +59,19 @@ export default async function Rayons({
   const { boutique } = await exigeMembre(slug);
   const modifie = PEUT_MODIFIER.includes(boutique.role);
   const sb = await clientSession();
-  const [{ data, error }, cadre, hoteConsole] = await Promise.all([
+  const [{ data, error }, { data: aChoisir }, cadre] = await Promise.all([
     sb.rpc("gestion_rayons", { p_boutique_id: boutique.boutique_id }),
+    // Personne n'y a encore touché : les rayons de départ se choisissent (migration …_rayons_et_ordre).
+    modifie ? sb.rpc("gestion_rayons_a_choisir", { p_boutique_id: boutique.boutique_id }) : Promise.resolve({ data: null }),
     cadreDeGestion(sb, boutique.boutique_id),
-    headers().then((h) => h.get("host")),
   ]);
   if (error) throw new Error(`Rayons illisibles : ${error.message}`);
   const tous = (data ?? []) as Rayon[];
   const hote = cadre?.boutique.hote_principal ?? null;
-  const vitrine = hote ? adresseVitrine(hote, hoteConsole) : null;
+  const vitrine = hote ? voirSurVitrine(slug, "/") : null;
   const action = `/gestion/${slug}/produits/rayons/action`;
+
+  const choix = (aChoisir ?? []) as { slug: string; nom: string; present: boolean; sous: string[]; produits: number }[];
 
   // L'arbre, dans l'ordre du menu ; à plat ensuite, chaque parent suivi des siens.
   const noeud = (r: Rayon, niveau: number): Noeud => ({
@@ -110,6 +112,34 @@ export default async function Rayons({
         {messages.erreur && !messages.carte ? <p className="message message-erreur" role="alert">{messages.erreur}</p> : null}
         {!modifie ? <p className="message">Lecture seule&nbsp;: le propriétaire ou l&apos;administrateur gère les rayons.</p> : null}
 
+        {choix.length ? (
+          <section className="carte ry-choix" id="choisir" aria-labelledby="t-choisir">
+            <div className="carte-tete">
+              <div>
+                <h2 id="t-choisir" className="carte-titre-icone"><Icone nom="boutique" /> Que vendez-vous ?</h2>
+                <p>Voici les rayons de votre métier. Décochez ce que vous ne vendez pas : il s&apos;en va, avec ses sous-rayons. Tout se change ensuite.</p>
+              </div>
+            </div>
+            {message("choisir")}
+            <form action={action} method="post" className="formulaire">
+              <input type="hidden" name="action" value="choisir" />
+              <div className="choix choix-2">
+                {choix.map((c) => (
+                  <label key={c.slug} className="choix-carte">
+                    <input type="checkbox" name="garde" value={c.slug} defaultChecked={c.present} disabled={c.produits > 0} />
+                    <span>
+                      <b>{c.nom}</b>
+                      <span className="aide">{c.produits ? `${c.produits} article${c.produits > 1 ? "s" : ""} dedans : il reste.` : c.sous.length ? c.sous.join(", ") : "Sans sous-rayon"}</span>
+                    </span>
+                    {c.produits > 0 ? <input type="hidden" name="garde" value={c.slug} /> : null}
+                  </label>
+                ))}
+              </div>
+              <div className="carte-pied"><span className="aide">{choix.filter((c) => c.present).length} rayons au départ.</span><button type="submit" className="btn btn-primaire">C&apos;est ce que je vends</button></div>
+            </form>
+          </section>
+        ) : null}
+
         <div className="grille-2">
           <section className="carte ry-arbre" id="rayons" aria-labelledby="t-rayons">
             <div className="carte-tete">
@@ -139,7 +169,7 @@ export default async function Rayons({
                   const parents = aPlat.filter((p) => !interdits.has(p.id) && p.niveau + h <= NIVEAUX);
                   // Ses sous-rayons restent (montés d'un niveau) : ils peuvent recevoir ses produits.
                   const destinations = aPlat.filter((p) => p.id !== r.id);
-                  const surVitrine = vitrine && visible(r) ? `${vitrine}/categorie/${r.slug}` : null;
+                  const surVitrine = vitrine && visible(r) ? voirSurVitrine(slug, `/categorie/${r.slug}`) : null;
                   return (
                     <li key={r.id} className="ft-attribut ry-rayon" id={`rayon-${r.id}`} data-niveau={r.niveau} data-masque={r.actif ? undefined : ""}>
                       <div className="ft-attribut-tete">
@@ -288,7 +318,7 @@ export default async function Rayons({
                               ) : <p>Aucun produit n&apos;y est rangé.</p>}
                               {r.sous_rayons ? <p>{r.sous_rayons > 1 ? `Ses ${r.sous_rayons} sous-rayons remontent` : "Son sous-rayon remonte"} d&apos;un niveau.</p> : null}
                               {r.produits ? <p>Son adresse mènera au rayon choisi.</p> : null}
-                              {r.caracteristiques ? <p>Les caractéristiques rattachées à ce rayon ne le seront plus ; leurs valeurs restent sur les produits.</p> : null}
+                              {r.caracteristiques ? <p>Ses caractéristiques suivent ses produits ; celles dont aucun article ne se sert partent avec lui.</p> : null}
                               <button type="submit" className="btn btn-danger btn-petit">Oui, retirer « {r.nom} »</button>
                             </form>
                           </details>

@@ -138,7 +138,8 @@ export function AjoutDeclinaisons({ axes, existantes, propositions, indices, pri
   const axesProposes = propositions.axes.filter((n) => !axes.some((a) => egal(a.label, n)));
 
   return (
-    <form action={action} method="post" className="formulaire ad">
+    /* Un bouton touché pendant qu'on tape une valeur ne prend pas le focus : la page ne bouge pas sous le doigt (ChoixDeclinaisons). */
+    <form action={action} method="post" className="formulaire ad" onMouseDown={(e) => { if ((e.target as HTMLElement).closest("button[type=button]")) e.preventDefault(); }}>
       <input type="hidden" name="action" value="ajouter-declinaisons" />
       <input type="hidden" name="nouvel_axe" value={nouvelAxe ?? ""} />
       <input type="hidden" name="valeur_actuelle" value={nouvelAxe !== null ? actuelle : ""} />
@@ -211,16 +212,16 @@ export function AjoutDeclinaisons({ axes, existantes, propositions, indices, pri
 
       <div className="carte-pied ad-pied">
         <p className="ad-apercu" aria-live="polite">
-          {manqueAxe ? "Touchez ce qui change d'une déclinaison à l'autre."
-            : manqueActuelle ? "Dites ce qu'est la déclinaison qui existe."
+          {manqueAxe ? "Touchez ce qui change d'une pièce à l'autre."
+            : manqueActuelle ? "Dites ce qu'est celle qui existe déjà."
             : lignes.length === 0 ? "Touchez au moins une nouvelle valeur."
             : <>
-                <b>{lignes.length === 1 ? "1 déclinaison à créer" : `${lignes.length} déclinaisons à créer`}</b>
-                {" : "}{lignes.slice(0, 6).map(libelle).join(", ")}{lignes.length > 6 ? `… (+${lignes.length - 6})` : ""}. Sans stock : faites ensuite la réception.
+                <b>{lignes.length === 1 ? "1 version à créer" : `${lignes.length} versions à créer`}</b>
+                {" : "}{lignes.slice(0, 6).map(libelle).join(", ")}{lignes.length > 6 ? `… (+${lignes.length - 6})` : ""}. Sans stock : vous direz ensuite combien vous en avez.
               </>}
         </p>
         <button type="submit" className="btn btn-primaire" disabled={!pret}>
-          {lignes.length > 1 ? `Ajouter les ${lignes.length} déclinaisons` : "Ajouter la déclinaison"}
+          {lignes.length > 1 ? `Ajouter les ${lignes.length} versions` : "Ajouter cette version"}
         </button>
       </div>
     </form>

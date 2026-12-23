@@ -28,7 +28,7 @@ reset role;
 
 -- Celles-ci ne refusent pas : elles répondent « non » (vérifié plus bas), ou assemblent des lectures qui refusent, elles.
 create temp table disent_non as select unnest('{coquille,double_auth,modules_a_finir,commande_modifiable,geste_defaisable,retour_annulable,suspension}'::text[]) as f;
-create temp table commun as select unnest('{acces_etat,achats_etat,annonces,aujourdhui,fermer_annonce,lieux,noms_equipe,ouvrir_ticket,repondre_ticket,resoudre_ticket,ticket,tickets,tickets_etat,veille}'::text[]) as f;
+create temp table commun as select unnest('{acces_etat,achats_etat,annonces,aujourdhui,fermer_annonce,lieux,noms_equipe,ouvrir_ticket,regard,repondre_ticket,resoudre_ticket,ticket,tickets,tickets_etat,veille,vu}'::text[]) as f;
 create temp table commandes_lues as select unnest('{commande,echeance_commande,facturation,liste_commandes,messages_commande,numeros_verifies,prise_en_charge,retours_commande,skanfact_commande,skanfact_etat,transporteur_branche}'::text[]) as f;
 
 select is((select array_agg(x order by x) from unnest((select liste from vu where qui = 'comptable')) x where x not in (select f from disent_non)),
@@ -42,7 +42,7 @@ select is((select array_agg(x order by x) from unnest((select liste from vu wher
   (select array_agg(f order by f) from (select f from commun union select f from commandes_lues union select unnest(array[
     -- lire les articles et le stock
     'arrivages', 'bordereaux', 'cadre', 'codes_barres', 'etat_stock', 'fiche_technique', 'inventaire_liste', 'inventaire_liste_lieu', 'journal_stock',
-    'liste_produits', 'origine_variantes', 'paliers', 'produit', 'soldes_du_produit', 'stock_lieux_produit', 'stock_tableau', 'trouver_code',
+    'liste_produits', 'origine_variantes', 'paliers', 'produit', 'soldes_du_produit', 'stock_a_corriger', 'stock_lieux_produit', 'stock_tableau', 'trouver_code',
     -- vendre au comptoir
     'chiffrer_saisie', 'saisie', 'saisie_client', 'saisir_commande', 'regler_facturation', 'skanfact_avancer', 'skanfact_facturer', 'skanfact_reessayer',
     -- préparer, remettre, reprendre

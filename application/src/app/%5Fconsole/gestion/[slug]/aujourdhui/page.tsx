@@ -21,7 +21,10 @@ import { joursDepuis, type Encaissements } from "@/lib/gestion/encaissements";
 import { formateMontant } from "@/lib/prix";
 
 import { attendOuverture, etatMaintenance } from "@/lib/maintenance";
+import { mesVitrines } from "@/lib/gestion/vitrines";
+import { PartagerBoutique } from "@/components/console/PartagerBoutique";
 import { PremiersPas, etapesPremiersPas } from "@/components/console/PremiersPas";
+
 export const metadata: Metadata = { title: "Aujourd'hui" };
 
 /* ============================================================================
@@ -282,7 +285,6 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
   const aFaire = montrees.filter((x) => x.nombre > 0);
   const aJour = montrees.filter((x) => x.nombre === 0);
   // Un site vitrine ne vend ni ne livre : ni stock à réassortir, ni chiffres de commandes.
-  const stockAlerte = vitrineSeule ? 0 : e.stock.ruptures + e.stock.bas;
   // Ce qui attend un geste : pas ce qui suit son cours (les colis en route, les
   // précommandes) — seulement les colis en retard, qui demandent un appel.
   const total = aFaire.reduce((n, x) => n + (x.enCours ? 0 : x.nombre), 0) + c.en_retard;
@@ -290,6 +292,10 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
   const visible = boutique.statut === "active";
   const pasEncoreOuverte = boutique.statut === "en_preparation"
     || (visible && attendOuverture((await etatMaintenance()).boutiques[slug]?.message));
+  // Une boutique qui n'a pas encore ouvert entre son stock : rien à réassortir (« 34 sous le seuil », le premier soir).
+  const stockAlerte = vitrineSeule || pasEncoreOuverte ? 0 : e.stock.ruptures + e.stock.bas;
+  // Ouverte au public : le lien à envoyer, à portée de pouce de qui la dirige.
+  const adresse = visible && !pasEncoreOuverte && DIRECTION.includes(boutique.role) ? (await mesVitrines()).get(boutique.boutique_id) : undefined;
   const premiersPas = pasEncoreOuverte && mene(`${base}/reglages`) ? await etapesPremiersPas(sb, boutique.boutique_id, slug, visible) : null;
 
   return (
@@ -305,6 +311,7 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
               : "Tout est à jour : rien n'attend."}
           </>
         }
+        actions={adresse ? <div className="jd-partage-tete"><PartagerBoutique nom={boutique.nom} adresse={adresse} /></div> : undefined}
       />
 
       {erreur ? <p className="message message-erreur" role="alert">{erreur.slice(0, 300)}</p> : null}
@@ -335,7 +342,7 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
           <div className="jd-stock-tete">
             <h2 id="jd-stock" className="carte-titre-icone"><Icone nom="alerte" /> Stock à réassortir</h2>
             <span className="aide">
-              {[e.stock.ruptures ? pluriel(e.stock.ruptures, "déclinaison épuisée", "déclinaisons épuisées") : null,
+              {[e.stock.ruptures ? pluriel(e.stock.ruptures, "version épuisée", "versions épuisées") : null,
                 e.stock.bas ? `${e.stock.bas} sous le seuil d'alerte` : null].filter(Boolean).join(" · ")}
             </span>
           </div>
@@ -423,6 +430,8 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
           <Link className="btn-lien aide" href={`${base}/tableau`}>Le tableau de bord, sur 30 jours →</Link>
         </section>
       ) : null}
+      {/* Au téléphone, il ne passe pas devant ce qui reste à faire (creation.css). */}
+      {adresse ? <div className="jd-partage-bas"><PartagerBoutique nom={boutique.nom} adresse={adresse} /></div> : null}
 
       {aJour.length ? (
         <section aria-labelledby="jd-a-jour">

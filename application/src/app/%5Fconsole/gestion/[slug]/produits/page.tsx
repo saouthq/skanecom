@@ -192,7 +192,7 @@ export default async function Catalogue({
         <p className="message mb-4" role="status">
           <b>Le code-barres « {codeInconnu} » n&apos;est encore sur aucune fiche.</b>{" "}
           <Link href={`/gestion/${slug}/produits/reception?code=${encodeURIComponent(codeInconnu)}`}>Le rattacher à un article</Link>
-          {" "}(ou ouvrez la fiche de l&apos;article, onglet « Prix et stock » : chaque déclinaison a son champ « Code-barres »).
+          {" "}(ou ouvrez la fiche de l&apos;article, onglet « Prix et stock » : chaque version a son champ « Code-barres »).
         </p>
       ) : null}
 
@@ -341,7 +341,7 @@ export default async function Catalogue({
                     : <span className="ui-etat ui-etat-point">Brouillon</span>}
                 </span>
                 <span className="cat-ligne-var">
-                  {p.nb_variantes} déclinaison{p.nb_variantes > 1 ? "s" : ""}
+                  {p.nb_variantes} version{p.nb_variantes > 1 ? "s" : ""}
                 </span>
                 <span className="cat-ligne-stock">
                   {siteVitrine ? null : p.stock_total === 0 ? (
@@ -350,13 +350,13 @@ export default async function Catalogue({
                     <span className="cat-stock-bas">
                       <span className="tabular-nums">{p.stock_total} en stock</span>
                       {(p.variantes_epuisees ?? 0) > 0 ? (
-                        <span className="ui-etat ui-etat-point ui-etat-rouge" title="Plus rien en stock pour cette déclinaison">
-                          {p.variantes_epuisees} déclinaison{(p.variantes_epuisees ?? 0) > 1 ? "s" : ""} épuisée{(p.variantes_epuisees ?? 0) > 1 ? "s" : ""}
+                        <span className="ui-etat ui-etat-point ui-etat-rouge" title="Plus rien en stock pour cette version">
+                          {p.variantes_epuisees} version{(p.variantes_epuisees ?? 0) > 1 ? "s" : ""} épuisée{(p.variantes_epuisees ?? 0) > 1 ? "s" : ""}
                         </span>
                       ) : null}
                       {p.variantes_bas > 0 ? (
-                        <span className="ui-etat ui-etat-point ui-etat-ambre" title="Sous le seuil d'alerte de la déclinaison">
-                          {p.variantes_bas} déclinaison{p.variantes_bas > 1 ? "s" : ""} en stock bas
+                        <span className="ui-etat ui-etat-point ui-etat-ambre" title="Sous le seuil d'alerte de la version">
+                          {p.variantes_bas} version{p.variantes_bas > 1 ? "s" : ""} en stock bas
                         </span>
                       ) : null}
                     </span>

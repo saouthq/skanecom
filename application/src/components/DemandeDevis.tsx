@@ -13,6 +13,7 @@ import { usePanierPro } from "@/lib/prix-pro";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
 import { urlFichier } from "@/lib/photos";
 import type { Verification } from "@/lib/connexion";
+import { previensEquipe } from "@/lib/prevenir-equipe";
 import { t } from "@/lib/i18n";
 
 /* ============================================================================
@@ -92,6 +93,7 @@ export function DemandeDevis({ boutiqueId, verification }: { boutiqueId: string;
       setErreur({ indice: error.hint ?? null, texte: INDICES_LISIBLES.includes(error.hint ?? "") ? error.message : t.devis.erreur });
       return;
     }
+    previensEquipe();
     setEnvoyee((data as { numero: string }).numero);
     videPanier();
   }

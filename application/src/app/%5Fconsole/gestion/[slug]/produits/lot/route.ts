@@ -135,7 +135,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   };
   const deja = r.deja ? ` ${r.deja} ${dejaAinsi[geste]}.` : "";
   const ignores = r.ignores
-    ? ` ${r.ignores} reste${r.ignores > 1 ? "nt" : ""} en brouillon, sans déclinaison en vente : ${liste3(r.ignores_noms.map((x) => x.nom), r.ignores)}.`
+    ? ` ${r.ignores} reste${r.ignores > 1 ? "nt" : ""} en brouillon, sans version en vente : ${liste3(r.ignores_noms.map((x) => x.nom), r.ignores)}.`
     : "";
   if (!r.faits) return retour({ info: `Rien n'a changé.${deja}${ignores}` });
   return retour({ ok: `${r.libelle}.${deja}${ignores}`, lot: r.lot_id ?? "" });

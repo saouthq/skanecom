@@ -2,7 +2,7 @@ import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session
 import { memeOrigine, vers } from "@/lib/console/http";
 import { rafraichirVitrine } from "@/lib/console/vitrine-cache";
 import { millimes } from "@/lib/console/import";
-import { grammesSaisis, libelleTranche, messageReglages, valeursDe, type EtatReglages } from "@/lib/gestion/reglages";
+import { champDuRefus, grammesSaisis, libelleTranche, messageReglages, refusDe, valeursDe, type EtatReglages } from "@/lib/gestion/reglages";
 import { groupeDe } from "@/lib/gestion/reglages-ecrans";
 
 /* ============================================================================
@@ -39,10 +39,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   // Le message revient dans la section envoyée (`dans`), sur la page de son
   // thème (lib/gestion/reglages-ecrans.ts), là où l'on regarde.
   // Un réglage enregistré paraît aussitôt sur la vitrine (elle ne garde plus ses cinq minutes de cache).
-  const retour = (ancre: string) => (m: string, ok = false) => {
+  // `champs` : les champs en cause, chacun avec sa phrase ; l'écran les montre et va au premier
+  // (components/console/ChampEnCause.ts).
+  const retour = (ancre: string) => (m: string, ok = false, champs: { cle: string; refus: string }[] = []) => {
     if (ok) rafraichirVitrine(slug);
     const groupe = groupeDe(ancre);
-    return vers(`${ecran}${groupe ? `/${groupe}` : ""}?${new URLSearchParams({ ...(ok ? { ok: m } : { erreur: m }), dans: ancre.replace(/^t-/, "") })}#${ancre}`);
+    const p = new URLSearchParams({ ...(ok ? { ok: m } : { erreur: m }), dans: ancre.replace(/^t-/, "") });
+    for (const c of champs) { p.append("champ", c.cle); p.append("dit", c.refus); }
+    return vers(`${ecran}${groupe ? `/${groupe}` : ""}?${p}#${ancre}`);
   };
   const b = boutique.boutique_id;
   const sb = await clientSession();
@@ -51,7 +55,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const r = retour("t-zones");
     const frais = millimes(texte("frais"));
     const [min, max] = [jours(texte("delai_min")), jours(texte("delai_max"))];
-    if (frais === null || Number.isNaN(frais)) return r("Tarif illisible : écrivez par exemple 8,000.");
+    if (frais === null || Number.isNaN(frais)) return r("Tarif illisible : écrivez par exemple 8,000.", false, [{ cle: "frais", refus: "Tarif illisible : écrivez par exemple 8,000." }]);
     if (Number.isNaN(min) || Number.isNaN(max)) return r("Délai illisible : un nombre de jours.");
     const { error } = await sb.rpc("gestion_enregistrer_zone", {
       p_boutique_id: b, p_zone_id: texte("zone_id") || null, p_nom: texte("nom"), p_frais: frais,
@@ -73,8 +77,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const r = retour("t-poids");
     const poids = grammesSaisis(texte("jusqu_a"));
     const supplement = millimes(texte("supplement"));
-    if (Number.isNaN(poids)) return r("Poids illisible : écrivez par exemple 5 ou 2,5 (en kg).");
-    if (supplement === null || Number.isNaN(supplement)) return r("Supplément illisible : écrivez par exemple 3,000 (0 pour aucun).");
+    if (Number.isNaN(poids)) return r("Poids illisible : écrivez par exemple 5 ou 2,5 (en kg).", false, [{ cle: "jusqu_a", refus: "Poids illisible : écrivez par exemple 5 ou 2,5 (en kg)." }]);
+    if (supplement === null || Number.isNaN(supplement)) return r("Supplément illisible : écrivez par exemple 3,000 (0 pour aucun).", false, [{ cle: "supplement", refus: "Supplément illisible : écrivez par exemple 3,000 (0 pour aucun)." }]);
     const { error } = await sb.rpc("gestion_enregistrer_tranche", {
       p_boutique_id: b, p_id: texte("tranche_id") || null, p_jusqu_a_grammes: poids, p_supplement: supplement,
     });
@@ -106,9 +110,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const r = retour(`t-${section}`);
   const { data: etat } = await sb.rpc("gestion_reglages", { p_boutique_id: b });
   const actifs = new Map(((etat as EtatReglages | null)?.reglages ?? []).map((x) => [x.cle, x.module_actif && x.modifiable]));
-  const valeurs = valeursDe(section, f, (cle) => actifs.get(cle) === true);
+  const actif = (cle: string) => actifs.get(cle) === true;
+  const refus = refusDe(section, f, actif);
+  if (refus.length) return r(refus.length > 1 ? `${refus.length} champs sont à revoir : rien n'est encore enregistré.` : refus[0].refus, false, refus);
+  const valeurs = valeursDe(section, f, actif);
   if (typeof valeurs === "string") return r(valeurs);
   const { data, error } = await sb.rpc("gestion_enregistrer_reglages", { p_boutique_id: b, p_valeurs: valeurs });
-  if (error) return r(messageReglages(error.hint, error.message));
+  if (error) {
+    const m = messageReglages(error.hint, error.message);
+    const champ = champDuRefus(error.message, valeurs, (etat as EtatReglages | null)?.reglages ?? []);
+    return r(m, false, champ ? [{ cle: champ, refus: m }] : []);
+  }
   return r(Number(data) ? "Réglages enregistrés : la vitrine en tient compte aussitôt." : "Rien n'a changé.", true);
 }

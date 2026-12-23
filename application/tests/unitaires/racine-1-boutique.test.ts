@@ -254,11 +254,6 @@ describe("cadreDe — le délai annoncé, l'enveloppe réelle des zones", () => 
     expect(cadreDe(brut()).echanges).toBeNull();
   });
 
-  test("le jour des textes légaux vient de la base", () => {
-    expect(cadreDe(brut({}, { textes_legaux_le: "2026-12-23" })).textesLegauxLe).toBe("2026-12-23");
-    expect(cadreDe(brut()).textesLegauxLe).toBeNull();
-  });
-
   test("le paiement à la livraison est actif par défaut, et peut être coupé", () => {
     expect(cadreDe(brut()).livraison.cod).toBe(true);
     expect(cadreDe(brut({ "paiement.cod_actif": false })).livraison.cod).toBe(false);

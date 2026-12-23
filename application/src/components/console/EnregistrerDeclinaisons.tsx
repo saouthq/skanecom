@@ -75,7 +75,7 @@ export function EnregistrerDeclinaisons({ action }: { action: string }) {
     <div ref={ancre} className="var-tout" data-visible={n >= 2 ? "" : undefined} aria-live="polite">
       {n >= 2 ? (
         <>
-          <span><b className="tabular-nums">{n}</b> déclinaisons modifiées, pas encore enregistrées.</span>
+          <span><b className="tabular-nums">{n}</b> versions modifiées, pas encore enregistrées.</span>
           <button type="button" className="btn btn-primaire" onClick={envoie}>
             <Icone nom="coche" taille={15} /> Enregistrer les {n}
           </button>

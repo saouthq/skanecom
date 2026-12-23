@@ -13,9 +13,7 @@
 --     côté du tarif ; la commande l'annonce comme celui d'une zone ;
 --   · le cadre de la vitrine donne les gouvernorats de chaque zone : elle
 --     n'annonce un délai pour toute la Tunisie que si chacun en a un, et
---     sinon dit pour qui il vaut ;
---   · le cadre dit de quand datent les textes légaux : « Version du 29
---     septembre 2026 » se lisait sur une boutique née le 23 décembre.
+--     sinon dit pour qui il vaut.
 --
 -- Une boutique dont tous les gouvernorats ont un délai ne voit rien changer.
 -- =====================================================================
@@ -301,17 +299,7 @@ AS $function$
              order by p.position, p.titre_fr)
       from public.pages_boutique p where p.boutique_id = b.id and p.publie), '[]'::jsonb),
     -- Les conseils publiés : combien (le pied de page, le menu y mènent dès le premier).
-    'conseils', (select count(*) from public.conseils c where c.boutique_id = b.id and c.publie),
-    -- Le jour des textes légaux : celui du modèle, ou d'un réglage qui les compose s'il est venu après.
-    'textes_legaux_le', greatest(
-      private.modele_legal()::date,
-      (b.created_at at time zone 'Africa/Tunis')::date,
-      (select max((r.updated_at at time zone 'Africa/Tunis')::date) from public.reglages r
-        where r.boutique_id = b.id
-          and (r.cle ~ '^(legal|livraison|retrait|paiement)\.'
-               or r.cle in ('compte.obligatoire', 'compte.verification', 'commande.mode_confirmation',
-                            'sav.garantie_mois', 'contact.telephone', 'contact.whatsapp'))),
-      (select max((z.updated_at at time zone 'Africa/Tunis')::date) from public.zones_livraison z where z.boutique_id = b.id))
+    'conseils', (select count(*) from public.conseils c where c.boutique_id = b.id and c.publie)
   )
   from plateforme.boutiques b
   where b.id = p_boutique_id;

@@ -15,7 +15,11 @@ import { reduire, nomPour } from "@/lib/reduire-photo";
    robe arrivait couchée).
    ========================================================================== */
 
-export function PhotoRedressee({ id, name, required, className }: { id: string; name: string; required?: boolean; className?: string }) {
+export function PhotoRedressee({ id, name, required, className, aideId, surChoix }: {
+  id: string; name: string; required?: boolean; className?: string; aideId?: string;
+  /** La photo qu'on vient de choisir (nulle : le choix est annulé), pour la montrer. */
+  surChoix?: (f: File | null) => void;
+}) {
   const champRef = useRef<HTMLInputElement>(null);
   const travail = useRef<Promise<void> | null>(null);
   useEffect(() => {
@@ -54,7 +58,9 @@ export function PhotoRedressee({ id, name, required, className }: { id: string; 
       accept="image/jpeg,image/png,image/webp"
       required={required}
       className={className}
+      aria-describedby={aideId}
       onChange={(e) => {
+        surChoix?.(e.currentTarget.files?.[0] ?? null);
         const p: Promise<void> = redresse(e.currentTarget).finally(() => { if (travail.current === p) travail.current = null; });
         travail.current = p;
       }}

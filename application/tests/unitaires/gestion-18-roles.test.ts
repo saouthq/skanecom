@@ -43,7 +43,7 @@ describe("aucun écran oublié", () => {
   const ecrans = readdirSync(new URL("../../src/app/%5Fconsole/gestion/[slug]/", import.meta.url).pathname, { withFileTypes: true })
     .filter((d) => d.isDirectory() && !d.name.startsWith("[")).map((d) => d.name);
   // Les écrans de toute l'équipe : la coquille, l'assistance, son compte.
-  const COMMUNS = ["aujourdhui", "commandes", "assistance", "compte", "annonces", "entree", "palette", "veille"];
+  const COMMUNS = ["aujourdhui", "commandes", "assistance", "compte", "annonces", "entree", "palette", "veille", "voir"];
   test("chaque écran du backoffice est rangé pour les rôles à liste, ouvert ou fermé", () => {
     expect(ecrans.length).toBeGreaterThan(30);
     const OUVERTS = { comptable: ["encaissements", "tableau", "skanfact", "export"], vendeur: ["bordereaux", "produits", "stock"], preparateur: ["bordereaux", "produits", "stock", "sav"] };

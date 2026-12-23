@@ -77,8 +77,6 @@ export type Cadre = {
   /** Les échanges et retours que la boutique accepte (réglage `legal.echanges` ; pas encore écrit : le texte de
    *  son apparence). `null` : rien n'est promis, nulle part. */
   echanges: string | null;
-  /** Le jour de ses textes légaux (AAAA-MM-JJ) : le modèle, ou un réglage qui les compose, changé après. */
-  textesLegauxLe: string | null;
   konnectActif: boolean;
   /** Réglage `commande.facture_societe` : l'acheteur peut demander une facture au nom de sa société. */
   factureSociete: boolean;
@@ -203,8 +201,6 @@ export type CadreBrut = {
   hors_zone?: boolean;
   tranches_poids: TranchePoids[] | null;
   pages?: PageDeBoutique[];
-  /** Le jour des textes légaux (migration …_delai_ailleurs). */
-  textes_legaux_le?: string;
   /** Ses conseils en ligne (migration …_conseils). */
   conseils?: number;
   demonstration?: boolean;
@@ -348,7 +344,6 @@ export function cadreDe(brut: CadreBrut): Cadre {
     echanges: enPhrase(typeof reglages["legal.echanges"] === "string"
       ? typographie(texteDe("legal.echanges"))
       : texte(themeDeLaBoutique(brut.theme).textes, "politique_retour")) || null,
-    textesLegauxLe: brut.textes_legaux_le ?? null,
     konnectActif: reglage(reglages, "paiement.konnect_actif", false),
     factureSociete: reglage(reglages, "commande.facture_societe", false),
     recherchePhrase: reglage<boolean>(reglages, "catalogue.recherche_phrase", false) === true,

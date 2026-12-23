@@ -284,7 +284,7 @@ export function VerifierImport({ imp, base, console: dansLaConsole, erreur }: { 
   const fiches = r.variantes_modifiees > 0 && imp.colonnes.some((c) => ["produit", "rayon", "marque", "description"].includes(c.cible));
   const nouveautes = r.variantes_nouvelles - r.produits_nouveaux;
   const faits = [
-    r.produits_nouveaux ? <><b>{s(r.produits_nouveaux, "nouvel article", "nouveaux articles")}</b>{nouveautes > 0 ? `, ${s(r.variantes_nouvelles, "référence")} avec leurs déclinaisons` : ""}</> : r.variantes_nouvelles ? <b>{s(r.variantes_nouvelles, "nouvelle déclinaison", "nouvelles déclinaisons")}</b> : null,
+    r.produits_nouveaux ? <><b>{s(r.produits_nouveaux, "nouvel article", "nouveaux articles")}</b>{nouveautes > 0 ? `, ${s(r.variantes_nouvelles, "référence")} avec leurs versions` : ""}</> : r.variantes_nouvelles ? <b>{s(r.variantes_nouvelles, "nouvelle version", "nouvelles versions")}</b> : null,
     r.variantes_modifiees ? <><b>{s(r.variantes_modifiees, "référence déjà au catalogue", "références déjà au catalogue")}</b>, {r.variantes_modifiees > 1 ? "mises" : "mise"} à jour</> : null,
     r.avec_stock ? <><b>{s(r.pieces, "pièce")}</b> en stock, pour {formatePrix(r.valeur)} au prix de vente</> : null,
     r.avec_achat ? <><b>{s(r.avec_achat, "prix d'achat", "prix d'achat")}</b>, que seuls le propriétaire et les administrateurs voient</> : null,
@@ -433,7 +433,7 @@ export function ResultatImport({ imp, base, console: dansLaConsole, ok, erreur, 
           <h2 id="t-annulation">Annuler cet import ?</h2>
           <ul className="imp-faits">
             {simulation.articles_retires ? <li><b>{s(simulation.articles_retires, "article créé", "articles créés")}</b> par cet import {simulation.articles_retires > 1 ? "disparaissent" : "disparaît"} du catalogue</li> : null}
-            {simulation.declinaisons_retirees ? <li><b>{s(simulation.declinaisons_retirees, "déclinaison ajoutée", "déclinaisons ajoutées")}</b> à des articles existants {simulation.declinaisons_retirees > 1 ? "disparaissent" : "disparaît"}</li> : null}
+            {simulation.declinaisons_retirees ? <li><b>{s(simulation.declinaisons_retirees, "version ajoutée", "versions ajoutées")}</b> à des articles existants {simulation.declinaisons_retirees > 1 ? "disparaissent" : "disparaît"}</li> : null}
             {simulation.remis ? <li><b>{s(simulation.remis, "référence")}</b> {simulation.remis > 1 ? "reprennent leurs valeurs" : "reprend ses valeurs"} d&apos;avant</li> : null}
             {simulation.stocks_rendus ? <li><b>{s(simulation.stocks_rendus, "stock")}</b> {simulation.stocks_rendus > 1 ? "reviennent" : "revient"} au compte d&apos;avant, par un mouvement au journal</li> : null}
             {simulation.rayons_retires ? <li><b>{s(simulation.rayons_retires, "rayon vide", "rayons vides")}</b> {simulation.rayons_retires > 1 ? "s'en vont" : "s'en va"}</li> : null}

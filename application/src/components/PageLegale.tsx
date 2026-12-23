@@ -1,32 +1,34 @@
 import Link from "next/link";
 import { Gabarit } from "./Gabarit";
-import { PAGES_LEGALES, MODELE_LEGAL, dateLisible } from "@/lib/legal";
+import { PAGES_LEGALES, dateLisible, versionAffichee } from "@/lib/legal";
+import { supabase } from "@/lib/supabase";
 
 /* ============================================================================
    LA MISE EN PAGE D'UN TEXTE LÉGAL — commune aux deux gabarits : un titre,
-   la date de la version, un sommaire (collant sur grand écran), des
+   la date du dernier changement, un sommaire (collant sur grand écran), des
    sections numérotées, et les deux autres pages au pied. Un texte que l'on
    peut lire, pas un mur gris.
    ========================================================================== */
 
 export type SectionLegale = { id: string; titre: string; corps: React.ReactNode };
 
-export function PageLegale({
+export async function PageLegale({
   chemin,
   titre,
   boutique,
-  le,
+  boutiqueId,
   intro,
   sections,
 }: {
   chemin: string;
   titre: string;
   boutique: string;
-  /** Le jour de la version : le modèle, ou un réglage de la boutique changé après lui. */
-  le: string | null;
+  boutiqueId: string;
   intro: React.ReactNode;
   sections: SectionLegale[];
 }) {
+  // La date du dernier réglage que cette page reprend (la boutique change ses zones : ses conditions datent de ce jour).
+  const { data: dernier } = await supabase.rpc("vitrine_version_legale", { p_boutique_id: boutiqueId, p_page: chemin.slice(1) });
   const autres = PAGES_LEGALES.filter((p) => p.chemin !== chemin);
   return (
     <Gabarit className="enveloppe flex-1 legal-page">
@@ -34,7 +36,7 @@ export function PageLegale({
         <header className="legal-tete">
           <p className="legal-surtitre">{boutique}</p>
           <h1>{titre}</h1>
-          <p className="legal-version">Version du {dateLisible(le ?? MODELE_LEGAL)}</p>
+          <p className="legal-version">Version du {dateLisible(versionAffichee(dernier))}</p>
           <div className="legal-intro">{intro}</div>
         </header>
 

@@ -5,7 +5,7 @@
 begin;
 \ir outils.psql
 
-select plan(38);
+select plan(33);
 
 create function tests.regle(p_cle text, p_valeur jsonb) returns text language plpgsql as $$
 declare v_indice text;
@@ -104,7 +104,7 @@ select tests.connecte('proprio_a');
 select is(tests.regle('contact.adresse_visite', 'false'), '1', 'son propriétaire peut l''éteindre');
 
 -- ---------------------------------------------------------------------
--- 4. Une copie ne reprend pas la promesse ; les textes légaux sont datés
+-- 4. Une copie ne reprend pas la promesse
 -- ---------------------------------------------------------------------
 reset role;
 insert into public.themes (boutique_id, code, textes) values (tests.id('A'), 'editorial', '{"politique_retour_fr": "Sous 30 jours", "resume_fr": "Un résumé"}')
@@ -114,21 +114,6 @@ select public.console_creer_boutique(tests.id('admin_plateforme'), 'essai-copie'
 select public.console_cloner_configuration(tests.id('admin_plateforme'), tests.id('A'), (select id from plateforme.boutiques where slug = 'essai-copie'));
 reset role;
 select is((select t.textes from public.themes t join plateforme.boutiques b on b.id = t.boutique_id where b.slug = 'essai-copie'), '{"resume_fr": "Un résumé"}'::jsonb, 'la copie reprend le résumé, pas la promesse');
-
-update plateforme.boutiques set created_at = '2026-01-05' where id = tests.id('A');
-alter table public.reglages disable trigger user;
-alter table public.zones_livraison disable trigger user;
-update public.reglages set updated_at = '2026-02-01' where boutique_id = tests.id('A');
-update public.zones_livraison set updated_at = '2026-02-01' where boutique_id = tests.id('A');
-select is(tests.cadre('essai-a') ->> 'textes_legaux_le', private.modele_legal(), 'rien changé depuis : la date du modèle');
-update public.reglages set updated_at = '2026-11-20 23:30+00' where boutique_id = tests.id('A') and cle = 'legal.echanges';
-select is(tests.cadre('essai-a') ->> 'textes_legaux_le', '2026-11-21', 'un réglage qui les compose, changé après : son jour, à Tunis');
-update public.reglages set updated_at = '2026-12-01' where boutique_id = tests.id('A') and cle = 'contact.adresse_visite';
-select is(tests.cadre('essai-a') ->> 'textes_legaux_le', '2026-11-21', 'un réglage qui n''y est pas ne les date pas');
-update public.zones_livraison set updated_at = '2026-12-02' where boutique_id = tests.id('A') and nom_fr = 'Sud';
-select is(tests.cadre('essai-a') ->> 'textes_legaux_le', '2026-12-02', 'le tableau des frais non plus ne ment pas sur sa date');
-update plateforme.boutiques set created_at = '2026-12-10' where id = tests.id('A');
-select is(tests.cadre('essai-a') ->> 'textes_legaux_le', '2026-12-10', 'une boutique née après : son premier jour');
 
 select * from finish();
 rollback;

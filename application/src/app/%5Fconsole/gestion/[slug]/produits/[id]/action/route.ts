@@ -93,7 +93,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       if (e) return { erreur: `${messageCatalogue(e.hint, e.message)}. Le reste est enregistré.` };
       pro = pp;
     }
-    return { ok: `Déclinaison enregistrée : ${formateMontant(p)} TND${pro ? `, ${formateMontant(pro)} TND aux pros` : ""}${minimum && minimum > 1 ? `, ${minimum} pièces au moins par commande` : ""}${lit("actif") === "1" ? "" : ", hors vente"}.` };
+    return { ok: `Enregistré : ${formateMontant(p)} TND${pro ? `, ${formateMontant(pro)} TND aux pros` : ""}${minimum && minimum > 1 ? `, ${minimum} pièces au moins par commande` : ""}${lit("actif") === "1" ? "" : ", hors vente"}.` };
   };
 
   switch (texte("action")) {
@@ -144,11 +144,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       for (const vid of ids) {
         const r = await enregistreVariante(vid, (k) => f.get(`${vid}.${k}`), (k) => f.has(`${vid}.${k}`));
         if ("erreur" in r) {
-          return ici(`var-${vid}`)(`${r.erreur}${faites ? ` ${faites} autre${faites > 1 ? "s" : ""} déclinaison${faites > 1 ? "s sont enregistrées" : " est enregistrée"}.` : ""}`);
+          return ici(`var-${vid}`)(`${r.erreur}${faites ? ` ${faites} autre${faites > 1 ? "s sont enregistrées" : " est enregistrée"}.` : ""}`);
         }
         faites += 1;
       }
-      return ici("t-declinaisons")(`${faites} déclinaison${faites > 1 ? "s enregistrées" : " enregistrée"}.`, true);
+      return ici("t-declinaisons")(`${faites} version${faites > 1 ? "s enregistrées" : " enregistrée"}.`, true);
     }
 
     case "afficher_prix_barres": {
@@ -192,7 +192,42 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
         }
         faites++;
       }
-      return retour(`Les ${faites} déclinaisons sont à ${formateMontant(p)} TND${pb ? `, barré ${formateMontant(pb)} TND` : ""}.`, true);
+      return retour(`Les ${faites} versions sont à ${formateMontant(p)} TND${pb ? `, barré ${formateMontant(pb)} TND` : ""}.`, true);
+    }
+
+    case "compter": {
+      // « J'en ai 2 » : les chiffres retapés sur la fiche (components/console/StockFiche.tsx). Chaque case
+      // changée passe par l'inventaire, qui fait le mouvement ; une case laissée telle quelle ne dit rien.
+      const parLieu = new Map<string, Record<string, string>>();
+      for (const [cle, valeur] of f.entries()) {
+        const m = /^n\.([0-9a-f-]{36})?\.([0-9a-f-]{36})$/.exec(cle);
+        if (!m || typeof valeur !== "string") continue;
+        const n = valeur.replace(/\s/g, "");
+        if (!/^\d{1,6}$/.test(n)) return vers(`${fiche}?${new URLSearchParams({ erreur: "Un nombre de pièces, en chiffres : 0 s'il n'y en a plus.", champ: cle })}#t-stock`);
+        if (n === texte(`avant.${m[1] ?? ""}.${m[2]}`)) continue;
+        parLieu.set(m[1] ?? "", { ...(parLieu.get(m[1] ?? "") ?? {}), [m[2]]: n });
+      }
+      const retour = (m: string, ok = false, plus: Record<string, string> = {}) =>
+        vers(`${fiche}?${new URLSearchParams({ ...(ok ? { ok: m } : { erreur: m }), ...plus })}#t-stock`);
+      if (!parLieu.size) return retour("Rien de changé : ces chiffres étaient déjà les bons.", true);
+      let manquent = 0;
+      for (const [lieu, comptes] of parLieu) {
+        const { data, error } = lieu
+          ? await sb.rpc("gestion_inventaire_lieu", { p_boutique_id: b, p_lieu_id: lieu, p_comptes: comptes, p_note: "Compté sur la fiche" })
+          : await sb.rpc("gestion_inventaire", { p_boutique_id: b, p_comptes: comptes, p_note: "Compté sur la fiche" });
+        if (error) return retour(messageCatalogue(error.hint, error.message));
+        manquent += ((data as { manquent?: { manque: number }[] } | null)?.manquent ?? []).reduce((n, x) => n + x.manque, 0);
+      }
+      rafraichirVitrine(slug);
+      const { data: apres } = await sb.rpc("gestion_produit", { p_boutique_id: b, p_produit_id: id });
+      const total = ((apres as FicheProduit | null)?.variantes ?? []).filter((v) => v.actif).reduce((n, v) => n + v.stock, 0);
+      const changees = [...parLieu.values()].flatMap((c) => Object.keys(c));
+      // Revenue en stock, la pièce attendue (« Prévenez-moi ») : le message propose de prévenir.
+      const { data: ecran } = await sb.rpc("gestion_alertes_retour", { p_boutique_id: b });
+      const prevenir = ((ecran as EcranReassort | null)?.pieces ?? []).filter((x) => changees.includes(x.variante_id)).reduce((n, x) => n + x.a_prevenir.length, 0);
+      return retour(
+        `Stock enregistré : ${total} pièce${total > 1 ? "s" : ""} à vendre.${manquent ? ` Attention, il en manque ${manquent} pour les commandes en cours.` : ""}`,
+        true, prevenir > 0 ? { prevenir: String(prevenir) } : {});
     }
 
     case "stock": {
@@ -251,14 +286,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       const { data, error } = await sb.rpc("gestion_transferer_stock", {
         p_boutique_id: b, p_variante_id: vid, p_de: texte("de") || null, p_vers: texte("vers") || null, p_quantite: quantite, p_note: texte("commentaire") || null,
       });
-      if (error) return retour(["lieu", "stock", "quantite"].includes(error.hint ?? "") ? `${error.message}.` : messageCatalogue(error.hint, error.message));
+      if (error) return retour(["lieu", "stock", "quantite"].includes(error.hint ?? "") ? `${messageCatalogue(undefined, error.message)}.` : messageCatalogue(error.hint, error.message));
       const t = data as { de: string; vers: string; quantite: number; reste: number; la_bas: number };
       return retour(`${t.quantite} pièce${t.quantite > 1 ? "s" : ""} transférée${t.quantite > 1 ? "s" : ""} : il en reste ${t.reste} à « ${t.de} », ${t.la_bas} à « ${t.vers} ».`, true);
     }
 
     case "ajouter-declinaisons": {
       // Une ou plusieurs déclinaisons, et peut-être un axe de plus (components/console/AjoutDeclinaisons).
-      const retour = ici("t-ajouter");
+      const retour = (m: string) => vers(`${fiche}?${new URLSearchParams({ erreur: m, ajouter: "1" })}#t-ajouter`);
       const p = prix(f.get("prix"));
       if (p === 0) return retour("Le prix doit être supérieur à zéro.");
       if (!p) return retour("Prix illisible : écrivez par exemple 189,000.");
@@ -296,8 +331,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       rafraichirVitrine(slug);
       const k = Number(n ?? avecSku.length);
       const ok = k > 1
-        ? `${k} déclinaisons ajoutées (${avecSku.slice(0, 3).map((x) => x.sku).join(", ")}${k > 3 ? "…" : ""}). Faites la réception de leur stock.`
-        : `Déclinaison ajoutée (${avecSku[0].sku}). Faites la réception de son stock.`;
+        ? `${k} versions ajoutées (${avecSku.slice(0, 3).map((x) => x.sku).join(", ")}${k > 3 ? "…" : ""}). Dites combien vous en avez.`
+        : `Version ajoutée (${avecSku[0].sku}). Dites combien vous en avez.`;
       return vers(`${fiche}?${new URLSearchParams({ ok })}#t-declinaisons`);
     }
 
@@ -310,7 +345,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       // Refusé : le formulaire se rouvre sur elle, le message en tête.
       if (error) return vers(`${fiche}?${new URLSearchParams({ erreur: messageCatalogue(error.hint, error.message), corriger: vid })}#var-${vid}`);
       rafraichirVitrine(slug);
-      return vers(`${fiche}?${new URLSearchParams({ ok: "Déclinaison corrigée." })}#var-${vid}`);
+      return vers(`${fiche}?${new URLSearchParams({ ok: "Corrigé." })}#var-${vid}`);
     }
 
     case "renommer-axe": {
@@ -365,8 +400,17 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       const { data, error } = await sb.rpc("gestion_dupliquer_produit", { p_boutique_id: b, p_produit_id: id });
       if (error) return ici()(messageCatalogue(error.hint, error.message));
       const copie = data as { id: string };
+      // « Avec le même stock » : les mêmes nombres, taille par taille, par un mouvement chacun.
+      let pieces = 0;
+      let sansStock = "";
+      if (f.get("avec_stock") === "1") {
+        const { data: n, error: e } = await sb.rpc("gestion_copier_stock", { p_boutique_id: b, p_de: id, p_vers: copie.id });
+        if (e) sansStock = messageCatalogue(e.hint, e.message);
+        pieces = Number(n ?? 0);
+      }
       return vers(`/gestion/${slug}/produits/${copie.id}?${new URLSearchParams({
-        ok: "Copie créée en brouillon. Renommez-la, changez ce qui diffère (prix, caractéristiques), ajoutez ses photos et recevez son stock.",
+        ok: `Copie créée en brouillon${pieces ? `, avec ${pieces} pièce${pieces > 1 ? "s" : ""} en stock` : ""}. Renommez-la, changez ce qui diffère, ajoutez ses photos${pieces ? "" : " et dites combien vous en avez"}.`,
+        ...(sansStock ? { erreur: `Le stock n'est pas repris : ${sansStock}` } : {}),
       })}#t-fiche`);
     }
 
@@ -374,10 +418,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       // Une déclinaison créée par erreur : elle quitte le produit. Refusée pour la dernière, ou tant
       // qu'une commande ou un devis en cours la porte (la base dit pourquoi).
       const { data, error } = await sb.rpc("gestion_supprimer_declinaison", { p_boutique_id: b, p_variante_id: texte("variante_id") });
-      if (error) return ici("t-declinaisons")(error.hint === "retenu" ? `${error.message}.` : messageCatalogue(error.hint, error.message));
+      if (error) return ici("t-declinaisons")(error.hint === "retenu" ? `${messageCatalogue(undefined, error.message)}.` : messageCatalogue(error.hint, error.message));
       const fait = data as { libelle: string; stock: number; fichiers: string[] };
       await Promise.all((fait.fichiers ?? []).map((chemin) =>
-        retirerPhoto(chemin).catch((e) => console.error("déclinaison supprimée : retrait du fichier en échec", chemin, e))));
+        retirerPhoto(chemin).catch((e) => console.error("version supprimée : retrait du fichier en échec", chemin, e))));
       return ici("t-declinaisons")(`« ${fait.libelle} » est supprimée${fait.stock > 0 ? ` : ${fait.stock} pièce${fait.stock > 1 ? "s" : ""} en moins au stock` : ""}.`, true);
     }
 
@@ -385,7 +429,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       // Le produit quitte le catalogue ; ses commandes passées gardent leurs lignes. Refusé tant qu'il
       // est dans une commande ou un devis en cours, ou dans un lot (la base dit pourquoi).
       const { data, error } = await sb.rpc("gestion_supprimer_produit", { p_boutique_id: b, p_produit_id: id });
-      if (error) return ici()(error.hint === "retenu" ? `${error.message}.` : messageCatalogue(error.hint, error.message));
+      if (error) return ici()(error.hint === "retenu" ? `${messageCatalogue(undefined, error.message)}.` : messageCatalogue(error.hint, error.message));
       const fait = data as { nom: string; fichiers: string[] };
       // Ses photos que plus rien n'emploie quittent le dépôt (un échec ne défait pas la suppression).
       await Promise.all((fait.fichiers ?? []).map((chemin) =>

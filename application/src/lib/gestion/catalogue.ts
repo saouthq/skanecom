@@ -10,10 +10,10 @@ export const FILTRES_CATALOGUE = [
   { cle: "tous", libelle: "Tous", vide: "Aucun produit pour le moment. Importez le fichier de votre caisse ou de votre fournisseur, ou créez le premier à la main." },
   { cle: "publies", libelle: "En vitrine", vide: "Aucun produit en vitrine." },
   { cle: "brouillons", libelle: "Brouillons", vide: "Aucun brouillon : tout est en vitrine." },
-  { cle: "stock_bas", libelle: "Stock bas", vide: "Aucune déclinaison sous son seuil d'alerte." },
+  { cle: "stock_bas", libelle: "Stock bas", vide: "Rien sous son seuil d'alerte." },
   { cle: "rupture", libelle: "En rupture", vide: "Aucun produit en rupture." },
   // (son onglet ne paraît que choisi : le lien des réglages de livraison y mène)
-  { cle: "sans_poids", libelle: "Sans poids", vide: "Chaque déclinaison en vente a son poids." },
+  { cle: "sans_poids", libelle: "Sans poids", vide: "Chaque version en vente a son poids." },
 ] as const;
 export type FiltreCatalogue = (typeof FILTRES_CATALOGUE)[number]["cle"];
 
@@ -214,7 +214,8 @@ export function messageCatalogue(indice: string | undefined, message: string): s
     case "produit":
       return "Ce produit n'existe pas dans cette boutique.";
     default:
-      return message;
+      // La base dit « déclinaison » ; à l'écran, on dit « version » (lib/gestion/mots.ts).
+      return message.replace(/déclinaison/g, "version").replace(/Déclinaison/g, "Version");
   }
 }
 

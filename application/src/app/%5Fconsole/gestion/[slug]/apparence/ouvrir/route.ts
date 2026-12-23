@@ -1,6 +1,7 @@
 import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session";
 import { memeOrigine, vers } from "@/lib/console/http";
 import { oublierMaintenance } from "@/lib/maintenance";
+import { cheminDeVitrine, voirSurVitrine } from "@/lib/gestion/regard";
 
 /* « Voir ma vitrine » : le propriétaire ou l'administrateur ouvre la vitrine à son équipe seulement
    (public.gestion_ouvrir_pour_equipe), tant que la boutique est en préparation, puis la regarde dans
@@ -22,5 +23,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     return vers(`/gestion/${slug}/aujourdhui?${new URLSearchParams({ erreur: error.hint === "role" || error.hint === "statut" ? `${error.message}.` : "La vitrine n'a pas pu s'ouvrir : réessayez." })}`);
   }
   oublierMaintenance();
-  return vers(`/gestion/${slug}/apparence?${new URLSearchParams({ ok: "Voici votre vitrine. Vous et votre équipe êtes seuls à la voir ; vos visiteurs ont une page « Ouverture prochaine »." })}`);
+  // Demandé depuis la fiche d'un article (« Voir sur la vitrine ») : c'est elle qu'on montre.
+  const chemin = (await req.formData().catch(() => null))?.get("chemin");
+  if (typeof chemin === "string" && chemin) return vers(voirSurVitrine(slug, cheminDeVitrine(chemin)));
+  // « Voici votre vitrine » : au téléphone, c'est elle qui s'affiche, pas les réglages de l'éditeur.
+  return vers(`/gestion/${slug}/apparence?${new URLSearchParams({ vue: "apercu", ok: "Voici votre vitrine. Vous et votre équipe êtes seuls à la voir ; vos visiteurs ont une page « Ouverture prochaine »." })}`);
 }

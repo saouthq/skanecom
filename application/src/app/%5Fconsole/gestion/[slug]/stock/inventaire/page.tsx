@@ -95,7 +95,7 @@ export default async function Inventaire({
           <p className="discret">Aucun produit dans {nomRayon}.</p>
         ) : (
           <>
-            <p className="discret">{lignes.length} déclinaison{lignes.length > 1 ? "s" : ""} dans {nomRayon}{(lieux.length > 1 || boutique.lieu_id) && lieu ? <>, à compter dans <b>{lieu.nom}</b></> : null}.</p>
+            <p className="discret">{lignes.length} version{lignes.length > 1 ? "s" : ""} dans {nomRayon}{(lieux.length > 1 || boutique.lieu_id) && lieu ? <>, à compter dans <b>{lieu.nom}</b></> : null}.</p>
             <SaisieInventaire
               key={`${typeof choisi === "string" ? choisi : choisi.id}-${lieu?.id ?? ""}`}
               codes={(lusCodes ?? {}) as Record<string, string>}

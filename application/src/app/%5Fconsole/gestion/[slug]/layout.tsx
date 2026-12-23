@@ -31,9 +31,11 @@ import { mesVitrines } from "@/lib/gestion/vitrines";
 import { BandeauSuspension } from "@/components/console/BandeauSuspension";
 import { BandeauConditions } from "@/components/console/BandeauConditions";
 import { BandeauMaintenance } from "@/components/console/BandeauMaintenance";
+import { attendOuverture } from "@/lib/maintenance";
 import { GardeModifications } from "@/components/console/GardeModifications";
 import type { AnnonceBoutique } from "@/lib/console/annonces";
 import { envoyerCourrielsCommandes } from "@/lib/courriels/commandes";
+import { tourCourrielsEquipe } from "@/lib/courriels/equipe";
 import { envoyerMessagesCommandes } from "@/lib/messages/commandes";
 
 /* ============================================================================
@@ -56,10 +58,12 @@ const coquilleDe = parRequete("gestion.coquille", async (boutiqueId: string, sus
 });
 
 /** Ce qui attendait une panne repart, en fond — une fois par requête. */
-const relancerFiles = parRequete("gestion.files", async (boutiqueId: string, skanfact: boolean, lettre: boolean) => {
+const relancerFiles = parRequete("gestion.files", async (boutiqueId: string, skanfact: boolean, lettre: boolean, demandes: boolean) => {
   if (skanfact) enFond(envoyerFile(boutiqueId));
   // Une lettre en cours d'envoi : un lot de plus part.
   if (lettre) enFond(tourLettres(boutiqueId));
+  // Les demandes de compte pro et de devis, à l'équipe : seulement où ces modules existent.
+  if (demandes) enFond(tourCourrielsEquipe(boutiqueId));
   enFond(envoyerCourrielsCommandes(boutiqueId));
   enFond(envoyerMessagesCommandes(boutiqueId));
 });
@@ -97,11 +101,13 @@ export default async function BackofficeBoutique({
   // (pendant un accès support, rien : SkanEcom n'accepte jamais à la place du commerçant)
   const conditions = (cg ?? null) as { version: number | null; a_accepter: boolean; peut_accepter?: boolean; proprietaire?: string | null } | null;
   const conditionsAAccepter = Boolean(conditions?.a_accepter && conditions.version && !boutique.support_jusqu_a);
-  // Pas encore ouverte : le bandeau le dit, en tête de chaque page.
-  const enPreparation = boutique.statut === "en_preparation";
   // La vitrine en maintenance (toute la plateforme, ou cette boutique) : le dire à l'équipe.
   const etatPause = (mt ?? null) as { plateforme: { message: string | null; depuis: string } | null; boutiques: Record<string, { message: string | null; depuis: string }> } | null;
   const pause = etatPause?.boutiques?.[slug] ? { plateforme: false, ...etatPause.boutiques[slug] } : etatPause?.plateforme ? { plateforme: true, ...etatPause.plateforme } : null;
+  // Pas encore ouverte au public (en préparation, ou ouverte à l'équipe seulement) : une ligne le dit, à ceux que
+  // l'ouverture concerne. Un préparateur ou un confirmateur n'y peut rien : rien pour lui.
+  const pasOuverte = boutique.statut === "en_preparation" || (boutique.statut === "active" && pause !== null && !pause.plateforme && attendOuverture(pause.message));
+  const enPreparation = pasOuverte && PEUT_ECRIRE.includes(boutique.role) && !boutique.support_jusqu_a;
   const suspension = (su ?? null) as { motif: string | null; message: string | null; le: string | null } | null;
   const annonces = (Array.isArray(an) ? an : []) as AnnonceBoutique[];
   // La facturation SkanFact, si la boutique a le module (ou y reste connectée) : ce que SkanFact a
@@ -110,7 +116,8 @@ export default async function BackofficeBoutique({
                                dus: number; refuses: number } | null;
   // Les e-mails de commande restés dans leur file (une panne passée) repartent, en fond.
   // (une fois par requête : l'essai du layout ne les relance pas une seconde fois)
-  await relancerFiles(boutique.boutique_id, Boolean(etatSkanFact?.dus), Boolean((lt as { envoi_en_cours?: boolean } | null)?.envoi_en_cours));
+  await relancerFiles(boutique.boutique_id, Boolean(etatSkanFact?.dus), Boolean((lt as { envoi_en_cours?: boolean } | null)?.envoi_en_cours),
+    Boolean((pro as { actif?: boolean } | null)?.actif || (dv as { actif?: boolean } | null)?.actif));
   const alerteSkanFact = etatSkanFact?.coupee ? "connexion coupée" : etatSkanFact?.a_regler ? "taux de TVA à choisir"
     : etatSkanFact?.expire_bientot ? "connexion à renouveler" : null;
   const lienSkanFact = COMPTES.includes(boutique.role) && (etatSkanFact?.actif || etatSkanFact?.connecte)
@@ -248,6 +255,10 @@ export default async function BackofficeBoutique({
     ...(DIRECTION.includes(boutique.role)
       ? [{ href: `/gestion/${slug}/apparence`, libelle: "Éditeur de la vitrine", icone: "marque" as const }]
       : []),
+  ] satisfies LienCoquille[]).filter(ouvre);
+  // En bas du menu, toujours à l'écran : sur un écran d'ordinateur courant (1366 × 768), le menu s'arrêtait à
+  // « Promotions », et ces trois-là se cachaient dessous sans que rien ne le dise (alpha, 23/12).
+  const liensBas: LienCoquille[] = ([
     ...(boutique.role === "proprietaire" || boutique.role === "admin"
       ? [{ href: `/gestion/${slug}/equipe`, libelle: "Équipe", icone: "equipe" as const }]
       : []),
@@ -263,7 +274,7 @@ export default async function BackofficeBoutique({
   ] satisfies LienCoquille[]).filter(ouvre);
   // La palette (⌘K) : les pages, puis ce que la recherche trouve.
   const pages: ElementPalette[] = ([
-    ...liens.map((l) => ({ groupe: "Aller à", icone: l.icone, href: l.href, titre: l.libelle })),
+    ...[...liens, ...liensBas].map((l) => ({ groupe: "Aller à", icone: l.icone, href: l.href, titre: l.libelle })),
     ...(PEUT_STOCKER.includes(boutique.role)
       ? [
           { groupe: "Aller à", icone: "colis" as const, href: `/gestion/${slug}/produits/reception`, titre: "Réception d'un arrivage" },
@@ -301,6 +312,7 @@ export default async function BackofficeBoutique({
       logo={boutique.nom.trim().charAt(0).toUpperCase()}
       changer={boutiques.length > 1 ? { href: "/gestion", libelle: "Changer de boutique" } : undefined}
       groupes={[{ titre: "Boutique", liens }]}
+      groupesBas={[{ liens: liensBas }]}
       // La barre du téléphone, construite selon les modules et le rôle (revue de
       // Luna n° 2) : Stock y est dès que la boutique vend ; SAV et Clients quand la boutique et
       // le rôle les ouvrent ; Réglages prend la cinquième place s'il en reste une
@@ -332,9 +344,9 @@ export default async function BackofficeBoutique({
           {conditionsAAccepter ? (
             <BandeauConditions slug={slug} version={conditions!.version!} peutAccepter={Boolean(conditions!.peut_accepter)} proprietaire={conditions!.proprietaire ?? null} />
           ) : null}
-          {boutique.demonstration && !enPreparation ? <BandeauDemonstration vitrine={(await mesVitrines()).get(boutique.boutique_id)} /> : null}
+          {boutique.demonstration && !pasOuverte ? <BandeauDemonstration vitrine={(await mesVitrines()).get(boutique.boutique_id)} /> : null}
           {enPreparation ? (
-            <BandeauPreparation nom={boutique.nom} reglages={`/gestion/${slug}/aujourdhui`} />
+            <BandeauPreparation nom={boutique.nom} visible={boutique.statut === "active"} premiersPas={`/gestion/${slug}/aujourdhui`} />
           ) : null}
           {boutique.support_jusqu_a ? (
             <BandeauSupport slug={slug} mode={boutique.role as ModeSupport} jusqua={boutique.support_jusqu_a} motif={boutique.support_motif} />

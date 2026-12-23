@@ -90,7 +90,7 @@ export default async function PageMarges({ params }: { params: Promise<{ slug: s
         {m.stock.declinaisons_sans_cout > 0 ? (
           <p className="message message-attention" role="note">
             <span>
-              {m.stock.declinaisons_sans_cout} déclinaison{m.stock.declinaisons_sans_cout > 1 ? "s" : ""} en stock sans prix d&apos;achat HT : ni leur marge ni leur valeur ne sont comptées.
+              {m.stock.declinaisons_sans_cout} version{m.stock.declinaisons_sans_cout > 1 ? "s" : ""} en stock sans prix d&apos;achat HT : ni leur marge ni leur valeur ne sont comptées.
               {" "}Le prix d&apos;achat s&apos;écrit sur la fiche (onglet Prix et stock), ou arrive avec un arrivage reçu.
             </span>
           </p>

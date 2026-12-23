@@ -762,7 +762,7 @@ if (section("2")) {
       "« Tout » prend ce que le lieu a du modèle ; le bouton dit le nombre");
     await capture(page, "gestion-transfert-en-serie");
     await envoie(page.getByRole("button", { name: /^Transférer 2 pièces/ }));
-    verifie((await ok()).includes("2 pièces (1 déclinaison) transférées de « Dépôt » vers « Magasin »"), `le lot est transféré (« ${await ok()} »)`);
+    verifie((await ok()).includes("2 pièces (1 version) transférées de « Dépôt » vers « Magasin »"), `le lot est transféré (« ${await ok()} »)`);
     verifie((await page.locator(".vide").innerText().catch(() => "")).includes("« Dépôt » est vide") && (await page.locator(".tr-de").innerText()).replace(/\s+/g, " ").includes("Dépôt 0"),
       "le dépôt est vide : la page le dit, et propose un autre lieu de départ");
     await page.goto(`${C}/gestion/maymar/reglages/stock`, { waitUntil: "networkidle" });
@@ -829,9 +829,9 @@ if (section("2")) {
     await clic(page, couleurs.locator(".decl-saisie"));
     await tape(page, "Vert sauge");
     await page.keyboard.press("Enter");
-    verifie((await bloc.locator(".ad-apercu").innerText()).includes("1 déclinaison à créer"), `l'aperçu : « ${(await bloc.locator(".ad-apercu").innerText()).replace(/\s+/g, " ")} »`);
-    await envoie(bloc.getByRole("button", { name: "Ajouter la déclinaison" }));
-    verifie((await ok()).includes("Déclinaison ajoutée"), `« ${await ok()} »`);
+    verifie((await bloc.locator(".ad-apercu").innerText()).includes("1 version à créer"), `l'aperçu : « ${(await bloc.locator(".ad-apercu").innerText()).replace(/\s+/g, " ")} »`);
+    await envoie(bloc.getByRole("button", { name: "Ajouter cette version" }));
+    verifie((await ok()).includes("Version ajoutée"), `« ${await ok()} »`);
     verifie((await page.locator(".var", { hasText: "Vert sauge" }).innerText()).includes("Épuisée"), "la nouvelle couleur arrive sans stock");
   });
 
@@ -855,12 +855,12 @@ if (section("2")) {
       "Entrée passe à la déclinaison suivante (sans envoyer)");
     await tape(page, "6");
     verifie((await lignes.nth(0).locator(".rc-stock").innerText()).includes(`→ ${avant[0] + 10}`), "le nouveau stock s'affiche avant l'envoi");
-    verifie((await page.locator(".rc-total").innerText()).includes("16 pièces sur 2 déclinaisons"), "le total de l'arrivage suit la saisie");
+    verifie((await page.locator(".rc-total").innerText()).includes("16 pièces sur 2 versions"), "le total de l'arrivage suit la saisie");
     await clic(page, page.locator(".rc-note"));
     await tape(page, "BL 2026-114");
     await capture(page, "gestion-reception");
     await envoie(page.getByRole("button", { name: "Enregistrer la réception" }));
-    verifie((await ok()).includes("16 pièces sur 2 déclinaisons"), `« ${await ok()} »`);
+    verifie((await ok()).includes("16 pièces sur 2 versions"), `« ${await ok()} »`);
     // Sans rechargement : le filtre reste posé, sur la valise qu'on vient de recevoir.
     verifie(await page.locator(".rc-filtre input").inputValue() === "business" && await visibles.count() === 1, "le filtre reste : la valise business, toujours sous les yeux");
     const apres = await Promise.all([0, 1].map(async (i) => Number((await lignes.nth(i).locator(".rc-stock").innerText()).match(/(\d+) en stock/)[1])));
@@ -930,6 +930,7 @@ if (section("2")) {
     await tape(page, "Cadenas d'essai");
     await clic(page, page.locator("#prix"));
     await tape(page, "9");
+    await clic(page, page.locator(".np-plus > summary"));
     // Le navigateur d'essai n'a pas de caméra : le code se tape dans la feuille, comme le ferait une douchette.
     await clic(page, page.locator(".var-code").getByRole("button", { name: "Scanner" }));
     await clic(page, page.locator("dialog.sc-scan[open]").getByPlaceholder("Ou tapez le code"));
@@ -946,7 +947,7 @@ if (section("2")) {
       "le produit naît avec son code-barres");
     // Supprimer : la carte dit ce qui part, la confirmation nomme le produit, « Annuler » ne fait rien.
     const carte = page.locator(".fo-supprimer");
-    verifie((await carte.innerText()).includes("sa déclinaison"), `la carte « Supprimer ce produit » dit ce qui part (« ${(await carte.innerText()).replace(/\s+/g, " ").slice(0, 90)} »)`);
+    verifie((await carte.innerText()).includes("Il quitte le catalogue pour de bon"), `la carte « Supprimer ce produit » dit ce qui part (« ${(await carte.innerText()).replace(/\s+/g, " ").slice(0, 90)} »)`);
     await clic(page, carte.getByRole("button", { name: /Supprimer le produit/ }));
     const confirmation = page.locator("#supprimer-produit");
     verifie((await confirmation.innerText()).includes("Cadenas d'essai"), "la confirmation nomme le produit");
@@ -974,7 +975,7 @@ if (section("2")) {
     await page.waitForURL(/produits\/[0-9a-f-]{36}/, { timeout: 20000 });
     await page.waitForLoadState("networkidle");
     await onglet(page, "Prix et stock");
-    verifie(await page.locator(".var").count() === 1 && (await page.locator(".var-nom").first().innerText()).includes("Déclinaison unique"), "le produit naît avec une déclinaison unique");
+    verifie(await page.locator(".var").count() === 1 && (await page.locator(".var-nom").first().innerText()).includes("Taille ou modèle unique"), "le produit naît seul de son genre");
     await clic(page, page.locator("summary:has(#t-ajouter)"));
     const bloc = page.locator("details:has(#t-ajouter)");
     verifie((await bloc.locator(".ad-apercu").innerText()).includes("Touchez ce qui change"), "d'abord : « Qu'est-ce qui change ? »");
@@ -982,10 +983,10 @@ if (section("2")) {
     await clic(page, bloc.getByRole("radio", { name: "Noir" }));
     await clic(page, bloc.locator(".ad-nouvel").getByRole("button", { name: "Rouge", exact: true }));
     await clic(page, bloc.locator(".ad-nouvel").getByRole("button", { name: "Bleu", exact: true }));
-    verifie((await bloc.locator(".ad-apercu").innerText()).includes("2 déclinaisons à créer"), `trois touches : « ${(await bloc.locator(".ad-apercu").innerText()).replace(/\s+/g, " ")} »`);
+    verifie((await bloc.locator(".ad-apercu").innerText()).includes("2 versions à créer"), `trois touches : « ${(await bloc.locator(".ad-apercu").innerText()).replace(/\s+/g, " ")} »`);
     await capture(page, "gestion-premiere-declinaison", true);
-    await envoie(bloc.getByRole("button", { name: "Ajouter les 2 déclinaisons" }));
-    verifie((await ok()).includes("2 déclinaisons ajoutées"), `« ${await ok()} »`);
+    await envoie(bloc.getByRole("button", { name: "Ajouter les 2 versions" }));
+    verifie((await ok()).includes("2 versions ajoutées"), `« ${await ok()} »`);
     const noms = (await page.locator(".var-nom").allInnerTexts()).map((x) => x.trim());
     verifie(noms.join(",") === "Noir,Rouge,Bleu", `trois déclinaisons nommées : ${noms.join(", ")}`);
 
@@ -995,7 +996,7 @@ if (section("2")) {
     await rouge.locator("input[name='axe.couleur']").fill("Rouge vif");
     await rouge.locator("input[name=sku]").fill("sangle-rouge");
     await envoie(rouge.getByRole("button", { name: "Enregistrer" }).last());
-    verifie((await ok()).includes("Déclinaison corrigée") && (await page.locator(".var", { hasText: "Rouge vif" }).innerText()).includes("SANGLE-ROUGE"),
+    verifie((await ok()).includes("Corrigé") && (await page.locator(".var", { hasText: "Rouge vif" }).innerText()).includes("SANGLE-ROUGE"),
       "corrigée : « Rouge vif », référence SANGLE-ROUGE");
 
     // L'ordre : Bleu monte d'une place.
@@ -1037,11 +1038,11 @@ if (section("2")) {
     await alerte(0).fill("4");
     verifie(await page.locator(".var-tout[data-visible]").count() === 0, "une seule déclinaison modifiée : son bouton suffit, pas de bandeau");
     await alerte(1).fill("5");
-    verifie(await attend(async () => (await page.locator(".var-tout").innerText()).includes("2 déclinaisons modifiées")) && !(await page.locator(".fo-rappel").isVisible()),
+    verifie(await attend(async () => (await page.locator(".var-tout").innerText()).includes("2 versions modifiées")) && !(await page.locator(".fo-rappel").isVisible()),
       "deux modifiées : le bandeau « Enregistrer les 2 » paraît, le rappel flottant se tait");
     await envoie(page.locator(".var-tout").getByRole("button", { name: /Enregistrer les 2/ }));
     page.off("dialog", ecoute);
-    verifie((await ok()).includes("2 déclinaisons enregistrées") && fenetre === null, `les deux sont enregistrées d'un geste (« ${await ok()} »${fenetre ? `, fenêtre : ${fenetre}` : ""})`);
+    verifie((await ok()).includes("2 versions enregistrées") && fenetre === null, `les deux sont enregistrées d'un geste (« ${await ok()} »${fenetre ? `, fenêtre : ${fenetre}` : ""})`);
     await page.getByRole("tab", { name: /Prix et stock/ }).click();
     verifie((await alerte(0).inputValue()) === "4" && (await alerte(1).inputValue()) === "5", "leurs deux alertes de stock sont gardées");
     const xxl = page.locator(".var", { has: page.locator(".var-nom", { hasText: /^XXL$/ }) });
@@ -1050,18 +1051,18 @@ if (section("2")) {
     verifie(await demande.isVisible() && (await demande.innerText()).includes("Supprimer « XXL » ?") && (await demande.innerText()).includes("décochez « En vente »"),
       "supprimer une déclinaison demande d'abord, et rappelle qu'on peut seulement ne plus la vendre");
     await capture(page, "gestion-supprimer-declinaison");
-    await envoie(demande.getByRole("button", { name: "Oui, supprimer la déclinaison" }));
+    await envoie(demande.getByRole("button", { name: "Oui, la supprimer" }));
     verifie((await ok()).includes("« XXL » est supprimée"), `la taille en trop est supprimée (« ${await ok()} »)`);
     await page.getByRole("tab", { name: /Prix et stock/ }).click();
     verifie((await page.locator(".var-nom").allInnerTexts()).join(" ") === "S M", `il reste S et M (${(await page.locator(".var-nom").allInnerTexts()).join(", ")})`);
     // La dernière déclinaison d'un produit ne se supprime pas : la base le refuse, même postée à la main.
     const m = await page.locator(".var", { has: page.locator(".var-nom", { hasText: /^M$/ }) }).getAttribute("id");
     await clic(page, page.locator(".var", { has: page.locator(".var-nom", { hasText: /^S$/ }) }).getByRole("button", { name: "Supprimer", exact: true }));
-    await envoie(page.locator(".var", { has: page.locator(".var-nom", { hasText: /^S$/ }) }).getByRole("button", { name: "Oui, supprimer la déclinaison" }));
+    await envoie(page.locator(".var", { has: page.locator(".var-nom", { hasText: /^S$/ }) }).getByRole("button", { name: "Oui, la supprimer" }));
     await page.getByRole("tab", { name: /Prix et stock/ }).click();
     verifie(await page.locator(".var").count() === 1 && await page.locator(".var-supprimer").count() === 0, "une seule déclinaison : plus de « Supprimer » sur elle");
     const r = await posteBrut(ctx, `${new URL(fiche).pathname}/action`, { action: "supprimer-declinaison", variante_id: (m ?? "").replace("var-", "") });
-    verifie(r.status === 303 && decodeURIComponent(r.location.replace(/\+/g, " ")).includes("seule déclinaison de ce produit"),
+    verifie(r.status === 303 && decodeURIComponent(r.location.replace(/\+/g, " ")).includes("seule version de ce produit"),
       `postée à la main, la suppression de la dernière est refusée (${r.status})`);
     // Le produit d'essai quitte le catalogue.
     await page.goto(fiche, { waitUntil: "networkidle" });
@@ -1076,6 +1077,9 @@ if (section("2")) {
     await page.waitForURL(/produits\/nouveau$/);
     await clic(page, page.locator("#nom"));
     await tape(page, "Housse de protection");
+    // Le rayon et le reste attendent sous « Plus de détails » : la photo, le nom et le prix d'abord.
+    verifie(!(await page.locator("#categorie").isVisible()) && await page.locator("#photo").isVisible(), "la photo en premier ; le rayon, la marque, la référence repliés");
+    await clic(page, page.locator(".np-plus > summary"));
     await page.locator("#categorie").selectOption({ label: "Valises" }).catch(() => {});
     await clic(page, page.locator("#prix"));
     await tape(page, "39");
@@ -1094,31 +1098,49 @@ if (section("2")) {
     verifie((await declinaisons.locator(".decl-valeur").count()) === 2 && (await page.locator("#axe-val-0").inputValue()).trim() === "L",
       "tapées : la virgule ferme chaque valeur en pastille, la dernière attend");
     await capture(page, "gestion-nouveau-declinaisons");
-    const apercu = (await page.locator(".apercu-declinaisons").innerText()).replace(/\s+/g, " ");
-    verifie(apercu.includes("3 déclinaisons") && apercu.includes("S, M, L") && apercu.includes("HOUSSE-DE-PROTECTION-S"),
-      `pendant la saisie, l'aperçu : « ${apercu} »`);
+    // Une case de stock par taille, celle qu'on tape encore comprise ; « le même partout » les remplit.
+    const cases = page.locator(".st-case");
+    verifie((await cases.allInnerTexts()).map((x) => x.trim()).join(" ") === "S M L", `une case par taille (${(await cases.allInnerTexts()).join(", ")})`);
+    await page.locator("#stock").fill("4");
+    await page.locator('[name="stock:S"]').fill("2");
+    verifie((await cases.locator("input").evaluateAll((l) => l.map((i) => i.value))).join(" ") === "2 4 4" && (await page.locator(".st").innerText()).includes("10 pièces en tout"),
+      "« le même partout » pose 4, le S se corrige à 2 : dix pièces en tout");
+    await page.locator("#stock").fill("");
     await capture(page, "gestion-nouveau-produit");
     await envoie(page.getByRole("button", { name: "Créer le produit" }));
     await page.waitForURL(/\/produits\/[0-9a-f-]{36}\?ok=/);
     nouveau = page.url();
-    verifie((await ok()).includes("3 déclinaisons"), "créé en brouillon, avec ses trois tailles");
+    verifie((await ok()).includes("3 tailles"), "créé en brouillon, avec ses trois tailles");
     verifie((await page.locator(".var-sku").allInnerTexts()).join(" ") === "HOUSSE-DE-PROTECTION-S HOUSSE-DE-PROTECTION-M HOUSSE-DE-PROTECTION-L",
       `références proposées : ${(await page.locator(".var-sku").allInnerTexts()).join(", ")}`);
     // Un brouillon n'a rien « en vente » ni rien d'« épuisé » : ses tailles attendent leur réception.
     const resume = (await page.locator(".page-description").first().innerText()).replace(/\s+/g, " ");
-    verifie(/3 déclinaisons(?! en vente)/.test(resume), `le brouillon : « 3 déclinaisons », pas « en vente » (${resume})`);
+    verifie(/3 tailles(?! en vente)/.test(resume), `le brouillon : « 3 tailles », pas « en vente » (${resume})`);
     const pastilles = await page.locator(".var .ui-etat").allInnerTexts();
     verifie(pastilles.length === 3 && pastilles.every((x) => x.includes("À recevoir")), `chaque taille « À recevoir », pas « Épuisée » (${pastilles.join(", ")})`);
     verifie(await page.getByRole("button", { name: "Mettre en vitrine" }).count() === 0, "sans stock, pas de « Mettre en vitrine » en tête");
-    // Son premier stock se reçoit d'un coup : le message mène à la réception, sur lui seul, le curseur dans sa première quantité.
-    const recevoir = page.locator(".message-succes").getByRole("link", { name: "Recevoir leur stock" });
-    verifie(await recevoir.count() === 1, "le message propose de recevoir leur stock");
-    await clic(page, recevoir);
-    await page.waitForURL(/produits\/reception\?/);
-    await page.waitForLoadState("networkidle");
-    verifie(await page.locator(".rc-produit:not([hidden])").count() === 1 && (await page.locator(".rc-filtre input").inputValue()) === "Housse de protection",
-      "la réception s'ouvre sur lui seul");
-    verifie((await page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? "")).includes("Housse de protection, S"), "le curseur dans sa première quantité");
+    // Son premier stock se tape d'un coup, dans les cases de la fiche : l'inventaire fait le mouvement.
+    const dire = page.locator(".message-succes").getByRole("link", { name: "Dire combien vous en avez" });
+    verifie(await dire.count() === 1, "le message propose de dire combien on en a");
+    await clic(page, dire);
+    const compte = page.locator("#stock-fiche");
+    verifie(await attend(() => compte.isVisible()), "il ouvre l'onglet « Prix et stock », sur les cases du stock");
+    for (const [i, q] of ["2", "4", "3"].entries()) await compte.locator(".st-case input:not([type=hidden])").nth(i).fill(q);
+    await capture(page, "gestion-stock-fiche");
+    await envoie(compte.getByRole("button", { name: "Enregistrer le stock" }));
+    verifie((await ok()).includes("9 pièces à vendre"), `2 S, 4 M, 3 L, d'un seul bouton (« ${await ok()} »)`);
+    await compte.locator(".st-case input:not([type=hidden])").first().fill("1");
+    await envoie(compte.getByRole("button", { name: "Enregistrer le stock" }));
+    verifie((await ok()).includes("8 pièces à vendre") && (await page.locator(".var-qte").first().innerText()).startsWith("1"), "le S corrigé à 1 : le chiffre est posé, pas ajouté");
+    // Dupliquer, avec le même stock si on le veut.
+    await clic(page, page.getByRole("button", { name: "Dupliquer" }));
+    await clic(page, page.locator("#dupliquer").getByText(/Avec le même stock/));
+    await envoie(page.locator("#dupliquer").getByRole("button", { name: "Créer la copie" }));
+    await page.waitForURL((u) => /ok=Copie/.test(u.search), { timeout: 20000 });
+    verifie((await ok()).includes("avec 8 pièces en stock"), `la copie naît avec le même stock (« ${await ok()} »)`);
+    await clic(page, page.locator(".fo-supprimer").getByRole("button", { name: /Supprimer le produit/ }));
+    await clic(page, page.locator("#supprimer-produit").getByRole("button", { name: "Supprimer définitivement" }));
+    await page.waitForURL(/\/produits\?ok=/, { timeout: 20000 });
     await page.goto(nouveau, { waitUntil: "networkidle" });
     await onglet(page, "Général");
     await clic(page, page.locator(".choix-carte", { hasText: "En vitrine" }));
@@ -1338,7 +1360,9 @@ if (section("2")) {
     const lien = await page.getByRole("link", { name: /Voir sur la vitrine/ }).getAttribute("href").catch(() => null);
     if (lien) {
       const v = await ctx.newPage();
-      await v.goto(lien, { waitUntil: "networkidle" });
+      // Le lien passe par /voir, qui mène à la page de la vitrine (ouverte : telle que les visiteurs la voient).
+      await v.goto(new URL(lien, page.url()).href, { waitUntil: "networkidle" });
+      verifie(/\/produit\//.test(new URL(v.url()).pathname) && !v.url().includes("apercu="), `« Voir sur la vitrine » mène à la fiche (${new URL(v.url()).pathname})`);
       const description = v.locator(".texte-description").first();
       verifie((await description.locator("p").count()) >= 2 && (await description.locator("li").count()) >= 1,
         `sur la vitrine : ${await description.locator("p").count()} paragraphe(s), ${await description.locator("li").count()} ligne(s) de liste`);
@@ -2568,7 +2592,7 @@ if (section("4bis")) {
     const apercu = page.locator("#apercu");
     await apercu.waitFor({ timeout: 8000 }).catch(() => {});
     const texteApercu = (await apercu.innerText().catch(() => "")).replace(/\s+/g, " ");
-    verifie(texteApercu.includes("8 déclinaisons") && texteApercu.includes("199,000") && texteApercu.includes("159,000 TND"),
+    verifie(texteApercu.includes("8 versions") && texteApercu.includes("199,000") && texteApercu.includes("159,000 TND"),
       `« Voir ce que ça change » : huit déclinaisons, des exemples de prix (${texteApercu.slice(0, 110)})`);
     verifie(await page.evaluate(() => document.activeElement?.id === "apercu"), "l'écran va à l'aperçu, le focus aussi");
     verifie((await page.locator("#t-en-cours .compte-onglet").innerText()).trim() === "0", "rien n'est encore lancé");
@@ -2576,7 +2600,7 @@ if (section("4bis")) {
     await capture(page, "gestion-prix-barres-apercu");
     await t.envoie(page, apercu.getByRole("button", { name: /Lancer à −20\s%/ }));
     const lancee = (await page.locator(".message-succes").first().innerText()).replace(/\s+/g, " ");
-    verifie(lancee.includes("« Promo de la rentrée » lancée : 8 déclinaisons à −20 %") && lancee.includes("affiche maintenant les prix barrés"),
+    verifie(lancee.includes("« Promo de la rentrée » lancée : 8 versions à −20 %") && lancee.includes("affiche maintenant les prix barrés"),
       `lancée : la page le dit (${lancee.slice(0, 90)}…)`);
     const operation = page.locator(".pm-carte", { hasText: "Promo de la rentrée" });
     const vue = await page.waitForFunction(() => {
@@ -3608,6 +3632,10 @@ if (section("6")) {
     verifie((await page.locator(".ap-appareils button[aria-pressed='true']").innerText()).includes("Téléphone"), "l'aperçu se met d'office en téléphone");
     await pause(1200);
     await capture(page, "apparence-tel-apercu");
+    const scene = await page.locator(".ap-scene").boundingBox();
+    verifie(scene && scene.y < 80 && scene.height > 740, `l'aperçu prend tout l'écran (il commence à ${Math.round(scene?.y ?? 0)} px, haut de ${Math.round(scene?.height ?? 0)})`);
+    await clic(page, page.locator(".ap-revenir"));
+    verifie(await page.locator(".ap-reglages").isVisible(), "« Réglages » en revient d'un geste");
     const abandon = page.getByRole("button", { name: "Revenir à la version publiée" });
     verifie((await abandon.innerText()).trim() === "Tout annuler", "au téléphone, il se lit « Tout annuler » (une flèche seule s'y prenait pour « retour »)");
     await clic(page, abandon);
@@ -3627,6 +3655,8 @@ if (section("6")) {
     const commandes = page.locator("section:has(#t-commandes)");
     const statut = () => page.getByRole("status").first().innerText().catch(() => "");
     verifie(await commandes.getByLabel("Une boutique en ligne").isChecked(), "au départ : une boutique en ligne");
+    // Un réglage rare : sous « Le site et l'achat », qui dit déjà où il en est.
+    await clic(page, commandes.locator(".rg-rare > summary", { hasText: "Le site et l'achat" }));
     await clic(page, commandes.getByText("Un site vitrine", { exact: true }));
     await t.envoie(page, commandes.getByRole("button", { name: "Enregistrer" }));
     verifie((await statut()).includes("Réglages enregistrés"), `« ${await statut()} »`);
@@ -4371,9 +4401,9 @@ if (section("10")) {
     await page.waitForURL(new RegExp(`assistance/${numero}`));
     // Résolu : plus de formulaire à l'écran, un état clos ; on le rouvre en disant ce qui se passe.
     verifie(await page.locator(".tk-clos").isVisible() && !(await page.locator("#tk-texte").isVisible()), "résolu : un état clos, pas de formulaire de réponse");
-    await clic(page, page.getByText("Ça recommence ? Rouvrir le ticket"));
-    await clic(page, page.getByLabel("Ce qui se passe de nouveau")); await tape(page, "Ça recommence avec l'export des clients.");
-    await clic(page, page.getByRole("button", { name: "Rouvrir et envoyer" }));
+    await clic(page, page.locator(".tk-clos summary", { hasText: "Répondre" }));
+    await clic(page, page.getByLabel("Votre réponse")); await tape(page, "Ça recommence avec l'export des clients.");
+    await clic(page, page.getByRole("button", { name: "Envoyer", exact: true }));
     await page.waitForURL(/ok=Ticket\+rouvert|ok=Ticket%20rouvert/);
     verifie(await attend(async () => (await page.locator(".tk-meta").innerText()).includes("Envoyé") && (await page.locator(".tk-fil").innerText()).includes("a rouvert le ticket")),
       "répondre à un ticket résolu le rouvre, et le fil le dit");

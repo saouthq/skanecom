@@ -112,7 +112,7 @@ export function PropositionIA({ action, genre, champs, restantes: restantesDuJou
   }
 
   const aide = genre === "google"
-    ? "Un titre et une description pour Google, écrits à partir de la seule fiche (nom, marque, rayon, caractéristiques, déclinaisons) : rien d'inventé, et rien n'est enregistré sans vous."
+    ? "Un titre et une description pour Google, écrits à partir de la seule fiche (nom, marque, rayon, caractéristiques, versions) : rien d'inventé, et rien n'est enregistré sans vous."
     : "Une description écrite à partir de la fiche et de ce que vous avez mis dans le champ : rien d'inventé, et rien n'est enregistré sans vous.";
   const p = proposes();
   const compte = (texte: string, cible: number) => (

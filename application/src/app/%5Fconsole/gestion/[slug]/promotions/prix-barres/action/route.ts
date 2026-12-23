@@ -62,7 +62,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
         ? `Les prix barrés restent masqués sur la vitrine (${reglage.error.message}) : Réglages, Vitrine et contact.`
         : "La vitrine affiche maintenant les prix barrés, d'ici cinq minutes ; le panier et la commande appliquent déjà les nouveaux prix.";
     }
-    return retour({ ok: `« ${r.nom} » lancée : ${pluriel(r.declinaisons, "déclinaison")} à −${remise}\u00a0%. ${suite}` }, `op-${r.id}`);
+    return retour({ ok: `« ${r.nom} » lancée : ${pluriel(r.declinaisons, "version")} à −${remise}\u00a0%. ${suite}` }, `op-${r.id}`);
   }
 
   const soldeId = texte("solde_id");
@@ -71,7 +71,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   if (error) return retour({ erreur: messagePrixBarres(error.hint, error.message) }, `op-${soldeId}`);
   const r = data as { nom: string; rendues: number; gardees: number };
   const gardees = r.gardees > 0
-    ? ` ${pluriel(r.gardees, "déclinaison garde", "déclinaisons gardent")} le prix saisi à la main pendant l'opération.`
+    ? ` ${pluriel(r.gardees, "version garde", "versions gardent")} le prix saisi à la main pendant l'opération.`
     : "";
   return retour({ ok: `« ${r.nom} » terminée : ${pluriel(r.rendues, "prix rendu", "prix rendus")}.${gardees}` }, `op-${soldeId}`);
 }

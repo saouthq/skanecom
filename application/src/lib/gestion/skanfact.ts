@@ -1,4 +1,4 @@
-import { getRequestExecutionContext } from "vinext/shims/request-context";
+import { enFond } from "@/lib/en-fond";
 import { clientService } from "@/lib/console/service";
 import { adresseSkanFact, secretPartenaire } from "@/lib/console/skanfact";
 import { dechiffrer } from "./chiffre";
@@ -438,15 +438,7 @@ export async function envoyerFile(boutiqueId: string, options: { numero?: string
   return bilan;
 }
 
-/** Un travail qui continue après la réponse (le Worker l'attend ; en local, Node le laisse finir). */
-export function enFond(travail: Promise<unknown>): void {
-  const garde = travail.catch(() => undefined);
-  try {
-    getRequestExecutionContext()?.waitUntil(garde);
-  } catch {
-    // hors d'une requête : la promesse suit son cours
-  }
-}
+export { enFond };
 
 /** Après un geste sur une commande : ses envois partent tout de suite (quatre secondes au plus d'attente), le reste en fond. */
 export async function envoyerApres(boutiqueId: string, numero?: string): Promise<Bilan | null> {

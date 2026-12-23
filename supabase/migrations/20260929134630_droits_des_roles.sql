@@ -153,7 +153,9 @@ $$;
 select pg_temp.ouvre('commun',
   'public.gestion_acces_etat', 'public.gestion_annonces', 'public.gestion_fermer_annonce', 'public.gestion_noms_equipe',
   'public.gestion_ticket', 'public.gestion_tickets', 'public.gestion_tickets_etat', 'private.ticket_exige_membre',
-  'public.gestion_veille', 'public.gestion_aujourdhui', 'public.gestion_lieux', 'public.gestion_achats_etat');
+  'public.gestion_veille', 'public.gestion_aujourdhui', 'public.gestion_lieux', 'public.gestion_achats_etat',
+  -- voir la vitrine derrière sa page d'attente, comme toute l'équipe (…_regard_de_chacun)
+  'public.gestion_regard');
 -- (le ticket d'un collègue : réservé, et dit tel, à eux aussi)
 select pg_temp.retouche('private.ticket_de(uuid, integer)',
   'private.est_membre(p_boutique_id)', 'private.est_membre(p_boutique_id, private.roles_du_volet(''commun''))');
@@ -170,7 +172,7 @@ select pg_temp.ouvre('catalogue',
   'public.gestion_codes_barres', 'public.gestion_trouver_code', 'public.gestion_paliers', 'public.gestion_soldes_du_produit',
   'public.gestion_etat_stock', 'public.gestion_stock_tableau', 'public.gestion_journal_stock', 'public.gestion_inventaire_liste',
   'public.gestion_inventaire_liste_lieu', 'public.gestion_stock_lieux_produit', 'public.gestion_arrivages',
-  'public.gestion_origine_variantes', 'public.gestion_cadre');
+  'public.gestion_origine_variantes', 'public.gestion_cadre', 'public.gestion_stock_a_corriger');
 
 -- La comptabilité ne prend pas une commande en charge : elle n'est pas proposée quand on la confie.
 select pg_temp.retouche('public.gestion_prise_en_charge(uuid, text)',

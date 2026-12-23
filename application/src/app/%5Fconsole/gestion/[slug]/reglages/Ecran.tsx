@@ -22,6 +22,8 @@ import { adresseVitrine } from "@/lib/console/libelles";
 import { descriptionBoutique, titreBoutique } from "@/lib/seo";
 import { etatCompte } from "@/lib/search-console";
 import { Liste } from "@/components/console/Liste";
+import { nomsEquipe } from "@/lib/gestion/noms";
+import { t } from "@/lib/i18n";
 import { TAUX_TVA, libelleTva } from "@/lib/tva";
 
 /* ============================================================================
@@ -124,6 +126,16 @@ function Interrupteur({ cle, valeur, titre, aide, ferme, children }: {
   );
 }
 
+/** Des réglages rares, repliés : leur nom, et où ils en sont aujourd'hui. Fermé, ils partent avec le formulaire. */
+function Pli({ titre, etat, children }: { titre: React.ReactNode; etat: string; children: React.ReactNode }) {
+  return (
+    <details className="rg-rare">
+      <summary><span><b>{titre}</b> <span className="aide">{etat}</span></span><Icone nom="bas" taille={16} /></summary>
+      <div className="pile rg-corps">{children}</div>
+    </details>
+  );
+}
+
 /** Une fonction que la formule de la boutique n'ouvre pas : rien à poster,
  *  la formule qui l'ouvre, et à qui la demander. */
 function Verrou({ titre, aide, formule, element = "li" }: { titre: string; aide: string; formule: string; element?: "li" | "div" }) {
@@ -165,7 +177,9 @@ function Pied({ modifie, retour, texte = "Enregistrer" }: { modifie: boolean; re
 }
 
 /** Le journal d'une page (ses seuls changements), ou tout entier. */
-function Journal({ lignes, titre, lienTout, vide, max, zones, gouvernorats, maintenant }: {
+function Journal({ nomDe, lignes, titre, lienTout, vide, max, zones, gouvernorats, maintenant }: {
+  /** Le nom que chacun s'est donné (Mon compte), à la place de son adresse. */
+  nomDe: (qui: string | null) => string | null;
   lignes: EtatReglages["journal"]; titre: string; lienTout?: string; vide: string; max?: number;
   zones: Map<string, string>; gouvernorats: Map<string, string>; maintenant: Date;
 }) {
@@ -186,7 +200,7 @@ function Journal({ lignes, titre, lienTout, vide, max, zones, gouvernorats, main
               <span className="bo-journal-texte rg-lignes">
                 {lignesJournal(j, zones, gouvernorats).map((l, k) => <span key={k}>{l}</span>)}
               </span>
-              <span className="bo-journal-meta">{j.auteur ?? "SkanEcom"} · {quand(j.le, maintenant)}</span>
+              <span className="bo-journal-meta">{nomDe(j.auteur) ?? "SkanEcom"} · {quand(j.le, maintenant)}</span>
             </li>
           ))}
         </ol>
@@ -210,6 +224,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   const ferme = (cle: string): string | undefined => (cle in formule.fermes ? (formule.fermes[cle]?.nom ?? "") : undefined);
 
   const modifie = PEUT_MODIFIER.includes(boutique.role);
+  const nomDe = await nomsEquipe(boutique.boutique_id);
   const base = `/gestion/${slug}/reglages`;
   const action = `${base}/enregistrer`;
   const r = new Map<string, Reglage>(e.reglages.map((x) => [x.cle, x]));
@@ -237,7 +252,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   // La simulation (des colis fictifs) : pour une boutique de démonstration seulement (migration 126100).
   const simulation = tr !== undefined && (await sb.rpc("gestion_simulation_permise", { p_boutique_id: boutique.boutique_id })).data === true;
   // La fidélité donne des codes promo : sans le module Promotions, la vitrine ne les prendrait pas.
-  const promotionsOuvert = groupe === "commandes"
+  const promotionsOuvert = groupe === "commandes" || groupe === "livraison"
     ? Boolean(((await sb.rpc("gestion_promotions_etat", { p_boutique_id: boutique.boutique_id })).data as { actif?: boolean } | null)?.actif)
     : true;
   // Le référencement : l'adresse publique de la vitrine, et l'état de ses fiches (migration …_referencement).
@@ -283,6 +298,8 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
     "catalogue.afficher_prix_barres", "catalogue.prevenir_retour", "catalogue.precommandes", "catalogue.favoris", "vitrine.partage",
     "vitrine.lettre", "vitrine.statistiques", "vitrine.installable", "catalogue.achetes_ensemble", "catalogue.ajout_carte", "catalogue.marque_carte", "catalogue.filtres_rapides", "catalogue.guide_pointures", "catalogue.recherche_phrase",
   ];
+  // Celles que la formule ouvre : on ne compte pas contre la boutique ce qu'elle ne peut pas allumer.
+  const possibles = fonctions.filter((c) => ferme(c) === undefined);
   const allumees = fonctions.filter((c) => Boolean(v(c))).length;
   const reseaux = ["contact.instagram", "contact.facebook", "contact.tiktok"].filter((c) => texteDe(c)).length;
   const sansContact = !texteDe("contact.whatsapp") && !texteDe("contact.telephone");
@@ -298,11 +315,11 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
     ...(sansContact ? [{ groupe: "contact" as Groupe, texte: "Aucun numéro pour vous joindre : ni WhatsApp, ni téléphone" }] : []),
     // Une formule qui ouvre tout, et rien d'allumé : le dire ici (revue de Luna n° 2, P6) — les fonctions
     // restent coupées tant que la boutique ne les choisit pas (rien ne s'allume à sa place).
-    ...(allumees === 0 ? [{ groupe: "vitrine" as Groupe, texte: `Aucune fonction de la vitrine allumée (0 sur ${fonctions.length}) : choisissez celles qui servent votre métier` }] : []),
+    ...(allumees === 0 ? [{ groupe: "vitrine" as Groupe, texte: `Aucune fonction de la vitrine allumée (0 sur ${possibles.length}) : choisissez celles qui servent votre métier` }] : []),
     ...(retraitIncomplet ? [{ groupe: "livraison" as Groupe, ancre: "retrait", texte: "Retrait en magasin : l'adresse ou la ville du magasin manque" }] : []),
     ...modulesAFinir.map((m) => ({ groupe: null, href: lienModule(slug, m.module), texte: phraseModule(m) })),
     ...(parZone && sansZone ? [{ groupe: "livraison" as Groupe, ancre: "gouvernorats", texte: `${sansZone} gouvernorat${sansZone > 1 ? "s" : ""} sans zone, au tarif fixe` }] : []),
-    ...(auPoids && sansPoids ? [{ groupe: "livraison" as Groupe, href: `/gestion/${slug}/produits/saisie?manque=poids`, texte: `${sansPoids} déclinaison${sansPoids > 1 ? "s" : ""} sans poids : 0 kg dans le supplément` }] : []),
+    ...(auPoids && sansPoids ? [{ groupe: "livraison" as Groupe, href: `/gestion/${slug}/produits/saisie?manque=poids`, texte: `${sansPoids} version${sansPoids > 1 ? "s" : ""} sans poids : 0 kg dans le supplément` }] : []),
   ];
 
   const resumes: Record<Groupe, string> = {
@@ -328,7 +345,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
       retraitActif ? "retrait en magasin" : null,
     ].filter(Boolean).join(" · "),
     paiement: [v("paiement.cod_actif") ? "À la livraison" : null, konnect?.module_actif && konnect.valeur ? "en ligne (Konnect)" : null].filter(Boolean).join(" · ") || "Aucun moyen actif",
-    vitrine: `${compteAllumees(allumees, fonctions.length)}${texteDe("vitrine.annonce") ? " · une annonce en tête" : ""}`,
+    vitrine: `${compteAllumees(allumees, possibles.length, possibles.length < fonctions.length)}${texteDe("vitrine.annonce") ? " · une annonce en tête" : ""}`,
     contact: sansContact && !v("vitrine.formulaire_contact") ? "Aucun numéro" : [texteDe("contact.whatsapp") ? "WhatsApp" : null, texteDe("contact.telephone") ? "téléphone" : null,
       v("vitrine.formulaire_contact") ? "formulaire" : null,
       reseaux ? `${reseaux} réseau${reseaux > 1 ? "x" : ""}` : null].filter(Boolean).join(" · "),
@@ -341,7 +358,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
       .filter(Boolean).join(" · ") || "À déclarer à Google",
     legal: manquants.length ? `${manquants.length} information${manquants.length > 1 ? "s" : ""} à compléter` : "Complètes",
     donnees: `${exports.length} fichiers à télécharger`,
-    journal: e.journal[0] ? `Dernier changement ${quand(e.journal[0].le, maintenant)}${e.journal[0].auteur ? `, par ${e.journal[0].auteur}` : ""}` : "Aucun changement",
+    journal: e.journal[0] ? `Dernier changement ${quand(e.journal[0].le, maintenant)}${e.journal[0].auteur ? `, par ${nomDe(e.journal[0].auteur)}` : ""}` : "Aucun changement",
   };
   const alerte = (g: Groupe) => attentions.some((a) => a.groupe === g);
 
@@ -356,11 +373,12 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
     <p className="message">Lecture seule : le propriétaire ou l&apos;administrateur de la boutique change les réglages.</p>
   ) : null;
   // La formule, dite là où elle limite : l'accueil, les fonctions de la vitrine, la publicité.
-  const nbFermes = Object.keys(formule.fermes).filter((c) => !c.startsWith("module.")).length;
+  // Le même compte que l'écran « Abonnement » (alpha, 23/12 : trois écrans, trois chiffres).
+  const nbFermes = Object.keys(formule.fermes).length;
   const bandeauFormule = formule.formule && nbFermes > 0 ? (
     <p className="rg-formule">
       <Icone nom="cle" taille={15} />
-      <span>Formule <b>{formule.formule.nom}</b> : {nbFermes} fonction{nbFermes > 1 ? "s" : ""} viennent avec une formule supérieure, marquées d&apos;une clé. SkanEcom vous l&apos;ouvre sur demande.{DIRECTION.includes(boutique.role) ? <> <Link href={`/gestion/${slug}/abonnement`}>Voir votre abonnement</Link></> : null}</span>
+      <span>Formule <b>{formule.formule.nom}</b> : {nbFermes} fonction{nbFermes > 1 ? "s" : ""} {nbFermes > 1 ? "viennent" : "vient"} avec une formule supérieure ; ici, une clé les marque. SkanEcom vous l&apos;ouvre sur demande.{DIRECTION.includes(boutique.role) ? <> <Link href={`/gestion/${slug}/abonnement`}>Voir votre abonnement</Link></> : null}</span>
     </p>
   ) : null;
 
@@ -413,7 +431,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
               </li>
             ) : null}
           </ul>
-          <Journal lignes={journalDe(null)} titre="Derniers changements" lienTout={lien("journal")} max={5}
+          <Journal nomDe={nomDe} lignes={journalDe(null)} titre="Derniers changements" lienTout={lien("journal")} max={5}
             vide="Aucun changement : la boutique suit les réglages de départ de SkanEcom." zones={zonesParId} gouvernorats={gouvParCode} maintenant={maintenant} />
         </div>
       </>
@@ -461,17 +479,6 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                 <input type="hidden" name="section" value="commandes" />
                 <fieldset className="pile rg-corps" disabled={!modifie}>
                   <Alternative
-                    nom="vitrine.site_vitrine" legende="Le site" valeur={v("vitrine.site_vitrine") ? "1" : "0"}
-                    options={[
-                      { valeur: "0", titre: "Une boutique en ligne", conseil: "Conseillé", aide: "On commande sur le site : le panier, la commande, le paiement à la livraison." },
-                      { valeur: "1", titre: "Un site vitrine", aide: "Le catalogue, ses prix et son stock, sans panier ni commande : chaque fiche propose WhatsApp, l'appel ou l'e-mail. Les réglages ci-dessous attendent votre retour à la boutique." },
-                    ]}
-                  />
-                  <ul className="rg-inters" role="list">
-                    <Interrupteur cle="vitrine.prix_masques" ferme={ferme("vitrine.prix_masques")} valeur={Boolean(v("vitrine.prix_masques"))} titre="Masquer les prix"
-                      aide="Sur un site vitrine seulement : ni prix ni stock, ni sur les cartes ni sur les fiches. Pour des réalisations, du sur-mesure, des services : chaque fiche invite à vous écrire." />
-                  </ul>
-                  <Alternative
                     nom="compte.obligatoire" legende="Pour commander" valeur={v("compte.obligatoire") ? "1" : "0"}
                     options={[
                       { valeur: "1", titre: "Compte obligatoire", conseil: "Conseillé", aide: "L'acheteur se connecte par un code, avant de commander. Moins de refus à la livraison." },
@@ -500,26 +507,6 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                       { valeur: "automatique", titre: "Confirmée d'office", aide: "La commande passe seule en « à préparer ». Pour une clientèle connue." },
                     ]}
                   />
-                  {ferme("commande.achat_express") !== undefined ? (
-                    <Verrou element="div" titre="Achat express" formule={ferme("commande.achat_express")!}
-                      aide="« Commander maintenant » à côté de « Ajouter au panier », depuis la fiche d'un produit." />
-                  ) : <Alternative
-                    nom="commande.achat_express" legende="Depuis la fiche d'un produit" valeur={v("commande.achat_express") ? "1" : "0"}
-                    options={[
-                      { valeur: "0", titre: "Par le panier", aide: "L'acheteur ajoute au panier, puis commande. Plusieurs articles, un seul colis." },
-                      { valeur: "1", titre: "Achat express en plus", aide: "« Commander maintenant » à côté de « Ajouter au panier » : cet article seul, droit à la commande. Plus rapide sur téléphone." },
-                    ]}
-                  />}
-                  {ferme("commande.facture_societe") !== undefined ? (
-                    <Verrou element="div" titre="Facture au nom d'une société" formule={ferme("commande.facture_societe")!}
-                      aide="L'acheteur demande, en commandant, une facture au nom de sa société." />
-                  ) : <Alternative
-                    nom="commande.facture_societe" legende="La facture" valeur={v("commande.facture_societe") ? "1" : "0"}
-                    options={[
-                      { valeur: "0", titre: "Au nom de la personne", aide: "La facture porte le nom de la personne qui commande. Une demande au téléphone se note quand même sur la fiche de la commande." },
-                      { valeur: "1", titre: "Au nom d'une société, sur demande", aide: "En commandant, l'acheteur peut demander une facture au nom de sa société : raison sociale, matricule fiscal, adresse de facturation. SkanFact la reçoit telle quelle." },
-                    ]}
-                  />}
                   <Alternative
                     nom="commande.correction_client" legende="Une faute dans le nom ou l'adresse" valeur={v("commande.correction_client") === false ? "0" : "1"}
                     options={[
@@ -534,16 +521,13 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                       { valeur: "1", titre: "Le client l'annule lui-même", aide: "Tant que vous ne l'avez pas confirmée, « Mes commandes » propose « Annuler ma commande » : le stock revient, la liste le montre. Confirmée, il faut vous appeler." },
                     ]}
                   />
-                  {ferme("commande.relance_paniers") !== undefined ? (
-                    <Verrou element="div" titre="Relance des paniers abandonnés" formule={ferme("commande.relance_paniers")!}
-                      aide="Le panier d'un acheteur connecté, relancé une fois par l'équipe, message prêt." />
-                  ) : <Alternative
-                    nom="commande.relance_paniers" legende="Un panier laissé sans commande" valeur={v("commande.relance_paniers") ? "1" : "0"}
+                  <Alternative
+                    nom="commande.courriel_equipe" legende="Prévenir l'équipe" valeur={v("commande.courriel_equipe") ? "1" : "0"}
                     options={[
-                      { valeur: "0", titre: "Rien n'est gardé", aide: "Un panier non commandé reste dans le navigateur de l'acheteur, et nulle part ailleurs. Couper efface les paniers gardés." },
-                      { valeur: "1", titre: "Une relance possible", aide: "Le panier d'un acheteur connecté s'affiche une heure plus tard (Paniers) : l'équipe le relance une fois, message prêt. Il faut un compte pour commander ; le tunnel et la confidentialité le disent." },
+                      { valeur: "0", titre: "Dans le backoffice", aide: "Les nouvelles commandes attendent dans « Aujourd'hui » et « Commandes »." },
+                      { valeur: "1", titre: "Aussi par e-mail", aide: "Chaque commande passée sur la vitrine part au propriétaire et aux administrateurs, avec son contenu et le lien pour l'ouvrir. Une demande de compte professionnel ou de devis aussi." },
                     ]}
-                  />}
+                  />
                   <Alternative
                     nom="commande.courriels_client" legende="Les e-mails au client" valeur={v("commande.courriels_client") ? "1" : "0"}
                     options={[
@@ -559,66 +543,110 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                       { valeur: "whatsapp", titre: "Un message WhatsApp à chaque étape", aide: "Les mêmes étapes, sur WhatsApp. Il faut un compte WhatsApp Business relié (clé de la boutique) et des modèles de messages validés par Meta : écrivez-nous pour le mettre en place." },
                     ]}
                   />
-                  <Alternative
-                    nom="commande.courriel_equipe" legende="Prévenir l'équipe" valeur={v("commande.courriel_equipe") ? "1" : "0"}
-                    options={[
-                      { valeur: "0", titre: "Dans le backoffice", aide: "Les nouvelles commandes attendent dans « Aujourd'hui » et « Commandes »." },
-                      { valeur: "1", titre: "Aussi par e-mail", aide: "Chaque commande passée sur la vitrine part au propriétaire et aux administrateurs, avec son contenu et le lien pour l'ouvrir." },
-                    ]}
-                  />
-                  <Alternative
-                    nom="fidelite.actif" legende="La fidélité" valeur={v("fidelite.actif") ? "1" : "0"}
-                    options={[
-                      { valeur: "0", titre: "Pas de programme de fidélité", aide: "Les codes promo se donnent à la main (Promotions)." },
-                      { valeur: "1", titre: "Un bon à chaque palier d'achats", aide: "Quand les commandes livrées d'un client franchissent le palier ci-dessous, il reçoit un code de réduction personnel, à usage unique, valable 90 jours. Il le voit dans « Mon compte » ; vous, sur sa fiche." },
-                    ]}
-                  />
-                  {!promotionsOuvert ? (
-                    <p className="aide rg-fixe"><Icone nom="cle" taille={14} /> La fidélité donne des codes promo : elle attend le module Promotions, que SkanEcom ouvre sur demande. Allumée sans lui, elle ne fait rien.</p>
-                  ) : null}
-                  <div className="deux-colonnes">
-                    <div className="champ rg-court">
-                      <label htmlFor="fidelite_palier">Palier de fidélité <span className="facultatif">TND d&apos;achats livrés</span></label>
-                      <input id="fidelite_palier" name="fidelite.palier_millimes" inputMode="decimal" defaultValue={montantChamp(v("fidelite.palier_millimes") ?? 500000)} />
-                    </div>
-                    <div className="champ rg-court">
-                      <label htmlFor="fidelite_remise">Remise du bon <span className="facultatif">%</span></label>
-                      <input id="fidelite_remise" name="fidelite.remise_pourcentage" type="number" min={1} max={30} defaultValue={Number(v("fidelite.remise_pourcentage") ?? 5)} />
-                    </div>
-                  </div>
-                  <div className="champ rg-court">
-                    <label htmlFor="max_en_attente">Commandes en attente par numéro</label>
-                    <input id="max_en_attente" name="commande.max_en_attente" type="number" min={0} max={50} defaultValue={Number(v("commande.max_en_attente") ?? 3)} />
-                    <span className="aide">Au-delà, un même numéro ne commande plus tant que ses commandes ne sont pas confirmées ou annulées. 0 = sans limite.</span>
-                  </div>
-                  <div className="champ rg-court">
-                    <label htmlFor="max_par_visiteur">Commandes par heure depuis une même connexion</label>
-                    <input id="max_par_visiteur" name="commande.max_par_visiteur" type="number" min={0} max={1000} defaultValue={Number(v("commande.max_par_visiteur") ?? 10)} />
-                    <span className="aide">Contre les robots qui réservent votre stock. Une box ou un réseau mobile se partagent entre plusieurs clients : restez large. 0 = sans limite.</span>
-                  </div>
-                  <div className="champ rg-court">
-                    <label htmlFor="max_codes_par_visiteur">Codes de connexion par e-mail, par heure <span className="facultatif">depuis une même connexion</span></label>
-                    <input id="max_codes_par_visiteur" name="compte.max_codes_par_visiteur" type="number" min={0} max={1000} defaultValue={Number(v("compte.max_codes_par_visiteur") ?? 10)} />
-                    <span className="aide">Contre les robots qui font écrire à des boîtes au nom de votre boutique. Un client en demande un ou deux ; une box ou un réseau mobile se partagent : restez large. 0 = sans limite.</span>
-                  </div>
-                  <div className="deux-colonnes">
-                    <div className="champ rg-court">
-                      <label htmlFor="max_par_article">Pièces par article <span className="facultatif">dans une commande</span></label>
-                      <input id="max_par_article" name="commande.max_par_article" type="number" min={0} max={999} defaultValue={Number(v("commande.max_par_article") ?? 999)} />
-                    </div>
-                    <div className="champ rg-court">
-                      <label htmlFor="max_pieces">Pièces par commande</label>
-                      <input id="max_pieces" name="commande.max_pieces" type="number" min={0} max={49950} defaultValue={Number(v("commande.max_pieces") ?? 2000)} />
-                    </div>
-                  </div>
-                  <p className="aide">Au-delà, la commande en ligne est refusée et le client est invité à vous appeler. Le minimum de commande d&apos;un article passe toujours. 0 = sans plafond.</p>
-                  <div className="champ rg-court">
-                    <label htmlFor="expiration_heures">Annuler les commandes non confirmées après <span className="facultatif">heures</span></label>
-                    <input id="expiration_heures" name="commande.expiration_heures" type="number" min={0} max={720} defaultValue={Number(v("commande.expiration_heures") ?? 0)} />
-                    <span className="aide">Une commande reçue que personne ne confirme garde ses pièces de côté. Passé ce délai, elle est annulée d&apos;office : ses pièces reviennent en stock et le client est prévenu. Jamais pour une commande payée en ligne, une précommande qui attend son arrivage, une commande saisie par l&apos;équipe ou celle d&apos;un devis. 0 = jamais.</span>
-                  </div>
+                  {/* Ce qu'on règle une fois, ou jamais : replié, chacun disant où il en est. L'écran faisait sept hauteurs de téléphone (alpha, 23/12). */}
+                  <Pli titre={"Le site et l'achat"} etat={[v("vitrine.site_vitrine") ? "Site vitrine" : "Boutique en ligne", v("commande.achat_express") ? "achat express" : null, v("commande.relance_paniers") ? "paniers relancés" : null, v("commande.facture_societe") ? "facture société" : null].filter(Boolean).join(", ")}>
+                      <Alternative
+                        nom="vitrine.site_vitrine" legende="Le site" valeur={v("vitrine.site_vitrine") ? "1" : "0"}
+                        options={[
+                          { valeur: "0", titre: "Une boutique en ligne", conseil: "Conseillé", aide: "On commande sur le site : le panier, la commande, le paiement à la livraison." },
+                          { valeur: "1", titre: "Un site vitrine", aide: "Le catalogue, ses prix et son stock, sans panier ni commande : chaque fiche propose WhatsApp, l'appel ou l'e-mail. Les réglages ci-dessous attendent votre retour à la boutique." },
+                        ]}
+                      />
+                      <ul className="rg-inters" role="list">
+                        <Interrupteur cle="vitrine.prix_masques" ferme={ferme("vitrine.prix_masques")} valeur={Boolean(v("vitrine.prix_masques"))} titre="Masquer les prix"
+                          aide="Sur un site vitrine seulement : ni prix ni stock, ni sur les cartes ni sur les fiches. Pour des réalisations, du sur-mesure, des services : chaque fiche invite à vous écrire." />
+                      </ul>
+                      {ferme("commande.achat_express") !== undefined ? (
+                        <Verrou element="div" titre="Achat express" formule={ferme("commande.achat_express")!}
+                          aide="« Commander maintenant » à côté de « Ajouter au panier », depuis la fiche d'un produit." />
+                      ) : <Alternative
+                        nom="commande.achat_express" legende="Depuis la fiche d'un produit" valeur={v("commande.achat_express") ? "1" : "0"}
+                        options={[
+                          { valeur: "0", titre: "Par le panier", aide: "L'acheteur ajoute au panier, puis commande. Plusieurs articles, un seul colis." },
+                          { valeur: "1", titre: "Achat express en plus", aide: "« Commander maintenant » à côté de « Ajouter au panier » : cet article seul, droit à la commande. Plus rapide sur téléphone." },
+                        ]}
+                      />}
+                      {ferme("commande.facture_societe") !== undefined ? (
+                        <Verrou element="div" titre="Facture au nom d'une société" formule={ferme("commande.facture_societe")!}
+                          aide="L'acheteur demande, en commandant, une facture au nom de sa société." />
+                      ) : <Alternative
+                        nom="commande.facture_societe" legende="La facture" valeur={v("commande.facture_societe") ? "1" : "0"}
+                        options={[
+                          { valeur: "0", titre: "Au nom de la personne", aide: "La facture porte le nom de la personne qui commande. Une demande au téléphone se note quand même sur la fiche de la commande." },
+                          { valeur: "1", titre: "Au nom d'une société, sur demande", aide: "En commandant, l'acheteur peut demander une facture au nom de sa société : raison sociale, matricule fiscal, adresse de facturation. SkanFact la reçoit telle quelle." },
+                        ]}
+                      />}
+                      {ferme("commande.relance_paniers") !== undefined ? (
+                        <Verrou element="div" titre="Relance des paniers abandonnés" formule={ferme("commande.relance_paniers")!}
+                          aide="Le panier d'un acheteur connecté, relancé une fois par l'équipe, message prêt." />
+                      ) : <Alternative
+                        nom="commande.relance_paniers" legende="Un panier laissé sans commande" valeur={v("commande.relance_paniers") ? "1" : "0"}
+                        options={[
+                          { valeur: "0", titre: "Rien n'est gardé", aide: "Un panier non commandé reste dans le navigateur de l'acheteur, et nulle part ailleurs. Couper efface les paniers gardés." },
+                          { valeur: "1", titre: "Une relance possible", aide: "Le panier d'un acheteur connecté s'affiche une heure plus tard (Paniers) : l'équipe le relance une fois, message prêt. Il faut un compte pour commander ; le tunnel et la confidentialité le disent." },
+                        ]}
+                      />}
+                  </Pli>
+                  <Pli titre="La fidélité" etat={v("fidelite.actif") ? `Un bon tous les ${montantChamp(v("fidelite.palier_millimes") ?? 500000)} TND` : "Pas de programme"}>
+                      <Alternative
+                        nom="fidelite.actif" legende="La fidélité" valeur={v("fidelite.actif") ? "1" : "0"}
+                        options={[
+                          { valeur: "0", titre: "Pas de programme de fidélité", aide: "Les codes promo se donnent à la main (Promotions)." },
+                          { valeur: "1", titre: "Un bon à chaque palier d'achats", aide: "Quand les commandes livrées d'un client franchissent le palier ci-dessous, il reçoit un code de réduction personnel, à usage unique, valable 90 jours. Il le voit dans « Mon compte » ; vous, sur sa fiche." },
+                        ]}
+                      />
+                      {!promotionsOuvert ? (
+                        <p className="aide rg-fixe"><Icone nom="cle" taille={14} /> La fidélité donne des codes promo : elle attend le module Promotions, que SkanEcom ouvre sur demande. Allumée sans lui, elle ne fait rien.</p>
+                      ) : null}
+                      <div className="deux-colonnes">
+                        <div className="champ rg-court">
+                          <label htmlFor="fidelite_palier">Palier de fidélité <span className="facultatif">TND d&apos;achats livrés</span></label>
+                          <input id="fidelite_palier" name="fidelite.palier_millimes" inputMode="decimal" defaultValue={montantChamp(v("fidelite.palier_millimes") ?? 500000)} />
+                        </div>
+                        <div className="champ rg-court">
+                          <label htmlFor="fidelite_remise">Remise du bon <span className="facultatif">%</span></label>
+                          <input id="fidelite_remise" name="fidelite.remise_pourcentage" type="number" min={1} max={30} defaultValue={Number(v("fidelite.remise_pourcentage") ?? 5)} />
+                        </div>
+                      </div>
+                  </Pli>
+                  <Pli titre="Les limites" etat={Number(v("commande.expiration_heures") ?? 0) > 0 ? `Non confirmée : annulée après ${v("commande.expiration_heures")} h` : "Contre les robots et les commandes oubliées"}>
+                      <div className="champ rg-court">
+                        <label htmlFor="max_en_attente">Commandes en attente par numéro</label>
+                        <input id="max_en_attente" name="commande.max_en_attente" type="number" min={0} max={50} defaultValue={Number(v("commande.max_en_attente") ?? 3)} />
+                        <span className="aide">Au-delà, un même numéro ne commande plus tant que ses commandes ne sont pas confirmées ou annulées. 0 = sans limite.</span>
+                      </div>
+                      <div className="champ rg-court">
+                        <label htmlFor="max_par_visiteur">Commandes par heure depuis une même connexion</label>
+                        <input id="max_par_visiteur" name="commande.max_par_visiteur" type="number" min={0} max={1000} defaultValue={Number(v("commande.max_par_visiteur") ?? 10)} />
+                        <span className="aide">Contre les robots qui réservent votre stock. Une box ou un réseau mobile se partagent entre plusieurs clients : restez large. 0 = sans limite.</span>
+                      </div>
+                      <div className="champ rg-court">
+                        <label htmlFor="max_codes_par_visiteur">Codes de connexion par e-mail, par heure <span className="facultatif">depuis une même connexion</span></label>
+                        <input id="max_codes_par_visiteur" name="compte.max_codes_par_visiteur" type="number" min={0} max={1000} defaultValue={Number(v("compte.max_codes_par_visiteur") ?? 10)} />
+                        <span className="aide">Contre les robots qui font écrire à des boîtes au nom de votre boutique. Un client en demande un ou deux ; une box ou un réseau mobile se partagent : restez large. 0 = sans limite.</span>
+                      </div>
+                      <div className="deux-colonnes">
+                        <div className="champ rg-court">
+                          <label htmlFor="max_par_article">Pièces par article <span className="facultatif">dans une commande</span></label>
+                          <input id="max_par_article" name="commande.max_par_article" type="number" min={0} max={999} defaultValue={Number(v("commande.max_par_article") ?? 999)} />
+                        </div>
+                        <div className="champ rg-court">
+                          <label htmlFor="max_pieces">Pièces par commande</label>
+                          <input id="max_pieces" name="commande.max_pieces" type="number" min={0} max={49950} defaultValue={Number(v("commande.max_pieces") ?? 2000)} />
+                        </div>
+                      </div>
+                      <p className="aide">Au-delà, la commande en ligne est refusée et le client est invité à vous appeler. Le minimum de commande d&apos;un article passe toujours. 0 = sans plafond.</p>
+                      <div className="champ rg-court">
+                        <label htmlFor="expiration_heures">Annuler les commandes non confirmées après <span className="facultatif">heures</span></label>
+                        <input id="expiration_heures" name="commande.expiration_heures" type="number" min={0} max={720} defaultValue={Number(v("commande.expiration_heures") ?? 0)} />
+                        <span className="aide">Une commande reçue que personne ne confirme garde ses pièces de côté. Passé ce délai, elle est annulée d&apos;office : ses pièces reviennent en stock et le client est prévenu. Jamais pour une commande payée en ligne, une précommande qui attend son arrivage, une commande saisie par l&apos;équipe ou celle d&apos;un devis. 0 = jamais.</span>
+                      </div>
+                  </Pli>
                   <p className="aide rg-fixe">
-                    <Icone nom="cle" taille={14} /> Numéros de commande : <b className="font-medium">{prefixe || "préfixe automatique"}-{maintenant.getFullYear()}-00001</b> — réglé par SkanEcom.
+                    <Icone nom="cle" taille={14} />
+                    <span>{prefixe
+                      ? <>Vos commandes se numérotent <b className="font-medium">{prefixe}-{maintenant.getFullYear()}-00001</b> ; SkanEcom change ces premières lettres sur demande.</>
+                      : "Vos commandes se numérotent toutes seules. Pour les premières lettres de votre choix, demandez à SkanEcom."}</span>
                   </p>
                 </fieldset>
                 <Pied modifie={modifie} retour={retourDe("commandes")} />
@@ -632,6 +660,11 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
               <form action={action} method="post">
                 <input type="hidden" name="section" value="stock" />
                 <fieldset className="pile rg-corps" disabled={!modifie}>
+                  <div className="champ rg-court">
+                    <label htmlFor="stock-seuil">Me prévenir quand il reste <span className="facultatif">pièces, dans une taille ou une couleur</span></label>
+                    <input id="stock-seuil" name="stock.seuil_alerte" type="number" inputMode="numeric" min={0} max={1000} required defaultValue={Number(v("stock.seuil_alerte") ?? 2)} data-unite="pièces" />
+                    <span className="aide">« Stock bas » s&apos;affiche alors dans le catalogue et dans Aujourd&apos;hui. Vous n&apos;avez que deux ou trois pièces par taille ? Mettez 1. À 0, seulement quand il n&apos;y en a plus. Les articles que vous avez réglés vous-même gardent leur chiffre.</span>
+                  </div>
                   <Alternative
                     nom="stock.retour_au_colis_revenu" legende="Un colis refusé à la livraison" valeur={v("stock.retour_au_colis_revenu") ? "1" : "0"}
                     options={[
@@ -642,7 +675,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                   <Alternative
                     nom="stock.lieux" legende="Où est rangé le stock" valeur={v("stock.lieux") ? "1" : "0"}
                     options={[
-                      { valeur: "0", titre: "Un seul stock", aide: "Tout est au même endroit : une quantité par déclinaison, rien de plus à tenir." },
+                      { valeur: "0", titre: "Un seul stock", aide: "Tout est au même endroit : une quantité par taille ou couleur, rien de plus à tenir." },
                       { valeur: "1", titre: "Plusieurs lieux (dépôt, magasin, réserve)", aide: "Vous nommez vos lieux dans Stock → Lieux. Chaque réception, inventaire ou casse se fait dans un lieu, et vous transférez des pièces de l'un à l'autre. La vitrine vend toujours le total." },
                     ]}
                   />
@@ -650,7 +683,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     nom="achats.suivi" legende="Les achats" valeur={v("achats.suivi") ? "1" : "0"}
                     options={[
                       { valeur: "0", titre: "Seulement les prix de vente", aide: "Le backoffice ne parle ni de prix d'achat ni de marge. Un arrivage reçu en partie se clôt sur ce qui est venu." },
-                      { valeur: "1", titre: "Prix d'achat, marges et fournisseurs", aide: "Un prix d'achat HT par déclinaison (moyen, recalculé à chaque arrivage), la marge de chaque commande et du mois, la valeur du stock, vos fournisseurs. Un arrivage reçu en partie laisse un reliquat attendu. Visible du propriétaire et de l'administrateur seulement." },
+                      { valeur: "1", titre: "Prix d'achat, marges et fournisseurs", aide: "Un prix d'achat HT par version (moyen, recalculé à chaque arrivage), la marge de chaque commande et du mois, la valeur du stock, vos fournisseurs. Un arrivage reçu en partie laisse un reliquat attendu. Visible du propriétaire et de l'administrateur seulement." },
                     ]}
                   />
                 </fieldset>
@@ -777,9 +810,10 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     <ul className="rg-inters" role="list">
                       <Interrupteur cle="livraison.supplement_poids" valeur={auPoids} titre="Supplément selon le poids du colis"
                         aide="Le supplément de sa tranche (plus bas) s'ajoute au tarif. La livraison offerte reste offerte, supplément compris." />
-                      <Interrupteur cle="livraison.seuil_apres_remise" valeur={Boolean(v("livraison.seuil_apres_remise"))}
+                      {/* Sans codes promo dans la formule, ce réglage ne parle de rien. */}
+                      {promotionsOuvert ? <Interrupteur cle="livraison.seuil_apres_remise" valeur={Boolean(v("livraison.seuil_apres_remise"))}
                         titre="La livraison offerte se juge après le code promo"
-                        aide="Éteint : le seuil compte les articles avant la remise d'un code (310 TND d'articles, 20 TND de remise : livraison offerte dès 300). Allumé : il compte ce que le client paie (290 TND : la livraison est payée)." />
+                        aide="Éteint : le seuil compte les articles avant la remise d'un code (310 TND d'articles, 20 TND de remise : livraison offerte dès 300). Allumé : il compte ce que le client paie (290 TND : la livraison est payée)." /> : null}
                     </ul>
                   </fieldset>
                   <Pied modifie={modifie} retour={retourDe("livraison")} />
@@ -793,7 +827,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                   ? "Chaque zone a son tarif et son délai, annoncés à l'acheteur dès qu'il choisit son gouvernorat."
                   : "Préparées ici, leur tarif ne s'applique qu'avec « Tarif par zone » (ci-dessus). Leur délai, lui, est déjà annoncé à l'acheteur."}>
                 <details className="rg-pli rg-eteignable" data-reste-ouvert data-eteinte={parZone ? undefined : ""} open={parZone || messages.dans === "zones" ? true : undefined}>
-                  <summary className="btn btn-second btn-petit">{e.zones.length ? `Les ${e.zones.length} zones préparées` : "Préparer des zones"}</summary>
+                  <summary className="btn btn-second btn-petit">{e.zones.length ? e.zones.length > 1 ? `Les ${e.zones.length} zones` : "Votre zone" : "Préparer des zones"}</summary>
                   <ul className="rg-zones" role="list">
                     {e.zones.map((z) => (
                       <li key={z.id} className="rg-zone">
@@ -904,8 +938,8 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                   : "Préparées ici, les tranches ne s'appliquent qu'avec « Supplément selon le poids du colis » (ci-dessus)."}>
                 {sansPoids ? (
                   <p className={`message ${auPoids ? "rg-manque" : ""} rg-poids-manque`} role="note">
-                    {sansPoids} déclinaison{sansPoids > 1 ? "s actives" : " active"} sans poids : {sansPoids > 1 ? "elles comptent" : "elle compte"} pour 0 kg.{" "}
-                    <a href={`/gestion/${slug}/produits/saisie?manque=poids`}>{sansPoids > 1 ? `Peser les ${sansPoids} déclinaisons sans poids` : "Peser la déclinaison sans poids"}</a>
+                    {sansPoids} version{sansPoids > 1 ? "s actives" : " active"} sans poids : {sansPoids > 1 ? "elles comptent" : "elle compte"} pour 0 kg.{" "}
+                    <a href={`/gestion/${slug}/produits/saisie?manque=poids`}>{sansPoids > 1 ? `Peser les ${sansPoids} versions sans poids` : "Peser la version sans poids"}</a>
                   </p>
                 ) : null}
                 <fieldset className="rg-tranches rg-eteignable" data-eteinte={auPoids ? undefined : ""} disabled={!modifie}>
@@ -1033,7 +1067,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                           <input id="retrait_delai" name="retrait.delai_heures" type="number" min={1} max={720} inputMode="numeric" defaultValue={Number(v("retrait.delai_heures") ?? 24)} />
                           <span>heures</span>
                         </span>
-                        <span className="aide">Le temps de préparer une commande confirmée. L&apos;acheteur lit « prête sous 2 heures ».</span>
+                        <span className="aide">Le temps de préparer une commande confirmée. L&apos;acheteur lit : « {t.commande.pretSous(Number(v("retrait.delai_heures") ?? 24))} ».</span>
                       </div>
                     </fieldset>
                     <Pied modifie={modifie} retour={retourDe("retrait")} />
@@ -1094,7 +1128,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
             <Section id="transporteur" titre="Transporteur connecté" retour={retourDe("transporteur")}
               etat={tr ? <span className={tr.mode === "reel" ? "ui-etat ui-etat-point ui-etat-vert" : "ui-etat ui-etat-point ui-etat-ambre"}>{tr.mode === "reel" ? "Réel" : "Essai"}</span> : null}
               description="Avec votre compte chez un transporteur, « Créer le colis » sur une commande à préparer le crée chez lui et relève le numéro de suivi. Sans transporteur branché, rien ne change : vous l'écrivez à la main.">
-              <CompteTransporteur t={tr} simulation={simulation} action={`/gestion/${slug}/reglages/transporteur`} />
+              <CompteTransporteur t={tr} simulation={simulation} action={`/gestion/${slug}/reglages/transporteur`} assistance={`/gestion/${slug}/assistance/nouveau`} />
             </Section>
           ) : null}
           {groupe === "paiement" && k ? (
@@ -1108,19 +1142,19 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
           {/* ---------------- Fonctions de la vitrine ---------------- */}
           {groupe === "vitrine" ? (
             <Section id="vitrine" titre="Ce que la vitrine propose"
-              description={`${compteAllumees(allumees, fonctions.length)}. Chacune s'allume ou se coupe ici, la vitrine suit aussitôt.`}>
+              description={`${compteAllumees(allumees, possibles.length, possibles.length < fonctions.length)}. Chacune s'allume ou se coupe ici, la vitrine suit aussitôt.`}>
               <form action={action} method="post">
                 <input type="hidden" name="section" value="vitrine" />
                 <fieldset className="pile rg-corps" disabled={!modifie}>
                   <h3 className="rg-sous-titre">Pour trouver une pièce</h3>
                   <ul className="rg-inters" role="list">
                     <Interrupteur cle="catalogue.recherche_phrase" ferme={ferme("catalogue.recherche_phrase")} valeur={Boolean(v("catalogue.recherche_phrase"))} titre="Recherche en phrase"
-                      aide="« Valise cabine noire à moins de 200 dinars » : la recherche en tire le rayon, la taille, la couleur et le prix, les montre au client et filtre d'après eux. Elle ne comprend que vos rayons et vos déclinaisons ; le client peut toujours chercher mot pour mot." />
+                      aide="« Valise cabine noire à moins de 200 dinars » : la recherche en tire le rayon, la taille, la couleur et le prix, les montre au client et filtre d'après eux. Elle ne comprend que vos rayons et vos versions ; le client peut toujours chercher mot pour mot." />
                   </ul>
                   <h3 className="rg-sous-titre">Sur les fiches et les cartes</h3>
                   <ul className="rg-inters" role="list">
                     <Interrupteur cle="catalogue.afficher_prix_barres" ferme={ferme("catalogue.afficher_prix_barres")} valeur={Boolean(v("catalogue.afficher_prix_barres"))} titre="Afficher les prix barrés"
-                      aide="L'ancien prix, barré, à côté du prix payé — pour les déclinaisons qui en ont un." />
+                      aide="L'ancien prix, barré, à côté du prix payé, pour les versions qui en ont un." />
                     <Interrupteur cle="catalogue.ajout_carte" ferme={ferme("catalogue.ajout_carte")} valeur={Boolean(v("catalogue.ajout_carte"))} titre="Ajouter au panier depuis la carte"
                       aide="Un « + » sur la photo de chaque carte met la pièce au panier sans ouvrir sa fiche ; s'il y a un choix (taille, couleur, format : huit au plus), il se fait sur la photo." />
                     <Interrupteur cle="catalogue.marque_carte" ferme={ferme("catalogue.marque_carte")} valeur={Boolean(v("catalogue.marque_carte"))} titre="Marque sur les cartes"
@@ -1128,7 +1162,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     <Interrupteur cle="catalogue.filtres_rapides" ferme={ferme("catalogue.filtres_rapides")} valeur={Boolean(v("catalogue.filtres_rapides"))} titre="Filtre rapide au-dessus des listes"
                       aide="La pointure, la taille ou le format, en pastilles au-dessus de chaque rayon : un geste pour ne voir que sa pointure, sans ouvrir les filtres. (Les structures Éditoriale, Bento, Immersif.)" />
                     <Interrupteur cle="catalogue.guide_pointures" ferme={ferme("catalogue.guide_pointures")} valeur={Boolean(v("catalogue.guide_pointures"))} titre="Guide des pointures"
-                      aide="Sur la fiche d'un soulier (une déclinaison « pointure »), sous le choix de la pointure : la longueur de pied de chaque pointure, et comment se mesurer." />
+                      aide="Sur la fiche d'un soulier (une version « pointure »), sous le choix de la pointure : la longueur de pied de chaque pointure, et comment se mesurer." />
                     <Interrupteur cle="catalogue.achetes_ensemble" ferme={ferme("catalogue.achetes_ensemble")} valeur={Boolean(v("catalogue.achetes_ensemble"))} titre="Souvent achetés ensemble"
                       aide="Sous la fiche et dans le tiroir du panier, les pièces que vos clients prennent avec celle-ci, d'après les commandes des six derniers mois." />
                     <Interrupteur cle="catalogue.favoris" ferme={ferme("catalogue.favoris")} valeur={Boolean(v("catalogue.favoris"))} titre="Les favoris"
@@ -1219,18 +1253,18 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                   <div className="grille-champs">
                     <div className="champ">
                       <label htmlFor="instagram">Instagram <span className="discret">(facultatif)</span></label>
-                      <input id="instagram" name="contact.instagram" defaultValue={texteDe("contact.instagram")} maxLength={200} placeholder="@votre.boutique" />
+                      <input id="instagram" name="contact.instagram" defaultValue={texteDe("contact.instagram")} maxLength={500} placeholder="@votre.boutique" />
                     </div>
                     <div className="champ">
                       <label htmlFor="facebook">Facebook <span className="discret">(facultatif)</span></label>
-                      <input id="facebook" name="contact.facebook" defaultValue={texteDe("contact.facebook")} maxLength={200} placeholder="votre.boutique" />
+                      <input id="facebook" name="contact.facebook" defaultValue={texteDe("contact.facebook")} maxLength={500} placeholder="votre.boutique" />
                     </div>
                     <div className="champ">
                       <label htmlFor="tiktok">TikTok <span className="discret">(facultatif)</span></label>
-                      <input id="tiktok" name="contact.tiktok" defaultValue={texteDe("contact.tiktok")} maxLength={200} placeholder="@votre.boutique" />
+                      <input id="tiktok" name="contact.tiktok" defaultValue={texteDe("contact.tiktok")} maxLength={500} placeholder="@votre.boutique" />
                     </div>
                   </div>
-                  <span className="aide rg-aide-reseaux">Le compte (« @votre.boutique ») ou l&apos;adresse du profil : au pied de page et sur la page Contact.</span>
+                  <span className="aide rg-aide-reseaux">Votre compte (« @votre.boutique »), ou le lien que l&apos;application donne avec « Partager le profil » : collez-le tel quel. Au pied de page et sur la page Contact.</span>
                 </fieldset>
                 <Pied modifie={modifie} retour={retourDe("contact")} />
               </form>
@@ -1507,7 +1541,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     </div>
                     <div className="champ">
                       <label htmlFor="matricule">Matricule fiscal</label>
-                      <input id="matricule" name="legal.matricule_fiscal" defaultValue={texteDe("legal.matricule_fiscal")} maxLength={300} placeholder="Ex. 1234567/A/M/000" autoComplete="off" />
+                      <input id="matricule" name="legal.matricule_fiscal" defaultValue={texteDe("legal.matricule_fiscal")} maxLength={300} placeholder="Ex. 1234567A/M/000" autoComplete="off" />
                     </div>
                   </div>
                   <div className="champ">
@@ -1518,7 +1552,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                   <div className="grille-champs">
                     <div className="champ">
                       <label htmlFor="retractation">Délai de rétractation <span className="discret">jours ouvrables</span></label>
-                      <input id="retractation" name="legal.retractation_jours" type="number" min={10} max={60} defaultValue={Number(v("legal.retractation_jours") ?? 10)} />
+                      <input id="retractation" name="legal.retractation_jours" type="number" min={10} max={60} data-unite="jours" defaultValue={Number(v("legal.retractation_jours") ?? 10)} />
                       <span className="aide">Dix au moins (loi n° 2000-83), à compter de la réception.</span>
                     </div>
                     <div className="champ">
@@ -1580,10 +1614,10 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
 
           {/* Le journal : celui de la page, ou tout entier (« Vos données » n'a pas de réglage : pas de journal). */}
           {groupe === "donnees" ? null : groupe === "journal" ? (
-            <Journal lignes={journalDe(null)} titre="Tous les changements"
+            <Journal nomDe={nomDe} lignes={journalDe(null)} titre="Tous les changements"
               vide="Aucun changement : la boutique suit les réglages de départ de SkanEcom." zones={zonesParId} gouvernorats={gouvParCode} maintenant={maintenant} />
           ) : (
-            <Journal lignes={journalDe(groupe)} titre="Derniers changements ici" lienTout={lien("journal")} max={6}
+            <Journal nomDe={nomDe} lignes={journalDe(groupe)} titre="Derniers changements ici" lienTout={lien("journal")} max={6}
               vide="Rien n'a changé ici : les réglages de départ de SkanEcom." zones={zonesParId} gouvernorats={gouvParCode} maintenant={maintenant} />
           )}
         </div>
@@ -1593,9 +1627,10 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
 }
 
 /** « Aucune fonction allumée sur 9 », « 1 fonction allumée sur 9 », « 3 fonctions… ». */
-function compteAllumees(n: number, total: number): string {
-  if (n === 0) return `Aucune fonction allumée sur ${total}`;
-  return `${n} fonction${n > 1 ? "s" : ""} allumée${n > 1 ? "s" : ""} sur ${total}`;
+function compteAllumees(n: number, total: number, limitees = false): string {
+  const sur = limitees ? `sur les ${total} de votre formule` : `sur ${total}`;
+  if (n === 0) return `Aucune fonction allumée ${sur}`;
+  return `${n} fonction${n > 1 ? "s" : ""} allumée${n > 1 ? "s" : ""} ${sur}`;
 }
 
 /** Le compte Konnect de la boutique (public.gestion_konnect). */
@@ -1678,7 +1713,7 @@ function CompteKonnect({ k, action }: { k: EtatKonnect; action: string }) {
 /** Le transporteur connecté de la boutique (public.gestion_transporteur). */
 type EtatTransporteur = { transporteur: string; cle_fin: string | null; mode: "essai" | "reel"; branche_le: string };
 
-function CompteTransporteur({ t, simulation, action }: { t: EtatTransporteur | null; simulation: boolean; action: string }) {
+function CompteTransporteur({ t, simulation, action, assistance }: { t: EtatTransporteur | null; simulation: boolean; action: string; assistance: string }) {
   if (t) {
     const a = TRANSPORTEURS[t.transporteur as CodeTransporteur];
     return (
@@ -1692,6 +1727,20 @@ function CompteTransporteur({ t, simulation, action }: { t: EtatTransporteur | n
           <input type="hidden" name="geste" value="retirer" />
           <button type="submit" className="btn btn-second">Retirer le transporteur</button>
         </form>
+      </div>
+    );
+  }
+  // Aucun n'est encore relié : ni clé d'API, ni mode, ni « Brancher » (une commerçante de l'alpha en a eu peur, 23/12).
+  if (!simulation && !Object.entries(TRANSPORTEURS).some(([code, a]) => code !== "simulation" && a.relie)) {
+    return (
+      <div className="rg-corps pile">
+        <p className="m-0">
+          Bientôt : {Object.entries(TRANSPORTEURS).filter(([code]) => code !== "simulation").map(([, a]) => a.nom).join(", ")}.
+          D&apos;ici là, rien à faire : le transporteur et le numéro de suivi s&apos;écrivent sur chaque commande, au moment de l&apos;expédier.
+        </p>
+        <p className="m-0">
+          <Link className="lien" href={`${assistance}?${new URLSearchParams({ categorie: "question", sujet: "Mon transporteur", texte: "Bonjour, je travaille avec ce transporteur : " })}`}>Dites-nous lequel est le vôtre</Link>, on commence par lui.
+        </p>
       </div>
     );
   }

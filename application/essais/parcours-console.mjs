@@ -2037,7 +2037,7 @@ await etape("facturation : l'abonnement — le contrat déjà fait à l'écran, 
   verifie((await page.locator("body").innerText()).includes(e.numero), `la facture ${e.numero} se lit dans l'onglet`);
   await capture(page, "console-facturation-abonnement");
   await clic(page, abonnement.getByRole("button", { name: "Suspendre l'abonnement" }));
-  await page.getByText("Abonnement suspendu", { exact: false }).waitFor();
+  await page.getByText("Abonnement suspendu", { exact: false }).first().waitFor();
   verifie((await gesteSkanFact("echoir", { contrat: lien.contrat })).emise === false, "suspendu : SkanFact n'émet plus rien");
 });
 

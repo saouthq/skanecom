@@ -250,7 +250,7 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
           </section>
         ))}
         {visibles.length === 0 ? (
-          <p className="discret rc-rien">{cherche ? `Aucun produit ne correspond à « ${filtre} ».` : epuisees ? "Aucune déclinaison épuisée." : "Aucune rupture ni stock bas : cherchez les produits attendus par leur nom ou leur référence."}</p>
+          <p className="discret rc-rien">{cherche ? `Aucun produit ne correspond à « ${filtre} ».` : epuisees ? "Aucune version épuisée." : "Aucune rupture ni stock bas : cherchez les produits attendus par leur nom ou leur référence."}</p>
         ) : null}
       </div>
 
@@ -260,7 +260,7 @@ export function FormArrivage({ action, produits, arrivage, aujourdhui, suffixe, 
             "Tapez les quantités attendues."
           ) : (
             <>
-              <b className="tabular-nums">{pieces}</b> pièce{pieces > 1 ? "s" : ""} sur <b className="tabular-nums">{saisies.length}</b> déclinaison{saisies.length > 1 ? "s" : ""}
+              <b className="tabular-nums">{pieces}</b> pièce{pieces > 1 ? "s" : ""} sur <b className="tabular-nums">{saisies.length}</b> version{saisies.length > 1 ? "s" : ""}
               {montant > 0 ? <span> · <b className="tabular-nums">{montant.toLocaleString("fr-FR", { minimumFractionDigits: 3, maximumFractionDigits: 3 })}</b> TND</span> : null}
               {aPrecommander ? <span className="discret"> · {aPrecommander} épuisée{aPrecommander > 1 ? "s" : ""}</span> : null}
             </>

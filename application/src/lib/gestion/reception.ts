@@ -17,8 +17,8 @@ const MESSAGES: Record<string, string> = {
   role: "Seuls le propriétaire, l'administrateur et la préparation reçoivent la marchandise.",
   lignes: "Indiquez au moins une quantité reçue.",
   quantite: "Une quantité est illisible : un nombre entier de pièces, de 1 à 100 000.",
-  variante: "Une déclinaison a été retirée de la vente entre-temps : la liste est à jour.",
-  double: "Une déclinaison apparaît deux fois.",
+  variante: "Une version a été retirée de la vente entre-temps : la liste est à jour.",
+  double: "Une version apparaît deux fois.",
   commentaire: "La note est trop longue (300 caractères).",
 };
 

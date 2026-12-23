@@ -300,7 +300,7 @@ const peut = (role: Role, roles: Role[]) => roles.includes(role);
 const CONFIRMER: Role[] = PEUT_CONFIRMER;
 
 /** Ce que l'équipe sait du client — pourquoi il est surveillé ou bloqué, la note de sa fiche : à lire avant d'appeler, de préparer, de livrer. */
-function ASavoir({ client, maintenant, titre }: { client: NonNullable<Fiche["client"]>; maintenant: Date; titre?: string }) {
+function ASavoir({ client, nomDe, maintenant, titre }: { client: NonNullable<Fiche["client"]>; nomDe: (qui: string | null | undefined) => string | null | undefined; maintenant: Date; titre?: string }) {
   const v = client.niveau_risque !== "normal" ? client.vigilance : null;
   // Ses refus à la porte : à dire avant d'appeler, pas seulement dans la colonne d'à côté.
   const refus = client.nb_refus > 0 ? client.nb_refus : 0;
@@ -314,7 +314,7 @@ function ASavoir({ client, maintenant, titre }: { client: NonNullable<Fiche["cli
           <Icone nom="alerte" taille={16} />
           <span>
             <strong>{niveau}</strong>{v?.motif ? <> : {v.motif}</> : null}
-            {v ? <span className="bo-a-savoir-meta">{v.auteur ? `${v.auteur} · ` : ""}{quand(v.le, maintenant)}</span> : null}
+            {v ? <span className="bo-a-savoir-meta">{v.auteur ? `${nomDe(v.auteur)} · ` : ""}{quand(v.le, maintenant)}</span> : null}
           </span>
         </p>
       ) : null}
@@ -799,7 +799,7 @@ export default async function FicheCommande({
                         ? <>Appelez {prenom} pour confirmer la commande et le moment du retrait au magasin, puis notez le résultat.</>
                         : <>Appelez {prenom} pour confirmer l&apos;adresse et la disponibilité, puis notez le résultat.</>}
                     </p>
-                    {f.client ? <ASavoir client={f.client} maintenant={maintenant} titre="À savoir avant d'appeler" /> : null}
+                    {f.client ? <ASavoir nomDe={nomDe} client={f.client} maintenant={maintenant} titre="À savoir avant d'appeler" /> : null}
                     {!retrait && !f.sur_place ? (
                       /* L'adresse à relire au client pendant l'appel : sous les yeux, pas quatre écrans plus bas. */
                       <div className="bo-adresse-appel">
@@ -1133,7 +1133,7 @@ export default async function FicheCommande({
                 ) : null}
                 {colisPerdu ? <p className="bo-action-aide">Colis perdu, constaté {quand(colisPerdu, maintenant)} : ses pièces n&apos;ont pas été remises en stock.</p> : null}
                 {retoursClient ? (
-                  <RetourClient action={action} retours={retoursClient} peutRetourner={peut(role, LIVRER)} annulable={retourAnnulable}
+                  <RetourClient action={action} retours={{ ...retoursClient, retours: retoursClient.retours.map((x) => ({ ...x, auteur: nomDe(x.auteur) })), remboursements: retoursClient.remboursements.map((x) => ({ ...x, auteur: nomDe(x.auteur) })) }} peutRetourner={peut(role, LIVRER)} annulable={retourAnnulable}
                                 erreur={messages.geste === "retour" ? messages.erreur ?? null : null} />
                 ) : null}
               </section>
@@ -1338,7 +1338,7 @@ export default async function FicheCommande({
                     {(() => { const p = pastilleConfiance(f.client.niveau_risque); return p ? <span className={p.classe}>{p.texte}</span> : null; })()}
                   </p>
                   {/* À confirmer, l'étape d'appel le dit déjà ; ensuite, c'est ici que le préparateur le lit. */}
-                  {aConfirmer && peut(role, CONFIRMER) ? null : <ASavoir client={f.client} maintenant={maintenant} />}
+                  {aConfirmer && peut(role, CONFIRMER) ? null : <ASavoir nomDe={nomDe} client={f.client} maintenant={maintenant} />}
                   <p className="text-petit discret mt-3 bo-client-depuis">
                     Client depuis le {new Date(f.client.depuis).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" })}
                     {ecranFerme(boutique, `/gestion/${slug}/clients`) ? null : (

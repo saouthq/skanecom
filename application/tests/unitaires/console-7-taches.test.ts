@@ -20,6 +20,7 @@ type TourL = Tour & { restants: number };
 type BilanSf = { faits: number; refuses: number; plus_tard: number; coupee: boolean };
 
 const vraisCommandes = { ...(await import("@/lib/courriels/commandes")) };
+const vraisEquipe = { ...(await import("@/lib/courriels/equipe")) };
 const vraiSkanfact = { ...(await import("@/lib/gestion/skanfact")) };
 const vraieLettre = { ...(await import("@/lib/courriels/lettre")) };
 const vraiIndexNow = { ...(await import("@/lib/indexnow")) };
@@ -33,6 +34,7 @@ mock.module("@/lib/indexnow", () => ({ ...vraiIndexNow, tourIndexNow: async () =
 mock.module("@/lib/search-console", () => ({ ...vraieSearchConsole, tourSearchConsole: async () => tourRef.search_console() }));
 
 let toursCourriels: (() => Tour)[] = [];
+let toursEquipe: (() => Tour)[] = [];
 let toursLettres: (() => TourL)[] = [];
 let envoisSf: { id: string; options: { max?: number; budgetMs?: number } }[] = [];
 let bilanSf: (id: string) => BilanSf = () => ({ faits: 0, refuses: 0, plus_tard: 0, coupee: false });
@@ -46,6 +48,10 @@ mock.module("@/lib/courriels/commandes", () => ({
     const f = toursCourriels.shift();
     return f ? f() : { partis: 0, essayes: 0, raison: null, erreur: null };
   },
+}));
+mock.module("@/lib/courriels/equipe", () => ({
+  ...vraisEquipe,
+  tourCourrielsEquipe: async () => toursEquipe.shift()?.() ?? { partis: 0, essayes: 0, raison: null, erreur: null },
 }));
 mock.module("@/lib/gestion/skanfact", () => ({
   ...vraiSkanfact,
@@ -67,6 +73,7 @@ const { viderFiles } = await import("@/lib/console/taches");
 
 afterAll(() => {
   mock.module("@/lib/courriels/commandes", () => vraisCommandes);
+  mock.module("@/lib/courriels/equipe", () => vraisEquipe);
   mock.module("@/lib/gestion/skanfact", () => vraiSkanfact);
   mock.module("@/lib/courriels/lettre", () => vraieLettre);
   mock.module("@/lib/indexnow", () => vraiIndexNow);
@@ -94,6 +101,7 @@ beforeEach(() => {
   expirees = 0;
   erreurExpirer = null;
   toursCourriels = [];
+  toursEquipe = [];
   toursLettres = [];
   envoisSf = [];
   appelsCourriels = [];
@@ -192,6 +200,13 @@ describe("viderFiles — les e-mails de commande", () => {
     expect(notes("courriels")[0]).toMatchObject({ p_ok: false, p_detail: "base indisponible" });
     expect(b.skanfact.faits).toBe(2);
     expect(b.lettres.faits).toBe(5);
+  });
+
+  test("les demandes de compte pro et de devis (à l'équipe) partent dans le même passage, comptées avec les e-mails", async () => {
+    toursCourriels = [tour(2, 2)];
+    toursEquipe = [tour(1, 2, { raison: "Boîte pleine" })];
+    const b = await viderFiles("console");
+    expect(b.courriels).toEqual({ faits: 3, echecs: 1, raison: "Boîte pleine" });
   });
 
   test("ce qui est levé sans être une erreur est dit tel quel, coupé à 300 caractères", async () => {

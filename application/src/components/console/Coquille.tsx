@@ -44,9 +44,9 @@ export function initiales(texte: string): string {
   return i.toUpperCase();
 }
 
-function Navigation({ groupes }: { groupes: GroupeCoquille[] }) {
+function Navigation({ groupes, bas = false }: { groupes: GroupeCoquille[]; /** Posée sous l'autre, toujours à l'écran. */ bas?: boolean }) {
   return (
-    <nav className="app-nav" aria-label="Navigation principale">
+    <nav className={bas ? "app-nav app-nav-bas" : "app-nav"} aria-label={bas ? "Équipe, réglages et assistance" : "Navigation principale"}>
       {groupes.map((g, i) => (
         <div key={g.titre ?? i} className="app-nav-groupe">
           {g.titre ? <p className="app-nav-titre">{g.titre}</p> : null}
@@ -105,7 +105,7 @@ function Onglets({ liens }: { liens: LienCoquille[] }) {
   );
 }
 
-export function Coquille({ accueil, titre, sousTitre, logo, changer, groupes, onglets, email, nom, role, compte, bandeau, recherche, rechercheCompacte, palette, signalMenu, children }: {
+export function Coquille({ accueil, titre, sousTitre, logo, changer, groupes, groupesBas = [], onglets, email, nom, role, compte, bandeau, recherche, rechercheCompacte, palette, signalMenu, children }: {
   /** Au téléphone, un point sur le bouton du menu : une rubrique qui n'est pas dans la barre du bas attend (dit en clair). */
   signalMenu?: string | null;
   accueil: string;
@@ -115,6 +115,8 @@ export function Coquille({ accueil, titre, sousTitre, logo, changer, groupes, on
   logo: React.ReactNode;
   changer?: { href: string; libelle: string };
   groupes: GroupeCoquille[];
+  /** À l'ordinateur, ce qui reste en bas du menu quand le reste défile. */
+  groupesBas?: GroupeCoquille[];
   /** Sur téléphone, les quatre ou cinq destinations du quotidien, en bas. */
   onglets?: LienCoquille[];
   email: string;
@@ -156,6 +158,7 @@ export function Coquille({ accueil, titre, sousTitre, logo, changer, groupes, on
         </div>
         {recherche ? <div className="app-cote-recherche">{recherche}</div> : null}
         <Navigation groupes={groupes} />
+        {groupesBas.length ? <Navigation groupes={groupesBas} bas /> : null}
         <Compte email={email} nom={nom} role={role} compte={compte} />
       </aside>
 
@@ -167,7 +170,7 @@ export function Coquille({ accueil, titre, sousTitre, logo, changer, groupes, on
             <Icone nom="menu" taille={20} />
           </summary>
           <div className="app-menu-feuille">
-            <Navigation groupes={changer ? [...groupes, { liens: [{ href: changer.href, libelle: changer.libelle, icone: "selecteur", exact: true }] }] : groupes} />
+            <Navigation groupes={changer ? [...groupes, ...groupesBas, { liens: [{ href: changer.href, libelle: changer.libelle, icone: "selecteur", exact: true }] }] : [...groupes, ...groupesBas]} />
             <Compte email={email} nom={nom} role={role} compte={compte} />
           </div>
         </MenuMobile>

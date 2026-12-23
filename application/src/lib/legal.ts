@@ -62,6 +62,19 @@ export function identiteLegale(cadre: Cadre): IdentiteLegale {
   };
 }
 
+/** « Khelil Matériaux SARL » avec la forme « SARL » : le nom la porte déjà, on ne la répète pas. */
+export function nomJuridique(id: Pick<IdentiteLegale, "raisonSociale" | "forme">): string | null {
+  if (!id.raisonSociale || !id.forme) return id.raisonSociale;
+  const nu = (t: string) => t.toLowerCase().normalize("NFD").replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
+  return ` ${nu(id.raisonSociale)} `.includes(` ${nu(id.forme)} `) ? id.raisonSociale : `${id.raisonSociale}, ${id.forme}`;
+}
+
+/** La date en tête d'une page légale : le dernier réglage qui la change (public.vitrine_version_legale),
+ *  jamais avant le modèle ; illisible, celle du modèle. */
+export function versionAffichee(dernier: unknown): string {
+  return typeof dernier === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dernier) && dernier > MODELE_LEGAL ? dernier : MODELE_LEGAL;
+}
+
 /** Les champs de l'identité légale qui manquent encore (pour le backoffice). */
 export const CHAMPS_LEGAUX = [
   { cle: "legal.raison_sociale", libelle: "raison sociale" },

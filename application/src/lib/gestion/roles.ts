@@ -51,7 +51,7 @@ export function rolesProposes(plusieursLieux: boolean, portes: string[]) {
 }
 
 // La coquille, l'assistance, son compte : à toute l'équipe.
-const COMMUNS = ["", "aujourdhui", "commandes", "assistance", "compte", "annonces", "entree", "palette", "veille"];
+const COMMUNS = ["", "aujourdhui", "commandes", "assistance", "compte", "annonces", "entree", "palette", "veille", "voir"];
 const ECRANS = {
   comptable: [...COMMUNS, "encaissements", "tableau", "skanfact", "export"],
   vendeur: [...COMMUNS, "bordereaux", "produits", "stock"],

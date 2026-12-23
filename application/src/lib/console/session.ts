@@ -1,5 +1,6 @@
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { enFond } from "@/lib/en-fond";
 import { parRequete } from "@/lib/par-requete";
 import { createServerClient } from "@supabase/ssr";
 import type { User } from "@supabase/supabase-js";
@@ -239,12 +240,24 @@ export async function exigeMembre(slug: string): Promise<{ user: User; boutique:
     if (a.etat === "aucune") redirect("/refuse");
     notFound();
   }
+  if (!boutique.support_jusqu_a) noterVu(a.user.id, boutique.boutique_id);
   // Un écran que ce rôle n'ouvre pas : retour à « Aujourd'hui », qui dit lequel (lib/gestion/roles.ts).
   // Un geste envoyé (POST) n'est pas renvoyé d'ici : la base le refuse, et l'écran dit pourquoi.
   const h = await headers();
   const ferme = h.get(EN_TETE_GESTE) ? null : ecranFerme(boutique, h.get(EN_TETE_CHEMIN) ?? "");
   if (ferme) redirect(`/gestion/${slug}/aujourdhui?reserve=${ferme}`);
   return { user: a.user, boutique, boutiques: a.etat === "ok" ? a.boutiques : [] };
+}
+
+/* « Vu à » dans la page Équipe suit les pages ouvertes, pas l'heure de la connexion (migration …_equipe_prevenue).
+   En fond, et une fois par minute au plus et par personne : un appel de moins sur les cinquante d'un Worker gratuit. */
+const vus = new Map<string, number>();
+function noterVu(userId: string, boutiqueId: string): void {
+  const cle = `${userId}:${boutiqueId}`;
+  if (Date.now() - (vus.get(cle) ?? 0) < 60_000) return;
+  if (vus.size > 500) vus.clear();
+  vus.set(cle, Date.now());
+  enFond(clientSession().then((sb) => sb.rpc("gestion_vu", { p_boutique_id: boutiqueId })));
 }
 
 export const estAdministrateur = parRequete("console.estAdministrateur", async function estAdministrateur(userId: string): Promise<boolean> {

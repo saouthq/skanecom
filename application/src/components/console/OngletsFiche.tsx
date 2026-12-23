@@ -76,6 +76,8 @@ export function OngletsFiche({ produit, onglets, cote }: { produit: string; ongl
       // Dans un geste (mouvement de stock, transfert), choisir son type ou son lieu n'est pas encore
       // une saisie : rien n'est « à enregistrer » tant qu'aucun nombre ni commentaire n'est tapé.
       const c = e.target as HTMLElement;
+      // Des photos choisies partent d'elles-mêmes (DepotPhotos) : elles n'ont pas de bouton « Enregistrer » à attendre.
+      if (c instanceof HTMLInputElement && c.type === "file") return;
       if (c.closest("form[data-geste]") && (c instanceof HTMLSelectElement || (c instanceof HTMLInputElement && c.type === "radio"))) return;
       const p = c.closest<HTMLElement>("[data-onglet]");
       if (p?.dataset.onglet) setModifies((m) => (m.has(p.dataset.onglet!) ? m : new Set(m).add(p.dataset.onglet!)));
