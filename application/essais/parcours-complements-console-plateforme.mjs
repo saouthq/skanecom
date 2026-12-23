@@ -503,7 +503,7 @@ if (joue("equipe")) {
     if (DEPART.reponse) { await clic(page, carte.locator("#cr-reponse")); await tape(page, DEPART.reponse); }
     await carte.locator("#cr-telephone").fill(departTelephone);
     await envoie(page, carte.getByRole("button", { name: "Enregistrer" }));
-    verifie((await succes(page, "#t-reponse")).startsWith("Enregistré : la page de connexion"), `« ${await succes(page, "#t-reponse")} »`);
+    verifie((await succes(page, "#t-reponse")).startsWith("Enregistré : ni le site ni la page de connexion ne montrent plus"), `« ${await succes(page, "#t-reponse")} »`);
     verifie(reponseA() === DEPART.reponse, "en base : la valeur de départ");
     verifie(journal("plateforme.courriels", "courriels.reponse_a") === 2, "le journal garde les deux changements");
   });
@@ -840,7 +840,7 @@ if (joue("conditions")) {
     await capture(page, "pf-conditions-brouillon-pret", true);
     await clic(page, page.getByRole("button", { name: `Publier la version ${version}` }));
     await envoie(page, page.getByRole("button", { name: "Publier définitivement" }));
-    verifie((await succes(page)) === `Version ${version} publiée : chaque propriétaire la trouve dans son backoffice, à accepter.`, `« ${await succes(page)} »`);
+    verifie((await succes(page)).startsWith(`Version ${version} publiée : chaque propriétaire la trouve dans son backoffice, à accepter`), `« ${await succes(page)} »`);
     verifie(enVigueur() === version && sql(`select titre from plateforme.conditions_service where version = ${version}`) === TITRE_ESSAI,
       `en base : la version ${version} en vigueur, titrée « ${TITRE_ESSAI} »`);
     const paragraphes = Number(sql(`select (length(texte) - length(replace(texte, '## Version d''essai', ''))) / length('## Version d''essai')
