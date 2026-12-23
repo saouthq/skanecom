@@ -54,7 +54,7 @@ export function AccordDevis({ action, cle, version, manque, remise, contact, adr
       <div className="sc-grille">
         <div className="champ">
           <label htmlFor={`${id}-nom`}>Au nom de</label>
-          <input id={`${id}-nom`} name="nom" required minLength={2} maxLength={80} autoComplete="off" defaultValue={contact.nom ?? ""} />
+          <input id={`${id}-nom`} name="nom" required minLength={2} maxLength={80} autoComplete="off" defaultValue={(contact.nom ?? "").slice(0, 80).trim()} />
         </div>
         <div className="champ">
           <label htmlFor={`${id}-tel`}>Numéro à la livraison</label>

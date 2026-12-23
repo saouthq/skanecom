@@ -110,7 +110,8 @@ export function FormSaisie({
       .then(({ client: c }) => {
         setTrouve({ tel, client: c });
         if (c?.connu) {
-          if (c.nom) setNom((n) => n || c.nom || "");
+          // (une raison sociale peut dépasser les 80 signes d'un nom : la commande la refuserait)
+          if (c.nom) setNom((n) => n || (c.nom ?? "").slice(0, 80).trim());
           if (c.email) setEmail((e) => e || c.email || "");
         }
       })
