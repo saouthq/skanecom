@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { readdirSync } from "node:fs";
+import { ECRANS_RESERVES } from "@/components/console/AvisReserve";
 import { ROLES_EQUIPE } from "@/lib/console/equipe";
 import { LIBELLES_ROLE } from "@/lib/gestion/libelles";
 import { COMPTES, DEXECUTION, EXPEDIER, FACTURER, LIVRER, NOMMER_FACTURE, REGLER, ecranFerme, lieuEnvoye, lieuxDuMembre, rolesProposes } from "@/lib/gestion/roles";
@@ -18,20 +20,46 @@ describe("les écrans d'un rôle", () => {
     for (const c of ["", "?etape=toutes", "/", "/aujourdhui?reserve=stock", "/commandes/QS-1", "/commandes/QS-1/recu", "/encaissements", "/tableau?jours=30", "/skanfact", "/export/versements", "/assistance/12", "/compte#x"]) {
       expect(ferme("comptable", c)).toBeNull();
     }
-    for (const c of ["clients", "devis", "produits", "stock", "bordereaux", "reglages", "apparence", "marges", "equipe", "un-ecran-de-demain"]) expect(ferme("comptable", `/${c}/x`)).toBe(c);
+    for (const c of ["clients", "devis", "produits", "stock", "bordereaux", "reglages", "apparence", "marges", "equipe"]) expect(ferme("comptable", `/${c}/x`)).toBe(c);
+    expect(ferme("comptable", "/pages")).toBe("apparence");
   });
   test("le magasin : le comptoir, la préparation, le stock ; pas l'organisation du catalogue", () => {
-    for (const c of ["", "/commandes/nouvelle", "/bordereaux", "/produits", "/produits?q=perceuse", "/produits/0b1c", "/produits/reception", "/produits/arrivages/nouveau", "/produits/code", "/stock/transfert"]) {
+    for (const c of ["", "/commandes/nouvelle", "/bordereaux", "/produits", "/produits?q=perceuse", "/produits/00000000-0000-4000-8003-000000000001", "/produits/00000000-0000-4000-8003-000000000001/action", "/produits/reception", "/produits/arrivages/nouveau", "/produits/code", "/stock/transfert"]) {
       expect(ferme("vendeur", c)).toBeNull();
     }
-    for (const c of ["encaissements", "clients", "sav", "reglages", "un-ecran-de-demain"]) expect(ferme("vendeur", `/${c}`)).toBe(c);
-    for (const c of ["prix", "rayons", "nouveau", "referencement/propositions", "fournisseurs"]) expect(ferme("vendeur", `/produits/${c}`)).toBe("organisation");
+    for (const c of ["encaissements", "clients", "sav", "reglages"]) expect(ferme("vendeur", `/${c}`)).toBe(c);
+    for (const c of ["prix", "rayons", "nouveau", "importer", "saisie", "referencement/propositions", "fournisseurs", "un-ecran-de-demain"]) expect(ferme("vendeur", `/produits/${c}`)).toBe("organisation");
   });
   test("la préparation limitée par la boutique : ses commandes, le catalogue, le stock, le SAV", () => {
     for (const c of ["", "/bordereaux", "/produits/rayons", "/stock", "/sav/SAV-1"]) expect(ferme("preparateur", c, true)).toBeNull();
     for (const c of ["paniers", "demandes", "avis", "promotions", "reglages", "clients", "devis", "reassort"]) expect(ferme("preparateur", `/${c}`, true)).toBe(c);
     // Ailleurs que dans la préparation, le réglage ne ferme rien.
     expect(ferme("confirmateur", "/paniers", true)).toBeNull();
+  });
+});
+
+describe("aucun écran oublié", () => {
+  // (le dossier s'appelle littéralement « %5Fconsole » : son chemin, pas son adresse)
+  const ecrans = readdirSync(new URL("../../src/app/%5Fconsole/gestion/[slug]/", import.meta.url).pathname, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && !d.name.startsWith("[")).map((d) => d.name);
+  // Les écrans de toute l'équipe : la coquille, l'assistance, son compte.
+  const COMMUNS = ["aujourdhui", "commandes", "assistance", "compte", "annonces", "entree", "palette", "veille"];
+  test("chaque écran du backoffice est rangé pour les rôles à liste, ouvert ou fermé", () => {
+    expect(ecrans.length).toBeGreaterThan(30);
+    const OUVERTS = { comptable: ["encaissements", "tableau", "skanfact", "export"], vendeur: ["bordereaux", "produits", "stock"], preparateur: ["bordereaux", "produits", "stock", "sav"] };
+    for (const [role, siens] of Object.entries(OUVERTS)) {
+      const ouverts = ecrans.filter((e) => ferme(role as Role, `/${e}`, true) === null);
+      expect(ouverts.toSorted()).toEqual([...COMMUNS, ...siens].toSorted());
+    }
+  });
+  test("chaque écran fermé a son nom et dit à qui le demander", () => {
+    for (const role of ["comptable", "vendeur", "preparateur"] as Role[]) for (const e of [...ecrans, "produits/rayons"]) {
+      const cle = ferme(role, `/${e}`, true);
+      if (cle) expect(ECRANS_RESERVES[cle]?.qui).toBeTruthy();
+    }
+  });
+  test("une adresse qui n'existe pas reste introuvable : rien n'y est « réservé »", () => {
+    expect(ferme("vendeur", "/une-adresse-inconnue")).toBeNull();
   });
 });
 

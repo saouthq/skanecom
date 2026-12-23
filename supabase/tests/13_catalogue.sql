@@ -29,7 +29,7 @@ select throws_ok(format($$ select public.gestion_liste_produits(%L) $$, tests.id
 reset role; select tests.connecte('lecture_a');
 select is((public.gestion_liste_produits(tests.id('A')) ->> 'total')::int, 2, 'la lecture voit les deux produits de A');
 select is(public.gestion_liste_produits(tests.id('A')) -> 'compteurs',
-  '{"tous": 2, "publies": 1, "brouillons": 1, "stock_bas": 1, "rupture": 0}'::jsonb, 'avec les compteurs de chaque filtre (le brouillon est sous son seuil)');
+  '{"tous": 2, "publies": 1, "brouillons": 1, "stock_bas": 1, "rupture": 0, "sans_poids": 2}'::jsonb, 'avec les compteurs de chaque filtre (le brouillon est sous son seuil ; aucun n''a de poids)');
 select is((public.gestion_liste_produits(tests.id('A'), 'brouillons') -> 'produits' -> 0 ->> 'nom'), 'Brouillon', 'le filtre « brouillons »');
 select is((public.gestion_liste_produits(tests.id('A'), 'tous', 'val-55') ->> 'total')::int, 1, 'la recherche trouve par référence');
 select is((public.gestion_liste_produits(tests.id('A'), 'tous', 'val-55') -> 'produits' -> 0 ->> 'stock_total')::int, 3,

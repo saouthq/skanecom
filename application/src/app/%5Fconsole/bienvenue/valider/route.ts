@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { COOKIE_PLUS_TARD, DUREE_ARRIVEE } from "@/lib/console/compte";
 import { COOKIE_REPRISE_MDP } from "@/lib/console/suite";
 import { clientSession } from "@/lib/console/session";
+import { clientService } from "@/lib/console/service";
 import { memeOrigine, vers } from "@/lib/console/http";
 import { LONGUEUR_MOT_DE_PASSE } from "@/lib/console/equipe";
 import { ouverteParMotDePasse } from "@/lib/console/methodes";
@@ -66,8 +67,9 @@ export async function POST(req: Request) {
   }
   // Il vient d'ouvrir son compte : qu'il voie sa boutique d'abord. La double authentification lui sera
   // proposée dans quelques jours, et demandée tout de suite si un réglage l'exige (alpha, 23/12 : une
-  // commerçante s'était crue bloquée sur un code QR, avant même d'avoir vu sa boutique).
-  if (!reprise && type === "invite" && maj.user) {
+  // commerçante s'était crue bloquée sur un code QR, avant même d'avoir vu sa boutique). Pas à l'équipe de
+  // SkanEcom : elle entre chez tous les commerçants, on lui propose dès le premier jour.
+  if (!reprise && type === "invite" && maj.user && !(await clientService().rpc("console_administrateur", { p_user_id: maj.user.id })).data) {
     (await cookies()).set(COOKIE_PLUS_TARD, maj.user.id, { httpOnly: true, sameSite: "lax", path: "/", maxAge: DUREE_ARRIVEE, secure: new URL(req.url).protocol === "https:" });
   }
   // La double authentification lui est proposée (ou demandée, si un réglage l'exige) ; la porte décide.

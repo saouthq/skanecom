@@ -11,9 +11,10 @@ import type { Membre, Role } from "@/lib/console/session";
 
    Trois rôles ont une liste d'écrans, tout le reste leur est fermé : la
    comptabilité, le magasin, et la préparation quand la boutique l'a limitée
-   (réglage equipe.preparation_restreinte). Un écran ajouté demain leur est
-   donc fermé tant qu'il n'est pas écrit ici, comme dans la base. Les autres
-   rôles gardent leurs écrans : chacun a sa propre garde.
+   (réglage equipe.preparation_restreinte). Un écran ajouté demain doit être
+   rangé ici, ouvert ou fermé (tests/unitaires/gestion-18-roles le réclame) ;
+   d'ici là, la base le leur refuse. Les autres rôles gardent leurs écrans :
+   chacun a sa propre garde.
    ========================================================================== */
 
 /** Qui suit l'argent (tableau de bord, encaissements, SkanFact) : la direction et la comptabilité. */
@@ -56,8 +57,15 @@ const ECRANS = {
   vendeur: [...COMMUNS, "bordereaux", "produits", "stock"],
   preparation: [...COMMUNS, "bordereaux", "produits", "stock", "sav"],
 };
-// Sous « Catalogue », l'organisation des rayons, des prix et des fiches n'est pas l'affaire du magasin.
-const CATALOGUE_FERME = ["caracteristiques", "fournisseurs", "lot", "nouveau", "prix", "rayons", "referencement"];
+// Ceux qui se ferment, sous le nom qu'en donne AvisReserve ; une adresse qui n'existe pas reste « introuvable ».
+const FERMES = ["abonnement", "apparence", "avis", "bordereaux", "clients", "conditions", "demandes", "devis", "encaissements", "equipe", "export",
+  "google", "lettre", "marges", "paniers", "produits", "promotions", "reassort", "reglages", "sav", "skanfact", "stock", "tableau", "visites"];
+// Les anciennes adresses de l'éditeur de la vitrine.
+const ANCIENS: Record<string, string> = { accueil: "apparence", pages: "apparence" };
+
+// Sous « Catalogue », le magasin a la liste, les fiches, la réception et les arrivages ; créer, importer,
+// ranger les rayons ou changer les prix n'est pas son affaire.
+const CATALOGUE_DU_MAGASIN = /^($|code$|reception$|arrivages$|[0-9a-f]{8}-[0-9a-f-]{27}$)/i;
 
 export type Porteur = Pick<Membre, "role" | "restreint">;
 
@@ -67,6 +75,7 @@ export function ecranFerme(m: Porteur, chemin: string): string | null {
     : m.role === "preparateur" && m.restreint ? ECRANS.preparation : null;
   if (!liste) return null;
   const [ecran = "", sous = ""] = chemin.split(/[?#]/)[0].replace(/^\/gestion\/[^/]+\/?/, "").split("/");
-  if (!liste.includes(ecran)) return ecran;
-  return m.role === "vendeur" && ecran === "produits" && CATALOGUE_FERME.includes(sous) ? "organisation" : null;
+  const nom = ANCIENS[ecran] ?? ecran;
+  if (!liste.includes(nom)) return FERMES.includes(nom) ? nom : null;
+  return m.role === "vendeur" && ecran === "produits" && !CATALOGUE_DU_MAGASIN.test(sous) ? "organisation" : null;
 }

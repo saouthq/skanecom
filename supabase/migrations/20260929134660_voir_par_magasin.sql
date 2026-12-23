@@ -12,7 +12,8 @@
 --     (comptoir et retraits), lieu par lieu, que l'écran ne montrait nulle part.
 --     Un versement couvre souvent des colis de plusieurs lieux : vu d'un lieu, il
 --     compte pour sa part, au prorata de ce qu'il attendait (comme …_argent_vrai).
---   · Exports : une colonne « Lieu » au journal du stock et aux commandes.
+--   · Exports : une colonne « Lieu » aux commandes, comme au journal du stock
+--     (…_export_catalogue).
 --
 -- Sans deux lieux nommés, rien de tout cela ne se montre, et les exports gardent
 -- leurs colonnes.
@@ -137,9 +138,4 @@ grant  execute on function public.gestion_encaissements(uuid, uuid) to authentic
 select pg_temp.retouche('private.gestion_export_jeux(uuid, text)',
   E'  v_lignes jsonb;\n', E'  v_lignes jsonb;\n  v_lieux  boolean := private.choix_lieux(p_boutique_id) is not null;\n',
   E'''conditions_acceptees_le'', c.conditions_acceptees ->> ''le'')\n',
-  E'''conditions_acceptees_le'', c.conditions_acceptees ->> ''le'')\n             || case when v_lieux then jsonb_build_object(''lieu'', (select x.nom from public.lieux_stock x where x.boutique_id = c.boutique_id and x.id = c.lieu_id)) else ''{}''::jsonb end\n',
-  E'''auteur'', u.email, ''commentaire'', m.commentaire)\n',
-  E'''auteur'', u.email, ''commentaire'', m.commentaire)\n             || case when v_lieux then jsonb_build_object(''lieu'', (\n'
-  || E'                  select string_agg(x.nom || case when ml.delta = m.delta then '''' else '' ('' || ml.delta || '')'' end, '', '' order by x.position, x.created_at)\n'
-  || E'                    from public.stock_mouvement_lieux ml join public.lieux_stock x on x.boutique_id = ml.boutique_id and x.id = ml.lieu_id\n'
-  || E'                   where ml.boutique_id = m.boutique_id and ml.mouvement_id = m.id)) else ''{}''::jsonb end\n');
+  E'''conditions_acceptees_le'', c.conditions_acceptees ->> ''le'')\n             || case when v_lieux then jsonb_build_object(''lieu'', (select x.nom from public.lieux_stock x where x.boutique_id = c.boutique_id and x.id = c.lieu_id)) else ''{}''::jsonb end\n');

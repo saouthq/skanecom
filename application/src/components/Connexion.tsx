@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, type Keyboard
 import { Enveloppe, Telephone } from "./Icones";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
 import { chiffresTelephone, demandeGardee, estFixe, gardeDemande, telephoneLisible } from "@/lib/commande";
-import { CHIFFRES_CODE, canauxDe, emailValide, suggestionEmail, type Canal, type Verification } from "@/lib/connexion";
+import { CHIFFRES_CODE, canauxDe, emailValide, refusDuCode, suggestionEmail, type Canal, type Verification } from "@/lib/connexion";
 import { SuggestionEmail } from "./SuggestionEmail";
 import { t } from "@/lib/i18n";
 import { useControleRobot } from "@/lib/turnstile-navigateur";
@@ -68,6 +68,9 @@ export function Identification({
   const [verificationEnCours, setVerificationEnCours] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [attente, setAttente] = useState(0);
+  // Les codes faux déjà essayés, et le code qui ne peut plus l'être (il en faut un nouveau).
+  const [essais, setEssais] = useState(0);
+  const [epuise, setEpuise] = useState(false);
   const refChamp = useRef<HTMLInputElement | null>(null);
   const refCode = useRef<HTMLInputElement>(null);
   const retourSaisie = useRef(false);
@@ -176,12 +179,14 @@ export function Identification({
     gardeDemande(boutiqueDeLaPage(), { ...cible, le: Date.now() });
     setEnvoye(cible);
     setCode("");
+    setEssais(0);
+    setEpuise(false);
     setEtape("code"); // le champ du code prend le focus en apparaissant
     setAttente(ATTENTE_RENVOI);
   }
 
   async function validerCode(saisie = code) {
-    if (verificationEnCours || !envoye) return;
+    if (verificationEnCours || !envoye || epuise) return;
     const chiffres = CHIFFRES_CODE[envoye.canal];
     if (saisie.length !== chiffres || !/^\d+$/.test(saisie)) {
       setErreur(t.commande.codeAttendu(chiffres));
@@ -196,7 +201,20 @@ export function Identification({
         : await auth.verifyOtp({ email: envoye.valeur, token: saisie, type: "email" });
     setVerificationEnCours(false);
     if (error || !data.session) {
-      setErreur(envoye.canal === "sms" ? t.commande.codeIncorrect : t.connexion.codeIncorrectEmail);
+      const refus = refusDuCode(error, essais);
+      setEssais(refus.essais);
+      if (refus.raison === "faux" && refus.reste === 0) {
+        setEpuise(true);
+        setCode("");
+        setErreur(t.connexion.codeEpuise);
+        return;
+      }
+      const faux = envoye.canal === "sms" ? t.commande.codeIncorrect : t.connexion.codeIncorrectEmail;
+      setErreur(
+        refus.raison === "trop" ? t.connexion.tropDEssais
+        : refus.raison === "reseau" ? t.connexion.verificationEchec
+        : refus.reste <= 3 ? `${faux} ${t.connexion.essaisRestants(refus.reste)}` : faux,
+      );
       // Le code refusé reste lisible (une faute se repère), mais sélectionné : le chiffre suivant le remplace.
       // Sans cela, le champ plein (6 chiffres) ignorait la frappe : six effacements au téléphone.
       refCode.current?.focus();
@@ -241,6 +259,7 @@ export function Identification({
             autoComplete="one-time-code"
             maxLength={chiffres}
             value={code}
+            disabled={epuise}
             aria-invalid={erreurMontree ? true : undefined}
             aria-describedby={`${id}-erreur`}
             onChange={(e) => {
@@ -255,12 +274,12 @@ export function Identification({
               }
             }}
           />
-          <button type="button" className="btn btn-primaire" onClick={() => void validerCode()} disabled={verificationEnCours}>
+          <button type="button" className="btn btn-primaire" onClick={() => void validerCode()} disabled={verificationEnCours || epuise}>
             {verificationEnCours ? t.commande.verification : t.commande.valider}
           </button>
         </div>
         <p id={`${id}-erreur`} className="champ-erreur" role={erreur ? "alert" : undefined}>{erreurMontree}</p>
-        <button type="button" className="btn-lien legende tunnel-renvoi" onClick={() => void envoyerCode()} disabled={attente > 0 || envoi}>
+        <button type="button" className={epuise ? "btn btn-second tunnel-renvoi" : "btn-lien legende tunnel-renvoi"} onClick={() => void envoyerCode()} disabled={attente > 0 || envoi}>
           {attente > 0 ? t.commande.renvoyerDans(attente) : t.commande.renvoyer}
         </button>
         <div ref={zoneRobot} className="controle-robot" />

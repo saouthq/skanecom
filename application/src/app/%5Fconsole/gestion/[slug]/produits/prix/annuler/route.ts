@@ -29,7 +29,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   rafraichirVitrine(slug);
   const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
   return page({
-    ok: `Changement annulé : ${pluriel(r.rendus, "prix")} revenu${r.rendus > 1 ? "s" : ""} à l'ancien${r.pro_rendus ? `, ${pluriel(r.pro_rendus, "prix pro")} aussi` : ""}.`
+    // (une série de prix pro seulement, posée depuis « Saisie en série », ne touche pas au prix public)
+    ok: `Changement annulé : ${r.rendus || !r.pro_rendus ? `${r.rendus} prix revenu${r.rendus > 1 ? "s" : ""} à l'ancien${r.pro_rendus ? `, ${r.pro_rendus} prix pro aussi` : ""}` : `${r.pro_rendus} prix pro revenu${r.pro_rendus > 1 ? "s" : ""} comme avant`}.`
       + (r.laisses ? ` ${pluriel(r.laisses, "déclinaison")} retouchée${r.laisses > 1 ? "s" : ""} depuis ${r.laisses > 1 ? "gardent leur" : "garde son"} prix.` : ""),
   });
 }

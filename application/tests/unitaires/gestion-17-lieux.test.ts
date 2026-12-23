@@ -43,8 +43,9 @@ describe("voir par magasin", () => {
   });
   test("les exports ont leur colonne « Lieu » quand la base la donne, jamais sinon", () => {
     const tete = (quoi: string, lignes: Record<string, unknown>[]) => versCsv(quoi, lignes).split("\r\n");
-    expect(tete("stock", [{ reference: "FC-4", mouvement: -2, lieu: "Magasin Gabès" }, { reference: "FC-6", mouvement: 1, lieu: null }]).map((x) => x.split(";").at(-1))).toEqual(["Lieu", "Magasin Gabès", "", ""]);
-    expect(tete("stock", [{ reference: "FC-4", mouvement: -2 }])[0].endsWith("Commentaire")).toBe(true);
-    expect(tete("commandes", [])[0]).not.toContain("Lieu");
+    expect(tete("commandes", [{ numero: "QS-1", lieu: "Magasin Gabès" }, { numero: "QS-2", lieu: null }]).map((x) => x.split(";").at(-1))).toEqual(["Lieu", "Magasin Gabès", "", ""]);
+    expect(tete("stock", [{ reference: "FC-4", lieu: "Magasin Gabès" }])[0]).toContain(";Stock après;Lieu;Commande;");
+    expect(tete("stock", [{ reference: "FC-4", lieu: null }])[0]).toContain(";Stock après;Commande;");
+    expect(tete("commandes", [{ numero: "QS-1" }])[0]).not.toContain("Lieu");
   });
 });

@@ -23,17 +23,27 @@ create function pg_temp.axes() returns jsonb language sql as $$
   select '[{"cle": "couleur", "label": "Couleur", "position": 0}, {"cle": "taille", "label": "Taille", "position": 1}]'::jsonb
 $$;
 create function pg_temp.rapport(p_id uuid) returns jsonb language sql as $$
-  select public.console_import(p_id) -> 'rapport'
+  select public.console_import(tests.id('admin_plateforme'), p_id) -> 'rapport'
 $$;
-create function pg_temp.a_erreur(p_id uuid, p_ligne integer, p_motif text) returns boolean language sql as $$
-  select exists (select 1 from jsonb_array_elements(pg_temp.rapport(p_id) -> 'erreurs') e
-                 where (e ->> 'ligne')::integer = p_ligne and e ->> 'message' like p_motif)
+-- Le moteur d'aujourd'hui (134220) : déposer, puis vérifier ; les options d'un import d'avant (en vitrine, la
+-- fiche reprise du fichier).
+create function pg_temp.prepare(p_fichier text, p_axes jsonb, p_lignes jsonb) returns uuid language plpgsql as $$
+declare
+  v_id uuid := public.console_import_deposer(tests.id('admin_plateforme'), pg_temp.b(), p_fichier, '[["Référence"]]', 0);
+begin
+  perform public.console_import_verifier(tests.id('admin_plateforme'), v_id, 0, '[]', p_axes, p_lignes, '{"etat": "vitrine", "fiches": "remplacer"}');
+  return v_id;
+end;
+$$;
+create function pg_temp.dit(p_id uuid, p_ligne integer, p_ou text, p_motif text) returns boolean language sql as $$
+  select exists (select 1 from jsonb_array_elements(pg_temp.rapport(p_id) -> p_ou) e, jsonb_array_elements_text(e -> 'motifs') m
+                 where (e ->> 'ligne')::integer = p_ligne and m like p_motif)
 $$;
 
 -- ---------------------------------------------------------------------
 -- Un fichier avec des erreurs : rapport précis, rien d'écrit
 -- ---------------------------------------------------------------------
-select set_config('tests.import_ko', public.console_preparer_import(tests.id('admin_plateforme'), pg_temp.b(), 'erreurs.xlsx', pg_temp.axes(),
+select set_config('tests.import_ko', pg_temp.prepare('erreurs.xlsx', pg_temp.axes(),
   jsonb_build_array(
     pg_temp.l(2, 'Valise rigide', 'VR-1', 189000, 5, '{"couleur": "Noir", "taille": "Cabine"}'),
     pg_temp.l(3, 'Valise rigide', 'VR-1', 199000, 5, '{"couleur": "Noir", "taille": "Moyenne"}'),
@@ -45,26 +55,26 @@ select set_config('tests.import_ko', public.console_preparer_import(tests.id('ad
     pg_temp.l(9, 'Porte-cartes', 'PC-1', 30000, 1, '{}', '[{"slug": "femme", "nom": "Femme"}, {"slug": "accessoires", "nom": "Accessoires"}]')
   ))::text, true);
 
-select ok(pg_temp.a_erreur(current_setting('tests.import_ko')::uuid, 3, 'Référence « VR-1 » en double (déjà ligne 2)'),
+select ok(pg_temp.dit(current_setting('tests.import_ko')::uuid, 3, 'refus', 'Référence « VR-1 » en double (déjà ligne 2)'),
   'une référence en double est signalée à sa deuxième ligne');
-select ok(pg_temp.a_erreur(current_setting('tests.import_ko')::uuid, 4, 'Même combinaison (couleur, taille) que la ligne 2%'),
+select ok(pg_temp.dit(current_setting('tests.import_ko')::uuid, 4, 'refus', 'Même combinaison (couleur, taille) que la ligne 2%'),
   'deux variantes d''un produit avec la même couleur et la même taille sont signalées');
-select ok(pg_temp.a_erreur(current_setting('tests.import_ko')::uuid, 5, 'Les variantes d''un même produit renseignent les mêmes colonnes%'),
+select ok(pg_temp.dit(current_setting('tests.import_ko')::uuid, 5, 'refus', 'Les variantes d''un même produit renseignent les mêmes colonnes%'),
   'une variante sans taille, quand les autres en ont une, est signalée');
-select ok(pg_temp.a_erreur(current_setting('tests.import_ko')::uuid, 6, 'Le prix barré doit être supérieur au prix')
-          and pg_temp.a_erreur(current_setting('tests.import_ko')::uuid, 7, 'Prix illisible%'),
-  'prix barré trop bas et prix illisible sont signalés, avec leur ligne');
-select ok(pg_temp.a_erreur(current_setting('tests.import_ko')::uuid, 8, 'Le rayon « Accessoires » apparaît sous deux rayons différents%'),
-  'un même nom de rayon sous deux rayons différents est signalé');
+select ok(pg_temp.dit(current_setting('tests.import_ko')::uuid, 6, 'alertes', 'Prix barré de 40,000, pas au-dessus du prix de vente : laissé de côté')
+          and pg_temp.dit(current_setting('tests.import_ko')::uuid, 7, 'refus', 'Prix illisible%'),
+  'un prix illisible refuse sa ligne ; un prix barré trop bas est laissé de côté, et signalé');
+select is(pg_temp.rapport(current_setting('tests.import_ko')::uuid) -> 'rayons_nouveaux', '["Femme", "Femme › Accessoires", "Homme", "Homme › Accessoires"]'::jsonb,
+  'un même nom de rayon sous deux parents : deux rayons, chacun sous le sien');
 select is((select count(*)::integer from public.produits where boutique_id = pg_temp.b()), 0,
   'préparer n''écrit rien au catalogue');
-select throws_ok(format('select public.console_appliquer_import(%L, %L)', tests.id('admin_plateforme'), current_setting('tests.import_ko')),
-  '23514', null, 'un import avec des erreurs ne s''applique pas');
+select is((pg_temp.rapport(current_setting('tests.import_ko')::uuid) ->> 'bonnes')::int, 4,
+  'quatre lignes bonnes sur huit : elles s''importeront, les autres attendent leur correction');
 
 -- ---------------------------------------------------------------------
 -- Un fichier propre : créé en une fois
 -- ---------------------------------------------------------------------
-select set_config('tests.import', public.console_preparer_import(tests.id('admin_plateforme'), pg_temp.b(), 'catalogue.xlsx', pg_temp.axes(),
+select set_config('tests.import', pg_temp.prepare('catalogue.xlsx', pg_temp.axes(),
   jsonb_build_array(
     pg_temp.l(2, 'Valise rigide', 'VR-55-N', 189000, 12, '{"couleur": "Noir", "taille": "Cabine 55 cm"}',
               '[{"slug": "bagages", "nom": "Bagages"}, {"slug": "valises", "nom": "Valises"}]', '{"description": "Coque ABS", "marque": "Maymar"}'),
@@ -74,11 +84,11 @@ select set_config('tests.import', public.console_preparer_import(tests.id('admin
               '{"publie": false}')
   ))::text, true);
 
-select results_eq($$ select (r ->> 'produits_nouveaux')::int, (r ->> 'variantes_nouvelles')::int, (r ->> 'erreurs_total')::int,
+select results_eq($$ select (r ->> 'produits_nouveaux')::int, (r ->> 'variantes_nouvelles')::int, (r ->> 'refusees')::int,
                             jsonb_array_length(r -> 'rayons_nouveaux')
                      from pg_temp.rapport(current_setting('tests.import')::uuid) r $$,
   $$ values (2, 3, 0, 3) $$, 'rapport : 2 produits, 3 variantes, 3 rayons nouveaux, aucune erreur');
-select ok(public.console_appliquer_import(tests.id('admin_plateforme'), current_setting('tests.import')::uuid) ? 'lignes',
+select ok(public.console_import_appliquer(tests.id('admin_plateforme'), current_setting('tests.import')::uuid, '{}') ? 'lignes',
   'l''administrateur applique l''import');
 
 select results_eq($$ select c.slug, p.slug from public.categories c left join public.categories p on p.id = c.parent_id
@@ -107,18 +117,17 @@ select is((select statut from plateforme.imports where id = current_setting('tes
   'l''import est marqué appliqué');
 select is((select count(*)::integer from plateforme.journal_audit where boutique_id = pg_temp.b() and action = 'catalogue.importer'), 1,
   'l''import est tracé au journal');
-select throws_ok(format('select public.console_appliquer_import(%L, %L)', tests.id('admin_plateforme'), current_setting('tests.import')),
-  '23514', null, 'un import ne s''applique qu''une fois');
+select is((public.console_import_appliquer(tests.id('admin_plateforme'), current_setting('tests.import')::uuid, '{}') ->> 'deja')::boolean, true,
+  'envoyé une seconde fois, il ne s''applique pas : le résultat du premier');
 
 -- ---------------------------------------------------------------------
 -- Réimport partiel : prix et stock seulement
 -- ---------------------------------------------------------------------
-select set_config('tests.reimport', public.console_preparer_import(tests.id('admin_plateforme'), pg_temp.b(), 'prix-septembre.csv', pg_temp.axes(),
+select set_config('tests.reimport', pg_temp.prepare('prix-septembre.csv', pg_temp.axes(),
   jsonb_build_array(pg_temp.l(2, 'Valise rigide', 'VR-55-N', 179000, 9, '{"couleur": "Noir", "taille": "Cabine 55 cm"}')))::text, true);
-select results_eq($$ select (r ->> 'produits_nouveaux')::int, (r ->> 'variantes_modifiees')::int, (r ->> 'stocks_ajustes')::int
-                     from pg_temp.rapport(current_setting('tests.reimport')::uuid) r $$,
+select results_eq($$ select (r ->> 'produits_nouveaux')::int, (r ->> 'changees')::int, (r ->> 'stocks_ajustes')::int
+                     from public.console_import_appliquer(tests.id('admin_plateforme'), current_setting('tests.reimport')::uuid, '{}') r $$,
   $$ values (0, 1, 1) $$, 'réimport : rien de nouveau, une variante modifiée, un stock ajusté');
-select public.console_appliquer_import(tests.id('admin_plateforme'), current_setting('tests.reimport')::uuid);
 select results_eq($$ select v.prix_millimes, v.stock, p.description_fr, p.marque from public.variantes v
                      join public.produits p on p.id = v.produit_id where v.sku = 'VR-55-N' and v.boutique_id = pg_temp.b() $$,
   $$ values (179000::bigint, 9, 'Coque ABS'::text, 'Maymar'::text) $$,
@@ -126,20 +135,22 @@ select results_eq($$ select v.prix_millimes, v.stock, p.description_fr, p.marque
 select results_eq($$ select m.delta, m.motif::text, m.commentaire from public.stock_mouvements m
                      join public.variantes v on v.id = m.variante_id where v.sku = 'VR-55-N' and v.boutique_id = pg_temp.b()
                      order by m.created_at $$,
-  $$ values (12, 'reception'::text, 'Stock initial'::text), (-3, 'correction', 'Import prix-septembre.csv') $$,
+  $$ values (12, 'reception'::text, 'Import catalogue.xlsx'::text), (-3, 'correction', 'Import prix-septembre.csv') $$,
   'le stock passe par un mouvement journalisé, au nom du fichier');
 
 -- ---------------------------------------------------------------------
 -- Portes
 -- ---------------------------------------------------------------------
-select set_config('tests.vol', public.console_preparer_import(tests.id('admin_plateforme'), pg_temp.b(), 'vol.csv', pg_temp.axes(),
+select set_config('tests.vol', pg_temp.prepare('vol.csv', pg_temp.axes(),
   jsonb_build_array(pg_temp.l(2, 'Autre produit', 'VR-65-N', 100000, 1, '{"couleur": "Noir", "taille": "Moyenne 65 cm"}')))::text, true);
-select ok(pg_temp.a_erreur(current_setting('tests.vol')::uuid, 2, 'La référence appartient déjà au produit « Valise rigide »%'),
-  'une référence ne passe pas d''un produit à un autre par un simple changement de nom');
-select throws_ok(format($$ select public.console_preparer_import(%L, %L, 'x.csv', '[]', '[{"ligne": 2}]') $$, tests.id('proprio_a'), pg_temp.b()),
+select public.console_import_verifier(tests.id('admin_plateforme'), current_setting('tests.vol')::uuid, 0, '[]', pg_temp.axes(),
+  jsonb_build_array(pg_temp.l(2, 'Autre produit', 'VR-65-N', 100000, 1, '{"couleur": "Noir", "taille": "Moyenne 65 cm"}')), '{"fiches": "garder"}');
+select ok(pg_temp.dit(current_setting('tests.vol')::uuid, 2, 'alertes', 'Au catalogue, « VR-65-N » est « Valise rigide » : vérifiez que c''est le même article%'),
+  'une référence connue sous un tout autre nom est signalée, et ne change pas de produit');
+select throws_ok(format($$ select public.console_import_deposer(%L, %L, 'x.csv', '[["a"]]', 0) $$, tests.id('proprio_a'), pg_temp.b()),
   '42501', null, 'seul un administrateur prépare un import');
 reset role; select tests.connecte('proprio_a');
-select throws_ok(format('select public.console_appliquer_import(%L, %L)', tests.id('proprio_a'), current_setting('tests.vol')),
+select throws_ok(format('select public.console_import_appliquer(%L, %L, ''{}'')', tests.id('proprio_a'), current_setting('tests.vol')),
   '42501', null, 'un membre de boutique n''appelle pas l''import');
 
 select * from finish();

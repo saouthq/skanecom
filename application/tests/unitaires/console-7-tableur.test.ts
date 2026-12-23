@@ -241,8 +241,8 @@ describe("litCsv — virgule ou point-virgule", () => {
     ]);
   });
 
-  test("à égalité de virgules et de points-virgules, la virgule l'emporte", () => {
-    expect(litCsv("a;b,c\n")).toEqual([["a;b", "c"]]);
+  test("à égalité, le point-virgule l'emporte : « Vis;4,500 » est une ligne d'Excel en français", () => {
+    expect(litCsv("Vis;4,500\nClou;2,000\n")).toEqual([["Vis", "4,500"], ["Clou", "2,000"]]);
   });
 
   test("les guillemets protègent séparateurs et retours à la ligne, et se doublent", () => {
@@ -311,5 +311,39 @@ describe("litTableur — le lecteur choisi selon le contenu, pas le nom du fichi
 
   test("un faux .xlsx (« PK » puis n'importe quoi) lève une erreur, que l'import rapporte", () => {
     expect(() => litTableur(new Uint8Array([0x50, 0x4b, 1, 2, 3, 4]))).toThrow();
+  });
+
+  test("un CSV en latin-1 de Windows garde ses accents, son œ et son euro", () => {
+    const octets = new Uint8Array([0x4e, 0x6f, 0x6d, 0x3b, 0x9c, 0x75, 0x66, 0x0a, 0xc9, 0x6c, 0xe9, 0x3b, 0x80]);
+    expect(litTableur(octets)).toEqual([["Nom", "œuf"], ["Élé", "€"]]);
+  });
+
+  test("« Texte Unicode » d'Excel (UTF-16, dans les deux sens), séparé par des tabulations", () => {
+    const petit = [0xff, 0xfe], grand = [0xfe, 0xff];
+    for (const c of "Réf\tNom\nA\tعلبة") { const n = c.charCodeAt(0); petit.push(n & 255, n >> 8); grand.push(n >> 8, n & 255); }
+    expect(litTableur(new Uint8Array(petit))).toEqual([["Réf", "Nom"], ["A", "علبة"]]);
+    expect(litTableur(new Uint8Array(grand))).toEqual([["Réf", "Nom"], ["A", "علبة"]]);
+  });
+
+  test("un vieux .xls, un PDF, une image : on dit quoi faire", () => {
+    expect(() => litTableur(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]))).toThrow("ancien fichier Excel");
+    expect(() => litTableur(new TextEncoder().encode("%PDF-1.7 …"))).toThrow("Ce n'est pas un tableau");
+    expect(() => litTableur(new Uint8Array([0x89, 0x50, 0x00, 0x01]))).toThrow("Ce n'est pas un tableau");
+  });
+});
+
+describe("litCsv — le séparateur", () => {
+  test("celui qui revient autant de fois sur le plus de lignes : la virgule des prix n'en est pas un", () => {
+    expect(litCsv("Liste, au 23/12\nA;Vis;4,500\nB;Clou;2,000\nC;Écrou;1,000")[1]).toEqual(["A", "Vis", "4,500"]);
+    expect(litCsv("Réf\tPrix\nA\t4,500\nB\t2,000")).toEqual([["Réf", "Prix"], ["A", "4,500"], ["B", "2,000"]]);
+  });
+  test("« sep=; », la ligne qu'Excel lit, annonce le séparateur et garde sa place", () => {
+    expect(litCsv("sep=;\r\nRéf;Prix\r\nA;1,5")).toEqual([[""], ["Réf", "Prix"], ["A", "1,5"]]);
+  });
+});
+
+describe("litXlsx — un code-barres gardé en nombre", () => {
+  test("ses chiffres reviennent tant qu'ils y sont tous", () => {
+    expect(litTableur(classeur(`<row r="1"><c r="A1"><v>6.191234100712E12</v></c><c r="B1"><v>1.5E-3</v></c></row>`))).toEqual([["6191234100712", "1.5E-3"]]);
   });
 });

@@ -41,7 +41,7 @@ select is((select t -> 'par_lieu' from un), 'null'::jsonb, 'un seul stock : le t
 select is((select t -> 'lieux' from un), 'null'::jsonb, 'et n''en propose aucun');
 select is((select e -> 'au_magasin' from un), 'null'::jsonb, 'les encaissements non plus');
 select is((select t #>> '{courante,encaisse_millimes}' from un), '156000', 'les chiffres sont ceux d''avant');
-select ok(not (public.gestion_export(tests.id('A'), 'stock') -> 0) ? 'lieu', 'le journal exporté n''a pas de colonne de plus');
+select ok((select bool_and(x ->> 'lieu' is null) from jsonb_array_elements(public.gestion_export(tests.id('A'), 'stock')) x), 'le journal exporté ne dit aucun lieu : pas de colonne de plus');
 select ok(not (public.gestion_export(tests.id('A'), 'commandes') -> 0) ? 'lieu', 'les commandes non plus');
 
 -- ---------------------------------------------------------------------
@@ -106,7 +106,7 @@ select is((select gabes -> 'a_recevoir' from v), '[]'::jsonb, 'plus rien à rece
 -- Les exports disent le lieu.
 select is((select x ->> 'lieu' from jsonb_array_elements(public.gestion_export(tests.id('A'), 'commandes')) x where x ->> 'numero' = tests.n('gabes')), 'Gabès', 'commandes : d''où elle part');
 select is((select x ->> 'lieu' from jsonb_array_elements(public.gestion_export(tests.id('A'), 'stock')) x where x ->> 'commande' = tests.n('comptoir')), 'Gabès', 'journal du stock : où la pièce a été prise');
-select ok((select bool_and(x ? 'lieu') from jsonb_array_elements(public.gestion_export(tests.id('A'), 'stock')) x), 'à chaque ligne');
+select ok((select count(*) from jsonb_array_elements(public.gestion_export(tests.id('A'), 'stock')) x where x ->> 'lieu' = 'Gabès') >= 3, 'à chaque ligne de Gabès');
 select is((select string_agg(x ->> 'lieu', ',' order by x ->> 'lieu') from jsonb_array_elements(public.gestion_export(tests.id('A'), 'stock')) x where x ->> 'motif' = 'transfert'), 'Gabès,Sfax', 'un transfert : une ligne dans chaque lieu');
 
 -- Un autre lieu, un autre commerce : rien.

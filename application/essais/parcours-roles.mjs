@@ -664,7 +664,8 @@ async function matriceDesEcrans() {
         const attendu = m === INCONNU ? p.titre === TITRE_INCONNU : FONCTION_ABSENTE.test(p.titre);
         verifie(attendu, `propriétaire · ${nom} : introuvable, ${m === INCONNU ? "une adresse inconnue" : "une fonction coupée ou un module fermé"} (« ${p.titre} »)`);
         // Alors : 404 pour tous les rôles, le même écran, sans exception.
-        verifie(ROLES.every((r) => ligne[r.role]?.genre === "introuvable" && ligne[r.role].titre === p.titre),
+        // (sauf un rôle à qui cet écran est fermé, module ou pas : il est renvoyé avec l'avis, vérifié plus haut)
+        verifie(ROLES.every((r) => (ligne[r.role]?.genre === "introuvable" && ligne[r.role].titre === p.titre) || (m !== INCONNU && ligne[r.role]?.genre === "reserve")),
           `${nom} : introuvable pour tous, le même écran « ${p.titre} » (${toutes})`);
       } else if (p) verifie(false, `propriétaire · ${nom} : ouvert (${texte(p)})`);
       // Un écran que le propriétaire ouvre, refusé à un autre rôle par un « introuvable » : un refus qui ne se dit pas.

@@ -21,12 +21,12 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 
 | Gravité | Corrigé | En cours | À venir | À décider | Contenu | Écarté | Total |
 |---|---|---|---|---|---|---|---|
-| Bloquant | 2 | 1 |  |  |  |  | 3 |
-| Grave | 16 | 19 | 3 |  | 3 |  | 41 |
-| Gênant | 32 | 41 | 4 | 3 | 1 | 1 | 82 |
-| Détail | 13 | 26 | 4 | 1 |  |  | 44 |
-| Idée | 1 | 1 | 5 |  |  | 1 | 8 |
-| **Total** | **64** | **88** | **16** | **4** | **4** | **2** | **178** |
+| Bloquant | 3 |  |  |  |  |  | 3 |
+| Grave | 25 | 13 |  |  | 3 |  | 41 |
+| Gênant | 46 | 28 | 3 | 3 | 1 | 1 | 82 |
+| Détail | 20 | 21 | 3 |  |  |  | 44 |
+| Idée | 1 | 2 | 4 |  |  | 1 | 8 |
+| **Total** | **95** | **64** | **10** | **3** | **4** | **2** | **178** |
 
 ## Nadia, commerçante débutante, au téléphone
 
@@ -91,86 +91,86 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 |---|---|---|---|
 | N001 | gênant | Formulaire « Demander ma boutique » : l'erreur est hors de l'écran, le bouton a l'air mort | corrigé |
 | N002 | gênant | Aucun prix sur le site, même pas un « à partir de » | à décider : afficher les prix sur le site (ils y paraissent dès qu'ils sont fixés dans la console) |
-| N003 | idée | Rien pour une entreprise à plusieurs magasins | à venir : plusieurs magasins |
+| N003 | idée | Rien pour une entreprise à plusieurs magasins | en cours : plusieurs magasins |
 | N004 | gênant | Aucun e-mail ni SMS après ma demande | corrigé |
-| N005 | grave | Impossible d'importer mon fichier, et impossible de l'envoyer à celui qui importe | en cours : import, prix d'achat, TVA, poids |
+| N005 | grave | Impossible d'importer mon fichier, et impossible de l'envoyer à celui qui importe | corrigé |
 | N006 | détail | L'e-mail d'invitation ne dit pas quelle boutique ni qui m'invite | corrigé |
 | N007 | gênant | Le texte collé dans un ticket est coupé à 4 000 signes sans un mot | corrigé |
 | N008 | gênant | Le menu de gauche cache Équipe, Réglages, Assistance sur un écran d'ordinateur courant | en cours : le quotidien du commerçant |
-| N009 | grave | Un seul magasin pour le retrait, alors que j'en ai deux | à venir : plusieurs magasins |
+| N009 | grave | Un seul magasin pour le retrait, alors que j'en ai deux | en cours : plusieurs magasins |
 | N010 | détail | « L'acheteur lit « prête sous 2 heures » » alors que j'ai réglé 24 puis 4 heures | en cours : le quotidien du commerçant |
 | N011 | détail | Le matricule fiscal : deux modèles différents sur le même écran | en cours : le quotidien du commerçant |
 | N012 | détail | Le journal des réglages signe « mourad@khelil-materiaux.test » alors que j'ai donné mon nom | en cours : le quotidien du commerçant |
-| N013 | bloquant | Aucune TVA sur les articles | en cours : import, prix d'achat, TVA, poids |
-| N014 | grave | La marge affichée est fausse : elle soustrait un prix d'achat HT d'un prix de vente TTC | en cours : import, prix d'achat, TVA, poids |
-| N015 | grave | L'import perd le prix d'achat : 54 fiches à rouvrir une par une | en cours : import, prix d'achat, TVA, poids |
-| N016 | grave | Le supplément au poids est « appliqué » mais aucun article n'a de poids à saisir | en cours : import, prix d'achat, TVA, poids |
+| N013 | bloquant | Aucune TVA sur les articles | corrigé |
+| N014 | grave | La marge affichée est fausse : elle soustrait un prix d'achat HT d'un prix de vente TTC | corrigé |
+| N015 | grave | L'import perd le prix d'achat : 54 fiches à rouvrir une par une | corrigé |
+| N016 | grave | Le supplément au poids est « appliqué » mais aucun article n'a de poids à saisir | corrigé |
 | N017 | gênant | Retirer un rayon vide accroche ses caractéristiques à TOUT le catalogue | en cours : le quotidien du commerçant |
 | N018 | gênant | Le tri « Nom, de A à Z » range mal les accents | en cours : le quotidien du commerçant |
 | N019 | détail | Une référence déjà prise est changée en « ART1077-2 » sans le dire | en cours : le quotidien du commerçant |
-| N020 | gênant | Tout l'import est parti « En vitrine » sans qu'on me demande | en cours : import, prix d'achat, TVA, poids |
+| N020 | gênant | Tout l'import est parti « En vitrine » sans qu'on me demande | corrigé |
 | N021 | grave | Tous mes employés lisent mes prix d'achat dans l'Assistance | corrigé |
-| N022 | grave | Pas de rôle pour ma comptable, ni pour un responsable de magasin | à venir : plusieurs magasins |
+| N022 | grave | Pas de rôle pour ma comptable, ni pour un responsable de magasin | en cours : plusieurs magasins |
 | N023 | gênant | Préparation « sans le fichier clients », mais avec les paniers abandonnés, les demandes de contact et les promotions | à venir : les droits de la préparation |
 | N024 | détail | Le bandeau parle d'« Apparence », le menu dit « Éditeur de la vitrine » | en cours : le quotidien du commerçant |
 | N025 | gênant | Après « Publier », l'éditeur annonce « elle est en ligne » et montre « Ouverture prochaine » | en cours : le quotidien du commerçant |
 | N026 | gênant | La recherche met la mauvaise pièce devant : « disj 16 » → le 32A d'abord ; « cable 2.5 » → le 1,5 d'abord | corrigé |
 | N027 | gênant | La vitrine ne trouve pas un code-barres | corrigé |
-| N028 | détail | L'écran SkanFact promet « chaque article …, son prix TTC, son taux de TVA » : ce taux n'existe nulle part | en cours : import, prix d'achat, TVA, poids |
+| N028 | détail | L'écran SkanFact promet « chaque article …, son prix TTC, son taux de TVA » : ce taux n'existe nulle part | corrigé |
 | N029 | gênant | Pas de devis à la main | à venir : devis et comptes professionnels tenus à la main |
 | N030 | idée | Rien pour le client qui paie à 30 jours, par chèque ou virement | à venir : devis et comptes professionnels tenus à la main |
-| N031 | détail | « Prix pro » : on ne sait pas si c'est HT ou TTC | en cours : import, prix d'achat, TVA, poids |
+| N031 | détail | « Prix pro » : on ne sait pas si c'est HT ou TTC | corrigé |
 | N032 | détail | Équipe : « vu aujourd'hui à 09:22 » est l'heure de la connexion, pas de la dernière activité | en cours : le quotidien du commerçant |
 | N033 | gênant | Au téléphone, deux bandeaux mangent la moitié de l'écran sur chaque page | en cours : le quotidien du commerçant |
-| N034 | grave | L'export du catalogue est incomplet : ni code-barres, ni prix d'achat, ni prix pro, ni stock par lieu, ni description | en cours : import, prix d'achat, TVA, poids |
+| N034 | grave | L'export du catalogue est incomplet : ni code-barres, ni prix d'achat, ni prix pro, ni stock par lieu, ni description | corrigé |
 | N035 | détail | Pages légales : « Khelil Matériaux SARL, SARL » et « Version du 29 septembre 2026 » | en cours : le quotidien du commerçant |
-| N036 | grave | Une commande pour Gabès part du stock de Sfax, sans choix ni avertissement | à venir : plusieurs magasins |
+| N036 | grave | Une commande pour Gabès part du stock de Sfax, sans choix ni avertissement | en cours : plusieurs magasins |
 | N037 | gênant | Une demande de compte pro (et une demande de devis) ne m'envoie aucun e-mail | en cours : le quotidien du commerçant |
 | N038 | gênant | Devis : ni HT, ni TVA, ni marge, ni alerte de stock claire | à venir : devis et comptes professionnels tenus à la main |
 | N039 | détail | La fiche client de Bâtiplus s'intitule « Sans nom » alors que la raison sociale est connue | à venir : devis et comptes professionnels tenus à la main |
-| N040 | gênant | Les prix pro se saisissent un par un, et rien ne dit combien d'articles en ont | en cours : import, prix d'achat, TVA, poids |
+| N040 | gênant | Les prix pro se saisissent un par un, et rien ne dit combien d'articles en ont | corrigé |
 
 ## Six clients
 
 | N° | Gravité | Constat | État |
 |---|---|---|---|
-| N001 | gênant | Le panier accepte 999 valises ; on ne l'apprend qu'à la toute fin, sans dire combien il en reste | en cours : ce que vit l'acheteur |
-| N002 | gênant | Un double-clic sur « Ajouter au panier » met deux valises | en cours : ce que vit l'acheteur |
-| N003 | détail | « 2,5 » dans la quantité devient 25, « -3 » devient 3, « 0 » est ignoré sans rien dire | en cours : ce que vit l'acheteur |
+| N001 | gênant | Le panier accepte 999 valises ; on ne l'apprend qu'à la toute fin, sans dire combien il en reste | corrigé |
+| N002 | gênant | Un double-clic sur « Ajouter au panier » met deux valises | corrigé |
+| N003 | détail | « 2,5 » dans la quantité devient 25, « -3 » devient 3, « 0 » est ignoré sans rien dire | corrigé |
 | N004 | grave | La FAQ annonce d'autres frais de livraison que ceux qui sont pris | contenu : la livraison et les coordonnées de Maymar |
 | N005 | grave | Impossible de joindre la boutique : les mentions légales n'ont ni adresse, ni téléphone, ni e-mail | contenu : la livraison et les coordonnées de Maymar |
-| N006 | gênant | Une commande passe au nom de « 98104566 », à l'adresse « Sfax » | en cours : ce que vit l'acheteur |
-| N007 | grave | Après la commande, le client ne peut plus rien corriger, et on ne le lui dit pas | en cours : ce que vit l'acheteur |
+| N006 | gênant | Une commande passe au nom de « 98104566 », à l'adresse « Sfax » | corrigé |
+| N007 | grave | Après la commande, le client ne peut plus rien corriger, et on ne le lui dit pas | corrigé |
 | N008 | gênant | Deux règles de retour différentes selon la page | en cours : ce que vit l'acheteur |
 | N009 | gênant | Aucune photo de produit : « Photo à venir » partout | contenu : les photos de Maymar |
 | N010 | grave | La recherche « valise cabine » cache la « Valise cabine business » | corrigé |
 | N011 | gênant | Une faute de frappe et la recherche ne trouve rien | corrigé |
 | N012 | détail | Le filtre de prix ne met pas à jour le bouton « Voir les 4 résultats » | en cours : ce que vit l'acheteur |
-| N013 | grave | Aucun message de confirmation : jamais par SMS, et chez Maymar pas même par e-mail | en cours : ce que vit l'acheteur |
-| N014 | grave | Impossible d'annuler une commande, et rien ne le dit | en cours : ce que vit l'acheteur |
-| N015 | grave | « Plus que 2 » alors qu'il n'en reste qu'une | en cours : ce que vit l'acheteur |
-| N016 | gênant | On quitte la page de commande pour lire le SMS, et tout est à refaire | en cours : ce que vit l'acheteur |
-| N017 | détail | Le SMS du code dit seulement « Votre code : 248389 » | en cours : ce que vit l'acheteur |
+| N013 | grave | Aucun message de confirmation : jamais par SMS, et chez Maymar pas même par e-mail | corrigé |
+| N014 | grave | Impossible d'annuler une commande, et rien ne le dit | corrigé |
+| N015 | grave | « Plus que 2 » alors qu'il n'en reste qu'une | corrigé |
+| N016 | gênant | On quitte la page de commande pour lire le SMS, et tout est à refaire | corrigé |
+| N017 | détail | Le SMS du code dit seulement « Votre code : 248389 » | corrigé |
 | N018 | idée | Pas de favoris chez Maymar | écarté : un réglage que Maymar garde éteint |
-| N019 | gênant | Leïla se connecte par SMS et ne voit pas sa commande passée par e-mail | en cours : ce que vit l'acheteur |
-| N020 | détail | Démonstration DeWalt : titres coupés en pleine lettre | à décider : les démonstrations DEWALT et Phone House |
+| N019 | gênant | Leïla se connecte par SMS et ne voit pas sa commande passée par e-mail | corrigé |
+| N020 | détail | Démonstration DeWalt : titres coupés en pleine lettre | corrigé |
 | N021 | gênant | Le bouton WhatsApp cache des choses | en cours : ce que vit l'acheteur |
-| N022 | gênant | Démonstration DeWalt : on dirait le vrai DEWALT Tunisie | à décider : les démonstrations DEWALT et Phone House |
-| N023 | détail | Démonstrations, petites choses | à venir : reprise des démonstrations |
-| N024 | idée | Yasmine Beauté : l'offre « 3 pièces, 147 TND, le meilleur prix » rate de 3 dinars la livraison offerte dès 150 | à venir : reprise des démonstrations |
+| N022 | gênant | Démonstration DeWalt : on dirait le vrai DEWALT Tunisie | à décider : garder ou non la démonstration DEWALT (le téléphone dit désormais « Rien n'est livré ni payé ») |
+| N023 | détail | Démonstrations, petites choses | corrigé |
+| N024 | idée | Yasmine Beauté : l'offre « 3 pièces, 147 TND, le meilleur prix » rate de 3 dinars la livraison offerte dès 150 | à venir : dire au tunnel ce qui manque pour la livraison offerte |
 | N025 | gênant | Rien pour une société chez Maymar | écarté : un réglage que Maymar garde éteint |
-| N026 | gênant | Déconnecté, on voit encore la commande : nom, adresse, téléphone | en cours : ce que vit l'acheteur |
+| N026 | gênant | Déconnecté, on voit encore la commande : nom, adresse, téléphone | corrigé |
 | N027 | grave | « Me déconnecter de tous les appareils » ne déconnecte pas l'autre appareil | corrigé |
-| N028 | gênant | Codes faux à volonté | à venir : codes faux à répétition |
-| N029 | gênant | Le bouton « retour » du téléphone ne ferme pas le menu ni le panier : il change la page dessous | en cours : ce que vit l'acheteur |
+| N028 | gênant | Codes faux à volonté | corrigé |
+| N029 | gênant | Le bouton « retour » du téléphone ne ferme pas le menu ni le panier : il change la page dessous | corrigé |
 | N030 | détail | Au lecteur d'écran, les cartes du catalogue sont confuses | en cours : ce que vit l'acheteur |
-| N031 | gênant | La demande de compte pro accepte un matricule fiscal incomplet | en cours : ce que vit l'acheteur |
-| N032 | gênant | Le compte pro connaît la société, mais la facture la redemande | en cours : ce que vit l'acheteur |
-| N033 | gênant | Personne ne prévient Bâtiplus que son compte pro est validé | en cours : ce que vit l'acheteur |
-| N034 | gênant | Le tarif pro fait perdre la livraison offerte, et rien ne l'explique | en cours : ce que vit l'acheteur |
+| N031 | gênant | La demande de compte pro accepte un matricule fiscal incomplet | corrigé |
+| N032 | gênant | Le compte pro connaît la société, mais la facture la redemande | corrigé |
+| N033 | gênant | Personne ne prévient Bâtiplus que son compte pro est validé | corrigé |
+| N034 | gênant | Le tarif pro fait perdre la livraison offerte, et rien ne l'explique | corrigé |
 | N035 | grave | Khelil Matériaux : des prix qui n'ont pas de sens (à la boutique de vérifier) | contenu : les prix de la boutique d'essai |
 | N036 | détail | Petites choses | en cours : ce que vit l'acheteur |
-| N037 | détail | « Mes commandes » a un peu de retard sur les e-mails | en cours : ce que vit l'acheteur |
+| N037 | détail | « Mes commandes » a un peu de retard sur les e-mails | corrigé |
 
 ## L'exploitant, dans la console
 
