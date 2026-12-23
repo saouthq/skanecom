@@ -359,6 +359,11 @@ describe("changementsJournal — « avant → après »", () => {
     expect(dit("boutique.statut", { statut: "gelee" }, { statut: "archivee" })).toEqual(["gelee → archivee"]);
     expect(dit("boutique.statut", null, null)).toEqual([]);
   });
+  test("l'étape d'un prospect, avec son nom", () => {
+    expect(dit("prospect.etape", { etape: "a_contacter" }, { etape: "perdu", motif: "Essai" }, "Épicerie")).toEqual(["Épicerie : À contacter → Perdu"]);
+    expect(dit("prospect.etape", { etape: "x" }, { etape: "y" })).toEqual(["x → y"]);
+    expect(dit("prospect.etape", null, { etape: "demo" }, "Épicerie")).toEqual([]);
+  });
   test("le prix d'une boutique, HT, et ses écarts à la formule", () => {
     expect(dit("boutique.droits", { prix: null, exceptions: {} }, { prix: 42500, exceptions: {} })).toEqual(["prix de la formule → 42,500 TND HT"]);
     expect(dit("boutique.droits", { prix: 42500, exceptions: { "catalogue.favoris": true } }, { prix: 42500, exceptions: { "vitrine.partage": false } }))

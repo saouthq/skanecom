@@ -72,7 +72,7 @@ export default async function Revenus() {
         <li className="carte">
           <span className="tbp-libelle">À l&apos;ouverture</span>
           <b className="tbp-valeur">{v.aVenir ? `+ ${tnd(v.aVenir)}` : "—"}</b>
-          <span className="aide">{v.aOuvrir ? `${pluriel(v.aOuvrir, "boutique", "boutiques")} pas encore ouverte${v.aOuvrir > 1 ? "s" : ""} au public` : "Aucune boutique en préparation."}{v.enPause ? ` · ${tnd(v.enPause)} en pause (suspendues)` : ""}</span>
+          <span className="aide">{v.aOuvrir ? `${pluriel(v.aOuvrir, "boutique", "boutiques")} pas encore ouverte${v.aOuvrir > 1 ? "s" : ""} au public` : "Aucune boutique en préparation"}{v.enPause ? ` · ${tnd(v.enPause)} en pause (suspendues)` : ""}</span>
         </li>
         <li className="carte">
           <span className="tbp-libelle">Dépassements{conso ? ` · ${nomMois(conso.mois)}` : ""}</span>

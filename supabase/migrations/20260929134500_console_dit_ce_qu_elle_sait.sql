@@ -494,7 +494,27 @@ end;
 $$;
 
 
--- 5. Les contacts et ce que chaque boutique paie, pour l'export de l'accueil.
+-- 5. La fiche du client dit qui l'a mise à jour, par son nom.
+create or replace function public.console_contact(p_acteur uuid, p_boutique_id uuid)
+ returns jsonb
+ language plpgsql
+ stable security definer
+ set search_path = ''
+as $$
+begin
+  perform private.console_exige_admin(p_acteur);
+  return (
+    select jsonb_build_object(
+             'nom', c.nom, 'telephone', c.telephone, 'whatsapp', c.whatsapp, 'email', c.email,
+             'matricule', c.matricule, 'adresse', c.adresse, 'note', c.note,
+             'modifie_le', c.modifie_le, 'par', private.nom_affiche(c.modifie_par))
+      from plateforme.contacts_boutiques c
+     where c.boutique_id = p_boutique_id);
+end;
+$$;
+
+
+-- 6. Les contacts et ce que chaque boutique paie, pour l'export de l'accueil.
 create function public.console_contacts(p_acteur uuid)
 returns jsonb
 language plpgsql

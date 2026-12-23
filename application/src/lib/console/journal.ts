@@ -9,6 +9,7 @@ import { SANS_FORMULE } from "./formules";
 import { REGLES, type Emplacement } from "./images-marque";
 import { LIBELLES_MODULES, LIBELLES_STATUT } from "./libelles";
 import { ETAPES_MISE_EN_PLACE, type CleEtape } from "./mise-en-place";
+import { LIBELLE_ETAPE, type EtapeProspect } from "./prospects";
 import { MODES_SUPPORT, type ModeSupport } from "./support";
 
 export const ACTIONS: Record<string, string> = {
@@ -284,6 +285,11 @@ export function changementsJournal(
     case "boutique.statut": {
       const nom = (e: Etat) => LIBELLES_STATUT[String(e?.statut)] ?? String(e?.statut);
       if (avant?.statut && apres?.statut) dits.push(`${nom(avant)} → ${nom(apres)}`);
+      break;
+    }
+    case "prospect.etape": {
+      const nom = (e: Etat) => LIBELLE_ETAPE[String(e?.etape) as EtapeProspect] ?? String(e?.etape);
+      if (avant?.etape && apres?.etape) dits.push(`${l.cible ? `${l.cible} : ` : ""}${nom(avant)} → ${nom(apres)}`);
       break;
     }
     case "boutique.droits": {

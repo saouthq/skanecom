@@ -1492,7 +1492,7 @@ a.sf-numero .icone { color: var(--ui-texte-3); }
 
 /* ---- Le tableau de bord de la plateforme ---- */
 .tbp-chiffres { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); margin: 0 0 1.25rem; padding: 0; list-style: none; }
-.tbp-chiffres > li { display: grid; gap: .25rem; padding: 1rem 1.125rem; }
+.tbp-chiffres > li { display: grid; align-content: start; gap: .25rem; padding: 1rem 1.125rem; }
 .tbp-chiffres > li[data-alerte] { box-shadow: inset 3px 0 0 var(--ui-rouge); }
 .tbp-libelle { font-size: .8125rem; color: var(--ui-texte-2); }
 .tbp-valeur { font-size: 1.5rem; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
