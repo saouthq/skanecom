@@ -344,9 +344,9 @@ await etape("« Un modèle » : un CSV qu'Excel ouvre avec ses accents", async (
   verifie(octets[0] === 0xef && octets[1] === 0xbb && octets[2] === 0xbf, "il commence par la marque UTF-8 : Excel garde les accents");
   const lignes = lignesCsv(octets.toString("utf8"));
   const [tete, ...exemples] = lignes;
-  verifie(["Référence", "Désignation", "Rayon", "PV TTC", "PA HT", "TVA", "Quantité", "Code-barres", "Déclinaison : Taille"].every((c) => tete.includes(c)),
+  verifie(["Référence", "Désignation", "Rayon", "PV TTC", "PA HT", "TVA", "Quantité", "Code-barres", "Taille"].every((c) => tete.includes(c)),
     `ses colonnes : ${tete.join(" · ")}`);
-  verifie(exemples.length === 3 && exemples[1][1] === exemples[2][1] && exemples[1][tete.indexOf("Déclinaison : Taille")] !== exemples[2][tete.indexOf("Déclinaison : Taille")],
+  verifie(exemples.length === 3 && exemples[1][1] === exemples[2][1] && exemples[1][tete.indexOf("Taille")] !== exemples[2][tete.indexOf("Taille")],
     `trois lignes d'exemple, dont un même article en deux tailles (« ${exemples[1]?.[1]} »)`);
   verifie(exemples.every((l) => /^\d+,\d{3}$/.test(l[tete.indexOf("PV TTC")])), `les prix en dinars, à la virgule (${exemples.map((l) => l[tete.indexOf("PV TTC")]).join(", ")})`);
   await capture(page, "cb-import-modele");

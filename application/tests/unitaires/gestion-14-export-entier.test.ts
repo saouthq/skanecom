@@ -76,6 +76,15 @@ describe("l'archive des données", () => {
     expect(strFromU8(z["LISEZ-MOI.txt"])).toContain("La boutique n'a aucune photo.");
   });
 
+  // La base ne connaît que les exports qui se lisent d'un coup : la TVA, elle, se télécharge un mois à la fois.
+  test("l'export d'un mois à la fois n'y est pas demandé : la base le refuserait et l'archive serait coupée", async () => {
+    const { rpc, appels } = base();
+    await lis(archive((ajoute) => toutExporter(ajoute, { rpc, boutiqueId: "b1", nom: "Maymar", le: "ce jour", adressePhoto: (c) => c })));
+    const demandes = appels.filter(([n]) => n === "gestion_export").map(([, a]) => a.p_quoi);
+    expect(demandes).toContain("commandes");
+    expect(demandes).not.toContain("tva");
+  });
+
   test("une table telle quelle : toutes ses colonnes, un objet en JSON", () => {
     expect(tableEnCsv([{ a: 1 }, { a: null, b: { x: 1 } }])).toBe("\uFEFFa;b\r\n1;\r\n;\"{\"\"x\"\":1}\"\r\n");
   });

@@ -91,6 +91,8 @@ const leve = (r: { data: unknown; error: { message: string; hint?: string } | nu
 export async function* toutExporter(ajoute: Ajoute, o: { rpc: Rpc; boutiqueId: string; nom: string; le: string; adressePhoto: (chemin: string) => string; fini?: () => PromiseLike<unknown> }): AsyncGenerator<void> {
   const lisibles: { titre: string; aide: string; lignes: number }[] = [];
   for (const [cle, x] of Object.entries(EXPORTS)) {
+    // Un export d'un mois à la fois (la TVA) n'a pas sa place ici : chaque commande porte déjà la sienne.
+    if (x.periode) continue;
     let lignes: number, csv: string;
     if (cle === "catalogue") {
       const c = leve(await o.rpc("gestion_export_catalogue", { p_boutique_id: o.boutiqueId })) as ExportCatalogue;
