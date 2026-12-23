@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(35);
+select plan(37);
 
 -- L'administrateur de la plateforme, connecté en double authentification
 -- (aal2) ou avec son seul mot de passe (aal1).
@@ -60,6 +60,8 @@ select is(tests.commandes_vues('A'), 2::bigint, 'il voit les commandes de A, com
 select is(tests.commandes_vues('B'), 0::bigint, 'et rien de B');
 select throws_ok(format($$ select public.gestion_note(%L, %L, 'Vu par le support') $$, tests.id('A'), :'numero_a'),
   '42501', null, 'en mode « regarder », il ne touche à rien');
+select isnt(public.gestion_jeton_regard(tests.id('A')), null, 'il reçoit le jeton de regard : l''aperçu montre la vitrine, pas la page d''attente');
+select throws_ok(format($$ select public.gestion_jeton_regard(%L) $$, tests.id('B')), '42501', null, 'et pas celui d''une autre boutique');
 
 -- Une application enregistrée, et pas son code (aal1) : rien. (Sans
 -- application, voir 98_double_auth_facultative.sql.)

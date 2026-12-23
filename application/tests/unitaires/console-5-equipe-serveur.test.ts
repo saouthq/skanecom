@@ -38,7 +38,7 @@ mock.module("@/lib/courriels/envoi", () => ({
   },
 }));
 
-const { boutiqueDe, envoyerAccesParCourriel, envoyerLienParCourriel, equipeDe, jetonAcces, modeRemise, remettreLien } = await import("@/lib/console/equipe-serveur");
+const { boutiqueDe, envoyerAccesParCourriel, envoyerLienParCourriel, equipeDe, jetonAcces, modeRemise, offreInvitation, remettreLien } = await import("@/lib/console/equipe-serveur");
 const { adresseGestion } = await import("@/lib/console/portes");
 const { COOKIE_LIEN, DUREE_COOKIE_LIEN } = await import("@/lib/console/equipe");
 const { MARQUE_PLATEFORME } = await import("@/lib/courriels/messages");
@@ -215,6 +215,18 @@ describe("remettreLien — tracé, puis déposé dans un cookie limité à la pa
   });
 });
 
+describe("offreInvitation — ce que paiera le propriétaire", () => {
+  test("lue pour le propriétaire seul, dite en une phrase", async () => {
+    reponses["/rpc/console_offre"] = () => Response.json({ formule: "Essentiel", prix: 49000, prochaine_le: null, periode: null });
+    expect(await offreInvitation("u1", "b1", "proprietaire")).toBe("Formule Essentiel, 49,000 TND HT par mois (58,310 TND avec la TVA)");
+    expect(await offreInvitation("u1", "b1", "preparateur")).toBeNull();
+  });
+  test("aucun prix fixé : rien n'est dit", async () => {
+    reponses["/rpc/console_offre"] = () => Response.json({ formule: "Pro", prix: null, prochaine_le: null, periode: null });
+    expect(await offreInvitation("u1", "b1", "proprietaire")).toBeNull();
+  });
+});
+
 describe("envoyerLienParCourriel — le lien, envoyé aussi par e-mail", () => {
   const brut = {
     boutique: { id: "b1", slug: "maymar", nom: "Maymar Valises", langue_defaut: "fr" as const, langues_actives: ["fr" as const], devise: "TND", hote_principal: "maymar.tn", nb_produits: 0 },
@@ -250,6 +262,13 @@ describe("envoyerLienParCourriel — le lien, envoyé aussi par e-mail", () => {
   test("pour l'équipe SkanEcom (sans boutique) : au nom de la plateforme, sans boutique", async () => {
     await envoyerLienParCourriel({ email: "luna@skanecom.com", lien: "https://console.skanecom.com/bienvenue", type: "invite" });
     expect(courrielsEnvoyes[0]).toMatchObject({ a: "luna@skanecom.com", nom: MARQUE_PLATEFORME.nom, sujet: `Votre accès à ${MARQUE_PLATEFORME.nom}`, boutique: null, nature: "equipe" });
+  });
+
+  test("la boutique ne se lit pas du tout (la base refuse) : l'invitation part quand même, sans la nommer", async () => {
+    cadreRendu = async () => { throw new Error("introuvable"); };
+    reponses["/rpc/console_boutique"] = erreurBase("refusé", 403);
+    await envoyerLienParCourriel({ email: "sana@maymar.tn", lien: "https://x/bienvenue", type: "invite" }, "maymar");
+    expect(courrielsEnvoyes[0].sujet).toBe(`Votre accès à ${MARQUE_PLATEFORME.nom}`);
   });
 
   test("une boutique suspendue ou introuvable : la plateforme écrit à sa place", async () => {

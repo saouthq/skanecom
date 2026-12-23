@@ -1,4 +1,5 @@
 import { clientService } from "@/lib/console/service";
+import { texteSms } from "./texte";
 
 /* ============================================================================
    L'ENVOI DES SMS — les codes de connexion des acheteurs, que Supabase Auth
@@ -21,13 +22,6 @@ export type Resultat = { ok: true } | { ok: false; raison: string };
 export function lireSms(valeur: string): { fournisseur: string; parties: string[] } {
   const [fournisseur = "", ...parties] = valeur.trim().split(":");
   return { fournisseur, parties };
-}
-
-/** Le texte du SMS : court (un seul SMS, même accentué : 70 caractères), le
- *  nom de la boutique d'abord — c'est lui que l'acheteur reconnaît. */
-export function texteSms(nom: string, code: string): string {
-  const qui = nom.length > 24 ? `${nom.slice(0, 23).trimEnd()}…` : nom;
-  return `${qui} : votre code est ${code}. Ne le partagez pas.`;
 }
 
 export async function envoyerSms(s: Sms): Promise<Resultat> {

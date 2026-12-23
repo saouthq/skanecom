@@ -7,6 +7,7 @@ import { FilTicket } from "@/components/console/FilTicket";
 import { ChampCapture } from "@/components/console/ChampCapture";
 import { clientService } from "@/lib/console/service";
 import { exigeAdmin } from "@/lib/console/session";
+import { jourTunis } from "@/lib/console/libelles";
 import { adresseGestion } from "@/lib/console/portes";
 import { quand } from "@/lib/gestion/libelles";
 import { ETAT_CONSOLE, LIBELLE_CATEGORIE, delai, type MessageTicket, type ResumeTicket } from "@/lib/assistance";
@@ -162,6 +163,20 @@ export default async function TicketConsole({
             {t.resolu_le ? <div><dt>Résolu</dt><dd>{quand(t.resolu_le, maintenant)} · en {delai(t.ouvert_le, t.resolu_le)}</dd></div> : null}
             {t.dernier_cote === "skanecom" ? <div><dt>Notre dernier message</dt><dd>{luParLaBoutique ? "lu par la boutique" : "pas encore lu"}</dd></div> : null}
           </dl>
+          {/* « Je vous réponds le 30 » : la promesse se note ici, et revient d'elle-même ce jour-là. */}
+          <form action={`/boutiques/${boutique.slug}/notes`} method="post" className="tk-rappel">
+            <input type="hidden" name="geste" value="ajouter" />
+            <input type="hidden" name="boutique_id" value={boutique.id} />
+            <input type="hidden" name="ticket" value={t.numero} />
+            <input type="hidden" name="texte" value={`Ticket n° ${t.numero} : ${t.sujet}`} />
+            <div className="champ">
+              <label htmlFor="tk-rappel">Me le rappeler le</label>
+              <span className="tk-rappel-rang">
+                <input id="tk-rappel" type="date" name="rappel" className="entree" required min={jourTunis()} />
+                <button type="submit" className="btn btn-second btn-petit">Poser</button>
+              </span>
+            </div>
+          </form>
           <p className="tk-fiche-liens">
             <Link href={`/assistance?boutique=${boutique.slug}`}>Les tickets de {boutique.nom}{boutique.autres ? ` (${boutique.autres} autre${boutique.autres > 1 ? "s" : ""} en cours)` : ""}</Link>
             <Link href={`/boutiques/${boutique.slug}/support`}>Ouvrir un accès support</Link>

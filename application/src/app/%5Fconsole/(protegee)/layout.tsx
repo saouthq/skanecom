@@ -45,10 +45,10 @@ const relancesDe = parRequete("console.relances", (acteur: string) =>
   Promise.resolve(clientService().rpc("console_prospects", { p_acteur: acteur }))
     .then(({ data }) => aRelancer((data ?? []) as Prospect[]), () => 0));
 
-/** Les tickets qui attendent SkanEcom, lus une fois par requête. */
+/** Les tickets qui attendent SkanEcom, et le nom que l'on s'est donné (Mon compte), lus une fois par requête. */
 const ticketsDe = parRequete("console.tickets", (acteur: string) =>
   Promise.resolve(clientService().rpc("console_tickets_etat", { p_acteur: acteur }))
-    .then(({ data }) => (data ?? null) as { a_traiter: number; bloquants: number } | null, () => null));
+    .then(({ data }) => (data ?? null) as { a_traiter: number; bloquants: number; nom?: string } | null, () => null));
 
 export default async function ConsoleProtegee({ children }: { children: React.ReactNode }) {
   const { user, role } = await exigeAdmin();
@@ -122,6 +122,7 @@ export default async function ConsoleProtegee({ children }: { children: React.Re
         },
       ]}
       email={user.email ?? ""}
+      nom={tickets?.nom}
       compte="/compte"
       role={role === "super_admin" ? "Super-administrateur" : "Support"}
     >

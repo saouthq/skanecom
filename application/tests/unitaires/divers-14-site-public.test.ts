@@ -96,13 +96,30 @@ describe("ce que la base rend", () => {
 
 describe("le prix d'une formule", () => {
   test("fixé : en dinars, sans millimes inutiles, « par mois »", () => {
-    expect(site.prixFormule(49000)).toBe("49\u00a0TND par mois");
-    expect(site.prixFormule(1250500)).toBe("1\u00a0250,5\u00a0TND par mois");
-    expect(site.prixFormule(0)).toBe("0\u00a0TND par mois");
+    expect(site.prixFormule(49000)).toBe("49\u00a0TND HT par mois");
+    expect(site.prixFormule(1250500)).toBe("1\u00a0250,5\u00a0TND HT par mois");
+    expect(site.prixFormule(0)).toBe("0\u00a0TND HT par mois");
   });
 
   test("pas fixé (ou illisible) : rien — la page ne l'invente pas", () => {
     for (const p of [null, undefined, Number.NaN, -1, Number.POSITIVE_INFINITY]) expect(site.prixFormule(p)).toBeNull();
+  });
+});
+
+describe("ce que la page dit d'une fonction et du prix", () => {
+  const f = (nom: string, droits: string[], prix: number | null = null) => ({ nom, droits, prix_mensuel_millimes: prix });
+  test("dans quelles formules se trouve une fonction ; toutes ou aucune : rien à préciser", () => {
+    const formules = [f("Essentiel", ["a"]), f("Pro", ["a", "b"]), f("Complète", ["a", "b", "c"])];
+    expect(site.reserveA(formules, ["a"])).toBeNull();
+    expect(site.reserveA(formules, ["b"])).toBe("Formules Pro et Complète");
+    expect(site.reserveA(formules, ["b", "c"])).toBe("Formule Complète");
+    expect(site.reserveA(formules, ["z"])).toBeNull();
+    expect(site.reserveA([], ["a"])).toBeNull();
+    expect(site.reserveA([...formules, f("Reine", ["b"]), f("Vide", [])], ["b"])).toBe("Formules Pro, Complète et Reine");
+  });
+  test("combien ça coûte : le plus petit prix fixé, sinon quand on le dit", () => {
+    expect(site.reponsePrix([f("Pro", [], 99000), f("Essentiel", [], 49000), f("Libre", [])])).toStartWith(`À partir de ${site.prixFormule(49000)}, avec la formule Essentiel.`);
+    expect(site.reponsePrix([f("Pro", [])])).toContain("au premier appel");
   });
 });
 

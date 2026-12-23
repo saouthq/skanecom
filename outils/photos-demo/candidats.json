@@ -226,5 +226,78 @@
     "q": "interior design living room",
     "rapport": "tall",
     "sources": "stocksnap,nappy,rawpixel"
+  },
+  "hightech--casque": {
+    "q": "headphones",
+    "sources": "stocksnap,nappy,rawpixel"
+  },
+  "hightech--ecouteurs": {
+    "q": "earphones",
+    "sources": "stocksnap,nappy,rawpixel"
+  },
+  "hightech--enceinte": {
+    "q": "speaker music",
+    "sources": "stocksnap,nappy,rawpixel"
+  },
+  "hightech--clavier": {
+    "q": "keyboard computer",
+    "sources": "stocksnap,nappy,rawpixel"
+  },
+  "hightech--souris": {
+    "q": "computer mouse desk",
+    "sources": "stocksnap,nappy,rawpixel"
+  },
+  "hightech--montre": {
+    "q": "smartwatch",
+    "sources": "stocksnap,nappy,rawpixel"
+  },
+  "hightech--ordinateur": {
+    "q": "laptop desk",
+    "sources": "stocksnap,nappy,rawpixel"
+  },
+  "hightech--telephone": {
+    "q": "smartphone",
+    "sources": "stocksnap,nappy,rawpixel"
+  },
+  "hightech--appareil-photo": {
+    "q": "camera",
+    "sources": "stocksnap,nappy,rawpixel"
+  },
+  "hightech--drone": {
+    "q": "drone",
+    "sources": "stocksnap,nappy,rawpixel"
+  },
+  "hightech--manette": {
+    "q": "game controller",
+    "sources": "stocksnap,nappy,rawpixel"
+  },
+  "hightech--ecran": {
+    "q": "computer monitor",
+    "sources": "stocksnap,nappy,rawpixel"
+  },
+  "hightech--micro": {
+    "q": "microphone",
+    "sources": "stocksnap,nappy,rawpixel"
+  },
+  "hightech--cable": {
+    "q": "cable charger",
+    "sources": "stocksnap,nappy,rawpixel"
+  },
+  "hightech--tablette": {
+    "q": "tablet device",
+    "sources": "stocksnap,nappy,rawpixel"
+  },
+  "hightech--tourne-disque": {
+    "q": "turntable vinyl",
+    "sources": "stocksnap,nappy,rawpixel"
+  },
+  "hightech--bureau": {
+    "q": "workspace desk computer",
+    "sources": "stocksnap,nappy,rawpixel",
+    "rapport": "wide"
+  },
+  "hightech--vr": {
+    "q": "virtual reality",
+    "sources": "stocksnap,nappy,rawpixel"
   }
 }

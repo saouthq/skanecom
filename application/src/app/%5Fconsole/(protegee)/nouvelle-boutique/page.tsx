@@ -29,7 +29,7 @@ const ETAPES = ["Le client", "Le domaine", "Le métier", "L'apparence", "L'offre
    métier, on choisit la structure et l'on part de zéro. La personne à
    appeler, notée ici, va dans « Le client » de sa fiche. */
 export default async function NouvelleBoutique({ searchParams }: {
-  searchParams: Promise<{ erreur?: string; nom?: string; slug?: string; hote?: string; domaine_mode?: string; achat?: string; etape?: string; theme?: string; metier?: string; demonstration?: string; formule?: string; modele?: string; contact_nom?: string; contact_telephone?: string; prospect?: string }>;
+  searchParams: Promise<{ erreur?: string; nom?: string; slug?: string; hote?: string; domaine_mode?: string; achat?: string; etape?: string; theme?: string; metier?: string; demonstration?: string; formule?: string; modele?: string; contact_nom?: string; contact_telephone?: string; contact_email?: string; prospect?: string }>;
 }) {
   const { user, role } = await exigeAdmin();
   const v = await searchParams;
@@ -100,6 +100,11 @@ export default async function NouvelleBoutique({ searchParams }: {
               <input id="contact_telephone" name="contact_telephone" type="tel" inputMode="tel" defaultValue={v.contact_telephone ?? ""}
                 pattern="[0-9+ .\(\)\-]{8,20}" title="Huit chiffres au moins, par exemple 20 123 456" autoComplete="off" placeholder="20 123 456" />
             </div>
+          </div>
+          <div className="champ">
+            <label htmlFor="contact_email">Son e-mail <span className="discret">(facultatif)</span></label>
+            <input id="contact_email" name="contact_email" type="email" maxLength={200} defaultValue={v.contact_email ?? ""} autoComplete="off" placeholder="prenom@exemple.tn" />
+            <p className="aide">Proposé ensuite pour l&apos;inviter comme propriétaire.</p>
           </div>
           {/* Dit dès la première étape : une démonstration ne se prépare pas comme une cliente. */}
           <label className="choix-carte">
@@ -239,7 +244,7 @@ export default async function NouvelleBoutique({ searchParams }: {
               <label key={f.code} className="choix-carte">
                 <input type="radio" name="formule" value={f.code} defaultChecked={v.formule === f.code} />
                 <span>
-                  <b>{f.nom}{f.prix !== null ? <span className="discret"> · {formateMontant(f.prix)} TND / mois</span> : null}</b>
+                  <b>{f.nom}{f.prix !== null ? <span className="discret"> · {formateMontant(f.prix)} TND HT / mois</span> : null}</b>
                   {f.description ? <span className="aide">{f.description}</span> : null}
                 </span>
               </label>
@@ -254,7 +259,7 @@ export default async function NouvelleBoutique({ searchParams }: {
           </fieldset>}
           {role === "super_admin" && modules.length ? (
             <fieldset className="choix choix-2 nb-modules">
-              <legend>Modules à activer dès maintenant <span className="aide">Tout se change ensuite dans son onglet Modules.</span></legend>
+              <legend>Modules à activer dès maintenant <span className="aide">Ceux de la formule choisie sont cochés. Tout se change ensuite dans son onglet Modules.</span></legend>
               {modules.map((m) => (
                 <label key={m.code} className="choix-carte nb-module"
                   data-formules={formules.filter((f) => f.droits.includes(m.code)).map((f) => f.code).join(" ")}>

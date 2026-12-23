@@ -19,7 +19,7 @@ import { jourArrivageCourt, type EcranArrivages } from "@/lib/gestion/arrivages"
 import { joursDepuis, type Encaissements } from "@/lib/gestion/encaissements";
 import { formateMontant } from "@/lib/prix";
 
-import { MOT_OUVERTURE, etatMaintenance } from "@/lib/maintenance";
+import { attendOuverture, etatMaintenance } from "@/lib/maintenance";
 import { PremiersPas, etapesPremiersPas } from "@/components/console/PremiersPas";
 export const metadata: Metadata = { title: "Aujourd'hui" };
 
@@ -285,7 +285,7 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
   // En préparation, ou ouverte à son équipe seulement : les premiers pas en tête (revue de Luna n° 2, P7).
   const visible = boutique.statut === "active";
   const pasEncoreOuverte = boutique.statut === "en_preparation"
-    || (visible && ((await etatMaintenance()).boutiques[slug]?.message ?? "").trim() === MOT_OUVERTURE);
+    || (visible && attendOuverture((await etatMaintenance()).boutiques[slug]?.message));
   const premiersPas = pasEncoreOuverte ? await etapesPremiersPas(sb, boutique.boutique_id, slug, visible) : null;
 
   return (

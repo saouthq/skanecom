@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AjoutRapide } from "@/components/AjoutRapide";
 import { EnteteListe } from "@/components/EnteteListe";
-import { EtatStock } from "@/components/EtatStock";
+import { EtatCarte } from "@/components/StockCarte";
 import { Etoiles } from "@/components/Etoiles";
 import { Gabarit } from "@/components/Gabarit";
 import { Photo } from "@/components/Photo";
 import { PrixCarte } from "@/components/PrixCarte";
 import { DifferencesSeules, NomsEpingles, SuiviComparaison } from "@/components/ComparaisonPage";
 import { cadre as chargeCadre } from "@/lib/boutique";
-import { etatProduit, minimumVariante, stockTotal, type Produit } from "@/lib/catalogue";
+import { etatProduit, minimumVariante, type Produit } from "@/lib/catalogue";
 import { valeurAvecUnite } from "@/lib/caracteristiques";
 import { MAX_COMPARAISON } from "@/lib/comparaison-contrat";
 import { champ, t } from "@/lib/i18n";
@@ -122,7 +122,7 @@ export default async function Comparer({
                 <tr>
                   <th scope="row">{t.comparaison.stock}</th>
                   {produits.map((x) => (
-                    <td key={x.slug}><EtatStock etat={etatProduit(x)} restant={stockTotal(x)} /></td>
+                    <td key={x.slug}><EtatCarte produitId={x.id} variantes={x.variantes} /></td>
                   ))}
                 </tr>
                 <tr>
@@ -165,6 +165,7 @@ export default async function Comparer({
                             stock={unique.stock}
                             nom={nom}
                             produitId={x.id}
+                            repli={<Link className="btn btn-second btn-bloc" href={`/produit/${x.slug}`} aria-label={`${t.produit.voir} — ${nom}`}>{t.produit.voir}</Link>}
                           />
                         ) : (
                           <Link className="btn btn-second btn-bloc" href={`/produit/${x.slug}`} aria-label={`${t.produit.choisir} — ${nom}`}>

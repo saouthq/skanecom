@@ -3,7 +3,7 @@ import "./site.css";
 import { clientService } from "@/lib/console/service";
 import { adresseGestion } from "@/lib/console/portes";
 import { adresseReferencable } from "@/lib/seo";
-import { adresseHote, comparatif, contenuSite, hoteSite, prixFormule, structureSite, type ContenuSite } from "@/lib/site";
+import { adresseHote, comparatif, contenuSite, hoteSite, prixFormule, reponsePrix, reserveA, structureSite, type ContenuSite } from "@/lib/site";
 import { contenuEnCache } from "@/lib/site-cache";
 import { ApercuVivant } from "@/components/site/ApercuVivant";
 import { FormulaireSite } from "@/components/site/FormulaireSite";
@@ -73,40 +73,43 @@ function Trait({ nom, taille = 20 }: { nom: keyof typeof TRACES; taille?: number
   );
 }
 
-const ATOUTS: { icone: keyof typeof TRACES; titre: string; texte: string }[] = [
+/* `droits` : la fonction que la formule ouvre ou non (plateforme.droits) ; la carte dit alors dans quelle formule. */
+const ATOUTS: { icone: keyof typeof TRACES; titre: string; texte: string; droits?: { quoi?: string; codes: string[] } }[] = [
   { icone: "colis", titre: "Le paiement à la livraison, bien tenu",
     texte: "Chaque commande est confirmée, préparée, remise au livreur. Un colis refusé à la porte est noté avec son motif, et l'article revient dans le stock." },
   { icone: "etiquette", titre: "Vos tailles, vos couleurs, votre stock",
-    texte: "Chaque déclinaison a son stock, son prix et sa photo. Arrivages et inventaire se font au téléphone, code-barres compris." },
-  { icone: "telephone", titre: "Votre backoffice dans la poche",
+    texte: "Chaque taille, chaque couleur a son stock, son prix et sa photo. Arrivages et inventaire se font au téléphone, code-barres compris." },
+  { icone: "telephone", titre: "Votre boutique dans la poche",
     texte: "Les commandes du jour, l'appel ou le WhatsApp du client d'un geste, le stock à réassortir. Chacun dans l'équipe a son rôle." },
   { icone: "coeur", titre: "Des clients qui reviennent",
-    texte: "Favoris, alerte de retour en stock, avis de vos clients, WhatsApp sur chaque page, relance des paniers laissés." },
+    texte: "Favoris, alerte de retour en stock, avis de vos clients, WhatsApp sur chaque page, relance des paniers laissés.",
+    droits: { quoi: "Retour en stock et relance des paniers", codes: ["catalogue.prevenir_retour", "commande.relance_paniers"] } },
   { icone: "carte", titre: "Le paiement en ligne, quand vous voulez",
-    texte: "Konnect se branche sur votre propre compte : l'argent va chez vous, jamais chez nous." },
+    texte: "Konnect se branche sur votre propre compte : l'argent va chez vous, jamais chez nous.", droits: { codes: ["module.paiement_en_ligne"] } },
   { icone: "facture", titre: "Vos factures, faites pour vous",
-    texte: "Avec SkanFact, chaque vente a sa facture ; une société peut demander la sienne à son nom." },
+    texte: "Avec SkanFact, le logiciel de facturation relié à la boutique, chaque vente a sa facture ; une société peut demander la sienne à son nom.",
+    droits: { codes: ["module.skanfact"] } },
 ];
 
 const PROMESSES: { titre: string; texte: string }[] = [
   { titre: "Première sur son propre nom", texte: "Quelques semaines après la mise en ligne, qui cherche votre boutique la trouve." },
-  { titre: "Tous vos produits dans Google et Bing", texte: "Chaque fiche est au plan du site ; un changement est annoncé à Bing dans l'heure." },
-  { titre: "Vos produits dans Google Shopping", texte: "Le flux de votre catalogue, prêt pour les fiches gratuites de Google Shopping." },
+  { titre: "Tous vos produits dans Google et Bing", texte: "Chaque article leur est signalé ; quand vous changez un prix ou un stock, Bing le sait dans l'heure." },
+  { titre: "Vos produits dans Google Shopping", texte: "Votre catalogue, présenté comme Google le demande pour ses annonces gratuites." },
   { titre: "Lisible par les assistants IA", texte: "Prix, stock, livraison, avis : vos fiches parlent la langue des moteurs et des assistants." },
 ];
 
 const ETAPES: { titre: string; texte: string }[] = [
   { titre: "Vous laissez votre numéro", texte: "Deux minutes, juste en dessous." },
   { titre: "On vous appelle", texte: "On parle de votre commerce, et on vous montre la démonstration de votre métier." },
-  { titre: "On monte votre boutique", texte: "Vos couleurs, votre logo, vos produits, votre nom de domaine — ou une adresse gratuite en .skanecom.com." },
+  { titre: "On monte votre boutique", texte: "Vos couleurs, votre logo, vos produits, votre adresse à vous (maboutique.tn), ou une adresse gratuite en .skanecom.com." },
   { titre: "Vous vendez", texte: "Les commandes arrivent ; vous les suivez depuis votre téléphone." },
 ];
 
 const QUESTIONS: { q: string; r: string }[] = [
   { q: "Faut-il une carte bancaire ou un compte en ligne ?",
     r: "Non. Vos clients paient à la livraison, en espèces, au livreur. Le paiement en ligne (Konnect) se branche plus tard si vous le voulez, sur votre propre compte." },
-  { q: "Puis-je garder mon nom de domaine ?",
-    r: "Oui : votre .tn ou votre .com se branche sur la boutique. En attendant, elle a une adresse gratuite en .skanecom.com." },
+  { q: "J'ai déjà une adresse en .tn ou .com : puis-je la garder ?",
+    r: "Oui : ce nom de domaine se branche sur la boutique. En attendant, elle a une adresse gratuite en .skanecom.com." },
   { q: "Qui livre mes colis ?",
     r: "Votre livreur habituel. Vous notez le transporteur et le numéro de suivi ; votre client suit sa commande depuis la boutique." },
   { q: "Je n'y connais rien en informatique.",
@@ -234,13 +237,17 @@ export default async function PageSite() {
               <p>La vitrine que voient vos clients, et derrière elle le backoffice où vous tenez tout : commandes, stock, clients, livraisons.</p>
             </div>
             <ul className="sp-atouts" role="list">
-              {ATOUTS.map((a) => (
+              {ATOUTS.map((a) => {
+                const reserve = a.droits ? reserveA(c.formules, a.droits.codes) : null;
+                return (
                 <li key={a.titre} className="sp-atout">
                   <span className="sp-atout-icone"><Trait nom={a.icone} taille={22} /></span>
                   <h3>{a.titre}</h3>
                   <p>{a.texte}</p>
+                  {reserve ? <p className="sp-atout-formule">{a.droits?.quoi ? `${a.droits.quoi} : ${reserve.charAt(0).toLowerCase()}${reserve.slice(1)}` : reserve}</p> : null}
                 </li>
-              ))}
+                );
+              })}
             </ul>
           </div>
         </section>
@@ -347,7 +354,7 @@ export default async function PageSite() {
               <h2 id="sp-questions">Ce qu&apos;on nous demande avant de commencer.</h2>
             </div>
             <div className="sp-faq">
-              {QUESTIONS.map((q) => (
+              {[{ q: "Combien ça coûte ?", r: reponsePrix(c.formules) }, ...QUESTIONS].map((q) => (
                 <details key={q.q}>
                   <summary>{q.q}</summary>
                   <p>{q.r}</p>

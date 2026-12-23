@@ -18,7 +18,7 @@ import { rendre, type Contenu, type Courriel, type Marque } from "./modele";
    boutique ; un envoi manqué est retenté.
    ========================================================================== */
 
-export type EvenementCommande = "recue" | "confirmee" | "expediee" | "livree" | "annulee" | "equipe" | "equipe_annulee";
+export type EvenementCommande = "recue" | "confirmee" | "expediee" | "livree" | "annulee" | "equipe" | "equipe_annulee" | "equipe_corrigee";
 
 /** Ce que la file rend pour un e-mail (courriels_commandes_file). */
 export type CourrielDu = {
@@ -102,12 +102,12 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
   const retrait = c.mode_livraison === "retrait";
   const total = formatePrix(c.total_millimes);
 
-  if (e.evenement === "equipe" || e.evenement === "equipe_annulee") {
+  if (e.evenement === "equipe" || e.evenement === "equipe_annulee" || e.evenement === "equipe_corrigee") {
     // « Hela Mansour (Sousse) a annulé… » : la ville entre parenthèses, la phrase se lit.
     const qui = c.livraison.ville ? `${c.contact_nom} (${c.livraison.ville})` : c.contact_nom;
-    const x = e.evenement === "equipe" ? tc().equipe : tc().equipeAnnulee;
+    const x = e.evenement === "equipe" ? tc().equipe : e.evenement === "equipe_corrigee" ? tc().equipeCorrigee : tc().equipeAnnulee;
     return rendre(m, {
-      sujet: e.evenement === "equipe" ? tc().equipe.sujet(n, total) : tc().equipeAnnulee.sujet(n),
+      sujet: x.sujet(n, total),
       apercu: x.apercu(qui),
       titre: x.titre,
       paragraphes: [x.texte(qui)],

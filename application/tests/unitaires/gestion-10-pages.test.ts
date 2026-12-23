@@ -39,6 +39,24 @@ const AVEC_DELAI = { zones: [zone(2, 4)] };
 const RETRAIT = { "retrait.adresse": "12 rue de la Liberté", "retrait.ville": "Sfax", "retrait.horaires": "Du lundi au samedi, 9 h – 19 h" };
 const corps = (c: Cadre, cle: string) => modelesDePages(c).find((m) => m.cle === cle)!.corps;
 
+describe("les questions : « une erreur dans ma commande, ou je veux l'annuler ? » suit les réglages (N014)", () => {
+  const q = (reglages: Record<string, unknown>) => corps(cadreDe(brut(reglages)), "questions").split("### ").find((x) => x.startsWith("Une erreur"))!;
+  test("d'origine : l'adresse se corrige, l'annulation se dit à l'appel de confirmation", () => {
+    expect(q({})).toContain("Le nom et l'adresse se corrigent dans « Mes commandes »");
+    expect(q({})).toContain("dites-le-nous quand nous vous appelons");
+  });
+  test("un téléphone : on appelle ; l'annulation en ligne allumée : elle s'annule là", () => {
+    expect(q({ "contact.telephone": "71 234 567" })).toContain("Pour l'annuler, ou pour le reste, appelez-nous");
+    const deux = q({ "contact.telephone": "71 234 567", "commande.annulation_client": true });
+    expect(deux).toContain("Elle s'annule aussi dans « Mes commandes »");
+    expect(deux).toContain("Pour le reste, appelez-nous");
+  });
+  test("correction éteinte, confirmation d'office, sans contact : rien n'est promis", () => {
+    const c = corps(cadreDe(brut({ "commande.correction_client": false, "commande.mode_confirmation": "automatique" })), "questions");
+    expect(c).not.toContain("Une erreur dans ma commande");
+  });
+});
+
 describe("PEUT_ECRIRE et messagePage", () => {
   test("seuls le propriétaire et l'administrateur écrivent les pages", () => {
     expect(PEUT_ECRIRE).toEqual(["proprietaire", "admin"]);

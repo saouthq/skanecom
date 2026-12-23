@@ -71,6 +71,15 @@ describe("messageLien — le message WhatsApp, lien compris", () => {
   });
 });
 
+describe("messageLien — l'abonnement du propriétaire", () => {
+  test("dit avec une invitation, jamais avec un mot de passe à rechoisir", () => {
+    const offre = "Formule Pro, 99,000 TND HT par mois (117,810 TND avec la TVA)";
+    expect(messageLien(remis({ type: "invite", offre }))).toEndWith(`\nVotre abonnement : ${offre}.`);
+    expect(messageLien(remis({ type: "recovery", offre }))).not.toContain("Votre abonnement");
+    expect(messageLien(remis({ type: "invite" }))).not.toContain("Votre abonnement");
+  });
+});
+
 describe("lienWhatsAppPartage — le lien wa.me qui ouvre WhatsApp, message prêt", () => {
   test("le texte est encodé, retours à la ligne et accents compris, et se relit à l'identique", () => {
     const texte = messageLien(remis());
@@ -78,6 +87,11 @@ describe("lienWhatsAppPartage — le lien wa.me qui ouvre WhatsApp, message prê
     expect(l.origin).toBe("https://wa.me");
     expect(l.pathname).toBe("/");
     expect(l.searchParams.get("text")).toBe(texte);
+  });
+
+  test("le numéro connu : la conversation s'ouvre avec la bonne personne", () => {
+    expect(lienWhatsAppPartage("Bonjour", "+216 98 330 412")).toBe("https://wa.me/21698330412?text=Bonjour");
+    expect(lienWhatsAppPartage("Bonjour", null)).toBe("https://wa.me/?text=Bonjour");
   });
 
   test("un texte vide donne un partage vide", () => {

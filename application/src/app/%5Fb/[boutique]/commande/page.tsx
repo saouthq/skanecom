@@ -85,6 +85,7 @@ export default async function Commande({
         cod={cadre.livraison.cod}
         konnect={cadre.konnectActif}
         factureSociete={cadre.factureSociete}
+        comptesPro={cadre.comptesPro}
         gouvernorats={gouvernoratsOuSecours(gouvernorats)}
         retractationJours={identiteLegale(cadre).retractationJours}
         retrait={cadre.retrait}

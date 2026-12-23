@@ -5,6 +5,7 @@ import { BarresJours } from "@/components/console/BarresJours";
 import { BoutonCopier } from "@/components/console/BoutonCopier";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
+import { DIRECTION } from "@/lib/gestion/tableau";
 import { quand } from "@/lib/gestion/libelles";
 import { delta } from "@/lib/gestion/tableau";
 import { etatCompte } from "@/lib/search-console";
@@ -91,8 +92,8 @@ function TableLignes({ lignes, genre }: { lignes: Ligne[]; genre: "recherche" | 
   );
 }
 
-export default async function PageGoogle({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+export default async function PageGoogle({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ ok?: string; erreur?: string }> }) {
+  const [{ slug }, v] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   const sb = await clientSession();
   const { data, error } = await sb.rpc("gestion_search_console", { p_boutique_id: boutique.boutique_id });
@@ -105,12 +106,23 @@ export default async function PageGoogle({ params }: { params: Promise<{ slug: s
   const releve = e?.releve_le && e.au ? deuxPeriodes(g.jours, e.au, e.historique_depuis) : null;
   const reglages = `/gestion/${slug}/reglages/referencement`;
 
+  // Le relevé du jour, sans attendre : la direction, quand le compte de SkanEcom est posé et que Google peut lire la boutique.
+  const peutRelever = compte.etat === "pose" && g.eligible && !essai && DIRECTION.includes(boutique.role);
+  const relever = (libelle: string, classe = "btn btn-second") => (
+    <form action={`/gestion/${slug}/google/relever`} method="post"><button type="submit" className={classe}><Icone nom="refaire" taille={15} /> {libelle}</button></form>
+  );
+  const retour = v.ok ? <p className="message message-succes" role="status">{v.ok}</p> : v.erreur ? <p className="message message-erreur" role="alert">{v.erreur}</p> : null;
+
   const enTete = (
+    <>
     <EnTetePage
       avant={<Link href={reglages}><Icone nom="retour" taille={14} /> Référencement</Link>}
       titre="Votre boutique dans Google"
       description={`Ce que Google montre de ${g.nom} : combien de fois elle apparaît dans ses résultats, combien de personnes cliquent, sur quelles recherches. Relevé chaque jour dans Google Search Console, tel quel.`}
+      actions={peutRelever && releve ? relever("Relever maintenant") : undefined}
     />
+    {retour}
+    </>
   );
 
   // Google ne la référence pas : rien à relever, et on dit pourquoi.
@@ -147,14 +159,16 @@ export default async function PageGoogle({ params }: { params: Promise<{ slug: s
           <BoutonCopier texte={compte.email} libelle="Copier l'adresse" classe="btn btn-second btn-petit gg-copier" />
         </li>
         <li>
-          <b>C&apos;est tout</b>
-          <span>SkanEcom relève la boutique chaque jour : les chiffres arrivent ici au plus tard demain{g.propriete_forcee ? <>, depuis la propriété réglée <code>{g.propriete_forcee}</code></> : <> (la propriété se trouve seule : le domaine, ou l&apos;adresse de la boutique ; une autre se règle dans <Link href={`${reglages}#t-referencement`}>Réglages → Référencement</Link>)</>}.</span>
+          <b>Vérifiez tout de suite</b>
+          <span>SkanEcom cherche votre propriété et lit ses chiffres ; ensuite, il les relève seul chaque jour{g.propriete_forcee ? <>, depuis la propriété réglée <code>{g.propriete_forcee}</code></> : <> (la propriété se trouve seule : le domaine, ou l&apos;adresse de la boutique ; une autre se règle dans <Link href={`${reglages}#t-referencement`}>Réglages → Référencement</Link>)</>}.</span>
+          {peutRelever ? relever("C'est fait : vérifier", "btn btn-primaire btn-petit") : null}
         </li>
       </ol>
     </section>
   ) : null;
 
-  const essaiRate = e && e.etat !== "reliee" && e.detail ? (
+  // (le relevé qu'on vient de demander le dit déjà, juste au-dessus)
+  const essaiRate = !v.erreur && e && e.etat !== "reliee" && e.detail ? (
     <p className="message" role="status">
       <Icone nom="alerte" taille={15} /> Dernier essai {e.essai_le ? quand(e.essai_le, maintenant) : ""} : {e.detail}
       {releve ? " Les chiffres ci-dessous sont ceux du dernier relevé." : ""}

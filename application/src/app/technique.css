@@ -197,14 +197,15 @@ html[data-gabarit="technique"] .btn-filtrer-n { background: var(--theme-accent);
 .te-carte-lien { display: flex; flex-direction: column; gap: .3rem; }
 .te-carte-lien .cadre-image { margin-block-end: .375rem; }
 .te-carte-marque { font-size: .75rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--theme-encre-doux); }
-/* Le nom entier autant que possible : trois lignes au téléphone (cartes étroites), deux au-delà ;
-   la hauteur bornée au nombre exact de lignes, pour qu'aucune ligne ne dépasse à moitié (Safari). */
-.te-carte-nom {
+/* Le nom entier autant que possible, trois lignes au plus : la fin d'un nom d'outil (« 5 Ah, sans
+   charbon ») est ce qui le distingue. La hauteur bornée au nombre exact de lignes, pour qu'aucune ne
+   dépasse à moitié ; « .te-carte » devant, sans quoi la règle des titres du gabarit (interligne 1,08)
+   l'emportait, et la ligne suivante se voyait coupée (alpha, clients N020). */
+.te-carte .te-carte-nom {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
-  min-block-size: calc(1.3em * 2); max-block-size: calc(1.3em * 3);
-  font-family: var(--theme-font-texte); font-size: .9375rem; font-weight: 650; font-stretch: 100%; line-height: 1.3; letter-spacing: 0;
+  min-block-size: calc(1.2em * 2); max-block-size: calc(1.2em * 3);
+  font-family: var(--theme-font-texte); font-size: .9375rem; line-height: 1.2;
 }
-@media (min-width: 900px) { .te-carte-nom { -webkit-line-clamp: 2; max-block-size: calc(1.3em * 2); } }
 .te-carte-lien:hover .te-carte-nom { text-decoration: underline; text-underline-offset: .15em; }
 .te-carte-ref { font-family: var(--theme-font-mono); font-size: .75rem; color: var(--theme-encre-doux); }
 .te-pastilles { display: flex; flex-wrap: wrap; gap: .25rem; margin-block-start: .125rem; }

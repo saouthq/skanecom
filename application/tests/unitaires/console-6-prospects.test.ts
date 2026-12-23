@@ -117,6 +117,10 @@ describe("lienCreation", () => {
     });
   });
 
+  test("son adresse e-mail suit : l'invitation n'a plus à la redemander", () => {
+    expect(lis(lienCreation(prospect({ email: "leila@bagagerie.tn" }))).contact_email).toBe("leila@bagagerie.tn");
+  });
+
   test("un numéro écrit à huit chiffres, avec ou sans +216, se remet au même format", () => {
     for (const telephone of ["98123456", "98 123 456", "+216 98 123 456", "+21698123456"]) {
       expect(lis(lienCreation(prospect({ telephone }))).contact_telephone).toBe("+216 98 123 456");

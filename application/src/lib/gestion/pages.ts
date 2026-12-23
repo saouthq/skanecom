@@ -56,6 +56,14 @@ export function modelesDePages(cadre: Cadre): Modele[] {
   const pretSous = cadre.retrait ? t.commande.pretSous(cadre.retrait.delai_heures) : "";
   const pret = `${pretSous.charAt(0).toLowerCase()}${pretSous.slice(1)}`;
 
+  const joignable = Boolean(cadre.telephone || cadre.whatsapp);
+  const changer = [
+    cadre.correctionClient ? "Le nom et l'adresse se corrigent dans « Mes commandes », ou sur [Suivre ma commande](/suivi), tant que la boutique ne l'a pas confirmée." : null,
+    cadre.annulationClient ? "Elle s'annule aussi dans « Mes commandes », jusque-là." : null,
+    joignable ? (cadre.annulationClient ? "Pour le reste, appelez-nous ou écrivez-nous." : "Pour l'annuler, ou pour le reste, appelez-nous ou écrivez-nous.")
+      : livraison.rappel && !cadre.annulationClient ? "Pour l'annuler, dites-le-nous quand nous vous appelons pour la confirmer." : null,
+  ].filter(Boolean).join(" ");
+
   const questions = [
     livraison.cod ? `### Comment payer ?\n${t.produit.payezALaLivraisonTexte}` : null,
     livraison.delai ? `### Quels sont les délais de livraison ?\n${livraison.delai}, partout en Tunisie.${livraison.frais ? ` ${livraison.frais}` : ""}${seuil ? ` ${seuil}.` : ""}` : null,
@@ -63,6 +71,8 @@ export function modelesDePages(cadre: Cadre): Modele[] {
     `### Puis-je refuser le colis ?\n${t.produit.refusPossibleTexte}`,
     cadre.retrait ? `### Puis-je retirer ma commande au magasin ?\nOui, gratuitement, au magasin de ${cadre.retrait.ville} (${cadre.retrait.adresse}) : ${pret}.${cadre.retrait.horaires ? ` Horaires : ${cadre.retrait.horaires}.` : ""}` : null,
     `### Comment suivre ma commande ?\nAvec son numéro et votre téléphone, sur la page [Suivre ma commande](/suivi) — sans compte.`,
+    // « Aucun mot sur l'annulation » (testeurs du 23/12, N014) : ce que ses réglages permettent.
+    changer ? `### Une erreur dans ma commande, ou je veux l'annuler ?\n${changer}` : null,
     `### Puis-je retourner un article ?\n${[retour, retractation].filter(Boolean).join(" ")}`,
     cadre.sav?.garantieMois ? `### Mes articles sont-ils garantis ?\n${t.annonce.garantie(cadre.sav.garantieMois)}. Un souci ? Signalez-le depuis « Mes commandes » : la boutique vous rappelle. Le détail : [Garantie et SAV](/garantie-et-sav).` : null,
   ].filter(Boolean).join("\n\n");

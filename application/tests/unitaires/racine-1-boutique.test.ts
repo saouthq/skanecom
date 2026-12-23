@@ -313,6 +313,12 @@ describe("cadreDe — les réglages d'interrupteur ne s'allument que sur un vrai
     for (const [, champ] of BASCULES) expect(c[champ]).toBe(true);
   });
 
+  test("la correction par le client (commande.correction_client), elle, est allumée d'origine : seul un vrai « non » l'éteint", () => {
+    expect(cadreDe(brut()).correctionClient).toBe(true);
+    expect(cadreDe(brut({ "commande.correction_client": true })).correctionClient).toBe(true);
+    expect(cadreDe(brut({ "commande.correction_client": false })).correctionClient).toBe(false);
+  });
+
   test("le texte « true » n'allume rien", () => {
     const c = cadreDe(brut(Object.fromEntries(BASCULES.map(([cle]) => [cle, "true"]))));
     for (const [, champ] of BASCULES) expect(c[champ]).toBe(false);

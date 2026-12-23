@@ -35,8 +35,10 @@ import { sessionAcheteur, type SessionAcheteur, type Verification } from "@/lib/
 import { urlFichier } from "@/lib/photos";
 import { formatePrix } from "@/lib/prix";
 import { poidsLisible } from "@/lib/caracteristiques";
+import { matriculeValide } from "@/lib/matricule";
 import { t } from "@/lib/i18n";
 import type { CodeTheme } from "@/lib/theme";
+import { adresseDouteuse, nomDouteux } from "@/lib/saisie-douteuse";
 import { useControleRobot } from "@/lib/turnstile-navigateur";
 
 /* ============================================================================
@@ -91,8 +93,6 @@ type Erreurs = Partial<Record<keyof Champs | "code", string>>;
 type Facture = { raison: string; matricule: string; identique: boolean; ligne1: string; ville: string; codePostal: string };
 const FACTURE_VIDE: Facture = { raison: "", matricule: "", identique: true, ligne1: "", ville: "", codePostal: "" };
 const ORDRE_FACTURE: (keyof Facture)[] = ["raison", "matricule", "ligne1", "ville", "codePostal"];
-/** Le matricule fiscal tunisien : sept chiffres (huit pour les récents), la lettre de contrôle, le reste (1234567A/M/000). */
-const MATRICULE = /^\d{7,8}[A-Z][A-Z0-9]{0,8}$/;
 
 type AdresseCarnet = { id: string; nom_destinataire: string; ligne1: string; ligne2: string | null; ville: string; gouvernorat_code: string; code_postal: string | null };
 
@@ -135,6 +135,7 @@ export function Tunnel({
   relancePaniers = false,
   contact = null,
   factureSociete = false,
+  comptesPro = false,
   integre = false,
 }: {
   gabarit: CodeTheme;
@@ -164,6 +165,8 @@ export function Tunnel({
   contact?: { whatsapp: string | null; telephone: string | null } | null;
   /** Réglage `commande.facture_societe` : la facture au nom d'une société (raison sociale, matricule, adresse). */
   factureSociete?: boolean;
+  /** Module comptes_pro : la facture reprend la société du compte professionnel. */
+  comptesPro?: boolean;
   /** Posé sur la page de vente : « la commande ouverte » (le pixel, l'étape
    *  de l'entonnoir) part au premier geste dans le formulaire, pas à chaque
    *  visite de la page. */
@@ -177,6 +180,9 @@ export function Tunnel({
   const [carnet, setCarnet] = useState<AdresseCarnet[]>([]);
   const [tentee, setTentee] = useState(false);
   const [alerte, setAlerte] = useState<string | null>(null);
+  // Refusée faute de stock : l'alerte nomme les articles et ce qu'il en reste, chacun corrigé d'un geste.
+  const [alerteStock, setAlerteStock] = useState(false);
+  const refConfirmer = useRef<HTMLButtonElement>(null);
   // Le numéro est refusé par la boutique : l'alerte propose de la joindre.
   const [bloque, setBloque] = useState(false);
   const [envoi, setEnvoi] = useState(false);
@@ -191,6 +197,9 @@ export function Tunnel({
   // La facture au nom d'une société : demandée d'une case, ses champs dessous.
   const [facture, setFacture] = useState(false);
   const [fact, setFact] = useState<Facture>(FACTURE_VIDE);
+  // La société du compte pro : la facture la redemandait à chaque commande (N032). Reprise dans les champs
+  // encore vides, jamais par-dessus ce qu'il a tapé.
+  const [societe, setSociete] = useState<{ raison: string; matricule: string } | null>(null);
   const refsFacture = useRef<Partial<Record<keyof Facture, HTMLElement | null>>>({});
   const [accepte, setAccepte] = useState(false);
   const refConditions = useRef<HTMLInputElement>(null);
@@ -284,7 +293,7 @@ export function Tunnel({
           setDevisEnPanne(false);
           // Le stock a baissé depuis l'ajout (« Il n'en reste que 1 ») : au téléphone, le
           // récapitulatif replié le cachait jusqu'à l'envoi — il s'ouvre de lui-même.
-          if (rep.devis.lignes.some((l) => l.quantite_disponible < l.quantite)) setRecapOuvert(true);
+          if (rep.devis.lignes.some(ligneManque)) setRecapOuvert(true);
           // Les pixels publicitaires, s'ils sont chargés : la commande ouverte, une fois, au premier chiffrage.
           if (!debutSignale.current && !integre) {
             debutSignale.current = true;
@@ -393,6 +402,19 @@ export function Tunnel({
   }, [session, boutiqueId]);
 
   useEffect(() => {
+    if (!session || !factureSociete || !comptesPro) return;
+    let actif = true;
+    supabaseNavigateur().rpc("mon_compte_pro", { p_boutique_id: boutiqueId }).then(({ data }) => {
+      const c = data as { statut?: string; raison_sociale?: string; matricule_fiscal?: string | null } | null;
+      if (!actif || !c?.raison_sociale || (c.statut !== "valide" && c.statut !== "demande")) return;
+      const s = { raison: c.raison_sociale, matricule: c.matricule_fiscal ?? "" };
+      setSociete(s);
+      setFact((f) => ({ ...f, raison: f.raison || s.raison, matricule: f.matricule || s.matricule }));
+    });
+    return () => { actif = false; };
+  }, [session, factureSociete, comptesPro, boutiqueId]);
+
+  useEffect(() => {
     if (alerte && focusAlerte.current) {
       focusAlerte.current = false;
       refAlerte.current?.focus();
@@ -433,7 +455,7 @@ export function Tunnel({
     if (!factureSociete || !facture) return e;
     const raison = fact.raison.trim();
     if (raison.length < 2 || raison.length > 120) e.raison = t.facture.raisonInvalide;
-    if (!MATRICULE.test(fact.matricule.toUpperCase().replace(/[^A-Z0-9]/g, ""))) e.matricule = t.facture.matriculeInvalide;
+    if (!matriculeValide(fact.matricule)) e.matricule = t.facture.matriculeInvalide;
     if (adresseFacture) {
       const rempli = fact.ligne1.trim() || fact.ville.trim() || fact.codePostal.trim();
       // Au retrait, l'adresse est facultative ; à domicile, « une autre adresse » la demande.
@@ -448,6 +470,28 @@ export function Tunnel({
   const changeFacture = (cle: keyof Facture) => (valeur: string) => setFact((f) => ({ ...f, [cle]: valeur }));
 
   // Une étape remplie se coche (le numéro devient une coche) : on voit où l'on en est.
+  // Un nom fait de chiffres, « Sfax » pour toute adresse (N006) : demandé une seconde fois, sans jamais
+  // bloquer — « Oui » (ou « Confirmer » encore une fois) le garde. Ce qu'on a gardé n'est plus redemandé.
+  const [gardes, setGardes] = useState<string[]>([]);
+  const [question, setQuestion] = useState<"nom" | "ligne1" | null>(null);
+  const refQuestion = useRef<HTMLButtonElement>(null);
+  const cleDoute = (quoi: "nom" | "ligne1") => (quoi === "nom" ? `nom:${champs.nom.trim()}` : `ligne1:${[champs.ligne1, champs.ligne2, champs.ville].map((x) => x.trim()).join("|")}`);
+  const doute = (sauf: string[] = gardes): "nom" | "ligne1" | null => {
+    if (nomDouteux(champs.nom) && !sauf.includes(cleDoute("nom"))) return "nom";
+    if (!enRetrait && adresseDouteuse({ ...champs, gouvernorat: gouvernorats.find((g) => g.code === champs.gouvernorat)?.nom }, gouvernorats.map((g) => g.nom))
+        && !sauf.includes(cleDoute("ligne1"))) return "ligne1";
+    return null;
+  };
+  // La saisie corrigée répond à la question.
+  const questionVisible = question && doute() === question ? question : null;
+  const garder = (quoi: "nom" | "ligne1") => {
+    const suite = [...gardes, cleDoute(quoi)];
+    setGardes(suite);
+    const autre = doute(suite);
+    setQuestion(autre);
+    if (autre) window.setTimeout(() => amene(refQuestion.current), 0);
+    else amene(refConfirmer.current);
+  };
   const etapeUneFaite = !erreurs.telephone;
   const etapeDeuxFaite = !erreurs.nom && !erreurs.ligne1 && !erreurs.ville && !erreurs.gouvernorat && !erreurs.codePostal;
 
@@ -458,11 +502,14 @@ export function Tunnel({
   async function changerCompte() {
     // Cet appareil seulement : par défaut, auth-js fermerait aussi les autres sessions du client.
     await supabaseNavigateur().auth.signOut({ scope: "local" });
+    // Un autre client prend la main : la page de fin de la commande d'avant ne se rouvre plus (N026).
+    await fetch("/commande/oublier", { method: "POST" }).catch(() => null);
     window.setTimeout(() => amene(refs.current.telephone), 0);
   }
 
   function refus(raison: Raison, message: string) {
     focusAlerte.current = true;
+    setAlerteStock(raison === "stock");
     switch (raison) {
       case "total":
         setRafraichir((n) => n + 1);
@@ -519,6 +566,7 @@ export function Tunnel({
     evenement.preventDefault();
     if (envoi) return;
     setTentee(true);
+    setAlerteStock(false);
     const premiere = ORDRE.find((c) => erreurs[c]);
     if (premiere) {
       setAlerte(t.commande.aCorriger);
@@ -531,6 +579,24 @@ export function Tunnel({
       amene(refsFacture.current[premiereFacture]);
       return;
     }
+    const aDemander = doute();
+    if (aDemander && questionVisible !== aDemander) {
+      setQuestion(aDemander);
+      setAlerte(null);
+      window.setTimeout(() => amene(refQuestion.current), 0);
+      return;
+    }
+    // « Confirmer » une seconde fois vaut « oui, c'est bien ça ».
+    if (aDemander) {
+      const suite = [...gardes, cleDoute(aDemander)];
+      setGardes(suite);
+      const autre = doute(suite);
+      setQuestion(autre);
+      if (autre) {
+        window.setTimeout(() => amene(refQuestion.current), 0);
+        return;
+      }
+    }
     // L'accord explicite aux conditions de vente : la base le revérifie.
     if (!accepte) {
       setAlerte(t.commande.conditionsRequises);
@@ -541,6 +607,7 @@ export function Tunnel({
       setRafraichir((n) => n + 1);
       setRecapOuvert(true);
       focusAlerte.current = true;
+      setAlerteStock(true);
       const sousMinimum = devis?.lignes.some((l) => l.quantite_disponible > 0 && l.quantite < (l.quantite_min ?? 1));
       setAlerte(sousMinimum ? t.commande.minimumNonAtteint : t.commande.stockChange);
       return;
@@ -700,6 +767,24 @@ export function Tunnel({
     );
   }
 
+  // Les lignes qui dépassent encore ce qui reste : corrigées, l'alerte s'en va d'elle-même.
+  const manquantes = alerteStock
+    ? lignesPanier.flatMap((ligne) => {
+        const d = devis?.lignes.find((x) => x.variante_id === ligne.varianteId);
+        return d && ligneManque({ ...d, quantite: ligne.quantite }) && !(d.insuffisant && ligne.quantite < d.quantite) ? [{ ligne, d }] : [];
+      })
+    : [];
+  const alerteVisible = alerte && !(alerteStock && devis?.complet) ? alerte : null;
+
+  /** « C'est bien votre nom ? », sous le champ : oui, ou le corriger. */
+  const demande = (quoi: "nom" | "ligne1") => questionVisible === quoi ? (
+    <div className="tunnel-doute" data-large="" role="group" aria-label={quoi === "nom" ? t.commande.nomDoute : t.commande.adresseDoute}>
+      <p>{quoi === "nom" ? t.commande.nomDoute : t.commande.adresseDoute} <span className="legende">{quoi === "nom" ? t.commande.nomDouteAide : t.commande.adresseDouteAide}</span></p>
+      <button type="button" className="btn btn-second" ref={refQuestion} onClick={() => amene(refs.current[quoi])}>{t.commande.douteCorriger}</button>
+      <button type="button" className="btn-lien" onClick={() => garder(quoi)}>{t.commande.douteGarder}</button>
+    </div>
+  ) : null;
+
   const montre = (cle: keyof Champs) => (tentee ? erreurs[cle] : undefined);
   // Le numéro du livreur : en invité, ou connecté par e-mail.
   const champTelephone = (aide: string) => (
@@ -740,9 +825,30 @@ export function Tunnel({
          récapitulatif s'affiche à droite (ordinateur) ou en tête (téléphone)
          par la grille, sans passer avant le premier champ. */}
       <form className="tunnel-formulaire" noValidate onSubmit={confirmer} onFocus={integre ? commence : undefined}>
-        {alerte ? (
+        {alerteVisible ? (
           <div className="tunnel-alerte" role="alert" tabIndex={-1} ref={refAlerte}>
-            {alerte}
+            {manquantes.length === 0 ? alerteVisible : (
+              <ul className="tunnel-alerte-manques" role="list">
+                {manquantes.map(({ ligne, d }) => {
+                  const libelle = fige ? [d.produit_nom, d.variante_libelle].filter(Boolean).join(" · ") : ligne.libelle;
+                  const reste = d.insuffisant ? null : d.quantite_disponible;
+                  // La dernière corrigée : le focus, dont le bouton disparaît, va à « Confirmer ».
+                  const corrige = (geste: () => void) => () => { geste(); if (manquantes.length === 1) amene(refConfirmer.current); };
+                  return (
+                    <li key={ligne.varianteId}>
+                      <span>{phraseDuManque(d, libelle)}</span>
+                      {fige || reste === null ? null : reste > 0 ? (
+                        <button type="button" className="btn btn-second" aria-label={t.panier.ramenerDe(libelle, reste)} onClick={corrige(() => ramenePanier(ligne.varianteId, reste))}>
+                          {t.commande.ramener(reste)}
+                        </button>
+                      ) : (
+                        <button type="button" className="btn btn-second" aria-label={t.panier.retirer(libelle)} onClick={corrige(() => retireDuPanier(ligne.varianteId))}>{t.commande.retirer}</button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
             {bloque && (contact?.whatsapp || contact?.telephone) ? (
               <span className="tunnel-alerte-actions">
                 {contact.whatsapp ? <a className="lien-souligne" href={contact.whatsapp} target="_blank" rel="noopener noreferrer">{t.contact.ecrireWhatsapp}</a> : null}
@@ -859,6 +965,7 @@ export function Tunnel({
               longueur={80}
               large
             />
+            {demande("nom")}
             {enRetrait && retrait ? (
               <div className="tunnel-magasin" data-large="">
                 <p className="tunnel-magasin-titre">{t.commande.retraitOu}</p>
@@ -886,6 +993,7 @@ export function Tunnel({
               autoComplete="address-line1"
               large
             />
+            {demande("ligne1")}
             <Champ
               id={`${id}-ligne2`}
               libelle={t.commande.complement}
@@ -962,6 +1070,14 @@ export function Tunnel({
               </span>
             </p>
           ) : null}
+          {/* « La livraison vous est offerte », disait la fiche au prix public ; au tarif pro, le panier passe sous le seuil. */}
+          {!enRetrait && devis?.tarif === "pro" && devis.frais_livraison_millimes && !livraisonParCode(devis) && devis.seuil_gratuite_millimes
+            && devis.sous_total_millimes < devis.seuil_gratuite_millimes
+            && devis.sous_total_millimes + (devis.economie_pro_millimes ?? 0) >= devis.seuil_gratuite_millimes ? (
+            <p className="tunnel-seuil-pro legende" data-large="">
+              {t.pro.seuilPro(formatePrix(devis.seuil_gratuite_millimes), formatePrix(devis.seuil_gratuite_millimes - devis.sous_total_millimes))}
+            </p>
+          ) : null}
         </fieldset>
 
         {/* 3 — Paiement */}
@@ -1005,6 +1121,7 @@ export function Tunnel({
               </label>
               {facture ? (
                 <div className="tunnel-grille tunnel-facture-champs">
+                  {societe && fact.raison === societe.raison ? <p className="legende" data-large="">{t.facture.reprise}</p> : null}
                   <Champ
                     id={`${id}-raison`}
                     libelle={t.facture.raison}
@@ -1131,7 +1248,7 @@ export function Tunnel({
           {/* La vérification anti-robots (Turnstile) : vide pour un acheteur ordinaire, sa case s'il le faut.
               L'acceptation d'un devis, rédigé par l'équipe pour ce client, n'en a pas besoin. */}
           {devisNumero ? null : <ControleRobot demandeRef={jetonRobot} />}
-          <button type="submit" className="btn btn-primaire btn-bloc tunnel-bouton" disabled={envoi || !peutPayer} aria-busy={envoi || undefined}>
+          <button ref={refConfirmer} type="submit" className="btn btn-primaire btn-bloc tunnel-bouton" disabled={envoi || !peutPayer} aria-busy={envoi || undefined}>
             <span>{envoi ? (enLigne ? t.commande.konnectVers : t.commande.envoi) : enLigne ? t.commande.confirmerEtPayer : t.commande.confirmer}</span>
             {devis?.total_millimes != null && !envoi ? <Prix millimes={devis.total_millimes} /> : null}
           </button>
@@ -1213,6 +1330,17 @@ function ControleRobot({ demandeRef }: { demandeRef: React.RefObject<(() => Prom
     return () => { demandeRef.current = null; };
   }, [demandeRef, jeton]);
   return <div ref={zone} className="controle-robot" />;
+}
+
+/** Une ligne qui dépasse ce qui reste (ou qui n'est plus en vente). */
+function ligneManque(l: LigneDevis): boolean {
+  return l.quantite_disponible < l.quantite || l.insuffisant === true;
+}
+
+/** Ce que l'alerte dit d'une ligne qui dépasse : l'article, ce qui reste. */
+function phraseDuManque(l: LigneDevis, libelle: string): string {
+  return l.insuffisant ? t.commande.manquePasAutant(libelle)
+    : l.quantite_disponible > 0 ? t.commande.manqueReste(libelle, l.quantite_disponible) : t.commande.manqueRien(libelle);
 }
 
 /** La livraison offerte par un code promo appliqué. */
@@ -1406,6 +1534,7 @@ function Recap({
             const image = d?.image ?? ligne.image;
             const indisponible = d !== undefined && d.quantite_disponible === 0;
             const reste = d !== undefined && !indisponible && d.quantite_disponible < ligne.quantite ? d.quantite_disponible : null;
+            const pasAutant = d?.insuffisant === true && ligne.quantite >= d.quantite;
             // Sous le minimum de la déclinaison (des vis par dix) : le devis
             // n'est pas complet ; on propose d'y passer d'un geste.
             const minimum = d?.quantite_min ?? 1;
@@ -1445,10 +1574,12 @@ function Recap({
                       {t.commande.reste(reste)}{" "}
                       {fige ? null : (
                         <button type="button" className="btn-lien" onClick={() => ramenePanier(ligne.varianteId, reste)}>
-                          {t.commande.ajuster(reste)}
+                          {t.commande.ramener(reste)}
                         </button>
                       )}
                     </span>
+                  ) : pasAutant ? (
+                    <span className="tunnel-ligne-alerte">{t.panier.pasAutant}</span>
                   ) : sousMinimum ? (
                     <span className="tunnel-ligne-alerte">
                       {t.commande.sousMinimum(minimum)}{" "}

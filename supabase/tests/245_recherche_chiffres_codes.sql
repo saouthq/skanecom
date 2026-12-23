@@ -10,16 +10,16 @@ select plan(19);
 -- ---------------------------------------------------------------------
 -- Les mots qu'un nom porte
 -- ---------------------------------------------------------------------
-select is(private.mots_portes('disjoncteur 16a courbe c', 'disjoncteur 16'), 1::real, 'un nombre collé à son unité compte');
-select is(private.mots_portes('disjoncteur 32a courbe c', 'disjoncteur 16'), 0.5::real, 'un autre calibre : la moitié');
-select is(private.mots_portes('disjoncteur 16a', 'disj 16'), 0.85::real, 'un début de mot compte un peu moins qu''un mot entier');
-select is(private.mots_portes('cable 3g2,5', 'cable 2.5'), 1::real, 'virgule ou point : le même nombre');
-select is(private.mots_portes('cable 3g1,5', 'cable 2,5'), 0.5::real, '1,5 n''est pas 2,5');
-select is(private.mots_portes('meuleuse 125 mm', 'meuleuse 12'), 0.5::real, 'ni 12 dans 125');
-select is(private.mots_portes('vis 4x40', '40'), 1::real, 'ni besoin d''espace autour');
-select is(private.mots_portes('boite', 'bo'), 0::real, 'deux lettres : pas un début de mot');
-select is(private.mots_portes('perceuse (18v) [neuve]', '(18v)'), 1::real, 'des signes de motif : pris tels quels, sans erreur');
-select is(private.mots_portes(null, 'x'), 0::real, 'rien : rien');
+select is(public.mots_portes('disjoncteur 16a courbe c', 'disjoncteur 16'), 1::real, 'un nombre collé à son unité compte');
+select is(public.mots_portes('disjoncteur 32a courbe c', 'disjoncteur 16'), 0.5::real, 'un autre calibre : la moitié');
+select is(public.mots_portes('disjoncteur 16a', 'disj 16'), 0.85::real, 'un début de mot compte un peu moins qu''un mot entier');
+select is(public.mots_portes('cable 3g2,5', 'cable 2.5'), 1::real, 'virgule ou point : le même nombre');
+select is(public.mots_portes('cable 3g1,5', 'cable 2,5'), 0.5::real, '1,5 n''est pas 2,5');
+select is(public.mots_portes('meuleuse 125 mm', 'meuleuse 12'), 0.5::real, 'ni 12 dans 125');
+select is(public.mots_portes('vis 4x40', '40'), 1::real, 'ni besoin d''espace autour');
+select is(public.mots_portes('boite', 'bo'), 0::real, 'deux lettres : pas un début de mot');
+select is(public.mots_portes('perceuse (18v) [neuve]', '(18v)'), 1::real, 'des signes de motif : pris tels quels, sans erreur');
+select is(public.mots_portes(null, 'x'), 0::real, 'rien : rien');
 
 -- ---------------------------------------------------------------------
 -- Dans la recherche de la vitrine

@@ -9,8 +9,11 @@ import { Tiroir } from "./Tiroir";
 import { ConfirmationAjout } from "./ConfirmationAjout";
 import { EnsembleDuPanier } from "./EnsembleDuPanier";
 import { CompleterLots, RemiseLot, useLotsDuPanier } from "./LotsDuPanier";
-import { ChampQuantite } from "./ChampQuantite";
+import { ChampQuantite, NoteQuantite } from "./ChampQuantite";
+import { LigneManque, useManques } from "./ManquesPanier";
+import { manqueDe } from "@/lib/panier-manques";
 import { changeQuantitePanier, remetDansPanier, retireDuPanier, usePanier, usePanierLu } from "@/lib/panier";
+import { usePanierPro } from "@/lib/prix-pro";
 import { minimumLigne, nombreArticles, PANIER_AJOUT, PANIER_OUVRIR, totalLigne, totalMillimes, type AjoutAnnonce, type LignePanier } from "@/lib/panier-contrat";
 import { envole } from "@/lib/envol";
 import { appliqueLots } from "@/lib/lots";
@@ -61,7 +64,9 @@ export function BoutonPanier({
   /** Les lots (module promotions) : appliqués au total, proposés à compléter. */
   lots?: boolean;
 }) {
-  const panier = usePanier();
+  const garde = usePanier();
+  // Un pro connecté après avoir rempli son panier : ses prix, ici aussi (lib/prix-pro).
+  const { panier } = usePanierPro(garde);
   const [ouvert, setOuvert] = useState(false);
   const n = nombreArticles(panier);
   // Les lots que le panier réunit : déjà moins chers dans le tiroir, comme à la commande.
@@ -148,14 +153,29 @@ export function BoutonPanier({
     if (!lien) return;
     remise.current = null;
     lien.focus({ preventScroll: true });
-  }, [panier]);
+  }, [garde]);
+  // Ce que le champ a compris d'un nombre tapé (« 2,5 », « 0 ») : sous sa ligne, jusqu'au geste suivant.
+  const [note, setNote] = useState<{ varianteId: string; texte: string } | null>(null);
   // Le tiroir refermé oublie la ligne retirée : rouvert, il ne la propose plus.
   const [ouvertVu, setOuvertVu] = useState(ouvert);
   if (ouvertVu !== ouvert) {
     setOuvertVu(ouvert);
-    if (!ouvert) setRetiree(null);
+    if (!ouvert) {
+      setRetiree(null);
+      setNote(null);
+    }
   }
+  const regle = (ligne: LignePanier, quantite: number) => {
+    setNote(null);
+    changeQuantitePanier(ligne.varianteId, quantite);
+  };
   const retireeVisible = retiree && !panier.lignes.some((l) => l.varianteId === retiree.ligne.varianteId) ? retiree : null;
+
+  // Ce qui dépasse le stock : dit sous la ligne, et dans la confirmation d'un ajout.
+  const manques = useManques(panier.lignes, ouvert || confirmation !== null);
+  const nManques = panier.lignes.filter((l) => manqueDe(l, manques)).length;
+  const ligneAjoutee = confirmation ? panier.lignes.find((l) => l.libelle === confirmation.libelle) : undefined;
+  const manqueAjoute = ligneAjoutee ? manqueDe(ligneAjoutee, manques) : null;
 
   const reste = seuilGratuite !== null ? Math.max(0, seuilGratuite - total) : null;
 
@@ -168,6 +188,10 @@ export function BoutonPanier({
           ajout={confirmation}
           n={n}
           reste={panier.lignes.length > 0 ? reste : null}
+          manque={ligneAjoutee && manqueAjoute ? (
+            <LigneManque ligne={ligneAjoutee} manque={manqueAjoute} onRamene={(quantite) =>
+              setConfirmation((c) => c && { ...c, quantite, totalMillimes: totalLigne({ ...ligneAjoutee, quantite }).total, detail: undefined })} />
+          ) : null}
           onFermer={() => setConfirmation(null)}
           onVoir={() => {
             retour.current = confirmation.bouton ?? null;
@@ -214,7 +238,8 @@ export function BoutonPanier({
                   <span>{t.panier.total}</span>
                   <Prix millimes={total} fort />
                 </div>
-                <p className="legende">{reste === 0 ? t.panier.livraisonComprise : t.panier.horsLivraison}</p>
+                {nManques > 0 ? <p className="panier-manque">{t.panier.aAjuster(nManques)}</p>
+                  : <p className="legende">{reste === 0 ? t.panier.livraisonComprise : t.panier.horsLivraison}</p>}
                 <Link href="/commande" className="btn btn-primaire btn-bloc panier-commander" onClick={() => setOuvert(false)}>
                   {t.panier.commander}
                   <Fleche taille={16} className="icone-fleche rtl:-scale-x-100" />
@@ -267,6 +292,7 @@ export function BoutonPanier({
             {panier.lignes.map((ligne) => {
               // Au minimum de la déclinaison, « − » ne descend plus (« Retirer » reste là).
               const minimum = minimumLigne(ligne);
+              const manque = manqueDe(ligne, manques);
               return (
               <li key={ligne.varianteId} className="panier-ligne" data-variante={ligne.varianteId}>
                 <Link href={`/produit/${ligne.produitSlug}`} className="panier-vignette" tabIndex={-1} aria-hidden="true" onClick={() => setOuvert(false)}>
@@ -298,12 +324,13 @@ export function BoutonPanier({
                   <div className="panier-ligne-actions">
                     <div className="qte qte-petite" role="group" aria-label={t.produit.quantite}>
                       <button type="button" aria-label={t.produit.retirerUnArticle} disabled={minimum > 1 && ligne.quantite <= minimum}
-                              onClick={() => (ligne.quantite <= 1 ? retirer(ligne) : changeQuantitePanier(ligne.varianteId, ligne.quantite - 1))}>
+                              onClick={() => (ligne.quantite <= 1 ? retirer(ligne) : regle(ligne, ligne.quantite - 1))}>
                         −
                       </button>
                       <ChampQuantite valeur={ligne.quantite} minimum={Math.max(1, minimum)} maximum={999} libelle={t.panier.quantiteDe(ligne.libelle)}
-                        onChange={(q) => changeQuantitePanier(ligne.varianteId, q)} />
-                      <button type="button" aria-label={t.produit.ajouterUnArticle} onClick={() => changeQuantitePanier(ligne.varianteId, ligne.quantite + 1)}>
+                        onChange={(q) => regle(ligne, q)}
+                        onNote={(texte) => setNote(texte ? { varianteId: ligne.varianteId, texte: texte === t.quantite.minimum(1) ? t.quantite.zeroAuPanier : texte } : null)} />
+                      <button type="button" aria-label={t.produit.ajouterUnArticle} onClick={() => regle(ligne, ligne.quantite + 1)}>
                         +
                       </button>
                     </div>
@@ -311,6 +338,8 @@ export function BoutonPanier({
                       {t.panier.retirerCourt}
                     </button>
                   </div>
+                  <NoteQuantite note={note?.varianteId === ligne.varianteId ? note.texte : null} />
+                  {manque ? <LigneManque ligne={ligne} manque={manque} onRetirer={() => retirer(ligne)} /> : null}
                 </div>
               </li>
               );

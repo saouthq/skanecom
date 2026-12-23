@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Cadre } from "@/lib/boutique";
 import type { Magasin } from "@/lib/commande";
-import { aUnContact, contactDe, lienItineraire, type Contact } from "@/lib/contact";
+import { aUnContact, contactDe, joindreDe, lienItineraire, type Contact } from "@/lib/contact";
 import type { Reseau } from "@/lib/reseaux";
 
 const magasin: Magasin = { adresse: "12 avenue Habib Bourguiba", ville: "Sfax", horaires: "9 h – 19 h", delai_heures: 2 };
@@ -97,5 +97,16 @@ describe("lienItineraire : l'itinéraire Google Maps vers une adresse", () => {
     expect(url.searchParams.get("query")).toBe("Rue d'Alger & rue de Rome #3, Médenine");
     expect(url.searchParams.get("api")).toBe("1");
     expect(url.hash).toBe("");
+  });
+});
+
+describe("joindreDe : ce qu'une commande propose pour joindre la boutique (N014)", () => {
+  const avec = (x: Parameters<typeof cadre>[0], plus: object) => ({ ...cadre(x), livraison: { rappel: true }, formulaire: null, ...plus }) as unknown as Cadre;
+  test("tout ce qu'elle donne", () => {
+    expect(joindreDe(avec({ whatsapp: "21620123456", reglages: { "contact.telephone": "71 234 567", "legal.email": "contact@selma.tn" } }, { formulaire: { sujets: [] } })))
+      .toEqual({ boutique: "Maison Selma", whatsapp: "21620123456", telephone: "tel:71234567", email: "contact@selma.tn", formulaire: true, rappel: true });
+  });
+  test("rien de réglé : rien que l'appel de confirmation, s'il existe", () => {
+    expect(joindreDe(avec({}, { livraison: { rappel: false } }))).toEqual({ boutique: "Maison Selma", whatsapp: null, telephone: null, email: null, formulaire: false, rappel: false });
   });
 });

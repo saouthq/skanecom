@@ -3,7 +3,7 @@ import { Compte } from "@/components/Compte";
 import { Gabarit } from "@/components/Gabarit";
 import { cadre as chargeCadre } from "@/lib/boutique";
 import { verificationVitrine } from "@/lib/connexion-serveur";
-import { contactDe } from "@/lib/contact";
+import { joindreDe } from "@/lib/contact";
 import { identiteLegale } from "@/lib/legal";
 import { t } from "@/lib/i18n";
 
@@ -31,7 +31,7 @@ export default async function PageCompte({ params }: { params: Promise<{ boutiqu
       </header>
       <Compte boutiqueId={cadre.boutique.id} verification={verification} sav={Boolean(cadre.sav)} pro={cadre.comptesPro} devis={cadre.devis} avis={cadre.avis} avisPhotos={cadre.avisPhotos} annulation={cadre.annulationClient} retractationJours={identiteLegale(cadre).retractationJours}
         motDePasse={cadre.motDePasse} favoris={cadre.favoris}
-        joindre={{ boutique: cadre.boutique.nom, whatsapp: cadre.whatsapp, telephone: contactDe(cadre).telephone?.href ?? null }} />
+        joindre={joindreDe(cadre)} />
     </Gabarit>
   );
 }

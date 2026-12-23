@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
-import { dateJournal, LIBELLES_STATUT } from "@/lib/console/libelles";
+import { dateJournal, LIBELLES_STATUT, POUR_EQUIPE } from "@/lib/console/libelles";
 import { clientService } from "@/lib/console/service";
 import { exigeAdmin } from "@/lib/console/session";
 import { montant } from "@/lib/console/skanfact";
 import { formateMontant } from "@/lib/prix";
+import { bilanRevenus, slugsPourEquipe, type DonneesRevenus } from "@/lib/console/revenus";
 import { CANAUX, coutDepassement, niveauQuota, nomMois, type DonneesConsommation } from "@/lib/console/consommation";
 
 export const metadata: Metadata = { title: "Revenus" };
@@ -21,19 +22,6 @@ export const metadata: Metadata = { title: "Revenus" };
      l'échu, les retards. Les montants de SkanFact restent en texte décimal.
    ========================================================================== */
 
-type FormuleRevenus = { code: string; nom: string; prix: number | null; actives: number; en_preparation: number; suspendues: number };
-type BoutiqueRevenus = {
-  slug: string; nom: string; statut: string; formule: string | null; formule_nom: string | null;
-  /** Son prix : le sien s'il en a un (prix_propre), sinon celui de sa formule. */
-  prix: number | null; prix_propre?: boolean; personnalisee?: boolean;
-  skanfact: { raison_sociale: string; contrat: boolean; lue_le: string | null; reste: string | null; echu: string | null; retard: number | null } | null;
-};
-type DonneesRevenus = {
-  formules: FormuleRevenus[];
-  boutiques: BoutiqueRevenus[];
-  skanfact: { reliees: number; lues: number; reste: string; echu: string; en_retard: number; lue_le: string | null };
-};
-
 const tnd = (millimes: number) => `${formateMontant(millimes)} TND`;
 const dt = (texte: string | null) => montant(texte ?? "0", "TND", "TND");
 const pluriel = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`;
@@ -41,9 +29,10 @@ const nul = (texte: string | null) => !texte || /^0+(\.0+)?$/.test(texte);
 
 export default async function Revenus() {
   const { user } = await exigeAdmin();
-  const [{ data, error }, { data: dc }] = await Promise.all([
+  const [{ data, error }, { data: dc }, { data: dm }] = await Promise.all([
     clientService().rpc("console_revenus", { p_acteur: user.id }),
     clientService().rpc("console_consommation", { p_acteur: user.id }),
+    clientService().rpc("console_maintenance", { p_acteur: user.id }),
   ]);
   if (error) throw new Error(`Revenus illisibles : ${error.message}`);
   const r = data as DonneesRevenus;
@@ -56,18 +45,8 @@ export default async function Revenus() {
   const auDela = new Set(depasses.map((x) => x.id)).size;
   const surplus = depasses.reduce((n, x) => n + (x.cout ?? 0), 0);
 
-  const ouvertes = r.boutiques.filter((b) => b.statut === "active");
-  const payantes = ouvertes.filter((b) => b.prix !== null);
-  const mensuel = payantes.reduce((n, b) => n + (b.prix ?? 0), 0);
-  const aFixer = ouvertes.filter((b) => b.formule && b.prix === null).length;
-  const sansFormule = ouvertes.filter((b) => !b.formule).length;
-  const enPreparation = r.boutiques.filter((b) => b.statut === "en_preparation");
-  const aVenir = enPreparation.reduce((n, b) => n + (b.prix ?? 0), 0);
-  const enPause = r.boutiques.filter((b) => b.statut === "suspendue").reduce((n, b) => n + (b.prix ?? 0), 0);
-  const aucunPrix = r.formules.every((f) => f.prix === null);
-  const totalFormules = (cle: "actives" | "en_preparation" | "suspendues") => r.formules.reduce((n, f) => n + f[cle], 0);
-  // Le revenu d'une formule : la somme des prix de ses boutiques ouvertes (une boutique peut avoir le sien).
-  const revenuFormule = (code: string) => ouvertes.filter((b) => b.formule === code && b.prix !== null).reduce((n, b) => n + (b.prix ?? 0), 0);
+  // « Ouverte pour l'équipe » : active en base, mais pas encore au public — elle compte à l'ouverture.
+  const v = bilanRevenus(r, slugsPourEquipe((dm as { boutiques: { slug: string; message: string | null }[] } | null)?.boutiques));
 
   return (
     <>
@@ -80,20 +59,20 @@ export default async function Revenus() {
       <ul className="tbp-chiffres rv-chiffres" role="list">
         <li className="carte">
           <span className="tbp-libelle">Revenu mensuel attendu</span>
-          <b className="tbp-valeur">{payantes.length ? tnd(mensuel) : "Prix à fixer"}</b>
-          <span className="aide">{payantes.length ? `soit ${tnd(mensuel * 12)} par an` : aucunPrix ? "Aucune formule n'a encore de prix." : "Aucune boutique ouverte sur une formule à prix."}</span>
+          <b className="tbp-valeur">{v.aucunPrix ? "Prix à fixer" : tnd(v.mensuel)}</b>
+          <span className="aide">{v.payantes ? `HT, soit ${tnd(v.mensuel * 12)} par an` : v.aucunPrix ? "Aucune formule n'a encore de prix." : v.ouvertes ? "Aucune boutique ouverte sur une formule à prix." : "Aucune boutique ouverte au public pour l'instant."}</span>
         </li>
-        <li className="carte" data-niveau={ouvertes.length && payantes.length < ouvertes.length ? "attention" : undefined}>
+        <li className="carte" data-niveau={v.ouvertes && v.payantes < v.ouvertes ? "attention" : undefined}>
           <span className="tbp-libelle">Boutiques payantes</span>
-          <b className="tbp-valeur">{payantes.length} <small>sur {pluriel(ouvertes.length, "ouverte", "ouvertes")}</small></b>
+          <b className="tbp-valeur">{v.payantes} <small>sur {pluriel(v.ouvertes, "ouverte", "ouvertes")}</small></b>
           <span className="aide">
-            {[aFixer ? `${aFixer} sur une formule à prix à fixer` : null, sansFormule ? pluriel(sansFormule, "sans formule", "sans formule") : null].filter(Boolean).join(", ") || "Toutes comptent."}
+            {[v.aFixer ? `${v.aFixer} sur une formule à prix à fixer` : null, v.sansFormule ? pluriel(v.sansFormule, "sans formule", "sans formule") : null].filter(Boolean).join(", ") || (v.ouvertes ? "Toutes comptent." : "—")}
           </span>
         </li>
         <li className="carte">
           <span className="tbp-libelle">À l&apos;ouverture</span>
-          <b className="tbp-valeur">{aVenir ? `+ ${tnd(aVenir)}` : "—"}</b>
-          <span className="aide">{enPreparation.length ? `${pluriel(enPreparation.length, "boutique", "boutiques")} en préparation` : "Aucune boutique en préparation."}{enPause ? ` · ${tnd(enPause)} en pause (suspendues)` : ""}</span>
+          <b className="tbp-valeur">{v.aVenir ? `+ ${tnd(v.aVenir)}` : "—"}</b>
+          <span className="aide">{v.aOuvrir ? `${pluriel(v.aOuvrir, "boutique", "boutiques")} pas encore ouverte${v.aOuvrir > 1 ? "s" : ""} au public` : "Aucune boutique en préparation"}{v.enPause ? ` · ${tnd(v.enPause)} en pause (suspendues)` : ""}</span>
         </li>
         <li className="carte">
           <span className="tbp-libelle">Dépassements{conso ? ` · ${nomMois(conso.mois)}` : ""}</span>
@@ -118,7 +97,7 @@ export default async function Revenus() {
       <section className="carte carte-plate rv-bloc" aria-labelledby="t-formules">
         <header className="rv-tete">
           <h2 id="t-formules">Par formule</h2>
-          {aucunPrix ? <p className="aide">Les prix se fixent dans <Link href="/formules">Formules</Link> : tant qu&apos;une formule est « prix à fixer », ses boutiques ne comptent pas.</p> : null}
+          {v.aucunPrix ? <p className="aide">Les prix se fixent dans <Link href="/formules">Formules</Link> : tant qu&apos;une formule est « prix à fixer », ses boutiques ne comptent pas.</p> : null}
         </header>
         <div className="defile">
           <table className="tableau rv-tableau">
@@ -126,22 +105,22 @@ export default async function Revenus() {
               <tr><th>Formule</th><th>Prix mensuel</th><th className="rv-n">Ouvertes</th><th className="rv-n">En préparation</th><th className="rv-n">Suspendues</th><th className="rv-n">Revenu mensuel</th></tr>
             </thead>
             <tbody>
-              {r.formules.map((f) => (
+              {v.formules.map((f) => (
                 <tr key={f.code}>
                   <td className="font-medium">{f.nom}</td>
                   <td>{f.prix === null ? <span className="discret">Prix à fixer</span> : tnd(f.prix)}</td>
                   <td className="rv-n">{f.actives}</td>
                   <td className="rv-n">{f.en_preparation}</td>
                   <td className="rv-n">{f.suspendues}</td>
-                  <td className="rv-n">{revenuFormule(f.code) ? tnd(revenuFormule(f.code)) : <span className="discret">—</span>}</td>
+                  <td className="rv-n">{f.revenu ? tnd(f.revenu) : <span className="discret">—</span>}</td>
                 </tr>
               ))}
             </tbody>
             <tfoot>
               <tr>
                 <th scope="row">Total</th><td />
-                <td className="rv-n">{totalFormules("actives")}</td><td className="rv-n">{totalFormules("en_preparation")}</td><td className="rv-n">{totalFormules("suspendues")}</td>
-                <td className="rv-n font-medium">{payantes.length ? tnd(mensuel) : <span className="discret">—</span>}</td>
+                <td className="rv-n">{v.totaux.actives}</td><td className="rv-n">{v.totaux.en_preparation}</td><td className="rv-n">{v.totaux.suspendues}</td>
+                <td className="rv-n font-medium">{v.payantes ? tnd(v.mensuel) : <span className="discret">—</span>}</td>
               </tr>
             </tfoot>
           </table>
@@ -153,17 +132,17 @@ export default async function Revenus() {
           <h2 id="t-boutiques">Par boutique</h2>
           <p className="aide">Les boutiques clientes (hors démonstration et fermées), ouvertes d&apos;abord.{r.skanfact.lue_le ? ` SkanFact lu au plus tôt le ${dateJournal(r.skanfact.lue_le)}.` : ""}</p>
         </header>
-        {r.boutiques.length === 0 ? <p className="discret rv-vide">Aucune boutique cliente pour l&apos;instant.</p> : (
+        {v.boutiques.length === 0 ? <p className="discret rv-vide">Aucune boutique cliente pour l&apos;instant.</p> : (
           <div className="defile">
             <table className="tableau rv-tableau">
               <thead>
                 <tr><th>Boutique</th><th>Statut</th><th>Formule</th><th className="rv-n">Par mois</th><th>SkanFact</th></tr>
               </thead>
               <tbody>
-                {r.boutiques.map((b) => (
+                {v.boutiques.map((b) => (
                   <tr key={b.slug}>
                     <td className="font-medium"><Link href={`/boutiques/${b.slug}`}>{b.nom}</Link></td>
-                    <td><span className={`statut statut-${b.statut}`}>{LIBELLES_STATUT[b.statut] ?? b.statut}</span></td>
+                    <td><span className={`statut statut-${b.pour_equipe ? "en_preparation" : b.statut}`}>{b.pour_equipe ? POUR_EQUIPE : LIBELLES_STATUT[b.statut] ?? b.statut}</span></td>
                     <td>
                       {b.formule_nom ?? (b.prix !== null || b.personnalisee ? "Sur mesure" : <Link href={`/boutiques/${b.slug}#formule`} className="rv-a-faire">Choisir sa formule</Link>)}
                       {b.personnalisee ? <Link href={`/boutiques/${b.slug}/droits`} className="aide rv-propre">personnalisée</Link> : null}

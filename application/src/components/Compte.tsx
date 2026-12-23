@@ -12,12 +12,14 @@ import { MesAdresses, MesInformations, useProfil } from "./EspaceClient";
 import { Accueil, ErreurChargement, MenuCompte, MesDonnees, RUBRIQUES, Securite, SqueletteCommandes, SqueletteCompte, SqueletteFormulaire, type Rubrique } from "./TableauCompte";
 import { Prix } from "./Prix";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
-import { lieu, telephoneLisible, type Magasin } from "@/lib/commande";
-import { sessionAcheteur, type SessionAcheteur, type Verification } from "@/lib/connexion";
+import { lieu, oublieAcheteur, telephoneLisible, type Magasin } from "@/lib/commande";
+import { canauxDe, sessionAcheteur, type SessionAcheteur, type Verification } from "@/lib/connexion";
 import { urlFichier } from "@/lib/photos";
 import { jourPrevu } from "@/lib/catalogue";
 import { t } from "@/lib/i18n";
 import { ajouteAuPanier, ouvrePanier } from "@/lib/panier";
+import { adresseDe, type AdresseCommande } from "@/lib/correction";
+import { CorrigerCommande } from "./CorrigerCommande";
 import type { MonAvis } from "@/lib/avis";
 
 /* ============================================================================
@@ -77,6 +79,10 @@ export type CommandeMienne = {
   refus_origine?: string | null;
   /** Elle attend un arrivage (précommande, migration 88) : sa date prévue. */
   arrivage_prevu?: string | null;
+  /** Pas encore confirmée : le client en corrige le nom et l'adresse (migration …_corriger_commande). */
+  corrigeable?: boolean;
+  /** Ce qu'elle porte — dans son compte seulement, jamais au suivi par numéro. */
+  adresse?: Partial<Record<keyof AdresseCommande, string | null>>;
   /** Payée en ligne, montant reçu (Konnect ; migration …_mes_commandes_acheteur). */
   payee_en_ligne?: boolean;
   lignes: LigneMienne[];
@@ -92,7 +98,7 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
   /** Réglage catalogue.favoris : « Mes favoris » au menu du compte. */
   favoris?: boolean;
   /** Joindre la boutique (son WhatsApp, son téléphone) : sous une commande pas encore partie, pour la changer ou l'annuler. */
-  joindre?: { boutique: string; whatsapp: string | null; telephone: string | null } | null;
+  joindre?: Joindre | null;
   sav?: boolean;
   pro?: boolean;
   devis?: boolean;
@@ -156,6 +162,7 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
     return () => { window.removeEventListener("hashchange", lire); window.removeEventListener("popstate", lire); };
   }, []);
   const aller = (r: Rubrique) => {
+    if (r === "commandes" || r === "tableau") setRelectureCommandes((n) => n + 1);
     if (r !== rubrique) history.pushState(null, "", r === "tableau" ? window.location.pathname : `#${r}`);
     deplace.current = true;
     setRubrique(r);
@@ -223,6 +230,40 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
     };
   }, [pret, boutiqueId, relectureCommandes]);
 
+  // « Mes commandes » restait ouverte, et disait « en attente d'appel » une minute après l'e-mail « confirmée »
+  // (N037) : relue quand on revient à l'onglet ou à la rubrique, et toutes les trente secondes tant qu'une
+  // commande avance et que la page est à l'écran.
+  const enRoute = (commandes ?? []).some((c) => ["recue", "a_arbitrer", "confirmee", "expediee"].includes(c.statut));
+  useEffect(() => {
+    if (!pret) return;
+    let derniere = Date.now();
+    const relit = () => {
+      if (document.visibilityState !== "visible" || Date.now() - derniere < 3000) return;
+      derniere = Date.now();
+      setRelectureCommandes((n) => n + 1);
+    };
+    document.addEventListener("visibilitychange", relit);
+    window.addEventListener("pageshow", relit);
+    window.addEventListener("focus", relit);
+    const minuterie = enRoute ? window.setInterval(relit, 30_000) : undefined;
+    return () => {
+      document.removeEventListener("visibilitychange", relit);
+      window.removeEventListener("pageshow", relit);
+      window.removeEventListener("focus", relit);
+      window.clearInterval(minuterie);
+    };
+  }, [pret, enRoute]);
+
+  // Connecté par SMS : une commande passée au même numéro, mais depuis un compte ouvert par e-mail (N019) ?
+  const [ailleurs, setAilleurs] = useState(false);
+  const parSms = Boolean(session?.telephone);
+  useEffect(() => {
+    if (!pret || !parSms) return;
+    let actif = true;
+    supabaseNavigateur().rpc("commandes_autre_compte", { p_boutique_id: boutiqueId }).then(({ data }) => { if (actif) setAilleurs(data === true); });
+    return () => { actif = false; };
+  }, [pret, parSms, boutiqueId]);
+
   // Les demandes de SAV, avec le module ; relues après chaque demande.
   useEffect(() => {
     if (!pret || !sav) return;
@@ -251,10 +292,21 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
     };
   }, [pret, avis, boutiqueId, relectureAvis]);
 
-  async function deconnecter(partout = false) {
+  // Où se connecter ensuite : par e-mail, quand la commande est dans l'autre compte.
+  const [versEmail, setVersEmail] = useState(false);
+  async function deconnecter(partout = false, parEmail = false) {
+    // Avant de fermer la session : la connexion paraît dès qu'elle est fermée, et part de ce choix.
+    setVersEmail(parEmail);
     await supabaseNavigateur().auth.signOut({ scope: partout ? "global" : "local" });
+    // Sur un ordinateur partagé, rien ne reste : ni la page de fin de commande (son cookie), ni la saisie (N026).
+    oublieAcheteur(document.documentElement.dataset.boutique ?? "boutique");
+    await fetch("/commande/oublier", { method: "POST" }).catch(() => null);
     setRattache(false);
     setCommandes(null);
+    setAilleurs(false);
+    // Par e-mail ensuite : la connexion s'ouvre ici, sur l'adresse. Sinon la page repart de zéro : le navigateur
+    // garde en mémoire les pages déjà vues, la page « merci » comprise, et « Retour » les remontrait.
+    if (!parEmail) window.location.replace("/compte");
   }
 
   if (supprime) {
@@ -288,7 +340,7 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
     }
     return (
       <div className="compte-entree">
-        <Connexion titre={t.compte.connexionTitre} texte={t.compte.connexionTexte(verification)} verification={verification} motDePasse={motDePasse} />
+        <Connexion titre={t.compte.connexionTitre} texte={t.compte.connexionTexte(verification)} verification={verification} motDePasse={motDePasse && !versEmail} canalDabord={versEmail ? "email" : undefined} />
         <aside className="compte-avantages" aria-labelledby="compte-avantages-titre">
           <h2 id="compte-avantages-titre">{av.titre(joindre?.boutique ?? "")}</h2>
           <ul role="list">
@@ -307,7 +359,23 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
 
   const identifiant = session.telephone ? telephoneLisible(session.telephone) : session.email ?? "";
   const nomBoutique = joindre?.boutique ?? "La boutique";
+  const autreCompte = ailleurs ? (
+    <div className="compte-ailleurs" role="status">
+      <p><b>{t.compte.ailleursTitre}</b> {t.compte.ailleursTexte}</p>
+      <div className="compte-supprimer-actions">
+        {canauxDe(verification).includes("email") ? (
+          <button type="button" className="btn btn-primaire" onClick={() => void deconnecter(false, true)}>{t.compte.ailleursEmail}</button>
+        ) : null}
+        <a className="btn btn-second" href="/suivi">{t.compte.ailleursSuivi}</a>
+      </div>
+    </div>
+  ) : null;
   const reessayerCommandes = () => { setRelectureCommandes((n) => n + 1); };
+  // Une commande corrigée : le carnet et le nom du compte ont pu l'être avec elle (public.corriger_ma_commande).
+  const apresCorrection = () => { reessayerCommandes(); relireProfil(); };
+  // Les commandes que le client peut encore corriger : son compte propose d'y appliquer ce qu'il y change.
+  const corrigeables = (commandes ?? []).filter((c) => c.corrigeable)
+    .map((c) => ({ numero: c.numero, retrait: c.mode_livraison === "retrait", adresse: adresseDe(c.adresse) }));
   const charge = erreurProfil ? <ErreurChargement titre={t.compte.espace.erreurProfil} reessayer={relireProfil} /> : <SqueletteFormulaire />;
   return (
     <div className="compte compte-tableau">
@@ -318,13 +386,14 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
       <div className="compte-principal" ref={refPrincipal} tabIndex={-1} aria-labelledby="rubrique-titre">
       {rubrique === "tableau" ? (
         <>
+          {autreCompte}
           <Accueil profil={profil} commandes={commandes} erreur={erreurListe} reessayer={reessayerCommandes} aller={aller} motDePasse={motDePasse} />
           <MaFidelite boutiqueId={boutiqueId} />
         </>
       ) : rubrique === "informations" ? (
-        profil ? <MesInformations boutiqueId={boutiqueId} profil={profil} surProfil={setProfil} /> : charge
+        profil ? <MesInformations boutiqueId={boutiqueId} profil={profil} surProfil={setProfil} enAttente={corrigeables} surCorrection={apresCorrection} /> : charge
       ) : rubrique === "adresses" ? (
-        profil ? <MesAdresses boutiqueId={boutiqueId} profil={profil} surProfil={setProfil} /> : charge
+        profil ? <MesAdresses boutiqueId={boutiqueId} profil={profil} surProfil={setProfil} enAttente={corrigeables} surCorrection={apresCorrection} /> : charge
       ) : rubrique === "securite" ? (
         <Securite profil={profil} motDePasse={motDePasse} deconnecter={(partout) => void deconnecter(partout)} />
       ) : rubrique === "donnees" ? (
@@ -336,6 +405,7 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
         <h2 id="rubrique-titre">{t.compte.espace.commandes}</h2>
         <p className="legende">{t.compte.espace.commandesTexte}</p>
       </header>
+      {autreCompte}
       {pro ? <EspacePro boutiqueId={boutiqueId} /> : null}
       {devis ? <MesDevis boutiqueId={boutiqueId} /> : null}
 
@@ -387,6 +457,7 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
                 annulation={annulation}
                 retractationJours={retractationJours}
                 surAnnulation={() => setRelectureCommandes((n) => n + 1)}
+                surCorrection={apresCorrection}
               />
             ))}
           </ul>
@@ -660,33 +731,57 @@ export function ResumeCommande({ c }: { c: CommandeMienne }) {
   );
 }
 
-export type Joindre = { boutique: string; whatsapp: string | null; telephone: string | null };
+export type Joindre = {
+  boutique: string;
+  whatsapp: string | null;
+  telephone: string | null;
+  email?: string | null;
+  /** La page Contact a un formulaire. */
+  formulaire?: boolean;
+  /** La boutique appelle pour confirmer chaque commande. */
+  rappel?: boolean;
+};
 
-/** Pas encore partie : une taille à changer, une adresse, ou l'annuler — on le dit à la boutique, le numéro déjà écrit
- *  (« Mes commandes », et « Suivre ma commande » sans compte). Le paiement à la livraison n'a pas d'annulation en ligne.
+/** Pas encore partie : une taille à changer, ou l'annuler — on le dit à la boutique, le numéro déjà écrit (« Mes
+ *  commandes », et « Suivre ma commande » sans compte). `annulable` : le client l'annule lui-même (ici, ou dans son
+ *  compte). Une boutique qui ne donne aucun moyen de la joindre laissait le client sans un mot (N014) : on lui dit
+ *  alors l'issue qui reste — l'appel de confirmation, ou le refus du colis.
  *  Revenue sans que le client l'ait refusée (absent, un souci du livreur), ou pas retirée : la reprendre. */
-export function JoindreBoutique({ c, joindre }: { c: Pick<CommandeMienne, "numero" | "statut" | "mode_livraison" | "refus_origine">; joindre: Joindre | null }) {
-  if (!joindre || !(joindre.whatsapp || joindre.telephone)) return null;
+export function JoindreBoutique({ c, joindre, annulable = null }: {
+  c: Pick<CommandeMienne, "numero" | "statut" | "mode_livraison" | "refus_origine" | "corrigeable" | "payee_en_ligne">;
+  joindre: Joindre | null;
+  annulable?: "ici" | "compte" | null;
+}) {
   const enCours = ["recue", "a_arbitrer", "confirmee"].includes(c.statut);
   const aReprendre = c.statut === "refusee" && c.refus_origine !== "client";
-  if (!enCours && !aReprendre) return null;
-  const message = enCours ? t.compte.messageCommande(c.numero)
-    : c.mode_livraison === "retrait" ? t.compte.messageRetrait(c.numero) : t.compte.messageRenvoi(c.numero);
+  if (!joindre || (!enCours && !aReprendre)) return null;
+  const parElleMeme = annulable && ["recue", "a_arbitrer"].includes(c.statut) ? annulable : null;
+  const retrait = c.mode_livraison === "retrait";
+  const message = enCours ? t.compte.messageCommande(c.numero) : retrait ? t.compte.messageRetrait(c.numero) : t.compte.messageRenvoi(c.numero);
+  const liens = [
+    joindre.whatsapp ? <a key="w" href={`https://wa.me/${joindre.whatsapp}?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer">{t.compte.ecrireBoutique}</a> : null,
+    joindre.telephone ? <a key="t" href={joindre.telephone}>{joindre.whatsapp ? t.compte.ouAppeler : t.compte.appelerBoutique}</a> : null,
+  ].filter(Boolean);
+  if (liens.length === 0 && joindre.email) liens.push(<a key="e" href={`mailto:${joindre.email}?subject=${encodeURIComponent(c.numero)}&body=${encodeURIComponent(message)}`}>{t.compte.laContacter}</a>);
+  if (liens.length === 0 && joindre.formulaire) liens.push(<a key="f" href="/contact">{t.compte.laContacter}</a>);
+  const issue = liens.length > 0 || !enCours ? null
+    : joindre.rappel && c.statut !== "confirmee" ? t.compte.auMomentDeLAppel
+    : c.payee_en_ligne ? null
+    : retrait ? t.compte.neVenezPas : t.compte.refuserALaRemise;
+  if (liens.length === 0 && !issue) return null;
+  const question = !enCours ? t.compte.laVeutToujours
+    : parElleMeme ? (c.corrigeable ? t.compte.changerArticlesSeuls : t.compte.changerCommande)
+    : c.corrigeable ? t.compte.changerArticles : t.compte.changerCommande;
   return (
     <p className="compte-joindre legende">
-      {enCours ? t.compte.changerCommande : t.compte.laVeutToujours}{" "}
-      {joindre.whatsapp ? (
-        <a href={`https://wa.me/${joindre.whatsapp}?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer">
-          {t.compte.ecrireBoutique}
-        </a>
-      ) : (
-        <a href={joindre.telephone!}>{t.compte.appelerBoutique}</a>
-      )}
+      {parElleMeme === "compte" ? <><a href="/compte#commandes">{t.compte.annulerCompte}</a>.{" "}</> : null}
+      {question}{" "}
+      {issue ?? liens.map((l, i) => <span key={i}>{i > 0 ? ` ${t.compte.ou} ` : null}{l}</span>)}
     </p>
   );
 }
 
-function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mesAvis, surAvis, joindre, annulation, retractationJours, surAnnulation }: {
+function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mesAvis, surAvis, joindre, annulation, retractationJours, surAnnulation, surCorrection }: {
   c: CommandeMienne;
   boutiqueId: string;
   sav: boolean;
@@ -696,10 +791,11 @@ function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mes
   avisPhotos: boolean;
   mesAvis: MonAvis[];
   surAvis: () => void;
-  joindre: { boutique: string; whatsapp: string | null; telephone: string | null } | null;
+  joindre: Joindre | null;
   annulation: boolean;
   retractationJours: number;
   surAnnulation: () => void;
+  surCorrection: () => void;
 }) {
   const [ouvert, setOuvert] = useState(false);
   const [envoyee, setEnvoyee] = useState<string | null>(null);
@@ -713,10 +809,13 @@ function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mes
   return (
     <li className="compte-carte" data-statut={c.statut} data-cloturee={cloturee ? "" : undefined}>
       <ResumeCommande c={c} />
+      {c.corrigeable ? (
+        <CorrigerCommande key={c.numero} numero={c.numero} adresse={adresseDe(c.adresse)} retrait={c.mode_livraison === "retrait"} surCorrection={surCorrection} />
+      ) : null}
       {annulation && (c.statut === "recue" || c.statut === "a_arbitrer")
         ? <AnnulerMaCommande boutiqueId={boutiqueId} numero={c.numero} surAnnulation={surAnnulation} />
         : null}
-      <JoindreBoutique c={c} joindre={joindre} />
+      <JoindreBoutique c={c} joindre={joindre} annulable={annulation && !c.payee_en_ligne ? "ici" : null} />
       <Retractation c={c} joindre={joindre} jours={retractationJours} boutiqueId={boutiqueId} surDemande={surAnnulation} />
       {c.statut === "livree" ? <Recommander boutiqueId={boutiqueId} numero={c.numero} /> : null}
       {sav && c.statut === "livree" ? (

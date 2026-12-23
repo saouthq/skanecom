@@ -83,10 +83,12 @@ export type MarqueAttente = {
 /** Le mot que la console pose quand elle ouvre une boutique « pour l'équipe seulement » : une
  *  boutique qui n'a jamais ouvert ne « revient » pas — la page d'attente parle alors d'ouverture. */
 export const MOT_OUVERTURE = "Ouverture prochaine : la boutique se prépare.";
+/** Ce message est celui d'une boutique ouverte pour son équipe seulement (une ouverture à venir, pas une panne). */
+export const attendOuverture = (message: string | null | undefined): boolean => (message ?? "").trim() === MOT_OUVERTURE;
 
 export function pageMaintenance(nom: string | null, message: string | null, marque?: MarqueAttente | null, genre: "entretien" | "panne" = "entretien"): Response {
   const panne = genre === "panne";
-  const ouverture = !panne && (message ?? "").trim() === MOT_OUVERTURE;
+  const ouverture = !panne && attendOuverture(message);
   const titre = nom ? echappe(nom) : "La boutique";
   const m = marque ?? {};
   const fond = m.fond && HEX.test(m.fond) ? m.fond : null;

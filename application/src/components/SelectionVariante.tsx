@@ -1,7 +1,8 @@
 "use client";
 
-import { createContext, useContext, useMemo, useState, useSyncExternalStore } from "react";
-import { trouveVariante, varianteParDefaut, type Produit, type Variante } from "@/lib/catalogue";
+import { createContext, useCallback, useContext, useMemo, useState, useSyncExternalStore } from "react";
+import { avecStockFrais, trouveVariante, varianteParDefaut, type Produit, type Variante } from "@/lib/catalogue";
+import { useStockFrais } from "@/lib/stock-frais";
 
 /* ============================================================================
    LA DÉCLINAISON CHOISIE — un seul état, partagé par toute la fiche.
@@ -21,6 +22,7 @@ import { trouveVariante, varianteParDefaut, type Produit, type Variante } from "
    ========================================================================== */
 
 type Selection = {
+  /** Le produit, au stock de maintenant (lib/stock-frais.ts) : la page servie peut avoir cinq minutes. */
   produit: Produit;
   choix: Record<string, string>;
   setChoix: (maj: (c: Record<string, string>) => Record<string, string>) => void;
@@ -57,15 +59,22 @@ function varianteCherchee(produit: Produit, recherche: string): Variante | null 
 }
 
 export function FournisseurSelection({
-  produit,
+  produit: servi,
   children,
 }: {
   produit: Produit;
   children: React.ReactNode;
 }) {
-  const [choix, setChoix] = useState<Record<string, string>>(() => ({
+  const frais = useStockFrais([servi.id])[servi.id];
+  const produit = useMemo(() => avecStockFrais(servi, frais), [servi, frais]);
+  const [touche, setTouche] = useState(false);
+  const [choix, poseChoix] = useState<Record<string, string>>(() => ({
     ...(varianteParDefaut(produit)?.options ?? {}),
   }));
+  const setChoix = useCallback((maj: (c: Record<string, string>) => Record<string, string>) => {
+    setTouche(true);
+    poseChoix(maj);
+  }, []);
   const [aChoisir, setAChoisir] = useState<string[]>(() => axesAChoisir(produit));
 
   // Arrivée depuis une liste filtrée (« ?taille=M », CarteProduit) : la
@@ -77,7 +86,8 @@ export function FournisseurSelection({
     setRechercheVue(recherche);
     const trouvee = varianteCherchee(produit, recherche);
     if (trouvee) {
-      setChoix({ ...trouvee.options });
+      setTouche(true);
+      poseChoix({ ...trouvee.options });
       // Nommée par l'adresse (une liste filtrée « ?taille=M », un message de réassort) : déjà choisie.
       setAChoisir([]);
     }
@@ -85,9 +95,14 @@ export function FournisseurSelection({
 
   const variante = useMemo(() => trouveVariante(produit, choix), [produit, choix]);
 
+  // La déclinaison proposée d'emblée s'est vendue depuis que la page a été gardée : la première
+  // en stock la remplace, tant que le client n'a rien choisi lui-même.
+  const parDefaut = !touche && variante && variante.stock <= 0 ? varianteParDefaut(produit) : null;
+  if (parDefaut && parDefaut.stock > 0 && parDefaut.id !== variante?.id) poseChoix({ ...parDefaut.options });
+
   const valeur = useMemo(
     () => ({ produit, choix, setChoix, variante, aChoisir, marqueChoisi: (cle: string) => setAChoisir((a) => a.filter((x) => x !== cle)) }),
-    [produit, choix, variante, aChoisir],
+    [produit, choix, setChoix, variante, aChoisir],
   );
 
   return <Contexte.Provider value={valeur}>{children}</Contexte.Provider>;

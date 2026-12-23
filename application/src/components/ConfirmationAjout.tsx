@@ -34,6 +34,7 @@ export function ConfirmationAjout({
   ajout,
   n,
   reste,
+  manque = null,
   onFermer,
   onVoir,
 }: {
@@ -42,6 +43,8 @@ export function ConfirmationAjout({
   n: number;
   /** Ce qui manque pour la livraison offerte (millimes), ou `null` sans seuil. */
   reste: number | null;
+  /** L'ajout dépasse ce qui reste : le dire, avec de quoi le corriger (ManquesPanier.tsx). */
+  manque?: React.ReactNode;
   onFermer: () => void;
   onVoir: () => void;
 }) {
@@ -127,11 +130,11 @@ export function ConfirmationAjout({
         </span>
       </div>
 
-      {reste !== null ? (
+      {manque ?? (reste !== null ? (
         <p className="confirmation-livraison legende" data-atteinte={reste === 0 ? "" : undefined}>
           {reste > 0 ? t.panier.resteAvantGratuite(formatePrix(reste)) : t.panier.gratuiteAtteinte}
         </p>
-      ) : null}
+      ) : null)}
 
       <div className="confirmation-actions">
         <Link href="/commande" className="btn btn-primaire" data-premier="" onClick={() => setSortie(true)}>

@@ -4,7 +4,11 @@ import {
   COORDONNEES_VISIBLES_MS,
   NUMERO_DEVIS,
   SAISIE_CODE,
+  DEMANDE_VAUT_MS,
   chiffresTelephone,
+  demandeGardee,
+  gardeDemande,
+  oublieAcheteur,
   cleDeCommande,
   codeGarde,
   commandePasseeRecente,
@@ -437,6 +441,47 @@ describe("saisieGardee / gardeSaisie : la saisie du tunnel gardée le temps de l
     expect(() => gardeSaisie("maison", { ville: "Sfax" })).not.toThrow();
     expect(() => oublieCleDeCommande("maison")).not.toThrow();
     expect(saisieGardee("maison")).toEqual({});
+  });
+});
+
+describe("demandeGardee / gardeDemande : le code demandé, le temps de lire le SMS (N016)", () => {
+  beforeEach(() => {
+    session = stockageFactice();
+    poseSession(session);
+  });
+  const demande = { canal: "sms" as const, valeur: "+21620123456", le: 1_000_000 };
+  test("revenu sur la page : le même numéro, et depuis combien de temps — jamais le code", () => {
+    gardeDemande("maison", demande);
+    expect(demandeGardee("maison", 1_012_500)).toEqual({ ...demande, age: 12 });
+    expect(demandeGardee("autre", 1_012_500)).toBeNull();
+  });
+  test("passé dix minutes, ou avant d'avoir été demandée (l'horloge a bougé) : rien", () => {
+    gardeDemande("maison", demande);
+    expect(demandeGardee("maison", 1_000_000 + DEMANDE_VAUT_MS)).toBeNull();
+    expect(demandeGardee("maison", 999_999)).toBeNull();
+    expect(demandeGardee("maison")).toBeNull();
+  });
+  test("le code accepté, ou le numéro modifié : oubliée ; illisible ou trafiquée : rien", () => {
+    gardeDemande("maison", demande);
+    gardeDemande("maison", null);
+    expect(demandeGardee("maison", 1_000_001)).toBeNull();
+    for (const x of ["{cassé", "null", JSON.stringify({ canal: "pigeon", valeur: "x", le: 1 }), JSON.stringify({ canal: "sms", valeur: 3, le: 1 }), JSON.stringify({ canal: "email", valeur: "a@b.tn" })]) {
+      session.donnees.set("skanecom.code-demande.maison", x);
+      expect(demandeGardee("maison", 2)).toBeNull();
+    }
+  });
+  test("« Se déconnecter » : rien ne reste de l'acheteur dans l'onglet (N026), et un stockage fermé ne gêne pas", () => {
+    gardeDemande("maison", demande);
+    gardeSaisie("maison", { ville: "Sfax" });
+    gardeCode("maison", "ETE");
+    noteCommandePassee("maison", "MAY-1");
+    cleDeCommande("maison", "e");
+    gardeSaisie("autre", { ville: "Sousse" });
+    oublieAcheteur("maison");
+    expect([...session.donnees.keys()]).toEqual(["skanecom.saisie.autre"]);
+    poseSession(stockageRefuse);
+    expect(() => { gardeDemande("maison", demande); gardeDemande("maison", null); oublieAcheteur("maison"); }).not.toThrow();
+    expect(demandeGardee("maison")).toBeNull();
   });
 });
 

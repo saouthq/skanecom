@@ -68,8 +68,8 @@ export default async function FormuleBoutique({ params, searchParams }: {
               {ouverts} droit{ouverts > 1 ? "s" : ""} ouvert{ouverts > 1 ? "s" : ""} sur {d.droits.length}
               {ajoutes || retires ? ` · ${[ajoutes ? `${ajoutes} ajouté${ajoutes > 1 ? "s" : ""}` : null, retires ? `${retires} retiré${retires > 1 ? "s" : ""}` : null].filter(Boolean).join(", ")} pour cette boutique` : d.formule ? " · exactement sa formule" : " · tout ouvert"}
               {" · "}
-              {d.prix_boutique !== null ? `${formateMontant(d.prix_boutique)} TND / mois (son prix)`
-                : d.formule?.prix != null ? `${formateMontant(d.formule.prix)} TND / mois (celui de ${d.formule.nom})` : "prix à fixer"}
+              {d.prix_boutique !== null ? `${formateMontant(d.prix_boutique)} TND HT / mois (son prix)`
+                : d.formule?.prix != null ? `${formateMontant(d.formule.prix)} TND HT / mois (celui de ${d.formule.nom})` : "prix à fixer"}
             </p>
           </div>
           {peutChanger ? (
@@ -132,7 +132,7 @@ export default async function FormuleBoutique({ params, searchParams }: {
                 <input id="dr-prix" name="prix" inputMode="decimal" autoComplete="off" className="entree"
                   defaultValue={d.prix_boutique === null ? "" : formateMontant(d.prix_boutique)}
                   placeholder={d.formule?.prix != null ? formateMontant(d.formule.prix) : "À fixer"} aria-describedby="dr-prix-aide" />
-                <span>TND / mois</span>
+                <span>TND HT / mois</span>
               </span>
               <span className="aide" id="dr-prix-aide">Vide : {d.formule?.prix != null ? `celui de ${d.formule.nom}` : "à fixer"} · compté dans Revenus · tracé au journal</span>
             </div>

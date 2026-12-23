@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { parRequete } from "@/lib/par-requete";
 import { clientService } from "./service";
 import { COOKIE_LIEN, DUREE_COOKIE_LIEN, cheminEquipe, lienBienvenue, type LienRemis, type MembreEquipe, type TypeLien } from "./equipe";
+import { phraseOffre, type Offre } from "./formules";
 import { MARQUE_PLATEFORME, courrielAcces, courrielInvitation, courrielMotDePasse, marqueDeBoutique } from "@/lib/courriels/messages";
 import type { Marque } from "@/lib/courriels/modele";
 import { cadre } from "@/lib/boutique";
@@ -70,7 +71,7 @@ export async function modeRemise(): Promise<Remise> {
 /** Trace le lien remis, et le dépose dans un cookie HttpOnly limité à la page
  *  de l'équipe, qui l'affiche avec de quoi le copier ou l'envoyer. */
 export async function remettreLien(req: Request, contexte: {
-  acteur: string; ip: string | null; boutique: Boutique; userId: string; email: string; jeton: string; type: TypeLien;
+  acteur: string; ip: string | null; boutique: Boutique; userId: string; email: string; jeton: string; type: TypeLien; offre?: string | null;
 }): Promise<string | null> {
   // Le membre d'une boutique entre par la porte des boutiques, même invité depuis la console : à son
   // adresse réglée, jamais à l'en-tête Origin (en local seulement, à défaut : lib/origine.ts).
@@ -87,6 +88,7 @@ export async function remettreLien(req: Request, contexte: {
     boutique: contexte.boutique.nom,
     userId: contexte.userId,
     emis: new Date().toISOString(),
+    ...(contexte.offre ? { offre: contexte.offre } : {}),
   };
   (await cookies()).set(COOKIE_LIEN, encodeURIComponent(JSON.stringify(remis)), {
     httpOnly: true,
@@ -96,6 +98,13 @@ export async function remettreLien(req: Request, contexte: {
     maxAge: DUREE_COOKIE_LIEN,
   });
   return null;
+}
+
+/** Ce que paiera le propriétaire qu'on invite, dit avec son lien ; rien pour un autre rôle, ni sans prix fixé. */
+export async function offreInvitation(acteur: string, boutiqueId: string, role: string): Promise<string | null> {
+  if (role !== "proprietaire") return null;
+  const { data } = await clientService().rpc("console_offre", { p_acteur: acteur, p_boutique_id: boutiqueId });
+  return phraseOffre(data as Offre | null);
 }
 
 /** Qui écrit : la boutique (son nom, ses couleurs) pour son équipe, SkanEcom pour la sienne. */
@@ -115,11 +124,11 @@ async function marqueEquipe(boutique?: string): Promise<{ m: Marque; id: string 
  *  nom de la boutique et à ses couleurs pour l'équipe d'une boutique (c'est
  *  le nom que l'employé connaît), au nom de SkanEcom pour la sienne. L'envoi
  *  entre au journal des envois, réussi ou refusé. */
-export async function envoyerLienParCourriel(l: { email: string; lien: string; type?: TypeLien }, boutique?: string): Promise<{ ok: true } | { ok: false; raison: string }> {
+export async function envoyerLienParCourriel(l: { email: string; lien: string; type?: TypeLien; offre?: string | null }, boutique?: string): Promise<{ ok: true } | { ok: false; raison: string }> {
   const { m, id } = await marqueEquipe(boutique);
   // Une boutique en préparation n'a pas encore de marque à elle : SkanEcom écrit, mais dit de quelle boutique il s'agit.
-  const nom = id ? null : boutique ? (await boutiqueDe(boutique).catch(() => null))?.nom ?? null : null;
-  const c = l.type === "recovery" ? courrielMotDePasse(m, l.lien) : courrielInvitation(m, l.lien, nom);
+  const nom = id ? null : boutique ? (await boutiqueDe(boutique))?.nom ?? null : null;
+  const c = l.type === "recovery" ? courrielMotDePasse(m, l.lien) : courrielInvitation(m, l.lien, nom, l.offre ?? null);
   return envoyer({ a: l.email, nom: m.nom, sujet: c.sujet, html: c.html, texte: c.texte, boutique: id, nature: "equipe" });
 }
 

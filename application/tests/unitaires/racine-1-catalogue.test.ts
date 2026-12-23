@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import type { Produit, Variante } from "@/lib/catalogue";
+import { t } from "@/lib/i18n";
 
 /* Le client Supabase est le vrai (créé sans réseau) ; ses deux portes,
    `rpc` et `from`, sont remplacées le temps de ce fichier par un double qui
@@ -118,6 +119,24 @@ describe("etatProduit — l'état d'un produit d'après ses déclinaisons", () =
 
   test("une seule déclinaison au-dessus de son seuil, et le produit est « en stock »", () => {
     expect(cat.etatProduit(produit({ variantes: [variante({ stock: 2, faible: true }), variante({ stock: 30 })] }))).toBe("en-stock");
+  });
+});
+
+describe("remiseCarte — la remise dite à côté du prix affiché, le plus bas", () => {
+  const v = (prix: number, barre: number | null = null) => ({ prix_millimes: prix, prix_barre_millimes: barre });
+  test("aucun prix barré, ou un prix barré plus bas que le prix : aucune remise", () => {
+    expect(cat.remiseCarte({ variantes: [] })).toBeNull();
+    expect(cat.remiseCarte({ variantes: [v(329_000), v(419_000, 400_000)] })).toBeNull();
+  });
+  test("elle baisse le prix affiché : dite telle quelle", () => {
+    expect(cat.remiseCarte({ variantes: [v(90_000, 100_000)] })).toEqual({ pourcent: 10, partout: true });
+    expect(cat.remiseCarte({ variantes: [v(90_000, 100_000), v(190_000, 200_000)] })).toEqual({ pourcent: 10, partout: true });
+  });
+  test("elle ne vaut que pour une autre version : « jusqu'à »", () => {
+    expect(cat.remiseCarte({ variantes: [v(329_000), v(419_000, 459_000)] })).toEqual({ pourcent: 9, partout: false });
+    expect(cat.remiseCarte({ variantes: [v(95_000, 100_000), v(140_000, 200_000)] })).toEqual({ pourcent: 30, partout: false });
+    expect(t.catalogue.remise(9, true)).toBe("−9 %");
+    expect(t.catalogue.remise(9, false)).toBe("Jusqu'à −9 %");
   });
 });
 

@@ -4,6 +4,8 @@ import { useEffect, useId, useState } from "react";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
 import { telephoneLisible } from "@/lib/commande";
 import { GOUVERNORATS_SECOURS, gouvernoratsOuSecours } from "@/lib/gouvernorats";
+import { adresseDe, memeAdresse, type AdresseCommande } from "@/lib/correction";
+import { PropositionCorrection } from "./CorrigerCommande";
 import { t } from "@/lib/i18n";
 
 /* ============================================================================
@@ -37,6 +39,10 @@ export type Profil = {
   derniere_adresse?: Omit<AdresseMienne, "id" | "par_defaut"> | null;
 };
 
+/** Une commande pas encore confirmée, et ce qu'elle porte : ce qu'on change ici ne la change pas tout seul. */
+export type CommandeCorrigeable = { numero: string; retrait: boolean; adresse: AdresseCommande };
+type AvecCommandes = { enAttente?: CommandeCorrigeable[]; surCorrection?: () => void };
+
 type Erreur = { message: string; champ: string | null };
 const erreurDe = (e: { message?: string; hint?: string } | null): Erreur =>
   ({ message: e?.message && !/^(JWT|fetch)/i.test(e.message) ? e.message : t.compte.espace.erreur, champ: e?.hint ?? null });
@@ -61,7 +67,7 @@ export function useProfil(boutiqueId: string, actif: boolean) {
 
 /* --- Mes informations ------------------------------------------------------ */
 
-export function MesInformations({ boutiqueId, profil, surProfil }: { boutiqueId: string; profil: Profil; surProfil: (p: Profil) => void }) {
+export function MesInformations({ boutiqueId, profil, surProfil, enAttente = [], surCorrection = () => {} }: { boutiqueId: string; profil: Profil; surProfil: (p: Profil) => void } & AvecCommandes) {
   const e = t.compte.espace;
   const id = useId();
   const [nom, setNom] = useState(profil.client?.nom ?? "");
@@ -70,17 +76,22 @@ export function MesInformations({ boutiqueId, profil, surProfil }: { boutiqueId:
   const [envoi, setEnvoi] = useState(false);
   const [fait, setFait] = useState(false);
   const [erreur, setErreur] = useState<Erreur | null>(null);
+  // Le nom corrigé ici : une commande en attente garde l'ancien (N007), on propose de l'y mettre.
+  const [aCorriger, setACorriger] = useState<{ numero: string; nom: string }[]>([]);
 
   async function enregistrer(ev: React.FormEvent) {
     ev.preventDefault();
-    setEnvoi(true); setFait(false); setErreur(null);
+    setEnvoi(true); setFait(false); setErreur(null); setACorriger([]);
     const { data, error } = await supabaseNavigateur().rpc("modifier_mon_profil", {
       p_boutique_id: boutiqueId, p_nom: nom, p_email: email || null,
       p_telephone: profil.connexion === "sms" ? null : telephone || null,
     });
     setEnvoi(false);
     if (error) { setErreur(erreurDe(error)); return; }
-    surProfil(data as Profil);
+    const suivant = data as Profil;
+    const neuf = suivant.client?.nom ?? "";
+    if (neuf && neuf !== profil.client?.nom) setACorriger(enAttente.filter((c) => c.adresse.nom !== neuf).map((c) => ({ numero: c.numero, nom: neuf })));
+    surProfil(suivant);
     setFait(true);
   }
 
@@ -123,6 +134,7 @@ export function MesInformations({ boutiqueId, profil, surProfil }: { boutiqueId:
           {fait ? <span className="espace-fait" role="status">{e.enregistre}</span> : null}
         </div>
       </form>
+      {aCorriger.map((c) => <PropositionCorrection key={`${c.numero}:${c.nom}`} numero={c.numero} champs={{ nom: c.nom }} surCorrection={surCorrection} />)}
     </section>
     </div>
   );
@@ -133,7 +145,7 @@ export function MesInformations({ boutiqueId, profil, surProfil }: { boutiqueId:
 type Gouvernorat = { code: string; nom_fr: string };
 const VIDE = { nom_destinataire: "", telephone: "", ligne1: "", ligne2: "", ville: "", gouvernorat_code: "", code_postal: "" };
 
-export function MesAdresses({ boutiqueId, profil, surProfil }: { boutiqueId: string; profil: Profil; surProfil: (p: Profil) => void }) {
+export function MesAdresses({ boutiqueId, profil, surProfil, enAttente = [], surCorrection = () => {} }: { boutiqueId: string; profil: Profil; surProfil: (p: Profil) => void } & AvecCommandes) {
   const e = t.compte.espace;
   const id = useId();
   const [gouvernorats, setGouvernorats] = useState<Gouvernorat[]>([]);
@@ -144,6 +156,8 @@ export function MesAdresses({ boutiqueId, profil, surProfil }: { boutiqueId: str
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<Erreur | null>(null);
   const [aRetirer, setARetirer] = useState<string | null>(null);
+  // L'adresse qu'on vient d'écrire : une commande en attente garde l'ancienne (N007), on propose de l'y mettre.
+  const [aCorriger, setACorriger] = useState<{ numero: string; adresse: AdresseCommande }[]>([]);
 
   useEffect(() => {
     supabaseNavigateur().from("gouvernorats").select("code, nom_fr").order("position")
@@ -182,6 +196,9 @@ export function MesAdresses({ boutiqueId, profil, surProfil }: { boutiqueId: str
     if (error) { setErreur(erreurDe(error)); return; }
     surProfil(data as Profil);
     setOuverte(null);
+    const ecrite = adresseDe({ nom: champs.nom_destinataire.trim(), ligne1: champs.ligne1.trim(), ligne2: champs.ligne2.trim(), ville: champs.ville.trim(),
+      gouvernorat: champs.gouvernorat_code, code_postal: champs.code_postal.trim() });
+    setACorriger(enAttente.filter((c) => !c.retrait && !memeAdresse(c.adresse, ecrite)).map((c) => ({ numero: c.numero, adresse: ecrite })));
   }
 
   async function geste(rpc: "supprimer_mon_adresse" | "enregistrer_mon_adresse", a: AdresseMienne) {
@@ -245,6 +262,9 @@ export function MesAdresses({ boutiqueId, profil, surProfil }: { boutiqueId: str
         ) : null}
       </header>
       {ouverte === "nouvelle" ? <div className="espace-panneau">{fiche}</div> : null}
+      {ouverte === null ? aCorriger.map((c) => (
+        <PropositionCorrection key={`${c.numero}:${JSON.stringify(c.adresse)}`} numero={c.numero} champs={c.adresse} surCorrection={surCorrection} />
+      )) : null}
       {profil.adresses.length === 0 && ouverte === null && profil.derniere_adresse ? (
         <div className="espace-adresse espace-reprise">
           <div className="espace-adresse-texte">

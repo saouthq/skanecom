@@ -1,0 +1,212 @@
+"use client";
+
+import { useEffect, useId, useRef, useState } from "react";
+import { Coche } from "./Icones";
+import { supabaseNavigateur } from "@/lib/supabase-navigateur";
+import { GOUVERNORATS_SECOURS, gouvernoratsOuSecours, type GouvernoratListe } from "@/lib/gouvernorats";
+import { ADRESSE_VIDE, champRefuse, memeAdresse, type AdresseCommande, type RaisonCorrection, type ReponseCorrection } from "@/lib/correction";
+import { formatePrix } from "@/lib/prix";
+import { t } from "@/lib/i18n";
+
+/* ============================================================================
+   CORRIGER SA COMMANDE, tant que la boutique ne l'a pas confirmée — le nom et
+   l'adresse. Trois endroits, un seul geste (useCorrection) :
+   · sous la commande, dans « Mes commandes » : les champs déjà remplis ;
+   · sur le suivi sans compte : les champs vides — on ne montre pas une
+     adresse à qui n'a donné qu'un numéro et un téléphone ;
+   · après une adresse ou un nom corrigé dans le compte : « L'utiliser aussi
+     pour la commande MAY-… ? » (PropositionCorrection).
+   Un autre gouvernorat change la livraison : le nouveau total se lit et
+   s'accepte avant que rien ne soit écrit.
+   ========================================================================== */
+
+type Etat =
+  | { nom: "repos" | "envoi" | "faite" }
+  | { nom: "refus"; raison: RaisonCorrection }
+  | { nom: "accord"; champs: Partial<AdresseCommande>; frais: number; fraisAvant: number; total: number };
+
+function useCorrection(numero: string, telephone: string | undefined, surCorrection: () => void) {
+  const [etat, setEtat] = useState<Etat>({ nom: "repos" });
+  const demande = async (champs: Partial<AdresseCommande>, simuler: boolean, total?: number): Promise<ReponseCorrection> => {
+    try {
+      const r = await fetch("/commande/corriger", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ numero, ...(telephone ? { telephone } : {}), champs, simuler, total }),
+      });
+      return (await r.json()) as ReponseCorrection;
+    } catch {
+      return { ok: false, raison: "erreur" };
+    }
+  };
+  const finit = (r: ReponseCorrection, champs: Partial<AdresseCommande>) => {
+    if (!r.ok) return setEtat({ nom: "refus", raison: r.raison });
+    if (r.enregistree) {
+      setEtat({ nom: "faite" });
+      return surCorrection();
+    }
+    setEtat({ nom: "accord", champs, frais: r.frais_livraison_millimes, fraisAvant: r.frais_avant_millimes, total: r.total_millimes });
+  };
+  return {
+    etat,
+    reprendre: () => setEtat({ nom: "repos" }),
+    /** Le même total : enregistrée tout de suite ; un autre : à accepter d'abord. */
+    corriger: async (champs: Partial<AdresseCommande>) => {
+      setEtat({ nom: "envoi" });
+      const vue = await demande(champs, true);
+      if (vue.ok && !vue.enregistree && vue.total_millimes === vue.total_avant_millimes) finit(await demande(champs, false, vue.total_millimes), champs);
+      else finit(vue, champs);
+    },
+    accepter: async () => {
+      if (etat.nom !== "accord") return;
+      const { champs, total } = etat;
+      setEtat({ nom: "envoi" });
+      finit(await demande(champs, false, total), champs);
+    },
+  };
+}
+
+type Correction = ReturnType<typeof useCorrection>;
+
+/** Le nouveau total, à accepter ; ou un refus qui ne vient pas d'un champ. */
+function Suite({ c, onRevenir }: { c: Correction; onRevenir: () => void }) {
+  const accord = useRef<HTMLParagraphElement>(null);
+  const { etat } = c;
+  useEffect(() => {
+    if (etat.nom === "accord") accord.current?.focus();
+  }, [etat.nom]);
+  if (etat.nom === "accord") {
+    return (
+      <div className="corriger-accord">
+        <p ref={accord} tabIndex={-1} role="status">
+          {t.corriger.nouveauxFrais(etat.frais ? formatePrix(etat.frais) : t.commande.livraisonOfferte.toLowerCase(), etat.fraisAvant ? formatePrix(etat.fraisAvant) : t.commande.livraisonOfferte.toLowerCase())}{" "}
+          <b>{t.corriger.nouveauTotal(formatePrix(etat.total))}</b>
+        </p>
+        <div className="compte-supprimer-actions">
+          <button type="button" className="btn btn-primaire" onClick={() => void c.accepter()}>{t.corriger.accepter}</button>
+          <button type="button" className="btn btn-second" onClick={onRevenir}>{t.corriger.revenir}</button>
+        </div>
+      </div>
+    );
+  }
+  if (etat.nom === "refus") return <p className="tunnel-alerte" role="alert">{t.corriger.refus[etat.raison] ?? t.corriger.refus.erreur}</p>;
+  return null;
+}
+
+export function CorrigerCommande({ numero, telephone, adresse, retrait, surCorrection }: {
+  numero: string;
+  /** Le suivi sans compte : le téléphone qui a retrouvé la commande. */
+  telephone?: string;
+  /** Ce qu'elle porte ; null : on ne le montre pas (le suivi sans compte). */
+  adresse: AdresseCommande | null;
+  /** À retirer au magasin : le nom seul. */
+  retrait: boolean;
+  surCorrection: () => void;
+}) {
+  const id = useId();
+  const [ouvert, setOuvert] = useState(false);
+  const [champs, setChamps] = useState<AdresseCommande>(adresse ?? ADRESSE_VIDE);
+  const [gouvernorats, setGouvernorats] = useState<GouvernoratListe[]>(GOUVERNORATS_SECOURS);
+  const c = useCorrection(numero, telephone, () => { setOuvert(false); surCorrection(); });
+  const { etat } = c;
+  const premier = useRef<HTMLInputElement>(null);
+  const message = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (!ouvert) return;
+    premier.current?.focus();
+    supabaseNavigateur().from("gouvernorats").select("code, nom_fr").eq("actif", true).order("position")
+      .then(({ data }) => setGouvernorats(gouvernoratsOuSecours(data)), () => {});
+  }, [ouvert]);
+  useEffect(() => {
+    if (etat.nom === "faite") message.current?.focus({ preventScroll: true });
+  }, [etat.nom]);
+
+  if (!ouvert) {
+    return (
+      <div className="corriger">
+        {etat.nom === "faite" ? <p className="corriger-faite" role="status" tabIndex={-1} ref={message}><Coche taille={16} /> {t.corriger.faite}</p> : null}
+        <button type="button" className="btn-lien" onClick={() => { c.reprendre(); setChamps(adresse ?? ADRESSE_VIDE); setOuvert(true); }}>
+          {retrait ? t.corriger.ouvrirNom : t.corriger.ouvrir}
+        </button>
+      </div>
+    );
+  }
+
+  const refuse = etat.nom === "refus" ? champRefuse(etat.raison) : null;
+  const inchange = memeAdresse(champs, adresse ?? ADRESSE_VIDE);
+  const envoi = etat.nom === "envoi";
+  const champ = (cle: keyof AdresseCommande, libelle: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}, facultatif = false) => (
+    <div className="champ">
+      <label htmlFor={`${id}-${cle}`}>{libelle} {facultatif ? <span className="facultatif">({t.commande.facultatif})</span> : null}</label>
+      <input id={`${id}-${cle}`} ref={cle === "nom" ? premier : undefined} value={champs[cle]} aria-invalid={refuse === cle || undefined}
+        onChange={(e) => setChamps((x) => ({ ...x, [cle]: e.target.value }))} {...props} />
+    </div>
+  );
+  return (
+    <form className="corriger corriger-ouvert espace-formulaire" noValidate aria-label={retrait ? t.corriger.ouvrirNom : t.corriger.ouvrir}
+      onSubmit={(e) => { e.preventDefault(); if (!envoi && !inchange) void c.corriger(champs); }}>
+      <p className="legende">{adresse ? t.corriger.texte : t.corriger.texteSuivi}</p>
+      {etat.nom === "accord" ? null : (
+        <>
+          {champ("nom", t.commande.nom, { autoComplete: "name", maxLength: 80 })}
+          {retrait ? null : (
+            <>
+              {champ("ligne1", t.commande.adresse, { autoComplete: "address-line1", maxLength: 200 })}
+              {champ("ligne2", t.commande.complement, { autoComplete: "address-line2", maxLength: 200 }, true)}
+              <div className="espace-rang">
+                {champ("ville", t.commande.ville, { autoComplete: "address-level2", maxLength: 80 })}
+                <div className="champ">
+                  <label htmlFor={`${id}-gouvernorat`}>{t.commande.gouvernorat}</label>
+                  <select id={`${id}-gouvernorat`} value={champs.gouvernorat} aria-invalid={refuse === "gouvernorat" || undefined}
+                    onChange={(e) => setChamps((x) => ({ ...x, gouvernorat: e.target.value }))}>
+                    <option value="">{t.commande.choisirGouvernorat}</option>
+                    {gouvernorats.map((g) => <option key={g.code} value={g.code}>{g.nom}</option>)}
+                  </select>
+                </div>
+              </div>
+              {champ("code_postal", t.commande.codePostal, { inputMode: "numeric", autoComplete: "postal-code", maxLength: 4 }, true)}
+            </>
+          )}
+        </>
+      )}
+      <Suite c={c} onRevenir={c.reprendre} />
+      {etat.nom === "accord" ? null : (
+        <div className="compte-supprimer-actions">
+          <button type="submit" className="btn btn-primaire" disabled={envoi || inchange} aria-busy={envoi || undefined}>{envoi ? t.corriger.envoi : t.corriger.enregistrer}</button>
+          <button type="button" className="btn btn-second" disabled={envoi} onClick={() => { c.reprendre(); setOuvert(false); }}>{t.corriger.fermer}</button>
+        </div>
+      )}
+    </form>
+  );
+}
+
+/** Une commande attend encore : l'adresse (ou le nom) qu'on vient de corriger dans son compte ne la change pas
+ *  toute seule. On le dit, et un geste l'y applique. */
+export function PropositionCorrection({ numero, champs, surCorrection }: { numero: string; champs: Partial<AdresseCommande>; surCorrection: () => void }) {
+  const [ecartee, setEcartee] = useState(false);
+  // Le formulaire refermé, la page s'est raccourcie sous le doigt : la question vient sous les yeux.
+  const bloc = useRef<HTMLElement>(null);
+  useEffect(() => {
+    bloc.current?.scrollIntoView({ block: "center" });
+    bloc.current?.focus({ preventScroll: true });
+  }, []);
+  const c = useCorrection(numero, undefined, surCorrection);
+  const { etat } = c;
+  if (ecartee) return null;
+  if (etat.nom === "faite") return <p className="corriger-faite" role="status"><Coche taille={16} /> {t.corriger.appliquee(numero)}</p>;
+  const nomSeul = Object.keys(champs).length === 1;
+  return (
+    <section ref={bloc} tabIndex={-1} className="corriger corriger-proposition" aria-label={t.corriger.proposition(numero)}>
+      <p role="status">{(nomSeul ? t.corriger.propositionNom : t.corriger.proposition)(numero)}</p>
+      <Suite c={c} onRevenir={() => setEcartee(true)} />
+      {etat.nom === "accord" ? null : (
+        <div className="compte-supprimer-actions">
+          <button type="button" className="btn btn-primaire" disabled={etat.nom === "envoi"} aria-busy={etat.nom === "envoi" || undefined} onClick={() => void c.corriger(champs)}>
+            {etat.nom === "envoi" ? t.corriger.envoi : t.corriger.appliquer}
+          </button>
+          <button type="button" className="btn btn-second" onClick={() => setEcartee(true)}>{t.corriger.laisser}</button>
+        </div>
+      )}
+    </section>
+  );
+}

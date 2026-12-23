@@ -984,6 +984,19 @@ if (joue("referencement")) {
     verifie(Number(sql(`select count(*) from public.search_console_jours where boutique_id = ${MAYMAR}`)) > 28, "l'historique jour par jour est gardé en base");
     await capture(page, "pf-referencement-releve");
   });
+
+  await etape("« Relever » une boutique sans attendre le tour du jour : gardé un quart d'heure, puis relevée tout de suite", async () => {
+    const relever = () => page.getByRole("button", { name: "Relever Maymar maintenant" });
+    await envoie(page, relever());
+    verifie(/Maymar : Le relevé vient d'être fait : on peut le refaire dans \d+ min/.test(espaces(await page.getByRole("alert").first().innerText())),
+      "juste après le tour : trop tôt, et l'écran dit dans combien de minutes");
+    sql(`update public.search_console_etats set essai_le = now() - interval '20 minutes', releve_le = now() - interval '1 day' where boutique_id = ${MAYMAR}`);
+    await envoie(page, relever());
+    verifie(espaces(await page.getByRole("status").first().innerText()).includes("Maymar : Relevé fait dans la propriété sc-domain:maymar.localhost"),
+      "passé le quart d'heure : relevée d'un geste, la propriété est dite");
+    verifie(sql(`select (releve_le > now() - interval '2 minutes')::text from public.search_console_etats where boutique_id = ${MAYMAR}`) === "true", "le relevé est bien d'à l'instant");
+    await capture(page, "pf-referencement-relever");
+  });
 }
 
 /* ================================================================== */

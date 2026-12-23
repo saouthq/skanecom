@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Coche, Lot } from "./Icones";
 import { ChampTelephoneDuCompte, renseigneTelephone, useTelephoneDuCompte } from "./TelephoneDuCompte";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
+import { matriculeValide } from "@/lib/matricule";
 import { t } from "@/lib/i18n";
 
 /* ============================================================================
@@ -62,6 +63,12 @@ export function EspacePro({ boutiqueId }: { boutiqueId: string }) {
     if (texte("raison_sociale").length < 2) {
       setErreur({ indice: "raison_sociale", texte: t.pro.raisonRequise });
       (e.currentTarget.elements.namedItem("raison_sociale") as HTMLInputElement | null)?.focus();
+      return;
+    }
+    // Le même contrôle qu'à la facture (N031) : un matricule sans sa lettre passait ici, et se faisait refuser à la commande.
+    if (texte("matricule_fiscal") && !matriculeValide(texte("matricule_fiscal"))) {
+      setErreur({ indice: "matricule", texte: t.facture.matriculeInvalide });
+      (e.currentTarget.elements.namedItem("matricule_fiscal") as HTMLInputElement | null)?.focus();
       return;
     }
     const champs = e.currentTarget.elements;

@@ -72,6 +72,7 @@ export function lienCreation(p: Prospect): string {
   const q = new URLSearchParams({ nom: p.nom, prospect: p.id });
   if (p.contact_nom) q.set("contact_nom", p.contact_nom);
   if (p.telephone) q.set("contact_telephone", numeroLisible(p.telephone));
+  if (p.email) q.set("contact_email", p.email);
   if (p.metier) q.set("metier", p.metier);
   return `/nouvelle-boutique?${q}`;
 }

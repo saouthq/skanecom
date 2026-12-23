@@ -12,18 +12,19 @@ import { formatePrix } from "@/lib/prix";
 import { lienTel } from "@/lib/legal";
 import { ajouteAuPanier, annonceAjout } from "@/lib/panier";
 import { photoVisible } from "@/lib/envol";
+import { doubleAppui } from "@/lib/double-appui";
 import { PHOTO_DE_DECLINAISON, cheminDeDeclinaison, urlFichier } from "@/lib/photos";
 import { evenementPub } from "@/lib/pixels";
 import { usePrixPro } from "@/lib/prix-pro";
 import { champ, t } from "@/lib/i18n";
 import { useSelection } from "./SelectionVariante";
-import { etatVariante, jourPrevu, minimumVariante, precommandeDe, type Produit } from "@/lib/catalogue";
+import { etatVariante, jourPrevu, minimumVariante, precommandeDe } from "@/lib/catalogue";
 import { AlerteRetour } from "./AlerteRetour";
 import { AxesDeclinaison } from "./AxesDeclinaison";
 import { GuidePointures } from "./GuidePointures";
 import { ContactProduit, lienWhatsappPiece, type ContactVente } from "./ContactProduit";
 import { OffresQuantite } from "./OffresQuantite";
-import { ChampQuantite } from "./ChampQuantite";
+import { ChampQuantite, NoteQuantite } from "./ChampQuantite";
 import { paliersDe, totalAvecPaliers } from "@/lib/paliers";
 import type { CodeTheme } from "@/lib/theme";
 
@@ -56,7 +57,6 @@ export type Paiements = "livraison" | "les-deux" | "en-ligne";
    ========================================================================== */
 
 export function FicheAchat({
-  produit,
   gabarit,
   prixBarres = false,
   delaiJours = null,
@@ -68,7 +68,6 @@ export function FicheAchat({
   paiement = "livraison",
   prixMasques = false,
 }: {
-  produit: Produit;
   /** Les moyens de paiement de la boutique (paiementsDe) : la phrase d'une précommande en dépend. */
   paiement?: Paiements;
   gabarit: CodeTheme;
@@ -95,8 +94,9 @@ export function FicheAchat({
 }) {
   /* L'état de la déclinaison est PARTAGÉ (SelectionVariante.tsx) : le pavé de
      caractéristiques vit ailleurs dans la page et doit suivre le même choix,
-     sans quoi il afficherait la référence d'une autre variante. */
-  const { choix, setChoix, variante, aChoisir, marqueChoisi } = useSelection();
+     sans quoi il afficherait la référence d'une autre variante. Le produit aussi en vient : au stock
+     de maintenant, pas à celui de la page gardée en cache. */
+  const { produit, choix, setChoix, variante, aChoisir, marqueChoisi } = useSelection();
   // La taille que « Ajouter » réclame (revue de Luna, R4) : rien n'entre au panier sans elle.
   const [manque, setManque] = useState<string | null>(null);
   const exigeChoix = (e: React.MouseEvent) => {
@@ -112,6 +112,8 @@ export function FicheAchat({
   // part de là et n'y redescend pas en dessous.
   const minimum = minimumVariante(variante);
   const [quantite, setQuantite] = useState(minimum);
+  // Ce que le champ a compris d'un nombre qu'on ne peut pas commander (« 2,5 », « 0 »).
+  const [noteQuantite, setNoteQuantite] = useState<string | null>(null);
   const [ajoute, setAjoute] = useState(false);
   const blocAchat = useRef<HTMLDivElement>(null);
   const [barreVisible, setBarreVisible] = useState(false);
@@ -147,6 +149,7 @@ export function FicheAchat({
     // la quantité repart de lui — jamais 20 boîtes par surprise.
     setQuantite((q) => (minimumVu !== minimum ? minimum : Math.max(minimum, Math.min(q, Math.max(minimum, plafond)))));
     setAjoute(false);
+    setNoteQuantite(null);
   }
 
   /* Le champ observé descend très loin sous l'écran : le bloc n'en sort que
@@ -195,11 +198,12 @@ export function FicheAchat({
 
   const auPanier = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (exigeChoix(e)) return;
-    if (!variante || !achetable) return;
+    if (!variante || !achetable || doubleAppui(variante.id)) return;
     const image = cheminDeDeclinaison(produit, variante) ?? produit.images.find((i) => i.variante_id === null)?.chemin;
     ajouteAuPanier(
       {
         varianteId: variante.id,
+        produitId: produit.id,
         produitSlug: produit.slug,
         sku: variante.sku,
         libelle: libelle(),
@@ -258,7 +262,7 @@ export function FicheAchat({
       {/* Les prix par quantité (« 2 pour 99 ») : un choix règle la quantité. */}
       {variante && paliers.length && !contact ? (
         <OffresQuantite prixUnitaire={prixApplique} paliers={paliers} quantite={quantite} stock={plafond} minimum={minimum}
-          onChoisir={(q) => setQuantite(q)} />
+          onChoisir={(q) => { setQuantite(q); setNoteQuantite(null); }} />
       ) : null}
 
       <AxesDeclinaison produit={produit} choix={choix} setChoix={setChoix} prixPros={prixPros} prevenirRetour={prevenirRetour}
@@ -325,11 +329,11 @@ export function FicheAchat({
       <>
       <div className="achat" ref={blocAchat}>
         <div className="qte" role="group" aria-label={t.produit.quantite}>
-          <button type="button" aria-label={t.produit.retirerUnArticle} disabled={quantite <= minimum} onClick={() => setQuantite((q) => Math.max(minimum, q - 1))}>
+          <button type="button" aria-label={t.produit.retirerUnArticle} disabled={quantite <= minimum} onClick={() => { setQuantite((q) => Math.max(minimum, q - 1)); setNoteQuantite(null); }}>
             −
           </button>
-          <ChampQuantite valeur={quantite} minimum={minimum} maximum={plafond} libelle={t.produit.quantite} onChange={setQuantite} disabled={!achetable} />
-          <button type="button" aria-label={t.produit.ajouterUnArticle} disabled={quantite >= plafond} onClick={() => setQuantite((q) => Math.min(plafond, q + 1))}>
+          <ChampQuantite valeur={quantite} minimum={minimum} maximum={plafond} libelle={t.produit.quantite} onChange={setQuantite} onNote={setNoteQuantite} disabled={!achetable} />
+          <button type="button" aria-label={t.produit.ajouterUnArticle} disabled={quantite >= plafond} onClick={() => { setQuantite((q) => Math.min(plafond, q + 1)); setNoteQuantite(null); }}>
             +
           </button>
         </div>
@@ -339,6 +343,7 @@ export function FicheAchat({
         </button>
         <BoutonFavori slug={produit.slug} nom={champ(produit, "nom")} className="fiche-favori" />
       </div>
+      <NoteQuantite note={noteQuantite} />
       {achatExpress ? (
         <div className="fiche-express">
           {lienExpress ? (

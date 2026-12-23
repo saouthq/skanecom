@@ -342,6 +342,35 @@ export async function releverBoutique(b: BoutiqueDue, jeton: string, sites: Site
   };
 }
 
+/* ---- Une boutique, à la demande ---------------------------------------------------- */
+
+/** « Relever maintenant » : la même lecture que le tour du jour, pour une boutique, tout de suite. Qui le
+ *  demande a été vérifié avant (son équipe, ou la console). Jamais une exception : ce qu'il faut dire. */
+export async function releverMaintenant(boutiqueId: string): Promise<{ ok: boolean; message: string }> {
+  const compte = lireCompte();
+  if (!compte) return { ok: false, message: "SkanEcom n'a pas encore branché son accès à Google Search Console." };
+  if (process.env.NEXT_PUBLIC_SANS_INDEX === "1") return { ok: false, message: "Cet environnement d'essai n'est pas référencé par Google." };
+  const service = clientService();
+  const { data, error } = await service.rpc("search_console_prendre_une", { p_boutique_id: boutiqueId });
+  if (error) {
+    if (error.hint === "attente" || error.hint === "eligible") return { ok: false, message: `${error.message}.` };
+    console.error(`relever maintenant (${boutiqueId}) : ${error.message}`);
+    return { ok: false, message: "Le relevé n'a pas pu commencer : réessayez dans un instant." };
+  }
+  const b = data as BoutiqueDue;
+  let releve: Releve;
+  try {
+    const jeton = await jetonAcces(compte);
+    releve = await releverBoutique(b, jeton, await proprietesVisibles(jeton));
+  } catch (e) {
+    releve = { etat: "erreur", propriete: b.propriete, detail: enClair(e) };
+  }
+  const { error: en } = await service.rpc("search_console_noter", { p_boutique_id: b.id, p_releve: releve });
+  if (en) return { ok: false, message: "Google a répondu, mais le relevé ne s'est pas enregistré : réessayez dans un quart d'heure." };
+  if (releve.etat === "reliee") return { ok: true, message: `Relevé fait dans la propriété ${releve.propriete}.${releve.detail ? ` ${releve.detail}` : ""}` };
+  return { ok: false, message: releve.detail ?? "Google n'a pas répondu comme prévu : réessayez dans quelques minutes." };
+}
+
 /* ---- Le tour de la tâche de fond -------------------------------------------------- */
 
 /** Un tour : les boutiques dont le relevé est dû, relevées dans le temps donné, puis les rapports
