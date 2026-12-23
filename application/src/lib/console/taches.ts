@@ -113,6 +113,18 @@ export async function viderFiles(declencheur: Declencheur, budgetMs = 25_000): P
     console.error("fin des droits prêtés :", enClair(e));
   }
 
+  // Les boutiques de démonstration gardent une histoire récente (public.demonstrations_rafraichir) : leurs dates
+  // avancent, trois boutiques par passage (alpha, console N085). Jamais une vraie boutique, et rien ne part.
+  try {
+    const { data, error } = await service.rpc("demonstrations_rafraichir", { p_limite: 3 });
+    if (error) throw new Error(error.message);
+    const r = data as { boutiques?: string[]; raison?: string | null } | null;
+    if (r?.raison) console.error("démonstrations rafraîchies :", r.raison);
+    for (const slug of r?.boutiques ?? []) rafraichirVitrine(slug);
+  } catch (e) {
+    console.error("démonstrations rafraîchies :", enClair(e));
+  }
+
   // 1. Les e-mails de commande, ceux des demandes (compte pro, devis) à l'équipe, puis les notifications,
   //    et le rappel aux commerçants partis (leurs données bientôt effacées : la tâche écrit, elle n'efface rien),
   //    les factures SkanEcom que l'avis de SkanFact n'a pas pu écrire, et une nouvelle version des conditions :

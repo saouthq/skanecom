@@ -101,6 +101,8 @@ let expirees: unknown = 0;
 let erreurExpirer: string | null = null;
 let echus: unknown = { faits: 0, echecs: 0, raison: null, boutiques: [] };
 let erreurEchus: string | null = null;
+let demos: unknown = null;
+let erreurDemos = false;
 
 beforeEach(() => {
   process.env.NEXT_PUBLIC_SUPABASE_URL = BASE;
@@ -112,6 +114,8 @@ beforeEach(() => {
   erreurExpirer = null;
   echus = { faits: 0, echecs: 0, raison: null, boutiques: [] };
   erreurEchus = null;
+  demos = null;
+  erreurDemos = false;
   vitrines = [];
   toursCourriels = [];
   toursEquipe = [];
@@ -126,6 +130,9 @@ beforeEach(() => {
     rpcs.push({ fn, args: JSON.parse(String(init?.body ?? "{}")) });
     if (fn === "soldes_terminer_dues") {
       return erreurEchus ? Response.json({ code: "P0001", message: erreurEchus, details: null, hint: null }, { status: 400 }) : Response.json(echus);
+    }
+    if (fn === "demonstrations_rafraichir") {
+      return erreurDemos ? Response.json({ code: "P0001", message: "verrou", details: null, hint: null }, { status: 400 }) : Response.json(demos);
     }
     if (fn === "commandes_expirer") {
       return erreurExpirer ? Response.json({ code: "P0001", message: erreurExpirer, details: null, hint: null }, { status: 400 }) : Response.json(expirees);
@@ -167,6 +174,25 @@ describe("les prix barrés à leur dernier jour", () => {
   });
 });
 
+describe("les démonstrations restent fraîches", () => {
+  test("trois boutiques par passage ; leur vitrine se renouvelle ; rien n'est noté", async () => {
+    demos = { faites: 2, echecs: 0, raison: null, boutiques: ["maison-selma", "dar-alia"] };
+    await viderFiles("heure");
+    expect(rpcs.find((r) => r.fn === "demonstrations_rafraichir")?.args).toEqual({ p_limite: 3 });
+    expect(vitrines).toEqual(["maison-selma", "dar-alia"]);
+    expect(notes().map((n) => n.p_tache)).not.toContain("demonstrations");
+  });
+  test("un raté n'arrête pas les autres files", async () => {
+    erreurDemos = true;
+    const erreurs = mock(() => {});
+    const avant = console.error;
+    console.error = erreurs;
+    try { await viderFiles("heure"); } finally { console.error = avant; }
+    expect(erreurs).toHaveBeenCalled();
+    expect(notes("courriels")).toHaveLength(1);
+  });
+});
+
 describe("viderFiles — rien de dû", () => {
   test("un bilan tout à zéro ; les e-mails et SkanFact sont notés, pas les lettres", async () => {
     const b = await viderFiles("console");
@@ -179,7 +205,7 @@ describe("viderFiles — rien de dû", () => {
       indexnow: { faits: 0, echecs: 0, raison: null },
       search_console: { faits: 0, echecs: 0, raison: null },
     });
-    expect(rpcs.map((r) => r.fn)).toEqual(["soldes_terminer_dues", "commandes_expirer", "droits_prets_finir", "departs_a_rappeler", "factures_a_annoncer", "conditions_a_annoncer", "taches_noter", "taches_skanfact_dues", "taches_noter"]);
+    expect(rpcs.map((r) => r.fn)).toEqual(["soldes_terminer_dues", "commandes_expirer", "droits_prets_finir", "demonstrations_rafraichir", "departs_a_rappeler", "factures_a_annoncer", "conditions_a_annoncer", "taches_noter", "taches_skanfact_dues", "taches_noter"]);
     expect(notes().map((n) => n.p_tache)).toEqual(["courriels", "skanfact"]);
   });
 
