@@ -10,6 +10,7 @@ import { formatePrix } from "@/lib/prix";
 import { millimes } from "@/lib/console/import";
 import { chiffresLatins } from "@/lib/chiffres";
 import { gouvernoratDeVille, telephoneLisible } from "@/lib/commande";
+import { pretDans } from "@/lib/magasins";
 import { jourArrivageCourt } from "@/lib/gestion/arrivages";
 import { quand } from "@/lib/gestion/libelles";
 import {
@@ -74,6 +75,9 @@ export function FormSaisie({
   const [recherche, setRecherche] = useState("");
   const [active, setActive] = useState(0);
   const [mode, setMode] = useState<"domicile" | "retrait" | "comptoir">("domicile");
+  // Le magasin de retrait, parmi ceux de la boutique (…_magasins_retrait) : un seul, rien à choisir.
+  const magasins = saisie.magasins ?? [];
+  const [magasin, setMagasin] = useState(magasins.length === 1 ? (magasins[0].id ?? "") : "");
   const [adresse, setAdresse] = useState({ ligne1: "", ligne2: "", ville: "", gouvernorat: "", code_postal: "" });
   // Le gouvernorat présélectionné d'après la ville (« Djerba » → Médenine), jamais par-dessus un choix.
   const gouvDevine = useRef<string | null>(null);
@@ -256,6 +260,7 @@ export function FormSaisie({
     if (adresse.ville.trim().length < 2) manque.push("la ville");
     if (!adresse.gouvernorat) manque.push("le gouvernorat");
   }
+  if (mode === "retrait" && magasins.length > 1 && !magasin) manque.push("le magasin de retrait");
   const enStock = chiffrage ? chiffrage.complet : true;
   const pret = manque.length === 0 && !calcul && !erreurChiffrage && !remiseIllisible && chiffrage !== null
     && chiffrage.total_millimes !== null && enStock;
@@ -514,6 +519,22 @@ export function FormSaisie({
             <p className="sc-magasin">
               <Icone nom="boutique" taille={15} /> Le client repart avec ses articles et paie au comptoir : la vente est enregistrée remise et payée, le stock sorti.
             </p>
+          ) : mode === "retrait" && magasins.length ? (
+            <div className="sc-magasins" role="radiogroup" aria-label="Où le client vient la retirer">
+              {magasins.map((m) => {
+                const ici = chiffrage?.magasins?.find((x) => x.id === m.id);
+                return (
+                  <label key={m.id} className="choix-carte">
+                    <input type="radio" name="magasin" value={m.id} checked={magasin === m.id} onChange={() => setMagasin(m.id ?? "")} />
+                    <span>
+                      <b>{m.nom}</b>
+                      <span className="aide">{m.adresse}, {m.ville}{m.horaires ? ` · ${m.horaires}` : ""}</span>
+                      {ici ? <span className={ici.a_faire_venir ? "sc-dispo sc-dispo-venir" : "sc-dispo"}>{pretDans(ici.a_faire_venir, ici.pret_heures)}</span> : null}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
           ) : mode === "retrait" && saisie.retrait ? (
             <p className="sc-magasin">
               <Icone nom="boutique" taille={15} /> Le client vient au magasin : {saisie.retrait.adresse}{saisie.retrait.ville ? `, ${saisie.retrait.ville}` : ""}

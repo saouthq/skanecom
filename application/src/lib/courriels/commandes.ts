@@ -4,6 +4,8 @@ import { clientService } from "@/lib/console/service";
 import { t } from "@/lib/i18n";
 import { formatePrix } from "@/lib/prix";
 import { numeroLisible } from "@/lib/legal";
+import { magasinEnLigne, pretDans } from "@/lib/magasins";
+import type { Magasin } from "@/lib/commande";
 import { envoyer } from "./envoi";
 import { marqueDeBoutique } from "./messages";
 import { rendre, type Contenu, type Courriel, type Marque } from "./modele";
@@ -32,6 +34,8 @@ export type CourrielDu = {
     livraison: { ligne1: string | null; ligne2: string | null; ville: string | null; gouvernorat: string | null; code_postal: string | null };
     sous_total_millimes: number; frais_livraison_millimes: number; remise_millimes: number; total_millimes: number;
     code_promo: string | null; transporteur: string | null; numero_suivi: string | null; motif_annulation: string | null; cree_le: string;
+    /** Le magasin choisi, parmi les lieux ouverts au retrait (…_magasins_retrait) ; null à l'adresse des réglages. */
+    magasin?: Magasin | null;
   };
   lignes: { nom: string; detail: string | null; quantite: number; total_millimes: number; lot: string | null; precommande: boolean }[];
 };
@@ -84,6 +88,16 @@ function encarts(e: CourrielDu): NonNullable<Contenu["encarts"]> {
     });
   } else {
     sortie.push({ titre: tc().encartRetrait, lignes: [c.contact_nom, numeroLisible(c.contact_telephone)] });
+    const m = c.magasin;
+    if (m) {
+      sortie.push({
+        titre: tc().encartMagasin,
+        // Pas encore prête : le délai aussi, sur ce que le magasin a vraiment.
+        lignes: [m.nom, `${m.adresse}, ${m.ville}`, m.horaires, m.telephone ? numeroLisible(m.telephone) : null,
+          c.statut === "recue" || c.statut === "a_arbitrer" || c.statut === "confirmee" ? pretDans(m.a_faire_venir, m.delai_heures) : null]
+          .filter((x): x is string => Boolean(x)),
+      });
+    }
   }
   if (e.evenement !== "annulee" && e.evenement !== "livree" && e.evenement !== "equipe_annulee") {
     sortie.push({ titre: tc().encartPaiement, lignes: [c.mode_paiement === "cod" ? (retrait ? tc().paiementCodRetrait(total) : tc().paiementCod(total)) : tc().paiementEnLigne] });
@@ -140,7 +154,7 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
     case "expediee":
       return rendre(m, {
         sujet: tc().expediee.sujet(n, marque, retrait), apercu: tc().expediee.apercu(retrait), titre: tc().expediee.titre(retrait),
-        paragraphes: [tc().expediee.texte(n, retrait)], ...commun,
+        paragraphes: [tc().expediee.texte(n, retrait, c.magasin ? magasinEnLigne(c.magasin) : undefined)], ...commun,
       });
     case "livree":
       // L'invitation à donner son avis (réglage avis.invitation) : à qui a un compte, là où il le donne.

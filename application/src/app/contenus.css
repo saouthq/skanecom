@@ -60,6 +60,9 @@
 .contact-infos { display: grid; gap: 2rem; }
 .contact-infos section { display: grid; gap: .5rem; justify-items: start; }
 .contact-infos h2 { font-family: var(--theme-font-texte); font-size: .8125rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--theme-encre-doux); }
+/* Un ou plusieurs magasins (…_magasins_retrait) : chacun son adresse, ses horaires, son itinéraire. */
+.contact-magasin { display: grid; gap: .5rem; justify-items: start; }
+.contact-magasin + .contact-magasin { margin-block-start: 1rem; }
 .contact-lieu { display: flex; gap: .625rem; align-items: flex-start; margin: 0; font-size: 1rem; }
 .contact-lieu svg { flex: none; margin-block-start: .2rem; }
 .contact-reseaux { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; margin: 0; padding: 0; }

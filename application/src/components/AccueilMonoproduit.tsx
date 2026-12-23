@@ -139,6 +139,7 @@ function PageVente({ rang, section, produit, cadre, donnees, premiere }: {
             gouvernorats: donnees.vente?.gouvernorats ?? [],
             retractationJours: identiteLegale(cadre).retractationJours,
             retrait: cadre.retrait,
+            magasins: cadre.magasins,
             codesPromo: cadre.promotions,
             relancePaniers: cadre.relancePaniers,
           }}

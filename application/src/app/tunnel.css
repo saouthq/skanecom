@@ -415,6 +415,13 @@ html[data-gabarit="technique"] .merci-suite li[data-fait] .merci-puce { backgrou
 .tunnel-magasin p { margin: 0; }
 .tunnel-magasin-delai { font-weight: 600; }
 .tunnel-magasin .legende { margin-block-start: .25rem; }
+/* Plusieurs magasins (…_magasins_retrait) : une carte chacun, ce qu'il a du panier en bas. */
+.tunnel-magasins { grid-column: 1 / -1; display: grid; gap: .5rem; }
+.tunnel-magasins .tunnel-choix { margin-block-end: 0; }
+.tunnel-magasins .tunnel-magasin-titre { margin: 0; }
+.tunnel-magasins .tunnel-choix[data-invalide] .tunnel-mode { border-color: var(--theme-erreur); }
+.tunnel-magasin-dispo { font-weight: 600; font-size: .9375rem; color: var(--theme-succes); }
+.tunnel-magasin-dispo[data-venir] { color: var(--theme-encre); }
 
 /* Le paiement en ligne (Konnect) : reçu, ou à reprendre (réessayer, à la livraison). */
 .merci-paiement { display: grid; gap: .75rem; margin: 0 0 1.75rem; padding: 1rem 1.125rem; border-radius: var(--theme-radius-doux);

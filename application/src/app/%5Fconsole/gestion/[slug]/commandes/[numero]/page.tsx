@@ -565,7 +565,7 @@ export default async function FicheCommande({
             <span>{f.numero}</span>
             <span className={`bo-statut bo-statut-${f.statut}`}>{statut}</span>
             {f.sur_place ? <span className="ui-etat ui-etat-violet"><Icone nom="boutique" taille={12} /> Vendue au comptoir</span>
-              : retrait ? <span className="ui-etat ui-etat-violet"><Icone nom="boutique" taille={12} /> Retrait en magasin</span> : null}
+              : retrait ? <span className="ui-etat ui-etat-violet"><Icone nom="boutique" taille={12} /> {f.retrait?.nom ? `Retrait · ${f.retrait.nom}` : "Retrait en magasin"}</span> : null}
             {saisie && !f.sur_place ? <span className="ui-etat"><Icone nom={saisie.icone} taille={12} /> {saisie.libelle}</span> : null}
             {/* Payer en ligne (Konnect, migration …_konnect) : payée, rien à encaisser ; sinon, pas encore. */}
             {f.mode_paiement === "konnect" ? (
@@ -862,7 +862,7 @@ export default async function FicheCommande({
                 </div>
                 <p className="bo-action-aide">
                   Confirmée {f.confirmee_le ? quand(f.confirmee_le, maintenant) : ""}. Préparez les articles ci-dessous : {prenom} vient les
-                  retirer au magasin{f.retrait ? ` (${f.retrait.ville})` : ""}. Pas de transporteur, pas de bordereau.
+                  retirer au magasin{f.retrait ? ` (${f.retrait.nom ?? f.retrait.ville})` : ""}. Pas de transporteur, pas de bordereau.
                 </p>
                 {peut(role, EXPEDIER) ? (
                   <form action={action} method="post" className="bo-boutons">
@@ -1195,7 +1195,7 @@ export default async function FicheCommande({
                   <dd><Prix millimes={f.sous_total_millimes} /></dd>
                 </div>
                 <div>
-                  <dt>{f.sur_place ? "Remis sur place" : retrait ? "Retrait en magasin" : `Livraison${f.livraison.zone ? ` (${f.livraison.zone})` : ""}`}</dt>
+                  <dt>{f.sur_place ? "Remis sur place" : retrait ? (f.retrait?.nom ? `Retrait · ${f.retrait.nom}` : "Retrait en magasin") : `Livraison${f.livraison.zone ? ` (${f.livraison.zone})` : ""}`}</dt>
                   <dd>{f.sur_place ? "Sans livraison" : retrait ? "Gratuit" : f.frais_livraison_millimes === 0 ? "Offerte" : <Prix millimes={f.frais_livraison_millimes} />}</dd>
                 </div>
                 {f.remise_millimes > 0 ? (
@@ -1340,6 +1340,7 @@ export default async function FicheCommande({
                       <>
                         {" "}au magasin :
                         <br />
+                        {f.retrait.nom ? <><b>{f.retrait.nom}</b><br /></> : null}
                         {f.retrait.adresse}, {f.retrait.ville}
                         {f.retrait.horaires ? (
                           <>

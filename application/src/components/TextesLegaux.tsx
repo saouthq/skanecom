@@ -4,7 +4,10 @@ import { verificationDe } from "@/lib/connexion";
 import { formatePrix } from "@/lib/prix";
 import { poidsLisible } from "@/lib/caracteristiques";
 import { identiteLegale, moyensDeContact, numeroLisible, type IdentiteLegale } from "@/lib/legal";
+import { magasinEnLigne } from "@/lib/magasins";
 import type { SectionLegale } from "./PageLegale";
+
+const heures = (n: number) => `${n} heure${n > 1 ? "s" : ""}`;
 
 /* ============================================================================
    LES TEXTES LÉGAUX D'UNE BOUTIQUE — composés à partir de ses réglages. Ce
@@ -233,7 +236,23 @@ export function conditionsDeVente(cadre: Cadre): { intro: React.ReactNode; secti
                 {cadre.tranchesPoids?.length ? ", supplément selon le poids compris" : ""}.
               </p>
             ) : null}
-            {cadre.retrait ? (
+            {cadre.magasins.length ? (
+              <>
+                <p>
+                  L&apos;acheteur peut aussi choisir de retirer sa commande au magasin, sans frais. Les délais ci-dessous sont
+                  indicatifs et courent après la confirmation de la commande ; celui du magasin choisi est annoncé avant de commander.
+                </p>
+                {cadre.magasins.map((m) => (
+                  <p key={m.id}>
+                    <b>{magasinEnLigne(m)}</b>{m.horaires ? ` (${m.horaires.charAt(0).toLowerCase()}${m.horaires.slice(1)})` : ""} : commande
+                    prête sous {heures(m.delai_heures)}
+                    {m.delai_transfert_heures && m.delai_transfert_heures > m.delai_heures
+                      ? `, ou sous ${heures(m.delai_transfert_heures)} si un article vient d'un autre lieu` : ""}.
+                  </p>
+                ))}
+                <p>La commande se retire au nom de l&apos;acheteur et se paie au comptoir, en espèces.</p>
+              </>
+            ) : cadre.retrait ? (
               <p>
                 L&apos;acheteur peut aussi choisir de retirer sa commande au magasin, sans frais : {cadre.retrait.adresse},{" "}
                 {cadre.retrait.ville}

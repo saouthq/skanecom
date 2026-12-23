@@ -1,5 +1,5 @@
 import type { NomIcone } from "@/components/console/Icone";
-import type { Magasin } from "@/lib/commande";
+import type { Magasin, MagasinDuPanier } from "@/lib/commande";
 import type { Role } from "@/lib/console/session";
 
 /* ============================================================================
@@ -34,7 +34,13 @@ export type DeclinaisonSaisie = {
   image: string | null;
 };
 export type ProduitSaisie = { id: string; nom: string; marque: string | null; image: string | null; variantes: DeclinaisonSaisie[] };
-export type Saisie = { direction: boolean; retrait: Magasin | null; produits: ProduitSaisie[] };
+export type Saisie = {
+  direction: boolean;
+  retrait: Magasin | null;
+  /** Ses lieux ouverts au retrait (…_magasins_retrait) ; null à l'adresse des réglages. */
+  magasins?: Magasin[] | null;
+  produits: ProduitSaisie[];
+};
 
 export type ClientSaisi = {
   connu: boolean;
@@ -85,6 +91,8 @@ export type Chiffrage = {
   tarif: "public" | "pro" | "devis";
   zone: { nom_fr: string | null } | null;
   supplement_poids_millimes: number;
+  /** Les lieux ouverts au retrait, avec ce que chacun a de cette commande (…_magasins_retrait). */
+  magasins?: MagasinDuPanier[];
 };
 
 const MESSAGES: Record<string, string> = {
@@ -100,6 +108,7 @@ const MESSAGES: Record<string, string> = {
   gouvernorat: "Choisissez le gouvernorat : il fait les frais de livraison.",
   code_postal: "Le code postal compte 4 chiffres.",
   retrait: "Cette boutique ne propose pas le retrait au magasin.",
+  magasin: "Choisissez le magasin où le client vient retirer sa commande.",
   comptoir: "Une vente au comptoir se fait au magasin : choisissez « Au magasin ».",
   panier: "Ajoutez au moins un article.",
   stock: "Un article n'est plus disponible dans la quantité demandée : la liste est à jour.",

@@ -3,6 +3,7 @@ import { champ, t } from "@/lib/i18n";
 import { assistantsAutorises, descriptionBoutique, fluxOuvert } from "@/lib/seo";
 import { avecCachePublic } from "@/lib/cache-public";
 import { listeConseils } from "@/lib/conseils";
+import { magasinEnLigne, magasinsDe, villesApresA } from "@/lib/magasins";
 
 /* ============================================================================
    llms.txt — la boutique, résumée pour les assistants (ChatGPT, Gemini,
@@ -25,7 +26,9 @@ export async function GET(_: Request, { params }: { params: Promise<{ boutique: 
     cadre.siteVitrine ? null : cadre.livraison.cod ? t.seo.llms.cod : null,
     cadre.siteVitrine ? null : cadre.livraison.frais,
     cadre.siteVitrine ? null : cadre.livraison.delai,
-    cadre.retrait ? t.seo.llms.retrait(cadre.retrait.ville) : null,
+    cadre.retrait ? t.seo.llms.retrait(villesApresA(magasinsDe(cadre))) : null,
+    // Plusieurs magasins : chacun son adresse et ses horaires.
+    ...cadre.magasins.map((m) => [magasinEnLigne(m), m.horaires].filter(Boolean).join(" · ")),
     cadre.revendeurOfficiel,
   ].filter(Boolean);
   const contact = cadre.telephone || cadre.whatsapp || cadre.email || cadre.formulaire;

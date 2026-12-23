@@ -312,6 +312,9 @@ export const fr = {
     retraitMagasin: "Retrait en magasin",
     /** `rappel` : la boutique confirme par téléphone (réglage) ; d'office, la commande est prête sans attendre d'appel. */
     retraitMagasinTexte: (ville: string, pret: string, rappel = true) => `Gratuit, au magasin de ${ville}. ${pret}${rappel ? " après confirmation" : ""}.`,
+    /** Des lieux ouverts au retrait (…_magasins_retrait) : le délai dépend de ce que chaque magasin a du panier. */
+    retraitMagasinsTexte: (villes: string, combien: number) =>
+      `Gratuit, ${combien > 1 && !villes.includes(" ou à ") ? `dans l'un de nos ${combien} magasins, à ${villes}` : `à ${villes}`}. Le délai se lit à la commande, selon ce que le magasin a en stock.`,
     conseil: "Besoin d'un conseil ?",
     conseilTexte: "Posez votre question sur WhatsApp, on vous répond.",
     conseilLien: "Écrire sur WhatsApp",
@@ -741,6 +744,12 @@ export const fr = {
       frais ? `Partout en Tunisie, pour ${frais} : les frais convenus au devis.` : "Partout en Tunisie. Livraison offerte, comme convenu au devis.",
     modeRetrait: "Retrait en magasin",
     modeRetraitTexte: (ville: string, pret: string) => `Au magasin de ${ville}. ${pret}.`,
+    modeRetraitChoix: (villes: string) => `À ${villes} : vous choisissez le magasin.`,
+    choisirMagasin: "Choisissez le magasin où vous viendrez.",
+    /** Ce que ce magasin a du panier, et quand : « 1 article à faire venir : prête sous 2 jours ». */
+    pretIci: (aFaireVenir: number, pret: string) =>
+      `${aFaireVenir ? `${aFaireVenir} article${aFaireVenir > 1 ? "s" : ""} à faire venir` : "Tout est sur place"} : ${pret.charAt(0).toLowerCase()}${pret.slice(1)}`,
+    retraitChez: (magasin: string) => `Retrait · ${magasin}`,
     gratuit: "Gratuit",
     pretSous: (heures: number) =>
       heures >= 48 && heures % 24 === 0 ? `Prête sous ${heures / 24} jours` : `Prête sous ${heures} heure${heures > 1 ? "s" : ""}`,
@@ -1454,6 +1463,7 @@ export const fr = {
     horaires: "Horaires",
     adresse: "Adresse",
     magasin: "Le magasin",
+    magasins: "Nos magasins",
     itineraire: "Voir l'itinéraire",
     reseaux: "Sur les réseaux",
     suivi: "Où en est ma commande ?",
@@ -1908,8 +1918,8 @@ export const fr = {
         sujet: (numero: string, marque: string, retrait: boolean) => retrait ? `Commande ${numero} prête au retrait — ${marque}` : `Votre commande ${numero} est en route — ${marque}`,
         apercu: (retrait: boolean) => retrait ? "Elle vous attend au magasin." : "Le livreur vous appellera avant de passer.",
         titre: (retrait: boolean) => retrait ? "Votre commande vous attend" : "Votre commande est en route",
-        texte: (numero: string, retrait: boolean) => retrait
-          ? `Votre commande ${numero} est prête : elle vous attend au magasin.`
+        texte: (numero: string, retrait: boolean, magasin?: string) => retrait
+          ? `Votre commande ${numero} est prête : elle vous attend ${magasin ? `à : ${magasin}` : "au magasin"}.`
           : `Votre commande ${numero} a été remise au livreur. Il vous appellera avant de passer.`,
       },
       livree: {
@@ -1963,6 +1973,7 @@ export const fr = {
       total: "Total",
       encartLivraison: "Livraison",
       encartRetrait: "Retrait",
+      encartMagasin: "Où la retirer",
       encartPaiement: "Paiement",
       encartColis: "Le colis",
       paiementCod: (total: string) => `À la livraison, en espèces : ${total}.`,

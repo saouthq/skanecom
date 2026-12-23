@@ -1038,6 +1038,7 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .rcu-totaux > div { display: flex; justify-content: space-between; gap: 4mm; }
 .rcu-totaux dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rcu-total { margin-block-start: 1mm; padding-block-start: 2mm; border-block-start: 1.5px solid #111; font-size: 12pt; font-weight: 800; }
+.rcu-magasin { margin: 2mm 0 0; text-align: center; }
 .rcu-paiement { padding: 2.5mm 3mm; border: 1.5px solid #111; border-radius: 2mm; font-weight: 600; text-align: center; }
 .rcu-paye { background: #111; color: #fff; }
 .rcu-pied { display: grid; gap: .5mm; padding-block-start: 3mm; border-block-start: 1px dashed #999; font-size: 8.5pt; color: #444; text-align: center; }
@@ -1608,6 +1609,11 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .console .sc-quantite .entree { inline-size: 3.25rem; padding-inline: .25rem; text-align: center; }
 .sc-total-ligne { font-size: .875rem; font-weight: 600; text-align: end; white-space: nowrap; }
 .sc-modes { margin-block-end: 1rem; }
+/* Plusieurs magasins de retrait (…_magasins_retrait) : ce que chacun a de la commande. */
+.sc-magasins { display: grid; gap: .5rem; }
+@media (min-width: 640px) { .sc-magasins { grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); } }
+.sc-dispo { display: block; margin-block-start: .25rem; font-size: .8125rem; font-weight: 600; color: var(--ui-vert); }
+.sc-dispo-venir { color: var(--ui-ambre); }
 .sc-magasin { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; margin: 0; font-size: .875rem; color: var(--ui-texte-2); }
 .sc-ajustements { align-items: start; margin-block-end: 1rem; }
 .console .opt.sc-offerte { align-self: center; margin-block-start: 1.25rem; }
@@ -3134,6 +3140,13 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .lx-form .champ { margin: 0; display: grid; gap: .25rem; font-size: .8125rem; max-inline-size: 24rem; }
 .lx-case { display: flex; align-items: center; gap: .5rem; font-size: .875rem; }
 .lx-gestes { display: flex; gap: .5rem; }
+/* Le retrait des commandes : ses champs ne paraissent qu'une fois la case cochée. */
+.lx-retrait-ouvert { font-weight: 600; }
+.lx-retrait-champs { display: grid; gap: .75rem; }
+.lx-retrait:not(:has(.lx-retrait-ouvert input:checked)) .lx-retrait-champs { display: none; }
+.lx-retrait .aide { margin: 0; }
+.lx-retrait .champ, .lx-retrait .lx-large { max-inline-size: none; }
+.lx-retrait .rg-unite input { inline-size: 6rem; }
 .console .carte.lx-nouveau { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; }
 .lx-nouveau-nom { flex: 1 1 16rem; margin: 0; display: grid; gap: .25rem; font-size: .8125rem; }
 .lx-aide { margin: 0; font-size: .8125rem; }

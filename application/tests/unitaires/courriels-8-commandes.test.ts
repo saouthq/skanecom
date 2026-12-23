@@ -217,6 +217,15 @@ describe("courrielCommande — les encarts : où elle va, comment on la paie, le
     const { texte } = courrielCommande(maymar, du("recue", { mode_livraison: "retrait" }), liens);
     expect(texte).toContain("Retrait :\nAmel Bouazizi\n+216 20 123 456\n\n");
     expect(texte).not.toContain("12 rue de Marseille");
+    expect(texte).not.toContain("Où la retirer");
+  });
+  test("un retrait dans l'un des magasins : où, ses horaires, son téléphone, et le délai tant qu'elle n'est pas prête", () => {
+    const magasin = { id: "g", nom: "Magasin Gabès", adresse: "Avenue Farhat Hached", ville: "Gabès", horaires: "De 8 h à 18 h", telephone: "+21675270110", delai_heures: 48, a_faire_venir: 1 };
+    expect(courrielCommande(maymar, du("recue", { mode_livraison: "retrait", statut: "recue", magasin }), liens).texte)
+      .toContain("Où la retirer :\nMagasin Gabès\nAvenue Farhat Hached, Gabès\nDe 8 h à 18 h\n+216 75 270 110\n1 article à faire venir : prête sous 2 jours\n");
+    const prete = courrielCommande(maymar, du("expediee", { mode_livraison: "retrait", statut: "expediee", magasin: { ...magasin, telephone: null } }), liens).texte;
+    expect(prete).toContain("elle vous attend à : Magasin Gabès, Avenue Farhat Hached, Gabès.");
+    expect(prete).not.toContain("prête sous");
   });
   test("le paiement à la livraison dit le montant : « À la livraison, en espèces : 274,000 TND. »", () => {
     expect(courrielCommande(maymar, du("recue"), liens).texte).toContain("Paiement :\nÀ la livraison, en espèces : 274,000 TND.\n");

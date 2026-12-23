@@ -48,6 +48,7 @@ function cadre(s: Surcharge = {}): Cadre {
     whatsapp: null,
     email: null,
     retrait: null,
+    magasins: [],
     ...reste,
   } as unknown as Cadre;
 }
@@ -884,6 +885,18 @@ describe("boutiqueLd : la boutique et son site, sur l'accueil", () => {
     expect((c.contactPoint as { telephone: string }).telephone).toBe("+21671234567");
   });
 
+  test("plusieurs magasins de retrait : Google les lit un par un ; un seul n'en fait pas une liste", () => {
+    const sfax = { id: "s", nom: "Magasin Sfax", adresse: "Route de Tunis", ville: "Sfax", gouvernorat: "Sfax", telephone: null, horaires: null, delai_heures: 2 };
+    const gabes = { id: "g", nom: "Magasin Gabès", adresse: "Avenue Farhat Hached", ville: "Gabès", gouvernorat: null, telephone: "+21675270110", horaires: null, delai_heures: 4 };
+    const [b] = boutiqueLd(cadre({ retrait: sfax, magasins: [sfax, gabes] }), "x");
+    expect(b.address).toEqual({ "@type": "PostalAddress", streetAddress: "Route de Tunis", addressLocality: "Sfax", addressRegion: "Sfax", addressCountry: "TN" });
+    expect(b.hasPOS).toEqual([
+      { "@type": "Place", name: "Maymar · Magasin Sfax", address: b.address },
+      { "@type": "Place", name: "Maymar · Magasin Gabès", telephone: "+21675270110",
+        address: { "@type": "PostalAddress", streetAddress: "Avenue Farhat Hached", addressLocality: "Gabès", addressCountry: "TN" } },
+    ]);
+    expect(boutiqueLd(cadre({ retrait: sfax, magasins: [sfax] }), "x")[0].hasPOS).toBeUndefined();
+  });
   test("le magasin de retrait donne l'adresse postale", () => {
     const retrait = { adresse: "12 rue de Marseille", ville: "Tunis", horaires: null, delai_heures: 2 };
     expect(boutiqueLd(cadre({ retrait }), "x")[0].address).toEqual({ "@type": "PostalAddress", streetAddress: "12 rue de Marseille", addressLocality: "Tunis", addressCountry: "TN" });

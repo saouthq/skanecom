@@ -14,6 +14,7 @@ import { urlFichier } from "@/lib/photos";
 import { lignesPub } from "@/lib/pixels";
 import { formatePrix } from "@/lib/prix";
 import { t } from "@/lib/i18n";
+import { pretDans } from "@/lib/magasins";
 import { relirePaiement } from "@/lib/paiement/commande";
 import { verificationDe } from "@/lib/connexion";
 
@@ -109,6 +110,8 @@ export default async function Merci({ params, searchParams }: {
   // Les codes partent par SMS : un numéro vérifié retrouve ses commandes.
   const suiviInvite = verificationDe(cadre.reglages) !== "email";
   const magasin = commande.retrait;
+  // Le délai suit les pièces réellement prises : une seule venue d'un autre lieu, et la page le dit.
+  const delaiRetrait = pretDans(magasin?.a_faire_venir, magasin?.delai_heures ?? 24);
   const zone = cadre.zones.find((z) => (z.nom_fr ?? z.nom_ar) === commande.livraison.zone);
   const delai =
     zone?.delai_jours_min != null && zone.delai_jours_max != null
@@ -133,7 +136,7 @@ export default async function Merci({ params, searchParams }: {
     ...(retrait
       ? [
           { titre: t.commande.suitePreparation,
-            texte: (commande.arrivage_prevu ? t.commande.suitePreparationTexteArrivage : aConfirmer ? t.commande.suitePreparationTexte : t.commande.suitePreparationTexteConfirmee)(t.commande.pretSous(magasin?.delai_heures ?? 24)), fait: false },
+            texte: (commande.arrivage_prevu ? t.commande.suitePreparationTexteArrivage : aConfirmer ? t.commande.suitePreparationTexte : t.commande.suitePreparationTexteConfirmee)(delaiRetrait), fait: false },
           payee
             ? { titre: t.commande.suiteRemiseRetrait, texte: t.commande.suitePayeeTexteRetrait, fait: false }
             : { titre: t.commande.suiteRetrait, texte: t.commande.suiteRetraitTexte(formatePrix(commande.total_millimes)), fait: false },
@@ -266,7 +269,7 @@ export default async function Merci({ params, searchParams }: {
                 <dd><Prix millimes={commande.sous_total_millimes} /></dd>
               </div>
               <div>
-                <dt>{retrait ? t.commande.modeRetrait : l.zone ? t.commande.livraisonVers(l.zone) : t.commande.livraison}</dt>
+                <dt>{retrait ? (magasin?.nom ? t.commande.retraitChez(magasin.nom) : t.commande.modeRetrait) : l.zone ? t.commande.livraisonVers(l.zone) : t.commande.livraison}</dt>
                 <dd>
                   {retrait ? t.commande.gratuit
                     : commande.frais_livraison_millimes === 0 ? t.commande.livraisonOfferte : <Prix millimes={commande.frais_livraison_millimes} />}
@@ -291,6 +294,7 @@ export default async function Merci({ params, searchParams }: {
                 <address className="merci-adresse">
                   {magasin ? (
                     <>
+                      {magasin.nom ? <><b>{magasin.nom}</b><br /></> : null}
                       {magasin.adresse}
                       <br />
                       {magasin.ville}
@@ -300,6 +304,7 @@ export default async function Merci({ params, searchParams }: {
                           {magasin.horaires}
                         </>
                       ) : null}
+                      {magasin.telephone ? <><br /><bdi>{telephoneLisible(magasin.telephone)}</bdi></> : null}
                       <br />
                     </>
                   ) : null}

@@ -85,6 +85,9 @@ export type Cadre = {
   /** Le magasin où retirer ses commandes, si la boutique le propose (module
    *  retrait_magasin, adresse et ville renseignées) ; `null` sinon. */
   retrait: Magasin | null;
+  /** Ses lieux de stock ouverts au retrait (…_magasins_retrait), dans l'ordre de la boutique : quand il y en a,
+   *  `retrait` est le premier d'entre eux et les réglages retrait.* ne servent plus. Vide sinon. */
+  magasins: Magasin[];
   /** « Revendeur officiel DeWalt » : ce que la boutique affiche d'elle ; `null` sinon. */
   revendeurOfficiel: string | null;
   /** Le service après-vente (module sav) : la garantie annoncée, en mois
@@ -186,6 +189,8 @@ export type CadreBrut = {
   /** Ses conseils en ligne (migration …_conseils). */
   conseils?: number;
   demonstration?: boolean;
+  /** Les lieux de stock ouverts au retrait ; absent sans eux (…_magasins_retrait). */
+  magasins?: Magasin[];
 };
 
 /** Les pixels, de la forme que la base exige (migration 63) — relue ici : ils
@@ -283,6 +288,7 @@ export function cadreDe(brut: CadreBrut): Cadre {
   const whatsapp = String(reglage(reglages, "contact.whatsapp", "")).replace(/\D/g, "");
   const texteDe = (cle: string) => String(reglage(reglages, cle, "")).trim();
   const modules = brut.configuration?.modules ?? [];
+  const magasins = brut.magasins ?? [];
   const auPoids = Boolean(brut.tranches_poids?.some((x) => x.supplement_millimes > 0));
   // Rien à payer nulle part, pas même au poids : un seuil de gratuité n'y change rien,
   // on ne l'annonce pas (« Plus que … pour la livraison offerte » serait faux).
@@ -333,14 +339,15 @@ export function cadreDe(brut: CadreBrut): Cadre {
     formulaire: reglage<boolean>(reglages, "vitrine.formulaire_contact", false) === true
       ? { sujets: texteDe("vitrine.contact_sujets").split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 6) }
       : null,
-    retrait: modules.includes("retrait_magasin") && texteDe("retrait.adresse") && texteDe("retrait.ville")
+    magasins,
+    retrait: magasins[0] ?? (modules.includes("retrait_magasin") && texteDe("retrait.adresse") && texteDe("retrait.ville")
       ? {
           adresse: texteDe("retrait.adresse"),
           ville: texteDe("retrait.ville"),
           horaires: texteDe("retrait.horaires") || null,
           delai_heures: Number(reglage(reglages, "retrait.delai_heures", 24)) || 24,
         }
-      : null,
+      : null),
     revendeurOfficiel: texteDe("catalogue.revendeur_officiel") || null,
     sav: modules.includes("sav") ? { garantieMois: Number(reglage(reglages, "sav.garantie_mois", 0)) || 0 } : null,
     comptesPro: modules.includes("comptes_pro"),

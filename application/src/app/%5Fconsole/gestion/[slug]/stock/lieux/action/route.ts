@@ -1,9 +1,10 @@
 import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session";
 import { memeOrigine, vers } from "@/lib/console/http";
+import { rafraichirVitrine } from "@/lib/console/vitrine-cache";
 import { messageCatalogue } from "@/lib/gestion/catalogue";
 
 /* ============================================================================
-   LES LIEUX DE STOCK — créer, régler, retirer un lieu. La base revérifie le
+   LES LIEUX DE STOCK — créer, régler, retirer un lieu, l'ouvrir au retrait. La base revérifie le
    rôle (propriétaire, administrateur) et les règles (un lieu plein ne se
    retire pas, un seul sert les commandes, un seul reçoit les arrivages).
    ========================================================================== */
@@ -23,9 +24,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const f = await req.formData();
   const texte = (cle: string) => String(f.get(cle) ?? "").trim();
   const page = `/gestion/${slug}/stock/lieux`;
-  const retour = (m: string, ok = false) => vers(`${page}?${new URLSearchParams(ok ? { ok: m } : { erreur: m })}`);
+  // Un lieu ouvert ou fermé au retrait change la vitrine (tunnel, pied de page, Contact) : elle se renouvelle.
+  const retour = (m: string, ok = false) => {
+    if (ok) rafraichirVitrine(slug);
+    return vers(`${page}?${new URLSearchParams(ok ? { ok: m } : { erreur: m })}`);
+  };
   const refus = (e: { hint?: string; message: string }) =>
-    retour(["nom", "nombre", "plein", "role_lieu", "lieu"].includes(e.hint ?? "") ? `${e.message}.` : messageCatalogue(e.hint, e.message));
+    retour(["nom", "nombre", "plein", "role_lieu", "lieu", "retrait", "adresse", "ville", "gouvernorat", "telephone", "horaires", "delai", "commandes"].includes(e.hint ?? "") ? `${e.message}.` : messageCatalogue(e.hint, e.message));
   const sb = await clientSession();
   const lieu = /^[0-9a-f-]{36}$/.test(texte("lieu")) ? texte("lieu") : null;
 
@@ -38,6 +43,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       });
       if (error) return refus(error);
       return retour(lieu ? `« ${nom} » est enregistré.` : `« ${nom} » est créé.`, true);
+    }
+    case "retrait": {
+      if (!lieu) return retour("Lieu introuvable.");
+      const { data, error } = await sb.rpc("gestion_regler_retrait_lieu", {
+        p_boutique_id: boutique.boutique_id, p_lieu_id: lieu, p_ouvert: f.get("ouvert") !== null,
+        p_retrait: Object.fromEntries(["adresse", "ville", "gouvernorat", "telephone", "horaires", "delai_heures", "delai_transfert_heures"].map((c) => [c, texte(c)])),
+      });
+      if (error) return refus(error);
+      const r = data as { nom: string; ouvert: boolean };
+      return retour(r.ouvert ? `Vos clients peuvent retirer leurs commandes à « ${r.nom} » : la vitrine le dit déjà.` : `« ${r.nom} » ne prend plus de retrait.`, true);
     }
     case "retirer": {
       if (!lieu) return retour("Lieu introuvable.");

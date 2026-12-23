@@ -40,7 +40,6 @@ export default async function Contact({ params, searchParams }: Params) {
   const cadre = await chargeCadre(boutique);
   const c = contactDe(cadre, t.contact.messageWhatsapp(cadre.boutique.nom));
   if (!aUnContact(c) && !cadre.formulaire) notFound();
-  const lieu = c.magasin ? `${c.magasin.adresse}, ${c.magasin.ville}` : c.adresse;
 
   // Le Studio : la page Contact est son appel, en grand — le titre, les moyens directs, le formulaire.
   if (cadre.theme.structure === "studio") {
@@ -110,12 +109,17 @@ export default async function Contact({ params, searchParams }: Params) {
         </ul>
 
         <div className="contact-infos">
-          {lieu ? (
+          {c.lieux.length ? (
             <section>
-              <h2>{c.magasin ? t.contact.magasin : t.contact.adresse}</h2>
-              <p className="contact-lieu"><Magasin taille={18} /> <span>{lieu}</span></p>
-              {c.magasin?.horaires ? <p className="legende">{c.magasin.horaires}</p> : null}
-              <a className="lien-souligne" href={lienItineraire(lieu)} target="_blank" rel="noopener noreferrer">{t.contact.itineraire}</a>
+              <h2>{c.lieux.length > 1 ? t.contact.magasins : c.magasin ? t.contact.magasin : t.contact.adresse}</h2>
+              {c.lieux.map((l) => (
+                <div key={l.cle} className="contact-magasin">
+                  <p className="contact-lieu"><Magasin taille={18} /> <span>{l.texte}</span></p>
+                  {l.horaires ? <p className="legende">{l.horaires}</p> : null}
+                  {l.telephone ? <a className="lien-souligne" href={l.telephone.href}>{l.telephone.lisible}</a> : null}
+                  <a className="lien-souligne" href={lienItineraire(l.carte)} target="_blank" rel="noopener noreferrer">{t.contact.itineraire}</a>
+                </div>
+              ))}
             </section>
           ) : null}
           {c.horaires && !c.telephone ? (

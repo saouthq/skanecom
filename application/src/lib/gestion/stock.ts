@@ -4,6 +4,8 @@
    inventaire, le journal.
    ========================================================================== */
 
+import type { Magasin } from "@/lib/commande";
+
 export type LigneACommander = {
   /** D'où elle vient d'ordinaire (gestion_origine_variantes) : le fournisseur de son dernier arrivage, sinon sa marque. */
   fournisseur?: string | null;
@@ -91,8 +93,19 @@ export type ProduitEtat = {
 };
 export type EtatStock = { total: number; pieces: number; reserve: number; attendu: number; valeur_millimes: number; produits: ProduitEtat[] };
 /** Les lieux de stock (réglage stock.lieux, …_lieux_stock.sql). */
-export type Lieu = { id: string; nom: string; sert_les_commandes: boolean; recoit_les_arrivages: boolean; pieces: number; references: number };
-export type EtatLieux = { actif: boolean; lieux: Lieu[] };
+export type Lieu = {
+  id: string; nom: string; sert_les_commandes: boolean; recoit_les_arrivages: boolean; pieces: number; references: number;
+  /** Les clients peuvent y retirer leur commande (…_magasins_retrait), et ce qu'ils y lisent. */
+  retrait: boolean; adresse: string | null; ville: string | null; gouvernorat: string | null; telephone: string | null; horaires: string | null;
+  delai_heures: number; delai_transfert_heures: number;
+};
+export type EtatLieux = {
+  actif: boolean;
+  lieux: Lieu[];
+  /** Le module retrait_magasin est ouvert à la boutique ; l'adresse de ses réglages, reprise au premier magasin. */
+  retrait_module: boolean;
+  retrait_reglages: Magasin | null;
+};
 
 /** Les lieux d'une boutique, si elle range son stock en plusieurs endroits ; sinon aucun (un seul stock). */
 export async function lieuxDe(sb: { rpc: (f: string, a: Record<string, unknown>) => PromiseLike<{ data: unknown }> }, boutiqueId: string): Promise<Lieu[]> {

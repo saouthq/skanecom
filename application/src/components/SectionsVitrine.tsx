@@ -134,8 +134,7 @@ export function SectionContact({
   const titre = texte(textes, "titre", t.studio.contactTitre);
   const chapo = texte(textes, "chapo", t.studio.contactChapo);
   const c = contactDe(cadre, produit ? t.siteVitrine.message(cadre.boutique.nom, produit.nom, null) : t.contact.messageWhatsapp(cadre.boutique.nom));
-  const lieu = c.magasin ? `${c.magasin.adresse}, ${c.magasin.ville}` : c.adresse;
-  const directs = Boolean(c.whatsapp || c.telephone || c.email || lieu);
+  const directs = Boolean(c.whatsapp || c.telephone || c.email || c.lieux.length);
   if (!cadre.formulaire && !directs) return null;
   const editable = section !== null;
   return (
@@ -175,13 +174,13 @@ export function SectionContact({
                     </a>
                   </li>
                 ) : null}
-                {lieu ? (
-                  <li>
-                    <a href={lienItineraire(lieu)} target="_blank" rel="noopener noreferrer" data-canal="lieu">
-                      <Magasin taille={20} /> <span><b>{t.contact.itineraire}</b> {lieu}</span>
+                {c.lieux.map((l) => (
+                  <li key={l.cle}>
+                    <a href={lienItineraire(l.carte)} target="_blank" rel="noopener noreferrer" data-canal="lieu">
+                      <Magasin taille={20} /> <span><b>{t.contact.itineraire}</b> {l.texte}</span>
                     </a>
                   </li>
-                ) : null}
+                ))}
               </ul>
               {c.horaires ? <p className="vi-contact-horaires legende">{c.horaires}</p> : null}
             </div>

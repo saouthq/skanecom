@@ -111,6 +111,13 @@ describe("detailMessage — ce que le client doit savoir de plus", () => {
     const m = message({ evenement: "expediee", commande: { mode_livraison: "retrait", transporteur: "Aramex" } });
     expect(detailMessage(m)).toBe("prête au retrait");
   });
+  test("à retirer dans l'un des magasins : son nom, sinon sa ville", () => {
+    const a = (magasin: { nom?: string; ville: string }) => message({ evenement: "expediee", commande: { mode_livraison: "retrait", magasin } });
+    expect(detailMessage(a({ nom: "Magasin Gabès", ville: "Gabès" }))).toBe("prête au retrait, Magasin Gabès");
+    expect(detailMessage(a({ ville: "Gabès" }))).toBe("prête au retrait, Gabès");
+    expect(texteMessage(a({ nom: "Magasin Gabès", ville: "Gabès" }))).toContain("prête. Vous pouvez venir la retirer : Magasin Gabès.");
+    expect(texteMessage(a({ ville: "Gabès" }))).toContain("venir la retirer : Gabès.");
+  });
   test.each(["confirmee", "livree", "annulee"] as const)("« %s » : aucun détail", (evenement) => {
     expect(detailMessage(message({ evenement }))).toBe("");
   });

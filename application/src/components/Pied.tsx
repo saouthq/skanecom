@@ -9,6 +9,7 @@ import { champ, t } from "@/lib/i18n";
 import { texte } from "@/lib/theme";
 import { lienConseil } from "@/lib/faits";
 import { aUnContact, contactDe, lienItineraire } from "@/lib/contact";
+import { magasinsDe, texteRetrait, villesApresA } from "@/lib/magasins";
 import { PAGES_LEGALES } from "@/lib/legal";
 import type { Cadre } from "@/lib/boutique";
 
@@ -97,7 +98,7 @@ function Moyens({ cadre }: { cadre: Cadre }) {
   const livraison = [
     // À domicile : par le transporteur nommé, sinon partout (sans ce rappel, le retrait seul laissait croire qu'il faut venir).
     { cle: "domicile", icone: <Camion taille={16} />, texte: cadre.transporteur ? t.pied.livrePar(cadre.transporteur) : t.pied.partout },
-    cadre.retrait ? { cle: "retrait", icone: <Magasin taille={16} />, texte: t.pied.retraitA(cadre.retrait.ville) } : null,
+    cadre.retrait ? { cle: "retrait", icone: <Magasin taille={16} />, texte: t.pied.retraitA(villesApresA(magasinsDe(cadre))) } : null,
   ].filter((m) => m !== null);
   if (paiement.length === 0 && livraison.length === 0) return null;
   const liste = (titre: string, moyens: { cle: string; icone: React.ReactNode; texte: string; note?: string }[]) =>
@@ -172,13 +173,12 @@ function ListeRayons({ cadre }: { cadre: Cadre }) {
  *  horaires, son téléphone, son e-mail, son adresse (et l'itinéraire). */
 function NousJoindre({ cadre }: { cadre: Cadre }) {
   const c = contactDe(cadre);
-  const lieu = c.magasin ? `${c.magasin.adresse}, ${c.magasin.ville}` : c.adresse;
   return (
     <ul className="ed-pied-faits pied-joindre">
       {c.horaires ? <li>{c.horaires}</li> : null}
       {c.telephone ? <li><a href={c.telephone.href}>{c.telephone.lisible}</a></li> : null}
       {c.email ? <li><a href={c.email.href}>{c.email.lisible}</a></li> : null}
-      {lieu ? <li><a href={lienItineraire(lieu)} target="_blank" rel="noopener noreferrer">{lieu}</a></li> : null}
+      {c.lieux.map((l) => <li key={l.cle}><a href={lienItineraire(l.carte)} target="_blank" rel="noopener noreferrer">{l.texte}</a></li>)}
     </ul>
   );
 }
@@ -270,7 +270,7 @@ function PiedTechnique({ cadre }: { cadre: Cadre }) {
   const services = [
     livraison.cod ? { icone: <Billets taille={22} />, titre: t.produit.payezALaLivraison, texte: t.produit.payezALaLivraisonTexte } : null,
     livraison.delai ? { icone: <Camion taille={22} />, titre: livraison.delai, texte: livraison.frais ?? "" } : null,
-    cadre.retrait ? { icone: <Magasin taille={22} />, titre: t.produit.retraitMagasin, texte: t.produit.retraitMagasinTexte(cadre.retrait.ville, t.commande.pretSous(cadre.retrait.delai_heures), cadre.livraison.rappel) } : null,
+    cadre.retrait ? { icone: <Magasin taille={22} />, titre: t.produit.retraitMagasin, texte: texteRetrait(cadre) } : null,
     cadre.sav?.garantieMois ? { icone: <Bouclier taille={22} />, titre: t.annonce.garantie(cadre.sav.garantieMois), texte: t.sav.garantieTexte } : null,
     { icone: <Retour taille={22} />, titre: t.produit.refusPossible, texte: t.produit.refusPossibleTexte },
   ].filter((s) => s !== null)

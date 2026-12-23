@@ -7,17 +7,18 @@ import type { Reseau } from "@/lib/reseaux";
 const magasin: Magasin = { adresse: "12 avenue Habib Bourguiba", ville: "Sfax", horaires: "9 h – 19 h", delai_heures: 2 };
 const instagram: Reseau = { reseau: "instagram", url: "https://www.instagram.com/maison.selma", compte: "@maison.selma" };
 
-const cadre = (x: { reglages?: Record<string, unknown>; whatsapp?: string | null; retrait?: Magasin | null; horaires?: string | null; reseaux?: Reseau[] } = {}): Cadre =>
+const cadre = (x: { reglages?: Record<string, unknown>; whatsapp?: string | null; retrait?: Magasin | null; magasins?: Magasin[]; horaires?: string | null; reseaux?: Reseau[] } = {}): Cadre =>
   ({
     boutique: { nom: "Maison Selma" },
     reglages: x.reglages ?? {},
     whatsapp: x.whatsapp ?? null,
     retrait: x.retrait ?? null,
+    magasins: x.magasins ?? [],
     horaires: x.horaires ?? null,
     reseaux: x.reseaux ?? [],
   }) as unknown as Cadre;
 
-const vide: Contact = { telephone: null, whatsapp: null, email: null, adresse: null, magasin: null, horaires: null, reseaux: [] };
+const vide: Contact = { telephone: null, whatsapp: null, email: null, adresse: null, magasin: null, lieux: [], horaires: null, reseaux: [] };
 
 describe("contactDe : les moyens de joindre la boutique, lus dans ses réglages", () => {
   test("une boutique sans aucun réglage n'a aucun moyen", () => {
@@ -61,6 +62,19 @@ describe("contactDe : les moyens de joindre la boutique, lus dans ses réglages"
     expect(c.magasin).toBe(magasin);
     expect(c.horaires).toBe("Du lundi au samedi");
     expect(c.reseaux).toEqual([instagram]);
+    // Où venir : le magasin d'abord, sans autre nom que son adresse.
+    expect(c.lieux).toEqual([{ cle: "magasin", texte: "12 avenue Habib Bourguiba, Sfax", carte: "12 avenue Habib Bourguiba, Sfax", horaires: "9 h – 19 h", telephone: null }]);
+  });
+  test("sans magasin : l'adresse de la boutique", () => {
+    expect(contactDe(cadre({ reglages: { "legal.adresse": "12 rue de Marseille, Tunis" } })).lieux)
+      .toEqual([{ cle: "adresse", texte: "12 rue de Marseille, Tunis", carte: "12 rue de Marseille, Tunis", horaires: null, telephone: null }]);
+  });
+  test("plusieurs magasins : chacun son nom, son téléphone ; l'itinéraire ne cherche que l'adresse", () => {
+    const gabes: Magasin = { id: "g", nom: "Magasin Gabès", adresse: "Avenue Farhat Hached", ville: "Gabès", horaires: null, telephone: "+21675270110", delai_heures: 4 };
+    const c = contactDe(cadre({ retrait: magasin, magasins: [{ ...magasin, id: "s", nom: "Magasin Sfax" }, gabes] }));
+    expect(c.lieux.map((l) => l.texte)).toEqual(["Magasin Sfax, 12 avenue Habib Bourguiba, Sfax", "Magasin Gabès, Avenue Farhat Hached, Gabès"]);
+    expect(c.lieux[1]).toEqual({ cle: "g", texte: "Magasin Gabès, Avenue Farhat Hached, Gabès", carte: "Avenue Farhat Hached, Gabès", horaires: null,
+      telephone: { href: "tel:+21675270110", lisible: "+216 75 270 110" } });
   });
 });
 
