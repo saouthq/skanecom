@@ -238,6 +238,14 @@ Images trouvées avec [Openverse](https://openverse.org), sur Wikimedia Commons 
 | `dar-alia/2027/bols-bleus-1` | — | CC0 | [ISO Republic](https://isorepublic.com/photo/stacked-bowls-object/) |
 | `dar-alia/2027/bols-bleus-2` | — | CC0 | [Negative Space](https://negativespace.co/stacked-bowls-kitchen/) |
 | `dar-alia/2027/etal` | — | CC0 | [freestocks](https://freestocks.org/photo/old-vintage-ceramic-pots-and-vases-at-a-flea-market/) |
+| `tarab-audio/2027/micro-mawal` | — | CC0 | [Negative Space](https://negativespace.co/vintage-music-band-microphone/) |
+| `tarab-audio/2027/micro-layali` | — | CC0 | [Negative Space](https://negativespace.co/microphone-equipment/) |
+| `tarab-audio/2027/micro-istikhbar` | — | CC0 | [Negative Space](https://negativespace.co/recording-studio-woman/) |
+| `tarab-audio/2027/platine-nouba` | — | CC0 | [Negative Space](https://negativespace.co/black-record-player-vinyl/) |
+| `tarab-audio/2027/radio-zaman` | — | CC0 | [Negative Space](https://negativespace.co/retro-radio/) |
+| `tarab-audio/2027/radio-kahwa` | — | CC0 | [Negative Space](https://negativespace.co/retro-radio-dial-field/) |
+| `tarab-audio/2027/scene` | — | CC0 | [ISO Republic](https://isorepublic.com/photo/microphone/) |
+| `tarab-audio/2027/voix` | — | CC0 | [Negative Space](https://negativespace.co/microphone-boy-studio-screaming/) |
 
 ## Exception : `dewalt-tunisie/` (boutique de présentation pour la marque)
 
