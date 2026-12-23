@@ -57,6 +57,7 @@ as $$
   select coalesce(char_length(p_endpoint) <= 1000 and p_endpoint ~
     '^https://(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)/[^[:space:]]+$', false)
 $$;
+revoke all on function private.adresse_push(text) from public, anon, authenticated;
 
 create table plateforme.appareils (
   id          uuid primary key default gen_random_uuid(),
