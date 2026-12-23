@@ -6,7 +6,7 @@
 begin;
 \ir outils.psql
 
-select plan(26);
+select plan(28);
 
 create function pg_temp.numero() returns text language sql as $$ select numero from public.commandes where id = tests.id('commande_a') $$;
 -- La commande A, livrée ; sa ligne vaut trois pièces.
@@ -48,6 +48,12 @@ select throws_like($$ select public.gestion_annuler_retour(tests.id('A'), pg_tem
 select lives_ok($$ select pg_temp.retour(20000, 'especes') $$, 'un retour est enregistré');
 reset role;
 select is(tests.stock(tests.id('variante_a')), (select stock + 1 from c), 'la pièce est revenue au stock');
+-- L'historique de la commande le dit, pièces et argent (alpha, Mourad N065) ; le client, lui, n'y lit rien de plus.
+select matches((select e.commentaire from public.commande_evenements e where e.commande_id = tests.id('commande_a') and e.commentaire like 'Retour du client%'),
+  '^Retour du client : 1 × .+ ; 20,000 TND rendus en espèces$', 'l''historique dit le retour, ce qui est revenu et l''argent rendu');
+select tests.connecte('client_a');
+select unalike(public.mes_commandes(tests.id('A'))::text, '%Retour du client :%', 'l''espace du client ne montre pas cette ligne de la boutique');
+reset role;
 select tests.connecte('proprio_a');
 select is(pg_temp.peut() - 'id' - 'le' - 'jusqu_a',
   '{"possible": true, "raison": null, "pieces": 1, "remises": 1, "rendu_millimes": 20000, "mode": "especes"}'::jsonb, 'il s''annule encore');
@@ -69,7 +75,7 @@ select is((select commentaire from public.stock_mouvements where commande_id = t
 select is(pg_temp.rendu(), 0::bigint, 'l''argent rendu revient dans le livré');
 select is((select count(*)::int from public.commande_retours where commande_id = tests.id('commande_a')), 0, 'les pièces du retour ne comptent plus');
 select alike((select commentaire from public.commande_evenements where commande_id = tests.id('commande_a') and commentaire like 'Retour annulé%'),
-  'Retour annulé (enregistré par erreur) : 1 × % ; 20.000 TND rendus en espèces', 'l''historique de la commande le garde');
+  'Retour annulé (enregistré par erreur) : 1 × % ; 20,000 TND rendus en espèces', 'l''historique de la commande le garde');
 select is((select count(*)::int from plateforme.journal_audit where action = 'commande.retour_annule'), 1, 'et le journal de la console');
 
 -- ---------------------------------------------------------------------
