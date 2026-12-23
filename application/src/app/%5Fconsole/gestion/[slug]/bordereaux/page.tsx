@@ -8,6 +8,7 @@ import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { telephoneLisible } from "@/lib/gestion/libelles";
 import { ouPrendre, sommePrises, type ChoixLieu, type Prise } from "@/lib/gestion/lieux";
+import { parMoyen, type ReglementConvenu } from "@/lib/reglement";
 
 export const metadata: Metadata = { title: "Bordereaux" };
 
@@ -28,6 +29,8 @@ type Bordereau = {
   suivi: string | null;
   paiement: string;
   statut_paiement: string;
+  /** Le client règle la boutique, par chèque ou virement : le livreur n'encaisse rien (…_paiement_a_echeance). */
+  reglement?: ReglementConvenu | null;
   total: number;
   lignes: { produit: string; declinaison: string | null; reference: string | null; quantite: number; prises?: Prise[] | null }[];
   /** Le lieu d'où part le colis ; null à un seul lieu (…_lieu_des_commandes). */
@@ -161,7 +164,7 @@ export default async function Bordereaux({
       <div className="bdx-feuilles">
         {d.commandes.map((c) => {
           // « Déjà payé » seulement si l'argent est reçu : un paiement en ligne non abouti reste à encaisser.
-          const aEncaisser = c.statut_paiement !== "paye";
+          const aEncaisser = c.statut_paiement !== "paye" && !c.reglement;
           const pieces = c.lignes.reduce((s, l) => s + l.quantite, 0);
           return (
             <article key={c.numero} className="bdx" aria-label={`Bordereau ${c.numero}`}>
@@ -208,9 +211,9 @@ export default async function Bordereaux({
                   </ul>
                 </section>
                 <section className={aEncaisser ? "bdx-montant" : "bdx-montant bdx-paye"}>
-                  <p className="bdx-etiquette">{aEncaisser ? "À encaisser" : "Déjà payé"}</p>
+                  <p className="bdx-etiquette">{aEncaisser ? "À encaisser" : c.reglement && c.statut_paiement !== "paye" ? "Réglé plus tard" : "Déjà payé"}</p>
                   <p className="bdx-somme">{aEncaisser ? <Prix millimes={c.total} /> : "Rien à encaisser"}</p>
-                  <p>{aEncaisser ? "En espèces, à la remise. Refus : ne rien encaisser." : "Payé en ligne : ne rien demander au client."}</p>
+                  <p>{aEncaisser ? "En espèces, à la remise. Refus : ne rien encaisser." : c.reglement ? `Règlement ${parMoyen(c.reglement.moyen)}, à la boutique\u00a0: ne rien demander au client.` : "Payé en ligne : ne rien demander au client."}</p>
                 </section>
               </div>
 

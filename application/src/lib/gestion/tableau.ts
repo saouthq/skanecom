@@ -26,12 +26,14 @@ export type Synthese = {
   confirmation_minutes: number | null;
 };
 
-/** Le livré d'une période, ventilé (private.argent_livre) : livré = reçu + chez les livreurs + retenu.
+/** Le livré d'une période, ventilé (private.argent_livre) : livré = reçu + chez les livreurs + à régler + retenu.
  *  Le remboursé aux clients est déjà déduit du livré et du reçu. */
 export type ArgentLivre = {
   livre_millimes: number;
   recu_millimes: number;
   chez_livreurs_millimes: number;
+  /** Livré à un client professionnel qui règle à échéance, et pas encore réglé. */
+  a_regler_millimes?: number;
   retenu_millimes: number;
   rembourse_millimes: number;
 };
@@ -110,6 +112,7 @@ export function ventilation(a: ArgentLivre | undefined): [string, number][] {
   return ([
     ["Reçu", a.recu_millimes],
     ["Chez les livreurs", a.chez_livreurs_millimes],
+    ["À régler par les professionnels", a.a_regler_millimes ?? 0],
     ["Retenu par les livreurs", a.retenu_millimes],
     ["Rendu aux clients", a.rembourse_millimes],
   ] as [string, number][]).filter(([, m]) => Number(m) !== 0);

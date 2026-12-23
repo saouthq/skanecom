@@ -139,6 +139,10 @@ describe("ventilation : où est l'argent livré", () => {
     ]);
   });
 
+  test("ce que les professionnels ont encore à régler a sa ligne", () => {
+    expect(ventilation(argent({ a_regler_millimes: 74000 }))[2]).toEqual(["À régler par les professionnels", 74000]);
+  });
+
   test("ce qui est nul n'est pas listé", () => {
     expect(ventilation(argent({ chez_livreurs_millimes: 0, retenu_millimes: 0, rembourse_millimes: 0 }))).toEqual([["Reçu", 300000]]);
   });
