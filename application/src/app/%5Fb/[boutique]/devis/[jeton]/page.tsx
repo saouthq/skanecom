@@ -14,6 +14,8 @@ import { urlFichier } from "@/lib/photos";
 import { jourLong } from "@/lib/reglement";
 import { supabase } from "@/lib/supabase";
 import { t } from "@/lib/i18n";
+// (ici aussi : expiré ou annulé, le devis n'a pas de réponse, et sa feuille de style ne venait qu'avec elle)
+import "@/app/devis-lien.css";
 
 /* ============================================================================
    LE LIEN D'UN DEVIS — la boutique l'a fait à la main, son client l'ouvre depuis

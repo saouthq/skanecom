@@ -343,7 +343,7 @@ export function FormDevis({
               <dd className="tabular-nums">{formateMontant(marge.marge)} TND · {libelleTaux(tauxMarge(marge.base, marge.cout))}</dd>
             </div>
           ) : null}
-          {auCatalogue > 0 && ecart !== 0 ? (
+          {auCatalogue > 0 && ecart !== 0 && !illisibles ? (
             <div className="dv-ecart" data-hausse={ecart < 0 ? "" : undefined}>
               <dt>Au catalogue</dt>
               <dd>{ecart > 0 ? `−${String(ecart).replace(".", ",")} %` : `+${String(-ecart).replace(".", ",")} %`}</dd>
@@ -354,6 +354,7 @@ export function FormDevis({
         <span className="dv-gestes">
           {pretClient || vide ? <span className="dv-reste">Il manque {[pretClient, vide ? "un article au moins" : null].filter(Boolean).join(" et ")}.</span> : null}
           {envoye ? null : <button type="submit" name="envoyer" value="0" className="btn btn-second" disabled={bloque}>{direction ? "Enregistrer le brouillon" : "Enregistrer pour la direction"}</button>}
+          {illisibles ? <span className="dv-zero" role="status"><Icone nom="alerte" taille={14} /> {illisibles > 1 ? `${illisibles} prix ne se lisent pas` : "Un prix ne se lit pas"} : écrivez par exemple 28,500.</span> : null}
           {aZero ? <span className="dv-zero" role="status"><Icone nom="alerte" taille={14} /> {aZero > 1 ? `${aZero} lignes sont` : "Une ligne est"} à 0 TND : donnez-lui un prix avant d&apos;envoyer.</span> : null}
           {direction ? (
             <button type="submit" name="envoyer" value="1" className="btn btn-primaire" disabled={bloque || aZero > 0}>

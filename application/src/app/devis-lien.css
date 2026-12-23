@@ -21,6 +21,7 @@
 @media (max-width: 640px) { .dl-choix { flex-wrap: nowrap; padding: .75rem; } .dl-choix .btn { flex: 1 1 auto; } }
 .dl-question { justify-self: center; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .625rem 1rem; }
 .dl-fini { display: grid; justify-items: center; gap: .75rem; }
+.dl-fini .dl-joindre { justify-content: center; }
 /* Le papier : la feuille seule, sans l'en-tête ni le pied de la boutique. */
 @media print {
   body:has(.fd) :is(header:not(.fd-tete), footer, .barre-onglets, .whatsapp-flottant, .haut-de-page, .annonce, .ruban-demonstration, .lien-evitement) { display: none !important; }

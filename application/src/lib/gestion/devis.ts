@@ -19,7 +19,7 @@ export type StatutDevis = "demande" | "envoye" | "accepte" | "refuse" | "annule"
 export type FiltreDevis = "a_chiffrer" | "envoyes" | "acceptes" | "clos";
 
 export const FILTRES_DEVIS: { cle: FiltreDevis; libelle: string; vide: string }[] = [
-  { cle: "a_chiffrer", libelle: "À chiffrer", vide: "Rien à chiffrer. Les demandes arrivent du panier de la boutique en ligne (« Demander un devis ») ; les vôtres se font ici, avec « Nouveau devis »." },
+  { cle: "a_chiffrer", libelle: "À chiffrer", vide: "Rien à chiffrer. Les demandes arrivent du panier de la boutique en ligne (« Demander un devis ») ; les vôtres se font ici, avec «\u00a0Nouveau devis\u00a0»." },
   { cle: "envoyes", libelle: "Envoyés", vide: "Aucun devis en attente de la réponse du client." },
   { cle: "acceptes", libelle: "Acceptés", vide: "Aucun devis accepté pour le moment." },
   { cle: "clos", libelle: "Refusés, annulés, expirés", vide: "Rien ici." },

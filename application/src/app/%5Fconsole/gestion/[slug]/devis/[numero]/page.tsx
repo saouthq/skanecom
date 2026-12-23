@@ -188,7 +188,7 @@ export default async function FicheDevisBackoffice({
               <h2 id="t-chiffrage" className="carte-titre-icone"><Icone nom="billet" /> {ecrit ? "Les articles et les prix" : "Lignes du devis"}</h2>
               <p>
                 {ecrit
-                  ? "Le prix pro est proposé quand il existe. Le stock n'est pas réservé : il le sera à la commande."
+                  ? `${d.origine === "client" || d.client.pro ? "Le prix pro est proposé quand il existe. " : ""}Le stock n'est pas réservé : il le sera à la commande.`
                   : `${d.lignes.length} article${d.lignes.length > 1 ? "s" : ""}.`}
               </p>
             </div>
