@@ -1183,11 +1183,12 @@ console.log("\n== 10. Les conseils, à la vitrine : la liste et un conseil, dans
       await cherche("zzqqxx introuvable");
       verifie(await lie.count() === 0, "une recherche sans rapport n'en propose pas");
       // Pendant la frappe : le conseil sous les pièces, au clavier comme au doigt.
-      const champ = page.locator(e.code === "bureau" ? "#q" : "#q-entete, #q").locator("visible=true").first();
+      const champ = page.locator("#q-entete, #q").locator("visible=true").first();
       await champ.fill("");
       await champ.pressSequentially(v.frappe, { delay: 40 });
       const propose = page.locator(".recherche-suggestions[data-ouvert] .suggestion-conseil").first();
       await propose.waitFor({ timeout: 5000 });
+      await pause(700); // la réponse à la dernière lettre : elle remet la sélection à zéro
       verifie(/^Conseil/.test((await propose.innerText()).trim()), `« ${v.frappe} » : un conseil parmi les suggestions`);
       await capture(page, `cv-conseil-suggestion-${suffixe}`);
       const avant = await page.locator(".recherche-suggestions[data-ouvert] .suggestion:not(.suggestion-conseil)").count();

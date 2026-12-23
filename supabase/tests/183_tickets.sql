@@ -6,7 +6,7 @@
 begin;
 \ir outils.psql
 
-select plan(61);
+select plan(62);
 
 delete from plateforme.tickets;
 -- Les adresses des comptes d'essai, lues une fois (les rôles connectés ne lisent pas auth.users).
@@ -65,7 +65,8 @@ select is((public.gestion_tickets(tests.id('A')) -> 'compteurs' ->> 'en_cours'):
 select tests.connecte('prepa_a');
 select is((public.gestion_tickets(tests.id('A')) -> 'compteurs' ->> 'en_cours')::int, 1, 'la préparation ne voit pas celui de l''abonnement');
 select throws_like(format($$ select public.gestion_ticket(tests.id('A'), %s) $$, (select r ->> 'numero' from tka)),
-  'Ticket introuvable%', 'ni par son numéro');
+  'Ce ticket a été ouvert par quelqu''un d''autre', 'ni par son numéro : il est à quelqu''un d''autre, et c''est dit');
+select throws_like($$ select public.gestion_ticket(tests.id('A'), 999999) $$, 'Ticket introuvable%', 'un numéro inconnu reste introuvable');
 select tests.connecte('proprio_b');
 select throws_ok(format($$ select public.gestion_ticket(tests.id('A'), %s) $$, (select r ->> 'numero' from tk)), null, null,
   'une autre boutique ne lit pas ce ticket');
@@ -117,7 +118,7 @@ select is((public.gestion_tickets_etat(tests.id('A')) ->> 'a_lire')::int, 0, 'lu
 select tests.connecte('confirm_a');
 select is((public.gestion_tickets(tests.id('A')) -> 'compteurs' ->> 'en_cours')::int, 0, 'un collègue ne voit pas le ticket de la préparation');
 select throws_like(format($$ select public.gestion_repondre_ticket(tests.id('A'), %s, 'Moi aussi.') $$, (select r ->> 'numero' from tk)),
-  'Ticket introuvable%', 'ni ne répond à sa place');
+  'Ce ticket a été ouvert par quelqu''un d''autre', 'ni ne répond à sa place');
 select is((public.gestion_tickets_etat(tests.id('A')) ->> 'en_cours')::int, 0, 'et son menu n''en compte aucun');
 select tests.connecte('proprio_a');
 select is((public.gestion_repondre_ticket(tests.id('A'), (select (r ->> 'numero')::int from tk), 'Un Samsung A12, avec Chrome.') ->> 'rouvert'), 'false',

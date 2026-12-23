@@ -462,8 +462,15 @@ console.log("\n== 2. Mettre une boutique en place ==");
    (ou Entrée dans un champ) passe à la suivante, après vérification. */
 const etapeVisible = () => page.locator(".nb-etape:not([hidden]) .nb-etape-titre").innerText();
 const continuer = async (n = 1) => {
-  for (let i = 0; i < n; i++) await clic(page, page.locator(".nb-etape:not([hidden]) [data-suivant]"));
+  for (let i = 0; i < n; i++) {
+    const avant = await etapeVisible();
+    await clic(page, page.locator(".nb-etape:not([hidden]) [data-suivant]"));
+    await quitteEtape(avant);
+  }
 };
+/* L'étape du client demande d'abord à la base si l'identifiant est libre : elle passe un instant après le
+   geste. Une étape refusée ne passe pas : on n'attend pas plus d'une seconde et demie. */
+const quitteEtape = (avant) => page.waitForFunction((x) => document.querySelector(".nb-etape:not([hidden]) .nb-etape-titre")?.innerText !== x, avant, { timeout: 1500 }).catch(() => {});
 
 await etape("créer la boutique : l'assistant en cinq étapes", async () => {
   // « Nouvelle boutique » : le bouton de l'accueil (ce n'est plus une rubrique du menu).
@@ -484,6 +491,7 @@ await etape("créer la boutique : l'assistant en cinq étapes", async () => {
   await capture(page, "console-nouvelle-boutique");
   // Entrée dans un champ : l'étape suivante (le formulaire ne part pas).
   await page.keyboard.press("Enter");
+  await quitteEtape("1. Le client");
   verifie((await etapeVisible()) === "2. Le domaine" && page.url().includes("/nouvelle-boutique"), "Entrée : l'étape du domaine, rien n'est créé");
   // D'office : l'adresse gratuite de la plateforme (son domaine se pose plus tard, depuis sa fiche).
   verifie(await page.getByLabel(/Une adresse gratuite/).isChecked() && (await page.locator("[data-adresse-provisoire]").innerText()) === `${SLUG}.localhost`,
@@ -519,15 +527,11 @@ await etape("un identifiant déjà pris est refusé, la saisie gardée", async (
   await clic(page, page.locator("#nom")); await tape(page, "Doublon");
   await clic(page, page.locator("#slug")); await page.keyboard.press("ControlOrMeta+a"); await tape(page, SLUG);
   await continuer();
-  await clic(page, page.getByLabel(/Il a déjà son domaine/));
-  await clic(page, page.locator("#hote")); await tape(page, `autre-${SUFFIXE}.localhost`);
-  await continuer(3);
-  await clic(page, page.getByRole("button", { name: "Créer la boutique" }));
-  await page.waitForURL(/erreur=/);
-  await page.waitForLoadState("networkidle");
-  verifie((await page.getByRole("alert").innerText()).includes("Déjà pris"), `message : « ${await page.getByRole("alert").innerText()} »`);
+  // Dit en quittant la première étape, avec le nom de qui l'a, et non quatre étapes plus loin.
+  const message = await page.locator("#slug").evaluate((e) => e.validationMessage);
+  verifie(message.includes(`« ${SLUG} » est déjà l'identifiant de Outillage Pro Démo`), `message : « ${message} »`);
   verifie((await etapeVisible()) === "1. Le client" && (await page.locator("#nom").inputValue()) === "Doublon",
-    "retour à l'étape du client, avec ce qui a été saisi");
+    "on reste à l'étape du client, avec ce qui a été saisi");
 });
 
 await etape("un domaine qui mène déjà à une boutique ramène à l'étape du domaine, la saisie gardée", async () => {
@@ -2137,7 +2141,7 @@ await etape("le journal : une période, et l'export de ce qu'elle montre", async
     const reponse = await fetch(document.querySelector(".jr-export").href);
     return { ok: reponse.ok, type: reponse.headers.get("content-type") ?? "", csv: await reponse.text() };
   });
-  verifie(r.ok && r.type.startsWith("text/csv") && r.csv.includes("Quand;Geste;Boutique;Détail;Par;IP") && r.csv.includes("Rappel fait"),
+  verifie(r.ok && r.type.startsWith("text/csv") && r.csv.includes("Quand;Geste;Boutique;Détail;Par;Adresse;IP") && r.csv.includes("Rappel fait"),
     "l'export : un CSV de ces gestes");
 });
 
