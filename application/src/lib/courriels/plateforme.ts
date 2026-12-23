@@ -222,7 +222,7 @@ export function courrielEffacee(b: { nom: string }, k: ContactSkanEcom): Courrie
     titre: "C'est fait",
     paragraphes: [
       `SkanEcom a effacé les données ${deNom(b.nom)} : clients, commandes, catalogue, réglages, accès de l'équipe. Les photos partent avec.`,
-      "Nous gardons le relevé des ventes, sans le nom des acheteurs, les conditions que vous avez acceptées, et le journal des gestes. Les copies de secours, elles, disparaissent d'elles-mêmes en cinq semaines au plus.",
+      "Nous gardons le relevé des ventes sans le nom des acheteurs (sauf celui d'une société à qui vous avez fait une facture), les conditions que vous avez acceptées, et le journal des gestes. Les copies de secours, elles, disparaissent d'elles-mêmes en cinq semaines au plus.",
     ],
     notes: [question(k)],
     raison: "Vous recevez cet e-mail parce que vous étiez propriétaire de cette boutique sur SkanEcom.",
