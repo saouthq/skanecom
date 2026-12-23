@@ -115,14 +115,16 @@ export type ChiffresPeriode = {
   argent?: ArgentLivre;
 };
 
-/** [libellé, millimes] : reçu, chez les livreurs, retenu, rendu — seulement ce qui n'est pas nul. */
+/** [libellé, millimes] : reçu, chez les livreurs, retenu, rendu ; seulement ce qui n'est pas nul. Les lignes font le
+ *  « livré » affiché au-dessus : le reçu est ce qui est entré, le rendu en ressort, avec son signe. (« Reçu 10,600,
+ *  Rendu 4,900 » se lisait 5,700 quand il restait 10,600 : alpha, Mourad N050.) */
 export function ventilation(a: ArgentLivre | undefined): [string, number][] {
   if (!a) return [];
   return ([
-    ["Reçu", a.recu_millimes],
+    ["Reçu", a.recu_millimes + a.rembourse_millimes],
     ["Chez les livreurs", a.chez_livreurs_millimes],
     ["À régler par les professionnels", a.a_regler_millimes ?? 0],
     ["Retenu par les livreurs", a.retenu_millimes],
-    ["Rendu aux clients", a.rembourse_millimes],
+    ["Rendu aux clients", -a.rembourse_millimes],
   ] as [string, number][]).filter(([, m]) => Number(m) !== 0);
 }

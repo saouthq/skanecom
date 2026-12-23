@@ -38,6 +38,8 @@ select is((select array_agg(x order by x) from unnest((select liste from vu wher
     'annuler_versement', 'chiffres_periode', 'encaissements', 'enregistrer_versement', 'export_commandes_periode', 'objectif', 'paiement_rembourse', 'tableau_de_bord',
     -- ce que doivent les comptes professionnels, et leurs chèques (…_paiement_a_echeance)
     'reglements_dus', 'noter_reglement', 'annuler_reglement',
+    -- la TVA du mois, et son détail
+    'tva_periode', 'export_tva',
     -- les factures
     'regler_facturation', 'skanfact', 'skanfact_avancer', 'skanfact_coupures', 'skanfact_facturer', 'skanfact_reessayer', 'tva_etat'])) l(f)),
   'la comptabilité ouvre ceci, et rien d''autre de tout le backoffice');
@@ -51,6 +53,8 @@ select is((select array_agg(x order by x) from unnest((select liste from vu wher
     -- préparer, remettre, reprendre
     'annuler_retour', 'changer_lieu_commande', 'colis_a_creer', 'colis_revenu', 'defaire_geste', 'expedier', 'expedier_lot', 'livrer', 'livrer_lot', 'note',
     'noter_colis', 'prendre_commande', 'refuser', 'retour_client',
+    -- envoyer à l'autre magasin, recevoir
+    'envois', 'envois_etat', 'envoyer_pieces', 'recevoir_pieces', 'pieces_arrivees', 'defaire_envoi',
     -- bouger le stock
     'annuler_arrivage', 'enregistrer_arrivage', 'enregistrer_code_barres', 'inventaire', 'inventaire_lieu', 'mouvement_stock', 'mouvement_stock_lieu',
     'reception', 'reception_catalogue', 'reception_lieu', 'recevoir_arrivage', 'recevoir_arrivage_lieu', 'transferer_lot', 'transferer_stock'])) l(f)),
@@ -87,7 +91,7 @@ reset role;
 select is((select array_agg(p.tablename::text order by p.tablename) from pg_policies p where p.schemaname = 'public' and p.cmd = 'SELECT' and p.qual ~ 'mes_boutiques(_entieres)?\(''\{[^}]*comptable' and p.tablename not in ('lieux_stock', 'themes', 'reglages')),
   '{commande_evenements,commande_lignes,commande_remboursements,commande_retours,commandes,confirmations,skanfact_envois}'::text[], 'les commandes et leurs suites');
 select is((select array_agg(p.tablename::text order by p.tablename) from pg_policies p where p.schemaname = 'public' and p.cmd = 'SELECT' and p.qual ~ 'mes_boutiques(_entieres)?\(''\{[^}]*vendeur' and p.qual not like '%comptable%'),
-  '{arrivage_lignes,arrivages,attribut_sans_objet,attributs,categories,prix_historique,prix_quantite,produit_images,produit_options,produits,rayon_attributs,stock_lieux,stock_mouvement_lieux,stock_mouvements,variantes}'::text[],
+  '{arrivage_lignes,arrivages,attribut_sans_objet,attributs,categories,commande_envois,prix_historique,prix_quantite,produit_images,produit_options,produits,rayon_attributs,stock_lieux,stock_mouvement_lieux,stock_mouvements,variantes}'::text[],
   'le catalogue et le stock, au magasin');
 insert into public.reglages (boutique_id, cle, valeur) values
   (tests.id('A'), 'legal.raison_sociale', '"Essai A SARL"'), (tests.id('A'), 'livraison.transporteur', '"Aramex"'), (tests.id('A'), 'compte.obligatoire', 'false')

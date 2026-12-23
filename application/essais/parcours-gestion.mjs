@@ -4963,9 +4963,13 @@ if (section("12")) {
     t.espion(p, nom, (url) => /\/reglages|\/clients/.test(url));
     return [c, p];
   };
+  // Des taux pour la TVA du mois : les gants à 7 %, le reste à 19 % (remis à la fin).
+  const tauxAvant = await lit(`produits?select=id,tva,slug&boutique_id=eq.${SUD}`);
+  await change(`produits?boutique_id=eq.${SUD}`, { tva: 19 });
+  await change(`produits?boutique_id=eq.${SUD}&slug=like.gants*`, { tva: 7 });
   // Un lieu par son nom exact (celui des autres se lit aussi dans sa liste de gouvernorats).
   const lieuNomme = (nom) => page.locator(".lx-lieu").filter({ has: page.locator(`.lx-quoi b:text-is("${nom}")`) });
-  let retrait = "", colis = "";
+  let retrait = "", colis = "", promise = "";
 
   await etape("un seul stock : ni lieu ni rôle de magasin à l'écran", async () => {
     await regle("stock.lieux", false);
@@ -4994,11 +4998,23 @@ if (section("12")) {
       await tape(page, nom);
       await envoie(page.locator(".lx-nouveau").getByRole("button", { name: /Ajouter le lieu|Créer le lieu/ }));
     }
-    for (const [nom, adresse, ville] of [["Magasin Sfax", "Route de Tunis, km 3", "Sfax"], ["Magasin Gabès", "Avenue Farhat Hached, n° 12", "Gabès"]]) {
+    // Gabès d'abord : l'adresse des réglages est celle de Sfax, elle ne se propose pas à Gabès, et Sfax reste ouvert (alpha, Mourad N045).
+    for (const [nom, adresse, ville] of [["Magasin Gabès", "Avenue Farhat Hached, n° 12", "Gabès"], ["Magasin Sfax", "Route de Tunis, km 3", "Sfax"]]) {
       const l = lieuNomme(nom);
       await clic(page, l.locator(".lx-pli > summary"));
       const f = l.locator('form:has(input[name="action"][value="retrait"])');
-      if (!(await f.locator('input[name="ouvert"]').isChecked())) await clic(page, f.locator('input[name="ouvert"]'));
+      const deja = await f.locator('input[name="ouvert"]').isChecked();
+      if (!deja) await clic(page, f.locator('input[name="ouvert"]'));
+      const garder = f.locator('select[name="garder"]');
+      if (await garder.count()) {
+        verifie(await f.locator('input[name="adresse"]').inputValue() === "" && (await garder.evaluate((x) => x.selectedOptions[0]?.textContent)).startsWith("Magasin Sfax"),
+          "ouvrir Gabès : pas l'adresse de Sfax, et Sfax gardé d'office");
+        await f.locator('input[name="adresse"]').fill(adresse);
+        await f.locator('input[name="ville"]').fill(ville);
+        await envoie(f.getByRole("button", { name: /Enregistrer/ }));
+        verifie(/« Magasin Gabès » et à « Magasin Sfax »/.test(await ok()) && (await lit(`lieux_stock?select=nom&boutique_id=eq.${SUD}&retrait=is.true`)).length === 2, `les deux sont ouverts (« ${(await ok()).slice(0, 90)} »)`);
+        continue;
+      }
       await f.locator('input[name="adresse"]').fill(adresse);
       await f.locator('input[name="ville"]').fill(ville);
       await envoie(f.getByRole("button", { name: /Enregistrer/ }));
@@ -5011,6 +5027,8 @@ if (section("12")) {
     await envoie(d.getByRole("button", { name: /Enregistrer/ }));
     verifie(/^1 gouvernorat/.test(await ok()), `Gabès sert d'abord son gouvernorat (« ${(await ok()).slice(0, 90)} »)`);
     await capture(page, "gestion-magasins-lieux");
+    await page.goto(`${G}/reglages/livraison`, { waitUntil: "networkidle" });
+    verifie(/Magasin Sfax \(Sfax\)/.test(await texte(page.locator("#retrait, main").first())) && await page.getByRole("link", { name: "Régler les magasins" }).count() === 1, "Réglages, Livraison : le retrait renvoie aux magasins");
   });
 
   await etape("l'équipe : une comptable, et un vendeur qui ne travaille qu'à Gabès", async () => {
@@ -5126,16 +5144,29 @@ if (section("12")) {
     await p.goto(`${G}/commandes/nouvelle`, { waitUntil: "networkidle" });
     verifie(await p.locator('input[name="canal"][value="magasin"]').isChecked() && (await p.locator('select[name="lieu"]').evaluate((x) => x.selectedOptions[0]?.textContent)) === "Magasin Gabès",
       "la saisie s'ouvre au magasin, « Vendue à Magasin Gabès »");
-    await p.locator('input[type="search"].entree').first().fill("FC-4");
+    const cherche = p.locator('input[type="search"].entree').first();
+    await cherche.fill("GNT-9");
+    await pause(400);
+    verifie(/à Magasin Sfax/.test(await texte(p.locator(".sc-resultat").first())), `des gants qui ne sont qu'à Sfax : la recherche le dit (${(await texte(p.locator(".sc-resultat").first())).slice(0, 120)})`);
+    await p.keyboard.press("Enter");
+    verifie(await attend(async () => /n'est pas à Magasin Gabès/.test(await texte(p.locator(".sc-pas-ici")))) && await p.getByRole("button", { name: /^\s*(Encaisser|Enregistrer)/ }).last().isDisabled(),
+      "au comptoir de Gabès, ils ne se vendent pas (alpha, Mourad N049)");
+    await capture(p, "gestion-magasins-pas-ici", true);
+    await p.locator(".sc-ligne .sc-retirer").first().click();
+    await cherche.fill("FC-4");
     await pause(400);
     await p.keyboard.press("Enter");
-    await p.locator('input[type="tel"]').first().fill("20 444 555");
-    await pause(800);
-    await p.locator('input[name="nom"]').fill("Client du comptoir");
     await attend(async () => !(await p.getByRole("button", { name: /^\s*(Encaisser|Enregistrer)/ }).last().isDisabled()));
     await capture(p, "gestion-magasins-comptoir", true);
     await t.envoie(p, p.getByRole("button", { name: /^\s*(Encaisser|Enregistrer)/ }).last());
     verifie(/fait=comptoir/.test(p.url()) && /Magasin Gabès/.test(await texte(p.locator(".bo-lieu"))), "la vente est enregistrée, partie de Gabès");
+    const vente = decodeURIComponent(/commandes\/([^/?]+)/.exec(p.url())?.[1] ?? "");
+    const [passage] = await lit(`commandes?select=contact_nom,contact_telephone,client_id&boutique_id=eq.${SUD}&numero=eq.${encodeURIComponent(vente)}`);
+    verifie(passage?.contact_nom === "Client comptoir" && !passage.contact_telephone && passage.client_id === null, "sans nom ni numéro : « Client comptoir », aucune fiche client (N048)");
+    await p.goto(`${G}/commandes/${encodeURIComponent(vente)}/recu`, { waitUntil: "networkidle" });
+    verifie(/Payé au comptoir le/.test(await texte(p.locator(".rcu-paiement"))), "son reçu : payé au comptoir");
+    await p.goto(`${G}/stock`, { waitUntil: "networkidle" });
+    verifie(/Stock de Magasin Gabès/.test(await texte(p.locator("h1"))) && /En stock à Magasin Gabès/.test(await texte(p.locator("main"))), "le stock qu'il lit est celui de Gabès (N047)");
     // Il lit le stock de Sfax ; il ne bouge que le sien.
     const [v] = await lit(`variantes?select=id,produit_id&boutique_id=eq.${SUD}&sku=eq.FC-4`);
     await p.goto(`${G}/produits/${v.produit_id}`, { waitUntil: "networkidle" });
@@ -5150,7 +5181,58 @@ if (section("12")) {
     await p.reload({ waitUntil: "networkidle" });
     await t.envoie(p, p.getByRole("button", { name: "Prête au retrait" }));
     await t.envoie(p, p.getByRole("button", { name: "Retirée et payée au comptoir" }));
+    await p.goto(`${G}/commandes/${encodeURIComponent(retrait)}/recu`, { waitUntil: "networkidle" });
+    verifie(/Payé au retrait le/.test(await texte(p.locator(".rcu-paiement"))), "le reçu d'un retrait : « Payé au retrait », pas « en ligne » (N054)");
     verifie((await lit(`commandes?select=statut&boutique_id=eq.${SUD}&numero=eq.${encodeURIComponent(retrait)}`))[0].statut === "livree", "confirmée, il la prépare, puis la remet au client");
+    await c.close();
+  });
+
+  await etape("des gants promis à Gabès, rangés à Sfax : envoyés, reçus, puis prête", async () => {
+    const [v] = await lit(`variantes?select=id,stock&boutique_id=eq.${SUD}&sku=eq.GNT-9`);
+    const surEtagere = async () => (await lit(`stock_lieux?select=quantite&boutique_id=eq.${SUD}&variante_id=eq.${v.id}`)).reduce((s, x) => s + x.quantite, 0);
+    const depart = await surEtagere();
+    await page.goto(`${G}/commandes/nouvelle`, { waitUntil: "networkidle" });
+    await clic(page, page.locator('label:has(input[name="canal"][value="telephone"])'));
+    await clic(page, page.locator('input[type="search"].entree').first());
+    await tape(page, "GNT-9");
+    await pause(400);
+    await page.keyboard.press("Enter");
+    await clic(page, page.locator('input[type="tel"]').first());
+    await tape(page, "20 555 777");
+    await pause(700);
+    await page.locator('input[name="nom"]').fill("Karim Trabelsi");
+    await clic(page, page.locator('label', { hasText: "Retrait plus tard" }));
+    await clic(page, page.locator('label:has(input[name="magasin"])', { hasText: "Gabès" }));
+    await attend(async () => !(await page.getByRole("button", { name: /^\s*Enregistrer/ }).last().isDisabled()));
+    await envoie(page.getByRole("button", { name: /^\s*Enregistrer/ }).last());
+    promise = decodeURIComponent(/commandes\/([^/?]+)/.exec(page.url())?.[1] ?? "");
+    verifie(/Il manque 1 pièce à Magasin Sfax/.test(await texte(page.locator(".bo-attend"))) && await page.getByRole("button", { name: "Prête au retrait" }).isDisabled(), `${promise} : « Prête » attend, et dit pourquoi (alpha, Mourad N051)`);
+    await capture(page, "gestion-magasins-attend", true);
+    await page.goto(`${G}?etape=a_preparer`, { waitUntil: "networkidle" });
+    verifie(/pièces? à envoyer à Magasin Gabès/.test(await texte(page.locator(".bo-envois"))) && /Attend 1 pièce à Magasin Sfax/.test(await texte(page.locator("main"))), "la liste des commandes le rappelle");
+    await clic(page, page.getByRole("link", { name: "Ouvrir « Entre magasins »" }));
+    await page.waitForURL(/stock\/envois/);
+    await page.waitForLoadState("networkidle");
+    await capture(page, "gestion-magasins-envois", true);
+    await envoie(page.getByRole("button", { name: "C'est envoyé à Magasin Gabès" }));
+    verifie(/en route vers Magasin Gabès/.test(await ok()), `à Sfax : « ${await ok()} »`);
+    // À Gabès, au téléphone : le vendeur reçoit.
+    const [c, p] = await mobile("vendeur-reception");
+    await connexion(p, qui.vendeur, true);
+    await entre(p, "quincaillerie-demo");
+    await p.goto(`${G}/aujourdhui`, { waitUntil: "networkidle" });
+    verifie(/Pièces? en route entre magasins/.test(await texte(p.locator("main"))), "« Aujourd'hui » lui dit ce qui arrive");
+    await p.goto(`${G}/stock/envois`, { waitUntil: "networkidle" });
+    await capture(p, "gestion-magasins-envois-mobile", true);
+    verifie(await p.getByRole("button", { name: /C'est envoyé/ }).count() === 0, "il n'envoie pas à la place de Sfax");
+    await t.envoie(p, p.getByRole("button", { name: "C'est arrivé à Magasin Gabès" }));
+    verifie((await ok(p)).includes(promise), `à Gabès : « ${await ok(p)} »`);
+    await p.goto(`${G}/commandes/${encodeURIComponent(promise)}`, { waitUntil: "networkidle" });
+    verifie(await p.locator(".bo-attend").count() === 0 && await p.getByRole("button", { name: "Prête au retrait" }).isEnabled(), "tout est là : elle peut être prête");
+    verifie(await surEtagere() === depart - 1, `au total, une pièce de moins à vendre, celle de la commande (${depart} → ${await surEtagere()})`);
+    await t.envoie(p, p.getByRole("button", { name: "Prête au retrait" }));
+    await t.envoie(p, p.getByRole("button", { name: "Retirée et payée au comptoir" }));
+    verifie(await surEtagere() === depart - 1, "retirée : plus rien ne bouge");
     await c.close();
   });
 
@@ -5176,6 +5258,26 @@ if (section("12")) {
     await capture(p, "gestion-magasins-encaissements", true);
     const csv = await p.evaluate(async (u) => (await fetch(u)).text(), `${G}/export/commandes`);
     verifie(csv.split("\r\n")[0].endsWith(";Lieu") && csv.includes(";Magasin Gabès"), "elle exporte les commandes, avec leur lieu");
+    verifie(csv.includes(";HT à 7 %;TVA 7 %;") && csv.includes(";Payée au comptoir;") && csv.includes(";Vendue au comptoir;"), "avec la TVA de chaque taux, et les mots du comptoir (N053)");
+    // La TVA du mois : l'écran et le fichier disent le même total.
+    await clic(p, p.getByRole("link", { name: "TVA du mois" }));
+    await p.waitForURL(/encaissements\/tva/);
+    await p.waitForLoadState("networkidle");
+    const enMillimes = (x) => Number(x.replace(/[^\d,-]/g, "").replace(",", ""));
+    const total = (await p.locator(".tva-table tfoot td").allInnerTexts()).map(enMillimes);
+    const detail = (await p.evaluate(async (u) => (await fetch(u)).text(), await p.getByRole("link", { name: /Le détail/ }).getAttribute("href"))).replace(/^\uFEFF/, "").trim().split("\r\n").map((l) => l.split(";"));
+    const colonne = (titre) => { const i = detail[0].indexOf(titre); return detail.slice(1).reduce((s, l) => s + (l[i] ? enMillimes(l[i]) : 0), 0); };
+    verifie(total.length === 3 && total[2] > 0 && total[0] + total[1] === total[2] && colonne("HT") === total[0] && colonne("Montant de TVA") === total[1],
+      `à déclarer : ${total.join(" + ")} millimes (HT, TVA, TTC), la somme du fichier au millime`);
+    await clic(p, p.locator(".tva-calcul > summary"));
+    await capture(p, "gestion-magasins-tva", true);
+    const [cm, pm] = await mobile("comptable-tva");
+    await connexion(pm, qui.comptable, true);
+    await entre(pm, "quincaillerie-demo");
+    await pm.goto(`${G}/encaissements/tva`, { waitUntil: "networkidle" });
+    verifie(await pm.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "au téléphone, le tableau tient dans la largeur");
+    await capture(pm, "gestion-magasins-tva-mobile", true);
+    await cm.close();
     verifie((await litBrut(c, "/gestion/quincaillerie-demo/export/clients")) !== 200, "pas le fichier clients");
     await c.close();
   });
@@ -5201,6 +5303,9 @@ if (section("12")) {
       else await fetch(`${SUPA}/rest/v1/reglages?boutique_id=eq.${SUD}&cle=eq.${c}`, { method: "DELETE", headers: entetes });
     }
     await regle("stock.lieux", false);
+    for (const x of tauxAvant) await change(`produits?id=eq.${x.id}`, { tva: x.tva });
+    await page.goto(`${G}/stock`, { waitUntil: "networkidle" });
+    verifie(!/Entre magasins/.test(await texte(page.locator("main"))), "un seul stock : plus d'onglet « Entre magasins »");
     await page.goto(`${G}?etape=toutes`, { waitUntil: "networkidle" });
     verifie(await page.locator('nav[aria-label="Par lieu"]').count() === 0, "un seul stock : la liste ne parle plus de lieux");
   });

@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import Image from "@/components/ImageFichier";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { SaisieTransfert } from "@/components/console/SaisieTransfert";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
-import { urlFichier } from "@/lib/photos";
 import { lieuxDe, type LigneInventaire } from "@/lib/gestion/stock";
 import { lieuxDuMembre } from "@/lib/gestion/roles";
 
@@ -86,11 +84,8 @@ export default async function Transfert({
             vers={vers.id}
             autres={autres.map((l) => ({ id: l.id, nom: l.nom }))}
             codes={(lusCodes ?? {}) as Record<string, string>}
-            lignes={lignes.map((l) => ({
-              variante_id: l.variante_id, nom: l.nom, libelle: l.libelle, sku: l.sku, stock: l.stock,
-              vignette: l.photo ? <Image src={urlFichier(l.photo)} alt="" width={44} height={44} /> : null,
-              lien: `/gestion/${slug}/produits/${l.produit_id}`,
-            }))}
+            fiches={`/gestion/${slug}/produits`}
+            lignes={lignes.map((l) => ({ variante_id: l.variante_id, produit_id: l.produit_id, nom: l.nom, libelle: l.libelle, sku: l.sku, stock: l.stock, photo: l.photo }))}
           />
         )}
       </div>

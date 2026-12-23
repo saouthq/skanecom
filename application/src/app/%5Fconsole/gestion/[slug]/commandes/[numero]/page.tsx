@@ -35,6 +35,7 @@ import {
   telephoneLisible,
   PEUT_CONFIRMER,
 } from "@/lib/gestion/libelles";
+import { ceQuiManque, type PieceAttendue } from "@/lib/gestion/envois";
 import { libelleLieuPossible, ouPrendre, type ChoixLieu, type LieuPossible, type Prise } from "@/lib/gestion/lieux";
 import { urlFichier } from "@/lib/photos";
 import { formatePrix } from "@/lib/prix";
@@ -85,6 +86,8 @@ type Fiche = {
   /** D'où elle part, et d'où elle pourrait partir tant qu'elle n'est pas partie ; null à un seul lieu (…_lieu_des_commandes). */
   lieu: ChoixLieu | null;
   lieux: LieuPossible[] | null;
+  /** Des pièces sont dans un autre lieu, ou en route : elle n'est pas prête (…_envois_entre_magasins) ; null, tout est là. */
+  attend: PieceAttendue[] | null;
   contact: { nom: string; telephone: string; email: string | null };
   livraison: { ligne1: string | null; ligne2: string | null; ville: string | null; code_postal: string | null; gouvernorat: string | null; zone: string | null };
   sous_total_millimes: number;
@@ -152,6 +155,14 @@ const CONSEQUENCE_DEFAIRE: Record<string, string> = {
   livree: "Elle revient « expédiée » : l'argent redevient à encaisser chez le livreur, et le bon de fidélité qu'elle a fait gagner, s'il y en a un, est retiré.",
   refusee: "Elle revient « expédiée » : les pièces revenues en stock ressortent, et le refus ne compte plus au client.",
 };
+/** Au retrait et au comptoir, les mêmes étapes ont d'autres mots : ni livreur, ni expédition. */
+const ETAPE_DEFAITE_RETRAIT: Record<string, string> = { expediee: "Prête au retrait", livree: "Retirée", refusee: "Non retirée" };
+const ETAPE_DEFAITE_COMPTOIR: Record<string, string> = { expediee: "À remettre au comptoir", livree: "Vendue", refusee: "Vente annulée" };
+const CONSEQUENCE_DEFAIRE_RETRAIT: Record<string, string> = {
+  expediee: "Elle revient dans « À préparer ».",
+  livree: "L'argent n'est plus compté comme encaissé, et le bon de fidélité qu'elle a fait gagner, s'il y en a un, est retiré. Pour remettre les pièces en stock, notez-la ensuite « Non retirée ».",
+  refusee: "Les pièces revenues en stock ressortent, et l'abandon ne compte plus au client.",
+};
 const HEURE = new Intl.DateTimeFormat("fr-FR", { weekday: "long", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
 
 const FAIT: Record<string, string> = {
@@ -173,6 +184,7 @@ const FAIT: Record<string, string> = {
   "colis-perdu": "Colis perdu : il quitte la liste des colis attendus, son stock n'est pas remis.",
   "retour-client": "Retour enregistré : les pièces remises en vente sont de nouveau en stock.",
   note: "Note interne enregistrée.",
+  "pieces-arrivees": "C'est noté : toutes les pièces sont là, la commande peut être préparée.",
   lieu: "Lieu changé : les pièces réservées ont suivi.",
   "lieu-partiel": "Lieu changé. Il n'a pas toutes les pièces : les autres se prennent ailleurs, article par article ci-dessous.",
   "lieu-retrait": "Magasin changé : le client l'avait choisi, prévenez-le.",
@@ -357,12 +369,16 @@ const CORRIGEE_PAR_LE_CLIENT = "Corrigée par le client : ";
 const LIEU_CHANGE = "Lieu changé : ";
 /** … et ceux d'un règlement à échéance, reçu, revenu impayé ou convenu (…_paiement_a_echeance). */
 const REGLEMENT = /^(Règlement [^:]+|Chèque revenu impayé) : /;
+/** … et ceux des pièces qui voyagent (…_envois_entre_magasins). */
+const ENVOI = /^(Envoyé|Reçu à [^:]+|Réception défaite|Envoi défait) : /;
 
 function libelleEvenement(e: Fiche["historique"][number], retrait: boolean, f: Pick<Fiche, "origine" | "canal" | "sur_place" | "reglement">): string {
   if (e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT)) return "Nom ou adresse corrigés par le client";
   if (e.commentaire?.startsWith(LIEU_CHANGE)) return "Lieu changé";
   const reglement = REGLEMENT.exec(e.commentaire ?? "");
   if (reglement) return reglement[1];
+  const envoi = ENVOI.exec(e.commentaire ?? "");
+  if (envoi) return envoi[1] === "Envoyé" ? "Pièces envoyées" : envoi[1].startsWith("Reçu") ? `Pièces reçues${envoi[1].slice(4)}` : envoi[1];
   if (e.avant === null) {
     if (f.origine !== "manuelle") return "Commande passée sur la boutique";
     return f.sur_place ? "Vente saisie au comptoir" : `Commande saisie par l'équipe, reçue ${canalDe(f.canal)?.par ?? "hors de la vitrine"}`;
@@ -554,6 +570,8 @@ export default async function FicheCommande({
     : messages.fait === "refuser" && colisEnRetour ? "Refus enregistré. Le colis revient : son stock sera rendu quand vous cliquerez « Colis revenu »."
     : messages.fait ? ((retrait ? FAIT_RETRAIT[messages.fait] : undefined) ?? FAIT[messages.fait]) : undefined;
 
+  const etapeDefaite = (x: string) => (f.sur_place ? ETAPE_DEFAITE_COMPTOIR[x] : retrait ? ETAPE_DEFAITE_RETRAIT[x] : undefined) ?? ETAPE_DEFAITE[x] ?? x;
+
   // Le client l'a corrigée lui-même (réglage commande.correction_client) : à côté de l'adresse, ce qui a changé.
   const correction = [...f.historique].reverse().find((e) => e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT)) ?? null;
   const noteCorrection = correction ? (
@@ -568,7 +586,7 @@ export default async function FicheCommande({
       le: e.le,
       texte: libelleEvenement(e, retrait, f),
       detail: e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT) ? e.commentaire.slice(CORRIGEE_PAR_LE_CLIENT.length)
-        : e.commentaire?.startsWith(LIEU_CHANGE) ? e.commentaire.slice(LIEU_CHANGE.length) : e.commentaire?.replace(REGLEMENT, "") ?? null,
+        : e.commentaire?.startsWith(LIEU_CHANGE) ? e.commentaire.slice(LIEU_CHANGE.length) : e.commentaire?.replace(REGLEMENT, "").replace(ENVOI, "") ?? null,
       // Sans auteur : la commande passée par l'acheteur, ou un geste du système.
       auteur: e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT) ? "le client" : nomDe(e.auteur) ?? (e.avant === null ? (f.origine === "vitrine" ? "boutique en ligne" : "saisie") : "système"),
       cle: `e-${e.le}`,
@@ -593,6 +611,28 @@ export default async function FicheCommande({
     ? lienWhatsApp(f.contact.telephone, messagePrete({ prenom, boutique: boutique.nom, numero: f.numero, totalMillimes: f.total_millimes, magasin: f.retrait }))
     : null;
   const progression = progressionDe(f);
+  // Des pièces dans un autre magasin, ou en route : lesquelles, et « Tout est arrivé » (même si l'autre n'a rien noté).
+  const attend = f.attend?.length ? f.attend : null;
+  const piecesAttendues = attend ? (
+    <div className="bo-attend" role="status">
+      <p><Icone nom="camion" taille={16} /> <span><b>Il manque {ceQuiManque(attend)}.</b> {retrait ? `Prévenez ${prenom} quand tout est là, pas avant.` : "Le colis se ferme quand tout est là."}</span></p>
+      <ul role="list">
+        {attend.map((a) => (
+          <li key={`${a.variante_id}-${a.lieu}-${a.en_route}`}>
+            <b className="tabular-nums">{a.quantite} ×</b> {a.nom}{a.libelle ? ` · ${a.libelle}` : ""}{" "}
+            <span className="discret">{a.en_route ? `en route depuis ${a.lieu}${a.envoye_le ? `, ${quand(a.envoye_le, maintenant)}` : ""}` : `à ${a.lieu}, pas encore envoyée${a.quantite > 1 ? "s" : ""}`}</span>
+          </li>
+        ))}
+      </ul>
+      {peut(role, EXPEDIER) ? (
+        <form action={action} method="post" className="bo-boutons">
+          <input type="hidden" name="action" value="pieces-arrivees" />
+          <button type="submit" className="btn btn-second btn-petit"><Icone nom="coche" taille={14} /> Tout est arrivé{f.lieu ? ` à ${f.lieu.nom}` : ""}</button>
+          <Link href={`/gestion/${slug}/stock/envois`} className="btn btn-fantome btn-petit"><Icone nom="echange" taille={14} /> Entre magasins</Link>
+        </form>
+      ) : null}
+    </div>
+  ) : null;
 
   return (
     <div className={aConfirmer && peut(role, CONFIRMER) ? "bo-avec-barre" : undefined}>
@@ -749,10 +789,10 @@ export default async function FicheCommande({
           <section className="carte bo-defaire" aria-labelledby="t-defaire" data-possible={defaire.possible ? "" : undefined}>
             <span className="bo-defaire-icone" aria-hidden="true"><Icone nom="defaire" /></span>
             <div className="bo-defaire-texte">
-              <h2 id="t-defaire">{defaire.possible ? `« ${ETAPE_DEFAITE[defaire.de] ?? defaire.de} » par erreur ?` : `« ${ETAPE_DEFAITE[defaire.de] ?? defaire.de} » ne se défait plus`}</h2>
+              <h2 id="t-defaire">{defaire.possible ? `« ${etapeDefaite(defaire.de)} » par erreur ?` : `« ${etapeDefaite(defaire.de)} » ne se défait plus`}</h2>
               <p className="aide">
                 {defaire.possible
-                  ? <>Vous pouvez revenir à « {ETAPE_DEFAITE[defaire.vers ?? ""] ?? defaire.vers} » jusqu&apos;à {defaire.jusqu_a ? HEURE.format(new Date(defaire.jusqu_a)) : "demain"}.</>
+                  ? <>Vous pouvez revenir à « {etapeDefaite(defaire.vers ?? "")} » jusqu&apos;à {defaire.jusqu_a ? HEURE.format(new Date(defaire.jusqu_a)) : "demain"}.</>
                   : defaire.raison}
               </p>
             </div>
@@ -761,11 +801,11 @@ export default async function FicheCommande({
                 id="defaire-geste"
                 declencheur={<><Icone nom="defaire" taille={14} /> Défaire</>}
                 classeDeclencheur="btn btn-second btn-petit"
-                titre={`Défaire « ${ETAPE_DEFAITE[defaire.de] ?? defaire.de} » ?`}
-                texte={<>{CONSEQUENCE_DEFAIRE[defaire.de] ?? ""} Le client n&apos;est pas prévenu de nouveau. L&apos;historique garde le geste et son annulation.</>}
+                titre={`Défaire « ${etapeDefaite(defaire.de)} » ?`}
+                texte={<>{(retrait ? CONSEQUENCE_DEFAIRE_RETRAIT[defaire.de] : undefined) ?? CONSEQUENCE_DEFAIRE[defaire.de] ?? ""} Le client n&apos;est pas prévenu de nouveau. L&apos;historique garde le geste et son annulation.</>}
                 action={action}
                 champs={{ action: "defaire", statut: defaire.de }}
-                bouton={`Oui, revenir à « ${ETAPE_DEFAITE[defaire.vers ?? ""] ?? defaire.vers} »`}
+                bouton={`Oui, revenir à « ${etapeDefaite(defaire.vers ?? "")} »`}
               />
             ) : null}
           </section>
@@ -903,11 +943,12 @@ export default async function FicheCommande({
                   Confirmée {f.confirmee_le ? quand(f.confirmee_le, maintenant) : ""}. Préparez les articles ci-dessous : {prenom} vient les
                   retirer au magasin{f.retrait ? ` (${f.retrait.nom ?? f.retrait.ville})` : ""}. Pas de transporteur, pas de bordereau.
                 </p>
+                {piecesAttendues}
                 {peut(role, EXPEDIER) ? (
                   <form action={action} method="post" className="bo-boutons">
                     <input type="hidden" name="action" value="expedier" />
                     <input type="hidden" name="statut" value={f.statut} />
-                    <button type="submit" className="btn btn-primaire"><Icone nom="boutique" /> Prête au retrait</button>
+                    <button type="submit" className="btn btn-primaire" disabled={attend !== null}><Icone nom="boutique" /> Prête au retrait</button>
                   </form>
                 ) : (
                   <p className="bo-action-aide">La préparation revient au propriétaire, à l&apos;administrateur ou à la préparation.</p>
@@ -1002,6 +1043,7 @@ export default async function FicheCommande({
                 <p className="bo-action-aide">
                   Confirmée {f.confirmee_le ? quand(f.confirmee_le, maintenant) : ""}. Préparez les articles ci-dessous, puis remettez le colis au livreur.
                 </p>
+                {piecesAttendues}
                 {peut(role, EXPEDIER) && transporteurBranche && TRANSPORTEURS[transporteurBranche as CodeTransporteur]?.relie && !f.numero_suivi ? (
                   /* Un transporteur connecté (Réglages → Livraison) : le colis se crée chez lui, le suivi revient tout seul. */
                   <form action={`/gestion/${slug}/commandes/${encodeURIComponent(f.numero)}/colis`} method="post" className="bo-colis">
@@ -1014,6 +1056,7 @@ export default async function FicheCommande({
                   <form action={action} method="post" className="bo-formulaire">
                     <input type="hidden" name="action" value="expedier" />
                     <input type="hidden" name="statut" value={f.statut} />
+                    {attend ? <input type="hidden" name="sans_attendre" value="1" /> : null}
                     <div className="deux-colonnes">
                       <div className="champ">
                         <label htmlFor="transporteur">Transporteur</label>
@@ -1031,7 +1074,8 @@ export default async function FicheCommande({
                       </div>
                     </div>
                     <div className="bo-boutons">
-                      <button type="submit" className="btn btn-primaire"><Icone nom="camion" /> Marquer expédiée</button>
+                      {/* Deux magasins peuvent faire deux colis : on peut l'expédier sans attendre, en le disant. */}
+                      <button type="submit" className={attend ? "btn btn-second" : "btn btn-primaire"}><Icone nom="camion" /> {attend ? "Expédier en deux colis, sans attendre" : "Marquer expédiée"}</button>
                       <Link href={`/gestion/${slug}/bordereaux?n=${encodeURIComponent(f.numero)}`} className="btn btn-second">
                         <Icone nom="fichier" /> Imprimer le bordereau
                       </Link>
@@ -1355,7 +1399,8 @@ export default async function FicheCommande({
                 <span className="avatar avatar-l" style={styleAvatar(f.contact.nom)} aria-hidden="true">{initiales(f.contact.nom)}</span>
                 <span className="bo-client-texte">
                   <span className="bo-client-nom">{f.contact.nom}</span>
-                  <a className="lien" href={lienAppel(f.contact.telephone)}>{telephoneLisible(f.contact.telephone)}</a>
+                  {f.contact.telephone ? <a className="lien" href={lienAppel(f.contact.telephone)}>{telephoneLisible(f.contact.telephone)}</a>
+                    : <span className="text-petit discret">De passage au comptoir, sans numéro ni fiche client</span>}
                 </span>
               </div>
               {f.client ? (

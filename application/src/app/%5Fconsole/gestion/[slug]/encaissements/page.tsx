@@ -84,15 +84,16 @@ export default async function EncaissementsPage({
           ? "L'argent des colis livrés : ce que les livreurs doivent vous reverser, et ce que vos clients professionnels ont à vous régler."
           : "L'argent des colis livrés : ce que les livreurs ont encaissé pour vous, et ce qu'ils vous ont reversé."}
         // La direction exporte depuis Réglages → Données, que la comptabilité n'ouvre pas : ses tableaux sont ici.
-        actions={boutique.role === "comptable" ? (
-          <>
-            {([["versements", "Exporter les versements"], ...(pros ? [["reglements", "Les règlements"]] : []), ["commandes", "Les commandes"], ["articles", "Les articles vendus"]] as [string, string][]).map(([quoi, libelle]) => (
+        actions={<>
+          <Link className="btn btn-second" href={`/gestion/${slug}/encaissements/tva`}><Icone nom="billet" taille={16} /> TVA du mois</Link>
+          {boutique.role === "comptable" ? (
+            ([["versements", "Exporter les versements"], ...(pros ? [["reglements", "Les règlements"]] : []), ["commandes", "Les commandes"], ["articles", "Les articles vendus"]] as [string, string][]).map(([quoi, libelle]) => (
               <a key={quoi} className="btn btn-second" href={`/gestion/${slug}/export/${quoi}`} download title="Dans un tableur">
                 <Icone nom="fichier" taille={16} /> {libelle}
               </a>
-            ))}
-          </>
-        ) : undefined}
+            ))
+          ) : null}
+        </>}
       />
       <div className="pile">
         {messages.fait === "verse" ? (

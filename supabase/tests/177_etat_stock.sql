@@ -19,7 +19,7 @@ select is((select (t ->> 'attendu')::int from e), 6, 'le total des pièces atten
 select is((select v - 'variante_id' - 'libelle' - 'stock' - 'seuil' - 'lieux'
              from e, jsonb_array_elements(t -> 'produits') p, jsonb_array_elements(p -> 'variantes') v
             where v ->> 'variante_id' = tests.id('variante_a')::text),
-  '{"sku": "VAL-55-NOIR", "code_barres": "6191234500016", "reserve": 2, "attendu": 6, "actif": true}'::jsonb,
+  '{"sku": "VAL-55-NOIR", "code_barres": "6191234500016", "reserve": 2, "attendu": 6, "actif": true, "tenu": true}'::jsonb,
   'une déclinaison : sa référence, son code, ce qui est promis et attendu');
 
 -- La recherche : le nom sans accents, la référence, le code-barres entier.

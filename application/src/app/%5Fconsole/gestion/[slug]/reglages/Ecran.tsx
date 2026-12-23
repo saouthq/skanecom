@@ -280,7 +280,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   const manquants = CHAMPS_LEGAUX.filter((c) => !texteDe(c.cle)).map((c) => c.libelle);
   const auPoids = Boolean(v("livraison.supplement_poids"));
   const dernier = e.tranches.at(-1);
-  const exports = Object.entries(EXPORTS).filter(([, x]) => (!x.module || (x.module === "sav" && savActif)) && (!x.reglage || Boolean(v(x.reglage))));
+  const exports = Object.entries(EXPORTS).filter(([, x]) => !x.periode && (!x.module || (x.module === "sav" && savActif)) && (!x.reglage || Boolean(v(x.reglage))));
   // Les déclinaisons en vente sans poids : elles pèsent 0 kg dans le supplément.
   const { count: sansPoids } = await sb.from("variantes").select("id", { count: "exact", head: true })
     .eq("boutique_id", boutique.boutique_id).eq("actif", true).is("poids_grammes", null);
@@ -1042,6 +1042,14 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                   ) : (
                   <form action={action} method="post">
                     <input type="hidden" name="section" value="retrait" />
+                    {/* Plusieurs magasins : c'est sur chaque lieu que ça se règle, et on le cherche ici (alpha, Mourad N044). */}
+                    {v("stock.lieux") ? (
+                      <p className="message rg-plusieurs" role="note">
+                        <span><b>Plusieurs magasins ?</b> Chacun s&apos;ouvre au retrait sur son lieu, avec son adresse, ses horaires et ses délais : <Link href={`/gestion/${slug}/stock/lieux`}>ouvrir vos lieux</Link>. L&apos;adresse ci-dessous sert tant qu&apos;aucun lieu n&apos;est ouvert.</span>
+                      </p>
+                    ) : (
+                      <p className="aide rg-plusieurs">Plusieurs magasins ? Rangez d&apos;abord votre stock par lieu (<Link href={`/gestion/${slug}/reglages/stock`}>Stock et achats</Link>) : vos clients choisiront où retirer leur commande.</p>
+                    )}
                     <fieldset className="pile rg-corps" disabled={!modifie}>
                       {retraitIncomplet ? (
                         <p className="message rg-manque" role="note">
@@ -1621,7 +1629,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
 
           {/* Le journal : celui de la page, ou tout entier (« Vos données » n'a pas de réglage : pas de journal). */}
           {groupe === "donnees" ? null : groupe === "journal" ? (
-            <Journal nomDe={nomDe} lignes={journalDe(null)} titre="Tous les changements"
+            <Journal nomDe={nomDe} lignes={journalDe(null).slice(0, 60)} titre={e.journal.length > 60 ? "Les 60 derniers changements" : "Tous les changements"}
               vide="Aucun changement : la boutique suit les réglages de départ de SkanEcom." zones={zonesParId} gouvernorats={gouvParCode} maintenant={maintenant} />
           ) : (
             <Journal nomDe={nomDe} lignes={journalDe(groupe)} titre="Derniers changements ici" lienTout={lien("journal")} max={6}

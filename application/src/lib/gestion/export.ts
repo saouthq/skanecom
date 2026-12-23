@@ -1,6 +1,6 @@
 import { formateMontant } from "@/lib/prix";
 import { cleAxe } from "@/lib/console/import";
-import { LIBELLES_ORIGINE_REFUS, LIBELLES_STATUT } from "@/lib/gestion/libelles";
+import { LIBELLES_ORIGINE_REFUS, libelleStatut } from "@/lib/gestion/libelles";
 import { LIBELLES_MOTIF } from "@/lib/gestion/catalogue";
 import { LIBELLES_STATUT_SAV } from "@/lib/gestion/sav";
 import { MOTIFS_ANNULATION } from "@/lib/gestion/reglements";
@@ -17,33 +17,51 @@ import { MOYENS } from "@/lib/reglement";
 
 type Format = "texte" | "montant" | "date" | "jour" | "oui_non" | "nombre";
 /** Une colonne codée (« cod », « livree ») s'écrit avec les mots de l'écran
- *  (revue de Luna, C3) : le comptable lit « Paiement à la livraison ». */
-type Colonne = { cle: string; titre: string; format?: Format; mots?: Record<string, string> };
+ *  (revue de Luna, C3) : le comptable lit « Paiement à la livraison ». `si_remplie` : la colonne ne paraît
+ *  que si une ligne la remplit (un taux de TVA que la boutique n'emploie pas, un lieu quand il n'y en a qu'un). */
+type Colonne = { cle: string; titre: string; format?: Format; mots?: Record<string, string>; de?: (l: Record<string, unknown>) => string; si_remplie?: boolean };
+
+/** Le statut avec les mots de l'écran : au retrait et au comptoir, une commande n'est ni « Expédiée » ni « Livrée ». */
+const statutDe = (l: Record<string, unknown>) => {
+  const statut = String(l.statut ?? "");
+  return l.sur_place && statut === "livree" ? "Vendue au comptoir" : libelleStatut(statut, l.mode_livraison as string | null);
+};
+/** Ce qu'il faut à la comptabilité, sur chaque commande et chaque article (…_tva_du_mois). */
+const SOCIETE: Colonne[] = [{ cle: "societe", titre: "Société", si_remplie: true }, { cle: "matricule", titre: "Matricule fiscal", si_remplie: true }];
 
 const ORIGINES: Record<string, string> = { vitrine: "Vitrine", differee: "Vitrine", manuelle: "Saisie par l'équipe", import: "Import" };
 const CANAUX: Record<string, string> = {
   telephone: "Téléphone", whatsapp: "WhatsApp", instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", magasin: "Magasin", autre: "Autre",
 };
-const LIVRAISONS: Record<string, string> = { domicile: "À domicile", retrait: "Retrait en magasin" };
-const PAIEMENTS: Record<string, string> = { cod: "Paiement à la livraison", konnect: "En ligne (Konnect)", flouci: "En ligne (Flouci)", echeance: "Chèque ou virement, à échéance" };
+const LIVRAISONS: Record<string, string> = { domicile: "À domicile", retrait: "Retrait en magasin", comptoir: "Vendue au comptoir" };
+const PAIEMENTS: Record<string, string> = { cod: "Paiement à la livraison", retrait: "Payée au retrait", comptoir: "Payée au comptoir",
+  especes: "Rendu en espèces", virement: "Rendu par virement", avoir: "Rendu en avoir", konnect: "En ligne (Konnect)", flouci: "En ligne (Flouci)", echeance: "Chèque ou virement, à échéance" };
 const MOYENS_REGLEMENT = Object.fromEntries(MOYENS.map((m) => [m.cle, m.libelle]));
 const STATUTS_PAIEMENT: Record<string, string> = { en_attente: "En attente", paye: "Payé", echoue: "Échoué", rembourse: "Remboursé" };
 const CONFIANCES: Record<string, string> = { normal: "Normale", surveille: "À surveiller", bloque: "Bloqué" };
 
-export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Colonne[]; module?: string; reglage?: string }> = {
+export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Colonne[]; module?: string; reglage?: string; /** Un mois à la fois : hors de la liste des données. */ periode?: boolean }> = {
   commandes: {
     titre: "Commandes",
-    aide: "Une ligne par commande : client, adresse, montants, étapes.",
+    aide: "Une ligne par commande : client, société, adresse, montants, TVA de chaque taux, ce qui a été rendu, étapes.",
     colonnes: [
-      { cle: "numero", titre: "Numéro" }, { cle: "date", titre: "Date", format: "date" }, { cle: "statut", titre: "Statut", mots: LIBELLES_STATUT },
+      { cle: "numero", titre: "Numéro" }, { cle: "date", titre: "Date", format: "date" }, { cle: "statut", titre: "Statut", de: statutDe },
       { cle: "origine", titre: "Origine", mots: ORIGINES }, { cle: "canal", titre: "Canal", mots: CANAUX }, { cle: "saisie_par", titre: "Saisie par" },
       { cle: "nom", titre: "Nom" }, { cle: "telephone", titre: "Téléphone" },
-      { cle: "email", titre: "E-mail" }, { cle: "mode_livraison", titre: "Livraison", mots: LIVRAISONS },
+      { cle: "email", titre: "E-mail" }, { cle: "mode_livraison", titre: "Livraison", de: (l) => LIVRAISONS[l.sur_place ? "comptoir" : String(l.mode_livraison ?? "")] ?? String(l.mode_livraison ?? "") },
+      ...SOCIETE,
       { cle: "adresse", titre: "Adresse" }, { cle: "complement", titre: "Complément" },
       { cle: "ville", titre: "Ville" }, { cle: "gouvernorat", titre: "Gouvernorat" }, { cle: "code_postal", titre: "Code postal" },
       { cle: "zone", titre: "Zone" }, { cle: "sous_total", titre: "Sous-total", format: "montant" },
       { cle: "frais_livraison", titre: "Frais de livraison", format: "montant" }, { cle: "remise", titre: "Remise", format: "montant" }, { cle: "code_promo", titre: "Code promo" },
-      { cle: "total", titre: "Total", format: "montant" }, { cle: "paiement", titre: "Paiement", mots: PAIEMENTS },
+      { cle: "total", titre: "Total", format: "montant" },
+      { cle: "ht", titre: "Total HT", format: "montant", si_remplie: true }, { cle: "tva", titre: "TVA", format: "montant", si_remplie: true },
+      { cle: "base_19", titre: "HT à 19 %", format: "montant", si_remplie: true }, { cle: "tva_19", titre: "TVA 19 %", format: "montant", si_remplie: true },
+      { cle: "base_13", titre: "HT à 13 %", format: "montant", si_remplie: true }, { cle: "tva_13", titre: "TVA 13 %", format: "montant", si_remplie: true },
+      { cle: "base_7", titre: "HT à 7 %", format: "montant", si_remplie: true }, { cle: "tva_7", titre: "TVA 7 %", format: "montant", si_remplie: true },
+      { cle: "base_0", titre: "Exonéré (0 %)", format: "montant", si_remplie: true }, { cle: "sans_taux", titre: "Sans taux de TVA (TTC)", format: "montant", si_remplie: true },
+      { cle: "rendu", titre: "Rendu au client", format: "montant" }, { cle: "rendu_le", titre: "Rendu le", format: "date" }, { cle: "reste", titre: "Total moins rendu", format: "montant" },
+      { cle: "paiement", titre: "Paiement", mots: PAIEMENTS },
       { cle: "statut_paiement", titre: "Statut du paiement", mots: STATUTS_PAIEMENT },
       // Un client professionnel qui règle à échéance (paiement.echeance) ; vide pour toutes les autres.
       { cle: "reglement_moyen", titre: "Règlement convenu", mots: MOYENS_REGLEMENT }, { cle: "echeance_le", titre: "Échéance", format: "jour" },
@@ -57,12 +75,27 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
   },
   articles: {
     titre: "Articles des commandes",
-    aide: "Une ligne par article commandé, pour compter ce qui se vend.",
+    aide: "Une ligne par article commandé, avec son taux de TVA et son hors taxe, pour compter ce qui se vend.",
     colonnes: [
-      { cle: "numero", titre: "Commande" }, { cle: "date", titre: "Date", format: "date" }, { cle: "statut", titre: "Statut", mots: LIBELLES_STATUT },
+      { cle: "numero", titre: "Commande" }, { cle: "date", titre: "Date", format: "date" }, { cle: "statut", titre: "Statut", de: statutDe }, ...SOCIETE,
       { cle: "produit", titre: "Produit" }, { cle: "declinaison", titre: "Déclinaison" }, { cle: "reference", titre: "Référence" },
       { cle: "quantite", titre: "Quantité", format: "nombre" }, { cle: "prix_unitaire", titre: "Prix unitaire", format: "montant" },
-      { cle: "total", titre: "Total", format: "montant" },
+      { cle: "total", titre: "Total", format: "montant" }, { cle: "net", titre: "Payé, remise déduite", format: "montant" },
+      { cle: "taux", titre: "TVA (%)", format: "nombre", si_remplie: true }, { cle: "ht", titre: "HT", format: "montant", si_remplie: true },
+      { cle: "tva", titre: "Montant de TVA", format: "montant", si_remplie: true }, { cle: "rendues", titre: "Pièces rendues", format: "nombre", si_remplie: true },
+      { cle: "paiement", titre: "Paiement", mots: PAIEMENTS },
+    ],
+  },
+  // Pas dans Réglages → Données : il se télécharge d'un mois à la fois, depuis « TVA du mois ».
+  tva: {
+    titre: "TVA du mois",
+    aide: "Une ligne par vente et par taux, une ligne en moins par remboursement : la somme des colonnes est la déclaration.",
+    periode: true,
+    colonnes: [
+      { cle: "date", titre: "Date", format: "date" }, { cle: "nature", titre: "Nature", mots: { vente: "Vente", retour: "Remboursement" } }, { cle: "numero", titre: "Commande" },
+      { cle: "nom", titre: "Client" }, { cle: "societe", titre: "Société" }, { cle: "matricule", titre: "Matricule fiscal" },
+      { cle: "taux", titre: "TVA (%)", format: "nombre" }, { cle: "ht", titre: "HT", format: "montant" }, { cle: "tva", titre: "Montant de TVA", format: "montant" },
+      { cle: "ttc", titre: "TTC", format: "montant" }, { cle: "paiement", titre: "Paiement", mots: PAIEMENTS },
     ],
   },
   clients: {
@@ -219,12 +252,13 @@ export function tableurCsv(titres: string[], lignes: string[][]): string {
 export function versCsv(quoi: string, lignes: Record<string, unknown>[]): string {
   // Le lieu (journal du stock, commandes) : sa colonne ne paraît que si une ligne en a un. À un seul stock, le
   // fichier est celui d'avant.
-  const prevues = EXPORTS[quoi].colonnes;
+  const prevues = EXPORTS[quoi].colonnes.filter((c) => !c.si_remplie || lignes.some((l) => l[c.cle] !== null && l[c.cle] !== undefined));
   const colonnes: Colonne[] = !lignes.some((l) => l.lieu) ? prevues.filter((c) => c.cle !== "lieu")
     : prevues.some((c) => c.cle === "lieu") ? prevues : [...prevues, { cle: "lieu", titre: "Lieu" }];
   const tete = colonnes.map((c) => cellule(c.titre)).join(";");
   const corps = lignes.map((l) => colonnes.map((c) => {
     const brut = l[c.cle];
+    if (c.de) return cellule(c.de(l));
     return cellule(c.mots && typeof brut === "string" ? (c.mots[brut] ?? brut) : valeur(brut, c.format));
   }).join(";"));
   return "﻿" + [tete, ...corps].join("\r\n") + "\r\n";

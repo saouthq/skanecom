@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
@@ -7,7 +6,7 @@ import { Icone } from "@/components/console/Icone";
 import { SaisieInventaire } from "@/components/console/SaisieInventaire";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
-import { urlFichier } from "@/lib/photos";
+import { enNombre } from "@/lib/gestion/mots";
 import type { LigneInventaire } from "@/lib/gestion/stock";
 import { NavStock } from "@/components/console/NavStock";
 import { lieuxActifs, lieuxDe } from "@/lib/gestion/stock";
@@ -60,7 +59,7 @@ export default async function Inventaire({
         description="Comptez rayon par rayon : tapez ce qu'il y a vraiment sur l'étagère. Les écarts passent au journal du stock, le reste est confirmé."
       />
       <div className="pile">
-        <NavStock slug={slug} actif="inventaire" lieux={await lieuxActifs(sb, boutique.boutique_id)} />
+        <NavStock slug={slug} actif="inventaire" lieux={await lieuxActifs(sb, boutique.boutique_id)} plusieurs={boutique.plusieurs_lieux} />
         {messages.ok ? <p className="message message-succes" role="status">{messages.ok}</p> : null}
         {messages.erreur ? <p className="message message-erreur" role="alert">{messages.erreur}</p> : null}
         {lieux.length > 1 ? (
@@ -95,16 +94,14 @@ export default async function Inventaire({
           <p className="discret">Aucun produit dans {nomRayon}.</p>
         ) : (
           <>
-            <p className="discret">{lignes.length} version{lignes.length > 1 ? "s" : ""} dans {nomRayon}{(lieux.length > 1 || boutique.lieu_id) && lieu ? <>, à compter dans <b>{lieu.nom}</b></> : null}.</p>
+            <p className="discret">{enNombre(lignes.length)} version{lignes.length > 1 ? "s" : ""} dans {nomRayon}{(lieux.length > 1 || boutique.lieu_id) && lieu ? <>, à compter dans <b>{lieu.nom}</b></> : null}.</p>
             <SaisieInventaire
               key={`${typeof choisi === "string" ? choisi : choisi.id}-${lieu?.id ?? ""}`}
               codes={(lusCodes ?? {}) as Record<string, string>}
               action={`${stock}/action?rayon=${typeof choisi === "string" ? choisi : choisi.id}${lieu ? `&lieu=${lieu.id}` : ""}`}
-              lignes={lignes.map((l) => ({
-                ...l,
-                vignette: l.photo ? <Image src={urlFichier(l.photo)} alt="" width={44} height={44} /> : null,
-                lien: `/gestion/${slug}/produits/${l.produit_id}`,
-              }))}
+              fiches={`/gestion/${slug}/produits`}
+              // (le strict nécessaire : à 3 000 articles, chaque champ de plus se paie à l'ouverture)
+              lignes={lignes.map((l) => ({ variante_id: l.variante_id, produit_id: l.produit_id, nom: l.nom, libelle: l.libelle, sku: l.sku, stock: l.stock, photo: l.photo, reserve: l.reserve || undefined, hors_vente: l.hors_vente || undefined }))}
             />
           </>
         )}

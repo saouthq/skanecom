@@ -1,7 +1,11 @@
 "use client";
 
-import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useDeferredValue, useId, useMemo, useState, type KeyboardEvent } from "react";
+import Image from "@/components/ImageFichier";
+import { urlFichier } from "@/lib/photos";
+import { Icone } from "./Icone";
 import { ScanCode, type Lecture } from "./ScanCode";
+import { PAS_DE_LISTE, Suite } from "./Suite";
 
 /* ============================================================================
    L'INVENTAIRE EN SÉRIE (Stock › Faire un inventaire) — une ligne par
@@ -21,22 +25,31 @@ type Ligne = {
   variante_id: string; nom: string; libelle: string | null; sku: string | null; stock: number;
   /** Promis à des commandes en cours : encore sur l'étagère. */
   reserve?: number; hors_vente?: boolean;
-  vignette: ReactNode; lien: string;
+  photo: string | null; produit_id: string;
 };
 /** Ce qu'on doit trouver sur l'étagère. */
 const attendu = (l: Ligne) => l.stock + (l.reserve ?? 0);
+/** Au-delà, la liste a sa recherche ; en deçà, elle se lit d'un regard. */
+const A_CHERCHER = 20;
 /** Les lignes d'un même article, à la suite ; `debut` : le rang de la première dans la liste entière. */
 type Groupe = { debut: number; lignes: Ligne[] };
 const enCases = (g: Groupe) => g.lignes.length >= 4 && g.lignes.every((l) => l.libelle && l.libelle.length <= 14);
 
-export function SaisieInventaire({ action, lignes, codes = {} }: {
+export function SaisieInventaire({ action, lignes, codes = {}, fiches }: {
   action: string; lignes: Ligne[];
+  /** L'adresse des fiches du catalogue : « …/produits ». */
+  fiches: string;
   /** Les codes-barres ({ variante_id: code }) : chaque pièce scannée compte un de plus. */
   codes?: Record<string, string>;
 }) {
   const id = useId();
   const [comptes, setComptes] = useState<Record<string, string>>({});
   const [lu, setLu] = useState<string | null>(null);
+  const [filtre, setFiltre] = useState("");
+  // (la frappe d'abord, le tri de la liste juste après)
+  const cherche = useDeferredValue(filtre.trim().toLowerCase());
+  const [montre, setMontre] = useState(PAS_DE_LISTE);
+  const [scannee, setScannee] = useState<string | null>(null);
   const parCode = useMemo(() => {
     const m = new Map<string, number>();
     lignes.forEach((l, i) => { if (l.sku) m.set(l.sku.toUpperCase(), i); });
@@ -52,6 +65,7 @@ export function SaisieInventaire({ action, lignes, codes = {} }: {
     setComptes((c) => ({ ...c, [l.variante_id]: String(n) }));
     const texte = `${l.nom}${l.libelle ? ` · ${l.libelle}` : ""} : ${n} compté${n > 1 ? "s" : ""}`;
     setLu(texte);
+    setScannee(l.variante_id);
     window.setTimeout(() => document.getElementById(`${id}-${i}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 0);
     return { ok: true, texte };
   };
@@ -59,33 +73,54 @@ export function SaisieInventaire({ action, lignes, codes = {} }: {
     const g: Groupe[] = [];
     lignes.forEach((l, i) => {
       const dernier = g[g.length - 1];
-      if (dernier && dernier.lignes[0].lien === l.lien) dernier.lignes.push(l);
+      if (dernier && dernier.lignes[0].produit_id === l.produit_id) dernier.lignes.push(l);
       else g.push({ debut: i, lignes: [l] });
     });
     return g;
   }, [lignes]);
+  const trouves = useMemo(() => groupes.filter((g) => !cherche
+    || g.lignes[0].nom.toLowerCase().includes(cherche)
+    || g.lignes.some((l) => `${l.sku ?? ""} ${l.libelle ?? ""} ${codes[l.variante_id] ?? ""}`.toLowerCase().includes(cherche))), [groupes, cherche, codes]);
+  // Soixante articles à la fois. La dernière pièce scannée, si elle n'est pas à l'écran, passe en tête.
+  const premiers = trouves.slice(0, montre);
+  const lue = scannee ? groupes.find((g) => g.lignes.some((l) => l.variante_id === scannee)) : undefined;
+  const visibles = lue && !premiers.includes(lue) ? [lue, ...premiers] : premiers;
+  const montrees = new Set(visibles.flatMap((g) => g.lignes.map((l) => l.variante_id)));
   const saisis = lignes.filter((l) => /^\d+$/.test(comptes[l.variante_id] ?? ""));
   const ecarts = saisis.filter((l) => Number(comptes[l.variante_id]) !== attendu(l));
   const solde = ecarts.reduce((s, l) => s + Number(comptes[l.variante_id]) - attendu(l), 0);
-  const suivant = (e: KeyboardEvent<HTMLInputElement>, i: number) => {
+  const suivant = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter") return;
-    const prochain = document.getElementById(`${id}-${i + 1}`) as HTMLInputElement | null;
-    if (prochain) { e.preventDefault(); prochain.focus(); prochain.select(); }
+    // La case suivante à l'écran ; au bout, la suite de la liste s'affiche et l'on continue.
+    const champs = () => [...(document.getElementById(`${id}-liste`)?.querySelectorAll<HTMLInputElement>("input") ?? [])];
+    const rang = champs().indexOf(e.currentTarget);
+    const va = (c: HTMLInputElement | undefined) => { c?.focus(); c?.select(); };
+    if (champs()[rang + 1]) { e.preventDefault(); va(champs()[rang + 1]); }
+    else if (premiers.length < trouves.length) { e.preventDefault(); setMontre((n) => n + PAS_DE_LISTE); window.setTimeout(() => va(champs()[rang + 1]), 0); }
   };
   return (
     <form method="post" action={action} className="carte ss-form inv-form">
       <input type="hidden" name="action" value="inventaire" />
       <div className="inv-scan">
         <ScanCode onCode={scanne} continu libelle="Compter en scannant" />
+        {groupes.length > A_CHERCHER ? (
+          <label className="tr-cherche">
+            <span className="sr-only">Chercher un article à compter</span>
+            <Icone nom="recherche" taille={15} />
+            <input type="search" value={filtre} onChange={(e) => { setFiltre(e.target.value); setMontre(PAS_DE_LISTE); setScannee(null); }} placeholder="Chercher : nom, référence ou code-barres" autoComplete="off"
+                   onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
+          </label>
+        ) : null}
         {lu ? <p className="rc-lu" role="status">{lu}</p> : null}
       </div>
-      <ol className="ss-liste">
-        {groupes.map((g) => {
+      {visibles.length === 0 ? <p className="discret tr-rien">Rien ne correspond à « {filtre.trim()} » dans cette liste.</p> : null}
+      <ol className="ss-liste" id={`${id}-liste`}>
+        {visibles.map((g) => {
           const champ = (l: Ligne, i: number) => (
             <input id={`${id}-${i}`} name={`v_${l.variante_id}`} inputMode="numeric" pattern="[0-9]*" autoComplete="off"
                    aria-label={`Compté : ${l.nom}${l.libelle ? ` ${l.libelle}` : ""}`} placeholder="compté" value={comptes[l.variante_id] ?? ""}
                    onChange={(e) => setComptes((c) => ({ ...c, [l.variante_id]: e.target.value.replace(/\D/g, "").slice(0, 6) }))}
-                   onKeyDown={(e) => suivant(e, i)} />
+                   onKeyDown={suivant} />
           );
           const badge = (l: Ligne) => {
             const v = comptes[l.variante_id] ?? "";
@@ -102,9 +137,9 @@ export function SaisieInventaire({ action, lignes, codes = {} }: {
             return (
               <li key={t.variante_id} className="inv-groupe">
                 <div className="inv-groupe-tete">
-                  <span className="ss-vignette" aria-hidden="true">{t.vignette}</span>
+                  <span className="ss-vignette" aria-hidden="true">{t.photo ? <Image src={urlFichier(t.photo)} alt="" width={44} height={44} /> : null}</span>
                   <span className="ss-produit">
-                    <a href={t.lien} target="_blank" rel="noopener"><span className="ss-nom">{t.nom}</span></a>
+                    <a href={`${fiches}/${t.produit_id}`} target="_blank" rel="noopener"><span className="ss-nom">{t.nom}</span></a>
                     <span className="discret tabular-nums">{g.lignes.length} versions · {total} pièce{total > 1 ? "s" : ""} sur l&apos;étagère</span>
                   </span>
                 </div>
@@ -125,9 +160,9 @@ export function SaisieInventaire({ action, lignes, codes = {} }: {
           }
           return g.lignes.map((l, k) => (
             <li key={l.variante_id} className="ss-ligne inv-ligne">
-              <span className="ss-vignette" aria-hidden="true">{l.vignette}</span>
+              <span className="ss-vignette" aria-hidden="true">{l.photo ? <Image src={urlFichier(l.photo)} alt="" width={44} height={44} /> : null}</span>
               <span className="ss-produit">
-                <a href={l.lien} target="_blank" rel="noopener"><span className="ss-nom">{l.nom}</span>{l.libelle ? <b className="ss-decl">{l.libelle}</b> : null}</a>
+                <a href={`${fiches}/${l.produit_id}`} target="_blank" rel="noopener"><span className="ss-nom">{l.nom}</span>{l.libelle ? <b className="ss-decl">{l.libelle}</b> : null}</a>
                 <span className="discret">{[l.sku, l.hors_vente ? "hors vente" : null].filter(Boolean).join(" · ")}</span>
               </span>
               <span className="inv-attendu tabular-nums">
@@ -139,6 +174,11 @@ export function SaisieInventaire({ action, lignes, codes = {} }: {
           ));
         })}
       </ol>
+      <Suite reste={trouves.length - premiers.length} quoi={["article", "articles"]} onSuite={() => setMontre((n) => n + PAS_DE_LISTE)} />
+      {/* Compté puis caché par la recherche, ou plus bas dans la liste : ça s'enregistre quand même. */}
+      {saisis.filter((l) => !montrees.has(l.variante_id)).map((l) => (
+        <input key={l.variante_id} type="hidden" name={`v_${l.variante_id}`} value={comptes[l.variante_id]} />
+      ))}
       <div className="ss-bas">
         <div className="champ inv-note">
           <label htmlFor={`${id}-note`} className="sr-only">Note de l&apos;inventaire</label>

@@ -7,6 +7,7 @@ import { ScanCode, type Lecture } from "./ScanCode";
 import { adresseDesCodes, useArticleDuCode } from "./CodesBarres";
 import { urlFichier } from "@/lib/photos";
 import { formatePrix } from "@/lib/prix";
+import { enNombre } from "@/lib/gestion/mots";
 
 /* ============================================================================
    CHERCHER UN ARTICLE — la recherche au clavier de « Saisir une commande » et
@@ -22,9 +23,12 @@ export type VersionCherchee = { id: string; sku: string; libelle: string | null;
 export type ProduitCherche<V extends VersionCherchee> = { id: string; nom: string; marque: string | null; image: string | null; variantes: V[] };
 export type Trouvee<V extends VersionCherchee, P extends ProduitCherche<V>> = { produit: P; declinaison: V };
 
+/** Le stock d'une version, dit autrement que le total de la boutique : ce qu'un magasin en a, et où sont les autres. */
+export type StockDit = { nombre: number; texte: string; ou: string };
+
 const normalise = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-export function RechercheArticle<V extends VersionCherchee, P extends ProduitCherche<V>>({ id, base, produits, epuisees = false, ajoute, scanne }: {
+export function RechercheArticle<V extends VersionCherchee, P extends ProduitCherche<V>>({ id, base, produits, epuisees = false, ajoute, scanne, stockDit }: {
   /** L'identifiant du champ : l'écran y ramène le curseur (une ligne retirée). */
   id: string;
   /** Une adresse du backoffice de la boutique (/gestion/<slug>/…) : ses codes-barres s'y lisent. */
@@ -34,6 +38,8 @@ export function RechercheArticle<V extends VersionCherchee, P extends ProduitChe
   ajoute: (t: Trouvee<V, P>) => void;
   /** Un code lu : ce que l'écran en a fait (null : aucun article ne le porte, la phrase est déjà dite). */
   scanne: (t: Trouvee<V, P>) => Lecture;
+  /** Plusieurs magasins : le stock vu de celui où l'on vend. Absent : le total de la boutique. */
+  stockDit?: (declinaison: V) => StockDit;
 }) {
   const [recherche, setRecherche] = useState("");
   const [active, setActive] = useState(0);
@@ -122,6 +128,7 @@ export function RechercheArticle<V extends VersionCherchee, P extends ProduitChe
             <li className="sc-rien" role="presentation">Aucun article ne correspond à « {recherche.trim()} ».</li>
           ) : resultats.map((t, i) => {
             const epuise = t.declinaison.stock <= 0;
+            const s: StockDit = epuise || !stockDit ? { nombre: t.declinaison.stock, texte: `${enNombre(t.declinaison.stock)} en stock`, ou: "" } : stockDit(t.declinaison);
             return (
               <li
                 key={t.declinaison.id}
@@ -140,8 +147,9 @@ export function RechercheArticle<V extends VersionCherchee, P extends ProduitChe
                   <b>{t.produit.nom}</b>
                   <span className="discret">{t.declinaison.libelle ? `${t.declinaison.libelle} · ` : ""}<span className="sc-sku">{t.declinaison.sku}</span></span>
                 </span>
-                <span className={`sc-stock${epuise ? " sc-stock-epuise" : t.declinaison.stock <= 2 ? " sc-stock-bas" : ""}`}>
-                  {epuise ? "Épuisée" : `${t.declinaison.stock} en stock`}
+                <span className={`sc-stock${s.nombre <= 0 ? " sc-stock-epuise" : s.nombre <= 2 ? " sc-stock-bas" : ""}`}>
+                  {epuise ? "Épuisée" : s.texte}
+                  {s.ou ? <span className="sc-stock-ou">{s.ou}</span> : null}
                 </span>
                 <span className="sc-prix tabular-nums">{formatePrix(t.declinaison.prix_millimes)}</span>
               </li>

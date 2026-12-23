@@ -1,8 +1,11 @@
 "use client";
 
-import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useDeferredValue, useId, useMemo, useState, type KeyboardEvent } from "react";
+import Image from "@/components/ImageFichier";
+import { urlFichier } from "@/lib/photos";
 import { Icone } from "./Icone";
 import { ScanCode, type Lecture } from "./ScanCode";
+import { PAS_DE_LISTE, Suite } from "./Suite";
 import { Liste } from "@/components/console/Liste";
 
 /* ============================================================================
@@ -21,13 +24,15 @@ type Ligne = {
   variante_id: string; nom: string; libelle: string | null; sku: string | null;
   /** Ce que le lieu de départ en contient, à vendre. */
   stock: number;
-  vignette: ReactNode; lien: string;
+  photo: string | null; produit_id: string;
 };
 type Groupe = { debut: number; lignes: Ligne[] };
 const QUANTITE = /^\d{1,6}$/;
 
-export function SaisieTransfert({ action, lignes, de, vers, autres, codes = {} }: {
+export function SaisieTransfert({ action, lignes, de, vers, autres, codes = {}, fiches }: {
   action: string; lignes: Ligne[];
+  /** L'adresse des fiches du catalogue : « …/produits ». */
+  fiches: string;
   de: { id: string; nom: string };
   /** Le lieu d'arrivée proposé d'abord, et les autres lieux possibles. */
   vers: string; autres: { id: string; nom: string }[];
@@ -38,19 +43,25 @@ export function SaisieTransfert({ action, lignes, de, vers, autres, codes = {} }
   const [filtre, setFiltre] = useState("");
   const [lu, setLu] = useState<string | null>(null);
 
-  const cherche = filtre.trim().toLowerCase();
+  // (la frappe d'abord, le tri de la liste juste après)
+  const cherche = useDeferredValue(filtre.trim().toLowerCase());
   const groupes = useMemo(() => {
     const g: Groupe[] = [];
     lignes.forEach((l, i) => {
       const dernier = g[g.length - 1];
-      if (dernier && dernier.lignes[0].lien === l.lien) dernier.lignes.push(l);
+      if (dernier && dernier.lignes[0].produit_id === l.produit_id) dernier.lignes.push(l);
       else g.push({ debut: i, lignes: [l] });
     });
     return g;
   }, [lignes]);
-  const visibles = groupes.filter((g) => !cherche
+  const trouves = useMemo(() => groupes.filter((g) => !cherche
     || g.lignes[0].nom.toLowerCase().includes(cherche)
-    || g.lignes.some((l) => `${l.sku ?? ""} ${l.libelle ?? ""} ${codes[l.variante_id] ?? ""}`.toLowerCase().includes(cherche)));
+    || g.lignes.some((l) => `${l.sku ?? ""} ${l.libelle ?? ""} ${codes[l.variante_id] ?? ""}`.toLowerCase().includes(cherche))), [groupes, cherche, codes]);
+  // Soixante articles à la fois ; la dernière pièce scannée passe en tête, où qu'elle soit dans la liste.
+  const [montre, setMontre] = useState(PAS_DE_LISTE);
+  const [scannee, setScannee] = useState<string | null>(null);
+  const enTete = scannee ? groupes.find((g) => g.lignes.some((l) => l.variante_id === scannee)) : undefined;
+  const visibles = [...(enTete ? [enTete] : []), ...trouves.filter((g) => g !== enTete).slice(0, montre)];
   const montrees = new Set(visibles.flatMap((g) => g.lignes.map((l) => l.variante_id)));
   const parCode = useMemo(() => {
     const m = new Map<string, Ligne>();
@@ -71,6 +82,7 @@ export function SaisieTransfert({ action, lignes, de, vers, autres, codes = {} }
       return { ok: false, texte };
     }
     pose(l, String(deja + 1));
+    setScannee(l.variante_id);
     const texte = `${l.nom}${l.libelle ? ` · ${l.libelle}` : ""} : ${deja + 1} à transférer`;
     setLu(texte);
     return { ok: true, texte };
@@ -105,7 +117,7 @@ export function SaisieTransfert({ action, lignes, de, vers, autres, codes = {} }
         <label className="tr-cherche">
           <span className="sr-only">Chercher un article dans {de.nom}</span>
           <Icone nom="recherche" taille={15} />
-          <input type="search" value={filtre} onChange={(e) => setFiltre(e.target.value)} placeholder="Chercher : nom, référence ou code-barres" autoComplete="off"
+          <input type="search" value={filtre} onChange={(e) => { setFiltre(e.target.value); setMontre(PAS_DE_LISTE); setScannee(null); }} placeholder="Chercher : nom, référence ou code-barres" autoComplete="off"
                  onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
         </label>
         <ScanCode onCode={scanne} continu libelle="Scanner les pièces" />
@@ -122,9 +134,9 @@ export function SaisieTransfert({ action, lignes, de, vers, autres, codes = {} }
             return (
               <li key={t.variante_id} className="inv-groupe">
                 <div className="inv-groupe-tete tr-tete">
-                  <span className="ss-vignette" aria-hidden="true">{t.vignette}</span>
+                  <span className="ss-vignette" aria-hidden="true">{t.photo ? <Image src={urlFichier(t.photo)} alt="" width={44} height={44} /> : null}</span>
                   <span className="ss-produit">
-                    <a href={t.lien} target="_blank" rel="noopener"><span className="ss-nom">{t.nom}</span></a>
+                    <a href={`${fiches}/${t.produit_id}`} target="_blank" rel="noopener"><span className="ss-nom">{t.nom}</span></a>
                     <span className="discret tabular-nums">{total} pièce{total > 1 ? "s" : ""} dans « {de.nom} »</span>
                   </span>
                   <button type="button" className="btn btn-second btn-petit" aria-pressed={tout}
@@ -155,7 +167,8 @@ export function SaisieTransfert({ action, lignes, de, vers, autres, codes = {} }
           })}
         </ol>
       )}
-      {/* Saisi puis caché par la recherche : ça part quand même. */}
+      <Suite reste={trouves.length - (visibles.length - (enTete && !trouves.includes(enTete) ? 1 : 0))} quoi={["article", "articles"]} onSuite={() => setMontre((n) => n + PAS_DE_LISTE)} />
+      {/* Saisi puis caché par la recherche, ou plus bas dans la liste : ça part quand même. */}
       {saisies.filter((l) => !montrees.has(l.variante_id)).map((l) => (
         <input key={l.variante_id} type="hidden" name={`q:${l.variante_id}`} value={quantites[l.variante_id]} />
       ))}

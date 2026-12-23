@@ -7,6 +7,7 @@ import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { telephoneLisible } from "@/lib/gestion/libelles";
+import type { ArticleAPrendre } from "@/lib/gestion/envois";
 import { ouPrendre, sommePrises, type ChoixLieu, type Prise } from "@/lib/gestion/lieux";
 import { parMoyen, type ReglementConvenu } from "@/lib/reglement";
 
@@ -43,6 +44,10 @@ type Donnees = {
   /** Les commandes à retirer en magasin, qui n'ont pas de bordereau. */
   retraits: number;
   lieux?: ChoixLieu[] | null;
+  /** Plusieurs lieux : les retraits à préparer (rien à coller dessus, mais des pièces à sortir), et ce que ce lieu
+   *  doit envoyer à un autre (…_envois_entre_magasins) ; null à un seul lieu. */
+  a_retirer?: { numero: string; lignes: Bordereau["lignes"] }[] | null;
+  a_envoyer?: (ArticleAPrendre & { numero: string; quantite: number; vers: string })[] | null;
 };
 
 const DATE = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
@@ -89,7 +94,15 @@ export default async function Bordereaux({
     if (lieu) p.set("lieu", lieu);
     return `/gestion/${slug}/bordereaux?${p}`;
   };
-  const articles = [...d.commandes.flatMap((c) => c.lignes.map((l) => ({ ...l, numero: c.numero })))
+  // Un seul lieu regardé : ce qui sort de SES étagères. Une pièce prise ailleurs est à l'autre magasin de la sortir.
+  const nomIci = d.lieux?.find((l) => l.id === ici)?.nom ?? boutique.lieu ?? null;
+  const aSortir = [...d.commandes, ...(liste ? d.a_retirer ?? [] : [])].flatMap((c) => c.lignes.map((l) => ({ ...l, numero: c.numero })))
+    .map((l) => (nomIci && l.prises ? { ...l, quantite: l.prises.filter((p) => p.lieu === nomIci).reduce((n, p) => n + p.quantite, 0), prises: l.prises.filter((p) => p.lieu === nomIci) } : l))
+    .filter((l) => l.quantite > 0);
+  const aEnvoyer = d.a_envoyer ?? [];
+  const nRetraits = liste ? d.a_retirer?.length ?? 0 : 0;
+  const nCommandes = n + nRetraits;
+  const articles = [...aSortir
     .reduce((m, l) => {
       const cle = `${l.reference ?? ""}|${l.produit}|${l.declinaison ?? ""}`;
       const a = m.get(cle) ?? { produit: l.produit, declinaison: l.declinaison, reference: l.reference, quantite: 0, colis: [] as string[], prises: [] as Prise[] };
@@ -117,25 +130,25 @@ export default async function Bordereaux({
           titre={liste ? "Liste de préparation" : n === 1 ? "Bordereau de livraison" : `${n} bordereaux de livraison`}
           description={
             <>
-              {n === 0
+              {nCommandes === 0
                 ? "Aucune commande à livrer : rien à imprimer."
                 : liste
-                  ? `Tout ce qu'il faut sortir des étagères pour ${n} colis, article par article. Cochez au fur et à mesure, ou imprimez-la.`
+                  ? `Tout ce qu'il faut sortir des étagères${nomIci ? ` de ${nomIci}` : ""} pour ${nRetraits ? `${nCommandes} commande${nCommandes > 1 ? "s" : ""}, dont ${nRetraits} à retirer au magasin` : `${n} colis`}, article par article. Cochez au fur et à mesure, ou imprimez-la.`
                   : "Deux par feuille A4, à découper et coller sur le colis. Dans la boîte d'impression, « Enregistrer en PDF » en fait un fichier."}
-              {d.retraits > 0
+              {d.retraits > 0 && !nRetraits
                 ? ` ${d.retraits} commande${d.retraits > 1 ? "s" : ""} à retirer en magasin : pas de bordereau, elle${d.retraits > 1 ? "s" : ""} attend${d.retraits > 1 ? "ent" : ""} au comptoir.`
                 : ""}
             </>
           }
-          actions={n > 0 ? (
+          actions={nCommandes > 0 ? (
             <>
-              {n > 1 ? (
+              {n > 1 || d.a_retirer?.length ? (
                 <nav className="segments bdx-vues" aria-label="Ce qu'on imprime">
                   <Link href={adresse("bordereaux")} aria-current={liste ? undefined : "page"}>Bordereaux</Link>
                   <Link href={adresse("liste")} aria-current={liste ? "page" : undefined}>Liste de préparation</Link>
                 </nav>
               ) : null}
-              <BoutonImprimer libelle={liste ? "Imprimer la liste" : n === 1 ? "Imprimer le bordereau" : `Imprimer les ${n} bordereaux`} />
+              {liste || n > 0 ? <BoutonImprimer libelle={liste ? "Imprimer la liste" : n === 1 ? "Imprimer le bordereau" : `Imprimer les ${n} bordereaux`} /> : null}
             </>
           ) : null}
         />
@@ -149,11 +162,29 @@ export default async function Bordereaux({
         </nav>
       ) : null}
 
-      {liste ? (
+      {/* Promises à un autre magasin : elles sortent d'ici aussi, pour y être envoyées. */}
+      {aEnvoyer.length ? (
+        <section className="carte bdx-envois" aria-labelledby="t-a-envoyer">
+          <h2 id="t-a-envoyer" className="carte-titre-icone"><Icone nom="echange" /> À envoyer à un autre magasin</h2>
+          <ul className="em-liste" role="list">
+            {aEnvoyer.map((a) => (
+              <li key={`${a.numero}-${a.variante_id}`}>
+                <span className="em-ligne">
+                  <b className="em-qte tabular-nums">{a.quantite} ×</b>
+                  <span className="em-quoi"><span><b>{a.nom}</b>{a.libelle ? ` · ${a.libelle}` : ""}</span><span className="discret">{a.sku ? <span className="em-ref">{a.sku}</span> : null}{a.sku ? " · " : ""}pour {a.numero}, à {a.vers}</span></span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <Link className="btn btn-second btn-petit bdx-ecran" href={`/gestion/${slug}/stock/envois${ici ? `?lieu=${ici}` : ""}`}><Icone nom="echange" taille={14} /> Noter l&apos;envoi</Link>
+        </section>
+      ) : null}
+
+      {liste && !nCommandes ? null : liste ? (
         <section className="carte bdx-liste" aria-label="Liste de préparation">
           {/* À l'impression, l'en-tête de l'écran disparaît : la feuille garde son titre. */}
-          <h2 className="bdx-liste-imprime">Liste de préparation — {n} colis</h2>
-          <p className="bdx-liste-tete discret">{pieces} pièce{pieces > 1 ? "s" : ""} · {articles.length} article{articles.length > 1 ? "s" : ""} · {n} colis</p>
+          <h2 className="bdx-liste-imprime">Liste de préparation{nomIci ? `, ${nomIci}` : ""} : {nRetraits ? `${nCommandes} commandes` : `${n} colis`}</h2>
+          <p className="bdx-liste-tete discret">{pieces} pièce{pieces > 1 ? "s" : ""} · {articles.length} article{articles.length > 1 ? "s" : ""} · {nRetraits ? `${nCommandes} commande${nCommandes > 1 ? "s" : ""}` : `${n} colis`}</p>
           <ListePreparation articles={articles.map((a) => ({
             cle: `${a.reference}|${a.produit}|${a.declinaison}`, produit: a.produit, declinaison: a.declinaison,
             reference: a.reference, quantite: a.quantite, colis: a.colis, ouPrendre: ouPrendre(a.prises), code: a.reference ? codeDeRef.get(a.reference.toUpperCase()) ?? null : null,

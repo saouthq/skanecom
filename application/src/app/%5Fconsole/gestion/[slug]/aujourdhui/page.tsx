@@ -7,6 +7,7 @@ import { clientSession, exigeMembre, type Role } from "@/lib/console/session";
 import { lieu } from "@/lib/commande";
 import { LIBELLES_RESULTAT, lienAppel, lienWhatsApp, messageConfirmation, telephoneLisible } from "@/lib/gestion/libelles";
 import { DIRECTION } from "@/lib/gestion/tableau";
+import { rappelEnvois, type EtatEnvois } from "@/lib/gestion/envois";
 import { COMPTES, ecranFerme } from "@/lib/gestion/roles";
 import { lienModule, phraseModule, type ModuleAFinir } from "@/lib/gestion/modules";
 import { PEUT_DECIDER_PRO } from "@/lib/gestion/pro";
@@ -161,6 +162,11 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
   // les étapes de commande vides ne se montrent pas.
   const vitrineSeule = Boolean(demandes?.site_vitrine);
   // Les colis refusés qui reviennent (réglage stock.retour_au_colis_revenu) : à remettre en stock en arrivant.
+  // Entre magasins : les pièces promises à une commande d'un autre lieu, et celles qui arrivent (…_envois_entre_magasins).
+  const { data: ev } = boutique.plusieurs_lieux && PREPARER.includes(boutique.role)
+    ? await sb.rpc("gestion_envois_etat", { p_boutique_id: boutique.boutique_id })
+    : { data: null };
+  const envois = rappelEnvois(ev as EtatEnvois | null);
   const { count: retours } = PREPARER.includes(boutique.role)
     ? await sb.from("commandes").select("id", { count: "exact", head: true })
         .eq("boutique_id", boutique.boutique_id).eq("statut", "refusee").eq("stock_reintegre", false)
@@ -200,6 +206,11 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
       // Plusieurs colis : ce qu'il faut sortir des étagères, article par article.
       action2: c.a_preparer > 1 && PREPARER.includes(boutique.role) ? { href: `${base}/bordereaux?etape=a_preparer&vue=liste`, libelle: "Liste de préparation" } : undefined,
     },
+    ...envois.map((x) => ({
+      cle: `envois-${x.cle}`, nombre: x.nombre, icone: (x.cle === "envoyer" ? "echange" : "colis") as NomIcone, href: `${base}/stock/envois`,
+      titre: x.cle === "envoyer" ? (x.nombre > 1 ? "Pièces à envoyer" : "Pièce à envoyer") : (x.nombre > 1 ? "Pièces en route entre magasins" : "Pièce en route entre magasins"),
+      detail: x.cle === "envoyer" ? `${x.texte} : des commandes les y attendent.` : "À leur arrivée, notez-les reçues : leurs commandes seront prêtes.",
+    })),
     {
       cle: "en_livraison", nombre: c.en_livraison, icone: "camion", href: `${base}?etape=expediees`,
       titre: "En route chez le client", enCours: true, alerte: c.en_retard > 0,

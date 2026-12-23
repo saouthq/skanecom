@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { FILTRES_ETAT, MOTIFS, lieuxActifs, lieuxDe, type Lieu } from "@/lib/gestion/stock";
+import { FILTRES_ETAT, MOTIFS, lieuDesReglages, lieuxActifs, lieuxDe, type Lieu } from "@/lib/gestion/stock";
 
 /* La gestion du stock : les lieux d'une boutique (réglage stock.lieux) lus
    par public.gestion_lieux — un faux client de la base note ses appels —,
@@ -80,5 +80,24 @@ describe("MOTIFS : pourquoi le stock a bougé, en mots", () => {
     expect(MOTIFS.transfert).toBe("Transfert entre lieux");
     expect(MOTIFS.perte).toBe("Perte ou vol");
     expect(MOTIFS.casse).toBe("Casse");
+  });
+});
+
+describe("lieuDesReglages : l'adresse de retrait des réglages, c'est quel lieu ?", () => {
+  const SFAX = { id: "s", nom: "Magasin Sfax", ville: null };
+  const GABES = { id: "g", nom: "Magasin Gabès", ville: null };
+  test("sa ville se lit dans le nom du lieu, accents et casse compris (alpha, Mourad N045)", () => {
+    expect(lieuDesReglages([SFAX, GABES], "Sfax")).toBe("s");
+    expect(lieuDesReglages([SFAX, GABES], " gabes ")).toBe("g");
+    expect(lieuDesReglages([SFAX, { id: "sb", nom: "Dépôt Sidi-Bouzid", ville: null }], "Sidi Bouzid")).toBe("sb");
+  });
+  test("la ville déjà écrite d'un lieu passe avant son nom", () => {
+    expect(lieuDesReglages([{ ...SFAX, ville: "Sakiet Ezzit" }, { id: "d", nom: "Dépôt", ville: "Sfax" }], "Sfax")).toBe("d");
+  });
+  test("un seul lieu : c'est lui ; deux possibles, aucun, ou pas d'adresse : l'écran le demande", () => {
+    expect(lieuDesReglages([GABES], "Sfax")).toBe("g");
+    expect(lieuDesReglages([SFAX, { id: "s2", nom: "Dépôt Sfax", ville: null }], "Sfax")).toBeNull();
+    expect(lieuDesReglages([SFAX, GABES], "Tunis")).toBeNull();
+    expect(lieuDesReglages([SFAX, GABES], null)).toBeNull();
   });
 });

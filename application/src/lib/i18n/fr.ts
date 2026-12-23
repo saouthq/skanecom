@@ -17,6 +17,10 @@
 
 import type { Verification } from "@/lib/connexion";
 
+/** Un compte se lit par milliers, comme au backoffice : « 3 057 références », jamais « 3057 » (alpha, Mourad N059). */
+const NOMBRE = new Intl.NumberFormat("fr-FR");
+const nb = (n: number) => NOMBRE.format(n);
+
 export const fr = {
   marque: {
     accueilAria: (nom: string) => `${nom} — accueil`,
@@ -166,7 +170,7 @@ export const fr = {
     appliquer: "Voir les résultats",
     /** La pastille de couleur d'une carte : on entendait « Noir », « Gris », « Noir », sans savoir de quoi (N030). */
     voirEnCouleur: (couleur: string, nom: string) => `${couleur} — ${nom}`,
-    voirResultats: (n: number) => (n > 1 ? `Voir les ${n} résultats` : n === 1 ? "Voir le résultat" : "Aucun résultat"),
+    voirResultats: (n: number) => (n > 1 ? `Voir les ${nb(n)} résultats` : n === 1 ? "Voir le résultat" : "Aucun résultat"),
     rayon: "Rayon",
     /** Libellé d'un axe de variante quand la fiche n'en donne pas. */
     axes: { couleur: "Couleur", taille: "Taille", version: "Version", conditionnement: "Conditionnement" } as Record<string, string>,
@@ -212,18 +216,18 @@ export const fr = {
     /** n = nombre affiché, total = nombre publié */
     compte: (n: number, total: number) =>
       n === total
-        ? `${n} ${n > 1 ? "modèles" : "modèle"}`
-        : `${n} ${n > 1 ? "modèles" : "modèle"} sur ${total}`,
+        ? `${nb(n)} ${n > 1 ? "modèles" : "modèle"}`
+        : `${nb(n)} ${n > 1 ? "modèles" : "modèle"} sur ${nb(total)}`,
     filtresActifs: (n: number) => (n > 1 ? `${n} filtres actifs` : `${n} filtre actif`),
     tousAffiches: (n: number) =>
-      n > 1 ? `Les ${n} modèles correspondant à vos filtres sont affichés.` : "Un seul modèle correspond à vos filtres.",
-    retirerEtVoirTout: (n: number) => `Retirer les filtres et voir les ${n}`,
+      n > 1 ? `Les ${nb(n)} modèles correspondant à vos filtres sont affichés.` : "Un seul modèle correspond à vos filtres.",
+    retirerEtVoirTout: (n: number) => `Retirer les filtres et voir les ${nb(n)}`,
     retirerLeFiltre: (valeur: string) => `Retirer le filtre ${valeur}`,
     /** Compte de modèles d'un rayon, sur la page d'accueil */
-    modeles: (n: number) => (n > 1 ? `${n} modèles` : `${n} modèle`),
+    modeles: (n: number) => (n > 1 ? `${nb(n)} modèles` : `${n} modèle`),
     /** Même compte, dit comme un catalogue technique. */
-    references: (n: number) => (n > 1 ? `${n} références` : `${n} référence`),
-    resultats: (n: number) => (n > 1 ? `${n} résultats` : `${n} résultat`),
+    references: (n: number) => (n > 1 ? `${nb(n)} références` : `${n} référence`),
+    resultats: (n: number) => (n > 1 ? `${nb(n)} résultats` : `${n} résultat`),
     colorisN: (n: number) => `${n} coloris`,
   },
 
@@ -339,7 +343,7 @@ export const fr = {
       `${n > 1 ? `Plus que ${n}` : "Dernière pièce"} en ${valeur.replace(/(?<!\p{L})\p{Lu}(?=\p{Ll})/gu, (x) => x.toLowerCase())}`,
     epuise: "Épuisé pour le moment",
     /** Récapitulatif d'une carte : quantité totale toutes déclinaisons */
-    disponibles: (n: number) => (n > 1 ? `${n} pièces disponibles` : "1 pièce disponible"),
+    disponibles: (n: number) => (n > 1 ? `${nb(n)} pièces disponibles` : "1 pièce disponible"),
   },
 
   livraison: {
@@ -386,7 +390,7 @@ export const fr = {
     tropCourt: "Deux lettres au moins : tapez la suite du mot.",
     resultats: (n: number, q: string) =>
       n > 1
-        ? `${n} pièces trouvées pour « ${q} »`
+        ? `${nb(n)} pièces trouvées pour « ${q} »`
         : n === 1
           ? `Une pièce trouvée pour « ${q} »`
           : `Aucune pièce trouvée pour « ${q} »`,
@@ -395,10 +399,10 @@ export const fr = {
       `Aucune pièce trouvée pour « ${q} », mais ${n > 1 ? `${n} de nos conseils y répondent` : "un de nos conseils y répond"}`,
     /** Rien pour tous les mots : ce qui est montré, avec moins de mots. */
     resultatsElargis: (n: number, q: string, e: string) =>
-      `Rien pour « ${q} » : ${n > 1 ? `${n} pièces` : "une pièce"} pour « ${e} »`,
+      `Rien pour « ${q} » : ${n > 1 ? `${nb(n)} pièces` : "une pièce"} pour « ${e} »`,
     /** Une faute que rien ne rattrape autrement : les noms les plus proches. */
     resultatsProches: (n: number, q: string) =>
-      `Rien pour « ${q} ». ${n > 1 ? `Les ${n} pièces au nom le plus proche` : "La pièce au nom le plus proche"} :`,
+      `Rien pour « ${q} ». ${n > 1 ? `Les ${nb(n)} pièces au nom le plus proche` : "La pièce au nom le plus proche"} :`,
     videTexte:
       "Essayez un mot plus court, ou parcourez un rayon.",
     rayonsAria: "Les rayons de la boutique",
@@ -411,7 +415,7 @@ export const fr = {
     motPourMot: (q: string) => `Chercher « ${q} » mot pour mot`,
     /** Les suggestions pendant la frappe (components/ChampRecherche.tsx). */
     suggestionsAria: "Suggestions",
-    voirTout: (n: number, q: string) => (n > 1 ? `Voir les ${n} résultats pour « ${q} »` : `Voir le résultat pour « ${q} »`),
+    voirTout: (n: number, q: string) => (n > 1 ? `Voir les ${nb(n)} résultats pour « ${q} »` : `Voir le résultat pour « ${q} »`),
     rienPour: (q: string) => `Rien pour « ${q} » : essayez un mot plus court.`,
     annonceSuggestions: (n: number) => (n > 1 ? `${n} suggestions` : n === 1 ? "Une suggestion" : "Aucune suggestion"),
   },
@@ -486,7 +490,7 @@ export const fr = {
     filtrerNote: (n: number, c: number) => `Afficher ${c > 1 ? `les ${c} avis` : "l'avis"} à ${n} étoile${n > 1 ? "s" : ""}`,
     resultat: (filtre: string, n: number) =>
       filtre === "tous" ? `${n} avis` : filtre === "photos" ? `${n} avis avec photos` : `${n} avis à ${filtre} étoile${Number(filtre) > 1 ? "s" : ""}`,
-    lus: (n: number, total: number) => `${n} sur ${total}`,
+    lus: (n: number, total: number) => `${nb(n)} sur ${nb(total)}`,
     voirPlus: (k: number) => `Voir ${k} avis de plus`,
     ajoutes: (k: number) => `${k} avis de plus.`,
     chargement: "Chargement des avis…",

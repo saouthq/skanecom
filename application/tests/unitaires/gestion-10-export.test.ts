@@ -37,15 +37,15 @@ function lireCsv(texte: string): string[][] {
 
 /** La cellule d'une colonne (par sa clé) dans la première ligne de données. */
 function cellule(quoi: string, ligne: Record<string, unknown>, cle: string): string {
-  const [, donnees] = lireCsv(versCsv(quoi, [ligne]));
-  const rang = EXPORTS[quoi].colonnes.findIndex((c) => c.cle === cle);
+  const [titres, donnees] = lireCsv(versCsv(quoi, [ligne]));
+  const rang = titres.indexOf(EXPORTS[quoi].colonnes.find((c) => c.cle === cle)!.titre);
   expect(rang).toBeGreaterThanOrEqual(0);
   return donnees[rang];
 }
 
 describe("EXPORTS — les jeux proposés au téléchargement", () => {
   test("les neuf jeux de l'écran « Vos données » existent, chacun avec un titre et une aide", () => {
-    expect(Object.keys(EXPORTS)).toEqual(["commandes", "articles", "clients", "catalogue", "stock", "sav", "lettre", "versements", "reglements"]);
+    expect(Object.keys(EXPORTS).filter((cle) => !EXPORTS[cle].periode)).toEqual(["commandes", "articles", "clients", "catalogue", "stock", "sav", "lettre", "versements", "reglements"]);
     for (const jeu of Object.values(EXPORTS)) {
       expect(jeu.titre.length).toBeGreaterThan(0);
       expect(jeu.aide.length).toBeGreaterThan(0);
@@ -57,6 +57,10 @@ describe("EXPORTS — les jeux proposés au téléchargement", () => {
     const csv = versCsv("reglements", [{ recu_le: "2026-12-23", client: "Bâtiplus SARL", moyen: "cheque", reference: "0012345", commande: "K-1", montant: 56000, recu_en_tout: 100000, annule_motif: "impaye" }]);
     expect(csv).toContain("23/12/2026;Bâtiplus SARL;;Chèque;0012345;K-1;56,000;100,000;");
     expect(csv).toContain(";Revenu impayé");
+  });
+
+  test("la TVA se télécharge d'un mois à la fois, depuis son écran : hors de « Vos données »", () => {
+    expect(Object.keys(EXPORTS).filter((cle) => EXPORTS[cle].periode)).toEqual(["tva"]);
   });
 
   test("dans un même jeu, deux colonnes ne lisent jamais la même clé ni ne portent le même titre", () => {
@@ -88,8 +92,8 @@ describe("versCsv — la forme du fichier", () => {
 
   test("la première ligne donne les titres des colonnes, séparés par des points-virgules", () => {
     const [tete] = lireCsv(versCsv("commandes", []));
-    expect(tete).toEqual(EXPORTS.commandes.colonnes.map((c) => c.titre));
-    expect(versCsv("articles", [])).toBe(`${BOM}Commande;Date;Statut;Produit;Déclinaison;Référence;Quantité;Prix unitaire;Total\r\n`);
+    expect(tete).toEqual(EXPORTS.commandes.colonnes.filter((c) => !c.si_remplie).map((c) => c.titre));
+    expect(versCsv("articles", [])).toBe(`${BOM}Commande;Date;Statut;Produit;Déclinaison;Référence;Quantité;Prix unitaire;Total;Payé, remise déduite;Paiement\r\n`);
   });
 
   test("sans ligne, il reste les titres seuls", () => {
@@ -99,7 +103,19 @@ describe("versCsv — la forme du fichier", () => {
   test("une ligne de données par enregistrement, dans l'ordre rendu par la base", () => {
     const lignes = lireCsv(versCsv("articles", [{ numero: "SK-2" }, { numero: "SK-1" }, { numero: "SK-3" }]));
     expect(lignes.slice(1).map((l) => l[0])).toEqual(["SK-2", "SK-1", "SK-3"]);
-    for (const l of lignes) expect(l).toHaveLength(EXPORTS.articles.colonnes.length);
+    for (const l of lignes) expect(l).toHaveLength(EXPORTS.articles.colonnes.filter((c) => !c.si_remplie).length);
+  });
+
+  test("un taux, une société : la colonne paraît dès qu'une ligne la remplit, pour toutes, et pas avant", () => {
+    const [titres, avec, sans] = lireCsv(versCsv("commandes", [{ numero: "SK-1", tva_7: 26371, base_7: 376729, tva_19: null }, { numero: "SK-2", base_7: null }]));
+    expect(titres).toContain("TVA 7 %");
+    expect(titres).not.toContain("TVA 19 %");
+    expect(titres).not.toContain("Matricule fiscal");
+    expect(avec[titres.indexOf("TVA 7 %")]).toBe("26,371");
+    expect(sans[titres.indexOf("HT à 7 %")]).toBe("");
+    expect(sans).toHaveLength(titres.length);
+    // Un montant nul est une réponse : la colonne paraît.
+    expect(lireCsv(versCsv("commandes", [{ numero: "SK-3", tva: 0 }]))[0]).toContain("TVA");
   });
 
   test("les accents restent des accents (aucune translittération)", () => {
@@ -181,6 +197,17 @@ describe("versCsv — les codes s'écrivent avec les mots de l'écran", () => {
     expect(cellule("commandes", { paiement: "flouci" }, "paiement")).toBe("En ligne (Flouci)");
   });
 
+  test("ce qui s'est payé au comptoir ou au retrait le dit : ni livreur, ni livraison (alpha, Mourad N053)", () => {
+    const comptoir = { statut: "livree", sur_place: true, mode_livraison: "retrait", paiement: "comptoir" };
+    expect(["statut", "mode_livraison", "paiement"].map((c) => cellule("commandes", comptoir, c))).toEqual(["Vendue au comptoir", "Vendue au comptoir", "Payée au comptoir"]);
+    const retrait = { statut: "livree", sur_place: false, mode_livraison: "retrait", paiement: "retrait" };
+    expect(["statut", "mode_livraison", "paiement"].map((c) => cellule("commandes", retrait, c))).toEqual(["Retirée", "Retrait en magasin", "Payée au retrait"]);
+    expect(cellule("commandes", { sur_place: true, statut: "annulee", mode_livraison: "drone" }, "statut")).toBe("Annulée");
+    expect(cellule("commandes", { mode_livraison: "drone" }, "mode_livraison")).toBe("drone");
+    expect(cellule("tva", { nature: "retour", paiement: "avoir" }, "nature")).toBe("Remboursement");
+    expect(cellule("tva", { nature: "retour", paiement: "avoir" }, "paiement")).toBe("Rendu en avoir");
+  });
+
   test("le statut d'une commande : « livree » → Livrée, « recue » → À confirmer", () => {
     expect(cellule("commandes", { statut: "livree" }, "statut")).toBe("Livrée");
     expect(cellule("commandes", { statut: "recue" }, "statut")).toBe("À confirmer");
@@ -214,7 +241,7 @@ describe("versCsv — les codes s'écrivent avec les mots de l'écran", () => {
   });
 
   test("un code que les mots ne connaissent pas passe tel quel, plutôt que de disparaître", () => {
-    expect(cellule("commandes", { paiement: "virement" }, "paiement")).toBe("virement");
+    expect(cellule("commandes", { paiement: "cheque" }, "paiement")).toBe("cheque");
   });
 });
 

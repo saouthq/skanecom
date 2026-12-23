@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Icone } from "./Icone";
 import { ChoixReglement } from "./ChoixReglement";
-import { RechercheArticle, Vignette } from "./RechercheArticle";
+import { RechercheArticle, Vignette, type StockDit } from "./RechercheArticle";
 import type { Lecture } from "./ScanCode";
 import { direReglement, type Reglement } from "@/lib/reglement";
 import { formatePrix } from "@/lib/prix";
@@ -13,9 +13,12 @@ import { gouvernoratDeVille, telephoneLisible } from "@/lib/commande";
 import { pretDans } from "@/lib/magasins";
 import { jourArrivageCourt } from "@/lib/gestion/arrivages";
 import { quand } from "@/lib/gestion/libelles";
+import { enNombre } from "@/lib/gestion/mots";
 import {
   CANAUX,
   messageSaisie,
+  ouAilleurs,
+  vueDuMagasin,
   type Chiffrage,
   type ClientSaisi,
   type DeclinaisonSaisie,
@@ -55,6 +58,7 @@ export function FormSaisie({
   telephoneInitial,
   cle: cleInitiale,
   auMagasin = false,
+  transfert = null,
 }: {
   base: string;
   saisie: Saisie;
@@ -63,6 +67,8 @@ export function FormSaisie({
   cle: string;
   /** Le rôle Magasin : il vend au comptoir, l'écran s'ouvre là. */
   auMagasin?: boolean;
+  /** Où l'on transfère des pièces d'un magasin à l'autre ; null si la personne ne le fait pas. */
+  transfert?: string | null;
 }) {
   const id = useId();
   // La clé de la première page : un rendu après un refus n'en change pas.
@@ -152,7 +158,21 @@ export function FormSaisie({
   // Pendant un nouveau calcul, le dernier chiffrage reste affiché (le bouton attend).
   const chiffrage = requete === null ? null : (reponse?.chiffrage ?? null);
   const erreurChiffrage = aJour ? reponse.erreur : null;
-  const manqueIci = mode === "comptoir" ? (chiffrage?.lieux?.find((l) => l.id === lieu)?.manquent ?? 0) : 0;
+
+  // Au comptoir, on vend ce que CE magasin a (…_comptoir_du_magasin) : une pièce rangée ailleurs ne part pas avec
+  // le client. À la livraison et au retrait, elle peut venir d'un autre lieu : le stock de la boutique suffit.
+  const tousLesLieux = useMemo(() => saisie.tous_les_lieux ?? [], [saisie.tous_les_lieux]);
+  const surPlace = mode === "comptoir" && lieu !== "" && tousLesLieux.length > 0;
+  const nomLieu = tousLesLieux.find((l) => l.id === lieu)?.nom ?? "";
+  const vue = (d: DeclinaisonSaisie) => vueDuMagasin(tousLesLieux, chiffrage?.par_lieu?.[d.id] ?? d.par_lieu, lieu);
+  // La recherche dit, au comptoir, ce que ce magasin a, puis où sont les autres ; sinon le total, et où il se trouve.
+  const stockDit = (d: DeclinaisonSaisie): StockDit => {
+    const v = vue(d);
+    return surPlace
+      ? { nombre: v.ici, texte: v.ici > 0 ? `${enNombre(v.ici)} ici` : `Pas à ${nomLieu}`, ou: ouAilleurs(v.ailleurs) }
+      : { nombre: d.stock, texte: `${enNombre(d.stock)} en stock`, ou: ouAilleurs([...(v.ici ? [{ nom: nomLieu, n: v.ici }] : []), ...v.ailleurs]) };
+  };
+  const manquentIci = !surPlace ? [] : lignes.filter((l) => { const t = index.get(l.variante_id); return t !== undefined && vue(t.declinaison).ici < l.quantite; });
 
   const ajoute = (t: Trouvee) => {
     setLignes((avant) => {
@@ -167,8 +187,11 @@ export function FormSaisie({
   const scanne = ({ produit, declinaison }: Trouvee): Lecture => {
     const nomLu = `${produit.nom}${declinaison.libelle ? ` · ${declinaison.libelle}` : ""}`;
     if (declinaison.stock <= 0) return { ok: false, texte: `${nomLu} : épuisé, pas ajouté.` };
+    const ici = surPlace ? vue(declinaison) : null;
+    if (ici && ici.ici <= 0) return { ok: false, texte: `${nomLu} : pas à ${nomLieu} (${ouAilleurs(ici.ailleurs)}), pas ajouté.` };
     const deja = dernieres.current.find((l) => l.variante_id === declinaison.id);
     const n = deja ? deja.quantite + 1 : Math.max(1, declinaison.quantite_min);
+    if (ici && n > ici.ici) return { ok: false, texte: `${nomLu} : ${nomLieu} n'en a que ${ici.ici}${ici.ailleurs.length ? ` (${ouAilleurs(ici.ailleurs)})` : ""}, pas une de plus.` };
     if (n > declinaison.stock) return { ok: false, texte: `${nomLu} : ${declinaison.stock} en stock seulement, pas une de plus.` };
     const suivantes = deja
       ? dernieres.current.map((l) => (l === deja ? { ...l, quantite: n } : l))
@@ -203,8 +226,10 @@ export function FormSaisie({
   const lignesChiffrees = new Map((chiffrage?.lignes ?? []).map((l) => [l.variante_id, l]));
   const manque: string[] = [];
   if (!canal) manque.push("d'où vient la commande");
-  if (!numeroComplet(telephone)) manque.push("le numéro du client");
-  if (nom.trim().length < 2) manque.push("son nom");
+  // Au comptoir, un client de passage ne laisse ni numéro ni nom ; un numéro commencé se finit, et veut un nom.
+  const dePassage = mode === "comptoir" && !telephone.trim();
+  if (!dePassage && !numeroComplet(telephone)) manque.push("le numéro du client");
+  if (dePassage ? nom.trim().length === 1 : nom.trim().length < 2) manque.push("son nom");
   if (lignes.length === 0) manque.push("un article au moins");
   if (mode === "domicile") {
     if (adresse.ligne1.trim().length < 3) manque.push("l'adresse");
@@ -215,7 +240,7 @@ export function FormSaisie({
   if (mode === "comptoir" && saisie.lieux?.length && !lieu) manque.push("le magasin où vous vendez");
   const enStock = chiffrage ? chiffrage.complet : true;
   const pret = manque.length === 0 && !calcul && !erreurChiffrage && !remiseIllisible && chiffrage !== null
-    && chiffrage.total_millimes !== null && enStock;
+    && chiffrage.total_millimes !== null && enStock && manquentIci.length === 0;
   const pieces = lignes.reduce((s, l) => s + l.quantite, 0);
   const total = chiffrage?.total_millimes ?? null;
   const aEcheance = Boolean(client?.connu && client.pro && client.echeance);
@@ -258,6 +283,16 @@ export function FormSaisie({
               </label>
             ))}
           </div>
+          {/* Dans quel magasin on vend : dit d'abord, il fait ce qu'on peut vendre. */}
+          {comptoir && saisie.lieux?.length ? (
+            <div className="champ sc-lieu">
+              <label htmlFor={`${id}-lieu`}>Vendue à</label>
+              <select id={`${id}-lieu`} name="lieu" value={lieu} onChange={(e) => setLieu(e.target.value)}>
+                {saisie.lieux.length > 1 ? <option value="">Choisir le magasin…</option> : null}
+                {saisie.lieux.map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}
+              </select>
+            </div>
+          ) : null}
         </fieldset>
 
         {/* 2 · Le client */}
@@ -265,14 +300,14 @@ export function FormSaisie({
           <legend className="sc-titre"><span className="sc-num" aria-hidden="true">2</span> Le client</legend>
           <div className="sc-grille">
             <div className="champ">
-              <label htmlFor={`${id}-tel`}>Numéro du client</label>
-              <input id={`${id}-tel`} name="telephone" type="tel" inputMode="tel" autoComplete="off" required
+              <label htmlFor={`${id}-tel`}>Numéro du client{comptoir ? <> <span className="facultatif">(facultatif)</span></> : null}</label>
+              <input id={`${id}-tel`} name="telephone" type="tel" inputMode="tel" autoComplete="off" required={!comptoir}
                      placeholder="20 123 456" value={telephone} onChange={(e) => setTelephone(chiffresLatins(e.target.value))} />
             </div>
             <div className="champ">
-              <label htmlFor={`${id}-nom`}>Nom</label>
-              <input id={`${id}-nom`} name="nom" autoComplete="off" required maxLength={80}
-                     placeholder="Prénom et nom" value={nom} onChange={(e) => setNom(e.target.value)} />
+              <label htmlFor={`${id}-nom`}>Nom{dePassage ? <> <span className="facultatif">(facultatif)</span></> : null}</label>
+              <input id={`${id}-nom`} name="nom" autoComplete="off" required={!dePassage} maxLength={80}
+                     placeholder={dePassage ? "Client comptoir" : "Prénom et nom"} value={nom} onChange={(e) => setNom(e.target.value)} />
             </div>
             <div className="champ sc-large">
               <label htmlFor={`${id}-email`}>E-mail <span className="facultatif">(facultatif)</span></label>
@@ -280,6 +315,7 @@ export function FormSaisie({
                      value={email} onChange={(e) => setEmail(e.target.value)} />
             </div>
           </div>
+          {dePassage ? <p className="aide sc-passage">Il ne laisse pas son numéro ? Continuez : la vente est au nom de « {nom.trim() || "Client comptoir"} », sans fiche client.</p> : null}
           {client ? (
             <div className={`sc-client${risque === "bloque" || risque === "surveille" ? ` sc-client-${risque}` : ""}`} role="status">
               {client.connu ? (
@@ -354,7 +390,7 @@ export function FormSaisie({
         {/* 3 · Les articles */}
         <fieldset className="carte sc-carte">
           <legend className="sc-titre"><span className="sc-num" aria-hidden="true">3</span> Les articles</legend>
-          <RechercheArticle id={`${id}-recherche`} base={base} produits={saisie.produits} ajoute={ajoute} scanne={scanne} />
+          <RechercheArticle id={`${id}-recherche`} base={base} produits={saisie.produits} ajoute={ajoute} scanne={scanne} stockDit={tousLesLieux.length ? stockDit : undefined} />
 
           {lignes.length === 0 ? (
             <p className="sc-vide discret">Cherchez un article : ↓ ↑ pour choisir, Entrée pour l&apos;ajouter.</p>
@@ -365,10 +401,12 @@ export function FormSaisie({
                 if (!t) return null;
                 const c = lignesChiffrees.get(l.variante_id);
                 const manquant = c ? !c.disponible || c.quantite_disponible < l.quantite : l.quantite > t.declinaison.stock;
+                const ici = surPlace ? vue(t.declinaison) : null;
+                const pasIci = ici !== null && !manquant && ici.ici < l.quantite;
                 const minimum = t.declinaison.quantite_min > 1 && l.quantite < t.declinaison.quantite_min;
                 const libelle = `${t.produit.nom}${t.declinaison.libelle ? `, ${t.declinaison.libelle}` : ""}`;
                 return (
-                  <li key={l.variante_id} className="sc-ligne" data-manque={manquant || minimum ? "" : undefined}>
+                  <li key={l.variante_id} className="sc-ligne" data-manque={manquant || minimum || pasIci ? "" : undefined}>
                     <Vignette image={t.declinaison.image ?? t.produit.image} />
                     <span className="sc-quoi">
                       <b>{t.produit.nom}</b>
@@ -377,6 +415,7 @@ export function FormSaisie({
                         <span className="sc-pre"><Icone nom="calendrier" taille={12} /> Précommande · arrivée vers le {jourArrivageCourt(c.precommande.date_prevue)}</span>
                       ) : null}
                       {manquant ? <span className="sc-alerte">{c?.precommande ? `Il en arrive ${c.quantite_disponible} au plus` : `Plus que ${t.declinaison.stock} en stock`}</span> : null}
+                      {pasIci ? <span className="sc-alerte">{ici.ici ? `${nomLieu} n'en a que ${ici.ici}` : `Pas à ${nomLieu}`}{ici.ailleurs.length ? ` · ${ouAilleurs(ici.ailleurs)}` : ""}</span> : null}
                       {minimum ? <span className="sc-alerte">Vendu par {t.declinaison.quantite_min} au moins</span> : null}
                       {c?.palier ? <span className="sc-palier">Prix par {c.palier} appliqué</span> : null}
                       {c?.lot ? <span className="sc-palier">Pack « {c.lot} » : −{formatePrix(c.remise_lot_millimes ?? 0)}</span> : null}
@@ -406,6 +445,21 @@ export function FormSaisie({
               })}
             </ul>
           )}
+          {/* Ce qui n'est pas ici ne part pas avec le client : ce qu'on peut faire, tout de suite. */}
+          {manquentIci.length ? (
+            <div className="sc-pas-ici" role="status">
+              <p><b>{manquentIci.length > 1 ? `${manquentIci.length} articles ne sont pas à ${nomLieu}` : `Un article n'est pas à ${nomLieu}`} en quantité suffisante.</b> Au comptoir, on ne vend que ce qui est sur place. {manquentIci.length > 1 ? "Retirez-les" : "Retirez-le"} de la vente, ou :</p>
+              <div className="bo-boutons">
+                {saisie.retrait && (magasins.length === 0 || magasins.some((m) => m.id === lieu)) ? (
+                  <button type="button" className="btn btn-second btn-petit" onClick={() => { setMode("retrait"); setMagasin(lieu); }}>
+                    <Icone nom="boutique" taille={14} /> Le client revient la chercher ici
+                  </button>
+                ) : null}
+                <button type="button" className="btn btn-second btn-petit" onClick={() => setMode("domicile")}><Icone nom="camion" taille={14} /> La lui livrer</button>
+                {transfert ? <a className="btn btn-fantome btn-petit" href={`${transfert}?vers=${lieu}`} target="_blank" rel="noopener"><Icone nom="echange" taille={14} /> Elle est déjà ici : la transférer</a> : null}
+              </div>
+            </div>
+          ) : null}
         </fieldset>
 
         {/* 4 · La livraison */}
@@ -426,20 +480,10 @@ export function FormSaisie({
           {comptoir ? (
             <>
             <p className="sc-magasin">
-              <Icone nom="boutique" taille={15} /> {plusTard
+              <Icone nom="boutique" taille={15} /> <span>{plusTard
                 ? "Le client repart avec ses articles : la vente est enregistrée remise, le stock sorti, et son règlement se suit dans Encaissements."
-                : "Le client repart avec ses articles et paie au comptoir : la vente est enregistrée remise et payée, le stock sorti."}
+                : "Le client repart avec ses articles et paie au comptoir : la vente est enregistrée remise et payée, le stock sorti."}</span>
             </p>
-            {saisie.lieux?.length ? (
-              <div className="champ sc-lieu">
-                <label htmlFor={`${id}-lieu`}>Vendue à</label>
-                <select id={`${id}-lieu`} name="lieu" value={lieu} onChange={(e) => setLieu(e.target.value)}>
-                  {saisie.lieux.length > 1 ? <option value="">Choisir…</option> : null}
-                  {saisie.lieux.map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}
-                </select>
-                {manqueIci ? <span className="sc-alerte" role="status">D&apos;après le stock, {manqueIci > 1 ? `${manqueIci} articles n'y sont pas` : "un article n'y est pas"} en quantité suffisante : le manque sera retiré d&apos;un autre lieu.</span> : null}
-              </div>
-            ) : null}
             </>
           ) : mode === "retrait" && magasins.length ? (
             <div className="sc-magasins" role="radiogroup" aria-label="Où le client vient la retirer">
@@ -459,8 +503,8 @@ export function FormSaisie({
             </div>
           ) : mode === "retrait" && saisie.retrait ? (
             <p className="sc-magasin">
-              <Icone nom="boutique" taille={15} /> Le client vient au magasin : {saisie.retrait.adresse}{saisie.retrait.ville ? `, ${saisie.retrait.ville}` : ""}
-              {saisie.retrait.horaires ? <span className="discret"> · {saisie.retrait.horaires}</span> : null}. Sans frais de livraison.
+              <Icone nom="boutique" taille={15} /> <span>Le client vient au magasin : {saisie.retrait.adresse}{saisie.retrait.ville ? `, ${saisie.retrait.ville}` : ""}
+              {saisie.retrait.horaires ? <span className="discret"> · {saisie.retrait.horaires}</span> : null}. Sans frais de livraison.</span>
             </p>
           ) : (
             <div className="sc-grille">

@@ -5,6 +5,7 @@
    ========================================================================== */
 
 import type { Magasin } from "@/lib/commande";
+import type { ChoixLieu } from "@/lib/gestion/lieux";
 
 export type LigneACommander = {
   /** D'où elle vient d'ordinaire (gestion_origine_variantes) : le fournisseur de son dernier arrivage, sinon sa marque. */
@@ -18,6 +19,8 @@ export type LigneACommander = {
   rayon: string | null;
   photo: string | null;
   stock: number;
+  /** Vu d'un lieu : ce que les autres en ont (à faire venir plutôt qu'à commander) ; null pour toute la boutique. */
+  ailleurs?: number | null;
   seuil: number;
   vendus: number;
   attendent: number;
@@ -54,6 +57,9 @@ export type LigneHorsVente = {
 };
 
 export type TableauStock = {
+  /** Le lieu regardé (null : toute la boutique), et ceux qu'on peut choisir (null : le sien seul, ou pas deux lieux). */
+  lieu?: ChoixLieu | null;
+  lieux?: ChoixLieu[] | null;
   chiffres: {
     references: number; pieces: number; valeur_millimes: number; ruptures: number; bas: number; a_commander: number; dormants: number;
     /** Promis à des commandes pas encore parties : encore sur l'étagère, plus à vendre. */
@@ -84,6 +90,8 @@ export type VarianteEtat = {
   /** Ce qu'un arrivage annoncé apporte. */
   attendu: number;
   seuil: number; actif: boolean;
+  /** Vu d'un lieu : il en a déjà eu (sinon, zéro pièce n'est pas une rupture). */
+  tenu?: boolean;
   /** { lieu: quantité à vendre } quand la boutique range son stock en plusieurs lieux. */
   lieux?: Record<string, number>;
 };
@@ -91,7 +99,7 @@ export type ProduitEtat = {
   produit_id: string; nom: string; marque: string | null; rayon: string | null; photo: string | null; publie: boolean;
   stock: number; reserve: number; attendu: number; valeur_millimes: number; variantes: VarianteEtat[];
 };
-export type EtatStock = { total: number; pieces: number; reserve: number; attendu: number; valeur_millimes: number; produits: ProduitEtat[] };
+export type EtatStock = { /** Le lieu dont ce sont les totaux ; null : toute la boutique. */ lieu?: ChoixLieu | null; total: number; pieces: number; reserve: number; attendu: number; valeur_millimes: number; produits: ProduitEtat[] };
 /** Les lieux de stock (réglage stock.lieux, …_lieux_stock.sql). */
 export type Lieu = {
   id: string; nom: string; sert_les_commandes: boolean; recoit_les_arrivages: boolean; pieces: number; references: number;
@@ -108,6 +116,18 @@ export type EtatLieux = {
   retrait_module: boolean;
   retrait_reglages: Magasin | null;
 };
+
+const sansAccent = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/** L'adresse de retrait des réglages est celle d'un de ces lieux : lequel ? Sa ville, déjà écrite, ou lue dans son
+ *  nom (« Magasin Sfax ») ; un lieu seul, c'est lui. null : on ne sait pas, l'écran le demande. */
+export function lieuDesReglages(lieux: Pick<Lieu, "id" | "nom" | "ville">[], ville: string | null | undefined): string | null {
+  if (!ville) return null;
+  if (lieux.length === 1) return lieux[0].id;
+  const v = sansAccent(ville.trim());
+  const trouves = lieux.filter((l) => (l.ville ? sansAccent(l.ville.trim()) === v : sansAccent(l.nom).split(/[^a-z0-9]+/).join(" ").includes(v.replace(/[^a-z0-9]+/g, " "))));
+  return trouves.length === 1 ? trouves[0].id : null;
+}
 
 /** Ce qu'il y a sur l'étagère, version par version et lieu par lieu (gestion_stock_a_corriger) : la fiche le
  *  montre dans des cases, le chiffre retapé passe par l'inventaire. */

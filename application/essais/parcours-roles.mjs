@@ -214,7 +214,7 @@ function modeleDe(chemin) {
 
 // L'écran « introuvable » (gestion/[slug]/not-found.tsx) : pourquoi le propriétaire ne l'ouvre pas.
 const TITRE_INCONNU = "Cet écran n'existe pas ici";
-const FONCTION_ABSENTE = /^\S.* : (fonction coupée|module fermé)$|^Transfert : un seul lieu de stock$/;
+const FONCTION_ABSENTE = /^\S.* : (fonction coupée|module fermé)$|^(Transfert|Entre magasins) : un seul lieu de stock$/;
 
 /* ---------------------------------------------------------------------------
    Ce que la base admet : pour chaque fonction SQL qu'un écran appelle, la
