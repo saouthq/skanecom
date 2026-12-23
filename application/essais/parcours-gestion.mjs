@@ -4538,6 +4538,8 @@ if (section("11")) {
     t.espion(p, nom, (url) => /\/reglages|\/clients/.test(url));
     return [c, p];
   };
+  // Un lieu par son nom exact (celui des autres se lit aussi dans sa liste de gouvernorats).
+  const lieuNomme = (nom) => page.locator(".lx-lieu").filter({ has: page.locator(`.lx-quoi b:text-is("${nom}")`) });
   let retrait = "", colis = "";
 
   await etape("un seul stock : ni lieu ni rôle de magasin à l'écran", async () => {
@@ -4562,27 +4564,27 @@ if (section("11")) {
     await regle("stock.lieux", true);
     await page.goto(`${G}/stock/lieux`, { waitUntil: "networkidle" });
     for (const nom of ["Magasin Sfax", "Magasin Gabès"]) {
-      if (await page.locator(".lx-lieu", { hasText: nom }).count()) continue;
+      if (await lieuNomme(nom).count()) continue;
       await clic(page, page.locator(".lx-nouveau input[name=nom]"));
       await tape(page, nom);
       await envoie(page.locator(".lx-nouveau").getByRole("button", { name: /Ajouter le lieu|Créer le lieu/ }));
     }
     for (const [nom, adresse, ville] of [["Magasin Sfax", "Route de Tunis, km 3", "Sfax"], ["Magasin Gabès", "Avenue Farhat Hached, n° 12", "Gabès"]]) {
-      const l = page.locator(".lx-lieu", { hasText: nom }).first();
+      const l = lieuNomme(nom);
       await clic(page, l.locator(".lx-pli > summary"));
       const f = l.locator('form:has(input[name="action"][value="retrait"])');
       if (!(await f.locator('input[name="ouvert"]').isChecked())) await clic(page, f.locator('input[name="ouvert"]'));
       await f.locator('input[name="adresse"]').fill(adresse);
       await f.locator('input[name="ville"]').fill(ville);
       await envoie(f.getByRole("button", { name: /Enregistrer/ }));
-      verifie(/retrait|enregistr/i.test(await ok()), `« ${nom} » reçoit les clients qui retirent (« ${(await ok()).slice(0, 90)} »)`);
+      verifie((await ok()).includes(`retirer leurs commandes à « ${nom} »`), `« ${nom} » reçoit les clients qui retirent (« ${(await ok()).slice(0, 90)} »)`);
     }
-    const gabes = page.locator(".lx-lieu", { hasText: "Magasin Gabès" }).first();
+    const gabes = lieuNomme("Magasin Gabès");
     await clic(page, gabes.locator(".lx-pli > summary"));
     const d = gabes.locator('form:has(input[name="action"][value="desserte"])');
     if (!(await d.locator('input[value="gabes"]').isChecked())) await clic(page, d.locator('label:has(input[value="gabes"])'));
     await envoie(d.getByRole("button", { name: /Enregistrer/ }));
-    verifie((await texte(page.locator(".lx-lieu", { hasText: "Magasin Gabès" }).first())).includes("Gabès"), `Gabès sert d'abord son gouvernorat (« ${(await ok()).slice(0, 90)} »)`);
+    verifie(/^1 gouvernorat/.test(await ok()), `Gabès sert d'abord son gouvernorat (« ${(await ok()).slice(0, 90)} »)`);
     await capture(page, "gestion-magasins-lieux");
   });
 
@@ -4686,7 +4688,7 @@ if (section("11")) {
     verifie(/Commandes/.test(onglets) && /Vendre/.test(onglets) && /Stock/.test(onglets) && !/Réglages|Clients/.test(onglets), `ses onglets : ${onglets}`);
     await p.goto(`${G}?etape=toutes`, { waitUntil: "networkidle" });
     const numeros = await p.locator(".bo-numero").allInnerTexts();
-    verifie(numeros.includes(retrait) && numeros.includes(colis) && (!sfax || !numeros.includes(sfax.numero)), `il voit les commandes de Gabès, pas celles de Sfax (${numeros.join(", ")})`);
+    verifie(Boolean(retrait && colis) && numeros.includes(retrait) && numeros.includes(colis) && (!sfax || !numeros.includes(sfax.numero)), `il voit les commandes de Gabès, pas celles de Sfax (${numeros.join(", ")})`);
     verifie(await p.locator('nav[aria-label="Par lieu"]').count() === 0, "sans filtre de lieu : il n'en a qu'un");
     if (sfax) {
       await p.goto(`${G}/commandes/${encodeURIComponent(sfax.numero)}`, { waitUntil: "networkidle" });
@@ -4719,6 +4721,11 @@ if (section("11")) {
     // Le retrait : prêt, puis remis.
     await p.goto(`${G}/commandes/${encodeURIComponent(retrait)}`, { waitUntil: "networkidle" });
     verifie(/Magasin Gabès/.test(await texte(p.locator("main"))) && await p.getByRole("button", { name: /^\s*Confirmée/ }).count() === 0, "la commande à retirer chez lui ; il ne la confirme pas à la place des appels");
+    await change(`commandes?boutique_id=eq.${SUD}&numero=eq.${encodeURIComponent(retrait)}`, { statut: "confirmee" }); // (l'appel a confirmé)
+    await p.reload({ waitUntil: "networkidle" });
+    await t.envoie(p, p.getByRole("button", { name: "Prête au retrait" }));
+    await t.envoie(p, p.getByRole("button", { name: "Retirée et payée au comptoir" }));
+    verifie((await lit(`commandes?select=statut&boutique_id=eq.${SUD}&numero=eq.${encodeURIComponent(retrait)}`))[0].statut === "livree", "confirmée, il la prépare, puis la remet au client");
     await c.close();
   });
 
@@ -4753,7 +4760,7 @@ if (section("11")) {
     verifie((await page.locator(".jr-lieu").allInnerTexts()).some((x) => x.includes("Magasin Gabès")), "une colonne pour le lieu de chaque mouvement");
     await capture(page, "gestion-magasins-journal");
     // Les commandes de ce passage sont rangées (annulées à l'écran par l'équipe, d'ordinaire), et les deux personnes s'en vont.
-    for (const n of [retrait, colis]) if (n) await change(`commandes?boutique_id=eq.${SUD}&numero=eq.${encodeURIComponent(n)}`, { statut: "annulee", motif_annulation: "Fin du parcours" });
+    for (const n of [colis]) if (n) await change(`commandes?boutique_id=eq.${SUD}&numero=eq.${encodeURIComponent(n)}`, { statut: "annulee", motif_annulation: "Fin du parcours" });
     await page.goto(`${G}/equipe`, { waitUntil: "networkidle" });
     for (const libelle of ["Magasin", "Comptabilité"]) {
       const m = page.locator(".membre:not(.membre-inactif)").filter({ has: page.locator('select[name="role"]') });

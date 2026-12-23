@@ -75,7 +75,7 @@ export default async function EquipeBoutique({
   // Un lien remis s'affiche seulement si la plateforme le permet (réglage « invitations.lien_affiche ») :
   // éteint, même celui d'avant (son cookie vit un quart d'heure) ne se montre plus.
   const lien = gere && remise === "afficher" ? lienEncoreUtile(lienRemis((await cookies()).get(COOKIE_LIEN)?.value), equipe) : null;
-  const roles = rolesProposes(Boolean(boutique.plusieurs_lieux), equipe.map((m) => m.role));
+  const roles = rolesProposes(Boolean(boutique.plusieurs_lieux), equipe.filter((m) => m.actif).map((m) => m.role));
   // Plusieurs lieux de stock : où chacun travaille (à un seul, rien à dire).
   const lieux = boutique.plusieurs_lieux ? await lieuxDe(sb, boutique.boutique_id) : [];
   const actifs = equipe.filter((m) => m.actif).length;
