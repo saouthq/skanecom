@@ -154,6 +154,9 @@ select pg_temp.ouvre('commun',
   'public.gestion_acces_etat', 'public.gestion_annonces', 'public.gestion_fermer_annonce', 'public.gestion_noms_equipe',
   'public.gestion_ticket', 'public.gestion_tickets', 'public.gestion_tickets_etat', 'private.ticket_exige_membre',
   'public.gestion_veille', 'public.gestion_aujourdhui', 'public.gestion_lieux', 'public.gestion_achats_etat');
+-- (le ticket d'un collègue : réservé, et dit tel, à eux aussi)
+select pg_temp.retouche('private.ticket_de(uuid, integer)',
+  'private.est_membre(p_boutique_id)', 'private.est_membre(p_boutique_id, private.roles_du_volet(''commun''))');
 select pg_temp.retouche('public.gestion_suspension(uuid)',
   'private.est_membre(b.id)', 'private.est_membre(b.id, private.roles_du_volet(''commun''))');
 

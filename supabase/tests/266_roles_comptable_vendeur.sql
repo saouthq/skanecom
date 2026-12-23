@@ -7,7 +7,7 @@
 begin;
 \ir outils.psql
 
-select plan(49);
+select plan(50);
 
 select tests.cree_utilisateur('compta_a'), tests.cree_utilisateur('vendeur_a');
 insert into public.lieux_stock (id, boutique_id, nom, sert_les_commandes, recoit_les_arrivages) values (tests.nouvel_id('lieu'), tests.id('A'), 'Magasin', true, true);
@@ -94,6 +94,7 @@ select is((select count(*) from public.clients), 0::bigint, 'comptabilité : auc
 select is((select count(*) from public.variantes v join public.produits p on p.id = v.produit_id where not p.publie), 0::bigint, 'aucun article hors vitrine');
 select is((select array_agg(r.cle order by r.cle) from public.reglages r), '{legal.raison_sociale,livraison.transporteur}'::text[], 'des réglages, ceux du reçu et du colis seulement');
 select is((select count(*) from public.lieux_stock), 1::bigint, 'le nom des lieux');
+select is((select count(*) from public.reglages_boutique(tests.id('A'))), 0::bigint, 'le catalogue des réglages, non');
 select tests.connecte('vendeur_a');
 select is((select count(*) from public.clients), 0::bigint, 'magasin : aucun client');
 select ok((select count(*) from public.variantes) > 0, 'les articles');
