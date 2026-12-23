@@ -26,10 +26,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ boutique
   const q = (new URL(req.url).searchParams.get("q") ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
   if (q.length < 2) return reponse({ total: 0, produits: [], conseils: [] });
 
-  const [liste, conseils] = await Promise.all([
+  const [exacte, conseils] = await Promise.all([
     listeProduits(cadre.boutique.id, { q }, "pertinence", 1, 6),
     cadre.conseils > 0 ? chercheConseils(cadre.boutique.id, q, 2) : [],
   ]);
+  // Rien : le nom le plus proche (« valize »), comme sur la page.
+  const liste = exacte.total === 0 && conseils.length === 0 && q.length >= 5
+    ? await listeProduits(cadre.boutique.id, { q, approche: true }, "pertinence", 1, 6) : exacte;
   const produits = liste.produits.map((p): Suggestion => {
     const prix = p.variantes.map((v) => v.prix_millimes);
     return {

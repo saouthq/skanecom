@@ -132,6 +132,8 @@ export type CriteresSql = {
   prix_min?: number;
   prix_max?: number;
   q?: string;
+  /** Rien n'a répondu : le nom le plus proche du mot tapé (« valize »). */
+  approche?: boolean;
 };
 
 export type TriSql = "nouveautes" | "selection" | "prix-asc" | "prix-desc" | "nom" | "pertinence";

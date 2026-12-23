@@ -105,9 +105,15 @@ export default async function Recherche({
       if (l.total > 0) { liste = l; elargie = e; break; }
     }
   }
+  // Toujours rien : le nom le plus proche de ce qu'on a tapé (« valize »), dit comme tel.
+  let proche = false;
+  if (!comprise && !affine && liste && liste.total === 0) {
+    const l = await listeProduits(cadre.boutique.id, { q: motsUtiles(requete) ?? requete, approche: true }, "pertinence", 1, 24);
+    if (l.total > 0) { liste = l; proche = true; }
+  }
   const n = liste?.total ?? 0;
   const conseils = await lusConseils;
-  const conseilsDabord = conseils.length > 0 && (n === 0 || elargie !== null);
+  const conseilsDabord = conseils.length > 0 && (n === 0 || elargie !== null || proche);
   const gabarit = cadre.theme.code;
 
   return (
@@ -127,7 +133,7 @@ export default async function Recherche({
           </button>
         </form>
         <p className="recherche-bilan" aria-live="polite">
-          {elargie ? t.recherche.resultatsElargis(n, requete, elargie) : n === 0 && conseils.length > 0 ? t.recherche.resultatsConseils(conseils.length, requete) : liste ? t.recherche.resultats(n, requete) : requete ? t.recherche.tropCourt : t.recherche.invite}
+          {proche ? t.recherche.resultatsProches(n, requete) : elargie ? t.recherche.resultatsElargis(n, requete, elargie) : n === 0 && conseils.length > 0 ? t.recherche.resultatsConseils(conseils.length, requete) : liste ? t.recherche.resultats(n, requete) : requete ? t.recherche.tropCourt : t.recherche.invite}
         </p>
         {requete.length >= 2 && (n > 1 || affine) ? (
           <nav className="recherche-tri" aria-label={t.catalogue.trier}>

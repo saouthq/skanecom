@@ -379,6 +379,9 @@ export const fr = {
     /** Rien pour tous les mots : ce qui est montré, avec moins de mots. */
     resultatsElargis: (n: number, q: string, e: string) =>
       `Rien pour « ${q} » : ${n > 1 ? `${n} pièces` : "une pièce"} pour « ${e} »`,
+    /** Une faute que rien ne rattrape autrement : les noms les plus proches. */
+    resultatsProches: (n: number, q: string) =>
+      `Rien pour « ${q} ». ${n > 1 ? `Les ${n} pièces au nom le plus proche` : "La pièce au nom le plus proche"} :`,
     videTexte:
       "Essayez un mot plus court, ou parcourez un rayon.",
     rayonsAria: "Les rayons de la boutique",
