@@ -26,7 +26,9 @@ import { creeTesteur } from "./testeur.mjs";
       vues par Google ; la boutique dans Google (Search Console : une
       propriété illisible refusée aux Réglages, puis l'écran — ses chiffres
       relevés, ou la marche à suivre avec l'adresse du compte de SkanEcom).
-   9. Tout revient comme avant : les pièces du conteneur ressortent du stock
+   9. Le fichier de la caisse : déposé, ses colonnes reconnues, vérifié,
+      importé en vitrine ; redonné au téléphone (rien ne change), annulé.
+  10. Tout revient comme avant : les pièces du conteneur ressortent du stock
       (un inventaire du lieu), les deux valises retrouvent leur prix
       d'achat, les réglages leur état de départ, le compte du gérant n'a
       plus la double authentification enregistrée par ce passage.
@@ -1045,6 +1047,100 @@ await etape("les trois fiches retrouvent leur texte pour Google d'avant", async 
     await dansGoogle(v.lien, v.titre, v.description);
     verifie(await page.locator("#meta-description").inputValue() === v.description, `${v.lien} : la description d'avant est remise`);
   }
+});
+
+/* ================================================================== */
+console.log("\n== 9. Le fichier de la caisse, importé puis annulé ==");
+
+/* Un export de caisse : latin-1, un titre au-dessus des noms de colonnes, une quantité par lieu, un double, un prix
+   absent, une vente sous l'achat, une ligne TOTAL. */
+const REF = `IMP${ID}`;
+const CAISSE = ["ETAT DES ARTICLES;;;;;;;;", ";;;;;;;;", "CODE ART;DESIGNATION;FAMILLE;PV TTC;PA HT;TVA;QTE MAGASIN;QTE RESERVE;EMPLACEMENT",
+  `${REF}-1;Sac à dos décontracté ${ID};Accessoires ${ID};89,000;41,500;19;4;6;A1`, `${REF}-2;Étiquette de bagage ${ID};Accessoires ${ID};9,900;3,100;19;30;0;B2`,
+  `${REF}-1;Sac à dos décontracté ${ID};Accessoires ${ID};89,000;41,500;19;4;6;A1`, `${REF}-3;Cadenas ${ID};Accessoires ${ID};;5,000;19;2;0;`,
+  `${REF}-4;Housse ${ID};Accessoires ${ID};19,000;25,000;19;-2;0;`, "TOTAL;4 ARTICLES;;;;;;;"].join("\r\n");
+const fichierCaisse = { name: "export-caisse.csv", mimeType: "text/csv", buffer: Buffer.from(CAISSE, "latin1") };
+const sansDebord = (p) => p.evaluate(() => document.documentElement.scrollWidth <= screen.width);
+async function deposeCaisse(p) {
+  await p.goto(`${B}/produits/importer`, { waitUntil: "networkidle" });
+  await p.locator("#fichier").setInputFiles(fichierCaisse);
+  await envoie(p.getByRole("button", { name: "Continuer" }), p);
+}
+
+await etape("depuis le catalogue : le fichier déposé, ses colonnes reconnues", async () => {
+  await page.goto(`${B}/produits`, { waitUntil: "networkidle" });
+  await clic(page, page.getByRole("link", { name: "Importer un fichier" }));
+  await page.waitForURL(/\/produits\/importer$/);
+  await deposeCaisse(page);
+  const colonnes = Object.fromEntries(await page.locator(".imp-colonnes li:not(.imp-colonnes-tete)").evaluateAll((l) =>
+    l.map((x) => [x.querySelector("label").textContent, x.querySelector("select").selectedOptions[0].text])));
+  verifie(colonnes["CODE ART"] === "Référence" && colonnes["PV TTC"] === "Prix de vente TTC" && colonnes["PA HT"] === "Prix d'achat HT" && colonnes["QTE RESERVE"] === "Stock : Réserve",
+    `« CODE ART », « PV TTC », « PA HT », et chaque quantité dans son lieu (${JSON.stringify(colonnes)})`);
+  verifie(colonnes.EMPLACEMENT === "Ignorer cette colonne", "une colonne inconnue est ignorée d'office : l'acheteur ne la lira jamais");
+  await capture(page, "achats-import-colonnes", true);
+  // Un choix qui ne tient pas revient tel quel, avec la phrase.
+  await page.getByLabel("EMPLACEMENT", { exact: true }).selectOption("reference");
+  await envoie(page.getByRole("button", { name: "Vérifier les lignes" }));
+  verifie(/toutes les deux « Référence »/.test(espaces(await page.locator(".message-erreur").innerText())) && await page.getByLabel("EMPLACEMENT", { exact: true }).inputValue() === "reference",
+    "deux colonnes pour la référence : refusé, le choix gardé à l'écran");
+  await page.getByLabel("EMPLACEMENT", { exact: true }).selectOption("ignorer");
+});
+
+await etape("vérifier : ce qui passe, ce qui est refusé, ce qui se regarde", async () => {
+  await envoie(page.getByRole("button", { name: "Vérifier les lignes" }));
+  const chiffres = espaces(await page.locator(".imp-chiffres").innerText());
+  verifie(/^3 lignes à importer 1 à regarder 2 refusées$/.test(chiffres), `« ${chiffres} » : la ligne TOTAL n'est pas un article`);
+  const refus = espaces(await page.locator("section:has(#t-refusees) .imp-lignes").innerText());
+  verifie(/répétée/.test(refus) && /Prix de vente manquant/.test(refus), "le double et le prix manquant sont nommés, avec leur ligne");
+  const signale = espaces(await page.locator(".imp-sortes").innerText());
+  verifie(/sous son prix d'achat/.test(signale) && /Stock négatif/.test(signale), "la vente à perte et le stock négatif se regardent");
+  await capture(page, "achats-import-verifier", true);
+  const [dl] = await Promise.all([page.waitForEvent("download"), clic(page, page.getByRole("link", { name: /Télécharger les 2\s*lignes/ }))]);
+  const csv = await readFile(await dl.path(), "utf8");
+  verifie(csv.startsWith("\uFEFFCODE ART;DESIGNATION") && csv.includes("Motif du refus") && csv.trim().split("\r\n").length === 3, `les refusées, prêtes à corriger (${dl.suggestedFilename()})`);
+});
+
+let produitImporte = "";
+await etape("importer en vitrine : l'article s'y vend, son stock est dans chaque lieu", async () => {
+  await clic(page, page.getByText("En vitrine tout de suite"));
+  await envoie(page.getByRole("button", { name: /Importer les 3\s*lignes/ }));
+  verifie(/C'est importé : 3 nouveaux articles en vitrine\. 2 lignes refusées/.test(espaces(await page.getByRole("status").innerText())), "« C'est importé »");
+  const bilan = espaces(await page.locator(".imp-bilan").innerText());
+  verifie(/Magasin : 34 pièces/.test(bilan) && /Réserve : 6 pièces/.test(bilan), `le bilan dit combien, et où (« ${bilan.slice(-120)} »)`);
+  await page.goto(`${B}/produits?q=${REF}-1`, { waitUntil: "networkidle" });
+  await clic(page, page.locator(".cat-ligne-lien").first());
+  await page.waitForURL(/\/produits\/[0-9a-f-]{36}/);
+  produitImporte = page.url();
+  await onglet(page, "Prix et stock");
+  verifie(await page.locator("input[name=prix_achat]").inputValue() === "41,500", "son prix d'achat est sur la fiche");
+  const v = await page.context().newPage();
+  await v.goto(`${t.adresse("maymar.localhost")}/recherche?q=${encodeURIComponent(`décontracté ${ID}`)}`, { waitUntil: "networkidle" });
+  verifie((await v.locator("main").innerText()).includes("89,000"), "la vitrine le vend, au prix du fichier");
+  await v.close();
+});
+
+await etape("au téléphone : le même fichier est « déjà à jour », puis l'import s'annule", async () => {
+  await deposeCaisse(mobile);
+  verifie(await sansDebord(mobile), "« Vos colonnes » tient dans l'écran d'un téléphone");
+  await capture(mobile, "achats-import-colonnes-telephone", true);
+  await envoie(mobile.getByRole("button", { name: "Vérifier les lignes" }), mobile);
+  verifie(await sansDebord(mobile) && /3 références déjà au catalogue/.test(espaces(await mobile.locator(".imp-faits").innerText())), "« Vérifier » aussi : trois références déjà au catalogue");
+  await capture(mobile, "achats-import-verifier-telephone", true);
+  await envoie(mobile.getByRole("button", { name: /Importer les 3\s*lignes/ }), mobile);
+  verifie(/3 références déjà à jour/.test(espaces(await mobile.getByRole("status").innerText())), "redonné, le même fichier ne change rien");
+  // Le premier import, dans la liste : ce que l'annulation ferait, puis l'annulation.
+  await mobile.goto(`${B}/produits/importer`, { waitUntil: "networkidle" });
+  await clic(mobile, mobile.locator(".imp-derniers a").nth(1));
+  await mobile.waitForURL(/importer\/[0-9a-f-]{36}$/);
+  await clic(mobile, mobile.getByRole("link", { name: "Annuler cet import" }));
+  await mobile.waitForSelector("#t-annulation");
+  verifie(/3 articles créés/.test(espaces(await mobile.locator(".imp-annulation").innerText())), "l'écran dit d'abord ce qui repart : trois articles");
+  await capture(mobile, "achats-import-annuler-telephone", true);
+  await envoie(mobile.getByRole("button", { name: "Oui, annuler l'import" }), mobile);
+  verifie(/Import annulé : 3 articles retirés/.test(espaces(await mobile.locator(".message").first().innerText())), "annulé : les trois articles sont repartis");
+  const r = await page.goto(produitImporte);
+  verifie(r.status() === 404, `la fiche n'existe plus (HTTP ${r.status()})`);
+  await page.goto(`${B}/produits`, { waitUntil: "networkidle" });
 });
 
 /* ================================================================== */

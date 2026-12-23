@@ -9,11 +9,20 @@ import { strFromU8, unzipSync } from "fflate";
    chaînes partagées, chaînes en ligne, nombres, booléens, résultats de
    formule. Mise en forme, dates et fusions sont ignorées.
 
-   Sortie : un tableau de lignes, chaque ligne un tableau de textes, la
-   première ligne étant celle des en-têtes.
+   Un .csv vient d'une caisse, d'un vieil Excel, d'un site : virgule,
+   point-virgule ou tabulation, en UTF-8, en latin-1 (« Ã‰lectricitÃ© » ne doit
+   jamais paraître) ou en UTF-16 (« Texte Unicode » d'Excel).
+
+   Sortie : un tableau de lignes, chaque ligne un tableau de textes. Des lignes
+   de titre peuvent précéder les en-têtes (lib/console/import-colonnes.ts les
+   trouve).
    ========================================================================== */
 
 export type Lignes = string[][];
+
+/** Le poids d'un fichier accepté, et la phrase qui le dit au-delà. */
+export const POIDS_FICHIER_MAX = 5 * 1024 * 1024;
+export const FICHIER_TROP_LOURD = "Fichier trop lourd : 5 Mo au plus. Ne gardez que la feuille des articles, sans images, ou découpez-le.";
 
 const LIMITE_OCTETS_DECOMPRESSES = 50 * 1024 * 1024;
 
@@ -95,6 +104,8 @@ export function litXlsx(octets: Uint8Array): Lignes {
       if (type === "s" && v !== undefined) valeur = partagees[Number(v)] ?? "";
       else if (type === "inlineStr") valeur = texteDe(contenu);
       else if (type === "b") valeur = v === "1" ? "oui" : "non";
+      // Un code-barres gardé en nombre (« 6.191234100712E12 ») : ses chiffres, tant qu'ils y sont tous.
+      else if (v !== undefined && type === "n" && /e/i.test(v) && Number.isSafeInteger(Number(v))) valeur = String(Number(v));
       else if (v !== undefined) valeur = entites(v);
       cellules[ref ? colonne(ref) : cellules.length] = valeur;
     }
@@ -106,12 +117,32 @@ export function litXlsx(octets: Uint8Array): Lignes {
   return lignes;
 }
 
-/** CSV : virgule ou point-virgule (Excel en français exporte en « ; »),
- *  guillemets doublés, retours à la ligne dans une cellule entre guillemets. */
+/** Le séparateur d'un CSV : celui qui revient autant de fois sur le plus de lignes (un titre au-dessus des
+ *  en-têtes n'en a pas). Le point-virgule et la tabulation passent d'abord : un prix s'écrit « 4,500 », et la
+ *  virgule serait sur toutes les lignes. */
+function separateurDe(texte: string): string {
+  const lignes = texte.split(/\r\n|\n|\r/, 60).map((l) => l.replace(/"[^"]*"/g, "")).filter((l) => l.trim() !== "");
+  const regularite = (signe: string) => {
+    const comptes = new Map<number, number>();
+    for (const l of lignes) {
+      const n = l.split(signe).length - 1;
+      if (n > 0) comptes.set(n, (comptes.get(n) ?? 0) + 1);
+    }
+    return Math.max(0, ...comptes.values());
+  };
+  const [point, tabulation, virgule] = [regularite(";"), regularite("\t"), regularite(",")];
+  const [signe, sur] = tabulation > point ? ["\t", tabulation] : [";", point];
+  return sur > 0 && (sur * 2 >= lignes.length || sur >= virgule) ? signe : ",";
+}
+
+/** CSV : virgule, point-virgule (Excel en français) ou tabulation, guillemets
+ *  doublés, retours à la ligne dans une cellule entre guillemets. */
 export function litCsv(texte: string): Lignes {
-  const sansBom = texte.replace(/^﻿/, "");
-  const premiere = sansBom.split(/\r?\n/, 1)[0] ?? "";
-  const separateur = (premiere.match(/;/g)?.length ?? 0) > (premiere.match(/,/g)?.length ?? 0) ? ";" : ",";
+  let sansBom = texte.replace(/^﻿/, "");
+  // « sep=; » : la ligne qu'Excel lit pour connaître le séparateur ; elle garde sa place, vide.
+  const annonce = /^"?sep=(.)"?(?=\r|\n)/i.exec(sansBom);
+  if (annonce) sansBom = sansBom.slice(annonce[0].length);
+  const separateur = annonce?.[1] ?? separateurDe(sansBom);
   const lignes: Lignes = [];
   let ligne: string[] = [];
   let cellule = "";
@@ -133,9 +164,31 @@ export function litCsv(texte: string): Lignes {
   return lignes;
 }
 
+/* Les 32 signes que Windows ajoute au latin-1 (€, œ, les apostrophes courbes). Écrits ici : le décodeur
+   « windows-1252 » de l'hébergeur (Workers) n'est pas garanti, et les confondait avec du latin-1. */
+const WINDOWS_1252 = "€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ";
+
+/** Les octets d'un fichier texte → son texte : UTF-8 s'il en est, sinon le latin-1 de Windows (une caisse, un
+ *  vieil Excel), où chaque octet est une lettre ; UTF-16 s'il s'annonce. */
+export function decode(octets: Uint8Array): string {
+  if (octets[0] === 0xff && octets[1] === 0xfe) return new TextDecoder("utf-16le").decode(octets);
+  if (octets[0] === 0xfe && octets[1] === 0xff) return new TextDecoder("utf-16be").decode(octets);
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(octets);
+  } catch {
+    let texte = "";
+    for (const o of octets) texte += o >= 0x80 && o < 0xa0 ? WINDOWS_1252[o - 0x80] : String.fromCharCode(o);
+    return texte;
+  }
+}
+
 /** Le bon lecteur selon le contenu (un .xlsx commence par « PK », la
  *  signature zip), pas selon le nom du fichier. */
 export function litTableur(octets: Uint8Array): Lignes {
   if (octets[0] === 0x50 && octets[1] === 0x4b) return litXlsx(octets);
-  return litCsv(new TextDecoder("utf-8").decode(octets));
+  // L'ancien .xls (avant 2007), un PDF, une image : on dit quoi faire, au lieu de lire du bruit.
+  if (octets[0] === 0xd0 && octets[1] === 0xcf) throw new Error("C'est un ancien fichier Excel (.xls). Ouvrez-le, puis « Enregistrer sous » : Classeur Excel (.xlsx)");
+  const texte = decode(octets);
+  if (texte.startsWith("%PDF") || texte.slice(0, 2000).includes("\u0000")) throw new Error("Ce n'est pas un tableau : il faut un fichier Excel (.xlsx) ou CSV");
+  return litCsv(texte);
 }

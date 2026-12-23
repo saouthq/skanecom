@@ -92,6 +92,17 @@ const CATALOGUE = [
   ["Disque à tronçonner 125 mm", "DT125-B10", 39, "", 40, "Consommables > Disques", "", "", "0,5", "", "Boîte de 10"],
 ];
 
+/* L'import, de la page de dépôt à la vérification : le fichier, ses colonnes (`axes` : celles que l'acheteur
+   choisira — une colonne inconnue est ignorée, jamais devinée), puis « Vérifier les lignes ». */
+async function verifieImport(page, name, lignes, axes = []) {
+  await page.locator("#fichier").setInputFiles({ name, mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: classeur(lignes) });
+  await clic(page, page.getByRole("button", { name: "Continuer" }));
+  await page.waitForURL(/\/import\/[0-9a-f-]{36}$/);
+  await page.waitForLoadState("networkidle");
+  for (const nom of axes) await page.getByLabel(nom, { exact: true }).selectOption("axe");
+  await envoie(page, page.getByRole("button", { name: "Vérifier les lignes" }));
+}
+
 /* Les fichiers déposés (relais local, qui tient lieu de R2). */
 async function fichierLocal(chemin) {
   const r = await fetch(`http://127.0.0.1:54321/fichiers/${chemin}`);
@@ -890,40 +901,42 @@ await etape("importer un catalogue : un fichier avec des erreurs", async () => {
   const fautif = CATALOGUE.map((l) => [...l]);
   fautif[1][1] = "PP18-SEULE";          // référence en double
   fautif[3][2] = "trente-neuf";        // prix illisible
-  await page.locator("#fichier").setInputFiles({
-    name: "catalogue-outillage.xlsx",
-    mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    buffer: classeur([ENTETES, ...fautif]),
-  });
-  await clic(page, page.getByRole("button", { name: "Vérifier le fichier" }));
+  await page.locator("#fichier").setInputFiles({ name: "catalogue-outillage.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: classeur([ENTETES, ...fautif]) });
+  await clic(page, page.getByRole("button", { name: "Continuer" }));
   await page.waitForURL(/\/import\/[0-9a-f-]{36}$/);
   await page.waitForLoadState("networkidle");
-  const erreurs = await page.locator("#t-erreurs").locator("..").locator("tbody tr").allInnerTexts();
-  verifie(erreurs.some((e) => e.startsWith("3") && e.includes("en double")) && erreurs.some((e) => e.startsWith("5") && e.includes("Prix illisible")),
-    `le rapport cite chaque erreur avec la ligne du tableur : ${erreurs.map((e) => e.replace(/\s+/g, " ")).join(" | ")}`);
-  verifie(await page.getByRole("button", { name: /^Importer/ }).count() === 0, "avec des erreurs, aucun bouton pour importer");
-  await capture(page, "console-import-erreurs", true);
+  const choix = async (nom) => page.getByLabel(nom, { exact: true }).evaluate((s) => s.selectedOptions[0].text);
+  verifie((await choix("Référence")) === "Référence" && (await choix("Prix")) === "Prix de vente TTC" && (await choix("Poids (kg)")) === "Poids en kg"
+    && (await choix("Tension")) === "Ignorer cette colonne", "les colonnes se rapprochent toutes seules ; « Tension », inconnue, est ignorée d'office");
+  await capture(page, "console-import-colonnes", true);
+  await page.getByLabel("Tension", { exact: true }).selectOption("axe");
+  await page.getByLabel("Conditionnement", { exact: true }).selectOption("axe");
+  await envoie(page, page.getByRole("button", { name: "Vérifier les lignes" }));
+  const refusees = await page.locator("section:has(#t-refusees) .imp-lignes li").allInnerTexts();
+  verifie(refusees.some((e) => e.startsWith("Ligne 3") && e.includes("en double")) && refusees.some((e) => e.startsWith("Ligne 5") && e.includes("Prix illisible")),
+    `chaque ligne refusée est citée avec son numéro : ${refusees.map((e) => e.replace(/\s+/g, " ")).join(" | ")}`);
+  verifie(await page.getByRole("button", { name: /Importer les 2 lignes/ }).count() === 1, "les deux bonnes lignes peuvent passer sans elles");
+  const [dl] = await Promise.all([page.waitForEvent("download"), clic(page, page.getByRole("link", { name: /Télécharger les 2 lignes/ }))]);
+  const csv = readFileSync(await dl.path(), "utf8");
+  verifie(dl.suggestedFilename() === "catalogue-outillage-a-corriger.csv" && csv.split("\r\n").length === 4 && /Motif du refus/.test(csv) && /trente-neuf/.test(csv),
+    `les refusées se téléchargent, comme dans le fichier, avec leur motif (${dl.suggestedFilename()})`);
+  await capture(page, "console-import-refusees", true);
 });
 
 await etape("importer un catalogue : le fichier corrigé", async () => {
-  await clic(page, page.getByRole("link", { name: "vérifiez-le de nouveau" }));
+  await clic(page, page.getByRole("link", { name: "Importer un autre fichier" }));
   await page.waitForURL(/\/import$/);
-  await page.locator("#fichier").setInputFiles({
-    name: "catalogue-outillage.xlsx",
-    mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    buffer: classeur([ENTETES, ...CATALOGUE]),
-  });
-  await clic(page, page.getByRole("button", { name: "Vérifier le fichier" }));
-  await page.waitForURL(/\/import\/[0-9a-f-]{36}$/);
   await page.waitForLoadState("networkidle");
+  await verifieImport(page, "catalogue-outillage.xlsx", [ENTETES, ...CATALOGUE], ["Tension", "Conditionnement"]);
   const texte = await page.locator("main").innerText();
-  verifie(/2\s+produits nouveaux/.test(texte) && texte.includes("Rayons créés : Consommables, Disques, Outillage, Perceuses"),
-    "le rapport annonce 2 produits nouveaux et les 4 rayons à créer");
-  verifie(texte.includes("529,000") && texte.includes("Kit 2 batteries"), "l'aperçu montre les prix et les axes lus dans le fichier");
+  verifie(/2\s+nouveaux articles, 4\s+références/.test(texte) && /Créer les 4\s*rayons[^\n]*Consommables, Consommables › Disques, Outillage, Outillage › Perceuses/.test(texte),
+    "l'écran annonce 2 articles nouveaux et les 4 rayons à créer");
+  verifie(texte.includes("529,000") && texte.includes("Kit 2 batteries"), "l'aperçu montre les prix et les déclinaisons lus dans le fichier");
   await capture(page, "console-import-rapport", true);
-  await envoie(page, page.getByRole("button", { name: /^Importer 2 produits \(4 variantes\)/ }));
-  await page.waitForURL(new RegExp(`/boutiques/${SLUG}\\?ok=`));
-  verifie((await page.getByRole("status").innerText()).includes("Catalogue importé : 2 produits, 4 variantes"), "la console confirme l'import");
+  await clic(page, page.getByText("En vitrine tout de suite"));
+  await envoie(page, page.getByRole("button", { name: /Importer les 4\s*lignes/ }));
+  verifie(/C'est importé : 2\s+nouveaux articles en vitrine/.test(await page.getByRole("status").innerText()), "la console confirme l'import");
+  await page.goto(`${CONSOLE}/boutiques/${SLUG}`, { waitUntil: "networkidle" });
   verifie(/Produits 2 Publiés 2 Variantes 4 Rayons 4/.test((await page.locator("section:has(#t-catalogue)").innerText()).replace(/\s+/g, " ")),
     "la fiche de la boutique compte le nouveau catalogue");
 });
@@ -1343,19 +1356,12 @@ await etape("le support définit une caractéristique ; l'import remplit la fich
   // Puis, dans la console, le même fichier avec la colonne « Puissance (W) ».
   await page.goto(`${CONSOLE}/boutiques/${SLUG}/import`, { waitUntil: "networkidle" });
   const puissances = { "PP18-SEULE": "710 W", "PP18-KIT": "710" };
-  await page.locator("#fichier").setInputFiles({
-    name: "catalogue-outillage-puissance.xlsx",
-    mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    buffer: classeur([[...ENTETES, "Puissance (W)"], ...CATALOGUE.map((l) => [...l, puissances[l[1]] ?? ""])]),
-  });
-  await clic(page, page.getByRole("button", { name: "Vérifier le fichier" }));
-  await page.waitForURL(/\/import\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await verifieImport(page, "catalogue-outillage-puissance.xlsx", [[...ENTETES, "Puissance (W)"], ...CATALOGUE.map((l) => [...l, puissances[l[1]] ?? ""])], ["Tension", "Conditionnement"]);
   const texte = await page.locator("main").innerText();
-  verifie(/Fiche technique : Puissance · 1 produit/.test(texte), "le rapport reconnaît la colonne comme la fiche technique, pas comme un axe");
+  verifie(/1\s+fiche technique : Puissance/.test(texte), "le rapport reconnaît la colonne comme la fiche technique, pas comme un axe");
   verifie(/710\sW/.test(await page.locator("section:has(#t-apercu)").innerText()), "l'aperçu montre la puissance avec son unité");
-  await envoie(page, page.getByRole("button", { name: /^Importer 2 produits/ }));
-  await page.waitForURL(new RegExp(`/boutiques/${SLUG}\\?ok=`));
+  await envoie(page, page.getByRole("button", { name: /Importer les 4\s*lignes/ }));
+  verifie(/C'est importé/.test(await page.getByRole("status").innerText()), "importé");
   const vitrine = await ctx.newPage();
   await vitrine.goto(`${VITRINE}/categorie/perceuses/puissance=710`, { waitUntil: "networkidle" });
   const liste = await vitrine.locator("main").innerText();
@@ -1366,33 +1372,19 @@ await etape("le support définit une caractéristique ; l'import remplit la fich
   // déclinaison (un téléphone en 128 Go et en 256 Go), pas une fiche technique. Vérifié, pas importé.
   await page.goto(`${CONSOLE}/boutiques/${SLUG}/import`, { waitUntil: "networkidle" });
   const deux = { "PP18-SEULE": "710 W", "PP18-KIT": "850 W" };
-  await page.locator("#fichier").setInputFiles({
-    name: "catalogue-outillage-deux-puissances.xlsx",
-    mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    buffer: classeur([[...ENTETES, "Puissance (W)"], ...CATALOGUE.map((l) => [...l, deux[l[1]] ?? ""])]),
-  });
-  await clic(page, page.getByRole("button", { name: "Vérifier le fichier" }));
-  await page.waitForURL(/\/import\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await verifieImport(page, "catalogue-outillage-deux-puissances.xlsx", [[...ENTETES, "Puissance (W)"], ...CATALOGUE.map((l) => [...l, deux[l[1]] ?? ""])], ["Tension", "Conditionnement"]);
   const rapport = await page.locator("main").innerText();
   const colonnes = await page.locator("section:has(#t-apercu) th").allInnerTexts();
-  verifie(!/Fiche technique : Puissance/.test(rapport) && colonnes.some((c) => /^Puissance$/i.test(c.trim())) && /850\sW/.test(rapport),
+  verifie(!/fiche technique : Puissance/.test(rapport) && colonnes.some((c) => /^Puissance$/i.test(c.trim())) && /850\sW/.test(rapport),
     `deux valeurs pour un même produit : la colonne devient une déclinaison (colonnes : ${colonnes.join(", ")})`);
   // Le même nom de sous-rayon sous deux parents (« Femme > Mocassins », « Homme > Mocassins ») : l'ordinaire
   // d'une boutique de mode. L'import l'accepte (il le refusait), et garde deux rayons. Vérifié, pas importé.
   await page.goto(`${CONSOLE}/boutiques/${SLUG}/import`, { waitUntil: "networkidle" });
-  await page.locator("#fichier").setInputFiles({
-    name: "catalogue-deux-mocassins.xlsx",
-    mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    buffer: classeur([["Produit", "Référence", "Prix", "Rayon", "Pointure"],
+  await verifieImport(page, "catalogue-deux-mocassins.xlsx", [["Produit", "Référence", "Prix", "Rayon", "Pointure"],
       ["Mocassin Dame", "MOC-F-38", 189, "Femme > Mocassins", 38], ["Mocassin Dame", "MOC-F-39", 189, "Femme > Mocassins", 39],
-      ["Mocassin Monsieur", "MOC-H-42", 219, "Homme > Mocassins", 42], ["Mocassin Monsieur", "MOC-H-43", 219, "Homme > Mocassins", 43]]),
-  });
-  await clic(page, page.getByRole("button", { name: "Vérifier le fichier" }));
-  await page.waitForURL(/\/import\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+      ["Mocassin Monsieur", "MOC-H-42", 219, "Homme > Mocassins", 42], ["Mocassin Monsieur", "MOC-H-43", 219, "Homme > Mocassins", 43]], ["Pointure"]);
   const mode = await page.locator("main").innerText();
-  verifie(!/apparaît sous deux rayons/.test(mode) && /Rayons créés[^\n]*Femme[^\n]*Homme/.test(mode) && (await page.getByRole("button", { name: /^Importer 2 produits/ }).count()) === 1
+  verifie(/Créer les 4\s*rayons[^\n]*Femme[^\n]*Homme/.test(mode) && (await page.getByRole("button", { name: /Importer les 4\s*lignes/ }).count()) === 1
     && /Homme\s*›\s*Mocassins/.test(mode),
     "« Femme > Mocassins » et « Homme > Mocassins » dans le même fichier : accepté, deux rayons distincts");
 });

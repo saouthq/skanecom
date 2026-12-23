@@ -1,55 +1,64 @@
 import { chiffresLatins } from "@/lib/chiffres";
 import { CODE_BARRES } from "@/lib/gestion/codes";
+import type { Colonne } from "./import-colonnes";
 import type { Lignes } from "./tableur";
 
 /* ============================================================================
-   L'IMPORT DE CATALOGUE — du tableur du client aux lignes que la base sait
-   vérifier puis appliquer (public.console_preparer_import / _appliquer_).
+   L'IMPORT DE CATALOGUE — du fichier du commerçant aux lignes que la base sait
+   vérifier puis appliquer (migration 134220 : private.import_preparer).
 
-   FORMAT : une ligne par VARIANTE (une référence), le nom du produit répété
-   sur chaque ligne de ses variantes. Les en-têtes sont reconnus sous leurs
-   noms usuels, accents et majuscules indifférents :
+   Le même moteur sert le backoffice (Produits → « Importer un fichier ») et la
+   console. Les colonnes sont choisies avant (lib/console/import-colonnes.ts) ;
+   ici chaque ligne se lit d'après ce choix.
 
-     Produit · Référence · Code-barres · Prix · Prix barré · Stock · Rayon ·
-     Marque · Description · Poids · Publié
-
-   Le code-barres (« EAN », « GTIN », « UPC ») est celui du fabricant : la
-   douchette et la caméra du backoffice le lisent, le flux Google le reprend.
-
-   Une colonne qui porte le nom d'une CARACTÉRISTIQUE de la boutique (B9 :
-   « Puissance », « Puissance (W) ») remplit la fiche technique du produit :
-   une valeur par produit, vérifiée (un nombre pour un nombre, l'unité ôtée).
-
-   TOUTE AUTRE COLONNE est un axe de variante, sous son propre nom :
-   « Couleur », « Taille », « Tension », « Conditionnement »…
+   FORMAT : une ligne par ARTICLE vendu (une référence). Un produit à plusieurs
+   déclinaisons répète son nom sur chacune de ses lignes.
 
    · Rayon : « Outillage > Perceuses » crée ou retrouve le rayon et son parent
      (trois niveaux au plus, comme au backoffice).
-   · Prix en dinars : 189 · 189,000 · 189.5 · « 1 234,500 TND ».
-   · Poids en grammes, ou en kg si l'en-tête ou la cellule le dit.
-   · Une cellule vide ne remplace rien : on peut réimporter un fichier
-     partiel (prix et stock seulement) sans effacer les descriptions.
+   · Prix en dinars : 189 · 189,000 · 189.5 · « 1 234,500 TND ». TTC, sauf si
+     la colonne est choisie « Prix de vente HT ».
+   · Une cellule vide ne remplace rien : un fichier « référence + poids » suffit.
+   · Ce qui empêche de vendre l'article (pas de référence, prix illisible) est
+     une ERREUR : la ligne est refusée. Le reste (code-barres tronqué, stock
+     négatif, poids illisible) est une ALERTE : la cellule est laissée de côté,
+     l'article passe.
    ========================================================================== */
 
 export type LigneImport = {
   ligne: number;
   produit: string;
   produit_slug: string;
+  /** L'adresse de la fiche (un export de la boutique repris) : elle désigne le produit, son nom peut changer. */
+  adresse: string;
   reference: string;
   /** Le code-barres du fabricant (EAN, UPC…), s'il est dans le fichier. */
   code_barres: string | null;
   prix_millimes: number | null;
+  /** Un prix de vente donné hors taxe : la base en fait le TTC, au taux de l'article. */
+  prix_ht_millimes: number | null;
   prix_barre_millimes: number | null;
+  prix_pro_millimes: number | null;
+  /** Hors taxe, comme partout au backoffice. */
+  prix_achat_millimes: number | null;
+  tva: number | null;
   stock: number | null;
+  /** Le stock dit déjà ce qui reste à vendre (notre export) : les pièces promises n'en sont pas à retirer. */
+  stock_a_vendre: boolean;
+  /** Le stock de chaque lieu, par identifiant. */
+  stock_lieux: Record<string, number>;
+  seuil: number | null;
   rayon: { slug: string; nom: string }[];
   marque: string | null;
   description: string | null;
   poids_grammes: number | null;
   publie: boolean | null;
+  en_vente: boolean | null;
   options: Record<string, string>;
   /** La fiche technique (B9), par clé de caractéristique. */
   caracteristiques: Record<string, string>;
   erreurs: string[];
+  alertes: string[];
 };
 
 export type Axe = { cle: string; label: string; position: number };
@@ -57,34 +66,14 @@ export type Axe = { cle: string; label: string; position: number };
 /** Une caractéristique de la boutique (public.attributs), telle que l'import la reconnaît. */
 export type AttributImport = { cle: string; label: string; unite: string | null; type: "texte" | "nombre" };
 
-export type Lecture = { lignes: LigneImport[]; axes: Axe[]; caracteristiques: AttributImport[]; erreurs: string[] };
+export type Lecture = { lignes: LigneImport[]; axes: Axe[]; erreurs: string[] };
 
 export const LIMITE_LIGNES = 5000;
-
-type Champ = "produit" | "reference" | "code_barres" | "prix" | "prix_barre" | "stock" | "rayon" | "marque" | "description" | "poids" | "publie";
-
-const SYNONYMES: Record<Champ, string[]> = {
-  produit: ["produit", "nom", "nom du produit", "designation", "article", "libelle"],
-  reference: ["reference", "ref", "sku", "code", "code article", "reference article"],
-  code_barres: ["code-barres", "code barres", "code-barre", "code barre", "codebarre", "codes-barres", "ean", "ean13", "ean-13", "ean 13", "gtin", "upc", "barcode"],
-  prix: ["prix", "prix ttc", "prix tnd", "prix de vente", "prix (tnd)", "prix ttc (tnd)"],
-  prix_barre: ["prix barre", "ancien prix", "prix avant remise", "prix barre (tnd)"],
-  stock: ["stock", "quantite", "qte", "quantite en stock"],
-  rayon: ["rayon", "categorie", "famille", "rayon > sous-rayon"],
-  marque: ["marque"],
-  description: ["description", "descriptif"],
-  poids: ["poids", "poids (g)", "poids g", "poids (kg)", "poids kg"],
-  publie: ["publie", "en ligne", "visible", "publier"],
-};
 
 export function sansAccents(texte: string): string {
   // Les ligatures ne se décomposent pas : « Œuf » donnait « uf ».
   return texte.normalize("NFD").replace(/[̀-ͯ]/g, "")
     .replace(/œ/g, "oe").replace(/Œ/g, "Oe").replace(/æ/g, "ae").replace(/Æ/g, "Ae").replace(/ß/g, "ss");
-}
-
-function entete(texte: string): string {
-  return sansAccents(texte).toLowerCase().replace(/[_]+/g, " ").replace(/\s+/g, " ").trim();
 }
 
 export function slug(texte: string, max = 80): string {
@@ -115,11 +104,10 @@ export function millimes(texte: string): number | null {
   return Math.round(Number(t) * 1000);
 }
 
-function entier(texte: string): number | null {
-  const t = chiffresLatins(texte).replace(/[\s  ]/g, "").replace(",", ".");
-  if (t === "") return null;
-  if (!/^\d+(\.0+)?$/.test(t)) return NaN;
-  return Number.parseInt(t, 10);
+/** Un nombre de pièces, négatif compris (une caisse en a) ; `undefined` s'il ne l'est pas. */
+function quantite(texte: string): number | undefined {
+  const t = chiffresLatins(texte).replace(/[\s\u00a0\u202f]/g, "").replace("−", "-").replace(",", ".");
+  return /^-?\d{1,7}(\.0+)?$/.test(t) ? Number.parseInt(t, 10) : undefined;
 }
 
 function booleen(texte: string): boolean | null {
@@ -130,12 +118,14 @@ function booleen(texte: string): boolean | null {
   return null;
 }
 
-/** Les en-têtes sous lesquels on reconnaît une caractéristique : son nom,
- *  avec ou sans son unité (« Puissance », « Puissance (W) », « Puissance W »). */
-function entetesDe(a: AttributImport): string[] {
-  const noms = [a.label, a.cle.replace(/_/g, " ")];
-  if (a.unite) noms.push(`${a.label} (${a.unite})`, `${a.label} ${a.unite}`, `${a.label} en ${a.unite}`);
-  return noms.map(entete);
+/** Un taux de TVA : « 19 », « 19 % », « 0,19 », « exonéré » ; vide → null, inconnu → NaN. */
+function taux(texte: string): number | null {
+  const t = sansAccents(chiffresLatins(texte)).toLowerCase().replace(/tva|%|\s/g, "").replace(",", ".");
+  if (t === "") return null;
+  if (/^exo/.test(t)) return 0;
+  const n = /^\d+(\.\d+)?$/.test(t) ? Number(t) : Number.NaN;
+  const pourcent = n > 0 && n < 1 ? Math.round(n * 100) : n;
+  return ([19, 13, 7, 0] as number[]).includes(pourcent) ? pourcent : Number.NaN;
 }
 
 /** La valeur d'une cellule pour une caractéristique : un nombre s'écrit
@@ -148,163 +138,163 @@ export function valeurCaracteristique(v: string, a: AttributImport): string | un
   return /^-?\d{1,9}(\.\d{1,4})?$/.test(t) ? t : undefined;
 }
 
-export function lisLignes(tableau: Lignes, attributs: AttributImport[] = []): Lecture {
-  const erreurs: string[] = [];
-  const iEntete = tableau.findIndex((l) => l.some((c) => c.trim() !== ""));
-  if (iEntete === -1) return { lignes: [], axes: [], caracteristiques: [], erreurs: ["Le fichier est vide."] };
+const LIGNE_VIDE = (ligne: number): LigneImport => ({
+  ligne, produit: "", produit_slug: "", adresse: "", reference: "", code_barres: null, prix_millimes: null, prix_ht_millimes: null, prix_barre_millimes: null,
+  prix_pro_millimes: null, prix_achat_millimes: null, tva: null, stock: null, stock_a_vendre: false, stock_lieux: {}, seuil: null, rayon: [], marque: null,
+  description: null, poids_grammes: null, publie: null, en_vente: null, options: {}, caracteristiques: {}, erreurs: [], alertes: [],
+});
 
-  // Chaque colonne : un champ connu, une caractéristique de la boutique, un
-  // axe de variante, ou rien (vide).
-  const colonnes: ({ champ: Champ; kg?: boolean } | { axe: Axe } | { attribut: AttributImport } | null)[] = [];
+const TOTAL = /^(sous[- ]?total|total|totaux|total g[ée]n[ée]ral)\s*:?$/i;
+
+/** Les lignes du fichier, lues d'après les colonnes choisies. `entete` : la ligne des noms (-1 : aucune). */
+export function lisLignes(tableau: Lignes, entete: number, colonnes: Colonne[], attributs: AttributImport[] = []): Lecture {
+  const erreurs: string[] = [];
   const axes: Axe[] = [];
-  const caracteristiques: AttributImport[] = [];
-  const vus = new Set<string>();
-  tableau[iEntete].forEach((brut, i) => {
-    const e = entete(brut);
-    if (e === "") { colonnes[i] = null; return; }
-    const champ = (Object.keys(SYNONYMES) as Champ[]).find((c) => SYNONYMES[c].includes(e));
-    if (champ) {
-      if (vus.has(champ)) erreurs.push(`La colonne « ${brut} » apparaît deux fois.`);
-      vus.add(champ);
-      colonnes[i] = { champ, kg: champ === "poids" && e.includes("kg") };
-      return;
-    }
-    const attribut = attributs.find((a) => entetesDe(a).includes(e));
-    if (attribut) {
-      if (caracteristiques.some((a) => a.cle === attribut.cle)) erreurs.push(`La colonne « ${brut} » apparaît deux fois.`);
-      caracteristiques.push(attribut);
-      colonnes[i] = { attribut };
-      return;
-    }
-    const cle = cleAxe(brut);
-    if (!cle || axes.some((a) => a.cle === cle)) { erreurs.push(`Colonne « ${brut} » illisible ou en double.`); colonnes[i] = null; return; }
-    const axe = { cle, label: brut.trim(), position: axes.length };
-    axes.push(axe);
-    colonnes[i] = { axe };
-  });
-  for (const requis of ["produit", "reference", "prix"] as Champ[]) {
-    if (!vus.has(requis)) erreurs.push(`Colonne obligatoire absente : « ${SYNONYMES[requis][0]} ».`);
+  const cleDeColonne = new Map<number, string>();
+  for (const c of colonnes) {
+    if (c.cible !== "axe") continue;
+    const label = (c.axe ?? c.nom).trim().slice(0, 40);
+    const cle = cleAxe(label);
+    if (!cle || axes.some((a) => a.cle === cle)) { erreurs.push(`La déclinaison « ${label} » est illisible ou en double.`); continue; }
+    axes.push({ cle, label, position: axes.length });
+    cleDeColonne.set(c.index, cle);
   }
-  if (axes.length > 6) erreurs.push(`Six axes de variante au plus (couleur, taille…) ; ce fichier en a ${axes.length} : ${axes.map((a) => a.label).join(", ")}.`);
-  if (erreurs.length > 0) return { lignes: [], axes, caracteristiques, erreurs };
+  if (axes.length > 6) erreurs.push(`Six déclinaisons au plus (couleur, taille…) ; vous en avez choisi ${axes.length} : ${axes.map((a) => a.label).join(", ")}.`);
+  if (erreurs.length > 0) return { lignes: [], axes, erreurs };
+  const attributDe = new Map(attributs.map((a) => [`car:${a.cle}`, a]));
 
   const lignes: LigneImport[] = [];
-  // Ce que chaque ligne dit, tel quel, sous une colonne de caractéristique (voir plus bas : une
-  // caractéristique qui change d'une ligne à l'autre d'un produit est une déclinaison).
-  const telQuel = new Map<LigneImport, Record<string, string>>();
-  for (let r = iEntete + 1; r < tableau.length; r++) {
+  // Une adresse par nom de produit : deux noms différents n'en partagent jamais une (coupés à 80 lettres, deux
+  // longs noms se ressemblent), et un nom sans lettre latine prend celle de sa première référence.
+  const adresseDe = new Map<string, string>();
+  const prises = new Set<string>();
+  for (let r = entete + 1; r < tableau.length; r++) {
     const cellules = tableau[r];
     if (!cellules.some((c) => (c ?? "").trim() !== "")) continue;
     if (lignes.length >= LIMITE_LIGNES) {
-      erreurs.push(`Plus de ${LIMITE_LIGNES} lignes : découpez le fichier.`);
+      erreurs.push(`Plus de ${LIMITE_LIGNES.toLocaleString("fr-FR")} lignes : découpez le fichier en plusieurs.`);
       break;
     }
-    const l: LigneImport = {
-      ligne: r + 1, produit: "", produit_slug: "", reference: "", code_barres: null, prix_millimes: null, prix_barre_millimes: null,
-      stock: null, rayon: [], marque: null, description: null, poids_grammes: null, publie: null, options: {}, caracteristiques: {}, erreurs: [],
+    const l = LIGNE_VIDE(r + 1);
+    let sousRayon = "";
+    let pieces: number | null = null;
+    const montant = (v: string, quoi: string): number | null => {
+      const p = millimes(v);
+      if (p !== null && Number.isNaN(p)) { l.alertes.push(`${quoi} illisible : « ${v} », laissé de côté`); return null; }
+      return p;
     };
-    colonnes.forEach((col, i) => {
-      if (!col) return;
-      const v = (cellules[i] ?? "").trim();
-      if ("axe" in col) { if (v) l.options[col.axe.cle] = v.slice(0, 80); return; }
-      if ("attribut" in col) {
-        if (!v) return;
-        telQuel.set(l, { ...(telQuel.get(l) ?? {}), [col.attribut.cle]: v });
-        const valeur = valeurCaracteristique(v, col.attribut);
-        if (valeur === undefined) l.erreurs.push(`« ${col.attribut.label} » : un nombre est attendu, pas « ${v} »`);
-        else if (valeur) l.caracteristiques[col.attribut.cle] = valeur;
-        return;
+    for (const col of colonnes) {
+      const v = (cellules[col.index] ?? "").trim();
+      if (!v) continue;
+      if (col.cible.startsWith("lieu:")) {
+        const s = quantite(v);
+        if (s === undefined) l.alertes.push(`Stock illisible (${col.nom}) : « ${v} », laissé de côté`);
+        else {
+          l.stock_lieux[col.cible.slice(5)] = Math.max(s, 0);
+          l.stock_a_vendre = /^stock à vendre/i.test(col.nom);
+          if (s < 0) l.alertes.push(`Stock négatif (${col.nom}) : ${v}, compté zéro`);
+        }
+        continue;
       }
-      switch (col.champ) {
-        case "produit": l.produit = v.slice(0, 200); break;
-        case "reference": l.reference = v.slice(0, 64); break;
+      const attribut = attributDe.get(col.cible);
+      if (attribut) {
+        const valeur = valeurCaracteristique(v, attribut);
+        if (valeur === undefined) l.alertes.push(`« ${attribut.label} » : un nombre est attendu, pas « ${v} »`);
+        else if (valeur) l.caracteristiques[attribut.cle] = valeur;
+        continue;
+      }
+      switch (col.cible) {
+        case "axe": l.options[cleDeColonne.get(col.index)!] = v.slice(0, 80); break;
+        case "produit": l.produit = v.replace(/\s+/g, " ").slice(0, 200); break;
+        case "reference": l.reference = v.replace(/\.0+$/, "").slice(0, 64); break;
+        case "adresse": l.adresse = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(v) ? v : ""; break;
         case "code_barres": {
           // Un tableur garde parfois un EAN en nombre : « 3,22061E+12 » ou « 3220610012345.0 ».
           const code = v.replace(/\s+/g, "").replace(/\.0+$/, "");
-          if (!code) break;
-          if (/^\d+([.,]\d+)?E\+?\d+$/i.test(code)) l.erreurs.push(`Code-barres « ${v} » : le tableur l'a arrondi. Passez la colonne en « Texte » et recollez les codes`);
-          else if (!CODE_BARRES.test(code)) l.erreurs.push(`Code-barres illisible : « ${v} » (4 à 40 chiffres ou lettres)`);
+          if (/^\d+([.,]\d+)?E\+?\d+$/i.test(code)) l.alertes.push(`Code-barres « ${v} » : le tableur l'a arrondi, laissé de côté. Passez la colonne en « Texte » et recollez les codes`);
+          else if (!CODE_BARRES.test(code)) l.alertes.push(`Code-barres illisible : « ${v} » (4 à 40 chiffres ou lettres), laissé de côté`);
           else l.code_barres = code;
           break;
         }
-        case "prix": {
+        case "prix": case "prix_ht": {
           const p = millimes(v);
           // « -4 » n'est pas illisible : il est négatif, et le dire aide à corriger (revue de Luna, C8).
-          if (/^\s*[-−]/.test(v)) l.erreurs.push(`Prix négatif : « ${v} » — le prix doit être positif`);
+          if (/^\s*[-−]/.test(v)) l.erreurs.push(`Prix négatif : « ${v} », le prix doit être positif`);
           else if (Number.isNaN(p)) l.erreurs.push(`Prix illisible : « ${v} » (écrivez par exemple 189,000)`);
-          else l.prix_millimes = p;
+          else if (col.cible === "prix") l.prix_millimes = p;
+          else l.prix_ht_millimes = p;
           break;
         }
-        case "prix_barre": {
-          const p = millimes(v);
-          if (Number.isNaN(p)) l.erreurs.push(`Prix barré illisible : « ${v} »`);
-          else l.prix_barre_millimes = p;
+        case "prix_barre": l.prix_barre_millimes = montant(v, "Prix barré"); break;
+        case "prix_pro": l.prix_pro_millimes = montant(v, "Prix pro"); break;
+        case "prix_achat": l.prix_achat_millimes = montant(v, "Prix d'achat"); break;
+        case "tva": {
+          const t = taux(v);
+          if (t !== null && Number.isNaN(t)) l.alertes.push(`TVA « ${v} » : les taux sont 19, 13, 7 et 0, laissée de côté`);
+          else l.tva = t;
           break;
         }
-        case "stock": {
-          const s = entier(v);
-          if (Number.isNaN(s)) l.erreurs.push(`Stock : un nombre entier positif est attendu, pas « ${v} »`);
-          else l.stock = s;
+        case "stock": case "stock_a_vendre": {
+          const s = quantite(v);
+          l.stock_a_vendre = col.cible === "stock_a_vendre";
+          if (s === undefined) l.alertes.push(`Stock illisible : « ${v} », un nombre entier de pièces est attendu`);
+          else pieces = (pieces ?? 0) + s;
+          break;
+        }
+        case "seuil": {
+          const s = quantite(v);
+          if (s === undefined || s < 0 || s > 10000) l.alertes.push(`Alerte de stock illisible : « ${v} »`);
+          else l.seuil = s;
           break;
         }
         case "rayon": {
-          // Trois niveaux au plus, comme au backoffice (…_rayons.sql) : Bagages > Valises > Cabine.
-          const noms = v.split(/\s*>\s*/).map((n) => n.trim()).filter(Boolean);
-          if (noms.length > 3) l.erreurs.push(`Rayon : trois niveaux au plus (Bagages > Valises > Cabine), pas « ${v} »`);
+          const noms = v.split(/\s*[>›]\s*/).map((n) => n.trim()).filter(Boolean);
+          if (noms.length > 3) l.alertes.push(`Rayon : trois niveaux au plus (Bagages > Valises > Cabine), pas « ${v} »`);
           l.rayon = noms.slice(0, 3).map((nom) => ({ nom: nom.slice(0, 80), slug: slug(nom, 60) }));
-          if (l.rayon.some((x) => !x.slug)) l.erreurs.push(`Rayon illisible : « ${v} »`);
           break;
         }
-        case "marque": l.marque = v ? v.slice(0, 80) : null; break;
-        case "description": l.description = v ? v.slice(0, 5000) : null; break;
-        case "poids": {
-          const enKg = col.kg || /kg/i.test(v);
-          const n = millimes(v.replace(/kg|g/gi, ""));
-          if (Number.isNaN(n)) l.erreurs.push(`Poids illisible : « ${v} »`);
-          else if (n !== null) l.poids_grammes = Math.round(enKg ? n : n / 1000);
+        case "sous_rayon": sousRayon = v.slice(0, 80); break;
+        case "marque": l.marque = v.slice(0, 80); break;
+        case "description": l.description = v.slice(0, 5000); break;
+        case "poids_kg": case "poids_g": {
+          // L'unité écrite dans la cellule l'emporte (« 800 g » dans une colonne en kg).
+          const enKg = /kg/i.test(v) || (col.cible === "poids_kg" && !/g/i.test(v));
+          const n = millimes(v.replace(/kg|gr?|kilos?/gi, ""));
+          if (n === null || Number.isNaN(n)) l.alertes.push(`Poids illisible : « ${v} », laissé de côté`);
+          else l.poids_grammes = Math.round(enKg ? n : n / 1000);
           break;
         }
-        case "publie": {
+        case "publie": case "en_vente": {
           const b = booleen(v);
-          if (v && b === null) l.erreurs.push(`Publié : « oui » ou « non », pas « ${v} »`);
-          else l.publie = b;
+          if (b === null) l.alertes.push(`${col.nom} : « oui » ou « non », pas « ${v} »`);
+          else l[col.cible] = b;
           break;
         }
       }
-    });
-    if (!l.produit) l.erreurs.push("Nom du produit manquant");
+    }
+    // Une caisse vend parfois avant d'avoir reçu : -3 veut dire qu'il n'y en a plus. Plusieurs colonnes s'additionnent.
+    if (pieces !== null) {
+      l.stock = Math.max(pieces, 0);
+      if (pieces < 0) l.alertes.push(`Stock négatif (${pieces}) : compté zéro, à recompter`);
+    }
+    if (sousRayon && l.rayon.length < 3 && slug(sousRayon, 60) !== l.rayon.at(-1)?.slug) l.rayon.push({ nom: sousRayon, slug: slug(sousRayon, 60) });
+    if (l.rayon.some((x) => !x.slug)) {
+      l.alertes.push(`Rayon illisible : « ${l.rayon.map((x) => x.nom).join(" > ")} »`);
+      l.rayon = [];
+    }
+    // La ligne « TOTAL » au bas d'un état de caisse n'est pas un article.
+    if (TOTAL.test(l.reference || l.produit) && l.prix_millimes === null && l.prix_ht_millimes === null) continue;
     if (!l.reference) l.erreurs.push("Référence manquante");
-    if (l.prix_millimes === null && !l.erreurs.some((e) => e.startsWith("Prix illisible") || e.startsWith("Prix négatif"))) l.erreurs.push("Prix manquant");
-    l.produit_slug = slug(l.produit) || slug(l.reference);
+    const cle = l.produit.toLowerCase();
+    if (cle && !adresseDe.has(cle)) {
+      const base = slug(l.produit) || slug(l.reference) || `article-${l.ligne}`;
+      let adresse = base;
+      for (let n = 2; prises.has(adresse); n++) adresse = `${slug(base, 74)}-${n}`;
+      adresseDe.set(cle, adresse);
+      prises.add(adresse);
+    }
+    l.produit_slug = adresseDe.get(cle) ?? "";
     lignes.push(l);
-  }
-  /* Une caractéristique de la boutique vaut pour tout le produit (sa fiche technique). Mais la même
-     colonne peut être, dans ce fichier, ce qui distingue les déclinaisons d'un produit — le stockage
-     d'un téléphone (128 Go, 256 Go), la contenance d'un parfum. Quand ses valeurs changent d'une ligne
-     à l'autre d'un même produit, on la lit donc comme un axe de variante, pour tout le fichier, au
-     lieu de refuser l'import (le métier « High-tech » pose « Stockage » en caractéristique : le
-     premier catalogue de téléphones butait dessus). */
-  for (const a of [...caracteristiques]) {
-    const valeurs = new Map<string, Set<string>>();
-    for (const l of lignes) {
-      const v = telQuel.get(l)?.[a.cle];
-      if (!v) continue;
-      if (!valeurs.has(l.produit_slug)) valeurs.set(l.produit_slug, new Set());
-      // La valeur lue (« 710 W » et « 710 » disent la même puissance), à défaut ce qui est écrit.
-      const lue = l.caracteristiques[a.cle];
-      valeurs.get(l.produit_slug)!.add(lue != null && lue !== "" ? JSON.stringify(lue) : v.toLowerCase());
-    }
-    if (![...valeurs.values()].some((x) => x.size > 1)) continue;
-    const cle = cleAxe(a.label);
-    if (!cle || axes.some((x) => x.cle === cle) || axes.length >= 6) continue;
-    axes.push({ cle, label: a.label, position: axes.length });
-    caracteristiques.splice(caracteristiques.indexOf(a), 1);
-    for (const l of lignes) {
-      const v = telQuel.get(l)?.[a.cle];
-      if (v) l.options[cle] = v.slice(0, 80);
-      delete l.caracteristiques[a.cle];
-      l.erreurs = l.erreurs.filter((e) => !e.startsWith(`« ${a.label} » : un nombre est attendu`));
-    }
   }
   // Le même nom de sous-rayon sous deux parents — « Femme > Mocassins », « Homme > Mocassins », l'ordinaire
   // d'une boutique de mode : le premier garde son adresse (« mocassins »), les suivants y ajoutent l'adresse
@@ -329,25 +319,16 @@ export function lisLignes(tableau: Lignes, attributs: AttributImport[] = []): Le
       r.slug = adresse;
     });
   }
-  if (lignes.length === 0 && erreurs.length === 0) erreurs.push("Aucune ligne de produit sous les en-têtes.");
-  return { lignes, axes, caracteristiques, erreurs };
+  if (lignes.length === 0 && erreurs.length === 0) erreurs.push("Aucun article sous la ligne des noms de colonnes.");
+  return { lignes, axes, erreurs };
 }
 
-/** Le modèle à télécharger : les en-têtes et deux exemples. */
+/** Le modèle à télécharger : les en-têtes et trois exemples (un article simple, un produit en deux tailles). */
 export function modeleCsv(): string {
   return [
-    "Produit;Référence;Code-barres;Prix;Prix barré;Stock;Rayon;Marque;Description;Poids (kg);Couleur;Taille",
-    "Valise rigide 4 roues;VAL-55-NOIR;6191234500016;189,000;;12;Bagages > Valises;Maymar;Coque ABS, roues 360°;2,6;Noir;Cabine 55 cm",
-    "Valise rigide 4 roues;VAL-65-NOIR;6191234500023;259,000;289,000;6;Bagages > Valises;Maymar;;3,4;Noir;Moyenne 65 cm",
+    "Référence;Désignation;Rayon;Marque;PV TTC;PA HT;TVA;Quantité;Code-barres;Poids (kg);Description;Déclinaison : Taille",
+    "PER-750;Perceuse à percussion 750 W;Outillage > Perceuses;Bosch;189,000;128,500;19;12;6191234500016;2,6;Mandrin 13 mm, coffret;",
+    "GANT-9;Gants de protection;Sécurité;;7,900;4,570;19;40;6191234500023;0,08;;9",
+    "GANT-10;Gants de protection;Sécurité;;7,900;4,570;19;35;6191234500030;0,08;;10",
   ].join("\r\n") + "\r\n";
-}
-
-/** Un message de la base, dit pour l'équipe qui corrige le fichier (revue de
- *  Luna, C8) : « Même combinaison () que la ligne 2 » ne disait pas quoi faire. */
-export function messageLigneImport(message: string): string {
-  const m = /^Même combinaison \(\s*\) que la ligne (\d+)/.exec(message);
-  if (m) return `Le même produit qu'à la ligne ${m[1]}, sans option qui les distingue : ajoutez une colonne d'option (Taille, Couleur…) et remplissez-la, ou fusionnez les deux lignes.`;
-  const n = /^Même combinaison \((.+)\) que la ligne (\d+)/.exec(message);
-  if (n) return `Le même produit, avec les mêmes options (${n[1]}), qu'à la ligne ${n[2]} : une des deux lignes est en double.`;
-  return message;
 }
