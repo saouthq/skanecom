@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(31);
+select plan(32);
 
 update auth.users set phone = '21620000001', phone_confirmed_at = now() where id = tests.id('client_a');
 insert into plateforme.modules_actifs (boutique_id, module) values (tests.id('A'), 'devis'), (tests.id('A'), 'comptes_pro');
@@ -36,6 +36,7 @@ select is((pg_temp.ligne() ->> 'prix_pro_millimes')::bigint, 55500::bigint, 'son
 -- ---------------------------------------------------------------------
 select is(pg_temp.ligne() -> 'achat_millimes', 'null'::jsonb, 'les achats ne sont pas suivis : pas de prix d''achat');
 select is(public.gestion_devis(tests.id('A'), 'DEV-00001') ->> 'marge', 'false', '… ni de marge');
+select is((select count(*)::int from jsonb_array_elements(public.gestion_devis(tests.id('A'), 'DEV-00001') -> 'remise' -> 'lieux') x where x ->> 'nom' like 'Magasin%'), 2, 'pour noter un accord : ses magasins, si le client emporte tout');
 reset role;
 insert into public.reglages (boutique_id, cle, valeur) values (tests.id('A'), 'achats.suivi', 'true');
 select tests.connecte('proprio_a');

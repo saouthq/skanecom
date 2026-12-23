@@ -82,6 +82,11 @@ begin$b$,
     -- Le lien du client : à qui peut l'envoyer.
     'jeton', case when v_direction and v_d.statut in ('envoye', 'accorde') then (select l.jeton from private.devis_liens l where l.devis_id = v_d.id) end,
     'vitrine_ouverte', (select b.statut = 'active' from plateforme.boutiques b where b.id = p_boutique_id),
+    -- Comment la commande peut partir, si l'équipe note l'accord au téléphone : les choix de la saisie.
+    'remise', case when v_d.statut in ('demande', 'envoye', 'accorde') then jsonb_build_object(
+      'retrait', private.retrait_propose(p_boutique_id),
+      'magasins', case when private.retrait_propose(p_boutique_id) is not null then private.a_moi_seul(p_boutique_id, private.magasins_ouverts(p_boutique_id)) end,
+      'lieux', private.a_moi_seul(p_boutique_id, private.lieux_du_panier(p_boutique_id, '[]'))) end,
     'message', v_d.message, 'note', v_d.note_boutique,$b$,
   $a$                 'niveau_risque', cl.niveau_risque,$a$,
   $b$                 'niveau_risque', cl.niveau_risque, 'compte', cl.user_id is not null, 'note', nullif(btrim(coalesce(cl.note_interne, '')), ''),
