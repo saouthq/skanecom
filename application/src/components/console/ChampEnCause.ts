@@ -16,6 +16,9 @@ export type Champ = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 export const estChamp = (e: unknown): e is Champ =>
   e instanceof HTMLInputElement || e instanceof HTMLSelectElement || e instanceof HTMLTextAreaElement;
 
+/** Le refus dit pour toute la page : en tête, ou au pied de la carte des réglages, près d'« Enregistrer ». */
+export const REFUS_DE_PAGE = "#principal :is(.message-erreur, .rg-pied-erreur)[role=alert]";
+
 /** Où écrire la phrase d'un champ : sous lui, dans son groupe. */
 const hoteDe = (champ: Element) => champ.closest(".champ, label, fieldset") ?? champ.parentElement;
 
@@ -65,8 +68,8 @@ export function montreLeChamp(adresse: URL, form: HTMLFormElement | null = null)
   });
   if (!champs.length) return false;
   for (const { champ, phrase } of champs) ecritSous(champ, phrase);
-  // La même phrase en tête de page : dite une fois, sous le champ (le geste suivant rend sa place au message de tête, Retours.tsx).
-  document.querySelectorAll<HTMLElement>("#principal .message-erreur[role=alert]").forEach((m) => {
+  // La même phrase ailleurs dans la page : dite une fois, sous le champ (le geste suivant lui rend sa place, Retours.tsx).
+  document.querySelectorAll<HTMLElement>(REFUS_DE_PAGE).forEach((m) => {
     if (champs.length === 1 && m.textContent?.trim() === champs[0].phrase.trim()) m.dataset.perime = "";
   });
   vaAuChamp(champs[0].champ);

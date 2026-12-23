@@ -1115,7 +1115,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                   <h3 className="rg-sous-titre">Sur les fiches et les cartes</h3>
                   <ul className="rg-inters" role="list">
                     <Interrupteur cle="catalogue.afficher_prix_barres" ferme={ferme("catalogue.afficher_prix_barres")} valeur={Boolean(v("catalogue.afficher_prix_barres"))} titre="Afficher les prix barrés"
-                      aide="L'ancien prix, barré, à côté du prix payé — pour les versions qui en ont un." />
+                      aide="L'ancien prix, barré, à côté du prix payé, pour les versions qui en ont un." />
                     <Interrupteur cle="catalogue.ajout_carte" ferme={ferme("catalogue.ajout_carte")} valeur={Boolean(v("catalogue.ajout_carte"))} titre="Ajouter au panier depuis la carte"
                       aide="Un « + » sur la photo de chaque carte met la pièce au panier sans ouvrir sa fiche ; s'il y a un choix (taille, couleur, format : huit au plus), il se fait sur la photo." />
                     <Interrupteur cle="catalogue.marque_carte" ferme={ferme("catalogue.marque_carte")} valeur={Boolean(v("catalogue.marque_carte"))} titre="Marque sur les cartes"

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { ecritSous, estChamp, montreLeChamp, vaAuChamp, type Champ } from "./ChampEnCause";
+import { REFUS_DE_PAGE, ecritSous, estChamp, montreLeChamp, vaAuChamp, type Champ } from "./ChampEnCause";
 
 /* ============================================================================
    LES MESSAGES DES CHAMPS (revue de Luna n° 2, G1) — un champ obligatoire
@@ -89,7 +89,7 @@ export function MessagesChamps() {
         window.setTimeout(() => { premier = false; vaAuChamp(champ); }, 0);
         // Le refus d'avant, en tête de page, parle d'autre chose : il s'efface.
         if (new URLSearchParams(window.location.search).has("erreur")) {
-          document.querySelectorAll<HTMLElement>("#principal .message-erreur[role=alert]").forEach((m) => { m.dataset.perime = ""; });
+          document.querySelectorAll<HTMLElement>(REFUS_DE_PAGE).forEach((m) => { m.dataset.perime = ""; });
         }
         document.querySelectorAll(".geste-refus").forEach((m) => m.remove());
       }

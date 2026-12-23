@@ -1112,7 +1112,7 @@ await etape("leur fiche : le stock et le prix d'achat d'avant", async () => {
     if (a.coutAvant !== null) { await clic(page, champ); await tape(page, tape3(a.coutAvant)); }
     const prix = millimes(await v.locator("input[name=prix]").inputValue());
     await envoie(v.locator("form.var-prix").getByRole("button", { name: "Enregistrer" }));
-    verifie((await message(page)).includes(`Version enregistrée : ${tape3(prix)} TND`), `${x.sku} : enregistrée (« ${espaces(await message(page))} »)`);
+    verifie((await message(page)).includes(`Enregistré : ${tape3(prix)} TND`), `${x.sku} : enregistrée (« ${espaces(await message(page))} »)`);
     await onglet(page, "Prix et stock");
     const relu = await champ.inputValue();
     const marge = espaces(await v.locator(".var-marge").innerText());
