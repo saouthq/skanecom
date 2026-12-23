@@ -241,6 +241,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   const echangesEcrits = typeof v("legal.echanges") === "string";
   const echanges = groupe !== "legal" ? "" : echangesEcrits ? texteDe("legal.echanges") : (await cadreDeGestion(sb, boutique.boutique_id))?.echanges ?? "";
   const konnect = r.get("paiement.konnect_actif");
+  const echeance = r.get("paiement.echeance");
   // Le compte Konnect de la boutique (migration …_konnect) : lu par qui peut le brancher.
   const k = groupe === "paiement" && konnect?.module_actif
     ? ((await sb.rpc("gestion_konnect", { p_boutique_id: boutique.boutique_id })).data as EtatKonnect | null)
@@ -344,7 +345,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
       auPoids ? "supplément au poids" : null,
       retraitActif ? "retrait en magasin" : null,
     ].filter(Boolean).join(" · "),
-    paiement: [v("paiement.cod_actif") ? "À la livraison" : null, konnect?.module_actif && konnect.valeur ? "en ligne (Konnect)" : null].filter(Boolean).join(" · ") || "Aucun moyen actif",
+    paiement: [v("paiement.cod_actif") ? "À la livraison" : null, konnect?.module_actif && konnect.valeur ? "en ligne (Konnect)" : null, echeance?.module_actif && echeance.valeur ? "à échéance (professionnels)" : null].filter(Boolean).join(" · ") || "Aucun moyen actif",
     vitrine: `${compteAllumees(allumees, possibles.length, possibles.length < fonctions.length)}${texteDe("vitrine.annonce") ? " · une annonce en tête" : ""}`,
     contact: sansContact && !v("vitrine.formulaire_contact") ? "Aucun numéro" : [texteDe("contact.whatsapp") ? "WhatsApp" : null, texteDe("contact.telephone") ? "téléphone" : null,
       v("vitrine.formulaire_contact") ? "formulaire" : null,
@@ -1118,6 +1119,11 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                         </span>
                       </li>
                     )}
+                    {/* Une affaire de comptes professionnels : sans ce module, le réglage n'a personne à servir. */}
+                    {echeance?.module_actif ? (
+                      <Interrupteur cle="paiement.echeance" valeur={Boolean(echeance.valeur)} titre="Chèque ou virement, à échéance (professionnels)"
+                        aide="Vous l'accordez client par client, sur sa fiche, un devis ou une commande : comptant, à 30 ou 60 jours, à une date. Le livreur n'encaisse rien ; vous notez le chèque ou le virement reçu dans « Encaissements ». Rien ne change pour vos autres clients." />
+                    ) : null}
                   </ul>
                 </fieldset>
                 <Pied modifie={modifie} retour={retourDe("paiement")} />
