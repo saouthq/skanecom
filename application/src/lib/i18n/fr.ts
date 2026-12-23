@@ -1625,10 +1625,11 @@ export const fr = {
     aRecevoir: (n: number, jour: string | null) => `${n} à recevoir${jour ? `, vers le ${jour}` : ""}`,
     ligneCourte: "À recevoir",
     suiteTitre: "L'arrivage",
-    tunnel: (jour: string | null, enLigne: boolean) =>
+    /** `convenu` : il règle plus tard, par chèque ou virement ; l'étape du paiement le dit déjà. */
+    tunnel: (jour: string | null, enLigne: boolean, convenu = false) =>
       (jour ? `Une partie de votre commande est à recevoir : elle part dès l'arrivage, prévu vers le ${jour}. `
         : "Une partie de votre commande est à recevoir : elle part dès que tout est là. ") +
-      (enLigne ? "Vous la payez maintenant, en ligne." : "Vous payez à la livraison, rien avant."),
+      (enLigne ? "Vous la payez maintenant, en ligne." : convenu ? "Rien n'est à payer avant." : "Vous payez à la livraison, rien avant."),
     merci: (jour: string | null, enLigne: boolean) =>
       (jour ? `Une partie est à recevoir : nous l'expédions dès l'arrivage, prévu vers le ${jour}.`
         : "Une partie est à recevoir : nous l'expédions dès que tout est là, et la boutique vous tient au courant.") +

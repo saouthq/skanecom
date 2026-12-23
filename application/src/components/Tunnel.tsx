@@ -1334,6 +1334,7 @@ export function Tunnel({
         magasin={enRetrait ? (magasins.find((m) => m.id === magasinId)?.nom ?? null) : null}
         fige={fige}
         enLigne={enLigne}
+        convenu={Boolean(convenu)}
       />
     </div>
   );
@@ -1564,6 +1565,7 @@ function Recap({
   magasin = null,
   fige = false,
   enLigne = false,
+  convenu = false,
 }: {
   panier: LignePanier[];
   devis: Devis | null;
@@ -1578,6 +1580,8 @@ function Recap({
   fige?: boolean;
   /** Payée en ligne : une précommande se paie en commandant, pas à la livraison. */
   enLigne?: boolean;
+  /** Il règle par chèque ou virement, plus tard. */
+  convenu?: boolean;
 }) {
   const parId = new Map<string, LigneDevis>((devis?.lignes ?? []).map((l) => [l.variante_id, l]));
   // Sans gouvernorat, pas de frais : le total des articles (remise déduite).
@@ -1682,7 +1686,7 @@ function Recap({
         {/* Une précommande : la commande part à l'arrivage, on le dit avant qu'elle soit passée. */}
         {devis?.precommande ? (
           <p className="tunnel-precommande legende" data-precommande={devis.precommande.date_prevue ?? ""}>
-            {t.precommande.tunnel(devis.precommande.date_prevue ? jourPrevu(devis.precommande.date_prevue) : null, enLigne)}
+            {t.precommande.tunnel(devis.precommande.date_prevue ? jourPrevu(devis.precommande.date_prevue) : null, enLigne, convenu)}
           </p>
         ) : null}
 

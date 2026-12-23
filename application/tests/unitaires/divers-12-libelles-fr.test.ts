@@ -698,6 +698,7 @@ describe("précommande et alerte de retour", () => {
     expect(fr.precommande.merci("20 août", false)).toBe("Une partie est à recevoir : nous l'expédions dès l'arrivage, prévu vers le 20 août. Rien n'est à payer avant.");
   });
   test("aucun arrivage annoncé : on ne promet pas de date", () => {
+    expect(fr.precommande.tunnel("20 août", false, true)).toContain("prévu vers le 20 août. Rien n'est à payer avant.");
     expect(fr.precommande.tunnel(null, false)).toBe("Une partie de votre commande est à recevoir : elle part dès que tout est là. Vous payez à la livraison, rien avant.");
     expect(fr.precommande.merci(null, true)).toBe("Une partie est à recevoir : nous l'expédions dès que tout est là, et la boutique vous tient au courant.");
     expect(fr.precommande.suivi(null)).toBe("Elle attend des pièces à recevoir : elle part dès que tout est là.");

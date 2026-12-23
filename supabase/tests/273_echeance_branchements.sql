@@ -118,7 +118,7 @@ reset role;
 select pg_temp.commande('retour', 'fiche_client_a', 36000);
 select tests.connecte('proprio_a');
 select public.gestion_expedier(tests.id('A'), pg_temp.num('retour'), 'confirmee', 'Aramex', null), public.gestion_livrer(tests.id('A'), pg_temp.num('retour'), 'expediee');
-select lives_ok($$ select public.gestion_retour_client(tests.id('A'), pg_temp.num('retour'), jsonb_build_array(jsonb_build_object('ligne_id', tests.id('retour_l'), 'quantite', 1)), 'defaut', null, 30000, 'avoir') $$, 'il rapporte la pièce');
+select lives_ok($$ select public.gestion_retour_client(tests.id('A'), pg_temp.num('retour'), jsonb_build_array(jsonb_build_object('ligne_id', tests.id('retour_l'), 'quantite', 1)), 'defaut', null, 30000, 'deduit') $$, 'il rapporte la pièce');
 select is((public.gestion_reglement_commande(tests.id('A'), pg_temp.num('retour')) ->> 'reste_millimes')::bigint, 6000::bigint, 'il ne doit plus que le reste');
 select lives_ok($$ select public.gestion_noter_reglement(tests.id('A'), array[pg_temp.num('retour')], 'especes', 6000, current_date) $$, '… qu''il règle');
 select is((tests.cmd('retour')).statut_paiement::text, 'paye', 'soldée');
