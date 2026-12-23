@@ -1171,6 +1171,238 @@
     1600,
     800
    ]
+  },
+  {
+   "id": "707c62d3-5641-491f-a4dd-542816320104",
+   "chemin": "tarab-audio/accueil/hero",
+   "largeurs": [
+    1600,
+    800
+   ]
+  },
+  {
+   "id": "707c62d3-5641-491f-a4dd-542816320104",
+   "chemin": "tarab-audio/accueil/hero-portrait",
+   "largeurs": [
+    960,
+    480
+   ],
+   "rapport": 1.25
+  },
+  {
+   "id": "c7c67b46-e749-45aa-a388-f1e9e037781b",
+   "chemin": "tarab-audio/accueil/recit",
+   "largeurs": [
+    1200,
+    600
+   ]
+  },
+  {
+   "id": "a1a4c52c-4dff-4352-a950-6dafefaa4f1b",
+   "chemin": "tarab-audio/accueil/enceintes",
+   "largeurs": [
+    1200,
+    600
+   ]
+  },
+  {
+   "id": "1ee53553-bc91-49ab-b16a-b2175c4e14cc",
+   "chemin": "tarab-audio/rayons/casques",
+   "largeurs": [
+    960,
+    480
+   ],
+   "rapport": 1
+  },
+  {
+   "id": "7ac140ed-c9e3-4c66-a3b1-e514924a2f4c",
+   "chemin": "tarab-audio/produits/casque-malouf-1",
+   "largeurs": [
+    960,
+    480
+   ],
+   "rapport": 1
+  },
+  {
+   "id": "5b7b5136-d59f-4be8-bd3e-2f92a8e05155",
+   "chemin": "tarab-audio/produits/casque-malouf-2",
+   "largeurs": [
+    960,
+    480
+   ],
+   "rapport": 1
+  },
+  {
+   "id": "195d9384-a6e5-4828-84b9-29e775a38ab2",
+   "chemin": "tarab-audio/produits/casque-malouf-3",
+   "largeurs": [
+    960,
+    480
+   ],
+   "rapport": 1
+  },
+  {
+   "id": "c7c67b46-e749-45aa-a388-f1e9e037781b",
+   "chemin": "tarab-audio/produits/casque-malouf-4",
+   "largeurs": [
+    960,
+    480
+   ],
+   "rapport": 1,
+   "gravite": "West"
+  },
+  {
+   "id": "7bc793ef-2a32-4872-b7d3-25c3a57fb38f",
+   "chemin": "tarab-audio/produits/casque-malouf-5",
+   "largeurs": [
+    960,
+    480
+   ],
+   "rapport": 1
+  },
+  {
+   "id": "cc164a64-1297-4814-b148-7f6ad9e2dd94",
+   "chemin": "tarab-audio/produits/casque-nay",
+   "largeurs": [
+    960,
+    480
+   ],
+   "rapport": 1
+  },
+  {
+   "id": "b6a42598-0474-4762-ace3-b259eed2e41d",
+   "chemin": "tarab-audio/produits/casque-kamanja-1",
+   "largeurs": [
+    960,
+    480
+   ],
+   "rapport": 1,
+   "gravite": "East"
+  },
+  {
+   "id": "606108ed-3375-4f3e-a3d9-a73ad246fa92",
+   "chemin": "tarab-audio/produits/casque-kamanja-2",
+   "largeurs": [
+    960,
+    480
+   ],
+   "rapport": 1,
+   "gravite": "East"
+  },
+  {
+   "id": "984627a3-11e3-4c62-bfa5-890d17795970",
+   "chemin": "tarab-audio/produits/casque-kamanja-3",
+   "largeurs": [
+    960,
+    480
+   ],
+   "rapport": 1,
+   "gravite": "East"
+  },
+  {
+   "id": "707c62d3-5641-491f-a4dd-542816320104",
+   "chemin": "tarab-audio/produits/casque-oud",
+   "largeurs": [
+    960,
+    480
+   ],
+   "rapport": 1
+  },
+  {
+   "id": "5542c15d-ffb8-48e5-8d71-34ee51b1bb1e",
+   "chemin": "tarab-audio/produits/casque-rabab-1",
+   "largeurs": [
+    960,
+    480
+   ],
+   "rapport": 1,
+   "gravite": "West"
+  },
+  {
+   "id": "27820124-1bc5-4fdb-a4f6-0a42ec36d15e",
+   "chemin": "tarab-audio/produits/casque-rabab-2",
+   "largeurs": [
+    960,
+    480
+   ],
+   "rapport": 1
+  },
+  {
+   "id": "5dc8b358-2c76-467f-99ef-62211b29ac16",
+   "chemin": "tarab-audio/produits/casque-mizan",
+   "largeurs": [
+    960,
+    480
+   ],
+   "rapport": 1,
+   "gravite": "West"
+  },
+  {
+   "id": "e6ff74d8-6b61-42ee-9ba2-4dd842ca44dd",
+   "chemin": "tarab-audio/produits/casque-zokra",
+   "largeurs": [
+    960,
+    480
+   ],
+   "rapport": 1
+  },
+  {
+   "id": "c23a607c-6d8b-4094-aa7f-8d384a18d6cb",
+   "chemin": "tarab-audio/produits/ecouteurs-fell",
+   "largeurs": [
+    960,
+    480
+   ],
+   "rapport": 1,
+   "gravite": "West"
+  },
+  {
+   "id": "32808186-1588-4ba3-a196-bd7be322c81b",
+   "chemin": "tarab-audio/produits/enceinte-darbouka-1",
+   "largeurs": [
+    960,
+    480
+   ],
+   "rapport": 1,
+   "gravite": "West"
+  },
+  {
+   "id": "58b8c8df-bd3e-43b8-9633-5e938ffbb303",
+   "chemin": "tarab-audio/produits/enceinte-darbouka-2",
+   "largeurs": [
+    960,
+    480
+   ],
+   "rapport": 1
+  },
+  {
+   "id": "8cd466c7-4d5a-4518-b6cc-d8d0d1099fdf",
+   "chemin": "tarab-audio/produits/enceinte-darbouka-3",
+   "largeurs": [
+    960,
+    480
+   ],
+   "rapport": 1
+  },
+  {
+   "id": "b6f434b8-a50e-458f-be18-0c1329f9efe2",
+   "chemin": "tarab-audio/produits/enceinte-jarre",
+   "largeurs": [
+    960,
+    480
+   ],
+   "rapport": 1,
+   "gravite": "West"
+  },
+  {
+   "id": "f15052a9-3ddf-4e62-a9ec-cc70eb022a30",
+   "chemin": "tarab-audio/produits/enceintes-bendir",
+   "largeurs": [
+    960,
+    480
+   ],
+   "rapport": 1,
+   "gravite": "South"
   }
  ]
 }

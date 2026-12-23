@@ -32,6 +32,14 @@ async function json(url) {
   throw new Limite("Openverse refuse encore après trois attentes");
 }
 
+/** Où prendre l'image sans passer par Openverse, qui compte chaque vignette et chaque fiche dans sa limite du
+ *  jour : à la source. (StockSnap : le nom de la page finit par le numéro de la photo.) */
+function adresseDirecte(p) {
+  if (p.url) return p.url;
+  const stocksnap = p.source === "stocksnap" && /-([A-Z0-9]{8,12})$/.exec(p.page ?? "");
+  return stocksnap ? `https://cdn.stocksnap.io/img-thumbs/960w/${stocksnap[1]}.jpg` : null;
+}
+
 async function telecharge(url, fichier) {
   const r = await fetch(url, { headers: UA, redirect: "follow" });
   if (!r.ok) throw new Error(`${url} : HTTP ${r.status}`);
@@ -67,11 +75,11 @@ async function candidats() {
     for (const [i, p] of resultats.entries()) {
       const f = path.join(tmp, groupe, `${String(i + 1).padStart(2, "0")}.jpg`);
       try {
-        await telecharge(p.thumbnail ?? p.url, f);
+        await telecharge(p.url, f).catch(() => telecharge(p.thumbnail, f));
         vignettes.push({ f, n: i + 1 });
         (index[groupe] ??= []).push({
           n: i + 1, id: p.id, titre: p.title, auteur: p.creator, source: p.source, licence: p.license,
-          page: p.foreign_landing_url, largeur: p.width, hauteur: p.height,
+          page: p.foreign_landing_url, url: p.url, largeur: p.width, hauteur: p.height,
         });
       } catch (e) {
         console.log(`${groupe} n°${i + 1} : ${e.message}`);
@@ -98,14 +106,29 @@ async function final() {
   const avant = existsSync(fCredits) ? readFileSync(fCredits, "utf8") : "";
   // Ce que le fichier dit après son tableau (d'autres sources, écrites à la main) est gardé tel quel.
   const suite = avant.slice(avant.lastIndexOf("\n| `") + 1).split("\n").slice(1).join("\n");
+  // Les photos déjà vues sur une planche : leur auteur, leur licence et leur adresse sont dans l'index.
+  const fIndex = path.join(ICI, "candidats/index.json");
+  const vues = new Map(existsSync(fIndex) ? Object.values(JSON.parse(readFileSync(fIndex, "utf8"))).flat().map((p) => [p.id, p]) : []);
+  const manquees = [];
   const anciens = new Map([...avant.matchAll(/^\| `([^`]+)` \|.*$/gm)].map((m) => [m[1], m[0]]));
   for (const { id, chemin, largeurs = [1600, 800, 400], rapport, gravite = "center" } of photos) {
     // Déjà en place et créditée : ni téléchargée ni réencodée (elle a pu être allégée depuis).
     const deja = anciens.get(chemin);
     if (deja && largeurs.every((w) => existsSync(path.join(RACINE, "supabase/fichiers-demo", `${chemin}-${w}.webp`)))) { credits.push(deja); anciens.delete(chemin); continue; }
-    const p = await json(`${API}/${id}/`);
     const original = path.join(tmp, `${id}`);
-    await telecharge(p.url, original);
+    const vue = vues.get(id);
+    let p = vue && { creator: vue.auteur, license: vue.licence, source: vue.source, foreign_landing_url: vue.page };
+    try {
+      const directe = vue && adresseDirecte(vue);
+      if (existsSync(original) && p) { /* la même photo, sous un autre cadrage */ }
+      else if (directe) await telecharge(directe, original);
+      else { p = await json(`${API}/${id}/`); await telecharge(p.url, original); }
+    } catch (e) {
+      // Une photo qui manque n'empêche pas les autres ; celle-ci se retente au passage suivant.
+      console.log(`${chemin} : ${e.message}`);
+      manquees.push(chemin);
+      continue;
+    }
     for (const w of largeurs) {
       const cible = path.join(RACINE, "supabase/fichiers-demo", `${chemin}-${w}.webp`);
       mkdirSync(path.dirname(cible), { recursive: true });
@@ -113,6 +136,8 @@ async function final() {
       const recadre = rapport ? ["-resize", `${w}x${Math.round(w * rapport)}^`, "-gravity", gravite, "-extent", `${w}x${Math.round(w * rapport)}`] : ["-resize", `${w}x`];
       execFileSync("convert", [original, "-auto-orient", "-colorspace", "sRGB", "-strip", ...recadre, "-unsharp", "0x0.6", "-quality", "78", "-define", "webp:method=6", cible]);
     }
+    // (StockSnap écrit les lettres accentuées à sa façon : « %u0144 ».)
+    if (p.creator) p.creator = p.creator.replace(/%u([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/%20/g, " ");
     const qui = p.creator ? (p.creator_url ? `[${p.creator}](${p.creator_url})` : p.creator) : "—";
     anciens.delete(chemin);
     credits.push(`| \`${chemin}\` | ${qui} | ${p.license.toUpperCase()} | [${p.source}](${p.foreign_landing_url}) |`);
@@ -121,6 +146,7 @@ async function final() {
   writeFileSync(path.join(RACINE, "supabase/fichiers-demo/CREDITS.md"),
     "# Photos de démonstration\n\nImages trouvées avec [Openverse](https://openverse.org), sous CC0 ou dans le domaine public : utilisables sans condition, y compris commerciale. Elles habillent les boutiques de démonstration et ne sont jamais présentées comme les photos d'un vrai client.\n\n| Fichier | Auteur | Licence | Source |\n|---|---|---|---|\n" +
     [...credits, ...anciens.values()].join("\n") + "\n" + suite);
+  if (manquees.length > 0) console.log(`Manquent encore : ${manquees.join(", ")}`);
 }
 
 const mode = process.argv[2];

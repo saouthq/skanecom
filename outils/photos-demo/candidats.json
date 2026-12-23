@@ -255,6 +255,18 @@
     "q": "laptop desk",
     "sources": "stocksnap,nappy,rawpixel"
   },
+  "hightech--tourne-disque": {
+    "q": "turntable vinyl",
+    "sources": "stocksnap,nappy,rawpixel"
+  },
+  "hightech--micro": {
+    "q": "microphone",
+    "sources": "stocksnap,nappy,rawpixel"
+  },
+  "hightech--cable": {
+    "q": "cable charger",
+    "sources": "stocksnap,nappy,rawpixel"
+  },
   "hightech--telephone": {
     "q": "smartphone",
     "sources": "stocksnap,nappy,rawpixel"
@@ -275,20 +287,8 @@
     "q": "computer monitor",
     "sources": "stocksnap,nappy,rawpixel"
   },
-  "hightech--micro": {
-    "q": "microphone",
-    "sources": "stocksnap,nappy,rawpixel"
-  },
-  "hightech--cable": {
-    "q": "cable charger",
-    "sources": "stocksnap,nappy,rawpixel"
-  },
   "hightech--tablette": {
     "q": "tablet device",
-    "sources": "stocksnap,nappy,rawpixel"
-  },
-  "hightech--tourne-disque": {
-    "q": "turntable vinyl",
     "sources": "stocksnap,nappy,rawpixel"
   },
   "hightech--bureau": {
