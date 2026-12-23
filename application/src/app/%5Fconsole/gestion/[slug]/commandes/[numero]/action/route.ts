@@ -31,7 +31,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
 
   const f = await req.formData();
   const texte = (cle: string) => String(f.get(cle) ?? "").trim() || null;
-  const fiche = `/gestion/${slug}/commandes/${encodeURIComponent(numero)}`;
+  let fiche = `/gestion/${slug}/commandes/${encodeURIComponent(numero)}`;
   const base = { p_boutique_id: boutique.boutique_id, p_numero: numero };
   const statut = texte("statut");
   const geste = texte("action");
@@ -94,6 +94,23 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       }));
       break;
     }
+    case "annuler-echange": {
+      // Un échange (…_echange_contre) : tout remettre comme avant, ou garder la pièce rendue et rendre l'argent.
+      const suite = texte("suite") ?? "comme_avant";
+      const mode = texte("mode") ?? "aucun";
+      const montant = suite === "rendre" && mode !== "aucun" ? millimes(texte("montant") ?? "") : 0;
+      if (montant === null || Number.isNaN(montant)) return versAvecErreur(fiche, "Montant rendu illisible : écrivez par exemple 189,000.");
+      ({ error: erreur } = await sb.rpc("gestion_annuler_echange", { ...base, p_suite: suite, p_montant: montant, p_mode: suite === "rendre" ? mode : null }));
+      fait = suite === "rendre" ? "echange-rendu" : "echange-annule";
+      // Demandé depuis la commande d'origine : on y revient.
+      const retourA = texte("vers");
+      if (retourA && /^[A-Za-z0-9-]{3,40}$/.test(retourA)) fiche = `/gestion/${slug}/commandes/${retourA}`;
+      break;
+    }
+    case "piece-echange":
+      ({ error: erreur } = await sb.rpc("gestion_piece_echange", { p_boutique_id: boutique.boutique_id, p_retour_id: texte("retour_id"), p_geste: texte("sort") }));
+      fait = texte("sort") === "remettre" ? "piece-remise" : "piece-notee";
+      break;
     case "note":
       ({ error: erreur } = await sb.rpc("gestion_note", { ...base, p_note: String(f.get("note") ?? ""),
         // La note lue à l'ouverture de la page : si un collègue l'a changée depuis, la base refuse plutôt que l'écraser.
@@ -159,6 +176,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   // Confirmée, livrée, refusée, annulée : ce que la base a mis dans la file du SkanFact
   // du commerçant (module skanfact) part tout de suite — une facture, un paiement, un
   // retour. Ce qui l'empêche reste dans la file ; le geste, lui, est fait.
-  if (!["note", "lieu", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation", "defaire", "annuler-retour", "paiement-rembourse"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
+  if (!["note", "lieu", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation", "defaire", "annuler-retour", "paiement-rembourse", "piece-echange"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
   return vers(`${fiche}?fait=${encodeURIComponent(fait)}`);
 }

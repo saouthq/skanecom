@@ -7,6 +7,7 @@ import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { telephoneLisible } from "@/lib/gestion/libelles";
+import { piecesEnClair, type EchangeLu } from "@/lib/gestion/echange";
 import { ouPrendre, sommePrises, type ChoixLieu, type Prise } from "@/lib/gestion/lieux";
 
 export const metadata: Metadata = { title: "Bordereaux" };
@@ -74,6 +75,9 @@ export default async function Bordereaux({
   const d = data as Donnees;
   const exp = d.expediteur;
   const n = d.commandes.length;
+  // Les échanges parmi ces colis : la pièce que le livreur doit reprendre, écrite sur le colis (…_echange_contre).
+  const { data: ech } = n ? await sb.rpc("gestion_echanges", { p_boutique_id: boutique.boutique_id, p_numeros: d.commandes.map((c) => c.numero) }) : { data: null };
+  const echanges = (ech ?? {}) as Record<string, EchangeLu>;
   const retour = numeros?.length === 1 ? `/gestion/${slug}/commandes/${numeros[0]}` : `/gestion/${slug}?etape=a_preparer${ici ? `&lieu=${ici}` : ""}`;
   // La liste de préparation : tout ce qu'il faut sortir des étagères pour ces colis, regroupé par
   // article (joué le 30/11 : cinq colis, cinq bordereaux à lire pour remplir un carton).
@@ -163,6 +167,9 @@ export default async function Bordereaux({
           // « Déjà payé » seulement si l'argent est reçu : un paiement en ligne non abouti reste à encaisser.
           const aEncaisser = c.statut_paiement !== "paye";
           const pieces = c.lignes.reduce((s, l) => s + l.quantite, 0);
+          const echange = echanges[c.numero] as EchangeLu | undefined;
+          const aReprendre = (echange?.rendues ?? []).filter((p) => p.attendue);
+          const rien = aEncaisser && echange !== undefined && c.total === 0;
           return (
             <article key={c.numero} className="bdx" aria-label={`Bordereau ${c.numero}`}>
               <header className="bdx-tete">
@@ -175,7 +182,7 @@ export default async function Bordereaux({
                   {c.lieu?.telephone ?? exp.telephone ? <p>{telephoneLisible((c.lieu?.telephone ?? exp.telephone)!)}</p> : null}
                 </div>
                 <div className="bdx-numero">
-                  <p className="bdx-etiquette">Commande</p>
+                  <p className="bdx-etiquette">{echange ? "Échange" : "Commande"}</p>
                   <p className="bdx-num">{c.numero}</p>
                   <p>{DATE.format(new Date(c.cree_le))}</p>
                 </div>
@@ -206,11 +213,12 @@ export default async function Bordereaux({
                       </li>
                     ))}
                   </ul>
+                  {aReprendre.length ? <p className="bdx-reprendre"><b>À reprendre au client :</b> {piecesEnClair(aReprendre)}. Sans elle, ne pas remettre le colis.</p> : null}
                 </section>
-                <section className={aEncaisser ? "bdx-montant" : "bdx-montant bdx-paye"}>
-                  <p className="bdx-etiquette">{aEncaisser ? "À encaisser" : "Déjà payé"}</p>
-                  <p className="bdx-somme">{aEncaisser ? <Prix millimes={c.total} /> : "Rien à encaisser"}</p>
-                  <p>{aEncaisser ? "En espèces, à la remise. Refus : ne rien encaisser." : "Payé en ligne : ne rien demander au client."}</p>
+                <section className={aEncaisser && !rien ? "bdx-montant" : "bdx-montant bdx-paye"}>
+                  <p className="bdx-etiquette">{rien ? "Échange" : aEncaisser ? "À encaisser" : "Déjà payé"}</p>
+                  <p className="bdx-somme">{aEncaisser && !rien ? <Prix millimes={c.total} /> : "Rien à encaisser"}</p>
+                  <p>{rien ? "Même prix : ne rien demander au client." : aEncaisser ? "En espèces, à la remise. Refus : ne rien encaisser." : "Payé en ligne : ne rien demander au client."}</p>
                 </section>
               </div>
 

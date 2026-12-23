@@ -797,6 +797,10 @@ begin
     'echanges', coalesce((select jsonb_agg(private.echange_lu(e) order by e.created_at) from public.commandes e
                            where e.boutique_id = p_boutique_id and e.echange_de = v_c.id
                              and exists (select 1 from public.commande_remboursements x where x.boutique_id = e.boutique_id and x.echange_id = e.id)), '[]'::jsonb),
+    -- Ses lignes, reliées au catalogue : de quoi proposer d'abord les autres versions du même article.
+    'pieces', coalesce((select jsonb_agg(jsonb_build_object('ligne_id', l.id, 'variante_id', l.variante_id, 'produit_id', v.produit_id) order by l.created_at, l.id)
+                          from public.commande_lignes l left join public.variantes v on v.boutique_id = l.boutique_id and v.id = l.variante_id
+                         where l.boutique_id = p_boutique_id and l.commande_id = v_c.id), '[]'::jsonb),
     'peut_echanger', v_c.statut = 'livree' and private.est_membre(p_boutique_id, private.saisie_roles()),
     'direction', private.est_membre(p_boutique_id, '{proprietaire,admin}'),
     'envoi', v_c.livraison_ligne1 is not null and v_c.livraison_ville is not null and v_c.livraison_gouvernorat is not null,

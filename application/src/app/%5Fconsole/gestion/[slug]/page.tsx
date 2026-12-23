@@ -330,7 +330,8 @@ export default async function Commandes({
                     {c.statut === "expediee" && c.transporteur ? <span className="ui-etat"><Icone nom="camion" taille={12} /> {c.transporteur}</span> : null}
                     {c.a_moi ? <span className="ui-etat ui-etat-violet"><Icone nom="personne" taille={12} /> À moi</span>
                       : c.pris_par ? <span className="ui-etat"><Icone nom="personne" taille={12} /> {c.pris_par.split("@")[0]}</span> : null}
-                    {c.origine === "manuelle" ? <span className="ui-etat"><Icone nom="crayon" taille={12} /> Saisie par l&apos;équipe</span> : null}
+                    {estEchange.has(c.numero) ? <span className="ui-etat ui-etat-bleu"><Icone nom="echange" taille={12} /> Échange</span>
+                      : c.origine === "manuelle" ? <span className="ui-etat"><Icone nom="crayon" taille={12} /> Saisie par l&apos;équipe</span> : null}
                     {c.client?.compte ? (
                       numeroVerifie.has(c.numero)
                         ? <span className="ui-etat ui-etat-vert"><Icone nom="bouclier" taille={12} /> Numéro vérifié</span>
