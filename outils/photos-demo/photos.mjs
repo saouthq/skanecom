@@ -16,14 +16,20 @@ const API = "https://api.openverse.org/v1/images";
 const UA = { "user-agent": "SkanEcom-photos-demo/1.0 (+https://github.com/saouthq/skanecom)" };
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** Openverse limite les demandes : insister ne sert à rien, ce qui est fait est gardé, le reste au passage suivant. */
+class Limite extends Error {}
+
 async function json(url) {
   for (let essai = 0; essai < 3; essai++) {
     const r = await fetch(url, { headers: { ...UA, accept: "application/json" } });
     if (r.ok) return r.json();
-    if (r.status === 429) { await pause(5000 * (essai + 1)); continue; }
-    throw new Error(`${url} : HTTP ${r.status}`);
+    if (r.status !== 429) throw new Error(`${url} : HTTP ${r.status}`);
+    // Openverse dit combien de temps attendre ; au-delà de deux minutes, on s'arrête là (reprendre plus tard).
+    const attente = Number(r.headers.get("retry-after")) || 20 * (essai + 1);
+    if (attente > 120) throw new Limite(`Openverse demande d'attendre ${Math.ceil(attente / 60)} min`);
+    await pause(attente * 1000);
   }
-  throw new Error(`${url} : trop de requêtes`);
+  throw new Limite("Openverse refuse encore après trois attentes");
 }
 
 async function telecharge(url, fichier) {
@@ -54,6 +60,7 @@ async function candidats() {
       ({ results: resultats } = await json(`${API}/?${params}`));
     } catch (e) {
       console.log(`${groupe} : ${e.message}`);
+      if (e instanceof Limite) break;
       continue;
     }
     const vignettes = [];
@@ -86,7 +93,16 @@ async function final() {
   if (photos.length === 0) return console.log("Aucune photo retenue pour l'instant.");
   const credits = [];
   const tmp = path.join(RACINE, ".outils/photos-tmp/originaux");
+  // Les crédits déjà écrits (chemin → ligne) : une photo venue d'ailleurs que de choix.json garde le sien.
+  const fCredits = path.join(RACINE, "supabase/fichiers-demo/CREDITS.md");
+  const avant = existsSync(fCredits) ? readFileSync(fCredits, "utf8") : "";
+  // Ce que le fichier dit après son tableau (d'autres sources, écrites à la main) est gardé tel quel.
+  const suite = avant.slice(avant.lastIndexOf("\n| `") + 1).split("\n").slice(1).join("\n");
+  const anciens = new Map([...avant.matchAll(/^\| `([^`]+)` \|.*$/gm)].map((m) => [m[1], m[0]]));
   for (const { id, chemin, largeurs = [1600, 800, 400], rapport, gravite = "center" } of photos) {
+    // Déjà en place et créditée : ni téléchargée ni réencodée (elle a pu être allégée depuis).
+    const deja = anciens.get(chemin);
+    if (deja && largeurs.every((w) => existsSync(path.join(RACINE, "supabase/fichiers-demo", `${chemin}-${w}.webp`)))) { credits.push(deja); anciens.delete(chemin); continue; }
     const p = await json(`${API}/${id}/`);
     const original = path.join(tmp, `${id}`);
     await telecharge(p.url, original);
@@ -98,12 +114,13 @@ async function final() {
       execFileSync("convert", [original, "-auto-orient", "-colorspace", "sRGB", "-strip", ...recadre, "-unsharp", "0x0.6", "-quality", "78", "-define", "webp:method=6", cible]);
     }
     const qui = p.creator ? (p.creator_url ? `[${p.creator}](${p.creator_url})` : p.creator) : "—";
+    anciens.delete(chemin);
     credits.push(`| \`${chemin}\` | ${qui} | ${p.license.toUpperCase()} | [${p.source}](${p.foreign_landing_url}) |`);
     console.log(`${chemin} ← ${id}`);
   }
   writeFileSync(path.join(RACINE, "supabase/fichiers-demo/CREDITS.md"),
     "# Photos de démonstration\n\nImages trouvées avec [Openverse](https://openverse.org), sous CC0 ou dans le domaine public : utilisables sans condition, y compris commerciale. Elles habillent les boutiques de démonstration et ne sont jamais présentées comme les photos d'un vrai client.\n\n| Fichier | Auteur | Licence | Source |\n|---|---|---|---|\n" +
-    credits.join("\n") + "\n");
+    [...credits, ...anciens.values()].join("\n") + "\n" + suite);
 }
 
 const mode = process.argv[2];
