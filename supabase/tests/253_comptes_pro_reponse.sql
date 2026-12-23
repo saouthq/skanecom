@@ -51,7 +51,7 @@ select tests.connecte('proprio_a');
 select lives_ok(format($$ select public.gestion_decider_compte_pro(%L, %L, 'valide') $$, tests.id('A'), tests.id('fiche_client_a')), 'la boutique valide');
 reset role;
 select tests.service();
-select is(tests.reponse() - 'boutique', '{"statut": "valide", "raison_sociale": "Bâtiplus SARL", "motif": null, "email": null, "telephone": null}'::jsonb,
+select is(tests.reponse() - 'boutique', '{"statut": "valide", "origine": "client", "raison_sociale": "Bâtiplus SARL", "motif": null, "email": null, "telephone": null}'::jsonb,
           'aucun message réglé (commande.courriels_client éteint) : rien ne part');
 reset role;
 insert into public.reglages (boutique_id, cle, valeur) values (tests.id('A'), 'commande.courriels_client', 'true');
