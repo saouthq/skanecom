@@ -14,6 +14,7 @@ export type LienCoquille = {
   icone: NomIcone;
   exact?: boolean;
   aussi?: string[];
+  sauf?: string;
   /** Après le libellé : un compteur tenu à jour (la veille des commandes). */
   extra?: React.ReactNode;
   /** Le libellé court de la barre d'onglets du téléphone. */
@@ -94,7 +95,7 @@ function Onglets({ liens }: { liens: LienCoquille[] }) {
   return (
     <nav className="app-onglets" aria-label="Accès rapide">
       {liens.map((l) => (
-        <LienNav key={l.href} href={l.href} exact={l.exact} aussi={l.aussi}>
+        <LienNav key={l.href} href={l.href} exact={l.exact} aussi={l.aussi} sauf={l.sauf}>
           <Icone nom={l.icone} taille={20} />
           <span>{l.court ?? l.libelle}</span>
           {l.extra}

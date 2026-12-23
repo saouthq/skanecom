@@ -6,8 +6,8 @@ import { CANAUX, PEUT_SAISIR, canal, messageSaisie, saisieFermee } from "@/lib/g
    public.gestion_saisir_commande. */
 
 describe("PEUT_SAISIR : qui saisit une commande", () => {
-  test("le propriétaire, l'administrateur et l'employé des appels", () => {
-    expect(PEUT_SAISIR).toEqual(["proprietaire", "admin", "confirmateur"]);
+  test("le propriétaire, l'administrateur, l'employé des appels et le magasin", () => {
+    expect(PEUT_SAISIR).toEqual(["proprietaire", "admin", "confirmateur", "vendeur"]);
   });
 
   test("ni la préparation ni la lecture seule", () => {

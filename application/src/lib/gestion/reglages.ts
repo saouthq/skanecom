@@ -294,7 +294,7 @@ const LIBELLES_COURTS: Record<string, string> = {
   "stock.lieux": "Plusieurs lieux de stock",
   "achats.suivi": "Prix d'achat, marges et fournisseurs",
   "catalogue.tva_defaut": "TVA par défaut",
-  "equipe.preparation_restreinte": "La préparation sans le fichier clients",
+  "equipe.preparation_restreinte": "La préparation limitée à son travail",
   "commande.messages_client": "Messages au client",
   "fidelite.actif": "Fidélité",
   "fidelite.palier_millimes": "Palier de fidélité",

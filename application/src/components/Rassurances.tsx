@@ -1,6 +1,7 @@
 import { Billets, Bouclier, Camion, CarteBancaire, Magasin, Retour, Telephone } from "./Icones";
 import type { Cadre } from "@/lib/boutique";
 import { t } from "@/lib/i18n";
+import { texteRetrait } from "@/lib/magasins";
 
 /* ============================================================================
    CE QUI RASSURE AVANT D'ACHETER — sous le bloc d'achat de la fiche et de la
@@ -11,7 +12,7 @@ import { t } from "@/lib/i18n";
 export function rassurances(cadre: Cadre) {
   return [
     cadre.retrait
-      ? { cle: "retrait", icone: <Magasin />, titre: t.produit.retraitMagasin, texte: t.produit.retraitMagasinTexte(cadre.retrait.ville, t.commande.pretSous(cadre.retrait.delai_heures), cadre.livraison.rappel) }
+      ? { cle: "retrait", icone: <Magasin />, titre: t.produit.retraitMagasin, texte: texteRetrait(cadre) }
       : null,
     cadre.livraison.titre ? { cle: "livraison", icone: <Camion />, titre: cadre.livraison.titre, texte: cadre.livraison.frais ?? "" } : null,
     cadre.livraison.cod

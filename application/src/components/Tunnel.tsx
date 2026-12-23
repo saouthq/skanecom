@@ -36,6 +36,7 @@ import { urlFichier } from "@/lib/photos";
 import { formatePrix } from "@/lib/prix";
 import { poidsLisible } from "@/lib/caracteristiques";
 import { matriculeValide } from "@/lib/matricule";
+import { pretDans, villesApresA } from "@/lib/magasins";
 import { t } from "@/lib/i18n";
 import type { CodeTheme } from "@/lib/theme";
 import { adresseDouteuse, nomDouteux } from "@/lib/saisie-douteuse";
@@ -129,6 +130,7 @@ export function Tunnel({
   gouvernorats,
   retractationJours,
   retrait,
+  magasins = [],
   devisNumero = null,
   express = null,
   codesPromo = false,
@@ -152,6 +154,8 @@ export function Tunnel({
   retractationJours: number;
   /** Le magasin, si la boutique propose le retrait ; null sinon. */
   retrait: Magasin | null;
+  /** Ses lieux de stock ouverts au retrait (…_magasins_retrait) : l'acheteur choisit le sien ; vide sinon. */
+  magasins?: Magasin[];
   /** Accepter un devis (module devis) : ses lignes et ses prix, figés ; le
    *  compte est exigé, la commande passe par public.accepter_devis. */
   devisNumero?: string | null;
@@ -205,6 +209,12 @@ export function Tunnel({
   const refConditions = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<ModeLivraison>("domicile");
   const enRetrait = mode === "retrait" && retrait !== null;
+  // Le magasin où il viendra (…_magasins_retrait) : un seul ouvert, rien à choisir ; plusieurs, aucun n'est coché
+  // d'avance — un client de Gabès qui ne regarde pas ne doit pas commander à Sfax.
+  const [magasinChoisi, setMagasinChoisi] = useState<string | null>(null);
+  const magasinId = magasins.length === 1 ? (magasins[0].id ?? null) : magasins.some((m) => m.id === magasinChoisi) ? magasinChoisi : null;
+  const aChoisir = enRetrait && magasins.length > 1 && !magasinId;
+  const refMagasins = useRef<HTMLDivElement>(null);
 
   // Le code promo tapé (module promotions), gardé le temps de la visite :
   // celui du navigateur tant que l'acheteur n'y touche pas (lu après
@@ -493,7 +503,7 @@ export function Tunnel({
     else amene(refConfirmer.current);
   };
   const etapeUneFaite = !erreurs.telephone;
-  const etapeDeuxFaite = !erreurs.nom && !erreurs.ligne1 && !erreurs.ville && !erreurs.gouvernorat && !erreurs.codePostal;
+  const etapeDeuxFaite = !aChoisir && !erreurs.nom && !erreurs.ligne1 && !erreurs.ville && !erreurs.gouvernorat && !erreurs.codePostal;
 
   const change = (cle: keyof Champs) => (valeur: string) => setChamps((c) => ({ ...c, [cle]: valeur }));
   // Le gouvernorat présélectionné d'après la ville (null : aucun, ou choisi à la main).
@@ -538,6 +548,11 @@ export function Tunnel({
         // La boutique a cessé de proposer le retrait entre-temps.
         setMode("domicile");
         return setAlerte(t.commande.retraitIndisponible);
+      case "magasin":
+        // Ce magasin vient de fermer au retrait : un autre, ou la livraison.
+        setMagasinChoisi(null);
+        setRafraichir((n) => n + 1);
+        return setAlerte(message);
       case "facturation":
         // La base a relu la facture autrement : son message, et le premier champ.
         focusAlerte.current = false;
@@ -567,6 +582,11 @@ export function Tunnel({
     if (envoi) return;
     setTentee(true);
     setAlerteStock(false);
+    if (aChoisir) {
+      setAlerte(t.commande.choisirMagasin);
+      amene(refMagasins.current?.querySelector<HTMLInputElement>("input"));
+      return;
+    }
     const premiere = ORDRE.find((c) => erreurs[c]);
     if (premiere) {
       setAlerte(t.commande.aCorriger);
@@ -627,13 +647,13 @@ export function Tunnel({
           // La clé ne change pas pour un renvoi à l'identique (réponse perdue) ; elle change si le client
           // a corrigé son adresse, son mode de livraison, son téléphone ou son paiement : sinon la base
           // rendrait l'ancienne commande, à l'ancienne adresse, sans rien dire.
-          cle: cleDeCommande(boutique, [cleDevis, telephone, enRetrait ? "retrait" : [champs.gouvernorat, champs.ville.trim(), champs.ligne1.trim(), champs.ligne2.trim(), champs.codePostal.trim()].join("|"), enLigne ? "konnect" : "cod", code ?? ""].join("§")),
+          cle: cleDeCommande(boutique, [cleDevis, telephone, enRetrait ? ["retrait", magasinId].filter(Boolean).join(":") : [champs.gouvernorat, champs.ville.trim(), champs.ligne1.trim(), champs.ligne2.trim(), champs.codePostal.trim()].join("|"), enLigne ? "konnect" : "cod", code ?? ""].join("§")),
           ...(devisNumero ? { devis: devisNumero } : {}),
           ...(express ? { origine: "express" } : {}),
           lignes,
           contact: { nom: champs.nom.trim(), telephone, ...(session?.email ? { email: session.email } : {}), accepte_conditions: accepte },
           livraison: enRetrait
-            ? { mode: "retrait" }
+            ? { mode: "retrait", ...(magasinId ? { magasin: magasinId } : {}) }
             : {
                 mode: "domicile",
                 ligne1: champs.ligne1.trim(),
@@ -766,6 +786,9 @@ export function Tunnel({
       </div>
     );
   }
+
+  // Ce que ce magasin a du panier, dit par la base avec le devis (rien tant qu'elle n'a pas répondu).
+  const auPanier = (m: Magasin | undefined) => devis?.magasins?.find((x) => x.id === m?.id);
 
   // Les lignes qui dépassent encore ce qui reste : corrigées, l'alerte s'en va d'elle-même.
   const manquantes = alerteStock
@@ -928,7 +951,10 @@ export function Tunnel({
                 <input type="radio" name="mode-livraison" value="retrait" checked={enRetrait} onChange={() => setMode("retrait")} />
                 <span className="tunnel-mode-corps">
                   <strong>{t.commande.modeRetrait} <span className="tunnel-gratuit">{t.commande.gratuit}</span></strong>
-                  <span className="legende">{t.commande.modeRetraitTexte(retrait.ville, t.commande.pretSous(retrait.delai_heures))}</span>
+                  <span className="legende">
+                    {magasins.length > 1 ? t.commande.modeRetraitChoix(villesApresA(magasins))
+                      : t.commande.modeRetraitTexte(retrait.ville, t.commande.pretSous(auPanier(magasins[0])?.pret_heures ?? retrait.delai_heures))}
+                  </span>
                 </span>
                 <IconeMagasin taille={22} />
               </label>
@@ -967,7 +993,31 @@ export function Tunnel({
               large
             />
             {demande("nom")}
-            {enRetrait && retrait ? (
+            {enRetrait && magasins.length > 1 ? (
+              <div className="tunnel-magasins" data-large="">
+                <div ref={refMagasins} className="tunnel-choix" role="radiogroup" aria-label={t.commande.retraitOu}
+                  aria-describedby={`${id}-magasin-erreur`} data-invalide={tentee && aChoisir ? "" : undefined}>
+                  <p className="tunnel-magasin-titre">{t.commande.retraitOu}</p>
+                  {magasins.map((m) => {
+                    const ici = auPanier(m);
+                    return (
+                      <label key={m.id} className="tunnel-mode">
+                        <input type="radio" name="magasin" value={m.id} checked={magasinId === m.id} onChange={() => { setMagasinChoisi(m.id ?? null); setAlerte((a) => (a === t.commande.choisirMagasin ? null : a)); }} />
+                        <span className="tunnel-mode-corps">
+                          <strong>{m.nom}</strong>
+                          <span>{m.adresse}, {m.ville}</span>
+                          {m.horaires ? <span className="legende">{m.horaires}</span> : null}
+                          {ici ? <span className="tunnel-magasin-dispo" data-venir={ici.a_faire_venir ? "" : undefined}>{pretDans(ici.a_faire_venir, ici.pret_heures)}</span> : null}
+                        </span>
+                        <IconeMagasin taille={22} />
+                      </label>
+                    );
+                  })}
+                </div>
+                <p id={`${id}-magasin-erreur`} className="champ-erreur">{tentee && aChoisir ? t.commande.choisirMagasin : ""}</p>
+                <p className="legende">{t.commande.retraitSuite}</p>
+              </div>
+            ) : enRetrait && retrait ? (
               <div className="tunnel-magasin" data-large="">
                 <p className="tunnel-magasin-titre">{t.commande.retraitOu}</p>
                 <address>
@@ -976,7 +1026,7 @@ export function Tunnel({
                   {retrait.ville}
                 </address>
                 {retrait.horaires ? <p>{retrait.horaires}</p> : null}
-                <p className="tunnel-magasin-delai">{t.commande.pretSous(retrait.delai_heures)}</p>
+                <p className="tunnel-magasin-delai">{pretDans(auPanier(magasins[0])?.a_faire_venir, auPanier(magasins[0])?.pret_heures ?? retrait.delai_heures)}</p>
                 <p className="legende">{t.commande.retraitSuite}</p>
               </div>
             ) : (
@@ -1265,6 +1315,7 @@ export function Tunnel({
         onBascule={() => setRecapOuvert((o) => !o)}
         zone={zone}
         retrait={enRetrait}
+        magasin={enRetrait ? (magasins.find((m) => m.id === magasinId)?.nom ?? null) : null}
         fige={fige}
         enLigne={enLigne}
       />
@@ -1494,6 +1545,7 @@ function Recap({
   onBascule,
   zone,
   retrait,
+  magasin = null,
   fige = false,
   enLigne = false,
 }: {
@@ -1504,6 +1556,8 @@ function Recap({
   onBascule: () => void;
   zone: string | null;
   retrait: boolean;
+  /** Le magasin choisi, parmi ceux de la boutique (…_magasins_retrait). */
+  magasin?: string | null;
   /** Les lignes d'un devis : ni retirer, ni ajuster, ni revenir au panier. */
   fige?: boolean;
   /** Payée en ligne : une précommande se paie en commandant, pas à la livraison. */
@@ -1642,7 +1696,7 @@ function Recap({
               <dd><Prix millimes={devis.sous_total_millimes} /></dd>
             </div>
             <div>
-              <dt>{retrait ? t.commande.modeRetrait : zone ? t.commande.livraisonVers(zone) : t.commande.livraison}</dt>
+              <dt>{retrait ? (magasin ? t.commande.retraitChez(magasin) : t.commande.modeRetrait) : zone ? t.commande.livraisonVers(zone) : t.commande.livraison}</dt>
               <dd>
                 {retrait && devis.mode === "retrait" ? (
                   t.commande.gratuit

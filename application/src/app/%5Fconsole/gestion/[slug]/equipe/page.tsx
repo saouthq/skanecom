@@ -8,7 +8,10 @@ import { EnTetePage, initiales, styleAvatar } from "@/components/console/Coquill
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { deNom } from "@/lib/console/libelles";
-import { COOKIE_LIEN, ROLES_EQUIPE, SANS_LIEN, VALIDITE_LIEN, lienWhatsAppPartage, messageLien } from "@/lib/console/equipe";
+import { COOKIE_LIEN, SANS_LIEN, VALIDITE_LIEN, lienWhatsAppPartage, messageLien } from "@/lib/console/equipe";
+import { DEXECUTION, rolesProposes } from "@/lib/gestion/roles";
+import { ChampLieu, ListeLieu } from "@/components/console/LieuDuMembre";
+import { lieuxDe } from "@/lib/gestion/stock";
 import { modeRemise } from "@/lib/console/equipe-serveur";
 import { cheminEquipeBoutique, lienEncoreUtile, lienRemis, type MembreBoutique } from "@/lib/gestion/equipe";
 import { LIBELLES_ROLE, quand } from "@/lib/gestion/libelles";
@@ -44,7 +47,7 @@ export default async function EquipeBoutique({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ ok?: string; erreur?: string; email?: string; role?: string; carte?: string; la_votre?: string }>;
+  searchParams: Promise<{ ok?: string; erreur?: string; email?: string; role?: string; lieu?: string; carte?: string; la_votre?: string }>;
 }) {
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -72,6 +75,9 @@ export default async function EquipeBoutique({
   // Un lien remis s'affiche seulement si la plateforme le permet (réglage « invitations.lien_affiche ») :
   // éteint, même celui d'avant (son cookie vit un quart d'heure) ne se montre plus.
   const lien = gere && remise === "afficher" ? lienEncoreUtile(lienRemis((await cookies()).get(COOKIE_LIEN)?.value), equipe) : null;
+  const roles = rolesProposes(Boolean(boutique.plusieurs_lieux), equipe.filter((m) => m.actif).map((m) => m.role));
+  // Plusieurs lieux de stock : où chacun travaille (à un seul, rien à dire).
+  const lieux = boutique.plusieurs_lieux ? await lieuxDe(sb, boutique.boutique_id) : [];
   const actifs = equipe.filter((m) => m.actif).length;
   const action = cheminEquipeBoutique(slug);
 
@@ -140,7 +146,7 @@ export default async function EquipeBoutique({
                         {qui !== adresse ? <p className="membre-infos">{adresse}</p> : null}
                         <p className="membre-infos">
                           <span className={etat.classe}>{etat.texte}</span>
-                          {!gere || !m.actif ? <span>{LIBELLES_ROLE[m.role] ?? m.role}</span> : null}
+                          {!gere || !m.actif ? <span>{[LIBELLES_ROLE[m.role] ?? m.role, lieux.find((l) => l.id === m.lieu_id)?.nom].filter(Boolean).join(" · ")}</span> : null}
                           {m.actif && !m.en_attente
                             ? <span>{m.derniere_connexion ? vuLe(m.derniere_connexion) : "jamais connecté"}</span>
                             : null}
@@ -156,12 +162,13 @@ export default async function EquipeBoutique({
                     {gere ? (
                       <div className="membre-gestes">
                         {m.actif ? (
-                          <form action={`${action}/modifier`} method="post" className="membre-role">
+                          <form action={`${action}/modifier`} method="post" className={lieux.length && DEXECUTION.includes(m.role) ? "membre-role membre-role-lieu" : "membre-role"}>
                             <input type="hidden" name="user_id" value={m.user_id} />
                             <label className="sr-only" htmlFor={`role-${m.user_id}`}>Rôle de {qui}</label>
                             <Liste id={`role-${m.user_id}`} name="role" defaultValue={m.role} className="entree">
-                              {ROLES_EQUIPE.map((r) => <option key={r.code} value={r.code}>{LIBELLES_ROLE[r.code]}</option>)}
+                              {roles.map((r) => <option key={r.code} value={r.code}>{LIBELLES_ROLE[r.code]}</option>)}
                             </Liste>
+                            {lieux.length && DEXECUTION.includes(m.role) ? <ListeLieu userId={m.user_id} qui={qui} lieux={lieux} valeur={m.lieu_id} /> : null}
                             <button type="submit" className="btn btn-second btn-petit">Changer</button>
                           </form>
                         ) : null}
@@ -228,9 +235,9 @@ export default async function EquipeBoutique({
                 </div>
                 <fieldset className="choix">
                   <legend>Rôle</legend>
-                  {ROLES_EQUIPE.map((r) => (
+                  {roles.map((r) => (
                     <label key={r.code} className="choix-carte role-choix">
-                      <input type="radio" name="role" value={r.code} required defaultChecked={(messages.role ?? "confirmateur") === r.code} />
+                      <input type="radio" name="role" value={r.code} required data-execution={DEXECUTION.includes(r.code) ? "" : undefined} defaultChecked={(messages.role ?? "confirmateur") === r.code} />
                       <span>
                         <b>{LIBELLES_ROLE[r.code]}</b>
                         <span className="aide">{r.aide}</span>
@@ -238,6 +245,7 @@ export default async function EquipeBoutique({
                     </label>
                   ))}
                 </fieldset>
+                {lieux.length ? <ChampLieu lieux={lieux} valeur={messages.lieu} /> : null}
                 <button type="submit" className="btn btn-primaire btn-bloc">Inviter</button>
               </form>
             </section>

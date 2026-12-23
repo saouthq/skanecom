@@ -7,6 +7,7 @@ import { clientSession, exigeMembre, type Role } from "@/lib/console/session";
 import { lieu } from "@/lib/commande";
 import { LIBELLES_RESULTAT, lienAppel, lienWhatsApp, messageConfirmation, telephoneLisible } from "@/lib/gestion/libelles";
 import { DIRECTION } from "@/lib/gestion/tableau";
+import { COMPTES, ecranFerme } from "@/lib/gestion/roles";
 import { lienModule, phraseModule, type ModuleAFinir } from "@/lib/gestion/modules";
 import { PEUT_DECIDER_PRO } from "@/lib/gestion/pro";
 import { PEUT_CHIFFRER } from "@/lib/gestion/devis";
@@ -117,7 +118,7 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
     // Les paniers laissés sans commande (réglage commande.relance_paniers).
     sb.rpc("gestion_paniers_etat", { p_boutique_id: boutique.boutique_id }),
     // L'objectif du mois, pour la direction.
-    DIRECTION.includes(boutique.role)
+    COMPTES.includes(boutique.role)
       ? sb.rpc("gestion_objectif", { p_boutique_id: boutique.boutique_id })
       : Promise.resolve({ data: null }),
     // Les arrivages annoncés : une pièce épuisée qui arrive ne se recommande pas.
@@ -125,7 +126,7 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
     // Les demandes du formulaire de contact de la vitrine (réglage vitrine.formulaire_contact).
     sb.rpc("gestion_demandes_etat", { p_boutique_id: boutique.boutique_id }),
     // L'argent chez les livreurs : la direction le suit chaque jour (Encaissements).
-    DIRECTION.includes(boutique.role) ? sb.rpc("gestion_encaissements", { p_boutique_id: boutique.boutique_id }) : Promise.resolve({ data: null }),
+    COMPTES.includes(boutique.role) ? sb.rpc("gestion_encaissements", { p_boutique_id: boutique.boutique_id }) : Promise.resolve({ data: null }),
   ]);
   // Référence → la date du premier arrivage attendu qui l'apporte (recette du 05/10).
   const arrivePar = new Map<string, string>();
@@ -167,7 +168,7 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
     .order("retractation_demandee_le").limit(1);
   const premiereRetractation = ((retr ?? []) as { numero: string }[])[0]?.numero ?? null;
   // Payées en ligne puis annulées ou refusées (le paiement a pu arriver après) : le client attend son argent.
-  const { data: arem, count: nbARembourser } = DIRECTION.includes(boutique.role)
+  const { data: arem, count: nbARembourser } = COMPTES.includes(boutique.role)
     ? await sb.from("commandes").select("numero", { count: "exact" })
         .eq("boutique_id", boutique.boutique_id).eq("mode_paiement", "konnect").eq("statut_paiement", "paye")
         .in("statut", ["annulee", "refusee"]).order("created_at").limit(1)
@@ -273,7 +274,10 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
   ];
   const COMMANDES = new Set(["a_confirmer", "a_preparer", "en_livraison"]);
   // Le fil des commandes se montre à toute l'équipe (c'est son travail qui vient) ; un geste réservé, à qui peut le faire.
-  const permises = taches.filter((x) => !x.roles || x.roles.includes(boutique.role));
+  // Et rien qui mène à un écran fermé à ce rôle (la comptabilité n'ouvre ni le stock ni les arrivages).
+  const mene = (href: string | undefined) => href === undefined || ecranFerme(boutique, href) === null;
+  const permises = taches.filter((x) => (!x.roles || x.roles.includes(boutique.role)) && mene(x.href))
+    .map((x) => ({ ...x, action: mene(x.action?.href) ? x.action : undefined }));
   const montrees = vitrineSeule ? permises.filter((x) => x.nombre > 0 || !COMMANDES.has(x.cle)) : permises;
   const aFaire = montrees.filter((x) => x.nombre > 0);
   const aJour = montrees.filter((x) => x.nombre === 0);
@@ -286,7 +290,7 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
   const visible = boutique.statut === "active";
   const pasEncoreOuverte = boutique.statut === "en_preparation"
     || (visible && attendOuverture((await etatMaintenance()).boutiques[slug]?.message));
-  const premiersPas = pasEncoreOuverte ? await etapesPremiersPas(sb, boutique.boutique_id, slug, visible) : null;
+  const premiersPas = pasEncoreOuverte && mene(`${base}/reglages`) ? await etapesPremiersPas(sb, boutique.boutique_id, slug, visible) : null;
 
   return (
     <>

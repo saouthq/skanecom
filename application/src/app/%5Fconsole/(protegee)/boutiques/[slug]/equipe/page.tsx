@@ -13,6 +13,9 @@ import { Icone } from "@/components/console/Icone";
 import { Confirmation } from "@/components/console/Confirmation";
 import { titreBoutique } from "@/lib/console/titre-boutique";
 import { Liste } from "@/components/console/Liste";
+import { ChampLieu, ListeLieu } from "@/components/console/LieuDuMembre";
+import { DEXECUTION } from "@/lib/gestion/roles";
+import type { ChoixLieu } from "@/lib/gestion/lieux";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   return { title: await titreBoutique(params, "Équipe") };
@@ -44,6 +47,16 @@ function etatDe(m: MembreEquipe): { texte: string; classe: string } {
   return { texte: "Actif", classe: "ui-etat ui-etat-point ui-etat-vert" };
 }
 
+/** Les lieux où une personne peut travailler : ceux d'une boutique qui range son stock en plusieurs lieux, sinon aucun. */
+async function lieuxDeTravail(boutiqueId: string): Promise<ChoixLieu[]> {
+  const svc = clientService();
+  const [{ data: reglage }, { data: lieux }] = await Promise.all([
+    svc.from("reglages").select("valeur").eq("boutique_id", boutiqueId).eq("cle", "stock.lieux").maybeSingle(),
+    svc.from("lieux_stock").select("id, nom").eq("boutique_id", boutiqueId).order("position").order("created_at"),
+  ]);
+  return reglage?.valeur === true && (lieux?.length ?? 0) > 1 ? (lieux as ChoixLieu[]) : [];
+}
+
 /* C4 · L'équipe d'une boutique : qui entre dans son backoffice, avec quel
    rôle. L'administrateur invite par adresse e-mail ; le lien part par e-mail
    à la personne (audit de sécurité du 07/12), ou s'affiche ici pour qu'il le
@@ -54,7 +67,7 @@ function etatDe(m: MembreEquipe): { texte: string; classe: string } {
    passe oublié ». */
 export default async function Equipe({ params, searchParams }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ erreur?: string; ok?: string; email?: string; role?: string }>;
+  searchParams: Promise<{ erreur?: string; ok?: string; email?: string; role?: string; lieu?: string }>;
 }) {
   const { role: roleAdmin, user } = await exigeAdmin();
   // Le support n'ouvre ni ne touche les rôles qui engagent la boutique (la base le redit).
@@ -64,8 +77,8 @@ export default async function Equipe({ params, searchParams }: {
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const boutique = await boutiqueDe(slug);
   if (!boutique) notFound();
-  const [equipe, remise, { data: fiche }] = await Promise.all([
-    equipeDe(boutique.id), modeRemise(), clientService().rpc("console_contact", { p_acteur: user.id, p_boutique_id: boutique.id }),
+  const [equipe, remise, lieux, { data: fiche }] = await Promise.all([
+    equipeDe(boutique.id), modeRemise(), lieuxDeTravail(boutique.id), clientService().rpc("console_contact", { p_acteur: user.id, p_boutique_id: boutique.id }),
   ]);
   const contact = fiche as { telephone: string | null; whatsapp: string | null; email: string | null } | null;
   // Une boutique sans propriétaire : c'est lui qu'on invite d'abord.
@@ -154,12 +167,13 @@ export default async function Equipe({ params, searchParams }: {
                       <div className="membre-gestes"><span className="ui-etat">{LIBELLES_ROLE[m.role] ?? m.role}</span></div>
                     ) : <div className="membre-gestes">
                       {m.actif ? (
-                        <form action={`${action}/modifier`} method="post" className="membre-role">
+                        <form action={`${action}/modifier`} method="post" className={lieux.length && DEXECUTION.includes(m.role) ? "membre-role membre-role-lieu" : "membre-role"}>
                           <input type="hidden" name="user_id" value={m.user_id} />
                           <label className="sr-only" htmlFor={`role-${m.user_id}`}>Rôle de {qui}</label>
                           <Liste id={`role-${m.user_id}`} name="role" defaultValue={m.role} className="entree">
                             {rolesPermis.map((r) => <option key={r.code} value={r.code}>{LIBELLES_ROLE[r.code]}</option>)}
                           </Liste>
+                          {lieux.length && DEXECUTION.includes(m.role) ? <ListeLieu userId={m.user_id} qui={qui} lieux={lieux} valeur={m.lieu_id} /> : null}
                           <button type="submit" className="btn btn-second btn-petit">Changer</button>
                         </form>
                       ) : (
@@ -226,7 +240,7 @@ export default async function Equipe({ params, searchParams }: {
               <legend>Rôle</legend>
               {rolesPermis.map((r) => (
                 <label key={r.code} className="choix-carte role-choix">
-                  <input type="radio" name="role" value={r.code} required defaultChecked={(messages.role ?? roleParDefaut) === r.code} />
+                  <input type="radio" name="role" value={r.code} required data-execution={DEXECUTION.includes(r.code) ? "" : undefined} defaultChecked={(messages.role ?? roleParDefaut) === r.code} />
                   <span>
                     <b>{LIBELLES_ROLE[r.code]}</b>
                     <span className="aide">{r.aide}</span>
@@ -234,6 +248,7 @@ export default async function Equipe({ params, searchParams }: {
                 </label>
               ))}
             </fieldset>
+            {lieux.length ? <ChampLieu lieux={lieux} valeur={messages.lieu} /> : null}
             <button type="submit" className="btn btn-primaire btn-bloc">Inviter</button>
           </form>
         </section>

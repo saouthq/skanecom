@@ -102,7 +102,7 @@ export default async function Journal({
         ) : (
           <ol className="carte jr-liste">
             {j.lignes.map((m) => (
-              <li key={m.id} className="jr-ligne">
+              <li key={m.id} className={boutique.plusieurs_lieux ? "jr-ligne jr-ligne-lieu" : "jr-ligne"}>
                 <span className="jr-delta tabular-nums" data-sens={m.delta > 0 ? "plus" : "moins"}>{m.delta > 0 ? "+" : "−"}{Math.abs(m.delta)}</span>
                 <span className="jr-quoi">
                   <span>
@@ -116,7 +116,9 @@ export default async function Journal({
                     {m.sku ? ` · ${m.sku}` : ""} · reste {m.stock_apres}
                   </span>
                 </span>
-                <span className="jr-quand discret">{quand(m.created_at)}{m.lieu ? <><br />{m.lieu}</> : null}{m.auteur ? <><br />{nomDe(m.auteur)}</> : null}</span>
+                {/* Plusieurs lieux : le sien a sa colonne (un transfert en a deux lignes, une par lieu). */}
+                {boutique.plusieurs_lieux ? <span className="jr-lieu">{m.lieu ? <><Icone nom="lieu" taille={13} /> {m.lieu}</> : null}</span> : null}
+                <span className="jr-quand discret">{quand(m.created_at)}{m.lieu && !boutique.plusieurs_lieux ? <><br />{m.lieu}</> : null}{m.auteur ? <><br />{nomDe(m.auteur)}</> : null}</span>
               </li>
             ))}
           </ol>

@@ -6,9 +6,93 @@ import { Confirmation } from "@/components/console/Confirmation";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_MODIFIER, PEUT_STOCKER } from "@/lib/gestion/catalogue";
-import type { EtatLieux } from "@/lib/gestion/stock";
+import type { EtatLieux, Lieu } from "@/lib/gestion/stock";
+import type { Magasin } from "@/lib/commande";
+import { numeroLisible } from "@/lib/legal";
+import { Liste } from "@/components/console/Liste";
 
 export const metadata: Metadata = { title: "Lieux de stock" };
+
+/** Les livraisons qui partent d'abord de ce lieu (…_lieu_des_commandes). Un gouvernorat n'a qu'un lieu : le cocher
+ *  ici le retire à l'autre, qui le dit à côté de la case. */
+function FormDesserte({ l, lieux, action, gouvernorats }: { l: Lieu; lieux: Lieu[]; action: string; gouvernorats: { code: string; nom_fr: string }[] }) {
+  const ailleurs = new Map(lieux.filter((x) => x.id !== l.id).flatMap((x) => x.dessert.map((c) => [c, x.nom] as const)));
+  return (
+    <form action={action} method="post" className="lx-form lx-desserte">
+      <input type="hidden" name="action" value="desserte" />
+      <input type="hidden" name="lieu" value={l.id} />
+      <fieldset>
+        <legend>Les livraisons qui partent d&apos;ici</legend>
+        <p className="aide">Une commande livrée dans ces gouvernorats part de « {l.nom} », puis des autres lieux s&apos;il n&apos;a pas toutes les pièces. Les autres partent du lieu qui sert les commandes.</p>
+        <div className="lx-gouvernorats">
+          {gouvernorats.map((g) => (
+            <label key={g.code} className="lx-case">
+              <input type="checkbox" name="g" value={g.code} defaultChecked={l.dessert.includes(g.code)} /> <span>{g.nom_fr}{ailleurs.has(g.code) ? <span className="discret"> ({ailleurs.get(g.code)})</span> : null}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="lx-gestes"><button type="submit" className="btn btn-primaire btn-petit">Enregistrer les livraisons</button></div>
+    </form>
+  );
+}
+
+/** Le retrait des commandes dans ce lieu (…_magasins_retrait) : ce que l'acheteur lira avant de choisir où venir. */
+function FormRetrait({ l, action, depart, gouvernorats, seul }: {
+  l: Lieu; action: string; depart: Magasin | null; gouvernorats: { code: string; nom_fr: string }[]; seul: boolean;
+}) {
+  const id = `r-${l.id}`;
+  return (
+    <form action={action} method="post" className="lx-form lx-retrait">
+      <input type="hidden" name="action" value="retrait" />
+      <input type="hidden" name="lieu" value={l.id} />
+      <label className="lx-case lx-retrait-ouvert"><input type="checkbox" name="ouvert" defaultChecked={l.retrait} /> Les clients peuvent y retirer leur commande</label>
+      <div className="lx-retrait-champs">
+        <p className="aide">Ils lisent le nom du lieu, « {l.nom} », et ce qui suit. Dès qu&apos;un lieu est ouvert, l&apos;adresse de retrait des réglages ne sert plus.</p>
+        <div className="grille-champs">
+          <div className="champ">
+            <label htmlFor={`${id}-adresse`}>Adresse</label>
+            <input id={`${id}-adresse`} name="adresse" defaultValue={l.adresse ?? depart?.adresse ?? ""} maxLength={200} placeholder="Ex. Avenue Farhat Hached, n° 12" />
+          </div>
+          <div className="champ">
+            <label htmlFor={`${id}-ville`}>Ville</label>
+            <input id={`${id}-ville`} name="ville" defaultValue={l.ville ?? depart?.ville ?? ""} maxLength={80} placeholder="Ex. Gabès" />
+          </div>
+          <div className="champ">
+            <label htmlFor={`${id}-gouvernorat`}>Gouvernorat <span className="facultatif">(facultatif)</span></label>
+            <Liste id={`${id}-gouvernorat`} name="gouvernorat" defaultValue={l.gouvernorat ?? ""}>
+              <option value="">Non précisé</option>
+              {gouvernorats.map((g) => <option key={g.code} value={g.code}>{g.nom_fr}</option>)}
+            </Liste>
+          </div>
+          <div className="champ">
+            <label htmlFor={`${id}-telephone`}>Téléphone du magasin <span className="facultatif">(facultatif)</span></label>
+            <input id={`${id}-telephone`} name="telephone" type="tel" inputMode="tel" defaultValue={l.telephone ? numeroLisible(l.telephone) : ""} maxLength={20} placeholder="75 270 110" />
+          </div>
+        </div>
+        <div className="champ lx-large">
+          <label htmlFor={`${id}-horaires`}>Horaires <span className="facultatif">(facultatif)</span></label>
+          <input id={`${id}-horaires`} name="horaires" defaultValue={l.horaires ?? depart?.horaires ?? ""} maxLength={200} placeholder="Du lundi au samedi, de 8 h à 18 h" />
+        </div>
+        <div className="grille-champs">
+          <div className="champ">
+            <label htmlFor={`${id}-delai`}>Prête en</label>
+            <span className="rg-unite"><input id={`${id}-delai`} name="delai_heures" type="number" min={1} max={720} inputMode="numeric" defaultValue={l.adresse ? l.delai_heures : depart?.delai_heures ?? l.delai_heures} /> <span>heures</span></span>
+            <span className="aide">Quand tous les articles sont sur place.</span>
+          </div>
+          {seul ? null : (
+            <div className="champ">
+              <label htmlFor={`${id}-transfert`}>S&apos;il faut faire venir un article</label>
+              <span className="rg-unite"><input id={`${id}-transfert`} name="delai_transfert_heures" type="number" min={1} max={720} inputMode="numeric" defaultValue={l.delai_transfert_heures} /> <span>heures</span></span>
+              <span className="aide">Quand il est dans un autre de vos lieux.</span>
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="lx-gestes"><button type="submit" className="btn btn-primaire btn-petit">Enregistrer le retrait</button></div>
+    </form>
+  );
+}
 
 /* ============================================================================
    LES LIEUX DE STOCK (réglage stock.lieux) — un dépôt et un magasin, deux
@@ -16,7 +100,8 @@ export const metadata: Metadata = { title: "Lieux de stock" };
    toujours le total ; les lieux en sont la répartition. L'un sert d'abord
    les commandes, l'un reçoit les arrivages. Le premier lieu créé reçoit tout
    le stock présent. On transfère des pièces d'un lieu à l'autre depuis la
-   fiche d'un article (onglet « Prix et stock »).
+   fiche d'un article (onglet « Prix et stock »). Un lieu peut être un magasin
+   où les clients retirent leur commande (module retrait_magasin).
    ========================================================================== */
 export default async function Lieux({
   params,
@@ -32,6 +117,10 @@ export default async function Lieux({
   const { data, error } = await sb.rpc("gestion_lieux", { p_boutique_id: boutique.boutique_id });
   if (error) throw new Error(`Lieux de stock illisibles : ${error.message}`);
   const e = data as EtatLieux;
+  const { data: gv } = e.lieux.length ? await sb.from("gouvernorats").select("code, nom_fr").eq("actif", true).order("position") : { data: null };
+  const gouvernorats = (gv ?? []) as { code: string; nom_fr: string }[];
+  // Le premier magasin ouvert reprend l'adresse des réglages : elle est déjà écrite.
+  const depart = e.lieux.some((l) => l.adresse) ? null : e.retrait_reglages;
   const action = `/gestion/${slug}/stock/lieux/action`;
   const pl = (n: number, un: string, plusieurs: string) => `${n.toLocaleString("fr-FR")} ${n > 1 ? plusieurs : un}`;
 
@@ -72,7 +161,12 @@ export default async function Lieux({
                       <span className="lx-roles">
                         {l.sert_les_commandes ? <span className="ui-etat ui-etat-point ui-etat-vert">Sert les commandes</span> : null}
                         {l.recoit_les_arrivages ? <span className="ui-etat ui-etat-point">Reçoit les arrivages</span> : null}
+                        {l.retrait && e.retrait_module ? <span className="ui-etat ui-etat-violet"><Icone nom="boutique" taille={12} /> Retrait des commandes</span> : null}
                       </span>
+                      {l.dessert.length ? (
+                        <span className="discret">Livre d&apos;abord : {l.dessert.map((c) => gouvernorats.find((g) => g.code === c)?.nom_fr ?? c).join(", ")}</span>
+                      ) : null}
+                      {l.retrait && e.retrait_module ? <span className="discret">{l.adresse}, {l.ville}{l.horaires ? ` · ${l.horaires}` : ""}</span> : null}
                     </div>
                     {modifie ? (
                       <details className="lx-pli">
@@ -94,6 +188,10 @@ export default async function Lieux({
                             <button type="submit" className="btn btn-primaire btn-petit">Enregistrer</button>
                           </div>
                         </form>
+                        {e.retrait_module ? (
+                          <FormRetrait l={l} action={action} depart={depart} gouvernorats={gouvernorats} seul={e.lieux.length === 1} />
+                        ) : null}
+                        {e.lieux.length > 1 ? <FormDesserte l={l} lieux={e.lieux} action={action} gouvernorats={gouvernorats} /> : null}
                         {!l.sert_les_commandes && !l.recoit_les_arrivages && l.pieces === 0 ? (
                           <Confirmation
                             id={`retirer-${l.id}`}

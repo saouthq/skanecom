@@ -48,8 +48,8 @@ describe("joursDepuis : les jours écoulés, jamais négatifs", () => {
 });
 
 describe("qui tient la trésorerie", () => {
-  test("le propriétaire et l'administrateur enregistrent et annulent un versement", () => {
-    expect(TRESORERIE).toEqual(["proprietaire", "admin"]);
+  test("le propriétaire, l'administrateur et la comptabilité enregistrent et annulent un versement", () => {
+    expect(TRESORERIE).toEqual(["proprietaire", "admin", "comptable"]);
   });
 });
 

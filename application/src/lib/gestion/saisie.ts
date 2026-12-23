@@ -1,5 +1,6 @@
 import type { NomIcone } from "@/components/console/Icone";
-import type { Magasin } from "@/lib/commande";
+import type { Magasin, MagasinDuPanier } from "@/lib/commande";
+import type { ChoixLieu } from "@/lib/gestion/lieux";
 import type { Role } from "@/lib/console/session";
 
 /* ============================================================================
@@ -10,7 +11,7 @@ import type { Role } from "@/lib/console/session";
    ========================================================================== */
 
 /** Qui saisit (la base revérifie) ; la direction seule ajuste le prix. */
-export const PEUT_SAISIR: Role[] = ["proprietaire", "admin", "confirmateur"];
+export const PEUT_SAISIR: Role[] = ["proprietaire", "admin", "confirmateur", "vendeur"];
 
 export const CANAUX: { cle: string; libelle: string; par: string; icone: NomIcone }[] = [
   { cle: "telephone", libelle: "Téléphone", par: "par téléphone", icone: "telephone" },
@@ -34,7 +35,15 @@ export type DeclinaisonSaisie = {
   image: string | null;
 };
 export type ProduitSaisie = { id: string; nom: string; marque: string | null; image: string | null; variantes: DeclinaisonSaisie[] };
-export type Saisie = { direction: boolean; retrait: Magasin | null; produits: ProduitSaisie[] };
+export type Saisie = {
+  direction: boolean;
+  retrait: Magasin | null;
+  /** Ses lieux ouverts au retrait (…_magasins_retrait) ; null à l'adresse des réglages. */
+  magasins?: Magasin[] | null;
+  /** Les lieux de stock (…_lieu_des_commandes) : dans lequel on vend au comptoir ; null à un seul lieu. */
+  lieux?: ChoixLieu[] | null;
+  produits: ProduitSaisie[];
+};
 
 export type ClientSaisi = {
   connu: boolean;
@@ -85,6 +94,10 @@ export type Chiffrage = {
   tarif: "public" | "pro" | "devis";
   zone: { nom_fr: string | null } | null;
   supplement_poids_millimes: number;
+  /** Les lieux ouverts au retrait, avec ce que chacun a de cette commande (…_magasins_retrait). */
+  magasins?: MagasinDuPanier[];
+  /** Combien d'articles manquent à chaque lieu pour une vente sur place. */
+  lieux?: (ChoixLieu & { manquent: number })[];
 };
 
 const MESSAGES: Record<string, string> = {
@@ -100,6 +113,8 @@ const MESSAGES: Record<string, string> = {
   gouvernorat: "Choisissez le gouvernorat : il fait les frais de livraison.",
   code_postal: "Le code postal compte 4 chiffres.",
   retrait: "Cette boutique ne propose pas le retrait au magasin.",
+  magasin: "Choisissez le magasin où le client vient retirer sa commande.",
+  lieu: "Dites dans quel magasin vous vendez.",
   comptoir: "Une vente au comptoir se fait au magasin : choisissez « Au magasin ».",
   panier: "Ajoutez au moins un article.",
   stock: "Un article n'est plus disponible dans la quantité demandée : la liste est à jour.",

@@ -50,7 +50,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     p_client: { nom: texte("nom"), telephone: texte("telephone"), email: texte("email") || null },
     p_lignes: lignes,
     p_livraison: mode === "retrait" || mode === "comptoir"
-      ? { mode }
+      ? { mode, ...(texte("magasin") ? { magasin: texte("magasin") } : {}), ...(texte("lieu") ? { lieu: texte("lieu") } : {}) }
       : {
           mode: "domicile", ligne1: texte("ligne1"), ligne2: texte("ligne2") || null, ville: texte("ville"),
           gouvernorat: texte("gouvernorat") || null, code_postal: texte("code_postal") || null,

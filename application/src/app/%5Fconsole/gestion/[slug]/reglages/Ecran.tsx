@@ -7,6 +7,7 @@ import { clientSession, exigeMembre } from "@/lib/console/session";
 import { formateMontant } from "@/lib/prix";
 import { quand, telephoneLisible } from "@/lib/gestion/libelles";
 import { PEUT_MODIFIER } from "@/lib/gestion/catalogue";
+import { lieuxDe } from "@/lib/gestion/stock";
 import { DIRECTION } from "@/lib/gestion/tableau";
 import { SMS_BRANCHES } from "@/lib/connexion";
 import { TRANSPORTEURS, type CodeTransporteur } from "@/lib/transporteurs";
@@ -255,7 +256,9 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   const retraitActif = Boolean(r.get("retrait.adresse")?.module_actif);
   const savActif = Boolean(r.get("sav.garantie_mois")?.module_actif);
   const avisActif = Boolean(r.get("avis.moderation")?.module_actif);
-  const retraitIncomplet = retraitActif && (!texteDe("retrait.adresse") || !texteDe("retrait.ville"));
+  // Des lieux de stock ouverts au retrait (…_magasins_retrait) : leurs adresses remplacent celle d'ici.
+  const magasins = retraitActif && Boolean(v("stock.lieux")) ? (await lieuxDe(sb, boutique.boutique_id)).filter((l) => l.retrait) : [];
+  const retraitIncomplet = retraitActif && magasins.length === 0 && (!texteDe("retrait.adresse") || !texteDe("retrait.ville"));
   const maintenant = new Date();
   const prefixe = texteDe("commande.prefixe_numero");
   const manquants = CHAMPS_LEGAUX.filter((c) => !texteDe(c.cle)).map((c) => c.libelle);
@@ -690,8 +693,8 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                   <Alternative
                     nom="equipe.preparation_restreinte" legende="Ce que voit le rôle Préparation" valeur={v("equipe.preparation_restreinte") ? "1" : "0"}
                     options={[
-                      { valeur: "0", titre: "Tout, comme le reste de l'équipe", aide: "La préparation ouvre aussi la liste des clients et les devis. Pour une petite équipe où chacun fait un peu tout." },
-                      { valeur: "1", titre: "Les commandes, le catalogue et le stock seulement", aide: "La préparation n'ouvre ni la liste des clients ni les devis. Elle garde, sur chaque commande à préparer, le nom, le numéro et l'adresse du client." },
+                      { valeur: "0", titre: "Tout, comme le reste de l'équipe", aide: "La préparation ouvre aussi les clients, les devis, les paniers abandonnés, les demandes de contact, les avis, les promotions et les réglages. Pour une petite équipe où chacun fait un peu tout." },
+                      { valeur: "1", titre: "Les commandes, le catalogue et le stock seulement", aide: "La préparation n'ouvre rien d'autre, sauf le SAV (les pièces qui reviennent, c'est elle qui les reçoit). Elle garde, sur chaque commande à préparer, le nom, le numéro et l'adresse du client." },
                     ]}
                   />
                   <Alternative
@@ -995,6 +998,12 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
               {retraitActif ? (
                 <Section id="retrait" titre="Retrait en magasin"
                   description="L'acheteur commande en ligne et vient chercher sa commande au comptoir : gratuit, payé au retrait.">
+                  {magasins.length ? (
+                    <div className="rg-corps pile">
+                      <p>Vos clients choisissent où retirer leur commande : {magasins.map((m) => `${m.nom} (${m.ville})`).join(", ")}. L&apos;adresse, les horaires et les délais de chaque magasin se règlent sur le lieu.</p>
+                      <p><Link className="btn btn-second btn-petit" href={`/gestion/${slug}/stock/lieux`}>Régler les magasins</Link></p>
+                    </div>
+                  ) : (
                   <form action={action} method="post">
                     <input type="hidden" name="section" value="retrait" />
                     <fieldset className="pile rg-corps" disabled={!modifie}>
@@ -1029,6 +1038,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     </fieldset>
                     <Pied modifie={modifie} retour={retourDe("retrait")} />
                   </form>
+                  )}
                 </Section>
               ) : null}
             </>

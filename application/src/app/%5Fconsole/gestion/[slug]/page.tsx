@@ -7,7 +7,8 @@ import { Pagination } from "@/components/console/Pagination";
 import { Icone } from "@/components/console/Icone";
 import { AlertesCommandes } from "@/components/console/Veille";
 import { RaccourciRecherche } from "@/components/console/Raccourcis";
-import { clientSession, exigeMembre, type Role } from "@/lib/console/session";
+import { clientSession, exigeMembre } from "@/lib/console/session";
+import { EXPEDIER, LIVRER, ecranFerme } from "@/lib/gestion/roles";
 import { lieu } from "@/lib/commande";
 import {
   ETAPES,
@@ -19,6 +20,7 @@ import {
   type Etape,
   PEUT_CONFIRMER,
 } from "@/lib/gestion/libelles";
+import { ouPrendre, type ChoixLieu, type Prise } from "@/lib/gestion/lieux";
 import { PEUT_SAISIR } from "@/lib/gestion/saisie";
 import { jourArrivageCourt } from "@/lib/gestion/arrivages";
 import { BarreLot } from "@/components/console/BarreLot";
@@ -60,9 +62,14 @@ type Ligne = {
   pris_par?: string | null;
   a_moi?: boolean;
   transporteur?: string | null;
+  /** D'où elle part et, à préparer, où prendre ses pièces ; null à un seul lieu (…_lieu_des_commandes). */
+  lieu?: string | null;
+  prises?: Prise[] | null;
 };
 
 type Liste = {
+  /** Les lieux de la boutique, avec ce que chacun a à cette étape ; null à un seul lieu. */
+  lieux?: (ChoixLieu & { nombre: number })[] | null;
   etape: Etape;
   total: number;
   compteurs: Record<"a_confirmer" | "a_preparer" | "precommandes" | "expediees" | "cloturees", number> & { a_moi?: number };
@@ -72,8 +79,6 @@ type Liste = {
 const PAR_PAGE = 50;
 
 /* Les gestes groupés (…_gestes_groupes.sql) : remettre au livreur, le point du livreur. */
-const EXPEDIER_LOT: Role[] = ["proprietaire", "admin", "preparateur"];
-const LIVRER_LOT: Role[] = ["proprietaire", "admin", "confirmateur", "preparateur"];
 const FORMULAIRE_LOT = "lot-commandes";
 
 function bilanLot(fait: string | undefined, n: string | undefined, ignorees: string | undefined): string | null {
@@ -94,18 +99,19 @@ export default async function Commandes({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ etape?: string; q?: string; page?: string; fait?: string; n?: string; ignorees?: string; erreur?: string; depuis?: string; moi?: string; livreur?: string }>;
+  searchParams: Promise<{ etape?: string; q?: string; page?: string; fait?: string; n?: string; ignorees?: string; erreur?: string; depuis?: string; moi?: string; livreur?: string; lieu?: string }>;
 }) {
   const [{ slug }, recherche] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
-  // Sans onglet demandé, chacun arrive sur son travail : le préparateur sur
-  // « À préparer », les autres sur « À confirmer ».
-  const parDefaut = boutique.role === "preparateur" ? "a_preparer" : "a_confirmer";
+  // Sans onglet demandé, chacun arrive sur son travail : la préparation et le magasin
+  // sur « À préparer », la comptabilité sur toutes, les autres sur « À confirmer ».
+  const parDefaut = boutique.role === "preparateur" || boutique.role === "vendeur" ? "a_preparer" : boutique.role === "comptable" ? "toutes" : "a_confirmer";
   const etape = ETAPES.find((e) => e.cle === (recherche.etape ?? parDefaut)) ?? ETAPES[0];
   const q = (recherche.q ?? "").trim().slice(0, 60);
   // « À moi » : les commandes dont je m'occupe (la répartition dans l'équipe).
   const moi = recherche.moi === "1";
   const page = Math.max(1, Number.parseInt(recherche.page ?? "1", 10) || 1);
+  const ici = /^[0-9a-f-]{36}$/.test(recherche.lieu ?? "") ? recherche.lieu! : null;
 
   const sb = await clientSession();
   // Un site vitrine qui ne vend pas (aucune commande) : son travail, ce sont les demandes de
@@ -125,6 +131,7 @@ export default async function Commandes({
     p_limite: PAR_PAGE,
     p_decalage: (page - 1) * PAR_PAGE,
     p_moi: moi,
+    p_lieu: ici,
   });
   if (error) throw new Error(`Commandes illisibles : ${error.message}`);
   const listeBrute = data as Liste;
@@ -135,7 +142,7 @@ export default async function Commandes({
   // Un client appelle pour une commande déjà partie : rien dans l'onglet ouvert,
   // la recherche passe à toutes les commandes (et le dit).
   if (q && liste.total === 0 && etape.cle !== "toutes") {
-    redirect(`/gestion/${slug}?etape=toutes&q=${encodeURIComponent(q)}&depuis=${etape.cle}`);
+    redirect(`/gestion/${slug}?etape=toutes&q=${encodeURIComponent(q)}&depuis=${etape.cle}${ici ? `&lieu=${ici}` : ""}`);
   }
   const depuis = q && etape.cle === "toutes" ? ETAPES.find((e) => e.cle === recherche.depuis && e.cle !== "toutes") : undefined;
   // Un compte e-mail n'a pas prouvé son numéro : seul un compte SMS confirmé est « vérifié ».
@@ -153,8 +160,9 @@ export default async function Commandes({
     ? liste.commandes.filter((c) => c.mode_livraison !== "retrait").length
     : liste.compteurs.a_preparer;
   // Le geste groupé de cette étape, si le rôle le permet.
-  const geste = etape.cle === "a_preparer" && EXPEDIER_LOT.includes(boutique.role) ? "expedier"
-    : etape.cle === "expediees" && LIVRER_LOT.includes(boutique.role) ? "livrer" : null;
+  const geste = etape.cle === "a_preparer" && EXPEDIER.includes(boutique.role) ? "expedier"
+    : etape.cle === "expediees" && LIVRER.includes(boutique.role) ? "livrer" : null;
+  const imprime = ecranFerme(boutique, `/gestion/${slug}/bordereaux`) === null;
   const statutLot = geste === "expedier" ? "confirmee" : "expediee";
   // Les appels (le bouton, l'ordre d'appel, les alertes) : pour qui confirme.
   const appelle = PEUT_CONFIRMER.includes(boutique.role);
@@ -169,7 +177,7 @@ export default async function Commandes({
   const transporteurHabituel = typeof transporteurRegle?.valeur === "string" ? transporteurRegle.valeur : "";
   const transporteursConnus = [...new Set([transporteurHabituel, ...((tu ?? []) as { transporteur: string | null }[]).map((t) => (t.transporteur ?? "").trim())].filter(Boolean))].slice(0, 12);
   const bilan = bilanLot(recherche.fait, recherche.n, recherche.ignorees);
-  const lien = (e: string, p = 1, m = moi) => `/gestion/${slug}?etape=${e}${q ? `&q=${encodeURIComponent(q)}` : ""}${p > 1 ? `&page=${p}` : ""}${m ? "&moi=1" : ""}`;
+  const lien = (e: string, p = 1, m = moi, l = ici) => `/gestion/${slug}?etape=${e}${q ? `&q=${encodeURIComponent(q)}` : ""}${p > 1 ? `&page=${p}` : ""}${m ? "&moi=1" : ""}${l ? `&lieu=${l}` : ""}`;
   const lienLivreur = (l: string | null) => `${lien(etape.cle)}${l ? `&livreur=${encodeURIComponent(l)}` : ""}`;
 
   return (
@@ -197,13 +205,13 @@ export default async function Commandes({
                 <Icone nom="plus" /> Saisir une commande
               </Link>
             ) : null}
-            {etape.cle === "a_preparer" && aExpedier > 0 ? (
-              <Link href={`/gestion/${slug}/bordereaux?etape=a_preparer`} className="btn btn-primaire">
+            {etape.cle === "a_preparer" && aExpedier > 0 && imprime ? (
+              <Link href={`/gestion/${slug}/bordereaux?etape=a_preparer${ici ? `&lieu=${ici}` : ""}`} className="btn btn-primaire">
                 <Icone nom="fichier" /> Bordereaux ({aExpedier})
               </Link>
             ) : null}
-            {etape.cle === "a_preparer" && aExpedier > 1 ? (
-              <Link href={`/gestion/${slug}/bordereaux?etape=a_preparer&vue=liste`} className="btn btn-second">
+            {etape.cle === "a_preparer" && aExpedier > 1 && imprime ? (
+              <Link href={`/gestion/${slug}/bordereaux?etape=a_preparer&vue=liste${ici ? `&lieu=${ici}` : ""}`} className="btn btn-second">
                 <Icone nom="liste" /> Liste de préparation
               </Link>
             ) : null}
@@ -229,6 +237,16 @@ export default async function Commandes({
         </p>
       ) : null}
 
+      {liste.lieux?.length ? (
+        <nav className="bo-filtre-moi" aria-label="Par lieu">
+          <Link href={lien(etape.cle, 1, moi, null)} className="ui-puce" aria-pressed={!ici}>Tous les lieux</Link>
+          {liste.lieux.map((l) => (
+            <Link key={l.id} href={lien(etape.cle, 1, moi, l.id)} className="ui-puce" aria-pressed={ici === l.id}>
+              <Icone nom="lieu" taille={14} /> {l.nom} <span className="compte-onglet">{l.nombre}</span>
+            </Link>
+          ))}
+        </nav>
+      ) : null}
       {etape.cle === "expediees" && livreurs.length > 1 ? (
         <nav className="bo-filtre-moi" aria-label="Par livreur">
           <Link href={lienLivreur(null)} className="ui-puce" aria-pressed={!livreur}>Tous</Link>
@@ -305,6 +323,8 @@ export default async function Commandes({
                       <span className="ui-etat ui-etat-bleu"><Icone nom="calendrier" taille={12} /> Attend l&apos;arrivage · {jourArrivageCourt(c.arrivage_prevu)}</span>
                     ) : null}
                     {c.mode_livraison === "retrait" ? <span className="ui-etat ui-etat-violet"><Icone nom="boutique" taille={12} /> À retirer</span> : null}
+                    {/* Où prendre les pièces ; d'où elle part, aux autres étapes. */}
+                    {c.lieu ? <span className={c.prises && c.prises.length > 1 ? "ui-etat ui-etat-ambre" : "ui-etat"}><Icone nom="lieu" taille={12} /> {ouPrendre(c.prises) ?? c.lieu}</span> : null}
                     {/* Le livreur n'encaisse rien pour elle : la liste le dit, la barre du point ne la compte pas. */}
                     {c.payee_en_ligne ? <span className="ui-etat ui-etat-vert"><Icone nom="coche" taille={12} /> Payée en ligne</span> : null}
                     {c.statut === "expediee" && c.transporteur ? <span className="ui-etat"><Icone nom="camion" taille={12} /> {c.transporteur}</span> : null}

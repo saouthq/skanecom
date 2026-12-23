@@ -8,6 +8,7 @@ import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import type { ProduitReception } from "@/lib/gestion/reception";
 import { lieuxDe } from "@/lib/gestion/stock";
+import { lieuxDuMembre } from "@/lib/gestion/roles";
 
 export const metadata: Metadata = { title: "Réception d'un arrivage" };
 
@@ -30,7 +31,7 @@ export default async function Reception({
   const catalogue = `/gestion/${slug}/produits`;
   if (!PEUT_STOCKER.includes(boutique.role)) redirect(`${catalogue}?reserve=reception`);
   const sb = await clientSession();
-  const lieux = await lieuxDe(sb, boutique.boutique_id);
+  const lieux = lieuxDuMembre(boutique, await lieuxDe(sb, boutique.boutique_id));
   const { data, error } = await sb.rpc("gestion_reception_catalogue", { p_boutique_id: boutique.boutique_id });
   if (error) throw new Error(`Catalogue illisible : ${error.message}`);
   const produits = data as ProduitReception[];

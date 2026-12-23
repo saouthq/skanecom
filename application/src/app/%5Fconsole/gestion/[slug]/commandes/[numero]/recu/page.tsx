@@ -182,7 +182,7 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
             <div><dt>{f.code_promo ? `Code ${f.code_promo}` : "Remise"}</dt><dd><Prix millimes={-f.remise_millimes} /></dd></div>
           ) : null}
           {f.sur_place ? null : retrait ? (
-            <div><dt>Retrait en magasin</dt><dd>Gratuit</dd></div>
+            <div><dt>{f.retrait?.nom ? `Retrait · ${f.retrait.nom}` : "Retrait en magasin"}</dt><dd>Gratuit</dd></div>
           ) : (
             <div><dt>Livraison{f.livraison.ville ? ` · ${lieu(f.livraison.ville, f.livraison.gouvernorat)}` : ""}</dt><dd>{f.frais_livraison_millimes > 0 ? <Prix millimes={f.frais_livraison_millimes} /> : "Offerte"}</dd></div>
           )}
@@ -196,6 +196,10 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
               ? "Payé en ligne."
               : retrait ? "À payer au retrait, au comptoir." : "À payer à la livraison, en espèces."}
         </p>
+        {/* Plusieurs magasins : où venir la retirer (…_magasins_retrait). */}
+        {retrait && !f.sur_place && f.retrait?.nom ? (
+          <p className="rcu-magasin">À retirer : {f.retrait.nom}, {f.retrait.adresse}, {f.retrait.ville}{f.retrait.horaires ? ` (${f.retrait.horaires})` : ""}.</p>
+        ) : null}
 
         <footer className="rcu-pied">
           <p>Merci{f.sur_place ? " de votre visite" : " pour votre commande"}.</p>

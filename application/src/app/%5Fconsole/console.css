@@ -661,6 +661,13 @@ a[aria-current="page"] .compte-onglet { background: var(--ui-texte); color: #fff
 .membre-gestes { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; }
 .membre-role { display: flex; gap: .375rem; }
 .membre-role select { inline-size: auto; min-block-size: var(--ui-h-s); padding-block: 0; font-size: .8125rem; }
+/* Le rôle et le lieu d'un membre, côte à côte ; l'un sous l'autre au téléphone. */
+.membre-role-lieu { flex-wrap: wrap; }
+.console .membre-role-lieu select { inline-size: auto; flex: 0 1 auto; min-block-size: var(--ui-h-s); }
+/* « Où travaille cette personne ? » : seulement pour les rôles qui préparent, confirment ou vendent. */
+@supports selector(:has(*)) {
+  .formulaire:not(:has([data-execution]:checked)) .eq-lieu { display: none; }
+}
 
 .carte-lien { border-color: color-mix(in srgb, var(--ui-accent) 35%, var(--ui-bord)); box-shadow: 0 0 0 4px var(--ui-accent-doux), var(--ui-ombre-s); }
 .carte-lien .carte-titre-icone .icone { color: var(--ui-accent); }

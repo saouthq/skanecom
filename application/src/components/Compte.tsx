@@ -14,6 +14,7 @@ import { Prix } from "./Prix";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
 import { lieu, oublieAcheteur, telephoneLisible, type Magasin } from "@/lib/commande";
 import { canauxDe, sessionAcheteur, type SessionAcheteur, type Verification } from "@/lib/connexion";
+import { magasinEnLigne } from "@/lib/magasins";
 import { urlFichier } from "@/lib/photos";
 import { jourPrevu } from "@/lib/catalogue";
 import { t } from "@/lib/i18n";
@@ -687,7 +688,7 @@ export function ResumeCommande({ c }: { c: CommandeMienne }) {
   const articles = c.lignes.reduce((n, l) => n + l.quantite, 0);
   const vignettes = c.lignes.slice(0, 3);
   const suivi = !retrait && (c.transporteur || c.numero_suivi) ? t.compte.suivi(c.transporteur, c.numero_suivi) : null;
-  const magasin = c.magasin ? `${c.magasin.adresse}, ${c.magasin.ville}` : t.commande.modeRetrait.toLowerCase();
+  const magasin = c.magasin ? magasinEnLigne(c.magasin) : t.commande.modeRetrait.toLowerCase();
   const destination = retrait
     ? (c.statut === "livree" ? t.compte.retireeA(magasin) : t.compte.retraitA(magasin))
     : c.ville

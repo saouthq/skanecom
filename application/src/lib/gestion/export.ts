@@ -198,7 +198,11 @@ export function tableurCsv(titres: string[], lignes: string[][]): string {
 }
 
 export function versCsv(quoi: string, lignes: Record<string, unknown>[]): string {
-  const { colonnes } = EXPORTS[quoi];
+  // Le lieu (journal du stock, commandes) : sa colonne ne paraît que si une ligne en a un. À un seul stock, le
+  // fichier est celui d'avant.
+  const prevues = EXPORTS[quoi].colonnes;
+  const colonnes: Colonne[] = !lignes.some((l) => l.lieu) ? prevues.filter((c) => c.cle !== "lieu")
+    : prevues.some((c) => c.cle === "lieu") ? prevues : [...prevues, { cle: "lieu", titre: "Lieu" }];
   const tete = colonnes.map((c) => cellule(c.titre)).join(";");
   const corps = lignes.map((l) => colonnes.map((c) => {
     const brut = l[c.cle];

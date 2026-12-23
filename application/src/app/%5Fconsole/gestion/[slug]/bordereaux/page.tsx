@@ -7,6 +7,7 @@ import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { telephoneLisible } from "@/lib/gestion/libelles";
+import { ouPrendre, sommePrises, type ChoixLieu, type Prise } from "@/lib/gestion/lieux";
 
 export const metadata: Metadata = { title: "Bordereaux" };
 
@@ -28,7 +29,9 @@ type Bordereau = {
   paiement: string;
   statut_paiement: string;
   total: number;
-  lignes: { produit: string; declinaison: string | null; reference: string | null; quantite: number }[];
+  lignes: { produit: string; declinaison: string | null; reference: string | null; quantite: number; prises?: Prise[] | null }[];
+  /** Le lieu d'où part le colis ; null à un seul lieu (…_lieu_des_commandes). */
+  lieu?: { nom: string; adresse: string | null; ville: string | null; telephone: string | null } | null;
 };
 
 type Donnees = {
@@ -36,6 +39,7 @@ type Donnees = {
   commandes: Bordereau[];
   /** Les commandes à retirer en magasin, qui n'ont pas de bordereau. */
   retraits: number;
+  lieux?: ChoixLieu[] | null;
 };
 
 const DATE = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
@@ -54,40 +58,43 @@ export default async function Bordereaux({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ n?: string | string[]; etape?: string; vue?: string }>;
+  searchParams: Promise<{ n?: string | string[]; etape?: string; vue?: string; lieu?: string }>;
 }) {
   const [{ slug }, q] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   const numeros = q.n ? (Array.isArray(q.n) ? q.n : [q.n]).filter((n) => /^[A-Z0-9-]{3,40}$/.test(n)).slice(0, 200) : null;
+  const ici = /^[0-9a-f-]{36}$/.test(q.lieu ?? "") ? q.lieu! : null;
   const etape = numeros?.length ? null : q.etape === "expediees" ? "expediees" : "a_preparer";
 
   const sb = await clientSession();
   const { data, error } = await sb.rpc("gestion_bordereaux", {
-    p_boutique_id: boutique.boutique_id, p_numeros: numeros?.length ? numeros : null, p_etape: etape,
+    p_boutique_id: boutique.boutique_id, p_numeros: numeros?.length ? numeros : null, p_etape: etape, p_lieu: ici,
   });
   if (error) throw new Error(`Bordereaux illisibles : ${error.message}`);
   const d = data as Donnees;
   const exp = d.expediteur;
   const n = d.commandes.length;
-  const retour = numeros?.length === 1 ? `/gestion/${slug}/commandes/${numeros[0]}` : `/gestion/${slug}?etape=a_preparer`;
+  const retour = numeros?.length === 1 ? `/gestion/${slug}/commandes/${numeros[0]}` : `/gestion/${slug}?etape=a_preparer${ici ? `&lieu=${ici}` : ""}`;
   // La liste de préparation : tout ce qu'il faut sortir des étagères pour ces colis, regroupé par
   // article (joué le 30/11 : cinq colis, cinq bordereaux à lire pour remplir un carton).
   const liste = q.vue === "liste";
-  const adresse = (vue: string) => {
+  const adresse = (vue: string, lieu = ici) => {
     const p = new URLSearchParams();
     for (const x of numeros ?? []) p.append("n", x);
     if (!numeros?.length && etape) p.set("etape", etape);
     if (vue === "liste") p.set("vue", "liste");
+    if (lieu) p.set("lieu", lieu);
     return `/gestion/${slug}/bordereaux?${p}`;
   };
   const articles = [...d.commandes.flatMap((c) => c.lignes.map((l) => ({ ...l, numero: c.numero })))
     .reduce((m, l) => {
       const cle = `${l.reference ?? ""}|${l.produit}|${l.declinaison ?? ""}`;
-      const a = m.get(cle) ?? { produit: l.produit, declinaison: l.declinaison, reference: l.reference, quantite: 0, colis: [] as string[] };
+      const a = m.get(cle) ?? { produit: l.produit, declinaison: l.declinaison, reference: l.reference, quantite: 0, colis: [] as string[], prises: [] as Prise[] };
       a.quantite += l.quantite;
+      a.prises = sommePrises([a.prises, l.prises]);
       a.colis.push(l.quantite > 1 ? `${l.numero} (×${l.quantite})` : l.numero);
       return m.set(cle, a);
-    }, new Map<string, { produit: string; declinaison: string | null; reference: string | null; quantite: number; colis: string[] }>()).values()]
+    }, new Map<string, { produit: string; declinaison: string | null; reference: string | null; quantite: number; colis: string[]; prises: Prise[] }>()).values()]
     .sort((a, b) => a.produit.localeCompare(b.produit, "fr"));
   const pieces = articles.reduce((t, a) => t + a.quantite, 0);
   // Les codes-barres des références à préparer : scanner une pièce la compte.
@@ -131,6 +138,14 @@ export default async function Bordereaux({
         />
       </div>
 
+      {/* Plusieurs lieux : chacun imprime ce qui part de chez lui. */}
+      {d.lieux?.length && !numeros?.length ? (
+        <nav className="bo-filtre-moi bdx-ecran" aria-label="Par lieu">
+          <Link href={adresse(liste ? "liste" : "bordereaux", null)} className="ui-puce" aria-pressed={!ici}>Tous les lieux</Link>
+          {d.lieux.map((l) => <Link key={l.id} href={adresse(liste ? "liste" : "bordereaux", l.id)} className="ui-puce" aria-pressed={ici === l.id}><Icone nom="lieu" taille={14} /> {l.nom}</Link>)}
+        </nav>
+      ) : null}
+
       {liste ? (
         <section className="carte bdx-liste" aria-label="Liste de préparation">
           {/* À l'impression, l'en-tête de l'écran disparaît : la feuille garde son titre. */}
@@ -138,7 +153,7 @@ export default async function Bordereaux({
           <p className="bdx-liste-tete discret">{pieces} pièce{pieces > 1 ? "s" : ""} · {articles.length} article{articles.length > 1 ? "s" : ""} · {n} colis</p>
           <ListePreparation articles={articles.map((a) => ({
             cle: `${a.reference}|${a.produit}|${a.declinaison}`, produit: a.produit, declinaison: a.declinaison,
-            reference: a.reference, quantite: a.quantite, colis: a.colis, code: a.reference ? codeDeRef.get(a.reference.toUpperCase()) ?? null : null,
+            reference: a.reference, quantite: a.quantite, colis: a.colis, ouPrendre: ouPrendre(a.prises), code: a.reference ? codeDeRef.get(a.reference.toUpperCase()) ?? null : null,
           }))} />
         </section>
       ) : (
@@ -155,8 +170,9 @@ export default async function Bordereaux({
                   <p className="bdx-etiquette">Expéditeur</p>
                   <p className="bdx-exp-nom">{exp.nom}</p>
                   {exp.raison_sociale && exp.raison_sociale !== exp.nom ? <p>{exp.raison_sociale}</p> : null}
-                  {exp.adresse ? <p>{exp.adresse}</p> : null}
-                  {exp.telephone ? <p>{telephoneLisible(exp.telephone)}</p> : null}
+                  {/* Le colis part d'un magasin : c'est là que le livreur le prend, et le rapporte s'il est refusé. */}
+                  {c.lieu?.adresse ? <p>{c.lieu.nom}, {c.lieu.adresse}, {c.lieu.ville}</p> : exp.adresse ? <p>{exp.adresse}</p> : null}
+                  {c.lieu?.telephone ?? exp.telephone ? <p>{telephoneLisible((c.lieu?.telephone ?? exp.telephone)!)}</p> : null}
                 </div>
                 <div className="bdx-numero">
                   <p className="bdx-etiquette">Commande</p>

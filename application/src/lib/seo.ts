@@ -1,5 +1,6 @@
 import type { Cadre } from "./boutique";
 import type { AvisProduit } from "./avis";
+import type { Magasin } from "./commande";
 import type { Categorie, Liste, Produit, Variante } from "./catalogue";
 import type { Filtres } from "./filtres";
 import { valeurAvecUnite } from "./caracteristiques";
@@ -502,6 +503,10 @@ function enInternational(n: string): string {
   return chiffres.length === 8 ? `216${chiffres}` : chiffres;
 }
 
+const adresseLd = (m: Magasin): Ld => ({
+  "@type": "PostalAddress", streetAddress: m.adresse, addressLocality: m.ville, ...(m.gouvernorat ? { addressRegion: m.gouvernorat } : {}), addressCountry: "TN",
+});
+
 /** La boutique elle-même (schema.org/OnlineStore) et son site : sur l'accueil. */
 export function boutiqueLd(cadre: Cadre, description: string): Ld[] {
   const racine = racineDe(cadre);
@@ -530,7 +535,13 @@ export function boutiqueLd(cadre: Cadre, description: string): Ld[] {
         availableLanguage: cadre.boutique.langues_actives,
       },
     } : {}),
-    ...(magasin ? { address: { "@type": "PostalAddress", streetAddress: magasin.adresse, addressLocality: magasin.ville, addressCountry: "TN" } } : {}),
+    ...(magasin ? { address: adresseLd(magasin) } : {}),
+    // Plusieurs magasins de retrait (…_magasins_retrait) : Google les lit un par un.
+    ...(cadre.magasins.length > 1 ? {
+      hasPOS: cadre.magasins.map((m) => ({
+        "@type": "Place", name: `${cadre.boutique.nom} · ${m.nom}`, address: adresseLd(m), ...(m.telephone ? { telephone: m.telephone } : {}),
+      })),
+    } : {}),
     ...(cadre.siteVitrine ? { areaServed: "TN" } : {}),
     ...(rend && !cadre.siteVitrine ? { hasMerchantReturnPolicy: rend } : {}),
   };

@@ -48,8 +48,25 @@ export type LigneDevis = {
 export type LotDevis = { id: string; nom: string; prix_millimes: number; fois: number; economie_millimes: number };
 
 /** Le magasin où retirer une commande (module retrait_magasin : adresse,
- *  horaires, temps de préparation). */
-export type Magasin = { adresse: string; ville: string; horaires: string | null; delai_heures: number };
+ *  horaires, temps de préparation). `id`, `nom` et la suite : un lieu de stock
+ *  ouvert au retrait (…_magasins_retrait) ; absents, l'adresse des réglages. */
+export type Magasin = {
+  adresse: string;
+  ville: string;
+  horaires: string | null;
+  delai_heures: number;
+  id?: string;
+  nom?: string;
+  gouvernorat?: string | null;
+  telephone?: string | null;
+  /** Le délai annoncé quand un article vient d'un autre lieu. */
+  delai_transfert_heures?: number;
+  /** Combien d'articles de la commande viennent d'un autre lieu. */
+  a_faire_venir?: number;
+};
+
+/** Un magasin, devant un panier : ce qu'il a, et quand la commande y serait prête. */
+export type MagasinDuPanier = Magasin & { id: string; nom: string; a_faire_venir: number; pret_heures: number };
 
 export type ModeLivraison = "domicile" | "retrait";
 
@@ -63,6 +80,8 @@ export type Devis = {
   mode: ModeLivraison;
   /** Le magasin, pour un devis en retrait. */
   retrait: Magasin | null;
+  /** Les lieux ouverts au retrait, avec ce que chacun a de ce panier (…_magasins_retrait) ; absent sinon. */
+  magasins?: MagasinDuPanier[];
   frais_livraison_millimes: number | null;
   /** Le poids du colis (somme des déclinaisons), et le supplément qu'il
    *  ajoute aux frais — déjà compris dans frais_livraison_millimes. */
@@ -115,6 +134,8 @@ export type CodeDevis = {
 export type Raison =
   | "boutique" | "cle" | "panier" | "contact" | "adresse" | "compte" | "stock" | "total"
   | "en_attente" | "bloque" | "paiement" | "conditions" | "retrait" | "reseau" | "inconnue"
+  // Le magasin où retirer : à choisir, ou fermé au retrait entre-temps (…_magasins_retrait).
+  | "magasin"
   // Le devis accepté (module devis) : introuvable, expiré, déjà accepté, module coupé.
   | "devis" | "expire" | "deja" | "module"
   // Le code promo, refusé à la commande alors que l'acheteur l'avait vu appliqué.
@@ -127,7 +148,7 @@ export type Raison =
   | "essais" | "passage" | "quantite" | "robot";
 
 const RAISONS: Raison[] = [
-  "boutique", "cle", "panier", "contact", "adresse", "compte", "stock", "total", "en_attente", "bloque", "paiement", "conditions", "retrait",
+  "boutique", "cle", "panier", "contact", "adresse", "compte", "stock", "total", "en_attente", "bloque", "paiement", "conditions", "retrait", "magasin",
   "devis", "expire", "deja", "module", "code", "facturation", "essais", "passage", "quantite",
 ];
 

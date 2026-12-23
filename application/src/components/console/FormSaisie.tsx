@@ -10,6 +10,7 @@ import { formatePrix } from "@/lib/prix";
 import { millimes } from "@/lib/console/import";
 import { chiffresLatins } from "@/lib/chiffres";
 import { gouvernoratDeVille, telephoneLisible } from "@/lib/commande";
+import { pretDans } from "@/lib/magasins";
 import { jourArrivageCourt } from "@/lib/gestion/arrivages";
 import { quand } from "@/lib/gestion/libelles";
 import {
@@ -54,17 +55,20 @@ export function FormSaisie({
   gouvernorats,
   telephoneInitial,
   cle: cleInitiale,
+  auMagasin = false,
 }: {
   base: string;
   saisie: Saisie;
   gouvernorats: { code: string; nom: string }[];
   telephoneInitial: string;
   cle: string;
+  /** Le rôle Magasin : il vend au comptoir, l'écran s'ouvre là. */
+  auMagasin?: boolean;
 }) {
   const id = useId();
   // La clé de la première page : un rendu après un refus n'en change pas.
   const [cle] = useState(cleInitiale);
-  const [canal, setCanal] = useState("");
+  const [canal, setCanal] = useState(auMagasin ? "magasin" : "");
   const [telephone, setTelephone] = useState(telephoneInitial);
   const [nom, setNom] = useState("");
   const [email, setEmail] = useState("");
@@ -73,7 +77,13 @@ export function FormSaisie({
   const [lignes, setLignes] = useState<Ligne[]>([]);
   const [recherche, setRecherche] = useState("");
   const [active, setActive] = useState(0);
-  const [mode, setMode] = useState<"domicile" | "retrait" | "comptoir">("domicile");
+  const [mode, setMode] = useState<"domicile" | "retrait" | "comptoir">(auMagasin ? "comptoir" : "domicile");
+  // Le magasin de retrait, parmi ceux de la boutique (…_magasins_retrait) : un seul, rien à choisir.
+  const magasins = saisie.magasins ?? [];
+  const [magasin, setMagasin] = useState(magasins.length === 1 ? (magasins[0].id ?? "") : "");
+  // Vendre au comptoir : dans lequel de ses lieux (…_lieu_des_commandes) ; les pièces sortent de là.
+  // Quelqu'un qui ne travaille qu'à un lieu n'a que le sien : rien à choisir.
+  const [lieu, setLieu] = useState(saisie.lieux?.length === 1 ? saisie.lieux[0].id : "");
   const [adresse, setAdresse] = useState({ ligne1: "", ligne2: "", ville: "", gouvernorat: "", code_postal: "" });
   // Le gouvernorat présélectionné d'après la ville (« Djerba » → Médenine), jamais par-dessus un choix.
   const gouvDevine = useRef<string | null>(null);
@@ -142,6 +152,7 @@ export function FormSaisie({
   // Pendant un nouveau calcul, le dernier chiffrage reste affiché (le bouton attend).
   const chiffrage = requete === null ? null : (reponse?.chiffrage ?? null);
   const erreurChiffrage = aJour ? reponse.erreur : null;
+  const manqueIci = mode === "comptoir" ? (chiffrage?.lieux?.find((l) => l.id === lieu)?.manquent ?? 0) : 0;
 
   // Les codes-barres de la boutique : lus par la caméra (« Scanner ») ou tapés par une douchette dans la recherche.
   const references = useMemo(
@@ -256,6 +267,8 @@ export function FormSaisie({
     if (adresse.ville.trim().length < 2) manque.push("la ville");
     if (!adresse.gouvernorat) manque.push("le gouvernorat");
   }
+  if (mode === "retrait" && magasins.length > 1 && !magasin) manque.push("le magasin de retrait");
+  if (mode === "comptoir" && saisie.lieux?.length && !lieu) manque.push("le magasin où vous vendez");
   const enStock = chiffrage ? chiffrage.complet : true;
   const pret = manque.length === 0 && !calcul && !erreurChiffrage && !remiseIllisible && chiffrage !== null
     && chiffrage.total_millimes !== null && enStock;
@@ -511,9 +524,37 @@ export function FormSaisie({
             </fieldset>
           ) : null}
           {comptoir ? (
+            <>
             <p className="sc-magasin">
               <Icone nom="boutique" taille={15} /> Le client repart avec ses articles et paie au comptoir : la vente est enregistrée remise et payée, le stock sorti.
             </p>
+            {saisie.lieux?.length ? (
+              <div className="champ sc-lieu">
+                <label htmlFor={`${id}-lieu`}>Vendue à</label>
+                <select id={`${id}-lieu`} name="lieu" value={lieu} onChange={(e) => setLieu(e.target.value)}>
+                  {saisie.lieux.length > 1 ? <option value="">Choisir…</option> : null}
+                  {saisie.lieux.map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}
+                </select>
+                {manqueIci ? <span className="sc-alerte" role="status">D&apos;après le stock, {manqueIci > 1 ? `${manqueIci} articles n'y sont pas` : "un article n'y est pas"} en quantité suffisante : le manque sera retiré d&apos;un autre lieu.</span> : null}
+              </div>
+            ) : null}
+            </>
+          ) : mode === "retrait" && magasins.length ? (
+            <div className="sc-magasins" role="radiogroup" aria-label="Où le client vient la retirer">
+              {magasins.map((m) => {
+                const ici = chiffrage?.magasins?.find((x) => x.id === m.id);
+                return (
+                  <label key={m.id} className="choix-carte">
+                    <input type="radio" name="magasin" value={m.id} checked={magasin === m.id} onChange={() => setMagasin(m.id ?? "")} />
+                    <span>
+                      <b>{m.nom}</b>
+                      <span className="aide">{m.adresse}, {m.ville}{m.horaires ? ` · ${m.horaires}` : ""}</span>
+                      {ici ? <span className={ici.a_faire_venir ? "sc-dispo sc-dispo-venir" : "sc-dispo"}>{pretDans(ici.a_faire_venir, ici.pret_heures)}</span> : null}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
           ) : mode === "retrait" && saisie.retrait ? (
             <p className="sc-magasin">
               <Icone nom="boutique" taille={15} /> Le client vient au magasin : {saisie.retrait.adresse}{saisie.retrait.ville ? `, ${saisie.retrait.ville}` : ""}

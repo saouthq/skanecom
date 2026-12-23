@@ -9,6 +9,7 @@ import { Pagination } from "@/components/console/Pagination";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { urlFichier } from "@/lib/photos";
+import { ecranFerme } from "@/lib/gestion/roles";
 import { FILTRES_CATALOGUE, PEUT_MODIFIER, PEUT_STOCKER, TRIS_CATALOGUE, type ListeProduits } from "@/lib/gestion/catalogue";
 import { EnvoiAuChangement } from "@/components/console/EnvoiAuChangement";
 import { RayonVisible } from "@/components/console/RayonVisible";
@@ -99,6 +100,8 @@ export default async function Catalogue({
   const totalEtat = liste.compteurs[filtre.cle];
   const peutCreer = PEUT_MODIFIER.includes(boutique.role);
   const siteVitrine = Boolean((dem as { site_vitrine?: boolean } | null)?.site_vitrine);
+  // Les rayons et les caractéristiques : à qui range le catalogue (pas au rôle Magasin).
+  const range = ecranFerme(boutique, `${base}/rayons`) === null;
   const peutRecevoir = PEUT_STOCKER.includes(boutique.role) && !siteVitrine;
 
   const maintenant = new Date();
@@ -156,8 +159,8 @@ export default async function Catalogue({
             <div className="cat-actions-sec">
               {peutRecevoir ? <Link href={`${base}/reception`} className="btn btn-second"><Icone nom="colis" /> Réception</Link> : null}
               {peutRecevoir ? <Link href={`${base}/arrivages`} className="btn btn-second"><Icone nom="calendrier" /> Arrivages</Link> : null}
-              <Link href={`${base}/rayons`} className="btn btn-second"><Icone nom="boutique" /> Rayons</Link>
-              <Link href={`${base}/caracteristiques`} className="btn btn-second"><Icone nom="modules" /> Caractéristiques</Link>
+              {range ? <Link href={`${base}/rayons`} className="btn btn-second"><Icone nom="boutique" /> Rayons</Link> : null}
+              {range ? <Link href={`${base}/caracteristiques`} className="btn btn-second"><Icone nom="modules" /> Caractéristiques</Link> : null}
               {peutCreer ? <Link href={`${base}/importer`} className="btn btn-second"><Icone nom="importer" /> Importer un fichier</Link> : null}
               {peutCreer ? (
                 <Link href={`${base}/prix?${new URLSearchParams(Object.fromEntries(Object.entries({ marque: marque ?? "", rayon: rayon ?? "", q }).filter(([, x]) => x)))}`} className="btn btn-second">

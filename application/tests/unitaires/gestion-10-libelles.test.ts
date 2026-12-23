@@ -10,9 +10,10 @@ import {
 const NBSP = " ";
 
 describe("les libellés du métier", () => {
-  test("les cinq rôles de l'équipe ont leur nom", () => {
+  test("les sept rôles de l'équipe ont leur nom", () => {
     expect(LIBELLES_ROLE).toEqual({
-      proprietaire: "Propriétaire", admin: "Administrateur", confirmateur: "Confirmation", preparateur: "Préparation", lecture: "Lecture seule",
+      proprietaire: "Propriétaire", admin: "Administrateur", confirmateur: "Confirmation", preparateur: "Préparation",
+      vendeur: "Magasin", comptable: "Comptabilité", lecture: "Lecture seule",
     });
   });
 

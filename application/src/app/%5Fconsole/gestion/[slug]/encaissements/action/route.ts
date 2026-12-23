@@ -2,6 +2,7 @@ import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session
 import { memeOrigine, vers, versAvecErreur } from "@/lib/console/http";
 import { millimes } from "@/lib/console/import";
 import { messageEncaissement } from "@/lib/gestion/encaissements";
+import { lieuDemande } from "@/lib/gestion/lieux";
 
 /* ============================================================================
    ENREGISTRER OU ANNULER UN VERSEMENT — formulaires HTML ordinaires, réponse
@@ -26,16 +27,20 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const f = await req.formData();
   const texte = (cle: string) => String(f.get(cle) ?? "").trim() || null;
   const page = `/gestion/${slug}/encaissements`;
+  // Vu d'un seul magasin : on y revient.
+  const lieu = lieuDemande(new URL(req.url).searchParams.get("lieu") ?? undefined);
+  const suite = lieu ? { lieu } : undefined;
+  const ici = lieu ? `&lieu=${lieu}` : "";
   const sb = await clientSession();
 
   if (texte("geste") === "annuler") {
     const { error } = await sb.rpc("gestion_annuler_versement", { p_boutique_id: boutique.boutique_id, p_versement_id: texte("versement") ?? "" });
-    if (error) return versAvecErreur(page, messageEncaissement(error.hint, error.message));
-    return vers(`${page}?fait=annule#t-versements`);
+    if (error) return versAvecErreur(page, messageEncaissement(error.hint, error.message), suite);
+    return vers(`${page}?fait=annule${ici}#t-versements`);
   }
 
   const recu = millimes(texte("recu") ?? "");
-  if (recu === null || Number.isNaN(recu)) return versAvecErreur(page, messageEncaissement("montant", ""));
+  if (recu === null || Number.isNaN(recu)) return versAvecErreur(page, messageEncaissement("montant", ""), suite);
   const { data, error } = await sb.rpc("gestion_enregistrer_versement", {
     p_boutique_id: boutique.boutique_id,
     p_transporteur: texte("transporteur"),
@@ -45,7 +50,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     p_reference: texte("reference"),
     p_note: texte("note"),
   });
-  if (error) return versAvecErreur(page, messageEncaissement(error.hint, error.message));
+  if (error) return versAvecErreur(page, messageEncaissement(error.hint, error.message), suite);
   const r = data as { nombre: number; ecart_millimes: number };
-  return vers(`${page}?fait=verse&n=${r.nombre}&ecart=${r.ecart_millimes}#t-versements`);
+  return vers(`${page}?fait=verse&n=${r.nombre}&ecart=${r.ecart_millimes}${ici}#t-versements`);
 }

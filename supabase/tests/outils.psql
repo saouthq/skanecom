@@ -108,6 +108,40 @@ create function tests.stock(p_variante uuid) returns integer
 language sql stable security definer set search_path = '' as $$
   select stock from public.variantes where id = p_variante
 $$;
+-- Le relevé d'un rôle : toutes les fonctions gestion_* de la base, appelées par la personne
+-- connectée ; rend celles qui ne la refusent pas (266, 267). Rien n'est gardé.
+-- Une valeur plausible pour chaque argument : que l'appel aille jusqu'à la garde du rôle.
+create function tests.valeur(p_nom text, p_type oid) returns text language sql stable security definer set search_path = '' as $$
+  select case when p_type <> 'text'::regtype and p_nom in ('p_motif', 'p_canal', 'p_resultat', 'p_origine') then 'null' else case p_nom
+    when 'p_boutique_id' then quote_literal(tests.id('A')) when 'p_lieu_id' then quote_literal(tests.id('lieu'))
+    when 'p_motif' then '''Motif d''''essai''' when 'p_canal' then '''appel''' when 'p_resultat' then '''confirmee''' when 'p_origine' then '''client'''
+    when 'p_du' then 'current_date' when 'p_au' then 'current_date' else 'null' end end || '::' || format_type(p_type, null) $$;
+create function tests.ouvertes() returns text[] language plpgsql as $$
+declare
+  f        record;
+  v_etat   text;
+  v_liste  text[] := '{}';
+begin
+  for f in
+    select p.proname, format('select %I.%I(%s)', n.nspname, p.proname, coalesce((
+             select string_agg(tests.valeur(p.proargnames[x.n], x.t), ', ' order by x.n) from unnest(p.proargtypes) with ordinality x(t, n)), '')) as appel
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public' and p.prokind = 'f' and (p.proname like 'gestion\_%' or p.proname = 'mouvement_stock')
+       and has_function_privilege('authenticated', p.oid, 'execute')
+     order by p.proname
+  loop
+    v_etat := null;
+    begin
+      execute f.appel;
+      raise exception 'rendu' using errcode = 'ZZ999';
+    exception when others then
+      v_etat := sqlstate;
+    end;
+    if v_etat <> '42501' then v_liste := v_liste || regexp_replace(f.proname, '^gestion_', ''); end if;
+  end loop;
+  return (select coalesce(array_agg(distinct x order by x), '{}') from unnest(v_liste) x);
+end;
+$$;
 grant execute on all functions in schema tests to anon, authenticated, service_role;
 
 

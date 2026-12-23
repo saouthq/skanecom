@@ -4,6 +4,8 @@
    public.gestion_enregistrer_versement (…_encaissements.sql).
    ========================================================================== */
 
+import type { ChoixLieu } from "./lieux";
+
 export type ColisARecevoir = {
   numero: string;
   client: string;
@@ -35,16 +37,21 @@ export type Versement = {
   cree_le: string;
   annule_le: string | null;
   annule_par: string | null;
+  /** Vu d'un seul lieu : ses colis dans ce versement, ce qu'on en attendait, ce qui en est arrivé. */
+  part?: { nombre: number; attendu: number; recu: number } | null;
 };
 
 export type Encaissements = {
   a_recevoir: GroupeARecevoir[];
   versements: Versement[];
   trente_jours: { nombre: number; recu_millimes: number; ecart_millimes: number };
+  /** Plusieurs lieux de stock (…_voir_par_magasin) : le choix, et ce qui s'est payé sur place ; null à un seul. */
+  lieux?: ChoixLieu[] | null;
+  au_magasin?: (ChoixLieu & { ventes: number; retraits: number; jour_millimes: number; trente_millimes: number })[] | null;
 };
 
 /** Qui enregistre et annule un versement (la base revérifie). */
-export const TRESORERIE = ["proprietaire", "admin"];
+export const TRESORERIE = ["proprietaire", "admin", "comptable"];
 
 /** Le nom d'un livreur, ou ce qu'on dit quand il n'a pas été saisi. */
 export function nomTransporteur(t: string | null): string {

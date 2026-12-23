@@ -9,7 +9,9 @@ import { FormVersement } from "@/components/console/FormVersement";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { formateMontant } from "@/lib/prix";
-import { DIRECTION } from "@/lib/gestion/tableau";
+import { COMPTES } from "@/lib/gestion/roles";
+import { PucesLieux } from "@/components/console/PucesLieux";
+import { lieuDemande } from "@/lib/gestion/lieux";
 import { joursDepuis, nomTransporteur, TRESORERIE, type Encaissements } from "@/lib/gestion/encaissements";
 
 export const metadata: Metadata = { title: "Encaissements" };
@@ -41,18 +43,20 @@ export default async function EncaissementsPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ fait?: string; n?: string; ecart?: string; erreur?: string }>;
+  searchParams: Promise<{ fait?: string; n?: string; ecart?: string; erreur?: string; lieu?: string }>;
 }) {
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   const nomDe = await nomsEquipe(boutique.boutique_id);
-  if (!DIRECTION.includes(boutique.role)) redirect(`/gestion/${slug}?reserve=encaissements`);
+  if (!COMPTES.includes(boutique.role)) redirect(`/gestion/${slug}?reserve=encaissements`);
   const sb = await clientSession();
-  const { data, error } = await sb.rpc("gestion_encaissements", { p_boutique_id: boutique.boutique_id });
+  // Un seul magasin, ou toute la boutique (…_voir_par_magasin).
+  const ici = lieuDemande(messages.lieu);
+  const { data, error } = await sb.rpc("gestion_encaissements", { p_boutique_id: boutique.boutique_id, p_lieu: ici });
   if (error) throw new Error(`Encaissements illisibles : ${error.message}`);
   const e = data as Encaissements;
   const saisit = TRESORERIE.includes(boutique.role);
-  const action = `/gestion/${slug}/encaissements/action`;
+  const action = `/gestion/${slug}/encaissements/action${ici ? `?lieu=${ici}` : ""}`;
   const maintenant = new Date();
   const aujourdhui = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(maintenant);
 
@@ -66,6 +70,16 @@ export default async function EncaissementsPage({
       <EnTetePage
         titre="Encaissements"
         description="L'argent des colis livrés : ce que les livreurs ont encaissé pour vous, et ce qu'ils vous ont reversé."
+        // La direction exporte depuis Réglages → Données, que la comptabilité n'ouvre pas : ses trois tableaux sont ici.
+        actions={boutique.role === "comptable" ? (
+          <>
+            {([["versements", "Exporter les versements"], ["commandes", "Les commandes"], ["articles", "Les articles vendus"]] as const).map(([quoi, libelle]) => (
+              <a key={quoi} className="btn btn-second" href={`/gestion/${slug}/export/${quoi}`} download title="Dans un tableur">
+                <Icone nom="fichier" taille={16} /> {libelle}
+              </a>
+            ))}
+          </>
+        ) : undefined}
       />
       <div className="pile">
         {messages.fait === "verse" ? (
@@ -78,6 +92,8 @@ export default async function EncaissementsPage({
           <p className="message message-succes" role="status">Versement annulé : ses colis sont de nouveau à recevoir.</p>
         ) : null}
         {messages.erreur ? <p className="message message-erreur" role="alert">{messages.erreur}</p> : null}
+
+        <PucesLieux lieux={e.lieux} ici={ici} lien={(l) => `/gestion/${slug}/encaissements${l ? `?lieu=${l}` : ""}`} />
 
         <section className="tb-chiffres" aria-label="L'argent en un coup d'œil">
           <article className="carte tb-chiffre tb-chiffre-fort">
@@ -136,6 +152,35 @@ export default async function EncaissementsPage({
           ))
         )}
 
+        {/* Ce qui ne passe par aucun livreur : le comptoir et les retraits, magasin par magasin. */}
+        {e.au_magasin?.length ? (
+          <section className="carte" aria-labelledby="t-au-magasin">
+            <div className="carte-tete">
+              <div>
+                <h2 id="t-au-magasin" className="carte-titre-icone"><Icone nom="boutique" /> Payé au magasin</h2>
+                <p>Les ventes au comptoir et les commandes retirées : cet argent est déjà dans la caisse du lieu.</p>
+              </div>
+            </div>
+            <table className="tb-table tb-lieux">
+              <caption className="sr-only">Payé au magasin, par lieu</caption>
+              <thead>
+                <tr><th scope="col">Lieu</th><th scope="col">Comptoir</th><th scope="col">Retraits</th><th scope="col">Aujourd&apos;hui (TND)</th><th scope="col">30 jours (TND)</th></tr>
+              </thead>
+              <tbody>
+                {e.au_magasin.map((m) => (
+                  <tr key={m.id}>
+                    <th scope="row">{m.nom}</th>
+                    <td>{m.ventes}</td>
+                    <td>{m.retraits}</td>
+                    <td>{formateMontant(m.jour_millimes)}</td>
+                    <td>{formateMontant(m.trente_millimes)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        ) : null}
+
         <section className="carte" aria-labelledby="t-versements">
           <div className="carte-tete">
             <h2 id="t-versements" className="carte-titre-icone"><Icone nom="journal" /> Versements reçus</h2>
@@ -160,7 +205,7 @@ export default async function EncaissementsPage({
                       {v.annule_le ? <span className="ui-etat">Annulé</span> : <Ecart millimes={v.ecart_millimes} />}
                     </div>
                     <details className="ec-versement-colis">
-                      <summary>{v.numeros.length} colis · attendu {formateMontant(v.attendu_millimes)} TND</summary>
+                      <summary>{v.numeros.length} colis · attendu {formateMontant(v.attendu_millimes)} TND{v.part ? ` · dont ${v.part.nombre} de ce lieu (${formateMontant(v.part.attendu)} TND)` : ""}</summary>
                       <p className="ec-numeros">
                         {v.numeros.map((n) => (
                           <Link key={n} href={`/gestion/${slug}/commandes/${encodeURIComponent(n)}`}>{n}</Link>
@@ -202,7 +247,7 @@ export default async function EncaissementsPage({
                         {v.annule_le ? <span className="ui-etat">Annulé</span> : <Ecart millimes={v.ecart_millimes} />}
                       </div>
                       <details className="ec-versement-colis">
-                        <summary>{v.numeros.length} colis · attendu {formateMontant(v.attendu_millimes)} TND</summary>
+                        <summary>{v.numeros.length} colis · attendu {formateMontant(v.attendu_millimes)} TND{v.part ? ` · dont ${v.part.nombre} de ce lieu (${formateMontant(v.part.attendu)} TND)` : ""}</summary>
                         <p className="ec-numeros">
                           {v.numeros.map((n) => (
                             <Link key={n} href={`/gestion/${slug}/commandes/${encodeURIComponent(n)}`}>{n}</Link>

@@ -6,10 +6,10 @@ import { creeTesteur } from "./testeur.mjs";
 
 /* ============================================================================
    LA MATRICE RÔLES × ÉCRANS DU BACKOFFICE — chaque écran ouvert par chacun des
-   cinq rôles d'une équipe (propriétaire, administrateur, confirmateur,
-   préparateur, lecture), dans la boutique Maymar. Le confirmateur et le
-   préparateur, qui travaillent debout, au téléphone (390 × 844) ; les trois
-   autres sur ordinateur. Des comptes à ce parcours seul (…-roles@maymar.test) :
+   sept rôles d'une équipe (propriétaire, administrateur, confirmateur,
+   préparateur, magasin, comptabilité, lecture), dans la boutique Maymar. Le
+   confirmateur, le préparateur et le magasin, qui travaillent debout, au
+   téléphone (390 × 844) ; les autres sur ordinateur. Des comptes à ce parcours seul (…-roles@maymar.test) :
    ceux du jeu de démo (gerant@, appels@) servent à d'autres parcours, peut-être
    au même moment — leur double authentification et leurs sessions ne sont
    pas touchées.
@@ -31,7 +31,7 @@ import { creeTesteur } from "./testeur.mjs";
        le porte ; un écran qui n'est qu'un renvoi (pages, accueil → apparence)
        est reconnu à son code et jugé sur l'écran où il mène.
 
-   Écran par écran, les cinq rôles à la suite (cinq appareils ouverts) :
+   Écran par écran, les sept rôles à la suite (sept appareils ouverts) :
      · jamais d'écran d'erreur (« Cette page n'a pas pu s'afficher »), de 5xx,
        ni de page hors du backoffice ;
      · un écran refusé à ce rôle renvoie ailleurs EN LE DISANT (?reserve=… et
@@ -132,6 +132,8 @@ const ROLES = [
   { role: "admin", court: "A", email: "admin-roles@maymar.test", mobile: false, mot: "administrateur" },
   { role: "confirmateur", court: "C", email: "appels-roles@maymar.test", mobile: true, mot: "confirmation" },
   { role: "preparateur", court: "Pr", email: "prepa-roles@maymar.test", mobile: true, mot: "préparation" },
+  { role: "vendeur", court: "M", email: "magasin-roles@maymar.test", mobile: true, mot: "magasin" },
+  { role: "comptable", court: "Co", email: "compta-roles@maymar.test", mobile: false, mot: "comptabilité" },
   { role: "lecture", court: "L", email: "lecture-roles@maymar.test", mobile: false, mot: "lecture seule" },
 ];
 const TOUS = ROLES.map((r) => r.role);
@@ -246,7 +248,9 @@ function porte(fonction) {
       const nom = g[1] ?? g[2];
       const second = argumentsDe(src, g.index + g[0].length)[1];
       if (nom === "achats_exige") roles = ["proprietaire", "admin"];
-      else if (!second || nom === "ticket_exige_membre") roles = [...TOUS];
+      else if (nom === "ticket_exige_membre") roles = [...TOUS];
+      // Sans liste : les cinq rôles d'origine (…_droits_des_roles), moins la préparation si la boutique l'a limitée.
+      else if (!second) roles = sql("select array_to_string(private.roles_de_base(), ',')").split(",").filter((x) => x !== "preparateur" || !preparationRestreinte);
       else roles = sql(`select array_to_string((${second})::text[], ',')`).split(",").filter(Boolean);
       if (/exige_fichier_clients/.test(src) && preparationRestreinte) roles = roles.filter((r) => r !== "preparateur");
     }
@@ -672,7 +676,8 @@ async function matriceDesEcrans() {
         const attendu = m === INCONNU ? p.titre === TITRE_INCONNU : FONCTION_ABSENTE.test(p.titre);
         verifie(attendu, `propriétaire · ${nom} : introuvable, ${m === INCONNU ? "une adresse inconnue" : "une fonction coupée ou un module fermé"} (« ${p.titre} »)`);
         // Alors : 404 pour tous les rôles, le même écran, sans exception.
-        verifie(ROLES.every((r) => ligne[r.role]?.genre === "introuvable" && ligne[r.role].titre === p.titre),
+        // (sauf un rôle à qui cet écran est fermé, module ou pas : il est renvoyé avec l'avis, vérifié plus haut)
+        verifie(ROLES.every((r) => (ligne[r.role]?.genre === "introuvable" && ligne[r.role].titre === p.titre) || (m !== INCONNU && ligne[r.role]?.genre === "reserve")),
           `${nom} : introuvable pour tous, le même écran « ${p.titre} » (${toutes})`);
       } else if (p) verifie(false, `propriétaire · ${nom} : ouvert (${texte(p)})`);
       // Un écran que le propriétaire ouvre, refusé à un autre rôle par un « introuvable » : un refus qui ne se dit pas.

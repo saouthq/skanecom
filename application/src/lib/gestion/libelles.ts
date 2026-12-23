@@ -13,6 +13,8 @@ export const LIBELLES_ROLE: Record<string, string> = {
   admin: "Administrateur",
   confirmateur: "Confirmation",
   preparateur: "Préparation",
+  vendeur: "Magasin",
+  comptable: "Comptabilité",
   lecture: "Lecture seule",
 };
 
@@ -159,11 +161,11 @@ export function messagePrete(c: {
   boutique: string;
   numero: string;
   totalMillimes: number;
-  magasin: { adresse: string; ville: string; horaires: string | null };
+  magasin: { nom?: string; adresse: string; ville: string; horaires: string | null };
 }): string {
   return (
     `Bonjour ${c.prenom}, ici ${c.boutique}. Votre commande ${c.numero} est prête : elle vous attend au magasin, ` +
-    `${c.magasin.adresse}, ${c.magasin.ville}${c.magasin.horaires ? ` (${c.magasin.horaires.charAt(0).toLowerCase()}${c.magasin.horaires.slice(1)})` : ""}. ` +
+    `${c.magasin.nom ? `${c.magasin.nom}, ` : ""}${c.magasin.adresse}, ${c.magasin.ville}${c.magasin.horaires ? ` (${c.magasin.horaires.charAt(0).toLowerCase()}${c.magasin.horaires.slice(1)})` : ""}. ` +
     `À régler en la retirant : ${formatePrix(c.totalMillimes)}. À bientôt !`
   );
 }

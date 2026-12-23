@@ -89,6 +89,7 @@ export default async function Commande({
         gouvernorats={gouvernoratsOuSecours(gouvernorats)}
         retractationJours={identiteLegale(cadre).retractationJours}
         retrait={cadre.retrait}
+        magasins={cadre.magasins}
         devisNumero={devis}
         express={express}
         codesPromo={cadre.promotions || avoirs}

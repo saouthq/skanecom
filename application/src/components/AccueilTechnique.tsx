@@ -13,6 +13,7 @@ import type { DonneesAccueil } from "@/lib/accueil";
 import { texte, type Section } from "@/lib/theme";
 import { urlFichier } from "@/lib/photos";
 import { lienConseil } from "@/lib/faits";
+import { texteRetrait } from "@/lib/magasins";
 import { champ, t } from "@/lib/i18n";
 import { SectionContact, SectionEtapes, SectionServices } from "./SectionsVitrine";
 
@@ -233,7 +234,7 @@ export function servicesDe(cadre: Cadre, taille = 28): Service[] {
   const { livraison } = cadre;
   const conseil = lienConseil(cadre);
   return [
-    cadre.retrait ? { icone: <Magasin taille={taille} />, titre: t.produit.retraitMagasin, texte: t.produit.retraitMagasinTexte(cadre.retrait.ville, t.commande.pretSous(cadre.retrait.delai_heures), cadre.livraison.rappel) } : null,
+    cadre.retrait ? { icone: <Magasin taille={taille} />, titre: t.produit.retraitMagasin, texte: texteRetrait(cadre) } : null,
     livraison.cod ? { icone: <Billets taille={taille} />, titre: t.produit.payezALaLivraison, texte: t.produit.payezALaLivraisonTexte } : null,
     livraison.titre ? { icone: <Camion taille={taille} />, titre: livraison.titre, texte: livraison.frais ?? "" } : null,
     conseil

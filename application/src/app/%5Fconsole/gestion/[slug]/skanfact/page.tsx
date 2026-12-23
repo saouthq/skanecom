@@ -8,7 +8,7 @@ import { adresseRetourSkanFact, adresseSkanFact, montant, secretPartenaire } fro
 import { chiffrementPret } from "@/lib/gestion/chiffre";
 import { quand } from "@/lib/gestion/libelles";
 import { GENRES_SKANFACT, GESTES_SKANFACT, ecranSkanFact } from "@/lib/gestion/skanfact-libelles";
-import { DIRECTION } from "@/lib/gestion/tableau";
+import { COMPTES } from "@/lib/gestion/roles";
 import { Liste } from "@/components/console/Liste";
 import { lienReglages } from "@/lib/gestion/reglages-ecrans";
 import { libelleTva } from "@/lib/tva";
@@ -61,7 +61,7 @@ export default async function SkanFact({ params, searchParams }: {
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   // Les autres rôles (une adresse partagée, tapée) : l'avis « réservé », jamais un écran d'erreur (la base les refuse).
-  if (!DIRECTION.includes(boutique.role)) redirect(`/gestion/${slug}?reserve=skanfact`);
+  if (!COMPTES.includes(boutique.role)) redirect(`/gestion/${slug}?reserve=skanfact`);
   const sb = await clientSession();
   const [{ data, error }, { data: coupures }, { data: luTva }] = await Promise.all([
     sb.rpc("gestion_skanfact", { p_boutique_id: boutique.boutique_id }),

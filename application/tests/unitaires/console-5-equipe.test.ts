@@ -100,8 +100,8 @@ describe("lienWhatsAppPartage — le lien wa.me qui ouvre WhatsApp, message prê
 });
 
 describe("les réglages de l'équipe", () => {
-  test("cinq rôles, du propriétaire à la lecture seule, chacun avec son aide", () => {
-    expect(ROLES_EQUIPE.map((r) => r.code)).toEqual(["proprietaire", "admin", "confirmateur", "preparateur", "lecture"]);
+  test("sept rôles, du propriétaire à la lecture seule, chacun avec son aide", () => {
+    expect(ROLES_EQUIPE.map((r) => r.code)).toEqual(["proprietaire", "admin", "confirmateur", "preparateur", "vendeur", "comptable", "lecture"]);
     for (const r of ROLES_EQUIPE) expect(r.aide.endsWith(".")).toBe(true);
   });
   test("le cookie du lien dure un quart d'heure (900 secondes)", () => {

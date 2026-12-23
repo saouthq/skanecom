@@ -1,4 +1,5 @@
 import type { Role } from "@/lib/console/session";
+import type { ChoixLieu } from "./lieux";
 
 /* ============================================================================
    LE TABLEAU DE BORD (B12) — ce que rend public.gestion_tableau_de_bord, et
@@ -48,7 +49,17 @@ export type Tableau = {
   produits: { produit: string; quantite: number; montant_millimes: number }[];
   /** D'où viennent les commandes : « vitrine », ou le canal d'une commande saisie par l'équipe. */
   canaux: { canal: string; commandes: number; livrees: number; encaisse_millimes: number }[];
+  /** Plusieurs lieux de stock (…_voir_par_magasin) : le choix, et les lieux côte à côte ; null à un seul. */
+  lieux?: ChoixLieu[] | null;
+  par_lieu?: ParLieu[] | null;
 };
+
+export type ParLieu = ChoixLieu & { recues: number; livrees: number; retraits: number; comptoir: number; encaisse_millimes: number };
+
+/** Les commandes de la période qui n'ont pas de lieu : passées avant que la boutique ne nomme les siens. */
+export function sansLieu(recues: number | undefined, lieux: ParLieu[]): number {
+  return Math.max(0, (recues ?? 0) - lieux.reduce((n, l) => n + l.recues, 0));
+}
 
 const POURCENT = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 0 });
 

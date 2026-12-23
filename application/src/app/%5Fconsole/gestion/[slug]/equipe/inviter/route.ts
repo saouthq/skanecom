@@ -7,6 +7,7 @@ import { adresseGestion } from "@/lib/console/portes";
 import { origineLocale } from "@/lib/origine";
 import { cheminEquipeBoutique, deposerLien, messageEquipe } from "@/lib/gestion/equipe";
 import { LIBELLES_ROLE } from "@/lib/gestion/libelles";
+import { lieuEnvoye } from "@/lib/gestion/roles";
 
 /* ============================================================================
    INVITER UNE PERSONNE DANS L'ÉQUIPE (le propriétaire, B7).
@@ -43,7 +44,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const f = await req.formData();
   const email = String(f.get("email") ?? "").trim().toLowerCase();
   const role = String(f.get("role") ?? "");
-  const saisie = { email, role };
+  const lieu = lieuEnvoye(f);
+  const saisie = { email, role, ...(lieu ? { lieu } : {}) };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return versAvecErreur(retour, "Adresse e-mail invalide.", saisie);
   if (!ROLES_EQUIPE.some((r) => r.code === role)) return versAvecErreur(retour, "Choisissez un rôle.", saisie);
 
@@ -70,7 +72,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     userId = j.userId;
     jeton = j.jeton;
   }
-  const { error: e2 } = await sb.rpc("gestion_ajouter_membre", { p_boutique_id: b, p_user_id: userId, p_role: role });
+  const { error: e2 } = await sb.rpc("gestion_ajouter_membre", { p_boutique_id: b, p_user_id: userId, p_role: role, p_lieu: lieu });
   if (e2) return versAvecErreur(retour, messageEquipe(e2.hint, e2.message), saisie);
 
   // Sans e-mails ni lien montré, rien à remettre : l'invitation attend (« Nouvelle invitation »).

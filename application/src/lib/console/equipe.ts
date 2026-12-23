@@ -28,6 +28,8 @@ export type MembreEquipe = {
   /** Un lien d'accès peut-il lui être remis ? Seulement à un compte né d'une invitation de cette
    *  boutique, jamais connecté (migration …_comptes_et_codes) ; sinon « Mot de passe oublié ». */
   lien_possible?: boolean;
+  /** Le seul lieu où cette personne travaille (plusieurs lieux de stock) ; null : tous. */
+  lieu_id?: string | null;
 };
 
 /** Pourquoi la liste ne propose pas de lien (le titre de la mention « Mot de passe oublié »). */
@@ -39,6 +41,8 @@ export const ROLES_EQUIPE = [
   { code: "admin", aide: "Tout le backoffice, sauf l'équipe (le propriétaire invite et retire). Double authentification conseillée." },
   { code: "confirmateur", aide: "Appelle les clients et confirme les commandes." },
   { code: "preparateur", aide: "Prépare et expédie les colis." },
+  { code: "vendeur", aide: "Tient le magasin : vend au comptoir, prépare, remet les retraits et bouge le stock, sans ouvrir ni le fichier clients, ni les réglages, ni la vitrine." },
+  { code: "comptable", aide: "Lit les commandes, enregistre les encaissements et les règlements, sort les factures, les reçus et les exports, sans voir ni les prix d'achat, ni les marges, ni les réglages, ni la vitrine." },
   { code: "lecture", aide: "Consulte, sans rien modifier." },
 ] as const;
 

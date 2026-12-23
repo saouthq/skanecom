@@ -26,7 +26,9 @@ export type MessageDu = {
   boutique: { id: string; slug: string; nom: string; hote: string | null };
   /** Le message de livraison invite à donner son avis (réglage avis.invitation) ; posé à l'envoi. */
   avis?: boolean;
-  commande: { numero: string; contact_nom: string; total_millimes: number; mode_paiement: string; mode_livraison: string | null; transporteur: string | null; numero_suivi: string | null };
+  commande: { numero: string; contact_nom: string; total_millimes: number; mode_paiement: string; mode_livraison: string | null; transporteur: string | null; numero_suivi: string | null;
+    /** Le magasin choisi, parmi les lieux ouverts au retrait (…_magasins_retrait). */
+    magasin?: { nom?: string; ville: string } | null };
 };
 
 const court = (nom: string) => (nom.length > 24 ? `${nom.slice(0, 23).trimEnd()}…` : nom);
@@ -38,7 +40,7 @@ export function detailMessage(m: MessageDu): string {
   switch (m.evenement) {
     case "recue": return `${formatePrix(c.total_millimes)}`;
     case "expediee":
-      if (c.mode_livraison === "retrait") return "prête au retrait";
+      if (c.mode_livraison === "retrait") return c.magasin ? `prête au retrait, ${c.magasin.nom ?? c.magasin.ville}` : "prête au retrait";
       return [c.transporteur, c.numero_suivi ? `suivi ${c.numero_suivi}` : null, aLaPorte ? `${formatePrix(c.total_millimes)} à la livraison` : null].filter(Boolean).join(", ");
     default: return "";
   }
@@ -53,7 +55,7 @@ export function texteMessage(m: MessageDu): string {
     case "recue": return `${b} : commande ${n} reçue (${d}). Nous vous appelons pour la confirmer.`;
     case "confirmee": return `${b} : commande ${n} confirmée. Nous la préparons.`;
     case "expediee": return m.commande.mode_livraison === "retrait"
-      ? `${b} : commande ${n} prête. Vous pouvez venir la retirer.`
+      ? `${b} : commande ${n} prête. Vous pouvez venir la retirer${m.commande.magasin ? ` : ${m.commande.magasin.nom ?? m.commande.magasin.ville}` : ""}.`
       : `${b} : commande ${n} remise au livreur${d ? ` (${d})` : ""}.`;
     case "livree": {
       // Pour un retrait, l'étape « livree » se dit « retirée » (fr.ts : statutRetrait, etatRetrait, friseRetrait).
