@@ -24,9 +24,9 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | Bloquant | 3 |  |  |  |  |  | 3 |
 | Grave | 22 | 16 |  |  | 3 |  | 41 |
 | Gênant | 44 | 30 | 3 | 3 | 1 | 1 | 82 |
-| Détail | 18 | 21 | 4 | 1 |  |  | 44 |
+| Détail | 20 | 21 | 3 |  |  |  | 44 |
 | Idée | 1 | 2 | 4 |  |  | 1 | 8 |
-| **Total** | **88** | **69** | **11** | **4** | **4** | **2** | **178** |
+| **Total** | **90** | **69** | **10** | **3** | **4** | **2** | **178** |
 
 ## Nadia, commerçante débutante, au téléphone
 
@@ -153,11 +153,11 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N017 | détail | Le SMS du code dit seulement « Votre code : 248389 » | corrigé |
 | N018 | idée | Pas de favoris chez Maymar | écarté : un réglage que Maymar garde éteint |
 | N019 | gênant | Leïla se connecte par SMS et ne voit pas sa commande passée par e-mail | corrigé |
-| N020 | détail | Démonstration DeWalt : titres coupés en pleine lettre | à décider : les démonstrations DEWALT et Phone House |
+| N020 | détail | Démonstration DeWalt : titres coupés en pleine lettre | corrigé |
 | N021 | gênant | Le bouton WhatsApp cache des choses | en cours : ce que vit l'acheteur |
-| N022 | gênant | Démonstration DeWalt : on dirait le vrai DEWALT Tunisie | à décider : les démonstrations DEWALT et Phone House |
-| N023 | détail | Démonstrations, petites choses | à venir : reprise des démonstrations |
-| N024 | idée | Yasmine Beauté : l'offre « 3 pièces, 147 TND, le meilleur prix » rate de 3 dinars la livraison offerte dès 150 | à venir : reprise des démonstrations |
+| N022 | gênant | Démonstration DeWalt : on dirait le vrai DEWALT Tunisie | à décider : garder ou non la démonstration DEWALT (le téléphone dit désormais « Rien n'est livré ni payé ») |
+| N023 | détail | Démonstrations, petites choses | corrigé |
+| N024 | idée | Yasmine Beauté : l'offre « 3 pièces, 147 TND, le meilleur prix » rate de 3 dinars la livraison offerte dès 150 | à venir : dire au tunnel ce qui manque pour la livraison offerte |
 | N025 | gênant | Rien pour une société chez Maymar | écarté : un réglage que Maymar garde éteint |
 | N026 | gênant | Déconnecté, on voit encore la commande : nom, adresse, téléphone | corrigé |
 | N027 | grave | « Me déconnecter de tous les appareils » ne déconnecte pas l'autre appareil | corrigé |

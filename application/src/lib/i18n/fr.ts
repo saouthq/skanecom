@@ -177,6 +177,8 @@ export const fr = {
     enStockSeulement: "En stock seulement",
     prixTnd: "Prix (TND)",
     aPartirDe: "dès",
+    /** La remise sur la photo d'une carte ; « jusqu'à » quand le prix affiché n'est pas celui qu'elle baisse. */
+    remise: (pourcent: number, partout: boolean) => (partout ? `−${pourcent} %` : `Jusqu'à −${pourcent} %`),
     prixMin: "Prix minimum en dinars",
     prixMax: "Prix maximum en dinars",
     trier: "Trier",
@@ -1755,7 +1757,7 @@ export const fr = {
   /** Le ruban des boutiques de démonstration (components/RubanDemonstration.tsx). */
   demonstration: {
     titre: "Boutique de démonstration",
-    fictif: "Rien n'est livré : les commandes sont fictives.",
+    fictif: "Rien n'est livré ni payé.",
     appel: "Vous voulez la même ?",
     piedAppel: "Demander ma boutique",
     feuilleTitre: "Votre boutique, comme celle-ci",
