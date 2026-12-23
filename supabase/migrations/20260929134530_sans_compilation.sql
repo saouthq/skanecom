@@ -10,5 +10,9 @@
 -- Le réglage est posé sur le rôle de connexion de l'API (authenticator), là
 -- où l'est déjà la vérification des sessions : toute lecture et toute
 -- écriture des vitrines, des backoffices et de la console en profitent.
+--
+-- Supabase semble l'éteindre déjà chez lui (sa documentation parle d'une
+-- connexion qui « l'allumerait ») : là-bas, cette ligne ne fait que l'écrire.
+-- Ailleurs (base locale, CI, un autre hébergeur), elle change tout.
 -- =====================================================================
 alter role authenticator set jit = off;
