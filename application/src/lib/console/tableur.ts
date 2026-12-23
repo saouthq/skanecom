@@ -121,7 +121,8 @@ export function litXlsx(octets: Uint8Array): Lignes {
  *  en-têtes n'en a pas). Le point-virgule et la tabulation passent d'abord : un prix s'écrit « 4,500 », et la
  *  virgule serait sur toutes les lignes. */
 function separateurDe(texte: string): string {
-  const lignes = texte.split(/\r\n|\n|\r/, 60).map((l) => l.replace(/"[^"]*"/g, "")).filter((l) => l.trim() !== "");
+  // (les cellules entre guillemets d'abord : une description y va à la ligne, avec ses virgules)
+  const lignes = texte.slice(0, 200_000).replace(/"[^"]*"/g, "").split(/\r\n|\n|\r/, 60).filter((l) => l.trim() !== "");
   const regularite = (signe: string) => {
     const comptes = new Map<number, number>();
     for (const l of lignes) {

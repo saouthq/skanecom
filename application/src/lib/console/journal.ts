@@ -141,6 +141,7 @@ export const ACTIONS: Record<string, string> = {
   "export.articles": "Articles des commandes exportés", "export.clients": "Clients exportés",
   "export.catalogue": "Catalogue exporté", "export.stock": "Journal du stock exporté",
   "export.sav": "Demandes de SAV exportées", "export.versements": "Versements des livreurs exportés",
+  "catalogue.saisie_serie": "Prix, poids et TVA saisis en série", "prix.pro_en_serie": "Prix pro posés en série",
   "catalogue.geste_groupe": "Geste groupé sur le catalogue", "catalogue.geste_groupe_annule": "Geste groupé sur le catalogue annulé",
   "prix.annuler_serie": "Prix en série annulés",
   "produit.premiere_declinaison": "Deuxième déclinaison ajoutée", "produit.declinaisons_ajoutees": "Déclinaisons ajoutées",

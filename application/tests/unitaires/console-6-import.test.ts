@@ -186,11 +186,13 @@ Valise;V-1;6191234500016;189;220;3;Bagages;Delsey;Robuste;2600;oui`));
     expect(r.lignes).toEqual([]);
   });
 
-  test("six déclinaisons au plus, liste à l'appui", () => {
-    const r = lit(tableau("Produit;Référence;Prix;A;B;C;D;E;F;G\nSac;S-1;10;1;2;3;4;5;6;7"), [], { A: "axe", B: "axe", C: "axe", D: "axe", E: "axe", F: "axe", G: "axe" });
-    expect(r.erreurs).toEqual(["Six déclinaisons au plus (couleur, taille…) ; vous en avez choisi 7 : A, B, C, D, E, F, G."]);
-    expect(r.lignes).toEqual([]);
-    expect(r.axes).toHaveLength(7);
+  test("six déclinaisons au plus par article ; un catalogue entier peut en compter davantage", () => {
+    const choix = { A: "axe", B: "axe", C: "axe", D: "axe", E: "axe", F: "axe", G: "axe" };
+    const r = lit(tableau("Produit;Référence;Prix;A;B;C;D;E;F;G\nSac;S-1;10;1;2;3;4;5;6;7\nVis;V-1;10;;;;;;;9"), [], choix);
+    expect(r.erreurs).toEqual([]);
+    expect(r.lignes.map((l) => l.erreurs)).toEqual([["Six déclinaisons au plus pour un article (taille, couleur…)"], []]);
+    const noms = Array.from({ length: 31 }, (_, i) => `Axe${i}`);
+    expect(lit([["Produit", "Référence", "Prix", ...noms], ["a", "b", "1"]], [], Object.fromEntries(noms.map((n) => [n, "axe"]))).erreurs).toEqual(["Trente déclinaisons différentes au plus dans un fichier ; vous en avez choisi 31."]);
   });
 
   test("sans article sous les noms de colonnes, on le dit", () => {

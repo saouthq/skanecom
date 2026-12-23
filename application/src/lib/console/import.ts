@@ -82,7 +82,7 @@ export function slug(texte: string, max = 80): string {
 
 /** La clé d'un axe (couleur, taille, tension…) : [a-z0-9_], comme l'attend
  *  l'adresse des filtres de la vitrine. */
-function cleAxe(texte: string): string {
+export function cleAxe(texte: string): string {
   return slug(texte, 40).replace(/-/g, "_");
 }
 
@@ -159,7 +159,8 @@ export function lisLignes(tableau: Lignes, entete: number, colonnes: Colonne[], 
     axes.push({ cle, label, position: axes.length });
     cleDeColonne.set(c.index, cle);
   }
-  if (axes.length > 6) erreurs.push(`Six déclinaisons au plus (couleur, taille…) ; vous en avez choisi ${axes.length} : ${axes.map((a) => a.label).join(", ")}.`);
+  // (six par article, vérifiées ligne à ligne ; un catalogue entier en a davantage, d'un rayon à l'autre)
+  if (axes.length > 30) erreurs.push(`Trente déclinaisons différentes au plus dans un fichier ; vous en avez choisi ${axes.length}.`);
   if (erreurs.length > 0) return { lignes: [], axes, erreurs };
   const attributDe = new Map(attributs.map((a) => [`car:${a.cle}`, a]));
 
@@ -184,7 +185,8 @@ export function lisLignes(tableau: Lignes, entete: number, colonnes: Colonne[], 
       return p;
     };
     for (const col of colonnes) {
-      const v = (cellules[col.index] ?? "").trim();
+      // (notre export pose une apostrophe devant « = », « + » ou « - » : Excel n'y lit pas une formule)
+      const v = (cellules[col.index] ?? "").trim().replace(/^'(?=[=+\-@])/, "");
       if (!v) continue;
       if (col.cible.startsWith("lieu:")) {
         const s = quantite(v);
@@ -285,6 +287,7 @@ export function lisLignes(tableau: Lignes, entete: number, colonnes: Colonne[], 
     // La ligne « TOTAL » au bas d'un état de caisse n'est pas un article.
     if (TOTAL.test(l.reference || l.produit) && l.prix_millimes === null && l.prix_ht_millimes === null) continue;
     if (!l.reference) l.erreurs.push("Référence manquante");
+    if (Object.keys(l.options).length > 6) l.erreurs.push("Six déclinaisons au plus pour un article (taille, couleur…)");
     const cle = l.produit.toLowerCase();
     if (cle && !adresseDe.has(cle)) {
       const base = slug(l.produit) || slug(l.reference) || `article-${l.ligne}`;

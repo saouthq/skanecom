@@ -10,7 +10,8 @@ import type { Lignes } from "./tableur";
    Une colonne qu'on ne reconnaît pas est IGNORÉE, jamais devinée : jusqu'au
    23/12 elle devenait une déclinaison, et l'acheteur lisait « prix d'achat HT
    14,200 » sur la fiche. Une déclinaison se choisit (« Taille », « Couleur »),
-   ou s'écrit « Déclinaison : Taille » (notre modèle, notre export).
+   ou s'écrit « Déclinaison : Taille » (notre modèle, notre export ; de même
+   « Caractéristique : Puissance (W) » et « Stock à vendre : Dépôt »).
    ========================================================================== */
 
 /** Ce qu'une colonne peut devenir. `lieu:<id>` : le stock d'un lieu ; `car:<clé>` : une caractéristique ;
@@ -79,7 +80,7 @@ const RESSEMBLE_AXE = /^(couleurs?|coloris|tailles?|pointures?|dimensions?|longu
 
 /* « QTE SFAX », « Stock dépôt » : une quantité, et un mot de plus qui dit où. Sauf quand il dit autre chose
    (la quantité vendue, le stock minimum…). */
-const QUANTITE_DE = /^(?:stocks?|stk|qtes?|qt|qtt|quantites?|dispo|disponible)(?: en stock)?(?: au| a la| a| du| de la| de)? (.+)$/;
+const QUANTITE_DE = /^(?:stock a vendre|stocks?|stk|qtes?|qt|qtt|quantites?|dispo|disponible)(?: en stock)?(?: au| a la| a| du| de la| de)? (.+)$/;
 const PAS_UN_LIEU = /\b(vendue?s?|ventes?|sorties?|entrees?|achetee?s?|achats?|commandee?s?|commandes?|recue?s?|mini|min|minimum|maxi|max|maximum|alerte|securite|initiale?|reservee?s?|valeur|unite|unites|par|carton|colis|lot|date|inventaire|prix)\b/;
 
 /** Le lieu dont parle un en-tête de quantité : « sfax » pour « Magasin Sfax », s'il n'y en a qu'un. */
@@ -173,7 +174,9 @@ export function rapproche(tableau: Lignes, entete: number, contexte: ContexteImp
     const champ = champDe(e);
     const ou = champ ? undefined : QUANTITE_DE.exec(e)?.[1];
     const lieu = ou ? lieuDe(ou, contexte.lieux) : undefined;
-    const attribut = contexte.attributs.find((a) => [a.label, a.cle.replace(/_/g, " "), ...(a.unite ? [`${a.label} ${a.unite}`, `${a.label} en ${a.unite}`] : [])].some((n) => cleEntete(n) === e));
+    const technique = /^caract[ée]ristique\s*:\s*(.+)$/i.exec(brut)?.[1];
+    const nomme = technique ? cleEntete(technique) : e;
+    const attribut = contexte.attributs.find((a) => [a.label, a.cle.replace(/_/g, " "), ...(a.unite ? [`${a.label} ${a.unite}`, `${a.label} en ${a.unite}`] : [])].some((n) => cleEntete(n) === nomme));
     const laissee = LAISSEES.find(([motif]) => motif.test(e));
     if (declinaison) Object.assign(c, { cible: "axe", axe: declinaison.slice(0, 40), reconnue: true });
     else if (lieu) Object.assign(c, { cible: `lieu:${lieu.id}`, reconnue: true });

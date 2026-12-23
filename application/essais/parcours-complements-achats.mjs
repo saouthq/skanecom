@@ -821,8 +821,19 @@ await etape("le catalogue en tableur : le stock de chaque article", async () => 
   ]);
   const { lignes } = litCsv(await readFile(await telechargement.path(), "utf8"));
   const la = lignes.find((l) => l["Référence"] === A.sku), ls = lignes.find((l) => l["Référence"] === S.sku);
-  verifie(la?.Stock === String(art[A.sku].final) && ls?.Stock === String(art[S.sku].final) && la?.["En vente"] === "oui",
-    `le stock exporté est celui de la fiche : ${A.sku} ${la?.Stock}, ${S.sku} ${ls?.Stock}`);
+  // Une colonne de stock par lieu : leur somme est le stock de la fiche.
+  const stock = (l) => Object.entries(l ?? {}).filter(([k]) => k.startsWith("Stock à vendre")).reduce((s, [, n]) => s + Number(n), 0);
+  verifie(stock(la) === art[A.sku].final && stock(ls) === art[S.sku].final && la?.["En vente"] === "oui" && Object.keys(la).filter((k) => k.startsWith("Stock à vendre : ")).length >= 2,
+    `le stock exporté est celui de la fiche, lieu par lieu : ${A.sku} ${stock(la)}, ${S.sku} ${stock(ls)}`);
+  verifie(["Code-barres", "PA HT", "TVA", "Poids (g)", "Description", "Photos (adresses)", "Adresse de la fiche"].every((k) => k in la) && /^\d[\d\s]*,\d{3}$/.test(la["PA HT"]),
+    `code-barres, prix d'achat, TVA, poids, description, photos : tout y est (achat ${la["PA HT"]})`);
+  // Le même fichier, redonné à « Importer un fichier » : rien ne change.
+  await page.goto(`${B}/produits/importer`, { waitUntil: "networkidle" });
+  await page.locator("#fichier").setInputFiles({ name: "maymar-catalogue.csv", mimeType: "text/csv", buffer: await readFile(await telechargement.path()) });
+  await envoie(page.getByRole("button", { name: "Continuer" }));
+  await envoie(page.getByRole("button", { name: "Vérifier les lignes" }));
+  await envoie(page.getByRole("button", { name: /^Importer/ }));
+  verifie(/C'est importé : \d+ références déjà à jour\.$/.test(espaces(await page.getByRole("status").innerText())), `exporté puis redonné : « ${espaces(await page.getByRole("status").innerText())} »`);
   // L'adresse de l'export, lue à la main : un CSV qui ne se garde nulle part en cache ; une adresse inconnue n'exporte rien.
   const r = await brut(ctx, "GET", `/gestion/${SLUG}/export/stock`);
   verifie(r.status === 200 && r.type.startsWith("text/csv") && /attachment; filename="maymar-stock-/.test(r.disposition) && r.corps.includes(NOTE_INVENTAIRE),
@@ -1138,13 +1149,13 @@ await etape("au téléphone : le même fichier est « déjà à jour », puis l'
   await capture(mobile, "achats-import-annuler-telephone", true);
   await envoie(mobile.getByRole("button", { name: "Oui, annuler l'import" }), mobile);
   verifie(/Import annulé : 3 articles retirés/.test(espaces(await mobile.locator(".message").first().innerText())), "annulé : les trois articles sont repartis");
-  const r = await page.goto(produitImporte);
-  verifie(r.status() === 404, `la fiche n'existe plus (HTTP ${r.status()})`);
-  await page.goto(`${B}/produits`, { waitUntil: "networkidle" });
+  await page.goto(`${B}/produits?q=${REF}-1`, { waitUntil: "networkidle" });
+  const r = await brut(ctx, "GET", new URL(produitImporte).pathname);
+  verifie(r.status === 404, `la fiche n'existe plus (HTTP ${r.status})`);
 });
 
 /* ================================================================== */
-console.log("\n== 9. Tout revient comme avant : le stock, les prix d'achat, les réglages, le compte ==");
+console.log("\n== 10. Tout revient comme avant : le stock, les prix d'achat, les réglages, le compte ==");
 
 /* L'inventaire du rayon « Valises », dans le lieu `cible`, au téléphone : comme on y va à la main. */
 async function ouvreInventaire() {
