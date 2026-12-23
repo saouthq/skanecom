@@ -137,6 +137,31 @@ Images trouvées avec [Openverse](https://openverse.org), sous CC0 ou dans le do
 | `atelier-ocre/produits/cuisine-ennasr-1` | — | CC0 | [rawpixel](https://www.rawpixel.com/image/6042995/photo-image-public-domain-house-kitchen) |
 | `atelier-ocre/produits/cuisine-ennasr-2` | — | CC0 | [rawpixel](https://www.rawpixel.com/image/5924472/photo-image-public-domain-kitchen-room) |
 | `atelier-ocre/produits/cuisine-ennasr-3` | — | CC0 | [rawpixel](https://www.rawpixel.com/image/6043532/photo-image-public-domain-house-living-room) |
+| `tarab-audio/accueil/hero` | Corey Blaz | CC0 | [stocksnap](https://stocksnap.io/photo/headphones-audio-1Y69ONYCCZ) |
+| `tarab-audio/accueil/hero-portrait` | Corey Blaz | CC0 | [stocksnap](https://stocksnap.io/photo/headphones-audio-1Y69ONYCCZ) |
+| `tarab-audio/accueil/recit` | Burst | CC0 | [stocksnap](https://stocksnap.io/photo/man-walking-DHHIBEWZLH) |
+| `tarab-audio/accueil/enceintes` | Krzysztof Puszczyński | CC0 | [stocksnap](https://stocksnap.io/photo/speaker-music-WKV40ATLIY) |
+| `tarab-audio/rayons/casques` | Alice Moore | CC0 | [stocksnap](https://stocksnap.io/photo/headphones-people-G2V8G1H1AQ) |
+| `tarab-audio/produits/casque-malouf-1` | Matthew Henry | CC0 | [stocksnap](https://stocksnap.io/photo/headphones-headset-674UH7HXHE) |
+| `tarab-audio/produits/casque-malouf-2` | Matthew Henry | CC0 | [stocksnap](https://stocksnap.io/photo/headphones-headset-NV7H1CLTC2) |
+| `tarab-audio/produits/casque-malouf-3` | Matthew Henry | CC0 | [stocksnap](https://stocksnap.io/photo/headphones-headset-HLQM1YQ45G) |
+| `tarab-audio/produits/casque-malouf-4` | Burst | CC0 | [stocksnap](https://stocksnap.io/photo/man-walking-DHHIBEWZLH) |
+| `tarab-audio/produits/casque-malouf-5` | Burst | CC0 | [stocksnap](https://stocksnap.io/photo/woman-headphones-NOLZXJLYKF) |
+| `tarab-audio/produits/casque-nay` | Burst | CC0 | [stocksnap](https://stocksnap.io/photo/wireless-headphones-EXCBJA3FFQ) |
+| `tarab-audio/produits/casque-kamanja-1` | JESHOOTS.com | CC0 | [stocksnap](https://stocksnap.io/photo/headphones-music-3YOVALG5DX) |
+| `tarab-audio/produits/casque-kamanja-2` | JESHOOTS.com | CC0 | [stocksnap](https://stocksnap.io/photo/headphones-music-UXKE7VWPCY) |
+| `tarab-audio/produits/casque-kamanja-3` | JESHOOTS.com | CC0 | [stocksnap](https://stocksnap.io/photo/headphones-music-PETJ1QQXKE) |
+| `tarab-audio/produits/casque-oud` | Corey Blaz | CC0 | [stocksnap](https://stocksnap.io/photo/headphones-audio-1Y69ONYCCZ) |
+| `tarab-audio/produits/casque-rabab-1` | Daria Nepriakhina | CC0 | [stocksnap](https://stocksnap.io/photo/headphones-audio-16FDCF0DFC) |
+| `tarab-audio/produits/casque-rabab-2` | Daria Nepriakhina | CC0 | [stocksnap](https://stocksnap.io/photo/headphones-audio-6DB784AEFE) |
+| `tarab-audio/produits/casque-mizan` | Kelly Sikkema | CC0 | [stocksnap](https://stocksnap.io/photo/headphones-headset-EJUQ8B67ZK) |
+| `tarab-audio/produits/casque-zokra` | Icons8 team | CC0 | [stocksnap](https://stocksnap.io/photo/headphones-music-1IXTRXOWOE) |
+| `tarab-audio/produits/ecouteurs-fell` | — | CC0 | [rawpixel](https://www.rawpixel.com/image/5969105/music-earphones) |
+| `tarab-audio/produits/enceinte-darbouka-1` | Burst | CC0 | [stocksnap](https://stocksnap.io/photo/music-speaker-HR6N4GPCRQ) |
+| `tarab-audio/produits/enceinte-darbouka-2` | Matthew Henry | CC0 | [stocksnap](https://stocksnap.io/photo/bluetooth-black-DJFEUF4EV6) |
+| `tarab-audio/produits/enceinte-darbouka-3` | Matthew Henry | CC0 | [stocksnap](https://stocksnap.io/photo/bluetooth-black-YR8UGC0Z2Y) |
+| `tarab-audio/produits/enceinte-jarre` | Jeff Sheldon | CC0 | [stocksnap](https://stocksnap.io/photo/speaker-sound-C088941D0B) |
+| `tarab-audio/produits/enceintes-bendir` | Nordwood Themes | CC0 | [stocksnap](https://stocksnap.io/photo/audio-speakers-KOZLNZPIFM) |
 
 ## Exception : `dewalt-tunisie/` (boutique de présentation pour la marque)
 
