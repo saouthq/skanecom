@@ -1,6 +1,6 @@
 import { Icone } from "./Icone";
 import { initiales, styleAvatar } from "./Coquille";
-import { numeroLisible } from "@/lib/legal";
+import { numeroFixe, numeroLisible } from "@/lib/legal";
 import { dateJournal } from "@/lib/console/libelles";
 import Link from "next/link";
 import { LirePiece } from "./LirePiece";
@@ -39,8 +39,8 @@ export function CarteClient({ slug, boutiqueId, contact, retour, piece = null, p
   peutLire?: boolean;
 }) {
   const c = contact;
-  // Sans WhatsApp à part, celui du téléphone (c'est le cas le plus courant).
-  const whatsapp = c?.whatsapp ?? c?.telephone ?? null;
+  // Sans WhatsApp à part, celui du téléphone (c'est le cas le plus courant), sauf un fixe.
+  const whatsapp = c?.whatsapp ?? (c?.telephone && !numeroFixe(c.telephone) ? c.telephone : null);
   const rien = !c || ![c.nom, c.telephone, c.whatsapp, c.email, c.matricule, c.adresse, c.note].some(Boolean);
   return (
     <section className="carte fb-client" aria-labelledby="t-client" id="client">

@@ -151,7 +151,11 @@ if (joue("selma")) {
   await etape("la page de commande : récapitulatif relu en base", async () => {
     const ligne = await page.locator(".tunnel-ligne").first().innerText();
     verifie(ligne.includes("Robe à bretelles en lin") && ligne.includes("229,000"), "la ligne dit le produit et le prix lu en base");
-    verifie((await page.locator(".tunnel-totaux").innerText()).includes("Selon le gouvernorat"), "sans gouvernorat, les frais ne sont pas devinés");
+    // Selma a un seul tarif : ses frais et le vrai total se lisent avant l'adresse, sans nommer un gouvernorat (console N077).
+    const totaux = page.locator(".tunnel-totaux");
+    await totaux.filter({ hasText: "7,000" }).waitFor();
+    verifie((await totaux.innerText()).includes("236,000") && (await page.locator(".tunnel-livraison").count()) === 0,
+      "un seul tarif de livraison : 7,000 TND et le total de 236,000 TND avant même l'adresse, aucun gouvernorat deviné");
     const titres = await page.locator(".tunnel-etape > legend").allInnerTexts();
     verifie(titres.join("|").replace(/\s+/g, " ") === "1Vos coordonnées|2Livraison|3Paiement".replace(/\s+/g, " ") || titres.length === 3, `trois temps : ${titres.map((x) => x.replace(/\s+/g, " ").trim()).join(" · ")}`);
     await capture(page, "selma-commande-vide");

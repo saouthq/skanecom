@@ -24,7 +24,7 @@ type Abonnement = {
   contact: string | null;
   /** Où payer ses factures SkanEcom ; null tant que la console ne l'a pas réglé. */
   payer: Paiement | null;
-  droits: { code: string; groupe: string; libelle: string; description: string | null; ouvert: boolean; requise: string | null }[];
+  droits: { code: string; groupe: string; libelle: string; description: string | null; ouvert: boolean; requise: string | null; jusqu_au?: string | null }[];
   offre: Offre | null;
   /** Les formules qui ajoutent quelque chose à la sienne. */
   formules: { nom: string; description: string | null; prix: number | null; ttc?: number | null; en_plus: string[] }[];
@@ -305,6 +305,7 @@ export default async function PageAbonnement({ params, searchParams }: {
                         <span>
                           {d.libelle}
                           {d.ouvert ? null : <span className="ab-droit-requise">{d.requise ? `Formule ${d.requise}` : "Hors formule"}</span>}
+                          {d.ouvert && d.jusqu_au ? <span className="ab-droit-requise">Offert jusqu&apos;au {jourLisible(d.jusqu_au)}</span> : null}
                         </span>
                       </li>
                     ))}

@@ -374,6 +374,9 @@ describe("changementsJournal — « avant → après »", () => {
     expect(dit("boutique.droits", { prix: 42500, exceptions: { "catalogue.favoris": true } }, { prix: 42500, exceptions: { "vitrine.partage": false } }))
       .toEqual(["Favoris : ouvert → comme la formule", "Partager une fiche : comme la formule → fermé"]);
     expect(dit("boutique.droits", { prix: 1 }, { prix: 1 })).toEqual([]);
+    // Un droit prêté se lit avec son dernier jour, et la fin du prêt se dit (alpha, console N075).
+    expect(dit("boutique.droits", { exceptions: {} }, { exceptions: { "catalogue.favoris": "2027-01-31" } })).toEqual(["Favoris : comme la formule → prêté jusqu'au 31 janv. 2027"]);
+    expect(dit("boutique.droits", { exceptions: { "catalogue.favoris": "2027-01-31" } }, { exceptions: {}, fin_du_pret: true })).toEqual(["Favoris : prêt fini le 31 janv. 2027"]);
   });
   test("un seul droit ouvert ou fermé d'un geste ; inconnu, son code", () => {
     expect(dit("boutique.droits", { "catalogue.favoris": false }, { "catalogue.favoris": true }, "catalogue.favoris")).toEqual(["Favoris : fermé → ouvert"]);

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { resumeEcarts, type DonneesDroits, type DroitBoutique } from "@/lib/console/droits";
+import { champJusqu, direPrets, resumeEcarts, type DonneesDroits, type DroitBoutique } from "@/lib/console/droits";
 
 /* La formule personnalisée d'une boutique : combien de droits ajoutés ou
    retirés par rapport à sa formule (l'écart propre à la boutique). */
@@ -28,5 +28,13 @@ describe("resumeEcarts — les écarts d'une boutique à sa formule", () => {
   test("seul un vrai booléen compte : une valeur absente n'est pas un retrait", () => {
     const sans = { ...droit("x", null), exception: undefined as unknown as null };
     expect(resumeEcarts(donnees([sans]))).toEqual({ ajoutes: 0, retires: 0 });
+  });
+});
+
+describe("les droits prêtés", () => {
+  test("chacun avec son dernier jour ; le champ porte le code du droit", () => {
+    const jour = (j: string) => j.split("-").reverse().join("/");
+    expect(direPrets([{ libelle: "Codes promo", jusqu_au: "2027-01-31" }, { libelle: "Devis", jusqu_au: "2027-02-15" }], jour)).toBe("Codes promo jusqu'au 31/01/2027, Devis jusqu'au 15/02/2027");
+    expect(champJusqu("promo")).toBe("jusqu:promo");
   });
 });

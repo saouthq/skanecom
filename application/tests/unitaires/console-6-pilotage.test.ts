@@ -437,6 +437,10 @@ describe("vigilances — santé d'une boutique ouverte", () => {
     expect(avec({ epuises: 1, publies: 2 })[0].texte).toBe("1 produit épuisé sur 2 en vitrine");
     expect(avec({ epuises: 4, publies: 10 })).toEqual([]);
     expect(avec({ epuises: 3, publies: 0 })).toEqual([]);
+    // Un droit prêté qui finit dans la semaine : on le voit venir (alpha, console N075).
+    expect(avec({ prets: [{ libelle: "Codes promo", jusqu_au: "2027-01-31" }, { libelle: "Avis clients", jusqu_au: "2027-02-02" }] })[0])
+      .toMatchObject({ cle: "b1:pret", niveau: "attention", texte: "prêt bientôt fini : Codes promo, jusqu'au 31 janv. 2027. À lui dire, à prolonger ou à lui vendre" });
+    expect(avec({ prets: [] })).toEqual([]);
   });
   test("une boutique suspendue, fermée ou en préparation ne vend pas : pas de signal d'activité", () => {
     const pire = { livrees_30j: 0, refusees_30j: 10, derniere_commande: null, formule: null, epuises: 10, publies: 10 };

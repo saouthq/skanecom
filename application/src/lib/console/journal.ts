@@ -10,6 +10,7 @@ import { direJournal, type EntreeJournal } from "@/lib/gestion/devis";
 import { SANS_FORMULE } from "./formules";
 import { REGLES, type Emplacement } from "./images-marque";
 import { ribLisible } from "./payer";
+import { jourLisible } from "./skanfact";
 import { LIBELLES_MODULES, LIBELLES_STATUT } from "./libelles";
 import { ETAPES_MISE_EN_PLACE, type CleEtape } from "./mise-en-place";
 import { LIBELLE_ETAPE, type EtapeProspect } from "./prospects";
@@ -77,6 +78,7 @@ export const ACTIONS: Record<string, string> = {
   "reglages.modifier": "Réglages modifiés (back-office)",
   "compte.mot_de_passe": "Mot de passe changé",
   "compte.adresse": "Adresse de connexion changée",
+  "compte.adresse_autorisee": "Nouvelle adresse demandée pour un commerçant (boîte perdue)",
   "compte.deconnexion_partout": "Déconnecté de tous les appareils",
   "compte.codes_secours": "Codes de secours créés",
   "compte.code_secours": "Code de secours utilisé",
@@ -114,6 +116,7 @@ export const ACTIONS: Record<string, string> = {
   "prospect.modifier": "Prospect modifié",
   "prospect.etape": "Prospect : étape changée",
   "prospect.gagne": "Prospect gagné (boutique créée)",
+  "prospect.demonstration": "Démonstration préparée pour un prospect",
   "prospect.retirer": "Prospect retiré",
   "boutique.quotas": "Quotas d'envoi de la boutique",
   "boutique.credit_envois": "Crédit d'envois du mois",
@@ -317,6 +320,7 @@ export function changementsJournal(
       break;
     }
     case "compte.adresse":
+    case "compte.adresse_autorisee":
       if (avant?.email && apres?.email) dits.push(`${avant.email} → ${apres.email}`);
       break;
     case "boutique.statut": {
@@ -353,10 +357,13 @@ export function changementsJournal(
       if (l.cible) dits.push(`${droit(l.cible)} : ${avant?.[l.cible] ? "ouvert" : "fermé"} → ${apres?.[l.cible] ? "ouvert" : "fermé"}`);
       else {
         if (avant?.prix !== apres?.prix) dits.push(`prix ${prixDit(avant?.prix, "de la formule")} → ${prixDit(apres?.prix, "de la formule")}`);
-        const a = (avant?.exceptions ?? {}) as Record<string, boolean>;
-        const b = (apres?.exceptions ?? {}) as Record<string, boolean>;
-        const dit = (v: boolean | undefined) => (v === undefined ? "comme la formule" : v ? "ouvert" : "fermé");
-        for (const code of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
+        // (un droit prêté porte son dernier jour au lieu de « vrai »)
+        const a = (avant?.exceptions ?? {}) as Record<string, boolean | string>;
+        const b = (apres?.exceptions ?? {}) as Record<string, boolean | string>;
+        const dit = (v: boolean | string | undefined) =>
+          (v === undefined ? "comme la formule" : typeof v === "string" ? `prêté jusqu'au ${jourLisible(v)}` : v ? "ouvert" : "fermé");
+        if (apres?.fin_du_pret) dits.push(...Object.keys(a).sort().map((code) => `${droit(code)} : prêt fini le ${jourLisible(String(a[code]))}`));
+        else for (const code of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
           if (a[code] !== b[code]) dits.push(`${droit(code)} : ${dit(a[code])} → ${dit(b[code])}`);
         }
       }

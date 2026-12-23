@@ -3,7 +3,7 @@ import { typographie } from "@/lib/typographie";
 import { adresseHote, comparatif, hoteSite, prixFormule, prixFormuleTtc, reponsePrix, structureSite } from "@/lib/site";
 import { habitDe, ordreDesDemos } from "@/lib/site-habillage";
 import { lireContenu } from "@/lib/site-lecture";
-import { EnTeteSite, metadonnees, PiedSite } from "@/components/site/Cadre";
+import { EnTeteSite, JoindreSite, metadonnees, PiedSite } from "@/components/site/Cadre";
 import { CeQueGoogleLit, ChoixMetier, PageHabillee, SceneBoutique } from "@/components/site/Habillage";
 import { FormulaireSite } from "@/components/site/FormulaireSite";
 import { ECRANS } from "./ecrans";
@@ -267,6 +267,7 @@ export default async function PageSite() {
             <h2 id="sp-demander">Parlons de votre boutique.</h2>
             <p>Un nom, un numéro&nbsp;: nous vous rappelons, et nous vous montrons la démonstration de votre métier.</p>
             <FormulaireSite metiers={c.metiers} modeles={demos.map((d) => d.choix)} />
+            <JoindreSite contenu={c} />
           </div>
         </section>
       </main>

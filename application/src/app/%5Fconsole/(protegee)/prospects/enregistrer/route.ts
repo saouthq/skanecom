@@ -3,8 +3,8 @@ import { ecriture, messageBase, vers, versAvecErreur } from "@/lib/console/http"
 
 /* Créer un prospect (sans id) ou le modifier : toute l'équipe SkanEcom ;
    la base normalise le téléphone et l'e-mail, et trace le geste. */
-const CHAMPS = ["nom", "contact_nom", "telephone", "email", "ville", "metier", "source", "prochaine_action", "prochaine_le", "note"] as const;
-const LISIBLES = new Set(["nom", "numero", "email", "metier", "source", "prochaine_le"]);
+const CHAMPS = ["nom", "contact_nom", "telephone", "email", "ville", "metier", "source", "prochaine_action", "prochaine_le", "prochaine_a", "demo", "note"] as const;
+const LISIBLES = new Set(["nom", "numero", "email", "metier", "source", "prochaine_le", "demo"]);
 
 export async function POST(req: Request) {
   return ecriture(req, async ({ user, formulaire, ip }) => {

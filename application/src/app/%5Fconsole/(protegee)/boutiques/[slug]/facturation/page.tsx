@@ -15,6 +15,9 @@ import { AbonnementSkanFact, type ValeursAbonnement } from "@/components/console
 import type { DonneesDroits } from "@/lib/console/droits";
 import { titreBoutique } from "@/lib/console/titre-boutique";
 import { Confirmation } from "@/components/console/Confirmation";
+import { BoutonCopier } from "@/components/console/BoutonCopier";
+import type { Contact } from "@/components/console/CarteClient";
+import { ficheARecopier } from "@/lib/console/bon-client";
 import { memeMatricule, noyauMatricule } from "@/lib/matricule";
 import { compareClient, numeroMontre } from "@/lib/console/bon-client";
 import type { Piece } from "@/lib/identite";
@@ -47,6 +50,19 @@ const REGLES: { icone: NomIcone; texte: string }[] = [
   { icone: "cloche", texte: "Un règlement ou une facture saisis dans SkanFact arrivent ici par son avis, sans attendre." },
   { icone: "bouclier", texte: "Un lien vers SkanFact ne donne aucun droit : chacun s'y connecte avec son propre compte." },
 ];
+
+/** Ce que la boutique a déclaré d'elle (ses mentions légales, sinon la fiche du client), à recopier dans SkanFact. */
+async function saFiche(boutiqueId: string, acteur: string, nom: string, matricule: string | null, piece: Piece | null) {
+  const [{ data: mentions }, { data: contact }] = await Promise.all([
+    clientService().from("reglages").select("cle, valeur").eq("boutique_id", boutiqueId)
+      .in("cle", ["legal.raison_sociale", "legal.adresse", "legal.email", "contact.telephone"]),
+    clientService().rpc("console_contact", { p_acteur: acteur, p_boutique_id: boutiqueId }),
+  ]);
+  return ficheARecopier({
+    nom, matricule, piece, contact: contact as Contact | null,
+    mentions: Object.fromEntries((mentions ?? []).map((r) => [r.cle, typeof r.valeur === "string" ? r.valeur : ""])),
+  });
+}
 
 /* La facturation d'une boutique cliente (cadrage 06, D20) : ses factures se
    font dans SkanFact, au nom de son client ; la console relie la boutique à
@@ -121,6 +137,8 @@ export default async function PageFacturation({ params, searchParams }: {
     const recherche: Lecture<RechercheClients> | null = cherche ? await chercherClients(config, cherche) : null;
     const trouves = recherche?.ok ? recherche.donnees.clients : [];
     // Le même matricule sur deux fiches : une facture part vite au mauvais nom (alpha, 28/12).
+    // Introuvable : la clé de la console ne fait que lire, il se crée à la main ; autant tout avoir sous la main.
+    const aRecopier = recherche?.ok && trouves.length === 0 ? await saFiche(boutique.id, user.id, boutique.nom, f.matricule, donne.piece) : [];
     const jumeaux = trouves.filter((c) => trouves.some((x) => x.id !== c.id && memeMatricule(x.identifiant, c.identifiant)));
     return (
       <div className="pile">
@@ -158,7 +176,16 @@ export default async function PageFacturation({ params, searchParams }: {
           {recherche?.ok && trouves.length === 0 ? (
             <div className="fa-aucun" role="status">
               <p><b>Aucun client de l&apos;entreprise SkanEcom ne correspond à « {cherche} » dans SkanFact.</b></p>
-              <p className="aide">Essayez son nom, ou une partie. S&apos;il n&apos;y est vraiment pas, créez-le dans SkanFact, puis cherchez à nouveau.</p>
+              <p className="aide">Essayez son nom, ou une partie. S&apos;il n&apos;y est vraiment pas, créez-le dans SkanFact avec ce que la boutique a déclaré, puis cherchez à nouveau.</p>
+              <dl className="fa-recopier" aria-label="Sa fiche, à recopier dans SkanFact">
+                {aRecopier.map((x) => (
+                  <div key={x.nom}>
+                    <dt>{x.nom}</dt>
+                    <dd>{x.valeur ?? <span className="discret">{x.manque}</span>}</dd>
+                    {x.valeur ? <BoutonCopier texte={x.valeur} libelle="Copier" classe="btn btn-fantome btn-petit" /> : null}
+                  </div>
+                ))}
+              </dl>
               <a className="btn btn-second" href={accueilSkanFact(config)} target="_blank" rel="noopener">
                 Ouvrir SkanFact <Icone nom="externe" taille={14} />
               </a>

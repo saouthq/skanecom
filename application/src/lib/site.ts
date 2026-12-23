@@ -3,6 +3,7 @@ import { STRUCTURES_CONSOLE } from "@/lib/console/structures";
 import { LIBELLES_THEME } from "@/lib/console/libelles";
 import { ttcAbonnement } from "@/lib/console/formules";
 import { formateMontant } from "@/lib/prix";
+import { moyensDeJoindre, type ContactSkanEcom, type MoyenDeJoindre } from "@/lib/joindre-skanecom";
 
 /* ============================================================================
    LE SITE PUBLIC DE SKANECOM (skanecom.com) — ce qu'il montre et ce qu'il
@@ -27,18 +28,20 @@ export type DroitSite = { code: string; groupe: string; libelle: string; descrip
 /** `apparence` : ce que la page reprend de sa vitrine (lettre des titres, photos), lu par lib/site-habillage.ts. */
 export type DemoSite = { slug: string; nom: string; hote: string; structure: string | null; apparence?: unknown };
 export type MetierSite = { code: string; nom: string };
-export type ContenuSite = { formules: FormuleSite[]; droits: DroitSite[]; demonstrations: DemoSite[]; metiers: MetierSite[] };
+/** `joindre` : où appeler ou écrire à SkanEcom (console → E-mails → Envoi), vide tant que rien n'est réglé. */
+export type ContenuSite = { formules: FormuleSite[]; droits: DroitSite[]; demonstrations: DemoSite[]; metiers: MetierSite[]; joindre: MoyenDeJoindre[] };
 
 const liste = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 
 /** La réponse de public.site_contenu, toujours bien formée (une base muette donne des listes vides). */
-export function contenuSite(brut: unknown): ContenuSite {
+export function contenuSite(brut: unknown, contact?: ContactSkanEcom): ContenuSite {
   const o = (brut && typeof brut === "object" ? brut : {}) as Record<string, unknown>;
   return {
     formules: liste<FormuleSite>(o.formules).map((f) => ({ ...f, droits: liste<string>(f.droits) })),
     droits: liste<DroitSite>(o.droits),
     demonstrations: liste<DemoSite>(o.demonstrations),
     metiers: liste<MetierSite>(o.metiers),
+    joindre: contact ? moyensDeJoindre(contact) : [],
   };
 }
 

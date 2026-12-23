@@ -456,7 +456,7 @@ if (joue("equipe")) {
     departTelephone = await carte.locator("#cr-telephone").inputValue();
     await carte.locator("#cr-telephone").fill("71 000 000");
     await envoie(page, carte.getByRole("button", { name: "Enregistrer" }));
-    verifie((await succes(page, "#t-reponse")) === "Enregistré : la page de connexion des boutiques le montre dès maintenant.", `« ${await succes(page, "#t-reponse")} »`);
+    verifie((await succes(page, "#t-reponse")) === "Enregistré : le site et la page de connexion des boutiques le montrent dès maintenant.", `« ${await succes(page, "#t-reponse")} »`);
     const porte = await (await navigateur.newContext({ viewport: { width: 390, height: 844 }, locale: "fr-FR" })).newPage();
     await porte.goto(`${GESTION}/connexion`, { waitUntil: "networkidle" });
     verifie((await porte.locator("body").innerText()).includes("+216 71 000 000"), "la page de connexion des boutiques montre ce numéro");

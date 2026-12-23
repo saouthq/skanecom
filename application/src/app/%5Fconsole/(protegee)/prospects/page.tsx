@@ -6,12 +6,13 @@ import { Confirmation } from "@/components/console/Confirmation";
 import { clientService } from "@/lib/console/service";
 import { exigeAdmin } from "@/lib/console/session";
 import { dateJournal } from "@/lib/console/libelles";
-import { numeroLisible } from "@/lib/legal";
+import { numeroFixe, numeroLisible } from "@/lib/legal";
 import type { Metier } from "@/lib/console/metiers";
+import { adresseHote } from "@/lib/site-hote";
 import { Liste } from "@/components/console/Liste";
 import {
   ETAPES_PROSPECT, LIBELLE_ETAPE, SOURCES_PROSPECT, aRelancer, aujourdhui, echeance, enCours, lienCreation,
-  type EtapeProspect, type Prospect,
+  type Demonstration, type EtapeProspect, type Prospect,
 } from "@/lib/console/prospects";
 
 export const metadata: Metadata = { title: "Prospects" };
@@ -26,7 +27,7 @@ export const metadata: Metadata = { title: "Prospects" };
 type Params = {
   ok?: string; erreur?: string; etape?: string; vu?: string; ouvert?: string;
   nom?: string; contact_nom?: string; telephone?: string; email?: string; ville?: string; metier?: string; source?: string;
-  prochaine_action?: string; prochaine_le?: string; note?: string;
+  prochaine_action?: string; prochaine_le?: string; prochaine_a?: string; demo?: string; note?: string;
 };
 
 /** La teinte de chaque étape (les pastilles d'état de la console). */
@@ -43,13 +44,15 @@ export default async function Prospects({ searchParams }: { searchParams: Promis
   const { user, role } = await exigeAdmin();
   const v = await searchParams;
   const service = clientService();
-  const [{ data, error }, { data: dm }] = await Promise.all([
+  const [{ data, error }, { data: dm }, { data: dd }] = await Promise.all([
     service.rpc("console_prospects", { p_acteur: user.id }),
     service.rpc("console_metiers", { p_acteur: user.id }),
+    service.rpc("console_demonstrations", { p_acteur: user.id }),
   ]);
   if (error) throw new Error(`Prospects illisibles : ${error.message}`);
   const tous = (data ?? []) as Prospect[];
   const metiers = (dm ?? []) as Metier[];
+  const demos = (dd ?? []) as Demonstration[];
   const jour = aujourdhui();
 
   const filtre = ETAPES_PROSPECT.some((e) => e.code === v.etape) ? (v.etape as EtapeProspect) : null;
@@ -120,7 +123,9 @@ export default async function Prospects({ searchParams }: { searchParams: Promis
             <ul className="pr-liste" role="list">
               {liste.map((p) => {
                 const e = echeance(p, jour);
-                const whatsapp = p.telephone?.replace(/\D/g, "");
+                // WhatsApp ne répond pas sur un numéro fixe.
+                const whatsapp = p.telephone && !numeroFixe(p.telephone) ? p.telephone.replace(/\D/g, "") : null;
+                const demo = demos.find((d) => d.slug === p.demo) ?? null;
                 return (
                   <li key={p.id} id={`p-${p.id}`} className="pr-ligne" data-vu={v.vu === p.id ? "" : undefined}>
                     <div className="pr-qui">
@@ -144,9 +149,22 @@ export default async function Prospects({ searchParams }: { searchParams: Promis
                         <p className="pr-prochaine" data-echeance={e ?? undefined}>
                           <Icone nom="calendrier" taille={14} />
                           {p.prochaine_action || p.prochaine_le
-                            ? <span>{p.prochaine_action ?? "À relancer"}{p.prochaine_le ? <> · <b>{jourLisible(p.prochaine_le)}</b>{e && ECHEANCES[e] ? ` (${ECHEANCES[e]})` : ""}</> : null}</span>
+                            ? <span>{p.prochaine_action ?? "À relancer"}{p.prochaine_le ? <> · <b>{jourLisible(p.prochaine_le)}{p.prochaine_a ? ` à ${p.prochaine_a}` : ""}</b>{e && ECHEANCES[e] ? ` (${ECHEANCES[e]})` : ""}</> : null}</span>
                             : <span className="discret">Rien de prévu : notez la prochaine chose à faire.</span>}
                         </p>
+                      ) : null}
+                      {enCours(p) && demo ? (
+                        <div className="pr-demo">
+                          <span className="aide">À lui montrer : <b>{demo.nom}</b></span>
+                          {demo.hote ? <a href={adresseHote(demo.hote)} target="_blank" rel="noopener" className="btn btn-second btn-petit">Sa vitrine <Icone nom="externe" taille={14} /></a> : null}
+                          {/* Un accès de deux heures, où l'on peut tout faire devant le client : confirmer, expédier, changer un prix. */}
+                          <form action={`/boutiques/${demo.slug}/support/ouvrir`} method="post">
+                            <input type="hidden" name="role" value="admin" />
+                            <input type="hidden" name="minutes" value="120" />
+                            <input type="hidden" name="motif" value={`Démonstration pour ${p.nom}`.slice(0, 300)} />
+                            <button type="submit" className="btn btn-second btn-petit">Son backoffice</button>
+                          </form>
+                        </div>
                       ) : null}
                     </div>
                     <div className="pr-gestes">
@@ -188,7 +206,7 @@ export default async function Prospects({ searchParams }: { searchParams: Promis
                             <button type="submit" className="btn btn-second btn-petit"><Icone nom="rendre" taille={14} /> Reprendre (contacté)</button>
                           </form>
                         )}
-                        <FormProspect p={p} metiers={metiers} />
+                        <FormProspect p={p} metiers={metiers} demos={demos} />
                         <p className="aide">Créé le {dateJournal(p.cree_le)} ; mis à jour le {dateJournal(p.modifie_le)}{p.par ? ` par ${p.par}` : ""}.</p>
                         {role === "super_admin" ? (
                           <Confirmation
@@ -218,7 +236,7 @@ export default async function Prospects({ searchParams }: { searchParams: Promis
               <p>Le commerce, qui appeler, et la prochaine chose à faire.</p>
             </div>
           </div>
-          <FormProspect p={null} metiers={metiers} saisie={saisie} />
+          <FormProspect p={null} metiers={metiers} demos={demos} saisie={saisie} />
         </section>
       </div>
     </>
@@ -226,7 +244,7 @@ export default async function Prospects({ searchParams }: { searchParams: Promis
 }
 
 /** Le formulaire d'un prospect : neuf (p null, avec la saisie refusée s'il y en a une) ou à modifier. */
-function FormProspect({ p, metiers, saisie = {} }: { p: Prospect | null; metiers: Metier[]; saisie?: Partial<Params> }) {
+function FormProspect({ p, metiers, demos, saisie = {} }: { p: Prospect | null; metiers: Metier[]; demos: Demonstration[]; saisie?: Partial<Params> }) {
   const id = p?.id ?? "neuf";
   const val = (cle: keyof Params & keyof Prospect) => (p ? (p[cle] as string | null) ?? "" : saisie[cle] ?? "");
   return (
@@ -265,10 +283,25 @@ function FormProspect({ p, metiers, saisie = {} }: { p: Prospect | null; metiers
         <label htmlFor={`pr-action-${id}`}>Prochaine action</label>
         <input id={`pr-action-${id}`} name="prochaine_action" className="entree" maxLength={200} defaultValue={val("prochaine_action")} placeholder="Montrer la démonstration" autoComplete="off" />
       </div>
-      <div className="champ pr-le">
-        <label htmlFor={`pr-le-${id}`}>Le</label>
-        <input id={`pr-le-${id}`} name="prochaine_le" type="date" className="entree" defaultValue={val("prochaine_le")} />
+      <div className="pr-quand">
+        <div className="champ">
+          <label htmlFor={`pr-le-${id}`}>Le</label>
+          <input id={`pr-le-${id}`} name="prochaine_le" type="date" className="entree" defaultValue={val("prochaine_le")} />
+        </div>
+        <div className="champ">
+          <label htmlFor={`pr-a-${id}`}>À</label>
+          <input id={`pr-a-${id}`} name="prochaine_a" type="time" className="entree" defaultValue={val("prochaine_a")} />
+        </div>
       </div>
+      {demos.length ? (
+        <div className="champ">
+          <label htmlFor={`pr-demo-${id}`}>Démonstration à lui montrer</label>
+          <Liste id={`pr-demo-${id}`} name="demo" defaultValue={val("demo")}>
+            <option value="">À choisir</option>
+            {demos.map((d) => <option key={d.slug} value={d.slug}>{d.nom}</option>)}
+          </Liste>
+        </div>
+      ) : null}
       <details className="pr-plus" open={Boolean(p?.email || p?.note || saisie.email || saisie.note)}>
         <summary className="aide">E-mail, d&apos;où il vient, une note</summary>
         <div className="formulaire">

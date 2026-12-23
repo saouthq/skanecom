@@ -6,7 +6,7 @@ import { clientService } from "@/lib/console/service";
 import { exigeAdmin } from "@/lib/console/session";
 import { titreBoutique } from "@/lib/console/titre-boutique";
 import { GROUPES_DROITS, SANS_FORMULE, prixDit, type DonneesFormules } from "@/lib/console/formules";
-import { resumeEcarts, type DonneesDroits } from "@/lib/console/droits";
+import { champJusqu, resumeEcarts, type DonneesDroits } from "@/lib/console/droits";
 import { formateMontant } from "@/lib/prix";
 import { Liste } from "@/components/console/Liste";
 
@@ -48,6 +48,7 @@ export default async function FormuleBoutique({ params, searchParams }: {
   const FORM = "dr-formulaire";
   const prix = prixDit(d.offre ?? { prix: d.prix_boutique ?? d.formule?.prix ?? null });
   const enTtc = d.prix_ttc != null;
+  const jour = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date());
   const saisi = enTtc ? d.prix_ttc! : d.prix_boutique;
 
   return (
@@ -120,7 +121,7 @@ export default async function FormuleBoutique({ params, searchParams }: {
         <section className="carte carte-plate" aria-labelledby="t-droits">
           <div className="md-tete">
             <h3 id="t-droits">Ce qui lui est ouvert</h3>
-            <p className="aide">Coché : ouvert. La pastille dit l&apos;écart avec {d.formule ? `la formule ${d.formule.nom}` : "« sur mesure »"}, en direct.</p>
+            <p className="aide">Coché : ouvert. La pastille dit l&apos;écart avec {d.formule ? `la formule ${d.formule.nom}` : "« sur mesure »"}, en direct.{d.formule ? " Un droit ajouté peut avoir un dernier jour : il se referme seul le lendemain." : null}</p>
           </div>
           {GROUPES_DROITS.map((g) => {
             const droits = d.droits.filter((x) => x.groupe === g.cle);
@@ -139,6 +140,14 @@ export default async function FormuleBoutique({ params, searchParams }: {
                           {x.description ? <span className="aide" id={`dr-${x.code.replace(/\W/g, "-")}`}>{x.description}</span> : null}
                         </span>
                       </label>
+                      {/* Un droit ajouté se prête : son dernier jour, vide pour sans fin. */}
+                      {x.dans_formule ? null : (
+                        <label className="dr-jusqu">
+                          <span>Jusqu&apos;au</span>
+                          <input type="date" form={FORM} name={champJusqu(x.code)} className="entree" min={jour} defaultValue={x.jusqu_au ?? ""}
+                            disabled={!peutChanger} aria-label={`${x.libelle} : dernier jour, vide pour sans fin`} />
+                        </label>
+                      )}
                       {/* La pastille suit la case (CSS :has) : l'écart se voit avant d'enregistrer. */}
                       <span className="dr-etat" aria-hidden="true">
                         <span className="ui-etat dr-dans">{d.formule ? "Dans la formule" : "Ouvert"}</span>

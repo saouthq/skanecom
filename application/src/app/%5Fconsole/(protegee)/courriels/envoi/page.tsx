@@ -113,7 +113,7 @@ export default async function Envoi({ searchParams }: { searchParams: Promise<Me
           <div className="carte-tete">
             <div>
             <h2 id="t-reponse-titre" className="carte-titre-icone"><Icone nom="message" /> Comment vous joindre</h2>
-            <p>Montré sur la page de connexion du backoffice, à qui n&apos;arrive plus à entrer, et dans vos e-mails. Un commerçant enfermé dehors ne peut pas ouvrir de ticket.</p>
+            <p>Montré sur le site de SkanEcom, à qui veut sa boutique ; sur la page de connexion du backoffice, à qui n&apos;arrive plus à entrer ; et dans vos e-mails.</p>
           </div>
           </div>
           {message("reponse")}
@@ -132,7 +132,7 @@ export default async function Envoi({ searchParams }: { searchParams: Promise<Me
               <label htmlFor="cr-reponse">E-mail, où vont aussi les réponses des équipes</label>
               <input id="cr-reponse" name="reponse_a" type="email" inputMode="email" autoComplete="off" className="entree"
                 defaultValue={m.reponse_a ?? d.reponse_plateforme ?? ""} placeholder="support@skanecom.tn" disabled={!peutRegler} aria-describedby="cr-reponse-aide" />
-              <span className="aide" id="cr-reponse-aide">Vide : les réponses vont à l&apos;adresse d&apos;expédition{expediteur ? ` (${expediteur})` : ""}, et la page de connexion n&apos;en montre aucune.</span>
+              <span className="aide" id="cr-reponse-aide">Vide : les réponses vont à l&apos;adresse d&apos;expédition{expediteur ? ` (${expediteur})` : ""}, et ni le site ni la page de connexion n&apos;en montrent.</span>
             </div>
             {peutRegler ? <div className="ce-gestes"><button type="submit" className="btn btn-primaire">Enregistrer</button></div> : null}
           </form>

@@ -86,10 +86,6 @@ export async function POST(req: Request) {
         return vers(`/boutiques/${valeurs.slug}?${new URLSearchParams({ erreur: `Boutique créée ; la personne à appeler n'a pas été notée : ${ec.message}`, carte: "client" })}#t-client`);
       }
     }
-    // Créée pour un prospect : il passe « gagné », sa boutique rattachée (un échec ne défait pas la création).
-    if (valeurs.prospect) {
-      await service.rpc("console_lier_prospect", { p_acteur: user.id, p_id: valeurs.prospect, p_boutique_id: id as string });
-    }
     // La formule vendue : avant le métier, qui pose des réglages (éteints, à la lecture, s'ils sont hors formule).
     if (valeurs.formule) {
       const { error: ef } = await service.rpc("console_changer_formule", { p_acteur: user.id, p_boutique_id: id as string, p_formule: valeurs.formule });
@@ -98,6 +94,11 @@ export async function POST(req: Request) {
     if (valeurs.demonstration) {
       const { error: ed } = await service.rpc("console_marquer_demonstration", { p_acteur: user.id, p_boutique_id: id as string, p_demonstration: true });
       if (ed) return versAvecErreur(`/boutiques/${valeurs.slug}`, messageBase(ed));
+    }
+    // Créée pour un prospect : il passe « gagné », sa boutique rattachée ; une démonstration ne le gagne pas, elle
+    // devient celle à lui montrer. (Un échec ne défait pas la création.)
+    if (valeurs.prospect) {
+      await service.rpc("console_lier_prospect", { p_acteur: user.id, p_id: valeurs.prospect, p_boutique_id: id as string });
     }
     // Les modules cochés : activés tout de suite ; hors de sa formule, ils lui sont d'abord ouverts (un écart tracé).
     for (const code of formulaire.getAll("module").map(String).filter((m) => /^[a-z_]{2,40}$/.test(m))) {

@@ -11,6 +11,7 @@ import { BoutonCopier } from "@/components/console/BoutonCopier";
 import { initiales, styleAvatar } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { Confirmation } from "@/components/console/Confirmation";
+import { BoitePerdue } from "@/components/console/BoitePerdue";
 import { ReinitialiserDoubleAuth } from "@/components/console/ReinitialiserDoubleAuth";
 import { titreBoutique } from "@/lib/console/titre-boutique";
 import { Liste } from "@/components/console/Liste";
@@ -209,6 +210,9 @@ export default async function Equipe({ params, searchParams }: {
                           <button type="submit" className="btn btn-petit btn-second"><Icone nom="rendre" taille={14} /> Rendre l&apos;accès</button>
                         </form>
                       )}
+                      {superAdmin && m.actif && !m.en_attente && m.email ? (
+                        <BoitePerdue userId={m.user_id} email={m.email} action={`${action}/adresse`} client={contact} />
+                      ) : null}
                       {superAdmin && m.actif && m.double_auth && m.email ? (
                         <ReinitialiserDoubleAuth userId={m.user_id} email={m.email} retour={`/boutiques/${slug}/equipe`} client={contact} />
                       ) : null}

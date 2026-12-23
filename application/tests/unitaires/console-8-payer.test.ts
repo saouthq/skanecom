@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { compareClient, numeroMontre } from "@/lib/console/bon-client";
+import { compareClient, ficheARecopier, numeroMontre } from "@/lib/console/bon-client";
 import { lignesPaiement, ribLisible } from "@/lib/console/payer";
 import { changementsJournal } from "@/lib/console/journal";
 
@@ -43,6 +43,29 @@ describe("compareClient : est-ce bien son client SkanFact ?", () => {
     expect(numeroMontre(" 1234567A/M/000 ")).toBe("1234567A/M/000");
     expect(numeroMontre("07451236")).toBe("numéro finissant par 236");
     expect(numeroMontre(null)).toBeNull();
+  });
+});
+
+describe("sa fiche, à recopier dans SkanFact", () => {
+  const valeurs = (l: ReturnType<typeof ficheARecopier>) => Object.fromEntries(l.map((x) => [x.nom, x.valeur]));
+  const contact = { nom: "Sami Ben Salah", telephone: "+21620123456", email: "sami@exemple.tn", adresse: "Sousse" };
+  test("les mentions légales d'abord, la fiche du client pour ce qui manque", () => {
+    expect(valeurs(ficheARecopier({ nom: "Chez Sami", matricule: "1234567A/M/000", piece: null, contact,
+      mentions: { "legal.raison_sociale": "Ben Salah SARL", "legal.adresse": " 12 rue de Marseille, 1000 Tunis ", "legal.email": "" } }))).toEqual({
+      "Raison sociale": "Ben Salah SARL", "Matricule fiscal": "1234567A/M/000", Adresse: "12 rue de Marseille, 1000 Tunis",
+      Téléphone: "+21620123456", "E-mail": "sami@exemple.tn",
+    });
+  });
+  test("sans matricule : le nom de la pièce d'identité, et où lire son numéro", () => {
+    const l = ficheARecopier({ nom: "Chez Nadia", matricule: null, piece: { genre: "cin", fin: "915", nom: "Nadia Gharbi" }, contact: null, mentions: { "legal.raison_sociale": "Chez Nadia" } });
+    expect(l[0]).toEqual({ nom: "Raison sociale", valeur: "Nadia Gharbi" });
+    expect(l[1].valeur).toBeNull();
+    expect(l[1].manque).toContain("CIN finissant par 915");
+  });
+  test("rien de donné : le nom de la boutique, et ce qui manque est dit", () => {
+    const l = ficheARecopier({ nom: "Dar Alia", matricule: null, piece: null, contact: null, mentions: {} });
+    expect(l[0].valeur).toBe("Dar Alia");
+    expect(l.slice(1).every((x) => x.valeur === null && x.manque)).toBe(true);
   });
 });
 

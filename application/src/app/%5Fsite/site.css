@@ -280,6 +280,8 @@ body.sp {
 .sp-demande-corps > p { max-inline-size: 40ch; color: var(--sp-gris); font-size: 1.125rem; }
 @media (min-width: 1000px) { .sp-demande { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sp-demande-corps { padding-inline: clamp(3rem, 6vw, 7rem); } }
 
+.sp .sp-demande-corps > .sp-joindre { margin-block-start: .5rem; max-inline-size: 48ch; font-size: 1rem; }
+.sp-joindre a { color: var(--sp-noir); font-weight: 600; white-space: nowrap; }
 .sp-formulaire { margin-block-start: 1rem; }
 .sp-champs { display: grid; gap: 1.125rem; }
 @media (min-width: 600px) { .sp-champs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sp-champ-large { grid-column: 1 / -1; } }
@@ -311,8 +313,11 @@ body.sp {
 .sp-pied nav { display: flex; flex-wrap: wrap; gap: .25rem 1.75rem; }
 .sp-pied nav a { padding-block: .375rem; text-decoration: none; }
 .sp-pied nav a:hover { text-decoration: underline; }
+.sp-pied-joindre { display: flex; flex-wrap: wrap; gap: .25rem 1.75rem; font-style: normal; }
+.sp-pied-joindre a { padding-block: .375rem; text-decoration: none; }
+.sp-pied-joindre a:hover { text-decoration: underline; }
 .sp-pied > p:last-child { color: var(--sp-gris); font-size: .9375rem; }
-@media (min-width: 1000px) { .sp-pied { grid-template-columns: 1fr auto; align-items: center; } .sp-pied > p:last-child { grid-column: 1 / -1; } }
+@media (min-width: 1000px) { .sp-pied { grid-template-columns: 1fr auto; align-items: center; } .sp-pied > :is(p:last-child, .sp-pied-joindre) { grid-column: 1 / -1; } }
 
 /* --- Le mouvement : un seul, celui qu'on demande — l'ouverture change de tenue en fondu ------------ */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .5s; }

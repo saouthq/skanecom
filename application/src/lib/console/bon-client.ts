@@ -49,3 +49,34 @@ export function compareClient(identifiant: string | null | undefined, d: Donne):
   }
   return { sien: "inconnu", mot: "", phrase: "La boutique n'a donné ni matricule ni pièce d'identité : seul le nom le désigne." };
 }
+
+/* ----------------------------------------------------------------------------
+   SA FICHE, À RECOPIER (console N078) — la clé de la console ne fait que lire :
+   le client que SkanFact n'a pas encore s'y crée à la main. Tout ce que la
+   boutique a déclaré, ligne à ligne ; ce qui manque se dit, avec où le trouver.
+   -------------------------------------------------------------------------- */
+
+export type LigneFiche = { nom: string; valeur: string | null; manque?: string };
+
+export function ficheARecopier(d: {
+  /** Le nom de la boutique, à défaut de mieux. */
+  nom: string;
+  matricule: string | null;
+  piece: Pick<Piece, "genre" | "fin" | "nom"> | null;
+  contact: { nom: string | null; telephone: string | null; email: string | null; adresse: string | null } | null;
+  /** Les mentions légales de la boutique, par clé de réglage. */
+  mentions: Record<string, string | undefined>;
+}): LigneFiche[] {
+  const premier = (...v: (string | null | undefined)[]) => v.map((x) => (x ?? "").trim()).find(Boolean) ?? null;
+  // Sans matricule, la facture porte le nom de la pièce d'identité : c'est une personne, pas une enseigne.
+  const personne = !d.matricule && d.piece ? d.piece.nom : null;
+  return [
+    { nom: "Raison sociale", valeur: premier(personne, d.mentions["legal.raison_sociale"], d.contact?.nom, d.nom) },
+    d.matricule || !d.piece
+      ? { nom: "Matricule fiscal", valeur: premier(d.matricule), manque: "Pas donné : demandez-le-lui, ou une pièce d'identité." }
+      : { nom: "Pièce d'identité", valeur: null, manque: `${PIECES[d.piece.genre].court} finissant par ${d.piece.fin} : son numéro se lit sur sa vue d'ensemble, carte «\u00a0Le client\u00a0».` },
+    { nom: "Adresse", valeur: premier(d.mentions["legal.adresse"], d.contact?.adresse), manque: "Pas donnée." },
+    { nom: "Téléphone", valeur: premier(d.contact?.telephone, d.mentions["contact.telephone"]), manque: "Pas donné." },
+    { nom: "E-mail", valeur: premier(d.contact?.email, d.mentions["legal.email"]), manque: "Pas donné." },
+  ];
+}

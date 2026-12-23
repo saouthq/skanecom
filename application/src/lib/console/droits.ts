@@ -14,6 +14,8 @@ export type DroitBoutique = {
   dans_formule: boolean;
   /** L'écart de cette boutique : true ajouté, false retiré, null aucun. */
   exception: boolean | null;
+  /** Prêté : le dernier jour de ce droit ajouté (null : sans fin). */
+  jusqu_au?: string | null;
   effectif: boolean;
 };
 
@@ -28,6 +30,13 @@ export type DonneesDroits = {
   offre?: Offre | null;
   droits: DroitBoutique[];
 };
+
+/** Le champ du dernier jour d'un droit prêté, dans le formulaire de la formule. */
+export const champJusqu = (code: string) => `jusqu:${code}`;
+
+/** Les prêts dits en une phrase : « Codes promo jusqu'au 31 janvier 2027 ». */
+export const direPrets = (prets: { libelle: string; jusqu_au: string }[], jour: (j: string) => string) =>
+  prets.map((p) => `${p.libelle} jusqu'au ${jour(p.jusqu_au)}`).join(", ");
 
 export function resumeEcarts(d: DonneesDroits): { ajoutes: number; retires: number } {
   return {

@@ -1326,6 +1326,12 @@ form:has(.mt-choix input[name="metier"]:checked:not([value=""])) .mt-gabarit { d
 .fa-recherche > .btn { margin-block-start: 1.6875rem; }
 @media (max-width: 559px) { .fa-recherche > .btn { margin-block-start: 0; inline-size: 100%; } }
 .fa-aucun { display: grid; justify-items: start; gap: .5rem; margin-block-start: 1.25rem; padding: 1rem 1.125rem; border-radius: var(--ui-r-l); background: var(--ui-survol); border: 1px solid var(--ui-bord-leger); }
+.fa-recopier { inline-size: 100%; display: grid; margin: 0; border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-r); background: var(--ui-panneau); }
+.fa-recopier > div { display: grid; grid-template-columns: 9rem minmax(0, 1fr) auto; align-items: center; gap: .25rem .75rem; min-block-size: 2.75rem; padding: .25rem .5rem .25rem .875rem; }
+.fa-recopier > div + div { border-block-start: 1px solid var(--ui-bord-leger); }
+.fa-recopier dt { color: var(--ui-texte-2); font-size: .8125rem; }
+.fa-recopier dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 559px) { .fa-recopier > div { grid-template-columns: minmax(0, 1fr) auto; padding-block: .5rem; } .fa-recopier dt { grid-column: 1 / -1; } }
 .fa-clients { display: grid; margin: 1.25rem 0 0; padding: 0; list-style: none; border: 1px solid var(--ui-bord); border-radius: var(--ui-r-l); overflow: hidden; }
 .fa-client { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .875rem 1rem; }
 .fa-client + .fa-client { border-block-start: 1px solid var(--ui-bord-leger); }
@@ -2014,7 +2020,8 @@ form:has(.mt-choix input[name="metier"]:checked:not([value=""])) .nb-structure-m
 .console .rv-tableau :is(th, td):first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--ui-panneau); box-shadow: inset -1px 0 0 var(--ui-bord-leger); }
 .console .rv-tableau thead th:first-child { background: var(--ui-survol); }
 .console .rv-tableau tbody tr:hover td:first-child { background: var(--ui-survol); }
-.pr-le { max-inline-size: 13rem; }
+.pr-quand { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 8rem); gap: .75rem; }
+.pr-demo { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .5rem; margin-block-start: .375rem; }
 .pr-form input[type="date"] { min-inline-size: 0; max-inline-size: 100%; }
 /* L'en-tête de la fiche d'une boutique : son monogramme, à sa couleur (comme sur sa tuile). */
 .bt-monogramme { background: #fff; color: var(--pl-accent); box-shadow: inset 0 0 0 1px var(--ui-bord); }
@@ -2190,9 +2197,13 @@ summary.cs-resume:hover .cs-chevron { background: var(--ui-doux); color: var(--u
 .dr-etat > span { display: none; }
 .dr-ligne[data-formule="1"]:has(input:checked) .dr-dans,
 .dr-ligne[data-formule="0"]:has(input:checked) .dr-ajoute,
-.dr-ligne[data-formule="1"]:has(input:not(:checked)) .dr-retire,
-.dr-ligne[data-formule="0"]:has(input:not(:checked)) .dr-hors { display: inline-flex; }
-.dr-ligne[data-formule="0"]:has(input:checked), .dr-ligne[data-formule="1"]:has(input:not(:checked)) { box-shadow: inset 3px 0 0 var(--ui-accent); }
+.dr-ligne[data-formule="1"]:has([type="checkbox"]:not(:checked)) .dr-retire,
+.dr-ligne[data-formule="0"]:has([type="checkbox"]:not(:checked)) .dr-hors { display: inline-flex; }
+/* Un droit ajouté se prête : son dernier jour ne paraît que coché. */
+.dr-jusqu { display: none; align-items: center; gap: .5rem; margin-inline-start: auto; font-size: .8125rem; color: var(--ui-texte-3); white-space: nowrap; }
+.dr-ligne:has(input:checked) .dr-jusqu { display: inline-flex; }
+.console .dr-jusqu input.entree { inline-size: 10rem; min-block-size: var(--ui-h-s); padding-block: 0; }
+.dr-ligne[data-formule="0"]:has(input:checked), .dr-ligne[data-formule="1"]:has([type="checkbox"]:not(:checked)) { box-shadow: inset 3px 0 0 var(--ui-accent); }
 .dr-pied { position: sticky; inset-block-end: .75rem; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1.25rem; padding-block: .75rem; box-shadow: var(--ui-ombre-m); }
 .dr-prix { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .625rem; min-inline-size: 0; }
 .dr-prix > label { font-size: .8125rem; font-weight: 500; }
@@ -2203,7 +2214,9 @@ summary.cs-resume:hover .cs-chevron { background: var(--ui-doux); color: var(--u
 .dr-gestes { display: flex; flex-wrap: wrap; gap: .5rem; }
 .bt-ecarts { font-weight: 600; color: var(--ui-accent); }
 @media (max-width: 47.99rem) {
-  .dr-ligne { padding-inline: 1rem; align-items: flex-start; }
+  .dr-ligne { flex-wrap: wrap; padding-inline: 1rem; align-items: flex-start; }
+  .dr-case { flex: 1 1 0; }
+  .dr-jusqu { order: 1; flex-basis: 100%; margin-inline-start: 1.75rem; }
   .dr-groupe > legend { padding-inline: 1rem; }
   .dr-etat { margin-block-start: .125rem; }
 }

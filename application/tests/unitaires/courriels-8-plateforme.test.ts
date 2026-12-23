@@ -38,9 +38,30 @@ describe("le compte", () => {
     expect(m.courrielAdresseChangee("neuve@jasmin.test", AUCUN).texte).toContain("Une question ? Répondez à cet e-mail.");
     expect(m.courrielAdresseChangee("neuve@jasmin.test", CONTACT).texte).toContain("neuve@jasmin.test");
   });
+  test("la boîte est perdue, SkanEcom a autorisé : l'ancienne adresse l'apprend, avec où nous joindre ; la nouvelle confirme seule", () => {
+    const autorisee = m.courrielAdresseAutorisee("neuve@jasmin.test", CONTACT);
+    expect(porte(autorisee, "neuve@jasmin.test")).toBe(true);
+    expect(autorisee.texte).toContain("bonjour@skanecom.test");
+    expect(m.courrielAdresseNouvelle("https://app.test/n", true).texte).not.toBe(m.courrielAdresseNouvelle("https://app.test/n").texte);
+  });
   test("une adresse déjà prise : le bouton seulement si l'on sait où elle se connecte", () => {
     expect(porte(m.courrielAdressePrise("https://app.test/connexion"), "https://app.test/connexion")).toBe(true);
     expect(m.courrielAdressePrise(null).texte).not.toContain("connexion :");
+  });
+});
+
+describe("les conditions de service", () => {
+  const C = { nom: "Atelier Jasmin", version: 2, changements: "Le préavis passe à 30 jours.\nLes sauvegardes sont décrites.", lien: "https://app.test/gestion/jasmin/conditions" };
+  test("une nouvelle version : ce qui change, où la lire, et l'ancienne qui reste à relire", () => {
+    const c = m.courrielConditions(C, CONTACT);
+    expect(c.sujet).toBe("Les conditions de service de SkanEcom changent");
+    expect(porte(c, C.lien) && porte(c, "Le préavis passe à 30 jours.")).toBe(true);
+    expect(c.texte).toContain("La version que vous aviez acceptée reste à relire");
+  });
+  test("la première : rien n'a « changé »", () => {
+    const c = m.courrielConditions({ ...C, version: 1, changements: null }, AUCUN);
+    expect(c.sujet).toContain("sont à lire");
+    expect(c.texte).not.toContain("aviez acceptée");
   });
 });
 

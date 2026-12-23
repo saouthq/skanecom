@@ -76,7 +76,7 @@ export default async function NouvelleBoutique({ searchParams }: {
           ))}
         </ol>
         {v.erreur ? <p className="message message-erreur" role="alert">{v.erreur}</p> : null}
-        {v.prospect && !v.erreur ? <p className="message">Pour le prospect « {v.nom} » : ce qu&apos;on sait de lui est déjà rempli. Créée, la boutique le fera passer « gagné ».</p> : null}
+        {v.prospect && !v.erreur ? <p className="message">Pour le prospect « {v.nom} » : ce qu&apos;on sait de lui est déjà rempli. Créée, la boutique le fera passer « gagné ». Une boutique de démonstration, elle, le laisse où il en est : elle devient celle à lui montrer.</p> : null}
 
         <fieldset className="nb-etape" data-etape="client">
           <legend className="nb-etape-titre" tabIndex={-1}>1. Le client</legend>

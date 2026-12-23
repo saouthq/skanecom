@@ -3,6 +3,7 @@ import { tourCourriels } from "@/lib/courriels/commandes";
 import { tourCourrielsEquipe } from "@/lib/courriels/equipe";
 import { tourNotifications } from "@/lib/notifications";
 import { tourRappelsDepart } from "./depart-serveur";
+import { tourConditions } from "./conditions-serveur";
 import { tourFactures } from "./payer-serveur";
 import { envoyerFile } from "@/lib/gestion/skanfact";
 import { tourLettres } from "@/lib/courriels/lettre";
@@ -102,14 +103,24 @@ export async function viderFiles(declencheur: Declencheur, budgetMs = 25_000): P
     });
   }
 
+  // Les droits prêtés à une boutique, passé leur dernier jour (public.droits_prets_finir) : la base les refuse
+  // déjà, on coupe leurs modules et la vitrine se renouvelle. Un raté se reprend à l'heure d'après.
+  try {
+    const { data, error } = await service.rpc("droits_prets_finir", { p_limite: 200 });
+    if (error) throw new Error(error.message);
+    for (const slug of (data as { boutiques?: string[] } | null)?.boutiques ?? []) rafraichirVitrine(slug);
+  } catch (e) {
+    console.error("fin des droits prêtés :", enClair(e));
+  }
+
   // 1. Les e-mails de commande, ceux des demandes (compte pro, devis) à l'équipe, puis les notifications,
   //    et le rappel aux commerçants partis (leurs données bientôt effacées : la tâche écrit, elle n'efface rien),
-  //    et les factures SkanEcom que l'avis de SkanFact n'a pas pu écrire :
+  //    les factures SkanEcom que l'avis de SkanFact n'a pas pu écrire, et une nouvelle version des conditions :
   //    dix par tour de file, tant qu'il en reste de dus.
   const debutC = new Date().toISOString();
   let okC = true;
   try {
-    for (const tour of [tourCourriels, tourCourrielsEquipe, tourNotifications, tourRappelsDepart, tourFactures]) {
+    for (const tour of [tourCourriels, tourCourrielsEquipe, tourNotifications, tourRappelsDepart, tourFactures, tourConditions]) {
       for (let i = 0; i < 10 && Date.now() < fin; i++) {
         const r = await tour(null);
         bilan.courriels.faits += r.partis;

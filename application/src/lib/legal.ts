@@ -92,6 +92,9 @@ export function lienTel(n: string): string {
   return `tel:${brut.startsWith("+") || brut.length <= 8 ? brut : `+${brut}`}`;
 }
 
+/** Un numéro fixe tunisien (il commence par 7) : on l'appelle, on n'y écrit pas sur WhatsApp. */
+export const numeroFixe = (n: string) => /^(?:216)?7\d{7}$/.test(n.replace(/\D/g, ""));
+
 export function numeroLisible(n: string): string {
   const huit = n.replace(/\D/g, "").replace(/^216(?=\d{8}$)/, "");
   return /^\d{8}$/.test(huit) ? `+216 ${huit.slice(0, 2)} ${huit.slice(2, 5)} ${huit.slice(5)}` : n;

@@ -21,6 +21,10 @@ export type Prospect = {
   etape: EtapeProspect;
   prochaine_action: string | null;
   prochaine_le: string | null;
+  /** L'heure du rendez-vous (« 14:30 »), s'il en a une. */
+  prochaine_a?: string | null;
+  /** L'identifiant de la démonstration à lui montrer : celle qui lui a plu sur le site, ou choisie par l'équipe. */
+  demo?: string | null;
   motif_perte: string | null;
   note: string | null;
   boutique: { slug: string; nom: string } | null;
@@ -30,6 +34,9 @@ export type Prospect = {
   modifie_le: string;
   par: string | null;
 };
+
+/** Une boutique de démonstration qu'on peut montrer (public.console_demonstrations). */
+export type Demonstration = { slug: string; nom: string; hote: string | null };
 
 /** Les étapes, dans l'ordre d'une vente. */
 export const ETAPES_PROSPECT: { code: EtapeProspect; libelle: string; court: string }[] = [

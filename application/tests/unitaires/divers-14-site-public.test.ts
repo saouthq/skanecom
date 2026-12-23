@@ -87,9 +87,15 @@ describe("ce que la base rend", () => {
     expect(c.metiers[0].code).toBe("mode");
   });
 
+  test("où nous joindre, quand la console l'a réglé ; sinon rien", () => {
+    expect(site.contenuSite({}, { email: "bonjour@skanecom.tn", telephone: "+21671000000", whatsapp: null }).joindre.map((m) => m.href))
+      .toEqual(["tel:+21671000000", "mailto:bonjour@skanecom.tn"]);
+    expect(site.contenuSite({}, { email: null, telephone: null, whatsapp: null }).joindre).toEqual([]);
+  });
+
   test("une base muette ou une réponse étrange : des listes vides, jamais une page cassée", () => {
     for (const brut of [null, undefined, 3, "x", { formules: "non" }]) {
-      expect(site.contenuSite(brut)).toEqual({ formules: [], droits: [], demonstrations: [], metiers: [] });
+      expect(site.contenuSite(brut)).toEqual({ formules: [], droits: [], demonstrations: [], metiers: [], joindre: [] });
     }
   });
 });
@@ -212,7 +218,7 @@ describe("l'e-mail qui prévient l'équipe", () => {
 describe("le cache du site", () => {
   test("ce que la page lit est gardé dix minutes sous l'étiquette « site »", async () => {
     expect(await cache.contenuEnCache(async () => 42)).toBe(42);
-    expect(gardes).toEqual([{ cle: ["site-contenu"], options: { tags: [cache.ETIQUETTE_SITE], revalidate: 600 } }]);
+    expect(gardes).toEqual([{ cle: ["site-contenu-2"], options: { tags: [cache.ETIQUETTE_SITE], revalidate: 600 } }]);
   });
 
   test("un geste de la console l'expire tout de suite", () => {

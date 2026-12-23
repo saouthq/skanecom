@@ -3,7 +3,7 @@ import { attendOuverture } from "@/lib/maintenance";
 import { ETAPES_MISE_EN_PLACE, type CleEtape } from "./mise-en-place";
 import { arretDeLEquipe, relancesDites, type Attente } from "./attente";
 import { echeance, jourEntier, type DepartLu } from "./depart";
-import { SEUIL_RETARD_JOURS, joursDepuis, type SituationSkanFact } from "./skanfact";
+import { SEUIL_RETARD_JOURS, jourLisible, joursDepuis, type SituationSkanFact } from "./skanfact";
 
 /* ============================================================================
    LE POSTE DE PILOTAGE (accueil de la console) — ce que rend
@@ -114,6 +114,8 @@ export type Sante = {
   certificats_erreur: string[];
   epuises: number;
   publies: number;
+  /** Les droits prêtés qui finissent dans la semaine (migration …_droit_prete_et_rendu). */
+  prets?: { libelle: string; jusqu_au: string }[];
   formule: string | null;
 };
 
@@ -363,6 +365,11 @@ function signesDeSante(b: LignePilotage, sa: Sante, maintenant: number): Omit<Vi
     if (jours !== null && jours >= SEUILS.joursSansCommande) pousse("silence", "attention", `aucune commande depuis ${jours} jours`);
     else if (jours === null && ouverteDepuis >= SEUILS.joursSansCommande) pousse("silence", "attention", `ouverte depuis ${ouverteDepuis} jours, aucune commande encore`);
     if (sa.formule === null) pousse("formule", "info", "ouverte sans formule : tout lui est ouvert", `/boutiques/${b.slug}#t-formule`);
+  }
+  if (sa.prets?.length) {
+    const fin = sa.prets[0].jusqu_au;
+    const court = sa.prets.filter((p) => p.jusqu_au === fin).map((p) => p.libelle);
+    pousse("pret", "attention", `prêt bientôt fini : ${court.join(", ")}, jusqu'au ${jourLisible(fin)}. À lui dire, à prolonger ou à lui vendre`, `/boutiques/${b.slug}/droits#t-droits`);
   }
   const attend = (x: { n: number; depuis: string | null }, heures: number) =>
     x.n > 0 && x.depuis !== null && (maintenant - new Date(x.depuis).getTime()) / 3_600_000 >= heures;

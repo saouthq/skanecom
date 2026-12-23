@@ -31,13 +31,44 @@ type Donnees = {
   accords: { version: number; qui: string; au_nom_de: string; le: string; formule: string | null; prix: number | null; ttc?: number | null }[];
 };
 
-export default async function PageConditions({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ ok?: string; erreur?: string }> }) {
+type Version = { version: number; titre: string; texte: string; publie_le: string; qui: string; au_nom_de: string; le: string };
+
+function VersionAcceptee({ slug, v, enVigueur }: { slug: string; v: Version; enVigueur: number | null }) {
+  const maintenant = new Date();
+  return (
+    <>
+      <EnTetePage titre={`Conditions de service, version ${v.version}`}
+        description={`Le texte accepté par ${v.qui}, ${quand(v.le, maintenant)}, au nom de ${v.au_nom_de}.`} />
+      <div className="cdt-page">
+        <p className="message">
+          <span>
+            Cette version n&apos;est plus en vigueur{enVigueur ? <> : la version {enVigueur} l&apos;a remplacée</> : null}.{" "}
+            <Link className="lien" href={`/gestion/${slug}/conditions`}>Lire la version en vigueur</Link>
+          </span>
+        </p>
+        <article className="carte cdt-document" aria-labelledby="t-document">
+          <h2 id="t-document" className="cdt-document-titre">{v.titre}</h2>
+          <p className="aide">Version {v.version}, publiée {quand(v.publie_le, maintenant)}.</p>
+          <TexteConditions texte={v.texte} niveau={3} />
+        </article>
+      </div>
+    </>
+  );
+}
+
+export default async function PageConditions({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ ok?: string; erreur?: string; version?: string }> }) {
   const { slug } = await params;
   const v = await searchParams;
   const { boutique } = await exigeMembre(slug);
   const { data, error } = await (await clientSession()).rpc("gestion_conditions", { p_boutique_id: boutique.boutique_id });
   if (error) throw new Error(`Conditions illisibles : ${error.message}`);
   const d = data as Donnees;
+  // « Relire » : le texte exact d'une version acceptée (le point 8 des conditions le promet).
+  const demandee = Number(v.version);
+  if (Number.isInteger(demandee) && demandee > 0 && demandee !== d.version) {
+    const { data: dv } = await (await clientSession()).rpc("gestion_conditions_version", { p_boutique_id: boutique.boutique_id, p_version: demandee });
+    if (dv) return <VersionAcceptee slug={slug} v={dv as Version} enVigueur={d.version} />;
+  }
   const maintenant = new Date();
   const accord = d.accords.find((a) => a.version === d.version) ?? null;
   const support = Boolean(boutique.support_jusqu_a);
@@ -96,7 +127,7 @@ export default async function PageConditions({ params, searchParams }: { params:
               <h2 id="t-accords" className="carte-titre-icone"><Icone nom="horloge" /> Les accords précédents</h2>
               <ul className="cdt-versions" role="list">
                 {d.accords.filter((a) => a !== accord).map((a) => (
-                  <li key={a.version}>Version {a.version} : acceptée par {a.qui}, {quand(a.le, maintenant)}, au nom de {a.au_nom_de}.</li>
+                  <li key={a.version}>Version {a.version} : acceptée par {a.qui}, {quand(a.le, maintenant)}, au nom de {a.au_nom_de}. <Link className="lien" href={`/gestion/${slug}/conditions?version=${a.version}`}>Relire la version {a.version}</Link></li>
                 ))}
               </ul>
             </section>

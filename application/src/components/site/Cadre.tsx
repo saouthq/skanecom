@@ -59,6 +59,23 @@ export function EnTeteSite({ contenu, page }: { contenu: ContenuSite; page: Page
   );
 }
 
+/** « Ou appelez-nous au …, sur WhatsApp au … » : rien tant que la console n'a rien réglé (alpha, console N087). */
+export function JoindreSite({ contenu }: { contenu: ContenuSite }) {
+  const m = contenu.joindre;
+  if (!m.length) return null;
+  return (
+    <p className="sp-joindre">
+      {m[0].cle === "telephone" ? "Vous préférez appeler ? Nous sommes " : "Vous préférez écrire ? Nous sommes "}
+      {m.map((x, i) => (
+        <span key={x.cle}>
+          {i === 0 ? "" : i === m.length - 1 ? " ou " : ", "}{x.avant}
+          <a href={x.href} {...(x.cle === "whatsapp" ? { target: "_blank", rel: "noopener" } : {})}>{x.texte}</a>
+        </span>
+      ))}.
+    </p>
+  );
+}
+
 export function PiedSite({ contenu, page }: { contenu: ContenuSite; page: PageSite }) {
   const l = liens(contenu, page);
   const gestion = adresseGestion();
@@ -69,6 +86,13 @@ export function PiedSite({ contenu, page }: { contenu: ContenuSite; page: PageSi
         {l.menu.map((x) => <a key={x.nom} href={x.href}>{x.nom}</a>)}
         {gestion ? <a href={`${gestion}/connexion`}>Espace commerçant</a> : null}
       </nav>
+      {contenu.joindre.length ? (
+        <address className="sp-pied-joindre">
+          {contenu.joindre.map((x) => (
+            <a key={x.cle} href={x.href} {...(x.cle === "whatsapp" ? { target: "_blank", rel: "noopener" } : {})}>{x.cle === "whatsapp" ? `WhatsApp ${x.texte}` : x.texte}</a>
+          ))}
+        </address>
+      ) : null}
       <p>© {new Date().getFullYear()} SkanEcom. Le formulaire sert seulement à vous rappeler&nbsp;; pour faire effacer vos informations, dites-le-nous à l&apos;appel.</p>
     </footer>
   );

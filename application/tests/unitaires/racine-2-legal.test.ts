@@ -8,6 +8,7 @@ import {
   identiteLegale,
   lienTel,
   moyensDeContact,
+  numeroFixe,
   numeroLisible,
   type IdentiteLegale,
 } from "@/lib/legal";
@@ -95,6 +96,13 @@ describe("lienTel : le lien d'appel compose l'international", () => {
   });
   test("tirets, points et parenthèses sont retirés", () => {
     expect(lienTel("(216) 71-234.567")).toBe("tel:+21671234567");
+  });
+});
+
+describe("numeroFixe : pas de WhatsApp sur un fixe", () => {
+  test("71…79, avec ou sans indicatif ; un mobile ou un numéro étranger n'en est pas un", () => {
+    for (const n of ["71 234 567", "+21671234567", "0021674000000".slice(2)]) expect(numeroFixe(n)).toBe(true);
+    for (const n of ["20 123 456", "+21698123456", "+33170000000", ""]) expect(numeroFixe(n)).toBe(false);
   });
 });
 

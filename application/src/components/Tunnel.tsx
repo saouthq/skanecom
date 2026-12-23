@@ -297,11 +297,14 @@ export function Tunnel({
 
   const debutSignale = useRef(false);
 
+  // Un seul tarif partout : les frais, donc le total, se savent avant l'adresse (alpha, console N077).
+  const gouvernoratParDefaut = tarifUnique ? gouvernorats[0]?.code ?? null : null;
+
   // Le devis suit le panier, le mode de livraison et le gouvernorat.
   useEffect(() => {
     if (cleDevis === "[]") return;
     const arret = new AbortController();
-    const gouvernorat = JSON.stringify(enRetrait ? null : champs.gouvernorat || null);
+    const gouvernorat = JSON.stringify(enRetrait ? null : champs.gouvernorat || gouvernoratParDefaut);
     const mode = enRetrait ? "retrait" : "domicile";
     const avecCode = avecCodes && code ? `,"code":${JSON.stringify(code)}` : "";
     fetch("/commande/devis", {
@@ -338,7 +341,7 @@ export function Tunnel({
     return () => arret.abort();
     // Relu aussi à la connexion : le devis d'un client, le prix d'un pro ;
     // et au code promo tapé.
-  }, [cleDevis, champs.gouvernorat, enRetrait, rafraichir, connecte, avecCodes, code, integre]);
+  }, [cleDevis, champs.gouvernorat, enRetrait, rafraichir, connecte, avecCodes, code, integre, gouvernoratParDefaut]);
 
   // Sur la page de vente, la commande s'ouvre au premier champ touché.
   const commence = () => {
@@ -864,9 +867,9 @@ export function Tunnel({
     </div>
   );
   // Le gouvernorat choisi, pas le nom que la boutique donne à sa zone (« Livraison Reste de la Tunisie », N049).
-  const zone = devis?.gouvernorat?.nom_fr ?? null;
+  const zone = champs.gouvernorat ? devis?.gouvernorat?.nom_fr ?? null : null;
   const delai =
-    devis?.zone?.delai_jours_min != null && devis.zone.delai_jours_max != null
+    champs.gouvernorat && devis?.zone?.delai_jours_min != null && devis.zone.delai_jours_max != null
       ? t.commande.delai(devis.zone.delai_jours_min, devis.zone.delai_jours_max)
       : null;
 
@@ -1139,9 +1142,9 @@ export function Tunnel({
             )}
           </div>
 
-          {!enRetrait && devis?.gouvernorat && devis.frais_livraison_millimes !== null ? (
+          {!enRetrait && zone && devis && devis.frais_livraison_millimes !== null ? (
             <p className="tunnel-livraison" aria-live="polite">
-              <span>{zone ? t.commande.livraisonVers(zone) : t.commande.livraison}</span>
+              <span>{t.commande.livraisonVers(zone)}</span>
               {delai ? <span>{delai}</span> : null}
               <span className="tunnel-livraison-frais">
                 {devis.frais_livraison_millimes === 0 || livraisonParCode(devis) ? t.commande.livraisonOfferte : formatePrix(devis.frais_livraison_millimes)}

@@ -344,11 +344,12 @@ export default async function BackofficeBoutique({
           {conditionsAAccepter ? (
             <BandeauConditions slug={slug} version={conditions!.version!} peutAccepter={Boolean(conditions!.peut_accepter)} proprietaire={conditions!.proprietaire ?? null} />
           ) : null}
-          {boutique.demonstration && !pasOuverte ? <BandeauDemonstration vitrine={(await mesVitrines()).get(boutique.boutique_id)} /> : null}
+          {boutique.demonstration && !pasOuverte ? <BandeauDemonstration vitrine={(await mesVitrines()).get(boutique.boutique_id)} fermer={boutique.support_jusqu_a ? slug : null} /> : null}
           {enPreparation ? (
             <BandeauPreparation nom={boutique.nom} visible={boutique.statut === "active"} premiersPas={`/gestion/${slug}/aujourdhui`} />
           ) : null}
-          {boutique.support_jusqu_a ? (
+          {/* Une démonstration montrée à un prospect : son bandeau suffit, avec de quoi refermer (alpha, console N086). */}
+          {boutique.support_jusqu_a && !(boutique.demonstration && !pasOuverte) ? (
             <BandeauSupport slug={slug} mode={boutique.role as ModeSupport} jusqua={boutique.support_jusqu_a} motif={boutique.support_motif} />
           ) : null}
           <BandeauAnnonces slug={slug} annonces={annonces} />

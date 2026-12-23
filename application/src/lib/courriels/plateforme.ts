@@ -95,16 +95,36 @@ export function courrielAdresseAncienne(nouvelle: string, lien: string, k: Conta
 }
 
 /** À la nouvelle adresse : la preuve qu'elle existe, et qu'elle est bien à cette personne. */
-export function courrielAdresseNouvelle(lien: string): Courriel {
+export function courrielAdresseNouvelle(lien: string, seule = false): Courriel {
   return rendre(MARQUE_PLATEFORME, {
     sujet: "Confirmez votre nouvelle adresse SkanEcom",
     apercu: "C'est avec elle que vous vous connecterez.",
     titre: "Confirmez votre nouvelle adresse",
-    paragraphes: ["Vous avez demandé à vous connecter à SkanEcom avec cette adresse. Confirmez-la ici, puis dans l'e-mail envoyé à l'ancienne : il faut les deux."],
+    paragraphes: [seule
+      ? "Au téléphone, vous avez demandé à SkanEcom de vous connecter avec cette adresse, parce que vous n'ouvrez plus l'ancienne boîte. Confirmez-la ici : votre compte changera aussitôt, avec le même mot de passe."
+      : "Vous avez demandé à vous connecter à SkanEcom avec cette adresse. Confirmez-la ici, puis dans l'e-mail envoyé à l'ancienne : il faut les deux."],
     bouton: { libelle: "Confirmer cette adresse", url: lien },
     lienSecours: c.lienSecours,
     notes: ["Ce lien vaut 24 heures.", c.ignorer],
     raison: "Vous recevez cet e-mail parce que cette adresse a été donnée pour un compte SkanEcom.",
+  });
+}
+
+/** À l'ancienne adresse, dite perdue : si elle ne l'est pas, c'est ici que cela s'arrête. */
+export function courrielAdresseAutorisee(nouvelle: string, k: ContactSkanEcom): Courriel {
+  return rendre(MARQUE_PLATEFORME, {
+    sujet: "L'adresse de votre compte SkanEcom va changer",
+    apercu: `Votre compte passerait à ${nouvelle}.`,
+    titre: "L'adresse de votre compte va changer",
+    paragraphes: [
+      `À la suite d'un appel, SkanEcom a envoyé un lien à ${nouvelle} : quand il sera confirmé, votre compte s'ouvrira avec cette adresse, et plus avec celle-ci.`,
+    ],
+    encarts: [{ titre: "Si ce n'est pas vous qui avez appelé", lignes: [
+      "Connectez-vous et annulez la demande dans « Mon compte », puis changez votre mot de passe.",
+      prevenir(k),
+    ] }],
+    notes: [question(k)],
+    raison: "Vous recevez cet e-mail parce que cette adresse ouvre un compte SkanEcom.",
   });
 }
 
@@ -257,6 +277,26 @@ export function courrielFacture(f: FactureEcrite, k: ContactSkanEcom): Courriel 
     ],
     bouton: { libelle: "Voir mes factures", url: f.lien },
     notes: ["Il vous faut la facture en PDF pour votre comptable ? Répondez à cet e-mail, nous vous l'envoyons.", question(k)],
+    raison: RAISON_PROPRIETAIRE,
+  });
+}
+
+/* ---- Une nouvelle version des conditions de service (…_conditions_annoncees) ---- */
+
+export function courrielConditions(d: { nom: string; version: number; changements: string | null; lien: string }, k: ContactSkanEcom): Courriel {
+  const premiere = d.version === 1;
+  return rendre(MARQUE_PLATEFORME, {
+    sujet: premiere ? "Les conditions de service de SkanEcom sont à lire" : "Les conditions de service de SkanEcom changent",
+    apercu: premiere ? "À lire et à accepter dans votre backoffice." : "Ce qui change, et où les accepter.",
+    titre: premiere ? "Nos conditions de service sont prêtes" : "Nos conditions de service changent",
+    paragraphes: [
+      premiere
+        ? `Elles disent ce que SkanEcom fait pour ${d.nom}, ce que vous faites, et comment les données de vos clients sont traitées. Lisez-les, puis acceptez-les au nom de votre entreprise.`
+        : `Une nouvelle version vient de paraître. Lisez-la, puis acceptez-la pour ${d.nom} : votre boutique continue de tourner entre-temps.`,
+    ],
+    encarts: d.changements ? [{ titre: "Ce qui change", lignes: d.changements.split(/\n+/) }] : [],
+    bouton: { libelle: "Lire les conditions", url: d.lien },
+    notes: [...(premiere ? [] : ["La version que vous aviez acceptée reste à relire au même endroit."]), question(k)],
     raison: RAISON_PROPRIETAIRE,
   });
 }
