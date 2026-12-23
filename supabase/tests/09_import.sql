@@ -59,7 +59,7 @@ select ok(pg_temp.dit(current_setting('tests.import_ko')::uuid, 3, 'refus', 'Ré
   'une référence en double est signalée à sa deuxième ligne');
 select ok(pg_temp.dit(current_setting('tests.import_ko')::uuid, 4, 'refus', 'Même combinaison (couleur, taille) que la ligne 2%'),
   'deux variantes d''un produit avec la même couleur et la même taille sont signalées');
-select ok(pg_temp.dit(current_setting('tests.import_ko')::uuid, 5, 'refus', 'Les variantes d''un même produit renseignent les mêmes colonnes%'),
+select ok(pg_temp.dit(current_setting('tests.import_ko')::uuid, 5, 'refus', 'Les versions d''un même article renseignent les mêmes colonnes%'),
   'une variante sans taille, quand les autres en ont une, est signalée');
 select ok(pg_temp.dit(current_setting('tests.import_ko')::uuid, 6, 'alertes', 'Prix barré de 40,000, pas au-dessus du prix de vente : laissé de côté')
           and pg_temp.dit(current_setting('tests.import_ko')::uuid, 7, 'refus', 'Prix illisible%'),

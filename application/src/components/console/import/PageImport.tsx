@@ -6,7 +6,11 @@ import { ColonnesImport, ResultatImport, VerifierImport } from "./EcranImport";
 export type RechercheImport = { etape?: string; entete?: string; choix?: string; ok?: string; erreur?: string; annuler?: string };
 
 /** Un import, à l'étape où il en est (les deux pages, backoffice et console, l'habillent de leur en-tête). */
-export async function PageImport({ porte, id, recherche }: { porte: PorteImport; id: string; recherche: RechercheImport }) {
+export async function PageImport({ porte, id, recherche, nomDe = (qui) => qui }: {
+  porte: PorteImport; id: string; recherche: RechercheImport;
+  /** Le nom des membres (lib/gestion/noms.ts), au backoffice. */
+  nomDe?: (qui: string) => string;
+}) {
   const imp = await lisImport(porte, id);
   if (!imp) notFound();
   const commun = { imp, base: porte.base, console: porte.console, erreur: recherche.erreur };
@@ -18,7 +22,7 @@ export async function PageImport({ porte, id, recherche }: { porte: PorteImport;
       if (r.error) erreur = messageImport(r.error);
       else simulation = r.data as AnnulationImport;
     }
-    return <ResultatImport {...commun} erreur={erreur} ok={recherche.ok} simulation={simulation} />;
+    return <ResultatImport {...commun} erreur={erreur} ok={recherche.ok} simulation={simulation} nomDe={nomDe} />;
   }
   if (imp.statut === "colonnes" || recherche.etape === "colonnes") return <ColonnesImport {...commun} entete={recherche.entete} choix={recherche.choix} />;
   return <VerifierImport {...commun} />;

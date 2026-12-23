@@ -1,5 +1,7 @@
 import type { Role } from "@/lib/console/session";
-import { slug } from "@/lib/console/import";
+
+/* La référence donnée à un article créé sans la sienne : la même à la main et par un fichier. */
+export { referenceProposee } from "@/lib/console/import";
 
 /* ============================================================================
    LE CATALOGUE AU BACKOFFICE — types, libellés et petits outils des écrans
@@ -217,14 +219,6 @@ export function messageCatalogue(indice: string | undefined, message: string): s
       // La base dit « déclinaison » ; à l'écran, on dit « version » (lib/gestion/mots.ts).
       return message.replace(/déclinaison/g, "version").replace(/Déclinaison/g, "Version");
   }
-}
-
-/** Une référence proposée pour une déclinaison : la base, puis trois lettres
- *  par valeur (« VALISE-CABINE-GRA-NOI »). */
-export function referenceProposee(base: string, valeurs: string[]): string {
-  const tete = slug(base, 24).toUpperCase() || "REF";
-  const queue = valeurs.map((v) => slug(v, 12).replace(/-/g, "").slice(0, 3).toUpperCase()).filter(Boolean);
-  return [tete, ...queue].join("-").slice(0, 60);
 }
 
 /** Toutes les combinaisons des valeurs d'axes (produit cartésien). */
