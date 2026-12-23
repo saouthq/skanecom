@@ -3446,7 +3446,7 @@ if (section("6")) {
     verifie(await attend(async () => (await html("data-coins")) === "arrondis"), "« Arrondis » : la vitrine du cadre change aussitôt, sans recharger");
     const apres = await angle();
     verifie(apres !== avant && apres === "16px", `les photos des cartes suivent (${avant} → ${apres})`);
-    await clic(page, page.locator(".ap-option", { hasText: "Contour" }));
+    await clic(page, page.locator(".ap-option:has(input[name='style.boutons'][value='contour'])"));
     verifie(await attend(async () => (await html("data-boutons")) === "contour"), "« Contour » à la souris");
     await page.locator("input[name='style.boutons'][value='contour']").focus();
     await page.keyboard.press("ArrowRight");
