@@ -730,6 +730,28 @@ select pg_temp.retouche('private.corrige_commande(public.commandes, jsonb, boole
 select pg_temp.retouche('public.annuler_ma_commande(uuid, text)',
   $a$if v_c.mode_paiement <> 'cod' and v_c.statut_paiement = 'paye' then$a$, $b$if (v_c.mode_paiement <> 'cod' and v_c.statut_paiement = 'paye') or v_c.regle_millimes > 0 then$b$);
 
+-- Une pièce rapportée alors qu'il n'a pas tout réglé : sa valeur se déduit de ce qu'il doit, rien ne sort de la caisse.
+alter table public.commande_remboursements
+  drop constraint commande_remboursements_mode_check,
+  add constraint commande_remboursements_mode_check check (mode in ('especes', 'virement', 'avoir', 'echange', 'aucun', 'deduit')),
+  drop constraint remboursement_coherent,
+  add constraint remboursement_coherent check ((mode in ('especes', 'virement', 'avoir', 'deduit')) = (montant_millimes > 0));
+select pg_temp.retouche('public.gestion_retour_client(uuid, text, jsonb, text, text, bigint, text)',
+  $a$v_mode not in ('especes', 'virement', 'avoir', 'echange', 'aucun') then$a$, $b$v_mode not in ('especes', 'virement', 'avoir', 'echange', 'aucun', 'deduit') then$b$,
+  $a$  if v_mode in ('especes', 'virement', 'avoir') and v_rendu = 0 then$a$,
+  $b$  -- Il règle plus tard : on déduit d'abord de ce qu'il doit ; on ne rend que de l'argent reçu.
+  if v_mode = 'deduit' and (v_c.mode_paiement <> 'echeance' or v_rendu > v_c.total_millimes - v_c.rembourse_millimes - v_c.regle_millimes) then
+    raise exception 'C''est plus qu''il ne doit encore sur cette commande : %',
+      private.montant_lisible(case when v_c.mode_paiement = 'echeance' then greatest(v_c.total_millimes - v_c.rembourse_millimes - v_c.regle_millimes, 0) else 0 end)
+      using errcode = 'check_violation', hint = 'montant';
+  end if;
+  if v_c.mode_paiement = 'echeance' and v_c.regle_millimes = 0 and v_mode in ('especes', 'virement', 'avoir') then
+    raise exception 'Il n''a encore rien réglé : déduisez-le de ce qu''il doit' using errcode = 'check_violation', hint = 'mode';
+  end if;
+  if v_mode in ('especes', 'virement', 'avoir', 'deduit') and v_rendu = 0 then$b$);
+select pg_temp.retouche('public.gestion_annuler_retour(uuid, text, uuid)',
+  $a$when 'virement' then 'par virement' else 'en avoir' end$a$, $b$when 'virement' then 'par virement' when 'deduit' then 'sur ce qu''il doit' else 'en avoir' end$b$);
+
 -- Ce qu'une commande à échéance dit d'elle-même, partout où l'on parlait de payer à la livraison ; null sinon.
 create function private.reglement_convenu(p_c public.commandes)
 returns jsonb

@@ -602,6 +602,13 @@ $a$, $b$             'tva_livraison', private.tva_livraison(d.boutique_id), 'ori
              'reglement', case when d.statut = 'demande' then null when d.reglement_moyen is not null then jsonb_build_object('moyen', d.reglement_moyen, 'delai', d.reglement_delai, 'date', d.reglement_date)
                                else private.reglement_du_client(d.boutique_id, d.client_id) end,
 $b$);
+-- Au tunnel aussi : le client connecté lit comment il règle ce devis avant de l'accepter (chèque, virement, échéance).
+select pg_temp.retouche('public.chiffre_devis(uuid, text, text, text)',
+  $a$  return private.avec_magasins(p_boutique_id, v_res) || jsonb_build_object('devis', jsonb_build_object($a$,
+  $b$  return private.avec_magasins(p_boutique_id, v_res) || jsonb_build_object(
+    'reglement', case when v_devis.reglement_moyen is not null then jsonb_build_object('moyen', v_devis.reglement_moyen, 'delai', v_devis.reglement_delai, 'date', v_devis.reglement_date)
+                      else private.reglement_du_client(p_boutique_id, v_devis.client_id) end,
+    'devis', jsonb_build_object($b$);
 select pg_temp.retouche('public.demander_devis(uuid, jsonb, text)',
   $a$d.client_id = v_client.id and d.statut in ('demande', 'envoye')$a$, $b$d.client_id = v_client.id and d.origine = 'client' and d.statut in ('demande', 'envoye')$b$);
 select pg_temp.retouche('public.refuser_devis(uuid, text, text)',

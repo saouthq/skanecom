@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(73);
+select plan(80);
 
 create function tests.indice(p_sql text) returns text
 language plpgsql as $$
@@ -190,6 +190,24 @@ select is((select (public.gestion_annuler_reglement(tests.id('A'), (r ->> 'id'):
 select results_eq($$ select regle_millimes, statut_paiement::text from tests.cmd(pg_temp.n('comptoir')) $$, $$ values (0::bigint, 'en_attente'::text) $$, 'la commande est due de nouveau');
 select is((tests.cmd(pg_temp.n('cheque30'))).regle_millimes, 56000::bigint, '… l''autre garde son virement');
 select is(tests.indice($$ select public.gestion_annuler_reglement(tests.id('A'), (select (r ->> 'id')::uuid from jsonb_array_elements(pg_temp.dus() -> 'reglements') r where r ->> 'moyen' = 'cheque'), 'erreur') $$), 'reglement', 'une fois');
+
+-- ---------------------------------------------------------------------
+-- Il rapporte une pièce avant d'avoir réglé : déduite de ce qu'il doit
+-- ---------------------------------------------------------------------
+select tests.connecte('proprio_a');
+insert into n select 'rapporte', pg_temp.saisit('20 000 001', '{"moyen": "cheque", "delai": 30}');
+select pg_temp.livre(pg_temp.n('rapporte'));
+create function pg_temp.rapporte(p_montant bigint, p_mode text) returns jsonb language sql as $$
+  select public.gestion_retour_client(tests.id('A'), pg_temp.n('rapporte'),
+    jsonb_build_array(jsonb_build_object('ligne_id', (select l.id from public.commande_lignes l where l.commande_id = (tests.cmd(pg_temp.n('rapporte'))).id), 'quantite', 1, 'remettre', true)),
+    'avis', null, p_montant, p_mode) $$;
+select is(tests.indice($$ select pg_temp.rapporte(50000, 'especes') $$), 'mode', 'il n''a rien réglé : on ne lui rend pas d''espèces');
+select is(tests.indice($$ select pg_temp.rapporte(106001, 'deduit') $$), 'montant', 'pas plus que ce qu''il doit');
+select is(tests.indice($$ select pg_temp.rapporte(0, 'deduit') $$), 'montant', 'déduire dit combien');
+select is(pg_temp.rapporte(50000, 'deduit') ->> 'mode', 'deduit', 'la pièce rapportée se déduit');
+select results_eq($$ select rembourse_millimes, regle_millimes, statut_paiement::text from tests.cmd(pg_temp.n('rapporte')) $$, $$ values (50000::bigint, 0::bigint, 'en_attente'::text) $$, 'il doit d''autant moins');
+select is((public.gestion_reglement_commande(tests.id('A'), pg_temp.n('rapporte')) ->> 'reste_millimes')::bigint, 56000::bigint, 'le reste dû le dit');
+select is((public.gestion_annuler_retour(tests.id('A'), pg_temp.n('rapporte'), (select r.id from public.commande_remboursements r where r.commande_id = (tests.cmd(pg_temp.n('rapporte'))).id)) is not null), true, 'et s''annule comme un autre');
 
 -- ---------------------------------------------------------------------
 -- Changer le règlement d'une commande déjà passée
