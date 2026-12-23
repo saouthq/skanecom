@@ -57,7 +57,7 @@ export default async function EntreMagasins({ params, searchParams }: {
   const maintenant = new Date();
   const pl = (n: number) => `${n} pièce${n > 1 ? "s" : ""}`;
   const commande = (l: { numero: string; visible: boolean; retrait?: boolean }) => (
-    <>pour {l.visible ? <Link href={`/gestion/${slug}/commandes/${encodeURIComponent(l.numero)}`}>{l.numero}</Link> : l.numero}{l.retrait === undefined ? "" : l.retrait ? ", à retirer" : ", à livrer"}</>
+    <>pour {l.visible ? <Link href={`/gestion/${slug}/commandes/${encodeURIComponent(l.numero)}`}>{l.numero}</Link> : <span className="em-numero">{l.numero}</span>}{l.retrait === undefined ? "" : l.retrait ? ", à retirer" : ", à livrer"}</>
   );
   const rien = !e.a_envoyer.length && !e.en_route.length;
 

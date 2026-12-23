@@ -546,7 +546,7 @@ export function FormSaisie({
           {/* Ce qui n'est pas ici ne part pas avec le client : ce qu'on peut faire, tout de suite. */}
           {manquentIci.length ? (
             <div className="sc-pas-ici" role="status">
-              <p><b>{manquentIci.length > 1 ? `${manquentIci.length} articles ne sont pas à ${nomLieu}` : `Un article n'est pas à ${nomLieu}`} en quantité suffisante.</b> Au comptoir, on ne vend que ce qui est sur place. Retirez-le de la vente, ou :</p>
+              <p><b>{manquentIci.length > 1 ? `${manquentIci.length} articles ne sont pas à ${nomLieu}` : `Un article n'est pas à ${nomLieu}`} en quantité suffisante.</b> Au comptoir, on ne vend que ce qui est sur place. {manquentIci.length > 1 ? "Retirez-les" : "Retirez-le"} de la vente, ou :</p>
               <div className="bo-boutons">
                 {saisie.retrait && (magasins.length === 0 || magasins.some((m) => m.id === lieu)) ? (
                   <button type="button" className="btn btn-second btn-petit" onClick={() => { setMode("retrait"); setMagasin(lieu); }}>
@@ -578,7 +578,7 @@ export function FormSaisie({
           {comptoir ? (
             <>
             <p className="sc-magasin">
-              <Icone nom="boutique" taille={15} /> Le client repart avec ses articles et paie au comptoir : la vente est enregistrée remise et payée, le stock sorti.
+              <Icone nom="boutique" taille={15} /> <span>Le client repart avec ses articles et paie au comptoir : la vente est enregistrée remise et payée, le stock sorti.</span>
             </p>
             </>
           ) : mode === "retrait" && magasins.length ? (
@@ -599,8 +599,8 @@ export function FormSaisie({
             </div>
           ) : mode === "retrait" && saisie.retrait ? (
             <p className="sc-magasin">
-              <Icone nom="boutique" taille={15} /> Le client vient au magasin : {saisie.retrait.adresse}{saisie.retrait.ville ? `, ${saisie.retrait.ville}` : ""}
-              {saisie.retrait.horaires ? <span className="discret"> · {saisie.retrait.horaires}</span> : null}. Sans frais de livraison.
+              <Icone nom="boutique" taille={15} /> <span>Le client vient au magasin : {saisie.retrait.adresse}{saisie.retrait.ville ? `, ${saisie.retrait.ville}` : ""}
+              {saisie.retrait.horaires ? <span className="discret"> · {saisie.retrait.horaires}</span> : null}. Sans frais de livraison.</span>
             </p>
           ) : (
             <div className="sc-grille">

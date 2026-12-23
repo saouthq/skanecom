@@ -52,6 +52,7 @@ function raisonDe(chemin: string): { base: string; raison: Raison } {
   // Les fournisseurs (sous Catalogue) et le transfert (sous Stock) : une fonction coupée, pas une fiche introuvable.
   if (ecran === "produits" && suite === "fournisseurs") return { base, raison: { titre: "Fournisseurs : fonction coupée", icone: "equipe", ...PAR_REGLAGE("Prix d'achat, marges et fournisseurs", "stock", "Stock et achats") } };
   if (ecran === "stock" && suite === "transfert") return { base, raison: { titre: "Transfert : un seul lieu de stock", icone: "colis", ...PAR_REGLAGE("Plusieurs lieux de stock", "stock", "Stock et achats") } };
+  if (ecran === "stock" && suite === "envois") return { base, raison: { titre: "Entre magasins : un seul lieu de stock", icone: "echange", ...PAR_REGLAGE("Plusieurs lieux de stock", "stock", "Stock et achats") } };
   // Les comptes pros : un module, sous Clients.
   if (ecran === "clients" && suite === "pros") return { base, raison: { titre: "Comptes professionnels : module fermé", icone: "personne", ...PAR_MODULE("Comptes professionnels") } };
   const raison = (suite ? FICHES[ecran] : undefined) ?? ECRANS[ecran] ?? {

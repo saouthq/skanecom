@@ -4112,7 +4112,14 @@ p.bo-retour-annuler { font-size: .8125rem; }
   border: 1px solid var(--ui-ambre-bord); border-radius: var(--ui-r-l); background: var(--ui-ambre-fond); color: #78350F;
 }
 .sc-pas-ici p { margin: 0; }
-@media (max-width: 639px) { .sc-resultat .sc-stock { justify-items: start; } }
+@media (max-width: 639px) {
+  .sc-resultat .sc-stock { justify-items: start; }
+  :is(.sc-pas-ici, .bo-attend) .bo-boutons { flex-direction: column; align-items: stretch; }
+  :is(.sc-pas-ici, .bo-attend) .btn { inline-size: 100%; }
+}
+/* La phrase à côté de son icône, pas dessous. */
+.sc-carte p.sc-magasin { flex-wrap: nowrap; align-items: flex-start; }
+.sc-carte p.sc-magasin > .icone { flex: none; margin-block-start: .1875rem; }
 
 /* « Entre magasins » : une ligne se coche au pouce (toute la ligne est la case). */
 .em-liste { display: grid; margin: 0; padding: 0; list-style: none; border-block-start: 1px solid var(--ui-bord-leger); }
@@ -4125,6 +4132,7 @@ label.em-ligne { cursor: pointer; }
 .em-quoi { display: grid; gap: .125rem; min-inline-size: 0; overflow-wrap: anywhere; }
 .em-quoi .discret { font-size: .8125rem; }
 .em-ref { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .75rem; }
+.em-quoi a, .em-numero { white-space: nowrap; }
 .em-rayon { color: var(--ui-ambre); font-weight: 600; }
 .em-defaire { margin-inline-start: auto; }
 .em-trajet .bo-boutons { margin-block-start: 1rem; }
@@ -4140,21 +4148,28 @@ label.em-ligne { cursor: pointer; }
   border: 1px solid var(--ui-ambre-bord); border-radius: var(--ui-r-l); background: var(--ui-ambre-fond);
 }
 .bo-attend p { display: flex; gap: .5rem; margin: 0; }
+.bo-attend + * { margin-block-start: .875rem; }
 .bo-attend p > .icone { flex: none; margin-block-start: .125rem; color: var(--ui-ambre); }
 .bo-attend ul { display: grid; gap: .25rem; margin: 0; padding: 0; list-style: none; }
-.bo-envois > .icone { flex: none; }
-.console .bo-message.bo-envois { display: flex; align-items: flex-start; gap: .5rem; }
+/* Une étiquette longue (« Attend 2 pièces à … ») va à la ligne, jamais sous le prix. */
+.bo-badges > .ui-etat { max-inline-size: 100%; block-size: auto; min-block-size: 22px; padding-block: .1875rem; border-radius: 11px; line-height: 1.25; white-space: normal; }
+.bo-badges > .ui-etat > .icone { flex: none; }
+.console .bo-message.bo-envois { margin-block-end: .75rem; }
+.bdx-envois > * + * { margin-block-start: .875rem; }
 
 /* Le stock d'un magasin : ce qui lui manque et se trouve à côté. */
 .st-ailleurs { color: var(--ui-vert); font-weight: 500; }
 
 /* Le premier magasin ouvert : ce que devient l'adresse d'aujourd'hui. */
 .lx-garder .champ { inline-size: 100%; }
+.rg-plusieurs { margin-block-end: 1rem; }
 
 /* La suite d'une longue liste de saisie. */
 .suite-liste { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .875rem; padding-block-start: 1rem; font-size: .8125rem; }
+:is(.inv-form, .tr-form) .suite-liste { padding: 1rem 1.25rem; }
 
 /* La TVA du mois : quatre colonnes de chiffres, celle à déclarer en gras. */
+.tva-mois { display: flex; flex-wrap: wrap; gap: .5rem; }
 .tva-table tbody th { font-weight: 500; }
 .tva-table tfoot th, .tva-table tfoot td { border-block-end: 0; border-block-start: 1px solid var(--ui-bord-fort); font-weight: 600; }
 .tva-table td { white-space: nowrap; }

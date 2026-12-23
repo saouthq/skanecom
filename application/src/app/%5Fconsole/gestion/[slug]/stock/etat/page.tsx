@@ -11,6 +11,7 @@ import { formateMontant } from "@/lib/prix";
 import { urlFichier } from "@/lib/photos";
 import { NavStock } from "@/components/console/NavStock";
 import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
+import { enNombre } from "@/lib/gestion/mots";
 import { FILTRES_ETAT, lieuxActifs, lieuxDe, type EtatStock } from "@/lib/gestion/stock";
 import { Liste } from "@/components/console/Liste";
 import { PucesLieux } from "@/components/console/PucesLieux";
@@ -140,7 +141,7 @@ export default async function ToutLeStock({
                       <span className="discret">{[p.marque, p.rayon, p.publie ? null : "hors vitrine"].filter(Boolean).join(" · ")}</span>
                     </span>
                     <span className="es-total tabular-nums">
-                      <b>{p.stock}</b> <span className="discret">{ici ? "ici" : "à vendre"}</span>
+                      <b>{enNombre(p.stock)}</b> <span className="discret">{ici ? "ici" : "à vendre"}</span>
                       {p.reserve || p.attendu ? (
                         <span className="discret es-total-detail">
                           {[p.reserve ? `+ ${p.reserve} promise${p.reserve > 1 ? "s" : ""}` : null, p.attendu ? `${p.attendu} attendue${p.attendu > 1 ? "s" : ""}` : null].filter(Boolean).join(" · ")}
@@ -148,7 +149,7 @@ export default async function ToutLeStock({
                       ) : null}
                       {/* Un article sans version n'a pas de case : ses lieux se disent ici. */}
                       {seule && lieux.length > 1 ? (
-                        <span className="discret es-total-detail">{lieux.filter((l) => p.variantes[0].lieux?.[l.id]).map((l) => `${l.nom} ${p.variantes[0].lieux![l.id]}`).join(" · ") || "aucune pièce"}</span>
+                        <span className="discret es-total-detail">{lieux.filter((l) => l.id !== ici?.id && p.variantes[0].lieux?.[l.id]).map((l) => `${l.nom} ${enNombre(p.variantes[0].lieux![l.id])}`).join(" · ") || (ici ? "aucune ailleurs" : "aucune pièce")}</span>
                       ) : null}
                     </span>
                   </div>
@@ -160,11 +161,11 @@ export default async function ToutLeStock({
                           <li key={v.variante_id} className="es-case" data-etat={etat}
                               title={[v.sku, v.code_barres ? `code-barres ${v.code_barres}` : null, !v.actif ? "hors vente" : null].filter(Boolean).join(" · ")}>
                             <span className="es-case-nom">{v.libelle ?? v.sku}</span>
-                            <b className="tabular-nums">{v.stock}</b>
+                            <b className="tabular-nums">{enNombre(v.stock)}</b>
                             {v.reserve ? <span className="es-case-plus es-promis tabular-nums">+{v.reserve} promise{v.reserve > 1 ? "s" : ""}</span> : null}
                             {v.attendu ? <span className="es-case-plus tabular-nums">{v.attendu} attendue{v.attendu > 1 ? "s" : ""}</span> : null}
                             {lieux.length > 1 && v.lieux ? Object.entries(v.lieux).map(([id, n]) => (
-                              initiale.has(id) ? <span key={id} className="es-case-lieu tabular-nums">{initiale.get(id)} {n}</span> : null
+                              initiale.has(id) && id !== ici?.id ? <span key={id} className="es-case-lieu tabular-nums">{initiale.get(id)} {enNombre(n)}</span> : null
                             )) : null}
                             <span className="sr-only">{etat === "rupture" ? "en rupture" : etat === "bas" ? "stock bas" : etat === "hors" ? "hors vente" : ""}</span>
                           </li>

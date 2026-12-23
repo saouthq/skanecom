@@ -270,7 +270,6 @@ export default async function Commandes({
       ) : null}
       {envois.length ? (
         <p className="message bo-message bo-envois">
-          <Icone nom="echange" taille={16} />
           <span>{envois.map((x) => x.texte).join(" · ")}. <Link href={`/gestion/${slug}/stock/envois${ici ? `?lieu=${ici}` : ""}`}>Ouvrir « Entre magasins »</Link></span>
         </p>
       ) : null}
@@ -341,8 +340,8 @@ export default async function Commandes({
                     ) : null}
                     {c.mode_livraison === "retrait" ? <span className="ui-etat ui-etat-violet"><Icone nom="boutique" taille={12} /> À retirer</span> : null}
                     {/* Où prendre les pièces ; d'où elle part, aux autres étapes. */}
-                    {c.attend ? <span className="ui-etat ui-etat-ambre"><Icone nom="camion" taille={12} /> Attend {c.attend}</span> : null}
-                    {c.lieu ? <span className={c.prises && c.prises.length > 1 ? "ui-etat ui-etat-ambre" : "ui-etat"}><Icone nom="lieu" taille={12} /> {ouPrendre(c.prises) ?? c.lieu}</span> : null}
+                    {c.attend ? <span className="ui-etat ui-etat-ambre"><Icone nom="camion" taille={12} /> Attend {c.attend.replace(/« | »/g, "")}</span> : null}
+                    {c.lieu ? <span className={!c.attend && c.prises && c.prises.length > 1 ? "ui-etat ui-etat-ambre" : "ui-etat"}><Icone nom="lieu" taille={12} /> {c.attend ? c.lieu : (ouPrendre(c.prises) ?? c.lieu)}</span> : null}
                     {/* Le livreur n'encaisse rien pour elle : la liste le dit, la barre du point ne la compte pas. */}
                     {c.payee_en_ligne ? <span className="ui-etat ui-etat-vert"><Icone nom="coche" taille={12} /> Payée en ligne</span> : null}
                     {c.statut === "expediee" && c.transporteur ? <span className="ui-etat"><Icone nom="camion" taille={12} /> {c.transporteur}</span> : null}

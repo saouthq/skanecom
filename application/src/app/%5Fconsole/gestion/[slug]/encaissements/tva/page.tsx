@@ -52,9 +52,9 @@ export default async function TvaDuMois({ params, searchParams }: {
         titre={`TVA ${duMois(mois.nom)}`}
         description="Ce qui a été livré, retiré ou vendu au comptoir dans le mois, moins ce qui a été rendu aux clients dans le mois. De quoi remplir la déclaration, taux par taux."
         actions={<>
-          <nav className="segments" aria-label="Le mois">
-            <Link href={lien(mois.avant)}><Icone nom="gauche" taille={14} /> Mois d&apos;avant</Link>
-            {mois.apres ? <Link href={lien(mois.apres)}>Mois d&apos;après <Icone nom="droite" taille={14} /></Link> : null}
+          <nav className="tva-mois" aria-label="Le mois">
+            <Link className="btn btn-second" href={lien(mois.avant)}><Icone nom="gauche" taille={15} /> Mois d&apos;avant</Link>
+            {mois.apres ? <Link className="btn btn-second" href={lien(mois.apres)}>Mois d&apos;après <Icone nom="droite" taille={15} /></Link> : null}
           </nav>
           {REGLER.includes(boutique.role) && !vide ? (
             <a className="btn btn-primaire" href={`/gestion/${slug}/export/tva?${new URLSearchParams({ du: mois.du, au: mois.au, ...(ici ? { lieu: ici } : {}) })}`} download>
