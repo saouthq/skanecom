@@ -4606,20 +4606,27 @@ if (section("11")) {
     await poche.close();
   });
 
-  await etape("une commande corrigée par sa cliente : l'équipe le voit à côté de l'adresse", async () => {
+  await etape("une commande de Maymar corrigée par sa cliente : l'employé des appels le voit à côté de l'adresse", async () => {
+    const MAYMAR = "00000000-0000-4000-8000-000000000001";
     const cle = process.env.SUPABASE_SERVICE_ROLE_KEY;
     const H = { apikey: cle, authorization: `Bearer ${cle}`, "content-type": "application/json" };
     const rest = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1`;
-    const [c] = await (await fetch(`${rest}/commandes?boutique_id=eq.00000000-0000-4000-8000-000000000003&statut=eq.recue&mode_livraison=eq.domicile&order=created_at.asc&limit=1&select=numero,contact_nom,contact_telephone`, { headers: H })).json();
+    const [c] = await (await fetch(`${rest}/commandes?boutique_id=eq.${MAYMAR}&statut=eq.recue&mode_livraison=eq.domicile&order=created_at.asc&limit=1&select=numero,contact_nom,contact_telephone`, { headers: H })).json();
     const demande = (nom, suite) => fetch(`${rest}/rpc/corriger_commande_suivie`, { method: "POST", headers: H, body: JSON.stringify({
-      p_boutique_id: "00000000-0000-4000-8000-000000000003", p_numero: c.numero, p_telephone: c.contact_telephone, p_champs: { nom }, ...suite }) }).then((r) => r.json());
+      p_boutique_id: MAYMAR, p_numero: c.numero, p_telephone: c.contact_telephone, p_champs: { nom }, ...suite }) }).then((r) => r.json());
     // Comme la vitrine : elle demande le nouveau total, puis enregistre celui-là et pas un autre.
     const corrige = async (nom) => demande(nom, { p_simuler: false, p_total_attendu: (await demande(nom, { p_simuler: true })).total_millimes });
     verifie((await corrige("Emna Ben Trabelsi")).enregistree === true, `${c.numero} : la cliente corrige son nom (« ${c.contact_nom} »)`);
-    await page.goto(`${C}/gestion/maison-selma/commandes/${c.numero}`, { waitUntil: "networkidle" });
-    const note = await plat(page.locator(".bo-adresse-corrigee"));
+    const poste = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" });
+    const a = await poste.newPage();
+    t.espion(a, "appels-correction");
+    await connexion(a, "appels@maymar.test");
+    await entre(a, "maymar");
+    await a.goto(`${C}/gestion/maymar/commandes/${c.numero}`, { waitUntil: "networkidle" });
+    const note = await plat(a.locator(".bo-adresse-corrigee"));
     verifie(note.includes("Corrigée par le client") && note.includes("Emna Ben Trabelsi"), `l'écran de la commande le dit (« ${note} »)`);
-    await capture(page, "gestion-commande-corrigee");
+    await capture(a, "gestion-commande-corrigee");
+    await poste.close();
     await corrige(c.contact_nom);
   });
   // Les trois réglages reviennent à leur départ (absents), comme au jeu de démo.
