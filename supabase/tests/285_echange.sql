@@ -132,7 +132,7 @@ select is(public.gestion_echange(tests.id('A'), pg_temp.num('taille')) #>> '{lui
 select is(public.gestion_retours_commande(tests.id('A'), pg_temp.numero('yosra')) #>> '{retours,0,echange}', pg_temp.num('taille'), 'le retour s''y rattache');
 reset role;
 select alike((select commentaire from public.commande_evenements where commande_id = tests.id('yosra') and commentaire like 'Échange :%'), 'Échange : 1 × Blazer · 36 contre 1 × Blazer · 38 (commande %', 'l''historique le raconte');
-select is((select count(*)::int from plateforme.journal_audit where action = 'commande.echange'), 1, 'le journal, une fois');
+select is((select count(*)::int from plateforme.journal_audit where action = 'commande.echange' and boutique_id = tests.id('A')), 1, 'le journal, une fois');
 
 -- Annulé dans la foulée : tout revient, et deux clics n'annulent qu'une fois.
 select tests.connecte('proprio_a');

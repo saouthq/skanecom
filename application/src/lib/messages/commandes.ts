@@ -13,14 +13,14 @@ import { formatePrix } from "@/lib/prix";
    WhatsApp (Cloud API de Meta) : un message à l'initiative de la boutique
    passe par un MODÈLE validé par Meta. Les modèles attendus s'appellent
    commande_recue, commande_confirmee, commande_expediee, commande_livree,
-   commande_annulee, en français, avec trois paramètres : la boutique, le
+   commande_modifiee, commande_annulee, en français, avec trois paramètres : la boutique, le
    numéro, le détail (montant, transporteur). Le secret WHATSAPP_ENVOI :
    « meta:<id du numéro>:<jeton> ». Sans lui : rien ne part, la file le note.
    ========================================================================== */
 
 export type MessageDu = {
   id: number;
-  evenement: "recue" | "confirmee" | "expediee" | "livree" | "annulee";
+  evenement: "recue" | "confirmee" | "expediee" | "livree" | "annulee" | "modifiee";
   canal: "sms" | "whatsapp";
   a: string;
   boutique: { id: string; slug: string; nom: string; hote: string | null };
@@ -28,7 +28,9 @@ export type MessageDu = {
   avis?: boolean;
   commande: { numero: string; contact_nom: string; total_millimes: number; mode_paiement: string; mode_livraison: string | null; transporteur: string | null; numero_suivi: string | null;
     /** Le magasin choisi, parmi les lieux ouverts au retrait (…_magasins_retrait). */
-    magasin?: { nom?: string; ville: string } | null };
+    magasin?: { nom?: string; ville: string } | null;
+    /** Un échange (…_echange_contre) : la pièce donnée à la place d'une autre. */
+    echange?: boolean };
 };
 
 const court = (nom: string) => (nom.length > 24 ? `${nom.slice(0, 23).trimEnd()}…` : nom);
@@ -38,10 +40,10 @@ export function detailMessage(m: MessageDu): string {
   const c = m.commande;
   const aLaPorte = c.mode_paiement === "livraison" || c.mode_paiement === "cod" || c.mode_paiement === "a_la_livraison";
   switch (m.evenement) {
-    case "recue": return `${formatePrix(c.total_millimes)}`;
+    case "recue": case "modifiee": return `${formatePrix(c.total_millimes)}`;
     case "expediee":
       if (c.mode_livraison === "retrait") return c.magasin ? `prête au retrait, ${c.magasin.nom ?? c.magasin.ville}` : "prête au retrait";
-      return [c.transporteur, c.numero_suivi ? `suivi ${c.numero_suivi}` : null, aLaPorte ? `${formatePrix(c.total_millimes)} à la livraison` : null].filter(Boolean).join(", ");
+      return [c.transporteur, c.numero_suivi ? `suivi ${c.numero_suivi}` : null, aLaPorte && !(c.echange && c.total_millimes === 0) ? `${formatePrix(c.total_millimes)} à la livraison` : null].filter(Boolean).join(", ");
     default: return "";
   }
 }
@@ -51,6 +53,16 @@ export function texteMessage(m: MessageDu): string {
   const b = court(m.boutique.nom);
   const n = m.commande.numero;
   const d = detailMessage(m);
+  if (m.commande.echange) {
+    const retrait = m.commande.mode_livraison === "retrait";
+    switch (m.evenement) {
+      case "expediee": return retrait ? `${b} : votre échange ${n} est prêt. Vous pouvez venir le chercher.` : `${b} : votre échange ${n} est remis au livreur${d ? ` (${d})` : ""}. Rendez-lui l'autre pièce.`;
+      case "livree": return `${b} : votre échange ${n} est fait. Merci.`;
+      case "annulee": return `${b} : votre échange ${n} est annulé. Une question ? Répondez-nous.`;
+      case "modifiee": return `${b} : votre échange ${n} a changé.${m.boutique.hote ? ` Détail : https://${m.boutique.hote}/suivi` : " Une question ? Répondez-nous."}`;
+      default: return `${b} : votre échange ${n} est enregistré. La nouvelle pièce vous est réservée.`;
+    }
+  }
   switch (m.evenement) {
     case "recue": return `${b} : commande ${n} reçue (${d}). Nous vous appelons pour la confirmer.`;
     case "confirmee": return `${b} : commande ${n} confirmée. Nous la préparons.`;
@@ -65,6 +77,8 @@ export function texteMessage(m: MessageDu): string {
         : `${b} : commande ${n} ${fin}. Merci de votre confiance.`;
     }
     case "annulee": return `${b} : commande ${n} annulée. Une question ? Répondez-nous.`;
+    // Changée par la boutique (…_client_prevenu) : le nouveau total, et où lire ce qui a changé.
+    case "modifiee": return `${b} : nous avons modifié votre commande ${n} (total ${d}).${m.boutique.hote ? ` Détail : https://${m.boutique.hote}/suivi` : " Une question ? Répondez-nous."}`;
   }
 }
 

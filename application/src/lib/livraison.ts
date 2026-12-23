@@ -1,8 +1,11 @@
+import { AUCUN_JOUR_FERME, estFerme, type JoursFermes } from "./jours";
+
 /* ============================================================================
    LA FENÊTRE DE LIVRAISON — « livré entre le jeu. 2 et le mar. 7 oct. » :
    le délai de la boutique (l'enveloppe réelle de ses zones, en jours ouvrés,
    lib/boutique.ts) compté à partir d'aujourd'hui à l'heure de Tunis, du
-   lundi au vendredi (le premier jour compté est le prochain jour ouvré).
+   lundi au vendredi (le premier jour compté est le prochain jour ouvré),
+   sans les jours fériés ni ceux où la boutique ne livre pas (lib/jours.ts).
    ========================================================================== */
 
 const JOUR_MS = 86_400_000;
@@ -16,20 +19,20 @@ function aujourdhuiTunis(maintenant: Date): Date {
   return new Date(Date.UTC(a, m - 1, j, 12));
 }
 
-/** Le n-ième jour ouvré (lundi–vendredi) après `depart`. */
-function joursOuvres(depart: Date, n: number): Date {
+/** Le n-ième jour ouvré (lundi–vendredi, hors jours fermés) après `depart`. */
+function joursOuvres(depart: Date, n: number, fermes: JoursFermes): Date {
   let d = depart;
   for (let compte = 0; compte < n; ) {
     d = new Date(d.getTime() + JOUR_MS);
     const jour = d.getUTCDay();
-    if (jour !== 0 && jour !== 6) compte++;
+    if (jour !== 0 && jour !== 6 && !estFerme(fermes, d.toISOString().slice(0, 10))) compte++;
   }
   return d;
 }
 
-export function fenetreLivraison(min: number, max: number, maintenant = new Date()): { du: Date; au: Date } {
+export function fenetreLivraison(min: number, max: number, maintenant = new Date(), fermes: JoursFermes = AUCUN_JOUR_FERME): { du: Date; au: Date } {
   const base = aujourdhuiTunis(maintenant);
-  return { du: joursOuvres(base, Math.max(1, min)), au: joursOuvres(base, Math.max(1, min, max)) };
+  return { du: joursOuvres(base, Math.max(1, min), fermes), au: joursOuvres(base, Math.max(1, min, max), fermes) };
 }
 
 /** « jeu. 1er oct. » : le premier du mois s'écrit « 1er ». */

@@ -1345,6 +1345,9 @@ export const fr = {
     } as Record<string, string>,
     /** Un colis revenu sans que le client l'ait refusé (absent, livreur), une commande pas retirée : la reprendre. */
     laVeutToujours: "Vous la voulez toujours ?",
+    questionColis: "Une question sur ce colis ?",
+    questionRetrait: "Une question avant de venir ?",
+    laBoutique: "la boutique",
     messageRenvoi: (numero: string) => `Bonjour, ma commande ${numero} n'a pas pu m'être livrée : pouvez-vous me la renvoyer ?`,
     messageRetrait: (numero: string) => `Bonjour, je n'ai pas pu retirer ma commande ${numero} : puis-je encore venir la chercher ?`,
     articles: (n: number) => `${n} article${n > 1 ? "s" : ""}`,
@@ -1977,6 +1980,65 @@ export const fr = {
         bouton: "L'ouvrir dans le backoffice",
         raison: "Vous recevez cet e-mail parce que votre boutique prévient son équipe à chaque commande (réglage « Prévenir l'équipe par e-mail »).",
       },
+      /** La boutique a changé la commande : quoi, avant, après (…_client_prevenu). */
+      modifiee: {
+        sujet: (numero: string, marque: string) => `Votre commande ${numero} a changé — ${marque}`,
+        apercu: "Voici ce que la boutique a changé.",
+        titre: "Votre commande a changé",
+        texte: (numero: string, marque: string) => `${marque} a modifié votre commande ${numero}. Voici ce qui a changé, puis la commande telle qu'elle est maintenant. Ce n'est pas ce que vous aviez demandé ? Dites-le-nous avant qu'elle parte.`,
+        encart: "Ce qui a changé",
+        quoi: { adresse: "Adresse", articles: "Articles", magasin: "Magasin" } as Record<string, string>,
+        change: (quoi: string, avant: string | null | undefined, apres: string | null | undefined) => `${quoi} : ${avant ? `${avant} → ` : ""}${apres ?? ""}`,
+        total: (avant: string, apres: string) => `Total : ${avant} → ${apres}`,
+      },
+      /** La boutique répond à ce que le client a dit de sa commande (…_demandes_client). */
+      reponse: {
+        sujet: (numero: string, marque: string) => `${marque} vous répond — commande ${numero}`,
+        apercu: (reponse: string) => reponse.slice(0, 90),
+        titre: "La boutique vous répond",
+        texte: (numero: string) => `À propos de votre commande ${numero} :`,
+        vousDisiez: "Vous nous disiez",
+        nous: (marque: string) => `La réponse de ${marque}`,
+      },
+      /** Ce que le client a dit, tel que l'équipe et lui le lisent. */
+      demandes: {
+        non_recue: "« Je n'ai pas reçu ce colis »", retard: "« Mon colis tarde »", echange: "Un échange", retractation: "Une rétractation",
+      } as Record<string, string>,
+      equipeDemande: {
+        sujet: (numero: string, quoi: string) => `Commande ${numero} : ${quoi}`,
+        quoi: { non_recue: "le client dit ne pas l'avoir reçue", retard: "le client attend son colis", echange: "un échange demandé", retractation: "le client se rétracte" } as Record<string, string>,
+        apercu: (qui: string) => `${qui} attend votre réponse.`,
+        titre: "Un client attend votre réponse",
+        texte: (qui: string, quoi: string) => `${qui}, à propos de sa commande : ${quoi}. Répondez-lui depuis la commande : il lit votre réponse, et la reçoit s'il a une adresse e-mail.`,
+        encart: "Ce qu'il dit",
+        contre: (piece: string, voulue: string | null | undefined) => `${piece}${voulue ? `, contre : ${voulue}` : ""}`,
+        bouton: "Lui répondre",
+        raison: "Vous recevez cet e-mail parce que votre boutique prévient son équipe à chaque commande (réglage « Prévenir l'équipe par e-mail »).",
+      },
+      /** Un échange : la pièce donnée à la place, dans sa propre commande (…_echange_contre). */
+      echange: {
+        confirmee: {
+          sujet: (numero: string, marque: string) => `Votre échange ${numero} se prépare — ${marque}`, apercu: "La nouvelle pièce vous est réservée.", titre: "Votre échange se prépare",
+          texte: (origine: string, retrait: boolean) => `La nouvelle pièce, à la place de celle de votre commande ${origine}, vous est réservée. ${retrait ? "Nous vous dirons quand venir la chercher." : "Un e-mail vous dira quand elle part."}`,
+        },
+        expediee: {
+          sujet: (numero: string, marque: string, retrait: boolean) => retrait ? `Votre échange ${numero} vous attend — ${marque}` : `Votre échange ${numero} est en route — ${marque}`,
+          apercu: (retrait: boolean) => retrait ? "La nouvelle pièce vous attend au magasin." : "Le livreur vous appellera avant de passer.",
+          titre: (retrait: boolean) => retrait ? "Votre échange vous attend" : "Votre échange est en route",
+          texte: (origine: string, retrait: boolean, magasin?: string) => retrait
+            ? `La nouvelle pièce, à la place de celle de votre commande ${origine}, vous attend ${magasin ? `à : ${magasin}` : "au magasin"}.`
+            : `La nouvelle pièce, à la place de celle de votre commande ${origine}, a été remise au livreur. Il vous appellera avant de passer.`,
+        },
+        livree: { sujet: (numero: string, marque: string) => `Votre échange ${numero} : merci — ${marque}`, apercu: "La nouvelle pièce vous a été remise.", titre: "Votre échange est fait",
+          texte: (origine: string) => `La nouvelle pièce vous a été remise, à la place de celle de votre commande ${origine}. Une question ? Contactez-nous.` },
+        annulee: { sujet: (numero: string, marque: string) => `Votre échange ${numero} est annulé — ${marque}`, apercu: "La nouvelle pièce ne vous sera pas envoyée.", titre: "Votre échange est annulé",
+          texte: (origine: string) => `L'échange sur votre commande ${origine} est annulé : la nouvelle pièce ne vous sera pas envoyée.` },
+        aRendre: "À rendre au livreur",
+        dejaPaye: "Déjà payé avec la pièce rendue",
+        rien: "Même prix : vous n'avez rien à payer.",
+      },
+      encartFacture: "Votre facture",
+      encartNote: "La note du client",
       equipeCorrigee: {
         sujet: (numero: string) => `Commande ${numero} : adresse corrigée par le client`,
         apercu: (qui: string) => `${qui} a corrigé son nom ou son adresse avant votre appel.`,
@@ -2088,6 +2150,68 @@ export const fr = {
   /** L'e-mail que l'équipe reçoit pour chaque demande du formulaire. */
   /** Les e-mails d'une demande de compte pro ou de devis, à l'équipe (src/lib/courriels/equipe.ts). */
   /** Sur le téléphone de l'équipe, l'application fermée (lib/notifications.ts). */
+  /** Ce qui suit la commande : la facture, ce que la boutique a changé, ce que le client dit et ce qu'on lui répond (lib/suites.ts). */
+  suites: {
+    facture: {
+      demandee: (societe: string) => `Facture demandée au nom de ${societe} : la boutique vous la remet.`,
+      faite: (numero: string, societe: string) => `Facture n° ${numero}, au nom de ${societe} : la boutique vous la remet.`,
+      remise: (numero: string | null, societe: string, le: string) => `Facture ${numero ? `n° ${numero} ` : ""}au nom de ${societe}, remise le ${le}.`,
+    },
+    changement: {
+      quoi: {
+        adresse: (le: string) => `La boutique a changé l'adresse le ${le}.`,
+        articles: (le: string) => `La boutique a changé les articles le ${le}.`,
+        magasin: (le: string) => `La boutique a changé le magasin de retrait le ${le}.`,
+      } as Record<"adresse" | "articles" | "magasin", (le: string) => string>,
+      avant: (avant: string) => `Avant : ${avant}.`,
+      total: (avant: string, apres: string) => `Total : ${avant}, maintenant ${apres}.`,
+    },
+    demande: {
+      non_recue: (le: string) => `Le ${le}, vous avez dit ne pas avoir reçu ce colis.`,
+      retard: (le: string) => `Le ${le}, vous avez dit que ce colis tarde.`,
+      echange: (piece: string, voulue: string | null, le: string) => `Le ${le}, vous avez demandé un échange : ${piece}${voulue ? `, contre ${voulue}` : ""}.`,
+      attend: "La boutique ne vous a pas encore répondu.",
+      accepte: (numero: string) => `C'est accepté : suivez-le sous le numéro ${numero}.`,
+      accepteSans: "C'est accepté.",
+      refuse: "La boutique n'a pas pu l'accepter.",
+      reponse: (boutique: string) => `Réponse de ${boutique}`,
+    },
+    dire: {
+      non_recue: { bouton: "Je n'ai pas reçu ce colis", titre: "Vous n'avez pas reçu ce colis ?", texte: "La boutique est prévenue tout de suite, et voit avec le livreur.", mot: "Ce qu'il faut savoir", exemple: "Personne n'est passé, j'habite toujours à Gabès…", envoyer: "Prévenir la boutique" },
+      retard: { bouton: "Mon colis tarde : prévenir la boutique", titre: "Votre colis tarde ?", texte: "La boutique est prévenue, et le relance auprès du livreur.", mot: "Ce qu'il faut savoir", exemple: "On m'avait dit mercredi, je suis chez moi jusqu'à 17 h…", envoyer: "Prévenir la boutique" },
+      facultatif: "(facultatif)",
+      echange: {
+        bouton: "Échanger une pièce",
+        jusquau: (le: string) => `possible jusqu'au ${le}`,
+        titre: "Échanger une pièce",
+        texte: "Votre demande part à la boutique : elle vous répond, et réserve la nouvelle pièce si elle peut. Gardez celle-ci jusque-là.",
+        quelle: "La pièce à échanger",
+        contre: "Contre",
+        autre: "Autre chose : je l'écris",
+        aucune: "Aucune autre version n'est en stock : écrivez ce que vous aimeriez.",
+        mot: "Un mot pour la boutique",
+        exemple: "Trop petit aux épaules…",
+        envoyer: "Demander l'échange",
+      },
+      enCours: "Envoi…",
+      annuler: "Fermer",
+      refus: {
+        etape: "Votre commande a changé entre-temps : rechargez la page.",
+        delai: "Le délai est passé : écrivez à la boutique ou appelez-la.",
+        tot: "Votre colis vient de partir : laissez-lui un jour.",
+        version: "Cette version vient de partir : choisissez-en une autre, ou écrivez ce que vous aimeriez.",
+        contre: "Dites contre quoi : une version, ou quelques mots.",
+        piece: "Choisissez la pièce à échanger.",
+        essais: "Trop d'essais : réessayez dans une heure, ou appelez la boutique.",
+        anonyme: "Votre connexion a expiré : reconnectez-vous, puis recommencez.",
+        erreur: "Votre demande n'est pas partie. Réessayez dans un instant.",
+      } as Record<string, string>,
+    },
+    echangeDe: (numero: string) => `Échange de la commande ${numero}`,
+    aRendre: (pieces: string) => `À rendre au livreur : ${pieces}.`,
+    rienAPayer: "rien à payer",
+  },
+
   notifications: {
     commande: (total: string) => `Nouvelle commande : ${total}`,
     pieces: (n: number) => `${n} article${n > 1 ? "s" : ""}`,
@@ -2096,6 +2220,9 @@ export const fr = {
     annulationTexte: "par le client, depuis son compte",
     contact: "Un message sur la vitrine",
     sav: "Une demande de service après-vente",
+    /** Ce qu'un client dit de sa commande (…_demandes_client). */
+    demande: { non_recue: "Un client n'a pas reçu son colis", retard: "Un client attend son colis", echange: "Un échange demandé" } as Record<string, string>,
+    demandeTexte: "Il attend votre réponse",
     devis: "Une demande de devis",
     comptePro: "Une demande de compte professionnel",
     essai: "C'est branché",

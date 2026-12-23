@@ -2,6 +2,7 @@ import { codeDeValidation, proprieteSearchConsole } from "@/lib/seo";
 import { millimes } from "@/lib/console/import";
 import { formateMontant } from "@/lib/prix";
 import { lisDelai } from "@/lib/delais";
+import { ecrisFermetures, lisFermetures } from "@/lib/jours";
 import { compteColle, refusReseau, type Reseau } from "@/lib/reseaux";
 
 /* ============================================================================
@@ -48,7 +49,7 @@ export type EtatReglages = {
 };
 
 /** Comment un champ de formulaire devient une valeur de réglage. */
-type Genre = "booleen" | "choix" | "entier" | "montant" | "texte" | "numero" | "pixel" | "validation" | "propriete" | "delai" | "reseau";
+type Genre = "booleen" | "choix" | "entier" | "montant" | "texte" | "numero" | "pixel" | "validation" | "propriete" | "delai" | "reseau" | "jours";
 
 /** Les champs de chaque section de l'écran, dans l'ordre. */
 export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
@@ -63,6 +64,8 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
     { cle: "commande.facture_societe", genre: "booleen" },
     { cle: "commande.correction_client", genre: "booleen" },
     { cle: "commande.annulation_client", genre: "booleen" },
+    // L'échange demandé depuis « Mes commandes » (…_demandes_client) : 0 = de vive voix.
+    { cle: "commande.echange_client_jours", genre: "entier" },
     { cle: "commande.relance_paniers", genre: "booleen" },
     { cle: "commande.courriels_client", genre: "booleen" },
     { cle: "commande.courriel_equipe", genre: "booleen" },
@@ -99,6 +102,10 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
     { cle: "livraison.mode_frais", genre: "choix" },
     { cle: "livraison.frais_fixes_millimes", genre: "montant" },
     { cle: "livraison.delai_ailleurs", genre: "delai" },
+    // Les jours où l'on ne livre pas (…_jours_feries) ; l'adresse imprimée sur les colis (…_expediteur_colis).
+    { cle: "livraison.jours_feries", genre: "booleen" },
+    { cle: "livraison.jours_fermes", genre: "jours" },
+    { cle: "livraison.adresse_expediteur", genre: "texte" },
     { cle: "livraison.seuil_gratuite_millimes", genre: "montant" },
     { cle: "livraison.transporteur", genre: "texte" },
     { cle: "livraison.supplement_poids", genre: "booleen" },
@@ -207,9 +214,15 @@ export function numeroInternational(texte: string): string {
   return n;
 }
 
-/** Ce qui a été tapé pour un réglage ; un délai se tape en deux champs. */
+/** Ce qui a été tapé pour un réglage ; un délai se tape en deux champs, les jours sans livraison en lignes de trois. */
 function saisieDe(f: FormData, cle: string, genre: Genre): string {
   const lit = (nom: string) => String(f.get(nom) ?? "").trim();
+  if (genre === "jours") {
+    const colonne = (nom: string) => f.getAll(`${cle}.${nom}`).map((x) => String(x).replace(/\s+/g, " ").trim());
+    const [du, au, nom] = [colonne("du"), colonne("au"), colonne("nom")];
+    // Un seul des deux jours rempli vaut pour les deux.
+    return [...du.map((d, i) => (d || au[i] || nom[i] ? `${d || au[i]}/${au[i] || d}${nom[i] ? ` ${nom[i]}` : ""}` : "")).filter(Boolean), ...f.getAll(`${cle}.fete`).map(String)].join("\n");
+  }
   return genre === "delai" ? `${lit(`${cle}.min`)}|${lit(`${cle}.max`)}` : lit(cle);
 }
 
@@ -235,6 +248,13 @@ function lisChamp(cle: string, genre: Genre, brut: string): { valeur: unknown } 
       const [min, max] = [bornes[0] || bornes[1], bornes[1] || bornes[0]];
       if (min && Number(min) > Number(max)) return { refus: "Délai : le plus tôt d'abord, puis le plus tard, par exemple de 2 à 4." };
       return { valeur: min ? `${Number(min)}-${Number(max)}` : "" };
+    }
+    case "jours": {
+      const lignes = brut ? brut.split("\n") : [];
+      const lues = lisFermetures(brut);
+      if (lues.length < lignes.length) return { refus: "Jours sans livraison : un premier jour, puis un dernier (le même pour un seul jour)." };
+      // Celles qui sont passées s'effacent d'elles-mêmes.
+      return { valeur: ecrisFermetures(lues, new Date().toISOString().slice(0, 10)) };
     }
     case "numero": {
       const n = numeroInternational(brut);
@@ -286,7 +306,7 @@ export function champDuRefus(message: string, valeurs: Record<string, unknown>, 
   const MOTS: [RegExp, string][] = [
     [/rétractation/i, "legal.retractation_jours"], [/électronique/i, "legal.email"], [/matricule/i, "legal.matricule_fiscal"], [/RNE/, "legal.identifiant_rne"],
     [/annonce/i, "vitrine.annonce"], [/horaires/i, "contact.horaires"], [/objets/i, "vitrine.contact_sujets"], [/garantie/i, "sav.garantie_mois"],
-    [/temps de préparation/i, "retrait.delai_heures"], [/pixel Meta/i, "pub.pixel_meta"], [/pixel TikTok/i, "pub.pixel_tiktok"],
+    [/échange demandé en ligne/i, "commande.echange_client_jours"], [/sans livraison/i, "livraison.jours_fermes"], [/temps de préparation/i, "retrait.delai_heures"], [/pixel Meta/i, "pub.pixel_meta"], [/pixel TikTok/i, "pub.pixel_tiktok"],
     [/validation Google/i, "seo.google_verification"], [/validation Bing/i, "seo.bing_verification"], [/titre pour Google/i, "seo.titre"],
     [/description pour Google/i, "seo.description"], [/Search Console/i, "seo.search_console_propriete"], [/alerte de stock/i, "stock.seuil_alerte"],
     [/remise de fidélité/i, "fidelite.remise_pourcentage"], [/palier de fidélité/i, "fidelite.palier_millimes"], [/moyen de paiement/i, "paiement.cod_actif"],
@@ -357,6 +377,7 @@ const LIBELLES_COURTS: Record<string, string> = {
   "commande.facture_societe": "Facture au nom d'une société",
   "commande.correction_client": "Correction par le client",
   "commande.annulation_client": "Annulation par le client",
+  "commande.echange_client_jours": "Échange demandé en ligne",
   "commande.relance_paniers": "Relance des paniers",
   "commande.courriels_client": "E-mails au client",
   "commande.courriel_equipe": "E-mail à l'équipe",
@@ -420,6 +441,9 @@ const LIBELLES_COURTS: Record<string, string> = {
   "legal.echanges": "Échanges et retours",
   "legal.retour_frais": "Frais de retour",
   "livraison.delai_ailleurs": "Délai partout ailleurs",
+  "livraison.jours_feries": "Pas de livraison les jours fériés",
+  "livraison.jours_fermes": "Vos jours sans livraison",
+  "livraison.adresse_expediteur": "Adresse sur les bordereaux",
   "contact.adresse_visite": "Venir à l'adresse",
   "legal.inpdp_reference": "Déclaration INPDP",
   "retrait.adresse": "Adresse du magasin",
@@ -442,6 +466,8 @@ function lisible(cle: string, v: unknown): string {
   if (cle === "commande.max_par_article") return Number(v) > 0 ? String(v) : "999 (la limite technique)";
   if (cle === "commande.max_pieces") return Number(v) > 0 ? String(v) : "sans plafond";
   if (cle === "commande.expiration_heures") return Number(v) > 0 ? `après ${v} heure${Number(v) > 1 ? "s" : ""}` : "jamais";
+  if (cle === "commande.echange_client_jours") return Number(v) > 0 ? `${v} jour${Number(v) > 1 ? "s" : ""} après la livraison` : "non";
+  if (cle === "livraison.jours_fermes") return lisFermetures(v).map((f) => f.nom ?? f.du).join(", ") || "aucun";
   if (cle === "stock.seuil_alerte") return Number(v) > 0 ? `à ${v} pièce${Number(v) > 1 ? "s" : ""}` : "seulement quand il n'y en a plus";
   if (cle === "legal.retractation_jours") return `${v} jours ouvrables`;
   if (cle === "sav.garantie_mois") return Number(v) > 0 ? `${v} mois` : "aucune durée";

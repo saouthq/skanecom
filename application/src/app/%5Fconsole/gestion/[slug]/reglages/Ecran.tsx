@@ -15,6 +15,7 @@ import { SECTIONS, kilos, kilosChamp, libelleTranche, lignesJournal, montantCham
 import { GROUPES, groupeDe, type Groupe } from "@/lib/gestion/reglages-ecrans";
 import { CHAMPS_LEGAUX } from "@/lib/legal";
 import { lisDelai } from "@/lib/delais";
+import { lisFermetures, periodeClaire, prochainesFetes } from "@/lib/jours";
 import { EXPORTS } from "@/lib/gestion/export";
 import { typographie } from "@/lib/typographie";
 import { cadreDeGestion } from "@/lib/gestion/pages";
@@ -236,6 +237,9 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   const sansZone = e.gouvernorats.filter((g) => !g.zone_id).length;
   // Les délais : celui de « partout ailleurs », et les gouvernorats qui n'en ont encore aucun.
   const ailleurs = lisDelai(v("livraison.delai_ailleurs"));
+  // Les jours où l'on ne livre pas (lib/jours.ts) ; les fêtes lunaires pas encore ajoutées se proposent.
+  const fermetures = lisFermetures(v("livraison.jours_fermes"));
+  const fetesProposees = prochainesFetes(new Date()).filter((f) => !fermetures.some((x) => x.nom === f.nom && Math.abs(Date.parse(x.du) - Date.parse(f.du)) < 10 * 86_400_000));
   const sansSonDelai = sansDelai(e, v("livraison.delai_ailleurs"));
   // Ce que la boutique dit accepter : son texte, ou la phrase de son apparence tant qu'il n'est pas écrit (lib/boutique.ts).
   const echangesEcrits = typeof v("legal.echanges") === "string";
@@ -330,6 +334,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
         v("commande.facture_societe") ? "facture société" : null,
         v("commande.annulation_client") ? "annulation par le client" : null,
         v("commande.correction_client") === false ? "corrections au téléphone" : null,
+        Number(v("commande.echange_client_jours") ?? 0) > 0 ? "échange demandé en ligne" : null,
         v("commande.courriels_client") ? "e-mails au client" : null].filter(Boolean).join(" · "),
     stock: [v("stock.lieux") ? "Plusieurs lieux de stock" : "Un seul stock",
       v("stock.retour_au_colis_revenu") ? "le stock revient avec le colis" : "le stock revient au refus",
@@ -521,11 +526,19 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                       { valeur: "1", titre: "Le client l'annule lui-même", aide: "Tant que vous ne l'avez pas confirmée, « Mes commandes » propose « Annuler ma commande » : le stock revient, la liste le montre. Confirmée, il faut vous appeler." },
                     ]}
                   />
+                  <div className="champ">
+                    <label htmlFor="echange_client_jours">Un échange demandé en ligne <span className="facultatif">jours après la livraison</span></label>
+                    <input id="echange_client_jours" name="commande.echange_client_jours" type="number" min={0} max={60} data-unite="jours" inputMode="numeric" defaultValue={Number(v("commande.echange_client_jours") ?? 0)} />
+                    <span className="aide">
+                      0 = le client vous écrit ou vous appelle. Sinon, pendant ces jours-là, « Mes commandes » lui propose « Échanger une pièce » : il choisit l&apos;autre version, vous décidez. Sa demande ne réserve rien.
+                      Accordez-le à votre phrase « Échanges et retours » (<a className="lien" href={lien("legal", "legal")}>Informations légales</a>).
+                    </span>
+                  </div>
                   <Alternative
                     nom="commande.courriel_equipe" legende="Prévenir l'équipe" valeur={v("commande.courriel_equipe") ? "1" : "0"}
                     options={[
                       { valeur: "0", titre: "Dans le backoffice", aide: "Les nouvelles commandes attendent dans « Aujourd'hui » et « Commandes »." },
-                      { valeur: "1", titre: "Aussi par e-mail", aide: "Chaque commande passée sur la vitrine part au propriétaire et aux administrateurs, avec son contenu et le lien pour l'ouvrir. Une demande de compte professionnel ou de devis aussi." },
+                      { valeur: "1", titre: "Aussi par e-mail", aide: "Chaque commande passée sur la vitrine part au propriétaire et aux administrateurs, avec son contenu et le lien pour l'ouvrir. Une demande de compte professionnel ou de devis aussi, et ce qu'un client dit de sa commande : pas reçue, en retard, un échange, une rétractation." },
                     ]}
                   />
                   <p className="aide rg-prevenir"><Icone nom="cloche" taille={14} /> Et sur votre téléphone, l&apos;application fermée : chacun l&apos;allume pour soi dans <Link href={`/gestion/${slug}/compte#prevenir`} className="lien">Mon compte</Link>.</p>
@@ -803,12 +816,49 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                         </span>
                       )}
                     </fieldset>
+                    <fieldset className="champ rg-jours">
+                      <legend className="rg-etiquette">Vos jours sans livraison <span className="discret">facultatif</span></legend>
+                      <input type="hidden" name="champ.livraison.jours_fermes" value="1" />
+                      <span className="aide">Les dates annoncées à l&apos;acheteur les sautent, comme les samedis et les dimanches.</span>
+                      {[...fermetures, null, ...(fermetures.length ? [] : [null])].map((f, i) => (
+                        <span key={f ? `${f.du}-${f.nom}` : `vide-${i}`} className="rg-jour">
+                          <input type="date" name="livraison.jours_fermes.du" aria-label="Premier jour sans livraison" defaultValue={f?.du ?? ""} />
+                          <span aria-hidden="true">au</span>
+                          <input type="date" name="livraison.jours_fermes.au" aria-label="Dernier jour sans livraison" defaultValue={f?.au ?? ""} />
+                          <input type="text" name="livraison.jours_fermes.nom" aria-label="Pourquoi (facultatif)" maxLength={40} defaultValue={f?.nom ?? ""} placeholder="Inventaire" />
+                        </span>
+                      ))}
+                      {fetesProposees.length ? (
+                        <span className="rg-fetes">
+                          <span className="aide">Les prochaines fêtes, à un jour près (la lune décide) : cochez celles où vous ne livrez pas, corrigez la date ensuite si besoin.</span>
+                          {fetesProposees.map((f) => (
+                            <label key={f.du} className="rg-actif">
+                              <input type="checkbox" name="livraison.jours_fermes.fete" value={`${f.du}/${f.au} ${f.nom}`} /> {f.nom} <span className="discret">{periodeClaire(f)}</span>
+                            </label>
+                          ))}
+                        </span>
+                      ) : null}
+                      <span className="aide">Pour en retirer un, videz ses dates.</span>
+                    </fieldset>
+                    <div className="champ">
+                      <label htmlFor="adresse_expediteur">Adresse sur vos bordereaux <span className="discret">(facultatif)</span></label>
+                      <input id="adresse_expediteur" name="livraison.adresse_expediteur" defaultValue={texteDe("livraison.adresse_expediteur")} placeholder="Ex. Dépôt Aramex, route de Tunis, Sousse" maxLength={200} />
+                      <span className="aide">
+                        Où rapporter un colis refusé.{" "}
+                        {texteDe("livraison.adresse_expediteur") ? "Vide, " : "Aujourd'hui, "}
+                        {v("contact.adresse_visite") === false
+                          ? "vos colis portent le nom de la boutique et son téléphone, sans adresse : « On peut venir me voir » est éteint."
+                          : "vos colis portent l'adresse du siège. Vous travaillez de chez vous ? Écrivez-en une autre ici, ou éteignez « On peut venir me voir » (Contact et réseaux)."}
+                      </span>
+                    </div>
                     <div className="champ">
                       <label htmlFor="transporteur">Transporteur <span className="discret">(facultatif)</span></label>
                       <input id="transporteur" name="livraison.transporteur" defaultValue={texteDe("livraison.transporteur")} placeholder="Ex. Aramex, First Delivery…" maxLength={60} />
                       <span className="aide">Affiché à l&apos;acheteur et proposé à l&apos;expédition.</span>
                     </div>
                     <ul className="rg-inters" role="list">
+                      <Interrupteur cle="livraison.jours_feries" valeur={v("livraison.jours_feries") !== false} titre="Pas de livraison les jours fériés"
+                        aide="Les dates annoncées sautent le 1er janvier, le 20 mars, le 9 avril, le 1er mai, le 25 juillet, le 13 août, le 15 octobre et le 17 décembre. Éteint : votre livreur roule ces jours-là." />
                       <Interrupteur cle="livraison.supplement_poids" valeur={auPoids} titre="Supplément selon le poids du colis"
                         aide="Le supplément de sa tranche (plus bas) s'ajoute au tarif. La livraison offerte reste offerte, supplément compris." />
                       {/* Sans codes promo dans la formule, ce réglage ne parle de rien. */}
@@ -1243,7 +1293,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                   </ul>
                   <ul className="rg-inters" role="list">
                     <Interrupteur cle="contact.adresse_visite" valeur={v("contact.adresse_visite") !== false} titre="On peut venir me voir à cette adresse"
-                      aide={`${texteDe("legal.adresse") ? `« ${texteDe("legal.adresse")} »` : "L'adresse du siège (Informations légales)"} paraît sur la page Contact, avec « Voir l'itinéraire ». Vous vendez de chez vous ? Éteignez : elle ne reste que là où la loi la demande (mentions légales, conditions de vente, confidentialité).${retraitActif && texteDe("retrait.adresse") ? " Votre magasin de retrait, lui, reste sur la page Contact." : ""}`} />
+                      aide={`${texteDe("legal.adresse") ? `« ${texteDe("legal.adresse")} »` : "L'adresse du siège (Informations légales)"} paraît sur la page Contact, avec « Voir l'itinéraire ». Vous vendez de chez vous ? Éteignez : elle ne reste que là où la loi la demande (mentions légales, conditions de vente, confidentialité), et vos colis ne la portent plus.${retraitActif && texteDe("retrait.adresse") ? " Votre magasin de retrait, lui, reste sur la page Contact." : ""}`} />
                   </ul>
                   <div className="champ">
                     <label htmlFor="horaires">Horaires du service client <span className="discret">(facultatif)</span></label>

@@ -6,6 +6,9 @@ import { millimes } from "@/lib/console/import";
 /** Une erreur du retour d'un client : la fiche rouvre son formulaire, le message dedans, et y descend. */
 const auRetour = (fiche: string, message: string) => vers(`${fiche}?${new URLSearchParams({ geste: "retour", erreur: message, ancre: "retour" })}#retour`);
 import { envoyerApres } from "@/lib/gestion/skanfact";
+import { envoyerCourrielsCommandes } from "@/lib/courriels/commandes";
+import { envoyerMessagesCommandes } from "@/lib/messages/commandes";
+import { enFond } from "@/lib/en-fond";
 
 /* ============================================================================
    LES GESTES SUR UNE COMMANDE — formulaires HTML ordinaires (ils marchent
@@ -161,8 +164,29 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     case "retractation": {
       // La rétractation demandée par le client : traitée (ou rouverte).
       const traitee = texte("traitee") !== "0";
-      ({ error: erreur } = await sb.rpc("gestion_retractation_traitee", { ...base, p_traitee: traitee }));
-      fait = traitee ? "retractation-traitee" : "retractation-rouverte";
+      const reponse = traitee ? texte("reponse") : null;
+      ({ error: erreur } = await sb.rpc("gestion_retractation_traitee", { ...base, p_traitee: traitee, p_reponse: reponse }));
+      fait = traitee ? (reponse ? "retractation-repondue" : "retractation-traitee") : "retractation-rouverte";
+      break;
+    }
+    case "repondre": {
+      // Ce que le client a dit de sa commande (…_demandes_client) : la réponse, qu'il lit sur sa commande et reçoit s'il a une adresse.
+      const demande = texte("demande");
+      const { data: r, error } = await sb.rpc("gestion_repondre_demande", {
+        p_boutique_id: boutique.boutique_id, p_demande_id: demande && /^[0-9a-f-]{36}$/.test(demande) ? demande : null, p_reponse: texte("reponse"), p_issue: texte("issue"),
+      });
+      erreur = error;
+      fait = (r as { courriel?: boolean } | null)?.courriel ? "repondu-courriel" : "repondu";
+      break;
+    }
+    case "prevenu":
+      // Le client prévenu par l'équipe (WhatsApp, un appel) : retenu, pour ne pas le déranger deux fois.
+      ({ error: erreur } = await sb.rpc("gestion_noter_prevenu", { ...base, p_sujet: texte("sujet"), p_canal: texte("canal") }));
+      break;
+    case "facture-remise": {
+      const remise = texte("remise") !== "0";
+      ({ error: erreur } = await sb.rpc("gestion_facture_remise", { ...base, p_remise: remise }));
+      fait = remise ? "facture-remise" : "facture-a-remettre";
       break;
     }
     default:
@@ -173,9 +197,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const message = messageRefus(erreur.hint, erreur.message);
     return geste === "retour-client" ? auRetour(fiche, message) : versAvecErreur(fiche, message);
   }
+  // Une réponse, un magasin changé : l'e-mail (et le SMS) que la base a mis en file part, sans rien demander à SkanFact.
+  if (["lieu", "retractation", "repondre"].includes(geste)) {
+    enFond(envoyerCourrielsCommandes(boutique.boutique_id));
+    enFond(envoyerMessagesCommandes(boutique.boutique_id));
+  }
   // Confirmée, livrée, refusée, annulée : ce que la base a mis dans la file du SkanFact
   // du commerçant (module skanfact) part tout de suite — une facture, un paiement, un
   // retour. Ce qui l'empêche reste dans la file ; le geste, lui, est fait.
-  if (!["note", "lieu", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation", "defaire", "annuler-retour", "paiement-rembourse", "piece-echange"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
+  if (!["note", "lieu", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation", "defaire", "annuler-retour", "paiement-rembourse", "piece-echange", "repondre", "prevenu", "facture-remise"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
   return vers(`${fiche}?fait=${encodeURIComponent(fait)}`);
 }

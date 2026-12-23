@@ -41,6 +41,7 @@ const REFUS: Record<string, string> = {
   code_promo: "Un code promo s'y applique : annulez-la et ressaisissez-la pour la changer.",
   precommande: "Une ligne attend un arrivage : annulez-la et ressaisissez-la pour la changer.",
   vide: "Il faut garder au moins un article : pour tout retirer, annulez la commande.",
+  echange: "C'est un échange : pour changer la pièce, annulez l'échange, puis refaites-le.",
   role: "Modifier une commande revient à qui la confirme.",
   session: "Votre session a expiré : reconnectez-vous, puis recommencez.",
 };

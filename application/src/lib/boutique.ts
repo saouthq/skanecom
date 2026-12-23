@@ -2,6 +2,7 @@ import { cache } from "react";
 import { supabase } from "./supabase";
 import { etiqueterBoutique } from "./cache-boutique";
 import { texte, themeDeLaBoutique, type Theme } from "./theme";
+import { lisFermetures, type JoursFermes } from "./jours";
 import { delaisConnus, lisDelai, phraseDelai, type Delai, type DelaisConnus, type ZoneLivree } from "./delais";
 import { formatePrix } from "./prix";
 import { enPhrase, typographie } from "./typographie";
@@ -69,6 +70,8 @@ export type Cadre = {
     delais: DelaisConnus;
     /** Réglage `livraison.delai_ailleurs` : hors de toute zone, ou dans une zone sans délai. */
     delaiAilleurs: Delai | null;
+    /** Les jours où l'on ne livre pas : fériés fixes (réglage `livraison.jours_feries`), fêtes et fermetures (`livraison.jours_fermes`). */
+    fermes: JoursFermes;
     cod: boolean;
     rappel: boolean;
   };
@@ -120,6 +123,8 @@ export type Cadre = {
   annulationClient: boolean;
   /** Réglage `commande.correction_client` : le client corrige le nom et l'adresse d'une commande pas encore confirmée. */
   correctionClient: boolean;
+  /** Réglage `commande.echange_client_jours` : combien de jours l'échange se demande en ligne ; 0, il se demande de vive voix. */
+  echangeClientJours: number;
   /** Réglage `compte.mot_de_passe` : le client peut aussi se connecter avec un mot de passe. */
   motDePasse: boolean;
   /** Réglage `catalogue.prevenir_retour` : « Prévenez-moi de son retour ». */
@@ -336,6 +341,7 @@ export function cadreDe(brut: CadreBrut): Cadre {
       delaiJours: delais.partout,
       delais,
       delaiAilleurs,
+      fermes: { feries: reglage<boolean>(reglages, "livraison.jours_feries", true) !== false, fermetures: lisFermetures(reglages["livraison.jours_fermes"]) },
       cod: reglage(reglages, "paiement.cod_actif", true),
       rappel: reglage(reglages, "commande.mode_confirmation", "telephonique") === "telephonique",
     },
@@ -372,6 +378,7 @@ export function cadreDe(brut: CadreBrut): Cadre {
     achatExpress: reglage<boolean>(reglages, "commande.achat_express", false) === true,
     annulationClient: reglage<boolean>(reglages, "commande.annulation_client", false) === true,
     correctionClient: reglage<boolean>(reglages, "commande.correction_client", true) !== false,
+    echangeClientJours: Number(reglage(reglages, "commande.echange_client_jours", 0)) || 0,
     motDePasse: reglage<boolean>(reglages, "compte.mot_de_passe", false) === true,
     prevenirRetour: reglage<boolean>(reglages, "catalogue.prevenir_retour", false) === true,
     relancePaniers: reglage<boolean>(reglages, "commande.relance_paniers", false) === true

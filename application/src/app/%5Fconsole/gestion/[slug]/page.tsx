@@ -20,6 +20,7 @@ import {
   type Etape,
   PEUT_CONFIRMER,
 } from "@/lib/gestion/libelles";
+import { SIGNES, type ProchainAppel } from "@/lib/gestion/prevenir";
 import { ouPrendre, type ChoixLieu, type Prise } from "@/lib/gestion/lieux";
 import { PEUT_SAISIR } from "@/lib/gestion/saisie";
 import { jourArrivageCourt } from "@/lib/gestion/arrivages";
@@ -153,6 +154,16 @@ export default async function Commandes({
       })
     : { data: [] };
   const numeroVerifie = new Set((verifiees as string[] | null) ?? []);
+  // Un échange, un colis dit non reçu, un client à prévenir, une facture à remettre : la ligne le dit (…_factures_dites).
+  const { data: lusSignes } = liste.commandes.length
+    ? await sb.rpc("gestion_signes", { p_boutique_id: boutique.boutique_id, p_numeros: liste.commandes.map((c) => c.numero) })
+    : { data: null };
+  const signes = (lusSignes ?? {}) as Record<string, string[]>;
+  // Qui appeler maintenant : la plus ancienne, sauf celles qu'on vient d'essayer (…_prochain_appel).
+  const { data: lueProchaine } = PEUT_CONFIRMER.includes(boutique.role) && etape.cle === "a_confirmer" && !q && liste.commandes.length > 1
+    ? await sb.rpc("gestion_prochain_appel", { p_boutique_id: boutique.boutique_id })
+    : { data: null };
+  const aAppeler = lueProchaine as ProchainAppel | null;
   const maintenant = new Date();
   const pages = Math.max(1, Math.ceil(liste.total / PAR_PAGE));
   // Les bordereaux ne servent qu'aux colis livrés : pas aux commandes à retirer.
@@ -184,7 +195,7 @@ export default async function Commandes({
     <>
       <EnTetePage
         titre="Commandes"
-        description={etape.cle === "a_confirmer" ? (appelle ? "La plus ancienne en haut : c'est elle qu'on appelle d'abord." : "La plus ancienne en haut. L'équipe des appels les confirme.")
+        description={etape.cle === "a_confirmer" ? (appelle ? "La plus ancienne en haut. Celles qu'on vient d'essayer attendent leur tour." : "La plus ancienne en haut. L'équipe des appels les confirme.")
           : etape.cle === "precommandes" ? "Elles attendent leur arrivage : à la réception (Catalogue → Arrivages), elles sont servies dans l'ordre et passent « À préparer »." : undefined}
         actions={
           <>
@@ -284,9 +295,9 @@ export default async function Commandes({
         </div>
       ) : (
         <ul className="bo-liste" role="list">
-          {liste.commandes.map((c, i) => {
+          {liste.commandes.map((c) => {
             const aConfirmer = c.statut === "recue" || c.statut === "a_arbitrer";
-            const premier = appelle && i === 0 && page === 1 && !q && etape.cle === "a_confirmer" && liste.commandes.length > 1;
+            const premier = aAppeler?.numero === c.numero && !aAppeler.pas_avant;
             return (
               <li key={c.numero} className="bo-ligne" data-statut={c.statut}>
                 {geste && c.statut === statutLot && c.mode_livraison === "domicile" ? (
@@ -330,7 +341,8 @@ export default async function Commandes({
                     {c.statut === "expediee" && c.transporteur ? <span className="ui-etat"><Icone nom="camion" taille={12} /> {c.transporteur}</span> : null}
                     {c.a_moi ? <span className="ui-etat ui-etat-violet"><Icone nom="personne" taille={12} /> À moi</span>
                       : c.pris_par ? <span className="ui-etat"><Icone nom="personne" taille={12} /> {c.pris_par.split("@")[0]}</span> : null}
-                    {estEchange.has(c.numero) ? <span className="ui-etat ui-etat-bleu"><Icone nom="echange" taille={12} /> Échange</span>
+                    {(signes[c.numero] ?? []).map((x) => SIGNES[x] ? <span key={x} className={SIGNES[x].classe}><Icone nom={SIGNES[x].icone} taille={12} /> {SIGNES[x].texte}</span> : null)}
+                    {signes[c.numero]?.includes("echange") ? null
                       : c.origine === "manuelle" ? <span className="ui-etat"><Icone nom="crayon" taille={12} /> Saisie par l&apos;équipe</span> : null}
                     {c.client?.compte ? (
                       numeroVerifie.has(c.numero)

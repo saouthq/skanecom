@@ -67,8 +67,8 @@ create index commande_demandes_boutique on public.commande_demandes (boutique_id
 create trigger commande_demandes_boutique_immuable before update of boutique_id on public.commande_demandes
   for each row execute function private.boutique_immuable();
 alter table public.commande_demandes enable row level security;
--- Lue et écrite par les fonctions seules.
-revoke all on public.commande_demandes from public, anon, authenticated;
+-- Aucune règle : elle se lit et s'écrit par les fonctions seules.
+revoke insert, update, delete, truncate on public.commande_demandes from public, anon, authenticated;
 
 alter table public.commandes add column retractation_reponse text check (char_length(retractation_reponse) <= 1000);
 comment on column public.commandes.retractation_reponse is 'Ce que la boutique a répondu à la rétractation : le client le lit sur sa commande, et le reçoit s''il a une adresse e-mail.';
@@ -314,6 +314,9 @@ as $$
 begin
   update public.commande_demandes d set traitee_le = now(), traitee_par = auth.uid(), issue = 'acceptee', echange_id = new.id
    where d.boutique_id = new.boutique_id and d.commande_id = new.echange_de and d.genre = 'echange' and d.traitee_le is null;
+  -- « C'est d'accord », dit d'avance, puis l'échange enregistré : le client en trouve le numéro.
+  update public.commande_demandes d set echange_id = new.id
+   where d.boutique_id = new.boutique_id and d.commande_id = new.echange_de and d.genre = 'echange' and d.issue = 'acceptee' and d.echange_id is null;
   return null;
 end;
 $$;

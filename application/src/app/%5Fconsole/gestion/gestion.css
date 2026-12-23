@@ -4149,3 +4149,43 @@ p.bo-retour-annuler { font-size: .8125rem; }
   .bo-echange-contre .bo-retour-nom { grid-column: 1 / -1; }
   .bo-echange-gestes .btn, .bo-suite-echange > .btn, .bo-echange-ouvrir { inline-size: 100%; justify-content: center; }
 }
+
+/* ---- Les jours sans livraison (Réglages → Livraison) ---- */
+.rg-jours { border: 0; padding: 0; margin: 0; min-inline-size: 0; display: grid; gap: .5rem; }
+.rg-jours legend { padding: 0; margin-block-end: .125rem; }
+.rg-jour { display: grid; grid-template-columns: minmax(0, 9.5rem) auto minmax(0, 9.5rem) minmax(0, 1fr); gap: .5rem; align-items: center; color: var(--ui-texte-3); font-size: .8125rem; }
+.rg-jour input { inline-size: 100%; min-inline-size: 0; }
+.rg-fetes { display: grid; gap: .25rem; padding-block: .25rem; }
+@media (max-width: 640px) {
+  .rg-jour { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); padding-block-end: .5rem; border-block-end: 1px solid var(--ui-bord-leger); }
+  .rg-jour input[type="text"] { grid-column: 1 / -1; }
+}
+
+/* ---- Ce qui suit la commande (commandes/[numero]/Suites.tsx) ---- */
+/* Prévenir ce client : ce qui est parti tout seul, sinon le geste qui l'atteint, et « c'est fait ». */
+.bo-prevenir { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem .75rem; padding: .75rem .875rem; border-radius: 10px;
+  border: 1px solid var(--ui-bord-leger); border-inline-start: 3px solid var(--ui-ambre, #B45309); background: var(--ui-panneau); font-size: .875rem; }
+.bo-action .bo-prevenir { margin-block-end: 1rem; }
+.bo-prevenir > .icone, .bo-prevenir > svg { margin-block-start: .1875rem; color: var(--ui-ambre, #B45309); }
+.bo-prevenir[data-fait] { border-inline-start-color: var(--ui-vert, #15803D); padding-block: .5rem; }
+.bo-prevenir[data-fait] > svg { color: var(--ui-vert, #15803D); }
+.bo-prevenir p { margin: 0; line-height: 1.45; }
+.bo-prevenir-corps { display: grid; gap: .625rem; min-inline-size: 0; }
+.bo-prevenir-note { display: flex; flex-wrap: wrap; gap: .25rem .75rem; font-size: .8125rem; }
+/* Ce que le client a dit de sa commande, et la réponse. */
+.bo-demande .bo-retractation-icone { color: var(--ui-ambre, #B45309); }
+.bo-demande[data-traitee] .bo-retractation-icone, .bo-retractation[data-traitee] .bo-retractation-icone { color: var(--ui-vert, #15803D); }
+.bo-demande-form { margin-block-start: .5rem; }
+.bo-demande-form .aide { margin: 0; }
+.bo-reponse { padding: .5rem .75rem; border-radius: 8px; background: var(--ui-survol); font-size: .875rem; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.bo-retractation-texte .bo-reponse { margin-block-start: .25rem; }
+.bo-reponse b { display: block; font-size: .75rem; font-weight: 600; color: var(--ui-texte-3); }
+/* La note du client, avant le bouton « Appeler ». */
+.bo-note-appel { margin-block: 0 .875rem; font-size: .875rem; overflow-wrap: anywhere; }
+.jd-prochain-qui .jd-prochain-note { display: flex; gap: .375rem; align-items: baseline; font-size: .875rem; color: var(--ui-texte); font-style: italic; overflow-wrap: anywhere; }
+.jd-prochain-note > svg { flex: none; translate: 0 2px; }
+.bo-facture-remise { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin-block-start: .75rem; }
+.bdx-reprendre { margin-block-start: 1.5mm !important; padding: 1.5mm 2mm; border: 1px solid #111; font-size: 10pt; }
+@media (max-width: 640px) {
+  .bo-prevenir .bo-boutons > .btn, .bo-demande-form .bo-boutons > .btn { flex: 1 1 100%; justify-content: center; }
+}

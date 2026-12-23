@@ -29,7 +29,7 @@ reset role;
 -- Celles-ci ne refusent pas : elles répondent « non » (vérifié plus bas), ou assemblent des lectures qui refusent, elles.
 create temp table disent_non as select unnest('{coquille,double_auth,modules_a_finir,commande_modifiable,geste_defaisable,retour_annulable,suspension}'::text[]) as f;
 create temp table commun as select unnest('{acces_etat,achats_etat,annonces,aujourdhui,fermer_annonce,lieux,noms_equipe,ouvrir_ticket,regard,repondre_ticket,resoudre_ticket,ticket,tickets,tickets_etat,veille,vu}'::text[]) as f;
-create temp table commandes_lues as select unnest('{commande,echeance_commande,facturation,liste_commandes,messages_commande,numeros_verifies,prise_en_charge,retours_commande,skanfact_commande,skanfact_etat,transporteur_branche}'::text[]) as f;
+create temp table commandes_lues as select unnest('{commande,demandes_commande,echange,echanges,echeance_commande,facturation,facture_remise,liste_commandes,messages_commande,numeros_verifies,prevenir,prise_en_charge,prochain_appel,retours_commande,signes,skanfact_commande,skanfact_etat,suites,transporteur_branche}'::text[]) as f;
 
 select is((select array_agg(x order by x) from unnest((select liste from vu where qui = 'comptable')) x where x not in (select f from disent_non)),
   (select array_agg(f order by f) from (select f from commun union select f from commandes_lues union select unnest(array[
@@ -46,8 +46,8 @@ select is((select array_agg(x order by x) from unnest((select liste from vu wher
     -- vendre au comptoir
     'chiffrer_saisie', 'saisie', 'saisie_client', 'saisir_commande', 'regler_facturation', 'skanfact_avancer', 'skanfact_facturer', 'skanfact_reessayer',
     -- préparer, remettre, reprendre
-    'annuler_retour', 'changer_lieu_commande', 'colis_a_creer', 'colis_revenu', 'defaire_geste', 'expedier', 'expedier_lot', 'livrer', 'livrer_lot', 'note',
-    'noter_colis', 'prendre_commande', 'refuser', 'retour_client',
+    'annuler_retour', 'annuler_echange', 'changer_lieu_commande', 'colis_a_creer', 'colis_revenu', 'defaire_geste', 'echanger', 'expedier', 'expedier_lot', 'livrer', 'livrer_lot', 'note',
+    'noter_colis', 'noter_prevenu', 'piece_echange', 'prendre_commande', 'refuser', 'retour_client',
     -- bouger le stock
     'annuler_arrivage', 'enregistrer_arrivage', 'enregistrer_code_barres', 'inventaire', 'inventaire_lieu', 'mouvement_stock', 'mouvement_stock_lieu',
     'reception', 'reception_catalogue', 'reception_lieu', 'recevoir_arrivage', 'recevoir_arrivage_lieu', 'transferer_lot', 'transferer_stock'])) l(f)),

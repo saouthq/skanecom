@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Prix } from "./Prix";
 import { EtatStock } from "./EtatStock";
 import { Calendrier, Coche, Lot, Panier } from "./Icones";
+import type { JoursFermes } from "@/lib/jours";
 import { LivraisonEstimee } from "./LivraisonEstimee";
 import { formatePrix } from "@/lib/prix";
 import { lienTel } from "@/lib/legal";
@@ -60,6 +61,7 @@ export function FicheAchat({
   gabarit,
   prixBarres = false,
   delaiJours = null,
+  fermes,
   achatExpress = false,
   prevenirRetour = false,
   guidePointures = false,
@@ -85,6 +87,8 @@ export function FicheAchat({
   contact?: ContactVente | null;
   /** L'enveloppe du délai de livraison (jours ouvrés) : la fenêtre estimée. */
   delaiJours?: { min: number; max: number } | null;
+  /** Les jours où la boutique ne livre pas : la date annoncée les saute. */
+  fermes?: JoursFermes;
   /** Réglage `catalogue.afficher_prix_barres` : l'ancien prix barré à côté du
    *  prix, ou jamais. */
   prixBarres?: boolean;
@@ -363,7 +367,7 @@ export function FicheAchat({
       </>
       )}
       {prixMasques ? null : <p className="legende fiche-note">{t.produit.stockReel}</p>}
-      {disponible && delaiJours && !contact ? <LivraisonEstimee min={delaiJours.min} max={delaiJours.max} /> : null}
+      {disponible && delaiJours && !contact ? <LivraisonEstimee min={delaiJours.min} max={delaiJours.max} fermes={fermes} /> : null}
       {partage ? <PartagerFiche nom={champ(produit, "nom")} boutique={partage.boutique} /> : null}
 
       {/* Barre collante mobile : prix, déclinaison choisie, action. Rien d'autre. */}

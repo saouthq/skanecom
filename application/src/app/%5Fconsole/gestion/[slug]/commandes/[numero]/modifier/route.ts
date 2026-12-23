@@ -1,6 +1,9 @@
 import { accesEquipe, clientSession } from "@/lib/console/session";
 import { memeOrigine } from "@/lib/console/http";
 import { PEUT_CONFIRMER } from "@/lib/gestion/libelles";
+import { envoyerCourrielsCommandes } from "@/lib/courriels/commandes";
+import { envoyerMessagesCommandes } from "@/lib/messages/commandes";
+import { enFond } from "@/lib/en-fond";
 
 /* ============================================================================
    MODIFIER UNE COMMANDE PAS ENCORE PARTIE — l'écran de la commande
@@ -38,5 +41,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     p_boutique_id: boutique.boutique_id, p_numero: decodeURIComponent(numero), p_lignes: lignes, p_simuler: simuler, p_total_attendu: total,
   });
   if (error) return repond({ ok: false, raison: "erreur" }, 500);
+  // Enregistrée : le client en est prévenu, si la boutique envoie ces messages (…_client_prevenu).
+  if ((data as { enregistree?: boolean } | null)?.enregistree) {
+    enFond(envoyerCourrielsCommandes(boutique.boutique_id));
+    enFond(envoyerMessagesCommandes(boutique.boutique_id));
+  }
   return repond(data);
 }

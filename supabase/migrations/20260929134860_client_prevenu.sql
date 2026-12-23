@@ -110,7 +110,7 @@ create table public.commande_prevenances (
   commande_id  uuid not null,
   sujet        text not null check (sujet in ('prete', 'modifiee', 'reponse')),
   canal        text not null check (canal in ('whatsapp', 'appel', 'sms')),
-  le           timestamptz not null default now(),
+  le           timestamptz not null default clock_timestamp(),
   auteur_id    uuid references auth.users (id) on delete set null,
   unique (boutique_id, id),
   constraint commande_prevenances_commande_fk foreign key (boutique_id, commande_id) references public.commandes (boutique_id, id) on delete cascade
@@ -120,7 +120,8 @@ create index commande_prevenances_commande on public.commande_prevenances (comma
 create trigger commande_prevenances_boutique_immuable before update of boutique_id on public.commande_prevenances
   for each row execute function private.boutique_immuable();
 alter table public.commande_prevenances enable row level security;
-revoke all on public.commande_prevenances from public, anon, authenticated;
+-- Aucune règle : elle se lit et s'écrit par les fonctions seules.
+revoke insert, update, delete, truncate on public.commande_prevenances from public, anon, authenticated;
 
 -- De quoi ce client doit être prévenu en ce moment, et depuis quand.
 create function private.a_dire_au_client(p_c public.commandes)

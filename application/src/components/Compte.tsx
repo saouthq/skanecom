@@ -23,6 +23,9 @@ import { ajouteAuPanier, ouvrePanier } from "@/lib/panier";
 import { adresseDe, type AdresseCommande } from "@/lib/correction";
 import { CorrigerCommande } from "./CorrigerCommande";
 import type { MonAvis } from "@/lib/avis";
+import { FERIES_FIXES } from "@/lib/jours";
+import type { SuitesClient } from "@/lib/suites";
+import { DireALaBoutique, LireSuites, ReponseBoutique } from "./SuitesCommande";
 
 /* ============================================================================
    MES COMMANDES — le compte de l'acheteur dans cette boutique : son numéro
@@ -88,7 +91,7 @@ export type CommandeMienne = {
   /** Payée en ligne, montant reçu (Konnect ; migration …_mes_commandes_acheteur). */
   payee_en_ligne?: boolean;
   lignes: LigneMienne[];
-};
+} & SuitesClient;
 
 const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
 
@@ -559,10 +562,6 @@ function AnnulerMaCommande({ boutiqueId, numero, surAnnulation }: { boutiqueId: 
   );
 }
 
-/** Les jours fériés fixes de Tunisie (mois-jour) : les fêtes religieuses,
- *  mobiles, n'y sont pas — d'où la marge plus bas. */
-const FERIES_FIXES = new Set(["01-01", "03-20", "04-09", "05-01", "07-25", "08-13", "10-15", "12-17"]);
-
 /** Le dernier jour pour se rétracter, au plus tôt : `jours` jours ouvrables
  *  après la réception (ni dimanche ni jour férié fixe). */
 function finRetractation(livree: Date, jours: number): Date {
@@ -570,6 +569,7 @@ function finRetractation(livree: Date, jours: number): Date {
   let n = 0;
   while (n < jours) {
     d.setDate(d.getDate() + 1);
+    // Les fêtes religieuses, mobiles, n'y sont pas : d'où la marge plus bas.
     const md = `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     if (d.getDay() !== 0 && !FERIES_FIXES.has(md)) n += 1;
   }
@@ -595,11 +595,14 @@ function Retractation({ c, joindre, jours, boutiqueId, surDemande }: {
   // Déjà demandée : elle se dit, avec la suite (revue de Luna : la demande vivait dans WhatsApp, rien au backoffice).
   if (c.retractation_demandee_le) {
     return (
-      <p className="compte-joindre legende compte-retractation" data-demandee="">
-        {c.retractation_traitee_le
-          ? t.compte.retractationTraitee(jour(c.retractation_demandee_le), jour(c.retractation_traitee_le))
-          : t.compte.retractationEnvoyee(jour(c.retractation_demandee_le))}
-      </p>
+      <div className="compte-joindre legende compte-retractation" data-demandee="">
+        <p>
+          {c.retractation_traitee_le
+            ? t.compte.retractationTraitee(jour(c.retractation_demandee_le), jour(c.retractation_traitee_le))
+            : t.compte.retractationEnvoyee(jour(c.retractation_demandee_le))}
+        </p>
+        {c.retractation_reponse ? <ReponseBoutique texte={c.retractation_reponse} boutique={joindre?.boutique ?? t.compte.laBoutique} /> : null}
+      </div>
     );
   }
   const livree = new Date(c.livree_le);
@@ -701,6 +704,7 @@ export function ResumeCommande({ c }: { c: CommandeMienne }) {
       <div className="compte-carte-tete">
         <div>
           <p className="compte-numero">{c.numero}</p>
+          {c.echange_de ? <p className="legende">{t.suites.echangeDe(c.echange_de)}</p> : null}
           <p className="legende">{t.compte.passeeLe(JOUR.format(new Date(c.cree_le)))}</p>
         </div>
         <span className="compte-statut">{statut}</span>
@@ -721,7 +725,7 @@ export function ResumeCommande({ c }: { c: CommandeMienne }) {
         </span>
         <span className="compte-resume">
           <span>{c.lignes.map((l) => l.produit_nom).join(", ")}</span>
-          <span className="legende">{t.compte.articles(articles)} · <Prix millimes={c.total_millimes} />{c.payee_en_ligne ? ` · ${t.compte.payeeEnLigne}` : null}</span>
+          <span className="legende">{t.compte.articles(articles)} · {c.echange_de && c.total_millimes === 0 ? t.suites.rienAPayer : <Prix millimes={c.total_millimes} />}{c.payee_en_ligne ? ` · ${t.compte.payeeEnLigne}` : null}</span>
         </span>
       </div>
       {destination || suivi ? (
@@ -730,6 +734,9 @@ export function ResumeCommande({ c }: { c: CommandeMienne }) {
           {destination && suivi ? " · " : ""}
           {suivi}
         </p>
+      ) : null}
+      {c.a_rendre?.length && ["confirmee", "expediee"].includes(c.statut) ? (
+        <p className="compte-suite" data-genre="changement">{t.suites.aRendre(c.a_rendre.map((p) => `${p.quantite} × ${p.nom}${p.libelle ? ` · ${p.libelle}` : ""}`).join(", "))}</p>
       ) : null}
     </>
   );
@@ -757,11 +764,13 @@ export function JoindreBoutique({ c, joindre, annulable = null }: {
   annulable?: "ici" | "compte" | null;
 }) {
   const enCours = ["recue", "a_arbitrer", "confirmee"].includes(c.statut);
+  // En route, ou prête au magasin : c'est là qu'on a le plus de questions (N047, la ligne disparaissait).
+  const enRoute = c.statut === "expediee";
   const aReprendre = c.statut === "refusee" && c.refus_origine !== "client";
-  if (!joindre || (!enCours && !aReprendre)) return null;
+  if (!joindre || (!enCours && !enRoute && !aReprendre)) return null;
   const parElleMeme = annulable && ["recue", "a_arbitrer"].includes(c.statut) ? annulable : null;
   const retrait = c.mode_livraison === "retrait";
-  const message = enCours ? t.compte.messageCommande(c.numero) : retrait ? t.compte.messageRetrait(c.numero) : t.compte.messageRenvoi(c.numero);
+  const message = enCours || enRoute ? t.compte.messageCommande(c.numero) : retrait ? t.compte.messageRetrait(c.numero) : t.compte.messageRenvoi(c.numero);
   const liens = [
     joindre.whatsapp ? <a key="w" href={`https://wa.me/${joindre.whatsapp}?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer">{t.compte.ecrireBoutique}</a> : null,
     joindre.telephone ? <a key="t" href={joindre.telephone}>{joindre.whatsapp ? t.compte.ouAppeler : t.compte.appelerBoutique}</a> : null,
@@ -773,7 +782,8 @@ export function JoindreBoutique({ c, joindre, annulable = null }: {
     : c.payee_en_ligne ? null
     : retrait ? t.compte.neVenezPas : t.compte.refuserALaRemise;
   if (liens.length === 0 && !issue) return null;
-  const question = !enCours ? t.compte.laVeutToujours
+  const question = enRoute ? (retrait ? t.compte.questionRetrait : t.compte.questionColis)
+    : !enCours ? t.compte.laVeutToujours
     : parElleMeme ? (c.corrigeable ? t.compte.changerArticlesSeuls : t.compte.changerCommande)
     : c.corrigeable ? t.compte.changerArticles : t.compte.changerCommande;
   return (
@@ -820,6 +830,8 @@ function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mes
         ? <AnnulerMaCommande boutiqueId={boutiqueId} numero={c.numero} surAnnulation={surAnnulation} />
         : null}
       <JoindreBoutique c={c} joindre={joindre} annulable={annulation && !c.payee_en_ligne ? "ici" : null} />
+      <LireSuites s={c} boutique={joindre?.boutique ?? t.compte.laBoutique} />
+      <DireALaBoutique numero={c.numero} lignes={c.lignes} s={c} surDemande={surAnnulation} />
       <Retractation c={c} joindre={joindre} jours={retractationJours} boutiqueId={boutiqueId} surDemande={surAnnulation} />
       {c.statut === "livree" ? <Recommander boutiqueId={boutiqueId} numero={c.numero} /> : null}
       {sav && c.statut === "livree" ? (
