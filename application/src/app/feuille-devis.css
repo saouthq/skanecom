@@ -1,0 +1,55 @@
+/* ---- La feuille d'un devis (components/FeuilleDevis.tsx) : du papier, au backoffice comme sur la vitrine.
+        Ses couleurs sont celles de l'encre, jamais celles du thème : elle s'imprime telle qu'on la lit. ---- */
+.fd {
+  display: grid; gap: 6mm; inline-size: min(100%, 210mm); margin-inline: auto; padding: 12mm; box-sizing: border-box;
+  background: #fff; color: #111; border: 1px solid #ddd; border-radius: 6px; font-size: 10.5pt; line-height: 1.45; text-align: start;
+  container-type: inline-size; color-scheme: light;
+}
+.fd p { margin: 0; overflow-wrap: anywhere; }
+.fd .prix, .fd .prix * { color: inherit !important; }
+.fd-bandeau { padding: 2mm 3mm; border: 1px solid #111; border-radius: 1.5mm; font-weight: 600; text-align: center; }
+.fd-tete { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5mm 8mm; padding-block-end: 5mm; border-block-end: 2px solid #111; }
+.fd-vendeur { display: grid; gap: .5mm; align-content: start; min-inline-size: 0; flex: 1 1 60mm; font-size: 9.5pt; color: #333; }
+.fd-nom { font-size: 15pt; font-weight: 700; color: #111; line-height: 1.2; }
+.fd-logo { display: block; max-inline-size: 100%; block-size: auto; margin-block-end: 2mm; object-fit: contain; object-position: left center; }
+.fd-logo-mono { filter: brightness(0); }
+.fd-ref { font-size: 9.5pt; color: #333; text-align: end; }
+.fd-titre { font-size: 9pt; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #555; }
+.fd-num { font-size: 15pt; font-weight: 800; color: #111; font-variant-numeric: tabular-nums; }
+.fd-etiquette { font-size: 8pt; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #555; }
+.fd-client { display: grid; gap: .5mm; font-size: 9.5pt; color: #333; }
+.fd-client-nom { font-size: 12pt; font-weight: 700; color: #111; }
+.fd-lignes { inline-size: 100%; border-collapse: collapse; font-size: 9.5pt; }
+.fd-lignes th { padding-block-end: 2mm; border-block-end: 1.5px solid #111; font-size: 8pt; font-weight: 700; color: #555; text-align: start; vertical-align: bottom; }
+.fd-lignes td { padding-block: 2mm; border-block-end: 1px solid #ddd; vertical-align: top; overflow-wrap: anywhere; }
+.fd-lignes :is(th, td):not(:first-child) { text-align: end; white-space: nowrap; overflow-wrap: normal; padding-inline-start: 4mm; font-variant-numeric: tabular-nums; }
+.fd-lignes td:last-child { font-weight: 600; }
+.fd-lignes tr { break-inside: avoid; }
+.fd-lignes thead { display: table-header-group; }
+.fd-detail { display: block; font-size: 8.5pt; color: #555; }
+.fd-pu { display: none; }
+.fd-totaux { display: grid; gap: 1.2mm; margin: 0; margin-inline-start: auto; inline-size: min(100%, 85mm); break-inside: avoid; }
+.fd-totaux > div { display: flex; justify-content: space-between; gap: 5mm; }
+.fd-totaux dt { color: #333; }
+.fd-totaux dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fd-ht { padding-block-start: 1.5mm; border-block-start: 1px solid #ddd; }
+.fd-total { margin-block-start: 1mm; padding-block-start: 2.5mm; border-block-start: 2px solid #111; font-size: 13pt; font-weight: 800; }
+.fd .fd-total dt { color: #111; }
+.fd-note { display: grid; gap: 1mm; padding: 3mm 4mm; background: #f5f5f4; border-radius: 1.5mm; break-inside: avoid; }
+.fd-note-texte { white-space: pre-line; }
+.fd-regles { font-size: 9pt; color: #444; }
+.fd-signature { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4mm; font-size: 9.5pt; break-inside: avoid; }
+.fd-signature-place { flex: 0 1 80mm; min-block-size: 26mm; padding: 2mm 3mm; border: 1px solid #999; border-radius: 1.5mm; color: #555; font-size: 8.5pt; }
+/* Étroite (un téléphone) : la quantité, le prix et le taux se lisent sous l'article. */
+@container (max-width: 520px) {
+  .fd-lignes :is(th, td):not(:first-child, :last-child) { display: none; }
+  .fd-pu { display: block; }
+  .fd-ref { text-align: start; }
+}
+@media screen { .fd-signature { display: none; } }
+@media screen and (max-width: 640px) { .fd { padding: 5mm 4mm; gap: 5mm; } }
+@media print {
+  .fd { inline-size: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; }
+  .fd-note { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .fd-ecran { display: none !important; }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { CANAUX, PEUT_SAISIR, canal, messageSaisie, saisieFermee } from "@/lib/gestion/saisie";
+import { CANAUX, PEUT_SAISIR, canal, lisLivraison, messageSaisie, saisieFermee } from "@/lib/gestion/saisie";
 
 /* Saisir une commande au backoffice : qui la saisit, d'où elle vient (le
    canal : téléphone, WhatsApp, réseaux, magasin) et les mots des refus de
@@ -117,5 +117,18 @@ describe("saisieFermee : l'écran de saisie selon l'état de la boutique", () =>
   test("un état inconnu ne ferme pas l'écran : la base tranche", () => {
     expect(saisieFermee("")).toBeNull();
     expect(saisieFermee("autre")).toBeNull();
+  });
+});
+
+describe("lisLivraison : comment la commande part", () => {
+  const f = (o: Record<string, string>) => ({ get: (c: string) => o[c] ?? null });
+  test("chez le client : une adresse, ce qui est vide reste vide", () => {
+    expect(lisLivraison(f({ mode: "domicile", ligne1: " 1 rue ", ville: "Sfax", gouvernorat: "sfax" }))).toEqual({ mode: "domicile", ligne1: "1 rue", ligne2: null, ville: "Sfax", gouvernorat: "sfax", code_postal: null });
+    expect(lisLivraison(f({ ligne2: "2e", code_postal: "3000" }))).toEqual({ mode: "domicile", ligne1: "", ligne2: "2e", ville: "", gouvernorat: null, code_postal: "3000" });
+  });
+  test("au retrait, au comptoir : le magasin, ou le lieu de la vente", () => {
+    expect(lisLivraison(f({ mode: "retrait", magasin: "m" }))).toEqual({ mode: "retrait", magasin: "m" });
+    expect(lisLivraison(f({ mode: "comptoir", lieu: "l" }))).toEqual({ mode: "comptoir", lieu: "l" });
+    expect(lisLivraison(f({ mode: "retrait" }))).toEqual({ mode: "retrait" });
   });
 });

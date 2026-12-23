@@ -109,6 +109,15 @@ export type Chiffrage = {
   lieux?: (ChoixLieu & { manquent: number })[];
 };
 
+/** Comment la commande part, telle qu'un formulaire la dit (la saisie, l'accord d'un devis) : chez le client, au retrait, au comptoir. */
+export function lisLivraison(f: { get(cle: string): unknown }): Record<string, string | null> {
+  const t = (cle: string) => String(f.get(cle) ?? "").trim();
+  const mode = t("mode");
+  return mode === "retrait" || mode === "comptoir"
+    ? { mode, ...(t("magasin") ? { magasin: t("magasin") } : {}), ...(t("lieu") ? { lieu: t("lieu") } : {}) }
+    : { mode: "domicile", ligne1: t("ligne1"), ligne2: t("ligne2") || null, ville: t("ville"), gouvernorat: t("gouvernorat") || null, code_postal: t("code_postal") || null };
+}
+
 const MESSAGES: Record<string, string> = {
   role: "Seuls le propriétaire, l'administrateur et l'employé des appels saisissent une commande.",
   ajustement: "Seule la direction (propriétaire, administrateur) accorde une remise ou offre la livraison.",

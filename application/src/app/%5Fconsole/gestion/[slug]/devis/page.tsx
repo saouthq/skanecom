@@ -6,8 +6,10 @@ import { EnTetePage, initiales, styleAvatar } from "@/components/console/Coquill
 import { Icone } from "@/components/console/Icone";
 import { Pagination } from "@/components/console/Pagination";
 import { clientSession, exigeMembre } from "@/lib/console/session";
-import { quand, telephoneLisible } from "@/lib/gestion/libelles";
-import { CLASSES_STATUT_DEVIS, FILTRES_DEVIS, LIBELLES_STATUT_DEVIS, type ListeDevis } from "@/lib/gestion/devis";
+import { quand } from "@/lib/gestion/libelles";
+import { nomOuNumero, societeACote } from "@/lib/gestion/clients";
+import { finProche } from "@/lib/devis-lien";
+import { CLASSES_STATUT_DEVIS, FILTRES_DEVIS, jourDevis, libelleStatutDevis, PEUT_PREPARER, type ListeDevis } from "@/lib/gestion/devis";
 
 export const metadata: Metadata = { title: "Devis" };
 
@@ -15,8 +17,8 @@ const PAR_PAGE = 50;
 
 /* ============================================================================
    LES DEVIS (module devis) — les demandes arrivées du panier de la boutique
-   en ligne, la plus ancienne d'abord : qui, combien d'articles et de pièces,
-   ce que ça vaut au catalogue. Puis les devis envoyés (en attente du
+   en ligne et les brouillons de l'équipe, le plus ancien d'abord : qui,
+   combien d'articles et de pièces, ce que ça vaut au catalogue. Puis les devis envoyés (en attente du
    client), acceptés (devenus commandes), et ceux refusés, annulés, expirés.
    ========================================================================== */
 export default async function Devis({
@@ -45,6 +47,7 @@ export default async function Devis({
   // Une page au-delà de la dernière (un lien gardé, la liste a raccourci) : la dernière.
   if (page > pages) redirect(`${base}?filtre=${filtre.cle}${pages > 1 ? `&page=${pages}` : ""}`);
   const maintenant = new Date();
+  const fin = (jour: string) => finProche(jour, maintenant);
 
   return (
     <>
@@ -52,9 +55,10 @@ export default async function Devis({
         titre="Devis"
         description={
           liste.actif
-            ? "Les listes de chantier : chiffrez chaque ligne, envoyez, le client accepte depuis son compte et la commande naît à vos prix."
+            ? "Les listes de chantier, demandées en ligne ou au téléphone : chiffrez, envoyez, le client répond sans créer de compte et la commande naît à vos prix."
             : "Le module est coupé : plus de nouvelle demande. Les devis restent ici, tels quels."
         }
+        actions={liste.actif && PEUT_PREPARER.includes(boutique.role) ? <Link className="btn btn-primaire" href={`${base}/nouveau`}><Icone nom="plus" /> Nouveau devis</Link> : undefined}
       />
 
       <nav className="onglets" aria-label="Filtres des devis">
@@ -79,25 +83,29 @@ export default async function Devis({
           {liste.devis.map((d) => (
             <li key={d.numero} className="cat-ligne">
               <Link href={`${base}/${d.numero}`} className="cat-ligne-lien dv-ligne-lien">
-                <span className="initiale cl-initiale" style={styleAvatar(d.client.nom ?? d.client.telephone)} aria-hidden="true">
+                <span className="initiale cl-initiale" style={styleAvatar(nomOuNumero(d.client))} aria-hidden="true">
                   {initiales(d.client.nom ?? "Client")}
                 </span>
                 <span className="cat-ligne-nom">
-                  <strong>{d.numero} · {d.client.nom ?? telephoneLisible(d.client.telephone)}</strong>
+                  <strong>{d.numero} · {nomOuNumero(d.client)}</strong>
                   <span className="dv-ligne-detail">
                     {d.articles} article{d.articles > 1 ? "s" : ""} · {d.pieces} pièce{d.pieces > 1 ? "s" : ""}
+                    {societeACote(d.client) ? <span className="discret"> · {societeACote(d.client)}</span> : null}
                     {d.message ? <span className="discret"> · « {d.message.length > 70 ? `${d.message.slice(0, 70)}…` : d.message} »</span> : null}
                   </span>
                 </span>
                 <span className="dv-ligne-etat">
-                  <span className={CLASSES_STATUT_DEVIS[d.statut]}>{LIBELLES_STATUT_DEVIS[d.statut]}</span>
+                  <span className={CLASSES_STATUT_DEVIS[d.statut]}>{libelleStatutDevis(d)}</span>
                   {d.commande ? <span className="ui-etat">{d.commande}</span> : null}
                 </span>
                 <span className="dv-ligne-date">
-                  {d.statut === "demande" ? quand(d.cree_le, maintenant) : quand(d.clos_le ?? d.envoye_le ?? d.cree_le, maintenant)}
+                  {d.statut === "envoye" && d.valide_jusqu_au
+                    // Le jour où il finit, avant celui où il est parti : c'est lui qui presse.
+                    ? fin(d.valide_jusqu_au) ? <b className="dv-fin">Expire {fin(d.valide_jusqu_au)}</b> : `Jusqu'au ${jourDevis(d.valide_jusqu_au)}`
+                    : d.statut === "demande" ? quand(d.cree_le, maintenant) : quand(d.clos_le ?? d.envoye_le ?? d.cree_le, maintenant)}
                 </span>
                 <span className="cat-ligne-prix">
-                  {d.total_millimes !== null && d.statut !== "demande" ? <Prix millimes={d.total_millimes} /> : (
+                  {d.total_millimes !== null && (d.statut !== "demande" || d.origine === "equipe") ? <Prix millimes={d.total_millimes + (d.frais_livraison_millimes ?? 0)} /> : (
                     <span className="discret"><Prix millimes={d.catalogue_millimes} /> au catalogue</span>
                   )}
                 </span>

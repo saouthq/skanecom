@@ -1,4 +1,6 @@
 import type { Role } from "@/lib/console/session";
+import type { Du } from "@/lib/gestion/reglements";
+import { telephoneLisible } from "@/lib/gestion/libelles";
 
 /* ============================================================================
    LES CLIENTS AU BACKOFFICE — types, libellés et petits outils des écrans
@@ -16,7 +18,9 @@ export type FiltreClients = (typeof FILTRES_CLIENTS)[number]["cle"];
 
 export type LigneClient = {
   id: string;
+  /** Son nom, sinon celui de sa société (private.nom_du_client). */
   nom: string | null;
+  raison_sociale: string | null;
   telephone: string;
   email: string | null;
   compte: boolean;
@@ -41,6 +45,10 @@ export type Confiance = "normal" | "surveille" | "bloque";
 export type FicheClient = {
   id: string;
   nom: string | null;
+  /** Le nom tel qu'il a été saisi : vide pour une société dont on ne connaît que la raison sociale. */
+  nom_saisi: string | null;
+  raison_sociale: string | null;
+  matricule_fiscal: string | null;
   telephone: string;
   email: string | null;
   compte: boolean;
@@ -49,7 +57,7 @@ export type FicheClient = {
   niveau_risque: Confiance;
   note_interne: string | null;
   depuis: string;
-  chiffres: { livrees: number; refusees: number; annulees: number; en_cours: number; encaisse: number; rembourse?: number };
+  chiffres: { livrees: number; refusees: number; annulees: number; en_cours: number; encaisse: number; rembourse?: number; du?: Du | null };
   commandes: { numero: string; statut: string; cree_le: string; total_millimes: number; refus_origine: string | null; ville: string | null; articles: number }[];
   adresses: { nom: string; telephone: string; ligne1: string; ligne2: string | null; ville: string; gouvernorat: string; code_postal: string | null; par_defaut: boolean }[];
   livraisons: { ligne1: string; ville: string | null; gouvernorat: string | null; fois: number; derniere: string }[];
@@ -63,6 +71,18 @@ export const NIVEAUX: { cle: Confiance; libelle: string; aide: string }[] = [
 ];
 
 export const LIBELLES_CONFIANCE: Record<Confiance, string> = { normal: "Normal", surveille: "Surveillé", bloque: "Bloqué" };
+
+/** Ce qu'on lit d'un client qu'on ne connaît que par son numéro. */
+export const nomOuNumero = (c: { nom: string | null; telephone: string }) => c.nom ?? telephoneLisible(c.telephone);
+
+/** « Bonjour Walid » : le prénom d'une personne, jamais le premier mot d'une société (« Bonjour Bâtiplus »). */
+export function prenomDe(c: { nom: string | null; raison_sociale?: string | null }): string {
+  return c.nom && c.nom !== c.raison_sociale ? c.nom.trim().split(/\s+/)[0] : "";
+}
+
+/** La société à écrire à côté du nom, quand elle n'est pas déjà le nom. */
+export const societeACote = (c: { nom: string | null; raison_sociale?: string | null }) =>
+  c.raison_sociale && c.raison_sociale !== c.nom ? c.raison_sociale : null;
 
 /** Qui règle la confiance et écrit la note : la relation client. */
 export const PEUT_JUGER: Role[] = ["proprietaire", "admin", "confirmateur"];
@@ -113,4 +133,23 @@ export function messageClients(indice: string | undefined, message: string): str
     default:
       return message;
   }
+}
+
+/* ---- Choisir un client, ou créer sa fiche sur place (ChoixClient.tsx) ------- */
+
+/** Ce que private.client_choisi attend : sa fiche, ou de quoi en faire une. */
+export type ClientDonne = { id?: string; telephone?: string; nom?: string; email?: string; raison_sociale?: string; matricule_fiscal?: string };
+
+/** Les champs client_… d'un formulaire ; null : aucun client choisi ni créé. `pro` : lui ouvrir un compte professionnel d'abord. */
+export function lisClient(f: { get(cle: string): unknown }): { client: ClientDonne; pro: boolean } | null {
+  const t = (cle: string) => String(f.get(cle) ?? "").trim();
+  const client: ClientDonne = {};
+  const garde = (cle: keyof ClientDonne, champ: string) => { const v = t(champ); if (v) client[cle] = v; };
+  garde("id", "client_id");
+  garde("telephone", "client_tel");
+  garde("nom", "client_nom");
+  garde("email", "client_email");
+  garde("raison_sociale", "client_raison");
+  garde("matricule_fiscal", "client_matricule");
+  return client.id || client.telephone || client.nom || client.raison_sociale ? { client, pro: f.get("client_pro") === "on" } : null;
 }
