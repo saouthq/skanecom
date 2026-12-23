@@ -3,6 +3,7 @@ import { ChoixFichier } from "@/components/console/ChoixFichier";
 import { EnvoiAuChangement } from "@/components/console/EnvoiAuChangement";
 import { Icone } from "@/components/console/Icone";
 import { Liste } from "@/components/console/Liste";
+import { AttenteImport } from "./AttenteImport";
 import { formatePrix } from "@/lib/prix";
 import { libelleTva } from "@/lib/tva";
 import { dateJournal } from "@/lib/console/libelles";
@@ -184,6 +185,7 @@ export function ColonnesImport({ imp, base, entete: voulue, choix, erreur }: { i
           <button type="submit" className="btn btn-primaire">Vérifier les lignes</button>
           <span className="aide">Rien ne change encore au catalogue.</span>
         </div>
+        <AttenteImport texte={`Vérification de ${s(imp.nb_lignes, "ligne")}…`} lignes={imp.nb_lignes} parSeconde={2000} />
       </form>
 
       <form method="get" action={page} className="imp-entete">
@@ -363,6 +365,7 @@ export function VerifierImport({ imp, base, console: dansLaConsole, erreur }: { 
             <button type="submit" className="btn btn-primaire">Importer {r.bonnes > 1 ? `les ${n(r.bonnes)} lignes` : "la ligne"}</button>
             <Link href={`${page}?etape=colonnes`} className="btn btn-second">Revoir les colonnes</Link>
           </div>
+          <AttenteImport texte={`Import de ${s(r.bonnes, "ligne")} en cours…`} lignes={r.bonnes} parSeconde={600} />
         </form>
       )}
 

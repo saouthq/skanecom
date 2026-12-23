@@ -164,6 +164,11 @@ export default async function Catalogue({
                   <Icone nom="etiquette" /> Prix en série
                 </Link>
               ) : null}
+              {peutCreer ? (
+                <Link href={`${base}/saisie?${new URLSearchParams(Object.fromEntries(Object.entries({ marque: marque ?? "", rayon: rayon ?? "", q, manque: filtre.cle === "sans_poids" ? "poids" : "" }).filter(([, x]) => x)))}`} className="btn btn-second">
+                  <Icone nom="liste" /> Saisie en série
+                </Link>
+              ) : null}
             </div>
             {peutCreer ? (
               <Link href={`${base}/nouveau`} className="btn btn-primaire"><Icone nom="plus" /> Nouveau produit</Link>

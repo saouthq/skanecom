@@ -19,6 +19,14 @@
 .imp-format li::marker, .imp-faits li::marker { color: var(--ui-texte-3); }
 .imp-format b, .imp-faits b { font-weight: 600; }
 
+/* Pendant l'envoi : ce qui se passe, et une barre qui avance sans jamais prétendre avoir fini. */
+.imp-attente { display: none; }
+.imp-attente[data-court] { display: grid; gap: .5rem; font-size: .875rem; color: var(--ui-texte-2); }
+.imp-attente-barre { block-size: 4px; border-radius: 999px; background: var(--ui-doux); overflow: hidden; }
+.imp-attente-barre i { display: block; block-size: 100%; border-radius: inherit; background: var(--ui-accent); transform-origin: 0 50%; animation: imp-avance 10s cubic-bezier(.2, .6, .3, 1) forwards; }
+[dir="rtl"] .imp-attente-barre i { transform-origin: 100% 50%; }
+@keyframes imp-avance { from { transform: scaleX(.02); } to { transform: scaleX(.94); } }
+
 /* Les derniers imports. */
 .imp-derniers { display: grid; margin-block-start: .5rem; }
 .imp-derniers li + li { border-block-start: 1px solid var(--ui-bord-leger); }

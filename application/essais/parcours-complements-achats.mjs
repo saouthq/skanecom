@@ -28,6 +28,7 @@ import { creeTesteur } from "./testeur.mjs";
       relevés, ou la marche à suivre avec l'adresse du compte de SkanEcom).
    9. Le fichier de la caisse : déposé, ses colonnes reconnues, vérifié,
       importé en vitrine ; redonné au téléphone (rien ne change), annulé.
+      La saisie en série : des poids à la file, un refus, un seul envoi.
   10. Tout revient comme avant : les pièces du conteneur ressortent du stock
       (un inventaire du lieu), les deux valises retrouvent leur prix
       d'achat, les réglages leur état de départ, le compte du gérant n'a
@@ -1152,6 +1153,40 @@ await etape("au téléphone : le même fichier est « déjà à jour », puis l'
   await page.goto(`${B}/produits?q=${REF}-1`, { waitUntil: "networkidle" });
   const r = await brut(ctx, "GET", new URL(produitImporte).pathname);
   verifie(r.status === 404, `la fiche n'existe plus (HTTP ${r.status})`);
+});
+
+await etape("la saisie en série : deux cases à la file, un refus qui garde tout, un seul envoi", async () => {
+  await page.goto(`${B}/produits`, { waitUntil: "networkidle" });
+  await clic(page, page.getByRole("link", { name: "Saisie en série" }));
+  await page.waitForURL(/\/produits\/saisie/);
+  await page.locator(".gr-q input").fill("VAL-SPL-55");
+  await envoie(() => page.keyboard.press("Enter"));
+  const cases = (col) => page.locator(`#grille [data-col=${col}]`);
+  const nb = await cases("poids").count();
+  verifie(nb >= 2 && await cases("achat").count() === nb, `les ${nb} déclinaisons de la cabine souple, avec leur prix d'achat`);
+  const avant = [await cases("poids").nth(0).inputValue(), await cases("poids").nth(1).inputValue()], prix = await cases("prix").nth(0).inputValue();
+  // Entrée descend d'une ligne, et n'envoie rien.
+  await cases("poids").nth(0).fill("3,1");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("3,25");
+  verifie(await cases("poids").nth(1).inputValue() === "3,25" && /2 cases changées/.test(await page.locator(".gr-compte").innerText()), "Entrée passe à la ligne d'en dessous ; le pied compte deux cases");
+  await cases("prix").nth(0).fill("cher");
+  await envoie(page.locator("#grille").getByRole("button", { name: "Enregistrer" }));
+  verifie(/Rien n'est enregistré\. « VAL-SPL-55-\w+ » : prix de vente illisible/.test(espaces(await page.locator("#grille .message-erreur").innerText())) && await cases("poids").nth(1).inputValue() === "3,25",
+    "un prix illisible : rien n'est enregistré, l'article est nommé, la saisie reste");
+  await cases("prix").nth(0).fill(prix);
+  await envoie(page.locator("#grille").getByRole("button", { name: "Enregistrer" }));
+  verifie(/^2 articles enregistrés\./.test(espaces(await page.locator(".gr .message-succes").innerText())), "corrigé : deux articles enregistrés d'un coup");
+  await capture(page, "achats-saisie-en-serie");
+  // Au téléphone, la même grille en cartes ; les poids d'avant reviennent.
+  await mobile.goto(`${B}/produits/saisie?q=VAL-SPL-55`, { waitUntil: "networkidle" });
+  const la = (n) => mobile.locator("#grille [data-col=poids]").nth(n);
+  verifie(await sansDebord(mobile) && await la(0).inputValue() === "3,1" && await la(1).inputValue() === "3,25", "relus au téléphone, dans l'écran");
+  await la(0).fill(avant[0]);
+  await la(1).fill(avant[1]);
+  await capture(mobile, "achats-saisie-en-serie-telephone");
+  await envoie(mobile.locator("#grille").getByRole("button", { name: "Enregistrer" }), mobile);
+  verifie(/^2 articles enregistrés\./.test(espaces(await mobile.locator(".gr .message-succes").innerText())), "et leurs poids d'avant, remis");
 });
 
 /* ================================================================== */
