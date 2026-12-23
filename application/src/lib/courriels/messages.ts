@@ -86,17 +86,18 @@ export function courrielCode(m: Marque, code: string, pourEquipe = false): Courr
   });
 }
 
-export function courrielInvitation(m: Marque, lien: string): Courriel {
+/** `boutique` : le nom d'une boutique qui n'a pas encore sa marque (en préparation), SkanEcom écrivant pour elle. */
+export function courrielInvitation(m: Marque, lien: string, boutique: string | null = null): Courriel {
   const c = t.courriels;
   return rendre(m, {
-    sujet: c.invitation.sujet(m.nom),
+    sujet: boutique ? c.invitation.sujetPrete(boutique) : c.invitation.sujet(m.nom),
     apercu: c.invitation.apercu,
-    titre: c.invitation.titre(m.nom),
-    paragraphes: [c.invitation.texte],
+    titre: boutique ? c.invitation.titrePrete(boutique) : c.invitation.titre(m.nom),
+    paragraphes: boutique ? [c.invitation.textePrete(boutique), c.invitation.suite] : [c.invitation.texte(m.nom)],
     bouton: { libelle: c.invitation.bouton, url: lien },
     lienSecours: c.lienSecours,
-    notes: [c.lienUnique, c.ignorer],
-    raison: c.raisonEquipe(m.nom),
+    notes: [c.lienUneHeure, c.ignorer],
+    raison: c.raisonEquipe(boutique ?? m.nom),
   });
 }
 

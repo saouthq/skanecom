@@ -156,10 +156,17 @@ describe("courrielInvitation et courrielMotDePasse — les liens de l'équipe", 
     expect(c.sujet).toBe("Votre accès à SkanEcom");
     expect(c.texte).toContain(`Choisir mon mot de passe : ${lien}`);
     expect(c.html).toContain("Le bouton ne s&#39;ouvre pas ? Copiez cette adresse dans votre navigateur :");
-    expect(c.texte).toContain("Ce lien ne sert qu'une fois.");
+    expect(c.texte).toContain("Ce lien sert une fois, pendant une heure.");
     expect(c.texte).toContain("parce qu'un accès à SkanEcom a été ouvert à votre adresse.");
     expect(c.texte).not.toContain("propulsée");
   });
+  test("une boutique neuve, pas encore servie : SkanEcom écrit, et dit laquelle", () => {
+    const c = courrielInvitation(MARQUE_PLATEFORME, lien, "Chez Nadia");
+    expect(c.sujet).toBe("Votre boutique Chez Nadia est prête à monter");
+    expect(c.texte).toContain("Chez Nadia vous attend");
+    expect(c.texte).toContain("vous pouvez tout essayer");
+  });
+
   test("l'invitation au nom d'une boutique porte son nom dans le titre", () => {
     expect(courrielInvitation(maymar, lien).texte).toContain("\nVotre accès à Maymar\n");
   });

@@ -60,7 +60,9 @@ export function dimensionsImage(o: Uint8Array): { largeur: number; hauteur: numb
   }
   // JPEG : on parcourt les segments jusqu'à l'en-tête de trame (SOF0 à SOF15,
   // sauf DHT C4, JPG C8 et DAC CC) : longueur, précision, hauteur, largeur.
+  // Une photo prise téléphone tourné se montre tournée (l'orientation EXIF) : ses côtés s'échangent.
   let i = 2;
+  let sens = 1;
   while (dans(i + 9)) {
     if (o[i] !== 0xff) return null;
     const marqueur = o[i + 1];
@@ -68,8 +70,10 @@ export function dimensionsImage(o: Uint8Array): { largeur: number; hauteur: numb
     if (marqueur === 0xd8 || (marqueur >= 0xd0 && marqueur <= 0xd7) || marqueur === 0x01) { i += 2; continue; }
     if (marqueur === 0xd9 || marqueur === 0xda) return null;
     if (marqueur >= 0xc0 && marqueur <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marqueur)) {
-      return { largeur: lu.getUint16(i + 7), hauteur: lu.getUint16(i + 5) };
+      const [largeur, hauteur] = [lu.getUint16(i + 7), lu.getUint16(i + 5)];
+      return sens >= 5 ? { largeur: hauteur, hauteur: largeur } : { largeur, hauteur };
     }
+    if (marqueur === 0xe1 && sens === 1) sens = orientationExif(o.subarray(i + 4, i + 2 + lu.getUint16(i + 2)));
     i += 2 + lu.getUint16(i + 2);
   }
   return null;
@@ -79,7 +83,9 @@ export function dimensionsImage(o: Uint8Array): { largeur: number; hauteur: numb
  *  prise de vue, l'appareil, la date. Sans rien réencoder — on retire les
  *  segments (JPEG) ou les blocs (PNG, WebP) qui les portent. Le navigateur
  *  les a d'ordinaire déjà ôtées en réduisant la photo ; ceci vaut pour un
- *  envoi qui ne serait pas passé par lui. Illisible : l'image telle quelle. */
+ *  envoi qui ne serait pas passé par lui. Une seule chose reste, d'une photo
+ *  de téléphone : son sens (l'orientation EXIF), sans quoi un portrait se
+ *  couche sur la vitrine. Illisible : l'image telle quelle. */
 export function sansMetadonnees(o: Uint8Array): Uint8Array {
   const genre = typeImage(o);
   const lu = new DataView(o.buffer, o.byteOffset, o.byteLength);
@@ -94,6 +100,10 @@ export function sansMetadonnees(o: Uint8Array): Uint8Array {
         const longueur = lu.getUint16(i + 2);
         // APP1 (EXIF, XMP), APP13 (IPTC), COM (commentaire) : retirés.
         if (![0xe1, 0xed, 0xfe].includes(marqueur)) morceaux.push(o.subarray(i, i + 2 + longueur));
+        else if (marqueur === 0xe1) {
+          const sens = orientationExif(o.subarray(i + 4, i + 2 + longueur));
+          if (sens > 1) morceaux.push(exifOrientation(sens));
+        }
         i += 2 + longueur;
       }
       morceaux.push(o.subarray(i));
@@ -136,6 +146,29 @@ export function sansMetadonnees(o: Uint8Array): Uint8Array {
     return o;
   }
   return o;
+}
+
+/** Le sens d'une photo (1 droite, 3 à l'envers, 6 et 8 couchée…) dans un bloc EXIF ; 1 s'il n'en dit rien. */
+function orientationExif(bloc: Uint8Array): number {
+  if (bloc.byteLength < 14 || String.fromCharCode(...bloc.subarray(0, 4)) !== "Exif") return 1;
+  const v = new DataView(bloc.buffer, bloc.byteOffset + 6, bloc.byteLength - 6);
+  const petit = v.getUint16(0) === 0x4949; // « II » : octets de poids faible d'abord
+  const debut = v.getUint32(4, petit);
+  if (debut + 2 > v.byteLength) return 1;
+  for (let k = 0, n = v.getUint16(debut, petit); k < n && debut + 14 + k * 12 <= v.byteLength; k++) {
+    const e = debut + 2 + k * 12;
+    if (v.getUint16(e, petit) === 0x0112) {
+      const sens = v.getUint16(e + 8, petit);
+      return sens >= 1 && sens <= 8 ? sens : 1;
+    }
+  }
+  return 1;
+}
+
+/** Un bloc EXIF qui ne dit que le sens de la photo. */
+function exifOrientation(sens: number): Uint8Array {
+  return Uint8Array.from([0xff, 0xe1, 0x00, 0x22, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0x00, 0x2a, 0, 0, 0, 8,
+    0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, sens, 0, 0, 0, 0, 0, 0]);
 }
 
 function concatene(morceaux: Uint8Array[]): Uint8Array {

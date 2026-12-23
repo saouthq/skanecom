@@ -1180,11 +1180,12 @@ await etape("un lien qui a servi ne marche plus", async () => {
   await tel.close();
 });
 
-await etape("au propriétaire, la double authentification est proposée d'abord", async () => {
+await etape("le propriétaire voit sa boutique d'abord ; la double authentification reste à un geste", async () => {
   const { tel, p } = await ouvreLien(lienGerant, "la valise est prête", "bienvenue-gerant");
-  await p.waitForURL(/double-authentification/);
-  verifie(await p.locator("[data-secret-totp]").count() === 1, "le propriétaire peut enregistrer son application d'authentification avant d'entrer");
-  verifie(await p.getByRole("button", { name: "Plus tard" }).isVisible(), "ou la reporter : « Plus tard » (la boutique ne l'exige pas)");
+  await p.waitForURL(/\/gestion\//);
+  verifie(!/double-authentification/.test(p.url()), "un compte tout neuf entre dans sa boutique : rien ne s'interpose");
+  await p.goto(GESTION + "/double-authentification?activer=1", { waitUntil: "networkidle" });
+  verifie(await p.locator("[data-secret-totp]").count() === 1, "depuis « Mon compte », il enregistre son application d'authentification quand il veut");
   await capture(p, "console-bienvenue-double-authentification");
   await tel.close();
 });

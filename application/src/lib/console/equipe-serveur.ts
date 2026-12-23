@@ -117,7 +117,9 @@ async function marqueEquipe(boutique?: string): Promise<{ m: Marque; id: string 
  *  entre au journal des envois, réussi ou refusé. */
 export async function envoyerLienParCourriel(l: { email: string; lien: string; type?: TypeLien }, boutique?: string): Promise<{ ok: true } | { ok: false; raison: string }> {
   const { m, id } = await marqueEquipe(boutique);
-  const c = l.type === "recovery" ? courrielMotDePasse(m, l.lien) : courrielInvitation(m, l.lien);
+  // Une boutique en préparation n'a pas encore de marque à elle : SkanEcom écrit, mais dit de quelle boutique il s'agit.
+  const nom = id ? null : boutique ? (await boutiqueDe(boutique).catch(() => null))?.nom ?? null : null;
+  const c = l.type === "recovery" ? courrielMotDePasse(m, l.lien) : courrielInvitation(m, l.lien, nom);
   return envoyer({ a: l.email, nom: m.nom, sujet: c.sujet, html: c.html, texte: c.texte, boutique: id, nature: "equipe" });
 }
 

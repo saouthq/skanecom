@@ -299,6 +299,29 @@ describe("sansMetadonnees — le lieu, l'appareil et la date retirés, sans rée
     expect(dimensionsImage(sans)).toEqual({ largeur: 800, hauteur: 600 });
   });
 
+  test("JPEG pris téléphone tourné : seul son sens reste, et ses dimensions sont celles qu'on voit", () => {
+    // Un EXIF de téléphone (« II », octets de poids faible d'abord) : la marque, puis l'orientation 6, puis le lieu.
+    const tourne = (sens: number, gros = false) => segment(0xe1, [...ascii("Exif"), 0, 0, ...(gros
+      ? [0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 2, 0x01, 0x0f, 0, 2, 0, 0, 0, 1, 0, 0, 0, 0, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, sens, 0, 0]
+      : [0x49, 0x49, 0x2a, 0, 8, 0, 0, 0, 2, 0, 0x0f, 0x01, 2, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, sens, 0, 0, 0]),
+      0, 0, 0, 0, ...ascii("GPS 36.8065 N, Samsung")]);
+    for (const gros of [false, true]) {
+      const sans = sansMetadonnees(jpeg(800, 600, [APP0, tourne(6, gros)]));
+      expect(lireAscii(sans)).not.toContain("GPS");
+      expect(dimensionsImage(sans)).toEqual({ largeur: 600, hauteur: 800 });
+      // Repasser dessus ne change plus rien : le sens est gardé, et rien d'autre.
+      expect(Array.from(sansMetadonnees(sans))).toEqual(Array.from(sans));
+    }
+    // Droite, à l'envers, ou un sens qui n'existe pas.
+    expect(Array.from(sansMetadonnees(jpeg(800, 600, [APP0, tourne(1)])))).toEqual(Array.from(jpeg(800, 600, [APP0])));
+    expect(dimensionsImage(sansMetadonnees(jpeg(800, 600, [tourne(3)])))).toEqual({ largeur: 800, hauteur: 600 });
+    expect(Array.from(sansMetadonnees(jpeg(800, 600, [tourne(9)])))).toEqual(Array.from(jpeg(800, 600, [])));
+    // Un EXIF coupé, ou sans orientation : retiré, sans erreur.
+    for (const court of [[...ascii("Exif"), 0, 0], [...ascii("Exif"), 0, 0, 0x49, 0x49, 0x2a, 0, 200, 0, 0, 0, 0, 0], [...ascii("Exif"), 0, 0, 0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 0, 0, 0]]) {
+      expect(Array.from(sansMetadonnees(jpeg(800, 600, [segment(0xe1, court)])))).toEqual(Array.from(jpeg(800, 600, [])));
+    }
+  });
+
   test("JPEG sans métadonnées : identique", () => {
     const o = jpeg(800, 600);
     expect(Array.from(sansMetadonnees(o))).toEqual(Array.from(o));

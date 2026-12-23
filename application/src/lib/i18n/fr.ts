@@ -1706,7 +1706,12 @@ export const fr = {
       sujet: (marque: string) => `Votre accès à ${marque}`,
       apercu: "Choisissez votre mot de passe pour entrer.",
       titre: (marque: string) => `Votre accès à ${marque}`,
-      texte: "Choisissez votre mot de passe : vous entrez ensuite, et réglez la double authentification si votre rôle la demande.",
+      texte: (marque: string) => `${marque} vous ouvre son backoffice : les commandes, les produits, les clients, selon votre rôle. Choisissez votre mot de passe, et vous y êtes.`,
+      /** Le propriétaire d'une boutique neuve : ce qui l'attend, et combien de temps ça prend. */
+      sujetPrete: (boutique: string) => `Votre boutique ${boutique} est prête à monter`,
+      titrePrete: (boutique: string) => `${boutique} vous attend`,
+      textePrete: (boutique: string) => `La boutique ${boutique} est créée chez SkanEcom. Choisissez votre mot de passe : vous y entrez aussitôt, depuis votre téléphone ou un ordinateur.`,
+      suite: "Un premier article, une photo, un prix, et vous voyez déjà votre vitrine. Personne d'autre que vous et votre équipe ne la voit avant l'ouverture : vous pouvez tout essayer.",
       bouton: "Choisir mon mot de passe",
     },
     motDePasse: {
@@ -1816,6 +1821,7 @@ export const fr = {
     },
     lienSecours: "Le bouton ne s'ouvre pas ? Copiez cette adresse dans votre navigateur :",
     lienUnique: "Ce lien ne sert qu'une fois.",
+    lienUneHeure: "Ce lien sert une fois, pendant une heure. Passé ce délai, ouvrez-le quand même : la page vous en envoie un nouveau.",
     ignorer: "Vous n'avez rien demandé ? Ignorez ce message : sans lui, personne ne peut entrer à votre place.",
     raisonAcheteur: (marque: string) => `Vous recevez cet e-mail parce que votre adresse a été saisie sur ${marque}.`,
     raisonEquipe: (marque: string) => `Vous recevez cet e-mail parce qu'un accès à ${marque} a été ouvert à votre adresse.`,

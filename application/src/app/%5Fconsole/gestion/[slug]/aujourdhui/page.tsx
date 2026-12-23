@@ -19,6 +19,7 @@ import { jourArrivageCourt, type EcranArrivages } from "@/lib/gestion/arrivages"
 import { joursDepuis, type Encaissements } from "@/lib/gestion/encaissements";
 import { formateMontant } from "@/lib/prix";
 
+import { MOT_OUVERTURE, etatMaintenance } from "@/lib/maintenance";
 import { PremiersPas, etapesPremiersPas } from "@/components/console/PremiersPas";
 export const metadata: Metadata = { title: "Aujourd'hui" };
 
@@ -100,8 +101,8 @@ function depuis(iso: string, maintenant: Date): string {
 const pluriel = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`;
 const majuscule = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 
-export default async function Aujourdhui({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+export default async function Aujourdhui({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ erreur?: string }> }) {
+  const [{ slug }, { erreur }] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   const sb = await clientSession();
   const confirme = CONFIRMER.includes(boutique.role);
@@ -281,8 +282,11 @@ export default async function Aujourdhui({ params }: { params: Promise<{ slug: s
   // Ce qui attend un geste : pas ce qui suit son cours (les colis en route, les
   // précommandes) — seulement les colis en retard, qui demandent un appel.
   const total = aFaire.reduce((n, x) => n + (x.enCours ? 0 : x.nombre), 0) + c.en_retard;
-  // En préparation : les premiers pas en tête (revue de Luna n° 2, P7).
-  const premiersPas = boutique.statut === "en_preparation" ? await etapesPremiersPas(sb, boutique.boutique_id, slug) : null;
+  // En préparation, ou ouverte à son équipe seulement : les premiers pas en tête (revue de Luna n° 2, P7).
+  const visible = boutique.statut === "active";
+  const pasEncoreOuverte = boutique.statut === "en_preparation"
+    || (visible && ((await etatMaintenance()).boutiques[slug]?.message ?? "").trim() === MOT_OUVERTURE);
+  const premiersPas = pasEncoreOuverte ? await etapesPremiersPas(sb, boutique.boutique_id, slug, visible) : null;
 
   return (
     <>
@@ -299,6 +303,7 @@ export default async function Aujourdhui({ params }: { params: Promise<{ slug: s
         }
       />
 
+      {erreur ? <p className="message message-erreur" role="alert">{erreur.slice(0, 300)}</p> : null}
       {premiersPas ? <PremiersPas etapes={premiersPas} /> : null}
 
       {prochaine ? <ProchainAppel commande={prochaine} base={base} boutique={boutique.nom} maintenant={maintenant} /> : null}

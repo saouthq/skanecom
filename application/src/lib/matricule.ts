@@ -18,7 +18,7 @@ export function matriculeLisible(brut: string): string {
 export function ecrituresDuMatricule(brut: string): string[] {
   const lisible = matriculeLisible(brut);
   const m = FORME.exec(lisible.replace(/[^A-Z0-9]/g, ""));
-  if (!m) return lisible ? [lisible] : [];
+  if (!m) return brut.trim() ? [brut.trim()] : [];
   const suite = [...m[3], ...(m[4] ? [m[4]] : [])];
   return [...new Set([brut.trim().toUpperCase(), lisible, [m[1], m[2], ...suite].join("/"), m[1] + m[2] + suite.join("")])];
 }

@@ -8,33 +8,35 @@ import { CHAMPS_LEGAUX } from "@/lib/legal";
    préparation (revue de Luna n° 2, P7) : le commerçant neuf arrivait sur
    « Commandes : rien ici », la liste de ce qui restait à faire rangée dans
    Réglages. Ici, dans l'ordre où on les fait : chaque étape cochée d'elle-même
-   quand elle est faite, chacune à un geste. La dernière demande à SkanEcom
-   d'ouvrir la vitrine à l'équipe (l'aperçu en direct de l'éditeur, P3).
+   quand elle est faite, chacune à un geste. Le plaisir d'abord (un article,
+   une photo, voir sa vitrine), les papiers à la fin : une commerçante de
+   l'alpha serait partie sur « RNE et matricule fiscal », la première étape
+   d'alors (23/12). « Voir ma vitrine » l'ouvre à l'équipe d'un geste
+   (public.gestion_ouvrir_pour_equipe) ; la dernière demande à SkanEcom
+   d'ouvrir au public. La liste reste tant que ce n'est pas fait.
    ========================================================================== */
 
 type Client = Awaited<ReturnType<typeof clientSession>>;
-export type Etape = { cle: string; titre: string; detail: string; fait: boolean; href: string; geste: string };
+/** `envoi` : le geste s'envoie (POST) au lieu d'ouvrir une page. */
+export type Etape = { cle: string; titre: string; detail: string; fait: boolean; href: string; geste: string; envoi?: boolean };
 
-/** Le sujet du ticket « Demander l'aperçu » : un ticket ouvert de ce nom coche l'étape. */
-export const SUJET_APERCU = "Ouvrir ma vitrine à l'équipe (aperçu)";
+/** Le sujet du ticket « Demander l'ouverture » : un ticket en cours de ce nom coche l'étape. */
+export const SUJET_OUVERTURE = "Ouvrir ma boutique au public";
 
-/** L'adresse du ticket « Demander l'aperçu », prérempli : catégorie, sujet, ce qui est demandé. */
-export function demandeApercu(slug: string): string {
+/** L'adresse du ticket « Demander l'ouverture », prérempli : catégorie, sujet, ce qui est demandé. */
+export function demandeOuverture(slug: string): string {
   return `/gestion/${slug}/assistance/nouveau?${new URLSearchParams({
     categorie: "question",
-    sujet: SUJET_APERCU,
-    texte: "Bonjour, je prépare ma boutique et j'aimerais voir ma vitrine dans l'éditeur pendant que je la règle : pouvez-vous l'ouvrir pour l'équipe seulement (les visiteurs gardent la page d'attente) ? Merci.",
-    depuis: `/gestion/${slug}/apparence`,
+    sujet: SUJET_OUVERTURE,
+    texte: "Bonjour, ma boutique est prête : pouvez-vous la regarder, puis l'ouvrir au public ? Merci.",
+    depuis: `/gestion/${slug}/aujourdhui`,
   })}`;
 }
 
-/** La demande d'aperçu est-elle déjà partie (un ticket en cours de ce nom) ? */
-export async function apercuDemande(sb: Client, boutiqueId: string): Promise<boolean> {
-  const { data } = await sb.rpc("gestion_tickets", { p_boutique_id: boutiqueId, p_vue: "en_cours", p_limite: 200, p_decalage: 0 });
-  return (((data as { tickets?: { sujet: string }[] } | null)?.tickets) ?? []).some((t) => t.sujet === SUJET_APERCU);
-}
+/** L'envoi qui ouvre la vitrine à l'équipe de la boutique, tant qu'elle est en préparation. */
+export const ouvrirPourEquipe = (slug: string) => `/gestion/${slug}/apparence/ouvrir`;
 
-export async function etapesPremiersPas(sb: Client, boutiqueId: string, slug: string): Promise<Etape[]> {
+export async function etapesPremiersPas(sb: Client, boutiqueId: string, slug: string, visible: boolean): Promise<Etape[]> {
   const [{ data: reglages }, { count: produits }, { count: rayons }, { data: theme }, { data: tickets }] = await Promise.all([
     sb.from("reglages").select("cle, valeur").eq("boutique_id", boutiqueId),
     sb.from("produits").select("id", { count: "exact", head: true }).eq("boutique_id", boutiqueId).eq("publie", true),
@@ -47,25 +49,28 @@ export async function etapesPremiersPas(sb: Client, boutiqueId: string, slug: st
   const manquants = CHAMPS_LEGAUX.filter((c) => !texte(c.cle)).map((c) => c.libelle);
   const sections = ((theme as { sections?: unknown } | null)?.sections ?? []) as { type?: string; image?: { chemin?: string } }[];
   const ouverture = Array.isArray(sections) && sections.some((s) => s?.type === "hero" && Boolean(s.image?.chemin));
-  const fonctions = [...r.entries()].filter(([c, v]) => (c.startsWith("catalogue.") || c.startsWith("vitrine.")) && v === true).length;
-  const apercu = (((tickets as { tickets?: { sujet: string }[] } | null)?.tickets) ?? []).some((t) => t.sujet === SUJET_APERCU);
+  const livraison = [...r.keys()].some((c) => c.startsWith("livraison."));
+  const demandee = (((tickets as { tickets?: { sujet: string }[] } | null)?.tickets) ?? []).some((t) => t.sujet === SUJET_OUVERTURE);
   const base = `/gestion/${slug}`;
   return [
-    { cle: "legal", titre: "Vos informations légales", fait: manquants.length === 0, href: `${base}/reglages/legal`, geste: "Les remplir",
-      detail: manquants.length ? `Il manque : ${manquants.join(", ")}. Elles s'affichent sur vos pages légales.` : "Raison sociale, adresse, RNE, matricule fiscal, e-mail." },
-    { cle: "contact", titre: "Un numéro pour vous joindre", fait: Boolean(texte("contact.whatsapp") || texte("contact.telephone")), href: `${base}/reglages/contact`, geste: "L'ajouter",
-      detail: "WhatsApp ou téléphone : vos clients vous écrivent, le livreur vous appelle." },
+    { cle: "produit", titre: "Votre premier article", fait: (produits ?? 0) > 0, href: `${base}/produits/nouveau`, geste: "Ajouter un article",
+      detail: (produits ?? 0) ? `${produits} en vitrine.` : "Une photo, un nom, un prix : une minute suffit." },
+    { cle: "apercu", titre: "Voir votre vitrine", fait: visible, href: ouvrirPourEquipe(slug), geste: "Voir ma vitrine", envoi: true,
+      detail: visible ? "Ouverte à votre équipe : vous la voyez dans l'éditeur, vos visiteurs ont une page d'attente." : "Votre équipe et vous serez seuls à la voir ; vos visiteurs auront une page « Ouverture prochaine »." },
+    { cle: "ouverture", titre: "La photo d'ouverture de l'accueil", fait: ouverture, href: `${base}/apparence?panneau=accueil`, geste: "La choisir",
+      detail: "La première chose que voit un visiteur : une vraie photo de vos articles." },
     { cle: "rayons", titre: "Deux rayons, au moins", fait: (rayons ?? 0) >= 2, href: `${base}/produits/rayons`, geste: "Créer les rayons",
       detail: (rayons ?? 0) >= 2 ? `${rayons} rayons : le menu de la vitrine et l'accueil s'en servent.`
         : rayons ? "Un seul pour l'instant : le menu de la vitrine et l'accueil s'en servent." : "Le menu de la vitrine et l'accueil s'en servent." },
-    { cle: "produit", titre: "Votre premier produit en vitrine", fait: (produits ?? 0) > 0, href: `${base}/produits/nouveau`, geste: "Ajouter un produit",
-      detail: (produits ?? 0) ? `${produits} en vitrine.` : "Son nom, son prix, une photo ; puis « Mettre en vitrine » sur sa fiche." },
-    { cle: "ouverture", titre: "La photo d'ouverture de l'accueil", fait: ouverture, href: `${base}/apparence?panneau=accueil`, geste: "La choisir",
-      detail: "La première chose que voit un visiteur : une vraie photo de vos produits." },
-    { cle: "fonctions", titre: "Les fonctions de votre vitrine", fait: fonctions > 0, href: `${base}/reglages/vitrine`, geste: "Les choisir",
-      detail: fonctions ? `${fonctions} allumée${fonctions > 1 ? "s" : ""}.` : "Aucune allumée : favoris, prix barrés, partage… choisissez celles qui servent votre métier." },
-    { cle: "apercu", titre: "Voir votre vitrine en vrai", fait: apercu, href: demandeApercu(slug), geste: "Demander l'aperçu",
-      detail: apercu ? "Demandé : SkanEcom l'ouvre à votre équipe, l'éditeur la montrera en direct." : "SkanEcom l'ouvre à votre équipe seulement : vous la voyez dans l'éditeur, vos visiteurs gardent la page d'attente." },
+    { cle: "contact", titre: "Un numéro pour vous joindre", fait: Boolean(texte("contact.whatsapp") || texte("contact.telephone")), href: `${base}/reglages/contact`, geste: "L'ajouter",
+      detail: "WhatsApp ou téléphone : vos clients vous écrivent, le livreur vous appelle." },
+    { cle: "livraison", titre: "Vos frais de livraison", fait: livraison, href: `${base}/reglages/livraison`, geste: "Les régler",
+      detail: livraison ? "Réglés." : "Ce que paie le client, et votre délai : un prix pour toute la Tunisie, ou par région." },
+    { cle: "legal", titre: "Vos informations légales", fait: manquants.length === 0, href: `${base}/reglages/legal`, geste: "Les remplir",
+      detail: manquants.length ? `À la fin, avant d'ouvrir. Il manque : ${manquants.join(", ")}. Vous n'avez pas encore de matricule fiscal ou de RNE ? Dites-le à SkanEcom, on regarde avec vous.`
+        : "Raison sociale, adresse, RNE, matricule fiscal, e-mail." },
+    { cle: "ouvrir", titre: "Ouvrir au public", fait: demandee, href: demandeOuverture(slug), geste: "Demander l'ouverture",
+      detail: demandee ? "Demandé : SkanEcom regarde votre boutique, puis l'ouvre." : "SkanEcom regarde votre boutique avec vous, puis l'ouvre à tout le monde." },
   ];
 }
 
@@ -77,7 +82,7 @@ export function PremiersPas({ etapes }: { etapes: Etape[] }) {
       <div className="pp-tete">
         <div>
           <h2 id="pp-titre">Vos premiers pas</h2>
-          <p className="aide">Votre boutique est en préparation : ses visiteurs ne la voient pas encore. Dans l&apos;ordre, ce qui la rend prête.</p>
+          <p className="aide">Votre boutique se prépare : ses visiteurs ne la voient pas encore, vous ne pouvez rien casser. Voici ce qui la rend prête.</p>
         </div>
         <p className="pp-compte" aria-label={`${faites} étapes faites sur ${etapes.length}`}><b>{faites}</b>/{etapes.length}</p>
       </div>
@@ -90,7 +95,11 @@ export function PremiersPas({ etapes }: { etapes: Etape[] }) {
               <b>{e.titre}</b>
               <span className="aide">{e.detail}</span>
             </span>
-            {e.fait ? <span className="sr-only">fait</span> : (
+            {e.fait ? <span className="sr-only">fait</span> : e.envoi ? (
+              <form action={e.href} method="post">
+                <button type="submit" className={e === suivante ? "btn btn-primaire btn-petit" : "btn btn-second btn-petit"}>{e.geste}</button>
+              </form>
+            ) : (
               <Link className={e === suivante ? "btn btn-primaire btn-petit" : "btn btn-second btn-petit"} href={e.href}>{e.geste}</Link>
             )}
           </li>

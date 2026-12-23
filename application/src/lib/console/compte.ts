@@ -17,6 +17,8 @@ export const DUREE_COOKIE_CODES = 600;
  *  elle reste dans « Mon compte ». */
 export const COOKIE_PLUS_TARD = "skanecom_double_auth_plus_tard";
 export const DUREE_PLUS_TARD = 30 * 24 * 3600;
+/** Un compte tout neuf voit sa boutique d'abord : la proposition attend trois jours. */
+export const DUREE_ARRIVEE = 3 * 24 * 3600;
 
 // Ni I, L, O, 0 ni 1 : rien qui se confonde à la lecture.
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";

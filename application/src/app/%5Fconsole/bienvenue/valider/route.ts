@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { COOKIE_PLUS_TARD, DUREE_ARRIVEE } from "@/lib/console/compte";
 import { COOKIE_REPRISE_MDP } from "@/lib/console/suite";
 import { clientSession } from "@/lib/console/session";
 import { memeOrigine, vers } from "@/lib/console/http";
@@ -38,7 +39,7 @@ export async function POST(req: Request) {
   } else {
     if (!jeton) return vers("/bienvenue");
     const { error } = await sb.auth.verifyOtp({ token_hash: jeton, type });
-    if (error) return vers("/bienvenue?perime=1");
+    if (error) return vers(`/bienvenue?${new URLSearchParams({ perime: "1", ...(email ? { e: email } : {}) })}`);
   }
 
   const { data: maj, error } = await sb.auth.updateUser({ password: motDePasse });
@@ -62,6 +63,12 @@ export async function POST(req: Request) {
     const { error: refus } = await sb.auth.signInWithPassword({ email: adresse, password: motDePasse });
     // Le mot de passe est enregistré : au pire, on se connecte avec lui.
     if (refus) return vers(`/connexion?${new URLSearchParams({ email: adresse })}`);
+  }
+  // Il vient d'ouvrir son compte : qu'il voie sa boutique d'abord. La double authentification lui sera
+  // proposée dans quelques jours, et demandée tout de suite si un réglage l'exige (alpha, 23/12 : une
+  // commerçante s'était crue bloquée sur un code QR, avant même d'avoir vu sa boutique).
+  if (!reprise && type === "invite" && maj.user) {
+    (await cookies()).set(COOKIE_PLUS_TARD, maj.user.id, { httpOnly: true, sameSite: "lax", path: "/", maxAge: DUREE_ARRIVEE, secure: new URL(req.url).protocol === "https:" });
   }
   // La double authentification lui est proposée (ou demandée, si un réglage l'exige) ; la porte décide.
   return vers("/double-authentification");

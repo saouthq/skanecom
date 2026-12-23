@@ -35,11 +35,12 @@ export default async function Bienvenue({ searchParams }: {
       <Porte
         titre="Ce lien ne marche plus"
         description={p.perime
-          ? "Il a déjà servi, ou il a expiré (un lien d'accès vaut une heure). Demandez-en un nouveau à la personne qui vous l'a envoyé."
+          ? "Il a déjà servi, ou il a expiré : un lien d'accès vaut une heure. Recevez-en un nouveau tout de suite, à la même adresse."
           : "Il est incomplet : ouvrez-le tel qu'il vous a été envoyé, ou demandez-en un nouveau."}
       >
-        <div className="text-center">
-          <Link href="/connexion" className="btn btn-second">J&apos;ai déjà mon mot de passe</Link>
+        <div className="grid gap-3">
+          {p.perime ? <Link href={`/mot-de-passe-oublie${p.e ? `?${new URLSearchParams({ email: p.e })}` : ""}`} className="btn btn-primaire btn-bloc">Recevoir un nouveau lien</Link> : null}
+          <Link href="/connexion" className="btn btn-second btn-bloc">J&apos;ai déjà mon mot de passe</Link>
         </div>
       </Porte>
     );

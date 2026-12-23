@@ -144,10 +144,6 @@ await etape("il ouvre son lien, choisit son mot de passe", async () => {
   await nabil.locator("#confirmation").fill(PROPRIETAIRE.mdp);
   await capture(nabil, "vie-bienvenue");
   await envoie(nabil, nabil.getByRole("button", { name: "Enregistrer et entrer" }));
-  if (/double-authentification/.test(nabil.url())) {
-    verifie(await nabil.getByRole("button", { name: "Plus tard" }).isVisible(), "la double authentification lui est proposée (pas imposée)");
-    await envoie(nabil, nabil.getByRole("button", { name: "Plus tard" }));
-  }
   await nabil.waitForURL(new RegExp(`/gestion/${SLUG}`));
   verifie((await nabil.locator(".app-haut").innerText()).includes(NOM), "il est dans le backoffice de sa boutique");
 });
@@ -245,6 +241,25 @@ await etape("un deuxième produit, sans déclinaison : une trousse de toilette",
    4. SkanEcom ouvre la boutique au public
    ====================================================================== */
 console.log("\n== 4. L'ouverture ==");
+await etape("il veut voir sa vitrine : un bouton, sans rien demander à personne", async () => {
+  await nabil.goto(`${GESTION}/gestion/${SLUG}/aujourdhui`, { waitUntil: "networkidle" });
+  await capture(nabil, "vie-premiers-pas", true);
+  await nabil.getByRole("button", { name: "Voir ma vitrine" }).tap();
+  await nabil.waitForURL(/\/apparence\?ok=/, { timeout: 20000 });
+  const cadre = nabil.frameLocator("iframe[title^='Aperçu de la vitrine']");
+  await nabil.waitForLoadState("networkidle");
+  const montre = await nabil.locator("iframe[title^='Aperçu de la vitrine']").count();
+  verifie(montre === 1 && (await cadre.locator("body").innerText({ timeout: 20000 })).includes(NOM), "sa vitrine est là, à lui seul");
+  await capture(nabil, "vie-apercu-equipe");
+  const v = await ctxConsole.newPage();
+  const r = await v.goto(VITRINE + "/", { waitUntil: "networkidle" });
+  verifie(r.status() === 503 && /Ouverture prochaine/.test(await v.locator("body").innerText()), `les visiteurs ont la page « Ouverture prochaine » (HTTP ${r.status()})`);
+  await v.close();
+  await nabil.goto(`${GESTION}/gestion/${SLUG}/aujourdhui`, { waitUntil: "networkidle" });
+  verifie(await nabil.locator(".pp-etape[data-fait]", { hasText: "Voir votre vitrine" }).count() === 1
+    && await nabil.getByRole("link", { name: "Demander l'ouverture" }).count() === 1, "les premiers pas restent : reste à demander l'ouverture");
+});
+
 await etape("avant l'ouverture, la vitrine n'est pas servie", async () => {
   const v = await ctxConsole.newPage();
   const r = await v.goto(VITRINE + "/", { waitUntil: "networkidle" });
@@ -254,7 +269,7 @@ await etape("avant l'ouverture, la vitrine n'est pas servie", async () => {
 
 await etape("SkanEcom ouvre la boutique au public", async () => {
   await console_.goto(`${CONSOLE}/boutiques/${SLUG}`, { waitUntil: "networkidle" });
-  await clic(console_, console_.locator("summary", { hasText: "Ouvrir la boutique" }).first());
+  await clic(console_, console_.locator("summary", { hasText: "Ouvrir au public" }).first());
   const publique = console_.getByRole("button", { name: /^Ouvrir au public/ });
   await envoie(console_, publique.first());
   await console_.waitForURL(/ok=/);

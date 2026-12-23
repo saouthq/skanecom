@@ -21,7 +21,7 @@ describe("ecrituresDuMatricule — le retrouver ailleurs", () => {
     expect(ecrituresDuMatricule("1234567A/M/000")).toEqual(["1234567A/M/000", "1234567/A/M/000", "1234567AM000"]);
   });
   test("autre chose : tel quel ; rien : rien", () => {
-    expect(ecrituresDuMatricule("fr 99")).toEqual(["FR 99"]);
+    expect(ecrituresDuMatricule(" fr 99 ")).toEqual(["fr 99"]);
     expect(ecrituresDuMatricule("  ")).toEqual([]);
   });
 });

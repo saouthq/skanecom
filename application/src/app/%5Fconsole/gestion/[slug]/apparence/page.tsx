@@ -16,7 +16,7 @@ import { conseilsDe } from "@/lib/gestion/conseils";
 import { t } from "@/lib/i18n";
 import "../../apparence.css";
 
-import { apercuDemande, demandeApercu } from "@/components/console/PremiersPas";
+import { ouvrirPourEquipe } from "@/components/console/PremiersPas";
 export const metadata: Metadata = { title: "Éditeur de la vitrine" };
 
 /* ============================================================================
@@ -119,8 +119,7 @@ export default async function Apparence({
       logo={themeImages ? { action: `/gestion/${slug}/apparence/logo`, slug, images: imagesDuTheme(themeImages as Record<string, unknown>) } : null}
       retour={`/gestion/${slug}`}
       vitrine={hote && ouverte ? adresseVitrine(hote, hoteConsole) : null}
-      demandeApercu={boutique.statut === "en_preparation" ? demandeApercu(slug) : null}
-      apercuDemande={boutique.statut === "en_preparation" && await apercuDemande(sb, boutique.boutique_id)}
+      ouvrirAEquipe={boutique.statut === "en_preparation" && PEUT_ECRIRE.includes(boutique.role) ? ouvrirPourEquipe(slug) : null}
       ecrit={PEUT_ECRIRE.includes(boutique.role) && a.theme}
       nom={boutique.nom}
       fiche={piece ? { chemin: `/produit/${piece.slug}`, nom: piece.nom_fr ?? "Une fiche produit" } : null}
