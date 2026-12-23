@@ -8,7 +8,7 @@ import { exigeAdmin } from "@/lib/console/session";
 import { montant } from "@/lib/console/skanfact";
 import { formateMontant } from "@/lib/prix";
 import { facturesDuMois, moisVoisin, type Echeance } from "@/lib/console/factures-du-mois";
-import { bilanRevenus, slugsPourEquipe, type DonneesRevenus } from "@/lib/console/revenus";
+import { bilanRevenus, retardAujourdhui, slugsPourEquipe, type DonneesRevenus } from "@/lib/console/revenus";
 import { CANAUX, coutDepassement, niveauQuota, nomMois, type DonneesConsommation } from "@/lib/console/consommation";
 
 export const metadata: Metadata = { title: "Revenus" };
@@ -175,7 +175,7 @@ export default async function Revenus() {
                         : (
                           <span className="rv-skanfact">
                             {dt(b.skanfact.reste)} à payer
-                            {b.skanfact.retard ? <span className="ui-etat ui-etat-point ui-etat-rouge">{b.skanfact.retard} j de retard</span>
+                            {b.skanfact.retard ? <span className="ui-etat ui-etat-point ui-etat-rouge">{retardAujourdhui(b.skanfact)} j de retard</span>
                               : !nul(b.skanfact.echu) ? <span className="ui-etat ui-etat-point ui-etat-ambre">{dt(b.skanfact.echu)} échu</span> : null}
                           </span>
                         )}

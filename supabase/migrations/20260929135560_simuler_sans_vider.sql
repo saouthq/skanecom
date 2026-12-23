@@ -9,8 +9,8 @@
 --    avait donné.
 -- 2. Une démonstration qui n'a que quelques commandes (celles de ses avis,
 --    un essai devant un prospect) ne pouvait plus être remplie. Refusé
---    seulement si l'activité est déjà là : plus de vingt commandes, ou les
---    soixante jours de visites que la simulation pose (console N085).
+--    seulement si l'activité est déjà là : plus de vingt commandes en trois
+--    mois, ou l'arrivage d'une simulation (console N085).
 -- =====================================================================
 
 create or replace function pg_temp.retouche(p_fonction text, variadic p_avant_apres text[])
@@ -36,9 +36,7 @@ $$;
 
 select pg_temp.retouche('private.simuler_activite(uuid, integer)',
   'if exists (select 1 from public.commandes c where c.boutique_id = p_boutique_id) then',
-  'if (select count(*) from public.commandes c where c.boutique_id = p_boutique_id) > 20
-     or (exists (select 1 from public.commandes c where c.boutique_id = p_boutique_id)
-         and (select count(*) from public.vitrine_visites w where w.boutique_id = p_boutique_id) >= 500) then',
+  'if (select count(*) from public.commandes c where c.boutique_id = p_boutique_id and c.created_at > now() - interval ''90 days'') > 20 then',
   'ne se simule qu''''une fois, sur une boutique neuve.', 'ne se simule qu''''une fois.');
 
 create function private.simuler_activite_complete(p_boutique_id uuid, p_jours integer default 75)
@@ -60,6 +58,10 @@ begin
   if not exists (select 1 from plateforme.boutiques b where b.id = p_boutique_id and b.demonstration) then
     -- Le refus de simuler_activite, avec sa phrase : rien n'a encore bougé.
     return private.simuler_activite(p_boutique_id, p_jours);
+  end if;
+
+  if exists (select 1 from public.stock_mouvements m where m.boutique_id = p_boutique_id and m.commentaire = 'Arrivage (activité simulée)') then
+    raise exception 'La boutique a déjà des commandes : l''activité ne se simule qu''une fois.' using errcode = 'check_violation', hint = 'demonstration';
   end if;
 
   -- L'arrivage : large d'abord, ramené ensuite à ce qui s'est vraiment vendu.

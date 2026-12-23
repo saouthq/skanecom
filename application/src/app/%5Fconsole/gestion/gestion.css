@@ -2618,7 +2618,7 @@ a.pg-titre:hover { color: var(--ui-accent); }
 /* Du texte qui coule (un <b> au milieu ne fait pas une colonne) ; la pastille
    et l'icône posées en ligne. */
 .ob-faits li { line-height: 1.5; }
-.ob-faits li > :is(svg, .ob-pastille) { vertical-align: -2px; margin-inline-end: .375rem; }
+.ob-faits li > :is(svg, .ob-pastille) { display: inline-block; vertical-align: -2px; margin-inline-end: .375rem; }
 .ob-pastille { display: inline-block; inline-size: .875rem; block-size: .875rem; border-radius: 3px; flex: none; }
 .ob-bon b, .ob-bravo { color: var(--ui-vert); }
 .ob-juste b { color: var(--ui-ambre); }

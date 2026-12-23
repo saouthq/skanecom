@@ -94,10 +94,10 @@ select ok(not has_function_privilege('anon', 'public.console_simuler_activite(uu
 -- Quelques commandes seulement : la démonstration se remplit quand même
 -- ---------------------------------------------------------------------
 reset role;
-delete from public.vitrine_visites where boutique_id = tests.id('demo212');
+delete from public.stock_mouvements where boutique_id = tests.id('demo212') and commentaire = 'Arrivage (activité simulée)';
 select tests.service();
 select is(pg_temp.refus(format($$ select public.console_simuler_activite(%L, %L, 3) $$, tests.id('admin_plateforme'), tests.id('demo212'))),
-  case when (select count(*) from public.commandes where boutique_id = tests.id('demo212')) > 20 then '23514 | demonstration | La boutique a déjà des commandes : l''activité ne se simule qu''une fois.' else 'accepté' end,
+  case when (select count(*) from public.commandes where boutique_id = tests.id('demo212') and created_at > now() - interval '90 days') > 20 then '23514 | demonstration | La boutique a déjà des commandes : l''activité ne se simule qu''une fois.' else 'accepté' end,
   'quelques commandes sans le reste de l''activité (celles des avis, un essai) : la simulation passe');
 
 select * from finish();

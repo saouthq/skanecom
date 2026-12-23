@@ -1,3 +1,4 @@
+import { joursDepuis } from "@/lib/console/skanfact";
 import { attendOuverture } from "@/lib/maintenance";
 
 /* ============================================================================
@@ -48,4 +49,14 @@ export function bilanRevenus(r: DonneesRevenus, pourEquipe: Set<string>) {
     aucunPrix: r.formules.every((f) => f.prix === null),
     totaux: { actives: total("actives"), en_preparation: total("en_preparation"), suspendues: total("suspendues") },
   };
+}
+
+const JOUR_TUNIS = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });
+
+/** Les jours de retard aujourd'hui : ceux que SkanFact comptait le jour de la
+    lecture, plus ceux passés depuis (alpha, console N081 : « 21 jours » lus
+    le 28 décembre en faisaient 28 le 4 janvier). */
+export function retardAujourdhui(s: { retard: number | null; lue_le: string | null }, maintenant = Date.now()): number | null {
+  if (!s.retard || !s.lue_le) return s.retard;
+  return s.retard + Math.max(0, joursDepuis(JOUR_TUNIS.format(new Date(s.lue_le)), maintenant));
 }

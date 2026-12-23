@@ -234,6 +234,13 @@ Ce que SkanEcom fait aujourd'hui en deux appels (§ 4 ter) ne marche qu'une fois
 
 Le jour où il l'accepte, « À passer à la main » disparaît, sauf pour les avoirs d'avant la connexion.
 
+Deux autres points relevés le 23/12, à demander en même temps :
+
+- **Le PDF d'une facture** : l'API ne le donne pas. Le commerçant lit le numéro, le montant et le RIB dans son backoffice
+  et dans l'e-mail, pas la pièce elle-même.
+- **Le timbre fiscal** : SkanFact ajoute 1 dinar à chaque facture de contrat. SkanEcom le dit partout où un prix
+  d'abonnement se lit ; à savoir pour qui convient d'un prix tout compris.
+
 ## Ce que la console attend de SkanFact depuis le 28/12/2026 (alpha, N050, N059, N060)
 
 Vérifié sur le simulateur (`outils/skanfact-dev.mjs`) seulement : à essayer sur le vrai SkanFact avant de

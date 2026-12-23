@@ -105,9 +105,9 @@ export default async function FicheBoutique({ params, searchParams }: {
   // Ses données effacées, il n'y a plus de vue d'ensemble : seulement son départ.
   const sonDepart = ((dde ?? []) as DepartLu[]).find((x) => x.id === b.id);
   if (sonDepart?.efface_le) redirect(`/boutiques/${b.slug}/depart`);
-  // Une démonstration sans commande peut recevoir une activité simulée.
+  // Une démonstration sans commande récente peut recevoir une activité simulée.
   const { count: nbCommandes } = b.demonstration
-    ? await clientService().from("commandes").select("id", { count: "exact", head: true }).eq("boutique_id", b.id)
+    ? await clientService().from("commandes").select("id", { count: "exact", head: true }).eq("boutique_id", b.id).gte("created_at", jourTunis(-90))
     : { count: null };
   // Le préfixe des numéros de commande : réglé ici seulement (la boutique ne le change pas).
   const { data: prefixeReglage } = await clientService().from("reglages").select("valeur")

@@ -3630,7 +3630,7 @@ if (section("5")) {
     verifie(await page.getByRole("link", { name: "Réception" }).count() === 1, "mais la réception d'un arrivage, oui : c'est lui qui déballe");
     verifie(await page.locator(".cat-coche").count() === 0, "ni case à cocher pour les gestes groupés");
     const lot = await posteBrut(ctx, `/gestion/quincaillerie-demo/produits/lot`, { geste: "brouillon", tous: "1" });
-    verifie(lot.status === 303 && decodeURIComponent(lot.location.replace(/\+/g, " ")).includes("Seuls la propriétaire et les administrateurs"),
+    verifie(lot.status === 303 && decodeURIComponent(lot.location.replace(/\+/g, " ")).includes("Seuls le propriétaire et les administrateurs"),
       `un geste groupé posté à la main : refusé (${lot.status})`);
     await clic(page, page.locator(".cat-ligne-lien").first());
     await page.waitForURL(/\/produits\/[0-9a-f-]{36}/);

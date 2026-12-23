@@ -23,17 +23,33 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 |---|---|---|
 | 1, du 23 décembre | 178 | l'import par le commerçant, plusieurs magasins et deux rôles de plus, les premiers pas, la commande corrigée par le client |
 | 2, du 28 décembre | 79 de plus | relus à l'écran : 130 anciens constats corrigés sur les 164 qu'on pouvait rejouer ; la notification sur le téléphone ; cinq chantiers (devis et comptes pro, deux magasins, échanges et retours, le quotidien, la console) corrigent les 78 constats restants, réunis le 23/12 |
+| 3, du 4 janvier | 60 de plus | l'avoir jusqu'au bout, la boutique qui ne répond pas, la commande retrouvée, le professionnel reconnu au comptoir, la caisse du magasin et la traite, les démonstrations qui restent fraîches |
+| Bêta, du 23 décembre au 31 janvier | 72 | un commerçant et une cliente ordinaires, seuls quarante jours ; ci-dessous |
+
+## La bêta : deux personnes ordinaires, quarante jours
+
+**Slim** ouvre une petite boutique de maison à Nabeul, sans rien connaître aux sites. **Hajer** achète, pour
+elle et pour ses proches. Personne ne les aidait. En quarante jours, aucune page en erreur ; les marges, le stock, les
+soldes et les codes recomptés à la main sont justes.
+
+- **Slim continuerait.** Il paierait 60 à 80 dinars par mois sans hésiter, 100 avec les factures et le compte du
+  livreur. Il partirait pour un prix annoncé après coup, un colis perdu à cause d'un numéro qu'on ne peut pas corriger,
+  ou une panne pendant les soldes. Il ne recommande pas encore SkanEcom à qui doit donner des factures.
+- **Hajer rachèterait** chez Slim, plus chez Maymar : ni photo, ni contact, vingt et un jours de silence. Si elle
+  vendait, elle mettrait 40 à 60 dinars par mois, mais pas sans factures ni SMS.
+- Ce qui les a le plus arrêtés, corrigé depuis : un numéro de téléphone faux qui ne se corrigeait nulle part, l'argent à
+  rendre qu'aucun écran ne disait au livreur, un compte vide quand on entre par e-mail, et rien pour qui n'a pas d'e-mail.
 
 ## Le compte
 
 | Gravité | Corrigé | En cours | À venir | À décider | Contenu | Écarté | Total |
 |---|---|---|---|---|---|---|---|
 | Bloquant | 4 |  |  |  |  |  | 4 |
-| Grave | 58 |  |  |  | 3 |  | 61 |
-| Gênant | 113 |  |  | 1 | 1 | 4 | 119 |
-| Détail | 60 |  |  |  |  | 2 | 62 |
-| Idée | 10 |  |  |  |  | 1 | 11 |
-| **Total** | **245** | **0** | **0** | **1** | **4** | **7** | **257** |
+| Grave | 80 |  |  |  | 4 | 1 | 85 |
+| Gênant | 177 |  | 1 | 3 | 1 | 4 | 186 |
+| Détail | 91 |  |  |  |  | 2 | 93 |
+| Idée | 18 |  | 2 |  |  | 1 | 21 |
+| **Total** | **370** | **0** | **3** | **3** | **5** | **8** | **389** |
 
 ## Nadia, commerçante débutante, au téléphone
 
@@ -115,6 +131,23 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N074 | gênant | Une promo « prix barrés » n'a pas de date de fin | corrigé : un dernier jour aux prix barrés, et ils reviennent d'eux-mêmes |
 | N075 | détail | Sur les cartes du rayon, « −15 % » sans l'ancien prix barré | corrigé : l'ancien prix barré est sur les cartes |
 | N076 | gênant | On me demande ma CIN dans un ticket | corrigé : une case protégée pour la pièce d'identité, chiffrée, chaque lecture se voit |
+| N077 | détail | « Mettre en vitrine » dit « Fiche enregistrée » alors que ma description ne l'est pas | corrigé : l'aperçu et l'enregistrement disent ce qui est gardé |
+| N078 | gênant | Ce que la cliente m'écrit pendant l'attente ne va pas au livreur | corrigé : « Dire quelque chose au livreur » : la note s'imprime sur le bordereau |
+| N079 | détail | Deux points à la fin d'un motif de refus | corrigé : un seul point |
+| N080 | détail | « 77.500 TND » avec un point, et l'erreur sous le bouton | corrigé : la virgule partout, et le vrai « Reçu » |
+| N081 | gênant | L'avoir : aucun moyen de l'envoyer, et il n'est pas sur la fiche de la cliente | corrigé : le code de l'avoir part au client et se retrouve dans son compte |
+| N082 | grave | Tableau de bord : « Reçu 516,000 » alors que j'ai 446,500 en main | corrigé : un avoir dépensé n'est plus compté comme de l'argent reçu |
+| N083 | détail | « 2 commandes » et « 3 Commandes » sur la même page | corrigé : une seule façon de compter, et la loupe trouve les rayons |
+| N084 | gênant | Promotions coupé : « La direction de la boutique les lance », mais la direction, c'est moi | corrigé : l'écran dit ce que la formule n'ouvre plus, et comment le redemander |
+| N085 | gênant | Le client ne peut pas demander un échange : il doit « se rétracter » | corrigé : la rétractation propose d'abord l'échange |
+| N086 | gênant | Deux commandes pareilles à une minute : rien ne me le dit | corrigé : les commandes en double sont signalées |
+| N087 | grave | Mon abonnement a été relié à une autre « Nadia Ben Salah » | corrigé : la pièce d'identité est comparée avant de relier ; un homonyme se voit |
+| N088 | gênant | La cliente corrige sa commande, et ma liste ne m'en dit rien (Leïla m'a écrit dans son adresse) | corrigé : une commande corrigée par la cliente se voit partout, et elle repasse devant dans les appels |
+| N089 | gênant | Je veux recommander SkanEcom et je ne peux pas montrer le prix | à décider : le prix sur le site ou non ; « ne pas afficher le prix » le 23/12 |
+| N090 | gênant | Visites : « Conversion 1 550,0 % des visiteurs commandent » | corrigé : la conversion ne dépasse plus 100 % et dit sur combien de visiteurs |
+| N091 | idée | Après trois appels sans réponse, l'outil ne propose rien | corrigé : après trois appels, le dernier message est prêt, puis libérer les articles |
+| N092 | idée | La cliente ne voit pas quand la promo finit | corrigé : le dernier jour se lit sur la fiche du produit |
+| N093 | détail | Petites choses de la semaine | corrigé : les petites choses de la semaine, une par une |
 
 ## Mourad, patron de quincaillerie, deux magasins et quatre employés
 
@@ -179,6 +212,21 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N057 | détail | Avis : « Publier » laisse tomber la réponse que je viens d'écrire | corrigé : « Publier » emporte la réponse écrite |
 | N058 | gênant | Ce qui rame avec 3 000 articles | corrigé : inventaire, transfert et réception s'ouvrent en moins de deux secondes |
 | N059 | détail | Petits restes | corrigé : milliers séparés, plus de transfert vers soi-même, mots justes |
+| N060 | détail | Pièces promises : 46 en haut, 47 dans la liste | corrigé : le même compte en haut et dans la liste |
+| N061 | grave | Au comptoir et au téléphone, mes clients professionnels ne sont pas reconnus par leur numéro | corrigé : « C'est lui » : l'équipe confirme une fois le compte qui porte ce numéro |
+| N062 | gênant | Le chèque reçu aujourd'hui, daté du 3 février, ne peut pas être noté | corrigé : la traite se note, avec sa date ; « À porter à la banque » la garde. Un chèque se paie à la date où il est remis (loi n° 41-2024) |
+| N063 | gênant | Tarek ne peut pas reprendre les pièces de Walid à Gabès | à venir : reprendre à Gabès les pièces d'une commande partie de Sfax ; à faire en réglage |
+| N064 | gênant | La marchandise arrive à Gabès, la commande continue d'en prendre 10 à Sfax | corrigé : « Tout prendre ici » |
+| N065 | gênant | Retour d'une partie de la commande : le montant à rendre est à calculer soi-même | corrigé : le montant à rendre est calculé, et le retour se lit dans la commande |
+| N066 | gênant | Ma première facture SkanEcom : rien pour la payer | corrigé : le compte où payer est écrit avec la facture ; il reste à l'exploitant à saisir le sien |
+| N067 | détail | « Vos factures partent chez SkanFact, ce sont elles qui font foi » alors que rien n'est branché | corrigé : « SkanFact » ne se dit que si la connexion est faite |
+| N068 | grave | Inventaire : le comptage perdu sans un mot | corrigé : l'inventaire se garde sur l'appareil ; « 2,5 » est refusé au lieu de devenir 25 |
+| N069 | grave | Un mois terminé change encore : le retour du 4 janvier baisse la marge de décembre | corrigé : un mois fini ne bouge plus |
+| N070 | gênant | Tableau : un avoir dépensé compte comme de l'argent reçu | corrigé : l'avoir ne compte plus comme de l'argent reçu |
+| N071 | gênant | Les espèces rendues à Walid ne sortent d'aucune caisse | corrigé : les remboursements sortent de la caisse du magasin qui les a faits |
+| N072 | gênant | Le client ne reçoit pas son avoir | corrigé : l'avoir part au client |
+| N073 | gênant | Au comptoir, seulement des espèces pour un client ordinaire | corrigé : espèces, carte, chèque, virement au comptoir |
+| N074 | détail | Petits restes | corrigé : adresse du magasin sur le reçu, « Refusé », les restes un par un |
 
 ## Six clients
 
@@ -236,6 +284,15 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N050 | détail | Signaler un problème : ni quantité, ni photo | corrigé : combien de pièces, et des photos |
 | N051 | détail | Le message de partage dit « chez Chez Nadia » | corrigé : « chez » une seule fois |
 | N052 | détail | « pull vert » ne trouve pas le pull vert | corrigé : « pull vert » trouve la version verte |
+| N053 | grave | Une commande « en attente d'appel » depuis douze jours : aucun bouton pour relancer la boutique | corrigé : deux jours sans réponse : le client relance, puis annule lui-même |
+| N054 | gênant | On change de numéro à la commande, et le nom et l'adresse de l'autre personne restent | corrigé : changer de numéro retire le nom et l'adresse d'avant |
+| N055 | gênant | « Kairouan, Tunis » passe sans une question | corrigé : la ville qui contredit le gouvernorat se corrige d'un toucher |
+| N056 | gênant | La photo ne suit pas la couleur, et montre autre chose que l'article | corrigé : la fiche dit quand une couleur n'a pas sa photo ; la photo de l'article, elle, est à la boutique |
+| N057 | grave | Une vraie boutique et une démonstration montrent les mêmes photos, à deux prix | contenu : les photos de Maymar sont à refaire par la boutique |
+| N058 | grave | Réseau lent, page fermée pendant « Envoi de la commande » : la commande est passée, rien ne le dit, et on commande deux fois | corrigé : la commande passée se retrouve au retour ; jamais deux fois |
+| N059 | gênant | L'avoir : il marche, mais il faut savoir où il est et comment le taper | corrigé : le code est dans le compte, et se propose à la commande |
+| N060 | détail | Petites choses | corrigé : « soldes », « tube pvc 32 », le devis prêt et le service après-vente dans le compte |
+| N061 | idée | Attendre les soldes : rien pour être prévenu | à venir : être prévenu quand un article suivi baisse de prix |
 
 ## L'exploitant, dans la console
 
@@ -311,3 +368,104 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N068 | détail | « vu le 23/12/2026 09:09 » pour Mourad, qui travaille dans son backoffice ce matin | corrigé : « vu le » dit la dernière visite |
 | N069 | gênant | « Comptabilité » et « Magasin » disparaissent quand la boutique n'a qu'un stock | corrigé : Comptabilité et Magasin se proposent dès le premier stock |
 | N070 | grave | Au comptoir d'un magasin, on vend le stock d'un autre | corrigé : le comptoir ne vend que ce que ce magasin a |
+| N071 | grave | Maymar ne traite rien depuis 13 jours, et la console n'en dit pas la cause | corrigé : l'alerte dit pourquoi la boutique est à l'arrêt, et quoi faire |
+| N072 | grave | Relier un client SkanFact par son nom : rien ne compare avec la pièce que le commerçant a donnée | corrigé : le matricule ou la pièce est comparé |
+| N073 | grave | Le commerçant reçoit une facture et ne sait pas comment la payer | corrigé : le RIB de SkanEcom se règle dans la console et part avec la facture |
+| N080 | grave | La facture du 1er janvier 2027 porte un numéro de 2026 | écarté : c'était le faux SkanFact de l'essai ; le vrai numérote par année |
+| N083 | grave | Au comptoir, un client professionnel n'est pas reconnu par son numéro | corrigé : comme mourad N061 |
+| N074 | gênant | Retirer un droit éteint le module ; le rendre ne le rallume pas | corrigé : rendre le droit rallume ce qui était allumé |
+| N075 | gênant | Un droit prêté n'a pas de date de fin | corrigé : un droit prêté a un dernier jour, et se referme seul |
+| N076 | gênant | Ancienne boîte e-mail perdue : « nous vous rappelons », mais la console n'a aucun geste | corrigé : un lien part à la nouvelle adresse, l'ancienne est prévenue |
+| N077 | gênant | Au récapitulatif, le total est sans livraison : « selon le gouvernorat », alors que le tarif est unique | corrigé : tarif unique : les frais et le total tout de suite |
+| N078 | gênant | On ne peut pas créer un client SkanFact depuis la console | corrigé : la fiche prête à recopier dans SkanFact, qui n'ouvre pas la création |
+| N079 | gênant | Conditions v2 publiées : aucun e-mail, et la version 1 n'est plus relisible | corrigé : les conditions partent par e-mail, la version acceptée se relit |
+| N082 | gênant | « Chez Nadia ne traite plus ses commandes » alors qu'elle travaillait ce matin | corrigé : un geste de l'équipe dans les trois jours fait taire l'alerte |
+| N085 | gênant | Les démonstrations vieillissent, ou sont vides | corrigé : les démonstrations avancent seules chaque jour, et aucune n'est vide |
+| N086 | gênant | La fiche du prospect ne mène pas à la démonstration | corrigé : la démonstration à montrer, son site et son backoffice, depuis la fiche du prospect |
+| N087 | gênant | Le site ne dit ni qui nous sommes, ni où nous joindre, ni le prix | corrigé : où nous joindre se règle dans la console ; le prix reste une décision (« ne pas afficher le prix ») |
+| N089 | gênant | Préparer une démonstration pour un prospect le déclare « gagné » | corrigé : créer une démonstration ne gagne plus le prospect |
+| N081 | détail | Revenus disait « 21 jours de retard » sur des chiffres du 28/12 ; 28 après relecture. | corrigé : les jours passés depuis la dernière lecture de SkanFact s'ajoutent au retard |
+| N084 | détail | Une demande du site envoyée en moins de 3 secondes est jetée, mais le site répond « C'est noté ». Un humain ne va pas si vite ; un remplissage automatique, peut-être. | corrigé : la page attend elle-même le temps qu'il faut |
+| N088 | détail | Site : photo d'un bocal avec un caractère chinois, faux résultat Google « Première sur son propre nom », chiffres de démo irréels (1 306 234,000 TND de stock), tableau de bord illisible au téléphone, « Quincaillerie du Sud » parmi les métiers. | corrigé : le site refait, photos et captures neuves |
+
+## Bêta : Slim, commerçant ordinaire, quarante jours
+
+| N° | Gravité | Constat | État |
+|---|---|---|---|
+| S001 | gênant | Je change deux prix, j'enregistre, un seul est gardé et l'écran montre les deux | corrigé : un seul bouton enregistre tous les prix changés |
+| S002 | détail | « Parfums, une par une » | corrigé : un titre qui va à tous les mots : « Le prix et le reste, par parfum » |
+| S003 | idée | La description n'est pas demandée quand on crée l'article | corrigé : la description et « Créer et mettre en vitrine » dès la création |
+| S004 | détail | « dès 95,000 TND » pour un article qui n'a qu'un prix | corrigé : « dès » seulement quand il y a plusieurs prix |
+| S005 | détail | Mes huit articles deux fois sur l'accueil | corrigé : l'accueil ne montre plus deux rangées pareilles |
+| S006 | gênant | On me promet un e-mail quand SkanEcom répond : rien reçu, et la boutique a ouvert sans me prévenir | corrigé : la réponse et l'ouverture partent par e-mail |
+| S007 | gênant | J'ai dit que je ne m'occupe pas de TVA, la page Marges me gronde quand même | corrigé : sans TVA, plus un mot de TVA |
+| S008 | gênant | Je ne sais nulle part combien va me coûter ma formule | à décider : dire ou non au commerçant le prix de sa formule ; « ne pas afficher le prix » le 23/12 |
+| S009 | détail | « mardi 1 décembre » | corrigé : « 1er », partout |
+| S010 | idée | Ce que la cliente me dit au téléphone n'arrive pas au livreur | corrigé : « À dire au livreur », pendant l'appel |
+| S011 | gênant | Une demande de SAV arrive sans e-mail | corrigé : la demande part aussi par e-mail |
+| S012 | gênant | Remplacer une pièce cassée : l'échange oblige à la reprendre… et à la remettre en stock | corrigé : « Envoyer une pièce neuve », sans reprendre la cassée |
+| S013 | gênant | Le livreur garde ses 7 dinars par colis, et la plateforme n'a pas de case pour ça | corrigé : ce que le livreur garde par colis, et le suivant le propose |
+| S014 | gênant | La note « appeler après 14 h » disparaît sur le colis d'échange | corrigé : la note passe sur le colis d'échange |
+| S015 | gênant | « Appeler Zohra » appelle Hajer, et je ne peux pas changer le numéro du colis | corrigé : le nom et le numéro de qui reçoit |
+| S016 | gênant | « 4 qui ne tiendront pas trois semaines »… et chacun tient « ≈ 119 jours » | corrigé : le stock juge sur le vrai rythme des ventes |
+| S017 | détail | Une commande annulée ou refusée garde sa marge | corrigé : une commande annulée ou refusée ne montre plus de marge |
+| S018 | grave | Un mauvais numéro de téléphone sur une commande ne se corrige nulle part | corrigé : le nom et le téléphone se corrigent, même le colis en route |
+| S019 | détail | Un millime de trop dans « Retenu par les livreurs » | corrigé : au millime |
+| S020 | détail | « il y a 6 j », « il y a 3 j » : les jours ne tombent pas juste | corrigé : les jours suivent le calendrier |
+| S021 | gênant | Une commande notée « Livrée » par erreur ne se défait plus après 24 h, même quand la cliente dit n'avoir rien reçu | corrigé : « Livrée » se défait quand le client dit n'avoir rien reçu |
+| S022 | détail | Visites : 25 commandes en haut, 3 en bas | corrigé : la page dit pourquoi les deux comptes diffèrent |
+| S023 | grave | Échange avec argent à rendre : le livreur lit « Même prix, rien à encaisser » | corrigé : le bordereau, la tournée et le client disent la somme à rendre |
+| S024 | détail | Petites choses de l'échange | corrigé : les petites choses de l'échange |
+| S025 | gênant | Le livreur me doit encore 30 dinars, et l'écran dit « tout est reversé » | corrigé : un versement incomplet reste rappelé |
+| S026 | grave | Une cliente demande une facture : je ne peux pas la faire, et je l'apprends par la recherche | corrigé : le reçu dit où la facture se fait ; une facture simple dans toutes les formules reste une décision |
+| S027 | détail | Reçus après un échange | corrigé : le reçu suit la nouvelle commande |
+| S028 | gênant | Répondre à une demande depuis le backoffice | corrigé : la réponse part du backoffice et reste écrite |
+| S029 | gênant | « Ma semaine » : le tableau dit 56 dinars livrés, j'en ai livré 354 | corrigé : le livré se compte au jour de la remise |
+| S030 | gênant | Un article retiré de la vitrine ne peut plus se vendre au magasin | corrigé : un article hors vitrine se vend au comptoir et au téléphone |
+| S031 | gênant | Répondre à une rétractation, c'est la marquer « traitée » | corrigé : plusieurs réponses sans clore, et le livreur qui passe reprendre la pièce |
+| S032 | gênant | « −15 % » devient −21 % sur les petits prix | corrigé : chaque prix avant et après, la remise vraie écrite |
+| S033 | gênant | Une commande « retrait en magasin » ne se change pas en livraison | corrigé : « Finalement, à livrer » |
+| S034 | idée | Prévenir quand un code s'ajoute aux soldes | corrigé : les codes qui s'ajoutent aux soldes sont signalés |
+| S035 | gênant | « Combien j'ai gagné en janvier ? » : tous les chiffres sont justes, mais la réponse n'est nulle part | corrigé : « Le mois en argent » |
+
+## Bêta : Hajer, cliente ordinaire, quarante jours
+
+| N° | Gravité | Constat | État |
+|---|---|---|---|
+| H001 | grave | Maymar : les mentions légales disent « joignez-nous par les coordonnées indiquées dans les mentions légales »… et il n'y en a aucune | corrigé : sans aucun contact, une boutique ne s'ouvre plus au public ; celui de Maymar reste à saisir |
+| H002 | gênant | Maymar vend des valises à 649 dinars sans une seule photo | corrigé : une fiche sans photo propose d'en demander une ; les photos de Maymar restent à faire |
+| H003 | idée | « Ouvre bientôt » : ni date, ni « prévenez-moi » | à venir : « prévenez-moi à l'ouverture » |
+| H004 | gênant | Accueil de Dar Ayadi : « La sélection » et « Les nouveautés » montrent exactement les mêmes articles, dans le même ordre | corrigé : comme slim S005 |
+| H005 | détail | Le récapitulatif dit « Livraison : Selon le gouvernorat » alors que tout le reste dit « même tarif partout » et « livraison offerte » | corrigé : tarif unique : les frais et le total tout de suite |
+| H006 | gênant | « Une faute ? Corriger le nom ou l'adresse » me fait tout ressaisir : numéro de commande, téléphone, puis l'adresse ENTIÈRE | corrigé : la correction est déjà remplie |
+| H007 | grave | Avec mon numéro de téléphone et un numéro de commande qui se devine, n'importe qui peut détourner mon colis ou annuler ma commande, sans que je sois prévenue | corrigé : tout changement fait depuis le suivi prévient le client par e-mail, s'il en a laissé un |
+| H008 | détail | La bulle verte WhatsApp couvre le lien « l'appeler » (et les boutons + du catalogue) | corrigé : la bulle se retire |
+| H009 | gênant | Maymar : « Total TTC 259,000 » alors que le vrai total est 266,000 (frais « fixes » connus d'avance) | corrigé : comme H005 |
+| H010 | gênant | Maymar : après la commande, aucune trace dans la poche de Riadh, et aucun moyen d'annuler ni de joindre la boutique | corrigé : la page de fin dit de noter le numéro, et comment suivre et annuler ; les coordonnées de Maymar restent à saisir |
+| H011 | idée | « Votre commande est en route » : ni jour prévu, ni numéro de suivi, ni téléphone du livreur | corrigé : la livraison prévue se relit dans le compte, au suivi et dans les e-mails |
+| H012 | détail | Le formulaire « Votre colis tarde ? » écrit « La boutique est prévenue » AVANT que j'aie envoyé quoi que ce soit | corrigé : « prévenue » seulement après l'envoi |
+| H013 | gênant | Impossible de trouver une facture (ni même le détail de la commande) dans mon compte | corrigé : le détail, un reçu, et la facture à demander |
+| H014 | grave | Mon compte promet « Votre adresse par défaut est proposée à chaque commande »… et la commande s'ouvre vide, téléphone compris | corrigé : le compte remplit la commande |
+| H015 | détail | Les compteurs de mon tableau de bord ne sont pas d'accord entre eux | corrigé : les compteurs sont d'accord |
+| H016 | idée | Commander un cadeau pour quelqu'un d'autre : un seul numéro, et c'est le destinataire qui paie | corrigé : le nom et le numéro de qui reçoit ; payer pour lui, seulement en ligne ou par avoir |
+| H017 | gênant | « Un client peut noter un article, une fois » : j'ai pu noter la même assiette deux fois | corrigé : un client, un avis par article |
+| H018 | détail | « Souvent achetés ensemble, d'après les commandes de la boutique »… d'après MA seule commande | corrigé : deux clients au moins |
+| H019 | grave | Je me suis trompée d'un chiffre dans mon téléphone : impossible de le corriger, alors que tout passe par le téléphone | corrigé : le téléphone se corrige dès la page de fin |
+| H020 | grave | Une seule cliente, deux avis : la boutique affiche en première page « 4,5 sur 5 · 2 avis vérifiés · Hajer M. » | corrigé : comme H017 |
+| H021 | détail | « La boutique a changé l'adresse le 9 janvier. Avant : … » — et maintenant ? | corrigé : la nouvelle adresse et quoi faire |
+| H022 | idée | Absente au passage du livreur : pas de bouton pour ça | corrigé : « Mon colis tarde, ou je l'ai manqué » |
+| H023 | gênant | « Livrée » mise trop tôt : ma date de réception est fausse, et mes délais avec | corrigé : les délais repartent de la vraie livraison |
+| H024 | gênant | Échanger une pièce achetée en deux exemplaires : on ne me demande pas combien, ni ce que devient la différence de prix | corrigé : le nombre de pièces et la différence, avant de demander |
+| H025 | grave | Échange contre moins cher : la boutique garde mes 20 dinars et l'e-mail affirme « Même prix » | corrigé : comme slim S023 |
+| H026 | gênant | Maymar : 21 jours sans un mot, puis « Annulée » sans date, sans par qui, sans accusé | corrigé : annulée : quand et par qui ; et relancer au bout de deux jours |
+| H027 | grave | Je me connecte avec mon e-mail : compte vide, « Aucune commande pour le moment » | corrigé : le compte dit à quel numéro sont les commandes, et propose de s'y connecter |
+| H028 | détail | Page Contact d'une boutique de vaisselle : « Le lieu, la surface, ce que vous aimeriez : tout aide à préparer l'appel » | corrigé : la page Contact parle du métier de la boutique |
+| H029 | détail | Retrait en magasin : « Le livreur vous appelle sur ce numéro » reste écrit | corrigé : plus de livreur sur un retrait |
+| H030 | gênant | E-mail d'une commande à retirer : ni l'adresse du magasin, ni les horaires | corrigé : l'adresse, les horaires et l'itinéraire |
+| H031 | gênant | « Demander ma rétractation » : impossible de dire quel article je rends | corrigé : on coche ce qu'on rend, et on lit la somme |
+| H032 | gênant | Le remboursement du plaid vit dans le champ « adresse » de ma commande | corrigé : la reprise par le livreur a sa place, sans fausse commande |
+| H033 | gênant | Corriger l'adresse d'UNE commande a sali mon adresse par défaut | corrigé : corriger une commande ne touche plus au carnet |
+| H034 | gênant | Factures demandées le 20 janvier par la page Contact : toujours rien | corrigé : « Vos messages » garde la demande et la réponse |
+| H035 | grave | Sans e-mail, on ne reçoit AUCUN message : ni « reçue », ni « prête », ni « annulée » | corrigé : la page de fin le dit ; les SMS restent une décision |
+| H036 | gênant | Zohra a touché « Retrait en magasin · Gratuit » par erreur : impossible de repasser en livraison | corrigé : comme slim S033, et la carte du retrait dit la ville d'abord |
+| H037 | détail | La deuxième réponse de la boutique efface la première | corrigé : toutes les réponses se lisent |
