@@ -76,8 +76,9 @@ comment on table plateforme.import_traces is
 create index variantes_sku_maj_idx on public.variantes (boutique_id, upper(sku));
 create index produit_images_variante_idx on public.produit_images (boutique_id, variante_id) where variante_id is not null;
 create index devis_lignes_variante_idx on public.devis_lignes (boutique_id, variante_id);
-create index avis_produit_idx on public.avis (boutique_id, produit_id);
-create index soldes_lignes_variante_idx on public.soldes_lignes (boutique_id, variante_id);
+-- (ceux des avis publiés et des soldes en cours ne servent pas ici : la vérification regarde toutes les lignes)
+create index avis_tout_produit_idx on public.avis (boutique_id, produit_id);
+create index soldes_lignes_toute_variante_idx on public.soldes_lignes (boutique_id, variante_id);
 create index alertes_retour_variante_idx on public.alertes_retour (boutique_id, variante_id);
 create index commande_retours_variante_idx on public.commande_retours (boutique_id, variante_id);
 create index prix_serie_lignes_variante_idx on public.prix_serie_lignes (boutique_id, variante_id);
