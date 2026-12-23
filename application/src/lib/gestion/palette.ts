@@ -50,6 +50,7 @@ const FONCTIONS: Fonction[] = [
   { titre: "Informations légales", icone: "fichier", ou: "/reglages/legal", mots: "legal rne matricule fiscal registre mentions conditions echange retour" },
   { titre: "Contact et réseaux", icone: "message", ou: "/reglages/contact", mots: "contact telephone horaire instagram facebook tiktok reseau reseaux" },
   { titre: "Importer un fichier (Excel)", icone: "importer", ou: "/produits/importer", mots: "import importer excel csv fichier caisse cahier" },
+  { titre: "Stock à une date", icone: "calendrier", ou: "/encaissements/stock", mots: "inventaire fin annee 31 decembre comptable valeur stock etat bilan" },
   { titre: "Marges et TVA", icone: "graphique", ou: "/marges", mots: "marge benefice prix achat tva gain" },
   { titre: "Vos données à télécharger", icone: "fichier", ou: "/reglages/donnees", mots: "export exporter telecharger donnees sauvegarde" },
   { titre: "Journal des changements", icone: "journal", ou: "/reglages/journal", mots: "journal historique changement qui a change" },

@@ -40,13 +40,19 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const periode = (quoi === "commandes" || quoi === "tva") && DATE.test(du) && DATE.test(au);
   // La TVA se déclare d'un mois à l'autre : sans ses dates, pas de fichier (…_tva_du_mois).
   if (quoi === "tva" && !periode) return vers(`/gestion/${slug}/encaissements/tva`);
-  const { data, error } = quoi === "tva"
+  // Le stock au soir d'un jour (…_stock_au) : ?le=AAAA-MM-JJ.
+  const le = u.searchParams.get("le") ?? "";
+  if (quoi === "stock-au" && !DATE.test(le)) return vers(`/gestion/${slug}/encaissements/stock`);
+  const { data, error } = quoi === "stock-au"
+    ? await sb.rpc("gestion_export_stock_au", { p_boutique_id: boutique.boutique_id, p_le: le, p_lieu: lieuDemande(u.searchParams.get("lieu") ?? undefined) })
+    : quoi === "tva"
     ? await sb.rpc("gestion_export_tva", { p_boutique_id: boutique.boutique_id, p_du: du, p_au: au, p_lieu: lieuDemande(u.searchParams.get("lieu") ?? undefined) })
     : periode
     ? await sb.rpc("gestion_export_commandes_periode", { p_boutique_id: boutique.boutique_id, p_du: du, p_au: au })
     : quoi === "catalogue"
       ? await sb.rpc("gestion_export_catalogue", { p_boutique_id: boutique.boutique_id })
       : await sb.rpc("gestion_export", { p_boutique_id: boutique.boutique_id, p_quoi: quoi });
+  if (error && quoi === "stock-au" && error.hint === "date") return vers(`/gestion/${slug}/encaissements/stock`);
   if (error) {
     const message = error.hint === "role" ? "Seuls le propriétaire et l'administrateur exportent les données." : error.hint === "periode" ? `${error.message}.` : error.message;
     return vers(`/gestion/${slug}/reglages/donnees?${new URLSearchParams({ erreur: message, dans: "donnees" })}#t-donnees`);
@@ -58,7 +64,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   return new Response(csv, {
     headers: {
       "content-type": "text/csv; charset=utf-8",
-      "content-disposition": `attachment; filename="${slug}-${quoi}-${periode ? `${du}_${au}` : jour}.csv"`,
+      "content-disposition": `attachment; filename="${slug}-${quoi}-${quoi === "stock-au" ? le : periode ? `${du}_${au}` : jour}.csv"`,
       "cache-control": "private, no-store",
     },
   });

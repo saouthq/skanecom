@@ -11,7 +11,7 @@ import type { ReglementsDus as Dus } from "@/lib/gestion/reglements";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { formateMontant } from "@/lib/prix";
-import { COMPTES } from "@/lib/gestion/roles";
+import { COMPTES, REGLER } from "@/lib/gestion/roles";
 import { PucesLieux } from "@/components/console/PucesLieux";
 import { lieuDemande } from "@/lib/gestion/lieux";
 import { joursDepuis, nomTransporteur, TRESORERIE, type Encaissements } from "@/lib/gestion/encaissements";
@@ -86,6 +86,7 @@ export default async function EncaissementsPage({
         // La direction exporte depuis Réglages → Données, que la comptabilité n'ouvre pas : ses tableaux sont ici.
         actions={<>
           <Link className="btn btn-second" href={`/gestion/${slug}/encaissements/tva`}><Icone nom="billet" taille={16} /> TVA du mois</Link>
+          {REGLER.includes(boutique.role) ? <Link className="btn btn-second" href={`/gestion/${slug}/encaissements/stock`}><Icone nom="calendrier" taille={16} /> Stock à une date</Link> : null}
           {boutique.role === "comptable" ? (
             ([["versements", "Exporter les versements"], ...(pros ? [["reglements", "Les règlements"]] : []), ["commandes", "Les commandes"], ["articles", "Les articles vendus"]] as [string, string][]).map(([quoi, libelle]) => (
               <a key={quoi} className="btn btn-second" href={`/gestion/${slug}/export/${quoi}`} download title="Dans un tableur">

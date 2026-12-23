@@ -9,6 +9,7 @@ import { adresseDesCodes, useArticleDuCode } from "./CodesBarres";
 import { PAS_DE_LISTE, Suite } from "./Suite";
 import { urlFichier } from "@/lib/photos";
 import type { ProduitReception } from "@/lib/gestion/reception";
+import { QUANTITE } from "@/lib/gestion/quantite";
 import type { Arrivage } from "@/lib/gestion/arrivages";
 import { Liste } from "@/components/console/Liste";
 
@@ -23,7 +24,6 @@ import { Liste } from "@/components/console/Liste";
    JavaScript, on saisit et on envoie.
    ========================================================================== */
 
-const QUANTITE = /^\d{1,6}$/;
 /** Au-delà, la liste s'ouvre sur ce qui manque (comme la réception) : aligner deux cents produits
  *  au téléphone, c'était des dizaines d'écrans à faire défiler avant le bouton. */
 const GROS_CATALOGUE = 20;

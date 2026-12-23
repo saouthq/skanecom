@@ -758,8 +758,24 @@ await etape("compter la réserve : un écart, une confirmation", async () => {
   await ligneInv(S.sku).locator("input[name^='v_']").tap();
   await tape(mobile, String(compteS));
   verifie((await ligneInv(S.sku).locator(".inv-ecart").innerText()).trim() === "−1", "une pièce de moins : « −1 » se lit à la frappe");
-  const bas = espaces(await mobile.locator(".ss-bas p.discret").innerText());
-  verifie(bas === "2 comptés · 1 écart (−1 pièce)", `le pied fait le compte (« ${bas} »)`);
+  const pied = async () => espaces(await mobile.locator(".ss-bas p.discret").innerText());
+  verifie(await pied() === "2 comptés · 1 écart (−1 pièce) · gardé sur cet appareil", `le pied fait le compte (« ${await pied()} »)`);
+  // « 2,5 » n'est pas vingt-cinq (alpha, mourad N068).
+  const autre = mobile.locator("input[name^='v_']").filter({ visible: true });
+  const vide = await autre.evaluateAll((l) => l.findIndex((c) => !c.value));
+  if (vide >= 0) {
+    await autre.nth(vide).tap();
+    await tape(mobile, "2,5");
+    verifie(await autre.nth(vide).inputValue() === "2,5" && (await pied()).includes("un nombre entier de pièces") && await mobile.locator(".ss-bas button[type=submit]").isDisabled(),
+      `« 2,5 » reste écrit, dit faux, et rien ne part (« ${await pied()} »)`);
+    await autre.nth(vide).fill("");
+  }
+  // La page se ferme au milieu du comptage : on le reprend.
+  await mobile.reload({ waitUntil: "networkidle" });
+  await mobile.locator(".inv-repris").waitFor();
+  verifie(await ligneInv(A.sku).locator("input[name^='v_']").inputValue() === String(lA) && await ligneInv(S.sku).locator("input[name^='v_']").inputValue() === String(compteS)
+    && espaces(await mobile.locator(".inv-repris").innerText()).startsWith("Comptage repris : 2 versions comptées"), `la page rechargée, le comptage est toujours là (« ${espaces(await mobile.locator(".inv-repris").innerText())} »)`);
+  verifie(await tientDansLEcran(mobile), "et tient dans la largeur");
   await mobile.locator(".inv-note input[name=note]").tap();
   await tape(mobile, NOTE_INVENTAIRE);
   await capture(mobile, "achats-inventaire-telephone");
@@ -814,7 +830,31 @@ await etape("le journal du stock, téléchargé et relu", async () => {
   await capture(page, "achats-donnees");
 });
 
+await etape("le stock à une date : aujourd'hui, et un jour d'avant la boutique", async () => {
+  // Ce que le comptable demande au 31 décembre (alpha, mourad N068).
+  await page.goto(`${B}/encaissements`, { waitUntil: "networkidle" });
+  await clic(page, page.getByRole("link", { name: "Stock à une date" }));
+  await page.waitForURL(/encaissements\/stock/);
+  await clic(page, page.locator("main").getByRole("link", { name: "Aujourd'hui", exact: true }));
+  await page.waitForURL(/le=/);
+  await page.waitForLoadState("networkidle");
+  const total = await page.locator(".sa-table tfoot td").allInnerTexts();
+  const [telechargement] = await Promise.all([page.waitForEvent("download"), clic(page, page.getByRole("link", { name: "Le détail, dans un tableur" }))]);
+  verifie(new RegExp(`^${SLUG}-stock-au-\\d{4}-\\d{2}-\\d{2}\\.csv$`).test(telechargement.suggestedFilename()), `un fichier nommé ${telechargement.suggestedFilename()}`);
+  const { lignes } = litCsv(await readFile(await telechargement.path(), "utf8"));
+  const somme = (titre) => lignes.reduce((n, l) => n + millimes(l[titre] || "0"), 0);
+  const pieces = lignes.reduce((n, l) => n + Number(l["Pièces"]), 0);
+  verifie(Number(total[0].replace(/\s/g, "")) === pieces && millimes(total[1]) === somme("Valeur d'achat HT") && millimes(total[2]) === somme("Valeur de vente TTC"),
+    `le fichier et l'écran disent le même total : ${pieces} pièces, ${total[1]} à l'achat`);
+  const la = lignes.find((l) => l["Référence"] === A.sku);
+  verifie(Number(la?.["À vendre"]) === art[A.sku].final && /^\d[\d\s]*,\d{3}$/.test(la["PA HT"]), `${A.sku} : ${la?.["À vendre"]} à vendre, comme sa fiche, achetée ${la?.["PA HT"]}`);
+  await capture(page, "achats-stock-au");
+  await page.goto(`${B}/encaissements/stock?le=2020-12-31`, { waitUntil: "networkidle" });
+  verifie(espaces(await page.locator("main").innerText()).includes("Votre stock est suivi ici depuis le"), "avant le premier arrivage : rien, et depuis quand le stock est suivi");
+});
+
 await etape("le catalogue en tableur : le stock de chaque article", async () => {
+  await page.goto(`${B}/reglages/donnees`, { waitUntil: "networkidle" });
   const donnees = page.locator("section:has(#t-donnees)");
   const [telechargement] = await Promise.all([
     page.waitForEvent("download"),
@@ -1264,7 +1304,7 @@ await etape("le stock des deux valises, remis comme avant le conteneur", async (
   const n = aDefaire.length, s = n > 1 ? "s" : "";
   const pieces = `${solde > 0 ? "+" : "−"}${Math.abs(solde)} pièce${Math.abs(solde) > 1 ? "s" : ""}`;
   const bas = espaces(await mobile.locator(".ss-bas p.discret").innerText());
-  verifie(bas === `${n} compté${s} · ${n} écart${s} (${pieces})`, `le pied fait le compte (« ${bas} »)`);
+  verifie(bas === `${n} compté${s} · ${n} écart${s} (${pieces}) · gardé sur cet appareil`, `le pied fait le compte (« ${bas} »)`);
   await mobile.locator(".inv-note input[name=note]").tap();
   await tape(mobile, `Remise en état ${ID}`);
   await envoie(mobile.getByRole("button", { name: `Corriger ${n} écart${s}` }), mobile);

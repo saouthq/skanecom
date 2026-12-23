@@ -59,8 +59,8 @@ describe("EXPORTS — les jeux proposés au téléchargement", () => {
     expect(csv).toContain(";Revenu impayé");
   });
 
-  test("la TVA se télécharge d'un mois à la fois, depuis son écran : hors de « Vos données »", () => {
-    expect(Object.keys(EXPORTS).filter((cle) => EXPORTS[cle].periode)).toEqual(["tva"]);
+  test("la TVA d'un mois, le stock d'un jour : chacun depuis son écran, hors de « Vos données »", () => {
+    expect(Object.keys(EXPORTS).filter((cle) => EXPORTS[cle].periode)).toEqual(["tva", "stock-au"]);
   });
 
   test("dans un même jeu, deux colonnes ne lisent jamais la même clé ni ne portent le même titre", () => {

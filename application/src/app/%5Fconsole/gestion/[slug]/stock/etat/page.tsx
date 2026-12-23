@@ -12,6 +12,7 @@ import { urlFichier } from "@/lib/photos";
 import { NavStock } from "@/components/console/NavStock";
 import { PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import { enNombre } from "@/lib/gestion/mots";
+import { REGLER } from "@/lib/gestion/roles";
 import { FILTRES_ETAT, lieuxActifs, lieuxDe, type EtatStock } from "@/lib/gestion/stock";
 import { Liste } from "@/components/console/Liste";
 import { PucesLieux } from "@/components/console/PucesLieux";
@@ -76,9 +77,10 @@ export default async function ToutLeStock({
         titre={ici && boutique.lieu_id ? `Tout le stock, vu de ${ici.nom}` : "Tout le stock"}
         description="Ce que vous avez, article par article : à vendre, promis à des commandes pas encore parties, attendu d'un arrivage."
         // Seuls ceux qui comptent le stock (comme l'onglet « Inventaire ») : pas un bouton qui mène à un refus.
-        actions={PEUT_STOCKER.includes(boutique.role)
-          ? <Link className="btn btn-second" href={`/gestion/${slug}/stock/inventaire`}><Icone nom="coche" taille={16} /> Faire un inventaire</Link>
-          : undefined}
+        actions={PEUT_STOCKER.includes(boutique.role) ? <>
+          {REGLER.includes(boutique.role) ? <Link className="btn btn-second" href={`/gestion/${slug}/encaissements/stock`}><Icone nom="calendrier" taille={16} /> À une date passée</Link> : null}
+          <Link className="btn btn-second" href={`/gestion/${slug}/stock/inventaire`}><Icone nom="coche" taille={16} /> Faire un inventaire</Link>
+        </> : undefined}
       />
       <div className="pile">
         <NavStock slug={slug} actif="etat" lieux={await lieuxActifs(sb, boutique.boutique_id)} plusieurs={boutique.plusieurs_lieux} saisie={PEUT_STOCKER.includes(boutique.role)} />

@@ -98,6 +98,18 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
       { cle: "ttc", titre: "TTC", format: "montant" }, { cle: "paiement", titre: "Paiement", mots: PAIEMENTS },
     ],
   },
+  // Celui-là aussi demande une date, dans « Stock à une date » (…_stock_au.sql).
+  "stock-au": {
+    titre: "Stock à une date",
+    aide: "Une ligne par version : les pièces de ce soir-là, leur prix d'achat hors taxe et leur valeur.",
+    periode: true,
+    colonnes: [
+      { cle: "rayon", titre: "Rayon" }, { cle: "produit", titre: "Produit" }, { cle: "declinaison", titre: "Déclinaison" }, { cle: "reference", titre: "Référence" }, { cle: "code_barres", titre: "Code-barres" },
+      { cle: "a_vendre", titre: "À vendre", format: "nombre" }, { cle: "promises", titre: "Vendues, pas encore parties", format: "nombre" }, { cle: "en_livraison", titre: "En livraison", format: "nombre" },
+      { cle: "pieces", titre: "Pièces", format: "nombre" }, { cle: "achat", titre: "PA HT", format: "montant", si_remplie: true }, { cle: "valeur_achat", titre: "Valeur d'achat HT", format: "montant", si_remplie: true },
+      { cle: "vente", titre: "PV TTC", format: "montant" }, { cle: "valeur_vente", titre: "Valeur de vente TTC", format: "montant" },
+    ],
+  },
   clients: {
     titre: "Clients",
     aide: "Coordonnées, commandes, refus, confiance, note de l'équipe.",

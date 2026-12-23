@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Icone } from "./Icone";
 import { Liste } from "@/components/console/Liste";
 import { TotauxTva } from "@/components/TotauxTva";
+import { CaseQuantite } from "./CaseQuantite";
 import { ChoixReglement } from "./ChoixReglement";
 import { RechercheArticle, Vignette, nomComplet, type Trouvee as Trouve } from "./RechercheArticle";
 import type { Lecture } from "./ScanCode";
@@ -262,8 +263,8 @@ export function FormDevis({
                 </span>
                 <span className="sc-quantite dv-ligne-quantite">
                   <button type="button" className="btn-icone" onClick={() => quantite(l, l.quantite - 1)} disabled={l.quantite <= 1} aria-label={`Une de moins : ${nom}`}><Icone nom="moins" taille={14} /></button>
-                  <input name={`l:${l.id}`} className="entree tabular-nums" inputMode="numeric" value={l.quantite} aria-label={`Quantité : ${nom}`}
-                         onChange={(e) => { const q = Number(e.target.value.replace(/\D/g, "")); if (q > 0) quantite(l, q); }} />
+                  <CaseQuantite name={`l:${l.id}`} className="entree tabular-nums" valeur={l.quantite} max={999} aria-label={`Quantité : ${nom}`}
+                                onQuantite={(q) => quantite(l, q)} />
                   <button type="button" className="btn-icone" onClick={() => quantite(l, l.quantite + 1)} aria-label={`Une de plus : ${nom}`}><Icone nom="plus" taille={14} /></button>
                 </span>
                 <span className="champ dv-ligne-prix">

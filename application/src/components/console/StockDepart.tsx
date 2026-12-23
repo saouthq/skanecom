@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { combinaisons } from "@/lib/gestion/catalogue";
 import { compteVersions, groupesDeStock } from "@/lib/gestion/mots";
+import { quantiteIllisible, saisieQuantite } from "@/lib/gestion/quantite";
 import { valeursSaisies } from "@/lib/gestion/valeurs";
 
 /* ============================================================================
@@ -24,8 +25,6 @@ function lit(form: HTMLFormElement): Axe[] {
     .map((i) => ({ label: String(f.get(`axe_nom_${i}`) ?? "").trim(), valeurs: valeursSaisies(String(f.get(`axe_valeurs_${i}`) ?? "")) }))
     .filter((a) => a.valeurs.length > 0);
 }
-
-const chiffres = (t: string) => t.replace(/\D/g, "").slice(0, 5);
 
 export function StockDepart({ defauts = {}, defaut = "" }: {
   /** Ce qui était saisi (retour après une erreur, sans script) : { "S|Noir": "2" }. */
@@ -65,8 +64,8 @@ export function StockDepart({ defauts = {}, defaut = "" }: {
         <>
           <div className="st-seul">
             <label htmlFor="stock" className="sr-only">Nombre de pièces en stock</label>
-            <input id="stock" name="stock" inputMode="numeric" pattern="[0-9]*" title="Un nombre de pièces : zéro ou plus, en chiffres." maxLength={5}
-                   value={partout} placeholder="0" onChange={(e) => setPartout(chiffres(e.target.value))} />
+            <input id="stock" name="stock" inputMode="numeric" pattern="[0-9]*" title="Un nombre entier de pièces : zéro ou plus, en chiffres." maxLength={5}
+                   aria-invalid={quantiteIllisible(partout) || undefined} value={partout} placeholder="0" onChange={(e) => setPartout(saisieQuantite(e.target.value))} />
             <span>pièce{Number(partout) > 1 ? "s" : ""}</span>
           </div>
           {trop ? <p className="message message-attention">{combis.length} versions, c&apos;est trop : 100 au plus. Retirez des valeurs.</p> : null}
@@ -75,9 +74,9 @@ export function StockDepart({ defauts = {}, defaut = "" }: {
         <>
           <div className="st-partout">
             <label htmlFor="stock">Le même partout</label>
-            <input id="stock" name="stock" inputMode="numeric" pattern="[0-9]*" title="Un nombre de pièces : zéro ou plus, en chiffres." maxLength={5}
-                   value={partout} placeholder="0"
-                   onChange={(e) => { setPartout(chiffres(e.target.value)); setStocks({}); }} />
+            <input id="stock" name="stock" inputMode="numeric" pattern="[0-9]*" title="Un nombre entier de pièces : zéro ou plus, en chiffres." maxLength={5}
+                   aria-invalid={quantiteIllisible(partout) || undefined} value={partout} placeholder="0"
+                   onChange={(e) => { setPartout(saisieQuantite(e.target.value)); setStocks({}); }} />
           </div>
           <div className="st-groupes">
             {groupesDeStock(labels, pieces).map((g) => (
@@ -87,11 +86,12 @@ export function StockDepart({ defauts = {}, defaut = "" }: {
                   {g.cases.map((c) => (
                     <label key={c.cle} className="st-case">
                       <span>{c.libelle}</span>
-                      <input name={`stock:${c.cle}`} inputMode="numeric" pattern="[0-9]*" title="Un nombre de pièces : zéro ou plus, en chiffres." maxLength={5} autoComplete="off"
+                      <input name={`stock:${c.cle}`} inputMode="numeric" pattern="[0-9]*" title="Un nombre entier de pièces : zéro ou plus, en chiffres." maxLength={5} autoComplete="off"
+                             aria-invalid={quantiteIllisible(valeur(c.cle)) || undefined}
                              aria-label={`Pièces en stock : ${[g.titre, c.libelle].filter(Boolean).join(" ")}`}
                              placeholder="0" value={valeur(c.cle)}
                              onFocus={(e) => e.currentTarget.select()}
-                             onChange={(e) => { const t = chiffres(e.target.value); setStocks((s) => ({ ...s, [c.cle]: t })); }} />
+                             onChange={(e) => { const t = saisieQuantite(e.target.value); setStocks((s) => ({ ...s, [c.cle]: t })); }} />
                     </label>
                   ))}
                 </div>

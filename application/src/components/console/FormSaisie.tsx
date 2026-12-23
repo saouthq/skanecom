@@ -9,6 +9,7 @@ import { direReglement, type Reglement } from "@/lib/reglement";
 import { formatePrix } from "@/lib/prix";
 import { millimes } from "@/lib/console/import";
 import { chiffresLatins } from "@/lib/chiffres";
+import { CaseQuantite } from "./CaseQuantite";
 import { gouvernoratDeVille, telephoneLisible } from "@/lib/commande";
 import { pretDans } from "@/lib/magasins";
 import { jourArrivageCourt } from "@/lib/gestion/arrivages";
@@ -489,9 +490,8 @@ export function FormSaisie({
                               disabled={l.quantite <= 1} aria-label={`Une de moins : ${libelle}`}>
                         <Icone nom="moins" taille={14} />
                       </button>
-                      <input name={`l:${l.variante_id}`} className="entree tabular-nums" inputMode="numeric" value={l.quantite}
-                             aria-label={`Quantité : ${libelle}`}
-                             onChange={(e) => { const q = Number(chiffres(e.target.value)); if (q > 0) quantite(l.variante_id, q); }} />
+                      <CaseQuantite name={`l:${l.variante_id}`} className="entree tabular-nums" valeur={l.quantite} max={999}
+                                    aria-label={`Quantité : ${libelle}`} onQuantite={(q) => quantite(l.variante_id, q)} />
                       <button type="button" className="btn-icone" onClick={() => quantite(l.variante_id, l.quantite + 1)}
                               aria-label={`Une de plus : ${libelle}`}>
                         <Icone nom="plus" taille={14} />

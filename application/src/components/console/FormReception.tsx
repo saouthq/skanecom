@@ -8,6 +8,7 @@ import { ScanCode, type Lecture } from "./ScanCode";
 import { PAS_DE_LISTE, Suite } from "./Suite";
 import { urlFichier } from "@/lib/photos";
 import type { ProduitReception } from "@/lib/gestion/reception";
+import { QUANTITE } from "@/lib/gestion/quantite";
 import { Liste } from "@/components/console/Liste";
 
 /* ============================================================================
@@ -23,7 +24,6 @@ import { Liste } from "@/components/console/Liste";
    fois —, le filtre reste, sur les stocks qui viennent de monter.
    ========================================================================== */
 
-const QUANTITE = /^\d{1,6}$/;
 /** Au-delà, la page ne déroule pas tout le catalogue : on cherche, ou on part des stocks bas. */
 const GROS_CATALOGUE = 20;
 

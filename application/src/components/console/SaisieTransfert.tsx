@@ -7,6 +7,7 @@ import { Icone } from "./Icone";
 import { ScanCode, type Lecture } from "./ScanCode";
 import { PAS_DE_LISTE, Suite } from "./Suite";
 import { Liste } from "@/components/console/Liste";
+import { MOT_ENTIER, QUANTITE, quantiteIllisible, saisieQuantite } from "@/lib/gestion/quantite";
 
 /* ============================================================================
    LE TRANSFERT EN SÉRIE (Stock › Lieux › Transférer des pièces) — réassortir
@@ -27,7 +28,6 @@ type Ligne = {
   photo: string | null; produit_id: string;
 };
 type Groupe = { debut: number; lignes: Ligne[] };
-const QUANTITE = /^\d{1,6}$/;
 
 export function SaisieTransfert({ action, lignes, de, vers, autres, codes = {}, fiches }: {
   action: string; lignes: Ligne[];
@@ -70,7 +70,7 @@ export function SaisieTransfert({ action, lignes, de, vers, autres, codes = {}, 
     return m;
   }, [lignes, codes]);
 
-  const pose = (l: Ligne, brut: string) => setQuantites((q) => ({ ...q, [l.variante_id]: brut.replace(/\D/g, "").slice(0, 6) }));
+  const pose = (l: Ligne, brut: string) => setQuantites((q) => ({ ...q, [l.variante_id]: saisieQuantite(brut) }));
   // Chaque lecture ajoute une pièce, jamais plus que le lieu n'en contient.
   const scanne = (code: string): Lecture => {
     const l = parCode.get(code.toUpperCase());
@@ -91,6 +91,7 @@ export function SaisieTransfert({ action, lignes, de, vers, autres, codes = {}, 
   const saisies = lignes.filter((l) => QUANTITE.test(quantites[l.variante_id] ?? "") && Number(quantites[l.variante_id]) > 0);
   const pieces = saisies.reduce((n, l) => n + Number(quantites[l.variante_id]), 0);
   const trop = saisies.filter((l) => Number(quantites[l.variante_id]) > l.stock);
+  const faux = lignes.filter((l) => quantiteIllisible(quantites[l.variante_id])).length;
   const suivant = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter") return;
     // Entrée passe à la case suivante ; elle n'envoie jamais un transfert à moitié saisi.
@@ -104,8 +105,8 @@ export function SaisieTransfert({ action, lignes, de, vers, autres, codes = {}, 
     const v = quantites[l.variante_id] ?? "";
     const excede = QUANTITE.test(v) && Number(v) > l.stock;
     return (
-      <input id={`${id}-${i}`} name={`q:${l.variante_id}`} className="tr-quantite" inputMode="numeric" pattern="[0-9]*" autoComplete="off"
-             aria-label={`À transférer : ${l.nom}${l.libelle ? ` ${l.libelle}` : ""} (${l.stock} dans ${de.nom})`} aria-invalid={excede || undefined}
+      <input id={`${id}-${i}`} name={`q:${l.variante_id}`} className="tr-quantite" inputMode="numeric" pattern="[0-9]*" title={quantiteIllisible(v) ? MOT_ENTIER : undefined} autoComplete="off"
+             aria-label={`À transférer : ${l.nom}${l.libelle ? ` ${l.libelle}` : ""} (${l.stock} dans ${de.nom})`} aria-invalid={excede || quantiteIllisible(v) || undefined}
              placeholder="0" value={v} onChange={(e) => pose(l, e.target.value)} onKeyDown={suivant} />
     );
   };
@@ -184,11 +185,13 @@ export function SaisieTransfert({ action, lignes, de, vers, autres, codes = {}, 
           </Liste>
         </label>
         <p className="discret" aria-live="polite">
-          {trop.length
+          {faux
+            ? `${faux} case${faux > 1 ? "s" : ""} à corriger : un nombre entier de pièces.`
+            : trop.length
             ? `${trop.length} quantité${trop.length > 1 ? "s dépassent" : " dépasse"} ce que « ${de.nom} » contient.`
             : saisies.length ? `${pieces} pièce${pieces > 1 ? "s" : ""} · ${saisies.length} version${saisies.length > 1 ? "s" : ""}` : "Tapez ce qui part ; une case vide ne bouge pas."}
         </p>
-        <button type="submit" className="btn btn-primaire" disabled={!saisies.length || trop.length > 0}>
+        <button type="submit" className="btn btn-primaire" disabled={!saisies.length || trop.length > 0 || faux > 0}>
           <Icone nom="echange" taille={15} /> {saisies.length && !trop.length ? `Transférer ${pieces} pièce${pieces > 1 ? "s" : ""}` : "Transférer"}
         </button>
       </div>

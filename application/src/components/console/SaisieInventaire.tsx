@@ -1,8 +1,10 @@
 "use client";
 
-import { useDeferredValue, useId, useMemo, useState, type KeyboardEvent } from "react";
+import { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import Image from "@/components/ImageFichier";
 import { urlFichier } from "@/lib/photos";
+import { apresEnvoi, cleComptage, ecritComptage, garde, litComptage, oublie, reprend, type Comptage } from "@/lib/gestion/comptage";
+import { MOT_ENTIER, QUANTITE, quantiteIllisible, saisieQuantite } from "@/lib/gestion/quantite";
 import { Icone } from "./Icone";
 import { ScanCode, type Lecture } from "./ScanCode";
 import { PAS_DE_LISTE, Suite } from "./Suite";
@@ -19,6 +21,10 @@ import { PAS_DE_LISTE, Suite } from "./Suite";
    Un modèle qui se décline en tailles (quatre déclinaisons ou plus, au nom
    court) se compte en CASES, côte à côte : sept pointures tiennent sur une
    rangée au lieu de sept lignes. Mêmes champs, même ordre d'Entrée.
+
+   Ce qui est compté se garde sur l'appareil à chaque frappe (lib/gestion/
+   comptage) : la page fermée, rechargée, un autre rayon ouvert, on reprend où
+   l'on en était. L'enregistrement réussi l'efface.
    ========================================================================== */
 
 type Ligne = {
@@ -35,8 +41,14 @@ const A_CHERCHER = 20;
 type Groupe = { debut: number; lignes: Ligne[] };
 const enCases = (g: Groupe) => g.lignes.length >= 4 && g.lignes.every((l) => l.libelle && l.libelle.length <= 14);
 
-export function SaisieInventaire({ action, lignes, codes = {}, fiches }: {
+const LE = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
+
+export function SaisieInventaire({ action, lignes, codes = {}, fiches, boutique, lieu = null, reponse = null }: {
   action: string; lignes: Ligne[];
+  /** Où garder le comptage : une boutique, un lieu. */
+  boutique: string; lieu?: string | null;
+  /** La page revient d'un enregistrement : réussi, ou refusé. */
+  reponse?: "ok" | "erreur" | null;
   /** L'adresse des fiches du catalogue : « …/produits ». */
   fiches: string;
   /** Les codes-barres ({ variante_id: code }) : chaque pièce scannée compte un de plus. */
@@ -44,6 +56,45 @@ export function SaisieInventaire({ action, lignes, codes = {}, fiches }: {
 }) {
   const id = useId();
   const [comptes, setComptes] = useState<Record<string, string>>({});
+  // Le comptage gardé sur l'appareil. (Navigation privée, mémoire pleine : on compte sans filet, comme avant.)
+  const comptage = useRef<Comptage>({ cases: {} });
+  const [gardable, setGardable] = useState(false);
+  const [repris, setRepris] = useState<{ n: number; le: number | null; bouge: string[] } | null>(null);
+  const cle = cleComptage(boutique, lieu);
+  const ecrit = useCallback((c: Comptage) => {
+    comptage.current = c;
+    try {
+      const t = ecritComptage(c);
+      if (t === null) window.localStorage.removeItem(cle); else window.localStorage.setItem(cle, t);
+      setGardable(true);
+    } catch { setGardable(false); }
+  }, [cle]);
+  // À l'ouverture du rayon, puis chaque fois que la page revient du serveur (après un enregistrement, elle
+  // ne se recharge pas : ses lignes et sa réponse changent).
+  const premiere = useRef(true);
+  useEffect(() => {
+    const lit = requestAnimationFrame(() => {
+      const ouverture = premiere.current;
+      premiere.current = false;
+      let brut: string | null = null;
+      try { brut = window.localStorage.getItem(cle); } catch { return; }
+      const lu = litComptage(brut, Date.now());
+      const c = apresEnvoi(lu, reponse);
+      const partis = reponse === "ok" ? lu.envoi ?? [] : [];
+      const r = reprend(c, lignes.map((l) => ({ variante_id: l.variante_id, attendu: attendu(l) })));
+      ecrit(oublie(c, r.bouge));
+      const n = Object.keys(r.comptes).length;
+      setComptes((deja) => ({ ...r.comptes, ...Object.fromEntries(Object.entries(deja).filter(([v]) => !partis.includes(v) && !r.bouge.includes(v))) }));
+      if (r.bouge.length || (ouverture && n)) {
+        setRepris({ n: ouverture ? n : 0, le: r.le, bouge: r.bouge.map((v) => { const l = lignes.find((x) => x.variante_id === v)!; return `${l.nom}${l.libelle ? ` ${l.libelle}` : ""}`; }) });
+      } else if (partis.length) setRepris(null);
+    });
+    return () => cancelAnimationFrame(lit);
+  }, [cle, ecrit, lignes, reponse]);
+  const compte = (l: Ligne, valeur: string) => {
+    setComptes((c) => ({ ...c, [l.variante_id]: valeur }));
+    ecrit(garde(comptage.current, l.variante_id, valeur, attendu(l), Date.now()));
+  };
   const [lu, setLu] = useState<string | null>(null);
   const [filtre, setFiltre] = useState("");
   // (la frappe d'abord, le tri de la liste juste après)
@@ -61,8 +112,8 @@ export function SaisieInventaire({ action, lignes, codes = {}, fiches }: {
     const i = parCode.get(code.toUpperCase());
     if (i === undefined) { const texte = `« ${code} » : pas dans ce rayon.`; setLu(texte); return { ok: false, texte }; }
     const l = lignes[i];
-    const n = (/^\d+$/.test(comptes[l.variante_id] ?? "") ? Number(comptes[l.variante_id]) : 0) + 1;
-    setComptes((c) => ({ ...c, [l.variante_id]: String(n) }));
+    const n = (QUANTITE.test(comptes[l.variante_id] ?? "") ? Number(comptes[l.variante_id]) : 0) + 1;
+    compte(l, String(n));
     const texte = `${l.nom}${l.libelle ? ` · ${l.libelle}` : ""} : ${n} compté${n > 1 ? "s" : ""}`;
     setLu(texte);
     setScannee(l.variante_id);
@@ -86,7 +137,8 @@ export function SaisieInventaire({ action, lignes, codes = {}, fiches }: {
   const lue = scannee ? groupes.find((g) => g.lignes.some((l) => l.variante_id === scannee)) : undefined;
   const visibles = lue && !premiers.includes(lue) ? [lue, ...premiers] : premiers;
   const montrees = new Set(visibles.flatMap((g) => g.lignes.map((l) => l.variante_id)));
-  const saisis = lignes.filter((l) => /^\d+$/.test(comptes[l.variante_id] ?? ""));
+  const saisis = lignes.filter((l) => QUANTITE.test(comptes[l.variante_id] ?? ""));
+  const faux = lignes.filter((l) => quantiteIllisible(comptes[l.variante_id]));
   const ecarts = saisis.filter((l) => Number(comptes[l.variante_id]) !== attendu(l));
   const solde = ecarts.reduce((s, l) => s + Number(comptes[l.variante_id]) - attendu(l), 0);
   const suivant = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -99,8 +151,23 @@ export function SaisieInventaire({ action, lignes, codes = {}, fiches }: {
     else if (premiers.length < trouves.length) { e.preventDefault(); setMontre((n) => n + PAS_DE_LISTE); window.setTimeout(() => va(champs()[rang + 1]), 0); }
   };
   return (
-    <form method="post" action={action} className="carte ss-form inv-form">
+    <form method="post" action={action} className="carte ss-form inv-form"
+          // Ce qui part s'efface de l'appareil quand la réponse dit « enregistré », pas avant.
+          onSubmit={() => ecrit({ ...comptage.current, envoi: saisis.map((l) => l.variante_id) })}>
       <input type="hidden" name="action" value="inventaire" />
+      {repris ? (
+        <div className="message message-info inv-repris" role="status">
+          <span>
+            {repris.n ? <><b>Comptage repris : {repris.n} version{repris.n > 1 ? "s" : ""}</b>{repris.le ? <> comptée{repris.n > 1 ? "s" : ""} {LE.format(repris.le)}</> : null}. </> : null}
+            {repris.bouge.length ? (
+              <><b>À recompter</b>, {repris.bouge.length > 1 ? "leur" : "son"} stock a bougé depuis : {repris.bouge.slice(0, 4).join(", ")}{repris.bouge.length > 4 ? ` et ${repris.bouge.length - 4} autre${repris.bouge.length > 5 ? "s" : ""}` : ""}.</>
+            ) : null}
+          </span>
+          {repris.n ? (
+            <button type="button" className="btn-lien" onClick={() => { ecrit(oublie(comptage.current, lignes.map((l) => l.variante_id))); setComptes({}); setRepris(null); }}>Repartir de zéro</button>
+          ) : null}
+        </div>
+      ) : null}
       <div className="inv-scan">
         <ScanCode onCode={scanne} continu libelle="Compter en scannant" />
         {groupes.length > A_CHERCHER ? (
@@ -119,15 +186,16 @@ export function SaisieInventaire({ action, lignes, codes = {}, fiches }: {
           const champ = (l: Ligne, i: number) => (
             <input id={`${id}-${i}`} name={`v_${l.variante_id}`} inputMode="numeric" pattern="[0-9]*" autoComplete="off"
                    aria-label={`Compté : ${l.nom}${l.libelle ? ` ${l.libelle}` : ""}`} placeholder="compté" value={comptes[l.variante_id] ?? ""}
-                   onChange={(e) => setComptes((c) => ({ ...c, [l.variante_id]: e.target.value.replace(/\D/g, "").slice(0, 6) }))}
+                   aria-invalid={quantiteIllisible(comptes[l.variante_id]) || undefined} title={quantiteIllisible(comptes[l.variante_id]) ? MOT_ENTIER : undefined}
+                   onChange={(e) => compte(l, saisieQuantite(e.target.value))}
                    onKeyDown={suivant} />
           );
           const badge = (l: Ligne) => {
             const v = comptes[l.variante_id] ?? "";
-            const ecart = /^\d+$/.test(v) ? Number(v) - attendu(l) : null;
+            const ecart = QUANTITE.test(v) ? Number(v) - attendu(l) : null;
             return (
-              <span className="inv-ecart tabular-nums" data-sens={ecart === null ? undefined : ecart > 0 ? "plus" : ecart < 0 ? "moins" : "nul"} aria-live="polite">
-                {ecart === null ? "" : ecart === 0 ? "✓" : `${ecart > 0 ? "+" : "−"}${Math.abs(ecart)}`}
+              <span className="inv-ecart tabular-nums" data-sens={quantiteIllisible(v) ? "moins" : ecart === null ? undefined : ecart > 0 ? "plus" : ecart < 0 ? "moins" : "nul"} aria-live="polite">
+                {quantiteIllisible(v) ? <><span aria-hidden="true">?</span><span className="sr-only">{MOT_ENTIER}</span></> : ecart === null ? "" : ecart === 0 ? "✓" : `${ecart > 0 ? "+" : "−"}${Math.abs(ecart)}`}
               </span>
             );
           };
@@ -185,9 +253,11 @@ export function SaisieInventaire({ action, lignes, codes = {}, fiches }: {
           <input id={`${id}-note`} name="note" maxLength={120} placeholder="Note (facultatif) : inventaire de fin de mois…" />
         </div>
         <p className="discret" aria-live="polite">
-          {saisis.length ? `${saisis.length} compté${saisis.length > 1 ? "s" : ""} · ${ecarts.length} écart${ecarts.length > 1 ? "s" : ""}${ecarts.length ? ` (${solde > 0 ? "+" : solde < 0 ? "−" : ""}${Math.abs(solde)} pièce${Math.abs(solde) > 1 ? "s" : ""})` : ""}` : "Tapez ce que vous comptez ; une case vide n'est pas comptée."}
+          {faux.length ? (
+            <span className="inv-faux">{faux.length} case{faux.length > 1 ? "s" : ""} à corriger ({faux.slice(0, 2).map((l) => `${l.nom}${l.libelle ? ` ${l.libelle}` : ""} : « ${comptes[l.variante_id]} »`).join(", ")}{faux.length > 2 ? "…" : ""}) : un nombre entier de pièces.</span>
+          ) : saisis.length ? `${saisis.length} compté${saisis.length > 1 ? "s" : ""} · ${ecarts.length} écart${ecarts.length > 1 ? "s" : ""}${ecarts.length ? ` (${solde > 0 ? "+" : solde < 0 ? "−" : ""}${Math.abs(solde)} pièce${Math.abs(solde) > 1 ? "s" : ""})` : ""}${gardable ? " · gardé sur cet appareil" : ""}` : "Tapez ce que vous comptez ; une case vide n'est pas comptée."}
         </p>
-        <button type="submit" className="btn btn-primaire" disabled={!saisis.length}>
+        <button type="submit" className="btn btn-primaire" disabled={!saisis.length || faux.length > 0}>
           {ecarts.length ? `Corriger ${ecarts.length} écart${ecarts.length > 1 ? "s" : ""}` : saisis.length ? "Confirmer le stock" : "Enregistrer l'inventaire"}
         </button>
       </div>
