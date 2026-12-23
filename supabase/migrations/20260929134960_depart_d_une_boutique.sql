@@ -292,9 +292,9 @@ as $$
     ('catalogue', '{categories,attributs,rayon_attributs,produits,produit_options,variantes,produit_images,lots,lot_produits,prix_pro,prix_quantite,soldes,soldes_lignes,codes_promo,fidelite_bons}'::text[]),
     ('prix',      '{prix_historique,prix_series,prix_serie_lignes}'),
     ('achats',    '{fournisseurs,arrivages,arrivage_lignes,arrivage_prix,couts_variantes,couts_lignes,lieux_stock,stock_lieux}'),
-    ('stock',     '{stock_mouvements,stock_mouvement_lieux}'),
+    ('stock',     '{stock_mouvements,stock_mouvement_lieux,commande_envois}'),
     ('clients',   '{clients,adresses,comptes_pro,favoris,alertes_retour,lettre_abonnes,demandes_contact}'),
-    ('commandes', '{commandes,commande_lignes,commande_evenements,commande_retours,commande_remboursements,confirmations,messages_commandes,versements,versement_commandes}'),
+    ('commandes', '{commandes,commande_lignes,commande_evenements,commande_retours,commande_remboursements,commande_demandes,commande_prevenances,confirmations,messages_commandes,versements,versement_commandes,reglements,reglement_commandes}'),
     ('service',   '{sav_demandes,sav_evenements,devis,devis_lignes,avis,avis_photos}'),
     ('vitrine',   '{pages_boutique,conseils,lettre_campagnes,themes,reglages,zones_livraison,zones_gouvernorats,tranches_poids,objectifs_mois}')
   ) d(dossier, tableaux) cross join lateral unnest(d.tableaux) t(tableau)
@@ -393,6 +393,10 @@ as $$
      where t.boutique_id = p_boutique_id and x.chemin is not null
     union all
     select a.chemin, 'avis/' || a.id, 5, a.id::text from public.avis_photos a where a.boutique_id = p_boutique_id
+    union all
+    -- Ce que les clients ont montré au service après-vente (…_sav_quantite_photos).
+    select x.chemin, 'sav/' || s.numero || '-' || x.rang, 5, s.numero
+      from public.sav_demandes s cross join lateral unnest(s.photos) with ordinality x(chemin, rang) where s.boutique_id = p_boutique_id
     union all
     -- Les images posées dans l'accueil, les pages et les conseils : leur adresse est dans le contenu.
     select m.x[1], 'vitrine/' || regexp_replace(split_part(m.x[1], '/', -1), '\.[a-z0-9]+$', ''), 6, m.x[1]
