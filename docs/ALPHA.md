@@ -22,11 +22,11 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | Gravité | Corrigé | En cours | À venir | À décider | Contenu | Écarté | Total |
 |---|---|---|---|---|---|---|---|
 | Bloquant | 3 |  |  |  |  |  | 3 |
-| Grave | 25 | 13 |  |  | 3 |  | 41 |
-| Gênant | 46 | 28 | 3 | 3 | 1 | 1 | 82 |
-| Détail | 20 | 21 | 3 |  |  |  | 44 |
+| Grave | 35 | 3 |  |  | 3 |  | 41 |
+| Gênant | 55 | 19 | 3 | 3 | 1 | 1 | 82 |
+| Détail | 24 | 16 | 3 |  |  | 1 | 44 |
 | Idée | 1 | 2 | 4 |  |  | 1 | 8 |
-| **Total** | **95** | **64** | **10** | **3** | **4** | **2** | **178** |
+| **Total** | **118** | **40** | **10** | **3** | **4** | **3** | **178** |
 
 ## Nadia, commerçante débutante, au téléphone
 
@@ -65,22 +65,22 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N031 | gênant | L'accueil du premier jour me gronde : « 34 sous le seuil d'alerte » | en cours : le quotidien du commerçant |
 | N032 | détail | Éditeur de la vitrine : des mots et des dessins qui ne m'aident pas | à venir : les mots de l'éditeur |
 | N033 | détail | « Rien n'est en ligne avant Publier »… sauf le logo | à venir : les mots de l'éditeur |
-| N034 | grave | La page « Questions fréquentes » écrite pour moi promet un délai faux | en cours : ce que vit l'acheteur |
+| N034 | grave | La page « Questions fréquentes » écrite pour moi promet un délai faux | corrigé |
 | N035 | gênant | Au téléphone, l'aperçu de ma vitrine n'a qu'un tiers de l'écran | en cours : le quotidien du commerçant |
 | N036 | grave | Ma photo est couchée quand je crée l'article (mais droite si je l'ajoute après) | corrigé |
-| N037 | gênant | « Plus que 8 », « Plus que 6 », « Plus que 3 » sur mes articles : je n'ai rien demandé | en cours : ce que vit l'acheteur |
+| N037 | gênant | « Plus que 8 », « Plus que 6 », « Plus que 3 » sur mes articles : je n'ai rien demandé | corrigé |
 | N038 | gênant | Un pavé orange de 7 lignes en haut de TOUS les écrans tant que la boutique n'est pas ouverte | en cours : le quotidien du commerçant |
-| N039 | gênant | Aucun endroit pour dire le délai « partout ailleurs » | en cours : ce que vit l'acheteur |
+| N039 | gênant | Aucun endroit pour dire le délai « partout ailleurs » | corrigé |
 | N040 | gênant | « Voir sur la vitrine » m'emmène sur « Chez Nadia ouvre bientôt » | en cours : le quotidien du commerçant |
 | N041 | gênant | « Vitrine publiée : elle est en ligne. » juste sous « Votre boutique n'est pas encore ouverte au public » | en cours : le quotidien du commerçant |
 | N042 | détail | On me dit « écrivez-moi ici : prête », mais le ticket est déjà « Résolu » et n'a plus de case pour écrire | en cours : le quotidien du commerçant |
 | N043 | grave | Toutes les listes à choix reviennent à l'ancienne valeur après « Enregistrer » — et le prochain enregistrement défait mon changement | corrigé |
-| N044 | grave | Ma boutique promet « Échange possible sous 14 jours » et je ne peux pas l'enlever | en cours : ce que vit l'acheteur |
+| N044 | grave | Ma boutique promet « Échange possible sous 14 jours » et je ne peux pas l'enlever | corrigé |
 | N045 | détail | « Prix barré » : une case et un bouton qui ne marchent pas dans ma formule | en cours : le quotidien du commerçant |
-| N046 | grave | Mon adresse de chez moi est publiée sur la page Contact avec « Voir l'itinéraire », je l'apprends après | en cours : ce que vit l'acheteur |
-| N047 | gênant | « Plus que 2 » avant d'avoir choisi ma taille | en cours : ce que vit l'acheteur |
-| N048 | détail | Le SMS de code ne dit pas de quelle boutique il vient | en cours : ce que vit l'acheteur |
-| N049 | détail | Des phrases écrites pour moi, que je n'ai pas décidées | en cours : ce que vit l'acheteur |
+| N046 | grave | Mon adresse de chez moi est publiée sur la page Contact avec « Voir l'itinéraire », je l'apprends après | corrigé |
+| N047 | gênant | « Plus que 2 » avant d'avoir choisi ma taille | corrigé |
+| N048 | détail | Le SMS de code ne dit pas de quelle boutique il vient | écarté : le vrai message nommait déjà la boutique, seul l'essai l'oubliait |
+| N049 | détail | Des phrases écrites pour moi, que je n'ai pas décidées | corrigé |
 | N050 | détail | Écrire une page : des « ### » et des « [Suivre ma commande](/suivi) » dans mon texte | en cours : le quotidien du commerçant |
 | N051 | détail | Chercher « chaussure 38 » : « Rien pour chaussure 38 : 4 pièces pour 38 » | corrigé |
 | N052 | idée | Me prévenir sur le téléphone (notification ou WhatsApp) quand une commande arrive ; un bouton « Partager ma boutique » (lien + image) pour ma story Instagram le jour de l'ouverture. | en cours : le quotidien du commerçant |
@@ -141,11 +141,11 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N005 | grave | Impossible de joindre la boutique : les mentions légales n'ont ni adresse, ni téléphone, ni e-mail | contenu : la livraison et les coordonnées de Maymar |
 | N006 | gênant | Une commande passe au nom de « 98104566 », à l'adresse « Sfax » | corrigé |
 | N007 | grave | Après la commande, le client ne peut plus rien corriger, et on ne le lui dit pas | corrigé |
-| N008 | gênant | Deux règles de retour différentes selon la page | en cours : ce que vit l'acheteur |
+| N008 | gênant | Deux règles de retour différentes selon la page | corrigé |
 | N009 | gênant | Aucune photo de produit : « Photo à venir » partout | contenu : les photos de Maymar |
 | N010 | grave | La recherche « valise cabine » cache la « Valise cabine business » | corrigé |
 | N011 | gênant | Une faute de frappe et la recherche ne trouve rien | corrigé |
-| N012 | détail | Le filtre de prix ne met pas à jour le bouton « Voir les 4 résultats » | en cours : ce que vit l'acheteur |
+| N012 | détail | Le filtre de prix ne met pas à jour le bouton « Voir les 4 résultats » | corrigé |
 | N013 | grave | Aucun message de confirmation : jamais par SMS, et chez Maymar pas même par e-mail | corrigé |
 | N014 | grave | Impossible d'annuler une commande, et rien ne le dit | corrigé |
 | N015 | grave | « Plus que 2 » alors qu'il n'en reste qu'une | corrigé |
@@ -154,7 +154,7 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N018 | idée | Pas de favoris chez Maymar | écarté : un réglage que Maymar garde éteint |
 | N019 | gênant | Leïla se connecte par SMS et ne voit pas sa commande passée par e-mail | corrigé |
 | N020 | détail | Démonstration DeWalt : titres coupés en pleine lettre | corrigé |
-| N021 | gênant | Le bouton WhatsApp cache des choses | en cours : ce que vit l'acheteur |
+| N021 | gênant | Le bouton WhatsApp cache des choses | corrigé |
 | N022 | gênant | Démonstration DeWalt : on dirait le vrai DEWALT Tunisie | à décider : garder ou non la démonstration DEWALT (le téléphone dit désormais « Rien n'est livré ni payé ») |
 | N023 | détail | Démonstrations, petites choses | corrigé |
 | N024 | idée | Yasmine Beauté : l'offre « 3 pièces, 147 TND, le meilleur prix » rate de 3 dinars la livraison offerte dès 150 | à venir : dire au tunnel ce qui manque pour la livraison offerte |
@@ -163,13 +163,13 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N027 | grave | « Me déconnecter de tous les appareils » ne déconnecte pas l'autre appareil | corrigé |
 | N028 | gênant | Codes faux à volonté | corrigé |
 | N029 | gênant | Le bouton « retour » du téléphone ne ferme pas le menu ni le panier : il change la page dessous | corrigé |
-| N030 | détail | Au lecteur d'écran, les cartes du catalogue sont confuses | en cours : ce que vit l'acheteur |
+| N030 | détail | Au lecteur d'écran, les cartes du catalogue sont confuses | corrigé |
 | N031 | gênant | La demande de compte pro accepte un matricule fiscal incomplet | corrigé |
 | N032 | gênant | Le compte pro connaît la société, mais la facture la redemande | corrigé |
 | N033 | gênant | Personne ne prévient Bâtiplus que son compte pro est validé | corrigé |
 | N034 | gênant | Le tarif pro fait perdre la livraison offerte, et rien ne l'explique | corrigé |
 | N035 | grave | Khelil Matériaux : des prix qui n'ont pas de sens (à la boutique de vérifier) | contenu : les prix de la boutique d'essai |
-| N036 | détail | Petites choses | en cours : ce que vit l'acheteur |
+| N036 | détail | Petites choses | corrigé |
 | N037 | détail | « Mes commandes » a un peu de retard sur les e-mails | corrigé |
 
 ## L'exploitant, dans la console
@@ -183,9 +183,9 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N005 | gênant | Aucun module coché quand on choisit la formule | corrigé |
 | N006 | gênant | « Prix à fixer » dans Revenus alors que les prix sont fixés | corrigé |
 | N007 | détail | Diagnostic d'une boutique pas encore ouverte : « La vitrine répond 404 · regarder ses erreurs » | corrigé |
-| N008 | grave | Le fichier du catalogue doit passer par l'assistance, mais l'assistance n'accepte que des images | en cours : import, prix d'achat, TVA, poids |
-| N009 | grave | Import : le prix d'achat et la TVA deviennent des « variantes » publiques, sans un avertissement | en cours : import, prix d'achat, TVA, poids |
-| N010 | gênant | Import : pas de correspondance des colonnes | en cours : import, prix d'achat, TVA, poids |
+| N008 | grave | Le fichier du catalogue doit passer par l'assistance, mais l'assistance n'accepte que des images | corrigé |
+| N009 | grave | Import : le prix d'achat et la TVA deviennent des « variantes » publiques, sans un avertissement | corrigé |
+| N010 | gênant | Import : pas de correspondance des colonnes | corrigé |
 | N011 | grave | Le matricule fiscal ne se retrouve pas si la barre n'est pas au même endroit | corrigé |
 | N012 | gênant | Le matricule noté sur la fiche client n'est pas repris dans Facturation | corrigé |
 | N013 | grave | « Publier la version 1 » des conditions part au premier clic | corrigé |
@@ -194,9 +194,9 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N016 | grave | Le prix d'une formule ne dit jamais s'il est HT ou TTC | corrigé |
 | N017 | gênant | L'abonnement ne reprend pas le prix de la formule | corrigé |
 | N018 | gênant | Un abonnement peut commencer dans le passé sans un mot | corrigé |
-| N019 | grave | Le fichier d'un commerçant demande une heure de cuisine à l'exploitant | en cours : import, prix d'achat, TVA, poids |
-| N020 | grave | Aucune place pour la TVA par article | en cours : import, prix d'achat, TVA, poids |
-| N021 | gênant | L'import ne dit pas dans quel lieu il range le stock | en cours : import, prix d'achat, TVA, poids |
+| N019 | grave | Le fichier d'un commerçant demande une heure de cuisine à l'exploitant | corrigé |
+| N020 | grave | Aucune place pour la TVA par article | corrigé |
+| N021 | gênant | L'import ne dit pas dans quel lieu il range le stock | corrigé |
 | N022 | grave | Une boutique suspendue montre au visiteur une page cassée de NOTRE console | corrigé |
 | N023 | gênant | Suspendre la boutique ne suspend pas l'abonnement (et rien ne le dit) | corrigé |
 | N024 | gênant | Après « Ouvrir au public », le panneau « Suspendre » s'ouvre tout seul au même endroit | corrigé |
@@ -206,21 +206,21 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | N028 | gênant | « Tout est prêt » pour une boutique qui n'a pas une seule photo | corrigé |
 | N029 | détail | « Plus tard » : le texte des lignes de dessous passe par-dessus le petit menu | corrigé |
 | N030 | détail | Accueil : « 4 clientes · 1 ouverte · 2 en préparation » : il en manque une (la suspendue). | corrigé |
-| N031 | grave | La marge affichée est fausse : prix TTC contre achat HT | en cours : import, prix d'achat, TVA, poids |
-| N032 | gênant | Pas de saisie en série des prix d'achat | en cours : import, prix d'achat, TVA, poids |
+| N031 | grave | La marge affichée est fausse : prix TTC contre achat HT | corrigé |
+| N032 | gênant | Pas de saisie en série des prix d'achat | corrigé |
 | N033 | grave | Impossible de facturer une cliente sans matricule fiscal | corrigé |
 | N034 | gênant | En « Regarder », la vitrine en préparation ne se voit pas | corrigé |
 | N035 | gênant | « En maintenance », conseil : « la rouvrir dès que l'intervention est finie » | corrigé |
 | N036 | détail | Revenus : « + 347,000 TND » touche le bord droit de sa carte ; sur la fiche d'une boutique l'onglet « Diagnostic » est coupé à 1366 px, rien ne dit qu'il existe. | corrigé |
 | N037 | bloquant | Toute l'équipe d'une boutique lit les tickets du propriétaire, et personne ne peut effacer un message | corrigé |
 | N038 | grave | Une boutique « ouverte pour l'équipe » compte comme ouverte et payante | corrigé |
-| N039 | grave | Le poids d'un article n'existe que dans l'import de la console, et personne ne peut le relire | en cours : import, prix d'achat, TVA, poids |
-| N040 | gênant | Import : « un fichier avec seulement les prix et les stocks » est refusé | en cours : import, prix d'achat, TVA, poids |
+| N039 | grave | Le poids d'un article n'existe que dans l'import de la console, et personne ne peut le relire | corrigé |
+| N040 | gênant | Import : « un fichier avec seulement les prix et les stocks » est refusé | corrigé |
 | N041 | grave | La recherche sort le mauvais disjoncteur en premier | corrigé |
 | N042 | idée | Rôles manquants (ticket n° 4) : comptabilité (encaissements, factures, export, sans prix d'achat ni vitrine) ; un seul magasin (stock et retraits de Gabès). Et la Préparation « commandes, catalogue et stock seulement » ouvre quand même paniers, demandes, avis, promotions (à vérifier). | à venir : plusieurs magasins |
 | N043 | idée | Retrait dans plusieurs magasins, avec le stock de chacun (ticket n° 5). | à venir : plusieurs magasins |
 | N044 | gênant | Rien pour tenir mes promesses de date dans un ticket | corrigé |
-| N045 | grave | Le modèle écrit une promesse commerciale au nom du commerçant, que lui ne peut ni voir ni changer | en cours : ce que vit l'acheteur |
+| N045 | grave | Le modèle écrit une promesse commerciale au nom du commerçant, que lui ne peut ni voir ni changer | corrigé |
 | N046 | détail | Aperçu de Marque : « Bienvenue chez Chez Nadia. » | corrigé |
 | N047 | gênant | La recherche promet « un numéro de commande… une référence » et ne les trouve pas | corrigé |
 | N048 | détail | « Au tableau de bord » depuis la fiche d'une boutique : on croit lire SES chiffres | corrigé |
