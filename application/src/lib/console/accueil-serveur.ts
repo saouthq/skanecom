@@ -11,7 +11,7 @@ import type { DepartLu } from "./depart";
    compteur d'alertes) : lu une fois par requête, même si le layout et la
    page le demandent tous deux. */
 export const chargeAccueil = parRequete("console.chargeAccueil", async (acteur: string) => {
-  const [{ data, error }, { data: df }, { data: ds }, { data: dr }, { data: de }, { data: dv }, { data: dq }, { data: dw }, { data: dc }, { data: dx }, { data: dm }, { data: dd }, { data: dj }] = await Promise.all([
+  const [{ data, error }, { data: df }, { data: ds }, { data: dr }, { data: de }, { data: dv }, { data: dq }, { data: dw }, { data: dc }, { data: dx }, { data: dm }, { data: dd }, { data: dj }, { data: dp }] = await Promise.all([
     lecture("console_pilotage"),
     lecture("console_formules", { p_acteur: acteur }),
     lecture("console_sante", { p_acteur: acteur }),
@@ -26,6 +26,7 @@ export const chargeAccueil = parRequete("console.chargeAccueil", async (acteur: 
     lecture("console_maintenance", { p_acteur: acteur }),
     lecture("console_departs"),
     lecture("contact_skanecom"),
+    lecture("paiement_skanecom"),
   ]);
   if (error) throw new Error(`Boutiques illisibles : ${error.message}`);
   const maintenance = (dm as MaintenanceLue | null) ?? null;
@@ -42,7 +43,7 @@ export const chargeAccueil = parRequete("console.chargeAccueil", async (acteur: 
     quotas: (dq as Quotas | null) ?? null, surveillance: (dw as SurveillanceLue | null) ?? null,
     conditions: (dc as ConditionsLues | null) ?? null,
     erreurs: (Array.isArray(dx) ? dx : []) as ErreursLues,
-    maintenance, departs, contact: (dj as { telephone: string | null; whatsapp: string | null } | null) ?? null,
+    maintenance, departs, contact: (dj as { telephone: string | null; whatsapp: string | null } | null) ?? null, paiement: Boolean(dp),
   });
   const reportees = (Array.isArray(dv) ? dv : []) as Reportee[];
   return { boutiques, formules, signaux, ...rangeVigilances(signaux, reportees), maintenant };

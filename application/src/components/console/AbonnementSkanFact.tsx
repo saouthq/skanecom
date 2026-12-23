@@ -39,7 +39,7 @@ function Contrat({ k, config, suivi }: { k: ContratSkanFact; config: ConfigSkanF
           <div>
             <dt>Prix</dt>
             <dd className="tabular-nums">
-              {total ? <>{formateMontant(total.ht)} DT HT · TVA {l.tauxTva} % · <b>{formateMontant(total.ttc)} DT TTC</b></>
+              {total ? <>{formateMontant(total.ht)} TND HT · TVA {l.tauxTva} % · <b>{formateMontant(total.ttc)} TND TTC</b></>
                 : <>{montant(prixHT(l.prixUnitaire))} HT · TVA {l.tauxTva} %</>}
             </dd>
           </div>
@@ -179,7 +179,7 @@ export function AbonnementSkanFact({ base, config, nom, suivi, contrats, valeurs
             </div>
             <div className="deux-colonnes">
               <div className="champ">
-                <label htmlFor="fa-prix">Prix (DT)</label>
+                <label htmlFor="fa-prix">Prix (TND)</label>
                 <span className="fa-prix-rang">
                   <input id="fa-prix" name="prix" required inputMode="decimal" autoComplete="off" placeholder="75,000"
                     pattern="\d{1,9}([.,]\d{1,3})?" defaultValue={valeurs.prix ?? (montantConvenu ? (montantConvenu / 1000).toFixed(3).replace(".", ",") : "")} />
@@ -188,7 +188,7 @@ export function AbonnementSkanFact({ base, config, nom, suivi, contrats, valeurs
                     <option value="ttc">TTC</option>
                   </Liste>
                 </span>
-                {convenu ? <p className="aide">Le prix convenu : {convenu.phrase}.</p> : null}
+                <p className="aide">{convenu ? `Le prix convenu : ${convenu.phrase}. ` : ""}SkanFact ajoute le timbre fiscal (1,000 TND) à chaque facture.</p>
               </div>
               <div className="champ">
                 <label htmlFor="fa-tva">TVA</label>

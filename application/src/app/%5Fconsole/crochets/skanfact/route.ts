@@ -1,12 +1,14 @@
 import { clientService } from "@/lib/console/service";
 import { configSkanFact, relire } from "@/lib/console/skanfact";
 import { avisSigne, clientDeLAvis } from "@/lib/console/avis-skanfact";
+import { tourFactures } from "@/lib/console/payer-serveur";
 
 /* ============================================================================
    LES AVIS DE SKANFACT (cadrage 06) — SkanFact prévient la console qu'une
    facture est émise, qu'un règlement est enregistré, qu'une facture est
    réglée (par un règlement ou un avoir). L'avis ne fait foi de rien : la
-   console relit la situation du client dans SkanFact et la garde. Signé
+   console relit la situation du client dans SkanFact et la garde ; une
+   facture émise est écrite au commerçant, avec où la payer. Signé
    avec le secret de l'abonnement (SKANFACT_AVIS_SECRET) : sans signature
    valide, rien n'est relu.
 
@@ -53,5 +55,13 @@ export async function POST(req: Request) {
   }
   // Noté une fois relu : un avis rejoué relit encore (sans mal), l'heure du premier reste.
   await clientService().rpc("console_avis_skanfact", { p_id: id.slice(0, 100), p_evenement: evenement.slice(0, 60) });
+  // Une facture vient de partir : le commerçant la reçoit tout de suite. Un e-mail refusé ne fait pas rejouer l'avis :
+  // la tâche de l'heure réessaie.
+  if (evenement === "facture.emise") {
+    for (const b of boutiques) {
+      const t = await tourFactures(b.boutique_id);
+      if (t.erreur ?? t.raison) console.error(`Avis SkanFact ${id} : ${t.erreur ?? t.raison}`);
+    }
+  }
   return reponse(200, { recu: true, relu: boutiques.length });
 }

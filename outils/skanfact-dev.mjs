@@ -95,9 +95,11 @@ function reinitialiser() {
   const c3 = { id: "00000000-0000-4000-8888-000000000003", ref: "pins", raison_sociale: "Librairie des Pins", identifiant: "2468135C/A/M/000" };
   const c4 = { id: "00000000-0000-4000-8888-000000000004", ref: "pins-distribution", raison_sociale: "Pins Distribution", identifiant: "2468135/c-am 000" };
   const c5 = { id: "00000000-0000-4000-8888-000000000005", ref: "gharbi", raison_sociale: "Nadia Gharbi", identifiant: null, nature: "particulier" };
+  // Un homonyme : le même nom, une autre carte d'identité (alpha, console N072).
+  const c6 = { id: "00000000-0000-4000-8888-000000000006", ref: "gharbi-2", raison_sociale: "Nadia Gharbi", identifiant: "07451236", nature: "particulier" };
   etat = {
     numero: 4,
-    clients: [c1, c2, c3, c4, c5].map((c) => ({ nature: "societe", ...c, pays: "TN", devise: "TND" })),
+    clients: [c1, c2, c3, c4, c5, c6].map((c) => ({ nature: "societe", ...c, pays: "TN", devise: "TND" })),
     factures: [
       { id: "00000000-0000-4000-8888-0000000000f1", ref: "f1", numero: "FAC-2026-001", client: c1.id, datePiece: jour(-46), echeance: jour(-16), net: 1_073_190, objet: "Mise en place de la boutique" },
       { id: "00000000-0000-4000-8888-0000000000f2", ref: "f2", numero: "FAC-2026-002", client: c2.id, datePiece: jour(-35), echeance: jour(-5), net: 250_000, objet: "Abonnement mensuel" },
@@ -117,6 +119,8 @@ function reinitialiser() {
 }
 reinitialiser();
 
+// L'année de la pièce, comme la vraie numérotation (une facture du 1er janvier 2027 n'est pas « FAC-2026-… »).
+const numeroFacture = (n) => `FAC-${aujourdhui().slice(0, 4)}-${String(n).padStart(3, "0")}`;
 const reste = (f) => f.net - etat.reglements.filter((r) => r.facture === f.id).reduce((s, r) => s + r.montant, 0);
 const clientDe = (id) => etat.clients.find((c) => c.id === id) ?? null;
 const ficheClient = (c) => ({ id: c.id, raison_sociale: c.raison_sociale, nature: c.nature, identifiant: c.identifiant, pays: c.pays, devise: c.devise, ecran: ecran("client", c.ref) });
@@ -434,7 +438,7 @@ async function boutique(req, res, e, commercant, chemin) {
     }
     const n = ++commercant.numero;
     const k = {
-      id: randomUUID(), ref: `cmd-${n}`, reference: d.reference, numero: `FAC-2026-${String(n).padStart(4, "0")}`, date: d.date, net: ttc,
+      id: randomUUID(), ref: `cmd-${n}`, reference: d.reference, numero: `FAC-${String(d.date ?? aujourdhui()).slice(0, 4)}-${String(n).padStart(4, "0")}`, date: d.date, net: ttc,
       client: d.client.ref ?? d.client.email ?? d.client.nom, nomClient: d.client.nom, matricule: d.client.matricule ?? "", lignes: d.lignes,
       corpsClient: d.client, timbre: d.timbre, retours: [],
       paiements: d.paiement ? [{ id: d.paiement.id, montant: millimes(d.paiement.montant), mode: d.paiement.mode, date: d.paiement.date }] : [],
@@ -597,13 +601,14 @@ async function geste(req, res, nom) {
     if (!k.emettreSeul) return json(res, 200, { emise: false, raison: "brouillon" });
     const c = clientDe(k.client);
     const [a, m] = k.prochaine.split("-").map(Number);
-    const net = k.lignes.reduce((t, l) => {
+    // Le vrai SkanFact ajoute le timbre fiscal à chaque facture de contrat (serveur/v10/contrats.ts : applyStamp).
+    const net = 1000 + k.lignes.reduce((t, l) => {
       const ht = Math.round(Number(l.quantite) * Number(l.prixUnitaire) * 1000);
       return t + ht + Math.round((ht * Number(l.tauxTva)) / 100);
     }, 0);
     const n = ++etat.numero;
     // Émise aujourd'hui (le temps a passé jusqu'à l'échéance), pour la période de l'échéance.
-    const f = { id: randomUUID(), ref: `f${n}`, numero: `FAC-2026-${String(n).padStart(3, "0")}`, client: c.id, datePiece: aujourdhui(), echeance: jour(15), net,
+    const f = { id: randomUUID(), ref: `f${n}`, numero: numeroFacture(n), client: c.id, datePiece: aujourdhui(), echeance: jour(15), net,
       objet: k.objet.replaceAll("{mois}", MOIS[m - 1]).replaceAll("{annee}", String(a)) };
     etat.factures.push(f);
     k.derniere = k.prochaine;
@@ -620,7 +625,7 @@ async function geste(req, res, nom) {
     const net = Math.round(Number(d.montant ?? 0) * 1000);
     if (!(net > 0)) return json(res, 400, { motif: "Montant invalide" });
     const n = ++etat.numero;
-    const f = { id: randomUUID(), ref: `f${n}`, numero: `FAC-2026-${String(n).padStart(3, "0")}`, client: c.id, datePiece: aujourdhui(), echeance: jour(Number(d.echeance ?? 15)), net, objet: d.objet ?? "Abonnement mensuel" };
+    const f = { id: randomUUID(), ref: `f${n}`, numero: numeroFacture(n), client: c.id, datePiece: aujourdhui(), echeance: jour(Number(d.echeance ?? 15)), net, objet: d.objet ?? "Abonnement mensuel" };
     etat.factures.push(f);
     const avis = [await aviser("facture.emise", {
       id: f.id, numero: f.numero, datePiece: f.datePiece, client: { id: c.id, raisonSociale: c.raison_sociale }, devise: "TND",

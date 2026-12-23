@@ -1992,7 +1992,7 @@ await etape("facturation : retrouver le client SkanFact par son matricule, et le
   await page.getByText("est reliée à « Atelier d'essai SARL » dans SkanFact.", { exact: false }).waitFor();
   const texte = await page.locator("body").innerText();
   verifie(/À jour/.test(texte) && /Rien à payer/.test(texte), "sa situation est lue : à jour, rien à payer");
-  verifie(/Dernier règlement : 250,000\s*DT/.test(texte), "avec son dernier règlement (250,000 DT)");
+  verifie(/Dernier règlement : 250,000\s*TND/.test(texte), "avec son dernier règlement (250,000 TND)");
   await capture(page, "console-facturation-reliee");
 });
 
@@ -2013,7 +2013,28 @@ await etape("facturation : une facture émise dans SkanFact arrive par son avis 
     "un avis signé il y a une heure est refusé (401)");
   await page.reload({ waitUntil: "networkidle" });
   const texte = await page.locator("body").innerText();
-  verifie(texte.includes(emise.numero) && /89,000\s*DT/.test(texte) && /dans 15 j/.test(texte), `la page montre ${emise.numero} : 89,000 DT, échéance dans 15 j`);
+  verifie(texte.includes(emise.numero) && /89,000\s*TND/.test(texte) && /dans 15 j/.test(texte), `la page montre ${emise.numero} : 89,000 TND, échéance dans 15 j`);
+});
+
+await etape("facturation : où payer — un RIB mal recopié refusé, le bon gardé, la facture suivante écrite au commerçant", async () => {
+  await page.goto(`${CONSOLE}/revenus/factures`, { waitUntil: "networkidle" });
+  const carte = page.locator("#t-paiement");
+  const pose = async (rib) => {
+    for (const [champ, valeur] of [["#fp-titulaire", "SkanEcom (essai)"], ["#fp-rib", rib]]) {
+      await clic(page, page.locator(champ));
+      await page.keyboard.press("ControlOrMeta+a");
+      if (valeur) await tape(page, valeur); else await page.keyboard.press("Delete");
+    }
+    await clic(page, carte.getByRole("button", { name: "Enregistrer" }));
+  };
+  await pose("10 006 0351835984788 32");
+  await carte.locator(".message-erreur").waitFor();
+  verifie(/clé/.test(await carte.locator(".message-erreur").innerText()), "un chiffre faux : refusé, et dit pourquoi");
+  await pose("10 006 0351835984788 31");
+  await carte.locator(".message-succes").waitFor();
+  verifie((await page.locator("#fp-rib").inputValue()) === "10 006 0351835984788 31", "le bon est gardé, lisible");
+  await capture(page, "console-ou-payer");
+  await page.goto(`${CONSOLE}/boutiques/${SLUG}/facturation`, { waitUntil: "networkidle" });
 });
 
 await etape("facturation : l'abonnement — le contrat déjà fait à l'écran, puis un contrat « Émise seule »", async () => {
@@ -2031,7 +2052,7 @@ await etape("facturation : l'abonnement — le contrat déjà fait à l'écran, 
   verifie(await page.locator("input[name=emettre_seul]").isChecked(), "« Émise seule » est proposé");
   await clic(page, page.getByRole("button", { name: "Créer l'abonnement dans SkanFact" }));
   await page.getByText("Abonnement créé dans SkanFact", { exact: false }).waitFor();
-  verifie(/89,000\s*DT HT · TVA 19 %/.test(await abonnement.innerText()), "le contrat créé : 89,000 DT HT, TVA 19 %");
+  verifie(/89,000\s*TND HT · TVA 19 %/.test(await abonnement.innerText()), "le contrat créé : 89,000 TND HT, TVA 19 %");
   const boutiqueId = await page.locator("form[action$='/statut'] input[name=boutique_id]").inputValue();
   const lien = (await (await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/rpc/console_facturation`, {
     method: "POST",
@@ -2039,7 +2060,9 @@ await etape("facturation : l'abonnement — le contrat déjà fait à l'écran, 
     body: JSON.stringify({ p_boutique_id: boutiqueId }),
   })).json()).lien;
   const e = await gesteSkanFact("echoir", { contrat: lien.contrat });
-  verifie(e.emise && e.netAPayer === "105.910" && e.avis?.[0]?.statut === 200, `l'échéance passe : SkanFact émet ${e.numero} (${e.netAPayer} DT TTC), l'avis est reçu`);
+  verifie(e.emise && e.netAPayer === "106.910" && e.avis?.[0]?.statut === 200, `l'échéance passe : SkanFact émet ${e.numero} (${e.netAPayer} TND, timbre compris), l'avis est reçu`);
+  const lettre = await dernierCourriel(GERANT);
+  verifie(lettre?.sujet?.includes(e.numero) && lettre.texte.includes("10 006 0351835984788 31") && lettre.texte.includes(`Motif du virement : ${e.numero}`), `le commerçant la reçoit par e-mail, avec où la payer (« ${lettre?.sujet} »)`);
   await page.reload({ waitUntil: "networkidle" });
   verifie((await page.locator("body").innerText()).includes(e.numero), `la facture ${e.numero} se lit dans l'onglet`);
   await capture(page, "console-facturation-abonnement");

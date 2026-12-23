@@ -370,9 +370,9 @@ export const accueilSkanFact = (c: ConfigSkanFact) => `${c.url}/v10/?e=${encodeU
 
 /* ---------------------------------------------------------------- lecture */
 
-const SYMBOLES: Record<string, string> = { TND: "DT", EUR: "€", USD: "$" };
+const SYMBOLES: Record<string, string> = { TND: "TND", EUR: "€", USD: "$" };
 
-/** « 1073.190 » en dinars → « 1 073,190 DT », sans passer par un nombre à virgule. */
+/** « 1073.190 » en dinars → « 1 073,190 TND », sans passer par un nombre à virgule. */
 export function montant(texte: string | null | undefined, devise = "TND", symboleImpose?: string): string {
   const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(String(texte ?? "").trim());
   const symbole = symboleImpose ?? SYMBOLES[devise] ?? devise;

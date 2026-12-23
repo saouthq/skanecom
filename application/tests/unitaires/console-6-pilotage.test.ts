@@ -135,6 +135,13 @@ describe("vigilances — commandes à confirmer", () => {
     expect(lu({ telephone: null, whatsapp: null }, [ligne({ demonstration: true })])).toEqual([]);
   });
 
+  test("des clients facturés et aucun RIB à leur montrer : rappelé ; sans client relié, rien", () => {
+    const facturation = { client: "c1", raison_sociale: "Maymar SARL", situation: null, lue_le: null, echeance: null, numero: null };
+    const lu = (paiement: boolean | undefined, l = [ligne({ facturation })]) => vigilances(l, MAINTENANT, { paiement }).filter((v) => v.cle === "plateforme:paiement");
+    expect(lu(false)[0]).toMatchObject({ niveau: "attention", href: "/revenus/factures#t-paiement", boutique: null });
+    for (const v of [lu(true), lu(undefined), lu(false, [ligne({})]), lu(false, [ligne({ facturation, demonstration: true })])]) expect(v).toEqual([]);
+  });
+
   test("trois jours sans qu'une commande avance : urgent, un seul signal, avec le dernier geste de l'équipe", () => {
     const c = { a_confirmer: 0, attente_depuis: null, semaine: 0, encaisse_semaine: 0 };
     const lu = (x: object, b: Partial<LignePilotage> = {}) => vigilances([ligne({ commandes: { ...c, ...x }, ...b })], MAINTENANT);

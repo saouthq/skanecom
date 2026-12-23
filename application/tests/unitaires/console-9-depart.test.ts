@@ -14,6 +14,7 @@ mock.module("@/lib/console/service", () => ({ ...vraiService, clientService: () 
 mock.module("@/lib/courriels/envoi", () => ({ ...vraiEnvoi, envoyer: async (m: { a: string; sujet: string; texte: string }) => { envois.push(m); return refuse(m.a) ? { ok: false, raison: "adresse refusée" } : { ok: true }; } }));
 const D = await import("@/lib/console/depart");
 const S = await import("@/lib/console/depart-serveur");
+const { paiementSkanEcom, tourFactures } = await import("@/lib/console/payer-serveur");
 const C = await import("@/lib/courriels/plateforme");
 const { effacerFichiers } = await import("@/lib/console/effacement");
 const { vigilances } = await import("@/lib/console/pilotage");
@@ -163,5 +164,28 @@ describe("au journal", () => {
     expect(d("boutique.fichiers_effaces", null, null)).toEqual([]);
     expect(d("plateforme.delai_effacement", { jours: 90 }, { jours: 60 })).toEqual(["90 → 60 jours"]);
     expect([d("plateforme.site_prix", { oui: false }, { oui: true }), d("plateforme.site_prix", { oui: true }, { oui: false })]).toEqual([["cachés → montrés"], ["montrés → cachés"]]);
+  });
+});
+
+describe("écrire une facture SkanEcom à son commerçant (console N073)", () => {
+  const due = (x: object) => ({ boutique_id: "b1", slug: "maymar", nom: "Maymar", piece: "f1", numero: "FAC-2027-001", date: "2027-01-01", echeance: "2027-01-16", devise: "TND", net: "50.000", reste: "50.000", objet: null, courriels: ["a@x.tn"], ...x });
+  const base = (dues: object[]) => (n: string) => ({ data: n === "factures_a_annoncer" ? dues : n === "paiement_skanecom" ? { titulaire: "SkanEcom SARL", banque: null, rib: "10006035183598478831" } : null });
+
+  test("envoyée avec le RIB ; refusée, rendue pour l'heure suivante ; sans propriétaire, réglée", async () => {
+    refuse = (a) => a === "b@x.tn";
+    rpc = base([due({}), due({ boutique_id: "b2", piece: "f2", courriels: ["b@x.tn"] }), due({ boutique_id: "b3", piece: "f3", courriels: [] })]);
+    expect(await tourFactures()).toEqual({ essayes: 3, partis: 2, raison: "Une facture n'a pas pu être écrite à son commerçant : réessayé dans une heure.", erreur: null });
+    expect(envois[0].texte).toContain("10 006 0351835984788 31");
+    expect(appels.filter(([n]) => n === "facture_non_annoncee").map(([, x]) => x)).toEqual([{ p_boutique_id: "b2", p_piece: "f2" }]);
+  });
+  test("pour une seule boutique, quand SkanFact prévient ; rien à écrire : le RIB n'est même pas lu", async () => {
+    rpc = base([]);
+    expect(await tourFactures("b1")).toEqual({ essayes: 0, partis: 0, raison: null, erreur: null });
+    expect(appels).toEqual([["factures_a_annoncer", { p_boutique_id: "b1", p_limite: 10 }]]);
+  });
+  test("la base muette : dit, sans lever ; pas de RIB : null", async () => {
+    rpc = () => ({ data: null, error: { message: "coupée" } });
+    expect((await tourFactures()).erreur).toContain("coupée");
+    expect(await paiementSkanEcom()).toBeNull();
   });
 });

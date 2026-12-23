@@ -73,7 +73,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       if (e) return refus(`Le contrat est créé dans SkanFact, mais la console n'a pas pu le garder : ${messageBase(e)}`);
       await echeance(r.donnees.id, prochaine, periode);
       const t = totauxContrat({ lignes });
-      return ok(`Abonnement créé dans SkanFact : ${t ? `${formateMontant(t.ht)} DT HT, ${formateMontant(t.ttc)} DT TTC, ` : ""}${PERIODES[periode]}, première facture le ${jourLisible(prochaine)}${emettreSeul ? ", émise par SkanFact" : ""}.`);
+      return ok(`Abonnement créé dans SkanFact : ${t ? `${formateMontant(t.ht)} TND HT, ${formateMontant(t.ttc)} TND TTC, ` : ""}${PERIODES[periode]}, première facture le ${jourLisible(prochaine)}${emettreSeul ? ", émise par SkanFact" : ""}.`);
     }
 
     if (geste === "reprendre-contrat") {

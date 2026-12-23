@@ -16,6 +16,8 @@ import type { DonneesDroits } from "@/lib/console/droits";
 import { titreBoutique } from "@/lib/console/titre-boutique";
 import { Confirmation } from "@/components/console/Confirmation";
 import { memeMatricule, noyauMatricule } from "@/lib/matricule";
+import { compareClient, numeroMontre } from "@/lib/console/bon-client";
+import type { Piece } from "@/lib/identite";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   return { title: await titreBoutique(params, "Facturation") };
@@ -62,9 +64,14 @@ export default async function PageFacturation({ params, searchParams }: {
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const boutique = await boutiqueDe(slug);
   if (!boutique) notFound();
-  const { data, error } = await clientService().rpc("console_facturation", { p_boutique_id: boutique.id });
+  const [{ data, error }, { data: di }] = await Promise.all([
+    clientService().rpc("console_facturation", { p_boutique_id: boutique.id }),
+    clientService().rpc("console_identite", { p_acteur: user.id, p_boutique_id: boutique.id }),
+  ]);
   if (error) throw new Error(`Facturation illisible : ${error.message}`);
   const f = data as Facturation;
+  // Ce que la boutique a donné d'elle-même : à comparer au numéro de la fiche SkanFact, avant de relier et après.
+  const donne = { matricule: f.matricule, piece: di as Piece | null };
   const config = configSkanFact();
   const base = `/boutiques/${slug}/facturation`;
   const demonstration = boutique.demonstration === true;
@@ -170,14 +177,16 @@ export default async function PageFacturation({ params, searchParams }: {
               {trouves.map((c) => {
                 const fiche = lienEcran(config, c.ecran);
                 const deja = f.autres.filter((x) => x.client === c.id);
-                const autreMatricule = f.matricule && c.identifiant && noyauMatricule(f.matricule) && noyauMatricule(c.identifiant) && !memeMatricule(f.matricule, c.identifiant);
+                const vu = compareClient(c.identifiant, donne);
+                // Trouvé par son nom seul, sans numéro à comparer : à confirmer aussi. (Un numéro tapé à la main le désigne déjà.)
+                const doute = vu.sien === "non" || (vu.sien === "inconnu" && c.par === "nom");
                 return (
                   <li key={c.id} className="fa-client">
                     <span className="initiale" aria-hidden="true">{c.raison_sociale.trim().charAt(0).toUpperCase()}</span>
                     <span className="fa-client-nom">
                       <b>{c.raison_sociale}</b>
-                      <span className="discret">{[c.identifiant ?? "sans matricule", c.pays, c.devise].filter(Boolean).join(" · ")}</span>
-                      {autreMatricule ? <span className="ui-etat ui-etat-point ui-etat-ambre">Pas le matricule de la boutique ({f.matricule})</span> : null}
+                      <span className="discret">{[numeroMontre(c.identifiant) ?? "sans matricule", c.pays, c.devise].filter(Boolean).join(" · ")}</span>
+                      {vu.mot ? <span className={`ui-etat ui-etat-point ${vu.sien === "oui" ? "ui-etat-vert" : "ui-etat-ambre"}`}>{vu.mot}</span> : null}
                       {deja.length ? <span className="ui-etat ui-etat-point ui-etat-ambre">Déjà relié à {deja.map((x) => x.nom).join(", ")}</span> : null}
                     </span>
                     <span className="fa-client-gestes">
@@ -188,13 +197,13 @@ export default async function PageFacturation({ params, searchParams }: {
                         </a>
                       ) : null}
                       {!superAdmin ? <span className="aide">Un super-administrateur le relie.</span>
-                        : jumeaux.includes(c) || autreMatricule || deja.length ? (
+                        : jumeaux.includes(c) || doute || deja.length ? (
                           // Un doute sur le bon client : le geste demande d'abord, avec ce qui cloche.
                           <Confirmation id={`relier-${c.id}`} declencheur="Relier à ce client" classeDeclencheur="btn btn-second"
                             titre={`Facturer ${boutique.nom} au nom de « ${c.raison_sociale} » ?`}
-                            texte={[jumeaux.includes(c) ? "Un autre client porte le même matricule." : null, autreMatricule ? `Son matricule (${c.identifiant}) n'est pas celui de la boutique (${f.matricule}).` : null,
+                            texte={[jumeaux.includes(c) ? "Un autre client porte le même matricule." : null, doute ? vu.phrase : null,
                               deja.length ? `Il est déjà relié à ${deja.map((x) => x.nom).join(", ")}.` : null, "Les factures de l'abonnement partiront à ce nom."].filter(Boolean).join(" ")}
-                            action={`${base}/lier`} champs={{ client: c.id }} bouton="Oui, c'est lui" classeBouton="btn btn-primaire btn-petit" />
+                            action={`${base}/lier`} champs={{ client: c.id, confirme: "1" }} bouton="Oui, c'est lui" classeBouton="btn btn-primaire btn-petit" />
                         ) : (
                           <form action={`${base}/lier`} method="post">
                             <input type="hidden" name="client" value={c.id} />
@@ -235,9 +244,9 @@ export default async function PageFacturation({ params, searchParams }: {
   const fiche = lienEcran(config, situation?.client.ecran);
   const sonMatricule = situation?.client.identifiant ?? lien.identifiant;
   const aussi = f.autres.filter((x) => x.client === lien.client).map((x) => x.nom);
+  const vu = compareClient(sonMatricule, donne);
   const mauvais = [
-    noyauMatricule(f.matricule) && noyauMatricule(sonMatricule) && !memeMatricule(f.matricule, sonMatricule)
-      ? `Son matricule n'est pas celui que ${f.matricule_de === "fiche" ? "porte la fiche du client" : "déclare la boutique"} (${f.matricule}).` : null,
+    vu.sien === "non" ? vu.phrase : null,
     aussi.length ? `Ce client est aussi relié à ${aussi.join(", ")}.` : null,
   ].filter((x): x is string => x !== null);
 
@@ -336,7 +345,7 @@ export default async function PageFacturation({ params, searchParams }: {
             </div>
             <dl className="liste-def fa-fiche">
               <div><dt>Raison sociale</dt><dd>{situation?.client.raisonSociale ?? lien.raison_sociale}</dd></div>
-              <div><dt>Matricule</dt><dd className="tabular-nums">{situation?.client.identifiant ?? lien.identifiant ?? "—"}</dd></div>
+              <div><dt>{noyauMatricule(sonMatricule) || !sonMatricule ? "Matricule" : "Identité"}</dt><dd className="tabular-nums">{numeroMontre(sonMatricule) ?? "—"}</dd></div>
               <div><dt>Relié le</dt><dd className="tabular-nums">{dateJournal(lien.lie_le)}{lien.lie_par ? <span className="discret"> · {lien.lie_par}</span> : null}</dd></div>
             </dl>
             {mauvais.length ? (
@@ -351,8 +360,21 @@ export default async function PageFacturation({ params, searchParams }: {
               {superAdmin ? <details className="fa-delier">
                 <summary className="btn btn-fantome">Délier</summary>
                 <form action={`${base}/delier`} method="post" className="pile">
-                  <p className="aide">La console oubliera ce client et sa situation. Dans SkanFact, rien ne change : ni le client, ni ses factures.</p>
-                  <button type="submit" className="btn btn-danger">Délier ce client</button>
+                  {suivi?.actif ? (
+                    <>
+                      <p className="aide">
+                        Son abonnement est <b>actif</b> : prochaine facture le {jourLisible(suivi.prochaine)}, au nom de « {situation?.client.raisonSociale ?? lien.raison_sociale} ».
+                        Si ce n&apos;est pas le bon client, arrêtez-le en même temps ; délié seulement, il continue de facturer ce nom.
+                      </p>
+                      <button type="submit" name="suspendre" value="1" className="btn btn-danger">Suspendre l&apos;abonnement et délier</button>
+                      <button type="submit" className="btn btn-second">Délier seulement</button>
+                    </>
+                  ) : (
+                    <>
+                      <p className="aide">La console oubliera ce client et sa situation. Dans SkanFact, rien ne change : ni le client, ni ses factures.</p>
+                      <button type="submit" className="btn btn-danger">Délier ce client</button>
+                    </>
+                  )}
                 </form>
               </details> : null}
             </div>

@@ -9,6 +9,7 @@ import { direReglement, parMoyen, type Reglement } from "@/lib/reglement";
 import { direJournal, type EntreeJournal } from "@/lib/gestion/devis";
 import { SANS_FORMULE } from "./formules";
 import { REGLES, type Emplacement } from "./images-marque";
+import { ribLisible } from "./payer";
 import { LIBELLES_MODULES, LIBELLES_STATUT } from "./libelles";
 import { ETAPES_MISE_EN_PLACE, type CleEtape } from "./mise-en-place";
 import { LIBELLE_ETAPE, type EtapeProspect } from "./prospects";
@@ -125,6 +126,7 @@ export const ACTIONS: Record<string, string> = {
   "boutique.domaine_achete": "Domaine acheté",
   "plateforme.courriels": "E-mails de l'équipe : adresse de réponse",
   "plateforme.contact": "Téléphone et WhatsApp de SkanEcom",
+  "plateforme.paiement": "Compte où les commerçants paient SkanEcom",
   "konnect.brancher": "Compte Konnect branché (paiement en ligne)",
   "konnect.retirer": "Compte Konnect retiré",
   "transporteur.brancher": "Transporteur branché",
@@ -330,6 +332,11 @@ export function changementsJournal(
     case "boutique.fichiers_effaces":
       if (typeof apres?.fichiers === "number") dits.push(`${apres.fichiers.toLocaleString("fr-FR")} fichier${apres.fichiers > 1 ? "s" : ""}`);
       break;
+    case "plateforme.paiement": {
+      const dit = (e: Etat) => (typeof e?.rib === "string" ? `${e.titulaire ?? ""}, ${ribLisible(e.rib)}` : "aucun");
+      dits.push(`${dit(avant)} → ${dit(apres)}`);
+      break;
+    }
     case "plateforme.site_prix":
       dits.push(apres?.oui ? "cachés → montrés" : "montrés → cachés");
       break;

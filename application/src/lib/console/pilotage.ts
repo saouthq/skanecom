@@ -173,7 +173,7 @@ export const SEUILS = {
 export function vigilances(
   lignes: LignePilotage[],
   maintenant: number,
-  options: { skanfact?: boolean; sante?: Sante[]; rappels?: Rappel[]; envoisRefuses?: number; quotas?: Quotas | null; surveillance?: SurveillanceLue | null; conditions?: ConditionsLues | null; erreurs?: ErreursLues | null; maintenance?: MaintenanceLue | null; departs?: DepartLu[]; contact?: { telephone: string | null; whatsapp: string | null } | null } = {},
+  options: { skanfact?: boolean; sante?: Sante[]; rappels?: Rappel[]; envoisRefuses?: number; quotas?: Quotas | null; surveillance?: SurveillanceLue | null; conditions?: ConditionsLues | null; erreurs?: ErreursLues | null; maintenance?: MaintenanceLue | null; departs?: DepartLu[]; contact?: { telephone: string | null; whatsapp: string | null } | null; paiement?: boolean } = {},
 ): Vigilance[] {
   const out: Omit<Vigilance, "type">[] = [];
   // Les conditions de service : aucune publiée (avant le premier vrai client), ou pas encore acceptées.
@@ -189,6 +189,13 @@ export function vigilances(
     out.push({
       cle: "plateforme:contact", niveau: "attention", boutique: null, href: "/courriels/envoi",
       texte: "aucun numéro pour vous joindre : un commerçant qui n'arrive plus à entrer ne sait pas où vous appeler",
+    });
+  }
+  // Des clients reliés à SkanFact reçoivent des factures : sans RIB à leur montrer, ils ne savent pas où payer (alpha, console N073).
+  if (options.paiement === false && lignes.some((b) => !b.demonstration && b.facturation)) {
+    out.push({
+      cle: "plateforme:paiement", niveau: "attention", boutique: null, href: "/revenus/factures#t-paiement",
+      texte: "votre RIB n'est pas réglé : vos clients reçoivent leurs factures sans savoir où les payer",
     });
   }
   const sansAccord = new Set(cg?.manquantes ?? []);

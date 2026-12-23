@@ -209,33 +209,33 @@ describe("objetLisible — les marques de l'objet d'un contrat", () => {
 });
 
 describe("montant — un montant de SkanFact, en français", () => {
-  test("« 1073.190 » en dinars s'écrit 1 073,190 DT", () => {
-    expect(montant("1073.190")).toBe(`1${ESPACE}073,190${INS}DT`);
+  test("« 1073.190 » en dinars s'écrit 1 073,190 TND", () => {
+    expect(montant("1073.190")).toBe(`1${ESPACE}073,190${INS}TND`);
   });
 
   test("les milliers sont séparés par une espace fine insécable", () => {
-    expect(montant("1000000")).toBe(`1${ESPACE}000${ESPACE}000${INS}DT`);
-    expect(montant("999.999")).toBe(`999,999${INS}DT`);
-    expect(montant("12345678.5")).toBe(`12${ESPACE}345${ESPACE}678,5${INS}DT`);
+    expect(montant("1000000")).toBe(`1${ESPACE}000${ESPACE}000${INS}TND`);
+    expect(montant("999.999")).toBe(`999,999${INS}TND`);
+    expect(montant("12345678.5")).toBe(`12${ESPACE}345${ESPACE}678,5${INS}TND`);
   });
 
-  test("zéro s'écrit 0,000 DT", () => {
-    expect(montant("0.000")).toBe(`0,000${INS}DT`);
-    expect(montant("0")).toBe(`0${INS}DT`);
+  test("zéro s'écrit 0,000 TND", () => {
+    expect(montant("0.000")).toBe(`0,000${INS}TND`);
+    expect(montant("0")).toBe(`0${INS}TND`);
   });
 
   test("un montant négatif prend le vrai signe moins", () => {
-    expect(montant("-25.500")).toBe(`−25,500${INS}DT`);
-    expect(montant("-1500")).toBe(`−1${ESPACE}500${INS}DT`);
+    expect(montant("-25.500")).toBe(`−25,500${INS}TND`);
+    expect(montant("-1500")).toBe(`−1${ESPACE}500${INS}TND`);
   });
 
   test("les décimales sont celles que SkanFact a dites, sans arrondi ni complément", () => {
-    expect(montant("0.0005")).toBe(`0,0005${INS}DT`);
-    expect(montant("12.5")).toBe(`12,5${INS}DT`);
+    expect(montant("0.0005")).toBe(`0,0005${INS}TND`);
+    expect(montant("12.5")).toBe(`12,5${INS}TND`);
   });
 
-  test("le symbole suit la devise : DT, €, $, sinon le code de la devise", () => {
-    expect(montant("10.000", "TND")).toBe(`10,000${INS}DT`);
+  test("le symbole suit la devise : TND, €, $, sinon le code de la devise", () => {
+    expect(montant("10.000", "TND")).toBe(`10,000${INS}TND`);
     expect(montant("10.00", "EUR")).toBe(`10,00${INS}€`);
     expect(montant("10.00", "USD")).toBe(`10,00${INS}$`);
     expect(montant("10.00", "GBP")).toBe(`10,00${INS}GBP`);
@@ -246,19 +246,19 @@ describe("montant — un montant de SkanFact, en français", () => {
   });
 
   test("les espaces autour sont ignorés", () => {
-    expect(montant("  250.000 ")).toBe(`250,000${INS}DT`);
+    expect(montant("  250.000 ")).toBe(`250,000${INS}TND`);
   });
 
   test("un montant absent s'écrit d'un tiret", () => {
-    expect(montant(null)).toBe("— DT");
-    expect(montant(undefined)).toBe("— DT");
+    expect(montant(null)).toBe("— TND");
+    expect(montant(undefined)).toBe("— TND");
     expect(montant(null, "EUR")).toBe("— €");
   });
 
   test("un texte qui n'est pas un montant est montré tel quel, sans être deviné", () => {
-    expect(montant("1,5")).toBe("1,5 DT");
-    expect(montant("n/a")).toBe("n/a DT");
-    expect(montant("1e3")).toBe("1e3 DT");
+    expect(montant("1,5")).toBe("1,5 TND");
+    expect(montant("n/a")).toBe("n/a TND");
+    expect(montant("1e3")).toBe("1e3 TND");
   });
 });
 

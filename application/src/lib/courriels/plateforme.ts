@@ -1,6 +1,8 @@
 import { deNom } from "@/lib/console/libelles";
 import { enCoursDit, jourEntier, type EnCours } from "@/lib/console/depart";
 import { phraseJoindre, type ContactSkanEcom } from "@/lib/console/joindre";
+import { lignesPaiement, type Paiement } from "@/lib/console/payer";
+import { montant } from "@/lib/console/skanfact";
 import { t } from "@/lib/i18n";
 import { envoyer } from "./envoi";
 import { MARQUE_PLATEFORME } from "./messages";
@@ -226,5 +228,35 @@ export function courrielEffacee(b: { nom: string }, k: ContactSkanEcom): Courrie
     ],
     notes: [question(k)],
     raison: "Vous recevez cet e-mail parce que vous étiez propriétaire de cette boutique sur SkanEcom.",
+  });
+}
+
+/* ---- Sa facture SkanEcom (…_payer_skanecom) ---- */
+
+export type FactureEcrite = {
+  nom: string; numero: string; date: string; echeance: string | null; devise: string | null;
+  reste: string; objet: string | null; paiement: Paiement | null; lien: string;
+};
+
+/** À chaque facture émise : combien, avant quand, et où payer. Le document lui-même reste dans SkanFact (aucune
+ *  copie par son API) : le commerçant la demande en répondant. */
+export function courrielFacture(f: FactureEcrite, k: ContactSkanEcom): Courriel {
+  const du = montant(f.reste, f.devise ?? "TND");
+  const avant = f.echeance ? jourEntier(f.echeance) : null;
+  return rendre(MARQUE_PLATEFORME, {
+    sujet: `Votre facture SkanEcom ${f.numero} : ${du}`,
+    apercu: avant ? `À régler au plus tard le ${avant}.` : "Comment la régler.",
+    titre: `${du} à régler${avant ? ` au plus tard le ${avant}` : ""}`,
+    paragraphes: [
+      `SkanEcom vient d'émettre la facture ${f.numero} pour votre boutique ${f.nom}${f.objet ? ` : ${f.objet}` : ""}.`,
+    ],
+    encarts: [
+      f.paiement
+        ? { titre: "Où la régler, par virement", lignes: lignesPaiement(f.paiement, f.numero) }
+        : { titre: "Où la régler", lignes: [phraseJoindre(k) ? `Demandez-nous comment, ${phraseJoindre(k)}.` : "Répondez à cet e-mail : nous vous dirons comment."] },
+    ],
+    bouton: { libelle: "Voir mes factures", url: f.lien },
+    notes: ["Il vous faut la facture en PDF pour votre comptable ? Répondez à cet e-mail, nous vous l'envoyons.", question(k)],
+    raison: RAISON_PROPRIETAIRE,
   });
 }

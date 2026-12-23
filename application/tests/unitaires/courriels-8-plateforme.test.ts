@@ -44,6 +44,23 @@ describe("le compte", () => {
   });
 });
 
+describe("sa facture SkanEcom", () => {
+  const F = { nom: "Atelier Jasmin", numero: "FAC-2027-001", date: "2027-01-01", echeance: "2027-01-16", devise: "TND", reste: "50.000", objet: "Abonnement — janvier 2027", lien: "https://app.test/gestion/jasmin/abonnement" };
+  const paiement = { titulaire: "SkanEcom SARL", banque: "STB", rib: "10006035183598478831" };
+  test("combien, avant quand, où payer, et le numéro à écrire dans le motif", () => {
+    const c = m.courrielFacture({ ...F, paiement }, CONTACT);
+    expect(c.sujet.replace(/\s/g, " ")).toBe("Votre facture SkanEcom FAC-2027-001 : 50,000 TND");
+    expect(c.texte).toContain("au plus tard le 16 janvier 2027");
+    for (const x of ["10 006 0351835984788 31", "Motif du virement : FAC-2027-001", F.lien]) expect(porte(c, x)).toBe(true);
+  });
+  test("sans RIB réglé : à qui le demander ; sans échéance : pas de date inventée", () => {
+    const c = m.courrielFacture({ ...F, echeance: null, paiement: null }, CONTACT);
+    expect(c.texte).toContain("Demandez-nous comment, à bonjour@skanecom.test.");
+    expect(c.texte).not.toContain("au plus tard");
+    expect(m.courrielFacture({ ...F, paiement: null }, AUCUN).texte).toContain("Répondez à cet e-mail : nous vous dirons comment.");
+  });
+});
+
 describe("la boutique", () => {
   test("suspendue : la raison, le mot de SkanEcom, ce qui attend encore", () => {
     const c = m.courrielSuspendue({ ...B, motif: "Abonnement impayé", message: "Appelez-nous.\nMerci.", enCours: { ...RIEN_EN_COURS, a_confirmer: 3, total: 3 } }, CONTACT);

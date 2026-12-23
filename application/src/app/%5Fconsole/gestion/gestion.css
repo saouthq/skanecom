@@ -2970,6 +2970,17 @@ div.rg-verrou { border: 1px solid var(--ui-bord-leger); border-radius: var(--ui-
 .ab-droit-requise { display: block; font-size: .75rem; color: var(--ui-texte-3); }
 .ab-pied { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
 .ab-pied .aide { margin: 0; flex: 1 1 16rem; }
+/* Où payer, sous les factures : le RIB se lit et se copie d'un geste. */
+.ab-payer { display: grid; gap: .625rem; margin-block-start: 1rem; padding: 1rem; border-radius: .75rem; background: var(--ui-doux); }
+.ab-payer h3 { margin: 0; font-size: .9375rem; font-weight: 600; }
+.ab-payer dl { display: grid; gap: .375rem; margin: 0; }
+.ab-payer dl > div { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: .75rem; align-items: baseline; }
+.ab-payer dt { font-size: .8125rem; color: var(--ui-texte-3); }
+.ab-payer dd { margin: 0; font-size: .9375rem; min-inline-size: 0; overflow-wrap: anywhere; }
+.ab-payer dl > .ab-payer-rib { grid-template-columns: minmax(0, 1fr); gap: .125rem; }
+.ab-rib { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .75rem; font-variant-numeric: tabular-nums; }
+.ab-rib > span { font-weight: 600; white-space: nowrap; }
+.ab-payer .aide { margin: 0; }
 .ab-envois { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
 .ab-envoi { display: grid; gap: .375rem; }
 .ab-envoi-tete { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; font-size: .875rem; }

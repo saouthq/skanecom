@@ -9,6 +9,8 @@ import { configSkanFact, contratsDesClients, jourLisible } from "@/lib/console/s
 import { facturesDuMois, moisVoisin, type Echeance, type LigneFacture } from "@/lib/console/factures-du-mois";
 import { nomMois } from "@/lib/console/consommation";
 import { formateMontant } from "@/lib/prix";
+import { ribLisible } from "@/lib/console/payer";
+import { paiementSkanEcom } from "@/lib/console/payer-serveur";
 
 export const metadata: Metadata = { title: "Factures du mois" };
 
@@ -27,12 +29,15 @@ const ETAT: Record<LigneFacture["genre"], string> = {
 const tnd = (n: number) => formateMontant(n);
 const pluriel = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`;
 
-export default async function FacturesDuMois({ searchParams }: { searchParams: Promise<{ mois?: string }> }) {
-  const { user } = await exigeAdmin();
-  const demande = (await searchParams).mois ?? "";
+export default async function FacturesDuMois({ searchParams }: { searchParams: Promise<{ mois?: string; carte?: string; ok?: string; erreur?: string; champ?: string; titulaire?: string; banque?: string }> }) {
+  const { user, role } = await exigeAdmin();
+  const m = await searchParams;
+  const demande = m.mois ?? "";
   const ceMois = jourTunis().slice(0, 7);
   const mois = /^20\d{2}-(0[1-9]|1[0-2])$/.test(demande) && demande >= ceMois && demande <= moisVoisin(ceMois, 12) ? demande : moisVoisin(ceMois);
-  const { data, error } = await clientService().rpc("console_echeances", { p_acteur: user.id });
+  const [{ data, error }, paiement] = await Promise.all([clientService().rpc("console_echeances", { p_acteur: user.id }), paiementSkanEcom()]);
+  const peutRegler = role === "super_admin";
+  const enErreur = m.carte === "paiement" && Boolean(m.erreur);
   if (error) throw new Error(`Échéances illisibles : ${error.message}`);
   const boutiques = (data ?? []) as Echeance[];
   const config = configSkanFact();
@@ -106,6 +111,36 @@ export default async function FacturesDuMois({ searchParams }: { searchParams: P
         )}
       </section>
       <p className="aide">En gris : ce qu&apos;une boutique devrait payer, mais que rien ne facturera. Les démonstrations n&apos;y sont pas ; une boutique fermée n&apos;y paraît que si son contrat court encore.</p>
+
+      <section className="carte" aria-labelledby="t-paiement-titre" id="t-paiement">
+        <div className="carte-tete">
+          <div>
+            <h2 id="t-paiement-titre" className="carte-titre-icone"><Icone nom="billet" /> Où vos clients vous paient</h2>
+            <p>Le compte montré à chaque commerçant avec ses factures à payer, et dans l&apos;e-mail qui part à chaque facture émise.</p>
+          </div>
+          <span className={paiement ? "ui-etat ui-etat-point ui-etat-vert" : "ui-etat ui-etat-point ui-etat-ambre"}>{paiement ? "Montré" : "Pas réglé"}</span>
+        </div>
+        {m.carte === "paiement" && m.ok ? <p className="message message-succes ce-retour" role="status">{m.ok}</p> : null}
+        {enErreur ? <p className="message message-erreur ce-retour" role="alert">{m.erreur}</p> : null}
+        <form action="/revenus/factures/paiement" method="post" className="ce-form fm-paiement" autoComplete="off">
+          <div className="champ">
+            <label htmlFor="fp-titulaire">Titulaire du compte</label>
+            <input id="fp-titulaire" name="titulaire" className="entree" maxLength={120} defaultValue={enErreur ? m.titulaire : paiement?.titulaire ?? ""} disabled={!peutRegler}
+              aria-invalid={enErreur && m.champ === "titulaire" ? true : undefined} />
+          </div>
+          <div className="champ">
+            <label htmlFor="fp-banque">Banque <span className="discret">(facultatif)</span></label>
+            <input id="fp-banque" name="banque" className="entree" maxLength={80} defaultValue={enErreur ? m.banque : paiement?.banque ?? ""} disabled={!peutRegler} />
+          </div>
+          <div className="champ">
+            <label htmlFor="fp-rib">RIB, vingt chiffres</label>
+            <input id="fp-rib" name="rib" className="entree tabular-nums" inputMode="numeric" maxLength={40} defaultValue={paiement ? ribLisible(paiement.rib) : ""} disabled={!peutRegler}
+              aria-describedby="fp-rib-aide" aria-invalid={enErreur && m.champ === "rib" ? true : undefined} />
+            <span className="aide" id="fp-rib-aide">Ses deux derniers chiffres vérifient les autres : un RIB mal recopié est refusé. Tout vide : plus rien n&apos;est montré.</span>
+          </div>
+          {peutRegler ? <div className="ce-gestes"><button type="submit" className="btn btn-primaire">Enregistrer</button></div> : <p className="aide">Un super-administrateur le règle.</p>}
+        </form>
+      </section>
     </>
   );
 }

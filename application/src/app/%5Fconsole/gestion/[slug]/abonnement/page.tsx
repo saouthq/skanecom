@@ -9,6 +9,8 @@ import { jourLisible, joursDepuis, montant } from "@/lib/console/skanfact";
 import { quand } from "@/lib/gestion/libelles";
 import { DIRECTION } from "@/lib/gestion/tableau";
 import { formateMontant } from "@/lib/prix";
+import { TIMBRE_DIT, ribLisible, type Paiement } from "@/lib/console/payer";
+import { BoutonCopier } from "@/components/console/BoutonCopier";
 import { Confirmation } from "@/components/console/Confirmation";
 import { PIECES, pieceDite, type GenrePiece, type Piece } from "@/lib/identite";
 
@@ -20,6 +22,8 @@ type Abonnement = {
   personnalisee: boolean;
   demonstration: boolean;
   contact: string | null;
+  /** Où payer ses factures SkanEcom ; null tant que la console ne l'a pas réglé. */
+  payer: Paiement | null;
   droits: { code: string; groupe: string; libelle: string; description: string | null; ouvert: boolean; requise: string | null }[];
   offre: Offre | null;
   /** Les formules qui ajoutent quelque chose à la sienne. */
@@ -160,9 +164,20 @@ export default async function PageAbonnement({ params, searchParams }: {
                 ) : null}
               </div>
             ) : null}
+            {f && a.payer ? (
+              <div className="ab-payer">
+                <h3>Payer par virement</h3>
+                <dl>
+                  <div><dt>Titulaire</dt><dd>{a.payer.titulaire}</dd></div>
+                  {a.payer.banque ? <div><dt>Banque</dt><dd>{a.payer.banque}</dd></div> : null}
+                  <div className="ab-payer-rib"><dt>RIB</dt><dd className="ab-rib"><span>{ribLisible(a.payer.rib)}</span> <BoutonCopier texte={a.payer.rib} libelle="Copier" classe="btn btn-second btn-petit" /></dd></div>
+                </dl>
+                <p className="aide">Écrivez le numéro de la facture dans le motif du virement. Elle quitte cette liste dès que SkanEcom a noté votre paiement.</p>
+              </div>
+            ) : null}
             {f ? (
               <div className="carte-pied ab-pied">
-                <p className="aide">Pour régler une facture, en recevoir une copie ou poser une question, écrivez à SkanEcom.</p>
+                <p className="aide">{a.payer ? "Pour recevoir une facture en PDF ou poser une question, écrivez à SkanEcom." : "Pour régler une facture, en recevoir une copie ou poser une question, écrivez à SkanEcom."}</p>
                 {ecrire("Facture") ? (
                   <a href={ecrire("Facture")!} className="btn btn-second btn-petit"><Icone nom="courriel" taille={14} /> Écrire à SkanEcom</a>
                 ) : null}
@@ -268,6 +283,7 @@ export default async function PageAbonnement({ params, searchParams }: {
               {prix ? (
                 <p className="ab-formule-prix"><b className="tabular-nums">{prix.montant}</b> <span className="discret">par mois, {prix.suite}</span></p>
               ) : null}
+              {prix && !a.demonstration ? <p className="aide">{TIMBRE_DIT}</p> : null}
               {a.formule?.description ? <p className="aide">{a.formule.description}</p> : null}
               {a.demonstration ? null : (
                 <p className="aide">

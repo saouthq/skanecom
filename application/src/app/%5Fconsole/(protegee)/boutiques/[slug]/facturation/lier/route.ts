@@ -1,6 +1,8 @@
 import { clientService } from "@/lib/console/service";
 import { boutiqueDe } from "@/lib/console/equipe-serveur";
 import { configSkanFact, relire, situationDe } from "@/lib/console/skanfact";
+import { compareClient } from "@/lib/console/bon-client";
+import type { Piece } from "@/lib/identite";
 import { ecriture, messageBase, vers, versAvecErreur } from "@/lib/console/http";
 
 /* Relier une boutique à son client SkanFact (cadrage 06). Le client vient du
@@ -22,6 +24,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     }
     const s = await situationDe(config, client);
     if (!s.ok) return versAvecErreur(retour, s.statut === 404 ? "Ce client n'est pas un client de l'entreprise SkanEcom dans SkanFact." : s.raison);
+    // Un autre numéro que celui donné par la boutique : jamais sans l'avoir vu et confirmé (alpha, console N072).
+    if (formulaire.get("confirme") !== "1") {
+      const [{ data: f }, { data: piece }] = await Promise.all([
+        clientService().rpc("console_facturation", { p_boutique_id: boutique.id }),
+        clientService().rpc("console_identite", { p_acteur: user.id, p_boutique_id: boutique.id }),
+      ]);
+      const vu = compareClient(s.donnees.client.identifiant, { matricule: (f as { matricule: string | null } | null)?.matricule ?? null, piece: piece as Piece | null });
+      if (vu.sien === "non") return versAvecErreur(retour, `« ${s.donnees.client.raisonSociale} » n'est pas relié. ${vu.phrase}`);
+    }
     const { error } = await clientService(ip).rpc("console_lier_skanfact", {
       p_acteur: user.id,
       p_boutique_id: boutique.id,

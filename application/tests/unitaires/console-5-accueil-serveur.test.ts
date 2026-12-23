@@ -56,15 +56,15 @@ function ligne(p: Partial<LignePilotage> & { id: string; nom: string }): LignePi
 const ilYaHeures = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
 
 describe("chargeAccueil — l'état de la plateforme pour l'accueil et la navigation", () => {
-  test("les treize lectures partent ensemble, chacune avec l'acteur (sauf le pilotage, les départs et le contact)", async () => {
+  test("les quatorze lectures partent ensemble, chacune avec l'acteur (sauf le pilotage, les départs, le contact et le RIB)", async () => {
     await chargeAccueil("acteur-1");
     expect(appels.map((a) => a.fonction).sort()).toEqual([
       "console_conditions_etat", "console_departs", "console_envois", "console_erreurs_etat", "console_formules", "console_maintenance",
       "console_pilotage", "console_quotas", "console_rappels", "console_sante", "console_surveillance", "console_vigilances_reportees",
-      "contact_skanecom",
+      "contact_skanecom", "paiement_skanecom",
     ]);
     for (const a of appels) {
-      if (a.fonction === "console_pilotage" || ["console_departs", "contact_skanecom"].includes(a.fonction)) expect(a.args.p_acteur).toBeUndefined();
+      if (a.fonction === "console_pilotage" || ["console_departs", "contact_skanecom", "paiement_skanecom"].includes(a.fonction)) expect(a.args.p_acteur).toBeUndefined();
       else expect(a.args.p_acteur).toBe("acteur-1");
     }
   });
