@@ -271,11 +271,14 @@ if (section("1")) {
     await clic(page, page.getByLabel("WhatsApp", { exact: true }));
     await clic(page, page.locator("#note-appel"));
     await tape(page, "Livraison après 17 h");
+    // Ce qu'il demande au téléphone part avec le colis (bêta, Slim S010).
+    await clic(page, page.getByLabel("À dire au livreur"));
     await t.envoie(page, page.getByRole("button", { name: /Confirmée/ }));
     await page.waitForURL(/fait=appel-confirmee/);
     verifie((await message(page)).includes("Commande confirmée"), "« Confirmée » : la commande passe à la préparation");
     verifie((await statut(page)) === "Confirmée", "son statut suit");
     verifie((await page.locator(".bo-journal").innerText()).includes("WhatsApp · Confirmée — Livraison après 17 h"), "l'historique dit par où, et la note");
+    verifie((await page.locator(".bo-consigne").innerText()).includes("Livraison après 17 h"), "cochée « À dire au livreur », la note l'attend sur son bordereau");
     verifie(await page.getByRole("button", { name: "Marquer expédiée" }).count() === 0, "l'employé des appels ne peut pas expédier : le bouton n'est pas proposé");
     await capture(page, "gestion-fiche-confirmee");
   });

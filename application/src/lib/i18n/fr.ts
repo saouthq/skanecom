@@ -1735,6 +1735,14 @@ export const fr = {
     voirLeCatalogue: "Voir le catalogue",
   },
 
+  /** Une fiche sans photo : en demander une à la boutique (components/ContactProduit.tsx). */
+  photoAbsente: {
+    texte: "Pas encore de photo ici : la boutique peut vous en envoyer une.",
+    whatsapp: "Demander une photo",
+    message: (boutique: string, piece: string, reference: string | null) =>
+      `Bonjour ${boutique}, pouvez-vous m'envoyer une photo de cette pièce : ${piece}${reference ? ` (réf. ${reference})` : ""} ? Merci.`,
+  },
+
   /** « Prévenez-moi de son retour » (components/AlerteRetour.tsx). */
   /** Les précommandes sur arrivage (réglage catalogue.precommandes) : une
    *  déclinaison épuisée qu'un arrivage annoncé apporte se commande déjà. */

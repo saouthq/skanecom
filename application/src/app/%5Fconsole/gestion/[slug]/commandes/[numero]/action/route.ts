@@ -50,6 +50,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   switch (geste) {
     case "appel": {
       const resultat = texte("resultat");
+      const note = texte("note");
+      // « À dire au livreur » (bêta, Slim S010) : la note de l'appel rejoint sa consigne, d'abord ; refusée, l'appel n'est pas noté.
+      if (f.has("dire_livreur") && note && resultat !== "refus") {
+        const avant = texte("consigne_avant");
+        ({ error: erreur } = await sb.rpc("gestion_consigne", { ...base, p_consigne: avant ? `${avant} · ${note}` : note, p_avant: avant ?? "" }));
+        if (erreur) break;
+      }
       ({ error: erreur } = await sb.rpc("gestion_appel", { ...base, p_canal: texte("canal") ?? "appel", p_resultat: resultat, p_note: texte("note") }));
       fait = `appel-${resultat}`;
       break;

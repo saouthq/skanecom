@@ -851,6 +851,7 @@ html[data-gabarit=technique] .panier-ensemble-ajout:not([aria-disabled]) {
 /* Ajouté : la coche arrive d'un bond, le bouton garde sa place. */
 .btn[data-ajoute] svg { animation: panier-coche .45s cubic-bezier(.34, 1.5, .64, 1); }
 .fiche-note { margin-block-start: -.5rem; }
+.fiche-sans-photo .lien-souligne { font-size: inherit; }
 /* Vendu par lot (quantité minimale) : dit juste au-dessus du sélecteur, qui
    part de ce nombre. Une pastille, pas une alerte : c'est une façon de vendre. */
 .fiche-minimum {

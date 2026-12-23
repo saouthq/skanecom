@@ -49,3 +49,20 @@ export function ContactProduit({ contact, piece, reference }: { contact: Contact
     </div>
   );
 }
+
+/** Une fiche sans photo ne se choisit pas les yeux fermés (bêta, Hajer H002) : la boutique en envoie une,
+ *  sur WhatsApp, sinon au téléphone. Rien si elle n'a donné ni l'un ni l'autre. */
+export function DemanderPhoto({ contact, piece, reference }: { contact: ContactVente; piece: string; reference: string | null }) {
+  const lien = contact.whatsapp
+    ? `https://wa.me/${contact.whatsapp}?text=${encodeURIComponent(t.photoAbsente.message(contact.boutique, piece, reference))}`
+    : contact.telephone ? lienTel(contact.telephone) : null;
+  if (!lien) return null;
+  return (
+    <p className="legende fiche-sans-photo">
+      {t.photoAbsente.texte}{" "}
+      <a className="lien-souligne" href={lien} target={contact.whatsapp ? "_blank" : undefined} rel={contact.whatsapp ? "noopener noreferrer" : undefined}>
+        {contact.whatsapp ? t.photoAbsente.whatsapp : t.siteVitrine.appeler(numeroLisible(contact.telephone ?? ""))}
+      </a>
+    </p>
+  );
+}

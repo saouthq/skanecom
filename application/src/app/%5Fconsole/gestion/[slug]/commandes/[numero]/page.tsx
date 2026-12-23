@@ -1077,6 +1077,13 @@ export default async function FicheCommande({
                           <label htmlFor="note-appel" className="sr-only">Note (facultatif)</label>
                           <input id="note-appel" name="note" maxLength={500} data-brouillon="" placeholder="Note (facultatif) : préfère être livré après 17 h" />
                         </div>
+                        {/* Ce qu'il demande au téléphone (« livrer le matin ») ne partait pas avec le colis (bêta, Slim S010). */}
+                        {auLivreur ? (
+                          <label className="bo-echange-case">
+                            <input type="hidden" name="consigne_avant" value={f.consigne_livreur ?? ""} />
+                            <input type="checkbox" name="dire_livreur" value="oui" /> À dire au livreur
+                          </label>
+                        ) : null}
                       </div>
                       <p className="ui-etiquette">Résultat de l&apos;appel</p>
                       <div className="bo-boutons">

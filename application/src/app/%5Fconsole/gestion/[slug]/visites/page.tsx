@@ -206,6 +206,12 @@ export default async function PageVisites({
                 );
               })}
             </ol>
+            {c.commandes > parcours.entonnoir.commandee ? (
+              /* « 25 commandes en haut, 3 en bas » (bêta, Slim S022) : deux comptes, dits. */
+              <p className="aide mt-3">
+                Ici, seulement les visiteurs que la mesure a pu suivre, une fois par jour chacun : {NOMBRE.format(parcours.entonnoir.commandee)} sur les {NOMBRE.format(c.commandes)} commandes de la période.
+              </p>
+            ) : null}
             {perte ? (
               <p className="aide vi-perte">
                 <Icone nom="alerte" taille={14} />

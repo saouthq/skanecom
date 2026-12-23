@@ -15,7 +15,7 @@ import { OffresLot } from "@/components/OffresLot";
 import { AvisProduit, ResumeAvis } from "@/components/AvisProduit";
 import { Bulle } from "@/components/Icones";
 import { rassurances } from "@/components/Rassurances";
-import { contactVente } from "@/components/ContactProduit";
+import { contactVente, DemanderPhoto } from "@/components/ContactProduit";
 import { cadre as chargeCadre, marqueAffichee, paiementsDe, type Cadre } from "@/lib/boutique";
 import { achetesEnsemble, chargeProduit, listeProduits, lotsDesProduits, prixDepuis, produitRetire, promoJusquAu, varianteParDefaut, type Produit } from "@/lib/catalogue";
 import type { Lot } from "@/lib/lots";
@@ -264,6 +264,7 @@ function FicheEditoriale({ cadre, produit, fil, avis, lots, promoJusquA }: { cad
             {marqueAffichee(produit.marque, cadre) ? <p className="etiquette">{marqueAffichee(produit.marque, cadre)}</p> : null}
             <h1>{champ(produit, "nom")}</h1>
             <ResumeAvis avis={avis} />
+            {cadre.siteVitrine || photosDeLaFiche(produit, varianteParDefaut(produit)).length > 0 ? null : <DemanderPhoto contact={contactVente(cadre)} piece={champ(produit, "nom")} reference={varianteParDefaut(produit)?.sku ?? null} />}
             <FicheAchat gabarit="editorial" prixBarres={cadre.prixBarres} promoJusquA={promoJusquA} prixMasques={cadre.prixMasques} delaiJours={cadre.livraison.delaiJours} fermes={cadre.livraison.fermes} achatExpress={cadre.achatExpress} prevenirRetour={cadre.prevenirRetour} guidePointures={cadre.guidePointures} paiement={paiementsDe(cadre)}
             partage={cadre.partage ? { boutique: cadre.boutique.nom } : null} contact={cadre.siteVitrine ? contactVente(cadre) : null} />
             <AppelLot lots={lots} />
@@ -344,6 +345,7 @@ function FicheTechnique({ cadre, produit, fil, avis, lots, promoJusquA }: { cadr
           <ResumeAvis avis={avis} />
           <SpecsVariante mode="ref" />
           <SpecsVariante mode="cles" />
+          {cadre.siteVitrine || photosDeLaFiche(produit, varianteParDefaut(produit)).length > 0 ? null : <DemanderPhoto contact={contactVente(cadre)} piece={champ(produit, "nom")} reference={varianteParDefaut(produit)?.sku ?? null} />}
           <FicheAchat gabarit="technique" prixBarres={cadre.prixBarres} promoJusquA={promoJusquA} prixMasques={cadre.prixMasques} delaiJours={cadre.livraison.delaiJours} fermes={cadre.livraison.fermes} achatExpress={cadre.achatExpress} prevenirRetour={cadre.prevenirRetour} guidePointures={cadre.guidePointures} paiement={paiementsDe(cadre)}
             partage={cadre.partage ? { boutique: cadre.boutique.nom } : null} contact={cadre.siteVitrine ? contactVente(cadre) : null} />
           <AppelLot lots={lots} />
