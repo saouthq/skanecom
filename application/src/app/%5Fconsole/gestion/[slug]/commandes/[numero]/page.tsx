@@ -748,7 +748,7 @@ export default async function FicheCommande({
   const attend = f.attend?.length ? f.attend : null;
   const piecesAttendues = attend ? (
     <div className="bo-attend" role="status">
-      <p><Icone nom="camion" taille={16} /> <span><b>Il manque {ceQuiManque(attend)}.</b> {retrait ? `Prévenez ${prenom} quand tout est là, pas avant.` : "Le colis se ferme quand tout est là."}</span></p>
+      <p><Icone nom="camion" taille={16} /> <span><b>Tout n&apos;est pas encore là : {ceQuiManque(attend)}.</b> {retrait ? `Prévenez ${prenom} quand tout est là, pas avant.` : "Le colis se ferme quand tout est là."}</span></p>
       <ul role="list">
         {attend.map((a) => (
           <li key={`${a.variante_id}-${a.lieu}-${a.en_route}`}>

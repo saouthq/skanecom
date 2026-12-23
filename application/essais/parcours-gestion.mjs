@@ -5535,7 +5535,7 @@ if (section("12")) {
     await attend(async () => !(await page.getByRole("button", { name: /^\s*Enregistrer/ }).last().isDisabled()));
     await envoie(page.getByRole("button", { name: /^\s*Enregistrer/ }).last());
     promise = decodeURIComponent(/commandes\/([^/?]+)/.exec(page.url())?.[1] ?? "");
-    verifie(/Il manque 1 pièce à Magasin Sfax/.test(await texte(page.locator(".bo-attend"))) && await page.getByRole("button", { name: "Prête au retrait" }).isDisabled(), `${promise} : « Prête » attend, et dit pourquoi (alpha, Mourad N051)`);
+    verifie(/Tout n.est pas encore là : 1 pièce à Magasin Sfax/.test(await texte(page.locator(".bo-attend"))) && await page.getByRole("button", { name: "Prête au retrait" }).isDisabled(), `${promise} : « Prête » attend, et dit pourquoi (alpha, Mourad N051)`);
     await capture(page, "gestion-magasins-attend", true);
     await page.goto(`${G}?etape=a_preparer`, { waitUntil: "networkidle" });
     verifie(/pièces? à envoyer à Magasin Gabès/.test(await texte(page.locator(".bo-envois"))) && /Attend 1 pièce à Magasin Sfax/.test(await texte(page.locator("main"))), "la liste des commandes le rappelle");
