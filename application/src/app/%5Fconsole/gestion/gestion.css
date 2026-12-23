@@ -1291,6 +1291,9 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .tb-periodes a[aria-current="page"] { background: var(--ui-panneau); color: var(--ui-texte); box-shadow: var(--ui-ombre-s); }
 
 .tb-chiffres { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+/* Quatre chiffres courts : tous sur une ligne, ou deux par deux ; jamais trois et un tout seul. */
+.tb-chiffres-courts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 68rem) { .tb-chiffres-courts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .tb-chiffre { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: .375rem; align-content: start; }
 /* Au téléphone, quatre chiffres courts (des nombres, pas des montants) vont
    deux par deux : la lettre (« Copier les adresses » un écran plus tôt), les
@@ -2405,6 +2408,7 @@ a.pg-titre:hover { color: var(--ui-accent); }
   display: inline-flex; align-items: baseline; gap: .4375rem; padding: .375rem .75rem; border-radius: 999px;
   background: var(--ui-doux); font-size: .875rem; color: var(--ui-texte-3);
 }
+.pb-exemple-nom { color: var(--ui-texte-2); overflow-wrap: anywhere; }
 .pb-exemples s { text-decoration-thickness: 1px; }
 .pb-exemples b { color: var(--ui-texte); font-weight: 600; }
 .pb-terminer { display: grid; gap: .75rem; justify-items: start; max-inline-size: 34rem; }
@@ -3427,7 +3431,7 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 /* L'adresse, dans la carte de l'appel : à relire au client. */
 .bo-adresse-appel {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: .625rem;
-  padding: .75rem .875rem; border-radius: var(--ui-r-m, 10px); background: var(--ui-survol); font-size: .875rem;
+  margin-block-end: .75rem; padding: .75rem .875rem; border-radius: var(--ui-r-m, 10px); background: var(--ui-survol); font-size: .875rem;
 }
 .bo-adresse-corrigee { margin: .5rem 0 .875rem; padding: .625rem .75rem; border-inline-start: 3px solid var(--ui-accent); background: var(--ui-accent-doux); font-size: .875rem; }
 .bo-adresse-corrigee .discret { display: block; overflow-wrap: anywhere; }
@@ -4448,6 +4452,13 @@ label.em-ligne { cursor: pointer; }
 .bo-reponse { padding: .5rem .75rem; border-radius: 8px; background: var(--ui-survol); font-size: .875rem; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
 .bo-retractation-texte .bo-reponse { margin-block-start: .25rem; }
 .bo-reponse b { display: block; font-size: .75rem; font-weight: 600; color: var(--ui-texte-3); }
+/* Trois appels sans réponse : un dernier message, ou libérer les articles. */
+.bo-sans-reponse { display: grid; gap: .625rem; margin-block-start: .875rem; padding: .75rem .875rem; border-radius: 10px; background: var(--ui-ambre-fond); color: #78350F; font-size: .875rem; line-height: 1.45; }
+.bo-sans-reponse p { margin: 0; }
+.jd-option { margin-block: 0 .75rem; }
+.bo-option-fermee { margin-block-end: 1rem; }
+.bo-option-fermee p { margin: 0; }
+.bo-option-fermee .bo-boutons { margin-block-start: .625rem; align-items: center; }
 /* La note du client, avant le bouton « Appeler ». */
 .bo-note-appel { margin-block: .75rem; font-size: .875rem; overflow-wrap: anywhere; }
 .jd-prochain-qui .jd-prochain-note { display: flex; gap: .375rem; align-items: baseline; font-size: .875rem; color: var(--ui-texte); font-style: italic; overflow-wrap: anywhere; }
@@ -4455,7 +4466,7 @@ label.em-ligne { cursor: pointer; }
 .bo-facture-remise { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin-block-start: .75rem; }
 .bdx-reprendre { margin-block-start: 1.5mm !important; padding: 1.5mm 2mm; border: 1px solid #111; font-size: 10pt; }
 @media (max-width: 640px) {
-  .bo-prevenir .bo-boutons > .btn, .bo-demande-form .bo-boutons > .btn { flex: 1 1 100%; justify-content: center; }
+  .bo-prevenir .bo-boutons > .btn, .bo-demande-form .bo-boutons > .btn, .bo-sans-reponse .bo-boutons > .btn { flex: 1 1 100%; justify-content: center; }
 }
 /* Les photos du défaut, jointes par le client (sav/[numero]). */
 .sav-photos { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0 0; padding: 0; list-style: none; }

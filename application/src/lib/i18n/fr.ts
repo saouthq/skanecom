@@ -232,6 +232,8 @@ export const fr = {
   },
 
   produit: {
+    /** Le dernier jour d'un prix barré. */
+    jusquAu: (jour: string) => `Jusqu'au ${jour}`,
     /** « Ajouter » sans taille choisie (revue de Luna, R4) : rien n'entre au panier avant. */
     choisirAxe: (axe: string) => `Choisissez d'abord votre ${axe}.`,
     choisirLaTaille: "Choisir ma taille",
@@ -1361,6 +1363,9 @@ export const fr = {
     /** La rétractation suivie (migration …_retractation_suivie) : déposée depuis le compte. */
     demanderRetractation: "Demander ma rétractation",
     retractationTexte: "La boutique reçoit votre demande et vous recontacte pour reprendre les articles. Vous êtes remboursé du prix payé à leur retour.",
+    /** Une autre taille ? Ce n'est pas une rétractation (nadia N085). */
+    retractationEchange: "Une autre taille ou une autre couleur ? Demandez plutôt un échange : le bouton est au-dessus.",
+    retractationMessage: "Une autre taille ou une autre couleur ? Écrivez plutôt à la boutique : le bouton est au-dessus.",
     retractationMot: "Un mot pour la boutique (facultatif)",
     retractationConfirmer: "Envoyer ma demande",
     retractationEnCours: "Envoi…",

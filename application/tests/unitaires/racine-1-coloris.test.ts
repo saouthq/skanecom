@@ -51,9 +51,19 @@ describe("couleurDeColoris — la pastille d'un coloris saisi au backoffice", ()
     expect(couleurDeColoris("anthracite")).toBe(couleurDeColoris("gris anthracite"));
   });
 
+  test("deux couleurs saisies d'un trait : la première donne la pastille", () => {
+    expect(couleurDeColoris("Blanc/bleu")).toBe("#F4F1EA");
+    expect(couleurDeColoris("Noir & blanc")).toBe("#1B1B1D");
+    expect(couleurDeColoris("Vert-jaune")).toBe("#7FA82E");
+  });
+
+  test("les noms de la mode et des bagages : indigo n'est pas beige", () => {
+    for (const nom of ["Indigo", "Ivoire", "Olive", "Off white", "Lavender bleu", "Doré", "Noire"]) expect(couleurDeColoris(nom)).not.toBe(NEUTRE);
+  });
+
   test("un coloris inconnu rend la pastille neutre, jamais un aplat criard", () => {
     expect(couleurDeColoris("arc-en-ciel")).toBe(NEUTRE);
-    expect(couleurDeColoris("fuchsia")).toBe(NEUTRE);
+    expect(couleurDeColoris("zébré")).toBe(NEUTRE);
   });
 
   test("un nom vide ou fait d'espaces rend la pastille neutre", () => {
@@ -79,13 +89,13 @@ describe("colorisConnu — afficher une pastille ou seulement le nom", () => {
   });
 
   test("un coloris inconnu, vide ou fait d'espaces n'est pas connu", () => {
-    expect(colorisConnu("fuchsia")).toBe(false);
+    expect(colorisConnu("zébré")).toBe(false);
     expect(colorisConnu("")).toBe(false);
     expect(colorisConnu("  ")).toBe(false);
   });
 
   test("connu et pastille s'accordent : un coloris inconnu a la pastille neutre, un connu non", () => {
-    for (const nom of ["noir", "kaki", "lavande", "fuchsia", "", "multicolore"]) {
+    for (const nom of ["noir", "kaki", "lavande", "zébré", "", "multicolore"]) {
       expect(colorisConnu(nom)).toBe(couleurDeColoris(nom) !== NEUTRE);
     }
   });

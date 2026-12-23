@@ -796,6 +796,8 @@ html[data-gabarit=technique] .panier-ensemble-ajout:not([aria-disabled]) {
 .fiche-achat { display: flex; flex-direction: column; gap: 1.25rem; }
 .fiche-prix { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem .75rem; }
 .fiche-prix .prix-fort { font-size: 1.5rem; }
+/* « Jusqu'au 31 janvier » : le dernier jour du prix barré. */
+.fiche-promo-fin { font-size: .8125rem; color: var(--theme-encre); }
 .ttc { font-size: .75rem; font-weight: 600; color: var(--theme-encre-doux); letter-spacing: .04em; }
 .axe { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
 .axe legend { display: flex; gap: .5rem; margin-block-end: .625rem; padding: 0; font-size: .8125rem; font-weight: 500; }

@@ -618,6 +618,8 @@ function Retractation({ c, joindre, jours, boutiqueId, surDemande }: {
       </p>
       {ouvert ? (
         <div className="compte-annuler compte-annuler-ouvert" role="group" aria-label={t.compte.demanderRetractation}>
+          {(c.peut_dire ?? []).includes("echange") ? <p><b>{t.compte.retractationEchange}</b></p>
+            : (c.peut_dire ?? []).includes("message") ? <p><b>{t.compte.retractationMessage}</b></p> : null}
           <p>{t.compte.retractationTexte}</p>
           <label className="compte-retractation-mot">
             <span>{t.compte.retractationMot}</span>

@@ -380,7 +380,7 @@ export default async function FicheProduitBackoffice({
             titre="Dans quel rayon ?"
             texte="C'est par le menu des rayons que vos clients le trouvent."
             action={action}
-            champs={{ action: "fiche", version: f.version, nom: f.nom, description: f.description ?? "", marque: f.marque ?? "", publie: "1", ...(f.mis_en_avant ? { mis_en_avant: "1" } : {}) }}
+            champs={{ action: "fiche", geste: "vitrine", version: f.version, nom: f.nom, description: f.description ?? "", marque: f.marque ?? "", publie: "1", ...(f.mis_en_avant ? { mis_en_avant: "1" } : {}) }}
             bouton="Mettre en vitrine"
             classeBouton="btn btn-primaire btn-petit"
           >
@@ -405,6 +405,7 @@ export default async function FicheProduitBackoffice({
             <input type="hidden" name="categorie_id" value={f.categorie_id ?? ""} />
             {f.mis_en_avant ? <input type="hidden" name="mis_en_avant" value="1" /> : null}
             <input type="hidden" name="publie" value="1" />
+            <input type="hidden" name="geste" value="vitrine" />
             <button type="submit" className="btn btn-primaire">Mettre en vitrine</button>
           </form>
         ) : null}

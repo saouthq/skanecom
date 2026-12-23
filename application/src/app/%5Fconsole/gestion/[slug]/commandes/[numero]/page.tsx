@@ -30,6 +30,8 @@ import {
   LIBELLES_ORIGINE_NON_RETRAIT,
   LIBELLES_ORIGINE_REFUS,
   LIBELLES_RESULTAT,
+  messageDernierEssai,
+  sansPoint,
   age,
   libelleStatut,
   lienAppel,
@@ -679,6 +681,10 @@ export default async function FicheCommande({
       retraitA: retrait ? (f.retrait?.ville ?? boutique.nom) : null,
     }),
   );
+  // Trois appels de suite sans réponse, et rien de sa part depuis : un dernier message, puis libérer les articles (nadia N091).
+  const manques = f.appels.length - 1 - f.appels.findLastIndex((a) => a.resultat !== "injoignable");
+  const dernierManque = f.appels[f.appels.length - 1]?.le ?? "";
+  const sansReponse = manques >= 3 && !demandes.some((d) => d.cree_le > dernierManque) ? manques : 0;
   const progression = progressionDe(f);
   const jumelle = f.autres.find((o) => o.doublon);
   // Des pièces dans un autre magasin, ou en route : lesquelles, et « Tout est arrivé » (même si l'autre n'a rien noté).
@@ -832,7 +838,7 @@ export default async function FicheCommande({
               {retractation.retractation_message ? <p className="bo-retractation-mot">« {retractation.retractation_message} »</p> : null}
               {retractation.retractation_reponse ? <p className="bo-reponse"><b>Votre réponse</b> {retractation.retractation_reponse}</p> : null}
               {!retractation.retractation_traitee_le ? (
-                <p className="aide">Convenez du retour avec lui ; à l&apos;arrivée des articles, <a href="#retour">enregistrez le retour</a> (le stock et le montant rendu suivent), puis marquez-la traitée.</p>
+                <p className="aide">Convenez du retour avec lui ; à l&apos;arrivée des articles, <a href="#retour">enregistrez le retour</a> (le stock et le montant rendu suivent), puis marquez-la traitée.{echangeable ? <> Il préfère une autre pièce ? <a href="#echange">Échangez-la</a> : rien à rembourser.</> : null}</p>
               ) : null}
               {!retractation.retractation_traitee_le && CONFIRMER.includes(role) ? (
                 <form action={action} method="post" className="bo-formulaire bo-demande-form">
@@ -1039,6 +1045,20 @@ export default async function FicheCommande({
                         {(LIBELLES_RESULTAT[f.appels[f.appels.length - 1].resultat] ?? "").toLowerCase()},{" "}
                         {quand(f.appels[f.appels.length - 1].le, maintenant)}.
                       </p>
+                    ) : null}
+                    {sansReponse ? (
+                      <div className="bo-sans-reponse" role="group" aria-labelledby="sans-reponse">
+                        <p id="sans-reponse"><b>{sansReponse} appels de suite sans réponse.</b> Écrivez-lui une dernière fois ; sans nouvelles sous deux jours, libérez ses articles.</p>
+                        <div className="bo-boutons">
+                          <a className="btn btn-second btn-petit bo-whatsapp" target="_blank" rel="noopener noreferrer"
+                            href={lienWhatsApp(f.contact.telephone, messageDernierEssai({ prenom, boutique: boutique.nom, numero: f.numero, appels: sansReponse, limite: new Date(maintenant.getTime() + 2 * 86_400_000) }))}>
+                            <Icone nom="message" taille={14} /> Lui écrire une dernière fois
+                          </a>
+                          <Confirmation id="liberer" declencheur="Libérer ses articles" titre={`Annuler ${f.numero} ?`} action={action}
+                            texte="Ses articles retournent en vente. S'il a donné une adresse e-mail, il en est prévenu." bouton="Annuler la commande"
+                            champs={{ action: "annuler", statut: f.statut, motif: `Injoignable après ${sansReponse} appels` }} />
+                        </div>
+                      </div>
                     ) : null}
                   </>
                 ) : (
@@ -1264,8 +1284,8 @@ export default async function FicheCommande({
                     ? rienAEncaisser ? `${estEchange?.sur_place ? "Remise" : retrait ? "Retirée" : "Livrée"} ${f.livree_le ? quand(f.livree_le, maintenant) : ""}. ${pourquoiRienAEncaisser} : rien à encaisser.`
                     : `${retrait ? "Retirée" : "Livrée"} ${f.livree_le ? quand(f.livree_le, maintenant) : ""} : ${formatePrix(f.total_millimes)} ${plusTard ? (solde ? "réglés" : `à régler ${direReglement(plusTard)}`) : payeeEnLigne ? "payés en ligne" : retrait ? "encaissés au comptoir" : "encaissés par le livreur"}.`
                     : f.statut === "refusee"
-                      ? `${(retrait ? LIBELLES_ORIGINE_NON_RETRAIT : LIBELLES_ORIGINE_REFUS)[f.refus_origine ?? ""] ?? statut}${f.refus_commentaire ? ` : ${f.refus_commentaire}` : ""}.${colisEnRetour ? "" : " Le stock est revenu."}`
-                      : `Motif : ${f.motif_annulation ?? "non précisé"}. Le stock est revenu.`}
+                      ? `${(retrait ? LIBELLES_ORIGINE_NON_RETRAIT : LIBELLES_ORIGINE_REFUS)[f.refus_origine ?? ""] ?? statut}${f.refus_commentaire ? ` : ${sansPoint(f.refus_commentaire)}` : ""}.${colisEnRetour ? "" : " Le stock est revenu."}`
+                      : `Motif : ${f.motif_annulation ? sansPoint(f.motif_annulation) : "non précisé"}. Le stock est revenu.`}
                 </p>
                 {/* Payée en ligne, puis annulée ou refusée (le paiement a pu arriver après) : à rembourser, puis le noter. */}
                 {payeeEnLigne && f.statut !== "livree" ? (

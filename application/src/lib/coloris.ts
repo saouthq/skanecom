@@ -69,6 +69,37 @@ const COLORIS: Record<string, string> = {
   "or rose": "#C9967E",
   titane: "#7D8085",
   transparent: "#E6E8EA",
+  // D'autres noms courants, en mode comme en bagagerie.
+  indigo: "#2B3A6B",
+  ivoire: "#F1EBDC",
+  "crème": "#EFE6D2",
+  "off white": "#F2EFE8",
+  olive: "#5A6340",
+  army: "#5C6147",
+  aqua: "#6FB5B8",
+  menthe: "#A9D3BE",
+  pin: "#2F4A3C",
+  magenta: "#A8265F",
+  fuchsia: "#C02A74",
+  saumon: "#E9A08A",
+  lilas: "#B9A3CC",
+  lavender: "#A89BC8",
+  platine: "#D3D1CB",
+  galets: "#A8A298",
+  angora: "#E2DACD",
+  brun: "#5A3A22",
+  bronze: "#80684A",
+  cuivre: "#B2704A",
+  "doré": "#B08D4F",
+  "dorée": "#B08D4F",
+  "argenté": "#B9BCC0",
+  "argentée": "#B9BCC0",
+  noire: "#1B1B1D",
+  blanche: "#F4F1EA",
+  grise: "#8A8D91",
+  bleue: "#2C5C8A",
+  verte: "#3E6B4B",
+  violette: "#5B4470",
 };
 
 /** Pastille neutre quand le coloris n'est pas encore cartographié : jamais un
@@ -76,10 +107,10 @@ const COLORIS: Record<string, string> = {
 const INCONNU = "#C9BCA6";
 
 /** Le nom tel quel, puis de moins en moins précis (« bleu nuit mat » →
- *  « bleu nuit » → « bleu ») : un coloris nommé librement garde au moins sa
+ *  « bleu nuit » → « bleu » ; « blanc/bleu » → « blanc ») : un coloris nommé librement garde au moins sa
  *  teinte de base. Rien de reconnu : `undefined`. */
 function teinte(nom: string): string | undefined {
-  const mots = nom.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const mots = nom.trim().toLowerCase().split(/[\s/&,]+/).filter(Boolean);
   for (let n = mots.length; n > 0; n--) {
     const t = COLORIS[mots.slice(0, n).join(" ")];
     if (t) return t;

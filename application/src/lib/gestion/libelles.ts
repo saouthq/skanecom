@@ -132,6 +132,18 @@ export function lienWhatsApp(numero: string, texte: string): string {
   return `https://wa.me/${numero.replace(/\D/g, "")}?text=${encodeURIComponent(texte)}`;
 }
 
+/** « … notre retard. » : ce qu'on cite dans une phrase laisse son point à la phrase. */
+export const sansPoint = (texte: string) => texte.trim().replace(/(?<!\.)\.$/, "");
+
+/** Après plusieurs appels manqués : le dernier message, avec le jour où ses articles retournent en vente. */
+export function messageDernierEssai(c: { prenom: string; boutique: string; numero: string; appels: number; limite: Date }): string {
+  const jour = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Tunis" }).format(c.limite);
+  return (
+    `Bonjour ${c.prenom}, ici ${c.boutique}. Nous vous avons appelé ${c.appels} fois pour votre commande ${c.numero}, sans vous joindre. ` +
+    `Répondez-nous ici avant ${jour} : sans nouvelles, nous l'annulerons et remettrons ses articles en vente. Merci.`
+  );
+}
+
 export function messageConfirmation(c: {
   prenom: string;
   boutique: string;

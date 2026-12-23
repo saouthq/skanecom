@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Prix } from "@/components/Prix";
 import { EnTetePage, initiales, styleAvatar } from "@/components/console/Coquille";
+import { demandeOption } from "@/components/console/OptionFermee";
 import { Icone, type NomIcone } from "@/components/console/Icone";
 import { clientSession, exigeMembre, type Role } from "@/lib/console/session";
 import { lieu } from "@/lib/commande";
@@ -15,7 +16,7 @@ import { lienModule, phraseModule, type ModuleAFinir } from "@/lib/gestion/modul
 import { PEUT_DECIDER_PRO } from "@/lib/gestion/pro";
 import { PEUT_CHIFFRER, PEUT_PREPARER } from "@/lib/gestion/devis";
 import { PEUT_MODERER } from "@/lib/gestion/avis";
-import { PEUT_PROMOUVOIR } from "@/lib/gestion/promotions";
+import { jourLisible, PEUT_PROMOUVOIR } from "@/lib/gestion/promotions";
 import { PEUT_PREVENIR } from "@/lib/gestion/reassort";
 import { PEUT_RELANCER } from "@/lib/gestion/paniers";
 import { duMois, enTnd, PEUT_FIXER, type Objectif } from "@/lib/gestion/objectif";
@@ -75,7 +76,7 @@ type Etat = {
     /** Les précommandes qui attendent leur arrivage (migration 88). */
     precommandes?: number;
   };
-  journee: { recues: number; livrees: number; refusees: number; recues_millimes: number | null; livrees_millimes: number | null };
+  journee: { recues: number; annulees?: number; livrees: number; refusees: number; recues_millimes: number | null; livrees_millimes: number | null };
   modules: { sav: number | null; devis: number | null; devis_finissent?: number | null; avis: number | null; comptes_pro: number | null; prix_barres?: number | null };
   stock: {
     ruptures: number;
@@ -224,6 +225,11 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
     ? await sb.rpc("gestion_modules_a_finir", { p_boutique_id: boutique.boutique_id })
     : { data: null };
   const aFinir = (maf ?? []) as ModuleAFinir[];
+  // Une option offerte qui finit, ou que SkanEcom vient de fermer : la direction l'apprenait par le journal (nadia N084).
+  const { data: opt } = DIRECTION.includes(boutique.role)
+    ? await sb.rpc("gestion_options_qui_finissent", { p_boutique_id: boutique.boutique_id })
+    : { data: null };
+  const options = (opt ?? []) as { libelle: string; jusqu_au: string | null; fermee: boolean }[];
   // Ce qui suit la commande : la carte mène à la plus ancienne, sur sa fiche.
   const suites = (lues ?? {}) as Partial<Record<CleSuite, { nombre: number; numero: string }>>;
   const tachesSuites: Tache[] = SUITES.flatMap(([cle, x]) => {
@@ -381,6 +387,15 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
       />
 
       {erreur ? <p className="message message-erreur" role="alert">{erreur.slice(0, 300)}</p> : null}
+      {options.map((o) => (
+        <p key={o.libelle + (o.jusqu_au ?? "")} className="message jd-option" role="note">
+          <span>
+            {o.fermee ? <><b>{o.libelle}</b> : votre formule SkanEcom n&apos;ouvre plus cette option. Rien n&apos;est effacé.</>
+              : <><b>{o.libelle}</b> : offert jusqu&apos;au {jourLisible(o.jusqu_au!, maintenant)}. Ensuite, l&apos;option se ferme ; rien n&apos;est effacé.</>}
+            {" "}<Link href={demandeOption(slug, boutique.nom, o.libelle)}>{o.fermee ? "Demander à la rouvrir" : "Demander à la garder"}</Link>
+          </span>
+        </p>
+      ))}
       {premiersPas ? <PremiersPas etapes={premiersPas} /> : null}
 
       {prochaine ? <ProchainAppel commande={prochaine.commande} appel={prochaine.appel} base={base} boutique={boutique.nom} maintenant={maintenant} /> : null}
@@ -463,7 +478,7 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
             <div>
               <dt>Reçues</dt>
               <dd>{e.journee.recues}</dd>
-              {e.journee.recues_millimes !== null ? <dd className="aide"><Prix millimes={e.journee.recues_millimes} /></dd> : null}
+              {e.journee.recues_millimes !== null ? <dd className="aide"><Prix millimes={e.journee.recues_millimes} />{e.journee.annulees ? `, sans ${e.journee.annulees > 1 ? `les ${e.journee.annulees} annulées` : "l'annulée"}` : ""}</dd> : null}
             </div>
             <div>
               <dt>Livrées</dt>

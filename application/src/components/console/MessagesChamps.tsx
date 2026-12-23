@@ -55,6 +55,11 @@ export function messageDuChamp(champ: Champ): string {
   if (champ instanceof HTMLInputElement) {
     // Dix quoi ? L'unité posée sur le champ (data-unite="jours") le dit.
     const unite = champ.dataset.unite ? ` ${champ.dataset.unite}` : "";
+    // « Au moins 2027-01-04 » : une date se dit comme on la lit.
+    if (champ.type === "date" && (v.rangeUnderflow || v.rangeOverflow)) {
+      const borne = new Date(`${v.rangeUnderflow ? champ.min : champ.max}T12:00:00Z`);
+      if (!Number.isNaN(borne.getTime())) return `${v.rangeUnderflow ? "Pas avant" : "Pas après"} le ${new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(borne)}.`;
+    }
     if (v.rangeUnderflow) return `Au moins ${nombre(champ.min)}${unite}.`;
     if (v.rangeOverflow) return `Au plus ${nombre(champ.max)}${unite}.`;
     if (v.stepMismatch) return "Un nombre entier, sans virgule.";

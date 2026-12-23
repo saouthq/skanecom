@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(28);
+select plan(31);
 
 create function pg_temp.prix(p text) returns text language sql as $$
   select prix_millimes || '/' || coalesce(prix_barre_millimes::text, '-') from public.variantes where id = tests.id(p) $$;
@@ -43,8 +43,13 @@ select isnt(pg_temp.prix('variante_a'), (select a from avant), 'le prix a baiss�
 -- Changer, retirer
 select is(public.gestion_dater_soldes(tests.id('A'), (tests.solde('Réveillon')).id, (now() at time zone 'Africa/Tunis')::date + 3) ->> 'dernier_jour', ((now() at time zone 'Africa/Tunis')::date + 3)::text, 'le dernier jour se change');
 select is(pg_temp.indice(format('select public.gestion_dater_soldes(tests.id(''A''), %L, %L)', (tests.solde('Réveillon')).id, (now() at time zone 'Africa/Tunis')::date - 1)), 'fin', 'jamais pour hier');
+reset role; select tests.anonyme();
+select is(public.promo_jusqu_au(tests.id('A'), tests.id('produit_a')), (now() at time zone 'Africa/Tunis')::date + 3, 'la vitrine dit ce dernier jour (nadia N092)');
+select is(public.promo_jusqu_au(tests.id('B'), tests.id('produit_a')), null, 'pas pour une autre boutique');
+reset role; select tests.connecte('proprio_a');
 select public.gestion_dater_soldes(tests.id('A'), (tests.solde('Réveillon')).id, null);
 select is((tests.solde('Réveillon')).fin, null, 'et se retire');
+select is(public.promo_jusqu_au(tests.id('A'), tests.id('produit_a')), null, 'la vitrine ne promet plus de date');
 reset role; select tests.connecte('prepa_a');
 select is(pg_temp.indice(format('select public.gestion_dater_soldes(tests.id(''A''), %L, null)', (tests.solde('Réveillon')).id)), 'role', 'la préparation n''y touche pas');
 reset role;

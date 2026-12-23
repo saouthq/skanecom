@@ -89,8 +89,10 @@ export default async function PageVisites({
   const baseEntonnoir = Math.max(1, parcours.entonnoir.visiteurs);
   const perte = plusGrandePerte(parcours.entonnoir);
   const c = v.courante;
-  const p = v.precedente;
-  if (!v.actif && c.visiteurs === 0 && p.visiteurs === 0) notFound();
+  // La période d'avant, mesurée en partie seulement : « +9 000 % » ne dirait rien.
+  const p = v.comparable ? v.precedente : { visiteurs: null, vues: null, commandes: null, conversion: null };
+  const depuis = v.depuis && v.depuis > v.du ? v.depuis : null;
+  if (!v.actif && c.visiteurs === 0 && v.precedente.visiteurs === 0) notFound();
   const max = Math.max(1, ...v.par_jour.map((j) => j.visiteurs));
   // Les sources, par nom (google.com et google.tn : Google), les plus nombreuses d'abord.
   const sources = [...v.sources.reduce((m, s) => m.set(nomSource(s.source), (m.get(nomSource(s.source)) ?? 0) + s.visiteurs), new Map<string, number>())]
@@ -103,7 +105,7 @@ export default async function PageVisites({
     <>
       <EnTetePage
         titre="Visites"
-        description={`Du ${JOUR.format(new Date(v.du))} au ${JOUR.format(new Date(v.au))} : qui passe sur la vitrine, d'où, sur quel appareil, et combien commandent.`}
+        description={`${depuis ? `Mesuré depuis le ${JOUR.format(new Date(depuis))}, jusqu'au` : `Du ${JOUR.format(new Date(v.du))} au`} ${JOUR.format(new Date(v.au))} : qui passe sur la vitrine, d'où, sur quel appareil, et combien commandent.`}
         actions={
           <nav className="segments tb-periodes" aria-label="Période">
             {PERIODES.map((n) => (
@@ -153,7 +155,7 @@ export default async function PageVisites({
             <article className="carte tb-chiffre">
               <p className="tb-libelle">Conversion</p>
               <p className="tb-valeur">{c.conversion != null ? CONVERSION.format(c.conversion) : pourcent(null)}</p>
-              <p className="tb-detail">des visiteurs commandent</p>
+              <p className="tb-detail">{parcours.entonnoir.commandee ? `${NOMBRE.format(parcours.entonnoir.commandee)} visiteur${parcours.entonnoir.commandee > 1 ? "s vus" : " vu"} jusqu'à la commande` : "des visiteurs commandent"}</p>
               <Evolution maintenant={c.conversion} avant={p.conversion} points />
             </article>
           </section>
@@ -350,7 +352,7 @@ export default async function PageVisites({
             <span>
               Compté sans cookie ni donnée personnelle : un visiteur n&apos;est reconnu que le temps d&apos;une journée, par une empreinte qui
               devient illisible le surlendemain. Les robots ne comptent pas, ni les navigateurs qui demandent à ne pas être suivis.
-              La conversion rapporte les commandes passées sur la vitrine aux visiteurs.
+              La conversion est la part des visiteurs vus jusqu&apos;à la commande ; une commande passée d&apos;un navigateur qui refuse le suivi n&apos;y entre pas.
             </span>
           </p>
         </div>

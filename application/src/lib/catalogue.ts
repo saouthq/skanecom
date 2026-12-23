@@ -178,6 +178,15 @@ export async function chargeProduit(boutiqueId: string, slug: string): Promise<P
   return (data as Produit | null) ?? null;
 }
 
+/** Le dernier jour d'un prix barré (« 2027-01-31 »), si l'opération en a un. Demandé pour un prix barré seulement ;
+ *  illisible, la fiche se passe de la date. */
+export async function promoJusquAu(boutiqueId: string, produit: Pick<Produit, "id" | "variantes">): Promise<string | null> {
+  if (!produit.variantes.some((v) => v.prix_barre_millimes && v.prix_barre_millimes > v.prix_millimes)) return null;
+  const { data, error } = await supabase.rpc("promo_jusqu_au", { p_boutique_id: boutiqueId, p_produit_id: produit.id });
+  if (error) console.error("promo_jusqu_au", error.message);
+  return typeof data === "string" ? data : null;
+}
+
 /** « Souvent achetés ensemble » (migration 51) : les pièces que les commandes
  *  de la boutique réunissent avec celles de `slugs`, les plus souvent d'abord,
  *  publiées et en stock. Une erreur ne coûte que la suggestion : rien. */

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
+import { OptionFermee } from "@/components/console/OptionFermee";
 import { OngletsPromotions } from "@/components/console/OngletsPromotions";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { quand } from "@/lib/gestion/libelles";
@@ -86,11 +87,12 @@ export default async function PrixBarres({
         description={
           ecran.actif
             ? "Les prix d'un rayon baissés d'un coup, l'ancien prix barré à côté. Le panier et la commande appliquent le nouveau prix tout de suite ; à la fin, les prix d'avant reviennent."
-            : "Votre formule n'ouvre plus les promotions : rien ne se lance plus. Une opération en cours garde ses prix jusqu'à son dernier jour, puis les rend ; sans dernier jour, c'est à vous de la terminer, ici."
+            : "Rien ne se lance plus. Une opération en cours garde ses prix jusqu'à son dernier jour, puis les rend ; sans dernier jour, c'est à vous de la terminer, ici."
         }
         actions={regle ? <a className="btn btn-primaire" href="#nouvelle"><Icone nom="etiquette" /> Nouvelle opération</a> : undefined}
       />
       <OngletsPromotions slug={slug} courant="prix-barres" />
+      {!ecran.actif ? <OptionFermee slug={slug} boutique={boutique.nom} option="Promotions" direction={direction} /> : null}
 
       {recherche.ok ? <p className="message message-succes mb-4" role="status">{recherche.ok}</p> : null}
       {recherche.erreur ? <p className="message message-erreur mb-4" role="alert">{recherche.erreur}</p> : null}
@@ -110,7 +112,7 @@ export default async function PrixBarres({
           <div className="vide cat-vide">
             <span className="vide-icone"><Icone nom="etiquette" taille={20} /></span>
             <strong>Aucune opération en cours</strong>
-            <p>{regle ? "Lancez-en une ci-dessous : vous voyez ce qu'elle change avant qu'elle change quoi que ce soit." : "La direction de la boutique les lance."}</p>
+            <p>{regle ? "Lancez-en une ci-dessous : vous voyez ce qu'elle change avant qu'elle change quoi que ce soit." : ecran.actif ? "La direction de la boutique les lance." : "Elles se lancent de nouveau dès que l'option rouvre."}</p>
           </div>
         ) : (
           <ul className="pm-liste" role="list">
@@ -195,6 +197,7 @@ export default async function PrixBarres({
               <ul className="pb-exemples" role="list">
                 {apercu.exemples.map((x) => (
                   <li key={x.avant}>
+                    {x.nom ? <span className="pb-exemple-nom">{x.nom}</span> : null}
                     <s className="tabular-nums">{formateMontant(x.avant)}</s>
                     <span aria-hidden="true">→</span><span className="sr-only">devient</span>
                     <b className="tabular-nums">{formateMontant(x.apres)} TND</b>

@@ -159,7 +159,8 @@ export type ApercuPrix = {
   declinaisons: number;
   deja_soldees: number;
   produits: number;
-  exemples: { avant: number; apres: number }[];
+  /** Un article par exemple, à ce prix-là. */
+  exemples: { nom?: string | null; avant: number; apres: number }[];
 };
 
 /** « jusqu'au 31 décembre inclus », « jusqu'à ce soir, minuit ». `aujourdhui` : le jour de Tunis. */

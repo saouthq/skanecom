@@ -17,7 +17,7 @@ import { Bulle } from "@/components/Icones";
 import { rassurances } from "@/components/Rassurances";
 import { contactVente } from "@/components/ContactProduit";
 import { cadre as chargeCadre, marqueAffichee, paiementsDe, type Cadre } from "@/lib/boutique";
-import { achetesEnsemble, chargeProduit, listeProduits, lotsDesProduits, prixDepuis, produitRetire, varianteParDefaut, type Produit } from "@/lib/catalogue";
+import { achetesEnsemble, chargeProduit, listeProduits, lotsDesProduits, prixDepuis, produitRetire, promoJusquAu, varianteParDefaut, type Produit } from "@/lib/catalogue";
 import type { Lot } from "@/lib/lots";
 import { photosDeLaFiche, photosProduit } from "@/lib/photos";
 import { balisesProduit, filLd, partageFiche, produitLd, scriptLd } from "@/lib/seo";
@@ -137,7 +137,7 @@ export default async function FicheProduit({ params }: Params) {
      avis) ; les pièces que les commandes réunissent avec celle-ci (réglage
      catalogue.achetes_ensemble) — elles ne se répètent pas dans les voisins. */
   const parRang = gabarit === "technique" ? 5 : 4;
-  const [liste, avis, ensemble, lots, conseils] = await Promise.all([
+  const [liste, avis, ensemble, lots, conseils, promoJusquA] = await Promise.all([
     listeProduits(cadre.boutique.id, rayon ? { rayon: rayon.slug } : {}, "selection", 1, cadre.achetesEnsemble ? 2 * parRang + 1 : parRang + 1),
     cadre.avis ? chargeAvis(cadre.boutique.id, produit.id) : Promise.resolve(null),
     cadre.achetesEnsemble ? achetesEnsemble(cadre.boutique.id, [produit.slug], parRang) : Promise.resolve([]),
@@ -145,6 +145,7 @@ export default async function FicheProduit({ params }: Params) {
     cadre.promotions && !cadre.siteVitrine ? lotsDesProduits(cadre.boutique.id, [produit.slug]) : Promise.resolve([] as Lot[]),
     // Les conseils qui citent cette fiche (migration …_conseils).
     cadre.conseils > 0 ? conseilsCitant(cadre.boutique.id, { produit: produit.slug }) : Promise.resolve([]),
+    cadre.prixBarres && !cadre.prixMasques ? promoJusquAu(cadre.boutique.id, produit) : Promise.resolve(null),
   ]);
   const dejaProposes = new Set([produit.id, ...ensemble.map((p) => p.id)]);
   const voisins = liste.produits.filter((p) => !dejaProposes.has(p.id)).slice(0, parRang);
@@ -166,9 +167,9 @@ export default async function FicheProduit({ params }: Params) {
       {balisesProduit(cadre, produit).map((b) => <meta key={b.propriete} property={b.propriete} content={b.contenu} />)}
       {filStructure ? <script type="application/ld+json" dangerouslySetInnerHTML={scriptLd(filStructure)} /> : null}
       {gabarit === "technique" ? (
-        <FicheTechnique cadre={cadre} produit={produit} fil={fil} avis={avis} lots={lots} />
+        <FicheTechnique cadre={cadre} produit={produit} fil={fil} avis={avis} lots={lots} promoJusquA={promoJusquA} />
       ) : (
-        <FicheEditoriale cadre={cadre} produit={produit} fil={fil} avis={avis} lots={lots} />
+        <FicheEditoriale cadre={cadre} produit={produit} fil={fil} avis={avis} lots={lots} promoJusquA={promoJusquA} />
       )}
 
       {lots.length > 0 ? (
@@ -242,7 +243,7 @@ function retourEtRefus(cadre: Cadre): string {
   return [t.produit.retourEtRefusTexte, t.produit.retractationTexte(identiteLegale(cadre).retractationJours), cadre.echanges].filter(Boolean).join(" ");
 }
 
-function FicheEditoriale({ cadre, produit, fil, avis, lots }: { cadre: Cadre; produit: Produit; fil: Etape[]; avis: Avis | null; lots: Lot[] }) {
+function FicheEditoriale({ cadre, produit, fil, avis, lots, promoJusquA }: { cadre: Cadre; produit: Produit; fil: Etape[]; avis: Avis | null; lots: Lot[]; promoJusquA: string | null }) {
   const origine = texte(cadre.theme.textes, "origine") || undefined;
   const description = champ(produit, "description");
   const lignes = rassurances(cadre).filter((r) => r.cle !== "rappel").slice(0, 3);
@@ -263,7 +264,7 @@ function FicheEditoriale({ cadre, produit, fil, avis, lots }: { cadre: Cadre; pr
             {marqueAffichee(produit.marque, cadre) ? <p className="etiquette">{marqueAffichee(produit.marque, cadre)}</p> : null}
             <h1>{champ(produit, "nom")}</h1>
             <ResumeAvis avis={avis} />
-            <FicheAchat gabarit="editorial" prixBarres={cadre.prixBarres} prixMasques={cadre.prixMasques} delaiJours={cadre.livraison.delaiJours} fermes={cadre.livraison.fermes} achatExpress={cadre.achatExpress} prevenirRetour={cadre.prevenirRetour} guidePointures={cadre.guidePointures} paiement={paiementsDe(cadre)}
+            <FicheAchat gabarit="editorial" prixBarres={cadre.prixBarres} promoJusquA={promoJusquA} prixMasques={cadre.prixMasques} delaiJours={cadre.livraison.delaiJours} fermes={cadre.livraison.fermes} achatExpress={cadre.achatExpress} prevenirRetour={cadre.prevenirRetour} guidePointures={cadre.guidePointures} paiement={paiementsDe(cadre)}
             partage={cadre.partage ? { boutique: cadre.boutique.nom } : null} contact={cadre.siteVitrine ? contactVente(cadre) : null} />
             <AppelLot lots={lots} />
 
@@ -325,7 +326,7 @@ function FicheEditoriale({ cadre, produit, fil, avis, lots }: { cadre: Cadre; pr
   );
 }
 
-function FicheTechnique({ cadre, produit, fil, avis, lots }: { cadre: Cadre; produit: Produit; fil: Etape[]; avis: Avis | null; lots: Lot[] }) {
+function FicheTechnique({ cadre, produit, fil, avis, lots, promoJusquA }: { cadre: Cadre; produit: Produit; fil: Etape[]; avis: Avis | null; lots: Lot[]; promoJusquA: string | null }) {
   const conseil = lienConseil(cadre, champ(produit, "nom"));
   const description = champ(produit, "description");
   const rayon = produit.categorie ? champ(produit.categorie, "nom") : null;
@@ -343,7 +344,7 @@ function FicheTechnique({ cadre, produit, fil, avis, lots }: { cadre: Cadre; pro
           <ResumeAvis avis={avis} />
           <SpecsVariante mode="ref" />
           <SpecsVariante mode="cles" />
-          <FicheAchat gabarit="technique" prixBarres={cadre.prixBarres} prixMasques={cadre.prixMasques} delaiJours={cadre.livraison.delaiJours} fermes={cadre.livraison.fermes} achatExpress={cadre.achatExpress} prevenirRetour={cadre.prevenirRetour} guidePointures={cadre.guidePointures} paiement={paiementsDe(cadre)}
+          <FicheAchat gabarit="technique" prixBarres={cadre.prixBarres} promoJusquA={promoJusquA} prixMasques={cadre.prixMasques} delaiJours={cadre.livraison.delaiJours} fermes={cadre.livraison.fermes} achatExpress={cadre.achatExpress} prevenirRetour={cadre.prevenirRetour} guidePointures={cadre.guidePointures} paiement={paiementsDe(cadre)}
             partage={cadre.partage ? { boutique: cadre.boutique.nom } : null} contact={cadre.siteVitrine ? contactVente(cadre) : null} />
           <AppelLot lots={lots} />
 

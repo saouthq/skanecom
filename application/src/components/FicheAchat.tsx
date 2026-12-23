@@ -69,6 +69,7 @@ export function FicheAchat({
   contact = null,
   paiement = "livraison",
   prixMasques = false,
+  promoJusquA = null,
 }: {
   /** Les moyens de paiement de la boutique (paiementsDe) : la phrase d'une précommande en dépend. */
   paiement?: Paiements;
@@ -95,6 +96,8 @@ export function FicheAchat({
   /** Réglage `vitrine.prix_masques` d'un site vitrine : ni prix ni stock, le
    *  visiteur demande. */
   prixMasques?: boolean;
+  /** Le dernier jour du prix barré (AAAA-MM-JJ), s'il en a un. */
+  promoJusquA?: string | null;
 }) {
   /* L'état de la déclinaison est PARTAGÉ (SelectionVariante.tsx) : le pavé de
      caractéristiques vit ailleurs dans la page et doit suivre le même choix,
@@ -262,6 +265,7 @@ export function FicheAchat({
           {variante ? <Prix millimes={variante.prix_millimes} fort /> : null}
           {technique && variante ? <span className="ttc">{t.produit.ttc}</span> : null}
           {prixBarre ? <s className="prix-barre">{formatePrix(prixBarre)}</s> : null}
+          {prixBarre && promoJusquA ? <span className="fiche-promo-fin">{t.produit.jusquAu(jourPrevu(promoJusquA))}</span> : null}
         </div>
       )}
 

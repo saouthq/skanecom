@@ -92,7 +92,7 @@ select is(pg_temp.dit('{"genre": "retard"}'), 'ok', 'toujours rien : il peut le 
 reset role;
 update public.commandes set statut = 'livree', statut_paiement = 'paye' where id = tests.id('commande_a');
 select tests.connecte('client_a');
-select is(pg_temp.lue() -> 'peut_dire', '["non_recue"]'::jsonb, 'livrée : « je ne l''ai pas reçue », et pas d''échange, le réglage est éteint');
+select is(pg_temp.lue() -> 'peut_dire', '["non_recue", "message"]'::jsonb, 'livrée : « je ne l''ai pas reçue », un message, et pas d''échange, le réglage est éteint');
 select throws_ok($$ select public.demander_suivie(tests.id('A'), 'X', '20000001', '{}') $$, '42501', null, 'la porte sans compte est réservée au serveur');
 reset role; select tests.service();
 select is(public.demander_suivie(tests.id('A'), pg_temp.num(), '29999999', '{"genre": "non_recue"}') ->> 'raison', 'introuvable', 'un autre téléphone : introuvable');

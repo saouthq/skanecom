@@ -7,6 +7,7 @@ import { Icone } from "@/components/console/Icone";
 import { BoutonCopier } from "@/components/console/BoutonCopier";
 import { OuvrirDetails } from "@/components/console/OuvrirDetails";
 import { FormCodePromo } from "@/components/console/FormCodePromo";
+import { OptionFermee } from "@/components/console/OptionFermee";
 import { OngletsPromotions } from "@/components/console/OngletsPromotions";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { quand } from "@/lib/gestion/libelles";
@@ -65,11 +66,12 @@ export default async function Promotions({
         description={
           liste.actif
             ? "Des codes à donner — en story, dans le colis, à une cliente fidèle : un pourcentage, un montant ou la livraison offerte. La base les vérifie à chaque commande ; une commande passée garde sa remise."
-            : "Le module est coupé : aucun code ne s'applique plus. Ils restent ici, avec ce qu'ils ont rapporté."
+            : "Aucun code promo ne s'applique plus ; ils restent ici, avec ce qu'ils ont rapporté. Les avoirs de vos clients valent toujours."
         }
         actions={regle ? <OuvrirDetails cible="nouveau" className="btn btn-primaire"><Icone nom="etiquette" /> Nouveau code</OuvrirDetails> : undefined}
       />
       <OngletsPromotions slug={slug} courant="codes" />
+      {!liste.actif ? <OptionFermee slug={slug} boutique={boutique.nom} option="Promotions" direction={PEUT_PROMOUVOIR.includes(boutique.role)} /> : null}
 
       {recherche.ok ? <p className="message message-succes mb-4" role="status">{recherche.ok}</p> : null}
       {recherche.erreur ? <p className="message message-erreur mb-4" role="alert">{recherche.erreur}</p> : null}
@@ -106,7 +108,7 @@ export default async function Promotions({
           <div className="vide cat-vide">
             <span className="vide-icone"><Icone nom="etiquette" taille={20} /></span>
             <strong>Aucun code en cours</strong>
-            <p>{regle ? "Créez-en un ci-dessus : il vaut dès son premier jour." : "La direction de la boutique les crée."}</p>
+            <p>{regle ? "Créez-en un ci-dessus : il vaut dès son premier jour." : liste.actif ? "La direction de la boutique les crée." : "Ils se créent de nouveau dès que l'option rouvre."}</p>
           </div>
         ) : (
           <ul className="pm-liste" role="list">

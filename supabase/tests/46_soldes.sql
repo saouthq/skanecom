@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(30);
+select plan(31);
 
 create function tests.indice(p_sql text) returns text
 language plpgsql as $$
@@ -74,6 +74,7 @@ select results_eq($$ select e ->> 'prix_barres', (select r ->> 'nom' from jsonb_
 select results_eq($$ select (a ->> 'declinaisons')::integer, (a ->> 'produits')::integer, a #>> '{exemples,0,apres}'
                        from (select public.gestion_apercu_soldes(tests.id('A'), tests.id('cat_a'), 30) a) x $$,
   $$ values (2, 2, '132000') $$, 'l''aperçu : la valise et la petite cabine du sous-rayon, et leur prix remisé');
+select ok(coalesce(public.gestion_apercu_soldes(tests.id('A'), tests.id('cat_a'), 30) #>> '{exemples,0,nom}', '') <> '', 'l''exemple nomme son article');
 select is((pg_temp.lance('Soldes d''automne', 'cat_a', 30) ->> 'declinaisons')::integer, 2, 'lancée : deux déclinaisons remisées');
 select results_eq($$ select pg_temp.prix('variante_a'), pg_temp.prix('v_cabine'), pg_temp.prix('v_trousse') $$,
   $$ values ('132000/189000', '66000/95000', '8500/-') $$,

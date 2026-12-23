@@ -60,9 +60,9 @@ comment on column public.commandes.consigne_livreur is
 select pg_temp.retouche('private.demande_refusee(public.commandes, text)',
   'when exists (select 1 from public.commande_demandes d', 'when p_genre <> ''message'' and exists (select 1 from public.commande_demandes d',
   $x$    else 'genre' end;$x$,
-  $x$    -- Un message : tant que la commande est en cours, si aucun bouton ne le dit mieux.
+  $x$    -- Un message : tant que la commande est en cours, et le mois qui suit sa livraison, si aucun bouton ne le dit mieux.
     when p_genre = 'message' then case
-      when p_c.sur_place or p_c.statut not in ('recue', 'a_arbitrer', 'confirmee', 'expediee') then 'etape'
+      when p_c.sur_place or p_c.statut in ('refusee', 'annulee') or (p_c.statut = 'livree' and coalesce(p_c.livree_at, '-infinity') < now() - interval '30 days') then 'etape'
       when private.demande_refusee(p_c, 'relance') is null or private.demande_refusee(p_c, 'retard') is null then 'autre' end
     else 'genre' end;$x$);
 

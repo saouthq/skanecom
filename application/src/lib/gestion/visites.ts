@@ -16,6 +16,9 @@ export type Visites = {
   actif: boolean;
   du: string;
   au: string;
+  /** Le premier jour mesuré ; `comparable` : la période d'avant l'a été en entier (…_visites_mesurees_depuis). */
+  depuis: string | null;
+  comparable: boolean | null;
   courante: ResumeVisites;
   precedente: ResumeVisites;
   par_jour: { jour: string; visiteurs: number; vues: number; commandes: number }[];

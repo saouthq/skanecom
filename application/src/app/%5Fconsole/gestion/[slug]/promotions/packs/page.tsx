@@ -5,6 +5,7 @@ import { EnTetePage } from "@/components/console/Coquille";
 import { Confirmation } from "@/components/console/Confirmation";
 import { Icone } from "@/components/console/Icone";
 import { FormLot } from "@/components/console/FormLot";
+import { OptionFermee } from "@/components/console/OptionFermee";
 import { OngletsPromotions } from "@/components/console/OngletsPromotions";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { formateMontant } from "@/lib/prix";
@@ -53,11 +54,12 @@ export default async function Lots({
         description={
           ecran.actif
             ? "Des produits vendus ensemble à un prix : la tenue complète, le coffret, la paire de valises. La fiche de chacun propose le pack, le panier l'applique dès qu'il réunit les pièces, le client choisit sa taille."
-            : "Le module est coupé : aucun pack ne s'applique plus. Ils restent ici, avec ce qu'ils ont vendu."
+            : "Aucun pack ne s'applique plus ; ils restent ici, avec ce qu'ils ont vendu."
         }
         actions={regle ? <a className="btn btn-primaire" href="#nouveau"><Icone nom="etiquette" /> Nouveau pack</a> : undefined}
       />
       <OngletsPromotions slug={slug} courant="packs" />
+      {!ecran.actif ? <OptionFermee slug={slug} boutique={boutique.nom} option="Promotions" direction={PEUT_PROMOUVOIR.includes(boutique.role)} /> : null}
 
       {recherche.ok ? <p className="message message-succes mb-4" role="status">{recherche.ok}</p> : null}
       {recherche.erreur ? <p className="message message-erreur mb-4" role="alert">{recherche.erreur}</p> : null}
@@ -68,7 +70,7 @@ export default async function Lots({
           <div className="vide cat-vide">
             <span className="vide-icone"><Icone nom="etiquette" taille={20} /></span>
             <strong>Aucun pack en vente</strong>
-            <p>{regle ? "Composez-en un ci-dessous : il paraît sur la vitrine d'ici cinq minutes, le panier l'applique aussitôt." : "La direction de la boutique les compose."}</p>
+            <p>{regle ? "Composez-en un ci-dessous : il paraît sur la vitrine d'ici cinq minutes, le panier l'applique aussitôt." : ecran.actif ? "La direction de la boutique les compose." : "Ils se composent de nouveau dès que l'option rouvre."}</p>
           </div>
         ) : (
           <ul className="pm-liste" role="list">

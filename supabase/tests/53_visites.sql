@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(23);
+select plan(25);
 
 create function tests.indice(p_sql text) returns text
 language plpgsql as $$
@@ -96,6 +96,14 @@ select results_eq($$ select (x #>> '{courante,visiteurs}')::int, (x #>> '{couran
 select is((public.gestion_visites(tests.id('A'), 7) #>> '{courante,commandes}')::int,
   (select count(*)::int from public.commandes where boutique_id = tests.id('A') and origine = 'vitrine'),
   'les commandes passées sur la vitrine pendant la période, pour la conversion');
+-- Mesuré d'aujourd'hui : les commandes d'avant ne se rapportent pas aux visiteurs du jour (nadia N090).
+reset role;
+update public.commandes set created_at = now() - interval '3 days' where boutique_id = tests.id('A') and id = (select id from public.commandes where boutique_id = tests.id('A') and origine = 'vitrine' limit 1);
+select tests.connecte('proprio_a');
+select results_eq($$ select x ->> 'depuis', x ->> 'comparable', (x #>> '{courante,conversion}')::numeric <= 1 from (select public.gestion_visites(tests.id('A'), 30) as x) t $$,
+  $$ select ((now() at time zone 'Africa/Tunis')::date)::text, 'false', true $$, 'mesuré depuis aujourd''hui, sans période d''avant, jamais plus de 100 %');
+select is((public.gestion_visites(tests.id('A'), 30) #>> '{courante,commandes}')::int,
+  (select count(*)::int from public.commandes where boutique_id = tests.id('A') and origine = 'vitrine') - 1, 'une commande d''avant la mesure ne compte pas');
 select results_eq($$ select x ->> 'slug', (x ->> 'vues')::int from jsonb_array_elements(public.gestion_visites(tests.id('A'), 7) -> 'produits') x $$,
   $$ values ('valise-cabine'::text, 1) $$, 'les produits les plus vus, par leur nom');
 

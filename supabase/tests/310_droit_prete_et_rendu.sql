@@ -71,6 +71,7 @@ select is((select x -> 'prets' from jsonb_array_elements(public.console_sante(te
 select tests.connecte('proprio_a');
 select is((select x ->> 'jusqu_au' from jsonb_array_elements(public.gestion_abonnement(tests.id('A')) -> 'droits') x where x ->> 'code' = 'module.sav'),
   pg_temp.auj()::text, 'le commerçant aussi, dans son Abonnement');
+select ok(public.gestion_options_qui_finissent(tests.id('A')) @> jsonb_build_array(jsonb_build_object('libelle', 'Service après-vente', 'jusqu_au', pg_temp.auj(), 'fermee', false)), 'et « Aujourd''hui » le prévient');
 select throws_ok('select public.droits_prets_finir()', '42501', null, 'il ne referme rien lui-même');
 reset role;
 
@@ -82,6 +83,11 @@ select is(public.droits_prets_finir(), '{"faits": 1, "boutiques": ["essai-a"]}':
 select is(public.droits_prets_finir() ->> 'faits', '0', 'une seule fois');
 reset role;
 select ok(not pg_temp.actif('sav'), 'son module est coupé');
+select tests.connecte('proprio_a');
+select ok(public.gestion_options_qui_finissent(tests.id('A')) @> '[{"libelle": "Service après-vente", "fermee": true}]', 'le commerçant l''apprend sans fouiller le journal (nadia N084)');
+select tests.connecte('prepa_a');
+select throws_ok($$ select public.gestion_options_qui_finissent(tests.id('A')) $$, '42501', null, 'la préparation n''a rien à y faire');
+reset role;
 select ok(not exists (select 1 from plateforme.droits_boutique where boutique_id = tests.id('A')), 'plus aucun écart à la formule');
 select is((select apres ->> 'fin_du_pret' from plateforme.journal_audit where boutique_id = tests.id('A') and action = 'boutique.droits' order by id desc limit 1), 'true', 'le journal dit la fin du prêt');
 select is(pg_temp.pose(pg_temp.essentiel() || array['module.sav']) -> 'modules_rallumes', '["sav"]'::jsonb, 'prêté de nouveau, le module revient avec lui');

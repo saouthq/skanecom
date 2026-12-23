@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   ETAPES, LIBELLES_CANAL, LIBELLES_ORIGINE_NON_RETRAIT, LIBELLES_ORIGINE_REFUS, LIBELLES_RESULTAT, LIBELLES_ROLE, LIBELLES_STATUT, PEUT_CONFIRMER,
-  age, libelleStatut, lienAppel, lienWhatsApp, messageConfirmation, messagePrete, messageRefus, quand, telephoneLisible,
-} from "@/lib/gestion/libelles";
+  age, libelleStatut, lienAppel, lienWhatsApp, messageConfirmation, messagePrete, messageRefus, quand, telephoneLisible, messageDernierEssai, sansPoint } from "@/lib/gestion/libelles";
 
 /* Les mots du backoffice et ses petits outils : statuts, dates à l'heure de
    Tunis, âge d'une commande, téléphones tunisiens, messages WhatsApp. */
@@ -262,5 +261,20 @@ describe("messageRefus — les refus de la base, dits pour l'équipe", () => {
   test("un autre refus garde le message de la base", () => {
     expect(messageRefus("stock", "Stock insuffisant")).toBe("Stock insuffisant");
     expect(messageRefus(undefined, "Erreur")).toBe("Erreur");
+  });
+});
+
+describe("trois appels sans réponse", () => {
+  test("le dernier message dit les appels, la commande et le jour où ses articles retournent en vente", () => {
+    const m = messageDernierEssai({ prenom: "Zohra", boutique: "Dar Ayadi", numero: "DAR-2027-00041", appels: 3, limite: new Date("2027-01-09T09:00:00Z") });
+    expect(m).toContain("Bonjour Zohra, ici Dar Ayadi.");
+    expect(m).toContain("3 fois pour votre commande DAR-2027-00041");
+    expect(m).toContain("avant samedi 9 janvier");
+  });
+
+  test("une phrase reprise dans une autre perd son point, jamais ses points de suspension", () => {
+    expect(sansPoint("Pas avant 17 h. ")).toBe("Pas avant 17 h");
+    expect(sansPoint("À voir...")).toBe("À voir...");
+    expect(sansPoint("Demain")).toBe("Demain");
   });
 });
