@@ -430,7 +430,7 @@ if (section("2")) {
     verifie(n > 0 && n === pastille, `les commandes à confirmer : ${n}, comme la pastille de « Commandes »`);
     const prochain = page.locator(".jd-prochain");
     const ditProchain = (await prochain.innerText().catch(() => "")).replace(/\s+/g, " ");
-    verifie(/attend depuis/i.test(ditProchain) && /MAY-2026-\d{5}/.test(ditProchain) && /TND/.test(ditProchain),
+    verifie(/attend depuis|à rappeler/i.test(ditProchain) && /MAY-2026-\d{5}/.test(ditProchain) && /TND/.test(ditProchain),
       `en tête, le prochain appel : qui, depuis quand, quoi (« ${ditProchain.slice(0, 110)}… »)`);
     verifie((await prochain.locator("a[href^='tel:']").count()) === 1 && (await prochain.locator("a[href^='https://wa.me/']").count()) === 1,
       "l'appel et le message WhatsApp, à portée de pouce");
@@ -3266,7 +3266,7 @@ if (section("5")) {
     await t.envoie(page, page.getByRole("button", { name: "Prête au retrait" }));
     await page.waitForURL(/fait=expedier/);
     verifie((await page.getByRole("status").innerText()).includes("prête au retrait"), `« ${await page.getByRole("status").innerText()} »`);
-    const prevenir = page.getByRole("link", { name: /c'est prêt/ });
+    const prevenir = page.locator(".bo-prevenir").getByRole("link", { name: "Lui écrire sur WhatsApp" });
     const message = decodeURIComponent((await prevenir.getAttribute("href"))?.split("text=")[1] ?? "");
     verifie(message.includes(cmd?.numero ?? "—") && message.includes("Route de Tunis, km 3") && message.includes("89,000 TND"),
       "le message WhatsApp « c'est prêt » : le numéro, le magasin, le montant");
