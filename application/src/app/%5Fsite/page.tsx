@@ -4,7 +4,7 @@ import { clientService } from "@/lib/console/service";
 import { adresseGestion } from "@/lib/console/portes";
 import { adresseReferencable } from "@/lib/seo";
 import { typographie } from "@/lib/typographie";
-import { adresseHote, comparatif, contenuSite, hoteSite, prixFormule, reponsePrix, reserveA, structureSite, type ContenuSite } from "@/lib/site";
+import { adresseHote, comparatif, contenuSite, hoteSite, prixFormule, prixFormuleTtc, reponsePrix, reserveA, structureSite, type ContenuSite } from "@/lib/site";
 import { contenuEnCache } from "@/lib/site-cache";
 import { ApercuVivant } from "@/components/site/ApercuVivant";
 import { FormulaireSite } from "@/components/site/FormulaireSite";
@@ -304,7 +304,7 @@ export default async function PageSite() {
                     <li key={f.code} className="sp-formule" data-mise-en-avant={i === 1 ? "" : undefined}>
                       <h3>{f.nom}</h3>
                       {f.description ? <p className="sp-formule-pour">{f.description}</p> : null}
-                      <p className="sp-formule-prix">{prix ?? "Prix donné au premier appel"}</p>
+                      <p className="sp-formule-prix">{prix ?? "Prix donné au premier appel"}{prix ? <small>{prixFormuleTtc(f.prix_mensuel_millimes)}</small> : null}</p>
                       <p className="sp-formule-compte">{f.droits.length} fonction{f.droits.length > 1 ? "s" : ""} en plus de la boutique</p>
                       <a className="sp-bouton sp-bouton-trait sp-bouton-bloc" href="#demander">En parler</a>
                     </li>

@@ -90,9 +90,14 @@ function reinitialiser() {
   coupees = new Set();
   const c1 = { id: "00000000-0000-4000-8888-000000000001", ref: "menuiserie", raison_sociale: "Menuiserie du Lac", identifiant: "1234567 a/M/000" };
   const c2 = { id: "00000000-0000-4000-8888-000000000002", ref: "atelier", raison_sociale: "Atelier d'essai SARL", identifiant: "7654321B/A/000" };
+  // Un même matricule porté par deux clients, écrit autrement (l'erreur de saisie que la console doit montrer),
+  // et une cliente sans matricule, qui ne se retrouve que par son nom.
+  const c3 = { id: "00000000-0000-4000-8888-000000000003", ref: "pins", raison_sociale: "Librairie des Pins", identifiant: "2468135C/A/M/000" };
+  const c4 = { id: "00000000-0000-4000-8888-000000000004", ref: "pins-distribution", raison_sociale: "Pins Distribution", identifiant: "2468135/c-am 000" };
+  const c5 = { id: "00000000-0000-4000-8888-000000000005", ref: "gharbi", raison_sociale: "Nadia Gharbi", identifiant: null, nature: "particulier" };
   etat = {
     numero: 4,
-    clients: [c1, c2].map((c) => ({ ...c, nature: "societe", pays: "TN", devise: "TND" })),
+    clients: [c1, c2, c3, c4, c5].map((c) => ({ nature: "societe", ...c, pays: "TN", devise: "TND" })),
     factures: [
       { id: "00000000-0000-4000-8888-0000000000f1", ref: "f1", numero: "FAC-2026-001", client: c1.id, datePiece: jour(-46), echeance: jour(-16), net: 1_073_190, objet: "Mise en place de la boutique" },
       { id: "00000000-0000-4000-8888-0000000000f2", ref: "f2", numero: "FAC-2026-002", client: c2.id, datePiece: jour(-35), echeance: jour(-5), net: 250_000, objet: "Abonnement mensuel" },
@@ -141,6 +146,8 @@ function situation(c) {
   };
 }
 
+// Courte exprès : la console doit tourner les pages.
+const PAGE_CLIENTS = 3;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const json = (res, statut, corps) =>
   res.writeHead(statut, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }).end(JSON.stringify(corps));
@@ -165,11 +172,15 @@ async function api(req, res, url) {
   if (m[2] === "/contrats" || m[2].startsWith("/contrats/")) return contrats(req, res, m[2], q);
   if (req.method !== "GET") return json(res, 404, { motif: "Introuvable" });
 
-  // S1. Les clients, par leur matricule (espaces et casse ignorés).
+  // S1. Les clients, par leur matricule (espaces et casse ignorés, pas les barres), ou tous, par ordre
+  // alphabétique et page par page (curseur « apres »).
   if (m[2] === "/clients") {
     const cherche = q.has("identifiant") ? normal(q.get("identifiant")) : null;
-    const clients = etat.clients.filter((c) => cherche === null || normal(c.identifiant) === cherche).map(ficheClient);
-    return json(res, 200, { clients, suite: null });
+    const tous = etat.clients.filter((c) => cherche === null || (c.identifiant && normal(c.identifiant) === cherche))
+      .sort((a, b) => a.raison_sociale.localeCompare(b.raison_sociale, "fr"));
+    const debut = q.has("apres") ? tous.findIndex((c) => c.id === q.get("apres")) + 1 : 0;
+    const page = tous.slice(debut, debut + PAGE_CLIENTS);
+    return json(res, 200, { clients: page.map(ficheClient), suite: debut + PAGE_CLIENTS < tous.length ? page.at(-1).id : null });
   }
   // S3. La situation d'un client.
   const s = /^\/clients\/([^/]+)\/situation$/.exec(m[2]);

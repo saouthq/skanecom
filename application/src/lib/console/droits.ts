@@ -5,6 +5,8 @@
    écart pour cette boutique, ce qui est ouvert au bout du compte).
    ========================================================================== */
 
+import type { Offre } from "./formules";
+
 export type DroitBoutique = {
   code: string; genre: "reglage" | "module"; groupe: string; libelle: string; description: string | null;
   disponible: boolean;
@@ -18,6 +20,12 @@ export type DroitBoutique = {
 export type DonneesDroits = {
   formule: { code: string; nom: string; prix: number | null } | null;
   prix_boutique: number | null;
+  /** Son prix a été convenu tout compris (prix_boutique en est le hors taxe). */
+  prix_ttc?: number | null;
+  /** La date convenue de sa première facture. */
+  premiere_le?: string | null;
+  /** Ce qu'elle paie, au bout du compte (private.offre_de) ; null pour une démonstration. */
+  offre?: Offre | null;
   droits: DroitBoutique[];
 };
 

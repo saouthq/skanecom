@@ -25,7 +25,7 @@ select public.console_lier_skanfact(tests.id('admin_plateforme'), tests.id('A'),
 select public.console_garder_contrat(tests.id('admin_plateforme'), tests.id('A'), '00000000-0000-4000-8888-0000000000c1', 'Abonnement');
 select is(public.console_offre(tests.id('admin_plateforme'), tests.id('A')) -> 'prochaine_le', 'null'::jsonb, 'contrat suivi, pas encore lu : aucune date inventée');
 select public.console_noter_echeance(tests.id('A'), '00000000-0000-4000-8888-0000000000c1', '2027-01-01', 'mois');
-select is(public.console_offre(tests.id('admin_plateforme'), tests.id('A')), '{"formule": "Essentiel", "prix": 49000, "prochaine_le": "2027-01-01", "periode": "mois"}'::jsonb, 'l''offre : formule, prix, prochaine facture');
+select is(public.console_offre(tests.id('admin_plateforme'), tests.id('A')), '{"formule": "Essentiel", "prix": 49000, "ttc": 58310, "ttc_fixe": false, "prochaine_le": "2027-01-01", "convenue": false, "periode": "mois"}'::jsonb, 'l''offre : formule, prix, prochaine facture');
 select public.console_noter_echeance(tests.id('A'), gen_random_uuid(), '2030-01-01', 'mois');
 select is(public.console_offre(tests.id('admin_plateforme'), tests.id('A')) ->> 'prochaine_le', '2027-01-01', 'l''échéance d''un autre contrat ne compte pas');
 select throws_ok(format($$ select public.console_noter_echeance(%L, '00000000-0000-4000-8888-0000000000c1', '2027-01-01', 'semaine') $$, tests.id('A')), '23514', null, 'une période inconnue, refusée');

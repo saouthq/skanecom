@@ -27,7 +27,7 @@ type Donnees = {
   au_nom_de: string;
   /** Sa formule, son prix, sa prochaine facture (la direction seule les lit). */
   offre?: Offre | null;
-  accords: { version: number; qui: string; au_nom_de: string; le: string; formule: string | null; prix: number | null }[];
+  accords: { version: number; qui: string; au_nom_de: string; le: string; formule: string | null; prix: number | null; ttc?: number | null }[];
 };
 
 export default async function PageConditions({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ ok?: string; erreur?: string }> }) {
@@ -68,7 +68,7 @@ export default async function PageConditions({ params, searchParams }: { params:
                 <div className="message cdt-offre">
                   <Icone nom="billet" taille={16} />
                   <span>
-                    {offre ? <><b>Votre abonnement</b> : {offre}.{d.offre?.prochaine_le ? ` Prochaine facture le ${jourLisible(d.offre.prochaine_le)}.` : " Aucune facture n'est encore programmée : SkanEcom vous dira la date avant."}</>
+                    {offre ? <><b>Votre abonnement</b> : {offre}.{d.offre?.prochaine_le ? ` ${d.offre.convenue ? "Première" : "Prochaine"} facture le ${jourLisible(d.offre.prochaine_le)}.` : " Aucune facture n'est encore programmée : SkanEcom vous dira la date avant."}</>
                       : <><b>Votre prix n&apos;est pas encore fixé.</b> Demandez-le à SkanEcom avant d&apos;accepter : <Link href={`/gestion/${slug}/assistance/nouveau`}>écrire à l&apos;assistance</Link>.</>}
                   </span>
                 </div>

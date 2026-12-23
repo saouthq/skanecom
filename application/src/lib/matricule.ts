@@ -28,3 +28,20 @@ export function ecrituresDuMatricule(brut: string): string[] {
   const suite = [...m[3], ...(m[4] ? [m[4]] : [])];
   return [...new Set([brut.trim().toUpperCase(), lisible, [m[1], m[2], ...suite].join("/"), m[1] + m[2] + suite.join("")])];
 }
+
+/** Sa forme unique, pour comparer : chiffres et lettres seuls, en capitales. « 1234567/a/m/000 » → « 1234567AM000 ». */
+export const formeUnique = (brut: string): string => brut.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+/** Ce qui désigne l'entreprise dans un matricule, quelle que soit sa suite (« /A/M/000 », rien, un autre
+ *  établissement) : ses chiffres, sans zéro de tête, et sa lettre de contrôle. null si ce n'est pas un matricule. */
+export function noyauMatricule(brut: string | null | undefined): string | null {
+  // (« MF : 1234567/A/M/000 », recopié avec son étiquette)
+  const m = FORME.exec(formeUnique(brut ?? "").replace(/^(MF|TVA|MATRICULE|MATRICULEFISCAL)(?=\d)/, ""));
+  return m ? `${m[1].replace(/^0+/, "")}${m[2]}` : null;
+}
+
+/** Deux écritures du même matricule ? Fausse dès que l'une n'en est pas un. */
+export function memeMatricule(a: string | null | undefined, b: string | null | undefined): boolean {
+  const n = noyauMatricule(a);
+  return n !== null && n === noyauMatricule(b);
+}

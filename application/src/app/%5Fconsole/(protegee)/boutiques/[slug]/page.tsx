@@ -13,7 +13,7 @@ import { LIBELLES_ROLE } from "@/lib/gestion/libelles";
 import { formateMontant } from "@/lib/prix";
 import { detailComplet, libelleAction } from "@/lib/console/journal";
 import { hoteLocal } from "@/lib/console/etat";
-import { SANS_FORMULE, type DonneesFormules } from "@/lib/console/formules";
+import { SANS_FORMULE, prixDit, type DonneesFormules } from "@/lib/console/formules";
 import { initiales, styleAvatar } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { MiseEnPlace } from "@/components/console/MiseEnPlace";
@@ -109,6 +109,7 @@ export default async function FicheBoutique({ params, searchParams }: {
   const branchements = ((dbr ?? []) as { hote: string; type: string; branchement: Branchement | null }[])
     .filter((x) => x.type === "personnalise" && !hotePlateforme(x.hote) && x.branchement?.statut !== "actif");
   const droitsBoutique = (ddr ?? null) as DonneesDroits | null;
+  const sonPrix = prixDit(droitsBoutique?.offre ?? { prix: droitsBoutique?.prix_boutique ?? null });
   const ecarts = droitsBoutique ? resumeEcarts(droitsBoutique) : { ajoutes: 0, retires: 0 };
   const ouvertsBoutique = droitsBoutique ? droitsBoutique.droits.filter((x) => x.effectif).length : 0;
   const maintenant = new Date().getTime();
@@ -461,7 +462,7 @@ export default async function FicheBoutique({ params, searchParams }: {
                   {ecarts.ajoutes || ecarts.retires
                     ? <> · <b className="bt-ecarts">{[ecarts.ajoutes ? `${ecarts.ajoutes} ajouté${ecarts.ajoutes > 1 ? "s" : ""}` : null, ecarts.retires ? `${ecarts.retires} retiré${ecarts.retires > 1 ? "s" : ""}` : null].filter(Boolean).join(", ")}</b></>
                     : null}
-                  {droitsBoutique?.prix_boutique != null ? <> · son prix : {formateMontant(droitsBoutique.prix_boutique)} TND HT / mois</> : null}
+                  {droitsBoutique?.prix_boutique != null ? <> · son prix : {sonPrix?.phrase}</> : null}
                 </p>
               </div>
             </div>
@@ -474,7 +475,7 @@ export default async function FicheBoutique({ params, searchParams }: {
               <label className="sr-only" htmlFor="bt-formule">Formule de {b.nom}</label>
               <Liste id="bt-formule" className="entree" key={codeFormule ?? "sur-mesure"} name="formule" defaultValue={codeFormule ?? ""}>
                 <option value="">{SANS_FORMULE}</option>
-                {formules.formules.map((x) => <option key={x.code} value={x.code}>{x.nom}{x.prix !== null ? ` · ${formateMontant(x.prix)} TND` : ""}</option>)}
+                {formules.formules.map((x) => <option key={x.code} value={x.code}>{x.nom}{x.prix !== null ? ` · ${formateMontant(x.prix)} TND HT` : ""}</option>)}
               </Liste>
               <button type="submit" className="btn btn-second">Changer</button>
               <Link href={`/boutiques/${b.slug}/droits`} className="aide bt-formule-lien">Personnaliser ses droits et son prix</Link>

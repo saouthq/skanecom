@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
-import { GROUPES_DROITS, SANS_FORMULE, TVA_ABONNEMENT, ttcAbonnement, type Offre } from "@/lib/console/formules";
+import { GROUPES_DROITS, SANS_FORMULE, prixDit, ttcAbonnement, type Offre } from "@/lib/console/formules";
 import { jourLisible, joursDepuis, montant } from "@/lib/console/skanfact";
 import { quand } from "@/lib/gestion/libelles";
 import { DIRECTION } from "@/lib/gestion/tableau";
@@ -21,7 +21,7 @@ type Abonnement = {
   droits: { code: string; groupe: string; libelle: string; description: string | null; ouvert: boolean; requise: string | null }[];
   offre: Offre | null;
   /** Les formules qui ajoutent quelque chose à la sienne. */
-  formules: { nom: string; description: string | null; prix: number | null; en_plus: string[] }[];
+  formules: { nom: string; description: string | null; prix: number | null; ttc?: number | null; en_plus: string[] }[];
   facturation: {
     raison_sociale: string;
     lue_le: string | null;
@@ -56,6 +56,7 @@ export default async function PageAbonnement({ params }: { params: Promise<{ slu
   const maintenant = new Date();
   const ouverts = a.droits.filter((d) => d.ouvert).length;
   const f = a.facturation;
+  const prix = prixDit(a.offre ?? { prix: a.prix });
   const ecrire = (sujet: string) => (a.contact ? `mailto:${a.contact}?subject=${encodeURIComponent(`${sujet} — ${boutique.nom}`)}` : null);
   const moisLu = MOIS.format(new Date(`${a.envois.mois}T00:00:00Z`));
   // « Envois d'octobre », « Envois de mai ».
@@ -203,13 +204,13 @@ export default async function PageAbonnement({ params }: { params: Promise<{ slu
                 <b>{a.formule?.nom ?? SANS_FORMULE}</b>
                 {a.personnalisee ? <span className="ui-etat ui-etat-point ui-etat-bleu">ajustée pour votre boutique</span> : null}
               </p>
-              {a.prix !== null ? (
-                <p className="ab-formule-prix"><b className="tabular-nums">{formateMontant(a.prix)} TND HT</b> <span className="discret">par mois, soit {formateMontant(ttcAbonnement(a.prix))} TND avec la TVA ({TVA_ABONNEMENT} %)</span></p>
+              {prix ? (
+                <p className="ab-formule-prix"><b className="tabular-nums">{prix.montant}</b> <span className="discret">par mois, {prix.suite}</span></p>
               ) : null}
               {a.formule?.description ? <p className="aide">{a.formule.description}</p> : null}
               {a.demonstration ? null : (
                 <p className="aide">
-                  {a.offre?.prochaine_le ? <>Prochaine facture le <b>{jourLisible(a.offre.prochaine_le)}</b>.</> : "Aucune facture programmée pour l'instant : SkanEcom vous dira la date avant."}{" "}
+                  {a.offre?.prochaine_le ? <>{a.offre.convenue ? "Première" : "Prochaine"} facture le <b>{jourLisible(a.offre.prochaine_le)}</b>.</> : "Aucune facture programmée pour l'instant : SkanEcom vous dira la date avant."}{" "}
                   Les règles de paiement et d&apos;arrêt sont dans les <Link href={`/gestion/${slug}/conditions`}>conditions de service</Link>.
                 </p>
               )}
@@ -253,7 +254,7 @@ export default async function PageAbonnement({ params }: { params: Promise<{ slu
               <ul className="ab-autres" role="list">
                 {a.formules.map((x) => (
                   <li key={x.nom}>
-                    <p className="ab-autre-tete"><b>{x.nom}</b> <span className="tabular-nums">{x.prix !== null ? `${formateMontant(x.prix)} TND HT par mois` : "prix sur demande"}</span></p>
+                    <p className="ab-autre-tete"><b>{x.nom}</b> <span className="tabular-nums">{x.prix !== null ? `${formateMontant(x.prix)} TND HT par mois, ${formateMontant(x.ttc ?? ttcAbonnement(x.prix))} avec la TVA` : "prix sur demande"}</span></p>
                     <details>
                       <summary>{x.en_plus.length} fonction{x.en_plus.length > 1 ? "s" : ""} de plus</summary>
                       <ul className="ab-autre-plus">{x.en_plus.map((p) => <li key={p}>{p}</li>)}</ul>
