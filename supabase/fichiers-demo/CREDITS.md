@@ -137,3 +137,48 @@ Images trouvées avec [Openverse](https://openverse.org), sous CC0 ou dans le do
 | `atelier-ocre/produits/cuisine-ennasr-1` | — | CC0 | [rawpixel](https://www.rawpixel.com/image/6042995/photo-image-public-domain-house-kitchen) |
 | `atelier-ocre/produits/cuisine-ennasr-2` | — | CC0 | [rawpixel](https://www.rawpixel.com/image/5924472/photo-image-public-domain-kitchen-room) |
 | `atelier-ocre/produits/cuisine-ennasr-3` | — | CC0 | [rawpixel](https://www.rawpixel.com/image/6043532/photo-image-public-domain-house-living-room) |
+
+## Exception : `dewalt-tunisie/` (boutique de présentation pour la marque)
+
+Les photos des produits et les logos DEWALT, STANLEY et BOSTITCH appartiennent à la marque (Stanley Black & Decker). Ils viennent du site de son distributeur en Tunisie (emg.com.tn), et sont repris **à la demande de la marque, pour lui présenter sa propre boutique**. L'image d'ouverture assemble deux de ces photos. Démonstration **temporaire**, non indexée : ces fichiers ne servent à rien d'autre, et sont remplacés par les fichiers officiels de la marque, ou retirés, à la fin de la présentation. Générés par `outils/demo-dewalt/generer.py`.
+
+## Phone House Tunis
+
+Les photos de `phone-house-tunis/produits/` sont celles des marques — Samsung, Xiaomi, Apple, JBL,
+Akashi — telles que le catalogue public de LDLC (ldlc.com) les présente, reprises avec le nom, la
+référence et le code-barres du fabricant par `outils/demo-phone-house/generer.mjs`. Elles restent la
+propriété des marques : démonstration temporaire, à remplacer par les photos du commerçant le jour où
+une vraie boutique s'ouvre. L'ouverture de l'accueil (`accueil/ouverture-photos-*`) est un montage de
+trois de ces photos, détourées (`outils/demo-phone-house/ouverture.mjs`). L'enseigne est fictive ; les
+prix sont des prix d'exemple (le prix public en euros, converti). Aucun visuel dessiné.
+
+## Escale Bagages
+
+Les photos de `escale-bagages/` sont celles de DELSEY PARIS (delsey.com), reprises avec son catalogue par
+`outils/demo-valises/generer.mjs`. Elles restent la propriété de la marque : démonstration temporaire, à
+retirer à sa demande.
+
+L'ouverture de l'accueil (`accueil/ouverture-valises-*.webp`) est un montage de trois photos de la
+marque, détourées (`outils/demo-valises/detoure.sh`, `outils/demo-valises/ouverture.mjs`).
+
+## Maymar, chaussures de ville
+
+Les photos de `maymar/chaussures/` sont celles des marques (Repetto, Carel, Steve Madden, Schutz, Finsbury,
+Velasca, Meermin), reprises avec leurs catalogues publics par `outils/demo-chaussures/generer.mjs`. Elles
+restent la propriété de chaque marque : démonstration temporaire, à retirer à sa demande.
+
+Les fonds de studio (blanc cassé, gris) des photos de produit ont été ramenés au blanc par
+`outils/demo-chaussures/fonds.mjs`, pour que les photos de plusieurs marques fassent une seule
+grille ; les souliers eux-mêmes ne sont pas retouchés.
+
+## Comptoir Triphasé (démonstration de la structure Technique)
+
+Les photos de `comptoir-triphase/produits/` sont celles des fabricants — Legrand, Schneider Electric, Nexans,
+Miguélez, Philips, Sefram, Expert by Facom, Knipex, Wago, GGK — et, pour l'éclairage sans marque, celles du
+marchand (Phase Neutre). Elles ont été reprises du catalogue public de 123elec.com avec les références et
+les codes-barres des fabricants, par `outils/demo-triphase/generer.mjs`. Elles restent la propriété des
+marques : démonstration temporaire, à remplacer par les photos du client le jour où la structure sert une
+vraie boutique.
+
+L'ouverture de l'accueil (`accueil/ouverture-*.webp`) est un montage de six de ces photos, détourées
+(`outils/demo-triphase/ouverture.mjs`). Aucune image n'est dessinée ni générée.
