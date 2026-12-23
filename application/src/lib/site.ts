@@ -1,3 +1,4 @@
+import { SAISIE_MINIMUM_MS } from "@/lib/duree-saisie";
 import { STRUCTURES_CONSOLE } from "@/lib/console/structures";
 import { LIBELLES_THEME } from "@/lib/console/libelles";
 import { ttcAbonnement } from "@/lib/console/formules";
@@ -133,7 +134,7 @@ export function lireDemande(corps: unknown): DemandeSite {
 export function demandeDeRobot(corps: unknown): boolean {
   const o = (corps && typeof corps === "object" ? corps : {}) as Record<string, unknown>;
   const piege = typeof o.site === "string" && o.site.trim() !== "";
-  const vite = typeof o.duree === "number" && o.duree < 2000;
+  const vite = typeof o.duree === "number" && o.duree < SAISIE_MINIMUM_MS;
   return piege || vite;
 }
 

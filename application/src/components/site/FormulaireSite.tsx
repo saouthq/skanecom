@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { useControleRobot } from "@/lib/turnstile-navigateur";
+import { dureeDeSaisie } from "@/lib/duree-saisie";
 
 /* ============================================================================
    « DEMANDER MA BOUTIQUE » (site public de SkanEcom) — la demande devient un
@@ -71,6 +72,7 @@ export function FormulaireSite({ metiers, modeles }: { metiers: { code: string; 
     setErreur(null);
     setEtat("envoi");
     try {
+      const duree = await dureeDeSaisie(depart.current);
       const turnstile = await jeton();
       const r = await fetch("/demander", {
         method: "POST",
@@ -78,7 +80,7 @@ export function FormulaireSite({ metiers, modeles }: { metiers: { code: string; 
         body: JSON.stringify({
           commerce: f.get("commerce"), contact: f.get("contact"), telephone: f.get("telephone"), email: f.get("email"),
           metier: f.get("metier"), ville: f.get("ville"), message: f.get("message"), modele: f.get("modele"),
-          site: f.get("site"), duree: Date.now() - depart.current, turnstile,
+          site: f.get("site"), duree, turnstile,
         }),
       });
       const corps = (await r.json().catch(() => null)) as { ok?: boolean; champ?: string; message?: string; accuse?: boolean } | null;

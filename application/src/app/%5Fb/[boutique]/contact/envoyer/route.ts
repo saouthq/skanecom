@@ -9,6 +9,7 @@ import { adresseGestion } from "@/lib/console/portes";
 import { courrielDemande } from "@/lib/courriels/demandes";
 import { marqueDeBoutique } from "@/lib/courriels/messages";
 import { ipDuVisiteur, verifierTurnstile } from "@/lib/turnstile";
+import { SAISIE_MINIMUM_MS } from "@/lib/duree-saisie";
 import { t } from "@/lib/i18n";
 
 /* Envoyer une demande de contact (réglage vitrine.formulaire_contact), depuis
@@ -60,7 +61,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
 
   // Le piège (rempli par les robots) ou un envoi trop rapide : la même réponse, rien d'enregistré.
   const duree = typeof corps.duree === "number" ? corps.duree : null;
-  if (chaine(corps.site, 200).trim() || (duree !== null && duree < 2000)) {
+  if (chaine(corps.site, 200).trim() || (duree !== null && duree < SAISIE_MINIMUM_MS)) {
     return json ? reponse({ ok: true, numero: null }) : retour({ demande: "envoyee" });
   }
 

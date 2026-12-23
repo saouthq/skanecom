@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import { useControleRobot } from "@/lib/turnstile-navigateur";
+import { dureeDeSaisie } from "@/lib/duree-saisie";
 
 /* ============================================================================
    LE RUBAN DES BOUTIQUES DE DÉMONSTRATION — en tête de chaque page : « Boutique
@@ -48,13 +49,14 @@ export function RubanDemonstration() {
     setErreur(null);
     setEtat("envoi");
     try {
+      const duree = await dureeDeSaisie(depart.current);
       const turnstile = await jetonRobot();
       const r = await fetch("/demonstration/demander", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           commerce: f.get("commerce"), contact: f.get("contact"), telephone: f.get("telephone"),
-          site: f.get("site"), duree: Date.now() - depart.current, turnstile,
+          site: f.get("site"), duree, turnstile,
         }),
       });
       const corps = (await r.json().catch(() => null)) as { ok?: boolean; champ?: string; message?: string } | null;

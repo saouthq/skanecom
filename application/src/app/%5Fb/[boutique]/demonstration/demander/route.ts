@@ -4,6 +4,7 @@ import { clientService } from "@/lib/console/service";
 import { envoyer } from "@/lib/courriels/envoi";
 import { adresseConsole } from "@/lib/console/portes";
 import { ipDuVisiteur, verifierTurnstile } from "@/lib/turnstile";
+import { SAISIE_MINIMUM_MS } from "@/lib/duree-saisie";
 import { t } from "@/lib/i18n";
 
 /* « Vous voulez la même ? » — la demande laissée sur une boutique de
@@ -45,7 +46,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
 
   const corps = ((await req.json().catch(() => null)) as Record<string, unknown> | null) ?? {};
   const duree = typeof corps.duree === "number" ? corps.duree : null;
-  if (chaine(corps.site, 200).trim() || (duree !== null && duree < 2000)) return reponse({ ok: true });
+  if (chaine(corps.site, 200).trim() || (duree !== null && duree < SAISIE_MINIMUM_MS)) return reponse({ ok: true });
   if (!(await verifierTurnstile(corps.turnstile, ipDuVisiteur(req)))) {
     return reponse({ ok: false, raison: "robot", champ: null, message: t.formulaire.robot }, 422);
   }

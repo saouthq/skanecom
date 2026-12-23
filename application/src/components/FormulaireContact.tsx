@@ -7,6 +7,7 @@ import { t } from "@/lib/i18n";
 import { chiffresLatins } from "@/lib/chiffres";
 import { telephoneLisible } from "@/lib/commande";
 import { useControleRobot } from "@/lib/turnstile-navigateur";
+import { dureeDeSaisie } from "@/lib/duree-saisie";
 
 /* ============================================================================
    LE FORMULAIRE DE CONTACT (réglage vitrine.formulaire_contact) — sur la
@@ -87,13 +88,14 @@ export function FormulaireContact({
     setErreur(null);
     setEtat("envoi");
     try {
+      const duree = await dureeDeSaisie(depart.current);
       const turnstile = await jetonRobot();
       const r = await fetch("/contact/envoyer", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           nom: f.get("nom"), telephone: f.get("telephone"), email: f.get("email"), sujet: f.get("sujet"), message: f.get("message"),
-          produit: produit?.slug ?? null, page: window.location.pathname, site: f.get("site"), duree: Date.now() - depart.current, turnstile,
+          produit: produit?.slug ?? null, page: window.location.pathname, site: f.get("site"), duree, turnstile,
         }),
       });
       const corps = (await r.json().catch(() => null)) as { ok?: boolean; numero?: string; champ?: string; message?: string } | null;
