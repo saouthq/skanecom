@@ -16,7 +16,7 @@ const fetchAvant = globalThis.fetch;
 const vraiService = { ...(await import("@/lib/console/service")) };
 type Rpc = { nom: string; args: Record<string, unknown> };
 let rpcs: Rpc[] = [];
-let repondRpc: (nom: string, args: Record<string, unknown>) => { data: unknown; error: { message: string } | null } = () => ({ data: null, error: null });
+let repondRpc: (nom: string, args: Record<string, unknown>) => { data: unknown; error: { message: string; hint?: string } | null } = () => ({ data: null, error: null });
 mock.module("@/lib/console/service", () => ({
   ...vraiService,
   clientService: () => ({
@@ -31,7 +31,7 @@ const sc = await import("@/lib/search-console");
 const { decaleJour } = await import("@/lib/search-console-chiffres");
 const {
   adressesGoogle, assertion, choisirPropriete, dernierJourComplet, etatCompte, jetonAcces, jourGoogle, joursDuReleve, lignes, lireCompte,
-  lireInspection, lirePlans, origineDe, oublierJeton, PORTEE, proprietesCandidates, proprietesVisibles, raisonGoogle, releverBoutique, tourSearchConsole,
+  lireInspection, lirePlans, origineDe, oublierJeton, PORTEE, proprietesCandidates, proprietesVisibles, raisonGoogle, releverBoutique, releverMaintenant, tourSearchConsole,
 } = sc;
 
 afterAll(() => {
@@ -436,6 +436,60 @@ describe("releverBoutique — ce que Google voit d'une boutique", () => {
 });
 
 /* ---- Le tour de la tâche de fond ----------------------------------------------- */
+
+describe("releverMaintenant — une boutique, à la demande", () => {
+  const due = { ...MAYMAR, id: "b1", nom: "Maymar", hote: "maymar.tn" };
+  let prise: { data: unknown; error: { message: string; hint?: string } | null };
+  let note: { data: unknown; error: { message: string } | null };
+  beforeEach(() => {
+    process.env.GOOGLE_SEARCH_CONSOLE_COMPTE = JSON_COMPTE;
+    prise = { data: due, error: null };
+    note = { data: null, error: null };
+    repondRpc = (nom) => (nom === "search_console_prendre_une" ? prise : nom === "search_console_noter" ? note : { data: null, error: null });
+  });
+  const noms = () => rpcs.map((r) => r.nom);
+
+  test("sans compte de service, ou sur un environnement d'essai : rien ne part, et on le dit", async () => {
+    delete process.env.GOOGLE_SEARCH_CONSOLE_COMPTE;
+    expect(await releverMaintenant("b1")).toEqual({ ok: false, message: "SkanEcom n'a pas encore branché son accès à Google Search Console." });
+    process.env.GOOGLE_SEARCH_CONSOLE_COMPTE = JSON_COMPTE;
+    process.env.NEXT_PUBLIC_SANS_INDEX = "1";
+    expect((await releverMaintenant("b1")).message).toContain("environnement d'essai");
+    delete process.env.NEXT_PUBLIC_SANS_INDEX;
+    expect(rpcs).toHaveLength(0);
+  });
+  test("trop tôt, ou pas référencée : la phrase de la base ; une autre panne : une phrase simple", async () => {
+    prise = { data: null, error: { message: "Le relevé vient d'être fait : on peut le refaire dans 12 min", hint: "attente" } };
+    expect(await releverMaintenant("b1")).toEqual({ ok: false, message: "Le relevé vient d'être fait : on peut le refaire dans 12 min." });
+    prise = { data: null, error: { message: "connexion perdue" } };
+    expect((await releverMaintenant("b1")).message).toBe("Le relevé n'a pas pu commencer : réessayez dans un instant.");
+    expect(appels).toHaveLength(0);
+  });
+  test("relevée : notée, et la propriété dite", async () => {
+    const r = await releverMaintenant("b1");
+    expect(r.ok).toBe(true);
+    expect(r.message).toStartWith("Relevé fait dans la propriété ");
+    expect(noms()).toEqual(["search_console_prendre_une", "search_console_noter"]);
+  });
+  test("aucune propriété ouverte : notée introuvable, et la raison dite", async () => {
+    prise = { data: { ...due, hote: "autre-boutique.tn" }, error: null };
+    const r = await releverMaintenant("b1");
+    expect(r.ok).toBe(false);
+    expect((rpcs.at(-1)!.args as { p_releve: { etat: string } }).p_releve.etat).toBe("introuvable");
+    expect(r.message.length).toBeGreaterThan(20);
+  });
+  test("un relevé qui ne s'enregistre pas se dit", async () => {
+    note = { data: null, error: { message: "refusé" } };
+    expect((await releverMaintenant("b1")).message).toContain("ne s'est pas enregistré");
+  });
+  test("Google refuse le compte : une erreur notée, jamais une exception", async () => {
+    repond = () => Response.json({ error: "invalid_grant", error_description: "Compte supprimé" }, { status: 400 });
+    oublierJeton();
+    const r = await releverMaintenant("b1");
+    expect(r.ok).toBe(false);
+    expect((rpcs.at(-1)!.args as { p_releve: { etat: string } }).p_releve.etat).toBe("erreur");
+  });
+});
 
 describe("tourSearchConsole — un tour", () => {
   const due = (id: string, hote = "maymar.tn") => ({ ...MAYMAR, id, nom: `Boutique ${id}`, hote });
