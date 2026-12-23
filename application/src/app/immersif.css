@@ -16,57 +16,57 @@
    (au téléphone, une boutique neuve s'ouvrait sur un écran et demi d'aplat) — les pièces se voient dessous. */
 .im-ouverture[data-sans-image] { min-block-size: min(64svh, 40rem); }
 .im-ouverture-contenu {
-  display: grid; gap: 2rem; align-items: end; inline-size: 100%;
-  padding-block: calc(var(--entete-h) + 4rem) clamp(2rem, 5vw, 3.5rem);
+  display: grid; gap: 1.5rem; align-content: end; justify-items: start; inline-size: 100%;
+  padding-block: calc(var(--entete-h) + 4rem) clamp(1.75rem, 5vw, 4.5rem);
 }
-.im-ouverture-titre { display: grid; gap: 1.25rem; min-inline-size: 0; }
-.im-ouverture .etiquette { margin: 0; letter-spacing: .24em; }
+.im-ouverture-titre { min-inline-size: 0; }
+.im-ouverture .etiquette { margin: 0 0 .75rem; font-size: 1rem; font-weight: 500; letter-spacing: 0; text-transform: none; }
 .im-ouverture h1 {
-  margin: 0; max-inline-size: none;
-  font-size: calc(clamp(3.75rem, 12.5vw, 11.5rem) * var(--echelle-titres, 1)); line-height: .86; letter-spacing: -.025em;
+  margin: 0; max-inline-size: 11ch;
+  font-size: calc(clamp(3.25rem, 7.6vw, 8.5rem) * var(--echelle-titres, 1)); line-height: .96; letter-spacing: -.025em;
   text-wrap: balance;
 }
-.im-ouverture-action { display: grid; gap: 1.75rem; justify-items: start; }
-.im-ouverture .chapo { margin: 0; max-inline-size: 34ch; font-size: 1rem; line-height: 1.6; }
+.im-ouverture-action { display: grid; gap: 1.5rem; justify-items: start; }
+.im-ouverture .chapo { margin: 0; max-inline-size: 36ch; font-size: clamp(1.0625rem, 1.3vw, 1.25rem); line-height: 1.5; color: var(--theme-surface); }
+/* Un bouton franc, clair : il se lit sur toutes les photos. */
 .im-cta {
-  display: inline-flex; align-items: center; gap: 1rem; min-block-size: 3.5rem;
-  color: var(--theme-surface); font-size: .9375rem; font-weight: 500; letter-spacing: .02em; text-decoration: none;
+  display: inline-flex; align-items: center; min-block-size: 3.25rem; padding-inline: 1.75rem;
+  background: var(--theme-surface); color: var(--theme-encre); border-radius: var(--theme-radius-doux);
+  font-size: 1rem; font-weight: 600; text-decoration: none; transition: background-color .2s var(--theme-courbe), color .2s var(--theme-courbe);
 }
-.im-cta-rond {
-  display: grid; place-items: center; inline-size: 3.5rem; block-size: 3.5rem; border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--theme-surface) 70%, transparent);
-  transition: background-color .3s var(--theme-courbe), color .3s var(--theme-courbe), transform .3s var(--theme-courbe);
-}
-.im-cta:hover .im-cta-rond, .im-cta:focus-visible .im-cta-rond { background: var(--theme-surface); color: var(--theme-encre); transform: translateX(4px); }
+html[data-boutons="pilule"] .im-cta { border-radius: 999px; }
+.im-cta:hover { background: var(--theme-encre); color: var(--theme-surface); }
 .im-cta:focus-visible { outline: 2px solid var(--theme-surface); outline-offset: 4px; }
 @media (min-width: 900px) {
-  /* Le bouton reste au-dessus du WhatsApp flottant, en bas à droite. */
-  .im-ouverture-contenu { grid-template-columns: minmax(0, 1fr) auto; gap: 3rem; padding-block-end: 6rem; }
-  .im-ouverture-action { justify-items: end; text-align: end; padding-block-end: .75rem; }
-  .im-ouverture .chapo { max-inline-size: 30ch; }
-  .im-ouverture[data-alignement="fin"] .im-ouverture-titre { order: 2; text-align: end; }
-  .im-ouverture[data-alignement="fin"] .im-ouverture-action { order: 1; justify-items: start; text-align: start; }
+  /* Alignée « à la fin » : tout le texte passe de l'autre côté de la photo. */
+  .im-ouverture[data-alignement="fin"] .im-ouverture-contenu { padding-inline-start: 52%; }
 }
 /* Sans photo : le titre sur l'encre. */
 .im-ouverture[data-sans-image] .im-ouverture-contenu { padding-block-start: clamp(5rem, 14vw, 9rem); }
-/* Le chapô et le bouton se posent à droite (grand écran) : le voile s'y
-   assombrit aussi, et le texte prend une ombre douce — une photo claire de ce
-   côté le rendait illisible (recette du 05/10). */
+/* Le voile suit le texte, et lui seul : la photo garde ses couleurs partout ailleurs. */
+.im-ouverture .ed-ouverture-voile {
+  background:
+    linear-gradient(to top, rgb(0 0 0 / .5), rgb(0 0 0 / .22) 38%, transparent 68%),
+    linear-gradient(to bottom, rgb(0 0 0 / .34), transparent 20%);
+}
 @media (min-width: 900px) {
-  .im-ouverture:not([data-alignement="fin"]) .ed-ouverture-voile {
+  .im-ouverture .ed-ouverture-voile {
     background:
-      linear-gradient(to top, color-mix(in srgb, #000 58%, transparent) 0%, color-mix(in srgb, #000 28%, transparent) 34%, transparent 64%),
-      linear-gradient(to right, color-mix(in srgb, #000 26%, transparent) 0%, transparent 55%),
-      linear-gradient(to left, color-mix(in srgb, #000 30%, transparent) 0%, transparent 40%),
-      linear-gradient(to bottom, color-mix(in srgb, #000 42%, transparent), color-mix(in srgb, #000 16%, transparent) 14%, transparent 28%);
+      linear-gradient(to right, rgb(0 0 0 / .46), rgb(0 0 0 / .26) 34%, transparent 60%),
+      linear-gradient(to bottom, rgb(0 0 0 / .34), transparent 18%);
+  }
+  .im-ouverture[data-alignement="fin"] .ed-ouverture-voile {
+    background:
+      linear-gradient(to left, rgb(0 0 0 / .46), rgb(0 0 0 / .26) 34%, transparent 60%),
+      linear-gradient(to bottom, rgb(0 0 0 / .34), transparent 18%);
   }
 }
-.im-ouverture .chapo, .im-ouverture .etiquette { text-shadow: 0 1px 12px rgb(0 0 0 / .4); }
 
 /* ---- Les sections ---------------------------------------------------------- */
 .im-section { margin-block: calc(clamp(3.5rem, 8vw, 7rem) * var(--echelle-espace, 1)); }
 .im-tete h2, .im-rail-titre h2 { font-size: calc(clamp(2.25rem, 4.6vw, 4rem) * var(--echelle-titres, 1)); line-height: 1; letter-spacing: -.02em; }
-html[data-structure="immersif"] .etiquette { letter-spacing: .24em; }
+/* Une étiquette, si la boutique en écrit une : une ligne de texte, pas des capitales espacées. */
+html[data-structure="immersif"] .etiquette { font-size: 1rem; letter-spacing: 0; text-transform: none; }
 
 /* ---- Une rangée qui glisse (components/Rail.tsx) -------------------------- */
 .im-rail { --im-bord: max(var(--theme-marge), calc((100% - var(--theme-large)) / 2 + var(--theme-marge))); }
@@ -80,7 +80,6 @@ html[data-structure="immersif"] .etiquette { letter-spacing: .24em; }
 .im-tout { justify-self: start; font-size: .875rem; }
 .im-rail-gestes { display: flex; align-items: center; gap: .625rem; }
 .im-rail-gestes[hidden] { display: none; }
-.im-rail-position { margin-inline-end: .75rem; font-size: .875rem; letter-spacing: .1em; font-variant-numeric: tabular-nums; color: var(--theme-encre-doux); }
 .im-rail-fleche {
   display: grid; place-items: center; inline-size: 3.25rem; block-size: 3.25rem; padding: 0; border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--theme-encre) 30%, transparent); background: transparent; color: var(--theme-encre);
@@ -97,9 +96,11 @@ html[data-structure="immersif"] .etiquette { letter-spacing: .24em; }
 }
 .im-rail-liste::-webkit-scrollbar { display: none; }
 .im-rail-liste > li { scroll-snap-align: start; flex: none; }
-.im-rail-piece { inline-size: min(76vw, 24rem); }
+.im-rail-piece { inline-size: min(76vw, 27rem); }
 .im-rail-collection { inline-size: min(82vw, 28rem); }
-@media (max-width: 699px) { .im-rail-position { display: none; } .im-rail-fleche { inline-size: 2.75rem; block-size: 2.75rem; } }
+/* Au téléphone, la rangée glisse au doigt : les flèches ne servent qu'à la souris. */
+@media (max-width: 699px) { .im-rail-fleche { inline-size: 2.75rem; block-size: 2.75rem; } }
+@media (max-width: 699px) and (hover: none) { .im-rail-gestes { display: none; } }
 
 /* Une collection : la photo en hauteur, son nom posé dessus. */
 .im-collection { position: relative; display: block; overflow: hidden; color: var(--theme-surface); text-decoration: none; border-radius: var(--theme-radius-carte); }
@@ -113,7 +114,8 @@ html[data-structure="immersif"] .etiquette { letter-spacing: .24em; }
 .im-collection:focus-visible { outline: 2px solid var(--theme-encre); outline-offset: 3px; }
 
 /* ---- Le récit en grand ----------------------------------------------------- */
-.im-recit { display: grid; margin-block: calc(clamp(3.5rem, 8vw, 7rem) * var(--echelle-espace, 1)); background: var(--theme-surface-2); }
+.im-recit { display: grid; margin-block: calc(clamp(3.5rem, 8vw, 7rem) * var(--echelle-espace, 1)); background: var(--theme-accent-clair); color: var(--theme-sur-accent-clair); }
+.im-recit-texte :is(.chapo, .etiquette) { color: inherit; }
 .im-recit-image .cadre-image { block-size: 100%; border-radius: 0; }
 .im-recit-texte { display: grid; align-content: center; gap: 1.5rem; padding: clamp(2rem, 6vw, 6rem) var(--theme-marge); }
 .im-recit-texte .etiquette { margin: 0; }
@@ -148,10 +150,10 @@ html.js-apparitions .im-recit[data-vu] .im-recit-texte > a { --im-delai: 1s; }
 }
 
 /* ---- Le texte en manifeste ------------------------------------------------- */
-.im-manifeste { display: grid; justify-items: center; gap: 1.25rem; margin-block: calc(clamp(4rem, 10vw, 8rem) * var(--echelle-espace, 1)); text-align: center; }
+.im-manifeste { display: grid; gap: 1.25rem; margin-block: calc(clamp(4rem, 10vw, 8rem) * var(--echelle-espace, 1)); }
 .im-manifeste .etiquette { margin: 0; color: var(--theme-encre-doux); }
-.im-manifeste h2 { margin: 0; max-inline-size: 22ch; font-size: calc(clamp(2.25rem, 5vw, 4.5rem) * var(--echelle-titres, 1)); font-style: italic; font-weight: 400; line-height: 1.1; text-wrap: balance; }
-.im-manifeste-texte { margin: 0; max-inline-size: 52ch; color: var(--theme-encre-doux); font-size: 1.0625rem; line-height: 1.7; }
+.im-manifeste h2 { margin: 0; max-inline-size: 20ch; font-size: calc(clamp(2.25rem, 5.6vw, 6rem) * var(--echelle-titres, 1)); font-weight: 400; line-height: 1.02; letter-spacing: -.025em; text-wrap: balance; }
+.im-manifeste-texte { margin: 0; max-inline-size: 52ch; color: var(--theme-encre-doux); font-size: clamp(1.0625rem, 1.4vw, 1.375rem); line-height: 1.55; }
 
 /* ==== LE LOOKBOOK (toutes les structures) =================================== */
 .lk { margin-block: calc(clamp(3.5rem, 8vw, 7rem) * var(--echelle-espace, 1)); }

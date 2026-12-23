@@ -83,13 +83,13 @@ if (section("1")) {
     verifie(await attend(async () => (await compte(p)).trim() === "1", 6000), "« Ajouter au panier » depuis l'accueil : le panier compte la pièce");
     await capture(p, "selma-immersif-piece");
     await p.keyboard.press("Escape");
-    // La sélection glisse : la flèche avance le compteur.
+    // La sélection glisse : la flèche fait avancer la rangée.
     const rail = p.locator(".im-section .im-rail").filter({ hasText: "Nouveautés" });
     await rail.scrollIntoViewIfNeeded();
-    const avant = await rail.locator(".im-rail-position").innerText();
+    const glissee = () => rail.locator(".im-rail-liste").evaluate((l) => Math.round(l.scrollLeft));
+    const avant = await glissee();
     await clic(p, rail.getByRole("button", { name: "Suivant" }));
-    verifie(await attend(async () => (await rail.locator(".im-rail-position").innerText()) !== avant, 4000),
-      `la flèche fait glisser la rangée (${avant} → ${await rail.locator(".im-rail-position").innerText()})`);
+    verifie(await attend(async () => (await glissee()) > avant + 100, 4000), `la flèche fait glisser la rangée (${avant} → ${await glissee()} px)`);
     verifie(await rail.getByRole("button", { name: "Précédent" }).isEnabled(), "et « Précédent » revient en arrière");
     // Le lookbook : un point, sa pièce ; Échap la ferme ; la liste mène à la fiche.
     const look = p.locator(".lk");

@@ -588,6 +588,9 @@ export function feuilleDuTheme(theme: Theme, urlFichier: (chemin: string) => str
   for (const [nom, valeur] of Object.entries(theme.angles)) v.push(`--theme-radius-${nom}:${valeur}`);
   v.push(`--theme-font-display:${PILES_POLICES[theme.polices.titres]}`);
   v.push(`--theme-font-texte:${PILES_POLICES[theme.polices.texte]}`);
+  // Bodoni affine ses déliés à mesure qu'on la grossit : en grand titre, une virgule ou la barre d'un « e »
+  // disparaissaient sur une photo. Son dessin de texte (opsz) les garde.
+  if (theme.polices.titres === "bodoni-moda") v.push('--theme-axes-titres:"opsz" 20');
   v.push(`--theme-ratio-carte:${RATIOS_PHOTO[theme.style.photos]}`);
   // Les boutons principaux : leur teinte, et le texte qui s'y lit (4,5:1, ou
   // ce qui s'en approche le plus) ; en contour, le texte posé sur le fond.

@@ -26,7 +26,7 @@ import { champ, t } from "@/lib/i18n";
    LA PAGE DE VENTE (structure Monoproduit) — ce qui vit dans le navigateur :
    l'offre choisie (1, 2 ou 3 pièces, chaque fois moins chères à l'unité :
    les paliers de la base, migration 71), la déclinaison, et le formulaire de
-   commande posé sous les offres, qui suit l'une et l'autre (le tunnel de
+   commande plus bas dans la page, qui suit l'une et l'autre (le tunnel de
    l'achat express : cet article seul, le panier n'est pas touché).
 
    « Commander · 147,000 TND » mène au formulaire et met le focus sur son
@@ -42,7 +42,7 @@ import { champ, t } from "@/lib/i18n";
 type ProprietesTunnel = Omit<ComponentProps<typeof Tunnel>, "express" | "integre">;
 
 export function VenteMonoproduit({
-  galerie, tete, assurances, tunnel, prixBarres, prevenirRetour, rappel, contact = null,
+  galerie, tete, assurances, entre = null, tunnel, prixBarres, prevenirRetour, rappel, contact = null,
 }: {
   /** Les photos (rendues par le serveur). */
   galerie: ReactNode;
@@ -50,6 +50,8 @@ export function VenteMonoproduit({
   tete: ReactNode;
   /** Ce qui rassure, sous le bouton. */
   assurances: ReactNode;
+  /** Ce qui donne envie, entre les offres et le formulaire : les récits de l'accueil (rendus par le serveur). */
+  entre?: ReactNode;
   tunnel: ProprietesTunnel;
   prixBarres: boolean;
   prevenirRetour: boolean;
@@ -266,6 +268,8 @@ export function VenteMonoproduit({
           {assurances}
         </div>
       </div>
+
+      {entre}
 
       {contact ? null : (
       <section ref={commande} id="commande" className="pv-commande" aria-labelledby="pv-commande-titre" tabIndex={-1}>

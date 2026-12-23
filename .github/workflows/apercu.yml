@@ -85,6 +85,11 @@ on:
       - "supabase/seed-mehdi.sql"
       - "supabase/seed-triphase.sql"
       - "supabase/seed-demos-justes.sql"
+      - "supabase/seed-selma-2027.sql"
+      - "supabase/seed-yasmine-2027.sql"
+      - "supabase/seed-escale-2027.sql"
+      - "supabase/seed-dar-alia-2027.sql"
+      - "supabase/seed-maymar-2027.sql"
       - "supabase/seed-conseils.sql"
       - "supabase/seed-site.sql"
       - "supabase/apercu/**"
@@ -256,6 +261,12 @@ jobs:
           installe graines seed-demos-justes.sql supabase/seed-demos-justes.sql
           # Les pages de conseils (chantier du référencement, 08/12) : Escale Bagages et DEWALT Tunisie, chiffres du catalogue.
           installe graines seed-conseils.sql supabase/seed-conseils.sql
+          # Les démonstrations refaites en décembre 2026 : leurs photos, leurs couleurs, leurs textes.
+          installe graines seed-selma-2027.sql supabase/seed-selma-2027.sql
+          installe graines seed-yasmine-2027.sql supabase/seed-yasmine-2027.sql
+          installe graines seed-escale-2027.sql supabase/seed-escale-2027.sql
+          installe graines seed-dar-alia-2027.sql supabase/seed-dar-alia-2027.sql
+          installe graines seed-maymar-2027.sql supabase/seed-maymar-2027.sql
           # Le site public de SkanEcom : les démonstrations aux noms inventés y sont montrées.
           installe graines seed-site.sql supabase/seed-site.sql
           installe script codes-demo.sql supabase/apercu/codes-demo.sql

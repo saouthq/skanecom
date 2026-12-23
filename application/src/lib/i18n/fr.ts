@@ -155,7 +155,6 @@ export const fr = {
     banniereDecouvrir: "Découvrir",
     railPrecedent: "Précédent",
     railSuivant: "Suivant",
-    railPosition: (n: number, total: number) => `${String(n).padStart(2, "0")} / ${String(total).padStart(2, "0")}`,
   },
 
   catalogue: {
@@ -505,7 +504,7 @@ export const fr = {
     plateformes: (meta: boolean, tiktok: boolean) =>
       meta && tiktok ? "Facebook, Instagram et TikTok" : meta ? "Facebook et Instagram" : "TikTok",
     texte: (nom: string, plateformes: string) =>
-      `${nom} aimerait mesurer ses publicités sur ${plateformes}. Avec votre accord, ces plateformes reçoivent vos visites et commandes ici, et déposent leurs cookies. Sans lui, rien ne leur est envoyé.`,
+      `${nom} aimerait mesurer ses publicités sur ${plateformes}. Avec votre accord seulement, elles reçoivent vos visites et vos commandes ici, et déposent leurs cookies.`,
     enSavoirPlus: "En savoir plus",
     refuser: "Refuser",
     accepter: "Accepter",

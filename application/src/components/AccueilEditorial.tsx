@@ -7,7 +7,7 @@ import { PhotoOuverture } from "./PhotoOuverture";
 import { TuileFin } from "./TuileFin";
 import { AvisClients, Marques, Partenaires, QuestionsFrequentes } from "./SectionsBibliotheque";
 import { SectionBannieres, SectionEntrees, SectionLookbook, SectionPiece } from "./SectionsCommunes";
-import { Billets, Camion, Fleche, Retour, Telephone } from "./Icones";
+import { Billets, Camion, Retour, Telephone } from "./Icones";
 import { descendance, racinesGarnies, type Cadre } from "@/lib/boutique";
 import type { Produit } from "@/lib/catalogue";
 import type { DonneesAccueil } from "@/lib/accueil";
@@ -198,7 +198,6 @@ function Ouverture({ rang, section, cadre, premiere, collections }: { rang: numb
           <p className="ed-ouverture-actions">
             <Link className="btn btn-clair" href={lien}>
               <span key={cta} data-texte="cta">{cta}</span>
-              <Fleche taille={16} className="icone-fleche rtl:-scale-x-100" />
             </Link>
             {collections ? (
               <a className="lien-souligne" href="#collections">
@@ -220,10 +219,7 @@ function TeteSection({ titre, etiquette, lien, libelleLien }: { titre: string; e
         <h2 key={titre} data-texte="titre">{titre}</h2>
       </div>
       {lien ? (
-        <Link className="lien-souligne ed-lien-fleche" href={lien}>
-          {libelleLien ?? t.commun.toutVoir}
-          <Fleche taille={14} className="icone-fleche rtl:-scale-x-100" />
-        </Link>
+        <Link className="lien-souligne ed-lien-fleche" href={lien}>{libelleLien ?? t.commun.toutVoir}</Link>
       ) : null}
     </div>
   );

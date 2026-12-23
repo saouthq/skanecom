@@ -266,7 +266,7 @@ html:has(.barre-comparaison) .whatsapp-flottant { inset-block-end: calc(5.5rem +
   html:has(.barre-onglets) { --bas-onglets: calc(3.5rem + 1px + env(safe-area-inset-bottom)); --sans-onglets: 0; }
   html:has(.barre-onglets) body { padding-block-end: var(--bas-onglets); }
   html:has(.barre-onglets) .whatsapp-flottant { inset-block-end: calc(var(--bas-onglets) + .75rem); }
-  html:has(.barre-onglets) .pub-consentement { inset-block-end: calc(var(--bas-onglets) + .5rem); }
+  html:has(.barre-onglets) .pub-consentement { inset-block-end: var(--bas-onglets); }
   html:has(.barre-onglets):has(.barre-comparaison) .whatsapp-flottant { inset-block-end: calc(var(--bas-onglets) + 4.75rem); }
   /* La barre d'achat d'une pièce de la saison posée sur l'accueil : au-dessus des onglets. */
   html:has(.barre-onglets) .achat-mobile { inset-block-end: var(--bas-onglets); padding-block-end: .75rem; }

@@ -2,7 +2,6 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Etoiles } from "./Etoiles";
 import { Photo } from "./Photo";
-import { Fleche } from "./Icones";
 import { BlocsRendus } from "@/lib/texte-riche";
 import { noteLisible } from "@/lib/avis";
 import { urlFichier } from "@/lib/photos";
@@ -97,10 +96,7 @@ export function QuestionsFrequentes({
       <div className="bi-questions-tete">
         {tete(lien)}
         {gabarit === "editorial" ? (
-          <Link className="lien-souligne bi-lien" href={lien.href}>
-            {lien.libelle}
-            <Fleche taille={14} className="icone-fleche rtl:-scale-x-100" />
-          </Link>
+          <Link className="lien-souligne bi-lien" href={lien.href}>{lien.libelle}</Link>
         ) : null}
       </div>
       <div className="plis bi-questions-plis">

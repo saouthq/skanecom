@@ -6,7 +6,7 @@ import { TuileFin } from "./TuileFin";
 import { Etoiles } from "./Etoiles";
 import { AvisClients, Marques, Partenaires, QuestionsFrequentes } from "./SectionsBibliotheque";
 import { SectionBannieres, SectionEntrees, SectionLookbook, SectionPiece } from "./SectionsCommunes";
-import { Billets, Camion, Fleche, Retour, Telephone } from "./Icones";
+import { Billets, Camion, Retour, Telephone } from "./Icones";
 import { descendance, racinesGarnies, type Cadre } from "@/lib/boutique";
 import { prixDepuis, type Produit } from "@/lib/catalogue";
 import type { DonneesAccueil } from "@/lib/accueil";
@@ -139,10 +139,7 @@ function Tete({ titre, etiquette, lien, libelleLien }: { titre: string; etiquett
         <h2 key={titre} data-texte="titre">{titre}</h2>
       </div>
       {lien ? (
-        <Link className="bn-lien" href={lien}>
-          {libelleLien ?? t.commun.toutVoir}
-          <Fleche taille={14} className="rtl:-scale-x-100" />
-        </Link>
+        <Link className="bn-lien" href={lien}>{libelleLien ?? t.commun.toutVoir}</Link>
       ) : null}
     </div>
   );
@@ -188,7 +185,6 @@ function Ouverture({ rang, section, cadre, piece, donnees, rayons }: {
           <p className="bn-actions">
             <Link className="btn btn-clair" href={lien}>
               <span key={cta} data-texte="cta">{cta}</span>
-              <Fleche taille={16} className="rtl:-scale-x-100" />
             </Link>
             {rayons ? <a className="bn-lien-clair" href="#rayons">{t.accueil.parcourirParRayon}</a> : null}
           </p>
@@ -206,7 +202,6 @@ function Ouverture({ rang, section, cadre, piece, donnees, rayons }: {
                   <b>{champ(piece, "nom")}</b>
                   {prix !== null ? <span>{piece.variantes.length > 1 ? `${t.catalogue.aPartirDe} ` : ""}{formatePrix(prix)}</span> : null}
                 </span>
-                <span className="bn-rond" aria-hidden="true"><Fleche taille={18} className="rtl:-scale-x-100" /></span>
               </span>
             </Link>
           ) : null}
@@ -302,7 +297,6 @@ function Recit({ rang, section, cadre }: { rang: number; section: Extract<Sectio
         {section.lien ? (
           <Link className="bn-lien" href={section.lien}>
             <span key={texte(section.textes, "cta", t.accueil.recitLien)} data-texte="cta">{texte(section.textes, "cta", t.accueil.recitLien)}</span>
-            <Fleche taille={14} className="rtl:-scale-x-100" />
           </Link>
         ) : null}
       </div>

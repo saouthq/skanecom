@@ -13,7 +13,6 @@ html[data-structure="bento"] .ed-entete {
   margin: .75rem auto 0; inline-size: min(calc(100% - 1.5rem), 84rem);
   border: 1px solid color-mix(in srgb, var(--theme-filet) 85%, transparent); border-radius: calc(var(--theme-radius-bloc) + 6px);
   background: var(--theme-surface);
-  box-shadow: var(--theme-shadow-carte);
 }
 html[data-structure="bento"] .ed-entete-rang { padding-inline: clamp(.75rem, 2vw, 1.5rem); }
 
@@ -37,9 +36,9 @@ a.bn-tuile:focus-visible { outline: 2px solid var(--theme-encre); outline-offset
 /* La dernière section ne double pas l'écart du pied (le <main> est une colonne flexible : les marges ne fusionnent pas). */
 .bn-accueil > .bn-section:last-child { margin-block-end: 0; }
 .bn-tete { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .75rem 2rem; margin-block-end: 1.25rem; }
-.bn-tete h2 { margin: .25rem 0 0; font-size: calc(clamp(1.875rem, 3.2vw, 2.75rem) * var(--echelle-titres, 1)); line-height: 1; letter-spacing: -.015em; }
-.bn-lien { display: inline-flex; align-items: center; gap: .375rem; font-size: .9375rem; font-weight: 500; color: var(--theme-encre); text-decoration: none; }
-.bn-lien:hover { text-decoration: underline; text-underline-offset: .3em; }
+.bn-tete h2 { margin: 0; font-size: calc(clamp(2rem, 4vw, 3.5rem) * var(--echelle-titres, 1)); line-height: 1; letter-spacing: -.015em; }
+.bn-lien { font-size: .9375rem; font-weight: 500; color: var(--theme-encre); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .3em; }
+.bn-lien:hover { text-decoration-thickness: 2px; }
 
 /* ---- La première rangée : l'ouverture, et sa colonne de tuiles ----------- */
 .bn-ouverture { display: grid; gap: .875rem; margin-block-start: .875rem; }
@@ -91,8 +90,6 @@ a.bn-tuile:focus-visible { outline: 2px solid var(--theme-encre); outline-offset
 .bn-piece-texte { display: flex; flex-direction: column; gap: .25rem; min-inline-size: 0; }
 .bn-piece-texte b { font-family: var(--theme-font-display); font-size: 1.5rem; font-weight: 400; line-height: 1.1; }
 .bn-piece-texte span { font-size: .875rem; color: rgb(255 255 255 / .88); }
-.bn-rond { flex: none; display: grid; place-items: center; inline-size: 2.75rem; block-size: 2.75rem; border-radius: 999px; background: var(--theme-surface); color: var(--theme-encre); transition: transform .3s var(--theme-courbe); }
-.bn-piece:hover .bn-rond { transform: translateX(3px); }
 
 /* Les faits : le paiement à la livraison, la note des clients */
 .bn-fait { display: flex; align-items: center; gap: 1rem; padding: 1.25rem 1.375rem; background: var(--theme-encre); color: var(--theme-fond); min-block-size: 8rem; }
@@ -171,5 +168,5 @@ html[data-structure="bento"] .ed-carte .cadre-image { border-radius: var(--theme
 .bn-engagements span { font-size: .875rem; line-height: 1.5; color: var(--theme-encre-doux); }
 
 /* ---- Le mode sombre : les tuiles sur photo gardent un texte blanc --------- */
-html[data-mode="sombre"] .bn-pastille, html[data-mode="sombre"] .bn-rond { background: #FFFFFF; color: #141414; }
+html[data-mode="sombre"] .bn-pastille { background: #FFFFFF; color: #141414; }
 html[data-mode="sombre"] .bn-une[data-photo] .btn-clair { background: #FFFFFF; color: #141414; }

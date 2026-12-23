@@ -32,8 +32,7 @@
 /* --- Textes ------------------------------------------------------------- */
 .etiquette {
   display: inline-flex; align-items: center; gap: .5rem;
-  font-family: var(--theme-font-texte); font-size: .75rem; font-weight: 500;
-  letter-spacing: .12em; text-transform: uppercase; color: var(--theme-encre-doux);
+  font-family: var(--theme-font-texte); font-size: .9375rem; font-weight: 500; color: var(--theme-encre-doux);
 }
 .etiquette b { color: var(--theme-accent); font-weight: 600; }
 .chapo { font-size: 1.0625rem; line-height: 1.6; color: var(--theme-encre-doux); max-inline-size: 42ch; }
@@ -1428,13 +1427,15 @@ html:has(#q-entete) .recherche-page[data-terme] { display: none; }
    seule ligne. La photo grandit doucement au survol. */
 .entrees { margin-block: calc(clamp(3.5rem, 7vw, 6.5rem) * var(--echelle-espace, 1)); }
 .entrees-tete { margin-block-end: 1.5rem; }
-.entrees-tete h2 { font-family: var(--theme-font-display); font-size: calc(clamp(2rem, 3.4vw, 3rem) * var(--echelle-titres, 1)); line-height: 1.05; margin: .375rem 0 0; }
+.entrees-tete h2 { font-family: var(--theme-font-display); font-size: calc(clamp(2.25rem, 4.4vw, 4rem) * var(--echelle-titres, 1)); line-height: 1.05; margin: .375rem 0 0; }
 .entrees-liste { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .625rem; list-style: none; margin: 0; padding: 0; }
 @media (min-width: 900px) {
   .entrees-liste { gap: 1rem; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); }
   .entrees[data-nombre="2"] .entrees-liste { --n: 2; }
   .entrees[data-nombre="3"] .entrees-liste { --n: 3; }
 }
+/* Trois portes au téléphone : la première prend toute la largeur, aucune ne reste seule. */
+@media (max-width: 899px) { .entrees[data-nombre="3"] .entrees-liste > :first-child { grid-column: 1 / -1; } .entrees[data-nombre="3"] .entrees-liste > :first-child .entree-porte { aspect-ratio: 16 / 11; } }
 .entree-porte {
   position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden; color: #fff; text-decoration: none;
   border-radius: var(--theme-radius-carte); background: var(--theme-surface-2); isolation: isolate;
@@ -1448,7 +1449,7 @@ html:has(#q-entete) .recherche-page[data-terme] { display: none; }
   background: linear-gradient(to top, rgb(0 0 0 / .62) 0%, rgb(0 0 0 / .18) 42%, rgb(0 0 0 / 0) 64%);
 }
 .entree-texte { position: absolute; inset-inline: 0; inset-block-end: 0; z-index: 2; display: grid; gap: .25rem; padding: clamp(.875rem, 2vw, 1.5rem); }
-.entree-titre { font-family: var(--theme-font-display); font-size: clamp(1.25rem, 2.2vw, 1.875rem); line-height: 1.1; text-wrap: balance; }
-.entree-cta { font-size: .8125rem; letter-spacing: .02em; opacity: .92; text-decoration: underline; text-underline-offset: .25em; text-decoration-thickness: 1px; }
+.entree-titre { font-family: var(--theme-font-display); font-size: clamp(1.375rem, 2.6vw, 2.375rem); line-height: 1.1; text-wrap: balance; }
+.entree-cta { font-size: clamp(.875rem, 1.1vw, 1rem); opacity: .95; text-decoration: underline; text-underline-offset: .25em; text-decoration-thickness: 1px; }
 .entree-porte:focus-visible { outline: 2px solid var(--theme-encre); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .entree-photo img { transition: none; } }

@@ -6,7 +6,6 @@ import { Rail } from "./Rail";
 import { Engagements } from "./AccueilEditorial";
 import { SectionBannieres, SectionEntrees, SectionLookbook, SectionPiece } from "./SectionsCommunes";
 import { AvisClients, Marques, Partenaires, QuestionsFrequentes } from "./SectionsBibliotheque";
-import { Fleche } from "./Icones";
 import { descendance, racinesGarnies, type Cadre } from "@/lib/boutique";
 import type { Produit } from "@/lib/catalogue";
 import type { DonneesAccueil } from "@/lib/accueil";
@@ -19,10 +18,10 @@ import { SectionContact, SectionEtapes, SectionServices } from "./SectionsVitrin
    L'ACCUEIL IMMERSIF — mode, luxe, maison haut de gamme.
 
    La photo d'abord : l'ouverture prend tout l'écran, l'en-tête posé dessus,
-   un titre immense ; la pièce de la saison, achetable sans quitter
+   un grand titre ; la pièce de la saison, achetable sans quitter
    l'accueil ; la sélection et les collections glissent en rangées (au
    doigt, ou par les flèches) ; le lookbook pointe les pièces portées ; le
-   récit en grand ; le texte devient un manifeste. Les fiches, le catalogue
+   récit en grand, sur l'aplat clair de la maison ; le texte en manifeste. Les fiches, le catalogue
    et le tunnel restent ceux du gabarit éditorial. Préfixe im-.
    ========================================================================== */
 
@@ -110,8 +109,9 @@ function Tete({ titre, etiquette }: { titre: string; etiquette?: string }) {
   );
 }
 
-/* La photo plein écran : le titre en bas à gauche, immense ; le chapô et le
-   bouton en bas de l'autre côté. Sans photo : le même titre sur l'encre. */
+/* La photo plein écran ; le titre, le chapô et le bouton l'un sous l'autre, en
+   bas à gauche (à droite si la boutique l'aligne « à la fin » : le visage est
+   alors de l'autre côté). Sans photo : le même titre sur l'encre. */
 function Ouverture({ rang, section, cadre, premiere }: { rang: number; section: Extract<Section, { type: "hero" }>; cadre: Cadre; premiere: boolean }) {
   const titre = texte(section.textes, "titre", cadre.boutique.nom);
   const chapo = texte(section.textes, "chapo") || texte(cadre.theme.textes, "resume");
@@ -143,10 +143,7 @@ function Ouverture({ rang, section, cadre, premiere }: { rang: number; section: 
         </div>
         <div className="im-ouverture-action">
           {chapo ? <p className="chapo" key={chapo} data-texte="chapo">{chapo}</p> : null}
-          <Link className="im-cta" href={lien}>
-            <span key={cta} data-texte="cta">{cta}</span>
-            <span className="im-cta-rond" aria-hidden="true"><Fleche taille={18} className="rtl:-scale-x-100" /></span>
-          </Link>
+          <Link className="im-cta" href={lien}><span key={cta} data-texte="cta">{cta}</span></Link>
         </div>
       </div>
     </section>
@@ -247,7 +244,7 @@ function Recit({ rang, section, cadre }: { rang: number; section: Extract<Sectio
   );
 }
 
-/* Le texte, en manifeste : de grands caractères au centre, sans image. */
+/* Le texte, en manifeste : de grands caractères, sans image. */
 function Manifeste({ rang, section }: { rang: number; section: Extract<Section, { type: "texte" }> }) {
   const titre = texte(section.textes, "titre");
   const corps = texte(section.textes, "texte");

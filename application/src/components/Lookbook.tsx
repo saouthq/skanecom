@@ -95,9 +95,7 @@ export function Lookbook({ rang, etiquette, titre, image, pieces }: {
               <span className="lk-carte-texte">
                 <b>{carte.nom}</b>
                 {carte.prix ? <span>{carte.prix}</span> : null}
-                <Link href={`/produit/${carte.slug}`} className="lk-carte-lien">
-                  {t.accueil.lookbookVoir} <Fleche taille={14} className="rtl:-scale-x-100" />
-                </Link>
+                <Link href={`/produit/${carte.slug}`} className="lk-carte-lien">{t.accueil.lookbookVoir}</Link>
               </span>
               <button type="button" className="lk-carte-fermer" onClick={() => ouvrir(null)} aria-label={t.accueil.lookbookFermer}>×</button>
             </div>

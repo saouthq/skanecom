@@ -91,10 +91,6 @@ describe("accueil", () => {
     expect(fr.accueil.banniereN(2, 5)).toBe("Bannière 2 sur 5");
     expect(fr.accueil.lookbookPoint("Valise Chatelet")).toBe("Voir la pièce : Valise Chatelet");
   });
-  test("la position d'un rail s'écrit sur deux chiffres : « 03 / 12 »", () => {
-    expect(fr.accueil.railPosition(3, 12)).toBe("03 / 12");
-    expect(fr.accueil.railPosition(12, 120)).toBe("12 / 120");
-  });
 });
 
 describe("catalogue — les comptes et les filtres", () => {
