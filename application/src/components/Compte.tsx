@@ -21,13 +21,13 @@ import { urlFichier } from "@/lib/photos";
 import { jourPrevu } from "@/lib/catalogue";
 import { t } from "@/lib/i18n";
 import { ajouteAuPanier, ouvrePanier } from "@/lib/panier";
-import { adresseDe, type AdresseCommande } from "@/lib/correction";
+import { adresseDe, champsDe, type ChampsCorrection } from "@/lib/correction";
 import { formatePrix } from "@/lib/prix";
 import { ouEnEstLeReglement, type ReglementConvenu } from "@/lib/reglement";
 import { CorrigerCommande } from "./CorrigerCommande";
 import type { MonAvis } from "@/lib/avis";
 import { FERIES_FIXES } from "@/lib/jours";
-import { boutiqueTarde, type SuitesClient } from "@/lib/suites";
+import { boutiqueTarde, phraseRendu, type SuitesClient } from "@/lib/suites";
 import { PHOTOS_MAX, PhotosJointes, envoyerPhotos, usePhotosJointes, type EnvoiPhotos } from "./PhotosJointes";
 import { AnnulerMaCommande, DireALaBoutique, LireSuites, ReponseBoutique } from "./SuitesCommande";
 
@@ -93,7 +93,7 @@ export type CommandeMienne = {
   /** Pas encore confirmée : le client en corrige le nom et l'adresse (migration …_corriger_commande). */
   corrigeable?: boolean;
   /** Ce qu'elle porte — dans son compte seulement, jamais au suivi par numéro. */
-  adresse?: Partial<Record<keyof AdresseCommande, string | null>>;
+  adresse?: Partial<Record<keyof ChampsCorrection, string | null>>;
   /** Payée en ligne, montant reçu (Konnect ; migration …_mes_commandes_acheteur). */
   payee_en_ligne?: boolean;
   /** Convenu avec la boutique : par chèque ou virement, à échéance (…_paiement_a_echeance). */
@@ -723,6 +723,7 @@ export function ResumeCommande({ c }: { c: CommandeMienne }) {
       {c.a_rendre?.length && ["confirmee", "expediee"].includes(c.statut) ? (
         <p className="compte-suite" data-genre="changement">{t.suites.aRendre(c.a_rendre.map((p) => `${p.quantite} × ${p.nom}${p.libelle ? ` · ${p.libelle}` : ""}`).join(", "))}</p>
       ) : null}
+      {c.rendu && !["annulee", "refusee"].includes(c.statut) ? <p className="compte-suite" data-genre="changement">{phraseRendu(c.rendu, retrait, c.statut === "livree")}</p> : null}
     </>
   );
 }
@@ -805,11 +806,11 @@ function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mes
     <li className="compte-carte" data-statut={c.statut} data-cloturee={cloturee ? "" : undefined}>
       <ResumeCommande c={c} />
       {c.corrigeable ? (
-        <CorrigerCommande key={c.numero} numero={c.numero} adresse={adresseDe(c.adresse)} retrait={c.mode_livraison === "retrait"} surCorrection={surCorrection} />
+        <CorrigerCommande key={c.numero} numero={c.numero} adresse={champsDe(c.adresse)} carnet retrait={c.mode_livraison === "retrait"} surCorrection={surCorrection} />
       ) : null}
       {c.annulable ? <AnnulerMaCommande boutiqueId={boutiqueId} numero={c.numero} surAnnulation={surAnnulation} /> : null}
       <JoindreBoutique c={c} joindre={joindre} />
-      <LireSuites s={c} boutique={joindre?.boutique ?? t.compte.laBoutique} />
+      <LireSuites s={c} finie={cloturee} boutique={joindre?.boutique ?? t.compte.laBoutique} />
       <DireALaBoutique numero={c.numero} lignes={c.lignes} s={c} surDemande={surAnnulation} />
       <Retractation c={c} joindre={joindre} jours={retractationJours} boutiqueId={boutiqueId} surDemande={surAnnulation} />
       {c.statut === "livree" ? <Recommander boutiqueId={boutiqueId} numero={c.numero} /> : null}

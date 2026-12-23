@@ -194,13 +194,19 @@ export type CommandeSuivie = {
   contact: { nom: string; telephone: string; email: string | null };
   /** Vide pour une commande à retirer en magasin. */
   livraison: {
+    /** Qui reçoit, si ce n'est pas qui a commandé (…_a_qui_on_livre). */
+    nom?: string | null;
+    telephone?: string | null;
     ligne1: string | null;
     ligne2: string | null;
     ville: string | null;
     code_postal: string | null;
     gouvernorat: string | null;
+    gouvernorat_code?: string | null;
     zone: string | null;
   };
+  /** Pas encore confirmée, et la boutique laisse le client la corriger. */
+  corrigeable?: boolean;
   confirmation?: ConfirmationCommande;
   note_client: string | null;
   sous_total_millimes: number;

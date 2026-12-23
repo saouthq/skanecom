@@ -527,6 +527,29 @@ describe("ce qui suit la commande (…_demandes_client, …_client_prevenu, …_
     expect(t).toContain("Total : 274,000 TND → 280,000 TND");
     expect(courrielCommande(maymar, du("modifiee"), liens).texte).not.toContain("→");
   });
+  test("corrigée par lui : une confirmation ; depuis le suivi par numéro, une alerte (bêta, Hajer H007)", () => {
+    const m = (voie: string, suite: object[] = []) => courrielCommande(maymar, du("modifiee", {}, { detail: [
+      { quoi: "contact", par: "client", voie, avant: "Hajer, +216 98 204 517", apres: "Hajer, +216 98 204 518" }, ...suite] } as unknown as Partial<CourrielDu>), liens);
+    expect(m("compte").sujet).toContain("est corrigée");
+    expect(m("compte").texte).toContain("C'est noté pour votre commande");
+    expect(m("suivi").texte).toContain("vient d'être corrigée depuis « Suivre ma commande »");
+    expect(m("suivi").texte).toContain("Contact : Hajer, +216 98 204 517 → Hajer, +216 98 204 518");
+    // La boutique l'a changée aussi, avant l'envoi : c'est elle qui le dit.
+    expect(m("suivi", [{ quoi: "adresse", avant: "a", apres: "b" }]).sujet).toContain("a changé");
+  });
+  test("livrée à quelqu'un d'autre : son nom et son numéro, pas ceux de qui a commandé (bêta, Slim S015)", () => {
+    const c = du("expediee").commande;
+    const m = courrielCommande(maymar, du("expediee", { livraison: { ...c.livraison, nom: "Zohra Mzali", telephone: "+21655310882" } }), liens);
+    expect(m.texte).toContain("Zohra Mzali");
+    expect(m.texte.replace(/[\u00a0\u202f]/g, " ")).toContain("55 310 882");
+  });
+  test("échangée contre moins cher : ce qui lui revient, et comment (bêta, Hajer H025)", () => {
+    const c = { echange_de: "MAY-1", total_millimes: 0, sous_total_millimes: 79_000, frais_livraison_millimes: 0, remise_millimes: 79_000, rendu: { montant_millimes: 20_000, mode: "especes", code: null } };
+    const enRoute = clair(courrielCommande(maymar, du("expediee", c), liens).texte);
+    expect(enRoute).toContain("À vous rendre : 20,000 TND, en espèces, par le livreur.");
+    expect(enRoute).toContain("99,000 TND");
+    expect(clair(courrielCommande(maymar, du("livree", c), liens).texte)).toContain("Rendu : 20,000 TND");
+  });
   test("la boutique répond : ce qu'il disait, puis la réponse, sans le récapitulatif", () => {
     const { sujet, texte } = courrielCommande(maymar, du("reponse", {}, { detail: [{ genre: "retard", message: "On m'avait dit mercredi", reponse: "Pardon.\n\nIl passe demain." }, { genre: "retractation" }] }), liens);
     expect(sujet).toBe("Maymar vous répond — commande CMD-2026-00042");

@@ -1,3 +1,4 @@
+import { contactQuiChange } from "./contact-change";
 import { t } from "./i18n";
 import { formatePrix } from "./prix";
 
@@ -10,7 +11,7 @@ import { formatePrix } from "./prix";
 
 /** La facture au nom d'une société : demandée ; faite (son numéro, SkanFact) ; remise. */
 export type FactureDite = { societe: string; numero: string | null; remise_le: string | null };
-export type Changement = { le: string; quoi: "adresse" | "articles" | "magasin"; avant?: string; apres?: string; total_avant?: number; total_apres?: number };
+export type Changement = { le: string; quoi: "adresse" | "contact" | "articles" | "magasin"; /** « client » : corrigé par lui (…_a_qui_on_livre). */ par?: string | null; avant?: string; apres?: string; total_avant?: number; total_apres?: number };
 /** `correction` : ce que le client a corrigé lui-même ; la boutique le lit, lui seulement si elle y a répondu. */
 export type GenreDemande = "relance" | "non_recue" | "retard" | "echange" | "message" | "correction";
 export type DemandeDite = {
@@ -35,9 +36,14 @@ export type SuitesClient = {
   /** Cette commande EST un échange : d'où vient la pièce, ce qu'il reste à rendre au livreur. */
   echange_de?: string | null;
   a_rendre?: { nom: string; libelle: string | null; quantite: number }[] | null;
+  /** … et ce que la boutique lui rend, la nouvelle pièce coûtant moins (…_argent_a_rendre). */
+  rendu?: RenduDit | null;
   /** Les échanges faits sur cette commande. */
   echanges?: { numero: string; statut: string }[] | null;
 };
+
+/** L'écart d'un échange contre moins cher : combien, et comment il revient. */
+export type RenduDit = { montant_millimes: number; mode: string; code: string | null };
 
 const JOUR = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" });
 export const jourDit = (iso: string): string => JOUR.format(new Date(iso)).replace(/^1 /, "1er ");
@@ -55,12 +61,22 @@ export function phraseFacture(f: FactureDite): string {
   return f.remise_le ? x.remise(f.numero, f.societe, jourDit(f.remise_le)) : f.numero ? x.faite(f.numero, f.societe) : x.demandee(f.societe);
 }
 
-/** Ce que la boutique a changé : « Adresse changée par la boutique le 28 décembre. Avant : … Total : 67,000 → 64,000 TND. » */
-export function phraseChangement(c: Changement): string {
+/** « À vous rendre : 20,000 TND, en espèces, par le livreur. » ; remis, « Rendu : … ». */
+export function phraseRendu(r: RenduDit, retrait: boolean, fait: boolean): string {
+  const x = t.suites.rendu;
+  const comment = r.mode === "avoir" ? x.avoir(r.code) : x.comment[r.mode === "especes" && !retrait ? "livreur" : r.mode] ?? "";
+  return (fait ? x.fait : x.aRendre)(formatePrix(r.montant_millimes), comment);
+}
+
+/** Ce qui a changé, et ce qu'elle porte maintenant (bêta, Hajer H021) : « La boutique a changé l'adresse le 28 décembre.
+ *  Avant : … Maintenant : … Total : 67,000 → 64,000 TND. » */
+export function phraseChangement(change: Changement): string {
   const x = t.suites.changement;
+  const c = change.quoi === "contact" && change.avant && change.apres ? { ...change, ...contactQuiChange(change.avant, change.apres) } : change;
   return [
-    x.quoi[c.quoi](jourDit(c.le)),
+    ((c.par === "client" ? x.parLui[c.quoi] : undefined) ?? x.quoi[c.quoi])(jourDit(c.le)),
     c.avant ? x.avant(c.avant) : null,
+    c.apres ? x.maintenant(c.apres) : null,
     c.total_avant !== undefined && c.total_apres !== undefined && c.total_avant !== c.total_apres ? x.total(formatePrix(c.total_avant), formatePrix(c.total_apres)) : null,
   ].filter(Boolean).join(" ");
 }

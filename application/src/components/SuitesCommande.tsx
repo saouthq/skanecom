@@ -21,8 +21,9 @@ import { jourDit, momentDit, phraseChangement, phraseDemande, phraseFacture, typ
 type LigneSuite = { id: string; produit_nom: string; variante_libelle: string | null; quantite: number };
 
 /** Ce qui se lit : jamais un message promis, seulement ce qui est fait. */
-export function LireSuites({ s, boutique }: { s: SuitesClient; boutique: string }) {
-  const changements = s.changements ?? [];
+export function LireSuites({ s, boutique, finie = false }: { s: SuitesClient; boutique: string; finie?: boolean }) {
+  // Arrivée, ou annulée : où elle allait et à qui ne se redit plus ; les articles et le total, si.
+  const changements = (s.changements ?? []).filter((c) => !finie || c.quoi === "articles");
   const demandes = s.demandes ?? [];
   if (!changements.length && !demandes.length && !s.facture && !s.appel_manque) return null;
   return (

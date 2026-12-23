@@ -176,7 +176,7 @@ export default async function EncaissementsPage({
                 <ul className="ec-colis ec-colis-lecture">
                   {g.commandes.map((c) => (
                     <li key={c.numero} className="ec-colis-ligne">
-                      <span className="ec-colis-qui"><b>{c.numero}</b><span>{c.client}{c.ville ? ` · ${c.ville}` : ""}</span></span>
+                      <span className="ec-colis-qui"><b>{c.numero}</b><span>{c.client}{c.ville ? ` · ${c.ville}` : ""}{c.rendu_millimes ? ` · échange, ${formateMontant(c.rendu_millimes)} TND rendus au client` : ""}</span></span>
                       <span className="ec-colis-montant tabular-nums">{formateMontant(c.total_millimes)} <span className="discret">TND</span></span>
                     </li>
                   ))}

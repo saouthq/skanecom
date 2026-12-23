@@ -36,6 +36,7 @@ import {
   type ReponsePasser,
 } from "@/lib/commande";
 import { retrouveCommande } from "@/lib/commande-retrouvee";
+import { livraisonDe, remplirDuCarnet, telephoneCourt, type AdresseCarnet, type Moi } from "@/lib/carnet";
 import { sessionAcheteur, type SessionAcheteur, type Verification } from "@/lib/connexion";
 import { urlFichier } from "@/lib/photos";
 import { formatePrix } from "@/lib/prix";
@@ -92,6 +93,10 @@ type Champs = {
   ville: string;
   gouvernorat: string;
   codePostal: string;
+  /** « oui » : quelqu'un d'autre reçoit le colis (…_a_qui_on_livre). */
+  recoit: string;
+  recoitNom: string;
+  recoitTelephone: string;
   note: string;
 };
 
@@ -101,10 +106,8 @@ type Facture = { raison: string; matricule: string; identique: boolean; ligne1: 
 const FACTURE_VIDE: Facture = { raison: "", matricule: "", identique: true, ligne1: "", ville: "", codePostal: "" };
 const ORDRE_FACTURE: (keyof Facture)[] = ["raison", "matricule", "ligne1", "ville", "codePostal"];
 
-type AdresseCarnet = { id: string; nom_destinataire: string; ligne1: string; ligne2: string | null; ville: string; gouvernorat_code: string; code_postal: string | null };
-
-const CHAMPS_VIDES: Champs = { telephone: "", nom: "", ligne1: "", ligne2: "", ville: "", gouvernorat: "", codePostal: "", note: "" };
-const ORDRE: (keyof Champs)[] = ["telephone", "nom", "ligne1", "ville", "gouvernorat", "codePostal"];
+const CHAMPS_VIDES: Champs = { telephone: "", nom: "", ligne1: "", ligne2: "", ville: "", gouvernorat: "", codePostal: "", recoit: "", recoitNom: "", recoitTelephone: "", note: "" };
+const ORDRE: (keyof Champs)[] = ["telephone", "nom", "ligne1", "ville", "gouvernorat", "codePostal", "recoitNom", "recoitTelephone"];
 const JOUR_DEVIS = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" });
 
 /** Le focus sur un champ, amené au milieu de l'écran : un champ déjà visible
@@ -194,6 +197,8 @@ export function Tunnel({
   const panierLu = usePanierLu();
   const [champs, setChamps] = useState<Champs>(CHAMPS_VIDES);
   const [carnet, setCarnet] = useState<AdresseCarnet[]>([]);
+  // Ce que le compte sait de lui : son nom et son numéro (mon_profil).
+  const [moi, setMoi] = useState<Moi>({ nom: null, telephone: null });
   const [tentee, setTentee] = useState(false);
   const [alerte, setAlerte] = useState<string | null>(null);
   // Refusée faute de stock : l'alerte nomme les articles et ce qu'il en reste, chacun corrigé d'un geste.
@@ -351,12 +356,12 @@ export function Tunnel({
     signaleEtape("commande");
   };
 
-  // La session : lue au montage, puis suivie (connexion, déconnexion).
+  // La session : lue au montage, puis suivie (connexion, déconnexion). Aussi quand le compte n'est pas demandé :
+  // connecté, il retrouve son numéro et son adresse (bêta, Hajer H014 : elle les retapait à chaque commande).
   useEffect(() => {
-    if (!compteObligatoire) return;
     const { data } = supabaseNavigateur().auth.onAuthStateChange((_evenement, s) => setSession(sessionAcheteur(s?.user)));
     return () => data.subscription.unsubscribe();
-  }, [compteObligatoire]);
+  }, []);
 
   // Connecté par e-mail : le numéro que la boutique lui connaît (sa fiche),
   // sinon il le saisit.
@@ -394,8 +399,8 @@ export function Tunnel({
     if (saisieRelue) gardeSaisie(boutique, champs);
   }, [saisieRelue, boutique, champs]);
 
-  // Un acheteur qui revient retrouve sa dernière adresse (carnet du compte,
-  // lu sous la RLS : seulement les siennes, dans cette boutique).
+  // Un acheteur qui revient retrouve son numéro, son nom et son adresse
+  // (public.mon_profil : les siens, dans cette boutique).
   useEffect(() => {
     if (!session) return;
     let actif = true;
@@ -403,27 +408,15 @@ export function Tunnel({
     // Une fiche sans compte au même numéro (une commande saisie par l'équipe,
     // ou passée sans compte) : rattachée d'abord — sa commande n'ouvrira pas
     // une seconde fiche, et sa dernière adresse revient.
-    sb.rpc("rattacher_mon_client", { p_boutique_id: boutiqueId }).then(() => sb
-      .from("adresses")
-      .select("id, nom_destinataire, ligne1, ligne2, ville, gouvernorat_code, code_postal")
-      .eq("boutique_id", boutiqueId)
-      .order("par_defaut", { ascending: false })
-      .order("updated_at", { ascending: false })
-      .limit(10))
+    sb.rpc("rattacher_mon_client", { p_boutique_id: boutiqueId }).then(() => sb.rpc("mon_profil", { p_boutique_id: boutiqueId }))
       .then(({ data }) => {
-        const a = data?.[0];
-        if (!actif || !a) return;
+        const p = data as { connexion: string; identifiant: string | null; client: { nom: string | null; telephone: string } | null; adresses: AdresseCarnet[]; derniere_adresse?: AdresseCarnet | null } | null;
+        if (!actif || !p) return;
+        const lui: Moi = { nom: p.client?.nom ?? null, telephone: p.client?.telephone ?? (p.connexion === "sms" ? p.identifiant : null) };
+        setMoi(lui);
         // Le carnet (Mon compte → Mes adresses) : plusieurs adresses, un choix au-dessus des champs.
-        setCarnet((data ?? []) as AdresseCarnet[]);
-        setChamps((c) => ({
-          ...c,
-          nom: c.nom || a.nom_destinataire,
-          ligne1: c.ligne1 || a.ligne1,
-          ligne2: c.ligne2 || (a.ligne2 ?? ""),
-          ville: c.ville || a.ville,
-          gouvernorat: c.gouvernorat || a.gouvernorat_code,
-          codePostal: c.codePostal || (a.code_postal ?? ""),
-        }));
+        setCarnet(p.adresses);
+        setChamps((c) => remplirDuCarnet(c, p.adresses[0] ?? p.derniere_adresse, lui));
       });
     return () => {
       actif = false;
@@ -472,6 +465,10 @@ export function Tunnel({
     const nom = champs.nom.trim();
     if (nom.length < 2 || nom.length > 80) e.nom = enRetrait ? t.commande.nomRetraitInvalide : t.commande.nomInvalide;
     if (enRetrait) return e;
+    if (champs.recoit) {
+      if (champs.recoitNom.trim().length < 2) e.recoitNom = t.recoit.nomManque;
+      if (champs.recoitTelephone.trim() && !chiffresTelephone(champs.recoitTelephone)) e.recoitTelephone = t.recoit.telephoneManque;
+    }
     if (champs.ligne1.trim().length < 3) e.ligne1 = t.commande.adresseInvalide;
     if (champs.ville.trim().length < 2) e.ville = t.commande.villeInvalide;
     if (!champs.gouvernorat) e.gouvernorat = t.commande.gouvernoratInvalide;
@@ -524,7 +521,7 @@ export function Tunnel({
     else amene(refConfirmer.current);
   };
   const etapeUneFaite = !erreurs.telephone;
-  const etapeDeuxFaite = !aChoisir && !erreurs.nom && !erreurs.ligne1 && !erreurs.ville && !erreurs.gouvernorat && !erreurs.codePostal;
+  const etapeDeuxFaite = !aChoisir && !erreurs.nom && !erreurs.ligne1 && !erreurs.ville && !erreurs.gouvernorat && !erreurs.codePostal && !erreurs.recoitNom && !erreurs.recoitTelephone;
 
   const change = (cle: keyof Champs) => (valeur: string) => setChamps((c) => ({ ...c, [cle]: valeur }));
   // Le gouvernorat présélectionné d'après la ville (null : aucun, ou choisi à la main).
@@ -657,11 +654,12 @@ export function Tunnel({
     setEnvoi(true);
     setAlerte(null);
     setBloque(false);
-    const telephone = session?.telephone ?? `+216${chiffresTelephone(champs.telephone)}`;
+    // Le compte n'est pas demandé : le numéro écrit compte, même s'il n'est pas celui du compte.
+    const telephone = (compteObligatoire ? session?.telephone : null) ?? `+216${chiffresTelephone(champs.telephone)}`;
     // La clé ne change pas pour un renvoi à l'identique (réponse perdue) ; elle change si le client a corrigé son
     // adresse, son mode de livraison, son téléphone ou son paiement : sinon la base rendrait l'ancienne commande,
     // à l'ancienne adresse, sans rien dire.
-    const cle = cleDeCommande(boutique, [cleDevis, telephone, enRetrait ? ["retrait", magasinId].filter(Boolean).join(":") : [champs.gouvernorat, champs.ville.trim(), champs.ligne1.trim(), champs.ligne2.trim(), champs.codePostal.trim()].join("|"), enLigne ? "konnect" : "cod", code ?? ""].join("§"));
+    const cle = cleDeCommande(boutique, [cleDevis, telephone, enRetrait ? ["retrait", magasinId].filter(Boolean).join(":") : [champs.gouvernorat, champs.ville.trim(), champs.ligne1.trim(), champs.ligne2.trim(), champs.codePostal.trim(), ...(champs.recoit ? [champs.recoitNom.trim(), champs.recoitTelephone.trim()] : [])].join("|"), enLigne ? "konnect" : "cod", code ?? ""].join("§"));
     try {
       // Le jeton de Turnstile (null sans les clés de la plateforme), demandé au moment d'envoyer.
       const turnstile = devisNumero || !jetonRobot.current ? null : await jetonRobot.current();
@@ -685,6 +683,7 @@ export function Tunnel({
                 ville: champs.ville.trim(),
                 gouvernorat: champs.gouvernorat,
                 code_postal: champs.codePostal.trim() || null,
+                ...(champs.recoit ? { recoit_nom: champs.recoitNom.trim(), recoit_telephone: champs.recoitTelephone.trim() || null } : {}),
               },
           total: devis.total_millimes,
           note: champs.note.trim() || null,
@@ -951,7 +950,17 @@ export function Tunnel({
               }}
             />
           ) : (
-            champTelephone(t.commande.telephoneAide)
+            <>
+              {session ? <p className="legende tunnel-reconnu"><Coche taille={16} /> {t.commande.reconnu}</p> : null}
+              {champTelephone(enRetrait ? t.commande.telephoneAideBoutique : t.commande.telephoneAide)}
+              {/* Un chiffre de travers, et ni la boutique ni le livreur ne le joignent (bêta, Hajer H019). */}
+              {moi.telephone && chiffresTelephone(champs.telephone) && telephoneCourt(moi.telephone) !== telephoneCourt(champs.telephone) ? (
+                <p className="tunnel-autre-numero" role="status">
+                  {t.commande.autreNumero(telephoneCourt(moi.telephone))}{" "}
+                  <button type="button" className="btn-lien" onClick={() => change("telephone")(telephoneCourt(moi.telephone))}>{t.commande.reprendreNumero}</button>
+                </p>
+              ) : null}
+            </>
           )}
         </fieldset>
 
@@ -995,11 +1004,11 @@ export function Tunnel({
               <legend>{t.commande.carnet}</legend>
               <div className="tunnel-carnet-liste">
                 {carnet.map((a) => {
-                  const choisie = champs.ligne1 === a.ligne1 && champs.ville === a.ville && champs.nom === a.nom_destinataire;
+                  const pose = livraisonDe(a, moi);
+                  const choisie = champs.ligne1 === pose.ligne1 && champs.ville === pose.ville && champs.recoitNom === pose.recoitNom;
                   return (
                     <button key={a.id} type="button" className="tunnel-carnet-adresse" aria-pressed={choisie}
-                      onClick={() => setChamps((c) => ({ ...c, nom: a.nom_destinataire, ligne1: a.ligne1, ligne2: a.ligne2 ?? "", ville: a.ville,
-                        gouvernorat: a.gouvernorat_code, codePostal: a.code_postal ?? "" }))}>
+                      onClick={() => setChamps((c) => ({ ...c, ...pose }))}>
                       <b>{a.nom_destinataire}</b>
                       <span>{a.ligne1}, {a.ville}</span>
                     </button>
@@ -1138,6 +1147,37 @@ export function Tunnel({
               autoComplete="postal-code"
               inputMode="numeric"
             />
+            {/* Un cadeau, un colis pour sa mère : le livreur l'appelle, elle (bêta, Hajer H016, Slim S015). */}
+            <label className="tunnel-case" data-large="">
+              <input type="checkbox" checked={champs.recoit === "oui"} onChange={(e) => change("recoit")(e.target.checked ? "oui" : "")} />
+              <span>{t.recoit.autre}</span>
+            </label>
+            {champs.recoit ? (
+              <>
+                <Champ
+                  id={`${id}-recoit-nom`}
+                  libelle={t.recoit.nom}
+                  erreur={montre("recoitNom")}
+                  refChamp={(el) => { refs.current.recoitNom = el; }}
+                  valeur={champs.recoitNom}
+                  onChange={change("recoitNom")}
+                  autoComplete="off"
+                  longueur={80}
+                />
+                <Champ
+                  id={`${id}-recoit-telephone`}
+                  libelle={t.recoit.telephone}
+                  facultatif
+                  erreur={montre("recoitTelephone")}
+                  refChamp={(el) => { refs.current.recoitTelephone = el; }}
+                  valeur={champs.recoitTelephone}
+                  onChange={(v) => change("recoitTelephone")(v.slice(0, 20))}
+                  autoComplete="off"
+                  inputMode="tel"
+                />
+                <p className="legende" data-large="">{t.recoit.aide}</p>
+              </>
+            ) : null}
             </>
             )}
           </div>
@@ -1394,7 +1434,7 @@ function Champ({
   onChange: (valeur: string) => void;
   refChamp?: (el: HTMLInputElement | null) => void;
   autoComplete?: string;
-  inputMode?: "numeric" | "text";
+  inputMode?: "numeric" | "text" | "tel";
   longueur?: number;
 }) {
   const decrit = [aide ? `${id}-aide` : null, `${id}-erreur`].filter(Boolean).join(" ");

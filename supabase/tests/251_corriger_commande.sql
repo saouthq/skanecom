@@ -47,7 +47,7 @@ select is(tests.corrige('commande_a', '{"nom": "Hichem Trabelsi", "ligne1": "12 
 reset role;
 select is((select contact_nom from public.commandes where id = tests.id('commande_a')), '98104566', 'simulée : rien n''est écrit');
 select tests.connecte('client_a');
-select is(tests.corrige('commande_a', '{"nom": "Hichem Trabelsi", "ligne1": "12 rue de Rome", "ville": "Tunis", "gouvernorat": "tunis"}', false, 195000) ->> 'enregistree',
+select is(tests.corrige('commande_a', '{"nom": "Hichem Trabelsi", "ligne1": "12 rue de Rome", "ville": "Tunis", "gouvernorat": "tunis", "carnet": "oui"}', false, 195000) ->> 'enregistree',
           'true', 'enregistrée au total vu');
 reset role;
 select is((select concat_ws('|', contact_nom, livraison_ligne1, livraison_ville, livraison_gouvernorat, total_millimes) from public.commandes where id = tests.id('commande_a')),
@@ -56,7 +56,7 @@ select is((select commentaire from public.commande_evenements where commande_id 
           'Corrigée par le client : 98104566, Sfax, rue de Rome, Tunis → Hichem Trabelsi, 12 rue de Rome, Tunis, Tunis', 'l''historique garde l''avant et l''après');
 select is((select evenement from public.courriels_commandes where commande_id = tests.id('commande_a') and evenement = 'equipe_corrigee'), 'equipe_corrigee', 'l''équipe est prévenue');
 select is((select concat_ws('|', nom_destinataire, ligne1, ville) from public.adresses where client_id = tests.id('fiche_client_a') and par_defaut),
-          'Hichem Trabelsi|12 rue de Rome|Tunis', 'le carnet, qui gardait la fausse, est corrigé');
+          'Hichem Trabelsi|12 rue de Rome|Tunis', 'le carnet, qui gardait la fausse, est corrigé : il l''a demandé');
 select is((select ligne1 from public.adresses where client_id = tests.id('fiche_client_a') and not par_defaut), '4 rue des Pins', 'ses autres adresses ne bougent pas');
 select is((select nom from public.clients where id = tests.id('fiche_client_a')), 'Hichem Trabelsi', 'le nom du compte aussi');
 

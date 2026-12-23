@@ -11,6 +11,8 @@ export type ColisARecevoir = {
   client: string;
   ville: string | null;
   total_millimes: number;
+  /** Un échange : ce que le livreur a rendu au client, déjà déduit du total (…_argent_a_rendre). */
+  rendu_millimes?: number | null;
   livree_le: string | null;
   suivi: string | null;
 };
@@ -71,6 +73,7 @@ const MESSAGES: Record<string, string> = {
   date: "La date du versement ne peut être ni dans le futur, ni il y a plus d'un an.",
   deja: "Un de ces colis a déjà été rapproché entre-temps : la liste est à jour.",
   transporteur: "Un de ces colis est passé par un autre livreur.",
+  negatif: "Ces colis ont rendu au client plus qu'ils n'ont rapporté : cochez-les avec les prochains colis de ce livreur, l'argent rendu s'en déduit.",
   commande: "Un de ces colis n'est plus à recevoir : la liste est à jour.",
   versement: "Ce versement a déjà été annulé.",
   texte: "La référence (80 caractères) ou la note (500) est trop longue.",

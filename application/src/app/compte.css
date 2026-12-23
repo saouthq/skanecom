@@ -529,6 +529,7 @@ p.compte-suite.legende { font-size: .875rem; }
 .corriger-proposition { margin-block-start: 1rem; border-color: var(--theme-accent); }
 .corriger-proposition:focus { outline: none; }
 .corriger-proposition p, .corriger-accord p { margin: 0; line-height: 1.5; }
+.corriger input[type="checkbox"] { inline-size: 20px; block-size: 20px; margin: 0; accent-color: var(--theme-encre); flex: none; }
 .corriger-accord { display: grid; gap: .75rem; }
 .corriger-accord p:focus { outline: none; }
 .corriger-faite { display: flex; align-items: center; gap: .5rem; margin: 0; color: var(--theme-succes); font-weight: 500; }

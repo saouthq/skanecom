@@ -330,6 +330,7 @@
    une ligne par article — déclinaison, quantité, retirer —, puis le
    nouveau total avant d'enregistrer. Au téléphone, chaque ligne s'empile. */
 .carte-tete:has(> .bo-modif) { flex-wrap: wrap; }
+.bo-sans-coupure { white-space: nowrap; }
 .bo-modif { display: grid; gap: .875rem; flex: 1 1 100%; inline-size: 100%; margin-block: .25rem 1rem; padding: 1rem; border-radius: 10px;
   background: var(--ui-doux); box-shadow: inset 0 0 0 1px var(--ui-bord-leger); }
 .bo-modif-titre { margin: 0; }
@@ -976,6 +977,7 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .bdx-destinataire { padding: 3mm 4mm; border: 1.5px solid #111; border-radius: 2mm; }
 .bdx-dest-nom { font-size: 15pt; font-weight: 700; }
 .bdx-dest-tel { font-size: 17pt; font-weight: 800; letter-spacing: .02em; font-variant-numeric: tabular-nums; margin-block: .5mm 1.5mm !important; }
+.bdx-commande-par { font-size: 9.5pt; color: #333; margin-block-end: 1.5mm !important; }
 .bdx-adresse { font-size: 11.5pt; }
 .bdx-note { margin-block-start: 1.5mm !important; font-style: italic; color: #333; }
 .bdx-consigne { font-style: normal; color: #111; }
@@ -1433,6 +1435,8 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .ec-colis-ligne input[type="checkbox"], .ec-tout input { inline-size: 18px; block-size: 18px; accent-color: var(--ui-texte); }
 .ec-colis-qui { display: grid; min-inline-size: 0; font-size: .875rem; }
 .ec-colis-qui > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ui-texte-2); }
+/* Un échange où il a rendu de l'argent : la somme se lit en entier, même au téléphone. */
+.ec-colis-qui > .ec-colis-rendu { white-space: normal; }
 .ec-colis-quand { font-size: .8125rem; color: var(--ui-texte-2); white-space: nowrap; }
 .ec-colis-quand[data-ancien] { color: #B45309; }
 /* Les outils : tout, jusqu'au…, coller les numéros. */

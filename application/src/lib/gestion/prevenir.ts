@@ -1,3 +1,4 @@
+import { contactQuiChange } from "@/lib/contact-change";
 import { formatePrix } from "@/lib/prix";
 import { quand } from "./libelles";
 
@@ -21,7 +22,7 @@ export type EtatSujet = {
   /** Personne ne l'a prévenu encore : ni un envoi, ni l'équipe. */
   reste: boolean;
 };
-export type ChangementLu = { le: string; quoi: "adresse" | "articles" | "magasin"; avant?: string | null; apres?: string | null; total_avant?: number; total_apres?: number };
+export type ChangementLu = { le: string; quoi: "adresse" | "contact" | "articles" | "magasin"; /** « client » : corrigé par lui, rien à lui en dire. */ par?: string | null; avant?: string | null; apres?: string | null; total_avant?: number; total_apres?: number };
 export type Prevenir = { courriels: boolean; adresse: boolean; messages: "aucun" | "sms" | "whatsapp"; sujets: EtatSujet[]; changements: ChangementLu[] };
 
 export const TITRE_SUJET: Record<Sujet, (prenom: string) => string> = {
@@ -64,11 +65,12 @@ export function pourquoiRien(p: Prevenir, s: EtatSujet): string {
   return "Aucun message n'est parti : c'est à vous de lui dire.";
 }
 
-const QUOI: Record<ChangementLu["quoi"], string> = { adresse: "l'adresse de livraison de ", articles: "les articles de ", magasin: "le magasin de retrait de " };
+const QUOI: Record<ChangementLu["quoi"], string> = { adresse: "l'adresse de livraison de ", contact: "le nom ou le téléphone de ", articles: "les articles de ", magasin: "le magasin de retrait de " };
 
 /** « Bonjour Sana, ici Maison Selma. Votre commande … a changé : … » : le message prêt à envoyer. */
 export function messageModifiee(c: { prenom: string; boutique: string; numero: string; totalMillimes: number; changement: ChangementLu | null }): string {
-  const x = c.changement;
+  const lu = c.changement;
+  const x = lu?.quoi === "contact" && lu.avant && lu.apres ? { ...lu, apres: contactQuiChange(lu.avant, lu.apres).apres.replace(/^reçoit : (.*)$/, "$1 reçoit le colis") } : lu;
   return (
     `Bonjour ${c.prenom}, ici ${c.boutique}. Nous avons changé ${x ? QUOI[x.quoi] : ""}votre commande ${c.numero}` +
     `${x?.apres ? ` : ${x.apres.replace(/\.$/, "")}` : ""}. ` +

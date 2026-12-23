@@ -4,17 +4,21 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Coche } from "./Icones";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
 import { GOUVERNORATS_SECOURS, gouvernoratsOuSecours, type GouvernoratListe } from "@/lib/gouvernorats";
-import { ADRESSE_VIDE, champRefuse, memeAdresse, type AdresseCommande, type RaisonCorrection, type ReponseCorrection } from "@/lib/correction";
+import { autreLieu, champRefuse, CHAMPS_VIDES, memesChamps, type AdresseCommande, type ChampsCorrection, type CorrectionEnvoyee, type RaisonCorrection, type ReponseCorrection } from "@/lib/correction";
 import { formatePrix } from "@/lib/prix";
 import { adresseDouteuse, nomDouteux } from "@/lib/saisie-douteuse";
 import { t } from "@/lib/i18n";
 
 /* ============================================================================
-   CORRIGER SA COMMANDE, tant que la boutique ne l'a pas confirmée — le nom et
-   l'adresse. Trois endroits, un seul geste (useCorrection) :
+   CORRIGER SA COMMANDE, tant que la boutique ne l'a pas confirmée — le nom,
+   le téléphone, l'adresse, et qui reçoit le colis si c'est un cadeau.
+   Quatre endroits, un seul geste (useCorrection) :
    · sous la commande, dans « Mes commandes » : les champs déjà remplis ;
+   · sur la page qui suit la commande : remplis aussi, sans rien retaper
+     (bêta, Hajer H006) — le navigateur qui l'a passée fait foi ;
    · sur le suivi sans compte : les champs vides — on ne montre pas une
-     adresse à qui n'a donné qu'un numéro et un téléphone ;
+     adresse à qui n'a donné qu'un numéro et un téléphone — et pas le
+     téléphone : c'est avec lui qu'on y entre ;
    · après une adresse ou un nom corrigé dans le compte : « L'utiliser aussi
      pour la commande MAY-… ? » (PropositionCorrection).
    Un autre gouvernorat change la livraison : le nouveau total se lit et
@@ -24,22 +28,25 @@ import { t } from "@/lib/i18n";
 type Etat =
   | { nom: "repos" | "envoi" | "faite" }
   | { nom: "refus"; raison: RaisonCorrection }
-  | { nom: "accord"; champs: Partial<AdresseCommande>; frais: number; fraisAvant: number; total: number };
+  | { nom: "accord"; champs: CorrectionEnvoyee; frais: number; fraisAvant: number; total: number };
 
-function useCorrection(numero: string, telephone: string | undefined, surCorrection: () => void) {
+/** Ce qui prouve que c'est sa commande : sa session ; le téléphone (suivi) ; le navigateur qui l'a passée. */
+type Preuve = { telephone?: string; passee?: boolean };
+
+function useCorrection(numero: string, preuve: Preuve, surCorrection: () => void) {
   const [etat, setEtat] = useState<Etat>({ nom: "repos" });
-  const demande = async (champs: Partial<AdresseCommande>, simuler: boolean, total?: number): Promise<ReponseCorrection> => {
+  const demande = async (champs: CorrectionEnvoyee, simuler: boolean, total?: number): Promise<ReponseCorrection> => {
     try {
       const r = await fetch("/commande/corriger", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ numero, ...(telephone ? { telephone } : {}), champs, simuler, total }),
+        body: JSON.stringify({ numero, ...preuve, champs, simuler, total }),
       });
       return (await r.json()) as ReponseCorrection;
     } catch {
       return { ok: false, raison: "erreur" };
     }
   };
-  const finit = (r: ReponseCorrection, champs: Partial<AdresseCommande>) => {
+  const finit = (r: ReponseCorrection, champs: CorrectionEnvoyee) => {
     if (!r.ok) return setEtat({ nom: "refus", raison: r.raison });
     if (r.enregistree) {
       setEtat({ nom: "faite" });
@@ -51,7 +58,7 @@ function useCorrection(numero: string, telephone: string | undefined, surCorrect
     etat,
     reprendre: () => setEtat({ nom: "repos" }),
     /** Le même total : enregistrée tout de suite ; un autre : à accepter d'abord. */
-    corriger: async (champs: Partial<AdresseCommande>) => {
+    corriger: async (champs: CorrectionEnvoyee) => {
       setEtat({ nom: "envoi" });
       const vue = await demande(champs, true);
       if (vue.ok && !vue.enregistree && vue.total_millimes === vue.total_avant_millimes) finit(await demande(champs, false, vue.total_millimes), champs);
@@ -93,21 +100,28 @@ function Suite({ c, onRevenir }: { c: Correction; onRevenir: () => void }) {
   return null;
 }
 
-export function CorrigerCommande({ numero, telephone, adresse, retrait, surCorrection }: {
+export function CorrigerCommande({ numero, telephone, passee, adresse, retrait, carnet = false, surCorrection }: {
   numero: string;
   /** Le suivi sans compte : le téléphone qui a retrouvé la commande. */
   telephone?: string;
+  /** La page qui suit la commande : le navigateur qui l'a passée. */
+  passee?: boolean;
   /** Ce qu'elle porte ; null : on ne le montre pas (le suivi sans compte). */
-  adresse: AdresseCommande | null;
-  /** À retirer au magasin : le nom seul. */
+  adresse: ChampsCorrection | null;
+  /** À retirer au magasin : le nom et le téléphone seuls. */
   retrait: boolean;
+  /** Il a un compte : une adresse corrigée peut l'être aussi dans son carnet, s'il le demande (H033). */
+  carnet?: boolean;
   surCorrection: () => void;
 }) {
   const id = useId();
   const [ouvert, setOuvert] = useState(false);
-  const [champs, setChamps] = useState<AdresseCommande>(adresse ?? ADRESSE_VIDE);
+  const avant = adresse ?? CHAMPS_VIDES;
+  const [champs, setChamps] = useState<ChampsCorrection>(avant);
+  const [autre, setAutre] = useState(false);
+  const [auCarnet, setAuCarnet] = useState(false);
   const [gouvernorats, setGouvernorats] = useState<GouvernoratListe[]>(GOUVERNORATS_SECOURS);
-  const c = useCorrection(numero, telephone, () => { setOuvert(false); surCorrection(); });
+  const c = useCorrection(numero, telephone ? { telephone } : passee ? { passee } : {}, () => { setOuvert(false); surCorrection(); });
   const { etat } = c;
   const premier = useRef<HTMLInputElement>(null);
   const refQuestion = useRef<HTMLButtonElement>(null);
@@ -127,21 +141,24 @@ export function CorrigerCommande({ numero, telephone, adresse, retrait, surCorre
     if (etat.nom === "faite") message.current?.focus({ preventScroll: true });
   }, [etat.nom]);
 
+  const titre = !adresse ? (retrait ? t.corriger.ouvrirNomSuivi : t.corriger.ouvrirSuivi) : retrait ? t.corriger.ouvrirNom : t.corriger.ouvrir;
   if (!ouvert) {
     return (
       <div className="corriger">
         {etat.nom === "faite" ? <p className="corriger-faite" role="status" tabIndex={-1} ref={message}><Coche taille={16} /> {t.corriger.faite}</p> : null}
-        <button type="button" className="btn-lien" onClick={() => { c.reprendre(); setChamps(adresse ?? ADRESSE_VIDE); setDoute(null); setOuvert(true); }}>
-          {retrait ? t.corriger.ouvrirNom : t.corriger.ouvrir}
+        <button type="button" className="btn-lien" onClick={() => { c.reprendre(); setChamps(avant); setAutre(Boolean(avant.recoit_nom || avant.recoit_telephone)); setAuCarnet(false); setDoute(null); setOuvert(true); }}>
+          {titre}
         </button>
       </div>
     );
   }
 
   const refuse = etat.nom === "refus" ? champRefuse(etat.raison) : null;
-  const inchange = memeAdresse(champs, adresse ?? ADRESSE_VIDE);
+  // Décoché : c'est de nouveau la personne qui commande qui reçoit.
+  const voulu: ChampsCorrection = autre ? champs : { ...champs, recoit_nom: "", recoit_telephone: "" };
+  const inchange = memesChamps(voulu, avant);
   const envoi = etat.nom === "envoi";
-  const champ = (cle: keyof AdresseCommande, libelle: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}, facultatif = false) => (
+  const champ = (cle: keyof ChampsCorrection, libelle: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}, facultatif = false) => (
     <div className="champ">
       <label htmlFor={`${id}-${cle}`}>{libelle} {facultatif ? <span className="facultatif">({t.commande.facultatif})</span> : null}</label>
       <input id={`${id}-${cle}`} ref={cle === "nom" ? premier : undefined} value={champs[cle]} aria-invalid={refuse === cle || undefined}
@@ -157,19 +174,21 @@ export function CorrigerCommande({ numero, telephone, adresse, retrait, surCorre
   );
   /** Ce qui étonne se demande d'abord : un numéro à la place du nom, la ville pour toute adresse. */
   function envoyer() {
-    const avant = adresse ?? ADRESSE_VIDE;
     if (champs.nom !== avant.nom && gardes.current.nom !== champs.nom && nomDouteux(champs.nom)) return setDoute("nom");
     if (!retrait && champs.ligne1 !== avant.ligne1 && gardes.current.ligne1 !== champs.ligne1
         && adresseDouteuse({ ligne1: champs.ligne1, ligne2: champs.ligne2, ville: champs.ville, gouvernorat: gouvernorats.find((g) => g.code === champs.gouvernorat)?.nom }, gouvernorats.map((g) => g.nom))) return setDoute("ligne1");
-    void c.corriger(champs);
+    const { telephone: tel, recoit_nom, recoit_telephone, ...lieu } = voulu;
+    // Au suivi, ni le téléphone ni celui qui reçoit ne s'écrivent : absents, ils ne changent pas.
+    void c.corriger(!adresse ? lieu : { ...lieu, telephone: tel, ...(retrait ? {} : { recoit_nom, recoit_telephone }), ...(carnet && auCarnet && autreLieu(champs, avant) ? { carnet: "oui" as const } : {}) });
   }
   return (
-    <form className="corriger corriger-ouvert espace-formulaire" noValidate aria-label={retrait ? t.corriger.ouvrirNom : t.corriger.ouvrir}
+    <form className="corriger corriger-ouvert espace-formulaire" noValidate aria-label={titre}
       onSubmit={(e) => { e.preventDefault(); if (!envoi && !inchange) envoyer(); }}>
       <p className="legende">{adresse ? t.corriger.texte : t.corriger.texteSuivi}</p>
       {etat.nom === "accord" ? null : (
         <>
           {champ("nom", t.commande.nom, { autoComplete: "name", maxLength: 80 })}
+          {adresse ? champ("telephone", t.commande.telephone, { type: "tel", inputMode: "tel", autoComplete: "tel", maxLength: 20 }) : null}
           {retrait ? null : (
             <>
               {champ("ligne1", t.commande.adresse, { autoComplete: "address-line1", maxLength: 200 })}
@@ -186,6 +205,24 @@ export function CorrigerCommande({ numero, telephone, adresse, retrait, surCorre
                 </div>
               </div>
               {champ("code_postal", t.commande.codePostal, { inputMode: "numeric", autoComplete: "postal-code", maxLength: 4 }, true)}
+              {adresse ? (
+                <label className="espace-case">
+                  <input type="checkbox" checked={autre} onChange={(e) => setAutre(e.target.checked)} />
+                  <span>{t.recoit.autre}</span>
+                </label>
+              ) : null}
+              {adresse && autre ? (
+                <>
+                  {champ("recoit_nom", t.recoit.nom, { autoComplete: "off", maxLength: 80 })}
+                  {champ("recoit_telephone", t.recoit.telephone, { type: "tel", inputMode: "tel", autoComplete: "off", maxLength: 20 })}
+                </>
+              ) : null}
+              {carnet && autreLieu(champs, avant) ? (
+                <label className="espace-case">
+                  <input type="checkbox" checked={auCarnet} onChange={(e) => setAuCarnet(e.target.checked)} />
+                  <span>{t.corriger.carnet}</span>
+                </label>
+              ) : null}
             </>
           )}
         </>
@@ -211,7 +248,7 @@ export function PropositionCorrection({ numero, champs, surCorrection }: { numer
     bloc.current?.scrollIntoView({ block: "center" });
     bloc.current?.focus({ preventScroll: true });
   }, []);
-  const c = useCorrection(numero, undefined, surCorrection);
+  const c = useCorrection(numero, {}, surCorrection);
   const { etat } = c;
   if (ecartee) return null;
   if (etat.nom === "faite") return <p className="corriger-faite" role="status"><Coche taille={16} /> {t.corriger.appliquee(numero)}</p>;

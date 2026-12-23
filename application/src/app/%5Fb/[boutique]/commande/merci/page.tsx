@@ -4,12 +4,14 @@ import { cookies } from "next/headers";
 import { Gabarit } from "@/components/Gabarit";
 import { FinDeCommande } from "@/components/FinDeCommande";
 import { GarderCommande } from "@/components/GarderCommande";
+import { CorrigerApresAchat } from "@/components/CorrigerApresAchat";
 import { Calendrier, Coche } from "@/components/Icones";
 import { Prix } from "@/components/Prix";
 import { cadre as chargeCadre } from "@/lib/boutique";
 import { jourPrevu } from "@/lib/catalogue";
 import { supabase } from "@/lib/supabase";
 import { COOKIE_COMMANDE, coordonneesDiscretes, lieu, prenomDe, telephoneDiscret, telephoneLisible, type CommandeSuivie } from "@/lib/commande";
+import { champsDe } from "@/lib/correction";
 import { urlFichier } from "@/lib/photos";
 import { lignesPub } from "@/lib/pixels";
 import { formatePrix } from "@/lib/prix";
@@ -156,6 +158,15 @@ export default async function Merci({ params, searchParams }: {
     suite.push({ titre: t.commande.suiteReglement, texte: t.commande.suiteReglementTexte(formatePrix(commande.total_millimes), direReglement(commande.reglement)), fait: false });
   }
   const l = commande.livraison;
+  // Tant que la boutique n'a pas confirmé, une faute se corrige ici même (N007, bêta H006) ; passé un jour, là où l'on prouve qui on est.
+  const corriger = !commande.corrigeable ? null : discret ? (
+    <p className="legende merci-corriger">
+      {t.corriger.uneFaute} <a className="lien-souligne" href={cadre.reglages["compte.obligatoire"] !== false ? "/compte#commandes" : "/suivi"}>{t.corriger.ouvrirSuivi}</a>
+    </p>
+  ) : (
+    <CorrigerApresAchat numero={commande.numero} retrait={retrait} adresse={champsDe({ nom: commande.contact.nom, telephone: commande.contact.telephone, recoit_nom: l.nom, recoit_telephone: l.telephone,
+      ligne1: l.ligne1, ligne2: l.ligne2, ville: l.ville, gouvernorat: l.gouvernorat_code, code_postal: l.code_postal })} />
+  );
 
   return (
     <Gabarit className="enveloppe flex-1 merci-page">
@@ -231,8 +242,8 @@ export default async function Merci({ params, searchParams }: {
             )}
             {/* Commandée sans compte : elle se retrouve dans « Mes commandes » en s'y
                 connectant avec ce numéro (le code SMS le prouve ; migration
-                …_rattacher_client). Avant, rien ne disait comment la suivre. */}
-            {suiviInvite && cadre.reglages["compte.obligatoire"] === false ? (
+                …_rattacher_client). « Gardez une trace » le dit déjà quand il est là. */}
+            {!commande.confirmation && suiviInvite && cadre.reglages["compte.obligatoire"] === false ? (
               <p className="legende merci-suivre">{t.commande.suivreInvite(telephone)}</p>
             ) : null}
           </div>
@@ -314,14 +325,18 @@ export default async function Merci({ params, searchParams }: {
                   ) : null}
                   {discret ? null : <>{commande.contact.nom} · <bdi>{telephone}</bdi></>}
                 </address>
+                {corriger}
               </>
             ) : discret ? (
-              <p className="legende merci-discret">{t.commande.coordonneesMasquees}</p>
+              <>
+                <p className="legende merci-discret">{t.commande.coordonneesMasquees}</p>
+                {corriger}
+              </>
             ) : (
               <>
                 <h3>{t.commande.livreeA}</h3>
                 <address className="merci-adresse">
-                  {commande.contact.nom}
+                  {l.nom ?? commande.contact.nom}
                   <br />
                   {l.ligne1}
                   {l.ligne2 ? (
@@ -334,14 +349,9 @@ export default async function Merci({ params, searchParams }: {
                   {l.code_postal ? `${l.code_postal} ` : ""}
                   {lieu(l.ville, l.gouvernorat)}
                   <br />
-                  <bdi>{telephone}</bdi>
+                  <bdi>{l.telephone ? telephoneLisible(l.telephone) : telephone}</bdi>
                 </address>
-                {/* Tant que la boutique n'a pas confirmé, une faute se corrige (N007). */}
-                {aConfirmer && cadre.correctionClient ? (
-                  <p className="legende merci-corriger">
-                    {t.corriger.uneFaute} <a className="lien-souligne" href={cadre.reglages["compte.obligatoire"] !== false ? "/compte#commandes" : "/suivi"}>{t.corriger.ouvrir}</a>
-                  </p>
-                ) : null}
+                {corriger}
               </>
             )}
             {facture ? (

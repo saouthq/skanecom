@@ -734,6 +734,12 @@ export const fr = {
     telephone: "Téléphone",
     indicatif: "+216",
     telephoneAide: "Le livreur vous appelle sur ce numéro.",
+    /** À retirer au magasin : personne ne livre (bêta, Hajer H029). */
+    telephoneAideBoutique: "La boutique vous appelle sur ce numéro.",
+    /** Connecté, dans une boutique qui ne demande pas de compte. */
+    reconnu: "Votre compte est reconnu : vos coordonnées sont déjà remplies.",
+    autreNumero: (compte: string) => `Ce n'est pas le numéro de votre compte, le ${compte.replaceAll(" ", "\u00a0")}. Si c'est voulu, continuez.`,
+    reprendreNumero: "Mettre celui de mon compte",
     telephoneAideCompte: "Un code vous est envoyé par SMS pour confirmer ce numéro. Il vous sert ensuite de compte dans cette boutique.",
     recevoirCode: "Recevoir le code",
     envoiCode: "Envoi du code",
@@ -1839,11 +1845,15 @@ export const fr = {
 
   /** Corriger sa commande tant que la boutique ne l'a pas confirmée (components/CorrigerCommande.tsx). */
   corriger: {
-    ouvrir: "Corriger le nom ou l'adresse",
-    ouvrirNom: "Corriger le nom",
+    ouvrir: "Corriger le nom, le téléphone ou l'adresse",
+    ouvrirNom: "Corriger le nom ou le téléphone",
+    // Au suivi par numéro, on est entré avec le téléphone : il ne s'y change pas.
+    ouvrirSuivi: "Corriger le nom ou l'adresse",
+    ouvrirNomSuivi: "Corriger le nom",
+    carnet: "Corriger aussi cette adresse dans mon carnet",
     uneFaute: "Une faute ?",
     texte: "La boutique ne l'a pas encore confirmée : ce que vous corrigez ici part avec la commande.",
-    texteSuivi: "Écrivez le nom, l'adresse, ou les deux. Celle que la commande porte ne s'affiche pas ici : ce numéro et ce téléphone ne suffisent pas à la lire.",
+    texteSuivi: "Écrivez le nom, l'adresse, ou les deux. Celle que la commande porte ne s'affiche pas ici : ce numéro et ce téléphone ne suffisent pas à la lire. Le téléphone, lui, se corrige dans « Mes commandes », ou auprès de la boutique.",
     enregistrer: "Enregistrer",
     envoi: "Enregistrement…",
     fermer: "Fermer",
@@ -1867,13 +1877,29 @@ export const fr = {
       introuvable: "Cette commande n'est pas retrouvée. Rechargez la page.",
       anonyme: "Votre session a expiré : reconnectez-vous pour la corriger.",
       essais: "Trop d'essais : réessayez dans une heure, ou appelez la boutique.",
-      nom: "Le nom du destinataire, en deux lettres au moins.",
-      ligne1: "La rue et le numéro, l'immeuble ou un repère.",
-      ville: "La ville ou la délégation.",
+      nom: "Il manque le nom : deux lettres au moins.",
+      telephone: "Le téléphone compte huit chiffres : 20 123 456.",
+      telephone_suivi: "Le téléphone se corrige dans « Mes commandes », ou auprès de la boutique.",
+      telephone_refuse: "La boutique ne peut pas prendre ce numéro : voyez avec elle.",
+      recoit_nom: "Il manque le nom de la personne qui reçoit le colis.",
+      recoit_telephone: "Le téléphone de la personne qui reçoit compte huit chiffres : 20 123 456.",
+      ligne1: "Il manque l'adresse : la rue et le numéro, l'immeuble ou un repère.",
+      ville: "Il manque la ville ou la délégation.",
       gouvernorat: "Choisissez le gouvernorat.",
       code_postal: "Le code postal compte quatre chiffres.",
       erreur: "Ce n'est pas passé. Réessayez dans un instant.",
     } as Record<string, string>,
+  },
+
+  /** Un cadeau, un colis pour sa mère : qui reçoit, et le numéro que le livreur appelle (tunnel, correction). */
+  recoit: {
+    autre: "Quelqu'un d'autre reçoit le colis",
+    aide: "Le livreur appelle ce numéro ; sans lui, il appelle le vôtre. Pour la commande, la boutique s'adresse toujours à vous.",
+    nom: "Qui reçoit le colis",
+    telephone: "Son téléphone",
+    pour: (nom: string) => `Pour ${nom}`,
+    nomManque: "Écrivez le nom de la personne qui reçoit.",
+    telephoneManque: "Huit chiffres, par exemple 20 123 456.",
   },
 
   suivi: {
@@ -2135,7 +2161,15 @@ export const fr = {
         titre: "Votre commande a changé",
         texte: (numero: string, marque: string) => `${marque} a modifié votre commande ${numero}. Voici ce qui a changé, puis la commande telle qu'elle est maintenant. Ce n'est pas ce que vous aviez demandé ? Dites-le-nous avant qu'elle parte.`,
         encart: "Ce qui a changé",
-        quoi: { adresse: "Adresse", articles: "Articles", magasin: "Magasin" } as Record<string, string>,
+        quoi: { adresse: "Adresse", contact: "Contact", articles: "Articles", magasin: "Magasin" } as Record<string, string>,
+        /** Il l'a corrigée lui-même : une confirmation ; et du suivi par numéro, une alerte s'il n'y est pour rien (H007). */
+        parLui: {
+          sujet: (numero: string, marque: string) => `Votre commande ${numero} est corrigée — ${marque}`,
+          apercu: "Voici ce qui a changé.",
+          titre: "Votre commande est corrigée",
+          texte: (numero: string) => `C'est noté pour votre commande ${numero}. Voici ce qui a changé, puis la commande telle qu'elle est maintenant. Ce n'est pas vous ? Dites-le-nous tout de suite.`,
+          suivi: (numero: string) => `Votre commande ${numero} vient d'être corrigée depuis « Suivre ma commande », avec son numéro et votre téléphone. C'est vous ? Il n'y a rien à faire. Ce n'est pas vous ? Dites-le-nous tout de suite : elle n'est pas encore partie.`,
+        },
         change: (quoi: string, avant: string | null | undefined, apres: string | null | undefined) => `${quoi} : ${avant ? `${avant} → ` : ""}${apres ?? ""}`,
         total: (avant: string, apres: string) => `Total : ${avant} → ${apres}`,
       },
@@ -2196,6 +2230,9 @@ export const fr = {
         aRendre: "À rendre au livreur",
         dejaPaye: "Déjà payé avec la pièce rendue",
         rien: "Même prix : vous n'avez rien à payer.",
+        payeRendue: "Payé avec la pièce rendue",
+        aVousRendre: "À vous rendre",
+        rendu: "Rendu",
       },
       encartFacture: "Votre facture",
       encartNote: "La note du client",
@@ -2321,8 +2358,15 @@ export const fr = {
         adresse: (le: string) => `La boutique a changé l'adresse le ${le}.`,
         articles: (le: string) => `La boutique a changé les articles le ${le}.`,
         magasin: (le: string) => `La boutique a changé le magasin de retrait le ${le}.`,
-      } as Record<"adresse" | "articles" | "magasin", (le: string) => string>,
+        contact: (le: string) => `La boutique a corrigé le nom ou le téléphone le ${le}.`,
+      } as Record<"adresse" | "contact" | "articles" | "magasin", (le: string) => string>,
+      // Par lui (ou par qui a son numéro de commande et son téléphone) : sans dire « vous », qui serait parfois faux.
+      parLui: {
+        adresse: (le: string) => `L'adresse a été corrigée le ${le}, à votre demande.`,
+        contact: (le: string) => `Le nom ou le téléphone a été corrigé le ${le}, à votre demande.`,
+      } as Record<string, (le: string) => string>,
       avant: (avant: string) => `Avant : ${avant}.`,
+      maintenant: (apres: string) => `Maintenant : ${apres}.`,
       total: (avant: string, apres: string) => `Total : ${avant}, maintenant ${apres}.`,
     },
     moment: (jour: string, heure: string) => `${jour} à ${heure}`,
@@ -2382,6 +2426,13 @@ export const fr = {
     echangeDe: (numero: string) => `Échange de la commande ${numero}`,
     aRendre: (pieces: string) => `À rendre au livreur : ${pieces}.`,
     rienAPayer: "rien à payer",
+    /** Échangée contre moins cher : l'écart lui revient (bêta, Hajer H025 : « Même prix » pour 20 dinars dus). */
+    rendu: {
+      aRendre: (somme: string, comment: string) => `À vous rendre : ${somme}${comment}.`,
+      fait: (somme: string, comment: string) => `Rendu : ${somme}${comment}.`,
+      comment: { especes: ", en espèces, au magasin", livreur: ", en espèces, par le livreur", virement: ", par virement" } as Record<string, string>,
+      avoir: (code: string | null) => `, en avoir${code ? ` (code ${code})` : ""}`,
+    },
   },
 
   notifications: {

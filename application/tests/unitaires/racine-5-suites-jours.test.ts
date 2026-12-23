@@ -3,7 +3,7 @@ import { FERIES_FIXES, ecrisFermetures, estFerme, jourHegire, lisFermetures, per
 import { fenetreLivraison } from "@/lib/livraison";
 import { motsDIci } from "@/lib/mots-dici";
 import { arretDeLEquipe, relancesDites } from "@/lib/console/attente";
-import { boutiqueTarde, jourDit, momentDit, phraseChangement, phraseDemande, phraseFacture, type DemandeDite } from "@/lib/suites";
+import { boutiqueTarde, jourDit, momentDit, phraseChangement, phraseDemande, phraseFacture, phraseRendu, type DemandeDite } from "@/lib/suites";
 
 /* Ce que le client lit après sa commande (la facture, ce qui a changé, ce qu'il a dit) ; les jours où l'on ne livre
    pas ; et les mots d'ici que la recherche traduit. */
@@ -85,6 +85,22 @@ describe("ce que le client lit sous sa commande", () => {
       .toBe("La boutique a changé l'adresse le 28 décembre. Avant : 12 rue de Marseille, Tunis. Total : 67,000 TND, maintenant 64,000 TND.");
     expect(phraseChangement({ le, quoi: "magasin", total_avant: 1, total_apres: 1 })).toBe("La boutique a changé le magasin de retrait le 28 décembre.");
     expect(phraseChangement({ le, quoi: "articles" })).toBe("La boutique a changé les articles le 28 décembre.");
+  });
+  test("ce qu'elle porte maintenant, et si c'est lui qui l'a corrigée (bêta, Hajer H021, H007)", () => {
+    const le = "2026-12-28T10:00:00Z";
+    expect(phraseChangement({ le, quoi: "adresse", par: "client", avant: "1 rue de Rome, Tunis", apres: "3 rue de Rome, Tunis" }))
+      .toBe("L'adresse a été corrigée le 28 décembre, à votre demande. Avant : 1 rue de Rome, Tunis. Maintenant : 3 rue de Rome, Tunis.");
+    expect(phraseChangement({ le, quoi: "contact", apres: "Hajer, +216 98 204 517" })).toBe("La boutique a corrigé le nom ou le téléphone le 28 décembre. Maintenant : Hajer, +216 98 204 517.");
+    // Un genre que lui ne corrige pas : la phrase de la boutique, jamais un trou.
+    expect(phraseChangement({ le, quoi: "articles", par: "client" })).toBe("La boutique a changé les articles le 28 décembre.");
+  });
+  test("l'écart d'un échange : combien, et par où il revient (bêta, Hajer H025)", () => {
+    const r = (mode: string, code: string | null = null) => ({ montant_millimes: 20_000, mode, code });
+    expect(clair(phraseRendu(r("especes"), false, false))).toBe("À vous rendre : 20,000 TND, en espèces, par le livreur.");
+    expect(clair(phraseRendu(r("especes"), true, true))).toBe("Rendu : 20,000 TND, en espèces, au magasin.");
+    expect(clair(phraseRendu(r("virement"), false, false))).toBe("À vous rendre : 20,000 TND, par virement.");
+    expect(clair(phraseRendu(r("avoir", "AV-1"), false, true))).toBe("Rendu : 20,000 TND, en avoir (code AV-1).");
+    expect(clair(phraseRendu(r("autre"), false, false))).toBe("À vous rendre : 20,000 TND.");
   });
   test("ce qu'il a dit, et où ça en est", () => {
     const d = (x: Partial<DemandeDite>): string => phraseDemande({ genre: "retard", message: null, cree_le: "2026-12-28T10:00:00Z", traitee_le: null, issue: null, reponse: null, piece: null, voulue: null, echange: null, ...x });

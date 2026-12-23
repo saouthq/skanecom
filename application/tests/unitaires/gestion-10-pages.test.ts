@@ -42,7 +42,7 @@ const corps = (c: Cadre, cle: string) => modelesDePages(c).find((m) => m.cle ===
 describe("les questions : « une erreur dans ma commande, ou je veux l'annuler ? » suit les réglages (N014)", () => {
   const q = (reglages: Record<string, unknown>) => corps(cadreDe(brut(reglages)), "questions").split("### ").find((x) => x.startsWith("Une erreur"))!;
   test("d'origine : l'adresse se corrige, l'annulation se dit à l'appel de confirmation", () => {
-    expect(q({})).toContain("Le nom et l'adresse se corrigent dans « Mes commandes »");
+    expect(q({})).toContain("Le nom, le téléphone et l'adresse se corrigent dans « Mes commandes »");
     expect(q({})).toContain("dites-le-nous quand nous vous appelons");
   });
   test("un téléphone : on appelle ; l'annulation en ligne allumée : elle s'annule là", () => {

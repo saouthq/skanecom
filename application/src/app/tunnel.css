@@ -473,6 +473,12 @@ html[data-gabarit="technique"] .merci-suite li[data-fait] .merci-puce { backgrou
 .tunnel-carnet-adresse[aria-pressed="true"] { border-color: var(--theme-encre); box-shadow: inset 0 0 0 1px var(--theme-encre); }
 .tunnel-carnet-adresse:focus-visible { outline: 2px solid var(--theme-accent); outline-offset: 2px; }
 
+/* Connecté sans que le compte soit exigé : ses coordonnées sont là ; un autre numéro que le sien se dit (bêta, Hajer H014, H019). */
+.tunnel-reconnu { display: flex; align-items: center; gap: .5rem; margin: 0; }
+.tunnel-reconnu svg { flex: none; color: var(--theme-succes); }
+.tunnel-autre-numero { margin: 0; padding: .75rem 1rem; border: 1px solid var(--theme-filet); border-inline-start: 3px solid var(--theme-accent); background: var(--theme-surface); font-size: .9375rem; line-height: 1.5; }
+.tunnel-autre-numero .btn-lien { min-block-size: 44px; }
+
 /* « C'est bien votre nom ? » : une saisie qui étonne, demandée une seconde fois sous son champ. */
 .tunnel-doute {
   display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-block-start: -.5rem; padding: .75rem 1rem;
@@ -502,3 +508,6 @@ html[data-gabarit="technique"] .merci-suite li[data-fait] .merci-puce { backgrou
 
 /* Un client professionnel qui règle plus tard, par chèque ou virement : la page ne lui dit pas de payer le livreur. */
 .tunnel-page:has(.tunnel-mode[data-convenu]) .tunnel-tete .legende { display: none; }
+
+/* Le formulaire « Corriger » ouvert : l'état de la commande garde sa distance. */
+.merci-recap .corriger-ouvert + .legende { margin-block-start: 1rem; }

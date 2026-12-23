@@ -98,6 +98,9 @@ export function FormSaisie({
   // Quelqu'un qui ne travaille qu'à un lieu n'a que le sien : rien à choisir.
   const [lieu, setLieu] = useState(saisie.lieux?.length === 1 ? saisie.lieux[0].id : "");
   const [adresse, setAdresse] = useState({ ligne1: "", ligne2: "", ville: "", gouvernorat: "", code_postal: "" });
+  // Un cadeau, un colis pour sa mère : le livreur l'appelle, elle (…_a_qui_on_livre).
+  const [autre, setAutre] = useState(false);
+  const [recoit, setRecoit] = useState({ nom: "", telephone: "" });
   // Le gouvernorat présélectionné d'après la ville (« Djerba » → Médenine), jamais par-dessus un choix.
   const gouvDevine = useRef<string | null>(null);
   const [remise, setRemise] = useState("");
@@ -263,6 +266,8 @@ export function FormSaisie({
     if (adresse.ligne1.trim().length < 3) manque.push("l'adresse");
     if (adresse.ville.trim().length < 2) manque.push("la ville");
     if (!adresse.gouvernorat) manque.push("le gouvernorat");
+    if (autre && recoit.nom.trim().length < 2) manque.push("qui reçoit le colis");
+    if (autre && recoit.telephone.trim() && !numeroComplet(recoit.telephone)) manque.push("le numéro de qui reçoit");
   }
   if (mode === "retrait" && magasins.length > 1 && !magasin) manque.push("le magasin de retrait");
   if (mode === "comptoir" && saisie.lieux?.length && !lieu) manque.push("le magasin où vous vendez");
@@ -607,6 +612,23 @@ export function FormSaisie({
                 <input id={`${id}-cp`} name="code_postal" inputMode="numeric" autoComplete="off" maxLength={4}
                        value={adresse.code_postal} onChange={(e) => setAdresse((a) => ({ ...a, code_postal: chiffres(e.target.value).slice(0, 4) }))} />
               </div>
+              <label className="opt sc-large">
+                <input type="checkbox" name="autre_recoit" value="1" checked={autre} onChange={(e) => setAutre(e.target.checked)} />
+                <span>Quelqu&apos;un d&apos;autre reçoit le colis</span>
+              </label>
+              {autre ? (
+                <>
+                  <div className="champ">
+                    <label htmlFor={`${id}-rn`}>Qui reçoit</label>
+                    <input id={`${id}-rn`} name="recoit_nom" autoComplete="off" maxLength={80} value={recoit.nom} onChange={(e) => setRecoit((r) => ({ ...r, nom: e.target.value }))} />
+                  </div>
+                  <div className="champ">
+                    <label htmlFor={`${id}-rt`}>Son téléphone <span className="facultatif">(facultatif)</span></label>
+                    <input id={`${id}-rt`} name="recoit_telephone" type="tel" inputMode="tel" autoComplete="off" maxLength={20} placeholder="Celui que le livreur appelle"
+                           value={recoit.telephone} onChange={(e) => setRecoit((r) => ({ ...r, telephone: e.target.value }))} />
+                  </div>
+                </>
+              ) : null}
             </div>
           )}
         </fieldset>

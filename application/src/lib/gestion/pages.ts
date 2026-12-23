@@ -60,7 +60,7 @@ export function modelesDePages(cadre: Cadre): Modele[] {
 
   const joignable = Boolean(cadre.telephone || cadre.whatsapp);
   const changer = [
-    cadre.correctionClient ? "Le nom et l'adresse se corrigent dans « Mes commandes », ou sur [Suivre ma commande](/suivi), tant que la boutique ne l'a pas confirmée." : null,
+    cadre.correctionClient ? "Le nom, le téléphone et l'adresse se corrigent dans « Mes commandes » tant que la boutique ne l'a pas confirmée ; le nom et l'adresse aussi sur [Suivre ma commande](/suivi)." : null,
     cadre.annulationClient ? "Elle s'annule aussi dans « Mes commandes », jusque-là." : null,
     joignable ? (cadre.annulationClient ? "Pour le reste, appelez-nous ou écrivez-nous." : "Pour l'annuler, ou pour le reste, appelez-nous ou écrivez-nous.")
       : livraison.rappel && !cadre.annulationClient ? "Pour l'annuler, dites-le-nous quand nous vous appelons pour la confirmer." : null,

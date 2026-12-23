@@ -1,13 +1,14 @@
 import { adresseGestion } from "@/lib/console/portes";
 import { cadre as chargeCadre } from "@/lib/boutique";
 import { clientService } from "@/lib/console/service";
+import { contactQuiChange } from "@/lib/contact-change";
 import { t } from "@/lib/i18n";
 import { formatePrix } from "@/lib/prix";
 import { numeroLisible } from "@/lib/legal";
 import { magasinEnLigne, pretDans } from "@/lib/magasins";
 import { direReglement, type ReglementConvenu } from "@/lib/reglement";
 import type { Magasin } from "@/lib/commande";
-import { phraseFacture, type FactureDite } from "@/lib/suites";
+import { phraseFacture, phraseRendu, type FactureDite, type RenduDit } from "@/lib/suites";
 import { envoyer } from "./envoi";
 import { marqueDeBoutique } from "./messages";
 import { rendre, type Contenu, type Courriel, type Marque } from "./modele";
@@ -29,6 +30,8 @@ export type DetailCourriel = {
   quoi?: string; avant?: string | null; apres?: string | null; total_avant?: number; total_apres?: number;
   genre?: string; message?: string | null; reponse?: string; piece?: string | null; voulue?: string | null;
   code?: string; montant_millimes?: number; fin?: string | null;
+  /** « client » : corrigé par lui ; `voie` : de son compte, après l'achat (passee), ou du suivi par numéro. */
+  par?: string; voie?: string;
 };
 
 /** Ce que la file rend pour un e-mail (courriels_commandes_file). */
@@ -40,7 +43,8 @@ export type CourrielDu = {
   commande: {
     numero: string; statut: string; origine: string; mode_paiement: string; reglement?: ReglementConvenu | null; mode_livraison: string | null;
     contact_nom: string; contact_telephone: string;
-    livraison: { ligne1: string | null; ligne2: string | null; ville: string | null; gouvernorat: string | null; code_postal: string | null };
+    /** nom, telephone : qui reçoit, si ce n'est pas qui a commandé (…_a_qui_on_livre). */
+    livraison: { nom?: string | null; telephone?: string | null; ligne1: string | null; ligne2: string | null; ville: string | null; gouvernorat: string | null; code_postal: string | null };
     sous_total_millimes: number; frais_livraison_millimes: number; remise_millimes: number; total_millimes: number;
     code_promo: string | null; transporteur: string | null; numero_suivi: string | null; motif_annulation: string | null; cree_le: string;
     /** Le magasin choisi, parmi les lieux ouverts au retrait (…_magasins_retrait) ; null à l'adresse des réglages. */
@@ -50,6 +54,8 @@ export type CourrielDu = {
     /** Un échange : la commande d'où vient la pièce, et celles que le client rend au livreur. */
     echange_de?: string | null;
     a_rendre?: { nom: string; libelle: string | null; quantite: number }[] | null;
+    /** … et ce qu'on lui rend, la nouvelle pièce coûtant moins (…_argent_a_rendre). */
+    rendu?: RenduDit | null;
     /** La facture au nom d'une société : demandée, faite, remise. */
     facture?: FactureDite | null;
   };
@@ -75,8 +81,15 @@ function recapitulatif(e: CourrielDu): Contenu["recapitulatif"] {
     { libelle: tc().sousTotal, montant: formatePrix(c.sous_total_millimes) },
     { libelle: retrait ? tc().retrait : tc().livraison, montant: c.frais_livraison_millimes > 0 ? formatePrix(c.frais_livraison_millimes) : tc().livraisonOfferte },
   ];
-  if (c.remise_millimes > 0) totaux.push({ libelle: c.echange_de ? tc().echange.dejaPaye : tc().remise(c.code_promo), montant: `− ${formatePrix(c.remise_millimes)}` });
-  totaux.push({ libelle: tc().total, montant: formatePrix(c.total_millimes), fort: true });
+  // Échangée contre moins cher : ce qu'il avait vraiment payé, et ce qui lui revient (H025).
+  const rendu = c.echange_de && c.total_millimes === 0 ? c.rendu?.montant_millimes ?? 0 : 0;
+  if (rendu) {
+    totaux.push({ libelle: tc().echange.payeRendue, montant: `− ${formatePrix(c.remise_millimes + rendu)}` });
+    totaux.push({ libelle: e.evenement === "livree" ? tc().echange.rendu : tc().echange.aVousRendre, montant: formatePrix(rendu), fort: true });
+  } else {
+    if (c.remise_millimes > 0) totaux.push({ libelle: c.echange_de ? tc().echange.dejaPaye : tc().remise(c.code_promo), montant: `− ${formatePrix(c.remise_millimes)}` });
+    totaux.push({ libelle: tc().total, montant: formatePrix(c.total_millimes), fort: true });
+  }
   return {
     lignes: e.lignes.map((l) => ({
       nom: l.nom,
@@ -99,9 +112,9 @@ function encarts(e: CourrielDu): NonNullable<Contenu["encarts"]> {
     sortie.push({
       titre: tc().encartLivraison,
       // « Tunis, Tunis » : la ville et le gouvernorat, une fois s'ils se confondent.
-      lignes: [c.contact_nom, [l.ligne1, l.ligne2].filter(Boolean).join(", "),
+      lignes: [l.nom ?? c.contact_nom, [l.ligne1, l.ligne2].filter(Boolean).join(", "),
         [[l.code_postal, l.ville].filter(Boolean).join(" "), l.gouvernorat && l.gouvernorat.toLowerCase() !== (l.ville ?? "").trim().toLowerCase() ? l.gouvernorat : null].filter(Boolean).join(", "),
-        numeroLisible(c.contact_telephone)]
+        numeroLisible(l.telephone ?? c.contact_telephone)]
         .filter((x): x is string => Boolean(x && x.trim())),
     });
   } else {
@@ -121,7 +134,8 @@ function encarts(e: CourrielDu): NonNullable<Contenu["encarts"]> {
     sortie.push({ titre: tc().echange.aRendre, lignes: c.a_rendre.map((p) => `${p.quantite} × ${p.nom}${p.libelle ? ` · ${p.libelle}` : ""}`) });
   }
   if (c.echange_de && c.total_millimes === 0) {
-    if (e.evenement !== "annulee" && e.evenement !== "livree") sortie.push({ titre: tc().encartPaiement, lignes: [tc().echange.rien] });
+    if (c.rendu && e.evenement !== "annulee") sortie.push({ titre: tc().encartPaiement, lignes: [phraseRendu(c.rendu, retrait, e.evenement === "livree")] });
+    else if (e.evenement !== "annulee" && e.evenement !== "livree") sortie.push({ titre: tc().encartPaiement, lignes: [tc().echange.rien] });
   } else if (c.total_millimes === 0 && ["recue", "confirmee", "expediee"].includes(e.evenement)) {
     sortie.push({ titre: tc().encartPaiement, lignes: [tc().paiementRien] });
   } else if (e.evenement !== "annulee" && e.evenement !== "livree" && e.evenement !== "equipe_annulee") {
@@ -191,9 +205,14 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
     // Plusieurs changements avant l'envoi : le total du premier « avant » au dernier « après ».
     const avant = detail.find((d) => d.total_avant !== undefined)?.total_avant;
     const apres = [...detail].reverse().find((d) => d.total_apres !== undefined)?.total_apres;
+    // Corrigée par lui, et rien d'autre : une confirmation, pas « la boutique a modifié votre commande ».
+    const lui = detail.length > 0 && detail.every((d) => d.par === "client");
+    const texte = !lui ? x.texte(n, marque) : detail.some((d) => d.voie === "suivi") ? x.parLui.suivi(n) : x.parLui.texte(n);
+    const dit = lui ? x.parLui : x;
     return rendre(m, {
-      sujet: x.sujet(n, marque), apercu: x.apercu, titre: x.titre, paragraphes: [x.texte(n, marque)], ...commun,
-      encarts: [{ titre: x.encart, lignes: [...detail.filter((d) => d.avant !== d.apres).map((d) => x.change(x.quoi[d.quoi ?? ""] ?? x.titre, d.avant, d.apres)),
+      sujet: dit.sujet(n, marque), apercu: dit.apercu, titre: dit.titre, paragraphes: [texte], ...commun,
+      encarts: [{ titre: x.encart, lignes: [...detail.filter((d) => d.avant !== d.apres).map((d) => (d.quoi === "contact" && d.avant && d.apres ? { ...d, ...contactQuiChange(d.avant, d.apres) } : d))
+        .map((d) => x.change(x.quoi[d.quoi ?? ""] ?? x.titre, d.avant, d.apres)),
         ...(avant !== undefined && apres !== undefined && avant !== apres ? [x.total(formatePrix(avant), formatePrix(apres))] : [])] }, ...encarts(e)],
     });
   }

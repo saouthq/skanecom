@@ -45,8 +45,24 @@ describe("la tournée du livreur", () => {
     ], LE);
     expect(m).toContain("3 colis, rien à encaisser");
     expect(m).toContain("Il règle la boutique : rien à encaisser");
-    expect(m).toContain("Échange au même prix : rien à encaisser\nÀ reprendre au client : 1 × Robe Yasmine · M. Sans elle, ne pas remettre le colis.");
+    expect(m).toContain("Échange : rien à encaisser\nÀ reprendre au client : 1 × Robe Yasmine · M. Sans elle, ne pas remettre le colis.");
     expect(m).toContain("\nRien à encaisser\n");
+  });
+
+  test("un échange contre moins cher : ce qu'il rend au client est dit, et déduit de ce qu'il rapporte (Slim S018)", () => {
+    const [m] = messagesTournee("Chez Nadia", [colis({ numero: "NAD-1" }), colis({ numero: "NAD-2", total: 0, echange: true, a_rendre: 20_000 })], LE);
+    expect(lu(m)).toContain("2 colis, 64,000 TND à encaisser, 20,000 TND à rendre");
+    expect(lu(m)).toContain("À RENDRE AU CLIENT : 20,000 TND, en espèces. Rien à encaisser.");
+    expect(lu(m)).toContain("Total à rapporter : 44,000 TND (64,000 TND moins 20,000 TND rendus)");
+  });
+  test("il rend plus qu'il n'encaisse : l'argent à prendre avant de partir", () => {
+    const [m] = messagesTournee("Chez Nadia", [colis({ total: 0, echange: true, a_rendre: 20_000 })], LE);
+    expect(lu(m)).toContain("À prendre à la boutique avant de partir : 20,000 TND, pour ce qui est à rendre");
+    expect(m).not.toContain("Total à rapporter");
+  });
+  test("un cadeau : qui a commandé, à appeler si personne ne répond", () => {
+    const [m] = messagesTournee("Chez Nadia", [colis({ commande_par: { nom: "Hajer", telephone: "+21698123456" } })], LE);
+    expect(lu(m)).toContain("Commandé par Hajer, +216 98 123 456");
   });
 
   test("les colis d'une même ville se suivent", () => {

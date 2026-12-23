@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { formateMontant } from "@/lib/prix";
+import { formateMontant, formatePrix } from "@/lib/prix";
 import { millimes } from "@/lib/console/import";
 import { joursDepuis, type ColisARecevoir } from "@/lib/gestion/encaissements";
 
@@ -172,6 +172,7 @@ export function FormVersement({
                       <span className="ec-colis-qui">
                         <b className="tabular-nums">{c.numero}</b>
                         <span>{c.client}{c.ville ? ` · ${c.ville}` : ""}</span>
+                        {c.rendu_millimes ? <span className="ec-colis-rendu">Échange : {formatePrix(c.rendu_millimes)} rendus au client</span> : null}
                       </span>
                       <span className="ec-colis-quand" data-ancien={j >= 14 ? "" : undefined}>
                         {c.livree_le ? `livré le ${JOUR.format(new Date(c.livree_le))}` : "livré"}

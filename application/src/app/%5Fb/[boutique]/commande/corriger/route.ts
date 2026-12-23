@@ -2,18 +2,22 @@ import { chargeCadre } from "@/lib/boutique";
 import { clientAcheteur } from "@/lib/supabase-acheteur";
 import { clientService } from "@/lib/console/service";
 import { memeOrigine } from "@/lib/origine";
-import { ADRESSE_VIDE, type ReponseCorrection } from "@/lib/correction";
+import { cookies } from "next/headers";
+import { COOKIE_COMMANDE } from "@/lib/commande";
+import { ADRESSE_VIDE, CHAMPS_VIDES, type ReponseCorrection } from "@/lib/correction";
 import { envoyerCourrielsCommandes } from "@/lib/courriels/commandes";
 import { enFond } from "@/lib/gestion/skanfact";
 
 /* ============================================================================
-   CORRIGER SA COMMANDE — le nom et l'adresse, tant que la boutique n'a pas
-   confirmé (public.corriger_ma_commande). « simuler » rend le nouveau total
+   CORRIGER SA COMMANDE — le nom, le téléphone, l'adresse et qui reçoit, tant
+   que la boutique n'a pas confirmé (public.corriger_ma_commande). « simuler » rend le nouveau total
    sans rien écrire ; sinon, enregistrée au total que le client a accepté.
 
    Avec un téléphone (le suivi sans compte), c'est le numéro et le téléphone
    qui font foi, et la base compte les essais manqués
-   (public.corriger_commande_suivie, réservée au serveur) ; sans, la session.
+   (public.corriger_commande_suivie, réservée au serveur) ; « passee » (la
+   page qui suit la commande), le jeton que garde le navigateur qui l'a
+   passée (public.corriger_commande_passee) ; sinon, la session.
    ========================================================================== */
 
 export const dynamic = "force-dynamic";
@@ -25,16 +29,23 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
   if (!memeOrigine(req)) return reponse({ ok: false, raison: "erreur" }, 403);
   const { boutique } = await params;
   const cadre = await chargeCadre(boutique);
-  const corps = (await req.json().catch(() => null)) as { numero?: unknown; telephone?: unknown; champs?: Record<string, unknown>; simuler?: unknown; total?: unknown } | null;
+  const corps = (await req.json().catch(() => null)) as { numero?: unknown; telephone?: unknown; passee?: unknown; champs?: Record<string, unknown>; simuler?: unknown; total?: unknown } | null;
   if (!cadre || typeof corps?.numero !== "string") return reponse({ ok: false, raison: "introuvable" }, 404);
 
-  const champs = Object.fromEntries(Object.keys(ADRESSE_VIDE).map((k) => [k, typeof corps.champs?.[k] === "string" ? String(corps.champs[k]).slice(0, 220) : ""]));
+  // L'adresse, toujours ; le téléphone, celui qui reçoit et le carnet, seulement s'ils sont écrits (absents, ils ne changent pas).
+  const champs = Object.fromEntries(
+    [...Object.keys(CHAMPS_VIDES), "carnet"].flatMap((k) =>
+      typeof corps.champs?.[k] === "string" ? [[k, String(corps.champs[k]).slice(0, 220)]] : k in ADRESSE_VIDE ? [[k, ""]] : []),
+  );
+  const [numeroPasse, jeton] = corps.passee === true ? ((await cookies()).get(COOKIE_COMMANDE)?.value ?? "").split(".") : [];
+  if (corps.passee === true && numeroPasse !== corps.numero) return reponse({ ok: false, raison: "introuvable" }, 404);
   const commun = {
     p_boutique_id: cadre.boutique.id, p_numero: corps.numero.slice(0, 40), p_champs: champs,
     p_simuler: corps.simuler !== false, p_total_attendu: typeof corps.total === "number" && Number.isSafeInteger(corps.total) ? corps.total : null,
   };
   const { data, error } = typeof corps.telephone === "string"
     ? await clientService().rpc("corriger_commande_suivie", { ...commun, p_telephone: corps.telephone.slice(0, 20) })
+    : corps.passee === true ? await clientService().rpc("corriger_commande_passee", { ...commun, p_jeton: jeton ?? "" })
     : await (await clientAcheteur()).rpc("corriger_ma_commande", commun);
   if (error) {
     if (error.hint === "essais") return reponse({ ok: false, raison: "essais" }, 429);

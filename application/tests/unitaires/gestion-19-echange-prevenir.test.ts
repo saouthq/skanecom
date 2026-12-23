@@ -28,7 +28,11 @@ describe("l'écart de prix d'un échange", () => {
     expect(e({ a_encaisser_millimes: 67_000, frais_livraison_millimes: 7_000 })).toBe("67,000 TND, livraison comprise (7,000 TND), à encaisser à la livraison.");
   });
   test("la nouvelle vaut moins : rendu, et comment ; ou l'écart offert", () => {
-    expect(e({ rendu: { montant_millimes: 20_000, mode: "especes", code: null } })).toBe("20,000 TND d'écart rendus au client en espèces.");
+    const especes = { montant_millimes: 20_000, mode: "especes", code: null };
+    expect(e({ rendu: especes, sur_place: true, mode_livraison: "retrait" })).toBe("20,000 TND d'écart rendus au client en espèces.");
+    // À domicile, c'est le livreur qui remet l'argent (Slim S018).
+    expect(e({ rendu: especes })).toBe("20,000 TND d'écart à rendre au client : le livreur les lui remet en livrant, en espèces.");
+    expect(e({ rendu: especes, statut: "livree" })).toBe("20,000 TND d'écart rendus au client en espèces, par le livreur : déduits de ce qu'il vous doit.");
     expect(e({ rendu: { montant_millimes: 20_000, mode: "avoir", code: "AVOIR-1" } })).toBe("20,000 TND d'écart rendus au client en avoir (code AVOIR-1).");
     expect(e({ rendu: { montant_millimes: 20_000, mode: "autre", code: null } })).toBe("20,000 TND d'écart rendus au client .");
     expect(e({ offert_millimes: 15_000 })).toBe("L'écart de prix (15,000 TND) est offert : rien à encaisser.");
@@ -108,6 +112,9 @@ describe("prévenir le client", () => {
     expect(clair(messageModifiee({ ...base, changement: { le, quoi: "adresse", apres: "3 rue du Lac, Sfax", total_avant: 67_000, total_apres: 64_000 } })))
       .toBe("Bonjour Sana, ici Chez Nadia. Nous avons changé l'adresse de livraison de votre commande CHE-7 : 3 rue du Lac, Sfax. Nouveau total : 64,000 TND, au lieu de 67,000 TND. Est-ce que cela vous convient ?");
     expect(clair(messageModifiee({ ...base, changement: { le, quoi: "articles" } }))).toContain("les articles de votre commande CHE-7. Le total ne change pas : 64,000 TND.");
+    // Un numéro corrigé : seulement ce qui a bougé (bêta, Slim S018).
+    expect(clair(messageModifiee({ ...base, changement: { le, quoi: "contact", avant: "Sana, +216 20 111 222", apres: "Sana, +216 20 111 222 (reçoit : Zohra, +216 55 310 882)" } })))
+      .toBe("Bonjour Sana, ici Chez Nadia. Nous avons changé le nom ou le téléphone de votre commande CHE-7 : Zohra, +216 55 310 882 reçoit le colis. Le total ne change pas : 64,000 TND. Est-ce que cela vous convient ?");
     expect(messageModifiee({ ...base, changement: null })).toContain("Nous avons changé votre commande CHE-7.");
     expect(messageReponse({ ...base, reponse: "Il passe demain." })).toBe("Bonjour Sana, ici Chez Nadia, au sujet de votre commande CHE-7. Il passe demain.");
   });

@@ -10,6 +10,7 @@ import { lieu, type Magasin } from "@/lib/commande";
 import { telephoneLisible } from "@/lib/gestion/libelles";
 import { urlFichier } from "@/lib/photos";
 import { formatePrix } from "@/lib/prix";
+import { aRemettre, type EtatEchange } from "@/lib/gestion/echange";
 import { direReglement, parMoyen, type ReglementConvenu } from "@/lib/reglement";
 
 /* ============================================================================
@@ -59,7 +60,7 @@ type Fiche = {
 
 /** Ce que le client a rapporté, ce qu'on lui a rendu (gestion_retours_commande). */
 type Retours = {
-  retours: { nom: string; libelle: string | null; quantite: number }[];
+  retours: { nom: string; libelle: string | null; quantite: number; /** Le numéro de l'échange qui la remplace. */ echange?: string }[];
   remboursements: { montant_millimes: number; mode: string; le: string; avoir?: { code: string } }[];
 };
 const RENDU: Record<string, string> = { especes: "en espèces", virement: "par virement", avoir: "en avoir" };
@@ -84,11 +85,12 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
   const { slug, numero } = await params;
   const { boutique } = await exigeMembre(slug);
   const sb = await clientSession();
-  const [{ data, error }, { data: reglages }, { data: theme }, { data: fa }] = await Promise.all([
+  const [{ data, error }, { data: reglages }, { data: theme }, { data: fa }, { data: le }] = await Promise.all([
     sb.rpc("gestion_commande", { p_boutique_id: boutique.boutique_id, p_numero: numero }),
     sb.from("reglages").select("cle, valeur").eq("boutique_id", boutique.boutique_id).in("cle", IDENTITE),
     sb.from("themes").select("logo_chemin, logo_ratio, logo_mode").eq("boutique_id", boutique.boutique_id).maybeSingle(),
     sb.rpc("gestion_facturation", { p_boutique_id: boutique.boutique_id, p_numero: numero }),
+    sb.rpc("gestion_echange", { p_boutique_id: boutique.boutique_id, p_numero: numero }),
   ]);
   if (error) throw new Error(`Commande illisible : ${error.message}`);
   if (!data) notFound();
@@ -121,9 +123,14 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
   const totalTtc = f.total_millimes + parAvoir;
   const recu = convenu?.regle_millimes ?? 0;
   const paye = (f.sur_place && !convenu) || f.statut_paiement === "paye";
+  // Un échange : payé avec la pièce rendue, ce n'est pas une remise ; et pour zéro dinar, personne n'a payé le livreur (bêta, Slim S027).
+  const echange = (le as EtatEchange | null)?.lui ?? null;
+  const ecartRendu = echange && f.total_millimes === 0 ? echange.rendu?.montant_millimes ?? 0 : 0;
   const payeLe = DATE.format(new Date(f.livree_le ?? f.cree_le));
   // À qui l'argent a été donné : au comptoir, au retrait, au livreur ; en ligne, seulement si c'est vrai (alpha, Mourad N054).
-  const phrasePaiement = convenu
+  const phrasePaiement = echange && f.total_millimes === 0
+    ? `Échange de la commande ${echange.origine} : rien à payer.${ecartRendu ? ` ${formatePrix(ecartRendu)} ${f.statut === "livree" || f.sur_place ? "rendus" : "à rendre"} au client${RENDU[echange.rendu!.mode] ? ` ${RENDU[echange.rendu!.mode]}` : ""}${echange.rendu!.code ? ` (${echange.rendu!.code})` : ""}.` : ""}`
+    : convenu
     ? (paye ? `Réglé ${parMoyen(convenu.moyen)}.` : `À régler ${direReglement(convenu)}${recu > 0 ? ` : ${formatePrix(recu)} reçus, ${formatePrix(f.total_millimes - recu)} restent dus` : ""}.`)
     : f.sur_place ? (parAvoir > 0 && f.total_millimes === 0 ? `Réglé au comptoir avec un avoir le ${payeLe}.` : `Payé au comptoir le ${payeLe}.`)
     : !paye ? (retrait ? "À payer au retrait, au comptoir." : "À payer à la livraison, en espèces.")
@@ -133,11 +140,17 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
   const { data: lr } = f.statut === "livree" ? await sb.rpc("gestion_retours_commande", { p_boutique_id: boutique.boutique_id, p_numero: numero }) : { data: null };
   const retours = lr as Retours | null;
   const rendus = (retours?.remboursements ?? []).filter((x) => x.montant_millimes > 0);
+  // L'écart d'un échange que le livreur n'a pas encore porté : à rendre, pas rendu.
+  const enChemin = ((le as EtatEchange | null)?.echanges ?? []).filter((x) => aRemettre(x) > 0 && !["livree", "annulee", "refusee"].includes(x.statut));
+  const pasEncoreRendu = (x: { le: string; montant_millimes: number }) => enChemin.some((e) => aRemettre(e) === x.montant_millimes && Date.parse(e.cree_le) === Date.parse(x.le));
   const totalRendu = rendus.reduce((s, x) => s + x.montant_millimes, 0);
-  const rapportees = [...(retours?.retours ?? []).reduce((m, x) => {
+  const enPieces = (liste: Retours["retours"]) => [...liste.reduce((m, x) => {
     const quoi = `${x.nom}${x.libelle ? ` (${x.libelle})` : ""}`;
     return m.set(quoi, (m.get(quoi) ?? 0) + x.quantite);
   }, new Map<string, number>())].map(([quoi, n]) => `${n} × ${quoi}`);
+  const rapportees = enPieces((retours?.retours ?? []).filter((x) => !x.echange));
+  const echangees = [...new Set((retours?.retours ?? []).flatMap((x) => (x.echange ? [x.echange] : [])))]
+    .map((n) => ({ numero: n, pieces: enPieces((retours?.retours ?? []).filter((x) => x.echange === n)) }));
   const raison = r.get("legal.raison_sociale");
   const adresse = r.get("legal.adresse") || (f.retrait ? `${f.retrait.adresse}, ${f.retrait.ville}` : "");
 
@@ -214,13 +227,14 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
           ) : null}
           {remiseLots > 0 ? <div><dt>Packs</dt><dd><Prix millimes={-remiseLots} /></dd></div> : null}
           {f.remise_millimes > parAvoir ? (
-            <div><dt>{f.code_promo ? `Code ${f.code_promo}` : "Remise"}</dt><dd><Prix millimes={-f.remise_millimes} /></dd></div>
+            <div><dt>{echange ? "Payé avec la pièce rendue" : f.code_promo ? `Code ${f.code_promo}` : "Remise"}</dt><dd><Prix millimes={-f.remise_millimes - ecartRendu} /></dd></div>
           ) : null}
           {f.sur_place ? null : retrait ? (
             <div><dt>{f.retrait?.nom ? `Retrait · ${f.retrait.nom}` : "Retrait en magasin"}</dt><dd>Gratuit</dd></div>
           ) : (
             <div><dt>Livraison{f.livraison.ville ? ` · ${lieu(f.livraison.ville, f.livraison.gouvernorat)}` : ""}</dt><dd>{f.frais_livraison_millimes > 0 ? <Prix millimes={f.frais_livraison_millimes} /> : "Offerte"}</dd></div>
           )}
+          {ecartRendu ? <div><dt>{f.statut === "livree" || f.sur_place ? "Rendu" : "À rendre"} au client</dt><dd><Prix millimes={ecartRendu} /></dd></div> : null}
           <div className="rcu-total"><dt>Total TTC</dt><dd><Prix millimes={totalTtc} /></dd></div>
           {parAvoir > 0 ? (
             <>
@@ -229,7 +243,7 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
             </>
           ) : null}
           {rendus.map((x) => (
-            <div key={x.le}><dt>Rendu le {DATE.format(new Date(x.le))}{RENDU[x.mode] ? `, ${RENDU[x.mode]}` : ""}{x.avoir ? ` (${x.avoir.code})` : ""}</dt><dd><Prix millimes={-x.montant_millimes} /></dd></div>
+            <div key={x.le}><dt>{pasEncoreRendu(x) ? "À rendre par le livreur" : `Rendu le ${DATE.format(new Date(x.le))}`}{RENDU[x.mode] ? `, ${RENDU[x.mode]}` : ""}{x.avoir ? ` (${x.avoir.code})` : ""}</dt><dd><Prix millimes={-x.montant_millimes} /></dd></div>
           ))}
           {totalRendu ? <div className="rcu-total"><dt>Reste payé</dt><dd><Prix millimes={totalTtc - totalRendu} /></dd></div> : null}
         </dl>
@@ -238,6 +252,7 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
           {phrasePaiement}
         </p>
         {rapportees.length ? <p className="rcu-rapporte">Rapporté depuis : {rapportees.join(", ")}.</p> : null}
+        {echangees.map((x) => <p key={x.numero} className="rcu-rapporte">Remplacé par l&apos;échange {x.numero} : {x.pieces.join(", ")}.</p>)}
         {/* Plusieurs magasins : où venir la retirer (…_magasins_retrait). */}
         {retrait && !f.sur_place && f.retrait?.nom ? (
           <p className="rcu-magasin">À retirer : {f.retrait.nom}, {f.retrait.adresse}, {f.retrait.ville}{f.retrait.horaires ? ` (${f.retrait.horaires})` : ""}.</p>

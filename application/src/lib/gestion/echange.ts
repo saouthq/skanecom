@@ -55,10 +55,19 @@ export function phraseEcart(e: Pick<EchangeLu, "a_encaisser_millimes" | "frais_l
     if (e.statut === "livree") return `${quoi}${dont}, encaissés.`;
     return `${quoi}${dont}, à encaisser ${e.mode_livraison === "retrait" ? "au retrait" : "à la livraison"}.`;
   }
-  if (e.rendu) return `${formatePrix(e.rendu.montant_millimes)} d'écart rendus au client ${RENDU_PAR[e.rendu.mode] ?? ""}${e.rendu.code ? ` (code ${e.rendu.code})` : ""}.`;
+  if (e.rendu) {
+    const somme = formatePrix(e.rendu.montant_millimes);
+    if (e.rendu.mode === "especes" && e.mode_livraison === "domicile" && !["livree", "annulee", "refusee"].includes(e.statut)) return `${somme} d'écart à rendre au client : le livreur les lui remet en livrant, en espèces.`;
+    if (e.rendu.mode === "especes" && e.mode_livraison === "domicile" && e.statut === "livree") return `${somme} d'écart rendus au client en espèces, par le livreur : déduits de ce qu'il vous doit.`;
+    return `${somme} d'écart rendus au client ${RENDU_PAR[e.rendu.mode] ?? ""}${e.rendu.code ? ` (code ${e.rendu.code})` : ""}.`;
+  }
   if (e.offert_millimes > 0) return `L'écart de prix (${formatePrix(e.offert_millimes)}) est offert : rien à encaisser.`;
   return "Même prix : rien à encaisser, rien à rendre.";
 }
+
+/** Ce que le livreur remet au client en portant l'échange : l'écart, quand il est rendu en espèces à la porte. */
+export const aRemettre = (e: Pick<EchangeLu, "rendu" | "mode_livraison"> | undefined): number =>
+  e?.rendu?.mode === "especes" && e.mode_livraison === "domicile" ? e.rendu.montant_millimes : 0;
 
 /** Où en est la pièce que le client rend. */
 export function etatPieceRendue(p: PieceRendue, statut: string): string {

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Prix } from "@/components/Prix";
+import { formatePrix } from "@/lib/prix";
 import { BoutonCopier } from "@/components/console/BoutonCopier";
 import { BoutonImprimer } from "@/components/console/BoutonImprimer";
 import { ListePreparation } from "@/components/console/ListePreparation";
@@ -9,7 +10,7 @@ import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { telephoneLisible } from "@/lib/gestion/libelles";
 import type { ArticleAPrendre } from "@/lib/gestion/envois";
-import { piecesEnClair, type EchangeLu } from "@/lib/gestion/echange";
+import { aRemettre, piecesEnClair, RENDU_PAR, type EchangeLu } from "@/lib/gestion/echange";
 import { ouPrendre, sommePrises, type ChoixLieu, type Prise } from "@/lib/gestion/lieux";
 import { parMoyen, type ReglementConvenu } from "@/lib/reglement";
 import { aEncaisser as sommeDue, lienTournee, messagesTournee } from "@/lib/gestion/tournee";
@@ -31,6 +32,8 @@ type Bordereau = {
   note_client: string | null;
   /** Ce que la boutique dit au livreur de cette commande (…_ecrire_a_la_boutique). */
   consigne?: string | null;
+  /** Qui a commandé, quand ce n'est pas qui reçoit (…_a_qui_on_livre). */
+  commande_par?: { nom: string; telephone: string } | null;
   transporteur: string | null;
   suivi: string | null;
   paiement: string;
@@ -103,9 +106,9 @@ export default async function Bordereaux({
   const vueLue = liste ? "liste" : tournee ? "tournee" : "bordereaux";
   const messages = tournee ? messagesTournee(exp.nom, d.commandes.map((c) => {
     const aReprendre = (echanges[c.numero]?.rendues ?? []).filter((p) => p.attendue);
-    return { ...c, echange: c.numero in echanges, a_reprendre: aReprendre.length ? piecesEnClair(aReprendre) : null };
+    return { ...c, echange: c.numero in echanges, a_reprendre: aReprendre.length ? piecesEnClair(aReprendre) : null, a_rendre: aRemettre(echanges[c.numero]) };
   })) : [];
-  const aRapporter = d.commandes.reduce((t, c) => t + sommeDue(c), 0);
+  const aRapporter = d.commandes.reduce((t, c) => t + sommeDue(c) - aRemettre(echanges[c.numero]), 0);
   const adresse = (vue: string, lieu = ici, l: string | null = livreur) => {
     const p = new URLSearchParams();
     for (const x of numeros ?? []) p.append("n", x);
@@ -213,7 +216,7 @@ export default async function Bordereaux({
         n > 0 ? (
           <section className="carte bdx-tournee" aria-label="Tournée du livreur">
             <p className="bdx-liste-tete discret">
-              {n} colis · {aRapporter > 0 ? <><Prix millimes={aRapporter} /> à rapporter</> : "rien à encaisser"}
+              {n} colis · {aRapporter > 0 ? <><Prix millimes={aRapporter} /> à rapporter</> : aRapporter < 0 ? <><Prix millimes={-aRapporter} /> à rendre aux clients</> : "rien à encaisser"}
               {messages.length > 1 ? ` · ${messages.length} messages, à envoyer l'un après l'autre` : ""}
             </p>
             {messages.map((m, i) => (
@@ -250,6 +253,7 @@ export default async function Bordereaux({
           const echange = echanges[c.numero] as EchangeLu | undefined;
           const aReprendre = (echange?.rendues ?? []).filter((p) => p.attendue);
           const rien = aEncaisser && echange !== undefined && c.total === 0;
+          const rendre = aRemettre(echange);
           return (
             <article key={c.numero} className="bdx" aria-label={`Bordereau ${c.numero}`}>
               <header className="bdx-tete">
@@ -272,6 +276,7 @@ export default async function Bordereaux({
                 <p className="bdx-etiquette">Destinataire</p>
                 <p className="bdx-dest-nom">{c.nom}</p>
                 <p className="bdx-dest-tel">{telephoneLisible(c.telephone)}</p>
+                {c.commande_par ? <p className="bdx-commande-par">Commandé par {c.commande_par.nom}, {telephoneLisible(c.commande_par.telephone)}</p> : null}
                 <p className="bdx-adresse">
                   {c.ligne1}{c.ligne2 ? <><br />{c.ligne2}</> : null}
                   <br />
@@ -296,10 +301,11 @@ export default async function Bordereaux({
                   </ul>
                   {aReprendre.length ? <p className="bdx-reprendre"><b>À reprendre au client :</b> {piecesEnClair(aReprendre)}. Sans elle, ne pas remettre le colis.</p> : null}
                 </section>
-                <section className={aEncaisser && !rien ? "bdx-montant" : "bdx-montant bdx-paye"}>
-                  <p className="bdx-etiquette">{rien ? "Échange" : aEncaisser ? "À encaisser" : c.reglement && c.statut_paiement !== "paye" ? "Réglé plus tard" : "Déjà payé"}</p>
-                  <p className="bdx-somme">{aEncaisser && !rien ? <Prix millimes={c.total} /> : "Rien à encaisser"}</p>
-                  <p>{rien ? "Même prix : ne rien demander au client." : aEncaisser ? "En espèces, à la remise. Refus : ne rien encaisser." : c.reglement ? `Règlement ${parMoyen(c.reglement.moyen)}, à la boutique\u00a0: ne rien demander au client.` : "Payé en ligne : ne rien demander au client."}</p>
+                <section className={rendre || (aEncaisser && !rien) ? "bdx-montant" : "bdx-montant bdx-paye"}>
+                  <p className="bdx-etiquette">{rendre ? "À rendre au client" : rien ? "Échange" : aEncaisser ? "À encaisser" : c.reglement && c.statut_paiement !== "paye" ? "Réglé plus tard" : "Déjà payé"}</p>
+                  <p className="bdx-somme">{rendre ? <Prix millimes={rendre} /> : aEncaisser && !rien ? <Prix millimes={c.total} /> : "Rien à encaisser"}</p>
+                  <p>{rendre ? "Échange contre moins cher\u00a0: lui remettre cette somme, en espèces. Ne rien encaisser."
+                    : rien ? (echange?.rendu ? `Ne rien demander au client : la boutique lui rend ${formatePrix(echange.rendu.montant_millimes)} ${RENDU_PAR[echange.rendu.mode] ?? ""}.` : "Ne rien demander au client.") : aEncaisser ? "En espèces, à la remise. Refus : ne rien encaisser." : c.reglement ? `Règlement ${parMoyen(c.reglement.moyen)}, à la boutique\u00a0: ne rien demander au client.` : "Payé en ligne : ne rien demander au client."}</p>
                 </section>
               </div>
 

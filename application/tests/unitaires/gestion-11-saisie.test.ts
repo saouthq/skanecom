@@ -126,6 +126,12 @@ describe("lisLivraison : comment la commande part", () => {
     expect(lisLivraison(f({ mode: "domicile", ligne1: " 1 rue ", ville: "Sfax", gouvernorat: "sfax" }))).toEqual({ mode: "domicile", ligne1: "1 rue", ligne2: null, ville: "Sfax", gouvernorat: "sfax", code_postal: null });
     expect(lisLivraison(f({ ligne2: "2e", code_postal: "3000" }))).toEqual({ mode: "domicile", ligne1: "", ligne2: "2e", ville: "", gouvernorat: null, code_postal: "3000" });
   });
+  test("quelqu'un d'autre reçoit le colis : son nom et son numéro, seulement si la case est cochée (bêta, Slim S015)", () => {
+    const colis = { mode: "domicile", ligne1: "1 rue", ville: "Sfax", gouvernorat: "sfax", recoit_nom: "Zohra", recoit_telephone: "55 310 882" };
+    expect(lisLivraison(f({ ...colis, autre_recoit: "oui" }))).toMatchObject({ recoit_nom: "Zohra", recoit_telephone: "55 310 882" });
+    expect(lisLivraison(f({ ...colis, recoit_telephone: "", autre_recoit: "oui" }))).toMatchObject({ recoit_nom: "Zohra", recoit_telephone: null });
+    expect(lisLivraison(f(colis))).not.toHaveProperty("recoit_nom");
+  });
   test("au retrait, au comptoir : le magasin, ou le lieu de la vente", () => {
     expect(lisLivraison(f({ mode: "retrait", magasin: "m" }))).toEqual({ mode: "retrait", magasin: "m" });
     expect(lisLivraison(f({ mode: "comptoir", lieu: "l" }))).toEqual({ mode: "comptoir", lieu: "l" });

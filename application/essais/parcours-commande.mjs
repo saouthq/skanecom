@@ -1364,9 +1364,27 @@ if (joue("acheteur")) {
       await p.waitForURL(/\/commande\/merci/, { timeout: 15000 });
       await p.locator(".garder").waitFor({ timeout: 8000 });
       commande = (await p.locator(".garder").innerText()).match(/SEL-\d{4}-\d{5}/)?.[0] ?? null;
-      verifie(Boolean(commande) && (await plat(p.locator(".merci"))).includes("Une faute ?"), `la page de fin : le numéro à garder (${commande}), et de quoi corriger une faute`);
+      verifie(Boolean(commande) && await p.locator(".merci").getByRole("button", { name: /Corriger le nom/ }).count() === 1, `la page de fin : le numéro à garder (${commande}), et de quoi corriger une faute`);
       verifie(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "rien ne déborde en largeur");
       await capture(p, `acheteur-${vue}-merci`, true);
+    });
+
+    await etape("la page de fin : tout est déjà rempli, et quelqu'un d'autre reçoit le colis (bêta, H006 et S015)", async () => {
+      const f = p.locator(".merci .corriger");
+      await clic(p, f.getByRole("button", { name: /Corriger le nom/ }));
+      verifie(await f.getByLabel("Nom et prénom").inputValue() === "Amira Gharbi" && (await f.getByLabel(/^Adresse/).first().inputValue()).length > 3 && (await f.getByLabel("Téléphone", { exact: true }).inputValue()).includes(lisible),
+        "rien à retaper : le nom, le téléphone et l'adresse de la commande sont dans les champs");
+      verifie(await f.locator("button[type=submit]").isDisabled(), "rien de changé : rien à enregistrer");
+      await clic(p, f.getByLabel("Quelqu'un d'autre reçoit le colis"));
+      await f.getByLabel("Qui reçoit le colis").fill("Zohra Gharbi");
+      await f.getByLabel(/^Son téléphone/).fill("55 310 882");
+      await capture(p, `acheteur-${vue}-merci-corriger`);
+      await clic(p, f.locator("button[type=submit]"));
+      await p.locator(".corriger-faite").waitFor({ timeout: 8000 });
+      const [c] = await lis(`commandes?numero=eq.${commande}&select=contact_nom,livraison_nom,livraison_telephone`);
+      verifie(c.livraison_nom === "Zohra Gharbi" && c.livraison_telephone === "+21655310882" && c.contact_nom === "Amira Gharbi", `le colis va à ${c.livraison_nom}, la commande reste à ${c.contact_nom}`);
+      verifie((await plat(p.locator(".merci-adresse").first())).startsWith("Zohra Gharbi"), "la page le dit aussitôt");
+      verifie(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "rien ne déborde en largeur");
     });
 
     await etape("« Mes commandes » : corriger l'adresse avant l'appel", async () => {
@@ -1630,6 +1648,37 @@ if (joue("suites")) {
       const c = carte(n1);
       verifie(/La boutique a changé l'adresse le/.test(await plat(c)) && /12 rue de Marseille/.test(await plat(c)), "sa page : la boutique a changé l'adresse, quand, et l'ancienne");
       await capture(cliente, `suites-${vue}-changee`);
+    });
+
+    await etape("un chiffre faux, un cadeau : la boutique corrige qui commande et qui reçoit (bêta, S018 et S015)", async () => {
+      const contact = async (remplir) => {
+        await fiche("maison-selma", n1);
+        await clic(gerante, gerante.getByRole("button", { name: "Corriger le nom ou le téléphone" }));
+        const f = gerante.locator(".bo-modif", { hasText: "Corriger le nom ou le téléphone" });
+        await remplir(f);
+        await clic(gerante, f.getByRole("button", { name: "Enregistrer" }));
+      };
+      await contact((f) => f.getByLabel("Son téléphone", { exact: true }).fill("20 12"));
+      const refus = gerante.locator(".bo-modif [role=alert]");
+      await refus.waitFor({ timeout: 8000 });
+      verifie(/huit chiffres/.test(await plat(refus)), `un numéro trop court est refusé : « ${await plat(refus)} »`);
+      await contact(async (f) => {
+        await clic(gerante, f.getByLabel("Quelqu'un d'autre reçoit le colis"));
+        await f.getByLabel("Qui reçoit", { exact: true }).fill("Zohra Trabelsi");
+        await f.getByLabel("Son téléphone, pour le livreur").fill("55 310 882");
+      });
+      await gerante.waitForURL(/fait=contact/, { timeout: 10000 });
+      await gerante.waitForLoadState("networkidle");
+      verifie(/Zohra Trabelsi reçoit le colis/.test(await plat(gerante.locator(".bo-fiche-cote"))), "la fiche : qui commande, et qui reçoit");
+      await capture(gerante, `suites-${vue}-contact`);
+      await sansDebord(gerante, "la fiche");
+      await gerante.goto(`${C}/gestion/maison-selma/bordereaux?n=${n1}`, { waitUntil: "networkidle" });
+      const bordereau = await plat(gerante.locator("main"));
+      verifie(/Destinataire Zohra Trabelsi \+216 55 310 882/i.test(bordereau) && /Commandé par Ines Trabelsi/.test(bordereau), "le bordereau : le livreur appelle celle qui reçoit, et sait qui a commandé");
+      await contact((f) => clic(gerante, f.getByLabel("Quelqu'un d'autre reçoit le colis")));
+      await gerante.waitForURL(/fait=contact/, { timeout: 10000 });
+      const [c] = await lis(`commandes?numero=eq.${n1}&boutique_id=eq.${SELMA}&select=livraison_nom,livraison_telephone,contact_nom`);
+      verifie(c.livraison_nom === null && c.livraison_telephone === null && c.contact_nom === "Ines Trabelsi", "décoché : c'est de nouveau elle qui reçoit");
     });
 
     await etape("dès le premier jour, la cliente écrit à la boutique, qui le recopie pour le livreur", async () => {

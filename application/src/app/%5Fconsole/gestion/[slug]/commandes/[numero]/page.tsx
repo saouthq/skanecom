@@ -1,6 +1,7 @@
 import { nomsEquipe } from "@/lib/gestion/noms";
 import { ModifierCommande, type LigneModifiable } from "./ModifierCommande";
 import { ModifierAdresse } from "./ModifierAdresse";
+import { ModifierContact } from "./ModifierContact";
 import { CarteEchange, EchangesFaits } from "./Echanges";
 import { CaseReponse, DemandesClient, PrevenirClient, type DemandeLue } from "./Suites";
 import { messageModifiee, messageReponse, type EtatSujet, type Prevenir, type ProchainAppel } from "@/lib/gestion/prevenir";
@@ -49,6 +50,7 @@ import { formatePrix } from "@/lib/prix";
 import { canal as canalDe } from "@/lib/gestion/saisie";
 import { jourArrivage } from "@/lib/gestion/arrivages";
 import type { EtatEchange } from "@/lib/gestion/echange";
+import { contactChange } from "@/lib/contact-change";
 import { PEUT_SAISIR } from "@/lib/gestion/saisie";
 import { phraseEcheance, type Echeance } from "@/lib/gestion/expiration";
 import { pastilleConfiance, type Confiance } from "@/lib/gestion/clients";
@@ -98,7 +100,8 @@ type Fiche = {
   /** Des pièces sont dans un autre lieu, ou en route : elle n'est pas prête (…_envois_entre_magasins) ; null, tout est là. */
   attend: PieceAttendue[] | null;
   contact: { nom: string; telephone: string; email: string | null };
-  livraison: { ligne1: string | null; ligne2: string | null; ville: string | null; code_postal: string | null; gouvernorat: string | null; zone: string | null };
+  /** nom, telephone : qui reçoit, si ce n'est pas qui l'a commandée (…_a_qui_on_livre). */
+  livraison: { nom?: string | null; telephone?: string | null; ligne1: string | null; ligne2: string | null; ville: string | null; code_postal: string | null; gouvernorat: string | null; zone: string | null };
   sous_total_millimes: number;
   frais_livraison_millimes: number;
   remise_millimes: number;
@@ -219,6 +222,9 @@ const FAIT: Record<string, string> = {
   "lieu-retrait": "Magasin changé. Sa commande le dit au client, sur sa page.",
   modifiee: "Articles modifiés : le stock et le total suivent. Sa commande le dit au client, sur sa page.",
   adresse: "Adresse changée : les frais de livraison suivent. Sa commande le dit au client, sur sa page.",
+  contact: "Contact corrigé. Sa commande le dit au client, sur sa page.",
+  "contact-parti": "Contact corrigé. Le colis est déjà parti : donnez-le aussi au livreur, son bordereau porte l'ancien.",
+  "contact-colis": "Contact corrigé. Le colis est déjà créé chez le transporteur, avec l'ancien : corrigez-le aussi chez lui.",
   "a-la-livraison": "Noté : le client paiera à la livraison.",
   facturation: "Facture enregistrée : au nom de la société.",
   reglement: "Règlement enregistré : c'est ce que votre client lira.",
@@ -412,6 +418,8 @@ function etapeDe(statut: string): string {
 const CORRIGEE_PAR_LE_CLIENT = "Corrigée par le client : ";
 /** … et celui d'un changement de lieu (…_lieu_des_commandes). */
 const LIEU_CHANGE = "Lieu changé : ";
+/** … et ceux d'un changement par la boutique : l'adresse, ou qui commande et qui reçoit (…_a_qui_on_livre). */
+const CHANGE = /^(Adresse changée|Contact corrigé) : /;
 /** … et ceux d'un règlement à échéance, reçu, revenu impayé ou convenu (…_paiement_a_echeance). */
 const REGLEMENT = /^(Règlement [^:]+|Chèque revenu impayé) : /;
 /** … et ceux des pièces qui voyagent (…_envois_entre_magasins). */
@@ -426,6 +434,8 @@ const debutEchange = (c: string | null) => DEBUTS_ECHANGE.find(([d]) => c?.start
 function libelleEvenement(e: Fiche["historique"][number], retrait: boolean, f: Pick<Fiche, "origine" | "canal" | "sur_place" | "reglement"> & { echange?: boolean }): string {
   if (e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT)) return "Nom ou adresse corrigés par le client";
   if (e.commentaire?.startsWith(LIEU_CHANGE)) return "Lieu changé";
+  const change = CHANGE.exec(e.commentaire ?? "");
+  if (change) return change[1];
   if (e.avant === e.apres && debutEchange(e.commentaire)) return debutEchange(e.commentaire)![1];
   const reglement = REGLEMENT.exec(e.commentaire ?? "");
   if (reglement) return reglement[1];
@@ -616,6 +626,9 @@ export default async function FicheCommande({
   const gouvernoratsListe = ((gv ?? []) as { code: string; nom_fr: string }[]).map((g) => ({ code: g.code, nom: g.nom_fr }));
   const codeGouvernorat = gouvernoratsListe.find((g) => g.nom === f.livraison.gouvernorat || g.code === f.livraison.gouvernorat)?.code ?? "";
   const modifiable = (dm as { ok: boolean; lignes?: LigneModifiable[] } | null)?.ok ? (dm as { lignes: LigneModifiable[] }).lignes : null;
+  // Un chiffre faux, un cadeau pour quelqu'un d'autre : même en route, tant que le client ne l'a pas (Slim S018).
+  const contactModifiable = CONFIRMER.includes(boutique.role) && ["a_arbitrer", "recue", "confirmee", "expediee"].includes(f.statut) && !f.sur_place;
+  const autreRecoit = !f.sur_place && !!(f.livraison.nom || f.livraison.telephone);
   const prenom = f.contact.nom.trim().split(/\s+/)[0] ?? f.contact.nom;
   // (un échange s'annule de sa carte : la pièce rendue et l'argent suivent)
   const annulable = !estEchange && (aConfirmer || f.statut === "confirmee");
@@ -660,7 +673,7 @@ export default async function FicheCommande({
       le: e.le,
       texte: libelleEvenement(e, retrait, { ...f, echange: estEchange !== null }),
       detail: e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT) ? e.commentaire.slice(CORRIGEE_PAR_LE_CLIENT.length)
-        : e.commentaire?.startsWith(LIEU_CHANGE) ? e.commentaire.slice(LIEU_CHANGE.length) : e.commentaire?.replace(REGLEMENT, "").replace(ENVOI, "") ?? null,
+        : e.commentaire?.startsWith(LIEU_CHANGE) ? e.commentaire.slice(LIEU_CHANGE.length) : e.commentaire?.replace(REGLEMENT, "").replace(ENVOI, "").replace(/^Contact corrigé : (.*)$/, (_, x: string) => contactChange(x)).replace(CHANGE, "") ?? null,
       // Sans auteur : la commande passée par l'acheteur, ou un geste du système.
       auteur: e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT) ? "le client" : nomDe(e.auteur) ?? (e.avant === null ? (f.origine === "vitrine" ? "boutique en ligne" : "saisie") : "système"),
       cle: `e-${e.le}`,
@@ -714,7 +727,7 @@ export default async function FicheCommande({
   const texteSujet = (s: EtatSujet["sujet"]): string => s === "prete" && f.retrait
     ? messagePrete({ prenom, boutique: boutique.nom, numero: f.numero, totalMillimes: f.total_millimes, payee: payeeEnLigne, magasin: f.retrait })
     : s === "reponse" ? messageReponse({ prenom, boutique: boutique.nom, numero: f.numero, reponse: reponseDite })
-    : messageModifiee({ prenom, boutique: boutique.nom, numero: f.numero, totalMillimes: f.total_millimes, changement: prevenir?.changements.at(-1) ?? null });
+    : messageModifiee({ prenom, boutique: boutique.nom, numero: f.numero, totalMillimes: f.total_millimes, changement: prevenir?.changements.filter((x) => x.par !== "client").at(-1) ?? null });
   const aPrevenir = (sujets: EtatSujet["sujet"][]) => prevenir?.sujets.filter((s) => sujets.includes(s.sujet)).map((s) => (
     <PrevenirClient key={s.sujet} p={prevenir} s={s} action={action} prenom={prenom} telephone={f.contact.telephone} texte={texteSujet(s.sujet)}
       nomDe={nomDe} maintenant={maintenant} peutAgir={peut(role, LIVRER)} />
@@ -986,6 +999,7 @@ export default async function FicheCommande({
                         <Icone nom="lieu" taille={16} />
                         <p>
                           <span className="discret">À relire au client</span>
+                          {autreRecoit ? <span>Pour {f.livraison.nom ?? f.contact.nom}{f.livraison.telephone ? <>, <bdi className="bo-sans-coupure">{telephoneLisible(f.livraison.telephone)}</bdi></> : null}</span> : null}
                           <span>{[f.livraison.ligne1, f.livraison.ligne2].filter(Boolean).join(", ")}</span>
                           <span>{f.livraison.code_postal ? `${f.livraison.code_postal} ` : ""}{lieu(f.livraison.ville, f.livraison.gouvernorat)}</span>
                         </p>
@@ -1542,6 +1556,11 @@ export default async function FicheCommande({
                     : <span className="text-petit discret">De passage au comptoir, sans numéro ni fiche client</span>}
                 </span>
               </div>
+              {contactModifiable ? (
+                <ModifierContact slug={slug} numero={f.numero} domicile={f.mode_livraison === "domicile"}
+                  key={`${f.contact.nom}|${f.contact.telephone}|${f.livraison.nom}|${f.livraison.telephone}`}
+                  actuel={{ nom: f.contact.nom, telephone: telephoneLisible(f.contact.telephone), recoit_nom: f.livraison.nom ?? "", recoit_telephone: f.livraison.telephone ? telephoneLisible(f.livraison.telephone) : "" }} />
+              ) : null}
               {f.client ? (
                 <>
                   <p className="ui-etats mt-3">
@@ -1612,8 +1631,9 @@ export default async function FicheCommande({
                 <>
                   <h2 id="livraison-titre" className="carte-titre-icone"><Icone nom="lieu" /> Livraison</h2>
                   <address className="bo-adresse">
-                    {f.contact.nom}
+                    {autreRecoit ? <><b>{f.livraison.nom ?? f.contact.nom}</b> <span className="discret">reçoit le colis</span></> : f.contact.nom}
                     <br />
+                    {autreRecoit ? <><a className="lien" href={lienAppel(f.livraison.telephone ?? f.contact.telephone)}>{telephoneLisible(f.livraison.telephone ?? f.contact.telephone)}</a><br /></> : null}
                     {f.livraison.ligne1}
                     {f.livraison.ligne2 ? (
                       <>

@@ -309,11 +309,12 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
               <span>Rendu comment</span>
               <select className="entree" value={rendreMode} onChange={(e) => { change(); setRendreMode(e.target.value); }}>
                 <option value="" disabled>Choisir…</option>
-                <option value="especes">En espèces</option>
+                <option value="especes">{mode === "envoi" ? "En espèces, par le livreur" : "En espèces"}</option>
                 <option value="virement">Par virement</option>
                 <option value="avoir">En avoir : un code à donner au client</option>
                 <option value="aucun">Le client laisse la différence</option>
               </select>
+              {mode === "envoi" && rendreMode === "especes" ? <p className="aide">Le bordereau et la tournée le lui disent ; ces {formatePrix(vu.a_rendre_millimes)} se déduisent de ce qu&apos;il vous doit.</p> : null}
             </label>
           ) : null}
         </div>

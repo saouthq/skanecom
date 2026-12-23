@@ -170,7 +170,8 @@ export function lisLivraison(f: { get(cle: string): unknown }): Record<string, s
   const mode = t("mode");
   return mode === "retrait" || mode === "comptoir"
     ? { mode, ...(t("magasin") ? { magasin: t("magasin") } : {}), ...(t("lieu") ? { lieu: t("lieu") } : {}) }
-    : { mode: "domicile", ligne1: t("ligne1"), ligne2: t("ligne2") || null, ville: t("ville"), gouvernorat: t("gouvernorat") || null, code_postal: t("code_postal") || null };
+    : { mode: "domicile", ligne1: t("ligne1"), ligne2: t("ligne2") || null, ville: t("ville"), gouvernorat: t("gouvernorat") || null, code_postal: t("code_postal") || null,
+        ...(t("autre_recoit") ? { recoit_nom: t("recoit_nom") || null, recoit_telephone: t("recoit_telephone") || null } : {}) };
 }
 
 /** Une version, vue d'un magasin : ce qu'il en a, et où sont les autres (« 20 à Magasin Sfax »). */
@@ -195,6 +196,7 @@ const MESSAGES: Record<string, string> = {
   nom: "Le nom du client (2 caractères au moins).",
   email: "L'adresse e-mail est illisible.",
   adresse: "L'adresse de livraison : la rue et le numéro.",
+  recoit: "La personne qui reçoit le colis : son nom, et un numéro tunisien à huit chiffres.",
   ville: "La ville ou la délégation.",
   gouvernorat: "Choisissez le gouvernorat : il fait les frais de livraison.",
   code_postal: "Le code postal compte 4 chiffres.",

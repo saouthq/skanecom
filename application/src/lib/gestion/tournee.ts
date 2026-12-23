@@ -32,6 +32,10 @@ export type ColisTournee = {
   /** Un échange (…_echange_contre), et la pièce que le livreur doit reprendre. */
   echange?: boolean;
   a_reprendre?: string | null;
+  /** L'écart d'un échange contre moins cher : ce que le livreur remet au client, en espèces (…_argent_a_rendre). */
+  a_rendre?: number;
+  /** Quelqu'un d'autre a commandé (un cadeau) : à appeler si la personne qui reçoit ne répond pas (…_a_qui_on_livre). */
+  commande_par?: { nom: string; telephone: string } | null;
 };
 
 /** Au-delà, un lien WhatsApp trop long s'ouvre vide ou coupé sur certains téléphones : la
@@ -47,7 +51,7 @@ export const aEncaisser = (c: Pick<ColisTournee, "statut_paiement" | "total" | "
 
 /** Pourquoi il n'y a rien à encaisser : le livreur le redit au client qui demande. */
 const rienAEncaisser = (c: ColisTournee) =>
-  c.statut_paiement === "paye" ? "Déjà payé : rien à encaisser" : c.reglement ? "Il règle la boutique : rien à encaisser" : c.echange ? "Échange au même prix : rien à encaisser" : "Rien à encaisser";
+  c.statut_paiement === "paye" ? "Déjà payé : rien à encaisser" : c.reglement ? "Il règle la boutique : rien à encaisser" : c.echange ? "Échange : rien à encaisser" : "Rien à encaisser";
 
 /** Les colis d'une même ville se suivent : le livreur lit sa tournée dans l'ordre où il roule. */
 export function ordreTournee<T extends Pick<ColisTournee, "gouvernorat" | "ville" | "numero">>(colis: T[]): T[] {
@@ -63,10 +67,11 @@ function colisEnTexte(c: ColisTournee, rang: number): string {
   return [
     `${rang}. ${c.nom}`,
     telephoneLisible(c.telephone),
+    c.commande_par ? `Commandé par ${c.commande_par.nom}, ${telephoneLisible(c.commande_par.telephone)}` : null,
     [c.ligne1, c.ligne2, lieu].filter(Boolean).join(", "),
     c.consigne ? `À savoir : ${c.consigne}` : null,
     c.note_client?.trim() ? `Note : ${c.note_client.trim().replace(/\s+/g, " ")}` : null,
-    somme > 0 ? `À encaisser : ${formatePrix(somme)}` : rienAEncaisser(c),
+    c.a_rendre ? `À RENDRE AU CLIENT : ${formatePrix(c.a_rendre)}, en espèces. Rien à encaisser.` : somme > 0 ? `À encaisser : ${formatePrix(somme)}` : rienAEncaisser(c),
     c.a_reprendre ? `À reprendre au client : ${c.a_reprendre}. Sans elle, ne pas remettre le colis.` : null,
     `Commande ${c.numero}`,
   ].filter(Boolean).join("\n");
@@ -76,8 +81,11 @@ function colisEnTexte(c: ColisTournee, rang: number): string {
 export function messagesTournee(boutique: string, colis: ColisTournee[], le = new Date(), limite = LONGUEUR_MESSAGE): string[] {
   if (!colis.length) return [];
   const total = colis.reduce((s, c) => s + aEncaisser(c), 0);
-  const tete = `${boutique}, tournée du ${JOUR.format(le)}\n${colis.length} colis, ${total > 0 ? `${formatePrix(total)} à encaisser` : "rien à encaisser"}`;
-  const pied = total > 0 ? `Total à rapporter : ${formatePrix(total)}` : null;
+  const rendus = colis.reduce((s, c) => s + (c.a_rendre ?? 0), 0);
+  const tete = `${boutique}, tournée du ${JOUR.format(le)}\n${colis.length} colis, ${total > 0 ? `${formatePrix(total)} à encaisser` : "rien à encaisser"}${rendus ? `, ${formatePrix(rendus)} à rendre` : ""}`;
+  // Ce qu'il rend en route se prend sur ce qu'il encaisse ; s'il encaisse moins, il lui faut l'argent au départ.
+  const pied = total > rendus ? `Total à rapporter : ${formatePrix(total - rendus)}${rendus ? ` (${formatePrix(total)} moins ${formatePrix(rendus)} rendus)` : ""}`
+    : rendus > total ? `À prendre à la boutique avant de partir : ${formatePrix(rendus - total)}, pour ce qui est à rendre` : null;
 
   const paquets: string[][] = [[]];
   let longueur = tete.length;
