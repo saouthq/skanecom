@@ -22,7 +22,7 @@ Chaque constat garde son numéro du carnet de son testeur. Les états :
 | Semaine simulée | Constats | Ce qu'elle a donné |
 |---|---|---|
 | 1, du 23 décembre | 178 | l'import par le commerçant, plusieurs magasins et deux rôles de plus, les premiers pas, la commande corrigée par le client |
-| 2, du 28 décembre | 79 de plus | relus à l'écran : 130 anciens constats corrigés sur les 165 qu'on pouvait rejouer ; la notification sur le téléphone ; cinq chantiers ouverts (devis, comptoir, échanges, quotidien, console) |
+| 2, du 28 décembre | 79 de plus | relus à l'écran : 130 anciens constats corrigés sur les 164 qu'on pouvait rejouer ; la notification sur le téléphone ; cinq chantiers ouverts (devis, comptoir, échanges, quotidien, console) |
 
 ## Le compte
 
