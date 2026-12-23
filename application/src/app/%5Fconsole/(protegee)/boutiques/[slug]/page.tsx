@@ -146,10 +146,10 @@ export default async function FicheBoutique({ params, searchParams }: {
   // Des commandes à confirmer : ce n'est pas à nous de les confirmer. Appeler le commerçant, ou entrer l'aider.
   const contact = (dc ?? null) as Contact | null;
   const enCours = dec ? enCoursDit(dec as EnCours) : [];
-  const attente = pressants[0]?.cle === `${b.id}:attente`;
+  const attente = pressants[0]?.cle === `${b.id}:attente` || pressants[0]?.cle === `${b.id}:arret`;
   const numeroClient = contact?.telephone ?? contact?.whatsapp ?? null;
   const maintenantFaire: { niveau: string; texte: string; href?: string; geste?: string } = pressants.length
-    ? { niveau: pressants[0].niveau, texte: `${pressants[0].texte}${pressants.length > 1 ? ` (et ${pressants.length - 1} autre${pressants.length > 2 ? "s" : ""} signal${pressants.length > 2 ? "s" : ""} plus bas)` : ""}`, href: pressants[0].href, geste: attente ? "Entrer l'aider" : "Voir" }
+    ? { niveau: pressants[0].niveau, texte: `${pressants[0].texte}${pressants.length > 1 ? ` (et ${pressants.length - 1} autre${pressants.length > 2 ? "s" : ""} signal${pressants.length > 2 ? "s" : ""} plus bas)` : ""}`, href: pressants[0].cle.endsWith(":arret") ? `/boutiques/${b.slug}/support?${new URLSearchParams({ motif: "Aider à traiter les commandes en attente" })}#ouvrir` : pressants[0].href, geste: attente ? "Entrer l'aider" : "Voir" }
     : vitrineVide
       ? { niveau: "attention", texte: "sa vitrine est ouverte sans un produit à vendre : importez son catalogue.", href: `/boutiques/${b.slug}/import`, geste: "Le catalogue" }
     : b.statut === "en_preparation" && etapeSuivante

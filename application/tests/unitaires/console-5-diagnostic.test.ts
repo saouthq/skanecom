@@ -74,9 +74,9 @@ describe("constats — une boutique où tout va bien", () => {
 });
 
 describe("constats — la vitrine", () => {
-  test("en maintenance : à regarder, avec le message et la date, et le lien du dépannage de sa fiche", () => {
+  test("en maintenance : personne n'achète (bloque), avec le message et la date, et le lien du dépannage de sa fiche", () => {
     const c = point(constats(donnees({ maintenance: { depuis: "2026-10-19T22:30:00Z", message: "Inventaire" } }), essai(), MAINTENANT), "vitrine")!;
-    expect(c.niveau).toBe("attention");
+    expect(c.niveau).toBe("panne");
     expect(c.vu).toBe("En maintenance depuis le 19/10/2026 23:30 (« Inventaire ») : ses clients voient la page d'attente.");
     expect(c.lien).toEqual({ href: "/boutiques/maymar#t-depannage", libelle: "Dépannage" });
   });
@@ -99,7 +99,7 @@ describe("constats — la vitrine", () => {
     expect(point(l, "vitrine")).toMatchObject({ niveau: "neutre", vu: "Ouverte pour son équipe seulement depuis le 19/10/2026 23:30 : ses visiteurs voient « Ouverture prochaine ».",
       faire: "Le jour venu, « Ouvrir au public », en haut de sa fiche.", lien: { href: "/boutiques/maymar", libelle: "Sa fiche" } });
     expect(point(l, "statut")!.vu).toBe("Ouverte pour son équipe seulement.");
-    expect(point(constats({ ...d, maintenance_plateforme: true }, essai(), MAINTENANT), "vitrine")!.niveau).toBe("attention");
+    expect(point(constats({ ...d, maintenance_plateforme: true }, essai(), MAINTENANT), "vitrine")!.niveau).toBe("panne");
   });
 
   test("toute la plateforme en maintenance : le lien mène au dépannage de l'État technique", () => {
@@ -148,8 +148,12 @@ describe("constats — la vitrine", () => {
 });
 
 describe("constats — le certificat", () => {
-  const avec = (statut: string, erreur: string | null = null, verifie_le: string | null = null) =>
-    point(constats(donnees({ domaine: { hote: "maymar.tn", type: "personnalise", statut, verifie_le, erreur } }), essai(), MAINTENANT), "certificat")!;
+  const avec = (statut: string, erreur: string | null = null, verifie_le: string | null = null, ok = false) =>
+    point(constats(donnees({ domaine: { hote: "maymar.tn", type: "personnalise", statut, verifie_le, erreur } }), essai({ ok }), MAINTENANT), "certificat")!;
+
+  test("en erreur au dernier passage, mais la vitrine vient de s'ouvrir : à revérifier, rien ne bloque", () => {
+    expect(avec("erreur", "Certificat expiré", null, true)).toMatchObject({ niveau: "attention", lien: { libelle: "Vérifier" } });
+  });
 
   test("en erreur : bloque, avec l'erreur relevée", () => {
     expect(avec("erreur", "Certificat expiré")).toMatchObject({ niveau: "panne", vu: "maymar.tn : Certificat expiré.", lien: { href: "/boutiques/maymar#t-domaines", libelle: "Domaines" } });
@@ -204,7 +208,10 @@ describe("constats — le statut et les conditions de service", () => {
 describe("constats — erreurs et pannes", () => {
   test("une panne ouverte (singulier), deux pannes ouvertes (pluriel)", () => {
     expect(point(constats(donnees({ pannes: 1 }), essai(), MAINTENANT), "pannes")!.vu).toBe("1 panne ouverte par la surveillance.");
-    expect(point(constats(donnees({ pannes: 2 }), essai(), MAINTENANT), "pannes")).toMatchObject({ niveau: "panne", vu: "2 pannes ouvertes par la surveillance.", lien: { href: "/etat#t-alertes" } });
+    expect(point(constats(donnees({ pannes: 2 }), essai(), MAINTENANT), "pannes")).toMatchObject({ niveau: "attention", vu: "2 pannes ouvertes par la surveillance.", lien: { href: "/etat#t-alertes" } });
+    // Seule la vitrine qui ne répond plus empêche d'acheter ; elle vient de répondre : plus personne n'est bloqué.
+    const vitrine = (ok: boolean) => point(constats(donnees({ pannes: 2, pannes_vitrine: 1 }), essai({ ok }), MAINTENANT), "pannes")!.niveau;
+    expect([vitrine(false), vitrine(true)]).toEqual(["panne", "attention"]);
   });
 
   test("des erreurs ces 24 heures : à regarder, avec la dernière et sa surface", () => {
@@ -222,9 +229,9 @@ describe("constats — erreurs et pannes", () => {
 describe("constats — les e-mails", () => {
   const courriels = (p: Partial<DonneesDiagnostic["courriels"]>) => ({ ...donnees().courriels, ...p });
 
-  test("personne pour recevoir les e-mails : bloque, avec le lien de l'équipe", () => {
+  test("personne dans l'équipe : la vente marche, personne ne la voit (à regarder), avec le lien de l'équipe", () => {
     const c = point(constats(donnees({ courriels: courriels({ destinataires: 0 }) }), essai(), MAINTENANT), "equipe")!;
-    expect(c).toMatchObject({ niveau: "panne", titre: "Qui reçoit ses e-mails", lien: { href: "/boutiques/maymar/equipe", libelle: "Équipe" } });
+    expect(c).toMatchObject({ niveau: "attention", titre: "Son équipe", lien: { href: "/boutiques/maymar/equipe", libelle: "Équipe" } });
   });
 
   test("des e-mails retentés et abandonnés : à regarder, les deux comptés, la dernière erreur citée", () => {
@@ -292,8 +299,38 @@ describe("constats — catalogue, livraison, paiement", () => {
     expect(point(l, "livraison")).toEqual({ cle: "livraison", titre: "Sa livraison", niveau: "neutre", vu: "Site vitrine : pas de commande en ligne, donc pas de livraison." });
   });
 
-  test("aucune zone de livraison : le tunnel ne peut pas aller au bout (bloque)", () => {
-    expect(point(constats(donnees({ livraison: { zones: 0, site_vitrine: false } }), essai(), MAINTENANT), "livraison")!.niveau).toBe("panne");
+  test("la livraison n'arrête jamais une commande : tarif unique, offerte, ou hors de toute zone", () => {
+    const l = (livraison: Partial<DonneesDiagnostic["livraison"]>) => {
+      const c = point(constats(donnees({ livraison: { zones: 0, site_vitrine: false, ...livraison } }), essai(), MAINTENANT), "livraison")!;
+      return [c.niveau, c.vu];
+    };
+    expect(l({ mode: "fixe", tarif: 7000 })).toEqual(["ok", "Même tarif partout : 7,000 TND."]);
+    expect(l({ mode: "fixe", tarif: 0 })).toEqual(["ok", "Offerte partout."]);
+    expect(l({ mode: "zone", tarif: 7000 })).toEqual(["attention", "Réglée par zone, sans aucune zone active : tout le monde paie 7,000 TND."]);
+    expect(l({ mode: "zone", tarif: 0 })[1]).toContain("la livraison offerte");
+    expect(l({ mode: "zone", zones: 2, tarif: 7000, hors_zone: 3 })).toEqual(["ok", "2 zones actives ; 3 gouvernorats hors zone paient 7,000 TND."]);
+    expect(l({})[1]).toContain("le tarif unique");
+  });
+
+  test("épuisé, mais un arrivage est annoncé : on commande d'avance, rien ne bloque", () => {
+    const c = (precommande: number) => point(constats(donnees({ catalogue: { publies: 4, en_stock: 0, precommande } }), essai(), MAINTENANT), "catalogue")!;
+    expect(c(2)).toMatchObject({ niveau: "attention", vu: "4 produits publiés, aucun en stock ; 2 se commandent d'avance (arrivage annoncé)." });
+    expect(c(1).vu).toContain("1 se commande d'avance");
+    expect(c(0).niveau).toBe("panne");
+  });
+
+  test("aucun moyen de payer : personne ne peut commander (bloque) ; par carte seulement ; Konnect en essai", () => {
+    const c = (paiement: Partial<DonneesDiagnostic["paiement"]>) => point(constats(donnees({ paiement: { module: false, actif: false, compte: false, ...paiement } }), essai(), MAINTENANT), "paiement")!;
+    expect(c({ livraison: false })).toMatchObject({ niveau: "panne", vu: "Paiement à la livraison coupé, et pas de paiement par carte : personne ne peut commander." });
+    expect(c({ livraison: false, module: true, actif: true }).vu).toContain("Konnect allumé sans compte branché");
+    expect(c({ livraison: false, module: true, actif: true, compte: true })).toMatchObject({ niveau: "neutre", vu: "Par carte seulement (Konnect)." });
+    expect(c({ module: true, actif: true, compte: true, mode: "essai" })).toMatchObject({ niveau: "attention" });
+    expect(point(constats(donnees({ livraison: { zones: 0, site_vitrine: true } }), essai(), MAINTENANT), "paiement")).toBeUndefined();
+  });
+
+  test("des commandes laissées là depuis trois jours : à regarder, et qui appeler", () => {
+    const c = point(constats(donnees({ commandes: { derniere: "2026-10-18T09:00:00Z", sept_jours: 5, a_confirmer: 5, attente_depuis: "2026-10-15T08:00:00Z", dernier_geste: "2026-10-01T08:00:00Z" } }), essai(), MAINTENANT), "commandes")!;
+    expect(c).toMatchObject({ niveau: "attention", vu: "Elle ne les traite plus : 5 commandes à confirmer depuis 5 jours. Dernier geste de son équipe le 1er octobre.", lien: { href: "/boutiques/maymar#client" } });
   });
 
   test("une seule zone active, au singulier", () => {
@@ -347,11 +384,12 @@ describe("constats — l'ordre : ce qui bloque d'abord, puis ce qui est à regar
     const l = constats(donnees({
       pannes: 1, erreurs_24h: 2, catalogue: { publies: 0, en_stock: 0 }, commandes: { derniere: null, sept_jours: 0 },
       conditions: { publiee: 2, acceptee: 1 },
+      paiement: { module: false, actif: false, compte: false, livraison: false },
     }), essai({ lent: true }), MAINTENANT);
     const rang = { panne: 0, attention: 1, neutre: 2, ok: 3 } as const;
     const niveaux = l.map((c) => rang[c.niveau]);
     expect(niveaux).toEqual([...niveaux].sort((a, b) => a - b));
-    expect(l.filter((c) => c.niveau === "panne").map((c) => c.cle)).toEqual(["pannes", "catalogue"]);
-    expect(l.filter((c) => c.niveau === "attention").map((c) => c.cle)).toEqual(["vitrine", "conditions", "erreurs"]);
+    expect(l.filter((c) => c.niveau === "panne").map((c) => c.cle)).toEqual(["catalogue", "paiement"]);
+    expect(l.filter((c) => c.niveau === "attention").map((c) => c.cle)).toEqual(["vitrine", "conditions", "pannes", "erreurs"]);
   });
 });

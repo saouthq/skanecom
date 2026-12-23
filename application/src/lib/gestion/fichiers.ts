@@ -259,8 +259,9 @@ export async function lireFichier(chemin: string): Promise<Uint8Array | null> {
 export async function listerFichiers(slug: string, suite: string | null = null): Promise<{ chemins: string[]; suite: string | null }> {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) throw new Error(`Dossier de fichiers inattendu : « ${slug} »`);
   const prefixe = `${slug}/`;
-  if (depotLocal()) {
-    const r = await fetch(`${new URL(urlFichier("x")).origin}/fichiers-liste?${new URLSearchParams({ prefixe, ...(suite ? { suite } : {}) })}`,
+  const local = depotLocal();
+  if (local) {
+    const r = await fetch(`${new URL(local).origin}/fichiers-liste?${new URLSearchParams({ prefixe, ...(suite ? { suite } : {}) })}`,
       { headers: { "x-depot-cle": cleLocale() }, cache: "no-store" });
     if (!r.ok) throw new Error(`Liste locale refusée (${r.status})`);
     return (await r.json()) as { chemins: string[]; suite: string | null };

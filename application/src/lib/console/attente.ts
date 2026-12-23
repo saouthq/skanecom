@@ -1,0 +1,35 @@
+/* ============================================================================
+   LES COMMANDES QUI ATTENDENT L'ÉQUIPE D'UNE BOUTIQUE — ce que la base compte
+   (private.commandes_en_attente), et quand le dire (alpha, clients N041 : cinq
+   commandes, cinq jours, aucun appel, et l'accueil disait « à confirmer »).
+
+   Trois jours sans qu'une commande avance, c'est un arrêt : un vendredi soir se
+   rattrape le lundi sans alarmer personne. La surveillance de l'heure compte
+   pareil (private.surveillance_commandes) et l'écrit par e-mail.
+   ========================================================================== */
+
+export type Attente = {
+  a_confirmer: number; attente_depuis: string | null;
+  a_preparer?: number; preparer_depuis?: string | null;
+  /** La dernière fois que quelqu'un de la boutique a touché à une commande. */
+  dernier_geste?: string | null;
+};
+
+export const JOURS_ARRET = 3;
+const JOUR = 86_400_000;
+const LE = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" });
+const jours = (iso: string, maintenant: number) => Math.floor((maintenant - new Date(iso).getTime()) / JOUR);
+
+/** « 5 commandes à confirmer depuis 5 jours, 2 à préparer depuis 4 jours. Dernier geste de son équipe le 23 décembre » ;
+ *  null : rien n'attend depuis trois jours, ou l'équipe travaille encore (une fabrication qui dure n'est pas un arrêt). */
+export function arretDeLEquipe(a: Attente, maintenant: number): string | null {
+  const confirmer = a.a_confirmer > 0 && a.attente_depuis ? jours(a.attente_depuis, maintenant) : 0;
+  const preparer = (a.a_preparer ?? 0) > 0 && a.preparer_depuis ? jours(a.preparer_depuis, maintenant) : 0;
+  const geste = a.dernier_geste ? jours(a.dernier_geste, maintenant) : Infinity;
+  if (confirmer < JOURS_ARRET && (preparer < JOURS_ARRET || geste < JOURS_ARRET)) return null;
+  const quoi = [
+    a.a_confirmer > 0 ? `${a.a_confirmer} commande${a.a_confirmer > 1 ? "s" : ""} à confirmer${confirmer >= 1 ? ` depuis ${confirmer} jour${confirmer > 1 ? "s" : ""}` : ""}` : null,
+    (a.a_preparer ?? 0) > 0 ? `${a.a_preparer}${a.a_confirmer > 0 ? "" : ` commande${a.a_preparer! > 1 ? "s" : ""}`} à préparer${preparer >= 1 ? ` depuis ${preparer} jour${preparer > 1 ? "s" : ""}` : ""}` : null,
+  ].filter(Boolean).join(", ");
+  return `${quoi}. ${a.dernier_geste ? `Dernier geste de son équipe le ${LE.format(new Date(a.dernier_geste)).replace(/^1 /, "1er ")}` : "Son équipe n'a encore traité aucune commande"}`;
+}

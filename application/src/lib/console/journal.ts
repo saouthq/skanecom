@@ -367,7 +367,7 @@ export function jourValide(v: string | null | undefined): string | null {
  *  (sa clé : « <boutique>:<genre>[:<détail>] », lib/console/pilotage.ts),
  *  lisible au journal. */
 const SIGNAUX: Record<string, string> = {
-  attente: "Commandes à confirmer", refus: "Refus à la livraison", silence: "Aucune commande récente",
+  attente: "Commandes à confirmer", arret: "Commandes qui ne sont plus traitées", refus: "Refus à la livraison", silence: "Aucune commande récente",
   formule: "Ouverte sans formule", sav: "SAV sans réponse", devis: "Devis à chiffrer", avis: "Avis à relire",
   epuises: "Produits épuisés", facturation: "Facture en retard", "sans-client": "Sans client SkanFact",
   preparation: "Mise en place à finir", support: "Accès support ouvert", suspendue: "Boutique suspendue",

@@ -1,6 +1,7 @@
 import { themeDeLaBoutique } from "@/lib/theme";
 import { attendOuverture } from "@/lib/maintenance";
 import { ETAPES_MISE_EN_PLACE, type CleEtape } from "./mise-en-place";
+import { arretDeLEquipe, type Attente } from "./attente";
 import { echeance, jourEntier, type DepartLu } from "./depart";
 import { SEUIL_RETARD_JOURS, joursDepuis, type SituationSkanFact } from "./skanfact";
 
@@ -33,7 +34,7 @@ export type LignePilotage = {
     image: string | null;
   };
   mise_en_place: { faites: number; total: number; prochaine: CleEtape | null };
-  commandes: { a_confirmer: number; attente_depuis: string | null; semaine: number; encaisse_semaine: number };
+  commandes: Attente & { semaine: number; encaisse_semaine: number };
   /** Les commandes reçues chaque jour, du plus ancien (J-6) à aujourd'hui. */
   jours: number[];
   produits: number;
@@ -238,7 +239,11 @@ export function vigilances(
       });
     }
     const c = b.commandes;
-    if (c.a_confirmer > 0 && c.attente_depuis && !b.demonstration) {
+    // Trois jours que rien n'avance : ce n'est plus une commande à confirmer, c'est une boutique à appeler.
+    const arret = b.demonstration ? null : arretDeLEquipe(c, maintenant);
+    if (arret) {
+      out.push({ cle: `${b.id}:arret`, niveau: "urgent", boutique: b, href: `/boutiques/${b.slug}#client`, texte: `ne traite plus ses commandes : ${arret}` });
+    } else if (c.a_confirmer > 0 && c.attente_depuis && !b.demonstration) {
       const heures = (maintenant - new Date(c.attente_depuis).getTime()) / 3_600_000;
       if (heures >= 2) {
         out.push({

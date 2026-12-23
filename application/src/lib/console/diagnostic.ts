@@ -1,4 +1,6 @@
 import { attendOuverture } from "@/lib/maintenance";
+import { formateMontant } from "@/lib/prix";
+import { arretDeLEquipe, type Attente } from "./attente";
 import { LIBELLES_STATUT } from "./libelles";
 import type { Releve } from "./surveillance";
 
@@ -6,6 +8,11 @@ import type { Releve } from "./surveillance";
    LE DIAGNOSTIC D'UNE BOUTIQUE (public.console_diagnostic) — chaque point :
    ce qui a été vu, s'il bloque la vente, est à regarder, ou va bien ; et
    s'il cloche, quoi faire, avec le lien du geste dans la console.
+
+   « Bloque » ne se dit que si un client ne peut vraiment pas aller au bout de
+   sa commande (alpha, console N054 : « aucune zone de livraison » bloquait une
+   boutique au tarif unique, qui vendait). Ce qui gêne l'équipe, ou ce qu'on
+   n'a pas pu vérifier, est « à regarder ».
    ========================================================================== */
 
 export type DonneesDiagnostic = {
@@ -18,14 +25,16 @@ export type DonneesDiagnostic = {
   erreurs_24h: number;
   derniere_erreur: { message: string; surface: string; le: string } | null;
   pannes: number;
+  /** Parmi elles, la vitrine qui ne répond plus : la seule qui empêche d'acheter. */
+  pannes_vitrine?: number;
   surveillance: { ok: boolean; detail: string | null; duree_ms: number | null; le: string } | null;
   courriels: { dus: number; retentes: number; refuses_7j: number; sans_adresse_7j: number; derniere_erreur: string | null; destinataires: number;
     domaine_envoi: { domaine: string; statut: string; actif: boolean } | null };
   skanfact: { etat: string | null; dus: number; refuses: number };
-  catalogue: { publies: number; en_stock: number };
-  livraison: { zones: number; site_vitrine: boolean };
-  paiement: { module: boolean; actif: boolean; compte: boolean };
-  commandes: { derniere: string | null; sept_jours: number };
+  catalogue: { publies: number; en_stock: number; precommande?: number };
+  livraison: { zones: number; site_vitrine: boolean; mode?: string; tarif?: number; hors_zone?: number };
+  paiement: { module: boolean; actif: boolean; compte: boolean; mode?: string | null; livraison?: boolean };
+  commandes: Partial<Attente> & { derniere: string | null; sept_jours: number };
   le: string;
 };
 export type Constat = {
@@ -52,7 +61,8 @@ export function constats(d: DonneesDiagnostic, essai: Releve | null, maintenant:
       vu: `Ouverte pour son équipe seulement depuis le ${date(d.maintenance!.depuis)} : ses visiteurs voient « Ouverture prochaine ».`,
       faire: "Le jour venu, « Ouvrir au public », en haut de sa fiche.", lien: { href: fiche, libelle: "Sa fiche" } });
   } else if (d.maintenance || d.maintenance_plateforme) {
-    out.push({ cle: "vitrine", titre: "Sa vitrine", niveau: "attention",
+    // (voulu, mais personne n'achète pendant ce temps : c'est bien ce qui bloque)
+    out.push({ cle: "vitrine", titre: "Sa vitrine", niveau: "panne",
       vu: d.maintenance ? `En maintenance depuis le ${date(d.maintenance.depuis)}${d.maintenance.message ? ` (« ${d.maintenance.message} »)` : ""} : ses clients voient la page d'attente.`
         : "Toute la plateforme est en maintenance : ses clients voient la page d'attente.",
       faire: "La rouvrir dès que l'intervention est finie.", lien: { href: d.maintenance ? `${fiche}#t-depannage` : "/etat#t-depannage", libelle: "Dépannage" } });
@@ -73,7 +83,11 @@ export function constats(d: DonneesDiagnostic, essai: Releve | null, maintenant:
 
   // 2. Son adresse et son certificat.
   if (d.domaine && d.domaine.type !== "local") {
-    if (d.domaine.statut === "erreur") {
+    if (d.domaine.statut === "erreur" && essai?.ok) {
+      // La vitrine vient de s'ouvrir en https : son certificat est bon, c'est la vérification qui date.
+      out.push({ cle: "certificat", titre: "Son certificat", niveau: "attention", vu: `${d.domaine.hote} : en erreur à la dernière vérification, mais la vitrine vient de s'ouvrir.`,
+        faire: "Revérifier, pour en avoir le cœur net.", lien: { href: "/etat#t-domaines", libelle: "Vérifier" } });
+    } else if (d.domaine.statut === "erreur") {
       out.push({ cle: "certificat", titre: "Son certificat", niveau: "panne", vu: `${d.domaine.hote} : ${d.domaine.erreur ?? "le certificat n'est pas valable"}.`,
         faire: "Vérifier que le domaine pointe vers SkanEcom chez son registraire, puis revérifier.", lien: { href: `${fiche}#t-domaines`, libelle: "Domaines" } });
     } else if (d.domaine.statut === "en_attente") {
@@ -103,7 +117,8 @@ export function constats(d: DonneesDiagnostic, essai: Releve | null, maintenant:
 
   // 4. Ses erreurs et ses pannes.
   if (d.pannes) {
-    out.push({ cle: "pannes", titre: "Ses pannes", niveau: "panne", vu: `${fois(d.pannes, "panne ouverte", "pannes ouvertes")} par la surveillance.`,
+    // La vitrine en panne au dernier passage, mais qui répond à l'instant, ne bloque plus personne.
+    out.push({ cle: "pannes", titre: "Ses pannes", niveau: (d.pannes_vitrine ?? 0) > 0 && !essai?.ok ? "panne" : "attention", vu: `${fois(d.pannes, "panne ouverte", "pannes ouvertes")} par la surveillance.`,
       faire: "Lire l'incident (quoi, depuis quand) dans les alertes de l'État technique.", lien: { href: "/etat#t-alertes", libelle: "Les incidents" } });
   }
   if (d.erreurs_24h) {
@@ -117,7 +132,8 @@ export function constats(d: DonneesDiagnostic, essai: Releve | null, maintenant:
   // 5. Ses e-mails.
   const c = d.courriels;
   if (!c.destinataires) {
-    out.push({ cle: "equipe", titre: "Qui reçoit ses e-mails", niveau: "panne", vu: "Aucun propriétaire ni administrateur actif avec une adresse : personne n'est prévenu des commandes.",
+    // Les clients commandent quand même : grave, mais ce n'est pas la vente qui bloque.
+    out.push({ cle: "equipe", titre: "Son équipe", niveau: "attention", vu: "Aucun propriétaire ni administrateur actif : des clients peuvent commander, et personne ne le verra.",
       faire: "Inviter le propriétaire dans son équipe.", lien: { href: `${fiche}/equipe`, libelle: "Équipe" } });
   }
   if (c.retentes || c.refuses_7j) {
@@ -144,6 +160,9 @@ export function constats(d: DonneesDiagnostic, essai: Releve | null, maintenant:
   // 7. Ce qu'il faut pour vendre : catalogue, livraison, paiement.
   if (!d.catalogue.publies) {
     out.push({ cle: "catalogue", titre: "Son catalogue", niveau: "panne", vu: "Rien de publié : la vitrine est vide.", faire: "Importer le catalogue, ou publier ses produits au backoffice.", lien: { href: `${fiche}/import`, libelle: "Catalogue" } });
+  } else if (!d.catalogue.en_stock && !d.livraison.site_vitrine && d.catalogue.precommande) {
+    out.push({ cle: "catalogue", titre: "Son catalogue", niveau: "attention",
+      vu: `${fois(d.catalogue.publies, "produit publié", "produits publiés")}, aucun en stock ; ${d.catalogue.precommande.toLocaleString("fr-FR")} se ${d.catalogue.precommande > 1 ? "commandent" : "commande"} d'avance (arrivage annoncé).`, faire: "Recevoir l'arrivage au backoffice dès qu'il est là." });
   } else if (!d.catalogue.en_stock && !d.livraison.site_vitrine) {
     out.push({ cle: "catalogue", titre: "Son catalogue", niveau: "panne", vu: `${fois(d.catalogue.publies, "produit publié", "produits publiés")}, aucun en stock : personne ne peut commander.`, faire: "Recevoir un arrivage au backoffice." });
   } else {
@@ -151,19 +170,42 @@ export function constats(d: DonneesDiagnostic, essai: Releve | null, maintenant:
   }
   if (d.livraison.site_vitrine) {
     out.push({ cle: "livraison", titre: "Sa livraison", niveau: "neutre", vu: "Site vitrine : pas de commande en ligne, donc pas de livraison." });
-  } else if (!d.livraison.zones) {
-    out.push({ cle: "livraison", titre: "Sa livraison", niveau: "panne", vu: "Aucune zone de livraison active : le tunnel ne peut pas aller au bout.", faire: "Ouvrir au moins une zone dans les réglages de livraison de son backoffice." });
   } else {
-    out.push({ cle: "livraison", titre: "Sa livraison", niveau: "ok", vu: `${fois(d.livraison.zones, "zone active", "zones actives")}.` });
+    // Rien ici n'arrête une commande : hors de toute zone, la base compte le tarif unique (frais_livraison_millimes).
+    const l = d.livraison;
+    const tarif = l.tarif === undefined ? "le tarif unique" : l.tarif === 0 ? "la livraison offerte" : `${formateMontant(l.tarif)} TND`;
+    if (l.mode === "fixe") {
+      out.push({ cle: "livraison", titre: "Sa livraison", niveau: "ok", vu: l.tarif === 0 ? "Offerte partout." : `Même tarif partout : ${tarif}.` });
+    } else if (!l.zones) {
+      out.push({ cle: "livraison", titre: "Sa livraison", niveau: "attention", vu: `Réglée par zone, sans aucune zone active : tout le monde paie ${tarif}.`,
+        faire: "Si ce n'est pas voulu, ouvrir ses zones dans les réglages de livraison de son backoffice." });
+    } else {
+      const hors = l.hors_zone ?? 0;
+      out.push({ cle: "livraison", titre: "Sa livraison", niveau: "ok",
+        vu: `${fois(l.zones, "zone active", "zones actives")}${hors ? ` ; ${fois(hors, "gouvernorat hors zone paie", "gouvernorats hors zone paient")} ${tarif}` : ""}.` });
+    }
   }
-  if (d.paiement.module && d.paiement.actif && !d.paiement.compte) {
-    out.push({ cle: "paiement", titre: "Son paiement en ligne", niveau: "attention", vu: "Konnect est allumé, sans compte branché : le paiement par carte ne peut pas aboutir.", faire: "Brancher le compte Konnect du commerçant, ou couper le réglage." });
-  } else {
-    out.push({ cle: "paiement", titre: "Son paiement", niveau: "neutre", vu: d.paiement.module && d.paiement.actif ? "À la livraison, et par carte (Konnect)." : "À la livraison." });
+  if (!d.livraison.site_vitrine) {
+    const p = d.paiement;
+    const carteOuverte = p.module && p.actif, carte = carteOuverte && p.compte, aLaLivraison = p.livraison !== false;
+    if (!aLaLivraison && !carte) {
+      out.push({ cle: "paiement", titre: "Son paiement", niveau: "panne", vu: `Paiement à la livraison coupé, et ${carteOuverte ? "Konnect allumé sans compte branché" : "pas de paiement par carte"} : personne ne peut commander.`,
+        faire: "Rouvrir le paiement à la livraison dans ses réglages, ou brancher son compte Konnect." });
+    } else if (carteOuverte && !p.compte) {
+      out.push({ cle: "paiement", titre: "Son paiement en ligne", niveau: "attention", vu: "Konnect est allumé, sans compte branché : la carte n'est pas proposée, tout se paie à la livraison.", faire: "Brancher le compte Konnect du commerçant, ou couper le réglage." });
+    } else if (carte && p.mode === "essai") {
+      out.push({ cle: "paiement", titre: "Son paiement en ligne", niveau: "attention", vu: "Konnect est en mode essai : un client qui paie par carte ne paie rien.", faire: "Passer son compte Konnect en réel avant de vendre par carte." });
+    } else {
+      out.push({ cle: "paiement", titre: "Son paiement", niveau: "neutre", vu: carte ? (aLaLivraison ? "À la livraison, et par carte (Konnect)." : "Par carte seulement (Konnect).") : "À la livraison." });
+    }
   }
 
-  // 8. Ses commandes.
-  if (!d.commandes.derniere) {
+  // 8. Ses commandes : traitées, ou laissées là.
+  const arret = d.boutique.demonstration ? null : arretDeLEquipe({ a_confirmer: 0, attente_depuis: null, ...d.commandes }, maintenant);
+  if (arret) {
+    out.push({ cle: "commandes", titre: "Ses commandes", niveau: "attention", vu: `Elle ne les traite plus : ${arret}.`,
+      faire: "Appeler le commerçant ; au besoin, entrer l'aider par un accès support.", lien: { href: `${fiche}#client`, libelle: "Qui appeler" } });
+  } else if (!d.commandes.derniere) {
     out.push({ cle: "commandes", titre: "Ses commandes", niveau: "neutre", vu: "Aucune commande encore." });
   } else {
     const j = jours(d.commandes.derniere, maintenant);
