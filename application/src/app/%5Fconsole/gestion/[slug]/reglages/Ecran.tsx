@@ -296,6 +296,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
         v("commande.achat_express") ? "achat express" : null,
         v("commande.facture_societe") ? "facture société" : null,
         v("commande.annulation_client") ? "annulation par le client" : null,
+        v("commande.correction_client") === false ? "corrections au téléphone" : null,
         v("commande.courriels_client") ? "e-mails au client" : null].filter(Boolean).join(" · "),
     stock: [v("stock.lieux") ? "Plusieurs lieux de stock" : "Un seul stock",
       v("stock.retour_au_colis_revenu") ? "le stock revient avec le colis" : "le stock revient au refus",
@@ -502,6 +503,13 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                       { valeur: "1", titre: "Au nom d'une société, sur demande", aide: "En commandant, l'acheteur peut demander une facture au nom de sa société : raison sociale, matricule fiscal, adresse de facturation. SkanFact la reçoit telle quelle." },
                     ]}
                   />}
+                  <Alternative
+                    nom="commande.correction_client" legende="Une faute dans le nom ou l'adresse" valeur={v("commande.correction_client") === false ? "0" : "1"}
+                    options={[
+                      { valeur: "1", titre: "Le client la corrige lui-même", conseil: "Conseillé", aide: "Tant que vous n'avez pas confirmé, depuis « Mes commandes » ou « Suivre ma commande ». Une autre région : il accepte d'abord les nouveaux frais. L'historique de la commande garde l'avant et l'après." },
+                      { valeur: "0", titre: "Il vous la dit au téléphone", aide: "Vous la corrigez vous-même, depuis la commande." },
+                    ]}
+                  />
                   <Alternative
                     nom="commande.annulation_client" legende="Une commande pas encore confirmée" valeur={v("commande.annulation_client") ? "1" : "0"}
                     options={[

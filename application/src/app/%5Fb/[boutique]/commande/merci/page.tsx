@@ -322,6 +322,12 @@ export default async function Merci({ params, searchParams }: {
                   <br />
                   <bdi>{telephone}</bdi>
                 </address>
+                {/* Tant que la boutique n'a pas confirmé, une faute se corrige (N007). */}
+                {aConfirmer && cadre.correctionClient ? (
+                  <p className="legende merci-corriger">
+                    {t.corriger.uneFaute} <a className="lien-souligne" href={cadre.reglages["compte.obligatoire"] !== false ? "/compte#commandes" : "/suivi"}>{t.corriger.ouvrir}</a>
+                  </p>
+                ) : null}
               </>
             )}
             {facture ? (

@@ -1,0 +1,38 @@
+import { describe, expect, test } from "bun:test";
+import { fr } from "@/lib/i18n/fr";
+
+/* Les phrases que les constats des testeurs (23/12) ont fait écrire : un seul article, plusieurs, un nombre. */
+
+describe("le stock et les quantités", () => {
+  test("ce qui reste, et le geste", () => {
+    expect(fr.quantite.entier(2)).toBe("En pièces entières : 2.");
+    expect([fr.quantite.minimum(1), fr.quantite.minimum(10)]).toEqual(["Une pièce au moins.", "Se commande par 10 au moins."]);
+    expect([fr.quantite.maximum(7), fr.quantite.maximum(999)]).toEqual(["Il n'en reste que\u00a07.", "Au plus 999 pièces par article."]);
+    expect(fr.panier.ramenerDe("Valise", 8)).toBe("Ramener à 8 : Valise");
+    expect(fr.panier.aAjuster(1)).toStartWith("Un article dépasse");
+    expect(fr.panier.aAjuster(2)).toStartWith("Des articles dépassent");
+    expect(fr.commande.ramener(8)).toBe("Ramener à 8");
+    expect(fr.commande.manqueReste("Valise", 8)).toBe("Valise : il n'en reste que\u00a08.");
+    expect(fr.commande.manqueRien("Valise")).toBe("Valise : plus disponible.");
+    expect(fr.commande.manquePasAutant("Valise")).toContain("baissez la quantité");
+  });
+});
+
+describe("corriger sa commande", () => {
+  test("les frais, le total, la proposition", () => {
+    expect(fr.corriger.nouveauxFrais("8,000 TND", "offerte")).toBe("Livraison à cette adresse : 8,000 TND (avant : offerte).");
+    expect(fr.corriger.nouveauTotal("197,000 TND")).toBe("Vous paierez 197,000 TND.");
+    expect(fr.corriger.proposition("MAY-1")).toContain("MAY-1");
+    expect(fr.corriger.propositionNom("MAY-1")).toContain("l'ancien nom");
+    expect(fr.corriger.appliquee("MAY-1")).toBe("La commande MAY-1 est corrigée aussi.");
+  });
+});
+
+describe("la recherche, quand rien ne répond", () => {
+  test("des conseils, ou les noms les plus proches", () => {
+    expect(fr.recherche.resultatsConseils(1, "x")).toContain("un de nos conseils y répond");
+    expect(fr.recherche.resultatsConseils(2, "x")).toContain("2 de nos conseils y répondent");
+    expect(fr.recherche.resultatsProches(1, "x")).toContain("La pièce au nom le plus proche");
+    expect(fr.recherche.resultatsProches(2, "x")).toContain("Les 2 pièces");
+  });
+});

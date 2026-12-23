@@ -789,6 +789,9 @@ describe("e-mails", () => {
     expect(c.equipeAnnulee.sujet("CMD-1")).toBe("Commande CMD-1 annulée par le client");
     expect(c.equipeAnnulee.apercu("Amel")).toBe("Amel a annulé sa commande avant votre appel.");
     expect(c.equipeAnnulee.texte("Amel")).toContain("Ne la préparez pas : le stock est revenu.");
+    expect(c.equipeCorrigee.sujet("CMD-1")).toBe("Commande CMD-1 : adresse corrigée par le client");
+    expect(c.equipeCorrigee.apercu("Amel")).toContain("avant votre appel");
+    expect(c.equipeCorrigee.texte("Amel")).toContain("l'historique de la commande garde l'ancienne");
   });
   test("le récapitulatif : remise avec ou sans code, paiement, colis", () => {
     const c = fr.courriels.commande;

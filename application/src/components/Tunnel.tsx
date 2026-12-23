@@ -37,6 +37,7 @@ import { formatePrix } from "@/lib/prix";
 import { poidsLisible } from "@/lib/caracteristiques";
 import { t } from "@/lib/i18n";
 import type { CodeTheme } from "@/lib/theme";
+import { adresseDouteuse, nomDouteux } from "@/lib/saisie-douteuse";
 import { useControleRobot } from "@/lib/turnstile-navigateur";
 
 /* ============================================================================
@@ -451,6 +452,28 @@ export function Tunnel({
   const changeFacture = (cle: keyof Facture) => (valeur: string) => setFact((f) => ({ ...f, [cle]: valeur }));
 
   // Une étape remplie se coche (le numéro devient une coche) : on voit où l'on en est.
+  // Un nom fait de chiffres, « Sfax » pour toute adresse (N006) : demandé une seconde fois, sans jamais
+  // bloquer — « Oui » (ou « Confirmer » encore une fois) le garde. Ce qu'on a gardé n'est plus redemandé.
+  const [gardes, setGardes] = useState<string[]>([]);
+  const [question, setQuestion] = useState<"nom" | "ligne1" | null>(null);
+  const refQuestion = useRef<HTMLButtonElement>(null);
+  const cleDoute = (quoi: "nom" | "ligne1") => (quoi === "nom" ? `nom:${champs.nom.trim()}` : `ligne1:${[champs.ligne1, champs.ligne2, champs.ville].map((x) => x.trim()).join("|")}`);
+  const doute = (sauf: string[] = gardes): "nom" | "ligne1" | null => {
+    if (nomDouteux(champs.nom) && !sauf.includes(cleDoute("nom"))) return "nom";
+    if (!enRetrait && adresseDouteuse({ ...champs, gouvernorat: gouvernorats.find((g) => g.code === champs.gouvernorat)?.nom }, gouvernorats.map((g) => g.nom))
+        && !sauf.includes(cleDoute("ligne1"))) return "ligne1";
+    return null;
+  };
+  // La saisie corrigée répond à la question.
+  const questionVisible = question && doute() === question ? question : null;
+  const garder = (quoi: "nom" | "ligne1") => {
+    const suite = [...gardes, cleDoute(quoi)];
+    setGardes(suite);
+    const autre = doute(suite);
+    setQuestion(autre);
+    if (autre) window.setTimeout(() => amene(refQuestion.current), 0);
+    else amene(refConfirmer.current);
+  };
   const etapeUneFaite = !erreurs.telephone;
   const etapeDeuxFaite = !erreurs.nom && !erreurs.ligne1 && !erreurs.ville && !erreurs.gouvernorat && !erreurs.codePostal;
 
@@ -535,6 +558,24 @@ export function Tunnel({
       setAlerte(t.commande.aCorriger);
       amene(refsFacture.current[premiereFacture]);
       return;
+    }
+    const aDemander = doute();
+    if (aDemander && questionVisible !== aDemander) {
+      setQuestion(aDemander);
+      setAlerte(null);
+      window.setTimeout(() => amene(refQuestion.current), 0);
+      return;
+    }
+    // « Confirmer » une seconde fois vaut « oui, c'est bien ça ».
+    if (aDemander) {
+      const suite = [...gardes, cleDoute(aDemander)];
+      setGardes(suite);
+      const autre = doute(suite);
+      setQuestion(autre);
+      if (autre) {
+        window.setTimeout(() => amene(refQuestion.current), 0);
+        return;
+      }
     }
     // L'accord explicite aux conditions de vente : la base le revérifie.
     if (!accepte) {
@@ -714,6 +755,15 @@ export function Tunnel({
       })
     : [];
   const alerteVisible = alerte && !(alerteStock && devis?.complet) ? alerte : null;
+
+  /** « C'est bien votre nom ? », sous le champ : oui, ou le corriger. */
+  const demande = (quoi: "nom" | "ligne1") => questionVisible === quoi ? (
+    <div className="tunnel-doute" data-large="" role="group" aria-label={quoi === "nom" ? t.commande.nomDoute : t.commande.adresseDoute}>
+      <p>{quoi === "nom" ? t.commande.nomDoute : t.commande.adresseDoute} <span className="legende">{quoi === "nom" ? t.commande.nomDouteAide : t.commande.adresseDouteAide}</span></p>
+      <button type="button" className="btn btn-second" ref={refQuestion} onClick={() => amene(refs.current[quoi])}>{t.commande.douteCorriger}</button>
+      <button type="button" className="btn-lien" onClick={() => garder(quoi)}>{t.commande.douteGarder}</button>
+    </div>
+  ) : null;
 
   const montre = (cle: keyof Champs) => (tentee ? erreurs[cle] : undefined);
   // Le numéro du livreur : en invité, ou connecté par e-mail.
@@ -895,6 +945,7 @@ export function Tunnel({
               longueur={80}
               large
             />
+            {demande("nom")}
             {enRetrait && retrait ? (
               <div className="tunnel-magasin" data-large="">
                 <p className="tunnel-magasin-titre">{t.commande.retraitOu}</p>
@@ -922,6 +973,7 @@ export function Tunnel({
               autoComplete="address-line1"
               large
             />
+            {demande("ligne1")}
             <Champ
               id={`${id}-ligne2`}
               libelle={t.commande.complement}

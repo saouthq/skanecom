@@ -664,12 +664,12 @@ button.ph-image:hover .ph-crayon, button.ph-image:focus-visible .ph-crayon { opa
 .ph-feuille-tete h3 { font-size: .9375rem; font-weight: 600; }
 /* Le studio photo : le geste, puis ce qu'il fait, en une ligne d'aide. */
 .ph-studio { display: grid; gap: .375rem; padding-block-start: 1rem; border-block-start: 1px solid var(--ui-bord-leger); }
-.ph-studio .btn .icone { color: var(--ui-accent, currentColor); }
+.ph-studio .btn .icone { color: var(--ui-accent); }
 /* Proposer avec l'IA (module redaction, components/console/PropositionIA.tsx) : sous les champs, le geste,
    ce qu'il fait ; puis la proposition À CÔTÉ de ce qui est écrit aujourd'hui (l'une sous l'autre au téléphone). */
 .ia { display: grid; gap: .5rem; margin-block-start: .5rem; }
 .ia-barre { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .5rem; }
-.ia-barre .btn-second .icone { color: var(--ui-accent, currentColor); }
+.ia-barre .btn-second .icone { color: var(--ui-accent); }
 .ia > .aide { margin: 0; }
 .ia[data-etat="attente"] .ia-barre .btn-second { cursor: progress; }
 .ia[data-etat="propose"] > .aide, .ia[data-etat="repris"] > .aide { color: var(--ui-vert, var(--ui-texte-2)); }
@@ -3213,6 +3213,8 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: .625rem;
   padding: .75rem .875rem; border-radius: var(--ui-r-m, 10px); background: var(--ui-survol); font-size: .875rem;
 }
+.bo-adresse-corrigee { margin: .5rem 0 .875rem; padding: .625rem .75rem; border-inline-start: 3px solid var(--ui-accent); background: var(--ui-accent-doux); font-size: .875rem; }
+.bo-adresse-corrigee .discret { display: block; overflow-wrap: anywhere; }
 .bo-adresse-appel > svg { margin-block-start: .125rem; color: var(--ui-texte-3); }
 .bo-adresse-appel p { display: grid; margin: 0; }
 .bo-adresse-appel .discret { font-size: .75rem; }
