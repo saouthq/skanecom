@@ -27,7 +27,7 @@ on conflict (boutique_id, cle) do update set valeur = excluded.valeur;
 select tests.connecte('prepa_a');
 insert into vu select 'apres', tests.ouvertes();
 select is((select array_agg(x order by x) from unnest((select liste from vu where qui = 'avant')) x where x <> all ((select liste from vu where qui = 'apres')::text[])),
-  (select array_agg(f order by f) from unnest('{accueil,alertes_etat,alertes_retour,apercu_soldes,apparence,avancer_demande,avis_etat,client,codes_promo,compte_pro,comptes_pro,conditions,conditions_etat,conseils,demandes_etat,devis,devis_etat,fidelite_client,formule,lettre_etat,liste_avis,liste_clients,liste_demandes,liste_devis,lots,pages,paniers,paniers_etat,pro_etat,promotions_etat,rayons_a_choisir,reglages,search_console,simulation_permise,soldes,visites_etat,vitesse}'::text[]) f),
+  (select array_agg(f order by f) from unnest('{accueil,alertes_etat,alertes_retour,apercu_soldes,apparence,avancer_demande,avis_etat,client,codes_promo,compte_pro,comptes_pro,conditions,conditions_etat,conseils,demandes_etat,devis,devis_etat,fidelite_client,formule,journal,lettre_etat,liste_avis,liste_clients,liste_demandes,liste_devis,lots,pages,paniers,paniers_etat,pro_etat,promotions_etat,rayons_a_choisir,reglages,search_console,simulation_permise,soldes,visites_etat,vitesse}'::text[]) f),
   'allumé : ceci se ferme, d''un coup');
 select ok((select liste from vu where qui = 'apres') @> '{liste_commandes,commande,bordereaux,expedier,livrer,refuser,liste_produits,produit,rayons,attributs,referencement,stock_tableau,inventaire,transferer_stock,sav,liste_sav,avancer_sav,ticket,aujourdhui}'::text[],
   'elle garde les commandes, le catalogue, le stock, le SAV et l''assistance');

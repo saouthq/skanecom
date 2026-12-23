@@ -72,7 +72,7 @@ select is(tests.cadre('essai-a') #> '{configuration,reglages,legal.echanges}', '
 
 reset role;
 select is((select count(*)::integer from plateforme.metiers where definition #> '{textes,politique_retour_fr}' is not null), 0, 'aucun métier ne pose plus de promesse');
-select is((select count(*)::integer from plateforme.metiers where coalesce(definition ->> 'exemple_echanges', '') <> ''), 8, 'chacun garde son exemple');
+select is((select count(*)::integer from plateforme.metiers where coalesce(definition ->> 'exemple_echanges', '') <> ''), 12, 'chacun garde son exemple');
 
 select tests.service();
 select public.console_creer_boutique(tests.id('admin_plateforme'), 'essai-robes', 'Essai Robes', 'essai-robes.test');
