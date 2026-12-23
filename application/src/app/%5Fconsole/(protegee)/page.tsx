@@ -3,7 +3,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { clientService } from "@/lib/console/service";
 import { exigeAdmin } from "@/lib/console/session";
-import { LIBELLES_STATUT } from "@/lib/console/libelles";
+import { LIBELLES_STATUT, POUR_EQUIPE } from "@/lib/console/libelles";
 import { couleursDe, depuis, type LignePilotage, type Vigilance } from "@/lib/console/pilotage";
 import { GROUPES_INFO_COURT, STATUTS_FILTRE, TRIS, filtreBoutiques, lisFiltres, parametres, trieBoutiques } from "@/lib/console/accueil";
 import { chargeAccueil } from "@/lib/console/accueil-serveur";
@@ -76,8 +76,9 @@ export default async function Tableau({ searchParams }: { searchParams: Promise<
   // La synthèse ne compte que les clientes : les boutiques de démonstration vendent pour de faux.
   const clientes = boutiques.filter((b) => !b.demonstration && b.statut !== "fermee");
   const demos = boutiques.filter((b) => b.demonstration && b.statut !== "fermee");
-  const ouvertes = clientes.filter((b) => b.statut === "active").length;
-  const enPreparation = clientes.filter((b) => b.statut === "en_preparation").length;
+  const ouvertes = clientes.filter((b) => b.statut === "active" && !b.pour_equipe).length;
+  const enPreparation = clientes.filter((b) => b.statut === "en_preparation" || b.pour_equipe).length;
+  const suspendues = clientes.filter((b) => b.statut === "suspendue").length;
   const publies = clientes.reduce((n, b) => n + b.publies, 0);
   const semaine = clientes.reduce((n, b) => n + b.commandes.semaine, 0);
   const aConfirmer = clientes.reduce((n, b) => n + b.commandes.a_confirmer, 0);
@@ -126,7 +127,7 @@ export default async function Tableau({ searchParams }: { searchParams: Promise<
               <span className="tbp-libelle">Clientes</span>
               <b className="tbp-valeur">{clientes.length}</b>
               <span className="tbp-evolution discret">
-                {ouvertes} ouverte{ouvertes > 1 ? "s" : ""}{enPreparation ? ` · ${enPreparation} en préparation` : ""}{demos.length ? ` · ${demos.length} de démonstration à part` : ""}
+                {ouvertes} ouverte{ouvertes > 1 ? "s" : ""}{enPreparation ? ` · ${enPreparation} en préparation` : ""}{suspendues ? ` · ${suspendues} suspendue${suspendues > 1 ? "s" : ""}` : ""}{demos.length ? ` · ${demos.length} de démonstration à part` : ""}
               </span>
             </li>
             <li className="carte">
@@ -280,7 +281,7 @@ export default async function Tableau({ searchParams }: { searchParams: Promise<
                         </span>
                       </td>
                       <td className="discret">{b.hote ?? "—"}</td>
-                      <td><span className={`statut statut-${b.statut}`}>{LIBELLES_STATUT[b.statut] ?? b.statut}</span></td>
+                      <td><span className={`statut statut-${b.pour_equipe ? "en_preparation" : b.statut}`}>{b.pour_equipe ? POUR_EQUIPE : LIBELLES_STATUT[b.statut] ?? b.statut}</span></td>
                       <td className={formuleDe.get(b.id) ? "whitespace-nowrap" : "discret whitespace-nowrap"}>{formuleDe.get(b.id) ?? SANS_FORMULE}</td>
                       <td>
                         <span className="mp-mini" title={`${b.mise_en_place.faites} étapes faites sur ${b.mise_en_place.total}`}>

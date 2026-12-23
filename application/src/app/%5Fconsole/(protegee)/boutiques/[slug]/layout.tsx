@@ -4,14 +4,14 @@ import Link from "next/link";
 import { clientService } from "@/lib/console/service";
 import { boutiqueConsole } from "@/lib/console/boutique-lue";
 import { exigeAdmin } from "@/lib/console/session";
-import { LIBELLES_STATUT, MOTIFS_SUSPENSION, adresseVitrine, deNom } from "@/lib/console/libelles";
+import { LIBELLES_STATUT, POUR_EQUIPE, MOTIFS_SUSPENSION, adresseVitrine, deNom } from "@/lib/console/libelles";
 import { equipeDe } from "@/lib/console/equipe-serveur";
 import { Icone } from "@/components/console/Icone";
 import { Onglets } from "@/components/console/Onglets";
 import { themeDeLaBoutique } from "@/lib/theme";
 import { urlFichier } from "@/lib/photos";
-import { MOT_OUVERTURE, etatMaintenance } from "@/lib/maintenance";
-import { ETAPES_MISE_EN_PLACE, detailEtape, type CleEtape, type MiseEnPlace } from "@/lib/console/mise-en-place";
+import { attendOuverture, etatMaintenance } from "@/lib/maintenance";
+import { ETAPES_MISE_EN_PLACE, conseilsAvantOuverture, detailEtape, type CleEtape, type MiseEnPlace } from "@/lib/console/mise-en-place";
 import { Liste } from "@/components/console/Liste";
 
 /** Ce sans quoi une vitrine ouverte déçoit ou trompe : rien à vendre, personne pour répondre, ni mentions ni conditions, ni livreur. */
@@ -40,7 +40,7 @@ export default async function Boutique({ children, params }: {
   const hoteConsole = (await headers()).get("host");
   const enPreparation = b.statut === "en_preparation";
   // Ouverte « pour l'équipe seulement » : active, mais ses visiteurs voient la page « Ouverture prochaine ».
-  const equipeSeule = b.statut === "active" && ((await etatMaintenance()).boutiques[b.slug]?.message ?? "").trim() === MOT_OUVERTURE;
+  const equipeSeule = b.statut === "active" && attendOuverture((await etatMaintenance()).boutiques[b.slug]?.message);
   const [equipe, { data: modules }, { data: mep }] = await Promise.all([
     equipeDe(b.id),
     clientService().rpc("console_modules", { p_boutique_id: b.id }),
@@ -54,6 +54,8 @@ export default async function Boutique({ children, params }: {
   const manques = ((mep as MiseEnPlace | null)?.etapes ?? [])
     .filter((e) => !e.fait && ESSENTIELLES.includes(e.cle))
     .map((e) => ({ cle: e.cle, titre: ETAPES_MISE_EN_PLACE[e.cle].titre, detail: detailEtape(e) }));
+  // Ce qui n'empêche pas d'ouvrir, mais se verra le premier jour : photos, descriptions, commande d'essai.
+  const conseils = conseilsAvantOuverture((mep as MiseEnPlace | null)?.etapes ?? []);
 
   return (
     <>
@@ -72,7 +74,7 @@ export default async function Boutique({ children, params }: {
               <h1>
                 {b.nom}
                 {equipeSeule
-                  ? <span className="statut statut-en_preparation">Ouverte pour l&apos;équipe</span>
+                  ? <span className="statut statut-en_preparation">{POUR_EQUIPE}</span>
                   : <span className={`statut statut-${b.statut}`}>{LIBELLES_STATUT[b.statut] ?? b.statut}</span>}
                 {b.demonstration ? <span className="pl-demo">Démonstration</span> : null}
               </h1>
@@ -93,7 +95,7 @@ export default async function Boutique({ children, params }: {
               <form action={`${base}/statut`} method="post">
                 <input type="hidden" name="boutique_id" value={b.id} />
                 {/* Le même pli qu'à la première ouverture : ce qui manque, puis le geste. */}
-                <details className="bt-confirmer" data-reste-ouvert>
+                <details key="ouvrir-au-public" className="bt-confirmer" data-reste-ouvert>
                   <summary className="btn btn-primaire"><Icone nom="alimentation" taille={16} /> Ouvrir au public</summary>
                   <div className="bt-confirmer-panneau" role="group" aria-label="Confirmer l'ouverture au public">
                     {manques.length ? (
@@ -102,6 +104,11 @@ export default async function Boutique({ children, params }: {
                         <ul className="bt-manques">
                           {manques.map((m) => <li key={m.cle}><b>{m.titre}</b>{m.detail ? <> : {m.detail}</> : null}</li>)}
                         </ul>
+                      </>
+                    ) : conseils.length ? (
+                      <>
+                        <p><b>Elle peut ouvrir.</b> Sa page d&apos;attente se lève pour tous ; il reste :</p>
+                        <ul className="bt-manques">{conseils.map((c) => <li key={c}>{c}</li>)}</ul>
                       </>
                     ) : <p><b>Tout est prêt.</b> Sa page d&apos;attente se lève : la vitrine est servie à tous.</p>}
                     <div className="bt-ouvrir-choix">
@@ -117,10 +124,12 @@ export default async function Boutique({ children, params }: {
               <input type="hidden" name="boutique_id" value={b.id} />
               {b.statut === "active" ? (
                 // Suspendre retire une vitrine en ligne : un second geste le confirme.
-                <details className="bt-confirmer" data-reste-ouvert>
+                <details key="suspendre" className="bt-confirmer" data-reste-ouvert>
                   <summary className="btn btn-second"><Icone nom="alimentation" taille={16} /> Suspendre la boutique</summary>
                   <div className="bt-confirmer-panneau fb-suspendre" role="group" aria-label="Confirmer la suspension">
                     <p>Sa vitrine cesse d&apos;être servie aux visiteurs. Les commandes déjà passées restent à traiter au backoffice ; la boutique se rouvre d&apos;un geste.</p>
+                    {/* La vitrine et l'abonnement sont deux gestes : le dire avant, pas à la facture suivante (alpha). */}
+                    {b.demonstration ? null : <p className="aide">Son abonnement SkanFact, lui, continue : pour ne plus la facturer, suspendez-le aussi dans <Link href={`${base}/facturation`}>Facturation</Link>.</p>}
                     <input type="hidden" name="confirme" value="1" />
                     <div className="champ">
                       <label htmlFor="su-motif">Pourquoi</label>
@@ -173,7 +182,12 @@ export default async function Boutique({ children, params }: {
                 <details className="bt-confirmer" data-reste-ouvert>
                   <summary className="btn btn-primaire"><Icone nom="alimentation" taille={16} /> Ouvrir la boutique</summary>
                   <div className="bt-confirmer-panneau" role="group" aria-label="Ouvrir la boutique">
-                    <p><b>Tout est prêt.</b> Ouverte au public, sa vitrine est servie à tous dès maintenant.</p>
+                    {conseils.length ? (
+                      <>
+                        <p><b>Elle peut ouvrir.</b> Avant de la montrer à tous, il reste :</p>
+                        <ul className="bt-manques">{conseils.map((c) => <li key={c}>{c}</li>)}</ul>
+                      </>
+                    ) : <p><b>Tout est prêt.</b> Ouverte au public, sa vitrine est servie à tous dès maintenant.</p>}
                     <div className="bt-ouvrir-choix">
                       <button type="submit" name="statut" value="active" className="btn btn-primaire btn-petit">Ouvrir au public</button>
                       <button type="submit" name="statut" value="active-equipe" className="btn btn-second btn-petit">Pour l&apos;équipe seulement</button>

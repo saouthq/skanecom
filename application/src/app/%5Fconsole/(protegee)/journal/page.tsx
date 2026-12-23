@@ -6,7 +6,7 @@ import { Pagination } from "@/components/console/Pagination";
 import { dateJournal } from "@/lib/console/libelles";
 import { clientService } from "@/lib/console/service";
 import { exigeAdmin } from "@/lib/console/session";
-import { GENRES_JOURNAL, detailJournal, jourValide, libelleAction } from "@/lib/console/journal";
+import { GENRES_JOURNAL, detailComplet, jourValide, libelleAction } from "@/lib/console/journal";
 import type { DonneesFormules } from "@/lib/console/formules";
 import { Liste } from "@/components/console/Liste";
 
@@ -21,7 +21,8 @@ export const metadata: Metadata = { title: "Journal" };
    ========================================================================== */
 
 type LigneJournal = {
-  id: number; at: string; action: string; cible: string | null; ip: string | null; acteur: string | null;
+  id: number; at: string; action: string; cible: string | null; ip: string | null; acteur: string | null; acteur_nom?: string | null;
+  avant: Record<string, unknown> | null; apres: Record<string, unknown> | null;
   boutique: { slug: string; nom: string } | null;
 };
 type Envoi = { id: number; le: string; canal: string; destinataire: string; expediteur: string | null; sujet: string | null; fournisseur: string; ok: boolean; raison: string | null };
@@ -38,11 +39,12 @@ export default async function Journal({ searchParams }: { searchParams: Promise<
     service.rpc("console_formules", { p_acteur: user.id }),
     service.rpc("console_metiers", { p_acteur: user.id }),
   ]);
-  const donnees = (df ?? { boutiques: [], formules: [] }) as DonneesFormules;
+  const donnees = (df ?? { boutiques: [], formules: [], droits: [] }) as DonneesFormules;
   const boutiques = donnees.boutiques;
   const nomsFormules = new Map(donnees.formules.map((f) => [f.code, f.nom]));
   const nomsMetiers = new Map(((dm ?? []) as { code: string; nom: string }[]).map((m) => [m.code, m.nom]));
-  const detail = (x: LigneJournal) => detailJournal(x.action, x.cible, { formules: nomsFormules, metiers: nomsMetiers });
+  const nomsDroits = new Map((donnees.droits ?? []).map((d) => [d.code, d.libelle]));
+  const detail = (x: LigneJournal) => detailComplet(x, { formules: nomsFormules, metiers: nomsMetiers, droits: nomsDroits });
   const choisie = boutiques.find((b) => b.slug === p.boutique) ?? null;
   const genre = GENRES_JOURNAL.find((g) => g.cle === p.genre) ?? null;
   const echecs = p.echecs === "1";
@@ -162,7 +164,7 @@ export default async function Journal({ searchParams }: { searchParams: Promise<
                   <td className="font-medium jr-geste">{libelleAction(x.action)}</td>
                   <td className="jr-boutique">{x.boutique ? <Link href={`/boutiques/${x.boutique.slug}`}>{x.boutique.nom}</Link> : <span className="discret">Plateforme</span>}</td>
                   <td className="discret jr-cible">{detail(x)}</td>
-                  <td className="whitespace-nowrap jr-par">{x.acteur ?? <span className="discret">—</span>}{x.ip ? <span className="aide jr-ip">{x.ip}</span> : null}</td>
+                  <td className="whitespace-nowrap jr-par">{x.acteur ? <span title={x.acteur}>{x.acteur_nom ?? x.acteur}</span> : <span className="discret">—</span>}{x.ip ? <span className="aide jr-ip">{x.ip}</span> : null}</td>
                 </tr>
               ))}
             </tbody>

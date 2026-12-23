@@ -5,6 +5,9 @@ export const LIBELLES_STATUT: Record<string, string> = {
   fermee: "Fermée",
 };
 
+/** Active en base, mais ses visiteurs voient « Ouverture prochaine » : ouverte pour son équipe seulement. */
+export const POUR_EQUIPE = "Ouverte pour l'équipe";
+
 /** Pourquoi une boutique est suspendue (console_suspendre) : ce que lit son équipe. */
 export const MOTIFS_SUSPENSION: Record<string, string> = {
   impaye: "Abonnement impayé",

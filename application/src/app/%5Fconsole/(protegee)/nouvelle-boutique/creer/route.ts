@@ -19,6 +19,7 @@ export async function POST(req: Request) {
       modele: String(formulaire.get("modele") ?? "").trim(),
       contact_nom: String(formulaire.get("contact_nom") ?? "").trim().slice(0, 120),
       contact_telephone: String(formulaire.get("contact_telephone") ?? "").trim().slice(0, 20),
+      contact_email: String(formulaire.get("contact_email") ?? "").trim().toLowerCase().slice(0, 200),
       prospect: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(formulaire.get("prospect") ?? "")) ? String(formulaire.get("prospect")) : "",
       domaine_mode: ["sien", "provisoire", "acheter"].includes(String(formulaire.get("domaine_mode"))) ? String(formulaire.get("domaine_mode")) : "sien",
       achat: String(formulaire.get("achat") ?? "").trim().toLowerCase(),
@@ -77,9 +78,9 @@ export async function POST(req: Request) {
       if (b.ok) await service.rpc("console_noter_branchement", { p_acteur: user.id, p_hote: hote, p_branchement: b.valeur });
     }
     // La personne à appeler, notée dès la création : la carte « Le client » de sa fiche.
-    if (valeurs.contact_nom || valeurs.contact_telephone) {
+    if (valeurs.contact_nom || valeurs.contact_telephone || valeurs.contact_email) {
       const { error: ec } = await service.rpc("console_enregistrer_contact", {
-        p_acteur: user.id, p_boutique_id: id as string, p_contact: { nom: valeurs.contact_nom, telephone: valeurs.contact_telephone },
+        p_acteur: user.id, p_boutique_id: id as string, p_contact: { nom: valeurs.contact_nom, telephone: valeurs.contact_telephone, email: valeurs.contact_email },
       });
       if (ec) {
         return vers(`/boutiques/${valeurs.slug}?${new URLSearchParams({ erreur: `Boutique créée ; la personne à appeler n'a pas été notée : ${ec.message}`, carte: "client" })}#t-client`);

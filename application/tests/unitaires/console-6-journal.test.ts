@@ -6,7 +6,9 @@ import {
   ACTIONS,
   CANAL_JOURNAL,
   GENRES_JOURNAL,
+  changementsJournal,
   cibleLisible,
+  detailComplet,
   detailJournal,
   estGesteEnvois,
   jourValide,
@@ -338,5 +340,57 @@ describe("libelleSignal", () => {
       ["conditions", "conditions", "courriels-coinces", "domaine-envoi", "envois", "erreurs", "lente", "maintenance", "panne", "skanfact-coince", "surveillance"],
     );
     for (const x of v) expect({ cle: x.cle, libelle: libelleSignal(x.cle) === x.type }).toEqual({ cle: x.cle, libelle: false });
+  });
+});
+
+describe("changementsJournal — « avant → après »", () => {
+  const formules = new Map([["pro", "Pro"], ["essentiel", "Essentiel"]]);
+  const droits = new Map([["catalogue.favoris", "Favoris"], ["vitrine.partage", "Partager une fiche"]]);
+  const dit = (action: string, avant: Record<string, unknown> | null, apres: Record<string, unknown> | null, cible: string | null = null) =>
+    changementsJournal({ action, cible, avant, apres }, { formules, droits });
+
+  test("une formule : d'où l'on vient, où l'on va ; sans formule, « Sur mesure »", () => {
+    expect(dit("boutique.formule", { formule: "pro" }, { formule: "essentiel" })).toEqual(["Pro → Essentiel"]);
+    expect(dit("boutique.formule", { formule: null }, { formule: "inconnue" })).toEqual(["Sur mesure → inconnue"]);
+    expect(dit("boutique.formule", null, { formule: "pro" })).toEqual([]);
+  });
+  test("un statut", () => {
+    expect(dit("boutique.statut", { statut: "active" }, { statut: "suspendue" })).toEqual(["Ouverte → Suspendue"]);
+    expect(dit("boutique.statut", { statut: "gelee" }, { statut: "archivee" })).toEqual(["gelee → archivee"]);
+    expect(dit("boutique.statut", null, null)).toEqual([]);
+  });
+  test("le prix d'une boutique, HT, et ses écarts à la formule", () => {
+    expect(dit("boutique.droits", { prix: null, exceptions: {} }, { prix: 42500, exceptions: {} })).toEqual(["prix de la formule → 42,500 TND HT"]);
+    expect(dit("boutique.droits", { prix: 42500, exceptions: { "catalogue.favoris": true } }, { prix: 42500, exceptions: { "vitrine.partage": false } }))
+      .toEqual(["Favoris : ouvert → comme la formule", "Partager une fiche : comme la formule → fermé"]);
+    expect(dit("boutique.droits", { prix: 1 }, { prix: 1 })).toEqual([]);
+  });
+  test("un seul droit ouvert ou fermé d'un geste ; inconnu, son code", () => {
+    expect(dit("boutique.droits", { "catalogue.favoris": false }, { "catalogue.favoris": true }, "catalogue.favoris")).toEqual(["Favoris : fermé → ouvert"]);
+    expect(dit("boutique.droits", { "x.y": true }, { "x.y": false }, "x.y")).toEqual(["x.y : ouvert → fermé"]);
+  });
+  test("une formule modifiée : son nom, son prix, ce qu'elle gagne et ce qu'elle perd", () => {
+    expect(dit("formule.modifier", { nom: "Pro", prix: null, droits: ["catalogue.favoris"] }, { nom: "Pro", prix: 99000, droits: ["vitrine.partage"] }))
+      .toEqual(["Pro", "prix à fixer → 99,000 TND HT", "+ Partager une fiche", "− Favoris"]);
+    expect(dit("formule.modifier", { nom: "Pro", prix: 1000 }, { nom: "Pro Plus", prix: 1000 })).toEqual(["Pro → Pro Plus"]);
+    expect(dit("formule.modifier", null, null)).toEqual([]);
+  });
+  test("les réglages du backoffice, dits comme au journal du commerçant", () => {
+    expect(dit("reglages.modifier", { "livraison.frais_fixes_millimes": 7000 }, { "livraison.frais_fixes_millimes": 9500 })).toEqual(["Tarif de livraison : 7,000 TND → 9,500 TND"]);
+    expect(dit("reglages.zone", null, { nom: "Sud", frais: 8000 }, "Sud")).toEqual(["Zone « Sud » créée, 8,000 TND"]);
+    expect(dit("reglages.modifier", null, null)).toEqual([]);
+  });
+  test("au-delà de cinq changements, le reste se compte", () => {
+    const cles = ["catalogue.favoris", "vitrine.partage", "vitrine.statistiques", "catalogue.precommandes", "catalogue.ajout_carte", "catalogue.marque_carte", "catalogue.achetes_ensemble"];
+    const tous = (v: boolean) => Object.fromEntries(cles.map((c) => [c, v]));
+    const d = dit("reglages.modifier", tous(false), tous(true));
+    expect(d).toHaveLength(5);
+    expect(d.at(-1)).toBe("et 3 autres changements");
+    expect(changementsJournal({ action: "reglages.modifier", cible: null, avant: { "catalogue.favoris": false }, apres: { "catalogue.favoris": true } })).toEqual(["Favoris : non → oui"]);
+  });
+  test("detailComplet : ce qui a changé ; sinon, ce que la ligne désigne", () => {
+    expect(detailComplet({ action: "boutique.formule", cible: "essentiel", avant: { formule: "pro" }, apres: { formule: "essentiel" } }, { formules })).toBe("Pro → Essentiel");
+    expect(detailComplet({ action: "boutique.formule", cible: "essentiel" }, { formules })).toBe("Essentiel");
+    expect(detailComplet({ action: "domaine.ajouter", cible: "maymar.tn" })).toBe("maymar.tn");
   });
 });

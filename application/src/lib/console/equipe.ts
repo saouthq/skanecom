@@ -74,8 +74,9 @@ export function messageLien(l: LienRemis): string {
   return `${debut} Ouvrez-le pour choisir votre mot de passe (il sert une seule fois, pendant ${VALIDITE_LIEN}) :\n${l.lien}\nVotre identifiant : ${l.email}`;
 }
 
-export function lienWhatsAppPartage(texte: string): string {
-  return `https://wa.me/?${new URLSearchParams({ text: texte })}`;
+/** `numero` : celui de la personne, si on le connaît (« +21698330412 ») ; sinon WhatsApp demande à qui l'envoyer. */
+export function lienWhatsAppPartage(texte: string, numero: string | null = null): string {
+  return `https://wa.me/${(numero ?? "").replace(/\D/g, "")}?${new URLSearchParams({ text: texte })}`;
 }
 
 /* ---------------------------------------------------------------------------

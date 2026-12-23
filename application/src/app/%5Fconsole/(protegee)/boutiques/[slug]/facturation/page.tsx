@@ -115,14 +115,14 @@ export default async function PageFacturation({ params, searchParams }: {
             <div>
               <h2 id="t-fa-relier" className="carte-titre-icone"><Icone nom="lien" /> Relier {boutique.nom} à son client SkanFact</h2>
               <p>
-                Ses factures se font dans SkanFact, au nom de son client. Retrouvez-le par son matricule fiscal : la console lira
+                Ses factures se font dans SkanFact, au nom de son client. Retrouvez-le par son matricule fiscal, ou par l&apos;identifiant que porte sa fiche dans SkanFact : la console lira
                 ensuite ce qu&apos;il doit, ce qui est échu et son dernier règlement.
               </p>
             </div>
           </div>
           <form action={base} method="get" className="fa-recherche" role="search" aria-label="Chercher un client dans SkanFact">
             <div className="champ">
-              <label htmlFor="fa-identifiant">Matricule fiscal du client</label>
+              <label htmlFor="fa-identifiant">Matricule fiscal ou identifiant du client</label>
               <input id="fa-identifiant" name="identifiant" required maxLength={40} autoComplete="off" spellCheck={false}
                 defaultValue={cherche || f.matricule || ""} placeholder="1234567A/M/000" />
               <p className="aide">
@@ -130,6 +130,7 @@ export default async function PageFacturation({ params, searchParams }: {
                   ? `${f.matricule_de === "fiche" ? "Celui de la fiche du client." : "Celui que la boutique a déclaré dans ses mentions légales."} Les espaces, les barres et les majuscules ne comptent pas.`
                   : "Les espaces, les barres et les majuscules ne comptent pas."}
               </p>
+              <p className="aide">Pas de matricule fiscal ? Cherchez l&apos;identifiant inscrit sur sa fiche dans SkanFact.</p>
             </div>
             <button type="submit" className="btn btn-primaire"><Icone nom="recherche" taille={16} /> Chercher dans SkanFact</button>
           </form>
@@ -139,8 +140,8 @@ export default async function PageFacturation({ params, searchParams }: {
           ) : null}
           {recherche && recherche.ok && recherche.donnees.length === 0 ? (
             <div className="fa-aucun" role="status">
-              <p><b>Aucun client de l&apos;entreprise SkanEcom n&apos;a le matricule « {cherche} » dans SkanFact.</b></p>
-              <p className="aide">Créez-le dans SkanFact, avec ce matricule, puis cherchez à nouveau.</p>
+              <p><b>Aucun client de l&apos;entreprise SkanEcom n&apos;a l&apos;identifiant « {cherche} » dans SkanFact.</b></p>
+              <p className="aide">Créez-le dans SkanFact, avec cet identifiant, puis cherchez à nouveau.</p>
               <a className="btn btn-second" href={accueilSkanFact(config)} target="_blank" rel="noopener">
                 Ouvrir SkanFact <Icone nom="externe" taille={14} />
               </a>

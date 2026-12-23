@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ETAPES_MISE_EN_PLACE, detailEtape, jourDe, type CleEtape, type EtapeBrute } from "@/lib/console/mise-en-place";
+import { ETAPES_MISE_EN_PLACE, conseilsAvantOuverture, detailEtape, jourDe, type CleEtape, type EtapeBrute } from "@/lib/console/mise-en-place";
 
 /* La mise en place d'une boutique (lib/console/mise-en-place.ts) : ce qu'on
    sait de chaque étape, en une ligne, avec les bons pluriels. */
@@ -43,6 +43,21 @@ describe("detailEtape — catalogue", () => {
     expect(detailEtape(etape("catalogue", { produits: 4, publies: 1, sans_photo: 0 }))).toBe("1 produit en vitrine.");
     expect(detailEtape(etape("catalogue", { produits: 20, publies: 12, sans_photo: 3 }))).toBe("12 produits en vitrine, dont 3 sans photo.");
     expect(detailEtape(etape("catalogue", { produits: 2, publies: 0 }))).toBe("0 produit en vitrine.");
+  });
+});
+
+describe("conseilsAvantOuverture — ce que verront les premiers visiteurs", () => {
+  test("photos, descriptions, commande d'essai : ce qui manque, compté", () => {
+    expect(conseilsAvantOuverture([etape("catalogue", { produits: 60, publies: 55, sans_photo: 55, sans_description: 1 }), { ...etape("commande_test", {}), fait: false }])).toEqual([
+      "55 articles en vitrine sans photo", "1 article en vitrine sans description", "la commande d'essai, de bout en bout",
+    ]);
+  });
+  test("rien ne manque, ou rien n'est su : aucun conseil", () => {
+    expect(conseilsAvantOuverture([etape("catalogue", { produits: 2, publies: 2, sans_photo: 0 }), { ...etape("commande_test", {}), fait: true }])).toEqual([]);
+    expect(conseilsAvantOuverture([])).toEqual([]);
+  });
+  test("le détail du catalogue compte aussi les articles sans description", () => {
+    expect(detailEtape(etape("catalogue", { produits: 9, publies: 9, sans_photo: 2, sans_description: 4 }))).toBe("9 produits en vitrine, dont 2 sans photo et 4 sans description.");
   });
 });
 

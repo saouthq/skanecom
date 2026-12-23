@@ -1,4 +1,4 @@
-import { MOT_OUVERTURE, etatMaintenance } from "@/lib/maintenance";
+import { attendOuverture, etatMaintenance } from "@/lib/maintenance";
 import { NextResponse, type NextRequest } from "next/server";
 import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session";
 import { COOKIE_SUITE, suiteSure } from "@/lib/console/suite";
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
     return r;
   }
   // En préparation (ou ouverte à son équipe seulement) : Aujourd'hui, et ses premiers pas (revue de Luna n° 2, P7) — pas « Commandes : rien ici ».
-  if (boutique.statut === "en_preparation" || ((await etatMaintenance()).boutiques[slug]?.message ?? "").trim() === MOT_OUVERTURE) return vers(`/gestion/${slug}/aujourdhui`);
+  if (boutique.statut === "en_preparation" || attendOuverture((await etatMaintenance()).boutiques[slug]?.message)) return vers(`/gestion/${slug}/aujourdhui`);
   const sb = await clientSession();
   const { data } = await sb.rpc("gestion_demandes_etat", { p_boutique_id: boutique.boutique_id });
   const d = data as { actif: boolean; site_vitrine: boolean; total: number } | null;

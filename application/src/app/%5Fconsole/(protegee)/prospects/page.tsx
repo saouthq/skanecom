@@ -147,8 +147,8 @@ export default async function Prospects({ searchParams }: { searchParams: Promis
                       {whatsapp ? (
                         <a href={`https://wa.me/${whatsapp}`} target="_blank" rel="noopener" className="btn btn-second btn-petit"><Icone nom="message" taille={14} /> WhatsApp</a>
                       ) : null}
-                      {p.etape === "offre" || p.etape === "demo" ? (
-                        <a href={lienCreation(p)} className="btn btn-primaire btn-petit"><Icone nom="boutique" taille={14} /> Créer sa boutique</a>
+                      {enCours(p) && !p.boutique ? (
+                        <a href={lienCreation(p)} className={`btn ${p.etape === "offre" || p.etape === "demo" ? "btn-primaire" : "btn-second"} btn-petit`}><Icone nom="boutique" taille={14} /> Créer sa boutique</a>
                       ) : null}
                     </div>
                     <details className="pr-detail" open={v.ouvert === p.id}>

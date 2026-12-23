@@ -80,6 +80,11 @@ describe("lienWhatsAppPartage — le lien wa.me qui ouvre WhatsApp, message prê
     expect(l.searchParams.get("text")).toBe(texte);
   });
 
+  test("le numéro connu : la conversation s'ouvre avec la bonne personne", () => {
+    expect(lienWhatsAppPartage("Bonjour", "+216 98 330 412")).toBe("https://wa.me/21698330412?text=Bonjour");
+    expect(lienWhatsAppPartage("Bonjour", null)).toBe("https://wa.me/?text=Bonjour");
+  });
+
   test("un texte vide donne un partage vide", () => {
     expect(lienWhatsAppPartage("")).toBe("https://wa.me/?text=");
   });

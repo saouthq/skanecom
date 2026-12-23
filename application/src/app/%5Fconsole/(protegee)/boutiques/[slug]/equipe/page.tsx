@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
+import { clientService } from "@/lib/console/service";
 import { exigeAdmin } from "@/lib/console/session";
 import { dateJournal, deNom } from "@/lib/console/libelles";
 import { COOKIE_LIEN, ROLES_EQUIPE, SANS_LIEN, VALIDITE_LIEN, cheminEquipe, lienWhatsAppPartage, messageLien, type LienRemis, type MembreEquipe } from "@/lib/console/equipe";
@@ -55,7 +56,7 @@ export default async function Equipe({ params, searchParams }: {
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ erreur?: string; ok?: string; email?: string; role?: string }>;
 }) {
-  const { role: roleAdmin } = await exigeAdmin();
+  const { role: roleAdmin, user } = await exigeAdmin();
   // Le support n'ouvre ni ne touche les rôles qui engagent la boutique (la base le redit).
   const superAdmin = roleAdmin === "super_admin";
   const engage = (r: string) => r === "proprietaire" || r === "admin";
@@ -63,7 +64,10 @@ export default async function Equipe({ params, searchParams }: {
   const [{ slug }, messages] = await Promise.all([params, searchParams]);
   const boutique = await boutiqueDe(slug);
   if (!boutique) notFound();
-  const [equipe, remise] = await Promise.all([equipeDe(boutique.id), modeRemise()]);
+  const [equipe, remise, { data: fiche }] = await Promise.all([
+    equipeDe(boutique.id), modeRemise(), clientService().rpc("console_contact", { p_acteur: user.id, p_boutique_id: boutique.id }),
+  ]);
+  const contact = fiche as { telephone: string | null; whatsapp: string | null; email: string | null } | null;
   // Une boutique sans propriétaire : c'est lui qu'on invite d'abord.
   const roleParDefaut = equipe.some((m) => m.role === "proprietaire") ? "confirmateur" : "proprietaire";
   // Un lien remis s'affiche seulement si la plateforme le permet (réglage « invitations.lien_affiche ») :
@@ -93,7 +97,7 @@ export default async function Equipe({ params, searchParams }: {
               <input id="lien-acces" className="code-secret" readOnly value={lien.lien} />
             </div>
             <BoutonCopier texte={lien.lien} />
-            <a className="btn btn-succes" href={lienWhatsAppPartage(messageLien(lien))} target="_blank" rel="noopener noreferrer">
+            <a className="btn btn-succes" href={lienWhatsAppPartage(messageLien(lien), contact?.email && contact.email === lien.email ? contact.whatsapp ?? contact.telephone : null)} target="_blank" rel="noopener noreferrer">
               <Icone nom="message" /> Envoyer par WhatsApp
             </a>
             <form action={`/boutiques/${slug}/equipe/envoyer-lien`} method="post">
@@ -213,7 +217,7 @@ export default async function Equipe({ params, searchParams }: {
           <form action={`${action}/inviter`} method="post" className="formulaire">
             <div className="champ">
               <label htmlFor="email">Adresse e-mail</label>
-              <input id="email" name="email" type="email" required autoComplete="off" defaultValue={messages.email ?? ""} placeholder="prenom@exemple.tn" />
+              <input id="email" name="email" type="email" required autoComplete="off" defaultValue={messages.email ?? (roleParDefaut === "proprietaire" ? contact?.email ?? "" : "")} placeholder="prenom@exemple.tn" />
               <p className="aide">{remise === "afficher"
                 ? "Son identifiant. Le lien d'invitation s'affiche ensuite : vous l'envoyez par e-mail d'un clic, ou le transmettez vous-même (WhatsApp, SMS)."
                 : "Son identifiant : l'invitation part à cette adresse, et à elle seule."}</p>

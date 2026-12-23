@@ -53,8 +53,10 @@ export function detailEtape(e: EtapeBrute): string | null {
     case "catalogue": {
       const publies = Number(d.publies ?? 0);
       const sansPhoto = Number(d.sans_photo ?? 0);
+      const sansTexte = Number(d.sans_description ?? 0);
+      const dont = [sansPhoto ? `${sansPhoto} sans photo` : null, sansTexte ? `${sansTexte} sans description` : null].filter(Boolean).join(" et ");
       if (!Number(d.produits ?? 0)) return "Aucun produit pour l'instant.";
-      return `${publies} produit${publies > 1 ? "s" : ""} en vitrine${sansPhoto ? `, dont ${sansPhoto} sans photo` : ""}.`;
+      return `${publies} produit${publies > 1 ? "s" : ""} en vitrine${dont ? `, dont ${dont}` : ""}.`;
     }
     case "domaine":
       return d.hote ? `${d.hote}${d.certificat === "actif" ? " · certificat actif" : " · certificat en attente"}` : "Seulement l'adresse de la plateforme.";
@@ -98,6 +100,22 @@ export function detailEtape(e: EtapeBrute): string | null {
     default:
       return null;
   }
+}
+
+/** Ce qui n'empêche pas d'ouvrir une boutique, mais que ses premiers visiteurs verront : des articles sans
+ *  photo ou sans description, aucune commande d'essai. Dit dans le panneau « Ouvrir » (alpha, 23/12 : « Tout
+ *  est prêt » pour 55 articles sans une photo). */
+export function conseilsAvantOuverture(etapes: EtapeBrute[]): string[] {
+  const de = (cle: CleEtape) => etapes.find((e) => e.cle === cle);
+  const d = (de("catalogue")?.detail ?? {}) as Record<string, unknown>;
+  const n = (k: string) => Number(d[k] ?? 0);
+  const articles = (x: number, quoi: string) => `${x.toLocaleString("fr-FR")} article${x > 1 ? "s" : ""} en vitrine sans ${quoi}`;
+  const essai = de("commande_test");
+  return [
+    n("sans_photo") ? articles(n("sans_photo"), "photo") : null,
+    n("sans_description") ? articles(n("sans_description"), "description") : null,
+    essai && !essai.fait ? "la commande d'essai, de bout en bout" : null,
+  ].filter((x): x is string => x !== null);
 }
 
 /** « J+3 » : le jour de la mise en place où l'étape a été faite. */

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Icone } from "./Icone";
 import { dateJournal } from "@/lib/console/libelles";
-import { MOT_OUVERTURE } from "@/lib/maintenance";
+import { attendOuverture } from "@/lib/maintenance";
 import { Liste } from "@/components/console/Liste";
 
 /* ============================================================================
@@ -134,7 +134,7 @@ export function DepannageBoutique({ b, pause, superAdmin, message }: {
   b: { id: string; slug: string }; pause: DonneesMaintenance["boutiques"][number] | null; superAdmin: boolean; message: React.ReactNode;
 }) {
   const valeur = `${b.id}:${b.slug}`;
-  const ouverture = (pause?.message ?? "").trim() === MOT_OUVERTURE;
+  const ouverture = attendOuverture(pause?.message);
   return (
     <section className="carte" aria-labelledby="t-depannage" id="depannage">
       <div className="carte-tete">

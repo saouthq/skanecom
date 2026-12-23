@@ -525,6 +525,9 @@ a.tk-boutique:hover { text-decoration: underline; }
 .tk-fiche dt { color: var(--ui-texte-2); }
 .tk-fiche dd { margin: 0; min-inline-size: 0; }
 .tk-coupe { overflow-wrap: anywhere; }
+.tk-rappel { padding-block-start: .75rem; border-block-start: 1px solid var(--ui-bord-leger); }
+.tk-rappel-rang { display: flex; gap: .5rem; align-items: center; }
+.tk-rappel-rang .entree { min-inline-size: 0; flex: 1 1 auto; }
 .tk-fiche-liens { margin: 0; padding-block-start: .75rem; border-block-start: 1px solid var(--ui-bord-leger); display: grid; gap: .375rem; }
 .tk-ouvrir { padding: 0; margin-block-end: 1rem; }
 .tk-ouvrir > summary { list-style: none; cursor: pointer; padding: .8125rem 1.125rem; display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .5rem; font-weight: 500; }

@@ -1717,6 +1717,16 @@ export const fr = {
       suite: "Un premier article, une photo, un prix, et vous voyez déjà votre vitrine. Personne d'autre que vous et votre équipe ne la voit avant l'ouverture : vous pouvez tout essayer.",
       bouton: "Choisir mon mot de passe",
     },
+    /** L'accusé d'une demande laissée sur le site de SkanEcom (app/_site/demander). */
+    demandeRecue: {
+      sujet: "Votre demande de boutique est bien arrivée",
+      apercu: "Nous vous rappelons au numéro que vous avez laissé.",
+      titre: "Merci, c'est noté.",
+      texte: "Nous avons bien reçu votre demande. Nous vous rappelons au numéro que vous avez laissé, pour parler de votre boutique et vous montrer la démonstration de votre métier.",
+      suite: "D'ici là, réunissez ce que vous avez déjà : quelques photos de vos articles, vos prix, et la façon dont vous livrez aujourd'hui. Rien n'est obligatoire.",
+      ignorer: "Vous n'avez rien demandé ? Quelqu'un a sans doute tapé votre adresse par erreur : ignorez ce message, vous n'en recevrez pas d'autre.",
+      raison: "Vous recevez cet e-mail parce que cette adresse a été laissée sur le site de SkanEcom.",
+    },
     motDePasse: {
       sujet: (marque: string) => `Nouveau mot de passe — ${marque}`,
       apercu: "Le lien pour choisir un nouveau mot de passe.",

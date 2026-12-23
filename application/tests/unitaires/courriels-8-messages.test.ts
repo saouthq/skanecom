@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { Cadre } from "@/lib/boutique";
 import { contraste } from "@/lib/couleur";
 import {
-  MARQUE_PLATEFORME, courrielChangementEmail, courrielCode, courrielInvitation, courrielLettre, courrielLettreDeja,
+  MARQUE_PLATEFORME, courrielChangementEmail, courrielCode, courrielDemandeRecue, courrielInvitation, courrielLettre, courrielLettreDeja,
   courrielMotDePasse, marqueDeBoutique,
 } from "@/lib/courriels/messages";
 import type { Marque } from "@/lib/courriels/modele";
@@ -215,5 +215,17 @@ describe("courrielChangementEmail — confirmer la nouvelle adresse", () => {
     const c = courrielChangementEmail(MARQUE_PLATEFORME, "246810", true);
     expect(c.texte).toContain("parce qu'un accès à SkanEcom a été ouvert à votre adresse.");
     expect(c.texte).not.toContain("propulsée");
+  });
+});
+
+describe("courrielDemandeRecue — l'accusé d'une demande laissée sur le site", () => {
+  const m = courrielDemandeRecue(MARQUE_PLATEFORME);
+  test("il dit que la demande est arrivée, au nom de SkanEcom", () => {
+    expect(m.sujet.length).toBeGreaterThan(5);
+    expect(m.html).toContain("SkanEcom");
+    expect(m.texte.length).toBeGreaterThan(80);
+  });
+  test("aucun lien à suivre ni bouton : rien à cliquer dans un message qu'on n'a peut-être pas demandé", () => {
+    expect(m.texte).not.toContain("http");
   });
 });

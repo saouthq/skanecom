@@ -1,6 +1,7 @@
 import { memeOrigine } from "@/lib/origine";
 import { clientService } from "@/lib/console/service";
 import { envoyer } from "@/lib/courriels/envoi";
+import { MARQUE_PLATEFORME, courrielDemandeRecue } from "@/lib/courriels/messages";
 import { adresseConsole } from "@/lib/console/portes";
 import { ipDuVisiteur, verifierTurnstile } from "@/lib/turnstile";
 import { CHAMPS_DEMANDE, courrielEquipe, demandeDeRobot, lireDemande } from "@/lib/site";
@@ -65,5 +66,13 @@ export async function POST(req: Request) {
   for (const e of envois) {
     if (e.status === "rejected" || !e.value.ok) console.error("demande du site : e-mail non parti");
   }
-  return reponse({ ok: true });
+  // L'accusé, à qui a laissé son e-mail (alpha, 23/12 : « rien dans ma boîte, est-ce parti ? »). Une seconde
+  // demande du même numéro n'en envoie pas un second.
+  let accuse = false;
+  if (d.email.trim() && resultat.nouveau) {
+    const c = courrielDemandeRecue(MARQUE_PLATEFORME);
+    const envoi = await envoyer({ a: d.email.trim(), nom: MARQUE_PLATEFORME.nom, sujet: c.sujet, html: c.html, texte: c.texte, nature: "equipe" }).catch(() => null);
+    accuse = envoi?.ok === true;
+  }
+  return reponse({ ok: true, accuse });
 }

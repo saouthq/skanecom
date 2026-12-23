@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Icone } from "./Icone";
 import { urlFichier } from "@/lib/photos";
 import { formateMontant } from "@/lib/prix";
-import { LIBELLES_STATUT, LIBELLES_THEME, adresseVitrine } from "@/lib/console/libelles";
+import { LIBELLES_STATUT, LIBELLES_THEME, POUR_EQUIPE, adresseVitrine } from "@/lib/console/libelles";
 import { couleursDe, depuis, titreEtape, type LignePilotage } from "@/lib/console/pilotage";
 
 /* ============================================================================
@@ -57,7 +57,7 @@ export function TuileBoutique({ b, maintenant, hoteConsole, formule }: { b: Lign
             </span>
           ) : null}
           {b.demonstration ? <span className="pl-demo">Démonstration</span> : null}
-          <span className={`statut statut-${b.statut}`}>{LIBELLES_STATUT[b.statut] ?? b.statut}</span>
+          <span className={`statut statut-${b.pour_equipe ? "en_preparation" : b.statut}`}>{b.pour_equipe ? POUR_EQUIPE : LIBELLES_STATUT[b.statut] ?? b.statut}</span>
         </span>
         <span className="pl-identite">
           <span className="pl-monogramme" aria-hidden="true">
