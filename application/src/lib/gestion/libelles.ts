@@ -77,6 +77,8 @@ export const LIBELLES_ORIGINE_NON_RETRAIT: Record<string, string> = {
 export const LIBELLES_RESULTAT: Record<string, string> = {
   confirmee: "Confirmée",
   injoignable: "Injoignable",
+  /** Manqué, mais le client a écrit, relancé ou corrigé sa commande depuis (private.dernier_appel). */
+  manifeste: "S'est manifesté depuis",
   rappeler: "À rappeler",
   refus: "Refus du client",
 };

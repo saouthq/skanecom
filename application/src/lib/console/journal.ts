@@ -180,6 +180,7 @@ export const ACTIONS: Record<string, string> = {
   "produit.axe_renomme": "Noms des versions changés", "variante.corrigee": "Version corrigée",
   "commande.geste_defait": "Dernier geste sur une commande défait", "commande.retour_annule": "Retour d'un client annulé",
   "commande.echange": "Pièce échangée", "commande.echange_annule": "Échange annulé", "commande.piece_echange": "Pièce échangée revenue",
+  "commande.demande_vue": "Message d'un client lu, sur sa commande",
   "commande.demande_repondue": "Réponse à un client sur sa commande",
   "commande.facture_remise": "Facture remise au client", "commande.facture_a_remettre": "Facture de nouveau à remettre",
   "commande.retractation_traitee": "Rétractation traitée", "commande.retractation_rouverte": "Rétractation rouverte",

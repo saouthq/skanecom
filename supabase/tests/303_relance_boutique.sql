@@ -38,7 +38,7 @@ select is(pg_temp.annule(), 'reglage', 'l''annuler : non, le réglage est étein
 reset role;
 select pg_temp.vieillit(interval '47 hours');
 select tests.connecte('client_a');
-select is(pg_temp.lue('peut_dire'), '[]'::jsonb, 'quarante-sept heures : pas encore');
+select is(pg_temp.lue('peut_dire'), '["message"]'::jsonb, 'quarante-sept heures : pas encore');
 reset role;
 select pg_temp.vieillit(interval '12 days');
 select tests.connecte('client_a');
@@ -46,7 +46,7 @@ select is(pg_temp.lue('peut_dire'), '["relance"]'::jsonb, 'douze jours sans un m
 select is(pg_temp.lue('annulable_apres_relance'), 'true'::jsonb, 'et on lui dit d''avance qu''il pourra annuler');
 select is(pg_temp.dit(), 'ok', 'il relance');
 select is(pg_temp.dit(), 'deja', 'deux clics : une relance');
-select is(pg_temp.lue('peut_dire'), '[]'::jsonb, 'elle ne se propose plus');
+select is(pg_temp.lue('peut_dire'), '["message"]'::jsonb, 'elle ne se propose plus');
 select is(pg_temp.lue('demandes') #>> '{0,genre}', 'relance', 'il relit qu''il a relancé');
 select is((pg_temp.lue('annulable_des') #>> '{}')::timestamptz, now() + interval '24 hours', 'et quand il pourra annuler');
 select is(pg_temp.annule(), 'reglage', 'pas avant');
@@ -72,7 +72,7 @@ insert into public.confirmations (boutique_id, commande_id, canal, resultat, aut
 select is(pg_temp.ouvertes(), 0, 'la boutique a appelé : la relance est servie');
 select tests.connecte('client_a');
 select isnt(pg_temp.lue('appel_manque'), 'null'::jsonb, 'le client lit qu''elle a essayé de l''appeler');
-select is(pg_temp.lue('peut_dire'), '[]'::jsonb, 'et le délai repart');
+select is(pg_temp.lue('peut_dire'), '["message"]'::jsonb, 'et le délai repart');
 select is(pg_temp.annule(), 'reglage', 'il n''annule plus seul');
 reset role;
 update public.confirmations set created_at = now() - interval '3 days' where commande_id = tests.id('commande_a');
@@ -83,7 +83,7 @@ select tests.connecte('proprio_a');
 select is(public.gestion_repondre_demande(tests.id('A'), (public.gestion_demandes_commande(tests.id('A'), pg_temp.num()) #>> '{0,id}')::uuid, 'Je vous appelle ce soir.') ->> 'ok', 'true', 'la boutique répond');
 select tests.connecte('client_a');
 select is(pg_temp.lue('annulable'), 'false'::jsonb, 'une réponse, et il n''annule plus seul');
-select is(pg_temp.lue('peut_dire'), '[]'::jsonb, 'le délai repart de la réponse');
+select is(pg_temp.lue('peut_dire'), '["message"]'::jsonb, 'le délai repart de la réponse');
 
 -- ---------------------------------------------------------------------
 -- Un jour sans suite : il annule lui-même

@@ -220,6 +220,7 @@ html[data-gabarit="technique"] .compte-carte { border-width: 2px; }
 p.compte-suite { font-size: .9375rem; line-height: 1.5; overflow-wrap: anywhere; }
 p.compte-suite.legende { font-size: .875rem; }
 .compte-suite[data-genre="changement"] { padding: .625rem .875rem; border-radius: var(--theme-radius-doux); background: color-mix(in srgb, var(--theme-accent) 7%, var(--theme-surface)); }
+.compte-mot { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 .compte-reponse { margin: 0; padding: .625rem .875rem; border-radius: var(--theme-radius-doux); border: 1px solid var(--theme-filet); color: var(--theme-encre); font-size: .9375rem; line-height: 1.5; overflow-wrap: anywhere; }
 .compte-reponse p { margin: 0; }
 .compte-reponse-qui { font-size: .8125rem; font-weight: 600; }

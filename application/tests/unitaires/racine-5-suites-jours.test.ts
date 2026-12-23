@@ -90,6 +90,9 @@ describe("ce que le client lit sous sa commande", () => {
     const d = (x: Partial<DemandeDite>): string => phraseDemande({ genre: "retard", message: null, cree_le: "2026-12-28T10:00:00Z", traitee_le: null, issue: null, reponse: null, piece: null, voulue: null, echange: null, ...x });
     const fait = "2026-12-29T10:00:00Z";
     expect(d({})).toBe("Le 28 décembre, vous avez dit que ce colis tarde. La boutique ne vous a pas encore répondu.");
+    expect(d({ genre: "message" })).toBe("Le 28 décembre, vous avez écrit à la boutique. Elle ne l'a pas encore lu.");
+    expect(d({ genre: "message", traitee_le: fait })).toBe("Le 28 décembre, vous avez écrit à la boutique.");
+    expect(d({ genre: "correction", traitee_le: fait })).toBe("Le 28 décembre, vous avez corrigé votre commande.");
     expect(d({ genre: "non_recue", traitee_le: fait })).toBe("Le 28 décembre, vous avez dit ne pas avoir reçu ce colis.");
     const e = { genre: "echange", piece: "Blazer · 40", voulue: "38" } as const;
     expect(d(e)).toBe("Le 28 décembre, vous avez demandé un échange : Blazer · 40, contre 38. La boutique ne vous a pas encore répondu.");

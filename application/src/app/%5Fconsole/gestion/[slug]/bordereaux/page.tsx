@@ -29,6 +29,8 @@ type Bordereau = {
   code_postal: string | null;
   zone: string | null;
   note_client: string | null;
+  /** Ce que la boutique dit au livreur de cette commande (…_ecrire_a_la_boutique). */
+  consigne?: string | null;
   transporteur: string | null;
   suivi: string | null;
   paiement: string;
@@ -277,6 +279,7 @@ export default async function Bordereaux({
                   {/* « Kairouan — Kairouan » : la ville qui porte le nom de son gouvernorat ne le répète pas. */}
                   {c.gouvernorat && pareil(c.gouvernorat) !== pareil(c.ville ?? "") ? <> — {c.gouvernorat}</> : null}
                 </p>
+                {c.consigne ? <p className="bdx-note bdx-consigne"><b>Pour le livreur :</b> {c.consigne}</p> : null}
                 {c.note_client ? <p className="bdx-note">« {c.note_client} »</p> : null}
               </section>
 

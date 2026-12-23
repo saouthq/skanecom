@@ -25,6 +25,11 @@ describe("la tournée du livreur", () => {
     ].join("\n\n"));
   });
 
+  test("ce que la boutique dit au livreur se lit avant la note du client", () => {
+    const [m] = messagesTournee("Chez Nadia", [colis({ consigne: "Appeler avant de monter.", note_client: "2e étage" })], LE);
+    expect(lu(m)).toContain("2080 Ariana\nÀ savoir : Appeler avant de monter.\nNote : 2e étage\n");
+  });
+
   test("un colis déjà payé ne se fait pas payer deux fois", () => {
     expect(aEncaisser(colis({ statut_paiement: "paye" }))).toBe(0);
     const [m] = messagesTournee("Chez Nadia", [colis({ statut_paiement: "paye" })], LE);

@@ -12,7 +12,8 @@ import { jourDit, momentDit, phraseChangement, phraseDemande, phraseFacture, typ
    · la facture au nom d'une société, où elle en est ;
    · ce que le client a dit, et ce que la boutique lui a répondu ;
    · ce qu'il peut dire maintenant : « La boutique tarde : la relancer », « Je
-     n'ai pas reçu ce colis », « Mon colis tarde », « Échanger une pièce ».
+     n'ai pas reçu ce colis », « Mon colis tarde », « Échanger une pièce », ou
+     lui écrire.
      Chacun ouvre son petit formulaire, ici même (/commande/dire) ;
    · « Annuler ma commande », quand il le peut lui-même.
    ========================================================================== */
@@ -31,6 +32,7 @@ export function LireSuites({ s, boutique }: { s: SuitesClient; boutique: string 
       {demandes.map((d, i) => (
         <div key={`d${i}`} className="compte-suite">
           <p className="legende">{phraseDemande(d, s.annulable ? "ici" : s.annulable_des)}</p>
+          {d.genre === "message" && d.message ? <p className="compte-mot">« {d.message} »</p> : null}
           {d.reponse ? <ReponseBoutique texte={d.reponse} le={d.traitee_le} boutique={boutique} /> : null}
         </div>
       ))}
@@ -51,7 +53,7 @@ export function ReponseBoutique({ texte, le, boutique }: { texte: string; le?: s
 export function DireALaBoutique({ numero, telephone, lignes, s, surDemande }: {
   numero: string; telephone?: string; lignes: LigneSuite[]; s: SuitesClient; surDemande: () => void;
 }) {
-  const [ouvert, setOuvert] = useState<GenreDemande | null>(null);
+  const [ouvert, setOuvert] = useState<Exclude<GenreDemande, "correction"> | null>(null);
   const [mot, setMot] = useState("");
   const versions = s.echange_possible?.versions ?? {};
   const echangeables = lignes.filter((l) => l.id in versions);
@@ -62,7 +64,7 @@ export function DireALaBoutique({ numero, telephone, lignes, s, surDemande }: {
   const id = useId();
   const bouton = useRef<HTMLButtonElement>(null);
   const x = t.suites.dire;
-  const peut = s.peut_dire ?? [];
+  const peut = (s.peut_dire ?? []).filter((g) => g !== "correction");
   if (peut.length === 0) return null;
 
   async function dire(genre: GenreDemande) {
@@ -95,7 +97,8 @@ export function DireALaBoutique({ numero, telephone, lignes, s, surDemande }: {
   const f = x[ouvert];
   const choisie = echangeables.find((l) => l.id === ligne) ?? (echangeables.length === 1 ? echangeables[0] : undefined);
   const choix = choisie ? versions[choisie.id] ?? [] : [];
-  const libre = ouvert === "echange" && choisie !== undefined && (choix.length === 0 || voulue === "autre");
+  // À écrire : un message, ou l'échange contre autre chose que ce qui est en stock.
+  const libre = ouvert === "message" || (ouvert === "echange" && choisie !== undefined && (choix.length === 0 || voulue === "autre"));
   return (
     <form className="compte-dire-formulaire" aria-labelledby={`${id}-titre`} onSubmit={(e) => { e.preventDefault(); void dire(ouvert); }}>
       <p id={`${id}-titre`} className="compte-dire-titre">{f.titre}</p>
@@ -125,7 +128,7 @@ export function DireALaBoutique({ numero, telephone, lignes, s, surDemande }: {
       ) : null}
       <div className="champ">
         <label htmlFor={`${id}-mot`}>{f.mot} {libre ? null : <span className="legende">{x.facultatif}</span>}</label>
-        <textarea id={`${id}-mot`} rows={2} maxLength={500} value={mot} required={libre} placeholder={f.exemple} onChange={(e) => setMot(e.target.value)} autoFocus={ouvert !== "echange"} />
+        <textarea id={`${id}-mot`} rows={ouvert === "message" ? 3 : 2} maxLength={500} value={mot} required={libre} placeholder={f.exemple} onChange={(e) => setMot(e.target.value)} autoFocus={ouvert !== "echange"} />
       </div>
       {refus ? <p className="tunnel-alerte" role="alert">{refus}</p> : null}
       <div className="compte-supprimer-actions">

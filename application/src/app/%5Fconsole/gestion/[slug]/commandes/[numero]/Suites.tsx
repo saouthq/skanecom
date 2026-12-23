@@ -56,23 +56,38 @@ export function PrevenirClient({ p, s, action, prenom, telephone, texte, nomDe, 
 }
 
 export type DemandeLue = {
-  id: string; genre: "relance" | "non_recue" | "retard" | "echange"; message: string | null; cree_le: string; traitee_le: string | null; issue: "acceptee" | "refusee" | null;
+  id: string; genre: "relance" | "non_recue" | "retard" | "echange" | "message" | "correction"; message: string | null; cree_le: string; traitee_le: string | null; issue: "acceptee" | "refusee" | null;
   reponse: string | null; auteur: string | null; ligne_id: string | null; variante_id: string | null; quantite: number | null;
   piece: string | null; voulue: string | null; voulue_stock: number | null; echange: string | null; courriel: boolean;
 };
 
 const TITRE: Record<DemandeLue["genre"], string> = {
   relance: "Le client vous relance", non_recue: "Le client n'a pas reçu ce colis", retard: "Le client trouve que ce colis tarde", echange: "Le client demande un échange",
+  message: "Le client vous écrit", correction: "Le client a corrigé sa commande",
 };
 const TITRE_FAIT: Record<DemandeLue["genre"], string> = {
   relance: "Le client vous avait relancé", non_recue: "Colis dit non reçu : vous avez répondu", retard: "Colis en retard : vous avez répondu", echange: "Échange demandé : vous avez répondu",
+  message: "Message du client : lu", correction: "Corrigée par le client : vu",
 };
 const EXEMPLE: Record<DemandeLue["genre"], string> = {
   relance: "Pardon pour l'attente. Je vous appelle cet après-midi, après 15 h.",
   non_recue: "Pardon pour ce colis. Je vois avec le livreur et je vous rappelle avant ce soir.",
   retard: "Le livreur a votre colis, il passe demain matin.",
   echange: "C'est d'accord, je vous garde la taille 40. Le livreur vous l'apporte jeudi et reprend l'autre.",
+  message: "C'est noté, le livreur vous appellera avant de venir.",
+  correction: "C'est noté, la commande part à la nouvelle adresse.",
 };
+
+/** Un message, une correction : les lire suffit, y répondre est facultatif (public.gestion_demande_vue). */
+const aLire = (g: DemandeLue["genre"]) => g === "message" || g === "correction";
+const ICONE: Record<DemandeLue["genre"], "echange" | "telephone" | "camion" | "message" | "crayon"> = {
+  relance: "telephone", non_recue: "camion", retard: "camion", echange: "echange", message: "message", correction: "crayon",
+};
+
+/** « Le client vous relançait : vous avez répondu », « Message du client : lu ». */
+const titreFait = (d: DemandeLue) => d.reponse && d.genre === "relance" ? "Le client vous relançait : vous avez répondu"
+  : d.reponse && d.genre === "message" ? "Message du client : vous avez répondu"
+  : d.reponse && d.genre === "correction" ? "Corrigée par le client : vous avez répondu" : TITRE_FAIT[d.genre];
 
 /** Où le client lira la réponse : jamais un e-mail promis à qui n'a pas donné d'adresse. */
 const ouLue = (courriel: boolean) => courriel ? "Il la lit sur sa commande, et la reçoit par e-mail." : "Il la lit sur sa commande. Il n'a pas donné d'adresse e-mail : prévenez-le ensuite d'un message ou d'un appel.";
@@ -95,18 +110,20 @@ function phraseAnnulation(relance: string, maintenant: Date): string {
 }
 
 /** Ce que le client a dit de sa commande : en tête de la fiche tant qu'on ne lui a pas répondu. */
-export function DemandesClient({ demandes, action, peutRepondre, nomDe, maintenant, transporteur, suivi, echangeable, aAppeler, annuleSeul }: {
+export function DemandesClient({ demandes, action, peutRepondre, nomDe, maintenant, transporteur, suivi, echangeable, aAppeler, annuleSeul, auLivreur }: {
   demandes: DemandeLue[]; action: string; peutRepondre: boolean; nomDe: NomDe; maintenant: Date; transporteur: string | null; suivi: string | null; echangeable: boolean;
   /** Pas encore confirmée ; et rien de payé : relancé, le client annule lui-même un jour plus tard. */
   aAppeler: boolean; annuleSeul: boolean;
+  /** Livrée à domicile et pas encore partie : son message peut se recopier pour le livreur. */
+  auLivreur: boolean;
 }) {
   return demandes.map((d) => (
     <section key={d.id} className="carte bo-retractation bo-demande" id={`demande-${d.id}`} data-traitee={d.traitee_le ? "" : undefined} aria-labelledby={`t-${d.id}`}>
-      <span className="bo-retractation-icone" aria-hidden="true"><Icone nom={d.genre === "echange" ? "echange" : d.genre === "relance" ? "telephone" : "camion"} /></span>
+      <span className="bo-retractation-icone" aria-hidden="true"><Icone nom={ICONE[d.genre]} /></span>
       <div className="bo-retractation-texte">
-        <h2 id={`t-${d.id}`}>{d.traitee_le ? (d.genre === "relance" && d.reponse ? "Le client vous relançait : vous avez répondu" : TITRE_FAIT[d.genre]) : TITRE[d.genre]}</h2>
+        <h2 id={`t-${d.id}`}>{d.traitee_le ? titreFait(d) : TITRE[d.genre]}</h2>
         <p className="discret">
-          Dit {quand(d.cree_le, maintenant)}{d.traitee_le ? ` · ${d.genre === "relance" && !d.reponse ? "réglé" : "répondu"} ${quand(d.traitee_le, maintenant)}${d.auteur ? ` par ${nomDe(d.auteur)}` : ""}` : ""}.
+          {d.genre === "message" ? "Écrit" : d.genre === "correction" ? "Corrigée" : "Dit"} {quand(d.cree_le, maintenant)}{d.traitee_le ? ` · ${d.reponse || !(aLire(d.genre) || d.genre === "relance") ? "répondu" : aLire(d.genre) ? "vu" : "réglé"} ${quand(d.traitee_le, maintenant)}${d.auteur ? ` par ${nomDe(d.auteur)}` : ""}` : ""}.
         </p>
         {d.genre === "echange" ? (
           <p>
@@ -114,7 +131,7 @@ export function DemandesClient({ demandes, action, peutRepondre, nomDe, maintena
             {d.issue === "refusee" ? " : refusé." : d.issue === "acceptee" ? " : accepté." : ""}
           </p>
         ) : null}
-        {d.message ? <p className="bo-retractation-mot">« {d.message} »</p> : null}
+        {d.message ? <p className="bo-retractation-mot">{d.genre === "correction" ? d.message : `« ${d.message} »`}</p> : null}
         {d.reponse ? <p className="bo-reponse"><b>Votre réponse</b> {d.reponse}</p> : null}
         {!d.traitee_le && d.genre === "relance" ? (
           <p className="aide">
@@ -122,7 +139,7 @@ export function DemandesClient({ demandes, action, peutRepondre, nomDe, maintena
             {annuleSeul ? ` ${phraseAnnulation(d.cree_le, maintenant)}` : ""}
           </p>
         ) : null}
-        {!d.traitee_le && d.genre !== "echange" && d.genre !== "relance" ? (
+        {!d.traitee_le && (d.genre === "non_recue" || d.genre === "retard") ? (
           <p className="aide">{transporteur ? `Voyez avec ${transporteur}${suivi ? ` (suivi ${suivi})` : ""}` : "Voyez avec le livreur"}, puis répondez-lui.</p>
         ) : null}
         {!d.traitee_le && d.genre === "echange" && echangeable ? (
@@ -132,7 +149,10 @@ export function DemandesClient({ demandes, action, peutRepondre, nomDe, maintena
           <form action={action} method="post" className="bo-formulaire bo-demande-form">
             <input type="hidden" name="action" value="repondre" />
             <input type="hidden" name="demande" value={d.id} />
-            <CaseReponse id={`reponse-${d.id}`} courriel={d.courriel} exemple={EXEMPLE[d.genre]} />
+            <CaseReponse id={`reponse-${d.id}`} courriel={d.courriel} exemple={EXEMPLE[d.genre]} facultatif={aLire(d.genre)} />
+            {d.genre === "message" && auLivreur ? (
+              <label className="bo-echange-case"><input type="checkbox" name="au_livreur" value="1" /> Le dire aussi au livreur : imprimé sur le bordereau</label>
+            ) : null}
             <div className="bo-boutons">
               {d.genre === "echange" ? (
                 <>
@@ -140,6 +160,7 @@ export function DemandesClient({ demandes, action, peutRepondre, nomDe, maintena
                   <button type="submit" name="issue" value="refusee" className="btn btn-second btn-petit">Répondre : ce n&apos;est pas possible</button>
                 </>
               ) : <button type="submit" className="btn btn-primaire btn-petit"><Icone nom="message" taille={14} /> Répondre</button>}
+              {aLire(d.genre) ? <button type="submit" name="vu" value="1" className="btn btn-second btn-petit"><Icone nom="coche" taille={14} /> C&apos;est vu, sans répondre</button> : null}
             </div>
           </form>
         ) : null}

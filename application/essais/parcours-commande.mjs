@@ -1632,6 +1632,28 @@ if (joue("suites")) {
       await capture(cliente, `suites-${vue}-changee`);
     });
 
+    await etape("dès le premier jour, la cliente écrit à la boutique, qui le recopie pour le livreur", async () => {
+      await mesCommandes(S);
+      await clic(cliente, carte(n1).getByRole("button", { name: "Laisser un message à la boutique" }));
+      const f = carte(n1).locator(".compte-dire-formulaire");
+      await f.locator("textarea").fill("Appelez avant de venir, je descends.");
+      await clic(cliente, f.getByRole("button", { name: "Envoyer" }));
+      await carte(n1).getByText("vous avez écrit à la boutique").waitFor({ timeout: 10000 });
+      await capture(cliente, `suites-${vue}-message`);
+      await gerante.goto(`${C}/gestion/maison-selma/aujourdhui`, { waitUntil: "networkidle" });
+      await clic(gerante, gerante.locator(".jd-carte-lien", { hasText: /Messages? (d'un client|de clients)/ }));
+      await gerante.waitForURL(new RegExp(n1), { timeout: 10000 });
+      await gerante.waitForLoadState("networkidle");
+      const d = gerante.locator(".bo-demande", { hasText: "Le client vous écrit" });
+      verifie(/je descends/.test(await plat(d)), "« Aujourd'hui » y mène : son message en tête de la fiche");
+      await d.getByLabel(/Le dire aussi au livreur/).check();
+      await envoie(gerante, d.getByRole("button", { name: /C'est vu/ }));
+      verifie(/Appelez avant de venir/.test(await plat(gerante.locator(".bo-consigne"))), "lu, et recopié pour le livreur");
+      await gerante.goto(`${C}/gestion/maison-selma/bordereaux?n=${n1}`, { waitUntil: "networkidle" });
+      verifie(/Pour le livreur : Appelez avant de venir/.test(await plat(gerante.locator(".bdx-consigne"))), "le bordereau l'imprime");
+      await capture(gerante, `suites-${vue}-consigne`);
+    });
+
     await etape("« mon colis tarde » : la boutique le voit, répond, la cliente lit la réponse", async () => {
       await selma("gestion_appel", { p_boutique_id: SELMA, p_numero: n1, p_canal: "appel", p_resultat: "confirmee" });
       await selma("gestion_expedier", { p_boutique_id: SELMA, p_numero: n1, p_statut_attendu: "confirmee", p_transporteur: "Rapide-Poste", p_numero_suivi: "RP123" });

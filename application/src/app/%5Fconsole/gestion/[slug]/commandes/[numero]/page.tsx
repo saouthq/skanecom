@@ -111,6 +111,8 @@ type Fiche = {
   refus_commentaire: string | null;
   motif_annulation: string | null;
   note_client: string | null;
+  /** Ce que la boutique dit au livreur de cette commande (…_ecrire_a_la_boutique). */
+  consigne_livreur: string | null;
   note_interne: string | null;
   /** Une précommande attend son arrivage (migration 88) : la date prévue du dernier. */
   en_attente_arrivage: boolean;
@@ -200,6 +202,10 @@ const FAIT: Record<string, string> = {
   "piece-notee": "C'est noté : la pièce n'est pas remise en vente.",
   "retour-client": "Retour enregistré : les pièces remises en vente sont de nouveau en stock.",
   note: "Note interne enregistrée.",
+  consigne: "Consigne enregistrée : le livreur la lit sur le bordereau et dans la tournée.",
+  "consigne-retiree": "Consigne retirée.",
+  vue: "C'est noté : vous l'avez lu.",
+  "vue-livreur": "C'est noté : le livreur le lira sur le bordereau et dans la tournée.",
   "pieces-arrivees": "C'est noté : toutes les pièces sont là, la commande peut être préparée.",
   prevenu: "C'est noté : le client est prévenu.",
   repondu: "Réponse enregistrée : le client la lit sur sa commande.",
@@ -352,6 +358,8 @@ const FAIT_RETRAIT: Record<string, string> = {
 
 const peut = (role: Role, roles: Role[]) => roles.includes(role);
 const CONFIRMER: Role[] = PEUT_CONFIRMER;
+/** Ce qu'on dit au livreur : qui confirme, qui prépare, qui vend (public.gestion_consigne). */
+const CONSIGNER: Role[] = ["proprietaire", "admin", "confirmateur", "preparateur", "vendeur"];
 
 /** Ce que l'équipe sait du client — pourquoi il est surveillé ou bloqué, la note de sa fiche : à lire avant d'appeler, de préparer, de livrer. */
 function ASavoir({ client, nomDe, maintenant, titre }: { client: NonNullable<Fiche["client"]>; nomDe: (qui: string | null | undefined) => string | null | undefined; maintenant: Date; titre?: string }) {
@@ -598,6 +606,8 @@ export default async function FicheCommande({
     ? await sb.rpc("gestion_commande_modifiable", { p_boutique_id: boutique.boutique_id, p_numero: f.numero })
     : { data: null };
   // L'adresse aussi, livrée à domicile et payée à la livraison.
+  // Chez le client, et pas encore partie : le bordereau n'est pas imprimé, on peut encore y écrire au livreur.
+  const auLivreur = f.mode_livraison === "domicile" && !f.sur_place && ["a_arbitrer", "recue", "confirmee"].includes(f.statut);
   const adresseModifiable = CONFIRMER.includes(boutique.role) && ["a_arbitrer", "recue", "confirmee"].includes(f.statut)
     && !f.sur_place && f.mode_livraison === "domicile" && (f.mode_paiement === "cod" || (f.mode_paiement === "echeance" && !f.reglement?.regle_millimes));
   const { data: gv } = adresseModifiable ? await sb.from("gouvernorats").select("code, nom_fr").eq("actif", true).order("position") : { data: null };
@@ -847,7 +857,7 @@ export default async function FicheCommande({
           </section>
         ) : null}
         <DemandesClient demandes={demandes} action={action} peutRepondre={peut(role, CONFIRMER)} nomDe={nomDe} maintenant={maintenant}
-          transporteur={f.transporteur} suivi={f.numero_suivi} echangeable={echangeable}
+          transporteur={f.transporteur} suivi={f.numero_suivi} echangeable={echangeable} auLivreur={auLivreur}
           aAppeler={aConfirmer} annuleSeul={aConfirmer && !(f.mode_paiement !== "cod" && f.statut_paiement === "paye") && !plusTard?.regle_millimes} />
         {fait ? (
           <p className="message message-succes bo-message" role="status">
@@ -1608,6 +1618,25 @@ export default async function FicheCommande({
                 <p className="bo-note-client">
                   <strong>Note du client</strong> {f.note_client}
                 </p>
+              ) : null}
+              {f.consigne_livreur ? (
+                <p className="bo-note-client bo-consigne"><strong>Pour le livreur</strong> {f.consigne_livreur}</p>
+              ) : null}
+              {auLivreur && peut(role, CONSIGNER) ? (
+                <details className="bo-pli mt-2">
+                  <summary>{f.consigne_livreur ? <><Icone nom="crayon" /> Changer ce que lit le livreur</> : <><Icone nom="plus" /> Dire quelque chose au livreur</>} <Icone nom="bas" className="bo-pli-chevron" /></summary>
+                  <form action={action} method="post" className="bo-formulaire">
+                    <input type="hidden" name="action" value="consigne" />
+                    <input type="hidden" name="consigne_avant" value={f.consigne_livreur ?? ""} />
+                    <div className="champ">
+                      <label htmlFor="consigne">Pour le livreur</label>
+                      <textarea id="consigne" name="consigne" rows={2} maxLength={300} defaultValue={f.consigne_livreur ?? ""}
+                        placeholder="Ex. Appeler avant de monter, la sonnette ne marche pas." aria-describedby="consigne-aide" />
+                      <p id="consigne-aide" className="aide">Imprimé sur le bordereau, et dans le message de la tournée. Le client ne le voit pas.</p>
+                    </div>
+                    <div className="bo-boutons"><button type="submit" className="btn btn-second btn-petit">Enregistrer</button></div>
+                  </form>
+                </details>
               ) : null}
             </section>
 

@@ -127,6 +127,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
         // La note lue à l'ouverture de la page : si un collègue l'a changée depuis, la base refuse plutôt que l'écraser.
         p_note_avant: f.has("note_avant") ? String(f.get("note_avant") ?? "") : null }));
       break;
+    case "consigne":
+      // Ce que la boutique dit au livreur de cette commande : sur le bordereau et dans la tournée.
+      ({ error: erreur } = await sb.rpc("gestion_consigne", { ...base, p_consigne: String(f.get("consigne") ?? ""), p_avant: f.has("consigne_avant") ? String(f.get("consigne_avant") ?? "") : null }));
+      if (!erreur && !texte("consigne")) fait = "consigne-retiree";
+      break;
     case "lieu": {
       // D'où part la commande (…_lieu_des_commandes) : les pièces réservées suivent, autant que ce lieu en a.
       const lieu = texte("lieu");
@@ -186,11 +191,21 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     case "repondre": {
       // Ce que le client a dit de sa commande (…_demandes_client) : la réponse, qu'il lit sur sa commande et reçoit s'il a une adresse.
       const demande = texte("demande");
+      const id = demande && /^[0-9a-f-]{36}$/.test(demande) ? demande : null;
+      const auLivreur = texte("au_livreur") === "1";
+      // Un message lu, une correction vue : sans réponse écrite (…_ecrire_a_la_boutique).
+      if (texte("vu") === "1") {
+        ({ error: erreur } = await sb.rpc("gestion_demande_vue", { p_boutique_id: boutique.boutique_id, p_demande_id: id, p_au_livreur: auLivreur }));
+        fait = auLivreur ? "vue-livreur" : "vue";
+        break;
+      }
       const { data: r, error } = await sb.rpc("gestion_repondre_demande", {
-        p_boutique_id: boutique.boutique_id, p_demande_id: demande && /^[0-9a-f-]{36}$/.test(demande) ? demande : null, p_reponse: texte("reponse"), p_issue: texte("issue"),
+        p_boutique_id: boutique.boutique_id, p_demande_id: id, p_reponse: texte("reponse"), p_issue: texte("issue"),
       });
       erreur = error;
       fait = (r as { courriel?: boolean } | null)?.courriel ? "repondu-courriel" : "repondu";
+      // La réponse est partie ; la consigne suit, et dit sa raison si elle ne passe pas.
+      if (!erreur && auLivreur) ({ error: erreur } = await sb.rpc("gestion_demande_vue", { p_boutique_id: boutique.boutique_id, p_demande_id: id, p_au_livreur: true }));
       break;
     }
     case "prevenu":
@@ -219,6 +234,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   // Confirmée, livrée, refusée, annulée : ce que la base a mis dans la file du SkanFact
   // du commerçant (module skanfact) part tout de suite — une facture, un paiement, un
   // retour. Ce qui l'empêche reste dans la file ; le geste, lui, est fait.
-  if (!["note", "lieu", "pieces-arrivees", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation", "defaire", "annuler-retour", "paiement-rembourse", "reglement", "piece-echange", "repondre", "prevenu", "facture-remise"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
+  if (!["note", "consigne", "lieu", "pieces-arrivees", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation", "defaire", "annuler-retour", "paiement-rembourse", "reglement", "piece-echange", "repondre", "prevenu", "facture-remise"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
   return vers(`${fiche}?fait=${encodeURIComponent(fait)}`);
 }

@@ -11,7 +11,8 @@ import { formatePrix } from "./prix";
 /** La facture au nom d'une société : demandée ; faite (son numéro, SkanFact) ; remise. */
 export type FactureDite = { societe: string; numero: string | null; remise_le: string | null };
 export type Changement = { le: string; quoi: "adresse" | "articles" | "magasin"; avant?: string; apres?: string; total_avant?: number; total_apres?: number };
-export type GenreDemande = "relance" | "non_recue" | "retard" | "echange";
+/** `correction` : ce que le client a corrigé lui-même ; la boutique le lit, lui seulement si elle y a répondu. */
+export type GenreDemande = "relance" | "non_recue" | "retard" | "echange" | "message" | "correction";
 export type DemandeDite = {
   genre: GenreDemande; message: string | null; cree_le: string; traitee_le: string | null; issue: "acceptee" | "refusee" | null; reponse: string | null;
   piece: string | null; voulue: string | null; echange: string | null;
@@ -75,5 +76,6 @@ export function phraseDemande(d: DemandeDite, annulableDes: string | null = null
     return d.traitee_le ? quoi : `${quoi} ${x.attend}`;
   }
   if (d.genre === "relance" && !d.traitee_le && annulableDes) return `${x.relance(le)} ${annulableDes === "ici" ? x.annulableIci : x.annulableDes(momentDit(annulableDes))}`;
-  return `${x[d.genre](le)}${d.traitee_le ? "" : ` ${x.attend}`}`;
+  // Un message lu n'attend pas toujours une réponse : on ne lui dit pas que la boutique tarde.
+  return `${x[d.genre](le)}${d.traitee_le ? "" : ` ${d.genre === "message" ? x.pasLu : x.attend}`}`;
 }

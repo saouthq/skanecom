@@ -23,6 +23,8 @@ export type ColisTournee = {
   ville: string;
   gouvernorat: string | null;
   note_client: string | null;
+  /** Ce que la boutique dit au livreur de cette commande. */
+  consigne?: string | null;
   statut_paiement: string;
   total: number;
   /** Il règle la boutique, par chèque ou virement (…_paiement_a_echeance) : le livreur ne demande rien. */
@@ -62,6 +64,7 @@ function colisEnTexte(c: ColisTournee, rang: number): string {
     `${rang}. ${c.nom}`,
     telephoneLisible(c.telephone),
     [c.ligne1, c.ligne2, lieu].filter(Boolean).join(", "),
+    c.consigne ? `À savoir : ${c.consigne}` : null,
     c.note_client?.trim() ? `Note : ${c.note_client.trim().replace(/\s+/g, " ")}` : null,
     somme > 0 ? `À encaisser : ${formatePrix(somme)}` : rienAEncaisser(c),
     c.a_reprendre ? `À reprendre au client : ${c.a_reprendre}. Sans elle, ne pas remettre le colis.` : null,

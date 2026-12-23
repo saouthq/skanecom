@@ -377,6 +377,8 @@
 .bo-autres li > :last-child { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
 .bo-adresse { font-style: normal; color: var(--ui-texte-2); margin-block-start: .625rem; line-height: 1.6; }
 .bo-note-client { margin-block-start: .875rem; padding: .625rem .75rem; border-radius: var(--ui-r); background: var(--ui-ambre-fond); color: #78350F; font-size: .8125rem; }
+/* Ce que la boutique dit au livreur : la même note, sans l'ambre du client. */
+.bo-consigne { background: var(--ui-survol); color: var(--ui-texte); overflow-wrap: anywhere; }
 .bo-note-client strong { display: block; font-weight: 600; margin-block-end: .125rem; }
 .bo-role { margin-block-start: .875rem; }
 
@@ -976,6 +978,7 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .bdx-dest-tel { font-size: 17pt; font-weight: 800; letter-spacing: .02em; font-variant-numeric: tabular-nums; margin-block: .5mm 1.5mm !important; }
 .bdx-adresse { font-size: 11.5pt; }
 .bdx-note { margin-block-start: 1.5mm !important; font-style: italic; color: #333; }
+.bdx-consigne { font-style: normal; color: #111; }
 .bdx-bas { display: grid; grid-template-columns: minmax(0, 1fr) 58mm; gap: 5mm; align-items: start; }
 /* À l'écran d'un téléphone (l'impression garde ses deux colonnes) : le contenu au-dessus du montant —
    à côté, il se lisait un mot par ligne. */
@@ -4045,7 +4048,7 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .bo-retractation-texte { flex: 1 1 16rem; display: grid; gap: .25rem; min-inline-size: 0; }
 .bo-retractation-texte h2 { margin: 0; font-size: 1rem; font-weight: 600; }
 .bo-retractation-texte p { margin: 0; }
-.bo-retractation-mot { font-style: italic; color: var(--ui-texte); }
+.bo-retractation-mot { font-style: italic; color: var(--ui-texte); white-space: pre-line; overflow-wrap: anywhere; }
 
 /* ---------------------------------------------------------------------------
    AJOUTER DES DÉCLINAISONS (components/console/AjoutDeclinaisons) — on touche
