@@ -74,6 +74,23 @@ export function comparatif(c: Pick<ContenuSite, "formules" | "droits">): { code:
     .filter((g) => g.lignes.length > 0);
 }
 
+/** Dans quelles formules se trouve une fonction : rien si toutes l'ont (rien à préciser), sinon « Formules
+ *  Pro et Complète ». La page présentait la relance des paniers à tous, le tableau disait non (alpha). */
+export function reserveA(formules: Pick<FormuleSite, "nom" | "droits">[], droits: string[]): string | null {
+  const avec = formules.filter((f) => droits.every((d) => f.droits.includes(d)));
+  if (!avec.length || avec.length === formules.length) return null;
+  const noms = avec.map((f) => f.nom);
+  return noms.length === 1 ? `Formule ${noms[0]}` : `Formules ${noms.slice(0, -1).join(", ")} et ${noms.at(-1)}`;
+}
+
+/** « Combien ça coûte ? » : à partir de quel prix, si la console l'a fixé ; sinon, quand on le dit. */
+export function reponsePrix(formules: Pick<FormuleSite, "nom" | "prix_mensuel_millimes">[]): string {
+  const fixes = formules.filter((f) => f.prix_mensuel_millimes !== null).sort((a, b) => a.prix_mensuel_millimes! - b.prix_mensuel_millimes!);
+  return fixes.length
+    ? `À partir de ${prixFormule(fixes[0].prix_mensuel_millimes)}, avec la formule ${fixes[0].nom}. Le prix de votre formule vous est redit au téléphone, avant de commencer.`
+    : "Un prix par mois, selon la formule. Nous vous le donnons au premier appel, avant de commencer quoi que ce soit.";
+}
+
 // --- Les modèles -----------------------------------------------------------------------------
 
 /** Ce que la page dit d'une structure de vitrine : son nom, et son allure (pas les métiers qu'on lui

@@ -525,6 +525,9 @@ a.tk-boutique:hover { text-decoration: underline; }
 .tk-fiche dt { color: var(--ui-texte-2); }
 .tk-fiche dd { margin: 0; min-inline-size: 0; }
 .tk-coupe { overflow-wrap: anywhere; }
+/* Ce qu'un champ n'a pas gardé, ou la limite qui approche (LimitesTexte). */
+.limite-texte { display: block; margin-block-start: .25rem; }
+.limite-perdue { color: var(--ui-rouge); font-weight: 500; }
 .tk-rappel { padding-block-start: .75rem; border-block-start: 1px solid var(--ui-bord-leger); }
 .tk-rappel-rang { display: flex; gap: .5rem; align-items: center; }
 .tk-rappel-rang .entree { min-inline-size: 0; flex: 1 1 auto; }

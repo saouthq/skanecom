@@ -201,6 +201,7 @@ body.sp {
 }
 .sp-atout h3 { font-size: 1.125rem; font-weight: 600; letter-spacing: -.01em; line-height: 1.3; }
 .sp-atout p { margin-block-start: .5rem; color: var(--sp-encre-2); font-size: .9688rem; }
+.sp-atout .sp-atout-formule { margin-block-start: .75rem; color: var(--sp-accent); font-size: .875rem; font-weight: 500; }
 
 /* --- Google : la section à l'encre ------------------------------------------- */
 .sp-section-encre { background: var(--sp-nuit); color: #F4F3F8; }
