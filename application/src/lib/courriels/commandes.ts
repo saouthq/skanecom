@@ -54,6 +54,8 @@ export type CourrielDu = {
     /** Un échange : la commande d'où vient la pièce, et celles que le client rend au livreur. */
     echange_de?: string | null;
     a_rendre?: { nom: string; libelle: string | null; quantite: number }[] | null;
+    /** Remplacée sans être reprise (…_echange_sans_reprise). */
+    gardee?: boolean;
     /** … et ce qu'on lui rend, la nouvelle pièce coûtant moins (…_argent_a_rendre). */
     rendu?: RenduDit | null;
     /** La facture au nom d'une société : demandée, faite, remise. */
@@ -131,8 +133,9 @@ function encarts(e: CourrielDu): NonNullable<Contenu["encarts"]> {
     }
   }
   if (c.echange_de && c.a_rendre?.length && ["confirmee", "expediee"].includes(e.evenement)) {
-    sortie.push({ titre: tc().echange.aRendre, lignes: c.a_rendre.map((p) => `${p.quantite} × ${p.nom}${p.libelle ? ` · ${p.libelle}` : ""}`) });
+    sortie.push({ titre: tc().echange.aRendre(retrait), lignes: c.a_rendre.map((p) => `${p.quantite} × ${p.nom}${p.libelle ? ` · ${p.libelle}` : ""}`) });
   }
+  if (c.echange_de && c.gardee && ["confirmee", "expediee"].includes(e.evenement)) sortie.push({ titre: tc().echange.gardee, lignes: [tc().echange.gardeeTexte(retrait)] });
   if (c.echange_de && c.total_millimes === 0) {
     if (c.rendu && e.evenement !== "annulee") sortie.push({ titre: tc().encartPaiement, lignes: [phraseRendu(c.rendu, retrait, e.evenement === "livree")] });
     else if (e.evenement !== "annulee" && e.evenement !== "livree") sortie.push({ titre: tc().encartPaiement, lignes: [tc().echange.rien] });

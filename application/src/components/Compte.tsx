@@ -745,8 +745,9 @@ export function ResumeCommande({ c }: { c: CommandeMienne }) {
         </p>
       ) : null}
       {c.a_rendre?.length && ["confirmee", "expediee"].includes(c.statut) ? (
-        <p className="compte-suite" data-genre="changement">{t.suites.aRendre(c.a_rendre.map((p) => `${p.quantite} × ${p.nom}${p.libelle ? ` · ${p.libelle}` : ""}`).join(", "))}</p>
+        <p className="compte-suite" data-genre="changement">{t.suites.aRendre(c.a_rendre.map((p) => `${p.quantite} × ${p.nom}${p.libelle ? ` · ${p.libelle}` : ""}`).join(", "), retrait)}</p>
       ) : null}
+      {c.gardee && ["confirmee", "expediee"].includes(c.statut) ? <p className="compte-suite" data-genre="changement">{t.suites.gardee(retrait)}</p> : null}
       {c.rendu && !["annulee", "refusee"].includes(c.statut) ? <p className="compte-suite" data-genre="changement">{phraseRendu(c.rendu, retrait, c.statut === "livree")}</p> : null}
     </>
   );

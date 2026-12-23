@@ -48,6 +48,7 @@ describe("les pièces d'un échange", () => {
     expect(etatPieceRendue(p({ remis_en_stock: true }), "livree")).toBe("revenue, remise en vente");
     expect(etatPieceRendue(p(), "livree")).toBe("revenue, pas remise en vente");
     expect(etatPieceRendue(p({ note: "jamais revenue" }), "livree")).toBe("jamais revenue");
+    expect(etatPieceRendue(p({ gardee: true }), "expediee")).toBe("le client la garde, rien à reprendre");
   });
   test("les mêmes raisons qu'un retour", () => expect(RAISONS_RETOUR.map(([c]) => c)).toEqual(["taille", "defaut", "erreur", "avis", "autre"]));
 });
@@ -65,6 +66,10 @@ describe("ce que l'écran d'échange envoie, relu", () => {
       ecart: { cadeau: true, mode: "especes" }, simuler: false, a_encaisser: 7000, a_rendre: -1 })).toEqual({
       p_cle: "c-1", p_lignes: [{ ligne_id: A, quantite: 2, remettre: true }], p_contre: [{ variante_id: B, quantite: 1 }], p_raison: "taille", p_note: null,
       p_remise: { mode: "envoi", piece: "livreur", frais: true, lieu: A }, p_ecart: { cadeau: true, mode: "especes" }, p_simuler: false, p_encaisser_attendu: 7000, p_rendre_attendu: null });
+  });
+  test("le client garde l'ancienne (une assiette cassée) : « garde » passe, un mot inconnu non", () => {
+    expect(lireEchange({ remise: { mode: "envoi", piece: "garde" } }).p_remise).toEqual({ mode: "envoi", piece: "garde", frais: false });
+    expect(lireEchange({ remise: { mode: "envoi", piece: "jetee" } }).p_remise.piece).toBe("la");
   });
   test("un refus : notre phrase, celle de la base, ou la nôtre par défaut", () => {
     expect(messageEchange("contre", "x")).toBe("Choisissez la pièce donnée à la place.");

@@ -1285,6 +1285,8 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 .bo-cloture .bo-retours { margin-block: .25rem .75rem; }
 .sav-cloture-resolue .bo-boutons, .sav-cloture-refusee .bo-boutons { margin-block-start: .875rem; }
 .sav-ou { margin-block: 1rem .5rem; }
+.sav-remplacer { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin-block: 1rem .25rem; }
+.sav-remplacer .aide { flex: 1 1 16rem; margin: 0; }
 .sav-noter { display: flex; align-items: flex-end; gap: .5rem; }
 .sav-noter .champ { margin: 0; }
 

@@ -1114,7 +1114,7 @@ if (joue("quincaillerie")) {
     await page.locator(".devis-envoyee").waitFor({ timeout: 8000 });
     const numero = (await page.locator(".devis-envoyee h2").innerText()).match(/DEV-\d+/)?.[0] ?? "";
     verifie(/^DEV-\d{5}$/.test(numero), `la demande part (${numero}), le panier devient une demande`);
-    verifie(await courrielRecu("gerant@quincaillerie.test", `Demande de devis ${numero} de Atelier Hédi`), "et le gérant reçoit la liste par e-mail, sans ouvrir son backoffice");
+    verifie(await courrielRecu("gerant@quincaillerie.test", `Demande de devis ${numero} d'Atelier Hédi`), "et le gérant reçoit la liste par e-mail, sans ouvrir son backoffice");
     await previensEquipe(false);
     await capture(page, "quincaillerie-devis-envoye");
     // La boutique chiffre et envoie (clé de service de l'API locale, comme le ferait le backoffice).
@@ -1951,10 +1951,27 @@ if (joue("suites")) {
       verifie(await gerante.locator(".sav-photos img").evaluate((i) => i.complete && i.naturalWidth > 0), "et voit la photo");
       await capture(gerante, `suites-${vue}-sav-fiche`);
       await sansDebord(gerante, "la demande");
-      await clic(gerante, gerante.locator(".sav-clore summary", { hasText: "Résolue" }));
-      await gerante.locator(".sav-clore details[open] input[value=echange]").check();
-      await envoie(gerante, gerante.getByRole("button", { name: "Enregistrer : résolue" }));
-      verifie(await gerante.locator(".sav-suite a[href$='#echange']").count() === 1, "« Échangé » : un lien mène à l'échange sur la commande");
+      // Deux forets neufs, sans reprendre les tordus (bêta, Slim S012) : l'échange se remplit seul, et clôt la demande.
+      await clic(gerante, gerante.getByRole("link", { name: "Envoyer une pièce neuve" }));
+      const e = gerante.locator("#echange");
+      await e.getByRole("button", { name: "Enregistrer l'échange" }).waitFor({ timeout: 10000 });
+      verifie(await e.getByLabel("Pourquoi").inputValue() === "defaut" && await e.getByLabel(/^Pièces rendues/).first().inputValue() === "2", "deux pièces, la même, pour un défaut : déjà rempli");
+      await clic(gerante, e.getByText("À retirer au magasin"));
+      await clic(gerante, e.getByText("la garde, ou la jette"));
+      await pause(900);
+      await capture(gerante, `suites-${vue}-sans-reprise`);
+      await sansDebord(gerante, "l'échange sans reprise");
+      await clic(gerante, e.getByRole("button", { name: "Enregistrer l'échange" }));
+      await gerante.waitForURL(/fait=echange/, { timeout: 15000 });
+      await gerante.waitForLoadState("networkidle");
+      const neuve = new URL(gerante.url()).pathname.split("/").pop();
+      verifie(/2 × .* : le client la garde, rien à reprendre/.test(await plat(gerante.locator("main").first())), `la commande ${neuve} dit que rien n'est à reprendre`);
+      await gerante.goto(`${C}/gestion/quincaillerie-demo/sav/${sav}`, { waitUntil: "networkidle" });
+      const close = await plat(gerante.locator("main").first());
+      verifie(/Résolue : échangé/.test(close) && close.includes(neuve) && /le client garde l'ancienne/.test(close), "la demande s'est close seule : échangée, avec sa commande");
+      await mesCommandes(Q);
+      verifie(/Vous gardez l'ancienne pièce/.test(await plat(carte(neuve))), "et le client lit qu'il n'a rien à rapporter");
+      await capture(cliente, `suites-${vue}-sans-reprise-client`);
     });
 
     await etape("Aramex ne livre pas à l'Aïd : la boutique coche la fête, ajoute son inventaire", async () => {

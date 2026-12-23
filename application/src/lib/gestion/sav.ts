@@ -68,7 +68,7 @@ export type RetourSav = {
   /** La part réglée avec un avoir. */
   par_avoir_millimes: number;
   en_catalogue: boolean;
-  faits: { quantite: number; remis_en_stock: boolean; mode: string; montant_millimes: number; le: string; autres: boolean; echange?: string;
+  faits: { quantite: number; remis_en_stock: boolean; /** Remplacée sans être reprise. */ gardee?: boolean; mode: string; montant_millimes: number; le: string; autres: boolean; echange?: string;
     avoir?: { code: string; fin: string | null; solde_millimes: number } }[];
 };
 

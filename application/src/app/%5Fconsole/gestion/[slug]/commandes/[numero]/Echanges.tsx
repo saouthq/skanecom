@@ -39,7 +39,7 @@ function PiecesRendues({ e, slug, ici, peutRanger }: { e: EchangeLu; slug: strin
 
 /** Tout remettre comme avant, ou garder la pièce rendue et rendre l'argent. */
 function SuiteEchange({ e, slug, ici, id }: { e: EchangeLu; slug: string; ici: string; id: string }) {
-  const chezElle = e.rendues.every((p) => p.attendue);
+  const chezElle = e.rendues.every((p) => p.attendue || p.gardee);
   return (
     <form action={`${adresse(slug, e.numero)}/action`} method="post" className="bo-suite-echange">
       <input type="hidden" name="action" value="annuler-echange" />
@@ -82,7 +82,7 @@ export function CarteEchange({ e, slug, peutRanger, peutAnnuler }: { e: EchangeL
       <h2 id="t-echange" className="carte-titre-icone"><Icone nom="echange" /> Échange de la commande <Link href={adresse(slug, e.origine)}>{e.origine}</Link></h2>
       {fini ? <p className="aide">Il a été annulé : le client garde sa première pièce, ou elle lui a été remboursée. La commande d&apos;origine le raconte.</p> : (
         <>
-          <p className="bo-echange-ligne"><span className="discret">Le client rend</span></p>
+          <p className="bo-echange-ligne"><span className="discret">{e.rendues.every((p) => p.gardee) ? "Remplacée" : "Le client rend"}</span></p>
           <PiecesRendues e={e} slug={slug} ici={e.numero} peutRanger={peutRanger} />
           <p className="bo-echange-ligne"><span className="discret">Et l&apos;argent</span> {phraseEcart(e)}</p>
         </>

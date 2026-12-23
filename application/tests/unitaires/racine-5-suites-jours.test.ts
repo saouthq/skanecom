@@ -3,7 +3,7 @@ import { FERIES_FIXES, ecrisFermetures, estFerme, jourHegire, lisFermetures, per
 import { fenetreLivraison } from "@/lib/livraison";
 import { motsDIci } from "@/lib/mots-dici";
 import { arretDeLEquipe, relancesDites } from "@/lib/console/attente";
-import { attendSonColis, boutiqueTarde, ditNonRecue, jourDit, momentDit, phraseChangement, phraseDemande, phraseFacture, phraseRendu, type DemandeDite } from "@/lib/suites";
+import { attendSonColis, boutiqueTarde, ditNonRecue, jourDit, momentDit, phraseChangement, phraseDemande, phraseEcartVersion, phraseFacture, phraseRendu, type DemandeDite } from "@/lib/suites";
 
 /* Ce que le client lit après sa commande (la facture, ce qui a changé, ce qu'il a dit) ; les jours où l'on ne livre
    pas ; et les mots d'ici que la recherche traduit. */
@@ -134,6 +134,13 @@ describe("ce que le client lit sous sa commande", () => {
     expect(d({ ...e, traitee_le: fait, issue: "acceptee" })).toEndWith("C'est accepté.");
     expect(d({ ...e, traitee_le: fait, issue: "refusee" })).toEndWith("La boutique n'a pas pu l'accepter.");
     expect(d({ genre: "echange", traitee_le: fait })).toBe("Le 28 décembre, vous avez demandé un échange : .");
+  });
+  test("avant de demander un échange, ce que coûte l'autre version (bêta, Hajer H024)", () => {
+    const e = (ecart: number | undefined, quantite = 1) => { const x = phraseEcartVersion(ecart, quantite); return x && clair(x); };
+    expect(e(undefined)).toBeNull();
+    expect(e(0, 3)).toBe("Même prix.");
+    expect(e(15_000, 2)).toBe("30,000 TND de plus, à payer à la remise de la nouvelle pièce.");
+    expect(e(-10_000, 2)).toBe("20,000 TND de moins : la boutique vous dit comment elle vous les rend.");
   });
 });
 

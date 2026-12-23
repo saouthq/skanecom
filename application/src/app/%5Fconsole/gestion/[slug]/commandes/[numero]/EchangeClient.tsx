@@ -24,8 +24,8 @@ export type LigneEchangeable = { ligne_id: string; nom: string; libelle: string 
 type Rendue = { quantite: number; remettre: boolean };
 type Contre = { variante_id: string; quantite: number; nom: string; libelle: string | null; stock: number };
 type Mode = "place" | "envoi" | "retrait";
-/** Ce que le client a demandé depuis son compte : la pièce, et la version voulue. */
-export type SouhaitEchange = { ligne_id: string; variante_id: string | null; quantite: number } | null;
+/** Ce que le client a demandé depuis son compte : la pièce, et la version voulue. `defaut` : venu d'une demande de SAV, la même pièce, neuve. */
+export type SouhaitEchange = { ligne_id: string; variante_id: string | null; quantite: number; defaut?: boolean } | null;
 
 const uneCle = () => (typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-echange`);
 
@@ -38,10 +38,10 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
     quantite: souhait ? (souhait.ligne_id === l.ligne_id ? Math.min(l.reste, souhait.quantite) : 0) : lignes.length === 1 ? 1 : 0, remettre: l.en_catalogue,
   }])));
   const [contre, setContre] = useState<Contre[]>([]);
-  const [raison, setRaison] = useState(souhait ? "taille" : "");
+  const [raison, setRaison] = useState(souhait ? (souhait.defaut ? "defaut" : "taille") : "");
   const [note, setNote] = useState("");
   const [mode, setMode] = useState<Mode>(etat.envoi ? "envoi" : "place");
-  const [piece, setPiece] = useState<"la" | "livreur">("livreur");
+  const [piece, setPiece] = useState<"la" | "livreur" | "garde">("livreur");
   const [frais, setFrais] = useState(false);
   const [cadeau, setCadeau] = useState(false);
   const [rendreMode, setRendreMode] = useState("");
@@ -51,6 +51,15 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
   const [envoi, setEnvoi] = useState(false);
   const [catalogue, setCatalogue] = useState<ProduitSaisie[] | null>(null);
   const [cherche, setCherche] = useState<string | null>(null);
+  const boite = useRef<HTMLDivElement>(null);
+  // « Enregistrez l'échange », « Échangez-la », un lien du SAV : le formulaire s'ouvre, sans un second geste (bêta, Slim S024).
+  useEffect(() => {
+    const ouvre = () => { setOuvert(true); window.requestAnimationFrame(() => boite.current?.scrollIntoView({ block: "start" })); };
+    if (window.location.hash === "#echange") ouvre();
+    const clic = (e: MouseEvent) => { if ((e.target as Element | null)?.closest?.('a[href$="#echange"]')) ouvre(); };
+    document.addEventListener("click", clic);
+    return () => document.removeEventListener("click", clic);
+  }, []);
   // Une clé par échange voulu : renvoyé tel quel (double clic, réseau coupé), il ne s'enregistre qu'une fois.
   const cle = useRef<string | null>(null);
 
@@ -77,6 +86,11 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
     const produits = new Set(etat.pieces.filter((p) => (rendues[p.ligne_id]?.quantite ?? 0) > 0).map((p) => p.produit_id));
     return (catalogue ?? []).filter((p) => produits.has(p.id));
   }, [catalogue, etat.pieces, rendues]);
+  // La même pièce, neuve : ce qu'on envoie quand la première est arrivée cassée (bêta, Slim S012).
+  const neuves = useMemo(() => {
+    const rendus = new Set(etat.pieces.filter((p) => (rendues[p.ligne_id]?.quantite ?? 0) > 0).map((p) => p.variante_id));
+    return memes.flatMap((p) => p.variantes.filter((v) => rendus.has(v.id)).map((v) => ({ p, v })));
+  }, [memes, etat.pieces, rendues]);
   const references = useMemo(() => new Map((catalogue ?? []).flatMap((p) => p.variantes.map((v) => [v.sku.toUpperCase(), v.id] as const))), [catalogue]);
   const articleDuCode = useArticleDuCode(`/gestion/${slug}/produits/code`, references);
   const trouves = useMemo(() => {
@@ -87,9 +101,9 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
     return [...tous.filter(({ v }) => v.id === duCode), ...tous.filter(({ p, v }) => v.id !== duCode && `${p.nom} ${p.marque ?? ""} ${v.sku} ${v.libelle ?? ""}`.toLowerCase().includes(q))].slice(0, 6);
   }, [catalogue, cherche, articleDuCode]);
 
-  function donne(p: ProduitSaisie, v: ProduitSaisie["variantes"][number]) {
+  function donne(p: ProduitSaisie, v: ProduitSaisie["variantes"][number], quantite = 1) {
     change();
-    setContre((c) => (c.some((x) => x.variante_id === v.id) ? c : [...c, { variante_id: v.id, quantite: 1, nom: p.nom, libelle: v.libelle, stock: v.stock }]));
+    setContre((c) => (c.some((x) => x.variante_id === v.id) ? c : [...c, { variante_id: v.id, quantite, nom: p.nom, libelle: v.libelle, stock: v.stock }]));
     setCherche(null);
   }
   const scanne = (code: string): Lecture => {
@@ -109,6 +123,8 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
     remise: { mode, piece: mode === "place" ? "la" : piece, frais: mode === "envoi" && frais, ...(lieu ? { lieu } : {}) },
     ecart: { cadeau, mode: rendreMode },
   }), [rendues, contre, mode, piece, frais, lieu, cadeau, rendreMode]);
+  /** Cassée, il ne la rend pas : on remplace, sans rien reprendre. */
+  const gardee = mode !== "place" && piece === "garde";
   const complet = corps.rendues.length > 0 && corps.contre.length > 0;
   const enPartie = JSON.stringify([corps.rendues, corps.contre, corps.remise, cadeau]);
 
@@ -164,11 +180,11 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
 
   const ecart = vu ? vu.sous_total_millimes - vu.credit_millimes : 0;
   return (
-    <div className="bo-echange" id="echange" role="group" aria-labelledby="bo-echange-titre">
+    <div className="bo-echange" id="echange" ref={boite} role="group" aria-labelledby="bo-echange-titre">
       <p id="bo-echange-titre" className="bo-echange-titre"><b>Échanger une pièce</b></p>
 
       <fieldset className="bo-echange-bloc">
-        <legend>{prenom} rend</legend>
+        <legend>{gardee ? "À remplacer" : `${prenom} rend`}</legend>
         <ul className="bo-retour-lignes" role="list">
           {lignes.map((l) => {
             const r = rendues[l.ligne_id];
@@ -176,7 +192,7 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
               <li key={l.ligne_id}>
                 <span className="bo-retour-nom"><b>{l.nom}{l.libelle ? ` · ${l.libelle}` : ""}</b><span className="discret">{l.reste} chez le client</span></span>
                 <label className="bo-retour-qte">
-                  <span>Revient</span>
+                  <span>{gardee ? "Remplacée" : "Revient"}</span>
                   <input type="number" inputMode="numeric" min={0} max={l.reste} value={r.quantite} aria-label={`Pièces rendues : ${l.nom}`}
                     onChange={(e) => { change(); const q = Math.min(l.reste, Math.max(0, Math.floor(Number(e.target.value) || 0))); setRendues((x) => ({ ...x, [l.ligne_id]: { ...x[l.ligne_id], quantite: q } })); }} />
                 </label>
@@ -222,12 +238,18 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
           </ul>
         ) : null}
         {!catalogue ? <p className="discret text-petit" role="status">Chargement des articles…</p> : choisies.length === 0 ? <p className="discret text-petit">Dites d&apos;abord ce qui revient.</p> : null}
+        {neuves.filter(({ v }) => !contre.some((c) => c.variante_id === v.id)).map(({ p, v }) => (
+          <button key={v.id} type="button" className="btn btn-second btn-petit bo-modif-ajouter" disabled={v.stock <= 0}
+            onClick={() => donne(p, v, choisies.filter((l) => etat.pieces.some((x) => x.ligne_id === l.ligne_id && x.variante_id === v.id)).reduce((s, l) => s + rendues[l.ligne_id].quantite, 0) || 1)}>
+            <Icone nom="colis" taille={14} /> La même, neuve{neuves.length > 1 ? ` : ${p.nom}${v.libelle ? ` · ${v.libelle}` : ""}` : ""} <span className="discret">({v.stock > 0 ? `${v.stock} en stock` : "épuisée"})</span>
+          </button>
+        ))}
         {memes.map((p) => (p.variantes.length > 1 ? (
           <label key={p.id} className="champ">
             <span>{p.nom} : une autre version</span>
             <select className="entree" value="" onChange={(e) => { const v = p.variantes.find((x) => x.id === e.target.value); if (v) donne(p, v); }}>
               <option value="">Choisir…</option>
-              {p.variantes.map((v) => (
+              {p.variantes.filter((v) => !neuves.some((n) => n.v.id === v.id)).map((v) => (
                 <option key={v.id} value={v.id} disabled={v.stock <= 0}>{v.libelle ?? v.sku} : {v.stock > 0 ? `${v.stock} en stock` : "épuisé"}</option>
               ))}
             </select>
@@ -286,6 +308,7 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
           <div className="bo-echange-choix">
             <label><input type="radio" name="echange-piece" checked={piece === "livreur"} onChange={() => { change(); setPiece("livreur"); }} /> <span><b>{mode === "envoi" ? "Le livreur la reprend en livrant" : "Le client la rapporte en venant"}</b> : elle entrera en stock à son retour</span></label>
             <label><input type="radio" name="echange-piece" checked={piece === "la"} onChange={() => { change(); setPiece("la"); }} /> <span><b>Elle est déjà chez vous</b></span></label>
+            <label><input type="radio" name="echange-piece" checked={piece === "garde"} onChange={() => { change(); setPiece("garde"); }} /> <span><b>{prenom} la garde, ou la jette</b> : rien à reprendre, rien ne revient en stock</span></label>
           </div>
         </fieldset>
       ) : null}

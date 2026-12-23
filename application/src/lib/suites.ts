@@ -34,10 +34,13 @@ export type SuitesClient = {
   /** La boutique a essayé de l'appeler pour confirmer, sans le joindre. */
   appel_manque?: string | null;
   /** L'échange, s'il se demande encore : jusqu'à quand, et les autres versions en stock de chaque ligne. */
-  echange_possible?: { jusqu_a: string; versions: Record<string, { id: string; libelle: string }[]> } | null;
+  echange_possible?: { jusqu_a: string; versions: Record<string, { id: string; libelle: string; /** Sa différence de prix avec la pièce achetée, par pièce. */ ecart_millimes?: number }[]>;
+    /** Combien de pièces de chaque ligne il peut encore échanger. */ restes?: Record<string, number> } | null;
   /** Cette commande EST un échange : d'où vient la pièce, ce qu'il reste à rendre au livreur. */
   echange_de?: string | null;
   a_rendre?: { nom: string; libelle: string | null; quantite: number }[] | null;
+  /** Remplacée sans être reprise : il garde l'ancienne. */
+  gardee?: boolean;
   /** … et ce que la boutique lui rend, la nouvelle pièce coûtant moins (…_argent_a_rendre). */
   rendu?: RenduDit | null;
   /** Les échanges faits sur cette commande. */
@@ -77,6 +80,14 @@ export function phraseRendu(r: RenduDit, retrait: boolean, fait: boolean): strin
   const x = t.suites.rendu;
   const comment = r.mode === "avoir" ? x.avoir(r.code) : x.comment[r.mode === "especes" && !retrait ? "livreur" : r.mode] ?? "";
   return (fait ? x.fait : x.aRendre)(formatePrix(r.montant_millimes), comment);
+}
+
+/** Avant de demander un échange : ce que coûte l'autre version (bêta, Hajer H024). « Même prix. », « 20,000 TND de moins : … ». */
+export function phraseEcartVersion(ecart: number | undefined, quantite: number): string | null {
+  if (ecart === undefined) return null;
+  const x = t.suites.dire.echange;
+  const somme = Math.abs(ecart) * quantite;
+  return somme === 0 ? x.memePrix : (ecart > 0 ? x.enPlus : x.enMoins)(formatePrix(somme));
 }
 
 /** Ce qui a changé, et ce qu'elle porte maintenant (bêta, Hajer H021) : « La boutique a changé l'adresse le 28 décembre.

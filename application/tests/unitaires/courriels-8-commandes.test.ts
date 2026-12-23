@@ -588,7 +588,7 @@ describe("ce qui suit la commande (…_demandes_client, …_client_prevenu, …_
     expect(lit("confirmee").texte).toContain("1 × Valise cabine · Noir");
     expect(lit("confirmee").texte).toContain("2 × Trousse");
     expect(lit("confirmee").texte).toContain("Même prix : vous n'avez rien à payer.");
-    expect(lit("confirmee").texte).toContain("Déjà payé avec la pièce rendue");
+    expect(lit("confirmee").texte).toContain("Déjà payé avec l'ancienne pièce");
     expect(lit("confirmee", { mode_livraison: "retrait" }).texte).toContain("Nous vous dirons quand venir la chercher.");
     expect(lit("expediee").sujet).toContain("est en route");
     const magasin = { nom: "Sfax", adresse: "Route de Tunis", ville: "Sfax", horaires: null, telephone: null } as unknown as Commande["magasin"];

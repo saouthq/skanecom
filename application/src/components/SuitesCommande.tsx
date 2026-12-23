@@ -4,7 +4,7 @@ import { useId, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import { previensEquipe } from "@/lib/prevenir-equipe";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
-import { jourDit, momentDit, phraseChangement, phraseDemande, phraseFacture, type GenreDemande, type SuitesClient } from "@/lib/suites";
+import { jourDit, momentDit, phraseChangement, phraseDemande, phraseEcartVersion, phraseFacture, type GenreDemande, type SuitesClient } from "@/lib/suites";
 
 /* ============================================================================
    CE QUI SUIT LA COMMANDE — sous « Mes commandes » et au suivi sans compte :
@@ -60,6 +60,7 @@ export function DireALaBoutique({ numero, telephone, lignes, s, surDemande }: {
   const echangeables = lignes.filter((l) => l.id in versions);
   const [ligne, setLigne] = useState("");
   const [voulue, setVoulue] = useState("");
+  const [combien, setCombien] = useState(0);
   const [envoi, setEnvoi] = useState(false);
   const [refus, setRefus] = useState<string | null>(null);
   const id = useId();
@@ -75,7 +76,7 @@ export function DireALaBoutique({ numero, telephone, lignes, s, surDemande }: {
     const choisie = ligne || (echangeables.length === 1 ? echangeables[0].id : "");
     const r = await fetch("/commande/dire", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ numero, ...(telephone ? { telephone } : {}), genre, message: mot, ...(genre === "echange" ? { ligne_id: choisie, variante_id: voulue === "autre" ? null : voulue || null } : {}) }),
+      body: JSON.stringify({ numero, ...(telephone ? { telephone } : {}), genre, message: mot, ...(genre === "echange" ? { ligne_id: choisie, variante_id: voulue === "autre" ? null : voulue || null, quantite: combien || 1 } : {}) }),
     }).then((y) => y.json() as Promise<{ ok: boolean; raison?: string }>).catch(() => ({ ok: false, raison: "erreur" }));
     setEnvoi(false);
     if (!r.ok) { setRefus(x.refus[r.raison ?? "erreur"] ?? x.refus.erreur); return; }
@@ -98,6 +99,9 @@ export function DireALaBoutique({ numero, telephone, lignes, s, surDemande }: {
   const f = x[ouvert];
   const choisie = echangeables.find((l) => l.id === ligne) ?? (echangeables.length === 1 ? echangeables[0] : undefined);
   const choix = choisie ? versions[choisie.id] ?? [] : [];
+  // Deux housses achetées : une, ou les deux ? (bêta, Hajer H024). Rien de proposé d'office : il répond.
+  const reste = choisie ? s.echange_possible?.restes?.[choisie.id] ?? choisie.quantite ?? 1 : 1;
+  const ecart = phraseEcartVersion(choix.find((v) => v.id === voulue)?.ecart_millimes, combien || 1);
   // À écrire : un message, ou l'échange contre autre chose que ce qui est en stock.
   const libre = ouvert === "message" || (ouvert === "echange" && choisie !== undefined && (choix.length === 0 || voulue === "autre"));
   return (
@@ -109,12 +113,21 @@ export function DireALaBoutique({ numero, telephone, lignes, s, surDemande }: {
           {echangeables.length > 1 ? (
             <div className="champ">
               <label htmlFor={`${id}-piece`}>{x.echange.quelle}</label>
-              <select id={`${id}-piece`} value={ligne} required onChange={(e) => { setLigne(e.target.value); setVoulue(""); }} autoFocus>
+              <select id={`${id}-piece`} value={ligne} required onChange={(e) => { setLigne(e.target.value); setVoulue(""); setCombien(0); }} autoFocus>
                 <option value="" disabled>…</option>
                 {echangeables.map((l) => <option key={l.id} value={l.id}>{l.produit_nom}{l.variante_libelle ? ` · ${l.variante_libelle}` : ""}</option>)}
               </select>
             </div>
           ) : <p className="legende">{echangeables[0]?.produit_nom}{echangeables[0]?.variante_libelle ? ` · ${echangeables[0].variante_libelle}` : ""}</p>}
+          {reste > 1 ? (
+            <div className="champ">
+              <label htmlFor={`${id}-combien`}>{x.echange.combien} <span className="legende">{x.echange.combienSur(reste)}</span></label>
+              <select id={`${id}-combien`} value={combien || ""} required onChange={(e) => setCombien(Number(e.target.value))}>
+                <option value="" disabled>…</option>
+                {Array.from({ length: Math.min(reste, 50) }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
+              </select>
+            </div>
+          ) : null}
           {choisie && choix.length ? (
             <div className="champ">
               <label htmlFor={`${id}-contre`}>{x.echange.contre}</label>
@@ -123,6 +136,7 @@ export function DireALaBoutique({ numero, telephone, lignes, s, surDemande }: {
                 {choix.map((v) => <option key={v.id} value={v.id}>{v.libelle}</option>)}
                 <option value="autre">{x.echange.autre}</option>
               </select>
+              {ecart ? <p className="legende" role="status">{ecart}</p> : null}
             </div>
           ) : choisie ? <p className="legende">{x.echange.aucune}</p> : null}
         </>

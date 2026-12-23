@@ -9,7 +9,7 @@ import { formatePrix } from "@/lib/prix";
    ========================================================================== */
 
 export type PieceEchange = { nom: string; libelle: string | null; quantite: number };
-export type PieceRendue = PieceEchange & { id: string; attendue: boolean; remis_en_stock: boolean; en_catalogue: boolean; note: string | null };
+export type PieceRendue = PieceEchange & { id: string; attendue: boolean; /** Remplacée sans être reprise (…_echange_sans_reprise). */ gardee?: boolean; remis_en_stock: boolean; en_catalogue: boolean; note: string | null };
 
 /** Un échange, tel que la base le lit (private.echange_lu). */
 export type EchangeLu = {
@@ -71,6 +71,7 @@ export const aRemettre = (e: Pick<EchangeLu, "rendu" | "mode_livraison"> | undef
 
 /** Où en est la pièce que le client rend. */
 export function etatPieceRendue(p: PieceRendue, statut: string): string {
+  if (p.gardee) return "le client la garde, rien à reprendre";
   if (p.attendue) return statut === "livree" ? "le livreur doit vous la rapporter" : "le livreur la reprend en livrant";
   if (p.remis_en_stock) return "revenue, remise en vente";
   return p.note?.includes("jamais revenue") ? "jamais revenue" : "revenue, pas remise en vente";
@@ -121,7 +122,7 @@ export function lireEchange(corps: unknown) {
     p_note: mot(c.note, 300),
     p_remise: {
       mode: ["place", "envoi", "retrait"].includes(String(remise.mode)) ? String(remise.mode) : "place",
-      piece: remise.piece === "livreur" ? "livreur" : "la",
+      piece: remise.piece === "livreur" || remise.piece === "garde" ? remise.piece : "la",
       frais: remise.frais === true,
       ...(typeof remise.lieu === "string" && ID.test(remise.lieu) ? { lieu: remise.lieu } : {}),
     },

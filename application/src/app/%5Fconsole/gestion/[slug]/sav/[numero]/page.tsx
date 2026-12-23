@@ -26,6 +26,7 @@ import {
   type StatutSav,
   PEUT_TRAITER_SAV,
 } from "@/lib/gestion/sav";
+import { PEUT_SAISIR } from "@/lib/gestion/saisie";
 
 /* ============================================================================
    LA FICHE D'UNE DEMANDE DE SAV — en tête, le geste du moment :
@@ -56,7 +57,7 @@ type Fiche = {
   /** Combien de pièces sont touchées, et les photos que le client a jointes. */
   quantite: number;
   photos: string[];
-  ligne: { quantite: number; prix_unitaire_millimes: number } | null;
+  ligne: { id: string; quantite: number; prix_unitaire_millimes: number } | null;
   /** Ce qui reste à rendre pour cet article, et ce qui l'a déjà été. */
   retour: RetourSav | null;
   commande: { numero: string; cree_le: string; livree_le: string | null; mode_livraison: string; total_millimes: number };
@@ -145,7 +146,8 @@ function FaitsRetour({ faits, commandes, a, commande }: { faits: RetourSav["fait
           <span>
             <b>{direFait(x)}</b>
             <span className="discret">
-              {` · ${x.quantite} pièce${x.quantite > 1 ? "s" : ""} reprise${x.quantite > 1 ? "s" : ""}${x.autres ? ", avec d'autres articles" : ""}`}
+              {x.gardee ? ` · ${x.quantite} pièce${x.quantite > 1 ? "s" : ""} remplacée${x.quantite > 1 ? "s" : ""}, le client garde l'ancienne`
+                : ` · ${x.quantite} pièce${x.quantite > 1 ? "s" : ""} reprise${x.quantite > 1 ? "s" : ""}${x.autres ? ", avec d'autres articles" : ""}`}
               {x.remis_en_stock ? ", remise au stock" : ""}{` · ${JOUR.format(new Date(x.le))}`}
             </span>
             {x.echange ? <> · <Link className="lien" href={`${commandes}/${x.echange}`}>commande {x.echange}</Link></> : null}
@@ -154,6 +156,16 @@ function FaitsRetour({ faits, commandes, a, commande }: { faits: RetourSav["fait
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Cassée à l'arrivée, elle se remplace : le geste d'abord, la demande se clôt avec. */
+function Remplacer({ vers }: { vers: string }) {
+  return (
+    <div className="sav-remplacer">
+      <Link href={vers} className="btn btn-second"><Icone nom="echange" /> Envoyer une pièce neuve</Link>
+      <p className="aide">Avec ou sans reprise de l&apos;ancienne. La demande se clôt toute seule : « échangé ».</p>
+    </div>
   );
 }
 
@@ -254,6 +266,9 @@ export default async function FicheSav({
     : f.issue === "remboursement" && !rembourse ? "remboursement"
     : f.issue === "echange" && !echangee && !rembourse ? "echange" : null;
   const agit = AGIR.includes(boutique.role);
+  // La même pièce, neuve : l'échange s'ouvre sur la commande, déjà rempli ; l'enregistrer clôt cette demande (bêta, Slim S012).
+  const remplacer = f.ligne ? `${commandes}/${encodeURIComponent(f.commande.numero)}?remplacer=${f.ligne.id}&combien=${f.quantite}#echange` : `${commandes}/${encodeURIComponent(f.commande.numero)}#echange`;
+  const remplacable = Boolean(f.retour?.possible && f.retour.reste > 0) && PEUT_SAISIR.includes(boutique.role);
   const nom = f.client?.nom ?? "Le client";
   const prenom = nom.trim().split(/\s+/)[0] ?? nom;
   const telephone = f.client?.telephone ?? null;
@@ -324,6 +339,7 @@ export default async function FicheSav({
                         <button type="submit" className="btn btn-primaire"><Icone nom="coche" /> Prendre en charge</button>
                       </div>
                     </form>
+                    {remplacable ? <Remplacer vers={remplacer} /> : null}
                     <p className="ui-etiquette sav-ou">Ou la clore tout de suite</p>
                     <Clore action={action} statut={f.statut} retour={f.retour} quantite={f.quantite} erreur={rateClore} />
                   </>
@@ -353,6 +369,7 @@ export default async function FicheSav({
                 })()}
                 {agit ? (
                   <>
+                    {remplacable ? <Remplacer vers={remplacer} /> : null}
                     <p className="bo-action-aide">Une fois le problème réglé (ou la demande écartée), dites comment : le client le lit sur son compte.</p>
                     <Clore action={action} statut={f.statut} retour={f.retour} quantite={f.quantite} erreur={rateClore} />
                   </>
@@ -377,7 +394,7 @@ export default async function FicheSav({
                     <span>
                       {manque === "echange" ? "La pièce défectueuse revient, une autre part ?" : `Aucun argent rendu n'est noté sur la commande ${f.commande.numero} : vos chiffres comptent encore cette vente.`}{" "}
                       {manque === "echange"
-                        ? <><Link href={`${commandes}/${f.commande.numero}#echange`}>Échangez-la sur la commande {f.commande.numero}</Link> : la nouvelle pièce y est réservée, le stock et l&apos;écart de prix suivent.</>
+                        ? <><Link href={remplacer}>Échangez-la sur la commande {f.commande.numero}</Link> : la nouvelle pièce y est réservée, le stock et l&apos;écart de prix suivent.</>
                         : <Link href={`${commandes}/${f.commande.numero}#retour`}>Notez ce que vous avez rendu</Link>}
                     </span>
                   </p>

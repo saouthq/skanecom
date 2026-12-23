@@ -127,7 +127,7 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
   const totalTtc = f.total_millimes + parAvoir;
   const recu = convenu?.regle_millimes ?? 0;
   const paye = (f.sur_place && !convenu) || f.statut_paiement === "paye";
-  // Un échange : payé avec la pièce rendue, ce n'est pas une remise ; et pour zéro dinar, personne n'a payé le livreur (bêta, Slim S027).
+  // Un échange : payé avec l'ancienne pièce, ce n'est pas une remise ; et pour zéro dinar, personne n'a payé le livreur (bêta, Slim S027).
   const echange = (le as EtatEchange | null)?.lui ?? null;
   const ecartRendu = echange && f.total_millimes === 0 ? echange.rendu?.montant_millimes ?? 0 : 0;
   const payeLe = DATE.format(new Date(f.livree_le ?? f.cree_le));
@@ -240,7 +240,7 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
           ) : null}
           {remiseLots > 0 ? <div><dt>Packs</dt><dd><Prix millimes={-remiseLots} /></dd></div> : null}
           {f.remise_millimes > parAvoir ? (
-            <div><dt>{echange ? "Payé avec la pièce rendue" : f.code_promo ? `Code ${f.code_promo}` : "Remise"}</dt><dd><Prix millimes={-f.remise_millimes - ecartRendu} /></dd></div>
+            <div><dt>{echange ? "Payé avec l'ancienne pièce" : f.code_promo ? `Code ${f.code_promo}` : "Remise"}</dt><dd><Prix millimes={-f.remise_millimes - ecartRendu} /></dd></div>
           ) : null}
           {f.sur_place ? null : retrait ? (
             <div><dt>{f.retrait?.nom ? `Retrait · ${f.retrait.nom}` : "Retrait en magasin"}</dt><dd>Gratuit</dd></div>

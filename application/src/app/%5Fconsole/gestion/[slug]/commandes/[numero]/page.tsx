@@ -437,7 +437,7 @@ const DEBUTS_ECHANGE: [string, string][] = [
 ];
 const debutEchange = (c: string | null) => DEBUTS_ECHANGE.find(([d]) => c?.startsWith(d)) ?? null;
 
-function libelleEvenement(e: Fiche["historique"][number], retrait: boolean, f: Pick<Fiche, "origine" | "canal" | "sur_place" | "reglement"> & { echange?: boolean }): string {
+function libelleEvenement(e: Fiche["historique"][number], retrait: boolean, f: Pick<Fiche, "origine" | "canal" | "sur_place" | "reglement"> & { echange?: boolean; rien?: boolean }): string {
   if (e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT)) return "Nom ou adresse corrigés par le client";
   if (e.commentaire?.startsWith(LIEU_CHANGE)) return "Lieu changé";
   const change = CHANGE.exec(e.commentaire ?? "");
@@ -456,7 +456,7 @@ function libelleEvenement(e: Fiche["historique"][number], retrait: boolean, f: P
   switch (e.apres) {
     case "confirmee": return "Confirmée";
     case "expediee": return retrait ? "Prête au retrait" : "Expédiée";
-    case "livree": return f.reglement ? (retrait ? "Retirée, à régler plus tard" : "Livrée, à régler plus tard") : retrait ? "Retirée et payée au comptoir" : "Livrée, le livreur a encaissé";
+    case "livree": return f.reglement ? (retrait ? "Retirée, à régler plus tard" : "Livrée, à régler plus tard") : f.rien ? (retrait ? "Retirée, rien à payer" : "Livrée, rien à encaisser") : retrait ? "Retirée et payée au comptoir" : "Livrée, le livreur a encaissé";
     case "refusee":
       return retrait
         ? `Non retirée — ${(LIBELLES_ORIGINE_NON_RETRAIT[e.origine_refus ?? ""] ?? "").toLowerCase()}`
@@ -501,7 +501,7 @@ export default async function FicheCommande({
   searchParams,
 }: {
   params: Promise<{ slug: string; numero: string }>;
-  searchParams: Promise<{ fait?: string; erreur?: string; geste?: string; info?: string; montant?: string; reste?: string; skanfact?: string }>;
+  searchParams: Promise<{ fait?: string; erreur?: string; geste?: string; info?: string; montant?: string; reste?: string; skanfact?: string; remplacer?: string; combien?: string }>;
 }) {
   const [{ slug, numero }, messages] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -684,7 +684,7 @@ export default async function FicheCommande({
   const journal = [
     ...f.historique.map((e) => ({
       le: e.le,
-      texte: libelleEvenement(e, retrait, { ...f, echange: estEchange !== null }),
+      texte: libelleEvenement(e, retrait, { ...f, echange: estEchange !== null, rien: f.total_millimes === 0 || payeeEnLigne }),
       detail: e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT) ? e.commentaire.slice(CORRIGEE_PAR_LE_CLIENT.length)
         : e.commentaire?.startsWith(LIEU_CHANGE) ? e.commentaire.slice(LIEU_CHANGE.length) : e.commentaire?.replace(REGLEMENT, "").replace(ENVOI, "").replace(/^Contact corrigé : (.*)$/, (_, x: string) => contactChange(x)).replace(CHANGE, "") ?? null,
       // Sans auteur : la commande passée par l'acheteur, ou un geste du système.
@@ -747,7 +747,11 @@ export default async function FicheCommande({
   )) ?? null;
   // L'échange que le client a demandé : la pièce et la version voulue, déjà choisies au formulaire.
   const demandeEchange = demandes.find((d) => d.genre === "echange" && d.ligne_id && (!d.traitee_le || (d.issue === "acceptee" && !d.echange)));
-  const souhait: SouhaitEchange = demandeEchange ? { ligne_id: demandeEchange.ligne_id!, variante_id: demandeEchange.variante_id, quantite: demandeEchange.quantite ?? 1 } : null;
+  // Venu d'une demande de SAV (« Envoyer une pièce neuve ») : la même pièce, pour un défaut. Ce geste-là passe avant la demande du client.
+  const neuve = messages.remplacer ? echange?.pieces.find((x) => x.ligne_id === messages.remplacer) : undefined;
+  const souhait: SouhaitEchange = neuve
+    ? { ligne_id: neuve.ligne_id, variante_id: neuve.variante_id, quantite: Math.max(1, Math.trunc(Number(messages.combien)) || 1), defaut: true }
+    : demandeEchange ? { ligne_id: demandeEchange.ligne_id!, variante_id: demandeEchange.variante_id, quantite: demandeEchange.quantite ?? 1 } : null;
   const echangeable = Boolean(echange?.peut_echanger && retoursClient?.lignes.some((l) => l.quantite > l.retournees));
 
   return (
@@ -826,7 +830,7 @@ export default async function FicheCommande({
           <Icone nom="personne" taille={16} />
           <span className="bo-prise-qui">
             {prise.pris_par === prise.moi ? <b>Vous vous en occupez</b>
-              : prisPar ? <>Pris par <b>{prisPar.email}</b></>
+              : prisPar ? <>Pris par <b>{nomDe(prisPar.email)}</b></>
               : "Personne ne s'en occupe"}
             {prise.pris_le ? <span className="discret"> · {quand(prise.pris_le, maintenant)}</span> : null}
           </span>
@@ -835,7 +839,7 @@ export default async function FicheCommande({
               <label htmlFor="prise-qui" className="sr-only">Confier à</label>
               <Liste id="prise-qui" name="qui" defaultValue={prise.pris_par ?? ""}>
                 <option value="">Personne</option>
-                {prise.equipe.map((m) => <option key={m.user_id} value={m.user_id}>{m.user_id === prise.moi ? `Moi (${m.email})` : m.email}</option>)}
+                {prise.equipe.map((m) => <option key={m.user_id} value={m.user_id}>{m.user_id === prise.moi ? `Moi (${nomDe(m.email)})` : nomDe(m.email)}</option>)}
               </Liste>
               <button type="submit" className="btn btn-second btn-petit">Confier</button>
             </span>
@@ -921,7 +925,7 @@ export default async function FicheCommande({
         {/* Elle a changé, ou on lui a répondu : le client le sait-il ? (prête : au comptoir, plus bas) */}
         {aPrevenir(["modifiee", "reponse"])}
         {/* Un geste fait par erreur (« Livrée » sur la mauvaise commande) : il se défait, juste sous le message du geste. */}
-        {defaire?.de && (defaire.possible || (defaire.raison && !defaire.raison.startsWith("Plus de 24 heures"))) ? (
+        {defaire?.de && (defaire.possible || (defaire.raison && !/^(Plus de 24 heures|Un retour du client)/.test(defaire.raison))) ? (
           <section className="carte bo-defaire" aria-labelledby="t-defaire" data-possible={defaire.possible ? "" : undefined}>
             <span className="bo-defaire-icone" aria-hidden="true"><Icone nom="defaire" /></span>
             <div className="bo-defaire-texte">
@@ -1483,7 +1487,7 @@ export default async function FicheCommande({
                 </div>
                 {f.remise_millimes > 0 ? (
                   <div className="bo-remise">
-                    <dt>{estEchange ? (estEchange.offert_millimes > 0 ? "Pièce rendue et écart offert" : "Déjà payé avec la pièce rendue") : f.code_promo ? <>{f.par_avoir_millimes > 0 ? "Réglé avec un avoir" : "Code promo"} <span className="pm-ticket pm-ticket-petit">{f.code_promo}</span></> : "Remise"}</dt>
+                    <dt>{estEchange ? (estEchange.offert_millimes > 0 ? "Ancienne pièce et écart offert" : "Déjà payé avec l'ancienne pièce") : f.code_promo ? <>{f.par_avoir_millimes > 0 ? "Réglé avec un avoir" : "Code promo"} <span className="pm-ticket pm-ticket-petit">{f.code_promo}</span></> : "Remise"}</dt>
                     <dd>−<Prix millimes={f.remise_millimes} /></dd>
                   </div>
                 ) : null}
