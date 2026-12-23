@@ -53,7 +53,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   if (!boutique) return new Response("Boutique introuvable", { status: 404 });
   const base = `/gestion/${slug}/assistance`;
   if (Number(req.headers.get("content-length") ?? 0) > ENVOI_MAX) {
-    return vers(`${base}?${new URLSearchParams({ erreur: "Envoi trop lourd : la capture pèse 10 Mo au plus." })}`);
+    return vers(`${base}?${new URLSearchParams({ erreur: "Envoi trop lourd : le fichier pèse 10 Mo au plus." })}`);
   }
 
   const f = await req.formData();
@@ -70,7 +70,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
 
   if (geste !== "ouvrir" && geste !== "repondre") return vers(`${base}?${new URLSearchParams({ erreur: "Geste inconnu." })}`);
   const message = texte("texte", 4200);
-  // Le retour sur le formulaire, ce qui était saisi gardé (sauf la capture : le navigateur ne la rend pas).
+  // Le retour sur le formulaire, ce qui était saisi gardé (sauf le fichier : le navigateur ne la rend pas).
   const refus = (m: string, champ?: string) => geste === "ouvrir"
     ? vers(`${base}/nouveau?${new URLSearchParams({
         erreur: m, ...(champ ? { champ } : {}), sujet: texte("sujet", 160), texte: message.slice(0, 1500), categorie: texte("categorie", 20),

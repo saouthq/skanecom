@@ -31,6 +31,7 @@ import { Mesure } from "@/components/console/JaugeEnvois";
 import { resumeEcarts, type DonneesDroits } from "@/lib/console/droits";
 import { configSkanFact } from "@/lib/console/skanfact";
 import { Liste } from "@/components/console/Liste";
+import type { Piece } from "@/lib/identite";
 import { enCoursDit, enumere, type DepartLu, type EnCours } from "@/lib/console/depart";
 
 /** Ce que rend public.console_tableau pour une boutique, sur la période. */
@@ -71,7 +72,7 @@ export default async function FicheBoutique({ params, searchParams }: {
   const hoteConsole = (await headers()).get("host");
   // Une boutique vide peut recevoir le préréglage d'un métier.
   const vide = f.compteurs.categories === 0 && f.compteurs.produits === 0;
-  const [equipe, { data: miseEnPlace }, { data: dm }, { data: df }, { data: dn }, { data: dp }, { data: dsa }, { data: dt }, { data: dc }, { data: dsu }, { data: dco }, { data: ddr }, { data: dsv }, { data: dbr }, { data: dcg }, { data: der }, { data: dmt }, { data: dde }, { data: dec }] = await Promise.all([
+  const [equipe, { data: miseEnPlace }, { data: dm }, { data: df }, { data: dn }, { data: dp }, { data: dsa }, { data: dt }, { data: dc }, { data: dsu }, { data: dco }, { data: ddr }, { data: dsv }, { data: dbr }, { data: dcg }, { data: der }, { data: dmt }, { data: dde }, { data: dec }, { data: did }] = await Promise.all([
     equipeDe(b.id),
     clientService().rpc("console_mise_en_place", { p_boutique_id: b.id }),
     // Les métiers : le choix d'une boutique vide, et leur nom au journal.
@@ -99,6 +100,7 @@ export default async function FicheBoutique({ params, searchParams }: {
     // Fermée : la date promise pour ses données ; fermée ou suspendue : ce que ses clients attendent encore.
     b.statut === "fermee" ? lecture("console_departs") : Promise.resolve({ data: null }),
     b.statut === "fermee" || b.statut === "suspendue" ? clientService().rpc("console_en_cours", { p_boutique_id: b.id }) : Promise.resolve({ data: null }),
+    clientService().rpc("console_identite", { p_acteur: user.id, p_boutique_id: b.id }),
   ]);
   // Ses données effacées, il n'y a plus de vue d'ensemble : seulement son départ.
   const sonDepart = ((dde ?? []) as DepartLu[]).find((x) => x.id === b.id);
@@ -219,7 +221,7 @@ export default async function FicheBoutique({ params, searchParams }: {
       </p>
 
       <div className="grille-2 fb-tete">
-        <CarteClient slug={b.slug} boutiqueId={b.id} contact={contact} retour={retour("client")} />
+        <CarteClient slug={b.slug} boutiqueId={b.id} contact={contact} retour={retour("client")} piece={(did ?? null) as Piece | null} peutLire={superAdmin} />
         {activite ? (
           <section className="carte" aria-labelledby="t-activite" id="activite">
             <div className="carte-tete">

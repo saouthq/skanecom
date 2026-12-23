@@ -41,27 +41,37 @@ export async function chiffrementPret(): Promise<boolean> {
   return (await cle()) !== null;
 }
 
-export async function chiffrer(texte: string, contexte: string): Promise<string | null> {
+/** Des octets chiffrés (un document joint à un ticket) : iv de 12 octets ‖ chiffré ; null sans le secret. */
+export async function chiffrerOctets(clair: Uint8Array<ArrayBuffer>, contexte: string): Promise<Uint8Array<ArrayBuffer> | null> {
   const k = await cle();
   if (!k) return null;
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const c = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: te.encode(contexte) }, k, te.encode(texte)));
+  const c = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: te.encode(contexte) }, k, clair));
   const tout = new Uint8Array(iv.length + c.length);
   tout.set(iv);
   tout.set(c, iv.length);
-  return base64(tout);
+  return tout;
 }
 
-export async function dechiffrer(range: string, contexte: string): Promise<string | null> {
+export async function dechiffrerOctets(tout: Uint8Array<ArrayBuffer>, contexte: string): Promise<Uint8Array<ArrayBuffer> | null> {
   const k = await cle();
   if (!k) return null;
   try {
-    const tout = octets(range);
-    const clair = await crypto.subtle.decrypt(
-      { name: "AES-GCM", iv: tout.slice(0, 12), additionalData: te.encode(contexte) }, k, tout.slice(12),
-    );
-    return new TextDecoder().decode(clair);
+    return new Uint8Array(await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: tout.slice(0, 12), additionalData: te.encode(contexte) }, k, tout.slice(12)));
   } catch {
     return null; // un autre secret, une autre boutique, un chiffré abîmé
   }
+}
+
+export async function chiffrer(texte: string, contexte: string): Promise<string | null> {
+  const tout = await chiffrerOctets(te.encode(texte), contexte);
+  return tout && base64(tout);
+}
+
+export async function dechiffrer(range: string, contexte: string): Promise<string | null> {
+  let tout: Uint8Array<ArrayBuffer>;
+  try { tout = octets(range); } catch { return null; }
+  const clair = await dechiffrerOctets(tout, contexte);
+  return clair && new TextDecoder().decode(clair);
 }

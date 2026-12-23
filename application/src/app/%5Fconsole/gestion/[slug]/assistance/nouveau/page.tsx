@@ -69,9 +69,10 @@ export default async function NouveauTicket({
             <span className="aide" id="tk-texte-aide">Plus c&apos;est précis, plus la réponse est rapide : le numéro de la commande, le nom du produit, le message affiché.</span>
           </div>
           <div className="champ">
-            <label htmlFor="tk-capture">Une capture d&apos;écran <span className="facultatif">(facultatif)</span></label>
-            <ChampCapture id="tk-capture" libelle="Choisir une image" />
-            <span className="aide" id="tk-capture-aide">Une image de l&apos;écran où ça se passe (10 Mo au plus). Seuls votre équipe et SkanEcom la voient.</span>
+            <label htmlFor="tk-capture">Un fichier <span className="facultatif">(facultatif)</span></label>
+            <ChampCapture id="tk-capture" libelle="Choisir un fichier" />
+            <span className="aide" id="tk-capture-aide">Une image de l&apos;écran où ça se passe, un tableur (CSV, Excel) ou un PDF, 10 Mo au plus. Vous, la direction de votre boutique et SkanEcom le voyez, personne d&apos;autre.</span>
+            <span className="aide">N&apos;écrivez ni mot de passe ni numéro de CIN dans un ticket : la CIN se donne, protégée, dans Réglages → Abonnement.</span>
           </div>
           <label className="choix-carte tk-bloquant">
             <input type="checkbox" name="bloquant" value="1" defaultChecked={v.bloquant === "1"} />

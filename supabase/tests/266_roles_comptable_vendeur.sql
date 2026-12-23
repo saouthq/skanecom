@@ -31,6 +31,9 @@ create temp table disent_non as select unnest('{coquille,double_auth,modules_a_f
 create temp table commun as select unnest('{acces_etat,achats_etat,annonces,aujourdhui,fermer_annonce,lieux,noms_equipe,ouvrir_ticket,regard,repondre_ticket,resoudre_ticket,ticket,tickets,tickets_etat,veille,vu}'::text[]) as f;
 create temp table commandes_lues as select unnest('{commande,echeance_commande,facturation,liste_commandes,messages_commande,numeros_verifies,prise_en_charge,retours_commande,skanfact_commande,skanfact_etat,transporteur_branche}'::text[]) as f;
 
+-- (un document joint à son propre ticket : 297)
+insert into commun values ('ticket_fichier');
+
 select is((select array_agg(x order by x) from unnest((select liste from vu where qui = 'comptable')) x where x not in (select f from disent_non)),
   (select array_agg(f order by f) from (select f from commun union select f from commandes_lues union select unnest(array[
     -- l'argent : le tableau de bord, les encaissements, les règlements

@@ -79,7 +79,7 @@ export default async function TicketConsole({
           {v.ok ? <p className="message message-succes" role="status">{v.ok}</p> : null}
           {v.erreur ? <p className="message message-erreur" role="alert">{v.erreur}</p> : null}
 
-          <FilTicket messages={messages} pour="skanecom" maintenant={maintenant} numero={t.numero} />
+          <FilTicket messages={messages} pour="skanecom" maintenant={maintenant} numero={t.numero} fichiers="/assistance/fichier?message=" />
 
           {resolu ? (
             /* Résolu : plus rien à écrire à la boutique. On rouvre pour lui répondre ; une note interne reste possible. */
@@ -125,7 +125,7 @@ export default async function TicketConsole({
                 </label>
                 <textarea id="tk-texte" name="texte" rows={5} maxLength={4000} required defaultValue={v.texte ?? ""} aria-describedby="tk-texte-aide" />
                 <span className="aide" id="tk-texte-aide">
-                  <span className="tk-si-reponse">{boutique.nom} la lit dans son backoffice et reçoit un e&#8209;mail.</span>
+                  <span className="tk-si-reponse">{boutique.nom} la lit dans son backoffice et reçoit un e&#8209;mail. Une CIN ne se demande pas ici : le propriétaire la donne, protégée, dans son Abonnement.</span>
                   <span className="tk-si-note">La boutique ne la voit pas et n&apos;est pas prévenue ; l&apos;état du ticket ne change pas.</span>
                 </span>
               </div>

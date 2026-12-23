@@ -71,7 +71,7 @@ export default async function Ticket({
         {v.erreur ? <p className="message message-erreur" role="alert">{v.erreur}</p> : null}
         {resolu ? null : <p className="tk-suite" data-etat={t.etat}><Icone nom={t.etat === "attente" ? "message" : "horloge"} taille={15} /> {SUITE[t.etat as keyof typeof SUITE]}</p>}
 
-        <FilTicket messages={messages} pour="boutique" maintenant={maintenant} />
+        <FilTicket messages={messages} pour="boutique" maintenant={maintenant} fichiers={`${base}/fichier?ticket=${t.numero}&message=`} />
 
         {!peutEcrire ? (
           <p className="message message-attention">En accès support, répondez à ce ticket depuis la console SkanEcom.</p>

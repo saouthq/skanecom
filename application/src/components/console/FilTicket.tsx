@@ -2,7 +2,7 @@ import { Confirmation } from "./Confirmation";
 import { Icone } from "./Icone";
 import { quand } from "@/lib/gestion/libelles";
 import { urlFichier } from "@/lib/photos";
-import { phraseEvenement, type CoteTicket, type MessageTicket } from "@/lib/assistance";
+import { phraseEvenement, poidsLisible, type CoteTicket, type MessageTicket } from "@/lib/assistance";
 
 /* ============================================================================
    LE FIL D'UN TICKET — les messages dans l'ordre, les siens à droite, ceux de
@@ -13,8 +13,10 @@ import { phraseEvenement, type CoteTicket, type MessageTicket } from "@/lib/assi
    là par erreur) : la place reste, le geste est au journal.
    ========================================================================== */
 
-export function FilTicket({ messages, pour, maintenant, numero }: {
+export function FilTicket({ messages, pour, maintenant, numero, fichiers }: {
   messages: MessageTicket[]; pour: CoteTicket; maintenant: Date;
+  /** Où prendre un document joint : l'adresse, à laquelle on ajoute le message. */
+  fichiers: string;
   /** À la console : le numéro du ticket, pour effacer un message. */
   numero?: number;
 }) {
@@ -40,11 +42,17 @@ export function FilTicket({ messages, pour, maintenant, numero }: {
               <time dateTime={m.cree_le}>{quand(m.cree_le, maintenant)}</time>
               {numero ? (
                 <Confirmation id={`effacer-${m.id}`} declencheur="Effacer" classeDeclencheur="btn-lien tk-effacer" titre="Effacer ce message ?"
-                  texte="Son texte et sa capture disparaissent pour tout le monde, pour de bon. Il restera « message effacé », et le geste au journal."
+                  texte="Son texte et son fichier disparaissent pour tout le monde, pour de bon. Il restera « message effacé », et le geste au journal."
                   action="/assistance/effacer" champs={{ numero: String(numero), message: m.id }} bouton="Effacer" />
               ) : null}
             </div>
             {m.texte ? <p className="tk-msg-texte">{m.texte}</p> : null}
+            {m.fichier ? (
+              <a className="tk-document" href={`${fichiers}${m.id}`} download>
+                <Icone nom="fichier" taille={16} />
+                <span><b>{m.fichier.nom}</b><small>{poidsLisible(m.fichier.poids)} · Télécharger</small></span>
+              </a>
+            ) : null}
             {m.capture ? (
               <a className="tk-capture" href={urlFichier(m.capture)} target="_blank" rel="noopener" aria-label="Ouvrir la capture d'écran en grand">
                 {/* eslint-disable-next-line @next/next/no-img-element */}

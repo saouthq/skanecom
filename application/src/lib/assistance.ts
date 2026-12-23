@@ -1,7 +1,7 @@
 /* ============================================================================
    L'ASSISTANCE — les tickets entre l'équipe d'une boutique et SkanEcom
    (migration …_tickets.sql). Ce que les deux côtés partagent : les formes
-   lues de la base, les libellés, les règles d'une capture d'écran.
+   lues de la base, les libellés, les règles d'une pièce jointe.
    ========================================================================== */
 
 export type EtatTicket = "ouvert" | "en_cours" | "attente" | "resolu";
@@ -34,6 +34,8 @@ export type MessageTicket = {
   interne?: boolean;
   texte: string | null;
   capture: string | null;
+  /** Un document joint (CSV, Excel, PDF) : son nom et son poids. Il se télécharge par une page qui revérifie qui demande. */
+  fichier?: { nom: string; poids: number } | null;
   evenement: "pris" | "resolu" | "rouvert" | "efface" | null;
   cree_le: string;
 };
@@ -78,6 +80,18 @@ export function phraseEvenement(m: Pick<MessageTicket, "evenement" | "cote" | "a
  *  que l'on ne devine pas (la capture peut montrer une commande, un client). */
 export function cheminCapture(slug: string, extension: string): string {
   return `${slug}/assistance/c-${crypto.randomUUID().replace(/-/g, "")}.${extension}`;
+}
+
+/** Le chemin d'un document (chiffré) : `<boutique>/assistance/f-<32 caractères>.<ext>`. */
+export const cheminDocument = (slug: string, extension: string) => cheminCapture(slug, extension).replace("/c-", "/f-");
+/** Un document ne se déchiffre que pour sa boutique et sous son nom. */
+export const contexteDocument = (chemin: string) => `ticket:${chemin}`;
+
+/** « 34 Ko », « 2,1 Mo ». */
+export function poidsLisible(octets: number): string {
+  if (octets < 1024) return `${octets} octet${octets > 1 ? "s" : ""}`;
+  const ko = octets / 1024;
+  return ko < 1024 ? `${Math.round(ko)} Ko` : `${(ko / 1024).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo`;
 }
 
 /** « 35 min », « 3 h », « 2 j » : un délai entre deux instants. */
