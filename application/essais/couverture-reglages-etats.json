@@ -1054,6 +1054,53 @@
           "supabase/tests/254_promesses_de_la_boutique.sql » une boutique créée par la console part éteinte"
         ]
       }
+    },
+    "commande.echange_client_jours": {
+      "effet": "le client demande l'échange d'une pièce depuis sa commande livrée, tant de jours après la livraison ; à zéro, rien ne se propose",
+      "etats": {
+        "défaut": [
+          "supabase/tests/286_demandes_client.sql » éteint : il ne se demande pas"
+        ],
+        "autre": [
+          "supabase/tests/286_demandes_client.sql » allumé : il se propose",
+          "supabase/tests/286_demandes_client.sql » passé le délai : trop tard en ligne",
+          "supabase/tests/286_demandes_client.sql » soixante jours au plus"
+        ]
+      }
+    },
+    "livraison.jours_feries": {
+      "effet": "la date de livraison annoncée saute les jours fériés tunisiens à date fixe, ou les compte comme les autres",
+      "etats": {
+        "oui": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » les fêtes fixes sautées d'origine, comptées si la boutique livre ces jours-là"
+        ],
+        "non": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » les fêtes fixes sautées d'origine, comptées si la boutique livre ces jours-là"
+        ]
+      }
+    },
+    "livraison.jours_fermes": {
+      "effet": "la date de livraison annoncée saute aussi les jours que la boutique ajoute (fêtes de la lune, congés)",
+      "etats": {
+        "vide": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » les jours que la boutique ajoute ferment la livraison, et eux seuls"
+        ],
+        "rempli": [
+          "application/tests/unitaires/racine-1-boutique.test.ts » les jours que la boutique ajoute ferment la livraison, et eux seuls"
+        ]
+      }
+    },
+    "livraison.adresse_expediteur": {
+      "effet": "l'adresse imprimée à « Expéditeur » sur les bordereaux ; vide, celle du siège si l'on peut y venir, sinon le nom et le téléphone seuls",
+      "etats": {
+        "vide": [
+          "supabase/tests/288_factures_feries_colis.sql » une boutique qui n'a rien éteint garde l'adresse du siège",
+          "supabase/tests/288_factures_feries_colis.sql » « On peut venir me voir » éteint : pas d'adresse sur le colis"
+        ],
+        "rempli": [
+          "supabase/tests/288_factures_feries_colis.sql » une adresse de retour réglée l'emporte"
+        ]
+      }
     }
   }
 }

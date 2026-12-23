@@ -245,6 +245,21 @@ describe("cadreDe — le délai annoncé, l'enveloppe réelle des zones", () => 
     expect(avec.livraison.delai).toBe("Livré en 1 à 5 jours ouvrés");
   });
 
+  test("les fêtes fixes sautées d'origine, comptées si la boutique livre ces jours-là (livraison.jours_feries)", () => {
+    expect(cadreDe(brut()).livraison.fermes).toEqual({ feries: true, fermetures: [] });
+    expect(cadreDe(brut({ "livraison.jours_feries": false })).livraison.fermes.feries).toBe(false);
+  });
+
+  test("les jours que la boutique ajoute ferment la livraison, et eux seuls (livraison.jours_fermes)", () => {
+    expect(cadreDe(brut({ "livraison.jours_fermes": "" })).livraison.fermes.fermetures).toEqual([]);
+    expect(cadreDe(brut({ "livraison.jours_fermes": "2027-03-10/2027-03-11 Aïd el-Fitr" })).livraison.fermes.fermetures).toEqual([{ du: "2027-03-10", au: "2027-03-11", nom: "Aïd el-Fitr" }]);
+  });
+
+  test("l'échange demandé en ligne est éteint d'origine (commande.echange_client_jours)", () => {
+    expect(cadreDe(brut()).echangeClientJours).toBe(0);
+    expect(cadreDe(brut({ "commande.echange_client_jours": 7 })).echangeClientJours).toBe(7);
+  });
+
   test("les échanges : le réglage écrit, sinon le texte de l'apparence ; vidé, rien n'est promis (N044)", () => {
     const theme = { textes: { politique_retour_fr: "Échange possible sous 14 jours" } };
     expect(cadreDe(brut({}, { theme })).echanges).toBe("Échange possible sous 14 jours.");

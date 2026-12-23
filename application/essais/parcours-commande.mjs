@@ -1417,7 +1417,8 @@ if (joue("suites")) {
     const gerante = await (await navigateur.newContext({ locale: "fr-FR", timezoneId: "Africa/Tunis", ...options })).newPage();
     t.espion(cliente, `suites-cliente-${vue}`);
     t.espion(gerante, `suites-gerante-${vue}`);
-    const sansDebord = async (p, ou) => verifie(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${ou} : rien ne déborde en largeur`);
+    // (la largeur de l'appareil, pas `innerWidth` : au téléphone, une page qui déborde l'agrandit)
+    const sansDebord = async (p, ou) => verifie(await p.evaluate(() => document.documentElement.scrollWidth) <= options.viewport.width, `${ou} : rien ne déborde en largeur`);
     const saisir = async (qui, boutique, sku, livraison, quantite = 1) => {
       const [v] = await lis(`variantes?boutique_id=eq.${boutique}&sku=eq.${encodeURIComponent(sku)}&select=id,prix_millimes`);
       const lignes = [{ variante_id: v.id, quantite }];
@@ -1456,6 +1457,14 @@ if (joue("suites")) {
     };
     const carte = (n) => cliente.locator(".compte-carte").filter({ has: cliente.locator(".compte-numero", { hasText: n }) });
     let n1 = null; let nEchange = null; let n2 = null;
+    /** Le stock d'une version, mené à n par la voie prévue ; rend celui d'avant. */
+    const mene = async (boutique, sku, n) => {
+      const [v] = await lis(`variantes?boutique_id=eq.${boutique}&sku=eq.${sku}&select=id,stock`);
+      if (n !== undefined && v.stock !== n) await fetch(`${RELAIS}/rest/v1/rpc/mouvement_stock`, { method: "POST", headers: service,
+        body: JSON.stringify({ p_boutique_id: boutique, p_variante_id: v.id, p_delta: n - v.stock, p_motif: "correction", p_commentaire: "parcours de commande" }) });
+      return v.stock;
+    };
+    const avantScene = { M: await mene(SELMA, "SEL01-TER-M", 4), S: await mene(SELMA, "SEL01-TER-S", 6) };
 
     await etape("la note de la cliente est sous les yeux avant d'appeler ; injoignable, une autre passe devant", async () => {
       n1 = await saisir(selma, SELMA, "SEL01-TER-M", domicile);
@@ -1468,8 +1477,9 @@ if (joue("suites")) {
       await fiche("maison-selma", n1);
       const action = gerante.locator(".bo-action").first();
       const note = await action.locator(".bo-note-client").boundingBox();
-      const appeler = await action.locator(".bo-contact a").first().boundingBox();
-      verifie(note && appeler && note.y < appeler.y && appeler.y - note.y < 300, "sur la fiche, sa note est juste au-dessus du bouton « Appeler »");
+      // Au téléphone, « Appeler » est dans la barre du bas, toujours là ; au bureau, sous la note.
+      const appeler = await (vue === "tel" ? gerante.locator(".bo-barre-mobile a").first() : action.locator(".bo-contact a").first()).boundingBox();
+      verifie(note && appeler && note.y + note.height <= appeler.y + 1 && appeler.y - note.y < 300, "sur la fiche, sa note se lit au-dessus du bouton « Appeler »");
       await capture(gerante, `suites-${vue}-fiche-note`);
       await envoie(gerante, gerante.getByRole("button", { name: "Injoignable" }));
       await gerante.goto(`${C}/gestion/maison-selma/aujourdhui`, { waitUntil: "networkidle" });
@@ -1493,7 +1503,7 @@ if (joue("suites")) {
       verifie(/3 rue du Lac/.test(lien) && lien.includes(n1), `le message WhatsApp est écrit : « ${lien.split("text=")[1].slice(0, 130)}… »`);
       await capture(gerante, `suites-${vue}-prevenir`);
       await envoie(gerante, bloc.getByRole("button", { name: "prévenu au téléphone" }));
-      verifie(/Prévenu au téléphone par/.test(await plat(gerante.locator(".bo-prevenir").first())), `et c'est retenu : « ${await plat(gerante.locator(".bo-prevenir").first())} »`);
+      verifie(/client prévenu au téléphone par/.test(await plat(gerante.locator(".bo-prevenir").first())), `et c'est retenu : « ${await plat(gerante.locator(".bo-prevenir").first())} »`);
       await sansDebord(gerante, "la fiche");
       await connecte(S);
       const c = carte(n1);
@@ -1624,7 +1634,7 @@ if (joue("suites")) {
 
     await etape("au magasin : prête, qui la prévient ? et la facture de la société, à remettre", async () => {
       const [v] = await lis(`variantes?boutique_id=eq.${QUINC}&actif=eq.true&stock=gt.20&select=sku&order=sku&limit=1`);
-      n2 = await saisir(quinc, QUINC, v.sku, { mode: "retrait" });
+      n2 = await saisir(quinc, QUINC, v.sku, { mode: "retrait" }, 5);
       await quinc("gestion_regler_facturation", { p_boutique_id: QUINC, p_numero: n2, p_facturation: { raison_sociale: "Bâtiplus SARL", matricule_fiscal: "7654321B/M/000" } });
       await quinc("gestion_appel", { p_boutique_id: QUINC, p_numero: n2, p_canal: "appel", p_resultat: "confirmee" });
       await entreBackoffice("gerant@quincaillerie.test");
@@ -1637,7 +1647,7 @@ if (joue("suites")) {
       verifie(await gerante.locator(".jd-carte", { hasText: "à prévenir : c'est prêt" }).count() === 1, "« Aujourd'hui » : un client à prévenir");
       await gerante.goBack({ waitUntil: "networkidle" });
       await envoie(gerante, gerante.locator(".bo-action .bo-prevenir").getByRole("button", { name: "prévenu sur WhatsApp" }));
-      verifie(/Prévenu sur WhatsApp/.test(await plat(gerante.locator(".bo-action .bo-prevenir"))), "prévenu : c'est retenu, avec qui et quand");
+      verifie(/client prévenu sur WhatsApp/.test(await plat(gerante.locator(".bo-action .bo-prevenir"))), "prévenu : c'est retenu, avec qui et quand");
       await connecte(Q);
       verifie(/Facture demandée au nom de Bâtiplus SARL : la boutique vous la remet/.test(await plat(carte(n2))), "le client lit où en est sa facture");
       await capture(cliente, `suites-${vue}-facture-client`);
@@ -1650,6 +1660,60 @@ if (joue("suites")) {
       verifie(/Facture au nom de Bâtiplus SARL, remise le/.test(await plat(carte(n2))), "remise : le client le lit aussi");
     });
 
+    await etape("deux pièces sur cinq sont mauvaises : le client le dit, avec une photo ; la boutique la voit", async () => {
+      const c = carte(n2);
+      await clic(cliente, c.getByRole("button", { name: "Un problème avec un article ?" }));
+      const f = c.locator(".sav-formulaire");
+      await f.getByLabel("Combien sont touchés ?").selectOption("2");
+      await f.getByLabel("Ce qui ne va pas").fill("Deux forets sont tordus, sortis de l'emballage.");
+      const photo = await cliente.evaluate(async () => {
+        const k = document.createElement("canvas"); k.width = 900; k.height = 700;
+        const g = k.getContext("2d");
+        for (let i = 0; i < 900; i += 3) { g.fillStyle = `hsl(${210 + (i % 23)}, 20%, ${40 + (i % 17)}%)`; g.fillRect(i, 0, 3, 700); }
+        const b = await new Promise((r) => k.toBlob(r, "image/png"));
+        return [...new Uint8Array(await b.arrayBuffer())];
+      });
+      await f.locator("input[type=file]").setInputFiles({ name: "IMG_3107.png", mimeType: "image/png", buffer: Buffer.from(photo) });
+      await f.locator(".avis-depot-apercu").waitFor({ timeout: 4000 });
+      await capture(cliente, `suites-${vue}-sav-formulaire`);
+      await clic(cliente, f.getByRole("button", { name: "Envoyer la demande" }));
+      await c.locator(".sav-envoyee").waitFor({ timeout: 12000 });
+      verifie(/Votre photo est jointe/.test(await plat(c.locator(".sav-envoyee"))), `« ${await plat(c.locator(".sav-envoyee"))} »`);
+      await sansDebord(cliente, "le signalement");
+      const sav = (await plat(c.locator(".sav-envoyee"))).match(/SAV-\d+/)[0];
+      await gerante.goto(`${C}/gestion/quincaillerie-demo/sav/${sav}`, { waitUntil: "networkidle" });
+      verifie(/2 sur 5/.test(await plat(gerante.locator(".sav-faits"))), "la boutique lit « 2 sur 5 »");
+      verifie(await gerante.locator(".sav-photos img").evaluate((i) => i.complete && i.naturalWidth > 0), "et voit la photo");
+      await capture(gerante, `suites-${vue}-sav-fiche`);
+      await sansDebord(gerante, "la demande");
+      await clic(gerante, gerante.locator(".sav-clore summary", { hasText: "Résolue" }));
+      await gerante.locator(".sav-clore details[open] input[value=echange]").check();
+      await envoie(gerante, gerante.getByRole("button", { name: "Enregistrer : résolue" }));
+      verifie(await gerante.locator(".sav-suite a[href$='#echange']").count() === 1, "« Échangé » : un lien mène à l'échange sur la commande");
+    });
+
+    await etape("Aramex ne livre pas à l'Aïd : la boutique coche la fête, ajoute son inventaire", async () => {
+      const page = `${C}/gestion/quincaillerie-demo/reglages/livraison`;
+      await gerante.goto(page, { waitUntil: "networkidle" });
+      const f = gerante.locator("form", { has: gerante.locator(".rg-jours") });
+      const an = new Date().getFullYear() + 1;
+      verifie(await f.locator(".rg-fetes input").count() >= 3, `les prochaines fêtes de la lune sont proposées (${(await plat(f.locator(".rg-fetes label").first()))})`);
+      await f.locator(".rg-fetes input").first().check();
+      const vide = f.locator(".rg-jour").last();
+      await vide.locator("input").nth(0).fill(`${an}-07-01`);
+      await vide.locator("input").nth(2).fill("Inventaire");
+      await vide.scrollIntoViewIfNeeded();
+      await capture(gerante, `suites-${vue}-jours-fermes`);
+      await sansDebord(gerante, "les réglages de livraison");
+      await envoie(gerante, f.getByRole("button", { name: "Enregistrer" }));
+      const [r] = await lis(`reglages?boutique_id=eq.${QUINC}&cle=eq.livraison.jours_fermes&select=valeur`);
+      verifie(new RegExp(`${an}-07-01/${an}-07-01 Inventaire`).test(r.valeur) && /A[iï]d|Mouled|hégire/.test(r.valeur), `enregistrés : « ${r.valeur.replace(/\n/g, " ; ")} »`);
+      await regle(QUINC, "livraison.jours_fermes", "");
+    });
+
+    // Rendre : ce que cette scène a vendu revient, comme avant.
+    await mene(SELMA, "SEL01-TER-M", avantScene.M);
+    await mene(SELMA, "SEL01-TER-S", avantScene.S);
     await cliente.context().close();
     await gerante.context().close();
   }

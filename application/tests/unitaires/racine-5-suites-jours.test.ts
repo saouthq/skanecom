@@ -1,0 +1,94 @@
+import { describe, expect, test } from "bun:test";
+import { FERIES_FIXES, ecrisFermetures, estFerme, jourHegire, lisFermetures, periodeClaire, prochainesFetes } from "@/lib/jours";
+import { fenetreLivraison } from "@/lib/livraison";
+import { motsDIci } from "@/lib/mots-dici";
+import { jourDit, phraseChangement, phraseDemande, phraseFacture, type DemandeDite } from "@/lib/suites";
+
+/* Ce que le client lit après sa commande (la facture, ce qui a changé, ce qu'il a dit) ; les jours où l'on ne livre
+   pas ; et les mots d'ici que la recherche traduit. */
+
+const clair = (s: string) => s.replace(/[\u00a0\u202f]/g, " ");
+
+describe("les jours sans livraison", () => {
+  test("une ligne par période ; ce qui ne se lit pas ne compte pas", () => {
+    expect(lisFermetures("2027-03-10/2027-03-11 Aïd el-Fitr\n2027-08-01/2027-08-01\n2027-08-05/2027-08-01\nn'importe quoi")).toEqual([
+      { du: "2027-03-10", au: "2027-03-11", nom: "Aïd el-Fitr" }, { du: "2027-08-01", au: "2027-08-01", nom: null }]);
+    expect(lisFermetures(undefined)).toEqual([]);
+  });
+  test("et le chemin inverse : dans l'ordre, une fois, sans celles qui sont passées", () => {
+    const l = lisFermetures("2027-08-01/2027-08-01\n2027-03-10/2027-03-11 Aïd el-Fitr\n2027-08-01/2027-08-01\n2026-01-01/2026-01-02 Passé\n2027-08-01/2027-08-15 Congés");
+    expect(ecrisFermetures(l, "2026-12-28")).toBe("2027-03-10/2027-03-11 Aïd el-Fitr\n2027-08-01/2027-08-01\n2027-08-01/2027-08-15 Congés");
+  });
+  test("fermé : une fête fixe si la boutique les garde, ses propres jours toujours", () => {
+    const j = { feries: true, fermetures: lisFermetures("2027-03-10/2027-03-11") };
+    expect([estFerme(j, "2027-01-01"), estFerme(j, "2027-03-11"), estFerme(j, "2027-03-12"), estFerme({ ...j, feries: false }, "2027-01-01")]).toEqual([true, true, false, false]);
+    expect(FERIES_FIXES.size).toBe(8);
+  });
+  test("la date promise saute le 1er janvier (alpha, nadia N054)", () => {
+    const f = (feries: boolean) => fenetreLivraison(1, 2, new Date("2026-12-31T09:00:00Z"), { feries, fermetures: [] }).du.toISOString().slice(0, 10);
+    expect([f(false), f(true)]).toEqual(["2027-01-01", "2027-01-04"]);
+  });
+  test("les fêtes de la lune, proposées : quatre dans l'année, à leur durée", () => {
+    const fetes = prochainesFetes(new Date("2026-12-28T10:00:00Z"));
+    expect(fetes.map((x) => x.nom)).toEqual(["Aïd el-Fitr", "Aïd el-Idha", "Nouvel An de l'hégire", "Mouled"]);
+    expect(fetes[0].du.startsWith("2027-03")).toBe(true);
+    expect(fetes[0].au > fetes[0].du && fetes[3].au === fetes[3].du).toBe(true);
+    expect(prochainesFetes(new Date("2026-12-28T10:00:00Z"), 1)).toHaveLength(1);
+    // Un serveur qui ne connaît pas ce calendrier ne propose rien, plutôt qu'une date fausse.
+    expect(prochainesFetes(new Date(), 4, () => null)).toEqual([]);
+  });
+  test("le jour de l'hégire", () => {
+    const h = jourHegire(new Date("2027-01-15T12:00:00Z"));
+    expect(h && h.mois >= 1 && h.mois <= 12 && h.jour >= 1 && h.jour <= 30).toBe(true);
+    const vrai = Intl.DateTimeFormat.prototype.resolvedOptions;
+    Intl.DateTimeFormat.prototype.resolvedOptions = function () { return { ...vrai.call(this), calendar: "gregory" }; };
+    try { expect(jourHegire(new Date())).toBeNull(); } finally { Intl.DateTimeFormat.prototype.resolvedOptions = vrai; }
+  });
+  test("dits en clair", () => {
+    expect(periodeClaire({ du: "2027-03-10", au: "2027-03-10" })).toBe("mer. 10 mars 2027");
+    expect(periodeClaire({ du: "2027-03-10", au: "2027-03-11" })).toBe("du mer. 10 mars 2027 au jeu. 11 mars 2027");
+  });
+});
+
+describe("ce que le client lit sous sa commande", () => {
+  test("la facture : demandée, faite, remise", () => {
+    expect(phraseFacture({ societe: "Bâtiplus", numero: null, remise_le: null })).toBe("Facture demandée au nom de Bâtiplus : la boutique vous la remet.");
+    expect(phraseFacture({ societe: "Bâtiplus", numero: "F-12", remise_le: null })).toBe("Facture n° F-12, au nom de Bâtiplus : la boutique vous la remet.");
+    expect(phraseFacture({ societe: "Bâtiplus", numero: "F-12", remise_le: "2027-01-01T10:00:00Z" })).toBe("Facture n° F-12 au nom de Bâtiplus, remise le 1er janvier.");
+    expect(phraseFacture({ societe: "Bâtiplus", numero: null, remise_le: "2026-12-28T10:00:00Z" })).toBe("Facture au nom de Bâtiplus, remise le 28 décembre.");
+    expect(jourDit("2026-12-28T23:30:00Z")).toBe("29 décembre");
+  });
+  test("ce que la boutique a changé : quoi, quand, avant, et le total s'il a bougé", () => {
+    const le = "2026-12-28T10:00:00Z";
+    expect(clair(phraseChangement({ le, quoi: "adresse", avant: "12 rue de Marseille, Tunis", total_avant: 67_000, total_apres: 64_000 })))
+      .toBe("La boutique a changé l'adresse le 28 décembre. Avant : 12 rue de Marseille, Tunis. Total : 67,000 TND, maintenant 64,000 TND.");
+    expect(phraseChangement({ le, quoi: "magasin", total_avant: 1, total_apres: 1 })).toBe("La boutique a changé le magasin de retrait le 28 décembre.");
+    expect(phraseChangement({ le, quoi: "articles" })).toBe("La boutique a changé les articles le 28 décembre.");
+  });
+  test("ce qu'il a dit, et où ça en est", () => {
+    const d = (x: Partial<DemandeDite>): string => phraseDemande({ genre: "retard", message: null, cree_le: "2026-12-28T10:00:00Z", traitee_le: null, issue: null, reponse: null, piece: null, voulue: null, echange: null, ...x });
+    const fait = "2026-12-29T10:00:00Z";
+    expect(d({})).toBe("Le 28 décembre, vous avez dit que ce colis tarde. La boutique ne vous a pas encore répondu.");
+    expect(d({ genre: "non_recue", traitee_le: fait })).toBe("Le 28 décembre, vous avez dit ne pas avoir reçu ce colis.");
+    const e = { genre: "echange", piece: "Blazer · 40", voulue: "38" } as const;
+    expect(d(e)).toBe("Le 28 décembre, vous avez demandé un échange : Blazer · 40, contre 38. La boutique ne vous a pas encore répondu.");
+    expect(d({ ...e, traitee_le: fait, issue: "acceptee", echange: "SEL-9" })).toEndWith("C'est accepté : suivez-le sous le numéro SEL-9.");
+    expect(d({ ...e, traitee_le: fait, issue: "acceptee" })).toEndWith("C'est accepté.");
+    expect(d({ ...e, traitee_le: fait, issue: "refusee" })).toEndWith("La boutique n'a pas pu l'accepter.");
+    expect(d({ genre: "echange", traitee_le: fait })).toBe("Le 28 décembre, vous avez demandé un échange : .");
+  });
+});
+
+describe("les mots d'ici, quand la recherche n'a rien trouvé", () => {
+  test("le mot des boutiques, du plus proche au moins proche (alpha, clients N011)", () => {
+    expect(motsDIci("trolley")).toEqual(["valise"]);
+    expect(motsDIci("Buisness")).toEqual(["business"]);
+    expect(motsDIci("valise buisness noire")).toEqual(["valise business noire"]);
+    expect(motsDIci("شنطة")).toEqual(["حقيبة", "valise", "sac"]);
+    expect(motsDIci("الشنطه")).toEqual(["حقيبة", "valise", "sac"]);
+  });
+  test("un mot inconnu ne se devine pas", () => {
+    expect(motsDIci("valise")).toEqual([]);
+    expect(motsDIci("")).toEqual([]);
+  });
+});

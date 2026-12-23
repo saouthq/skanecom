@@ -376,3 +376,22 @@ describe("envoyerMessagesCommandes — un tour de la file", () => {
 test("le montant du message est celui de lib/prix (une seule façon d'écrire un prix)", () => {
   expect(detailMessage(message({ commande: { total_millimes: 75500 } }))).toBe(formatePrix(75500));
 });
+
+describe("un échange, une commande changée", () => {
+  const e = (evenement: MessageDu["evenement"], c: Partial<MessageDu["commande"]> = {}, hote: string | null = "maymar.tn") =>
+    texteMessage(message({ evenement, boutique: { id: "b", slug: "maymar", nom: "Maymar", hote }, commande: { echange: true, total_millimes: 0, ...c } }));
+  test("chaque étape de l'échange se dit échange, et l'autre pièce se rend au livreur", () => {
+    expect(e("confirmee")).toBe("Maymar : votre échange CMD-2026-00042 est enregistré. La nouvelle pièce vous est réservée.");
+    expect(e("expediee")).toBe("Maymar : votre échange CMD-2026-00042 est remis au livreur. Rendez-lui l'autre pièce.");
+    expect(e("expediee", { transporteur: "Aramex" })).toContain("(Aramex)");
+    expect(e("expediee", { mode_livraison: "retrait" })).toContain("est prêt. Vous pouvez venir le chercher.");
+    expect(e("livree")).toContain("est fait. Merci.");
+    expect(e("annulee")).toContain("est annulé");
+    expect(e("modifiee")).toBe("Maymar : votre échange CMD-2026-00042 a changé. Détail : https://maymar.tn/suivi");
+    expect(e("modifiee", {}, null)).toContain("Répondez-nous.");
+  });
+  test("changée par la boutique : le nouveau total, et où le lire", () => {
+    expect(texteMessage(message({ evenement: "modifiee" }))).toBe("Maymar : nous avons modifié votre commande CMD-2026-00042 (total 189,000 TND). Détail : https://maymar.tn/suivi");
+    expect(texteMessage(message({ evenement: "modifiee", boutique: { id: "b", slug: "m", nom: "Maymar", hote: null } }))).toContain("Une question ? Répondez-nous.");
+  });
+});

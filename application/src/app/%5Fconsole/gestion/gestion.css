@@ -4151,14 +4151,17 @@ p.bo-retour-annuler { font-size: .8125rem; }
 }
 
 /* ---- Les jours sans livraison (Réglages → Livraison) ---- */
-.rg-jours { border: 0; padding: 0; margin: 0; min-inline-size: 0; display: grid; gap: .5rem; }
+.rg-jours { border: 0; padding: 0; margin: 0; min-inline-size: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
 .rg-jours legend { padding: 0; margin-block-end: .125rem; }
 .rg-jour { display: grid; grid-template-columns: minmax(0, 9.5rem) auto minmax(0, 9.5rem) minmax(0, 1fr); gap: .5rem; align-items: center; color: var(--ui-texte-3); font-size: .8125rem; }
 .rg-jour input { inline-size: 100%; min-inline-size: 0; }
 .rg-fetes { display: grid; gap: .25rem; padding-block: .25rem; }
 @media (max-width: 640px) {
-  .rg-jour { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); padding-block-end: .5rem; border-block-end: 1px solid var(--ui-bord-leger); }
+  /* Deux dates côte à côte ne tiennent pas en 390 px : « du » et « au » l'une sous l'autre, puis pourquoi. */
+  .rg-jour { grid-template-columns: 1.5rem minmax(0, 1fr); padding-block-end: .625rem; border-block-end: 1px solid var(--ui-bord-leger); }
+  .rg-jour::before { content: "du"; }
   .rg-jour input[type="text"] { grid-column: 1 / -1; }
+  .rg-fetes label { flex-wrap: wrap; white-space: normal; block-size: auto; min-block-size: var(--ui-h); padding-block: .375rem; gap: .125rem .5rem; }
 }
 
 /* ---- Ce qui suit la commande (commandes/[numero]/Suites.tsx) ---- */
