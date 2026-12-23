@@ -21,3 +21,11 @@ export function enPhrase(texte: string): string {
   const x = texte.trim();
   return !x || /[.!?…:;][»")\s]*$/.test(x) ? x : `${x}.`;
 }
+
+/** « chez Maison Selma », mais « chez Nadia » pour la boutique « Chez Nadia » : le message de partage disait
+ *  « chez Chez Nadia » (alpha, 28/12). Pareil pour « Au Bon Coin » : « au Bon Coin ». */
+export function chezBoutique(nom: string): string {
+  const propre = nom.trim();
+  const debut = propre.match(/^(chez|aux?|à)(?=[\s'’])/i)?.[1];
+  return debut ? `${debut.toLowerCase()}${propre.slice(debut.length)}` : `chez ${propre}`;
+}

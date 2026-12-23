@@ -132,8 +132,12 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
   const ancre = useRef<string | null>(null);
   // Venu de « Vous êtes un professionnel ? » : l'écran de connexion le dit d'abord.
   const [venuPro, setVenuPro] = useState(false);
+  // Le même lien touché depuis « Mon compte » : la page ne se recharge pas, il faut y aller quand même.
+  const [rejoindre, setRejoindre] = useState(0);
   useEffect(() => {
     if (!ancre.current) return;
+    // Pas encore connecté : le bloc n'existe pas ; ce qu'il faut lire (se connecter d'abord) est en haut.
+    if (rejoindre && !session) window.scrollTo({ top: 0 });
     const cible = ancre.current;
     let essais = 0;
     const minuterie = window.setInterval(() => {
@@ -145,10 +149,10 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
     }, 100);
     return () => window.clearInterval(minuterie);
     // La session aussi : le bloc n'existe qu'une fois connecté (le code reçu peut prendre une minute).
-  }, [rubrique, session]);
+  }, [rubrique, session, rejoindre]);
   useEffect(() => {
-    const lire = () => {
-      const h = window.location.hash.slice(1);
+    const lire = (dit?: string) => {
+      const h = dit ?? window.location.hash.slice(1);
       // « Vous êtes un professionnel ? » (pied de page) et « Mes devis » mènent à leur bloc, dans « Mes commandes ».
       if (h === "pro" || h === "devis") {
         setRubrique("commandes");
@@ -159,9 +163,21 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
       setRubrique(RUBRIQUES.includes(h as Rubrique) ? (h as Rubrique) : "tableau");
     };
     lire();
-    window.addEventListener("hashchange", lire);
-    window.addEventListener("popstate", lire);
-    return () => { window.removeEventListener("hashchange", lire); window.removeEventListener("popstate", lire); };
+    const relire = () => lire();
+    // « Vous êtes un professionnel ? » est au pied de toutes les pages. Déjà ici, le routeur change l'adresse
+    // sans événement « hashchange » : l'écran ne bougeait pas (alpha, 28/12). On lit donc le lien touché.
+    const touche = (e: MouseEvent) => {
+      const a = (e.target as Element | null)?.closest?.<HTMLAnchorElement>("a[href*='#']");
+      if (!a || a.pathname !== window.location.pathname || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const h = a.hash.slice(1);
+      if (h !== "pro" && h !== "devis") return;
+      lire(h);
+      setRejoindre((n) => n + 1);
+    };
+    window.addEventListener("hashchange", relire);
+    window.addEventListener("popstate", relire);
+    document.addEventListener("click", touche);
+    return () => { window.removeEventListener("hashchange", relire); window.removeEventListener("popstate", relire); document.removeEventListener("click", touche); };
   }, []);
   const aller = (r: Rubrique) => {
     if (r === "commandes" || r === "tableau") setRelectureCommandes((n) => n + 1);

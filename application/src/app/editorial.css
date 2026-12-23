@@ -101,6 +101,14 @@ html[data-gabarit="editorial"] .puce { border-color: color-mix(in srgb, var(--th
   .ed-logo { min-inline-size: 0; }
   .ed-logo .marque-texte { font-size: clamp(1.125rem, 6.2vw, 1.625rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
+/* Très étroit, ou texte réglé très gros : le nom sur deux lignes, plutôt que « Chez N… » (alpha, 28/12). */
+@media (max-width: 18.75em) {
+  .ed-entete-rang { gap: .375rem; }
+  .ed-logo .marque-texte {
+    font-size: 1.0625rem; line-height: 1.1; white-space: normal; text-align: center; text-overflow: clip; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  }
+}
 @media (min-width: 900px) {
   .ed-entete-debut { margin-inline-start: 0; }
   .ed-logo { --logo-h: 1.375rem; }

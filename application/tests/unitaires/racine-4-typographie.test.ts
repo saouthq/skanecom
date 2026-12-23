@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { enPhrase, typographie } from "@/lib/typographie";
+import { enPhrase, typographie, chezBoutique } from "@/lib/typographie";
 
 /* La typographie française à l'affichage : une espace fine insécable (U+202F)
    avant « ? ! ; : » » et après « « ». */
@@ -85,4 +85,15 @@ describe("enPhrase", () => {
     expect(enPhrase("Échange sous 3 jours")).toBe("Échange sous 3 jours.");
     for (const x of ["Sous 3 jours.", "Promis !", "« Sous 3 jours. »", ""]) expect(enPhrase(x)).toBe(x);
   });
+});
+
+test("« chez Nadia » une seule fois, quand la boutique s'appelle déjà « Chez Nadia »", () => {
+  expect(chezBoutique("Maison Selma")).toBe("chez Maison Selma");
+  expect(chezBoutique("Chez Nadia")).toBe("chez Nadia");
+  expect(chezBoutique(" CHEZ Nadia")).toBe("chez Nadia");
+  expect(chezBoutique("Au Bon Coin")).toBe("au Bon Coin");
+  expect(chezBoutique("À la Bonne Heure")).toBe("à la Bonne Heure");
+  // Un nom qui commence par ces lettres sans être ces mots garde son « chez ».
+  expect(chezBoutique("Chezelle")).toBe("chez Chezelle");
+  expect(chezBoutique("Aurore")).toBe("chez Aurore");
 });

@@ -16,6 +16,7 @@
    ========================================================================== */
 
 import type { Verification } from "@/lib/connexion";
+import { chezBoutique } from "@/lib/typographie";
 
 export const fr = {
   marque: {
@@ -517,7 +518,7 @@ export const fr = {
     facebook: "Facebook",
     copier: "Copier le lien",
     copie: "Lien copié",
-    message: (nom: string, boutique: string) => `${nom}, chez ${boutique} :`,
+    message: (nom: string, boutique: string) => `${nom}, ${chezBoutique(boutique)} :`,
   },
 
   /** La lettre d'information, au pied de page (réglage vitrine.lettre). */
@@ -1497,7 +1498,7 @@ export const fr = {
   reprise: {
     etiquette: "Votre panier",
     titre: "Votre panier vous attend",
-    chapo: (boutique: string) => `Les pièces que vous aviez choisies chez ${boutique}, à leur prix d'aujourd'hui.`,
+    chapo: (boutique: string) => `Les pièces que vous aviez choisies ${chezBoutique(boutique)}, à leur prix d'aujourd'hui.`,
     reprendre: "Reprendre ma commande",
     plusDisponible: "Plus disponible",
     epuiseTitre: "Ces pièces ne sont plus disponibles",
@@ -1820,10 +1821,10 @@ export const fr = {
         : `Le catalogue ${nom} : stock réel, prix en dinars, ${cod ? "paiement à la livraison" : "livraison"} partout en Tunisie.`,
     // Un rayon sans description (ou d'un mot) : son nom, la boutique, et ce qu'elle promet vraiment.
     rayonDescription: (rayon: string, boutique: string, court: string, cod: boolean | null) =>
-      `${rayon} chez ${boutique}${court ? ` : ${court.replace(/[.\s]+$/, "")}` : ""}.${cod === null ? "" : cod ? " Prix en dinars, paiement à la livraison partout en Tunisie." : " Prix en dinars, livraison partout en Tunisie."}`,
+      `${rayon} ${chezBoutique(boutique)}${court ? ` : ${court.replace(/[.\s]+$/, "")}` : ""}.${cod === null ? "" : cod ? " Prix en dinars, paiement à la livraison partout en Tunisie." : " Prix en dinars, livraison partout en Tunisie."}`,
     // Une liste filtrée devenue page (« Perceuses STANLEY ») : ce qu'elle réunit, chez qui.
     filtreDescription: (titre: string, boutique: string, n: number, cod: boolean) =>
-      `${titre} chez ${boutique} : ${n} produits, stock réel. Prix en dinars, ${cod ? "paiement à la livraison" : "livraison"} partout en Tunisie.`,
+      `${titre} ${chezBoutique(boutique)} : ${n} produits, stock réel. Prix en dinars, ${cod ? "paiement à la livraison" : "livraison"} partout en Tunisie.`,
     // La liste des conseils : la boutique et les titres de ses conseils, rien d'autre.
     conseilsDescription: (boutique: string, titres: string[]) =>
       `${boutique} — ${titres.length > 1 ? `${titres.length} conseils` : "un conseil"} : ${titres.map((x) => `« ${x} »`).join(", ")}.`,

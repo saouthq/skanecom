@@ -1,3 +1,4 @@
+import { chezBoutique } from "@/lib/typographie";
 import type { Metadata } from "next";
 import Image from "@/components/ImageFichier";
 import Link from "next/link";
@@ -142,7 +143,7 @@ function CartePanier({ p, boutique, vitrine, slug, maintenant, relance, action }
   const message = messageRelance(p, boutique, vitrine ? `${vitrine}/panier/${p.id}` : null);
   const ecrire = p.telephone
     ? `https://wa.me/${p.telephone.replace(/\D/g, "")}?text=${encodeURIComponent(message)}`
-    : p.email ? `mailto:${p.email}?subject=${encodeURIComponent(`Votre panier chez ${boutique}`)}&body=${encodeURIComponent(message)}` : null;
+    : p.email ? `mailto:${p.email}?subject=${encodeURIComponent(`Votre panier ${chezBoutique(boutique)}`)}&body=${encodeURIComponent(message)}` : null;
   const contact = p.telephone ? telephoneLisible(p.telephone) : p.email;
   return (
     <li className="carte ra-piece pn-panier" id={`panier-${p.id}`} data-relance={aRelancer ? undefined : ""}>
