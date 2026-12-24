@@ -98,7 +98,7 @@ describe("erreurSav : le refus de la base, pour l'équipe", () => {
 });
 
 describe("« Remboursé » : ce que la fiche propose", () => {
-  const r = { reste: 1, prix_millimes: 189000, max_millimes: 196000, du_millimes: 0, regle_millimes: 0, par_avoir_millimes: 0, faits: [] };
+  const r = { reste: 1, quantite: 1, prix_millimes: 189000, valeur_millimes: 189000, max_millimes: 196000, du_millimes: 0, regle_millimes: 0, par_avoir_millimes: 0, faits: [] };
   const cles = (x: Partial<typeof r> & { faits?: Parameters<typeof modesAuSav>[0]["faits"] }) => modesAuSav({ ...r, ...x }).map(([c]) => c);
   const fait = { quantite: 1, remis_en_stock: false, mode: "especes", montant_millimes: 50000, le: "2027-01-04T09:00:00Z", autres: false };
 
@@ -119,8 +119,11 @@ describe("« Remboursé » : ce que la fiche propose", () => {
 
   test("le montant : les pièces touchées au prix payé, sans dépasser la commande ni ce qu'il doit", () => {
     expect(proposeAuSav(r, 1)).toBe(189000);
-    expect(proposeAuSav({ ...r, reste: 3, prix_millimes: 50000 }, 2)).toBe(100000);
-    expect(proposeAuSav({ ...r, reste: 1, prix_millimes: 50000 }, 2)).toBe(50000);
+    expect(proposeAuSav({ ...r, reste: 3, quantite: 3, valeur_millimes: 150000 }, 2)).toBe(100000);
+    expect(proposeAuSav({ ...r, reste: 1, quantite: 3, valeur_millimes: 150000 }, 2)).toBe(50000);
+    // Deux pièces à 23,333 en tout : la ligne entière, pas deux fois 11,667 ; une par une, la même somme.
+    expect(proposeAuSav({ ...r, reste: 2, quantite: 2, valeur_millimes: 23333 }, 2)).toBe(23333);
+    expect(proposeAuSav({ ...r, reste: 2, quantite: 2, valeur_millimes: 23333 }, 1) + proposeAuSav({ ...r, reste: 1, quantite: 2, valeur_millimes: 23333 }, 1)).toBe(23333);
     expect(proposeAuSav({ ...r, max_millimes: 100000 }, 1)).toBe(100000);
     expect(proposeAuSav({ ...r, du_millimes: 60000 }, 1)).toBe(60000);
   });

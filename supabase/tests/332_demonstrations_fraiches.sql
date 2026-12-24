@@ -6,7 +6,7 @@
 begin;
 \ir outils.psql
 
-select plan(29);
+select plan(30);
 
 -- A devient une démonstration ; B reste une vraie boutique.
 update plateforme.boutiques set demonstration = (id = tests.id('A'));
@@ -46,7 +46,7 @@ insert into public.objectifs_mois (boutique_id, mois, montant_millimes) values (
 
 -- La facture de la vieille commande, et son avoir (…_facture_simple) : faits il y a 35 jours.
 insert into public.factures (boutique_id, commande_id, genre, annee, rang, numero, ht_millimes, total_millimes, emise_le, contenu)
-select c.boutique_id, c.id, 'facture', 2026, 1, 'FA-2026-0001', 10000, 10000, now() - interval '35 days', jsonb_build_object('taux', '[{"taux": null, "ttc": 10000, "ht": 10000}]'::jsonb, 'commande', jsonb_build_object('numero', c.numero, 'cree_le', c.created_at, 'livree_le', c.livree_at)) from pg_temp.c('vieille') c;
+select c.boutique_id, c.id, 'facture', 2026, 1, 'FA-2026-0001', 10000, 10000, now() - interval '35 days', jsonb_build_object('taux', '[{"taux": null, "ttc": 10000, "ht": 10000}]'::jsonb, 'commande', jsonb_build_object('numero', c.numero, 'cree_le', c.created_at, 'livree_le', c.livree_at), 'paiement', jsonb_build_object('mode', 'echeance', 'reglement', jsonb_build_object('delai', 60, 'echeance_le', (now() - interval '10 days')::date))) from pg_temp.c('vieille') c;
 insert into public.factures (boutique_id, commande_id, genre, annee, rang, numero, origine_id, motif, ht_millimes, total_millimes, emise_le, contenu)
 select f.boutique_id, f.commande_id, 'avoir', 2026, 1, 'AV-2026-0001', f.id, 'Retour du client', 4000, 4000, now() - interval '30 days', f.contenu || jsonb_build_object('facture', jsonb_build_object('numero', f.numero, 'emise_le', f.emise_le), 'rendu', jsonb_build_object('mode', 'especes', 'le', now() - interval '31 days', 'code', null)) from public.factures f where f.numero = 'FA-2026-0001';
 
@@ -86,6 +86,7 @@ select is((select string_agg(f.numero || ' ' || (now() - f.emise_le) || ' ' || (
   'FA-2026-0001 10 days true true, AV-2026-0001 5 days true true', 'une facture faite pour la montrer suit sa commande : ni son numéro, ni son montant ne changent');
 select is((select f.contenu -> 'facture' ->> 'numero' || ' ' || (now() - (f.contenu #>> '{facture,emise_le}')::timestamptz) || ' ' || (f.contenu #>> '{rendu,mode}') || ' ' || (now() - (f.contenu #>> '{rendu,le}')::timestamptz) from public.factures f where f.numero = 'AV-2026-0001' and f.boutique_id = tests.id('A')),
   'FA-2026-0001 10 days especes 6 days', 'l''avoir aussi, avec la date de sa facture et celle du remboursement');
+select is((select f.contenu #> '{paiement,reglement}' from public.factures f where f.numero = 'FA-2026-0001' and f.boutique_id = tests.id('A')), jsonb_build_object('delai', 60, 'echeance_le', (now() + interval '15 days')::date), 'son échéance avance aussi, dans le futur');
 select throws_ok($$ update public.factures set emise_le = now() where numero = 'FA-2026-0001' $$, '23514', null, 'hors de ce rafraîchissement, même d''une démonstration, une facture ne bouge pas');
 
 -- ------------------------------------------------------------

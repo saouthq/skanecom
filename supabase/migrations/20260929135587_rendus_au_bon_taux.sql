@@ -43,9 +43,10 @@ $$;
 -- 1. Vente par vente
 -- ---------------------------------------------------------------------
 -- L'argent rendu, vente par vente. Une pièce échangée puis rapportée : l'échange n'a coûté que l'écart, le reste avait
--- payé la vente d'origine. Les remboursements passent dans l'ordre : ce que l'échange a coûté d'abord, puis ce qui
--- dépasse remonte à la vente d'avant. Ce partage ne regarde pas les factures : les faire plus tôt, plus tard, les
--- annuler ou les refaire ne change jamais la part de chacune, et le même argent n'a pas deux avoirs.
+-- payé la vente d'origine. Les remboursements passent dans l'ordre : l'écart d'abord, puis ce qui avait payé l'ancienne
+-- pièce remonte à la vente d'avant, et la livraison de l'échange en dernier : la pièce rapportée seule ne la rend pas.
+-- Ce partage ne regarde pas les factures : les faire plus tôt, plus tard, les annuler ou les refaire ne change jamais
+-- la part de chacune, et le même argent n'a pas deux avoirs.
 create function private.parts_rendues(p_boutique_id uuid, p_commande_id uuid)
 returns table (remboursement_id uuid, le timestamptz, part bigint, report bigint)
 language plpgsql
@@ -54,12 +55,14 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_c       public.commandes;
-  v_plafond bigint;
+  v_c     public.commandes;
+  v_ecart bigint;  -- un échange : ce que ses pièces ont coûté en plus
 begin
   select * into v_c from public.commandes c where c.boutique_id = p_boutique_id and c.id = p_commande_id;
   if not found then return; end if;
-  v_plafond := case when v_c.echange_de is not null then v_c.total_millimes + private.regle_par_avoir(v_c) end;
+  if v_c.echange_de is not null then
+    v_ecart := greatest(0, v_c.total_millimes - v_c.frais_livraison_millimes + private.regle_par_avoir(v_c));
+  end if;
   return query
     with entrees as (
       select r.id, r.created_at as quand, r.montant_millimes::bigint as m
@@ -69,7 +72,10 @@ begin
         from public.commandes e cross join lateral private.parts_rendues(p_boutique_id, e.id) x
        where e.boutique_id = p_boutique_id and e.echange_de = p_commande_id and x.report > 0
     ), cumul as (select e.*, (sum(e.m) over (order by e.quand, e.id))::bigint as c from entrees e),
-    parts as (select c.id, c.quand, c.m, case when v_plafond is null then c.m else least(c.c, v_plafond) - least(c.c - c.m, v_plafond) end as p from cumul c)
+    -- Sur tout ce qui est rendu jusque-là, ce qui revient à cette vente : une différence de cumuls.
+    parts as (select c.id, c.quand, c.m, case when v_ecart is null then c.m else
+                       least(c.c, v_ecart) + greatest(0, c.c - v_ecart - v_c.echange_credit_millimes)
+                     - least(c.c - c.m, v_ecart) - greatest(0, c.c - c.m - v_ecart - v_c.echange_credit_millimes) end as p from cumul c)
     select x.id, x.quand, x.p, x.m - x.p from parts x;
 end;
 $$;
@@ -185,11 +191,12 @@ begin
       -- Les pièces et la livraison, ensemble.
       v_poids := v_poids || jsonb_build_object(v_livraison, coalesce((v_poids ->> v_livraison)::bigint, 0) + v_frais);
     elsif v_valeur = 0 then
-      -- Un geste, ou l'écart d'un échange annulé : les pièces déjà revenues ; à défaut, toute la commande.
+      -- Un geste, ou l'écart d'un échange annulé : les pièces déjà revenues ce jour-là ; à défaut, toute la commande.
+      -- (une pièce rapportée le mois suivant ne change pas la TVA d'un mois passé)
       select coalesce(jsonb_object_agg(y.taux, y.v), '{}') into v_poids
         from (select n.taux, sum(n.ttc)::bigint as v
-                from (select n.*, exists (select 1 from public.commande_retours rt where rt.boutique_id = p_boutique_id and rt.ligne_id = n.ligne) as revenue,
-                             exists (select 1 from public.commande_retours rt where rt.boutique_id = p_boutique_id and rt.commande_id = p_commande_id) as des_retours
+                from (select n.*, exists (select 1 from public.commande_retours rt where rt.boutique_id = p_boutique_id and rt.ligne_id = n.ligne and rt.created_at <= x.le) as revenue,
+                             exists (select 1 from public.commande_retours rt where rt.boutique_id = p_boutique_id and rt.commande_id = p_commande_id and rt.created_at <= x.le) as des_retours
                         from jsonb_to_recordset(v_lignes) n(ligne uuid, taux text, ttc bigint) where n.ligne is not null) n
                where n.revenue or not n.des_retours group by n.taux) y;
     end if;
@@ -228,11 +235,49 @@ as $$
 $$;
 
 -- ---------------------------------------------------------------------
--- 3. Ce que le formulaire propose de rendre : la part entière de la ligne
+-- 3. Ce qu'on propose de rendre : la part entière de la ligne, partout la même
 -- ---------------------------------------------------------------------
--- Deux pièces à 23,333 en tout se proposaient à 23,334 (11,667 × 2) : un millime de plus que la ligne vendue.
+-- Ce que chaque ligne vaut pour le client, remise déduite ; n pièces en prennent leur part entière (private.prix_des_pieces) :
+-- deux pièces à 23,333 en tout se proposaient à 23,334. Une pièce reçue en échange vaut l'écart et l'ancienne pièce
+-- (private.part_payee), pas l'écart seul que porte sa facture. Le formulaire de la commande, le SAV et le compte du
+-- client lisent cette valeur-là.
+create function private.valeurs_des_lignes(p_c public.commandes)
+returns table (ligne_id uuid, valeur bigint)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select l.id, case when p_c.echange_de is null then coalesce(n.ttc, 0)
+                    -- Une différence de cumuls : toutes rendues, elles font ce qu'il a donné, au millime.
+                    else (round(l.cumul * p.part) - round((l.cumul - l.total) * p.part))::bigint end
+    from (select x.id, x.total_ligne_millimes as total, sum(x.total_ligne_millimes) over (order by x.created_at, x.id) as cumul
+            from public.commande_lignes x where x.boutique_id = p_c.boutique_id and x.commande_id = p_c.id) l
+    cross join (select private.part_payee(p_c) as part) p
+    left join private.tva_ventes(p_c.boutique_id, array[p_c.id]) n on n.ligne_id = l.id;
+$$;
+revoke execute on function private.valeurs_des_lignes(public.commandes) from public, anon, authenticated, service_role;
+
 select pg_temp.retouche('public.gestion_retours_commande(uuid, text)',
   $a$               'retournees', coalesce($a$,
-  $b$               -- Toute la ligne, remise déduite : n pièces en prennent leur part entière (private.prix_des_pieces).
-               'valeur_millimes', coalesce((select n.ttc from private.tva_ventes(p_boutique_id, array[v_c.id]) n where n.ligne_id = l.id), 0),
+  $b$               'valeur_millimes', coalesce((select x.valeur from private.valeurs_des_lignes(v_c) x where x.ligne_id = l.id), 0),
                'retournees', coalesce($b$);
+select pg_temp.retouche('public.gestion_sav(uuid, text)',
+  $a$                 'max_millimes', greatest($a$,
+  $b$                 'quantite', l.quantite,
+                 'valeur_millimes', coalesce((select x.valeur from private.valeurs_des_lignes(v_c) x where x.ligne_id = l.id), 0),
+                 'max_millimes', greatest($b$);
+-- L'échange aussi : il arrondissait à part, et une vente toute rendue finissait un millime sous zéro.
+select pg_temp.retouche('private.chiffre_echange(public.commandes, jsonb, jsonb, boolean, boolean, boolean, boolean)',
+  $a$  v_part     numeric := private.part_payee(p_c);
+$a$, '',
+  $a$cl.quantite as livrees, cl.total_ligne_millimes, d.quantite, d.remettre$a$,
+  $b$cl.quantite as livrees, d.quantite, d.remettre,
+           (select w.valeur from private.valeurs_des_lignes(p_c) w where w.ligne_id = cl.id) as valeur$b$,
+  $a$    v_total := (round(l.total_ligne_millimes * v_part * (v_deja + l.quantite) / l.livrees) - round(l.total_ligne_millimes * v_part * v_deja / l.livrees))::bigint;$a$,
+  $b$    v_total := private.prix_des_pieces(l.valeur, l.livrees, v_deja + l.quantite) - private.prix_des_pieces(l.valeur, l.livrees, v_deja);$b$);
+-- Dans son compte, pour se rétracter : ce qu'il a payé de chaque ligne. L'écran le calculait, et comptait l'avoir comme une remise.
+select pg_temp.retouche('private.compte_de_commande(public.commandes)',
+  $a$    'code_promo', p_c.code_promo,$a$,
+  $b$    'valeurs', case when p_c.statut = 'livree' and not p_c.sur_place then (select jsonb_object_agg(x.ligne_id, x.valeur) from private.valeurs_des_lignes(p_c) x) end,
+    'code_promo', p_c.code_promo,$b$);

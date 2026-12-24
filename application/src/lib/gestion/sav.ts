@@ -4,7 +4,7 @@
    ========================================================================== */
 
 import type { Role } from "@/lib/console/session";
-import { formateMontant } from "@/lib/prix";
+import { formateMontant, valeurRendue } from "@/lib/prix";
 
 export type StatutSav = "nouvelle" | "en_cours" | "resolue" | "refusee";
 
@@ -60,6 +60,9 @@ export type RetourSav = {
   reste: number;
   /** Ce que le client a payé la pièce, remises comprises. */
   prix_millimes: number;
+  /** La ligne : ses pièces, et ce qu'il en a payé en tout (private.valeurs_des_lignes). */
+  quantite: number;
+  valeur_millimes: number;
   /** On ne rend pas plus que cela sur la commande. */
   max_millimes: number;
   /** Il règle plus tard : ce qu'il doit encore, ce qu'il a déjà réglé. */
@@ -83,11 +86,12 @@ export function modesAuSav(r: Pick<RetourSav, "du_millimes" | "regle_millimes" |
   return modes;
 }
 
-/** Le montant proposé : les pièces touchées, au prix payé, sans dépasser ce que la commande peut encore rendre. */
-export function proposeAuSav(r: Pick<RetourSav, "reste" | "prix_millimes" | "max_millimes" | "du_millimes">, quantite: number): number {
+/** Le montant proposé : les pièces touchées, leur part entière de la ligne (comme le retour sur la commande), sans
+ *  dépasser ce que la commande peut encore rendre. */
+export function proposeAuSav(r: Pick<RetourSav, "reste" | "quantite" | "valeur_millimes" | "max_millimes" | "du_millimes">, quantite: number): number {
   const pieces = Math.min(Math.max(quantite, 1), Math.max(r.reste, 1));
   const plafond = r.du_millimes > 0 ? Math.min(r.max_millimes, r.du_millimes) : r.max_millimes;
-  return Math.min(r.prix_millimes * pieces, plafond);
+  return Math.min(valeurRendue({ valeur: r.valeur_millimes, quantite: r.quantite, deja: r.quantite - r.reste }, pieces), plafond);
 }
 
 /** « 189,000 TND rendus en espèces », « 189,000 TND déduits de ce qu'il doit », « Échangé contre une autre pièce ». */

@@ -17,6 +17,8 @@ export type RaisonAvoir = "annulee" | "refusee" | "rendu";
 export type FactureDeCommande = {
   en_cours: string | null;
   empechee: FactureEmpechee | null;
+  /** Tout l'argent de la commande est rendu : il n'y a plus rien à facturer, ici ou chez SkanFact. */
+  tout_rendu: boolean;
   /** L'identité qui manque, par clé de réglage. */
   manque: string[];
   sans_tva: boolean;

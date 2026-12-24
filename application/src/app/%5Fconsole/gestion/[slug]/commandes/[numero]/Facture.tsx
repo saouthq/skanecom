@@ -103,8 +103,8 @@ export function CarteFacture({ s, fact, slug, numero, statut, total, action, dro
 
       {/* Demandée au nom d'une société : sa page lui dit « la boutique vous la remet » (clients N049). Faite ici, chez
           SkanFact ou avec son propre logiciel : la boutique dit toujours quand elle l'a remise. Annulée et pas encore
-          refaite, il n'y a rien à remettre. */}
-      {f && !close && (enCours || !s.documents.length) ? (
+          refaite, ou tout rendu sans facture, il n'y a rien à remettre (private.facture_a_remettre). */}
+      {f && !close && (enCours || fact?.facturee || (!s.documents.length && (remise || !s.tout_rendu))) ? (
         <form action={action} method="post" className="bo-facture-remise">
           <input type="hidden" name="action" value="facture-remise" />
           <input type="hidden" name="remise" value={remise ? "0" : "1"} />
@@ -175,7 +175,8 @@ export function CarteFacture({ s, fact, slug, numero, statut, total, action, dro
                       <div className="champ bo-facture-nom">
                         <label htmlFor="fa-nom">Nom du client</label>
                         <input type="hidden" name="nom_vue" value={s.client.nom ?? ""} />
-                        <input id="fa-nom" name="nom" required={!choix} minLength={2} maxLength={120} defaultValue={s.client.nom ?? ""} autoComplete="off" />
+                        {/* (masqué quand on choisit la société : une règle ici bloquerait l'envoi sans un mot ; la base la dit) */}
+                        <input id="fa-nom" name="nom" required={!choix} minLength={choix ? undefined : 2} maxLength={120} defaultValue={s.client.nom ?? ""} autoComplete="off" />
                       </div>
                       <ChampAdresse adresse={s.client.adresse} />
                     </>

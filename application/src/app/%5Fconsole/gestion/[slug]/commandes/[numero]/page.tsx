@@ -579,8 +579,7 @@ export default async function FicheCommande({
   const toutEstIci = ailleurs > 0 && Boolean(monLieu && monLieu.articles > 0 && monLieu.complets >= monLieu.articles);
   const echangeEgal = estEchange !== null && f.total_millimes === 0;
   // Tout a été rendu avant d'être facturé : il n'y a plus rien à envoyer à SkanFact.
-  const vaut = f.total_millimes + f.par_avoir_millimes;
-  const toutRendu = Boolean(retoursClient && vaut > 0 && retoursClient.rembourse_millimes >= vaut);
+  const toutRendu = Boolean(factureSimple?.tout_rendu);
   // Tout pris sur un avoir (ou un code) : « 0,000 TND à la livraison » ne disait rien (alpha, mourad N074).
   const rienAEncaisser = f.total_millimes === 0;
   const pourquoiRienAEncaisser = echangeEgal ? "Même prix" : f.par_avoir_millimes > 0 ? "Réglée avec un avoir" : "Tout est offert";

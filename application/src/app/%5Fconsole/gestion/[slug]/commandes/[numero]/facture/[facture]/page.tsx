@@ -24,6 +24,7 @@ const FAIT: Record<string, string> = {
   faite: "Facture faite. Imprimez-la, ou envoyez-la au client.",
   avoir: "Avoir fait : remettez-le au client avec sa facture.",
   annulee: "Facture annulée par cet avoir. Vous pouvez en refaire une depuis la commande.",
+  soldee: "Facture annulée par cet avoir : remettez-le au client.",
   envoyee: "C'est envoyé : le client l'ouvre depuis son e-mail.",
 };
 

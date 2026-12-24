@@ -103,6 +103,8 @@ export type CommandeMienne = {
   retractation_articles?: { ligne_id: string; nom: string; libelle: string | null; quantite: number }[] | null;
   retractation_message?: string | null;
   revenues?: Record<string, number>;
+  /** Livrée : ce qu'il a payé de chaque ligne, remise déduite (private.valeurs_des_lignes). */
+  valeurs?: Record<string, number> | null;
   /** La rétractation demandée depuis le compte, puis traitée par la boutique (migration …_retractation_suivie). */
   retractation_demandee_le?: string | null;
   retractation_traitee_le?: string | null;
@@ -653,16 +655,15 @@ function Retractation({ c, joindre, jours, retourOffert, boutiqueId, surDemande 
       </div>
     );
   }
-  if (attendSonColis(c)) return null;
+  // Tout est déjà revenu (retour, échange) : plus rien à rendre, et « Que rendez-vous ? » n'avait rien à cocher.
+  if (attendSonColis(c) || rendables.length === 0) return null;
   const livree = new Date(c.livree_le);
   const fin = finRetractation(livree, jours);
   fin.setDate(fin.getDate() + 3);
   if (maintenant > fin.getTime()) return null;
   const recue = jour(c.livree_le);
-  // Ce qu'il a payé ces pièces : leur part de la remise en moins (pas l'ancienne pièce d'un échange, qui les a payées).
-  // La part entière de la ligne, comme le formulaire de la boutique : les deux lisent la même somme.
-  const part = c.echange_de || !c.sous_total_millimes ? 1 : 1 - (c.remise_millimes ?? 0) / c.sous_total_millimes;
-  const rendu = choisies.reduce((s, l) => s + valeurRendue({ valeur: Math.round((l.total_millimes ?? 0) * part), quantite: l.quantite, deja: 0 }, rendus[l.id]), 0);
+  // Ce qu'il a payé ces pièces : la base le dit, comme au formulaire de la boutique. Les deux lisent la même somme.
+  const rendu = choisies.reduce((s, l) => s + valeurRendue({ valeur: c.valeurs?.[l.id] ?? 0, quantite: l.quantite, deja: l.quantite - l.reste }, rendus[l.id]), 0);
   const somme = rendu > 0 ? formatePrix(rendu) : null;
   async function demander() {
     if (choisies.length === 0) { setRefus(t.compte.retractationRien); return; }

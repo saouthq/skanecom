@@ -69,7 +69,8 @@ type EnvoiFile = {
   // Un règlement reçu à échéance : ce qu'en prend cette commande, le jour où il est arrivé, le numéro du chèque.
   reglement?: { moyen: string; montant: number; recu_le: string; reference: string | null } | null;
   // Un retour du client après la livraison : l'argent rendu, son mode, et les pièces.
-  retour_client?: { montant: number; mode: string; lignes: { ligne_id: string; quantite: number }[] } | null;
+  retour_client?: { montant: number; mode: string; lignes: { ligne_id: string; quantite: number }[];
+    /** Ce que la TVA du mois en dit, taux par taux (private.rendus_de). */ taux?: { tva: string | null; montant: number }[] | null } | null;
   // L'envoi « avoir » : le code dont le client s'est servi, et le ou les retours dont il vient.
   avoir?: { code: string | null; retours: RetourSource[] } | null;
 };
@@ -184,12 +185,13 @@ function parTaux(montant: number, lignes: LigneSkanFact[], tvaProduits: string):
  * Les lignes de l'avoir d'un retour client. Les pièces rendues à leur prix
  * facturé (une ligne coupée en deux au millime se reprend dans l'ordre) ;
  * si l'argent rendu est exactement ce prix — ou ce prix et la livraison —,
- * ce sont ces lignes. Sinon (un geste commercial, une retenue), une
- * ligne au montant rendu, par taux de TVA : l'avoir dit ce qui a vraiment été rendu.
+ * ce sont ces lignes. Sinon (un geste commercial, une retenue, l'écart d'un échange), une
+ * ligne au montant rendu, par taux de TVA : l'avoir dit ce qui a vraiment été rendu. Ces taux
+ * sont ceux de la TVA du mois quand elle les connaît : les deux disent la même chose.
  */
 export function lignesDuRetour(
   facturees: LigneSkanFact[], sources: (string | null)[], rendues: { ligne_id: string; quantite: number }[],
-  montant: number, c: Pick<Commande, "numero" | "frais">, tvaProduits: string,
+  montant: number, c: Pick<Commande, "numero" | "frais">, tvaProduits: string, taux: { tva: string | null; montant: number }[] = [],
 ): { lignes: LigneSkanFact[] } | { erreur: string } {
   if (!(montant > 0)) return { erreur: "Rien n'a été rendu au client : pas d'avoir" };
   const millimes = (t: string) => Math.round(Number(t) * 1000);
@@ -212,8 +214,11 @@ export function lignesDuRetour(
   if (livraison && c.frais > 0 && valeur + c.frais === montant) return { lignes: [...lignes, livraison] };
   // Sans pièce désignée (un geste commercial) : les taux de toute la facture, livraison à part.
   const surQuoi = lignes.length ? lignes : facturees.filter((_, i) => sources[i] !== null);
+  // (tout le montant, à des taux que la facture porte : sinon, au prorata)
+  const connus = taux.filter((p): p is { tva: string; montant: number } => facturees.some((l) => l.tauxTva === p.tva));
+  const duMois = connus.length === taux.length && connus.reduce((s, p) => s + p.montant, 0) === montant;
   return {
-    lignes: parTaux(montant, surQuoi, tvaProduits).map((p) => ({
+    lignes: (duMois ? connus : parTaux(montant, surQuoi, tvaProduits)).map((p) => ({
       designation: `Retour sur la commande ${c.numero}`.slice(0, 300), quantite: "1", prixUnitaireTTC: texte(p.montant), tauxTva: p.tva,
     })),
   };
@@ -284,7 +289,7 @@ export function construire(e: EnvoiFile, f: Pick<File, "connexion" | "jour">, fa
     const plan = lignesDeFacture(e.lignes, remiseFacturee(c, factureFaite), c.frais, f.connexion.tva_produits, f.connexion.tva_livraison);
     if ("erreur" in plan) return { erreur: plan.erreur };
     const facturees = Array.isArray(facture.lignes) ? (facture.lignes as LigneSkanFact[]) : plan.lignes;
-    const r = lignesDuRetour(facturees, plan.sources, e.retour_client.lignes, e.retour_client.montant, c, f.connexion.tva_produits);
+    const r = lignesDuRetour(facturees, plan.sources, e.retour_client.lignes, e.retour_client.montant, c, f.connexion.tva_produits, e.retour_client.taux ?? []);
     if ("erreur" in r) return { erreur: r.erreur };
     const mode = e.retour_client.mode === "virement" ? "virement" : e.retour_client.mode === "especes" ? "especes" : null;
     // Un avoir (bon d'achat) : le client garde son crédit, rien ne sort de la caisse.

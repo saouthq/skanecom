@@ -333,6 +333,22 @@ describe("la TVA de chaque article", () => {
     expect(somme(r.lignes)).toBe(400_001);
   });
 
+  test("l'écart d'un échange : aux taux que dit la TVA du mois, pas au prorata de toute la facture", () => {
+    const f = lignesDeFacture(PANIER, 0, 7000, "13", "19");
+    if ("erreur" in f) throw new Error(f.erreur);
+    const avec = (taux: { tva: string | null; montant: number }[]) => {
+      const r = lignesDuRetour(f.lignes, f.sources, [], 20_000, { numero: "K-1", frais: 7000 }, "13", taux);
+      if ("erreur" in r) throw new Error(r.erreur);
+      expect(somme(r.lignes)).toBe(20_000);
+      return r.lignes.map((l) => l.tauxTva);
+    };
+    expect(avec([{ tva: "19", montant: 20_000 }])).toEqual(["19"]);
+    // Une part manque, sans taux, ou à un taux que la facture ne porte pas : au prorata, comme avant.
+    expect(avec([{ tva: "19", montant: 19_000 }])).toEqual(["7", "19", "13"]);
+    expect(avec([{ tva: null, montant: 20_000 }])).toEqual(["7", "19", "13"]);
+    expect(avec([{ tva: "99", montant: 20_000 }])).toEqual(["7", "19", "13"]);
+  });
+
   test("un geste sans pièce désignée : les taux de toute la facture ; rien de facturé, le taux de la connexion", () => {
     const f = lignesDeFacture(PANIER, 0, 7000, "13", "19");
     if ("erreur" in f) throw new Error(f.erreur);

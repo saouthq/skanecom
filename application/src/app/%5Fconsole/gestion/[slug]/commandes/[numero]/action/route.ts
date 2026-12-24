@@ -227,7 +227,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       });
       if (error) return versAvecErreur(`${fiche}#facture`, error.hint === "change" ? error.message : messageRefus(error.hint, error.message));
       const x = r as { numero: string; entiere: boolean };
-      return vers(`${fiche}/facture/${x.numero}?ok=${x.entiere ? "annulee" : "avoir"}`);
+      // Annulée pour une erreur (un motif, sans argent rendu), elle se refait ; toute rendue ou la commande annulée, non.
+      return vers(`${fiche}/facture/${x.numero}?ok=${!x.entiere ? "avoir" : texte("motif") && !remboursement ? "annulee" : "soldee"}`);
     }
     case "facture-envoyer": {
       // L'e-mail part d'abord ; « envoyée » ne s'écrit que s'il est parti.
