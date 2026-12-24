@@ -770,7 +770,8 @@ as $$
 begin
   perform private.catalogue_exige(p_boutique_id, private.roles_du_volet('commandes'));
   return (select private.document_de_facture(f) || jsonb_build_object('email', private.email_de_commande(c), 'telephone', nullif(c.contact_telephone, ''),
-                   'vitrine_ouverte', (select b.statut = 'active' from plateforme.boutiques b where b.id = p_boutique_id))
+                   'vitrine_ouverte', (select b.statut = 'active' from plateforme.boutiques b where b.id = p_boutique_id),
+                   'hote', (select h.hote from plateforme.domaines h where h.boutique_id = p_boutique_id and h.principal))
             from public.factures f join public.commandes c on c.boutique_id = f.boutique_id and c.id = f.commande_id
            where f.boutique_id = p_boutique_id and f.numero = p_facture and private.a_ma_portee(c.boutique_id, c.lieu_id));
 end;

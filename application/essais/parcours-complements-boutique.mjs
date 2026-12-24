@@ -636,6 +636,9 @@ await etape("le logo de l'atelier, posé dans l'éditeur, vu sur la vitrine, pui
   if (modeFinal === "masque") {
     const mono = await gesteImage("logo", (l) => clic(bureau, l.getByLabel(/^Monochrome/)));
     verifie(mono === "Logo affiché en monochrome." && theme()[1] === "masque", `« Monochrome » : « ${mono} », et en base le mode revient à « masque »`);
+    // Le cadre se recharge après chaque geste : retirer le logo pendant qu'il le charge encore donnait un 404 au hasard.
+    verifie(await attend(async () => (await cadre()?.locator(".marque[role=img]").count()) >= 1, 10000), "le cadre de l'éditeur le montre en monochrome");
+    await cadre()?.waitForLoadState("networkidle");
   }
 
   const retire = await gesteImage("logo", (l) => clic(bureau, l.getByRole("button", { name: "Retirer : logo" })));

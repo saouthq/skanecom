@@ -12,7 +12,6 @@ import { clientSession, exigeMembre } from "@/lib/console/session";
 import { NUMERO_FACTURE, jourFacture, lienFacture } from "@/lib/factures";
 import { messageFacture, type DocumentGere } from "@/lib/gestion/factures";
 import { lienWhatsApp, quand } from "@/lib/gestion/libelles";
-import { cadreDeGestion } from "@/lib/gestion/pages";
 import { FACTURER } from "@/lib/gestion/roles";
 import { urlFichier } from "@/lib/photos";
 import { t } from "@/lib/i18n";
@@ -41,21 +40,19 @@ export default async function PageFacture({ params, searchParams }: {
   if (!NUMERO_FACTURE.test(facture)) notFound();
   const { boutique } = await exigeMembre(slug);
   const sb = await clientSession();
-  const [{ data, error }, cadre, { data: theme }, hoteConsole] = await Promise.all([
+  const [{ data, error }, { data: theme }, hoteConsole] = await Promise.all([
     sb.rpc("gestion_facture", { p_boutique_id: boutique.boutique_id, p_facture: facture }),
-    cadreDeGestion(sb, boutique.boutique_id),
     sb.from("themes").select("logo_chemin, logo_ratio, logo_mode").eq("boutique_id", boutique.boutique_id).maybeSingle(),
     headers().then((h) => h.get("host")),
   ]);
   if (error) throw new Error(`Facture illisible : ${error.message}`);
-  if (!data || !cadre) notFound();
+  if (!data) notFound();
   const d = data as DocumentGere;
   const fiche = `/gestion/${slug}/commandes/${d.commande}`;
   const page = (n: string) => `${fiche}/facture/${n}`;
   if (d.commande !== decodeURIComponent(numero)) redirect(page(d.numero));
   const avoir = d.genre === "avoir";
-  const hote = cadre.boutique.hote_principal;
-  const lien = d.vitrine_ouverte ? lienFacture(hote ? adresseVitrine(hote, hoteConsole) : null, d.jeton) : null;
+  const lien = d.vitrine_ouverte ? lienFacture(d.hote ? adresseVitrine(d.hote, hoteConsole) : null, d.jeton) : null;
   const ratio = Number(theme?.logo_ratio);
   const logo = typeof theme?.logo_chemin === "string" && theme.logo_chemin
     ? { src: urlFichier(theme.logo_chemin), image: theme.logo_mode === "image", ratio: Number.isFinite(ratio) && ratio >= 0.2 && ratio <= 20 ? ratio : 5 }

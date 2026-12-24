@@ -7,7 +7,7 @@
 begin;
 \ir outils.psql
 
-select plan(180);
+select plan(181);
 
 create function tests.indice(p_sql text) returns text language plpgsql as $$
 declare v_indice text;
@@ -190,6 +190,7 @@ select tests.connecte('compta_a');
 select is(pg_temp.avoir('hajer', pg_temp.dernier_remboursement('hajer')), (select av || '3' from no), 'il se fait');
 select is(jsonb_array_length(pg_temp.carte('hajer') -> 'a_faire'), 0, 'tout est juste');
 select is(jsonb_array_length(pg_temp.carte('hajer') -> 'documents'), 5, 'la carte garde les cinq documents');
+select is(public.gestion_facture(tests.id('A'), (select fa || '5' from no)) ->> 'hote', 'essai-a.test', 'la comptabilité ouvre la facture, avec l''adresse de la boutique pour le lien du client');
 
 -- ---------------------------------------------------------------------
 -- 7. Annulée, refusée, tout rendu

@@ -28,7 +28,7 @@ export type FactureDeCommande = {
   a_faire: { remboursement_id: string | null; montant_millimes: number; le: string; raison: RaisonAvoir }[];
 };
 
-export type DocumentGere = DocumentFacture & Pick<FactureLue, "envoyee_le" | "envoyee_a"> & { email: string | null; telephone: string | null; vitrine_ouverte: boolean };
+export type DocumentGere = DocumentFacture & Pick<FactureLue, "envoyee_le" | "envoyee_a"> & { email: string | null; telephone: string | null; vitrine_ouverte: boolean; hote: string | null };
 
 export type LigneRegistre = FactureLue & { commande: string; matricule_fiscal: string | null };
 export type RegistreFactures = {
