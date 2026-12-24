@@ -761,8 +761,8 @@ function Frise({ statut, retrait }: { statut: string; retrait: boolean }) {
 function annuleeDite(c: CommandeMienne, a: NonNullable<CommandeMienne["annulation"]>): string {
   const le = c.annulee_le ? jourDit(c.annulee_le) : null;
   const x = t.compte.etatAnnulee;
-  if (a.par !== "boutique") return x[a.par](le);
-  return (c.payee_en_ligne ? x.payee : x.boutique)(le, a.motif ?? null);
+  if (c.payee_en_ligne) return x.payee(le, a.motif ?? null, a.par === "appel");
+  return a.par === "boutique" ? x.boutique(le, a.motif ?? null) : x[a.par](le);
 }
 
 /** Ce qu'on lit d'une commande : son numéro, sa date, son état et sa frise,

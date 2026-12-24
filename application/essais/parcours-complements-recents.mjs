@@ -290,6 +290,11 @@ await etape("commandée avec le téléphone seul : « Merci » propose un e-mail
   remets();
 });
 
+await etape("une adresse inconnue d'une boutique : son onglet le dit", async () => {
+  const r = await brut(null, VALISES, "GET", "/produit/valise-disparue");
+  verifie(r.status === 404 && r.corps.includes("<title>Page introuvable | Escale Bagages</title>"), `une fiche disparue : « ${/<title>([^<]*)/.exec(r.corps)?.[1]} » (HTTP ${r.status})`);
+});
+
 const CASSE = `Essai du parcours ${ID}`;
 await etape("une page qui casse au navigateur : l'écran de panne, à ses couleurs, et ses deux sorties", async () => {
   const p = await tel.newPage();

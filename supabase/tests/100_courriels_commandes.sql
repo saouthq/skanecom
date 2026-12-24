@@ -7,7 +7,7 @@
 begin;
 \ir outils.psql
 
-select plan(16);
+select plan(18);
 
 -- Coupés par défaut : une étape ne met rien dans la file.
 update public.commandes set statut = 'confirmee' where id = tests.id('commande_a');
@@ -66,6 +66,18 @@ reset role;
 select is((select etat from public.courriels_commandes where commande_id = tests.id('commande_vitrine') and evenement = 'recue'), 'fait', 'envoyé : fait');
 select is((select etat || ' ' || erreur from public.courriels_commandes where commande_id = tests.id('commande_vitrine') and evenement = 'equipe'),
   'a_envoyer fournisseur indisponible', 'manqué : retenté plus tard, l''erreur gardée');
+
+-- Annulée : l'e-mail sait si elle était déjà payée en ligne (« nous vous remboursons », jamais « rien à payer »).
+insert into public.commandes (id, boutique_id, contact_nom, contact_telephone, contact_email, mode_livraison, statut, mode_paiement, statut_paiement) values
+  (tests.nouvel_id('commande_carte'), tests.id('A'), 'Leïla', '+21620000010', 'leila@tests.skanecom.local', 'retrait', 'recue', 'konnect', 'paye'),
+  (tests.nouvel_id('commande_especes'), tests.id('A'), 'Walid', '+21620000011', 'walid@tests.skanecom.local', 'retrait', 'recue', 'cod', 'en_attente');
+update public.commandes set statut = 'annulee', motif_annulation = 'Article en rupture' where id in (tests.id('commande_carte'), tests.id('commande_especes'));
+select tests.service();
+create temp table g as select e from jsonb_array_elements(public.courriels_commandes_file(tests.id('A'), 50)) e;
+grant select on g to service_role;
+select is((select e -> 'commande' -> 'payee_en_ligne' from g where e ->> 'evenement' = 'annulee' and e -> 'a' ->> 0 = 'leila@tests.skanecom.local'), 'true'::jsonb, 'annulée et payée par carte : dit');
+select is((select e -> 'commande' -> 'payee_en_ligne' from g where e ->> 'evenement' = 'annulee' and e -> 'a' ->> 0 = 'walid@tests.skanecom.local'), 'false'::jsonb, 'annulée, à payer à la livraison : non');
+reset role;
 
 select * from finish();
 rollback;

@@ -1457,7 +1457,7 @@ export const fr = {
       delai: (le: string | null) => `Annulée${le ? ` le ${le}` : ""} : la boutique ne l'a pas confirmée à temps. Vous n'avez rien à payer.`,
       boutique: (le: string | null, motif: string | null) => `Annulée par la boutique${le ? ` le ${le}` : ""} : elle ne vous sera pas livrée, et vous n'avez rien à payer.${motif ? ` Motif : ${motif.replace(/[.\s]+$/, "")}.` : ""}`,
       /** Payée en ligne : on ne dit pas « rien à payer » à qui a déjà payé. */
-      payee: (le: string | null, motif: string | null) => `Annulée par la boutique${le ? ` le ${le}` : ""} : elle ne vous sera pas livrée. Vous l'aviez payée en ligne : la boutique vous rembourse.${motif ? ` Motif : ${motif.replace(/[.\s]+$/, "")}.` : ""}`,
+      payee: (le: string | null, motif: string | null, auTelephone: boolean) => `Annulée${auTelephone ? "" : " par la boutique"}${le ? ` le ${le}` : ""}${auTelephone ? ", comme convenu au téléphone" : ""} : elle ne vous sera pas livrée. Vous l'aviez payée en ligne : la boutique vous rembourse.${motif ? ` Motif : ${motif.replace(/[.\s]+$/, "")}.` : ""}`,
     },
     /** La date que la fiche annonçait, redite tant que le colis est attendu (bêta, Hajer H011). */
     prevue: (fenetre: string) => `Livraison prévue ${fenetre}`,
@@ -2254,6 +2254,9 @@ export const fr = {
         parVous: (numero: string) => `Vous avez annulé votre commande ${numero} : rien ne vous sera livré ni demandé.`,
         auTelephone: (numero: string) => `Comme convenu au téléphone, votre commande ${numero} est annulée : rien ne vous sera livré ni demandé.`,
         delai: (numero: string) => `Nous n'avons pas confirmé votre commande ${numero} à temps : elle est annulée, et vous n'avez rien à payer.`,
+        /** Payée en ligne : jamais « rien à payer » à qui a déjà payé. */
+        payee: (numero: string, auTelephone: boolean) => `${auTelephone ? "Comme convenu au téléphone, votre" : "Votre"} commande ${numero} est annulée : elle ne vous sera pas livrée.`,
+        rembourse: "Vous l'aviez payée en ligne : nous vous remboursons.",
       },
       equipe: {
         sujet: (numero: string, total: string) => `Nouvelle commande ${numero} — ${total}`,

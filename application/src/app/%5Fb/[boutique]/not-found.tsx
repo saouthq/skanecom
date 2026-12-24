@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ChampRecherche } from "@/components/ChampRecherche";
 import { Loupe } from "@/components/Icones";
@@ -10,6 +11,8 @@ import { t } from "@/lib/i18n";
    son layout, donc à ses couleurs, et propose une sortie évidente : chercher
    tout de suite (les pièces se proposent pendant la frappe), repartir de
    l'accueil ou du catalogue, ou revenir à une pièce vue récemment. */
+export const metadata: Metadata = { title: t.introuvable.etiquette };
+
 export default function Introuvable() {
   return (
     <main id="principal" className="enveloppe flex-1 section">

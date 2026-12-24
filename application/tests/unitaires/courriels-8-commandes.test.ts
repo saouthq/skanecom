@@ -308,6 +308,12 @@ describe("courrielCommande — au client, étape par étape", () => {
     expect(c.texte).toContain("vous n'avez rien à payer.\n\nMotif : Article en rupture\n");
     expect(c.texte).not.toContain("Voir ma commande");
   });
+  test("annulée mais payée en ligne : on le rembourse, jamais « rien à payer »", () => {
+    const c = courrielCommande(maymar, du("annulee", { payee_en_ligne: true, annulation: { par: "boutique", motif: "Article en rupture" } }), liens);
+    expect(c.texte).toContain("Vous l'aviez payée en ligne : nous vous remboursons.\n\nMotif : Article en rupture\n");
+    expect(c.texte).not.toContain("rien à payer");
+    expect(courrielCommande(maymar, du("annulee", { payee_en_ligne: true, annulation: { par: "appel" } }), liens).texte).toContain("Comme convenu au téléphone, votre commande CMD-2026-00042 est annulée");
+  });
   test("annulée sans motif : pas de ligne « Motif »", () => {
     expect(courrielCommande(maymar, du("annulee"), liens).texte).not.toContain("Motif");
   });

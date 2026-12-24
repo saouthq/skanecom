@@ -44,7 +44,7 @@ export type CourrielDu = {
   a: string[];
   boutique: { id: string; slug: string; nom: string };
   commande: {
-    numero: string; statut: string; origine: string; mode_paiement: string; reglement?: ReglementConvenu | null; mode_livraison: string | null;
+    numero: string; statut: string; origine: string; mode_paiement: string; payee_en_ligne?: boolean; reglement?: ReglementConvenu | null; mode_livraison: string | null;
     contact_nom: string; contact_telephone: string;
     /** nom, telephone : qui reçoit, si ce n'est pas qui a commandé (…_a_qui_on_livre). */
     livraison: { nom?: string | null; telephone?: string | null; ligne1: string | null; ligne2: string | null; ville: string | null; gouvernorat: string | null; code_postal: string | null };
@@ -281,7 +281,8 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
     case "annulee":
       return rendre(m, {
         sujet: tc().annulee.sujet(n, marque), apercu: tc().annulee.apercu, titre: tc().annulee.titre,
-        paragraphes: c.annulation?.par === "client" ? [tc().annulee.parVous(n)]
+        paragraphes: c.payee_en_ligne ? [tc().annulee.payee(n, c.annulation?.par === "appel"), tc().annulee.rembourse, ...(c.annulation?.motif ? [tc().annulee.motif(c.annulation.motif)] : [])]
+          : c.annulation?.par === "client" ? [tc().annulee.parVous(n)]
           : c.annulation?.par === "appel" ? [tc().annulee.auTelephone(n)]
             : c.annulation?.par === "delai" ? [tc().annulee.delai(n)]
               : [tc().annulee.texte(n), ...(c.annulation?.motif ? [tc().annulee.motif(c.annulation.motif)] : [])],
