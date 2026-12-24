@@ -207,7 +207,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       break;
     case "facture": {
       // La facture simple (…_facture_simple) : faite, elle s'ouvre, prête à imprimer ou à envoyer.
-      const { data: r, error } = await sb.rpc("gestion_faire_facture", { ...base, p_nom: texte("nom"), p_adresse: texte("adresse") });
+      const { data: r, error } = await sb.rpc("gestion_faire_facture", { ...base, p_nom: texte("nom"), p_adresse: texte("adresse"), p_verifiee: texte("verifiee") === "1" });
       if (error) return versAvecErreur(`${fiche}#facture`, messageRefus(error.hint, error.message));
       const x = r as { numero: string; deja: boolean };
       return vers(`${fiche}/facture/${x.numero}${x.deja ? "" : "?ok=faite"}`);

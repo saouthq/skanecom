@@ -9,8 +9,9 @@ import { netAPayer, type DocumentFacture, type FactureLue } from "@/lib/factures
    porte son lien au client.
    ========================================================================== */
 
-/** Ce qui empêche de la faire ici. */
-export type FactureEmpechee = "skanfact_faite" | "skanfact" | "statut" | "echange" | "rien" | "rembourse" | "vendeur" | "tva";
+/** Ce qui empêche de la faire ici. `skanfact_en_route` : elle partait vers SkanFact quand la boutique l'a débranché ;
+ *  quelqu'un regarde si elle y est, puis elle se fait ici. */
+export type FactureEmpechee = "skanfact_faite" | "skanfact" | "skanfact_en_route" | "statut" | "echange" | "rien" | "rembourse" | "vendeur" | "tva";
 export type RaisonAvoir = "annulee" | "refusee" | "rendu";
 
 export type FactureDeCommande = {

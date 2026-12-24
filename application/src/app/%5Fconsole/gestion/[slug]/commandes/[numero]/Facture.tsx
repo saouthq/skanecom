@@ -38,6 +38,8 @@ export function CarteFacture({ s, fact, slug, numero, statut, total, action, dro
 }) {
   const f = fact?.facturation ?? null;
   const skanfact = s.empechee === "skanfact" || s.empechee === "skanfact_faite" || Boolean(fact?.facturee);
+  // Partie vers SkanFact sans réponse, puis débranché : quelqu'un regarde là-bas avant de la refaire.
+  const enRoute = s.empechee === "skanfact_en_route";
   const close = statut === "annulee" || statut === "refusee";
   const page = (n: string) => `/gestion/${slug}/commandes/${numero}/facture/${n}`;
   const enCours = s.documents.find((d) => d.numero === s.en_cours) ?? null;
@@ -93,8 +95,9 @@ export function CarteFacture({ s, fact, slug, numero, statut, total, action, dro
         );
       })}
 
-      {/* Demandée au nom d'une société : sa page lui dit « la boutique vous la remet » (clients N049). */}
-      {f && !close && (enCours || skanfact) ? (
+      {/* Demandée au nom d'une société : sa page lui dit « la boutique vous la remet » (clients N049). Faite ici, chez
+          SkanFact ou avec son propre logiciel : la boutique dit toujours quand elle l'a remise. */}
+      {f && !close ? (
         <form action={action} method="post" className="bo-facture-remise">
           <input type="hidden" name="action" value="facture-remise" />
           <input type="hidden" name="remise" value={remise ? "0" : "1"} />
@@ -127,30 +130,33 @@ export function CarteFacture({ s, fact, slug, numero, statut, total, action, dro
           {f ? societe : <p className="text-petit discret mt-2">Au nom {skanfact || !s.client.nom ? "de la personne qui commande" : deNom(s.client.nom)}.{fact?.compte_pro ? ` Son compte pro : ${fact.compte_pro.raison_sociale}.` : ""}</p>}
           {fact?.facturee ? <p className="aide mt-2">Émise dans SkanFact : elle se corrige dans SkanFact.</p>
             : skanfact ? null
-            : s.empechee ? <Empechee s={s} slug={slug} regler={droits.regler} />
+            : s.empechee && !enRoute ? <Empechee s={s} slug={slug} regler={droits.regler} />
             : droits.faire ? (
-              <Confirmation
-                id="facture-faire" declencheur={<><Icone nom="fichier" /> Faire la facture</>} classeDeclencheur="btn btn-second btn-bloc"
-                titre="Faire la facture ?"
-                texte={typographie([
-                  `${formatePrix(total)}${f ? `, au nom ${deNom(f.raison_sociale)}` : ""}. Elle prend le numéro suivant et ne se modifie plus : relisez ${f ? "le nom et le matricule" : "le nom"}.`,
-                  s.timbre_millimes ? `Le timbre (${formatePrix(s.timbre_millimes)}) s'ajoute en bas : il n'est pas dans le total de la commande, demandez-le au client.` : "",
-                ].filter(Boolean).join(" "))}
-                action={action} champs={{ action: "facture" }} bouton="Faire la facture" classeBouton="btn btn-primaire btn-petit"
-              >
-                {f ? (s.client.adresse ? null : <ChampAdresse adresse={null} />) : (
-                  <>
-                    <div className="champ">
-                      <label htmlFor="fa-nom">Nom du client</label>
-                      <input id="fa-nom" name="nom" required minLength={2} maxLength={120} defaultValue={s.client.nom ?? ""} autoComplete="off" />
-                    </div>
-                    <ChampAdresse adresse={s.client.adresse} />
-                  </>
-                )}
-              </Confirmation>
+              <>
+                {enRoute ? <p className="message message-attention bo-facture-a-faire"><span>Elle partait vers SkanFact quand il a été débranché, et il n&apos;a pas répondu. Regardez d&apos;abord dans SkanFact&nbsp;: si elle y est, ne la refaites pas ici.</span></p> : null}
+                <Confirmation
+                  id="facture-faire" declencheur={<><Icone nom="fichier" /> {enRoute ? "Elle n'y est pas : la faire ici" : "Faire la facture"}</>} classeDeclencheur="btn btn-second btn-bloc"
+                  titre="Faire la facture ?"
+                  texte={typographie([
+                    `${formatePrix(total)}${f ? `, au nom ${deNom(f.raison_sociale)}` : ""}. Elle prend le numéro suivant et ne se modifie plus : relisez ${f ? "le nom et le matricule" : "le nom"}.`,
+                    s.timbre_millimes ? `Le timbre (${formatePrix(s.timbre_millimes)}) s'ajoute en bas : il n'est pas dans le total de la commande, demandez-le au client.` : "",
+                  ].filter(Boolean).join(" "))}
+                  action={action} champs={{ action: "facture", ...(enRoute ? { verifiee: "1" } : {}) }} bouton="Faire la facture" classeBouton="btn btn-primaire btn-petit"
+                >
+                  {f ? (s.client.adresse ? null : <ChampAdresse adresse={null} />) : (
+                    <>
+                      <div className="champ">
+                        <label htmlFor="fa-nom">Nom du client</label>
+                        <input id="fa-nom" name="nom" required minLength={2} maxLength={120} defaultValue={s.client.nom ?? ""} autoComplete="off" />
+                      </div>
+                      <ChampAdresse adresse={s.client.adresse} />
+                    </>
+                  )}
+                </Confirmation>
+              </>
             ) : <p className="aide mt-2">Pas encore faite.</p>}
-          {!skanfact && !s.empechee && s.sans_tva && droits.faire ? (
-            <p className="aide">Sans TVA : aucun taux n&apos;est indiqué dans la boutique.{droits.regler ? <> <Link className="lien" href={lienReglages(slug, "tva")}>Le régler</Link></> : null}</p>
+          {!skanfact && (!s.empechee || enRoute) && s.sans_tva && droits.faire ? (
+            <p className="aide mt-2">Sans TVA : aucun taux n&apos;est indiqué dans la boutique.{droits.regler ? <> <Link className="lien" href={lienReglages(slug, "tva")}>Le régler</Link></> : null}</p>
           ) : null}
           {droits.nommer && !fact?.facturee ? <AuNomDuneSociete f={f} pro={fact?.compte_pro ?? null} action={action} /> : null}
         </>

@@ -14,6 +14,8 @@
 --     la TVA ;
 --   · se tromper se corrige par un avoir : il annule la facture, une autre se
 --     fait. Un remboursement, une annulation, un refus : l'avoir se propose ;
+--   · le timbre fiscal est dû par facture : une facture refaite porte le sien,
+--     l'avoir ne reprend pas celui de la première (à confirmer par un comptable) ;
 --   · le client l'ouvre par son lien, sans compte (comme un devis), et la
 --     retrouve dans le sien ;
 --   · la direction et la comptabilité ont le registre, et son export.
@@ -180,7 +182,7 @@ begin
   values (p_boutique_id, p_genre, numero_de_facture.annee, 1)
   on conflict on constraint compteurs_factures_pkey do update set dernier = c.dernier + 1
   returning c.dernier into rang;
-  numero := case p_genre when 'avoir' then 'AV' else 'FA' end || '-' || annee || '-' || lpad(rang::text, 4, '0');
+  numero := case p_genre when 'avoir' then 'AV' else 'FA' end || '-' || annee || '-' || private.rang_ecrit(rang, 4);
 end;
 $$;
 revoke execute on function private.numero_de_facture(uuid, text) from public, anon, authenticated, service_role;
@@ -224,7 +226,11 @@ as $$
            case when t.livraison then 'Livraison' else l.produit_nom end as nom, nullif(l.variante_libelle, '') as detail, nullif(l.sku, '') as sku,
            coalesce(l.quantite, 1) as quantite,
            case when t.livraison then p_c.frais_livraison_millimes else round((l.total_ligne_millimes + l.remise_lot_millimes)::numeric / greatest(l.quantite, 1))::bigint end as prix,
-           case when t.livraison then least(t.trop, t.ttc)::bigint else (l.total_ligne_millimes + l.remise_lot_millimes - t.ttc)::bigint end as remise,
+           case when t.livraison then least(t.trop, t.ttc)::bigint
+                -- Remisée, la ligne tombe juste : quantité × prix − remise fait son total, même quand le prix à la pièce est arrondi.
+                when l.total_ligne_millimes + l.remise_lot_millimes > t.ttc
+                  then greatest(round((l.total_ligne_millimes + l.remise_lot_millimes)::numeric / greatest(l.quantite, 1))::bigint * l.quantite - t.ttc, 0)::bigint
+                else 0 end as remise,
            t.taux, (t.ttc - case when t.livraison then least(t.trop, t.ttc) else 0 end)::bigint as ttc
       from t left join public.commande_lignes l on l.boutique_id = p_c.boutique_id and l.id = t.ligne_id
   )
@@ -247,21 +253,27 @@ declare
   v_taux    integer;
   v_sans    integer;
   v_connue  boolean := private.tva_defaut(p_c.boutique_id) is not null;
+  v_payee   bigint := p_c.total_millimes + private.regle_par_avoir(p_c);
+  v_relie   boolean := private.skanfact_actif(p_c.boutique_id) and exists (select 1 from plateforme.skanfact_connexions x where x.boutique_id = p_c.boutique_id);
+  v_partie  boolean := exists (select 1 from public.skanfact_envois s where s.boutique_id = p_c.boutique_id and s.commande_id = p_c.id and s.genre = 'facture'
+                                and s.etat = 'a_envoyer' and s.corps is not null);
 begin
-  if exists (select 1 from public.skanfact_envois s where s.boutique_id = p_c.boutique_id and s.commande_id = p_c.id and s.genre = 'facture'
-              and (s.etat = 'fait' or (s.etat = 'a_envoyer' and s.corps is not null))) then return 'skanfact_faite'; end if;
-  -- Relié, même coupé un moment (une clé expirée) : ses numéros continuent là-bas. Débranché pour de bon : ici.
-  if private.skanfact_actif(p_c.boutique_id) and exists (select 1 from plateforme.skanfact_connexions x where x.boutique_id = p_c.boutique_id) then
-    return 'skanfact';
+  if (v_relie and v_partie) or exists (select 1 from public.skanfact_envois s where s.boutique_id = p_c.boutique_id and s.commande_id = p_c.id and s.genre = 'facture' and s.etat = 'fait') then
+    return 'skanfact_faite';
   end if;
+  -- Relié, même coupé un moment (une clé expirée) : ses numéros continuent là-bas. Débranché pour de bon : ici.
+  if v_relie then return 'skanfact'; end if;
   if p_c.statut not in ('confirmee', 'expediee', 'livree') then return 'statut'; end if;
   if p_c.echange_de is not null and p_c.total_millimes = 0 then return 'echange'; end if;
-  if p_c.total_millimes + private.regle_par_avoir(p_c) <= 0 then return 'rien'; end if;
-  if p_c.rembourse_millimes >= p_c.total_millimes + private.regle_par_avoir(p_c) then return 'rembourse'; end if;
+  if v_payee <= 0 then return 'rien'; end if;
+  if p_c.rembourse_millimes >= v_payee or (select coalesce(sum(x.part), 0) from private.parts_rendues(p_c.boutique_id, p_c.id) x) >= v_payee then return 'rembourse'; end if;
   if cardinality(private.vendeur_incomplet(p_c.boutique_id)) > 0 then return 'vendeur'; end if;
   -- Un taux connu et un autre non : le hors taxe serait faux. Aucun taux nulle part : la boutique ne facture pas la TVA.
   select count(l.taux), count(*) filter (where l.taux is null) into v_taux, v_sans from private.lignes_de_facture(p_c) l;
   if v_sans > 0 and (v_taux > 0 or v_connue) then return 'tva'; end if;
+  -- Envoyée à SkanFact, qui n'a jamais répondu, puis la boutique l'a débranché : y est-elle ? Quelqu'un doit regarder
+  -- (gestion_faire_facture, p_verifiee).
+  if v_partie then return 'skanfact_en_route'; end if;
   return null;
 end;
 $$;
@@ -322,8 +334,40 @@ as $$
 $$;
 revoke execute on function private.reste_de_facture(uuid, uuid, uuid) from public, anon, authenticated, service_role;
 
--- Un remboursement, sur quelles factures. D'ordinaire celle de sa commande ; une pièce échangée puis rendue : l'écart
--- sur la facture de l'échange, le reste sur celle d'origine (le même partage que private.skanfact_avoir_client).
+-- L'argent rendu, vente par vente. Une pièce échangée puis rapportée : l'échange n'a coûté que l'écart, le reste avait
+-- payé la vente d'origine. Les remboursements passent dans l'ordre : ce que l'échange a coûté d'abord, puis ce qui
+-- dépasse remonte à la vente d'avant. Ce partage ne regarde pas les factures : les faire plus tôt, plus tard, les
+-- annuler ou les refaire ne change jamais la part de chacune, et le même argent n'a pas deux avoirs.
+create function private.parts_rendues(p_boutique_id uuid, p_commande_id uuid)
+returns table (remboursement_id uuid, le timestamptz, part bigint, report bigint)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_c       public.commandes;
+  v_plafond bigint;
+begin
+  select * into v_c from public.commandes c where c.boutique_id = p_boutique_id and c.id = p_commande_id;
+  if not found then return; end if;
+  v_plafond := case when v_c.echange_de is not null then v_c.total_millimes + private.regle_par_avoir(v_c) end;
+  return query
+    with entrees as (
+      select r.id, r.created_at as quand, r.montant_millimes::bigint as m
+        from public.commande_remboursements r where r.boutique_id = p_boutique_id and r.commande_id = p_commande_id and r.montant_millimes > 0
+      union all
+      select x.remboursement_id, x.le, x.report
+        from public.commandes e cross join lateral private.parts_rendues(p_boutique_id, e.id) x
+       where e.boutique_id = p_boutique_id and e.echange_de = p_commande_id and x.report > 0
+    ), cumul as (select e.*, (sum(e.m) over (order by e.quand, e.id))::bigint as c from entrees e),
+    parts as (select c.id, c.quand, c.m, case when v_plafond is null then c.m else least(c.c, v_plafond) - least(c.c - c.m, v_plafond) end as p from cumul c)
+    select x.id, x.quand, x.p, x.m - x.p from parts x;
+end;
+$$;
+revoke execute on function private.parts_rendues(uuid, uuid) from public, anon, authenticated, service_role;
+
+-- Un remboursement, sur quelles factures : sa part de chaque vente, si elle a une facture en cours.
 create function private.factures_du_remboursement(p_boutique_id uuid, p_remboursement_id uuid)
 returns table (facture_id uuid, commande_id uuid, part bigint)
 language plpgsql
@@ -333,25 +377,24 @@ set search_path = ''
 as $$
 declare
   k       public.commandes;
-  v_reste bigint;
+  v_part  bigint;
   v_f     uuid;
   v_solde bigint;
 begin
-  select r.montant_millimes into v_reste from public.commande_remboursements r where r.boutique_id = p_boutique_id and r.id = p_remboursement_id;
   select c.* into k from public.commandes c join public.commande_remboursements r on r.boutique_id = c.boutique_id and r.commande_id = c.id
    where r.boutique_id = p_boutique_id and r.id = p_remboursement_id;
   for i in 1 .. 20 loop
-    exit when k.id is null or coalesce(v_reste, 0) <= 0;
+    exit when k.id is null;
+    select x.part into v_part from private.parts_rendues(p_boutique_id, k.id) x where x.remboursement_id = p_remboursement_id;
     -- La facture en cours, ou celle que cet avoir-ci a soldée.
     select f.id into v_f from public.factures f
      where f.boutique_id = p_boutique_id and f.commande_id = k.id and f.genre = 'facture'
        and (f.annulee_par is null or exists (select 1 from public.factures a where a.boutique_id = f.boutique_id and a.id = f.annulee_par and a.remboursement_id = p_remboursement_id))
      order by (f.annulee_par is null) desc, f.rang desc limit 1;
-    if found then
+    if found and v_part > 0 then
       select coalesce(sum(x.reste), 0) into v_solde from private.reste_de_facture(p_boutique_id, v_f, p_remboursement_id) x;
-      if least(v_reste, v_solde) > 0 then
-        facture_id := v_f; commande_id := k.id; part := least(v_reste, v_solde);
-        v_reste := v_reste - part;
+      if least(v_part, v_solde) > 0 then
+        facture_id := v_f; commande_id := k.id; part := least(v_part, v_solde);
         return next;
       end if;
     end if;
@@ -394,6 +437,7 @@ create function private.dit_facture_empechee(p_raison text)
 returns text language sql immutable set search_path = '' as $$
   select case p_raison
     when 'skanfact_faite' then 'La facture de cette commande est déjà dans SkanFact'
+    when 'skanfact_en_route' then 'Cette facture partait vers SkanFact quand il a été débranché : regardez d''abord si elle y est'
     when 'skanfact'  then 'Vos factures se font avec SkanFact : faites celle-ci depuis sa carte'
     when 'statut'    then 'Seule une commande confirmée, expédiée ou livrée se facture'
     when 'echange'   then 'Un échange sans écart de prix ne se facture pas : la facture d''origine tient'
@@ -404,7 +448,8 @@ returns text language sql immutable set search_path = '' as $$
 $$;
 revoke execute on function private.dit_facture_empechee(text) from public, anon, authenticated, service_role;
 
-create function public.gestion_faire_facture(p_boutique_id uuid, p_numero text, p_nom text default null, p_adresse text default null)
+-- p_verifiee : la facture partait vers SkanFact quand la boutique l'a débranché ; elle a regardé, elle n'y est pas.
+create function public.gestion_faire_facture(p_boutique_id uuid, p_numero text, p_nom text default null, p_adresse text default null, p_verifiee boolean default false)
 returns jsonb
 language plpgsql
 security definer
@@ -428,7 +473,7 @@ begin
   select * into v_f from public.factures f where f.boutique_id = p_boutique_id and f.commande_id = v_c.id and f.genre = 'facture' and f.annulee_par is null;
   if found then return jsonb_build_object('numero', v_f.numero, 'deja', true); end if;
   v_raison := private.facture_empechee(v_c);
-  if v_raison is not null then
+  if v_raison is not null and not (v_raison = 'skanfact_en_route' and coalesce(p_verifiee, false)) then
     raise exception '%', private.dit_facture_empechee(v_raison) using errcode = 'check_violation', hint = v_raison;
   end if;
 
@@ -453,9 +498,12 @@ begin
     from (select l.taux, sum(l.ttc)::bigint as ttc, case when l.taux is null then sum(l.ttc) else round(sum(l.ttc) * 100.0 / (100 + l.taux)) end::bigint as ht
             from private.lignes_de_facture(v_c) l group by l.taux) x;
 
-  -- Restée en file chez SkanFact (débranché depuis), jamais partie : elle se fait ici, pas deux fois.
-  update public.skanfact_envois s set etat = 'annule', erreur = null
+  -- Restée en file chez SkanFact (débranché depuis), jamais partie : elle se fait ici, pas deux fois. Ses paiements
+  -- quittent la file (retirés, pas « annulés » : la refaire un jour chez SkanFact les y remet).
+  update public.skanfact_envois s set etat = 'annule', erreur = null, corps = null
    where s.boutique_id = p_boutique_id and s.commande_id = v_c.id and s.genre = 'facture' and s.etat in ('a_envoyer', 'refuse') and s.fait_le is null;
+  delete from public.skanfact_envois s
+   where s.boutique_id = p_boutique_id and s.commande_id = v_c.id and s.genre = 'paiement' and s.etat in ('a_envoyer', 'refuse') and s.fait_le is null;
 
   select * into n from private.numero_de_facture(p_boutique_id, 'facture');
   insert into public.factures (boutique_id, commande_id, genre, annee, rang, numero, ht_millimes, total_millimes, timbre_millimes, emise_par, contenu)
@@ -476,6 +524,9 @@ begin
                                      'avoir', case when private.regle_par_avoir(v_c) > 0 then v_c.code_promo end),
       'mention', nullif(btrim(private.reglage(p_boutique_id, 'facture.mention') #>> '{}'), '')))
   returning * into v_f;
+  -- Refaite, elle n'a pas encore été remise : c'est la première, annulée, que le client a.
+  update public.commandes c set facture_remise_le = null, facture_remise_par = null
+   where c.boutique_id = p_boutique_id and c.id = v_c.id and c.facture_remise_le is not null;
 
   insert into public.commande_evenements (boutique_id, commande_id, statut_avant, statut_apres, commentaire, auteur_id)
   values (p_boutique_id, v_c.id, v_c.statut, v_c.statut, 'Facture ' || v_f.numero || ' faite pour ' || (v_client ->> 'nom') || '.', private.auteur());
@@ -483,9 +534,9 @@ begin
   return jsonb_build_object('numero', v_f.numero, 'deja', false);
 end;
 $$;
-comment on function public.gestion_faire_facture(uuid, text, text, text) is 'Fait la facture d''une commande : figée, numérotée à la suite. Refaite deux fois, rend la même.';
-revoke execute on function public.gestion_faire_facture(uuid, text, text, text) from public, anon;
-grant  execute on function public.gestion_faire_facture(uuid, text, text, text) to authenticated;
+comment on function public.gestion_faire_facture(uuid, text, text, text, boolean) is 'Fait la facture d''une commande : figée, numérotée à la suite. Refaite deux fois, rend la même.';
+revoke execute on function public.gestion_faire_facture(uuid, text, text, text, boolean) from public, anon;
+grant  execute on function public.gestion_faire_facture(uuid, text, text, text, boolean) to authenticated;
 
 -- Le montant d'un avoir, partagé entre les taux de la facture : ceux des pièces rendues quand on les connaît (la TVA du
 -- mois a déjà fait le calcul), sinon au prorata de ce qui reste. Le hors taxe est une différence de cumuls : une fois
@@ -846,13 +897,15 @@ as $$
   )
   select case
     when d.documents is not null then
-      jsonb_build_object('societe', case when d.societe then d.nom end, 'remise_le', p_c.facture_remise_le, 'numero', d.numero, 'documents', d.documents)
+      -- Annulée ici, puis faite chez SkanFact (relié depuis) : c'est celle-là, la bonne.
+      jsonb_build_object('societe', case when d.societe or (d.numero is null and x.numero is not null) then coalesce(d.nom, p_c.facturation ->> 'raison_sociale') end,
+        'remise_le', p_c.facture_remise_le, 'numero', coalesce(d.numero, x.numero), 'documents', d.documents)
     -- Un échange sans écart n'en a pas : celle d'origine tient.
     when p_c.facturation is not null and p_c.statut not in ('annulee', 'refusee') and not (p_c.echange_de is not null and p_c.total_millimes = 0) then
       jsonb_build_object('societe', p_c.facturation ->> 'raison_sociale', 'remise_le', p_c.facture_remise_le,
-        'numero', (select e.reponse #>> '{facture,numero}' from public.skanfact_envois e
-                    where e.boutique_id = p_c.boutique_id and e.commande_id = p_c.id and e.genre = 'facture' and e.etat = 'fait' limit 1)) end
-    from (select 1) u left join d on true;
+        'numero', x.numero) end
+    from (select (select e.reponse #>> '{facture,numero}' from public.skanfact_envois e
+                   where e.boutique_id = p_c.boutique_id and e.commande_id = p_c.id and e.genre = 'facture' and e.etat = 'fait' limit 1) as numero) x left join d on true;
 $$;
 
 -- « À remettre » : seulement celle qu'une société a demandée.
@@ -910,10 +963,13 @@ select pg_temp.retouche('private.retour_a_annuler(uuid, public.commandes)',
   $b$  elsif exists (select 1 from public.factures f where f.boutique_id = p_boutique_id and f.remboursement_id = r.id) then
     v_raison := 'Son avoir est déjà fait sur la facture.';
   elsif r.code_promo_id is not null and exists ($b$);
--- Facturée, elle est confirmée : ce geste-là ne se défait qu'une fois la facture annulée.
+-- Facturée, elle est confirmée ; et une facture faite après la livraison dit « livrée le », « payée » : ces gestes ne se
+-- défont qu'une fois la facture annulée.
 select pg_temp.retouche('private.geste_a_defaire(uuid, public.commandes)',
   $a$  elsif p_commande.colis_perdu_le is not null and p_commande.colis_perdu_le >= e.created_at then$a$,
-  $b$  elsif e.statut_apres = 'confirmee' and private.facture_en_cours(p_boutique_id, p_commande.id) is not null then
+  $b$  elsif e.statut_apres in ('confirmee', 'livree') and exists (
+          select 1 from public.factures f where f.boutique_id = p_boutique_id and f.commande_id = p_commande.id and f.genre = 'facture'
+             and f.annulee_par is null and (e.statut_apres = 'confirmee' or f.contenu #>> '{commande,livree_le}' is not null)) then
     v_raison := 'Sa facture est faite : annulez-la d''abord par un avoir.';
   elsif p_commande.colis_perdu_le is not null and p_commande.colis_perdu_le >= e.created_at then$b$);
 select pg_temp.retouche('private.echange_efface(public.commandes)',
@@ -939,6 +995,21 @@ select pg_temp.retouche('public.vitrine_demander_facture(uuid, text, text, jsonb
 select pg_temp.retouche('private.skanfact_mettre(uuid, uuid, text, text, uuid, text)',
   $a$   where c.boutique_id = p_boutique_id$a$,
   $b$   where c.boutique_id = p_boutique_id and private.facture_en_cours(p_boutique_id, p_commande_id) is null$b$);
+-- Un refus défait remettait en file la facture qu'il avait annulée, même faite ici depuis.
+select pg_temp.retouche('public.gestion_defaire_geste(uuid, text, text)',
+  $a$and s.genre = 'facture' and s.etat = 'annule' and s.fait_le is null$a$,
+  $b$and s.genre = 'facture' and s.etat = 'annule' and s.fait_le is null and private.facture_en_cours(p_boutique_id, v_c.id) is null$b$);
+-- Et à la porte de sortie : rien ne part pour une commande facturée ici.
+select pg_temp.retouche('public.skanfact_file(uuid, text)',
+  $a$and e.prochain_essai <= now() and (p_numero is null or k.numero = p_numero)$a$,
+  $b$and e.prochain_essai <= now() and (p_numero is null or k.numero = p_numero) and private.facture_en_cours(e.boutique_id, e.commande_id) is null$b$);
+-- L'échange facturé là-bas, la vente d'origine ici : la part de celle-ci a son avoir ici, elle ne part pas en plus.
+select pg_temp.retouche('private.skanfact_avoir_client(public.commandes, uuid, bigint, text)',
+  $a$    if k.echange_de is null then exit; end if;$a$,
+  $b$    if private.facture_en_cours(k.boutique_id, k.id) is not null then
+      v_reste := greatest(v_reste - coalesce((select sum(x.part) from private.parts_rendues(k.boutique_id, k.id) x where x.remboursement_id = p_remboursement_id), 0), 0);
+    end if;
+    if k.echange_de is null then exit; end if;$b$);
 select pg_temp.retouche('public.gestion_skanfact_facturer(uuid, text)',
   $a$  if v_k.echange_de is not null and$a$,
   $b$  if private.facture_en_cours(p_boutique_id, v_k.id) is not null then

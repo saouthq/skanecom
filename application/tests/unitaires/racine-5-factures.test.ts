@@ -106,6 +106,11 @@ describe("ce que le client en lit sur sa commande", () => {
   test("annulée par un avoir, pas encore refaite", () => {
     expect(phraseFacture({ societe: null, numero: null, remise_le: null, documents: [doc({ annulee: true }), doc({ numero: "AV-2026-0001", genre: "avoir" })] })).toBe("La facture FA-2026-0005 est annulée par un avoir.");
   });
+  test("annulée ici, puis faite chez SkanFact : c'est celle-là, la bonne", () => {
+    const documents = [doc({ annulee: true }), doc({ numero: "AV-2026-0001", genre: "avoir" })];
+    expect(phraseFacture({ societe: "Bâtiplus SARL", numero: "F-12", remise_le: null, documents })).toBe("Facture n° F-12, au nom de Bâtiplus SARL : la boutique vous la remet.");
+    expect(phraseFacture({ societe: null, numero: "F-12", remise_le: null, documents })).toBe("Facture F-12.");
+  });
   test("ni société, ni document : rien à dire", () => {
     expect(phraseFacture({ societe: null, numero: null, remise_le: null })).toBe("");
   });

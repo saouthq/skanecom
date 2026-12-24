@@ -523,6 +523,30 @@ async function creations(proprio) {
     verifie(Boolean(essai.attribut), `« ${nomAttribut} » est ajoutée, pour tout le catalogue : « Compléter les … manquants » la propose (${completer})`);
     await capture(page, "proprietaire-caracteristique-ajoutee");
   });
+
+  await etape("propriétaire : une facture faite, pour avoir un document à ouvrir", async () => {
+    // Faite, une facture ne s'efface pas : celle d'un passage précédent sert encore.
+    const deja = sql(`select numero from public.factures where boutique_id = '${boutiqueId}' order by rang limit 1`);
+    if (deja) { note("NOTE  ", `la facture ${deja} est déjà là`); return; }
+    const page = proprio.page;
+    // Ce que la loi demande d'y lire, le temps de la faire ; ce qui était écrit ne bouge pas.
+    const identite = { "legal.raison_sociale": "Essai des rôles SARL", "legal.adresse": "1 rue de l'Essai, Tunis", "legal.matricule_fiscal": "0000000A/A/M/000" };
+    const poses = sql(`insert into public.reglages (boutique_id, cle, valeur) values ${Object.entries(identite).map(([c, v]) => `('${boutiqueId}', '${c}', to_jsonb(${litteral(v)}::text))`).join(", ")}
+      on conflict (boutique_id, cle) do nothing returning cle`).split("\n").filter(Boolean);
+    try {
+      const commande = sql(`select c.numero from public.commandes c where c.boutique_id = '${boutiqueId}' and c.statut = 'livree' and private.facture_empechee(c) is null order by c.created_at desc limit 1`);
+      await page.goto(`${C}${BASE}/commandes/${commande}`, { waitUntil: "networkidle" });
+      await clic(page, page.locator("#facture").getByRole("button", { name: "Faire la facture" }).first());
+      const nom = page.locator("#fa-nom");
+      if (await nom.count() && !(await nom.inputValue())) await nom.fill("Client d'essai");
+      await t.envoie(page, page.locator("#facture-faire").getByRole("button", { name: "Faire la facture" }));
+      const faite = /\/facture\/(FA-\d{4}-\d{4,})/.exec(page.url())?.[1];
+      verifie(Boolean(faite), `la facture ${faite ?? "?"} de ${commande} est faite, son document s'ouvre`);
+      await capture(page, "proprietaire-facture");
+    } finally {
+      if (poses.length) sql(`delete from public.reglages where boutique_id = '${boutiqueId}' and cle in (${poses.map(litteral).join(", ")})`);
+    }
+  });
 }
 
 /* ---------------------------------------------------------------------------

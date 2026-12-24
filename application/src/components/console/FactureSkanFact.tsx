@@ -40,7 +40,7 @@ export function FactureSkanFact({ e, statut, numero, action, fiche, peutAgir, pe
             {faite
               ? <>Facturée {facture?.fait_le ? quand(facture.fait_le, maintenant) : ""}{dernier !== undefined ? <> · reste à payer <b className="tabular-nums">{montant(dernier, "TND", "TND")}</b></> : null}.</>
               : facture?.etat === "refuse" ? "SkanFact a refusé la facture : rien n'a été facturé."
-                : facture ? "La facture part dans SkanFact."
+                : facture ? (e.connecte ? "La facture part dans SkanFact." : "La facture attend : SkanFact n'est pas connecté.")
                   : !e.connecte ? "La boutique n'est pas connectée à SkanFact."
                     : facturable ? "Pas encore facturée (commande d'avant la connexion)."
                       : e.moment === "livraison" && ["confirmee", "expediee"].includes(statut) ? "Elle sera facturée à la livraison."

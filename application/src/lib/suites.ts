@@ -77,7 +77,9 @@ export const attendSonColis = (s: Parameters<typeof ditNonRecue>[0]): boolean =>
 /** « Facture n° F-2026-0012, au nom de Bâtiplus SARL : la boutique vous la remet. » ; faite ici, elle s'ouvre : « Facture FA-2026-0012. » */
 export function phraseFacture(f: FactureDite): string {
   const x = t.suites.facture;
-  if (f.documents?.length) return f.numero ? x.prete(f.numero, f.societe) : x.annulee(f.documents.filter((d) => d.genre === "facture").at(-1)?.numero ?? "");
+  // Annulée ici, puis faite chez SkanFact : son numéro n'est pas celui d'un document d'ici, la boutique la remet.
+  if (f.documents?.length && !f.numero) return x.annulee(f.documents.filter((d) => d.genre === "facture").at(-1)?.numero ?? "");
+  if (f.numero && (f.societe === null ? f.documents?.length : f.documents?.some((d) => d.numero === f.numero))) return x.prete(f.numero, f.societe);
   if (f.societe === null) return "";
   return f.remise_le ? x.remise(f.numero, f.societe, jourDit(f.remise_le)) : f.numero ? x.faite(f.numero, f.societe) : x.demandee(f.societe);
 }

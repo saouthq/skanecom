@@ -1360,7 +1360,7 @@ export default async function FicheCommande({
             ) : null}
 
             {etatSkanFact && (etatSkanFact.envois.length
-              || (!echangeEgal && etatSkanFact.actif && etatSkanFact.connecte && ["confirmee", "expediee", "livree"].includes(f.statut))) ? (
+              || (!echangeEgal && !factureSimple?.en_cours && etatSkanFact.actif && etatSkanFact.connecte && ["confirmee", "expediee", "livree"].includes(f.statut))) ? (
               <FactureSkanFact e={etatSkanFact} statut={f.statut} numero={f.numero} action={`/gestion/${slug}/skanfact/action`}
                 fiche={`/gestion/${slug}/commandes/${f.numero}`}
                 peutAgir={peut(role, FACTURER)} peutNoter={peut(role, REGLER)} url={adresseSkanFact()} maintenant={maintenant} />

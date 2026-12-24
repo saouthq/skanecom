@@ -2432,7 +2432,8 @@ if (section("3")) {
     const bouton = page.getByRole("button", { name: "Changer l'adresse" });
     await bouton.scrollIntoViewIfNeeded();
     await bouton.tap();
-    const champ = async (libelle, v) => { const c = page.getByLabel(libelle, { exact: true }); await c.tap(); await c.fill(""); await tape(page, v); };
+    // (la carte « Facture » a aussi sa ville, repliée)
+    const champ = async (libelle, v) => { const c = page.locator(".bo-modif").getByLabel(libelle, { exact: true }); await c.tap(); await c.fill(""); await tape(page, v); };
     await champ("Adresse", "12 rue Habib Thameur");
     await champ("Ville", "Sfax");
     await champ("Code postal", "3000");
