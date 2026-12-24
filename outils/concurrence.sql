@@ -1145,6 +1145,68 @@ end;
 $$;
 
 
+-- ---------------------------------------------------------------------
+-- 4 quater. Une vente à échéance et son échange, touchés par trois gestes à la fois
+-- ---------------------------------------------------------------------
+-- Deux pièces à 50 vendues à un professionnel, l'une échangée contre une à 60 : il doit 110 sur les deux commandes. Un
+-- employé reprend la pièce de l'échange, un autre celle de la vente, un troisième note son virement. Un seul compte : ce
+-- qu'il a donné, moins ce qui lui est rendu, plus ce qu'il doit encore, vaut toujours les pièces qu'il garde.
+create or replace function concurrence.prepare_famille(p_k integer, p_tour integer)
+returns table (role text, sub uuid, appel text)
+language plpgsql as $$
+declare
+  b        uuid := concurrence.boutique();
+  v        uuid := concurrence.variante(5);
+  v_autre  uuid := concurrence.variante(5, 60000);
+  v_numero text;
+  v_echange text;
+  v_vente  uuid;
+begin
+  perform concurrence.reglages('{"paiement.echeance": true}');
+  insert into plateforme.modules_actifs (boutique_id, module) values (b, 'comptes_pro') on conflict (boutique_id, module) do update set actif = true;
+  v_numero := concurrence.commande(v, 2);
+  v_vente := concurrence.commande_id(v_numero);
+  perform concurrence.avancer(v_numero, 'livree');
+  insert into public.comptes_pro (boutique_id, client_id, statut, raison_sociale, reglement_moyen, reglement_delai)
+  select b, c.client_id, 'valide', 'Bâtiplus SARL', 'virement', 30 from public.commandes c where c.id = v_vente;
+  update public.commandes set mode_paiement = 'echeance', statut_paiement = 'en_attente', frais_livraison_millimes = 0, total_millimes = 100000 where id = v_vente;
+  perform concurrence.comme(concurrence.id('proprio'));
+  v_echange := public.gestion_echanger(b, v_numero, gen_random_uuid()::text,
+    (select jsonb_agg(jsonb_build_object('ligne_id', l.id, 'quantite', 1, 'remettre', true)) from public.commande_lignes l where l.commande_id = v_vente),
+    jsonb_build_array(jsonb_build_object('variante_id', v_autre, 'quantite', 1)), 'taille', null, '{"mode": "place"}', '{"mode": "echeance"}', false, 10000, 0) ->> 'numero';
+  perform concurrence.comme(null);
+  perform concurrence.pose('commande', v_vente::text);
+  perform concurrence.pose('echange', concurrence.commande_id(v_echange)::text);
+  return query
+    select 'authenticated', concurrence.id('proprio'), format('public.gestion_retour_client(%L::uuid, %L, %L::jsonb, %L, null, 60000, %L)', b, v_echange,
+             (select jsonb_agg(jsonb_build_object('ligne_id', l.id, 'quantite', 1, 'remettre', true)) from public.commande_lignes l where l.commande_id = concurrence.commande_id(v_echange)), 'taille', 'virement')
+    union all
+    select 'authenticated', concurrence.id('confirm'), format('public.gestion_retour_client(%L::uuid, %L, %L::jsonb, %L, null, 50000, %L)', b, v_numero,
+             (select jsonb_agg(jsonb_build_object('ligne_id', l.id, 'quantite', 1, 'remettre', true)) from public.commande_lignes l where l.commande_id = v_vente), 'taille', 'virement')
+    union all
+    select 'authenticated', concurrence.id('admin'), format('public.gestion_noter_reglement(%L::uuid, array[%L, %L], %L, 110000, current_date, null, null, %L, null)', b, v_numero, v_echange, 'virement', gen_random_uuid());
+end;
+$$;
+
+create or replace function concurrence.verifie_famille() returns setof text
+language plpgsql as $$
+declare
+  v_ids uuid[] := array[concurrence.ctx('commande')::uuid, concurrence.ctx('echange')::uuid];
+  v_recu bigint;
+  v_sorti bigint;
+  v_du bigint;
+begin
+  -- Le règlement arrivé après un retour : la somme dépasse ce qu'il doit, la base le dit.
+  return query select * from concurrence.refus_autres('{deja,trop}');
+  return query select * from concurrence.exige(concurrence.nb_ok() >= 2, 'les deux retours passent toujours');
+  select sum(c.regle_millimes), sum(private.doit_encore(c)) into v_recu, v_du from public.commandes c where c.id = any (v_ids);
+  select coalesce(sum(r.montant_millimes - r.deduit_millimes), 0) into v_sorti from public.commande_remboursements r where r.commande_id = any (v_ids);
+  return query select * from concurrence.exige(v_sorti <= v_recu, format('%s sortis pour %s reçus', v_sorti, v_recu));
+  return query select * from concurrence.attendu('le compte de la vente et de son échange (rien gardé)', v_recu - v_sorti + v_du, 0);
+end;
+$$;
+
+
 -- =====================================================================
 -- 5. Un devis accepté plusieurs fois
 -- =====================================================================

@@ -75,6 +75,8 @@ type Fiche = {
 type Retours = {
   retours: { nom: string; libelle: string | null; quantite: number; /** Le numéro de l'échange qui la remplace. */ echange?: string }[];
   remboursements: { montant_millimes: number; /** La part déduite de ce qu'il devait. */ deduit_millimes?: number; mode: string; le: string; avoir?: { code: string } }[];
+  /** La pièce d'un échange, rapportée depuis : ce qu'il devait ici s'en est déduit. */
+  deduits_depuis?: { numero: string; montant_millimes: number; le: string }[];
 };
 const RENDU: Record<string, string> = { especes: "en espèces", virement: "par virement", avoir: "en avoir" };
 
@@ -154,8 +156,10 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
   // L'écart d'un échange que le livreur n'a pas encore porté : à rendre, pas rendu.
   const enChemin = ((le as EtatEchange | null)?.echanges ?? []).filter((x) => aRemettre(x) > 0 && !["livree", "annulee", "refusee"].includes(x.statut));
   const pasEncoreRendu = (x: Retours["remboursements"][number]) => enChemin.some((e) => aRemettre(e) === sortiDe(x) && Date.parse(e.cree_le) === Date.parse(x.le));
-  const totalRendu = rendus.reduce((s, x) => s + x.montant_millimes, 0);
-  const finale = ligneFinale(f, rendus, echange ? parts.ancienne : 0);
+  const depuis = retours?.deduits_depuis ?? [];
+  const totalDepuis = depuis.reduce((s, x) => s + x.montant_millimes, 0);
+  const totalRendu = rendus.reduce((s, x) => s + x.montant_millimes, totalDepuis);
+  const finale = ligneFinale(f, rendus, echange ? parts.ancienne : 0, totalDepuis);
   const enPieces = (liste: Retours["retours"]) => [...liste.reduce((m, x) => {
     const quoi = `${x.nom}${x.libelle ? ` (${x.libelle})` : ""}`;
     return m.set(quoi, (m.get(quoi) ?? 0) + x.quantite);
@@ -273,6 +277,7 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
               {sortiDe(x) > 0 ? <div><dt>{pasEncoreRendu(x) ? "À rendre par le livreur" : `Rendu le ${DATE.format(new Date(x.le))}`}{RENDU[x.mode] ? `, ${RENDU[x.mode]}` : ""}{x.avoir ? ` (${x.avoir.code})` : ""}</dt><dd><Prix millimes={-sortiDe(x)} /></dd></div> : null}
             </Fragment>
           ))}
+          {depuis.map((x) => <div key={`${x.numero} ${x.le}`}><dt>Déduit le {DATE.format(new Date(x.le))}, échange {x.numero}</dt><dd><Prix millimes={-x.montant_millimes} /></dd></div>)}
           {/* Réglée plus tard : ce qu'il a déjà donné, et ce qu'il doit encore (relecture de la facture simple). */}
           {resteDu > 0 && recu > 0 && (totalRendu || parAvoir > 0) ? <div><dt>Déjà réglé</dt><dd><Prix millimes={-recu} /></dd></div> : null}
           {finale ? <div className="rcu-total"><dt>{finale.libelle}</dt><dd><Prix millimes={finale.montant} /></dd></div> : null}

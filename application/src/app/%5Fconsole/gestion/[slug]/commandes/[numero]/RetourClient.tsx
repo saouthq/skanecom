@@ -7,7 +7,7 @@ import { formateMontant, valeurRendue, type LigneRendue } from "@/lib/prix";
 import { Liste } from "@/components/console/Liste";
 import { RAISONS_RETOUR } from "@/lib/gestion/retours";
 import { dateFr } from "@/lib/dates";
-import { choixDeRendre, deduitDe, direRendu, libelleRendre, modesDeRendre, parAvoirDe, plafondRendu, sortiDe, type PeutRendre } from "@/lib/gestion/rendre";
+import { choixDeRendre, deduitDe, direRendu, libelleRendre, modesDeRendre, parAvoirDe, plafondRendu, sortiDe, toutEnAvoir, type PeutRendre } from "@/lib/gestion/rendre";
 import type { Reprise } from "@/lib/gestion/reprise";
 
 /* ============================================================================
@@ -241,7 +241,7 @@ export function RetourClient({ action, retours, peutRetourner, a, numero, annula
                        defaultValue={propose ? formateMontant(propose) : ""}
                        placeholder={`au plus ${formateMontant(auPlus)}`} aria-describedby={surMontant ? "bo-retour-montant-erreur bo-retour-montant-aide" : "bo-retour-montant-aide"} />
                 {surMontant ? <span id="bo-retour-montant-erreur" className="champ-erreur" role="alert">{erreur}</span> : null}
-                <span id="bo-retour-montant-aide" className="aide">{du > 0 ? "" : permis.length > 1 ? "Espèces, virement ou avoir." : permis.length ? "Il l'a réglée avec un avoir : il redevient un avoir." : ""}{parAvoir > 0 && permis.includes("especes") ? ` Il en a réglé ${formateMontant(parAvoir)} TND avec un avoir : rendez plutôt cette part en avoir.` : ""} Laissé de côté quand rien n&apos;est rendu.</span>
+                <span id="bo-retour-montant-aide" className="aide">{toutEnAvoir(peut) ? "Il l'a réglée avec un avoir : il redevient un avoir." : du > 0 ? "" : permis.length ? "Espèces, virement ou avoir." : ""}{parAvoir > 0 && permis.includes("especes") && !toutEnAvoir(peut) ? ` Il en a réglé ${formateMontant(parAvoir)} TND avec un avoir : rendez plutôt cette part en avoir.` : ""} Laissé de côté quand rien n&apos;est rendu.</span>
               </label>
               <CompteRendu rendre={peut} ici={numero} montant="montant_rendu" mode="mode_remboursement" depart={{ montant: propose, mode: depart }} />
               {caisses.length && permis.includes("especes") ? (

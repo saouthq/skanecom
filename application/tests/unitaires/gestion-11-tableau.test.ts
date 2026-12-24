@@ -169,6 +169,20 @@ describe("ventilation : où est l'argent livré", () => {
     expect(v[0]).toEqual(["Reçu", 200000]);
     expect(v.reduce((s, [, m]) => s + m, 0)).toBe(150000);
   });
+  // Le livreur porte la pièce à 50 et rend 57 : « Rendu aux clients −57 » et « Chez les livreurs −57 », deux fois la même somme.
+  test("l'écart que le livreur a avancé se lit chez lui, pas une seconde fois dans le rendu", () => {
+    expect(ventilation(argent({ livre_millimes: 50000, recu_millimes: 107000, chez_livreurs_millimes: -57000, retenu_millimes: 0, rembourse_millimes: 57000, remis_livreur_millimes: 57000 })))
+      .toEqual([["Reçu", 107000], ["Chez les livreurs", -57000]]);
+  });
+  test("la pièce d'un échange rapportée un autre mois que la vente : ce qui s'est déduit a sa ligne, et le compte tombe juste", () => {
+    const vente = ventilation(argent({ livre_millimes: 50000, recu_millimes: 0, chez_livreurs_millimes: 0, retenu_millimes: 0, rembourse_millimes: 0, a_regler_millimes: 50000, deduit_ici_millimes: 57000, deduit_millimes: 0 }));
+    expect(vente).toContainEqual(["Déduit depuis, après un échange", 57000]);
+    const retour = ventilation(argent({ recu_millimes: 0, chez_livreurs_millimes: 0, retenu_millimes: 0, rembourse_millimes: 57000, deduit_ici_millimes: 0, deduit_millimes: 57000 }));
+    expect(retour).toContainEqual(["Déduit de ventes d'avant", -57000]);
+    expect(retour.map(([l]) => l)).not.toContain("Rendu aux clients");
+    // Le même mois : rien à dire de plus.
+    expect(ventilation(argent({ rembourse_millimes: 57000, deduit_ici_millimes: 57000, deduit_millimes: 57000 })).filter(([l]) => l.startsWith("Déduit"))).toEqual([]);
+  });
   test("le livré lui-même n'est pas une ligne de la ventilation", () => {
     expect(ventilation(argent()).map(([l]) => l)).not.toContain("Livré");
   });

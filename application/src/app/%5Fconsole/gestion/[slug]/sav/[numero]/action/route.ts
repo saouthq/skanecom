@@ -46,6 +46,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   // « Remboursé » : ce qui est rendu, inscrit sur la commande par la base, du même geste.
   let remboursement: { mode: string; montant_millimes: number; quantite?: number; remettre: boolean } | null = null;
   const mode = texte("mode_remboursement");
+  if (geste === "resoudre" && issue === "remboursement" && !mode && texte("montant_rendu")) return rate("Dites comment vous lui rendez cette somme.");
   if (geste === "resoudre" && issue === "remboursement" && mode) {
     const montant = mode === "deja" ? 0 : millimes(texte("montant_rendu") ?? "");
     if (montant === null) return rate("Indiquez le montant rendu au client, par exemple 28,500.");

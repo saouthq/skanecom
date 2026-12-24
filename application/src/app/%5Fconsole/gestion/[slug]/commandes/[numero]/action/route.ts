@@ -118,6 +118,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       // Une erreur rouvre le formulaire du retour, le message dedans (« retour » dans l'adresse).
       if (!lignes.length) return auRetour(fiche, "Indiquez au moins une pièce qui revient.");
       if (!texte("raison")) return auRetour(fiche, "Dites pourquoi la pièce revient.");
+      // Une somme, et pas de quoi la rendre : la liste était grisée, et le retour s'enregistrait sans rien rendre.
+      if (!f.has("mode_remboursement") && texte("montant_rendu")) return auRetour(fiche, "Dites comment vous lui rendez cette somme.");
       // Ce qui est rendu au client : un montant pour les espèces, le virement, l'avoir ; rien pour un échange.
       const mode = texte("mode_remboursement") ?? "aucun";
       const rendu = ["especes", "virement", "avoir", "deduit"].includes(mode) ? millimes(texte("montant_rendu") ?? "") : 0;
@@ -151,6 +153,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     case "annuler-echange": {
       // Un échange (…_echange_contre) : tout remettre comme avant, ou garder la pièce rendue et rendre l'argent.
       const suite = texte("suite") ?? "comme_avant";
+      if (suite === "rendre" && !f.has("mode") && texte("montant")) return versAvecErreur(fiche, "Dites comment vous lui rendez cette somme.");
       const mode = texte("mode") ?? "aucun";
       const montant = suite === "rendre" && mode !== "aucun" ? millimes(texte("montant") ?? "") : 0;
       if (montant === null || Number.isNaN(montant)) return versAvecErreur(fiche, "Montant rendu illisible : écrivez par exemple 189,000.");

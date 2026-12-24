@@ -11,13 +11,16 @@ export { deduitDe, sortiDe, type Rendu };
    et on ne rend que de l'argent reçu, une seule fois.
    ========================================================================== */
 
-/** Quand la commande, ou celle d'où vient l'échange, se règle plus tard ; null : payée à la livraison, rien de particulier. */
+/** Quand la commande, ou celle d'où vient l'échange, se règle plus tard ou a été réglée avec un avoir ; null : payée à la
+ *  livraison, rien de particulier. */
 export type PeutRendre = {
   /** Tout ce qu'il doit encore, et où : cette commande d'abord, puis celles d'avant l'échange. */
   du_millimes: number;
   dettes: { numero: string; du_millimes: number }[];
   /** Ce qui est vraiment entré sur la vente et ses échanges, moins ce qui en est déjà ressorti ; et la même somme sans les avoirs. */
   recu_millimes: number; argent_millimes: number;
+  /** Et jamais plus que ce que vaut encore la commande. */
+  plafond_millimes?: number;
 };
 export type ModeRendu = "deduit" | "especes" | "virement" | "avoir";
 type Argent = Exclude<ModeRendu, "deduit">;
@@ -45,16 +48,21 @@ export function modesDeRendre(r: PeutRendre | null | undefined, montant: number 
   return montant === null && r.du_millimes > 0 ? ["deduit", ...argent] : argent;
 }
 
-/** Les choix d'un formulaire dont la somme peut changer : tout ce qui pourra servir, et ce qui convient à la somme proposée. */
+/** Les choix d'un formulaire dont la somme peut changer : tout ce qui pourra servir, le plus juste d'abord. La petite monnaie
+ *  d'un avoir se rend en espèces : sans ce choix, la liste se grisait en entier, et le retour s'enregistrait sans rien rendre. */
 export const choixDeRendre = (r: PeutRendre | null | undefined, propose: number): ModeRendu[] =>
-  [...new Set([...modesDeRendre(r), ...modesDeRendre(r, propose || null)])];
+  [...new Set([...modesDeRendre(r), ...modesDeRendre(r, propose || null), ...(r && r.recu_millimes > 0 ? ["especes", "virement"] as const : [])])];
+
+/** Tout ce qu'il a donné l'a été avec un avoir. */
+export const toutEnAvoir = (r: PeutRendre | null | undefined): boolean => Boolean(r && r.recu_millimes > 0 && r.argent_millimes <= 0);
 
 /** Le nom d'un choix : tant qu'il doit, « en espèces » ne dit que le reste. */
 export const libelleRendre = (r: PeutRendre | null | undefined, mode: ModeRendu, sinon: Record<Argent, string>): string =>
   mode === "deduit" ? "Déduit de ce qu'il doit encore" : r && r.du_millimes > 0 ? `Déduit, et le reste ${COMMENT[mode]}` : sinon[mode];
 
-/** Ce qui peut lui revenir en tout : ce qu'il doit, déduit, et ce qu'il a donné. null : pas de limite de plus que la commande. */
-export const plafondRendu = (r: PeutRendre | null | undefined): number | null => (r ? r.du_millimes + r.recu_millimes : null);
+/** Ce qui peut lui revenir en tout : ce qu'il doit, déduit, et ce qu'il a donné, au plus ce que vaut encore la commande.
+ *  null : pas de limite de plus que la commande. */
+export const plafondRendu = (r: PeutRendre | null | undefined): number | null => (r ? Math.min(r.du_millimes + r.recu_millimes, r.plafond_millimes ?? Infinity) : null);
 
 /** La part réglée avec un avoir, qu'on conseille de rendre en avoir ; à travers un échange, celle de la vente d'origine aussi. */
 export const parAvoirDe = (r: PeutRendre | null | undefined, ici: number): number => (r ? r.recu_millimes - r.argent_millimes : ici);
@@ -68,8 +76,11 @@ export function compteDuRendu(r: PeutRendre | null | undefined, montant: number,
   if (!r) return null;
   const du = r.du_millimes;
   const reste = Math.max(montant - du, 0);
-  if (reste > r.recu_millimes) {
-    return { refuse: true, texte: du + r.recu_millimes <= 0 ? "Tout ce qu'il avait payé lui a déjà été rendu."
+  const auPlus = plafondRendu(r)!;
+  if (montant > auPlus) {
+    return { refuse: true, texte: auPlus <= 0 ? "Tout ce qu'il avait payé lui a déjà été rendu."
+      // (à 107 pour une pièce à 50, l'écran disait « il ne doit plus rien », et la base refusait)
+      : auPlus === r.plafond_millimes ? `On ne rend pas plus que la commande : ${formatePrix(auPlus)} au plus.`
       : `On ne rend que de l'argent reçu : ${formatePrix(du + r.recu_millimes)} au plus, ${du > 0 ? `dont ${formatePrix(du)} déduits de ce qu'il doit` : "le reste lui a déjà été rendu"}.` };
   }
   if (du <= 0) return null;

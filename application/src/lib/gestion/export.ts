@@ -35,7 +35,9 @@ const CANAUX: Record<string, string> = {
 };
 const LIVRAISONS: Record<string, string> = { domicile: "À domicile", retrait: "Retrait en magasin", comptoir: "Vendue au comptoir" };
 const PAIEMENTS: Record<string, string> = { cod: "Paiement à la livraison", retrait: "Payée au retrait", comptoir: "Payée au comptoir",
-  especes: "Rendu en espèces", virement: "Rendu par virement", avoir: "Rendu en avoir", konnect: "En ligne (Konnect)", flouci: "En ligne (Flouci)", echeance: "À échéance" };
+  especes: "Rendu en espèces", virement: "Rendu par virement", avoir: "Rendu en avoir",
+  // Il réglait plus tard : tout, ou une part, s'est déduite de ce qu'il devait.
+  deduit: "Déduit de ce qu'il devait", deduit_especes: "Déduit, le reste rendu en espèces", deduit_virement: "Déduit, le reste rendu par virement", deduit_avoir: "Déduit, le reste rendu en avoir", konnect: "En ligne (Konnect)", flouci: "En ligne (Flouci)", echeance: "À échéance" };
 const PAYEES_PAR = Object.fromEntries(PAYE_PAR.map((m) => [m.cle, m.libelle]));
 const MOYENS_REGLEMENT = Object.fromEntries(MOYENS.map((m) => [m.cle, m.libelle]));
 const STATUTS_PAIEMENT: Record<string, string> = { en_attente: "En attente", paye: "Payé", echoue: "Échoué", rembourse: "Remboursé" };
@@ -61,7 +63,8 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
       { cle: "base_13", titre: "HT à 13 %", format: "montant", si_remplie: true }, { cle: "tva_13", titre: "TVA 13 %", format: "montant", si_remplie: true },
       { cle: "base_7", titre: "HT à 7 %", format: "montant", si_remplie: true }, { cle: "tva_7", titre: "TVA 7 %", format: "montant", si_remplie: true },
       { cle: "base_0", titre: "Exonéré (0 %)", format: "montant", si_remplie: true }, { cle: "sans_taux", titre: "Sans taux de TVA (TTC)", format: "montant", si_remplie: true },
-      { cle: "rendu", titre: "Rendu au client", format: "montant" }, { cle: "rendu_le", titre: "Rendu le", format: "date" }, { cle: "reste", titre: "Total moins rendu", format: "montant" },
+      { cle: "deduit", titre: "Déduit de ce qu'il devait", format: "montant", si_remplie: true },
+      { cle: "rendu", titre: "Rendu au client", format: "montant" }, { cle: "rendu_le", titre: "Rendu le", format: "date" }, { cle: "reste", titre: "Total, retours en moins", format: "montant" },
       { cle: "paiement", titre: "Paiement", mots: PAIEMENTS },
       // Au magasin : en espèces, par carte, par chèque ou par virement (…_caisse_du_magasin).
       { cle: "paye_par", titre: "Payée au magasin", mots: PAYEES_PAR, si_remplie: true }, { cle: "paye_reference", titre: "Référence du paiement", si_remplie: true },

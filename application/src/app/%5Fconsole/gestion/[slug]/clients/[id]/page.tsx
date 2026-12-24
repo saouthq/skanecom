@@ -121,6 +121,7 @@ export default async function FicheClientBackoffice({
               <span><b className="tabular-nums">{c.chiffres.livrees}</b> livrée{c.chiffres.livrees > 1 ? "s" : ""}</span>
               <span><b className="tabular-nums">{c.nb_refus}</b> refus</span>
               <span><b><Prix millimes={c.chiffres.encaisse} /></b> {c.chiffres.rembourse ? <>gardés, <Prix millimes={c.chiffres.rembourse} /> rendus</> : "encaissés"}</span>
+              {c.chiffres.deduit ? <span><Prix millimes={c.chiffres.deduit} /> déduits de ce qu&apos;il devait</span> : null}
               {c.chiffres.du ? <span className={c.chiffres.du.retard_millimes ? "cl-du-retard" : undefined}><b><Prix millimes={c.chiffres.du.du_millimes} /></b> à régler{c.chiffres.du.retard_millimes ? <>, dont <Prix millimes={c.chiffres.du.retard_millimes} /> en retard</> : null}</span> : null}
             </span>
           </p>

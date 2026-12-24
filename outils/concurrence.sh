@@ -61,6 +61,7 @@ SCENARIOS=(
   "lots|3|4 · Deux lots d'expédition croisés et une expédition à l'unité"
   "retour|2|4 bis · Le même retour client saisi deux fois"
   "sav|3|4 ter · La même pièce remboursée au SAV (deux écrans) et sur la commande"
+  "famille|3|4 quater · Une vente à échéance et son échange : deux retours et un règlement en même temps"
   "devis|3|5 · Un devis accepté trois fois (double clic et second onglet)"
   "konnect|3|6 · Le retour de paiement Konnect reçu trois fois"
   "konnect_annulee|3|6 bis · Le paiement Konnect d'une commande annulée, reçu trois fois"

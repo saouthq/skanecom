@@ -9,7 +9,7 @@
 begin;
 \ir outils.psql
 
-select plan(123);
+select plan(144);
 
 -- « mode : Il n'a encore rien réglé… », ou null quand le geste passe.
 create function tests.refus(p_sql text) returns text language plpgsql as $$
@@ -66,7 +66,7 @@ select is(pg_temp.doit('a'), '50000 ; deduit 57000', 'et tout est déduit : il d
 select is(tests.refus($$ select pg_temp.echange('s', 'virement') $$) || tests.refus($$ select pg_temp.echange('t', 'avoir') $$), null, 'par virement, en avoir : de même');
 select is(pg_temp.doit('s') || ' / ' || pg_temp.doit('t'), '50000 ; deduit 57000 / 50000 ; deduit 57000', 'déduits');
 select is((select count(*)::int from public.codes_promo p where p.boutique_id = tests.id('A') and p.avoir), 0, 'et aucun code d''avoir donné');
-select is(public.gestion_echange(tests.id('A'), (pg_temp.c('a_e')).numero) #> '{lui,doit}', jsonb_build_object('du_millimes', 50000, 'dettes', jsonb_build_array(jsonb_build_object('numero', (pg_temp.c('a')).numero, 'du_millimes', 50000)), 'recu_millimes', 0, 'argent_millimes', 0), 'l''écran de l''échange sait ce qu''il doit');
+select is(public.gestion_echange(tests.id('A'), (pg_temp.c('a_e')).numero) #> '{lui,doit}', jsonb_build_object('du_millimes', 50000, 'dettes', jsonb_build_array(jsonb_build_object('numero', (pg_temp.c('a')).numero, 'du_millimes', 50000)), 'recu_millimes', 0, 'argent_millimes', 0, 'plafond_millimes', 50000), 'l''écran de l''échange sait ce qu''il doit');
 select is(public.gestion_echange(tests.id('A'), (pg_temp.c('a_e')).numero) #> '{lui,rendu,mode}', '"deduit"'::jsonb, 'et comment l''écart est rendu');
 select is(tests.refus($$ select pg_temp.echange('g', 'aucun') $$), null, 'il laisse la différence : toujours possible');
 select is(pg_temp.doit('g'), '107000', 'il doit alors toute la vente');
@@ -122,7 +122,7 @@ create function pg_temp.rendre(p_nom text) returns jsonb language sql stable as 
 create function pg_temp.dernier(p_nom text) returns text language sql stable security definer as $$ select e.commentaire from public.commande_evenements e where e.commande_id = tests.id(p_nom) order by e.created_at desc, e.id desc limit 1 $$;
 select pg_temp.vendre('h', 'echeance', 80000), pg_temp.vendre('i', 'echeance', 80000), pg_temp.vendre('j', 'echeance', 80000);
 select tests.connecte('proprio_a');
-select is(pg_temp.rendre('h'), jsonb_build_object('du_millimes', 27000, 'dettes', jsonb_build_array(jsonb_build_object('numero', (pg_temp.c('h')).numero, 'du_millimes', 27000)), 'recu_millimes', 80000, 'argent_millimes', 80000), 'l''écran du retour : 80 reçus, il en doit 27');
+select is(pg_temp.rendre('h'), jsonb_build_object('du_millimes', 27000, 'dettes', jsonb_build_array(jsonb_build_object('numero', (pg_temp.c('h')).numero, 'du_millimes', 27000)), 'recu_millimes', 80000, 'argent_millimes', 80000, 'plafond_millimes', 107000), 'l''écran du retour : 80 reçus, il en doit 27');
 select is(tests.refus($$ select pg_temp.rapporte('h', 107000, 'deduit') $$), 'montant : C''est plus qu''il ne doit encore : 27,000 TND. Dites comment vous lui rendez le reste, 80,000 TND', 'déduire 107 de 27 : il manque comment rendre les 80');
 select is(pg_temp.rapporte('h', 107000, 'especes') - 'remises_en_stock' - 'pieces', '{"mode": "especes", "rembourse_millimes": 107000, "deduit_millimes": 27000}'::jsonb, 'rapporté : 27 déduits, 80 rendus, ce qu''il avait donné');
 select is(pg_temp.doit('h') || ' ; reçu ' || (pg_temp.rendre('h') ->> 'recu_millimes'), '0 ; especes 107000 dont 27000 déduits ; reçu 0', 'il ne doit plus rien, la boutique n''a plus rien à lui');
@@ -167,7 +167,7 @@ select throws_ok($$ insert into public.commande_remboursements (boutique_id, com
 select pg_temp.vendre('k', 'echeance');
 select tests.connecte('proprio_a');
 select pg_temp.echange('k', 'deduit'); select pg_temp.regle('k', 50000); select pg_temp.rapporte('k_e', 50000, 'especes');
-select is(pg_temp.rendre('k'), '{"du_millimes": 0, "dettes": [], "recu_millimes": 0, "argent_millimes": 0}'::jsonb, 'ses 50 lui sont rendus : la vente d''origine n''a plus rien à rendre non plus');
+select is(pg_temp.rendre('k'), '{"du_millimes": 0, "dettes": [], "recu_millimes": 0, "argent_millimes": 0, "plafond_millimes": 50000}'::jsonb, 'ses 50 lui sont rendus : la vente d''origine n''a plus rien à rendre non plus');
 reset role;
 
 -- L'échange annulé, la pièce gardée, après son règlement : ses 50 lui reviennent en argent, une fois.
@@ -234,7 +234,7 @@ select tests.connecte('proprio_a');
 -- Un câble à 107 contre un tableau à 150 : 43 de plus, à régler plus tard, comme les 107.
 select pg_temp.retient('q', public.gestion_echanger(tests.id('A'), (pg_temp.c('q')).numero, gen_random_uuid()::text, jsonb_build_array(jsonb_build_object('ligne_id', tests.id('q_l'), 'quantite', 1, 'remettre', true)),
   jsonb_build_array(jsonb_build_object('variante_id', tests.id('tab'), 'quantite', 1)), 'taille', null, '{"mode": "place"}', '{"mode": "echeance"}', false, 43000, 0) ->> 'numero');
-select is(pg_temp.rendre('q_e'), jsonb_build_object('du_millimes', 150000, 'dettes', jsonb_build_array(jsonb_build_object('numero', (pg_temp.c('q_e')).numero, 'du_millimes', 43000), jsonb_build_object('numero', (pg_temp.c('q')).numero, 'du_millimes', 107000)), 'recu_millimes', 0, 'argent_millimes', 0), 'il doit 43 sur l''échange, 107 sur la vente');
+select is(pg_temp.rendre('q_e'), jsonb_build_object('du_millimes', 150000, 'dettes', jsonb_build_array(jsonb_build_object('numero', (pg_temp.c('q_e')).numero, 'du_millimes', 43000), jsonb_build_object('numero', (pg_temp.c('q')).numero, 'du_millimes', 107000)), 'recu_millimes', 0, 'argent_millimes', 0, 'plafond_millimes', 150000), 'il doit 43 sur l''échange, 107 sur la vente');
 select is(public.gestion_echange(tests.id('A'), (pg_temp.c('q')).numero) -> 'reglement', '{"moyen": "virement", "delai": 30}'::jsonb, 'avant d''échanger, l''écran sait que l''écart suivra ses conditions');
 select is(public.gestion_echange(tests.id('A'), (pg_temp.c('q_e')).numero) #>> '{lui,reglement,reste_millimes}', '43000', 'et sur l''échange : 43 à régler plus tard, pas « encaissés »');
 select is(tests.refus($$ select pg_temp.rapporte('q_e', 150000, 'virement') $$), null, 'le tableau revient : rien n''a été reçu, rien ne sort');
@@ -294,7 +294,7 @@ select is(pg_temp.dette('x'), '57000 en_attente ; déduit 27000 ; reçu 50000', 
 select is(public.gestion_reglement_commande(tests.id('A'), (pg_temp.c('x')).numero) ->> 'reste_millimes', '57000', 'la fiche les réclame');
 select is((select (k ->> 'reste_millimes') from jsonb_array_elements(public.gestion_reglements_dus(tests.id('A')) -> 'clients') cl, jsonb_array_elements(cl -> 'commandes') k where k ->> 'numero' = (pg_temp.c('x')).numero), '57000', 'la liste de ce qui est dû aussi');
 reset role;
-select is(private.encaisse_de(c.mode_paiement, c.total_millimes, c.rembourse_millimes, c.deduit_millimes, c.regle_millimes), 50000::bigint, 'et ce qui est rentré : 50, ce qu''il a laissé') from public.commandes c where c.id = tests.id('x');
+select is(private.encaisse_de(c), 50000::bigint, 'et ce qui est rentré : 50, ce qu''il a laissé') from public.commandes c where c.id = tests.id('x');
 select tests.connecte('proprio_a');
 select is(tests.refus($$ select pg_temp.regle('x', 57000) $$), null, 'il les règle');
 select is(pg_temp.dette('x'), '0 paye ; déduit 27000 ; reçu 107000', 'et c''est fini : 107 pour un câble');
@@ -348,7 +348,7 @@ select is(tests.refus($$ select pg_temp.rapporte('k6', 107000, 'especes') $$), n
 reset role; select pg_temp.vendre('k7'), pg_temp.vendre('k8', 'cod'), pg_temp.vendre('k10'); select pg_temp.par_avoir('k7', 1000); update public.commandes set mode_paiement = 'cod', statut_paiement = 'paye' where id = tests.id('k8'); select tests.connecte('proprio_a');
 select is(tests.refus($$ select pg_temp.rapporte('k7', 106500, 'avoir') $$), 'mode : Il ne reste que 0,500 TND à lui rendre : trop peu pour un avoir, rendez-les en espèces', 'un reste d''avoir de 500 millimes : pas de code');
 select is(tests.refus($$ select pg_temp.rapporte('k7', 106500, 'especes') $$), null, 'en espèces, oui');
-select is(tests.refus($$ select pg_temp.rapporte('k10', 107001, 'avoir') $$), 'montant : On ne rend que de l''argent reçu : 107,000 TND au plus, dont 107,000 TND déduits de ce qu''il doit', 'un millime de trop et rien de reçu : pas « rendez-les en espèces », qui se refusait aussi');
+select is(tests.refus($$ select pg_temp.rapporte('k10', 107001, 'avoir') $$), 'montant : On ne rend pas plus que la commande : 107,000 TND au plus', 'un millime de trop et rien de reçu : pas « rendez-les en espèces », qui se refusait aussi');
 select is(tests.refus($$ select pg_temp.rapporte('k8', 500, 'avoir') $$), 'mode : 0,500 TND : trop peu pour un avoir, rendez-les en espèces', 'payée à la livraison : le client repartait avec un avoir sans code');
 -- Payée à la livraison, une première pièce déjà rendue trop cher : l'échange de l'autre ne fait pas sortir plus que la vente.
 reset role; select pg_temp.deux('k9', 0); update public.commandes set mode_paiement = 'cod', statut_paiement = 'paye' where id = tests.id('k9'); select tests.connecte('proprio_a');
@@ -386,6 +386,66 @@ select throws_ok($$ update public.commande_remboursements set deduit_millimes = 
 -- Ce que chaque avoir dit : 47 déduits sur la vente d'origine, où il les devait ; les 43 de l'échange, réglés, ressortent.
 select is(private.deduit_de(tests.id('A'), pg_temp.dernier_rendu('u_e'), tests.id('u_e')) || ' / ' || private.deduit_de(tests.id('A'), pg_temp.dernier_rendu('u_e'), tests.id('u')), '0 / 47000', 'l''avoir de l''échange : 43 rendus ; celui de la vente : 47 déduits, 60 rendus');
 select is(private.deduit_de(tests.id('A'), pg_temp.dernier_rendu('k3_e'), tests.id('k3_e')) || ' / ' || private.deduit_de(tests.id('A'), pg_temp.dernier_rendu('k3_e'), tests.id('k3')), '43000 / 107000', 'plus de déduit que la pièce ne vaut là-bas : le reste sur l''échange, 150 en tout');
+
+-- ---------------------------------------------------------------------
+-- Les chiffres de la boutique : ce qui se déduit n'est pas de l'argent qui sort
+-- ---------------------------------------------------------------------
+-- Vendu il y a quarante jours, rien de réglé ; échangé au même prix, et la pièce de l'échange revient aujourd'hui : tout se
+-- déduit sur la vente. Aucun dinar n'a bougé, dans aucun des deux mois (« Aujourd'hui : -107,000 »).
+select pg_temp.vendre('z1');
+update public.commandes set livree_at = now() - interval '40 days', created_at = now() - interval '41 days' where id = tests.id('z1');
+-- Les lignes du tableau de bord (lib/gestion/tableau.ts) : reçu, rendu, et ce qui s'est déduit d'une vente d'un autre mois.
+create function pg_temp.mois(p_depuis interval, p_jusqua interval) returns text language sql stable security definer as $$
+  select 'reçu ' || ((a ->> 'recu_millimes')::bigint + (a ->> 'rembourse_millimes')::bigint - (a ->> 'par_avoir_millimes')::bigint - (a ->> 'deduit_ici_millimes')::bigint - (a ->> 'remis_livreur_millimes')::bigint)
+      || ' ; rendu ' || ((a ->> 'rembourse_millimes')::bigint - (a ->> 'rendu_avoir_millimes')::bigint - (a ->> 'deduit_millimes')::bigint - (a ->> 'remis_livreur_millimes')::bigint)
+      || ' ; ailleurs ' || ((a ->> 'deduit_ici_millimes')::bigint - (a ->> 'deduit_millimes')::bigint) || ' ; livré ' || (a ->> 'livre_millimes')
+    from private.argent_livre(tests.id('A'), now() - p_depuis, now() - p_jusqua, null) a $$;
+create function pg_temp.recu(p_nom text) returns bigint language sql stable security definer as $$ select private.encaisse_de(pg_temp.c(p_nom)) $$;
+create temp table avant as select pg_temp.mois('50 days', '30 days') as ancien, private.argent_livre(tests.id('A'), now() - interval '1 day', null, null) as jour,
+  (private.au_magasin(tests.id('A'), null, (now() at time zone 'Africa/Tunis')::date - 29) #>> '{0,trente_millimes}')::bigint as magasin;
+select tests.connecte('proprio_a');
+create temp table client_avant as select public.gestion_client(tests.id('A'), tests.id('fiche_client_a')::text) -> 'chiffres' as x, (public.gestion_aujourdhui(tests.id('A')) #>> '{journee,livrees_millimes}')::bigint as jour;
+select is(tests.refus($$ select pg_temp.echange('z1', null, 'cable', 0) $$), null, 'échangé au même prix, quarante jours après');
+select is(tests.refus($$ select pg_temp.rapporte('z1_e', 107000, 'especes') $$), null, 'puis rapporté');
+select is(pg_temp.dette('z1') || ' / ' || pg_temp.dette('z1_e'), '0 en_attente ; déduit 107000 ; reçu 0 / 0 en_attente ; déduit 0 ; reçu 0', 'tout est déduit sur la vente');
+reset role;
+select is(pg_temp.recu('z1') || ' ' || pg_temp.recu('z1_e'), '0 0', 'rien n''est entré, sur l''une ni sur l''autre');
+select is((select ancien from avant), 'reçu 0 ; rendu 0 ; ailleurs 0 ; livré 107000', 'le mois de la vente, avant : 107 livrés, à régler');
+select is(pg_temp.mois('50 days', '30 days'), 'reçu 0 ; rendu 0 ; ailleurs 107000 ; livré 107000', 'après : toujours rien de reçu, 107 déduits');
+select is((select ((a ->> 'recu_millimes')::bigint + (a ->> 'rembourse_millimes')::bigint - (a ->> 'deduit_ici_millimes')::bigint) - ((jour ->> 'recu_millimes')::bigint + (jour ->> 'rembourse_millimes')::bigint - (jour ->> 'deduit_ici_millimes')::bigint)
+                  || ' ' || ((a ->> 'rembourse_millimes')::bigint - (a ->> 'deduit_millimes')::bigint) - ((jour ->> 'rembourse_millimes')::bigint - (jour ->> 'deduit_millimes')::bigint)
+             from avant, private.argent_livre(tests.id('A'), now() - interval '1 day', null, null) a), '0 0', 'ni aujourd''hui : rien reçu en moins, rien rendu');
+select is((private.au_magasin(tests.id('A'), null, (now() at time zone 'Africa/Tunis')::date - 29) #>> '{0,trente_millimes}')::bigint, (select magasin from avant), 'la caisse du magasin non plus : « Sur 30 jours » ne baisse pas');
+select tests.connecte('proprio_a');
+select is((public.gestion_aujourdhui(tests.id('A')) #>> '{journee,livrees_millimes}')::bigint, (select jour from client_avant), '« Aujourd''hui » ne bouge pas');
+select is((select concat_ws(' ', (c ->> 'encaisse')::bigint - (x ->> 'encaisse')::bigint, (c ->> 'rembourse')::bigint - (x ->> 'rembourse')::bigint, (c ->> 'deduit')::bigint - (x ->> 'deduit')::bigint)
+             from client_avant, (select public.gestion_client(tests.id('A'), tests.id('fiche_client_a')::text) -> 'chiffres' as c) y), '0 0 107000', 'sa fiche : rien de gardé en moins, rien de rendu, 107 déduits');
+select is((select jsonb_agg(jsonb_build_array(d ->> 'numero' = (pg_temp.c('z1_e')).numero, d -> 'montant_millimes')) from jsonb_array_elements(public.gestion_retours_commande(tests.id('A'), (pg_temp.c('z1')).numero) -> 'deduits_depuis') d),
+  '[[true, 107000]]'::jsonb, 'le reçu de la vente dit d''où vient la déduction');
+select is(public.gestion_retours_commande(tests.id('A'), (pg_temp.c('z1_e')).numero) -> 'deduits_depuis', '[]'::jsonb, 'l''échange, lui, n''en a pas');
+-- Le fichier du comptable : « rendu » est de l'argent sorti, « déduit » se dit à part.
+create temp table exporte as select l from jsonb_array_elements(public.gestion_export(tests.id('A'), 'commandes')) l;
+create function pg_temp.ligne(p_nom text) returns text language sql stable as $$
+  select concat_ws(' ', coalesce(l ->> 'deduit', '-'), coalesce(l ->> 'rendu', '-'), case when l ->> 'rendu_le' is null then 'jamais' else 'daté' end) from exporte where l ->> 'numero' = (pg_temp.c(p_nom)).numero $$;
+select is(pg_temp.ligne('z1') || ' / ' || pg_temp.ligne('z1_e') || ' / ' || pg_temp.ligne('a'), '107000 - jamais / - - jamais / 57000 - jamais', 'export : déduits, jamais rendus');
+select is(pg_temp.ligne('l') || ' / ' || pg_temp.ligne('f'), '47000 60000 daté / - 57000 daté', 'une part déduite, l''autre rendue ; payée à la livraison, tout est rendu');
+reset role;
+select is((select string_agg(distinct j.mode, ' ' order by j.mode) from private.tva_journal(tests.id('A'), (now() at time zone 'Africa/Tunis')::date - 1, (now() at time zone 'Africa/Tunis')::date, null) j where j.commande_id = tests.id('l') and j.retour),
+  'deduit_avoir', 'le journal de TVA ne dit pas « rendu en avoir » pour toute la somme');
+
+-- Payée à la livraison, mais toute réglée avec un avoir : aucun dinar n'est entré, il redevient un avoir.
+select pg_temp.vendre('z2', 'cod'), pg_temp.vendre('z3', 'cod');
+select pg_temp.par_avoir('z2', 107000), pg_temp.par_avoir('z3', 40000);
+update public.commandes set mode_paiement = 'cod', statut_paiement = 'paye' where id in (tests.id('z2'), tests.id('z3'));
+select tests.connecte('proprio_a');
+select is(pg_temp.rendre('z2'), '{"du_millimes": 0, "dettes": [], "recu_millimes": 107000, "argent_millimes": 0, "plafond_millimes": 107000}'::jsonb, 'l''écran le sait : rien en argent');
+select is(tests.refus($$ select pg_temp.rapporte('z2', 107000, 'especes') $$), 'mode : Il a réglé avec un avoir : rendez-lui 107,000 TND en avoir', 'pas d''espèces pour un avoir');
+select is(tests.refus($$ select pg_temp.rapporte('z2', 107000, 'avoir') $$), null, 'un avoir, oui');
+select is(tests.refus($$ select pg_temp.rapporte('z3', 107001, 'especes') $$), 'montant : On ne rend pas plus que la commande : 107,000 TND au plus', 'la moitié en avoir : toute la vente au plus');
+select is(tests.refus($$ select pg_temp.rapporte('z3', 107000, 'especes') $$), null, 'et comme avant, la boutique choisit');
+reset role;
+select ok(not has_function_privilege('authenticated', 'private.verrouille_famille(uuid, text)', 'execute') and not has_function_privilege('authenticated', 'private.deduit_des_rendus(public.commandes)', 'execute')
+       and not has_function_privilege('authenticated', 'private.encaisse_de(public.commandes)', 'execute'), 'ces calculs restent à la base');
 
 select * from finish();
 rollback;

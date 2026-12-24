@@ -124,7 +124,7 @@ describe("« Remboursé » : ce que la fiche propose", () => {
 
   test("à échéance : on déduit d'abord, on ne rend que de l'argent reçu", () => {
     expect(cles({ rendre: plusTard({ du_millimes: 58000 }) })).toEqual(["deduit"]);
-    expect(cles({ rendre: plusTard({ du_millimes: 38000, recu_millimes: 20000, argent_millimes: 0 }) })).toEqual(["deduit", "avoir"]);
+    expect(cles({ rendre: plusTard({ du_millimes: 38000, recu_millimes: 20000, argent_millimes: 0 }) })).toEqual(["deduit", "avoir", "especes", "virement"]);
     // Réglée en partie : ce qu'il doit se déduit, et le reste lui est rendu, dans le même geste.
     const enPartie = modesAuSav({ ...r, rendre: plusTard({ du_millimes: 8000, recu_millimes: 50000 }) });
     expect(enPartie).toEqual([["deduit", "Déduit de ce qu'il doit encore"], ["especes", "Déduit, et le reste en espèces"], ["virement", "Déduit, et le reste par virement"], ["avoir", "Déduit, et le reste en avoir"]]);

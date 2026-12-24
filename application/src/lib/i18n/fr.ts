@@ -2682,7 +2682,7 @@ export const fr = {
       comment: { especes: ", en espèces, au magasin", livreur: ", en espèces, par le livreur", virement: ", par virement" } as Record<string, string>,
       avoir: (code: string | null) => `, en avoir${code ? ` (code ${code})` : ""}`,
       // Il règle plus tard : rien ne lui est rendu, il doit moins.
-      deduit: (somme: string) => `${somme} d'écart sont déduits de ce que vous deviez sur votre première commande.`,
+      deduit: (somme: string) => `${somme} d'écart sont déduits de ce que vous deviez.`,
     },
   },
 

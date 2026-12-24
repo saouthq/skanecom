@@ -57,7 +57,7 @@ export type FicheClient = {
   niveau_risque: Confiance;
   note_interne: string | null;
   depuis: string;
-  chiffres: { livrees: number; refusees: number; annulees: number; en_cours: number; encaisse: number; rembourse?: number; du?: Du | null };
+  chiffres: { livrees: number; refusees: number; annulees: number; en_cours: number; encaisse: number; /** Ce qui est ressorti ; puis ce qui s'est déduit de sa dette, sans qu'un dinar sorte. */ rembourse?: number; deduit?: number; du?: Du | null };
   commandes: { numero: string; statut: string; cree_le: string; total_millimes: number; refus_origine: string | null; ville: string | null; articles: number }[];
   /** Ses avoirs encore à dépenser (…_avoir_au_bout). */
   avoirs?: { code: string; solde_millimes: number; fin: string | null; commande: string }[];

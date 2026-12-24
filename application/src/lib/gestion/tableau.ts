@@ -44,6 +44,10 @@ export type ArgentLivre = {
   /** Parmi le rendu : en avoir, ou déduit d'une dette ; aucun dinar n'est sorti. */
   rendu_avoir_millimes?: number;
   deduit_millimes?: number;
+  /** Déduit sur les ventes de la période : pas la même somme, quand la pièce d'un échange est rapportée un autre mois. */
+  deduit_ici_millimes?: number;
+  /** Parmi le rendu : l'écart d'un échange que le livreur a avancé ; il est déjà en moins « Chez les livreurs ». */
+  remis_livreur_millimes?: number;
 };
 
 /** Ce qui a été remis aux clients entre deux dates, retours déduits (private.remis_entre) : compté au jour de la
@@ -138,17 +142,21 @@ export function ventilation(a: ArgentLivre | undefined): [string, number][] {
   const parAvoir = a.par_avoir_millimes ?? 0;
   const renduAvoir = a.rendu_avoir_millimes ?? 0;
   const deduit = a.deduit_millimes ?? 0;
+  const deduitIci = a.deduit_ici_millimes ?? deduit;
+  const remis = a.remis_livreur_millimes ?? 0;
   const frais = a.dont_frais_millimes ?? 0;
   const reste = a.retenu_millimes - frais;
   return ([
-    ["Reçu", a.recu_millimes + a.rembourse_millimes - parAvoir - deduit],
+    ["Reçu", a.recu_millimes + a.rembourse_millimes - parAvoir - deduitIci - remis],
     ["Payé avec un avoir", parAvoir],
     ["Chez les livreurs", a.chez_livreurs_millimes],
     ["À régler par les professionnels", a.a_regler_millimes ?? 0],
     ["Frais des livreurs", frais],
     // Ses frais dits, le reste est de l'argent qui manque (ou de trop) ; jamais dits, on ne sait pas les séparer.
     [!frais ? "Retenu par les livreurs" : reste > 0 ? "Manque aux versements" : "Reçu en trop", reste],
-    ["Rendu aux clients", -(a.rembourse_millimes - renduAvoir - deduit)],
+    ["Rendu aux clients", -(a.rembourse_millimes - renduAvoir - deduit - remis)],
     ["Rendu en avoir", -renduAvoir],
+    // La pièce d'un échange, rapportée un autre mois que la vente : sa dette baisse, aucun dinar ne bouge.
+    [deduitIci > deduit ? "Déduit depuis, après un échange" : "Déduit de ventes d'avant", deduitIci - deduit],
   ] as [string, number][]).filter(([, m]) => Number(m) !== 0);
 }

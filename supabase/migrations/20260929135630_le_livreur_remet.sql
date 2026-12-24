@@ -40,9 +40,12 @@ returns boolean language sql stable security definer set search_path = '' as $$
 $$;
 revoke execute on function private.par_livreur(public.commandes) from public, anon, authenticated, service_role;
 -- Ce qu'il en doit à la boutique : ce qu'il a encaissé, moins ce qu'il a remis au client.
+-- (en plpgsql, comme private.encaisse_de : relue à chaque colis, elle ajoutait une demi-seconde au mois en argent)
 create function private.du_livreur(p_c public.commandes)
-returns bigint language sql stable security definer set search_path = '' as $$
-  select case when p_c.mode_paiement = 'cod' then p_c.total_millimes else 0 end - private.a_remettre(p_c);
+returns bigint language plpgsql stable security definer set search_path = '' as $$
+begin
+  return case when p_c.mode_paiement = 'cod' then p_c.total_millimes else 0 end - private.a_remettre(p_c);
+end;
 $$;
 revoke execute on function private.du_livreur(public.commandes) from public, anon, authenticated, service_role;
 
@@ -55,8 +58,14 @@ select pg_temp.retouche('public.gestion_enregistrer_versement(uuid, text, text[]
   $a$v_commande.statut <> 'livree' or v_commande.mode_paiement <> 'cod' or v_commande.mode_livraison <> 'domicile'$a$, $b$v_commande.statut <> 'livree' or not v_commande.par_livreur$b$,
   $a$select p_boutique_id, v_id, c.id, c.total_millimes - private.a_remettre(c)$a$, $b$select p_boutique_id, v_id, c.id, private.du_livreur(c)$b$);
 select pg_temp.retouche('private.argent_livre(uuid, timestamptz, timestamptz, uuid)',
-  $a$private.a_remettre(c) as remis,$a$, $b$private.du_livreur(c) as du_livreur,$b$,
+  $a$private.a_remettre(c) as remis,$a$, $b$private.a_remettre(c) as remis, private.du_livreur(c) as du_livreur, c.echange_de,$b$,
   $a$(c.mode_paiement = 'cod' and c.mode_livraison = 'domicile') as par_livreur$a$, $b$private.par_livreur(c) as par_livreur$b$,
-  $a$sum(l.total_millimes - l.remis) filter$a$, $b$sum(l.du_livreur) filter$b$);
+  -- (l'écart qu'il a remis est « rendu » sur la vente d'origine : livrée un autre mois, elle le compte seule, dans son mois)
+  $a$sum(l.total_millimes - l.remis) filter$a$, $b$sum(l.du_livreur + case when l.remis > 0 and not exists (select 1 from livrees o where o.id = l.echange_de) then l.remis else 0 end) filter$b$,
+  -- « Reçu 164,000 » pour 107 entrés : ce que le livreur a avancé n'est ni reçu, ni rendu par la boutique ; il le lui doit en moins.
+  $a$'deduit_ici_millimes', t.deduit_ici)$a$, $b$'deduit_ici_millimes', t.deduit_ici,
+           'remis_livreur_millimes', t.remis_livreur)$b$,
+  $a$           coalesce(sum(l.deduit_ici), 0) as deduit_ici,$a$, $b$           coalesce(sum(l.deduit_ici), 0) as deduit_ici,
+           coalesce(sum(l.remis) filter (where l.par_livreur and exists (select 1 from livrees o where o.id = l.echange_de)), 0) as remis_livreur,$b$);
 select pg_temp.retouche('public.gestion_bilan_mois(uuid, date)',
   $a$c.mode_paiement = 'cod' and c.mode_livraison = 'domicile'$a$, $b$private.par_livreur(c)$b$);

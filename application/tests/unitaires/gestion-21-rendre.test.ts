@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { choixDeRendre, compteDuRendu, deduitDe, direRendu, libelleRendre, modesDeRendre, parAvoirDe, plafondRendu, sortiDe, type PeutRendre } from "@/lib/gestion/rendre";
+import { choixDeRendre, compteDuRendu, deduitDe, direRendu, libelleRendre, modesDeRendre, parAvoirDe, plafondRendu, sortiDe, toutEnAvoir, type PeutRendre } from "@/lib/gestion/rendre";
 import { partsEchange } from "@/lib/rendu";
 
 /* Ce qu'on peut rendre à qui règle plus tard : la même règle que la base (private.controle_rendu, test 334) : ce qu'il
@@ -56,7 +56,8 @@ describe("comment rendre", () => {
   test("un formulaire : tout ce qui pourra servir, et ce qui convient à la somme proposée", () => {
     const avoir = r({ du_millimes: 106_500, recu_millimes: 500, argent_millimes: 0 });
     expect(choixDeRendre(avoir, 107_000)).toEqual(["deduit", "avoir", "especes", "virement"]);
-    expect(choixDeRendre(avoir, 0)).toEqual(["deduit", "avoir"]);
+    // (à zéro aussi : la somme se tape ensuite, et la liste se grisait en entier — relecture du 24 décembre)
+    expect(choixDeRendre(avoir, 0)).toEqual(["deduit", "avoir", "especes", "virement"]);
     expect(choixDeRendre(null, 57_000)).toEqual(TOUS as never);
     expect(choixDeRendre(r(), 57_000)).toEqual([]);
   });
@@ -65,10 +66,27 @@ describe("comment rendre", () => {
     expect(parAvoirDe(r({ recu_millimes: 107_000, argent_millimes: 67_000 }), 0)).toBe(40_000);
     expect(parAvoirDe(r({ recu_millimes: 67_000 }), 40_000)).toBe(0);
   });
+  // Une vente réglée avec un avoir de 57, dont 500 millimes à rendre : aucun choix de la liste ne convenait.
+  test("quelle que soit la somme permise, un choix au moins de la liste convient", () => {
+    const cas = [r({ recu_millimes: 57_000, argent_millimes: 0 }), r({ recu_millimes: 57_000, argent_millimes: 20_000 }), r({ du_millimes: 27_000, recu_millimes: 80_000 }),
+      r({ du_millimes: 27_000 }), r({ du_millimes: 6_500, recu_millimes: 500, argent_millimes: 0 })];
+    for (const c of cas) for (const propose of [0, 500, 27_000]) for (let m = 100; m <= plafondRendu(c)!; m += 100) {
+      const permis = modesDeRendre(c, m);
+      expect(permis.length).toBeGreaterThan(0);
+      for (const p of permis) expect(choixDeRendre(c, propose)).toContain(p);
+    }
+  });
+  test("tout réglé avec un avoir : il redevient un avoir", () => {
+    expect([null, r(), r({ recu_millimes: 57_000 }), r({ recu_millimes: 57_000, argent_millimes: 1_000 })].map(toutEnAvoir)).toEqual([false, false, false, false]);
+    expect(toutEnAvoir(r({ recu_millimes: 57_000, argent_millimes: 0 }))).toBe(true);
+  });
   test("ce qu'on rend au plus : ce qu'il doit, et ce qu'il a donné", () => {
     expect(plafondRendu(null)).toBeNull();
     expect(plafondRendu(r({ du_millimes: 27_000, recu_millimes: 80_000 }))).toBe(107_000);
     expect(plafondRendu(r({ recu_millimes: 80_000 }))).toBe(80_000);
+    // La pièce d'un échange vaut 50, la vente d'origine en doit encore 107 : pas plus que 50 ici.
+    expect(plafondRendu(r({ du_millimes: 107_000, plafond_millimes: 50_000 }))).toBe(50_000);
+    expect(plafondRendu(r({ recu_millimes: 80_000, plafond_millimes: 107_000 }))).toBe(80_000);
   });
   test("tant qu'il doit, « en espèces » ne dit que le reste", () => {
     expect(libelleRendre(r({ du_millimes: 27_000 }), "especes", COURTS)).toBe("Déduit, et le reste en espèces");

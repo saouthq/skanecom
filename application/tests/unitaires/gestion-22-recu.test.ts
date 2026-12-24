@@ -32,6 +32,9 @@ describe("comment elle est payée", () => {
   test("zéro dinar : personne n'a fait de virement", () => {
     expect(dit({ ...virement(0, 0), total_millimes: 0, par_avoir_millimes: 107_000 })).toBe("Réglé avec un avoir.");
     expect(dit({ ...virement(0, 0), total_millimes: 0 })).toBe("Rien à régler.");
+    // Pas encore livrée, réglée d'avance avec un avoir : « À payer à la livraison, en espèces ».
+    expect(dit({ statut: "expediee", statut_paiement: "en_attente", total_millimes: 0, par_avoir_millimes: 107_000 })).toBe("Réglé avec un avoir.");
+    expect(dit({ mode_livraison: "retrait", total_millimes: 0 })).toBe("Rien à payer.");
   });
 });
 
@@ -47,7 +50,7 @@ describe("un échange qui coûte moins cher", () => {
     expect(dit({ ...pasLivre, mode_livraison: "retrait" }, echange("especes"))).toContain("rendus au client");
   });
   test("déduit de ce qu'il devait, en tout ou en partie", () => {
-    expect(dit(pasLivre, echange("deduit"))).toBe("Échange de la commande CMD-1 : rien à payer. 50,000 TND d'écart sont déduits de ce qu'il devait encore sur cette commande.");
+    expect(dit(pasLivre, echange("deduit"))).toBe("Échange de la commande CMD-1 : rien à payer. 50,000 TND d'écart sont déduits de ce qu'il devait encore.");
     expect(ecartRecu(f(pasLivre), echange("especes", { deduit_millimes: 20_000 }))).toEqual({ deduit: 20_000, rendu: 30_000, aPorter: true });
     expect(ecartRecu(f(pasLivre), null)).toEqual({ deduit: 0, rendu: 0, aPorter: false });
   });
@@ -65,6 +68,13 @@ describe("la dernière ligne, une fois les retours comptés", () => {
   test("tout déduit, rien de reçu : un total, pas un paiement", () => {
     expect(ligneFinale(f(virement(0, 0)), [rendu(107_000, 107_000, "deduit")], 0)).toEqual({ libelle: "Total, une fois déduit", montant: 0 });
     expect(ligneFinale(f(virement(80_000, 0)), [rendu(57_000, 27_000)], 0)).toEqual({ libelle: "Reste payé", montant: 50_000 });
+  });
+  // 107 dus, 30 donnés ; la pièce de l'échange revient et 57 s'en déduisent ici : le reçu ne le disait pas.
+  test("ce qu'un échange rapporté depuis a déduit ici compte aussi", () => {
+    expect(ligneFinale(f(virement(30_000, 20_000)), [], 0, 57_000)).toEqual({ libelle: "Reste à régler", montant: 20_000 });
+    expect(ligneFinale(f(virement(50_000, 0)), [], 0, 57_000)).toEqual({ libelle: "Reste payé", montant: 50_000 });
+    expect(ligneFinale(f(virement(0, 0)), [], 0, 107_000)).toEqual({ libelle: "Total, une fois déduit", montant: 0 });
+    expect(ligneFinale(f(virement(30_000, 0)), [rendu(20_000, 20_000, "deduit")], 0, 57_000)).toEqual({ libelle: "Reste payé", montant: 30_000 });
   });
   // Un échange à zéro dinar dont la pièce revient : « Reste payé -50,000 » (dernière relecture de la facture simple).
   test("une pièce reçue en échange, rapportée : jamais une somme sous zéro", () => {

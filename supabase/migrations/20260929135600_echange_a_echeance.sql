@@ -175,25 +175,42 @@ select pg_temp.retouche('public.gestion_noter_reglement(uuid, text[], text, bigi
   $b$c.client_id, c.mode_paiement, c.statut, c.total_millimes - c.deduit_millimes - c.regle_millimes as reste$b$,
   $a$c.numero, c.statut, c.total_millimes - c.rembourse_millimes - c.regle_millimes as reste$a$,
   $b$c.numero, c.statut, c.total_millimes - c.deduit_millimes - c.regle_millimes as reste$b$);
--- Ce qui est vraiment rentré : la vente, moins ce qui est revenu, moins ce qu'il doit encore.
-drop function private.encaisse_de(public.mode_paiement, bigint, bigint, bigint);
-create function private.encaisse_de(p_mode public.mode_paiement, p_total bigint, p_rembourse bigint, p_deduit bigint, p_regle bigint)
-returns bigint language sql immutable set search_path = '' as $$
-  select p_total - p_rembourse - case when p_mode = 'echeance' then greatest(p_total - p_deduit - p_regle, 0) else 0 end;
+-- Ce que les remboursements de cette commande ont déduit, ici ou sur les ventes d'avant : revenu au client sans qu'un dinar sorte.
+-- (en plpgsql : une fonction SQL appelée par une autre est relue à chaque ligne, une seconde de plus à 5 000 commandes)
+create function private.deduit_des_rendus(p_c public.commandes)
+returns bigint language plpgsql stable security definer set search_path = '' as $$
+begin
+  if p_c.rembourse_millimes = 0 then return 0; end if;
+  return coalesce((select sum(r.deduit_millimes) from public.commande_remboursements r where r.boutique_id = p_c.boutique_id and r.commande_id = p_c.id), 0);
+end;
 $$;
-revoke execute on function private.encaisse_de(public.mode_paiement, bigint, bigint, bigint, bigint) from public, anon, authenticated, service_role;
+revoke execute on function private.deduit_des_rendus(public.commandes) from public, anon, authenticated, service_role;
+-- Ce qui est vraiment rentré : la vente, moins ce qui est revenu, moins ce qu'il doit encore. La pièce d'un échange rapportée et
+-- déduite sur la vente d'avant n'a rien fait sortir : « Aujourd'hui » disait -107,000, et la vente d'avant 107 de trop.
+drop function private.encaisse_de(public.mode_paiement, bigint, bigint, bigint);
+create function private.encaisse_de(p_c public.commandes)
+returns bigint language plpgsql stable security definer set search_path = '' as $$
+begin
+  return p_c.total_millimes - p_c.rembourse_millimes - private.doit_encore(p_c) + private.deduit_des_rendus(p_c) - p_c.deduit_millimes;
+end;
+$$;
+revoke execute on function private.encaisse_de(public.commandes) from public, anon, authenticated, service_role;
 do $$
 declare f text;
 begin
   foreach f in array array['public.gestion_aujourdhui', 'public.gestion_client', 'public.gestion_liste_clients'] loop
     perform pg_temp.retouche(f::regproc::regprocedure::text,
-      'private.encaisse_de(c.mode_paiement, c.total_millimes, c.rembourse_millimes, c.regle_millimes)',
-      'private.encaisse_de(c.mode_paiement, c.total_millimes, c.rembourse_millimes, c.deduit_millimes, c.regle_millimes)');
+      'private.encaisse_de(c.mode_paiement, c.total_millimes, c.rembourse_millimes, c.regle_millimes)', 'private.encaisse_de(c)');
   end loop;
 end $$;
+-- « 0,000 gardés, 57,000 rendus » : rien n'était sorti, tout était déduit.
+select pg_temp.retouche('public.gestion_client(uuid, text)',
+  $a$'rembourse', coalesce(sum(c.rembourse_millimes) filter (where c.statut = 'livree'), 0))$a$,
+  $b$'rembourse', coalesce(sum(c.rembourse_millimes - private.deduit_des_rendus(c)) filter (where c.statut = 'livree'), 0),
+        'deduit', coalesce(sum(c.deduit_millimes) filter (where c.statut = 'livree'), 0))$b$);
 
--- Ce qu'on peut lui rendre, quand cette commande ou celle d'où vient l'échange se règle plus tard ; null : payée à la
--- livraison, rien de particulier. du_millimes : tout ce qui se déduit, dettes par dettes (celle-ci, puis les ventes d'avant).
+-- Ce qu'on peut lui rendre, quand cette commande ou celle d'où vient l'échange se règle plus tard, ou a été réglée avec un
+-- avoir ; null : payée à la livraison, rien de particulier. du_millimes : tout ce qui se déduit, dettes par dettes (celle-ci, puis les ventes d'avant).
 -- recu_millimes : ce qui est vraiment entré sur la vente et ses échanges, avoirs dépensés compris, moins ce qui en est déjà
 -- ressorti (la même somme ne sort pas deux fois) ; argent_millimes : la même chose sans les avoirs. p_sauf : un échange
 -- qu'on annule, son argent repart avec lui. Les écrans et la règle (private.controle_rendu) lisent la même chose.
@@ -206,7 +223,7 @@ set search_path = ''
 as $$
 declare
   k           public.commandes := p_c;
-  v_plus_tard boolean := p_c.mode_paiement = 'echeance';
+  v_a_dire    boolean := p_c.mode_paiement = 'echeance' or private.regle_par_avoir(p_c) > 0;
   v_dettes    jsonb := '[]';
   v_du        bigint := private.doit_encore(p_c);
   v_recu      bigint;
@@ -216,13 +233,13 @@ begin
   for i in 1 .. 20 loop
     exit when k.echange_de is null;
     select * into k from public.commandes c where c.boutique_id = p_c.boutique_id and c.id = k.echange_de;
-    v_plus_tard := v_plus_tard or k.mode_paiement = 'echeance';
+    v_a_dire := v_a_dire or k.mode_paiement = 'echeance' or private.regle_par_avoir(k) > 0;
     if private.doit_encore(k) > 0 then
       v_dettes := v_dettes || jsonb_build_object('numero', k.numero, 'du_millimes', private.doit_encore(k));
       v_du := v_du + private.doit_encore(k);
     end if;
   end loop;
-  if not v_plus_tard then return null; end if;
+  if not v_a_dire then return null; end if;
   with recursive famille as (
     select k.id
     union
@@ -236,7 +253,9 @@ begin
       from famille f join public.commandes c on c.boutique_id = p_c.boutique_id and c.id = f.id
   )
   select greatest(sum(x.argent + x.avoir - x.sorti), 0), greatest(sum(x.argent - (x.sorti - x.en_avoir)), 0) into v_recu, v_argent from x;
-  return jsonb_build_object('du_millimes', v_du, 'dettes', v_dettes, 'recu_millimes', v_recu, 'argent_millimes', least(v_argent, v_recu));
+  return jsonb_build_object('du_millimes', v_du, 'dettes', v_dettes, 'recu_millimes', v_recu, 'argent_millimes', least(v_argent, v_recu),
+    -- Et jamais plus que ce que vaut encore la commande.
+    'plafond_millimes', greatest(p_c.total_millimes + p_c.echange_credit_millimes + private.regle_par_avoir(p_c) - p_c.rembourse_millimes, 0));
 end;
 $$;
 revoke execute on function private.peut_rendre(public.commandes, uuid) from public, anon, authenticated, service_role;
@@ -274,9 +293,11 @@ begin
   v_recu := (d ->> 'recu_millimes')::bigint;
   if v_reste > v_recu then   -- (d est null : payée à la livraison, rien de particulier)
     -- (jamais plus que ce que vaut encore la commande : « 57 au plus » se faisait refuser à 57)
-    v_max := least(v_du + v_recu, greatest(p_c.total_millimes + p_c.echange_credit_millimes + private.regle_par_avoir(p_c) - p_c.rembourse_millimes, 0));
+    v_max := least(v_du + v_recu, (d ->> 'plafond_millimes')::bigint);
     if v_max <= 0 then
       raise exception 'Tout ce qu''il avait payé lui a déjà été rendu' using errcode = 'check_violation', hint = 'montant';
+    elsif v_max = (d ->> 'plafond_millimes')::bigint then
+      raise exception 'On ne rend pas plus que la commande : % au plus', private.montant_lisible(v_max) using errcode = 'check_violation', hint = 'montant';
     end if;
     raise exception 'On ne rend que de l''argent reçu : % au plus, %', private.montant_lisible(v_max),
       case when v_du > 0 then 'dont ' || private.montant_lisible(least(v_du, v_max)) || ' déduits de ce qu''il doit' else 'le reste lui a déjà été rendu' end
@@ -305,6 +326,41 @@ returns text language sql immutable set search_path = '' as $$
                                 || case p_mode when 'especes' then ' rendus en espèces' when 'virement' then ' rendus par virement' else ' rendus en avoir' end end);
 $$;
 revoke execute on function private.dit_rendu(text, bigint, bigint) from public, anon, authenticated, service_role;
+
+-- Une vente et ses échanges ont un seul compte : le geste les prend toutes, dans l'ordre des numéros, comme un règlement. Deux
+-- gestes au même instant rendaient 321 dinars sur 214 reçus, ou s'attendaient l'un l'autre jusqu'à l'erreur.
+create function private.verrouille_famille(p_boutique_id uuid, p_numero text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_ids uuid[];
+begin
+  with recursive haut as (
+    select c.id, c.echange_de from public.commandes c where c.boutique_id = p_boutique_id and c.numero = p_numero
+    union
+    select o.id, o.echange_de from haut h join public.commandes o on o.boutique_id = p_boutique_id and o.id = h.echange_de
+  ), famille as (
+    select h.id from haut h
+    union
+    select c.id from famille f join public.commandes c on c.boutique_id = p_boutique_id and c.echange_de = f.id
+  )
+  select array_agg(f.id) into v_ids from famille f;
+  if cardinality(v_ids) > 1 then
+    perform 1 from public.commandes c where c.boutique_id = p_boutique_id and c.id = any (v_ids) order by c.numero for update;
+  end if;
+end;
+$$;
+revoke execute on function private.verrouille_famille(uuid, text) from public, anon, authenticated, service_role;
+select pg_temp.retouche('private.commande_a_gerer(uuid, text, text[], text)',
+  $a$  select * into v_commande from public.commandes c$a$, $b$  perform private.verrouille_famille(p_boutique_id, p_numero);
+  select * into v_commande from public.commandes c$b$);
+select pg_temp.retouche('private.sav_rembourser(public.sav_demandes, jsonb, text)',
+  $a$c.id = p_s.commande_id for update;$a$, $b$c.id = p_s.commande_id;
+  perform private.verrouille_famille(p_s.boutique_id, v_numero);
+  perform 1 from public.commandes c where c.boutique_id = p_s.boutique_id and c.id = p_s.commande_id for update;$b$);
 
 -- ---------------------------------------------------------------------
 -- Le retour, l'échange, son annulation, le livreur : la même règle
@@ -412,9 +468,21 @@ select pg_temp.retouche('private.argent_livre(uuid, timestamptz, timestamptz, uu
   $a$(select sum(r.montant_millimes) from public.commande_remboursements r where r.boutique_id = p_boutique_id and r.commande_id in (select id from livrees) and r.mode = 'avoir')$a$,
   $b$(select sum(r.montant_millimes - r.deduit_millimes) from public.commande_remboursements r where r.boutique_id = p_boutique_id and r.commande_id in (select id from livrees) and r.mode = 'avoir')$b$,
   $a$(select sum(r.montant_millimes) from public.commande_remboursements r where r.boutique_id = p_boutique_id and r.commande_id in (select id from livrees) and r.mode = 'deduit')$a$,
-  $b$(select sum(r.deduit_millimes) from public.commande_remboursements r where r.boutique_id = p_boutique_id and r.commande_id in (select id from livrees))$b$);
+  $b$(select sum(r.deduit_millimes) from public.commande_remboursements r where r.boutique_id = p_boutique_id and r.commande_id in (select id from livrees))$b$,
+  -- Ce qui est déduit sur les ventes de la période : pas la même somme, quand la pièce d'un échange est rapportée un autre mois.
+  $a$private.regle_par_avoir(c) end as par_avoir,$a$, $b$private.regle_par_avoir(c) end as par_avoir, c.deduit_millimes as deduit_ici,$b$,
+  $a$coalesce(sum(l.par_avoir), 0) as par_avoir,$a$, $b$coalesce(sum(l.par_avoir), 0) as par_avoir,
+           coalesce(sum(l.deduit_ici), 0) as deduit_ici,$b$,
+  $a$'deduit_millimes', t.deduit)$a$, $b$'deduit_millimes', t.deduit,
+           'deduit_ici_millimes', t.deduit_ici)$b$);
 select pg_temp.retouche('private.caisse_du_jour(uuid, uuid, date)',
   $a$sum(r.montant_millimes) from public.commande_remboursements r$a$, $b$sum(r.montant_millimes - r.deduit_millimes) from public.commande_remboursements r$b$);
+-- « Sur 30 jours : -20,000 » : la pièce d'un échange fait sur place, rapportée et déduite sur la vente d'avant.
+select pg_temp.retouche('private.au_magasin(uuid, uuid, date)',
+  $a$c.rembourse_millimes + a.en_avoir) filter$a$, $b$c.rembourse_millimes + a.pas_sorti) filter$b$,
+  $a$c.rembourse_millimes + a.en_avoir), 0)$a$, $b$c.rembourse_millimes + a.pas_sorti), 0)$b$,
+  $a$(select coalesce(sum(x.montant_millimes), 0) as en_avoir$a$, $b$(select coalesce(sum(case when x.mode = 'avoir' then x.montant_millimes else x.deduit_millimes end), 0) as pas_sorti$b$,
+  $a$x.commande_id = c.id and x.mode = 'avoir') a$a$, $b$x.commande_id = c.id) a$b$);
 select pg_temp.retouche('public.gestion_sortie_caisse(uuid, text, boolean, uuid)',
   $a$jsonb_build_object('montant', v_r.montant_millimes,$a$, $b$jsonb_build_object('montant', v_r.montant_millimes - v_r.deduit_millimes,$b$);
 -- Le code d'un avoir, et l'e-mail qui l'annonce : ce qui est rendu, pas ce qui est déduit.
@@ -423,6 +491,14 @@ select pg_temp.retouche('private.avoir_creer()',
   $a$least(new.montant_millimes, 100000000)$a$, $b$least(new.montant_millimes - new.deduit_millimes, 100000000)$b$);
 select pg_temp.retouche('private.avoir_previent()',
   $a$'montant_millimes', new.montant_millimes,$a$, $b$'montant_millimes', new.montant_millimes - new.deduit_millimes,$b$);
+-- Le fichier du comptable : « rendu » est de l'argent sorti ; ce qui a été déduit de sa dette se dit à part.
+select pg_temp.retouche('private.gestion_export_jeux(uuid, text)',
+  $a$'rendu', nullif(c.rembourse_millimes, 0), 'rendu_le', r.le,$a$,
+  $b$'deduit', nullif(c.deduit_millimes, 0), 'rendu', nullif(c.rembourse_millimes - private.deduit_des_rendus(c), 0), 'rendu_le', r.le,$b$,
+  $a$x.boutique_id = p_boutique_id and x.montant_millimes > 0 group by 1) r$a$, $b$x.boutique_id = p_boutique_id and x.montant_millimes > x.deduit_millimes group by 1) r$b$);
+-- Son journal de TVA : « Rendu en espèces » pour toute la somme, quand une part en était déduite.
+select pg_temp.retouche('private.tva_retours(uuid, uuid[])',
+  $a$r.created_at, r.mode, x.taux, sum$a$, $b$r.created_at, case when r.deduit_millimes > 0 and r.mode <> 'deduit' then 'deduit_' || r.mode else r.mode end, x.taux, sum$b$);
 -- La part déduite qui tombe sur une commande : ce qui y a été déduit d'abord ; ce qui dépasse ses pièces, sur l'autre. Un
 -- échange qui coûtait 49, dont 6 de livraison, rapporté pour 150 : 43 sur l'échange, comme ses pièces (private.parts_rendues),
 -- et 6 sur la vente d'origine, dont l'avoir disait 107 rendus pour 101.
@@ -517,7 +593,13 @@ select pg_temp.retouche('public.gestion_echange(uuid, text)',
 select pg_temp.retouche('public.gestion_retours_commande(uuid, text)',
   $a$    'par_avoir_millimes', private.regle_par_avoir(v_c),$a$, $b$    'par_avoir_millimes', private.regle_par_avoir(v_c), 'rendre', private.peut_rendre(v_c),$b$,
   $a$jsonb_build_object('montant_millimes', r.montant_millimes, 'mode', r.mode, 'le', r.created_at,$a$,
-  $b$jsonb_build_object('montant_millimes', r.montant_millimes, 'deduit_millimes', r.deduit_millimes, 'mode', r.mode, 'le', r.created_at,$b$);
+  $b$jsonb_build_object('montant_millimes', r.montant_millimes, 'deduit_millimes', r.deduit_millimes, 'mode', r.mode, 'le', r.created_at,$b$,
+  -- Ce qu'un échange rapporté depuis a déduit ici : le reçu disait « Reste payé 50,000 » à qui en avait donné 30.
+  $a$    'remboursements', coalesce(($a$, $b$    'deduits_depuis', coalesce((
+      select jsonb_agg(jsonb_build_object('numero', e.numero, 'montant_millimes', (r.deduit_ailleurs ->> v_c.id::text)::bigint, 'le', r.created_at) order by r.created_at)
+        from public.commande_remboursements r join public.commandes e on e.boutique_id = r.boutique_id and e.id = r.commande_id
+       where v_c.deduit_millimes > 0 and r.boutique_id = p_boutique_id and r.deduit_ailleurs ? v_c.id::text), '[]'::jsonb),
+    'remboursements', coalesce(($b$);
 select pg_temp.retouche('public.gestion_sav(uuid, text)',
   $a$                 'du_millimes', case when v_c.mode_paiement = 'echeance' then greatest(v_c.total_millimes - v_c.rembourse_millimes - v_c.regle_millimes, 0) else 0 end,
                  'regle_millimes', v_c.regle_millimes,$a$, $b$                 'rendre', private.peut_rendre(v_c),$b$,

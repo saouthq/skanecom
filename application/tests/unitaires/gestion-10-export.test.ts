@@ -68,6 +68,16 @@ describe("EXPORTS — les jeux proposés au téléchargement", () => {
     expect(csv).toContain(";Revenu impayé");
   });
 
+  // « Total moins rendu 50 », sans rien de rendu à côté : la part déduite de sa dette ne se lisait nulle part.
+  test("ce qui s'est déduit de sa dette a sa colonne, à côté de ce qui lui a été rendu", () => {
+    const [titres, l] = lireCsv(versCsv("commandes", [{ numero: "K-1", total: 107000, deduit: 27000, rendu: 30000, rendu_le: "2026-12-24", reste: 50000 }]));
+    const lu = (t: string) => l[titres.indexOf(t)];
+    expect([lu("Déduit de ce qu'il devait"), lu("Rendu au client"), lu("Total, retours en moins")]).toEqual(["27,000", "30,000", "50,000"]);
+    expect(lireCsv(versCsv("commandes", [{ numero: "K-1", total: 107000 }]))[0]).not.toContain("Déduit de ce qu'il devait");
+    expect(["deduit", "deduit_especes", "deduit_virement", "deduit_avoir", "especes"].map((paiement) => cellule("commandes", { paiement }, "paiement")))
+      .toEqual(["Déduit de ce qu'il devait", "Déduit, le reste rendu en espèces", "Déduit, le reste rendu par virement", "Déduit, le reste rendu en avoir", "Rendu en espèces"]);
+  });
+
   test("la TVA et les factures d'un mois, le stock d'un jour : chacun depuis son écran, hors de « Vos données »", () => {
     expect(Object.keys(EXPORTS).filter((cle) => EXPORTS[cle].periode)).toEqual(["tva", "factures", "stock-au"]);
   });

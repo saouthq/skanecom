@@ -565,14 +565,14 @@ describe("ce qui suit la commande (…_demandes_client, …_client_prevenu, …_
     expect(clair(courrielCommande(maymar, du("livree", c), liens).texte)).toContain("Rendu : 20,000 TND");
     // Il règle plus tard : rien n'a été payé, rien ne lui est rendu, l'écart se déduit.
     const deduit = clair(courrielCommande(maymar, du("expediee", { ...c, rendu: { montant_millimes: 20_000, mode: "deduit", code: null } }), liens).texte);
-    expect(deduit).toContain("20,000 TND d'écart sont déduits de ce que vous deviez sur votre première commande.");
+    expect(deduit).toContain("20,000 TND d'écart sont déduits de ce que vous deviez.");
     expect(deduit).toContain("Couvert par l'ancienne pièce : − 79,000 TND");
     for (const faux of ["Rendu", "À vous rendre", "Payé avec", "99,000"]) expect(deduit).not.toContain(faux);
     // Une part déduite, le reste rendu.
     const mixte = clair(courrielCommande(maymar, du("expediee", { ...c, rendu: { montant_millimes: 20_000, deduit_millimes: 5_000, mode: "especes", code: null } }), liens).texte);
     expect(mixte).toContain("Couvert par l'ancienne pièce : − 94,000 TND");
     expect(mixte).toContain("À vous rendre : 15,000 TND\n");
-    expect(mixte).toContain("5,000 TND d'écart sont déduits de ce que vous deviez sur votre première commande. À vous rendre : 15,000 TND, en espèces, par le livreur.");
+    expect(mixte).toContain("5,000 TND d'écart sont déduits de ce que vous deviez. À vous rendre : 15,000 TND, en espèces, par le livreur.");
   });
   test("un échange : la livraison retenue sur l'écart n'est pas offerte, l'écart offert n'est pas payé", () => {
     const c = { echange_de: "MAY-1", total_millimes: 0, sous_total_millimes: 50_000, frais_livraison_millimes: 0, remise_millimes: 50_000, echange_credit_millimes: 56_000, rendu: { montant_millimes: 51_000, mode: "especes", code: null } };
