@@ -1069,10 +1069,13 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 @container (max-width: 440px) {
   .rcu-lignes th:nth-child(3), .rcu-lignes td:nth-child(3) { display: none; }
   .rcu-pu { display: block; }
+  /* Passé sous le nom de la boutique, le numéro s'aligne comme lui (« Reçu » flottait à droite d'un numéro à gauche). */
+  .rcu-ref { text-align: start; }
 }
 .rcu-totaux { display: grid; gap: 1mm; margin: 0; margin-inline-start: auto; inline-size: min(100%, 75mm); font-size: 9.5pt; }
 .rcu-totaux > div { display: flex; justify-content: space-between; gap: 4mm; }
 .rcu-totaux dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@container (max-width: 440px) { .rcu-totaux { inline-size: 100%; } }
 .rcu-code { white-space: nowrap; }
 .rcu-total { margin-block-start: 1mm; padding-block-start: 2mm; border-block-start: 1.5px solid #111; font-size: 12pt; font-weight: 800; }
 .rcu-magasin { margin: 2mm 0 0; text-align: center; }

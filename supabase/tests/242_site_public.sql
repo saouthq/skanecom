@@ -6,7 +6,7 @@
 begin;
 \ir outils.psql
 
-select plan(31);
+select plan(33);
 
 reset role;
 update plateforme.boutiques set demonstration = true, statut = 'active' where id = tests.id('A');
@@ -48,6 +48,10 @@ select is((select count(*)::int from jsonb_array_elements(public.site_contenu()-
   'la démonstration mise sur le site y paraît (avec son domaine principal)');
 select is((select count(*)::int from jsonb_array_elements(public.site_contenu()->'demonstrations') d where d->>'slug' = (select slug from plateforme.boutiques where id = tests.id('B'))),
   0, 'une boutique cliente n''y paraît jamais');
+-- Le comparatif parle au commerçant (…_comparatif_en_clair) : « au tunnel » est un mot à nous, et la facture est partout.
+select is((select count(*)::int from jsonb_array_elements(public.site_contenu()->'droits') d where d::text ~* 'tunnel'), 0, 'aucune fonction ne se dit avec « tunnel »');
+select ok((select d->>'description' like '%dans toutes les formules.' from jsonb_array_elements(public.site_contenu()->'droits') d where d->>'code' = 'commande.facture_societe'),
+  'la facture de société demandée en ligne : la facture, elle, est dans toutes les formules');
 
 -- Son apparence (…_site_habille) : ce que sa vitrine publie déjà, trois photos au plus, rien d'autre du thème.
 reset role;

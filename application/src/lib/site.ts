@@ -70,12 +70,23 @@ export const GROUPES_DROITS: { code: string; titre: string }[] = [
 
 export type LigneComparatif = { code: string; libelle: string; description: string | null; formules: Record<string, boolean> };
 
+/** Ce qu'aucune formule n'ouvre ni ne ferme : toute boutique l'a (sans droit dans plateforme.droits). Dit en tête du
+ *  comparatif : sa seule ligne sur les factures, « au nom d'une société », était « Non incluse » en Essentiel. */
+export const DANS_TOUTES: { code: string; libelle: string; description: string }[] = [
+  { code: "backoffice", libelle: "Votre vitrine et votre backoffice", description: "Au téléphone comme à l'ordinateur." },
+  { code: "livraison", libelle: "Le paiement à la livraison", description: "Avec le suivi des colis et de l'argent chez les livreurs." },
+  { code: "factures", libelle: "Une facture pour chaque commande", description: "Un bouton la fait : son numéro, votre matricule fiscal, la TVA." },
+  { code: "google", libelle: "Le référencement sur Google", description: "Vos fiches et vos rayons préparés pour la recherche." },
+];
+
 /** Le comparatif des formules : par famille, chaque fonction et les formules qui l'ouvrent. Une famille
  *  inconnue de la page passe en dernier, sous son propre nom ; une famille vide n'apparaît pas. */
 export function comparatif(c: Pick<ContenuSite, "formules" | "droits">): { code: string; titre: string; lignes: LigneComparatif[] }[] {
+  if (!c.droits.length) return [];
+  const partout = Object.fromEntries(c.formules.map((f) => [f.code, true]));
   const connus = new Set(GROUPES_DROITS.map((g) => g.code));
   const autres = [...new Set(c.droits.map((d) => d.groupe).filter((g) => !connus.has(g)))].map((g) => ({ code: g, titre: g }));
-  return [...GROUPES_DROITS, ...autres]
+  return [{ code: "toutes", titre: "Dans toutes les formules", lignes: DANS_TOUTES.map((l) => ({ ...l, formules: partout })) }, ...[...GROUPES_DROITS, ...autres]
     .map((g) => ({
       ...g,
       lignes: c.droits.filter((d) => d.groupe === g.code).map((d) => ({
@@ -83,7 +94,7 @@ export function comparatif(c: Pick<ContenuSite, "formules" | "droits">): { code:
         formules: Object.fromEntries(c.formules.map((f) => [f.code, f.droits.includes(d.code)])),
       })),
     }))
-    .filter((g) => g.lignes.length > 0);
+    .filter((g) => g.lignes.length > 0)];
 }
 
 /** Dans quelles formules se trouve une fonction : rien si toutes l'ont (rien à préciser), sinon « Formules

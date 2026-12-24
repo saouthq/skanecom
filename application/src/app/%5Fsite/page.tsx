@@ -202,7 +202,7 @@ export default async function PageSite() {
           <section id="formules" className="sp-section" aria-labelledby="sp-formules">
             <div className="sp-tete">
               <h2 id="sp-formules">{c.formules.length === 1 ? "Une formule" : `${NOMBRES[c.formules.length] ?? c.formules.length} formules`}, la même boutique</h2>
-              <p>Vitrine, backoffice, paiement à la livraison et référencement&nbsp;: toutes les ont.</p>
+              <p>Vitrine, backoffice, paiement à la livraison, factures et référencement&nbsp;: toutes les ont.</p>
             </div>
             <ul className="sp-formules" role="list">
               {c.formules.map((f) => {

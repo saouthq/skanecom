@@ -143,14 +143,18 @@ describe("le comparatif des formules", () => {
         { code: "prix_barres", groupe: "vendre", libelle: "Prix barrés", description: null },
       ],
     });
-    expect(t.map((g) => g.titre)).toEqual(["Vendre plus", "Faire revenir"]);
-    expect(t[0].lignes[0]).toEqual({ code: "prix_barres", libelle: "Prix barrés", description: null, formules: { essentiel: false, pro: true } });
-    expect(t[1].lignes[0].formules).toEqual({ essentiel: true, pro: true });
+    expect(t.map((g) => g.titre)).toEqual(["Dans toutes les formules", "Vendre plus", "Faire revenir"]);
+    expect(t[1].lignes[0]).toEqual({ code: "prix_barres", libelle: "Prix barrés", description: null, formules: { essentiel: false, pro: true } });
+    expect(t[2].lignes[0].formules).toEqual({ essentiel: true, pro: true });
+    // La facture simple est partout : la seule ligne qui en parlait la disait « Non incluse » en Essentiel.
+    expect(t[0].lignes.find((l) => l.code === "factures")).toEqual({ code: "factures", libelle: "Une facture pour chaque commande",
+      description: "Un bouton la fait : son numéro, votre matricule fiscal, la TVA.", formules: { essentiel: true, pro: true } });
+    expect(site.comparatif({ formules, droits: [] })).toEqual([]);
   });
 
   test("une famille inconnue de la page passe en dernier, sous son propre nom ; une famille vide n'apparaît pas", () => {
     const t = site.comparatif({ formules, droits: [{ code: "z", groupe: "nouveau", libelle: "Z", description: null }] });
-    expect(t).toEqual([{ code: "nouveau", titre: "nouveau", lignes: [{ code: "z", libelle: "Z", description: null, formules: { essentiel: false, pro: false } }] }]);
+    expect(t.slice(1)).toEqual([{ code: "nouveau", titre: "nouveau", lignes: [{ code: "z", libelle: "Z", description: null, formules: { essentiel: false, pro: false } }] }]);
     expect(site.GROUPES_DROITS.map((g) => g.code)).toEqual(["vendre", "fideliser", "modules", "mesurer"]);
   });
 });
