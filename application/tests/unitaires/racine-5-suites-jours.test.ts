@@ -119,7 +119,8 @@ describe("ce que le client lit sous sa commande", () => {
     expect(clair(phraseRendu(r("virement"), false, false))).toBe("À vous rendre : 20,000 TND, par virement.");
     expect(clair(phraseRendu(r("avoir", "AV-1"), false, true))).toBe("Rendu : 20,000 TND, en avoir (code AV-1).");
     expect(clair(phraseRendu(r("autre"), false, false))).toBe("À vous rendre : 20,000 TND.");
-    expect(clair(phraseRendu(r("deduit"), false, true))).toBe("La nouvelle pièce coûte 20,000 TND de moins : déduits de ce qui reste à régler sur votre première commande.");
+    expect(clair(phraseRendu(r("deduit"), false, true))).toBe("20,000 TND d'écart sont déduits de ce que vous deviez sur votre première commande.");
+    expect(clair(phraseRendu({ ...r("especes"), deduit_millimes: 5_000 }, false, true))).toBe("5,000 TND d'écart sont déduits de ce que vous deviez sur votre première commande. Rendu : 15,000 TND, en espèces, par le livreur.");
   });
   test("ce qu'il a dit, et où ça en est", () => {
     const d = (x: Partial<DemandeDite>): string => phraseDemande({ genre: "retard", message: null, cree_le: "2026-12-28T10:00:00Z", traitee_le: null, issue: null, reponse: null, piece: null, voulue: null, echange: null, ...x });
@@ -142,6 +143,10 @@ describe("ce que le client lit sous sa commande", () => {
     expect(e(0, 3)).toBe("Même prix.");
     expect(e(15_000, 2)).toBe("30,000 TND de plus, à payer à la remise de la nouvelle pièce.");
     expect(e(-10_000, 2)).toBe("20,000 TND de moins : la boutique vous dit comment elle vous les rend.");
+    // Il règle plus tard : rien ne se paie à la remise, et l'écart se déduit de ce qu'il doit (relecture de la facture simple).
+    expect(clair(phraseEcartVersion(43_000, 1, 107_000)!)).toBe("43,000 TND de plus, à régler comme votre commande.");
+    expect(clair(phraseEcartVersion(-57_000, 1, 107_000)!)).toBe("57,000 TND de moins, déduits de ce qui vous reste à régler.");
+    expect(clair(phraseEcartVersion(-57_000, 1, 0)!)).toBe("57,000 TND de moins : la boutique vous dit comment elle vous les rend.");
   });
 });
 

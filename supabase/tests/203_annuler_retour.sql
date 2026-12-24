@@ -56,7 +56,7 @@ select unalike(public.mes_commandes(tests.id('A'))::text, '%Retour du client :%'
 reset role;
 select tests.connecte('proprio_a');
 select is(pg_temp.peut() - 'id' - 'le' - 'jusqu_a',
-  '{"possible": true, "raison": null, "pieces": 1, "remises": 1, "rendu_millimes": 20000, "mode": "especes"}'::jsonb, 'il s''annule encore');
+  '{"possible": true, "raison": null, "pieces": 1, "remises": 1, "rendu_millimes": 20000, "deduit_millimes": 0, "mode": "especes"}'::jsonb, 'il s''annule encore');
 
 -- Un préparateur qui ne l'a pas enregistré : non.
 reset role; select tests.connecte('prepa_a');

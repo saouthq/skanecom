@@ -10,6 +10,7 @@ import { quand } from "@/lib/gestion/libelles";
 import { deNom } from "@/lib/de-nom";
 import { lienReglages } from "@/lib/gestion/reglages-ecrans";
 import { formatePrix } from "@/lib/prix";
+import { deduitDe, direRendu } from "@/lib/gestion/rendre";
 import { typographie } from "@/lib/typographie";
 
 /* ============================================================================
@@ -85,7 +86,7 @@ export function CarteFacture({ s, fact, slug, numero, statut, total, action, dro
         return (
           <div key={a.remboursement_id ?? "tout"} className="message message-attention bo-facture-a-faire">
             <span>
-              <strong>{a.raison === "annulee" ? "Commande annulée" : a.raison === "refusee" ? "Commande refusée" : a.mode === "deduit" ? `${formatePrix(a.montant_millimes)} déduits de ce qu'il doit` : `${formatePrix(a.montant_millimes)} rendus au client`}</strong>{" "}
+              <strong>{a.raison === "annulee" ? "Commande annulée" : a.raison === "refusee" ? "Commande refusée" : a.mode && deduitDe({ ...a, mode: a.mode }) > 0 ? direRendu({ ...a, mode: a.mode }) : `${formatePrix(a.montant_millimes)} rendus au client`}</strong>{" "}
               {entiere ? "La facture doit l'être aussi, par un avoir." : `le ${jourFacture(a.le)} : la facture se corrige par un avoir.`}
               {!ouverte ? " La direction ou la comptabilité s'en occupe." : ""}
             </span>
@@ -220,9 +221,9 @@ function Empechee({ s, slug, regler }: { s: FactureDeCommande; slug: string; reg
     case "vendeur": return <p className="message message-attention bo-facture-a-faire"><span>Il manque {enListe(s.manque.map((m) => MANQUE[m] ?? m))} : la loi demande de les lire sur la facture.{vers("legal", "Les écrire")}</span></p>;
     case "tva": return <p className="message message-attention bo-facture-a-faire"><span>Un article de la commande, ou la livraison, n&apos;a pas de taux de TVA : la facture serait fausse.{vers("tva", "Indiquer les taux")}</span></p>;
     case "statut": return <p className="aide mt-2">Elle se fait ici, une fois la commande confirmée.</p>;
-    case "echange": return <p className="aide mt-2">Rien n&apos;a été payé en plus sur cet échange : il ne se facture pas. Tout se lit sur la première commande.</p>;
-    case "rembourse": return <p className="aide mt-2">Tout a été rendu au client : il n&apos;y a plus rien à facturer.</p>;
-    default: return <p className="aide mt-2">Rien n&apos;a été payé sur cette commande : il n&apos;y a rien à facturer.</p>;
+    case "echange": return <p className="aide mt-2">{typographie("Rien n'a été payé en plus sur cet échange : il ne se facture pas. Tout se lit sur la première commande.")}</p>;
+    case "rembourse": return <p className="aide mt-2">{typographie("Tout a été rendu au client : il n'y a plus rien à facturer.")}</p>;
+    default: return <p className="aide mt-2">{typographie("Rien n'a été payé sur cette commande : il n'y a rien à facturer.")}</p>;
   }
 }
 

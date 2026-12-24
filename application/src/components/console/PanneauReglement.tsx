@@ -37,18 +37,20 @@ export function PanneauReglement({ r, numero, statut, jour, action, caisse, comm
   const change = accorde && r.actif && r.pro && ["a_arbitrer", "recue", "confirmee"].includes(statut) && r.regle_millimes === 0;
   const convenu = r.a_echeance && r.moyen ? { moyen: r.moyen, delai: r.delai, date: r.delai === null ? r.echeance_le : null } : null;
   if (!r.a_echeance && !change) return null;
+  // Un échange sans rien à payer : trois zéros n'apprennent rien, la fiche dit déjà « rien à encaisser ».
+  if (r.total_millimes === 0 && !r.reglements.length) return null;
   return (
     <section className="carte rg-panneau" aria-labelledby="t-reglement">
       <div className="carte-tete">
         <div>
           <h2 id="t-reglement" className="carte-titre-icone"><Icone nom="billet" /> Règlement</h2>
-          <p>{convenu ? `${direReglement(convenu).replace(/^./, (l) => l.toUpperCase())}. Le livreur n'encaisse rien.` : "À la livraison, en espèces : le livreur encaisse."}</p>
+          <p>{convenu ? `${direReglement(convenu).replace(/^./, (l) => l.toUpperCase())}. Rien à encaisser à la remise.` : "À la livraison, en espèces : le livreur encaisse."}</p>
         </div>
-        {r.a_echeance && !close ? (reste <= 0 ? <span className="ui-etat ui-etat-point ui-etat-vert">Réglée</span> : e ? <span className={CLASSES_ECHEANCE[e.ton]}>{e.texte}</span> : null) : null}
+        {r.a_echeance && !close ? (reste <= 0 ? <span className="ui-etat ui-etat-point ui-etat-vert">{r.regle_millimes > 0 ? "Réglée" : "Rien à régler"}</span> : e ? <span className={CLASSES_ECHEANCE[e.ton]}>{e.texte}</span> : null) : null}
       </div>
       {r.a_echeance ? (
         <dl className="rg-faits">
-          <div><dt>À régler</dt><dd className="tabular-nums">{formateMontant(r.total_millimes - r.rembourse_millimes)} TND</dd></div>
+          <div><dt>À régler</dt><dd className="tabular-nums">{formateMontant(Math.max(0, r.total_millimes - r.rembourse_millimes))} TND</dd></div>
           <div><dt>Reçu</dt><dd className="tabular-nums">{formateMontant(r.regle_millimes)} TND</dd></div>
           {close ? (r.regle_millimes ? <div className="ec-retard"><dt>À rendre au client</dt><dd className="tabular-nums">{formateMontant(r.regle_millimes)} TND</dd></div> : null)
             : <div><dt>Reste dû</dt><dd className="tabular-nums">{formateMontant(Math.max(0, reste))} TND</dd></div>}

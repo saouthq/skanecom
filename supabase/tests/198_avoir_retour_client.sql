@@ -62,7 +62,7 @@ select is((select e.cle from public.skanfact_envois e where e.commande_id = test
   'sa clé est le remboursement : renvoyé, il reste le même avoir');
 select tests.service();
 select is((select (x -> 'retour_client') - '{lignes,taux}'::text[] from jsonb_array_elements(public.skanfact_file(tests.id('A')) -> 'envois') x where x ->> 'genre' = 'retour'),
-  '{"montant": 5000, "mode": "especes"}'::jsonb, 'le serveur lit ce qui a été rendu');
+  '{"montant": 5000, "mode": "especes", "argent": 5000}'::jsonb, 'le serveur lit ce qui a été rendu');
 select is((select x #> '{retour_client,lignes}' from jsonb_array_elements(public.skanfact_file(tests.id('A')) -> 'envois') x where x ->> 'genre' = 'retour'),
   jsonb_build_array(jsonb_build_object('ligne_id', (select ligne from c), 'quantite', 1)), 'et les pièces de ce retour seulement');
 

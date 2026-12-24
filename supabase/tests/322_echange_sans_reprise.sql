@@ -90,7 +90,7 @@ reset role;
 select ok((select e.commentaire like '%le client garde l''ancienne%' from public.commande_evenements e where e.commande_id = tests.id('hajer') order by e.created_at desc, e.id desc limit 1), 'l''historique le dit');
 select ok((select t.arrivee_le is null from public.commande_retours t where t.commande_id = tests.id('hajer')), 'elle n''est jamais arrivée');
 select is((select private.echange_pour_acheteur(c) - '{echange_de,echanges,rendu}'::text[] from public.commandes c where c.boutique_id = tests.id('A') and c.numero = pg_temp.de('une')),
-  '{"gardee": true, "a_rendre": null}'::jsonb, 'le client lit qu''il n''a rien à rendre');
+  '{"gardee": true, "a_rendre": null, "echange_credit_millimes": 25000}'::jsonb, 'le client lit qu''il n''a rien à rendre, et ce que l''ancienne couvre');
 
 -- Annulé avant le départ : tout revient ; pas de pièce à lui payer.
 select tests.connecte('proprio_a');

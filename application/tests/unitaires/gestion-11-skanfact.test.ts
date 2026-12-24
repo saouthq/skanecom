@@ -567,6 +567,14 @@ describe("construire : le retour des pièces rapportées par le client", () => {
     expect("corps" in r && "remboursement" in r.corps).toBe(false);
   });
 
+  test("une part déduite de ce qu'il devait : seul l'argent sorti est un remboursement", () => {
+    // Vente à 107 réglée plus tard, 80 reçus, tout rapporté : l'avoir vaut 107, la caisse n'en sort que 80.
+    const corps = (argent: number) => { const r = construire(retour({ argent }), F, null); return "corps" in r ? r.corps : null; };
+    expect(corps(20_000)).toMatchObject({ remboursement: { mode: "especes", montant: "20.000" }, totalAttendu: "29.900" });
+    expect(corps(0)).toMatchObject({ totalAttendu: "29.900" });
+    expect(corps(0)).not.toHaveProperty("remboursement");
+  });
+
   test("une commande pas encore payée : pas de remboursement", () => {
     const r = construire(retour({}, { statut_paiement: "en_attente" }), F, null);
     expect("corps" in r && "remboursement" in r.corps).toBe(false);

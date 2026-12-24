@@ -1276,7 +1276,10 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 @supports selector(:has(*)) {
   .sav-resolue:not(:has(input[value="remboursement"]:checked)) .sav-argent { display: none; }
 }
-.sav-argent-champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .75rem; }
+.sav-argent-champs { display: flex; flex-wrap: wrap; gap: .75rem; }
+.sav-argent-champs > .champ { flex: 1 1 9rem; min-inline-size: 0; }
+/* « Déduit, et le reste en espèces » se lit en entier. */
+.sav-argent-champs > .champ:first-child { flex-basis: 16.5rem; }
 .sav-argent .champ { margin: 0; }
 .sav-argent .aide { margin: 0; }
 .sav-argent input[name="montant_rendu"] { font-variant-numeric: tabular-nums; }
@@ -3307,7 +3310,8 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .console .bo-retour-qte input { inline-size: 4.25rem; block-size: 38px; text-align: center; border: 1px solid var(--ui-bord-fort, var(--ui-bord)); border-radius: 9px; background: var(--ui-panneau); font: inherit; font-weight: 600; }
 .console .bo-retour-qte input:focus { outline: none; border-color: var(--ui-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-accent) 16%, transparent); }
 .bo-retour-vente { display: inline-flex; align-items: center; gap: .375rem; font-size: .8125rem; white-space: nowrap; }
-.bo-retour-bas { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .625rem; }
+.bo-retour-bas { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .625rem; }
+.bo-retour-bas > .btn { align-self: flex-end; }
 .bo-retour-bas .champ { margin: 0; display: grid; gap: .25rem; font-size: .8125rem; }
 .bo-retour-note { flex: 1 1 14rem; }
 .bo-colis-perdu { margin-block-start: .5rem; }
@@ -4502,6 +4506,13 @@ label.em-ligne { cursor: pointer; }
 .bo-echange-ecart { display: grid; gap: .5rem; padding: .625rem .75rem; border-radius: 10px; background: var(--ui-panneau); border: 1px solid var(--ui-bord-leger); }
 .bo-echange-ecart dl { margin: 0; }
 .bo-echange-ecart .aide { margin: 0; }
+/* Ce qu'il faut noter avant de rendre l'argent : sur toute la largeur du formulaire. */
+.bo-dabord { display: flex; gap: .5rem; align-items: flex-start; flex: 1 1 100%; margin: 0; padding: .5rem .625rem; border-radius: 8px; background: var(--ui-panneau); border: 1px solid var(--ui-bord-leger); color: var(--ui-texte); }
+.bo-dabord > svg { flex: none; margin-block-start: .15rem; }
+/* Ce que fera un rendu, en clair, sous la somme et le choix ; rien à dire, aucune place prise (CompteRendu.tsx). */
+.bo-compte-rendu { flex: 1 1 100%; min-inline-size: 0; }
+.bo-compte-rendu:empty { display: none; }
+.bo-compte { margin: 0; }
 .bo-carte-echange { display: grid; gap: .5rem; }
 .bo-carte-echange > h2 { flex-wrap: wrap; }
 .bo-carte-echange[data-regler], .bo-echanges-faits > li[data-regler] { border-color: var(--ui-ambre, #D97706); }

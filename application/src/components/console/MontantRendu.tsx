@@ -5,7 +5,8 @@ import { formateMontant, valeurRendue, type LigneRendue } from "@/lib/prix";
 
 /* Le montant rendu suit les pièces qui reviennent (alpha, Mourad N065 : « 2 disjoncteurs à 7,500,
    et c'est à moi de calculer ») : ce que valent les pièces qui reviennent, au plus ce qui reste à rendre. Corrigé à la
-   main, il ne bouge plus. Sans JavaScript, il garde la valeur proposée par la page. */
+   main, il ne bouge plus. Il prévient le formulaire (« rendu ») : la phrase d'à côté suit (CompteRendu). Sans JavaScript,
+   il garde la valeur proposée par la page. */
 export function MontantRendu({ lignes, plafond, fige = false, ...props }: ComponentProps<"input"> & {
   /** Chaque ligne (q_<ligne>), en millimes. */
   lignes: Record<string, LigneRendue>;
@@ -26,7 +27,9 @@ export function MontantRendu({ lignes, plafond, fige = false, ...props }: Compon
         const q = Number.parseInt((f.elements.namedItem(`q_${id}`) as HTMLInputElement | null)?.value ?? "", 10);
         return s + (q > 0 ? valeurRendue(l, Math.min(q, l.quantite - l.deja)) : 0);
       }, 0);
-      champ.current.value = total > 0 ? formateMontant(Math.min(total, plafond)) : "";
+      const rendu = Math.min(total, plafond);
+      champ.current.value = rendu > 0 ? formateMontant(rendu) : "";
+      f.dispatchEvent(new Event("rendu"));
     };
     const remet = () => { touche = false; };
     f.addEventListener("input", suit);

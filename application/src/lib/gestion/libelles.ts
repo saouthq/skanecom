@@ -154,18 +154,25 @@ export function messageConfirmation(c: {
   ville: string | null;
   /** La ville du magasin, pour une commande à retirer. */
   retraitA?: string | null;
+  /** Rien à payer à la remise : réglée en ligne, ou plus tard ; ce qu'il doit alors, et comment (« par virement, 30 jours… »). */
+  payee?: boolean;
+  plusTard?: { reste_millimes: number; comment: string } | null;
 }): string {
   const articles = `${c.articles} article${c.articles > 1 ? "s" : ""}`;
+  const paiement = c.totalMillimes === 0 || (c.plusTard && c.plusTard.reste_millimes <= 0) ? "rien à régler"
+    : c.payee ? "déjà payée en ligne"
+    : c.plusTard ? `${formatePrix(c.plusTard.reste_millimes)} à régler ${c.plusTard.comment}`
+    : `${formatePrix(c.totalMillimes)} à régler ${c.retraitA ? "au retrait" : "à la livraison"}`;
   if (c.retraitA) {
     return (
       `Bonjour ${c.prenom}, ici ${c.boutique}. Nous avons bien reçu votre commande ${c.numero} ` +
-      `(${articles}, ${c.totalMillimes === 0 ? "rien à régler" : `${formatePrix(c.totalMillimes)} à régler au retrait`}). ` +
+      `(${articles}, ${paiement}). ` +
       `Pouvez-vous nous confirmer que vous viendrez la retirer à notre magasin de ${c.retraitA} ? Merci.`
     );
   }
   return (
     `Bonjour ${c.prenom}, ici ${c.boutique}. Nous avons bien reçu votre commande ${c.numero} ` +
-    `(${articles}, ${c.totalMillimes === 0 ? "rien à régler" : `${formatePrix(c.totalMillimes)} à régler à la livraison`}). ` +
+    `(${articles}, ${paiement}). ` +
     `Pouvez-vous nous confirmer la livraison à ${c.ville ?? "votre adresse"} ? Merci.`
   );
 }
@@ -177,7 +184,7 @@ export function messagePrete(c: {
   boutique: string;
   numero: string;
   totalMillimes: number;
-  /** Payée en ligne : rien à régler en la retirant. */
+  /** Payée en ligne, ou réglée plus tard : rien à régler en la retirant. */
   payee?: boolean;
   magasin: { nom?: string; adresse: string; ville: string; horaires: string | null };
 }): string {

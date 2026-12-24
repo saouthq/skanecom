@@ -1,6 +1,7 @@
 import { t } from "./i18n";
 import { formatePrix } from "./prix";
 import { ditPayePar, jourLong, ouEnEstLeReglement, parMoyen, type ReglementConvenu } from "./reglement";
+import { deduitDe, sortiDe } from "./rendu";
 
 /* ============================================================================
    LA FACTURE SIMPLE (migration …_facture_simple) — ce que la base a figé le jour
@@ -39,7 +40,7 @@ export type ContenuFacture = {
   mention?: string | null;
   /** Un avoir : la facture qu'il corrige, et comment l'argent est rendu. */
   facture?: { numero: string; emise_le: string };
-  rendu?: { mode: string; le: string; code: string | null } | null;
+  rendu?: { mode: string; le: string; code: string | null; /** La part déduite de ce qu'il devait encore. */ deduit_millimes?: number } | null;
 };
 export type GenreFacture = "facture" | "avoir";
 /** Ce que les listes en lisent (private.facture_dite). */
@@ -74,6 +75,8 @@ export function phrasePaiement(d: Pick<DocumentFacture, "contenu" | "total_milli
   const reste = d.total_millimes - p.par_avoir_millimes;
   const avoir = p.par_avoir_millimes > 0 ? x.avoir(formatePrix(p.par_avoir_millimes), p.avoir) : null;
   const argent = reste <= 0 ? null
+    // Rapportée avant la facture : ce que l'avoir n'a pas couvert, il ne le doit plus.
+    : p.reglement && p.reglement.reste_millimes === 0 && !p.paye ? x.rienNeReste
     : p.reglement ? (p.paye ? x.regle(parMoyen(p.reglement.moyen)) : `${majuscule(ouEnEstLeReglement(p.reglement, reste + d.timbre_millimes, formatePrix).texte)}.`)
     : p.mode !== "cod" ? (p.paye ? x.enLigne : x.enLigneAttendu)
     : c.sur_place ? x.auMagasin(ditPayePar(p.paye_par, p.reference))
@@ -82,11 +85,17 @@ export function phrasePaiement(d: Pick<DocumentFacture, "contenu" | "total_milli
   return [avoir, argent].filter(Boolean).join(" ") || null;
 }
 
-/** Un avoir : comment l'argent revient au client. */
-export function phraseRendu(r: ContenuFacture["rendu"]): string | null {
+/** Un avoir : comment l'argent revient au client. `total` : ce que vaut l'avoir, pour dire la part déduite et la part rendue. */
+export function phraseRendu(r: ContenuFacture["rendu"], total = 0): string | null {
   const x = t.feuilleFacture.rendu;
   if (!r) return null;
   const le = jourFacture(r.le);
+  const somme = { montant_millimes: total, deduit_millimes: r.deduit_millimes, mode: r.mode };
+  if (r.mode !== "deduit" && deduitDe(somme) > 0) {
+    const sorti = formatePrix(sortiDe(somme));
+    const dit = r.mode === "avoir" ? x.resteEnAvoir(sorti, r.code, le) : x.reste[r.mode]?.(sorti, le);
+    return [x.partie(formatePrix(deduitDe(somme))), sortiDe(somme) > 0 ? dit : null].filter(Boolean).join(" ");
+  }
   switch (r.mode) {
     case "especes": return x.especes(le);
     case "virement": return x.virement(le);

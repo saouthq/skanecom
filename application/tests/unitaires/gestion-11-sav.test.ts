@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   ETAPES_SAV, ISSUES_REFUS, ISSUES_RESOLUE, LIBELLES_STATUT_SAV, PEUT_TRAITER_SAV, direFait, erreurSav, etapeSavDe, libelleIssue, messageSav,
-  modesAuSav, proposeAuSav,
+  modesAuSav, valeurAuSav,
 } from "@/lib/gestion/sav";
 
 /* Le service après-vente : qui traite une demande, ses étapes, comment elle
@@ -98,7 +98,8 @@ describe("erreurSav : le refus de la base, pour l'équipe", () => {
 });
 
 describe("« Remboursé » : ce que la fiche propose", () => {
-  const r = { reste: 1, quantite: 1, prix_millimes: 189000, valeur_millimes: 189000, max_millimes: 196000, du_millimes: 0, regle_millimes: 0, par_avoir_millimes: 0, faits: [] };
+  const r = { reste: 1, quantite: 1, prix_millimes: 189000, valeur_millimes: 189000, max_millimes: 196000, rendre: null as Parameters<typeof modesAuSav>[0]["rendre"], faits: [] };
+  const plusTard = (x: Partial<NonNullable<typeof r.rendre>>) => ({ du_millimes: 0, regle_millimes: 0, par_avoir_millimes: 0, recu_millimes: 0, origine: null, ...x });
   const cles = (x: Partial<typeof r> & { faits?: Parameters<typeof modesAuSav>[0]["faits"] }) => modesAuSav({ ...r, ...x }).map(([c]) => c);
   const fait = { quantite: 1, remis_en_stock: false, mode: "especes", montant_millimes: 50000, le: "2027-01-04T09:00:00Z", autres: false };
 
@@ -106,10 +107,13 @@ describe("« Remboursé » : ce que la fiche propose", () => {
     expect(cles({})).toEqual(["especes", "virement", "avoir"]);
   });
 
-  test("à échéance, rien de réglé : on déduit, on ne rend pas d'argent jamais reçu", () => {
-    expect(cles({ du_millimes: 58000 })).toEqual(["deduit"]);
-    expect(cles({ du_millimes: 58000, par_avoir_millimes: 20000 })).toEqual(["deduit", "avoir"]);
-    expect(cles({ du_millimes: 8000, regle_millimes: 50000 })).toEqual(["deduit", "especes", "virement", "avoir"]);
+  test("à échéance : on déduit d'abord, on ne rend que de l'argent reçu", () => {
+    expect(cles({ rendre: plusTard({ du_millimes: 58000 }) })).toEqual(["deduit"]);
+    expect(cles({ rendre: plusTard({ du_millimes: 38000, par_avoir_millimes: 20000, recu_millimes: 20000 }) })).toEqual(["deduit", "avoir"]);
+    // Réglée en partie : ce qu'il doit se déduit, et le reste lui est rendu, dans le même geste.
+    const enPartie = modesAuSav({ ...r, rendre: plusTard({ du_millimes: 8000, regle_millimes: 50000, recu_millimes: 50000 }) });
+    expect(enPartie).toEqual([["deduit", "Déduit de ce qu'il doit encore"], ["especes", "Déduit, et le reste en espèces"], ["virement", "Déduit, et le reste par virement"], ["avoir", "Déduit, et le reste en avoir"]]);
+    expect(cles({ rendre: plusTard({ regle_millimes: 58000, recu_millimes: 58000 }) })).toEqual(["especes", "virement", "avoir"]);
   });
 
   test("déjà remboursé sur la commande : proposé d'abord ; un échange ne compte pas", () => {
@@ -117,22 +121,22 @@ describe("« Remboursé » : ce que la fiche propose", () => {
     expect(cles({ faits: [{ ...fait, mode: "echange", montant_millimes: 0, echange: "MAY-2026-00009" }] })).not.toContain("deja");
   });
 
-  test("le montant : les pièces touchées au prix payé, sans dépasser la commande ni ce qu'il doit", () => {
-    expect(proposeAuSav(r, 1)).toBe(189000);
-    expect(proposeAuSav({ ...r, reste: 3, quantite: 3, valeur_millimes: 150000 }, 2)).toBe(100000);
-    expect(proposeAuSav({ ...r, reste: 1, quantite: 3, valeur_millimes: 150000 }, 2)).toBe(50000);
+  test("le montant : les pièces touchées au prix payé, sans dépasser la commande", () => {
+    expect(valeurAuSav(r, 1)).toBe(189000);
+    expect(valeurAuSav({ ...r, reste: 3, quantite: 3, valeur_millimes: 150000 }, 2)).toBe(100000);
+    expect(valeurAuSav({ ...r, reste: 1, quantite: 3, valeur_millimes: 150000 }, 2)).toBe(50000);
     // Deux pièces à 23,333 en tout : la ligne entière, pas deux fois 11,667 ; une par une, la même somme.
-    expect(proposeAuSav({ ...r, reste: 2, quantite: 2, valeur_millimes: 23333 }, 2)).toBe(23333);
-    expect(proposeAuSav({ ...r, reste: 2, quantite: 2, valeur_millimes: 23333 }, 1) + proposeAuSav({ ...r, reste: 1, quantite: 2, valeur_millimes: 23333 }, 1)).toBe(23333);
-    expect(proposeAuSav({ ...r, max_millimes: 100000 }, 1)).toBe(100000);
-    expect(proposeAuSav({ ...r, du_millimes: 60000 }, 1)).toBe(60000);
+    expect(valeurAuSav({ ...r, reste: 2, quantite: 2, valeur_millimes: 23333 }, 2)).toBe(23333);
+    expect(valeurAuSav({ ...r, reste: 2, quantite: 2, valeur_millimes: 23333 }, 1) + valeurAuSav({ ...r, reste: 1, quantite: 2, valeur_millimes: 23333 }, 1)).toBe(23333);
+    expect(valeurAuSav({ ...r, max_millimes: 100000 }, 1)).toBe(100000);
   });
 
   test("ce qui a été rendu, en une phrase", () => {
     expect(direFait(fait)).toBe("50,000 TND rendus en espèces");
     expect(direFait({ mode: "virement", montant_millimes: 50000 })).toBe("50,000 TND rendus par virement");
     expect(direFait({ mode: "avoir", montant_millimes: 50000 })).toBe("50,000 TND rendus en avoir");
-    expect(direFait({ mode: "deduit", montant_millimes: 50000 })).toBe("50,000 TND déduits de ce qu'il doit");
+    expect(direFait({ mode: "deduit", montant_millimes: 50000 })).toBe("50,000 TND déduits de ce qu'il devait");
+    expect(direFait({ mode: "especes", montant_millimes: 50000, deduit_millimes: 8000 })).toBe("8,000 TND déduits de ce qu'il devait, 42,000 TND rendus en espèces");
     expect(direFait({ mode: "echange", montant_millimes: 0, echange: "X-1" })).toBe("Échangé contre une autre pièce");
     expect(direFait({ mode: "aucun", montant_millimes: 0 })).toBe("Repris, rien n'est rendu");
   });

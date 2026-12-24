@@ -8,7 +8,8 @@ import { numeroLisible } from "@/lib/legal";
 import { lienFacture } from "@/lib/factures";
 import { lienItineraire } from "@/lib/contact";
 import { magasinEnLigne, pretDans } from "@/lib/magasins";
-import { direReglement, type ReglementConvenu } from "@/lib/reglement";
+import { direReglement, parMoyen, resteDe, type ReglementConvenu } from "@/lib/reglement";
+import { partsEchange, sortiDe } from "@/lib/rendu";
 import type { Magasin } from "@/lib/commande";
 import { livraisonPrevue, type LivraisonPrevue } from "@/lib/livraison";
 import { phraseFacture, phraseRendu, type FactureDite, type RenduDit } from "@/lib/suites";
@@ -64,6 +65,8 @@ export type CourrielDu = {
     gardee?: boolean;
     /** … et ce qu'on lui rend, la nouvelle pièce coûtant moins (…_argent_a_rendre). */
     rendu?: RenduDit | null;
+    /** Ce que l'ancienne pièce couvre (lib/rendu.ts, partsEchange). */
+    echange_credit_millimes?: number | null;
     /** Sa facture : demandée au nom d'une société, faite, remise. */
     facture?: FactureDite | null;
   };
@@ -85,17 +88,20 @@ export function adresseHote(hote: string | null | undefined): string | null {
 function recapitulatif(e: CourrielDu): Contenu["recapitulatif"] {
   const c = e.commande;
   const retrait = c.mode_livraison === "retrait";
+  const { livraison, ancienne, offert } = partsEchange(c, c.echange_credit_millimes);
   const totaux: NonNullable<Contenu["recapitulatif"]>["totaux"] = [
     { libelle: tc().sousTotal, montant: formatePrix(c.sous_total_millimes) },
-    { libelle: retrait ? tc().retrait : tc().livraison, montant: c.frais_livraison_millimes > 0 ? formatePrix(c.frais_livraison_millimes) : retrait ? tc().retraitGratuit : tc().livraisonOfferte },
+    { libelle: retrait ? tc().retrait : tc().livraison, montant: livraison > 0 ? formatePrix(livraison) : retrait ? tc().retraitGratuit : tc().livraisonOfferte },
   ];
   // Échangée contre moins cher : ce qu'il avait vraiment payé, et ce qui lui revient (H025).
-  const rendu = c.echange_de && c.total_millimes === 0 ? c.rendu?.montant_millimes ?? 0 : 0;
+  // (il règle plus tard : la part déduite de ce qu'il devait n'a pas été payée, et ne lui est pas rendue)
+  const rendu = c.echange_de && c.total_millimes === 0 && c.rendu ? sortiDe(c.rendu) : 0;
   if (rendu) {
-    totaux.push({ libelle: tc().echange.payeRendue, montant: `− ${formatePrix(c.remise_millimes + rendu)}` });
+    totaux.push({ libelle: sortiDe(c.rendu!) < c.rendu!.montant_millimes ? tc().echange.dejaPaye : tc().echange.payeRendue, montant: `− ${formatePrix(ancienne + rendu)}` });
     totaux.push({ libelle: e.evenement === "livree" ? tc().echange.rendu : tc().echange.aVousRendre, montant: formatePrix(rendu), fort: true });
   } else {
-    if (c.remise_millimes > 0) totaux.push({ libelle: c.echange_de ? tc().echange.dejaPaye : tc().remise(c.code_promo), montant: `− ${formatePrix(c.remise_millimes)}` });
+    if (ancienne > 0) totaux.push({ libelle: c.echange_de ? tc().echange.dejaPaye : tc().remise(c.code_promo), montant: `− ${formatePrix(ancienne)}` });
+    if (offert > 0) totaux.push({ libelle: tc().echange.offert, montant: `− ${formatePrix(offert)}` });
     totaux.push({ libelle: tc().total, montant: formatePrix(c.total_millimes), fort: true });
   }
   return {
@@ -107,6 +113,14 @@ function recapitulatif(e: CourrielDu): Contenu["recapitulatif"] {
     })),
     totaux,
   };
+}
+
+/** Une commande réglée plus tard : ce qui en reste dû, jamais ce qu'il a déjà réglé (relecture de la facture simple). */
+function paiementPlusTard(c: CourrielDu["commande"], r: ReglementConvenu): string {
+  const reste = resteDe(r, c.total_millimes);
+  const dit = reste <= 0 ? ((r.regle_millimes ?? 0) >= c.total_millimes && c.total_millimes > 0 ? tc().paiementRegle(parMoyen(r.moyen)) : tc().paiementRienDu)
+    : (reste < c.total_millimes ? tc().paiementEcheanceReste : tc().paiementEcheance)(formatePrix(reste), direReglement(r));
+  return `${dit} ${tc().paiementRienIci(c.mode_livraison === "retrait")}`;
 }
 
 /** Les encarts : où elle va (ou le retrait), comment on la paie, le colis. */
@@ -150,7 +164,7 @@ function encarts(e: CourrielDu, site: string | null = null): NonNullable<Contenu
   } else if (c.total_millimes === 0 && ["recue", "confirmee", "expediee"].includes(e.evenement)) {
     sortie.push({ titre: tc().encartPaiement, lignes: [tc().paiementRien] });
   } else if (e.evenement !== "annulee" && e.evenement !== "livree" && e.evenement !== "equipe_annulee") {
-    sortie.push({ titre: tc().encartPaiement, lignes: [c.reglement ? tc().paiementEcheance(total, direReglement(c.reglement)) : c.mode_paiement === "cod" ? (retrait ? tc().paiementCodRetrait(total) : tc().paiementCod(total)) : tc().paiementEnLigne] });
+    sortie.push({ titre: tc().encartPaiement, lignes: [c.reglement ? paiementPlusTard(c, c.reglement) : c.mode_paiement === "cod" ? (retrait ? tc().paiementCodRetrait(total) : tc().paiementCod(total)) : tc().paiementEnLigne] });
   }
   if (e.evenement === "expediee" && !retrait && (c.transporteur || c.numero_suivi)) {
     sortie.push({ titre: tc().encartColis, lignes: [tc().colis(c.transporteur, c.numero_suivi)] });

@@ -219,6 +219,14 @@ describe("messageConfirmation — le message WhatsApp de confirmation", () => {
     );
   });
 
+  test("rien à payer à la remise : payée en ligne, ou réglée plus tard (relecture de la facture simple)", () => {
+    expect(messageConfirmation({ ...base, payee: true })).toContain("(1 article, déjà payée en ligne)");
+    const plusTard = (reste_millimes: number, retraitA: string | null = null) => messageConfirmation({ ...base, retraitA, plusTard: { reste_millimes, comment: "par virement, 30 jours après la livraison" } });
+    expect(plusTard(189_000)).toContain("(1 article, 189,000 TND à régler par virement, 30 jours après la livraison)");
+    expect(plusTard(89_000, "La Marsa")).toContain("(1 article, 89,000 TND à régler par virement, 30 jours après la livraison)");
+    expect(plusTard(0)).toContain("(1 article, rien à régler)");
+  });
+
   test("un retrait sans ville (null) retombe sur le message de livraison", () => {
     expect(messageConfirmation({ ...base, retraitA: null })).toContain("à régler à la livraison");
   });
@@ -232,6 +240,10 @@ describe("messagePrete — « votre commande est prête » au magasin", () => {
       "Bonjour Youssef, ici Dar Alia. Votre commande SK-77 est prête : elle vous attend au magasin, 12 rue de Marseille, Tunis. " +
       "À régler en la retirant : 45,500 TND. À bientôt !",
     );
+  });
+
+  test("payée en ligne, ou réglée plus tard : on ne lui réclame rien au magasin", () => {
+    expect(messagePrete({ ...base, payee: true })).toContain("Rien à régler en la retirant. À bientôt !");
   });
 
   test("les horaires suivent, entre parenthèses, la majuscule baissée", () => {

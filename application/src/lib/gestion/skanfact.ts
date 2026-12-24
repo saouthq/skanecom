@@ -69,7 +69,8 @@ type EnvoiFile = {
   // Un règlement reçu à échéance : ce qu'en prend cette commande, le jour où il est arrivé, le numéro du chèque.
   reglement?: { moyen: string; montant: number; recu_le: string; reference: string | null } | null;
   // Un retour du client après la livraison : l'argent rendu, son mode, et les pièces.
-  retour_client?: { montant: number; mode: string; lignes: { ligne_id: string; quantite: number }[];
+  // (`argent` : ce qui est vraiment sorti, moins ce qui s'est déduit de ce qu'il devait)
+  retour_client?: { montant: number; argent?: number; mode: string; lignes: { ligne_id: string; quantite: number }[];
     /** Ce que la TVA du mois en dit, taux par taux (private.rendus_de). */ taux?: { tva: string | null; montant: number }[] | null } | null;
   // L'envoi « avoir » : le code dont le client s'est servi, et le ou les retours dont il vient.
   avoir?: { code: string | null; retours: RetourSource[] } | null;
@@ -293,11 +294,12 @@ export function construire(e: EnvoiFile, f: Pick<File, "connexion" | "jour">, fa
     if ("erreur" in r) return { erreur: r.erreur };
     const mode = e.retour_client.mode === "virement" ? "virement" : e.retour_client.mode === "especes" ? "especes" : null;
     // Un avoir (bon d'achat) : le client garde son crédit, rien ne sort de la caisse.
-    const paye = mode !== null && c.statut_paiement === "paye";
+    const argent = e.retour_client.argent ?? e.retour_client.montant;
+    const paye = mode !== null && argent > 0 && c.statut_paiement === "paye";
     return {
       corps: {
         id: e.cle, date: f.jour, motif: e.motif ?? "Retour", timbre: false, lignes: r.lignes,
-        ...(paye ? { remboursement: { mode, montant: texte(e.retour_client.montant), reference: "" } } : {}),
+        ...(paye ? { remboursement: { mode, montant: texte(argent), reference: "" } } : {}),
         totalAttendu: texte(e.retour_client.montant),
       },
     };

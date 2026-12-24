@@ -123,12 +123,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       const rendu = ["especes", "virement", "avoir", "deduit"].includes(mode) ? millimes(texte("montant_rendu") ?? "") : 0;
       if (rendu === null) return auRetour(fiche, "Indiquez le montant rendu au client, par exemple 28,500.");
       if (Number.isNaN(rendu)) return auRetour(fiche, "Montant rendu illisible : écrivez par exemple 28,500.");
-      ({ error: erreur } = await sb.rpc("gestion_retour_client", {
+      const { data: rendus, error } = await sb.rpc("gestion_retour_client", {
         ...base, p_lignes: lignes, p_raison: texte("raison"), p_note: texte("note_retour"), p_rembourse_millimes: rendu, p_mode: mode,
-      }));
-      if (!lignes.some((l) => l.remettre)) fait = "retour-garde";
+      });
+      erreur = error;
+      // (il doit encore cette somme : la base l'a toute déduite, aucune espèce ne sort)
+      const enFait = (rendus as { mode?: string } | null)?.mode ?? mode;
+      if (enFait === "deduit") fait = "retour-deduit";
+      else if (!lignes.some((l) => l.remettre)) fait = "retour-garde";
       // D'où sortent les espèces : la caisse dite, ou aucune (le livreur, ailleurs) ; la base en a déjà mis une d'office.
-      if (!erreur && mode === "especes" && rendu > 0 && f.has("caisse")) ({ error: erreur } = await sb.rpc("gestion_sortie_caisse", { ...base, ...caisseDe(texte("caisse")) }));
+      if (!erreur && enFait === "especes" && rendu > 0 && f.has("caisse")) ({ error: erreur } = await sb.rpc("gestion_sortie_caisse", { ...base, ...caisseDe(texte("caisse")) }));
       break;
     }
     case "reprendre": {

@@ -8,7 +8,7 @@ import { Prix } from "@/components/Prix";
 import { dateFr } from "@/lib/dates";
 import { t } from "@/lib/i18n";
 import { numeroLisible } from "@/lib/legal";
-import { ouEnEstLeReglement } from "@/lib/reglement";
+import { ouEnEstSaCommande } from "@/lib/reglement";
 import { formatePrix } from "@/lib/prix";
 import { phraseFacture } from "@/lib/suites";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
@@ -24,7 +24,7 @@ const JOUR = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: 
 
 function phrasePaye(c: CommandeMienne): string {
   const x = t.compte.recu.paye;
-  if (c.reglement) return `${ouEnEstLeReglement(c.reglement, c.total_millimes, formatePrix).texte}.`.replace(/\.\.$/, ".");
+  if (c.reglement) return `${ouEnEstSaCommande(c.reglement, c.total_millimes, formatePrix)}.`.replace(/\.\.$/, ".").replace(/^./, (l) => l.toUpperCase());
   if (c.payee_en_ligne) return x.enLigne;
   if (c.total_millimes === 0) return x.rien;
   const le = JOUR.format(new Date(c.livree_le ?? c.cree_le));

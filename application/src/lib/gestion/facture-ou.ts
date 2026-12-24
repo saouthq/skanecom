@@ -39,7 +39,7 @@ export function ouFaireLaFacture({ slug, numero, sf, simple, peutFaire = true, p
       }
       return { phrase: "La facture se fait depuis la commande, avec SkanFact.", lien: voir };
     case "statut": return { phrase: "Elle se fait depuis la commande, une fois confirmée.", lien: voir };
-    case "echange": return { phrase: "Un échange au même prix n'en a pas : celle de la première commande reste bonne.", lien: voir };
+    case "echange": return { phrase: "Rien n'a été payé en plus sur cet échange : il ne se facture pas. Tout se lit sur la première commande.", lien: voir };
     case "rembourse": case "rien": return { phrase: "Il n'y a rien à facturer : le client n'a rien payé, ou tout lui a été rendu.", lien: null };
     default:
       if (!peutFaire) return { phrase: "Pas encore faite : la direction ou l'équipe qui vend la fait depuis la commande.", lien: voir };

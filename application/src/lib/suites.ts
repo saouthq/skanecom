@@ -1,6 +1,7 @@
 import { contactQuiChange } from "./contact-change";
 import { t } from "./i18n";
 import { formatePrix } from "./prix";
+import { deduitDe, sortiDe } from "./rendu";
 import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
@@ -44,6 +45,8 @@ export type SuitesClient = {
   a_rendre?: { nom: string; libelle: string | null; quantite: number }[] | null;
   /** Remplacée sans être reprise : il garde l'ancienne. */
   gardee?: boolean;
+  /** Ce que l'ancienne pièce couvre (lib/rendu.ts, partsEchange). */
+  echange_credit_millimes?: number | null;
   /** … et ce que la boutique lui rend, la nouvelle pièce coûtant moins (…_argent_a_rendre). */
   rendu?: RenduDit | null;
   /** Le livreur passe reprendre une pièce, et ce qu'il lui remet (…_reprise). */
@@ -53,7 +56,7 @@ export type SuitesClient = {
 };
 
 /** L'écart d'un échange contre moins cher : combien, et comment il revient. */
-export type RenduDit = { montant_millimes: number; mode: string; code: string | null };
+export type RenduDit = { montant_millimes: number; /** La part déduite de ce qu'il devait encore. */ deduit_millimes?: number; mode: string; code: string | null };
 
 const JOUR = dateFr({ day: "numeric", month: "long", timeZone: "Africa/Tunis" });
 export const jourDit = (iso: string): string => JOUR.format(new Date(iso)).replace(/^1 /, "1er ");
@@ -87,17 +90,19 @@ export function phraseFacture(f: FactureDite): string {
 /** « À vous rendre : 20,000 TND, en espèces, par le livreur. » ; remis, « Rendu : … ». */
 export function phraseRendu(r: RenduDit, retrait: boolean, fait: boolean): string {
   const x = t.suites.rendu;
-  if (r.mode === "deduit") return x.deduit(formatePrix(r.montant_millimes));
   const comment = r.mode === "avoir" ? x.avoir(r.code) : x.comment[r.mode === "especes" && !retrait ? "livreur" : r.mode] ?? "";
-  return (fait ? x.fait : x.aRendre)(formatePrix(r.montant_millimes), comment);
+  return [deduitDe(r) > 0 ? x.deduit(formatePrix(deduitDe(r))) : "", sortiDe(r) > 0 ? (fait ? x.fait : x.aRendre)(formatePrix(sortiDe(r)), comment) : ""].filter(Boolean).join(" ");
 }
 
-/** Avant de demander un échange : ce que coûte l'autre version (bêta, Hajer H024). « Même prix. », « 20,000 TND de moins : … ». */
-export function phraseEcartVersion(ecart: number | undefined, quantite: number): string | null {
+/** Avant de demander un échange : ce que coûte l'autre version (bêta, Hajer H024). « Même prix. », « 20,000 TND de moins : … ».
+ *  `reste` : sa commande se règle plus tard, et ce qu'il y doit encore ; l'écart suit, rien ne se paie à la remise. */
+export function phraseEcartVersion(ecart: number | undefined, quantite: number, reste: number | null = null): string | null {
   if (ecart === undefined) return null;
   const x = t.suites.dire.echange;
   const somme = Math.abs(ecart) * quantite;
-  return somme === 0 ? x.memePrix : (ecart > 0 ? x.enPlus : x.enMoins)(formatePrix(somme));
+  if (somme === 0) return x.memePrix;
+  if (reste !== null && ecart > 0) return x.enPlusCommeLa(formatePrix(somme));
+  return (ecart > 0 ? x.enPlus : reste !== null && reste >= somme ? x.enMoinsDeduit : x.enMoins)(formatePrix(somme));
 }
 
 /** Ce qui a changé, et ce qu'elle porte maintenant (bêta, Hajer H021) : « La boutique a changé l'adresse le 28 décembre.

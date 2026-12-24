@@ -11,7 +11,9 @@ import { dateFr } from "@/lib/dates";
 export type Moyen = "especes" | "cheque" | "virement" | "traite";
 export type Reglement = { moyen: Moyen; delai?: number | null; date?: string | null };
 /** Ce qu'une commande à échéance dit d'elle (private.reglement_convenu). */
-export type ReglementConvenu = { moyen: Moyen; delai: number | null; echeance_le: string | null; regle_millimes?: number };
+export type ReglementConvenu = { moyen: Moyen; delai: number | null; echeance_le: string | null; regle_millimes?: number;
+  /** Ce qu'il doit encore : ce qui lui a été déduit ou rendu en moins (private.doit_encore). */
+  reste_millimes?: number };
 
 export const MOYENS: { cle: Moyen; libelle: string; par: string }[] = [
   { cle: "especes", libelle: "Espèces", par: "en espèces" },
@@ -62,6 +64,19 @@ export function ouEnEstLeReglement(r: ReglementConvenu, totalMillimes: number, p
   if (recu > 0 && recu >= totalMillimes) return { regle: true, texte: `réglée ${parMoyen(r.moyen)}` };
   const quand = r.echeance_le ? `${parMoyen(r.moyen)}, avant le ${jourLong(r.echeance_le)}` : direReglement(r);
   return { regle: false, texte: `${recu > 0 ? `reste ${prix(totalMillimes - recu)} ` : ""}à régler ${quand}` };
+}
+
+/** Ce qu'il doit encore sur sa commande. */
+export const resteDe = (r: ReglementConvenu, totalMillimes: number): number => r.reste_millimes ?? Math.max(totalMillimes - (r.regle_millimes ?? 0), 0);
+
+/** La même chose, sur sa commande : une pièce rapportée ou un écart déjà déduits. Il lisait « reste 87 à régler » pour 30. */
+export function ouEnEstSaCommande(r: ReglementConvenu, totalMillimes: number, prix: (millimes: number) => string): string {
+  const recu = r.regle_millimes ?? 0;
+  const reste = resteDe(r, totalMillimes);
+  if (reste <= 0) return recu <= 0 ? "rien à régler"
+    : recu >= totalMillimes ? `réglée ${parMoyen(r.moyen)}` : `${prix(recu)} réglés ${parMoyen(r.moyen)}, le reste déduit`;
+  const { texte } = ouEnEstLeReglement({ ...r, regle_millimes: 0 }, reste, prix);
+  return reste < totalMillimes ? `reste ${prix(reste)} ${texte}` : texte;
 }
 
 /** Les champs reglement_moyen, reglement_delai et reglement_date d'un formulaire ; null : l'écran n'en parle pas. */

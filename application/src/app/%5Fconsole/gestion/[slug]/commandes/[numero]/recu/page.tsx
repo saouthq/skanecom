@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Fragment } from "react";
 import { Prix } from "@/components/Prix";
 import { BoutonImprimer } from "@/components/console/BoutonImprimer";
 import { EnTetePage } from "@/components/console/Coquille";
@@ -11,11 +12,13 @@ import { boutiqueSansTva } from "@/lib/gestion/achats";
 import { telephoneLisible } from "@/lib/gestion/libelles";
 import { urlFichier } from "@/lib/photos";
 import { formatePrix } from "@/lib/prix";
+import { deduitDe, partsEchange, sortiDe } from "@/lib/rendu";
 import { aRemettre, type EtatEchange } from "@/lib/gestion/echange";
 import { ouFaireLaFacture, type EtatFacture, type EtatFactureSimple } from "@/lib/gestion/facture-ou";
 import { FACTURER } from "@/lib/gestion/roles";
-import { direReglement, ditPayePar, parMoyen, type ReglementConvenu } from "@/lib/reglement";
+import { direReglement, ditPayePar, parMoyen, resteDe, type ReglementConvenu } from "@/lib/reglement";
 import { dateFr } from "@/lib/dates";
+import { typographie } from "@/lib/typographie";
 
 /* ============================================================================
    LE REÇU D'UNE COMMANDE — à remettre au client : au comptoir surtout (il
@@ -71,7 +74,7 @@ type Fiche = {
 /** Ce que le client a rapporté, ce qu'on lui a rendu (gestion_retours_commande). */
 type Retours = {
   retours: { nom: string; libelle: string | null; quantite: number; /** Le numéro de l'échange qui la remplace. */ echange?: string }[];
-  remboursements: { montant_millimes: number; mode: string; le: string; avoir?: { code: string } }[];
+  remboursements: { montant_millimes: number; /** La part déduite de ce qu'il devait. */ deduit_millimes?: number; mode: string; le: string; avoir?: { code: string } }[];
 };
 const RENDU: Record<string, string> = { especes: "en espèces", virement: "par virement", avoir: "en avoir" };
 
@@ -138,13 +141,17 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
   const paye = (f.sur_place && !convenu) || f.statut_paiement === "paye";
   // Un échange : payé avec l'ancienne pièce, ce n'est pas une remise ; et pour zéro dinar, personne n'a payé le livreur (bêta, Slim S027).
   const echange = (le as EtatEchange | null)?.lui ?? null;
-  const ecartRendu = echange && f.total_millimes === 0 ? echange.rendu?.montant_millimes ?? 0 : 0;
+  // La vente d'origine se réglait plus tard : l'écart s'en déduit d'abord, le reste seul lui est rendu.
+  const ecartDeduit = echange?.rendu ? deduitDe(echange.rendu) : 0;
+  const ecartRendu = echange?.rendu && f.total_millimes === 0 ? sortiDe(echange.rendu) : 0;
+  const parts = partsEchange(f, echange?.credit_millimes);
+  const resteDu = convenu ? resteDe(convenu, f.total_millimes) : 0;
   const payeLe = DATE.format(new Date(f.livree_le ?? f.cree_le));
   // À qui l'argent a été donné : au comptoir, au retrait, au livreur ; en ligne, seulement si c'est vrai (alpha, Mourad N054).
   const phrasePaiement = echange && f.total_millimes === 0
-    ? `Échange de la commande ${echange.origine} : rien à payer.${ecartRendu ? ` ${formatePrix(ecartRendu)} ${f.statut === "livree" || f.sur_place ? "rendus" : "à rendre"} au client${RENDU[echange.rendu!.mode] ? ` ${RENDU[echange.rendu!.mode]}` : ""}${echange.rendu!.code ? ` (${echange.rendu!.code})` : ""}.` : ""}`
+    ? `Échange de la commande ${echange.origine} : rien à payer.${ecartDeduit ? ` ${formatePrix(ecartDeduit)} d'écart sont déduits de ce qu'il devait encore sur cette commande.` : ""}${ecartRendu ? ` ${formatePrix(ecartRendu)} ${f.statut === "livree" || f.sur_place ? "rendus" : "à rendre"} au client${RENDU[echange.rendu!.mode] ? ` ${RENDU[echange.rendu!.mode]}` : ""}${echange.rendu!.code ? ` (${echange.rendu!.code})` : ""}.` : ""}`
     : convenu
-    ? (paye ? `Réglé ${parMoyen(convenu.moyen)}.` : `À régler ${direReglement(convenu)}${recu > 0 ? ` : ${formatePrix(recu)} reçus, ${formatePrix(f.total_millimes - recu)} restent dus` : ""}.`)
+    ? (resteDu <= 0 ? (recu >= f.total_millimes ? `Réglé ${parMoyen(convenu.moyen)}.` : recu > 0 ? `${formatePrix(recu)} reçus ${parMoyen(convenu.moyen)}, rien ne reste à régler.` : "Rien ne reste à régler.") : `À régler ${direReglement(convenu)}${recu > 0 ? ` : ${formatePrix(recu)} reçus, ${formatePrix(resteDu)} restent dus` : resteDu < totalTtc ? ` : ${formatePrix(resteDu)}` : ""}.`)
     : f.sur_place ? (parAvoir > 0 && f.total_millimes === 0 ? `Réglé au comptoir avec un avoir le ${payeLe}.` : `Payé au comptoir ${ditPayePar(f.paye_par, f.paye_reference)} le ${payeLe}.`)
     : !paye ? (retrait ? "À payer au retrait, au comptoir." : "À payer à la livraison, en espèces.")
     : f.mode_paiement !== "cod" ? "Payé en ligne."
@@ -155,7 +162,7 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
   const rendus = (retours?.remboursements ?? []).filter((x) => x.montant_millimes > 0);
   // L'écart d'un échange que le livreur n'a pas encore porté : à rendre, pas rendu.
   const enChemin = ((le as EtatEchange | null)?.echanges ?? []).filter((x) => aRemettre(x) > 0 && !["livree", "annulee", "refusee"].includes(x.statut));
-  const pasEncoreRendu = (x: { le: string; montant_millimes: number }) => enChemin.some((e) => aRemettre(e) === x.montant_millimes && Date.parse(e.cree_le) === Date.parse(x.le));
+  const pasEncoreRendu = (x: Retours["remboursements"][number]) => enChemin.some((e) => aRemettre(e) === sortiDe(x) && Date.parse(e.cree_le) === Date.parse(x.le));
   const totalRendu = rendus.reduce((s, x) => s + x.montant_millimes, 0);
   const enPieces = (liste: Retours["retours"]) => [...liste.reduce((m, x) => {
     const quoi = `${x.nom}${x.libelle ? ` (${x.libelle})` : ""}`;
@@ -185,7 +192,7 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
           actions={<BoutonImprimer libelle="Imprimer le reçu" />}
         />
         <p className="message rcu-facture" role="note">
-          <span><b>Le client veut une facture ?</b> {facture.phrase}{facture.lien ? <> <Link href={facture.lien.href}>{facture.lien.texte}</Link></> : null}</span>
+          <span><b>Le client veut une facture ?</b> {typographie(facture.phrase)}{facture.lien ? <> <Link href={facture.lien.href}>{facture.lien.texte}</Link></> : null}</span>
         </p>
       </div>
 
@@ -252,25 +259,33 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
           ) : null}
           {remiseLots > 0 ? <div><dt>Packs</dt><dd><Prix millimes={-remiseLots} /></dd></div> : null}
           {f.remise_millimes > parAvoir ? (
-            <div><dt>{echange ? "Payé avec l'ancienne pièce" : f.code_promo ? `Code ${f.code_promo}` : "Remise"}</dt><dd><Prix millimes={-f.remise_millimes - ecartRendu} /></dd></div>
+            <div><dt>{echange ? (ecartDeduit || echange.doit?.du_millimes || echange.doit?.origine ? "Couvert par l'ancienne pièce" : "Payé avec l'ancienne pièce") : f.code_promo ? `Code ${f.code_promo}` : "Remise"}</dt><dd><Prix millimes={-parts.ancienne - ecartRendu} /></dd></div>
           ) : null}
+          {parts.offert > 0 ? <div><dt>Écart offert</dt><dd><Prix millimes={-parts.offert} /></dd></div> : null}
           {f.sur_place ? null : retrait ? (
             <div><dt>{f.retrait?.nom ? `Retrait · ${f.retrait.nom}` : "Retrait en magasin"}</dt><dd>Gratuit</dd></div>
           ) : (
-            <div><dt>Livraison{f.livraison.ville ? ` · ${lieu(f.livraison.ville, f.livraison.gouvernorat)}` : ""}</dt><dd>{f.frais_livraison_millimes > 0 ? <Prix millimes={f.frais_livraison_millimes} /> : "Offerte"}</dd></div>
+            <div><dt>Livraison{f.livraison.ville ? ` · ${lieu(f.livraison.ville, f.livraison.gouvernorat)}` : ""}</dt><dd>{parts.livraison > 0 ? <Prix millimes={parts.livraison} /> : "Offerte"}</dd></div>
           )}
           {ecartRendu ? <div><dt>{f.statut === "livree" || f.sur_place ? "Rendu" : "À rendre"} au client</dt><dd><Prix millimes={ecartRendu} /></dd></div> : null}
           <div className="rcu-total"><dt>{horsTva ? "Total" : "Total TTC"}</dt><dd><Prix millimes={totalTtc} /></dd></div>
           {parAvoir > 0 ? (
             <>
               <div><dt>Réglé avec un avoir <span className="rcu-code">({f.code_promo})</span></dt><dd><Prix millimes={-parAvoir} /></dd></div>
-              {f.total_millimes > 0 ? <div className="rcu-total"><dt>{paye ? "Payé" : "Reste à payer"}</dt><dd><Prix millimes={f.total_millimes} /></dd></div> : null}
+              {f.total_millimes > 0 ? <div className="rcu-total"><dt>{paye ? "Payé" : convenu ? "À régler plus tard" : "Reste à payer"}</dt><dd><Prix millimes={f.total_millimes} /></dd></div> : null}
             </>
           ) : null}
           {rendus.map((x) => (
-            <div key={x.le}><dt>{pasEncoreRendu(x) ? "À rendre par le livreur" : `Rendu le ${DATE.format(new Date(x.le))}`}{RENDU[x.mode] ? `, ${RENDU[x.mode]}` : ""}{x.avoir ? ` (${x.avoir.code})` : ""}</dt><dd><Prix millimes={-x.montant_millimes} /></dd></div>
+            <Fragment key={x.le}>
+              {deduitDe(x) > 0 ? <div><dt>Déduit le {DATE.format(new Date(x.le))}</dt><dd><Prix millimes={-deduitDe(x)} /></dd></div> : null}
+              {sortiDe(x) > 0 ? <div><dt>{pasEncoreRendu(x) ? "À rendre par le livreur" : `Rendu le ${DATE.format(new Date(x.le))}`}{RENDU[x.mode] ? `, ${RENDU[x.mode]}` : ""}{x.avoir ? ` (${x.avoir.code})` : ""}</dt><dd><Prix millimes={-sortiDe(x)} /></dd></div> : null}
+            </Fragment>
           ))}
-          {totalRendu ? <div className="rcu-total"><dt>Reste payé</dt><dd><Prix millimes={totalTtc - totalRendu} /></dd></div> : null}
+          {/* Réglée plus tard : ce qu'il a déjà donné, et ce qu'il doit encore (relecture de la facture simple). */}
+          {resteDu > 0 && recu > 0 && (totalRendu || parAvoir > 0) ? <div><dt>Déjà réglé</dt><dd><Prix millimes={-recu} /></dd></div> : null}
+          {totalRendu || (parAvoir > 0 && recu > 0 && resteDu > 0) ? (
+            <div className="rcu-total"><dt>{resteDu > 0 ? "Reste à régler" : convenu && recu <= 0 && parAvoir <= 0 ? "Total, une fois déduit" : "Reste payé"}</dt><dd><Prix millimes={resteDu > 0 ? resteDu : totalTtc - totalRendu} /></dd></div>
+          ) : null}
         </dl>
 
         <p className={paye ? "rcu-paiement rcu-paye" : "rcu-paiement"}>

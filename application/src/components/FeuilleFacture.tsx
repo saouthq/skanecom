@@ -25,7 +25,7 @@ export function FeuilleFacture({ d, logo = null, bandeau }: { d: DocumentFacture
   const nu = sansTva(d.contenu);
   // Un avoir partiel : une ligne par taux, sans quantité ni prix.
   const detaille = lignes.some((l) => l.genre !== "avoir");
-  const paiement = avoir ? phraseRendu(d.contenu.rendu) : phrasePaiement(d);
+  const paiement = avoir ? phraseRendu(d.contenu.rendu, d.total_millimes) : phrasePaiement(d);
   return (
     <article className="fd ff" aria-label={x.titreNumero(d.genre, d.numero)} data-detaille={detaille ? "" : undefined}>
       {bandeau ? <p className="fd-bandeau">{bandeau}</p> : null}

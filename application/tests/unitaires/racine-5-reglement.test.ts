@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ECHEANCES, MOYENS, PAYE_PAR, aLaLivraison, choixDe, direReglement, ditPayePar, jourLong, libelleMoyen, lisReglement, ouEnEstLeReglement, parMoyen } from "@/lib/reglement";
+import { ECHEANCES, MOYENS, PAYE_PAR, aLaLivraison, choixDe, direReglement, ditPayePar, jourLong, libelleMoyen, lisReglement, ouEnEstLeReglement, ouEnEstSaCommande, parMoyen, resteDe } from "@/lib/reglement";
 import { CLASSES_ECHEANCE, MOTIFS_ANNULATION, PEUT_ACCORDER, etatEcheance, messageRappel, messageReglement, parDate, quandPorter, type ClientQuiDoit, type CommandeDue } from "@/lib/gestion/reglements";
 import { JETON_DEVIS, STATUTS_LIEN, finProche } from "@/lib/devis-lien";
 import { cheminSansCle, pagePrivee } from "@/lib/page-privee";
@@ -42,6 +42,19 @@ describe("un règlement convenu, en mots", () => {
     expect(ouEnEstLeReglement({ ...r, echeance_le: "2027-01-22", regle_millimes: 60000 }, 100000, prix).texte).toBe("reste 40 TND à régler par chèque, avant le 22 janvier 2027");
     expect(ouEnEstLeReglement({ ...r, regle_millimes: 100000 }, 100000, prix)).toEqual({ regle: true, texte: "réglée par chèque" });
     expect(ouEnEstLeReglement({ moyen: "cheque", delai: 30, echeance_le: null }, 0, prix).regle).toBe(false);
+  });
+  test("sur sa commande : ce qu'il doit vraiment, les pièces rapportées et les écarts déduits", () => {
+    const c = { moyen: "cheque" as const, delai: 30, echeance_le: null };
+    const prix = (m: number) => `${m / 1000} TND`;
+    expect(ouEnEstSaCommande(c, 107000, prix)).toBe("à régler par chèque, 30 jours après la livraison");
+    expect(ouEnEstSaCommande({ ...c, reste_millimes: 107000 }, 107000, prix)).toBe("à régler par chèque, 30 jours après la livraison");
+    // 57 déduits, 20 réglés : il en doit 30, il lisait « reste 87 ».
+    expect(ouEnEstSaCommande({ ...c, regle_millimes: 20000, reste_millimes: 30000 }, 107000, prix)).toBe("reste 30 TND à régler par chèque, 30 jours après la livraison");
+    expect(ouEnEstSaCommande({ ...c, regle_millimes: 107000, reste_millimes: 0 }, 107000, prix)).toBe("réglée par chèque");
+    // 50 réglés, 57 déduits : « réglée par chèque » laissait croire à 107 dinars de chèques.
+    expect(ouEnEstSaCommande({ ...c, regle_millimes: 50000, reste_millimes: 0 }, 107000, prix)).toBe("50 TND réglés par chèque, le reste déduit");
+    expect(ouEnEstSaCommande({ ...c, reste_millimes: 0 }, 107000, prix)).toBe("rien à régler");
+    expect([resteDe({ ...c, regle_millimes: 20000 }, 107000), resteDe({ ...c, regle_millimes: 120000 }, 107000), resteDe({ ...c, reste_millimes: 5 }, 9)]).toEqual([87000, 0, 5]);
   });
   test("les champs d'un formulaire, aller et retour", () => {
     const f = (o: Record<string, string>) => ({ get: (c: string) => o[c] ?? null });

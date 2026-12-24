@@ -5,6 +5,7 @@ import { Liste } from "@/components/console/Liste";
 import { piecesEnClair } from "@/lib/gestion/echange";
 import { lienWhatsApp } from "@/lib/gestion/libelles";
 import { messageDeReprise } from "@/lib/gestion/prevenir";
+import { modesDeRendre, plafondRendu } from "@/lib/gestion/rendre";
 import type { Reprise } from "@/lib/gestion/reprise";
 import { RAISONS_RETOUR } from "@/lib/gestion/retours";
 import { formateMontant, formatePrix } from "@/lib/prix";
@@ -50,18 +51,19 @@ export function RepriseEnCours({ r, slug, action, prenom, telephone, boutique, q
   );
 }
 
-export function EnvoyerReprendre({ action, retours, demandees, prenom, aRendre, erreur }: {
+export function EnvoyerReprendre({ action, retours, demandees, prenom, erreur }: {
   action: string; retours: RetoursCommande; prenom: string;
   /** Ce que le client a demandé de rendre en se rétractant. */
   demandees: Record<string, number> | null;
-  /** Faux : il règle plus tard et n'a encore rien réglé, il n'y a rien à lui rendre. */
-  aRendre: boolean; erreur: string | null;
+  erreur: string | null;
 }) {
   const lignes = retours.lignes.filter((l) => l.quantite > l.retournees);
   if (!retours.possible || !lignes.length) return null;
   const revient = (l: (typeof lignes)[number]) => Math.min(demandees?.[l.ligne_id] ?? (!demandees && lignes.length === 1 ? 1 : 0), l.quantite - l.retournees);
-  const plafond = retours.valeur_millimes - retours.rembourse_millimes;
-  const surMontant = Boolean(erreur && /montant|rend|réglé/i.test(erreur));
+  // Il doit encore, ou n'a rien donné : le livreur ne part pas avec de l'argent, le compte se fait à son retour.
+  const peutRemettre = !retours.rendre?.du_millimes && !retours.rendre?.origine && modesDeRendre(retours.rendre).includes("especes");
+  const plafond = Math.min(retours.valeur_millimes - retours.rembourse_millimes, plafondRendu(retours.rendre) ?? Infinity);
+  const surMontant = Boolean(peutRemettre && erreur && /montant|rend|réglé/i.test(erreur));
   return (
     <details className="bo-pli bo-retour-pli" id="reprendre" open={erreur ? true : undefined}>
       <summary className="btn btn-second"><Icone nom="camion" taille={15} /> Envoyer le livreur la reprendre</summary>
@@ -70,6 +72,7 @@ export function EnvoyerReprendre({ action, retours, demandees, prenom, aRendre, 
         {erreur && !surMontant ? <p className="message message-erreur" role="alert">{erreur}</p> : null}
         <p className="aide">Le livreur passe chez {prenom}, reprend la pièce et n&apos;en apporte pas d&apos;autre. Rien ne change dans le stock ni dans vos chiffres avant son retour.</p>
         {demandees ? <p className="aide"><b>Rempli d&apos;après sa rétractation</b> : corrigez si autre chose revient.</p> : null}
+        {peutRemettre ? null : <p className="aide">{retours.rendre?.du_millimes ? `Il doit encore ${formatePrix(retours.rendre.du_millimes)} sur cette commande : le livreur ne lui remet pas d'argent, vous faites le compte à son retour.` : "Le livreur ne lui remet pas d'argent : vous voyez à son retour ce qui lui revient."}</p>}
         <ul className="bo-retour-lignes" role="list">
           {lignes.map((l) => {
             const max = l.quantite - l.retournees;
@@ -77,7 +80,7 @@ export function EnvoyerReprendre({ action, retours, demandees, prenom, aRendre, 
               <li key={l.ligne_id}>
                 <span className="bo-retour-nom">
                   <b>{l.nom}{l.libelle ? ` · ${l.libelle}` : ""}</b>
-                  <span className="discret">{l.sku ? `${l.sku} · ` : ""}{max} chez le client, payée{max > 1 ? "s" : ""} {formatePrix(l.prix_unitaire_millimes)}{max > 1 ? " pièce" : ""}</span>
+                  <span className="discret">{l.sku ? `${l.sku} · ` : ""}{max} chez le client, vendue{max > 1 ? "s" : ""} {formatePrix(l.prix_unitaire_millimes)}{max > 1 ? " pièce" : ""}</span>
                 </span>
                 <label className="bo-retour-qte">
                   <span>À reprendre</span>
@@ -95,7 +98,7 @@ export function EnvoyerReprendre({ action, retours, demandees, prenom, aRendre, 
               {RAISONS_RETOUR.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
             </Liste>
           </label>
-          {aRendre ? (
+          {peutRemettre ? (
             <label className="champ bo-retour-montant">
               <span>Argent à lui remettre <span className="facultatif">(TND)</span></span>
               <input name="montant_rendu" inputMode="decimal" autoComplete="off" maxLength={14} aria-invalid={surMontant ? true : undefined} autoFocus={surMontant ? true : undefined}

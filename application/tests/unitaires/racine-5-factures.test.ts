@@ -70,6 +70,9 @@ describe("ce que la facture dit du paiement", () => {
     const reglement = { moyen: "virement" as const, delai: 30, echeance_le: "2027-01-20" };
     expect(paie({ reglement })).toBe("À régler par virement, avant le 20 janvier 2027.");
     expect(paie({ reglement, paye: true })).toBe("Réglée par virement.");
+    // Rapportée avant la facture, sa part en avoir rendue : elle demandait encore le reste (relecture de la facture simple).
+    expect(paie({ reglement: { ...reglement, reste_millimes: 0 }, par_avoir_millimes: 20_000, avoir: "AV12" })).toBe("20,000 TND réglés avec un avoir (AV12). Rien ne reste à régler.");
+    expect(paie({ reglement: { ...reglement, reste_millimes: 67_000 } })).toBe("À régler par virement, avant le 20 janvier 2027.");
   });
   test("un avoir en paie une partie, ou tout", () => {
     expect(paie({ paye: true, par_avoir_millimes: 20_000, avoir: "AV12" })).toBe("20,000 TND réglés avec un avoir (AV12). Payée à la livraison.");
@@ -81,7 +84,12 @@ describe("ce que la facture dit du paiement", () => {
     expect(phraseRendu({ mode: "especes", le, code: null })).toBe("Rendu en espèces le 25 décembre 2026.");
     expect(phraseRendu({ mode: "virement", le, code: null })).toContain("par virement le 25 décembre");
     expect(phraseRendu({ mode: "avoir", le, code: "K7" })).toBe("Remis en avoir (K7) le 25 décembre 2026.");
-    expect(phraseRendu({ mode: "deduit", le, code: null })).toContain("25 décembre 2026");
+    expect(phraseRendu({ mode: "deduit", le, code: null })).toBe("Déduit de ce qui restait à régler, le 25 décembre 2026.");
+    // Une part déduite, le reste rendu.
+    const mixte = (mode: string, code: string | null = null) => clair(phraseRendu({ mode, le, code, deduit_millimes: 27_000 }, 107_000));
+    expect(mixte("especes")).toBe("27,000 TND déduits de ce qui restait à régler. 80,000 TND rendus en espèces le 25 décembre 2026.");
+    expect(mixte("virement")).toEndWith("80,000 TND rendus par virement le 25 décembre 2026.");
+    expect(mixte("avoir", "K7")).toEndWith("80,000 TND remis en avoir (K7) le 25 décembre 2026.");
     expect(phraseRendu({ mode: "aucun", le, code: null })).toBeNull();
     expect(phraseRendu(null)).toBeNull();
   });

@@ -236,6 +236,14 @@ describe("courrielCommande — les encarts : où elle va, comment on la paie, le
   test("réglée à échéance : par quoi et pour quand, et rien au livreur", () => {
     expect(courrielCommande(maymar, du("recue", { mode_paiement: "echeance", reglement: { moyen: "cheque", delai: 30, echeance_le: null } }), liens).texte)
       .toContain("Paiement :\n274,000 TND, par chèque, 30 jours après la livraison. Rien à payer au livreur.\n");
+    // Déjà réglée, en partie ou en tout, avant de partir : l'e-mail « en route » redemandait tout (relecture de la facture simple).
+    const paie = (regle: number, reste: number, x: object = {}) => courrielCommande(maymar, du("expediee", { mode_paiement: "echeance", reglement: { moyen: "virement", delai: 30, echeance_le: null, regle_millimes: regle, reste_millimes: reste }, ...x }), liens).texte.replace(/[\u00a0\u202f]/g, " ").split("Paiement :\n")[1].split("\n")[0];
+    expect(paie(0, 274_000)).toBe("274,000 TND, par virement, 30 jours après la livraison. Rien à payer au livreur.");
+    expect(paie(40_000, 234_000)).toBe("Reste 234,000 TND, par virement, 30 jours après la livraison. Rien à payer au livreur.");
+    expect(paie(274_000, 0)).toBe("Réglée par virement. Rien à payer au livreur.");
+    expect(paie(0, 0)).toBe("Rien ne reste à régler. Rien à payer au livreur.");
+    expect(paie(100_000, 0)).toBe("Rien ne reste à régler. Rien à payer au livreur.");
+    expect(paie(274_000, 0, { mode_livraison: "retrait" })).toBe("Réglée par virement. Rien à payer en la retirant.");
   });
   test("réglée en entier avec un avoir : « Rien à payer », pas « 0,000 TND à la livraison »", () => {
     const { texte } = courrielCommande(maymar, du("recue", { remise_millimes: 274000, code_promo: "AVOIR-9EEFF9B1BF", total_millimes: 0 }), liens);
@@ -555,6 +563,24 @@ describe("ce qui suit la commande (…_demandes_client, …_client_prevenu, …_
     expect(enRoute).toContain("À vous rendre : 20,000 TND, en espèces, par le livreur.");
     expect(enRoute).toContain("99,000 TND");
     expect(clair(courrielCommande(maymar, du("livree", c), liens).texte)).toContain("Rendu : 20,000 TND");
+    // Il règle plus tard : rien n'a été payé, rien ne lui est rendu, l'écart se déduit.
+    const deduit = clair(courrielCommande(maymar, du("expediee", { ...c, rendu: { montant_millimes: 20_000, mode: "deduit", code: null } }), liens).texte);
+    expect(deduit).toContain("20,000 TND d'écart sont déduits de ce que vous deviez sur votre première commande.");
+    expect(deduit).toContain("Couvert par l'ancienne pièce : − 79,000 TND");
+    for (const faux of ["Rendu", "À vous rendre", "Payé avec", "99,000"]) expect(deduit).not.toContain(faux);
+    // Une part déduite, le reste rendu.
+    const mixte = clair(courrielCommande(maymar, du("expediee", { ...c, rendu: { montant_millimes: 20_000, deduit_millimes: 5_000, mode: "especes", code: null } }), liens).texte);
+    expect(mixte).toContain("Couvert par l'ancienne pièce : − 94,000 TND");
+    expect(mixte).toContain("À vous rendre : 15,000 TND\n");
+    expect(mixte).toContain("5,000 TND d'écart sont déduits de ce que vous deviez sur votre première commande. À vous rendre : 15,000 TND, en espèces, par le livreur.");
+  });
+  test("un échange : la livraison retenue sur l'écart n'est pas offerte, l'écart offert n'est pas payé", () => {
+    const c = { echange_de: "MAY-1", total_millimes: 0, sous_total_millimes: 50_000, frais_livraison_millimes: 0, remise_millimes: 50_000, echange_credit_millimes: 56_000, rendu: { montant_millimes: 51_000, mode: "especes", code: null } };
+    const retenue = clair(courrielCommande(maymar, du("expediee", c), liens).texte);
+    expect(retenue).toContain("Livraison : 6,000 TND");
+    expect(retenue).toContain("Payé avec l'ancienne pièce : − 107,000 TND");
+    const offert = clair(courrielCommande(maymar, du("expediee", { ...c, sous_total_millimes: 150_000, remise_millimes: 150_000, echange_credit_millimes: 107_000, rendu: null }), liens).texte);
+    expect(offert).toContain("Couvert par l'ancienne pièce : − 107,000 TND\nÉcart offert : − 43,000 TND\nTotal : 0,000 TND");
   });
   test("la boutique répond : ce qu'il disait, puis la réponse, sans le récapitulatif", () => {
     const { sujet, texte } = courrielCommande(maymar, du("reponse", {}, { detail: [{ genre: "retard", message: "On m'avait dit mercredi", reponse: "Pardon.\n\nIl passe demain." }, { genre: "retractation" }] }), liens);
@@ -593,7 +619,7 @@ describe("ce qui suit la commande (…_demandes_client, …_client_prevenu, …_
     expect(lit("confirmee").sujet).toBe("Votre échange CMD-2026-00042 se prépare — Maymar");
     expect(lit("confirmee").texte).toContain("1 × Valise cabine · Noir");
     expect(lit("confirmee").texte).toContain("2 × Trousse");
-    expect(lit("confirmee").texte).toContain("Même prix : vous n'avez rien à payer.");
+    expect(lit("confirmee").texte).toContain("Vous n'avez rien à payer.");
     expect(lit("confirmee").texte).toContain("Couvert par l'ancienne pièce");
     expect(lit("confirmee", { mode_livraison: "retrait" }).texte).toContain("Nous vous dirons quand venir la chercher.");
     expect(lit("expediee").sujet).toContain("est en route");

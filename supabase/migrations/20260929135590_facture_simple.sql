@@ -334,10 +334,14 @@ as $$
     'matricule_fiscal', p_c.facturation ->> 'matricule_fiscal',
     'adresse', case when jsonb_typeof(p_c.facturation -> 'adresse') = 'object'
                     then concat_ws(', ', p_c.facturation #>> '{adresse,ligne1}', concat_ws(' ', p_c.facturation #>> '{adresse,code_postal}', p_c.facturation #>> '{adresse,ville}'))
+                    -- (refaite après un avoir : ce que la première a dit, même « pas d'adresse » pour un cadeau livré à un tiers)
+                    when p_c.livraison_nom is not null and p_c.facturation is not null and d.nom = p_c.facturation ->> 'raison_sociale' then d.adresse
                     -- (reçue par quelqu'un d'autre : l'adresse est la sienne, pas celle du client ; pour une société, c'est son réceptionnaire)
                     when p_c.mode_livraison = 'domicile' and (p_c.livraison_nom is null or p_c.facturation is not null) then a.livraison end,
     'telephone', nullif(p_c.contact_telephone, ''))
-    from a;
+    from a left join lateral (
+      select f.contenu #>> '{client,nom}' as nom, f.contenu #>> '{client,adresse}' as adresse from public.factures f
+       where f.boutique_id = p_c.boutique_id and f.commande_id = p_c.id and f.genre = 'facture' order by f.emise_le desc, f.rang desc limit 1) d on true;
 $$;
 revoke execute on function private.client_de_facture(public.commandes) from public, anon, authenticated, service_role;
 
@@ -454,6 +458,43 @@ end;
 $$;
 revoke execute on function private.factures_du_remboursement(uuid, uuid) from public, anon, authenticated, service_role;
 
+-- Une vente, celle d'où elle vient en échange, et ainsi de suite.
+create function private.chaine_d_echange(p_boutique_id uuid, p_commande_id uuid)
+returns table (commande_id uuid)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with recursive chaine as (
+    select c.id, c.echange_de from public.commandes c where c.boutique_id = p_boutique_id and c.id = p_commande_id
+    union
+    select o.id, o.echange_de from chaine k join public.commandes o on o.boutique_id = p_boutique_id and o.id = k.echange_de
+  ) select k.id from chaine k;
+$$;
+revoke execute on function private.chaine_d_echange(uuid, uuid) from public, anon, authenticated, service_role;
+
+-- Sa part attend le sort d'un échange encore en route, dont l'écart est compté avant lui : refusé à la porte, cet écart
+-- s'efface et la part change. Un avoir déjà fait aurait empêché l'échange de se défaire (relecture : 37,500 restés
+-- comptés comme rendus, sans issue).
+create function private.part_en_suspens(p_boutique_id uuid, p_commande_id uuid, p_remboursement_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from private.chaine_d_echange(p_boutique_id, p_commande_id) k
+      cross join lateral private.parts_rendues(p_boutique_id, k.commande_id) x
+      join lateral private.parts_rendues(p_boutique_id, k.commande_id) y on (y.le, y.remboursement_id) < (x.le, x.remboursement_id)
+      join public.commande_remboursements q on q.boutique_id = p_boutique_id and q.id = y.remboursement_id
+      join public.commandes e on e.boutique_id = p_boutique_id and e.id = q.echange_id and e.statut not in ('livree', 'annulee', 'refusee')
+     where x.remboursement_id = p_remboursement_id
+       and x.part is distinct from (select z.part from private.parts_rendues(p_boutique_id, k.commande_id, q.id) z where z.remboursement_id = x.remboursement_id));
+$$;
+revoke execute on function private.part_en_suspens(uuid, uuid, uuid) from public, anon, authenticated, service_role;
+
 -- Les avoirs qui manquent : la commande facturée puis annulée ou refusée, ou de l'argent rendu.
 create function private.avoirs_a_faire(p_boutique_id uuid, p_commande_id uuid default null)
 returns table (commande_id uuid, facture_id uuid, remboursement_id uuid, montant bigint, le timestamptz, raison text)
@@ -488,7 +529,9 @@ as $$
      and r.montant_millimes > coalesce((select sum(a.total_millimes) from public.factures a join public.factures o on o.boutique_id = a.boutique_id and o.id = a.origine_id
                                          where a.boutique_id = r.boutique_id and a.remboursement_id = r.id and (o.annulee_par is null or o.annulee_par = a.id)), 0)
      and (p_commande_id is null or p.commande_id = p_commande_id)
-     and not exists (select 1 from public.factures a where a.boutique_id = r.boutique_id and a.remboursement_id = r.id and a.origine_id = p.facture_id);
+     and not exists (select 1 from public.factures a where a.boutique_id = r.boutique_id and a.remboursement_id = r.id and a.origine_id = p.facture_id)
+     -- (en dernier : seulement pour ceux qu'il reste à faire)
+     and case when p.part > 0 then not private.part_en_suspens(r.boutique_id, r.commande_id, r.id) end;
 $$;
 revoke execute on function private.avoirs_a_faire(uuid, uuid) from public, anon, authenticated, service_role;
 
@@ -1048,27 +1091,40 @@ select pg_temp.retouche('private.vente_a_garder(public.commandes)',
   $a$      or exists (select 1 from public.skanfact_envois e$a$,
   $b$      or exists (select 1 from public.factures f where f.boutique_id = c.boutique_id and f.commande_id = c.id)
       or exists (select 1 from public.skanfact_envois e$b$);
--- Une pièce reçue en échange : ce qui est rendu se partage dans l'ordre entre l'échange et la vente d'origine. Défaire un
--- retour quand le suivant a son avoir déplace la part du suivant : deux avoirs pour le même argent, ou aucun.
-create function private.avoir_fait_apres(p_boutique_id uuid, p_commande_id uuid, p_le timestamptz, p_remboursement_id uuid)
+-- Une pièce reçue en échange : ce qui est rendu se partage dans l'ordre entre l'échange et les ventes d'avant. Défaire un
+-- retour déplace la part de ceux qui le suivent : si l'un d'eux a son avoir, il aurait deux avoirs pour le même argent, ou
+-- un bout sans avoir. On compare les parts avec et sans lui, sur toute la chaîne ; si aucune ne bouge, rien ne l'empêche.
+-- p_skanfact : aussi les avoirs mis en file là-bas, quand le reste du même argent se porte ici.
+create function private.avoir_fait_apres(p_boutique_id uuid, p_commande_id uuid, p_remboursement_id uuid, p_skanfact boolean default true)
 returns boolean
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select exists (select 1 from public.commandes c
-                  cross join lateral private.parts_rendues(p_boutique_id, c.id) x
-                   join public.factures f on f.boutique_id = p_boutique_id and f.remboursement_id = x.remboursement_id
-                  where c.boutique_id = p_boutique_id and c.id = p_commande_id and c.echange_de is not null and (x.le, x.remboursement_id) > (p_le, p_remboursement_id));
+  with faits as (
+    select f.commande_id, f.remboursement_id from private.chaine_d_echange(p_boutique_id, p_commande_id) k
+      join public.factures f on f.boutique_id = p_boutique_id and f.commande_id = k.commande_id and f.genre = 'avoir' and f.remboursement_id is not null
+    union
+    select s.commande_id, s.remboursement_id from private.chaine_d_echange(p_boutique_id, p_commande_id) k
+      join public.skanfact_envois s on s.boutique_id = p_boutique_id and s.commande_id = k.commande_id and s.genre = 'retour' and s.etat <> 'annule'
+      join public.commande_remboursements r on r.boutique_id = p_boutique_id and r.id = s.remboursement_id
+     where p_skanfact and private.porte_chez_skanfact(p_boutique_id, r.id) < r.montant_millimes
+  )
+  select exists (select 1 from faits f where f.remboursement_id <> p_remboursement_id
+     and coalesce((select x.part from private.parts_rendues(p_boutique_id, f.commande_id) x where x.remboursement_id = f.remboursement_id), 0)
+         <> coalesce((select x.part from private.parts_rendues(p_boutique_id, f.commande_id, p_remboursement_id) x where x.remboursement_id = f.remboursement_id), 0));
 $$;
-revoke execute on function private.avoir_fait_apres(uuid, uuid, timestamptz, uuid) from public, anon, authenticated, service_role;
+revoke execute on function private.avoir_fait_apres(uuid, uuid, uuid, boolean) from public, anon, authenticated, service_role;
 select pg_temp.retouche('private.retour_a_annuler(uuid, public.commandes)',
   $a$  elsif r.code_promo_id is not null and exists ($a$,
   $b$  elsif exists (select 1 from public.factures f where f.boutique_id = p_boutique_id and f.remboursement_id = r.id) then
     v_raison := 'Son avoir est déjà fait sur la facture.';
-  elsif private.avoir_fait_apres(p_boutique_id, p_commande.id, r.created_at, r.id) then
+  elsif private.avoir_fait_apres(p_boutique_id, p_commande.id, r.id) then
     v_raison := 'Un avoir est déjà fait pour de l''argent rendu après ce retour : l''annuler changerait sa part.';
+  -- La pièce est revenue avec un échange, annulé depuis : sans ce retour, le client l'aurait de nouveau, l'écart déjà rendu.
+  elsif exists (select 1 from public.commande_retours t where t.boutique_id = p_boutique_id and t.remboursement_id = r.id and t.created_at < r.created_at) then
+    v_raison := 'Il vient d''un échange annulé.';
   elsif r.code_promo_id is not null and exists ($b$);
 -- Facturée, elle est confirmée ; et une facture faite après la livraison dit « livrée le », « payée » : ces gestes ne se
 -- défont qu'une fois la facture annulée.
@@ -1082,6 +1138,10 @@ select pg_temp.retouche('private.geste_a_defaire(uuid, public.commandes)',
           select 1 from public.commande_remboursements x join public.factures f on f.boutique_id = x.boutique_id and f.remboursement_id = x.id
            where x.boutique_id = p_boutique_id and x.echange_id = p_commande.id) then
     v_raison := 'L''avoir de l''écart rendu est déjà fait sur la facture d''origine.';
+  elsif e.statut_apres = 'livree' and exists (
+          select 1 from public.commande_remboursements x where x.boutique_id = p_boutique_id and x.echange_id = p_commande.id and x.montant_millimes > 0
+             and private.avoir_fait_apres(p_boutique_id, p_commande.echange_de, x.id)) then
+    v_raison := 'Un avoir est déjà fait pour de l''argent rendu après cet échange.';
   elsif p_commande.colis_perdu_le is not null and p_commande.colis_perdu_le >= e.created_at then$b$);
 select pg_temp.retouche('private.echange_efface(public.commandes)',
   $a$    return 'L''avoir de l''écart rendu est déjà parti chez SkanFact.';
@@ -1092,8 +1152,9 @@ select pg_temp.retouche('private.echange_efface(public.commandes)',
               where x.boutique_id = p_e.boutique_id and x.echange_id = p_e.id) then
     return 'L''avoir de l''écart rendu est déjà fait sur la facture.';
   end if;
+  -- (jamais remis : ses suivants n'ont pas d'avoir ici, private.part_en_suspens ; et l'argent n'est pas sorti, il s'efface)
   if exists (select 1 from public.commande_remboursements x where x.boutique_id = p_e.boutique_id and x.echange_id = p_e.id and x.montant_millimes > 0
-                and private.avoir_fait_apres(p_e.boutique_id, p_e.echange_de, x.created_at, x.id)) then
+                and private.avoir_fait_apres(p_e.boutique_id, p_e.echange_de, x.id, p_e.livree_at is not null)) then
     return 'Un avoir est déjà fait pour de l''argent rendu après cet échange.';
   end if;$b$);
 select pg_temp.retouche('public.gestion_regler_facturation(uuid, text, jsonb)',

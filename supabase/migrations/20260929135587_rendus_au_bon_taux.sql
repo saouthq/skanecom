@@ -47,7 +47,8 @@ $$;
 -- pièce remonte à la vente d'avant, et la livraison de l'échange en dernier : la pièce rapportée seule ne la rend pas.
 -- Ce partage ne regarde pas les factures : les faire plus tôt, plus tard, les annuler ou les refaire ne change jamais
 -- la part de chacune, et le même argent n'a pas deux avoirs.
-create function private.parts_rendues(p_boutique_id uuid, p_commande_id uuid)
+-- p_sauf : comme si ce remboursement n'avait pas eu lieu (le défaire change-t-il la part des autres ?).
+create function private.parts_rendues(p_boutique_id uuid, p_commande_id uuid, p_sauf uuid default null)
 returns table (remboursement_id uuid, le timestamptz, part bigint, report bigint)
 language plpgsql
 stable
@@ -67,9 +68,10 @@ begin
     with entrees as (
       select r.id, r.created_at as quand, r.montant_millimes::bigint as m
         from public.commande_remboursements r where r.boutique_id = p_boutique_id and r.commande_id = p_commande_id and r.montant_millimes > 0
+           and r.id is distinct from p_sauf
       union all
       select x.remboursement_id, x.le, x.report
-        from public.commandes e cross join lateral private.parts_rendues(p_boutique_id, e.id) x
+        from public.commandes e cross join lateral private.parts_rendues(p_boutique_id, e.id, p_sauf) x
        where e.boutique_id = p_boutique_id and e.echange_de = p_commande_id and x.report > 0
     ), cumul as (select e.*, (sum(e.m) over (order by e.quand, e.id))::bigint as c from entrees e),
     -- Sur tout ce qui est rendu jusque-là, ce qui revient à cette vente : une différence de cumuls.
@@ -79,7 +81,7 @@ begin
     select x.id, x.quand, x.p, x.m - x.p from parts x;
 end;
 $$;
-revoke execute on function private.parts_rendues(uuid, uuid) from public, anon, authenticated, service_role;
+revoke execute on function private.parts_rendues(uuid, uuid, uuid) from public, anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------
 -- 2. Taux par taux

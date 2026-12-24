@@ -3,6 +3,7 @@
 import { Prix } from "@/components/Prix";
 import { t } from "@/lib/i18n";
 import { formatePrix } from "@/lib/prix";
+import { deduitDe, partsEchange, sortiDe } from "@/lib/rendu";
 import { jourDit } from "@/lib/suites";
 
 /* ============================================================================
@@ -15,7 +16,7 @@ import { jourDit } from "@/lib/suites";
 export type LigneDetail = { produit_nom: string; variante_libelle: string | null; quantite: number; prix_unitaire_millimes?: number; total_millimes?: number; lot?: string | null };
 
 /** Ce qui a été rendu au client : combien, quand, comment. */
-export type Rendu = { le: string; montant_millimes: number; mode: string; code: string | null };
+export type Rendu = { le: string; montant_millimes: number; /** La part déduite de ce qu'il devait. */ deduit_millimes?: number; mode: string; code: string | null };
 
 export type MontantsCommande = {
   sous_total_millimes?: number;
@@ -26,28 +27,34 @@ export type MontantsCommande = {
   code_promo?: string | null;
   par_avoir_millimes?: number;
   echange_de?: string | null;
+  /** Un échange : ce que l'ancienne pièce couvre (lib/rendu.ts, partsEchange). */
+  echange_credit_millimes?: number | null;
   mode_livraison: "domicile" | "retrait";
 };
 
 /** « Rendu le 29 janvier : 95,000 TND, en espèces. » */
 export function phraseRemboursement(r: Rendu): string {
   const x = t.compte.detail;
-  return r.mode === "deduit" ? x.deduit(formatePrix(r.montant_millimes), jourDit(r.le))
-    : x.rendu(formatePrix(r.montant_millimes), jourDit(r.le), r.mode === "avoir" ? x.enAvoir(r.code) : x.comment[r.mode] ?? "");
+  return [
+    deduitDe(r) > 0 ? x.deduit(formatePrix(deduitDe(r)), jourDit(r.le)) : "",
+    sortiDe(r) > 0 ? x.rendu(formatePrix(sortiDe(r)), jourDit(r.le), r.mode === "avoir" ? x.enAvoir(r.code) : x.comment[r.mode] ?? "") : "",
+  ].filter(Boolean).join(" ");
 }
 
 /** Du sous-total au total : ce que le détail et le reçu écrivent. */
 export function lignesDeTotal(c: MontantsCommande): { cle: string; libelle: string; montant: number | null }[] {
   const x = t.compte.detail;
   const avoir = c.par_avoir_millimes ?? 0;
-  const remise = (c.remise_millimes ?? 0) - avoir;
+  const { livraison, ancienne, offert } = partsEchange({ sous_total_millimes: c.sous_total_millimes ?? 0, frais_livraison_millimes: c.frais_livraison_millimes ?? 0, remise_millimes: c.remise_millimes ?? 0 }, c.echange_credit_millimes);
+  const remise = ancienne - avoir;
   return [
     { cle: "sous-total", libelle: x.sousTotal, montant: c.sous_total_millimes ?? 0 },
     // Gratuite : on l'écrit, plutôt que « 0,000 ».
     c.mode_livraison === "retrait"
       ? { cle: "retrait", libelle: t.commande.modeRetrait, montant: null }
-      : { cle: "livraison", libelle: t.commande.livraison, montant: c.frais_livraison_millimes || null },
+      : { cle: "livraison", libelle: t.commande.livraison, montant: livraison || null },
     ...(remise > 0 ? [{ cle: "remise", libelle: c.echange_de ? x.ancienne : c.code_promo && !avoir ? x.code(c.code_promo) : x.remise, montant: -remise }] : []),
+    ...(offert > 0 ? [{ cle: "offert", libelle: x.offert, montant: -offert }] : []),
     ...(avoir > 0 ? [{ cle: "avoir", libelle: x.avoir(c.code_promo ?? null), montant: -avoir }] : []),
   ];
 }

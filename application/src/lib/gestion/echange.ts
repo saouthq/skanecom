@@ -1,4 +1,6 @@
+import { deduitDe, sortiDe, type PeutRendre } from "@/lib/gestion/rendre";
 import { formatePrix } from "@/lib/prix";
+import { ouEnEstSaCommande, parMoyen, resteDe, type Reglement, type ReglementConvenu } from "@/lib/reglement";
 
 /* ============================================================================
    L'ÉCHANGE D'UNE PIÈCE — ce que rendent public.gestion_echanger (chiffré ou
@@ -11,28 +13,18 @@ import { formatePrix } from "@/lib/prix";
 export type PieceEchange = { nom: string; libelle: string | null; quantite: number };
 export type PieceRendue = PieceEchange & { id: string; attendue: boolean; /** Remplacée sans être reprise (…_echange_sans_reprise). */ gardee?: boolean; remis_en_stock: boolean; en_catalogue: boolean; note: string | null };
 
-/** Il règle plus tard : ce qu'il doit encore, ce qu'il a réglé, et la part réglée avec un avoir. */
-export type DoitEncore = { du_millimes: number; regle_millimes: number; par_avoir_millimes: number };
-
-/** Comment rendre l'argent d'un échange, le plus juste d'abord : ce que la base accepte (private.controle_rendu).
- *  `montant` : une somme fixée d'avance ; au-delà de ce qu'il doit, elle ne se déduit pas. */
-export function modesDeRendre(doit: DoitEncore | null | undefined, montant = 0): ("deduit" | "especes" | "virement" | "avoir")[] {
-  const recu = !doit || doit.du_millimes <= 0 || doit.regle_millimes > 0;
-  return [
-    ...(doit && doit.du_millimes > 0 && montant <= doit.du_millimes ? ["deduit" as const] : []),
-    ...(recu ? ["especes" as const, "virement" as const] : []),
-    ...(recu || (doit?.par_avoir_millimes ?? 0) > 0 ? ["avoir" as const] : []),
-  ];
-}
-
 /** Un échange, tel que la base le lit (private.echange_lu). */
 export type EchangeLu = {
-  /** La vente d'origine se règle plus tard. */
-  doit?: DoitEncore | null;
+  /** L'écart d'un compte professionnel se règle plus tard, comme ses commandes ; null : à la livraison. */
+  reglement?: ReglementConvenu | null;
+  /** La vente d'origine se règle plus tard : ce qu'on peut y rendre (lib/gestion/rendre.ts). */
+  doit?: PeutRendre | null;
+  /** Ce que valent les pièces rendues, moins ce qui en a déjà été rendu ou déduit : ce qu'on lui rend si on les garde. */
+  pieces_millimes: number | null;
   numero: string; statut: string; mode_livraison: "domicile" | "retrait"; sur_place: boolean; cree_le: string; origine: string;
   a_encaisser_millimes: number; credit_millimes: number; frais_livraison_millimes: number; offert_millimes: number;
   nouvelles: PieceEchange[]; rendues: PieceRendue[];
-  rendu: { montant_millimes: number; mode: string; code: string | null } | null;
+  rendu: { montant_millimes: number; /** La part déduite de ce qu'il devait. */ deduit_millimes?: number; mode: string; code: string | null } | null;
   /** Annulé ou refusé, la pièce rendue est restée : il faut encore dire ce qu'on en fait. */
   a_regler: boolean;
   annulable: boolean;
@@ -41,6 +33,10 @@ export type EchangeLu = {
 export type EtatEchange = {
   lui: EchangeLu | null;
   echanges: EchangeLu[];
+  /** Ce qu'on peut rendre sur cette commande : null, payée à la livraison. */
+  rendre?: PeutRendre | null;
+  /** Les conditions du client : un écart à payer les suivra ; null : à la livraison. */
+  reglement?: Reglement | null;
   pieces: { ligne_id: string; variante_id: string | null; produit_id: string | null }[];
   peut_echanger: boolean; direction: boolean; envoi: boolean; retrait: boolean;
   magasins: { id: string; nom: string }[] | null;
@@ -63,28 +59,37 @@ export const piecesEnClair = (pieces: PieceEchange[]): string =>
 export const RENDU_PAR: Record<string, string> = { especes: "en espèces", virement: "par virement", avoir: "en avoir" };
 
 /** L'écart de prix, en une phrase : ce qu'il reste à encaisser, ou ce qui a été rendu. */
-export function phraseEcart(e: Pick<EchangeLu, "a_encaisser_millimes" | "frais_livraison_millimes" | "offert_millimes" | "rendu" | "statut" | "sur_place" | "mode_livraison">): string {
+export function phraseEcart(e: Pick<EchangeLu, "a_encaisser_millimes" | "frais_livraison_millimes" | "offert_millimes" | "rendu" | "statut" | "sur_place" | "mode_livraison" | "reglement">): string {
   if (e.a_encaisser_millimes > 0) {
     const quoi = formatePrix(e.a_encaisser_millimes);
     const dont = e.frais_livraison_millimes > 0 ? (e.frais_livraison_millimes === e.a_encaisser_millimes ? " de livraison" : `, livraison comprise (${formatePrix(e.frais_livraison_millimes)})`) : " d'écart de prix";
-    if (e.statut === "annulee" || e.statut === "refusee") return `${quoi}${dont}, non encaissés.`;
+    const annule = e.statut === "annulee" || e.statut === "refusee";
+    // Un compte professionnel : « encaissés » à la livraison, quand rien n'était entré (relecture de la facture simple).
+    if (e.reglement) {
+      const reste = resteDe(e.reglement, e.a_encaisser_millimes);
+      return `${quoi}${dont}, ${annule ? "qu'il n'a plus à régler" : reste > 0 ? ouEnEstSaCommande(e.reglement, e.a_encaisser_millimes, formatePrix)
+        : (e.reglement.regle_millimes ?? 0) > 0 ? `réglés ${parMoyen(e.reglement.moyen)}` : "qu'il ne doit plus"}.`;
+    }
+    if (annule) return `${quoi}${dont}, non encaissés.`;
     if (e.statut === "livree") return `${quoi}${dont}, encaissés.`;
     return `${quoi}${dont}, à encaisser ${e.mode_livraison === "retrait" ? "au retrait" : "à la livraison"}.`;
   }
   if (e.rendu) {
-    const somme = formatePrix(e.rendu.montant_millimes);
-    if (e.rendu.mode === "deduit") return `${somme} d'écart déduits de ce qu'il doit encore sur la commande d'origine.`;
-    if (e.rendu.mode === "especes" && e.mode_livraison === "domicile" && !["livree", "annulee", "refusee"].includes(e.statut)) return `${somme} d'écart à rendre au client : le livreur les lui remet en livrant, en espèces.`;
-    if (e.rendu.mode === "especes" && e.mode_livraison === "domicile" && e.statut === "livree") return `${somme} d'écart rendus au client en espèces, par le livreur : déduits de ce qu'il vous doit.`;
-    return `${somme} d'écart rendus au client ${RENDU_PAR[e.rendu.mode] ?? ""}${e.rendu.code ? ` (code ${e.rendu.code})` : ""}.`;
+    const deduit = deduitDe(e.rendu);
+    if (!sortiDe(e.rendu)) return `${formatePrix(deduit)} d'écart, déduits de ce qu'il devait sur la commande d'origine.`;
+    const somme = deduit > 0 ? `${formatePrix(e.rendu.montant_millimes)} d'écart : ${formatePrix(deduit)} déduits de ce qu'il devait sur la commande d'origine, ${formatePrix(sortiDe(e.rendu))}` : `${formatePrix(sortiDe(e.rendu))} d'écart`;
+    if (e.rendu.mode === "especes" && e.mode_livraison === "domicile" && !["livree", "annulee", "refusee"].includes(e.statut)) return `${somme} à rendre au client : le livreur les lui remet en livrant, en espèces.`;
+    if (e.rendu.mode === "especes" && e.mode_livraison === "domicile" && e.statut === "livree") return `${somme} rendus au client en espèces, par le livreur : il vous en doit d'autant moins.`;
+    return `${somme} rendus au client ${RENDU_PAR[e.rendu.mode] ?? ""}${e.rendu.code ? ` (code ${e.rendu.code})` : ""}.`;
   }
   if (e.offert_millimes > 0) return `L'écart de prix (${formatePrix(e.offert_millimes)}) est offert : rien à encaisser.`;
-  return "Même prix : rien à encaisser, rien à rendre.";
+  // (le même prix, ou le client a laissé la différence)
+  return "Rien à encaisser, rien à rendre.";
 }
 
 /** Ce que le livreur remet au client en portant l'échange : l'écart, quand il est rendu en espèces à la porte. */
 export const aRemettre = (e: Pick<EchangeLu, "rendu" | "mode_livraison"> | undefined): number =>
-  e?.rendu?.mode === "especes" && e.mode_livraison === "domicile" ? e.rendu.montant_millimes : 0;
+  e?.rendu?.mode === "especes" && e.mode_livraison === "domicile" ? sortiDe(e.rendu) : 0;
 
 /** Où en est la pièce que le client rend. */
 export function etatPieceRendue(p: PieceRendue, statut: string): string {

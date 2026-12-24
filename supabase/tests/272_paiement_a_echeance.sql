@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(80);
+select plan(79);
 
 create function tests.indice(p_sql text) returns text
 language plpgsql as $$
@@ -201,10 +201,9 @@ create function pg_temp.rapporte(p_montant bigint, p_mode text) returns jsonb la
   select public.gestion_retour_client(tests.id('A'), pg_temp.n('rapporte'),
     jsonb_build_array(jsonb_build_object('ligne_id', (select l.id from public.commande_lignes l where l.commande_id = (tests.cmd(pg_temp.n('rapporte'))).id), 'quantite', 1, 'remettre', true)),
     'avis', null, p_montant, p_mode) $$;
-select is(tests.indice($$ select pg_temp.rapporte(50000, 'especes') $$), 'mode', 'il n''a rien réglé : on ne lui rend pas d''espèces');
 select is(tests.indice($$ select pg_temp.rapporte(106001, 'deduit') $$), 'montant', 'pas plus que ce qu''il doit');
 select is(tests.indice($$ select pg_temp.rapporte(0, 'deduit') $$), 'montant', 'déduire dit combien');
-select is(pg_temp.rapporte(50000, 'deduit') ->> 'mode', 'deduit', 'la pièce rapportée se déduit');
+select is(pg_temp.rapporte(50000, 'especes') ->> 'mode', 'deduit', 'il n''a rien réglé : pas d''espèces, la pièce rapportée se déduit');
 select results_eq($$ select rembourse_millimes, regle_millimes, statut_paiement::text from tests.cmd(pg_temp.n('rapporte')) $$, $$ values (50000::bigint, 0::bigint, 'en_attente'::text) $$, 'il doit d''autant moins');
 select is((public.gestion_reglement_commande(tests.id('A'), pg_temp.n('rapporte')) ->> 'reste_millimes')::bigint, 56000::bigint, 'le reste dû le dit');
 select is((public.gestion_annuler_retour(tests.id('A'), pg_temp.n('rapporte'), (select r.id from public.commande_remboursements r where r.commande_id = (tests.cmd(pg_temp.n('rapporte'))).id)) is not null), true, 'et s''annule comme un autre');

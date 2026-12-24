@@ -47,7 +47,7 @@ select is((select count(*)::int from public.commande_retours where commande_id =
 -- ---------------------------------------------------------------------
 -- Rendu en espèces : déduit partout
 -- ---------------------------------------------------------------------
-select is(pg_temp.retour(5000, 'especes') - 'pieces' - 'remises_en_stock', '{"rembourse_millimes": 5000, "mode": "especes"}'::jsonb, 'le retour dit ce qui a été rendu');
+select is(pg_temp.retour(5000, 'especes') - 'pieces' - 'remises_en_stock', '{"rembourse_millimes": 5000, "deduit_millimes": 0, "mode": "especes"}'::jsonb, 'le retour dit ce qui a été rendu');
 select is((public.gestion_tableau_de_bord(tests.id('A'), 30) -> 'courante' ->> 'encaisse_millimes')::bigint, (select tableau - 5000 from avant),
   'le tableau de bord le déduit du livré');
 select is((public.gestion_client(tests.id('A'), (select client from c)::text) -> 'chiffres' ->> 'encaisse')::bigint, (select client - 5000 from avant),
@@ -56,7 +56,7 @@ select is((public.gestion_client(tests.id('A'), (select client from c)::text) ->
   'et dit ce qui lui a été rendu');
 select is((public.gestion_tableau_de_bord(tests.id('A'), 30) -> 'argent' ->> 'rembourse_millimes')::bigint, 5000::bigint, 'la ventilation le compte');
 select is((public.gestion_retours_commande(tests.id('A'), pg_temp.numero('commande_a')) -> 'remboursements' -> 0) - 'le' - 'auteur' - 'caisse' - 'de_la_caisse',
-  '{"montant_millimes": 5000, "mode": "especes"}'::jsonb, 'la fiche de la commande le garde à l''historique');
+  '{"montant_millimes": 5000, "deduit_millimes": 0, "mode": "especes"}'::jsonb, 'la fiche de la commande le garde à l''historique');
 
 -- ---------------------------------------------------------------------
 -- Le livreur reverse, en retenant 2 TND : le retenu se voit

@@ -3,6 +3,7 @@
 import { useId, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import { previensEquipe } from "@/lib/prevenir-equipe";
+import { resteDe, type ReglementConvenu } from "@/lib/reglement";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
 import { jourDit, momentDit, phraseChangement, phraseDemande, phraseEcartVersion, phraseFacture, type FactureDite, type GenreDemande, type SuitesClient } from "@/lib/suites";
 
@@ -69,7 +70,7 @@ export function ReponseBoutique({ texte, le, boutique }: { texte: string; le?: s
 }
 
 export function DireALaBoutique({ numero, telephone, lignes, s, surDemande, amorce = null }: {
-  numero: string; telephone?: string; lignes: LigneSuite[]; s: SuitesClient; surDemande: () => void;
+  numero: string; telephone?: string; lignes: LigneSuite[]; s: SuitesClient & { reglement?: ReglementConvenu | null; total_millimes?: number }; surDemande: () => void;
   /** Le message ouvert d'avance, déjà commencé (« il me faut une facture… ») ; à remonter par sa clé. */
   amorce?: string | null;
 }) {
@@ -119,8 +120,10 @@ export function DireALaBoutique({ numero, telephone, lignes, s, surDemande, amor
   const choisie = echangeables.find((l) => l.id === ligne) ?? (echangeables.length === 1 ? echangeables[0] : undefined);
   const choix = choisie ? versions[choisie.id] ?? [] : [];
   // Deux housses achetées : une, ou les deux ? (bêta, Hajer H024). Rien de proposé d'office : il répond.
+  // Il règle sa commande plus tard : l'écart suit, rien ne se paie à la remise de la pièce.
+  const resteDu = s.reglement ? resteDe(s.reglement, s.total_millimes ?? 0) : null;
   const reste = choisie ? s.echange_possible?.restes?.[choisie.id] ?? choisie.quantite ?? 1 : 1;
-  const ecart = phraseEcartVersion(choix.find((v) => v.id === voulue)?.ecart_millimes, combien || 1);
+  const ecart = phraseEcartVersion(choix.find((v) => v.id === voulue)?.ecart_millimes, combien || 1, resteDu);
   // À écrire : un message, ou l'échange contre autre chose que ce qui est en stock.
   const libre = ouvert === "message" || (ouvert === "echange" && choisie !== undefined && (choix.length === 0 || voulue === "autre"));
   return (

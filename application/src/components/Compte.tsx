@@ -25,7 +25,7 @@ import { t } from "@/lib/i18n";
 import { ajouteAuPanier, ouvrePanier } from "@/lib/panier";
 import { adresseDe, champsDe, type AdresseCommande, type ChampsCorrection } from "@/lib/correction";
 import { formatePrix, valeurRendue } from "@/lib/prix";
-import { ouEnEstLeReglement, type ReglementConvenu } from "@/lib/reglement";
+import { ouEnEstSaCommande, type ReglementConvenu } from "@/lib/reglement";
 import { CorrigerCommande } from "./CorrigerCommande";
 import { DetailCommande, phraseRemboursement, type LigneDetail, type Rendu } from "./DetailCommande";
 import type { MonAvis } from "@/lib/avis";
@@ -821,7 +821,7 @@ export function ResumeCommande({ c, recu = null, facture = null }: { c: Commande
         </span>
         <span className="compte-resume">
           <span>{c.lignes.map((l) => l.produit_nom).join(", ")}</span>
-          <span className="legende">{t.compte.articles(articles)} · {c.echange_de && c.total_millimes === 0 ? t.suites.rienAPayer : <Prix millimes={c.total_millimes} />}{c.payee_en_ligne ? ` · ${t.compte.payeeEnLigne}` : c.reglement && !["annulee", "refusee"].includes(c.statut) ? ` · ${ouEnEstLeReglement(c.reglement, c.total_millimes, formatePrix).texte}` : null}</span>
+          <span className="legende">{t.compte.articles(articles)} · {c.echange_de && c.total_millimes === 0 ? t.suites.rienAPayer : <Prix millimes={c.total_millimes} />}{c.payee_en_ligne ? ` · ${t.compte.payeeEnLigne}` : c.reglement && c.total_millimes > 0 && !["annulee", "refusee"].includes(c.statut) ? ` · ${ouEnEstSaCommande(c.reglement, c.total_millimes, formatePrix)}` : null}</span>
         </span>
       </div>
       <DetailCommande c={c} recu={recu} facture={facture} />

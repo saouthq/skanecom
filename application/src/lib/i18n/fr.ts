@@ -1493,7 +1493,8 @@ export const fr = {
       remise: "Remise",
       code: (code: string) => `Code ${code}`,
       avoir: (code: string | null) => `Réglé avec un avoir${code ? ` (${code})` : ""}`,
-      ancienne: "Payé avec l'ancienne pièce",
+      ancienne: "Couvert par l'ancienne pièce",
+      offert: "Écart offert",
       lot: (nom: string) => `pack ${nom}`,
       recu: "Le reçu, à imprimer",
       facture: "Demander une facture",
@@ -1871,6 +1872,7 @@ export const fr = {
     cachet: "Cachet et signature",
     paiement: {
       avoir: (montant: string, code: string | null) => `${montant} réglés avec un avoir${code ? ` (${code})` : ""}.`,
+      rienNeReste: "Rien ne reste à régler.",
       regle: (par: string) => `Réglée ${par}.`,
       enLigne: "Payée en ligne.",
       enLigneAttendu: "À payer en ligne.",
@@ -1884,7 +1886,11 @@ export const fr = {
       especes: (jour: string) => `Rendu en espèces le ${jour}.`,
       virement: (jour: string) => `Rendu par virement le ${jour}.`,
       avoir: (code: string | null, jour: string) => `Remis en avoir${code ? ` (${code})` : ""} le ${jour}.`,
-      deduit: (jour: string) => `Déduit de ce qui reste à régler, le ${jour}.`,
+      deduit: (jour: string) => `Déduit de ce qui restait à régler, le ${jour}.`,
+      /** Une part déduite, le reste rendu : « 27,000 TND déduits de ce qui restait à régler, 80,000 TND rendus en espèces le … ». */
+      partie: (somme: string) => `${somme} déduits de ce qui restait à régler.`,
+      reste: { especes: (somme: string, jour: string) => `${somme} rendus en espèces le ${jour}.`, virement: (somme: string, jour: string) => `${somme} rendus par virement le ${jour}.` } as Record<string, (somme: string, jour: string) => string>,
+      resteEnAvoir: (somme: string, code: string | null, jour: string) => `${somme} remis en avoir${code ? ` (${code})` : ""} le ${jour}.`,
     },
   },
   /** Le lien d'une facture (/facture/<jeton>) : la lire et l'imprimer, sans compte. */
@@ -2437,7 +2443,8 @@ export const fr = {
         gardee: "L'ancienne pièce",
         gardeeTexte: (retrait: boolean) => (retrait ? "Gardez-la : rien à rapporter." : "Gardez-la : le livreur ne reprend rien."),
         dejaPaye: "Couvert par l'ancienne pièce",
-        rien: "Même prix : vous n'avez rien à payer.",
+        offert: "Écart offert",
+        rien: "Vous n'avez rien à payer.",
         payeRendue: "Payé avec l'ancienne pièce",
         aVousRendre: "À vous rendre",
         rendu: "Rendu",
@@ -2473,7 +2480,11 @@ export const fr = {
       paiementCodRetrait: (total: string) => `Au magasin, au retrait : ${total}.`,
       paiementEnLigne: "Payée en ligne.",
       paiementRien: "Rien à payer : votre code couvre toute la commande.",
-      paiementEcheance: (total: string, comment: string) => `${total}, ${comment}. Rien à payer au livreur.`,
+      paiementEcheance: (total: string, comment: string) => `${total}, ${comment}.`,
+      paiementEcheanceReste: (reste: string, comment: string) => `Reste ${reste}, ${comment}.`,
+      paiementRegle: (comment: string) => `Réglée ${comment}.`,
+      paiementRienDu: "Rien ne reste à régler.",
+      paiementRienIci: (retrait: boolean) => (retrait ? "Rien à payer en la retirant." : "Rien à payer au livreur."),
       colis: (transporteur: string | null, suivi: string | null) =>
         [transporteur ? `Transporteur : ${transporteur}` : null, suivi ? `Numéro de suivi : ${suivi}` : null].filter(Boolean).join(" · "),
       precommande: "à recevoir",
@@ -2631,6 +2642,9 @@ export const fr = {
         memePrix: "Même prix.",
         enPlus: (somme: string) => `${somme} de plus, à payer à la remise de la nouvelle pièce.`,
         enMoins: (somme: string) => `${somme} de moins : la boutique vous dit comment elle vous les rend.`,
+        // Il règle plus tard : l'écart suit sa commande.
+        enPlusCommeLa: (somme: string) => `${somme} de plus, à régler comme votre commande.`,
+        enMoinsDeduit: (somme: string) => `${somme} de moins, déduits de ce qui vous reste à régler.`,
         aucune: "Aucune autre version n'est en stock : écrivez ce que vous aimeriez.",
         mot: "Un mot pour la boutique",
         exemple: "Trop petit aux épaules…",
@@ -2665,7 +2679,7 @@ export const fr = {
       comment: { especes: ", en espèces, au magasin", livreur: ", en espèces, par le livreur", virement: ", par virement" } as Record<string, string>,
       avoir: (code: string | null) => `, en avoir${code ? ` (code ${code})` : ""}`,
       // Il règle plus tard : rien ne lui est rendu, il doit moins.
-      deduit: (somme: string) => `La nouvelle pièce coûte ${somme} de moins : déduits de ce qui reste à régler sur votre première commande.`,
+      deduit: (somme: string) => `${somme} d'écart sont déduits de ce que vous deviez sur votre première commande.`,
     },
   },
 

@@ -39,7 +39,7 @@ describe("où se fait la facture", () => {
   });
   test("pas facturable : pourquoi", () => {
     expect(ou({ en_cours: null, empechee: "statut" }).phrase).toContain("une fois confirmée");
-    expect(ou({ en_cours: null, empechee: "echange" }).phrase).toContain("celle de la première commande reste bonne");
+    expect(ou({ en_cours: null, empechee: "echange" }).phrase).toBe("Rien n'a été payé en plus sur cet échange : il ne se facture pas. Tout se lit sur la première commande.");
     for (const empechee of ["rien", "rembourse"]) expect(ou({ en_cours: null, empechee })).toMatchObject({ lien: null, phrase: expect.stringContaining("rien à facturer") });
   });
   test("état illisible : le chemin de la commande, quand même", () => {

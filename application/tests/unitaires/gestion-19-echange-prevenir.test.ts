@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { aRemettre, etatPieceRendue, lireEchange, messageEchange, modesDeRendre, phraseEcart, piecesEnClair, type PieceRendue } from "@/lib/gestion/echange";
+import { aRemettre, etatPieceRendue, lireEchange, messageEchange, phraseEcart, piecesEnClair, type PieceRendue } from "@/lib/gestion/echange";
 import { SIGNES, TITRE_SUJET, dejaPrevenu, messageAvoir, messageDeReprise, messageModifiee, messageReponse, pourquoiRien, recoitDesMessages, type EtatSujet, type Prevenir } from "@/lib/gestion/prevenir";
 import { RAISONS_RETOUR } from "@/lib/gestion/retours";
 import { messagePrete, messageRefus } from "@/lib/gestion/libelles";
@@ -15,7 +15,8 @@ const B = "22222222-2222-4222-8222-222222222222";
 describe("l'écart de prix d'un échange", () => {
   const e = (x: Partial<Parameters<typeof phraseEcart>[0]> = {}) => clair(phraseEcart({
     a_encaisser_millimes: 0, frais_livraison_millimes: 0, offert_millimes: 0, rendu: null, statut: "confirmee", sur_place: false, mode_livraison: "domicile", ...x }));
-  test("même prix : rien ne bouge", () => expect(e()).toBe("Même prix : rien à encaisser, rien à rendre."));
+  // (« Même prix » était faux quand le client laisse la différence)
+  test("même prix, ou la différence laissée : rien ne bouge", () => expect(e()).toBe("Rien à encaisser, rien à rendre."));
   test("la nouvelle vaut plus : à encaisser, où et quand", () => {
     expect(e({ a_encaisser_millimes: 60_000 })).toBe("60,000 TND d'écart de prix, à encaisser à la livraison.");
     expect(e({ a_encaisser_millimes: 60_000, mode_livraison: "retrait" })).toBe("60,000 TND d'écart de prix, à encaisser au retrait.");
@@ -39,21 +40,25 @@ describe("l'écart de prix d'un échange", () => {
     expect(e({ rendu: especes, sur_place: true, mode_livraison: "retrait" })).toBe("20,000 TND d'écart rendus au client en espèces.");
     // À domicile, c'est le livreur qui remet l'argent (Slim S018).
     expect(e({ rendu: especes })).toBe("20,000 TND d'écart à rendre au client : le livreur les lui remet en livrant, en espèces.");
-    expect(e({ rendu: especes, statut: "livree" })).toBe("20,000 TND d'écart rendus au client en espèces, par le livreur : déduits de ce qu'il vous doit.");
+    expect(e({ rendu: especes, statut: "livree" })).toBe("20,000 TND d'écart rendus au client en espèces, par le livreur : il vous en doit d'autant moins.");
     expect(e({ rendu: { montant_millimes: 20_000, mode: "avoir", code: "AVOIR-1" } })).toBe("20,000 TND d'écart rendus au client en avoir (code AVOIR-1).");
     expect(e({ rendu: { montant_millimes: 20_000, mode: "autre", code: null } })).toBe("20,000 TND d'écart rendus au client .");
     expect(e({ offert_millimes: 15_000 })).toBe("L'écart de prix (15,000 TND) est offert : rien à encaisser.");
   });
-  test("il règle plus tard : l'écart se déduit de ce qu'il doit, on ne rend que de l'argent reçu", () => {
+  test("il règle plus tard : l'écart se déduit de ce qu'il doit", () => {
     expect(e({ rendu: { montant_millimes: 57_000, mode: "deduit", code: null }, statut: "livree", sur_place: true, mode_livraison: "retrait" }))
-      .toBe("57,000 TND d'écart déduits de ce qu'il doit encore sur la commande d'origine.");
-    expect(modesDeRendre(null)).toEqual(["especes", "virement", "avoir"]);
-    expect(modesDeRendre({ du_millimes: 107_000, regle_millimes: 0, par_avoir_millimes: 0 }, 57_000)).toEqual(["deduit"]);
-    expect(modesDeRendre({ du_millimes: 77_000, regle_millimes: 0, par_avoir_millimes: 30_000 })).toEqual(["deduit", "avoir"]);
-    expect(modesDeRendre({ du_millimes: 67_000, regle_millimes: 40_000, par_avoir_millimes: 0 })).toEqual(["deduit", "especes", "virement", "avoir"]);
-    // Plus que ce qu'il doit : la somme entière ne se déduit pas.
-    expect(modesDeRendre({ du_millimes: 27_000, regle_millimes: 80_000, par_avoir_millimes: 0 }, 57_000)).toEqual(["especes", "virement", "avoir"]);
-    expect(modesDeRendre({ du_millimes: 0, regle_millimes: 107_000, par_avoir_millimes: 0 })).toEqual(["especes", "virement", "avoir"]);
+      .toBe("57,000 TND d'écart, déduits de ce qu'il devait sur la commande d'origine.");
+    // Il en avait réglé une partie : le reste seul lui est rendu.
+    const mixte = { montant_millimes: 57_000, deduit_millimes: 27_000, mode: "especes", code: null };
+    expect(e({ rendu: mixte, statut: "livree", sur_place: true, mode_livraison: "retrait" })).toBe("57,000 TND d'écart : 27,000 TND déduits de ce qu'il devait sur la commande d'origine, 30,000 TND rendus au client en espèces.");
+    expect(aRemettre({ rendu: mixte, mode_livraison: "domicile" })).toBe(30_000);
+  });
+  test("un compte professionnel : l'écart de plus suit ses conditions, jamais « encaissé »", () => {
+    const plus = (regle: number, reste: number, x: object = {}) => e({ a_encaisser_millimes: 43_000, statut: "livree", reglement: { moyen: "virement", delai: 30, echeance_le: "2027-01-23", regle_millimes: regle, reste_millimes: reste }, ...x });
+    expect(plus(0, 43_000)).toBe("43,000 TND d'écart de prix, à régler par virement, avant le 23 janvier 2027.");
+    expect(plus(43_000, 0)).toBe("43,000 TND d'écart de prix, réglés par virement.");
+    expect(plus(0, 0)).toBe("43,000 TND d'écart de prix, qu'il ne doit plus.");
+    expect(plus(0, 43_000, { statut: "annulee" })).toBe("43,000 TND d'écart de prix, qu'il n'a plus à régler.");
   });
 });
 
