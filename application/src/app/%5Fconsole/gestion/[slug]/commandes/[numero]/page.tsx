@@ -53,7 +53,7 @@ import { formatePrix } from "@/lib/prix";
 import { partsEchange } from "@/lib/rendu";
 import { canal as canalDe } from "@/lib/gestion/saisie";
 import { jourArrivage } from "@/lib/gestion/arrivages";
-import type { EtatEchange } from "@/lib/gestion/echange";
+import { enChemin, type EtatEchange } from "@/lib/gestion/echange";
 import { contactChange } from "@/lib/contact-change";
 import { PEUT_SAISIR } from "@/lib/gestion/saisie";
 import { factureGarde } from "@/lib/gestion/facture-ou";
@@ -355,6 +355,7 @@ const ENVOI = /^(Envoyé|Reçu à [^:]+|Prise à [^:]+|Réception défaite|Envoi
 const DEBUTS_ECHANGE: [string, string][] = [
   ["Le livreur va reprendre ", "Pièce à reprendre chez le client"], ["Le livreur ne passe plus ", "Reprise annulée"],
   ["Retour du client : ", "Retour du client"], ["Retour annulé ", "Retour annulé"],
+  ["Déduit de ce qu'il devait : ", "Déduit de ce qu'il devait"], ["De nouveau à régler : ", "De nouveau à régler"],
   ["Échange : ", "Pièce échangée"], ["Échange annulé ", "Échange annulé"], ["Échange refusé ", "Échange refusé à la porte"], ["Pièce de l'échange ", "Pièce de l'échange"],
 ];
 const debutEchange = (c: string | null) => DEBUTS_ECHANGE.find(([d]) => c?.startsWith(d)) ?? null;
@@ -627,7 +628,7 @@ export default async function FicheCommande({
       le: e.le,
       texte: libelleEvenement(e, retrait, { ...f, echange: estEchange !== null, rien: f.total_millimes === 0 || payeeEnLigne }),
       detail: e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT) ? e.commentaire.slice(CORRIGEE_PAR_LE_CLIENT.length)
-        : e.commentaire?.startsWith(LIEU_CHANGE) ? e.commentaire.slice(LIEU_CHANGE.length) : e.commentaire?.replace(REGLEMENT, "").replace(ENVOI, "").replace(/^Contact corrigé : (.*)$/, (_, x: string) => contactChange(x)).replace(CHANGE, "").replace(/^Retour du client : /, "") ?? null,
+        : e.commentaire?.startsWith(LIEU_CHANGE) ? e.commentaire.slice(LIEU_CHANGE.length) : e.commentaire?.replace(REGLEMENT, "").replace(ENVOI, "").replace(/^Contact corrigé : (.*)$/, (_, x: string) => contactChange(x)).replace(CHANGE, "").replace(/^(Retour du client|Déduit de ce qu'il devait|De nouveau à régler) : /, "") ?? null,
       // Sans auteur : la commande passée par l'acheteur, ou un geste du système.
       auteur: e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT) ? "le client" : nomDe(e.auteur) ?? (e.avant === null ? (f.origine === "vitrine" ? "boutique en ligne" : "saisie") : "système"),
       cle: `e-${e.le}`,
@@ -945,7 +946,7 @@ export default async function FicheCommande({
 
         <div className="grille-2 bo-fiche">
           <div className="pile bo-fiche-principal">
-            {estEchange ? <CarteEchange e={estEchange} slug={slug} peutRanger={peut(role, LIVRER)} peutAnnuler={peut(role, PEUT_SAISIR)} peutRegler={peut(role, REGLER)} /> : null}
+            {estEchange ? <CarteEchange e={estEchange} slug={slug} peutRanger={peut(role, LIVRER)} peutAnnuler={peut(role, PEUT_SAISIR)} /> : null}
             {/* ---------------- Le geste du moment ---------------- */}
             {aConfirmer ? (
               <section className="carte bo-action" aria-labelledby="action-titre">
@@ -1342,10 +1343,10 @@ export default async function FicheCommande({
                 ) : null}
                 {colisPerdu ? <p className="bo-action-aide">Colis perdu, constaté {quand(colisPerdu, maintenant)} : ses pièces n&apos;ont pas été remises en stock.</p> : null}
                 {echange?.echanges.length ? (
-                  <EchangesFaits echanges={echange.echanges} slug={slug} ici={f.numero} peutRanger={peut(role, LIVRER)} peutAnnuler={peut(role, PEUT_SAISIR)} peutRegler={peut(role, REGLER)} />
+                  <EchangesFaits echanges={echange.echanges} slug={slug} ici={f.numero} peutRanger={peut(role, LIVRER)} peutAnnuler={peut(role, PEUT_SAISIR)} />
                 ) : null}
                 {echangeable && echange && retoursClient ? (
-                  <EchangeClient key={retoursClient.lignes.map((l) => l.retournees).join()} slug={slug} numero={f.numero} etat={echange} prenom={prenom} peutRegler={peut(role, REGLER)} souhait={souhait}
+                  <EchangeClient key={retoursClient.lignes.map((l) => l.retournees).join()} slug={slug} numero={f.numero} etat={echange} prenom={prenom} souhait={souhait}
                     lignes={retoursClient.lignes.filter((l) => l.quantite > l.retournees).map((l) => ({ ligne_id: l.ligne_id, nom: l.nom, libelle: l.libelle, reste: l.quantite - l.retournees, en_catalogue: l.en_catalogue }))} />
                 ) : null}
                 {reprise ? (
@@ -1353,8 +1354,8 @@ export default async function FicheCommande({
                     quand={quand(reprise.cree_le, maintenant)} peutAnnuler={peut(role, PEUT_SAISIR)} />
                 ) : null}
                 {retoursClient ? (
-                  <RetourClient action={action} slug={slug} a={{ prenom, telephone: f.contact.telephone, boutique: boutique.nom }} numero={f.numero} retours={{ ...retoursClient, retours: retoursClient.retours.map((x) => ({ ...x, auteur: nomDe(x.auteur) })), remboursements: retoursClient.remboursements.map((x) => ({ ...x, auteur: nomDe(x.auteur) })) }} peutRetourner={peut(role, LIVRER)} peutRegler={peut(role, REGLER)} annulable={retourAnnulable}
-                    demandees={demandeesARendre} reprise={reprise}
+                  <RetourClient action={action} a={{ prenom, telephone: f.contact.telephone, boutique: boutique.nom }} numero={f.numero} retours={{ ...retoursClient, retours: retoursClient.retours.map((x) => ({ ...x, auteur: nomDe(x.auteur) })), remboursements: retoursClient.remboursements.map((x) => ({ ...x, auteur: nomDe(x.auteur) })) }} peutRetourner={peut(role, LIVRER)} annulable={retourAnnulable}
+                    demandees={demandeesARendre} reprise={reprise} aPorter={enChemin(echange?.echanges)}
                     erreur={messages.geste === "retour" ? messages.erreur ?? null : null} />
                 ) : null}
                 {peutReprendre && retoursClient ? (

@@ -61,7 +61,7 @@ export function EnvoyerReprendre({ action, retours, demandees, prenom, erreur }:
   if (!retours.possible || !lignes.length) return null;
   const revient = (l: (typeof lignes)[number]) => Math.min(demandees?.[l.ligne_id] ?? (!demandees && lignes.length === 1 ? 1 : 0), l.quantite - l.retournees);
   // Il doit encore, ou n'a rien donné : le livreur ne part pas avec de l'argent, le compte se fait à son retour.
-  const peutRemettre = !retours.rendre?.du_millimes && !retours.rendre?.origine && modesDeRendre(retours.rendre).includes("especes");
+  const peutRemettre = !retours.rendre?.du_millimes && modesDeRendre(retours.rendre).includes("especes");
   const plafond = Math.min(retours.valeur_millimes - retours.rembourse_millimes, plafondRendu(retours.rendre) ?? Infinity);
   const surMontant = Boolean(peutRemettre && erreur && /montant|rend|réglé/i.test(erreur));
   return (
@@ -72,7 +72,7 @@ export function EnvoyerReprendre({ action, retours, demandees, prenom, erreur }:
         {erreur && !surMontant ? <p className="message message-erreur" role="alert">{erreur}</p> : null}
         <p className="aide">Le livreur passe chez {prenom}, reprend la pièce et n&apos;en apporte pas d&apos;autre. Rien ne change dans le stock ni dans vos chiffres avant son retour.</p>
         {demandees ? <p className="aide"><b>Rempli d&apos;après sa rétractation</b> : corrigez si autre chose revient.</p> : null}
-        {peutRemettre ? null : <p className="aide">{retours.rendre?.du_millimes ? `Il doit encore ${formatePrix(retours.rendre.du_millimes)} sur cette commande : le livreur ne lui remet pas d'argent, vous faites le compte à son retour.` : "Le livreur ne lui remet pas d'argent : vous voyez à son retour ce qui lui revient."}</p>}
+        {peutRemettre ? null : <p className="aide">{retours.rendre?.du_millimes ? `Il vous doit encore ${formatePrix(retours.rendre.du_millimes)} : le livreur ne lui remet pas d'argent, vous faites le compte à son retour.` : "Le livreur ne lui remet pas d'argent : vous voyez à son retour ce qui lui revient."}</p>}
         <ul className="bo-retour-lignes" role="list">
           {lignes.map((l) => {
             const max = l.quantite - l.retournees;

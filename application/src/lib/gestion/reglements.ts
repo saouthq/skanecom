@@ -40,7 +40,10 @@ export type ReglementsDus = {
 export type ReglementDeCommande = {
   actif: boolean; pro: boolean; client: Reglement | null; a_echeance: boolean;
   moyen: Moyen | null; delai: number | null; echeance_le: string | null;
-  total_millimes: number; rembourse_millimes: number; regle_millimes: number; reste_millimes: number | null; retard_jours: number | null;
+  total_millimes: number;
+  /** Ce qui a été déduit de sa dette ici ; et ce qui lui a été rendu, sorti de la caisse, viré ou en avoir. */
+  deduit_millimes: number; rendu_millimes: number;
+  regle_millimes: number; reste_millimes: number | null; retard_jours: number | null;
   reglements: (ReglementRecu & { entier_millimes: number })[];
 };
 /** Ce qu'un client doit, livré (private.du_par_client). */

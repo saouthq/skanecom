@@ -4274,7 +4274,7 @@ if (section("7")) {
     verifie(f?.paiements?.some((p) => p.id === `remb-${r?.id}` && p.montant === `-${ligne?.prixUnitaireTTC}` && p.mode === "especes") && f?.reste === "0.000",
       `l'argent rendu en espèces y est noté ; la facture reste soldée (reste ${f?.reste})`);
     await capture(page, "gestion-skanfact-avoir-retour");
-    verifie((await page.locator(".bo-retour-annuler").innerText()).includes("ne s'annule plus : Son avoir est déjà parti chez SkanFact"),
+    verifie((await page.locator(".bo-retour-annuler").innerText()).includes("ne s'annule plus : son avoir est déjà parti chez SkanFact"),
       "l'avoir parti : le retour ne s'annule plus, la fiche dit pourquoi");
   });
 

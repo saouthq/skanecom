@@ -1874,6 +1874,9 @@ export const fr = {
       avoir: (montant: string, code: string | null) => `${montant} réglés avec un avoir${code ? ` (${code})` : ""}.`,
       rienNeReste: "Rien ne reste à régler.",
       regle: (par: string) => `Réglée ${par}.`,
+      // Une pièce rapportée ou un écart d'échange avant la facture : déjà déduits de ce qu'il devait.
+      regleEtDeduit: (montant: string, par: string) => `${montant} réglés ${par}, le reste déduit.`,
+      resteUneFoisDeduit: (reste: string, quand: string, deduit: string) => `Reste ${reste} ${quand}, ${deduit} déjà déduits.`,
       enLigne: "Payée en ligne.",
       enLigneAttendu: "À payer en ligne.",
       auMagasin: (par: string) => `Payée au magasin, ${par}.`,

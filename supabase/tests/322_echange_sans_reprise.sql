@@ -7,7 +7,7 @@
 begin;
 \ir outils.psql
 
-select plan(44);
+select plan(46);
 
 create function tests.indice(p_sql text) returns text language plpgsql as $$
 declare v_indice text;
@@ -137,6 +137,14 @@ select is((select issue from pg_temp.demande('veut_60')), 'acceptee', 'échangé
 reset role;
 select is((select private.demandes_pour_acheteur(c) #> array['echange_possible', 'restes', tests.id('l_housse')::text] from public.commandes c where c.id = tests.id('hajer')), '1'::jsonb, 'il lui reste une housse à échanger');
 select is(tests.indice($$ update public.commande_retours set gardee = true where attendue and commande_id = tests.id('hajer') $$) is null, false, 'gardée et attendue à la fois : impossible');
+
+-- Le SMS du départ ne demande l'autre pièce que si le livreur l'attend.
+insert into public.reglages (boutique_id, cle, valeur) values (tests.id('A'), 'commande.messages_client', '"sms"') on conflict (boutique_id, cle) do update set valeur = excluded.valeur;
+select pg_temp.vers(pg_temp.de('partiel'), 'expediee');
+select pg_temp.vers(pg_temp.de('taille'), 'expediee');
+create temp table envoyes on commit drop as select m from jsonb_array_elements(public.messages_commandes_file(tests.id('A'), 50)) m where m ->> 'evenement' = 'expediee';
+select is((select m #> '{commande,a_rendre}' from envoyes where m #>> '{commande,numero}' = pg_temp.de('partiel')), 'false'::jsonb, 'elle garde l''assiette cassée : le SMS ne lui demande rien');
+select is((select m #> '{commande,a_rendre}' from envoyes where m #>> '{commande,numero}' = pg_temp.de('taille')), 'true'::jsonb, 'sa housse 50, le livreur la reprend : le SMS le dit');
 select ok(not has_function_privilege('anon', 'public.gestion_echanger(uuid, text, text, jsonb, jsonb, text, text, jsonb, jsonb, boolean, bigint, bigint)', 'execute'), 'le visiteur n''échange rien');
 select ok(not has_function_privilege('authenticated', 'private.echange_pour_acheteur(public.commandes)', 'execute')
       and not has_function_privilege('authenticated', 'private.demandes_pour_acheteur(public.commandes)', 'execute'), 'les lectures du client restent fermées');

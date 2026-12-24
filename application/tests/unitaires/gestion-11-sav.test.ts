@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   ETAPES_SAV, ISSUES_REFUS, ISSUES_RESOLUE, LIBELLES_STATUT_SAV, PEUT_TRAITER_SAV, direFait, erreurSav, etapeSavDe, libelleIssue, messageSav,
-  modesAuSav, valeurAuSav,
+  modeDepart, modesAuSav, valeurAuSav,
 } from "@/lib/gestion/sav";
 
 /* Le service après-vente : qui traite une demande, ses étapes, comment elle
@@ -11,6 +11,21 @@ describe("PEUT_TRAITER_SAV : qui traite une demande", () => {
   test("la direction, les appels et la préparation ; jamais la lecture seule", () => {
     expect(PEUT_TRAITER_SAV).toEqual(["proprietaire", "admin", "confirmateur", "preparateur"]);
     expect(PEUT_TRAITER_SAV).not.toContain("lecture");
+  });
+});
+
+describe("ce qui est proposé d'office quand on rembourse", () => {
+  const tous: [string, string][] = [["especes", "En espèces"], ["virement", "Par virement"], ["avoir", "En avoir"]];
+  test("déjà fait sur la commande, sinon le premier qui convient à la somme", () => {
+    expect(modeDepart([["deja", "Déjà remboursé"], ...tous], ["especes"])).toBe("deja");
+    expect(modeDepart(tous, ["avoir"])).toBe("avoir");
+    expect(modeDepart(tous, [])).toBe("especes");
+  });
+  // Tout ce qu'il avait donné était déjà ressorti : la fiche de la demande répondait par une erreur 500.
+  test("rien à rendre : aucun choix, et la page s'ouvre", () => {
+    const r = { faits: [], rendre: { du_millimes: 0, dettes: [], recu_millimes: 0, argent_millimes: 0 } };
+    expect(modesAuSav(r as never)).toEqual([]);
+    expect(modeDepart(modesAuSav(r as never), [])).toBe("");
   });
 });
 
@@ -99,7 +114,7 @@ describe("erreurSav : le refus de la base, pour l'équipe", () => {
 
 describe("« Remboursé » : ce que la fiche propose", () => {
   const r = { reste: 1, quantite: 1, prix_millimes: 189000, valeur_millimes: 189000, max_millimes: 196000, rendre: null as Parameters<typeof modesAuSav>[0]["rendre"], faits: [] };
-  const plusTard = (x: Partial<NonNullable<typeof r.rendre>>) => ({ du_millimes: 0, regle_millimes: 0, par_avoir_millimes: 0, recu_millimes: 0, origine: null, ...x });
+  const plusTard = (x: Partial<NonNullable<typeof r.rendre>>) => ({ du_millimes: 0, dettes: [], recu_millimes: 0, argent_millimes: x.recu_millimes ?? 0, ...x });
   const cles = (x: Partial<typeof r> & { faits?: Parameters<typeof modesAuSav>[0]["faits"] }) => modesAuSav({ ...r, ...x }).map(([c]) => c);
   const fait = { quantite: 1, remis_en_stock: false, mode: "especes", montant_millimes: 50000, le: "2027-01-04T09:00:00Z", autres: false };
 
@@ -109,11 +124,11 @@ describe("« Remboursé » : ce que la fiche propose", () => {
 
   test("à échéance : on déduit d'abord, on ne rend que de l'argent reçu", () => {
     expect(cles({ rendre: plusTard({ du_millimes: 58000 }) })).toEqual(["deduit"]);
-    expect(cles({ rendre: plusTard({ du_millimes: 38000, par_avoir_millimes: 20000, recu_millimes: 20000 }) })).toEqual(["deduit", "avoir"]);
+    expect(cles({ rendre: plusTard({ du_millimes: 38000, recu_millimes: 20000, argent_millimes: 0 }) })).toEqual(["deduit", "avoir"]);
     // Réglée en partie : ce qu'il doit se déduit, et le reste lui est rendu, dans le même geste.
-    const enPartie = modesAuSav({ ...r, rendre: plusTard({ du_millimes: 8000, regle_millimes: 50000, recu_millimes: 50000 }) });
+    const enPartie = modesAuSav({ ...r, rendre: plusTard({ du_millimes: 8000, recu_millimes: 50000 }) });
     expect(enPartie).toEqual([["deduit", "Déduit de ce qu'il doit encore"], ["especes", "Déduit, et le reste en espèces"], ["virement", "Déduit, et le reste par virement"], ["avoir", "Déduit, et le reste en avoir"]]);
-    expect(cles({ rendre: plusTard({ regle_millimes: 58000, recu_millimes: 58000 }) })).toEqual(["especes", "virement", "avoir"]);
+    expect(cles({ rendre: plusTard({ recu_millimes: 58000 }) })).toEqual(["especes", "virement", "avoir"]);
   });
 
   test("déjà remboursé sur la commande : proposé d'abord ; un échange ne compte pas", () => {

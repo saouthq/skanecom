@@ -21,14 +21,13 @@ import {
   direFait,
   libelleIssue,
   messageSav,
-  modesAuSav,
+  modeDepart, modesAuSav,
   valeurAuSav,
   type RetourSav,
   type StatutSav,
   PEUT_TRAITER_SAV,
 } from "@/lib/gestion/sav";
-import { compteDuRendu, modesDeRendre, plafondRendu, sortiDe } from "@/lib/gestion/rendre";
-import { REGLER } from "@/lib/gestion/roles";
+import { compteDuRendu, modesDeRendre, parAvoirDe, plafondRendu, sortiDe } from "@/lib/gestion/rendre";
 import { PEUT_SAISIR } from "@/lib/gestion/saisie";
 import { dateFr } from "@/lib/dates";
 
@@ -91,12 +90,12 @@ function libelleEvenement(e: Fiche["historique"][number]): string {
 
 /** « Remboursé » : combien, comment, et si la pièce se revend. Montré par la feuille de style quand la
  *  réponse est cochée (sans JavaScript) ; un navigateur qui ne sait pas le faire le montre toujours. */
-function ArgentRendu({ r, quantite, slug, commande, peutRegler }: { r: RetourSav; quantite: number; slug: string; commande: string; peutRegler: boolean }) {
-  const modes = modesAuSav(r);
+function ArgentRendu({ r, quantite }: { r: RetourSav; quantite: number }) {
   const pieces = Math.min(Math.max(quantite, 1), Math.max(r.reste, 1));
   const propose = valeurAuSav(r, quantite);
-  const convient: string[] = modesDeRendre(r.rendre, propose || null);
-  const depart = modes[0][0] === "deja" ? "deja" : modes.find(([c]) => convient.includes(c))?.[0] ?? modes[0]?.[0] ?? "";
+  const modes = modesAuSav(r, propose);
+  const parAvoir = parAvoirDe(r.rendre, r.par_avoir_millimes);
+  const depart = modeDepart(modes, modesDeRendre(r.rendre, propose || null));
   if (r.reste <= 0) {
     return (
       <div className="sav-argent">
@@ -108,7 +107,7 @@ function ArgentRendu({ r, quantite, slug, commande, peutRegler }: { r: RetourSav
   }
   // Tout ce qu'il avait donné est déjà ressorti.
   if (!modes.length) {
-    return <div className="sav-argent"><PhraseDuCompte c={compteDuRendu(r.rendre, propose, commande) ?? { refuse: false, origine: null, texte: "Il n'y a rien à lui rendre sur cette commande." }} slug={slug} peutRegler={peutRegler} /></div>;
+    return <div className="sav-argent"><PhraseDuCompte c={compteDuRendu(r.rendre, propose) ?? { refuse: false, texte: "Il n'y a rien à lui rendre sur cette commande." }} /></div>;
   }
   return (
     <div className="sav-argent">
@@ -136,10 +135,10 @@ function ArgentRendu({ r, quantite, slug, commande, peutRegler }: { r: RetourSav
           <input type="checkbox" name="remettre" /> <span>La pièce se revend : la remettre au stock</span>
         </label>
       ) : null}
-      <CompteRendu rendre={r.rendre ?? null} commande={commande} slug={slug} peutRegler={peutRegler} montant="montant_rendu" mode="mode_remboursement" depart={{ montant: propose, mode: depart }} />
+      <CompteRendu rendre={r.rendre ?? null} montant="montant_rendu" mode="mode_remboursement" depart={{ montant: propose, mode: depart }} />
       <p className="aide" id="sav-argent-aide">
         {pieces > 1 ? `Vendue ${formateMontant(r.prix_millimes)} TND la pièce. ` : ""}
-        {r.par_avoir_millimes > 0 && modes.length > 1 ? `Il en a réglé ${formateMontant(r.par_avoir_millimes)} TND avec un avoir : rendez plutôt cette part en avoir. ` : ""}
+        {parAvoir > 0 && modes.length > 1 ? `Il en a réglé ${formateMontant(parAvoir)} TND avec un avoir : rendez plutôt cette part en avoir. ` : ""}
         Le retour s&apos;inscrit tout seul sur la commande, et la somme sort de vos chiffres.
       </p>
     </div>
@@ -180,7 +179,7 @@ function Remplacer({ vers }: { vers: string }) {
 }
 
 /** Les deux façons de clore, pliées : on ouvre celle qui s'applique. Une erreur rouvre la sienne, le message dedans. */
-function Clore({ action, statut, retour, quantite, slug, commande, peutRegler, erreur }: { action: string; statut: StatutSav; retour: RetourSav | null; quantite: number; slug: string; commande: string; peutRegler: boolean;
+function Clore({ action, statut, retour, quantite, erreur }: { action: string; statut: StatutSav; retour: RetourSav | null; quantite: number;
   erreur: { geste: string; issue: string | null; message: string } | null }) {
   const rate = (geste: string) => (erreur?.geste === geste ? erreur : null);
   return (
@@ -199,7 +198,7 @@ function Clore({ action, statut, retour, quantite, slug, commande, peutRegler, e
               </label>
             ))}
           </fieldset>
-          {retour ? <ArgentRendu r={retour} quantite={quantite} slug={slug} commande={commande} peutRegler={peutRegler} /> : null}
+          {retour ? <ArgentRendu r={retour} quantite={quantite} /> : null}
           <div className="champ">
             <label htmlFor="note-resolue">Note pour l&apos;équipe <span className="facultatif">(obligatoire pour « Autre »)</span></label>
             <input id="note-resolue" name="note" maxLength={1000} placeholder="Roue changée, rendue au client le 3 octobre" />
@@ -351,7 +350,7 @@ export default async function FicheSav({
                     </form>
                     {remplacable ? <Remplacer vers={remplacer} /> : null}
                     <p className="ui-etiquette sav-ou">Ou la clore tout de suite</p>
-                    <Clore action={action} statut={f.statut} retour={f.retour} quantite={f.quantite} slug={slug} commande={f.commande.numero} peutRegler={REGLER.includes(boutique.role)} erreur={rateClore} />
+                    <Clore action={action} statut={f.statut} retour={f.retour} quantite={f.quantite} erreur={rateClore} />
                   </>
                 ) : (
                   <p className="bo-action-aide">Le traitement revient au propriétaire, à l&apos;administrateur, à la confirmation ou à la préparation.</p>
@@ -381,7 +380,7 @@ export default async function FicheSav({
                   <>
                     {remplacable ? <Remplacer vers={remplacer} /> : null}
                     <p className="bo-action-aide">Une fois le problème réglé (ou la demande écartée), dites comment : le client le lit sur son compte.</p>
-                    <Clore action={action} statut={f.statut} retour={f.retour} quantite={f.quantite} slug={slug} commande={f.commande.numero} peutRegler={REGLER.includes(boutique.role)} erreur={rateClore} />
+                    <Clore action={action} statut={f.statut} retour={f.retour} quantite={f.quantite} erreur={rateClore} />
                   </>
                 ) : (
                   <p className="bo-action-aide">Le traitement revient au propriétaire, à l&apos;administrateur, à la confirmation ou à la préparation.</p>

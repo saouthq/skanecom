@@ -76,8 +76,8 @@ export function phraseEcart(e: Pick<EchangeLu, "a_encaisser_millimes" | "frais_l
   }
   if (e.rendu) {
     const deduit = deduitDe(e.rendu);
-    if (!sortiDe(e.rendu)) return `${formatePrix(deduit)} d'écart, déduits de ce qu'il devait sur la commande d'origine.`;
-    const somme = deduit > 0 ? `${formatePrix(e.rendu.montant_millimes)} d'écart : ${formatePrix(deduit)} déduits de ce qu'il devait sur la commande d'origine, ${formatePrix(sortiDe(e.rendu))}` : `${formatePrix(sortiDe(e.rendu))} d'écart`;
+    if (!sortiDe(e.rendu)) return `${formatePrix(deduit)} d'écart, déduits de ce qu'il devait.`;
+    const somme = deduit > 0 ? `${formatePrix(e.rendu.montant_millimes)} d'écart : ${formatePrix(deduit)} déduits de ce qu'il devait, ${formatePrix(sortiDe(e.rendu))}` : `${formatePrix(sortiDe(e.rendu))} d'écart`;
     if (e.rendu.mode === "especes" && e.mode_livraison === "domicile" && !["livree", "annulee", "refusee"].includes(e.statut)) return `${somme} à rendre au client : le livreur les lui remet en livrant, en espèces.`;
     if (e.rendu.mode === "especes" && e.mode_livraison === "domicile" && e.statut === "livree") return `${somme} rendus au client en espèces, par le livreur : il vous en doit d'autant moins.`;
     return `${somme} rendus au client ${RENDU_PAR[e.rendu.mode] ?? ""}${e.rendu.code ? ` (code ${e.rendu.code})` : ""}.`;
@@ -90,6 +90,10 @@ export function phraseEcart(e: Pick<EchangeLu, "a_encaisser_millimes" | "frais_l
 /** Ce que le livreur remet au client en portant l'échange : l'écart, quand il est rendu en espèces à la porte. */
 export const aRemettre = (e: Pick<EchangeLu, "rendu" | "mode_livraison"> | undefined): number =>
   e?.rendu?.mode === "especes" && e.mode_livraison === "domicile" ? sortiDe(e.rendu) : 0;
+
+/** L'écart que des livreurs portent encore : pas rendu tant que l'échange n'est pas livré. */
+export const enChemin = (echanges: Pick<EchangeLu, "rendu" | "mode_livraison" | "statut">[] | null | undefined): number =>
+  (echanges ?? []).filter((e) => !["livree", "annulee", "refusee"].includes(e.statut)).reduce((s, e) => s + aRemettre(e), 0);
 
 /** Où en est la pièce que le client rend. */
 export function etatPieceRendue(p: PieceRendue, statut: string): string {

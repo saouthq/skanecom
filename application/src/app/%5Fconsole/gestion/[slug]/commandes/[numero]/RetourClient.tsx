@@ -7,7 +7,7 @@ import { formateMontant, valeurRendue, type LigneRendue } from "@/lib/prix";
 import { Liste } from "@/components/console/Liste";
 import { RAISONS_RETOUR } from "@/lib/gestion/retours";
 import { dateFr } from "@/lib/dates";
-import { deduitDe, direRendu, libelleRendre, modesDeRendre, plafondRendu, sortiDe, type PeutRendre } from "@/lib/gestion/rendre";
+import { choixDeRendre, deduitDe, direRendu, libelleRendre, modesDeRendre, parAvoirDe, plafondRendu, sortiDe, type PeutRendre } from "@/lib/gestion/rendre";
 import type { Reprise } from "@/lib/gestion/reprise";
 
 /* ============================================================================
@@ -104,18 +104,17 @@ function AnnulerRetour({ action, a }: { action: string; a: RetourAnnulable }) {
   );
 }
 
-export function RetourClient({ action, slug, retours, peutRetourner, a, numero, peutRegler, annulable = null, erreur = null, demandees: souhaitees = null, reprise = null }: { action: string; slug: string; retours: RetoursCommande; peutRetourner: boolean;
-  /** Noter un règlement (la vente d'origine d'un échange) : la direction, la comptabilité. */
-  peutRegler: boolean;
+export function RetourClient({ action, retours, peutRetourner, a, numero, annulable = null, erreur = null, demandees: souhaitees = null, reprise = null, aPorter = 0 }: { action: string; retours: RetoursCommande; peutRetourner: boolean;
   /** À qui envoyer l'avoir, et pour quelle commande. */
   a: AQui; numero: string;
   /** Ce que le client a demandé de rendre en se rétractant (ligne → pièces) : le formulaire s'ouvre rempli (bêta, Hajer H031). */
   demandees?: Record<string, number> | null;
   /** Le livreur est allé la reprendre (…_reprise) : les pièces, le motif et l'argent remis sont déjà connus. */
-  reprise?: Reprise | null; annulable?: RetourAnnulable | null; erreur?: string | null }) {
+  reprise?: Reprise | null;
+  /** L'écart d'un échange pas encore livré : le livreur le remettra au client (lib/gestion/echange.ts, enChemin). */
+  aPorter?: number; annulable?: RetourAnnulable | null; erreur?: string | null }) {
   const restantes = retours.lignes.filter((l) => l.quantite - l.retournees > 0);
   const demandees = reprise ? Object.fromEntries(reprise.pieces.map((p) => [p.ligne_id, p.quantite])) : souhaitees;
-  const parAvoir = retours.par_avoir_millimes ?? 0;
   const resteARendre = retours.valeur_millimes - retours.rembourse_millimes;
   const revenues = retours.retours.filter((r) => !r.echange);
   const rendus = retours.remboursements.filter((r) => !r.echange && (r.montant_millimes > 0 || r.mode === "echange"));
@@ -124,8 +123,7 @@ export function RetourClient({ action, slug, retours, peutRetourner, a, numero, 
   const dernieres = retours.remboursements.filter((r) => r.mode === "especes" && r.montant_millimes > 0).sort((x, y) => y.le.localeCompare(x.le))[0];
   const peut = retours.rendre ?? null;
   const du = peut?.du_millimes ?? 0;
-  const permis = modesDeRendre(peut);
-  const modes: [string, string][] = [...permis.map((m): [string, string] => [m, libelleRendre(peut, m, REMBOURSER)]), ["aucun", "Rien n'est rendu"]];
+  const parAvoir = parAvoirDe(peut, retours.par_avoir_millimes ?? 0);
   const surMontant = Boolean(erreur && /montant|On ne rend|rendez|réglé|déduisez/i.test(erreur));
   const revient = (l: (typeof restantes)[number]) => Math.min(demandees?.[l.ligne_id] ?? (!demandees && restantes.length === 1 ? 1 : 0), l.quantite - l.retournees);
   // (la valeur d'une ligne est déjà ce qu'il a payé, sa part de la remise en moins)
@@ -133,12 +131,19 @@ export function RetourClient({ action, slug, retours, peutRetourner, a, numero, 
   const valeur = restantes.reduce((s, l) => s + valeurRendue(rendue(l), revient(l)), 0);
   // Un seul article qui revient : sa valeur est proposée, et ce qu'il doit encore s'en déduit (CompteRendu le dit).
   const aRendre = Math.min(valeur, resteARendre);
-  const propose = reprise?.a_rendre_millimes || (permis.length && aRendre > 0 ? aRendre : 0);
+  const propose = reprise?.a_rendre_millimes || (modesDeRendre(peut).length && aRendre > 0 ? aRendre : 0);
+  const permis = choixDeRendre(peut, propose);
+  const modes: [string, string][] = [...permis.map((m): [string, string] => [m, libelleRendre(peut, m, REMBOURSER)]), ["aucun", "Rien n'est rendu"]];
   const depart = (reprise?.a_rendre_millimes && permis.includes("especes") ? "especes" : modesDeRendre(peut, propose || null)[0]) ?? modes[0][0];
-  // (la vente d'origine pas encore réglée : son règlement noté, tout se rend)
-  const auPlus = Math.min(resteARendre, peut?.origine ? Infinity : plafondRendu(peut) ?? Infinity);
+  const auPlus = Math.min(resteARendre, plafondRendu(peut) ?? Infinity);
   const deduits = retours.remboursements.reduce((s, r) => s + deduitDe(r), 0);
-  const sortis = retours.rembourse_millimes - deduits;
+  const porte = Math.min(aPorter, retours.rembourse_millimes - deduits);
+  const sortis = retours.rembourse_millimes - deduits - porte;
+  const dits = [
+    deduits > 0 ? `${formateMontant(deduits)} TND déduits de ce qu'il devait` : "",
+    sortis > 0 ? `${formateMontant(sortis)} TND rendus au client` : "",
+    porte > 0 ? `${formateMontant(porte)} TND à rendre par le livreur` : "",
+  ].filter(Boolean);
   return (
     <div className="bo-retour-client">
       {revenues.length || rendus.length ? (
@@ -182,7 +187,7 @@ export function RetourClient({ action, slug, retours, peutRetourner, a, numero, 
       {annulable ? <AnnulerRetour action={action} a={annulable} /> : null}
       {retours.rembourse_millimes > 0 ? (
         <p className="aide bo-rendu-total">
-          {deduits > 0 ? `${formateMontant(deduits)} TND déduits de ce qu'il devait` : ""}{deduits > 0 && sortis > 0 ? " et " : ""}{sortis > 0 ? `${formateMontant(sortis)} TND rendus au client` : ""} sur {formateMontant(retours.valeur_millimes)} : il reste {formateMontant(resteARendre)} TND dans vos chiffres (tableau de bord, marges, fiche du client).
+          {dits.length > 1 ? `${dits.slice(0, -1).join(", ")} et ${dits.at(-1)}` : dits[0]} sur {formateMontant(retours.valeur_millimes)} : il reste {formateMontant(resteARendre)} TND dans vos chiffres (tableau de bord, marges, fiche du client).
         </p>
       ) : null}
       {peutRetourner && retours.possible && restantes.length ? (
@@ -238,7 +243,7 @@ export function RetourClient({ action, slug, retours, peutRetourner, a, numero, 
                 {surMontant ? <span id="bo-retour-montant-erreur" className="champ-erreur" role="alert">{erreur}</span> : null}
                 <span id="bo-retour-montant-aide" className="aide">{du > 0 ? "" : permis.length > 1 ? "Espèces, virement ou avoir." : permis.length ? "Il l'a réglée avec un avoir : il redevient un avoir." : ""}{parAvoir > 0 && permis.includes("especes") ? ` Il en a réglé ${formateMontant(parAvoir)} TND avec un avoir : rendez plutôt cette part en avoir.` : ""} Laissé de côté quand rien n&apos;est rendu.</span>
               </label>
-              <CompteRendu rendre={peut} slug={slug} peutRegler={peutRegler} montant="montant_rendu" mode="mode_remboursement" depart={{ montant: propose, mode: depart }} />
+              <CompteRendu rendre={peut} ici={numero} montant="montant_rendu" mode="mode_remboursement" depart={{ montant: propose, mode: depart }} />
               {caisses.length && permis.includes("especes") ? (
                 <div className="champ bo-retour-caisse">
                   <label htmlFor="retour-caisse">Les espèces sortent de</label>

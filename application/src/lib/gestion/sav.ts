@@ -4,7 +4,7 @@
    ========================================================================== */
 
 import type { Role } from "@/lib/console/session";
-import { direRendu, libelleRendre, modesDeRendre, type PeutRendre } from "@/lib/gestion/rendre";
+import { choixDeRendre, direRendu, libelleRendre, type PeutRendre } from "@/lib/gestion/rendre";
 import { valeurRendue } from "@/lib/prix";
 
 export type StatutSav = "nouvelle" | "en_cours" | "resolue" | "refusee";
@@ -79,11 +79,17 @@ const RENDRE_AU_SAV = { especes: "En espèces", virement: "Par virement", avoir:
 
 /** Comment rembourser au SAV : ce que la base accepte pour cette commande (gestion_retour_client), le plus juste d'abord.
  *  Une pièce déjà remboursée sur la commande : « Déjà remboursé » vient en premier. */
-export function modesAuSav(r: Pick<RetourSav, "rendre" | "faits">): [string, string][] {
+export function modesAuSav(r: Pick<RetourSav, "rendre" | "faits">, propose = 0): [string, string][] {
   return [
     ...(r.faits.some((x) => x.montant_millimes > 0 && !x.echange) ? [["deja", "Déjà remboursé, noté sur la commande"] as [string, string]] : []),
-    ...modesDeRendre(r.rendre).map((m): [string, string] => [m, libelleRendre(r.rendre, m, RENDRE_AU_SAV)]),
+    ...choixDeRendre(r.rendre, propose).map((m): [string, string] => [m, libelleRendre(r.rendre, m, RENDRE_AU_SAV)]),
   ];
+}
+
+/** Le choix proposé d'office. Aucun, quand il n'y a rien à rendre : la fiche de la demande plantait (dernière relecture de la facture simple). */
+export function modeDepart(modes: [string, string][], convient: readonly string[]): string {
+  if (modes[0]?.[0] === "deja") return "deja";
+  return modes.find(([m]) => convient.includes(m))?.[0] ?? modes[0]?.[0] ?? "";
 }
 
 /** Ce que valent les pièces touchées : leur part entière de la ligne (comme le retour sur la commande), sans dépasser ce

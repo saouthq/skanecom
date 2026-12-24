@@ -750,7 +750,7 @@ await etape("livrée, puis une pièce rendue : l'avoir se propose, le registre e
   await retour.locator("select[name=raison]").selectOption({ index: 1 });
   await retour.getByLabel(/^Montant rendu/).fill("10");
   await t.envoie(escale, retour.getByRole("button", { name: "Enregistrer le retour" }));
-  verifie((await texteDe(carte())).includes("10,000 TND rendus au client"), `la carte le dit : « ${(await texteDe(carte())).slice(0, 170)}… »`);
+  verifie(await attend(async () => (await texteDe(carte())).includes("10,000 TND rendus au client")), `la carte le dit : « ${(await texteDe(carte())).slice(0, 170)}… »`);
   await escale.goto(`${E}/encaissements`, { waitUntil: "networkidle" });
   await clic(escale, escale.getByRole("link", { name: "Factures", exact: true }));
   await escale.waitForURL(/\/encaissements\/factures/);

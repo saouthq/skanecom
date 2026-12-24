@@ -50,8 +50,9 @@ export function PanneauReglement({ r, numero, statut, jour, action, caisse, comm
       </div>
       {r.a_echeance ? (
         <dl className="rg-faits">
-          <div><dt>À régler</dt><dd className="tabular-nums">{formateMontant(Math.max(0, r.total_millimes - r.rembourse_millimes))} TND</dd></div>
+          <div><dt>À régler</dt><dd className="tabular-nums">{formateMontant(Math.max(0, r.total_millimes - r.deduit_millimes))} TND</dd></div>
           <div><dt>Reçu</dt><dd className="tabular-nums">{formateMontant(r.regle_millimes)} TND</dd></div>
+          {!close && r.rendu_millimes > 0 ? <div><dt>Rendu au client</dt><dd className="tabular-nums">{formateMontant(r.rendu_millimes)} TND</dd></div> : null}
           {close ? (r.regle_millimes ? <div className="ec-retard"><dt>À rendre au client</dt><dd className="tabular-nums">{formateMontant(r.regle_millimes)} TND</dd></div> : null)
             : <div><dt>Reste dû</dt><dd className="tabular-nums">{formateMontant(Math.max(0, reste))} TND</dd></div>}
         </dl>

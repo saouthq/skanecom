@@ -3,7 +3,7 @@ import { Icone } from "@/components/console/Icone";
 import { Liste } from "@/components/console/Liste";
 import { etatPieceRendue, phraseEcart, piecesEnClair, type EchangeLu } from "@/lib/gestion/echange";
 import { libelleStatut } from "@/lib/gestion/libelles";
-import { deduitDe, libelleRendre, modesDeRendre, sortiDe } from "@/lib/gestion/rendre";
+import { choixDeRendre, deduitDe, libelleRendre, modesDeRendre, sortiDe } from "@/lib/gestion/rendre";
 import { formateMontant } from "@/lib/prix";
 import { CompteRendu } from "@/components/console/CompteRendu";
 
@@ -40,13 +40,14 @@ function PiecesRendues({ e, slug, ici, peutRanger }: { e: EchangeLu; slug: strin
 }
 
 /** Tout remettre comme avant, ou garder la pièce rendue et rendre l'argent. */
-function SuiteEchange({ e, slug, ici, id, peutRegler }: { e: EchangeLu; slug: string; ici: string; id: string; peutRegler: boolean }) {
+function SuiteEchange({ e, slug, ici, id }: { e: EchangeLu; slug: string; ici: string; id: string }) {
   const chezElle = e.rendues.every((p) => p.attendue || p.gardee);
   // La vente d'origine se règle plus tard : ce qu'il doit se déduit, on ne rend que de l'argent reçu.
-  const modes = modesDeRendre(e.doit);
+  const possible = modesDeRendre(e.doit).length > 0;
   const du = e.doit?.du_millimes ?? 0;
   // Ce que valent les pièces gardées, l'écart déjà rendu en moins.
-  const pieces = modes.length ? e.pieces_millimes ?? 0 : 0;
+  const pieces = possible ? e.pieces_millimes ?? 0 : 0;
+  const modes = choixDeRendre(e.doit, pieces);
   const depart = modesDeRendre(e.doit, pieces || null)[0] ?? "aucun";
   const deduit = e.rendu ? deduitDe(e.rendu) : 0;
   const sorti = e.rendu ? sortiDe(e.rendu) : 0;
@@ -74,7 +75,7 @@ function SuiteEchange({ e, slug, ici, id, peutRegler }: { e: EchangeLu; slug: st
                 <option value="aucun">Rien n&apos;est rendu</option>
               </Liste>
             </label>
-            <CompteRendu rendre={e.doit ?? null} commande={ici === e.origine ? null : e.origine} slug={slug} peutRegler={peutRegler} montant="montant" mode="mode" depart={{ montant: pieces, mode: depart }} />
+            <CompteRendu rendre={e.doit ?? null} ici={ici} montant="montant" mode="mode" depart={{ montant: pieces, mode: depart }} />
           </div>
         </>
       )}
@@ -84,7 +85,7 @@ function SuiteEchange({ e, slug, ici, id, peutRegler }: { e: EchangeLu; slug: st
 }
 
 /** Sur la commande d'échange : d'où elle vient, ce qui revient, l'argent. */
-export function CarteEchange({ e, slug, peutRanger, peutAnnuler, peutRegler }: { e: EchangeLu; slug: string; peutRanger: boolean; peutAnnuler: boolean; peutRegler: boolean }) {
+export function CarteEchange({ e, slug, peutRanger, peutAnnuler }: { e: EchangeLu; slug: string; peutRanger: boolean; peutAnnuler: boolean }) {
   const fini = e.rendues.length === 0;
   return (
     <section className="carte bo-carte-echange" aria-labelledby="t-echange" data-regler={e.a_regler ? "" : undefined}>
@@ -99,12 +100,12 @@ export function CarteEchange({ e, slug, peutRanger, peutAnnuler, peutRegler }: {
       {e.a_regler && peutAnnuler ? (
         <div className="bo-echange-regler">
           <p><b>L&apos;échange n&apos;a pas abouti, et la pièce rendue est chez vous.</b> Dites ce qu&apos;elle devient :</p>
-          <SuiteEchange e={e} slug={slug} ici={e.numero} id="regler-echange" peutRegler={peutRegler} />
+          <SuiteEchange e={e} slug={slug} ici={e.numero} id="regler-echange" />
         </div>
       ) : e.annulable && peutAnnuler ? (
         <details className="bo-pli">
           <summary><Icone nom="croix" /> Annuler l&apos;échange <Icone nom="bas" className="bo-pli-chevron" /></summary>
-          <SuiteEchange e={e} slug={slug} ici={e.numero} id="annuler-echange" peutRegler={peutRegler} />
+          <SuiteEchange e={e} slug={slug} ici={e.numero} id="annuler-echange" />
         </details>
       ) : null}
     </section>
@@ -112,7 +113,7 @@ export function CarteEchange({ e, slug, peutRanger, peutAnnuler, peutRegler }: {
 }
 
 /** Sur la commande d'origine : les échanges faits. */
-export function EchangesFaits({ echanges, slug, ici, peutRanger, peutAnnuler, peutRegler }: { echanges: EchangeLu[]; slug: string; ici: string; peutRanger: boolean; peutAnnuler: boolean; peutRegler: boolean }) {
+export function EchangesFaits({ echanges, slug, ici, peutRanger, peutAnnuler }: { echanges: EchangeLu[]; slug: string; ici: string; peutRanger: boolean; peutAnnuler: boolean }) {
   if (!echanges.length) return null;
   return (
     <ul className="bo-echanges-faits" role="list" aria-label="Échanges">
@@ -131,7 +132,7 @@ export function EchangesFaits({ echanges, slug, ici, peutRanger, peutAnnuler, pe
           {e.a_regler && peutAnnuler ? (
             <div className="bo-echange-regler">
               <p><b>L&apos;échange n&apos;a pas abouti, et la pièce rendue est chez vous.</b> Dites ce qu&apos;elle devient :</p>
-              <SuiteEchange e={e} slug={slug} ici={ici} id={`regler-${e.numero}`} peutRegler={peutRegler} />
+              <SuiteEchange e={e} slug={slug} ici={ici} id={`regler-${e.numero}`} />
             </div>
           ) : null}
         </li>

@@ -52,9 +52,15 @@ const pareil = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
 /** Ce que le livreur demande au client : rien, si l'argent est déjà reçu ou se règle à la boutique (comme sur le bordereau). */
 export const aEncaisser = (c: Pick<ColisTournee, "statut_paiement" | "total" | "reglement">) => (c.statut_paiement === "paye" || c.reglement ? 0 : c.total);
 
-/** Pourquoi il n'y a rien à encaisser : le livreur le redit au client qui demande. */
-const rienAEncaisser = (c: ColisTournee) =>
-  c.statut_paiement === "paye" ? "Déjà payé : rien à encaisser" : c.reglement ? "Il règle la boutique : rien à encaisser" : c.echange ? "Échange : rien à encaisser" : "Rien à encaisser";
+/** Pourquoi il n'y a rien à encaisser. L'échange d'abord : à zéro dinar, le bordereau d'un client professionnel disait « Réglé plus tard ». */
+export type RienAEncaisser = "echange" | "paye" | "plus_tard" | null;
+export const pourquoiRien = (c: Pick<ColisTournee, "statut_paiement" | "total" | "reglement" | "echange">): RienAEncaisser =>
+  c.echange && c.total === 0 ? "echange" : c.statut_paiement === "paye" ? "paye" : c.reglement ? "plus_tard" : null;
+/** … que le livreur redit au client qui demande. */
+const RIEN: Record<Exclude<RienAEncaisser, null>, string> = {
+  echange: "Échange : rien à encaisser", paye: "Déjà payé : rien à encaisser", plus_tard: "Il règle la boutique : rien à encaisser",
+};
+const rienAEncaisser = (c: ColisTournee) => { const p = pourquoiRien(c); return p ? RIEN[p] : "Rien à encaisser"; };
 
 /** Les colis d'une même ville se suivent : le livreur lit sa tournée dans l'ordre où il roule. */
 export function ordreTournee<T extends Pick<ColisTournee, "gouvernorat" | "ville" | "numero">>(colis: T[]): T[] {

@@ -43,6 +43,7 @@ create function pg_temp.pour_client(p_numero text) returns jsonb language sql se
 create function pg_temp.livreur() returns bigint language sql as $$ select (public.gestion_encaissements(tests.id('A')) -> 'a_recevoir' -> 0 ->> 'total_millimes')::bigint $$;
 create function pg_temp.argent() returns text language sql security definer as $$
   select concat_ws('|', a ->> 'livre_millimes', a ->> 'recu_millimes', a ->> 'chez_livreurs_millimes', a ->> 'retenu_millimes') from private.argent_livre(tests.id('A'), now() - interval '60 days', null, null) a $$;
+create function pg_temp.argent_json() returns jsonb language sql security definer as $$ select private.argent_livre(tests.id('A'), now() - interval '60 days', null, null) $$;
 create temp table f (qui text primary key, numero text); grant all on f to authenticated;
 
 select pg_temp.vente('v1');
@@ -90,7 +91,31 @@ insert into f select 'e4', pg_temp.echange('v4', 'especes');
 select public.gestion_expedier(tests.id('A'), (select numero from f where qui = 'e4'), 'confirmee', 'Sami');
 select public.gestion_refuser(tests.id('A'), (select numero from f where qui = 'e4'), 'expediee', 'autre');
 select is(pg_temp.livreur(), 321000::bigint, 'refusé : il n''a rien rendu, il doit ses trois colis');
-select ok(not has_function_privilege('authenticated', 'private.a_remettre(public.commandes)', 'execute'), 'le calcul reste à la base');
+
+-- Un client professionnel, sa vente déjà réglée par virement : l'échange suit ses conditions (« règle plus tard »), et le
+-- livreur lui remet quand même les 20. Ils lui étaient avancés sans que personne ne les lui compte (…_le_livreur_remet).
+reset role;
+select pg_temp.vente('v5');
+update public.commandes set mode_paiement = 'echeance', statut_paiement = 'en_attente' where id = tests.id('v5');
+update public.commandes set regle_millimes = 107000 where id = tests.id('v5');
+insert into plateforme.modules_actifs (boutique_id, module) values (tests.id('A'), 'comptes_pro') on conflict (boutique_id, module) do update set actif = true;
+insert into public.comptes_pro (boutique_id, client_id, statut, raison_sociale, reglement_moyen, reglement_delai) values (tests.id('A'), tests.id('fiche_client_a'), 'valide', 'Bâtiplus SARL', 'virement', 30);
+insert into public.reglages (boutique_id, cle, valeur) values (tests.id('A'), 'paiement.echeance', 'true') on conflict (boutique_id, cle) do update set valeur = excluded.valeur;
+select tests.connecte('proprio_a');
+create temp table avant as select (a ->> 'recu_millimes')::bigint as recu, (a ->> 'chez_livreurs_millimes')::bigint as chez from (select pg_temp.argent_json() as a) x;
+insert into f select 'e5', pg_temp.echange('v5', 'especes');
+select public.gestion_expedier(tests.id('A'), (select numero from f where qui = 'e5'), 'confirmee', 'Sami');
+select is(pg_temp.livreur(), 321000::bigint, 'en route : rien n''est encore remis');
+select public.gestion_livrer(tests.id('A'), (select numero from f where qui = 'e5'), 'expediee');
+select is((select mode_paiement::text from public.commandes where numero = (select numero from f where qui = 'e5')), 'echeance', 'l''échange se règle plus tard');
+select is(pg_temp.livreur(), 301000::bigint, 'livré : les 20 qu''il a remis lui sont comptés');
+select is((select concat_ws('|', c ->> 'total_millimes', c ->> 'rendu_millimes') from jsonb_array_elements(public.gestion_encaissements(tests.id('A')) #> '{a_recevoir,0,commandes}') c where c ->> 'numero' = (select numero from f where qui = 'e5')), '-20000|20000', 'l''échange est sur sa liste, en moins');
+select is((select concat_ws('|', (a ->> 'recu_millimes')::bigint - avant.recu, (a ->> 'chez_livreurs_millimes')::bigint - avant.chez) from (select pg_temp.argent_json() as a) x, avant), '0|-20000', 'au tableau de bord : livré 20 de moins, chez le livreur 20 de moins, reçu pareil');
+select is((public.gestion_enregistrer_versement(tests.id('A'), 'Sami', array[(select numero from f where qui = 'e5'), pg_temp.num('v2')], 87000, current_date) ->> 'attendu_millimes')::bigint, 87000::bigint, 'et son versement : 107 pris, 20 remis, 87 attendus');
+select is((public.gestion_bilan_mois(tests.id('A')) #>> '{livreurs,colis}')::integer, 6, 'le mois en argent compte ce colis avec les siens');
+select is(tests.indice(format($$ select public.gestion_enregistrer_versement(tests.id('A'), 'Sami', array[%L], 0, current_date) $$, pg_temp.num('v5'))), 'commande', 'la vente réglée par virement, elle, n''est pas à lui');
+select ok(not has_function_privilege('authenticated', 'private.a_remettre(public.commandes)', 'execute') and not has_function_privilege('authenticated', 'private.par_livreur(public.commandes)', 'execute')
+       and not has_function_privilege('authenticated', 'private.du_livreur(public.commandes)', 'execute'), 'le calcul reste à la base');
 
 select * from finish();
 rollback;

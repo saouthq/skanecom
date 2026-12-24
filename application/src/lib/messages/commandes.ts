@@ -31,7 +31,9 @@ export type MessageDu = {
     /** Le magasin choisi, parmi les lieux ouverts au retrait (…_magasins_retrait). */
     magasin?: { nom?: string; ville: string } | null;
     /** Un échange (…_echange_contre) : la pièce donnée à la place d'une autre. */
-    echange?: boolean };
+    echange?: boolean;
+    /** … et si le livreur doit la reprendre (…_sms_piece_a_rendre) : gardée, ou déjà revenue, il n'a rien à rendre. */
+    a_rendre?: boolean };
 };
 
 const court = (nom: string) => (nom.length > 24 ? `${nom.slice(0, 23).trimEnd()}…` : nom);
@@ -57,7 +59,7 @@ export function texteMessage(m: MessageDu): string {
   if (m.commande.echange) {
     const retrait = m.commande.mode_livraison === "retrait";
     switch (m.evenement) {
-      case "expediee": return retrait ? `${b} : votre échange ${n} est prêt. Vous pouvez venir le chercher.` : `${b} : votre échange ${n} est remis au livreur${d ? ` (${d})` : ""}. Rendez-lui l'autre pièce.`;
+      case "expediee": return retrait ? `${b} : votre échange ${n} est prêt. Vous pouvez venir le chercher.` : `${b} : votre échange ${n} est remis au livreur${d ? ` (${d})` : ""}.${m.commande.a_rendre === false ? "" : " Rendez-lui l'autre pièce."}`;
       case "livree": return `${b} : votre échange ${n} est fait. Merci.`;
       case "annulee": return `${b} : votre échange ${n} est annulé. Une question ? Répondez-nous.`;
       case "modifiee": return `${b} : votre échange ${n} a changé.${m.boutique.hote ? ` Détail : https://${m.boutique.hote}/suivi` : " Une question ? Répondez-nous."}`;

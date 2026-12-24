@@ -74,6 +74,18 @@ describe("ce que la facture dit du paiement", () => {
     expect(paie({ reglement: { ...reglement, reste_millimes: 0 }, par_avoir_millimes: 20_000, avoir: "AV12" })).toBe("20,000 TND réglés avec un avoir (AV12). Rien ne reste à régler.");
     expect(paie({ reglement: { ...reglement, reste_millimes: 67_000 } })).toBe("À régler par virement, avant le 20 janvier 2027.");
   });
+  // Faite après un retour : elle disait « Réglée par virement » pour 107 dinars quand 80 étaient entrés, et « Reste 67 » pour 37.
+  test("une pièce rapportée avant la facture : ce qui est déjà déduit n'est plus à régler", () => {
+    const r = (regle_millimes: number, reste_millimes: number) => ({ moyen: "virement" as const, delai: 30, echeance_le: "2027-01-20", regle_millimes, reste_millimes });
+    expect(paie({ paye: true, reglement: r(40_000, 0) })).toBe("40,000 TND réglés par virement, le reste déduit.");
+    expect(paie({ paye: true, reglement: r(67_000, 0) })).toBe("Réglée par virement.");
+    expect(paie({ reglement: r(0, 0) })).toBe("Rien ne reste à régler.");
+    expect(paie({ reglement: r(20_000, 47_000) })).toBe("Reste 47,000 TND à régler par virement, avant le 20 janvier 2027.");
+    expect(paie({ reglement: r(20_000, 17_000) })).toBe("Reste 17,000 TND à régler par virement, avant le 20 janvier 2027, 30,000 TND déjà déduits.");
+    expect(paie({ reglement: r(0, 37_000) })).toBe("Reste 37,000 TND à régler par virement, avant le 20 janvier 2027, 30,000 TND déjà déduits.");
+    // Le timbre s'ajoute à ce qui reste.
+    expect(clair(phrasePaiement({ contenu: contenu({ reglement: r(20_000, 17_000) }), total_millimes: 67_000, timbre_millimes: 1_000 }))).toStartWith("Reste 18,000 TND à régler");
+  });
   test("un avoir en paie une partie, ou tout", () => {
     expect(paie({ paye: true, par_avoir_millimes: 20_000, avoir: "AV12" })).toBe("20,000 TND réglés avec un avoir (AV12). Payée à la livraison.");
     expect(paie({ par_avoir_millimes: 67_000 })).toBe("67,000 TND réglés avec un avoir.");

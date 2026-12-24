@@ -198,7 +198,7 @@ select is(public.gestion_facture(tests.id('A'), (select fa || '5' from no)) ->> 
 select tests.connecte('proprio_a');
 select is(pg_temp.faire('partie'), (select fa || '6' from no), 'une autre, en route');
 select lives_ok($$ select public.gestion_annuler(tests.id('A'), pg_temp.n('prete'), 'confirmee', 'Le client ne la veut plus') $$, 'une commande facturée s''annule');
-select is((pg_temp.carte('prete') #> '{a_faire,0}') - 'le', '{"remboursement_id": null, "montant_millimes": 193300, "raison": "annulee", "mode": null, "deduit_millimes": null}'::jsonb, 'son avoir manque : toute la facture');
+select is((pg_temp.carte('prete') #> '{a_faire,0}') - 'le', '{"remboursement_id": null, "montant_millimes": 193300, "raison": "annulee", "mode": null, "deduit_millimes": 0}'::jsonb, 'son avoir manque : toute la facture');
 select is(pg_temp.avoir('prete'), (select av || '4' from no), 'le motif vient tout seul');
 reset role;
 select is((select f.motif from pg_temp.f((select av || '4' from no)) f), 'Commande annulée', 'Commande annulée');

@@ -14,7 +14,7 @@ import type { ArticleAPrendre } from "@/lib/gestion/envois";
 import { aRemettre, piecesEnClair, RENDU_PAR, type EchangeLu } from "@/lib/gestion/echange";
 import { ouPrendre, sommePrises, type ChoixLieu, type Prise } from "@/lib/gestion/lieux";
 import { parMoyen, type ReglementConvenu } from "@/lib/reglement";
-import { aEncaisser as sommeDue, lienTournee, messagesTournee } from "@/lib/gestion/tournee";
+import { aEncaisser as sommeDue, lienTournee, messagesTournee, pourquoiRien } from "@/lib/gestion/tournee";
 import { repriseEnTournee, type Reprise } from "@/lib/gestion/reprise";
 import { dateFr } from "@/lib/dates";
 
@@ -316,12 +316,13 @@ export default async function Bordereaux({
 
       <div className="bdx-feuilles">
         {d.commandes.map((c) => {
-          // « Déjà payé » seulement si l'argent est reçu : un paiement en ligne non abouti reste à encaisser.
-          const aEncaisser = c.statut_paiement !== "paye" && !c.reglement;
           const pieces = c.lignes.reduce((s, l) => s + l.quantite, 0);
           const echange = echanges[c.numero] as EchangeLu | undefined;
           const aReprendre = (echange?.rendues ?? []).filter((p) => p.attendue);
-          const rien = aEncaisser && echange !== undefined && c.total === 0;
+          // « Déjà payé » seulement si l'argent est reçu : un paiement en ligne non abouti reste à encaisser.
+          const pourquoi = pourquoiRien({ ...c, echange: echange !== undefined });
+          const rien = pourquoi === "echange";
+          const aEncaisser = pourquoi === null;
           const rendre = aRemettre(echange);
           return (
             <article key={c.numero} className="bdx" aria-label={`Bordereau ${c.numero}`}>
@@ -341,9 +342,9 @@ export default async function Bordereaux({
                   </ul>
                   {aReprendre.length ? <p className="bdx-reprendre"><b>À reprendre au client :</b> {piecesEnClair(aReprendre)}. Sans elle, ne pas remettre le colis.</p> : null}
                 </section>
-                <section className={rendre || (aEncaisser && !rien) ? "bdx-montant" : "bdx-montant bdx-paye"}>
-                  <p className="bdx-etiquette">{rendre ? "À rendre au client" : rien ? "Échange" : aEncaisser ? "À encaisser" : c.reglement && c.statut_paiement !== "paye" ? "Réglé plus tard" : "Déjà payé"}</p>
-                  <p className="bdx-somme">{rendre ? <Prix millimes={rendre} /> : aEncaisser && !rien ? <Prix millimes={c.total} /> : "Rien à encaisser"}</p>
+                <section className={rendre || aEncaisser ? "bdx-montant" : "bdx-montant bdx-paye"}>
+                  <p className="bdx-etiquette">{rendre ? "À rendre au client" : rien ? "Échange" : aEncaisser ? "À encaisser" : pourquoi === "plus_tard" ? "Réglé plus tard" : "Déjà payé"}</p>
+                  <p className="bdx-somme">{rendre ? <Prix millimes={rendre} /> : aEncaisser ? <Prix millimes={c.total} /> : "Rien à encaisser"}</p>
                   <p>{rendre ? "Échange contre moins cher\u00a0: lui remettre cette somme, en espèces. Ne rien encaisser."
                     : rien ? (echange?.rendu && !sortiDe(echange.rendu) ? `Ne rien demander au client : l'écart, ${formatePrix(echange.rendu.montant_millimes)}, est déduit de ce qu'il devait à la boutique.` : echange?.rendu ? `Ne rien demander au client : la boutique lui rend ${formatePrix(sortiDe(echange.rendu))} ${RENDU_PAR[echange.rendu.mode] ?? ""}.` : "Ne rien demander au client.") : aEncaisser ? "En espèces, à la remise. Refus : ne rien encaisser." : c.reglement ? `Règlement ${parMoyen(c.reglement.moyen)}, à la boutique\u00a0: ne rien demander au client.` : "Payé en ligne : ne rien demander au client."}</p>
                 </section>

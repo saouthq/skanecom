@@ -114,7 +114,7 @@ select is(tests.clos('echeance', '{"mode": "especes", "montant_millimes": 50000}
 select is(tests.retour('echeance') #> '{faits,0,mode}', '"deduit"'::jsonb, 'et le dit');
 select is(tests.retour('echeance') #>> '{rendre,du_millimes}', '8000', 'il ne doit plus que la livraison');
 -- 30 réglés sur 58 : 28 déduits, 22 rendus. SkanFact : un avoir de 50, dont 22 seulement sortent.
-select is(tests.clos('moitie', '{"mode": "deduit", "montant_millimes": 50000}'), 'montant : C''est plus qu''il ne doit encore sur cette commande : 28,000 TND. Dites comment vous lui rendez le reste, 22,000 TND', 'plus que sa dette : dire comment rendre le reste');
+select is(tests.clos('moitie', '{"mode": "deduit", "montant_millimes": 50000}'), 'montant : C''est plus qu''il ne doit encore : 28,000 TND. Dites comment vous lui rendez le reste, 22,000 TND', 'plus que sa dette : dire comment rendre le reste');
 select is(tests.clos('moitie', '{"mode": "avoir", "montant_millimes": 50000}'), 'clos', '28 déduits, 22 en avoir');
 select is((select concat_ws(' ', f ->> 'mode', f ->> 'montant_millimes', f ->> 'deduit_millimes', f #>> '{avoir,solde_millimes}') from (select tests.retour('moitie') #> '{faits,0}' as f) x), 'avoir 50000 28000 22000', 'la fiche le dit, son code vaut 22');
 reset role;

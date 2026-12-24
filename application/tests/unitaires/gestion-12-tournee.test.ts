@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { aEncaisser, lienTournee, messagesTournee, ordreTournee, type ColisTournee } from "@/lib/gestion/tournee";
+import { aEncaisser, lienTournee, messagesTournee, ordreTournee, pourquoiRien, type ColisTournee } from "@/lib/gestion/tournee";
 import { messageReprise, repriseEnTournee } from "@/lib/gestion/reprise";
 
 /* La tournée du livreur en message (lib/gestion/tournee.ts) : pour qui n'a pas d'imprimante. */
@@ -29,6 +29,15 @@ describe("la tournée du livreur", () => {
   test("ce que la boutique dit au livreur se lit avant la note du client", () => {
     const [m] = messagesTournee("Chez Nadia", [colis({ consigne: "Appeler avant de monter.", note_client: "2e étage" })], LE);
     expect(lu(m)).toContain("2080 Ariana\nÀ savoir : Appeler avant de monter.\nNote : 2e étage\n");
+  });
+
+  test("pourquoi rien : l'échange à zéro dinar d'abord, même pour qui règle plus tard", () => {
+    const pro = colis({ total: 0, echange: true, reglement: { moyen: "virement" } });
+    expect(pourquoiRien(pro)).toBe("echange");
+    expect(messagesTournee("Chez Nadia", [pro], LE)[0]).toContain("Échange : rien à encaisser");
+    expect(pourquoiRien({ ...pro, total: 12_000 })).toBe("plus_tard");
+    expect(pourquoiRien(colis({ total: 12_000, echange: true }))).toBeNull();
+    expect(pourquoiRien(colis({ statut_paiement: "paye", reglement: {} }))).toBe("paye");
   });
 
   test("un colis déjà payé ne se fait pas payer deux fois", () => {

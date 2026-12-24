@@ -11,12 +11,12 @@ import { lieu, type Magasin } from "@/lib/commande";
 import { boutiqueSansTva } from "@/lib/gestion/achats";
 import { telephoneLisible } from "@/lib/gestion/libelles";
 import { urlFichier } from "@/lib/photos";
-import { formatePrix } from "@/lib/prix";
 import { deduitDe, partsEchange, sortiDe } from "@/lib/rendu";
 import { aRemettre, type EtatEchange } from "@/lib/gestion/echange";
+import { ecartRecu, ligneFinale, phraseRecu } from "@/lib/gestion/recu";
 import { ouFaireLaFacture, type EtatFacture, type EtatFactureSimple } from "@/lib/gestion/facture-ou";
 import { FACTURER } from "@/lib/gestion/roles";
-import { direReglement, ditPayePar, parMoyen, resteDe, type ReglementConvenu } from "@/lib/reglement";
+import { resteDe, type ReglementConvenu } from "@/lib/reglement";
 import { dateFr } from "@/lib/dates";
 import { typographie } from "@/lib/typographie";
 
@@ -142,20 +142,11 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
   // Un échange : payé avec l'ancienne pièce, ce n'est pas une remise ; et pour zéro dinar, personne n'a payé le livreur (bêta, Slim S027).
   const echange = (le as EtatEchange | null)?.lui ?? null;
   // La vente d'origine se réglait plus tard : l'écart s'en déduit d'abord, le reste seul lui est rendu.
-  const ecartDeduit = echange?.rendu ? deduitDe(echange.rendu) : 0;
-  const ecartRendu = echange?.rendu && f.total_millimes === 0 ? sortiDe(echange.rendu) : 0;
+  const ecart = ecartRecu(f, echange);
   const parts = partsEchange(f, echange?.credit_millimes);
   const resteDu = convenu ? resteDe(convenu, f.total_millimes) : 0;
   const payeLe = DATE.format(new Date(f.livree_le ?? f.cree_le));
-  // À qui l'argent a été donné : au comptoir, au retrait, au livreur ; en ligne, seulement si c'est vrai (alpha, Mourad N054).
-  const phrasePaiement = echange && f.total_millimes === 0
-    ? `Échange de la commande ${echange.origine} : rien à payer.${ecartDeduit ? ` ${formatePrix(ecartDeduit)} d'écart sont déduits de ce qu'il devait encore sur cette commande.` : ""}${ecartRendu ? ` ${formatePrix(ecartRendu)} ${f.statut === "livree" || f.sur_place ? "rendus" : "à rendre"} au client${RENDU[echange.rendu!.mode] ? ` ${RENDU[echange.rendu!.mode]}` : ""}${echange.rendu!.code ? ` (${echange.rendu!.code})` : ""}.` : ""}`
-    : convenu
-    ? (resteDu <= 0 ? (recu >= f.total_millimes ? `Réglé ${parMoyen(convenu.moyen)}.` : recu > 0 ? `${formatePrix(recu)} reçus ${parMoyen(convenu.moyen)}, rien ne reste à régler.` : "Rien ne reste à régler.") : `À régler ${direReglement(convenu)}${recu > 0 ? ` : ${formatePrix(recu)} reçus, ${formatePrix(resteDu)} restent dus` : resteDu < totalTtc ? ` : ${formatePrix(resteDu)}` : ""}.`)
-    : f.sur_place ? (parAvoir > 0 && f.total_millimes === 0 ? `Réglé au comptoir avec un avoir le ${payeLe}.` : `Payé au comptoir ${ditPayePar(f.paye_par, f.paye_reference)} le ${payeLe}.`)
-    : !paye ? (retrait ? "À payer au retrait, au comptoir." : "À payer à la livraison, en espèces.")
-    : f.mode_paiement !== "cod" ? "Payé en ligne."
-    : retrait ? `Payé au retrait ${ditPayePar(f.paye_par, f.paye_reference)} le ${payeLe}.` : `Payé au livreur le ${payeLe}.`;
+  const phrasePaiement = phraseRecu(f, echange, payeLe);
   // Rapporté et remboursé depuis : le reçu dit ce qui a été rendu, et ce qui reste payé.
   const { data: lr } = f.statut === "livree" ? await sb.rpc("gestion_retours_commande", { p_boutique_id: boutique.boutique_id, p_numero: numero }) : { data: null };
   const retours = lr as Retours | null;
@@ -164,6 +155,7 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
   const enChemin = ((le as EtatEchange | null)?.echanges ?? []).filter((x) => aRemettre(x) > 0 && !["livree", "annulee", "refusee"].includes(x.statut));
   const pasEncoreRendu = (x: Retours["remboursements"][number]) => enChemin.some((e) => aRemettre(e) === sortiDe(x) && Date.parse(e.cree_le) === Date.parse(x.le));
   const totalRendu = rendus.reduce((s, x) => s + x.montant_millimes, 0);
+  const finale = ligneFinale(f, rendus, echange ? parts.ancienne : 0);
   const enPieces = (liste: Retours["retours"]) => [...liste.reduce((m, x) => {
     const quoi = `${x.nom}${x.libelle ? ` (${x.libelle})` : ""}`;
     return m.set(quoi, (m.get(quoi) ?? 0) + x.quantite);
@@ -259,7 +251,7 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
           ) : null}
           {remiseLots > 0 ? <div><dt>Packs</dt><dd><Prix millimes={-remiseLots} /></dd></div> : null}
           {f.remise_millimes > parAvoir ? (
-            <div><dt>{echange ? (ecartDeduit || echange.doit?.du_millimes || echange.doit?.origine ? "Couvert par l'ancienne pièce" : "Payé avec l'ancienne pièce") : f.code_promo ? `Code ${f.code_promo}` : "Remise"}</dt><dd><Prix millimes={-parts.ancienne - ecartRendu} /></dd></div>
+            <div><dt>{echange ? (ecart.deduit || echange.doit?.du_millimes ? "Couvert par l'ancienne pièce" : "Payé avec l'ancienne pièce") : f.code_promo ? `Code ${f.code_promo}` : "Remise"}</dt><dd><Prix millimes={-parts.ancienne - ecart.rendu} /></dd></div>
           ) : null}
           {parts.offert > 0 ? <div><dt>Écart offert</dt><dd><Prix millimes={-parts.offert} /></dd></div> : null}
           {f.sur_place ? null : retrait ? (
@@ -267,7 +259,7 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
           ) : (
             <div><dt>Livraison{f.livraison.ville ? ` · ${lieu(f.livraison.ville, f.livraison.gouvernorat)}` : ""}</dt><dd>{parts.livraison > 0 ? <Prix millimes={parts.livraison} /> : "Offerte"}</dd></div>
           )}
-          {ecartRendu ? <div><dt>{f.statut === "livree" || f.sur_place ? "Rendu" : "À rendre"} au client</dt><dd><Prix millimes={ecartRendu} /></dd></div> : null}
+          {ecart.rendu ? <div><dt>{ecart.aPorter ? "À rendre" : "Rendu"} au client</dt><dd><Prix millimes={ecart.rendu} /></dd></div> : null}
           <div className="rcu-total"><dt>{horsTva ? "Total" : "Total TTC"}</dt><dd><Prix millimes={totalTtc} /></dd></div>
           {parAvoir > 0 ? (
             <>
@@ -283,9 +275,7 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
           ))}
           {/* Réglée plus tard : ce qu'il a déjà donné, et ce qu'il doit encore (relecture de la facture simple). */}
           {resteDu > 0 && recu > 0 && (totalRendu || parAvoir > 0) ? <div><dt>Déjà réglé</dt><dd><Prix millimes={-recu} /></dd></div> : null}
-          {totalRendu || (parAvoir > 0 && recu > 0 && resteDu > 0) ? (
-            <div className="rcu-total"><dt>{resteDu > 0 ? "Reste à régler" : convenu && recu <= 0 && parAvoir <= 0 ? "Total, une fois déduit" : "Reste payé"}</dt><dd><Prix millimes={resteDu > 0 ? resteDu : totalTtc - totalRendu} /></dd></div>
-          ) : null}
+          {finale ? <div className="rcu-total"><dt>{finale.libelle}</dt><dd><Prix millimes={finale.montant} /></dd></div> : null}
         </dl>
 
         <p className={paye ? "rcu-paiement rcu-paye" : "rcu-paiement"}>

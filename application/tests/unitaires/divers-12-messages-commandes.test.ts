@@ -384,6 +384,9 @@ describe("un échange, une commande changée", () => {
   test("chaque étape de l'échange se dit échange, et l'autre pièce se rend au livreur", () => {
     expect(e("confirmee")).toBe("Maymar : votre échange CMD-2026-00042 est enregistré. La nouvelle pièce vous est réservée.");
     expect(e("expediee")).toBe("Maymar : votre échange CMD-2026-00042 est remis au livreur. Rendez-lui l'autre pièce.");
+    expect(e("expediee", { a_rendre: true })).toEndWith("Rendez-lui l'autre pièce.");
+    // Gardée, ou déjà rapportée : il n'a rien à rendre (dernière relecture de la facture simple).
+    expect(e("expediee", { a_rendre: false })).toBe("Maymar : votre échange CMD-2026-00042 est remis au livreur.");
     expect(e("expediee", { transporteur: "Aramex" })).toContain("(Aramex)");
     expect(e("expediee", { mode_livraison: "retrait" })).toContain("est prêt. Vous pouvez venir le chercher.");
     expect(e("livree")).toContain("est fait. Merci.");

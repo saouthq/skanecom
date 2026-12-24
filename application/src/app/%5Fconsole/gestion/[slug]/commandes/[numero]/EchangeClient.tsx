@@ -33,9 +33,7 @@ export type SouhaitEchange = { ligne_id: string; variante_id: string | null; qua
 
 const uneCle = () => (typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-echange`);
 
-export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = null, ouvertDOffice = false, peutRegler }: {
-  /** Noter un règlement (la vente d'origine d'un échange) : la direction, la comptabilité. */
-  peutRegler: boolean;
+export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = null, ouvertDOffice = false }: {
   slug: string; numero: string; lignes: LigneEchangeable[]; etat: EtatEchange; prenom: string; souhait?: SouhaitEchange; ouvertDOffice?: boolean;
 }) {
   // Il règle plus tard : l'écart se déduit de ce qu'il doit, on ne rend que le reste, et de l'argent reçu.
@@ -157,7 +155,7 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
   const rendreChoix = modesDeRendre(doit, aRendre);
   // Un seul choix possible (déduit) : il est fait.
   const rendu = rendreMode === "aucun" || rendreChoix.some((m) => m === rendreMode) ? rendreMode : rendreChoix.length === 1 ? rendreChoix[0] : "";
-  const compte = rendu === "aucun" ? null : compteDuRendu(doit, aRendre);
+  const compte = rendu === "aucun" ? null : compteDuRendu(doit, aRendre, numero);
   const aDeduire = rendu === "aucun" ? 0 : Math.min(aRendre, du);
 
   async function enregistrer() {
@@ -332,7 +330,7 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
         <div className="bo-echange-ecart" aria-live="polite">
           <dl className="liste-def">
             <div><dt>Pièce{vu.nouvelles.length > 1 ? "s" : ""} donnée{vu.nouvelles.length > 1 ? "s" : ""}</dt><dd>{formatePrix(vu.sous_total_millimes)}</dd></div>
-            <div><dt>{du > 0 || doit?.origine ? "Prix de l'ancienne" : "Déjà payé pour l'ancienne"}</dt><dd>−{formatePrix(vu.credit_millimes)}</dd></div>
+            <div><dt>{du > 0 ? "Prix de l'ancienne" : "Déjà payé pour l'ancienne"}</dt><dd>−{formatePrix(vu.credit_millimes)}</dd></div>
             {vu.offert_millimes > 0 ? <div><dt>Écart offert</dt><dd>−{formatePrix(vu.offert_millimes)}</dd></div> : null}
             {vu.livraison_millimes > 0 ? <div><dt>Livraison</dt><dd>{formatePrix(vu.livraison_millimes)}</dd></div> : null}
             {aDeduire > 0 && aRendre > aDeduire ? <div><dt>À déduire de ce qu&apos;il doit</dt><dd>{formatePrix(aDeduire)}</dd></div> : null}
@@ -354,7 +352,7 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
                 ))}
                 <option value="aucun">Le client laisse la différence</option>
               </select>
-              <PhraseDuCompte c={compte} slug={slug} peutRegler={peutRegler} />
+              <PhraseDuCompte c={compte} />
               {mode === "envoi" && rendu === "especes" ? <p className="aide">Le bordereau et la tournée le lui disent ; ces {formatePrix(aRendre - aDeduire)} se déduisent de ce qu&apos;il vous doit.</p> : null}
             </div>
           ) : null}
