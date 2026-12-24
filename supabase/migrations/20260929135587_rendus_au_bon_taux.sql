@@ -180,7 +180,10 @@ begin
                       from public.commande_retours rt
                      where rt.boutique_id = p_boutique_id and rt.commande_id = p_commande_id
                        and (rt.remboursement_id = x.id or (v_echange is not null and rt.remboursement_id in (
-                              select e.id from public.commande_remboursements e where e.boutique_id = p_boutique_id and e.echange_id = v_echange)))
+                              select e.id from public.commande_remboursements e where e.boutique_id = p_boutique_id and e.echange_id = v_echange))
+                            -- L'écart d'un échange annulé depuis : ses pièces ont suivi l'autre remboursement, nées du même geste.
+                            or (v_echange is null and rt.created_at = x.le and not exists (
+                              select 1 from public.commande_retours q where q.boutique_id = p_boutique_id and q.remboursement_id = x.id)))
                      group by rt.ligne_id) z
               join jsonb_to_recordset(v_lignes) n(ligne uuid, taux text, ttc bigint) on n.ligne = z.ligne_id
               join public.commande_lignes l on l.boutique_id = p_boutique_id and l.id = z.ligne_id
@@ -191,7 +194,7 @@ begin
       -- Les pièces et la livraison, ensemble.
       v_poids := v_poids || jsonb_build_object(v_livraison, coalesce((v_poids ->> v_livraison)::bigint, 0) + v_frais);
     elsif v_valeur = 0 then
-      -- Un geste, ou l'écart d'un échange annulé : les pièces déjà revenues ce jour-là ; à défaut, toute la commande.
+      -- Un geste : les pièces déjà revenues ce jour-là ; à défaut, toute la commande.
       -- (une pièce rapportée le mois suivant ne change pas la TVA d'un mois passé)
       select coalesce(jsonb_object_agg(y.taux, y.v), '{}') into v_poids
         from (select n.taux, sum(n.ttc)::bigint as v

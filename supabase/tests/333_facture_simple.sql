@@ -7,7 +7,7 @@
 begin;
 \ir outils.psql
 
-select plan(254);
+select plan(278);
 
 create function tests.indice(p_sql text) returns text language plpgsql as $$
 declare v_indice text;
@@ -643,13 +643,10 @@ select pg_temp.faire('soldee'); select pg_temp.rendre('soldee', 'soldee_disj', 2
 select pg_temp.faire('encours');
 select pg_temp.rendre('en_partie', 'en_partie_disj', 1, 45000);
 reset role;
-create temp table avant as select (select count(*) from public.commandes k where k.boutique_id = tests.id('A') and k.statut = 'livree' and k.rembourse_millimes < k.total_millimes + private.regle_par_avoir(k)
-   and private.facture_en_cours(k.boutique_id, k.id) is null and not exists (select 1 from public.skanfact_envois e where e.commande_id = k.id and e.genre = 'facture' and e.etat <> 'annule')
-   -- Rendues à travers leur échange : rien n'est écrit sur elles.
-   and k.id not in (tests.id('e4'), tests.id('e4_e'), tests.id('t4'), tests.id('t5')))::int as n; grant select on avant to authenticated;
 insert into plateforme.skanfact_connexions select * from connexion;
 select tests.connecte('proprio_a');
-select is((public.gestion_skanfact(tests.id('A')) #>> '{compteurs,avant}')::int, (select n from avant), 'SkanFact ne compte ni celles facturées ici, ni celles toutes rendues, même à travers un échange');
+-- (une seule reste à facturer : « en_partie » ; les autres sont facturées ici, toutes rendues, ou des échanges sans écart)
+select is(public.gestion_skanfact(tests.id('A')) #>> '{compteurs,avant}', '1', 'SkanFact ne compte ni celles facturées ici, ni celles toutes rendues, ni un échange sans écart');
 select is(tests.indice($$ select public.gestion_skanfact_facturer(tests.id('A'), pg_temp.n('soldee')) $$), 'rembourse', 'facturée ici, toute rendue : elle ne se facture pas là-bas');
 select lives_ok($$ select public.gestion_skanfact_facturer(tests.id('A'), pg_temp.n('en_partie')) $$, 'rendue en partie : elle s''y facture');
 reset role;
@@ -746,7 +743,6 @@ select pg_temp.vendre('u2', '[["disj", 1]]'); select pg_temp.troquer('u2', 'u2_d
 select tests.connecte('proprio_a');
 select is(pg_temp.propose('u1_e') || ' / ' || pg_temp.propose('u2_e'), '70000 / 50000', 'une pièce reçue en échange se rend à son prix entier : l''écart et l''ancienne pièce');
 reset role;
--- 70 et 107 de pièces, dont 30 offerts : 147 en tout, répartis sans millime perdu.
 select is((select string_agg(x.valeur::text, ' ' order by l.created_at, l.id) || ' ' || sum(x.valeur) from public.commandes c cross join lateral private.valeurs_des_lignes(c) x join public.commande_lignes l on l.id = x.ligne_id where c.id = tests.id('t2')),
   (select string_agg(l.total_ligne_millimes::text, ' ' order by l.created_at, l.id) || ' 177000' from public.commande_lignes l where l.commande_id = tests.id('t2')), 'une vente ordinaire : la valeur de chaque ligne');
 -- Deux ampoules à 23,333 en tout : échangées une par une, elles valent 11,666 puis 11,667, comme rendues.
@@ -856,6 +852,144 @@ update public.clients set matricule_fiscal = '7654321C/A/M/000' where id = tests
 select is((select private.societe_connue(c) from public.commandes c where c.id = tests.id('w5')), '{"raison_sociale": "BATIPLUS  sarl", "matricule_fiscal": "7654321C/A/M/000", "adresse": null}'::jsonb, 'un autre matricule : une autre société, on ne mélange pas');
 update public.clients set raison_sociale = 'Bâtiplus', matricule_fiscal = '1234567a' where id = tests.id('fiche_w');
 select is((select private.societe_connue(c) from public.commandes c where c.id = tests.id('w5')) #>> '{adresse,ville}', 'Sousse', 'le même matricule, écrit autrement : la même société');
+
+-- ---------------------------------------------------------------------
+-- 18. La troisième relecture du 24/12
+-- ---------------------------------------------------------------------
+-- Dans la vraie vie, chaque geste a son heure : ce qui vient d'être écrit recule de tant de minutes.
+create function pg_temp.a_eu_lieu(p_minutes integer) returns void language sql security definer as $$
+  update public.commande_remboursements set created_at = now() - make_interval(mins => p_minutes) where boutique_id = tests.id('A') and created_at = now();
+  update public.commande_retours set created_at = now() - make_interval(mins => p_minutes) where boutique_id = tests.id('A') and created_at = now() $$;
+-- Un échange de plusieurs pièces : « [["disj", 1]] » de <p_de> contre « [["cable", 2]] » ; il s'appelle <p_nom>, ses lignes « <p_nom>_cable ».
+create function pg_temp.troquer_tout(p_de text, p_nom text, p_rend jsonb, p_contre jsonb, p_encaisse bigint, p_rendu bigint, p_ecart jsonb default '{"mode": "especes"}') returns void language plpgsql as $$
+declare r jsonb; begin
+  perform tests.connecte('proprio_a');
+  r := public.gestion_echanger(tests.id('A'), pg_temp.n(p_de), gen_random_uuid()::text,
+    (select jsonb_agg(jsonb_build_object('ligne_id', tests.id(p_de || '_' || (a ->> 0)), 'quantite', (a ->> 1)::int, 'remettre', true)) from jsonb_array_elements(p_rend) a),
+    (select jsonb_agg(jsonb_build_object('variante_id', tests.id(a ->> 0), 'quantite', (a ->> 1)::int)) from jsonb_array_elements(p_contre) a), 'taille', null, '{"mode": "place"}', p_ecart, false, p_encaisse, p_rendu);
+  execute 'reset role';
+  insert into tests.ids (nom, id) select p_nom, c.id from public.commandes c where c.boutique_id = tests.id('A') and c.numero = r ->> 'numero';
+  insert into tests.ids (nom, id) select p_nom || '_' || v.nom, l.id from public.commande_lignes l join tests.ids v on v.id = l.variante_id where l.commande_id = tests.id(p_nom);
+end; $$;
+-- Ce que la vente vaut après ses retours, à la TVA du mois : « 7 : 100000/107000 ».
+create function pg_temp.reste_du_mois(p_nom text) returns text language sql stable security definer as $$
+  select string_agg(z.taux || ' : ' || z.ht || '/' || z.ttc, ' ; ' order by z.taux desc) from (
+    select y.taux, sum(y.ttc) as ttc, sum(y.ht) as ht from (
+      select v.taux, v.ttc, v.ht from private.tva_ventes(tests.id('A'), array[tests.id(p_nom)]) v
+      union all select r.taux, -r.ttc, -r.ht from private.tva_retours(tests.id('A'), array[tests.id(p_nom)]) r) y group by 1) z where z.ttc <> 0 or z.ht <> 0 $$;
+
+-- Un disjoncteur (19 %) et un câble (7 %) sur deux partent contre une pièce à 50 : 107 rendus. L'échange s'annule, la pièce
+-- gardée, 50 rendus : il lui reste un câble. L'écart rendu prenait le taux des autres pièces.
+select pg_temp.vendre('y1', '[["disj", 1], ["cable", 2]]');
+select pg_temp.troquer_tout('y1', 'y1_e', '[["disj", 1], ["cable", 1]]', '[["disj3", 1]]', 0, 107000); select pg_temp.a_eu_lieu(9);
+select tests.connecte('proprio_a');
+select public.gestion_annuler_echange(tests.id('A'), pg_temp.n('y1_e'), 'rendre', 50000, 'especes', null); reset role; select pg_temp.a_eu_lieu(8);
+select is(pg_temp.reste_du_mois('y1'), '7 : 100000/107000', 'échange annulé, pièce gardée : il reste le câble, à son taux');
+-- Une pièce à 70 déjà revenue, puis un câble contre une ampoule, puis l'échange annulé : il reste l'autre pièce à 70.
+select pg_temp.vendre('y2', '[["disj2", 2], ["cable", 1]]');
+select tests.connecte('proprio_a'); select pg_temp.rendre('y2', 'y2_disj2', 1, 70000); reset role; select pg_temp.a_eu_lieu(9);
+select pg_temp.troquer_tout('y2', 'y2_e', '[["cable", 1]]', '[["amp", 1]]', 0, 94500); select pg_temp.a_eu_lieu(8);
+select tests.connecte('proprio_a');
+select public.gestion_annuler_echange(tests.id('A'), pg_temp.n('y2_e'), 'rendre', 12500, 'especes', null); reset role; select pg_temp.a_eu_lieu(7);
+select is(pg_temp.reste_du_mois('y2'), '19 : 58823/70000', 'une pièce déjà revenue avant ne prend rien de cet argent');
+
+-- Une pièce contre deux (50 encaissés), l'une des deux échangée à son tour, l'autre rapportée (40), puis la dernière (50) :
+-- 10 sur le premier échange, 40 sur la vente. Un de ces deux avoirs fait, le retour d'avant ne s'annule plus : il déplacerait l'autre.
+select pg_temp.vendre('y3', '[["disj", 1]]');
+select tests.connecte('proprio_a'); select pg_temp.faire('y3'); reset role;
+select pg_temp.troquer_tout('y3', 'y3_a', '[["disj", 1]]', '[["disj3", 2]]', 50000, 0); select pg_temp.a_eu_lieu(9);
+select tests.connecte('proprio_a'); select pg_temp.faire('y3_a'); reset role;
+select pg_temp.troquer_tout('y3_a', 'y3_b', '[["disj3", 1]]', '[["disj", 1]]', 0, 0); select pg_temp.a_eu_lieu(8);
+select tests.connecte('proprio_a'); select pg_temp.rendre('y3_a', 'y3_a_disj3', 1, 40000); reset role; select pg_temp.a_eu_lieu(7);
+select tests.connecte('proprio_a'); select pg_temp.rendre('y3_b', 'y3_b_disj', 1, 50000); reset role; select pg_temp.a_eu_lieu(6);
+create temp table y3 as select pg_temp.rendu_dernier('y3_a') as premier, pg_temp.rendu_dernier('y3_b') as second; grant select on y3 to authenticated;
+select is((select string_agg(i.nom || ' ' || a.montant, ', ' order by i.nom) from private.avoirs_a_faire(tests.id('A')) a join tests.ids i on i.id = a.commande_id join y3 on y3.second = a.remboursement_id), 'y3 40000, y3_a 10000', 'le dernier rendu se partage entre l''échange et la vente');
+select tests.connecte('proprio_a');
+select is(public.gestion_retour_annulable(tests.id('A'), pg_temp.n('y3_a')) ->> 'possible', 'true', 'aucun avoir fait : le retour d''avant s''annule encore');
+select pg_temp.avoir('y3', (select second from y3));
+select is(public.gestion_retour_annulable(tests.id('A'), pg_temp.n('y3_a')) ->> 'raison', 'Un avoir est déjà fait pour de l''argent rendu après ce retour : l''annuler changerait sa part.', 'l''avoir d''après fait : il ne s''annule plus, et on dit pourquoi');
+select throws_like($$ select public.gestion_annuler_retour(tests.id('A'), pg_temp.n('y3_a'), (select premier from y3)) $$, '%après ce retour%', 'ni par la porte de derrière');
+select matches(pg_temp.avoir('y3_a', (select second from y3)), '^AV-', 'l''autre avoir se fait');
+reset role;
+select is((select sum(f.total_millimes) from public.factures f, y3 where f.remboursement_id = y3.second), 50000::numeric, 'deux avoirs, 50 en tout pour 50 rendus');
+-- De même, un échange qui avait rendu un écart ne s'efface plus.
+select pg_temp.vendre('y4', '[["disj", 1]]');
+select tests.connecte('proprio_a'); select pg_temp.faire('y4'); reset role;
+select pg_temp.troquer_tout('y4', 'y4_a', '[["disj", 1]]', '[["disj3", 2]]', 50000, 0); select pg_temp.a_eu_lieu(9);
+select tests.connecte('proprio_a'); select pg_temp.faire('y4_a'); reset role;
+select pg_temp.troquer_tout('y4_a', 'y4_b', '[["disj3", 1]]', '[["amp", 1]]', 0, 37500); select pg_temp.a_eu_lieu(8);
+select tests.connecte('proprio_a'); select pg_temp.rendre('y4_a', 'y4_a_disj3', 1, 50000); reset role; select pg_temp.a_eu_lieu(7);
+select tests.connecte('proprio_a'); select pg_temp.avoir('y4', pg_temp.rendu_dernier('y4_a'));
+select throws_like($$ select public.gestion_annuler_echange(tests.id('A'), pg_temp.n('y4_b'), 'comme_avant') $$, '%rendu après cet échange%Gardez la pièce rendue%', 'l''échange d''avant ne s''efface plus : on garde la pièce, on rend l''argent');
+reset role;
+
+-- La valeur de chaque pièce reçue en échange : 167 de pièces (les mêmes articles, au prix qu'il les avait payés, et 20 de plus)
+-- pour 147 donnés, les 20 offerts. Sans millime perdu.
+select pg_temp.vendre('y5', '[["disj", 1], ["cable", 1]]', 10000);
+select pg_temp.troquer_tout('y5', 'y5_e', '[["disj", 1], ["cable", 1]]', '[["disj2", 1], ["cable", 1]]', 0, 0, '{"cadeau": true}');
+select is((select string_agg(x.valeur::text, ' ' order by x.valeur) || ' = ' || sum(x.valeur) from public.commandes c cross join lateral private.valeurs_des_lignes(c) x where c.id = tests.id('y5_e')), '58813 88187 = 147000', 'une partie offerte : chaque pièce vaut sa part de ce qu''il a donné');
+
+-- Un cadeau livré ailleurs, au nom de la société connue, qui n'a pas d'adresse : aucune, plutôt que celle du destinataire.
+insert into public.clients (id, boutique_id, nom, telephone, raison_sociale, matricule_fiscal) values (tests.nouvel_id('fiche_y'), tests.id('A'), 'Hajer', '+21620000444', 'Fiche SARL', '7654321C/A/M/000');
+select pg_temp.commande('y6');
+update public.commandes set client_id = tests.id('fiche_y'), livraison_nom = 'Sonia Trabelsi', livraison_ligne1 = '14 rue des Jasmins' where id = tests.id('y6');
+select tests.connecte('proprio_a');
+select is(pg_temp.carte('y6') #> '{client,adresse}', 'null'::jsonb, 'la carte ne montre pas l''adresse du destinataire');
+select public.gestion_faire_facture(tests.id('A'), pg_temp.n('y6'), null, null, false, true); reset role;
+select is(pg_temp.au_nom_de('y6') -> 'adresse', 'null'::jsonb, 'la facture non plus');
+
+-- Demandée, puis tout rendu avant qu'elle soit faite : on ne la promet plus.
+select pg_temp.commande('y7', 'livree', '{"raison_sociale": "Bâtiplus SARL", "matricule_fiscal": "1234567A/M/000", "adresse": null}');
+create function pg_temp.promise(p_nom text) returns text language sql stable security definer as $$
+  select coalesce(private.facture_pour_acheteur(c) ->> 'societe', 'rien') || ', ' || (private.compte_de_commande(c) ->> 'tout_rendu') from public.commandes c where c.id = tests.id(p_nom) $$;
+select is(pg_temp.promise('y7'), 'Bâtiplus SARL, false', 'demandée : « la boutique vous la remet »');
+select tests.connecte('proprio_a'); select pg_temp.rendre('y7', 'y7_disj', 2, 193300); reset role;
+select is(pg_temp.promise('y7'), 'rien, true', 'tout rendu : plus de promesse, et plus de « Demander une facture »');
+
+-- SkanFact : la vente d'origine n'a pas plus d'avoirs que sa facture. Trois pièces facturées là-bas ; débranché, échange contre
+-- trois câbles (171 encaissés) ; rebranché, un câble revient ; l'échange s'y facture ; les deux autres reviennent.
+select pg_temp.vendre('y8', '[["disj", 3]]');
+insert into plateforme.skanfact_connexions select * from connexion; select pg_temp.la_bas('y8'); delete from plateforme.skanfact_connexions where boutique_id = tests.id('A');
+select pg_temp.troquer_tout('y8', 'y8_e', '[["disj", 3]]', '[["cable", 3]]', 171000, 0);
+insert into plateforme.skanfact_connexions select * from connexion;
+create function pg_temp.avoirs_de(p_nom text) returns text language sql stable security definer as $$
+  select string_agg(coalesce(s.montant_millimes, r.montant_millimes)::text, '+' order by r.created_at) || '=' || sum(coalesce(s.montant_millimes, r.montant_millimes))
+    from public.skanfact_envois s join public.commande_remboursements r on r.id = s.remboursement_id where s.commande_id = tests.id(p_nom) and s.genre = 'retour' and s.etat <> 'annule' $$;
+select tests.connecte('proprio_a'); select pg_temp.rendre('y8_e', 'y8_e_cable', 1, 107000); reset role; select pg_temp.a_eu_lieu(9);
+select is(pg_temp.avoirs_de('y8'), '107000=107000', 'l''échange n''est pas facturé là-bas : tout va sur la vente');
+select tests.connecte('proprio_a'); select public.gestion_skanfact_facturer(tests.id('A'), pg_temp.n('y8_e'));
+select pg_temp.rendre('y8_e', 'y8_e_cable', 1, 107000); reset role; select pg_temp.a_eu_lieu(8);
+select tests.connecte('proprio_a'); select pg_temp.rendre('y8_e', 'y8_e_cable', 1, 107000); reset role; select pg_temp.a_eu_lieu(7);
+select is(pg_temp.avoirs_de('y8') || ' ; ' || pg_temp.avoirs_de('y8_e'), '107000+43000=150000 ; 107000+64000=171000', 'tout rendu : 150 sur la vente, 171 sur l''échange, comme leurs factures');
+
+-- En file là-bas, rien de parti, 45 rendus ; débranché, la facture et son avoir se font ici : plus rien n'attend.
+create function pg_temp.file(p_nom text) returns text language sql stable security definer as $$
+  select string_agg(s.genre || ' ' || s.etat, ', ' order by s.genre, s.cle) from public.skanfact_envois s where s.commande_id = tests.id(p_nom) $$;
+select pg_temp.commande('y9'), pg_temp.commande('y10');
+select tests.connecte('proprio_a'); select pg_temp.rendre('y9', 'y9_disj', 1, 45000), pg_temp.rendre('y10', 'y10_disj', 1, 45000); reset role;
+select is(pg_temp.file('y9'), 'facture a_envoyer, retour a_envoyer', 'livrée puis rendue en partie : la facture et son avoir attendent');
+delete from plateforme.skanfact_connexions where boutique_id = tests.id('A');
+select tests.connecte('proprio_a'); select pg_temp.faire('y9'); select pg_temp.avoir('y9', pg_temp.rendu_dernier('y9')); reset role;
+select is(pg_temp.file('y9'), 'facture annule', 'faite ici : son avoir ne reste pas en file là-bas');
+-- Reliée à une autre entreprise : la facture repart, et l'avoir des 45 avec elle.
+insert into plateforme.skanfact_connexions select * from connexion;
+select public.skanfact_connecter(tests.id('A'), tests.id('proprio_a'), '00000000-0000-4000-8888-00000000e334', 'Autre', '{ventes.boutique.facturer,ventes.pieces.voir}', repeat('x', 60), now() + interval '1 year');
+select is(pg_temp.file('y10'), 'facture annule, retour annule', 'reliée à une autre entreprise : rien ne part tout seul');
+select tests.connecte('proprio_a'); select public.gestion_skanfact_facturer(tests.id('A'), pg_temp.n('y10')); reset role;
+select is(pg_temp.file('y10') || ' ; ' || pg_temp.avoirs_de('y10'), 'facture a_envoyer, retour a_envoyer ; 45000=45000', '« Facturer » : les 45 déjà rendus partent avec elle');
+delete from plateforme.skanfact_connexions where boutique_id = tests.id('A');
+-- Un échange sans écart ne se facture jamais : il ne compte pas dans « pas facturées ».
+select pg_temp.vendre('y11', '[["disj", 1]]'); select pg_temp.troquer_tout('y11', 'y11_e', '[["disj", 1]]', '[["disj3", 1]]', 0, 0);
+insert into plateforme.skanfact_connexions select * from connexion;
+select tests.connecte('proprio_a');
+create temp table y11 as select (public.gestion_skanfact(tests.id('A')) #>> '{compteurs,avant}')::int as n;
+select public.gestion_skanfact_facturer(tests.id('A'), pg_temp.n('y11'));
+select is((select n from y11) - (public.gestion_skanfact(tests.id('A')) #>> '{compteurs,avant}')::int, 1, 'la vente facturée quitte le compte');
+select throws_like($$ select public.gestion_skanfact_facturer(tests.id('A'), pg_temp.n('y11_e')) $$, 'Rien n''a été payé en plus sur cet échange%', 'l''échange, lui, ne se facture pas');
+reset role;
+select is((select count(*) from public.commandes k where k.id = tests.id('y11_e') and k.total_millimes + private.regle_par_avoir(k) > 0), 0::bigint, 'et il n''y est pas');
+delete from plateforme.skanfact_connexions where boutique_id = tests.id('A');
+select has_index('public', 'skanfact_envois', 'skanfact_envois_remboursement', array['boutique_id', 'remboursement_id'], 'le registre retrouve les envois d''un remboursement sans tout relire');
 
 -- Les numéros se suivent, sans trou ni doublon.
 select is((select string_agg(distinct f.genre, ',') from (select genre, boutique_id, annee, rang, row_number() over (partition by boutique_id, genre, annee order by rang) as attendu from public.factures) f where f.rang <> f.attendu), null, 'aucun trou, dans aucune boutique');

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Icone } from "@/components/console/Icone";
 import { useArticleDuCode } from "@/components/console/CodesBarres";
 import { ScanCode, type Lecture } from "@/components/console/ScanCode";
-import type { ChiffreEchange, EtatEchange } from "@/lib/gestion/echange";
+import { modesDeRendre, type ChiffreEchange, type DoitEncore, type EtatEchange } from "@/lib/gestion/echange";
 import type { ProduitSaisie } from "@/lib/gestion/saisie";
 import { formatePrix } from "@/lib/prix";
 import { RAISONS_RETOUR } from "@/lib/gestion/retours";
@@ -29,8 +29,10 @@ export type SouhaitEchange = { ligne_id: string; variante_id: string | null; qua
 
 const uneCle = () => (typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-echange`);
 
-export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = null, ouvertDOffice = false }: {
+export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = null, ouvertDOffice = false, doit = null }: {
   slug: string; numero: string; lignes: LigneEchangeable[]; etat: EtatEchange; prenom: string; souhait?: SouhaitEchange; ouvertDOffice?: boolean;
+  /** Il règle plus tard : l'écart se déduit de ce qu'il doit, on ne rend que de l'argent reçu. */
+  doit?: DoitEncore | null;
 }) {
   const router = useRouter();
   const [ouvert, setOuvert] = useState(ouvertDOffice);
@@ -44,7 +46,7 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
   const [piece, setPiece] = useState<"la" | "livreur" | "garde">("livreur");
   const [frais, setFrais] = useState(false);
   const [cadeau, setCadeau] = useState(false);
-  const [rendreMode, setRendreMode] = useState("");
+  const [rendreMode, setRendreMode] = useState(doit && doit.du_millimes > 0 ? "deduit" : "");
   const [lieu, setLieu] = useState(etat.lieu ?? "");
   const [chiffre, setChiffre] = useState<ChiffreEchange | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -144,13 +146,16 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
     // eslint-disable-next-line react-hooks/exhaustive-deps -- le contenu (enPartie), pas l'identité de `corps`
   }, [ouvert, complet, enPartie, slug, numero]);
   const vu = complet ? chiffre : null;
+  const rendreChoix = modesDeRendre(doit, vu?.a_rendre_millimes);
+  const rendu = rendreMode === "aucun" || rendreChoix.some((m) => m === rendreMode) ? rendreMode : "";
+  const tropGrand = Boolean(doit && doit.du_millimes > 0 && vu && vu.a_rendre_millimes > doit.du_millimes);
 
   async function enregistrer() {
     if (envoi) return;
     if (!corps.rendues.length) { setMessage("Indiquez au moins une pièce qui revient."); return; }
     if (!corps.contre.length) { setMessage("Choisissez la pièce donnée à la place."); return; }
     if (!raison) { setMessage("Dites pourquoi la pièce revient."); return; }
-    if (vu && vu.a_rendre_millimes > 0 && !rendreMode) { setMessage("Dites comment vous rendez l'écart au client."); return; }
+    if (vu && vu.a_rendre_millimes > 0 && !rendu) { setMessage("Dites comment vous rendez l'écart au client."); return; }
     setEnvoi(true);
     setMessage(null);
     cle.current ??= uneCle();
@@ -317,11 +322,11 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
         <div className="bo-echange-ecart" aria-live="polite">
           <dl className="liste-def">
             <div><dt>Pièce{vu.nouvelles.length > 1 ? "s" : ""} donnée{vu.nouvelles.length > 1 ? "s" : ""}</dt><dd>{formatePrix(vu.sous_total_millimes)}</dd></div>
-            <div><dt>Déjà payé pour l&apos;ancienne</dt><dd>−{formatePrix(vu.credit_millimes)}</dd></div>
+            <div><dt>{doit && doit.du_millimes > 0 ? "Prix de l'ancienne" : "Déjà payé pour l'ancienne"}</dt><dd>−{formatePrix(vu.credit_millimes)}</dd></div>
             {vu.offert_millimes > 0 ? <div><dt>Écart offert</dt><dd>−{formatePrix(vu.offert_millimes)}</dd></div> : null}
             {vu.livraison_millimes > 0 ? <div><dt>Livraison</dt><dd>{formatePrix(vu.livraison_millimes)}</dd></div> : null}
             <div className="bo-total">
-              <dt>{vu.a_rendre_millimes > 0 ? "À rendre au client" : "À encaisser"}</dt>
+              <dt>{vu.a_rendre_millimes > 0 ? (rendu === "deduit" ? "À déduire de ce qu'il doit" : "À rendre au client") : "À encaisser"}</dt>
               <dd><b>{vu.a_rendre_millimes > 0 ? formatePrix(vu.a_rendre_millimes) : vu.a_encaisser_millimes > 0 ? formatePrix(vu.a_encaisser_millimes) : "Rien"}</b></dd>
             </div>
           </dl>
@@ -330,14 +335,17 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
           {vu.a_rendre_millimes > 0 ? (
             <label className="champ">
               <span>Rendu comment</span>
-              <select className="entree" value={rendreMode} onChange={(e) => { change(); setRendreMode(e.target.value); }}>
+              <select className="entree" value={rendu} onChange={(e) => { change(); setRendreMode(e.target.value); }}>
                 <option value="" disabled>Choisir…</option>
-                <option value="especes">{mode === "envoi" ? "En espèces, par le livreur" : "En espèces"}</option>
-                <option value="virement">Par virement</option>
-                <option value="avoir">En avoir : un code à donner au client</option>
+                {rendreChoix.includes("deduit") ? <option value="deduit">Déduit de ce qu&apos;il doit encore</option> : null}
+                {rendreChoix.includes("especes") ? <option value="especes">{mode === "envoi" ? "En espèces, par le livreur" : "En espèces"}</option> : null}
+                {rendreChoix.includes("virement") ? <option value="virement">Par virement</option> : null}
+                {rendreChoix.includes("avoir") ? <option value="avoir">En avoir : un code à donner au client</option> : null}
                 <option value="aucun">Le client laisse la différence</option>
               </select>
-              {mode === "envoi" && rendreMode === "especes" ? <p className="aide">Le bordereau et la tournée le lui disent ; ces {formatePrix(vu.a_rendre_millimes)} se déduisent de ce qu&apos;il vous doit.</p> : null}
+              {tropGrand && doit ? <p className="aide">Il doit encore {formatePrix(doit.du_millimes)} sur cette commande, moins que l&apos;écart : ce que vous lui rendez ne s&apos;en déduit pas, il lui reste à les régler.</p> : null}
+              {rendu === "deduit" && doit ? <p className="aide">Il doit encore {formatePrix(doit.du_millimes)} sur cette commande : il en devra {formatePrix(Math.max(doit.du_millimes - vu.a_rendre_millimes, 0))}, et rien ne sort de la caisse.</p> : null}
+              {mode === "envoi" && rendu === "especes" ? <p className="aide">Le bordereau et la tournée le lui disent ; ces {formatePrix(vu.a_rendre_millimes)} se déduisent de ce qu&apos;il vous doit.</p> : null}
             </label>
           ) : null}
         </div>

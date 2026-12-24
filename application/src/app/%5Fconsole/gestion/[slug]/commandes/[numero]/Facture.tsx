@@ -42,6 +42,7 @@ export function CarteFacture({ s, fact, slug, numero, statut, total, action, dro
   const skanfact = s.empechee === "skanfact" || s.empechee === "skanfact_faite" || Boolean(fact?.facturee);
   // Partie vers SkanFact sans réponse, puis débranché : quelqu'un regarde là-bas avant de la refaire.
   const enRoute = s.empechee === "skanfact_en_route";
+  const sansObjet = s.empechee === "echange" || s.empechee === "rembourse";
   const close = statut === "annulee" || statut === "refusee";
   const arretee = coupe && s.empechee === "skanfact" && ["confirmee", "expediee", "livree"].includes(statut);
   // Un client connu comme société : à quel nom la faire se demande, la société d'abord.
@@ -103,8 +104,9 @@ export function CarteFacture({ s, fact, slug, numero, statut, total, action, dro
 
       {/* Demandée au nom d'une société : sa page lui dit « la boutique vous la remet » (clients N049). Faite ici, chez
           SkanFact ou avec son propre logiciel : la boutique dit toujours quand elle l'a remise. Annulée et pas encore
-          refaite, ou tout rendu sans facture, il n'y a rien à remettre (private.facture_a_remettre). */}
-      {f && !close && (enCours || fact?.facturee || (!s.documents.length && (remise || !s.tout_rendu))) ? (
+          refaite, tout rendu sans facture, ou un échange où rien n'a été payé en plus, il n'y a rien à remettre
+          (private.facture_a_remettre). */}
+      {f && !close && (enCours || fact?.facturee || (!s.documents.length && total > 0 && (remise || !s.tout_rendu))) ? (
         <form action={action} method="post" className="bo-facture-remise">
           <input type="hidden" name="action" value="facture-remise" />
           <input type="hidden" name="remise" value={remise ? "0" : "1"} />
@@ -118,7 +120,8 @@ export function CarteFacture({ s, fact, slug, numero, statut, total, action, dro
       {enCours ? (
         <>
           <Link className="btn btn-second btn-bloc" href={page(enCours.numero)}><Icone nom="fichier" /> Imprimer ou envoyer</Link>
-          {droits.annuler && !s.a_faire.some((a) => a.remboursement_id === null) ? (
+          {/* Tout est rendu : les avoirs proposés plus haut la soldent, il n'y en aura pas d'autre à refaire. */}
+          {droits.annuler && !(s.tout_rendu && s.a_faire.length) && !s.a_faire.some((a) => a.remboursement_id === null) ? (
             <Confirmation
               id="facture-annuler" declencheur="Une erreur ? L'annuler" classeDeclencheur="btn-lien text-petit"
               titre={`Annuler la facture ${enCours.numero} ?`}
@@ -134,7 +137,8 @@ export function CarteFacture({ s, fact, slug, numero, statut, total, action, dro
         </>
       ) : close ? null : (
         <>
-          {f ? societe : (
+          {/* Un échange sans rien de plus, ou tout rendu : pas de facture, donc pas de nom à choisir. */}
+          {sansObjet ? null : f ? societe : (
             <p className="text-petit discret mt-2">
               {choix && !skanfact ? typographie(`Vous connaissez aussi sa société : ${choix.raison_sociale}.`) : <>Au nom {skanfact || !s.client.nom ? "de la personne qui commande" : deNom(s.client.nom)}.</>}
               {skanfact && fact?.compte_pro ? ` Son compte pro : ${fact.compte_pro.raison_sociale}.` : ""}
@@ -187,7 +191,7 @@ export function CarteFacture({ s, fact, slug, numero, statut, total, action, dro
           {!skanfact && (!s.empechee || enRoute) && s.sans_tva && droits.faire ? (
             <p className="aide mt-2">Sans TVA : aucun taux n&apos;est indiqué dans la boutique.{droits.regler ? <> <Link className="lien" href={lienReglages(slug, "tva")}>Le régler</Link></> : null}</p>
           ) : null}
-          {droits.nommer && !fact?.facturee ? <AuNomDuneSociete f={f} connue={s.societe_connue ?? (fact?.compte_pro ? { ...fact.compte_pro, adresse: null } : null)} action={action} /> : null}
+          {droits.nommer && !fact?.facturee && !sansObjet ? <AuNomDuneSociete f={f} connue={s.societe_connue ?? (fact?.compte_pro ? { ...fact.compte_pro, adresse: null } : null)} action={action} /> : null}
         </>
       )}
     </section>
@@ -216,7 +220,7 @@ function Empechee({ s, slug, regler }: { s: FactureDeCommande; slug: string; reg
     case "vendeur": return <p className="message message-attention bo-facture-a-faire"><span>Il manque {enListe(s.manque.map((m) => MANQUE[m] ?? m))} : la loi demande de les lire sur la facture.{vers("legal", "Les écrire")}</span></p>;
     case "tva": return <p className="message message-attention bo-facture-a-faire"><span>Un article de la commande, ou la livraison, n&apos;a pas de taux de TVA : la facture serait fausse.{vers("tva", "Indiquer les taux")}</span></p>;
     case "statut": return <p className="aide mt-2">Elle se fait ici, une fois la commande confirmée.</p>;
-    case "echange": return <p className="aide mt-2">Échange au même prix : la facture de la première commande reste bonne.</p>;
+    case "echange": return <p className="aide mt-2">Rien n&apos;a été payé en plus sur cet échange : il ne se facture pas. Tout se lit sur la première commande.</p>;
     case "rembourse": return <p className="aide mt-2">Tout a été rendu au client : il n&apos;y a plus rien à facturer.</p>;
     default: return <p className="aide mt-2">Rien n&apos;a été payé sur cette commande : il n&apos;y a rien à facturer.</p>;
   }

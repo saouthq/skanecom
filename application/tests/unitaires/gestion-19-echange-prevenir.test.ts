@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { aRemettre, etatPieceRendue, lireEchange, messageEchange, phraseEcart, piecesEnClair, type PieceRendue } from "@/lib/gestion/echange";
+import { aRemettre, etatPieceRendue, lireEchange, messageEchange, modesDeRendre, phraseEcart, piecesEnClair, type PieceRendue } from "@/lib/gestion/echange";
 import { SIGNES, TITRE_SUJET, dejaPrevenu, messageAvoir, messageDeReprise, messageModifiee, messageReponse, pourquoiRien, recoitDesMessages, type EtatSujet, type Prevenir } from "@/lib/gestion/prevenir";
 import { RAISONS_RETOUR } from "@/lib/gestion/retours";
 import { messagePrete, messageRefus } from "@/lib/gestion/libelles";
@@ -44,6 +44,17 @@ describe("l'écart de prix d'un échange", () => {
     expect(e({ rendu: { montant_millimes: 20_000, mode: "autre", code: null } })).toBe("20,000 TND d'écart rendus au client .");
     expect(e({ offert_millimes: 15_000 })).toBe("L'écart de prix (15,000 TND) est offert : rien à encaisser.");
   });
+  test("il règle plus tard : l'écart se déduit de ce qu'il doit, on ne rend que de l'argent reçu", () => {
+    expect(e({ rendu: { montant_millimes: 57_000, mode: "deduit", code: null }, statut: "livree", sur_place: true, mode_livraison: "retrait" }))
+      .toBe("57,000 TND d'écart déduits de ce qu'il doit encore sur la commande d'origine.");
+    expect(modesDeRendre(null)).toEqual(["especes", "virement", "avoir"]);
+    expect(modesDeRendre({ du_millimes: 107_000, regle_millimes: 0, par_avoir_millimes: 0 }, 57_000)).toEqual(["deduit"]);
+    expect(modesDeRendre({ du_millimes: 77_000, regle_millimes: 0, par_avoir_millimes: 30_000 })).toEqual(["deduit", "avoir"]);
+    expect(modesDeRendre({ du_millimes: 67_000, regle_millimes: 40_000, par_avoir_millimes: 0 })).toEqual(["deduit", "especes", "virement", "avoir"]);
+    // Plus que ce qu'il doit : la somme entière ne se déduit pas.
+    expect(modesDeRendre({ du_millimes: 27_000, regle_millimes: 80_000, par_avoir_millimes: 0 }, 57_000)).toEqual(["especes", "virement", "avoir"]);
+    expect(modesDeRendre({ du_millimes: 0, regle_millimes: 107_000, par_avoir_millimes: 0 })).toEqual(["especes", "virement", "avoir"]);
+  });
 });
 
 describe("les pièces d'un échange", () => {
@@ -82,6 +93,8 @@ describe("ce que l'écran d'échange envoie, relu", () => {
     expect(messageEchange("contre", "x")).toBe("Choisissez la pièce donnée à la place.");
     expect(messageEchange("stock", "Il reste 1 Blazer")).toBe("Il reste 1 Blazer");
     expect(messageEchange(undefined, "")).toContain("Réessayez");
+    // Le moyen refusé : la base dit pourquoi, et quoi faire.
+    expect(messageEchange("mode", "Il n'a encore rien réglé : déduisez-le de ce qu'il doit")).toContain("déduisez-le");
   });
 });
 

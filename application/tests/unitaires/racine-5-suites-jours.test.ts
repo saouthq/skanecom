@@ -119,6 +119,7 @@ describe("ce que le client lit sous sa commande", () => {
     expect(clair(phraseRendu(r("virement"), false, false))).toBe("À vous rendre : 20,000 TND, par virement.");
     expect(clair(phraseRendu(r("avoir", "AV-1"), false, true))).toBe("Rendu : 20,000 TND, en avoir (code AV-1).");
     expect(clair(phraseRendu(r("autre"), false, false))).toBe("À vous rendre : 20,000 TND.");
+    expect(clair(phraseRendu(r("deduit"), false, true))).toBe("La nouvelle pièce coûte 20,000 TND de moins : déduits de ce qui reste à régler sur votre première commande.");
   });
   test("ce qu'il a dit, et où ça en est", () => {
     const d = (x: Partial<DemandeDite>): string => phraseDemande({ genre: "retard", message: null, cree_le: "2026-12-28T10:00:00Z", traitee_le: null, issue: null, reponse: null, piece: null, voulue: null, echange: null, ...x });

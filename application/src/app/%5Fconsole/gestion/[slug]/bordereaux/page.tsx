@@ -344,7 +344,7 @@ export default async function Bordereaux({
                   <p className="bdx-etiquette">{rendre ? "À rendre au client" : rien ? "Échange" : aEncaisser ? "À encaisser" : c.reglement && c.statut_paiement !== "paye" ? "Réglé plus tard" : "Déjà payé"}</p>
                   <p className="bdx-somme">{rendre ? <Prix millimes={rendre} /> : aEncaisser && !rien ? <Prix millimes={c.total} /> : "Rien à encaisser"}</p>
                   <p>{rendre ? "Échange contre moins cher\u00a0: lui remettre cette somme, en espèces. Ne rien encaisser."
-                    : rien ? (echange?.rendu ? `Ne rien demander au client : la boutique lui rend ${formatePrix(echange.rendu.montant_millimes)} ${RENDU_PAR[echange.rendu.mode] ?? ""}.` : "Ne rien demander au client.") : aEncaisser ? "En espèces, à la remise. Refus : ne rien encaisser." : c.reglement ? `Règlement ${parMoyen(c.reglement.moyen)}, à la boutique\u00a0: ne rien demander au client.` : "Payé en ligne : ne rien demander au client."}</p>
+                    : rien ? (echange?.rendu?.mode === "deduit" ? `Ne rien demander au client : l'écart, ${formatePrix(echange.rendu.montant_millimes)}, est déduit de ce qu'il doit à la boutique.` : echange?.rendu ? `Ne rien demander au client : la boutique lui rend ${formatePrix(echange.rendu.montant_millimes)} ${RENDU_PAR[echange.rendu.mode] ?? ""}.` : "Ne rien demander au client.") : aEncaisser ? "En espèces, à la remise. Refus : ne rien encaisser." : c.reglement ? `Règlement ${parMoyen(c.reglement.moyen)}, à la boutique\u00a0: ne rien demander au client.` : "Payé en ligne : ne rien demander au client."}</p>
                 </section>
               </div>
 

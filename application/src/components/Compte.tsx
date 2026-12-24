@@ -94,6 +94,8 @@ export type CommandeMienne = {
   remise_millimes?: number;
   code_promo?: string | null;
   par_avoir_millimes?: number;
+  /** Tout lui a été rendu : la boutique ne peut plus faire de facture. */
+  tout_rendu?: boolean;
   remboursements?: Rendu[];
   /** Annulée : quand, par qui, et le motif de la boutique. */
   annulee_le?: string | null;
@@ -921,7 +923,7 @@ function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mes
   const cloturee = ["livree", "refusee", "annulee"].includes(c.statut);
   // « Demander une facture » : son message à la boutique s'ouvre, déjà commencé (bêta, Hajer H013).
   const [facture, setFacture] = useState(0);
-  const peutDemander = c.statut === "livree" && (!c.facture || Boolean(c.facture.documents?.length && !c.facture.numero)) && !c.echange_de && (c.peut_dire ?? []).includes("message");
+  const peutDemander = c.statut === "livree" && !c.tout_rendu && (!c.facture || Boolean(c.facture.documents?.length && !c.facture.numero)) && !c.echange_de && (c.peut_dire ?? []).includes("message");
 
   return (
     <li className="compte-carte" data-statut={c.statut} data-cloturee={cloturee ? "" : undefined}>

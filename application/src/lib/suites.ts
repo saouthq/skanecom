@@ -87,6 +87,7 @@ export function phraseFacture(f: FactureDite): string {
 /** « À vous rendre : 20,000 TND, en espèces, par le livreur. » ; remis, « Rendu : … ». */
 export function phraseRendu(r: RenduDit, retrait: boolean, fait: boolean): string {
   const x = t.suites.rendu;
+  if (r.mode === "deduit") return x.deduit(formatePrix(r.montant_millimes));
   const comment = r.mode === "avoir" ? x.avoir(r.code) : x.comment[r.mode === "especes" && !retrait ? "livreur" : r.mode] ?? "";
   return (fait ? x.fait : x.aRendre)(formatePrix(r.montant_millimes), comment);
 }

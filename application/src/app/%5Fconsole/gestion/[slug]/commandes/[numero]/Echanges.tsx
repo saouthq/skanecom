@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Icone } from "@/components/console/Icone";
 import { Liste } from "@/components/console/Liste";
-import { etatPieceRendue, phraseEcart, piecesEnClair, type EchangeLu } from "@/lib/gestion/echange";
+import { etatPieceRendue, modesDeRendre, phraseEcart, piecesEnClair, type EchangeLu } from "@/lib/gestion/echange";
 import { libelleStatut } from "@/lib/gestion/libelles";
 import { formateMontant } from "@/lib/prix";
 
@@ -40,29 +40,34 @@ function PiecesRendues({ e, slug, ici, peutRanger }: { e: EchangeLu; slug: strin
 /** Tout remettre comme avant, ou garder la pièce rendue et rendre l'argent. */
 function SuiteEchange({ e, slug, ici, id }: { e: EchangeLu; slug: string; ici: string; id: string }) {
   const chezElle = e.rendues.every((p) => p.attendue || p.gardee);
+  // La vente d'origine se règle plus tard : on déduit de ce qu'il doit, on ne rend que de l'argent reçu.
+  const modes = modesDeRendre(e.doit);
+  const du = e.doit?.du_millimes ?? 0;
   return (
     <form action={`${adresse(slug, e.numero)}/action`} method="post" className="bo-suite-echange">
       <input type="hidden" name="action" value="annuler-echange" />
       <input type="hidden" name="vers" value={ici} />
       <label className="bo-suite-choix">
         <input type="radio" name="suite" value="comme_avant" defaultChecked />
-        <span><b>Tout remettre comme avant</b> <span className="aide">{piecesEnClair(e.nouvelles)} revient en vente ; le client {chezElle ? "garde" : "reprend"} {piecesEnClair(e.rendues)}{e.rendu ? ` ; les ${formateMontant(e.rendu.montant_millimes)} TND rendus reviennent dans vos chiffres` : ""}.</span></span>
+        <span><b>Tout remettre comme avant</b> <span className="aide">{piecesEnClair(e.nouvelles)} revient en vente ; le client {chezElle ? "garde" : "reprend"} {piecesEnClair(e.rendues)}{e.rendu ? (e.rendu.mode === "deduit" ? ` ; il doit de nouveau ces ${formateMontant(e.rendu.montant_millimes)} TND` : ` ; les ${formateMontant(e.rendu.montant_millimes)} TND rendus reviennent dans vos chiffres`) : ""}.</span></span>
       </label>
       {chezElle ? null : (
         <>
           <label className="bo-suite-choix">
             <input type="radio" name="suite" value="rendre" />
-            <span><b>Garder la pièce rendue et rendre l&apos;argent</b> <span className="aide">L&apos;échange devient un retour.</span></span>
+            <span><b>{modes.includes("especes") ? "Garder la pièce rendue et rendre l'argent" : "Garder la pièce rendue : il n'a plus à la payer"}</b> <span className="aide">L&apos;échange devient un retour.</span></span>
           </label>
           <div className="bo-suite-rendre">
             <label className="champ"><span>Montant rendu <span className="facultatif">(TND)</span></span>
-              <input className="entree" name="montant" inputMode="decimal" autoComplete="off" maxLength={14} defaultValue={formateMontant(e.credit_millimes)} aria-label="Montant rendu au client" />
+              <input className="entree" name="montant" inputMode="decimal" autoComplete="off" maxLength={14} defaultValue={formateMontant(du > 0 ? Math.min(e.credit_millimes, du) : e.credit_millimes)} aria-label="Montant rendu au client" />
+              {du > 0 ? <span className="aide">Il doit encore {formateMontant(du)} TND sur la commande {e.origine}.</span> : null}
             </label>
             <label className="champ"><span>Comment</span>
-              <Liste name="mode" defaultValue="especes" className="entree" aria-label="Comment l'argent est rendu">
-                <option value="especes">En espèces</option>
-                <option value="virement">Par virement</option>
-                <option value="avoir">En avoir</option>
+              <Liste name="mode" defaultValue={modes[0]} className="entree" aria-label="Comment l'argent est rendu">
+                {modes.includes("deduit") ? <option value="deduit">Déduit de ce qu&apos;il doit encore</option> : null}
+                {modes.includes("especes") ? <option value="especes">En espèces</option> : null}
+                {modes.includes("virement") ? <option value="virement">Par virement</option> : null}
+                {modes.includes("avoir") ? <option value="avoir">En avoir</option> : null}
                 <option value="aucun">Rien n&apos;est rendu</option>
               </Liste>
             </label>

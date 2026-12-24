@@ -582,7 +582,7 @@ export default async function FicheCommande({
   const toutRendu = Boolean(factureSimple?.tout_rendu);
   // Tout pris sur un avoir (ou un code) : « 0,000 TND à la livraison » ne disait rien (alpha, mourad N074).
   const rienAEncaisser = f.total_millimes === 0;
-  const pourquoiRienAEncaisser = echangeEgal ? "Même prix" : f.par_avoir_millimes > 0 ? "Réglée avec un avoir" : "Tout est offert";
+  const pourquoiRienAEncaisser = echangeEgal ? (estEchange.rendu ? "L'ancienne pièce valait plus" : estEchange.offert_millimes > 0 ? "L'écart est offert" : "Même prix") : f.par_avoir_millimes > 0 ? "Réglée avec un avoir" : "Tout est offert";
   const retrait = f.mode_livraison === "retrait";
   // Payée en ligne (Konnect) : rien à encaisser, et un remboursement se fait chez Konnect.
   const enLigne = f.mode_paiement === "konnect" && !f.sur_place;
@@ -1338,6 +1338,7 @@ export default async function FicheCommande({
                 ) : null}
                 {echangeable && echange && retoursClient ? (
                   <EchangeClient key={retoursClient.lignes.map((l) => l.retournees).join()} slug={slug} numero={f.numero} etat={echange} prenom={prenom} souhait={souhait}
+                    doit={reglement?.a_echeance ? { du_millimes: reglement.reste_millimes ?? 0, regle_millimes: reglement.regle_millimes, par_avoir_millimes: retoursClient.par_avoir_millimes ?? 0 } : null}
                     lignes={retoursClient.lignes.filter((l) => l.quantite > l.retournees).map((l) => ({ ligne_id: l.ligne_id, nom: l.nom, libelle: l.libelle, reste: l.quantite - l.retournees, en_catalogue: l.en_catalogue }))} />
                 ) : null}
                 {reprise ? (
@@ -1472,7 +1473,7 @@ export default async function FicheCommande({
                 </div>
                 {f.remise_millimes > 0 ? (
                   <div className="bo-remise">
-                    <dt>{estEchange ? (estEchange.offert_millimes > 0 ? "Ancienne pièce et écart offert" : "Déjà payé avec l'ancienne pièce") : f.code_promo ? <>{f.par_avoir_millimes > 0 ? "Réglé avec un avoir" : "Code promo"} <span className="pm-ticket pm-ticket-petit">{f.code_promo}</span></> : "Remise"}</dt>
+                    <dt>{estEchange ? (estEchange.offert_millimes > 0 ? "Ancienne pièce et écart offert" : "Couvert par l'ancienne pièce") : f.code_promo ? <>{f.par_avoir_millimes > 0 ? "Réglé avec un avoir" : "Code promo"} <span className="pm-ticket pm-ticket-petit">{f.code_promo}</span></> : "Remise"}</dt>
                     <dd>−<Prix millimes={f.remise_millimes} /></dd>
                   </div>
                 ) : null}

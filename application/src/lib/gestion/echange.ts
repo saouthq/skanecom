@@ -11,8 +11,24 @@ import { formatePrix } from "@/lib/prix";
 export type PieceEchange = { nom: string; libelle: string | null; quantite: number };
 export type PieceRendue = PieceEchange & { id: string; attendue: boolean; /** Remplacée sans être reprise (…_echange_sans_reprise). */ gardee?: boolean; remis_en_stock: boolean; en_catalogue: boolean; note: string | null };
 
+/** Il règle plus tard : ce qu'il doit encore, ce qu'il a réglé, et la part réglée avec un avoir. */
+export type DoitEncore = { du_millimes: number; regle_millimes: number; par_avoir_millimes: number };
+
+/** Comment rendre l'argent d'un échange, le plus juste d'abord : ce que la base accepte (private.controle_rendu).
+ *  `montant` : une somme fixée d'avance ; au-delà de ce qu'il doit, elle ne se déduit pas. */
+export function modesDeRendre(doit: DoitEncore | null | undefined, montant = 0): ("deduit" | "especes" | "virement" | "avoir")[] {
+  const recu = !doit || doit.du_millimes <= 0 || doit.regle_millimes > 0;
+  return [
+    ...(doit && doit.du_millimes > 0 && montant <= doit.du_millimes ? ["deduit" as const] : []),
+    ...(recu ? ["especes" as const, "virement" as const] : []),
+    ...(recu || (doit?.par_avoir_millimes ?? 0) > 0 ? ["avoir" as const] : []),
+  ];
+}
+
 /** Un échange, tel que la base le lit (private.echange_lu). */
 export type EchangeLu = {
+  /** La vente d'origine se règle plus tard. */
+  doit?: DoitEncore | null;
   numero: string; statut: string; mode_livraison: "domicile" | "retrait"; sur_place: boolean; cree_le: string; origine: string;
   a_encaisser_millimes: number; credit_millimes: number; frais_livraison_millimes: number; offert_millimes: number;
   nouvelles: PieceEchange[]; rendues: PieceRendue[];
@@ -57,6 +73,7 @@ export function phraseEcart(e: Pick<EchangeLu, "a_encaisser_millimes" | "frais_l
   }
   if (e.rendu) {
     const somme = formatePrix(e.rendu.montant_millimes);
+    if (e.rendu.mode === "deduit") return `${somme} d'écart déduits de ce qu'il doit encore sur la commande d'origine.`;
     if (e.rendu.mode === "especes" && e.mode_livraison === "domicile" && !["livree", "annulee", "refusee"].includes(e.statut)) return `${somme} d'écart à rendre au client : le livreur les lui remet en livrant, en espèces.`;
     if (e.rendu.mode === "especes" && e.mode_livraison === "domicile" && e.statut === "livree") return `${somme} d'écart rendus au client en espèces, par le livreur : déduits de ce qu'il vous doit.`;
     return `${somme} d'écart rendus au client ${RENDU_PAR[e.rendu.mode] ?? ""}${e.rendu.code ? ` (code ${e.rendu.code})` : ""}.`;
@@ -84,7 +101,6 @@ const MESSAGES: Record<string, string> = {
   contre: "Choisissez la pièce donnée à la place.",
   article: "Cet article n'est plus en vente : choisissez-en un autre.",
   raison: "Dites pourquoi la pièce revient.",
-  mode: "Dites comment vous rendez l'écart au client.",
   note: "La note compte 300 caractères au plus.",
   cle: "L'échange a expiré : rechargez la page.",
   adresse: "Cette commande n'a pas d'adresse de livraison : remettez la pièce sur place, ou au retrait.",

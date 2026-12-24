@@ -127,7 +127,9 @@ export function RetourClient({ action, retours, peutRetourner, a, numero, annula
   // (la valeur d'une ligne est déjà ce qu'il a payé, sa part de la remise en moins)
   const rendue = (l: (typeof restantes)[number]): LigneRendue => ({ valeur: l.valeur_millimes, quantite: l.quantite, deja: l.retournees });
   const valeur = restantes.reduce((s, l) => s + valeurRendue(rendue(l), revient(l)), 0);
-  const propose = reprise?.a_rendre_millimes ? reprise.a_rendre_millimes : valeur > 0 ? Math.min(valeur, resteARendre) : null;
+  // Ce qu'il doit encore se déduit d'abord, et pas au-delà : la même somme qu'au service après-vente (proposeAuSav).
+  const plafond = du > 0 ? Math.min(resteARendre, du) : resteARendre;
+  const propose = reprise?.a_rendre_millimes ? reprise.a_rendre_millimes : valeur > 0 ? Math.min(valeur, plafond) : null;
   return (
     <div className="bo-retour-client">
       {revenues.length || rendus.length ? (
@@ -221,11 +223,11 @@ export function RetourClient({ action, retours, peutRetourner, a, numero, annula
               </label>
               <label className="champ bo-retour-montant">
                 <span>Montant rendu <span className="facultatif">(TND)</span></span>
-                <MontantRendu name="montant_rendu" lignes={Object.fromEntries(restantes.map((l) => [l.ligne_id, rendue(l)]))} plafond={resteARendre} fige={Boolean(reprise?.a_rendre_millimes)} inputMode="decimal" autoComplete="off" maxLength={14} aria-invalid={surMontant ? true : undefined} autoFocus={surMontant ? true : undefined}
+                <MontantRendu name="montant_rendu" lignes={Object.fromEntries(restantes.map((l) => [l.ligne_id, rendue(l)]))} plafond={plafond} fige={Boolean(reprise?.a_rendre_millimes)} inputMode="decimal" autoComplete="off" maxLength={14} aria-invalid={surMontant ? true : undefined} autoFocus={surMontant ? true : undefined}
                        defaultValue={propose !== null ? formateMontant(propose) : ""}
                        placeholder={`au plus ${formateMontant(resteARendre)}`} aria-describedby={surMontant ? "bo-retour-montant-erreur bo-retour-montant-aide" : "bo-retour-montant-aide"} />
                 {surMontant ? <span id="bo-retour-montant-erreur" className="champ-erreur" role="alert">{erreur}</span> : null}
-                <span id="bo-retour-montant-aide" className="aide">{du > 0 ? `Il doit encore ${formateMontant(du)} TND sur cette commande.` : "Espèces, virement ou avoir."}{parAvoir > 0 ? ` Il en a réglé ${formateMontant(parAvoir)} TND avec un avoir : rendez plutôt cette part en avoir.` : ""} Laissé de côté quand rien n&apos;est rendu.</span>
+                <span id="bo-retour-montant-aide" className="aide">{du > 0 ? `Il doit encore ${formateMontant(du)} TND sur cette commande${regle > 0 ? " : « déduit » ne va pas au-delà. Pour lui rendre plus, choisissez un autre moyen ; ce qu'il doit reste à régler." : "."}` : "Espèces, virement ou avoir."}{parAvoir > 0 ? ` Il en a réglé ${formateMontant(parAvoir)} TND avec un avoir : rendez plutôt cette part en avoir.` : ""} Laissé de côté quand rien n&apos;est rendu.</span>
               </label>
               {caisses.length ? (
                 <div className="champ bo-retour-caisse">

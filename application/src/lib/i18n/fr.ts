@@ -2436,7 +2436,7 @@ export const fr = {
         aRendre: (retrait: boolean) => (retrait ? "À rapporter en venant" : "À rendre au livreur"),
         gardee: "L'ancienne pièce",
         gardeeTexte: (retrait: boolean) => (retrait ? "Gardez-la : rien à rapporter." : "Gardez-la : le livreur ne reprend rien."),
-        dejaPaye: "Déjà payé avec l'ancienne pièce",
+        dejaPaye: "Couvert par l'ancienne pièce",
         rien: "Même prix : vous n'avez rien à payer.",
         payeRendue: "Payé avec l'ancienne pièce",
         aVousRendre: "À vous rendre",
@@ -2664,6 +2664,8 @@ export const fr = {
       fait: (somme: string, comment: string) => `Rendu : ${somme}${comment}.`,
       comment: { especes: ", en espèces, au magasin", livreur: ", en espèces, par le livreur", virement: ", par virement" } as Record<string, string>,
       avoir: (code: string | null) => `, en avoir${code ? ` (code ${code})` : ""}`,
+      // Il règle plus tard : rien ne lui est rendu, il doit moins.
+      deduit: (somme: string) => `La nouvelle pièce coûte ${somme} de moins : déduits de ce qui reste à régler sur votre première commande.`,
     },
   },
 
