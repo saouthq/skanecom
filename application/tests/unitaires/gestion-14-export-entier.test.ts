@@ -85,6 +85,29 @@ describe("l'archive des données", () => {
     expect(demandes).not.toContain("tva");
   });
 
+  // Après l'effacement, SkanEcom n'en garde que les numéros : le commerçant part avec la liste (facture simple relue, 24/12).
+  test("les factures : une ligne par document et par taux, toutes les années, et le mode d'emploi les nomme", async () => {
+    const { rpc, appels } = base();
+    const avec = async (nom: string, args: Record<string, unknown>) =>
+      nom === "gestion_factures" ? { data: { mois: ["2027-01", "2026-12", "2026-11"] }, error: null }
+      : nom === "gestion_export_factures" ? (appels.push([nom, args]), { data: [{ date: String(args.p_du), genre: "facture", numero: `FA-${String(args.p_du).slice(0, 4)}-0001`, ht: 81513, tva: 15487, ttc: 97000, taux: 19 }], error: null })
+      : rpc(nom, args);
+    const z = await lis((await reponseExport(avec, B, "tout", 1, REQ)) as Response);
+    const csv = strFromU8(z["Factures et avoirs.csv"]);
+    expect(csv).toContain("FA-2026-0001");
+    expect(csv).toContain("FA-2027-0001");
+    // La base refuse plus d'un an à la fois : une année après l'autre, la plus ancienne d'abord.
+    expect(appels.filter(([n]) => n === "gestion_export_factures").map(([, a]) => [a.p_du, a.p_au])).toEqual([["2026-01-01", "2026-12-31"], ["2027-01-01", "2027-12-31"]]);
+    expect(strFromU8(z["LISEZ-MOI.txt"])).toContain("Factures et avoirs.csv");
+  });
+  test("aucune facture : pas de fichier vide, le mode d'emploi le dit", async () => {
+    const { rpc, appels } = base();
+    const z = await lis((await reponseExport(rpc, B, "tout", 1, REQ)) as Response);
+    expect(z["Factures et avoirs.csv"]).toBeUndefined();
+    expect(appels.some(([n]) => n === "gestion_export_factures")).toBe(false);
+    expect(strFromU8(z["LISEZ-MOI.txt"])).toContain("factures et avoirs");
+  });
+
   test("une table telle quelle : toutes ses colonnes, un objet en JSON", () => {
     expect(tableEnCsv([{ a: 1 }, { a: null, b: { x: 1 } }])).toBe("\uFEFFa;b\r\n1;\r\n;\"{\"\"x\"\":1}\"\r\n");
   });

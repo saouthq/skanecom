@@ -1,4 +1,6 @@
 import type { NomIcone } from "@/components/console/Icone";
+import type { Role } from "@/lib/console/session";
+import { COMPTES, REGLER } from "./roles";
 
 /** Une ligne de la palette (⌘K) : une page où aller, ou ce que la recherche
  *  a trouvé (gestion/[slug]/palette/route.ts). */
@@ -20,6 +22,8 @@ type Fonction = {
   ou: string;
   /** Le droit de la formule qui l'ouvre (plateforme.droits) ; aucun : toujours là. */
   droit?: string;
+  /** Les rôles à qui son écran s'ouvre, quand la page renvoie les autres à l'accueil ; aucun : à toute l'équipe. */
+  roles?: Role[];
 };
 
 const FONCTIONS: Fonction[] = [
@@ -41,7 +45,7 @@ const FONCTIONS: Fonction[] = [
   { titre: "Devis", icone: "fichier", ou: "/devis", droit: "module.devis", mots: "devis chantier proposition" },
   { titre: "Comptes professionnels et prix pro", icone: "etoile", ou: "/clients/pros", droit: "module.comptes_pro", mots: "pro professionnel grossiste gros revendeur prix pro entreprise" },
   { titre: "Prix pro d'un coup (−8 %)", icone: "etiquette", ou: "/produits/saisie?manque=pro", droit: "module.comptes_pro", mots: "prix pro remise professionnel serie grossiste" },
-  { titre: "Factures automatiques (SkanFact)", icone: "billet", ou: "/skanfact", droit: "module.skanfact", mots: "facture facturation skanfact comptable" },
+  { titre: "Factures automatiques (SkanFact)", icone: "billet", ou: "/skanfact", droit: "module.skanfact", roles: COMPTES, mots: "facture facturation skanfact comptable" },
   { titre: "Studio photo", icone: "magie", ou: "/produits", droit: "module.studio_photo", mots: "photo studio fond detourer image" },
   { titre: "Rédaction des fiches", icone: "crayon", ou: "/produits", droit: "module.redaction", mots: "redaction description texte ia intelligence artificielle ecrire" },
   { titre: "WhatsApp sur la vitrine", icone: "message", ou: "/reglages/contact", droit: "vitrine.whatsapp_flottant", mots: "whatsapp message bouton" },
@@ -50,11 +54,11 @@ const FONCTIONS: Fonction[] = [
   { titre: "Informations légales", icone: "fichier", ou: "/reglages/legal", mots: "legal rne matricule fiscal registre mentions conditions echange retour" },
   { titre: "Contact et réseaux", icone: "message", ou: "/reglages/contact", mots: "contact telephone horaire instagram facebook tiktok reseau reseaux" },
   { titre: "Importer un fichier (Excel)", icone: "importer", ou: "/produits/importer", mots: "import importer excel csv fichier caisse cahier" },
-  { titre: "Vos factures et avoirs", icone: "fichier", ou: "/encaissements/factures", mots: "facture facturation avoir registre numero comptable" },
+  { titre: "Vos factures et avoirs", icone: "fichier", ou: "/encaissements/factures", roles: COMPTES, mots: "facture facturation avoir registre numero comptable" },
   { titre: "Timbre et mention des factures", icone: "fichier", ou: "/reglages/legal#t-facture", mots: "facture timbre fiscal mention rib" },
-  { titre: "Stock à une date", icone: "calendrier", ou: "/encaissements/stock", mots: "inventaire fin annee 31 decembre comptable valeur stock etat bilan" },
+  { titre: "Stock à une date", icone: "calendrier", ou: "/encaissements/stock", roles: REGLER, mots: "inventaire fin annee 31 decembre comptable valeur stock etat bilan" },
   { titre: "Marges et TVA", icone: "graphique", ou: "/marges", mots: "marge benefice prix achat tva gain" },
-  { titre: "Le mois en argent (ce qu'il reste)", icone: "billet", ou: "/encaissements/mois", mots: "mois argent gagne gain benefice bilan reste chiffre affaires profit resultat" },
+  { titre: "Le mois en argent (ce qu'il reste)", icone: "billet", ou: "/encaissements/mois", roles: COMPTES, mots: "mois argent gagne gain benefice bilan reste chiffre affaires profit resultat" },
   { titre: "Vos données à télécharger", icone: "fichier", ou: "/reglages/donnees", mots: "export exporter telecharger donnees sauvegarde" },
   { titre: "Journal des changements", icone: "journal", ou: "/reglages/journal", mots: "journal historique changement qui a change" },
   { titre: "Inviter quelqu'un dans l'équipe", icone: "equipe", ou: "/equipe", mots: "equipe inviter employe role acces collegue mot de passe" },
@@ -62,12 +66,14 @@ const FONCTIONS: Fonction[] = [
 
 const plat = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[’']/g, " ").replace(/\s+/g, " ").trim();
 
-/** Les fonctions qu'on cherche. `fermes` : celles que la formule n'ouvre pas, avec celle qui les ouvre (gestion_formule). */
-export function fonctionsTrouvees(q: string, base: string, fermes: Record<string, { nom: string } | null>): ElementPalette[] {
+/** Les fonctions qu'on cherche. `fermes` : celles que la formule n'ouvre pas, avec celle qui les ouvre (gestion_formule) ;
+ *  `role` : celui qui cherche, pour ne pas lui proposer un écran qui le renverrait à l'accueil (facture simple relue, 24/12). */
+export function fonctionsTrouvees(q: string, base: string, fermes: Record<string, { nom: string } | null>, role?: Role): ElementPalette[] {
   // « promotions » trouve « promotion » ; chaque mot tapé doit commencer un des siens.
   const cherches = plat(q).split(" ").map((m) => (m.length > 3 ? m.replace(/[sx]$/, "") : m)).filter((m) => m.length > 1);
   if (!cherches.length) return [];
   return FONCTIONS.filter((f) => {
+    if (role && f.roles && !f.roles.includes(role)) return false;
     const siens = `${plat(f.titre)} ${f.mots}`.split(" ");
     return cherches.every((m) => siens.some((x) => x.startsWith(m)));
   }).slice(0, 5).map((f) => {

@@ -51,7 +51,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
       titre: parCode.nom ?? parCode.sku, detail: `${parCode.sku} · code-barres ${q}`,
     }] : []),
     // (l'abonnement ne s'ouvre qu'à la direction : la même règle que le menu)
-    ...fonctionsTrouvees(q, base, (formule.data as { fermes?: Record<string, { nom: string } | null> } | null)?.fermes ?? {})
+    ...fonctionsTrouvees(q, base, (formule.data as { fermes?: Record<string, { nom: string } | null> } | null)?.fermes ?? {}, boutique.role)
       .filter((f) => ecranFerme(boutique, f.href.replace(/[?#].*$/, "")) === null),
     ...((commandes.data as { commandes?: C[] } | null)?.commandes ?? []).map((c) => ({
       groupe: "Commandes", icone: "commandes" as const, href: `${base}/commandes/${encodeURIComponent(c.numero)}`,

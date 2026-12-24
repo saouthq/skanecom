@@ -51,7 +51,10 @@
 @media screen { .fd-signature { display: none; } }
 @media screen and (max-width: 640px) { .fd { padding: 5mm 4mm; gap: 5mm; } }
 @media print {
-  .fd { inline-size: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; }
+  /* En blocs, pas en grille : sur plusieurs pages, la grille ne compte pas l'en-tête répété du tableau, et le total
+     s'écrivait par-dessus la dernière ligne (facture simple relue, 24/12). */
+  .fd { display: block; inline-size: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; }
+  .fd > :not(:first-child) { margin-block-start: 6mm; }
   .fd-note { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .fd-ecran { display: none !important; }
 }

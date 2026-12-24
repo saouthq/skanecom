@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, setSystem
 import {
   COOKIE_COMMANDE,
   COORDONNEES_VISIBLES_MS,
+  NUMERO_DEMANDE,
   NUMERO_DEVIS,
   SAISIE_CODE,
   DEMANDE_VAUT_MS,
@@ -114,6 +115,10 @@ describe("les formes fixes du tunnel", () => {
     expect(NUMERO_DEVIS.test("DEV-1234")).toBe(false);
     expect(NUMERO_DEVIS.test("dev-00012")).toBe(false);
     expect(NUMERO_DEVIS.test("DEV-00012x")).toBe(false);
+  });
+  test("un numéro de demande : au moins cinq chiffres, jamais cinq exactement (facture simple relue, 24/12)", () => {
+    for (const oui of ["DEM-00001", "DEM-99999", "DEM-100000"]) expect(NUMERO_DEMANDE.test(oui)).toBe(true);
+    for (const non of ["DEM-12", "<script>", "DEM-00001<b>", ""]) expect(NUMERO_DEMANDE.test(non)).toBe(false);
   });
 });
 

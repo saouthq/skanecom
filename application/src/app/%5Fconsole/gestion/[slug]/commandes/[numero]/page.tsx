@@ -55,6 +55,7 @@ import { jourArrivage } from "@/lib/gestion/arrivages";
 import type { EtatEchange } from "@/lib/gestion/echange";
 import { contactChange } from "@/lib/contact-change";
 import { PEUT_SAISIR } from "@/lib/gestion/saisie";
+import { factureGarde } from "@/lib/gestion/facture-ou";
 import type { FactureDeCommande } from "@/lib/gestion/factures";
 import { phraseEcheance, type Echeance } from "@/lib/gestion/expiration";
 import { pastilleConfiance, type Confiance } from "@/lib/gestion/clients";
@@ -577,6 +578,9 @@ export default async function FicheCommande({
   const monLieu = f.lieux?.find((l) => l.id === f.lieu?.id);
   const toutEstIci = ailleurs > 0 && Boolean(monLieu && monLieu.articles > 0 && monLieu.complets >= monLieu.articles);
   const echangeEgal = estEchange !== null && f.total_millimes === 0;
+  // Tout a été rendu avant d'être facturé : il n'y a plus rien à envoyer à SkanFact.
+  const vaut = f.total_millimes + f.par_avoir_millimes;
+  const toutRendu = Boolean(retoursClient && vaut > 0 && retoursClient.rembourse_millimes >= vaut);
   // Tout pris sur un avoir (ou un code) : « 0,000 TND à la livraison » ne disait rien (alpha, mourad N074).
   const rienAEncaisser = f.total_millimes === 0;
   const pourquoiRienAEncaisser = echangeEgal ? "Même prix" : f.par_avoir_millimes > 0 ? "Réglée avec un avoir" : "Tout est offert";
@@ -1280,6 +1284,7 @@ export default async function FicheCommande({
                       <ChoixPayePar legende="Payée" initial={f.paye_par} reference={f.paye_reference} />
                       <div className="bo-boutons"><button type="submit" className="btn btn-primaire">Enregistrer</button></div>
                       {etatSkanFact?.envois.length ? <p className="aide">Déjà partie dans SkanFact ? Corrigez aussi son paiement là-bas.</p> : null}
+                      {factureSimple?.en_cours ? <p className="aide">{factureGarde(factureSimple.en_cours, "l'ancien moyen de paiement", peut(role, REGLER))}</p> : null}
                     </form>
                   </details>
                 ) : null}
@@ -1356,11 +1361,11 @@ export default async function FicheCommande({
             {reglement ? (
               <PanneauReglement r={reglement} numero={f.numero} statut={f.statut} jour={jourTunis()} action={action} cle={crypto.randomUUID()} nomDe={nomDe}
                 caisse={`/gestion/${slug}/encaissements/action?depuis=${encodeURIComponent(f.numero)}`} commandes={`/gestion/${slug}/commandes`}
-                accorde={peut(role, PEUT_ACCORDER)} saisit={peut(role, REGLER)} />
+                accorde={peut(role, PEUT_ACCORDER)} saisit={peut(role, REGLER)} factureIci={factureSimple?.en_cours} />
             ) : null}
 
             {etatSkanFact && (etatSkanFact.envois.length
-              || (!echangeEgal && !factureSimple?.en_cours && etatSkanFact.actif && etatSkanFact.connecte && ["confirmee", "expediee", "livree"].includes(f.statut))) ? (
+              || (!echangeEgal && !toutRendu && !factureSimple?.en_cours && etatSkanFact.actif && etatSkanFact.connecte && ["confirmee", "expediee", "livree"].includes(f.statut))) ? (
               <FactureSkanFact e={etatSkanFact} statut={f.statut} numero={f.numero} action={`/gestion/${slug}/skanfact/action`}
                 fiche={`/gestion/${slug}/commandes/${f.numero}`}
                 peutAgir={peut(role, FACTURER)} peutNoter={peut(role, REGLER)} url={adresseSkanFact()} maintenant={maintenant} />
@@ -1391,7 +1396,8 @@ export default async function FicheCommande({
                 <div>
                   <h2 id="articles-titre" className="carte-titre-icone"><Icone nom="colis" /> Articles</h2>
                 </div>
-                {modifiable?.length ? <ModifierCommande key={modifiable.map((l) => `${l.variante_id}:${l.quantite}`).join(",")} slug={slug} numero={f.numero} lignes={modifiable} /> : null}
+                {modifiable?.length ? <ModifierCommande key={modifiable.map((l) => `${l.variante_id}:${l.quantite}`).join(",")} slug={slug} numero={f.numero} lignes={modifiable}
+                  factureIci={factureSimple?.en_cours} peutAnnulerFacture={peut(role, REGLER)} /> : null}
               </div>
               {f.lieu ? (
                 <div className="bo-lieu">
@@ -1559,6 +1565,7 @@ export default async function FicheCommande({
               </div>
               {contactModifiable ? (
                 <ModifierContact slug={slug} numero={f.numero} domicile={f.mode_livraison === "domicile"}
+                  factureIci={factureSimple?.en_cours} peutAnnulerFacture={peut(role, REGLER)}
                   key={`${f.contact.nom}|${f.contact.telephone}|${f.livraison.nom}|${f.livraison.telephone}`}
                   actuel={{ nom: f.contact.nom, telephone: telephoneLisible(f.contact.telephone), recoit_nom: f.livraison.nom ?? "", recoit_telephone: f.livraison.telephone ? telephoneLisible(f.livraison.telephone) : "" }} />
               ) : null}
@@ -1628,7 +1635,8 @@ export default async function FicheCommande({
                     ) : " au magasin."}
                   </p>
                   {adresseModifiable && gv ? (
-                    <ModifierAdresse slug={slug} numero={f.numero} retrait actuelle={{ ligne1: "", ligne2: "", ville: "", gouvernorat: "", code_postal: "" }} gouvernorats={gouvernoratsListe} />
+                    <ModifierAdresse slug={slug} numero={f.numero} retrait actuelle={{ ligne1: "", ligne2: "", ville: "", gouvernorat: "", code_postal: "" }} gouvernorats={gouvernoratsListe}
+                      factureIci={factureSimple?.en_cours} peutAnnulerFacture={peut(role, REGLER)} />
                   ) : null}
                 </>
               ) : (
@@ -1651,6 +1659,7 @@ export default async function FicheCommande({
                   </address>
                   {adresseModifiable && gv ? (
                     <ModifierAdresse slug={slug} numero={f.numero}
+                      factureIci={factureSimple?.en_cours} peutAnnulerFacture={peut(role, REGLER)}
                       key={`${f.livraison.ligne1}|${f.livraison.ligne2}|${f.livraison.ville}|${codeGouvernorat}|${f.livraison.code_postal}`}
                       actuelle={{ ligne1: f.livraison.ligne1 ?? "", ligne2: f.livraison.ligne2 ?? "", ville: f.livraison.ville ?? "",
                                   gouvernorat: codeGouvernorat, code_postal: f.livraison.code_postal ?? "" }}
@@ -1687,7 +1696,7 @@ export default async function FicheCommande({
             {/* ---------------- La facture ---------------- */}
             {factureSimple ? (
               <CarteFacture s={factureSimple} fact={fact} slug={slug} numero={f.numero} statut={f.statut} total={f.total_millimes + f.par_avoir_millimes} action={action} maintenant={maintenant}
-                remise={retractation?.facture_remise_le ?? null}
+                remise={retractation?.facture_remise_le ?? null} coupe={Boolean(etatSkanFact?.actif && !etatSkanFact.connecte)}
                 droits={{ faire: peut(role, FACTURER), nommer: peut(role, NOMMER_FACTURE), annuler: peut(role, REGLER), regler: peut(role, ["proprietaire", "admin"]) }} />
             ) : null}
 

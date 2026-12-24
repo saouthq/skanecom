@@ -35,7 +35,8 @@ export function courrielFacture(m: Marque, d: FactureAEcrire, lien: string | nul
     titre: x.titre(d.genre),
     paragraphes: [x.texte(d.genre, qui, d.numero, d.commande)],
     recapitulatif: {
-      lignes: d.contenu.lignes.map((l) => ({ nom: l.nom, detail: l.detail || null, quantite: l.quantite ?? 1, montant: formatePrix(l.ttc) })),
+      // Un avoir partiel n'a pas de quantité : elle est dans son nom (« 1 × 3 × Disjoncteur » : facture simple relue, 24/12).
+      lignes: d.contenu.lignes.map((l) => ({ nom: l.nom, detail: l.detail || null, quantite: l.quantite ?? null, montant: formatePrix(l.ttc) })),
       totaux: [
         ...(d.timbre_millimes ? [{ libelle: x.timbre, montant: formatePrix(d.timbre_millimes) }] : []),
         { libelle: d.timbre_millimes ? x.totalTimbre : sansTva(d.contenu) ? x.totalSansTva : x.total, montant: total, fort: true },

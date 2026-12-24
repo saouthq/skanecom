@@ -415,6 +415,11 @@ describe("les devis et les règlements au journal", () => {
     expect(dit({ action: "devis.envoyer", cible: "DEV-00001", apres: { articles: 3_330_000, frais: 60_000, total: 3_390_000 } })).toBe("DEV-00001 · 3 390,000 TND, dont 60,000 de livraison");
     expect(dit({ action: "devis.envoyer", cible: null, apres: { articles: 1000, frais: 0, total: 1000 } })).toBe("1,000 TND");
   });
+  test("une facture envoyée dit laquelle et à qui ; avant ce jour, son numéro seul", () => {
+    expect(dit({ action: "facture.envoyee", cible: "FA-2026-0007", avant: null, apres: { a: "w•••@ailleurs.tn" } })).toBe("FA-2026-0007 · à w•••@ailleurs.tn");
+    expect(dit({ action: "facture.envoyee", cible: null, apres: { a: "w•••@ailleurs.tn" } })).toBe("à w•••@ailleurs.tn");
+    expect(detailComplet({ action: "facture.envoyee", cible: "FA-2026-0007", avant: null, apres: null })).toBe("FA-2026-0007");
+  });
   test("un règlement noté, puis annulé : combien, comment, sa référence", () => {
     expect(dit({ action: "reglement.noter", cible: "KHE-1", apres: { montant: 50_000, moyen: "cheque", reference: "0012" } })).toBe("KHE-1 · 50,000 TND par chèque (0012)");
     expect(dit({ action: "reglement.annuler", cible: "KHE-1", avant: { montant: 50_000, moyen: "virement" }, apres: { motif: "impaye" } })).toBe("KHE-1 · 50,000 TND par virement");

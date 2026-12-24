@@ -82,3 +82,13 @@ export function ancienPrixCarte(variantes: { prix_millimes: number; prix_barre_m
   const barres = variantes.flatMap((v) => (v.prix_millimes === bas && v.prix_barre_millimes && v.prix_barre_millimes > bas ? [v.prix_barre_millimes] : []));
   return barres.length ? Math.max(...barres) : null;
 }
+
+/** Une ligne livrée : ce qu'elle a coûté en tout, ses pièces, celles déjà revenues. */
+export type LigneRendue = { valeur: number; quantite: number; deja: number };
+
+/** Ce que valent n pièces d'une ligne : leur part entière, comme private.prix_des_pieces. Arrondi à la pièce, deux
+ *  pièces à 23,333 en tout se rendaient 23,334 : un millime de plus que la vente, au taux d'un autre article. */
+const desPieces = (valeur: number, quantite: number, n: number) =>
+  quantite > 0 ? n * Math.floor(valeur / quantite) + Math.max(0, n - (quantite - (valeur % quantite))) : 0;
+export const valeurRendue = (l: LigneRendue, n: number): number =>
+  desPieces(l.valeur, l.quantite, l.deja + n) - desPieces(l.valeur, l.quantite, l.deja);

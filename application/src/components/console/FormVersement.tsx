@@ -3,7 +3,7 @@
 import { useId, useMemo, useState } from "react";
 import { formateMontant, formatePrix } from "@/lib/prix";
 import { millimes } from "@/lib/console/import";
-import { compteDuVersement, joursDepuis, type ColisARecevoir } from "@/lib/gestion/encaissements";
+import { compteDuVersement, joursDepuis, numerosColles, type ColisARecevoir } from "@/lib/gestion/encaissements";
 import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
@@ -104,7 +104,7 @@ export function FormVersement({
   }
 
   function colle(texte: string) {
-    const lus = [...new Set(texte.toUpperCase().match(/[A-Z]{2,6}-\d{4}-\d{3,6}/g) ?? [])];
+    const lus = numerosColles(texte);
     const connus = new Set(commandes.map((c) => c.numero));
     const trouves = lus.filter((x) => connus.has(x));
     setCoches(new Set(trouves));

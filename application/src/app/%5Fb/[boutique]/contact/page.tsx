@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Gabarit } from "@/components/Gabarit";
 import { Enveloppe, Facebook, Fleche, Instagram, LogoWhatsApp, Magasin, Telephone, TikTok } from "@/components/Icones";
 import { cadre as chargeCadre } from "@/lib/boutique";
+import { NUMERO_DEMANDE } from "@/lib/commande";
 import { aUnContact, contactDe, lienItineraire } from "@/lib/contact";
 import { t } from "@/lib/i18n";
 import { FormulaireContact } from "@/components/FormulaireContact";
@@ -28,7 +29,7 @@ type Params = { params: Promise<{ boutique: string }>; searchParams: Promise<{ d
 
 /** Le retour d'une demande envoyée sans JavaScript (contact/envoyer) : partie, ou non. */
 function RetourDemande({ demande, erreur, boutique }: { demande?: string; erreur?: string; boutique: string }) {
-  if (demande && (/^DEM-\d{5}$/.test(demande) || demande === "envoyee")) {
+  if (demande && (NUMERO_DEMANDE.test(demande) || demande === "envoyee")) {
     return <p className="message message-succes contact-retour" role="status">{t.formulaire.merciTitre} {t.formulaire.merciTexte(boutique, demande === "envoyee" ? null : demande)}</p>;
   }
   return erreur ? <p className="message message-erreur contact-retour" role="alert">{t.formulaire.erreur}</p> : null;

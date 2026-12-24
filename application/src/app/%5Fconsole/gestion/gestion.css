@@ -4595,6 +4595,15 @@ label.em-ligne { cursor: pointer; }
 .console .bo-facture-a-faire { flex-wrap: wrap; gap: .625rem .5rem; margin-block-start: .75rem; font-size: .8125rem; }
 .console .bo-facture-a-faire > span { flex: 1 1 12rem; min-inline-size: 0; }
 .console .bo-facture-a-faire > .btn { flex: 1 1 100%; }
+/* Au nom de qui : sa société, connue de la boutique, ou lui. À la société, son nom à lui ne se demande pas. */
+.bo-facture-pour { display: grid; gap: .25rem; margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.bo-facture-pour legend { padding: 0; margin-block-end: .25rem; font-size: .8125rem; font-weight: 500; }
+.console .bo-facture-pour .opt { align-items: flex-start; }
+.bo-facture-pour .opt input { flex: none; margin-block-start: .1875rem; }
+.bo-facture-pour .opt > span { min-inline-size: 0; overflow-wrap: anywhere; }
+.bo-facture-pour .opt .discret { display: block; font-size: .8125rem; }
+.bo-facture-pour:has([value="societe"]:checked) ~ .bo-facture-nom,
+.bo-facture-pour[data-adresse]:has([value="societe"]:checked) ~ .bo-facture-ou { display: none; }
 /* La page d'une facture : de quoi l'envoyer, au-dessus de la feuille. */
 .ff-gestion { display: grid; gap: 1rem; margin-block-end: 1.25rem; }
 .ff-envoi { max-inline-size: 210mm; margin-inline: auto; inline-size: 100%; }

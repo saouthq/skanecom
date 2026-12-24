@@ -55,8 +55,10 @@ select throws_ok($$ select public.gestion_devis_catalogue(tests.id('A')) $$, '42
 select throws_ok($$ select public.gestion_devis_stock(tests.id('A'), array[tests.id('gaine')]) $$, '42501', null, '… ni n''a cette question');
 
 -- ---------------------------------------------------------------------
--- Le client, cherché
+-- Le client, cherché (à ressemblance égale, la plus ancienne d'abord : les deux fiches n'ont pas le même âge)
 -- ---------------------------------------------------------------------
+reset role;
+update public.clients set created_at = created_at - interval '1 day' where id = tests.id('fiche_client_a');
 select tests.connecte('confirm_a');
 create function pg_temp.trouve(p_q text) returns text language sql as $$ select string_agg(x ->> 'nom', ', ') from jsonb_array_elements(public.gestion_chercher_client(tests.id('A'), p_q)) x $$;
 select is(pg_temp.trouve('batiplus'), 'Walid Hamdi', 'par sa société, sans accent');

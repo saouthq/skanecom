@@ -30,21 +30,27 @@ export type EtatFacturation = {
 const MANQUE: Record<string, string> = { "legal.raison_sociale": "votre raison sociale", "legal.adresse": "votre adresse", "legal.matricule_fiscal": "votre matricule fiscal" };
 const enListe = (mots: string[]) => (mots.length < 2 ? mots.join("") : `${mots.slice(0, -1).join(", ")} et ${mots[mots.length - 1]}`);
 
-export function CarteFacture({ s, fact, slug, numero, statut, total, action, droits, remise, maintenant }: {
+export function CarteFacture({ s, fact, slug, numero, statut, total, action, droits, remise, coupe, maintenant }: {
   s: FactureDeCommande; fact: EtatFacturation | null; slug: string; numero: string; statut: string; total: number; action: string;
   /** Faire et envoyer ; écrire le nom de la société ; annuler ; ouvrir les réglages. */
   droits: { faire: boolean; nommer: boolean; annuler: boolean; regler: boolean };
   remise: string | null; maintenant: Date;
+  /** SkanFact est relié, mais coupé (sa clé a expiré) : rien ne se facture tant qu'il n'est pas reconnecté. */
+  coupe: boolean;
 }) {
   const f = fact?.facturation ?? null;
   const skanfact = s.empechee === "skanfact" || s.empechee === "skanfact_faite" || Boolean(fact?.facturee);
   // Partie vers SkanFact sans réponse, puis débranché : quelqu'un regarde là-bas avant de la refaire.
   const enRoute = s.empechee === "skanfact_en_route";
   const close = statut === "annulee" || statut === "refusee";
+  const arretee = coupe && s.empechee === "skanfact" && ["confirmee", "expediee", "livree"].includes(statut);
+  // Un client connu comme société : à quel nom la faire se demande, la société d'abord.
+  const connue = f ? null : s.societe_connue;
+  const choix = connue?.matricule_fiscal ? connue : null;
   const page = (n: string) => `/gestion/${slug}/commandes/${numero}/facture/${n}`;
   const enCours = s.documents.find((d) => d.numero === s.en_cours) ?? null;
   // Avec SkanFact, seulement si le nom compte ; annulée ou refusée, seulement s'il reste des documents.
-  if (!s.documents.length && (close || (skanfact && !(f || fact?.reglage || fact?.compte_pro)))) return null;
+  if (!s.documents.length && !arretee && (close || (skanfact && !(f || fact?.reglage || fact?.compte_pro)))) return null;
 
   const societe = f ? (
     <address className="bo-adresse">
@@ -78,7 +84,7 @@ export function CarteFacture({ s, fact, slug, numero, statut, total, action, dro
         return (
           <div key={a.remboursement_id ?? "tout"} className="message message-attention bo-facture-a-faire">
             <span>
-              <strong>{a.raison === "annulee" ? "Commande annulée" : a.raison === "refusee" ? "Commande refusée" : `${formatePrix(a.montant_millimes)} rendus au client`}</strong>{" "}
+              <strong>{a.raison === "annulee" ? "Commande annulée" : a.raison === "refusee" ? "Commande refusée" : a.mode === "deduit" ? `${formatePrix(a.montant_millimes)} déduits de ce qu'il doit` : `${formatePrix(a.montant_millimes)} rendus au client`}</strong>{" "}
               {entiere ? "La facture doit l'être aussi, par un avoir." : `le ${jourFacture(a.le)} : la facture se corrige par un avoir.`}
               {!ouverte ? " La direction ou la comptabilité s'en occupe." : ""}
             </span>
@@ -87,7 +93,7 @@ export function CarteFacture({ s, fact, slug, numero, statut, total, action, dro
                 id={`avoir-${a.remboursement_id ?? "tout"}`} declencheur="Faire l'avoir" classeDeclencheur="btn btn-second btn-petit"
                 titre={`Faire l'avoir de ${formatePrix(a.montant_millimes)} ?`}
                 texte={`Il corrige la facture ${s.en_cours}, prend le numéro suivant et ne s'efface plus.`}
-                action={action} champs={{ action: "avoir", ...(a.remboursement_id ? { remboursement: a.remboursement_id } : {}) }}
+                action={action} champs={{ action: "avoir", facture: s.en_cours ?? "", ...(a.remboursement_id ? { remboursement: a.remboursement_id } : {}) }}
                 bouton="Faire l'avoir" classeBouton="btn btn-primaire btn-petit"
               />
             ) : null}
@@ -96,8 +102,9 @@ export function CarteFacture({ s, fact, slug, numero, statut, total, action, dro
       })}
 
       {/* Demandée au nom d'une société : sa page lui dit « la boutique vous la remet » (clients N049). Faite ici, chez
-          SkanFact ou avec son propre logiciel : la boutique dit toujours quand elle l'a remise. */}
-      {f && !close ? (
+          SkanFact ou avec son propre logiciel : la boutique dit toujours quand elle l'a remise. Annulée et pas encore
+          refaite, il n'y a rien à remettre. */}
+      {f && !close && (enCours || !s.documents.length) ? (
         <form action={action} method="post" className="bo-facture-remise">
           <input type="hidden" name="action" value="facture-remise" />
           <input type="hidden" name="remise" value={remise ? "0" : "1"} />
@@ -116,25 +123,35 @@ export function CarteFacture({ s, fact, slug, numero, statut, total, action, dro
               id="facture-annuler" declencheur="Une erreur ? L'annuler" classeDeclencheur="btn-lien text-petit"
               titre={`Annuler la facture ${enCours.numero} ?`}
               texte="Une facture ne se corrige pas : un avoir l'annule, puis vous la refaites. Son numéro reste dans la suite."
-              action={action} champs={{ action: "avoir" }} bouton="Faire l'avoir"
+              action={action} champs={{ action: "avoir", facture: enCours.numero }} bouton="Faire l'avoir"
             >
               <div className="champ">
                 <label htmlFor="fa-motif">Pourquoi ? <span className="facultatif">(écrit sur l&apos;avoir)</span></label>
-                <input id="fa-motif" name="motif" required maxLength={200} placeholder="Ex. Erreur sur le nom du client" />
+                <input id="fa-motif" name="motif" required minLength={2} maxLength={200} placeholder="Ex. Erreur sur le nom du client" />
               </div>
             </Confirmation>
           ) : null}
         </>
       ) : close ? null : (
         <>
-          {f ? societe : <p className="text-petit discret mt-2">Au nom {skanfact || !s.client.nom ? "de la personne qui commande" : deNom(s.client.nom)}.{fact?.compte_pro ? ` Son compte pro : ${fact.compte_pro.raison_sociale}.` : ""}</p>}
+          {f ? societe : (
+            <p className="text-petit discret mt-2">
+              {choix && !skanfact ? typographie(`Vous connaissez aussi sa société : ${choix.raison_sociale}.`) : <>Au nom {skanfact || !s.client.nom ? "de la personne qui commande" : deNom(s.client.nom)}.</>}
+              {skanfact && fact?.compte_pro ? ` Son compte pro : ${fact.compte_pro.raison_sociale}.` : ""}
+              {connue && !choix && !skanfact ? typographie(` Sa société, ${connue.raison_sociale}, n'a pas de matricule complet : notez-le pour la faire à son nom.`) : ""}
+            </p>
+          )}
           {fact?.facturee ? <p className="aide mt-2">Émise dans SkanFact : elle se corrige dans SkanFact.</p>
+            : arretee ? <p className="message message-attention bo-facture-a-faire"><span>Vos factures se font dans SkanFact, qui est coupé.{droits.regler ? <> <Link className="lien" href={`/gestion/${slug}/skanfact`}>Le reconnecter</Link></> : " La direction le reconnecte."}</span></p>
             : skanfact ? null
             : s.empechee && !enRoute ? <Empechee s={s} slug={slug} regler={droits.regler} />
             : droits.faire ? (
               <>
                 {enRoute ? <p className="message message-attention bo-facture-a-faire"><span>Elle partait vers SkanFact quand il a été débranché, et il n&apos;a pas répondu. Regardez d&apos;abord dans SkanFact&nbsp;: si elle y est, ne la refaites pas ici.</span></p> : null}
+                {/* Une facture du carnet, notée avant que celles-ci existent : la même vente n'en a pas deux. */}
+                {remise && !s.documents.length ? <p className="aide mt-2">Vous avez noté une facture remise le {jourDit(remise)}. Si elle vient de votre carnet ou d&apos;un autre logiciel, n&apos;en faites pas une seconde ici.</p> : null}
                 <Confirmation
+                  key={[s.client.nom, s.client.adresse, choix?.raison_sociale, choix?.matricule_fiscal].join("|")}
                   id="facture-faire" declencheur={<><Icone nom="fichier" /> {enRoute ? "Elle n'y est pas : la faire ici" : "Faire la facture"}</>} classeDeclencheur="btn btn-second btn-bloc"
                   titre="Faire la facture ?"
                   texte={typographie([
@@ -143,22 +160,33 @@ export function CarteFacture({ s, fact, slug, numero, statut, total, action, dro
                   ].filter(Boolean).join(" "))}
                   action={action} champs={{ action: "facture", ...(enRoute ? { verifiee: "1" } : {}) }} bouton="Faire la facture" classeBouton="btn btn-primaire btn-petit"
                 >
-                  {f ? (s.client.adresse ? null : <ChampAdresse adresse={null} />) : (
+                  {f ? (f.adresse ? null : <ChampAdresse adresse={s.client.adresse} />) : (
                     <>
-                      <div className="champ">
+                      {choix ? (
+                        <fieldset className="bo-facture-pour" data-adresse={choix.adresse ? "" : undefined}>
+                          <legend>Au nom de qui ?</legend>
+                          <label className="opt">
+                            <input type="radio" name="pour" value="societe" defaultChecked />
+                            <span><b>{choix.raison_sociale}</b><span className="discret">MF {choix.matricule_fiscal}{choix.adresse ? ` · ${choix.adresse.ligne1}, ${choix.adresse.ville}` : ""}</span></span>
+                          </label>
+                          <label className="opt"><input type="radio" name="pour" value="personne" /> <span>{s.client.nom ?? "La personne qui commande"}</span></label>
+                        </fieldset>
+                      ) : null}
+                      <div className="champ bo-facture-nom">
                         <label htmlFor="fa-nom">Nom du client</label>
-                        <input id="fa-nom" name="nom" required minLength={2} maxLength={120} defaultValue={s.client.nom ?? ""} autoComplete="off" />
+                        <input type="hidden" name="nom_vue" value={s.client.nom ?? ""} />
+                        <input id="fa-nom" name="nom" required={!choix} minLength={2} maxLength={120} defaultValue={s.client.nom ?? ""} autoComplete="off" />
                       </div>
                       <ChampAdresse adresse={s.client.adresse} />
                     </>
                   )}
                 </Confirmation>
               </>
-            ) : <p className="aide mt-2">Pas encore faite.</p>}
+            ) : <p className="aide mt-2">Pas encore faite : l&apos;équipe qui vend la fait d&apos;ici.</p>}
           {!skanfact && (!s.empechee || enRoute) && s.sans_tva && droits.faire ? (
             <p className="aide mt-2">Sans TVA : aucun taux n&apos;est indiqué dans la boutique.{droits.regler ? <> <Link className="lien" href={lienReglages(slug, "tva")}>Le régler</Link></> : null}</p>
           ) : null}
-          {droits.nommer && !fact?.facturee ? <AuNomDuneSociete f={f} pro={fact?.compte_pro ?? null} action={action} /> : null}
+          {droits.nommer && !fact?.facturee ? <AuNomDuneSociete f={f} connue={s.societe_connue ?? (fact?.compte_pro ? { ...fact.compte_pro, adresse: null } : null)} action={action} /> : null}
         </>
       )}
     </section>
@@ -172,8 +200,9 @@ function ditsDocument(d: FactureLue, maintenant: Date): (string | null)[] {
 
 function ChampAdresse({ adresse }: { adresse: string | null }) {
   return (
-    <div className="champ">
+    <div className="champ bo-facture-ou">
       <label htmlFor="fa-adresse">Son adresse <span className="facultatif">(facultatif)</span></label>
+      <input type="hidden" name="adresse_vue" value={adresse ?? ""} />
       <input id="fa-adresse" name="adresse" maxLength={300} defaultValue={adresse ?? ""} autoComplete="off" />
     </div>
   );
@@ -193,8 +222,8 @@ function Empechee({ s, slug, regler }: { s: FactureDeCommande; slug: string; reg
 }
 
 /** Ce qui est demandé au nom d'une société : le noter (au téléphone), le corriger, le retirer. */
-function AuNomDuneSociete({ f, pro, action }: { f: Facturation | null; pro: EtatFacturation["compte_pro"]; action: string }) {
-  const depart = f ?? (pro ? { raison_sociale: pro.raison_sociale, matricule_fiscal: pro.matricule_fiscal ?? "", adresse: null } : null);
+function AuNomDuneSociete({ f, connue, action }: { f: Facturation | null; connue: FactureDeCommande["societe_connue"]; action: string }) {
+  const depart = f ?? (connue ? { ...connue, matricule_fiscal: connue.matricule_fiscal ?? "" } : null);
   return (
     <>
       <details className="bo-pli mt-2">

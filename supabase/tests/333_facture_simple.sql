@@ -7,7 +7,7 @@
 begin;
 \ir outils.psql
 
-select plan(181);
+select plan(226);
 
 create function tests.indice(p_sql text) returns text language plpgsql as $$
 declare v_indice text;
@@ -152,7 +152,7 @@ select ok(private.vente_a_garder(c), 'elle est de celles qu''on garde') from pub
 select tests.connecte('proprio_a');
 select is(jsonb_array_length(pg_temp.carte('hajer') -> 'a_faire'), 0, 'rien à corriger');
 select lives_ok($$ select pg_temp.rendre('hajer', 'hajer_disj', 1, 45000) $$, 'Hajer rapporte un disjoncteur, payé 45');
-select is((pg_temp.carte('hajer') #> '{a_faire,0}') - 'le', jsonb_build_object('remboursement_id', pg_temp.dernier_remboursement('hajer'), 'montant_millimes', 45000, 'raison', 'rendu'), 'un avoir manque');
+select is((pg_temp.carte('hajer') #> '{a_faire,0}') - 'le', jsonb_build_object('remboursement_id', pg_temp.dernier_remboursement('hajer'), 'montant_millimes', 45000, 'raison', 'rendu', 'mode', 'especes'), 'un avoir manque');
 select is(jsonb_array_length(public.gestion_factures(tests.id('A')) -> 'a_faire'), 1, 'le registre le compte');
 select tests.connecte('vendeur_a');
 select is(pg_temp.avoir('hajer', pg_temp.dernier_remboursement('hajer')), (select av || '1' from no), 'le vendeur le fait : sa propre suite de numéros');
@@ -198,7 +198,7 @@ select is(public.gestion_facture(tests.id('A'), (select fa || '5' from no)) ->> 
 select tests.connecte('proprio_a');
 select is(pg_temp.faire('partie'), (select fa || '6' from no), 'une autre, en route');
 select lives_ok($$ select public.gestion_annuler(tests.id('A'), pg_temp.n('prete'), 'confirmee', 'Le client ne la veut plus') $$, 'une commande facturée s''annule');
-select is((pg_temp.carte('prete') #> '{a_faire,0}') - 'le', '{"remboursement_id": null, "montant_millimes": 193300, "raison": "annulee"}'::jsonb, 'son avoir manque : toute la facture');
+select is((pg_temp.carte('prete') #> '{a_faire,0}') - 'le', '{"remboursement_id": null, "montant_millimes": 193300, "raison": "annulee", "mode": null}'::jsonb, 'son avoir manque : toute la facture');
 select is(pg_temp.avoir('prete'), (select av || '4' from no), 'le motif vient tout seul');
 reset role;
 select is((select f.motif from pg_temp.f((select av || '4' from no)) f), 'Commande annulée', 'Commande annulée');
@@ -533,6 +533,199 @@ delete from public.commande_lignes where commande_id = tests.id('ronde');
 insert into public.commande_lignes (boutique_id, commande_id, variante_id, produit_nom, prix_unitaire_millimes, quantite, total_ligne_millimes, remise_lot_millimes) values (tests.id('A'), tests.id('ronde'), tests.id('disj'), 'Disjoncteur', 68333, 3, 160000, 45000);
 update public.commandes set sous_total_millimes = 160000, remise_millimes = 0, frais_livraison_millimes = 0, total_millimes = 160000, statut = 'confirmee' where id = tests.id('ronde');
 select is((select l.quantite * l.prix_millimes - l.remise_millimes || ' ' || l.ttc from public.commandes c, private.lignes_de_facture(c) l where c.id = tests.id('ronde') and l.genre = 'article'), '160000 160000', 'la ligne tombe juste');
+
+-- ---------------------------------------------------------------------
+-- 14. Chaque avoir au taux de ce qui revient, et le même taux dans la TVA du mois
+-- ---------------------------------------------------------------------
+insert into public.produits (id, boutique_id, slug, nom_fr, publie, tva) values (tests.nouvel_id('p_amp'), tests.id('A'), 'ampoule', 'Ampoule', true, 7);
+insert into public.variantes (id, boutique_id, produit_id, sku, options, prix_millimes, stock) values
+  (tests.nouvel_id('amp'), tests.id('A'), tests.id('p_amp'), 'AMP', '{}', 12500, 100), (tests.nouvel_id('disj3'), tests.id('A'), tests.id('p_disj'), 'DISJ-3', '{"couleur": "Bleu"}', 50000, 100);
+-- « [["amp", 2], ["disj", 1]] » au prix du catalogue, livrée et payée ; ses lignes : « <nom>_amp ».
+create function pg_temp.vendre(p_nom text, p_articles jsonb, p_remise bigint default 0) returns void language plpgsql security definer as $$
+declare s bigint; begin
+  select sum(v.prix_millimes * (a ->> 1)::int) into s from jsonb_array_elements(p_articles) a join public.variantes v on v.id = tests.id(a ->> 0);
+  insert into public.commandes (id, boutique_id, client_id, contact_nom, contact_telephone, livraison_ligne1, livraison_ville, livraison_gouvernorat, livraison_code_postal, sous_total_millimes, remise_millimes, total_millimes)
+  values (tests.nouvel_id(p_nom), tests.id('A'), tests.id('fiche_client_a'), 'Hajer Ben Salah', '+21620000001', '1 rue de Rome', 'Tunis', 'tunis', '1000', s, p_remise, s - p_remise);
+  insert into public.commande_lignes (id, boutique_id, commande_id, variante_id, produit_nom, prix_unitaire_millimes, quantite, total_ligne_millimes)
+  select tests.nouvel_id(p_nom || '_' || (a ->> 0)), tests.id('A'), tests.id(p_nom), v.id, a ->> 0, v.prix_millimes, (a ->> 1)::int, v.prix_millimes * (a ->> 1)::int from jsonb_array_elements(p_articles) a join public.variantes v on v.id = tests.id(a ->> 0);
+  update public.commandes set statut = 'confirmee' where id = tests.id(p_nom); update public.commandes set statut = 'expediee' where id = tests.id(p_nom);
+  update public.commandes set statut = 'livree', statut_paiement = 'paye' where id = tests.id(p_nom);
+end; $$;
+-- Une pièce contre une autre ; l'échange s'appelle « <nom>_e », sa ligne « <nom>_e_l ».
+create function pg_temp.troquer(p_nom text, p_ligne text, p_contre text, p_encaisse bigint, p_rend bigint, p_remise jsonb default '{"mode": "place"}') returns void language plpgsql as $$
+declare r jsonb; begin
+  perform tests.connecte('proprio_a');
+  r := public.gestion_echanger(tests.id('A'), pg_temp.n(p_nom), gen_random_uuid()::text, jsonb_build_array(jsonb_build_object('ligne_id', tests.id(p_ligne), 'quantite', 1, 'remettre', true)),
+    jsonb_build_array(jsonb_build_object('variante_id', tests.id(p_contre), 'quantite', 1)), 'taille', null, p_remise, '{"mode": "especes"}', false, p_encaisse, p_rend);
+  execute 'reset role';
+  insert into tests.ids (nom, id) select p_nom || '_e', c.id from public.commandes c where c.boutique_id = tests.id('A') and c.numero = r ->> 'numero';
+  insert into tests.ids (nom, id) select p_nom || '_e_l', l.id from public.commande_lignes l where l.commande_id = tests.id(p_nom || '_e');
+end; $$;
+-- L'argent rendu en dernier sur cette commande ; et ce que la TVA du mois en dit : « 19 : 42017/50000 ».
+create function pg_temp.rendu_dernier(p_nom text) returns uuid language sql stable security definer as $$ select id from public.commande_remboursements where commande_id = tests.id(p_nom) and montant_millimes > 0 order by created_at desc, id desc limit 1 $$;
+create function pg_temp.rendu_du_mois(p_nom text) returns text language sql stable security definer as $$
+  select string_agg(coalesce(x.taux::text, 'sans') || ' : ' || coalesce(x.ht::text, '?') || '/' || x.ttc, ' ; ' order by x.taux desc nulls last) from private.tva_retours(tests.id('A'), array[tests.id(p_nom)]) x $$;
+
+-- Deux ampoules (7 %) à 12,500 et un disjoncteur (19 %) à 50, code de 5 : 23,333 et 46,667. Les ampoules reviennent, 23,400 rendus :
+-- 23,333 à 7 % (tout ce qu'il y en avait), et les 67 millimes de trop à 19 %.
+select pg_temp.vendre('t1', '[["amp", 2], ["disj", 1]]', 5000);
+select tests.connecte('proprio_a'); select pg_temp.faire('t1'); select pg_temp.rendre('t1', 't1_amp', 2, 23400);
+create temp table av14 as select 't1'::text as qui, pg_temp.avoir('t1', pg_temp.rendu_dernier('t1')) as numero; reset role; grant all on av14 to authenticated;
+select is(pg_temp.taux((select numero from av14 where qui = 't1')), '19 : 56/67 ; 7 : 21807/23333', 'rendu un peu plus que les pièces : leur taux d''abord, l''excédent seul ailleurs');
+select is(pg_temp.rendu_du_mois('t1'), '19 : 56/67 ; 7 : 21807/23333', 'la TVA du mois dit pareil');
+
+-- Un disjoncteur à 70 (19 %) et un câble à 107 (7 %) ; le disjoncteur contre un à 50 : 20 rendus, à 19 %. 20 000 / 1,19 = 16 806,7.
+select pg_temp.vendre('t2', '[["disj2", 1], ["cable", 1]]');
+select tests.connecte('proprio_a'); select pg_temp.faire('t2'); reset role;
+select pg_temp.troquer('t2', 't2_disj2', 'disj', 0, 20000);
+select tests.connecte('proprio_a'); insert into av14 select 't2', pg_temp.avoir('t2', pg_temp.rendu_dernier('t2')); reset role;
+select is(pg_temp.taux((select numero from av14 where qui = 't2')), '19 : 16807/20000', 'l''écart d''un échange : au taux de la pièce échangée, pas du câble resté chez le client');
+select is(pg_temp.rendu_du_mois('t2'), '19 : 16807/20000', 'la TVA du mois aussi');
+
+-- Un disjoncteur à 50 et un câble ; le disjoncteur contre un à 70 (20 payés, facturés), puis rapporté : 70 rendus, dont 50 sur la vente d'origine.
+select pg_temp.vendre('t3', '[["disj", 1], ["cable", 1]]');
+select tests.connecte('proprio_a'); select pg_temp.faire('t3'); reset role;
+select pg_temp.troquer('t3', 't3_disj', 'disj2', 20000, 0);
+select tests.connecte('proprio_a'); select pg_temp.faire('t3_e'); select pg_temp.rendre('t3_e', 't3_e_l', 1, 70000);
+insert into av14 select 't3', pg_temp.avoir('t3', pg_temp.rendu_dernier('t3_e')); reset role;
+select is(pg_temp.taux((select numero from av14 where qui = 't3')), '19 : 42017/50000', 'la part qui remonte à la vente d''origine : au taux de la pièce partie dans l''échange');
+
+-- Un seul taux : échangé sans écart, puis rapporté. La vente s'annule, dans les factures comme dans la TVA du mois.
+select pg_temp.vendre('t4', '[["disj", 1]]');
+select pg_temp.troquer('t4', 't4_disj', 'disj3', 0, 0);
+select tests.connecte('proprio_a'); select pg_temp.rendre('t4_e', 't4_e_l', 1, 50000); reset role;
+select is(pg_temp.rendu_du_mois('t4_e'), '19 : 42017/50000', 'échangé sans écart, puis rapporté : la TVA du mois garde son taux');
+-- Un disjoncteur (19 %) contre un câble (7 %, 57 payés), puis rapporté : 57 à 7 %, 50 à 19 %. 57 000 / 1,07 = 53 271,03.
+select pg_temp.vendre('t5', '[["disj", 1]]');
+select pg_temp.troquer('t5', 't5_disj', 'cable', 57000, 0);
+select tests.connecte('proprio_a'); select pg_temp.rendre('t5_e', 't5_e_l', 1, 107000); reset role;
+select is(pg_temp.rendu_du_mois('t5_e'), '19 : 42017/50000 ; 7 : 53271/57000', 'chaque part au taux de sa vente');
+-- Trois ampoules à 12,500, 3 de remise : la ligne fait 34,500 ; deux en valent 23, la troisième 11,500. Toutes rendues, il ne reste rien.
+select pg_temp.vendre('t8', '[["amp", 3]]', 3000);
+select tests.connecte('proprio_a');
+select is(public.gestion_retours_commande(tests.id('A'), pg_temp.n('t8')) #>> '{lignes,0,valeur_millimes}', '34500', 'le formulaire de retour lit la valeur de toute la ligne');
+select pg_temp.rendre('t8', 't8_amp', 2, 20000), pg_temp.rendre('t8', 't8_amp', 1, 14500); reset role;
+select is((select sum(x.ttc)::int || ' ' || sum(x.ht)::int from private.tva_retours(tests.id('A'), array[tests.id('t8')]) x), (select sum(v.ttc)::int || ' ' || sum(v.ht)::int from private.tva_ventes(tests.id('A'), array[tests.id('t8')]) v), 'une retenue, puis le reste : une fois tout rendu, la TVA du mois retombe à zéro');
+-- Un partage qui déborde : la place d'un taux, puis les autres, puis rien.
+select is(private.repartit(100, '{"7": 1}', '{"7": 30, "19": 50}'), '{"": 20, "7": 30, "19": 50}'::jsonb, 'ce qui dépasse tout ce qui a été vendu reste sans taux');
+select is(private.repartit(10, null, '{"7": 1, "13": 1, "19": 1}'), '{"": 7, "7": 1, "13": 1, "19": 1}'::jsonb, 'sans poids : au prorata de la place');
+
+-- L'échange part avec le livreur, qui rendra 20 : rien n'est encore rendu, l'avoir ne se propose pas.
+select pg_temp.vendre('t6', '[["disj2", 1]]');
+select tests.connecte('proprio_a'); select pg_temp.faire('t6'); reset role;
+select pg_temp.troquer('t6', 't6_disj2', 'disj', 0, 20000, '{"mode": "envoi", "piece": "livreur"}');
+select tests.connecte('proprio_a');
+select is(jsonb_array_length(pg_temp.carte('t6') -> 'a_faire'), 0, 'l''échange n''est pas livré : aucun avoir à faire');
+select is(tests.indice($$ select pg_temp.avoir('t6', pg_temp.rendu_dernier('t6')) $$), 'change', 'ni par la porte de derrière');
+reset role;
+update public.commandes set statut = 'expediee' where id = tests.id('t6_e'); update public.commandes set statut = 'livree', statut_paiement = 'paye' where id = tests.id('t6_e');
+select tests.connecte('proprio_a');
+select is(pg_temp.carte('t6') #>> '{a_faire,0,montant_millimes}', '20000', 'livré : l''avoir de l''écart se propose');
+select ok(pg_temp.avoir('t6', pg_temp.rendu_dernier('t6')) like 'AV-%', 'il se fait');
+select throws_like($$ select public.gestion_defaire_geste(tests.id('A'), pg_temp.n('t6_e'), 'livree') $$, '%avoir%', 'ensuite, « Livrée » ne se défait plus : l''échange ne pourrait plus s''effacer');
+reset role;
+-- Refusé à la porte : tout se défait, la facture reste entière.
+select pg_temp.vendre('t7', '[["disj2", 1]]');
+select tests.connecte('proprio_a'); select pg_temp.faire('t7'); reset role;
+select pg_temp.troquer('t7', 't7_disj2', 'disj', 0, 20000, '{"mode": "envoi", "piece": "livreur"}');
+update public.commandes set statut = 'expediee' where id = tests.id('t7_e'); update public.commandes set statut = 'refusee', refus_origine = 'client' where id = tests.id('t7_e');
+select is((select c.rembourse_millimes from public.commandes c where c.id = tests.id('t7')), 0::bigint, 'refusé : le client garde sa pièce, rien n''est rendu');
+select tests.connecte('proprio_a');
+select is(jsonb_array_length(pg_temp.carte('t7') -> 'a_faire'), 0, 'et la facture n''a rien à corriger');
+reset role;
+
+-- ---------------------------------------------------------------------
+-- 15. Facturée ici, puis SkanFact
+-- ---------------------------------------------------------------------
+select pg_temp.commande('soldee'), pg_temp.commande('encours'), pg_temp.commande('en_partie');
+select tests.connecte('proprio_a');
+select pg_temp.faire('soldee'); select pg_temp.rendre('soldee', 'soldee_disj', 2, 193300); select pg_temp.avoir('soldee', pg_temp.rendu_dernier('soldee'));
+select pg_temp.faire('encours');
+select pg_temp.rendre('en_partie', 'en_partie_disj', 1, 45000);
+reset role;
+create temp table avant as select (select count(*) from public.commandes k where k.boutique_id = tests.id('A') and k.statut = 'livree' and k.rembourse_millimes < k.total_millimes + private.regle_par_avoir(k)
+   and private.facture_en_cours(k.boutique_id, k.id) is null and not exists (select 1 from public.skanfact_envois e where e.commande_id = k.id and e.genre = 'facture' and e.etat <> 'annule'))::int as n; grant select on avant to authenticated;
+insert into plateforme.skanfact_connexions select * from connexion;
+select tests.connecte('proprio_a');
+select is((public.gestion_skanfact(tests.id('A')) #>> '{compteurs,avant}')::int, (select n from avant), 'SkanFact ne compte ni celles facturées ici, ni celles toutes rendues');
+select is(tests.indice($$ select public.gestion_skanfact_facturer(tests.id('A'), pg_temp.n('soldee')) $$), 'rembourse', 'facturée ici, toute rendue : elle ne se facture pas là-bas');
+select lives_ok($$ select public.gestion_skanfact_facturer(tests.id('A'), pg_temp.n('en_partie')) $$, 'rendue en partie : elle s''y facture');
+reset role;
+select is((select string_agg(s.genre || coalesce(' ' || r.montant_millimes, ''), ', ' order by s.genre) from public.skanfact_envois s left join public.commande_remboursements r on r.id = s.remboursement_id
+  where s.commande_id = tests.id('en_partie') and s.genre in ('facture', 'retour')), 'facture, retour 45000', 'et les 45 déjà rendus partent avec elle, en avoir');
+-- En file, faite ici, annulée ici : SkanFact rebranché la fait à la livraison.
+update plateforme.skanfact_connexions set moment = 'confirmation' where boutique_id = tests.id('A');
+select pg_temp.commande('revient', 'confirmee');
+delete from plateforme.skanfact_connexions where boutique_id = tests.id('A');
+select tests.connecte('proprio_a'); select pg_temp.faire('revient'); select pg_temp.avoir('revient', null, 'Erreur de nom'); reset role;
+insert into plateforme.skanfact_connexions select * from connexion;
+update public.commandes set statut = 'expediee' where id = tests.id('revient');
+update public.commandes set statut = 'livree', statut_paiement = 'paye' where id = tests.id('revient');
+select is((select s.etat from public.skanfact_envois s where s.commande_id = tests.id('revient') and s.genre = 'facture'), 'a_envoyer', 'livrée, sa facture part chez SkanFact');
+-- L'avoir déjà porté chez SkanFact par la vente d'origine ne se refait pas ici.
+delete from plateforme.skanfact_connexions where boutique_id = tests.id('A');
+select pg_temp.vente_echangee('e7');
+insert into plateforme.skanfact_connexions select * from connexion;
+select private.skanfact_mettre(tests.id('A'), tests.id('e7'), 'facture', 'e7');
+update public.skanfact_envois set etat = 'fait', fait_le = now(), corps = '{}', reponse = '{"facture": {"numero": "F-30"}}' where commande_id = tests.id('e7');
+select pg_temp.rendu('r8', 'e7_e', 15000, 8);
+select private.skanfact_avoir_client(c, tests.id('r8'), 15000, 'Retour') from public.commandes c where c.id = tests.id('e7_e');
+delete from plateforme.skanfact_connexions where boutique_id = tests.id('A');
+select tests.connecte('proprio_a'); select pg_temp.faire('e7_e'); reset role;
+select is(pg_temp.dus('r8'), null, 'les quinze rendus ont leur avoir chez SkanFact : pas un second ici');
+
+-- ---------------------------------------------------------------------
+-- 16. À qui, à quelle adresse ; un onglet resté ouvert ; l'envoi
+-- ---------------------------------------------------------------------
+select pg_temp.commande('sans_adresse'), pg_temp.commande('cadeau'), pg_temp.commande('longue', 'livree', '{"raison_sociale": "Bâtiplus SARL", "matricule_fiscal": "1234567A/M/000", "adresse": null}');
+update public.commandes set livraison_nom = 'Sonia Trabelsi', livraison_ligne1 = '14 rue des Jasmins' where id = tests.id('cadeau');
+update public.commandes set livraison_ligne1 = rpad('Résidence', 190, 'e'), livraison_ligne2 = rpad('Bâtiment', 190, 't') where id = tests.id('longue');
+create function pg_temp.au_nom_de(p_nom text) returns jsonb language sql volatile security definer as $$ select f.contenu -> 'client' from public.factures f where f.commande_id = tests.id(p_nom) and f.genre = 'facture' and f.annulee_par is null $$;
+select tests.connecte('proprio_a');
+select pg_temp.faire('sans_adresse', null, ''), pg_temp.faire('cadeau'), pg_temp.faire('longue');
+select is(pg_temp.au_nom_de('sans_adresse') - 'telephone', '{"societe": false, "nom": "Hajer Ben Salah", "matricule_fiscal": null, "adresse": null}'::jsonb, 'l''adresse vidée : la facture n''en porte pas');
+select is(pg_temp.carte('cadeau') #>> '{client,adresse}', null, 'livrée à quelqu''un d''autre : son adresse ne se propose pas');
+select is(pg_temp.au_nom_de('cadeau') #>> '{nom}', 'Hajer Ben Salah', 'elle est au nom de qui commande');
+select ok(char_length(pg_temp.au_nom_de('longue') ->> 'adresse') > 380, 'l''adresse longue d''une livraison passe entière');
+-- La société que la boutique connaît : sa dernière facture, sa fiche, son compte pro.
+reset role;
+select pg_temp.commande('connue');
+select tests.connecte('proprio_a');
+select is(pg_temp.carte('connue') #>> '{societe_connue,raison_sociale}', 'Bâtiplus SARL', 'elle a déjà demandé une facture de société : la carte le dit');
+select is(pg_temp.carte('longue') -> 'societe_connue', 'null'::jsonb, 'une commande qui porte sa société n''en propose pas d''autre');
+reset role;
+update public.clients set raison_sociale = 'Fiche SARL', matricule_fiscal = '1234567' where id = tests.id('fiche_client_a');
+select tests.connecte('proprio_a');
+select is(pg_temp.carte('connue') -> 'societe_connue', '{"raison_sociale": "Fiche SARL", "matricule_fiscal": null, "adresse": null}'::jsonb, 'sa fiche d''abord ; un matricule incomplet ne compte pas');
+select is(tests.indice($$ select public.gestion_faire_facture(tests.id('A'), pg_temp.n('connue'), null, null, false, true) $$), 'facturation', 'à son nom : il faut le matricule');
+reset role;
+update public.clients set matricule_fiscal = '7654321C/A/M/000' where id = tests.id('fiche_client_a');
+select tests.connecte('vendeur_a');
+select lives_ok($$ select public.gestion_faire_facture(tests.id('A'), pg_temp.n('connue'), null, null, false, true) $$, 'le vendeur la fait à son nom');
+select is(pg_temp.au_nom_de('connue'),
+  '{"societe": true, "nom": "Fiche SARL", "matricule_fiscal": "7654321C/A/M/000", "adresse": "1 rue de Rome, 1000 Tunis", "telephone": "+21620000001"}'::jsonb, 'faite au nom de la société, avec son matricule');
+reset role;
+select is((select c.facturation ->> 'raison_sociale' from public.commandes c where c.id = tests.id('connue')), 'Fiche SARL', 'la commande le garde : l''export de la TVA dit la même');
+select ok(private.facture_a_remettre(c), 'elle est à remettre') from public.commandes c where c.id = tests.id('connue');
+select pg_temp.commande('tapee'), pg_temp.commande('videe');
+select tests.connecte('vendeur_a');
+select public.gestion_faire_facture(tests.id('A'), pg_temp.n('tapee'), null, ' 12 rue du Lac,  Tunis ', false, true), public.gestion_faire_facture(tests.id('A'), pg_temp.n('videe'), null, '', false, true);
+select is(array[pg_temp.au_nom_de('tapee') ->> 'nom', pg_temp.au_nom_de('tapee') ->> 'adresse'], array['Fiche SARL', '12 rue du Lac, Tunis'], 'sa société n''a pas d''adresse : celle qu''on écrit');
+select is(pg_temp.au_nom_de('videe') -> 'adresse', 'null'::jsonb, '… ou aucune, si on la vide');
+reset role;
+-- Un onglet resté ouvert : la facture qu'il montre n'est plus la bonne.
+create temp table vues as select pg_temp.n('connue') as commande, private.facture_en_cours(tests.id('A'), tests.id('connue')) as premiere; grant select on vues to authenticated;
+select tests.connecte('proprio_a');
+select is(tests.indice($$ select pg_temp.avoir('connue', null, 'x') $$), 'motif', 'un motif d''un signe : une phrase, pas une erreur technique');
+select pg_temp.avoir('connue', null, 'Erreur de nom'); select pg_temp.faire('connue');
+select is(tests.indice($$ select public.gestion_faire_avoir(tests.id('A'), v.commande, null, 'Erreur de nom', v.premiere) from vues v $$), 'change', 'annuler la première une seconde fois n''annule pas la bonne');
+-- L'envoi : une vraie adresse, et le journal dit à qui, sans l'écrire en entier.
+select is(tests.indice($$ select public.gestion_facture_envoyee(tests.id('A'), v.premiere, null) from vues v $$), 'email', 'envoyée à personne : refusé');
+select lives_ok($$ select public.gestion_facture_envoyee(tests.id('A'), v.premiere, ' hajer@exemple.tn ') from vues v $$, 'l''ancienne, annulée, se renvoie');
+select is(pg_temp.carte('connue') -> 'email', null, 'la carte ne donne pas l''e-mail du client');
+reset role;
+select ok(private.facture_a_remettre(c), 'mais la bonne reste à remettre') from public.commandes c where c.id = tests.id('connue');
+select is((select j.apres ->> 'a' from plateforme.journal_audit j where j.boutique_id = tests.id('A') and j.action = 'facture.envoyee' and j.cible = (select premiere from vues)), 'h•••@exemple.tn', 'le journal dit à qui');
 
 -- Les numéros se suivent, sans trou ni doublon.
 select is((select string_agg(distinct f.genre, ',') from (select genre, boutique_id, annee, rang, row_number() over (partition by boutique_id, genre, annee order by rang) as attendu from public.factures) f where f.rang <> f.attendu), null, 'aucun trou, dans aucune boutique');

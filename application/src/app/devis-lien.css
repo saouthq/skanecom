@@ -22,9 +22,15 @@
 .dl-question { justify-self: center; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .625rem 1rem; }
 .dl-fini { display: grid; justify-items: center; gap: .75rem; }
 .dl-fini .dl-joindre { justify-content: center; }
-/* Le papier : la feuille seule, sans l'en-tête ni le pied de la boutique. */
+/* Le papier : la feuille seule, sans l'en-tête ni le pied de la boutique, ni aucune barre d'une structure (la barre
+   promotionnelle de la « technique » sortait en haut de la facture : facture simple relue, 24/12). */
 @media print {
-  body:has(.fd) :is(header:not(.fd-tete), footer, .barre-onglets, .whatsapp-flottant, .haut-de-page, .ed-annonce, .ruban-demo, .pub-consentement, .lien-evitement) { display: none !important; }
+  body:has(.fd) :is(header:not(.fd-tete), footer, .barre-onglets, .whatsapp-flottant, .haut-de-page, .ed-annonce, .te-utilitaire, .barre-comparaison, .commande-retrouvee, .bandeau-apercu, .ruban-demo, .pub-consentement, .lien-evitement) { display: none !important; }
   body:has(.fd) main { padding: 0 !important; margin: 0 !important; }
+  .dl-page { display: block; }
+  /* La place de la barre d'onglets, gardée en bas du corps, sortait une page blanche de plus. */
+  html:has(.fd) body { padding: 0 !important; }
   body:has(.fd), body:has(.fd) main { background: #fff !important; }
 }
+/* Les mêmes marges que depuis le backoffice. */
+@page { size: A4; margin: 8mm; }

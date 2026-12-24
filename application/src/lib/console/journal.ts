@@ -386,6 +386,10 @@ export function changementsJournal(
       // Le vrai total, transport compris (alpha, N038).
       dits.push(`${l.cible ?? ""} · ${direJournal({ action: l.action, apres: apres as EntreeJournal["apres"] }).replace(/^Envoyé : /, "")}`.replace(/^ · /, ""));
       break;
+    case "facture.envoyee":
+      // À qui, masqué par la base : partie chez un tiers, le commerçant le retrouve (facture simple relue, 24/12).
+      if (apres?.a) dits.push(`${l.cible ? `${l.cible} · ` : ""}à ${String(apres.a)}`);
+      break;
     case "reglement.noter":
     case "reglement.annuler": {
       const r = (l.action === "reglement.noter" ? apres : avant) as { montant?: number; moyen?: string; reference?: string | null } | null | undefined;

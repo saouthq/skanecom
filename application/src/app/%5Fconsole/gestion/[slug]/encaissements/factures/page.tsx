@@ -115,7 +115,9 @@ export default async function Factures({ params, searchParams }: {
                       <Link className="lien" href={document(d)}>{d.genre === "avoir" ? "Avoir" : "Facture"} {d.numero}</Link>
                       <Prix millimes={d.genre === "avoir" ? -d.total_millimes : d.total_millimes} />
                       <span className="bo-facture-dit">
+                        {/* Le montant reste hors timbre (la colonne fait le total du mois), mais la fiche le compte : le dire. */}
                         <Dits dits={[jourFacture(d.emise_le), d.client, d.matricule_fiscal, d.commande,
+                          d.timbre_millimes ? `+ ${formatePrix(d.timbre_millimes)} de timbre` : null,
                           d.annulee_par ? `annulée par l'avoir ${d.annulee_par}` : d.genre === "avoir" ? `sur la facture ${d.facture}` : null]} />
                       </span>
                     </li>

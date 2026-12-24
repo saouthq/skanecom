@@ -5,7 +5,7 @@
 begin;
 \ir outils.psql
 
-select plan(33);
+select plan(34);
 
 create function tests.regle(p_cle text, p_valeur jsonb) returns text language plpgsql as $$
 declare v_indice text;
@@ -109,11 +109,13 @@ select is(tests.regle('contact.adresse_visite', 'false'), '1', 'son propriétair
 reset role;
 insert into public.themes (boutique_id, code, textes) values (tests.id('A'), 'editorial', '{"politique_retour_fr": "Sous 30 jours", "resume_fr": "Un résumé"}')
 on conflict (boutique_id) do update set textes = excluded.textes;
+insert into public.reglages (boutique_id, cle, valeur) values (tests.id('A'), 'facture.mention', '"RIB 08 006 0123456789"'), (tests.id('A'), 'facture.timbre_millimes', '1000');
 select tests.service();
 select public.console_creer_boutique(tests.id('admin_plateforme'), 'essai-copie', 'Essai Copie', 'essai-copie.test');
 select public.console_cloner_configuration(tests.id('admin_plateforme'), tests.id('A'), (select id from plateforme.boutiques where slug = 'essai-copie'));
 reset role;
 select is((select t.textes from public.themes t join plateforme.boutiques b on b.id = t.boutique_id where b.slug = 'essai-copie'), '{"resume_fr": "Un résumé"}'::jsonb, 'la copie reprend le résumé, pas la promesse');
+select is((select count(*)::int from public.reglages r join plateforme.boutiques b on b.id = r.boutique_id where b.slug = 'essai-copie' and r.cle like 'facture.%'), 0, 'ni le bas de ses factures : le RIB de l''une ne s''imprime pas chez l''autre');
 
 select * from finish();
 rollback;

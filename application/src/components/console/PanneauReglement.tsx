@@ -2,6 +2,7 @@ import { ChoixReglement } from "./ChoixReglement";
 import { FormReglement } from "./FormReglement";
 import { Icone } from "./Icone";
 import { JournalReglements } from "./ReglementsDus";
+import { factureGarde } from "@/lib/gestion/facture-ou";
 import { formateMontant } from "@/lib/prix";
 import { direReglement } from "@/lib/reglement";
 import { CLASSES_ECHEANCE, etatEcheance, type ReglementDeCommande } from "@/lib/gestion/reglements";
@@ -13,7 +14,7 @@ import { CLASSES_ECHEANCE, etatEcheance, type ReglementDeCommande } from "@/lib/
    colis n'est pas parti, changer ce qui est convenu (la direction).
    Une commande payée à la livraison n'a que ce dernier geste, replié.
    ========================================================================== */
-export function PanneauReglement({ r, numero, statut, jour, action, caisse, commandes, accorde, saisit, cle, nomDe }: {
+export function PanneauReglement({ r, numero, statut, jour, action, caisse, commandes, accorde, saisit, cle, nomDe, factureIci = null }: {
   r: ReglementDeCommande;
   numero: string;
   statut: string;
@@ -27,6 +28,8 @@ export function PanneauReglement({ r, numero, statut, jour, action, caisse, comm
   saisit: boolean;
   cle: string;
   nomDe: (qui: string | null) => string | null;
+  /** La facture faite ici, en cours : elle garde ce qui était convenu quand elle a été faite. */
+  factureIci?: string | null;
 }) {
   const close = statut === "annulee" || statut === "refusee";
   const reste = r.reste_millimes ?? 0;
@@ -66,6 +69,7 @@ export function PanneauReglement({ r, numero, statut, jour, action, caisse, comm
             <input type="hidden" name="action" value="reglement" />
             <ChoixReglement initial={convenu ?? r.client} aujourdhui={jour} />
             <div className="bo-boutons"><button className="btn btn-primaire">Enregistrer</button></div>
+            {factureIci ? <p className="aide">{factureGarde(factureIci, "l'ancien règlement", saisit)}</p> : null}
           </form>
         </details>
       ) : null}

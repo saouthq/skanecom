@@ -207,7 +207,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       break;
     case "facture": {
       // La facture simple (…_facture_simple) : faite, elle s'ouvre, prête à imprimer ou à envoyer.
-      const { data: r, error } = await sb.rpc("gestion_faire_facture", { ...base, p_nom: texte("nom"), p_adresse: texte("adresse"), p_verifiee: texte("verifiee") === "1" });
+      // Un champ laissé tel que l'écran le montrait : la base prend la commande comme elle est maintenant (corrigée
+      // entre-temps par un collègue, l'écran resté ouvert figeait l'ancien nom). Une adresse vidée reste vide.
+      const ecrit = (cle: string) => (f.has(cle) && String(f.get(cle)).trim() !== String(f.get(`${cle}_vue`) ?? "").trim() ? String(f.get(cle)).trim() : null);
+      const { data: r, error } = await sb.rpc("gestion_faire_facture", {
+        ...base, p_nom: ecrit("nom") || null, p_adresse: ecrit("adresse"), p_verifiee: texte("verifiee") === "1", p_societe: texte("pour") === "societe",
+      });
       if (error) return versAvecErreur(`${fiche}#facture`, messageRefus(error.hint, error.message));
       const x = r as { numero: string; deja: boolean };
       return vers(`${fiche}/facture/${x.numero}${x.deja ? "" : "?ok=faite"}`);
@@ -217,6 +222,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       const remboursement = texte("remboursement");
       const { data: r, error } = await sb.rpc("gestion_faire_avoir", {
         ...base, p_remboursement_id: remboursement && /^[0-9a-f-]{36}$/.test(remboursement) ? remboursement : null, p_motif: texte("motif"),
+        // La facture que l'écran montrait : refaite entre-temps, la bonne ne s'annule pas à sa place.
+        p_facture: texte("facture"),
       });
       if (error) return versAvecErreur(`${fiche}#facture`, error.hint === "change" ? error.message : messageRefus(error.hint, error.message));
       const x = r as { numero: string; entiere: boolean };

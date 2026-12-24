@@ -97,6 +97,9 @@ export function joursDepuis(iso: string | null, maintenant = Date.now()): number
   return Math.max(0, Math.round((minuit(maintenant) - minuit(new Date(iso).getTime())) / 86_400_000));
 }
 
+/** Les numéros de commande d'un bordereau collé, une fois chacun ; un rang garde tous ses chiffres (« 1000000 »). */
+export const numerosColles = (texte: string): string[] => [...new Set(texte.toUpperCase().match(/[A-Z0-9]{2,6}-\d{4}-\d{3,}/g) ?? [])];
+
 /** Le compte d'un versement, comme on le fait avec le livreur : l'attendu, ses frais, ce qu'il doit rendre, l'écart. */
 export function compteDuVersement(attendu: number, colis: number, fraisColis: number | null, recu: number | null) {
   const frais = Math.min((fraisColis ?? 0) * colis, Math.max(attendu, 0));

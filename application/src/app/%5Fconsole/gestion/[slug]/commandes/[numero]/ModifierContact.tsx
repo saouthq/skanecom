@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { Icone } from "@/components/console/Icone";
+import { factureDAbord } from "@/lib/gestion/facture-ou";
 
 /* ============================================================================
    CORRIGER LE NOM OU LE TÉLÉPHONE — un chiffre faux, et le livreur ne joint
@@ -28,10 +29,12 @@ const REFUS: Record<string, string> = {
 };
 const FAUTIF: Record<string, keyof Contact> = { nom: "nom", facturee: "nom", telephone: "telephone", recoit_nom: "recoit_nom", recoit_telephone: "recoit_telephone" };
 
-export function ModifierContact({ slug, numero, actuel, domicile }: {
+export function ModifierContact({ slug, numero, actuel, domicile, factureIci = null, peutAnnulerFacture = false }: {
   slug: string; numero: string; actuel: Contact;
   /** Livrée à domicile : quelqu'un d'autre peut recevoir le colis. */
   domicile: boolean;
+  /** La facture faite ici, en cours : elle s'annule par un avoir avant de corriger ; et qui lit peut-il le faire ? */
+  factureIci?: string | null; peutAnnulerFacture?: boolean;
 }) {
   const router = useRouter();
   const id = useId();
@@ -65,6 +68,9 @@ export function ModifierContact({ slug, numero, actuel, domicile }: {
   }
 
   const fautif = raison ? FAUTIF[raison] : undefined;
+  // Facturée ici : le nom attend l'avoir, le téléphone non.
+  const refus = raison === "facturee" && factureIci ? `${factureDAbord(factureIci, peutAnnulerFacture)} Le téléphone, lui, se corrige tout de suite.`
+    : raison ? REFUS[raison] ?? "Le changement n'a pas abouti. Réessayez dans un instant." : null;
   const champ = (k: keyof Contact, libelle: string, props: React.InputHTMLAttributes<HTMLInputElement>) => (
     <div className="champ">
       <label htmlFor={`${id}-${k}`}>{libelle}</label>
@@ -91,7 +97,7 @@ export function ModifierContact({ slug, numero, actuel, domicile }: {
           </>
         ) : null}
       </div>
-      {raison ? <p id={`${id}-refus`} className="bo-modif-refus" role="alert">{REFUS[raison] ?? "Le changement n'a pas abouti. Réessayez dans un instant."}</p> : null}
+      {refus ? <p id={`${id}-refus`} className="bo-modif-refus" role="alert">{refus}</p> : null}
       <div className="bo-modif-actions">
         <button type="submit" className="btn btn-primaire" disabled={envoi || inchange} aria-busy={envoi || undefined}><Icone nom="coche" taille={16} /> Enregistrer</button>
         <button type="button" className="btn btn-second" disabled={envoi} onClick={() => { setOuvert(false); setC(actuel); setAutre(Boolean(actuel.recoit_nom || actuel.recoit_telephone)); setRaison(null); }}>Annuler</button>

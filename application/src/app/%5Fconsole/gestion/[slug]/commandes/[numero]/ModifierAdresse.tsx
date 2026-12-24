@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { Icone } from "@/components/console/Icone";
+import { factureDAbord } from "@/lib/gestion/facture-ou";
 import { formatePrix } from "@/lib/prix";
 import { gouvernoratDeVille } from "@/lib/commande";
 import VilleAilleurs from "@/components/VilleAilleurs";
@@ -36,10 +37,12 @@ const REFUS: Record<string, string> = {
   session: "Votre session a expiré : reconnectez-vous, puis recommencez.",
 };
 
-export function ModifierAdresse({ slug, numero, actuelle, gouvernorats, retrait = false }: {
+export function ModifierAdresse({ slug, numero, actuelle, gouvernorats, retrait = false, factureIci = null, peutAnnulerFacture = false }: {
   slug: string; numero: string; actuelle: Adresse; gouvernorats: { code: string; nom: string }[];
   /** À retirer au magasin : la livrer, finalement. */
   retrait?: boolean;
+  /** La facture faite ici, en cours : elle s'annule par un avoir avant de corriger ; et qui lit peut-il le faire ? */
+  factureIci?: string | null; peutAnnulerFacture?: boolean;
 }) {
   const router = useRouter();
   const id = useId();
@@ -82,6 +85,8 @@ export function ModifierAdresse({ slug, numero, actuelle, gouvernorats, retrait 
     if (!simuler && r.total_change) setMessage("Le total a changé entre-temps : relisez-le, puis enregistrez.");
   }
 
+  // Facturée ici : le chemin, à la place du bouton. (Chez SkanFact, la base refuse et REFUS le dit.)
+  if (factureIci) return <p className="aide mt-2">{factureDAbord(factureIci, peutAnnulerFacture)}</p>;
   if (!ouvert) {
     return (
       <button type="button" className="btn btn-second btn-petit bo-adresse-modifier" onClick={() => setOuvert(true)}>

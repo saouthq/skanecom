@@ -13,6 +13,7 @@ import { urlFichier } from "@/lib/photos";
 import { formatePrix } from "@/lib/prix";
 import { aRemettre, type EtatEchange } from "@/lib/gestion/echange";
 import { ouFaireLaFacture, type EtatFacture, type EtatFactureSimple } from "@/lib/gestion/facture-ou";
+import { FACTURER } from "@/lib/gestion/roles";
 import { direReglement, ditPayePar, parMoyen, type ReglementConvenu } from "@/lib/reglement";
 import { dateFr } from "@/lib/dates";
 
@@ -171,6 +172,7 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
 
   const facture = ouFaireLaFacture({
     slug, numero: f.numero, sf: sf as EtatFacture, simple: fs as EtatFactureSimple,
+    peutFaire: FACTURER.includes(boutique.role), peutRelier: ["proprietaire", "admin"].includes(boutique.role),
   });
 
   return (

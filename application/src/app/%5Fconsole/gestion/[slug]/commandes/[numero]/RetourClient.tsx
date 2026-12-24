@@ -2,7 +2,7 @@ import { Icone } from "@/components/console/Icone";
 import { AvoirADonner, type AQui } from "@/components/console/AvoirADonner";
 import { Confirmation } from "@/components/console/Confirmation";
 import { MontantRendu } from "@/components/console/MontantRendu";
-import { formateMontant } from "@/lib/prix";
+import { formateMontant, valeurRendue, type LigneRendue } from "@/lib/prix";
 import { Liste } from "@/components/console/Liste";
 import { RAISONS_RETOUR } from "@/lib/gestion/retours";
 import { dateFr } from "@/lib/dates";
@@ -28,7 +28,7 @@ export type RetoursCommande = {
   valeur_millimes: number;
   /** La part de la commande que le client a réglée avec un avoir : elle vaut de l'argent. */
   par_avoir_millimes?: number;
-  lignes: { ligne_id: string; nom: string; libelle: string | null; sku: string | null; quantite: number; prix_unitaire_millimes: number; retournees: number; en_catalogue: boolean }[];
+  lignes: { ligne_id: string; nom: string; libelle: string | null; sku: string | null; quantite: number; prix_unitaire_millimes: number; valeur_millimes: number; retournees: number; en_catalogue: boolean }[];
   retours: { nom: string; libelle: string | null; quantite: number; remis_en_stock: boolean; raison: string; note: string | null; le: string; auteur: string | null;
     /** Rendue contre une autre pièce : la commande d'échange qui porte celle-ci (Echanges.tsx la raconte). */
     echange?: string }[];
@@ -124,8 +124,9 @@ export function RetourClient({ action, retours, peutRetourner, a, numero, annula
   const modes = du > 0 ? [DEDUIRE, ...MODES_REMBOURSEMENT.filter(([c]) => regle > 0 || c === "echange" || c === "aucun" || (c === "avoir" && parAvoir > 0))] : MODES_REMBOURSEMENT;
   const surMontant = Boolean(erreur && /montant|On ne rend pas plus|rendez/i.test(erreur));
   const revient = (l: (typeof restantes)[number]) => Math.min(demandees?.[l.ligne_id] ?? (!demandees && restantes.length === 1 ? 1 : 0), l.quantite - l.retournees);
-  // (le prix de chaque ligne est déjà celui qu'il a payé, sa part de la remise en moins)
-  const valeur = restantes.reduce((s, l) => s + l.prix_unitaire_millimes * revient(l), 0);
+  // (la valeur d'une ligne est déjà ce qu'il a payé, sa part de la remise en moins)
+  const rendue = (l: (typeof restantes)[number]): LigneRendue => ({ valeur: l.valeur_millimes, quantite: l.quantite, deja: l.retournees });
+  const valeur = restantes.reduce((s, l) => s + valeurRendue(rendue(l), revient(l)), 0);
   const propose = reprise?.a_rendre_millimes ? reprise.a_rendre_millimes : valeur > 0 ? Math.min(valeur, resteARendre) : null;
   return (
     <div className="bo-retour-client">
@@ -220,7 +221,7 @@ export function RetourClient({ action, retours, peutRetourner, a, numero, annula
               </label>
               <label className="champ bo-retour-montant">
                 <span>Montant rendu <span className="facultatif">(TND)</span></span>
-                <MontantRendu name="montant_rendu" prix={Object.fromEntries(restantes.map((l) => [l.ligne_id, l.prix_unitaire_millimes]))} plafond={resteARendre} fige={Boolean(reprise?.a_rendre_millimes)} inputMode="decimal" autoComplete="off" maxLength={14} aria-invalid={surMontant ? true : undefined} autoFocus={surMontant ? true : undefined}
+                <MontantRendu name="montant_rendu" lignes={Object.fromEntries(restantes.map((l) => [l.ligne_id, rendue(l)]))} plafond={resteARendre} fige={Boolean(reprise?.a_rendre_millimes)} inputMode="decimal" autoComplete="off" maxLength={14} aria-invalid={surMontant ? true : undefined} autoFocus={surMontant ? true : undefined}
                        defaultValue={propose !== null ? formateMontant(propose) : ""}
                        placeholder={`au plus ${formateMontant(resteARendre)}`} aria-describedby={surMontant ? "bo-retour-montant-erreur bo-retour-montant-aide" : "bo-retour-montant-aide"} />
                 {surMontant ? <span id="bo-retour-montant-erreur" className="champ-erreur" role="alert">{erreur}</span> : null}

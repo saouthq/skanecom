@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { TRESORERIE, compteDuVersement, etatVersement, joursDepuis, messageEncaissement, nomTransporteur } from "@/lib/gestion/encaissements";
+import { TRESORERIE, compteDuVersement, etatVersement, joursDepuis, messageEncaissement, nomTransporteur, numerosColles } from "@/lib/gestion/encaissements";
 
 /* L'argent des livreurs : le nom d'un transporteur, l'ancienneté d'un colis
    à recevoir, qui tient la trésorerie, et les mots des refus. */
@@ -85,6 +85,19 @@ describe("compteDuVersement : ce que le livreur garde, ce qu'il doit rendre", ()
   });
   test("rien de reçu encore : pas d'écart", () => {
     expect(compteDuVersement(200_000, 3, 7_000, null).ecart).toBeNull();
+  });
+});
+
+describe("numerosColles : le bordereau du livreur, collé tel quel", () => {
+  test("chaque numéro une fois, quelle que soit la casse", () => {
+    expect(numerosColles("cmd-2026-00012 payé ; CMD-2026-00013\nCMD-2026-00012")).toEqual(["CMD-2026-00012", "CMD-2026-00013"]);
+    expect(numerosColles("rien ici, 20 123 456")).toEqual([]);
+  });
+  test("un rang plus long n'est jamais coupé en un autre numéro (facture simple relue, 24/12)", () => {
+    expect(numerosColles("CMD-2026-100000 CMD-2026-1000000")).toEqual(["CMD-2026-100000", "CMD-2026-1000000"]);
+  });
+  test("un préfixe avec un chiffre, comme la console l'accepte", () => {
+    expect(numerosColles("KBL3-2026-00007")).toEqual(["KBL3-2026-00007"]);
   });
 });
 

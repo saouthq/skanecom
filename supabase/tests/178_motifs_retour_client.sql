@@ -49,7 +49,7 @@ grant select on avant to authenticated;
 
 select tests.connecte('confirm_a');
 select is((public.gestion_retours_commande(tests.id('A'), pg_temp.numero('commande_a')) -> 'lignes' -> 0) - 'ligne_id' - 'libelle' - 'sku',
-  '{"nom": "Valise cabine", "quantite": 1, "retournees": 0, "en_catalogue": true, "prix_unitaire_millimes": 189000}'::jsonb, 'livrée : sa pièce peut revenir');
+  '{"nom": "Valise cabine", "quantite": 1, "retournees": 0, "en_catalogue": true, "prix_unitaire_millimes": 189000, "valeur_millimes": 189000}'::jsonb, 'livrée : sa pièce peut revenir');
 select is(public.gestion_retour_client(tests.id('A'), pg_temp.numero('commande_a'),
             jsonb_build_array(jsonb_build_object('ligne_id', (select ligne from lignes where commande = tests.id('commande_a')), 'quantite', 1, 'remettre', true)), 'taille', 'Échange contre un 65'),
   '{"pieces": 1, "remises_en_stock": 1, "rembourse_millimes": 0, "mode": "aucun"}'::jsonb, 'la pièce revient, remise en vente');

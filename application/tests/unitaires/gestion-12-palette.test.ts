@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import type { Role } from "@/lib/console/session";
 import { fonctionsTrouvees, rayonsTrouves } from "@/lib/gestion/palette";
 
 /* La loupe du backoffice trouve une fonction par ses mots (lib/gestion/palette.ts). */
@@ -26,6 +27,16 @@ describe("fonctionsTrouvees", () => {
     expect(cherche("mot de passe").map((f) => f.titre)).toEqual(["Inviter quelqu'un dans l'équipe"]);
     expect(cherche("livrai").map((f) => f.titre)).toEqual(["Tarifs et zones de livraison"]);
     expect(cherche("RNE")[0].href).toBe(`${BASE}/reglages/legal`);
+  });
+  test("le registre des factures, le mois en argent, SkanFact : seulement à qui l'ouvre", () => {
+    const titres = (q: string, role: Role) => fonctionsTrouvees(q, BASE, {}, role).map((f) => f.titre);
+    const ouvre = ["proprietaire", "admin", "lecture", "comptable"] as const, renvoie = ["confirmateur", "preparateur", "vendeur"] as const;
+    for (const [q, titre] of [["facture", "Vos factures et avoirs"], ["benefice", "Le mois en argent (ce qu'il reste)"], ["skanfact", "Factures automatiques (SkanFact)"]]) {
+      for (const r of ouvre) expect(titres(q, r)).toContain(titre);
+      for (const r of renvoie) expect(titres(q, r)).not.toContain(titre);
+    }
+    // Les réglages, eux, s'ouvrent grisés : rien à cacher.
+    expect(titres("facture", "confirmateur")).toContain("Timbre et mention des factures");
   });
   test("cinq au plus ; un nom de client ne trouve rien", () => {
     expect(cherche("pr").length).toBeLessThanOrEqual(5);

@@ -52,7 +52,7 @@ export type Contenu = {
   lienSecours?: string;
   /** Sous les paragraphes : un récapitulatif (les lignes d'une commande, puis ses totaux). */
   recapitulatif?: {
-    lignes: { nom: string; detail?: string | null; quantite: number; montant: string }[];
+    lignes: { nom: string; detail?: string | null; /** null : pas de quantité à dire (un avoir partiel l'a dans son nom). */ quantite: number | null; montant: string }[];
     totaux: { libelle: string; montant: string; fort?: boolean }[];
   };
   /** Des encarts teintés : la livraison, le paiement, le suivi (un titre, des lignes). */
@@ -127,11 +127,12 @@ export function rendre(m: Marque, c: Contenu): Courriel {
   const paragraphe = (x: string) =>
     `<p style="margin:0 0 16px;font:400 16px/1.65 ${texte};color:${k.encreDoux};">${echappe(x).replace(/\n/g, "<br>")}</p>`;
 
+  const sous = (l: { detail?: string | null; quantite: number | null }) => [l.detail, l.quantite === null ? null : `× ${l.quantite}`].filter(Boolean).join(" · ");
   const recap = c.recapitulatif
     ? `<tr><td class="c-marge" style="padding:4px 44px 8px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
           ${c.recapitulatif.lignes.map((l) => `<tr>
-            <td style="padding:12px 0;border-bottom:1px solid ${k.filet};font:500 15px/1.4 ${texte};color:${k.encre};">${echappe(l.nom)}<br><span style="font:400 13px/1.5 ${texte};color:${k.encreDoux};">${echappe([l.detail, `× ${l.quantite}`].filter(Boolean).join(" · "))}</span></td>
+            <td style="padding:12px 0;border-bottom:1px solid ${k.filet};font:500 15px/1.4 ${texte};color:${k.encre};">${echappe(l.nom)}${sous(l) ? `<br><span style="font:400 13px/1.5 ${texte};color:${k.encreDoux};">${echappe(sous(l))}</span>` : ""}</td>
             <td align="right" style="padding:12px 0 12px 16px;border-bottom:1px solid ${k.filet};font:500 15px/1.4 ${texte};color:${k.encre};white-space:nowrap;vertical-align:top;">${echappe(l.montant)}</td>
           </tr>`).join("")}
           ${c.recapitulatif.totaux.map((t) => `<tr>
@@ -247,7 +248,7 @@ export function rendre(m: Marque, c: Contenu): Courriel {
     ...c.paragraphes.flatMap((x) => [x, ""]),
     ...(c.recapitulatif
       ? [
-        ...c.recapitulatif.lignes.map((l) => `${l.quantite} × ${l.nom}${l.detail ? ` (${l.detail})` : ""} — ${l.montant}`),
+        ...c.recapitulatif.lignes.map((l) => `${l.quantite === null ? "" : `${l.quantite} × `}${l.nom}${l.detail ? ` (${l.detail})` : ""} — ${l.montant}`),
         ...c.recapitulatif.totaux.map((t) => `${t.libelle} : ${t.montant}`),
         "",
       ]

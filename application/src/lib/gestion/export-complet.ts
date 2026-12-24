@@ -91,7 +91,8 @@ const leve = (r: { data: unknown; error: { message: string; hint?: string } | nu
 export async function* toutExporter(ajoute: Ajoute, o: { rpc: Rpc; boutiqueId: string; nom: string; le: string; adressePhoto: (chemin: string) => string; fini?: () => PromiseLike<unknown> }): AsyncGenerator<void> {
   const lisibles: { titre: string; aide: string; lignes: number }[] = [];
   for (const [cle, x] of Object.entries(EXPORTS)) {
-    // Un export d'un mois à la fois (la TVA) n'a pas sa place ici : chaque commande porte déjà la sienne.
+    // Un export d'un mois à la fois (la TVA) ou à une date (le stock) n'a pas sa place ici : chaque commande porte
+    // déjà la sienne. Les factures, elles, se lisent année par année, plus bas.
     if (x.periode) continue;
     let lignes: number, csv: string;
     if (cle === "catalogue") {
@@ -104,6 +105,15 @@ export async function* toutExporter(ajoute: Ajoute, o: { rpc: Rpc; boutiqueId: s
     lisibles.push({ titre: x.titre, aide: x.aide, lignes });
     if (lignes > 0) { ajoute(`${x.titre}.csv`, csv); yield; }
   }
+  // Les factures et avoirs : à garder des années, et le commerçant qui part n'en avait que le JSON du dossier « tout »
+  // (facture simple relue, 24/12). La base n'en rend pas plus d'un an à la fois.
+  const registre = leve(await o.rpc("gestion_factures", { p_boutique_id: o.boutiqueId, p_limite: 1 })) as { mois?: string[] } | null;
+  const factures: Record<string, unknown>[] = [];
+  for (const an of [...new Set((registre?.mois ?? []).map((m) => m.slice(0, 4)))].sort()) {
+    factures.push(...((leve(await o.rpc("gestion_export_factures", { p_boutique_id: o.boutiqueId, p_du: `${an}-01-01`, p_au: `${an}-12-31` })) ?? []) as Record<string, unknown>[]));
+  }
+  lisibles.push({ titre: EXPORTS.factures.titre, aide: EXPORTS.factures.aide, lignes: factures.length });
+  if (factures.length) { ajoute(`${EXPORTS.factures.titre}.csv`, versCsv("factures", factures)); yield; }
   for (const dossier of DOSSIERS) {
     for (let page = 0, suite = true; suite; page++) {
       const r = leve(await o.rpc("gestion_export_tables", { p_boutique_id: o.boutiqueId, p_dossier: dossier, p_page: page })) as { tables: Record<string, Record<string, unknown>[]>; suite: boolean };

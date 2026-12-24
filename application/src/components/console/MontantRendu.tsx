@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useRef, type ComponentProps } from "react";
-import { formateMontant } from "@/lib/prix";
+import { formateMontant, valeurRendue, type LigneRendue } from "@/lib/prix";
 
 /* Le montant rendu suit les pièces qui reviennent (alpha, Mourad N065 : « 2 disjoncteurs à 7,500,
-   et c'est à moi de calculer ») : prix payé × quantité, au plus ce qui reste à rendre. Corrigé à la
+   et c'est à moi de calculer ») : ce que valent les pièces qui reviennent, au plus ce qui reste à rendre. Corrigé à la
    main, il ne bouge plus. Sans JavaScript, il garde la valeur proposée par la page. */
-export function MontantRendu({ prix, plafond, fige = false, ...props }: ComponentProps<"input"> & {
-  /** Le prix payé de chaque ligne (q_<ligne>), en millimes. */
-  prix: Record<string, number>;
+export function MontantRendu({ lignes, plafond, fige = false, ...props }: ComponentProps<"input"> & {
+  /** Chaque ligne (q_<ligne>), en millimes. */
+  lignes: Record<string, LigneRendue>;
   plafond: number;
   /** Déjà connu (le livreur l'a remis) : on ne le recalcule pas. */
   fige?: boolean;
@@ -22,9 +22,9 @@ export function MontantRendu({ prix, plafond, fige = false, ...props }: Componen
       const c = e.target as HTMLInputElement;
       if (c === champ.current) { touche = c.value.trim() !== ""; return; }
       if (touche || !c.name?.startsWith("q_") || !champ.current) return;
-      const total = Object.entries(prix).reduce((s, [id, p]) => {
+      const total = Object.entries(lignes).reduce((s, [id, l]) => {
         const q = Number.parseInt((f.elements.namedItem(`q_${id}`) as HTMLInputElement | null)?.value ?? "", 10);
-        return s + (q > 0 ? q * p : 0);
+        return s + (q > 0 ? valeurRendue(l, Math.min(q, l.quantite - l.deja)) : 0);
       }, 0);
       champ.current.value = total > 0 ? formateMontant(Math.min(total, plafond)) : "";
     };
@@ -32,6 +32,6 @@ export function MontantRendu({ prix, plafond, fige = false, ...props }: Componen
     f.addEventListener("input", suit);
     f.addEventListener("reset", remet);
     return () => { f.removeEventListener("input", suit); f.removeEventListener("reset", remet); };
-  }, [prix, plafond, fige]);
+  }, [lignes, plafond, fige]);
   return <input {...props} ref={champ} />;
 }

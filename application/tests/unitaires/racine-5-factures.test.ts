@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { montantEnLettres, nombreEnLettres } from "@/lib/en-lettres";
 import { JETON_FACTURE, NUMERO_FACTURE, jourFacture, lienFacture, netAPayer, phrasePaiement, phraseRendu, sansTva, type ContenuFacture, type PaiementFacture } from "@/lib/factures";
 import { messageFacture } from "@/lib/gestion/factures";
@@ -8,6 +9,23 @@ import { phraseFacture, type DocumentDit } from "@/lib/suites";
 /* La facture simple (migration …_facture_simple) : ce que la feuille, l'e-mail et le compte en disent. */
 const clair = (x: string | null) => (x ?? "").replace(/[\u00a0\u202f]/g, " ");
 const JETON = "b".repeat(64);
+
+/* Imprimée sur plusieurs pages, la feuille en grille écrivait le total par-dessus la dernière ligne ; et la barre
+   promotionnelle de la « technique » sortait au-dessus du nom de la boutique (facture simple relue, 24/12). */
+describe("la feuille imprimée", () => {
+  const impression = (nom: string) => {
+    const css = readFileSync(new URL(`../../src/app/${nom}.css`, import.meta.url), "utf8");
+    return css.slice(css.indexOf("@media print"));
+  };
+  test("en blocs, jamais en grille, au backoffice comme sur le lien du client", () => {
+    expect(impression("feuille-devis")).toContain(".fd { display: block;");
+    expect(impression("feuille-devis")).toContain(".fd > :not(:first-child) { margin-block-start: 6mm; }");
+    expect(impression("devis-lien")).toContain(".dl-page { display: block; }");
+  });
+  test("aucune barre de la boutique autour", () => {
+    for (const barre of [".ed-annonce", ".te-utilitaire", ".barre-onglets", ".barre-comparaison", ".commande-retrouvee"]) expect(impression("devis-lien")).toContain(barre);
+  });
+});
 
 describe("un montant en toutes lettres", () => {
   test("l'orthographe d'usage : et un, soixante et onze, quatre-vingts, deux cents, mille", () => {
@@ -36,7 +54,7 @@ const contenu = (paiement: Partial<PaiementFacture> | null, commande: Partial<Co
   lignes: [], taux: [{ taux: null, ttc: 67_000, ht: 67_000 }],
   ...(paiement ? { paiement: { mode: "cod", paye: false, paye_par: null, reference: null, reglement: null, par_avoir_millimes: 0, avoir: null, ...paiement } } : {}),
 });
-const paie = (...a: Parameters<typeof contenu>) => clair(phrasePaiement({ contenu: contenu(...a), total_millimes: 67_000 }));
+const paie = (...a: Parameters<typeof contenu>) => clair(phrasePaiement({ contenu: contenu(...a), total_millimes: 67_000, timbre_millimes: 0 }));
 
 describe("ce que la facture dit du paiement", () => {
   test("à la livraison, au retrait, au magasin, en ligne", () => {
@@ -56,7 +74,7 @@ describe("ce que la facture dit du paiement", () => {
   test("un avoir en paie une partie, ou tout", () => {
     expect(paie({ paye: true, par_avoir_millimes: 20_000, avoir: "AV12" })).toBe("20,000 TND réglés avec un avoir (AV12). Payée à la livraison.");
     expect(paie({ par_avoir_millimes: 67_000 })).toBe("67,000 TND réglés avec un avoir.");
-    expect(phrasePaiement({ contenu: contenu(null), total_millimes: 67_000 })).toBeNull();
+    expect(phrasePaiement({ contenu: contenu(null), total_millimes: 67_000, timbre_millimes: 0 })).toBeNull();
   });
   test("un avoir : comment l'argent revient", () => {
     const le = "2026-12-24T23:30:00Z"; // (le 25 à Tunis)

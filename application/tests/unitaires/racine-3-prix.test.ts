@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { DEVISE, dinarsVersMillimes, formateMontant, formatePrix, millimesVersDinars, prixDecimal, ancienPrixCarte } from "@/lib/prix";
+import { DEVISE, dinarsVersMillimes, formateMontant, formatePrix, millimesVersDinars, prixDecimal, ancienPrixCarte, valeurRendue } from "@/lib/prix";
 
 /* Le dinar a trois décimales, toujours écrites ; la virgule pour les
    décimales, l'espace insécable (U+00A0) pour les milliers. */
@@ -151,5 +151,20 @@ describe("ancienPrixCarte : l'ancien prix à barrer sur une carte", () => {
     expect(ancienPrixCarte([{ prix_millimes: 101_000 }, { prix_millimes: 140_000, prix_barre_millimes: 160_000 }])).toBeNull();
     expect(ancienPrixCarte([{ prix_millimes: 101_000, prix_barre_millimes: 101_000 }])).toBeNull();
     expect(ancienPrixCarte([])).toBeNull();
+  });
+});
+
+describe("valeurRendue : ce que valent les pièces qui reviennent, comme la base", () => {
+  test("la ligne entière revient à son prix, au millime près", () => {
+    expect(valeurRendue({ valeur: 23_333, quantite: 2, deja: 0 }, 2)).toBe(23_333);
+    expect(valeurRendue({ valeur: 34_501, quantite: 3, deja: 0 }, 3)).toBe(34_501);
+  });
+  test("pièce par pièce, la dernière porte le reste", () => {
+    expect([0, 1].map((deja) => valeurRendue({ valeur: 23_333, quantite: 2, deja }, 1))).toEqual([11_666, 11_667]);
+    expect([0, 1, 2].map((deja) => valeurRendue({ valeur: 34_501, quantite: 3, deja }, 1))).toEqual([11_500, 11_500, 11_501]);
+  });
+  test("rien ne revient, ou une ligne sans pièce : zéro", () => {
+    expect(valeurRendue({ valeur: 23_333, quantite: 2, deja: 1 }, 0)).toBe(0);
+    expect(valeurRendue({ valeur: 0, quantite: 0, deja: 0 }, 1)).toBe(0);
   });
 });

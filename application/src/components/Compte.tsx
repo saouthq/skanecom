@@ -24,7 +24,7 @@ import { jourPrevu } from "@/lib/catalogue";
 import { t } from "@/lib/i18n";
 import { ajouteAuPanier, ouvrePanier } from "@/lib/panier";
 import { adresseDe, champsDe, type AdresseCommande, type ChampsCorrection } from "@/lib/correction";
-import { formatePrix } from "@/lib/prix";
+import { formatePrix, valeurRendue } from "@/lib/prix";
 import { ouEnEstLeReglement, type ReglementConvenu } from "@/lib/reglement";
 import { CorrigerCommande } from "./CorrigerCommande";
 import { DetailCommande, phraseRemboursement, type LigneDetail, type Rendu } from "./DetailCommande";
@@ -660,9 +660,9 @@ function Retractation({ c, joindre, jours, retourOffert, boutiqueId, surDemande 
   if (maintenant > fin.getTime()) return null;
   const recue = jour(c.livree_le);
   // Ce qu'il a payé ces pièces : leur part de la remise en moins (pas l'ancienne pièce d'un échange, qui les a payées).
-  // Arrondi à la pièce, comme la boutique (gestion_retours_commande) : au millime près, les deux lisent la même somme.
+  // La part entière de la ligne, comme le formulaire de la boutique : les deux lisent la même somme.
   const part = c.echange_de || !c.sous_total_millimes ? 1 : 1 - (c.remise_millimes ?? 0) / c.sous_total_millimes;
-  const rendu = choisies.reduce((s, l) => s + Math.round(((l.total_millimes ?? 0) / l.quantite) * part) * rendus[l.id], 0);
+  const rendu = choisies.reduce((s, l) => s + valeurRendue({ valeur: Math.round((l.total_millimes ?? 0) * part), quantite: l.quantite, deja: 0 }, rendus[l.id]), 0);
   const somme = rendu > 0 ? formatePrix(rendu) : null;
   async function demander() {
     if (choisies.length === 0) { setRefus(t.compte.retractationRien); return; }

@@ -67,14 +67,14 @@ export const netAPayer = (d: Pick<FactureLue, "total_millimes" | "timbre_millime
 
 const majuscule = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Comment elle est payée, au jour où elle a été faite. */
-export function phrasePaiement(d: Pick<DocumentFacture, "contenu" | "total_millimes">): string | null {
+/** Comment elle est payée, au jour où elle a été faite. Un acompte reçu : ce qui reste à régler compte le timbre. */
+export function phrasePaiement(d: Pick<DocumentFacture, "contenu" | "total_millimes" | "timbre_millimes">): string | null {
   const p = d.contenu.paiement, c = d.contenu.commande, x = t.feuilleFacture.paiement;
   if (!p) return null;
   const reste = d.total_millimes - p.par_avoir_millimes;
   const avoir = p.par_avoir_millimes > 0 ? x.avoir(formatePrix(p.par_avoir_millimes), p.avoir) : null;
   const argent = reste <= 0 ? null
-    : p.reglement ? (p.paye ? x.regle(parMoyen(p.reglement.moyen)) : `${majuscule(ouEnEstLeReglement(p.reglement, reste, formatePrix).texte)}.`)
+    : p.reglement ? (p.paye ? x.regle(parMoyen(p.reglement.moyen)) : `${majuscule(ouEnEstLeReglement(p.reglement, reste + d.timbre_millimes, formatePrix).texte)}.`)
     : p.mode !== "cod" ? (p.paye ? x.enLigne : x.enLigneAttendu)
     : c.sur_place ? x.auMagasin(ditPayePar(p.paye_par, p.reference))
     : c.mode_livraison === "retrait" ? (p.paye ? x.auRetrait(ditPayePar(p.paye_par, p.reference)) : x.auRetraitAttendu)

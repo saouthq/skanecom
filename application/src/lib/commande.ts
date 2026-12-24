@@ -232,6 +232,9 @@ export const SAISIE_CODE = /^[A-Za-z0-9 _-]{1,40}$/;
 /** Un numéro de devis (DEV-00012). */
 export const NUMERO_DEVIS = /^DEV-\d{5,}$/;
 
+/** Un numéro de demande (DEM-00012) : au moins cinq chiffres, la cent millième en a six (facture simple relue, 24/12). */
+export const NUMERO_DEMANDE = /^DEM-\d{5,}$/;
+
 /** Les 8 chiffres d'un numéro tunisien saisi, ou null. Accepte « 20 123 456 »,
  *  « +216 20 123 456 », « 0021620123456 ». La base revérifie. */
 export function chiffresTelephone(saisie: string): string | null {

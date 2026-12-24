@@ -83,6 +83,15 @@ describe("courrielFacture", () => {
     expect(texte).toContain("\nTotal : 66,000 TND");
     expect(texte).toContain("Ouvrir l'avoir : https://x");
   });
+  test("un avoir partiel : la quantité ne se dit pas deux fois", () => {
+    const c = courrielFacture(marque, d({ genre: "avoir", numero: "AV-2026-0002", contenu: { ...d().contenu, lignes: [{ genre: "avoir", nom: "3 × Disjoncteur (Gris)", taux: 19, ht: 37_815, ttc: 45_000 }] } }), "https://x");
+    expect(espaces(c.texte)).toContain("3 × Disjoncteur (Gris) — 45,000 TND");
+    expect(espaces(c.texte)).not.toContain("1 × 3 ×");
+    expect(c.html).toContain("3 × Disjoncteur (Gris)</td>");
+    expect(c.html).not.toContain("× 1<");
+    // Une facture garde les siennes.
+    expect(courrielFacture(marque, d(), "https://x").html).toContain("19 pièces · × 1<");
+  });
 });
 
 describe("envoyerFacture", () => {

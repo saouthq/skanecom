@@ -12,7 +12,7 @@ export function ExportEntier({ adresse, photos }: { adresse: (quoi: "tout" | "ph
       <li className="rg-export">
         <span className="rg-export-texte">
           <b>Toutes les données</b>
-          <span className="aide">Un seul fichier : commandes, clients, catalogue, stock, SAV, avis, devis, pages, réglages. Avec un mode d&apos;emploi.</span>
+          <span className="aide">Un seul fichier : commandes, factures, clients, catalogue, stock, SAV, avis, devis, pages, réglages. Avec un mode d&apos;emploi.</span>
         </span>
         <a className="btn btn-primaire btn-petit" href={adresse("tout")} download>
           <Icone nom="telecharger" taille={14} /> Tout télécharger (ZIP)

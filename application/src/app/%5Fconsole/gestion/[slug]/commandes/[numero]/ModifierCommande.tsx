@@ -6,6 +6,7 @@ import type { ProduitSaisie } from "@/lib/gestion/saisie";
 import { Icone } from "@/components/console/Icone";
 import { ScanCode, type Lecture } from "@/components/console/ScanCode";
 import { useArticleDuCode } from "@/components/console/CodesBarres";
+import { factureDAbord } from "@/lib/gestion/facture-ou";
 import { formatePrix } from "@/lib/prix";
 
 /* ============================================================================
@@ -46,7 +47,11 @@ const REFUS: Record<string, string> = {
   session: "Votre session a expiré : reconnectez-vous, puis recommencez.",
 };
 
-export function ModifierCommande({ slug, numero, lignes }: { slug: string; numero: string; lignes: LigneModifiable[] }) {
+export function ModifierCommande({ slug, numero, lignes, factureIci = null, peutAnnulerFacture = false }: {
+  slug: string; numero: string; lignes: LigneModifiable[];
+  /** La facture faite ici, en cours : elle s'annule par un avoir avant de corriger ; et qui lit peut-il le faire ? */
+  factureIci?: string | null; peutAnnulerFacture?: boolean;
+}) {
   const router = useRouter();
   const [ouvert, setOuvert] = useState(false);
   const [choix, setChoix] = useState<Choix[]>(() => lignes.map((l) => ({ variante_id: l.variante_id, quantite: l.quantite, retiree: false })));
@@ -150,6 +155,8 @@ export function ModifierCommande({ slug, numero, lignes }: { slug: string; numer
     if (!simuler && r.total_change) setMessage("Le total a changé entre-temps (un prix, le stock) : relisez-le, puis enregistrez.");
   }
 
+  // Facturée ici : le chemin, à la place du bouton. (Chez SkanFact, la base refuse et REFUS le dit.)
+  if (factureIci) return <p className="aide">{factureDAbord(factureIci, peutAnnulerFacture)}</p>;
   if (!ouvert) {
     return (
       <button type="button" className="btn btn-second btn-petit" onClick={() => setOuvert(true)}>
