@@ -189,7 +189,7 @@ SECTIONS=4bis,6 bun run parcours:gestion       # idem au backoffice
 Tout, à la main (avant un `[complet]`, ou pour reproduire la CI). Les tests de la base se suffisent à eux-mêmes ; le reste demande la vitrine lancée par `outils/essayer.sh` dans un autre terminal, et une base neuve entre deux parcours (certains publient des modifications) :
 
 ```bash
-outils/base-locale.sh tester                   # 4742 tests de la base (isolation des boutiques, vitrine, console, import, commande, backoffice, équipes, catalogue, photos, réglages, clients, pages légales, modules, accès support, devis, avis clients, sections de l'accueil, facturation SkanFact, saisie des commandes, vente au comptoir, gestes groupés, packs, précommandes, listes paginées…)
+outils/base-locale.sh tester                   # 7 413 tests de la base (isolation des boutiques, vitrine, console, import, commande, backoffice, équipes, catalogue, photos, réglages, clients, pages légales, modules, accès support, devis, avis clients, sections de l'accueil, facturation SkanFact, saisie des commandes, vente au comptoir, gestes groupés, packs, précommandes, listes paginées…)
 outils/essai-vitrine.sh                        # les boutiques ne se mélangent jamais, le tunnel et le compte ne sont jamais en cache
 cd application
 bunx playwright-core install --with-deps chromium   # une fois (demande sudo)
@@ -205,6 +205,7 @@ bun run parcours:complements-achats            #   vitrine, achats et stock, out
 bun run parcours:complements-boutique          #   console d'une boutique, console de la plateforme
 bun run parcours:complements-console-boutique
 bun run parcours:complements-console-plateforme
+bun run parcours:complements-recents           #   et les ajouts nés des testeurs (devis repris, prix pro d'un coup, changement d'adresse…)
 bun run apercu                                 # captures des pages clés des boutiques
 bun run essai:skanfact-reel                    # contre un VRAI SkanFact d'essai (cadrage 06, § 4 ter : SKANFACT_REEL)
 ```
@@ -213,14 +214,14 @@ Les captures arrivent dans `.outils/captures/` (à la racine du dépôt).
 
 ### Ce que les tests couvrent, et comment le mesurer
 
-Cinq couches, chacune mesurée (mesure du 06/12/2026) :
+Cinq couches, chacune mesurée (mesure du 24/12/2026) :
 
 | Couche | Outil | Couverture |
 |---|---|---|
-| Base (fonctions, droits, isolation) | pgTAP, `supabase/tests` | 729 fonctions SQL sur 729 appelées (pgTAP et parcours réunis) |
-| Logique TypeScript (`src/lib`) | `bun run test:unitaires` (`tests/unitaires`) | 4 924 tests (22/12/2026), 100 % des lignes et des fonctions (`bun run test:unitaires:couverture`) |
-| Réglages | `node essais/couverture-reglages.mjs --strict` | 93 réglages : chacun lu par le code, réglable à un écran, essayé par un test ; les 71 qui changent un comportement, prouvés dans leurs deux états (08/12/2026) |
-| Rôles | `bun run parcours:roles` | chaque écran du backoffice ouvert par chacun des cinq rôles (837 contrôles) |
+| Base (fonctions, droits, isolation) | pgTAP, `supabase/tests` | 1 241 fonctions SQL sur 1 241 appelées par pgTAP seul (`track_functions = all`, puis `pg_stat_user_functions`) ; 7 413 tests |
+| Logique TypeScript (`src/lib`) | `bun run test:unitaires` (`tests/unitaires`) | 5 730 tests, 100 % des lignes, et des fonctions hors dictionnaire (`fr.ts`, 92 % : des phrases que seuls les écrans disent) (`bun run test:unitaires:couverture`) |
+| Réglages | `node essais/couverture-reglages.mjs --strict` | 104 réglages : chacun lu par le code, réglable à un écran, essayé par un test ; les 82 qui changent un comportement, prouvés dans leurs deux états |
+| Rôles | `bun run parcours:roles` | chaque écran du backoffice ouvert par chacun des cinq rôles (1 304 contrôles) |
 | Écrans et routes | les douze parcours, avec `COUVERTURE=` | 311 sur 311 : chaque page.tsx ouverte, chaque route.ts appelée (vitrine, backoffice, console) |
 
 La colonne **deux états** de la matrice des réglages : un test qui nomme un réglage ne suffit plus, chaque état (allumé et éteint ; chaque valeur d'un choix ; le défaut, une autre valeur et la borne 0 d'un entier) doit être prouvé par une assertion sur son effet, citée dans `application/essais/couverture-reglages-etats.json` (le fichier, et un extrait du titre de l'assertion) ; un texte sans effet y est déclaré « libellé ».
