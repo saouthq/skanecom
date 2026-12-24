@@ -48,8 +48,11 @@ export function Vendeur({ vendeur }: { vendeur: VendeurDevis }) {
       ) : <p className="fd-nom">{vendeur.nom}</p>}
       {vendeur.raison && vendeur.raison !== vendeur.nom ? <p>{vendeur.raison}</p> : null}
       {vendeur.adresse ? <p>{vendeur.adresse}</p> : null}
-      {vendeur.telephone || vendeur.email ? <p>{[vendeur.telephone ? numeroLisible(vendeur.telephone) : null, vendeur.email].filter(Boolean).join(" · ")}</p> : null}
+      {vendeur.telephone || vendeur.email ? (
+        <p>{vendeur.telephone ? numeroLisible(vendeur.telephone) : null}{vendeur.telephone && vendeur.email ? " · " : ""}{vendeur.email ? <span className="fd-entier">{vendeur.email}</span> : null}</p>
+      ) : null}
       {vendeur.matricule ? <p>{t.feuilleDevis.matricule(vendeur.matricule)}</p> : null}
+      {vendeur.rne ? <p>{t.feuilleFacture.rne(vendeur.rne)}</p> : null}
     </div>
   );
 }

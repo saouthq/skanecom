@@ -12,7 +12,7 @@ import { telephoneLisible } from "@/lib/gestion/libelles";
 import { urlFichier } from "@/lib/photos";
 import { formatePrix } from "@/lib/prix";
 import { aRemettre, type EtatEchange } from "@/lib/gestion/echange";
-import { ouFaireLaFacture, type EtatFacture } from "@/lib/gestion/facture-ou";
+import { ouFaireLaFacture, type EtatFacture, type EtatFactureSimple } from "@/lib/gestion/facture-ou";
 import { direReglement, ditPayePar, parMoyen, type ReglementConvenu } from "@/lib/reglement";
 import { dateFr } from "@/lib/dates";
 
@@ -23,7 +23,7 @@ import { dateFr } from "@/lib/dates";
    matricule fiscal s'ils sont renseignés), à qui, quoi, à quel prix, et ce
    qui est payé ou reste à payer.
 
-   Ce n'est pas une facture (SkanFact les émet) : le reçu le dit, et l'écran
+   Ce n'est pas une facture : le reçu le dit, et l'écran
    dit où elle se fait (lib/gestion/facture-ou.ts). Format A5,
    fluide : sur une feuille A4 il se découpe, sur un rouleau de 80 mm il
    prend la largeur. Une commande annulée ou refusée n'en a pas.
@@ -94,14 +94,14 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
   const { slug, numero } = await params;
   const { boutique } = await exigeMembre(slug);
   const sb = await clientSession();
-  const [{ data, error }, { data: reglages }, { data: theme }, { data: fa }, { data: le }, { data: sf }, { data: df }, horsTva] = await Promise.all([
+  const [{ data, error }, { data: reglages }, { data: theme }, { data: fa }, { data: le }, { data: sf }, { data: fs }, horsTva] = await Promise.all([
     sb.rpc("gestion_commande", { p_boutique_id: boutique.boutique_id, p_numero: numero }),
     sb.from("reglages").select("cle, valeur").eq("boutique_id", boutique.boutique_id).in("cle", IDENTITE),
     sb.from("themes").select("logo_chemin, logo_ratio, logo_mode").eq("boutique_id", boutique.boutique_id).maybeSingle(),
     sb.rpc("gestion_facturation", { p_boutique_id: boutique.boutique_id, p_numero: numero }),
     sb.rpc("gestion_echange", { p_boutique_id: boutique.boutique_id, p_numero: numero }),
     sb.rpc("gestion_skanfact_commande", { p_boutique_id: boutique.boutique_id, p_numero: numero }),
-    sb.rpc("gestion_formule", { p_boutique_id: boutique.boutique_id }),
+    sb.rpc("gestion_facture_commande", { p_boutique_id: boutique.boutique_id, p_numero: numero }),
     boutiqueSansTva(sb, boutique.boutique_id),
   ]);
   if (error) throw new Error(`Commande illisible : ${error.message}`);
@@ -170,9 +170,7 @@ export default async function Recu({ params }: { params: Promise<{ slug: string;
   const adresse = siege || (vendeur ? "" : f.retrait ? `${f.retrait.adresse}, ${f.retrait.ville}` : "");
 
   const facture = ouFaireLaFacture({
-    slug, numero: f.numero, sf: sf as EtatFacture,
-    ferme: (df as { fermes?: Record<string, { nom: string } | null> } | null)?.fermes?.["module.skanfact"],
-    direction: ["proprietaire", "admin"].includes(boutique.role),
+    slug, numero: f.numero, sf: sf as EtatFacture, simple: fs as EtatFactureSimple,
   });
 
   return (

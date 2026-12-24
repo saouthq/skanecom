@@ -120,6 +120,7 @@ export default async function EncaissementsPage({
         actions={<>
           <Link className="btn btn-second" href={`/gestion/${slug}/encaissements/mois`}><Icone nom="tendance" taille={16} /> Le mois en argent</Link>
           <Link className="btn btn-second" href={`/gestion/${slug}/encaissements/tva`}><Icone nom="billet" taille={16} /> TVA du mois</Link>
+          <Link className="btn btn-second" href={`/gestion/${slug}/encaissements/factures`}><Icone nom="fichier" taille={16} /> Factures</Link>
           {REGLER.includes(boutique.role) ? <Link className="btn btn-second" href={`/gestion/${slug}/encaissements/stock`}><Icone nom="calendrier" taille={16} /> Stock à une date</Link> : null}
           {boutique.role === "comptable" ? (
             ([["versements", "Exporter les versements"], ...(pros ? [["reglements", "Les règlements"]] : []), ["commandes", "Les commandes"], ["articles", "Les articles vendus"]] as [string, string][]).map(([quoi, libelle]) => (

@@ -24,7 +24,7 @@ export const GROUPES: { cle: Groupe; titre: string; icone: NomIcone; description
   { cle: "service", titre: "Service client", icone: "outil", description: "La garantie annoncée et les avis des clients." },
   { cle: "publicite", titre: "Publicité", icone: "graphique", description: "Les pixels Meta et TikTok de vos campagnes." },
   { cle: "referencement", titre: "Référencement", icone: "recherche", description: "Être trouvé sur Google, Bing et par les assistants (IA)." },
-  { cle: "legal", titre: "Informations légales", icone: "fichier", description: "L'identité de la boutique, pour ses pages légales." },
+  { cle: "legal", titre: "Informations légales", icone: "fichier", description: "L'identité de la boutique, pour ses pages légales et ses factures." },
   { cle: "donnees", titre: "Vos données", icone: "importer", description: "Tout ce que la boutique a enregistré, dans un tableur." },
   { cle: "journal", titre: "Journal", icone: "journal", description: "Chaque changement, avec son auteur et son heure." },
 ];
@@ -38,7 +38,7 @@ const SECTION_GROUPE: Record<string, Groupe> = {
   sav: "service", avis: "service",
   publicite: "publicite",
   referencement: "referencement",
-  legal: "legal",
+  legal: "legal", facture: "legal",
   donnees: "donnees",
   journal: "journal",
 };

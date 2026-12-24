@@ -161,13 +161,13 @@ function Verrou({ titre, aide, formule, element = "li" }: { titre: string; aide:
 
 /** Le pied d'une carte : son bouton, et ce que l'enregistrement a donné juste
  *  à côté — là où l'on vient de cliquer, pas en haut de la carte. */
-function Pied({ modifie, retour, texte = "Enregistrer" }: { modifie: boolean; retour?: Retour; texte?: string }) {
+function Pied({ modifie, retour, texte = "Enregistrer", repos = "La vitrine en tient compte aussitôt." }: { modifie: boolean; retour?: Retour; texte?: string; repos?: string }) {
   if (!modifie) return retour?.erreur ? <MessageRetour retour={retour} /> : null;
   return (
     <div className="carte-pied" data-retour={retour?.ok ? "ok" : retour?.erreur ? "erreur" : undefined}>
       {retour?.ok ? <span className="rg-pied-retour rg-pied-ok" role="status"><Icone nom="succes" taille={15} /> {retour.ok}</span>
         : retour?.erreur ? <span className="rg-pied-retour rg-pied-erreur" role="alert"><Icone nom="alerte" taille={15} /> {retour.erreur}</span>
-        : <span className="aide rg-pied-repos">La vitrine en tient compte aussitôt.</span>}
+        : <span className="aide rg-pied-repos">{repos}</span>}
       {/* Une modification attend (le formulaire porte data-modifie) : le pied le dit, collé en bas de l'écran — à la
           place du « Réglages enregistrés » d'avant, qui ne parle plus de ce qu'on voit (alpha, 23/12). */}
       <span className="rg-pied-attente"><Icone nom="alerte" taille={15} /> Pas encore enregistré</span>
@@ -602,7 +602,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                         nom="commande.facture_societe" legende="La facture" valeur={v("commande.facture_societe") ? "1" : "0"}
                         options={[
                           { valeur: "0", titre: "Au nom de la personne", aide: "La facture porte le nom de la personne qui commande. Une demande au téléphone se note quand même sur la fiche de la commande." },
-                          { valeur: "1", titre: "Au nom d'une société, sur demande", aide: "En commandant, l'acheteur peut demander une facture au nom de sa société : raison sociale, matricule fiscal, adresse de facturation. SkanFact la reçoit telle quelle." },
+                          { valeur: "1", titre: "Au nom d'une société, sur demande", aide: "En commandant, l'acheteur peut demander une facture au nom de sa société : raison sociale, matricule fiscal, adresse de facturation. La facture les porte tels quels, ici comme dans SkanFact." },
                         ]}
                       />}
                       {ferme("commande.relance_paniers") !== undefined ? (
@@ -725,7 +725,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
           {groupe === "stock" ? (
             <Section id="tva" titre="La TVA de vos articles"
               etat={v("catalogue.tva_defaut") ? <span className="ui-etat ui-etat-point ui-etat-vert">{libelleTva(Number(v("catalogue.tva_defaut")))}</span> : <span className="ui-etat">Non suivie</span>}
-              description="Vos prix de vente sont TTC. Le taux donne leur hors taxe : la marge juste, le devis d'une société, la facture SkanFact.">
+              description="Vos prix de vente sont TTC. Le taux donne leur hors taxe : la marge juste, le devis d'une société, la facture.">
               <form action={action} method="post">
                 <input type="hidden" name="section" value="tva" />
                 <fieldset className="pile rg-corps" disabled={!modifie}>
@@ -1670,6 +1670,29 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                   </p>
                 </fieldset>
                 <Pied modifie={modifie} retour={retourDe("legal")} />
+              </form>
+            </Section>
+          ) : null}
+
+          {/* ---------------- Les factures (…_facture_simple) ---------------- */}
+          {groupe === "legal" ? (
+            <Section id="facture" titre="Vos factures"
+              description="Elles se font depuis chaque commande, avec l'identité ci-dessus : « Faire la facture ». Faites relire la première par votre comptable.">
+              <form action={action} method="post">
+                <input type="hidden" name="section" value="facture" />
+                <fieldset className="pile rg-corps" disabled={!modifie}>
+                  <div className="champ">
+                    <label htmlFor="timbre">Timbre fiscal <span className="discret">TND</span></label>
+                    <input id="timbre" name="facture.timbre_millimes" inputMode="decimal" defaultValue={montantChamp(v("facture.timbre_millimes") ?? 0)} aria-describedby="timbre-aide" />
+                    <span className="aide" id="timbre-aide">Ajouté en bas de chaque facture. Il n&apos;est pas dans le total de la commande : le client le paie en plus. 0,000 : pas de timbre.</span>
+                  </div>
+                  <div className="champ">
+                    <label htmlFor="mention-facture">Une phrase au bas de vos factures <span className="discret">(facultatif)</span></label>
+                    <textarea id="mention-facture" name="facture.mention" rows={2} maxLength={300} defaultValue={texteDe("facture.mention")}
+                      placeholder="Ex. Votre régime fiscal, votre RIB, vos conditions de paiement." />
+                  </div>
+                </fieldset>
+                <Pied modifie={modifie} retour={retourDe("facture")} repos="Pour les prochaines : une facture déjà faite ne change plus." />
               </form>
             </Section>
           ) : null}

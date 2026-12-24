@@ -417,7 +417,7 @@ soldes et les codes recomptés à la main sont justes.
 | S023 | grave | Échange avec argent à rendre : le livreur lit « Même prix, rien à encaisser » | corrigé : le bordereau, la tournée et le client disent la somme à rendre |
 | S024 | détail | Petites choses de l'échange | corrigé : les petites choses de l'échange |
 | S025 | gênant | Le livreur me doit encore 30 dinars, et l'écran dit « tout est reversé » | corrigé : un versement incomplet reste rappelé |
-| S026 | grave | Une cliente demande une facture : je ne peux pas la faire, et je l'apprends par la recherche | corrigé : le reçu dit où la facture se fait ; une facture simple dans toutes les formules reste une décision |
+| S026 | grave | Une cliente demande une facture : je ne peux pas la faire, et je l'apprends par la recherche | corrigé : « Faire la facture » sur chaque commande, dans toutes les formules |
 | S027 | détail | Reçus après un échange | corrigé : le reçu suit la nouvelle commande |
 | S028 | gênant | Répondre à une demande depuis le backoffice | corrigé : la réponse part du backoffice et reste écrite |
 | S029 | gênant | « Ma semaine » : le tableau dit 56 dinars livrés, j'en ai livré 354 | corrigé : le livré se compte au jour de la remise |
@@ -444,7 +444,7 @@ soldes et les codes recomptés à la main sont justes.
 | H010 | gênant | Maymar : après la commande, aucune trace dans la poche de Riadh, et aucun moyen d'annuler ni de joindre la boutique | corrigé : la page de fin dit de noter le numéro, et comment suivre et annuler ; les coordonnées de Maymar restent à saisir |
 | H011 | idée | « Votre commande est en route » : ni jour prévu, ni numéro de suivi, ni téléphone du livreur | corrigé : la livraison prévue se relit dans le compte, au suivi et dans les e-mails |
 | H012 | détail | Le formulaire « Votre colis tarde ? » écrit « La boutique est prévenue » AVANT que j'aie envoyé quoi que ce soit | corrigé : « prévenue » seulement après l'envoi |
-| H013 | gênant | Impossible de trouver une facture (ni même le détail de la commande) dans mon compte | corrigé : le détail, un reçu, et la facture à demander |
+| H013 | gênant | Impossible de trouver une facture (ni même le détail de la commande) dans mon compte | corrigé : le détail, un reçu, et la facture dans « Mes commandes » dès que la boutique l'a faite |
 | H014 | grave | Mon compte promet « Votre adresse par défaut est proposée à chaque commande »… et la commande s'ouvre vide, téléphone compris | corrigé : le compte remplit la commande |
 | H015 | détail | Les compteurs de mon tableau de bord ne sont pas d'accord entre eux | corrigé : les compteurs sont d'accord |
 | H016 | idée | Commander un cadeau pour quelqu'un d'autre : un seul numéro, et c'est le destinataire qui paie | corrigé : le nom et le numéro de qui reçoit ; payer pour lui, seulement en ligne ou par avoir |

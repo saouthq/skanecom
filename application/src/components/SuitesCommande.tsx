@@ -4,12 +4,12 @@ import { useId, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import { previensEquipe } from "@/lib/prevenir-equipe";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
-import { jourDit, momentDit, phraseChangement, phraseDemande, phraseEcartVersion, phraseFacture, type GenreDemande, type SuitesClient } from "@/lib/suites";
+import { jourDit, momentDit, phraseChangement, phraseDemande, phraseEcartVersion, phraseFacture, type FactureDite, type GenreDemande, type SuitesClient } from "@/lib/suites";
 
 /* ============================================================================
    CE QUI SUIT LA COMMANDE — sous « Mes commandes » et au suivi sans compte :
    · ce que la boutique a changé, quand, et de combien le total a bougé ;
-   · la facture au nom d'une société, où elle en est ;
+   · sa facture, où elle en est ; faite dans la boutique, elle s'ouvre d'ici ;
    · ce que le client a dit, et ce que la boutique lui a répondu ;
    · ce qu'il peut dire maintenant : « La boutique tarde : la relancer », « Je
      n'ai pas reçu ce colis », « Mon colis tarde », « Échanger une pièce », ou
@@ -29,7 +29,7 @@ export function LireSuites({ s, boutique, finie = false }: { s: SuitesClient; bo
   return (
     <div className="compte-suites">
       {changements.map((c, i) => <p key={`c${i}`} className="compte-suite" data-genre="changement">{phraseChangement(c)}</p>)}
-      {s.facture ? <p className="compte-suite legende">{phraseFacture(s.facture)}</p> : null}
+      {s.facture ? <LireFacture f={s.facture} /> : null}
       {demandes.map((d, i) => (
         <div key={`d${i}`} className="compte-suite">
           <p className="legende">{phraseDemande(d, s.annulable ? "ici" : s.annulable_des)}</p>
@@ -38,6 +38,23 @@ export function LireSuites({ s, boutique, finie = false }: { s: SuitesClient; bo
         </div>
       ))}
       {s.appel_manque ? <p className="compte-suite" data-genre="changement">{t.suites.appelManque(momentDit(s.appel_manque))}</p> : null}
+    </div>
+  );
+}
+
+/** Où en est sa facture ; faite dans la boutique, elle et ses avoirs s'ouvrent. */
+function LireFacture({ f }: { f: FactureDite }) {
+  const x = t.suites.facture;
+  const documents = f.documents ?? [];
+  const liens = documents.filter((d) => d.jeton);
+  return (
+    <div className="compte-suite">
+      <p className="legende">{phraseFacture(f)}{documents.length && !liens.length ? ` ${x.sansLien}` : ""}</p>
+      {liens.length ? (
+        <p className="compte-dire">
+          {liens.map((d) => <a key={d.numero} className="btn-lien" href={`/facture/${d.jeton}`}>{x.ouvrir(d.genre, liens.length > 1 ? d.numero : null)}</a>)}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -1832,6 +1832,76 @@ export const fr = {
     bonPourAccord: "Bon pour accord",
     signature: "Date, signature et cachet",
   },
+  /** La feuille d'une facture ou d'un avoir (components/FeuilleFacture.tsx). */
+  feuilleFacture: {
+    facture: "Facture",
+    avoir: "Avoir",
+    titreNumero: (genre: "facture" | "avoir", numero: string) => `${genre === "avoir" ? "Avoir" : "Facture"} ${numero}`,
+    le: (jour: string) => `Le ${jour}`,
+    commande: (numero: string, jour: string) => `Commande ${numero} du ${jour}`,
+    livree: (jour: string) => `Livrée le ${jour}`,
+    retiree: (jour: string) => `Retirée le ${jour}`,
+    vendue: (numero: string, jour: string) => `Vente ${numero} du ${jour}`,
+    surFacture: (numero: string, jour: string) => `Sur la facture ${numero} du ${jour}`,
+    annulee: (numero: string) => `Annulée par l'avoir ${numero}`,
+    pour: "Client",
+    matricule: (x: string) => `Matricule fiscal : ${x}`,
+    rne: (x: string) => `RNE : ${x}`,
+    article: "Désignation",
+    quantite: "Qté",
+    unitaireTtc: "Prix unit. TTC",
+    unitaire: "Prix unitaire",
+    tva: "TVA",
+    totalLigneHt: "Total HT",
+    totalLigneTtc: "Total TTC",
+    totalLigne: "Total",
+    dontRemise: (montant: string) => `remise ${montant}`,
+    totalHt: "Total HT",
+    tvaDe: (taux: string, base: string) => `TVA ${taux} sur ${base}`,
+    totalTtc: "Total TTC",
+    total: "Total",
+    totalAvoir: "Total de l'avoir",
+    timbre: "Timbre fiscal",
+    avecTimbre: "Total avec le timbre",
+    arretee: (genre: "facture" | "avoir", lettres: string) => (genre === "avoir" ? `Arrêté le présent avoir à la somme de : ${lettres}.` : `Arrêtée la présente facture à la somme de : ${lettres}.`),
+    motif: (motif: string) => `Motif : ${motif}.`,
+    code: (code: string) => `Remise du code ${code}.`,
+    echange: (numero: string) => `Échange de la commande ${numero} : la pièce rendue est déduite.`,
+    enDinars: "Montants en dinars tunisiens (TND).",
+    cachet: "Cachet et signature",
+    paiement: {
+      avoir: (montant: string, code: string | null) => `${montant} réglés avec un avoir${code ? ` (${code})` : ""}.`,
+      regle: (par: string) => `Réglée ${par}.`,
+      enLigne: "Payée en ligne.",
+      enLigneAttendu: "À payer en ligne.",
+      auMagasin: (par: string) => `Payée au magasin, ${par}.`,
+      auRetrait: (par: string) => `Payée au retrait, ${par}.`,
+      auRetraitAttendu: "À payer au retrait.",
+      aLaLivraison: "Payée à la livraison.",
+      aLaLivraisonAttendu: "À payer à la livraison, en espèces.",
+    },
+    rendu: {
+      especes: (jour: string) => `Rendu en espèces le ${jour}.`,
+      virement: (jour: string) => `Rendu par virement le ${jour}.`,
+      avoir: (code: string | null, jour: string) => `Remis en avoir${code ? ` (${code})` : ""} le ${jour}.`,
+      deduit: (jour: string) => `Déduit de ce qui reste à régler, le ${jour}.`,
+    },
+  },
+  /** Le lien d'une facture (/facture/<jeton>) : la lire et l'imprimer, sans compte. */
+  lienFacture: {
+    meta: "Votre facture",
+    titre: (genre: "facture" | "avoir", boutique: string) => `Votre ${genre === "avoir" ? "avoir" : "facture"} ${deNom(boutique)}`,
+    chapo: "Pour la garder, imprimez-la ou enregistrez-la en PDF depuis la fenêtre d'impression.",
+    chapoAvoir: "Il corrige une facture : gardez-les ensemble.",
+    annulee: (numero: string) => `Cette facture est annulée par l'avoir ${numero}.`,
+    voirAvoir: (numero: string) => `Lire l'avoir ${numero}`,
+    voirFacture: (numero: string) => `Lire la facture ${numero}`,
+    imprimer: "Imprimer",
+    whatsapp: "Écrire à la boutique",
+    messageWhatsapp: (genre: "facture" | "avoir", numero: string) => `Bonjour, à propos de ${genre === "avoir" ? "l'avoir" : "la facture"} ${numero} : `,
+    appeler: "Appeler",
+    question: "Une question ?",
+  },
   /** Le lien d'un devis (/devis/<jeton>) : le lire, l'accepter ou le refuser sans compte (components/RepondreDevis.tsx). */
   lienDevis: {
     meta: "Votre devis",
@@ -1889,6 +1959,22 @@ export const fr = {
     bouton: "Lire le devis et répondre",
     valable: (jour: string) => `Ces prix valent jusqu'au ${jour} ; le lien s'éteint avec eux. Il est à vous : qui l'a peut répondre au devis.`,
     raison: (boutique: string) => `Vous recevez cet e-mail parce que ${boutique} vous a fait un devis.`,
+  },
+  /** Une facture envoyée par la boutique (lib/courriels/factures.ts). */
+  courrielFacture: {
+    sujet: (genre: "facture" | "avoir", numero: string, boutique: string) => `Votre ${genre} ${numero} — ${boutique}`,
+    apercu: (total: string, commande: string) => `${total}, commande ${commande}.`,
+    titre: (genre: "facture" | "avoir") => `Votre ${genre}`,
+    texte: (genre: "facture" | "avoir", qui: string | null, numero: string, commande: string) =>
+      `${qui ? `Bonjour ${qui}, voici` : "Voici"} ${genre === "avoir" ? "l'avoir" : "la facture"} ${numero} de votre commande ${commande}. Le bouton l'ouvre en entier : vous pouvez l'imprimer ou l'enregistrer en PDF.`,
+    livraison: "Livraison",
+    total: "Total TTC",
+    totalSansTva: "Total",
+    totalTimbre: "Total avec le timbre",
+    timbre: "Timbre fiscal",
+    bouton: (genre: "facture" | "avoir") => (genre === "avoir" ? "Ouvrir l'avoir" : "Ouvrir la facture"),
+    lien: "Gardez ce lien pour vous : qui l'a peut lire ce document.",
+    raison: (boutique: string) => `Vous recevez cet e-mail parce que ${boutique} vous a fait une facture.`,
   },
   /** La réponse à une demande de compte professionnel (lib/courriels/compte-pro.ts). */
   courrielPro: {
@@ -2479,9 +2565,15 @@ export const fr = {
   /** Ce qui suit la commande : la facture, ce que la boutique a changé, ce que le client dit et ce qu'on lui répond (lib/suites.ts). */
   suites: {
     facture: {
-      demandee: (societe: string) => `Facture demandée au nom de ${societe} : la boutique vous la remet.`,
-      faite: (numero: string, societe: string) => `Facture n° ${numero}, au nom de ${societe} : la boutique vous la remet.`,
-      remise: (numero: string | null, societe: string, le: string) => `Facture ${numero ? `n° ${numero} ` : ""}au nom de ${societe}, remise le ${le}.`,
+      demandee: (societe: string) => `Facture demandée au nom ${deNom(societe)} : la boutique vous la remet.`,
+      faite: (numero: string, societe: string) => `Facture n° ${numero}, au nom ${deNom(societe)} : la boutique vous la remet.`,
+      remise: (numero: string | null, societe: string, le: string) => `Facture ${numero ? `n° ${numero} ` : ""}au nom ${deNom(societe)}, remise le ${le}.`,
+      /** Faite dans la boutique (migration …_facture_simple) : elle s'ouvre par son lien. */
+      prete: (numero: string, societe: string | null) => `Facture ${numero}${societe ? `, au nom ${deNom(societe)}` : ""}.`,
+      annulee: (numero: string) => `La facture ${numero} est annulée par un avoir.`,
+      ouvrir: (genre: "facture" | "avoir", numero: string | null) => `${genre === "avoir" ? "Ouvrir l'avoir" : "Ouvrir la facture"}${numero ? ` ${numero}` : ""}`,
+      /** Au suivi sans compte : elle porte une adresse et un matricule, son lien ne s'y lit pas. */
+      sansLien: "Elle se lit dans votre compte ; sinon, demandez son lien à la boutique.",
     },
     changement: {
       quoi: {

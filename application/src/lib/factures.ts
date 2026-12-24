@@ -1,0 +1,101 @@
+import { t } from "./i18n";
+import { formatePrix } from "./prix";
+import { ditPayePar, jourLong, ouEnEstLeReglement, parMoyen, type ReglementConvenu } from "./reglement";
+
+/* ============================================================================
+   LA FACTURE SIMPLE (migration …_facture_simple) — ce que la base a figé le jour
+   où elle a été faite : qui vend, à qui, chaque ligne, la TVA par taux, comment
+   elle est payée. Lue par l'équipe (gestion_facture), par le client sur son lien
+   (/facture/<jeton>, public.facture_par_lien) et par l'e-mail. Un avoir est le
+   même document, à l'envers.
+   ========================================================================== */
+
+export const JETON_FACTURE = /^[0-9a-f]{64}$/;
+/** « FA-2026-0012 », « AV-2026-0003 ». */
+export const NUMERO_FACTURE = /^(FA|AV)-\d{4}-\d{4,}$/;
+
+export type LigneFacture = {
+  genre: "article" | "livraison" | "avoir"; nom: string; detail?: string | null; sku?: string | null;
+  quantite?: number; prix_millimes?: number; remise_millimes?: number; taux: number | null; ht: number; ttc: number;
+};
+export type TauxFacture = { taux: number | null; ttc: number; ht: number };
+export type VendeurFacture = {
+  nom: string; raison_sociale: string | null; forme_juridique?: string | null; adresse: string | null; matricule_fiscal: string | null;
+  rne?: string | null; email?: string | null; telephone?: string | null;
+};
+export type ClientFacture = { societe: boolean; nom: string; matricule_fiscal: string | null; adresse: string | null; telephone: string | null };
+export type PaiementFacture = {
+  mode: string; paye: boolean; paye_par: string | null; reference: string | null; reglement: ReglementConvenu | null;
+  par_avoir_millimes: number; avoir: string | null;
+};
+export type ContenuFacture = {
+  vendeur: VendeurFacture;
+  client: ClientFacture;
+  commande: { numero: string; cree_le: string; livree_le: string | null; sur_place: boolean; mode_livraison: string; code_promo?: string | null; echange_de?: string | null };
+  lignes: LigneFacture[];
+  /** Par taux, le plus fort d'abord ; un seul, null : la boutique ne facture pas la TVA. */
+  taux: TauxFacture[];
+  paiement?: PaiementFacture;
+  mention?: string | null;
+  /** Un avoir : la facture qu'il corrige, et comment l'argent est rendu. */
+  facture?: { numero: string; emise_le: string };
+  rendu?: { mode: string; le: string; code: string | null } | null;
+};
+export type GenreFacture = "facture" | "avoir";
+/** Ce que les listes en lisent (private.facture_dite). */
+export type FactureLue = {
+  numero: string; genre: GenreFacture; emise_le: string; total_millimes: number; ht_millimes: number; timbre_millimes: number;
+  client: string; motif: string | null; jeton: string; envoyee_le: string | null; envoyee_a: string | null;
+  annulee_par: string | null; facture: string | null;
+};
+export type DocumentFacture = Omit<FactureLue, "envoyee_le" | "envoyee_a"> & {
+  contenu: ContenuFacture; commande: string;
+  avoirs: { numero: string; emise_le: string; total_millimes: number; jeton: string }[];
+  /** Un avoir : le lien de sa facture. */
+  jeton_facture: string | null;
+};
+
+const JOUR = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });
+/** Une date et heure de la base → « 24 décembre 2026 », à Tunis. */
+export const jourFacture = (iso: string): string => jourLong(JOUR.format(new Date(iso)));
+
+/** La boutique ne facture pas la TVA : ni taux, ni hors taxe. */
+export const sansTva = (c: Pick<ContenuFacture, "taux">): boolean => c.taux.every((x) => x.taux === null);
+
+/** Ce que la facture demande en tout : le timbre s'ajoute au total de la commande. */
+export const netAPayer = (d: Pick<FactureLue, "total_millimes" | "timbre_millimes">): number => d.total_millimes + d.timbre_millimes;
+
+const majuscule = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Comment elle est payée, au jour où elle a été faite. */
+export function phrasePaiement(d: Pick<DocumentFacture, "contenu" | "total_millimes">): string | null {
+  const p = d.contenu.paiement, c = d.contenu.commande, x = t.feuilleFacture.paiement;
+  if (!p) return null;
+  const reste = d.total_millimes - p.par_avoir_millimes;
+  const avoir = p.par_avoir_millimes > 0 ? x.avoir(formatePrix(p.par_avoir_millimes), p.avoir) : null;
+  const argent = reste <= 0 ? null
+    : p.reglement ? (p.paye ? x.regle(parMoyen(p.reglement.moyen)) : `${majuscule(ouEnEstLeReglement(p.reglement, reste, formatePrix).texte)}.`)
+    : p.mode !== "cod" ? (p.paye ? x.enLigne : x.enLigneAttendu)
+    : c.sur_place ? x.auMagasin(ditPayePar(p.paye_par, p.reference))
+    : c.mode_livraison === "retrait" ? (p.paye ? x.auRetrait(ditPayePar(p.paye_par, p.reference)) : x.auRetraitAttendu)
+    : p.paye ? x.aLaLivraison : x.aLaLivraisonAttendu;
+  return [avoir, argent].filter(Boolean).join(" ") || null;
+}
+
+/** Un avoir : comment l'argent revient au client. */
+export function phraseRendu(r: ContenuFacture["rendu"]): string | null {
+  const x = t.feuilleFacture.rendu;
+  if (!r) return null;
+  const le = jourFacture(r.le);
+  switch (r.mode) {
+    case "especes": return x.especes(le);
+    case "virement": return x.virement(le);
+    case "avoir": return x.avoir(r.code, le);
+    case "deduit": return x.deduit(le);
+    default: return null;
+  }
+}
+
+/** L'adresse du document pour le client : /facture/<jeton> sur sa vitrine. */
+export const lienFacture = (vitrine: string | null, jeton: string | null): string | null =>
+  vitrine && jeton ? `${vitrine.replace(/\/$/, "")}/facture/${jeton}` : null;

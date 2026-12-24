@@ -20,7 +20,7 @@ const REFUS: Record<string, string> = {
   telephone: "Ce numéro n'est pas un numéro tunisien : huit chiffres.",
   recoit_nom: "Le nom de la personne qui reçoit compte 2 à 80 caractères.",
   recoit_telephone: "Le numéro de la personne qui reçoit n'est pas un numéro tunisien : huit chiffres.",
-  facturee: "Elle est déjà facturée à ce nom dans SkanFact : le nom ne change plus ici. Le téléphone, si.",
+  facturee: "Sa facture est déjà faite à ce nom : le nom ne change plus ici. Le téléphone, si.",
   finie: "La commande est terminée entre-temps : son contact ne change plus.",
   comptoir: "Vendue au comptoir : corrigez plutôt la fiche du client.",
   role: "Corriger le contact revient à qui confirme la commande.",

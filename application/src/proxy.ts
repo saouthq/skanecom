@@ -242,7 +242,7 @@ async function aiguiller(request: NextRequest): Promise<Response> {
         reponse.headers.set("x-robots-tag", "noindex, nofollow");
         reponse.headers.set("referrer-policy", "same-origin");
       }
-      // Le lien d'un devis : son adresse est sa clé. Ni gardée, ni indexée, ni passée à la page suivante, ni mise
+      // Le lien d'un devis, d'une facture : son adresse est sa clé. Ni gardée, ni indexée, ni passée à la page suivante, ni mise
       // dans le cadre d'un autre site (on y accepte une commande).
       if (pagePrivee(pathname)) {
         reponse.headers.set("cache-control", "private, no-store");

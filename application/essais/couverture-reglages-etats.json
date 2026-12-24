@@ -786,6 +786,28 @@
         ]
       }
     },
+    "facture.timbre_millimes": {
+      "effet": "le timbre fiscal ajouté au bas de chaque facture faite dans la boutique, à part du total de la commande",
+      "etats": {
+        "défaut": [
+          "supabase/tests/333_facture_simple.sql » HT, TTC, sans timbre ni mention : les deux réglages éteints"
+        ],
+        "autre": [
+          "supabase/tests/333_facture_simple.sql » le timbre à part, la mention figée"
+        ]
+      }
+    },
+    "facture.mention": {
+      "effet": "une phrase au bas de chaque facture, figée le jour où elle est faite",
+      "etats": {
+        "vide": [
+          "supabase/tests/333_facture_simple.sql » HT, TTC, sans timbre ni mention : les deux réglages éteints"
+        ],
+        "rempli": [
+          "supabase/tests/333_facture_simple.sql » le timbre à part, la mention figée"
+        ]
+      }
+    },
     "legal.retractation_jours": {
       "effet": "le délai de rétractation (pages légales, données structurées, fin du délai d'une commande)",
       "borne": "le plancher légal : jamais moins de 10 jours ouvrables",
@@ -968,7 +990,7 @@
       "libelle": "un lien vers le compte TikTok, au pied de page"
     },
     "legal.adresse": {
-      "libelle": "l'adresse des mentions légales et des reçus"
+      "libelle": "l'adresse des mentions légales, des reçus et des factures (sans elle, la facture ne se fait pas : test 333)"
     },
     "legal.email": {
       "libelle": "l'adresse électronique des mentions légales (sa forme est contrôlée à la saisie : test 193)"
@@ -983,10 +1005,10 @@
       "libelle": "la référence de la déclaration INPDP, dans la politique de confidentialité"
     },
     "legal.matricule_fiscal": {
-      "libelle": "le matricule fiscal des mentions légales et des reçus (sa forme est contrôlée à la saisie : test 193)"
+      "libelle": "le matricule fiscal des mentions légales, des reçus et des factures (sa forme est contrôlée à la saisie : test 193 ; sans lui, la facture ne se fait pas : test 333)"
     },
     "legal.raison_sociale": {
-      "libelle": "la raison sociale des mentions légales et des reçus"
+      "libelle": "la raison sociale des mentions légales, des reçus et des factures (sans elle, la facture ne se fait pas : test 333)"
     },
     "livraison.transporteur": {
       "libelle": "le nom du transporteur, recopié sur la commande et annoncé à l'acheteur"

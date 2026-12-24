@@ -4,8 +4,8 @@ import { ModifierAdresse } from "./ModifierAdresse";
 import { ModifierContact } from "./ModifierContact";
 import { CarteEchange, EchangesFaits } from "./Echanges";
 import { CaseReponse, DemandesClient, PrevenirClient, type DemandeLue } from "./Suites";
+import { CarteFacture, type EtatFacturation } from "./Facture";
 import { messageModifiee, messageReponse, type EtatSujet, type Prevenir, type ProchainAppel } from "@/lib/gestion/prevenir";
-import { jourDit } from "@/lib/suites";
 import { EchangeClient, type SouhaitEchange } from "./EchangeClient";
 import { RetourClient, type RetoursCommande, type RetourAnnulable } from "./RetourClient";
 import { EnvoyerReprendre, RepriseEnCours } from "./Reprise";
@@ -55,7 +55,7 @@ import { jourArrivage } from "@/lib/gestion/arrivages";
 import type { EtatEchange } from "@/lib/gestion/echange";
 import { contactChange } from "@/lib/contact-change";
 import { PEUT_SAISIR } from "@/lib/gestion/saisie";
-import { ouFaireLaFacture, type OuFacture } from "@/lib/gestion/facture-ou";
+import type { FactureDeCommande } from "@/lib/gestion/factures";
 import { phraseEcheance, type Echeance } from "@/lib/gestion/expiration";
 import { pastilleConfiance, type Confiance } from "@/lib/gestion/clients";
 import { boutiqueSansTva, etatAchats, libelleTaux, tauxMarge, type MargeCommande } from "@/lib/gestion/achats";
@@ -241,9 +241,9 @@ const FAIT: Record<string, string> = {
   "contact-parti": "Contact corrigé. Le colis est déjà parti : donnez-le aussi au livreur, son bordereau porte l'ancien.",
   "contact-colis": "Contact corrigé. Le colis est déjà créé chez le transporteur, avec l'ancien : corrigez-le aussi chez lui.",
   "a-la-livraison": "Noté : le client paiera à la livraison.",
-  facturation: "Facture enregistrée : au nom de la société.",
+  facturation: "C'est noté : la facture sera au nom de la société.",
   reglement: "Règlement enregistré : c'est ce que votre client lira.",
-  "facturation-retirer": "Facture au nom de la personne qui commande.",
+  "facturation-retirer": "C'est noté : la facture sera au nom de la personne qui commande.",
   prise: "C'est noté : vous vous en occupez. Elle paraît dans « À moi ».",
   confiee: "Commande confiée : elle paraît dans sa liste « À moi ».",
   liberee: "Plus personne n'est noté sur cette commande.",
@@ -276,107 +276,6 @@ const SUITE_RETRAIT: Record<string, string> = {
 
 const MOTIF_LU = "Le client le lit dans son e-mail d'annulation et dans son compte.";
 const REMBOURSER = "Payée en ligne : le remboursement du client se fait depuis votre espace Konnect, l'argent n'est jamais passé par SkanEcom.";
-
-type Facturation = { raison_sociale: string; matricule_fiscal: string; adresse: { ligne1: string; ville: string; code_postal: string | null } | null };
-type EtatFacturation = {
-  facturation: Facturation | null;
-  reglage: boolean;
-  compte_pro: { raison_sociale: string; matricule_fiscal: string | null } | null;
-  facturee: boolean;
-};
-
-/** La facture au nom d'une société : ce qui est demandé, et le geste pour la
- *  noter (une demande au téléphone), la corriger ou la retirer — tant que
- *  SkanFact ne l'a pas émise. */
-function CarteFacture({ fact, action, peutModifier, remise, peutRemettre, ou }: {
-  fact: EtatFacturation; action: string; peutModifier: boolean; remise: { le: string | null; attendue: boolean }; peutRemettre: boolean;
-  /** Où elle se fait, tant que SkanFact n'est pas relié (bêta, Slim S026). */
-  ou: OuFacture | null;
-}) {
-  const f = fact.facturation;
-  const depart = f ?? (fact.compte_pro ? { raison_sociale: fact.compte_pro.raison_sociale, matricule_fiscal: fact.compte_pro.matricule_fiscal ?? "", adresse: null } : null);
-  const formulaire = (
-    <form action={action} method="post" className="bo-formulaire bo-facture-form">
-      <input type="hidden" name="action" value="facturation" />
-      <div className="champ">
-        <label htmlFor="fa-raison">Raison sociale</label>
-        <input id="fa-raison" name="raison_sociale" required minLength={2} maxLength={120} defaultValue={depart?.raison_sociale ?? ""} autoComplete="organization" />
-      </div>
-      <div className="champ">
-        <label htmlFor="fa-matricule">Matricule fiscal</label>
-        <input id="fa-matricule" name="matricule_fiscal" required maxLength={30} defaultValue={depart?.matricule_fiscal ?? ""} placeholder="1234567A/M/000"
-          aria-describedby="fa-matricule-aide" />
-        <p id="fa-matricule-aide" className="aide">Sept chiffres et une lettre, puis le reste.</p>
-      </div>
-      <fieldset className="bo-facture-adresse">
-        <legend>Adresse de facturation <span className="facultatif">(vide : celle de la livraison)</span></legend>
-        <div className="champ">
-          <label htmlFor="fa-ligne1">Rue</label>
-          <input id="fa-ligne1" name="ligne1" maxLength={200} defaultValue={depart?.adresse?.ligne1 ?? ""} />
-        </div>
-        <div className="bo-facture-ligne">
-          <div className="champ">
-            <label htmlFor="fa-ville">Ville</label>
-            <input id="fa-ville" name="ville" maxLength={80} defaultValue={depart?.adresse?.ville ?? ""} />
-          </div>
-          <div className="champ">
-            <label htmlFor="fa-cp">Code postal</label>
-            <input id="fa-cp" name="code_postal" inputMode="numeric" maxLength={4} defaultValue={depart?.adresse?.code_postal ?? ""} />
-          </div>
-        </div>
-      </fieldset>
-      <div className="bo-boutons">
-        <button type="submit" className="btn btn-second btn-petit">{f ? "Enregistrer la facture" : "Noter la facture"}</button>
-      </div>
-    </form>
-  );
-  return (
-    <section className="carte" aria-labelledby="facture-titre">
-      <h2 id="facture-titre" className="carte-titre-icone"><Icone nom="fichier" /> Facture</h2>
-      {f ? (
-        <address className="bo-adresse">
-          <strong>{f.raison_sociale}</strong>
-          <br />
-          MF {f.matricule_fiscal}
-          <br />
-          {f.adresse ? <>{f.adresse.ligne1}<br />{f.adresse.code_postal ? `${f.adresse.code_postal} ` : ""}{f.adresse.ville}</> : <span className="discret">Adresse : celle de la livraison</span>}
-        </address>
-      ) : (
-        <p className="text-petit discret mt-2">
-          Au nom de la personne qui commande.{fact.compte_pro ? ` Son compte pro : ${fact.compte_pro.raison_sociale}.` : ""}
-        </p>
-      )}
-      {/* Faite, elle doit encore arriver au client : sa page lui dit « la boutique vous la remet » (clients N049). */}
-      {f && remise.attendue ? (
-        <form action={action} method="post" className="bo-facture-remise">
-          <input type="hidden" name="action" value="facture-remise" />
-          <input type="hidden" name="remise" value={remise.le ? "0" : "1"} />
-          {remise.le
-            ? <span className="ui-etat ui-etat-vert"><Icone nom="coche" taille={12} /> Remise le {jourDit(remise.le)}</span>
-            : <span className="ui-etat ui-etat-ambre">À remettre au client</span>}
-          {peutRemettre ? <button type="submit" className={remise.le ? "btn-lien text-petit" : "btn btn-second btn-petit"}>{remise.le ? "Pas encore remise" : "Je l'ai remise"}</button> : null}
-        </form>
-      ) : null}
-      {ou ? <p className="aide mt-2">{ou.phrase}{ou.lien ? <> <Link className="lien" href={ou.lien.href}>{ou.lien.texte}</Link></> : null}</p> : null}
-      {fact.facturee ? (
-        <p className="aide mt-2">Émise dans SkanFact : elle se corrige dans SkanFact.</p>
-      ) : peutModifier ? (
-        <>
-          <details className="bo-pli mt-2">
-            <summary>{f ? <><Icone nom="crayon" /> Corriger</> : <><Icone nom="plus" /> Au nom d&apos;une société</>} <Icone nom="bas" className="bo-pli-chevron" /></summary>
-            {formulaire}
-          </details>
-          {f ? (
-            <form action={action} method="post" className="mt-2">
-              <input type="hidden" name="action" value="facturation-retirer" />
-              <button type="submit" className="btn btn-fantome btn-petit"><Icone nom="retirer" taille={14} /> Revenir au nom de la personne</button>
-            </form>
-          ) : null}
-        </>
-      ) : null}
-    </section>
-  );
-}
 
 const FAIT_RETRAIT: Record<string, string> = {
   expedier: "Commande prête au retrait.",
@@ -444,6 +343,8 @@ const CHANGE = /^(Adresse changée|Contact corrigé) : /;
 const REGLEMENT = /^(Règlement [^:]+|Chèque revenu impayé|Traite revenue impayée) : /;
 /** … le moyen de paiement corrigé après coup (…_caisse_du_magasin). */
 const PAYE_AU_MAGASIN = /^Payée (en espèces|par carte|par chèque|par virement)/;
+/** … la facture faite ici, ou son avoir (…_facture_simple). */
+const FACTURE = /^(Facture|Avoir) (FA|AV)-\d{4}-\d+ fait/;
 /** … et ceux des pièces qui voyagent (…_envois_entre_magasins). */
 const ENVOI = /^(Envoyé|Reçu à [^:]+|Prise à [^:]+|Réception défaite|Envoi défait) : /;
 
@@ -463,6 +364,8 @@ function libelleEvenement(e: Fiche["historique"][number], retrait: boolean, f: P
   if (e.avant === e.apres && debutEchange(e.commentaire)) return debutEchange(e.commentaire)![1];
   const reglement = REGLEMENT.exec(e.commentaire ?? "");
   if (reglement) return reglement[1];
+  const facture = e.avant === e.apres ? FACTURE.exec(e.commentaire ?? "") : null;
+  if (facture) return facture[1] === "Avoir" ? "Avoir fait" : "Facture faite";
   if (e.avant === e.apres && e.commentaire && PAYE_AU_MAGASIN.test(e.commentaire)) return "Moyen de paiement corrigé";
   const envoi = ENVOI.exec(e.commentaire ?? "");
   if (envoi) return envoi[1] === "Envoyé" ? "Pièces envoyées" : envoi[1].startsWith("Reçu") ? `Pièces reçues${envoi[1].slice(4)}` : envoi[1].startsWith("Prise") ? `Tout pris${envoi[1].slice(5)}` : envoi[1];
@@ -583,12 +486,9 @@ export default async function FicheCommande({
     : { data: null };
   const transporteursConnus = [...new Set([transporteurParDefaut, ...((tu ?? []) as { transporteur: string | null }[]).map((t) => (t.transporteur ?? "").trim())].filter(Boolean))].slice(0, 12);
   const etatSkanFact = sf as EtatFactureSkanFact | null;
-  // SkanFact pas relié : la carte Facture dit où elle se fait, et la formule qui l'ouvre.
-  const { data: df } = etatSkanFact?.actif && etatSkanFact.connecte ? { data: null } : await sb.rpc("gestion_formule", { p_boutique_id: boutique.boutique_id });
-  const ouFacture = etatSkanFact?.actif && etatSkanFact.connecte ? null : ouFaireLaFacture({
-    slug, numero: f.numero, sf: etatSkanFact, direction: peut(boutique.role, ["proprietaire", "admin"]),
-    ferme: (df as { fermes?: Record<string, { nom: string } | null> } | null)?.fermes?.["module.skanfact"],
-  });
+  // La facture simple, dans toutes les formules : faite, à faire, ou ce qui l'empêche (…_facture_simple).
+  const { data: lueFacture } = await sb.rpc("gestion_facture_commande", { p_boutique_id: boutique.boutique_id, p_numero: f.numero });
+  const factureSimple = lueFacture as FactureDeCommande | null;
   // Chèque, virement, échéance : pour les clients professionnels, quand la boutique l'a allumé (ou l'avait).
   const { data: rg } = await sb.rpc("gestion_reglement_commande", { p_boutique_id: boutique.boutique_id, p_numero: f.numero });
   const reglement = rg as ReglementDeCommande | null;
@@ -1784,10 +1684,11 @@ export default async function FicheCommande({
               ) : null}
             </section>
 
-            {/* ---------------- La facture au nom d'une société ---------------- */}
-            {fact && (fact.facturation || fact.reglage || fact.compte_pro) ? (
-              <CarteFacture fact={fact} ou={fact.facturee || ["annulee", "refusee"].includes(f.statut) ? null : ouFacture} action={action} peutModifier={peut(role, NOMMER_FACTURE)} peutRemettre={peut(role, FACTURER)}
-                remise={{ le: retractation?.facture_remise_le ?? null, attendue: !["annulee", "refusee"].includes(f.statut) && !echangeEgal }} />
+            {/* ---------------- La facture ---------------- */}
+            {factureSimple ? (
+              <CarteFacture s={factureSimple} fact={fact} slug={slug} numero={f.numero} statut={f.statut} total={f.total_millimes + f.par_avoir_millimes} action={action} maintenant={maintenant}
+                remise={retractation?.facture_remise_le ?? null}
+                droits={{ faire: peut(role, FACTURER), nommer: peut(role, NOMMER_FACTURE), annuler: peut(role, REGLER), regler: peut(role, ["proprietaire", "admin"]) }} />
             ) : null}
 
             {/* ---------------- La note interne ---------------- */}

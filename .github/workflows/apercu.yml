@@ -94,6 +94,7 @@ on:
       - "supabase/seed-site.sql"
       - "supabase/seed-audio-2.sql"
       - "supabase/seed-demos-vivantes.sql"
+      - "supabase/seed-identites.sql"
       - "supabase/apercu/**"
       - "supabase/functions/apercu-installer/**"
       - "supabase/fichiers-demo/**"
@@ -275,6 +276,8 @@ jobs:
           installe graines seed-audio-2.sql supabase/seed-audio-2.sql
           # Des phrases sans saison ; Dar Alia et Yasmine Beauté ont une activité, comme les autres.
           installe graines seed-demos-vivantes.sql supabase/seed-demos-vivantes.sql
+          # De quoi faire une facture : une identité d'exemple, dite telle.
+          installe graines seed-identites.sql supabase/seed-identites.sql
           installe script codes-demo.sql supabase/apercu/codes-demo.sql
 
       - name: Les adresses de l'aperçu

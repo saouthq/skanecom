@@ -53,14 +53,23 @@ describe("EXPORTS — les jeux proposés au téléchargement", () => {
     }
   });
 
+  test("le registre des factures : une ligne par taux, un avoir en moins, les colonnes vides retirées", () => {
+    const l = { date: "2026-12-24", genre: "facture", numero: "FA-2026-0005", commande: "K-1", nom: "Bâtiplus SARL", matricule_fiscal: "7654321B", taux: 19, ht: 55_462, tva: 10_538, ttc: 66_000 };
+    const [titres, facture] = lireCsv(versCsv("factures", [l]));
+    expect(titres).toEqual(["Date", "Document", "Numéro", "Commande", "Client", "Matricule fiscal", "TVA (%)", "HT", "Montant de TVA", "TTC"]);
+    expect(facture).toEqual(["24/12/2026", "Facture", "FA-2026-0005", "K-1", "Bâtiplus SARL", "7654321B", "19", "55,462", "10,538", "66,000"]);
+    expect(cellule("factures", { ...l, genre: "avoir", ttc: -66_000, facture: "FA-2026-0005" }, "ttc")).toBe("-66,000");
+    expect(cellule("factures", { ...l, timbre: 1_000 }, "timbre")).toBe("1,000");
+  });
+
   test("un règlement reçu : son moyen et le motif de son annulation, en mots", () => {
     const csv = versCsv("reglements", [{ recu_le: "2026-12-23", client: "Bâtiplus SARL", moyen: "cheque", reference: "0012345", commande: "K-1", montant: 56000, recu_en_tout: 100000, annule_motif: "impaye" }]);
     expect(csv).toContain("23/12/2026;Bâtiplus SARL;;Chèque;0012345;K-1;56,000;100,000;");
     expect(csv).toContain(";Revenu impayé");
   });
 
-  test("la TVA d'un mois, le stock d'un jour : chacun depuis son écran, hors de « Vos données »", () => {
-    expect(Object.keys(EXPORTS).filter((cle) => EXPORTS[cle].periode)).toEqual(["tva", "stock-au"]);
+  test("la TVA et les factures d'un mois, le stock d'un jour : chacun depuis son écran, hors de « Vos données »", () => {
+    expect(Object.keys(EXPORTS).filter((cle) => EXPORTS[cle].periode)).toEqual(["tva", "factures", "stock-au"]);
   });
 
   test("dans un même jeu, deux colonnes ne lisent jamais la même clé ni ne portent le même titre", () => {

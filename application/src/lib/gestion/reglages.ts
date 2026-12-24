@@ -94,6 +94,11 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
   tva: [
     { cle: "catalogue.tva_defaut", genre: "choix" },
   ],
+  // La facture simple, dans toutes les formules (…_facture_simple).
+  facture: [
+    { cle: "facture.timbre_millimes", genre: "montant" },
+    { cle: "facture.mention", genre: "texte" },
+  ],
   equipe: [
     { cle: "equipe.preparation_restreinte", genre: "booleen" },
     { cle: "backoffice.accueil", genre: "choix" },
@@ -204,6 +209,7 @@ export const TITRES_SECTIONS: Record<string, string> = {
   publicite: "Publicité",
   referencement: "Référencement",
   legal: "Informations légales",
+  facture: "Factures",
 };
 
 /** « 21 612 345 » → « 21621612345 » : chiffres seuls, indicatif tunisien
@@ -433,6 +439,8 @@ const LIBELLES_COURTS: Record<string, string> = {
   "seo.rapport_mensuel": "Rapport mensuel de Google",
   "pub.pixel_meta": "Pixel Meta",
   "pub.pixel_tiktok": "Pixel TikTok",
+  "facture.timbre_millimes": "Timbre fiscal des factures",
+  "facture.mention": "Phrase au bas des factures",
   "legal.raison_sociale": "Raison sociale",
   "legal.forme_juridique": "Forme juridique",
   "legal.adresse": "Adresse du siège",
@@ -463,6 +471,7 @@ function lisible(cle: string, v: unknown): string {
   if (cle === "livraison.seuil_gratuite_millimes") return Number(v) > 0 ? `${formateMontant(Number(v))} TND` : "jamais";
   if (cle === "livraison.delai_ailleurs") return v ? `${String(v).replace("-", " à ")} jours ouvrés` : "non annoncé";
   if (cle === "legal.echanges" && (v === null || v === undefined)) return "le texte de l'apparence";
+  if (cle === "facture.timbre_millimes") return Number(v) > 0 ? `${formateMontant(Number(v))} TND` : "aucun";
   if (cle.endsWith("_millimes")) return `${formateMontant(Number(v ?? 0))} TND`;
   if (cle === "commande.max_en_attente" || cle === "commande.max_par_visiteur" || cle === "compte.max_codes_par_visiteur") return Number(v) > 0 ? String(v) : "sans limite";
   if (cle === "commande.max_par_article") return Number(v) > 0 ? String(v) : "999 (la limite technique)";

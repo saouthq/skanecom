@@ -10,6 +10,8 @@
 .fd-bandeau { padding: 2mm 3mm; border: 1px solid #111; border-radius: 1.5mm; font-weight: 600; text-align: center; }
 .fd-tete { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5mm 8mm; padding-block-end: 5mm; border-block-end: 2px solid #111; }
 .fd-vendeur { display: grid; gap: .5mm; align-content: start; min-inline-size: 0; flex: 1 1 60mm; font-size: 9.5pt; color: #333; }
+/* Une adresse e-mail passe à la ligne entière, pas au tiret. */
+.fd-entier { display: inline-block; max-inline-size: 100%; overflow-wrap: anywhere; }
 .fd-nom { font-size: 15pt; font-weight: 700; color: #111; line-height: 1.2; }
 .fd-logo { display: block; max-inline-size: 100%; block-size: auto; margin-block-end: 2mm; object-fit: contain; object-position: left center; }
 .fd-logo-mono { filter: brightness(0); }
@@ -53,3 +55,11 @@
   .fd-note { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .fd-ecran { display: none !important; }
 }
+/* ---- La facture, l'avoir (components/FeuilleFacture.tsx) : la même feuille, ses lignes à elle ---- */
+.ff-motif { font-size: 10.5pt; }
+.ff-net { font-weight: 700; }
+.fd .ff-net dt { color: #111; }
+.ff-bas { display: grid; gap: 1.2mm; font-size: 9pt; color: #444; break-inside: avoid; }
+.ff-bas > p:first-child { font-size: 10pt; color: #111; }
+.ff-paiement { font-weight: 600; color: #111; }
+.ff-cachet { justify-content: flex-end; }

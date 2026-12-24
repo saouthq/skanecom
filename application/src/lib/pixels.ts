@@ -89,10 +89,10 @@ export function chargePixels(pixels: Pixels): void {
 
 /** Le script en ligne du début de page : il ne charge que si ce navigateur a déjà accepté —
  *  et jamais dans un cadre (l'éditeur, la galerie des modèles de la console : l'équipe, pas un visiteur),
- *  ni sur le lien d'un devis (son adresse est sa clé : lib/page-privee.ts). */
+ *  ni sur le lien d'un devis ou d'une facture (son adresse est sa clé : lib/page-privee.ts). */
 export function scriptPixels(boutique: string, pixels: Pixels): string {
   const p = enJson({ c: cleConsentement(boutique), m: pixels.meta, t: pixels.tiktok });
-  return `(function(){try{if(window.self!==window.top||/^\\/devis\\/./.test((window.location||{}).pathname||""))return;var p=${p};var v=JSON.parse(localStorage.getItem(p.c)||"null");if(!v||v.choix!=="accepte")return;(${CHARGEUR})(window,document,p.m,p.t)}catch(e){}})();`;
+  return `(function(){try{if(window.self!==window.top||/^\\/(devis|facture)\\/./.test((window.location||{}).pathname||""))return;var p=${p};var v=JSON.parse(localStorage.getItem(p.c)||"null");if(!v||v.choix!=="accepte")return;(${CHARGEUR})(window,document,p.m,p.t)}catch(e){}})();`;
 }
 
 /* ---- Les événements ---- */

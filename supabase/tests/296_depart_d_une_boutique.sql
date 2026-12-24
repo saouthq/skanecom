@@ -220,6 +220,14 @@ update public.commandes set statut = 'annulee', numero = 'A-ANNULEE', rembourse_
 delete from public.skanfact_envois where boutique_id = tests.id('A');
 insert into public.skanfact_envois (boutique_id, commande_id, entreprise, genre, cle, etat, reponse, fait_le) values
   (tests.id('A'), tests.id('commande_a'), gen_random_uuid(), 'facture', 'k', 'fait', '{"facture": {"numero": "FAC-2026-0042"}}', now());
+-- Une autre, facturée ici (la ligne que le remplissage a posée, avec un vrai numéro).
+alter table public.commandes disable trigger user;
+alter table public.factures disable trigger user;
+insert into public.commandes (id, boutique_id, numero, statut, livree_at, contact_nom, contact_telephone, sous_total_millimes, total_millimes)
+values (tests.nouvel_id('facturee_ici'), tests.id('A'), 'A-FACTUREE', 'livree', '2026-03-05 10:00+01', 'Hajer', '+21620000001', 50000, 50000);
+update public.factures set commande_id = tests.id('facturee_ici'), genre = 'facture', annee = 2026, rang = 7, numero = 'FA-2026-0007' where boutique_id = tests.id('A');
+alter table public.commandes enable trigger user;
+alter table public.factures enable trigger user;
 -- Le journal de A : un geste sur un client (son téléphone), un geste de contrat.
 insert into plateforme.journal_audit (acteur, boutique_id, action, cible, apres, ip) values
   (tests.id('proprio_a'), tests.id('A'), 'client.creer', '+21620000001', '{"nom": "Client A"}', '10.0.0.1'),
@@ -285,9 +293,10 @@ select ok(not exists (select 1 from plateforme.ticket_messages m where not exist
 select is((select count(*) from plateforme.vigilances_reportees where cle like tests.id('A') || ':%'), 0::bigint, 'ses rappels reportés sont partis');
 
 -- Ce qu'on garde.
-select is((select to_jsonb(p) - 'id' - 'boutique_id' - 'commandee_le' - 'livree_le' from plateforme.pieces_conservees p where p.boutique_id = tests.id('A')),
+select is((select to_jsonb(p) - 'id' - 'boutique_id' - 'commandee_le' - 'livree_le' from plateforme.pieces_conservees p where p.boutique_id = tests.id('A') and p.numero = 'A-LIVREE'),
   '{"numero": "A-LIVREE", "statut": "livree", "paiement": "cod", "statut_paiement": "en_attente", "sous_total_millimes": 189000, "livraison_millimes": 7000, "remise_millimes": 0, "total_millimes": 196000, "rembourse_millimes": 0, "par_taux": {"19": 189000}, "societe": "Société Test", "matricule": "1234567A/A/M/000", "facture": "FAC-2026-0042", "garder_jusqu_au": "2036-12-31"}'::jsonb,
   'la vente livrée reste, sans son acheteur ; l''annulée n''a laissé aucune pièce');
+select is((select jsonb_object_agg(p.numero, p.facture) from plateforme.pieces_conservees p where p.boutique_id = tests.id('A')), '{"A-LIVREE": "FAC-2026-0042", "A-FACTUREE": "FA-2026-0007"}'::jsonb, 'et le numéro de la facture, faite ici ou chez SkanFact');
 select is((select count(*) from plateforme.journal_audit where boutique_id = tests.id('A')), (select n + 1 from journal_avant), 'le journal garde chaque ligne, et note l''effacement');
 select is((select jsonb_build_array(cible, avant, apres, ip) from plateforme.journal_audit where boutique_id = tests.id('A') and action = 'client.creer' order by id desc limit 1), '[null, null, null, null]'::jsonb, 'sans le téléphone ni le nom d''un client');
 select is((select apres from plateforme.journal_audit where boutique_id = tests.id('A') and action = 'module.activer'), '{"actif": true}'::jsonb, 'le détail des gestes du contrat reste');
@@ -299,7 +308,7 @@ select ok((select not equipe::text ~ 'client_a' from plateforme.departs where bo
 select ok((select count(*) from plateforme.conditions_acceptations where boutique_id = tests.id('A')) > 0, 'ses conditions acceptées restent');
 select is((select x -> 'courriels' from bilan), '["proprio_a@tests.skanecom.local"]'::jsonb, 'l''adresse du propriétaire est rendue une dernière fois : le prévenir');
 select is((select x #> '{bilan,domaines}' from bilan), '["essai-a.test", "www.essai-a.test"]'::jsonb, 'ses domaines, à débrancher chez l''hébergeur');
-select is((select jsonb_build_array(x #> '{bilan,commandes}', x #> '{bilan,clients}', x #> '{bilan,produits}', x #> '{bilan,ventes}', x #> '{bilan,sans_export}') from bilan), '[2, 3, 2, 1, true]'::jsonb, 'le bilan compte ce qui est parti');
+select is((select jsonb_build_array(x #> '{bilan,commandes}', x #> '{bilan,clients}', x #> '{bilan,produits}', x #> '{bilan,ventes}', x #> '{bilan,sans_export}') from bilan), '[3, 3, 2, 2, true]'::jsonb, 'le bilan compte ce qui est parti');
 select is((select statut::text || ' ' || nom || ' ' || slug from plateforme.boutiques where id = tests.id('A')), 'fermee Essai A essai-a', 'la boutique garde sa ligne : son adresse ne sert plus à personne');
 
 -- Après : plus rien à rouvrir ni à effacer.

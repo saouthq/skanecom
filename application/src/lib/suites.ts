@@ -10,8 +10,10 @@ import { dateFr } from "@/lib/dates";
    sans compte et dans les e-mails.
    ========================================================================== */
 
-/** La facture au nom d'une société : demandée ; faite (son numéro, SkanFact) ; remise. */
-export type FactureDite = { societe: string; numero: string | null; remise_le: string | null };
+/** Sa facture : demandée au nom d'une société ; faite (son numéro, ici ou chez SkanFact) ; remise.
+ *  Faite ici, ses documents : la facture, ses avoirs, et le jeton de leur lien (jamais au suivi sans compte). */
+export type DocumentDit = { numero: string; genre: "facture" | "avoir"; le: string; total_millimes: number; annulee: boolean; jeton?: string };
+export type FactureDite = { societe: string | null; numero: string | null; remise_le: string | null; documents?: DocumentDit[] };
 export type Changement = { le: string; quoi: "adresse" | "contact" | "articles" | "magasin" | "livraison"; /** « client » : corrigé par lui (…_a_qui_on_livre). */ par?: string | null; avant?: string; apres?: string; total_avant?: number; total_apres?: number };
 /** `correction` : ce que le client a corrigé lui-même ; la boutique le lit, lui seulement si elle y a répondu. */
 export type GenreDemande = "relance" | "non_recue" | "retard" | "echange" | "message" | "correction";
@@ -72,9 +74,11 @@ export const ditNonRecue = (s: SuitesClient & { statut?: string; livree_le?: str
 export const attendSonColis = (s: Parameters<typeof ditNonRecue>[0]): boolean =>
   ditNonRecue(s) && (s.demandes ?? []).some((d) => d.genre === "non_recue" && !d.traitee_le);
 
-/** « Facture n° F-2026-0012, au nom de Bâtiplus SARL : la boutique vous la remet. » */
+/** « Facture n° F-2026-0012, au nom de Bâtiplus SARL : la boutique vous la remet. » ; faite ici, elle s'ouvre : « Facture FA-2026-0012. » */
 export function phraseFacture(f: FactureDite): string {
   const x = t.suites.facture;
+  if (f.documents?.length) return f.numero ? x.prete(f.numero, f.societe) : x.annulee(f.documents.filter((d) => d.genre === "facture").at(-1)?.numero ?? "");
+  if (f.societe === null) return "";
   return f.remise_le ? x.remise(f.numero, f.societe, jourDit(f.remise_le)) : f.numero ? x.faite(f.numero, f.societe) : x.demandee(f.societe);
 }
 

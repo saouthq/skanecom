@@ -4583,6 +4583,27 @@ label.em-ligne { cursor: pointer; }
 .jd-prochain-qui .jd-prochain-note { display: flex; gap: .375rem; align-items: baseline; font-size: .875rem; color: var(--ui-texte); font-style: italic; overflow-wrap: anywhere; }
 .jd-prochain-note > svg { flex: none; translate: 0 2px; }
 .bo-facture-remise { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin-block-start: .75rem; }
+.bo-facture > .btn-bloc { margin-block-start: .875rem; }
+.bo-facture > .btn-lien { margin-block-start: .625rem; }
+/* Ses documents : le numéro et le montant, puis la date et ce qu'ils sont devenus. */
+.bo-facture-docs { display: grid; margin-block-start: .375rem; }
+.bo-facture-docs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .125rem .75rem; align-items: baseline; padding-block: .625rem; }
+.bo-facture-docs li + li { border-block-start: 1px solid var(--ui-bord-leger); }
+.bo-facture-docs .lien { font-weight: 600; }
+.bo-facture-dit { grid-column: 1 / -1; font-size: .8125rem; color: var(--ui-texte-2); overflow-wrap: anywhere; }
+.dit-numero { white-space: nowrap; }
+.console .bo-facture-a-faire { flex-wrap: wrap; gap: .625rem .5rem; margin-block-start: .75rem; font-size: .8125rem; }
+.console .bo-facture-a-faire > span { flex: 1 1 12rem; min-inline-size: 0; }
+.console .bo-facture-a-faire > .btn { flex: 1 1 100%; }
+/* La page d'une facture : de quoi l'envoyer, au-dessus de la feuille. */
+.ff-gestion { display: grid; gap: 1rem; margin-block-end: 1.25rem; }
+.ff-envoi { max-inline-size: 210mm; margin-inline: auto; inline-size: 100%; }
+.ff-envoi-courriel { display: grid; grid-template-columns: minmax(0, 24rem) auto; justify-content: start; align-items: end; gap: .5rem; }
+.ff-envoi-courriel .champ { margin: 0; }
+/* Le registre des factures. */
+.fc-recherche { display: flex; flex-wrap: wrap; gap: .5rem; }
+.fc-recherche .entree { flex: 1 1 14rem; max-inline-size: 22rem; min-inline-size: 0; }
+.fc-pages { display: flex; align-items: center; justify-content: center; gap: .75rem; margin-block-start: 1rem; }
 .bdx-reprendre { margin-block-start: 1.5mm !important; padding: 1.5mm 2mm; border: 1px solid #111; font-size: 10pt; }
 @media (max-width: 640px) {
   .bo-prevenir .bo-boutons > .btn, .bo-demande-form .bo-boutons > .btn, .bo-sans-reponse .bo-boutons > .btn { flex: 1 1 100%; justify-content: center; }

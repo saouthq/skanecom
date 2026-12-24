@@ -920,7 +920,7 @@ function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mes
   const cloturee = ["livree", "refusee", "annulee"].includes(c.statut);
   // « Demander une facture » : son message à la boutique s'ouvre, déjà commencé (bêta, Hajer H013).
   const [facture, setFacture] = useState(0);
-  const peutDemander = c.statut === "livree" && !c.facture && !c.echange_de && (c.peut_dire ?? []).includes("message");
+  const peutDemander = c.statut === "livree" && (!c.facture || Boolean(c.facture.documents?.length && !c.facture.numero)) && !c.echange_de && (c.peut_dire ?? []).includes("message");
 
   return (
     <li className="compte-carte" data-statut={c.statut} data-cloturee={cloturee ? "" : undefined}>

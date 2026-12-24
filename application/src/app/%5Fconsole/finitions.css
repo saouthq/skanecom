@@ -289,7 +289,7 @@
 }
 
 @media print {
-  .ui-progression, .app-onglets { display: none !important; }
+  .ui-progression, .app-onglets, .ann-pile { display: none !important; }
 }
 
 /* ---- Les pastilles d'initiales : une teinte stable par personne ----------

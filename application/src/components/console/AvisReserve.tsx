@@ -40,6 +40,7 @@ export const ECRANS_RESERVES: Record<string, { nom: string; qui: string; aussi?:
   marges: { nom: "Marges", qui: "au propriétaire et à l'administrateur" },
   fournisseurs: { nom: "Fournisseurs", qui: "au propriétaire et à l'administrateur" },
   tva: { nom: "TVA du mois", qui: LA_DIRECTION, aussi: "à la comptabilité" },
+  factures: { nom: "Factures", qui: LA_DIRECTION, aussi: "à la comptabilité" },
   export: { nom: "Exports", qui: "au propriétaire et à l'administrateur", aussi: "à la comptabilité" },
   encaissements: { nom: "Encaissements", qui: LA_DIRECTION, aussi: "à la comptabilité" },
   tableau: { nom: "Tableau de bord", qui: LA_DIRECTION, aussi: "à la comptabilité" },

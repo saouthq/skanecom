@@ -121,7 +121,7 @@ export function RecuClient({ boutiqueId, vendeur }: { boutiqueId: string; vendeu
         </dl>
         <p>{phrasePaye(c)}</p>
         {(c.remboursements ?? []).map((r, i) => <p key={i}>{phraseRemboursement(r)}</p>)}
-        <p className="fd-regles">{c.facture ? phraseFacture(c.facture) : x.pasFacture}</p>
+        <p className="fd-regles">{(c.facture && phraseFacture(c.facture)) || x.pasFacture}</p>
       </article>
     </>
   );

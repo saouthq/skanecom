@@ -1,0 +1,238 @@
+import Link from "next/link";
+import { Prix } from "@/components/Prix";
+import { Dits } from "@/components/console/Dits";
+import { Confirmation } from "@/components/console/Confirmation";
+import { Icone } from "@/components/console/Icone";
+import { jourFacture, type FactureLue } from "@/lib/factures";
+import type { FactureDeCommande } from "@/lib/gestion/factures";
+import { jourDit } from "@/lib/suites";
+import { quand } from "@/lib/gestion/libelles";
+import { deNom } from "@/lib/de-nom";
+import { lienReglages } from "@/lib/gestion/reglages-ecrans";
+import { formatePrix } from "@/lib/prix";
+import { typographie } from "@/lib/typographie";
+
+/* ============================================================================
+   LA FACTURE D'UNE COMMANDE — dans toutes les formules (migration
+   …_facture_simple) : la faire d'un bouton, la rouvrir, l'envoyer, et la
+   corriger par un avoir. Avec SkanFact (formule Complète), elle se fait toute
+   seule là-bas : ici, il ne reste que le nom à y écrire.
+   ========================================================================== */
+
+type Facturation = { raison_sociale: string; matricule_fiscal: string; adresse: { ligne1: string; ville: string; code_postal: string | null } | null };
+export type EtatFacturation = {
+  facturation: Facturation | null;
+  reglage: boolean;
+  compte_pro: { raison_sociale: string; matricule_fiscal: string | null } | null;
+  facturee: boolean;
+};
+
+const MANQUE: Record<string, string> = { "legal.raison_sociale": "votre raison sociale", "legal.adresse": "votre adresse", "legal.matricule_fiscal": "votre matricule fiscal" };
+const enListe = (mots: string[]) => (mots.length < 2 ? mots.join("") : `${mots.slice(0, -1).join(", ")} et ${mots[mots.length - 1]}`);
+
+export function CarteFacture({ s, fact, slug, numero, statut, total, action, droits, remise, maintenant }: {
+  s: FactureDeCommande; fact: EtatFacturation | null; slug: string; numero: string; statut: string; total: number; action: string;
+  /** Faire et envoyer ; écrire le nom de la société ; annuler ; ouvrir les réglages. */
+  droits: { faire: boolean; nommer: boolean; annuler: boolean; regler: boolean };
+  remise: string | null; maintenant: Date;
+}) {
+  const f = fact?.facturation ?? null;
+  const skanfact = s.empechee === "skanfact" || s.empechee === "skanfact_faite" || Boolean(fact?.facturee);
+  const close = statut === "annulee" || statut === "refusee";
+  const page = (n: string) => `/gestion/${slug}/commandes/${numero}/facture/${n}`;
+  const enCours = s.documents.find((d) => d.numero === s.en_cours) ?? null;
+  // Avec SkanFact, seulement si le nom compte ; annulée ou refusée, seulement s'il reste des documents.
+  if (!s.documents.length && (close || (skanfact && !(f || fact?.reglage || fact?.compte_pro)))) return null;
+
+  const societe = f ? (
+    <address className="bo-adresse">
+      <strong>{f.raison_sociale}</strong>
+      <br />
+      MF {f.matricule_fiscal}
+      <br />
+      {f.adresse ? <>{f.adresse.ligne1}<br />{f.adresse.code_postal ? `${f.adresse.code_postal} ` : ""}{f.adresse.ville}</> : <span className="discret">Adresse : celle de la livraison</span>}
+    </address>
+  ) : null;
+
+  return (
+    <section className="carte bo-facture" aria-labelledby="facture-titre" id="facture">
+      <h2 id="facture-titre" className="carte-titre-icone"><Icone nom="fichier" /> Facture</h2>
+
+      {s.documents.length ? (
+        <ul className="bo-facture-docs" role="list">
+          {s.documents.map((d) => (
+            <li key={d.numero}>
+              <Link href={page(d.numero)} className="lien">{d.genre === "avoir" ? "Avoir" : "Facture"} {d.numero}</Link>
+              <Prix millimes={d.genre === "avoir" ? -d.total_millimes : d.total_millimes + d.timbre_millimes} />
+              <span className="bo-facture-dit"><Dits dits={ditsDocument(d, maintenant)} /></span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {s.a_faire.map((a) => {
+        const entiere = a.remboursement_id === null;
+        const ouverte = entiere ? droits.annuler : droits.faire;
+        return (
+          <div key={a.remboursement_id ?? "tout"} className="message message-attention bo-facture-a-faire">
+            <span>
+              <strong>{a.raison === "annulee" ? "Commande annulée" : a.raison === "refusee" ? "Commande refusée" : `${formatePrix(a.montant_millimes)} rendus au client`}</strong>{" "}
+              {entiere ? "La facture doit l'être aussi, par un avoir." : `le ${jourFacture(a.le)} : la facture se corrige par un avoir.`}
+              {!ouverte ? " La direction ou la comptabilité s'en occupe." : ""}
+            </span>
+            {ouverte ? (
+              <Confirmation
+                id={`avoir-${a.remboursement_id ?? "tout"}`} declencheur="Faire l'avoir" classeDeclencheur="btn btn-second btn-petit"
+                titre={`Faire l'avoir de ${formatePrix(a.montant_millimes)} ?`}
+                texte={`Il corrige la facture ${s.en_cours}, prend le numéro suivant et ne s'efface plus.`}
+                action={action} champs={{ action: "avoir", ...(a.remboursement_id ? { remboursement: a.remboursement_id } : {}) }}
+                bouton="Faire l'avoir" classeBouton="btn btn-primaire btn-petit"
+              />
+            ) : null}
+          </div>
+        );
+      })}
+
+      {/* Demandée au nom d'une société : sa page lui dit « la boutique vous la remet » (clients N049). */}
+      {f && !close && (enCours || skanfact) ? (
+        <form action={action} method="post" className="bo-facture-remise">
+          <input type="hidden" name="action" value="facture-remise" />
+          <input type="hidden" name="remise" value={remise ? "0" : "1"} />
+          {remise
+            ? <span className="ui-etat ui-etat-vert"><Icone nom="coche" taille={12} /> Remise le {jourDit(remise)}</span>
+            : <span className="ui-etat ui-etat-ambre">À remettre au client</span>}
+          {droits.faire ? <button type="submit" className={remise ? "btn-lien text-petit" : "btn btn-second btn-petit"}>{remise ? "Pas encore remise" : "Je l'ai remise"}</button> : null}
+        </form>
+      ) : null}
+
+      {enCours ? (
+        <>
+          <Link className="btn btn-second btn-bloc" href={page(enCours.numero)}><Icone nom="fichier" /> Imprimer ou envoyer</Link>
+          {droits.annuler && !s.a_faire.some((a) => a.remboursement_id === null) ? (
+            <Confirmation
+              id="facture-annuler" declencheur="Une erreur ? L'annuler" classeDeclencheur="btn-lien text-petit"
+              titre={`Annuler la facture ${enCours.numero} ?`}
+              texte="Une facture ne se corrige pas : un avoir l'annule, puis vous la refaites. Son numéro reste dans la suite."
+              action={action} champs={{ action: "avoir" }} bouton="Faire l'avoir"
+            >
+              <div className="champ">
+                <label htmlFor="fa-motif">Pourquoi ? <span className="facultatif">(écrit sur l&apos;avoir)</span></label>
+                <input id="fa-motif" name="motif" required maxLength={200} placeholder="Ex. Erreur sur le nom du client" />
+              </div>
+            </Confirmation>
+          ) : null}
+        </>
+      ) : close ? null : (
+        <>
+          {f ? societe : <p className="text-petit discret mt-2">Au nom {skanfact || !s.client.nom ? "de la personne qui commande" : deNom(s.client.nom)}.{fact?.compte_pro ? ` Son compte pro : ${fact.compte_pro.raison_sociale}.` : ""}</p>}
+          {fact?.facturee ? <p className="aide mt-2">Émise dans SkanFact : elle se corrige dans SkanFact.</p>
+            : skanfact ? null
+            : s.empechee ? <Empechee s={s} slug={slug} regler={droits.regler} />
+            : droits.faire ? (
+              <Confirmation
+                id="facture-faire" declencheur={<><Icone nom="fichier" /> Faire la facture</>} classeDeclencheur="btn btn-second btn-bloc"
+                titre="Faire la facture ?"
+                texte={typographie([
+                  `${formatePrix(total)}${f ? `, au nom ${deNom(f.raison_sociale)}` : ""}. Elle prend le numéro suivant et ne se modifie plus : relisez ${f ? "le nom et le matricule" : "le nom"}.`,
+                  s.timbre_millimes ? `Le timbre (${formatePrix(s.timbre_millimes)}) s'ajoute en bas : il n'est pas dans le total de la commande, demandez-le au client.` : "",
+                ].filter(Boolean).join(" "))}
+                action={action} champs={{ action: "facture" }} bouton="Faire la facture" classeBouton="btn btn-primaire btn-petit"
+              >
+                {f ? (s.client.adresse ? null : <ChampAdresse adresse={null} />) : (
+                  <>
+                    <div className="champ">
+                      <label htmlFor="fa-nom">Nom du client</label>
+                      <input id="fa-nom" name="nom" required minLength={2} maxLength={120} defaultValue={s.client.nom ?? ""} autoComplete="off" />
+                    </div>
+                    <ChampAdresse adresse={s.client.adresse} />
+                  </>
+                )}
+              </Confirmation>
+            ) : <p className="aide mt-2">Pas encore faite.</p>}
+          {!skanfact && !s.empechee && s.sans_tva && droits.faire ? (
+            <p className="aide">Sans TVA : aucun taux n&apos;est indiqué dans la boutique.{droits.regler ? <> <Link className="lien" href={lienReglages(slug, "tva")}>Le régler</Link></> : null}</p>
+          ) : null}
+          {droits.nommer && !fact?.facturee ? <AuNomDuneSociete f={f} pro={fact?.compte_pro ?? null} action={action} /> : null}
+        </>
+      )}
+    </section>
+  );
+}
+
+function ditsDocument(d: FactureLue, maintenant: Date): (string | null)[] {
+  const suite = d.annulee_par ? `Annulée par l'avoir ${d.annulee_par}` : d.envoyee_le ? `Envoyée à ${d.envoyee_a} ${quand(d.envoyee_le, maintenant)}` : d.genre === "avoir" ? d.motif : null;
+  return [jourFacture(d.emise_le), suite];
+}
+
+function ChampAdresse({ adresse }: { adresse: string | null }) {
+  return (
+    <div className="champ">
+      <label htmlFor="fa-adresse">Son adresse <span className="facultatif">(facultatif)</span></label>
+      <input id="fa-adresse" name="adresse" maxLength={300} defaultValue={adresse ?? ""} autoComplete="off" />
+    </div>
+  );
+}
+
+/** Ce qui manque pour la faire, et où l'écrire. */
+function Empechee({ s, slug, regler }: { s: FactureDeCommande; slug: string; regler: boolean }) {
+  const vers = (section: string, texte: string) => (regler ? <> <Link className="lien" href={lienReglages(slug, section)}>{texte}</Link></> : " Demandez à la direction.");
+  switch (s.empechee) {
+    case "vendeur": return <p className="message message-attention bo-facture-a-faire"><span>Il manque {enListe(s.manque.map((m) => MANQUE[m] ?? m))} : la loi demande de les lire sur la facture.{vers("legal", "Les écrire")}</span></p>;
+    case "tva": return <p className="message message-attention bo-facture-a-faire"><span>Un article de la commande, ou la livraison, n&apos;a pas de taux de TVA : la facture serait fausse.{vers("tva", "Indiquer les taux")}</span></p>;
+    case "statut": return <p className="aide mt-2">Elle se fait ici, une fois la commande confirmée.</p>;
+    case "echange": return <p className="aide mt-2">Échange au même prix : la facture de la première commande reste bonne.</p>;
+    case "rembourse": return <p className="aide mt-2">Tout a été rendu au client : il n&apos;y a plus rien à facturer.</p>;
+    default: return <p className="aide mt-2">Rien n&apos;a été payé sur cette commande : il n&apos;y a rien à facturer.</p>;
+  }
+}
+
+/** Ce qui est demandé au nom d'une société : le noter (au téléphone), le corriger, le retirer. */
+function AuNomDuneSociete({ f, pro, action }: { f: Facturation | null; pro: EtatFacturation["compte_pro"]; action: string }) {
+  const depart = f ?? (pro ? { raison_sociale: pro.raison_sociale, matricule_fiscal: pro.matricule_fiscal ?? "", adresse: null } : null);
+  return (
+    <>
+      <details className="bo-pli mt-2">
+        <summary>{f ? <><Icone nom="crayon" /> Corriger</> : <><Icone nom="plus" /> Au nom d&apos;une société</>} <Icone nom="bas" className="bo-pli-chevron" /></summary>
+        <form action={action} method="post" className="bo-formulaire bo-facture-form">
+          <input type="hidden" name="action" value="facturation" />
+          <div className="champ">
+            <label htmlFor="fa-raison">Raison sociale</label>
+            <input id="fa-raison" name="raison_sociale" required minLength={2} maxLength={120} defaultValue={depart?.raison_sociale ?? ""} autoComplete="organization" />
+          </div>
+          <div className="champ">
+            <label htmlFor="fa-matricule">Matricule fiscal</label>
+            <input id="fa-matricule" name="matricule_fiscal" required maxLength={30} defaultValue={depart?.matricule_fiscal ?? ""} placeholder="1234567A/M/000"
+              aria-describedby="fa-matricule-aide" />
+            <p id="fa-matricule-aide" className="aide">Sept chiffres et une lettre, puis le reste.</p>
+          </div>
+          <fieldset className="bo-facture-adresse">
+            <legend>Adresse de facturation <span className="facultatif">(vide : celle de la livraison)</span></legend>
+            <div className="champ">
+              <label htmlFor="fa-ligne1">Rue</label>
+              <input id="fa-ligne1" name="ligne1" maxLength={200} defaultValue={depart?.adresse?.ligne1 ?? ""} />
+            </div>
+            <div className="bo-facture-ligne">
+              <div className="champ">
+                <label htmlFor="fa-ville">Ville</label>
+                <input id="fa-ville" name="ville" maxLength={80} defaultValue={depart?.adresse?.ville ?? ""} />
+              </div>
+              <div className="champ">
+                <label htmlFor="fa-cp">Code postal</label>
+                <input id="fa-cp" name="code_postal" inputMode="numeric" maxLength={4} defaultValue={depart?.adresse?.code_postal ?? ""} />
+              </div>
+            </div>
+          </fieldset>
+          <div className="bo-boutons">
+            <button type="submit" className="btn btn-second btn-petit">{f ? "Enregistrer le nom" : "Noter la société"}</button>
+          </div>
+        </form>
+      </details>
+      {f ? (
+        <form action={action} method="post" className="mt-2">
+          <input type="hidden" name="action" value="facturation-retirer" />
+          <button type="submit" className="btn btn-fantome btn-petit"><Icone nom="retirer" taille={14} /> Revenir au nom de la personne</button>
+        </form>
+      ) : null}
+    </>
+  );
+}

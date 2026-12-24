@@ -1,0 +1,112 @@
+import { describe, expect, test } from "bun:test";
+import { montantEnLettres, nombreEnLettres } from "@/lib/en-lettres";
+import { JETON_FACTURE, NUMERO_FACTURE, jourFacture, lienFacture, netAPayer, phrasePaiement, phraseRendu, sansTva, type ContenuFacture, type PaiementFacture } from "@/lib/factures";
+import { messageFacture } from "@/lib/gestion/factures";
+import { cheminSansCle, pagePrivee } from "@/lib/page-privee";
+import { phraseFacture, type DocumentDit } from "@/lib/suites";
+
+/* La facture simple (migration …_facture_simple) : ce que la feuille, l'e-mail et le compte en disent. */
+const clair = (x: string | null) => (x ?? "").replace(/[\u00a0\u202f]/g, " ");
+const JETON = "b".repeat(64);
+
+describe("un montant en toutes lettres", () => {
+  test("l'orthographe d'usage : et un, soixante et onze, quatre-vingts, deux cents, mille", () => {
+    const dits: [number, string][] = [
+      [0, "zéro"], [1, "un"], [16, "seize"], [17, "dix-sept"], [21, "vingt et un"], [30, "trente"], [42, "quarante-deux"], [61, "soixante et un"], [70, "soixante-dix"], [71, "soixante et onze"],
+      [77, "soixante-dix-sept"], [80, "quatre-vingts"], [81, "quatre-vingt-un"], [91, "quatre-vingt-onze"], [99, "quatre-vingt-dix-neuf"], [100, "cent"], [101, "cent un"], [180, "cent quatre-vingts"],
+      [200, "deux cents"], [203, "deux cent trois"], [1000, "mille"], [1001, "mille un"], [1200, "mille deux cents"], [2000, "deux mille"], [80_000, "quatre-vingt mille"], [200_000, "deux cent mille"],
+      [380_400, "trois cent quatre-vingt mille quatre cents"], [1_000_000, "un million"], [2_300_071, "deux millions trois cent mille soixante et onze"],
+    ];
+    for (const [n, mots] of dits) expect(nombreEnLettres(n)).toBe(mots);
+  });
+  test("dinars et millimes : le singulier, rien de trop", () => {
+    expect(montantEnLettres(193_300)).toBe("cent quatre-vingt-treize dinars et trois cents millimes");
+    expect(montantEnLettres(67_000)).toBe("soixante-sept dinars");
+    expect(montantEnLettres(1_001)).toBe("un dinar et un millime");
+    expect(montantEnLettres(250)).toBe("deux cent cinquante millimes");
+    expect(montantEnLettres(0)).toBe("zéro dinar");
+    expect(montantEnLettres(1_000_000_000)).toBe("un million de dinars");
+  });
+});
+
+const contenu = (paiement: Partial<PaiementFacture> | null, commande: Partial<ContenuFacture["commande"]> = {}): ContenuFacture => ({
+  vendeur: { nom: "Dar Ayadi", raison_sociale: "Dar Ayadi SUARL", adresse: "3 rue de Rome, Tunis", matricule_fiscal: "1234567A" },
+  client: { societe: false, nom: "Leïla Ayari", matricule_fiscal: null, adresse: null, telephone: null },
+  commande: { numero: "DAR-1", cree_le: "2026-12-20T10:00:00Z", livree_le: null, sur_place: false, mode_livraison: "domicile", ...commande },
+  lignes: [], taux: [{ taux: null, ttc: 67_000, ht: 67_000 }],
+  ...(paiement ? { paiement: { mode: "cod", paye: false, paye_par: null, reference: null, reglement: null, par_avoir_millimes: 0, avoir: null, ...paiement } } : {}),
+});
+const paie = (...a: Parameters<typeof contenu>) => clair(phrasePaiement({ contenu: contenu(...a), total_millimes: 67_000 }));
+
+describe("ce que la facture dit du paiement", () => {
+  test("à la livraison, au retrait, au magasin, en ligne", () => {
+    expect(paie({})).toBe("À payer à la livraison, en espèces.");
+    expect(paie({ paye: true })).toBe("Payée à la livraison.");
+    expect(paie({}, { mode_livraison: "retrait" })).toBe("À payer au retrait.");
+    expect(paie({ paye: true, paye_par: "carte" }, { mode_livraison: "retrait" })).toStartWith("Payée au retrait, ");
+    expect(paie({ paye: true, paye_par: "especes" }, { sur_place: true, mode_livraison: "retrait" })).toStartWith("Payée au magasin, ");
+    expect(paie({ mode: "konnect", paye: true })).toBe("Payée en ligne.");
+    expect(paie({ mode: "konnect" })).toBe("À payer en ligne.");
+  });
+  test("à échéance ; réglée depuis", () => {
+    const reglement = { moyen: "virement" as const, delai: 30, echeance_le: "2027-01-20" };
+    expect(paie({ reglement })).toBe("À régler par virement, avant le 20 janvier 2027.");
+    expect(paie({ reglement, paye: true })).toBe("Réglée par virement.");
+  });
+  test("un avoir en paie une partie, ou tout", () => {
+    expect(paie({ paye: true, par_avoir_millimes: 20_000, avoir: "AV12" })).toBe("20,000 TND réglés avec un avoir (AV12). Payée à la livraison.");
+    expect(paie({ par_avoir_millimes: 67_000 })).toBe("67,000 TND réglés avec un avoir.");
+    expect(phrasePaiement({ contenu: contenu(null), total_millimes: 67_000 })).toBeNull();
+  });
+  test("un avoir : comment l'argent revient", () => {
+    const le = "2026-12-24T23:30:00Z"; // (le 25 à Tunis)
+    expect(phraseRendu({ mode: "especes", le, code: null })).toBe("Rendu en espèces le 25 décembre 2026.");
+    expect(phraseRendu({ mode: "virement", le, code: null })).toContain("par virement le 25 décembre");
+    expect(phraseRendu({ mode: "avoir", le, code: "K7" })).toBe("Remis en avoir (K7) le 25 décembre 2026.");
+    expect(phraseRendu({ mode: "deduit", le, code: null })).toContain("25 décembre 2026");
+    expect(phraseRendu({ mode: "aucun", le, code: null })).toBeNull();
+    expect(phraseRendu(null)).toBeNull();
+  });
+});
+
+describe("le document", () => {
+  test("son numéro, sa clé, son lien, sa date à Tunis", () => {
+    expect(NUMERO_FACTURE.test("FA-2026-0001") && NUMERO_FACTURE.test("AV-2027-10000")).toBe(true);
+    expect(NUMERO_FACTURE.test("FA-2026-1") || NUMERO_FACTURE.test("DEV-00001") || NUMERO_FACTURE.test("FA-2026-0001/x")).toBe(false);
+    expect(JETON_FACTURE.test(JETON)).toBe(true);
+    expect(lienFacture("https://dar.tn/", JETON)).toBe(`https://dar.tn/facture/${JETON}`);
+    expect(lienFacture(null, JETON)).toBeNull();
+    expect(lienFacture("https://dar.tn", null)).toBeNull();
+    expect(jourFacture("2026-12-31T23:30:00Z")).toBe("1er janvier 2027");
+  });
+  test("le timbre s'ajoute ; sans aucun taux, pas de hors taxe", () => {
+    expect(netAPayer({ total_millimes: 66_000, timbre_millimes: 1_000 })).toBe(67_000);
+    expect(sansTva({ taux: [{ taux: null, ttc: 1, ht: 1 }] })).toBe(true);
+    expect(sansTva({ taux: [{ taux: 19, ttc: 119, ht: 100 }] })).toBe(false);
+  });
+  test("son adresse est sa clé : ni aux mesures, ni au journal des erreurs", () => {
+    expect(pagePrivee(`/facture/${JETON}`)).toBe(true);
+    expect(pagePrivee("/facture")).toBe(false);
+    expect(cheminSansCle(`/facture/${JETON}`)).toBe("/facture/…");
+    expect(cheminSansCle(`/_b/dar/facture/${JETON}`)).toBe("/_b/dar/facture/…");
+  });
+  test("le message WhatsApp : ce que c'est, combien, et le lien", () => {
+    const d = { numero: "FA-2026-0005", genre: "facture", commande: "DAR-1", total_millimes: 66_000, timbre_millimes: 1_000 } as Parameters<typeof messageFacture>[0];
+    expect(clair(messageFacture(d, "Atelier Ocre", "https://x.tn/facture/y"))).toBe("Bonjour, voici votre facture FA-2026-0005 d'Atelier Ocre, pour la commande DAR-1 (67,000 TND) :\nhttps://x.tn/facture/y\nVous pouvez l'imprimer ou l'enregistrer en PDF.");
+    expect(messageFacture({ ...d, genre: "avoir", numero: "AV-2026-0001" }, "Selma", "x")).toContain("votre avoir AV-2026-0001 de Selma");
+  });
+});
+
+describe("ce que le client en lit sur sa commande", () => {
+  const doc = (o: Partial<DocumentDit> = {}): DocumentDit => ({ numero: "FA-2026-0005", genre: "facture", le: "2026-12-24", total_millimes: 66_000, annulee: false, jeton: JETON, ...o });
+  test("faite dans la boutique : elle s'ouvre, personne n'a à la lui remettre", () => {
+    expect(phraseFacture({ societe: null, numero: "FA-2026-0005", remise_le: null, documents: [doc()] })).toBe("Facture FA-2026-0005.");
+    expect(phraseFacture({ societe: "Bâtiplus SARL", numero: "FA-2026-0005", remise_le: null, documents: [doc()] })).toBe("Facture FA-2026-0005, au nom de Bâtiplus SARL.");
+  });
+  test("annulée par un avoir, pas encore refaite", () => {
+    expect(phraseFacture({ societe: null, numero: null, remise_le: null, documents: [doc({ annulee: true }), doc({ numero: "AV-2026-0001", genre: "avoir" })] })).toBe("La facture FA-2026-0005 est annulée par un avoir.");
+  });
+  test("ni société, ni document : rien à dire", () => {
+    expect(phraseFacture({ societe: null, numero: null, remise_le: null })).toBe("");
+  });
+});

@@ -37,9 +37,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const u = new URL(req.url);
   const DATE = /^\d{4}-\d{2}-\d{2}$/;
   const du = u.searchParams.get("du") ?? "", au = u.searchParams.get("au") ?? "";
-  const periode = (quoi === "commandes" || quoi === "tva") && DATE.test(du) && DATE.test(au);
+  const periode = (quoi === "commandes" || quoi === "tva" || quoi === "factures") && DATE.test(du) && DATE.test(au);
   // La TVA se déclare d'un mois à l'autre : sans ses dates, pas de fichier (…_tva_du_mois).
   if (quoi === "tva" && !periode) return vers(`/gestion/${slug}/encaissements/tva`);
+  if (quoi === "factures" && !periode) return vers(`/gestion/${slug}/encaissements/factures`);
   // Le stock au soir d'un jour (…_stock_au) : ?le=AAAA-MM-JJ.
   const le = u.searchParams.get("le") ?? "";
   if (quoi === "stock-au" && !DATE.test(le)) return vers(`/gestion/${slug}/encaissements/stock`);
@@ -47,6 +48,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
     ? await sb.rpc("gestion_export_stock_au", { p_boutique_id: boutique.boutique_id, p_le: le, p_lieu: lieuDemande(u.searchParams.get("lieu") ?? undefined) })
     : quoi === "tva"
     ? await sb.rpc("gestion_export_tva", { p_boutique_id: boutique.boutique_id, p_du: du, p_au: au, p_lieu: lieuDemande(u.searchParams.get("lieu") ?? undefined) })
+    : quoi === "factures"
+    ? await sb.rpc("gestion_export_factures", { p_boutique_id: boutique.boutique_id, p_du: du, p_au: au })
     : periode
     ? await sb.rpc("gestion_export_commandes_periode", { p_boutique_id: boutique.boutique_id, p_du: du, p_au: au })
     : quoi === "catalogue"

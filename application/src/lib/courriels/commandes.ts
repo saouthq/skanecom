@@ -5,6 +5,7 @@ import { contactQuiChange } from "@/lib/contact-change";
 import { t } from "@/lib/i18n";
 import { formatePrix } from "@/lib/prix";
 import { numeroLisible } from "@/lib/legal";
+import { lienFacture } from "@/lib/factures";
 import { lienItineraire } from "@/lib/contact";
 import { magasinEnLigne, pretDans } from "@/lib/magasins";
 import { direReglement, type ReglementConvenu } from "@/lib/reglement";
@@ -63,7 +64,7 @@ export type CourrielDu = {
     gardee?: boolean;
     /** … et ce qu'on lui rend, la nouvelle pièce coûtant moins (…_argent_a_rendre). */
     rendu?: RenduDit | null;
-    /** La facture au nom d'une société : demandée, faite, remise. */
+    /** Sa facture : demandée au nom d'une société, faite, remise. */
     facture?: FactureDite | null;
   };
   detail?: DetailCourriel[] | null;
@@ -109,7 +110,7 @@ function recapitulatif(e: CourrielDu): Contenu["recapitulatif"] {
 }
 
 /** Les encarts : où elle va (ou le retrait), comment on la paie, le colis. */
-function encarts(e: CourrielDu): NonNullable<Contenu["encarts"]> {
+function encarts(e: CourrielDu, site: string | null = null): NonNullable<Contenu["encarts"]> {
   const c = e.commande;
   const retrait = c.mode_livraison === "retrait";
   const total = formatePrix(c.total_millimes);
@@ -154,7 +155,12 @@ function encarts(e: CourrielDu): NonNullable<Contenu["encarts"]> {
   if (e.evenement === "expediee" && !retrait && (c.transporteur || c.numero_suivi)) {
     sortie.push({ titre: tc().encartColis, lignes: [tc().colis(c.transporteur, c.numero_suivi)] });
   }
-  if (c.facture && ["confirmee", "expediee", "livree"].includes(e.evenement)) sortie.push({ titre: tc().encartFacture, lignes: [phraseFacture(c.facture)] });
+  if (c.facture && ["confirmee", "expediee", "livree"].includes(e.evenement)) {
+    // Faite dans la boutique : elle s'ouvre par son lien.
+    const jeton = c.facture.documents?.find((d) => d.numero === c.facture!.numero)?.jeton;
+    const url = lienFacture(site, jeton ?? null);
+    sortie.push({ titre: tc().encartFacture, lignes: [phraseFacture(c.facture)], ...(url ? { lien: { libelle: t.suites.facture.ouvrir("facture", null), url } } : {}) });
+  }
   return sortie;
 }
 
@@ -204,7 +210,7 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
     : undefined;
   const commun = {
     recapitulatif: recapitulatif(e),
-    encarts: encarts(e),
+    encarts: encarts(e, liens.site),
     bouton,
     notes: avecCompte ? [] : [tc().suiviNote(n)],
     raison: tc().raison(marque),
@@ -223,7 +229,7 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
       sujet: dit.sujet(n, marque), apercu: dit.apercu, titre: dit.titre, paragraphes: [texte], ...commun,
       encarts: [{ titre: x.encart, lignes: [...detail.filter((d) => d.avant !== d.apres).map((d) => (d.quoi === "contact" && d.avant && d.apres ? { ...d, ...contactQuiChange(d.avant, d.apres) } : d))
         .map((d) => x.change(x.quoi[d.quoi ?? ""] ?? x.titre, d.avant, d.apres)),
-        ...(avant !== undefined && apres !== undefined && avant !== apres ? [x.total(formatePrix(avant), formatePrix(apres))] : [])] }, ...encarts(e)],
+        ...(avant !== undefined && apres !== undefined && avant !== apres ? [x.total(formatePrix(avant), formatePrix(apres))] : [])] }, ...encarts(e, liens.site)],
     });
   }
   if (e.evenement === "reponse") {

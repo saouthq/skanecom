@@ -578,6 +578,7 @@ a[aria-current="page"] .compte-onglet { background: var(--ui-texte); color: #fff
 }
 .vide strong { color: var(--ui-texte); font-weight: 600; font-size: .9375rem; }
 .vide p { max-inline-size: 26rem; }
+.vide > .btn { margin-block-start: .75rem; }
 /* L'écran introuvable du backoffice (gestion/[slug]/not-found.tsx) : où allumer la fonction, ou revenir. */
 .introuvable-bo { padding-block: 3.5rem; }
 .introuvable-bo-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin-block-start: .875rem; }

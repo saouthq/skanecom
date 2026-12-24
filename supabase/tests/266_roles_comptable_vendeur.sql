@@ -30,7 +30,7 @@ reset role;
 create temp table disent_non as select unnest('{coquille,double_auth,modules_a_finir,commande_modifiable,geste_defaisable,retour_annulable,suspension}'::text[]) as f;
 -- (ses propres appareils à prévenir, …_notifications : chacun les siens)
 create temp table commun as select unnest('{acces_etat,achats_etat,annonces,aujourdhui,essayer_appareil,fermer_annonce,lieux,mes_appareils,noms_equipe,oublier_appareil,ouvrir_ticket,prevenir_appareil,regard,repondre_ticket,resoudre_ticket,ticket,tickets,tickets_etat,veille,vu}'::text[]) as f;
-create temp table commandes_lues as select unnest('{commande,demandes_commande,echange,echanges,echeance_commande,facturation,facture_remise,liste_commandes,messages_commande,numeros_verifies,paye_par,prevenir,prise_en_charge,prochain_appel,reglement_commande,reprises,retours_commande,signes,skanfact_commande,skanfact_etat,sortie_caisse,suites,transporteur_branche}'::text[]) as f;
+create temp table commandes_lues as select unnest('{commande,demandes_commande,echange,echanges,echeance_commande,facturation,facture,facture_commande,facture_envoyee,facture_remise,faire_facture,liste_commandes,messages_commande,numeros_verifies,paye_par,prevenir,prise_en_charge,prochain_appel,reglement_commande,reprises,retours_commande,signes,skanfact_commande,skanfact_etat,sortie_caisse,suites,transporteur_branche}'::text[]) as f;
 
 -- (un document joint à son propre ticket : 297)
 insert into commun values ('ticket_fichier');
@@ -43,8 +43,8 @@ select is((select array_agg(x order by x) from unnest((select liste from vu wher
     'reglements_dus', 'noter_reglement', 'annuler_reglement', 'porter_en_banque',
     -- la TVA du mois, et son détail
     'tva_periode', 'export_tva',
-    -- les factures
-    'regler_facturation', 'skanfact', 'skanfact_avancer', 'skanfact_coupures', 'skanfact_facturer', 'skanfact_reessayer', 'skanfact_reste_note', 'tva_etat',
+    -- les factures : son registre, les avoirs, SkanFact
+    'factures', 'export_factures', 'faire_avoir', 'regler_facturation', 'skanfact', 'skanfact_avancer', 'skanfact_coupures', 'skanfact_facturer', 'skanfact_reessayer', 'skanfact_reste_note', 'tva_etat',
     -- le stock chiffré au soir d'un jour passé
     'stock_au', 'export_stock_au'])) l(f)),
   'la comptabilité ouvre ceci, et rien d''autre de tout le backoffice');

@@ -16,6 +16,9 @@ import { envoyerApres } from "@/lib/gestion/skanfact";
 import { envoyerCourrielsCommandes } from "@/lib/courriels/commandes";
 import { envoyerMessagesCommandes } from "@/lib/messages/commandes";
 import { enFond } from "@/lib/en-fond";
+import { envoyerFacture } from "@/lib/courriels/factures";
+import { NUMERO_FACTURE } from "@/lib/factures";
+import { FACTURER } from "@/lib/gestion/roles";
 
 /* ============================================================================
    LES GESTES SUR UNE COMMANDE — formulaires HTML ordinaires (ils marchent
@@ -202,6 +205,41 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     case "facturation-retirer":
       ({ error: erreur } = await sb.rpc("gestion_regler_facturation", { ...base, p_facturation: null }));
       break;
+    case "facture": {
+      // La facture simple (…_facture_simple) : faite, elle s'ouvre, prête à imprimer ou à envoyer.
+      const { data: r, error } = await sb.rpc("gestion_faire_facture", { ...base, p_nom: texte("nom"), p_adresse: texte("adresse") });
+      if (error) return versAvecErreur(`${fiche}#facture`, messageRefus(error.hint, error.message));
+      const x = r as { numero: string; deja: boolean };
+      return vers(`${fiche}/facture/${x.numero}${x.deja ? "" : "?ok=faite"}`);
+    }
+    case "avoir": {
+      // Un remboursement à porter sur la facture, ou toute la facture à annuler (avec son motif).
+      const remboursement = texte("remboursement");
+      const { data: r, error } = await sb.rpc("gestion_faire_avoir", {
+        ...base, p_remboursement_id: remboursement && /^[0-9a-f-]{36}$/.test(remboursement) ? remboursement : null, p_motif: texte("motif"),
+      });
+      if (error) return versAvecErreur(`${fiche}#facture`, error.hint === "change" ? error.message : messageRefus(error.hint, error.message));
+      const x = r as { numero: string; entiere: boolean };
+      return vers(`${fiche}/facture/${x.numero}?ok=${x.entiere ? "annulee" : "avoir"}`);
+    }
+    case "facture-envoyer": {
+      // L'e-mail part d'abord ; « envoyée » ne s'écrit que s'il est parti.
+      const facture = texte("facture") ?? "";
+      const email = texte("email") ?? "";
+      if (!NUMERO_FACTURE.test(facture)) return versAvecErreur(fiche, "Facture introuvable.");
+      const document = `${fiche}/facture/${facture}`;
+      if (!FACTURER.includes(boutique.role)) return versAvecErreur(document, messageRefus("role", ""));
+      if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return versAvecErreur(`${document}#envoi`, "Cette adresse e-mail n'est pas complète : par exemple nom@exemple.tn.");
+      // Dans sa boutique, et à sa portée : la base le dit avec SA session, avant que rien ne parte.
+      const { data: d } = await sb.rpc("gestion_facture", { p_boutique_id: boutique.boutique_id, p_facture: facture });
+      if (!d) return versAvecErreur(fiche, "Facture introuvable.");
+      const envoi = await envoyerFacture(boutique.boutique_id, facture, email);
+      if (envoi === "fermee") return versAvecErreur(`${document}#envoi`, "Votre boutique en ligne n'est pas ouverte : le lien ne s'ouvrirait pas. Imprimez la facture, ou enregistrez-la en PDF.");
+      if (envoi !== "parti") return versAvecErreur(`${document}#envoi`, "L'e-mail n'est pas parti. Vérifiez l'adresse, puis réessayez.");
+      const { error } = await sb.rpc("gestion_facture_envoyee", { p_boutique_id: boutique.boutique_id, p_facture: facture, p_email: email });
+      if (error) return versAvecErreur(document, messageRefus(error.hint, error.message));
+      return vers(`${document}?ok=envoyee`);
+    }
     case "prendre": {
       // « moi » : je m'en occupe ; vide : personne ; un identifiant : je la confie (propriétaire, administrateur).
       const qui = texte("qui");

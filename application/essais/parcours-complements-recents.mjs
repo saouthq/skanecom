@@ -19,6 +19,9 @@ import { creeTesteur } from "./testeur.mjs";
       annulée ; une boîte perdue, changée par la console.
    6. La console : un import annulé, un message de ticket effacé, les prix
       des formules montrés puis recachés.
+   7. La facture simple, dans toutes les formules : ce qui manque, la faire,
+      l'envoyer ; la cliente l'ouvre par son lien et depuis son compte ; un
+      remboursement, son avoir, le registre et son tableur ; annulée, refaite.
 
      cd application && set -a; . ../.outils/api-locale.env; set +a
      node essais/parcours-complements-recents.mjs
@@ -26,8 +29,8 @@ import { creeTesteur } from "./testeur.mjs";
      port 4200 ; psql pour relire ce qui est enregistré. Tout ce que le
      parcours crée porte un nom horodaté : il se rejoue sans réinitialiser.
      Il remet en place ce qu'il change : les e-mails au client d'Escale
-     Bagages, les prix pro, les prix du site, le relevé de Google, l'import ; l'employé d'essai est effacé. Restent,
-     horodatés : une commande, un devis refusé et son client, un ticket.)
+     Bagages et son identité, les prix pro, les prix du site, le relevé de Google, l'import ; l'employé d'essai est effacé. Restent,
+     horodatés : une commande et ses factures, un devis refusé et son client, un ticket.)
    ========================================================================== */
 
 const t = creeTesteur();
@@ -42,7 +45,7 @@ const ADMIN = { email: "admin@skanecom.test", mdp: "console-locale-skanecom" };
 const DAR = { slug: "dar-alia" };
 const MAYMAR = { slug: "maymar", email: "gerant@maymar.test" };
 const QUINCA = { slug: "quincaillerie-demo", email: "gerant@quincaillerie.test" };
-const ESCALE = { slug: "escale-bagages" };
+const ESCALE = { slug: "escale-bagages", email: "gerant@escale.test" };
 
 // Un nom par passage : le parcours se rejoue sur une base déjà utilisée.
 const ID = Date.now().toString(36).slice(-6);
@@ -212,6 +215,7 @@ const lienDe = (lettre, chemin) => new RegExp(`https?://\\S+${chemin}\\S*`).exec
 await sansDoubleAuthentification(ADMIN.email);
 await sansDoubleAuthentification(QUINCA.email);
 await sansDoubleAuthentification(MAYMAR.email);
+await sansDoubleAuthentification(ESCALE.email);
 const navigateur = await t.navigateur();
 const tel = await navigateur.newContext(TELEPHONE);
 const ctxConsole = await navigateur.newContext(BUREAU);
@@ -636,6 +640,175 @@ await etape("les prix des formules montrés sur le site, puis recachés", async 
   if (!montres) await change(false);
   verifie((await carte().innerText()).includes(montres ? "montrés" : "cachés"), `le réglage est revenu : ${montres ? "montrés" : "cachés"}`);
 });
+
+/* ================================================================== */
+console.log("\n== 7. La facture simple, dans toutes les formules ==");
+
+// L'identité de la boutique, écrite par la gérante pendant l'essai, puis remise comme elle était.
+const CLES_FACTURE = ["legal.raison_sociale", "legal.adresse", "legal.matricule_fiscal", "facture.timbre_millimes", "facture.mention"];
+const identiteAvant = CLES_FACTURE.map((cle) => [cle, sql(`select valeur from public.reglages where boutique_id = '${ESCALE.id}' and cle = '${cle}'`)]);
+sql(`delete from public.reglages where boutique_id = '${ESCALE.id}' and cle in ('${CLES_FACTURE.join("','")}')`);
+const ctxEscale = await navigateur.newContext(BUREAU);
+const escale = await ctxEscale.newPage();
+t.espion(escale, "escale");
+const E = `${C}/gestion/${ESCALE.slug}`;
+const carte = () => escale.locator("#facture");
+const boite = () => escale.locator("form.confirmation:popover-open");
+const texteDe = async (loc) => espaces(await loc.innerText());
+const versFiche = () => escale.goto(`${E}/commandes/${commande}`, { waitUntil: "networkidle" });
+const total = Number(sql(`select total_millimes from public.commandes where boutique_id = '${ESCALE.id}' and numero = '${commande}'`));
+let facture = "";
+let lienClient = "";
+
+await etape("avant : pas confirmée, puis l'identité manque ; la carte dit quoi, et y mène", async () => {
+  verifie(sql(`select private.skanfact_actif('${ESCALE.id}')`) === "f", "Escale n'a pas SkanFact : la facture simple est pour elle");
+  await seConnecte(escale, C, ESCALE.email, MDP);
+  await versFiche();
+  verifie((await texteDe(carte())).includes("une fois la commande confirmée") && await carte().getByRole("button", { name: "Faire la facture" }).count() === 0, "commande reçue : elle se fera une fois confirmée");
+  await t.envoie(escale, escale.getByRole("button", { name: /Confirmée/ }));
+  verifie((await texteDe(carte())).includes("Il manque votre raison sociale, votre adresse et votre matricule fiscal"), `« ${(await texteDe(carte())).slice(0, 150)}… »`);
+  await capture(escale, "rc-facture-manque", true);
+  await clic(escale, carte().getByRole("link", { name: "Les écrire" }));
+  await escale.waitForURL(/\/reglages\/legal/);
+  await escale.waitForLoadState("networkidle");
+  await escale.locator("#raison_sociale").fill("Escale Bagages SUARL");
+  await escale.locator("#adresse_legale").fill("8 rue d'Espagne, 1000 Tunis");
+  await escale.locator("#matricule").fill("0000000A/A/M/000");
+  await t.envoie(escale, escale.locator("form:has(#raison_sociale) button.btn-primaire"));
+  await escale.locator("#timbre").fill("1");
+  await escale.locator("#mention-facture").fill(`Merci de votre visite (${ID}).`);
+  await t.envoie(escale, escale.locator("form:has(#timbre) button.btn-primaire"));
+  verifie(sql(`select string_agg(valeur #>> '{}', ' | ' order by cle) from public.reglages where boutique_id = '${ESCALE.id}' and cle like 'facture.%'`) === `Merci de votre visite (${ID}). | 1000`, "l'identité, le timbre d'un dinar et la phrase du bas sont enregistrés");
+});
+
+await etape("« Faire la facture » : un numéro, le timbre en plus, une feuille à imprimer", async () => {
+  await versFiche();
+  await clic(escale, carte().getByRole("button", { name: "Faire la facture" }));
+  verifie(/ne se modifie plus/.test(await texteDe(boite())) && (await texteDe(boite())).includes("timbre (1,000 TND)") && await boite().locator("#fa-nom").inputValue() === "Inès Trabelsi", "la boîte prévient : définitive, le timbre à demander, et le nom à relire");
+  await capture(escale, "rc-facture-confirmer");
+  await t.envoie(escale, boite().getByRole("button", { name: "Faire la facture" }));
+  facture = new URL(escale.url()).pathname.split("/").pop();
+  const feuille = await texteDe(escale.locator(".fd"));
+  verifie(/^FA-\d{4}-\d{4,}$/.test(facture) && feuille.includes(facture) && feuille.includes("Escale Bagages SUARL") && feuille.includes("Matricule fiscal : 0000000A/A/M/000"), `${facture} : son numéro et l'identité de la boutique`);
+  verifie(feuille.includes("Inès Trabelsi") && feuille.includes("14 rue de Marseille") && feuille.includes("Livraison"), "la cliente, son adresse, les articles et la livraison");
+  verifie(feuille.includes(`Total avec le timbre ${dt(total + 1000)} TND`) && !/TVA/.test(feuille), `sans TVA réglée, aucun taux inventé ; ${dt(total + 1000)} TND avec le timbre`);
+  verifie(/Arrêtée la présente facture à la somme de : .+ dinars/.test(feuille) && feuille.includes(`Merci de votre visite (${ID})`), "la somme en toutes lettres, et la phrase du bas");
+  await capture(escale, "rc-facture-feuille", true);
+  await escale.emulateMedia({ media: "print" });
+  verifie(!await escale.locator(".ff-envoi").isVisible() && !await escale.locator(".ann-pile").first().isVisible().catch(() => false) && await escale.locator(".ff-cachet").isVisible(), "sur le papier : la feuille seule, avec la place du cachet");
+  await escale.emulateMedia({ media: null });
+});
+
+await etape("envoyée par e-mail : la cliente l'ouvre au téléphone, sans compte", async () => {
+  verifie(await escale.locator("#ff-email").inputValue() === EMAIL_CLIENTE, "son adresse e-mail est déjà là");
+  await t.envoie(escale, escale.locator(".ff-envoi").getByRole("button", { name: "Envoyer" }));
+  verifie((await texteDe(escale.locator(".ff-envoi"))).includes(`Envoyée à ${EMAIL_CLIENTE}`), "envoyée : la page le retient");
+  const whatsapp = decodeURIComponent(await escale.getByRole("link", { name: "Sur WhatsApp" }).getAttribute("href"));
+  const lettre = await courriel(EMAIL_CLIENTE, facture);
+  lienClient = lienDe(lettre, "/facture/");
+  verifie(Boolean(lienClient) && whatsapp.includes(lienClient), `« ${lettre?.sujet ?? "rien"} » : le même lien que par WhatsApp`);
+  const ctx = await navigateur.newContext(TELEPHONE);
+  const p = await ctx.newPage();
+  t.espion(p, "facture-client", (url, texte) => /404/.test(texte));
+  const reponse = await p.goto(lienClient, { waitUntil: "networkidle" });
+  verifie(reponse.status() === 200 && (await texteDe(p.locator(".fd"))).includes(facture) && /noindex/.test(reponse.headers()["x-robots-tag"] ?? "") && /no-store/.test(reponse.headers()["cache-control"] ?? ""), "la même feuille, jamais référencée ni gardée");
+  verifie(await tientDansLEcran(p), "elle tient dans un téléphone");
+  await capture(p, "rc-facture-lien", true);
+  const faux = await p.goto(lienClient.replace(/.$/, (c) => (c === "0" ? "1" : "0")), { waitUntil: "networkidle" });
+  verifie(faux.status() === 404, `un lien faux d'une lettre : HTTP ${faux.status()}`);
+  await ctx.close();
+});
+
+await etape("dans son compte, elle s'ouvre ; au suivi sans compte, son numéro seulement", async () => {
+  const p = await tel.newPage();
+  t.espion(p, "cliente-compte");
+  await p.goto(`${VALISES}/compte#commandes`, { waitUntil: "networkidle" });
+  const lien = p.locator(`a[href^="/facture/"]`).first();
+  verifie(await attend(async () => await lien.count() > 0) && lienClient.endsWith(await lien.getAttribute("href")), "« Mes commandes » : « Ouvrir la facture »");
+  await capture(p, "rc-facture-compte", true);
+  await p.close();
+  const ctx = await navigateur.newContext(TELEPHONE);
+  const q = await ctx.newPage();
+  t.espion(q, "suivi-facture");
+  await q.goto(`${VALISES}/suivi`, { waitUntil: "networkidle" });
+  await q.locator("#suivi-numero").fill(commande);
+  await q.locator("#suivi-telephone").fill(TEL_CLIENTE);
+  await q.keyboard.press("Enter");
+  const suivi = q.locator(".suivi-resultat");
+  await suivi.waitFor({ timeout: 8000 });
+  verifie((await texteDe(suivi)).includes(facture) && !(await q.content()).includes(lienClient.split("/").pop()), "au suivi : le numéro, jamais le lien (elle porte une adresse)");
+  await ctx.close();
+});
+
+await etape("livrée, puis une pièce rendue : l'avoir se propose, le registre et le tableur le comptent", async () => {
+  // Livrée d'un trait : le chemin du colis est joué ailleurs (parcours-gestion).
+  sql(`update public.commandes set statut = 'expediee', expediee_at = now() where boutique_id = '${ESCALE.id}' and numero = '${commande}'`);
+  await versFiche();
+  await t.envoie(escale, escale.getByRole("button", { name: /Livrée, le livreur a encaissé/ }));
+  await clic(escale, escale.locator("#retour summary"));
+  const retour = escale.locator("#retour");
+  await retour.locator("select[name=raison]").selectOption({ index: 1 });
+  await retour.getByLabel(/^Montant rendu/).fill("10");
+  await t.envoie(escale, retour.getByRole("button", { name: "Enregistrer le retour" }));
+  verifie((await texteDe(carte())).includes("10,000 TND rendus au client"), `la carte le dit : « ${(await texteDe(carte())).slice(0, 170)}… »`);
+  await escale.goto(`${E}/encaissements`, { waitUntil: "networkidle" });
+  await clic(escale, escale.getByRole("link", { name: "Factures", exact: true }));
+  await escale.waitForURL(/\/encaissements\/factures/);
+  await escale.waitForLoadState("networkidle");
+  const aFaire = escale.locator("section", { has: escale.locator("#t-avoirs") });
+  verifie((await texteDe(aFaire)).includes(commande) && (await texteDe(aFaire)).includes(facture), "le registre : un avoir à faire, sur quelle facture");
+  await capture(escale, "rc-factures-registre", true);
+  await clic(escale, aFaire.getByRole("link", { name: commande }));
+  await escale.waitForURL(new RegExp(`/commandes/${commande}`));
+  await escale.waitForLoadState("networkidle");
+  await clic(escale, carte().getByRole("button", { name: "Faire l'avoir" }));
+  await t.envoie(escale, boite().getByRole("button", { name: "Faire l'avoir" }));
+  const avoir = new URL(escale.url()).pathname.split("/").pop();
+  const feuille = await texteDe(escale.locator(".fd"));
+  verifie(/^AV-\d{4}-\d{4,}$/.test(avoir) && feuille.includes(`Sur la facture ${facture}`) && feuille.includes("Total de l'avoir 10,000 TND"), `${avoir} : dix dinars, sur la facture ${facture}`);
+  await escale.goto(`${E}/encaissements/factures`, { waitUntil: "networkidle" });
+  verifie(!(await texteDe(escale.locator("main"))).includes(`${commande} 10,000`) && (await texteDe(escale.locator("main"))).includes(avoir), "le registre ne le réclame plus, et le compte");
+  const [dl] = await Promise.all([escale.waitForEvent("download"), clic(escale, escale.getByRole("link", { name: "Le mois, dans un tableur" }))]);
+  const lignes = readFileSync(await dl.path(), "utf8").split("\r\n").filter((l) => l.includes(commande));
+  verifie(lignes.some((l) => l.includes(`Facture;${facture};`)) && lignes.some((l) => l.includes(`Avoir;${avoir};`) && l.includes("-10,000")), `le tableur : ${lignes.length} lignes pour cette commande, l'avoir en moins`);
+  await escale.locator("#fc-q").fill("Inès Trabelsi");
+  await Promise.all([escale.waitForURL(/q=/), clic(escale, escale.locator(".fc-recherche button"))]);
+  await escale.waitForLoadState("networkidle");
+  verifie((await texteDe(escale.locator("main"))).includes(facture), "cherchée par le nom de la cliente : trouvée");
+});
+
+await etape("une erreur sur le nom : un avoir l'annule, elle se refait au nom de la société", async () => {
+  await versFiche();
+  await clic(escale, carte().getByRole("button", { name: /L'annuler/ }));
+  await boite().locator("#fa-motif").fill("Erreur sur le nom");
+  await capture(escale, "rc-facture-annuler");
+  await t.envoie(escale, boite().getByRole("button", { name: "Faire l'avoir" }));
+  verifie((await texteDe(escale.locator(".fd"))).includes("Motif : Erreur sur le nom."), `« ${espaces(await message(escale))} », le motif est sur l'avoir`);
+  await versFiche();
+  await clic(escale, carte().getByText("Au nom d'une société"));
+  await carte().locator("#fa-raison").fill(`Voyages ${ID} SARL`);
+  await carte().locator("#fa-matricule").fill("7654321B/M/000");
+  await t.envoie(escale, carte().getByRole("button", { name: "Noter la société" }));
+  await clic(escale, carte().getByRole("button", { name: "Faire la facture" }));
+  await t.envoie(escale, boite().getByRole("button", { name: "Faire la facture" }));
+  const seconde = new URL(escale.url()).pathname.split("/").pop();
+  const feuille = await texteDe(escale.locator(".fd"));
+  verifie(Number(seconde.split("-")[2]) > Number(facture.split("-")[2]) && feuille.includes(`Voyages ${ID} SARL`) && feuille.includes("Matricule fiscal : 7654321B/M/000"), `${seconde}, au nom de la société, avec son matricule`);
+  await escale.goto(`${E}/commandes/${commande}/facture/${facture}`, { waitUntil: "networkidle" });
+  verifie(/Annulée par l'avoir AV-/.test(await texteDe(escale.locator("main"))), "la première reste lisible, annulée");
+  // Le reçu dit où elle est.
+  await escale.goto(`${E}/commandes/${commande}/recu`, { waitUntil: "networkidle" });
+  verifie((await texteDe(escale.locator(".rcu-facture"))).includes(seconde), "le reçu mène à la bonne facture");
+  await escale.setViewportSize({ width: 390, height: 844 });
+  await versFiche();
+  verifie(await tientDansLEcran(escale), "la fiche et ses documents tiennent dans un téléphone");
+  await capture(escale, "rc-facture-fiche-telephone", true);
+});
+
+for (const [cle, valeur] of identiteAvant) {
+  sql(`delete from public.reglages where boutique_id = '${ESCALE.id}' and cle = '${cle}'`);
+  if (valeur) regle(ESCALE.id, cle, valeur);
+}
 
 /* ================================================================== */
 if (EMPLOYE.id) await effaceCompte(EMPLOYE.id).catch((e) => note("DÉFAUT", String(e.message)));
