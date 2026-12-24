@@ -5,3 +5,4 @@ node_modules/
 .env*
 .base-locale/
 .outils/
+bilan.md

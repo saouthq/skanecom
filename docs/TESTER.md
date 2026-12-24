@@ -222,7 +222,7 @@ Cinq couches, chacune mesurée (mesure du 24/12/2026) :
 | Logique TypeScript (`src/lib`) | `bun run test:unitaires` (`tests/unitaires`) | 5 730 tests, 100 % des lignes, et des fonctions hors dictionnaire (`fr.ts`, 92 % : des phrases que seuls les écrans disent) (`bun run test:unitaires:couverture`) |
 | Réglages | `node essais/couverture-reglages.mjs --strict` | 104 réglages : chacun lu par le code, réglable à un écran, essayé par un test ; les 82 qui changent un comportement, prouvés dans leurs deux états |
 | Rôles | `bun run parcours:roles` | chaque écran du backoffice ouvert par chacun des cinq rôles (1 304 contrôles) |
-| Écrans et routes | les douze parcours, avec `COUVERTURE=` | 311 sur 311 : chaque page.tsx ouverte, chaque route.ts appelée (vitrine, backoffice, console) |
+| Écrans et routes | les treize parcours, avec `COUVERTURE=` | 393 sur 393 : chaque page.tsx ouverte, chaque route.ts appelée, téléchargements compris (vitrine, backoffice, console, site) |
 
 La colonne **deux états** de la matrice des réglages : un test qui nomme un réglage ne suffit plus, chaque état (allumé et éteint ; chaque valeur d'un choix ; le défaut, une autre valeur et la borne 0 d'un entier) doit être prouvé par une assertion sur son effet, citée dans `application/essais/couverture-reglages-etats.json` (le fichier, et un extrait du titre de l'assertion) ; un texte sans effet y est déclaré « libellé ».
 Le script vérifie chaque citation (le test existe, nomme la clé, contient l'extrait) et `--strict` échoue sur un état sans preuve : un réglage ajouté au catalogue s'y inscrit avec ses preuves (souvent dans `supabase/tests/220_reglages_deux_etats.sql`).
