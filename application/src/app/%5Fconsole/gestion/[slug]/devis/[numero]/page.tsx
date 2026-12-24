@@ -22,7 +22,7 @@ import { finProche } from "@/lib/devis-lien";
 import { direReglement } from "@/lib/reglement";
 import { formateMontant, formatePrix } from "@/lib/prix";
 import {
-  CLASSES_STATUT_DEVIS, direJournal, jourDevis, libelleStatutDevis, lienDevis, manqueDe, margeDevis, messageDevisPret, ordreJournal, phraseStock, PEUT_CHIFFRER, PEUT_PREPARER, type FicheDevis,
+  CLASSES_STATUT_DEVIS, direJournal, fraisDuDevis, jourDevis, libelleStatutDevis, lienDevis, manqueDe, margeDevis, messageDevisPret, ordreJournal, phraseStock, PEUT_CHIFFRER, PEUT_PREPARER, type FicheDevis,
 } from "@/lib/gestion/devis";
 
 export const metadata: Metadata = { title: "Devis" };
@@ -67,18 +67,19 @@ export default async function FicheDevisBackoffice({
   const base = `/gestion/${slug}/devis`;
   const action = `${base}/${d.numero}/action`;
   const maintenant = new Date();
-  const total = d.total_millimes !== null ? d.total_millimes + (d.frais_livraison_millimes ?? 0) : null;
+  const frais = fraisDuDevis(d);
+  const total = d.total_millimes !== null ? d.total_millimes + (frais ?? 0) : null;
   const chiffre = d.lignes.length > 0 && d.lignes.every((l) => l.prix_devis_millimes !== null);
   const horsTaxe = total !== null && chiffre ? ventilation([
     ...d.lignes.map((l) => ({ ttc: (l.prix_devis_millimes ?? 0) * l.quantite, tva: l.tva })),
-    ...(d.frais_livraison_millimes ? [{ ttc: d.frais_livraison_millimes, tva: d.tva_livraison }] : []),
+    ...(frais ? [{ ttc: frais, tva: d.tva_livraison }] : []),
   ]) : null;
   const marge = d.marge && chiffre ? margeDevis(d.lignes.map((l) => ({ prix: l.prix_devis_millimes ?? 0, quantite: l.quantite, achat: l.achat_millimes, tva: l.tva }))) : null;
   const hote = cadre?.boutique.hote_principal ?? null;
   const lien = d.vitrine_ouverte && d.statut === "envoye" ? lienDevis(hote ? adresseVitrine(hote, hoteConsole) : null, d.jeton) : null;
   const prenom = prenomDe(d.client);
   const pret = d.statut === "envoye" && d.total_millimes !== null && d.valide_jusqu_au
-    ? messageDevisPret({ numero: d.numero, articles: d.total_millimes, frais: d.frais_livraison_millimes, valide: d.valide_jusqu_au }, { prenom, boutique: boutique.nom }, lien)
+    ? messageDevisPret({ numero: d.numero, articles: d.total_millimes, frais, valide: d.valide_jusqu_au }, { prenom, boutique: boutique.nom }, lien)
     : null;
   const messageWhatsApp = pret ?? `Bonjour${prenom ? ` ${prenom}` : ""}, ici ${boutique.nom}, à propos ${d.origine === "equipe" ? "du" : "de votre demande de"} devis ${d.numero}.`;
   const accordable = d.remise && (d.statut === "envoye" || (d.statut === "demande" && direction && chiffre));
@@ -195,7 +196,7 @@ export default async function FicheDevisBackoffice({
           </div>
           {ecrit ? (
             <FormDevis
-              key={d.version} action={action} base={base} lignes={d.lignes} frais={d.frais_livraison_millimes} tvaLivraison={d.tva_livraison} // Qui demande un devis en ligne se présente en professionnel, même sans compte encore ouvert : on part du prix pro, comme avant.
+              key={d.version} action={action} base={base} lignes={d.lignes} frais={d.frais_livraison_millimes} tarif={d.tarif} tvaLivraison={d.tva_livraison} // Qui demande un devis en ligne se présente en professionnel, même sans compte encore ouvert : on part du prix pro, comme avant.
               prixPro={d.origine === "client" || Boolean(d.client.pro)}
               note={d.note} version={d.version} envoye={d.statut !== "demande"} direction={direction} marge={d.marge}
               echeance={d.client.echeance && Boolean(d.client.pro)} reglement={reglement}
@@ -220,7 +221,7 @@ export default async function FicheDevisBackoffice({
           )}
           {!ecrit && total !== null && chiffre ? (
             <dl className="dv-totaux dv-totaux-lecture">
-              <div><dt>Transport</dt><dd>{d.frais_livraison_millimes === null ? "selon la zone" : d.frais_livraison_millimes === 0 ? "offert" : <Prix millimes={d.frais_livraison_millimes} />}</dd></div>
+              <div><dt>Transport</dt><dd>{frais === null ? "selon la zone" : frais === 0 ? "offert" : <Prix millimes={frais} />}</dd></div>
               {horsTaxe ? <TotauxTva v={horsTaxe} /> : null}
               <div className="dv-total"><dt>Total{horsTaxe ? " TTC" : ""}</dt><dd><Prix millimes={total} /></dd></div>
               {marge && marge.sansAchat < marge.lignes ? (

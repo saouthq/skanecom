@@ -65,16 +65,15 @@ for (const trace of traces) {
     const [methode, genre, hote, chemin] = ligne.split(" ");
     if (!chemin) continue;
     const adresse = interne(hote, decodeURIComponent(chemin), genre);
-    // Une page s'ouvre par GET (navigation) ; une route reçoit tout le reste (formulaires, fetch).
-    const candidates = cibles.filter((c) => c.motif.test(adresse));
-    const choisie = candidates.find((c) => (methode === "GET" && genre === "page" ? c.genre === "page" : c.genre === "route")) ?? candidates[0];
+    // Une page et une route n'ont jamais la même adresse : la plus précise sert la requête (un lien peut ouvrir une route, « …/voir »).
+    const choisie = cibles.find((c) => c.motif.test(adresse));
     if (!choisie) { inconnues++; continue; }
     choisie.touches++;
     choisie.methodes.add(methode);
   }
 }
 
-const zones = ["vitrine", "backoffice", "console", "autre"];
+const zones = ["vitrine", "backoffice", "console", "site", "autre"];
 if (json) {
   console.log(JSON.stringify(cibles.map((c) => ({ fichier: c.fichier, genre: c.genre, zone: c.zone, touches: c.touches })), null, 1));
 } else {

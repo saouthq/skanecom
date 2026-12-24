@@ -26,12 +26,15 @@ export function BoutonImprimerVitrine({ libelle }: { libelle: string }) {
   return <button type="button" className="btn btn-second" onClick={() => window.print()}>{libelle}</button>;
 }
 
-export function RepondreDevis({ jeton, aVenir, total, frais, reglement, nom, telephone, gouvernorats, retrait, magasins, retractationJours }: {
+export function RepondreDevis({ jeton, aVenir, total, frais, fraisPrevus, reglement, nom, telephone, gouvernorats, retrait, magasins, retractationJours }: {
   jeton: string;
   aVenir: { date_prevue: string | null } | null;
   /** Les articles, aux prix du devis (sans la livraison). */
   total: number;
+  /** Fixés par la boutique dans ce devis. */
   frais: number | null;
+  /** Le tarif unique de la boutique, en attendant le gouvernorat ; null quand il en dépend. */
+  fraisPrevus: number | null;
   reglement: Reglement | null;
   nom: string;
   telephone: string;
@@ -57,7 +60,7 @@ export function RepondreDevis({ jeton, aVenir, total, frais, reglement, nom, tel
   const { zone: zoneRobot, jeton: jetonRobot } = useControleRobot(etat === "accepter");
   const base = `/devis/${jeton}`;
   const enRetrait = mode === "retrait";
-  const fraisDus = enRetrait ? 0 : frais ?? (zone && zone.gouvernorat === champs.gouvernorat ? zone.frais : null);
+  const fraisDus = enRetrait ? 0 : frais ?? (zone && zone.gouvernorat === champs.gouvernorat ? zone.frais : fraisPrevus);
 
   useEffect(() => { titre.current?.focus({ preventScroll: true }); titre.current?.scrollIntoView({ block: "start", behavior: "smooth" }); }, [etat]);
   useEffect(() => {

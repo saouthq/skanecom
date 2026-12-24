@@ -36,7 +36,7 @@ export function NouveauDevis({ base, clients, catalogue, client, cle, aujourdhui
         </section>
       }
       pretClient={pour.pret ? null : "le client"}
-      frais={null} tvaLivraison={catalogue.tva_livraison} prixPro={pour.pro} note={null} version={null} envoye={false}
+      frais={null} tarif={catalogue.tarif} tvaLivraison={catalogue.tva_livraison} prixPro={pour.pro} note={null} version={null} envoye={false}
       direction={catalogue.direction} marge={catalogue.marge} echeance={catalogue.echeance && pour.pro} reglement={pour.reglement}
       aujourdhui={aujourdhui} lienTva={lienTva}
     />

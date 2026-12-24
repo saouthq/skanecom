@@ -80,7 +80,7 @@ export default async function PageLienDevis({ params }: { params: Promise<{ bout
       <FeuilleDevis
         vendeur={vendeurDevis(id, nomJuridique(id), logo ? { src: urlFichier(logo.chemin), image: logo.mode === "image", ratio: logo.ratio } : null)}
         devis={{
-          numero: d.numero, date: d.envoye_le ?? d.cree_le, valide: d.valide_jusqu_au, note: d.note, frais: d.frais_livraison_millimes, tvaLivraison: d.tva_livraison,
+          numero: d.numero, date: d.envoye_le ?? d.cree_le, valide: d.valide_jusqu_au, note: d.note, frais: d.frais_livraison_millimes ?? d.frais_prevus_millimes ?? null, tvaLivraison: d.tva_livraison,
           reglement: d.reglement, client: d.client,
           lignes: d.lignes.map((l) => ({ id: l.id, nom: l.produit_nom, libelle: l.variante_libelle, sku: l.sku, quantite: l.quantite, prix: l.prix_millimes, tva: l.tva })),
         }}
@@ -88,7 +88,7 @@ export default async function PageLienDevis({ params }: { params: Promise<{ bout
       />
       {d.statut === "envoye" ? (
         <RepondreDevis
-          jeton={jeton} aVenir={d.a_venir ?? null} total={d.total_millimes} frais={d.frais_livraison_millimes} reglement={d.reglement}
+          jeton={jeton} aVenir={d.a_venir ?? null} total={d.total_millimes} frais={d.frais_livraison_millimes} fraisPrevus={d.frais_prevus_millimes ?? null} reglement={d.reglement}
           nom={d.client.nom ?? ""} telephone={d.client.telephone ?? ""}
           gouvernorats={gouvernoratsOuSecours(gouvernorats)} retrait={cadre.retrait} magasins={cadre.magasins} retractationJours={id.retractationJours}
         />

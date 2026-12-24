@@ -78,6 +78,14 @@ export type LigneDevisGestion = {
   tva: number | null;
 };
 
+/** Le tarif de livraison d'une boutique qui a le même partout, et son seuil de gratuité (0 : aucun). */
+export type TarifUnique = { frais_millimes: number; seuil_millimes: number };
+/** Les « frais habituels » d'une liste en cours d'écriture ; null : ils dépendent du gouvernorat, ou la liste est vide. */
+export const fraisHabituels = (tarif: TarifUnique | null | undefined, articles: number): number | null =>
+  !tarif || articles <= 0 ? null : tarif.seuil_millimes > 0 && articles >= tarif.seuil_millimes ? 0 : tarif.frais_millimes;
+/** Les frais que le client lira : fixés dans le devis, sinon connus d'avance. */
+export const fraisDuDevis = (d: Pick<FicheDevis, "frais_livraison_millimes" | "frais_prevus_millimes">): number | null => d.frais_livraison_millimes ?? d.frais_prevus_millimes ?? null;
+
 export type FicheDevis = {
   numero: string;
   statut: StatutDevis;
@@ -91,6 +99,9 @@ export type FicheDevis = {
   note: string | null;
   motif: string | null;
   frais_livraison_millimes: number | null;
+  /** Non fixés dans le devis, mais connus : le tarif unique, ou ceux de sa commande. */
+  frais_prevus_millimes?: number | null;
+  tarif?: TarifUnique | null;
   tva_livraison: number | null;
   total_millimes: number | null;
   commande: string | null;
@@ -129,7 +140,7 @@ export type VersionDevis = {
 };
 export type ProduitDevis = { id: string; nom: string; marque: string | null; image: string | null; tva: number | null; variantes: VersionDevis[] };
 export type CatalogueDevis = {
-  direction: boolean; marge: boolean; pro: boolean; echeance: boolean; tva_livraison: number | null; verification: string | null; statut: string;
+  direction: boolean; marge: boolean; pro: boolean; echeance: boolean; tva_livraison: number | null; tarif?: TarifUnique | null; verification: string | null; statut: string;
   produits: ProduitDevis[];
 };
 /** Un client trouvé (gestion_chercher_client). */
@@ -266,7 +277,7 @@ export function vendeurDevis(id: IdentiteLegale, juridique: string | null, logo:
 /** La fiche du backoffice → la feuille ; la date est celle de l'envoi, sinon celle où il a été commencé. */
 export function imprimeDevis(d: FicheDevis): DevisImprime {
   return {
-    numero: d.numero, date: d.envoye_le ?? d.cree_le, valide: d.valide_jusqu_au, note: d.note, frais: d.frais_livraison_millimes, tvaLivraison: d.tva_livraison,
+    numero: d.numero, date: d.envoye_le ?? d.cree_le, valide: d.valide_jusqu_au, note: d.note, frais: fraisDuDevis(d), tvaLivraison: d.tva_livraison,
     reglement: d.reglement ?? d.client.reglement,
     client: { nom: d.client.nom, raison_sociale: d.client.raison_sociale, matricule_fiscal: d.client.matricule_fiscal, telephone: d.client.telephone, email: d.client.email },
     lignes: d.lignes.map((l) => ({ id: l.id, nom: l.produit_nom, libelle: l.variante_libelle, sku: l.sku, quantite: l.quantite, prix: l.prix_devis_millimes ?? 0, tva: l.tva })),
@@ -280,7 +291,7 @@ export const lienDevis = (vitrine: string | null, jeton: string | null) => (vitr
 
 /** Le message WhatsApp prêt : le total, la validité, le lien (sinon, où le retrouver). */
 export function messageDevisPret(d: { numero: string; articles: number; frais: number | null; valide: string }, qui: { prenom: string; boutique: string }, lien: string | null): string {
-  return `Bonjour${qui.prenom ? ` ${qui.prenom}` : ""}, ici ${qui.boutique}. Votre devis ${d.numero} est prêt : ${formateMontant(d.articles + (d.frais ?? 0))} TND${d.frais === null ? " (plus la livraison)" : ""}, valable jusqu'au ${jourDevis(d.valide)}. `
+  return `Bonjour${qui.prenom ? ` ${qui.prenom}` : ""}, ici ${qui.boutique}. Votre devis ${d.numero} est prêt : ${formateMontant(d.articles + (d.frais ?? 0))} TND${d.frais === null ? " (plus la livraison)" : d.frais > 0 ? ", livraison comprise" : ""}, valable jusqu'au ${jourDevis(d.valide)}. `
     + (lien ? `Pour le lire, l'accepter ou le refuser, sans compte : ${lien}` : "Vous le retrouvez dans « Mes commandes » sur notre boutique en ligne.");
 }
 

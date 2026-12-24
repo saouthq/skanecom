@@ -14,8 +14,8 @@ import { millimes } from "@/lib/console/import";
 import { ventilation } from "@/lib/tva";
 import { libelleTaux, tauxMarge } from "@/lib/gestion/achats";
 import {
-  manqueDe, margeDevis, motAttente, phraseStock, prixRemise, rappelManque,
-  type CatalogueDevis, type LigneDevisGestion, type ProduitDevis, type VersionDevis,
+  fraisHabituels, manqueDe, margeDevis, motAttente, phraseStock, prixRemise, rappelManque,
+  type CatalogueDevis, type LigneDevisGestion, type ProduitDevis, type TarifUnique, type VersionDevis,
 } from "@/lib/gestion/devis";
 import type { Reglement } from "@/lib/reglement";
 
@@ -63,7 +63,7 @@ const deCatalogue = ({ produit: p, declinaison: v }: Trouvee): Ligne => ({
 
 export function FormDevis({
   action, base, lignes: initiales, catalogue: donne = null, entete, champs, pretClient = null,
-  frais, tvaLivraison, prixPro, note, validite = 15, version, envoye, direction, marge: voitMarge, echeance, reglement, aujourdhui, lienTva,
+  frais, tarif, tvaLivraison, prixPro, note, validite = 15, version, envoye, direction, marge: voitMarge, echeance, reglement, aujourdhui, lienTva,
 }: {
   action: string;
   /** /gestion/<slug>/devis : le catalogue et le stock s'y demandent. */
@@ -77,6 +77,8 @@ export function FormDevis({
   /** Ce qui manque encore au client pour enregistrer (« le client ») ; null : rien. */
   pretClient?: string | null;
   frais: number | null;
+  /** Le même partout : les frais habituels se comptent dans le total tout de suite. */
+  tarif?: TarifUnique | null;
   tvaLivraison: number | null;
   /** Le prix pro est proposé d'office : le compte professionnel du client est ouvert. */
   prixPro: boolean;
@@ -122,7 +124,7 @@ export function FormDevis({
   const aZero = lus.filter(({ m }) => m === 0).length;
   const sousTotal = lus.reduce((s, { l, m }) => s + (m && !Number.isNaN(m) ? m * l.quantite : 0), 0);
   const auCatalogue = lignes.reduce((s, l) => s + l.catalogue * l.quantite, 0);
-  const fraisLus = modeFrais === "montant" ? millimes(montantFrais) : modeFrais === "offerte" ? 0 : null;
+  const fraisLus = modeFrais === "montant" ? millimes(montantFrais) : modeFrais === "offerte" ? 0 : fraisHabituels(tarif, sousTotal);
   const fraisMontant = fraisLus && !Number.isNaN(fraisLus) ? fraisLus : 0;
   const total = sousTotal + fraisMontant;
   const chiffrees = lus.map(({ l, m }) => ({ prix: m && !Number.isNaN(m) ? m : 0, quantite: l.quantite, achat: l.achat, tva: l.tva }));

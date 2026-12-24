@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(55);
+select plan(67);
 
 create function tests.indice(p_sql text) returns text
 language plpgsql as $$
@@ -167,6 +167,34 @@ select tests.envoie(1);
 select tests.service();
 select is(tests.indice($$ select pg_temp.accepte('DEV-00006', 115000, 'cle-lien-devis-000006', '{}', '{"ligne1": "Zone industrielle", "ville": "Tunis", "gouvernorat": "tunis"}', 'visiteur-1') $$), 'essais', 'la limite de commandes par visiteur vaut ici aussi');
 select is(public.devis_courriel(tests.id('A'), 'DEV-00006') ->> 'email', 'contact@batiplus.tn', 'l''e-mail du devis part à son adresse');
+-- ---------------------------------------------------------------------
+-- Les frais habituels : dits tout de suite quand le tarif est le même partout
+-- ---------------------------------------------------------------------
+reset role;
+insert into public.reglages (boutique_id, cle, valeur) values
+  (tests.id('A'), 'livraison.mode_frais', '"fixe"'), (tests.id('A'), 'livraison.frais_fixes_millimes', '7000'), (tests.id('A'), 'livraison.seuil_gratuite_millimes', '500000')
+  on conflict (boutique_id, cle) do update set valeur = excluded.valeur;
+select tests.connecte('proprio_a');
+select is(tests.envoie(2, '{}'), 'DEV-00007', 'un devis aux frais habituels');
+select tests.envoie(10, '{}');
+select results_eq($$ select (x ->> 'frais_prevus_millimes')::bigint, x -> 'frais_livraison_millimes', x -> 'tarif' from (select public.gestion_devis(tests.id('A'), 'DEV-00007') x) q $$,
+  $$ values (7000::bigint, 'null'::jsonb, '{"frais_millimes": 7000, "seuil_millimes": 500000}'::jsonb) $$, 'la fiche dit le tarif unique, sans le figer');
+select is(public.gestion_devis_catalogue(tests.id('A')) -> 'tarif' ->> 'frais_millimes', '7000', 'le formulaire le compte dans le total');
+select is((select (d ->> 'frais_livraison_millimes')::bigint from jsonb_path_query(public.gestion_liste_devis(tests.id('A'), 'envoyes', 50, 0), '$.devis[*] ? (@.numero == "DEV-00007")') d), 7000::bigint, 'la liste aussi');
+select tests.service();
+select results_eq($$ select (x ->> 'frais_prevus_millimes')::bigint, x -> 'frais_livraison_millimes' from (select pg_temp.lit('DEV-00007') x) q $$, $$ values (7000::bigint, 'null'::jsonb) $$, 'le client le lit avant de dire son gouvernorat');
+select is((pg_temp.lit('DEV-00008') ->> 'frais_prevus_millimes')::bigint, 0::bigint, 'au-dessus du seuil : offerte');
+select is(pg_temp.lit('DEV-00006') -> 'frais_prevus_millimes', 'null'::jsonb, 'des frais fixés dans le devis : rien à prévoir');
+select is((public.devis_courriel(tests.id('A'), 'DEV-00007') ->> 'frais_millimes')::bigint, 7000::bigint, 'l''e-mail dit le même total');
+select is((public.devis_lien_chiffrer(tests.id('A'), tests.jeton('DEV-00007'), 'tunis', 'domicile') ->> 'frais_livraison_millimes')::bigint, 7000::bigint, 'et la commande comptera la même chose');
+reset role;
+update public.reglages set valeur = '"zone"' where boutique_id = tests.id('A') and cle = 'livraison.mode_frais';
+select tests.service();
+select is(pg_temp.lit('DEV-00007') -> 'frais_prevus_millimes', 'null'::jsonb, 'des frais par zone : le gouvernorat décide');
+select is(public.devis_courriel(tests.id('A'), 'DEV-00007') -> 'frais_millimes', 'null'::jsonb, '… dans l''e-mail aussi');
+select tests.connecte('proprio_a');
+select is(public.gestion_devis_catalogue(tests.id('A')) -> 'tarif', 'null'::jsonb, '… et le formulaire n''avance aucun montant');
+
 reset role;
 update plateforme.modules_actifs set actif = false where boutique_id = tests.id('A') and module = 'devis';
 select tests.service();

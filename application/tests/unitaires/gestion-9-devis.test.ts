@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  CLASSES_STATUT_DEVIS, FILTRES_DEVIS, LIBELLES_STATUT_DEVIS, PEUT_CHIFFRER, PEUT_PREPARER, direJournal, imprimeDevis, libelleStatutDevis, lienDevis, lisDevis, manqueDe, margeDevis,
+  CLASSES_STATUT_DEVIS, FILTRES_DEVIS, LIBELLES_STATUT_DEVIS, PEUT_CHIFFRER, PEUT_PREPARER, direJournal, fraisDuDevis, fraisHabituels, imprimeDevis, libelleStatutDevis, lienDevis, lisDevis, manqueDe, margeDevis,
   messageDevis, messageDevisPret, motAttente, ordreJournal, phraseEnvoi, phraseStock, prixRemise, rappelManque, vendeurDevis, type EntreeJournal, type FicheDevis, type StatutDevis,
 } from "@/lib/gestion/devis";
 
@@ -134,8 +134,19 @@ describe("le lien et les messages", () => {
   });
   test("le message WhatsApp : le total, la date, le lien ; sans lien, où le retrouver", () => {
     const d = { numero: "DEV-00001", articles: 3_330_000, frais: 60_000, valide: "2027-01-07" };
-    expect(messageDevisPret(d, { prenom: "Walid", boutique: "Khelil" }, "https://k.tn/devis/x")).toBe("Bonjour Walid, ici Khelil. Votre devis DEV-00001 est prêt : 3\u00a0390,000 TND, valable jusqu'au 7 janvier. Pour le lire, l'accepter ou le refuser, sans compte : https://k.tn/devis/x");
+    expect(messageDevisPret(d, { prenom: "Walid", boutique: "Khelil" }, "https://k.tn/devis/x")).toBe("Bonjour Walid, ici Khelil. Votre devis DEV-00001 est prêt : 3\u00a0390,000 TND, livraison comprise, valable jusqu'au 7 janvier. Pour le lire, l'accepter ou le refuser, sans compte : https://k.tn/devis/x");
     expect(messageDevisPret({ ...d, frais: null }, { prenom: "", boutique: "Khelil" }, null)).toBe("Bonjour, ici Khelil. Votre devis DEV-00001 est prêt : 3\u00a0330,000 TND (plus la livraison), valable jusqu'au 7 janvier. Vous le retrouvez dans « Mes commandes » sur notre boutique en ligne.");
+  });
+  test("les frais habituels d'une liste : tout de suite au tarif unique, sinon le gouvernorat décide", () => {
+    const tarif = { frais_millimes: 7000, seuil_millimes: 500_000 };
+    expect(fraisHabituels(tarif, 28_500)).toBe(7000);
+    expect(fraisHabituels(tarif, 500_000)).toBe(0);
+    expect(fraisHabituels({ ...tarif, seuil_millimes: 0 }, 900_000)).toBe(7000);
+    expect(fraisHabituels(tarif, 0)).toBeNull();
+    expect(fraisHabituels(null, 28_500)).toBeNull();
+    expect(fraisDuDevis({ frais_livraison_millimes: null, frais_prevus_millimes: 7000 })).toBe(7000);
+    expect(fraisDuDevis({ frais_livraison_millimes: 0, frais_prevus_millimes: 7000 })).toBe(0);
+    expect(fraisDuDevis({ frais_livraison_millimes: null })).toBeNull();
   });
   test("après l'envoi : par où il est parti, ce qui reste à faire", () => {
     expect(phraseEnvoi("parti", "a@b.tn")).toBe("Devis envoyé par e-mail à a@b.tn. Le message WhatsApp est prêt aussi, avec le lien.");

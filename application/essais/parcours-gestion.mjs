@@ -5685,7 +5685,8 @@ if (section("13")) {
   console.log("\n== 13. Le téléphone de la gérante sonne ==");
   const { appareilDEssai } = await import("./appareil.mjs");
   const telephone = appareilDEssai(process.env.NEXT_PUBLIC_SUPABASE_URL);
-  const ctx = await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "fr-FR" });
+  // (« allow » : la mesure de couverture coupe les service workers, et sans eux rien ne sonne)
+  const ctx = await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "fr-FR", serviceWorkers: "allow" });
   await telephone.prete(ctx);
   const page = await ctx.newPage();
   t.espion(page, "prevenue");

@@ -14,7 +14,10 @@ export type DevisDuLien =
   | { numero: string; statut: "expire" | "annule"; valide_jusqu_au: string; motif?: string | null }
   | {
       numero: string; statut: "envoye" | "accepte" | "refuse"; cree_le: string; envoye_le: string | null; valide_jusqu_au: string;
-      note: string | null; frais_livraison_millimes: number | null; tva_livraison: number | null; total_millimes: number; reglement: Reglement | null; commande: string | null;
+      note: string | null; frais_livraison_millimes: number | null;
+      /** Non fixés par la boutique, mais connus d'avance : son tarif est le même partout, ou la commande les a comptés. */
+      frais_prevus_millimes?: number | null;
+      tva_livraison: number | null; total_millimes: number; reglement: Reglement | null; commande: string | null;
       /** Des pièces sont à recevoir ; leur date, si un arrivage est annoncé. */
       a_venir?: { date_prevue: string | null } | null;
       client: { nom: string | null; raison_sociale: string | null; matricule_fiscal: string | null; telephone: string | null; email: string | null };

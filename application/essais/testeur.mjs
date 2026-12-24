@@ -162,6 +162,11 @@ export function creeTesteur() {
             if (!["page", "fetch", "xhr", "document"].includes(genre) && r.method() === "GET") return;
             appendFileSync(process.env.COUVERTURE, `${r.method()} ${genre} ${u.hostname} ${u.pathname}\n`);
           });
+          // Un fichier téléchargé (un lien « download ») n'est pas une requête de la page : le téléchargement le dit.
+          ctx.on("page", (p) => p.on("download", (d) => {
+            const u = new URL(d.url().replace(/^blob:/, ""));
+            if (/\.localhost$/.test(u.hostname) && !d.url().startsWith("blob:")) appendFileSync(process.env.COUVERTURE, `GET fichier ${u.hostname} ${u.pathname}\n`);
+          }));
         }
         return ctx;
       };
