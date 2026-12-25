@@ -834,10 +834,11 @@ button.ph-image:hover .ph-crayon, button.ph-image:focus-visible .ph-crayon { opa
 .rg-vide { padding-block: .5rem 0; }
 /* Le barème du supplément au poids : une ligne par tranche, qui se lit
    comme une phrase — « jusqu'à [20] kg  + [4,000] TND ». */
-.rg-tranches { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.rg-tranches { border: 0; padding: 0; margin: 0; min-inline-size: 0; container-type: inline-size; }
 .rg-tranche {
   display: grid; align-items: center; gap: .5rem 1.25rem; padding-block: .75rem;
-  grid-template-columns: minmax(11rem, 1fr) auto auto minmax(8.5rem, auto);
+  /* La phrase cède la place, jamais les gestes : avec 11rem au moins, ils sortaient de la carte à 1280. */
+  grid-template-columns: minmax(0, 1fr) auto auto minmax(8.5rem, auto);
   border-block-end: 1px solid var(--ui-bord-leger);
 }
 .rg-tranche:first-child { padding-block-start: 0; }
@@ -850,6 +851,17 @@ button.ph-image:hover .ph-crayon, button.ph-image:focus-visible .ph-crayon { opa
 .rg-tranche-gestes { display: inline-flex; align-items: center; justify-content: flex-end; gap: .25rem; }
 .rg-tranche-ajout { border-block-end: 0; padding-block: 1rem 0; }
 .rg-tranche-ajout .rg-tranche-plage { color: var(--ui-texte-2); }
+/* « Ajouter la tranche » est plus large que « Enregistrer » et la corbeille : il prend sa ligne. */
+.rg-tranche-ajout .rg-tranche-gestes { grid-column: 1 / -1; }
+/* La largeur de la carte, pas celle de l'écran : de 1000 à 1200, le menu des réglages en prend une part. */
+@container (max-width: 37rem) {
+  .rg-tranche { grid-template-columns: auto auto; justify-content: start; gap: .625rem 1rem; }
+  .rg-tranche-plage, .rg-tranche-gestes { grid-column: 1 / -1; }
+  .rg-tranche-gestes { justify-content: flex-start; }
+}
+@container (max-width: 21.5rem) {
+  .rg-tranche { grid-template-columns: minmax(0, 1fr); }
+}
 .rg-poids-manque { margin-block-end: 1rem; }
 
 .rg-gouvernorats {
@@ -1001,12 +1013,6 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 @media (max-width: 699px) {
   .rg-zone-champs, .rg-zone-ajout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .rg-zone-nom { grid-column: 1 / -1; }
-  .rg-tranche { grid-template-columns: auto auto; justify-content: start; gap: .625rem 1rem; }
-  .rg-tranche-plage, .rg-tranche-gestes { grid-column: 1 / -1; }
-  .rg-tranche-gestes { justify-content: flex-start; }
-}
-@media (max-width: 399px) {
-  .rg-tranche { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ---- Bordereaux de livraison (deux par A4) ---- */

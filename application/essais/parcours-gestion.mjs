@@ -1767,6 +1767,13 @@ if (section("2")) {
 
   await etape("le supplément au poids, par tranches", async () => {
     verifie((await section("poids").innerText()).includes("Non appliqué"), "au départ : le tarif seul, quel que soit le poids");
+    const large = page.viewportSize();
+    for (const l of [1024, 1280]) {
+      await page.setViewportSize({ width: l, height: 900 });
+      const [bouton, carte] = [await page.getByRole("button", { name: "Ajouter la tranche" }).boundingBox(), await section("poids").boundingBox()];
+      verifie(bouton && carte && bouton.x + bouton.width <= carte.x + carte.width, `à ${l}, « Ajouter la tranche » reste dans sa carte (${Math.round(bouton.x + bouton.width)} sur ${Math.round(carte.x + carte.width)})`);
+    }
+    await page.setViewportSize(large);
     const ajoute = async (kg, tnd) => {
       await page.locator("#tj-neuve").fill(kg);
       await page.locator("#ts-neuve").fill(tnd);
