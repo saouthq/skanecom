@@ -26,6 +26,9 @@ export type PourLeLivreur = {
 export const noteLue = (c: PourLeLivreur): string | null =>
   c.consigne || c.note_au_livreur === false ? null : c.note_client?.trim().replace(/\s+/g, " ") || null;
 
+/** La case « Pour le livreur », préremplie de ce qu'il lit déjà : jamais d'une note que l'équipe a gardée pour elle. */
+export const consigneDeDepart = (c: PourLeLivreur): string => c.consigne ?? (c.note_au_livreur === false ? "" : c.note_client ?? "");
+
 /** Ce qui s'imprime sur l'étiquette, sous l'adresse : rien pour un cadeau. */
 export function surLEtiquette(c: PourLeLivreur): { consigne: string | null; note: string | null } {
   return c.cadeau ? { consigne: null, note: null } : { consigne: c.consigne || null, note: noteLue(c) };

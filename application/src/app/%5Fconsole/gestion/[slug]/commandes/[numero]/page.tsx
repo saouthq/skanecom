@@ -7,6 +7,7 @@ import { AnnulerPartie } from "./AnnulerPartie";
 import { Cadeau } from "./Cadeau";
 import { AvantDePartir, Vus } from "../AvantDePartir";
 import { attendEncore, type AvantDePartir as Avant } from "@/lib/gestion/avant-de-partir";
+import { consigneDeDepart } from "@/lib/gestion/cadeau";
 import { CaseReponse, DemandesClient, EcrireAuClient, PrevenirClient, type DemandeLue } from "./Suites";
 import { CarteFacture, type EtatFacturation } from "./Facture";
 import { messageModifiee, messageReponse, type EtatSujet, type Prevenir, type ProchainAppel } from "@/lib/gestion/prevenir";
@@ -612,7 +613,7 @@ export default async function FicheCommande({
   const auLivreur = f.mode_livraison === "domicile" && !f.sur_place && ["a_arbitrer", "recue", "confirmee", "expediee"].includes(f.statut);
   const colisParti = f.statut === "expediee";
   // Le bordereau n'imprime qu'une chose, la consigne, sinon la note du client (alpha, Mourad N075) : la première consigne part donc d'elle.
-  const consigneDepart = f.consigne_livreur ?? f.note_client ?? "";
+  const consigneDepart = consigneDeDepart({ consigne: f.consigne_livreur, note_client: f.note_client, note_au_livreur: f.note_au_livreur });
   const adresseModifiable = CONFIRMER.includes(boutique.role) && ["a_arbitrer", "recue", "confirmee"].includes(f.statut)
     && !f.sur_place && (f.mode_livraison === "domicile" || !estEchange) && (f.mode_paiement === "cod" || (f.mode_paiement === "echeance" && !f.reglement?.regle_millimes));
   const { data: gv } = adresseModifiable ? await sb.from("gouvernorats").select("code, nom_fr").eq("actif", true).order("position") : { data: null };
@@ -1793,7 +1794,7 @@ export default async function FicheCommande({
                         placeholder="Ex. Appeler avant de monter, la sonnette ne marche pas." aria-describedby="consigne-aide" />
                       <p id="consigne-aide" className="aide">
                         {colisParti ? "Le colis est déjà parti : appelez aussi le livreur." : f.cadeau ? "Dans le message de la tournée seulement : l'étiquette d'un cadeau n'en dit rien." : "Imprimé sur le bordereau, et dans le message de la tournée."}
-                        {f.note_client ? " Le livreur lit ceci à la place de la note du client." : ""} Le client ne le voit pas.
+                        {f.note_client && f.note_au_livreur !== false ? " Le livreur lit ceci à la place de la note du client." : ""} Le client ne le voit pas.
                       </p>
                     </div>
                     <div className="bo-boutons"><button type="submit" className="btn btn-second btn-petit">Enregistrer</button></div>

@@ -39,6 +39,17 @@ select results_eq($$ select t from unnest(array['Appelez-moi, ne m''écrivez pas
   $$ values ('Appelez-moi, ne m''écrivez pas.'), ('Vous deviez m’appeler après 17 h'), ('Ne sonnez pas, appelez'), ('Je veux être rappelée le matin'), ('un coup de fil avant'), ('RAPPELEZ LE MATIN'), ('اتصل بي قبل') $$,
   'ce qui demande un appel, et rien d''autre');
 
+select results_eq($$ select t from unnest(array['Appelle moi avant', 'appele-moi svp', 'J''attends votre appel', 'J''aimerais que vous me rappeliez', 'Un appel avant livraison svp', 'klemni 9bal', 'kalamni', 'pouvez-vous me rappeler ?',
+    'J''ai essayé de vous appeler', 'Je vais vous rappeler demain', 'Merci pour votre appel', 'J''ai reçu un appel de vous', 'Je vous appelle moi-même', 'Ne m''appelle pas', 'Ce n''est pas la peine que vous m''appeliez']) with ordinality u(t, n)
+    where private.demande_un_appel(t) order by n $$,
+  $$ values ('Appelle moi avant'), ('appele-moi svp'), ('J''attends votre appel'), ('J''aimerais que vous me rappeliez'), ('Un appel avant livraison svp'), ('klemni 9bal'), ('kalamni'), ('pouvez-vous me rappeler ?') $$,
+  'comme on l''écrit au téléphone ; et quand c''est lui qui appelle, il ne demande rien');
+select results_eq($$ select t from unnest(array['Appelez avant de passer svp', 'La sonnette ne marche pas, appelez en bas de l''immeuble.', 'Le livreur doit m''appeler avant', 'Sonnette en panne. Appelez-moi', 'Appelle moi quand tu arrives', 'Un appel avant la livraison svp',
+    'Appelez-moi', 'Appelez-moi le matin', 'C''est un cadeau : appelez-moi. Livrer après la rupture du jeûne', 'Appelez avant d''expédier', 'Appelez-moi avant, et livrez après 17 h', 'Appelez-moi pour la taille. Et appelez avant de passer', 'Bonjour']) with ordinality u(t, n)
+    where private.appel_en_livrant(t) order by n $$,
+  $$ values ('Appelez avant de passer svp'), ('La sonnette ne marche pas, appelez en bas de l''immeuble.'), ('Le livreur doit m''appeler avant'), ('Sonnette en panne. Appelez-moi'), ('Appelle moi quand tu arrives'), ('Un appel avant la livraison svp') $$,
+  'l''appel du livreur, en arrivant : pas celui de la boutique');
+
 -- ---------------------------------------------------------------------
 -- Un message que personne n'a lu
 -- ---------------------------------------------------------------------
@@ -80,6 +91,15 @@ select pg_temp.commande('{"consigne": "Appeler Karim avant de passer"}');
 select is(pg_temp.resume(), 'appel : C''est un cadeau : appelez-moi. (appelé) (au livreur)', 'et ce que le livreur en sait');
 select pg_temp.commande('{"note": "Je suis chez moi après 16 h.", "consigne": null}');
 select is(pg_temp.resume(), 'rien', 'une note qui ne demande pas d''appel ne dit rien ici');
+-- L'appel du livreur : sa note est sur l'étiquette, il n'y a rien à faire avant de partir.
+select pg_temp.commande('{"note": "Appelez avant de passer svp"}');
+select is(pg_temp.resume(), 'appel : Appelez avant de passer svp (appelé) (au livreur)', 'sa note va au livreur : le bouton n''a pas à dire « quand même »');
+select public.gestion_note_livreur(tests.id('A'), pg_temp.num(), false);
+select is(pg_temp.resume(), 'appel : Appelez avant de passer svp (appelé)', 'la note ôtée du colis : le livreur ne le sait plus');
+select public.gestion_note_livreur(tests.id('A'), pg_temp.num(), true);
+select pg_temp.commande('{"consigne": "Livrer au gardien"}');
+select is(pg_temp.resume(), 'appel : Appelez avant de passer svp (appelé)', 'une consigne la remplace, sans l''appel : il ne le sait pas non plus');
+select pg_temp.commande('{"note": "Je suis chez moi après 16 h.", "consigne": null}');
 -- Ses derniers mots : il a écrit depuis, on lui a répondu sans l'appeler.
 select tests.connecte('client_a');
 select is(pg_temp.dit('message', 'Oui. Appelez-moi après 17 h.'), 'ok', 'il demande un appel après 17 h');

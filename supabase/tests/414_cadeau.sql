@@ -79,6 +79,25 @@ select is((select pg_temp.fiche(numero) ->> 'note_client' from c414 where cle = 
 select lives_ok($$ select public.gestion_note_livreur(tests.id('A'), (select numero from c414 where cle = 'offert'), true) $$, 'et se remet');
 select is(tests.indice($$ select public.gestion_note_livreur(tests.id('A'), (select numero from c414 where cle = 'normal'), false) $$), 'note', 'pas de note : rien à ôter');
 
+-- « Ajouter à ce que lit le livreur » : son message part, la note gardée pour la boutique ne revient pas avec lui.
+select public.gestion_note_livreur(tests.id('A'), (select numero from c414 where cle = 'offert'), false);
+reset role;
+create function pg_temp.ecrit(p_cle text, p_mot text) returns void language sql security definer as $$
+  insert into public.commande_demandes (id, boutique_id, commande_id, genre, message)
+  select tests.nouvel_id(p_cle), tests.id('A'), c.id, 'message', p_mot from c414 q join public.commandes c on c.boutique_id = tests.id('A') and c.numero = q.numero where q.cle = 'offert' $$;
+create function pg_temp.consigne(p_numero text) returns text language sql security definer as $$ select consigne_livreur from public.commandes where boutique_id = tests.id('A') and numero = p_numero $$;
+create function pg_temp.sans_consigne(p_numero text) returns void language sql security definer as $$ update public.commandes set consigne_livreur = null where boutique_id = tests.id('A') and numero = p_numero $$;
+select tests.connecte('proprio_a');
+select pg_temp.ecrit('mot_1', 'Le portail est bleu.');
+select public.gestion_demande_vue(tests.id('A'), tests.id('mot_1'), true);
+select is((select pg_temp.consigne(numero) from c414 where cle = 'offert'), 'Le portail est bleu.', 'son message va au livreur, sans la note qu''on lui avait ôtée');
+select pg_temp.sans_consigne((select numero from c414 where cle = 'offert'));
+select public.gestion_note_livreur(tests.id('A'), (select numero from c414 where cle = 'offert'), true);
+select pg_temp.ecrit('mot_2', 'Sonnez deux fois.');
+select public.gestion_demande_vue(tests.id('A'), tests.id('mot_2'), true);
+select is((select pg_temp.consigne(numero) from c414 where cle = 'offert'), 'C''est un cadeau, ne lui dites pas le prix · Sonnez deux fois.', 'une note qu''il lit déjà : le message la suit');
+select pg_temp.sans_consigne((select numero from c414 where cle = 'offert'));
+
 -- ---------------------------------------------------------------------
 -- Un échange part chez la même personne : il reste un cadeau
 -- ---------------------------------------------------------------------

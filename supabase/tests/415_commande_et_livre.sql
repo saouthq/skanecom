@@ -161,6 +161,23 @@ update public.soldes set lancees_le = now() - interval '3 hours', fin = now() - 
 select tests.connecte('proprio_a');
 select is((select s ->> 'vendues' from jsonb_array_elements(public.gestion_soldes(tests.id('A')) -> 'soldes') s where s ->> 'nom' = 'Saisie'), '0', 'vendue après la fin promise, avant le passage de la tâche : pas une vente de l''opération');
 
+-- Une commande de la promotion, changée après : l'article ajouté au prix plein n'est pas une vente de la promotion.
+reset role;
+update public.soldes set lancees_le = now() - interval '3 days', fin = now() - interval '1 day', terminees_le = now() - interval '1 day' where boutique_id = tests.id('A') and nom = 'Échange';
+select tests.connecte('proprio_a');
+select tests.vend('suivie', 'pull', 1, 95000, '{}', 'domicile');
+reset role;
+update public.commandes set created_at = now() - interval '2 days' where id = (select id from n where qui = 'suivie');
+update public.commande_lignes set created_at = now() - interval '2 days', prix_unitaire_millimes = 76000, total_ligne_millimes = 76000 where commande_id = (select id from n where qui = 'suivie');
+update public.commandes set sous_total_millimes = 76000, total_millimes = 76000 where id = (select id from n where qui = 'suivie');
+create function tests.apres() returns text language sql stable as $$
+  select concat_ws(' ', s ->> 'vendues', s ->> 'ventes_millimes') from jsonb_array_elements(public.gestion_soldes(tests.id('A')) -> 'soldes') s where s ->> 'nom' = 'Échange' $$;
+grant execute on function tests.apres() to authenticated;
+select tests.connecte('proprio_a');
+select is(tests.apres(), '1 76000', 'un pull vendu pendant la promotion');
+select public.gestion_modifier_commande(tests.id('A'), tests.n('suivie'), jsonb_build_array(jsonb_build_object('variante_id', tests.id('pull'), 'quantite', 1), jsonb_build_object('variante_id', tests.id('robe'), 'quantite', 1)), false, 161000);
+select is(tests.apres(), '1 76000', 'une robe ajoutée le lendemain de la fin, à 85 : la promotion n''a toujours vendu que le pull');
+
 -- La mécanique reste fermée.
 select is((select count(*)::integer from pg_proc p join pg_namespace x on x.oid = p.pronamespace where x.nspname = 'private' and p.proname = 'part_gardee'
             and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('service_role', p.oid, 'execute'))), 0, 'la part gardée ne s''appelle pas de dehors');

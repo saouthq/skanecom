@@ -6,7 +6,7 @@
 begin;
 \ir outils.psql
 
-select plan(71);
+select plan(74);
 
 create temp table n (qui text primary key, numero text, id uuid);
 grant all on n to authenticated, anon, service_role;
@@ -162,7 +162,19 @@ select is(tests.change('lina', 'robe_m 3 pull 1'), 'vu 290500 0 0 290500 | 1 Pul
 -- Le pack « Tenue » : une robe et un foulard, 90
 -- ---------------------------------------------------------------------
 select is(tests.change('tenue', 'robe_s 1 foulard 1 pull 1'), 'vu 142000 8000 0 150000 | 1 Foulard 30583 convenu, 1 Pull 52000 jour, 1 Robe S 59417 convenu', 'le pack coupé depuis : ses 90 restent convenus');
+select is(tests.change('tenue', 'robe_s 1 jour foulard 1 jour'), 'vu 90000 8000 0 98000 | 1 Foulard 30583 convenu, 1 Robe S 59417 convenu', 'le prix du jour demandé, et il est plus haut que dans le pack : rien ne monte');
 select is(tests.change('tenue', 'robe_m 1 foulard 1'), 'vu 90000 8000 0 98000 | 1 Foulard 30583 convenu, 1 Robe M 59417 convenu', 'même en changeant de taille');
+reset role;
+update public.variantes set prix_millimes = 50000 where id = tests.id('robe_s');
+select tests.connecte('confirm_a');
+select is(tests.change('tenue', 'robe_s 1 jour foulard 1'), 'vu 80583 8000 0 88583 | 1 Foulard 30583 convenu, 1 Robe S 50000 jour', 'la robe tombée à 50 : le foulard garde ce que le pack lui avait ôté');
+reset role;
+update public.variantes set prix_millimes = 64000 where id = tests.id('robe_s');
+select tests.connecte('confirm_a');
+select is(tests.change('tenue', 'robe_s 1 jour foulard 1'), 'vu 90000 8000 0 98000 | 1 Foulard 30583 convenu, 1 Robe S 59417 convenu', 'à 64, moins que ses 68 mais plus que dans le pack : son prix convenu');
+reset role;
+update public.variantes set prix_millimes = 85000 where id = tests.id('robe_s');
+select tests.connecte('confirm_a');
 select is(tests.change('tenue', 'robe_s 1'), 'vu 68000 8000 0 76000 | 1 Robe S 68000 convenu', 'le foulard retiré : plus de pack, la robe à son prix de ce jour-là');
 reset role;
 update public.lots set actif = true;

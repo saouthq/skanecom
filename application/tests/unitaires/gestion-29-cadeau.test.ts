@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { notesARelire, noteLue, quiEcrit, surLEtiquette, versBordereaux } from "@/lib/gestion/cadeau";
+import { consigneDeDepart, notesARelire, noteLue, quiEcrit, surLEtiquette, versBordereaux } from "@/lib/gestion/cadeau";
 import { messagesTournee, type ColisTournee } from "@/lib/gestion/tournee";
 import { fr } from "@/lib/i18n/fr";
 
@@ -33,6 +33,13 @@ describe("ce qui se lit sur le colis", () => {
   test("avant d'imprimer, on relit les notes : pas celles des cadeaux, ni celles qu'une consigne remplace", () => {
     const toutes = [{ n: 1, ...karim }, { n: 2, ...karim, note_au_livreur: false }, { n: 3, ...karim, cadeau: true }, { n: 4, ...karim, consigne: "x" }, { n: 5 }];
     expect(notesARelire(toutes).map((x) => x.n)).toEqual([1, 2]);
+  });
+
+  test("« Dire quelque chose au livreur » part de ce qu'il lit déjà, jamais d'une note gardée pour la boutique", () => {
+    expect(consigneDeDepart(karim)).toBe(karim.note_client);
+    expect(consigneDeDepart({ ...karim, note_au_livreur: false })).toBe("");
+    expect(consigneDeDepart({ ...karim, consigne: "Sonner.", note_au_livreur: false })).toBe("Sonner.");
+    expect(consigneDeDepart({ note_client: null, consigne: null })).toBe("");
   });
 
   test("la note est de qui a commandé, pas de la personne qui reçoit", () => {

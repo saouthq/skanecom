@@ -23,6 +23,9 @@ select is(pg_temp.h('Appelez-moi avant, et livrez après 17 h'), '-', 'ni celle-
 select is(pg_temp.h('Ne m''appelez pas après 20 h'), '-', '« pas après » : le matin convient');
 select is(pg_temp.h('Appelez avant 18h svp, je travaille à l''hôpital'), '-', '« avant 18 h » : tout de suite');
 select is(pg_temp.h('Appelez au 21 655 212'), '-', 'un numéro n''est pas une heure');
+select is(pg_temp.h('Appelez dès 7h, je pars tôt') || ' ' || pg_temp.h('Appelez à partir de 7 h 30') || ' ' || pg_temp.h('Appelez à partir de 5 h'), '07:00 07:30 17:00', '« dès 7 h » est le matin, « à partir de 5 h » l''après-midi');
+select is(pg_temp.h('Appelez-moi à 17 h') || ' ' || pg_temp.h('Appelle-moi plutôt vers 18h30') || ' ' || pg_temp.h('Appelez-nous svp entre 17h et 19h') || ' ' || pg_temp.h('Un coup de fil à 12 h svp'), '17:00 18:30 17:00 12:00', 'une heure dite juste après « appelez »');
+select is(pg_temp.h('Appelez-moi jusqu''à 17 h') || pg_temp.h('Appelez-moi avant 17h') || pg_temp.h('Appelez-moi, je finis à 17 h') || pg_temp.h('Ne m''appelez pas à 13 h') || pg_temp.h('Appelez, livraison à 17 h') || pg_temp.h('Appelez-moi à 2 minutes de chez moi'), '------', 'jamais une heure qui dit autre chose');
 select is(pg_temp.h(null), '-', 'rien d''écrit');
 select is(pg_temp.h('L''appeler ce soir après 17 h, comme il l''a demandé.', false) || pg_temp.h('Après 17 h', false) || pg_temp.h('Livrer après 17 h', false), '17:0017:00-', 'la note de l''équipe : le mot « appeler » n''y est pas toujours');
 
