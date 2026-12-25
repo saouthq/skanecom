@@ -1,4 +1,4 @@
-import { messageReglement } from "@/lib/gestion/reglements";
+import { messageDejaPaye, messageReglement } from "@/lib/gestion/reglements";
 import { lisReglement } from "@/lib/reglement";
 import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session";
 import { memeOrigine, vers, versAvecErreur } from "@/lib/console/http";
@@ -246,7 +246,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
         ...base, p_moyen: texte("paye_par"), p_montant_attendu: sommeVue(texte("montant")), p_recu_le: texte("recu_le"),
         p_reference: texte("paye_par") === "especes" ? null : texte("paye_reference"), p_lieu: texte("caisse"), p_cle: texte("cle"),
       });
-      if (error) return versAvecErreur(`${fiche}#deja-paye`, messageReglement(error.hint === "echeance" ? "echeance_avance" : error.hint, error.message));
+      if (error) return versAvecErreur(`${fiche}#deja-paye`, messageDejaPaye(error.hint, error.message));
       fait = (data as { partie: boolean }).partie ? "deja-paye-parti" : "deja-paye";
       break;
     }
@@ -256,17 +256,19 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       const { data, error } = await sb.rpc("gestion_annuler_reglement", {
         p_boutique_id: boutique.boutique_id, p_reglement_id: texte("reglement"), p_motif: texte("motif"), ...(rendu ? { p_par: texte("par"), p_lieu: texte("caisse") } : {}),
       });
-      if (error) return versAvecErreur(`${fiche}#deja-paye`, messageReglement(error.hint, error.message));
-      const r = data as { a_payer?: boolean; partie?: boolean };
-      fait = r.partie ? "deja-paye-defait-parti" : r.a_payer ? "deja-paye-a-la-remise" : "deja-paye-defait";
-      break;
+      // Défait à l'instant (un double clic, un collègue) : c'est fait, une fois.
+      if (error?.hint === "reglement") { fait = "deja-defait"; break; }
+      if (error) return versAvecErreur(`${fiche}#deja-paye`, messageDejaPaye(error.hint, error.message));
+      const r = data as { a_payer?: boolean; partie?: boolean; skanfact?: boolean };
+      return vers(`${fiche}?fait=${r.partie ? "deja-paye-defait-parti" : r.a_payer ? "deja-paye-a-la-remise" : "deja-paye-defait"}${r.skanfact ? "&skanfact=1" : ""}`);
     }
     case "rendre-avance": {
       // Annulée, refusée, ou devenue moins chère : ce qu'il avait payé d'avance, rendu.
-      const { error } = await sb.rpc("gestion_rendre_avance", { ...base, p_montant_attendu: sommeVue(texte("montant")), p_par: texte("par"), p_lieu: texte("caisse") });
+      const { data, error } = await sb.rpc("gestion_rendre_avance", { ...base, p_montant_attendu: sommeVue(texte("montant")), p_par: texte("par"), p_lieu: texte("caisse") });
       // Rendu à l'instant (un double clic, un collègue) : c'est fait, une fois.
       if (error?.hint === "deja") fait = "deja-rendu";
-      else if (error) return versAvecErreur(`${fiche}#deja-paye`, messageReglement(error.hint, error.message));
+      else if (error) return versAvecErreur(`${fiche}#deja-paye`, messageDejaPaye(error.hint, error.message));
+      else if ((data as { reste_millimes?: number }).reste_millimes) fait = "rendre-avance-reste";
       break;
     }
     case "geste-en-route": {

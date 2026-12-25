@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import type { CommandeSuivie } from "@/lib/commande";
 import { messageFacture } from "@/lib/gestion/factures";
 import { messageConfirmation, messagePrete } from "@/lib/gestion/libelles";
-import { messageReglement } from "@/lib/gestion/reglements";
+import { messageDejaPaye, messageReglement } from "@/lib/gestion/reglements";
 import { phraseRecu } from "@/lib/gestion/recu";
 import { phrasePaiement, type ContenuFacture } from "@/lib/factures";
 import { fr } from "@/lib/i18n/fr";
@@ -66,6 +66,16 @@ describe("payée avant la remise, en mots", () => {
     expect(messageReglement("echeance_avance", "")).toContain("« Règlement »");
     expect(messageReglement("change", "La somme a changé : 55,000 TND à payer maintenant. Relisez la commande")).toBe("La somme a changé : 55,000 TND à payer maintenant. Relisez la commande.");
   });
+});
+
+test("les refus de ce geste : la carte, jamais la traite ; et qui encaisse n'est pas que la direction", () => {
+  expect(messageDejaPaye("moyen", "Rien à rendre sur une carte : il n'avait pas payé par carte")).toBe("Rien à rendre sur une carte : il n'avait pas payé par carte.");
+  expect(messageDejaPaye("deja", "La commande DAR-1 : il n'y a plus rien à payer")).toBe("La commande DAR-1 : il n'y a plus rien à payer.");
+  expect(messageDejaPaye("role", "Action réservée à l'équipe de la boutique (proprietaire, admin)")).toBe("Ce geste est à qui a noté ce paiement, ou à la direction.");
+  expect(messageDejaPaye("echeance", "")).toContain("« Règlement »");
+  expect(messageDejaPaye("lieu", "")).toContain("caisse");
+  // Une page renvoyée après coup : le paiement a été défait depuis.
+  expect(messageDejaPaye("defait", "Ce paiement avait été noté, puis défait. Rechargez la page pour en noter un autre")).toContain("puis défait");
 });
 
 describe("un cadeau, et « c'est moi qui paie »", () => {

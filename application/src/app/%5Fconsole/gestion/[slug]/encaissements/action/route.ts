@@ -87,7 +87,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const refuse = (indice: string | undefined, m: string) => versAvecErreur(`${retour}#${ancre}`, messageReglement(indice, m), retour === page ? suite : undefined);
     if (texte("geste") === "annuler_reglement") {
       const { data, error } = await sb.rpc("gestion_annuler_reglement", { p_boutique_id: boutique.boutique_id, p_reglement_id: texte("reglement"), p_motif: texte("motif") ?? "erreur" });
-      if (error) return refuse(error.hint, error.message);
+      // (« reglement » : déjà annulé, d'un double clic ou par un collègue)
+      if (error) return refuse(error.hint === "reglement" ? "reglement_annule" : error.hint, error.message);
       const r = data as { montant_millimes: number; skanfact: boolean };
       return vers(`${retour}?fait=regle_annule&montant=${r.montant_millimes}${r.skanfact ? "&skanfact=1" : ""}${retour === page ? ici : ""}#${ancre}`);
     }

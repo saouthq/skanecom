@@ -49,7 +49,8 @@ export type ReglementDeCommande = {
   /** Ce qui a été déduit de sa dette ici ; et ce qui lui a été rendu, sorti de la caisse, viré ou en avoir. */
   deduit_millimes: number; rendu_millimes: number;
   regle_millimes: number; reste_millimes: number | null; retard_jours: number | null;
-  reglements: (ReglementRecu & { entier_millimes: number; de_moi?: boolean; rendu_par?: MoyenRecu | null; lieu?: string | null })[];
+  reglements: (ReglementRecu & { entier_millimes: number; de_moi?: boolean; rendu_par?: MoyenRecu | null; lieu?: string | null;
+    /** Quand il a été noté (l'heure : avant ou après le départ du colis). */ note_le?: string })[];
 };
 /** Ce qu'un client doit, livré (private.du_par_client). */
 export type Du = { du_millimes: number; retard_millimes: number; commandes: number };
@@ -169,4 +170,12 @@ export function messageReglement(indice: string | undefined, message: string): s
   // « Il a déjà payé » : les mêmes refus, avec la phrase de la base quand elle dit mieux.
   // « trop » et « change » portent un montant ou une raison : la phrase de la base.
   return (indice && MESSAGES[indice]) || (message ? `${message}.` : "L'enregistrement a échoué.");
+}
+
+/** Les refus d'« Il a déjà payé » : la base dit mieux les moyens (la carte, jamais la traite) et ce qu'il reste ; et qui encaisse
+ *  au magasin n'est pas seulement la direction. */
+export function messageDejaPaye(indice: string | undefined, message: string): string {
+  if (indice === "role") return "Ce geste est à qui a noté ce paiement, ou à la direction.";
+  if (indice === "moyen" || indice === "deja") return messageReglement(undefined, message);
+  return messageReglement(indice === "echeance" ? "echeance_avance" : indice, message);
 }

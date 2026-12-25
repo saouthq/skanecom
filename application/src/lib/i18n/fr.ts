@@ -1395,7 +1395,7 @@ export const fr = {
         connexion: "Cette commande est celle d'un compte : connectez-vous pour l'annuler.",
         confirmee: "La boutique vient de la confirmer : pour l'annuler maintenant, écrivez-lui ou appelez-la.",
         reglage: "Pour l'annuler, écrivez à la boutique ou appelez-la.",
-        payee: "Payée en ligne : écrivez à la boutique pour l'annuler et être remboursé.",
+        payee: "Elle est déjà payée : écrivez à la boutique pour l'annuler et être remboursé.",
         anonyme: "Votre session a expiré : reconnectez-vous pour l'annuler.",
         introuvable: "Cette commande n'est pas trouvée.",
         essais: "Trop d'essais : réessayez dans une heure, ou appelez la boutique.",

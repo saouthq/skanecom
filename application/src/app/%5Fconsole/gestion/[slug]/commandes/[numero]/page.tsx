@@ -75,7 +75,7 @@ import { enChemin, type EtatEchange } from "@/lib/gestion/echange";
 import { contactChange } from "@/lib/contact-change";
 import { PEUT_SAISIR } from "@/lib/gestion/saisie";
 import { factureDAbord, factureGarde } from "@/lib/gestion/facture-ou";
-import { totalDuBordereau, type PrixEnRoute } from "@/lib/gestion/geste-en-route";
+import { aDireAuLivreur, direAuLivreur, type PrixEnRoute } from "@/lib/gestion/geste-en-route";
 import type { FactureDeCommande } from "@/lib/gestion/factures";
 import { phraseEcheance, type Echeance } from "@/lib/gestion/expiration";
 import { pastilleConfiance, type Confiance } from "@/lib/gestion/clients";
@@ -309,7 +309,9 @@ const FAIT: Record<string, string> = {
   "deja-paye-a-la-remise": "Paiement défait : elle se paie de nouveau à la remise.",
   "deja-paye-defait-parti": "Paiement défait. Le colis est déjà parti : appelez le livreur, il doit encaisser à la livraison.",
   "rendre-avance": "C'est noté : l'argent est rendu au client.",
+  "rendre-avance-reste": "C'est noté : sa carte a repris ce qu'elle avait payé. Le reste est encore à lui rendre, d'une autre façon.",
   "deja-rendu": "C'était déjà noté : l'argent est rendu.",
+  "deja-defait": "Ce paiement était déjà défait : l'écran est à jour.",
   facturation: "C'est noté : la facture sera au nom de la société.",
   reglement: "Règlement enregistré : c'est ce que votre client lira.",
   "facturation-retirer": "C'est noté : la facture sera au nom de la personne qui commande.",
@@ -640,7 +642,11 @@ export default async function FicheCommande({
     ? await sb.rpc("gestion_prix_en_route", { p_boutique_id: boutique.boutique_id, p_numero: f.numero })
     : { data: null };
   const prixEnRoute = lueRemise as PrixEnRoute | null;
-  const surLeBordereau = f.statut === "expediee" && f.mode_livraison === "domicile" && f.mode_paiement === "cod" ? totalDuBordereau(prevenir?.changements, f.expediee_le, f.total_millimes) : null;
+  // Son bordereau est imprimé : un prix changé, un paiement noté ou défait depuis le départ, il ne le sait que si on l'appelle.
+  const payeeAvance = Boolean(f.reglement?.avance);
+  const pourLeLivreur = f.statut === "expediee" && f.mode_livraison === "domicile" && (f.mode_paiement === "cod" || payeeAvance)
+    ? aDireAuLivreur({ total: f.total_millimes, payeeAvance, changements: prevenir?.changements, partieLe: f.expediee_le, recus: reglement?.reglements ?? [] }) : null;
+  const direLivreur = pourLeLivreur ? direAuLivreur(pourLeLivreur, payeeAvance) : null;
 
   const role = boutique.role;
   const maintenant = new Date();
@@ -716,6 +722,7 @@ export default async function FicheCommande({
     : messages.fait === "livrer" && plusTard ? `${retrait ? "Retrait enregistré" : "Livraison enregistrée"}. Son règlement se suit ci-dessous et dans Encaissements.`
     : messages.fait === "comptoir" && plusTard ? "Vente enregistrée : le client est reparti avec ses articles. Son règlement se suit ci-dessous et dans Encaissements."
     : messages.fait === "refuser" && colisEnRetour ? "Refus enregistré. Le colis revient : son stock sera rendu quand vous cliquerez « Colis revenu »."
+    : messages.fait?.startsWith("deja-paye-") && messages.skanfact ? `${FAIT[messages.fait]} Il était déjà parti dans SkanFact : corrigez-le aussi là-bas.`
     : messages.fait ? ((retrait ? FAIT_RETRAIT[messages.fait] : f.cadeau ? FAIT_CADEAU[messages.fait] : undefined) ?? FAIT[messages.fait]) : undefined;
 
   const etapeDefaite = (x: string) => (f.sur_place ? ETAPE_DEFAITE_COMPTOIR[x] : retrait ? ETAPE_DEFAITE_RETRAIT[x] : undefined) ?? ETAPE_DEFAITE[x] ?? x;
@@ -1394,8 +1401,8 @@ export default async function FicheCommande({
                   {f.transporteur ? ` avec ${f.transporteur}` : ""}
                   {f.numero_suivi ? ` · suivi ${f.numero_suivi}` : ""}. {rienAEncaisser ? `${pourquoiRienAEncaisser} : le livreur n'encaisse rien.` : plusTard ? (plusTard.avance ? "Déjà payée : le livreur n'encaisse rien." : "Le livreur n'encaisse rien : elle se règle plus tard.") : payeeEnLigne ? "Déjà payée : le livreur n'encaisse rien." : `Le livreur encaisse ${formatePrix(f.total_millimes)}.`}
                 </p>
-                {surLeBordereau !== null ? (
-                  <p className="bo-geste-dire" role="note"><Icone nom="telephone" taille={16} /> <span><b>Dites-le au livreur : {formatePrix(f.total_millimes)}, plus {formatePrix(surLeBordereau)}.</b> Le prix a changé depuis le départ, son bordereau porte encore l&apos;ancien.</span></p>
+                {direLivreur ? (
+                  <p className="bo-geste-dire" role="note"><Icone nom="telephone" taille={16} /> <span><b>{direLivreur.ordre}</b> {direLivreur.pourquoi}</span></p>
                 ) : null}
                 {aPrevenir(["partie", "retard"])}
                 {peut(role, LIVRER) ? (

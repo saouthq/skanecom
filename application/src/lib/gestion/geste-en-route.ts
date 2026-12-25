@@ -28,6 +28,31 @@ export function totalDuBordereau(changements: ChangementLu[] | null | undefined,
   return premier && premier.total_avant !== total ? premier.total_avant! : null;
 }
 
+type RecuLu = { avance?: boolean; note_le?: string; annule_le: string | null };
+/** Ce que le livreur doit demander, et ce que dit son bordereau, quand les deux ne vont plus ensemble : un prix changé, un
+ *  paiement noté ou défait depuis le départ. null : son bordereau dit juste. */
+export function aDireAuLivreur({ total, payeeAvance, changements, partieLe, recus }: {
+  total: number; payeeAvance: boolean; changements: ChangementLu[] | null | undefined; partieLe: string | null; recus: RecuLu[];
+}): { demande: number; ecrit: number } | null {
+  // (une base d'avant ne dit pas quand un paiement a été noté : on n'affirme rien)
+  if (!partieLe || (payeeAvance && !recus.some((r) => r.note_le))) return null;
+  const depart = Date.parse(partieLe);
+  const payeeAuDepart = recus.some((r) => r.avance && r.note_le && Date.parse(r.note_le) <= depart && (!r.annule_le || Date.parse(r.annule_le) > depart));
+  const ecrit = payeeAuDepart ? 0 : totalDuBordereau(changements, partieLe, total) ?? total;
+  const demande = payeeAvance ? 0 : total;
+  return ecrit === demande ? null : { demande, ecrit };
+}
+
+/** La même chose, en mots : l'ordre à lui donner, puis pourquoi. */
+export function direAuLivreur({ demande, ecrit }: { demande: number; ecrit: number }, payeeAvance: boolean): { ordre: string; pourquoi: string } {
+  const dit = demande === 0
+    ? { ordre: "Dites-le au livreur : rien à demander.", pourquoi: `${payeeAvance ? "C'est payé" : "Le prix a changé"} depuis le départ, son bordereau porte encore ${formatePrix(ecrit)}.` }
+    : ecrit === 0
+      ? { ordre: `Dites-le au livreur : ${formatePrix(demande)} à demander.`, pourquoi: "Son bordereau dit de ne rien demander." }
+      : { ordre: `Dites-le au livreur : ${formatePrix(demande)}, plus ${formatePrix(ecrit)}.`, pourquoi: "Le prix a changé depuis le départ, son bordereau porte encore l'ancien." };
+  return { ordre: typographie(dit.ordre), pourquoi: typographie(dit.pourquoi) };
+}
+
 /** Ce qui se passe quand on enregistre : à dire avant. */
 export function suiteDuGeste({ prenom, total, retrait, echeance, avance }: { prenom: string; total: number; retrait: boolean; echeance: boolean; avance: boolean }): string {
   if (avance) return typographie(`${prenom} a déjà payé ${formatePrix(total)} : ce que vous retirez sera à lui rendre.`);

@@ -54,15 +54,18 @@ function FormPaye({ r, statut, retrait, prenom, jour, action, cle, montant, fact
   );
 }
 
-function CommentRendu({ r, id }: { r: ReglementDeCommande; id: string }) {
-  const parCarte = r.reglements.some((x) => x.moyen === "carte" && !x.annule_le);
+/** Ce que sa carte a payé : c'est tout ce qu'on peut remettre dessus. */
+const parSaCarte = (r: ReglementDeCommande) => r.reglements.filter((x) => x.moyen === "carte" && !x.annule_le).reduce((n, x) => n + x.montant_millimes, 0);
+
+function CommentRendu({ r, id, montant }: { r: ReglementDeCommande; id: string; montant: number }) {
+  const parCarte = parSaCarte(r);
   return (
     <>
       <div className="champ dp-caisse">
         <label htmlFor={id}>Rendu</label>
         <Liste id={id} name="par" defaultValue={parCarte ? "carte" : r.moyen === "virement" ? "virement" : "especes"}>
           <option value="especes">En espèces</option>
-          {parCarte ? <option value="carte">Sur sa carte</option> : null}
+          {parCarte ? <option value="carte">{parCarte < montant ? `Sur sa carte : ${formatePrix(parCarte)}, le reste ensuite` : "Sur sa carte"}</option> : null}
           <option value="virement">Par virement</option>
           <option value="cheque">Par chèque (ou son chèque rendu)</option>
         </Liste>
@@ -114,8 +117,8 @@ export function PanneauDejaPaye({ direction, peutNoter, nomDe, ...f }: Fiche & {
             <form action={action} method="post" className="bo-formulaire">
               <input type="hidden" name="action" value="rendre-avance" />
               <input type="hidden" name="montant" value={aRendre} />
-              <CommentRendu r={r} id="dp-rendu" />
-              <div className="bo-boutons"><button type="submit" className="btn btn-primaire">C&apos;est rendu : {formatePrix(aRendre)}</button></div>
+              <CommentRendu r={r} id="dp-rendu" montant={aRendre} />
+              <div className="bo-boutons"><button type="submit" className="btn btn-primaire">C&apos;est rendu{parSaCarte(r) > 0 && parSaCarte(r) < aRendre ? "" : ` : ${formatePrix(aRendre)}`}</button></div>
             </form>
           ) : null}
         </div>
@@ -148,7 +151,7 @@ export function PanneauDejaPaye({ direction, peutNoter, nomDe, ...f }: Fiche & {
                     <label className="choix-carte"><input type="radio" name="motif" value="rendu" required /> <span><b>Je lui ai rendu l&apos;argent</b><small>Il était bien entré ce jour-là : il ressort aujourd&apos;hui.</small></span></label>
                     {x.moyen === "cheque" && direction ? <label className="choix-carte"><input type="radio" name="motif" value="impaye" required /> <span><b>Son chèque est revenu impayé</b></span></label> : null}
                   </fieldset>
-                  <div className="dp-si-rendu"><CommentRendu r={{ ...r, moyen: x.moyen, reglements: [x] }} id={`dp-d-${x.id}`} /></div>
+                  <div className="dp-si-rendu"><CommentRendu r={{ ...r, moyen: x.moyen, reglements: [x] }} id={`dp-d-${x.id}`} montant={x.montant_millimes} /></div>
                   <p className="aide">{!ouverte ? "La commande est livrée : il vous devra cette somme." : recus.length > 1 ? "Cette somme redevient à payer." : retrait ? "Il paiera en la retirant." : `Le livreur fera payer ${formatePrix(r.total_millimes - r.deduit_millimes)} à la livraison.`}</p>
                   <div className="bo-boutons"><button type="submit" className="btn btn-second">Défaire ce paiement</button></div>
                 </form>

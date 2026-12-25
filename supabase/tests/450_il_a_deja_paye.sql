@@ -179,7 +179,7 @@ select is(tests.indice($$ select public.gestion_rendre_avance(tests.id('A'), pg_
 select is(tests.indice($$ select public.gestion_rendre_avance(tests.id('A'), pg_temp.n('roles'), 40000, 'avoir') $$), 'moyen', 'comment ?');
 select is(tests.indice($$ select public.gestion_rendre_avance(tests.id('A'), pg_temp.n('roles'), 40000, 'carte') $$), 'moyen', 'pas sur une carte');
 select is(public.gestion_rendre_avance(tests.id('A'), pg_temp.n('roles'), 40000, 'especes'), '{"montant_millimes": 40000}'::jsonb, 'rendus en espèces');
-select is(tests.indice($$ select public.gestion_rendre_avance(tests.id('A'), pg_temp.n('roles'), 40000, 'especes') $$), 'change', 'deux appuis : rendus une fois');
+select is(tests.indice($$ select public.gestion_rendre_avance(tests.id('A'), pg_temp.n('roles'), 40000, 'especes') $$), 'deja', 'deux appuis : rendus une fois');
 select is(public.gestion_reglements_dus(tests.id('A')) -> 'a_rendre', '[]'::jsonb, 'plus rien à rendre');
 select is((select sum((x ->> 'montant')::bigint) from jsonb_array_elements(tests.le(pg_temp.n('roles'))) x where x ->> 'motif' = 'rendu'), 40000::numeric, 'les 40 sont notés rendus');
 insert into n select 'porte', pg_temp.commande();
