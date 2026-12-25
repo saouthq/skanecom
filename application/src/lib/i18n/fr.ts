@@ -2700,7 +2700,7 @@ export const fr = {
         sujet: (numero: string, marque: string) => `Votre commande ${numero} a changé — ${marque}`,
         apercu: "Voici ce que la boutique a changé.",
         titre: "Votre commande a changé",
-        texte: (numero: string, marque: string) => `${marque} a modifié votre commande ${numero}. Voici ce qui a changé, puis la commande telle qu'elle est maintenant. Ce n'est pas ce que vous aviez demandé ? Dites-le-nous avant qu'elle parte.`,
+        texte: (numero: string, marque: string, partie: boolean) => `${marque} a modifié votre commande ${numero}. Voici ce qui a changé, puis la commande telle qu'elle est maintenant. Ce n'est pas ce que vous aviez demandé ? Dites-le-nous ${partie ? "tout de suite" : "avant qu'elle parte"}.`,
         encart: "Ce qui a changé",
         quoi: { adresse: "Adresse", contact: "Contact", articles: "Articles", magasin: "Magasin", livraison: "Livraison", prix: "Prix" } as Record<string, string>,
         /** Il l'a corrigée lui-même : une confirmation ; et du suivi par numéro, une alerte s'il n'y est pour rien (H007). */
@@ -3200,7 +3200,7 @@ export const fr = {
         envoyer: "Demander l'échange",
       },
       /** Au suivi, avant d'envoyer : ce que la boutique et le client en sauront. */
-      sansCompte: "Vous n'êtes pas connecté : la boutique le voit, et vérifie avec le numéro de la commande avant d'agir.",
+      sansCompte: "Vous écrivez sans vous connecter : la boutique le voit, et vérifie avec le numéro de la commande avant d'agir.",
       enCours: "Envoi…",
       annuler: "Fermer",
       refus: {

@@ -120,7 +120,7 @@ export default async function Merci({ params, searchParams }: {
       </a>
     </p>
   ) : (
-    <CorrigerApresAchat numero={commande.numero} retrait={retrait} convenu={Boolean(commande.reglement)} adresse={champsDe({ nom: commande.contact.nom, telephone: commande.contact.telephone, recoit_nom: l.nom, recoit_telephone: l.telephone,
+    <CorrigerApresAchat numero={commande.numero} retrait={retrait} convenu={Boolean(commande.reglement)} luiPaie={commande.cadeau_je_paie} adresse={champsDe({ nom: commande.contact.nom, telephone: commande.contact.telephone, recoit_nom: l.nom, recoit_telephone: l.telephone,
       ligne1: l.ligne1, ligne2: l.ligne2, ville: l.ville, gouvernorat: l.gouvernorat_code, code_postal: l.code_postal })} />
   );
 

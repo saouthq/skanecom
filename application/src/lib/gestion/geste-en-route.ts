@@ -49,7 +49,7 @@ export function direAuLivreur({ demande, ecrit }: { demande: number; ecrit: numb
     ? { ordre: "Dites-le au livreur : rien à demander.", pourquoi: `${payeeAvance ? "C'est payé" : "Le prix a changé"} depuis le départ, son bordereau porte encore ${formatePrix(ecrit)}.` }
     : ecrit === 0
       ? { ordre: `Dites-le au livreur : ${formatePrix(demande)} à demander.`, pourquoi: "Son bordereau dit de ne rien demander." }
-      : { ordre: `Dites-le au livreur : ${formatePrix(demande)}, plus ${formatePrix(ecrit)}.`, pourquoi: "Le prix a changé depuis le départ, son bordereau porte encore l'ancien." };
+      : { ordre: `Dites-le au livreur : ${formatePrix(demande)}, et non plus ${formatePrix(ecrit)}.`, pourquoi: "Le prix a changé depuis le départ, son bordereau porte encore l'ancien." };
   return { ordre: typographie(dit.ordre), pourquoi: typographie(dit.pourquoi) };
 }
 

@@ -67,9 +67,11 @@ export function champRefuse(raison: RaisonCorrection): keyof ChampsCorrection | 
 }
 
 /** Le nouveau total, et qui le règle (alpha, clients N082). `connu` : on sait qui reçoit (pas au
- *  suivi sans compte, qui ne montre pas l'adresse). `convenu` : un virement, une échéance ; celui qui reçoit le colis ne paie alors rien au livreur. */
-export function phraseNouveauTotal(total: number, c: { connu: boolean; autre: boolean; convenu: boolean }): string {
+ *  suivi sans compte, qui ne montre pas l'adresse). `convenu` : un virement, une échéance ; celui qui reçoit le colis ne paie alors rien au livreur.
+ *  `luiPaie` : un cadeau, « C'est moi qui paie » coché à la commande ; il paie avant l'envoi (clients N074). */
+export function phraseNouveauTotal(total: number, c: { connu: boolean; autre: boolean; convenu: boolean; luiPaie?: boolean }): string {
   const prix = formatePrix(total);
   if (!c.connu || total === 0) return t.corriger.totalPasse(prix);
+  if (c.luiPaie && !c.convenu) return t.cadeau.suiteJePaie(prix);
   return c.autre && !c.convenu ? t.recoit.paie(prix) : t.corriger.nouveauTotal(prix);
 }

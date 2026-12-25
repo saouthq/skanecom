@@ -41,6 +41,9 @@ test("le nouveau total dit qui le règle ; un virement convenu n'est jamais pay�
   expect(dit(238_550)).toBe("Vous paierez 238,550 TND.");
   expect(dit(238_550, { autre: true })).toBe("La personne qui reçoit paiera 238,550 TND au livreur.");
   expect(dit(238_550, { autre: true, convenu: true })).toBe("Vous paierez 238,550 TND.");
+  // « C'est moi qui paie », coché à la commande : on lui annonçait que la personne qui reçoit paierait (clients N074 et N082).
+  expect(dit(33_500, { autre: true, luiPaie: true })).toBe("Vous payez 33,500 TND avant l'envoi : passez à la boutique, ou attendez son appel pour convenir du moyen.");
+  expect(dit(33_500, { autre: true, luiPaie: true, convenu: true })).toBe("Vous paierez 33,500 TND.");
   // Au suivi sans compte, on ne sait pas qui reçoit ; un avoir qui couvre tout ne laisse rien à payer.
   expect(dit(238_550, { connu: false })).toBe("Le total passe à 238,550 TND.");
   expect(dit(0, { autre: true })).toBe("Le total passe à 0,000 TND.");

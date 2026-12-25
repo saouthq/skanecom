@@ -49,7 +49,7 @@ describe("ce que le livreur ne sait que si on l'appelle", () => {
     expect(dit(0, 40000, true)).toBe("Dites-le au livreur : rien à demander. C'est payé depuis le départ, son bordereau porte encore 40,000 TND.");
     expect(dit(0, 40000)).toBe("Dites-le au livreur : rien à demander. Le prix a changé depuis le départ, son bordereau porte encore 40,000 TND.");
     expect(dit(40000, 0)).toBe("Dites-le au livreur : 40,000 TND à demander. Son bordereau dit de ne rien demander.");
-    expect(dit(328000, 338000)).toBe("Dites-le au livreur : 328,000 TND, plus 338,000 TND. Le prix a changé depuis le départ, son bordereau porte encore l'ancien.");
+    expect(dit(328000, 338000)).toBe("Dites-le au livreur : 328,000 TND, et non plus 338,000 TND. Le prix a changé depuis le départ, son bordereau porte encore l'ancien.");
   });
 });
 

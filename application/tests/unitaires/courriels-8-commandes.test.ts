@@ -666,6 +666,9 @@ describe("ce qui suit la commande (…_demandes_client, …_client_prevenu, …_
     expect(t).toContain("Magasin : Sfax");
     expect(t).toContain("Total : 274,000 TND → 280,000 TND");
     expect(courrielCommande(maymar, du("modifiee"), liens).texte).not.toContain("→");
+    // Une remise accordée colis en route : « avant qu'elle parte » viendrait trop tard (alpha, Nadia N115).
+    expect(courrielCommande(maymar, du("modifiee", { statut: "confirmee" }), liens).texte).toContain("Dites-le-nous avant qu'elle parte.");
+    expect(courrielCommande(maymar, du("modifiee", { statut: "expediee" }), liens).texte).toContain("Ce n'est pas ce que vous aviez demandé ? Dites-le-nous tout de suite.");
   });
   test("corrigée par lui : une confirmation ; depuis le suivi par numéro, une alerte (bêta, Hajer H007)", () => {
     const m = (voie: string, suite: object[] = []) => courrielCommande(maymar, du("modifiee", {}, { detail: [

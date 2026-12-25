@@ -1,7 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ResumeCommande } from "@/components/Compte";
 import { consigneDeDepart, notesARelire, noteLue, quiEcrit, surLEtiquette, versBordereaux } from "@/lib/gestion/cadeau";
 import { messagesTournee, type ColisTournee } from "@/lib/gestion/tournee";
 import { fr } from "@/lib/i18n/fr";
+import { Cadeau } from "@/app/%5Fconsole/gestion/[slug]/commandes/[numero]/Cadeau";
 
 /* Un cadeau : ce que lit la personne qui reçoit, et ce que lit le livreur (alpha, Nadia N106). */
 
@@ -88,5 +92,30 @@ describe("ce que lit qui commande pour une autre personne", () => {
   test("après : la même chose, et son mot tel qu'il l'a écrit", () => {
     expect(fr.recoit.suitePaie("30,500 TND")).toContain("règle 30,500 TND en espèces au livreur");
     expect(lu(fr.cadeau.merciMot("Joyeux Aïd Rim. Karim"))).toBe("Votre mot : « Joyeux Aïd Rim. Karim »");
+  });
+});
+
+/* « C'est moi qui paie » et « Il a déjà payé », ensemble (alpha, clients N074, Nadia N113). */
+describe("un cadeau que l'acheteur paie lui-même", () => {
+  const carte = (x: Partial<Parameters<typeof Cadeau>[0]>) => lu(renderToStaticMarkup(createElement(Cadeau, { action: "/a", cadeau: true, mot: null, jePaie: null, aEncaisser: true, recu: "/r", parLivreur: true, parti: false, peutChanger: true, ...x })).replaceAll("&#x27;", "'"));
+
+  test("la fiche : le livreur n'a un montant à lire que s'il encaisse", () => {
+    expect(carte({})).toContain("Le livreur lit le montant sur sa tournée.");
+    const payee = carte({ aEncaisser: false });
+    expect(payee).toContain("Le livreur n'a rien à demander.");
+    expect(payee).not.toContain("montant sur sa tournée");
+    expect(carte({ cadeau: false })).toContain("Le livreur aura le montant sur sa tournée.");
+    expect(carte({ cadeau: false, aEncaisser: false })).not.toContain("montant sur sa tournée");
+  });
+
+  test("la fiche ne suppose pas que c'est un homme", () => {
+    expect(carte({ jePaie: "Sonia" })).toContain("Sonia l'a coché et veut payer avant l'envoi");
+  });
+
+  test("« Mes commandes » et le suivi lui rappellent qu'il paie avant l'envoi, comme la page de fin et l'e-mail", () => {
+    const c = { numero: "CHE-2027-00069", cree_le: "2027-03-01T08:00:00Z", statut: "recue", mode_livraison: "domicile", mode_paiement: "cod", total_millimes: 30_500, lignes: [], autre_recoit: true } as unknown as Parameters<typeof ResumeCommande>[0]["c"];
+    const page = (x: object) => lu(renderToStaticMarkup(createElement(ResumeCommande, { c: { ...c, ...x } })).replaceAll("&#x27;", "'"));
+    expect(page({ je_paie: true })).toContain("Vous payez 30,500 TND avant l'envoi");
+    expect(page({})).not.toContain("avant l'envoi");
   });
 });

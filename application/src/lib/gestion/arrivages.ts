@@ -91,3 +91,10 @@ export function joursAvant(date: string, maintenant: Date = new Date()): number 
   const aujourdhui = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(maintenant);
   return Math.round((Date.parse(`${date.slice(0, 10)}T00:00:00Z`) - Date.parse(`${aujourdhui}T00:00:00Z`)) / 86_400_000);
 }
+
+/** La pastille d'un article à réassortir : quand il arrive ; le jour passé, qu'il se fait attendre. « Arrive le 15 févr. » se
+ *  lisait encore le 1er mars (alpha, dernier tour). */
+export function pastilleArrivage(date: string, maintenant: Date = new Date()): { texte: string; enRetard: boolean } {
+  const enRetard = joursAvant(date, maintenant) < 0;
+  return { texte: enRetard ? `Attendu depuis le ${jourArrivageCourt(date)}` : `Arrive le ${jourArrivageCourt(date)}`, enRetard };
+}
