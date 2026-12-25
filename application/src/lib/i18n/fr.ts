@@ -1579,6 +1579,8 @@ export const fr = {
     } as Record<string, (jour: string) => string>,
     /** Notée livrée par la boutique, et le client dit que non. */
     etatNonRecue: "La boutique l'a notée livrée ; vous lui avez dit ne pas l'avoir reçue.",
+    /** Dit au suivi, sans se connecter : par lui, ou par qui a son numéro et son téléphone (clients N079). */
+    etatNonRecueSuivi: "La boutique l'a notée livrée ; au suivi, ce colis a été dit non reçu.",
     /** Des jours sans nouvelles : la page ne répète plus « la boutique vous appelle » (…_relance_boutique). */
     etatTarde: {
       a_arbitrer: "La boutique tarde à la confirmer.",
@@ -3147,7 +3149,7 @@ export const fr = {
         etape: "Votre commande a changé entre-temps : rechargez la page.",
         delai: "Le délai est passé : écrivez à la boutique ou appelez-la.",
         tot: "C'est trop tôt pour le dire : laissez encore un peu de temps au livreur.",
-        autre: "Vous avez déjà dit que vous n'en voulez plus : écrivez un message.",
+        autre: "« Je n'en veux plus » a déjà été dit : écrivez un message.",
         version: "Cette version vient de partir : choisissez-en une autre, ou écrivez ce que vous aimeriez.",
         contre: "Dites contre quoi : une version, ou quelques mots.",
         mot: "Écrivez votre message.",

@@ -157,6 +157,8 @@ describe("où en est la commande, la même phrase partout", () => {
   test("chaque état a la sienne", () => {
     expect(phraseEtat(commande("livree"))).toBe(fr.compte.etat.livree!);
     expect(phraseEtat(commande("livree", { livree_le: LE, demandes: [{ genre: "non_recue", cree_le: "2026-12-26T09:00:00Z" }] as unknown as CommandeEnEtat["demandes"] }))).toBe(fr.compte.etatNonRecue);
+    // Dit au suivi, sans se connecter : ce n'est pas forcément lui (clients N079).
+    expect(phraseEtat(commande("livree", { livree_le: LE, demandes: [{ genre: "non_recue", voie: "suivi", cree_le: "2026-12-26T09:00:00Z" }] as unknown as CommandeEnEtat["demandes"] }))).toBe("La boutique l'a notée livrée ; au suivi, ce colis a été dit non reçu.");
     expect(phraseEtat(commande("recue", { peut_dire: ["relance"] as unknown as CommandeEnEtat["peut_dire"] }))).toBe(fr.compte.etatTarde.recue!);
     expect(phraseEtat(commande("refusee", { refus_origine: "injoignable" }))).toStartWith("Le livreur n'a pas pu vous joindre.");
     expect(phraseEtat(commande("annulee", { annulation: annulee() }))).toStartWith("Annulée par la boutique le 25 décembre");

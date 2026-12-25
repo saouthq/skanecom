@@ -215,7 +215,7 @@ export const statutDit = (c: { statut: string; mode_livraison?: string | null; r
 export type CommandeEnEtat = NonLivree & Annulee & SuitesClient & { statut: string; mode_livraison: string; livree_le?: string | null; annulation?: AnnulationDite | null };
 /** Où en est la commande, en une phrase : la même dans « Mes commandes », au suivi sans compte et sur la page de fin. */
 export const phraseEtat = (c: CommandeEnEtat, fermee: EtatFermee | null = null): string =>
-  (ditNonRecue(c) ? t.compte.etatNonRecue : undefined)
+  (ditNonRecue(c) ? (c.demandes ?? []).some((d) => d.genre === "non_recue" && !vientDuSuivi(d)) ? t.compte.etatNonRecue : t.compte.etatNonRecueSuivi : undefined)
     ?? etatVitrineFermee(c, fermee)
     ?? (boutiqueTarde(c) ? t.compte.etatTarde[c.statut] : undefined)
     ?? (c.statut === "refusee" ? phraseNonLivree(c) : undefined)

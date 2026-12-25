@@ -17,7 +17,7 @@ export const GROUPES: { cle: Groupe; titre: string; icone: NomIcone; description
   { cle: "commandes", titre: "Commandes", icone: "commandes", description: "Qui peut commander, le code de connexion, la confirmation." },
   { cle: "stock", titre: "Stock et achats", icone: "colis", description: "Lieux de stock, colis refusés, prix d'achat et marges." },
   { cle: "equipe", titre: "Équipe", icone: "equipe", description: "Ce que voit chaque rôle, l'écran d'arrivée." },
-  { cle: "livraison", titre: "Livraison", icone: "camion", description: "Tarifs, zones, gouvernorats, poids, retrait en magasin." },
+  { cle: "livraison", titre: "Livraison", icone: "camion", description: "Tarifs, ouverture du colis, zones, gouvernorats, poids, retrait en magasin." },
   { cle: "paiement", titre: "Paiement", icone: "billet", description: "Comment l'acheteur règle sa commande." },
   { cle: "vitrine", titre: "Fonctions de la vitrine", icone: "boutique", description: "Prix barrés, favoris, précommandes, lettre, partage…" },
   { cle: "contact", titre: "Contact et réseaux", icone: "message", description: "WhatsApp, téléphone, horaires, Instagram, Facebook, TikTok." },

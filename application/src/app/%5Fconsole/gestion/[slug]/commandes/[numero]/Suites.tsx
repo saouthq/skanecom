@@ -174,7 +174,7 @@ export function DemandesClient({ demandes, action, peutRepondre, peutAppliquer, 
 }) {
   return demandes.map((d) => (
     <section key={d.id} className="carte bo-retractation bo-demande" id={`demande-${d.id}`} data-traitee={d.traitee_le ? "" : undefined} aria-labelledby={`t-${d.id}`}>
-      <span className="bo-retractation-icone" aria-hidden="true"><Icone nom={ICONE[d.genre]} /></span>
+      <span className="bo-retractation-icone" aria-hidden="true"><Icone nom={d.issue === "retiree" ? "coche" : ICONE[d.genre]} /></span>
       <div className="bo-retractation-texte">
         <h2 id={`t-${d.id}`}>{d.traitee_le ? titreFait(d) : (d.voie === "suivi" ? TITRE_SUIVI[d.genre] : undefined) ?? TITRE[d.genre]}</h2>
         <p className="discret">
