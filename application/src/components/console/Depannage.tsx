@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Icone } from "./Icone";
-import { dateJournal } from "@/lib/console/libelles";
+import { dateJournal, nomsEnListe } from "@/lib/console/libelles";
 import { attendOuverture } from "@/lib/maintenance";
 import { Liste } from "@/components/console/Liste";
 
@@ -83,7 +83,7 @@ export function DepannagePlateforme({ m, boutiques, choisie, superAdmin, message
           <label htmlFor="dp-boutique">La boutique</label>
           <Liste id="dp-boutique" name="boutique" defaultValue={boutiques.find((b) => b.slug === choisie) ? `${boutiques.find((b) => b.slug === choisie)!.id}:${choisie}` : ""} required>
             <option value="" disabled>Choisir…</option>
-            {boutiques.map((b) => <option key={b.id} value={`${b.id}:${b.slug}`}>{b.nom}{b.demonstration ? " (démonstration)" : ""}</option>)}
+            {boutiques.map((b) => <option key={b.id} value={`${b.id}:${b.slug}`}>{nomsEnListe(boutiques)(b)}</option>)}
           </Liste>
         </div>
         <div className="dp-gestes">

@@ -14,7 +14,7 @@ const D = await import("@/lib/console/depart");
 const S = await import("@/lib/console/depart-serveur");
 const C = await import("@/lib/courriels/plateforme");
 const { prochaineFactureDite } = await import("@/lib/console/payer");
-const { motifPourLui } = await import("@/lib/console/libelles");
+const { motifPourLui, nomsEnListe } = await import("@/lib/console/libelles");
 afterAll(() => { mock.module("@/lib/console/service", () => vraiService); mock.module("@/lib/courriels/envoi", () => vraiEnvoi); });
 beforeEach(() => { rpc = () => ({ data: null }); envois = []; });
 
@@ -141,4 +141,9 @@ test("« Autre raison » ne se montre pas au commerçant (alpha, console N118)",
   const m = C.courrielSuspendue({ nom: "Dar", motif: null, message: "Appelez-nous.", enCours: { a_confirmer: 0, a_preparer: 0, en_route: 0, total: 0, plus_ancienne: null, sav: 0, devis: 0 }, lien: "https://b.test" }, K);
   expect(m.texte).not.toContain("Raison");
   expect(m.texte).toContain("Appelez-nous.");
+});
+
+test("deux « Dar Zitouna » se distinguent dans une liste (alpha, console N118)", () => {
+  const l = [{ nom: "Dar Zitouna", slug: "dar-zitouna" }, { nom: "Dar Zitouna", slug: "demo-dar-zitouna", demonstration: true }, { nom: "Khelil", slug: "khelil" }, { nom: "khelil ", slug: "khelil-2" }];
+  expect(l.map(nomsEnListe(l))).toEqual(["Dar Zitouna", "Dar Zitouna (démonstration)", "Khelil · khelil", "khelil  · khelil-2"]);
 });

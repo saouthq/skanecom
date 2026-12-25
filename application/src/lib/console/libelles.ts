@@ -74,3 +74,12 @@ export function jourCourt(jour: string): string {
 export function dateJournal(iso: string): string {
   return new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Africa/Tunis" }).format(new Date(iso));
 }
+
+/** Le nom d'une boutique dans une liste à choisir : deux « Dar Zitouna » ne se confondent plus (alpha, console N118).
+ *  Une démonstration le dit ; deux boutiques encore du même nom portent aussi leur adresse courte. */
+export function nomsEnListe<B extends { nom: string; slug: string; demonstration?: boolean }>(liste: B[]): (b: B) => string {
+  const cle = (b: B) => `${b.nom.trim().toLowerCase()}|${b.demonstration ? "d" : ""}`;
+  const vus = new Map<string, number>();
+  for (const b of liste) vus.set(cle(b), (vus.get(cle(b)) ?? 0) + 1);
+  return (b) => `${b.nom}${b.demonstration ? " (démonstration)" : ""}${vus.get(cle(b))! > 1 ? ` · ${b.slug}` : ""}`;
+}

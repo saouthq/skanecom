@@ -3,7 +3,7 @@ import Link from "next/link";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { Pagination } from "@/components/console/Pagination";
-import { dateJournal } from "@/lib/console/libelles";
+import { dateJournal, nomsEnListe } from "@/lib/console/libelles";
 import { clientService } from "@/lib/console/service";
 import { exigeAdmin } from "@/lib/console/session";
 import { GENRES_JOURNAL, detailComplet, jourValide, libelleAction } from "@/lib/console/journal";
@@ -134,7 +134,7 @@ export default async function Journal({ searchParams }: { searchParams: Promise<
         <label className="sr-only" htmlFor="jr-boutique">Boutique</label>
         <Liste id="jr-boutique" className="entree" name="boutique" defaultValue={choisie?.slug ?? ""}>
           <option value="">Toutes les boutiques</option>
-          {boutiques.map((b) => <option key={b.id} value={b.slug}>{b.nom}</option>)}
+          {boutiques.map((b) => <option key={b.id} value={b.slug}>{nomsEnListe(boutiques)(b)}</option>)}
         </Liste>
         <label className="sr-only" htmlFor="jr-genre">Genre de geste</label>
         <Liste id="jr-genre" className="entree" name="genre" defaultValue={genre?.cle ?? ""}>
