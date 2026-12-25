@@ -1543,6 +1543,8 @@ form:has(input[name="livraison.mode_frais"][value="zone"]:checked) .rg-si-fixe {
 /* « Autres frais » : ouverts quand il en compte, sur leur propre rangée. */
 .ec-saisie > .ec-autres { grid-column: 1 / -1; justify-self: start; margin-block: -.375rem -.25rem; }
 .ec-saisie > .ec-raison { grid-column: span 2; }
+.ec-saisie > .ec-provenance { grid-column: 1 / -1; margin: -.375rem 0 0; }
+.ec-refus { color: var(--ui-rouge); font-weight: 600; }
 .ec-en-frais .ec-complement { justify-content: flex-start; }
 .ec-en-frais .ec-raison { flex: 1 1 14rem; inline-size: auto; }
 .ec-en-frais .aide { flex: 1 1 100%; margin: 0; }

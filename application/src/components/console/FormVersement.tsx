@@ -3,7 +3,7 @@
 import { useId, useMemo, useState } from "react";
 import { formateMontant, formatePrix } from "@/lib/prix";
 import { millimes } from "@/lib/console/import";
-import { compteDuVersement, joursDepuis, numerosColles, SANS_ENCAISSER, type ColisARecevoir } from "@/lib/gestion/encaissements";
+import { compteDuVersement, ditFraisProposes, joursDepuis, numerosColles, refusDuVersement, SANS_ENCAISSER, type ColisARecevoir, type FraisProposes } from "@/lib/gestion/encaissements";
 import { moisFini } from "@/lib/gestion/livree-le";
 import { dateFr } from "@/lib/dates";
 
@@ -29,7 +29,8 @@ import { dateFr } from "@/lib/dates";
    Ce qu'il a porté sans rien encaisser (déjà payé, compte pro, échange,
    refusé) se coche à part, pour 0, s'il en compte la course ; et ce qui n'est
    pas « par colis » va dans « Autres frais », avec sa raison (alpha, Nadia
-   N109, Mourad N096 : il fallait écrire 5,500 au lieu de 5,000).
+   N109, Mourad N096 : il fallait écrire 5,500 au lieu de 5,000). Le prix
+   proposé compte aussi ceux qu'on ne cochait pas encore (N115).
 
    Un formulaire HTML ordinaire (la base recalcule tout). Envoyé en place
    (Retours.tsx), le versement enregistré remet le formulaire à zéro.
@@ -53,6 +54,7 @@ export function FormVersement({
   commandes,
   sansEncaisser = [],
   fraisColis = null,
+  proposes = null,
   aujourdhui,
   maintenant,
 }: {
@@ -63,6 +65,8 @@ export function FormVersement({
   sansEncaisser?: ColisARecevoir[];
   /** Ce qu'il garde par colis, dit à son dernier versement. */
   fraisColis?: number | null;
+  /** … et d'où vient ce prix. */
+  proposes?: FraisProposes | null;
   /** AAAA-MM-JJ, à l'heure de Tunis : la date proposée, et la plus tardive. */
   aujourdhui: string;
   /** L'heure du rendu serveur (ms) : les « il y a N j » ne bougent pas à l'hydratation. */
@@ -100,6 +104,9 @@ export function FormVersement({
   // Il a rendu au client plus qu'il n'a touché (un échange), ou ses frais dépassent ce qu'il a encaissé : c'est la boutique qui
   // lui doit, la base refuse ce versement seul.
   const jeLuiDois = n > 0 && aRendre < 0;
+  // Un bouton gris dit pourquoi : « abc », « −5 » (alpha, Nadia N115).
+  const refus = refusDuVersement({ garde, autres: autres ?? "", recu: saisi });
+  const provenance = ditFraisProposes(proposes, formateMontant);
   const tous = commandes.every((c) => coches.has(c.numero));
   const fini = moisFini(le, aujourdhui);
 
@@ -256,7 +263,7 @@ export function FormVersement({
             <label htmlFor={`${id}-recu`}>Montant reçu <span className="facultatif">TND</span></label>
             <input id={`${id}-recu`} className="tabular-nums" name="recu" inputMode="decimal" autoComplete="off" required
                    placeholder={jeLuiDois ? "rien à recevoir" : attendu ? `à rendre : ${formateMontant(aRendre)}` : "cochez d'abord les colis"}
-                   value={saisi} onChange={(e) => setSaisi(e.target.value)} aria-describedby={`${id}-bilan`} />
+                   value={saisi} onChange={(e) => setSaisi(e.target.value)} aria-invalid={recu === null || lisible ? undefined : true} aria-describedby={`${id}-bilan`} />
           </div>
           <div className="champ">
             <label htmlFor={`${id}-le`}>Reçu le</label>
@@ -266,6 +273,13 @@ export function FormVersement({
             <label htmlFor={`${id}-ref`}>Référence <span className="facultatif">(facultatif)</span></label>
             <input id={`${id}-ref`} name="reference" maxLength={80} placeholder="N° du virement, du bordereau…" />
           </div>
+          {provenance && proposes ? (
+            <p className="aide ec-provenance">
+              {provenance}{" "}
+              {garde === formateMontant(proposes.dit) ? <button type="button" className="btn-lien" onClick={() => setGarde(formateMontant(proposes.par_colis))}>Mettre {formateMontant(proposes.par_colis)}</button>
+                : <button type="button" className="btn-lien" onClick={() => setGarde(formateMontant(proposes.dit))}>Remettre {formateMontant(proposes.dit)}</button>}
+            </p>
+          ) : null}
           {autres === null ? (
             <button type="button" className="btn btn-fantome btn-petit ec-autres" onClick={() => setAutres("")}>Il garde autre chose : retour d&apos;un colis refusé…</button>
           ) : (
@@ -284,7 +298,7 @@ export function FormVersement({
         </div>
         <div className="ec-pied">
           <p id={`${id}-bilan`} className="ec-bilan" aria-live="polite">
-            {jeLuiDois ? (
+            {refus ? <span className="ec-refus">{refus}</span> : jeLuiDois ? (
               <span className="ec-du">{attendu >= 0
                 ? <>Ses frais dépassent ce qu&apos;il a encaissé : vous lui devez <b className="tabular-nums">{formateMontant(-aRendre)} TND</b></>
                 : <>Vous lui devez <b className="tabular-nums">{formateMontant(-attendu)} TND</b>{frais ? <>, <b className="tabular-nums">{formateMontant(-aRendre)} TND</b> avec ses frais</> : null}</>} : cochez {n > 1 ? "ces colis" : "ce colis"} avec ses prochains, la somme s&apos;en déduit.</span>

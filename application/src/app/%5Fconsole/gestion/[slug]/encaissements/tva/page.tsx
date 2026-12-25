@@ -7,6 +7,7 @@ import { FacturesHorsDuMois } from "@/components/console/FacturesHorsDuMois";
 import { PucesLieux } from "@/components/console/PucesLieux";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { lieuDemande } from "@/lib/gestion/lieux";
+import { ditLivrees } from "@/lib/gestion/tableau";
 import { enNombre } from "@/lib/gestion/mots";
 import { lienReglages } from "@/lib/gestion/reglages-ecrans";
 import { COMPTES, REGLER, ecranFerme } from "@/lib/gestion/roles";
@@ -85,7 +86,7 @@ export default async function TvaDuMois({ params, searchParams }: {
             <div className="carte-tete">
               <div>
                 <h2 id="t-tva" className="carte-titre-icone"><Icone nom="billet" /> À déclarer{nomIci ? `, ${nomIci} seulement` : ""}</h2>
-                <p>{enNombre(t.ventes)} vente{t.ventes > 1 ? "s" : ""}{t.retours ? `, ${enNombre(t.retours)} remboursement${t.retours > 1 ? "s" : ""}` : ""}. Montants en dinars, au millime.</p>
+                <p>{ditLivrees(t.ventes - (t.echanges ?? 0), t.echanges, "vente")}{t.retours ? `, ${enNombre(t.retours)} remboursement${t.retours > 1 ? "s" : ""}` : ""}. Montants en dinars, au millime.</p>
               </div>
             </div>
             <table className="tb-table tva-table">

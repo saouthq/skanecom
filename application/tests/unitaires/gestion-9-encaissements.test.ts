@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { TRESORERIE, argentDesLivreurs, compteDuVersement, ecartTrenteJours, etatVersement, joursDepuis, messageEncaissement, nomTransporteur, numerosColles } from "@/lib/gestion/encaissements";
+import { TRESORERIE, argentDesLivreurs, compteDuVersement, ditFraisProposes, ecartTrenteJours, etatVersement, joursDepuis, messageEncaissement, nomTransporteur, numerosColles, pasUnMontant, refusDuVersement } from "@/lib/gestion/encaissements";
 
 /* L'argent des livreurs : le nom d'un transporteur, l'ancienneté d'un colis
    à recevoir, qui tient la trésorerie, et les mots des refus. */
@@ -178,5 +178,29 @@ describe("ecartTrenteJours : ce qui manque, et ce qui ne se sait pas (alpha, Mou
     expect(dit({ ecart_millimes: -9_000 })).toEqual({ millimes: -9_000, dit: "retenu par les livreurs (frais, colis manquants)" });
     expect(dit({ ecart_millimes: 9_000, sans_frais: 4 }).dit).toBe("reçu en plus de l'attendu");
     expect(dit({ sans_frais: 4 }).dit).toBe("rien de retenu");
+  });
+});
+
+describe("le versement qui explique (alpha, Nadia N115)", () => {
+  const montant = (m: number) => (m / 1000).toFixed(3).replace(".", ",");
+  test("le prix proposé compte tous les colis portés, et dit d'où il vient", () => {
+    const f = { par_colis: 5000, dit: 5500, le: "2027-02-08", nombre: 10, oublies: 1, total: 55000 };
+    expect(ditFraisProposes(f, montant)).toMatch(/^Le 8 février( 2027)?, il a gardé 55,000 pour 11 colis, dont 1 sans rien à encaisser : 5,000 chacun\.$/);
+    expect(ditFraisProposes({ ...f, par_colis: 5500, oublies: 0 }, montant)).toBeNull();
+    expect(ditFraisProposes(null, montant)).toBeNull();
+  });
+  test("un bouton gris dit pourquoi", () => {
+    const vide = { garde: "", autres: "", recu: "" };
+    expect(refusDuVersement(vide)).toBeNull();
+    expect(refusDuVersement({ garde: "5,", autres: "8.500", recu: "1 051,5" })).toBeNull();
+    expect(refusDuVersement({ ...vide, garde: "abc", recu: "12" })).toBe("« abc » n'est pas un montant : écrivez ce qu'il garde par colis comme 5 ou 5,500.");
+    expect(refusDuVersement({ ...vide, garde: "-5" })).toBe("Ce qu'il garde par colis ne peut pas être négatif : mettez 0 s'il ne garde rien.");
+    expect(refusDuVersement({ ...vide, garde: "5", autres: "-156" })).toContain("Il vous a versé plus, pour un colis perdu par exemple ? Comptez-le dans le montant reçu.");
+    expect(refusDuVersement({ ...vide, recu: "− 20" })).toBe("Le montant reçu ne peut pas être négatif.");
+    expect(refusDuVersement({ ...vide, recu: "mille" })).toBe("« mille » n'est pas un montant : écrivez ce que vous avez reçu comme 895,500.");
+  });
+  test("la même lecture pour un règlement", () => {
+    expect(pasUnMontant("", "non", "x")).toBeNull();
+    expect(pasUnMontant("12-5", "non", "un montant comme 12,500")).toBe("« 12-5 » n'est pas un montant : écrivez un montant comme 12,500.");
   });
 });

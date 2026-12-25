@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { formateMontant } from "@/lib/prix";
 import { millimes } from "@/lib/console/import";
 import { MOYENS, parMoyen } from "@/lib/reglement";
+import { pasUnMontant } from "@/lib/gestion/encaissements";
 import { CLASSES_ECHEANCE, etatEcheance, type CommandeDue } from "@/lib/gestion/reglements";
 
 /* ============================================================================
@@ -39,6 +40,7 @@ export function FormReglement({ action, commandes, base, jour, cle, toutes = fal
   const lisible = m !== null && !Number.isNaN(m) && m > 0;
   const reste = lisible ? du - m : null;
   const n = coches.size;
+  const refus = pasUnMontant(texte, "Le montant reçu ne peut pas être négatif.", "ce que vous avez reçu comme 895,500");
   // Une traite est signée pour l'échéance de ce qu'elle paie ; sinon, dans un mois.
   const echeance = commandes.filter((c) => coches.has(c.numero)).map((c) => c.echeance_le ?? "").sort().at(-1) || "";
   const traiteLe = echeance > jour ? echeance : new Date(Date.parse(`${jour}T12:00:00Z`) + 30 * 86_400_000).toISOString().slice(0, 10);
@@ -80,7 +82,7 @@ export function FormReglement({ action, commandes, base, jour, cle, toutes = fal
           <div className="champ">
             <label htmlFor={`${id}-montant`}>Montant <span className="facultatif">TND</span></label>
             <input id={`${id}-montant`} className="tabular-nums" name="montant" inputMode="decimal" autoComplete="off" required value={texte}
-                   placeholder="cochez d'abord" onChange={(e) => setMontant(e.target.value)} />
+                   placeholder="cochez d'abord" aria-invalid={refus ? true : undefined} onChange={(e) => setMontant(e.target.value)} />
           </div>
           <div className="champ">
             <label htmlFor={`${id}-le`}>Reçu le</label>
@@ -104,9 +106,9 @@ export function FormReglement({ action, commandes, base, jour, cle, toutes = fal
         <div className="ec-pied">
           <p className="ec-bilan" aria-live="polite">
             <span>{toutes ? "Reste dû" : `${n} commande${n > 1 ? "s" : ""}`} <b className="tabular-nums">{formateMontant(du)}</b></span>
-            <span className="ec-ecart" data-sens={n === 0 || reste === null ? "attente" : reste === 0 ? "nul" : reste > 0 ? "plus" : "moins"}>
+            {refus ? <span className="ec-refus">{refus}</span> : <span className="ec-ecart" data-sens={n === 0 || reste === null ? "attente" : reste === 0 ? "nul" : reste > 0 ? "plus" : "moins"}>
               {n === 0 ? "Cochez ce que ce règlement paie" : reste === null ? "Tapez le montant reçu" : reste === 0 ? "Tout sera réglé" : reste > 0 ? `Il restera ${formateMontant(reste)} TND` : `${formateMontant(-reste)} TND de trop`}
-            </span>
+            </span>}
           </p>
           <button type="submit" className="btn btn-primaire" disabled={n === 0 || !lisible || (reste ?? 0) < 0}>Noter le règlement</button>
         </div>

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { calculConfirmation, colisRefuses, reperes, DIRECTION, delta, duree, pourcent, ventilation, type ArgentLivre } from "@/lib/gestion/tableau";
+import { calculConfirmation, colisRefuses, reperes, DIRECTION, delta, ditLivrees, duree, pourcent, ventilation, type ArgentLivre } from "@/lib/gestion/tableau";
 
 /* Le tableau de bord : qui le lit, les pourcentages à la française, les
    durées (espaces insécables), les évolutions d'une période à l'autre et la
@@ -233,4 +233,14 @@ test("reperes : les jours nommés sous le graphique", () => {
   expect(reperes(7)).toEqual([0, 1, 2, 3, 4, 5, 6]);
   expect(reperes(30)).toEqual([0, 7, 14, 21, 29]);
   expect(reperes(90)).toEqual([0, 30, 60, 89]);
+});
+
+// Dix-sept d'un côté, dix-neuf de l'autre : les deux de plus étaient des échanges (alpha, Nadia N115).
+test("commandes livrées et échanges : les mêmes mots partout", () => {
+  expect(ditLivrees(17, 2)).toBe("17 commandes livrées et 2 échanges");
+  expect(ditLivrees(17, 2, "vente")).toBe("17 ventes et 2 échanges");
+  expect(ditLivrees(1)).toBe("1 commande livrée");
+  expect(ditLivrees(0, 1)).toBe("1 échange");
+  expect(ditLivrees(0)).toBe("0 commande livrée");
+  expect(ditLivrees(3010, undefined, "vente").replace(/[\u00a0\u202f]/g, " ")).toBe("3 010 ventes");
 });
