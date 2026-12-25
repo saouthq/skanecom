@@ -12,6 +12,8 @@ import type { ChiffreEchange, EtatEchange } from "@/lib/gestion/echange";
 import { compteDuRendu, libelleRendre, modesDeRendre } from "@/lib/gestion/rendre";
 import { ouAilleurs, vueDuMagasin, type ProduitSaisie } from "@/lib/gestion/saisie";
 import { chercheVersions } from "@/lib/gestion/recherche-articles";
+import { enTete } from "@/lib/gestion/libelles";
+import { chiffresLatins } from "@/lib/chiffres";
 import { formatePrix } from "@/lib/prix";
 import { RAISONS_RETOUR } from "@/lib/gestion/retours";
 import { PhraseDuCompte } from "@/components/console/CompteRendu";
@@ -37,8 +39,10 @@ export type SouhaitEchange = { ligne_id: string; variante_id: string | null; qua
 
 const uneCle = () => (typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-echange`);
 
-export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = null, ouvertDOffice = false }: {
+export function EchangeClient({ slug, numero, lignes, etat, prenom, sansNumero = false, souhait = null, ouvertDOffice = false }: {
   slug: string; numero: string; lignes: LigneEchangeable[]; etat: EtatEchange; prenom: string; souhait?: SouhaitEchange; ouvertDOffice?: boolean;
+  /** Vendue au comptoir sans numéro : à retirer, la pièce attendrait un client que personne ne peut prévenir (alpha, Mourad N104). */
+  sansNumero?: boolean;
 }) {
   // Il règle plus tard : l'écart se déduit de ce qu'il doit, on ne rend que le reste, et de l'argent reçu.
   const doit = etat.rendre ?? null;
@@ -59,6 +63,7 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
   const [lieu, setLieu] = useState(etat.lieu ?? "");
   // Envoyée au client, elle part du lieu qui l'a, pas de celui d'où était partie la première (alpha, Mourad N094).
   const [depart, setDepart] = useState("");
+  const [qui, setQui] = useState({ nom: "", telephone: "", refuse: false });
   const [chiffre, setChiffre] = useState<ChiffreEchange | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
@@ -179,6 +184,8 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
     return { paye_par: lu("input[name=paye_par]:checked"), paye_reference: lu("input[name=paye_reference]") };
   };
 
+  const aPrevenir = sansNumero && mode === "retrait";
+
   async function enregistrer() {
     if (envoi) return;
     if (!corps.rendues.length) { setMessage("Indiquez au moins une pièce qui revient."); return; }
@@ -186,12 +193,14 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
     if (!raison) { setMessage("Dites pourquoi la pièce revient."); return; }
     if (partDe?.demande) { setMessage("Aucun lieu n'a tout : dites d'où part la nouvelle pièce."); return; }
     if (vu && vu.a_rendre_millimes > 0 && !rendu) { setMessage(compte?.refuse ? compte.texte : "Dites comment vous rendez l'écart au client."); return; }
+    if (aPrevenir && !qui.refuse && !qui.nom.trim()) { setMessage("Dites à quel nom garder la pièce."); return; }
+    if (aPrevenir && !qui.refuse && !qui.telephone.trim()) { setMessage("Demandez-lui un numéro, pour le prévenir quand elle est prête."); return; }
     setEnvoi(true);
     setMessage(null);
     cle.current ??= uneCle();
     const r = await fetch(`/gestion/${slug}/commandes/${encodeURIComponent(numero)}/echange`, {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ...corps, ecart: { cadeau, mode: rendu, ...payeIci() }, cle: cle.current, raison, note, simuler: false, a_encaisser: vu?.a_encaisser_millimes ?? null, a_rendre: vu?.a_rendre_millimes ?? null }),
+      body: JSON.stringify({ ...corps, ...(aPrevenir ? { remise: { ...corps.remise, nom: qui.nom, telephone: qui.telephone, sans_numero: qui.refuse } } : {}), ecart: { cadeau, mode: rendu, ...payeIci() }, cle: cle.current, raison, note, simuler: false, a_encaisser: vu?.a_encaisser_millimes ?? null, a_rendre: vu?.a_rendre_millimes ?? null }),
     }).then((x) => x.json() as Promise<ChiffreEchange & { message?: string }>)
       .catch(() => ({ ok: false, message: "La connexion a coupé. Réessayez : un échange déjà enregistré ne le sera pas deux fois." }) as ChiffreEchange & { message?: string });
     if (r.ok && r.enregistre && r.numero) {
@@ -219,7 +228,7 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
       <p id="bo-echange-titre" className="bo-echange-titre"><b>Échanger une pièce</b></p>
 
       <fieldset className="bo-echange-bloc">
-        <legend>{gardee ? "À remplacer" : `${prenom} rend`}</legend>
+        <legend>{gardee ? "À remplacer" : `${enTete(prenom)} rend`}</legend>
         <ul className="bo-retour-lignes" role="list">
           {lignes.map((l) => {
             const r = rendues[l.ligne_id];
@@ -336,6 +345,24 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
             </select>
           </label>
         ) : null}
+        {aPrevenir ? (
+          <div className="bo-echange-qui" role="group" aria-label="Qui prévenir">
+            <p className="aide">Il n&apos;a laissé aucun numéro : demandez-le-lui, pour le prévenir quand elle est prête.</p>
+            {qui.refuse ? null : (
+              <div className="bo-adresse-champs">
+                <div className="champ">
+                  <label htmlFor="echange-nom">Son nom</label>
+                  <input id="echange-nom" className="entree" value={qui.nom} maxLength={80} autoComplete="off" onChange={(e) => { change(); setQui({ ...qui, nom: e.target.value }); }} />
+                </div>
+                <div className="champ">
+                  <label htmlFor="echange-telephone">Son numéro</label>
+                  <input id="echange-telephone" className="entree" type="tel" inputMode="tel" value={qui.telephone} maxLength={20} autoComplete="off" placeholder="20 123 456" onChange={(e) => { change(); setQui({ ...qui, telephone: chiffresLatins(e.target.value) }); }} />
+                </div>
+              </div>
+            )}
+            <label className="bo-echange-case"><input type="checkbox" checked={qui.refuse} onChange={(e) => { change(); setQui({ ...qui, refuse: e.target.checked }); }} /> Il n&apos;en donne pas : il repassera de lui-même</label>
+          </div>
+        ) : null}
       </fieldset>
 
       {mode !== "place" ? (
@@ -344,7 +371,7 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
           <div className="bo-echange-choix">
             <label><input type="radio" name="echange-piece" checked={piece === "livreur"} onChange={() => { change(); setPiece("livreur"); }} /> <span><b>{mode === "envoi" ? "Le livreur la reprend en livrant" : "Le client la rapporte en venant"}</b> : elle entrera en stock à son retour</span></label>
             <label><input type="radio" name="echange-piece" checked={piece === "la"} onChange={() => { change(); setPiece("la"); }} /> <span><b>Elle est déjà chez vous</b></span></label>
-            <label><input type="radio" name="echange-piece" checked={piece === "garde"} onChange={() => { change(); setPiece("garde"); }} /> <span><b>{prenom} la garde, ou la jette</b> : rien à reprendre, rien ne revient en stock</span></label>
+            <label><input type="radio" name="echange-piece" checked={piece === "garde"} onChange={() => { change(); setPiece("garde"); }} /> <span><b>{enTete(prenom)} la garde, ou la jette</b> : rien à reprendre, rien ne revient en stock</span></label>
           </div>
         </fieldset>
       ) : null}

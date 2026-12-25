@@ -1,6 +1,6 @@
 import { accesEquipe, clientSession } from "@/lib/console/session";
 import { memeOrigine } from "@/lib/console/http";
-import { PEUT_CONFIRMER } from "@/lib/gestion/libelles";
+import { PEUT_SAISIR } from "@/lib/gestion/saisie";
 import { envoyerCourrielsCommandes } from "@/lib/courriels/commandes";
 import { envoyerMessagesCommandes } from "@/lib/messages/commandes";
 import { enFond } from "@/lib/en-fond";
@@ -22,7 +22,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   if (a.etat !== "ok") return repond({ ok: false, raison: "session" }, 401);
   const boutique = a.boutiques.find((b) => b.slug === slug);
   if (!boutique) return repond({ ok: false, raison: "introuvable" }, 404);
-  if (!PEUT_CONFIRMER.includes(boutique.role)) return repond({ ok: false, raison: "role" }, 403);
+  // Ajouter un numéro qui manque, le magasin le peut ; en corriger un, la base le garde à qui confirme (Mourad N104).
+  if (!PEUT_SAISIR.includes(boutique.role)) return repond({ ok: false, raison: "role" }, 403);
 
   const corps = (await req.json().catch(() => null)) as { contact?: Record<string, unknown> } | null;
   const champ = (k: string) => (typeof corps?.contact?.[k] === "string" ? String(corps.contact[k]).slice(0, 120) : "");
@@ -31,7 +32,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     p_boutique_id: boutique.boutique_id, p_numero: decodeURIComponent(numero),
     p_contact: { nom: champ("nom"), telephone: champ("telephone"), recoit_nom: champ("recoit_nom"), recoit_telephone: champ("recoit_telephone") },
   });
-  if (error) return repond({ ok: false, raison: "erreur" }, 500);
+  if (error) return repond({ ok: false, raison: error.hint === "role" ? "role" : "erreur" }, error.hint === "role" ? 403 : 500);
   // Le client l'apprend, si la boutique envoie ces messages : au bon numéro.
   const r = data as { ok: boolean; inchangee?: boolean } | null;
   if (r?.ok && !r.inchangee) {

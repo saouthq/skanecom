@@ -124,6 +124,8 @@ const MESSAGES: Record<string, string> = {
   retrait: "Cette boutique ne propose pas le retrait au magasin.",
   paye_par: "Dites comment il paie : espèces, carte, chèque ou virement.",
   magasin: "Choisissez le magasin où le client vient chercher sa pièce.",
+  nom: "Dites à quel nom garder la pièce : 2 à 80 caractères.",
+  telephone: "Ce numéro n'est pas un numéro tunisien : huit chiffres.",
   change: "La commande a changé entre-temps : rechargez la fiche avant de recommencer.",
 };
 
@@ -159,6 +161,8 @@ export function lireEchange(corps: unknown) {
       piece: remise.piece === "livreur" || remise.piece === "garde" ? remise.piece : "la",
       frais: remise.frais === true,
       ...(typeof remise.lieu === "string" && ID.test(remise.lieu) ? { lieu: remise.lieu } : {}),
+      // Vendue sans numéro, et la pièce attend le client : qui prévenir, ou « il n'en donne pas » (alpha, Mourad N104).
+      ...(typeof remise.telephone === "string" ? { telephone: remise.telephone.slice(0, 20), nom: mot(remise.nom, 80) ?? "", sans_numero: remise.sans_numero === true } : {}),
     },
     p_ecart: {
       cadeau: ecart.cadeau === true, mode: mot(ecart.mode, 20),

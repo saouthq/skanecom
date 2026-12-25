@@ -1,16 +1,18 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Icone } from "@/components/console/Icone";
 import { factureDAbord } from "@/lib/gestion/facture-ou";
+import { dePassage } from "@/lib/gestion/libelles";
 
 /* ============================================================================
    CORRIGER LE NOM OU LE TÉLÉPHONE — un chiffre faux, et le livreur ne joint
    personne : il fallait annuler et ressaisir (bêta, Slim S018). Et le cadeau :
    « c'est ma mère qui reçoit », avec son numéro à elle pour le livreur (S015).
    Route …/contact → public.gestion_modifier_contact. Même en route : c'est
-   souvent là qu'on l'apprend.
+   souvent là qu'on l'apprend. Sans numéro (vendu au comptoir, puis un échange
+   à retirer), le même geste l'ajoute (alpha, Mourad N104).
    ========================================================================== */
 
 type Contact = { nom: string; telephone: string; recoit_nom: string; recoit_telephone: string };
@@ -24,7 +26,7 @@ const REFUS: Record<string, string> = {
   facturee: "Sa facture est déjà faite à ce nom : le nom ne change plus ici. Le téléphone, si.",
   finie: "La commande est terminée entre-temps : son contact ne change plus.",
   comptoir: "Vendue au comptoir : corrigez plutôt la fiche du client.",
-  role: "Corriger le contact revient à qui confirme la commande.",
+  role: "Corriger le contact revient à qui confirme les commandes.",
   session: "Votre session a expiré : reconnectez-vous, puis recommencez.",
 };
 const FAUTIF: Record<string, keyof Contact> = { nom: "nom", facturee: "nom", telephone: "telephone", recoit_nom: "recoit_nom", recoit_telephone: "recoit_telephone" };
@@ -41,13 +43,23 @@ export function ModifierContact({ slug, numero, actuel, domicile, compte = false
   const router = useRouter();
   const id = useId();
   const [ouvert, setOuvert] = useState(false);
-  const [c, setC] = useState<Contact>(actuel);
+  const sansNumero = !actuel.telephone;
+  // « Client comptoir » n'est pas son nom : il se demande avec son numéro.
+  const depart: Contact = dePassage(actuel) ? { ...actuel, nom: "" } : actuel;
+  const [c, setC] = useState<Contact>(depart);
   const [autre, setAutre] = useState(Boolean(actuel.recoit_nom || actuel.recoit_telephone));
   const [envoi, setEnvoi] = useState(false);
   const [raison, setRaison] = useState<string | null>(null);
   const change = (k: keyof Contact, v: string) => { setC((x) => ({ ...x, [k]: v })); setRaison(null); };
   const voulu: Contact = autre ? c : { ...c, recoit_nom: "", recoit_telephone: "" };
   const inchange = (Object.keys(actuel) as (keyof Contact)[]).every((k) => voulu[k].trim() === actuel[k].trim());
+  const incomplet = sansNumero && (!voulu.nom.trim() || !voulu.telephone.trim());
+  // « Ajoutez-le », dans l'étape en cours : le formulaire s'ouvre, sans un second geste.
+  useEffect(() => {
+    const clic = (e: MouseEvent) => { if ((e.target as Element | null)?.closest?.('a[href$="#contact"]')) setOuvert(true); };
+    document.addEventListener("click", clic);
+    return () => document.removeEventListener("click", clic);
+  }, []);
 
   async function envoyer() {
     setEnvoi(true);
@@ -58,13 +70,13 @@ export function ModifierContact({ slug, numero, actuel, domicile, compte = false
     setEnvoi(false);
     if (!r.ok) return setRaison(r.raison ?? "erreur");
     setOuvert(false);
-    if (!r.inchangee) router.replace(`/gestion/${slug}/commandes/${encodeURIComponent(numero)}?fait=${r.partie ? "contact-parti" : r.colis_cree ? "contact-colis" : "contact"}`);
+    if (!r.inchangee) router.replace(`/gestion/${slug}/commandes/${encodeURIComponent(numero)}?fait=${sansNumero ? "numero" : r.partie ? "contact-parti" : r.colis_cree ? "contact-colis" : "contact"}`);
   }
 
   if (!ouvert) {
     return (
-      <button type="button" className="btn btn-second btn-petit bo-adresse-modifier" onClick={() => setOuvert(true)}>
-        <Icone nom="crayon" taille={14} /> Corriger le nom ou le téléphone
+      <button type="button" id="contact" className="btn btn-second btn-petit bo-adresse-modifier" onClick={() => setOuvert(true)}>
+        <Icone nom={sansNumero ? "telephone" : "crayon"} taille={14} /> {sansNumero ? "Ajouter son numéro" : "Corriger le nom ou le téléphone"}
       </button>
     );
   }
@@ -81,8 +93,8 @@ export function ModifierContact({ slug, numero, actuel, domicile, compte = false
     </div>
   );
   return (
-    <form className="bo-modif" aria-labelledby={`${id}-titre`} noValidate onSubmit={(e) => { e.preventDefault(); if (!envoi && !inchange) void envoyer(); }}>
-      <p id={`${id}-titre`} className="bo-modif-titre"><b>Corriger le nom ou le téléphone</b>{compte ? " de cette commande. Son compte garde l'ancien numéro : c'est avec lui qu'il se connecte." : " : la fiche du client suit."}</p>
+    <form id="contact" className="bo-modif" aria-labelledby={`${id}-titre`} noValidate onSubmit={(e) => { e.preventDefault(); if (!envoi && !inchange && !incomplet) void envoyer(); }}>
+      <p id={`${id}-titre`} className="bo-modif-titre"><b>{sansNumero ? "Ajouter son numéro" : "Corriger le nom ou le téléphone"}</b>{sansNumero ? " : vous pourrez le prévenir." : compte ? " de cette commande. Son compte garde l'ancien numéro : c'est avec lui qu'il se connecte." : " : la fiche du client suit."}</p>
       <div className="bo-adresse-champs">
         {champ("nom", "Nom du client", { maxLength: 80 })}
         {champ("telephone", "Son téléphone", { type: "tel", inputMode: "tel", maxLength: 20 })}
@@ -101,8 +113,8 @@ export function ModifierContact({ slug, numero, actuel, domicile, compte = false
       </div>
       {refus ? <p id={`${id}-refus`} className="bo-modif-refus" role="alert">{refus}</p> : null}
       <div className="bo-modif-actions">
-        <button type="submit" className="btn btn-primaire" disabled={envoi || inchange} aria-busy={envoi || undefined}><Icone nom="coche" taille={16} /> Enregistrer</button>
-        <button type="button" className="btn btn-second" disabled={envoi} onClick={() => { setOuvert(false); setC(actuel); setAutre(Boolean(actuel.recoit_nom || actuel.recoit_telephone)); setRaison(null); }}>Annuler</button>
+        <button type="submit" className="btn btn-primaire" disabled={envoi || inchange || incomplet} aria-busy={envoi || undefined}><Icone nom="coche" taille={16} /> Enregistrer</button>
+        <button type="button" className="btn btn-second" disabled={envoi} onClick={() => { setOuvert(false); setC(depart); setAutre(Boolean(actuel.recoit_nom || actuel.recoit_telephone)); setRaison(null); }}>Annuler</button>
       </div>
     </form>
   );

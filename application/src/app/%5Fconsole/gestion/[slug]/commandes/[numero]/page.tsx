@@ -51,11 +51,14 @@ import {
   messageDernierEssai,
   sansPoint,
   age,
+  dePassage,
+  enTete,
   libelleStatut,
   lienAppel,
   lienWhatsApp,
   messageConfirmation,
   messagePrete,
+  prenomDuClient,
   quand,
   telephoneLisible,
   PEUT_CONFIRMER,
@@ -295,6 +298,7 @@ const FAIT: Record<string, string> = {
   modifiee: "Commande modifiée : le stock et le total suivent. Sa commande le dit au client, sur sa page.",
   adresse: "Adresse changée : les frais de livraison suivent. Sa commande le dit au client, sur sa page.",
   "a-livrer": "Elle sera livrée, au lieu du retrait : les frais et le total ont suivi. Sa commande le dit au client, sur sa page.",
+  numero: "Numéro ajouté : vous pouvez maintenant le prévenir.",
   contact: "Contact corrigé. Sa commande le dit au client, sur sa page.",
   "contact-parti": "Contact corrigé. Le colis est déjà parti : donnez-le aussi au livreur, son bordereau porte l'ancien.",
   "contact-colis": "Contact corrigé. Le colis est déjà créé chez le transporteur, avec l'ancien : corrigez-le aussi chez lui.",
@@ -669,9 +673,10 @@ export default async function FicheCommande({
   const codeGouvernorat = gouvernoratsListe.find((g) => g.nom === f.livraison.gouvernorat || g.code === f.livraison.gouvernorat)?.code ?? "";
   const modifiable = (dm as { ok: boolean; lignes?: LigneModifiable[] } | null)?.ok ? (dm as { lignes: LigneModifiable[] }).lignes : null;
   // Un chiffre faux, un cadeau pour quelqu'un d'autre : même en route, tant que le client ne l'a pas (Slim S018).
-  const contactModifiable = CONFIRMER.includes(boutique.role) && ["a_arbitrer", "recue", "confirmee", "expediee"].includes(f.statut) && !f.sur_place;
+  // Le numéro qui manque (vendue au comptoir, puis échangée) : qui a le client devant lui l'ajoute (Mourad N104).
+  const contactModifiable = (CONFIRMER.includes(boutique.role) || (!f.contact.telephone && PEUT_SAISIR.includes(boutique.role))) && ["a_arbitrer", "recue", "confirmee", "expediee"].includes(f.statut) && !f.sur_place;
   const autreRecoit = !f.sur_place && !!(f.livraison.nom || f.livraison.telephone);
-  const prenom = f.contact.nom.trim().split(/\s+/)[0] ?? f.contact.nom;
+  const prenom = prenomDuClient(f.contact);
   // (un échange s'annule de sa carte : la pièce rendue et l'argent suivent)
   const annulable = !estEchange && (aConfirmer || f.statut === "confirmee");
   // Des pièces devaient venir d'un autre lieu, et le sien les a maintenant toutes (alpha, Mourad N064).
@@ -809,7 +814,7 @@ export default async function FicheCommande({
     : messageModifiee({ prenom, boutique: boutique.nom, numero: f.numero, totalMillimes: f.total_millimes, changement: prevenir?.changements.filter((x) => x.par !== "client").at(-1) ?? null });
   const aPrevenir = (sujets: EtatSujet["sujet"][]) => prevenir?.sujets.filter((s) => sujets.includes(s.sujet)).map((s) => (
     <PrevenirClient key={s.sujet} p={prevenir} s={s} action={action} prenom={prenom} telephone={f.contact.telephone} texte={texteSujet(s.sujet)}
-      nomDe={nomDe} maintenant={maintenant} peutAgir={peut(role, LIVRER)} />
+      nomDe={nomDe} maintenant={maintenant} peutAgir={peut(role, LIVRER)} peutAjouter={contactModifiable} />
   )) ?? null;
   // Baissés depuis qu'il a commandé : il vaut mieux le savoir avant de l'appeler.
   const moinsCheres = f.lignes.filter((l) => typeof l.au_prix_du_jour_millimes === "number");
@@ -1248,7 +1253,7 @@ export default async function FicheCommande({
                   </div>
                 </div>
                 <p className="bo-action-aide">
-                  Prête {f.expediee_le ? quand(f.expediee_le, maintenant) : ""}. {rienAEncaisser ? `${pourquoiRienAEncaisser} : rien à régler.` : payeeEnLigne ? "Déjà payée en ligne : rien à encaisser." : plusTard ? (resteDu > 0 ? plusTard.avance ? `Il reste ${formatePrix(resteDu)} à payer : notez-les dans « Déjà payée », ci-dessous, avant de la remettre.` : `Rien à encaisser : ${formatePrix(resteDu)} à régler ${direReglement(plusTard)}.` : plusTard.avance ? "Déjà payée : rien à encaisser." : "Rien à encaisser : tout est déjà réglé.") : <>{prenom} règle {formatePrix(f.total_millimes)} en la retirant.</>}
+                  Prête {f.expediee_le ? quand(f.expediee_le, maintenant) : ""}. {rienAEncaisser ? `${pourquoiRienAEncaisser} : rien à régler.` : payeeEnLigne ? "Déjà payée en ligne : rien à encaisser." : plusTard ? (resteDu > 0 ? plusTard.avance ? `Il reste ${formatePrix(resteDu)} à payer : notez-les dans « Déjà payée », ci-dessous, avant de la remettre.` : `Rien à encaisser : ${formatePrix(resteDu)} à régler ${direReglement(plusTard)}.` : plusTard.avance ? "Déjà payée : rien à encaisser." : "Rien à encaisser : tout est déjà réglé.") : <>{enTete(prenom)} règle {formatePrix(f.total_millimes)} en la retirant.</>}
                 </p>
                 {aPrevenir(["prete"])}
                 {peut(role, LIVRER) ? (
@@ -1256,7 +1261,7 @@ export default async function FicheCommande({
                     <form action={action} method="post" className="bo-retirer">
                       <input type="hidden" name="action" value="livrer" />
                       <input type="hidden" name="statut" value={f.statut} />
-                      {rienAEncaisser || payeeEnLigne || plusTard ? null : <ChoixPayePar legende={`${prenom} paie`} />}
+                      {rienAEncaisser || payeeEnLigne || plusTard ? null : <ChoixPayePar legende={`${enTete(prenom)} paie`} />}
                       <LivreeLe min={f.jour_livraison?.min} partie={f.jour_livraison?.partie} max={jourTunis()} retrait />
                       <div className="bo-boutons">
                         <button type="submit" className="btn btn-succes">
@@ -1517,7 +1522,7 @@ export default async function FicheCommande({
                   <EchangesFaits echanges={echange.echanges} slug={slug} ici={f.numero} peutRanger={peut(role, LIVRER)} peutAnnuler={peut(role, PEUT_SAISIR)} />
                 ) : null}
                 {echangeable && echange && retoursClient ? (
-                  <EchangeClient key={retoursClient.lignes.map((l) => l.retournees).join()} slug={slug} numero={f.numero} etat={echange} prenom={prenom} souhait={souhait}
+                  <EchangeClient key={retoursClient.lignes.map((l) => l.retournees).join()} slug={slug} numero={f.numero} etat={echange} prenom={prenom} sansNumero={!f.contact.telephone} souhait={souhait}
                     lignes={retoursClient.lignes.filter((l) => l.quantite > l.retournees).map((l) => ({ ligne_id: l.ligne_id, nom: l.nom, libelle: l.libelle, reste: l.quantite - l.retournees, en_catalogue: l.en_catalogue }))} />
                 ) : null}
                 {reprise ? (
@@ -1769,7 +1774,7 @@ export default async function FicheCommande({
                 <span className="bo-client-texte">
                   <span className="bo-client-nom">{f.contact.nom}</span>
                   {f.contact.telephone ? <a className="lien" href={lienAppel(f.contact.telephone)}>{telephoneLisible(f.contact.telephone)}</a>
-                    : <span className="text-petit discret">De passage au comptoir, sans numéro ni fiche client</span>}
+                    : <span className="text-petit discret">De passage au comptoir, {dePassage(f.contact) ? "sans nom ni numéro" : "sans numéro"}</span>}
                 </span>
               </div>
               {contactModifiable ? (

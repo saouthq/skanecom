@@ -127,7 +127,7 @@ export default async function ServiceApresVente({
                     {issue ? <span className="text-petit discret">{issue}</span> : null}
                   </span>
                 </Link>
-                {d.statut === "nouvelle" ? (
+                {d.statut === "nouvelle" && d.client_telephone ? (
                   <a className="bo-appel" href={lienAppel(d.client_telephone)} aria-label={`Appeler ${d.client_nom} au ${telephoneLisible(d.client_telephone)}`}>
                     <Icone nom="telephone" taille={18} />
                   </a>

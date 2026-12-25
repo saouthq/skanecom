@@ -14,8 +14,10 @@ type NomDe = (qui: string | null | undefined) => string | null | undefined;
 /** Prévenir ce client-là : ce qui est parti tout seul, sinon le geste qui
  *  l'atteint (WhatsApp ou SMS s'il a un mobile, l'appel sinon), et « c'est fait ».
  *  Le SMS ne s'écrit que depuis un téléphone : ailleurs, son bouton s'efface. */
-export function PrevenirClient({ p, s, action, prenom, telephone, texte, nomDe, maintenant, peutAgir }: {
+export function PrevenirClient({ p, s, action, prenom, telephone, texte, nomDe, maintenant, peutAgir, peutAjouter = false }: {
   p: Prevenir; s: EtatSujet; action: string; prenom: string; telephone: string; texte: string; nomDe: NomDe; maintenant: Date; peutAgir: boolean;
+  /** Il n'a laissé aucun numéro, et cette personne peut l'ajouter (« Ajouter son numéro », carte Client). */
+  peutAjouter?: boolean;
 }) {
   const fait = dejaPrevenu(s, nomDe, maintenant);
   const mobile = recoitDesMessages(telephone);
@@ -28,6 +30,18 @@ export function PrevenirClient({ p, s, action, prenom, telephone, texte, nomDe, 
       <div className="bo-prevenir" data-fait="">
         <Icone nom="coche" taille={16} />
         <p>{fait}{peutAgir ? <> {mobile ? whatsapp("lien", "Lui réécrire sur WhatsApp") : null}</> : null}</p>
+      </div>
+    );
+  }
+  // Ni appel ni message possibles : le dire, plutôt qu'un bouton « Appeler » qui n'appelle personne (alpha, Mourad N104).
+  if (!telephone) {
+    return (
+      <div className="bo-prevenir">
+        <Icone nom="message" taille={16} />
+        <p>
+          <b>Personne à prévenir : il n&apos;a pas laissé de numéro.</b>{" "}
+          <span className="discret">{peutAjouter ? <>S&apos;il vous en donne un, <a className="lien" href="#contact">ajoutez-le</a>. Sinon, il repassera de lui-même.</> : "Il repassera de lui-même."}</span>
+        </p>
       </div>
     );
   }
