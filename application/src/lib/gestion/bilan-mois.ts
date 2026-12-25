@@ -18,8 +18,20 @@ export type BilanMois = {
   /** null : le suivi des achats est coupé, ou ce rôle ne lit pas les prix d'achat. */
   achats_millimes: number | null;
   ventes_couvertes_millimes: number | null;
-  livreurs: { colis: number; a_verser: number; sans_frais: number; garde_millimes: number; manque_millimes: number; perdu_millimes: number };
+  livreurs: {
+    /** Les versements notés dans le mois, et les colis qu'ils couvrent. */
+    versements: number; colis: number;
+    /** Parmi eux, ceux où leurs frais n'étaient pas notés : tout ce qu'ils ont retenu compte comme des frais. */
+    sans_frais: number;
+    garde_millimes: number; manque_millimes: number; perdu_millimes: number;
+    /** Livrés ce mois-là, pas encore reversés : leurs frais compteront avec leur versement (`sans_tarif` : inconnus). */
+    a_verser: number; sans_tarif: number; a_venir_millimes: number;
+    /** Livrés sans rien à encaisser, dans aucun versement. */
+    sans_encaisser: number;
+  };
   refusees: number;
+  /** Parmi eux, ceux dont un versement compte déjà la course. */
+  refusees_comptees?: number;
   /** Parmi eux, perdus par le livreur : ce qu'ils valaient n'est écrit nulle part. */
   colis_perdus?: number;
   reste_millimes: number;
@@ -37,12 +49,13 @@ export function lignesDuMois(b: BilanMois): LigneBilan[] {
     ...(b.livraison_millimes ? [{ cle: "livraison", nom: "Livraisons payées par les clients", detail: null, millimes: b.livraison_millimes }] : []),
     ...(b.tva_millimes ? [{ cle: "tva", nom: "TVA comprise dans ces prix", detail: "elle n'est pas à vous : elle se déclare", millimes: -b.tva_millimes }] : []),
     ...(b.achats_millimes === null ? [] : [{ cle: "achats", nom: "Prix d'achat des articles vendus", detail: null, millimes: -b.achats_millimes }]),
-    ...(l.garde_millimes || (l.colis && !l.sans_frais) ? [{
-      cle: "livreurs", nom: "Ce que gardent les livreurs",
-      detail: `${l.colis - l.sans_frais} colis${l.a_verser > l.sans_frais ? `, dont ${l.a_verser - l.sans_frais} pas encore reversé${s(l.a_verser - l.sans_frais)}, compté${s(l.a_verser - l.sans_frais)} au même prix` : ""}`,
+    // Au jour où ils versent, pas à celui de la livraison : un mois fini ne bouge pas (alpha, Nadia N105).
+    ...(l.garde_millimes || l.versements ? [{
+      cle: "livreurs", nom: "Ce que les livreurs ont gardé",
+      detail: `${l.versements} versement${s(l.versements)} noté${s(l.versements)} dans le mois, ${l.colis} colis porté${s(l.colis)}`,
       millimes: -l.garde_millimes,
     }] : []),
-    ...(l.perdu_millimes ? [{ cle: "perdu", nom: "Manque, plus attendu", detail: "un versement incomplet que vous avez cessé d'attendre", millimes: -l.perdu_millimes }] : []),
+    ...(l.perdu_millimes ? [{ cle: "perdu", nom: "Manque, plus attendu", detail: "sur des versements incomplets que vous avez cessé d'attendre ce mois-là", millimes: -l.perdu_millimes }] : []),
   ];
 }
 
@@ -51,10 +64,14 @@ export function lignesDuMois(b: BilanMois): LigneBilan[] {
 export function reservesDuMois(b: BilanMois, montant: (m: number) => string, achats: { actif: boolean; lisible: boolean; ouvrables?: boolean }): string[] {
   const l = b.livreurs;
   const couvert = b.ventes_couvertes_millimes;
+  const refusees = b.refusees - (b.refusees_comptees ?? 0);
   return [
-    ...(l.manque_millimes ? [`Un livreur doit encore ${montant(l.manque_millimes)} sur ces colis : c'est compté comme s'il allait les rendre.`] : []),
-    ...(l.sans_frais ? [`${l.sans_frais} colis dont on ne sait pas ce que le livreur garde : dites-le en enregistrant son versement, l'écran s'en souvient.`] : []),
-    ...(b.refusees ? [`Ce mois-là, ${colisRefuses(b.refusees, b.colis_perdus)} : si le livreur vous fait payer le retour, ce n'est pas déduit${b.colis_perdus ? `, ni ce que valai${b.colis_perdus > 1 ? "ent les colis perdus" : "t le colis perdu"}` : ""}.`] : []),
+    ...(l.versements || l.a_verser ? ["Les frais des livreurs comptent le jour où ils vous versent l'argent, pas le jour de la livraison : un mois fini ne bouge pas quand vous notez un versement."] : []),
+    ...(l.a_verser ? [`${l.a_verser} colis livré${s(l.a_verser)} ce mois-là, pas encore reversé${s(l.a_verser)} : ${l.a_verser > 1 ? "leurs frais" : "ses frais"}${l.a_venir_millimes ? ` (environ ${montant(l.a_venir_millimes)}${l.sans_tarif ? `, sans compter ${l.sans_tarif} colis dont le tarif n'est pas connu` : ""})` : ""} compteront le mois de ${l.a_verser > 1 ? "leur" : "son"} versement.`] : []),
+    ...(l.manque_millimes ? [`Un livreur doit encore ${montant(l.manque_millimes)} sur les versements de ce mois : c'est compté comme s'il allait les rendre.`] : []),
+    ...(l.sans_frais ? [`${l.sans_frais > 1 ? `${l.sans_frais} versements où les frais du livreur n'étaient pas notés` : "Un versement où les frais du livreur n'étaient pas notés"} : tout ce qu'il a retenu compte ici comme ses frais.`] : []),
+    ...(l.sans_encaisser ? [`${l.sans_encaisser} colis livré${s(l.sans_encaisser)} sans rien à encaisser (déjà payé${s(l.sans_encaisser)}, à régler plus tard, échange) : si le livreur vous compte ${l.sans_encaisser > 1 ? "leurs courses, cochez-les" : "sa course, cochez-le"} dans son versement, sinon ce n'est pas déduit.`] : []),
+    ...(refusees > 0 ? [`Ce mois-là, ${colisRefuses(refusees, b.colis_perdus)} : si le livreur vous fait payer le retour, cochez ${refusees > 1 ? "ces colis" : "ce colis"} dans son versement ou notez-le en « Autres frais », sinon ce n'est pas déduit${b.colis_perdus ? `, ni ce que valai${b.colis_perdus > 1 ? "ent les colis perdus" : "t le colis perdu"}` : ""}.`] : []),
     ...(couvert !== null && b.ventes_millimes > 0 && couvert < b.ventes_millimes ? [`${montant(b.ventes_millimes - couvert)} de ventes sans prix d'achat connu : rien n'en est déduit.`] : []),
     ...(b.achats_millimes === null ? [achats.actif && !achats.lisible ? `Les prix d'achat sont réservés à la direction${achats.ouvrables ? ", qui peut vous les ouvrir dans Réglages" : ""} : ils ne sont pas déduits.` : "Les prix d'achat ne sont pas suivis : ils ne sont pas déduits."] : []),
     "Le loyer, les salaires, la publicité et l'emballage n'y sont pas.",

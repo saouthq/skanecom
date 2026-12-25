@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { ECHEANCES, MOYENS, PAYE_PAR, aLaLivraison, choixDe, direReglement, ditPayePar, jourLong, libelleMoyen, lisReglement, ouEnEstLeReglement, ouEnEstSaCommande, parMoyen, resteDe } from "@/lib/reglement";
-import { CLASSES_ECHEANCE, MOTIFS_ANNULATION, PEUT_ACCORDER, etatEcheance, messageRappel, messageReglement, parDate, quandPorter, type ClientQuiDoit, type CommandeDue } from "@/lib/gestion/reglements";
+import { CLASSES_ECHEANCE, MOTIFS_ANNULATION, PEUT_ACCORDER, aLuiEcrire, etatEcheance, messageRappel, messageReglement, parDate, quandPorter, type ClientQuiDoit, type CommandeDue } from "@/lib/gestion/reglements";
 import { JETON_DEVIS, STATUTS_LIEN, finProche } from "@/lib/devis-lien";
 import { cheminSansCle, pagePrivee } from "@/lib/page-privee";
 import { t } from "@/lib/i18n";
@@ -109,10 +109,24 @@ describe("ce que doivent les clients", () => {
     expect(t[1].commandes[0].client.nom).toBe("Moez");
     expect(parDate([client("X", [c({ numero: "G", echeance_le: "2027-06-01" }), c({ numero: "H", echeance_le: "2027-05-01" }), c({ numero: "I", statut: "confirmee", echeance_le: null }), c({ numero: "J", statut: "confirmee", echeance_le: null })])], jour).map((x) => x.commandes.map((y) => y.numero).join())).toEqual(["H,G", "I,J"]);
   });
-  test("le rappel est poli, avec les numéros", () => {
-    const m = (x: number) => String(x);
-    expect(messageRappel("Khelil", "Walid", [c()], m)).toBe("Bonjour Walid, ici Khelil. Sauf erreur de notre part, il reste 100 TND à régler pour la commande K-1. Si c'est déjà fait, dites-nous la date et le numéro du chèque ou du virement. Merci.");
-    expect(messageRappel("Khelil", "", [c(), c({ numero: "K-2" })], m)).toContain("il reste 200 TND à régler pour les commandes K-1, K-2.");
+  const m = (x: number) => String(x);
+  const fin = "Si c'est déjà fait, dites-nous la date et le numéro du chèque ou du virement. Merci.";
+  test("ce qui est en retard se rappelle, le reste non (alpha, Mourad N089)", () => {
+    const tard = c({ retard_jours: 6, echeance_le: "2027-02-02" }), loin = c({ numero: "K-2", reste_millimes: 972, echeance_le: "2027-03-10" });
+    expect(aLuiEcrire([tard, loin, c({ numero: "K-3", statut: "expediee" })])).toEqual({ retard: true, bouton: "Lui rappeler ce qui est en retard", commandes: [tard] });
+    expect(messageRappel("Khelil", "Walid", [tard], m)).toBe(`Bonjour Walid, ici Khelil. Sauf erreur de notre part, il reste 100 TND à régler pour la commande K-1, attendus le 2 février 2027. ${fin}`);
+    expect(messageRappel("Khelil", "", [tard, c({ numero: "K-4", reste_millimes: 50, echeance_le: "2027-02-05", retard_jours: 3 })], m))
+      .toBe(`Bonjour, ici Khelil. Sauf erreur de notre part, il reste 150 TND à régler, dont la date est passée : 100 TND attendus le 2 février 2027 (commande K-1) ; 50 TND attendus le 5 février 2027 (commande K-4). ${fin}`);
+  });
+  test("rien en retard : chaque montant avec sa date, et on le dit ; Walid ne lit plus « il reste 4 362 »", () => {
+    const deux = [c({ numero: "KHE-6", reste_millimes: 3390, echeance_le: "2027-02-17" }), c({ numero: "KHE-12", reste_millimes: 972, echeance_le: "2027-03-10" })];
+    expect(aLuiEcrire(deux)).toEqual({ retard: false, bouton: "Lui écrire ses échéances", commandes: deux });
+    expect(messageRappel("Khelil", "Walid", deux, m)).toBe("Bonjour Walid, ici Khelil. Pour information, vos prochaines échéances : 3390 TND le 17 février 2027 (commande KHE-6) ; 972 TND le 10 mars 2027 (commande KHE-12). Rien n'est en retard. Merci.");
+    expect(aLuiEcrire([c()])?.bouton).toBe("Lui écrire son échéance");
+    expect(messageRappel("Khelil", "Nizar", [c({ echeance_le: null })], m)).toBe("Bonjour Nizar, ici Khelil. Pour information, votre prochaine échéance : 100 TND à régler (commande K-1). Rien n'est en retard. Merci.");
+  });
+  test("rien de livré : rien à lui écrire", () => {
+    expect(aLuiEcrire([c({ statut: "confirmee" })])).toBeNull();
   });
   test("qui accorde, pourquoi on annule, et les mots des refus", () => {
     expect(PEUT_ACCORDER).toEqual(["proprietaire", "admin"]);

@@ -58,6 +58,7 @@ const FONCTIONS: Fonction[] = [
   { titre: "Timbre et mention des factures", icone: "fichier", ou: "/reglages/legal#t-facture", mots: "facture timbre fiscal mention rib" },
   { titre: "Stock à une date", icone: "calendrier", ou: "/encaissements/stock", roles: REGLER, mots: "inventaire fin annee 31 decembre comptable valeur stock etat bilan" },
   { titre: "Marges et TVA", icone: "graphique", ou: "/marges", mots: "marge benefice prix achat tva gain" },
+  { titre: "La caisse du mois, jour par jour", icone: "boutique", ou: "/encaissements/caisse", roles: COMPTES, mots: "caisse mois jour especes carte cheque magasin comptoir tiroir soir tableur" },
   { titre: "Le mois en argent (ce qu'il reste)", icone: "billet", ou: "/encaissements/mois", roles: COMPTES, mots: "mois argent gagne gain benefice bilan reste chiffre affaires profit resultat" },
   { titre: "Vos données à télécharger", icone: "fichier", ou: "/reglages/donnees", mots: "export exporter telecharger donnees sauvegarde" },
   { titre: "Journal des changements", icone: "journal", ou: "/reglages/journal", mots: "journal historique changement qui a change" },

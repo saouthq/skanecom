@@ -1736,7 +1736,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     <label htmlFor="mention-facture">Une phrase au bas de vos factures <span className="discret">(facultatif)</span></label>
                     <textarea id="mention-facture" name="facture.mention" rows={2} maxLength={300} defaultValue={texteDe("facture.mention")}
                       placeholder="Ex. Votre régime fiscal, votre RIB, vos conditions de paiement." aria-describedby="mention-facture-aide" />
-                    <span className="aide" id="mention-facture-aide">Elle s&apos;imprime sur toutes vos factures et tous vos avoirs, déjà payés ou non.</span>
+                    <span className="aide" id="mention-facture-aide">Elle s&apos;imprime sur chaque facture. Une facture déjà payée ne redit pas comment la payer : votre RIB n&apos;y est plus.</span>
                   </div>
                 </fieldset>
                 <Pied modifie={modifie} retour={retourDe("facture")} repos="Pour les prochaines : une facture déjà faite ne change plus." />

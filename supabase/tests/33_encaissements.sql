@@ -102,7 +102,7 @@ select results_eq($$ select (t ->> 'nombre')::int, (t ->> 'recu_millimes')::bigi
 select is(tests.indice($$ select pg_temp.verse('Aramex', '{aramex_1}', 100000) $$), 'deja', 'un colis déjà rapproché ne l''est pas deux fois');
 select is(tests.indice($$ select pg_temp.verse('Aramex', '{first_1}', 70000) $$), 'transporteur', 'un colis d''un autre livreur : non');
 select is(tests.indice($$ select pg_temp.verse(null, '{retrait}', 40000) $$), 'commande', 'un retrait au comptoir ne passe pas par un livreur');
-select is(tests.indice($$ select pg_temp.verse('Aramex', '{en_ligne}', 30000) $$), 'commande', 'un paiement en ligne non plus');
+select is(tests.indice($$ select pg_temp.verse('Aramex', '{en_ligne}', 30000) $$), 'rien', 'un paiement en ligne : rien à encaisser, donc rien de reçu');
 select is(tests.indice($$ select pg_temp.verse('Aramex', '{en_route}', 10000) $$), 'commande', 'un colis encore en route non plus');
 select is(tests.indice($$ select pg_temp.verse('First Delivery', '{}', 0) $$), 'commandes', 'un versement sans colis : non');
 select is(tests.indice($$ select pg_temp.verse('First Delivery', '{first_1}', -1) $$), 'montant', 'un montant négatif : non');

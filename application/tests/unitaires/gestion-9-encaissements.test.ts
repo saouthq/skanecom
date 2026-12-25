@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { TRESORERIE, compteDuVersement, ecartTrenteJours, etatVersement, joursDepuis, messageEncaissement, nomTransporteur, numerosColles } from "@/lib/gestion/encaissements";
+import { TRESORERIE, argentDesLivreurs, compteDuVersement, ecartTrenteJours, etatVersement, joursDepuis, messageEncaissement, nomTransporteur, numerosColles } from "@/lib/gestion/encaissements";
 
 /* L'argent des livreurs : le nom d'un transporteur, l'ancienneté d'un colis
    à recevoir, qui tient la trésorerie, et les mots des refus. */
@@ -49,6 +49,29 @@ describe("joursDepuis : les jours écoulés, jamais négatifs", () => {
   });
 });
 
+describe("argentDesLivreurs : la ligne d'Aujourd'hui", () => {
+  const maintenant = Date.parse("2027-02-05T12:00:00Z");
+  const g = (nombre: number, total_millimes: number, jour: string | null) => ({ nombre, total_millimes, plus_ancienne: jour && `2027-${jour}T10:00:00Z` });
+  const dit = (...groupes: ReturnType<typeof g>[]) => argentDesLivreurs(groupes, (m) => (m / 1000).toFixed(3).replace(".", ","), maintenant);
+  test("rien chez eux : pas de ligne", () => expect(dit()).toBeNull());
+  test("ce qu'ils doivent, et ce qui traîne", () => {
+    expect(dit(g(1, 64_000, "02-01"))).toEqual({ nombre: 1, titre: "Argent chez les livreurs", alerte: false, detail: "64,000 TND pour 1 colis livré : à rapprocher au prochain versement." });
+    expect(dit(g(2, 64_000, "01-10"), g(1, 10_000, "02-01"))).toEqual({ nombre: 3, titre: "Argent chez les livreurs", alerte: true, detail: "74,000 TND pour 3 colis livrés · le plus ancien attend depuis 26 jours : réclamez le versement." });
+  });
+  // Un échange rendu, livré il y a trois semaines : elle disait « −24,900 TND, réclamez le versement » (alpha, Nadia N111).
+  test("quand c'est la boutique qui doit, rien ne se réclame", () => {
+    expect(dit(g(1, -24_900, "01-10"))).toEqual({ nombre: 1, titre: "Compte avec les livreurs", alerte: false, detail: "Vous leur devez 24,900 TND, à déduire de leurs prochains colis." });
+  });
+  // Un échange où il a rendu autant qu'il a touché : trois semaines après, il n'y a rien à réclamer.
+  test("des colis qui se compensent : rien à réclamer, même anciens", () => {
+    expect(dit(g(2, 0, "01-10"))).toMatchObject({ alerte: false, detail: "0,000 TND pour 2 colis livrés : à rapprocher au prochain versement." });
+  });
+  test("l'un doit, à l'autre on doit : chacun son compte", () => {
+    expect(dit(g(1, 100_000, "02-01"), g(1, -24_900, "01-10"))).toMatchObject({ nombre: 1, alerte: false, detail: "100,000 TND pour 1 colis livré : à rapprocher au prochain versement. Et vous devez 24,900 TND à un autre livreur, à déduire de ses prochains colis." });
+    expect(dit(g(1, 100_000, "02-01"), g(1, -20_000, null), g(1, -4_900, null))?.detail).toEndWith("Et vous devez 24,900 TND à d'autres livreurs, à déduire de leurs prochains colis.");
+  });
+});
+
 describe("qui tient la trésorerie", () => {
   test("le propriétaire, l'administrateur et la comptabilité enregistrent et annulent un versement", () => {
     expect(TRESORERIE).toEqual(["proprietaire", "admin", "comptable"]);
@@ -86,8 +109,12 @@ describe("compteDuVersement : ce que le livreur garde, ce qu'il doit rendre", ()
   test("rien de reçu encore : pas d'écart", () => {
     expect(compteDuVersement(200_000, 3, 7_000, null).ecart).toBeNull();
   });
-  test("des frais plus grands que l'attendu : il ne rend rien, on ne lui doit rien", () => {
-    expect(compteDuVersement(5_000, 1, 7_000, 0)).toEqual({ frais: 5_000, aRendre: 0, ecart: 0 });
+  test("des frais plus grands que ce qu'il a encaissé : on les lui doit, ils ne s'effacent pas", () => {
+    expect(compteDuVersement(5_000, 1, 7_000, 0)).toEqual({ frais: 7_000, aRendre: -2_000, ecart: null });
+  });
+  test("cinq courses à 5 dont trois sans rien à encaisser, et 8 de retour : le compte est bon sans tricher (Nadia N109, Mourad N096)", () => {
+    expect(compteDuVersement(100_000, 5, 5_000, 67_000, 8_000)).toEqual({ frais: 33_000, aRendre: 67_000, ecart: 0 });
+    expect(compteDuVersement(100_000, 5, null, 90_000, 8_000)).toEqual({ frais: 8_000, aRendre: 92_000, ecart: -2_000 });
   });
   test("il a rendu plus qu'il n'a touché : pas d'écart, et ses frais s'ajoutent à ce qu'on lui doit (alpha, Nadia N102)", () => {
     expect(compteDuVersement(-24_900, 1, 5_000, 0)).toEqual({ frais: 5_000, aRendre: -29_900, ecart: null });
@@ -121,6 +148,9 @@ describe("etatVersement : ce qui se lit au journal", () => {
     expect(v({ ecart_millimes: -9_000, solde_le: "2026-12-05" })).toEqual({ texte: "-9 TND, plus attendus", ton: "" });
     expect(v({ ecart_millimes: 2_000 })).toEqual({ texte: "+2 TND", ton: "bleu" });
     expect(v({ ecart_millimes: -2_000 })).toEqual({ texte: "-2 TND", ton: "rouge" });
+  });
+  test("ses frais dits après coup, sans tarif par colis : ce qui reste est un écart, plus des frais à noter (Mourad N096)", () => {
+    expect(v({ ecart_millimes: -2_000, frais_colis_millimes: null, autres_frais_millimes: 8_000 })).toEqual({ texte: "-2 TND", ton: "rouge" });
   });
   test("ses frais jamais notés : ce qu'il a retenu n'est pas un manque (Mourad R6)", () => {
     expect(v({ ecart_millimes: -9_000, frais_colis_millimes: null })).toEqual({ texte: "9 TND retenus, frais non notés", ton: "" });

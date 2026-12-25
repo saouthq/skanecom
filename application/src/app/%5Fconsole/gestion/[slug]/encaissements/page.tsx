@@ -67,12 +67,16 @@ export default async function EncaissementsPage({
 
   // Ses frais par colis, connus de son dernier versement : ce qu'il rend après eux (négatif, ce qu'on lui doit).
   const aRendre = (g: Encaissements["a_recevoir"][number]) => compteDuVersement(g.total_millimes, g.nombre, g.frais_colis_millimes ?? null, null).aRendre;
-  const chez = e.a_recevoir.reduce((s, g) => s + g.total_millimes, 0);
-  const colis = e.a_recevoir.reduce((s, g) => s + g.nombre, 0);
-  const plusAncien = e.a_recevoir.reduce((m, g) => Math.max(m, joursDepuis(g.plus_ancienne, maintenant.getTime())), 0);
+  // Ce qu'on doit à l'un (un échange rendu) ne se retire pas de ce que l'autre doit : la ligne d'Aujourd'hui dit pareil (argentDesLivreurs).
+  const doivent = e.a_recevoir.filter((g) => g.total_millimes >= 0);
+  const chez = doivent.reduce((s, g) => s + g.total_millimes, 0);
+  const onDoit = chez - e.a_recevoir.reduce((s, g) => s + g.total_millimes, 0);
+  const colis = doivent.reduce((s, g) => s + g.nombre, 0);
+  const plusAncien = doivent.reduce((m, g) => Math.max(m, joursDepuis(g.plus_ancienne, maintenant.getTime())), 0);
   const ecartFait = Number(messages.ecart ?? 0);
   // Un versement incomplet : cet argent-là aussi est encore chez eux (bêta, Slim S025).
   const manque = e.manque?.millimes ?? 0;
+  const seulOnDoit = onDoit > 0 && !colis && !manque;
   const ecart30 = ecartTrenteJours(e.trente_jours, formateMontant);
   const versement = (v: Versement) => <VersementRecu key={v.id} v={v} slug={slug} action={action} saisit={saisit} aujourdhui={aujourdhui} nomDe={nomDe} />;
 
@@ -85,6 +89,7 @@ export default async function EncaissementsPage({
           <h2 id="t-au-magasin" className="carte-titre-icone"><Icone nom="boutique" /> {e.au_magasin.length > 1 ? "Les caisses des magasins" : "La caisse du magasin"}</h2>
           <p>Les ventes au comptoir et les commandes retirées : ce que vous devez trouver ce soir, en plus de votre fond de caisse.</p>
         </div>
+        <Link className="btn btn-second btn-petit" href={`/gestion/${slug}/encaissements/caisse${ici ? `?lieu=${ici}` : ""}`}><Icone nom="calendrier" taille={14} /> Le mois, jour par jour</Link>
       </div>
       <div className="ec-caisses">
         {e.au_magasin.map((m) => <CaisseDuSoir key={m.id ?? "la"} m={m} />)}
@@ -129,6 +134,11 @@ export default async function EncaissementsPage({
         {messages.fait === "solde" ? (
           <p className="message message-succes" role="status">C&apos;est noté : cet argent n&apos;est plus attendu. L&apos;écart reste au journal.</p>
         ) : null}
+        {messages.fait === "en_frais" ? (
+          <p className="message message-succes" role="status">
+            {formateMontant(Number(messages.montant) || 0)} TND comptés dans les frais du livreur{Number(messages.reste) > 0 ? ` : il reste un écart de ${formateMontant(Number(messages.reste))}.` : " : le compte est bon."}
+          </p>
+        ) : null}
         {messages.fait === "annule" ? (
           <p className="message message-succes" role="status">Versement annulé : ses colis sont de nouveau à recevoir.</p>
         ) : null}
@@ -150,11 +160,12 @@ export default async function EncaissementsPage({
 
         <section className={`tb-chiffres${pros ? " ec-chiffres-quatre" : ""}`} aria-label="L'argent en un coup d'œil">
           <article className="carte tb-chiffre tb-chiffre-fort">
-            <p className="tb-libelle">{chez + manque < 0 ? "Vous devez aux livreurs" : "Chez les livreurs"}</p>
-            <p className="tb-valeur"><Compteur valeur={Math.abs(chez + manque)} format="montant" /> <span>TND</span></p>
+            <p className="tb-libelle">{seulOnDoit ? "Vous devez aux livreurs" : "Chez les livreurs"}</p>
+            <p className="tb-valeur"><Compteur valeur={seulOnDoit ? onDoit : chez + manque} format="montant" /> <span>TND</span></p>
             <p className="tb-detail">
-              {colis ? `${colis} colis livré${colis > 1 ? "s" : ""}, pas encore reversé${colis > 1 ? "s" : ""}` : manque ? "tous les colis sont reversés" : "tout est reversé"}
+              {seulOnDoit ? "à déduire de leurs prochains colis" : colis ? `${colis} colis livré${colis > 1 ? "s" : ""}, pas encore reversé${colis > 1 ? "s" : ""}` : manque ? "tous les colis sont reversés" : "tout est reversé"}
               {colis && plusAncien >= 1 ? ` · le plus ancien il y a ${plusAncien} j` : ""}
+              {onDoit && !seulOnDoit ? <><br />et vous devez {formateMontant(onDoit)} à {e.a_recevoir.length - doivent.length > 1 ? "d'autres livreurs" : "un autre livreur"}</> : null}
               {manque ? <><br /><b className="ec-retard"><a href="#t-versements">{colis ? "dont " : ""}{formateMontant(manque)}{colis ? " qui manquent" : " manquent"} sur {e.manque!.nombre > 1 ? `${e.manque!.nombre} versements` : "un versement"}</a></b></> : null}
             </p>
           </article>
@@ -194,14 +205,14 @@ export default async function EncaissementsPage({
                 <div>
                   <h2 id={`ec-groupe-${i}`} className="carte-titre-icone"><Icone nom="camion" /> {nomTransporteur(g.transporteur)}</h2>
                   <p className="discret">
-                    {g.nombre} colis à reverser · livré{g.nombre > 1 ? "s" : ""} depuis le {JOUR.format(g.plus_ancienne ? new Date(g.plus_ancienne) : maintenant)}
+                    {g.nombre} colis à {g.total_millimes < 0 ? "déduire" : "reverser"} · livré{g.nombre > 1 ? "s" : ""} depuis le {JOUR.format(g.plus_ancienne ? new Date(g.plus_ancienne) : maintenant)}
                   </p>
                 </div>
                 <p className="ec-groupe-total tabular-nums"><small>{g.total_millimes < 0 ? "vous lui devez" : "à reverser"}</small><span>{formateMontant(Math.abs(g.total_millimes))} <span className="discret">TND</span></span>
-                  {g.total_millimes < 0 ? <small>{g.frais_colis_millimes ? `${formateMontant(-aRendre(g))} avec ses frais, ` : ""}à déduire de ses prochains colis</small> : g.frais_colis_millimes ? <small>{formateMontant(aRendre(g))} après ses frais</small> : null}</p>
+                  {g.total_millimes < 0 ? <small>{g.frais_colis_millimes ? `${formateMontant(-aRendre(g))} avec ses frais, ` : ""}à déduire de ses prochains colis</small> : g.frais_colis_millimes ? <small>{aRendre(g) < 0 ? `vous lui devez ${formateMontant(-aRendre(g))} avec ses frais` : `${formateMontant(aRendre(g))} après ses frais`}</small> : null}</p>
               </div>
               {saisit ? (
-                <FormVersement action={action} transporteur={g.transporteur} commandes={g.commandes} fraisColis={g.frais_colis_millimes ?? null} aujourdhui={aujourdhui} maintenant={maintenant.getTime()} />
+                <FormVersement action={action} transporteur={g.transporteur} commandes={g.commandes} sansEncaisser={g.sans_encaisser} fraisColis={g.frais_colis_millimes ?? null} aujourdhui={aujourdhui} maintenant={maintenant.getTime()} />
               ) : (
                 <ul className="ec-colis ec-colis-lecture">
                   {g.commandes.map((c) => (
@@ -210,6 +221,7 @@ export default async function EncaissementsPage({
                       <span className="ec-colis-montant tabular-nums">{formateMontant(c.total_millimes)} <span className="discret">TND</span></span>
                     </li>
                   ))}
+                  {g.sans_encaisser?.length ? <li className="ec-colis-ligne"><span className="discret">Et {g.sans_encaisser.length} colis porté{g.sans_encaisser.length > 1 ? "s" : ""} sans rien à encaisser.</span></li> : null}
                 </ul>
               )}
             </section>
@@ -234,7 +246,7 @@ export default async function EncaissementsPage({
                 <ol key={k} className="ec-versements">{liste.map(versement)}</ol>
               ) : (
                 <details key={k} className="ec-plus-anciens">
-                  <summary>Les {liste.length} versements plus anciens</summary>
+                  <summary>{liste.length > 1 ? `Les ${liste.length} versements plus anciens` : "Un versement plus ancien"}</summary>
                   <ol className="ec-versements">{liste.map(versement)}</ol>
                 </details>
               ))}

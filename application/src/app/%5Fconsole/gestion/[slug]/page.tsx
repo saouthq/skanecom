@@ -95,7 +95,7 @@ export default async function Commandes({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ etape?: string; q?: string; page?: string; fait?: string; n?: string; ignorees?: string; attendent?: string; recevoir?: string; colis?: string; erreur?: string; depuis?: string; moi?: string; livreur?: string; lieu?: string }>;
+  searchParams: Promise<{ etape?: string; q?: string; page?: string; fait?: string; n?: string; ignorees?: string; attendent?: string; partis?: string; recevoir?: string; colis?: string; erreur?: string; depuis?: string; moi?: string; livreur?: string; lieu?: string }>;
 }) {
   const [{ slug }, recherche] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);

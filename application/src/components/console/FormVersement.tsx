@@ -3,7 +3,8 @@
 import { useId, useMemo, useState } from "react";
 import { formateMontant, formatePrix } from "@/lib/prix";
 import { millimes } from "@/lib/console/import";
-import { compteDuVersement, joursDepuis, numerosColles, type ColisARecevoir } from "@/lib/gestion/encaissements";
+import { compteDuVersement, joursDepuis, numerosColles, SANS_ENCAISSER, type ColisARecevoir } from "@/lib/gestion/encaissements";
+import { moisFini } from "@/lib/gestion/livree-le";
 import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
@@ -25,6 +26,11 @@ import { dateFr } from "@/lib/dates";
      · la saisie et « Enregistrer » restent au bas de l'écran pendant qu'on
        descend la liste.
 
+   Ce qu'il a porté sans rien encaisser (déjà payé, compte pro, échange,
+   refusé) se coche à part, pour 0, s'il en compte la course ; et ce qui n'est
+   pas « par colis » va dans « Autres frais », avec sa raison (alpha, Nadia
+   N109, Mourad N096 : il fallait écrire 5,500 au lieu de 5,000).
+
    Un formulaire HTML ordinaire (la base recalcule tout). Envoyé en place
    (Retours.tsx), le versement enregistré remet le formulaire à zéro.
    ========================================================================== */
@@ -45,6 +51,7 @@ export function FormVersement({
   action,
   transporteur,
   commandes,
+  sansEncaisser = [],
   fraisColis = null,
   aujourdhui,
   maintenant,
@@ -52,6 +59,8 @@ export function FormVersement({
   action: string;
   transporteur: string | null;
   commandes: ColisARecevoir[];
+  /** Portés sans rien à encaisser, dans aucun versement. */
+  sansEncaisser?: ColisARecevoir[];
   /** Ce qu'il garde par colis, dit à son dernier versement. */
   fraisColis?: number | null;
   /** AAAA-MM-JJ, à l'heure de Tunis : la date proposée, et la plus tardive. */
@@ -63,6 +72,8 @@ export function FormVersement({
   const [coches, setCoches] = useState<Set<string>>(() => new Set());
   const [saisi, setSaisi] = useState("");
   const [garde, setGarde] = useState(fraisColis === null ? "" : formateMontant(fraisColis));
+  const [autres, setAutres] = useState<string | null>(null);
+  const [le, setLe] = useState(aujourdhui);
   const [jusquAu, setJusquAu] = useState("");
   const [coller, setColler] = useState<string | null>(null);
   const [collage, setCollage] = useState<{ trouves: number; inconnus: string[] } | null>(null);
@@ -83,10 +94,14 @@ export function FormVersement({
   const n = coches.size;
   const parColis = garde.trim() ? millimes(garde) : null;
   const gardeLisible = parColis === null || !Number.isNaN(parColis);
-  const { frais, aRendre, ecart } = compteDuVersement(attendu, n, gardeLisible ? parColis : null, lisible ? recu : null);
-  // Il a rendu au client plus qu'il n'a touché (un échange) : c'est la boutique qui lui doit, la base refuse ce versement seul.
-  const jeLuiDois = attendu < 0;
-  const tous = n === commandes.length;
+  const enPlus = autres?.trim() ? millimes(autres) : null;
+  const enPlusLisible = enPlus === null || !Number.isNaN(enPlus);
+  const { frais, aRendre, ecart } = compteDuVersement(attendu, n, gardeLisible ? parColis : null, lisible ? recu : null, enPlusLisible ? enPlus ?? 0 : 0);
+  // Il a rendu au client plus qu'il n'a touché (un échange), ou ses frais dépassent ce qu'il a encaissé : c'est la boutique qui
+  // lui doit, la base refuse ce versement seul.
+  const jeLuiDois = n > 0 && aRendre < 0;
+  const tous = commandes.every((c) => coches.has(c.numero));
+  const fini = moisFini(le, aujourdhui);
 
   const poser = (numeros: string[], oui: boolean) =>
     setCoches((avant) => {
@@ -107,7 +122,7 @@ export function FormVersement({
 
   function colle(texte: string) {
     const lus = numerosColles(texte);
-    const connus = new Set(commandes.map((c) => c.numero));
+    const connus = new Set([...commandes, ...sansEncaisser].map((c) => c.numero));
     const trouves = lus.filter((x) => connus.has(x));
     setCoches(new Set(trouves));
     setCollage({ trouves: trouves.length, inconnus: lus.filter((x) => !connus.has(x)) });
@@ -116,7 +131,7 @@ export function FormVersement({
 
   return (
     <form method="post" action={action} className="ec-form" data-actif={n > 0 ? "" : undefined}
-          onReset={() => { setCoches(new Set()); setSaisi(""); setJusquAu(""); setCollage(null); }}>
+          onReset={() => { setCoches(new Set()); setSaisi(""); setAutres(null); setLe(aujourdhui); setJusquAu(""); setCollage(null); }}>
       <input type="hidden" name="transporteur" value={transporteur ?? ""} />
 
       <div className="ec-outils" role="group" aria-label="Choisir les colis du versement">
@@ -124,8 +139,8 @@ export function FormVersement({
           <input
             type="checkbox"
             checked={tous}
-            ref={(el) => { if (el) el.indeterminate = n > 0 && !tous; }}
-            onChange={() => setCoches(tous ? new Set() : new Set(commandes.map((c) => c.numero)))}
+            ref={(el) => { if (el) el.indeterminate = !tous && commandes.some((c) => coches.has(c.numero)); }}
+            onChange={() => poser(commandes.map((c) => c.numero), !tous)}
           />
           Tout cocher
         </label>
@@ -159,7 +174,8 @@ export function FormVersement({
       {semaines.map((s) => {
         const numeros = s.colis.map((c) => c.numero);
         const nCoches = numeros.filter((x) => coches.has(x)).length;
-        const ancien = joursDepuis(s.colis[0]?.livree_le ?? null, maintenant) >= 14;
+        // Ce que la boutique doit au livreur (un échange rendu) n'est pas un reversement en retard (alpha, Nadia N111).
+        const ancien = s.total > 0 && joursDepuis(s.colis[0]?.livree_le ?? null, maintenant) >= 14;
         const nom = `Semaine du ${JOUR_LONG.format(new Date(`${s.debut}T12:00:00Z`))}`;
         return (
           <section key={s.debut} className="ec-semaine" aria-label={nom}>
@@ -185,7 +201,7 @@ export function FormVersement({
                         <span>{c.client}{c.ville ? ` · ${c.ville}` : ""}</span>
                         {c.rendu_millimes ? <span className="ec-colis-rendu">Échange : {formatePrix(c.rendu_millimes)} rendus au client</span> : null}
                       </span>
-                      <span className="ec-colis-quand" data-ancien={j >= 14 ? "" : undefined}>
+                      <span className="ec-colis-quand" data-ancien={j >= 14 && c.total_millimes > 0 ? "" : undefined}>
                         {c.livree_le ? `livré le ${JOUR.format(new Date(c.livree_le))}` : "livré"}
                         {j >= 1 ? <span className="discret"> · il y a {j} j</span> : null}
                       </span>
@@ -198,6 +214,36 @@ export function FormVersement({
           </section>
         );
       })}
+
+      {sansEncaisser.length ? (
+        <section className="ec-semaine ec-sans-rien" aria-label="Portés sans rien à encaisser">
+          <label className="ec-semaine-tete">
+            <input type="checkbox" checked={sansEncaisser.every((c) => coches.has(c.numero))}
+                   ref={(el) => { if (el) el.indeterminate = sansEncaisser.some((c) => coches.has(c.numero)) && !sansEncaisser.every((c) => coches.has(c.numero)); }}
+                   onChange={() => poser(sansEncaisser.map((c) => c.numero), !sansEncaisser.every((c) => coches.has(c.numero)))} />
+            <span className="ec-semaine-nom">
+              <b>Portés sans rien à encaisser</b>
+              <span className="discret">{sansEncaisser.length} colis · cochez ceux dont il vous compte la course</span>
+            </span>
+            <span className="ec-semaine-total tabular-nums">{formateMontant(0)} <span className="discret">TND</span></span>
+          </label>
+          <ul className="ec-colis">
+            {sansEncaisser.map((c) => (
+              <li key={c.numero}>
+                <label className="ec-colis-ligne" data-coche={coches.has(c.numero) ? "" : undefined}>
+                  <input type="checkbox" name="numeros" value={c.numero} checked={coches.has(c.numero)} onChange={() => poser([c.numero], !coches.has(c.numero))} />
+                  <span className="ec-colis-qui">
+                    <b className="tabular-nums">{c.numero}</b>
+                    <span>{c.client}{c.ville ? ` · ${c.ville}` : ""}</span>
+                  </span>
+                  <span className="ec-colis-quand">{SANS_ENCAISSER[c.motif ?? "echange"]}{c.livree_le ? <span className="discret"> · {JOUR.format(new Date(c.livree_le))}</span> : null}</span>
+                  <span className="ec-colis-montant tabular-nums">{formateMontant(0)} <span className="discret">TND</span></span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <div className="ec-bas">
         <div className="ec-saisie">
@@ -214,27 +260,45 @@ export function FormVersement({
           </div>
           <div className="champ">
             <label htmlFor={`${id}-le`}>Reçu le</label>
-            <input id={`${id}-le`} type="date" name="recu_le" defaultValue={aujourdhui} max={aujourdhui} required />
+            <input id={`${id}-le`} type="date" name="recu_le" value={le} onChange={(e) => setLe(e.target.value)} max={aujourdhui} required />
           </div>
           <div className="champ ec-reference">
             <label htmlFor={`${id}-ref`}>Référence <span className="facultatif">(facultatif)</span></label>
             <input id={`${id}-ref`} name="reference" maxLength={80} placeholder="N° du virement, du bordereau…" />
           </div>
+          {autres === null ? (
+            <button type="button" className="btn btn-fantome btn-petit ec-autres" onClick={() => setAutres("")}>Il garde autre chose : retour d&apos;un colis refusé…</button>
+          ) : (
+            <>
+              <div className="champ">
+                <label htmlFor={`${id}-autres`}>Autres frais <span className="facultatif">TND</span></label>
+                <input id={`${id}-autres`} className="tabular-nums" name="autres_frais" inputMode="decimal" autoComplete="off" placeholder="8,000" autoFocus
+                       value={autres} onChange={(e) => setAutres(e.target.value)} aria-invalid={enPlusLisible ? undefined : true} aria-describedby={`${id}-bilan`} />
+              </div>
+              <div className="champ ec-raison">
+                <label htmlFor={`${id}-raison`}>Pour quoi</label>
+                <input id={`${id}-raison`} name="autres_raison" maxLength={120} required={Boolean(enPlus)} placeholder="retour d'un colis refusé" />
+              </div>
+            </>
+          )}
         </div>
         <div className="ec-pied">
           <p id={`${id}-bilan`} className="ec-bilan" aria-live="polite">
             {jeLuiDois ? (
-              <span className="ec-du">Vous lui devez <b className="tabular-nums">{formateMontant(-attendu)} TND</b>{frais ? <>, <b className="tabular-nums">{formateMontant(-aRendre)} TND</b> avec ses frais</> : null} : cochez {n > 1 ? "ces colis" : "ce colis"} avec ses prochains, la somme s&apos;en déduit.</span>
+              <span className="ec-du">{attendu >= 0
+                ? <>Ses frais dépassent ce qu&apos;il a encaissé : vous lui devez <b className="tabular-nums">{formateMontant(-aRendre)} TND</b></>
+                : <>Vous lui devez <b className="tabular-nums">{formateMontant(-attendu)} TND</b>{frais ? <>, <b className="tabular-nums">{formateMontant(-aRendre)} TND</b> avec ses frais</> : null}</>} : cochez {n > 1 ? "ces colis" : "ce colis"} avec ses prochains, la somme s&apos;en déduit.</span>
             ) : (<>
             <span>{n} colis · attendu <b className="tabular-nums">{formateMontant(attendu)}</b></span>
             {frais ? <span>ses frais <b className="tabular-nums">−{formateMontant(frais)}</b> · à rendre <b className="tabular-nums">{formateMontant(aRendre)}</b></span> : null}
             <span>Reçu <b className="tabular-nums">{lisible ? formateMontant(recu) : "—"}</b></span>
             <span className="ec-ecart" data-sens={n === 0 || ecart === null ? "attente" : ecart === 0 ? "nul" : ecart < 0 ? "moins" : "plus"}>
-              {n === 0 ? "Cochez les colis du bordereau" : ecart === null ? "Tapez le montant reçu" : ecart === 0 ? "Le compte est bon" : ecart < 0 && parColis !== null ? `Il manque ${formateMontant(-ecart)} TND` : `Écart ${ecart > 0 ? "+" : ""}${formateMontant(ecart)} TND`}
+              {n === 0 ? "Cochez les colis du bordereau" : ecart === null ? "Tapez le montant reçu" : ecart === 0 ? "Le compte est bon" : ecart < 0 && (parColis !== null || enPlus) ? `Il manque ${formateMontant(-ecart)} TND` : `Écart ${ecart > 0 ? "+" : ""}${formateMontant(ecart)} TND`}
             </span>
             </>)}
+            {fini && n > 0 ? <span className="jl-mois">{fini.replace(/^./, (x) => x.toUpperCase())} est fini : les frais de ce versement y compteront, et son bilan change.</span> : null}
           </p>
-          <button type="submit" className="btn btn-primaire" disabled={n === 0 || jeLuiDois || !lisible || !gardeLisible}>
+          <button type="submit" className="btn btn-primaire" disabled={n === 0 || jeLuiDois || !lisible || !gardeLisible || !enPlusLisible}>
             Enregistrer le versement{n > 0 ? ` (${n} colis)` : ""}
           </button>
         </div>

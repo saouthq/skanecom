@@ -3,6 +3,7 @@ import { formatePrix } from "@/lib/prix";
 import type { DocumentFacture, FactureLue } from "@/lib/factures";
 import { enNombre } from "@/lib/gestion/mots";
 import { duMois, nomDuMois } from "@/lib/gestion/tva-mois";
+import { direReglement, jourLong, resteDe, type ReglementConvenu } from "@/lib/reglement";
 import { typographie } from "@/lib/typographie";
 
 /* ============================================================================
@@ -51,7 +52,9 @@ export function ceQuiManque(manque: string[]): { phrase: string; lien: string } 
   return { phrase: `Il manque ${liste} : la loi demande de ${le} lire sur la facture.`, lien: mots.length > 1 ? "Les écrire" : "L'écrire" };
 }
 
-export type DocumentGere = DocumentFacture & Pick<FactureLue, "envoyee_le" | "envoyee_a"> & { email: string | null; telephone: string | null; vitrine_ouverte: boolean; hote: string | null };
+export type DocumentGere = DocumentFacture & Pick<FactureLue, "envoyee_le" | "envoyee_a"> & { email: string | null; telephone: string | null; vitrine_ouverte: boolean; hote: string | null;
+  /** Où en est son règlement aujourd'hui (à échéance) ; la feuille garde ce qui était vrai le jour de la facture. */
+  reglement?: ReglementConvenu | null };
 
 export type LigneRegistre = FactureLue & { commande: string; matricule_fiscal: string | null };
 
@@ -85,9 +88,14 @@ export function sansTvaDit(s: Pick<FactureDeCommande, "sans_tva" | "tva_dite" | 
 }
 
 /** Le message WhatsApp : ce que c'est, combien, et le lien. */
-export function messageFacture(d: DocumentFacture, boutique: string, lien: string): string {
+export function messageFacture(d: DocumentFacture & Pick<DocumentGere, "reglement">, boutique: string, lien: string): string {
   const quoi = d.genre === "avoir" ? "votre avoir" : "votre facture";
-  return `Bonjour, voici ${quoi} ${d.numero} ${deNom(boutique)}, pour la commande ${d.commande} (${formatePrix(d.total_millimes)}) :\n${lien}\nVous pouvez l'imprimer ou l'enregistrer en PDF.`;
+  // À échéance : pour quand, ou que c'est réglé. Un total tout seul a l'air réclamé (alpha, Mourad N089).
+  const r = d.genre === "avoir" || d.annulee_par ? null : d.reglement;
+  const reste = r ? resteDe(r, d.total_millimes) : 0;
+  const du = !r ? "" : reste <= 0 ? ", déjà réglée"
+    : `, ${reste < d.total_millimes ? `reste ${formatePrix(reste)} ` : ""}à régler ${r.echeance_le ? `pour le ${jourLong(r.echeance_le)}` : direReglement(r)}`;
+  return `Bonjour, voici ${quoi} ${d.numero} ${deNom(boutique)}, pour la commande ${d.commande} (${formatePrix(d.total_millimes)}${du}) :\n${lien}\nVous pouvez l'imprimer ou l'enregistrer en PDF.`;
 }
 
 /** Sous l'adresse d'une facture au nom d'une société : d'où vient celle qui est écrite. Son siège n'est pas connu : on le
@@ -106,7 +114,7 @@ export function ditEcartTva(e: EcartTva, mois: string): { quoi: string; detail: 
     case "autre_mois": return e.mois! < mois
       ? { quoi: `Déjà dans la TVA ${celui}`, detail: "Livré ou rendu ce mois-là, facturé ce mois-ci : ne le déclarez pas deux fois." }
       : { quoi: `Dans la TVA ${celui}`, detail: "Facturé ce mois-ci, livré ou rendu après." };
-    case "pas_livrees": return { quoi: "Pas encore livré", detail: "Facturé d'avance : à déclarer le mois de la livraison." };
+    case "pas_livrees": return { quoi: "Pas encore livré", detail: "Facturé avant la livraison : compté ici le mois où c'est livré. Demandez à votre comptable quand le déclarer." };
     case "annulees": return { quoi: "Commandes annulées ou refusées", detail: "Jamais dans la TVA : leur facture se retire par un avoir." };
     case "faites_ailleurs": return { quoi: `Livré ou rendu ce mois-ci, facturé en ${nomDuMois(e.mois!)}`, detail: null };
     case "sans_facture": return { quoi: "Vendu sans facture", detail: `${commandes}, ce qui a été rendu est déduit.` };

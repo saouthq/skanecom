@@ -143,7 +143,7 @@ export function messagesTournee(boutique: string, colis: ColisTournee[], le = ne
 export const lienTournee = (message: string) => `https://wa.me/?text=${encodeURIComponent(message)}`;
 
 /** Le bilan d'un geste groupé (commandes/lot) : combien de colis, ce que le livreur doit remettre pour eux, et ceux laissés de côté. null : on ne revient pas d'un geste groupé. */
-export function bilanLot({ fait, n, ignorees, attendent, recevoir }: { fait?: string; n?: string; ignorees?: string; attendent?: string; recevoir?: string }): string | null {
+export function bilanLot({ fait, n, ignorees, attendent, partis, recevoir }: { fait?: string; n?: string; ignorees?: string; attendent?: string; partis?: string; recevoir?: string }): string | null {
   if (fait !== "lot-expedier" && fait !== "lot-livrer") return null;
   const k = Number(n ?? 0);
   const s = k > 1 ? "s" : "";
@@ -152,9 +152,11 @@ export function bilanLot({ fait, n, ignorees, attendent, recevoir }: { fait?: st
     : (k ? `${k} colis livré${s}${/^[1-9]\d{0,11}$/.test(recevoir ?? "") ? `, ${formatePrix(Number(recevoir))} à recevoir du livreur` : ""}.` : "Aucun colis marqué livré.");
   const cote = (ignorees ?? "").split(",").filter(Boolean);
   const pieces = (attendent ?? "").split(",").filter(Boolean);
+  const apres = (partis ?? "").split(",").filter(Boolean);
   return [
     fait_,
     cote.length ? `Laissée${cote.length > 1 ? "s" : ""} de côté (elle${cote.length > 1 ? "s avaient" : " avait"} bougé entre-temps, ou ne v${cote.length > 1 ? "ont" : "a"} pas au livreur) : ${cote.join(", ")}.` : null,
     pieces.length ? `Pas partie${pieces.length > 1 ? "s" : ""}, des pièces sont encore dans un autre magasin : ${pieces.join(", ")}.` : null,
+    apres.length ? `Toujours en route, partie${apres.length > 1 ? "s" : ""} après le jour choisi : ${apres.join(", ")}. Un départ noté en retard se corrige depuis ${apres.length > 1 ? "leur" : "sa"} fiche.` : null,
   ].filter(Boolean).join(" ");
 }

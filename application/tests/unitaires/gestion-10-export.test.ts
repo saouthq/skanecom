@@ -54,12 +54,37 @@ describe("EXPORTS — les jeux proposés au téléchargement", () => {
   });
 
   test("le registre des factures : une ligne par taux, un avoir en moins, les colonnes vides retirées", () => {
-    const l = { date: "2026-12-24", genre: "facture", numero: "FA-2026-0005", commande: "K-1", nom: "Bâtiplus SARL", matricule_fiscal: "7654321B", taux: 19, ht: 55_462, tva: 10_538, ttc: 66_000 };
+    const l = { date: "2026-12-24", genre: "facture", numero: "FA-2026-0005", commande: "K-1", nom: "Bâtiplus SARL", matricule_fiscal: "7654321B", taux: 19, ht: 55_462, tva: 10_538, ttc: 66_000, tva_le: "2026-12-26" };
     const [titres, facture] = lireCsv(versCsv("factures", [l]));
-    expect(titres).toEqual(["Date", "Document", "Numéro", "Commande", "Client", "Matricule fiscal", "TVA (%)", "HT", "Montant de TVA", "TTC"]);
-    expect(facture).toEqual(["24/12/2026", "Facture", "FA-2026-0005", "K-1", "Bâtiplus SARL", "7654321B", "19", "55,462", "10,538", "66,000"]);
+    expect(titres).toEqual(["Date", "Document", "Numéro", "Commande", "Client", "Matricule fiscal", "TVA (%)", "HT", "Montant de TVA", "TTC", "Livrée ou rendue le (TVA)"]);
+    expect(facture).toEqual(["24/12/2026", "Facture", "FA-2026-0005", "K-1", "Bâtiplus SARL", "7654321B", "19", "55,462", "10,538", "66,000", "26/12/2026"]);
+    expect(["pas_livree", "annulee", null].map((pourquoi) => cellule("factures", { ...l, tva_le: null, pourquoi }, "tva_le"))).toEqual(["pas encore livrée", "jamais : commande annulée", ""]);
     expect(cellule("factures", { ...l, genre: "avoir", ttc: -66_000, facture: "FA-2026-0005" }, "ttc")).toBe("-66,000");
     expect(cellule("factures", { ...l, timbre: 1_000 }, "timbre")).toBe("1,000");
+  });
+
+  test("la TVA du mois : une facture du mois qui n'y compte pas a ses colonnes, et n'ajoute rien à la déclaration (alpha, Nadia N110)", () => {
+    const vente = { date: "2027-01-10T10:00:00Z", nature: "vente", numero: "K-1", nom: "Leïla", taux: 19, ht: 100_000, tva: 19_000, ttc: 119_000, paiement: "cod" };
+    expect(lireCsv(versCsv("tva", [vente]))[0]).not.toContain("Facture");
+    const hors = { date: "2027-01-18T10:00:00Z", nature: "facture_hors", numero: "K-2", nom: "Leïla", facture: "FA-0001", hors_ttc: 338_000, hors_tva: 53_966, compte_le: null, pourquoi: "pas_livree" };
+    const [titres, une, deux] = lireCsv(versCsv("tva", [vente, hors]));
+    expect(titres.slice(-4)).toEqual(["Facture", "TTC facturé, pas compté ici", "TVA facturée, pas comptée ici", "Comptée le"]);
+    expect(une.slice(-4)).toEqual(["", "", "", ""]);
+    expect(deux[1]).toBe("Facture du mois, pas comptée ici");
+    expect(deux.slice(-4)).toEqual(["FA-0001", "338,000", "53,966", "pas encore livrée"]);
+    expect(deux[titres.indexOf("Montant de TVA")]).toBe("");
+  });
+
+  test("chaque montant qui change un mois a sa date (alpha, Mourad N098)", () => {
+    const c = { numero: "KHE-2027-00009", deduit: 398_000, deduit_le: "2027-01-18T08:20:10Z", rendu: null, rendu_le: null, regle: 3_250_000, regle_le: "2027-01-18" };
+    expect(["deduit", "deduit_le", "rendu_le", "regle_le"].map((cle) => cellule("commandes", c, cle))).toEqual(["398,000", "18/01/2027 09:20", "", "18/01/2027"]);
+    const rendus = [{ le: "2027-01-28T09:00:00Z", quoi: "rendu", montant: 80_000 }, { le: "2027-02-02T09:00:00Z", quoi: "deduit", montant: 20_000 }];
+    expect(cellule("commandes", { ...c, rendus }, "rendus")).toBe("80,000 rendus le 28/01/2027 ; 20,000 déduits le 02/02/2027");
+    expect(versCsv("commandes", [{ numero: "K-1" }])).not.toMatch(/Déduit le|En plusieurs fois|Dernier règlement/);
+    expect(["rendues_le", "livree_le"].map((cle) => cellule("articles", { rendues_le: "2027-01-28T09:00:00Z", livree_le: "2027-01-04T09:00:00Z" }, cle))).toEqual(["28/01/2027 10:00", "04/01/2027 10:00"]);
+    const v = { recu: 240_000, complements: [{ le: "2027-02-08", montant: 40_000 }], frais: 18_000, autres_frais: 8_000, autres_frais_raison: "Retour d'un colis refusé", solde_le: "2027-02-09T09:00:00Z" };
+    expect(["complements", "autres_frais", "autres_frais_raison", "solde_le"].map((cle) => cellule("versements", v, cle))).toEqual(["40,000 reçus le 08/02/2027", "8,000", "Retour d'un colis refusé", "09/02/2027 10:00"]);
+    expect(versCsv("versements", [{ recu: 1 }])).not.toMatch(/plus tard|autres frais|plus attendu/i);
   });
 
   test("un règlement reçu : son moyen et le motif de son annulation, en mots", () => {
@@ -78,8 +103,8 @@ describe("EXPORTS — les jeux proposés au téléchargement", () => {
       .toEqual(["Déduit de ce qu'il devait", "Déduit, le reste rendu en espèces", "Déduit, le reste rendu par virement", "Déduit, le reste rendu en avoir", "Rendu en espèces"]);
   });
 
-  test("la TVA et les factures d'un mois, le stock d'un jour : chacun depuis son écran, hors de « Vos données »", () => {
-    expect(Object.keys(EXPORTS).filter((cle) => EXPORTS[cle].periode)).toEqual(["tva", "factures", "stock-au", "inventaire"]);
+  test("la TVA, les factures et la caisse d'un mois, le stock d'un jour : chacun depuis son écran, hors de « Vos données »", () => {
+    expect(Object.keys(EXPORTS).filter((cle) => EXPORTS[cle].periode)).toEqual(["tva", "factures", "caisse", "stock-au", "inventaire"]);
   });
 
   test("dans un même jeu, deux colonnes ne lisent jamais la même clé ni ne portent le même titre", () => {

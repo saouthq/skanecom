@@ -24,8 +24,10 @@ import { PanneauReglement } from "@/components/console/PanneauReglement";
 import { dateJournal, deNom, jourTunis } from "@/lib/console/libelles";
 import { phraseLignePrix, phraseSuitePrix, type LignePrixCasse } from "@/lib/console/prix-casses";
 import { PEUT_ACCORDER, type ReglementDeCommande } from "@/lib/gestion/reglements";
-import { direReglement, ditPayePar, resteDe, type ReglementConvenu } from "@/lib/reglement";
+import { direReglement, ditPayePar, parMoyen, resteDe, type ReglementConvenu } from "@/lib/reglement";
 import { ChoixPayePar } from "@/components/console/ChoixPayePar";
+import { CorrigerLivreeLe, LivreeLe } from "@/components/console/JourLivraison";
+import { jourSeul, type JourDeLivraison } from "@/lib/gestion/livree-le";
 import { adresseSkanFact } from "@/lib/console/skanfact";
 import { clientSession, exigeMembre, type Role } from "@/lib/console/session";
 import { EXPEDIER, FACTURER, LIVRER, NOMMER_FACTURE, REGLER, ecranFerme } from "@/lib/gestion/roles";
@@ -138,6 +140,8 @@ type Fiche = {
   expediee_le: string | null;
   livree_le: string | null;
   cloturee_le: string | null;
+  /** Les bornes de « Livrée le », et si le jour peut encore se corriger (…_livree_le). */
+  jour_livraison?: JourDeLivraison | null;
   lignes: {
     produit_nom: string;
     variante_libelle: string | null;
@@ -208,6 +212,7 @@ const FAIT: Record<string, string> = {
   annuler: "Commande annulée. Le stock est rendu.",
   expedier: "Commande expédiée.",
   livrer: "Livraison enregistrée : le paiement est encaissé.",
+  "corriger-livraison": "Jour corrigé : le mois de la vente et ce qui en dépend suivent.",
   skanfact: "C'est fait dans SkanFact.",
   "paye-par": "Moyen de paiement corrigé : la caisse du jour suit.",
   "sortie-caisse": "C'est noté : la caisse suit.",
@@ -354,6 +359,8 @@ const LIEU_CHANGE = "Lieu changé : ";
 const CHANGE = /^(Adresse changée|Prix changé|Contact corrigé) : /;
 /** … et ceux d'un règlement à échéance, reçu, revenu impayé ou convenu (…_paiement_a_echeance). */
 const REGLEMENT = /^(Règlement [^:]+|Chèque revenu impayé|Traite revenue impayée) : /;
+/** … le jour de la livraison corrigé après coup (…_livree_le). */
+const JOUR_CORRIGE = / : jour corrigé$/;
 /** … le moyen de paiement corrigé après coup (…_caisse_du_magasin). */
 const PAYE_AU_MAGASIN = /^Payée (en espèces|par carte|par chèque|par virement)/;
 /** … la facture faite ici, ou son avoir (…_facture_simple). */
@@ -381,6 +388,7 @@ function libelleEvenement(e: Fiche["historique"][number], retrait: boolean, f: P
   if (reglement) return reglement[1];
   const facture = e.avant === e.apres ? FACTURE.exec(e.commentaire ?? "") : null;
   if (facture) return facture[1] === "Avoir" ? "Avoir fait" : "Facture faite";
+  if (e.avant === e.apres && e.commentaire && JOUR_CORRIGE.test(e.commentaire)) return retrait ? "Jour du retrait corrigé" : "Jour de la livraison corrigé";
   if (e.avant === e.apres && e.commentaire && PAYE_AU_MAGASIN.test(e.commentaire)) return "Moyen de paiement corrigé";
   const envoi = ENVOI.exec(e.commentaire ?? "");
   if (envoi) return envoi[1] === "Envoyé" ? "Pièces envoyées" : envoi[1].startsWith("Reçu") ? `Pièces reçues${envoi[1].slice(4)}` : envoi[1].startsWith("Prise") ? `Tout pris${envoi[1].slice(5)}` : envoi[1];
@@ -645,13 +653,15 @@ export default async function FicheCommande({
     </p>
   ) : null;
 
+  // Notée après coup, son heure n'est pas connue : le jour seul.
+  const livreeQuand = f.livree_le ? (f.sur_place ? null : jourSeul(f.livree_le, f.expediee_le, maintenant)) ?? quand(f.livree_le, maintenant) : "";
   const journal = [
     ...f.historique.map((e) => ({
       le: e.le,
       texte: libelleEvenement(e, retrait, { ...f, echange: estEchange !== null, rien: f.total_millimes === 0 || payeeEnLigne }),
       detail: e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT) ? e.commentaire.slice(CORRIGEE_PAR_LE_CLIENT.length)
         : e.commentaire?.startsWith(CORRIGEE_A_SA_DEMANDE) ? e.commentaire.slice(CORRIGEE_A_SA_DEMANDE.length)
-        : e.commentaire?.startsWith(LIEU_CHANGE) ? e.commentaire.slice(LIEU_CHANGE.length) : e.commentaire?.replace(REGLEMENT, "").replace(ENVOI, "").replace(/^Contact corrigé : (.*)$/, (_, x: string) => contactChange(x)).replace(CHANGE, "").replace(/^(Retour du client|Déduit de ce qu'il devait|De nouveau à régler) : /, "") ?? null,
+        : e.commentaire?.startsWith(LIEU_CHANGE) ? e.commentaire.slice(LIEU_CHANGE.length) : e.commentaire?.replace(REGLEMENT, "").replace(ENVOI, "").replace(/^Contact corrigé : (.*)$/, (_, x: string) => contactChange(x)).replace(CHANGE, "").replace(JOUR_CORRIGE, "").replace(/^(Retour du client|Déduit de ce qu'il devait|De nouveau à régler) : /, "") ?? null,
       // Sans auteur : la commande passée par l'acheteur, ou un geste du système.
       auteur: e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT) ? "le client" : nomDe(e.auteur) ?? (e.avant === null ? (f.origine === "vitrine" ? "boutique en ligne" : "saisie") : "système"),
       cle: `e-${e.le}`,
@@ -711,7 +721,7 @@ export default async function FicheCommande({
   const peutReprendre = !reprise && peut(role, PEUT_SAISIR) && Boolean(f.livraison.ligne1) && Boolean(retoursClient?.possible && retoursClient.lignes.some((l) => l.quantite > l.retournees));
   const reponseDite = [...demandes].filter((d) => d.reponse).sort((a, b) => (b.traitee_le ?? "").localeCompare(a.traitee_le ?? ""))[0]?.reponse ?? retractation?.retractation_reponse ?? "";
   const texteSujet = (s: EtatSujet["sujet"]): string => s === "prete" && f.retrait
-    ? messagePrete({ prenom, boutique: boutique.nom, numero: f.numero, totalMillimes: f.total_millimes, payee: payeeEnLigne || plusTard !== null, magasin: f.retrait })
+    ? messagePrete({ prenom, boutique: boutique.nom, numero: f.numero, totalMillimes: f.total_millimes, payee: payeeEnLigne, plusTard: plusTard ? { reste_millimes: resteDu, comptant: plusTard.delai === 0, par: parMoyen(plusTard.moyen) } : null, magasin: f.retrait })
     : s === "reponse" ? messageReponse({ prenom, boutique: boutique.nom, numero: f.numero, reponse: reponseDite })
     : messageModifiee({ prenom, boutique: boutique.nom, numero: f.numero, totalMillimes: f.total_millimes, changement: prevenir?.changements.filter((x) => x.par !== "client").at(-1) ?? null });
   const aPrevenir = (sujets: EtatSujet["sujet"][]) => prevenir?.sujets.filter((s) => sujets.includes(s.sujet)).map((s) => (
@@ -789,7 +799,7 @@ export default async function FicheCommande({
             </span>
             <span className="bo-progression-texte">
               <span>{e.libelle}</span>
-              {e.quand ? <span className="discret">{quand(e.quand, maintenant)}</span>
+              {e.quand ? <span className="discret">{(f.sur_place || e.cle === "recue" ? null : jourSeul(e.quand, e.cle === "livree" ? f.expediee_le : f.livree_le, maintenant)) ?? quand(e.quand, maintenant)}</span>
                 /* L'étape surlignée est celle qui vient, pas l'état de la commande (la pastille le dit). */
                 : e.etat === "courant" ? <span className="discret">{e.cle === "livree" && f.statut === "expediee" ? (f.mode_livraison === "retrait" ? "attend le client" : "en route") : "à faire"}</span> : null}
             </span>
@@ -1139,6 +1149,7 @@ export default async function FicheCommande({
                       <input type="hidden" name="action" value="livrer" />
                       <input type="hidden" name="statut" value={f.statut} />
                       {rienAEncaisser || payeeEnLigne || plusTard ? null : <ChoixPayePar legende={`${prenom} paie`} />}
+                      <LivreeLe min={f.jour_livraison?.min} partie={f.jour_livraison?.partie} max={jourTunis()} retrait />
                       <div className="bo-boutons">
                         <button type="submit" className="btn btn-succes">
                           <Icone nom="coche" /> {rienAEncaisser || payeeEnLigne || plusTard ? "Retirée" : "Retirée et payée au comptoir"}
@@ -1266,12 +1277,15 @@ export default async function FicheCommande({
                 </p>
                 {peut(role, LIVRER) ? (
                   <>
-                    <form action={action} method="post" className="bo-boutons">
+                    <form action={action} method="post" className="bo-retirer">
                       <input type="hidden" name="action" value="livrer" />
                       <input type="hidden" name="statut" value={f.statut} />
-                      <button type="submit" className="btn btn-succes">
-                        <Icone nom="coche" /> {payeeEnLigne || rienAEncaisser || plusTard ? "Livrée" : "Livrée, le livreur a encaissé"}
-                      </button>
+                      <LivreeLe min={f.jour_livraison?.min} partie={f.jour_livraison?.partie} max={jourTunis()} />
+                      <div className="bo-boutons">
+                        <button type="submit" className="btn btn-succes">
+                          <Icone nom="coche" /> {payeeEnLigne || rienAEncaisser || plusTard ? "Livrée" : "Livrée, le livreur a encaissé"}
+                        </button>
+                      </div>
                     </form>
                     <details className="bo-pli">
                       <summary><Icone nom="refus" /> Refusée à la livraison <Icone nom="bas" className="bo-pli-chevron" /></summary>
@@ -1315,12 +1329,13 @@ export default async function FicheCommande({
                 </div>
                 <p className="bo-action-aide">
                   {f.statut === "livree"
-                    ? rienAEncaisser ? `${estEchange?.sur_place ? "Remise" : retrait ? "Retirée" : "Livrée"} ${f.livree_le ? quand(f.livree_le, maintenant) : ""}. ${pourquoiRienAEncaisser} : rien à encaisser.`
-                    : `${retrait ? "Retirée" : "Livrée"} ${f.livree_le ? quand(f.livree_le, maintenant) : ""} : ${formatePrix(f.total_millimes)} ${plusTard ? ditDu : payeeEnLigne ? "payés en ligne" : retrait ? `payés au comptoir, ${ditPayePar(f.paye_par, f.paye_reference)}` : "encaissés par le livreur"}.`
+                    ? rienAEncaisser ? `${estEchange?.sur_place ? "Remise" : retrait ? "Retirée" : "Livrée"} ${livreeQuand}. ${pourquoiRienAEncaisser} : rien à encaisser.`
+                    : `${retrait ? "Retirée" : "Livrée"} ${livreeQuand} : ${formatePrix(f.total_millimes)} ${plusTard ? ditDu : payeeEnLigne ? "payés en ligne" : retrait ? `payés au comptoir, ${ditPayePar(f.paye_par, f.paye_reference)}` : "encaissés par le livreur"}.`
                     : f.statut === "refusee"
                       ? `${(retrait ? LIBELLES_ORIGINE_NON_RETRAIT : LIBELLES_ORIGINE_REFUS)[f.refus_origine ?? ""] ?? statut}${f.refus_commentaire ? ` : ${sansPoint(f.refus_commentaire)}` : ""}.${colisEnRetour || colisPerdu ? "" : " Le stock est revenu."}`
                       : `Motif : ${f.motif_annulation ? sansPoint(f.motif_annulation) : "non précisé"}. Le stock est revenu.`}
                 </p>
+                {f.statut === "livree" && f.jour_livraison && peut(role, REGLER) ? <CorrigerLivreeLe key={f.livree_le} action={action} statut={f.statut} jour={f.jour_livraison} aujourdhui={jourTunis()} retrait={retrait} /> : null}
                 {/* Une carte notée en espèces, ou l'inverse : la caisse du soir ne tomberait pas juste (alpha, Mourad N071). */}
                 {f.statut === "livree" && retrait && !rienAEncaisser && !plusTard && !payeeEnLigne && role !== "lecture" ? (
                   <details className="bo-pli bo-pli-paye">

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
+import { FacturesHorsDuMois } from "@/components/console/FacturesHorsDuMois";
 import { PucesLieux } from "@/components/console/PucesLieux";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { lieuDemande } from "@/lib/gestion/lieux";
@@ -56,7 +57,7 @@ export default async function TvaDuMois({ params, searchParams }: {
             <Link className="btn btn-second" href={lien(mois.avant)}><Icone nom="gauche" taille={15} /> Mois d&apos;avant</Link>
             {mois.apres ? <Link className="btn btn-second" href={lien(mois.apres)}>Mois d&apos;après <Icone nom="droite" taille={15} /></Link> : null}
           </nav>
-          {REGLER.includes(boutique.role) && !vide ? (
+          {REGLER.includes(boutique.role) && (!vide || t.hors_du_mois) ? (
             <a className="btn btn-primaire" href={`/gestion/${slug}/export/tva?${new URLSearchParams({ du: mois.du, au: mois.au, ...(ici ? { lieu: ici } : {}) })}`} download>
               <Icone nom="fichier" taille={16} /> Le détail, dans un tableur
             </a>
@@ -125,6 +126,7 @@ export default async function TvaDuMois({ params, searchParams }: {
             </details>
           </section>
         ) : null}
+        {t.hors_du_mois ? <FacturesHorsDuMois h={t.hors_du_mois} mois={mois} slug={slug} /> : null}
         {/* Le journal des factures dit autre chose : une facture compte le jour où elle est faite (alpha, Mourad N077). */}
         {t.factures && !ici ? <p className="discret">Le total de vos factures du mois n&apos;est pas celui-ci ? <Link className="lien" href={`/gestion/${slug}/encaissements/factures?mois=${mois.cle}#rapprochement`}>Voir ce qui les sépare</Link></p> : null}
         {t.skanfact ? <p className="discret"><Icone nom="billet" taille={14} /> Vos factures partent chez SkanFact : pour la déclaration, ce sont elles qui font foi. Ce tableau aide à les rapprocher.</p> : null}

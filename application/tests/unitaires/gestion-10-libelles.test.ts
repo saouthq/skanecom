@@ -245,7 +245,11 @@ describe("messagePrete — « votre commande est prête » au magasin", () => {
   });
 
   test("payée en ligne, ou réglée plus tard : on ne lui réclame rien au magasin", () => {
+    const plusTard = { reste_millimes: 20_000, comptant: false, par: "par virement" };
     expect(messagePrete({ ...base, payee: true })).toContain("Rien à régler en la retirant. À bientôt !");
+    expect(messagePrete({ ...base, plusTard })).toContain("Rien à régler en la retirant.");
+    expect(messagePrete({ ...base, plusTard: { ...plusTard, comptant: true, par: "par chèque" } })).toContain("À régler en la retirant, par chèque : 20,000 TND.");
+    expect(messagePrete({ ...base, plusTard: { reste_millimes: 0, comptant: true, par: "par chèque" } })).toContain("Rien à régler en la retirant.");
   });
 
   test("les horaires suivent, entre parenthèses, la majuscule baissée", () => {

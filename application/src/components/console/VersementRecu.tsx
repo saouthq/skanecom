@@ -3,6 +3,8 @@ import { Confirmation } from "@/components/console/Confirmation";
 import { etatVersement, nomTransporteur, type Versement } from "@/lib/gestion/encaissements";
 import { formateMontant, formatePrix } from "@/lib/prix";
 import { dateFr } from "@/lib/dates";
+import { moisFini } from "@/lib/gestion/livree-le";
+import { duMois } from "@/lib/gestion/tva-mois";
 
 /* ============================================================================
    UN VERSEMENT REÇU, au journal des encaissements — ce qu'il couvre, ce que
@@ -22,6 +24,10 @@ export function VersementRecu({ v, slug, action, saisit, aujourdhui, nomDe }: {
   const etat = etatVersement(v, formatePrix);
   const manque = v.manque_millimes ?? 0;
   const nom = nomTransporteur(v.transporteur);
+  const nonDits = (v.frais_colis_millimes ?? null) === null && !v.autres_frais_millimes;
+  // Ses frais dits plus tard entrent au mois du versement. Jamais notés, tout ce qu'il a retenu y comptait déjà : n'en dire
+  // qu'une partie en sort le reste, qui devient ce qu'il vous doit.
+  const fini = moisFini(v.recu_le, aujourdhui);
   return (
     <li className="ec-versement" data-annule={v.annule_le ? "" : undefined}>
       <div className="ec-versement-tete">
@@ -67,10 +73,31 @@ export function VersementRecu({ v, slug, action, saisit, aujourdhui, nomDe }: {
           />
         </div>
       ) : null}
+      {/* L'écart n'était que des frais (le retour d'un colis refusé…) : le dire, même longtemps après (alpha, Mourad N096). */}
+      {saisit && !v.annule_le && v.ecart_millimes < 0 ? (
+        <details className="ec-versement-colis ec-en-frais">
+          <summary>C&apos;étaient des frais ?</summary>
+          <form method="post" action={action} className="ec-complement">
+            <input type="hidden" name="geste" value="ecart-en-frais" />
+            <input type="hidden" name="versement" value={v.id} />
+            <div className="champ">
+              <label htmlFor={`frais-${v.id}`}>Ses frais <span className="facultatif">TND</span></label>
+              <input id={`frais-${v.id}`} className="tabular-nums" name="montant" inputMode="decimal" autoComplete="off" required defaultValue={formateMontant(-v.ecart_millimes)} />
+            </div>
+            <div className="champ ec-raison">
+              <label htmlFor={`raison-${v.id}`}>Pour quoi</label>
+              <input id={`raison-${v.id}`} name="raison" maxLength={120} required placeholder={nonDits ? "ses frais par colis" : "retour d'un colis refusé"} />
+            </div>
+            <button type="submit" className="btn btn-second">Compter en frais</button>
+            {nonDits ? <p className="aide">Moins que ça ? Le reste devient « Il manque »{fini ? <>, et sort de « Ce que les livreurs ont gardé » {duMois(fini)}</> : null}.</p>
+              : fini ? <p className="aide">Ils comptent au mois du versement, {fini} : « Ce que les livreurs ont gardé » y change.</p> : null}
+          </form>
+        </details>
+      ) : null}
       <details className="ec-versement-colis">
         <summary>
           {v.numeros.length} colis · attendu {formateMontant(v.attendu_millimes)} TND
-          {v.frais_millimes ? ` · ses frais ${formateMontant(v.frais_millimes)}` : ""}
+          {v.frais_millimes ? ` · ses frais ${formateMontant(v.frais_millimes)}` : ""}{v.autres_frais_millimes ? ` (dont ${formateMontant(v.autres_frais_millimes)} : ${v.autres_frais_raison})` : ""}
           {v.part ? ` · dont ${v.part.nombre} de ce lieu (${formateMontant(v.part.attendu)} TND)` : ""}
         </summary>
         <p className="ec-numeros">
