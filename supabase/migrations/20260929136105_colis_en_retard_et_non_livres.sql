@@ -95,9 +95,17 @@ end;
 $$;
 revoke execute on function private.plus_voulue_des(public.commandes) from public, anon, authenticated, service_role;
 
-alter table public.commande_demandes drop constraint commande_demandes_genre_check;
-alter table public.commande_demandes add constraint commande_demandes_genre_check
-  check (genre in ('non_recue', 'retard', 'echange', 'relance', 'message', 'correction', 'a_corriger', 'a_annuler', 'plus_voulue'));
+-- Ce que la liste accepte déjà, et ce genre en plus : un autre chantier a pu en ajouter un avant celui-ci.
+do $$
+declare
+  v_avant text := (select pg_get_constraintdef(k.oid) from pg_constraint k
+                    where k.conrelid = 'public.commande_demandes'::regclass and k.conname = 'commande_demandes_genre_check');
+  v_apres text := replace(v_avant, '''non_recue''::text', '''non_recue''::text, ''plus_voulue''::text');
+begin
+  if v_apres is null or v_apres = v_avant then raise exception 'commande_demandes_genre_check : liste inattendue (%)', v_avant; end if;
+  alter table public.commande_demandes drop constraint commande_demandes_genre_check;
+  execute 'alter table public.commande_demandes add constraint commande_demandes_genre_check ' || v_apres;
+end $$;
 
 select pg_temp.retouche('private.demande_refusee(public.commandes, text)',
   $a$    when p_genre = 'retard' then case when p_c.statut <> 'expediee' or p_c.mode_livraison <> 'domicile' then 'etape' when$a$,

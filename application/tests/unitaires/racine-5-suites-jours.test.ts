@@ -172,6 +172,9 @@ describe("ce que le client lit sous sa commande", () => {
     expect(partie("jamais_arrivee")).toBe("Annulée le 22 janvier : le colis n'est jamais arrivé. Vous ne devez rien. Si le colis arrive quand même, refusez-le.");
     expect(partie("perdue")).toBe("Annulée le 22 janvier : le livreur a perdu le colis. Vous ne devez rien.");
     expect(partie("plus_voulue")).toStartWith("Annulée le 22 janvier, comme vous l'avez demandé.");
+    // La phrase dit déjà pourquoi : le motif de la boutique ne le répète pas.
+    expect(partie("jamais_arrivee", {}, { motif: "Le colis n'est jamais arrivé" })).toBe(partie("jamais_arrivee"));
+    expect(partie("plus_voulue", {}, { motif: "Annulée à la demande du client, avant la livraison" })).toBe(partie("plus_voulue"));
     expect(partie(null, {}, { motif: "Client injoignable." })).toBe("La boutique l'a annulée le 22 janvier, après son départ. Vous ne devez rien. Si le colis arrive quand même, refusez-le. Motif : Client injoignable.");
     expect(partie("un mot de demain", { annulee_le: null })).toStartWith("La boutique l'a annulée, après son départ.");
     expect(partie("perdue", { payee_en_ligne: true })).toEndWith("Elle est déjà payée : la boutique vous rembourse.");

@@ -107,8 +107,9 @@ export function phraseAnnulee(c: { annulee_le?: string | null; payee_en_ligne?: 
   const le = c.annulee_le ? jourDit(c.annulee_le) : null;
   if (a.partie) {
     const x = t.compte.annuleePartie;
+    // « Le colis n'est jamais arrivé », « à la demande du client » : la phrase le dit déjà, le motif le répéterait.
     const cle = a.cause && a.cause in x.cause ? a.cause : "autre";
-    return [x.cause[cle](le), c.payee_en_ligne ? (c.remboursements?.length ? null : x.payee) : c.reglement ? null : t.compte.colisRefuse.rienDu, cle === "perdue" ? null : x.siIlArrive, a.motif ? x.motif(a.motif) : null].filter(Boolean).join(" ");
+    return [x.cause[cle](le), c.payee_en_ligne ? (c.remboursements?.length ? null : x.payee) : c.reglement ? null : t.compte.colisRefuse.rienDu, cle === "perdue" ? null : x.siIlArrive, a.motif && (cle === "autre" || cle === "perdue") ? x.motif(a.motif) : null].filter(Boolean).join(" ");
   }
   const x = t.compte.etatAnnulee;
   if (c.payee_en_ligne) return x.payee(le, a.motif ?? null, a.par === "appel");

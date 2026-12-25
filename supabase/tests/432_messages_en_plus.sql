@@ -104,7 +104,7 @@ select pg_temp.commande('e3', 'expediee');
 update public.commandes set statut = 'refusee', refus_origine = 'client' where id = tests.id('e3');
 select is(pg_temp.courriels('e3', 'refusee'), 0, 'il l''a refusé lui-même : il le sait');
 update public.commandes set colis_perdu_le = now() where id = tests.id('e3');
-select is(pg_temp.courriels('e3', 'refusee'), 1, 'perdu ensuite : il ne le savait pas');
+select is(pg_temp.courriels('e3', 'refusee'), 0, 'perdu ensuite, sur le chemin du retour : ce n''est plus son affaire');
 
 -- ---------------------------------------------------------------------
 -- 4. Un remboursement annoncé, puis annulé

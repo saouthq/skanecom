@@ -1,0 +1,72 @@
+-- =====================================================================
+-- Relecture du suivi : cinq choses vues en rejouant les histoires
+-- =====================================================================
+--
+-- 1. Un client refuse son colis à la porte ; le livreur le perd sur le chemin du retour, la boutique le note. Le client
+--    recevait « Le livreur a perdu votre colis… Appelez-nous pour la suite » et un e-mail « Vous la voulez toujours ? ».
+--    Ce colis-là n'est plus son affaire : on ne lui écrit pas, et la fiche ne le propose pas.
+-- 2. « 30,000 TND sur le site » s'affichait aussi pour un article retiré de la vitrine : le client ne voit aucun prix.
+-- 3. Les retards : une commande dont le client n'a pas d'e-mail, dans une boutique sans SMS, comptait comme prévenue
+--    alors que rien ne partait. Elle revenait à chaque heure et prenait la place d'un client à qui on pouvait écrire.
+-- 4. « Réponse envoyée » se lisait sur la fiche après une seconde réponse que personne n'avait envoyée : le SMS de la
+--    première comptait pour elle. Un message ne compte que s'il est né après ce qu'il doit dire.
+-- 5. Annulée après son départ : pourquoi, quand le motif le dit (le colis n'est jamais arrivé, à la demande du client).
+
+create or replace function pg_temp.retouche(p_fonction text, variadic p_avant_apres text[])
+returns void
+language plpgsql
+as $$
+declare
+  v_corps text := pg_get_functiondef(p_fonction::regprocedure);
+  v_avant text;
+  v_fois  integer;
+begin
+  for i in 1 .. cardinality(p_avant_apres) by 2 loop
+    v_avant := p_avant_apres[i];
+    v_fois := (length(v_corps) - length(replace(v_corps, v_avant, ''))) / length(v_avant);
+    if v_fois <> 1 then
+      raise exception 'retouche de % : « % » trouvé % fois', p_fonction, left(v_avant, 80), v_fois;
+    end if;
+    v_corps := replace(v_corps, v_avant, p_avant_apres[i + 1]);
+  end loop;
+  execute v_corps;
+end;
+$$;
+
+-- 1. Refusé à la porte, puis perdu
+select pg_temp.retouche('private.commande_dit_la_suite()',
+  $a$  -- Qui l'a refusée à la porte le sait ; perdue ensuite, il ne le sait pas.$a$,
+  $b$  -- Qui l'a refusée à la porte le sait, et ce que devient ce colis ensuite n'est plus son affaire.$b$,
+  $a$     and ((old.statut <> 'refusee' and new.refus_origine is distinct from 'client') or (old.colis_perdu_le is null and new.colis_perdu_le is not null))$a$,
+  $b$     and new.refus_origine is distinct from 'client' and (old.statut <> 'refusee' or (old.colis_perdu_le is null and new.colis_perdu_le is not null))$b$);
+select pg_temp.retouche('private.a_dire_sur_la_fiche(public.commandes)',
+  $a$and (p_c.refus_origine is distinct from 'client' or p_c.colis_perdu_le is not null)$a$,
+  $b$and p_c.refus_origine is distinct from 'client'$b$);
+
+-- 2. Le prix du site, quand l'article y est
+select pg_temp.retouche('private.prix_baisse(public.commandes, public.commande_lignes)',
+  $a$    from public.variantes v left join public.prix_pro$a$,
+  $b$    from public.variantes v join public.produits p on p.boutique_id = v.boutique_id and p.id = v.produit_id and p.publie
+    left join public.prix_pro$b$);
+
+-- 3. Compté quand quelque chose attend de partir
+select pg_temp.retouche('public.commandes_retards_prevenir(integer, timestamptz)',
+  $a$      v_n := v_n + 1;$a$,
+  $b$      -- Ni e-mail, ni SMS : rien ne part, et ça ne prend la place de personne. La fiche le propose à l'équipe.
+      continue when not exists (select 1 from public.courriels_commandes e where e.commande_id = v_c.id and e.evenement = 'retard')
+                and not exists (select 1 from public.messages_commandes m where m.commande_id = v_c.id and m.evenement = 'retard');
+      v_n := v_n + 1;$b$);
+
+-- 4. Né avec ce qu'il doit dire, ou après (le geste et sa file s'écrivent à quelques instants l'un de l'autre)
+select pg_temp.retouche('private.etat_prevenance(public.commandes, text, timestamptz)',
+  $a$e.evenement = v_evenement and e.etat <> 'sans_adresse')$a$,
+  $b$e.evenement = v_evenement and e.etat <> 'sans_adresse' and e.cree_le >= p_depuis - interval '1 minute')$b$,
+  $a$m.evenement = v_evenement)$a$,
+  $b$m.evenement = v_evenement and m.cree_le >= p_depuis - interval '1 minute')$b$);
+
+-- 5. Pourquoi, quand le motif le dit
+select pg_temp.retouche('private.annulation_dite(public.commandes)',
+  $a$'cause', case when p_c.colis_perdu_le is not null then 'perdue' end)$a$,
+  $b$'cause', case when p_c.motif_annulation like 'Annulée à la demande du client%' then 'plus_voulue'
+                    when p_c.colis_perdu_le is not null then 'perdue'
+                    when p_c.motif_annulation = 'Le colis n''est jamais arrivé' then 'jamais_arrivee' end)$b$);
