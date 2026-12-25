@@ -176,7 +176,7 @@ export default async function FicheClientBackoffice({
                 <ul className="cl-avoirs" role="list">
                   {c.avoirs.map((x) => (
                     <li key={x.code}>
-                      <AvoirADonner avoir={x} a={{ prenom, telephone: c.telephone, boutique: boutique.nom }} commande={x.commande} />
+                      <AvoirADonner avoir={x} a={{ prenom, telephone: appel, boutique: boutique.nom }} commande={x.commande} />
                       <Link href={`/gestion/${slug}/commandes/${encodeURIComponent(x.commande)}`} className="lien">Commande {x.commande}</Link>
                     </li>
                   ))}

@@ -4866,3 +4866,11 @@ table.cm-table td { padding-inline-start: .75rem; }
 .sc-depart[data-demande] select { border-color: #F59E0B; }
 .sc-depart[data-demande] .aide { color: #92400E; font-weight: 500; }
 .sc-depart .aide svg { display: inline-block; vertical-align: -2px; }
+
+/* Une remise, colis en route (GesteEnRoute.tsx) : sous les totaux ; et la somme à redire au livreur, dans l'étape en cours. */
+.bo-geste-route { margin-block-start: 1rem; padding-block-start: 1rem; border-block-start: 1px solid var(--ui-bord-leger); }
+.bo-geste-dire {
+  display: flex; gap: .5rem; align-items: flex-start; margin-block-start: .75rem; padding: .625rem .75rem;
+  border-radius: var(--ui-r); background: var(--ui-ambre-fond); color: #78350F; font-size: .8125rem;
+}
+.bo-geste-dire svg { flex: none; margin-block-start: .15rem; }

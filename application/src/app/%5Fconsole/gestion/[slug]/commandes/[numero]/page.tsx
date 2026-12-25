@@ -13,6 +13,7 @@ import { CaseReponse, DemandesClient, EcrireAuClient, PrevenirClient, type Deman
 import { CarteFacture, type EtatFacturation } from "./Facture";
 import { autruiDe, messageAppelManque, messageModifiee, messageNonLivree, messagePartie, messageReponse, messageRetard, type EtatSujet, type Prevenir, type ProchainAppel } from "@/lib/gestion/prevenir";
 import { EchangeClient, type SouhaitEchange } from "./EchangeClient";
+import { GesteEnRoute } from "./GesteEnRoute";
 import { RetourClient, type RetoursCommande, type RetourAnnulable } from "./RetourClient";
 import { EnvoyerReprendre, RepriseEnCours } from "./Reprise";
 import type { Reprise } from "@/lib/gestion/reprise";
@@ -70,7 +71,8 @@ import { jourArrivage } from "@/lib/gestion/arrivages";
 import { enChemin, type EtatEchange } from "@/lib/gestion/echange";
 import { contactChange } from "@/lib/contact-change";
 import { PEUT_SAISIR } from "@/lib/gestion/saisie";
-import { factureGarde } from "@/lib/gestion/facture-ou";
+import { factureDAbord, factureGarde } from "@/lib/gestion/facture-ou";
+import { totalDuBordereau, type PrixEnRoute } from "@/lib/gestion/geste-en-route";
 import type { FactureDeCommande } from "@/lib/gestion/factures";
 import { phraseEcheance, type Echeance } from "@/lib/gestion/expiration";
 import { pastilleConfiance, type Confiance } from "@/lib/gestion/clients";
@@ -227,6 +229,10 @@ const FAIT: Record<string, string> = {
   "annuler-retour-dit": "Retour annulé : les pièces et l'argent sont revenus comme avant. L'e-mail qui annonçait l'argent au client était déjà parti : dites-lui que c'était une erreur.",
   "annuler-retour-redit": "Retour annulé : les pièces et l'argent sont revenus comme avant. L'e-mail qui annonçait l'argent au client était déjà parti : un autre part le corriger.",
   "paiement-rembourse": "Remboursement noté : la commande est soldée.",
+  "geste-livreur": "Prix changé. Appelez le livreur : son bordereau porte encore l'ancien montant.",
+  "geste-rendre": "Prix changé. Elle était déjà payée : la différence est à rendre.",
+  "geste-fait": "Prix changé : la commande porte le nouveau total.",
+  "geste-rien": "Rien à changer : la remise et la livraison sont déjà celles-là.",
   saisie: "Commande enregistrée.",
   comptoir: "Vente enregistrée : remise et payée au comptoir.",
   "appel-confirmee": "Commande confirmée : elle passe à la préparation.",
@@ -625,6 +631,12 @@ export default async function FicheCommande({
   ]);
   const demandes = (ld ?? []) as DemandeLue[];
   const prevenir = lp as Prevenir | null;
+  // Colis parti : une remise s'accorde encore, si le livreur le sait ; livrée, c'est un autre geste (…_un_geste_en_route).
+  const { data: lueRemise } = peut(boutique.role, REGLER) && !f.sur_place && ["expediee", "livree"].includes(f.statut)
+    ? await sb.rpc("gestion_prix_en_route", { p_boutique_id: boutique.boutique_id, p_numero: f.numero })
+    : { data: null };
+  const prixEnRoute = lueRemise as PrixEnRoute | null;
+  const surLeBordereau = f.statut === "expediee" && f.mode_livraison === "domicile" && f.mode_paiement === "cod" ? totalDuBordereau(prevenir?.changements, f.expediee_le, f.total_millimes) : null;
 
   const role = boutique.role;
   const maintenant = new Date();
@@ -988,7 +1000,7 @@ export default async function FicheCommande({
             </span>
           </p>
         ) : null}
-        {messages.erreur && !["retour", "reprendre"].includes(messages.geste ?? "") ? <p className="message message-erreur bo-message" role="alert">{messages.erreur}</p> : null}
+        {messages.erreur && !["retour", "reprendre", "prix"].includes(messages.geste ?? "") ? <p className="message message-erreur bo-message" role="alert">{messages.erreur}</p> : null}
         {messages.info ? <p className="message bo-message" role="status">{messages.info}</p> : null}
         {/* Elle a changé, ou on lui a répondu : le client le sait-il ? (prête : au comptoir, plus bas) */}
         {aPrevenir(["modifiee", "reponse"])}
@@ -1375,6 +1387,9 @@ export default async function FicheCommande({
                   {f.transporteur ? ` avec ${f.transporteur}` : ""}
                   {f.numero_suivi ? ` · suivi ${f.numero_suivi}` : ""}. {rienAEncaisser ? `${pourquoiRienAEncaisser} : le livreur n'encaisse rien.` : plusTard ? (plusTard.avance ? "Déjà payée : le livreur n'encaisse rien." : "Le livreur n'encaisse rien : elle se règle plus tard.") : payeeEnLigne ? "Déjà payée : le livreur n'encaisse rien." : `Le livreur encaisse ${formatePrix(f.total_millimes)}.`}
                 </p>
+                {surLeBordereau !== null ? (
+                  <p className="bo-geste-dire" role="note"><Icone nom="telephone" taille={16} /> <span><b>Dites-le au livreur : {formatePrix(f.total_millimes)}, plus {formatePrix(surLeBordereau)}.</b> Le prix a changé depuis le départ, son bordereau porte encore l&apos;ancien.</span></p>
+                ) : null}
                 {aPrevenir(["partie", "retard"])}
                 {peut(role, LIVRER) ? (
                   <>
@@ -1694,6 +1709,18 @@ export default async function FicheCommande({
                   </div>
                 ) : null}
               </dl>
+              {prixEnRoute && f.statut === "expediee" ? (
+                prixEnRoute.raison === null ? (
+                  <GesteEnRoute action={action} p={prixEnRoute} total={f.total_millimes} prenom={prenom} retrait={retrait} echeance={f.mode_paiement === "echeance"} avance={Boolean(f.reglement?.avance)}
+                    erreur={messages.geste === "prix" ? messages.erreur ?? null : null} />
+                ) : prixEnRoute.raison === "facturee" ? (
+                  <p className="aide bo-geste-route">{factureSimple?.en_cours ? factureDAbord(factureSimple.en_cours, peut(role, REGLER)) : "Déjà facturée dans SkanFact : son prix ne change plus ici."}</p>
+                ) : null
+              ) : prixEnRoute && f.statut === "livree" && !estEchange && retoursClient?.possible ? (
+                <p className="aide bo-geste-route">Livrée : son prix ne change plus. Pour un geste, {prixEnRoute.promotions && !ecranFerme(boutique, `/gestion/${slug}/promotions`)
+                  ? <>faites à {prenom} <Link className="lien" href={`/gestion/${slug}/promotions`}>un code promo</Link> qui sert une seule fois.</>
+                  : <>accordez une remise à {prenom} sur sa prochaine commande.</>}</p>
+              ) : null}
             </section>
 
             {/* ---------------- L'historique ---------------- */}

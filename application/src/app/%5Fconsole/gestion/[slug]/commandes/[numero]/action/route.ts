@@ -4,6 +4,7 @@ import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session
 import { memeOrigine, vers, versAvecErreur } from "@/lib/console/http";
 import { messageRefus } from "@/lib/gestion/libelles";
 import { messageReprise } from "@/lib/gestion/reprise";
+import { refusDuGeste } from "@/lib/gestion/geste-en-route";
 import { millimes } from "@/lib/console/import";
 
 /** Une erreur du retour d'un client : la fiche rouvre son formulaire, le message dedans, et y descend. */
@@ -268,6 +269,20 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       else if (error) return versAvecErreur(`${fiche}#deja-paye`, messageReglement(error.hint, error.message));
       break;
     }
+    case "geste-en-route": {
+      // Une remise, la livraison offerte, colis déjà parti (…_un_geste_en_route) : au total que l'écran montrait.
+      const auPrix = (raison: string | null | undefined) => vers(`${fiche}?${new URLSearchParams({ geste: "prix", erreur: refusDuGeste(raison), ancre: "geste" })}#geste`);
+      const remise = f.has("remise") ? millimes(texte("remise") ?? "") ?? 0 : null;
+      if (Number.isNaN(remise)) return auPrix("illisible");
+      const { data, error } = await sb.rpc("gestion_changer_prix_en_route", {
+        ...base, p_remise_millimes: remise, p_livraison_offerte: f.has("livraison") ? texte("offerte") === "oui" : null, p_total_vu: sommeVue(texte("total")),
+      });
+      if (error) return auPrix(error.hint);
+      const r = data as { ok: boolean; raison?: string; inchange?: boolean; livreur?: boolean; a_rendre_millimes?: number };
+      if (!r.ok) return auPrix(r.raison);
+      fait = r.inchange ? "geste-rien" : r.livreur ? "geste-livreur" : r.a_rendre_millimes ? "geste-rendre" : "geste-fait";
+      break;
+    }
     case "paiement-rembourse":
       // Payée en ligne, puis annulée ou refusée : le remboursement fait chez Konnect, noté ici.
       ({ error: erreur } = await sb.rpc("gestion_paiement_rembourse", base));
@@ -421,13 +436,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     return geste === "retour-client" ? auRetour(fiche, message) : versAvecErreur(fiche, message);
   }
   // Une réponse, un magasin changé : l'e-mail (et le SMS) que la base a mis en file part, sans rien demander à SkanFact.
-  if (["lieu", "retractation", "repondre", "ecrire", "appliquer-demande", "colis-perdu", "annuler-retour"].includes(geste)) {
+  if (["lieu", "retractation", "repondre", "ecrire", "appliquer-demande", "colis-perdu", "annuler-retour", "geste-en-route"].includes(geste)) {
     enFond(envoyerCourrielsCommandes(boutique.boutique_id));
     enFond(envoyerMessagesCommandes(boutique.boutique_id));
   }
   // Confirmée, livrée, refusée, annulée : ce que la base a mis dans la file du SkanFact
   // du commerçant (module skanfact) part tout de suite — une facture, un paiement, un
   // retour. Ce qui l'empêche reste dans la file ; le geste, lui, est fait.
-  if (!["note", "consigne", "note-livreur", "cadeau", "lieu", "pieces-arrivees", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation", "defaire", "annuler-retour", "paiement-rembourse", "reglement", "deja-paye-defaire", "rendre-avance", "piece-echange", "paye-par", "corriger-livraison", "sortie-caisse", "reprendre", "annuler-reprise", "repondre", "ecrire", "prevenu", "facture-remise"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
+  if (!["note", "consigne", "note-livreur", "cadeau", "lieu", "pieces-arrivees", "colis-revenu", "colis-perdu", "a-la-livraison", "facturation", "facturation-retirer", "prendre", "retractation", "defaire", "annuler-retour", "paiement-rembourse", "reglement", "deja-paye-defaire", "rendre-avance", "geste-en-route", "piece-echange", "paye-par", "corriger-livraison", "sortie-caisse", "reprendre", "annuler-reprise", "repondre", "ecrire", "prevenu", "facture-remise"].includes(geste)) await envoyerApres(boutique.boutique_id, numero);
   return vers(`${fiche}?fait=${encodeURIComponent(fait)}`);
 }
