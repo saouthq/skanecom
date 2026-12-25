@@ -115,6 +115,7 @@
   border: 1px solid var(--theme-filet); border-radius: var(--theme-radius-doux); cursor: pointer;
 }
 .sav-souhait label:has(input:checked) { border-color: var(--theme-encre); box-shadow: inset 0 0 0 1px var(--theme-encre); }
+.sav-souhait input { accent-color: var(--theme-encre); }
 .sav-souhait > .legende { flex-basis: 100%; }
 .sav-gestes { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; }
 

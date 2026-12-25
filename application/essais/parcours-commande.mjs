@@ -15,7 +15,7 @@ import { creeTesteur } from "./testeur.mjs";
    compte.verification) : http://127.0.0.1:54321/email-dev/dernier?email=…
    Jeu de démo requis (supabase/seed.sql), base fraîche de préférence : les
    numéros de commande vérifiés sont les premiers de chaque boutique.
-   PARTIES=selma,telephone,promo,pack,precommande,reponse,quincaillerie,compte,acheteur,suites,prix,texte :
+   PARTIES=selma,telephone,promo,pack,precommande,reponse,quincaillerie,compte,acheteur,suites,prix,jour,texte :
    n'en jouer que certaines (« compte » annule la commande de « selma »).
    ========================================================================== */
 
@@ -26,7 +26,7 @@ const Q = t.adresse("quincaillerie.localhost");
 const RELAIS = process.env.RELAIS ?? "http://127.0.0.1:54321";
 const navigateur = await t.navigateur();
 const annee = new Date().getFullYear();
-const PARTIES = (process.env.PARTIES ?? "selma,telephone,promo,pack,precommande,reponse,quincaillerie,compte,acheteur,suites,prix,texte").split(",").map((x) => x.trim());
+const PARTIES = (process.env.PARTIES ?? "selma,telephone,promo,pack,precommande,reponse,quincaillerie,compte,acheteur,suites,prix,jour,texte").split(",").map((x) => x.trim());
 const joue = (partie) => PARTIES.includes(partie);
 
 async function codeRecu(numero) {
@@ -2175,6 +2175,115 @@ if (joue("prix")) {
       await reste("YAS-SER-30", avant);
     }
   });
+}
+
+/* ----------------------------------------------------------------------------
+   Ce que la vitrine dit d'aujourd'hui (alpha, nadia N104, mourad N095, clients N075
+   et N077) : la gérante de Maison Selma répond « Oui, devant le livreur », pose les
+   horaires d'une période, donne un dernier jour à l'ouverture ; la vitrine suit
+   aussitôt. Puis elle défait tout. La recherche d'un prix et d'un cadeau, au passage.
+   -------------------------------------------------------------------------- */
+if (joue("jour")) {
+  const C = t.adresse("gestion.localhost");
+  const plat = async (loc) => (await loc.innerText()).replace(/\s+/g, " ");
+  const jourDans = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString("sv-SE", { timeZone: "Africa/Tunis" });
+  for (const [vue, options] of [
+    ["tel", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }],
+    ["bureau", { viewport: { width: 1280, height: 900 } }],
+  ]) {
+    console.log(`\n== 7. La vitrine d'aujourd'hui, ${vue === "tel" ? "au téléphone" : "au bureau"} (Maison Selma, Dar Alia) ==`);
+    const contexte = () => navigateur.newContext({ locale: "fr-FR", timezoneId: "Africa/Tunis", ...options });
+    const g = await (await contexte()).newPage();
+    const v = await (await contexte()).newPage();
+    t.espion(g, `jour-gerante-${vue}`);
+    t.espion(v, `jour-visiteur-${vue}`);
+    let dAvant = "";
+    const tient = async (p, ou) => verifie(await p.evaluate(() => document.documentElement.scrollWidth) <= options.viewport.width, `${ou} : rien ne déborde en largeur`);
+    const enregistre = (champ) => t.envoie(g, g.locator("form", { has: g.locator(champ) }).getByRole("button", { name: "Enregistrer" }));
+
+    await etape("la gérante répond à « Puis-je ouvrir le colis avant de payer ? »", async () => {
+      await g.goto(C + "/connexion", { waitUntil: "networkidle" });
+      await clic(g, g.locator("#email")); await tape(g, "gerant@selma.test");
+      await clic(g, g.locator("#mot_de_passe")); await tape(g, "equipe-locale-skanecom");
+      await g.keyboard.press("Enter");
+      await g.waitForURL(/\/(gestion\/|double-authentification)/, { timeout: 15000 });
+      if (/double-authentification/.test(g.url())) await clic(g, g.getByText("Plus tard").first());
+      await g.waitForLoadState("networkidle");
+      await v.goto(`${S}/produit/robe-bretelles-terracotta`, { waitUntil: "networkidle" });
+      verifie(!/ouvr\w+ le colis/i.test(await plat(v.locator("main"))), "tant qu'elle n'a rien dit, la fiche n'en parle pas");
+      await g.goto(`${C}/gestion/maison-selma/reglages/livraison`, { waitUntil: "networkidle" });
+      await clic(g, g.getByText("Oui, devant le livreur", { exact: true }));
+      await capture(g, `jour-${vue}-ouvrir-reglage`);
+      await enregistre("[name='livraison.ouvrir_colis']");
+      await v.reload({ waitUntil: "networkidle" });
+      verifie(/Ouvrez le colis avant de payer Devant le livreur\./.test(await plat(v.locator("main"))), "la fiche le dit aussitôt");
+      await tient(v, "la fiche");
+      await v.goto(`${S}/questions-frequentes`, { waitUntil: "networkidle" });
+      verifie(/Puis-je ouvrir le colis avant de payer/.test(await plat(v.locator("main"))), "les questions fréquentes aussi, sans qu'elle réécrive sa page");
+    });
+
+    await etape("les horaires d'une période, une fois : la page Contact n'en montre qu'un", async () => {
+      await g.goto(`${C}/gestion/maison-selma/reglages/contact`, { waitUntil: "networkidle" });
+      const f = (n) => g.locator(`[name='${n}']`);
+      dAvant = await f("contact.horaires").inputValue();
+      await f("contact.horaires").fill("Du lundi au samedi, 9 h à 19 h");
+      await f("contact.periode_du").fill(jourDans(-1)); await f("contact.periode_au").fill(jourDans(10));
+      await f("contact.periode_horaires").fill("Ramadan : 10 h à 15 h");
+      await f("contact.periode_du").scrollIntoViewIfNeeded();
+      await capture(g, `jour-${vue}-periode-reglage`);
+      await enregistre("[name='contact.periode_du']");
+      await v.goto(`${S}/contact`, { waitUntil: "networkidle" });
+      const contact = await plat(v.locator("main"));
+      verifie(/Ramadan : 10 h à 15 h, jusqu'au/.test(contact) && !/9 h à 19 h/.test(contact), "pendant la période, ses horaires, et pas les autres à côté");
+      await capture(v, `jour-${vue}-contact`);
+      await tient(v, "la page Contact");
+    });
+
+    await etape("l'ouverture a un dernier jour, passé : l'accueil dit la suite, sans trou", async () => {
+      await v.goto(`${S}/`, { waitUntil: "networkidle" });
+      const avant = await plat(v.locator("main h1").first());
+      await g.goto(`${C}/gestion/maison-selma/apparence?panneau=accueil&bloc=s0`, { waitUntil: "networkidle" });
+      const dernier = g.locator("input[type=date][id*='jusquau']").first();
+      const publie = async () => { await pause(1500); await clic(g, g.getByRole("button", { name: "Publier" }).first()); await g.getByText("Vitrine publiée").first().waitFor({ timeout: 10000 }); };
+      await dernier.fill(jourDans(-1));
+      await publie();
+      await dernier.scrollIntoViewIfNeeded();
+      await capture(g, `jour-${vue}-editeur`);
+      await v.reload({ waitUntil: "networkidle" });
+      const apres = await plat(v.locator("main h1").first());
+      verifie(apres === "Maison Selma" && apres !== avant, `« ${avant} » laisse la place à « ${apres} »`);
+      verifie(await v.locator("main img").first().evaluate((i) => i.complete && i.naturalWidth > 0), "avec sa photo");
+      await capture(v, `jour-${vue}-accueil`);
+      await dernier.fill("");
+      await publie();
+      await v.reload({ waitUntil: "networkidle" });
+      verifie(await plat(v.locator("main h1").first()) === avant, "sans date, l'ouverture d'avant revient");
+    });
+
+    await etape("chercher un prix, chercher un cadeau (Dar Alia)", async () => {
+      const D = t.adresse("maison.localhost");
+      const prix = () => v.locator("main .carte .prix, main [class*=carte] .prix").evaluateAll((l) => l.filter((e) => !e.closest(".prix-barre, s, .ajc-prix") /* ses autres tailles, repliées */).map((e) => Number((e.textContent.match(/\d[\d\s\u202f\u00a0]*,\d{3}/)?.[0] ?? "").replace(/[^\d]/g, ""))).filter(Boolean));
+      await v.goto(`${D}/recherche?q=${encodeURIComponent("moins de 50")}`, { waitUntil: "networkidle" });
+      const sous50 = await prix();
+      verifie(sous50.length > 3 && sous50.every((n) => n <= 50000), `« moins de 50 » : ${sous50.length} prix, le plus haut à ${Math.max(...sous50) / 1000}`);
+      verifie(/50 TND au plus/.test(await plat(v.locator("main"))), "la page dit ce qu'elle a compris");
+      await v.goto(`${D}/recherche?q=cadeau`, { waitUntil: "networkidle" });
+      const petits = await prix();
+      verifie(/Rien ne porte le nom « cadeau »\. Nos petits prix/.test(await plat(v.locator("main"))) && petits.length > 3, "« cadeau », rien à ce nom : les petits prix, dits comme tels");
+      await tient(v, "la recherche");
+      await capture(v, `jour-${vue}-cadeau`);
+    });
+
+    // Rendre la boutique comme elle était.
+    await g.goto(`${C}/gestion/maison-selma/reglages/contact`, { waitUntil: "networkidle" });
+    for (const n of ["contact.horaires", "contact.periode_du", "contact.periode_au", "contact.periode_horaires"]) await g.locator(`[name='${n}']`).fill(n === "contact.horaires" ? dAvant : "");
+    await enregistre("[name='contact.periode_du']");
+    await g.goto(`${C}/gestion/maison-selma/reglages/livraison`, { waitUntil: "networkidle" });
+    await clic(g, g.getByText("Non précisé", { exact: true }));
+    await enregistre("[name='livraison.ouvrir_colis']");
+    await g.context().close();
+    await v.context().close();
+  }
 }
 
 /* ----------------------------------------------------------------------------
