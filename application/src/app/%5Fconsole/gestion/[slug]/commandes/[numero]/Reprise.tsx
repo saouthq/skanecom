@@ -62,7 +62,7 @@ export function EnvoyerReprendre({ action, retours, demandees, prenom, erreur }:
   const revient = (l: (typeof lignes)[number]) => Math.min(demandees?.[l.ligne_id] ?? (!demandees && lignes.length === 1 ? 1 : 0), l.quantite - l.retournees);
   // Il doit encore, ou n'a rien donné : le livreur ne part pas avec de l'argent, le compte se fait à son retour.
   const peutRemettre = !retours.rendre?.du_millimes && modesDeRendre(retours.rendre).includes("especes");
-  const plafond = Math.min(retours.valeur_millimes - retours.rembourse_millimes, plafondRendu(retours.rendre) ?? Infinity);
+  const plafond = Math.min(retours.plafond_millimes ?? retours.valeur_millimes - retours.rembourse_millimes, plafondRendu(retours.rendre) ?? Infinity);
   const surMontant = Boolean(peutRemettre && erreur && /montant|rend|réglé/i.test(erreur));
   return (
     <details className="bo-pli bo-retour-pli" id="reprendre" open={erreur ? true : undefined}>

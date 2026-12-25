@@ -29,6 +29,8 @@ export type RetoursCommande = {
   rembourse_millimes: number;
   /** Ce que valent ses articles pour le client : l'argent, plus les pièces rendues contre eux (un échange). */
   valeur_millimes: number;
+  /** Ce qu'on peut encore lui rendre ici, ses échanges comptés (…_rendre_apres_un_echange) ; absent d'une base d'avant. */
+  plafond_millimes?: number;
   /** La part de la commande que le client a réglée avec un avoir : elle vaut de l'argent. */
   par_avoir_millimes?: number;
   /** Il règle plus tard, ou la vente d'origine : ce qu'on peut lui rendre (lib/gestion/rendre.ts). */
@@ -137,12 +139,14 @@ export function RetourClient({ action, retours, peutRetourner, a, numero, annula
   const rendue = (l: (typeof restantes)[number]): LigneRendue => ({ valeur: l.valeur_millimes, quantite: l.quantite, deja: l.retournees });
   const valeur = restantes.reduce((s, l) => s + valeurRendue(rendue(l), revient(l)), 0);
   // Un seul article qui revient : sa valeur est proposée, et ce qu'il doit encore s'en déduit (CompteRendu le dit).
-  const aRendre = Math.min(valeur, resteARendre);
+  // Ce qu'on peut encore rendre ici : une pièce échangée a emporté sa valeur dans l'échange (…_rendre_apres_un_echange).
+  const plafond = retours.plafond_millimes ?? resteARendre;
+  const aRendre = Math.min(valeur, plafond);
   const propose = reprise?.a_rendre_millimes || (modesDeRendre(peut).length && aRendre > 0 ? aRendre : 0);
   const permis = choixDeRendre(peut, propose);
   const modes: [string, string][] = [...permis.map((m): [string, string] => [m, libelleRendre(peut, m, REMBOURSER)]), ["aucun", "Rien n'est rendu"]];
   const depart = (reprise?.a_rendre_millimes && permis.includes("especes") ? "especes" : modesDeRendre(peut, propose || null)[0]) ?? modes[0][0];
-  const auPlus = Math.min(resteARendre, plafondRendu(peut) ?? Infinity);
+  const auPlus = Math.min(plafond, plafondRendu(peut) ?? Infinity);
   const deduits = retours.remboursements.reduce((s, r) => s + deduitDe(r), 0);
   const porte = Math.min(aPorter, retours.rembourse_millimes - deduits);
   const sortis = retours.rembourse_millimes - deduits - porte;
@@ -247,7 +251,7 @@ export function RetourClient({ action, retours, peutRetourner, a, numero, annula
               </label>
               <label className="champ bo-retour-montant">
                 <span>Montant rendu <span className="facultatif">(TND)</span></span>
-                <MontantRendu name="montant_rendu" lignes={Object.fromEntries(restantes.map((l) => [l.ligne_id, rendue(l)]))} plafond={resteARendre} fige={Boolean(reprise?.a_rendre_millimes)} inputMode="decimal" autoComplete="off" maxLength={14} aria-invalid={surMontant ? true : undefined} autoFocus={surMontant ? true : undefined}
+                <MontantRendu name="montant_rendu" lignes={Object.fromEntries(restantes.map((l) => [l.ligne_id, rendue(l)]))} plafond={plafond} fige={Boolean(reprise?.a_rendre_millimes)} inputMode="decimal" autoComplete="off" maxLength={14} aria-invalid={surMontant ? true : undefined} autoFocus={surMontant ? true : undefined}
                        defaultValue={propose ? formateMontant(propose) : ""}
                        placeholder={`au plus ${formateMontant(auPlus)}`} aria-describedby={surMontant ? "bo-retour-montant-erreur bo-retour-montant-aide" : "bo-retour-montant-aide"} />
                 {surMontant ? <span id="bo-retour-montant-erreur" className="champ-erreur" role="alert">{erreur}</span> : null}
