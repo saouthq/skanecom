@@ -418,11 +418,10 @@ await etape("le catalogue d'Escale Bagages, au nom de la boutique", async () => 
   verifie(await form.isVisible(), "une démonstration vide : la carte « Catalogue » propose de la remplir");
   const option = form.locator("option", { hasText: `${ESCALE.nom} · ` });
   const texte = (await option.innerText()).trim();
-  verifie(texte.includes(`${escaleAvant.produits} articles`) && texte.includes("en commun"),
-    `Escale Bagages est proposée, avec ses articles et des rayons en commun : « ${texte} »`);
-  // Rien n'est posé d'office quand aucune n'est de son métier (alpha, console N113 : une épicerie fine recevait DEWALT).
-  verifie((await form.locator("select[name=source]").inputValue()) === "" && (await form.innerText()).includes("ne sait pas encore son métier"),
-    "sans métier connu, aucune n'est choisie d'office : la carte le dit");
+  verifie(texte.includes(`${escaleAvant.produits} articles`) && texte.includes("Bagages et voyage"),
+    `Escale Bagages est proposée, avec son métier et ses articles : « ${texte} »`);
+  // Le préréglage a dit le métier : la démonstration du même métier est choisie d'office, jamais une autre (alpha, console N113).
+  verifie((await form.locator("select[name=source]").inputValue()) === await option.getAttribute("value"), "du même métier, elle est choisie d'office");
   await form.locator("select[name=source]").selectOption(await option.getAttribute("value"));
   await capture(page, "cb-remplir-choix");
   await envoie(page, form.getByRole("button", { name: "Remplir la démonstration" }));

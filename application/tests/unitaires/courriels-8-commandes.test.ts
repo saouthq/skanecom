@@ -328,6 +328,9 @@ describe("courrielCommande — les encarts : où elle va, comment on la paie, le
   });
   test("le paiement à la livraison dit le montant : « À la livraison, en espèces : 274,000 TND. »", () => {
     expect(courrielCommande(maymar, du("recue"), liens).texte).toContain("Paiement :\nÀ la livraison, en espèces : 274,000 TND.\n");
+    // Quelqu'un d'autre reçoit : c'est cette personne qui paie (alpha, clients N074).
+    const base = du("recue").commande;
+    expect(courrielCommande(maymar, du("recue", { livraison: { ...base.livraison, nom: "Zohra Mzali", telephone: "+21655310882" } }), liens).texte).toContain("À la livraison, en espèces : 274,000 TND, à régler par la personne qui reçoit le colis.");
   });
   test("au retrait : « Au magasin, au retrait : 274,000 TND. »", () => {
     expect(courrielCommande(maymar, du("confirmee", { mode_livraison: "retrait" }), liens).texte).toContain("Paiement :\nAu magasin, au retrait : 274,000 TND.\n");

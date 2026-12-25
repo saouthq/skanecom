@@ -215,7 +215,7 @@ export default async function Merci({ params, searchParams }: {
           <p className="merci-paiement" role="status">{t.commande.paiementIndisponible}</p>
         ) : sp.paiement === "livraison" ? (
           <p className="merci-paiement merci-paiement-ok" role="status">
-            <Coche taille={16} /> {(retrait ? t.commande.paiementAuRetraitNote : t.commande.paiementALaLivraisonNote)(formatePrix(commande.total_millimes))}
+            <Coche taille={16} /> {(retrait ? t.commande.paiementAuRetraitNote : commande.livraison.nom ? t.recoit.paieNote : t.commande.paiementALaLivraisonNote)(formatePrix(commande.total_millimes))}
           </p>
         ) : null}
 

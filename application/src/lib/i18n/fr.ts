@@ -2227,6 +2227,8 @@ export const fr = {
     paie: (montant: string | null) => (montant ? `La personne qui reçoit paiera ${montant} au livreur.` : "La personne qui reçoit paiera le livreur."),
     paieEnLigne: "Pour qu'elle n'ait rien à payer, réglez en ligne, à l'étape 3.",
     rienAPayer: "Vous payez en ligne : elle n'aura rien à régler au livreur.",
+    /** Finalement payé à la livraison, et par qui reçoit. */
+    paieNote: (montant: string) => `C'est noté : la personne qui reçoit le colis réglera ${montant} au livreur.`,
     /** La page de fin : ce n'est pas « vous réglez ». */
     suitePaie: (montant: string) => `La personne qui reçoit le colis règle ${montant} en espèces au livreur. Elle peut refuser le colis à la remise.`,
   },
@@ -2750,6 +2752,8 @@ export const fr = {
       encartPaiement: "Paiement",
       encartColis: "Le colis",
       paiementCod: (total: string) => `À la livraison, en espèces : ${total}.`,
+      /** Quelqu'un d'autre reçoit le colis : c'est lui qui paie (alpha, clients N074). */
+      paiementCodAutrui: (total: string) => `À la livraison, en espèces : ${total}, à régler par la personne qui reçoit le colis.`,
       paiementCodRetrait: (total: string) => `Au magasin, au retrait : ${total}.`,
       paiementEnLigne: "Payée en ligne.",
       paiementRien: "Rien à payer : votre code couvre toute la commande.",
