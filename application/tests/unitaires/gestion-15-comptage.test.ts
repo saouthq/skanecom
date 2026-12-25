@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { apresEnvoi, cleComptage, ecritComptage, garde, litComptage, oublie, reprend } from "@/lib/gestion/comptage";
+import { apresEnvoi, cleComptage, ecritComptage, garde, litComptage, litVus, oublie, phraseARecompter, reprend } from "@/lib/gestion/comptage";
 import { QUANTITE, quantiteIllisible, saisieQuantite } from "@/lib/gestion/quantite";
 import { jourDeStock, nomDuJour } from "@/lib/gestion/stock-au";
 
@@ -74,4 +74,17 @@ describe("le stock à une date", () => {
     for (const d of ["2026-02-30", "2027-01-05", "hier", "26-12-31"]) expect(jourDeStock(d, "2027-01-04").le).toBe("2026-12-31");
   });
   test("le premier du mois", () => { expect(nomDuJour("2027-01-01")).toBe("1er janvier 2027"); });
+});
+
+test("ce que l'écran attendait part avec le comptage ; illisible, il ne dit rien", () => {
+  expect(litVus('{"a":15,"b":0,"c":2.5,"d":"7","e":1e9}')).toEqual({ a: 15, b: 0 });
+  for (const faux of [null, undefined, "", "{", "[1]", "3"]) expect(litVus(faux)).toBeNull();
+});
+
+test("vendue pendant qu'on comptait : la phrase nomme ce qui est à recompter", () => {
+  expect(phraseARecompter([])).toBe("");
+  expect(phraseARecompter(["Casque chantier"])).toBe("À recompter, son stock a bougé pendant le comptage : Casque chantier.");
+  expect(phraseARecompter(["A", "B"])).toBe("À recompter, leur stock a bougé pendant le comptage : A, B.");
+  expect(phraseARecompter(["A", "B", "C", "D", "E"])).toBe("À recompter, leur stock a bougé pendant le comptage : A, B, C, D et 1 autre.");
+  expect(phraseARecompter(["A", "B", "C", "D", "E", "F"])).toContain(" et 2 autres.");
 });

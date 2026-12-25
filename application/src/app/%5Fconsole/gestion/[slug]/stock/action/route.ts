@@ -1,6 +1,7 @@
 import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session";
 import { memeOrigine, vers } from "@/lib/console/http";
 import { messageCatalogue } from "@/lib/gestion/catalogue";
+import { litVus, phraseARecompter } from "@/lib/gestion/comptage";
 
 /* ============================================================================
    LE STOCK — l'inventaire en série. Un formulaire ordinaire : v_<variante> =
@@ -33,22 +34,27 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     if (k.startsWith("v_") && String(v).trim()) comptes[k.slice(2)] = String(v).trim();
   }
   if (!Object.keys(comptes).length) return retour("Rien de compté : tapez au moins une quantité.");
+  const vus = litVus(f.get("vus"));
   const sb = await clientSession();
   // Plusieurs lieux de stock : on a compté un lieu.
   const { data, error } = lieu
-    ? await sb.rpc("gestion_inventaire_lieu", { p_boutique_id: boutique.boutique_id, p_lieu_id: lieu, p_comptes: comptes, p_note: String(f.get("note") ?? "") || null })
-    : await sb.rpc("gestion_inventaire", { p_boutique_id: boutique.boutique_id, p_comptes: comptes, p_note: String(f.get("note") ?? "") || null });
+    ? await sb.rpc("gestion_inventaire_lieu", { p_boutique_id: boutique.boutique_id, p_lieu_id: lieu, p_comptes: comptes, p_note: String(f.get("note") ?? "") || null, p_vus: vus })
+    : await sb.rpc("gestion_inventaire", { p_boutique_id: boutique.boutique_id, p_comptes: comptes, p_note: String(f.get("note") ?? "") || null, p_vus: vus });
   if (error) return retour(messageCatalogue(error.hint, error.message));
-  const r = data as { ecarts: number; confirmes: number; pieces: number; manquent?: { sku: string | null; manque: number }[] };
+  const r = data as { ecarts: number; confirmes: number; pieces: number; manquent?: { sku: string | null; manque: number }[]; a_recompter?: string[] };
   // Moins sur l'étagère que de pièces promises : une commande en cours ne partira pas entière.
   const manquent = (r.manquent ?? []).length
     ? ` Attention : il manque ${(r.manquent ?? []).map((m) => `${m.manque} pièce${m.manque > 1 ? "s" : ""} promise${m.manque > 1 ? "s" : ""} de ${m.sku ?? "une référence"}`).join(", ")} — vérifiez les commandes en cours.`
     : "";
   const pieces = r.pieces ? ` (${r.pieces > 0 ? "+" : "−"}${Math.abs(r.pieces)} pièce${Math.abs(r.pieces) > 1 ? "s" : ""})` : "";
+  // Vendue pendant qu'on comptait : le compte ne vaut plus, la vente reste (alpha, Mourad N081).
+  const bouge = r.a_recompter ?? [];
+  const aRecompter = phraseARecompter(bouge);
+  if (bouge.length && !r.ecarts && !r.confirmes) return retour(aRecompter, true);
   return retour(
     (r.ecarts
       ? `Inventaire enregistré : ${r.ecarts} écart${r.ecarts > 1 ? "s" : ""} corrigé${r.ecarts > 1 ? "s" : ""}${pieces}, ${r.confirmes} confirmé${r.confirmes > 1 ? "s" : ""}. Les corrections sont au journal du stock.`
-      : `Inventaire enregistré : les ${r.confirmes} comptés sont justes, rien à corriger.`) + manquent,
+      : `Inventaire enregistré : les ${r.confirmes} comptés sont justes, rien à corriger.`) + (aRecompter ? ` ${aRecompter}` : "") + manquent,
     true,
   );
 }

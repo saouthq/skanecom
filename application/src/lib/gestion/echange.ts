@@ -42,12 +42,15 @@ export type EtatEchange = {
   magasins: { id: string; nom: string }[] | null;
   lieux: { id: string; nom: string }[] | null;
   lieu: string | null;
+  /** Plusieurs magasins : tous, et celui où l'on se tient, pour compter ce qu'il a (…_echange_du_magasin). */
+  tous_les_lieux?: { id: string; nom: string }[] | null;
+  ici?: string | null;
 };
 
 /** Ce que rend l'échange chiffré. */
 export type ChiffreEchange = {
   ok: boolean; enregistre: boolean; change?: boolean; numero?: string; complet: boolean;
-  nouvelles: (PieceEchange & { variante_id: string; total_ligne_millimes: number; meme_article: boolean; stock: number; disponible: boolean })[];
+  nouvelles: (PieceEchange & { variante_id: string; total_ligne_millimes: number; meme_article: boolean; stock: number; disponible: boolean; /** Sur place, à plusieurs magasins : pas assez dans celui-ci, et où sont les autres. */ ou?: string })[];
   credit_millimes: number; sous_total_millimes: number; offert_millimes: number; frais_livraison_millimes: number; livraison_millimes: number;
   a_encaisser_millimes: number; a_rendre_millimes: number;
 };

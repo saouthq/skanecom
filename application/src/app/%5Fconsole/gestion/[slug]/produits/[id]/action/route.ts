@@ -6,6 +6,7 @@ import { rafraichirVitrine } from "@/lib/console/vitrine-cache";
 import { retirerPhoto } from "@/lib/gestion/fichiers";
 import { messageAchats } from "@/lib/gestion/achats";
 import { grammesDe, messageCatalogue, referenceProposee, type FicheProduit } from "@/lib/gestion/catalogue";
+import { phraseARecompter } from "@/lib/gestion/comptage";
 import type { EcranReassort } from "@/lib/gestion/reassort";
 
 /* ============================================================================
@@ -206,25 +207,36 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       // « J'en ai 2 » : les chiffres retapés sur la fiche (components/console/StockFiche.tsx). Chaque case
       // changée passe par l'inventaire, qui fait le mouvement ; une case laissée telle quelle ne dit rien.
       const parLieu = new Map<string, Record<string, string>>();
+      const vus = new Map<string, Record<string, number>>();
       for (const [cle, valeur] of f.entries()) {
         const m = /^n\.([0-9a-f-]{36})?\.([0-9a-f-]{36})$/.exec(cle);
         if (!m || typeof valeur !== "string") continue;
         const n = valeur.replace(/\s/g, "");
         if (!/^\d{1,6}$/.test(n)) return vers(`${fiche}?${new URLSearchParams({ erreur: "Un nombre de pièces, en chiffres : 0 s'il n'y en a plus.", champ: cle })}#t-stock`);
-        if (n === texte(`avant.${m[1] ?? ""}.${m[2]}`)) continue;
+        const avant = texte(`avant.${m[1] ?? ""}.${m[2]}`);
+        if (n === avant) continue;
         parLieu.set(m[1] ?? "", { ...(parLieu.get(m[1] ?? "") ?? {}), [m[2]]: n });
+        // Une vente pendant que la fiche était ouverte ne s'efface pas : cette case est à recompter (alpha, Mourad N081).
+        if (/^\d{1,6}$/.test(avant)) vus.set(m[1] ?? "", { ...(vus.get(m[1] ?? "") ?? {}), [m[2]]: Number(avant) });
       }
       const retour = (m: string, ok = false, plus: Record<string, string> = {}) =>
         vers(`${fiche}?${new URLSearchParams({ ...(ok ? { ok: m } : { erreur: m }), ...plus })}#t-stock`);
       if (!parLieu.size) return retour("Rien de changé : ces chiffres étaient déjà les bons.", true);
       let manquent = 0;
+      let faits = 0;
+      const bouge: string[] = [];
       for (const [lieu, comptes] of parLieu) {
         const { data, error } = lieu
-          ? await sb.rpc("gestion_inventaire_lieu", { p_boutique_id: b, p_lieu_id: lieu, p_comptes: comptes, p_note: "Compté sur la fiche" })
-          : await sb.rpc("gestion_inventaire", { p_boutique_id: b, p_comptes: comptes, p_note: "Compté sur la fiche" });
+          ? await sb.rpc("gestion_inventaire_lieu", { p_boutique_id: b, p_lieu_id: lieu, p_comptes: comptes, p_note: "Compté sur la fiche", p_vus: vus.get(lieu) ?? null })
+          : await sb.rpc("gestion_inventaire", { p_boutique_id: b, p_comptes: comptes, p_note: "Compté sur la fiche", p_vus: vus.get(lieu) ?? null });
         if (error) return retour(messageCatalogue(error.hint, error.message));
-        manquent += ((data as { manquent?: { manque: number }[] } | null)?.manquent ?? []).reduce((n, x) => n + x.manque, 0);
+        const r = data as { ecarts: number; confirmes: number; manquent?: { manque: number }[]; a_recompter?: string[] };
+        manquent += (r.manquent ?? []).reduce((n, x) => n + x.manque, 0);
+        faits += r.ecarts + r.confirmes;
+        bouge.push(...(r.a_recompter ?? []));
       }
+      const aRecompter = phraseARecompter(bouge);
+      if (!faits) return retour(aRecompter);
       rafraichirVitrine(slug);
       const { data: apres } = await sb.rpc("gestion_produit", { p_boutique_id: b, p_produit_id: id });
       const total = ((apres as FicheProduit | null)?.variantes ?? []).filter((v) => v.actif).reduce((n, v) => n + v.stock, 0);
@@ -233,7 +245,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       const { data: ecran } = await sb.rpc("gestion_alertes_retour", { p_boutique_id: b });
       const prevenir = ((ecran as EcranReassort | null)?.pieces ?? []).filter((x) => changees.includes(x.variante_id)).reduce((n, x) => n + x.a_prevenir.length, 0);
       return retour(
-        `Stock enregistré : ${total} pièce${total > 1 ? "s" : ""} à vendre.${manquent ? ` Attention, il en manque ${manquent} pour les commandes en cours.` : ""}`,
+        `Stock enregistré : ${total} pièce${total > 1 ? "s" : ""} à vendre.${manquent ? ` Attention, il en manque ${manquent} pour les commandes en cours.` : ""}${aRecompter ? ` ${aRecompter}` : ""}`,
         true, prevenir > 0 ? { prevenir: String(prevenir) } : {});
     }
 

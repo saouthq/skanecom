@@ -681,17 +681,17 @@ await etape("avant : pas confirmée, puis l'identité manque ; la carte dit quoi
   verifie(sql(`select string_agg(valeur #>> '{}', ' | ' order by cle) from public.reglages where boutique_id = '${ESCALE.id}' and cle like 'facture.%'`) === `Merci de votre visite (${ID}). | 1000`, "l'identité, le timbre d'un dinar et la phrase du bas sont enregistrés");
 });
 
-await etape("« Faire la facture » : un numéro, le timbre en plus, une feuille à imprimer", async () => {
+await etape("« Faire la facture » : un numéro, le timbre à la charge de la boutique, une feuille à imprimer", async () => {
   await versFiche();
   await clic(escale, carte().getByRole("button", { name: "Faire la facture" }));
-  verifie(/ne se modifie plus/.test(await texteDe(boite())) && (await texteDe(boite())).includes("timbre (1,000 TND)") && await boite().locator("#fa-nom").inputValue() === "Inès Trabelsi", "la boîte prévient : définitive, le timbre à demander, et le nom à relire");
+  verifie(/ne se modifie plus/.test(await texteDe(boite())) && (await texteDe(boite())).includes("timbre (1,000 TND) s'écrit en bas, à votre charge") && await boite().locator("#fa-nom").inputValue() === "Inès Trabelsi", "la boîte prévient : définitive, le timbre à la charge de la boutique, et le nom à relire");
   await capture(escale, "rc-facture-confirmer");
   await t.envoie(escale, boite().getByRole("button", { name: "Faire la facture" }));
   facture = new URL(escale.url()).pathname.split("/").pop();
   const feuille = await texteDe(escale.locator(".fd"));
   verifie(/^FA-\d{4}-\d{4,}$/.test(facture) && feuille.includes(facture) && feuille.includes("Escale Bagages SUARL") && feuille.includes("Matricule fiscal : 0000000A/A/M/000"), `${facture} : son numéro et l'identité de la boutique`);
   verifie(feuille.includes("Inès Trabelsi") && feuille.includes("14 rue de Marseille") && feuille.includes("Livraison"), "la cliente, son adresse, les articles et la livraison");
-  verifie(feuille.includes(`Total avec le timbre ${dt(total + 1000)} TND`) && !/TVA/.test(feuille), `sans TVA réglée, aucun taux inventé ; ${dt(total + 1000)} TND avec le timbre`);
+  verifie(feuille.includes(`Net à payer ${dt(total)} TND`) && !/TVA/.test(feuille), `sans TVA réglée, aucun taux inventé ; ${dt(total)} TND à payer, le timbre compris`);
   verifie(/Arrêtée la présente facture à la somme de : .+ dinars/.test(feuille) && feuille.includes(`Merci de votre visite (${ID})`), "la somme en toutes lettres, et la phrase du bas");
   await capture(escale, "rc-facture-feuille", true);
   await escale.emulateMedia({ media: "print" });

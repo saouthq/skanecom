@@ -105,7 +105,7 @@ export default async function Factures({ params, searchParams }: {
                     <h2 id="t-factures" className="carte-titre-icone"><Icone nom="fichier" /> {resume(f)}</h2>
                     <p>
                       {formatePrix(f.total_millimes)}{f.ht_millimes !== f.total_millimes ? `, dont ${formatePrix(f.total_millimes - f.ht_millimes)} de TVA` : ""}{f.avoirs ? ", avoirs déduits" : ""}.
-                      {f.timbre_millimes ? ` Timbres en plus : ${formatePrix(f.timbre_millimes)}.` : ""}
+                      {f.timbre_millimes ? ` Timbres fiscaux, à votre charge : ${formatePrix(f.timbre_millimes)}.` : ""}
                     </p>
                   </div>
                 </div>
@@ -115,9 +115,9 @@ export default async function Factures({ params, searchParams }: {
                       <Link className="lien" href={document(d)}>{d.genre === "avoir" ? "Avoir" : "Facture"} {d.numero}</Link>
                       <Prix millimes={d.genre === "avoir" ? -d.total_millimes : d.total_millimes} />
                       <span className="bo-facture-dit">
-                        {/* Le montant reste hors timbre (la colonne fait le total du mois), mais la fiche le compte : le dire. */}
+                        {/* Le timbre est à la charge de la boutique : il se lit à part, le montant est celui de la commande. */}
                         <Dits dits={[jourFacture(d.emise_le), d.client, d.matricule_fiscal, d.commande,
-                          d.timbre_millimes ? `+ ${formatePrix(d.timbre_millimes)} de timbre` : null,
+                          d.timbre_millimes ? `timbre ${formatePrix(d.timbre_millimes)}` : null,
                           d.annulee_par ? `annulée par l'avoir ${d.annulee_par}` : d.genre === "avoir" ? `sur la facture ${d.facture}` : null]} />
                       </span>
                     </li>

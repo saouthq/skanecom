@@ -1,6 +1,6 @@
 import { deNom } from "@/lib/de-nom";
 import { formatePrix } from "@/lib/prix";
-import { netAPayer, type DocumentFacture, type FactureLue } from "@/lib/factures";
+import type { DocumentFacture, FactureLue } from "@/lib/factures";
 
 /* ============================================================================
    LES FACTURES AU BACKOFFICE (migration …_facture_simple) — ce que la base rend
@@ -45,5 +45,5 @@ export type RegistreFactures = {
 /** Le message WhatsApp : ce que c'est, combien, et le lien. */
 export function messageFacture(d: DocumentFacture, boutique: string, lien: string): string {
   const quoi = d.genre === "avoir" ? "votre avoir" : "votre facture";
-  return `Bonjour, voici ${quoi} ${d.numero} ${deNom(boutique)}, pour la commande ${d.commande} (${formatePrix(netAPayer(d))}) :\n${lien}\nVous pouvez l'imprimer ou l'enregistrer en PDF.`;
+  return `Bonjour, voici ${quoi} ${d.numero} ${deNom(boutique)}, pour la commande ${d.commande} (${formatePrix(d.total_millimes)}) :\n${lien}\nVous pouvez l'imprimer ou l'enregistrer en PDF.`;
 }

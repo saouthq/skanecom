@@ -787,7 +787,7 @@
       }
     },
     "facture.timbre_millimes": {
-      "effet": "le timbre fiscal ajouté au bas de chaque facture faite dans la boutique, à part du total de la commande",
+      "effet": "le timbre fiscal écrit au bas de chaque facture faite dans la boutique, à sa charge : le client paie le total de sa commande",
       "etats": {
         "défaut": [
           "supabase/tests/333_facture_simple.sql » HT, TTC, sans timbre ni mention : les deux réglages éteints"

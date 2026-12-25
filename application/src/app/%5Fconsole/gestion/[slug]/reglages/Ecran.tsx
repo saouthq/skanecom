@@ -1684,12 +1684,13 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                   <div className="champ">
                     <label htmlFor="timbre">Timbre fiscal <span className="discret">TND</span></label>
                     <input id="timbre" name="facture.timbre_millimes" inputMode="decimal" defaultValue={montantChamp(v("facture.timbre_millimes") ?? 0)} aria-describedby="timbre-aide" />
-                    <span className="aide" id="timbre-aide">Ajouté en bas de chaque facture. Il n&apos;est pas dans le total de la commande : le client le paie en plus. 0,000 : pas de timbre.</span>
+                    <span className="aide" id="timbre-aide">Écrit en bas de chaque facture, à votre charge : le client paie le total de sa commande, rien de plus. 0,000 : pas de timbre.</span>
                   </div>
                   <div className="champ">
                     <label htmlFor="mention-facture">Une phrase au bas de vos factures <span className="discret">(facultatif)</span></label>
                     <textarea id="mention-facture" name="facture.mention" rows={2} maxLength={300} defaultValue={texteDe("facture.mention")}
-                      placeholder="Ex. Votre régime fiscal, votre RIB, vos conditions de paiement." />
+                      placeholder="Ex. Votre régime fiscal, votre RIB, vos conditions de paiement." aria-describedby="mention-facture-aide" />
+                    <span className="aide" id="mention-facture-aide">Elle s&apos;imprime sur toutes vos factures et tous vos avoirs, déjà payés ou non.</span>
                   </div>
                 </fieldset>
                 <Pied modifie={modifie} retour={retourDe("facture")} repos="Pour les prochaines : une facture déjà faite ne change plus." />

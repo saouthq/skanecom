@@ -156,6 +156,8 @@ export function SaisieInventaire({ action, lignes, codes = {}, fiches, boutique,
           // Ce qui part s'efface de l'appareil quand la réponse dit « enregistré », pas avant.
           onSubmit={() => ecrit({ ...comptage.current, envoi: saisis.map((l) => l.variante_id) })}>
       <input type="hidden" name="action" value="inventaire" />
+      {/* Ce qu'on attendait en comptant : une vente passée entre-temps ne s'efface pas (alpha, Mourad N081). */}
+      <input type="hidden" name="vus" value={JSON.stringify(Object.fromEntries(saisis.map((l) => [l.variante_id, attendu(l)])))} />
       {repris ? (
         <div className="message message-info inv-repris" role="status">
           <span>

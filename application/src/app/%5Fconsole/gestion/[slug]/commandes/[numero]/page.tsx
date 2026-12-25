@@ -1280,7 +1280,7 @@ export default async function FicheCommande({
                     ? rienAEncaisser ? `${estEchange?.sur_place ? "Remise" : retrait ? "Retirée" : "Livrée"} ${f.livree_le ? quand(f.livree_le, maintenant) : ""}. ${pourquoiRienAEncaisser} : rien à encaisser.`
                     : `${retrait ? "Retirée" : "Livrée"} ${f.livree_le ? quand(f.livree_le, maintenant) : ""} : ${formatePrix(f.total_millimes)} ${plusTard ? ditDu : payeeEnLigne ? "payés en ligne" : retrait ? `payés au comptoir, ${ditPayePar(f.paye_par, f.paye_reference)}` : "encaissés par le livreur"}.`
                     : f.statut === "refusee"
-                      ? `${(retrait ? LIBELLES_ORIGINE_NON_RETRAIT : LIBELLES_ORIGINE_REFUS)[f.refus_origine ?? ""] ?? statut}${f.refus_commentaire ? ` : ${sansPoint(f.refus_commentaire)}` : ""}.${colisEnRetour ? "" : " Le stock est revenu."}`
+                      ? `${(retrait ? LIBELLES_ORIGINE_NON_RETRAIT : LIBELLES_ORIGINE_REFUS)[f.refus_origine ?? ""] ?? statut}${f.refus_commentaire ? ` : ${sansPoint(f.refus_commentaire)}` : ""}.${colisEnRetour || colisPerdu ? "" : " Le stock est revenu."}`
                       : `Motif : ${f.motif_annulation ? sansPoint(f.motif_annulation) : "non précisé"}. Le stock est revenu.`}
                 </p>
                 {/* Une carte notée en espèces, ou l'inverse : la caisse du soir ne tomberait pas juste (alpha, Mourad N071). */}

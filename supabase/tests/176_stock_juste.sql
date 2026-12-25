@@ -19,12 +19,12 @@ select is((select (l ->> 'reserve')::int from jsonb_array_elements(public.gestio
 
 -- On compte l'étagère : le stock à vendre + 2 promises. Avant, taper ce nombre ajoutait 2 pièces fantômes.
 select is(public.gestion_inventaire(tests.id('A'), jsonb_build_object(tests.id('variante_a')::text, (select s0 + 2 from depart))),
-  '{"ecarts": 0, "pieces": 0, "confirmes": 1, "manquent": []}'::jsonb, 'compter l''étagère (à vendre + 2 promises) confirme le stock');
+  '{"ecarts": 0, "pieces": 0, "confirmes": 1, "manquent": [], "a_recompter": []}'::jsonb, 'compter l''étagère (à vendre + 2 promises) confirme le stock');
 select is(tests.stock(tests.id('variante_a')), (select s0 from depart), 'aucune pièce fantôme : le stock à vendre ne bouge pas');
 
 -- Une pièce de moins sur l'étagère : le stock à vendre baisse d'une.
 select is(public.gestion_inventaire(tests.id('A'), jsonb_build_object(tests.id('variante_a')::text, (select s0 + 1 from depart))) - 'manquent',
-  '{"ecarts": 1, "pieces": -1, "confirmes": 0}'::jsonb, 'une pièce de moins sur l''étagère : corrigée');
+  '{"ecarts": 1, "pieces": -1, "confirmes": 0, "a_recompter": []}'::jsonb, 'une pièce de moins sur l''étagère : corrigée');
 select is(tests.stock(tests.id('variante_a')), (select s0 - 1 from depart), 'le stock à vendre baisse d''une pièce');
 
 -- Moins sur l'étagère que de pièces promises : plus rien à vendre, et la base le dit.

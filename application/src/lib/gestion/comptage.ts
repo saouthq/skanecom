@@ -71,3 +71,21 @@ export function oublie(c: Comptage, ids: string[]): Comptage {
   const partis = new Set(ids);
   return { cases: Object.fromEntries(Object.entries(c.cases).filter(([id]) => !partis.has(id))) };
 }
+
+/** Ce que l'écran attendait pour chaque case comptée, tel qu'il l'envoie : { version: pièces }. */
+export function litVus(brut: unknown): Record<string, number> | null {
+  try {
+    const lu = JSON.parse(typeof brut === "string" ? brut : "null") as unknown;
+    if (!lu || typeof lu !== "object" || Array.isArray(lu)) return null;
+    return Object.fromEntries(Object.entries(lu).filter((x): x is [string, number] => Number.isInteger(x[1]) && Math.abs(x[1] as number) < 1e6));
+  } catch {
+    return null;
+  }
+}
+
+/** « À recompter, son stock a bougé pendant le comptage : Casque chantier. » */
+export function phraseARecompter(noms: string[]): string {
+  if (!noms.length) return "";
+  const suite = noms.length - 4;
+  return `À recompter, ${noms.length > 1 ? "leur" : "son"} stock a bougé pendant le comptage : ${noms.slice(0, 4).join(", ")}${suite > 0 ? ` et ${suite} autre${suite > 1 ? "s" : ""}` : ""}.`;
+}

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { montantEnLettres, nombreEnLettres } from "@/lib/en-lettres";
-import { JETON_FACTURE, NUMERO_FACTURE, jourFacture, lienFacture, netAPayer, phrasePaiement, phraseRendu, sansTva, type ContenuFacture, type PaiementFacture } from "@/lib/factures";
+import { JETON_FACTURE, NUMERO_FACTURE, jourFacture, lienFacture, phrasePaiement, phraseRendu, sansTva, type ContenuFacture, type PaiementFacture } from "@/lib/factures";
 import { messageFacture } from "@/lib/gestion/factures";
 import { cheminSansCle, pagePrivee } from "@/lib/page-privee";
 import { phraseFacture, type DocumentDit } from "@/lib/suites";
@@ -83,13 +83,11 @@ describe("ce que la facture dit du paiement", () => {
     expect(paie({ reglement: r(20_000, 47_000) })).toBe("Reste 47,000 TND à régler par virement, avant le 20 janvier 2027.");
     expect(paie({ reglement: r(20_000, 17_000) })).toBe("Reste 17,000 TND à régler par virement, avant le 20 janvier 2027, 30,000 TND déjà déduits.");
     expect(paie({ reglement: r(0, 37_000) })).toBe("Reste 37,000 TND à régler par virement, avant le 20 janvier 2027, 30,000 TND déjà déduits.");
-    // Le timbre s'ajoute à ce qui reste.
-    expect(clair(phrasePaiement({ contenu: contenu({ reglement: r(20_000, 17_000) }), total_millimes: 67_000, timbre_millimes: 1_000 }))).toStartWith("Reste 18,000 TND à régler");
   });
   test("un avoir en paie une partie, ou tout", () => {
     expect(paie({ paye: true, par_avoir_millimes: 20_000, avoir: "AV12" })).toBe("20,000 TND réglés avec un avoir (AV12). Payée à la livraison.");
     expect(paie({ par_avoir_millimes: 67_000 })).toBe("67,000 TND réglés avec un avoir.");
-    expect(phrasePaiement({ contenu: contenu(null), total_millimes: 67_000, timbre_millimes: 0 })).toBeNull();
+    expect(phrasePaiement({ contenu: contenu(null), total_millimes: 67_000 })).toBeNull();
   });
   test("un avoir : comment l'argent revient", () => {
     const le = "2026-12-24T23:30:00Z"; // (le 25 à Tunis)
@@ -117,8 +115,7 @@ describe("le document", () => {
     expect(lienFacture("https://dar.tn", null)).toBeNull();
     expect(jourFacture("2026-12-31T23:30:00Z")).toBe("1er janvier 2027");
   });
-  test("le timbre s'ajoute ; sans aucun taux, pas de hors taxe", () => {
-    expect(netAPayer({ total_millimes: 66_000, timbre_millimes: 1_000 })).toBe(67_000);
+  test("sans aucun taux, pas de hors taxe", () => {
     expect(sansTva({ taux: [{ taux: null, ttc: 1, ht: 1 }] })).toBe(true);
     expect(sansTva({ taux: [{ taux: 19, ttc: 119, ht: 100 }] })).toBe(false);
   });
@@ -128,9 +125,9 @@ describe("le document", () => {
     expect(cheminSansCle(`/facture/${JETON}`)).toBe("/facture/…");
     expect(cheminSansCle(`/_b/dar/facture/${JETON}`)).toBe("/_b/dar/facture/…");
   });
-  test("le message WhatsApp : ce que c'est, combien, et le lien", () => {
+  test("le message WhatsApp : ce que c'est, combien (le timbre est à la charge de la boutique), et le lien", () => {
     const d = { numero: "FA-2026-0005", genre: "facture", commande: "DAR-1", total_millimes: 66_000, timbre_millimes: 1_000 } as Parameters<typeof messageFacture>[0];
-    expect(clair(messageFacture(d, "Atelier Ocre", "https://x.tn/facture/y"))).toBe("Bonjour, voici votre facture FA-2026-0005 d'Atelier Ocre, pour la commande DAR-1 (67,000 TND) :\nhttps://x.tn/facture/y\nVous pouvez l'imprimer ou l'enregistrer en PDF.");
+    expect(clair(messageFacture(d, "Atelier Ocre", "https://x.tn/facture/y"))).toBe("Bonjour, voici votre facture FA-2026-0005 d'Atelier Ocre, pour la commande DAR-1 (66,000 TND) :\nhttps://x.tn/facture/y\nVous pouvez l'imprimer ou l'enregistrer en PDF.");
     expect(messageFacture({ ...d, genre: "avoir", numero: "AV-2026-0001" }, "Selma", "x")).toContain("votre avoir AV-2026-0001 de Selma");
   });
 });

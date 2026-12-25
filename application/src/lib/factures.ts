@@ -63,32 +63,29 @@ export const jourFacture = (iso: string): string => jourLong(JOUR.format(new Dat
 /** La boutique ne facture pas la TVA : ni taux, ni hors taxe. */
 export const sansTva = (c: Pick<ContenuFacture, "taux">): boolean => c.taux.every((x) => x.taux === null);
 
-/** Ce que la facture demande en tout : le timbre s'ajoute au total de la commande. */
-export const netAPayer = (d: Pick<FactureLue, "total_millimes" | "timbre_millimes">): number => d.total_millimes + d.timbre_millimes;
-
 const majuscule = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Un règlement convenu, sur la facture : faite après un retour, ce qui en a été déduit n'est plus à régler. Elle disait
  *  « Réglée par virement » pour 107 dinars quand 80 étaient entrés (dernière relecture de la facture simple). */
-function phraseConvenu(r: ReglementConvenu, paye: boolean, total: number, timbre: number): string {
+function phraseConvenu(r: ReglementConvenu, paye: boolean, total: number): string {
   const x = t.feuilleFacture.paiement;
   const recu = r.regle_millimes ?? 0;
   const reste = resteDe(r, total);
   const deduit = Math.max(total - recu - reste, 0);
   if (paye && deduit <= 0) return x.regle(parMoyen(r.moyen));
   if (reste <= 0) return recu <= 0 ? x.rienNeReste : deduit > 0 ? x.regleEtDeduit(formatePrix(recu), parMoyen(r.moyen)) : x.regle(parMoyen(r.moyen));
-  const { texte } = ouEnEstLeReglement(deduit > 0 ? { ...r, regle_millimes: 0 } : r, (deduit > 0 ? reste : total) + timbre, formatePrix);
-  return deduit > 0 ? x.resteUneFoisDeduit(formatePrix(reste + timbre), texte, formatePrix(deduit)) : `${majuscule(texte)}.`;
+  const { texte } = ouEnEstLeReglement(deduit > 0 ? { ...r, regle_millimes: 0 } : r, deduit > 0 ? reste : total, formatePrix);
+  return deduit > 0 ? x.resteUneFoisDeduit(formatePrix(reste), texte, formatePrix(deduit)) : `${majuscule(texte)}.`;
 }
 
-/** Comment elle est payée, au jour où elle a été faite. Un acompte reçu : ce qui reste à régler compte le timbre. */
-export function phrasePaiement(d: Pick<DocumentFacture, "contenu" | "total_millimes" | "timbre_millimes">): string | null {
+/** Comment elle est payée, au jour où elle a été faite. */
+export function phrasePaiement(d: Pick<DocumentFacture, "contenu" | "total_millimes">): string | null {
   const p = d.contenu.paiement, c = d.contenu.commande, x = t.feuilleFacture.paiement;
   if (!p) return null;
   const reste = d.total_millimes - p.par_avoir_millimes;
   const avoir = p.par_avoir_millimes > 0 ? x.avoir(formatePrix(p.par_avoir_millimes), p.avoir) : null;
   const argent = reste <= 0 ? null
-    : p.reglement ? phraseConvenu(p.reglement, p.paye, reste, d.timbre_millimes)
+    : p.reglement ? phraseConvenu(p.reglement, p.paye, reste)
     : p.mode !== "cod" ? (p.paye ? x.enLigne : x.enLigneAttendu)
     : c.sur_place ? x.auMagasin(ditPayePar(p.paye_par, p.reference))
     : c.mode_livraison === "retrait" ? (p.paye ? x.auRetrait(ditPayePar(p.paye_par, p.reference)) : x.auRetraitAttendu)

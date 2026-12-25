@@ -73,7 +73,7 @@ export function CarteFacture({ s, fact, slug, numero, statut, total, action, dro
           {s.documents.map((d) => (
             <li key={d.numero}>
               <Link href={page(d.numero)} className="lien">{d.genre === "avoir" ? "Avoir" : "Facture"} {d.numero}</Link>
-              <Prix millimes={d.genre === "avoir" ? -d.total_millimes : d.total_millimes + d.timbre_millimes} />
+              <Prix millimes={d.genre === "avoir" ? -d.total_millimes : d.total_millimes} />
               <span className="bo-facture-dit"><Dits dits={ditsDocument(d, maintenant)} /></span>
             </li>
           ))}
@@ -161,7 +161,8 @@ export function CarteFacture({ s, fact, slug, numero, statut, total, action, dro
                   titre="Faire la facture ?"
                   texte={typographie([
                     `${formatePrix(total)}${f ? `, au nom ${deNom(f.raison_sociale)}` : ""}. Elle prend le numéro suivant et ne se modifie plus : relisez ${f ? "le nom et le matricule" : "le nom"}.`,
-                    s.timbre_millimes ? `Le timbre (${formatePrix(s.timbre_millimes)}) s'ajoute en bas : il n'est pas dans le total de la commande, demandez-le au client.` : "",
+                    s.timbre_millimes ? `Le timbre (${formatePrix(s.timbre_millimes)}) s'écrit en bas, à votre charge : le client paie ${formatePrix(total)}, rien de plus.`
+                      : "Elle n'aura pas de timbre fiscal : il se règle dans Informations légales.",
                   ].filter(Boolean).join(" "))}
                   action={action} champs={{ action: "facture", ...(enRoute ? { verifiee: "1" } : {}) }} bouton="Faire la facture" classeBouton="btn btn-primaire btn-petit"
                 >

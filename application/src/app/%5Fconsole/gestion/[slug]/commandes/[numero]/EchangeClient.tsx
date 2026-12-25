@@ -7,7 +7,7 @@ import { useArticleDuCode } from "@/components/console/CodesBarres";
 import { ScanCode, type Lecture } from "@/components/console/ScanCode";
 import type { ChiffreEchange, EtatEchange } from "@/lib/gestion/echange";
 import { compteDuRendu, libelleRendre, modesDeRendre } from "@/lib/gestion/rendre";
-import type { ProduitSaisie } from "@/lib/gestion/saisie";
+import { ouAilleurs, vueDuMagasin, type ProduitSaisie } from "@/lib/gestion/saisie";
 import { formatePrix } from "@/lib/prix";
 import { RAISONS_RETOUR } from "@/lib/gestion/retours";
 import { PhraseDuCompte } from "@/components/console/CompteRendu";
@@ -87,6 +87,13 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
   }, [ouvert, catalogue, slug, souhait]);
 
   const change = () => { cle.current = null; setMessage(null); };
+  // Sur place, on ne donne que ce que CE magasin a (alpha, Mourad N079) : « 3 ici », ou « pas ici : 40 à Magasin Sfax ».
+  const tousLesLieux = etat.tous_les_lieux ?? [];
+  const enStock = (v: ProduitSaisie["variantes"][number]): string => {
+    if (mode !== "place" || tousLesLieux.length < 2) return `${v.stock} en stock`;
+    const m = vueDuMagasin(tousLesLieux, v.par_lieu, lieu || (etat.ici ?? ""));
+    return m.ici > 0 ? `${m.ici} ici` : `pas ici : ${ouAilleurs(m.ailleurs)}`;
+  };
   const choisies = lignes.filter((l) => (rendues[l.ligne_id]?.quantite ?? 0) > 0);
   // Les autres versions des articles rendus : ce qu'on donne neuf fois sur dix.
   const memes = useMemo(() => {
@@ -237,7 +244,7 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
                 <li key={c.variante_id}>
                   <span className="bo-retour-nom">
                     <b>{c.nom}{c.libelle ? ` · ${c.libelle}` : ""}</b>
-                    <span className="discret">{l && !l.disponible ? <span className="bo-echange-manque">il n&apos;en reste que {l.stock}</span> : l ? formatePrix(l.total_ligne_millimes) : `${c.stock} en stock`}</span>
+                    <span className="discret">{l && !l.disponible ? <span className="bo-echange-manque">{l.ou ? `pas ici (${l.ou})` : `il n'en reste que ${l.stock}`}</span> : l ? formatePrix(l.total_ligne_millimes) : `${c.stock} en stock`}</span>
                   </span>
                   <label className="bo-retour-qte">
                     <span>Donnée{c.quantite > 1 ? "s" : ""}</span>
@@ -254,7 +261,7 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
         {neuves.filter(({ v }) => !contre.some((c) => c.variante_id === v.id)).map(({ p, v }) => (
           <button key={v.id} type="button" className="btn btn-second btn-petit bo-modif-ajouter" disabled={v.stock <= 0}
             onClick={() => donne(p, v, choisies.filter((l) => etat.pieces.some((x) => x.ligne_id === l.ligne_id && x.variante_id === v.id)).reduce((s, l) => s + rendues[l.ligne_id].quantite, 0) || 1)}>
-            <Icone nom="colis" taille={14} /> La même, neuve{neuves.length > 1 ? ` : ${p.nom}${v.libelle ? ` · ${v.libelle}` : ""}` : ""} <span className="discret">({v.stock > 0 ? `${v.stock} en stock` : "épuisée"})</span>
+            <Icone nom="colis" taille={14} /> La même, neuve{neuves.length > 1 ? ` : ${p.nom}${v.libelle ? ` · ${v.libelle}` : ""}` : ""} <span className="discret">({v.stock > 0 ? enStock(v) : "épuisée"})</span>
           </button>
         ))}
         {memes.map((p) => (p.variantes.length > 1 ? (
@@ -263,7 +270,7 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
             <select className="entree" value="" onChange={(e) => { const v = p.variantes.find((x) => x.id === e.target.value); if (v) donne(p, v); }}>
               <option value="">Choisir…</option>
               {p.variantes.filter((v) => !neuves.some((n) => n.v.id === v.id)).map((v) => (
-                <option key={v.id} value={v.id} disabled={v.stock <= 0}>{v.libelle ?? v.sku} : {v.stock > 0 ? `${v.stock} en stock` : "épuisé"}</option>
+                <option key={v.id} value={v.id} disabled={v.stock <= 0}>{v.libelle ?? v.sku} : {v.stock > 0 ? enStock(v) : "épuisé"}</option>
               ))}
             </select>
           </label>
@@ -284,7 +291,7 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
                 {trouves.map(({ p, v }) => (
                   <li key={v.id}>
                     <button type="button" onClick={() => donne(p, v)} disabled={v.stock <= 0}>
-                      <span>{p.nom}{v.libelle ? ` · ${v.libelle}` : ""}<span className="discret"> · {v.sku}{p.en_vitrine === false ? " · pas en vitrine" : ""}</span></span>
+                      <span>{p.nom}{v.libelle ? ` · ${v.libelle}` : ""}<span className="discret"> · {v.sku}{p.en_vitrine === false ? " · pas en vitrine" : ""}{v.stock > 0 && mode === "place" && tousLesLieux.length > 1 ? ` · ${enStock(v)}` : ""}</span></span>
                       <span className="tabular-nums">{v.stock > 0 ? formatePrix(v.prix_millimes) : "épuisé"}</span>
                     </button>
                   </li>
@@ -363,6 +370,7 @@ export function EchangeClient({ slug, numero, lignes, etat, prenom, souhait = nu
         <span>Note <span className="facultatif">(facultatif)</span></span>
         <input className="entree" value={note} maxLength={300} placeholder="Trop petit, elle préfère le 38" onChange={(e) => { change(); setNote(e.target.value); }} />
       </label>
+      {vu?.nouvelles.some((n) => n.ou) ? <p className="aide">Le client repart avec la pièce : il faut qu&apos;elle soit ici. {etat.retrait ? "Choisissez « À retirer au magasin », ou transférez-la d'abord." : "Transférez-la d'abord, depuis Stock."}</p> : null}
       {message ? <p className="bo-modif-refus" role="alert">{message}</p> : null}
       <div className="bo-modif-actions">
         <button type="button" className="btn btn-primaire" disabled={envoi || !complet || (vu !== null && !vu.complet)} aria-busy={envoi || undefined} onClick={() => void enregistrer()}>

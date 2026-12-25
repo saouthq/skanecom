@@ -1,6 +1,6 @@
 import { cadre as chargeCadre } from "@/lib/boutique";
 import { clientService } from "@/lib/console/service";
-import { lienFacture, netAPayer, sansTva, type DocumentFacture } from "@/lib/factures";
+import { lienFacture, sansTva, type DocumentFacture } from "@/lib/factures";
 import type { Envoi } from "@/lib/gestion/devis";
 import { t } from "@/lib/i18n";
 import { formatePrix } from "@/lib/prix";
@@ -26,7 +26,7 @@ export type FactureAEcrire = DocumentFacture & {
 
 export function courrielFacture(m: Marque, d: FactureAEcrire, lien: string | null): Courriel {
   const x = t.courrielFacture;
-  const total = formatePrix(netAPayer(d));
+  const total = formatePrix(d.total_millimes);
   // Un client de passage, une société : pas de prénom à saluer.
   const qui = d.contenu.client.societe || d.nom === "Client comptoir" ? null : d.nom;
   return rendre(m, {
@@ -39,7 +39,7 @@ export function courrielFacture(m: Marque, d: FactureAEcrire, lien: string | nul
       lignes: d.contenu.lignes.map((l) => ({ nom: l.nom, detail: l.detail || null, quantite: l.quantite ?? null, montant: formatePrix(l.ttc) })),
       totaux: [
         ...(d.timbre_millimes ? [{ libelle: x.timbre, montant: formatePrix(d.timbre_millimes) }] : []),
-        { libelle: d.timbre_millimes ? x.totalTimbre : sansTva(d.contenu) ? x.totalSansTva : x.total, montant: total, fort: true },
+        { libelle: d.timbre_millimes ? x.net : sansTva(d.contenu) ? x.totalSansTva : x.total, montant: total, fort: true },
       ],
     },
     bouton: lien ? { libelle: x.bouton(d.genre), url: lien } : undefined,

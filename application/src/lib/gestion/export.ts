@@ -112,7 +112,7 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
       { cle: "date", titre: "Date", format: "jour" }, { cle: "genre", titre: "Document", mots: { facture: "Facture", avoir: "Avoir" } }, { cle: "numero", titre: "Numéro" },
       { cle: "facture", titre: "Sur la facture", si_remplie: true }, { cle: "commande", titre: "Commande" }, { cle: "nom", titre: "Client" }, { cle: "matricule_fiscal", titre: "Matricule fiscal" },
       { cle: "taux", titre: "TVA (%)", format: "nombre", si_remplie: true }, { cle: "ht", titre: "HT", format: "montant" }, { cle: "tva", titre: "Montant de TVA", format: "montant" },
-      { cle: "ttc", titre: "TTC", format: "montant" }, { cle: "timbre", titre: "Timbre fiscal", format: "montant", si_remplie: true }, { cle: "motif", titre: "Motif", si_remplie: true },
+      { cle: "ttc", titre: "TTC", format: "montant" }, { cle: "timbre", titre: "Timbre fiscal (à votre charge)", format: "montant", si_remplie: true }, { cle: "motif", titre: "Motif", si_remplie: true },
     ],
   },
   // Celui-là aussi demande une date, dans « Stock à une date » (…_stock_au.sql).

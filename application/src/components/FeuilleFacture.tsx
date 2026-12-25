@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Prix } from "./Prix";
 import { Vendeur, type VendeurDevis } from "./FeuilleDevis";
 import { montantEnLettres } from "@/lib/en-lettres";
-import { jourFacture, netAPayer, phrasePaiement, phraseRendu, sansTva, type DocumentFacture } from "@/lib/factures";
+import { jourFacture, phrasePaiement, phraseRendu, sansTva, type DocumentFacture } from "@/lib/factures";
 import { t } from "@/lib/i18n";
 import { nomJuridique, numeroLisible } from "@/lib/legal";
 import { formateMontant } from "@/lib/prix";
@@ -93,13 +93,13 @@ export function FeuilleFacture({ d, logo = null, bandeau }: { d: DocumentFacture
         {d.timbre_millimes ? (
           <>
             <div><dt>{x.timbre}</dt><dd><Prix millimes={d.timbre_millimes} /></dd></div>
-            <div className="ff-net"><dt>{x.avecTimbre}</dt><dd><Prix millimes={netAPayer(d)} /></dd></div>
+            <div className="ff-net"><dt>{x.net}</dt><dd><Prix millimes={d.total_millimes} /></dd></div>
           </>
         ) : null}
       </dl>
 
       <div className="ff-bas">
-        <p>{x.arretee(d.genre, montantEnLettres(netAPayer(d)))}</p>
+        <p>{x.arretee(d.genre, montantEnLettres(d.total_millimes))}</p>
         {paiement ? <p className="ff-paiement">{paiement}</p> : null}
         {!avoir && c.echange_de ? <p>{x.echange(c.echange_de)}</p> : null}
         {!avoir && c.code_promo ? <p>{x.code(c.code_promo)}</p> : null}

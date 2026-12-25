@@ -225,6 +225,7 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
   const { count: retours } = PREPARER.includes(boutique.role)
     ? await sb.from("commandes").select("id", { count: "exact", head: true })
         .eq("boutique_id", boutique.boutique_id).eq("statut", "refusee").eq("stock_reintegre", false)
+        .is("colis_perdu_le", null) // déclaré perdu : on ne l'attend plus (alpha, Nadia N095)
     : { count: 0 };
   // Les rétractations demandées depuis les comptes, pas encore traitées (revue de Luna) : la plus ancienne d'abord.
   const { data: retr, count: nbRetractations } = await sb.from("commandes").select("numero", { count: "exact" })
