@@ -22,6 +22,8 @@ export type TvaPeriode = {
   sans_taux: { ventes_ttc: number; retours_ttc: number } | null;
   livraison: { taux: number | null; ttc: number };
   par_avoir: number;
+  /** Des factures ont été faites ce mois-là : la page des factures fait le rapprochement. */
+  factures: boolean;
   skanfact: boolean;
 };
 
@@ -42,6 +44,9 @@ export function moisDeTva(demande: string | undefined, aujourdhui: string): { cl
     enCours: c === courant,
   };
 }
+
+/** « 2026-12 » → « décembre 2026 ». */
+export const nomDuMois = (c: string): string => MOIS.format(new Date(`${c}-01T00:00:00Z`));
 
 /** « décembre 2026 » → « de décembre 2026 », « d'octobre 2026 ». */
 export const duMois = (nom: string): string => (/^[aeiouéh]/i.test(nom) ? `d'${nom}` : `de ${nom}`);

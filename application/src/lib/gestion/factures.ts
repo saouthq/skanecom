@@ -1,6 +1,8 @@
 import { deNom } from "@/lib/de-nom";
 import { formatePrix } from "@/lib/prix";
 import type { DocumentFacture, FactureLue } from "@/lib/factures";
+import { enNombre } from "@/lib/gestion/mots";
+import { duMois, nomDuMois } from "@/lib/gestion/tva-mois";
 
 /* ============================================================================
    LES FACTURES AU BACKOFFICE (migration …_facture_simple) — ce que la base rend
@@ -34,9 +36,22 @@ export type FactureDeCommande = {
 export type DocumentGere = DocumentFacture & Pick<FactureLue, "envoyee_le" | "envoyee_a"> & { email: string | null; telephone: string | null; vitrine_ouverte: boolean; hote: string | null };
 
 export type LigneRegistre = FactureLue & { commande: string; matricule_fiscal: string | null };
+
+/** Une marche entre le total des factures du mois et la TVA du mois (…_factures_et_tva_du_mois). `mois` : celui où le
+ *  document compte, ou celui où il a été fait. */
+export type EcartTva = {
+  genre: "autre_mois" | "pas_livrees" | "annulees" | "faites_ailleurs" | "sans_facture" | "skanfact" | "avoirs_a_faire" | "autres" | "sans_taux";
+  mois: string | null; ttc: number; tva: number; commandes: number;
+  documents: { numero: string | null; commande: string }[];
+};
+/** La TVA du mois, et ce qui y mène depuis les factures : leur total et les lignes font la TVA, au millime. */
+export type Rapprochement = { ttc: number; tva: number; lignes: EcartTva[] };
+
 export type RegistreFactures = {
   nombre: number; factures: number; avoirs: number; ht_millimes: number; total_millimes: number; timbre_millimes: number;
   documents: LigneRegistre[];
+  /** Pour un mois entier seulement ; null aussi quand la boutique ne compte pas de TVA. */
+  rapprochement: Rapprochement | null;
   /** « 2026-12 », la plus récente d'abord. */
   mois: string[];
   a_faire: { commande: string; facture: string; client: string; montant_millimes: number; le: string; raison: RaisonAvoir }[];
@@ -46,4 +61,23 @@ export type RegistreFactures = {
 export function messageFacture(d: DocumentFacture, boutique: string, lien: string): string {
   const quoi = d.genre === "avoir" ? "votre avoir" : "votre facture";
   return `Bonjour, voici ${quoi} ${d.numero} ${deNom(boutique)}, pour la commande ${d.commande} (${formatePrix(d.total_millimes)}) :\n${lien}\nVous pouvez l'imprimer ou l'enregistrer en PDF.`;
+}
+
+/** Une marche du rapprochement, en mots : ce que c'est, et ce qui aide à la vérifier. `mois` : celui de l'écran. */
+export function ditEcartTva(e: EcartTva, mois: string): { quoi: string; detail: string | null } {
+  const celui = e.mois ? duMois(nomDuMois(e.mois)) : "";
+  const commandes = `${enNombre(e.commandes)} commande${e.commandes > 1 ? "s" : ""}`;
+  switch (e.genre) {
+    case "autre_mois": return e.mois! < mois
+      ? { quoi: `Déjà dans la TVA ${celui}`, detail: "Livré ou rendu ce mois-là, facturé ce mois-ci : ne le déclarez pas deux fois." }
+      : { quoi: `Dans la TVA ${celui}`, detail: "Facturé ce mois-ci, livré ou rendu après." };
+    case "pas_livrees": return { quoi: "Pas encore livré", detail: "Facturé d'avance : à déclarer le mois de la livraison." };
+    case "annulees": return { quoi: "Commandes annulées ou refusées", detail: "Jamais dans la TVA : leur facture se retire par un avoir." };
+    case "faites_ailleurs": return { quoi: `Livré ou rendu ce mois-ci, facturé en ${nomDuMois(e.mois!)}`, detail: null };
+    case "sans_facture": return { quoi: "Vendu sans facture", detail: `${commandes}, ce qui a été rendu est déduit.` };
+    case "skanfact": return { quoi: "Facturé avec SkanFact", detail: `${commandes}.` };
+    case "avoirs_a_faire": return { quoi: "Rendu au client, sans avoir encore", detail: `${commandes} : les avoirs sont à faire.` };
+    case "sans_taux": return { quoi: "Articles sans taux de TVA", detail: `${commandes}, hors de la TVA du mois.` };
+    case "autres": return { quoi: "Autre écart", detail: "Un taux corrigé depuis la facture, ou un échange." };
+  }
 }

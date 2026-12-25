@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { duMois, moisDeTva } from "@/lib/gestion/tva-mois";
+import { ditEcartTva, type EcartTva } from "@/lib/gestion/factures";
+import { duMois, moisDeTva, nomDuMois } from "@/lib/gestion/tva-mois";
 
 /* La TVA du mois (alpha, Mourad N053) : le mois demandé, ses bornes, ses voisins. */
 
@@ -21,5 +22,21 @@ describe("moisDeTva", () => {
 describe("duMois : « TVA de décembre 2026 », « TVA d'octobre 2026 »", () => {
   test("l'élision devant une voyelle", () => {
     expect(["décembre 2026", "octobre 2026", "avril 2026", "août 2026"].map(duMois)).toEqual(["de décembre 2026", "d'octobre 2026", "d'avril 2026", "d'août 2026"]);
+  });
+});
+
+describe("des factures à la TVA du mois (alpha, Mourad N077)", () => {
+  const dit = (e: Partial<EcartTva> & Pick<EcartTva, "genre">, mois = "2027-01") => ditEcartTva({ mois: null, ttc: -495_500, tva: -79_113, commandes: 1, documents: [], ...e }, mois);
+  test("un mois en clair", () => expect(nomDuMois("2026-12")).toBe("décembre 2026"));
+  test("déjà déclaré le mois d'avant : ne pas le déclarer deux fois ; livré après : dans la TVA de ce mois-là", () => {
+    expect(dit({ genre: "autre_mois", mois: "2026-12" })).toEqual({ quoi: "Déjà dans la TVA de décembre 2026", detail: "Livré ou rendu ce mois-là, facturé ce mois-ci : ne le déclarez pas deux fois." });
+    expect(dit({ genre: "autre_mois", mois: "2027-02" })).toEqual({ quoi: "Dans la TVA de février 2027", detail: "Facturé ce mois-ci, livré ou rendu après." });
+  });
+  test("chaque marche a sa phrase", () => {
+    expect(dit({ genre: "faites_ailleurs", mois: "2026-10" })).toEqual({ quoi: "Livré ou rendu ce mois-ci, facturé en octobre 2026", detail: null });
+    expect(dit({ genre: "sans_facture", commandes: 1204 }).detail).toBe(`${(1204).toLocaleString("fr-FR")} commandes, ce qui a été rendu est déduit.`);
+    expect(dit({ genre: "skanfact" }).detail).toBe("1 commande.");
+    const quoi = (["pas_livrees", "annulees", "avoirs_a_faire", "sans_taux", "autres"] as const).map((genre) => dit({ genre }).quoi);
+    expect(quoi).toEqual(["Pas encore livré", "Commandes annulées ou refusées", "Rendu au client, sans avoir encore", "Articles sans taux de TVA", "Autre écart"]);
   });
 });

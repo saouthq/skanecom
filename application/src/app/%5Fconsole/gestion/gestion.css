@@ -4626,6 +4626,12 @@ label.em-ligne { cursor: pointer; }
 /* Le registre des factures. */
 .fc-recherche { display: flex; flex-wrap: wrap; gap: .5rem; }
 .fc-recherche .entree { flex: 1 1 14rem; max-inline-size: 22rem; min-inline-size: 0; }
+/* Des factures à la TVA : une marche par ligne, ce qui l'explique dessous. */
+.fc-tva { margin-block-start: .75rem; }
+.fc-tva :is(th, td) { vertical-align: top; }
+.fc-tva tbody th { text-transform: none; letter-spacing: 0; color: var(--ui-texte); white-space: normal; }
+.fc-tva td { padding-inline-start: .75rem; }
+.fc-detail { display: block; margin-block-start: .125rem; font-size: .8125rem; font-weight: 400; color: var(--ui-texte-2); }
 .fc-pages { display: flex; align-items: center; justify-content: center; gap: .75rem; margin-block-start: 1rem; }
 .bdx-reprendre { margin-block-start: 1.5mm !important; padding: 1.5mm 2mm; border: 1px solid #111; font-size: 10pt; }
 @media (max-width: 640px) {
