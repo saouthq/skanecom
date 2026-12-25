@@ -98,6 +98,8 @@ export type FaitsDits = {
   /** Quelqu'un d'autre reçoit le colis ; et c'est lui que le livreur appelle. */
   autre_recoit?: boolean;
   autre_appele?: boolean;
+  /** Un cadeau qu'il paie lui-même, avant l'envoi : pas encore payé, pas encore parti (…_je_paie_dans_les_courriels). */
+  je_paie?: boolean;
 };
 
 type SonArgent = Pick<FaitsDits, "remboursee" | "avance_rendue_millimes"> & {

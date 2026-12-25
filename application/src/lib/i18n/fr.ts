@@ -2631,6 +2631,8 @@ export const fr = {
         texte: (qui: string) => `${qui} vient de commander sur la vitrine. Elle attend dans le backoffice.`,
         bouton: "L'ouvrir dans le backoffice",
         raison: "Vous recevez cet e-mail parce que votre boutique prévient son équipe à chaque commande (réglage « Prévenir l'équipe par e-mail »).",
+        /** Un cadeau, « C'est moi qui paie » coché (…_c_est_moi_qui_paie). */
+        jePaie: (total: string) => `C'est un cadeau que le client veut payer lui-même : ${total} avant l'envoi, à la boutique ou comme vous en conviendrez au téléphone. Sinon le livreur les demandera à la porte.`,
       },
       equipeAnnulee: {
         sujet: (numero: string) => `Commande ${numero} annulée par le client`,

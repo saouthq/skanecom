@@ -6,7 +6,7 @@
 begin;
 \ir outils.psql
 
-select plan(14);
+select plan(17);
 
 insert into public.reglages (boutique_id, cle, valeur) values (tests.id('A'), 'compte.obligatoire', 'false'), (tests.id('A'), 'commande.cadeau', 'true')
 on conflict (boutique_id, cle) do update set valeur = excluded.valeur;
@@ -59,6 +59,20 @@ select ok(not pg_temp.coche(pg_temp.n('retire')), 'plus un cadeau : plus de prom
 select public.gestion_cadeau(tests.id('A'), pg_temp.n('retire'), true, null);
 select ok(not pg_temp.coche(pg_temp.n('retire')), 'redevenue un cadeau : la boutique ne l''invente pas');
 reset role;
+
+-- Ses e-mails disent la même chose que sa page (…_je_paie_dans_les_courriels).
+create function pg_temp.lu(p text) returns text language sql as $$
+  select private.dit_a_l_acheteur(c) ->> 'je_paie' from public.commandes c where c.boutique_id = tests.id('A') and c.numero = pg_temp.n(p) $$;
+select tests.anonyme();
+insert into c451 select 'courriel', pg_temp.offre('courriel', '{"cadeau": true, "je_paie": true}');
+reset role;
+select is(concat_ws(' ', pg_temp.lu('courriel'), pg_temp.lu('sans'), pg_temp.lu('karim')), 'true false false', 'il paie avant l''envoi : oui ; pas coché, ou déjà payé : non');
+update public.commandes set statut = 'confirmee' where boutique_id = tests.id('A') and numero = pg_temp.n('courriel');
+select is(pg_temp.lu('courriel'), 'true', 'confirmée, il n''a pas encore payé : toujours lui');
+select tests.connecte('prepa_a');
+select public.gestion_expedier(tests.id('A'), pg_temp.n('courriel'), 'confirmee', 'Aramex', null);
+reset role;
+select is(pg_temp.lu('courriel'), 'false', 'partie sans être payée : c''est la porte qui paie, et on le dit');
 
 select * from finish();
 rollback;

@@ -172,7 +172,9 @@ function encarts(e: CourrielDu, site: string | null = null): NonNullable<Contenu
   } else if (c.total_millimes === 0 && ["recue", "confirmee", "expediee"].includes(e.evenement)) {
     sortie.push({ titre: tc().encartPaiement, lignes: [tc().paiementRien] });
   } else if (e.evenement !== "annulee" && e.evenement !== "livree" && e.evenement !== "equipe_annulee") {
-    sortie.push({ titre: tc().encartPaiement, lignes: [c.reglement ? paiementPlusTard(c, c.reglement) : c.mode_paiement === "cod" ? (retrait ? tc().paiementCodRetrait : c.livraison?.nom ? tc().paiementCodAutrui : tc().paiementCod)(total) : tc().paiementEnLigne] });
+    // Il paie son cadeau lui-même : les mots de sa page de fin ; à l'équipe, ce qu'il a coché (clients N074).
+    sortie.push({ titre: tc().encartPaiement, lignes: [c.reglement ? paiementPlusTard(c, c.reglement)
+      : c.je_paie ? (e.evenement.startsWith("equipe") ? tc().equipe.jePaie : t.cadeau.suiteJePaie)(total) : c.mode_paiement === "cod" ? (retrait ? tc().paiementCodRetrait : c.livraison?.nom ? tc().paiementCodAutrui : tc().paiementCod)(total) : tc().paiementEnLigne] });
   }
   if (e.evenement === "expediee" && !retrait && (c.transporteur || c.numero_suivi)) {
     sortie.push({ titre: tc().encartColis, lignes: [tc().colis(c.transporteur, c.numero_suivi)] });
