@@ -11,6 +11,7 @@
    ========================================================================== */
 import { chiffresLatins } from "@/lib/chiffres";
 import type { Reglement, ReglementConvenu } from "@/lib/reglement";
+import type { CommandeEnEtat } from "@/lib/suites";
 
 export type LigneDevis = {
   variante_id: string;
@@ -222,6 +223,8 @@ export type CommandeSuivie = {
   arrivage_prevu?: string | null;
   /** Des pièces sont à recevoir (`arrivage_prevu` : quand, si c'est annoncé). */
   attend_pieces?: boolean;
+  /** Partie, livrée, revenue ou annulée : ce qu'en dit le suivi sans compte (…_ce_que_lit_le_client). */
+  etat?: CommandeEnEtat | null;
   lignes: LigneSuivie[];
 };
 

@@ -605,9 +605,9 @@ describe("menu et compte client", () => {
     expect(fr.compte.etatRefus.injoignable).toStartWith("Le livreur n'a pas pu vous joindre");
     expect(fr.compte.etatRefus.livreur).not.toContain("refusé");
     // Perdu : ni « revenu », ni une somme à payer (alpha, clients N066, nadia N095).
-    expect([cleRefus({ refus_origine: "livreur" }), cleRefus({}), cleRefus({ refus_origine: "livreur", colis_perdu: true }), cleRefus({ refus_origine: "livreur", colis_perdu: true, payee_en_ligne: true }), cleRefus({ refus_origine: "client", colis_perdu: true })])
-      .toEqual(["livreur", "autre", "perdu", "perduPaye", "clientPerdu"]);
-    for (const k of ["perdu", "perduPaye", "clientPerdu"]) expect(fr.compte.etatRefus[k]).not.toContain("revenu");
+    expect([cleRefus({ refus_origine: "livreur" }), cleRefus({}), cleRefus({ refus_origine: "livreur", colis_perdu: true }), cleRefus({ refus_origine: "client", colis_perdu: true })])
+      .toEqual(["livreur", "autre", "perdu", "clientPerdu"]);
+    for (const k of ["perdu", "clientPerdu"]) expect(fr.compte.etatRefus[k]).not.toContain("revenu");
     expect(fr.compte.etatRefus.perdu).toBe("Le livreur a perdu votre colis : vous n'avez rien à payer. La boutique vous propose la suite.");
   });
 });

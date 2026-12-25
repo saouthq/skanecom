@@ -4,6 +4,7 @@ import { formatePrix } from "@/lib/prix";
 import { numeroLisible } from "@/lib/legal";
 import { jourAnnonce } from "@/lib/livraison";
 import type { ReglementConvenu } from "@/lib/reglement";
+import { phraseArgent, phraseSIlArrive, type AnnulationDite, type FaitsDits, type VoixArgent } from "@/lib/suites";
 
 /* ============================================================================
    LES MESSAGES DE COMMANDE AU CLIENT (migration 125400, réglage
@@ -18,7 +19,8 @@ import type { ReglementConvenu } from "@/lib/reglement";
    commande_recue, commande_confirmee, commande_expediee, commande_livree,
    commande_modifiee, commande_annulee, commande_appel_manque, en français, avec trois
    paramètres : la boutique, le numéro, le détail (montant, transporteur ; le numéro à
-   rappeler pour un appel manqué). Pour les réglages « Prévenir d'un retard », « Prévenir
+   rappeler pour un appel manqué ; annulée, ce que devient son argent, et le colis à refuser
+   s'il arrive). Pour les réglages « Prévenir d'un retard », « Prévenir
    quand ça n'a pas marché » et « Vos réponses sur son téléphone » : commande_retard (le
    détail est le jour annoncé), commande_refusee (le numéro à rappeler) et
    commande_reponse (la réponse). Le secret WHATSAPP_ENVOI :
@@ -43,11 +45,19 @@ export type MessageDu = {
     /** Refusée ou injoignable, puis perdue par le livreur. */
     colis_perdu?: boolean;
     /** … et si le livreur doit la reprendre (…_sms_piece_a_rendre) : gardée, ou déjà revenue, il n'a rien à rendre. */
-    a_rendre?: boolean };
+    a_rendre?: boolean;
+    /** Annulée : si le colis est dehors, et s'il peut encore arriver chez lui (sans le motif : il est dans son compte). */
+    annulation?: AnnulationDite | null;
+    payee_en_ligne?: boolean;
+    /** Il a un compte dans cette boutique : là où il donne son avis (private.commande_a_compte). */
+    compte?: boolean } & FaitsDits;
 };
 
 /** Une réponse tient en quatre SMS : au-delà, il appelle. */
 const REPONSE_MAX = 200;
+/** Deux SMS accentués. */
+const DEUX_SMS = 134;
+const ARGENT: VoixArgent = { payee: "Nous vous remboursons.", regle: (montant) => `Nous vous rendons ${montant}.`, reste: () => "Nous vous rendons le reste de votre argent." };
 const court = (nom: string) => (nom.length > 24 ? `${nom.slice(0, 23).trimEnd()}…` : nom);
 
 /** Le détail d'une étape : ce que le client doit savoir de plus (le montant à préparer, le livreur). */
@@ -58,8 +68,10 @@ export function detailMessage(m: MessageDu): string {
     case "recue": case "modifiee": return c.total_millimes > 0 ? formatePrix(c.total_millimes) : "rien à régler";
     case "expediee":
       if (c.mode_livraison === "retrait") return c.magasin ? `prête au retrait, ${c.magasin.nom ?? c.magasin.ville}` : "prête au retrait";
-      return [c.transporteur, c.numero_suivi ? `suivi ${c.numero_suivi}` : null, aLaPorte && c.total_millimes > 0 ? `${formatePrix(c.total_millimes)} à la livraison` : null].filter(Boolean).join(", ");
+      return [c.transporteur, c.numero_suivi ? `suivi ${c.numero_suivi}` : null, aLaPorte && c.total_millimes > 0 ? `${formatePrix(c.total_millimes)} ${c.autre_recoit ? "à régler par la personne qui reçoit" : "à la livraison"}` : null].filter(Boolean).join(", ");
     case "appel_manque": case "refusee": return m.boutique.telephone ? numeroLisible(m.boutique.telephone) : "";
+    // Pour qui n'a pas donné d'e-mail, c'est le seul message : il ne paie pas un colis annulé, et sait ce que devient son argent.
+    case "annulee": return [phraseSIlArrive(c, c.annulation), phraseArgent(c, ARGENT), (c.avoir_revenu_millimes ?? 0) > 0 && !c.avoir_arrete ? `Les ${formatePrix(c.avoir_revenu_millimes!)} de votre avoir sont revenus dessus.` : null].filter(Boolean).join(" ");
     case "retard": return m.detail?.arrivee ? jourAnnonce(m.detail.arrivee) : "";
     case "reponse": {
       // (un paramètre de modèle WhatsApp ne porte pas de retour à la ligne)
@@ -85,12 +97,17 @@ export function texteMessage(m: MessageDu): string {
     return `${b} : ${m.commande.colis_perdu ? `le livreur a perdu votre colis ${n}.` : `votre colis ${n} n'a pas pu être livré, il revient chez nous.`} ${joindre ? `Appelez-nous au ${joindre} pour la suite.` : "Une question ? Répondez-nous."}`;
   }
   if (m.evenement === "reponse") return `${b}, commande ${n} : ${d}${d.endsWith("…") && joindre ? ` La suite au ${joindre}.` : ""}`;
+  if (m.evenement === "annulee") {
+    const dit = `${b} : ${m.commande.echange ? `votre échange ${n} est annulé` : `commande ${n} annulée`}.${d ? ` ${d}` : ""}`;
+    // L'essentiel d'abord : l'invitation à répondre, seulement si elle ne coûte pas un SMS de plus.
+    const invite = " Une question ? Répondez-nous.";
+    return dit.length + invite.length <= DEUX_SMS || !d ? dit + invite : dit;
+  }
   if (m.commande.echange) {
     const retrait = m.commande.mode_livraison === "retrait";
     switch (m.evenement) {
       case "expediee": return retrait ? `${b} : votre échange ${n} est prêt. Vous pouvez venir le chercher.` : `${b} : votre échange ${n} est remis au livreur${d ? ` (${d})` : ""}.${m.commande.a_rendre === false ? "" : " Rendez-lui l'autre pièce."}`;
       case "livree": return `${b} : votre échange ${n} est fait. Merci.`;
-      case "annulee": return `${b} : votre échange ${n} est annulé. Une question ? Répondez-nous.`;
       case "modifiee": return `${b} : votre échange ${n} a changé.${m.boutique.hote ? ` Détail : https://${m.boutique.hote}/suivi` : " Une question ? Répondez-nous."}`;
       default: return `${b} : votre échange ${n} est enregistré. La nouvelle pièce vous est réservée.`;
     }
@@ -104,11 +121,11 @@ export function texteMessage(m: MessageDu): string {
     case "livree": {
       // Pour un retrait, l'étape « livree » se dit « retirée » (fr.ts : statutRetrait, etatRetrait, friseRetrait).
       const fin = m.commande.mode_livraison === "retrait" ? "retirée" : "livrée";
-      return m.avis && m.boutique.hote
+      // L'avis se donne dans le compte : à qui n'en a pas, on ne donne pas ce lien.
+      return m.avis && m.boutique.hote && m.commande.compte !== false
         ? `${b} : commande ${n} ${fin}. Merci. Votre avis nous aide : https://${m.boutique.hote}/compte`
         : `${b} : commande ${n} ${fin}. Merci de votre confiance.`;
     }
-    case "annulee": return `${b} : commande ${n} annulée. Une question ? Répondez-nous.`;
     // Changée par la boutique (…_client_prevenu) : le nouveau total, et où lire ce qui a changé.
     case "modifiee": return `${b} : nous avons modifié votre commande ${n} (total ${d}).${m.boutique.hote ? ` Détail : https://${m.boutique.hote}/suivi` : " Une question ? Répondez-nous."}`;
   }

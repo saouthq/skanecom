@@ -3,8 +3,10 @@ import { CAUSES, causesPour, MOTIF, type Lectures } from "./annuler-partie";
 
 /** Ce que le client lira sur sa commande, pour chaque raison et chaque sort du colis : les phrases mêmes de son compte
  *  (phraseAnnulee), faites ici par le serveur — le navigateur de l'équipe ne charge pas tous les textes de la vitrine. */
-export function lectures({ payee, regle_millimes, retrait }: { payee: boolean; regle_millimes: number; retrait: boolean }): Lectures {
-  const c = { payee_en_ligne: payee, reglement: regle_millimes ? { regle_millimes } : null };
+export function lectures({ payee, regle_millimes, retrait, avoir_millimes = 0, code = null, autre_recoit = false }: {
+  payee: boolean; regle_millimes: number; retrait: boolean; /** Ce qu'un avoir avait payé : il lui revient. */ avoir_millimes?: number; code?: string | null; autre_recoit?: boolean;
+}): Lectures {
+  const c = { payee_en_ligne: payee, reglement: regle_millimes ? { regle_millimes } : null, avoir_revenu_millimes: avoir_millimes, code_promo: code, autre_recoit };
   const lue = (cause: string, colis: string): string => {
     const motif = cause === "client" ? null : cause === "autre" ? MOTIF : CAUSES.find((x) => x.cle === cause)!.lu;
     const par: AnnulationDite["par"] = cause === "client" ? "demande" : "boutique";

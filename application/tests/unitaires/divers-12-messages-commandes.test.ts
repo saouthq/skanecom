@@ -124,6 +124,41 @@ describe("detailMessage — ce que le client doit savoir de plus", () => {
   });
 });
 
+describe("annulée, ou reçue par quelqu'un d'autre (relecture du 25/12/2026)", () => {
+  const sms = (commande: Partial<MessageDu["commande"]>, p: Partial<Omit<MessageDu, "commande">> = {}) => texteMessage(message({ evenement: "annulee", ...p, commande })).replace(/[\u00a0\u202f]/g, " ");
+  const enRoute = { par: "boutique", motif: null, partie: true, cause: "jamais_arrivee" } as const;
+  test("rien à ajouter : la phrase d'avant", () => {
+    expect(sms({})).toBe("Maymar : commande CMD-2026-00042 annulée. Une question ? Répondez-nous.");
+    expect(sms({ echange: true })).toBe("Maymar : votre échange CMD-2026-00042 est annulé. Une question ? Répondez-nous.");
+  });
+  test("le colis peut encore arriver : à refuser, pour une vente comme pour un échange (constats 1 et 13)", () => {
+    expect(sms({ annulation: enRoute })).toBe("Maymar : commande CMD-2026-00042 annulée. Si le colis arrive quand même, refusez-le. Une question ? Répondez-nous.");
+    expect(sms({ annulation: enRoute, echange: true })).toContain("votre échange CMD-2026-00042 est annulé. Si le colis arrive quand même, refusez-le.");
+    expect(sms({ annulation: { ...enRoute, cause: "perdue" } })).not.toContain("refusez-le");
+    expect(sms({ annulation: { par: "boutique", motif: null } })).not.toContain("refusez-le");
+  });
+  test("ce que devient son argent, et son avoir (constats 3 et 12)", () => {
+    expect(sms({ payee_en_ligne: true })).toContain("annulée. Nous vous remboursons.");
+    expect(sms({ remboursee: true })).toContain("Votre paiement en ligne vous a été remboursé.");
+    expect(sms({ reglement: { regle_millimes: 40000 } as unknown as MessageDu["commande"]["reglement"] })).toContain("Nous vous rendons 40,000 TND.");
+    expect(sms({ avance_rendue_millimes: 10000, reglement: { regle_millimes: 30000 } as unknown as MessageDu["commande"]["reglement"] })).toContain("Nous vous rendons le reste de votre argent.");
+    expect(sms({ avoir_revenu_millimes: 107000 })).toContain("Les 107,000 TND de votre avoir sont revenus dessus.");
+    // Passé de date : le SMS n'en dit rien, son e-mail et son compte l'expliquent.
+    expect(sms({ avoir_revenu_millimes: 107000, avoir_arrete: true })).toBe("Maymar : commande CMD-2026-00042 annulée. Une question ? Répondez-nous.");
+  });
+  test("l'essentiel d'abord : « Répondez-nous » saute s'il coûte un SMS de plus", () => {
+    const long = sms({ annulation: enRoute, payee_en_ligne: true });
+    expect(long).toBe("Maymar : commande CMD-2026-00042 annulée. Si le colis arrive quand même, refusez-le. Nous vous remboursons.");
+    expect(long.length).toBeLessThanOrEqual(134);
+  });
+  test("la personne qui reçoit règle le livreur (constat 9) ; l'avis, seulement à qui a un compte (constat 5)", () => {
+    expect(sms({ autre_recoit: true, transporteur: "Aramex" }, { evenement: "expediee" })).toBe("Maymar : commande CMD-2026-00042 remise au livreur (Aramex, 189,000 TND à régler par la personne qui reçoit).");
+    expect(sms({ compte: true }, { evenement: "livree", avis: true })).toContain("maymar.tn/compte");
+    expect(sms({}, { evenement: "livree", avis: true })).toContain("maymar.tn/compte");
+    expect(sms({ compte: false }, { evenement: "livree", avis: true })).not.toContain("/compte");
+  });
+});
+
 describe("texteMessage — le SMS de chaque étape", () => {
   test("un appel manqué (clients N063b) : qui a appelé, pour quoi, où rappeler", () => {
     const boutique = { id: "b", slug: "khelil", nom: "Khelil Électricité", hote: null };

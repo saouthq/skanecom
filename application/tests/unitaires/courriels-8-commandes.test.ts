@@ -813,6 +813,81 @@ describe("les nouvelles qui n'arrivaient pas", () => {
   });
 });
 
+describe("la même histoire que dans son compte (relecture du 25/12/2026)", () => {
+  const lit = (evenement: CourrielDu["evenement"], c: Partial<Commande> = {}, p: Partial<CourrielDu> = {}, l: Parameters<typeof courrielCommande>[2] = liens) =>
+    courrielCommande(maymar, du(evenement, { statut: evenement, ...c }, p), l).texte.replace(/[\u00a0\u202f]/g, " ");
+  const enRoute = { par: "boutique", partie: true, cause: "jamais_arrivee", motif: "Le colis n'est jamais arrivé" } as const;
+
+  test("un échange annulé alors que la pièce est en route : elle était partie, il la refuse (constat 1)", () => {
+    const echange = { echange_de: "CMD-2026-00007" };
+    const route = courrielCommande(maymar, du("annulee", { ...echange, annulation: enRoute }), liens);
+    expect(route.texte).toContain("L'échange sur votre commande CMD-2026-00007 est annulé : la nouvelle pièce n'est jamais arrivée.");
+    expect(route.texte).toContain("Si le colis arrive quand même, refusez-le.");
+    expect(route.texte).not.toContain("ne vous sera pas envoyée");
+    expect(route.html).toContain("La nouvelle pièce était déjà partie.");
+    // Plus rien à recevoir : ni adresse, ni bouton. Et la phrase dit déjà pourquoi : pas de motif en double.
+    for (const mot of ["12 rue de Marseille", "Voir ma commande", "Motif"]) expect(route.texte).not.toContain(mot);
+    const cause = (a: object) => lit("annulee", { ...echange, annulation: { ...enRoute, ...a } as Commande["annulation"] });
+    expect(cause({ cause: "perdue" })).toContain("la nouvelle pièce s'est perdue ou abîmée en route.");
+    expect(cause({ cause: "perdue" })).not.toContain("refusez-le");
+    expect(cause({ cause: "plus_voulue", motif: null })).toContain("est annulé, comme vous l'avez demandé. La nouvelle pièce était déjà partie.");
+    expect(cause({ cause: "autre", motif: "Adresse introuvable" })).toContain("Motif : Adresse introuvable");
+    for (const x of [{ cause: null }, { cause: "une cause d'ailleurs" }]) expect(cause(x)).toContain("est annulé. La nouvelle pièce était déjà partie.");
+    // Annulé avant de partir : la phrase d'avant, et toujours pas d'adresse.
+    const avant = lit("annulee", { ...echange, annulation: { par: "boutique", motif: null } });
+    expect(avant).toContain("la nouvelle pièce ne vous sera pas envoyée.");
+    expect(avant).not.toContain("12 rue de Marseille");
+  });
+  test("remboursée, avance rendue, avoir revenu : l'e-mail d'annulation le dit (constats 3 et 12)", () => {
+    const annulation = { par: "boutique", motif: "Rupture" } as const;
+    expect(lit("annulee", { annulation, remboursee: true })).toContain("Votre paiement en ligne vous a été remboursé.");
+    expect(lit("annulee", { annulation, remboursee: true })).not.toContain("rien à payer");
+    expect(lit("annulee", { annulation, avance_rendue_millimes: 40000 })).toContain("Les 40,000 TND que vous aviez réglés vous ont été rendus.");
+    expect(lit("annulee", { annulation, avance_rendue_millimes: 10000, reglement: { mode: "virement", delai_jours: 30, regle_millimes: 30000 } as unknown as Commande["reglement"] }))
+      .toContain("Sur les 40,000 TND que vous aviez réglés, 10,000 TND vous ont été rendus : nous vous rendons le reste.");
+    expect(lit("annulee", { annulation, code_promo: "AVOIR-7K2", avoir_revenu_millimes: 107000 })).toContain("Les 107,000 TND de votre avoir AVOIR-7K2 sont revenus dessus");
+  });
+  test("un retour annulé dont une part était déduite : elle est de nouveau due (constat 4)", () => {
+    const reglement = { mode: "virement", delai_jours: 30, regle_millimes: 60000, livree_le: "2026-12-25T09:00:00Z", echeance: "2027-01-24" } as unknown as Commande["reglement"];
+    const mixte = lit("retour_annule", { statut: "livree", total_millimes: 107000, reglement }, { detail: [{ montant_millimes: 53000, deduit_millimes: 47000, mode: "virement" }] });
+    expect(mixte).toContain("que 47,000 TND étaient déduits de ce que vous nous devez, et que 53,000 TND vous étaient rendus.");
+    expect(mixte).toContain("Ces 47,000 TND sont de nouveau à régler");
+    expect(mixte).not.toContain("Vous n'avez rien à faire");
+    // Rien de déduit : rien à faire. Une commande sans règlement lu : « comme convenu », sans date inventée.
+    expect(lit("retour_annule", { statut: "livree" }, { detail: [{ montant_millimes: 53000, mode: "virement" }] })).toContain("Vous n'avez rien à faire. Un doute ?");
+    expect(lit("retour_annule", { statut: "livree" }, { detail: [{ deduit_millimes: 47000, mode: "deduit" }] })).toContain("Ces 47,000 TND sont de nouveau à régler, comme convenu.");
+    expect(lit("retour_annule", { statut: "livree" }, { detail: [{ montant_millimes: 5000, deduit_millimes: 47000, mode: "avoir", code: "AV-7K2" }] })).toContain("un avoir de 5,000 TND. Son code, AV-7K2, ne marche plus.");
+  });
+  test("acheteur sans compte : le suivi par numéro, jamais un compte vide (constat 5)", () => {
+    for (const evenement of ["recue", "confirmee", "expediee", "livree", "refusee"] as const) {
+      const sans = lit(evenement, { compte: false }, {}, { ...liens, avis: true });
+      expect(sans).toContain("Suivre ma commande : https://maymar.tn/suivi");
+      expect(sans).toContain("gardez son numéro, CMD-2026-00042");
+      expect(sans).not.toContain("/compte");
+    }
+    // Saisie par l'équipe pour un client qui a son compte : son compte. Une base d'avant ne le dit pas : la règle d'avant.
+    expect(lit("recue", { compte: true, origine: "manuelle" })).toContain("Voir ma commande : https://maymar.tn/compte");
+    expect(lit("recue")).toContain("https://maymar.tn/compte");
+    expect(lit("recue", { origine: "manuelle" })).toContain("https://maymar.tn/suivi");
+  });
+  test("sans compte, une demande de SAV qui avance : pas de bouton vers « Mes demandes »", () => {
+    const sav = (compte: boolean | undefined) => lit("sav", { statut: "livree", compte }, { detail: [{ sav: "SAV-00001", piece: "Disjoncteur 16 A", statut: "en_cours", avant: "nouvelle", issue: null }] });
+    expect(sav(true)).toContain("/compte#mes-sav");
+    expect(sav(undefined)).toContain("/compte#mes-sav");
+    expect(sav(false)).not.toContain("/compte");
+  });
+  test("quelqu'un d'autre reçoit : le livreur l'appelle, et c'est à lui qu'elle est remise (constat 9)", () => {
+    expect(lit("expediee", { autre_recoit: true, autre_appele: true })).toContain("Il appellera la personne qui reçoit avant de passer.");
+    expect(courrielCommande(maymar, du("expediee", { autre_appele: true }), liens).html).toContain("Le livreur appellera la personne qui reçoit avant de passer.");
+    // Sans son numéro, le livreur appelle bien l'acheteur.
+    expect(lit("expediee", { autre_recoit: true })).toContain("Il vous appellera avant de passer.");
+    expect(lit("expediee", { echange_de: "CMD-2026-00007", autre_appele: true })).toContain("Il appellera la personne qui reçoit avant de passer.");
+    expect(lit("livree", { autre_recoit: true })).toContain("a été remise à la personne que vous aviez indiquée.");
+    expect(lit("livree")).toContain("vous a été remise.");
+    expect(lit("annulee", { annulation: enRoute, autre_recoit: true })).toContain("la personne qui reçoit doit le refuser : prévenez-la.");
+  });
+});
+
 test("la facture faite dans la boutique s'ouvre depuis l'e-mail, par son lien", () => {
   const facture = { societe: null, numero: "F-2026-0007", remise_le: null, documents: [{ genre: "facture", numero: "F-2026-0007", jeton: "f".repeat(32), annulee: false, le: "2026-10-12" }] };
   const { texte } = courrielCommande(maymar, du("livree", { facture } as unknown as Partial<Commande>), liens);

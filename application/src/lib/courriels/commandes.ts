@@ -8,11 +8,11 @@ import { numeroLisible } from "@/lib/legal";
 import { lienFacture } from "@/lib/factures";
 import { lienItineraire } from "@/lib/contact";
 import { magasinEnLigne, pretDans } from "@/lib/magasins";
-import { direReglement, parMoyen, resteDe, type ReglementConvenu } from "@/lib/reglement";
+import { direReglement, ouEnEstLeReglement, parMoyen, resteDe, type ReglementConvenu } from "@/lib/reglement";
 import { partsEchange, sortiDe } from "@/lib/rendu";
 import type { Magasin } from "@/lib/commande";
 import { jourAnnonce, livraisonPrevue, type LivraisonPrevue } from "@/lib/livraison";
-import { peutEncoreArriver, phraseFacture, phraseNonLivree, phraseRendu, type AnnulationDite, type FactureDite, type RenduDit } from "@/lib/suites";
+import { aVerse, motifDit, phraseArgent, phraseAvoir, phraseFacture, phraseNonLivree, phraseRendu, phraseSIlArrive, type AnnulationDite, type FactureDite, type FaitsDits, type RenduDit } from "@/lib/suites";
 import { envoyer } from "./envoi";
 import { marqueDeBoutique } from "./messages";
 import { rendre, type Contenu, type Courriel, type Marque } from "./modele";
@@ -75,7 +75,9 @@ export type CourrielDu = {
     echange_credit_millimes?: number | null;
     /** Sa facture : demandée au nom d'une société, faite, remise. */
     facture?: FactureDite | null;
-  };
+    /** Il a un compte dans cette boutique, où lire sa commande (private.commande_a_compte). */
+    compte?: boolean;
+  } & FaitsDits;
   detail?: DetailCourriel[] | null;
   lignes: { nom: string; detail: string | null; quantite: number; total_millimes: number; lot: string | null; precommande: boolean }[];
 };
@@ -185,6 +187,15 @@ function encarts(e: CourrielDu, site: string | null = null): NonNullable<Contenu
   return sortie;
 }
 
+/** Annulée, une vente ou un échange : ce que devient son argent et son avoir, le colis à refuser s'il arrive, et pourquoi.
+ *  Le même ordre que dans son compte (lib/suites.ts, phraseAnnulee). */
+function suiteAnnulee(c: CourrielDu["commande"]): string[] {
+  const a = c.annulation;
+  // Une vente dit seulement « annulée » : « jamais arrivé » ou « perdu » s'y lit dans le motif. L'échange, lui, l'a déjà dit.
+  const motif = !a?.motif ? null : c.echange_de ? motifDit(a) : a.cause === "plus_voulue" ? null : a.motif;
+  return [phraseArgent(c, tc().annulee.argent), phraseAvoir(c), phraseSIlArrive(c, a), motif ? tc().annulee.motif(motif) : null].filter((x): x is string => Boolean(x));
+}
+
 /** L'e-mail d'une étape, au client ; ou celui de l'équipe. */
 export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string | null; console: string | null; avis?: boolean }): Courriel {
   const c = e.commande;
@@ -225,8 +236,9 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
     });
   }
 
-  // Un compte (la vitrine) : « Mes commandes » ; une commande saisie par l'équipe : le suivi par numéro.
-  const avecCompte = c.origine !== "manuelle";
+  // Il a un compte : « Mes commandes » ; sinon (commande saisie par l'équipe, ou passée sans compte), le suivi par numéro.
+  // (une base d'avant ne le dit pas : à la vitrine, le compte est obligatoire par défaut)
+  const avecCompte = c.compte ?? c.origine !== "manuelle";
   const bouton = liens.site
     ? { libelle: avecCompte ? tc().boutonCompte : tc().boutonSuivi, url: `${liens.site}${avecCompte ? "/compte" : "/suivi"}` }
     : undefined;
@@ -238,6 +250,8 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
     raison: tc().raison(marque),
     propulse: t.courriels.propulse,
   };
+  // Annulée, plus rien à recevoir ni à suivre : ni adresse, ni magasin où venir pour rien, ni bouton.
+  const fini = { encarts: undefined, bouton: undefined, notes: [] };
   if (e.evenement === "appel_manque") {
     // Le numéro appelé : s'il s'est trompé en commandant, il le voit ici, et nulle part ailleurs.
     const x = tc().appelManque;
@@ -286,8 +300,15 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
   if (e.evenement === "retour_annule") {
     const x = tc().retourAnnule;
     const d = detail.at(-1) ?? {};
+    const [sorti, deduit] = [d.montant_millimes ?? 0, d.deduit_millimes ?? 0];
+    // Une part déduite, l'autre rendue : l'e-mail d'avant disait les deux, celui-ci reprend les deux.
+    const quoi = [deduit > 0 || sorti === 0 ? x.quoi.deduit(formatePrix(deduit)) : null,
+      sorti > 0 ? (d.code ? x.quoi.avoir(formatePrix(sorti), d.code) : x.quoi.argent(formatePrix(sorti))) : null].filter(Boolean).join(", et ");
+    // Ce qui n'est plus déduit se doit de nouveau, comment et pour quand : les mots de son compte.
+    const reste = c.reglement ? resteDe(c.reglement, c.total_millimes) : 0;
+    const quand = c.reglement && reste > 0 ? ouEnEstLeReglement({ ...c.reglement, regle_millimes: 0 }, reste, formatePrix).texte : null;
     return rendre(m, { sujet: x.sujet(n, marque), apercu: x.apercu, titre: x.titre,
-      paragraphes: [x.texte(n, d.code ? x.quoi.avoir(formatePrix(d.montant_millimes ?? 0), d.code) : d.montant_millimes ? x.quoi.argent(formatePrix(d.montant_millimes)) : x.quoi.deduit(formatePrix(d.deduit_millimes ?? 0))), x.suite], ...commun, recapitulatif: undefined, encarts: undefined });
+      paragraphes: [x.texte(n, quoi), deduit > 0 ? `${x.denouveau(formatePrix(deduit), quand)} ${x.suite}` : `${x.rien} ${x.suite}`], ...commun, recapitulatif: undefined, encarts: undefined });
   }
   // Une demande de SAV résolue du même geste : l'e-mail de l'argent rendu la dit aussi.
   const mots = (d: DetailCourriel[]) => d.filter((x) => x.mot).map((x) => ({ titre: tc().sav.mot(marque), lignes: x.mot!.split("\n").filter(Boolean) }));
@@ -318,7 +339,8 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
       // Chacune avec son étape : l'une refusée et l'autre prise en charge ne se confondent pas.
       paragraphes: dernieres.flatMap((f) => [x.demande(f.sav ?? "", f.piece ?? "", n), x.etapes[etapeDe(f)].texte(f.issue ? t.sav.issue[f.issue] ?? "" : "")]).filter(Boolean),
       ...commun, recapitulatif: undefined, encarts: mots(detail),
-      ...(liens.site ? { bouton: { libelle: x.bouton, url: `${liens.site}/compte#mes-sav` } } : {}),
+      // Sans compte, sa demande ne se lit nulle part en ligne : le bouton reste celui de sa commande.
+      ...(liens.site && avecCompte ? { bouton: { libelle: x.bouton, url: `${liens.site}/compte#mes-sav` } } : {}),
     });
   }
   if (e.evenement === "avoir") {
@@ -336,12 +358,16 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
     const x = tc().echange;
     switch (e.evenement) {
       case "expediee":
-        return rendre(m, { sujet: x.expediee.sujet(n, marque, retrait), apercu: x.expediee.apercu(retrait), titre: x.expediee.titre(retrait),
-          paragraphes: [x.expediee.texte(c.echange_de, retrait, c.magasin ? magasinEnLigne(c.magasin) : undefined)], ...commun });
+        return rendre(m, { sujet: x.expediee.sujet(n, marque, retrait), apercu: x.expediee.apercu(retrait, c.autre_appele), titre: x.expediee.titre(retrait),
+          paragraphes: [x.expediee.texte(c.echange_de, retrait, c.magasin ? magasinEnLigne(c.magasin) : undefined, c.autre_appele)], ...commun });
       case "livree":
         return rendre(m, { sujet: x.livree.sujet(n, marque), apercu: x.livree.apercu, titre: x.livree.titre, paragraphes: [x.livree.texte(c.echange_de)], ...commun, recapitulatif: undefined });
-      case "annulee":
-        return rendre(m, { sujet: x.annulee.sujet(n, marque), apercu: x.annulee.apercu, titre: x.annulee.titre, paragraphes: [x.annulee.texte(c.echange_de)], ...commun, bouton: undefined });
+      case "annulee": {
+        const a = c.annulation;
+        const partie = a?.partie ? x.annulee.partie[a.cause ?? "autre"] ?? x.annulee.partie.autre : null;
+        return rendre(m, { sujet: x.annulee.sujet(n, marque), apercu: partie ? x.annulee.apercuPartie : x.annulee.apercu, titre: x.annulee.titre,
+          paragraphes: [(partie ?? x.annulee.texte)(c.echange_de), ...suiteAnnulee(c)], ...commun, ...fini });
+      }
       default:
         return rendre(m, { sujet: x.confirmee.sujet(n, marque), apercu: x.confirmee.apercu, titre: x.confirmee.titre, paragraphes: [x.confirmee.texte(c.echange_de, retrait)], ...commun });
     }
@@ -355,40 +381,23 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
       return rendre(m, { sujet: tc().confirmee.sujet(n, marque), apercu: tc().confirmee.apercu, titre: tc().confirmee.titre, paragraphes: [tc().confirmee.texte(n, retrait), ...prevue], ...commun });
     case "expediee":
       return rendre(m, {
-        sujet: tc().expediee.sujet(n, marque, retrait), apercu: tc().expediee.apercu(retrait), titre: tc().expediee.titre(retrait),
-        paragraphes: [tc().expediee.texte(n, retrait, c.magasin ? magasinEnLigne(c.magasin) : undefined), ...prevue], ...commun,
+        sujet: tc().expediee.sujet(n, marque, retrait), apercu: tc().expediee.apercu(retrait, c.autre_appele), titre: tc().expediee.titre(retrait),
+        paragraphes: [tc().expediee.texte(n, retrait, c.magasin ? magasinEnLigne(c.magasin) : undefined, c.autre_appele), ...prevue], ...commun,
       });
     case "livree":
       // L'invitation à donner son avis (réglage avis.invitation) : à qui a un compte, là où il le donne.
       return rendre(m, {
-        sujet: tc().livree.sujet(n, marque), apercu: tc().livree.apercu, titre: tc().livree.titre,
-        paragraphes: [tc().livree.texte(n), ...(liens.avis && avecCompte && liens.site ? [tc().livree.avis] : [])],
+        sujet: tc().livree.sujet(n, marque), apercu: c.autre_recoit ? tc().livree.apercuAutre : tc().livree.apercu, titre: tc().livree.titre,
+        paragraphes: [(c.autre_recoit ? tc().livree.texteAutre : tc().livree.texte)(n), ...(liens.avis && avecCompte && liens.site ? [tc().livree.avis] : [])],
         ...commun, recapitulatif: undefined,
         ...(liens.avis && avecCompte && liens.site ? { bouton: { libelle: tc().livree.boutonAvis, url: `${liens.site}/compte` } } : {}),
       });
     case "annulee": {
-      const demandee = c.annulation?.par === "appel" || c.annulation?.par === "demande" ? c.annulation.par : null;
-      return rendre(m, {
-        sujet: tc().annulee.sujet(n, marque), apercu: tc().annulee.apercu, titre: tc().annulee.titre,
-        paragraphes: c.annulation?.partie ? [
-            ...(c.payee_en_ligne ? [tc().annulee.payee(n, demandee), tc().annulee.rembourse]
-              : c.reglement?.regle_millimes ? [tc().annulee.payee(n, demandee), tc().annulee.regle(formatePrix(c.reglement.regle_millimes))]
-              : [demandee ? tc().annulee.demande(n) : tc().annulee.texte(n)]),
-            ...(peutEncoreArriver(c.annulation) ? [t.compte.annuleePartie.siIlArrive] : []),
-            // « À votre demande » : le motif le redirait.
-            ...(c.annulation.motif && c.annulation.cause !== "plus_voulue" ? [tc().annulee.motif(c.annulation.motif)] : []),
-          ]
-          : c.payee_en_ligne ? [tc().annulee.payee(n, demandee), tc().annulee.rembourse, ...(c.annulation?.motif ? [tc().annulee.motif(c.annulation.motif)] : [])]
-          // Une avance déjà réglée, puis annulée : ce qu'elle devient, et pas « rien à payer ».
-          : c.reglement?.regle_millimes ? [tc().annulee.payee(n, demandee), tc().annulee.regle(formatePrix(c.reglement.regle_millimes)), ...(c.annulation?.motif ? [tc().annulee.motif(c.annulation.motif)] : [])]
-          : c.annulation?.par === "client" ? [tc().annulee.parVous(n)]
-          : c.annulation?.par === "demande" ? [tc().annulee.demande(n)]
-          : c.annulation?.par === "appel" ? [tc().annulee.auTelephone(n)]
-            : c.annulation?.par === "delai" ? [tc().annulee.delai(n)]
-              : [tc().annulee.texte(n), ...(c.annulation?.motif ? [tc().annulee.motif(c.annulation.motif)] : [])],
-        // Plus rien à recevoir : ni adresse, ni magasin où venir pour rien.
-        ...commun, encarts: undefined, bouton: undefined,
-      });
+      const x = tc().annulee;
+      const par = c.annulation?.par;
+      const debut = aVerse(c) ? x.payee(n, par === "appel" || par === "demande" ? par : null)
+        : par === "client" ? x.parVous(n) : par === "demande" ? x.demande(n) : par === "appel" ? x.auTelephone(n) : par === "delai" ? x.delai(n) : x.texte(n);
+      return rendre(m, { sujet: x.sujet(n, marque), apercu: x.apercu, titre: x.titre, paragraphes: [debut, ...suiteAnnulee(c)], ...commun, ...fini });
     }
   }
 }
