@@ -6,6 +6,7 @@
 
 import type { Magasin } from "@/lib/commande";
 import type { ChoixLieu } from "@/lib/gestion/lieux";
+import type { PeriodeHoraires } from "@/lib/horaires";
 
 export type LigneACommander = {
   /** D'où elle vient d'ordinaire (gestion_origine_variantes) : le fournisseur de son dernier arrivage, sinon sa marque. */
@@ -109,6 +110,8 @@ export type Lieu = {
   id: string; nom: string; sert_les_commandes: boolean; recoit_les_arrivages: boolean; pieces: number; references: number;
   /** Les clients peuvent y retirer leur commande (…_magasins_retrait), et ce qu'ils y lisent. */
   retrait: boolean; adresse: string | null; ville: string | null; gouvernorat: string | null; telephone: string | null; horaires: string | null;
+  /** Les siens pendant la période de la boutique, s'ils diffèrent (…_horaires_d_une_periode). */
+  horaires_periode?: string | null;
   delai_heures: number; delai_transfert_heures: number;
   /** Les gouvernorats qu'il livre d'abord (codes, …_lieu_des_commandes). */
   dessert: string[];
@@ -119,6 +122,8 @@ export type EtatLieux = {
   /** Le module retrait_magasin est ouvert à la boutique ; l'adresse de ses réglages, reprise au premier magasin. */
   retrait_module: boolean;
   retrait_reglages: Magasin | null;
+  /** La période posée dans Réglages, Contact (ramadan, été), passée, en cours ou à venir. */
+  periode?: PeriodeHoraires | null;
 };
 
 const sansAccent = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();

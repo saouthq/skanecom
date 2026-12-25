@@ -5,6 +5,7 @@ import { texte } from "@/lib/theme";
 import { t } from "@/lib/i18n";
 import { refusDe, reponseColis } from "@/lib/colis";
 import { delaisEnClair } from "@/lib/delais";
+import { etatDe, periodeDe } from "@/lib/horaires";
 import { cadreDe, type Cadre, type CadreBrut } from "@/lib/boutique";
 import { aUnContact, contactDe } from "@/lib/contact";
 import { lienReglages } from "@/lib/gestion/reglages-ecrans";
@@ -59,6 +60,10 @@ export function modelesDePages(cadre: Cadre): Modele[] {
   const pretSous = cadre.retrait ? t.commande.pretSous(cadre.retrait.delai_heures) : "";
   const pret = `${pretSous.charAt(0).toLowerCase()}${pretSous.slice(1)}`;
 
+  // Une page se garde : jamais les horaires d'une période (ramadan, été), qui auront passé.
+  const periode = periodeDe(cadre.reglages);
+  const habituels = !cadre.magasins.length ? cadre.reglages["retrait.horaires"] : periode && etatDe(periode) === "en-cours" ? null : cadre.retrait?.horaires;
+
   const joignable = Boolean(cadre.telephone || cadre.whatsapp);
   const changer = [
     cadre.correctionClient ? "Le nom, le téléphone et l'adresse se corrigent dans « Mes commandes » tant que la boutique ne l'a pas confirmée ; le nom et l'adresse aussi sur [Suivre ma commande](/suivi)." : null,
@@ -73,7 +78,7 @@ export function modelesDePages(cadre: Cadre): Modele[] {
     livraison.cod && livraison.rappel ? `### Vous m'appelez avant d'expédier ?\n${t.produit.confirmationTelephoniqueTexte}` : null,
     `### Puis-je refuser le colis ?\n${refusDe(cadre).texte}`,
     reponseColis(cadre) ? `### ${t.colis.question}\n${reponseColis(cadre)}` : null,
-    cadre.retrait ? `### Puis-je retirer ma commande au magasin ?\nOui, gratuitement, au magasin de ${cadre.retrait.ville} (${cadre.retrait.adresse}) : ${pret}.${cadre.retrait.horaires ? ` Horaires : ${cadre.retrait.horaires}.` : ""}` : null,
+    cadre.retrait ? `### Puis-je retirer ma commande au magasin ?\nOui, gratuitement, au magasin de ${cadre.retrait.ville} (${cadre.retrait.adresse}) : ${pret}.${habituels ? ` Horaires : ${habituels}.` : ""}` : null,
     `### Comment suivre ma commande ?\nAvec son numéro et votre téléphone, sur la page [Suivre ma commande](/suivi) — sans compte.`,
     // « Aucun mot sur l'annulation » (testeurs du 23/12, N014) : ce que ses réglages permettent.
     changer ? `### Une erreur dans ma commande, ou je veux l'annuler ?\n${changer}` : null,

@@ -106,7 +106,7 @@ export function PanneauCadre({
               </span>
             </label>
           ) : null}
-          {champ("contact.horaires", "Horaires du service client", "Sur la page Contact (« Du lundi au samedi, de 9 h à 19 h »).", "Du lundi au samedi, de 9 h à 19 h", 180)}
+          {champ("contact.horaires", "Horaires du service client", "Vos horaires de tous les jours, sur la page Contact. Pour le ramadan ou l'été : Réglages, Contact, « Horaires d'une période ».", "Du lundi au samedi, de 9 h à 19 h", 180)}
         </fieldset>
       </section>
     </div>

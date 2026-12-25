@@ -8,6 +8,8 @@ import { clientSession, exigeMembre } from "@/lib/console/session";
 import { PEUT_MODIFIER, PEUT_STOCKER } from "@/lib/gestion/catalogue";
 import { lieuDesReglages, type EtatLieux, type Lieu } from "@/lib/gestion/stock";
 import type { Magasin } from "@/lib/commande";
+import { etatDe, type PeriodeHoraires } from "@/lib/horaires";
+import { jourLisible } from "@/lib/jours";
 import { numeroLisible } from "@/lib/legal";
 import { Liste } from "@/components/console/Liste";
 
@@ -38,10 +40,12 @@ function FormDesserte({ l, lieux, action, gouvernorats }: { l: Lieu; lieux: Lieu
 }
 
 /** Le retrait des commandes dans ce lieu (…_magasins_retrait) : ce que l'acheteur lira avant de choisir où venir. */
-function FormRetrait({ l, lieux, action, reglages, gouvernorats }: {
+function FormRetrait({ l, lieux, action, reglages, gouvernorats, periode, contact }: {
   l: Lieu; lieux: Lieu[]; action: string;
   /** L'adresse de retrait des réglages, tant que c'est là que les clients retirent (aucun lieu ouvert). */
   reglages: Magasin | null; gouvernorats: { code: string; nom_fr: string }[];
+  /** Les horaires d'une période posés pour toute la boutique, en cours ou à venir, et l'écran où ils s'écrivent. */
+  periode: PeriodeHoraires | null; contact: string;
 }) {
   const id = `r-${l.id}`;
   const seul = lieux.length === 1;
@@ -94,7 +98,15 @@ function FormRetrait({ l, lieux, action, reglages, gouvernorats }: {
         <div className="champ lx-large">
           <label htmlFor={`${id}-horaires`}>Horaires <span className="facultatif">(facultatif)</span></label>
           <input id={`${id}-horaires`} name="horaires" defaultValue={l.horaires ?? depart?.horaires ?? ""} maxLength={200} placeholder="Du lundi au samedi, de 8 h à 18 h" />
+          {periode ? null : <span className="aide">Tous les jours de l&apos;année. Pour le ramadan ou l&apos;été, une seule fois pour tous vos magasins : <Link href={contact}>Réglages, Contact</Link>.</span>}
         </div>
+        {periode ? (
+          <div className="champ lx-large">
+            <label htmlFor={`${id}-periode`}>Pendant la période du {jourLisible(periode.du)} au {jourLisible(periode.au)} <span className="facultatif">(facultatif)</span></label>
+            <input id={`${id}-periode`} name="horaires_periode" defaultValue={l.horaires_periode ?? ""} maxLength={160} placeholder={periode.texte} />
+            <span className="aide">Vide : comme toute la boutique, « {periode.texte} » (<Link href={contact}>Réglages, Contact</Link>). Ensuite, les horaires de tous les jours reviennent seuls.</span>
+          </div>
+        ) : null}
         <div className="grille-champs">
           <div className="champ">
             <label htmlFor={`${id}-delai`}>Prête en</label>
@@ -188,6 +200,8 @@ export default async function Lieux({
                         <span className="discret">Livre d&apos;abord : {l.dessert.map((c) => gouvernorats.find((g) => g.code === c)?.nom_fr ?? c).join(", ")}</span>
                       ) : null}
                       {l.retrait && e.retrait_module ? <span className="discret">{l.adresse}, {l.ville}{l.horaires ? ` · ${l.horaires}` : ""}</span> : null}
+                      {l.retrait && e.retrait_module && l.horaires_periode && e.periode && etatDe(e.periode) !== "finie"
+                        ? <span className="discret">Du {jourLisible(e.periode.du)} au {jourLisible(e.periode.au)} : {l.horaires_periode}</span> : null}
                     </div>
                     {modifie ? (
                       <details className="lx-pli">
@@ -210,7 +224,8 @@ export default async function Lieux({
                           </div>
                         </form>
                         {e.retrait_module ? (
-                          <FormRetrait l={l} lieux={e.lieux} action={action} reglages={reglages} gouvernorats={gouvernorats} />
+                          <FormRetrait l={l} lieux={e.lieux} action={action} reglages={reglages} gouvernorats={gouvernorats}
+                            periode={e.periode && etatDe(e.periode) !== "finie" ? e.periode : null} contact={`/gestion/${slug}/reglages/contact#t-contact`} />
                         ) : null}
                         {e.lieux.length > 1 ? <FormDesserte l={l} lieux={e.lieux} action={action} gouvernorats={gouvernorats} /> : null}
                         {!l.sert_les_commandes && !l.recoit_les_arrivages && l.pieces === 0 ? (

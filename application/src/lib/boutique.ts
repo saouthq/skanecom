@@ -2,6 +2,7 @@ import { cache } from "react";
 import { supabase } from "./supabase";
 import { etiqueterBoutique } from "./cache-boutique";
 import { definitionDe, estFini, sectionsDuJour, texte, themeDeLaBoutique, type Theme } from "./theme";
+import { horairesDuJour } from "./horaires";
 import { jourTunis, lisFermetures, type JoursFermes } from "./jours";
 import { delaisConnus, lisDelai, phraseDelai, type Delai, type DelaisConnus, type ZoneLivree } from "./delais";
 import { formatePrix } from "./prix";
@@ -181,7 +182,7 @@ export type Cadre = {
   conseilsMenu: boolean;
   /** Ses comptes Instagram, Facebook, TikTok (réglages contact.*). */
   reseaux: Reseau[];
-  /** Les horaires du service client, tels qu'écrits (page Contact). */
+  /** Les horaires du service client (page Contact) ; pendant une période (ramadan, été), les siens (lib/horaires.ts). */
   horaires: string | null;
   /** Réglage `vitrine.whatsapp_flottant` : le bouton WhatsApp sur toutes les pages. */
   whatsappFlottant: boolean;
@@ -372,7 +373,7 @@ export function cadreDe(brut: CadreBrut, apercu = false, jour = jourTunis()): Ca
       ? {
           adresse: texteDe("retrait.adresse"),
           ville: texteDe("retrait.ville"),
-          horaires: texteDe("retrait.horaires") || null,
+          horaires: horairesDuJour(reglages, texteDe("retrait.horaires") || null, jour),
           delai_heures: Number(reglage(reglages, "retrait.delai_heures", 24)) || 24,
         }
       : null),
@@ -408,7 +409,7 @@ export function cadreDe(brut: CadreBrut, apercu = false, jour = jourTunis()): Ca
     conseilsMenu: reglage<boolean>(reglages, "vitrine.conseils_menu", false) === true && Number(brut.conseils ?? 0) > 0,
     demonstration: brut.demonstration === true,
     reseaux: reseauxDe(reglages),
-    horaires: texteDe("contact.horaires") || null,
+    horaires: horairesDuJour(reglages, texteDe("contact.horaires") || null, jour),
     whatsappFlottant: reglage<boolean>(reglages, "vitrine.whatsapp_flottant", false) === true && whatsapp.length >= 8,
     signaturePied: reglage<boolean>(reglages, "vitrine.signature_pied", false) === true,
     // Passé son dernier jour, l'annonce s'efface d'elle-même.
