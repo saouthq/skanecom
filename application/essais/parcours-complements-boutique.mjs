@@ -879,6 +879,8 @@ await etape("une cliente demande un compte professionnel sur la vitrine", async 
   sql(`update public.comptes_pro set demande_le = now() - interval '14 days', prevenue_le = now() - interval '14 days' where boutique_id = '${DAR.id}' and raison_sociale = '${RAISON_PRO.replace(/'/g, "''")}'`);
   await v.reload({ waitUntil: "networkidle" });
   await espace.waitFor({ timeout: 15000 });
+  // Au milieu de l'écran : en haut, l'en-tête de la vitrine le couvrirait.
+  await espace.getByRole("button", { name: "Relancer la boutique" }).evaluate((b) => b.scrollIntoView({ block: "center" }));
   await capture(v, "cb-vitrine-pro-relancer");
   await touche(v, espace.getByRole("button", { name: "Relancer la boutique" }));
   await v.getByText("la boutique est prévenue de nouveau").waitFor({ timeout: 10000 });
