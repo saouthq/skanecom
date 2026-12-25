@@ -31,6 +31,17 @@ describe("le jour de la livraison", () => {
     expect(ditDepart("2027-01-30", { min: "2027-01-28", max: LE }, false, LE)).toBeNull();
     expect(ditDepart("", bornes, false, LE)).toBeNull();
   });
+  // Console N128 : « recule sans le dire les dates Confirmée et Expédiée ».
+  test("sa confirmation aussi, quand elle est notée après ; prête au magasin, c'est sa préparation", () => {
+    const b = (expediee: string, confirmee: string, partie = expediee) => ({ min: "2027-01-28", max: LE, partie, expediee, confirmee });
+    expect(ditDepart("2027-01-30", b(LE, "2027-01-29"), false, LE)).toBe("Son départ est noté le 1er février : il passera aussi au 30 janvier.");
+    expect(ditDepart("2027-01-30", b(LE, "2027-01-31"), false, LE)).toBe("Son départ est noté le 1er février et sa confirmation le 31 janvier : ils passeront aussi au 30 janvier.");
+    expect(ditDepart("2027-01-30", b(LE, LE), false, LE)).toBe("Son départ et sa confirmation sont notés le 1er février : ils passeront aussi au 30 janvier.");
+    expect(ditDepart("2027-01-30", b(LE, "2027-01-29", "2027-01-29"), true, LE)).toBe("Sa préparation est notée le 1er février : elle passera aussi au 30 janvier.");
+    expect(ditDepart("2027-01-30", b(LE, "2027-01-31", "2027-01-31"), true, LE)).toBe("Sa préparation est notée le 1er février et sa confirmation le 31 janvier : elles passeront aussi au 30 janvier.");
+    expect(ditDepart("2027-01-30", b(LE, LE), true, LE)).toBe("Sa préparation et sa confirmation sont notées le 1er février : elles passeront aussi au 30 janvier.");
+    expect(ditDepart("2027-01-31", b("2027-01-31", "2027-01-31"), false, LE)).toBeNull();
+  });
 
   test("corrigée : la vente quitte un mois pour un autre, ou change seulement de jour", () => {
     const J = { min: "2026-12-30", max: LE };
@@ -59,6 +70,9 @@ describe("le jour de la livraison", () => {
 describe("« Refusée le » (alpha, Mourad N103)", () => {
   test("un refus de février noté le 1er mars : le bilan de février change, et ça se dit", () => {
     expect(ditMoisDuRefus("2027-02-27", "2027-03-01")).toBe("Février 2027 est fini : ce refus y comptera, avec la course du livreur. Le bilan de ce mois change.");
+  });
+  test("annulée en route : pareil, avec son mot", () => {
+    expect(ditMoisDuRefus("2027-02-27", "2027-03-01", "2027-02-20", "annulation")).toBe("Février 2027 est fini : cette annulation y comptera, avec la course du livreur. Le bilan de ce mois change.");
   });
   test("ce mois-ci, dans l'avenir ou avant la commande : rien à dire", () => {
     expect(ditMoisDuRefus("2027-03-01", "2027-03-01")).toBeNull();

@@ -74,8 +74,9 @@ export type DocumentFacture = Omit<FactureLue, "envoyee_le" | "envoyee_a"> & {
   avoirs: { numero: string; emise_le: string; total_millimes: number; jeton: string }[];
   /** Un avoir : le lien de sa facture. */
   jeton_facture: string | null;
-  /** Où en est le règlement AUJOURD'HUI (private.reglement_du_jour) : jamais sur la feuille, à côté. */
-  aujourdhui?: { reglement: ReglementConvenu | null; payee: boolean };
+  /** Où en est le règlement AUJOURD'HUI (private.reglement_du_jour) : jamais sur la feuille, à côté. `statut`, celui de la
+   *  commande, et ce que la boutique doit rendre : une base d'avant …136282 n'en dit rien. */
+  aujourdhui?: { reglement: ReglementConvenu | null; payee: boolean; statut?: string; a_rendre_millimes?: number };
 };
 
 const JOUR = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });
@@ -147,15 +148,27 @@ const POUR_PAYER = /\b(?:RIB|IBAN)\b|virement|ch[èe]que|^(?:r[èe]glement|paiem
 /** Ce que la loi, ou le contrat, demande d'y lire même payée ; et comment la boutique rend l'argent, qui ne sert qu'une fois payée. */
 const A_GARDER = /(?<!\p{L})(?:TVA|taxes?|exon[ée]r|r[ée]gime|article|retenue|p[ée]nalit|retard|escompte|rembours|rendu|garanti)/iu;
 
-/** Ce qui a changé depuis la feuille : payée, un règlement reçu, une échéance déplacée ; null quand elle dit encore vrai. La
- *  feuille dit « À régler par chèque » pour toujours, et le client qui la rouvrait n'avait pas d'autre réponse. */
+/** Ce qui a changé depuis la feuille : payée, un règlement reçu, une échéance déplacée, un paiement d'avance défait, la
+ *  commande annulée ; null quand elle dit encore vrai. La feuille dit « À régler par chèque », ou « Réglée par virement »,
+ *  pour toujours, et le client qui la rouvrait n'avait pas d'autre réponse. */
 export function reglementDepuis(d: Pick<DocumentFacture, "genre" | "annulee_par" | "contenu" | "total_millimes" | "aujourdhui">): string | null {
-  const p = d.contenu.paiement, a = d.aujourdhui;
+  const p = d.contenu.paiement, a = d.aujourdhui, x = t.lienFacture.depuis;
   if (d.genre === "avoir" || d.annulee_par || !p || !a) return null;
+  const retrait = d.contenu.commande.mode_livraison === "retrait";
+  // Annulée ou refusée, son avoir pas encore fait : on ne lui réclame rien, et l'argent payé d'avance lui revient.
+  if (a.statut === "annulee" || a.statut === "refusee") {
+    return x.close(a.statut === "annulee" ? "annulee" : retrait ? "pasRetiree" : "pasLivree", a.a_rendre_millimes ? formatePrix(a.a_rendre_millimes) : null);
+  }
   const du = d.total_millimes - p.par_avoir_millimes;
-  if (!a.reglement) return a.payee && !p.paye && !p.reglement && du > 0 && !d.contenu.commande.sur_place ? "payée" : null;
+  if (!a.reglement) {
+    // Payée d'avance ce jour-là, le paiement défait depuis : elle se paie à la remise, comme les autres.
+    if (p.reglement && !a.payee) return x.aLaRemise(retrait);
+    return a.payee && !p.paye && du > 0 && !d.contenu.commande.sur_place ? x.payee : null;
+  }
+  // Réglée sur la feuille : elle l'est toujours, sauf si l'argent n'est plus là (un chèque impayé, une erreur de saisie).
+  if (p.paye && resteDe(a.reglement, du) <= 0) return null;
   const [avant, maintenant] = [p.reglement, a.reglement].map((r) => r && ouEnEstSaCommande(r, du, formatePrix));
-  return maintenant === avant || p.paye ? null : maintenant;
+  return maintenant === avant ? null : maintenant;
 }
 
 /** La phrase au bas (réglage facture.mention), telle qu'on l'imprime. La facture de l'école disait « Payée à la livraison »

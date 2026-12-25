@@ -180,6 +180,33 @@ describe("ce que la facture dit du paiement", () => {
     expect(depuis(contenu({ paye: true, reglement: r }), { payee: true, reglement: { ...r, regle_millimes: 67_000, reste_millimes: 0 } })).toBeNull();
     expect(depuis(contenu({}), undefined)).toBeNull();
   });
+  // La facture croise ce qui se défait après elle : la feuille figée dit « Réglée par virement » pour toujours.
+  test("… payée d'avance, puis le paiement défait ; annulée ou refusée, son avoir pas encore fait", () => {
+    const du = { moyen: "virement" as const, delai: 0, echeance_le: null, regle_millimes: 0, reste_millimes: 67_000, avance: true };
+    const recu = { ...du, regle_millimes: 67_000, reste_millimes: 0, regle_par: "virement" as const, regle_le: "2027-03-01" };
+    const depuis = (c: Partial<PaiementFacture>, aujourdhui: DocumentFacture["aujourdhui"], commande: Partial<ContenuFacture["commande"]> = {}) => {
+      const k = contenu(c);
+      return clair(reglementDepuis({ genre: "facture", annulee_par: null, contenu: { ...k, commande: { ...k.commande, ...commande } }, total_millimes: 67_000, aujourdhui })) || null;
+    };
+    const payee = { paye: true, reglement: recu };
+    // Rien n'a bougé : rien à dire. Livrée, et le paiement n'était jamais arrivé.
+    expect(depuis(payee, { payee: true, reglement: recu, statut: "livree", a_rendre_millimes: 0 })).toBeNull();
+    expect(depuis(payee, { payee: false, reglement: du, statut: "livree", a_rendre_millimes: 0 })).toBe("à régler à la boutique");
+    expect(depuis(payee, { payee: false, reglement: { ...du, regle_millimes: 20_000, reste_millimes: 47_000 }, statut: "livree" })).toBe("reste 47,000 TND à régler à la boutique");
+    // Pas encore remise : elle est redevenue une commande qui se paie à la remise ; et payée à la porte, la feuille dit encore vrai.
+    expect(depuis(payee, { payee: false, reglement: null, statut: "expediee" })).toBe("à régler à la livraison");
+    expect(depuis(payee, { payee: false, reglement: null, statut: "confirmee" }, { mode_livraison: "retrait" })).toBe("à régler au retrait");
+    expect(depuis(payee, { payee: true, reglement: null, statut: "livree" })).toBeNull();
+    // Convenue à 30 jours, puis payée au livreur : elle disait « à régler », elle est payée.
+    expect(depuis({ reglement: { ...du, moyen: "cheque", delai: 30, avance: false } }, { payee: true, reglement: null, statut: "livree" })).toBe("payée");
+    // En ligne, remboursée après un retour : ce n'est pas à cette phrase de le dire.
+    expect(depuis({ mode: "konnect", paye: true }, { payee: false, reglement: null, statut: "livree" })).toBeNull();
+    // Annulée ou refusée : on ne réclame plus rien, et ce qui était payé lui revient.
+    expect(depuis(payee, { payee: true, reglement: recu, statut: "annulee", a_rendre_millimes: 67_000 })).toBe("la commande est annulée, 67,000 TND à rendre");
+    expect(depuis(payee, { payee: false, reglement: null, statut: "annulee", a_rendre_millimes: 0 })).toBe("la commande est annulée, rien n'est à régler");
+    expect(depuis({ reglement: { ...du, moyen: "cheque", delai: 30, avance: false } }, { payee: false, reglement: du, statut: "refusee", a_rendre_millimes: 0 })).toBe("la commande n'a pas été livrée, rien n'est à régler");
+    expect(depuis({}, { payee: false, reglement: null, statut: "refusee" }, { mode_livraison: "retrait" })).toBe("la commande n'a pas été retirée, rien n'est à régler");
+  });
   test("un avoir : comment l'argent revient", () => {
     const le = "2026-12-24T23:30:00Z"; // (le 25 à Tunis)
     expect(phraseRendu({ mode: "especes", le, code: null })).toBe("Rendu en espèces le 25 décembre 2026.");

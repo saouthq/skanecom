@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { Icone } from "@/components/console/Icone";
+import { ArreteeLe } from "@/components/console/JourLivraison";
 import { enTete } from "@/lib/gestion/libelles";
 import { typographie } from "@/lib/typographie";
+import type { JourDeLivraison } from "@/lib/gestion/livree-le";
 import { causesPour, ceQuIlLira, DEVENIRS, type Cause, type Colis, type Lectures } from "@/lib/gestion/annuler-partie";
 
 /* ============================================================================
@@ -12,7 +14,7 @@ import { causesPour, ceQuIlLira, DEVENIRS, type Cause, type Colis, type Lectures
    ce que le client lira. Formulaire ordinaire vers …/action.
    ========================================================================== */
 
-export function AnnulerPartie({ action, statut, retrait, prenom, lues, aRendre, facture, transporteur }: {
+export function AnnulerPartie({ action, statut, retrait, prenom, lues, aRendre, facture, transporteur, jours, aujourdhui }: {
   action: string; statut: string; retrait: boolean; prenom: string;
   /** Ce qu'il lira, selon la raison et le colis (annuler-partie-lu.ts) ; l'argent à lui rendre, dit à l'équipe. */
   lues: Lectures; aRendre: string | null;
@@ -20,6 +22,8 @@ export function AnnulerPartie({ action, statut, retrait, prenom, lues, aRendre, 
   facture: string | null;
   /** Son colis est créé chez ce transporteur. */
   transporteur: string | null;
+  /** Le jour où c'est arrivé, et ses bornes : comme « Refusée le ». */
+  jours?: JourDeLivraison | null; aujourdhui: string;
 }) {
   const [cause, setCause] = useState<Cause | "">("");
   const [colis, setColis] = useState<Colis | "">("");
@@ -56,6 +60,7 @@ export function AnnulerPartie({ action, statut, retrait, prenom, lues, aRendre, 
             ))}
           </fieldset>
         )}
+        <ArreteeLe quoi="annulee" retrait={retrait} jours={jours} max={aujourdhui} />
         {lira ? <p className="bo-lira" aria-live="polite"><b>{enTete(prenom)} lira</b> « {lira} »</p> : null}
         {aRendre ? <p className="aide">{aRendre}</p> : null}
         {facture ? <p className="aide">Sa facture {facture} est faite : après l&apos;annulation, la fiche vous propose l&apos;avoir.</p> : null}

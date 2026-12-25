@@ -81,7 +81,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       break;
     case "annuler-partie":
       // En route, et ce n'est pas un refus (…_annuler_apres_le_depart) : pourquoi, et où est le colis.
-      ({ error: erreur } = await sb.rpc("gestion_annuler_partie", { ...base, p_statut_attendu: statut, p_cause: texte("cause"), p_colis: texte("colis"), p_motif: texte("motif") }));
+      ({ error: erreur } = await sb.rpc("gestion_annuler_partie", {
+        ...base, p_statut_attendu: statut, p_cause: texte("cause"), p_colis: texte("colis"), p_motif: texte("motif"),
+        // Le jour où elle s'est annulée, s'il n'est pas d'aujourd'hui (…_jour_de_l_annulation).
+        ...(texte("annulee_le") && texte("annulee_le") !== jourTunis() ? { p_annulee_le: texte("annulee_le") } : {}),
+      }));
       fait = annuleeFaite(texte("colis"));
       break;
     case "expedier": {

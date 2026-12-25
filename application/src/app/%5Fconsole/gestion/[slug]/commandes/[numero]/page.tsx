@@ -37,7 +37,7 @@ import { phraseLignePrix, phraseSuitePrix, type LignePrixCasse } from "@/lib/con
 import { PEUT_ACCORDER, type ReglementDeCommande } from "@/lib/gestion/reglements";
 import { commentReglee, direReglement, ditPayePar, parMoyen, resteDe, type ReglementConvenu } from "@/lib/reglement";
 import { ChoixPayePar } from "@/components/console/ChoixPayePar";
-import { CorrigerLivreeLe, LivreeLe, RefuseeLe } from "@/components/console/JourLivraison";
+import { ArreteeLe, CorrigerLivreeLe, LivreeLe } from "@/components/console/JourLivraison";
 import { jourSeul, type JourDeLivraison } from "@/lib/gestion/livree-le";
 import { adresseSkanFact } from "@/lib/console/skanfact";
 import { clientSession, exigeMembre, type Role } from "@/lib/console/session";
@@ -459,7 +459,7 @@ function libelleEvenement(e: Fiche["historique"][number], retrait: boolean, f: P
   switch (e.apres) {
     case "confirmee": return "Confirmée";
     case "expediee": return retrait ? "Prête au retrait" : "Expédiée";
-    case "livree": return f.reglement?.avance && f.reglement.regle_millimes ? (retrait ? "Retirée, déjà payée" : "Livrée, déjà payée") : f.reglement ? (retrait ? "Retirée, à régler plus tard" : "Livrée, à régler plus tard") : f.rien ? (retrait ? "Retirée, rien à payer" : "Livrée, rien à encaisser") : retrait ? "Retirée et payée au comptoir" : "Livrée, le livreur a encaissé";
+    case "livree": return f.reglement?.avance && f.reglement.regle_millimes ? (retrait ? "Retirée, déjà payée" : "Livrée, déjà payée") : f.reglement ? `${retrait ? "Retirée" : "Livrée"}, à régler ${f.reglement.avance ? "à la boutique" : "plus tard"}` : f.rien ? (retrait ? "Retirée, rien à payer" : "Livrée, rien à encaisser") : retrait ? "Retirée et payée au comptoir" : "Livrée, le livreur a encaissé";
     case "refusee":
       return retrait
         ? `Non retirée — ${(LIBELLES_ORIGINE_NON_RETRAIT[e.origine_refus ?? ""] ?? "").toLowerCase()}`
@@ -843,7 +843,7 @@ export default async function FicheCommande({
   const annulerPartie = f.statut === "expediee" && !f.sur_place && peut(role, CONFIRMER) ? (
     <AnnulerPartie action={action} statut={f.statut} retrait={retrait} prenom={prenom} lues={lectures({ payee: payeeEnLigne, regle_millimes: dejaRegle, retrait, avoir_millimes: f.par_avoir_millimes, avoir_arrete: f.avoir_arrete, code: f.code_promo, autre_recoit: Boolean(autrui?.recoit) })}
       aRendre={seraRendu ? seraRendu : f.par_avoir_millimes > 0 ? `Les ${formatePrix(f.par_avoir_millimes)} de son avoir reviennent sur son avoir${f.avoir_arrete ? ", mais il n'est plus valable" : ""}.` : null}
-      facture={factureSimple?.en_cours ?? null} transporteur={colisCree} />
+      facture={factureSimple?.en_cours ?? null} transporteur={colisCree} jours={f.jour_livraison} aujourdhui={jourTunis()} />
   ) : null;
 
   return (
@@ -1272,7 +1272,7 @@ export default async function FicheCommande({
                       <input type="hidden" name="action" value="livrer" />
                       <input type="hidden" name="statut" value={f.statut} />
                       {rienAEncaisser || payeeEnLigne || plusTard ? null : <ChoixPayePar legende={`${enTete(prenom)} paie`} />}
-                      <LivreeLe min={f.jour_livraison?.min} partie={f.jour_livraison?.partie} max={jourTunis()} retrait delai={plusTard?.delai} />
+                      <LivreeLe jours={f.jour_livraison} max={jourTunis()} retrait delai={plusTard?.delai} />
                       <div className="bo-boutons">
                         <button type="submit" className="btn btn-succes">
                           <Icone nom="coche" /> {rienAEncaisser || payeeEnLigne || plusTard ? "Retirée" : "Retirée et payée au comptoir"}
@@ -1292,6 +1292,7 @@ export default async function FicheCommande({
                             </label>
                           ))}
                         </fieldset>
+                        <ArreteeLe quoi="abandonnee" retrait jours={f.jour_livraison} max={jourTunis()} />
                         <div className="champ">
                           <label htmlFor="commentaire">
                             Commentaire <span className="facultatif">(facultatif)</span>
@@ -1411,7 +1412,7 @@ export default async function FicheCommande({
                     <form action={action} method="post" className="bo-retirer">
                       <input type="hidden" name="action" value="livrer" />
                       <input type="hidden" name="statut" value={f.statut} />
-                      <LivreeLe min={f.jour_livraison?.min} partie={f.jour_livraison?.partie} max={jourTunis()} delai={plusTard?.delai} />
+                      <LivreeLe jours={f.jour_livraison} max={jourTunis()} delai={plusTard?.delai} />
                       <div className="bo-boutons">
                         <button type="submit" className="btn btn-succes">
                           <Icone nom="coche" /> {payeeEnLigne || rienAEncaisser || plusTard ? "Livrée" : "Livrée, le livreur a encaissé"}
@@ -1431,7 +1432,7 @@ export default async function FicheCommande({
                             </label>
                           ))}
                         </fieldset>
-                        <RefuseeLe min={f.jour_livraison?.min} partie={f.jour_livraison?.partie} max={jourTunis()} />
+                        <ArreteeLe quoi="refusee" jours={f.jour_livraison} max={jourTunis()} />
                         <div className="champ">
                           <label htmlFor="commentaire">
                             Commentaire <span className="facultatif">(facultatif)</span>
@@ -1694,7 +1695,7 @@ export default async function FicheCommande({
                 {parts.offert > 0 ? <div className="bo-remise"><dt>Écart offert</dt><dd>−<Prix millimes={parts.offert} /></dd></div> : null}
                 <div className="bo-total">
                   <dt>
-                    {rienAEncaisser ? "À encaisser" : plusTard && f.statut !== "refusee" && f.statut !== "annulee" ? (resteDu >= f.total_millimes ? "À régler plus tard" : resteDu > 0 ? `Total, dont ${formatePrix(resteDu)} ${plusTard.avance ? "encore à payer" : "à régler plus tard"}` : regleEnPartie ? `Total, dont ${formatePrix(plusTard.regle_millimes!)} réglés, le reste déduit` : plusTard.avance ? "Déjà payé" : plusTard.regle_millimes ? "Réglé" : "Total, déduit depuis")
+                    {rienAEncaisser ? "À encaisser" : plusTard && f.statut !== "refusee" && f.statut !== "annulee" ? (resteDu >= f.total_millimes ? `À régler ${plusTard.avance ? "à la boutique" : "plus tard"}` : resteDu > 0 ? `Total, dont ${formatePrix(resteDu)} ${plusTard.avance ? "encore à payer" : "à régler plus tard"}` : regleEnPartie ? `Total, dont ${formatePrix(plusTard.regle_millimes!)} réglés, le reste déduit` : plusTard.avance ? "Déjà payé" : plusTard.regle_millimes ? "Réglé" : "Total, déduit depuis")
                       : f.sur_place ? (f.statut === "refusee" || f.statut === "annulee" ? "Annulé, rien n'est gardé" : `Payé au comptoir, ${ditPayePar(f.paye_par)}`)
                       : payeeEnLigne ? "Payé en ligne"
                       : enLigne && !["refusee", "annulee"].includes(f.statut) ? "À payer en ligne"

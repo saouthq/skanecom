@@ -322,7 +322,7 @@ export default async function Recu({ params, searchParams }: { params: Promise<{
           {parAvoir > 0 ? (
             <>
               <div><dt>Réglé avec un avoir <span className="rcu-code">({f.code_promo})</span></dt><dd><Prix millimes={-parAvoir} /></dd></div>
-              {f.total_millimes > 0 ? <div className="rcu-total"><dt>{paye ? "Payé" : convenu ? "À régler plus tard" : "Reste à payer"}</dt><dd><Prix millimes={f.total_millimes} /></dd></div> : null}
+              {f.total_millimes > 0 ? <div className="rcu-total"><dt>{paye ? "Payé" : convenu ? (convenu.avance ? "À régler à la boutique" : "À régler plus tard") : "Reste à payer"}</dt><dd><Prix millimes={f.total_millimes} /></dd></div> : null}
             </>
           ) : null}
           {rendus.map((x) => (
