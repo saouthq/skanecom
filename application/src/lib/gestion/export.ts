@@ -171,7 +171,8 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
     aide: "Coordonnées, commandes, refus, confiance, note de l'équipe.",
     colonnes: [
       { cle: "nom", titre: "Nom" }, { cle: "raison_sociale", titre: "Raison sociale" }, { cle: "matricule_fiscal", titre: "Matricule fiscal" },
-      { cle: "telephone", titre: "Téléphone" }, { cle: "email", titre: "E-mail" },
+      // (« telephone » : celui à appeler ; l'autre ne se remplit que s'il est différent, private.telephone_a_appeler)
+      { cle: "telephone", titre: "Téléphone" }, { cle: "telephone_fiche", titre: "Numéro de sa fiche" }, { cle: "email", titre: "E-mail" },
       { cle: "compte", titre: "Compte", format: "oui_non" }, { cle: "commandes", titre: "Commandes", format: "nombre" },
       { cle: "refus", titre: "Refus", format: "nombre" }, { cle: "confiance", titre: "Confiance", mots: CONFIANCES },
       { cle: "depuis", titre: "Client depuis", format: "date" }, { cle: "note", titre: "Note de l'équipe" },
