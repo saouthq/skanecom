@@ -48,7 +48,8 @@ describe("reservesDuMois : ce que le chiffre ne compte pas", () => {
     for (const x of ["encore 9 TND", "4 colis dont on ne sait pas", "2 colis refusés", "200 TND de ventes sans prix d'achat"]) expect(r).toContain(x);
   });
   test("les prix d'achat réservés à la direction ne se confondent pas avec « pas suivis »", () => {
-    expect(reservesDuMois(mois({ achats_millimes: null }), montant, { actif: true, lisible: false }).join(" ")).toContain("réservés à la direction");
+    expect(reservesDuMois(mois({ achats_millimes: null }), montant, { actif: true, lisible: false }).join(" ")).toContain("réservés à la direction : ils ne sont pas déduits");
+    expect(reservesDuMois(mois({ achats_millimes: null }), montant, { actif: true, lisible: false, ouvrables: true }).join(" ")).toContain("la direction, qui peut vous les ouvrir dans Réglages");
     expect(reservesDuMois(mois({ achats_millimes: null }), montant, { actif: false, lisible: false }).join(" ")).toContain("ne sont pas suivis");
   });
 });

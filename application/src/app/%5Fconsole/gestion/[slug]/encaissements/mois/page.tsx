@@ -86,7 +86,7 @@ export default async function MoisEnArgent({ params, searchParams }: {
             <div className="bm-reserves">
               <h3>À savoir</h3>
               <ul>
-                {reservesDuMois(b, formatePrix, achats).map((x) => <li key={x}>{x}</li>)}
+                {reservesDuMois(b, formatePrix, { ...achats, ouvrables: boutique.role === "comptable" }).map((x) => <li key={x}>{x}</li>)}
               </ul>
               {!achats.actif && regle ? <p><Link className="lien" href={lienReglages(slug, "achats")}>Suivre les prix d&apos;achat</Link></p> : null}
             </div>
