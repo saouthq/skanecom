@@ -141,9 +141,9 @@ export function DemandesClient({ demandes, action, peutRepondre, nomDe, maintena
         ) : null}
         {d.message ? <p className="bo-retractation-mot">{d.genre === "correction" || d.genre === "a_corriger" ? d.message : `« ${d.message} »`}</p> : null}
         {d.reponse ? <p className="bo-reponse"><b>Votre réponse</b> {d.reponse}</p> : null}
-        {!d.traitee_le && aAppliquer(d.genre) ? (
+        {!d.traitee_le && d.genre === "a_annuler" && !annulable ? <p className="aide"><b>{tropTard}</b></p> : !d.traitee_le && aAppliquer(d.genre) ? (
           <p className="aide">
-            {d.effet ? <b>{effetDit(d.effet)} </b> : d.genre === "a_annuler" && !annulable ? <b>{tropTard} </b> : null}
+            {d.effet ? <b>{effetDit(d.effet)} </b> : null}
             Le numéro de la commande et un téléphone suffisent à l&apos;écrire, et d&apos;autres que {prenom} les connaissent : appelez le {telephoneLisible(telephone)} avant de changer quoi que ce soit.
           </p>
         ) : !d.traitee_le && d.voie === "suivi" ? (

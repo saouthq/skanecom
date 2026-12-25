@@ -138,7 +138,7 @@ export function phraseChangement(change: Changement): string {
 }
 
 /** Ce qu'il a dit, et où ça en est. `annulableDes` : relancée sans réponse, quand il pourra l'annuler (« ici » : maintenant) ;
- *  `seul` : lui-même, ou en le demandant, au suivi d'une commande sans compte. */
+ *  `seul` : lui-même, ou en le demandant, au suivi d'une commande sans compte (qui n'annonce jamais de date). */
 export function phraseDemande(d: DemandeDite, annulableDes: string | null = null, seul = true): string {
   const x = t.suites.demande;
   const le = jourDit(d.cree_le);
@@ -148,7 +148,7 @@ export function phraseDemande(d: DemandeDite, annulableDes: string | null = null
     if (d.issue === "refusee") return `${quoi} ${x.refuse}`;
     return d.traitee_le ? quoi : `${quoi} ${x.attend}`;
   }
-  if (d.genre === "relance" && !d.traitee_le && annulableDes) return `${x.relance(le)} ${annulableDes === "ici" ? x.annulableIci(seul) : x.annulableDes(momentDit(annulableDes), seul)}`;
+  if (d.genre === "relance" && !d.traitee_le && annulableDes) return `${x.relance(le)} ${annulableDes === "ici" ? x.annulableIci(seul) : x.annulableDes(momentDit(annulableDes))}`;
   if (d.genre === "a_corriger" || d.genre === "a_annuler") return `${x[d.genre](le)}${d.issue === "acceptee" ? ` ${x.faite}` : d.traitee_le ? "" : ` ${x.verifie}`}`;
   // Un message lu n'attend pas toujours une réponse : on ne lui dit pas que la boutique tarde.
   return `${x[d.genre](le)}${d.traitee_le ? "" : ` ${d.genre === "message" ? x.pasLu : x.attend}`}`;

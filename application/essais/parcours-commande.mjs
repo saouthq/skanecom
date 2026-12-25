@@ -1305,7 +1305,8 @@ if (joue("compte")) {
     await p.getByLabel("Téléphone").waitFor();
     await connecte("21 778 804", "21778804"); // MAY-…-00005, livrée aujourd'hui (jeu de démo)
     const r = p.locator(".compte-carte", { hasText: "00005" }).locator(".compte-retractation");
-    verifie(/10 jours ouvrables/.test(await r.innerText()), `sous la commande livrée : « ${(await r.innerText()).replace(/\s+/g, " ").slice(0, 110)}… »`);
+    // (une seule date, celle que la base accepte : private.fin_retractation ; clients N067)
+    verifie(/Reçue le \S+ \S+ : vous pouvez vous rétracter jusqu'au (1er|\d+) \S+,/.test((await r.innerText()).replace(/\s+/g, " ")), `sous la commande livrée : « ${(await r.innerText()).replace(/\s+/g, " ").slice(0, 110)}… »`);
     verifie(await r.locator("a").count() === 1, "avec un lien pour l'exercer");
     await capture(p, "compte-retractation");
   });
@@ -1937,6 +1938,51 @@ if (joue("suites")) {
       await envoie(gerante, d.getByRole("button", { name: "Vérifié : appliquer la correction" }));
       const [apres] = await lis(`commandes?numero=eq.${n}&boutique_id=eq.${SELMA}&select=contact_nom`);
       verifie(apres.contact_nom === "Walid Ben Hamdi", "rappelé, puis appliqué d'un geste");
+    });
+
+    await etape("la même, douze jours sans un appel : il relance, puis demande l'annulation ; partie entre-temps, elle ne s'annule plus", async () => {
+      const sansCompte = `24${rang}${String(neuf).padStart(5, "0")}`;
+      const dit = sansCompte.replace(/(\d{2})(\d{3})(\d{3})/, "$1 $2 $3");
+      const m = await saisir(selma, SELMA, "SEL01-TER-S", domicile, 1, { nom: "Walid Hamdi", telephone: dit });
+      await change(`commandes?numero=eq.${m}&boutique_id=eq.${SELMA}`, { created_at: new Date(Date.now() - 12 * 86_400_000).toISOString() });
+      const w = await (await navigateur.newContext({ locale: "fr-FR", ...options })).newPage();
+      t.espion(w, `suites-suivi-relance-${vue}`);
+      const cherche = async () => {
+        await w.goto(S + "/suivi", { waitUntil: "networkidle" });
+        await w.locator("#suivi-numero").fill(m);
+        await w.locator("#suivi-telephone").fill(dit);
+        await w.keyboard.press("Enter");
+        await w.locator(".suivi-resultat").waitFor({ timeout: 8000 });
+        return w.locator(".suivi-resultat");
+      };
+      let s = await cherche();
+      await clic(w, s.getByRole("button", { name: "La boutique tarde : la relancer" }));
+      verifie(!/annuler vous-même/.test(await plat(s)), "sans compte : on ne lui promet pas de l'annuler lui-même");
+      await clic(w, s.locator(".compte-dire-formulaire").getByRole("button", { name: "Relancer la boutique" }));
+      await s.getByText("vous avez relancé la boutique").waitFor({ timeout: 10000 });
+      const [c] = await lis(`commandes?numero=eq.${m}&boutique_id=eq.${SELMA}&select=id`);
+      await change(`commande_demandes?commande_id=eq.${c.id}&genre=eq.relance`, { cree_le: new Date(Date.now() - 25 * 3_600_000).toISOString() });
+      s = await cherche();
+      verifie(/ne vous a pas répondu : vous pouvez demander l'annulation\./.test(await plat(s)), "un jour plus tard : il peut la demander");
+      await capture(w, `suites-${vue}-suivi-annulation`);
+      await fiche("maison-selma", m);
+      verifie(/Il peut maintenant demander l'annulation\./.test(await plat(gerante.locator(".bo-demande", { hasText: "Le client vous relance" }))), "la fiche dit la même chose à l'équipe");
+      await clic(w, s.getByRole("button", { name: "Demander l'annulation" }));
+      await clic(w, s.getByRole("button", { name: /Oui/ }));
+      await s.getByText("l'annulation a été demandée").waitFor({ timeout: 10000 });
+      verifie(!/vous pouvez demander l'annulation/.test(await plat(s)), "demandée : on ne lui redit pas qu'il peut la demander");
+      await sansDebord(w, "le suivi");
+      await w.context().close();
+      await fiche("maison-selma", m);
+      const x = gerante.locator(".bo-demande", { hasText: "L'annulation est demandée au suivi" });
+      verifie(await x.getByRole("button", { name: "Vérifié : annuler la commande" }).count() === 1, "à l'équipe : vérifier, puis annuler d'un geste");
+      // Partie avant qu'on ait rappelé : le geste ne pourrait qu'échouer.
+      await selma("gestion_appel", { p_boutique_id: SELMA, p_numero: m, p_canal: "appel", p_resultat: "confirmee" });
+      await selma("gestion_expedier", { p_boutique_id: SELMA, p_numero: m, p_statut_attendu: "confirmee", p_transporteur: "Rapide-Poste", p_numero_suivi: "RP125" });
+      await fiche("maison-selma", m);
+      verifie(await x.getByRole("button", { name: "Vérifié : annuler la commande" }).count() === 0 && /déjà partie/.test(await plat(x)), `partie : plus de bouton, et pourquoi (« ${(await plat(x)).slice(0, 190)}… »)`);
+      await capture(gerante, `suites-${vue}-annulation-trop-tard`);
+      await sansDebord(gerante, "la fiche");
     });
 
     await etape("à rappeler demain, puis perdue par le livreur : la cliente lit l'un et l'autre (alpha, clients N069 et N066)", async () => {

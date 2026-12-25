@@ -137,7 +137,7 @@ export function DireALaBoutique({ numero, telephone, lignes, s, surDemande, amor
   return (
     <form className="compte-dire-formulaire" aria-labelledby={`${id}-titre`} onSubmit={(e) => { e.preventDefault(); void dire(ouvert); }}>
       <p id={`${id}-titre`} className="compte-dire-titre">{f.titre}</p>
-      <p>{(s.reponse_ou ? x.auSuivi[ouvert]?.[s.reponse_ou] : undefined) ?? f.texte}{ouvert === "relance" && s.annulable_apres_relance && !s.annulable ? ` ${x.relance.ensuite(s.compte !== false)}` : ""}</p>
+      <p>{(s.reponse_ou ? x.auSuivi[ouvert]?.[s.reponse_ou] : undefined) ?? f.texte}{ouvert === "relance" && s.annulable_apres_relance && !s.annulable ? ` ${x.relance.ensuite}` : ""}</p>
       {ouvert === "echange" ? (
         <>
           {echangeables.length > 1 ? (
