@@ -1,5 +1,6 @@
 import { attendOuverture } from "@/lib/maintenance";
 import { formateMontant } from "@/lib/prix";
+import { typographie } from "@/lib/typographie";
 import { arretDeLEquipe, causesDeLArret, resteAFinir, type Attente } from "./attente";
 import { LIBELLES_STATUT } from "./libelles";
 import { chuteAnormale, phrasePrixCasses, type ChuteDePrix, type PrixCasses } from "./prix-casses";
@@ -184,7 +185,7 @@ export function constats(d: DonneesDiagnostic, essai: Releve | null, maintenant:
   const chute = d.prix?.chute;
   if (chuteAnormale(chute)) {
     out.push({ cle: "prix", titre: "Ses prix", niveau: "attention",
-      vu: `${fois(chute.n, "prix tombé", "prix tombés")} de moitié ou plus depuis le ${date(chute.le)}, sur ${chute.total.toLocaleString("fr-FR")}${chute.import ? `, par le fichier « ${chute.import.fichier} »` : ""}${chute.commandes ? ` ; ${fois(chute.commandes, "commande déjà passée", "commandes déjà passées")} à ces prix` : ""}.`,
+      vu: typographie(`${fois(chute.n, "prix tombé", "prix tombés")} de moitié ou plus depuis le ${date(chute.le)}, sur ${chute.total.toLocaleString("fr-FR")}${chute.import ? `, par le fichier « ${chute.import.fichier} »` : ""}${chute.commandes ? ` ; ${fois(chute.commandes, "commande déjà passée", "commandes déjà passées")} à ces prix` : ""}.`),
       faire: chute.import ? "Demander au commerçant si c'est voulu ; sinon, annuler cet import : les prix d'avant reviennent." : "Demander au commerçant si c'est voulu.",
       lien: chute.import ? { href: `${fiche}/import/${chute.import.id}`, libelle: "Cet import" } : { href: `${fiche}#client`, libelle: "Qui appeler" } });
   }

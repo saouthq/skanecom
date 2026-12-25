@@ -218,7 +218,7 @@ export function phraseAnnulation(a: AnnulationImport): string {
     a.stocks_rendus ? s(a.stocks_rendus, "stock repris", "stocks repris") : null,
     a.rayons_retires ? s(a.rayons_retires, "rayon retiré", "rayons retirés") : null,
   ].filter(Boolean);
-  return `Import annulé : ${faits.join(", ") || "rien à défaire"}.${a.gardes_total ? ` ${s(a.gardes_total, "article a bougé depuis et reste tel quel", "articles ont bougé depuis et restent tels quels")}.` : ""}${a.commandes?.length ? ` ${phraseCommandesAuPrix(a.commandes)}` : ""}`;
+  return `Import annulé : ${faits.join(", ") || "rien à défaire"}.${a.gardes_total ? ` ${s(a.gardes_total, "article a bougé depuis et reste tel quel", "articles ont bougé depuis et restent tels quels")}.` : ""}`;
 }
 
 /** Les lignes refusées, comme dans le fichier d'origine, avec leur motif au bout : à corriger puis à redéposer. */

@@ -617,21 +617,6 @@ export default async function FicheBoutique({ params, searchParams }: {
                 </p>
               </div>
             </div>
-            {avantCliente && (f.compteurs.produits > 0 || activiteDite(avantCliente)) ? (
-              <div className="carte-corps dc-vider">
-                {/* Remplie avec le mauvais catalogue : il fallait refaire une boutique et fermer celle-ci (alpha, console N113). */}
-                <Confirmation id="vider-demonstration" declencheur={<><Icone nom="corbeille" taille={14} /> Vider la démonstration…</>}
-                  titre={`Vider ${b.nom} ?`} texte="Rien ne se rattrape. Son équipe, sa marque, ses domaines et ses réglages restent."
-                  action={`/boutiques/${b.slug}/vider`} champs={{ boutique_id: b.id }} bouton="Vider">
-                  {activiteDite(avantCliente) ? (
-                    <label className="opt confirmation-case"><input type="radio" name="quoi" value="activite" defaultChecked /> <span>Son activité seulement : {activiteDite(avantCliente)}</span></label>
-                  ) : null}
-                  {f.compteurs.produits > 0 ? (
-                    <label className="opt confirmation-case"><input type="radio" name="quoi" value="tout" defaultChecked={!activiteDite(avantCliente)} /> <span>Tout : ses {f.compteurs.produits.toLocaleString("fr-FR")} articles, ses rayons, son accueil, et son activité</span></label>
-                  ) : null}
-                </Confirmation>
-              </div>
-            ) : null}
             {b.demonstration && superAdmin ? (
               (nbCommandes ?? 0) <= 20 ? (
                 <form action={`/boutiques/${b.slug}/simuler`} method="post" className="carte-corps pl-simuler">
@@ -647,6 +632,21 @@ export default async function FicheBoutique({ params, searchParams }: {
               ) : (
                 <p className="carte-corps champ-aide">Activité en place : {nbCommandes} commande{(nbCommandes ?? 0) > 1 ? "s" : ""} dans son backoffice.</p>
               )
+            ) : null}
+            {avantCliente && (f.compteurs.produits > 0 || activiteDite(avantCliente)) ? (
+              <div className="carte-corps dc-vider">
+                {/* Remplie avec le mauvais catalogue : il fallait refaire une boutique et fermer celle-ci (alpha, console N113). */}
+                <Confirmation id="vider-demonstration" declencheur={<><Icone nom="corbeille" taille={14} /> Vider la démonstration…</>}
+                  titre={`Vider ${b.nom} ?`} texte="Rien ne se rattrape. Son équipe, sa marque, ses domaines et ses réglages restent."
+                  action={`/boutiques/${b.slug}/vider`} champs={{ boutique_id: b.id }} bouton="Vider">
+                  {activiteDite(avantCliente) ? (
+                    <label className="opt confirmation-case"><input type="radio" name="quoi" value="activite" defaultChecked /> <span>Son activité seulement : {activiteDite(avantCliente)}</span></label>
+                  ) : null}
+                  {f.compteurs.produits > 0 ? (
+                    <label className="opt confirmation-case"><input type="radio" name="quoi" value="tout" defaultChecked={!activiteDite(avantCliente)} /> <span>Tout : ses {f.compteurs.produits.toLocaleString("fr-FR")} articles, ses rayons, son accueil, et son activité</span></label>
+                  ) : null}
+                </Confirmation>
+              </div>
             ) : null}
             {surLeSite !== null ? (
               <form action={`/boutiques/${b.slug}/site`} method="post" className="carte-corps pl-site">

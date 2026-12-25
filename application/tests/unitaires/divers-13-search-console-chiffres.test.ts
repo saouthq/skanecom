@@ -229,7 +229,7 @@ describe("seo.search_console_propriete, saisie dans Réglages → Référencemen
 });
 
 test("ce qui manque aux fiches, du plus grave au moins grave (alpha, console N115)", () => {
-  expect(manquesDits({ total: 19, pretes: 0, manques: { marque: 19, description: 10, photo: 1 } })).toEqual(["1 sans photo", "10 sans description, ou trop courte", "19 sans marque"]);
+  expect(manquesDits({ total: 19, pretes: 0, manques: { marque: 19, description: 10, photo: 1 } })).toEqual(["1 sans photo", "10 à décrire", "19 sans marque"]);
   expect(manquesDits({ total: 10, pretes: 10, manques: {} })).toEqual([]);
   expect(manquesDits({ total: 10, pretes: 9 })).toEqual([]);
 });

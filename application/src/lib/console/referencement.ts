@@ -16,9 +16,9 @@ import type { Periode } from "@/lib/search-console-chiffres";
 /** Ce qui empêche une fiche d'être complète (private.referencement_complete), du plus grave au moins grave. */
 export type ManqueFiche = "photo" | "prix" | "description" | "marque" | "doublon";
 const MANQUES: [ManqueFiche, string][] = [
-  ["photo", "sans photo"], ["prix", "sans prix"], ["description", "sans description, ou trop courte"], ["marque", "sans marque"], ["doublon", "au nom d'une autre"],
+  ["photo", "sans photo"], ["prix", "sans prix"], ["description", "à décrire"], ["marque", "sans marque"], ["doublon", "de même nom"],
 ];
-/** « 14 sans marque », « 8 sans description, ou trop courte » : quoi demander au commerçant (alpha, console N115). */
+/** « 14 sans marque », « 8 à décrire » (moins de 80 caractères) : quoi demander au commerçant (alpha, console N115). */
 export function manquesDits(f: BoutiqueReferencement["fiches"]): string[] {
   return MANQUES.flatMap(([cle, dit]) => (f.manques?.[cle] ? [`${enNombre(f.manques[cle])} ${dit}`] : []));
 }

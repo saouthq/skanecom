@@ -12,7 +12,9 @@
 -- maintenant : à l'annulation, sur la commande, à la console, au Diagnostic.
 --
 -- Une vraie promotion n'est pas une erreur : un prix qui baisse AVEC son prix
--- barré (les soldes) ne se signale jamais.
+-- barré (les soldes) ne se signale pas, jusqu'à −80 %. Au-delà, si : un article
+-- déjà soldé dont le prix tombe à 15,900 garde son ancien prix barré, et ce
+-- n'est pas une affaire, c'est un zéro oublié.
 -- =====================================================================
 
 create or replace function pg_temp.retouche(p_fonction text, variadic p_avant_apres text[])
@@ -177,7 +179,7 @@ begin
      and c.statut in ('a_arbitrer', 'recue', 'confirmee', 'expediee') and c.created_at > now() - interval '60 days'
      and (l.prix_unitaire_millimes = t.prix_apres or (t.prix_apres < s.prix_apres and l.prix_unitaire_millimes < t.prix_apres))
      and (s.motif like 'Import annulé : %'
-          or (t.prix_avant >= 2 * t.prix_apres and s.prix_apres >= 2 * t.prix_apres and (t.barre_apres is null or t.barre_apres < t.prix_avant)
+          or (t.prix_avant >= 2 * t.prix_apres and s.prix_apres >= 2 * t.prix_apres and (t.barre_apres is null or t.barre_apres < t.prix_avant or t.prix_apres * 5 < t.barre_apres)
               and s.created_at < t.created_at + interval '7 days'));
 end;
 $$;
@@ -243,7 +245,7 @@ begin
       from public.prix_historique h join public.variantes v on v.boutique_id = h.boutique_id and v.id = h.variante_id
      where h.boutique_id = p_boutique_id and h.created_at > now() - interval '7 days' and v.actif
        and h.prix_avant > 0 and h.prix_apres * 2 <= h.prix_avant and v.prix_millimes * 2 <= h.prix_avant
-       and (v.prix_barre_millimes is null or v.prix_barre_millimes < h.prix_avant)
+       and (v.prix_barre_millimes is null or v.prix_barre_millimes < h.prix_avant or v.prix_millimes * 5 < v.prix_barre_millimes)
      order by v.id, h.created_at desc
   ), d as (select (array_agg(t.motif order by t.created_at desc))[1] as motif, count(*) as n, min(t.created_at) as le from tombes t)
   select jsonb_build_object('n', d.n, 'total', (select count(*) from public.variantes v where v.boutique_id = p_boutique_id and v.actif), 'le', d.le,

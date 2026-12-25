@@ -6,7 +6,7 @@
 begin;
 \ir outils.psql
 
-select plan(40);
+select plan(41);
 
 delete from public.commandes where boutique_id = tests.id('A');
 delete from plateforme.imports where boutique_id = tests.id('A');
@@ -129,6 +129,11 @@ select pg_temp.commande('longue', 'v3', 48000, now() - interval '2 hours');
 select is(private.prix_casses(tests.id('A')) -> 'numeros', '["ESS-main"]', 'un prix tapé dix fois trop bas, corrigé dans l''heure : dit ; des soldes au prix barré, ou un prix tenu vingt jours : non');
 update public.variantes set prix_millimes = 48000, prix_barre_millimes = 120000 where id = tests.id('v2');
 select ok(private.chute_de_prix(tests.id('A')) is null, 'lancer des soldes, prix barré compris, n''est pas une chute');
+-- (déjà soldé, puis un zéro oublié : l'ancien prix barré ne l'excuse pas ; vu à l'écran, 14 prix changés et 10 comptés)
+savepoint barre;
+update public.variantes set prix_millimes = 4800 where id = tests.id('v2');
+select is(private.chute_de_prix(tests.id('A')) ->> 'n', '1', 'un article déjà soldé qui tombe à 4 % de son prix barré : si');
+rollback to barre;
 update public.variantes set prix_millimes = 12000 where id = tests.id('v3');
 select is(private.chute_de_prix(tests.id('A')) ->> 'n', '1', 'un prix cassé sans un mot, oui');
 select ok(private.chute_de_prix(tests.id('A')) -> 'import' = 'null', 'tapé à la main : aucun import à montrer');

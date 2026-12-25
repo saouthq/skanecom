@@ -350,7 +350,7 @@ export default async function PageAbonnement({ params, searchParams }: {
                   : (
                     <>
                       <p className="aide">Vous voulez vous arrêter ? Dites-nous votre dernier jour : SkanEcom vous répond, et vous gardez vos données. Rien ne s&apos;arrête sans votre accord.</p>
-                      {boutique.support_jusqu_a ? null : <Link href={demandeArret(slug, boutique.nom)} className="btn btn-fantome btn-petit">Arrêter mon abonnement</Link>}
+                      {boutique.support_jusqu_a ? null : <Link href={demandeArret(slug, boutique.nom)} className="btn btn-second btn-petit">Arrêter mon abonnement</Link>}
                     </>
                   )}
               </div>

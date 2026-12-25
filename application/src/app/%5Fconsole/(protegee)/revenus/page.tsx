@@ -64,7 +64,7 @@ export default async function Revenus({ searchParams }: { searchParams: Promise<
     <>
       <EnTetePage
         titre="Revenus"
-        description="Ce qui est vendu, ce qui est facturé, ce qui est rentré : trois nombres différents. Les démonstrations n'y sont pas."
+        description={"Ce qui est vendu, ce qui est facturé, ce qui est rentré\u00a0: trois nombres différents. Les démonstrations n'y sont pas."}
         actions={<Link href="/formules" className="btn btn-second btn-petit"><Icone nom="billet" taille={14} /> Les formules et leurs prix</Link>}
       />
 

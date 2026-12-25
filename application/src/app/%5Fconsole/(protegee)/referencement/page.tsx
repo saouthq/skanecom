@@ -11,6 +11,7 @@ import {
   bilanReferencement, domaineDe, liaisonSearchConsole, manquesDits, rangees, referencable, vitesseTelephone, type BoutiqueReferencement,
 } from "@/lib/console/referencement";
 import { dateFr } from "@/lib/dates";
+import { typographie } from "@/lib/typographie";
 
 export const metadata: Metadata = { title: "Référencement" };
 
@@ -95,9 +96,8 @@ export default async function Referencement({ searchParams }: { searchParams: Pr
 
       {/* Valider est le geste du commerçant, chez Google : dire lequel, et où coller le code (alpha, console N115). */}
       {bilan.google < bilan.referencables ? (
-        <p className="message" role="note">
-          Pour valider une boutique, avec son propriétaire : sur <span className="whitespace-nowrap">search.google.com/search-console</span>, il ajoute l&apos;adresse de sa boutique (« Préfixe de l&apos;URL »),
-          choisit « Balise HTML », copie le code, et le colle chez lui dans Réglages, Référencement, « Code de validation Google ». C&apos;est gratuit.
+        <p className="message mb-5" role="note">
+          Pour valider une boutique, avec son propriétaire : sur <span className="whitespace-nowrap">search.google.com/search-console</span>, {typographie("il ajoute l'adresse de sa boutique (« Préfixe de l'URL »), choisit « Balise HTML », copie le code, et le colle chez lui dans Réglages, Référencement, « Code de validation Google ». C'est gratuit.")}
         </p>
       ) : null}
 
@@ -178,7 +178,7 @@ export default async function Referencement({ searchParams }: { searchParams: Pr
         <Icone nom="bouclier" taille={14} />{" "}
         <span>
           Référençable : la règle des vitrines — jamais une démonstration ni l&apos;adresse de l&apos;aperçu. Google et Bing : le code de validation
-          posé dans les Réglages de la boutique. Fiches complètes : photo, prix, description, marque, un nom à elle (« Vos fiches, vues par Google »).
+          posé dans les Réglages de la boutique. Fiches complètes : photo, prix, description de quatre-vingts caractères au moins, marque, un nom à elle (« Vos fiches, vues par Google » dans son catalogue).
           Vitesse : la pire des trois mesures de Google, sur les téléphones des visiteurs, 28 jours (vingt pages vues au moins).
         </span>
       </p>

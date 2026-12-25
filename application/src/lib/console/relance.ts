@@ -57,7 +57,7 @@ export function messageRelance({ nom, contact, echu, paiement }: { nom: string; 
     : "Répondez à ce message : nous vous dirons comment régler.";
   return {
     sujet: une ? `Votre facture SkanEcom ${f.numero} : ${formateMontant(f.reste)} TND` : `Vos factures SkanEcom : ${formateMontant(echu.total)} TND`,
-    texte: `Bonjour${contact ? ` ${contact}` : ""},\n\n${lignes}\n\n${ou}\n\nSi c'est déjà payé, dites-le-nous : nous vérifions. Un souci avec cette facture ? Répondez ici, on regarde ensemble.\n\nSkanEcom`,
+    texte: `Bonjour${contact ? ` ${contact}` : ""},\n\n${lignes}\n\n${ou}\n\nSi c'est déjà payé, dites-le-nous : nous vérifions. Un souci avec cette facture\u00a0? Répondez ici, on regarde ensemble.\n\nSkanEcom`,
   };
 }
 

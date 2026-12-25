@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { phraseAnnulation, phraseCommandesAuPrix, type AnnulationImport } from "@/lib/console/import-ecran";
+import { phraseCommandesAuPrix } from "@/lib/console/import-ecran";
 import { changementsJournal, detailComplet, lienJournal, libelleSignal } from "@/lib/console/journal";
 import { chuteAnormale, manqueDesLignes, phraseLignePrix, phrasePrixCasses, phrasePrixChanges, type ChuteDePrix, type LignePrixCasse } from "@/lib/console/prix-casses";
 
@@ -23,10 +23,6 @@ describe("ce qu'un import a changé aux prix", () => {
     expect(phraseCommandesAuPrix([{ manque: 0 }])).toBe("1 commande passée entre-temps à ce prix.");
     expect(phraseCommandesAuPrix([])).toBeNull();
     expect(phraseCommandesAuPrix(undefined)).toBeNull();
-  });
-  test("l'annulation le dit d'elle-même", () => {
-    const a = { articles_retires: 0, declinaisons_retirees: 0, remis: 11, stocks_rendus: 0, rayons_retires: 0, gardes_total: 0, gardes: [], commandes: [{ id: "c", numero: "A-1", statut: "recue", le: "2027-02-01T10:00:00Z", manque: 110_400 }] } as AnnulationImport;
-    expect(lis(phraseAnnulation(a))).toBe("Import annulé : 11 références remises comme avant. 1 commande passée entre-temps à ce prix. Il manque 110,400 TND par rapport aux prix d'avant.");
   });
 });
 

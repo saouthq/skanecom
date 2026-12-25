@@ -426,7 +426,7 @@ describe("ses prix (alpha, console N111 : onze prix à −92 %, « Tout va bien 
     const c = lu({ chute, casses: null }, "prix")!;
     expect(c.niveau).toBe("attention");
     expect(c.vu).toContain("11 prix tombés de moitié ou plus depuis le");
-    expect(c.vu).toEndWith(", sur 14, par le fichier « prix.csv » ; 3 commandes déjà passées à ces prix.");
+    expect(c.vu.replace(/\s/g, " ")).toEndWith(", sur 14, par le fichier « prix.csv » ; 3 commandes déjà passées à ces prix.");
     expect(c.lien).toEqual({ href: "/boutiques/maymar/import/i-1", libelle: "Cet import" });
   });
   test("à la main : à demander au commerçant ; quelques prix revus ne disent rien", () => {
