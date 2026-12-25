@@ -58,11 +58,17 @@ export default async function StockAUneDate({ params, searchParams }: {
         avant={<Link href={`/gestion/${slug}/encaissements`}><Icone nom="retour" taille={14} /> Encaissements</Link>}
         titre={le === aujourdhui ? "Stock d'aujourd'hui" : `Stock au ${nomDuJour(le)}`}
         description={`${le === aujourdhui ? "Vos pièces en ce moment" : "Vos pièces au soir de ce jour-là"}, et ce qu'elles ${s.achats ? "vous ont coûté" : "valent"} : l'inventaire que demande le comptable en fin d'année.`}
-        actions={s.pieces ? (
-          <a className="btn btn-primaire" href={`/gestion/${slug}/export/stock-au?${new URLSearchParams({ le, ...(ici ? { lieu: ici } : {}) })}`} download>
-            <Icone nom="fichier" taille={16} /> Le détail, dans un tableur
-          </a>
-        ) : undefined}
+        actions={
+          <>
+            {/* Ce que le logiciel dit ici, ce que les rayons disent là : le comptable demande les deux. */}
+            <Link className="btn btn-second" href={`/gestion/${slug}/encaissements/inventaire`}><Icone nom="etiquette" taille={16} /> Feuille d&apos;inventaire</Link>
+            {s.pieces ? (
+              <a className="btn btn-primaire" href={`/gestion/${slug}/export/stock-au?${new URLSearchParams({ le, ...(ici ? { lieu: ici } : {}) })}`} download>
+                <Icone nom="fichier" taille={16} /> Le détail, dans un tableur
+              </a>
+            ) : null}
+          </>
+        }
       />
       <div className="pile">
         <section className="carte sa-choix" aria-label="Choisir le jour">

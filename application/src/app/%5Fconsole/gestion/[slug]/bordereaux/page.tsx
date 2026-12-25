@@ -307,7 +307,7 @@ export default async function Bordereaux({
           {/* À l'impression, l'en-tête de l'écran disparaît : la feuille garde son titre. */}
           <h2 className="bdx-liste-imprime">Liste de préparation{nomIci ? `, ${nomIci}` : ""} : {nRetraits ? `${nCommandes} commandes` : `${n} colis`}</h2>
           <p className="bdx-liste-tete discret">{pieces} pièce{pieces > 1 ? "s" : ""} · {articles.length} article{articles.length > 1 ? "s" : ""} · {nRetraits ? `${nCommandes} commande${nCommandes > 1 ? "s" : ""}` : `${n} colis`}</p>
-          <ListePreparation articles={articles.map((a) => ({
+          <ListePreparation base={`/gestion/${slug}`} articles={articles.map((a) => ({
             cle: `${a.reference}|${a.produit}|${a.declinaison}`, produit: a.produit, declinaison: a.declinaison,
             reference: a.reference, quantite: a.quantite, colis: a.colis, ouPrendre: ouPrendre(a.prises), code: a.reference ? codeDeRef.get(a.reference.toUpperCase()) ?? null : null,
           }))} />

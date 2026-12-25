@@ -4,6 +4,7 @@ import { EXPORTS, catalogueCsv, versCsv, type ExportCatalogue } from "@/lib/gest
 import { reponseExport } from "@/lib/gestion/export-serveur";
 import { urlFichier } from "@/lib/photos";
 import { lieuDemande } from "@/lib/gestion/lieux";
+import { nomsEquipe } from "@/lib/gestion/noms";
 
 /* ============================================================================
    TÉLÉCHARGER UN EXPORT (B8) — /gestion/<boutique>/export/<jeu>, un fichier
@@ -37,15 +38,18 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const u = new URL(req.url);
   const DATE = /^\d{4}-\d{2}-\d{2}$/;
   const du = u.searchParams.get("du") ?? "", au = u.searchParams.get("au") ?? "";
-  const periode = (quoi === "commandes" || quoi === "tva" || quoi === "factures") && DATE.test(du) && DATE.test(au);
+  const periode = (quoi === "commandes" || quoi === "tva" || quoi === "factures" || quoi === "inventaire") && DATE.test(du) && DATE.test(au);
   // La TVA se déclare d'un mois à l'autre : sans ses dates, pas de fichier (…_tva_du_mois).
   if (quoi === "tva" && !periode) return vers(`/gestion/${slug}/encaissements/tva`);
   if (quoi === "factures" && !periode) return vers(`/gestion/${slug}/encaissements/factures`);
+  if (quoi === "inventaire" && !periode) return vers(`/gestion/${slug}/encaissements/inventaire`);
   // Le stock au soir d'un jour (…_stock_au) : ?le=AAAA-MM-JJ.
   const le = u.searchParams.get("le") ?? "";
   if (quoi === "stock-au" && !DATE.test(le)) return vers(`/gestion/${slug}/encaissements/stock`);
   const { data, error } = quoi === "stock-au"
     ? await sb.rpc("gestion_export_stock_au", { p_boutique_id: boutique.boutique_id, p_le: le, p_lieu: lieuDemande(u.searchParams.get("lieu") ?? undefined) })
+    : quoi === "inventaire"
+    ? await sb.rpc("gestion_export_inventaire", { p_boutique_id: boutique.boutique_id, p_du: du, p_au: au, p_lieu: lieuDemande(u.searchParams.get("lieu") ?? undefined) })
     : quoi === "tva"
     ? await sb.rpc("gestion_export_tva", { p_boutique_id: boutique.boutique_id, p_du: du, p_au: au, p_lieu: lieuDemande(u.searchParams.get("lieu") ?? undefined) })
     : quoi === "factures"
@@ -55,12 +59,18 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
     : quoi === "catalogue"
       ? await sb.rpc("gestion_export_catalogue", { p_boutique_id: boutique.boutique_id })
       : await sb.rpc("gestion_export", { p_boutique_id: boutique.boutique_id, p_quoi: quoi });
+  if (error && quoi === "inventaire" && error.hint === "date") return vers(`/gestion/${slug}/encaissements/inventaire`);
   if (error && quoi === "stock-au" && error.hint === "date") return vers(`/gestion/${slug}/encaissements/stock`);
   if (error) {
     const message = error.hint === "role" ? "Seuls le propriétaire et l'administrateur exportent les données." : error.hint === "periode" ? `${error.message}.` : error.message;
     return vers(`/gestion/${slug}/reglages/donnees?${new URLSearchParams({ erreur: message, dans: "donnees" })}#t-donnees`);
   }
   const jour = new Intl.DateTimeFormat("fr-CA", { timeZone: "Africa/Tunis" }).format(new Date());
+  // Le comptable lit un nom, pas une adresse e-mail.
+  if (quoi === "inventaire") {
+    const nomDe = await nomsEquipe(boutique.boutique_id);
+    for (const l of (data ?? []) as { compte_par: string | null }[]) l.compte_par = nomDe(l.compte_par);
+  }
   const csv = quoi === "catalogue"
     ? catalogueCsv(data as ExportCatalogue, (chemin) => new URL(urlFichier(chemin), req.url).href)
     : versCsv(quoi, (data ?? []) as Record<string, unknown>[]);

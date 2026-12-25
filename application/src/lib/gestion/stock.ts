@@ -170,6 +170,10 @@ export type LigneInventaire = {
   hors_vente?: boolean;
   rayon: string | null;
   photo: string | null;
+  /** Le dernier comptage enregistré ici : combien, quand, par qui (…_comptages). */
+  compte?: number;
+  compte_le?: string;
+  compte_par?: string | null;
 };
 
 export type MouvementJournal = {

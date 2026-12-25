@@ -2,6 +2,7 @@ import { accesEquipe, clientSession, versConnexion } from "@/lib/console/session
 import { memeOrigine, vers } from "@/lib/console/http";
 import { messageCatalogue } from "@/lib/gestion/catalogue";
 import { litVus, phraseARecompter } from "@/lib/gestion/comptage";
+import { enNombre } from "@/lib/gestion/mots";
 
 /* ============================================================================
    LE STOCK — l'inventaire en série. Un formulaire ordinaire : v_<variante> =
@@ -46,15 +47,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const manquent = (r.manquent ?? []).length
     ? ` Attention : il manque ${(r.manquent ?? []).map((m) => `${m.manque} pièce${m.manque > 1 ? "s" : ""} promise${m.manque > 1 ? "s" : ""} de ${m.sku ?? "une référence"}`).join(", ")} — vérifiez les commandes en cours.`
     : "";
-  const pieces = r.pieces ? ` (${r.pieces > 0 ? "+" : "−"}${Math.abs(r.pieces)} pièce${Math.abs(r.pieces) > 1 ? "s" : ""})` : "";
+  const pieces = r.pieces ? ` (${r.pieces > 0 ? "+" : "−"}${enNombre(Math.abs(r.pieces))} pièce${Math.abs(r.pieces) > 1 ? "s" : ""})` : "";
   // Vendue pendant qu'on comptait : le compte ne vaut plus, la vente reste (alpha, Mourad N081).
   const bouge = r.a_recompter ?? [];
   const aRecompter = phraseARecompter(bouge);
   if (bouge.length && !r.ecarts && !r.confirmes) return retour(aRecompter, true);
   return retour(
     (r.ecarts
-      ? `Inventaire enregistré : ${r.ecarts} écart${r.ecarts > 1 ? "s" : ""} corrigé${r.ecarts > 1 ? "s" : ""}${pieces}, ${r.confirmes} confirmé${r.confirmes > 1 ? "s" : ""}. Les corrections sont au journal du stock.`
-      : `Inventaire enregistré : les ${r.confirmes} comptés sont justes, rien à corriger.`) + (aRecompter ? ` ${aRecompter}` : "") + manquent,
+      ? `Inventaire enregistré : ${enNombre(r.ecarts)} écart${r.ecarts > 1 ? "s" : ""} corrigé${r.ecarts > 1 ? "s" : ""}${pieces}, ${enNombre(r.confirmes)} confirmé${r.confirmes > 1 ? "s" : ""}. Les corrections sont au journal du stock.`
+      : `Inventaire enregistré : ${r.confirmes > 1 ? `les ${enNombre(r.confirmes)} comptés sont justes` : "le compte est juste"}, rien à corriger.`) + (aRecompter ? ` ${aRecompter}` : "") + manquent,
     true,
   );
 }

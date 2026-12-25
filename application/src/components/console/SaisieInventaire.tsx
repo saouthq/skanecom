@@ -4,11 +4,17 @@ import { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useSt
 import Image from "@/components/ImageFichier";
 import { urlFichier } from "@/lib/photos";
 import { apresEnvoi, cleComptage, ecritComptage, garde, litComptage, oublie, reprend, type Comptage } from "@/lib/gestion/comptage";
+import { articleDuCode } from "./CodesBarres";
+import { phraseCodeLu } from "@/lib/gestion/inventaire";
 import { MOT_ENTIER, QUANTITE, quantiteIllisible, saisieQuantite } from "@/lib/gestion/quantite";
 import { Icone } from "./Icone";
 import { ScanCode, type Lecture } from "./ScanCode";
 import { PAS_DE_LISTE, Suite } from "./Suite";
 import { dateFr } from "@/lib/dates";
+import { useRouter } from "next/navigation";
+import { avancement, ecartEnorme, type Fait } from "@/lib/gestion/inventaire";
+import { enNombre } from "@/lib/gestion/mots";
+import { motsCherches, seLit } from "@/lib/gestion/recherche-articles";
 
 /* ============================================================================
    L'INVENTAIRE EN SÉRIE (Stock › Faire un inventaire) — une ligne par
@@ -26,6 +32,11 @@ import { dateFr } from "@/lib/dates";
    Ce qui est compté se garde sur l'appareil à chaque frappe (lib/gestion/
    comptage) : la page fermée, rechargée, un autre rayon ouvert, on reprend où
    l'on en était. L'enregistrement réussi l'efface.
+
+   Ce qui est enregistré se voit sur la ligne (« Compté à 09:16 par Bilel »).
+   À deux dans le même rayon, la page demande toutes les vingt secondes si
+   l'autre a enregistré, et se relit alors : ce qu'on est en train de taper
+   reste (alpha, mourad N091).
    ========================================================================== */
 
 type Ligne = {
@@ -33,18 +44,20 @@ type Ligne = {
   /** Promis à des commandes en cours : encore sur l'étagère. */
   reserve?: number; hors_vente?: boolean;
   photo: string | null; produit_id: string;
+  /** Le dernier comptage enregistré de cette ligne. */
+  fait?: Fait;
 };
 /** Ce qu'on doit trouver sur l'étagère. */
 const attendu = (l: Ligne) => l.stock + (l.reserve ?? 0);
 /** Au-delà, la liste a sa recherche ; en deçà, elle se lit d'un regard. */
 const A_CHERCHER = 20;
-/** Les lignes d'un même article, à la suite ; `debut` : le rang de la première dans la liste entière. */
-type Groupe = { debut: number; lignes: Ligne[] };
+/** Les lignes d'un même article, à la suite. */
+type Groupe = { lignes: Ligne[] };
 const enCases = (g: Groupe) => g.lignes.length >= 4 && g.lignes.every((l) => l.libelle && l.libelle.length <= 14);
 
 const LE = dateFr({ weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Tunis" });
 
-export function SaisieInventaire({ action, lignes, codes = {}, fiches, boutique, lieu = null, reponse = null }: {
+export function SaisieInventaire({ action, lignes, codes = {}, fiches, boutique, lieu = null, reponse = null, dernier, veille }: {
   action: string; lignes: Ligne[];
   /** Où garder le comptage : une boutique, un lieu. */
   boutique: string; lieu?: string | null;
@@ -52,6 +65,8 @@ export function SaisieInventaire({ action, lignes, codes = {}, fiches, boutique,
   reponse?: "ok" | "erreur" | null;
   /** L'adresse des fiches du catalogue : « …/produits ». */
   fiches: string;
+  /** Le dernier comptage enregistré ici quand la page a été lue ; `veille` : l'adresse qui dit s'il y en a eu un autre. */
+  dernier: string | null; veille: string;
   /** Les codes-barres ({ variante_id: code }) : chaque pièce scannée compte un de plus. */
   codes?: Record<string, string>;
 }) {
@@ -60,6 +75,9 @@ export function SaisieInventaire({ action, lignes, codes = {}, fiches, boutique,
   // Le comptage gardé sur l'appareil. (Navigation privée, mémoire pleine : on compte sans filet, comme avant.)
   const comptage = useRef<Comptage>({ cases: {} });
   const [gardable, setGardable] = useState(false);
+  const enMemoire = useRef(false);
+  // Ce qu'on attendait quand la case a été comptée : c'est cela qui part, même si la page s'est relue depuis.
+  const [attendus, setAttendus] = useState<Record<string, number>>({});
   const [repris, setRepris] = useState<{ n: number; le: number | null; bouge: string[] } | null>(null);
   const cle = cleComptage(boutique, lieu);
   const ecrit = useCallback((c: Comptage) => {
@@ -67,8 +85,9 @@ export function SaisieInventaire({ action, lignes, codes = {}, fiches, boutique,
     try {
       const t = ecritComptage(c);
       if (t === null) window.localStorage.removeItem(cle); else window.localStorage.setItem(cle, t);
+      enMemoire.current = false;
       setGardable(true);
-    } catch { setGardable(false); }
+    } catch { enMemoire.current = true; setGardable(false); }
   }, [cle]);
   // À l'ouverture du rayon, puis chaque fois que la page revient du serveur (après un enregistrement, elle
   // ne se recharge pas : ses lignes et sa réponse changent).
@@ -77,14 +96,16 @@ export function SaisieInventaire({ action, lignes, codes = {}, fiches, boutique,
     const lit = requestAnimationFrame(() => {
       const ouverture = premiere.current;
       premiere.current = false;
-      let brut: string | null = null;
-      try { brut = window.localStorage.getItem(cle); } catch { return; }
+      // (rien ne se garde sur l'appareil : le comptage de la page suffit, et se compare au stock de la même façon)
+      let brut: string | null = ecritComptage(comptage.current);
+      if (!enMemoire.current) try { brut = window.localStorage.getItem(cle); } catch { enMemoire.current = true; }
       const lu = litComptage(brut, Date.now());
       const c = apresEnvoi(lu, reponse);
       const partis = reponse === "ok" ? lu.envoi ?? [] : [];
       const r = reprend(c, lignes.map((l) => ({ variante_id: l.variante_id, attendu: attendu(l) })));
       ecrit(oublie(c, r.bouge));
       const n = Object.keys(r.comptes).length;
+      setAttendus((a) => ({ ...a, ...Object.fromEntries(Object.keys(r.comptes).map((v) => [v, c.cases[v][1]])) }));
       setComptes((deja) => ({ ...r.comptes, ...Object.fromEntries(Object.entries(deja).filter(([v]) => !partis.includes(v) && !r.bouge.includes(v))) }));
       if (r.bouge.length || (ouverture && n)) {
         setRepris({ n: ouverture ? n : 0, le: r.le, bouge: r.bouge.map((v) => { const l = lignes.find((x) => x.variante_id === v)!; return `${l.nom}${l.libelle ? ` ${l.libelle}` : ""}`; }) });
@@ -94,12 +115,31 @@ export function SaisieInventaire({ action, lignes, codes = {}, fiches, boutique,
   }, [cle, ecrit, lignes, reponse]);
   const compte = (l: Ligne, valeur: string) => {
     setComptes((c) => ({ ...c, [l.variante_id]: valeur }));
+    setAttendus((a) => ({ ...a, [l.variante_id]: attendu(l) }));
     ecrit(garde(comptage.current, l.variante_id, valeur, attendu(l), Date.now()));
   };
+  const router = useRouter();
+  useEffect(() => {
+    let vivant = true;
+    const regarde = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const r = await fetch(veille, { cache: "no-store" });
+        const d = r.ok ? ((await r.json()) as { dernier: string | null }) : null;
+        if (vivant && d && d.dernier !== dernier) router.refresh();
+      } catch { /* hors ligne : on compte quand même */ }
+    };
+    const tic = window.setInterval(() => void regarde(), 20_000);
+    const revient = () => void regarde();
+    document.addEventListener("visibilitychange", revient);
+    return () => { vivant = false; window.clearInterval(tic); document.removeEventListener("visibilitychange", revient); };
+  }, [veille, dernier, router]);
+  const [resteSeul, setResteSeul] = useState(false);
+  const ou = useMemo(() => avancement(lignes.map((l) => l.fait)), [lignes]);
   const [lu, setLu] = useState<string | null>(null);
   const [filtre, setFiltre] = useState("");
   // (la frappe d'abord, le tri de la liste juste après)
-  const cherche = useDeferredValue(filtre.trim().toLowerCase());
+  const cherche = useDeferredValue(filtre.trim());
   const [montre, setMontre] = useState(PAS_DE_LISTE);
   const [scannee, setScannee] = useState<string | null>(null);
   const parCode = useMemo(() => {
@@ -111,7 +151,13 @@ export function SaisieInventaire({ action, lignes, codes = {}, fiches, boutique,
   // Compter en scannant : chaque pièce passée sous la caméra (ou la douchette) ajoute un.
   const scanne = (code: string): Lecture => {
     const i = parCode.get(code.toUpperCase());
-    if (i === undefined) { const texte = `« ${code} » : pas dans ce rayon.`; setLu(texte); return { ok: false, texte }; }
+    if (i === undefined) {
+      // Inconnu, ou rangé dans un autre rayon : ce n'est pas le même geste (alpha, mourad).
+      const texte = `« ${code} » : pas dans ce rayon.`;
+      const suite = articleDuCode(fiches, code).then((a) => { const t = phraseCodeLu(code, a, "pas dans ce rayon"); setLu(t); return t; });
+      setLu(texte);
+      return { ok: false, texte, suite };
+    }
     const l = lignes[i];
     const n = (QUANTITE.test(comptes[l.variante_id] ?? "") ? Number(comptes[l.variante_id]) : 0) + 1;
     compte(l, String(n));
@@ -123,16 +169,22 @@ export function SaisieInventaire({ action, lignes, codes = {}, fiches, boutique,
   };
   const groupes = useMemo(() => {
     const g: Groupe[] = [];
-    lignes.forEach((l, i) => {
+    lignes.forEach((l) => {
       const dernier = g[g.length - 1];
       if (dernier && dernier.lignes[0].produit_id === l.produit_id) dernier.lignes.push(l);
-      else g.push({ debut: i, lignes: [l] });
+      else g.push({ lignes: [l] });
     });
     return g;
   }, [lignes]);
-  const trouves = useMemo(() => groupes.filter((g) => !cherche
-    || g.lignes[0].nom.toLowerCase().includes(cherche)
-    || g.lignes.some((l) => `${l.sku ?? ""} ${l.libelle ?? ""} ${codes[l.variante_id] ?? ""}`.toLowerCase().includes(cherche))), [groupes, cherche, codes]);
+  const rang = useMemo(() => new Map(lignes.map((l, i) => [l.variante_id, i])), [lignes]);
+  // « Reste à compter » : sans ce qui est enregistré, sauf ce qu'on est en train de recompter.
+  const aMontrer = useMemo(() => (!resteSeul ? groupes : groupes
+    .map((g) => ({ lignes: g.lignes.filter((l) => !l.fait?.recent || comptes[l.variante_id]) }))
+    .filter((g) => g.lignes.length)), [groupes, resteSeul, comptes]);
+  const trouves = useMemo(() => {
+    const mots = motsCherches(cherche);
+    return aMontrer.filter((g) => g.lignes.some((l) => seLit(mots, l.nom, l.sku, l.libelle, codes[l.variante_id])));
+  }, [aMontrer, cherche, codes]);
   // Soixante articles à la fois. La dernière pièce scannée, si elle n'est pas à l'écran, passe en tête.
   const premiers = trouves.slice(0, montre);
   const lue = scannee ? groupes.find((g) => g.lignes.some((l) => l.variante_id === scannee)) : undefined;
@@ -141,7 +193,9 @@ export function SaisieInventaire({ action, lignes, codes = {}, fiches, boutique,
   const saisis = lignes.filter((l) => QUANTITE.test(comptes[l.variante_id] ?? ""));
   const faux = lignes.filter((l) => quantiteIllisible(comptes[l.variante_id]));
   const ecarts = saisis.filter((l) => Number(comptes[l.variante_id]) !== attendu(l));
+  const enormes = ecarts.filter((l) => ecartEnorme(attendu(l), Number(comptes[l.variante_id])));
   const solde = ecarts.reduce((s, l) => s + Number(comptes[l.variante_id]) - attendu(l), 0);
+  const geste = ecarts.length ? `Corriger ${enNombre(ecarts.length)} écart${ecarts.length > 1 ? "s" : ""}` : saisis.length ? "Confirmer le stock" : "Enregistrer l'inventaire";
   const suivant = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter") return;
     // La case suivante à l'écran ; au bout, la suite de la liste s'affiche et l'on continue.
@@ -157,7 +211,7 @@ export function SaisieInventaire({ action, lignes, codes = {}, fiches, boutique,
           onSubmit={() => ecrit({ ...comptage.current, envoi: saisis.map((l) => l.variante_id) })}>
       <input type="hidden" name="action" value="inventaire" />
       {/* Ce qu'on attendait en comptant : une vente passée entre-temps ne s'efface pas (alpha, Mourad N081). */}
-      <input type="hidden" name="vus" value={JSON.stringify(Object.fromEntries(saisis.map((l) => [l.variante_id, attendu(l)])))} />
+      <input type="hidden" name="vus" value={JSON.stringify(Object.fromEntries(saisis.map((l) => [l.variante_id, attendus[l.variante_id] ?? attendu(l)])))} />
       {repris ? (
         <div className="message message-info inv-repris" role="status">
           <span>
@@ -169,6 +223,18 @@ export function SaisieInventaire({ action, lignes, codes = {}, fiches, boutique,
           {repris.n ? (
             <button type="button" className="btn-lien" onClick={() => { ecrit(oublie(comptage.current, lignes.map((l) => l.variante_id))); setComptes({}); setRepris(null); }}>Repartir de zéro</button>
           ) : null}
+        </div>
+      ) : null}
+      {ou.comptees ? (
+        <div className="inv-ou">
+          <p role="status">
+            <b>{enNombre(ou.comptees)} version{ou.comptees > 1 ? "s" : ""} sur {enNombre(lignes.length)}</b> comptée{ou.comptees > 1 ? "s" : ""} depuis une semaine
+            {ou.par.length ? <span className="discret"> · {ou.par.slice(0, 3).map(([qui, n]) => `${qui} ${enNombre(n)}`).join(", ")}{ou.par.length > 3 ? "…" : ""}</span> : null}
+          </p>
+          <div className="es-etats" role="group" aria-label="Ce que la liste montre">
+            <button type="button" className="es-etat" aria-pressed={!resteSeul} aria-current={!resteSeul || undefined} onClick={() => setResteSeul(false)}>Tout le rayon</button>
+            <button type="button" className="es-etat" aria-pressed={resteSeul} aria-current={resteSeul || undefined} onClick={() => { setResteSeul(true); setMontre(PAS_DE_LISTE); }}>Reste à compter ({enNombre(ou.reste)})</button>
+          </div>
         </div>
       ) : null}
       <div className="inv-scan">
@@ -183,11 +249,11 @@ export function SaisieInventaire({ action, lignes, codes = {}, fiches, boutique,
         ) : null}
         {lu ? <p className="rc-lu" role="status">{lu}</p> : null}
       </div>
-      {visibles.length === 0 ? <p className="discret tr-rien">Rien ne correspond à « {filtre.trim()} » dans cette liste.</p> : null}
+      {visibles.length === 0 ? <p className="discret tr-rien">{cherche ? <>Rien ne correspond à « {filtre.trim()} » dans cette liste.</> : <>Tout ce rayon est compté.</>}</p> : null}
       <ol className="ss-liste" id={`${id}-liste`}>
         {visibles.map((g) => {
-          const champ = (l: Ligne, i: number) => (
-            <input id={`${id}-${i}`} name={`v_${l.variante_id}`} inputMode="numeric" pattern="[0-9]*" autoComplete="off"
+          const champ = (l: Ligne) => (
+            <input id={`${id}-${rang.get(l.variante_id)}`} name={`v_${l.variante_id}`} inputMode="numeric" pattern="[0-9]*" autoComplete="off"
                    aria-label={`Compté : ${l.nom}${l.libelle ? ` ${l.libelle}` : ""}`} placeholder="compté" value={comptes[l.variante_id] ?? ""}
                    aria-invalid={quantiteIllisible(comptes[l.variante_id]) || undefined} title={quantiteIllisible(comptes[l.variante_id]) ? MOT_ENTIER : undefined}
                    onChange={(e) => compte(l, saisieQuantite(e.target.value))}
@@ -215,32 +281,34 @@ export function SaisieInventaire({ action, lignes, codes = {}, fiches, boutique,
                   </span>
                 </div>
                 <ul className="inv-cases" role="list">
-                  {g.lignes.map((l, k) => (
+                  {g.lignes.map((l) => (
                     <li key={l.variante_id} className="inv-ligne inv-case" data-hors-vente={l.hors_vente ? "" : undefined} title={[l.sku, l.hors_vente ? "hors vente" : null].filter(Boolean).join(" · ") || undefined}>
                       <b className="ss-decl inv-taille">{l.libelle}</b>
                       <span className="inv-attendu tabular-nums">
                         <span className="discret">sur l&apos;étagère</span> <b>{attendu(l)}</b>
                         {l.reserve ? <span className="discret inv-reserve">dont {l.reserve} promise{l.reserve > 1 ? "s" : ""}</span> : null}
                       </span>
-                      <span className="inv-compte">{champ(l, g.debut + k)}{badge(l)}</span>
+                      <span className="inv-compte">{champ(l)}{badge(l)}</span>
+                      {l.fait ? <span className="inv-fait" data-recent={l.fait.recent || undefined} title={l.fait.phrase}><Icone nom="coche" taille={11} /> <span aria-hidden="true">{l.fait.court}</span><span className="sr-only">{l.fait.phrase}</span></span> : null}
                     </li>
                   ))}
                 </ul>
               </li>
             );
           }
-          return g.lignes.map((l, k) => (
+          return g.lignes.map((l) => (
             <li key={l.variante_id} className="ss-ligne inv-ligne">
               <span className="ss-vignette" aria-hidden="true">{l.photo ? <Image src={urlFichier(l.photo)} alt="" width={44} height={44} /> : null}</span>
               <span className="ss-produit">
                 <a href={`${fiches}/${l.produit_id}`} target="_blank" rel="noopener"><span className="ss-nom">{l.nom}</span>{l.libelle ? <b className="ss-decl">{l.libelle}</b> : null}</a>
                 <span className="discret">{[l.sku, l.hors_vente ? "hors vente" : null].filter(Boolean).join(" · ")}</span>
+                {l.fait ? <span className="inv-fait" data-recent={l.fait.recent || undefined}><Icone nom="coche" taille={12} /> {l.fait.phrase}</span> : null}
               </span>
               <span className="inv-attendu tabular-nums">
                 <span className="discret">sur l&apos;étagère</span> <b>{attendu(l)}</b>
                 {l.reserve ? <span className="discret inv-reserve">dont {l.reserve} promise{l.reserve > 1 ? "s" : ""}</span> : null}
               </span>
-              <span className="inv-compte">{champ(l, g.debut + k)}{badge(l)}</span>
+              <span className="inv-compte">{champ(l)}{badge(l)}</span>
             </li>
           ));
         })}
@@ -258,11 +326,28 @@ export function SaisieInventaire({ action, lignes, codes = {}, fiches, boutique,
         <p className="discret" aria-live="polite">
           {faux.length ? (
             <span className="inv-faux">{faux.length} case{faux.length > 1 ? "s" : ""} à corriger ({faux.slice(0, 2).map((l) => `${l.nom}${l.libelle ? ` ${l.libelle}` : ""} : « ${comptes[l.variante_id]} »`).join(", ")}{faux.length > 2 ? "…" : ""}) : un nombre entier de pièces.</span>
-          ) : saisis.length ? `${saisis.length} compté${saisis.length > 1 ? "s" : ""} · ${ecarts.length} écart${ecarts.length > 1 ? "s" : ""}${ecarts.length ? ` (${solde > 0 ? "+" : solde < 0 ? "−" : ""}${Math.abs(solde)} pièce${Math.abs(solde) > 1 ? "s" : ""})` : ""}${gardable ? " · gardé sur cet appareil" : ""}` : "Tapez ce que vous comptez ; une case vide n'est pas comptée."}
+          ) : saisis.length ? `${saisis.length} compté${saisis.length > 1 ? "s" : ""} · ${ecarts.length} écart${ecarts.length > 1 ? "s" : ""}${ecarts.length ? ` (${solde > 0 ? "+" : solde < 0 ? "−" : ""}${enNombre(Math.abs(solde))} pièce${Math.abs(solde) > 1 ? "s" : ""})` : ""}${gardable ? " · gardé sur cet appareil" : ""}` : "Tapez ce que vous comptez ; une case vide n'est pas comptée."}
         </p>
-        <button type="submit" className="btn btn-primaire" disabled={!saisis.length || faux.length > 0}>
-          {ecarts.length ? `Corriger ${ecarts.length} écart${ecarts.length > 1 ? "s" : ""}` : saisis.length ? "Confirmer le stock" : "Enregistrer l'inventaire"}
-        </button>
+        {/* Un écart énorme ressemble à une faute de frappe : on le relit avant qu'il ne parte. */}
+        {enormes.length && !faux.length ? (
+          <>
+            <button type="button" popoverTarget={`${id}-sur`} className="btn btn-primaire">{geste}</button>
+            <div id={`${id}-sur`} popover="auto" className="confirmation" role="dialog" aria-labelledby={`${id}-sur-titre`}>
+              <p id={`${id}-sur-titre`} className="confirmation-titre">{enormes.length > 1 ? "Ces écarts sont très grands" : "Cet écart est très grand"}</p>
+              <ul className="inv-enormes">
+                {enormes.slice(0, 5).map((l) => (
+                  <li key={l.variante_id}>{l.nom}{l.libelle ? ` ${l.libelle}` : ""} : <b className="tabular-nums">{enNombre(Number(comptes[l.variante_id]))} compté{Number(comptes[l.variante_id]) > 1 ? "s" : ""}, {enNombre(attendu(l))} attendu{attendu(l) > 1 ? "s" : ""}</b></li>
+                ))}
+                {enormes.length > 5 ? <li className="discret">et {enormes.length - 5} autre{enormes.length > 6 ? "s" : ""}</li> : null}
+              </ul>
+              <p className="confirmation-texte">Le stock prendra ce que vous avez compté. Sûr de vous ?</p>
+              <div className="confirmation-gestes">
+                <button type="button" popoverTarget={`${id}-sur`} popoverTargetAction="hide" className="btn btn-second btn-petit">Revoir</button>
+                <button type="submit" className="btn btn-primaire btn-petit">Oui, enregistrer</button>
+              </div>
+            </div>
+          </>
+        ) : <button type="submit" className="btn btn-primaire" disabled={!saisis.length || faux.length > 0}>{geste}</button>}
       </div>
     </form>
   );

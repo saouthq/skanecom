@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { articleDuCode } from "./CodesBarres";
+import { phraseCodeLu } from "@/lib/gestion/inventaire";
 import { ScanCode, type Lecture } from "./ScanCode";
 
 /* ============================================================================
@@ -13,7 +15,9 @@ export type ArticleAPreparer = { cle: string; produit: string; declinaison: stri
   /** Dans quel lieu prendre ces pièces ; null à un seul lieu. */
   ouPrendre?: string | null };
 
-export function ListePreparation({ articles }: { articles: ArticleAPreparer[] }) {
+export function ListePreparation({ articles, base }: { articles: ArticleAPreparer[];
+  /** Une adresse du backoffice de la boutique : un code lu en trop s'y demande. */
+  base: string }) {
   const [pris, setPris] = useState<Record<string, number>>({});
   const [, setLu] = useState<string | null>(null);
   const parCode = useMemo(() => {
@@ -26,7 +30,10 @@ export function ListePreparation({ articles }: { articles: ArticleAPreparer[] })
   }, [articles]);
   const scanne = (code: string): Lecture => {
     const a = parCode.get(code.toUpperCase());
-    if (!a) { const texte = `« ${code} » : pas dans ces colis.`; setLu(texte); return { ok: false, texte }; }
+    if (!a) {
+      const suite = articleDuCode(base, code).then((x) => phraseCodeLu(code, x && { ...x, rayon: null }, "pas dans ces colis"));
+      return { ok: false, texte: `« ${code} » : pas dans ces colis.`, suite };
+    }
     const deja = pris[a.cle] ?? 0;
     if (deja >= a.quantite) { const texte = `${a.produit} : déjà ${a.quantite} / ${a.quantite}, une pièce de trop.`; setLu(texte); return { ok: false, texte }; }
     const n = deja + 1;

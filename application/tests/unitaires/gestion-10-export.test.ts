@@ -79,7 +79,7 @@ describe("EXPORTS — les jeux proposés au téléchargement", () => {
   });
 
   test("la TVA et les factures d'un mois, le stock d'un jour : chacun depuis son écran, hors de « Vos données »", () => {
-    expect(Object.keys(EXPORTS).filter((cle) => EXPORTS[cle].periode)).toEqual(["tva", "factures", "stock-au"]);
+    expect(Object.keys(EXPORTS).filter((cle) => EXPORTS[cle].periode)).toEqual(["tva", "factures", "stock-au", "inventaire"]);
   });
 
   test("dans un même jeu, deux colonnes ne lisent jamais la même clé ni ne portent le même titre", () => {

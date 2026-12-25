@@ -10,7 +10,9 @@ import { enNombre } from "@/lib/gestion/mots";
 import type { LigneInventaire } from "@/lib/gestion/stock";
 import { NavStock } from "@/components/console/NavStock";
 import { lieuxActifs, lieuxDe } from "@/lib/gestion/stock";
-import { lieuxDuMembre } from "@/lib/gestion/roles";
+import { REGLER, lieuxDuMembre } from "@/lib/gestion/roles";
+import { nomsEquipe } from "@/lib/gestion/noms";
+import { faitDe } from "@/lib/gestion/inventaire";
 
 export const metadata: Metadata = { title: "Inventaire" };
 
@@ -41,6 +43,8 @@ export default async function Inventaire({
   const lieu = lieux.find((l) => l.id === messages.lieu) ?? lieux.find((l) => l.sert_les_commandes) ?? lieux[0] ?? null;
   const avecLieu = (rayon: string) => `?${new URLSearchParams({ rayon, ...(lieu ? { lieu: lieu.id } : {}) })}`;
   let lignes: LigneInventaire[] = [];
+  // Demandé avant la liste : un comptage enregistré entre les deux fera relire la page, pas l'inverse.
+  const { data: dernier } = choisi ? await sb.rpc("gestion_dernier_comptage", { p_boutique_id: boutique.boutique_id, p_lieu_id: lieu?.id ?? null }) : { data: null };
   if (choisi) {
     const { data, error } = lieu
       ? await sb.rpc("gestion_inventaire_liste_lieu", { p_boutique_id: boutique.boutique_id, p_lieu_id: lieu.id, p_rayon: choisi === "tout" ? null : choisi.id })
@@ -49,6 +53,7 @@ export default async function Inventaire({
     lignes = (data ?? []) as LigneInventaire[];
   }
   const { data: lusCodes } = choisi ? await sb.rpc("gestion_codes_barres", { p_boutique_id: boutique.boutique_id }) : { data: null };
+  const [nomDe, maintenant] = [await nomsEquipe(boutique.boutique_id), new Date()];
   const nomRayon = choisi === "tout" ? "tout le catalogue" : choisi ? (choisi.nom_fr ?? choisi.nom_ar ?? "ce rayon") : null;
 
   return (
@@ -56,7 +61,10 @@ export default async function Inventaire({
       <EnTetePage
         avant={<Link href={stock}><Icone nom="retour" taille={14} /> Stock</Link>}
         titre="Faire un inventaire"
-        description="Comptez rayon par rayon : tapez ce qu'il y a vraiment sur l'étagère. Les écarts passent au journal du stock, le reste est confirmé."
+        description="Comptez rayon par rayon : tapez ce qu'il y a vraiment sur l'étagère. Les écarts passent au journal du stock, et chaque compte est gardé, même juste."
+        actions={REGLER.includes(boutique.role) ? (
+          <Link className="btn btn-second" href={`/gestion/${slug}/encaissements/inventaire${lieu ? `?lieu=${lieu.id}` : ""}`}><Icone nom="fichier" taille={16} /> Feuille d&apos;inventaire</Link>
+        ) : undefined}
       />
       <div className="pile">
         <NavStock slug={slug} actif="inventaire" lieux={await lieuxActifs(sb, boutique.boutique_id)} plusieurs={boutique.plusieurs_lieux} />
@@ -101,8 +109,9 @@ export default async function Inventaire({
               codes={(lusCodes ?? {}) as Record<string, string>}
               action={`${stock}/action?rayon=${typeof choisi === "string" ? choisi : choisi.id}${lieu ? `&lieu=${lieu.id}` : ""}`}
               fiches={`/gestion/${slug}/produits`}
+              dernier={(dernier ?? null) as string | null} veille={`${stock}/inventaire/dernier${lieu ? `?lieu=${lieu.id}` : ""}`}
               // (le strict nécessaire : à 3 000 articles, chaque champ de plus se paie à l'ouverture)
-              lignes={lignes.map((l) => ({ variante_id: l.variante_id, produit_id: l.produit_id, nom: l.nom, libelle: l.libelle, sku: l.sku, stock: l.stock, photo: l.photo, reserve: l.reserve || undefined, hors_vente: l.hors_vente || undefined }))}
+              lignes={lignes.map((l) => ({ variante_id: l.variante_id, produit_id: l.produit_id, nom: l.nom, libelle: l.libelle, sku: l.sku, stock: l.stock, photo: l.photo, reserve: l.reserve || undefined, hors_vente: l.hors_vente || undefined, fait: faitDe(l, nomDe, maintenant) }))}
             />
           </>
         )}
