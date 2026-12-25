@@ -6,7 +6,7 @@
 begin;
 \ir outils.psql
 
-select plan(37);
+select plan(43);
 
 create function tests.indice(p_sql text) returns text language plpgsql as $$
 declare v_indice text;
@@ -99,6 +99,7 @@ select lives_ok($$ select tests.rend('c2', 100000, 'especes') $$, 'par carte, on
 select tests.echange('c3_e', 'c3', 'd120', 20000, 0, '{"paye_par": "especes"}');
 select is((tests.peut('c3_e') ->> 'carte_millimes') || ' sur ' || (tests.peut('c3_e') ->> 'recu_millimes'), '100000 sur 120000', 'la carte de la première vente compte encore après un échange');
 select is(tests.indice($$ select tests.rend('c3_e', 120000, 'carte') $$), 'mode', 'le terminal ne rend pas les 20 payés en espèces');
+select throws_like($$ select tests.rend('c3_e', 120000, 'carte') $$, 'Sur sa carte, on peut encore rendre 100,000 TND, pas plus%', 'et la phrase dit combien');
 select lives_ok($$ select tests.rend('c3_e', 100000, 'carte') $$, 'mais les 100, oui');
 select is(tests.peut('c3') -> 'carte_millimes', null, 'et une seule fois');
 
@@ -111,6 +112,13 @@ select is((tests.peut('c4') ->> 'carte_millimes')::bigint, 70000::bigint, 'il en
 select tests.echange('c5_e', 'c5', 'd100', 0, 0, '{}');
 select lives_ok($$ select public.gestion_annuler_echange(tests.id('A'), tests.n('c5_e'), 'rendre', 100000, 'carte') $$, 'échange annulé, la pièce gardée, l''argent rendu sur la carte');
 select is(tests.dernier('c5'), 'carte 100000', 'noté sur la première vente');
+
+-- Rendue sur la carte, une vente ne redevient pas « en espèces » : le terminal aurait rendu ce qu'il n'a pas reçu.
+select is(tests.indice($$ select public.gestion_paye_par(tests.id('A'), tests.n('c1'), 'especes') $$), 'paye_par', 'rendue sur la carte : elle reste payée par carte');
+select is(tests.indice($$ select public.gestion_paye_par(tests.id('A'), tests.n('c3'), 'especes') $$), 'paye_par', 'rendue sur la carte après un échange : aussi');
+select is(tests.indice($$ select public.gestion_paye_par(tests.id('A'), tests.n('e1'), 'especes') $$), null, 'un écart payé par carte, rien de rendu : il se corrige');
+select is(tests.indice($$ select public.gestion_paye_par(tests.id('A'), tests.n('e1'), 'carte', 'ticket 0412') $$), null, 'et se remet');
+select is(tests.indice($$ select public.gestion_paye_par(tests.id('A'), tests.n('c2'), 'especes') $$), null, 'par carte mais rendue en espèces : se corrige aussi');
 
 -- Le service après-vente rend aussi sur la carte, et seulement ce qu'elle a payé.
 reset role;
