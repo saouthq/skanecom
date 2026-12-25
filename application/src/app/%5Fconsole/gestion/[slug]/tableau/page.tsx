@@ -144,7 +144,7 @@ export default async function TableauDeBord({
               <p className="tb-libelle">Livré</p>
               <p className="tb-valeur"><Compteur valeur={remis.montant_millimes} format="montant" /> <span>TND</span></p>
               <p className="tb-detail">{remis.nombre} commande{remis.nombre > 1 ? "s" : ""} livrée{remis.nombre > 1 ? "s" : ""} sur la période</p>
-              {ventilation(t.argent).length > 1 || t.argent?.a_regler_millimes ? (
+              {ventilation(t.argent).length > 1 || t.argent?.a_regler_millimes || t.argent?.a_porter_millimes ? (
                 <ul className="tb-ventilation" role="list" aria-label="Ce qu'est devenu le livré">
                   {ventilation(t.argent).map(([l, m]) => <li key={l}><span>{l}</span><b className="tabular-nums">{formateMontant(m)}</b></li>)}
                 </ul>

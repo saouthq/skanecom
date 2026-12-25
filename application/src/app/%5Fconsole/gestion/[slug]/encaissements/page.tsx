@@ -14,8 +14,9 @@ import { formateMontant } from "@/lib/prix";
 import { COMPTES, REGLER } from "@/lib/gestion/roles";
 import { PucesLieux } from "@/components/console/PucesLieux";
 import { lieuDemande } from "@/lib/gestion/lieux";
-import { joursDepuis, nomTransporteur, TRESORERIE, type Caisse, type Encaissements, type Versement } from "@/lib/gestion/encaissements";
+import { ecartTrenteJours, joursDepuis, nomTransporteur, TRESORERIE, type Caisse, type Encaissements, type Versement } from "@/lib/gestion/encaissements";
 import { dateFr } from "@/lib/dates";
+import { typographie } from "@/lib/typographie";
 
 export const metadata: Metadata = { title: "Encaissements" };
 
@@ -90,7 +91,7 @@ export default async function EncaissementsPage({
   const ecartFait = Number(messages.ecart ?? 0);
   // Un versement incomplet : cet argent-là aussi est encore chez eux (bêta, Slim S025).
   const manque = e.manque?.millimes ?? 0;
-  const frais30 = e.trente_jours.frais_millimes ?? 0;
+  const ecart30 = ecartTrenteJours(e.trente_jours, formateMontant);
   const versement = (v: Versement) => <VersementRecu key={v.id} v={v} slug={slug} action={action} saisit={saisit} aujourdhui={aujourdhui} nomDe={nomDe} />;
 
   // Ce qui ne passe par aucun livreur : le comptoir et les retraits, une caisse par magasin (alpha, Mourad N071, N073).
@@ -182,11 +183,8 @@ export default async function EncaissementsPage({
           </article>
           <article className="carte tb-chiffre">
             <p className="tb-libelle">Écart sur 30 jours</p>
-            <p className="tb-valeur">{formateMontant(e.trente_jours.ecart_millimes)} <span>TND</span></p>
-            <p className="tb-detail">
-              {e.trente_jours.ecart_millimes < 0 ? (frais30 ? "ce qui a manqué, en dehors de leurs frais" : "retenu par les livreurs (frais, colis manquants)") : e.trente_jours.ecart_millimes > 0 ? "reçu en plus de l'attendu" : frais30 ? "rien n'a manqué" : "rien de retenu"}
-              {frais30 ? ` · leurs frais : ${formateMontant(frais30)}` : ""}
-            </p>
+            <p className="tb-valeur">{formateMontant(ecart30.millimes)} <span>TND</span></p>
+            <p className="tb-detail">{typographie(ecart30.dit)}</p>
           </article>
           {pros ? (
             <article className="carte tb-chiffre">

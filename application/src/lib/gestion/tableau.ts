@@ -38,6 +38,10 @@ export type ArgentLivre = {
   retenu_millimes: number;
   /** Parmi le retenu : ses frais, convenus au versement (…_frais_du_livreur). */
   dont_frais_millimes?: number;
+  /** Parmi le retenu : sur des versements où personne n'a noté ses frais ; on ne sait pas les séparer de ce qui manque. */
+  retenu_sans_detail_millimes?: number;
+  /** Réglé par un chèque ou une traite qui attend sa date : pas encore à la banque (…_recu_pour_de_vrai). */
+  a_porter_millimes?: number;
   rembourse_millimes: number;
   /** Livré et payé avec un avoir : aucun dinar n'est entré (…_avoir_au_bout). */
   par_avoir_millimes?: number;
@@ -136,7 +140,8 @@ export type ChiffresPeriode = {
 /** [libellé, millimes] : reçu, chez les livreurs, retenu, rendu ; seulement ce qui n'est pas nul. Les lignes font le
  *  « livré » affiché au-dessus : le reçu est ce qui est entré, le rendu en ressort, avec son signe. (« Reçu 10,600,
  *  Rendu 4,900 » se lisait 5,700 quand il restait 10,600 : alpha, Mourad N050.) Un avoir n'est pas de l'argent :
- *  dépensé, il ne rentre pas dans la caisse ; donné, il n'en sort pas (« Reçu 516,000 », 446,500 en main : N082). */
+ *  dépensé, il ne rentre pas dans la caisse ; donné, il n'en sort pas (« Reçu 516,000 », 446,500 en main : N082).
+ *  Une traite non plus, tant qu'elle n'est pas portée à la banque (alpha, Mourad R5). */
 export function ventilation(a: ArgentLivre | undefined): [string, number][] {
   if (!a) return [];
   const parAvoir = a.par_avoir_millimes ?? 0;
@@ -145,15 +150,20 @@ export function ventilation(a: ArgentLivre | undefined): [string, number][] {
   const deduitIci = a.deduit_ici_millimes ?? deduit;
   const remis = a.remis_livreur_millimes ?? 0;
   const frais = a.dont_frais_millimes ?? 0;
-  const reste = a.retenu_millimes - frais;
+  const aPorter = a.a_porter_millimes ?? 0;
+  // Ses frais dits, le reste est de l'argent qui manque (ou de trop) ; jamais dits, on ne sait pas les séparer :
+  // « Manque aux versements 33,000 » accusait un livreur de ses propres frais (alpha, Mourad R6).
+  const sansDetail = Math.max(0, a.retenu_sans_detail_millimes ?? (frais ? 0 : a.retenu_millimes));
+  const reste = a.retenu_millimes - frais - sansDetail;
   return ([
-    ["Reçu", a.recu_millimes + a.rembourse_millimes - parAvoir - deduitIci - remis],
+    ["Reçu", a.recu_millimes + a.rembourse_millimes - parAvoir - deduitIci - remis - aPorter],
+    ["Chèques et traites à porter à la banque", aPorter],
     ["Payé avec un avoir", parAvoir],
     ["Chez les livreurs", a.chez_livreurs_millimes],
     ["À régler par les professionnels", a.a_regler_millimes ?? 0],
     ["Frais des livreurs", frais],
-    // Ses frais dits, le reste est de l'argent qui manque (ou de trop) ; jamais dits, on ne sait pas les séparer.
-    [!frais ? "Retenu par les livreurs" : reste > 0 ? "Manque aux versements" : "Reçu en trop", reste],
+    [frais || reste ? "Retenu, frais non notés" : "Retenu par les livreurs", sansDetail],
+    [reste > 0 ? "Manque aux versements" : "Reçu en trop", reste],
     ["Rendu aux clients", -(a.rembourse_millimes - renduAvoir - deduit - remis)],
     ["Rendu en avoir", -renduAvoir],
     // La pièce d'un échange, rapportée un autre mois que la vente : sa dette baisse, aucun dinar ne bouge.
