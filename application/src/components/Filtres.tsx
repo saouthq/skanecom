@@ -132,12 +132,31 @@ export function FormulaireFiltres({
     ...Object.keys(facettes.options).filter((c) => !facettes.axes.some((a) => a.cle === c)),
   ];
 
+  // Le prix, première question de qui a un budget : tout en haut de la feuille (au téléphone, il était sous dix rayons,
+  // les pointures, les tailles et les couleurs ; alpha, clients N075), juste après les rayons dans la colonne.
+  const enTete = prefixe !== "bureau";
+  const prix = facettes.prix ? (
+    <div className="groupe">
+      <h3>{t.catalogue.prixTnd}</h3>
+      <div className="prix-bornes">
+        <input type="number" name="min" inputMode="numeric" min={0}
+          placeholder={String(Math.floor(millimesVersDinars(facettes.prix.min)))}
+          value={min} onChange={(e) => setMin(e.target.value)} aria-label={t.catalogue.prixMin} id={`${prefixe}-min`} />
+        <span className="text-encre-doux" aria-hidden="true">—</span>
+        <input type="number" name="max" inputMode="numeric" min={0}
+          placeholder={String(Math.ceil(millimesVersDinars(facettes.prix.max)))}
+          value={max} onChange={(e) => setMax(e.target.value)} aria-label={t.catalogue.prixMax} id={`${prefixe}-max`} />
+      </div>
+    </div>
+  ) : null;
+
   return (
     <form ref={form} action="/filtrer" method="get" className="filtres-form" onSubmit={envoie}>
       <input type="hidden" name="base" value={base} />
       {/* Le tri voyage avec les filtres : filtrer ne défait pas le tri. */}
       {valeurs.tri !== "nouveautes" ? <input type="hidden" name="tri" value={valeurs.tri} /> : null}
 
+      {enTete ? prix : null}
       {avecRayons && facettes.rayons.length > 1 ? (
         <div className="groupe">
           <h3>{t.catalogue.rayon}</h3>
@@ -154,6 +173,7 @@ export function FormulaireFiltres({
         </div>
       ) : null}
 
+      {enTete ? null : prix}
       {cles.map((cle) => {
         const options = ordreNaturel(facettes.options[cle] ?? []);
         const choisies = choix.options[cle] ?? [];
@@ -229,21 +249,6 @@ export function FormulaireFiltres({
           </div>
         );
       })}
-
-      {facettes.prix ? (
-        <div className="groupe">
-          <h3>{t.catalogue.prixTnd}</h3>
-          <div className="prix-bornes">
-            <input type="number" name="min" inputMode="numeric" min={0}
-              placeholder={String(Math.floor(millimesVersDinars(facettes.prix.min)))}
-              value={min} onChange={(e) => setMin(e.target.value)} aria-label={t.catalogue.prixMin} id={`${prefixe}-min`} />
-            <span className="text-encre-doux" aria-hidden="true">—</span>
-            <input type="number" name="max" inputMode="numeric" min={0}
-              placeholder={String(Math.ceil(millimesVersDinars(facettes.prix.max)))}
-              value={max} onChange={(e) => setMax(e.target.value)} aria-label={t.catalogue.prixMax} id={`${prefixe}-max`} />
-          </div>
-        </div>
-      ) : null}
 
       <div className="groupe">
         <h3>{t.catalogue.disponibilite}</h3>

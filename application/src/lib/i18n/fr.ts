@@ -419,6 +419,14 @@ export const fr = {
     compris: "Compris :",
     reste: (mots: string) => `et « ${mots} » dans le texte`,
     ignores: (mots: string) => `Rien ne correspond à « ${mots} » : voici le reste de ce que vous cherchez.`,
+    /** Un prix demandé, et des mots que rien ne porte à ce prix. */
+    ignoresPrix: (mots: string) => `Rien pour « ${mots} » à ce prix : voici ce que la boutique a dans ces prix.`,
+    rienACePrix: "Rien à ce prix en ce moment. Parcourez un rayon, ou rangez le catalogue par prix.",
+    duMoinsCher: "Voir le catalogue, du moins cher au plus cher",
+    /** « cadeau », « ramadan » : ce que la boutique a pour cette occasion, ou ses petits prix. */
+    occasionRayon: (n: number, q: string, rayon: string) => `Pour « ${q} », voyez le rayon « ${rayon} » : ${n > 1 ? `${nb(n)} pièces` : "une pièce"}`,
+    occasionPromo: (n: number, q: string) => `Rien ne porte le nom « ${q} ». ${n > 1 ? `Les ${nb(n)} pièces` : "La pièce"} en promotion en ce moment :`,
+    occasionPetitsPrix: (q: string) => `Rien ne porte le nom « ${q} ». Nos petits prix, du moins cher au plus cher :`,
     motPourMot: (q: string) => `Chercher « ${q} » mot pour mot`,
     /** Les suggestions pendant la frappe (components/ChampRecherche.tsx). */
     suggestionsAria: "Suggestions",
