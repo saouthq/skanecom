@@ -3506,6 +3506,9 @@ a.st-chiffre-lien[data-alerte] .tb-valeur { color: var(--ui-ambre); }
 .bo-adresse-appel .discret { font-size: .75rem; }
 /* Le message d'un geste, ramené en vue : sous l'en-tête collé du téléphone. */
 .bo-message { scroll-margin-block-start: 5rem; }
+/* Commandée à un prix corrigé depuis : la phrase, chaque article, quoi faire. */
+.bo-prix-casse > div { display: grid; gap: .375rem; min-inline-size: 0; }
+.bo-prix-casse ul { margin: 0; padding: 0; list-style: none; }
 /* Les gestes d'une étape, au téléphone : chacun sur sa ligne, lisible d'un coup d'œil. */
 @media (max-width: 479px) { .bo-action .bo-formulaire .bo-boutons > .btn { flex: 1 1 100%; justify-content: center; } }
 /* Encaissements au téléphone (joué à l'écran le 30/11) : rien de coché, la saisie

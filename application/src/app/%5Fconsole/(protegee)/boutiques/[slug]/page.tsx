@@ -11,7 +11,7 @@ import { LIBELLES_THEME, adresseVitrine, dateJournal, jourCourt, jourTunis } fro
 import { equipeDe } from "@/lib/console/equipe-serveur";
 import { LIBELLES_ROLE } from "@/lib/gestion/libelles";
 import { formateMontant } from "@/lib/prix";
-import { detailComplet, libelleAction } from "@/lib/console/journal";
+import { detailComplet, libelleAction, lienJournal } from "@/lib/console/journal";
 import { hoteLocal } from "@/lib/console/etat";
 import { SANS_FORMULE, prixDit, type DonneesFormules } from "@/lib/console/formules";
 import { initiales, styleAvatar } from "@/components/console/Coquille";
@@ -383,9 +383,10 @@ export default async function FicheBoutique({ params, searchParams }: {
                 <ol className="bt-journal" role="list">
                   {f.journal.map((j, i) => {
                     const d = detailComplet(j, { formules: nomsFormules, metiers: nomsMetiers, droits: nomsDroits });
+                    const ou = lienJournal({ ...j, boutique: b });
                     return (
                       <li key={i}>
-                        <p className="bt-journal-quoi"><b>{libelleAction(j.action)}</b>{d ? <span className="discret"> · {d}</span> : null}</p>
+                        <p className="bt-journal-quoi"><b>{libelleAction(j.action)}</b>{d ? <span className="discret"> · {ou ? <Link href={ou}>{d}</Link> : d}</span> : null}</p>
                         <p className="bt-journal-qui">
                           {j.acteur ? (
                             <span className="bt-journal-acteur">

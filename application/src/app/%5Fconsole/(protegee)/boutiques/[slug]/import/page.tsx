@@ -5,6 +5,7 @@ import { exigeAdmin } from "@/lib/console/session";
 import Link from "next/link";
 import { DeposerImport } from "@/components/console/import/EcranImport";
 import { Icone } from "@/components/console/Icone";
+import type { ImportListe } from "@/lib/console/import-ecran";
 import { titreBoutique } from "@/lib/console/titre-boutique";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -17,13 +18,17 @@ export default async function Import({ params, searchParams }: {
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ erreur?: string; ok?: string }>;
 }) {
-  await exigeAdmin();
+  const { user } = await exigeAdmin();
   const [{ slug }, { erreur, ok }] = await Promise.all([params, searchParams]);
   const { data } = await clientService().rpc("console_boutique", { p_slug: slug });
   if (!data) notFound();
   const { boutique } = data as { boutique: { id: string; nom: string } };
   // Les rayons déjà là (le métier en pose) : les dire, pour que le fichier reprenne leurs noms au lieu d'en créer de presque pareils.
-  const { data: rayons } = await clientService().from("categories").select("nom_fr, parent_id").eq("boutique_id", boutique.id).is("parent_id", null).order("position").limit(40);
+  const [{ data: rayons }, { data: imports }] = await Promise.all([
+    clientService().from("categories").select("nom_fr, parent_id").eq("boutique_id", boutique.id).is("parent_id", null).order("position").limit(40),
+    // Les siens et ceux de la console : « ses prix sont faux depuis hier » se lit ici (alpha, console N111).
+    clientService().rpc("console_imports", { p_acteur: user.id, p_boutique_id: boutique.id }),
+  ]);
   const dejaLa = ((rayons ?? []) as { nom_fr: string | null }[]).map((r) => r.nom_fr).filter(Boolean) as string[];
 
   return (
@@ -32,7 +37,7 @@ export default async function Import({ params, searchParams }: {
         <h2>Importer un catalogue</h2>
         <p>Le propriétaire et les administrateurs de la boutique ont le même écran chez eux : Catalogue, « Importer un fichier ».</p>
       </div>
-      <DeposerImport base={`/boutiques/${slug}/import`} erreur={erreur} ok={ok} rayons={dejaLa} />
+      <DeposerImport base={`/boutiques/${slug}/import`} erreur={erreur} ok={ok} rayons={dejaLa} derniers={(imports ?? []) as ImportListe[]} />
       <section className="carte mt-5" aria-labelledby="t-photos">
         <div className="carte-tete">
           <div>

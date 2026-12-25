@@ -1,6 +1,7 @@
 import { themeDeLaBoutique } from "@/lib/theme";
 import { attendOuverture } from "@/lib/maintenance";
 import { ETAPES_MISE_EN_PLACE, type CleEtape } from "./mise-en-place";
+import { phrasePrixCasses, type PrixCasses } from "./prix-casses";
 import { arretDeLEquipe, colisQuiDorment, relancesDites, resteAFinir, type Attente } from "./attente";
 import { auSoir, echeance, jourEntier, type DepartLu } from "./depart";
 import { relanceDite, type RelanceLue } from "./relance";
@@ -51,6 +52,8 @@ export type LignePilotage = {
   arret_demande?: { numero: number; le: string } | null;
   /** La première facture convenue avec elle, passée sans que rien ne parte. */
   premiere_passee?: string | null;
+  /** Des commandes pas encore parties, passées à un prix corrigé depuis (…_commandes_au_prix_casse). */
+  prix_casses?: PrixCasses | null;
   /** Son client SkanFact et la dernière situation lue (cadrage 06, migration 79) ;
    *  `echeance` : la plus ancienne des factures qui restaient à payer, et sa facture. */
   facturation: {
@@ -278,6 +281,10 @@ export function vigilances(
       });
     }
     const c = b.commandes;
+    // Un prix cassé par erreur, corrigé depuis : la commande, elle, l'a gardé (alpha, console N110).
+    if (b.prix_casses && !b.demonstration) {
+      out.push({ cle: `${b.id}:prix-casse`, niveau: "attention", boutique: b, href: `/boutiques/${b.slug}/diagnostic`, texte: phrasePrixCasses(b.prix_casses) });
+    }
     const dorment = b.demonstration ? null : colisQuiDorment(c, maintenant);
     if (dorment) out.push({ cle: `${b.id}:colis`, niveau: "attention", boutique: b, href: `/boutiques/${b.slug}#client`, texte: dorment });
     if (b.ferme_le && !b.demonstration) {

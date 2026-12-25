@@ -2,6 +2,7 @@ import { attendOuverture } from "@/lib/maintenance";
 import { formateMontant } from "@/lib/prix";
 import { arretDeLEquipe, causesDeLArret, resteAFinir, type Attente } from "./attente";
 import { LIBELLES_STATUT } from "./libelles";
+import { chuteAnormale, phrasePrixCasses, type ChuteDePrix, type PrixCasses } from "./prix-casses";
 import type { Releve } from "./surveillance";
 
 /* ============================================================================
@@ -32,6 +33,8 @@ export type DonneesDiagnostic = {
     domaine_envoi: { domaine: string; statut: string; actif: boolean } | null };
   skanfact: { etat: string | null; dus: number; refuses: number };
   catalogue: { publies: number; en_stock: number; precommande?: number };
+  /** Beaucoup de prix tombés d'un coup ; des commandes à un prix corrigé depuis. Absent d'une réponse d'avant. */
+  prix?: { chute: ChuteDePrix | null; casses: PrixCasses | null };
   livraison: { zones: number; site_vitrine: boolean; mode?: string; tarif?: number; hors_zone?: number };
   paiement: { module: boolean; actif: boolean; compte: boolean; mode?: string | null; livraison?: boolean };
   commandes: Partial<Attente> & { derniere: string | null; sept_jours: number };
@@ -176,6 +179,18 @@ export function constats(d: DonneesDiagnostic, essai: Releve | null, maintenant:
     out.push({ cle: "catalogue", titre: "Son catalogue", niveau: "panne", vu: `${fois(d.catalogue.publies, "produit publié", "produits publiés")}, aucun en stock : personne ne peut commander.`, faire: "Recevoir un arrivage au backoffice." });
   } else {
     out.push({ cle: "catalogue", titre: "Son catalogue", niveau: "ok", vu: `${fois(d.catalogue.publies, "produit publié", "produits publiés")}, ${d.catalogue.en_stock.toLocaleString("fr-FR")} en stock.` });
+  }
+  // Des prix qui s'effondrent d'un coup : presque toujours une colonne mal choisie, et des ventes à perte (alpha, console N111).
+  const chute = d.prix?.chute;
+  if (chuteAnormale(chute)) {
+    out.push({ cle: "prix", titre: "Ses prix", niveau: "attention",
+      vu: `${fois(chute.n, "prix tombé", "prix tombés")} de moitié ou plus depuis le ${date(chute.le)}, sur ${chute.total.toLocaleString("fr-FR")}${chute.import ? `, par le fichier « ${chute.import.fichier} »` : ""}${chute.commandes ? ` ; ${fois(chute.commandes, "commande déjà passée", "commandes déjà passées")} à ces prix` : ""}.`,
+      faire: chute.import ? "Demander au commerçant si c'est voulu ; sinon, annuler cet import : les prix d'avant reviennent." : "Demander au commerçant si c'est voulu.",
+      lien: chute.import ? { href: `${fiche}/import/${chute.import.id}`, libelle: "Cet import" } : { href: `${fiche}#client`, libelle: "Qui appeler" } });
+  }
+  if (d.prix?.casses) {
+    out.push({ cle: "prix_casses", titre: "Des commandes à un prix cassé", niveau: "attention", vu: `${phrasePrixCasses(d.prix.casses)}.`,
+      faire: "Prévenir le commerçant avant qu'il ne les expédie : sa fiche de commande lui montre le prix payé et le bon.", lien: { href: `${fiche}/import`, libelle: "Ses imports" } });
   }
   if (d.livraison.site_vitrine) {
     out.push({ cle: "livraison", titre: "Sa livraison", niveau: "neutre", vu: "Site vitrine : pas de commande en ligne, donc pas de livraison." });

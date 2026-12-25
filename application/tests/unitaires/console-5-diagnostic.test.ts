@@ -418,3 +418,26 @@ describe("constats — l'ordre : ce qui bloque d'abord, puis ce qui est à regar
     expect(l.filter((c) => c.niveau === "attention").map((c) => c.cle)).toEqual(["vitrine", "conditions", "pannes", "erreurs"]);
   });
 });
+
+describe("ses prix (alpha, console N111 : onze prix à −92 %, « Tout va bien »)", () => {
+  const chute = { n: 11, total: 14, le: "2026-10-19T22:30:00Z", import: { id: "i-1", fichier: "prix.csv" }, commandes: 3 };
+  const lu = (prix: DonneesDiagnostic["prix"], cle: string) => point(constats(donnees({ prix }), essai(), MAINTENANT), cle);
+  test("beaucoup de prix qui s'effondrent, et l'import qui les a faits", () => {
+    const c = lu({ chute, casses: null }, "prix")!;
+    expect(c.niveau).toBe("attention");
+    expect(c.vu).toContain("11 prix tombés de moitié ou plus depuis le");
+    expect(c.vu).toEndWith(", sur 14, par le fichier « prix.csv » ; 3 commandes déjà passées à ces prix.");
+    expect(c.lien).toEqual({ href: "/boutiques/maymar/import/i-1", libelle: "Cet import" });
+  });
+  test("à la main : à demander au commerçant ; quelques prix revus ne disent rien", () => {
+    const c = lu({ chute: { ...chute, import: null, commandes: 0 }, casses: null }, "prix")!;
+    expect(c.vu).toEndWith(", sur 14.");
+    expect(c.faire).toBe("Demander au commerçant si c'est voulu.");
+    expect(lu({ chute: { ...chute, n: 2 }, casses: null }, "prix")).toBeUndefined();
+    expect(lu({ chute: null, casses: null }, "prix")).toBeUndefined();
+  });
+  test("des commandes à un prix corrigé depuis", () => {
+    const c = lu({ chute: null, casses: { n: 1, manque: 110_400, numeros: ["A-12"] } }, "prix_casses")!;
+    expect(c.vu.replace(/\s/g, " ")).toBe("1 commande à un prix corrigé depuis (A-12) : il manque 110,400 TND.");
+  });
+});

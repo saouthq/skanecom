@@ -7,9 +7,11 @@ import { AttenteImport } from "./AttenteImport";
 import { formatePrix } from "@/lib/prix";
 import { libelleTva } from "@/lib/tva";
 import { dateJournal } from "@/lib/console/libelles";
+import { phrasePrixChanges } from "@/lib/console/prix-casses";
+import { LIBELLES_STATUT } from "@/lib/gestion/libelles";
 import { LIMITE_LIGNES, type LigneImport } from "@/lib/console/import";
 import { caracteristiqueDe, GROUPES_CHAMPS, libelleCible, manques, rapproche, type Colonne } from "@/lib/console/import-colonnes";
-import { changementsDits, choixDeClair, colonneDouteuse, enVitrineDit, groupesAlertes, phraseBilan, poidsLisible, resumeChangements, type AnnulationImport, type ArticleChange, type ImportListe, type ImportLu, type LigneDite } from "@/lib/console/import-ecran";
+import { changementsDits, choixDeClair, colonneDouteuse, enVitrineDit, groupesAlertes, phraseBilan, phraseCommandesAuPrix, poidsLisible, resumeChangements, type AnnulationImport, type ArticleChange, type CommandeAuPrix, type ImportListe, type ImportLu, type LigneDite } from "@/lib/console/import-ecran";
 
 /* ============================================================================
    L'IMPORT D'UN FICHIER, ÉTAPE PAR ÉTAPE — le même écran au backoffice du
@@ -82,6 +84,8 @@ export function DeposerImport({ base, erreur, ok, derniers = [], rayons = [] }: 
                     {dateJournal(i.annule_le ?? i.applique_le ?? i.created_at)}
                     {i.origine === "console" ? " · par SkanEcom" : i.acteur ? ` · ${i.acteur}` : ""}
                     {i.bonnes !== null && i.statut !== "colonnes" ? ` · ${s(i.bonnes, "ligne")}${i.refusees ? `, ${s(i.refusees, "refusée")}` : ""}` : ""}
+                    {i.prix?.changes ? ` · ${phrasePrixChanges(i.prix)}` : ""}
+                    {i.commandes ? <b className="imp-dernier-alerte"> · {s(i.commandes, "commande passée", "commandes passées")} à ces prix</b> : null}
                   </span>
                   <span className={`ui-etat ${ETATS[i.statut].classe}`}>{ETATS[i.statut].texte}</span>
                 </Link>
@@ -477,6 +481,32 @@ export function VerifierImport({ imp, base, console: dansLaConsole, erreur, ouve
 
 /* ---------------------------------------------------------------- 4 */
 
+/** Les commandes passées aux prix de cet import : l'annuler ne les change pas. */
+function CommandesAuPrix({ commandes, slug, dansLaConsole }: { commandes: CommandeAuPrix[] | null | undefined; slug: string; dansLaConsole: boolean }) {
+  if (!commandes?.length) return null;
+  // Parties ou livrées, il n'y a plus rien à décider avant l'envoi.
+  const aDecider = commandes.filter((c) => ["a_arbitrer", "recue", "confirmee"].includes(c.statut)).length;
+  return (
+    <div className="message message-attention"><div className="imp-commandes">
+      <p><b>{phraseCommandesAuPrix(commandes)}</b></p>
+      <ul role="list">
+        {commandes.slice(0, 40).map((c) => (
+          <li key={c.id}>
+            {dansLaConsole ? <b>{c.numero}</b> : <Link href={`/gestion/${slug}/commandes/${c.numero}`}>{c.numero}</Link>}
+            <span className="discret"> · {dateJournal(c.le)} · {(LIBELLES_STATUT[c.statut] ?? c.statut).toLowerCase()}{c.manque > 0 ? ` · il manque ${formatePrix(c.manque)}` : c.manque < 0 ? ` · ${formatePrix(-c.manque)} de trop` : ""}</span>
+          </li>
+        ))}
+      </ul>
+      {commandes.length > 40 ? <p>Et {n(commandes.length - 40)} autres.</p> : null}
+      <p>
+        Annuler l&apos;import ne {commandes.length > 1 ? "les change" : "la change"} pas : une commande garde le prix de son client.{aDecider ? ` ${dansLaConsole
+          ? `Prévenez le commerçant avant qu'il n'expédie ${aDecider > 1 ? `les ${n(aDecider)} qui ne sont pas parties` : "celle qui n'est pas partie"} : sa fiche de commande le dit aussi.`
+          : `Avant d'expédier ${aDecider > 1 ? `les ${n(aDecider)} qui ne sont pas parties` : "celle qui n'est pas partie"}, décidez : l'honorer à ce prix, ou appeler le client.`}` : ""}
+      </p>
+    </div></div>
+  );
+}
+
 export function ResultatImport({ imp, base, console: dansLaConsole, ok, erreur, simulation, nomDe }: {
   imp: ImportLu; base: string; console: boolean; ok?: string; erreur?: string;
   /** Le nom de qui a fait le geste, au lieu de son adresse. */
@@ -496,6 +526,7 @@ export function ResultatImport({ imp, base, console: dansLaConsole, ok, erreur, 
       {annule
         ? <p className="message" role="status">{ok ?? `Import annulé le ${dateJournal(imp.annule_le!)}${imp.annule_par ? ` par ${imp.annule_par}` : ""}.`}</p>
         : <p className="message message-succes" role="status">{ok ?? (b ? phraseBilan(b) : "C'est importé.")}</p>}
+      {annule ? <CommandesAuPrix commandes={imp.commandes} slug={imp.boutique.slug} dansLaConsole={dansLaConsole} /> : null}
 
       {simulation && !annule ? (
         <section className="carte imp-annulation" aria-labelledby="t-annulation">
@@ -525,6 +556,7 @@ export function ResultatImport({ imp, base, console: dansLaConsole, ok, erreur, 
               {simulation.gardes_total > 30 ? <p className="aide">Et {n(simulation.gardes_total - 30)} autres.</p> : null}
             </>
           ) : null}
+          <CommandesAuPrix commandes={simulation.commandes} slug={imp.boutique.slug} dansLaConsole={dansLaConsole} />
           <form action={`${page}/annuler`} method="post" data-rechargement className="imp-pied">
             <button type="submit" className="btn btn-danger">Oui, annuler l&apos;import</button>
             <Link href={page} className="btn btn-second">Le garder</Link>
@@ -557,6 +589,7 @@ export function ResultatImport({ imp, base, console: dansLaConsole, ok, erreur, 
             {annule ? <div><dt>Annulé</dt><dd>{dateJournal(imp.annule_le!)}{imp.annule_par ? ` par ${nomDe(imp.annule_par)}` : ""}</dd></div> : null}
             <div><dt>Articles créés</dt><dd>{n(b.produits_nouveaux)}{b.variantes_nouvelles !== b.produits_nouveaux ? ` (${s(b.variantes_nouvelles, "référence")})` : ""}</dd></div>
             {b.variantes_modifiees ? <div><dt>Références mises à jour</dt><dd>{n(b.changees)}{b.inchangees ? `, ${n(b.inchangees)} déjà à jour` : ""}</dd></div> : null}
+            {b.prix?.changes ? <div><dt>Prix de vente</dt><dd>{phrasePrixChanges(b.prix)}</dd></div> : null}
             {b.avec_stock ? <div><dt>Stock</dt><dd>{b.lieux.length ? b.lieux.map((l) => `${l.nom} : ${s(l.pieces, "pièce")}`).join(", ") : s(b.pieces, "pièce")}</dd></div> : null}
             {b.rayons_crees.length ? <div><dt>Rayons créés</dt><dd>{b.rayons_crees.join(", ")}</dd></div> : null}
           </dl>

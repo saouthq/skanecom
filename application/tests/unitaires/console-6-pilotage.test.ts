@@ -659,3 +659,13 @@ describe("evolution : une période comparée à celle d'avant", () => {
     expect(evolution(91, 1).texte).toBe("91 fois plus");
   });
 });
+
+describe("des commandes à un prix cassé (alpha, console N110)", () => {
+  const prix_casses = { n: 2, manque: 0, numeros: ["A-1", "A-2"] };
+  test("à surveiller, jamais pour une démonstration", () => {
+    const v = vigilances([ligne({ prix_casses })], MAINTENANT).find((x) => x.type === "prix-casse");
+    expect(v?.texte).toBe("2 commandes à un prix corrigé depuis (A-1, A-2)");
+    expect(v?.href).toEndWith("/diagnostic");
+    expect(vigilances([ligne({ prix_casses, demonstration: true })], MAINTENANT).some((x) => x.type === "prix-casse")).toBe(false);
+  });
+});
