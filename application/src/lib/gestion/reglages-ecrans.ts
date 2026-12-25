@@ -31,7 +31,7 @@ export const GROUPES: { cle: Groupe; titre: string; icone: NomIcone; description
 
 const SECTION_GROUPE: Record<string, Groupe> = {
   commandes: "commandes", stock: "stock", equipe: "equipe",
-  livraison: "livraison", zones: "livraison", gouvernorats: "livraison", poids: "livraison", retrait: "livraison",
+  livraison: "livraison", colis: "livraison", zones: "livraison", gouvernorats: "livraison", poids: "livraison", retrait: "livraison",
   paiement: "paiement", konnect: "paiement",
   vitrine: "vitrine",
   contact: "contact",

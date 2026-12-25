@@ -2605,9 +2605,15 @@ if (joue("jour")) {
       await v.goto(`${S}/produit/robe-bretelles-terracotta`, { waitUntil: "networkidle" });
       verifie(!/ouvr\w+ le colis/i.test(await plat(v.locator("main"))), "tant qu'elle n'a rien dit, la fiche n'en parle pas");
       await g.goto(`${C}/gestion/maison-selma/reglages/livraison`, { waitUntil: "networkidle" });
+      // La question a sa carte, annoncée en haut de l'écran tant qu'elle attend une réponse (clients N077).
+      const appel = g.locator(".rg-formule").getByRole("link", { name: "Y répondre" });
+      const attend = await appel.count() > 0;
+      verifie(attend === (await g.locator("[name='livraison.ouvrir_colis']:checked").count() === 0), attend ? "la question attend : l'écran l'annonce, rien n'est coché à sa place" : "déjà répondu (« Ne pas en parler ») : l'écran ne le redemande pas");
+      if (attend) await clic(g, appel);
       await clic(g, g.getByText("Oui, devant le livreur", { exact: true }));
       await capture(g, `jour-${vue}-ouvrir-reglage`);
       await enregistre("[name='livraison.ouvrir_colis']");
+      verifie(await g.locator(".rg-formule").getByRole("link", { name: "Y répondre" }).count() === 0, "une fois répondu, on ne le lui demande plus");
       await v.reload({ waitUntil: "networkidle" });
       verifie(/Ouvrez le colis avant de payer Devant le livreur\./.test(await plat(v.locator("main"))), "la fiche le dit aussitôt");
       await tient(v, "la fiche");
@@ -2672,7 +2678,7 @@ if (joue("jour")) {
     for (const n of ["contact.horaires", "contact.periode_du", "contact.periode_au", "contact.periode_horaires"]) await g.locator(`[name='${n}']`).fill(n === "contact.horaires" ? dAvant : "");
     await enregistre("[name='contact.periode_du']");
     await g.goto(`${C}/gestion/maison-selma/reglages/livraison`, { waitUntil: "networkidle" });
-    await clic(g, g.getByText("Non précisé", { exact: true }));
+    await clic(g, g.getByText("Ne pas en parler", { exact: true }));
     await enregistre("[name='livraison.ouvrir_colis']");
     await g.context().close();
     await v.context().close();

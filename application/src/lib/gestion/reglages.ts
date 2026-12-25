@@ -125,10 +125,12 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
     { cle: "livraison.adresse_expediteur", genre: "texte" },
     { cle: "livraison.seuil_gratuite_millimes", genre: "montant" },
     { cle: "livraison.transporteur", genre: "texte" },
-    // « Puis-je ouvrir le colis avant de payer ? » (…_ouvrir_le_colis).
-    { cle: "livraison.ouvrir_colis", genre: "choix" },
     { cle: "livraison.supplement_poids", genre: "booleen" },
     { cle: "livraison.seuil_apres_remise", genre: "booleen" },
+  ],
+  // « Puis-je ouvrir le colis avant de payer ? » : sa propre carte. Au bas du formulaire des tarifs, personne ne la voyait (clients N077).
+  colis: [
+    { cle: "livraison.ouvrir_colis", genre: "choix" },
   ],
   retrait: [
     { cle: "retrait.adresse", genre: "texte" },
@@ -502,7 +504,7 @@ function lisible(cle: string, v: unknown): string {
   if (cle === "compte.verification") return v === "sms" ? "par SMS" : v === "email" ? "par e-mail" : "SMS ou e-mail, au choix";
   if (cle === "backoffice.accueil") return v === "aujourdhui" ? "Aujourd'hui" : "les commandes";
   if (cle === "commande.mode_confirmation") return v === "automatique" ? "automatique" : "par téléphone";
-  if (cle === "livraison.ouvrir_colis") return v === "oui" ? "oui, devant le livreur" : v === "non" ? "non, une fois payé" : "non précisé";
+  if (cle === "livraison.ouvrir_colis") return v === "oui" ? "oui, devant le livreur" : v === "non" ? "non, une fois payé" : v ? "ne pas en parler" : "pas encore dit";
   if (cle === "livraison.mode_frais") return v === "zone" ? "par zone" : "même tarif partout";
   if (cle === "livraison.seuil_gratuite_millimes") return Number(v) > 0 ? `${formateMontant(Number(v))} TND` : "jamais";
   if (cle === "livraison.delai_ailleurs") return v ? `${String(v).replace("-", " à ")} jours ouvrés` : "non annoncé";

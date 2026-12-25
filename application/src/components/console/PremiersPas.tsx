@@ -54,7 +54,11 @@ export async function etapesPremiersPas(sb: Client, boutiqueId: string, slug: st
   const manquants = CHAMPS_LEGAUX.filter((c) => !texte(c.cle)).map((c) => c.libelle);
   const sections = ((theme as { sections?: unknown } | null)?.sections ?? []) as { type?: string; image?: { chemin?: string } }[];
   const ouverture = Array.isArray(sections) && sections.some((s) => s?.type === "hero" && Boolean(s.image?.chemin));
-  const livraison = [...r.keys()].some((c) => c.startsWith("livraison."));
+  // « Peut-on ouvrir le colis ? » est sa propre question : y répondre ne règle pas les frais.
+  const livraison = [...r.keys()].some((c) => c.startsWith("livraison.") && c !== "livraison.ouvrir_colis");
+  // Elle ne se pose qu'à qui se fait payer au livreur, et ne se repose pas à qui a choisi de se taire (…_ne_pas_en_parler_est_une_reponse).
+  const auLivreur = r.get("paiement.cod_actif") !== false && r.get("vitrine.site_vitrine") !== true;
+  const ouvrirColis = r.get("livraison.ouvrir_colis");
   const demandee = (((tickets as { tickets?: { sujet: string }[] } | null)?.tickets) ?? []).some((t) => t.sujet === SUJET_OUVERTURE);
   const tva = r.get("catalogue.tva_defaut");
   const reponseTva = typeof tva === "string" ? tva : null;
@@ -76,6 +80,11 @@ export async function etapesPremiersPas(sb: Client, boutiqueId: string, slug: st
       detail: "WhatsApp ou téléphone : vos clients vous écrivent, le livreur vous appelle." },
     { cle: "livraison", titre: "Vos frais de livraison", fait: livraison, href: `${base}/reglages/livraison`, geste: "Les régler",
       detail: livraison ? "Réglés." : "Ce que paie le client, et votre délai : un prix pour toute la Tunisie, ou par région." },
+    // La première question de qui n'a jamais acheté en ligne ; au bas du formulaire des tarifs, personne n'y répondait (clients N077).
+    ...(auLivreur ? [{ cle: "colis", titre: "Peut-on ouvrir le colis avant de payer ?", fait: typeof ouvrirColis === "string", href: lienReglages(slug, "colis"), geste: "Répondre",
+      detail: ouvrirColis === "oui" ? "Oui, devant le livreur : votre vitrine le dit." : ouvrirColis === "non" ? "Non, une fois payé : votre vitrine le dit."
+        : typeof ouvrirColis === "string" ? "Vous n'en parlez pas sur la vitrine."
+        : "Vos clients se le demandent avant leur première commande. Voyez avec votre livreur, puis dites oui, non, ou rien." }] : []),
     { cle: "legal", titre: "Vos informations légales", fait: manquants.length === 0, href: `${base}/reglages/legal`, geste: "Les remplir",
       detail: manquants.length ? `À la fin, avant d'ouvrir. Il manque : ${manquants.join(", ")}. Vous n'avez pas encore de matricule fiscal ou de RNE ? Dites-le à SkanEcom, on regarde avec vous.`
         : "Raison sociale, adresse, RNE, matricule fiscal, e-mail." },

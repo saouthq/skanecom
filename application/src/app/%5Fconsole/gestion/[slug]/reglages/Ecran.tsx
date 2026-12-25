@@ -86,8 +86,10 @@ function Section({ id, titre, description, etat, retour, children }: {
 }
 
 /** Deux (ou plus) possibilités côte à côte, en cartes. */
-function Alternative({ nom, valeur, options, legende }: {
+function Alternative({ nom, valeur, options, legende, obligatoire }: {
   nom: string; valeur: string; legende: string;
+  /** Rien de coché au départ : il faut choisir pour enregistrer. */
+  obligatoire?: boolean;
   options: { valeur: string; titre: string; aide: string; conseil?: string }[];
 }) {
   // Deux options côte à côte ; au-delà, l'une sous l'autre (lisibles sur téléphone comme dans une demi-colonne).
@@ -96,7 +98,7 @@ function Alternative({ nom, valeur, options, legende }: {
       <legend>{legende}</legend>
       {options.map((o) => (
         <label key={o.valeur} className="choix-carte">
-          <input type="radio" name={nom} value={o.valeur} defaultChecked={valeur === o.valeur} />
+          <input type="radio" name={nom} value={o.valeur} defaultChecked={valeur === o.valeur} required={obligatoire} />
           <span>
             <b>{o.titre}{o.conseil ? <span className="rg-conseil">{o.conseil}</span> : null}</b>
             <span className="aide">{typographie(o.aide)}</span>
@@ -315,6 +317,10 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   const tvaDite = etatTva(reponseTva, tva?.avec_taux ?? 0, tva?.articles);
   // Pas de taux d'office, et des articles sans le leur à côté d'autres qui l'ont : à regarder (une facture sans TVA).
   const tvaEnPartie = !reponseTva && Boolean(tva?.avec_taux) && tva!.avec_taux < tva!.articles;
+
+  // « Puis-je ouvrir le colis ? » : une ligne, même « ne pas en parler », est une réponse ; sans paiement au livreur, la question ne se pose pas.
+  const auLivreur = v("paiement.cod_actif") !== false && !v("vitrine.site_vitrine");
+  const reponseColis = r.get("livraison.ouvrir_colis")?.personnalise ? texteDe("livraison.ouvrir_colis") : null;
 
   // Les thèmes de cette boutique : le service client n'existe qu'avec l'un de ses modules.
   const groupes = GROUPES.filter((g) => (g.cle !== "service" || savActif || avisActif) && (g.cle !== "donnees" || modifie));
@@ -804,12 +810,19 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
             <>
               <nav className="rg-ancres" aria-label="Sur cette page">
                 <a href="#t-livraison">Tarif</a>
+                {auLivreur ? <a href="#t-colis">Ouvrir le colis</a> : null}
                 <a href="#t-zones">Zones</a>
                 <a href="#t-gouvernorats">Gouvernorats</a>
                 <a href="#t-poids">Poids</a>
                 {retraitActif ? <a href="#t-retrait">Retrait en magasin</a> : null}
                 {tr !== undefined ? <a href="#t-transporteur">Transporteur</a> : null}
               </nav>
+              {auLivreur && reponseColis === null && modifie ? (
+                <p className="rg-formule">
+                  <Icone nom="colis" taille={15} />
+                  <span>« Puis-je ouvrir le colis avant de payer ? » Vos clients se le demandent avant leur première commande, et votre vitrine n&apos;y répond pas. <a href="#t-colis">Y répondre</a></span>
+                </p>
+              ) : null}
               <Section id="livraison" titre="Le tarif de livraison" description="Ce que paie l'acheteur pour être livré, et par qui.">
                 <form action={action} method="post">
                   <input type="hidden" name="section" value="livraison" />
@@ -908,20 +921,33 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                         titre="La livraison offerte se juge après le code promo"
                         aide="Éteint : le seuil compte les articles avant la remise d'un code (310 TND d'articles, 20 TND de remise : livraison offerte dès 300). Allumé : il compte ce que le client paie (290 TND : la livraison est payée)." /> : null}
                     </ul>
-                    {/* La première question de qui n'a jamais acheté en ligne (alpha, clients N077) : la boutique seule sait y répondre. */}
-                    <Alternative
-                      nom="livraison.ouvrir_colis" legende="« Puis-je ouvrir le colis avant de payer ? »" valeur={String(v("livraison.ouvrir_colis") ?? "non_precise")}
-                      options={[
-                        { valeur: "non_precise", titre: "Non précisé", aide: "La vitrine n'en parle pas. Beaucoup de clients se posent la question avant leur première commande." },
-                        { valeur: "oui", titre: "Oui, devant le livreur", aide: "Le client ouvre, vérifie, puis paie. Mettez-vous d'accord avec votre livreur d'abord." },
-                        { valeur: "non", titre: "Non, une fois payé", aide: "Le client peut toujours refuser le colis sans l'ouvrir, et changer d'avis après l'avoir reçu." },
-                      ]}
-                    />
-                    <p className="aide">Votre réponse se lit sur la fiche de chaque article, au moment de commander, dans vos questions fréquentes, votre page Livraison et retours et vos conditions de vente.</p>
                   </fieldset>
                   <Pied modifie={modifie} retour={retourDe("livraison")} />
                 </form>
               </Section>
+
+              {/* La première question de qui n'a jamais acheté en ligne (alpha, clients N077) : la boutique seule sait y répondre.
+                  Au bas du formulaire des tarifs, personne ne l'avait vue : sa carte à elle, annoncée en haut de la page tant qu'elle attend. */}
+              {auLivreur ? (
+                <Section id="colis" titre="« Puis-je ouvrir le colis avant de payer ? »" retour={retourDe("colis")}
+                  etat={reponseColis === null ? <span className="ui-etat ui-etat-point ui-etat-ambre">À répondre</span> : undefined}
+                  description="Votre réponse se lit sur la fiche de chaque article, au moment de commander, dans vos questions fréquentes, votre page Livraison et retours et vos conditions de vente.">
+                  <form action={action} method="post">
+                    <input type="hidden" name="section" value="colis" />
+                    <fieldset className="pile rg-corps" disabled={!modifie}>
+                      <Alternative
+                        nom="livraison.ouvrir_colis" legende="Votre réponse" valeur={reponseColis ?? ""} obligatoire
+                        options={[
+                          { valeur: "oui", titre: "Oui, devant le livreur", aide: "Le client ouvre, vérifie, puis paie. Mettez-vous d'accord avec votre livreur d'abord." },
+                          { valeur: "non", titre: "Non, une fois payé", aide: "Le client peut toujours refuser le colis sans l'ouvrir, et changer d'avis après l'avoir reçu." },
+                          { valeur: "non_precise", titre: "Ne pas en parler", aide: "La vitrine n'en dit rien, et cet écran ne vous le demande plus." },
+                        ]}
+                      />
+                    </fieldset>
+                    <Pied modifie={modifie} retour={retourDe("colis")} />
+                  </form>
+                </Section>
+              ) : null}
 
               {/* ---------------- Zones ---------------- */}
               <Section id="zones" retour={retourDe("zones")} titre="Zones de livraison"
