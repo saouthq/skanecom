@@ -593,7 +593,7 @@ if (joue("equipe")) {
     if (!recrue) return verifie(false, "la recrue n'est pas entrée : rien à réinitialiser");
     await page.goto(`${CONSOLE}/equipe-plateforme`, { waitUntil: "networkidle" });
     const ligne = page.locator(".ep-liste > li", { hasText: RECRUE.email });
-    verifie(espaces(await ligne.innerText()).includes("Support · double authentification · vu"), `sa ligne : « ${espaces(await ligne.innerText()).slice(0, 110)} »`);
+    verifie(espaces(await ligne.innerText()).includes("Support · double authentification · dernière connexion"), `sa ligne : « ${espaces(await ligne.innerText()).slice(0, 110)} »`);
     verifie(await page.locator(".ep-liste > li", { hasText: ADMIN.email }).getByRole("button", { name: "Réinitialiser la double auth" }).count() === 0,
       "sur sa propre ligne, l'administrateur n'a pas ce bouton");
     await clic(page, ligne.getByRole("button", { name: "Réinitialiser la double auth" }));
