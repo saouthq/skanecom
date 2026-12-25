@@ -735,7 +735,7 @@ export default async function FicheProduitBackoffice({
                 <div className="message message-attention mb-4 var-barres-masques" id="barres-masques">
                   <span>
                     La vitrine n&apos;affiche pas les prix barrés : le client voit le nouveau prix seul, sans l&apos;ancien.
-                    {cleBarre ? ` ${barreFerme ? `Ils viennent avec la formule ${barreFerme}` : "Ils ne sont pas dans votre formule"} : demandez-la à SkanEcom.` : reglePrix ? null : " Le propriétaire ou l'administrateur peut les afficher (Réglages → Fonctions de la vitrine)."}
+                    {cleBarre ? ` ${barreFerme ? `Ils viennent avec la formule ${barreFerme} : demandez-la à SkanEcom.` : "SkanEcom ne les a pas ouverts à votre boutique : demandez-le dans Assistance."}` : reglePrix ? null : " Le propriétaire ou l'administrateur peut les afficher (Réglages → Fonctions de la vitrine)."}
                   </span>
                   {reglePrix && !cleBarre ? (
                     <form action={action} method="post">

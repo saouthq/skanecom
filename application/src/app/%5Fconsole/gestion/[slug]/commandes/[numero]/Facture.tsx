@@ -4,7 +4,7 @@ import { Dits } from "@/components/console/Dits";
 import { Confirmation } from "@/components/console/Confirmation";
 import { Icone } from "@/components/console/Icone";
 import { jourFacture, type FactureLue } from "@/lib/factures";
-import type { FactureDeCommande } from "@/lib/gestion/factures";
+import { sansTvaDit, type FactureDeCommande } from "@/lib/gestion/factures";
 import { jourDit } from "@/lib/suites";
 import { quand } from "@/lib/gestion/libelles";
 import { deNom } from "@/lib/de-nom";
@@ -190,15 +190,22 @@ export function CarteFacture({ s, fact, slug, numero, statut, total, action, dro
                 </Confirmation>
               </>
             ) : <p className="aide mt-2">Pas encore faite : l&apos;équipe qui vend la fait d&apos;ici.</p>}
-          {!skanfact && (!s.empechee || enRoute) && s.sans_tva && droits.faire ? (
-            s.tva_dite ? <p className="aide mt-2">Sans TVA : votre boutique n&apos;en facture pas.{droits.regler ? <> <Link className="lien" href={lienReglages(slug, "tva")}>Changer</Link></> : null}</p>
-              : <p className="message message-attention bo-facture-a-faire"><span>Facturez-vous la TVA ? Répondez avant votre première facture : pour l&apos;instant, elle part sans.{droits.regler ? <> <Link className="lien" href={lienReglages(slug, "tva")}>Répondre</Link></> : " Demandez à la direction."}</span></p>
-          ) : null}
+          {!skanfact && (!s.empechee || enRoute) && droits.faire ? <SansTva s={s} slug={slug} regler={droits.regler} /> : null}
           {droits.nommer && !fact?.facturee && !sansObjet ? <AuNomDuneSociete f={f} connue={s.societe_connue ?? (fact?.compte_pro ? { ...fact.compte_pro, adresse: null } : null)} action={action} /> : null}
         </>
       )}
     </section>
   );
+}
+
+/** « Sans TVA », avant de la faire : attendu, ou à vérifier (alpha, console N100). */
+function SansTva({ s, slug, regler }: { s: FactureDeCommande; slug: string; regler: boolean }) {
+  const dit = sansTvaDit(s);
+  if (!dit) return null;
+  const geste = regler ? <> <Link className="lien" href={lienReglages(slug, "tva")}>{dit.geste}</Link></> : dit.attention ? " Demandez à la direction." : null;
+  return dit.attention
+    ? <p className="message message-attention bo-facture-a-faire"><span>{typographie(dit.phrase)}{geste}</span></p>
+    : <p className="aide mt-2">{typographie(dit.phrase)}{geste}</p>;
 }
 
 function ditsDocument(d: FactureLue, maintenant: Date): (string | null)[] {

@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(11);
+select plan(12);
 
 delete from plateforme.reglages_plateforme where cle = 'facturation.seuil_retard_jours';
 select tests.cree_utilisateur('support_376');
@@ -30,6 +30,9 @@ select tests.connecte('proprio_a');
 select throws_ok($$ select public.console_regler_seuil_retard(tests.id('admin_plateforme'), 5) $$, '42501', null, 'un commerçant n''y a pas accès');
 reset role;
 select ok(not has_function_privilege('service_role', 'private.retard_seuil()', 'execute'), 'l''outil reste à la base');
+
+select is((select l.lanname::text from pg_catalog.pg_proc p join pg_catalog.pg_language l on l.oid = p.prolang where p.oid = 'private.retard_seuil()'::regprocedure), 'plpgsql',
+  'lu une fois par boutique : une fonction en plpgsql');
 
 select * from finish();
 rollback;

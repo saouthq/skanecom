@@ -6,7 +6,7 @@ import { Icone } from "@/components/console/Icone";
 import { BoutonsAppeler } from "@/components/console/Appeler";
 import { contactSkanEcom } from "@/lib/console/joindre";
 import { clientSession, exigeMembre } from "@/lib/console/session";
-import { GROUPES_DROITS, SANS_FORMULE, prixDit, type Offre } from "@/lib/console/formules";
+import { GROUPES_DROITS, SANS_FORMULE, fermeesDites, prixDit, type Offre } from "@/lib/console/formules";
 import { jourLisible, joursDepuis, montant } from "@/lib/console/skanfact";
 import { quand } from "@/lib/gestion/libelles";
 import { DIRECTION } from "@/lib/gestion/tableau";
@@ -276,7 +276,7 @@ export default async function PageAbonnement({ params, searchParams }: {
                 <p>
                   {!a.droits.length || ouverts === a.droits.length
                     ? `Toutes les fonctions sont ouvertes à ${boutique.nom}.`
-                    : `${ouverts} fonction${ouverts > 1 ? "s" : ""} sur ${a.droits.length} ouverte${ouverts > 1 ? "s" : ""} à ${boutique.nom} ; ${a.droits.length - ouverts > 1 ? `les ${a.droits.length - ouverts} autres viennent` : "la dernière vient"} avec une formule supérieure.`}
+                    : `${ouverts} fonction${ouverts > 1 ? "s" : ""} sur ${a.droits.length} ouverte${ouverts > 1 ? "s" : ""} à ${boutique.nom} ; ${fermeesDites(a.droits.filter((d) => !d.ouvert).map((d) => d.requise))}.`}
                 </p>
               </div>
             </div>

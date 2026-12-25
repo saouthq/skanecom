@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { aDejaSigne } from "@/lib/console/conditions-serveur";
-import { pourquoiFerme } from "@/lib/console/formules";
+import { fermeesDites, pourquoiFerme } from "@/lib/console/formules";
 import { enVitrineDit } from "@/lib/console/import-ecran";
 import { colisFinis, tauxRefus } from "@/lib/console/refus";
 
@@ -31,6 +31,14 @@ describe("un module fermé à une boutique", () => {
   test("hors de sa formule : la première qui l'ouvre, ou aucune", () => {
     expect(pourquoiFerme("module.devis", essentiel, formules)).toEqual({ titre: "Hors formule", aide: "Vient avec Pro", geste: "Lui ouvrir et activer" });
     expect(pourquoiFerme("module.studio", essentiel, formules).aide).toBe("Aucune formule ne l'ouvre");
+  });
+  test("dit à la boutique : la formule supérieure, seulement pour ce qu'elle ouvre", () => {
+    expect(fermeesDites(["Pro", "Pro", "Pro"])).toBe("3 fonctions viennent avec une formule supérieure");
+    expect(fermeesDites(["Pro", null])).toBe("1 fonction vient avec une formule supérieure, 1 autre s'ouvre sur demande");
+    expect(fermeesDites(["Pro", null, null])).toBe("1 fonction vient avec une formule supérieure, 2 autres s'ouvrent sur demande");
+    // En Pro, un module retiré à elle seule : aucune formule supérieure ne l'attend.
+    expect(fermeesDites([null])).toBe("1 fonction s'ouvre sur demande");
+    expect(fermeesDites([null, null])).toBe("2 fonctions s'ouvrent sur demande");
   });
 });
 

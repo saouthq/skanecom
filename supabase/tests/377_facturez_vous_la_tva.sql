@@ -5,7 +5,7 @@
 begin;
 \ir outils.psql
 
-select plan(13);
+select plan(17);
 
 delete from public.reglages where boutique_id = tests.id('A') and cle = 'catalogue.tva_defaut';
 alter table public.produits disable trigger user;
@@ -42,6 +42,23 @@ alter table public.produits disable trigger user;
 update public.produits set tva = 7 where id = tests.id('produit_a');
 alter table public.produits enable trigger user;
 select ok(private.tva_dite(tests.id('A')) and not private.tva_dite(tests.id('B')), 'un article au taux posé répond pour sa boutique, pas pour les autres');
+
+-- Des articles à 7 %, et une commande qui n'en contient aucun : sa facture part sans TVA, mais la boutique, elle, en facture.
+alter table public.produits disable trigger user;
+update public.produits set tva = case when id = tests.id('produit_a') then null else 7 end where boutique_id = tests.id('A');
+alter table public.produits enable trigger user;
+select tests.connecte('proprio_a');
+select results_eq($$ select f ->> 'sans_tva', f ->> 'tva_dite', f ->> 'tva_ailleurs' from public.gestion_facture_commande(tests.id('A'), (select numero from public.commandes where id = tests.id('commande_a'))) f $$,
+  $$ values ('true'::text, 'true'::text, 'true'::text) $$, 'la carte Facture sait que d''autres articles portent un taux');
+select is(public.gestion_enregistrer_reglages(tests.id('A'), '{"catalogue.tva_defaut": ""}'), 1, 'même quand le taux d''office est « non »');
+select is(public.gestion_facture_commande(tests.id('A'), :'cmd') ->> 'tva_ailleurs', 'true', 'le taux des autres articles compte toujours');
+reset role;
+alter table public.produits disable trigger user;
+update public.produits set tva = 0 where boutique_id = tests.id('A') and id <> tests.id('produit_a');
+alter table public.produits enable trigger user;
+select tests.connecte('proprio_a');
+select is(public.gestion_facture_commande(tests.id('A'), :'cmd') ->> 'tva_ailleurs', 'false', 'des articles à 0 % ne font pas une boutique qui facture la TVA');
+reset role;
 
 select * from finish();
 rollback;

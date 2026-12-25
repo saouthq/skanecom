@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { etapesPremiersPas } from "@/components/console/PremiersPas";
 import { GROUPES, lienReglages } from "@/lib/gestion/reglages-ecrans";
 import { refusDe, valeursDe } from "@/lib/gestion/reglages";
+import { sansTvaDit } from "@/lib/gestion/factures";
 import { detailEtape } from "@/lib/console/mise-en-place";
 import { TVA_A_DIRE, etatTva } from "@/lib/tva";
 
@@ -59,6 +60,22 @@ describe("dans les réglages", () => {
   });
   test("où en est la réponse", () => {
     expect([etatTva(null, 0), etatTva("", 0), lit(etatTva("0", 0)), etatTva("", 2)]).toEqual(["TVA à dire", "Sans TVA", "TVA à 0 % (exonéré)", "TVA au taux de chaque article"]);
+  });
+});
+
+describe("sur la carte Facture d'une commande", () => {
+  const dit = (tva_dite: boolean, tva_ailleurs: boolean, sans_tva = true) => sansTvaDit({ sans_tva, tva_dite, tva_ailleurs });
+  test("la question attend : à répondre avant de faire celle-ci, la première ou la centième", () => {
+    expect(dit(false, false)).toMatchObject({ attention: true, geste: "Répondre" });
+    expect(dit(false, false)?.phrase).toBe("Facturez-vous la TVA ? Répondez avant de faire cette facture : pour l'instant, elle part sans TVA.");
+  });
+  test("d'autres articles portent un taux : on ne dit pas que la boutique n'en facture pas", () => {
+    expect(dit(true, true)).toMatchObject({ attention: true, geste: "Vérifier" });
+    expect(dit(true, true)?.phrase).not.toContain("votre boutique n'en facture pas");
+  });
+  test("« non » partout : dit, sans alerter ; avec un taux, rien à dire", () => {
+    expect(dit(true, false)).toEqual({ attention: false, phrase: "Sans TVA : votre boutique n'en facture pas.", geste: "Changer" });
+    expect(dit(true, true, false)).toBeNull();
   });
 });
 

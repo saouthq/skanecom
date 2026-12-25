@@ -22,6 +22,7 @@ import { lisFermetures, periodeClaire, prochainesFetes } from "@/lib/jours";
 import { EXPORTS } from "@/lib/gestion/export";
 import { typographie } from "@/lib/typographie";
 import { cadreDeGestion } from "@/lib/gestion/pages";
+import { fermeesDites } from "@/lib/console/formules";
 import { adresseVitrine } from "@/lib/console/libelles";
 import { descriptionBoutique, titreBoutique } from "@/lib/seo";
 import { etatCompte } from "@/lib/search-console";
@@ -327,7 +328,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   const attentions: { groupe: Groupe | null; ancre?: string; href?: string; texte: string }[] = [
     ...(!enVitrine ? [{ groupe: null, href: `/gestion/${slug}/produits`, texte: "Aucun produit en vitrine : ajoutez vos premiers produits au catalogue" }] : []),
     ...(manquants.length ? [{ groupe: "legal" as Groupe, texte: `Informations légales : ${manquants.join(", ")}` }] : []),
-    ...(!tvaConnue ? [{ groupe: "legal" as Groupe, ancre: "tva", texte: "Facturez-vous la TVA ? Répondez avant votre première facture" }] : []),
+    ...(!tvaConnue ? [{ groupe: "legal" as Groupe, ancre: "tva", texte: "Facturez-vous la TVA ? Répondez avant votre prochaine facture" }] : []),
     ...(sansContact ? [{ groupe: "contact" as Groupe, texte: "Aucun numéro pour vous joindre : ni WhatsApp, ni téléphone" }] : []),
     // Une formule qui ouvre tout, et rien d'allumé : le dire ici (revue de Luna n° 2, P6) — les fonctions
     // restent coupées tant que la boutique ne les choisit pas (rien ne s'allume à sa place).
@@ -398,11 +399,11 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
   ) : null;
   // La formule, dite là où elle limite : l'accueil, les fonctions de la vitrine, la publicité.
   // Le même compte que l'écran « Abonnement » (alpha, 23/12 : trois écrans, trois chiffres).
-  const nbFermes = Object.keys(formule.fermes).length;
-  const bandeauFormule = formule.formule && nbFermes > 0 ? (
+  const fermees = Object.values(formule.fermes);
+  const bandeauFormule = formule.formule && fermees.length ? (
     <p className="rg-formule">
       <Icone nom="cle" taille={15} />
-      <span>Formule <b>{formule.formule.nom}</b> : {nbFermes} fonction{nbFermes > 1 ? "s" : ""} {nbFermes > 1 ? "viennent" : "vient"} avec une formule supérieure ; ici, une clé les marque. SkanEcom vous l&apos;ouvre sur demande.{DIRECTION.includes(boutique.role) ? <> <Link href={`/gestion/${slug}/abonnement`}>Voir votre abonnement</Link></> : null}</span>
+      <span>Formule <b>{formule.formule.nom}</b> : {fermeesDites(fermees)}. Ici, une clé {fermees.length > 1 ? "les" : "la"} marque ; demandez-{fermees.length > 1 ? "les" : "la"} à SkanEcom.{DIRECTION.includes(boutique.role) ? <> <Link href={`/gestion/${slug}/abonnement`}>Voir votre abonnement</Link></> : null}</span>
     </p>
   ) : null;
 
@@ -1653,11 +1654,11 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
             </Section>
           ) : null}
 
-          {/* ---------------- « Facturez-vous la TVA ? » (…_facturez_vous_la_tva) : posée avec l'identité, avant la première facture ---------------- */}
+          {/* ---------------- « Facturez-vous la TVA ? » (…_facturez_vous_la_tva) : posée avec l'identité, avant de faire une facture ---------------- */}
           {groupe === "legal" ? (
             <Section id="tva" titre="Facturez-vous la TVA ?"
               etat={<span className={`ui-etat${!tvaConnue ? " ui-etat-point ui-etat-ambre" : reponseTva || tva?.avec_taux ? " ui-etat-point ui-etat-vert" : ""}`}>{tvaDite}</span>}
-              description="Répondez avant votre première facture : une facture faite ne se corrige plus. Vous ne savez pas ? Votre comptable vous le dira.">
+              description="Répondez avant votre prochaine facture : une facture faite ne se corrige plus. Vous ne savez pas ? Votre comptable vous le dira.">
               <form action={action} method="post">
                 <input type="hidden" name="section" value="tva" />
                 <fieldset className="pile rg-corps" disabled={!modifie}>
