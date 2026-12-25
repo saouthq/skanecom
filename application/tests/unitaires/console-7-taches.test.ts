@@ -105,6 +105,7 @@ let demos: unknown = null;
 let erreurDemos = false;
 let droits: unknown = null;
 let erreurDroits = false;
+let erreurFermetures = false;
 
 beforeEach(() => {
   process.env.NEXT_PUBLIC_SUPABASE_URL = BASE;
@@ -120,6 +121,7 @@ beforeEach(() => {
   erreurDemos = false;
   droits = null;
   erreurDroits = false;
+  erreurFermetures = false;
   vitrines = [];
   toursCourriels = [];
   toursEquipe = [];
@@ -138,6 +140,7 @@ beforeEach(() => {
     if (fn === "droits_prets_finir") {
       return erreurDroits ? Response.json({ code: "P0001", message: "verrou", details: null, hint: null }, { status: 400 }) : Response.json(droits);
     }
+    if (fn === "fermetures_du_jour" && erreurFermetures) return Response.json({ code: "P0001", message: "verrou", details: null, hint: null }, { status: 400 });
     if (fn === "demonstrations_rafraichir") {
       return erreurDemos ? Response.json({ code: "P0001", message: "verrou", details: null, hint: null }, { status: 400 }) : Response.json(demos);
     }
@@ -200,6 +203,15 @@ describe("les démonstrations restent fraîches", () => {
     try { await viderFiles("heure"); } finally { console.error = avant; }
     expect(erreurs).toHaveBeenCalledWith("fin des droits prêtés :", expect.stringContaining("verrou"));
     expect(vitrines).toEqual(["dar-alia"]);
+  });
+  test("une fermeture notée qui rate se redit au passage suivant, et n'arrête rien (alpha, console N116)", async () => {
+    erreurFermetures = true;
+    const erreurs = mock(() => {});
+    const avant = console.error;
+    console.error = erreurs;
+    try { await viderFiles("heure"); } finally { console.error = avant; }
+    expect(erreurs).toHaveBeenCalledWith("fermetures notées :", expect.stringContaining("verrou"));
+    expect(rpcs.some((r) => r.fn === "demonstrations_rafraichir")).toBe(true);
   });
   test("un raté n'arrête pas les autres files", async () => {
     erreurDemos = true;
