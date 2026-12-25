@@ -4,8 +4,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FeuilleFacture } from "@/components/FeuilleFacture";
 import { montantEnLettres, nombreEnLettres } from "@/lib/en-lettres";
-import { JETON_FACTURE, NUMERO_FACTURE, jourFacture, lienFacture, mentionDite, oteDeLaLigne, phrasePaiement, phraseRendu, sansTva, type ContenuFacture, type DocumentFacture, type PaiementFacture } from "@/lib/factures";
-import { ceQuiManque, messageFacture } from "@/lib/gestion/factures";
+import { JETON_FACTURE, NUMERO_FACTURE, jourFacture, lienFacture, mentionDite, netAPayer, oteDeLaLigne, phrasePaiement, phraseRendu, reglementDepuis, sansTva, timbreEnPlus, type ContenuFacture, type DocumentFacture, type PaiementFacture } from "@/lib/factures";
+import { ceQuiManque, ditTimbre, ditTimbres, messageFacture } from "@/lib/gestion/factures";
 import { t } from "@/lib/i18n";
 import { cheminSansCle, pagePrivee } from "@/lib/page-privee";
 import { documentsOuvrables, phraseFacture, type DocumentDit } from "@/lib/suites";
@@ -40,6 +40,7 @@ describe("la feuille d'une facture, et de son avoir", () => {
     numero: "FA-2026-0001", genre, emise_le: "2026-12-24T10:00:00Z", total_millimes: 24_900, ht_millimes: 20_924, timbre_millimes: 0, client: "Ines", motif: null, jeton: JETON, annulee_par: null, facture: null,
     commande: "DAR-2", avoirs: [], jeton_facture: null,
     contenu: {
+      regles: { timbre: "boutique", mention: "selon_reglement" },
       vendeur: { nom: "Dar", raison_sociale: "Dar SARL", adresse: "Tunis", matricule_fiscal: "1234567A/M/000" }, client: { societe: false, nom: "Ines", matricule_fiscal: null, adresse: null, telephone: null },
       commande: { numero: "DAR-2", cree_le: "2026-12-24T10:00:00Z", livree_le: null, sur_place: true, mode_livraison: "retrait", echange_de },
       lignes: [{ genre: genre === "avoir" ? "avoir" : "article", nom: "Bottes", quantite: 1, prix_millimes: 92_900, remise_millimes: genre === "avoir" ? 0 : 68_000, ...(echange_de ? { rendue_millimes: 68_000 } : {}), taux, ht: 20_924, ttc: 24_900 }],
@@ -102,7 +103,7 @@ describe("ce que la facture dit du paiement", () => {
   // La facture de l'école disait « Payée à la livraison » et, dessous, « Règlement par chèque ou virement » (alpha, clients N078).
   test("la phrase au bas ne redit pas comment la payer quand elle l'est", () => {
     const RIB = "Règlement par chèque ou virement à Khelil Matériaux S.A.R.L. BIAT Sfax, RIB 08 700 0001 (essai).";
-    const bas = (mention: string | null, ...a: Parameters<typeof contenu>) => mentionDite({ genre: "facture", total_millimes: 67_000, contenu: { ...contenu(...a), mention } });
+    const bas = (mention: string | null, ...a: Parameters<typeof contenu>) => mentionDite({ genre: "facture", total_millimes: 67_000, contenu: { ...contenu(...a), regles: { mention: "selon_reglement" }, mention } });
     const reglement = { moyen: "virement" as const, delai: 30, echeance_le: "2027-01-20" };
     // Reste à payer : elle dit comment.
     for (const p of [{}, { mode: "konnect" }, { reglement }, { reglement: { ...reglement, reste_millimes: 7_000 } }, null]) expect(bas(RIB, p)).toBe(RIB);
@@ -139,14 +140,45 @@ describe("ce que la facture dit du paiement", () => {
   test("un avoir en paie une partie, ou tout", () => {
     expect(paie({ paye: true, par_avoir_millimes: 20_000, avoir: "AV12" })).toBe("20,000 TND réglés avec un avoir (AV12). Payée à la livraison.");
     expect(paie({ par_avoir_millimes: 67_000 })).toBe("67,000 TND réglés avec un avoir.");
-    expect(phrasePaiement({ contenu: contenu(null), total_millimes: 67_000 })).toBeNull();
+    expect(phrasePaiement({ contenu: contenu(null), total_millimes: 67_000, timbre_millimes: 0 })).toBeNull();
   });
   test("un échange : la pièce rendue n'est pas une remise, un écart offert en est une", () => {
-    expect(oteDeLaLigne({ remise_millimes: 92_900, rendue_millimes: 68_000 }, true)).toEqual({ rendue: 68_000, remise: 24_900 });
-    // Faite avant qu'on les sépare ; une vente ordinaire ; rien d'ôté.
-    expect(oteDeLaLigne({ remise_millimes: 68_000 }, true)).toEqual({ rendue: 68_000, remise: 0 });
-    expect(oteDeLaLigne({ remise_millimes: 5_000 }, false)).toEqual({ rendue: 0, remise: 5_000 });
-    expect(oteDeLaLigne({}, true)).toEqual({ rendue: 0, remise: 0 });
+    expect(oteDeLaLigne({ remise_millimes: 92_900, rendue_millimes: 68_000 })).toEqual({ rendue: 68_000, remise: 24_900 });
+    // Faite avant qu'on les sépare, elle disait « remise » : elle le dit toujours ; une vente ordinaire ; rien d'ôté.
+    expect(oteDeLaLigne({ remise_millimes: 68_000 })).toEqual({ rendue: 0, remise: 68_000 });
+    expect(oteDeLaLigne({})).toEqual({ rendue: 0, remise: 0 });
+  });
+  // Le 18 janvier elle disait 339,000 ; le 1er mars, 338,000, sous le même numéro (alpha, Nadia N112).
+  test("le timbre : en plus sur une facture d'avant, à la charge de la boutique ensuite", () => {
+    const d = { total_millimes: 338_000, timbre_millimes: 1_000 }, regles = { timbre: "boutique" as const };
+    expect([timbreEnPlus(d), netAPayer(d)]).toEqual([1_000, 339_000]);
+    expect([timbreEnPlus({ ...d, regles }), netAPayer({ ...d, regles })]).toEqual([0, 338_000]);
+    expect(netAPayer({ ...d, contenu: { regles } })).toBe(338_000);
+    // Dans le journal, et dans le résumé du mois.
+    expect([ditTimbre(d), ditTimbre({ ...d, regles }), ditTimbre({ timbre_millimes: 0 })].map((x) => x && clair(x))).toEqual(["+ 1,000 TND de timbre", "timbre 1,000 TND", null]);
+    const mois = (timbre_millimes: number, timbre_en_plus_millimes?: number) => clair(ditTimbres({ timbre_millimes, timbre_en_plus_millimes }));
+    expect(mois(3_000)).toBe("Timbres fiscaux, à votre charge : 3,000 TND.");
+    expect(mois(3_000, 3_000)).toBe("Timbres payés en plus par vos clients : 3,000 TND.");
+    expect(mois(5_000, 3_000)).toBe("Timbres fiscaux : 2,000 TND à votre charge, 3,000 TND payés en plus par vos clients.");
+    expect(ditTimbres({ timbre_millimes: 0 })).toBeNull();
+  });
+  test("où en est son règlement aujourd'hui : à côté de la feuille, et seulement s'il a changé", () => {
+    const r = { moyen: "cheque" as const, delai: 30, echeance_le: null, regle_millimes: 0, reste_millimes: 67_000 };
+    const depuis = (c: ContenuFacture, aujourdhui: DocumentFacture["aujourdhui"], o: Partial<DocumentFacture> = {}) =>
+      clair(reglementDepuis({ genre: "facture", annulee_par: null, contenu: c, total_millimes: 67_000, aujourdhui, ...o })) || null;
+    // Faite avant la livraison : l'échéance est tombée depuis ; un acompte ; réglée.
+    expect(depuis(contenu({ reglement: r }), { payee: false, reglement: { ...r, echeance_le: "2027-02-19" } })).toBe("à régler par chèque, avant le 19 février 2027");
+    expect(depuis(contenu({ reglement: r }), { payee: false, reglement: { ...r, echeance_le: "2027-02-19", regle_millimes: 20_000, reste_millimes: 47_000 } })).toBe("reste 47,000 TND à régler par chèque, avant le 19 février 2027");
+    expect(depuis(contenu({ reglement: r }), { payee: true, reglement: { ...r, regle_millimes: 67_000, reste_millimes: 0 } })).toBe("réglée par chèque");
+    // Rien de neuf ; payée à la porte ; un avoir ; annulée ; la feuille la disait déjà payée ; l'ancienne base ne le dit pas.
+    expect(depuis(contenu({ reglement: r }), { payee: false, reglement: r })).toBeNull();
+    expect(depuis(contenu({}), { payee: true, reglement: null })).toBe("payée");
+    expect(depuis(contenu({}), { payee: false, reglement: null })).toBeNull();
+    expect(depuis(contenu({}), { payee: true, reglement: null }, { genre: "avoir" })).toBeNull();
+    expect(depuis(contenu({}), { payee: true, reglement: null }, { annulee_par: "AV-1" })).toBeNull();
+    expect(depuis(contenu({ paye: true }), { payee: true, reglement: null })).toBeNull();
+    expect(depuis(contenu({ paye: true, reglement: r }), { payee: true, reglement: { ...r, regle_millimes: 67_000, reste_millimes: 0 } })).toBeNull();
+    expect(depuis(contenu({}), undefined)).toBeNull();
   });
   test("un avoir : comment l'argent revient", () => {
     const le = "2026-12-24T23:30:00Z"; // (le 25 à Tunis)
@@ -187,7 +219,7 @@ describe("le document", () => {
     expect(cheminSansCle(`/_b/dar/facture/${JETON}`)).toBe("/_b/dar/facture/…");
   });
   test("le message WhatsApp : ce que c'est, combien (le timbre est à la charge de la boutique), et le lien", () => {
-    const d = { numero: "FA-2026-0005", genre: "facture", commande: "DAR-1", total_millimes: 66_000, timbre_millimes: 1_000 } as Parameters<typeof messageFacture>[0];
+    const d = { numero: "FA-2026-0005", genre: "facture", commande: "DAR-1", total_millimes: 66_000, timbre_millimes: 1_000, regles: { timbre: "boutique" } } as Parameters<typeof messageFacture>[0];
     expect(clair(messageFacture(d, "Atelier Ocre", "https://x.tn/facture/y"))).toBe("Bonjour, voici votre facture FA-2026-0005 d'Atelier Ocre, pour la commande DAR-1 (66,000 TND) :\nhttps://x.tn/facture/y\nVous pouvez l'imprimer ou l'enregistrer en PDF.");
     expect(messageFacture({ ...d, genre: "avoir", numero: "AV-2026-0001" }, "Selma", "x")).toContain("votre avoir AV-2026-0001 de Selma");
     // À échéance : pour quand ; réglée, on ne réclame rien (alpha, Mourad N089).

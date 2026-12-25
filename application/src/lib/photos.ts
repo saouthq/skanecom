@@ -19,6 +19,9 @@ export function urlFichier(chemin: string): string {
   return `${BASE}/${chemin.replace(/^\/+/, "")}`;
 }
 
+/** La largeur du logo pour une hauteur de 1 ; illisible ou absurde : 5, celle d'un nom écrit. */
+export const ratioLogo = (ratio: unknown): number => { const r = Number(ratio); return Number.isFinite(r) && r >= 0.2 && r <= 20 ? r : 5; };
+
 /* Une photo dont le nom porte sa largeur (`kilim-1200.webp`) a une sœur à la
    moitié de cette largeur, à côté (`kilim-600.webp`) : c'est la règle du
    dépôt. Le navigateur choisit alors celle de l'écran — un téléphone ne

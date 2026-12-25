@@ -9,11 +9,11 @@ import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { adresseVitrine } from "@/lib/console/libelles";
 import { clientSession, exigeMembre } from "@/lib/console/session";
-import { NUMERO_FACTURE, jourFacture, lienFacture } from "@/lib/factures";
+import { NUMERO_FACTURE, jourFacture, lienFacture, reglementDepuis } from "@/lib/factures";
 import { messageFacture, type DocumentGere } from "@/lib/gestion/factures";
 import { lienWhatsApp, quand } from "@/lib/gestion/libelles";
 import { FACTURER } from "@/lib/gestion/roles";
-import { urlFichier } from "@/lib/photos";
+import { ratioLogo, urlFichier } from "@/lib/photos";
 import { t } from "@/lib/i18n";
 
 export async function generateMetadata({ params }: { params: Promise<{ facture: string }> }): Promise<Metadata> {
@@ -54,10 +54,11 @@ export default async function PageFacture({ params, searchParams }: {
   if (d.commande !== decodeURIComponent(numero)) redirect(page(d.numero));
   const avoir = d.genre === "avoir";
   const lien = d.vitrine_ouverte ? lienFacture(d.hote ? adresseVitrine(d.hote, hoteConsole) : null, d.jeton) : null;
-  const ratio = Number(theme?.logo_ratio);
+  // Pour une facture d'avant …136200, qui n'a pas gardé le sien.
   const logo = typeof theme?.logo_chemin === "string" && theme.logo_chemin
-    ? { src: urlFichier(theme.logo_chemin), image: theme.logo_mode === "image", ratio: Number.isFinite(ratio) && ratio >= 0.2 && ratio <= 20 ? ratio : 5 }
+    ? { src: urlFichier(theme.logo_chemin), image: theme.logo_mode === "image", ratio: ratioLogo(theme.logo_ratio) }
     : null;
+  const depuis = reglementDepuis(d);
   const autres = avoir ? (d.facture ? [{ numero: d.facture, texte: `Corrige la facture ${d.facture}` }] : [])
     : d.avoirs.map((a) => ({ numero: a.numero, texte: a.numero === d.annulee_par ? `Annulée par l'avoir ${a.numero}` : `Corrigée par l'avoir ${a.numero}, du ${jourFacture(a.emise_le)}` }));
   return (
@@ -71,6 +72,7 @@ export default async function PageFacture({ params, searchParams }: {
         {messages.ok && FAIT[messages.ok] ? <p className="message message-succes bo-message" role="status">{FAIT[messages.ok]}</p> : null}
         {messages.erreur ? <p className="message message-erreur bo-message" role="alert">{messages.erreur}</p> : null}
         {autres.map((a) => <p key={a.numero} className="message bo-message"><span>{a.texte}. <Link href={page(a.numero)}>L&apos;ouvrir</Link></span></p>)}
+        {depuis ? <p className="message bo-message"><span>{t.lienFacture.aujourdhui(depuis)}</span></p> : null}
         {FACTURER.includes(boutique.role) ? (
           <section className="carte dv-envoi ff-envoi" aria-labelledby="t-envoi" id="envoi">
             <div className="carte-tete">

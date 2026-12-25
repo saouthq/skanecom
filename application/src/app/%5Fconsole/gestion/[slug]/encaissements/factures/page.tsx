@@ -7,7 +7,7 @@ import { Dits } from "@/components/console/Dits";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { jourFacture } from "@/lib/factures";
-import { ditEcartTva, type LigneRegistre, type Rapprochement, type RegistreFactures } from "@/lib/gestion/factures";
+import { ditEcartTva, ditTimbre, ditTimbres, type LigneRegistre, type Rapprochement, type RegistreFactures } from "@/lib/gestion/factures";
 import { enNombre } from "@/lib/gestion/mots";
 import { COMPTES, REGLER } from "@/lib/gestion/roles";
 import { duMois, moisDeTva } from "@/lib/gestion/tva-mois";
@@ -106,7 +106,7 @@ export default async function Factures({ params, searchParams }: {
                     <h2 id="t-factures" className="carte-titre-icone"><Icone nom="fichier" /> {resume(f)}</h2>
                     <p>
                       {formatePrix(f.total_millimes)}{f.ht_millimes !== f.total_millimes ? `, dont ${formatePrix(f.total_millimes - f.ht_millimes)} de TVA` : ""}{f.avoirs ? ", avoirs déduits" : ""}.
-                      {f.timbre_millimes ? ` Timbres fiscaux, à votre charge : ${formatePrix(f.timbre_millimes)}.` : ""}
+                      {f.timbre_millimes ? ` ${ditTimbres(f)}` : ""}
                     </p>
                   </div>
                 </div>
@@ -116,9 +116,9 @@ export default async function Factures({ params, searchParams }: {
                       <Link className="lien" href={document(d)}>{d.genre === "avoir" ? "Avoir" : "Facture"} {d.numero}</Link>
                       <Prix millimes={d.genre === "avoir" ? -d.total_millimes : d.total_millimes} />
                       <span className="bo-facture-dit">
-                        {/* Le timbre est à la charge de la boutique : il se lit à part, le montant est celui de la commande. */}
+                        {/* Le timbre se lit à part, le montant est celui de la commande : à la charge de la boutique, ou en plus sur une ancienne facture. */}
                         <Dits dits={[jourFacture(d.emise_le), d.client, d.matricule_fiscal, d.commande,
-                          d.timbre_millimes ? `timbre ${formatePrix(d.timbre_millimes)}` : null,
+                          ditTimbre(d),
                           d.annulee_par ? `annulée par l'avoir ${d.annulee_par}` : d.genre === "avoir" ? `sur la facture ${d.facture}` : null]} />
                       </span>
                     </li>

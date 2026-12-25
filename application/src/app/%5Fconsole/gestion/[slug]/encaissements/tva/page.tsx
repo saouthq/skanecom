@@ -121,7 +121,7 @@ export default async function TvaDuMois({ params, searchParams }: {
                 <li>Un remboursement compte le jour où l&apos;argent est rendu, au taux des articles rapportés.</li>
                 <li>Une remise se partage entre les articles de la commande.{t.livraison.taux !== null ? ` La livraison${t.livraison.ttc ? ` (${formateMontant(t.livraison.ttc)} TND ce mois-ci)` : ""} est comptée à ${libelleTva(t.livraison.taux)}.` : ""}</li>
                 {t.par_avoir ? <li>{formateMontant(t.par_avoir)} TND ont été réglés avec un avoir : ces ventes comptent en entier, l&apos;avoir a été déduit le jour du retour.</li> : null}
-                <li>Le timbre fiscal de vos factures, à votre charge, n&apos;est pas compté ici.</li>
+                <li>Le timbre fiscal de vos factures n&apos;est pas compté ici.</li>
               </ul>
             </details>
           </section>

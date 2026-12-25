@@ -2,9 +2,10 @@ import type { ReactNode } from "react";
 import { Prix } from "./Prix";
 import { Vendeur, type VendeurDevis } from "./FeuilleDevis";
 import { montantEnLettres } from "@/lib/en-lettres";
-import { jourFacture, mentionDite, oteDeLaLigne, phrasePaiement, phraseRendu, sansTva, type DocumentFacture } from "@/lib/factures";
+import { jourFacture, mentionDite, netAPayer, oteDeLaLigne, phrasePaiement, phraseRendu, sansTva, timbreEnPlus, type DocumentFacture } from "@/lib/factures";
 import { t } from "@/lib/i18n";
 import { nomJuridique, numeroLisible } from "@/lib/legal";
+import { ratioLogo, urlFichier } from "@/lib/photos";
 import { formateMontant } from "@/lib/prix";
 import { libelleTva } from "@/lib/tva";
 
@@ -12,7 +13,9 @@ import { libelleTva } from "@/lib/tva";
    LA FEUILLE D'UNE FACTURE, OU D'UN AVOIR — la même au backoffice, sur le lien du
    client et sur le papier (feuille-devis.css) : ce que l'article 18 du Code de la
    TVA demande d'y lire. Rien n'est relu dans la boutique : le document dit ce que
-   la base a figé le jour où il a été fait. Seul le logo est celui d'aujourd'hui.
+   la base a figé le jour où il a été fait, logo compris (celui d'aujourd'hui pour
+   une facture d'avant …136200, qui ne le gardait pas), et avec les règles de ce
+   jour-là : changer un mot ou un montant ici change des factures déjà données.
 
    Une boutique qui ne facture pas la TVA : ni taux ni hors taxe, et aucune
    mention inventée. La sienne s'écrit dans les réglages (facture.mention).
@@ -26,12 +29,14 @@ export function FeuilleFacture({ d, logo = null, bandeau }: { d: DocumentFacture
   // Un avoir partiel : une ligne par taux, sans quantité ni prix.
   const detaille = lignes.some((l) => l.genre !== "avoir");
   const mention = mentionDite(d);
+  const enPlus = timbreEnPlus(d);
+  const duJour = v.logo === undefined ? logo : v.logo && { src: urlFichier(v.logo.chemin), image: v.logo.mode === "image", ratio: ratioLogo(v.logo.ratio) };
   const paiement = avoir ? phraseRendu(d.contenu.rendu, d.total_millimes) : phrasePaiement(d);
   return (
     <article className="fd ff" aria-label={x.titreNumero(d.genre, d.numero)} data-detaille={detaille ? "" : undefined}>
       {bandeau ? <p className="fd-bandeau">{bandeau}</p> : null}
       <header className="fd-tete">
-        <Vendeur vendeur={{ nom: v.nom, raison: nomJuridique({ raisonSociale: v.raison_sociale, forme: v.forme_juridique ?? null }), adresse: v.adresse, telephone: v.telephone ?? null, email: v.email ?? null, matricule: v.matricule_fiscal, rne: v.rne && !v.matricule_fiscal?.startsWith(v.rne) ? v.rne : null, logo }} />
+        <Vendeur vendeur={{ nom: v.nom, raison: nomJuridique({ raisonSociale: v.raison_sociale, forme: v.forme_juridique ?? null }), adresse: v.adresse, telephone: v.telephone ?? null, email: v.email ?? null, matricule: v.matricule_fiscal, rne: v.rne && !v.matricule_fiscal?.startsWith(v.rne) ? v.rne : null, logo: duJour }} />
         <div className="fd-ref">
           <p className="fd-titre">{avoir ? x.avoir : x.facture}</p>
           <p className="fd-num">{d.numero}</p>
@@ -63,7 +68,7 @@ export function FeuilleFacture({ d, logo = null, bandeau }: { d: DocumentFacture
         </thead>
         <tbody>
           {lignes.map((l, i) => {
-            const ote = oteDeLaLigne(l, Boolean(c.echange_de));
+            const ote = oteDeLaLigne(l);
             const tva = nu || l.taux === null ? null : `${x.tva} ${libelleTva(l.taux)} · ${x.totalLigneHt} ${formateMontant(l.ht)}`;
             return (
               <tr key={i}>
@@ -94,14 +99,14 @@ export function FeuilleFacture({ d, logo = null, bandeau }: { d: DocumentFacture
         <div className="fd-total"><dt>{avoir ? x.totalAvoir : nu ? x.total : x.totalTtc}</dt><dd><Prix millimes={d.total_millimes} /></dd></div>
         {d.timbre_millimes ? (
           <>
-            <div><dt>{x.timbre}</dt><dd><Prix millimes={d.timbre_millimes} /></dd></div>
-            <div className="ff-net"><dt>{x.net}</dt><dd><Prix millimes={d.total_millimes} /></dd></div>
+            <div><dt>{enPlus ? x.timbreEnPlus : x.timbre}</dt><dd><Prix millimes={d.timbre_millimes} /></dd></div>
+            <div className="ff-net"><dt>{enPlus ? x.avecTimbre : x.net}</dt><dd><Prix millimes={netAPayer(d)} /></dd></div>
           </>
         ) : null}
       </dl>
 
       <div className="ff-bas">
-        <p>{x.arretee(d.genre, montantEnLettres(d.total_millimes))}</p>
+        <p>{x.arretee(d.genre, montantEnLettres(netAPayer(d)))}</p>
         {paiement ? <p className="ff-paiement">{paiement}</p> : null}
         {!avoir && c.echange_de ? <p>{x.echange(c.echange_de)}</p> : null}
         {!avoir && c.code_promo ? <p>{x.code(c.code_promo)}</p> : null}

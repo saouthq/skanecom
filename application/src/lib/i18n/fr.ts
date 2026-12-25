@@ -2023,6 +2023,9 @@ export const fr = {
     // La boutique le prend sur elle : le client paie le total de sa commande, partout le même (alpha, Nadia N094).
     timbre: "Timbre fiscal, à notre charge",
     net: "Net à payer",
+    // Une facture d'avant cette règle l'ajoutait : elle se relit telle qu'elle a été donnée (alpha, Nadia N112).
+    timbreEnPlus: "Timbre fiscal",
+    avecTimbre: "Total avec le timbre",
     arretee: (genre: "facture" | "avoir", lettres: string) => (genre === "avoir" ? `Arrêté le présent avoir à la somme de : ${lettres}.` : `Arrêtée la présente facture à la somme de : ${lettres}.`),
     motif: (motif: string) => `Motif : ${motif}.`,
     code: (code: string) => `Remise du code ${code}.`,
@@ -2063,6 +2066,7 @@ export const fr = {
     chapo: "Pour la garder, imprimez-la ou enregistrez-la en PDF depuis la fenêtre d'impression.",
     chapoAvoir: "Il corrige une facture : gardez-les ensemble.",
     annulee: (numero: string) => `Cette facture est annulée par l'avoir ${numero}.`,
+    aujourdhui: (dit: string) => `Où en est son règlement aujourd'hui : ${dit}. La feuille garde ce qui était vrai le jour de la facture.`,
     voirAvoir: (numero: string) => `Lire l'avoir ${numero}`,
     voirFacture: (numero: string) => `Lire la facture ${numero}`,
     imprimer: "Imprimer",
@@ -2141,6 +2145,9 @@ export const fr = {
     totalSansTva: "Total",
     net: "Net à payer",
     timbre: "Timbre fiscal, à notre charge",
+    // Les factures d'avant cette règle (feuilleFacture.timbreEnPlus).
+    totalTimbre: "Total avec le timbre",
+    timbreEnPlus: "Timbre fiscal",
     bouton: (genre: "facture" | "avoir") => (genre === "avoir" ? "Ouvrir l'avoir" : "Ouvrir la facture"),
     lien: "Gardez ce lien pour vous : qui l'a peut lire ce document.",
     raison: (boutique: string) => `Vous recevez cet e-mail parce que ${boutique} vous a fait une facture.`,
