@@ -20,6 +20,7 @@ import { envoyerFacture } from "@/lib/courriels/factures";
 import { NUMERO_FACTURE } from "@/lib/factures";
 import { FACTURER } from "@/lib/gestion/roles";
 import { annuleeFaite } from "@/lib/gestion/annuler-partie";
+import { arriveDepuis, type AvantDePartir } from "@/lib/gestion/avant-de-partir";
 import { messageParti, pourquoiPas, reponseFaite } from "@/lib/gestion/demandes-suivi";
 
 /* ============================================================================
@@ -77,13 +78,18 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       ({ error: erreur } = await sb.rpc("gestion_annuler_partie", { ...base, p_statut_attendu: statut, p_cause: texte("cause"), p_colis: texte("colis"), p_motif: texte("motif") }));
       fait = annuleeFaite(texte("colis"));
       break;
-    case "expedier":
+    case "expedier": {
+      // Un message arrivé pendant que l'écran était ouvert : rien ne part sans qu'on l'ait lu (…_avant_de_partir ; clients N072).
+      const { data: avant } = await sb.rpc("gestion_avant_de_partir", { p_boutique_id: boutique.boutique_id, p_numeros: [numero] });
+      const depuis = arriveDepuis((avant ?? []) as AvantDePartir[], f.getAll("vu").map(String));
+      if (depuis) return versAvecErreur(fiche, depuis);
       ({ error: erreur } = await sb.rpc("gestion_expedier", {
         ...base, p_statut_attendu: statut, p_transporteur: texte("transporteur"), p_numero_suivi: texte("suivi"),
         // Des pièces sont encore dans un autre magasin : deux colis, l'équipe l'a choisi (…_envois_entre_magasins).
         p_sans_attendre: texte("sans_attendre") === "1",
       }));
       break;
+    }
     case "pieces-arrivees":
       // Les pièces venues d'un autre magasin sont là : la commande peut se préparer.
       ({ error: erreur } = await sb.rpc("gestion_pieces_arrivees", base));

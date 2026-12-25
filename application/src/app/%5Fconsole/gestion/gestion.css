@@ -392,6 +392,16 @@
 /* Ce que la boutique dit au livreur : la même note, sans l'ambre du client. */
 .bo-consigne { background: var(--ui-survol); color: var(--ui-texte); overflow-wrap: anywhere; }
 .bo-note-client strong { display: block; font-weight: 600; margin-block-end: .125rem; }
+/* Avant de partir : ce que le client a écrit, au-dessus du bouton qui expédie (clients N072). Calme quand un appel est déjà noté. */
+.bo-avant { display: grid; gap: .625rem; margin: .875rem 0 0; padding: .75rem .875rem; border-radius: 10px; background: var(--ui-ambre-fond); color: #78350F; font-size: .875rem; line-height: 1.45; list-style: none; }
+.bo-avant[data-calme] { background: var(--ui-survol); color: var(--ui-texte-2); }
+.bo-avant p { margin: 0; }
+.bo-avant b { font-weight: 600; }
+.bo-avant blockquote { margin: .125rem 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+.bo-avant .lien { display: inline-block; margin-block-start: .25rem; color: inherit; text-decoration: underline; }
+.bo-lot-avant { flex: 1 0 100%; margin: 0; max-block-size: 38vh; overflow-y: auto; overscroll-behavior: contain; font-size: .8125rem; }
+.bo-lot-avant q { display: block; overflow-wrap: anywhere; }
+.bo-lot-avant .bo-numero { font-weight: 400; color: inherit; opacity: .8; }
 .bo-role { margin-block-start: .875rem; }
 
 /* La barre d'appel du téléphone, collée en bas de l'écran. */

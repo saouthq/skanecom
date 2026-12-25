@@ -4,6 +4,8 @@ import { ModifierAdresse } from "./ModifierAdresse";
 import { ModifierContact } from "./ModifierContact";
 import { CarteEchange, EchangesFaits } from "./Echanges";
 import { AnnulerPartie } from "./AnnulerPartie";
+import { AvantDePartir, Vus } from "../AvantDePartir";
+import { attendEncore, type AvantDePartir as Avant } from "@/lib/gestion/avant-de-partir";
 import { CaseReponse, DemandesClient, EcrireAuClient, PrevenirClient, type DemandeLue } from "./Suites";
 import { CarteFacture, type EtatFacturation } from "./Facture";
 import { messageModifiee, messageReponse, type EtatSujet, type Prevenir, type ProchainAppel } from "@/lib/gestion/prevenir";
@@ -498,6 +500,12 @@ export default async function FicheCommande({
   const { data: transporteurRegle } = f.statut === "confirmee" && !f.transporteur
     ? await sb.from("reglages").select("valeur").eq("boutique_id", boutique.boutique_id).eq("cle", "livraison.transporteur").maybeSingle()
     : { data: null };
+  // Avant de partir : un message que personne n'a lu, l'appel qu'il a demandé (…_avant_de_partir ; clients N072).
+  const { data: ap } = f.statut === "confirmee" && EXPEDIER.includes(boutique.role)
+    ? await sb.rpc("gestion_avant_de_partir", { p_boutique_id: boutique.boutique_id, p_numeros: [f.numero] })
+    : { data: null };
+  const avantDePartir = (ap ?? []) as Avant[];
+  const quandMeme = avantDePartir.some(attendEncore);
   const transporteurParDefaut = typeof transporteurRegle?.valeur === "string" ? transporteurRegle.valeur : "";
   // Le transporteur connecté (migration 125700) : « Créer le colis » chez lui.
   const { data: tb } = f.statut === "confirmee" ? await sb.rpc("gestion_transporteur_branche", { p_boutique_id: boutique.boutique_id }) : { data: null };
@@ -1113,11 +1121,13 @@ export default async function FicheCommande({
                   retirer au magasin{f.retrait ? ` (${f.retrait.nom ?? f.retrait.ville})` : ""}. Pas de transporteur, pas de bordereau.
                 </p>
                 {piecesAttendues}
+                <AvantDePartir dits={avantDePartir} maintenant={maintenant} versDemande={demandes.length > 0} />
                 {peut(role, EXPEDIER) ? (
                   <form action={action} method="post" className="bo-boutons">
                     <input type="hidden" name="action" value="expedier" />
+                    <Vus dits={avantDePartir} />
                     <input type="hidden" name="statut" value={f.statut} />
-                    <button type="submit" className="btn btn-primaire" disabled={attend !== null}><Icone nom="boutique" /> Prête au retrait</button>
+                    <button type="submit" className="btn btn-primaire" disabled={attend !== null}><Icone nom="boutique" /> {quandMeme ? "Prête au retrait quand même" : "Prête au retrait"}</button>
                   </form>
                 ) : (
                   <p className="bo-action-aide">La préparation revient au propriétaire, à l&apos;administrateur ou à la préparation.</p>
@@ -1213,6 +1223,7 @@ export default async function FicheCommande({
                   Confirmée {f.confirmee_le ? quand(f.confirmee_le, maintenant) : ""}. Préparez les articles ci-dessous, puis remettez le colis au livreur.
                 </p>
                 {piecesAttendues}
+                <AvantDePartir dits={avantDePartir} maintenant={maintenant} versDemande={demandes.length > 0} />
                 {peut(role, EXPEDIER) && transporteurBranche && TRANSPORTEURS[transporteurBranche as CodeTransporteur]?.relie && !f.numero_suivi ? (
                   /* Un transporteur connecté (Réglages → Livraison) : le colis se crée chez lui, le suivi revient tout seul. */
                   <form action={`/gestion/${slug}/commandes/${encodeURIComponent(f.numero)}/colis`} method="post" className="bo-colis">
@@ -1224,6 +1235,7 @@ export default async function FicheCommande({
                 {peut(role, EXPEDIER) ? (
                   <form action={action} method="post" className="bo-formulaire">
                     <input type="hidden" name="action" value="expedier" />
+                    <Vus dits={avantDePartir} />
                     <input type="hidden" name="statut" value={f.statut} />
                     {attend ? <input type="hidden" name="sans_attendre" value="1" /> : null}
                     <div className="deux-colonnes">
@@ -1244,7 +1256,7 @@ export default async function FicheCommande({
                     </div>
                     <div className="bo-boutons">
                       {/* Deux magasins peuvent faire deux colis : on peut l'expédier sans attendre, en le disant. */}
-                      <button type="submit" className={attend ? "btn btn-second" : "btn btn-primaire"}><Icone nom="camion" /> {attend ? "Expédier en deux colis, sans attendre" : "Marquer expédiée"}</button>
+                      <button type="submit" className={attend ? "btn btn-second" : "btn btn-primaire"}><Icone nom="camion" /> {attend ? "Expédier en deux colis, sans attendre" : quandMeme ? "Marquer expédiée quand même" : "Marquer expédiée"}</button>
                       <Link href={`/gestion/${slug}/bordereaux?n=${encodeURIComponent(f.numero)}`} className="btn btn-second">
                         <Icone nom="fichier" /> Imprimer le bordereau
                       </Link>

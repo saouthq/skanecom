@@ -1,0 +1,56 @@
+import { describe, expect, test } from "bun:test";
+import { arriveDepuis, attendEncore, debut, phraseAvant, type AvantDePartir } from "@/lib/gestion/avant-de-partir";
+
+/* Avant d'expédier (alpha, clients N072) : Mongi avait posé une question, Karim demandé un appel, et leurs colis
+   étaient partis sans un mot. L'écran le dit au-dessus du bouton, sans rien bloquer. */
+
+const LE_8 = new Date("2027-02-08T09:00:00Z");
+const x = (de: Partial<AvantDePartir>): AvantDePartir => ({
+  numero: "CHE-2027-00049", nom: "Mongi Ferjani", cle: "d1", genre: "message", message: "Puis-je ouvrir le paquet avant de payer ?", le: "2027-02-08T08:21:00Z",
+  appele_le: null, repondu_le: null, au_livreur: false, ...de,
+});
+const karim = (de: Partial<AvantDePartir> = {}) => x({ numero: "CHE-2027-00048", nom: "Karim", cle: "appel:CHE-2027-00048", genre: "appel", message: "Appelez-moi.", ...de });
+const lit = (a: AvantDePartir) => phraseAvant(a, LE_8).replace(/[\u00a0\u202f]/g, " ");
+
+describe("phraseAvant — qui, et ce qui attend", () => {
+  test("ce qu'il a écrit, et que personne n'a lu", () => {
+    expect(lit(x({}))).toBe("Mongi vous a écrit, et personne ne lui a répondu.");
+    expect(lit(x({ genre: "relance" }))).toBe("Mongi vous a écrit, et personne ne lui a répondu.");
+    expect(lit(x({ genre: "a_annuler" }))).toBe("Mongi demande d'annuler cette commande.");
+    expect(lit(x({ genre: "a_corriger" }))).toBe("Mongi demande de corriger cette commande : rien n'est encore changé.");
+    expect(lit(x({ genre: "correction" }))).toBe("Mongi a corrigé sa commande : vérifiez l'étiquette du colis.");
+  });
+  test("l'appel demandé, et ce qui a été noté depuis", () => {
+    expect(lit(karim())).toBe("Karim a demandé qu'on l'appelle. Aucun appel n'est noté depuis.");
+    expect(lit(karim({ appele_le: "2027-02-08T08:17:00Z" }))).toBe("Karim a demandé qu'on l'appelle. Appel noté aujourd'hui à 09:17.");
+    expect(lit(karim({ repondu_le: "2027-02-07T08:17:00Z" }))).toBe("Karim a demandé qu'on l'appelle. Vous lui avez répondu par écrit hier à 09:17.");
+    expect(lit(karim({ au_livreur: true }))).toBe("Karim a demandé qu'on l'appelle. C'est dit au livreur, sur l'étiquette.");
+  });
+});
+
+describe("attendEncore — le bouton dit « quand même »", () => {
+  test("un message ouvert, un appel que personne n'a noté ; pas ce qui est fait", () => {
+    expect([x({}), karim(), karim({ appele_le: "2027-02-08T08:17:00Z" }), karim({ repondu_le: "2027-02-08T08:17:00Z" }), karim({ au_livreur: true })].map(attendEncore)).toEqual([true, true, false, false, false]);
+  });
+});
+
+describe("arriveDepuis — un message arrivé pendant que l'écran était ouvert", () => {
+  test("montré, ou déjà fait : rien à dire", () => {
+    expect(arriveDepuis([], [])).toBeNull();
+    expect(arriveDepuis([x({}), karim({ appele_le: "2027-02-08T08:17:00Z" })], ["d1"])).toBeNull();
+  });
+  test("un, deux, cinq clients", () => {
+    expect(arriveDepuis([x({})], [])).toBe("Rien n'est parti : Mongi Ferjani (CHE-2027-00049) vient d'écrire. Lisez son message, puis recommencez.");
+    expect(arriveDepuis([x({}), x({ cle: "d2" }), karim()], [])).toBe("Rien n'est parti : Mongi Ferjani (CHE-2027-00049), Karim (CHE-2027-00048) viennent d'écrire. Lisez leurs messages, puis recommencez.");
+    const cinq = ["1", "2", "3", "4", "5"].map((n) => x({ numero: n, nom: `C${n}`, cle: n }));
+    expect(arriveDepuis(cinq, [])).toContain("C1 (1), C2 (2), C3 (3) et 2 autres viennent");
+    expect(arriveDepuis(cinq.slice(1), [])).toContain("et 1 autre viennent");
+  });
+});
+
+describe("debut — le début d'un long message, coupé entre deux mots", () => {
+  test("court, entier ; long, coupé", () => {
+    expect(debut("Bonjour")).toBe("Bonjour");
+    expect(debut("Bonjour, je voudrais une robe", 15)).toBe("Bonjour, je…");
+  });
+});
