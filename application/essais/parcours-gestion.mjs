@@ -2434,7 +2434,11 @@ if (section("3")) {
     const ctxD = await navigateur.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "fr-FR" });
     const d = await ctxD.newPage();
     t.espion(d, "prix-telephone", attendue);
+    // La double authentification enregistrée en section 2 se retire : elle est de nouveau proposée, et cette scène n'en parle pas.
+    await sansDoubleAuthentification("gerant@maymar.test");
     await connexion(d, "gerant@maymar.test", true);
+    await d.waitForURL(/double-authentification/, { timeout: 15000 });
+    await d.getByRole("button", { name: "Plus tard" }).tap();
     await entre(d, "maymar");
     await d.goto(new URL(page.url()).origin + new URL(page.url()).pathname, { waitUntil: "networkidle" });
     const total = () => d.locator(".bo-totaux .bo-total dd").innerText().then((x) => x.replace(/\s+/g, " "));
@@ -2446,10 +2450,11 @@ if (section("3")) {
       await voir.tap();
       await d.locator(".bo-modif-total").waitFor();
     };
-    const enregistre = async () => {
+    // L'éditeur se ferme avant que la fiche se relise : c'est son total qui dit qu'elle est à jour, la deuxième fois aussi
+    // (l'adresse porte déjà « modifiée »).
+    const enregistre = async (attendu) => {
       await d.getByRole("button", { name: "Enregistrer la modification" }).tap();
-      await d.locator(".bo-modif").waitFor({ state: "detached" });
-      await d.waitForLoadState("networkidle");
+      await d.locator(".bo-totaux .bo-total dd", { hasText: attendu }).waitFor({ timeout: 15000 });
     };
     await d.getByRole("button", { name: "Modifier les articles ou le prix" }).tap();
     verifie(await voir.isDisabled(), "rien de changé : rien à chiffrer");
@@ -2461,12 +2466,12 @@ if (section("3")) {
     verifie(await d.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "rien ne déborde au téléphone");
     await d.getByLabel(/^Remise accordée/).scrollIntoViewIfNeeded();
     await capture(d, "gestion-telephone-ajuster");
-    await enregistre();
+    await enregistre(vu.match(/→ (\S+)/)[1]);
     const journal = (await d.locator(".bo-journal").innerText()).replace(/\s+/g, " ");
     verifie(/livraison offerte, remise de 5,000/.test(journal), "l'historique le dit, avant et après");
     await d.getByRole("button", { name: "Modifier les articles ou le prix" }).tap();
     await change(false, "");
-    await enregistre();
+    await enregistre(depart.split(" ")[0]);
     verifie(await total() === depart, `les deux retirées, le prix revient : ${await total()}`);
     await ctxD.close();
     await page.reload({ waitUntil: "networkidle" });
