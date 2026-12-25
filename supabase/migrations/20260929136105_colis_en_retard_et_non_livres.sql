@@ -130,7 +130,7 @@ begin
   select * into v_z from public.confirmations z
    where z.boutique_id = p_c.boutique_id and z.commande_id = p_c.id and z.resultat = 'confirmee' order by z.created_at desc limit 1;
   if v_z.id is not null then return jsonb_build_object('par', v_z.canal, 'le', v_z.created_at); end if;
-  if p_c.statut = 'expediee' and private.reglage(p_c.boutique_id, 'commande.mode_confirmation') #>> '{}' = 'telephonique' then
+  if p_c.statut = 'expediee' and p_c.expediee_at is not null and private.reglage(p_c.boutique_id, 'commande.mode_confirmation') #>> '{}' = 'telephonique' then
     return jsonb_build_object('par', null, 'le', p_c.expediee_at);
   end if;
   return null;

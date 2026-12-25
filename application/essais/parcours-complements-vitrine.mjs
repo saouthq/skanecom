@@ -1002,12 +1002,12 @@ console.log("\n== 9. Une boutique fermée, puis suspendue : la joindre, suivre s
       with b as (insert into plateforme.boutiques (slug, nom, statut) values ('${SLUG}', 'Atelier Nour', 'fermee') returning id),
       d as (insert into plateforme.domaines (hote, boutique_id, type, principal) select '${HOTE_F}', id, 'sous_domaine', true from b returning 1),
       r as (insert into public.reglages (boutique_id, cle, valeur) select id, x.cle, x.valeur::jsonb from b,
-              (values ('contact.telephone', '"71 340 200"'), ('contact.whatsapp', '"21671340200"'), ('legal.email', '"bonjour@atelier-nour.exemple.tn"')) x(cle, valeur) returning 1),
+              (values ('contact.telephone', '"71 340 200"'), ('contact.whatsapp', '"21671340200"'), ('legal.email', '"bonjour@atelier-nour.exemple.tn"'), ('livraison.delai_ailleurs', '"2-4"')) x(cle, valeur) returning 1),
       c as (insert into public.commandes (boutique_id, numero, contact_nom, contact_telephone, sous_total_millimes, frais_livraison_millimes, total_millimes,
-                                          statut, transporteur, numero_suivi, livraison_ligne1, livraison_ville, livraison_gouvernorat)
-              select id, '${NUMERO}', 'Sonia Ayari', '+216${TEL_CLIENTE}', 118000, 7000, 125000, 'expediee', 'Aramex', 'TN${horloge}9',
+                                          statut, created_at, expediee_at, transporteur, numero_suivi, livraison_ligne1, livraison_ville, livraison_gouvernorat)
+              select id, '${NUMERO}', 'Sonia Ayari', '+216${TEL_CLIENTE}', 118000, 7000, 125000, 'expediee', now() - interval '21 days', now() - interval '20 days', 'Aramex', 'TN${horloge}9',
                      '3 rue Ibn Khaldoun', 'Sousse', 'sousse' from b returning 1)
-      select id from b where (select count(*) from d) = 1 and (select count(*) from r) = 3 and (select count(*) from c) = 1`);
+      select id from b where (select count(*) from d) = 1 and (select count(*) from r) = 4 and (select count(*) from c) = 1`);
     verifie(/^[0-9a-f-]{36}$/.test(boutiqueId), `la boutique fermée est posée (${SLUG})`);
   });
 
@@ -1049,11 +1049,21 @@ console.log("\n== 9. Une boutique fermée, puis suspendue : la joindre, suivre s
     await touche(page, page.getByRole("button", { name: "Prévenir la boutique" }));
     const recu = await attend(async () => sql(`select count(*) from public.commande_demandes where boutique_id = '${boutiqueId}' and genre = 'retard' and message = 'Le colis est-il bien parti ?'`) === "1", 8000);
     verifie(recu, "son message arrive à la boutique");
+    // Parti il y a vingt jours, promis en deux à quatre jours : le retard se lit, et le client peut dire qu'il n'en veut plus (alpha, clients N071).
+    verifie(/Ce colis devait arriver le .+ : il est en retard\./.test(await page.locator("[data-retard]").first().innerText()), "la date annoncée reste, et le retard est dit");
+    await touche(page, page.getByRole("button", { name: "Je n'en veux plus" }));
+    await capture(page, "cv-colis-en-retard-plus-voulu");
+    await touche(page, page.getByRole("button", { name: "Le dire à la boutique" }));
+    const plusVoulu = await attend(async () => sql(`select count(*) from public.commande_demandes where boutique_id = '${boutiqueId}' and genre = 'plus_voulue' and traitee_le is null`) === "1", 8000);
+    verifie(plusVoulu, "« Je n'en veux plus » : la boutique l'apprend, la commande n'est pas annulée toute seule");
+    await page.getByText(/vous avez dit que vous n'en voulez plus/).first().waitFor({ timeout: 8000 });
+    verifie(sql(`select statut from public.commandes where boutique_id = '${boutiqueId}'`) === "expediee", "elle reste « Expédiée » : c'est la boutique qui arrête le livreur");
+    await capture(page, "cv-colis-plus-voulu-dit");
   });
 
   await etape("le compte s'ouvre ; commander, jamais", async () => {
     await touche(page, page.getByRole("link", { name: "Mon compte" }));
-    await page.waitForURL(/\/compte/);
+    await page.getByRole("button", { name: "Recevoir le code" }).waitFor({ timeout: 8000 });
     verifie(await page.getByRole("heading", { name: "Atelier Nour a fermé" }).count() === 1 && (await page.locator("main").innerText()).includes("si vous avez déjà commandé ici"),
       "la connexion reste, et dit à qui part un code");
     await capture(page, "cv-boutique-fermee-compte");
