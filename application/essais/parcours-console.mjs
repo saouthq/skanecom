@@ -2593,7 +2593,10 @@ await etape("les erreurs de l'application : une erreur d'essai, l'écran en fran
   verifie((await carte.locator(".et-tete .ui-etat").innerText()) === "À regarder", "la carte passe « À regarder »");
   await capture(page, "console-erreurs", true);
   await page.goto(`${CONSOLE}/`, { waitUntil: "networkidle" });
-  verifie((await page.locator("main").innerText()).includes("une erreur de la console ces 24 heures"),
+  // Les signaux de la plateforme tiennent sur une ligne, le reste replié (alpha, console N125).
+  const plateforme = page.locator(".pl-vigilance-liste > li", { hasText: "Plateforme" });
+  if (await plateforme.locator(".pl-autres > summary").count()) await clic(page, plateforme.locator(".pl-autres > summary"));
+  verifie(/une erreur de la console ces 24 heures/i.test(await plateforme.innerText()),
     "« À surveiller » le dit : une erreur de la console ces 24 heures");
   await page.goto(`${CONSOLE}/etat#t-erreurs`, { waitUntil: "networkidle" });
   // Réglée, au clavier.

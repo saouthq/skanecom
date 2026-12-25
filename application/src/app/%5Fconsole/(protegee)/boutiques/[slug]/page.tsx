@@ -100,8 +100,8 @@ export default async function FicheBoutique({ params, searchParams }: {
     lecture("console_surveillance", { p_acteur: user.id }),
     // Ses domaines à lui, chez Cloudflare : branchés, ou ce qu'il reste à poser.
     clientService().rpc("console_branchements", { p_acteur: user.id, p_boutique_id: b.id }),
-    // Ses conditions de service acceptées, ou non ; ses erreurs de l'application ces 24 heures.
-    lecture("console_conditions_etat", { p_acteur: user.id }),
+    // Ses conditions de service acceptées, ou non (une démonstration n'en a pas à accepter) ; ses erreurs de l'application ces 24 heures.
+    b.demonstration ? Promise.resolve({ data: null }) : lecture("console_conditions_etat", { p_acteur: user.id }),
     lecture("console_erreurs_etat", { p_acteur: user.id }),
     lecture("console_maintenance", { p_acteur: user.id }),
     // Fermée : la date promise pour ses données ; fermée ou suspendue : ce que ses clients attendent encore.

@@ -252,6 +252,8 @@ jobs:
       - name: Journal de la vitrine en cas d'échec
         if: failure()
         run: |
-          grep -v "Workers Response Store" .outils/vitrine.log | grep -n -i -B3 -A15 -E "error|exception| 500 " | tail -200 || true
+          grep -v "Workers Response Store" .outils/vitrine.log | grep -v " /_next/static/" | grep -n -i -B3 -A15 -E "error|exception| 500 " | tail -200 || true
+          echo "---- erreurs notées par l'application (État technique) ----"
+          PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -d skanecom -x -c "select * from plateforme.erreurs order by 1 desc limit 20" || true
           echo "---- fin du journal ----"
           tail -60 .outils/vitrine.log || true

@@ -477,6 +477,12 @@ if (section("2")) {
   });
 
   await etape("expédier, puis livrée", async () => {
+    // Commandée il y a quelques heures : le soir, c'est encore aujourd'hui. On la vieillit de deux jours, pour pouvoir la dire livrée avant.
+    const service = { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? "", authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY ?? ""}`, "content-type": "application/json" };
+    const elle = `${process.env.RELAIS ?? "http://127.0.0.1:54321"}/rest/v1/commandes?boutique_id=eq.00000000-0000-4000-8000-000000000001&numero=eq.${num(8)}`;
+    const [d] = await (await fetch(`${elle}&select=created_at,confirmee_at`, { headers: service })).json();
+    const avant = (x) => x && new Date(Date.parse(x) - 2 * 86_400_000).toISOString();
+    await fetch(elle, { method: "PATCH", headers: service, body: JSON.stringify({ created_at: avant(d.created_at), confirmee_at: avant(d.confirmee_at) }) });
     await ouvre(page, 8);
     await clic(page, page.locator("#suivi"));
     await tape(page, "TN77001");
@@ -3811,7 +3817,7 @@ if (section("5")) {
     await pose("commande_demandes", { boutique_id: QUINC, commande_id: c.id, genre: "message", voie: "suivi", message: "Dites au livreur d'appeler avant, le portail est bleu." });
     await page.goto(`${C}/gestion/quincaillerie-demo/commandes/${c.numero}`, { waitUntil: "networkidle" });
     const avant = (await page.locator(".bo-avant").innerText()).replace(/\s+/g, " ");
-    verifie(/Slim vous a écrit/.test(avant) && /Lui répondre revient à qui confirme les commandes/.test(avant) && await page.locator(".bo-avant a").count() === 0, `au-dessus du bouton : « ${avant} »`);
+    verifie(/Au suivi, sans se connecter, on vous a écrit, .+ appelez Slim avant/.test(avant) && /Lui répondre revient à qui confirme les commandes/.test(avant) && await page.locator(".bo-avant a").count() === 0, `au-dessus du bouton : « ${avant} »`);
     verifie(await page.getByText("C'est vu", { exact: false }).count() === 0, "et aucun lien vers une réponse qu'il ne peut pas donner");
     await capture(page, "gestion-preparateur-message", true);
   });
@@ -4259,7 +4265,7 @@ if (section("6")) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${C}/gestion/dar-alia/reglages/commandes`, { waitUntil: "networkidle" });
     const commandes = page.locator("section:has(#t-commandes)");
-    const statut = () => page.getByRole("status").first().innerText().catch(() => "");
+    const statut = () => page.getByRole("status").filter({ hasText: /\S/ }).first().innerText().catch(() => "");
     verifie(await commandes.getByLabel("Une boutique en ligne").isChecked(), "au départ : une boutique en ligne");
     // Un réglage rare : sous « Le site et l'achat », qui dit déjà où il en est.
     await clic(page, commandes.locator(".rg-rare > summary", { hasText: "Le site et l'achat" }));
@@ -4292,7 +4298,7 @@ if (section("6")) {
   await etape("le « + » des cartes : coupé puis rallumé au backoffice, la vitrine suit aussitôt", async () => {
     await page.goto(`${C}/gestion/dar-alia/reglages/vitrine`, { waitUntil: "networkidle" });
     const vitrine = page.locator("section:has(#t-vitrine)");
-    const statut = () => page.getByRole("status").first().innerText().catch(() => "");
+    const statut = () => page.getByRole("status").filter({ hasText: /\S/ }).first().innerText().catch(() => "");
     const caseAjout = vitrine.getByRole("checkbox", { name: /Ajouter au panier depuis la carte/ });
     verifie(await caseAjout.isChecked(), "« Ajouter au panier depuis la carte » : allumé chez Dar Alia");
     const plusDeLaVitrine = async () => {
@@ -4315,7 +4321,7 @@ if (section("6")) {
   await etape("la recherche en phrase : allumée puis coupée au backoffice, la vitrine suit aussitôt", async () => {
     await page.goto(`${C}/gestion/dar-alia/reglages/vitrine`, { waitUntil: "networkidle" });
     const vitrine = page.locator("section:has(#t-vitrine)");
-    const statut = () => page.getByRole("status").first().innerText().catch(() => "");
+    const statut = () => page.getByRole("status").filter({ hasText: /\S/ }).first().innerText().catch(() => "");
     const casePhrase = vitrine.getByRole("checkbox", { name: /Recherche en phrase/ });
     verifie(!(await casePhrase.isChecked()), "« Recherche en phrase » : coupée par défaut chez Dar Alia");
     const compris = async () => {

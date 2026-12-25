@@ -211,7 +211,7 @@ export default async function PageAbonnement({ params, searchParams }: {
             ) : null}
             {f ? (
               <div className="carte-pied ab-pied">
-                <p className="aide">{a.payer ? "Le PDF d'une facture n'arrive pas encore tout seul : demandez-le, SkanEcom le joint sur cette page. Une question ? Écrivez à SkanEcom." : "Pour régler une facture, en recevoir une copie ou poser une question, écrivez à SkanEcom."}</p>
+                <p className="aide">{a.payer ? "Le PDF d'une facture n'arrive pas encore tout seul : demandez-le, SkanEcom le joint sur cette page. Une question ? Écrivez à SkanEcom." : "Le PDF d'une facture n'arrive pas encore tout seul : demandez-le, SkanEcom le joint sur cette page. Pour la régler, ou pour une question, écrivez à SkanEcom."}</p>
                 {ecrire("Facture") ? (
                   <a href={ecrire("Facture")!} className="btn btn-second btn-petit"><Icone nom="courriel" taille={14} /> Écrire à SkanEcom</a>
                 ) : null}
