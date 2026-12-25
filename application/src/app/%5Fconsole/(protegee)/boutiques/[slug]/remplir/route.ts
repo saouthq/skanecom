@@ -15,7 +15,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     });
     if (error) return versAvecErreur(`${retour}#t-catalogue`, error.hint === "demonstration" ? (error.message ?? "") : messageBase(error));
     const r = (data ?? {}) as { produits?: number; variantes?: number; source?: string };
-    const ok = `Catalogue ${r.source ? deNom(r.source) : "de la démonstration"} posé : ${r.produits ?? 0} articles, ${r.variantes ?? 0} déclinaisons, leurs photos et l'accueil. Simulez maintenant son activité, plus bas.`;
+    const ok = `Catalogue ${r.source ? deNom(r.source) : "de la démonstration"} posé : ${r.produits ?? 0} articles, ${r.variantes ?? 0} versions, leurs photos et l'accueil. Simulez maintenant son activité, plus bas.`;
     return vers(`${retour}?${new URLSearchParams({ ok })}#t-catalogue`);
   });
 }

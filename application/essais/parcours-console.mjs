@@ -348,8 +348,26 @@ await etape("les boutiques de démonstration à part : la synthèse ne compte qu
   await page.goto(CONSOLE + "/boutiques/dar-alia", { waitUntil: "networkidle" });
   verifie((await page.locator("h1").first().innerText()).includes("Démonstration"), "sa page le dit, à côté de son statut");
   const carte = page.locator("section:has(#t-demonstration)");
-  await envoie(page, carte.getByRole("button", { name: "C'est une boutique cliente" }));
-  verifie((await page.getByRole("status").first().innerText()).includes("Boutique cliente"), "« C'est une boutique cliente » : dit, enregistré");
+  // Un seul clic l'ouvrait telle quelle au public (alpha, console N109) : le geste s'explique, et ne part pas sans confirmation.
+  await clic(page, carte.locator("summary", { hasText: "C'est une boutique cliente" }));
+  const pli = carte.locator(".dc-form");
+  verifie((await pli.innerText()).includes("sa vitrine se ferme au public"), "le geste dit d'abord ce qu'il fait");
+  verifie(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "rien ne déborde en largeur");
+  await capture(page, "console-devient-cliente");
+  const brut = await page.evaluate(async (id) => {
+    const r = await fetch("/boutiques/dar-alia/demonstration", { method: "POST", body: new URLSearchParams({ boutique_id: id, demonstration: "false" }) });
+    return new URL(r.url).searchParams.get("erreur") ?? "";
+  }, await pli.locator("input[name=boutique_id]").inputValue());
+  verifie(brut.startsWith("Confirmez d'abord"), `posté sans confirmation, il est refusé (« ${brut.slice(0, 40)}… »)`);
+  const vider = pli.locator("input[name=vider]");
+  if (await vider.count()) await vider.uncheck(); // les autres étapes se servent de ses commandes
+  await envoie(page, pli.getByRole("button", { name: "En faire une boutique cliente" }));
+  verifie((await page.getByRole("status").first().innerText()).includes("Boutique cliente, en préparation"), "« C'est une boutique cliente » : dit, enregistré");
+  verifie((await page.locator(".page-tete .statut").innerText()) === "En préparation", "elle repasse « en préparation » : elle s'ouvrira comme une boutique neuve");
+  const fermee = await ctx.newPage();
+  const rf = await attendsVitrine(fermee, t.adresse("maison.localhost") + "/", 503);
+  verifie(rf.status() === 503, `sa vitrine est fermée au public (HTTP ${rf.status()})`);
+  await fermee.close();
   verifie(!(await page.locator("h1").first().innerText()).includes("Démonstration"), "l'étiquette quitte l'en-tête");
   verifie((await page.locator("section:has(#t-journal)").innerText()).includes("Cliente ou démonstration"), "le journal de la boutique trace le geste");
   await page.goto(CONSOLE + "/", { waitUntil: "networkidle" });
@@ -358,6 +376,9 @@ await etape("les boutiques de démonstration à part : la synthèse ne compte qu
   await page.goto(CONSOLE + "/boutiques/dar-alia", { waitUntil: "networkidle" });
   await envoie(page, page.locator("section:has(#t-demonstration)").getByRole("button", { name: "C'est une boutique de démonstration" }));
   verifie((await page.locator("h1").first().innerText()).includes("Démonstration"), "et redevient une démonstration");
+  await clic(page, page.locator(".page-actions summary", { hasText: "Ouvrir la boutique" }));
+  await envoie(page, page.locator(".page-actions").getByRole("button", { name: /^Ouvrir au public/ }));
+  verifie((await page.locator(".page-tete .statut").innerText()) === "Active", "rouverte, comme avant");
 });
 
 await etape("« À surveiller » rangé : ce qui presse, à plus tard d'un geste ; les informations repliées", async () => {

@@ -36,6 +36,9 @@ import { configSkanFact } from "@/lib/console/skanfact";
 import { Liste } from "@/components/console/Liste";
 import type { Piece } from "@/lib/identite";
 import { enCoursDit, type DepartLu, type EnCours } from "@/lib/console/depart";
+import { activiteDite, choixSources, sourceDite, type AvantCliente, type SourceDemo } from "@/lib/console/cliente";
+import { DevientCliente } from "@/components/console/DevientCliente";
+import { Confirmation } from "@/components/console/Confirmation";
 
 /** Ce que rend public.console_tableau pour une boutique, sur la période. */
 type Activite = { id: string; recues: number; livrees: number; livres_colis?: number; refusees: number; chiffre: number; precedent: { recues: number; chiffre: number } };
@@ -160,8 +163,13 @@ export default async function FicheBoutique({ params, searchParams }: {
   // Une démonstration vide : les démonstrations dont elle peut prendre le catalogue (même métier d'abord).
   const sourcesDemo = b.demonstration && superAdmin && f.compteurs.produits === 0
     ? (((await clientService().rpc("console_sources_demonstration", { p_cible: b.id })).data ?? []) as
-        { id: string; slug: string; nom: string; nb_produits: number; rayons_communs: number }[])
+        SourceDemo[])
     : [];
+  // Ce qu'elle porte d'inventé, et à qui on la montre : dit avant d'en faire une cliente ou de la vider.
+  const avantCliente = b.demonstration && superAdmin
+    ? ((await clientService().rpc("console_avant_cliente", { p_acteur: user.id, p_boutique_id: b.id })).data ?? null) as AvantCliente | null
+    : null;
+  const sources = choixSources(sourcesDemo, avantCliente?.metier?.nom ?? null);
   // Une démonstration ouverte peut se montrer sur le site public de SkanEcom (ses modèles).
   const surLeSite = b.demonstration && Boolean(process.env.NEXT_PUBLIC_SITE_HOTE)
     ? Boolean((await clientService().rpc("console_sur_le_site", { p_acteur: user.id, p_boutique_id: b.id })).data)
@@ -548,17 +556,20 @@ export default async function FicheBoutique({ params, searchParams }: {
               <form action={`/boutiques/${b.slug}/remplir`} method="post" className="carte-corps pile">
                 <input type="hidden" name="boutique_id" value={b.id} />
                 <p className="aide">
-                  Une démonstration vide ne montre rien. Prenez le catalogue d&apos;une démonstration du même métier : ses articles,
-                  leurs déclinaisons et leurs photos, et son accueil, au nom de cette boutique. Tout se change ensuite.
+                  Une démonstration vide ne montre rien. Prenez le catalogue d&apos;une autre : ses articles, leurs versions et leurs photos,
+                  et son accueil, au nom de cette boutique. Tout se change ensuite, et se vide d&apos;un geste.
                 </p>
+                {sources.dit ? <p className="message message-attention"><span>{sources.dit}</span></p> : null}
                 <label className="champ">
                   <span>Catalogue de</span>
-                  <Liste name="source" className="entree" defaultValue={sourcesDemo[0].id}>
-                    {sourcesDemo.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.nom} — {d.nb_produits} article{d.nb_produits > 1 ? "s" : ""}{d.rayons_communs ? " · mêmes rayons" : ""}
-                      </option>
-                    ))}
+                  <Liste name="source" className="entree" defaultValue={sources.dOffice} required>
+                    <option value="" disabled>Choisir une démonstration…</option>
+                    {sources.memes.length ? (
+                      <optgroup label={`Même métier (${avantCliente?.metier?.nom ?? ""})`}>{sources.memes.map((d) => <option key={d.id} value={d.id}>{sourceDite(d)}</option>)}</optgroup>
+                    ) : null}
+                    {sources.autres.length ? (
+                      <optgroup label={sources.memes.length ? "Un autre métier" : "Les autres démonstrations"}>{sources.autres.map((d) => <option key={d.id} value={d.id}>{sourceDite(d)}</option>)}</optgroup>
+                    ) : null}
                   </Liste>
                 </label>
                 <button type="submit" className="btn btn-primaire btn-bloc"><Icone nom="colis" /> Remplir la démonstration</button>
@@ -605,6 +616,21 @@ export default async function FicheBoutique({ params, searchParams }: {
                 </p>
               </div>
             </div>
+            {avantCliente && (f.compteurs.produits > 0 || activiteDite(avantCliente)) ? (
+              <div className="carte-corps dc-vider">
+                {/* Remplie avec le mauvais catalogue : il fallait refaire une boutique et fermer celle-ci (alpha, console N113). */}
+                <Confirmation id="vider-demonstration" declencheur={<><Icone nom="corbeille" taille={14} /> Vider la démonstration…</>}
+                  titre={`Vider ${b.nom} ?`} texte="Rien ne se rattrape. Son équipe, sa marque, ses domaines et ses réglages restent."
+                  action={`/boutiques/${b.slug}/vider`} champs={{ boutique_id: b.id }} bouton="Vider">
+                  {activiteDite(avantCliente) ? (
+                    <label className="opt confirmation-case"><input type="radio" name="quoi" value="activite" defaultChecked /> <span>Son activité seulement : {activiteDite(avantCliente)}</span></label>
+                  ) : null}
+                  {f.compteurs.produits > 0 ? (
+                    <label className="opt confirmation-case"><input type="radio" name="quoi" value="tout" defaultChecked={!activiteDite(avantCliente)} /> <span>Tout : ses {f.compteurs.produits.toLocaleString("fr-FR")} articles, ses rayons, son accueil, et son activité</span></label>
+                  ) : null}
+                </Confirmation>
+              </div>
+            ) : null}
             {b.demonstration && superAdmin ? (
               (nbCommandes ?? 0) <= 20 ? (
                 <form action={`/boutiques/${b.slug}/simuler`} method="post" className="carte-corps pl-simuler">
@@ -638,18 +664,17 @@ export default async function FicheBoutique({ params, searchParams }: {
                 ) : null}
               </form>
             ) : null}
-            {superAdmin ? (
+            {superAdmin && b.demonstration ? (
+              <div className="carte-pied dc-pied">
+                <p className="champ-aide">Son activité reste récente toute seule : chaque jour, les dates de ses commandes, clients et visites avancent.</p>
+                <DevientCliente boutiqueId={b.id} slug={b.slug} hote={f.domaines.find((d) => d.principal)?.hote ?? null} avant={avantCliente} sansFormule={codeFormule === null} />
+              </div>
+            ) : superAdmin ? (
               <form action={`/boutiques/${b.slug}/demonstration`} method="post" className="carte-pied">
                 <input type="hidden" name="boutique_id" value={b.id} />
-                <input type="hidden" name="demonstration" value={b.demonstration ? "false" : "true"} />
-                <p className="champ-aide">
-                  {b.demonstration
-                    ? "Son activité reste récente toute seule : chaque jour, les dates de ses commandes, clients et visites avancent."
-                    : "Jamais pour une boutique qui vend vraiment : les dates de ses commandes avanceraient chaque jour, pour rester récentes."}
-                </p>
-                <button type="submit" className="btn btn-second btn-bloc">
-                  {b.demonstration ? "C'est une boutique cliente" : "C'est une boutique de démonstration"}
-                </button>
+                <input type="hidden" name="demonstration" value="true" />
+                <p className="champ-aide">Jamais pour une boutique qui vend vraiment : les dates de ses commandes avanceraient chaque jour, pour rester récentes.</p>
+                <button type="submit" className="btn btn-second btn-bloc">C&apos;est une boutique de démonstration</button>
               </form>
             ) : null}
           </section>

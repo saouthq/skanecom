@@ -415,16 +415,19 @@ await etape("le catalogue d'Escale Bagages, au nom de la boutique", async () => 
   rayonsAttendus = mesRayons.size + rayonsEscale.filter((r) => !mesRayons.has(r.slug)).length;
   const form = carteCatalogue().locator(`form[action="/boutiques/${SLUG}/remplir"]`);
   verifie(await form.isVisible(), "une démonstration vide : la carte « Catalogue » propose de la remplir");
-  const option = form.locator("option", { hasText: `${ESCALE.nom} —` });
+  const option = form.locator("option", { hasText: `${ESCALE.nom} · ` });
   const texte = (await option.innerText()).trim();
-  verifie(texte.includes(`${escaleAvant.produits} articles`) && texte.includes("mêmes rayons"),
+  verifie(texte.includes(`${escaleAvant.produits} articles`) && texte.includes("en commun"),
     `Escale Bagages est proposée, avec ses articles et des rayons en commun : « ${texte} »`);
+  // Rien n'est posé d'office quand aucune n'est de son métier (alpha, console N113 : une épicerie fine recevait DEWALT).
+  verifie((await form.locator("select[name=source]").inputValue()) === "" && (await form.innerText()).includes("ne sait pas encore son métier"),
+    "sans métier connu, aucune n'est choisie d'office : la carte le dit");
   await form.locator("select[name=source]").selectOption(await option.getAttribute("value"));
   await capture(page, "cb-remplir-choix");
   await envoie(page, form.getByRole("button", { name: "Remplir la démonstration" }));
   const ok = await messageOk();
   // « d'Escale Bagages » : élidé devant une voyelle.
-  verifie(ok === `Catalogue d'${ESCALE.nom} posé : ${escaleAvant.produits} articles, ${escaleAvant.variantes} déclinaisons, leurs photos et l'accueil. Simulez maintenant son activité, plus bas.`,
+  verifie(ok === `Catalogue d'${ESCALE.nom} posé : ${escaleAvant.produits} articles, ${escaleAvant.variantes} versions, leurs photos et l'accueil. Simulez maintenant son activité, plus bas.`,
     `« ${ok} »`);
   const c = await compteurs();
   verifie(c.Produits === escaleAvant.produits && c.Variantes === escaleAvant.variantes && c.Publiés > 0,
@@ -481,6 +484,22 @@ await etape("simuler une seconde fois, posté à la main, est refusé", async ()
   await page.goto(CONSOLE + r.location, { waitUntil: "networkidle" });
   verifie((await messageErreur()) === phrase, `la fiche l'affiche : « ${await messageErreur()} »`);
   verifie((await commandesDe()).length === nbSimulees, "aucune commande de plus");
+});
+
+await etape("vider la démonstration : le geste se confirme et dit ce qu'il emporte ; une cliente est refusée", async () => {
+  // Remplie du mauvais catalogue, elle ne se corrigeait qu'en refaisant une boutique (alpha, console N113).
+  await fiche();
+  await clic(page, carteDemo().getByRole("button", { name: "Vider la démonstration…" }));
+  const pli = page.locator("#vider-demonstration");
+  verifie(await pli.isVisible() && (await pli.innerText()).includes(`${nbSimulees} commandes`), "la question dit ce qui partirait");
+  verifie((await pli.locator("input[value=activite]").isChecked()), "par défaut, l'activité seulement : le catalogue reste");
+  await capture(page, "cb-vider");
+  await clic(page, pli.getByRole("button", { name: "Annuler" }));
+  const cliente = sql("select id from plateforme.boutiques where slug = 'maymar'");
+  if (cliente) {
+    const r = await posteFiche(ctx, "vider", { boutique_id: cliente, quoi: "tout" });
+    verifie(r.status === 303 && (parametre(r.location, "erreur") ?? "").includes("démonstration"), `une boutique cliente ne se vide pas : « ${parametre(r.location, "erreur")} »`);
+  }
 });
 
 /* ------------------------------------------------------------------ */
