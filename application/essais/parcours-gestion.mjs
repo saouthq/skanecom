@@ -3622,6 +3622,45 @@ if (section("4ter")) {
     const groupe = page.locator(".ec-groupe:not([aria-labelledby=t-banque])", { hasText: SOCIETE });
     verifie((await lire(groupe)).includes(n), "Encaissements : ce qu'il doit, à son nom, commande par commande");
     await capture(page, "gestion-encaissements-dus");
+
+    // Livrée hier, et non aujourd'hui : l'échéance recule d'un jour, la fiche propose de le lui dire (alpha, clients N080).
+    const due = async () => (await (await fetch(`${process.env.RELAIS ?? "http://127.0.0.1:54321"}/rest/v1/commandes?boutique_id=eq.${QUINCAILLERIE}&numero=eq.${n}&select=echeance_le`, {
+      headers: { apikey: cleService, authorization: `Bearer ${cleService}` } })).json())[0].echeance_le;
+    const avantLe = await due();
+    const taille = page.viewportSize();
+    const auTelephone = async (nom, dit) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      verifie(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${dit} : au téléphone, rien ne déborde`);
+      await capture(page, nom, true);
+      await page.setViewportSize(taille);
+    };
+    // La commande n'est née qu'aujourd'hui : on la vieillit de deux jours, pour pouvoir la dire livrée hier.
+    await fetch(`${process.env.RELAIS ?? "http://127.0.0.1:54321"}/rest/v1/commandes?boutique_id=eq.${QUINCAILLERIE}&numero=eq.${n}`, {
+      method: "PATCH", headers: { apikey: cleService, authorization: `Bearer ${cleService}`, "content-type": "application/json" },
+      body: JSON.stringify(Object.fromEntries(["created_at", "confirmee_at", "expediee_at"].map((k) => [k, new Date(Date.now() - 2 * 86_400_000).toISOString()]))) });
+    await page.goto(`${Q}/commandes/${n}`, { waitUntil: "networkidle" });
+    await clic(page, page.locator("#jour-livraison > summary"));
+    const champ = page.locator("#jour-livraison input[name=livree_le]");
+    const hier = new Date(Date.parse(`${await champ.inputValue()}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+    await champ.fill(hier);
+    await envoie(page.getByRole("button", { name: "Corriger le jour" }));
+    const apresLe = await due();
+    verifie(Date.parse(avantLe) - Date.parse(apresLe) === 86_400_000, `son échéance recule d'un jour (${avantLe} → ${apresLe})`);
+    verifie(/la date où il doit régler a changé/.test(await lire(page.locator("main"))), "la fiche propose de le prévenir de sa nouvelle date");
+    await auTelephone("gestion-echeance-deplacee-mobile", "l'échéance déplacée");
+
+    // Et cette date tombe un jour où la boutique ferme : la liste, la fiche et les horaires le disent (alpha, Mourad N106).
+    await reglage("POST", "livraison.jours_fermes", `${apresLe}/${apresLe} Aïd el-Fitr`);
+    await page.reload({ waitUntil: "networkidle" });
+    verifie(/est un de vos jours sans livraison \(Aïd el-Fitr\)/.test(await lire(page.locator(".rg-panneau"))), "la fiche dit que l'échéance tombe un jour sans livraison");
+    await auTelephone("gestion-echeance-fermee-fiche-mobile", "l'échéance un jour fermé");
+    await page.goto(`${Q}/reglages/contact`, { waitUntil: "networkidle" });
+    verifie(/Aïd el-Fitr/.test(await lire(page.locator("#horaires-fermetures"))), "Contact : ces horaires ne disent rien de ce jour-là");
+    await page.goto(`${Q}/encaissements`, { waitUntil: "networkidle" });
+    verifie(/Jour sans livraison : Aïd el-Fitr/.test(await lire(groupe)), "« Ce que doivent » le dit aussi");
+    await auTelephone("gestion-echeance-fermee-mobile", "la liste");
+    await reglage("DELETE", "livraison.jours_fermes");
+
     await groupe.getByRole("checkbox").first().check();
     await groupe.getByLabel("N° du chèque").fill("0012345, BIAT");
     await envoie(groupe.getByRole("button", { name: "Noter le règlement" }));
