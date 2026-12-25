@@ -64,9 +64,10 @@ type Fiche = {
   /** Ce qui reste à rendre pour cet article, et ce qui l'a déjà été. */
   retour: RetourSav | null;
   commande: { numero: string; cree_le: string; livree_le: string | null; mode_livraison: string; total_millimes: number };
-  client: { id: string; nom: string; telephone: string; compte: boolean; nb_commandes: number; nb_refus: number; niveau_risque: string; sav: number } | null;
+  client: { id: string; nom: string; telephone: string; compte: boolean; nb_commandes: number; nb_refus: number; niveau_risque: string; sav: number;
+    /** Un mot part-il aussi par e-mail : oui, ou pourquoi non. */ courriel?: "part" | "eteint" | "sans_adresse" } | null;
   garantie: { mois: number; sous_garantie: boolean | null };
-  historique: { le: string; statut_avant: StatutSav | null; statut_apres: StatutSav; issue: string | null; note: string | null; par_client: boolean; auteur: string | null }[];
+  historique: { le: string; statut_avant: StatutSav | null; statut_apres: StatutSav; issue: string | null; note: string | null; /** Écrit au client. */ mot?: string | null; par_client: boolean; auteur: string | null }[];
 };
 
 const FAIT: Record<string, string> = {
@@ -75,6 +76,7 @@ const FAIT: Record<string, string> = {
   refuser: "Demande close : refusée.",
   rouvrir: "Demande rouverte.",
   noter: "Note ajoutée à l'historique.",
+  ecrire: "Mot envoyé au client.",
 };
 
 const AGIR: Role[] = PEUT_TRAITER_SAV;
@@ -82,7 +84,7 @@ const JOUR = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: 
 
 function libelleEvenement(e: Fiche["historique"][number]): string {
   if (e.statut_avant === null) return "Demande faite depuis la boutique en ligne";
-  if (e.statut_avant === e.statut_apres) return "Note";
+  if (e.statut_avant === e.statut_apres) return e.note ? "Note" : "Écrit au client";
   if (e.statut_apres === "en_cours") return e.statut_avant === "nouvelle" ? "Prise en charge" : "Rouverte";
   const issue = libelleIssue(e.statut_apres, e.issue);
   return `${LIBELLES_STATUT_SAV[e.statut_apres]}${issue ? ` — ${issue.toLowerCase()}` : ""}`;
@@ -178,8 +180,25 @@ function Remplacer({ vers }: { vers: string }) {
   );
 }
 
+type ParCourriel = NonNullable<Fiche["client"]>["courriel"];
+
+/** Le mot au client, distinct de la note de l'équipe (alpha, clients N050) : « elle vous attend au magasin » restait ici. */
+function MotAuClient({ id, courriel, seul = false, exemple }: { id: string; courriel: ParCourriel; seul?: boolean; exemple: string }) {
+  return (
+    <div className="champ">
+      <label htmlFor={id} className={seul ? "sr-only" : undefined}>Un mot au client {seul ? null : <span className="facultatif">(facultatif)</span>}</label>
+      <textarea id={id} name="mot" rows={2} maxLength={1000} required={seul} placeholder={exemple} aria-describedby={`${id}-aide`} />
+      <p className="aide" id={`${id}-aide`}>
+        {courriel === "part" ? "Il le reçoit par e-mail et le relit dans « Mes commandes »."
+          : courriel === "sans_adresse" ? "Il le lit dans « Mes commandes » : nous n'avons pas son adresse e-mail."
+          : "Il le lit dans « Mes commandes ». Par e-mail aussi si vous allumez « Les e-mails au client » dans Réglages, Commandes."}
+      </p>
+    </div>
+  );
+}
+
 /** Les deux façons de clore, pliées : on ouvre celle qui s'applique. Une erreur rouvre la sienne, le message dedans. */
-function Clore({ action, statut, retour, quantite, erreur }: { action: string; statut: StatutSav; retour: RetourSav | null; quantite: number;
+function Clore({ action, statut, retour, quantite, courriel, erreur }: { action: string; statut: StatutSav; retour: RetourSav | null; quantite: number; courriel: ParCourriel;
   erreur: { geste: string; issue: string | null; message: string } | null }) {
   const rate = (geste: string) => (erreur?.geste === geste ? erreur : null);
   return (
@@ -203,6 +222,7 @@ function Clore({ action, statut, retour, quantite, erreur }: { action: string; s
             <label htmlFor="note-resolue">Note pour l&apos;équipe <span className="facultatif">(obligatoire pour « Autre »)</span></label>
             <input id="note-resolue" name="note" maxLength={1000} placeholder="Roue changée, rendue au client le 3 octobre" />
           </div>
+          <MotAuClient id="mot-resolue" courriel={courriel} exemple="Votre article est réparé, il vous attend au magasin." />
           <p className="aide">Le client lit « réparé », « échangé »… sur sa page « Mes commandes » ; la note reste à l&apos;équipe. Échangé : la fiche vous mène ensuite à l&apos;échange, sur la commande.</p>
           <div className="bo-boutons">
             <button type="submit" className="btn btn-succes"><Icone nom="coche" /> Enregistrer : résolue</button>
@@ -227,6 +247,7 @@ function Clore({ action, statut, retour, quantite, erreur }: { action: string; s
             <label htmlFor="note-refusee">Note pour l&apos;équipe <span className="facultatif">(obligatoire pour « Autre »)</span></label>
             <input id="note-refusee" name="note" maxLength={1000} placeholder="Chute visible sur la coque : non couvert" />
           </div>
+          <MotAuClient id="mot-refusee" courriel={courriel} exemple="La coque porte la marque d'une chute, que la garantie ne couvre pas." />
           <p className="aide">Le client lit le motif sur sa page « Mes commandes » ; la note reste à l&apos;équipe.</p>
           <div className="bo-boutons">
             <button type="submit" className="btn btn-danger bo-danger">Enregistrer : refusée</button>
@@ -342,15 +363,16 @@ export default async function FicheSav({
                       <input type="hidden" name="statut" value={f.statut} />
                       <div className="champ">
                         <label htmlFor="note-prise" className="sr-only">Note (facultatif)</label>
-                        <input id="note-prise" name="note" maxLength={1000} placeholder="Note (facultatif) : dépose l'article samedi au magasin" />
+                        <input id="note-prise" name="note" maxLength={1000} placeholder="Note pour l'équipe (facultatif) : dépose l'article samedi au magasin" />
                       </div>
+                      <MotAuClient id="mot-prise" courriel={f.client?.courriel} exemple="Apportez-nous l'article au magasin, nous le regardons devant vous." />
                       <div className="bo-boutons">
                         <button type="submit" className="btn btn-primaire"><Icone nom="coche" /> Prendre en charge</button>
                       </div>
                     </form>
                     {remplacable ? <Remplacer vers={remplacer} /> : null}
                     <p className="ui-etiquette sav-ou">Ou la clore tout de suite</p>
-                    <Clore action={action} statut={f.statut} retour={f.retour} quantite={f.quantite} erreur={rateClore} />
+                    <Clore action={action} statut={f.statut} retour={f.retour} quantite={f.quantite} courriel={f.client?.courriel} erreur={rateClore} />
                   </>
                 ) : (
                   <p className="bo-action-aide">Le traitement revient au propriétaire, à l&apos;administrateur, à la confirmation ou à la préparation.</p>
@@ -379,8 +401,17 @@ export default async function FicheSav({
                 {agit ? (
                   <>
                     {remplacable ? <Remplacer vers={remplacer} /> : null}
+                    <details className="bo-pli sav-ecrire">
+                      <summary><Icone nom="message" /> Écrire à {prenom} <Icone nom="bas" className="bo-pli-chevron" /></summary>
+                      <form action={action} method="post" className="bo-formulaire">
+                        <input type="hidden" name="geste" value="ecrire" />
+                        <input type="hidden" name="statut" value={f.statut} />
+                        <MotAuClient id="mot-seul" courriel={f.client?.courriel} seul exemple="La pièce est arrivée : passez la prendre quand vous voulez." />
+                        <div className="bo-boutons"><button type="submit" className="btn btn-primaire"><Icone nom="message" /> Envoyer</button></div>
+                      </form>
+                    </details>
                     <p className="bo-action-aide">Une fois le problème réglé (ou la demande écartée), dites comment : le client le lit sur son compte.</p>
-                    <Clore action={action} statut={f.statut} retour={f.retour} quantite={f.quantite} erreur={rateClore} />
+                    <Clore action={action} statut={f.statut} retour={f.retour} quantite={f.quantite} courriel={f.client?.courriel} erreur={rateClore} />
                   </>
                 ) : (
                   <p className="bo-action-aide">Le traitement revient au propriétaire, à l&apos;administrateur, à la confirmation ou à la préparation.</p>
@@ -497,6 +528,7 @@ export default async function FicheSav({
                     <span className="bo-journal-texte">
                       {libelleEvenement(e)}
                       {e.note ? <span className="bo-journal-detail"> — {e.note}</span> : null}
+                      {e.mot ? <span className="bo-journal-detail">{e.statut_avant === e.statut_apres && !e.note ? " — " : " — au client : "}« {e.mot} »</span> : null}
                     </span>
                     <span className="bo-journal-meta">
                       <span className="bo-journal-auteur">{e.par_client ? "le client" : (nomDe(e.auteur) ?? "équipe")}</span> ·{" "}

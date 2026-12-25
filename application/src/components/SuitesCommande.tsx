@@ -62,10 +62,10 @@ function LireFacture({ f }: { f: FactureDite }) {
   );
 }
 
-export function ReponseBoutique({ texte, le, boutique }: { texte: string; le?: string | null; boutique: string }) {
+export function ReponseBoutique({ texte, le, boutique, titre = t.suites.demande.reponse }: { texte: string; le?: string | null; boutique: string; titre?: (boutique: string) => string }) {
   return (
     <blockquote className="compte-reponse">
-      <p className="compte-reponse-qui">{t.suites.demande.reponse(boutique)}{le ? ` · ${jourDit(le)}` : ""}</p>
+      <p className="compte-reponse-qui">{titre(boutique)}{le ? ` · ${jourDit(le)}` : ""}</p>
       {texte.split("\n").filter(Boolean).map((l, i) => <p key={i}>{l}</p>)}
     </blockquote>
   );

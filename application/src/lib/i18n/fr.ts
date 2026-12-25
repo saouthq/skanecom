@@ -1583,6 +1583,9 @@ export const fr = {
     erreur: "La demande n'a pas pu partir. Réessayez dans un instant.",
     mesDemandes: "Mes demandes de service après-vente",
     surCommande: (commande: string) => `Commande ${commande}`,
+    depuis: (jour: string) => `le ${jour}`,
+    /** Ce que la boutique lui a écrit avec une étape. */
+    mot: (boutique: string) => `Le mot ${deNom(boutique)}`,
     statut: {
       nouvelle: "Reçue : la boutique vous rappelle",
       en_cours: "En cours de traitement",
@@ -2444,6 +2447,31 @@ export const fr = {
         fin: (jour: string) => `Valable jusqu'au ${jour}.`,
         usage: "Tapez ce code au moment de commander sur le site, ou donnez-le au magasin et au téléphone. Il se dépense en une ou plusieurs fois.",
         garder: "Gardez-le pour vous : qui a le code peut s'en servir.",
+      },
+      /** De l'argent rendu, noté par la boutique (…_rendu_et_sav_dits) : s'il ne l'a pas eu, il le dit le jour même. */
+      rendu: {
+        sujet: (montant: string, marque: string) => `${marque} vous a remboursé ${montant}`,
+        apercu: (numero: string) => `Pour le retour de votre commande ${numero}.`,
+        titre: "Votre remboursement",
+        texte: (montant: string, mode: string, jour: string, numero: string, marque: string) => `Pour le retour de votre commande ${numero}, ${marque} a noté ${montant} rendus ${mode === "virement" ? "par virement" : "en espèces"} le ${jour}.`,
+        deduit: (montant: string) => `Et ${montant} de moins sur ce que vous deviez encore.`,
+        pasRecu: (virement: boolean) => (virement ? "Un virement peut mettre quelques jours à arriver. Passé ce délai, ou si quelque chose n'est pas juste, dites-le-nous." : "Vous ne les avez pas reçus ? Dites-le-nous tout de suite."),
+      },
+      /** Sa demande de service après-vente avance (…_rendu_et_sav_dits). */
+      sav: {
+        sujet: (numero: string, etape: string, marque: string) => `Votre demande ${numero} ${etape} — ${marque}`,
+        demande: (numero: string, piece: string, commande: string) => `Votre demande ${numero} : ${piece}, commande ${commande}.`,
+        etapes: {
+          nouvelle: { court: "est reçue", titre: "Votre demande est reçue", texte: () => "Nous vous rappelons pour convenir de la suite." },
+          en_cours: { court: "est prise en charge", titre: "Nous nous en occupons", texte: () => "Elle est prise en charge. Vous serez prévenu quand elle avance." },
+          rouverte: { court: "est rouverte", titre: "Votre demande est rouverte", texte: () => "Nous la reprenons. Vous serez prévenu quand elle avance." },
+          resolue: { court: "est résolue", titre: "Votre demande est résolue", texte: (issue: string) => `Elle est résolue${issue ? ` : ${issue}` : ""}. Le problème revient ? Dites-le-nous.` },
+          refusee: { court: "n'est pas prise en charge", titre: "Votre demande n'est pas prise en charge", texte: (issue: string) => `Nous ne pouvons pas la prendre en charge${issue ? ` : ${issue}` : ""}. Une question ? Contactez-nous.` },
+          mot: { court: ": des nouvelles", titre: "Des nouvelles de votre demande", texte: () => "" },
+        } as Record<string, { court: string; titre: string; texte: (issue: string) => string }>,
+        close: (numero: string) => `Votre demande ${numero} est résolue.`,
+        mot: (marque: string) => `Le mot ${deNom(marque)}`,
+        bouton: "Voir ma demande",
       },
       /** Ce que le client a dit, tel que l'équipe et lui le lisent. */
       demandes: {

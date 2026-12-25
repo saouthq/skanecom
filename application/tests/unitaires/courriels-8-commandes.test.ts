@@ -166,6 +166,80 @@ describe("courrielCommande — un appel manqué (clients N063b)", () => {
   });
 });
 
+describe("courrielCommande — l'argent rendu (clients N068d)", () => {
+  const rendu = (detail: CourrielDu["detail"]) => courrielCommande(maymar, du("rendu", { statut: "livree" }, { detail }), liens);
+  test("combien, comment, quel jour, et « pas reçu ? dites-le-nous »", () => {
+    const c = rendu([{ montant_millimes: 15000, deduit_millimes: 0, mode: "especes", le: "2027-01-04T08:17:40Z" }]);
+    expect(c.sujet).toBe("Maymar vous a remboursé 15,000 TND");
+    expect(c.texte).toContain("Pour le retour de votre commande CMD-2026-00042, Maymar a noté 15,000 TND rendus en espèces le 4 janvier 2027.");
+    expect(c.texte).toContain("Vous ne les avez pas reçus ? Dites-le-nous tout de suite.");
+    expect(c.texte).not.toContain("de moins");
+    expect(c.texte).not.toContain("Total :");
+  });
+  test("par virement, il met quelques jours ; ce qui est déduit de sa dette se dit à part", () => {
+    const c = rendu([{ montant_millimes: 15000, deduit_millimes: 10000, mode: "virement" }]);
+    expect(c.texte).toContain("15,000 TND rendus par virement le 12 octobre 2026.");
+    expect(c.texte).toContain("Et 10,000 TND de moins sur ce que vous deviez encore.");
+    expect(c.texte).toContain("Un virement peut mettre quelques jours à arriver.");
+  });
+  test("deux retours avant l'envoi : la somme en objet, chacun dit", () => {
+    const c = rendu([{ montant_millimes: 15000, mode: "especes", le: "2027-01-04T08:17:40Z" }, { montant_millimes: 7500, mode: "virement", le: "2027-01-05T08:17:40Z" }]);
+    expect(c.sujet).toContain("22,500 TND");
+    expect(c.texte).toContain("7,500 TND rendus par virement le 5 janvier 2027.");
+  });
+  test("une demande de SAV résolue du même geste : le même e-mail, et le mot de la boutique", () => {
+    const c = rendu([{ montant_millimes: 25000, mode: "especes", le: "2027-01-18T08:16:40Z", sav: "SAV-00001", statut: "resolue", issue: "remboursement", mot: "Désolés pour la gêne." }]);
+    expect(c.texte).toContain("Votre demande SAV-00001 est résolue.");
+    expect(c.texte).toContain("Le mot de Maymar :\nDésolés pour la gêne.");
+    const avoir = courrielCommande(maymar, du("avoir", {}, { detail: [{ code: "AVOIR-1", montant_millimes: 25000, sav: "SAV-00002", statut: "resolue", mot: "À bientôt." }] }), liens);
+    expect(avoir.texte).toContain("Votre demande SAV-00002 est résolue.");
+    expect(avoir.texte).toContain("À bientôt.");
+    expect(avoir.texte).toContain("Code : AVOIR-1");
+  });
+});
+
+describe("courrielCommande — une demande de SAV qui avance (clients N050)", () => {
+  const sav = (detail: CourrielDu["detail"], p: Partial<typeof liens> = {}) => courrielCommande(maymar, du("sav", { statut: "livree" }, { detail }), { ...liens, ...p });
+  const d = { sav: "SAV-00001", piece: "Disjoncteur 16 A", statut: "en_cours", avant: "nouvelle", issue: null };
+  test("prise en charge, avec le mot de la boutique et le lien vers la demande", () => {
+    const c = sav([{ ...d, mot: "Deux disjoncteurs neufs vous attendent\nau magasin de Gabès." }]);
+    expect(c.sujet).toBe("Votre demande SAV-00001 est prise en charge — Maymar");
+    expect(c.texte).toContain("Votre demande SAV-00001 : Disjoncteur 16 A, commande CMD-2026-00042.");
+    expect(c.texte).toContain("Vous serez prévenu quand elle avance.");
+    expect(c.texte).toContain("Le mot de Maymar :\nDeux disjoncteurs neufs vous attendent\nau magasin de Gabès.");
+    expect(c.texte).toContain("Voir ma demande : https://maymar.tn/compte#mes-sav");
+  });
+  test("résolue, refusée, rouverte : l'étape et l'issue, en clair", () => {
+    expect(sav([{ ...d, statut: "resolue", avant: "en_cours", issue: "reparation" }]).texte).toContain("Elle est résolue : réparé. Le problème revient ? Dites-le-nous.");
+    expect(sav([{ ...d, statut: "resolue", avant: "en_cours", issue: "autre" }]).texte).toContain("Elle est résolue. Le problème revient ?");
+    const non = sav([{ ...d, statut: "refusee", avant: "en_cours", issue: "hors_garantie" }]);
+    expect(non.sujet).toBe("Votre demande SAV-00001 n'est pas prise en charge — Maymar");
+    expect(non.texte).toContain("Nous ne pouvons pas la prendre en charge : hors garantie. Une question ? Contactez-nous.");
+    expect(sav([{ ...d, avant: "resolue" }]).sujet).toContain("est rouverte");
+    expect(sav([{ ...d, statut: "nouvelle", avant: "refusee" }]).sujet).toContain("est reçue");
+  });
+  test("un mot seul, sans changer d'étape", () => {
+    const c = sav([{ ...d, avant: "en_cours", mot: "La pièce est arrivée." }]);
+    expect(c.sujet).toBe("Votre demande SAV-00001 : des nouvelles — Maymar");
+    expect(c.texte).toContain("Des nouvelles de votre demande");
+    expect(c.texte).toContain("La pièce est arrivée.");
+    expect(c.texte).not.toContain("prise en charge");
+  });
+  test("deux gestes avant l'envoi : la dernière étape, tous les mots, chaque demande", () => {
+    const c = sav([{ ...d, mot: "Un." }, { ...d, sav: "SAV-00002", piece: "Rallonge" }, { ...d, statut: "resolue", avant: "en_cours", issue: "echange", mot: "Deux." }]);
+    expect(c.sujet).toContain("SAV-00001 est résolue");
+    expect(c.texte).toContain("Votre demande SAV-00002 : Rallonge");
+    expect(c.texte).toContain("Un.");
+    expect(c.texte).toContain("Deux.");
+    expect(c.texte.match(/Votre demande SAV-00001 :/g)).toHaveLength(1);
+  });
+  test("rien de lisible dans la file, et une boutique sans adresse : l'e-mail tient debout", () => {
+    expect(sav([], { site: null as unknown as string }).texte).toContain("Des nouvelles de votre demande");
+    expect(courrielCommande(maymar, du("rendu", {}, { detail: null }), liens).sujet).toContain("0,000");
+    expect(sav([{ statut: "resolue", issue: "inconnue", avant: "en_cours" }]).texte).toContain("Elle est résolue.");
+  });
+});
+
 describe("courrielCommande — le récapitulatif en dinars", () => {
   test("les lignes : « 2 × Valise cabine 55 cm (Noir) — 178,000 TND »", () => {
     const { texte } = courrielCommande(maymar, du("recue"), liens);

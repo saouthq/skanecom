@@ -71,6 +71,9 @@ type DemandeMienne = {
   variante_libelle: string | null;
   quantite?: number;
   cree_le: string;
+  /** Sa dernière étape, et ce que la boutique lui en a écrit (…_rendu_et_sav_dits). */
+  change_le?: string | null;
+  mots?: { le: string; mot: string }[];
 };
 
 export type CommandeMienne = {
@@ -524,7 +527,8 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
                         <b>{d.quantite && d.quantite > 1 ? `${d.quantite} × ` : ""}{d.produit_nom}</b>
                         <span className="legende">{d.numero} · {t.sav.surCommande(d.commande)}</span>
                       </span>
-                      <span className="sav-mes-statut">{t.sav.statut[d.statut] ?? d.statut}{issue ? ` : ${issue}` : ""}</span>
+                      <span className="sav-mes-statut">{t.sav.statut[d.statut] ?? d.statut}{issue ? ` : ${issue}` : ""}{d.change_le && d.statut !== "nouvelle" ? `, ${t.sav.depuis(jourDit(d.change_le))}` : ""}</span>
+                      {(d.mots ?? []).map((m) => <ReponseBoutique key={m.le} texte={m.mot} le={m.le} boutique={nomBoutique} titre={t.sav.mot} />)}
                     </li>
                   );
                 })}

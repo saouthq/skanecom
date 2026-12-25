@@ -76,6 +76,7 @@
   padding: .25rem .625rem; border-radius: 999px; font-size: .75rem; font-weight: 600;
   background: var(--theme-surface-2); color: var(--theme-encre);
 }
+.sav-mes-ligne .compte-reponse { flex: 1 0 100%; }
 .sav-mes-ligne[data-statut="resolue"] .sav-mes-statut { background: color-mix(in srgb, var(--theme-succes) 14%, var(--theme-surface)); color: var(--theme-succes); }
 .sav-mes-ligne[data-statut="refusee"] .sav-mes-statut { background: color-mix(in srgb, var(--theme-erreur) 10%, var(--theme-surface)); color: var(--theme-erreur); }
 
