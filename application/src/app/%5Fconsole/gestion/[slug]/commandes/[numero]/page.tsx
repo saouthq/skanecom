@@ -38,6 +38,7 @@ import { PEUT_ACCORDER, type ReglementDeCommande } from "@/lib/gestion/reglement
 import { commentReglee, direReglement, ditPayePar, parMoyen, resteDe, type ReglementConvenu } from "@/lib/reglement";
 import { ChoixPayePar } from "@/components/console/ChoixPayePar";
 import { ArreteeLe, CorrigerLivreeLe, LivreeLe } from "@/components/console/JourLivraison";
+import { nommeLeGeste } from "@/lib/gestion/historique";
 import { JOUR_CORRIGE, jourSeul, type JourDeLivraison } from "@/lib/gestion/livree-le";
 import { adresseSkanFact } from "@/lib/console/skanfact";
 import { clientSession, exigeMembre, type Role } from "@/lib/console/session";
@@ -449,6 +450,8 @@ function libelleEvenement(e: Fiche["historique"][number], retrait: boolean, f: P
   if (e.avant === e.apres && e.commentaire && PAYE_AU_MAGASIN.test(e.commentaire)) return "Moyen de paiement corrigé";
   const envoi = ENVOI.exec(e.commentaire ?? "");
   if (envoi) return envoi[1] === "Envoyé" ? "Pièces envoyées" : envoi[1].startsWith("Reçu") ? `Pièces reçues${envoi[1].slice(4)}` : envoi[1].startsWith("Prise") ? `Tout pris${envoi[1].slice(5)}` : envoi[1];
+  // Tout autre geste sans changement d'étape porte son nom, pas celui de l'étape.
+  if (e.avant === e.apres && e.commentaire) return nommeLeGeste(e.commentaire).titre;
   if (e.avant === null) {
     if (f.echange) return "Échange enregistré par l'équipe";
     if (f.origine !== "manuelle") return "Commande passée sur la boutique";
@@ -731,10 +734,14 @@ export default async function FicheCommande({
   // Notée après coup, son heure n'est pas connue : le jour seul.
   const livreeQuand = f.livree_le ? (f.sur_place ? null : jourSeul(f.livree_le, f.expediee_le, maintenant)) ?? quand(f.livree_le, maintenant) : "";
   const journal = [
-    ...f.historique.map((e) => ({
+    ...f.historique.map((e) => {
+      const texte = libelleEvenement(e, retrait, { ...f, echange: estEchange !== null, rien: f.total_millimes === 0 || payeeEnLigne });
+      // Son titre vient de la phrase elle-même : la suite fait le détail (un contact corrigé a sa mise en forme à lui).
+      const geste = e.avant === e.apres && e.commentaire && !CHANGE.test(e.commentaire) ? nommeLeGeste(e.commentaire) : null;
+      return {
       le: e.le,
-      texte: libelleEvenement(e, retrait, { ...f, echange: estEchange !== null, rien: f.total_millimes === 0 || payeeEnLigne }),
-      detail: e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT) ? e.commentaire.slice(CORRIGEE_PAR_LE_CLIENT.length)
+      texte,
+      detail: geste?.titre === texte ? geste.detail : e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT) ? e.commentaire.slice(CORRIGEE_PAR_LE_CLIENT.length)
         : e.commentaire?.startsWith(CORRIGEE_A_SA_DEMANDE) ? e.commentaire.slice(CORRIGEE_A_SA_DEMANDE.length)
         : e.commentaire?.startsWith(LIEU_CHANGE) ? e.commentaire.slice(LIEU_CHANGE.length) : e.commentaire?.replace(REGLEMENT, "").replace(ENVOI, "").replace(/^Contact corrigé : (.*)$/, (_, x: string) => contactChange(x)).replace(CHANGE, "").replace(JOUR_CORRIGE, "").replace(/^(Retour du client|Déduit de ce qu'il devait|De nouveau à régler) : /, "")
           // « Annulée » est déjà le titre de la ligne.
@@ -742,7 +749,8 @@ export default async function FicheCommande({
       // Sans auteur : la commande passée par l'acheteur, ou un geste du système.
       auteur: e.commentaire?.startsWith(CORRIGEE_PAR_LE_CLIENT) ? "le client" : nomDe(e.auteur) ?? (e.avant === null ? (f.origine === "vitrine" ? "boutique en ligne" : "saisie") : "système"),
       cle: `e-${e.le}`,
-    })),
+      };
+    }),
     ...f.appels.map((a) => ({
       le: a.le,
       texte: `${LIBELLES_CANAL[a.canal] ?? a.canal} · ${LIBELLES_RESULTAT[a.resultat] ?? a.resultat}`,

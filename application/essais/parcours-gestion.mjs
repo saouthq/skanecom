@@ -2510,7 +2510,7 @@ if (section("3")) {
     verifie((await message(page)).includes("Commande modifiée"), `« ${await message(page)} »`);
     const ligne = (await page.locator(".bo-article").first().innerText()).replace(/\s+/g, " ");
     verifie(/Gris/.test(ligne) && /^2 /.test(ligne), `la fiche suit : ${ligne.slice(0, 80)}`);
-    verifie((await page.locator(".bo-journal").innerText()).includes("Modifiée : 1 × Valise cabine business"), "le journal garde avant → après");
+    verifie((await page.locator(".bo-journal").innerText()).includes("Modifiée — 1 × Valise cabine business"), "le journal garde avant → après");
     verifie(await page.locator(".bo-modif").count() === 0, "l'éditeur s'est refermé");
   });
 

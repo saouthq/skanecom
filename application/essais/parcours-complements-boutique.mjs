@@ -1069,8 +1069,8 @@ await etape("le colis créé chez le transporteur, son suivi noté sur la comman
   // L'historique le garde, avec son auteur : celle qui a aussi modifié les articles.
   colisHistorique = `Colis créé chez Simulation : suivi ${suivi}`;
   const lignes = tel.locator(".bo-journal > li");
-  const colis = lignes.filter({ hasText: colisHistorique });
-  const modifiee = lignes.filter({ hasText: "Modifiée :" });
+  const colis = lignes.filter({ hasText: colisHistorique.replace(" : ", " — ") });
+  const modifiee = lignes.filter({ hasText: "Modifiée — " });
   const auteurColis = espaces(await colis.locator(".bo-journal-auteur").innerText().catch(() => ""));
   verifie(await colis.count() === 1 && auteurColis !== "" && auteurColis !== "système" && auteurColis === espaces(await modifiee.locator(".bo-journal-auteur").innerText().catch(() => "")),
     `l'historique de la fiche garde le colis, avec son auteur (« ${espaces(await colis.innerText().catch(() => ""))} »)`);
@@ -1103,7 +1103,7 @@ await etape("la commande annulée : le stock revient", async () => {
   verifie(statut === "annulee", `en base : la commande est annulée (${statut})`);
   verifie(stockDe() === stockAvant, `en base : le stock est revenu (${stockAvant})`);
   if (colisHistorique) {
-    verifie(await tel.locator(".bo-journal > li", { hasText: colisHistorique }).count() === 1, "annulée, la fiche rappelle encore le colis créé chez le transporteur");
+    verifie(await tel.locator(".bo-journal > li", { hasText: colisHistorique.replace(" : ", " — ") }).count() === 1, "annulée, la fiche rappelle encore le colis créé chez le transporteur");
   }
 });
 await ctxTel.close();
