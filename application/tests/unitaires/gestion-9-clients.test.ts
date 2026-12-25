@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  FILTRES_CLIENTS, LIBELLES_CONFIANCE, NIVEAUX, PEUT_JUGER, lisClient, messageClients, nomOuNumero, numeroDuClient, pastilleConfiance, prenomDe, societeACote, tauxRefus, verdictClient,
+  FILTRES_CLIENTS, LIBELLES_CONFIANCE, NIVEAUX, PEUT_JUGER, lisClient, messageClients, nomOuNumero, numeroAAppeler, numeroDuClient, pastilleConfiance, prenomDe, societeACote, tauxRefus, verdictClient,
   type FicheClient,
 } from "@/lib/gestion/clients";
 
@@ -146,6 +146,17 @@ describe("messageClients : les mots des refus", () => {
 });
 
 describe("une société sans prénom (N039)", () => {
+  test("où joindre un client : le dernier numéro donné, celui de sa fiche faute de mieux (alpha, Nadia N097)", () => {
+    const ines = { telephone: "+21656937743", telephone_commande: { telephone: "+21656973743", numero: "CHE-2027-00024" } };
+    expect(numeroAAppeler({ ...ines, telephone_appel: "+21656973743" })).toBe("+21656973743");
+    // Elle a changé de numéro dans son compte après sa commande : la base le sait, l'écran la suit.
+    expect(numeroAAppeler({ ...ines, telephone_appel: "+21656937743" })).toBe("+21656937743");
+    // Une base d'avant ne le dit pas.
+    expect(numeroAAppeler(ines)).toBe("+21656973743");
+    expect(numeroAAppeler({ telephone: "+21620000001", telephone_commande: null })).toBe("+21620000001");
+    expect(numeroAAppeler({ telephone: "+21620000001" })).toBe("+21620000001");
+  });
+
   test("sa raison sociale tient lieu de nom ; sans rien, son numéro", () => {
     expect(nomOuNumero({ nom: "Bâtiplus SARL", telephone: "+21622333444" })).toBe("Bâtiplus SARL");
     expect(nomOuNumero({ nom: null, telephone: "+21622333444" })).toBe("+216 22 333 444");

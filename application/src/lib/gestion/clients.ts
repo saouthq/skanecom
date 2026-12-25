@@ -23,6 +23,8 @@ export type LigneClient = {
   nom: string | null;
   raison_sociale: string | null;
   telephone: string;
+  /** Où le joindre, quand il a donné un autre numéro depuis (private.telephone_a_appeler). */
+  telephone_appel?: string | null;
   /** Cherché par numéro, et trouvé par celui d'une de ses commandes, pas le sien. */
   autre_telephone?: string | null;
   email: string | null;
@@ -53,6 +55,8 @@ export type FicheClient = {
   raison_sociale: string | null;
   matricule_fiscal: string | null;
   telephone: string;
+  /** Où le joindre : le dernier numéro donné, sur une commande ou sur sa fiche. */
+  telephone_appel?: string | null;
   /** Le numéro de sa dernière commande, quand ce n'est pas celui de sa fiche. */
   telephone_commande?: { telephone: string; numero: string } | null;
   email: string | null;
@@ -81,6 +85,10 @@ export const LIBELLES_CONFIANCE: Record<Confiance, string> = { normal: "Normal",
 
 /** Ce qu'on lit d'un client qu'on ne connaît que par son numéro. */
 export const nomOuNumero = (c: { nom: string | null; telephone: string }) => c.nom ?? telephoneLisible(c.telephone);
+
+/** Où joindre un client : le dernier numéro qu'il a donné. La base en décide (private.telephone_a_appeler), l'écran le lit ici et nulle part ailleurs ; une base d'avant ne le dit pas, on prend celui de sa dernière commande. */
+export const numeroAAppeler = (c: { telephone: string; telephone_appel?: string | null; telephone_commande?: { telephone: string } | null }) =>
+  c.telephone_appel ?? c.telephone_commande?.telephone ?? c.telephone;
 
 /** « Bonjour Walid » : le prénom d'une personne, jamais le premier mot d'une société (« Bonjour Bâtiplus »). */
 export function prenomDe(c: { nom: string | null; raison_sociale?: string | null }): string {

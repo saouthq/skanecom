@@ -399,6 +399,12 @@ export function FormSaisie({
                       </span>
                     </p>
                   ) : null}
+                  {client.telephone_appel && client.telephone_appel !== client.telephone ? (
+                    <p className="sc-client-ligne">
+                      <Icone nom="telephone" taille={16} />
+                      <span><strong>Il répond au {telephoneLisible(client.telephone_appel)}</strong>, le dernier numéro qu&apos;il a donné. Gardez {telephoneLisible(client.telephone)} ici pour retrouver sa fiche, puis corrigez le numéro sur la commande.</span>
+                    </p>
+                  ) : null}
                   {client.note ? (
                     <p className="sc-client-ligne">
                       <Icone nom="note" taille={16} />

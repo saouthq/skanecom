@@ -10,7 +10,7 @@ import { Icone } from "@/components/console/Icone";
 import { AvoirADonner } from "@/components/console/AvoirADonner";
 import { clientSession, exigeMembre } from "@/lib/console/session";
 import { LIBELLES_ORIGINE_REFUS, libelleStatut, lienAppel, lienWhatsApp, quand, telephoneLisible } from "@/lib/gestion/libelles";
-import { LIBELLES_CONFIANCE, NIVEAUX, PEUT_JUGER, nomOuNumero, pastilleConfiance, prenomDe, societeACote, verdictClient, type FicheClient } from "@/lib/gestion/clients";
+import { LIBELLES_CONFIANCE, NIVEAUX, PEUT_JUGER, nomOuNumero, numeroAAppeler, pastilleConfiance, prenomDe, societeACote, verdictClient, type FicheClient } from "@/lib/gestion/clients";
 import { PEUT_PREPARER } from "@/lib/gestion/devis";
 import { cadreDeGestion } from "@/lib/gestion/pages";
 import { adresseVitrine } from "@/lib/console/libelles";
@@ -68,6 +68,8 @@ export default async function FicheClientBackoffice({
   const confiance = pastilleConfiance(c.niveau_risque);
   const verdict = verdictClient(c);
   const prenom = prenomDe(c);
+  // Son numéro corrigé sur une commande : c'est lui qu'on appelle, l'autre reste écrit (alpha, Nadia N097).
+  const appel = numeroAAppeler(c);
   const societe = societeACote(c);
   const maintenant = new Date();
   // Sa demande vient d'être décidée, et rien n'a pu partir : le message WhatsApp, prêt (alpha, clients N033).
@@ -87,19 +89,21 @@ export default async function FicheClientBackoffice({
         description={
           <>
             {societe ? `${societe} · ` : ""}
-            {c.nom ? <span className="tabular-nums">{telephoneLisible(c.telephone)}</span> : "Nom pas encore donné"}
+            {c.nom || appel !== c.telephone ? <span className="tabular-nums">{telephoneLisible(appel)}</span> : "Nom pas encore donné"}
             {" · "}{c.compte ? "compte client" : c.nb_commandes ? "commande en invité" : "pas encore de commande"}
             {c.email ? <> · {c.email}</> : null}
-            {c.telephone_commande ? <> · <a className="lien tabular-nums" href={lienAppel(c.telephone_commande.telephone)}>{telephoneLisible(c.telephone_commande.telephone)}</a> sur sa dernière commande</> : null}
+            {/* L'autre numéro reste lisible, et dit d'où il vient. */}
+            {appel !== c.telephone ? <> · <span className="tabular-nums">{telephoneLisible(c.telephone)}</span> {c.compte ? "sur son compte" : "sur sa fiche"}</>
+              : c.telephone_commande ? <> · <span className="tabular-nums">{telephoneLisible(c.telephone_commande.telephone)}</span> sur sa dernière commande</> : null}
             {" · client depuis "}{quand(c.depuis, maintenant).replace(/ à .*/, "")}
           </>
         }
         actions={
           <>
-            <a className="btn btn-second" href={lienWhatsApp(c.telephone, prenom ? `Bonjour ${prenom}, ici ${boutique.nom}.` : `Bonjour, ici ${boutique.nom}.`)} target="_blank" rel="noreferrer">
+            <a className="btn btn-second" href={lienWhatsApp(appel, prenom ? `Bonjour ${prenom}, ici ${boutique.nom}.` : `Bonjour, ici ${boutique.nom}.`)} target="_blank" rel="noreferrer">
               <Icone nom="message" /> WhatsApp
             </a>
-            <a className="btn btn-primaire" href={lienAppel(c.telephone)}><Icone nom="telephone" /> Appeler</a>
+            <a className="btn btn-primaire" href={lienAppel(appel)}><Icone nom="telephone" /> Appeler</a>
             {PEUT_SAISIR.includes(boutique.role) ? (
               <Link className="btn btn-second" href={`/gestion/${slug}/commandes/nouvelle?client=${c.id}`}>
                 <Icone nom="plus" /> Nouvelle commande
@@ -253,8 +257,8 @@ export default async function FicheClientBackoffice({
             {fichePro && (fichePro.actif || fichePro.compte) ? (
               <CarteComptePro fiche={{ ...fichePro, journal: fichePro.journal.map((j) => ({ ...j, auteur: nomDe(j.auteur) })) }} action={action}
                 ouvrir={`/gestion/${slug}/clients/pros/ouvrir?client=${c.id}`} enLigne={c.compte}
-                whatsapp={lienWhatsApp(c.telephone, messageCompteOuvert(boutique.nom, prenom, hote ? adresseVitrine(hote, hoteConsole) : null, accesDe(fichePro.verification, fichePro.compte?.acces_email)))}
-                aDire={proADire ? lienWhatsApp(c.telephone, proADire) : null}
+                whatsapp={lienWhatsApp(appel, messageCompteOuvert(boutique.nom, prenom, hote ? adresseVitrine(hote, hoteConsole) : null, accesDe(fichePro.verification, fichePro.compte?.acces_email)))}
+                aDire={proADire ? lienWhatsApp(appel, proADire) : null}
                 decide={PEUT_DECIDER_PRO.includes(boutique.role)} maintenant={maintenant} />
             ) : null}
 
