@@ -30,6 +30,8 @@ create function tests.le(p_numero text) returns jsonb language sql security defi
 create function tests.reglement(p_numero text) returns uuid language sql security definer as $$
   select r.id from public.reglements r where r.boutique_id = tests.id('A') and p_numero = any (r.numeros) and r.annule_le is null order by r.created_at desc limit 1 $$;
 
+-- Aujourd'hui à Tunis : la base est à l'heure de Greenwich, et de minuit à une heure elle en est encore à la veille.
+create function tests.auj() returns date language sql stable as $$ select (now() at time zone 'Africa/Tunis')::date $$;
 create function tests.jour(p date) returns text language sql security definer as $$ select private.jour_dit(p) $$;
 create function tests.en_route() returns bigint language sql security definer as $$ select (private.colis_en_route(tests.id('A')) ->> 'en_route_millimes')::bigint $$;
 
@@ -55,7 +57,7 @@ create function pg_temp.fiche(p_numero text) returns jsonb language sql as $$ se
 -- La caisse d'un jour (0 : aujourd'hui), toutes ensemble ou celle d'un magasin.
 create function pg_temp.caisse(p_jours integer default 0, p_lieu text default null) returns text language sql as $$
   select concat_ws(' ', coalesce(sum((c ->> 'dans_la_caisse')::bigint), 0), coalesce(sum((c ->> 'carte')::bigint), 0), coalesce(sum((c ->> 'carte_rendue')::bigint), 0))
-    from jsonb_array_elements(public.gestion_caisse_periode(tests.id('A'), current_date - p_jours, current_date - p_jours, tests.lieu(p_lieu)) -> 'caisses') c $$;
+    from jsonb_array_elements(public.gestion_caisse_periode(tests.id('A'), tests.auj() - p_jours, tests.auj() - p_jours, tests.lieu(p_lieu)) -> 'caisses') c $$;
 create temp table n (nom text primary key, numero text);
 grant all on n to authenticated, service_role;
 create function pg_temp.n(p text) returns text language sql as $$ select numero from n where nom = p $$;
@@ -90,9 +92,9 @@ select is(tests.etat(pg_temp.n('cle')), 'confirmee cod en_attente 0 0', 'et le l
 select lives_ok($$ select pg_temp.paye(pg_temp.n('cle'), 40000, 'especes', null, null, null, 'cle-456-refaite-0002') $$, 'une page neuve : il se note de nouveau');
 select pg_temp.livre(pg_temp.n('cle'));
 select public.gestion_annuler_reglement(tests.id('A'), tests.reglement(pg_temp.n('cle')));
-select public.gestion_noter_reglement(tests.id('A'), array[pg_temp.n('cle')], 'especes', 40000, current_date, null, null, 'cle-456-encaisse-0001');
+select public.gestion_noter_reglement(tests.id('A'), array[pg_temp.n('cle')], 'especes', 40000, tests.auj(), null, null, 'cle-456-encaisse-0001');
 select public.gestion_annuler_reglement(tests.id('A'), tests.reglement(pg_temp.n('cle')));
-select is(tests.indice($$ select public.gestion_noter_reglement(tests.id('A'), array[pg_temp.n('cle')], 'especes', 40000, current_date, null, null, 'cle-456-encaisse-0001') $$), 'defait', 'dans Encaissements aussi');
+select is(tests.indice($$ select public.gestion_noter_reglement(tests.id('A'), array[pg_temp.n('cle')], 'especes', 40000, tests.auj(), null, null, 'cle-456-encaisse-0001') $$), 'defait', 'dans Encaissements aussi');
 
 -- ---------------------------------------------------------------------
 -- 2. Livrée, son paiement défait, puis « Livrée » défaite : elle se paie à la remise
@@ -110,9 +112,9 @@ select is(tests.etat(pg_temp.n('cle')), 'livree cod paye 0 0', 'livrée, payée 
 insert into n select 'jamais', pg_temp.commande();
 select is(tests.indice($$ select public.gestion_rendre_avance(tests.id('A'), pg_temp.n('jamais'), 40000, 'especes') $$), 'change', 'jamais payée d''avance : rien à rendre, et on le dit');
 insert into n select 'mixte', pg_temp.commande();
-select pg_temp.paye(pg_temp.n('mixte'), 40000, 'carte', current_date - 1);
+select pg_temp.paye(pg_temp.n('mixte'), 40000, 'carte', tests.auj() - 1);
 select public.gestion_modifier_commande(tests.id('A'), pg_temp.n('mixte'), jsonb_build_array(jsonb_build_object('variante_id', tests.id('foulard'), 'quantite', 1), jsonb_build_object('variante_id', tests.id('broche'), 'quantite', 1)), false, 55000);
-select pg_temp.paye(pg_temp.n('mixte'), 15000, 'especes', current_date - 1);
+select pg_temp.paye(pg_temp.n('mixte'), 15000, 'especes', tests.auj() - 1);
 select pg_temp.annule(pg_temp.n('mixte'));
 select is(public.gestion_rendre_avance(tests.id('A'), pg_temp.n('mixte'), 55000, 'carte'), '{"montant_millimes": 40000, "reste_millimes": 15000}'::jsonb, 'sur sa carte : les 40 qu''elle a payés, et il reste 15');
 select is(tests.etat(pg_temp.n('mixte')) || ' ' || pg_temp.caisse(), 'annulee echeance en_attente 15000 15000 0 0 40000', 'le terminal a rendu 40, les 15 attendent');
@@ -151,7 +153,7 @@ select is(pg_temp.a_porter(), '[["CH-9", 40000]]'::jsonb, 'rendu en deux fois : 
 -- ---------------------------------------------------------------------
 insert into n select 'route', pg_temp.commande();
 select pg_temp.part(pg_temp.n('route'));
-select pg_temp.paye(pg_temp.n('route'), 40000, 'especes', current_date - 2);
+select pg_temp.paye(pg_temp.n('route'), 40000, 'especes', tests.auj() - 2);
 select ok((pg_temp.fiche(pg_temp.n('route')) #>> '{reglements,0,note_le}')::timestamptz >= (public.gestion_commande(tests.id('A'), pg_temp.n('route')) ->> 'expediee_le')::timestamptz,
   'reçu il y a deux jours, noté colis parti : son bordereau demande encore les 40');
 
@@ -195,8 +197,8 @@ select is(tests.dit(pg_temp.n('avoir')) ->> 'avoir_revenu_millimes' || ' ' || (t
 -- ---------------------------------------------------------------------
 reset role;
 create temp table compte as
-  select (select sum(x.especes + x.reglements - x.rendu) from private.caisse_jours(tests.id('A'), current_date - 40, current_date) x) as tiroir,
-         (select sum(x.carte - x.carte_rendue) from private.caisse_jours(tests.id('A'), current_date - 40, current_date) x) as terminal,
+  select (select sum(x.especes + x.reglements - x.rendu) from private.caisse_jours(tests.id('A'), tests.auj() - 40, tests.auj()) x) as tiroir,
+         (select sum(x.carte - x.carte_rendue) from private.caisse_jours(tests.id('A'), tests.auj() - 40, tests.auj()) x) as terminal,
          (select sum(r.montant_millimes) from public.reglements r where r.boutique_id = tests.id('A') and r.moyen in ('cheque', 'virement') and (r.annule_le is null or private.cheque_garde(r))) as banque,
          (select sum(private.du_livreur(c)) from public.commandes c where c.boutique_id = tests.id('A') and c.statut = 'livree' and private.par_livreur(c)) as livreur;
 -- Tiroir : 40 en route (route), 15 − 15 (mixte), − 40 et − 40 rendus sur les deux chèques gardés, 30 − 30 et 30 (échanges), 6 − 6 (avoir). Banque : le virement de 40, les deux chèques de 40.

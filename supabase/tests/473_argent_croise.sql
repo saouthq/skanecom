@@ -64,7 +64,7 @@ create function pg_temp.livre(p_nom text, p_jours integer default null) returns 
 create function pg_temp.annule_partie(p_nom text, p_jours integer, p_cause text default 'client', p_colis text default 'revenu') returns void language sql as $$
   select public.gestion_annuler_partie(tests.id('A'), pg_temp.n(p_nom), 'expediee', p_cause, p_colis, null, tests.jour(p_jours)) $$;
 create function pg_temp.caisse() returns text language sql as $$
-  select concat_ws(' ', coalesce(sum((c ->> 'dans_la_caisse')::bigint), 0), coalesce(sum((c ->> 'carte')::bigint), 0))
+  select concat_ws(' ', coalesce(sum((c ->> 'dans_la_caisse')::bigint), 0) - coalesce(nullif(current_setting('tests.caisse_avant', true), ''), '0')::bigint, coalesce(sum((c ->> 'carte')::bigint), 0))
     from jsonb_array_elements(public.gestion_caisse_periode(tests.id('A'), tests.jour(0), tests.jour(0), null) -> 'caisses') c $$;
 
 create function tests.aujourdhui(p_nom text) returns jsonb language sql stable security definer as $$ select private.reglement_du_jour(tests.cmd(p_nom)) $$;
@@ -216,6 +216,8 @@ select is(tests.mot('abandon', 'refusee'), 'Abandonnée le ' || tests.dit(11) ||
 -- ---------------------------------------------------------------------
 -- 6. « Retirée » défaite : comment elle avait été payée s'oublie
 -- ---------------------------------------------------------------------
+-- Ce que la caisse a déjà vu : reculés de quelques heures, les règlements d'au-dessus tombent la veille quand il est minuit passé.
+select set_config('tests.caisse_avant', split_part(pg_temp.caisse(), ' ', 1), true);
 select pg_temp.livre('caisse');
 select public.gestion_paye_par(tests.id('A'), pg_temp.n('caisse'), 'carte', 'T-12');
 select is(pg_temp.caisse(), '0 34000', 'retirée, payée par carte');
