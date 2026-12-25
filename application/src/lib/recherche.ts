@@ -1,9 +1,9 @@
-import type { CriteresSql, Liste, TriSql } from "./catalogue";
+import type { CriteresSql, Liste, Produit, TriSql } from "./catalogue";
 import { champ } from "./i18n";
 import { motsDIci } from "./mots-dici";
 import { dinarsVersMillimes } from "./prix";
 import {
-  coffretAOffrir, comprendre, motsUtiles, neDitQueLesSoldes, neNommeRien, nomme, occasionDe, parleDePrix, porteLeMot, type Comprise, type Occasion,
+  coffretAOffrir, comprendre, motsUtiles, neDitQueLesSoldes, neNommeRien, nomme, occasionDe, parleDePrix, porteLeMot, prixIncertain, type Comprise, type Occasion,
 } from "./recherche-phrase";
 
 /* ============================================================================
@@ -19,7 +19,9 @@ import {
 
    Deux promesses. Ce qui est montré est toujours dit (`Trouvee`). Et un prix
    demandé n'est jamais oublié : « moins de 50 » ne montre rien au-dessus de
-   50, même quand il faut élargir, même trié (alpha, clients N075).
+   50, même quand il faut élargir, même trié (alpha, clients N075). Mais « Air
+   Max 90 », « iPhone 17 Pro Max 256 » ou « 38-40 » ne sont un prix que si la
+   boutique n'a rien qui porte ces mots.
    ========================================================================== */
 
 export type Demande = (criteres: CriteresSql, tri: TriSql, parPage: number) => Promise<Liste>;
@@ -56,6 +58,12 @@ const RIEN: Omit<Trouvee, "liste"> = { comprise: null, ignores: null, elargie: n
 /** Assez de petits prix pour choisir, pas assez pour remonter jusqu'aux plus chers. */
 const PETITS_PRIX = 12;
 
+/** Cette pièce porte tous ces mots : dans son nom, sa marque et une de ses versions, ou c'est sa référence. */
+const porteTout = (p: Produit, phrase: string): boolean => {
+  const nom = `${champ(p, "nom")} ${p.marque ?? ""}`;
+  return p.variantes.some((v) => nomme(`${nom} ${Object.values(v.options).join(" ")}`, phrase) || v.sku.toLowerCase() === phrase.toLowerCase());
+};
+
 const garde = (liste: Liste, produits: Liste["produits"]): Liste => ({ ...liste, total: produits.length, produits });
 
 export async function cherche(requete: string, boutique: BoutiqueCherchee, demande: Demande, options: Options = {}): Promise<Trouvee> {
@@ -64,6 +72,15 @@ export async function cherche(requete: string, boutique: BoutiqueCherchee, deman
   const pose = (criteres: CriteresSql) => demande({ ...criteres, ...stock }, tri, parPage);
   const prixDit = parleDePrix(requete) && !boutique.prixMasques;
   const soldes = boutique.prixBarres && neDitQueLesSoldes(requete);
+  const doute = prixDit && !mot && prixIncertain(requete);
+  if (doute) {
+    const l = await pose({ q: requete });
+    if (l.produits.some((p) => porteTout(p, requete))) return { ...RIEN, liste: l };
+  }
+  /** Lue comme un prix, une phrase douteuse ne mène à rien : aucun de ses autres mots n'existe ici (« iPad mini 7 »), ou
+   *  elle n'a que ses nombres (« 38-40 »). Elle est alors cherchée comme elle est écrite. */
+  const vaine = async (c: Trouvee): Promise<boolean> =>
+    c.ignores ? (await demande({ q: c.ignores }, "pertinence", 1)).total === 0 : c.liste.total === 0 && c.comprise?.morceaux.length === 1;
 
   /** Une occasion qu'aucune fiche ne nomme : ce que la boutique a vraiment, dans les prix demandés. */
   const pourLOccasion = async (o: Occasion, base: CriteresSql): Promise<Trouvee | null> => {
@@ -167,7 +184,7 @@ export async function cherche(requete: string, boutique: BoutiqueCherchee, deman
 
   if (!mot && (boutique.recherchePhrase || soldes || prixDit)) {
     const comprise = await chercheComprise();
-    if (comprise) return comprise;
+    if (comprise && !(doute && await vaine(comprise))) return comprise;
   }
 
   // Mot pour mot. « soldes » sans phrase comprise : les promotions, pas le mot.

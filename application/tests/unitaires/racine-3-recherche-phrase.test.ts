@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { coffretAOffrir, comprendre, occasionDe, parleDePrix, porteLeMot, neDitQueLesSoldes, motsUtiles, neNommeRien, nomme, normalise, type ContexteRecherche } from "@/lib/recherche-phrase";
+import { coffretAOffrir, comprendre, occasionDe, parleDePrix, porteLeMot, prixIncertain, neDitQueLesSoldes, motsUtiles, neNommeRien, nomme, normalise, type ContexteRecherche } from "@/lib/recherche-phrase";
 
 /* « valise cabine noire à moins de 200 dinars » devient : le rayon Valises,
    la taille Cabine 55 cm, la couleur Noir, au plus 200 TND. Ne se comprend
@@ -311,6 +311,11 @@ describe("comprendre — les prix", () => {
     for (const p of ["de 50 à 100 dinars", "50 à 100 dt", "50-100 dt", "de 50 à 100", "50-100", "entre 50 dt et 100 dt"]) {
       expect([p, prix(p)]).toEqual([p, [50, 100]]);
     }
+  });
+
+  test("« max » et « mini » sont aussi des noms, « 38-40 » une taille : ce prix-là se vérifie d'abord (lib/recherche.ts)", () => {
+    for (const p of ["air max 90", "iphone 17 pro max 256", "ipad mini 7", "iphone 13 mini", "anker 737 max", "38-40", "1234-56"]) expect([p, prixIncertain(p)]).toEqual([p, true]);
+    for (const p of ["max 90", "50 max", "robe moins de 90", "robe <90", "robe dès 90", "robe max 90 dt", "robe 90 dt max", "robe maximum 90", "robe 50-100 dt", "robe", "de 50 à 100 dinars"]) expect([p, prixIncertain(p)]).toEqual([p, false]);
   });
 
   test("un nombre suivi d'une unité n'est pas un prix : kilos, watts, centimètres, ans, pour cent", () => {

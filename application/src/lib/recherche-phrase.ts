@@ -165,29 +165,42 @@ const enDinars = (brut: string) => Number(brut.replace(/\s/g, "").replace(",", "
 /** « <200 », « <= 200 », « ≥ 50 », « dès 100 », « 20 % » : normalise efface ces
  *  signes, ils sont donc lus avant elle, quand un nombre est là. */
 const signesEnMots = (phrase: string) =>
-  phrase.replace(/[<≤]=?\s*(?=\d)/g, " max ").replace(/[>≥]=?\s*(?=\d)/g, " min ")
-    .replace(/(^|\s)dès\s+(?=\d)/gi, "$1min ").replace(/(\d)\s*%/g, "$1 pourcent ")
+  phrase.replace(/[<≤]=?\s*(?=\d)/g, " moins de ").replace(/[>≥]=?\s*(?=\d)/g, " plus de ")
+    .replace(/(^|\s)dès\s+(?=\d)/gi, "$1plus de ").replace(/(\d)\s*%/g, "$1 pourcent ")
     // « moins de 200, 125 mm » : la virgule sépare, elle ne fait pas 200 125.
     .replace(/(\d),\s+(?=\d)/g, "$1 et ");
 
 const DEVANT_PLAFOND = String.raw`(?:\bmoins\s+(?:de|que)|\b(?:en|au)[ -]dessous\s+de|(?<=\s)-\s?de|\bsous|\bmaxi?(?:mum)?|\bpas\s+plus\s+de|\bjusqu'?\s?a|\binferieure?s?\s+a|\bbudget(?:\s+(?:de|max))?)\s*`;
 const DEVANT_PLANCHER = String.raw`(?:\bplus\s+de|\ba\s+partir\s+de|\bau[ -]dessus\s+de|\bau\s+moins|\bmini?(?:mum)?|\bsuperieure?s?\s+a)\s*`;
 
-/** Le prix que dit la phrase, et la phrase sans lui ; `null` : elle n'en dit aucun. En dinars, au millime. */
-function lisLePrix(texte: string): { min: number | null; max: number | null; texte: string } | null {
+/** « Air Max 90 », « iPhone 17 Pro Max 256 », « iPad mini 7 » : au milieu d'une phrase, et sans devise, « max » et « mini »
+ *  sont aussi des noms. « 38-40 » tout court est aussi une taille, « 1234-56 » une référence. */
+const PEUT_ETRE_UN_NOM = new RegExp(String.raw`^(?:maxi?|mini?)\s*[\d., ]+$|^${NOMBRE}\s+(?:maxi?|mini?)$`);
+
+/** Le prix que dit la phrase, et la phrase sans lui ; `null` : elle n'en dit aucun. En dinars, au millime.
+ *  `doute` : ces mots sont peut-être un nom ou une taille (lib/recherche.ts regarde d'abord si la boutique les porte). */
+function lisLePrix(texte: string): { min: number | null; max: number | null; texte: string; doute: boolean } | null {
   let min: number | null = null;
   let max: number | null = null;
   let suite = texte;
+  let doute = false;
   const prends = (motif: string): number[] | null => {
     const m = suite.match(new RegExp(motif));
-    if (m) suite = suite.replace(m[0], " ");
+    if (m) {
+      // « max 90 » tout seul est un prix : il n'y a rien d'autre dans la phrase.
+      if (PEUT_ETRE_UN_NOM.test(m[0].trim()) && suite.trim() !== m[0].trim()) doute = true;
+      suite = suite.replace(m[0], " ");
+    }
     return m && m.slice(1).map(enDinars);
   };
   // Une fourchette : « entre 50 et 100 », « de 50 à 100 dinars », « 50-100 dt » ; sans devise, seulement si la phrase
   // ne dit rien d'autre (« vis de 4 à 5 » parle d'une vis).
-  const fourchette = prends(String.raw`\bentre\s+${MONTANT}\s+et\s+${MONTANT}`)
-    ?? prends(String.raw`(?:\bde\s+)?\b${NOMBRE}(?:\s*${DEVISE})?\s*(?:a|-)\s*${NOMBRE}\s*${DEVISE}`)
-    ?? prends(String.raw`^\s*(?:de\s+)?${NOMBRE}\s*(?:a|-)\s*${NOMBRE}\s*$`);
+  let fourchette = prends(String.raw`\bentre\s+${MONTANT}\s+et\s+${MONTANT}`)
+    ?? prends(String.raw`(?:\bde\s+)?\b${NOMBRE}(?:\s*${DEVISE})?\s*(?:a|-)\s*${NOMBRE}\s*${DEVISE}`);
+  if (!fourchette) {
+    fourchette = prends(String.raw`^\s*(?:de\s+)?${NOMBRE}\s*(?:a|-)\s*${NOMBRE}\s*$`);
+    doute = fourchette !== null;
+  }
   if (fourchette) [min, max] = fourchette.sort((a, b) => a - b);
   else {
     max = (prends(DEVANT_PLAFOND + MONTANT) ?? prends(String.raw`\b${NOMBRE}(?:\s*${DEVISE})?\s+(?:maxi?(?:mum)?|(?:ou|et)\s+moins|au\s+plus)\b`))?.[0] ?? null;
@@ -196,13 +209,15 @@ function lisLePrix(texte: string): { min: number | null; max: number | null; tex
     if (min === null && max === null) max = prends(String.raw`\b${NOMBRE}\s*(?:dt|tnd|dinars?)\b`)?.[0] ?? null;
   }
   if (min === null && max === null) return null;
-  return min !== null && max !== null && min > max ? { min: max, max: min, texte: suite } : { min, max, texte: suite };
+  return min !== null && max !== null && min > max ? { min: max, max: min, texte: suite, doute } : { min, max, texte: suite, doute };
 }
 
 const aLire = (phrase: string) => ` ${normalise(signesEnMots(phrase))} `;
 
 /** La phrase dit-elle un prix ? Elle se comprend alors toujours, réglage éteint compris. */
 export const parleDePrix = (phrase: string): boolean => lisLePrix(aLire(phrase)) !== null;
+/** Ce prix-là est peut-être un nom de modèle, une taille ou une référence. */
+export const prixIncertain = (phrase: string): boolean => lisLePrix(aLire(phrase))?.doute === true;
 
 /** « 200 TND », « 1 200 TND », « 49,900 TND » : comme les prix de la boutique, sans millimes pour rien. */
 const montant = (dinars: number) => (Number.isInteger(dinars) ? new Intl.NumberFormat("fr-FR").format(dinars) : formateMontant(dinarsVersMillimes(dinars)));

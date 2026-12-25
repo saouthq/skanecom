@@ -8,7 +8,7 @@ import type { Liste } from "@/lib/catalogue";
    nom, le rayon ou la description. « moins de 50 » montrait des articles à 129, 329 et 459, parce que leur fiche
    portait un 50 quelque part ; « cadeau » ne trouvait rien dans une boutique qui a un rayon Coffrets (clients N075). */
 
-type P = { id: string; nom: string; rayon: string; prix: number; barre?: number; stock?: number; couleur?: string; description?: string };
+type P = { id: string; nom: string; rayon: string; prix: number; barre?: number; stock?: number; couleur?: string; description?: string; sku?: string; version?: Record<string, string> };
 const CATALOGUE: P[] = [
   { id: "echarpe", nom: "Écharpe en laine", rayon: "accessoires", prix: 25500 },
   { id: "ceinture", nom: "Ceinture tressée", rayon: "accessoires", prix: 35000 },
@@ -28,7 +28,7 @@ function boutique(plus: Partial<BoutiqueCherchee> & { catalogue?: P[] } = {}) {
     const cherches = normalise(c.q ?? "").split(" ").filter(Boolean).map((m) => (m.length > 3 ? m.replace(/s$/, "") : m));
     const nomRayon = (slug: string) => cadre.categories.find((r) => r.slug === slug)?.nom_fr ?? "";
     const trouves = catalogue.filter((p) => {
-      const texte = normalise(`${p.nom} ${nomRayon(p.rayon)} ${p.description ?? ""} ${p.couleur ?? ""}`);
+      const texte = normalise(`${p.nom} ${nomRayon(p.rayon)} ${p.description ?? ""} ${p.couleur ?? ""} ${Object.values(p.version ?? {}).join(" ")} ${p.sku ?? ""}`);
       return (c.approche ? cherches.some((m) => normalise(p.nom).includes(m.slice(0, 4))) : cherches.every((m) => texte.includes(m)))
         && (!c.rayon || p.rayon === c.rayon) && (!c.en_stock || (p.stock ?? 3) > 0) && (!c.promo || (p.barre ?? 0) > p.prix)
         && (c.prix_min === undefined || p.prix >= c.prix_min) && (c.prix_max === undefined || p.prix <= c.prix_max)
@@ -38,7 +38,7 @@ function boutique(plus: Partial<BoutiqueCherchee> & { catalogue?: P[] } = {}) {
     if (tri === "prix-desc") trouves.sort((a, b) => b.prix - a.prix);
     return {
       total: trouves.length, page: 1, par_page: parPage,
-      produits: trouves.slice(0, parPage).map((p) => ({ id: p.id, nom_fr: p.nom, nom_ar: null })),
+      produits: trouves.slice(0, parPage).map((p) => ({ id: p.id, nom_fr: p.nom, nom_ar: null, marque: null, variantes: [{ sku: p.sku ?? p.id, options: p.version ?? {} }] })),
       facettes: { axes: [{ cle: "couleur", label_fr: "Couleur", label_ar: null }], options: { couleur: [{ valeur: "Noir", compte: 1 }] }, rayons: [], prix: null },
     } as unknown as Liste;
   };
@@ -71,6 +71,28 @@ describe("un prix demandé (clients N075)", () => {
     expect([mots.ids, mots.comprise!.reste, mots.ignores]).toEqual([["robenoire"], "robe", "turquoise"]);
     const faute = await joue("ceintre moins de 100");
     expect([faute.ids, faute.proche]).toEqual([["ceinture"], true]);
+  });
+
+  test("un nom de modèle n'est pas un prix : « Air Max 90 », « iPhone 17 Pro Max 256 », « 38-40 », une référence", async () => {
+    const catalogue: P[] = [
+      { id: "airmax", nom: "Air Max 90", rayon: "accessoires", prix: 420000 },
+      { id: "iphone", nom: "iPhone 17 Pro Max", rayon: "accessoires", prix: 3805000, version: { stockage: "256 Go" } },
+      { id: "verre", nom: "Verre trempé iPhone 17 Pro", rayon: "accessoires", prix: 35000 },
+      { id: "jean", nom: "Jean droit", rayon: "robes", prix: 120000, version: { taille: "38-40" } },
+      { id: "joint", nom: "Joint torique", rayon: "accessoires", prix: 39000, sku: "1234-56" },
+    ];
+    for (const recherchePhrase of [false, true]) {
+      const vu = async (phrase: string) => (await joue(phrase, { catalogue, recherchePhrase })).ids;
+      // Compris « 90 TND au plus », « 256 TND au plus », « 38 à 40 TND » : l'article cherché était caché.
+      expect([await vu("air max 90"), await vu("iphone 17 pro max 256"), await vu("38-40"), await vu("1234-56")]).toEqual([["airmax"], ["iphone"], ["jean"], ["joint"]]);
+      // La boutique n'a pas d'iPad : « 7 TND au moins » montrait tout le reste.
+      expect((await joue("ipad mini 7", { catalogue, recherchePhrase })).comprise).toBeNull();
+      // Une vraie demande de prix le reste, dite courte ou longue.
+      expect(await vu("verre max 40")).toEqual(["verre"]);
+      expect(await vu("max 40")).toEqual(["verre", "joint"]);
+      expect(await vu("30-40")).toEqual(["verre", "joint"]);
+      expect((await joue("jean max 50", { catalogue, recherchePhrase })).ignores).toBe("jean");
+    }
   });
 
   test("rien à ce prix est la réponse", async () => {
