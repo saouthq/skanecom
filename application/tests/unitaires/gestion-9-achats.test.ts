@@ -199,5 +199,7 @@ describe("un arrivage : ce qu'il coûte, et ce qu'on ne sait pas (alpha, Nadia N
     expect(prixTapes(f)).toEqual([{ variante_id: "a", prix_achat: 12_500 }, { variante_id: "b", prix_achat: null }, { variante_id: "c", prix_achat: 1_249_000 }]);
     f.set("p:b", "douze");
     expect(prixTapes(f)).toBeNull();
+    // Reçu sans annonce : le prix commencé en face d'un article pas reçu n'arrête pas la réception (l'écran ne le signale pas).
+    expect(prixTapes(f, ["a"])).toEqual([{ variante_id: "a", prix_achat: 12_500 }]);
   });
 });

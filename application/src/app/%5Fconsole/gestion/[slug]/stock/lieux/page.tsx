@@ -13,7 +13,7 @@ import { Liste } from "@/components/console/Liste";
 
 export const metadata: Metadata = { title: "Lieux de stock" };
 
-/** Les livraisons qui partent d'abord de ce lieu (…_lieu_des_commandes). Un gouvernorat n'a qu'un lieu : le cocher
+/** Les livraisons qui partent d'abord de ce lieu (…_lieu_des_commandes ; …_lieu_qui_a_tout). Un gouvernorat n'a qu'un lieu : le cocher
  *  ici le retire à l'autre, qui le dit à côté de la case. */
 function FormDesserte({ l, lieux, action, gouvernorats }: { l: Lieu; lieux: Lieu[]; action: string; gouvernorats: { code: string; nom_fr: string }[] }) {
   const ailleurs = new Map(lieux.filter((x) => x.id !== l.id).flatMap((x) => x.dessert.map((c) => [c, x.nom] as const)));
@@ -23,7 +23,7 @@ function FormDesserte({ l, lieux, action, gouvernorats }: { l: Lieu; lieux: Lieu
       <input type="hidden" name="lieu" value={l.id} />
       <fieldset>
         <legend>Les livraisons qui partent d&apos;ici</legend>
-        <p className="aide">Une commande livrée dans ces gouvernorats part de « {l.nom} », puis des autres lieux s&apos;il n&apos;a pas toutes les pièces. Les autres partent du lieu qui sert les commandes.</p>
+        <p className="aide">Une commande livrée dans ces gouvernorats part de « {l.nom} », sauf s&apos;il lui manque une pièce et qu&apos;un autre lieu a tout. Quand aucun n&apos;a tout, elle part de « {l.nom} », et le reste vient des autres lieux. Ailleurs, c&apos;est le lieu qui sert les commandes, à la même condition.</p>
         <div className="lx-gouvernorats">
           {gouvernorats.map((g) => (
             <label key={g.code} className="lx-case">

@@ -98,9 +98,10 @@ export function sommeRecue(lignes: { annoncee: number; recue: number; prix: numb
   };
 }
 
-/** Les prix d'achat tapés dans un formulaire (`p:<version>`) : un champ vide dit « sans prix » ; null, l'un est illisible. */
-export function prixTapes(f: FormData): { variante_id: string; prix_achat: number | null }[] | null {
-  const lus = [...f.entries()].filter(([cle]) => cle.startsWith("p:")).map(([cle, brut]) => ({ variante_id: cle.slice(2), prix_achat: millimes(String(brut)) }));
+/** Les prix d'achat tapés dans un formulaire (`p:<version>`) : un champ vide dit « sans prix » ; null, l'un est illisible.
+ *  `seulement` : ces versions-là ; un prix commencé en face d'un article pas reçu n'arrête pas les autres. */
+export function prixTapes(f: FormData, seulement?: string[]): { variante_id: string; prix_achat: number | null }[] | null {
+  const lus = [...f.entries()].filter(([cle]) => cle.startsWith("p:") && (!seulement || seulement.includes(cle.slice(2)))).map(([cle, brut]) => ({ variante_id: cle.slice(2), prix_achat: millimes(String(brut)) }));
   return lus.some((l) => Number.isNaN(l.prix_achat ?? 0)) ? null : lus;
 }
 

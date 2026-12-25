@@ -40,7 +40,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const lieu = /^[0-9a-f-]{36}$/.test(lieuDit) ? lieuDit : null;
   const note = String(f.get("note") ?? "").trim() || null;
   // Les prix d'achat du bon : un champ laissé vide ne change rien.
-  const prix = f.has("achats") ? prixTapes(f)?.filter((l) => l.prix_achat !== null) : [];
+  const prix = f.has("achats") ? prixTapes(f, lignes.map((l) => l.variante_id))?.filter((l) => l.prix_achat !== null) : [];
   if (!prix) return versAvecErreur(page, messageReception("prix_achat", ""));
   const { data, error } = prix.length
     ? await sb.rpc("gestion_reception_prix", { p_boutique_id: boutique.boutique_id, p_lignes: lignes, p_commentaire: note, p_prix: prix, p_lieu_id: lieu })
