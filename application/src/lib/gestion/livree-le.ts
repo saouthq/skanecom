@@ -21,6 +21,10 @@ export type JourDeLivraison = {
   le?: string; possible?: boolean; raison?: string | null; borne?: string | null;
 };
 
+/** Ce que la base écrit à l'historique d'un jour corrigé. Une suite peut venir après : son départ qui recule (…136283), son
+ *  échéance qui passe d'un jour à l'autre (…136205) ; l'écran garde la suite et retire ces mots, que le titre dit déjà. */
+export const JOUR_CORRIGE = / : jour corrigé(?=\. |$)/;
+
 const MIDI = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Africa/Tunis" });
 
 /** Le jour seul (« le 30 janvier ») quand l'heure n'est pas connue : notée après coup, la base y met midi, ou l'heure du

@@ -38,7 +38,7 @@ import { PEUT_ACCORDER, type ReglementDeCommande } from "@/lib/gestion/reglement
 import { commentReglee, direReglement, ditPayePar, parMoyen, resteDe, type ReglementConvenu } from "@/lib/reglement";
 import { ChoixPayePar } from "@/components/console/ChoixPayePar";
 import { ArreteeLe, CorrigerLivreeLe, LivreeLe } from "@/components/console/JourLivraison";
-import { jourSeul, type JourDeLivraison } from "@/lib/gestion/livree-le";
+import { JOUR_CORRIGE, jourSeul, type JourDeLivraison } from "@/lib/gestion/livree-le";
 import { adresseSkanFact } from "@/lib/console/skanfact";
 import { clientSession, exigeMembre, type Role } from "@/lib/console/session";
 import { CONSIGNER, EXPEDIER, FACTURER, LIVRER, NOMMER_FACTURE, REGLER, ecranFerme } from "@/lib/gestion/roles";
@@ -418,8 +418,6 @@ const LIEU_CHANGE = "Lieu changé : ";
 const CHANGE = /^(Adresse changée|Prix changé|Contact corrigé) : /;
 /** … et ceux d'un règlement à échéance, reçu, revenu impayé ou convenu (…_paiement_a_echeance). */
 const REGLEMENT = /^(Règlement [^:]+|Chèque revenu impayé|Traite revenue impayée) : /;
-/** … le jour de la livraison corrigé après coup (…_livree_le). */
-const JOUR_CORRIGE = / : jour corrigé$/;
 /** … le moyen de paiement corrigé après coup (…_caisse_du_magasin). */
 const PAYE_AU_MAGASIN = /^Payée (en espèces|par carte|par chèque|par virement)/;
 /** … la facture faite ici, ou son avoir (…_facture_simple). */

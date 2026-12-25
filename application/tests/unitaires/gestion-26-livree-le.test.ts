@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ditDepart, ditMoisCorrige, ditMoisDeLivraison, ditMoisDuRefus, jourSeul, moisFini } from "@/lib/gestion/livree-le";
+import { JOUR_CORRIGE, ditDepart, ditMoisCorrige, ditMoisDeLivraison, ditMoisDuRefus, jourSeul, moisFini } from "@/lib/gestion/livree-le";
 
 // « Livrée le » (…_livree_le ; alpha, Mourad N088).
 describe("le jour de la livraison", () => {
@@ -78,5 +78,21 @@ describe("« Refusée le » (alpha, Mourad N103)", () => {
     expect(ditMoisDuRefus("2027-03-01", "2027-03-01")).toBeNull();
     expect(ditMoisDuRefus("2027-04-02", "2027-03-01")).toBeNull();
     expect(ditMoisDuRefus("2027-02-01", "2027-03-01", "2027-02-08")).toBeNull();
+  });
+});
+
+// Le contrôle en ligne du 25/12 : la phrase avait reçu une suite, et l'historique ne disait plus « Jour de la livraison corrigé ».
+describe("l'historique d'un jour corrigé", () => {
+  const BASE = "Livrée le 20/01/2027, et non le 22/01/2027 : jour corrigé";
+  test.each([
+    [BASE, "Livrée le 20/01/2027, et non le 22/01/2027"],
+    [`${BASE}. Son départ passe du 21/01/2027 au 20/01/2027`, "Livrée le 20/01/2027, et non le 22/01/2027. Son départ passe du 21/01/2027 au 20/01/2027"],
+    [`${BASE}. Son départ passe du 21/01/2027 au 20/01/2027. L'échéance passe du 21/02/2027 au 19/02/2027`, "Livrée le 20/01/2027, et non le 22/01/2027. Son départ passe du 21/01/2027 au 20/01/2027. L'échéance passe du 21/02/2027 au 19/02/2027"],
+  ])("reconnu, et sa suite gardée : %s", (commentaire, dit) => {
+    expect(JOUR_CORRIGE.test(commentaire)).toBe(true);
+    expect(commentaire.replace(JOUR_CORRIGE, "")).toBe(dit);
+  });
+  test("une livraison notée en retard n'est pas un jour corrigé", () => {
+    expect(JOUR_CORRIGE.test("Livrée le 20/01/2027, notée le 22/01/2027")).toBe(false);
   });
 });
