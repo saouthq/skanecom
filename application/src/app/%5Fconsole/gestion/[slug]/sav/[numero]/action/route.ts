@@ -19,6 +19,7 @@ const VERS: Record<string, string | null> = {
   refuser: "refusee",
   rouvrir: "en_cours",
   noter: null, // l'étape actuelle : une note, sans changer d'étape
+  ecrire: null, // … ou un mot au client, sans changer d'étape
 };
 
 export async function POST(req: Request, { params }: { params: Promise<{ slug: string; numero: string }> }) {
@@ -64,10 +65,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     p_issue: issue,
     p_note: texte("note"),
     p_remboursement: remboursement,
+    p_mot: texte("mot"),
   });
   // La demande a bougé ailleurs : la fiche a changé d'étape, il n'y a plus de formulaire à rouvrir.
   if (error) return error.hint === "etape" ? versAvecErreur(fiche, erreurSav(error.hint, error.message)) : rate(erreurSav(error.hint, error.message));
-  // Un article remboursé : son retour (un avoir, l'argent rendu) part au SkanFact du commerçant (module skanfact).
-  if (remboursement) await envoyerApres(boutique.boutique_id);
+  // Ce que le client doit savoir (l'étape, un mot) part par e-mail ; un article remboursé (un avoir, l'argent
+  // rendu), au SkanFact du commerçant (module skanfact). Une note de l'équipe ne prévient personne.
+  if (geste !== "noter") await envoyerApres(boutique.boutique_id);
   return vers(`${fiche}?fait=${geste}`);
 }

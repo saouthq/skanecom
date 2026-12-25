@@ -1,6 +1,7 @@
 import { clientService } from "@/lib/console/service";
 import { envoyerTexteSms } from "@/lib/sms/envoi";
 import { formatePrix } from "@/lib/prix";
+import { numeroLisible } from "@/lib/legal";
 import type { ReglementConvenu } from "@/lib/reglement";
 
 /* ============================================================================
@@ -14,17 +15,18 @@ import type { ReglementConvenu } from "@/lib/reglement";
    WhatsApp (Cloud API de Meta) : un message à l'initiative de la boutique
    passe par un MODÈLE validé par Meta. Les modèles attendus s'appellent
    commande_recue, commande_confirmee, commande_expediee, commande_livree,
-   commande_modifiee, commande_annulee, en français, avec trois paramètres : la boutique, le
-   numéro, le détail (montant, transporteur). Le secret WHATSAPP_ENVOI :
+   commande_modifiee, commande_annulee, commande_appel_manque, en français, avec trois
+   paramètres : la boutique, le numéro, le détail (montant, transporteur ; le numéro à
+   rappeler pour un appel manqué). Le secret WHATSAPP_ENVOI :
    « meta:<id du numéro>:<jeton> ». Sans lui : rien ne part, la file le note.
    ========================================================================== */
 
 export type MessageDu = {
   id: number;
-  evenement: "recue" | "confirmee" | "expediee" | "livree" | "annulee" | "modifiee";
+  evenement: "recue" | "confirmee" | "expediee" | "livree" | "annulee" | "modifiee" | "appel_manque";
   canal: "sms" | "whatsapp";
   a: string;
-  boutique: { id: string; slug: string; nom: string; hote: string | null };
+  boutique: { id: string; slug: string; nom: string; hote: string | null; /** Où la rappeler (contact.telephone). */ telephone?: string | null };
   /** Le message de livraison invite à donner son avis (réglage avis.invitation) ; posé à l'envoi. */
   avis?: boolean;
   commande: { numero: string; contact_nom: string; total_millimes: number; mode_paiement: string; reglement?: ReglementConvenu | null; mode_livraison: string | null; transporteur: string | null; numero_suivi: string | null;
@@ -47,6 +49,7 @@ export function detailMessage(m: MessageDu): string {
     case "expediee":
       if (c.mode_livraison === "retrait") return c.magasin ? `prête au retrait, ${c.magasin.nom ?? c.magasin.ville}` : "prête au retrait";
       return [c.transporteur, c.numero_suivi ? `suivi ${c.numero_suivi}` : null, aLaPorte && c.total_millimes > 0 ? `${formatePrix(c.total_millimes)} à la livraison` : null].filter(Boolean).join(", ");
+    case "appel_manque": return m.boutique.telephone ? numeroLisible(m.boutique.telephone) : "";
     default: return "";
   }
 }
@@ -56,6 +59,10 @@ export function texteMessage(m: MessageDu): string {
   const b = court(m.boutique.nom);
   const n = m.commande.numero;
   const d = detailMessage(m);
+  // Elle a appelé, il n'a pas répondu (…_appel_manque_ecrit) : qui rappeler, et où.
+  if (m.evenement === "appel_manque") {
+    return `${b} vous a appelé pour ${m.commande.echange ? "votre échange" : "la commande"} ${n}, sans vous joindre. ${d ? `Rappelez-nous au ${d}.` : "Gardez votre téléphone près de vous."}`;
+  }
   if (m.commande.echange) {
     const retrait = m.commande.mode_livraison === "retrait";
     switch (m.evenement) {

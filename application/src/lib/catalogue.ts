@@ -382,6 +382,19 @@ export function stockPourValeur(p: Produit, cle: string, valeur: string): number
     .reduce((somme, v) => somme + Math.max(0, v.stock), 0);
 }
 
+/** Le choix qu'on aura en touchant une valeur : elle, avec les autres choix en cours. S'ils ne mènent
+ *  à aucune version (la cabine choisie, puis la Soute M dont la seule taille est 66 cm), la version la
+ *  plus proche : celle qui garde le plus de ces choix, en stock d'abord. Le bouton et le prix écrit
+ *  sous lui le lisent tous les deux (clients N065 : « Cabine 1 289 » devenait 1 589 une fois choisie). */
+export function choixAvec(p: Produit, choix: Record<string, string>, cle: string, valeur: string): Record<string, string> {
+  const voulu = { ...choix, [cle]: valeur };
+  if (p.variantes.some((v) => p.options.every((o) => !voulu[o.cle] || v.options?.[o.cle] === voulu[o.cle]))) return voulu;
+  const note = (v: Variante) => p.options.filter((o) => o.cle !== cle && v.options?.[o.cle] === choix[o.cle]).length * 2 + (v.stock > 0 ? 1 : 0);
+  const proche = p.variantes.filter((v) => v.options?.[cle] === valeur).sort((a, b) => note(b) - note(a))[0];
+  if (!proche) return voulu;
+  return { ...voulu, ...Object.fromEntries(p.options.map((o) => [o.cle, proche.options?.[o.cle] ?? voulu[o.cle]])) };
+}
+
 export function trouveVariante(p: Produit, choix: Record<string, string>): Variante | null {
   const cles = p.options.map((o) => o.cle);
   return (

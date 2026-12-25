@@ -30,9 +30,8 @@ import { CorrigerCommande } from "./CorrigerCommande";
 import { DetailCommande, phraseRemboursement, type LigneDetail, type Rendu } from "./DetailCommande";
 import type { MonAvis } from "@/lib/avis";
 import { nomPublic } from "@/lib/avis-communs";
-import { FERIES_FIXES } from "@/lib/jours";
 import { livraisonPrevue, type LivraisonPrevue } from "@/lib/livraison";
-import { attendSonColis, boutiqueTarde, ditNonRecue, jourDit, phraseRendu, type SuitesClient } from "@/lib/suites";
+import { attendSonColis, boutiqueTarde, cleRefus, ditNonRecue, jourDit, phraseRendu, type SuitesClient } from "@/lib/suites";
 import { PHOTOS_MAX, PhotosJointes, envoyerPhotos, usePhotosJointes, type EnvoiPhotos } from "./PhotosJointes";
 import { AnnulerMaCommande, DireALaBoutique, LireSuites, ReponseBoutique } from "./SuitesCommande";
 import { dateFr } from "@/lib/dates";
@@ -72,6 +71,9 @@ type DemandeMienne = {
   variante_libelle: string | null;
   quantite?: number;
   cree_le: string;
+  /** Sa dernière étape, et ce que la boutique lui en a écrit (…_rendu_et_sav_dits). */
+  change_le?: string | null;
+  mots?: { le: string; mot: string }[];
 };
 
 export type CommandeMienne = {
@@ -87,6 +89,10 @@ export type CommandeMienne = {
   numero_suivi: string | null;
   /** Livrée (ou retirée) le ; vendue au comptoir (pas une vente à distance). */
   livree_le?: string | null;
+  /** Le dernier jour pour se rétracter, à minuit (private.fin_retractation). */
+  retractation_jusqu_a?: string | null;
+  /** Refusée en base, mais le livreur l'a perdue : elle ne revient pas. */
+  colis_perdu?: boolean;
   sur_place?: boolean;
   /** Le détail du montant ; le code et l'argent rendu dans son compte seulement (migration …_commande_en_detail). */
   sous_total_millimes?: number;
@@ -135,7 +141,7 @@ export const aUnRecu = (c: Pick<CommandeMienne, "statut" | "payee_en_ligne">): b
 /** Les liens qui mènent à un bloc de « Mes commandes », par leur ancre. */
 const BLOCS: Record<string, string | undefined> = { pro: "pro", devis: "mes-devis", "mes-devis": "mes-devis", "mes-messages": "mes-messages", "mes-sav": "mes-sav" };
 
-export function Compte({ boutiqueId, verification, sav = false, pro = false, devis = false, avis = false, avisPhotos = false, joindre = null, retractationJours = 10, retourOffert = false, motDePasse = false, favoris = false }: {
+export function Compte({ boutiqueId, verification, sav = false, pro = false, devis = false, avis = false, avisPhotos = false, joindre = null, retourOffert = false, motDePasse = false, favoris = false }: {
   boutiqueId: string;
   verification: Verification;
   /** Réglage compte.mot_de_passe : le client peut créer un mot de passe et s'en servir pour se connecter. */
@@ -151,8 +157,6 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
   avis?: boolean;
   /** Réglage avis.photos : des photos jointes à l'avis. */
   avisPhotos?: boolean;
-  /** Les jours ouvrables de rétractation de la boutique (au moins 10, loi 2000-83). */
-  retractationJours?: number;
   /** Les frais de retour d'une rétractation sont pour la boutique (legal.retour_frais). */
   retourOffert?: boolean;
 }) {
@@ -523,7 +527,8 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
                         <b>{d.quantite && d.quantite > 1 ? `${d.quantite} × ` : ""}{d.produit_nom}</b>
                         <span className="legende">{d.numero} · {t.sav.surCommande(d.commande)}</span>
                       </span>
-                      <span className="sav-mes-statut">{t.sav.statut[d.statut] ?? d.statut}{issue ? ` : ${issue}` : ""}</span>
+                      <span className="sav-mes-statut">{t.sav.statut[d.statut] ?? d.statut}{issue ? ` : ${issue}` : ""}{d.change_le && d.statut !== "nouvelle" ? `, ${t.sav.depuis(jourDit(d.change_le))}` : ""}</span>
+                      {(d.mots ?? []).map((m) => <ReponseBoutique key={m.le} texte={m.mot} le={m.le} boutique={nomBoutique} titre={t.sav.mot} />)}
                     </li>
                   );
                 })}
@@ -544,7 +549,6 @@ export function Compte({ boutiqueId, verification, sav = false, pro = false, dev
                 mesAvis={mesAvis}
                 surAvis={() => setRelectureAvis((n) => n + 1)}
                 joindre={joindre}
-                retractationJours={retractationJours}
                 retourOffert={retourOffert}
                 chezLui={chezLui}
                 surAnnulation={() => setRelectureCommandes((n) => n + 1)}
@@ -606,27 +610,14 @@ function SupprimerCompte({ boutiqueId, boutique, surSuppression }: { boutiqueId:
   );
 }
 
-/** Le dernier jour pour se rétracter, au plus tôt : `jours` jours ouvrables
- *  après la réception (ni dimanche ni jour férié fixe). */
-function finRetractation(livree: Date, jours: number): Date {
-  const d = new Date(livree);
-  let n = 0;
-  while (n < jours) {
-    d.setDate(d.getDate() + 1);
-    // Les fêtes religieuses, mobiles, n'y sont pas : d'où la marge plus bas.
-    const md = `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    if (d.getDay() !== 0 && !FERIES_FIXES.has(md)) n += 1;
-  }
-  return d;
-}
-
 /** Sous une commande livrée ou retirée (une vente à distance, pas au
  *  comptoir), tant que le délai court : le droit de se rétracter, dit, et de
- *  quoi l'exercer. Pas de date exacte : les fêtes religieuses, mobiles, la
- *  décaleraient ; le délai se dit en jours ouvrables, et se montre trois
- *  jours de plus, pour la marge. */
-function Retractation({ c, joindre, jours, retourOffert, boutiqueId, surDemande }: {
-  c: CommandeMienne; joindre: Joindre | null; jours: number; /** Les frais de retour sont pour la boutique (legal.retour_frais). */ retourOffert: boolean; boutiqueId: string; surDemande: () => void;
+ *  quoi l'exercer. La date vient de la base (private.fin_retractation : les
+ *  jours ouvrables de la boutique, plus trois jours pour les fêtes mobiles) :
+ *  celle qu'on lit est celle qu'elle accepte, jusqu'à minuit (alpha, clients
+ *  N067 : le bouton partait à l'heure de la livraison). */
+function Retractation({ c, joindre, retourOffert, boutiqueId, surDemande }: {
+  c: CommandeMienne; joindre: Joindre | null; /** Les frais de retour sont pour la boutique (legal.retour_frais). */ retourOffert: boolean; boutiqueId: string; surDemande: () => void;
 }) {
   // L'heure, lue une fois (le rendu reste pur).
   const [maintenant] = useState(() => Date.now());
@@ -659,10 +650,7 @@ function Retractation({ c, joindre, jours, retourOffert, boutiqueId, surDemande 
   }
   // Tout est déjà revenu (retour, échange) : plus rien à rendre, et « Que rendez-vous ? » n'avait rien à cocher.
   if (attendSonColis(c) || rendables.length === 0) return null;
-  const livree = new Date(c.livree_le);
-  const fin = finRetractation(livree, jours);
-  fin.setDate(fin.getDate() + 3);
-  if (maintenant > fin.getTime()) return null;
+  if (!c.retractation_jusqu_a || maintenant > Date.parse(c.retractation_jusqu_a)) return null;
   const recue = jour(c.livree_le);
   // Ce qu'il a payé ces pièces : la base le dit, comme au formulaire de la boutique. Les deux lisent la même somme.
   const rendu = choisies.reduce((s, l) => s + valeurRendue({ valeur: c.valeurs?.[l.id] ?? 0, quantite: l.quantite, deja: l.quantite - l.reste }, rendus[l.id]), 0);
@@ -685,7 +673,7 @@ function Retractation({ c, joindre, jours, retourOffert, boutiqueId, surDemande 
   return (
     <div className="compte-joindre legende compte-retractation">
       <p>
-        {t.compte.retractation(jours, recue)}{" "}
+        {t.compte.retractation(recue, jour(c.retractation_jusqu_a))}{" "}
         {!ouvert ? <button type="button" className="btn-lien" onClick={() => setOuvert(true)}>{t.compte.demanderRetractation}</button> : null}
         {joindre?.whatsapp ? (
           <>{entre}<a href={`https://wa.me/${joindre.whatsapp}?text=${encodeURIComponent(t.compte.messageRetractation(c.numero))}`} target="_blank" rel="noopener noreferrer">
@@ -782,7 +770,7 @@ export function ResumeCommande({ c, recu = null, facture = null }: { c: Commande
     ?? (boutiqueTarde(c) ? t.compte.etatTarde[c.statut] : undefined)
     ?? (retrait ? t.compte.etatRetrait[c.statut] : undefined)
     ?? (c.statut === "annulee" && c.annulation ? annuleeDite(c, c.annulation) : undefined)
-    ?? (nonLivree ? t.compte.etatRefus[c.refus_origine ?? "autre"] ?? t.compte.etatRefus.autre : undefined)
+    ?? (nonLivree ? t.compte.etatRefus[cleRefus(c)] ?? t.compte.etatRefus.autre : undefined)
     ?? t.compte.etat[c.statut] ?? "";
   const prevue = livraisonPrevue(c.prevue);
   const articles = c.lignes.reduce((n, l) => n + l.quantite, 0);
@@ -861,7 +849,7 @@ export type Joindre = {
  *  alors l'issue qui reste — l'appel de confirmation, ou le refus du colis.
  *  Revenue sans que le client l'ait refusée (absent, un souci du livreur), ou pas retirée : la reprendre. */
 export function JoindreBoutique({ c, joindre }: {
-  c: Pick<CommandeMienne, "numero" | "statut" | "mode_livraison" | "refus_origine" | "corrigeable" | "payee_en_ligne" | "annulable" | "peut_dire" | "demandes">;
+  c: Pick<CommandeMienne, "numero" | "statut" | "mode_livraison" | "refus_origine" | "colis_perdu" | "corrigeable" | "payee_en_ligne" | "annulable" | "peut_dire" | "demandes">;
   joindre: Joindre | null;
 }) {
   const enCours = ["recue", "a_arbitrer", "confirmee"].includes(c.statut);
@@ -870,7 +858,7 @@ export function JoindreBoutique({ c, joindre }: {
   const aReprendre = c.statut === "refusee" && c.refus_origine !== "client";
   if (!joindre || (!enCours && !enRoute && !aReprendre)) return null;
   const retrait = c.mode_livraison === "retrait";
-  const message = enCours || enRoute ? t.compte.messageCommande(c.numero) : retrait ? t.compte.messageRetrait(c.numero) : t.compte.messageRenvoi(c.numero);
+  const message = enCours || enRoute ? t.compte.messageCommande(c.numero) : c.colis_perdu ? t.compte.messagePerdu(c.numero) : retrait ? t.compte.messageRetrait(c.numero) : t.compte.messageRenvoi(c.numero);
   const liens = [
     joindre.whatsapp ? <a key="w" href={`https://wa.me/${joindre.whatsapp}?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer">{t.compte.ecrireBoutique}</a> : null,
     joindre.telephone ? <a key="t" href={joindre.telephone}>{joindre.whatsapp ? t.compte.ouAppeler : t.compte.appelerBoutique}</a> : null,
@@ -895,7 +883,7 @@ export function JoindreBoutique({ c, joindre }: {
   );
 }
 
-function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mesAvis, surAvis, joindre, retractationJours, retourOffert, chezLui, surAnnulation, surCorrection }: {
+function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mesAvis, surAvis, joindre, retourOffert, chezLui, surAnnulation, surCorrection }: {
   c: CommandeMienne;
   boutiqueId: string;
   sav: boolean;
@@ -906,7 +894,6 @@ function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mes
   mesAvis: MonAvis[];
   surAvis: () => void;
   joindre: Joindre | null;
-  retractationJours: number;
   retourOffert: boolean;
   /** Son adresse du carnet, écrite d'avance s'il fait livrer un retrait. */
   chezLui: AdresseCommande | null;
@@ -935,7 +922,7 @@ function Carte({ c, boutiqueId, sav, demandes, surDemande, avis, avisPhotos, mes
       <JoindreBoutique c={c} joindre={joindre} />
       <LireSuites s={c} finie={cloturee} boutique={joindre?.boutique ?? t.compte.laBoutique} />
       <DireALaBoutique key={facture} numero={c.numero} lignes={c.lignes} s={c} surDemande={() => { setFacture(0); surAnnulation(); }} amorce={facture ? t.compte.detail.factureAmorce : null} />
-      <Retractation c={c} joindre={joindre} jours={retractationJours} retourOffert={retourOffert} boutiqueId={boutiqueId} surDemande={surAnnulation} />
+      <Retractation c={c} joindre={joindre} retourOffert={retourOffert} boutiqueId={boutiqueId} surDemande={surAnnulation} />
       {c.statut === "livree" ? <Recommander boutiqueId={boutiqueId} numero={c.numero} /> : null}
       {sav && c.statut === "livree" ? (
         <div className="sav-carte">

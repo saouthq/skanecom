@@ -2,13 +2,15 @@
 
 import { useEffect } from "react";
 import { videPanier } from "@/lib/panier";
-import { noteCommandePassee, oublieCleDeCommande } from "@/lib/commande";
+import { commandeEstNotee, noteCommandePassee, oublieCleDeCommande } from "@/lib/commande";
 import { evenementPub, type LignePub } from "@/lib/pixels";
 
-/** Posé sur la page de fin : si la commande vient d'être passée (moins d'une
- *  demi-heure), le panier est devenu une commande — il se vide, et sa clé
- *  d'idempotence n'a plus d'objet. Page rouverte plus tard : le panier du
- *  moment n'est pas touché. Un achat express (`videLePanier` faux) n'a pas
+/** Posé sur la page de fin : elle dit la commande en grand, la ligne « bien
+ *  enregistrée » n'a plus à le faire ailleurs. La commande vient d'être passée
+ *  (moins d'une demi-heure) : le panier est devenu une commande, il se vide,
+ *  et sa clé d'idempotence n'a plus d'objet. C'est déjà fait à la réponse
+ *  (lib/commande-retrouvee.ts) : rouverte ensuite, la page ne touche pas au
+ *  nouveau panier. Un achat express ou un devis (`videLePanier` faux) n'ont pas
  *  pris le panier : seule sa clé s'oublie — le même article recommandé
  *  demain est une nouvelle commande. Les pixels publicitaires (s'ils sont
  *  chargés) comptent l'achat, une fois. */
@@ -22,10 +24,8 @@ export function FinDeCommande({ boutique, numero, creeLe, videLePanier = true, a
 }) {
   useEffect(() => {
     if (Date.now() - new Date(creeLe).getTime() > 30 * 60 * 1000) return;
-    if (videLePanier) {
-      videPanier();
-      noteCommandePassee(boutique, numero);
-    }
+    if (videLePanier && !commandeEstNotee(boutique, numero)) videPanier();
+    noteCommandePassee(boutique, numero, { vue: true, aPart: !videLePanier });
     oublieCleDeCommande(boutique);
     // Une fois par commande, même page rechargée : le numéro sert aussi d'identifiant d'événement.
     if (achat && achat.lignes.length > 0) {

@@ -30,6 +30,9 @@ type ComptePro = {
   motif: string | null;
   demande_le: string;
   decide_le: string | null;
+  /** Sans réponse : quand il a relancé la boutique, et s'il peut le faire maintenant (une fois par 48 heures). */
+  relance_le?: string | null;
+  relancable?: boolean;
 };
 
 const JOUR = dateFr({ day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Tunis" });
@@ -42,6 +45,7 @@ export function EspacePro({ boutiqueId }: { boutiqueId: string }) {
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<{ indice: string | null; texte: string } | null>(null);
   const [envoyee, setEnvoyee] = useState(false);
+  const [relance, setRelance] = useState<{ fait: boolean; texte: string } | null>(null);
   const numero = useTelephoneDuCompte(boutiqueId, true);
   const numeroManque = numero.telephone === null;
 
@@ -106,6 +110,22 @@ export function EspacePro({ boutiqueId }: { boutiqueId: string }) {
     setEnvoyee(true);
   }
 
+  /** Sans réponse, un geste suffit : la boutique est prévenue de nouveau, sans rien réécrire. */
+  async function relancer() {
+    if (envoi) return;
+    setEnvoi(true);
+    setRelance(null);
+    const { data, error } = await supabaseNavigateur().rpc("relancer_compte_pro", { p_boutique_id: boutiqueId });
+    setEnvoi(false);
+    if (error) {
+      setRelance({ fait: false, texte: error.hint ? `${error.message}.` : t.pro.relanceErreur });
+      return;
+    }
+    previensEquipe();
+    setCompte(data as ComptePro);
+    setRelance({ fait: true, texte: t.pro.relancee });
+  }
+
   if (compte === undefined) return null;
 
   const formulaire = (
@@ -162,22 +182,32 @@ export function EspacePro({ boutiqueId }: { boutiqueId: string }) {
               : compte ? t.pro.refuseTitre
               : t.pro.invitationTitre}
           </h2>
-          <p className="legende" role={envoyee ? "status" : undefined}>
+          <p className="legende" role={envoyee || relance?.fait ? "status" : undefined}>
             {compte?.statut === "valide"
               ? t.pro.valideTexte(compte.raison_sociale)
               : compte?.statut === "demande"
-                ? envoyee ? t.pro.envoyee : t.pro.demandeTexte(JOUR.format(new Date(compte.demande_le)))
+                ? envoyee ? t.pro.envoyee
+                  : relance?.fait ? relance.texte
+                  : compte.relance_le ? t.pro.relanceTexte(JOUR.format(new Date(compte.demande_le)), JOUR.format(new Date(compte.relance_le)))
+                  : t.pro.demandeTexte(JOUR.format(new Date(compte.demande_le)))
                 : compte
                   ? compte.statut === "retire" ? t.pro.retireTexte(compte.motif) : t.pro.refuseTexte(compte.motif)
                   : t.pro.invitationTexte}
           </p>
         </div>
         {!ouvert && compte?.statut !== "valide" ? (
-          <button type="button" className="btn btn-second pro-ouvrir" aria-expanded={false} onClick={() => { setOuvert(true); setEnvoyee(false); }}>
-            {compte?.statut === "demande" ? t.pro.modifier : compte ? t.pro.redemander : t.pro.demander}
-          </button>
+          <div className="pro-gestes">
+            {compte?.relancable ? (
+              <button type="button" className="btn btn-second" disabled={envoi} onClick={relancer}>{envoi ? t.pro.envoi : t.pro.relancer}</button>
+            ) : null}
+            <button type="button" className={compte?.relancable ? "btn-lien legende pro-ouvrir" : "btn btn-second pro-ouvrir"} aria-expanded={false}
+                    onClick={() => { setOuvert(true); setEnvoyee(false); setRelance(null); }}>
+              {compte?.statut === "demande" ? t.pro.modifier : compte ? t.pro.redemander : t.pro.demander}
+            </button>
+          </div>
         ) : null}
       </div>
+      {relance && !relance.fait ? <p className="champ-erreur" role="alert">{relance.texte}</p> : null}
       {ouvert ? formulaire : null}
     </section>
   );

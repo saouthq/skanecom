@@ -286,22 +286,38 @@ export function prenomDe(nom: string): string {
 
 /* La clé d'idempotence du panier en cours (navigateur seulement) : la même
    tant que le panier ne change pas, même après un rechargement (réponse
-   perdue, puis nouvel essai). Oubliée quand la page de fin vide le panier :
-   d'ici là, renvoyer le même panier rend la même commande. */
+   perdue, puis nouvel essai), même d'un autre onglet : la page fermée, on
+   recommande d'un onglet neuf, et c'était une seconde commande (alpha,
+   clients N058). Un jour sur l'appareil, oubliée dès que la commande est
+   passée : d'ici là, renvoyer le même panier rend la même commande. Le numéro
+   et l'adresse, eux, n'y sont pas : un résumé, qui dit seulement « pareil ». */
 function aleatoire(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (o) => o.toString(16).padStart(2, "0")).join("");
 }
 
 const cleStockage = (boutique: string) => `skanecom.commande.${boutique}`;
 
+/** Deux hachages de 32 bits (FNV-1a, deux départs) : assez pour dire « le même panier, la même adresse ». */
+function resume(texte: string): string {
+  let a = 0x811c9dc5, b = 0x01000193;
+  for (let i = 0; i < texte.length; i++) {
+    const c = texte.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193);
+    b = Math.imul(b ^ c, 0x85ebca6b);
+  }
+  return `${(a >>> 0).toString(16)}-${(b >>> 0).toString(16)}`;
+}
+
 export function cleDeCommande(boutique: string, empreinte: string): string {
+  const pareil = resume(empreinte);
   try {
-    const garde = JSON.parse(window.sessionStorage.getItem(cleStockage(boutique)) ?? "null") as { empreinte?: string; cle?: string } | null;
-    if (garde?.empreinte === empreinte && typeof garde.cle === "string") return garde.cle;
+    const garde = JSON.parse(window.localStorage.getItem(cleStockage(boutique)) ?? "null") as { empreinte?: string; cle?: string; le?: number } | null;
+    const age = Date.now() - Number(garde?.le);
+    if (garde?.empreinte === pareil && typeof garde.cle === "string" && age >= 0 && age < ENVOI_VAUT_MS) return garde.cle;
   } catch {}
   const nouvelle = `cmd-${aleatoire()}`;
   try {
-    window.sessionStorage.setItem(cleStockage(boutique), JSON.stringify({ empreinte, cle: nouvelle }));
+    window.localStorage.setItem(cleStockage(boutique), JSON.stringify({ empreinte: pareil, cle: nouvelle, le: Date.now() }));
   } catch {}
   return nouvelle;
 }
@@ -361,34 +377,78 @@ export function gardeCode(boutique: string, code: string | null): void {
   } catch {}
 }
 
-/* La commande qui vient de partir de cet onglet (la page de fin la note) :
-   « Retour » ramène au tunnel, panier vidé — il dit que la commande est
-   enregistrée, au lieu d'un « panier vide » qui fait croire qu'elle s'est
-   perdue. Une demi-heure, le temps de l'onglet. */
+/* La commande qui vient de passer, notée à la bonne réponse et partagée par
+   les onglets, une demi-heure :
+   · « Retour » ramène au tunnel, panier vidé : il dit que la commande est
+     enregistrée, au lieu d'un « panier vide » qui fait croire qu'elle s'est
+     perdue ;
+   · tant que la page de fin ne s'est pas ouverte (`vue`), chaque page le dit
+     (components/CommandeRetrouvee.tsx). La page fermée juste après l'envoi,
+     rien ne le disait, et on commandait deux fois (alpha, clients N058).
+   `aPart` : un achat express ou un devis, qui n'avaient pas pris le panier. */
 const clePassee = (boutique: string) => `skanecom.commande-passee.${boutique}`;
 const DEMI_HEURE = 30 * 60 * 1000;
+const PASSEE_EVENEMENT = "skanecom:commande-passee";
+type Passee = { numero: string; le: number; vue?: boolean; aPart?: boolean };
 
-export function noteCommandePassee(boutique: string, numero: string): void {
+function commandeNotee(boutique: string): Passee | null {
   try {
-    window.sessionStorage.setItem(clePassee(boutique), JSON.stringify({ numero, le: Date.now() }));
-  } catch {}
-}
-
-export function commandePasseeRecente(boutique: string): string | null {
-  try {
-    const lu = JSON.parse(window.sessionStorage.getItem(clePassee(boutique)) ?? "null") as { numero?: unknown; le?: unknown } | null;
+    const lu = JSON.parse(window.localStorage.getItem(clePassee(boutique)) ?? "null") as Partial<Passee> | null;
     if (typeof lu?.numero !== "string" || typeof lu.le !== "number" || Date.now() - lu.le > DEMI_HEURE) return null;
-    return lu.numero;
+    return { numero: lu.numero, le: lu.le, vue: lu.vue === true, aPart: lu.aPart === true };
   } catch {
     return null;
   }
 }
 
-/** « Se déconnecter » : rien ne reste de la commande dans cet onglet (la saisie, le code demandé, la commande
- *  passée). Le cookie de la page de fin, HttpOnly, s'efface par le serveur (/commande/oublier). */
+export function noteCommandePassee(boutique: string, numero: string, { vue = false, aPart = false }: { vue?: boolean; aPart?: boolean } = {}): void {
+  try {
+    window.localStorage.setItem(clePassee(boutique), JSON.stringify({ numero, le: Date.now(), vue, aPart }));
+    window.dispatchEvent(new Event(PASSEE_EVENEMENT));
+  } catch {}
+}
+
+/** Déjà notée, son panier déjà vidé : la page de fin rouverte ne touche pas à celui d'après. */
+export const commandeEstNotee = (boutique: string, numero: string): boolean => commandeNotee(boutique)?.numero === numero;
+
+/** Celle qui a pris le panier : la page de commande vide le dit. */
+export function commandePasseeRecente(boutique: string): string | null {
+  const c = commandeNotee(boutique);
+  return c && !c.aPart ? c.numero : null;
+}
+
+/** Celle dont le client n'a pas encore vu la page de fin : son numéro, à dire sur toutes les pages. */
+export function commandeADire(boutique: string): string | null {
+  const c = commandeNotee(boutique);
+  return c && !c.vue ? c.numero : null;
+}
+
+/** Il l'a lu, et refermé (la croix) : dans aucun onglet on ne le redit. */
+export function commandeDite(boutique: string): void {
+  const c = commandeNotee(boutique);
+  if (!c) return;
+  try {
+    window.localStorage.setItem(clePassee(boutique), JSON.stringify({ ...c, vue: true }));
+    window.dispatchEvent(new Event(PASSEE_EVENEMENT));
+  } catch {}
+}
+
+/** Une commande passe, ou la page de fin s'ouvre, ici ou dans un autre onglet. */
+export function ecouteCommandePassee(rappel: () => void): () => void {
+  window.addEventListener("storage", rappel);
+  window.addEventListener(PASSEE_EVENEMENT, rappel);
+  return () => {
+    window.removeEventListener("storage", rappel);
+    window.removeEventListener(PASSEE_EVENEMENT, rappel);
+  };
+}
+
+/** « Se déconnecter » : rien ne reste de la commande dans cet onglet ni sur l'appareil (la saisie, le code demandé,
+ *  la commande passée). Le cookie de la page de fin, HttpOnly, s'efface par le serveur (/commande/oublier). */
 export function oublieAcheteur(boutique: string): void {
   try {
-    for (const cle of [cleStockage, cleSaisie, clePassee, cleDemande, cleCode]) window.sessionStorage.removeItem(cle(boutique));
+    for (const cle of [cleSaisie, cleDemande, cleCode]) window.sessionStorage.removeItem(cle(boutique));
+    for (const cle of [cleStockage, clePassee]) window.localStorage.removeItem(cle(boutique));
   } catch {}
   oublieEnvoi(boutique);
 }
@@ -420,7 +480,7 @@ export function gardeDemande(boutique: string, demande: DemandeCode | null): voi
 
 export function oublieCleDeCommande(boutique: string): void {
   try {
-    window.sessionStorage.removeItem(cleStockage(boutique));
+    window.localStorage.removeItem(cleStockage(boutique));
     window.sessionStorage.removeItem(cleSaisie(boutique));
   } catch {}
   oublieEnvoi(boutique);

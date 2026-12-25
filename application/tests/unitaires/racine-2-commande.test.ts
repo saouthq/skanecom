@@ -13,7 +13,11 @@ import {
   oublieAcheteur,
   cleDeCommande,
   codeGarde,
+  commandeADire,
+  commandeDite,
+  commandeEstNotee,
   commandePasseeRecente,
+  ecouteCommandePassee,
   coordonneesDiscretes,
   estFixe,
   gardeCode,
@@ -63,7 +67,7 @@ const stockageRefuse: Stockage = {
 const g = globalThis as unknown as { window?: unknown };
 const fenetreAvant = Object.getOwnPropertyDescriptor(globalThis, "window");
 let session = stockageFactice();
-/* localStorage : à part, comme dans le navigateur. Seul l'envoi sans réponse y est gardé. */
+/* localStorage : à part, comme dans le navigateur, et le même pour tous les onglets. */
 let appareil = stockageFactice();
 function poseSession(s: Stockage, a: Stockage = appareil) {
   g.window = { sessionStorage: s, localStorage: a };
@@ -288,15 +292,18 @@ describe("prenomDe : le premier mot du nom, pour « Merci, Amel. »", () => {
 describe("cleDeCommande : la clé d'idempotence du panier en cours", () => {
   beforeEach(() => {
     session = stockageFactice();
+    appareil = stockageFactice();
     poseSession(session);
   });
+  afterEach(() => setSystemTime());
   test("la clé s'écrit cmd- suivi de 32 chiffres hexadécimaux", () => {
     expect(cleDeCommande("maison", "e1")).toMatch(/^cmd-[0-9a-f]{32}$/);
   });
-  test("le même panier garde la même clé, même après un rechargement", () => {
+  test("le même panier garde la même clé, même après un rechargement, même d'un autre onglet (alpha, clients N058)", () => {
     const a = cleDeCommande("maison", "empreinte-1");
-    const b = cleDeCommande("maison", "empreinte-1");
-    expect(b).toBe(a);
+    expect(cleDeCommande("maison", "empreinte-1")).toBe(a);
+    poseSession(stockageFactice());
+    expect(cleDeCommande("maison", "empreinte-1")).toBe(a);
   });
   test("un panier changé reçoit une nouvelle clé, qui remplace l'ancienne", () => {
     const a = cleDeCommande("maison", "empreinte-1");
@@ -305,25 +312,46 @@ describe("cleDeCommande : la clé d'idempotence du panier en cours", () => {
     expect(cleDeCommande("maison", "empreinte-2")).toBe(b);
     expect(cleDeCommande("maison", "empreinte-1")).not.toBe(a);
   });
+  test("passé un jour, une nouvelle clé : la même liste, recommandée demain, est une nouvelle commande", () => {
+    setSystemTime(new Date("2027-01-18T08:00:00Z"));
+    const a = cleDeCommande("maison", "e");
+    setSystemTime(new Date("2027-01-19T07:59:00Z"));
+    expect(cleDeCommande("maison", "e")).toBe(a);
+    setSystemTime(new Date("2027-01-19T08:00:00Z"));
+    expect(cleDeCommande("maison", "e")).not.toBe(a);
+  });
+  test("ni le numéro ni l'adresse ne restent sur l'appareil : un résumé", () => {
+    cleDeCommande("maison", "[…]§+21620111222§TUN|La Marsa|27 rue Ibn El Jazzar");
+    const garde = appareil.donnees.get("skanecom.commande.maison")!;
+    expect(garde).not.toContain("20111222");
+    expect(garde).not.toContain("Jazzar");
+    expect(JSON.parse(garde).empreinte).toMatch(/^[0-9a-f]{1,8}-[0-9a-f]{1,8}$/);
+  });
   test("chaque boutique a sa clé", () => {
     const a = cleDeCommande("maison", "e");
     const b = cleDeCommande("autre", "e");
     expect(b).not.toBe(a);
-    expect(session.donnees.has("skanecom.commande.maison")).toBe(true);
-    expect(session.donnees.has("skanecom.commande.autre")).toBe(true);
+    expect(appareil.donnees.has("skanecom.commande.maison")).toBe(true);
+    expect(appareil.donnees.has("skanecom.commande.autre")).toBe(true);
   });
   test("une valeur gardée illisible est remplacée sans erreur", () => {
-    session.donnees.set("skanecom.commande.maison", "{pas du json");
+    appareil.donnees.set("skanecom.commande.maison", "{pas du json");
     const a = cleDeCommande("maison", "e");
     expect(a).toMatch(/^cmd-/);
-    expect(JSON.parse(session.donnees.get("skanecom.commande.maison")!)).toEqual({ empreinte: "e", cle: a });
+    expect(JSON.parse(appareil.donnees.get("skanecom.commande.maison")!)).toMatchObject({ cle: a });
   });
   test("une clé gardée qui n'est pas une chaîne n'est pas reprise", () => {
-    session.donnees.set("skanecom.commande.maison", JSON.stringify({ empreinte: "e", cle: 42 }));
-    expect(cleDeCommande("maison", "e")).toMatch(/^cmd-[0-9a-f]{32}$/);
+    const a = cleDeCommande("maison", "e");
+    const garde = JSON.parse(appareil.donnees.get("skanecom.commande.maison")!);
+    for (const x of [{ ...garde, cle: 42 }, { ...garde, le: "hier" }]) {
+      appareil.donnees.set("skanecom.commande.maison", JSON.stringify(x));
+      const b = cleDeCommande("maison", "e");
+      expect(b).toMatch(/^cmd-[0-9a-f]{32}$/);
+      expect(b).not.toBe(a);
+    }
   });
   test("stockage refusé : une clé quand même, sans exception", () => {
-    poseSession(stockageRefuse);
+    poseSession(stockageRefuse, stockageRefuse);
     expect(cleDeCommande("maison", "e")).toMatch(/^cmd-[0-9a-f]{32}$/);
   });
   test("deux clés neuves ne se ressemblent pas", () => {
@@ -373,9 +401,10 @@ describe("codeGarde / gardeCode : le code promo gardé le temps de l'onglet", ()
   });
 });
 
-describe("noteCommandePassee / commandePasseeRecente : la commande qui vient de partir de l'onglet", () => {
+describe("noteCommandePassee / commandePasseeRecente : la commande qui vient de passer", () => {
   beforeEach(() => {
     session = stockageFactice();
+    appareil = stockageFactice();
     poseSession(session);
   });
   afterEach(() => setSystemTime());
@@ -400,17 +429,51 @@ describe("noteCommandePassee / commandePasseeRecente : la commande qui vient de 
     expect(commandePasseeRecente("maison")).toBeNull();
   });
   test("une note trafiquée (numéro ou date d'un autre type) est ignorée", () => {
-    session.donnees.set("skanecom.commande-passee.maison", JSON.stringify({ numero: 42, le: Date.now() }));
+    appareil.donnees.set("skanecom.commande-passee.maison", JSON.stringify({ numero: 42, le: Date.now() }));
     expect(commandePasseeRecente("maison")).toBeNull();
-    session.donnees.set("skanecom.commande-passee.maison", JSON.stringify({ numero: "CMD-1", le: "hier" }));
+    appareil.donnees.set("skanecom.commande-passee.maison", JSON.stringify({ numero: "CMD-1", le: "hier" }));
     expect(commandePasseeRecente("maison")).toBeNull();
-    session.donnees.set("skanecom.commande-passee.maison", "pas du json");
+    appareil.donnees.set("skanecom.commande-passee.maison", "pas du json");
     expect(commandePasseeRecente("maison")).toBeNull();
   });
   test("stockage refusé : ni exception, ni commande", () => {
-    poseSession(stockageRefuse);
-    expect(() => noteCommandePassee("maison", "CMD-1")).not.toThrow();
+    poseSession(stockageRefuse, stockageRefuse);
+    expect(() => { noteCommandePassee("maison", "CMD-1"); commandeDite("maison"); }).not.toThrow();
     expect(commandePasseeRecente("maison")).toBeNull();
+    expect(commandeADire("maison")).toBeNull();
+  });
+  test("dite sur toutes les pages et tous les onglets, jusqu'à la page de fin ou la croix (alpha, clients N058)", () => {
+    noteCommandePassee("maison", "CHE-2027-00032");
+    poseSession(stockageFactice());
+    expect(commandeADire("maison")).toBe("CHE-2027-00032");
+    expect(commandeADire("autre")).toBeNull();
+    commandeDite("maison");
+    expect(commandeADire("maison")).toBeNull();
+    expect(commandePasseeRecente("maison")).toBe("CHE-2027-00032");
+    commandeDite("autre");
+    expect(appareil.donnees.has("skanecom.commande-passee.autre")).toBe(false);
+    // La page de fin s'est ouverte : elle l'a dit.
+    noteCommandePassee("maison", "CHE-2027-00033", { vue: true });
+    expect(commandeADire("maison")).toBeNull();
+    expect([commandeEstNotee("maison", "CHE-2027-00033"), commandeEstNotee("maison", "CHE-2027-00032")]).toEqual([true, false]);
+  });
+  test("un achat express se dit aussi, sans faire croire que le panier est devenu cette commande", () => {
+    noteCommandePassee("maison", "CMD-2", { aPart: true });
+    expect(commandeADire("maison")).toBe("CMD-2");
+    expect(commandePasseeRecente("maison")).toBeNull();
+  });
+  test("chaque page l'apprend aussitôt, ici comme depuis un autre onglet", () => {
+    const cible = new EventTarget();
+    g.window = Object.assign(cible, { sessionStorage: session, localStorage: appareil });
+    let relues = 0;
+    const arrete = ecouteCommandePassee(() => { relues += 1; });
+    noteCommandePassee("maison", "CMD-3");
+    commandeDite("maison");
+    cible.dispatchEvent(new Event("storage"));
+    expect(relues).toBe(3);
+    arrete();
+    noteCommandePassee("maison", "CMD-4");
+    expect(relues).toBe(3);
   });
 });
 
@@ -454,7 +517,7 @@ describe("saisieGardee / gardeSaisie : la saisie du tunnel gardée le temps de l
     gardeCode("maison", "ETE");
     gardeSaisie("autre", { ville: "Sousse" });
     oublieCleDeCommande("maison");
-    expect(session.donnees.has("skanecom.commande.maison")).toBe(false);
+    expect(appareil.donnees.has("skanecom.commande.maison")).toBe(false);
     expect(saisieGardee("maison")).toEqual({});
     expect(codeGarde("maison")).toBe("ETE");
     expect(saisieGardee("autre")).toEqual({ ville: "Sousse" });
@@ -502,6 +565,7 @@ describe("demandeGardee / gardeDemande : le code demandé, le temps de lire le S
     gardeSaisie("autre", { ville: "Sousse" });
     oublieAcheteur("maison");
     expect([...session.donnees.keys()]).toEqual(["skanecom.saisie.autre"]);
+    expect([...appareil.donnees.keys()].filter((k) => k.endsWith(".maison"))).toEqual([]);
     poseSession(stockageRefuse);
     expect(() => { gardeDemande("maison", demande); gardeDemande("maison", null); oublieAcheteur("maison"); }).not.toThrow();
     expect(demandeGardee("maison")).toBeNull();

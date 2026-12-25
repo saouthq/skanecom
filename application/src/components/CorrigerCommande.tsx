@@ -19,7 +19,8 @@ import VilleAilleurs from "@/components/VilleAilleurs";
      (bêta, Hajer H006) — le navigateur qui l'a passée fait foi ;
    · sur le suivi sans compte : les champs vides — on ne montre pas une
      adresse à qui n'a donné qu'un numéro et un téléphone — et pas le
-     téléphone : c'est avec lui qu'on y entre ;
+     téléphone : c'est avec lui qu'on y entre. Rien ne change encore : c'est
+     une demande, que la boutique applique après avoir rappelé (N062) ;
    · après une adresse ou un nom corrigé dans le compte : « L'utiliser aussi
      pour la commande MAY-… ? » (PropositionCorrection).
    Un autre gouvernorat change la livraison : le nouveau total se lit et
@@ -79,7 +80,7 @@ function useCorrection(numero: string, preuve: Preuve, surCorrection: () => void
 type Correction = ReturnType<typeof useCorrection>;
 
 /** Le nouveau total, à accepter ; ou un refus qui ne vient pas d'un champ. `livrer` : d'un retrait à une livraison. */
-function Suite({ c, onRevenir, livrer = false }: { c: Correction; onRevenir: () => void; livrer?: boolean }) {
+function Suite({ c, onRevenir, livrer = false, demande = false }: { c: Correction; onRevenir: () => void; livrer?: boolean; demande?: boolean }) {
   const accord = useRef<HTMLParagraphElement>(null);
   const { etat } = c;
   useEffect(() => {
@@ -93,7 +94,7 @@ function Suite({ c, onRevenir, livrer = false }: { c: Correction; onRevenir: () 
           <b>{t.corriger.nouveauTotal(formatePrix(etat.total))}</b>
         </p>
         <div className="compte-supprimer-actions">
-          <button type="button" className="btn btn-primaire" onClick={() => void c.accepter()}>{livrer ? t.corriger.accepterLivrer : t.corriger.accepter}</button>
+          <button type="button" className="btn btn-primaire" onClick={() => void c.accepter()}>{demande ? t.corriger.accepterDemande : livrer ? t.corriger.accepterLivrer : t.corriger.accepter}</button>
           <button type="button" className="btn btn-second" onClick={onRevenir}>{livrer ? t.corriger.revenirRetrait : t.corriger.revenir}</button>
         </div>
       </div>
@@ -164,7 +165,7 @@ export function CorrigerCommande({ numero, telephone, passee, adresse, retrait: 
   if (!ouvert) {
     return (
       <div className="corriger">
-        {etat.nom === "faite" ? <p className="corriger-faite" role="status" tabIndex={-1} ref={message}><Coche taille={16} /> {livree ? t.corriger.livree : t.corriger.faite}</p> : null}
+        {etat.nom === "faite" ? <p className="corriger-faite" role="status" tabIndex={-1} ref={message}><Coche taille={16} /> {telephone ? t.corriger.demandee : livree ? t.corriger.livree : t.corriger.faite}</p> : null}
         {auMagasin && livrable ? <button type="button" className="btn-lien" onClick={() => ouvre(true)}>{t.corriger.livrer}</button> : null}
         <button type="button" className="btn-lien" onClick={() => ouvre(false)}>{titre}</button>
       </div>
@@ -202,7 +203,7 @@ export function CorrigerCommande({ numero, telephone, passee, adresse, retrait: 
   return (
     <form className="corriger corriger-ouvert espace-formulaire" noValidate aria-label={livrer ? t.corriger.livrer : titre}
       onSubmit={(e) => { e.preventDefault(); if (!envoi && !inchange) envoyer(); }}>
-      <p className="legende">{livrer ? t.corriger.texteLivrer : adresse ? t.corriger.texte : t.corriger.texteSuivi}</p>
+      <p className="legende">{livrer ? (telephone ? t.corriger.texteLivrerSuivi : t.corriger.texteLivrer) : adresse ? t.corriger.texte : t.corriger.texteSuivi}</p>
       {etat.nom === "accord" ? null : (
         <>
           {/* La faire livrer : l'adresse seule, le nom et le téléphone y sont déjà. */}
@@ -248,10 +249,10 @@ export function CorrigerCommande({ numero, telephone, passee, adresse, retrait: 
           )}
         </>
       )}
-      <Suite c={c} livrer={livrer} onRevenir={livrer ? () => { c.reprendre(); setOuvert(false); } : c.reprendre} />
+      <Suite c={c} livrer={livrer} demande={Boolean(telephone)} onRevenir={livrer ? () => { c.reprendre(); setOuvert(false); } : c.reprendre} />
       {etat.nom === "accord" ? null : (
         <div className="compte-supprimer-actions">
-          <button type="submit" className="btn btn-primaire" disabled={envoi || inchange} aria-busy={envoi || undefined}>{livrer ? t.corriger.voirFrais : envoi ? t.corriger.envoi : t.corriger.enregistrer}</button>
+          <button type="submit" className="btn btn-primaire" disabled={envoi || inchange} aria-busy={envoi || undefined}>{livrer ? t.corriger.voirFrais : envoi ? t.corriger.envoi : telephone ? t.corriger.demander : t.corriger.enregistrer}</button>
           <button type="button" className="btn btn-second" disabled={envoi} onClick={() => { c.reprendre(); setOuvert(false); }}>{t.corriger.fermer}</button>
         </div>
       )}

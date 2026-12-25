@@ -530,7 +530,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                   <Alternative
                     nom="commande.correction_client" legende="Une faute dans le nom ou l'adresse" valeur={v("commande.correction_client") === false ? "0" : "1"}
                     options={[
-                      { valeur: "1", titre: "Le client la corrige lui-même", conseil: "Conseillé", aide: "Tant que vous n'avez pas confirmé, depuis « Mes commandes » ou « Suivre ma commande ». Une autre région : il accepte d'abord les nouveaux frais. L'historique de la commande garde l'avant et l'après." },
+                      { valeur: "1", titre: "Le client la corrige lui-même", conseil: "Conseillé", aide: "Tant que vous n'avez pas confirmé, depuis « Mes commandes ». Sans compte, il vous le demande sur « Suivre ma commande », et vous l'appliquez après l'avoir rappelé. Une autre région : il accepte d'abord les nouveaux frais. L'historique de la commande garde l'avant et l'après." },
                       { valeur: "0", titre: "Il vous la dit au téléphone", aide: "Vous la corrigez vous-même, depuis la commande." },
                     ]}
                   />
@@ -538,7 +538,7 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     nom="commande.annulation_client" legende="Une commande pas encore confirmée" valeur={v("commande.annulation_client") ? "1" : "0"}
                     options={[
                       { valeur: "0", titre: "Le client appelle pour l'annuler", aide: "« Mes commandes » l'invite à vous écrire ou à vous appeler : vous pouvez essayer de garder la vente." },
-                      { valeur: "1", titre: "Le client l'annule lui-même", aide: "Tant que vous ne l'avez pas confirmée, « Mes commandes » propose « Annuler ma commande » : le stock revient, la liste le montre. Confirmée, il faut vous appeler." },
+                      { valeur: "1", titre: "Le client l'annule lui-même", aide: "Tant que vous ne l'avez pas confirmée, « Mes commandes » propose « Annuler ma commande » : le stock revient, la liste le montre. Sans compte, il vous le demande sur « Suivre ma commande ». Confirmée, il faut vous appeler." },
                     ]}
                   />
                   <div className="champ">
@@ -561,14 +561,14 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                     nom="commande.courriels_client" legende="Les e-mails au client" valeur={v("commande.courriels_client") ? "1" : "0"}
                     options={[
                       { valeur: "0", titre: "Pas d'e-mail", aide: "Le client suit sa commande sur la vitrine (« Mes commandes », « Suivre ma commande ») ; l'équipe l'appelle." },
-                      { valeur: "1", titre: "Un e-mail à chaque étape", aide: "Reçue, confirmée, expédiée (le transporteur, le numéro de suivi), livrée, annulée : aux couleurs de la boutique, s'il a une adresse — celle de son compte, celle qu'il a donnée dans « Mes informations » (un client connecté par SMS), ou celle de la commande. Jamais pour une vente au comptoir." },
+                      { valeur: "1", titre: "Un e-mail à chaque étape", aide: "Reçue, confirmée, expédiée (le transporteur, le numéro de suivi), livrée, annulée. Un appel resté sans réponse, une réponse à ce qu'il a dit, un remboursement et une demande de service après-vente qui avance aussi. Aux couleurs de la boutique, s'il a une adresse — celle de son compte, celle qu'il a donnée dans « Mes informations » (un client connecté par SMS), ou celle de la commande. Une vente au comptoir n'écrit pas ses étapes, seulement un avoir, un remboursement et une demande de service après-vente." },
                     ]}
                   />
                   <Alternative
                     nom="commande.messages_client" legende="Les messages au client (SMS, WhatsApp)" valeur={String(v("commande.messages_client") ?? "aucun")}
                     options={[
                       { valeur: "aucun", titre: "Aucun message", aide: "Le client suit sa commande sur la vitrine (et par e-mail, si les e-mails sont allumés)." },
-                      { valeur: "sms", titre: "Un SMS à chaque étape", aide: "Reçue, confirmée, remise au livreur (avec le montant à préparer), livrée, annulée. Un SMS court, au numéro de la commande ; jamais pour une vente au comptoir." },
+                      { valeur: "sms", titre: "Un SMS à chaque étape", aide: "Reçue, confirmée, remise au livreur (avec le montant à préparer), livrée, annulée, et quand vous l'avez appelé sans le joindre. Un SMS court, au numéro de la commande ; jamais pour une vente au comptoir." },
                       { valeur: "whatsapp", titre: "Un message WhatsApp à chaque étape", aide: "Les mêmes étapes, sur WhatsApp. Il faut un compte WhatsApp Business relié (clé de la boutique) et des modèles de messages validés par Meta : écrivez-nous pour le mettre en place." },
                     ]}
                   />

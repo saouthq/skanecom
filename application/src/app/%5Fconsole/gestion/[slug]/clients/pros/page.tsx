@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { EnTetePage, initiales, styleAvatar } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { Pagination } from "@/components/console/Pagination";
 import { clientSession, exigeMembre } from "@/lib/console/session";
-import { quand, telephoneLisible } from "@/lib/gestion/libelles";
-import { CLASSES_STATUT_PRO, FILTRES_PRO, LIBELLES_STATUT_PRO, PEUT_DECIDER_PRO, type ListeComptesPro } from "@/lib/gestion/pro";
+import { adresseVitrine } from "@/lib/console/libelles";
+import { prenomDe, type FicheClient } from "@/lib/gestion/clients";
+import { lienWhatsApp, quand, telephoneLisible } from "@/lib/gestion/libelles";
+import { cadreDeGestion } from "@/lib/gestion/pages";
+import { CLASSES_STATUT_PRO, FILTRES_PRO, LIBELLES_STATUT_PRO, PEUT_DECIDER_PRO, messageDecisionPro, type FicheComptePro, type ListeComptesPro } from "@/lib/gestion/pro";
 
 export const metadata: Metadata = { title: "Comptes professionnels" };
 
@@ -25,7 +29,7 @@ export default async function ComptesPro({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ filtre?: string; page?: string; ok?: string; erreur?: string }>;
+  searchParams: Promise<{ filtre?: string; page?: string; ok?: string; erreur?: string; dire?: string }>;
 }) {
   const [{ slug }, recherche] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
@@ -48,6 +52,22 @@ export default async function ComptesPro({
   if (page > pages) redirect(`${base}/pros?filtre=${filtre.cle}${pages > 1 ? `&page=${pages}` : ""}`);
   const maintenant = new Date();
 
+  // Une demande vient d'être décidée, et aucun message n'a pu partir : celui de WhatsApp, déjà écrit (alpha, clients N033).
+  let aDire: { qui: string; lien: string } | null = null;
+  if (recherche.ok && /^[0-9a-f-]{36}$/.test(recherche.dire ?? "")) {
+    const [{ data: fiche }, { data: pro }, cadre, hoteConsole] = await Promise.all([
+      sb.rpc("gestion_client", { p_boutique_id: boutique.boutique_id, p_cle: recherche.dire }),
+      sb.rpc("gestion_compte_pro", { p_boutique_id: boutique.boutique_id, p_client_id: recherche.dire }),
+      cadreDeGestion(sb, boutique.boutique_id),
+      headers().then((h) => h.get("host")),
+    ]);
+    const c = fiche as FicheClient | null;
+    const compte = (pro as FicheComptePro | null)?.compte;
+    const hote = cadre?.boutique.hote_principal;
+    const texte = c && compte ? messageDecisionPro(boutique.nom, prenomDe(c), hote ? adresseVitrine(hote, hoteConsole) : null, compte) : null;
+    if (c && compte && texte) aDire = { qui: prenomDe(c) || compte.raison_sociale, lien: lienWhatsApp(c.telephone, texte) };
+  }
+
   return (
     <>
       <EnTetePage
@@ -62,6 +82,11 @@ export default async function ComptesPro({
       />
 
       {recherche.ok ? <p className="message message-succes" role="status">{recherche.ok}</p> : null}
+      {aDire ? (
+        <a className="btn btn-second btn-petit pro-a-dire" href={aDire.lien} target="_blank" rel="noreferrer">
+          <Icone nom="message" taille={14} /> Le dire à {aDire.qui} sur WhatsApp
+        </a>
+      ) : null}
       {recherche.erreur ? <p className="message message-erreur" role="alert">{recherche.erreur}</p> : null}
 
       <nav className="onglets" aria-label="Comptes professionnels">
@@ -103,6 +128,7 @@ export default async function ComptesPro({
                 <div><dt>Matricule fiscal</dt><dd className="tabular-nums">{c.matricule_fiscal ?? <span className="discret">non donné</span>}</dd></div>
                 <div><dt>Commandes</dt><dd>{c.commandes}{c.refus > 0 ? <span className="pro-refus"> · {c.refus} refus</span> : null}</dd></div>
                 <div><dt>{c.statut === "demande" ? "Demandé" : "Décidé"}</dt><dd>{quand(c.statut === "demande" ? c.demande_le : (c.decide_le ?? c.demande_le), maintenant)}</dd></div>
+                {c.relance_le ? <div><dt>Relancé</dt><dd>{quand(c.relance_le, maintenant)}</dd></div> : null}
               </dl>
               {c.message ? <blockquote className="pro-ligne-message">« {c.message} »</blockquote> : null}
               {c.motif && c.statut !== "demande" && c.statut !== "valide" ? <p className="aide">Motif : {c.motif}</p> : null}

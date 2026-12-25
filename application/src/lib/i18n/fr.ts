@@ -1052,6 +1052,11 @@ export const fr = {
     envoyee: "Demande envoyée : la boutique l'examine et vous répond ici.",
     demandeTitre: "Demande de compte pro envoyée",
     demandeTexte: (le: string) => `Envoyée le ${le} : la boutique l'examine et vous répond ici.`,
+    /** Sans réponse au bout de 48 heures : il relance d'un geste, et c'est écrit (alpha, clients N033). */
+    relanceTexte: (le: string, relance: string) => `Envoyée le ${le}, relancée le ${relance} : la boutique l'examine et vous répond ici.`,
+    relancer: "Relancer la boutique",
+    relancee: "C'est fait : la boutique est prévenue de nouveau. Sa réponse s'affichera ici.",
+    relanceErreur: "La boutique n'a pas pu être prévenue. Réessayez dans un instant.",
     modifier: "Compléter",
     valideTitre: "Compte professionnel",
     valideTexte: (raison: string) => `${raison} : vos prix pro s'affichent sur les fiches, au panier et à la commande.`,
@@ -1329,7 +1334,15 @@ export const fr = {
       confirmer: "Oui, l'annuler",
       garder: "La garder",
       enCours: "Annulation…",
+      // Au suivi, sans compte : une demande que la boutique vérifie en rappelant (clients N062).
+      demander: {
+        ouvrir: "Demander l'annulation",
+        texte: "La boutique vous appelle au numéro de la commande, puis l'annule.",
+        confirmer: "Oui, le demander",
+        enCours: "Envoi…",
+      },
       refus: {
+        connexion: "Cette commande est celle d'un compte : connectez-vous pour l'annuler.",
         confirmee: "La boutique vient de la confirmer : pour l'annuler maintenant, écrivez-lui ou appelez-la.",
         reglage: "Pour l'annuler, écrivez à la boutique ou appelez-la.",
         payee: "Payée en ligne : écrivez à la boutique pour l'annuler et être remboursé.",
@@ -1388,8 +1401,9 @@ export const fr = {
     ecrireBoutique: "Écrire à la boutique",
     appelerBoutique: "Appeler la boutique",
     messageCommande: (numero: string) => `Bonjour, à propos de ma commande ${numero} : `,
-    retractation: (jours: number, recue: string) =>
-      `Vous avez changé d'avis ? Reçue le ${recue} : vous avez ${jours} jours ouvrables après la réception pour vous rétracter, sans avoir à vous justifier.`,
+    /** La date de la base, la même que celle qu'elle accepte (clients N067). */
+    retractation: (recue: string, jusquau: string) =>
+      `Vous avez changé d'avis ? Reçue le ${recue} : vous pouvez vous rétracter jusqu'au ${jusquau}, sans avoir à vous justifier.`,
     messageRetractation: (numero: string) => `Bonjour, je souhaite me rétracter pour ma commande ${numero} : `,
     ecrireRetractation: "Écrire à la boutique",
     appelerRetractation: "Appeler la boutique",
@@ -1429,6 +1443,7 @@ export const fr = {
     questionRetrait: "Une question avant de venir ?",
     laBoutique: "la boutique",
     messageRenvoi: (numero: string) => `Bonjour, ma commande ${numero} n'a pas pu m'être livrée : pouvez-vous me la renvoyer ?`,
+    messagePerdu: (numero: string) => `Bonjour, le colis de ma commande ${numero} s'est perdu : que me proposez-vous ?`,
     messageRetrait: (numero: string) => `Bonjour, je n'ai pas pu retirer ma commande ${numero} : puis-je encore venir la chercher ?`,
     articles: (n: number) => `${n} article${n > 1 ? "s" : ""}`,
     livraisonA: (lieu: string) => `Livraison à ${lieu}`,
@@ -1477,6 +1492,10 @@ export const fr = {
       injoignable: "Le livreur n'a pas pu vous joindre : le colis est revenu à la boutique.",
       livreur: "Le colis n'a pas pu vous être livré : il est revenu à la boutique.",
       autre: "Le colis n'a pas été livré : il est revenu à la boutique.",
+      /** Il ne reviendra pas (clients N066, nadia N095). */
+      perdu: "Le livreur a perdu votre colis : vous n'avez rien à payer. La boutique vous propose la suite.",
+      clientPerdu: "Vous l'avez refusée à la remise.",
+      perduPaye: "Le livreur a perdu votre colis. Il est déjà payé : la boutique vous le remplace ou vous rembourse.",
     } as Record<string, string>,
     etatRetrait: {
       confirmee: "Confirmée : la boutique la prépare.",
@@ -1569,6 +1588,9 @@ export const fr = {
     erreur: "La demande n'a pas pu partir. Réessayez dans un instant.",
     mesDemandes: "Mes demandes de service après-vente",
     surCommande: (commande: string) => `Commande ${commande}`,
+    depuis: (jour: string) => `le ${jour}`,
+    /** Ce que la boutique lui a écrit avec une étape. */
+    mot: (boutique: string) => `Le mot ${deNom(boutique)}`,
     statut: {
       nouvelle: "Reçue : la boutique vous rappelle",
       en_cours: "En cours de traitement",
@@ -2047,8 +2069,9 @@ export const fr = {
     ouvrir: "Corriger le nom, le téléphone ou l'adresse",
     ouvrirNom: "Corriger le nom ou le téléphone",
     // Au suivi par numéro, on est entré avec le téléphone : il ne s'y change pas.
-    ouvrirSuivi: "Corriger le nom ou l'adresse",
-    ouvrirNomSuivi: "Corriger le nom",
+    // Sans compte, c'est une demande : la boutique rappelle le numéro de la commande, puis l'applique (clients N062).
+    ouvrirSuivi: "Faire corriger le nom ou l'adresse",
+    ouvrirNomSuivi: "Faire corriger le nom",
     /** À retirer au magasin, choisi par erreur : une adresse, et elle part (bêta, Hajer H036, Slim S033). */
     livrer: "La faire livrer plutôt",
     texteLivrer: "Écrivez l'adresse : les frais de livraison se lisent avant que rien ne change.",
@@ -2061,7 +2084,11 @@ export const fr = {
     carnet: "Corriger aussi cette adresse dans mon carnet",
     uneFaute: "Une faute ?",
     texte: "La boutique ne l'a pas encore confirmée : ce que vous corrigez ici part avec la commande.",
-    texteSuivi: "Écrivez le nom, l'adresse, ou les deux. Celle que la commande porte ne s'affiche pas ici : ce numéro et ce téléphone ne suffisent pas à la lire. Le téléphone, lui, se corrige dans « Mes commandes », ou auprès de la boutique.",
+    texteSuivi: "Écrivez le nom, l'adresse, ou les deux. La boutique vous appelle au numéro de la commande, puis la corrige. L'adresse que la commande porte ne s'affiche pas ici : ce numéro et ce téléphone ne suffisent pas à la lire.",
+    texteLivrerSuivi: "Écrivez l'adresse : vous lirez les frais de livraison avant d'envoyer, puis la boutique vous appelle au numéro de la commande.",
+    demander: "Demander la correction",
+    accepterDemande: "D'accord, le demander",
+    demandee: "C'est demandé : la boutique vous appelle au numéro de la commande avant de la changer.",
     enregistrer: "Enregistrer",
     envoi: "Enregistrement…",
     fermer: "Fermer",
@@ -2090,6 +2117,8 @@ export const fr = {
       telephone: "Le téléphone compte huit chiffres : 20 123 456.",
       telephone_suivi: "Le téléphone se corrige dans « Mes commandes », ou auprès de la boutique.",
       telephone_refuse: "La boutique ne peut pas prendre ce numéro : voyez avec elle.",
+      connexion: "Cette commande est celle d'un compte : connectez-vous pour la corriger.",
+      recoit_suivi: "Qui reçoit le colis se change dans « Mes commandes », ou auprès de la boutique.",
       recoit_nom: "Il manque le nom de la personne qui reçoit le colis.",
       recoit_telephone: "Le téléphone de la personne qui reçoit compte huit chiffres : 20 123 456.",
       ligne1: "Il manque l'adresse : la rue et le numéro, l'immeuble ou un repère.",
@@ -2125,6 +2154,10 @@ export const fr = {
     erreur: "Le suivi ne répond pas pour l'instant. Réessayez dans un moment.",
     compte: "Vous avez un compte ? Toutes vos commandes sont dans « Mes commandes ».",
     autre: "Suivre une autre commande",
+    /** La commande d'un compte ne se change pas avec un numéro et un téléphone, que d'autres connaissent (clients N062). */
+    connexion: (corriger: boolean, annuler: boolean) =>
+      `Pour ${corriger && annuler ? "la corriger ou l'annuler" : corriger ? "la corriger" : "l'annuler"}, connectez-vous : un code vous est envoyé. Ce numéro et ce téléphone suffisent à la suivre, pas à la changer.`,
+    meConnecter: "Me connecter avec un code",
   },
 
   pages: {
@@ -2389,6 +2422,16 @@ export const fr = {
         change: (quoi: string, avant: string | null | undefined, apres: string | null | undefined) => `${quoi} : ${avant ? `${avant} → ` : ""}${apres ?? ""}`,
         total: (avant: string, apres: string) => `Total : ${avant} → ${apres}`,
       },
+      /** Un appel resté sans réponse (…_appel_manque_ecrit) : il croyait à un silence. */
+      appelManque: {
+        sujet: (numero: string, marque: string) => `Nous vous avons appelé pour la commande ${numero} — ${marque}`,
+        apercu: (telephone: string | null) => (telephone ? `Rappelez-nous au ${telephone}.` : "Gardez votre téléphone près de vous : nous réessaierons."),
+        titre: "Nous n'avons pas pu vous joindre",
+        texte: (numero: string, marque: string, echange: boolean) => `${marque} vous a appelé pour confirmer votre ${echange ? "échange" : "commande"} ${numero}, sans vous joindre. Rien n'est perdu : ${echange ? "il" : "elle"} vous attend, et nous réessaierons.`,
+        rappeler: (telephone: string | null) => (telephone ? `Pour aller plus vite, rappelez-nous au ${telephone}.` : "Gardez votre téléphone près de vous."),
+        encart: "Le numéro que nous avons appelé",
+        autreNumero: "Ce n'est pas le bon ? Dites-le-nous.",
+      },
       /** La boutique répond à ce que le client a dit de sa commande (…_demandes_client). */
       reponse: {
         sujet: (numero: string, marque: string) => `${marque} vous répond — commande ${numero}`,
@@ -2410,16 +2453,47 @@ export const fr = {
         usage: "Tapez ce code au moment de commander sur le site, ou donnez-le au magasin et au téléphone. Il se dépense en une ou plusieurs fois.",
         garder: "Gardez-le pour vous : qui a le code peut s'en servir.",
       },
+      /** De l'argent rendu, noté par la boutique (…_rendu_et_sav_dits) : s'il ne l'a pas eu, il le dit le jour même. */
+      rendu: {
+        sujet: (montant: string, marque: string) => `${marque} vous a remboursé ${montant}`,
+        apercu: (numero: string) => `Pour le retour de votre commande ${numero}.`,
+        titre: "Votre remboursement",
+        texte: (montant: string, mode: string, jour: string, numero: string, marque: string) => `Pour le retour de votre commande ${numero}, ${marque} a noté ${montant} rendus ${mode === "virement" ? "par virement" : "en espèces"} le ${jour}.`,
+        deduit: (montant: string) => `Et ${montant} de moins sur ce que vous deviez encore.`,
+        pasRecu: (virement: boolean) => (virement ? "Un virement peut mettre quelques jours à arriver. Passé ce délai, ou si quelque chose n'est pas juste, dites-le-nous." : "Vous ne les avez pas reçus ? Dites-le-nous tout de suite."),
+      },
+      /** Sa demande de service après-vente avance (…_rendu_et_sav_dits). */
+      sav: {
+        sujet: (numero: string, etape: string, marque: string) => `Votre demande ${numero} ${etape} — ${marque}`,
+        demande: (numero: string, piece: string, commande: string) => `Votre demande ${numero} : ${piece}, commande ${commande}.`,
+        etapes: {
+          nouvelle: { court: "est reçue", titre: "Votre demande est reçue", texte: () => "Nous vous rappelons pour convenir de la suite." },
+          en_cours: { court: "est prise en charge", titre: "Nous nous en occupons", texte: () => "Elle est prise en charge. Vous serez prévenu quand elle avance." },
+          rouverte: { court: "est rouverte", titre: "Votre demande est rouverte", texte: () => "Nous la reprenons. Vous serez prévenu quand elle avance." },
+          resolue: { court: "est résolue", titre: "Votre demande est résolue", texte: (issue: string) => `Elle est résolue${issue ? ` : ${issue}` : ""}. Le problème revient ? Dites-le-nous.` },
+          refusee: { court: "n'est pas prise en charge", titre: "Votre demande n'est pas prise en charge", texte: (issue: string) => `Nous ne pouvons pas la prendre en charge${issue ? ` : ${issue}` : ""}. Une question ? Contactez-nous.` },
+          mot: { court: ": des nouvelles", titre: "Des nouvelles de votre demande", texte: () => "" },
+        } as Record<string, { court: string; titre: string; texte: (issue: string) => string }>,
+        close: (numero: string) => `Votre demande ${numero} est résolue.`,
+        mot: (marque: string) => `Le mot ${deNom(marque)}`,
+        bouton: "Voir ma demande",
+      },
       /** Ce que le client a dit, tel que l'équipe et lui le lisent. */
       demandes: {
         relance: "« La boutique tarde : la relancer »", non_recue: "« Je n'ai pas reçu ce colis »", retard: "« Mon colis tarde »", echange: "Un échange", retractation: "Une rétractation", message: "Son message",
+        a_corriger: "La correction demandée", a_annuler: "L'annulation demandée",
       } as Record<string, string>,
       equipeDemande: {
         sujet: (numero: string, quoi: string) => `Commande ${numero} : ${quoi}`,
-        quoi: { relance: "le client attend votre appel", non_recue: "le client dit ne pas l'avoir reçue", retard: "le client attend son colis", echange: "un échange demandé", retractation: "le client se rétracte", message: "le client vous écrit" } as Record<string, string>,
+        quoi: { relance: "le client attend votre appel", non_recue: "le client dit ne pas l'avoir reçue", retard: "le client attend son colis", echange: "un échange demandé", retractation: "le client se rétracte", message: "le client vous écrit", a_corriger: "une correction demandée au suivi", a_annuler: "l'annulation demandée au suivi" } as Record<string, string>,
         apercu: (qui: string) => `${qui} attend votre réponse.`,
         titre: "Un client attend votre réponse",
         texte: (qui: string, quoi: string) => `${qui}, à propos de sa commande : ${quoi}. Répondez-lui depuis la commande : il lit votre réponse, et la reçoit s'il a une adresse e-mail.`,
+        /** Demandé sans se connecter, avec le numéro de commande et le téléphone (clients N062). */
+        aVerifier: (qui: string, quoi: string) => `Commande ${deNom(qui)} : ${quoi}, sans se connecter. Appelez le numéro de la commande avant de l'appliquer : d'autres peuvent connaître ce numéro et ce téléphone.`,
+        titreAVerifier: "Une demande à vérifier au téléphone",
+        apercuAVerifier: "À appliquer depuis la commande, une fois le client rappelé.",
+        boutonAVerifier: "Voir la demande",
         encart: "Ce qu'il dit",
         contre: (piece: string, voulue: string | null | undefined) => `${piece}${voulue ? `, contre : ${voulue}` : ""}`,
         bouton: "Lui répondre",
@@ -2453,9 +2527,12 @@ export const fr = {
         aVousRendre: "À vous rendre",
         rendu: "Rendu",
       },
-      prevue: (fenetre: string) => `Livraison prévue ${fenetre}.`,
+      /** « le ven. 22 janv. » finit déjà par un point (alpha, clients N068). */
+      prevue: (fenetre: string) => `Livraison prévue ${fenetre.replace(/\.$/, "")}.`,
       encartFacture: "Votre facture",
       encartNote: "La note du client",
+      /** Au client : ce qu'il a écrit en commandant, redit tel quel. */
+      encartVotreNote: "Votre note",
       equipeCorrigee: {
         sujet: (numero: string) => `Commande ${numero} : adresse corrigée par le client`,
         apercu: (qui: string) => `${qui} a corrigé son nom ou son adresse avant votre appel.`,
@@ -2586,7 +2663,8 @@ export const fr = {
       /** Faite dans la boutique (migration …_facture_simple) : elle s'ouvre par son lien. */
       prete: (numero: string, societe: string | null) => `Facture ${numero}${societe ? `, au nom ${deNom(societe)}` : ""}.`,
       annulee: (numero: string) => `La facture ${numero} est annulée par un avoir.`,
-      ouvrir: (genre: "facture" | "avoir", numero: string | null) => `${genre === "avoir" ? "Ouvrir l'avoir" : "Ouvrir la facture"}${numero ? ` ${numero}` : ""}`,
+      ouvrir: (genre: "facture" | "avoir", numero: string | null, annulee = false) =>
+        `${genre === "avoir" ? "Ouvrir l'avoir" : "Ouvrir la facture"}${numero ? ` ${numero}` : ""}${annulee ? " (annulée)" : ""}`,
       /** Au suivi sans compte : elle porte une adresse et un matricule, son lien ne s'y lit pas. */
       sansLien: "Elle se lit dans votre compte ; sinon, demandez son lien à la boutique.",
     },
@@ -2611,15 +2689,29 @@ export const fr = {
     moment: (jour: string, heure: string) => `${jour} à ${heure}`,
     /** Elle a essayé de l'appeler pour confirmer : il croyait à un silence. */
     appelManque: (le: string) => `La boutique vous a appelé le ${le}, sans vous joindre. Gardez votre téléphone près de vous.`,
+    /** Elle a noté de le rappeler, sans l'avoir encore fait (clients N069) : le jour, jamais le mot de l'équipe. */
+    appelPrevu: (jour: string) => `Le ${jour}, la boutique a noté de vous rappeler.`,
     demande: {
       relance: (le: string) => `Le ${le}, vous avez relancé la boutique.`,
       annulableDes: (moment: string) => `Sans réponse de sa part, vous pourrez annuler vous-même à partir du ${moment}.`,
-      annulableIci: "La boutique ne vous a pas répondu : vous pouvez l'annuler vous-même.",
+      // Sans compte (`seul` faux), l'annulation est une demande : la boutique rappelle avant (clients N062).
+      annulableIci: (seul: boolean) => `La boutique ne vous a pas répondu : vous pouvez ${seul ? "l'annuler vous-même" : "demander l'annulation"}.`,
       non_recue: (le: string) => `Le ${le}, vous avez dit ne pas avoir reçu ce colis.`,
       retard: (le: string) => `Le ${le}, vous avez dit que ce colis tarde.`,
       echange: (piece: string, voulue: string | null, le: string) => `Le ${le}, vous avez demandé un échange : ${piece}${voulue ? `, contre ${voulue}` : ""}.`,
       message: (le: string) => `Le ${le}, vous avez écrit à la boutique.`,
       correction: (le: string) => `Le ${le}, vous avez corrigé votre commande.`,
+      // Demandé au suivi : par lui, ou par qui a son numéro et son téléphone. Sans dire « vous ».
+      a_corriger: (le: string) => `Le ${le}, une correction a été demandée.`,
+      a_annuler: (le: string) => `Le ${le}, l'annulation a été demandée.`,
+      verifie: "La boutique vous appelle au numéro de la commande avant de changer quoi que ce soit.",
+      faite: "C'est fait.",
+      /** Répondue, au suivi : la réponse ne s'y lit pas, où la lire. */
+      repondue: {
+        compte: "La boutique vous a répondu : connectez-vous pour lire sa réponse.",
+        courriel: "La boutique vous a répondu par e-mail.",
+        boutique: "La boutique a répondu : appelez-la pour l'entendre.",
+      },
       attend: "La boutique ne vous a pas encore répondu.",
       pasLu: "Elle ne l'a pas encore lu.",
       accepte: (numero: string) => `C'est accepté : suivez-le sous le numéro ${numero}.`,
@@ -2631,6 +2723,19 @@ export const fr = {
       relance: { bouton: "La boutique tarde : la relancer", titre: "Relancer la boutique ?", texte: "Elle voit votre relance tout de suite, et vous appelle ou vous répond ici.", ensuite: "Sans réponse d'ici un jour, vous pourrez annuler vous-même.", mot: "Un mot pour la boutique", exemple: "J'attends votre appel depuis lundi, je réponds après 17 h…", envoyer: "Relancer la boutique" },
       non_recue: { bouton: "Je n'ai pas reçu ce colis", titre: "Vous n'avez pas reçu ce colis ?", texte: "Dites-le à la boutique : elle verra avec le livreur.", mot: "Ce qu'il faut savoir", exemple: "Personne n'est passé, j'habite toujours à Gabès…", envoyer: "Prévenir la boutique" },
       retard: { bouton: "Mon colis tarde, ou je l'ai manqué", titre: "Votre colis tarde, ou vous étiez absent ?", texte: "Dites-le à la boutique : elle relancera le livreur, ou lui demandera de repasser.", mot: "Ce qu'il faut savoir", exemple: "Il est passé pendant mon absence ; je suis chez moi mardi après 14 h 30…", envoyer: "Prévenir la boutique" },
+      /** Au suivi, la réponse ne se lit pas sous la commande (clients N062) : où elle arrivera. */
+      auSuivi: {
+        relance: {
+          compte: "Elle voit votre relance tout de suite, et vous appelle ou vous répond dans votre compte.",
+          courriel: "Elle voit votre relance tout de suite, et vous appelle ou vous répond par e-mail.",
+          boutique: "Elle voit votre relance tout de suite, et vous appelle au numéro de la commande.",
+        },
+        message: {
+          compte: "Elle le lit avec votre commande, et vous répond dans votre compte s'il le faut.",
+          courriel: "Elle le lit avec votre commande, et vous répond par e-mail s'il le faut.",
+          boutique: "Elle le lit avec votre commande, et vous appelle s'il le faut.",
+        },
+      } as Record<string, Record<"compte" | "courriel" | "boutique", string>>,
       message: { bouton: "Laisser un message à la boutique", titre: "Votre message à la boutique", texte: "Elle le lit avec votre commande, et vous répond ici s'il le faut.", mot: "Votre message", exemple: "Appelez-moi avant de venir, je descends…", envoyer: "Envoyer" },
       facultatif: "(facultatif)",
       echange: {
@@ -2696,9 +2801,10 @@ export const fr = {
     contact: "Un message sur la vitrine",
     sav: "Une demande de service après-vente",
     /** Ce qu'un client dit de sa commande (…_demandes_client). */
-    demande: { relance: "Un client vous relance", non_recue: "Un client n'a pas reçu son colis", retard: "Un client attend son colis", echange: "Un échange demandé", message: "Un client vous écrit", correction: "Un client a corrigé sa commande" } as Record<string, string>,
+    demande: { relance: "Un client vous relance", non_recue: "Un client n'a pas reçu son colis", retard: "Un client attend son colis", echange: "Un échange demandé", message: "Un client vous écrit", correction: "Un client a corrigé sa commande", a_corriger: "Une correction demandée au suivi", a_annuler: "Une annulation demandée au suivi" } as Record<string, string>,
     demandeTexte: "Il attend votre réponse",
     demandeALire: "À lire sur sa commande",
+    demandeAVerifier: "Appelez le client avant de l'appliquer",
     devis: "Une demande de devis",
     comptePro: "Une demande de compte professionnel",
     essai: "C'est branché",
@@ -2717,6 +2823,13 @@ export const fr = {
       societe: "La société",
       matricule: (x: string) => `Matricule fiscal : ${x}`,
       bouton: "Voir la demande",
+      /** Il a relancé, ou complété sa demande sans réponse (alpha, clients N033). */
+      relance: {
+        sujet: (nom: string) => `${nom} attend votre réponse pour son compte professionnel`,
+        apercu: (le: string) => `Sa demande date du ${le}.`,
+        titre: "Une demande de compte professionnel attend",
+        texte: (nom: string, le: string) => `${nom} a demandé un compte professionnel le ${le}, et attend toujours votre réponse. D'ici là, cette société voit les prix de tout le monde.`,
+      },
     },
     devis: {
       sujet: (numero: string, nom: string) => `Demande de devis ${numero} ${deNom(nom)}`,

@@ -28,7 +28,7 @@ import { dateFr } from "@/lib/dates";
    boutique ; un envoi manqué est retenté.
    ========================================================================== */
 
-export type EvenementCommande = "recue" | "confirmee" | "expediee" | "livree" | "annulee" | "modifiee" | "reponse" | "avoir" | "equipe" | "equipe_annulee" | "equipe_corrigee" | "equipe_demande";
+export type EvenementCommande = "recue" | "confirmee" | "expediee" | "livree" | "annulee" | "modifiee" | "reponse" | "avoir" | "rendu" | "sav" | "appel_manque" | "equipe" | "equipe_annulee" | "equipe_corrigee" | "equipe_demande";
 
 /** Ce qu'un e-mail raconte en plus de la commande : un changement, une réponse, une demande (courriels_commandes.detail). */
 export type DetailCourriel = {
@@ -37,6 +37,10 @@ export type DetailCourriel = {
   code?: string; montant_millimes?: number; fin?: string | null;
   /** « client » : corrigé par lui ; `voie` : de son compte, après l'achat (passee), ou du suivi par numéro. */
   par?: string; voie?: string;
+  /** De l'argent rendu (…_rendu_et_sav_dits) : ce qui est sorti est dans montant_millimes. */
+  mode?: string; deduit_millimes?: number; le?: string;
+  /** Une demande de SAV : son numéro, son étape (et `avant`, celle qu'elle quitte), l'issue, le mot de la boutique au client. */
+  sav?: string; statut?: string; issue?: string | null; mot?: string | null;
 };
 
 /** Ce que la file rend pour un e-mail (courriels_commandes_file). */
@@ -44,7 +48,7 @@ export type CourrielDu = {
   id: number;
   evenement: EvenementCommande;
   a: string[];
-  boutique: { id: string; slug: string; nom: string };
+  boutique: { id: string; slug: string; nom: string; /** Où la rappeler (contact.telephone). */ telephone?: string | null };
   commande: {
     numero: string; statut: string; origine: string; mode_paiement: string; payee_en_ligne?: boolean; reglement?: ReglementConvenu | null; mode_livraison: string | null;
     contact_nom: string; contact_telephone: string;
@@ -169,7 +173,8 @@ function encarts(e: CourrielDu, site: string | null = null): NonNullable<Contenu
   if (e.evenement === "expediee" && !retrait && (c.transporteur || c.numero_suivi)) {
     sortie.push({ titre: tc().encartColis, lignes: [tc().colis(c.transporteur, c.numero_suivi)] });
   }
-  if (c.facture && ["confirmee", "expediee", "livree"].includes(e.evenement)) {
+  if (c.note_client && ["recue", "confirmee"].includes(e.evenement)) sortie.push({ titre: tc().encartVotreNote, lignes: c.note_client.split(/\n+/).filter((x) => x.trim()) });
+  if (c.facture && ["recue", "confirmee", "expediee", "livree"].includes(e.evenement)) {
     // Faite dans la boutique : elle s'ouvre par son lien.
     const jeton = c.facture.documents?.find((d) => d.numero === c.facture!.numero)?.jeton;
     const url = lienFacture(site, jeton ?? null);
@@ -191,11 +196,12 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
     const qui = c.livraison.ville ? `${c.contact_nom} (${c.livraison.ville})` : c.contact_nom;
     const x = tc().equipeDemande;
     const quoi = x.quoi[detail.at(-1)?.genre ?? ""] ?? x.titre;
+    const aVerifier = ["a_corriger", "a_annuler"].includes(detail.at(-1)?.genre ?? "");
     return rendre(m, {
-      sujet: x.sujet(n, quoi), apercu: x.apercu(qui), titre: x.titre, paragraphes: [x.texte(qui, quoi)],
+      sujet: x.sujet(n, quoi), apercu: aVerifier ? x.apercuAVerifier : x.apercu(qui), titre: aVerifier ? x.titreAVerifier : x.titre, paragraphes: [(aVerifier ? x.aVerifier : x.texte)(qui, quoi)],
       encarts: detail.map((d) => ({ titre: tc().demandes[d.genre ?? ""] ?? x.encart, lignes: [d.piece ? x.contre(d.piece, d.voulue) : null, d.message ?? null].filter((l): l is string => Boolean(l)) }))
         .filter((d) => d.lignes.length),
-      bouton: liens.console ? { libelle: x.bouton, url: `${liens.console}/gestion/${e.boutique.slug}/commandes/${encodeURIComponent(n)}` } : undefined,
+      bouton: liens.console ? { libelle: aVerifier ? x.boutonAVerifier : x.bouton, url: `${liens.console}/gestion/${e.boutique.slug}/commandes/${encodeURIComponent(n)}` } : undefined,
       notes: [], raison: x.raison,
     });
   }
@@ -230,6 +236,15 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
     raison: tc().raison(marque),
     propulse: t.courriels.propulse,
   };
+  if (e.evenement === "appel_manque") {
+    // Le numéro appelé : s'il s'est trompé en commandant, il le voit ici, et nulle part ailleurs.
+    const x = tc().appelManque;
+    const ou = e.boutique.telephone ? numeroLisible(e.boutique.telephone) : null;
+    return rendre(m, {
+      sujet: x.sujet(n, marque), apercu: x.apercu(ou), titre: x.titre, paragraphes: [x.texte(n, marque, Boolean(c.echange_de)), x.rappeler(ou)], ...commun, recapitulatif: undefined,
+      encarts: [{ titre: x.encart, lignes: [numeroLisible(c.contact_telephone), x.autreNumero] }],
+    });
+  }
   if (e.evenement === "modifiee") {
     const x = tc().modifiee;
     // Plusieurs changements avant l'envoi : le total du premier « avant » au dernier « après ».
@@ -253,14 +268,46 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
       encarts: detail.flatMap((d) => [...(d.message ? [{ titre: x.vousDisiez, lignes: [d.message] }] : []), { titre: x.nous(marque), lignes: (d.reponse ?? "").split("\n").filter(Boolean) }]),
     });
   }
+  // Une demande de SAV résolue du même geste : l'e-mail de l'argent rendu la dit aussi.
+  const mots = (d: DetailCourriel[]) => d.filter((x) => x.mot).map((x) => ({ titre: tc().sav.mot(marque), lignes: x.mot!.split("\n").filter(Boolean) }));
+  const closes = detail.filter((d) => d.sav && d.statut === "resolue").map((d) => tc().sav.close(d.sav!));
+  if (e.evenement === "rendu") {
+    const x = tc().rendu;
+    const somme = formatePrix(detail.reduce((s, d) => s + (d.montant_millimes ?? 0), 0));
+    return rendre(m, {
+      sujet: x.sujet(somme, marque), apercu: x.apercu(n), titre: x.titre,
+      paragraphes: [...detail.map((d) => x.texte(formatePrix(d.montant_millimes ?? 0), d.mode ?? "", JOUR_AN.format(new Date(d.le ?? c.cree_le)), n, marque)),
+        ...detail.filter((d) => d.deduit_millimes).map((d) => x.deduit(formatePrix(d.deduit_millimes!))), ...closes, x.pasRecu(detail.some((d) => d.mode === "virement"))],
+      ...commun, recapitulatif: undefined, encarts: mots(detail),
+    });
+  }
+  if (e.evenement === "sav") {
+    const x = tc().sav;
+    // Deux gestes avant l'envoi : l'étape la plus récente de chaque demande, et tous les mots.
+    const dernieres = detail.filter((d, i) => !detail.some((f, j) => j > i && f.sav === d.sav));
+    const d = dernieres.at(-1) ?? {};
+    // Son dernier vrai pas : un mot écrit juste après la prise en charge ne la dit pas « rouverte ».
+    const etapeDe = (f: DetailCourriel) => {
+      const pas = detail.filter((g) => g.sav === f.sav && g.statut !== g.avant).at(-1);
+      return pas?.statut === "en_cours" && pas.avant !== "nouvelle" ? "rouverte" : pas?.statut ?? "mot";
+    };
+    const etape = etapeDe(d);
+    return rendre(m, {
+      sujet: x.sujet(d.sav ?? "", x.etapes[etape].court, marque), apercu: d.piece ?? "", titre: x.etapes[etape].titre,
+      // Chacune avec son étape : l'une refusée et l'autre prise en charge ne se confondent pas.
+      paragraphes: dernieres.flatMap((f) => [x.demande(f.sav ?? "", f.piece ?? "", n), x.etapes[etapeDe(f)].texte(f.issue ? t.sav.issue[f.issue] ?? "" : "")]).filter(Boolean),
+      ...commun, recapitulatif: undefined, encarts: mots(detail),
+      ...(liens.site ? { bouton: { libelle: x.bouton, url: `${liens.site}/compte#mes-sav` } } : {}),
+    });
+  }
   if (e.evenement === "avoir") {
     const x = tc().avoir;
     const avoirs = detail.filter((d) => d.code);
     const somme = formatePrix(avoirs.reduce((s, d) => s + (d.montant_millimes ?? 0), 0));
     return rendre(m, {
       sujet: x.sujet(somme, marque), apercu: x.apercu(avoirs.map((d) => d.code).join(", ")), titre: x.titre(avoirs.length),
-      paragraphes: [x.texte(n, somme, marque), x.usage], ...commun, recapitulatif: undefined,
-      encarts: avoirs.map((d) => ({ titre: x.encart(formatePrix(d.montant_millimes ?? 0)), lignes: [x.code(d.code!), ...(d.fin ? [x.fin(JOUR_AN.format(new Date(d.fin)))] : [])] })),
+      paragraphes: [x.texte(n, somme, marque), ...closes, x.usage], ...commun, recapitulatif: undefined,
+      encarts: [...avoirs.map((d) => ({ titre: x.encart(formatePrix(d.montant_millimes ?? 0)), lignes: [x.code(d.code!), ...(d.fin ? [x.fin(JOUR_AN.format(new Date(d.fin)))] : [])] })), ...mots(detail)],
       notes: [x.garder, ...commun.notes],
     });
   }

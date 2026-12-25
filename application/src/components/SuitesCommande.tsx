@@ -5,7 +5,7 @@ import { t } from "@/lib/i18n";
 import { previensEquipe } from "@/lib/prevenir-equipe";
 import { resteDe, type ReglementConvenu } from "@/lib/reglement";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
-import { jourDit, momentDit, phraseChangement, phraseDemande, phraseEcartVersion, phraseFacture, type FactureDite, type GenreDemande, type SuitesClient } from "@/lib/suites";
+import { documentsOuvrables, jourDit, momentDit, phraseChangement, phraseDemande, phraseEcartVersion, phraseFacture, type FactureDite, type GenreDemande, type SuitesClient } from "@/lib/suites";
 
 /* ============================================================================
    CE QUI SUIT LA COMMANDE — sous « Mes commandes » et au suivi sans compte :
@@ -26,19 +26,23 @@ export function LireSuites({ s, boutique, finie = false }: { s: SuitesClient; bo
   // Arrivée, ou annulée : où elle allait et à qui ne se redit plus ; les articles et le total, si.
   const changements = (s.changements ?? []).filter((c) => !finie || c.quoi === "articles");
   const demandes = s.demandes ?? [];
-  if (!changements.length && !demandes.length && !s.facture && !s.appel_manque) return null;
+  // Déjà demandée au suivi : on ne lui redit pas qu'il peut la demander.
+  const annulationDemandee = demandes.some((d) => d.genre === "a_annuler" && !d.traitee_le);
+  if (!changements.length && !demandes.length && !s.facture && !s.appel_manque && !s.appel_prevu) return null;
   return (
     <div className="compte-suites">
       {changements.map((c, i) => <p key={`c${i}`} className="compte-suite" data-genre="changement">{phraseChangement(c)}</p>)}
       {s.facture ? <LireFacture f={s.facture} /> : null}
       {demandes.map((d, i) => (
         <div key={`d${i}`} className="compte-suite">
-          <p className="legende">{phraseDemande(d, s.annulable ? "ici" : s.annulable_des)}</p>
+          <p className="legende">{phraseDemande(d, annulationDemandee ? null : s.annulable ? "ici" : s.annulable_des, s.compte !== false)}</p>
           {d.genre === "message" && d.message ? <p className="compte-mot">« {d.message} »</p> : null}
-          {d.reponse ? <ReponseBoutique texte={d.reponse} le={d.traitee_le} boutique={boutique} /> : null}
+          {d.reponse ? <ReponseBoutique texte={d.reponse} le={d.traitee_le} boutique={boutique} />
+            : d.repondue ? <p>{t.suites.demande.repondue[s.reponse_ou ?? "boutique"]}</p> : null}
         </div>
       ))}
       {s.appel_manque ? <p className="compte-suite" data-genre="changement">{t.suites.appelManque(momentDit(s.appel_manque))}</p> : null}
+      {s.appel_prevu ? <p className="compte-suite" data-genre="changement">{t.suites.appelPrevu(jourDit(s.appel_prevu))}</p> : null}
     </div>
   );
 }
@@ -47,34 +51,38 @@ export function LireSuites({ s, boutique, finie = false }: { s: SuitesClient; bo
 function LireFacture({ f }: { f: FactureDite }) {
   const x = t.suites.facture;
   const documents = f.documents ?? [];
-  const liens = documents.filter((d) => d.jeton);
+  const liens = documentsOuvrables(f);
   return (
     <div className="compte-suite">
       <p className="legende">{phraseFacture(f)}{documents.length && !liens.length ? ` ${x.sansLien}` : ""}</p>
       {liens.length ? (
         <p className="compte-dire">
-          {liens.map((d) => <a key={d.numero} className="btn-lien" href={`/facture/${d.jeton}`}>{x.ouvrir(d.genre, liens.length > 1 ? d.numero : null)}</a>)}
+          {liens.map((d) => <a key={d.numero} className="btn-lien" href={`/facture/${d.jeton}`}>{x.ouvrir(d.genre, liens.length > 1 ? d.numero : null, d.annulee)}</a>)}
         </p>
       ) : null}
     </div>
   );
 }
 
-export function ReponseBoutique({ texte, le, boutique }: { texte: string; le?: string | null; boutique: string }) {
+export function ReponseBoutique({ texte, le, boutique, titre = t.suites.demande.reponse }: { texte: string; le?: string | null; boutique: string; titre?: (boutique: string) => string }) {
   return (
     <blockquote className="compte-reponse">
-      <p className="compte-reponse-qui">{t.suites.demande.reponse(boutique)}{le ? ` · ${jourDit(le)}` : ""}</p>
+      <p className="compte-reponse-qui">{titre(boutique)}{le ? ` · ${jourDit(le)}` : ""}</p>
       {texte.split("\n").filter(Boolean).map((l, i) => <p key={i}>{l}</p>)}
     </blockquote>
   );
 }
+
+/** Ce qui s'écrit d'ici ; le reste a son propre bouton. */
+const DITS = ["relance", "non_recue", "retard", "message", "echange"] as const;
+type GenreDit = (typeof DITS)[number];
 
 export function DireALaBoutique({ numero, telephone, lignes, s, surDemande, amorce = null }: {
   numero: string; telephone?: string; lignes: LigneSuite[]; s: SuitesClient & { reglement?: ReglementConvenu | null; total_millimes?: number }; surDemande: () => void;
   /** Le message ouvert d'avance, déjà commencé (« il me faut une facture… ») ; à remonter par sa clé. */
   amorce?: string | null;
 }) {
-  const [ouvert, setOuvert] = useState<Exclude<GenreDemande, "correction"> | null>(amorce ? "message" : null);
+  const [ouvert, setOuvert] = useState<GenreDit | null>(amorce ? "message" : null);
   const [mot, setMot] = useState(amorce ?? "");
   const versions = s.echange_possible?.versions ?? {};
   const echangeables = lignes.filter((l) => l.id in versions);
@@ -86,7 +94,7 @@ export function DireALaBoutique({ numero, telephone, lignes, s, surDemande, amor
   const id = useId();
   const bouton = useRef<HTMLButtonElement>(null);
   const x = t.suites.dire;
-  const peut = (s.peut_dire ?? []).filter((g) => g !== "correction");
+  const peut = (s.peut_dire ?? []).filter((g): g is GenreDit => (DITS as readonly string[]).includes(g));
   if (peut.length === 0) return null;
 
   async function dire(genre: GenreDemande) {
@@ -129,7 +137,7 @@ export function DireALaBoutique({ numero, telephone, lignes, s, surDemande, amor
   return (
     <form className="compte-dire-formulaire" aria-labelledby={`${id}-titre`} onSubmit={(e) => { e.preventDefault(); void dire(ouvert); }}>
       <p id={`${id}-titre`} className="compte-dire-titre">{f.titre}</p>
-      <p>{f.texte}{ouvert === "relance" && s.annulable_apres_relance && !s.annulable ? ` ${x.relance.ensuite}` : ""}</p>
+      <p>{(s.reponse_ou ? x.auSuivi[ouvert]?.[s.reponse_ou] : undefined) ?? f.texte}{ouvert === "relance" && s.annulable_apres_relance && !s.annulable ? ` ${x.relance.ensuite}` : ""}</p>
       {ouvert === "echange" ? (
         <>
           {echangeables.length > 1 ? (
@@ -178,13 +186,14 @@ export function DireALaBoutique({ numero, telephone, lignes, s, surDemande, amor
 
 /** « Annuler ma commande » : tant qu'elle n'est pas confirmée, si la boutique l'a permis (réglage
  *  commande.annulation_client) ou si elle laisse sa relance un jour sans réponse. Une confirmation d'abord,
- *  puis la commande se relit : le stock revient, le journal le trace. `telephone` : au suivi, sans compte
- *  (/commande/annuler) ; sinon, la session (public.annuler_ma_commande). */
+ *  puis la commande se relit : le stock revient, le journal le trace. `telephone` : au suivi, sans compte,
+ *  c'est une demande que la boutique applique après avoir rappelé (/commande/annuler) ; sinon, la session
+ *  (public.annuler_ma_commande). */
 export function AnnulerMaCommande({ boutiqueId, numero, telephone, surAnnulation }: { boutiqueId?: string; numero: string; telephone?: string; surAnnulation: () => void }) {
   const [ouvert, setOuvert] = useState(false);
   const [envoi, setEnvoi] = useState(false);
   const [refus, setRefus] = useState<string | null>(null);
-  const x = t.compte.annuler;
+  const x = telephone ? { ...t.compte.annuler, ...t.compte.annuler.demander } : t.compte.annuler;
   async function annuler() {
     setEnvoi(true);
     setRefus(null);

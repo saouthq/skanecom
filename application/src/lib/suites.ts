@@ -16,13 +16,19 @@ import { dateFr } from "@/lib/dates";
 export type DocumentDit = { numero: string; genre: "facture" | "avoir"; le: string; total_millimes: number; annulee: boolean; jeton?: string };
 export type FactureDite = { societe: string | null; numero: string | null; remise_le: string | null; documents?: DocumentDit[] };
 export type Changement = { le: string; quoi: "adresse" | "contact" | "articles" | "magasin" | "livraison"; /** « client » : corrigé par lui (…_a_qui_on_livre). */ par?: string | null; avant?: string; apres?: string; total_avant?: number; total_apres?: number };
-/** `correction` : ce que le client a corrigé lui-même ; la boutique le lit, lui seulement si elle y a répondu. */
-export type GenreDemande = "relance" | "non_recue" | "retard" | "echange" | "message" | "correction";
+/** `correction` : ce que le client a corrigé lui-même ; la boutique le lit, lui seulement si elle y a répondu.
+ *  `a_corriger`, `a_annuler` : demandé au suivi, sans compte ; la boutique l'applique après avoir rappelé (…_suivi_sans_compte). */
+export type GenreDemande = "relance" | "non_recue" | "retard" | "echange" | "message" | "correction" | "a_corriger" | "a_annuler";
 export type DemandeDite = {
   genre: GenreDemande; message: string | null; cree_le: string; traitee_le: string | null; issue: "acceptee" | "refusee" | null; reponse: string | null;
+  /** Au suivi sans compte : on lui a répondu, sans que les mots s'y lisent. */
+  repondue?: boolean;
   piece: string | null; voulue: string | null; echange: string | null;
 };
 export type SuitesClient = {
+  /** Au suivi seulement : la commande d'un compte ; où la réponse de la boutique se lit. */
+  compte?: boolean;
+  reponse_ou?: "compte" | "courriel" | "boutique";
   facture?: FactureDite | null;
   changements?: Changement[];
   demandes?: DemandeDite[];
@@ -37,6 +43,8 @@ export type SuitesClient = {
   annulable_apres_relance?: boolean;
   /** La boutique a essayé de l'appeler pour confirmer, sans le joindre. */
   appel_manque?: string | null;
+  /** Elle a noté de le rappeler : le jour de la note (…_appel_manque_ecrit). */
+  appel_prevu?: string | null;
   /** L'échange, s'il se demande encore : jusqu'à quand, et les autres versions en stock de chaque ligne. */
   echange_possible?: { jusqu_a: string; versions: Record<string, { id: string; libelle: string; /** Sa différence de prix avec la pièce achetée, par pièce. */ ecart_millimes?: number }[]>;
     /** Combien de pièces de chaque ligne il peut encore échanger. */ restes?: Record<string, number> } | null;
@@ -73,6 +81,10 @@ export const ditNonRecue = (s: SuitesClient & { statut?: string; livree_le?: str
   // Relivrée depuis : ce qu'il avait dit ne vaut plus.
   s.statut === "livree" && (s.demandes ?? []).some((d) => d.genre === "non_recue" && Date.parse(d.cree_le) >= Date.parse(s.livree_le ?? ""));
 
+/** Pas livrée, et pourquoi (t.compte.etatRefus) : un colis perdu n'est pas « revenu à la boutique » (clients N066, nadia N095). */
+export const cleRefus = (c: { colis_perdu?: boolean; payee_en_ligne?: boolean; refus_origine?: string | null }): string =>
+  !c.colis_perdu ? c.refus_origine ?? "autre" : c.refus_origine === "client" ? "clientPerdu" : c.payee_en_ligne ? "perduPaye" : "perdu";
+
 /** Et la boutique ne lui a pas encore répondu : ni avis à donner, ni délai pour rendre ce qu'il attend toujours. */
 export const attendSonColis = (s: Parameters<typeof ditNonRecue>[0]): boolean =>
   ditNonRecue(s) && (s.demandes ?? []).some((d) => d.genre === "non_recue" && !d.traitee_le);
@@ -85,6 +97,13 @@ export function phraseFacture(f: FactureDite): string {
   if (f.numero && (f.societe === null ? f.documents?.length : f.documents?.some((d) => d.numero === f.numero))) return x.prete(f.numero, f.societe);
   if (f.societe === null) return "";
   return f.remise_le ? x.remise(f.numero, f.societe, jourDit(f.remise_le)) : f.numero ? x.faite(f.numero, f.societe) : x.demandee(f.societe);
+}
+
+/** Ses documents qui s'ouvrent : la facture valable d'abord ; annulée, elle reste, après elle, et son lien le dit (alpha, clients N068). */
+export function documentsOuvrables(f: FactureDite): DocumentDit[] {
+  const liens = (f.documents ?? []).filter((d) => d.jeton);
+  const valable = (d: DocumentDit) => d.genre === "facture" && !d.annulee;
+  return [...liens.filter(valable), ...liens.filter((d) => !valable(d))];
 }
 
 /** « À vous rendre : 20,000 TND, en espèces, par le livreur. » ; remis, « Rendu : … ». */
@@ -118,8 +137,9 @@ export function phraseChangement(change: Changement): string {
   ].filter(Boolean).join(" ");
 }
 
-/** Ce qu'il a dit, et où ça en est. `annulableDes` : relancée sans réponse, quand il pourra l'annuler lui-même (« ici » : maintenant). */
-export function phraseDemande(d: DemandeDite, annulableDes: string | null = null): string {
+/** Ce qu'il a dit, et où ça en est. `annulableDes` : relancée sans réponse, quand il pourra l'annuler (« ici » : maintenant) ;
+ *  `seul` : lui-même, ou en le demandant, au suivi d'une commande sans compte (qui n'annonce jamais de date). */
+export function phraseDemande(d: DemandeDite, annulableDes: string | null = null, seul = true): string {
   const x = t.suites.demande;
   const le = jourDit(d.cree_le);
   if (d.genre === "echange") {
@@ -128,7 +148,8 @@ export function phraseDemande(d: DemandeDite, annulableDes: string | null = null
     if (d.issue === "refusee") return `${quoi} ${x.refuse}`;
     return d.traitee_le ? quoi : `${quoi} ${x.attend}`;
   }
-  if (d.genre === "relance" && !d.traitee_le && annulableDes) return `${x.relance(le)} ${annulableDes === "ici" ? x.annulableIci : x.annulableDes(momentDit(annulableDes))}`;
+  if (d.genre === "relance" && !d.traitee_le && annulableDes) return `${x.relance(le)} ${annulableDes === "ici" ? x.annulableIci(seul) : x.annulableDes(momentDit(annulableDes))}`;
+  if (d.genre === "a_corriger" || d.genre === "a_annuler") return `${x[d.genre](le)}${d.issue === "acceptee" ? ` ${x.faite}` : d.traitee_le ? "" : ` ${x.verifie}`}`;
   // Un message lu n'attend pas toujours une réponse : on ne lui dit pas que la boutique tarde.
   return `${x[d.genre](le)}${d.traitee_le ? "" : ` ${d.genre === "message" ? x.pasLu : x.attend}`}`;
 }

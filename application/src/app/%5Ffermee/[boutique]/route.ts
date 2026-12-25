@@ -1,6 +1,7 @@
 import { echappe, htmlSobre } from "@/lib/page-sobre";
 import { formateMontant } from "@/lib/prix";
 import { t } from "@/lib/i18n";
+import { cleRefus } from "@/lib/suites";
 import { dateFr } from "@/lib/dates";
 
 /* ============================================================================
@@ -24,7 +25,7 @@ type Boutique = {
 
 type Commande = {
   numero: string; statut: string; cree_le: string; mode_livraison: string; total_millimes: number;
-  transporteur: string | null; numero_suivi: string | null; refus_origine: string | null;
+  transporteur: string | null; numero_suivi: string | null; refus_origine: string | null; colis_perdu?: boolean; payee_en_ligne?: boolean;
   lignes: { produit_nom: string; variante_libelle: string | null; quantite: number }[];
 };
 
@@ -75,7 +76,7 @@ function resultat(k: Commande): string {
   const retrait = k.mode_livraison === "retrait";
   const etat = (retrait ? t.commande.statutRetrait[k.statut] : null) ?? t.commande.statut[k.statut] ?? k.statut;
   const detail = k.statut === "refusee" && !retrait
-    ? (t.compte.etatRefus[k.refus_origine ?? "autre"] ?? "")
+    ? (t.compte.etatRefus[cleRefus(k)] ?? "")
     : ((retrait ? t.compte.etatRetrait[k.statut] : null) ?? t.compte.etat[k.statut] ?? "");
   const suivi = t.compte.suivi(k.transporteur, k.numero_suivi);
   const lignes = k.lignes.map((l) => `<li>${l.quantite} × ${echappe(l.produit_nom)}${l.variante_libelle ? ` · ${echappe(l.variante_libelle)}` : ""}</li>`).join("");

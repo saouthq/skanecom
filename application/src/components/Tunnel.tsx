@@ -21,6 +21,7 @@ import {
   gardeCode,
   noteEnvoi,
   normaliseCode,
+  envoiSansReponse,
   oublieEnvoi,
   gardeSaisie,
   manqueGratuite,
@@ -35,7 +36,7 @@ import {
   type ReponseDevis,
   type ReponsePasser,
 } from "@/lib/commande";
-import { retrouveCommande } from "@/lib/commande-retrouvee";
+import { rangeCommandePassee, retrouveCommande } from "@/lib/commande-retrouvee";
 import { livraisonDe, remplirDuCarnet, retireDuCompte, telephoneCourt, type AdresseCarnet, type Moi } from "@/lib/carnet";
 import { sessionAcheteur, type SessionAcheteur, type Verification } from "@/lib/connexion";
 import { urlFichier } from "@/lib/photos";
@@ -292,7 +293,15 @@ export function Tunnel({
       })),
     [devis],
   );
-  const lignesPanier = useMemo(() => (fige ? lignesLues : (panierLu?.lignes ?? [])), [fige, lignesLues, panierLu]);
+  // La commande passée, le panier se vide aussitôt : l'écran garde ce qu'on vient d'envoyer jusqu'à la page de fin.
+  const [parties, setParties] = useState<LignePanier[] | null>(null);
+  // « Retour » depuis la page de Konnect : le navigateur rend l'écran tel qu'il était, « Envoi… » compris. On le relit.
+  useEffect(() => {
+    const revenu = (e: PageTransitionEvent) => { if (e.persisted) { setParties(null); setEnvoi(false); } };
+    window.addEventListener("pageshow", revenu);
+    return () => window.removeEventListener("pageshow", revenu);
+  }, []);
+  const lignesPanier = useMemo(() => parties ?? (fige ? lignesLues : (panierLu?.lignes ?? [])), [parties, fige, lignesLues, panierLu]);
   const lignes = useMemo(
     () =>
       express
@@ -670,11 +679,18 @@ export function Tunnel({
     // adresse, son mode de livraison, son téléphone ou son paiement : sinon la base rendrait l'ancienne commande,
     // à l'ancienne adresse, sans rien dire.
     const cle = cleDeCommande(boutique, [cleDevis, telephone, enRetrait ? ["retrait", magasinId].filter(Boolean).join(":") : [champs.gouvernorat, champs.ville.trim(), champs.ligne1.trim(), champs.ligne2.trim(), champs.codePostal.trim(), ...(champs.recoit ? [champs.recoitNom.trim(), champs.recoitTelephone.trim()] : [])].join("|"), enLigne ? "konnect" : "cod", code ?? ""].join("§"));
+    // Un envoi d'avant est resté sans réponse (page fermée, et le panier ou l'adresse ont changé depuis) : était-il
+    // passé ? L'écran le dit alors, au lieu d'une seconde commande (alpha, clients N058).
+    const avant = fige ? null : envoiSansReponse(boutique);
+    if (avant && !avant.express && avant.cle !== cle && typeof (await retrouveCommande(boutique)) === "object") {
+      setEnvoi(false);
+      return;
+    }
     try {
       // Le jeton de Turnstile (null sans les clés de la plateforme), demandé au moment d'envoyer.
       const turnstile = devisNumero || !jetonRobot.current ? null : await jetonRobot.current();
       // Notée avant de partir, oubliée à la réponse : la page fermée entre les deux, la commande se retrouve au retour.
-      noteEnvoi(boutique, cle, Boolean(express));
+      noteEnvoi(boutique, cle, fige);
       const r = await fetch("/commande/passer", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -717,9 +733,9 @@ export function Tunnel({
       const rep = (await r.json()) as ReponsePasser;
       if (r.status < 500) oublieEnvoi(boutique);
       if (rep.ok) {
-        // La page de fin vide le panier et oublie la clé : d'ici là, un
-        // nouvel envoi du même panier rendrait la même commande.
-        gardeCode(boutique, null);
+        // Rangée tout de suite : la page peut se fermer avant d'ouvrir celle de fin.
+        setParties(lignesPanier);
+        rangeCommandePassee(boutique, rep.numero, fige);
         // Payer en ligne : la page de Konnect, puis le retour sur la page de fin.
         if (rep.payer) {
           window.location.assign(rep.payer);

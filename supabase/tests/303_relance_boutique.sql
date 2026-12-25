@@ -120,7 +120,7 @@ select is((select count(*)::int from public.courriels_commandes where commande_i
 -- Sans compte, et confirmée sans partir
 -- ---------------------------------------------------------------------
 insert into public.commandes (id, boutique_id, client_id, statut, contact_nom, contact_telephone, livraison_ligne1, livraison_ville, livraison_gouvernorat, sous_total_millimes, total_millimes, created_at)
-  select tests.nouvel_id('suivie'), c.boutique_id, c.client_id, 'recue', c.contact_nom, c.contact_telephone, c.livraison_ligne1, c.livraison_ville, c.livraison_gouvernorat, 1000, 1000, now() - interval '4 days'
+  select tests.nouvel_id('suivie'), c.boutique_id, tests.id('fiche_invite_a'), 'recue', c.contact_nom, c.contact_telephone, c.livraison_ligne1, c.livraison_ville, c.livraison_gouvernorat, 1000, 1000, now() - interval '4 days'
     from public.commandes c where c.id = tests.id('commande_a');
 create function pg_temp.suivie(p text default 'numero') returns text language sql security definer as $$
   select case p when 'numero' then numero when 'telephone' then contact_telephone else statut::text end from public.commandes where id = tests.id('suivie') $$;
@@ -133,9 +133,10 @@ reset role;
 update public.commande_demandes set cree_le = now() - interval '25 hours' where commande_id = tests.id('suivie');
 set local role service_role;
 select is(public.annuler_suivie(tests.id('A'), pg_temp.suivie(), '20000000') ->> 'raison', 'introuvable', 'avec le téléphone d''un autre : non');
-select is(public.annuler_suivie(tests.id('A'), pg_temp.suivie(), pg_temp.suivie('telephone')) ->> 'ok', 'true', 'puis il annule');
+select is(public.annuler_suivie(tests.id('A'), pg_temp.suivie(), pg_temp.suivie('telephone')) ->> 'demande', 'true', 'puis il le demande : la boutique le rappelle avant d''annuler (N062, test 340)');
 reset role;
-select is((select count(*)::int from plateforme.notifications where genre = 'annulation' and cible in (tests.id('commande_a'), tests.id('suivie'))), 2, 'les deux annulations préviennent l''équipe sur son téléphone');
+select is(array[(select count(*)::int from plateforme.notifications where genre = 'annulation' and cible = tests.id('commande_a')),
+  (select count(*)::int from plateforme.notifications n join public.commande_demandes d on d.id = n.cible where n.genre = 'demande' and d.commande_id = tests.id('suivie') and d.genre = 'a_annuler')], '{1,1}', 'l''annulation et la demande préviennent l''équipe sur son téléphone');
 insert into public.commandes (id, boutique_id, client_id, statut, contact_nom, contact_telephone, livraison_ligne1, livraison_ville, livraison_gouvernorat, sous_total_millimes, total_millimes, created_at, confirmee_at)
   select tests.nouvel_id('dort'), c.boutique_id, c.client_id, 'confirmee', c.contact_nom, c.contact_telephone, c.livraison_ligne1, c.livraison_ville, c.livraison_gouvernorat, 1000, 1000, now() - interval '9 days', now() - interval '4 days'
     from public.commandes c where c.id = tests.id('commande_a');

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { fr } from "@/lib/i18n/fr";
 import { formatePrix } from "@/lib/prix";
+import { cleRefus } from "@/lib/suites";
 
 /* Les libellés français : la source unique de tout texte d'interface. On
    vérifie ce que les fonctions écrivent vraiment à l'écran — les accords
@@ -575,7 +576,7 @@ describe("menu et compte client", () => {
   test("la rétractation et les messages préparés pour la boutique", () => {
     expect(fr.compte.passeeLe("10/08/2026")).toBe("Passée le 10/08/2026");
     expect(fr.compte.messageCommande("CMD-2026-00042")).toBe("Bonjour, à propos de ma commande CMD-2026-00042 : ");
-    expect(fr.compte.retractation(7, "12/08/2026")).toBe("Vous avez changé d'avis ? Reçue le 12/08/2026 : vous avez 7 jours ouvrables après la réception pour vous rétracter, sans avoir à vous justifier.");
+    expect(fr.compte.retractation("12 août", "28 août")).toBe("Vous avez changé d'avis ? Reçue le 12 août : vous pouvez vous rétracter jusqu'au 28 août, sans avoir à vous justifier.");
     expect(fr.compte.messageRetractation("CMD-2026-00042")).toBe("Bonjour, je souhaite me rétracter pour ma commande CMD-2026-00042 : ");
     expect(fr.compte.retractationEnvoyee("13/08/2026")).toStartWith("Demande de rétractation envoyée le 13/08/2026 :");
     expect(fr.compte.retractationTraitee("13/08/2026", "15/08/2026")).toBe("Rétractation demandée le 13/08/2026, traitée par la boutique le 15/08/2026.");
@@ -603,6 +604,11 @@ describe("menu et compte client", () => {
     expect(fr.compte.etatRefus.client).toStartWith("Vous l'avez refusée");
     expect(fr.compte.etatRefus.injoignable).toStartWith("Le livreur n'a pas pu vous joindre");
     expect(fr.compte.etatRefus.livreur).not.toContain("refusé");
+    // Perdu : ni « revenu », ni une somme à payer (alpha, clients N066, nadia N095).
+    expect([cleRefus({ refus_origine: "livreur" }), cleRefus({}), cleRefus({ refus_origine: "livreur", colis_perdu: true }), cleRefus({ refus_origine: "livreur", colis_perdu: true, payee_en_ligne: true }), cleRefus({ refus_origine: "client", colis_perdu: true })])
+      .toEqual(["livreur", "autre", "perdu", "perduPaye", "clientPerdu"]);
+    for (const k of ["perdu", "perduPaye", "clientPerdu"]) expect(fr.compte.etatRefus[k]).not.toContain("revenu");
+    expect(fr.compte.etatRefus.perdu).toBe("Le livreur a perdu votre colis : vous n'avez rien à payer. La boutique vous propose la suite.");
   });
 });
 

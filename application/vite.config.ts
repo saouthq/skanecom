@@ -4,6 +4,7 @@ import { defineConfig, type Plugin } from "vite";
 import vinext from "vinext";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { responseStoreServiceBinding } from "./cloudflare.config";
+import { FICHIER_DU_CACHE, borneLesAttentes } from "./src/lib/construction/attente-bornee";
 import { responseStoreAdapter } from "@vinext/cloudflare/cache/response-store-adapter";
 import { imagesOptimizer } from "@vinext/cloudflare/images/images-optimizer";
 
@@ -47,6 +48,15 @@ function metadonneesEnTeteSansUserAgent(): Plugin {
   };
 }
 
+/* Le cache des pages n'attend plus sans fin la lecture d'un visiteur parti (src/lib/construction/attente-bornee.ts). */
+function cacheSansAttenteSansFin(): Plugin {
+  return {
+    name: "skanecom:attente-bornee",
+    enforce: "pre",
+    transform: (code, id) => FICHIER_DU_CACHE.test(id.split("?")[0]) ? { code: borneLesAttentes(code), map: null } : null,
+  };
+}
+
 export default defineConfig({
   define: {
     __SKANECOM_VERSION__: JSON.stringify(versionConstruite()),
@@ -58,6 +68,7 @@ export default defineConfig({
   preview: { allowedHosts: [".localhost"] },
   plugins: [
     metadonneesEnTeteSansUserAgent(),
+    cacheSansAttenteSansFin(),
     vinext({
       cache: responseStoreAdapter(),
       images: { optimizer: imagesOptimizer() },

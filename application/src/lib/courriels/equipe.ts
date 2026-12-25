@@ -1,6 +1,7 @@
 import { adresseGestion } from "@/lib/console/portes";
 import { cadre as chargeCadre } from "@/lib/boutique";
 import { clientService } from "@/lib/console/service";
+import { dateFr } from "@/lib/dates";
 import { t } from "@/lib/i18n";
 import { numeroLisible } from "@/lib/legal";
 import { adresseHote } from "./commandes";
@@ -28,12 +29,16 @@ export type DemandeAEcrire = {
     client_id: string; nom: string; telephone: string | null; message: string | null;
     /** Un compte pro. */
     contact?: string | null; metier?: string | null; matricule?: string | null;
+    /** Relancé, ou complété : depuis quand il attend. */
+    attend_depuis?: string;
     /** Un devis. */
     numero?: string; lignes?: { nom: string; detail: string | null; quantite: number }[];
     /** Une demande de SAV : la commande, et les photos jointes. */
     commande?: string; photos?: number;
   };
 };
+
+const JOUR = dateFr({ day: "numeric", month: "long", timeZone: "Africa/Tunis" });
 
 /** Au-delà, l'e-mail dit combien il en reste : la liste entière est dans le backoffice. */
 const LIGNES_MAX = 20;
@@ -96,11 +101,12 @@ export function courrielPourEquipe(m: Marque, e: DemandeAEcrire, console: string
       raison: tc.raison,
     });
   }
+  const depuis = d.attend_depuis ? JOUR.format(new Date(d.attend_depuis)) : null;
+  const dit = depuis
+    ? { sujet: tc.pro.relance.sujet(d.nom), apercu: tc.pro.relance.apercu(depuis), titre: tc.pro.relance.titre, paragraphes: [tc.pro.relance.texte(d.nom, depuis)] }
+    : { sujet: tc.pro.sujet(d.nom), apercu: tc.pro.apercu, titre: tc.pro.titre, paragraphes: [tc.pro.texte(d.nom)] };
   return rendre(m, {
-    sujet: tc.pro.sujet(d.nom),
-    apercu: tc.pro.apercu,
-    titre: tc.pro.titre,
-    paragraphes: [tc.pro.texte(d.nom)],
+    ...dit,
     encarts: [{ titre: tc.pro.societe, lignes: garde([d.nom, d.metier, d.matricule ? tc.pro.matricule(d.matricule) : null]) }, ...encarts],
     bouton: base ? { libelle: tc.pro.bouton, url: `${base}/clients/${d.client_id}` } : undefined,
     notes: [],

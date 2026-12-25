@@ -19,6 +19,7 @@ import { enFond } from "@/lib/en-fond";
 import { envoyerFacture } from "@/lib/courriels/factures";
 import { NUMERO_FACTURE } from "@/lib/factures";
 import { FACTURER } from "@/lib/gestion/roles";
+import { pourquoiPas, reponseFaite } from "@/lib/gestion/demandes-suivi";
 
 /* ============================================================================
    LES GESTES SUR UNE COMMANDE — formulaires HTML ordinaires (ils marchent
@@ -298,9 +299,22 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
         p_boutique_id: boutique.boutique_id, p_demande_id: id, p_reponse: texte("reponse"), p_issue: texte("issue"),
       });
       erreur = error;
-      fait = (r as { courriel?: boolean } | null)?.courriel ? "repondu-courriel" : "repondu";
+      fait = reponseFaite((r ?? {}) as { courriel?: boolean; compte?: boolean });
       // La réponse est partie ; la consigne suit, et dit sa raison si elle ne passe pas.
       if (!erreur && auLivreur) ({ error: erreur } = await sb.rpc("gestion_demande_vue", { p_boutique_id: boutique.boutique_id, p_demande_id: id, p_au_livreur: true }));
+      break;
+    }
+    case "appliquer-demande": {
+      // Corriger ou annuler, demandé au suivi sans compte : appliqué une fois le client rappelé, à ce qu'on lui a lu.
+      const demande = texte("demande");
+      const total = Number(texte("total") ?? NaN);
+      const { data, error } = await sb.rpc("gestion_appliquer_demande", {
+        p_boutique_id: boutique.boutique_id, p_demande_id: demande && /^[0-9a-f-]{36}$/.test(demande) ? demande : null,
+        p_vue_le: texte("vue_le"), p_total_attendu: Number.isSafeInteger(total) ? total : null,
+      });
+      const r = data as { ok: boolean; raison?: string; genre?: string } | null;
+      erreur = error ?? (r?.ok ? null : { hint: "suivi", message: pourquoiPas(r?.raison) });
+      fait = r?.genre === "a_annuler" ? "demande-annulee" : "demande-corrigee";
       break;
     }
     case "prevenu":
@@ -322,7 +336,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     return geste === "retour-client" ? auRetour(fiche, message) : versAvecErreur(fiche, message);
   }
   // Une réponse, un magasin changé : l'e-mail (et le SMS) que la base a mis en file part, sans rien demander à SkanFact.
-  if (["lieu", "retractation", "repondre"].includes(geste)) {
+  if (["lieu", "retractation", "repondre", "appliquer-demande"].includes(geste)) {
     enFond(envoyerCourrielsCommandes(boutique.boutique_id));
     enFond(envoyerMessagesCommandes(boutique.boutique_id));
   }

@@ -131,9 +131,9 @@ select is(pg_temp.mails('commande_i'), 'modifiee:a_envoyer', 'et la cliente le r
 select tests.service();
 select is(public.corriger_commande_suivie(tests.id('A'), pg_temp.num('commande_i'), '22 333 446', '{"telephone": "55 555 555"}', true) ->> 'raison', 'telephone_suivi', 'au suivi, entré avec ce numéro, on ne le change pas');
 select is(public.corriger_commande_suivie(tests.id('A'), pg_temp.num('commande_i'), '22 333 446', '{"telephone": "22 333 446", "ligne1": "9 rue du Lac", "ville": "Tunis", "gouvernorat": "tunis"}', false,
-  (public.corriger_commande_suivie(tests.id('A'), pg_temp.num('commande_i'), '22 333 446', '{"ligne1": "9 rue du Lac", "ville": "Tunis", "gouvernorat": "tunis"}', true) ->> 'total_millimes')::bigint) ->> 'enregistree', 'true', 'l''adresse, si');
+  (public.corriger_commande_suivie(tests.id('A'), pg_temp.num('commande_i'), '22 333 446', '{"ligne1": "9 rue du Lac", "ville": "Tunis", "gouvernorat": "tunis"}', true) ->> 'total_millimes')::bigint) ->> 'demande', 'true', 'l''adresse, si : sans compte, la boutique l''applique (N062, test 340)');
 reset role;
-select is((pg_temp.dernier('commande_i')).detail ->> 'voie', 'suivi', 'l''historique sait que c''est par le suivi');
+select is((select voie || '|' || message from public.commande_demandes where commande_id = tests.id('commande_i') and genre = 'a_corriger'), 'suivi|9 rue du Lac, Tunis', 'la demande sait qu''elle vient du suivi');
 select is(pg_temp.contact('commande_i'), 'Sonia Ben Ali|+21622333446|Mounir|-', 'qui reçoit n''a pas bougé');
 select is((select detail -> -1 ->> 'par' from public.courriels_commandes where commande_id = tests.id('commande_i') and evenement = 'modifiee'), 'client', 'l''e-mail sait que ce n''est pas la boutique');
 select tests.connecte('proprio_a');

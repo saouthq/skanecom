@@ -53,7 +53,11 @@ select is(r ->> 'total_millimes', '195000', 'et le total suit') from vu;
 reset role;
 select is((select c.mode_livraison from tests.commande_de(tests.num('zohra')) c), 'retrait', 'rien n''est écrit');
 select tests.service();
-select is(public.corriger_commande_suivie(tests.id('A'), tests.num('zohra'), '20 111 222', tests.chez_elle(), false, 195000) ->> 'enregistree', 'true', 'elle accepte : elle sera livrée');
+-- (Au suivi, ce serait une demande que la boutique applique, N062, test 340 : ici, le navigateur qui vient de commander.)
+reset role;
+update public.commandes set jeton_suivi_hash = sha256(convert_to(repeat('ef', 32), 'UTF8')) where id = (tests.commande_de(tests.num('zohra'))).id;
+select tests.service();
+select is(public.corriger_commande_passee(tests.id('A'), tests.num('zohra'), repeat('ef', 32), tests.chez_elle(), false, 195000) ->> 'enregistree', 'true', 'elle accepte : elle sera livrée');
 reset role;
 select is((select c.mode_livraison || '|' || c.livraison_ville || '|' || c.frais_livraison_millimes || '|' || c.total_millimes || '|' || coalesce(c.livraison_zone_nom, '') from tests.commande_de(tests.num('zohra')) c),
   'domicile|Tunis|6000|195000|' || (select z.nom_fr from public.zones_livraison z where z.id = tests.id('zone_a')), 'l''adresse, la zone, les frais et le total sont sur la commande');
@@ -106,6 +110,8 @@ select is(public.gestion_modifier_livraison(tests.id('A'), tests.num('offerte'),
 reset role;
 create table tests.e as select tests.retiree('cle-321-retrait-0004', '20111225') as numero;
 grant select on tests.e to anon, authenticated, service_role;
+-- (Commandée ici sous la session de l'équipe : la cliente, elle, n'a pas de compte.)
+update public.clients set user_id = null where boutique_id = tests.id('A') and telephone = '+21620111225';
 update public.commandes set echange_de = (tests.commande_de(tests.num('zohra'))).id where id = (tests.commande_de((select numero from tests.e))).id;
 select tests.connecte('confirm_a');
 select is(public.gestion_modifier_livraison(tests.id('A'), numero, tests.chez_elle()) ->> 'raison', 'echange', 'un échange a ses comptes : pas par là') from tests.e;
