@@ -165,7 +165,7 @@ html[data-gabarit="editorial"] .puce { border-color: color-mix(in srgb, var(--th
    plutôt que d'écraser le titre (« Vous / aimerez / aussi » au téléphone,
    en titres amples). */
 .ed-section-tete { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem 2rem; margin-block-end: 2rem; }
-.ed-section-tete h2 { font-size: calc(clamp(2.25rem, 3.8vw, 3.5rem) * var(--echelle-titres, 1)); margin-block-start: .5rem; }
+.ed-section-tete h2 { font-size: calc(clamp(calc(2.25 * var(--pas)), 3.8vw, 3.5rem) * var(--echelle-titres, 1)); margin-block-start: .5rem; }
 .ed-section-tete .lien-souligne { white-space: nowrap; padding-block-end: .5rem; }
 
 /* Ouverture pleine page, posée sous l'en-tête transparent. */
@@ -203,12 +203,12 @@ html[data-gabarit="editorial"] .puce { border-color: color-mix(in srgb, var(--th
 }
 .ed-ouverture .etiquette { color: color-mix(in srgb, var(--theme-surface) 90%, transparent); }
 .ed-ouverture h1 {
-  max-inline-size: 11ch; margin-block: 1rem 0; font-size: calc(clamp(3.5rem, 9.5vw, 8.5rem) * var(--echelle-titres, 1)); line-height: .88; letter-spacing: -.03em;
+  max-inline-size: 11ch; margin-block: 1rem 0; font-size: calc(clamp(calc(3.5 * var(--pas)), 9.5vw, 8.5rem) * var(--echelle-titres, 1)); line-height: .88; letter-spacing: -.03em;
   text-shadow: 0 1px 30px rgb(0 0 0 / .18);
 }
 .ed-ouverture .chapo { margin-block-start: 1.5rem; max-inline-size: 36ch; font-size: 1.0625rem; color: color-mix(in srgb, var(--theme-surface) 90%, transparent); }
 .ed-ouverture-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; margin-block-start: 2.25rem; }
-.ed-ouverture .btn-clair { min-inline-size: 13rem; }
+.ed-ouverture .btn-clair { min-inline-size: min(13rem, 100%); }
 @media (hover: hover) { .ed-ouverture .btn-clair:hover { background: color-mix(in srgb, var(--theme-surface) 88%, transparent); } }
 @media (min-width: 900px) {
   .ed-ouverture-contenu { padding-block-end: 5rem; }
@@ -217,7 +217,7 @@ html[data-gabarit="editorial"] .puce { border-color: color-mix(in srgb, var(--th
 /* Ouverture sur socle (photo détourée) : le produit posé sur un aplat. */
 .ed-ouverture-socle { padding-block: 1.5rem 0; }
 .ed-ouverture-socle-grille { display: grid; gap: 2rem; }
-.ed-ouverture-texte h1 { margin-block: .875rem 0; font-size: calc(clamp(3.25rem, 7.5vw, 7.25rem) * var(--echelle-titres, 1)); line-height: .9; letter-spacing: -.025em; }
+.ed-ouverture-texte h1 { margin-block: .875rem 0; font-size: calc(clamp(calc(3.25 * var(--pas)), 7.5vw, 7.25rem) * var(--echelle-titres, 1)); line-height: .9; letter-spacing: -.025em; }
 .ed-ouverture-texte .chapo { margin-block-start: 1.5rem; }
 .ed-ouverture-texte .ed-ouverture-actions { flex-direction: column; align-items: flex-start; gap: 1rem; }
 .ed-socle { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 5; padding: 12% 10%; background: var(--theme-surface-2); }
@@ -235,7 +235,7 @@ html[data-gabarit="editorial"] .puce { border-color: color-mix(in srgb, var(--th
 }
 
 .ed-ouverture-texte-seul { padding-block: clamp(4.5rem, 13vw, 10rem) clamp(2rem, 6vw, 4rem); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 1.5rem; }
-.ed-ouverture-texte-seul h1 { font-size: calc(clamp(3.25rem, 8.5vw, 7.5rem) * var(--echelle-titres, 1)); line-height: .9; letter-spacing: -.025em; }
+.ed-ouverture-texte-seul h1 { font-size: calc(clamp(calc(3.25 * var(--pas)), 8.5vw, 7.5rem) * var(--echelle-titres, 1)); line-height: .9; letter-spacing: -.025em; }
 
 /* Les collections : grandes vignettes, nom et nombre de modèles dessous ;
    bande à faire glisser sur téléphone. */
@@ -273,9 +273,9 @@ html[data-gabarit="editorial"] .puce { border-color: color-mix(in srgb, var(--th
 .ed-collection:hover .ed-collection-nom::after { opacity: .7; transform: none; }
 
 /* Le récit : image et texte, bord à bord. */
-.ed-recit { display: grid; margin-block: calc(clamp(4rem, 9vw, 8rem) * var(--echelle-espace, 1)); background: var(--theme-surface-2); }
+.ed-recit { display: grid; grid-template-columns: minmax(0, 1fr); margin-block: calc(clamp(4rem, 9vw, 8rem) * var(--echelle-espace, 1)); background: var(--theme-surface-2); }
 .ed-recit-texte { padding: 3rem var(--theme-marge) 3.5rem; display: flex; flex-direction: column; align-items: flex-start; gap: 1.5rem; }
-.ed-recit-texte h2 { font-size: calc(clamp(2.75rem, 5.2vw, 5rem) * var(--echelle-titres, 1)); line-height: .92; letter-spacing: -.025em; }
+.ed-recit-texte h2 { font-size: calc(clamp(calc(2.75 * var(--pas)), 5.2vw, 5rem) * var(--echelle-titres, 1)); line-height: .92; letter-spacing: -.025em; }
 .ed-recit-texte .chapo { max-inline-size: 40ch; }
 @media (min-width: 900px) {
   .ed-recit { grid-template-columns: 1fr 1fr; align-items: center; }
@@ -298,10 +298,11 @@ html[data-gabarit="editorial"] .puce { border-color: color-mix(in srgb, var(--th
 @media (min-width: 1100px) { .ed-engagements ul { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2.5rem; } }
 
 .ed-texte { max-inline-size: 48rem; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 1.25rem; }
-.ed-texte h2 { font-size: calc(clamp(2.25rem, 4.2vw, 3.5rem) * var(--echelle-titres, 1)); }
+.ed-texte h2 { font-size: calc(clamp(calc(2.25 * var(--pas)), 4.2vw, 3.5rem) * var(--echelle-titres, 1)); }
 
 /* --- Grille et carte -------------------------------------------------------- */
-.ed-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.5rem .625rem; }
+/* Deux cartes de front ; une seule quand le texte est agrandi : un prix entier ne tenait plus dans une demie. */
+.ed-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(40%, 8.5rem), 1fr)); gap: 2.5rem .625rem; }
 @media (min-width: 700px) { .ed-grille { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3rem 1rem; } }
 @media (min-width: 1100px) { .ed-grille { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3.5rem 1.25rem; } }
 
@@ -386,12 +387,12 @@ html[data-gabarit="editorial"] .attente-cartel .filigrane { inline-size: 14%; op
 .attente-cartel .attente-mention::before, .attente-cartel .attente-mention::after {
   content: ""; inline-size: 1.25rem; block-size: 1px; background: currentColor; opacity: .4;
 }
-.ed-galerie .attente-nom { font-size: clamp(2rem, 3.4vw, 3.25rem); }
+.ed-galerie .attente-nom { font-size: clamp(calc(2 * var(--pas)), 3.4vw, 3.25rem); }
 
 /* --- Listes ----------------------------------------------------------------- */
 .ed-entete-liste { padding-block: 2rem 2.25rem; text-align: center; }
 .ed-entete-liste .fil ol { justify-content: center; }
-.ed-entete-liste h1 { margin-block-start: 1.5rem; font-size: calc(clamp(3rem, 7.5vw, 6rem) * var(--echelle-titres, 1)); line-height: .92; letter-spacing: -.025em; }
+.ed-entete-liste h1 { margin-block-start: 1.5rem; font-size: calc(clamp(calc(3 * var(--pas)), 7.5vw, 6rem) * var(--echelle-titres, 1)); line-height: .92; letter-spacing: -.025em; }
 .ed-entete-liste .chapo { margin: 1.25rem auto 0; }
 .ed-entete-liste .sous-rayons { justify-content: center; gap: .5rem; margin-block-start: 1.75rem; }
 /* Une tête centrée : le champ, et le bouton quand il passe dessous (téléphone), dans l'axe. */
@@ -503,7 +504,7 @@ html[data-gabarit="editorial"] .listing-outils select { border-color: transparen
 }
 .ed-fiche-panneau { padding: 1.75rem var(--theme-marge) 0; }
 .ed-fiche-collant { display: flex; flex-direction: column; gap: 1.25rem; }
-.ed-fiche-collant h1 { font-size: calc(clamp(2.375rem, 3.4vw, 3.375rem) * var(--echelle-titres, 1)); line-height: .98; letter-spacing: -.02em; }
+.ed-fiche-collant h1 { font-size: calc(clamp(calc(2.375 * var(--pas)), 3.4vw, 3.375rem) * var(--echelle-titres, 1)); line-height: .98; letter-spacing: -.02em; }
 .ed-fiche-collant .etiquette { margin-block-start: 1rem; }
 @media (min-width: 900px) {
   .ed-fiche-panneau { padding: 2.75rem clamp(2rem, 4.5vw, 5.5rem) 0; }
@@ -578,7 +579,7 @@ main:has(> .ed-engagements:last-child, > :last-child > .ed-engagements:last-chil
   /* Le rayon au téléphone : resserré, pour que ses premières pièces se voient dès l'arrivée
      (le titre tenait la moitié de l'écran, la description trois lignes). */
   .ed-entete-liste { padding-block: 1rem 1.25rem; }
-  .ed-entete-liste h1 { margin-block-start: .75rem; font-size: calc(clamp(2.25rem, 11vw, 3rem) * var(--echelle-titres, 1)); }
+  .ed-entete-liste h1 { margin-block-start: .75rem; font-size: calc(clamp(calc(2.25 * var(--pas)), 11vw, 3rem) * var(--echelle-titres, 1)); }
   .ed-entete-liste .chapo { margin-block-start: .625rem; font-size: .9375rem; line-height: 1.45; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .ed-entete-liste .sous-rayons { margin-block-start: 1rem; }
   /* Filtrer à gauche, le tri à droite ; le compte reste lu, pas affiché. */
@@ -600,7 +601,7 @@ main:has(> .ed-engagements:last-child, > :last-child > .ed-engagements:last-chil
   transition: background-color .5s var(--theme-courbe);
 }
 .ed-tuile-fin:hover { background: color-mix(in srgb, var(--theme-surface-2) 82%, var(--theme-filet-fort)); }
-.ed-tuile-fin .tuile-fin-titre { font-family: var(--theme-font-display); font-size: calc(clamp(1.875rem, 2.6vw, 2.625rem) * var(--echelle-titres, 1)); line-height: .98; letter-spacing: -.015em; }
+.ed-tuile-fin .tuile-fin-titre { font-family: var(--theme-font-display); font-size: calc(clamp(calc(1.875 * var(--pas)), 2.6vw, 2.625rem) * var(--echelle-titres, 1)); line-height: .98; letter-spacing: -.015em; }
 .ed-tuile-fin .tuile-fin-compte { font-size: .8125rem; color: var(--theme-encre-doux); }
 .ed-tuile-fin .tuile-fin-lien {
   display: inline-flex; align-items: center; gap: .375rem; margin-block-start: .875rem; font-size: var(--ed-texte-ui);

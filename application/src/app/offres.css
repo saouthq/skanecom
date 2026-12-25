@@ -38,6 +38,12 @@
   .offres[data-forme="cartes"] .offre-detail { grid-column: 1; grid-row: 2; }
   .offres[data-forme="cartes"] .offre-prix { grid-column: 2; grid-row: 1 / span 2; font-size: 1.25rem; }
 }
+/* Un texte très agrandi (réglage du téléphone à 200 %) : le total prenait toute la ligne et
+   « 2 pièces » débordait dessous. Tout s'empile. En rem : cela suit le texte, pas l'écran. */
+@container (max-width: 15rem) {
+  .offres[data-forme="cartes"] .offre { grid-template-columns: minmax(0, 1fr); }
+  .offres[data-forme="cartes"] .offre-prix { grid-column: 1; grid-row: auto; }
+}
 .offre-badge {
   position: absolute; inset-block-start: -.6875rem; inset-inline-end: .75rem; padding: .125rem .5rem; border-radius: 999px;
   /* L'encre la plus lisible sur l'accent (lib/theme.ts) : l'encre sombre sur le rose poudré de

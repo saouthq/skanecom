@@ -42,7 +42,7 @@ html[data-gabarit=technique] .etoiles { --etoile: #F2A900; }
 .avis-synthese { display: grid; gap: .625rem; align-content: start; }
 @media (min-width: 900px) { .avis-synthese { position: sticky; inset-block-start: 7rem; } }
 .avis-moyenne { display: flex; align-items: baseline; gap: .25rem; margin: 0; font-family: var(--theme-font-display); line-height: 1; }
-.avis-moyenne > span:first-child { font-size: clamp(3rem, 6vw, 4.25rem); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.avis-moyenne > span:first-child { font-size: clamp(calc(3 * var(--pas)), 6vw, 4.25rem); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .avis-sur { font-size: 1.25rem; color: var(--theme-encre-doux); }
 .avis-compte { margin: 0; font-size: .875rem; color: var(--theme-encre-doux); }
 .avis-repartition { display: grid; gap: .375rem; margin: .5rem 0 0; padding: 0; list-style: none; }

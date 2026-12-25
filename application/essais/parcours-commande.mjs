@@ -15,7 +15,7 @@ import { creeTesteur } from "./testeur.mjs";
    compte.verification) : http://127.0.0.1:54321/email-dev/dernier?email=…
    Jeu de démo requis (supabase/seed.sql), base fraîche de préférence : les
    numéros de commande vérifiés sont les premiers de chaque boutique.
-   PARTIES=selma,telephone,promo,pack,precommande,reponse,quincaillerie,compte,acheteur,suites :
+   PARTIES=selma,telephone,promo,pack,precommande,reponse,quincaillerie,compte,acheteur,suites,texte :
    n'en jouer que certaines (« compte » annule la commande de « selma »).
    ========================================================================== */
 
@@ -26,7 +26,7 @@ const Q = t.adresse("quincaillerie.localhost");
 const RELAIS = process.env.RELAIS ?? "http://127.0.0.1:54321";
 const navigateur = await t.navigateur();
 const annee = new Date().getFullYear();
-const PARTIES = (process.env.PARTIES ?? "selma,telephone,promo,pack,precommande,reponse,quincaillerie,compte,acheteur,suites").split(",").map((x) => x.trim());
+const PARTIES = (process.env.PARTIES ?? "selma,telephone,promo,pack,precommande,reponse,quincaillerie,compte,acheteur,suites,texte").split(",").map((x) => x.trim());
 const joue = (partie) => PARTIES.includes(partie);
 
 async function codeRecu(numero) {
@@ -2087,6 +2087,103 @@ if (joue("suites")) {
     await mene(SELMA, "SEL01-TER-S", avantScene.S);
     await cliente.context().close();
     await gerante.context().close();
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   Le texte agrandi à 200 % (alpha, clients N045) : le réglage du téléphone, pas un
+   zoom. La racine passe de 16 à 32 px, l'écran reste à 390 px. « Recevoir le code »
+   sortait de son cadre, « Livraison à domicile » se coupait, le panneau du panier
+   perdait sa droite. Cinq structures : aucune page ne déborde, aucun mot ni bouton
+   ne sort de son cadre.
+   -------------------------------------------------------------------------- */
+if (joue("texte")) {
+  /** Ce qui déborde : la page, un bouton hors de l'écran, un mot hors du cadre qui le porte. */
+  const mesure = () => {
+    const large = document.documentElement.clientWidth;
+    const dehors = [];
+    // Le cadre : ce qui a un bord, un fond, ou qui coupe. Une bande qui défile au doigt n'en est pas un défaut.
+    const defile = (e) => /auto|scroll/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1;
+    const cadre = (e) => { const s = getComputedStyle(e); return s.overflowX !== "visible" || parseFloat(s.borderInlineEndWidth) > 0 || !/^(transparent|rgba\(\d+, \d+, \d+, 0\))$/.test(s.backgroundColor); };
+    const juge = (droite, depart, quoi) => {
+      for (let p = depart; p && p !== document.body; p = p.parentElement) {
+        const s = getComputedStyle(p);
+        // Dit aux lecteurs d'écran seulement (une boîte d'un pixel) : personne ne le voit.
+        if (defile(p) || s.textOverflow === "ellipsis" || (p.clientWidth > 0 && p.clientWidth <= 2)) return;
+        if (cadre(p) && s.display !== "inline") {
+          const trop = droite - p.getBoundingClientRect().right;
+          if (trop > 1.5) { dehors.push(`${quoi} sort de ${Math.round(trop)} px de .${String(p.className).split(" ")[0]}`); return; }
+        }
+        if (s.position === "absolute") return;
+        if (s.position === "fixed") break;
+      }
+      if (droite > large + 1.5) dehors.push(`${quoi} sort de l'écran de ${Math.round(droite - large)} px`);
+    };
+    const vu = (e) => e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) && !e.closest("[aria-hidden=true],[inert],svg,.sr-only,.btn-lien");
+    const marche = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = marche.nextNode(); n; n = marche.nextNode()) {
+      const e = n.parentElement;
+      if (!n.textContent.trim() || !e || /^(SCRIPT|STYLE|NOSCRIPT|OPTION)$/.test(e.tagName) || !vu(e)) continue;
+      const portee = document.createRange(); portee.selectNodeContents(n);
+      const rects = [...portee.getClientRects()].filter((r) => r.width > 2 && r.height > 2);
+      if (rects.length) juge(Math.max(...rects.map((r) => r.right)), e, `« ${n.textContent.trim().slice(0, 40)} »`);
+    }
+    for (const e of document.body.querySelectorAll("button, input, select, textarea, .btn")) {
+      const r = e.getBoundingClientRect();
+      if (vu(e) && r.width > 4 && r.height > 4) juge(r.right, e.parentElement, `le contrôle « ${(e.innerText || e.getAttribute("aria-label") || e.name || "").trim().slice(0, 40)} »`);
+    }
+    return { racine: getComputedStyle(document.documentElement).fontSize, page: document.documentElement.scrollWidth - large, dehors: [...new Set(dehors)].slice(0, 6) };
+  };
+  const STRUCTURES = [["mode", "Immersif"], ["quincaillerie", "Commerce"], ["valises", "Éditorial"], ["maison", "Bento"], ["beaute", "Monoproduit"]];
+  for (const [hote, structure] of STRUCTURES) {
+    await etape(`Texte à 200 % sur un téléphone, structure ${structure} (${hote})`, async () => {
+      const V = t.adresse(`${hote}.localhost`);
+      const contexte = await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "fr-FR" });
+      const page = await contexte.newPage();
+      const reglage = await contexte.newCDPSession(page);
+      await reglage.send("Page.enable");
+      await reglage.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+      const tient = async (ou) => {
+        await pause(350);
+        const m = await page.evaluate(mesure);
+        verifie(m.racine === "32px" && m.page <= 0 && !m.dehors.length, `${ou} : tout tient${m.page > 0 ? `, page +${m.page} px` : ""}${m.dehors.length ? ` (${m.dehors.join(" ; ")})` : ""}`);
+      };
+      // Un article qui s'ajoute : le premier de la page Produits qui a un bouton d'ajout.
+      await page.goto(`${V}/catalogue`, { waitUntil: "networkidle" });
+      await tient("la liste des produits");
+      const fiches = await page.locator("main a[href^='/produit/']").evaluateAll((l) => [...new Set(l.map((a) => new URL(a.href).pathname))]);
+      const ajout = page.locator(".achat .btn-ajout").first();
+      for (const f of fiches.slice(0, 5)) {
+        await page.goto(V + f, { waitUntil: "networkidle" });
+        // Chaque axe encore à choisir (la taille) : sa première valeur en stock.
+        const aChoisir = page.locator("main .valeurs[data-a-choisir]");
+        for (let i = 0; i < 4 && await aChoisir.count(); i++) await clic(page, aChoisir.first().locator(".valeur:enabled:not([data-epuise])").first());
+        if (await ajout.isEnabled().catch(() => false)) break;
+      }
+      await tient("la fiche");
+      await ajout.tap();
+      await page.locator(".confirmation-ajout, .tiroir-panier").first().waitFor({ timeout: 8000 });
+      await tient("la confirmation d'ajout");
+      await page.keyboard.press("Escape");
+      await page.goto(`${V}/`, { waitUntil: "networkidle" });
+      await tient("l'accueil");
+      await page.locator("header button[aria-label*='anier'], header .bouton-panier").first().tap();
+      await page.locator(".tiroir-panier .panier-ligne").first().waitFor({ timeout: 8000 });
+      await tient("le panneau du panier");
+      await capture(page, `texte-${hote}-panneau`);
+      await page.goto(`${V}/panier`, { waitUntil: "networkidle" });
+      await tient("la page du panier");
+      await page.goto(`${V}/commande`, { waitUntil: "networkidle" });
+      await tient("la commande");
+      const recap = page.locator(".tunnel-recap-bascule");
+      if (await recap.isVisible()) { await recap.tap(); await tient("la commande, récapitulatif ouvert"); }
+      await capture(page, `texte-${hote}-commande`, true);
+      for (const [chemin, ou] of [["/compte", "le compte"], ["/suivi", "le suivi"], ["/contact", "la page Contact"]]) {
+        await page.goto(V + chemin, { waitUntil: "networkidle" });
+        await tient(ou);
+      }
+      await contexte.close();
+    });
   }
 }
 

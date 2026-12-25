@@ -41,7 +41,11 @@
 @import "./allure.css";
 
 :root {
-  --theme-marge: 1rem;      /* gouttière mobile : 16 px */
+  /* Le texte réglé à 200 % (alpha, clients N045) : tout ce qui est en rem double, marges et cadres compris, et il ne
+     restait plus de place pour les mots. Un écart ou un grand titre se compte en --pas : 1 rem, mais jamais plus d'un
+     vingtième de l'écran. Rien ne change à 320 px et au-delà quand le texte est à sa taille ordinaire. */
+  --pas: min(1rem, 5vw);
+  --theme-marge: var(--pas); /* gouttière mobile : 16 px */
   --theme-large: 90rem;     /* 1440 px de contenu */
 }
 @media (min-width: 700px)  { :root { --theme-marge: 1.5rem; } }

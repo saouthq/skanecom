@@ -36,13 +36,13 @@ a.bn-tuile:focus-visible { outline: 2px solid var(--theme-encre); outline-offset
 /* La dernière section ne double pas l'écart du pied (le <main> est une colonne flexible : les marges ne fusionnent pas). */
 .bn-accueil > .bn-section:last-child { margin-block-end: 0; }
 .bn-tete { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .75rem 2rem; margin-block-end: 1.25rem; }
-.bn-tete h2 { margin: 0; font-size: calc(clamp(2rem, 4vw, 3.5rem) * var(--echelle-titres, 1)); line-height: 1; letter-spacing: -.015em; }
+.bn-tete h2 { margin: 0; font-size: calc(clamp(calc(2 * var(--pas)), 4vw, 3.5rem) * var(--echelle-titres, 1)); line-height: 1; letter-spacing: -.015em; }
 .bn-lien { font-size: .9375rem; font-weight: 500; color: var(--theme-encre); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .3em; }
 .bn-lien:hover { text-decoration-thickness: 2px; }
 
 /* ---- La première rangée : l'ouverture, et sa colonne de tuiles ----------- */
-.bn-ouverture { display: grid; gap: .875rem; margin-block-start: .875rem; }
-.bn-cotes { display: grid; gap: .875rem; }
+.bn-ouverture { display: grid; grid-template-columns: minmax(0, 1fr); gap: .875rem; margin-block-start: .875rem; }
+.bn-cotes { display: grid; grid-template-columns: minmax(0, 1fr); gap: .875rem; }
 @media (min-width: 600px) and (max-width: 899px) {
   .bn-cotes[data-n="3"] { grid-template-columns: 1fr 1fr; }
   .bn-cotes[data-n="3"] .bn-piece { grid-column: 1 / -1; }
@@ -70,9 +70,9 @@ a.bn-tuile:focus-visible { outline: 2px solid var(--theme-encre); outline-offset
 }
 .bn-une[data-photo] .bn-une-texte { text-shadow: 0 1px 24px rgb(0 0 0 / .28); }
 .bn-une-image, .bn-une-image img { position: absolute; inset: 0; z-index: -1; inline-size: 100%; block-size: 100%; object-fit: cover; }
-.bn-une-texte { position: relative; z-index: 1; display: flex; flex-direction: column; gap: .875rem; padding: clamp(1.5rem, 3.5vw, 3rem); max-inline-size: 40rem; }
+.bn-une-texte { position: relative; z-index: 1; display: flex; flex-direction: column; gap: .875rem; padding: clamp(calc(1.5 * var(--pas)), 3.5vw, 3rem); max-inline-size: 40rem; min-inline-size: 0; }
 .bn-une[data-photo] .etiquette { color: rgb(255 255 255 / .9); }
-.bn-une h1 { margin: 0; font-size: calc(clamp(3rem, 6.4vw, 6.25rem) * var(--echelle-titres, 1)); line-height: .9; letter-spacing: -.03em; }
+.bn-une h1 { margin: 0; font-size: calc(clamp(calc(3 * var(--pas)), 6.4vw, 6.25rem) * var(--echelle-titres, 1)); line-height: .9; letter-spacing: -.03em; }
 .bn-une .chapo { margin: 0; max-inline-size: 34ch; font-size: 1.0625rem; line-height: 1.5; }
 .bn-une[data-photo] .chapo { color: rgb(255 255 255 / .9); }
 .bn-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; margin: .5rem 0 0; }
@@ -92,9 +92,9 @@ a.bn-tuile:focus-visible { outline: 2px solid var(--theme-encre); outline-offset
 .bn-piece-texte span { font-size: .875rem; color: rgb(255 255 255 / .88); }
 
 /* Les faits : le paiement à la livraison, la note des clients */
-.bn-fait { display: flex; align-items: center; gap: 1rem; padding: 1.25rem 1.375rem; background: var(--theme-encre); color: var(--theme-fond); min-block-size: 8rem; }
+.bn-fait { display: flex; align-items: center; gap: var(--pas); padding: 1.25rem calc(1.375 * var(--pas)); background: var(--theme-encre); color: var(--theme-fond); min-block-size: 8rem; }
 .bn-fait svg { flex: none; color: var(--theme-accent-clair); }
-.bn-fait span { display: flex; flex-direction: column; gap: .125rem; }
+.bn-fait span { display: flex; flex-direction: column; gap: .125rem; min-inline-size: 0; }
 .bn-fait b { font-size: 1.0625rem; font-weight: 600; }
 .bn-fait span span { font-size: .875rem; opacity: .8; }
 .bn-note { display: flex; flex-direction: column; justify-content: space-between; gap: .75rem; margin: 0; padding: 1.25rem 1.375rem; background: var(--theme-surface); box-shadow: inset 0 0 0 1px var(--theme-filet); min-block-size: 10rem; }
@@ -131,7 +131,7 @@ a.bn-tuile:focus-visible { outline: 2px solid var(--theme-encre); outline-offset
 }
 
 /* ---- La sélection : la grille du gabarit, des cartes posées en tuiles ------ */
-.bn-grille { display: grid; gap: 1.5rem .875rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.bn-grille { display: grid; gap: 1.5rem .875rem; grid-template-columns: repeat(auto-fill, minmax(max(40%, 8.5rem), 1fr)); }
 @media (min-width: 900px) {
   .bn-grille { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   /* La tuile « Tout voir » seule sur sa rangée : la tête de section a déjà le lien. */
@@ -147,7 +147,7 @@ html[data-structure="bento"] .ed-carte .cadre-image { border-radius: var(--theme
 .bn-recit { display: grid; gap: .875rem; }
 .bn-recit-image { min-block-size: 22rem; }
 .bn-recit-texte { display: flex; flex-direction: column; justify-content: center; gap: 1rem; padding: clamp(1.75rem, 4vw, 3.5rem); }
-.bn-recit-texte h2 { margin: 0; font-size: calc(clamp(2.25rem, 4vw, 3.75rem) * var(--echelle-titres, 1)); line-height: .95; letter-spacing: -.02em; }
+.bn-recit-texte h2 { margin: 0; font-size: calc(clamp(calc(2.25 * var(--pas)), 4vw, 3.75rem) * var(--echelle-titres, 1)); line-height: .95; letter-spacing: -.02em; }
 .bn-recit-texte .chapo { margin: 0; max-inline-size: 46ch; line-height: 1.6; color: var(--theme-encre-doux); }
 @media (min-width: 900px) {
   .bn-recit { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
@@ -157,11 +157,11 @@ html[data-structure="bento"] .ed-carte .cadre-image { border-radius: var(--theme
 
 /* ---- Le texte libre, les avis ---------------------------------------------- */
 .bn-texte { padding: clamp(1.75rem, 4vw, 3.5rem); }
-.bn-texte h2 { margin: .25rem 0 .75rem; font-size: calc(clamp(2rem, 3.6vw, 3rem) * var(--echelle-titres, 1)); line-height: 1; }
+.bn-texte h2 { margin: .25rem 0 .75rem; font-size: calc(clamp(calc(2 * var(--pas)), 3.6vw, 3rem) * var(--echelle-titres, 1)); line-height: 1; }
 .bn-avis .bi-citation { border-radius: var(--theme-radius-bloc); }
 
 /* ---- Les engagements : une rangée de petites tuiles ------------------------ */
-.bn-engagements { display: grid; gap: .875rem; margin: 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.bn-engagements { display: grid; gap: .875rem; margin: 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
 .bn-engagements li { display: flex; flex-direction: column; gap: .375rem; padding: 1.25rem 1.375rem; }
 .bn-engagements svg { color: var(--theme-accent); margin-block-end: .25rem; }
 .bn-engagements b { font-size: .9375rem; font-weight: 600; }

@@ -8,7 +8,7 @@
 /* ---- La page ---- */
 .sav-page { padding-block: clamp(1.5rem, 4vw, 3.25rem) clamp(3rem, 7vw, 6rem); }
 .sav-tete { display: grid; gap: .625rem; max-inline-size: 46rem; margin-block-end: clamp(1.5rem, 4vw, 2.75rem); }
-.sav-tete h1 { font-size: calc(clamp(2.25rem, 5vw, 3.5rem) * var(--echelle-titres, 1)); line-height: 1.02; }
+.sav-tete h1 { font-size: calc(clamp(calc(2.25 * var(--pas)), 5vw, 3.5rem) * var(--echelle-titres, 1)); line-height: 1.02; }
 .sav-chapo { color: var(--theme-encre-doux); font-size: clamp(1rem, 1.6vw, 1.125rem); line-height: 1.55; }
 .sav-revendeur {
   display: inline-flex; align-items: center; gap: .5rem; justify-self: start; margin: 0;
@@ -36,7 +36,7 @@
   display: flex; align-items: baseline; gap: .625rem; margin: 0;
   font-family: var(--theme-font-display); font-size: 1.5rem; font-weight: 600; line-height: .9; color: var(--theme-surface);
 }
-.sav-duree span { font-size: clamp(4.5rem, 10vw, 7.5rem); letter-spacing: -.03em; color: var(--theme-accent); }
+.sav-duree span { font-size: clamp(calc(4.5 * var(--pas)), 10vw, 7.5rem); letter-spacing: -.03em; color: var(--theme-accent); }
 .sav-garantie h2 { align-self: end; }
 .sav-garantie p:last-child { align-self: start; max-inline-size: 38rem; }
 .sav-duree-icone { color: var(--theme-accent); }
