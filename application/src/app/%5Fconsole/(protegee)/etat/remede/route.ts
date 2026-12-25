@@ -4,7 +4,8 @@ import { rafraichirVitrine } from "@/lib/console/vitrine-cache";
 import { envoyerCourrielsCommandes } from "@/lib/courriels/commandes";
 import { envoyerMessagesCommandes } from "@/lib/messages/commandes";
 import { envoyerFile } from "@/lib/gestion/skanfact";
-import { oublierMaintenance } from "@/lib/maintenance";
+import { attendOuverture, oublierMaintenance } from "@/lib/maintenance";
+import { DEJA_EN_ATTENTE, JAMAIS_OUVERTE } from "@/lib/console/ouverture";
 
 /* Les gestes du dépannage (État technique → Dépannage, ou la fiche d'une
    boutique), chacun au journal :
@@ -26,6 +27,12 @@ export async function POST(req: Request) {
 
     if (geste === "maintenance" || geste === "rouvrir") {
       const actif = geste === "maintenance";
+      if (boutique) {
+        // Jamais ouverte au public : sa page d'attente ne se lève (ni ne s'écrase) pas d'ici.
+        const { data: pauses } = await service.rpc("console_maintenance", { p_acteur: user.id });
+        const enPause = ((pauses as { boutiques?: { id: string; message: string | null }[] } | null)?.boutiques ?? []).find((x) => x.id === boutique);
+        if (attendOuverture(enPause?.message)) return retour({ erreur: actif ? DEJA_EN_ATTENTE : JAMAIS_OUVERTE });
+      }
       const { error } = await service.rpc("console_regler_maintenance", {
         p_acteur: user.id, p_boutique_id: boutique || null, p_actif: actif, p_message: String(formulaire.get("message") ?? ""),
       });

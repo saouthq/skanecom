@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Icone } from "./Icone";
 import type { clientSession } from "@/lib/console/session";
 import { CHAMPS_LEGAUX } from "@/lib/legal";
+import { SUJET_OUVERTURE } from "@/lib/console/ouverture";
 
 /* ============================================================================
    LES PREMIERS PAS — en tête d'« Aujourd'hui » tant que la boutique est en
@@ -19,9 +20,6 @@ import { CHAMPS_LEGAUX } from "@/lib/legal";
 type Client = Awaited<ReturnType<typeof clientSession>>;
 /** `envoi` : le geste s'envoie (POST) au lieu d'ouvrir une page. */
 export type Etape = { cle: string; titre: string; detail: string; fait: boolean; href: string; geste: string; envoi?: boolean };
-
-/** Le sujet du ticket « Demander l'ouverture » : un ticket en cours de ce nom coche l'étape. */
-export const SUJET_OUVERTURE = "Ouvrir ma boutique au public";
 
 /** L'adresse du ticket « Demander l'ouverture », prérempli : catégorie, sujet, ce qui est demandé. */
 export function demandeOuverture(slug: string): string {

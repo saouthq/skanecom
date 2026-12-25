@@ -1,6 +1,6 @@
 import { attendOuverture } from "@/lib/maintenance";
 import { formateMontant } from "@/lib/prix";
-import { arretDeLEquipe, causesDeLArret, type Attente } from "./attente";
+import { arretDeLEquipe, causesDeLArret, resteAFinir, type Attente } from "./attente";
 import { LIBELLES_STATUT } from "./libelles";
 import type { Releve } from "./surveillance";
 
@@ -211,7 +211,11 @@ export function constats(d: DonneesDiagnostic, essai: Releve | null, maintenant:
 
   // 8. Ses commandes : traitées, ou laissées là.
   const arret = d.boutique.demonstration ? null : arretDeLEquipe({ a_confirmer: 0, attente_depuis: null, ...d.commandes }, maintenant);
-  if (arret) {
+  const aFinir = d.boutique.statut === "fermee" && !d.boutique.demonstration ? resteAFinir({ a_confirmer: 0, attente_depuis: null, ...d.commandes }) : null;
+  if (aFinir) {
+    out.push({ cle: "commandes", titre: "Ses commandes", niveau: "attention", vu: `Fermée, avec ${aFinir}.`,
+      faire: "Appeler le commerçant : son équipe les finit avant l'effacement de ses données.", lien: { href: `${fiche}#client`, libelle: "Qui appeler" } });
+  } else if (arret && d.boutique.statut !== "fermee") {
     out.push({ cle: "commandes", titre: "Ses commandes", niveau: "attention", vu: `Elle ne les traite plus : ${arret}.`,
       faire: eq && !eq.numero ? "Noter son numéro sur sa fiche, puis l'appeler ; au besoin, entrer l'aider par un accès support." : "Appeler le commerçant ; au besoin, entrer l'aider par un accès support.", lien: { href: `${fiche}#client`, libelle: eq && !eq.numero ? "Sa fiche client" : "Qui appeler" } });
   } else if (!d.commandes.derniere) {

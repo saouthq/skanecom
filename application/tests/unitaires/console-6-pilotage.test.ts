@@ -73,21 +73,24 @@ describe("depuis", () => {
     expect(depuis(ilYaH(5), MAINTENANT)).toBe(`5${NBSP}h`);
     expect(depuis(ilYaH(5), MAINTENANT)).not.toContain(" ");
   });
-  test("en minutes sous l'heure, arrondies", () => {
+  test("en minutes sous l'heure", () => {
     expect(depuis(ilYaH(0), MAINTENANT)).toBe(`0${NBSP}min`);
     expect(depuis(ilYaH(20 / 60), MAINTENANT)).toBe(`20${NBSP}min`);
     expect(depuis(ilYaH(59 / 60), MAINTENANT)).toBe(`59${NBSP}min`);
   });
-  test("59 min 40 s s'arrondit à 1 h, pas à « 60 min »", () => {
-    expect(depuis(new Date(MAINTENANT - (59 * 60 + 40) * 1000).toISOString(), MAINTENANT)).toBe(`1${NBSP}h`);
+  test("59 min 40 s : 59 min, pas « 60 min » ni une heure qui n'est pas passée", () => {
+    expect(depuis(new Date(MAINTENANT - (59 * 60 + 40) * 1000).toISOString(), MAINTENANT)).toBe(`59${NBSP}min`);
   });
-  test("en heures jusqu'à 47 h, arrondies", () => {
+  test("en heures jusqu'à 47 h, celles qui sont passées", () => {
     expect(depuis(ilYaH(1.4), MAINTENANT)).toBe(`1${NBSP}h`);
-    expect(depuis(ilYaH(1.5), MAINTENANT)).toBe(`2${NBSP}h`);
+    expect(depuis(ilYaH(1.5), MAINTENANT)).toBe(`1${NBSP}h`);
     expect(depuis(ilYaH(47), MAINTENANT)).toBe(`47${NBSP}h`);
   });
   test("en jours à partir de 48 h", () => {
-    expect(depuis(ilYaH(47.6), MAINTENANT)).toBe(`2${NBSP}j`);
+    expect(depuis(ilYaH(47.6), MAINTENANT)).toBe(`47${NBSP}h`);
+    expect(depuis(ilYaH(48), MAINTENANT)).toBe(`2${NBSP}j`);
+    // 26 jours et 14 heures : l'alerte disait 26, la tuile 27 (alpha, console N103).
+    expect(depuis(ilYaJ(26.6), MAINTENANT)).toBe(`26${NBSP}j`);
     expect(depuis(ilYaJ(3), MAINTENANT)).toBe(`3${NBSP}j`);
     expect(depuis(ilYaJ(400), MAINTENANT)).toBe(`400${NBSP}j`);
   });
@@ -156,6 +159,32 @@ describe("vigilances — commandes à confirmer", () => {
     expect(lu({ a_preparer: 2, preparer_depuis: ilYaJ(6), dernier_geste: ilYaH(3) })).toEqual([]);
     expect(lu({ a_confirmer: 5, attente_depuis: ilYaJ(5) }, { demonstration: true })).toEqual([]);
     expect(lu({ a_confirmer: 1, attente_depuis: ilYaJ(4), a_preparer: 1, preparer_depuis: ilYaH(2) })[0].texte).toContain("1 commande à confirmer depuis 4 jours, 1 à préparer.");
+  });
+
+  test("fermée, elle ne « traite plus » rien : ce qu'il lui reste à finir, ou rien (alpha, console N102)", () => {
+    const c = { a_confirmer: 0, attente_depuis: null, semaine: 0, encaisse_semaine: 0 };
+    const fermee = (x: object, b: Partial<LignePilotage> = {}) => vigilances([ligne({ statut: "fermee", commandes: { ...c, ...x }, ...b })], MAINTENANT);
+    expect(fermee({ a_confirmer: 2, attente_depuis: ilYaJ(30), a_preparer: 1, preparer_depuis: ilYaJ(30) })).toEqual([{
+      cle: "b1:reste", type: "reste", niveau: "attention", boutique: expect.anything(), href: "/boutiques/maymar#client",
+      texte: "fermée, avec 2 commandes à confirmer et 1 à préparer : son équipe doit les finir",
+    }]);
+    expect(fermee({ a_preparer: 2, preparer_depuis: ilYaH(1) })[0].texte).toBe("fermée, avec 2 commandes à préparer : son équipe doit les finir");
+    expect(fermee({ a_confirmer: 1, attente_depuis: ilYaJ(5) })[0].texte).toBe("fermée, avec 1 commande à confirmer : son équipe doit les finir");
+    expect(fermee({})).toEqual([]);
+    expect(fermee({ a_confirmer: 2, attente_depuis: ilYaJ(30) }, { demonstration: true })).toEqual([]);
+  });
+
+  test("elle demande l'ouverture au public : à faire, tant qu'elle n'est pas ouverte (alpha, console N098)", () => {
+    const demandee = { ouverture_demandee: { numero: 14, le: ilYaH(3) } };
+    expect(seul(vigilances([ligne({ statut: "en_preparation", ...demandee })], MAINTENANT), "ouverture")).toMatchObject({
+      niveau: "attention", href: "/assistance/14", texte: `demande l'ouverture au public depuis 3${NBSP}h`,
+    });
+    const pause = (message: string) => ({ maintenance: { plateforme: null, boutiques: [{ id: "b1", message, depuis: ilYaJ(2) }] } });
+    seul(vigilances([ligne(demandee)], MAINTENANT, pause(MOT_OUVERTURE)), "ouverture");
+    // Déjà ouverte à tous (le ticket traîne) : plus rien à ouvrir.
+    expect(types(vigilances([ligne(demandee)], MAINTENANT))).not.toContain("ouverture");
+    expect(types(vigilances([ligne(demandee)], MAINTENANT, pause("Inventaire")))).not.toContain("ouverture");
+    expect(types(vigilances([ligne({ statut: "en_preparation", ouverture_demandee: null })], MAINTENANT))).not.toContain("ouverture");
   });
 
   const attente = (a_confirmer: number, heures: number, b: Partial<LignePilotage> = {}) =>
