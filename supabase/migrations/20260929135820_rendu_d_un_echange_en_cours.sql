@@ -48,4 +48,8 @@ $q$exists (select 1 from public.commande_remboursements r join a_faire m on m.re
                                                        and not exists (select 1 from public.factures a where a.boutique_id = p_boutique_id and a.remboursement_id = r.id and a.origine_id = p.facture_id)) then 'echanges_en_cours'$q$,
 
 $q$skanfact,avoirs_a_faire,autres$q$,
-$q$skanfact,avoirs_a_faire,echanges_en_cours,autres$q$);
+$q$skanfact,avoirs_a_faire,echanges_en_cours,autres$q$,
+
+-- (la commande se nomme : on y suit l'échange)
+$q$or e.genre = 'autres')$q$,
+$q$or e.genre in ('autres', 'echanges_en_cours'))$q$);

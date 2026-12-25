@@ -5,7 +5,7 @@
 begin;
 \ir outils.psql
 
-select plan(27);
+select plan(28);
 
 insert into public.reglages (boutique_id, cle, valeur) values (tests.id('A'), 'catalogue.tva_defaut', '"19"'),
   (tests.id('A'), 'legal.raison_sociale', '"Essai SARL"'), (tests.id('A'), 'legal.adresse', '"12 avenue de Carthage, Tunis"'), (tests.id('A'), 'legal.matricule_fiscal', '"7654321B/A/M/000"')
@@ -124,6 +124,7 @@ select tests.echange(false, (x ->> 'a_encaisser_millimes')::bigint, (x ->> 'a_re
 select tests.rendu_le('change', '2026-10-21 10:00+01');
 select is(tests.lignes('2026-10-01') like '%sans_facture : 148300/14602 (1) ; echanges_en_cours : -30000/-4790 (1)', true, '30,000 rendus pour l''échange en cours : sa ligne, et toujours une seule vente sans facture');
 select is(tests.reste('2026-10-01'), '0/0', 'et le compte tombe juste');
+select is((select l #>> '{documents,0,commande}' from jsonb_array_elements(public.gestion_factures(tests.id('A'), '2026-10-01') #> '{rapprochement,lignes}') l where l ->> 'genre' = 'echanges_en_cours'), tests.n('change'), 'la commande est nommée');
 reset role;
 update public.commandes set statut = 'expediee' where echange_de = tests.id('change');
 update public.commandes set statut = 'livree', statut_paiement = 'paye' where echange_de = tests.id('change');
