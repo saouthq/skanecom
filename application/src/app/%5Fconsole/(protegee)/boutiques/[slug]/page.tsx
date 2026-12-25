@@ -120,7 +120,7 @@ export default async function FicheBoutique({ params, searchParams }: {
   if (sonDepart?.efface_le) redirect(`/boutiques/${b.slug}/depart`);
   // Une démonstration sans commande récente peut recevoir une activité simulée.
   const nbCommandes = b.commandes_recentes ?? null;
-  // Le préfixe des numéros de commande : réglé ici seulement (la boutique ne le change pas).
+  // Le préfixe des numéros de commande (`commande.prefixe_numero`) : réglé ici seulement (la boutique ne le change pas).
   const prefixe = (b.prefixe ?? "").trim().toUpperCase();
   const prefixeDefaut = b.slug.replace(/[^a-z0-9]/g, "").slice(0, 3).toUpperCase();
   const dom = configDomaines();
