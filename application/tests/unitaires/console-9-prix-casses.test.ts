@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { phraseCommandesAuPrix } from "@/lib/console/import-ecran";
 import { changementsJournal, detailComplet, lienJournal, libelleSignal } from "@/lib/console/journal";
-import { chuteAnormale, manqueDesLignes, phraseLignePrix, phrasePrixCasses, phrasePrixChanges, type ChuteDePrix, type LignePrixCasse } from "@/lib/console/prix-casses";
+import { chuteAnormale, manqueDesLignes, phraseLignePrix, phrasePrixCasses, phrasePrixChanges, phraseSuitePrix, type ChuteDePrix, type LignePrixCasse } from "@/lib/console/prix-casses";
 
 /* Une lampe de 120,000 vendue 9,600 pendant une heure (alpha, console N110 et N111) : l'annulation, la commande,
    la console, le journal et le Diagnostic le disent. */
@@ -53,6 +53,10 @@ describe("à la console", () => {
     expect(phrasePrixCasses({ n: 1, manque: 0, numeros: ["A-12"] })).toBe("1 commande à un prix corrigé depuis (A-12)");
     expect(phrasePrixCasses({ n: 7, manque: 0, numeros: ["1", "2", "3", "4", "5"] })).toBe("7 commandes à un prix corrigé depuis (1, 2, 3, 4, 5…)");
   });
+  test("un fichier aux prix trop hauts : ce que les clients ont payé en trop se dit, à part de ce qui manque", () => {
+    expect(lis(phrasePrixCasses({ n: 1, manque: 0, trop: 30_000, numeros: ["A-12"] }))).toBe("1 commande à un prix corrigé depuis (A-12) : 30,000 TND payés en trop");
+    expect(lis(phrasePrixCasses({ n: 2, manque: 10_000, trop: 30_000, numeros: ["A-12", "A-14"] }))).toBe("2 commandes à un prix corrigé depuis (A-12, A-14) : il manque 10,000 TND, et 30,000 TND payés en trop");
+  });
   test("une chute : dix prix, ou un cinquième du catalogue", () => {
     const c = (n: number, total: number): ChuteDePrix => ({ n, total, le: "2027-02-01T10:00:00Z", import: null, commandes: 0 });
     expect(chuteAnormale(c(11, 14))).toBe(true);
@@ -70,5 +74,15 @@ describe("sur la commande", () => {
     expect(lis(phraseLignePrix(lampe))).toBe("Lampe Nour : 9,600 TND au lieu de 120,000 TND.");
     expect(lis(phraseLignePrix({ ...lampe, quantite: 2 }))).toBe("Lampe Nour (2 pièces) : 9,600 TND au lieu de 120,000 TND.");
     expect(manqueDesLignes([lampe, { ...lampe, quantite: 2 }])).toBe(331_200);
+  });
+  test("et maintenant : un petit prix s'honore ou se discute ; un prix trop haut se rend", () => {
+    const c = { prenom: "Amel", expediee: false, retrait: false }, cher = { ...lampe, paye: 150_000 };
+    expect(phraseSuitePrix([lampe], c)).toBe("La commande garde le petit prix : honorez-la, ou appelez Amel avant de l'expédier.");
+    expect(phraseSuitePrix([lampe], { ...c, retrait: true })).toBe("La commande garde le petit prix : honorez-la, ou appelez Amel avant de la remettre.");
+    expect(phraseSuitePrix([{ ...lampe, paye: 120_000 }], c)).toBe("La commande garde son prix : honorez-la, ou appelez Amel avant de l'expédier.");
+    expect(phraseSuitePrix([lampe], { ...c, expediee: true })).toBe("Le colis est parti à ce prix.");
+    expect(lis(phraseSuitePrix([cher], c))).toBe("La commande garde son prix : Amel paierait 30,000 TND de trop. Voyez ensemble avant de l'expédier.");
+    expect(lis(phraseSuitePrix([cher], { ...c, retrait: true }))).toContain("avant de la remettre");
+    expect(lis(phraseSuitePrix([cher], { ...c, expediee: true }))).toBe("Le colis est parti à ce prix : 30,000 TND de trop, à rendre à Amel.");
   });
 });

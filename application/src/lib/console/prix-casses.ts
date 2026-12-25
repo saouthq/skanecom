@@ -16,13 +16,15 @@ export function phrasePrixChanges(p: PrixChanges | null | undefined): string | n
   return `${enNombre(p.changes)} prix changé${p.changes > 1 ? "s" : ""}${p.moitie ? `, dont ${enNombre(p.moitie)} tombé${p.moitie > 1 ? "s" : ""} de moitié ou plus` : ""}`;
 }
 
-/** Les commandes pas encore parties, à un prix corrigé depuis (private.prix_casses). */
-export type PrixCasses = { n: number; manque: number; numeros: string[] };
+/** Les commandes pas encore parties, à un prix corrigé depuis (private.prix_casses) ; `trop` : ce que des clients ont payé en plus
+ *  (un fichier aux prix trop hauts), dit à part de ce qui manque. */
+export type PrixCasses = { n: number; manque: number; trop?: number; numeros: string[] };
 
 /** « 2 commandes à un prix corrigé depuis (A-0012, A-0014) : il manque 220,800 TND ». */
 export function phrasePrixCasses(p: PrixCasses): string {
   const dites = p.numeros.join(", ") + (p.n > p.numeros.length ? "…" : "");
-  return `${enNombre(p.n)} commande${p.n > 1 ? "s" : ""} à un prix corrigé depuis (${dites})${p.manque > 0 ? ` : il manque ${formateMontant(p.manque)} TND` : ""}`;
+  const suite = [p.manque > 0 ? `il manque ${formateMontant(p.manque)} TND` : null, p.trop ? `${formateMontant(p.trop)} TND payés en trop` : null].filter(Boolean).join(", et ");
+  return `${enNombre(p.n)} commande${p.n > 1 ? "s" : ""} à un prix corrigé depuis (${dites})${suite ? ` : ${suite}` : ""}`;
 }
 
 /** Les prix tombés de moitié ou plus ces sept jours, et restés là (private.chute_de_prix). */
@@ -46,3 +48,14 @@ export const phraseLignePrix = (l: LignePrixCasse): string =>
 
 /** Ce que ces lignes ont payé de moins (plus de zéro) ou de trop (moins de zéro). */
 export const manqueDesLignes = (lignes: LignePrixCasse[]): number => lignes.reduce((n, l) => n + (l.normal - l.paye) * l.quantite, 0);
+
+/** Et maintenant ? Le petit prix : honorer, ou appeler. Un prix trop haut : c'est au client qu'il manque de l'argent. */
+export function phraseSuitePrix(lignes: LignePrixCasse[], c: { prenom: string; expediee: boolean; retrait: boolean }): string {
+  const manque = manqueDesLignes(lignes);
+  if (manque < 0) {
+    return c.expediee
+      ? `Le colis est parti à ce prix : ${formateMontant(-manque)} TND de trop, à rendre à ${c.prenom}.`
+      : `La commande garde son prix : ${c.prenom} paierait ${formateMontant(-manque)} TND de trop. Voyez ensemble avant de ${c.retrait ? "la remettre" : "l'expédier"}.`;
+  }
+  return c.expediee ? "Le colis est parti à ce prix." : `La commande garde ${manque > 0 ? "le petit prix" : "son prix"} : honorez-la, ou appelez ${c.prenom} avant de ${c.retrait ? "la remettre" : "l'expédier"}.`;
+}

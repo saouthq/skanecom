@@ -190,7 +190,7 @@ export function constats(d: DonneesDiagnostic, essai: Releve | null, maintenant:
       lien: chute.import ? { href: `${fiche}/import/${chute.import.id}`, libelle: "Cet import" } : { href: `${fiche}#client`, libelle: "Qui appeler" } });
   }
   if (d.prix?.casses) {
-    out.push({ cle: "prix_casses", titre: "Des commandes à un prix cassé", niveau: "attention", vu: `${phrasePrixCasses(d.prix.casses)}.`,
+    out.push({ cle: "prix_casses", titre: d.prix.casses.manque > 0 || !d.prix.casses.trop ? "Des commandes à un prix cassé" : "Des commandes à un prix trop haut", niveau: "attention", vu: `${phrasePrixCasses(d.prix.casses)}.`,
       faire: "Prévenir le commerçant avant qu'il ne les expédie : sa fiche de commande lui montre le prix payé et le bon.", lien: { href: `${fiche}/import`, libelle: "Ses imports" } });
   }
   if (d.livraison.site_vitrine) {

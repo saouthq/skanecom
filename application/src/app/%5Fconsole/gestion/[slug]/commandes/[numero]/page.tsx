@@ -22,7 +22,7 @@ import { Icone } from "@/components/console/Icone";
 import { FactureSkanFact, type EtatFactureSkanFact } from "@/components/console/FactureSkanFact";
 import { PanneauReglement } from "@/components/console/PanneauReglement";
 import { dateJournal, jourTunis } from "@/lib/console/libelles";
-import { manqueDesLignes, phraseLignePrix, type LignePrixCasse } from "@/lib/console/prix-casses";
+import { phraseLignePrix, phraseSuitePrix, type LignePrixCasse } from "@/lib/console/prix-casses";
 import { PEUT_ACCORDER, type ReglementDeCommande } from "@/lib/gestion/reglements";
 import { direReglement, ditPayePar, resteDe, type ReglementConvenu } from "@/lib/reglement";
 import { ChoixPayePar } from "@/components/console/ChoixPayePar";
@@ -925,7 +925,7 @@ export default async function FicheCommande({
               <ul role="list">{prixCasses.map((l, i) => <li key={i}>{phraseLignePrix(l)}</li>)}</ul>
               <p>
                 {prixCasses[0].fichier ? `Le fichier « ${prixCasses[0].fichier} » avait changé ce prix ; il a été annulé` : "Le prix a été corrigé"} le {dateJournal(prixCasses[0].corrige_le)}.
-                {f.statut === "expediee" ? " Le colis est parti à ce prix." : ` La commande garde ${manqueDesLignes(prixCasses) > 0 ? "le petit prix" : "son prix"} : honorez-la, ou appelez ${prenom} avant de ${f.mode_livraison === "retrait" ? "la remettre" : "l'expédier"}.`}
+                {" "}{phraseSuitePrix(prixCasses, { prenom, expediee: f.statut === "expediee", retrait: f.mode_livraison === "retrait" })}
               </p>
             </div>
           </div>

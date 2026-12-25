@@ -43,7 +43,9 @@ select is((select prix_millimes from public.variantes where id = tests.id('v1'))
 
 select pg_temp.commande('avant', 'v1', 120000, now() - interval '2 hours');
 select pg_temp.commande('casse', 'v1', 9600, now() - interval '30 minutes', 'recue', 2);
-select pg_temp.commande('promo', 'v2', 8640, now() - interval '20 minutes', 'confirmee');
+select pg_temp.commande('promo', 'v2', 9600, now() - interval '20 minutes', 'confirmee');
+-- (un code promo baisse le total de la commande, jamais le prix de l'article)
+update public.commandes set code_promo = 'MERCI10', remise_millimes = 960, total_millimes = 8640 where id = tests.id('promo');
 select pg_temp.commande('ancien', 'v1', 120000, now() - interval '20 minutes');
 select pg_temp.commande('annulee', 'v1', 9600, now() - interval '20 minutes', 'annulee');
 select pg_temp.commande('partie', 'v2', 9600, now() - interval '20 minutes', 'expediee');
@@ -78,7 +80,7 @@ create temporary table s403 as select public.gestion_import_annuler(tests.id('A'
 select is((select jsonb_array_length(r -> 'commandes') from s403), 4, 'avant de dire oui : quatre commandes passées entre-temps à ces prix');
 select is((select r #>> '{commandes,0,numero}' from s403), 'ESS-casse', 'chacune par son numéro');
 select is((select r #>> '{commandes,0,manque}' from s403), '220800', 'et ce qu''elle perd : deux fois 110,400');
-select is((select x ->> 'manque' from s403, jsonb_array_elements(r -> 'commandes') x where x ->> 'numero' = 'ESS-promo'), '111360', 'un code promo par-dessus : comptée aussi, au prix payé');
+select is((select x ->> 'manque' from s403, jsonb_array_elements(r -> 'commandes') x where x ->> 'numero' = 'ESS-promo'), '110400', 'un code promo par-dessus : comptée aussi, au prix de l''article');
 select is((select prix_millimes from public.variantes where sku = 'L403-1' and boutique_id = tests.id('A')), 9600::bigint, 'simuler ne change rien');
 select is((select jsonb_array_length(public.gestion_import_annuler(tests.id('A'), (select id from i403), false) -> 'commandes')), 4, 'annulé : elles se disent encore');
 select is((select prix_millimes from public.variantes where sku = 'L403-1' and boutique_id = tests.id('A')), 120000::bigint, 'et les prix sont revenus');
@@ -107,7 +109,7 @@ reset role;
 select tests.service();
 select is(pg_temp.diag() -> 'chute', 'null', 'les prix sont revenus : plus de chute');
 select is(pg_temp.diag() #>> '{casses,n}', '3', 'mais trois commandes encore à traiter sont à un prix corrigé (l''expédiée est partie)');
-select is(pg_temp.diag() #>> '{casses,manque}', (220800 + 111360 + 1000)::text, 'et ce qu''elles perdraient, au millime');
+select is(pg_temp.diag() #>> '{casses,manque}', (220800 + 110400 + 1000)::text, 'et ce qu''elles perdraient, au millime');
 select is((select x #>> '{prix_casses,n}' from jsonb_array_elements(public.console_pilotage()) x where x ->> 'id' = tests.id('A')::text), '3', 'l''accueil de la console le sait aussi');
 reset role;
 -- Le prix de la commande corrigé à la main : elle n'y est plus.

@@ -439,6 +439,8 @@ describe("ses prix (alpha, console N111 : onze prix à −92 %, « Tout va bien 
   test("des commandes à un prix corrigé depuis", () => {
     const c = lu({ chute: null, casses: { n: 1, manque: 110_400, numeros: ["A-12"] } }, "prix_casses")!;
     expect(c.vu.replace(/\s/g, " ")).toBe("1 commande à un prix corrigé depuis (A-12) : il manque 110,400 TND.");
+    expect(c.titre).toBe("Des commandes à un prix cassé");
+    expect(lu({ chute: null, casses: { n: 1, manque: 0, trop: 30_000, numeros: ["A-12"] } }, "prix_casses")!.titre).toBe("Des commandes à un prix trop haut");
   });
 });
 

@@ -6,12 +6,14 @@
 begin;
 \ir outils.psql
 
-select plan(11);
+select plan(12);
 
 delete from public.commandes where boutique_id = tests.id('A');
 delete from plateforme.journal_audit where boutique_id = tests.id('A') and action = 'boutique.statut';
 delete from public.reglages where boutique_id = tests.id('A') and cle = 'seo.google_verification';
 update plateforme.boutiques set statut = 'active', demonstration = false, created_at = now() - interval '60 days' where id = tests.id('A');
+-- (d'avant la date d'ouverture retenue : le journal, puis la naissance, la remplacent)
+update plateforme.boutiques set ouverte_le = null where id = tests.id('A');
 
 create function pg_temp.sante() returns jsonb language sql as $$
   select x from jsonb_array_elements(public.console_sante(tests.id('admin_plateforme'))) x where x ->> 'id' = tests.id('A')::text $$;
@@ -24,6 +26,8 @@ select is((pg_temp.sante() #>> '{google,depuis}')::timestamptz, now() - interval
 insert into plateforme.journal_audit (boutique_id, action, cible, at) values
   (tests.id('A'), 'boutique.statut', 'active', now() - interval '50 days'), (tests.id('A'), 'boutique.statut', 'suspendue', now() - interval '9 days'), (tests.id('A'), 'boutique.statut', 'active', now() - interval '2 days');
 select is((pg_temp.sante() #>> '{google,depuis}')::timestamptz, now() - interval '50 days', 'suspendue puis rouverte : sa première ouverture');
+update plateforme.boutiques set ouverte_le = now() - interval '40 days' where id = tests.id('A');
+select is((pg_temp.sante() #>> '{google,depuis}')::timestamptz, now() - interval '40 days', 'le jour où tout le monde l''a vue, quand on le connaît');
 select is((pg_temp.sante() ->> 'ouverte_le')::timestamptz, now() - interval '2 days', 'et le silence, lui, se compte toujours de la dernière');
 insert into public.reglages (boutique_id, cle, valeur) values (tests.id('A'), 'seo.google_verification', '"  "');
 select is(pg_temp.sante() #>> '{google,valide}', 'false', 'des espaces ne sont pas un code');
