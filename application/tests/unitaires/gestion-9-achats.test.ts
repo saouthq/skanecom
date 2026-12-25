@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { achatsPourArrivage, boutiqueSansTva, etatAchats, libelleTaux, margeArticle, messageAchats, sansTva, tauxMarge } from "@/lib/gestion/achats";
+import { achatsPourArrivage, boutiqueSansTva, etatAchats, libelleTaux, margeArticle, messageAchats, origineCout, sansTva, tauxMarge, type ChangementCout } from "@/lib/gestion/achats";
 
 /* Les achats (prix d'achat, marges, fournisseurs) : le taux de marge et son
    libellé, les messages des refus, et ce que l'écran d'un arrivage reçoit.
@@ -172,5 +172,20 @@ describe("sansTva : une boutique qui ne s'occupe pas de TVA (bêta, Slim S007)",
   test("état illisible : on garde les mots HT et TTC", async () => {
     expect(sansTva(null)).toBe(false);
     expect(await boutiqueSansTva(fauxClient({}).sb, "b-1")).toBe(false);
+  });
+});
+
+describe("origineCout : d'où vient un prix d'achat (alpha, Mourad N085)", () => {
+  const c = (x: Partial<ChangementCout>): ChangementCout => ({ variante_id: "v", avant: null, apres: 41_527, le: "2026-12-28T08:28:08Z", provenance: "arrivage", arrivage: "Décembre", prix_arrivage: 41_200, ...x });
+  test("la moyenne après un arrivage dit lequel, et à quel prix", () => {
+    expect(origineCout(c({}))).toBe("moyenne après l'arrivage «\u202fDécembre\u202f», à 41,200 la pièce");
+  });
+  test("rien en stock avant lui : c'est son prix, pas une moyenne", () => {
+    expect(origineCout(c({ apres: 41_200 }))).toBe("prix de l'arrivage «\u202fDécembre\u202f»");
+  });
+  test("un arrivage effacé depuis, et le reste", () => {
+    expect(origineCout(c({ arrivage: null, prix_arrivage: null }))).toBe("à la réception d'un arrivage");
+    expect(origineCout(c({ provenance: "saisie", arrivage: null }))).toBe("saisi sur la fiche");
+    expect(origineCout(c({ provenance: "fichier", arrivage: null }))).toBe("venu d'un fichier importé");
   });
 });

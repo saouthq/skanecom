@@ -15,7 +15,7 @@ import { formateMontant } from "@/lib/prix";
 import { texteBrut } from "@/lib/seo";
 import { paliersDe } from "@/lib/paliers";
 import { quand } from "@/lib/gestion/libelles";
-import { boutiqueSansTva, etatAchats, libelleTaux, margeArticle } from "@/lib/gestion/achats";
+import { boutiqueSansTva, etatAchats, libelleTaux, margeArticle, origineCout, type ChangementCout } from "@/lib/gestion/achats";
 import { voirSurVitrine } from "@/lib/gestion/regard";
 import { ouvrirPourEquipe } from "@/components/console/PremiersPas";
 import { TAUX_TVA, htDe, libelleTva } from "@/lib/tva";
@@ -119,10 +119,13 @@ export default async function FicheProduitBackoffice({
   // Le prix d'achat de chaque déclinaison (réglage achats.suivi ; propriétaire et administrateur).
   const [achats, horsTva] = await Promise.all([etatAchats(sb, boutique.boutique_id), boutiqueSansTva(sb, boutique.boutique_id)]);
   const ttc = horsTva ? "" : " TTC";
-  const { data: lusCouts } = achats.lisible
-    ? await sb.rpc("gestion_couts_produit", { p_boutique_id: boutique.boutique_id, p_produit_id: f.id })
-    : { data: null };
+  const [{ data: lusCouts }, { data: hc }] = achats.lisible
+    ? await Promise.all([sb.rpc("gestion_couts_produit", { p_boutique_id: boutique.boutique_id, p_produit_id: f.id }),
+        sb.rpc("gestion_couts_historique", { p_boutique_id: boutique.boutique_id, p_produit_id: f.id })])
+    : [{ data: null }, { data: null }];
   const couts = (lusCouts ?? {}) as Record<string, number | null>;
+  // Et d'où il vient : une saisie, un fichier, la moyenne après un arrivage (…_prix_d_achat_garde ; alpha, Mourad N085).
+  const historiqueCouts = (hc ?? []) as ChangementCout[];
   // Les prix de vente sont TTC : le taux de l'article, à défaut celui de la boutique, donne le HT et la marge.
   const tva = f.tva ?? f.tva_defaut;
   const marge = (v: FicheProduit["variantes"][number]) => margeArticle(v.prix, couts[v.id], tva);
@@ -1129,6 +1132,30 @@ export default async function FicheProduitBackoffice({
                 </ul>
               ) : <p className="aide">Le premier changement de prix s&apos;inscrira ici, avec sa date.</p>}
             </details>
+
+            {/* ---------------- L'historique des prix d'achat, à la direction ---------------- */}
+            {historiqueCouts.length ? (
+              <details className="carte carte-pli fp-histo" id="historique-achat">
+                <summary>
+                  <h2 className="carte-titre-icone"><Icone nom="horloge" /> Historique des prix d&apos;achat</h2>
+                  <span className="discret">{`${historiqueCouts.length}${historiqueCouts.length === 30 ? "+" : ""} ligne${historiqueCouts.length > 1 ? "s" : ""}`}</span>
+                </summary>
+                <ul className="fp-histo-liste" role="list">
+                  {historiqueCouts.map((h, i) => (
+                    <li key={i}>
+                      <span className="fp-histo-quand discret">{quand(h.le, maintenant)}</span>
+                      <span className="fp-histo-quoi">
+                        {f.variantes.length > 1 ? <span className="fp-histo-var">{libelleDe.get(h.variante_id)}</span> : null}
+                        <span className="tabular-nums">
+                          {h.avant !== null ? <><s className="discret"><Prix millimes={h.avant} /></s> → </> : null}<b>{h.apres !== null ? <Prix millimes={h.apres} /> : "retiré"}</b>
+                        </span>
+                        <span className="discret">{origineCout(h)}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : null}
 
             {/* ---------------- Une ou plusieurs déclinaisons de plus ----------------
                  Le parcours le plus simple, pré-proposé selon le cas (Skander, 04/12) : on touche

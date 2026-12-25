@@ -9,7 +9,9 @@
    ========================================================================== */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { formateMontant } from "@/lib/prix";
 import { htDe } from "@/lib/tva";
+import { typographie } from "@/lib/typographie";
 
 export type EtatAchats = { actif: boolean; lisible: boolean };
 
@@ -70,6 +72,22 @@ export type AchatsArrivages = {
     prix: Record<string, number>;
   }>;
 };
+
+/** Un changement du prix d'achat d'une déclinaison (gestion_couts_historique) ; `apres` null : retiré. */
+export type ChangementCout = {
+  variante_id: string; avant: number | null; apres: number | null; le: string;
+  provenance: "depart" | "saisie" | "grille" | "fichier" | "defait" | "arrivage";
+  arrivage: string | null; prix_arrivage: number | null;
+};
+const ORIGINES: Record<ChangementCout["provenance"], string> = {
+  depart: "connu avant cet historique", saisie: "saisi sur la fiche", grille: "saisie en série", fichier: "venu d'un fichier importé",
+  defait: "import annulé", arrivage: "à la réception d'un arrivage",
+};
+/** D'où vient ce prix d'achat : « moyenne après l'arrivage « Décembre », à 41,200 la pièce ». */
+export function origineCout(c: ChangementCout): string {
+  if (c.provenance !== "arrivage" || c.arrivage === null || c.prix_arrivage === null) return ORIGINES[c.provenance];
+  return typographie(c.apres === c.prix_arrivage ? `prix de l'arrivage « ${c.arrivage} »` : `moyenne après l'arrivage « ${c.arrivage} », à ${formateMontant(c.prix_arrivage)} la pièce`);
+}
 
 const MESSAGES: Record<string, string> = {
   role: "Seuls le propriétaire et l'administrateur voient et changent les prix d'achat.",

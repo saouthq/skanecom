@@ -4,7 +4,7 @@ import { dateFr } from "@/lib/dates";
 /* ============================================================================
    LE STOCK À UNE DATE (…_stock_au.sql) — ce que rend gestion_stock_au : les
    pièces du commerçant au soir d'un jour passé, rayon par rayon, au prix
-   d'achat hors taxe connu ce jour-là. La base remonte le journal ; ici, les
+   d'achat moyen hors taxe de ce jour-là. La base remonte le journal ; ici, les
    jours qu'on demande et leurs mots.
    ========================================================================== */
 

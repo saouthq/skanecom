@@ -84,9 +84,9 @@ export default async function PageMarges({ params }: { params: Promise<{ slug: s
           <section className="carte mg-tuile" aria-labelledby="mg-stock">
             <h2 id="mg-stock" className="mg-tuile-titre">Le stock vaut</h2>
             <p className="mg-tuile-valeur"><Prix millimes={m.stock.valeur_achat} fort /></p>
-            {/* Le DERNIER prix d'achat connu de chaque déclinaison, appliqué à toutes ses pièces (revue de Luna
-                n° 2, G7) : le dire, plutôt que de laisser croire à une valeur au centime près. */}
-            <p className="discret">au dernier prix d&apos;achat{ht} connu · <Prix millimes={m.stock.valeur_vente} /> au prix de vente{ttc} · {m.stock.pieces.toLocaleString("fr-FR")} pièce{m.stock.pieces > 1 ? "s" : ""}</p>
+            {/* La moyenne des arrivages de chaque déclinaison, appliquée à toutes ses pièces (revue de Luna n° 2, G7 ;
+                alpha, Mourad N085) : le même prix que les marges et « Stock à une date ». */}
+            <p className="discret">au prix d&apos;achat moyen{ht} d&apos;aujourd&apos;hui · <Prix millimes={m.stock.valeur_vente} /> au prix de vente{ttc} · {m.stock.pieces.toLocaleString("fr-FR")} pièce{m.stock.pieces > 1 ? "s" : ""}</p>
           </section>
         </div>
 

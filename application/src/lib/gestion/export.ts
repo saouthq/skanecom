@@ -120,7 +120,7 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
   // Celui-là aussi demande une date, dans « Stock à une date » (…_stock_au.sql).
   "stock-au": {
     titre: "Stock à une date",
-    aide: "Une ligne par version : les pièces de ce soir-là, leur prix d'achat hors taxe et leur valeur.",
+    aide: "Une ligne par version : les pièces de ce soir-là, leur prix d'achat moyen hors taxe et leur valeur.",
     periode: true,
     colonnes: [
       { cle: "rayon", titre: "Rayon" }, { cle: "produit", titre: "Produit" }, { cle: "declinaison", titre: "Déclinaison" }, { cle: "reference", titre: "Référence" }, { cle: "code_barres", titre: "Code-barres" },
