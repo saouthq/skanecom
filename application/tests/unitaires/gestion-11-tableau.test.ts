@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { reperes, DIRECTION, delta, duree, pourcent, ventilation, type ArgentLivre } from "@/lib/gestion/tableau";
+import { calculConfirmation, colisRefuses, reperes, DIRECTION, delta, duree, pourcent, ventilation, type ArgentLivre } from "@/lib/gestion/tableau";
 
 /* Le tableau de bord : qui le lit, les pourcentages à la française, les
    durées (espaces insécables), les évolutions d'une période à l'autre et la
@@ -33,6 +33,25 @@ describe("pourcent : des pourcentages à la française", () => {
   test("sans valeur : un tiret cadratin", () => {
     expect(pourcent(null)).toBe("—");
     expect(pourcent(undefined)).toBe("—");
+  });
+});
+
+describe("colisRefuses : un colis perdu n'est pas revenu (nadia N095)", () => {
+  test("refusés, dont perdus", () => {
+    expect([colisRefuses(1), colisRefuses(8), colisRefuses(8, 1), colisRefuses(9, 2)]).toEqual(["1 colis refusé", "8 colis refusés", "8 colis refusés, dont 1 perdu", "9 colis refusés, dont 2 perdus"]);
+  });
+  test("tous perdus", () => expect([colisRefuses(1, 1), colisRefuses(3, 3)]).toEqual(["1 colis perdu", "3 colis perdus"]));
+});
+
+describe("calculConfirmation : le taux se refait avec ce qui est écrit dessous (nadia N102)", () => {
+  test("les commandes confirmées en arrivant sont dites, pas comptées", () => {
+    // Fin de séance : 41 confirmées sur 52, 3 à confirmer, 4 saisies au téléphone. 37 sur 45, 82 %.
+    expect(calculConfirmation({ recues: 52, confirmees: 41, a_confirmer: 3, confirmees_d_emblee: 4 })).toEqual(["37 confirmées sur 45 traitées", "sans compter 4 confirmées en arrivant"]);
+    expect(calculConfirmation({ recues: 3, confirmees: 1, a_confirmer: 2, confirmees_d_emblee: 0 })).toEqual(["1 confirmée sur 1 traitée"]);
+  });
+  test("rien à confirmer : le nombre seul", () => {
+    expect(calculConfirmation({ recues: 2, confirmees: 2, a_confirmer: 0, confirmees_d_emblee: 2 })).toEqual(["2 confirmées"]);
+    expect(calculConfirmation({ recues: 0, confirmees: 0, a_confirmer: 0 })).toEqual(["0 confirmée"]);
   });
 });
 

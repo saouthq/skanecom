@@ -15,6 +15,10 @@ export type Synthese = {
   confirmees: number;
   livrees: number;
   refusees: number;
+  /** Parmi elles, perdus par le livreur : ceux-là ne sont pas revenus (…_chiffres_qui_se_disent). */
+  colis_perdus?: number;
+  /** Confirmées en arrivant (saisies au téléphone, ou confirmées d'office) : hors du taux de confirmation. */
+  confirmees_d_emblee?: number;
   annulees: number;
   en_cours: number;
   a_confirmer: number;
@@ -124,10 +128,30 @@ export function reperes(n: number): number[] {
   return r;
 }
 
+/** « 8 colis refusés, dont 1 perdu » : perdu par le livreur, il n'est pas revenu (alpha, Nadia N095). */
+export function colisRefuses(refuses: number, perdus = 0): string {
+  const s = (n: number) => (n > 1 ? "s" : "");
+  if (perdus > 0 && perdus >= refuses) return `${refuses} colis perdu${s(refuses)}`;
+  return `${refuses} colis refusé${s(refuses)}${perdus > 0 ? `, dont ${perdus} perdu${s(perdus)}` : ""}`;
+}
+
+/** Ce que compte le taux de confirmation, sous le taux : « 36 confirmées » à côté de 87 % ne se comprenait pas quand les
+ *  commandes confirmées en arrivant n'y sont pas (alpha, Nadia N102). */
+export function calculConfirmation(c: { recues: number; confirmees: number; a_confirmer: number; confirmees_d_emblee?: number }): string[] {
+  const s = (n: number) => (n > 1 ? "s" : "");
+  const emblee = c.confirmees_d_emblee ?? 0;
+  const confirmees = c.confirmees - emblee;
+  const traitees = c.recues - c.a_confirmer - emblee;
+  return [
+    traitees > 0 ? `${confirmees} confirmée${s(confirmees)} sur ${traitees} traitée${s(traitees)}` : `${c.confirmees} confirmée${s(c.confirmees)}`,
+    ...(traitees > 0 && emblee > 0 ? [`sans compter ${emblee} confirmée${s(emblee)} en arrivant`] : []),
+  ];
+}
+
 /** Les commandes passées entre deux dates (gestion_chiffres_periode) et ce qu'elles sont devenues. */
 export type ChiffresPeriode = {
   du: string; au: string; jours: number;
-  recues: number; livrees: number; refusees: number; annulees: number; en_cours: number;
+  recues: number; livrees: number; refusees: number; colis_perdus?: number; annulees: number; en_cours: number;
   encaisse_millimes: number; en_cours_millimes: number; perdu_millimes: number; panier_moyen_millimes: number;
   argent?: ArgentLivre;
   remis: Remis;
