@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { cherche, type BoutiqueCherchee, type Demande, type Options } from "@/lib/recherche";
+import { fr } from "@/lib/i18n/fr";
 import { normalise } from "@/lib/recherche-phrase";
 import type { Liste } from "@/lib/catalogue";
 
@@ -159,4 +160,20 @@ describe("rien ne porte ces mots", () => {
   test("« en stock seulement » : la pièce existe, elle est épuisée ; on ne montre pas autre chose à sa place", async () => {
     expect(await joue("bonnet", {}, { enStock: true })).toMatchObject({ ids: [], elargie: null, proche: false });
   });
+});
+
+test("le mot des boutiques, avec un prix : « trolley moins de 200 » trouve la valise, pas la plus chère", async () => {
+  const r = await joue("trolley moins de 200", { catalogue: [
+    { id: "cabine", nom: "Valise cabine", rayon: "accessoires", prix: 159000 }, { id: "soute", nom: "Valise de soute", rayon: "accessoires", prix: 389000 }] });
+  expect(r.ids).toEqual(["cabine"]);
+});
+
+test("ce que la page dit d'une occasion ou d'un prix : le nombre juste, au singulier aussi", () => {
+  const v = fr.recherche;
+  expect(v.occasionRayon(12, "cadeau", "Coffrets")).toBe("Pour « cadeau », voyez le rayon « Coffrets » : 12 pièces");
+  expect(v.occasionRayon(1, "cadeau", "Coffrets")).toBe("Pour « cadeau », voyez le rayon « Coffrets » : une pièce");
+  expect(v.occasionPromo(3, "aïd")).toBe("Rien ne porte le nom « aïd ». Les 3 pièces en promotion en ce moment :");
+  expect(v.occasionPromo(1, "aïd")).toBe("Rien ne porte le nom « aïd ». La pièce en promotion en ce moment :");
+  expect(v.occasionPetitsPrix("ramadan")).toBe("Rien ne porte le nom « ramadan ». Nos petits prix, du moins cher au plus cher :");
+  expect(v.ignoresPrix("bijou")).toBe("Rien pour « bijou » à ce prix : voici ce que la boutique a dans ces prix.");
 });

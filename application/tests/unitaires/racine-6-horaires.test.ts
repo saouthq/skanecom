@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { CadreBrut } from "@/lib/boutique";
 import { autresHoraires, etatDe, horairesDuJour, periodeDe, prochainRamadan, refusPeriode } from "@/lib/horaires";
 import { refusDe } from "@/lib/gestion/reglages";
+import { fr } from "@/lib/i18n/fr";
 
 /* Les horaires d'une période (ramadan, été) : écrits une fois, montrés partout, repartis seuls. La page Contact de Mourad
    disait « 8 h à 15 h » et, dessous, « 7 h 30 à 18 h » (mourad N095, clients N078). */
@@ -75,4 +76,9 @@ describe("au backoffice", () => {
     expect(autresHoraires("/gestion/k", TOUJOURS, false, [])).toEqual([]);
     expect(autresHoraires("/gestion/k", {}, true, [])).toEqual([]);
   });
+});
+
+test("les horaires du service client, à la suite de leur étiquette : la phrase continue, un nom garde sa majuscule", () => {
+  expect(fr.contact.serviceClient("Du lundi au samedi, 9 h à 18 h")).toBe("Service client : du lundi au samedi, 9 h à 18 h");
+  expect(fr.contact.serviceClient("WhatsApp tous les jours")).toBe("Service client : WhatsApp tous les jours");
 });

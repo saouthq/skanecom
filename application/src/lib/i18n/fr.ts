@@ -1669,7 +1669,8 @@ export const fr = {
     ecrire: "Écrire un e-mail",
     horaires: "Horaires",
     /** Quand un magasin a d'autres horaires : ceux-ci sont ceux du téléphone. */
-    serviceClient: (horaires: string) => `Service client : ${horaires.charAt(0).toLowerCase()}${horaires.slice(1)}`,
+    serviceClient: (horaires: string) =>
+      `Service client : ${horaires.replace(/^(Du|De|Des|Le|Les|Tous|Toute|Ouvert|Lundi|Mardi|Mercredi|Jeudi|Vendredi|Samedi|Dimanche)(?![\p{L}])/u, (mot) => mot.toLowerCase())}`,
     adresse: "Adresse",
     magasin: "Le magasin",
     magasins: "Nos magasins",
