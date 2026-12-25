@@ -1669,13 +1669,13 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                       {TAUX_TVA.map((x) => <option key={x} value={x}>{x ? `Oui, à ${libelleTva(x)}` : "Oui, mais mes articles sont exonérés (0 %)"}</option>)}
                     </Liste>
                     <span className="aide" id="tva-defaut-aide">
-                      Oui : choisissez le taux de la plupart de vos articles ; la livraison le suit, tant que SkanFact n&apos;en dit pas un autre. Un article à un autre taux le porte sur sa fiche
+                      Oui&nbsp;: choisissez le taux de la plupart de vos articles&nbsp;; la livraison le suit, tant que SkanFact n&apos;en dit pas un autre. Un article à un autre taux le porte sur sa fiche
                       (Prix et stock){tva && tva.avec_taux ? <> : {tva.avec_taux > 1 ? `${tva.avec_taux} articles sur ${tva.articles} ont le leur` : `un article sur ${tva.articles} a le sien`}</> : null}.
-                      Vos prix de vente restent les mêmes : ils sont TTC, le taux en donne le hors taxe pour la facture, le devis et la marge.
+                      Vos prix de vente restent les mêmes&nbsp;: ils sont TTC, le taux en donne le hors taxe pour la facture, le devis et la marge.
                     </span>
                   </div>
                 </fieldset>
-                <Pied modifie={modifie} retour={retourDe("tva")} />
+                <Pied modifie={modifie} retour={retourDe("tva")} repos="Une facture déjà faite ne change plus." />
               </form>
             </Section>
           ) : null}

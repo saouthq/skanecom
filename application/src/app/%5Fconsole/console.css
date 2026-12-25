@@ -1356,7 +1356,9 @@ form:has(.mt-choix input[name="metier"]:checked:not([value=""])) .mt-gabarit { d
 
 .fa-relire { font-weight: 500; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 .fa-chiffres { margin-block-end: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr)); }
-.fa-chiffres dd { white-space: nowrap; font-size: 1.375rem; }
+/* Un montant à six chiffres tient dans sa carte, même à deux de front dans la colonne étroite. */
+.fa-chiffres > .chiffre-cle { container-type: inline-size; }
+.fa-chiffres dd { white-space: nowrap; font-size: clamp(1rem, 14.5cqi, 1.375rem); }
 .fa-chiffres .aide { margin-block-start: .125rem; }
 .fa-echu { border-color: var(--ui-rouge-bord); background: color-mix(in srgb, var(--ui-rouge-fond) 70%, var(--ui-panneau)); }
 .fa-echu dd { color: var(--ui-rouge); }
@@ -1383,6 +1385,9 @@ a.fa-numero:hover { text-decoration-color: currentColor; }
 a.fa-numero .icone { color: var(--ui-texte-3); }
 
 .fa-pied { flex-wrap: wrap; justify-content: space-between; }
+/* Appeler SkanEcom, lui écrire sur WhatsApp : les deux restent ensemble. */
+.sk-appeler { display: inline-flex; flex-wrap: wrap; gap: .5rem; }
+.tk-urgent { margin-block-end: 1rem; }
 .fa-delier { flex: 1 1 100%; min-inline-size: 0; }
 .fa-delier[open] { flex-basis: 100% !important; }
 .fa-delier form .btn { max-inline-size: 100%; white-space: normal; text-align: start; }
@@ -1797,10 +1802,11 @@ form:has(.mt-choix input[name="metier"]:checked:not([value=""])) .nb-structure-m
 .console .ann.ann-suspension[data-niveau] > .icone { color: var(--ui-rouge); }
 
 .bt-activite { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem 1rem; margin: 0 0 1rem; }
-.bt-activite > div { display: grid; gap: .125rem; }
+.bt-activite > div { display: grid; gap: .125rem; align-content: start; }
 .bt-activite dt { font-size: .75rem; color: var(--ui-texte-3); }
 .bt-activite dd { margin: 0; font-size: 1.125rem; font-weight: 600; letter-spacing: -.01em; }
 .bt-activite dd small { font-size: .75rem; font-weight: 500; color: var(--ui-texte-3); }
+.bt-activite dd .bt-base { display: block; letter-spacing: 0; }
 .bt-activite > div[data-alerte] dd { color: var(--ui-rouge); }
 .bt-signaux { display: grid; gap: .25rem; margin: 0 0 .25rem; padding: 0; list-style: none; font-size: .8125rem; }
 .bt-signaux a { display: flex; align-items: baseline; gap: .5rem; padding: .375rem .5rem; margin-inline: -.5rem; border-radius: 6px; color: var(--ui-texte); text-decoration: none; }
@@ -2013,7 +2019,7 @@ form:has(.mt-choix input[name="metier"]:checked:not([value=""])) .nb-structure-m
 .rv-retard { display: grid; gap: .625rem; }
 .rv-retard h2 { font-size: 1rem; margin: 0; }
 .rv-retard .aide { margin: 0; max-inline-size: 44rem; }
-.rv-retard-form { display: flex; flex-wrap: wrap; align-items: end; gap: .625rem; }
+.console .rv-retard-form { display: flex; flex-wrap: wrap; align-items: end; gap: .625rem; }
 .rv-retard-form .champ { flex: 0 1 13rem; }
 .rv-tete { display: grid; gap: .25rem; padding: 1rem 1.25rem .75rem; }
 .rv-tete h2 { font-size: 1rem; margin: 0; }

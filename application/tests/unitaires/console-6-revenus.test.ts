@@ -30,6 +30,10 @@ describe("bilanRevenus", () => {
     const v = bilanRevenus(donnees([boutique("a", "active", "essentiel", null), boutique("b", "active", null, null), boutique("c", "en_preparation", null, null)], [null, null]), new Set());
     expect(v).toMatchObject({ ouvertes: 2, payantes: 0, mensuel: 0, aVenir: 0, aOuvrir: 1, aFixer: 1, sansFormule: 1, aucunPrix: true });
   });
+  test("aucune formule n'a de prix, mais une boutique a le sien : son montant, pas « Prix à fixer »", () => {
+    const v = bilanRevenus(donnees([boutique("maymar", "active", "essentiel", 99000)], [null, null]), new Set());
+    expect(v).toMatchObject({ payantes: 1, mensuel: 99000, aucunPrix: false });
+  });
 });
 
 describe("slugsPourEquipe", () => {

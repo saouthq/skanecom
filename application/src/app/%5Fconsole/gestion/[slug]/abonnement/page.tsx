@@ -210,7 +210,7 @@ export default async function PageAbonnement({ params, searchParams }: {
               ) : identite.matricule ? (
                 <p>Matricule fiscal <b className="whitespace-nowrap">{identite.matricule}</b> <span className="discret">(<Link href={`/gestion/${slug}/reglages/legal`} className="btn-lien">Informations légales</Link>)</span></p>
               ) : (
-                <p>Votre matricule fiscal n&apos;est pas noté : écrivez-le dans <Link href={`/gestion/${slug}/reglages/legal`} className="btn-lien">Informations légales</Link>. Vous n&apos;en avez pas ? Donnez votre pièce d&apos;identité ici.</p>
+                <p>Votre matricule fiscal n&apos;est pas noté&nbsp;: écrivez-le dans <Link href={`/gestion/${slug}/reglages/legal`} className="btn-lien">Informations légales</Link>. Vous n&apos;en avez pas&nbsp;? Donnez votre pièce d&apos;identité ici.</p>
               )}
               <details className="ab-piece-pli" open={Boolean(v.erreur) || undefined}>
                 <summary className="btn btn-second btn-petit">{identite.piece ? "Changer la pièce" : "Je n'ai pas de matricule fiscal"}</summary>

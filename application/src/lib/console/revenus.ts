@@ -53,7 +53,8 @@ export function bilanRevenus(r: DonneesRevenus, pourEquipe: Set<string>) {
     mensuel: somme(payantes), aVenir: somme(aOuvrir), aOuvrir: aOuvrir.length, enPause: somme(suspendues),
     aFixer: ouvertes.filter((b) => b.formule && b.prix === null).length,
     sansFormule: ouvertes.filter((b) => !b.formule).length,
-    aucunPrix: r.formules.every((f) => f.prix === null),
+    // Une boutique à son propre prix compte, même quand aucune formule n'a encore le sien.
+    aucunPrix: !payantes.length && r.formules.every((f) => f.prix === null),
     totaux: { actives: total("actives"), en_preparation: total("en_preparation"), suspendues: total("suspendues") },
   };
 }

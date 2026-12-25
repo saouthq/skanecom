@@ -225,7 +225,7 @@ export default async function FicheBoutique({ params, searchParams }: {
               <div><dt>Reçues</dt><dd className="tabular-nums">{activite.recues}</dd></div>
               <div><dt>Livrées</dt><dd className="tabular-nums">{activite.livrees}</dd></div>
               <div data-alerte={refus !== null && colisFinis(activite) >= SEUILS.refusMinimum && refus >= SEUILS.refusAttention ? "" : undefined}>
-                <dt>Refus</dt><dd className="tabular-nums">{refus === null ? "—" : `${Math.round(refus * 100)} %`}{refus === null ? null : <small> sur {colisFinis(activite)} colis terminés</small>}</dd>
+                <dt>Refus</dt><dd className="tabular-nums">{refus === null ? "—" : `${Math.round(refus * 100)} %`}{refus === null ? null : <small className="bt-base"> sur {colisFinis(activite)} colis terminés</small>}</dd>
               </div>
               <div><dt>Chiffre livré</dt><dd className="tabular-nums">{formateMontant(activite.chiffre)} <small>TND</small></dd></div>
             </dl>

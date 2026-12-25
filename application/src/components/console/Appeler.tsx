@@ -10,18 +10,21 @@ import { moyensDirects, type ContactSkanEcom } from "@/lib/console/joindre";
 export function Urgent({ contact, quand }: { contact: ContactSkanEcom; quand: string }) {
   if (!moyensDirects(contact).length) return null;
   return (
-    <p className="message tk-urgent">
-      <Icone nom="telephone" taille={16} />
-      <span><b>Urgent ?</b> {quand} : joignez-nous <Joindre contact={{ ...contact, email: null }} />.</span>
-    </p>
+    <p className="message tk-urgent"><b>Urgent ?</b> {quand} : joignez-nous <Joindre contact={{ ...contact, email: null }} />.</p>
   );
 }
 
 /** Les mêmes, en boutons, à côté d'« Écrire à SkanEcom ». */
 export function BoutonsAppeler({ contact }: { contact: ContactSkanEcom }) {
-  return moyensDirects(contact).map((m) => (
-    <a key={m.cle} href={m.href} className="btn btn-second btn-petit" {...(m.cle === "whatsapp" ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
-      <Icone nom={m.cle === "whatsapp" ? "message" : "telephone"} taille={14} /> {m.cle === "whatsapp" ? "WhatsApp" : `Appeler le ${m.texte}`}
-    </a>
-  ));
+  const moyens = moyensDirects(contact);
+  if (!moyens.length) return null;
+  return (
+    <span className="sk-appeler">
+      {moyens.map((m) => (
+        <a key={m.cle} href={m.href} className="btn btn-second btn-petit" {...(m.cle === "whatsapp" ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
+          <Icone nom={m.cle === "whatsapp" ? "message" : "telephone"} taille={14} /> {m.cle === "whatsapp" ? "WhatsApp" : `Appeler le ${m.texte}`}
+        </a>
+      ))}
+    </span>
+  );
 }
