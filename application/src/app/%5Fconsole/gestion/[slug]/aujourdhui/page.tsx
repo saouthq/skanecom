@@ -316,7 +316,9 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
     ...(encaisse && encaisse.colis
       ? [{ cle: "encaissements", nombre: encaisse.colis, icone: "billet" as NomIcone, href: `${base}/encaissements`, enCours: true, alerte: encaisse.enRetard,
           titre: "Argent chez les livreurs",
-          detail: `${formateMontant(encaisse.montant)} TND pour ${encaisse.colis} colis livré${encaisse.colis > 1 ? "s" : ""}`
+          // Un seul échange peut faire pencher le compte : le livreur a rendu plus qu'il n'a touché.
+          detail: encaisse.montant < 0 ? `Vous leur devez ${formateMontant(-encaisse.montant)} TND, à déduire de leurs prochains colis.`
+            : `${formateMontant(encaisse.montant)} TND pour ${encaisse.colis} colis livré${encaisse.colis > 1 ? "s" : ""}`
             + (encaisse.enRetard ? ` · le plus ancien attend depuis ${encaisse.jours} jours : réclamez le versement.` : " : à rapprocher au prochain versement.") }]
       : []),
     ...(e.modules.sav !== null

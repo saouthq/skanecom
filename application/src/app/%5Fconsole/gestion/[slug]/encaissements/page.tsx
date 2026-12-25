@@ -173,8 +173,8 @@ export default async function EncaissementsPage({
 
         <section className={`tb-chiffres${pros ? " ec-chiffres-quatre" : ""}`} aria-label="L'argent en un coup d'œil">
           <article className="carte tb-chiffre tb-chiffre-fort">
-            <p className="tb-libelle">Chez les livreurs</p>
-            <p className="tb-valeur"><Compteur valeur={chez + manque} format="montant" /> <span>TND</span></p>
+            <p className="tb-libelle">{chez + manque < 0 ? "Vous devez aux livreurs" : "Chez les livreurs"}</p>
+            <p className="tb-valeur"><Compteur valeur={Math.abs(chez + manque)} format="montant" /> <span>TND</span></p>
             <p className="tb-detail">
               {colis ? `${colis} colis livré${colis > 1 ? "s" : ""}, pas encore reversé${colis > 1 ? "s" : ""}` : manque ? "tous les colis sont reversés" : "tout est reversé"}
               {colis && plusAncien >= 1 ? ` · le plus ancien il y a ${plusAncien} j` : ""}
@@ -223,8 +223,8 @@ export default async function EncaissementsPage({
                     {g.nombre} colis à reverser · livré{g.nombre > 1 ? "s" : ""} depuis le {JOUR.format(g.plus_ancienne ? new Date(g.plus_ancienne) : maintenant)}
                   </p>
                 </div>
-                <p className="ec-groupe-total tabular-nums"><small>à reverser</small><span>{formateMontant(g.total_millimes)} <span className="discret">TND</span></span>
-                  {g.frais_colis_millimes ? <small>{formateMontant(g.total_millimes - Math.min(g.frais_colis_millimes * g.nombre, g.total_millimes))} après ses frais</small> : null}</p>
+                <p className="ec-groupe-total tabular-nums"><small>{g.total_millimes < 0 ? "vous lui devez" : "à reverser"}</small><span>{formateMontant(Math.abs(g.total_millimes))} <span className="discret">TND</span></span>
+                  {g.total_millimes < 0 ? <small>à déduire de ses prochains colis</small> : g.frais_colis_millimes ? <small>{formateMontant(g.total_millimes - Math.min(g.frais_colis_millimes * g.nombre, g.total_millimes))} après ses frais</small> : null}</p>
               </div>
               {saisit ? (
                 <FormVersement action={action} transporteur={g.transporteur} commandes={g.commandes} fraisColis={g.frais_colis_millimes ?? null} aujourdhui={aujourdhui} maintenant={maintenant.getTime()} />

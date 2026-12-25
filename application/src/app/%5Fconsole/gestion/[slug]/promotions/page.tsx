@@ -98,7 +98,7 @@ export default async function Promotions({
             <span className="carte-titre-icone"><Icone nom="plus" /> Nouveau code</span>
             <span className="aide">Un pourcentage, un montant ou la livraison offerte, à donner en story, dans le colis, à une cliente fidèle.</span>
           </summary>
-          <p className="aide pm-nouveau-aide">Il s&apos;applique au tunnel, sur les articles ; jamais au-delà de leur montant. Un code ne vaut pas sur un devis, dont le prix est déjà négocié.</p>
+          <p className="aide pm-nouveau-aide">Il s&apos;applique au moment de commander, sur les articles ; jamais au-delà de leur montant. Un code ne vaut pas sur un devis, dont le prix est déjà négocié.</p>
           <FormCodePromo action={action} suffixe="nouveau" />
         </details>
       ) : null}

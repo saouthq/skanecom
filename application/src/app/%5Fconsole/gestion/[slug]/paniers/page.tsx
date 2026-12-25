@@ -86,7 +86,7 @@ export default async function Paniers({
       {ecran.invites ? (
         <p className="message mb-4">
           <span>
-            La commande en invité est ouverte : le tunnel ne sait pas qui achète, aucun nouveau panier n&apos;est gardé.{" "}
+            La commande en invité est ouverte : la page de commande ne sait pas qui achète, aucun nouveau panier n&apos;est gardé.{" "}
             <Link href={`/gestion/${slug}/reglages/commandes`}>Réglages, Commandes</Link>
           </span>
         </p>

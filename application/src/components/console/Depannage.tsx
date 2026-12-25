@@ -95,7 +95,7 @@ export function DepannagePlateforme({ m, boutiques, choisie, superAdmin, message
               <details className="bt-confirmer dp-confirmer" data-reste-ouvert>
                 <summary className="btn btn-second btn-petit"><Icone nom="outil" taille={14} /> Mettre sa vitrine en maintenance…</summary>
                 <div className="bt-confirmer-panneau" role="group" aria-label="Confirmer la maintenance de cette vitrine">
-                  <p>Ses clients voient aussitôt la page d&apos;attente (HTTP 503), le tunnel de commande compris. Le backoffice reste ouvert ; l&apos;aperçu de l&apos;équipe passe toujours.</p>
+                  <p>Ses clients voient aussitôt la page d&apos;attente (HTTP 503), la page de commande comprise. Le backoffice reste ouvert ; l&apos;aperçu de l&apos;équipe passe toujours.</p>
                   <button type="submit" name="geste" value="maintenance" className="btn btn-danger btn-petit">Confirmer : sa vitrine en pause</button>
                 </div>
               </details>
@@ -115,7 +115,7 @@ export function DepannagePlateforme({ m, boutiques, choisie, superAdmin, message
         <details className="bt-confirmer dp-confirmer" data-reste-ouvert>
           <summary className="btn btn-second btn-petit">Mettre toute la plateforme en maintenance…</summary>
           <form action="/etat/remede" method="post" className="bt-confirmer-panneau formulaire dp-pause" role="group" aria-label="Confirmer la maintenance de toute la plateforme">
-            <p>Toutes les vitrines répondent une page d&apos;attente (HTTP 503), le tunnel de commande compris. L&apos;aperçu de l&apos;équipe passe toujours ;
+            <p>Toutes les vitrines répondent une page d&apos;attente (HTTP 503), la page de commande comprise. L&apos;aperçu de l&apos;équipe passe toujours ;
               les backoffices et la console restent ouverts ; la surveillance ne compte pas ces pages comme des pannes.</p>
             <div className="champ">
               <label htmlFor="dp-message-plateforme">Le mot de la page d&apos;attente <span className="facultatif">(facultatif)</span></label>

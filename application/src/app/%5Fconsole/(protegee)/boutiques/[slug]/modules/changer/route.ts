@@ -7,13 +7,13 @@ import { rafraichirVitrine } from "@/lib/console/vitrine-cache";
    revérifie l'administrateur, refuse un module à venir, trace le geste). */
 // Où chaque module se voit, une fois prêt ; et où la boutique règle ce qui lui manque.
 const DES_MAINTENANT: Record<string, string> = {
-  retrait_magasin: "la fiche et le tunnel proposent le retrait au magasin, gratuit.",
+  retrait_magasin: "la fiche et la page de commande proposent le retrait au magasin, gratuit.",
   conseil_whatsapp: "chaque fiche propose « Demander conseil » sur WhatsApp.",
   sav: "la vitrine a sa page « Garantie et SAV » ; les demandes arrivent au backoffice (SAV).",
   avis: "un client livré peut noter ses articles ; chaque avis attend la relecture de la boutique (Avis).",
   devis: "le panier propose « Demander un devis » ; les demandes arrivent au backoffice (Devis).",
   comptes_pro: "« Vous êtes un professionnel ? » paraît au pied de la vitrine ; la boutique valide les demandes et pose ses prix pro (Clients → Comptes pro).",
-  promotions: "la boutique crée ses codes (Promotions) ; le tunnel propose « Vous avez un code promo ? ».",
+  promotions: "la boutique crée ses codes (Promotions) ; la page de commande propose « Vous avez un code promo ? ».",
   skanfact: "chaque commande devient une facture dans le SkanFact de la boutique.",
 };
 const OU_IL_SE_MONTRE: Record<string, string> = {

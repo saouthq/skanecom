@@ -168,8 +168,9 @@ type Fiche = {
     note: string | null;
     vigilance: { motif: string | null; le: string; auteur: string | null } | null;
   } | null;
-  /** `doublon` : les mêmes articles, moins d'un jour d'écart, aucune des deux partie (migration …_commande_retrouvee). */
-  autres: { numero: string; statut: string; cree_le: string; total_millimes: number; doublon?: boolean }[];
+  /** `doublon` : les mêmes articles, moins d'un jour d'écart, aucune des deux partie (migration …_commande_retrouvee) ;
+   *  `autre_quantite` : en quantité différente, moins d'une heure d'écart (…_doublon_autre_quantite). */
+  autres: { numero: string; statut: string; cree_le: string; total_millimes: number; doublon?: boolean; autre_quantite?: boolean }[];
 };
 
 /** Défaire un geste : le nom des étapes, et ce que le retour en arrière remet en place. */
@@ -921,8 +922,8 @@ export default async function FicheCommande({
         {jumelle ? (
           <p className="message message-attention bo-message">
             <span>
-              Commandée deux fois ? <Link href={`/gestion/${slug}/commandes/${jumelle.numero}`}>{jumelle.numero}</Link> a les mêmes articles, passée {quand(jumelle.cree_le, maintenant)}.
-              {" "}Demandez à {prenom} s&apos;il en faut une ou deux, puis annulez celle en trop.
+              Commandée deux fois ? <Link href={`/gestion/${slug}/commandes/${jumelle.numero}`}>{jumelle.numero}</Link> a les mêmes articles{jumelle.autre_quantite ? ", en autre quantité" : ""}, passée {quand(jumelle.cree_le, maintenant)}.
+              {" "}Demandez à {prenom} {jumelle.autre_quantite ? <>laquelle garder</> : <>s&apos;il en faut une ou deux</>}, puis annulez celle en trop.
             </span>
           </p>
         ) : null}

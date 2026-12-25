@@ -84,6 +84,8 @@ export function FormVersement({
   const parColis = garde.trim() ? millimes(garde) : null;
   const gardeLisible = parColis === null || !Number.isNaN(parColis);
   const { frais, aRendre, ecart } = compteDuVersement(attendu, n, gardeLisible ? parColis : null, lisible ? recu : null);
+  // Il a rendu au client plus qu'il n'a touché (un échange) : c'est la boutique qui lui doit, la base refuse ce versement seul.
+  const jeLuiDois = attendu < 0;
   const tous = n === commandes.length;
 
   const poser = (numeros: string[], oui: boolean) =>
@@ -207,7 +209,7 @@ export function FormVersement({
           <div className="champ">
             <label htmlFor={`${id}-recu`}>Montant reçu <span className="facultatif">TND</span></label>
             <input id={`${id}-recu`} className="tabular-nums" name="recu" inputMode="decimal" autoComplete="off" required
-                   placeholder={attendu ? `à rendre : ${formateMontant(aRendre)}` : "cochez d'abord les colis"}
+                   placeholder={jeLuiDois ? "avec ses prochains colis" : attendu ? `à rendre : ${formateMontant(aRendre)}` : "cochez d'abord les colis"}
                    value={saisi} onChange={(e) => setSaisi(e.target.value)} aria-describedby={`${id}-bilan`} />
           </div>
           <div className="champ">
@@ -221,14 +223,18 @@ export function FormVersement({
         </div>
         <div className="ec-pied">
           <p id={`${id}-bilan`} className="ec-bilan" aria-live="polite">
+            {jeLuiDois ? (
+              <span className="ec-du">Vous lui devez <b className="tabular-nums">{formateMontant(-attendu)} TND</b> : cochez {n > 1 ? "ces colis" : "ce colis"} avec ses prochains, la somme s&apos;en déduit.</span>
+            ) : (<>
             <span>{n} colis · attendu <b className="tabular-nums">{formateMontant(attendu)}</b></span>
             {frais ? <span>ses frais <b className="tabular-nums">−{formateMontant(frais)}</b> · à rendre <b className="tabular-nums">{formateMontant(aRendre)}</b></span> : null}
             <span>Reçu <b className="tabular-nums">{lisible ? formateMontant(recu) : "—"}</b></span>
             <span className="ec-ecart" data-sens={n === 0 || ecart === null ? "attente" : ecart === 0 ? "nul" : ecart < 0 ? "moins" : "plus"}>
               {n === 0 ? "Cochez les colis du bordereau" : ecart === null ? "Tapez le montant reçu" : ecart === 0 ? "Le compte est bon" : ecart < 0 && parColis !== null ? `Il manque ${formateMontant(-ecart)} TND` : `Écart ${ecart > 0 ? "+" : ""}${formateMontant(ecart)} TND`}
             </span>
+            </>)}
           </p>
-          <button type="submit" className="btn btn-primaire" disabled={n === 0 || !lisible || !gardeLisible}>
+          <button type="submit" className="btn btn-primaire" disabled={n === 0 || jeLuiDois || !lisible || !gardeLisible}>
             Enregistrer le versement{n > 0 ? ` (${n} colis)` : ""}
           </button>
         </div>

@@ -66,6 +66,10 @@ describe("deNom — la préposition devant un nom de boutique", () => {
   test("le h n'est pas élidé (h aspiré possible)", () => {
     expect(deNom("Hammam Lif")).toBe("de Hammam Lif");
   });
+  test("le y devant une voyelle ne s'élide pas : « de Yosra », « d'Yves » (alpha, Nadia N102)", () => {
+    expect(["Yosra Mejri", "Yasmine", "Youssef", "Yacine"].map(deNom)).toEqual(["de Yosra Mejri", "de Yasmine", "de Youssef", "de Yacine"]);
+    expect([deNom("Yves"), deNom("Ines")]).toEqual(["d'Yves", "d'Ines"]);
+  });
   test("une espace en tête ne trompe pas l'élision", () => {
     expect(deNom(" Atlas")).toMatch(/^d'/);
   });

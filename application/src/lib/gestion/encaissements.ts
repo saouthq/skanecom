@@ -102,11 +102,12 @@ export function joursDepuis(iso: string | null, maintenant = Date.now()): number
 /** Les numéros de commande d'un bordereau collé, une fois chacun ; un rang garde tous ses chiffres (« 1000000 »). */
 export const numerosColles = (texte: string): string[] => [...new Set(texte.toUpperCase().match(/[A-Z0-9]{2,6}-\d{4}-\d{3,}/g) ?? [])];
 
-/** Le compte d'un versement, comme on le fait avec le livreur : l'attendu, ses frais, ce qu'il doit rendre, l'écart. */
+/** Le compte d'un versement, comme on le fait avec le livreur : l'attendu, ses frais, ce qu'il doit rendre, l'écart.
+ *  Un attendu négatif (un échange où il a rendu plus qu'il n'a touché) n'est pas un versement : pas d'écart à lire. */
 export function compteDuVersement(attendu: number, colis: number, fraisColis: number | null, recu: number | null) {
   const frais = Math.min((fraisColis ?? 0) * colis, Math.max(attendu, 0));
   const aRendre = attendu - frais;
-  return { frais, aRendre, ecart: recu === null ? null : recu - aRendre };
+  return { frais, aRendre, ecart: recu === null || attendu < 0 ? null : recu - aRendre };
 }
 
 /** Où en est un versement : son mot, et sa couleur. */

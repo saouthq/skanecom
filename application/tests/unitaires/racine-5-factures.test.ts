@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { FeuilleFacture } from "@/components/FeuilleFacture";
 import { montantEnLettres, nombreEnLettres } from "@/lib/en-lettres";
 import { JETON_FACTURE, NUMERO_FACTURE, jourFacture, lienFacture, oteDeLaLigne, phrasePaiement, phraseRendu, sansTva, type ContenuFacture, type DocumentFacture, type PaiementFacture } from "@/lib/factures";
-import { messageFacture } from "@/lib/gestion/factures";
+import { ceQuiManque, messageFacture } from "@/lib/gestion/factures";
 import { cheminSansCle, pagePrivee } from "@/lib/page-privee";
 import { phraseFacture, type DocumentDit } from "@/lib/suites";
 
@@ -185,5 +185,16 @@ describe("ce que le client en lit sur sa commande", () => {
   });
   test("ni société, ni document : rien à dire", () => {
     expect(phraseFacture({ societe: null, numero: null, remise_le: null })).toBe("");
+  });
+});
+
+describe("ce qui manque à la boutique pour facturer (alpha, Nadia N102)", () => {
+  test("un seul manque se dit au singulier, et à son genre", () => {
+    expect(ceQuiManque(["legal.matricule_fiscal"])).toEqual({ phrase: "Il manque votre matricule fiscal : la loi demande de le lire sur la facture.", lien: "L'écrire" });
+    expect(ceQuiManque(["legal.adresse"]).phrase).toBe("Il manque votre adresse : la loi demande de la lire sur la facture.");
+  });
+  test("plusieurs, au pluriel", () => {
+    expect(ceQuiManque(["legal.raison_sociale", "legal.adresse", "legal.matricule_fiscal"])).toEqual({
+      phrase: "Il manque votre raison sociale, votre adresse et votre matricule fiscal : la loi demande de les lire sur la facture.", lien: "Les écrire" });
   });
 });

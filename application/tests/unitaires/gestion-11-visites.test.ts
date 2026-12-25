@@ -93,7 +93,7 @@ describe("nomPage : le nom d'une page de la vitrine", () => {
   });
 
   test("les pages du tunnel de commande", () => {
-    expect(nomPage("/commande")).toBe("Commande (tunnel)");
+    expect(nomPage("/commande")).toBe("Page de commande");
     expect(nomPage("/commande/merci")).toBe("Commande passée (merci)");
     expect(nomPage("/panier")).toBe("Panier repris");
   });
