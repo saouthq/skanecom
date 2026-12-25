@@ -2336,6 +2336,16 @@ export const fr = {
       fermee: "Elle ne prend plus de commande.",
       pause: "Son catalogue revient bientôt.",
     },
+    /** À une page restée ouverte, qui passait commande quand la boutique a fermé (alpha, console N126). */
+    laBoutique: "La boutique",
+    plusDeCommande: {
+      suspendue: (nom: string) => `${nom} ne prend plus de commandes pour l'instant.`,
+      fermee: (nom: string) => `${nom} a fermé et ne prend plus de commandes.`,
+      pause: (nom: string) => `${nom} fait une pause et ne prend pas de commandes pour l'instant.`,
+    },
+    panierGarde: "Rien n'a été commandé. Votre panier est gardé : vous le retrouverez ici quand elle rouvrira.",
+    rienCommande: "Rien n'a été commandé, et rien ne vous sera demandé.",
+    gesteImpossible: "Votre demande n'est pas partie.",
     reste: "Vos commandes déjà passées restent ici : vous les suivez, vous lui écrivez, et vous annulez ce qui peut encore l'être.",
     /** Suspendue pour fraude : un fait, une prudence, et à qui parler. */
     fraude: "SkanEcom, qui héberge cette boutique, l'a fermée le temps d'une vérification. N'envoyez pas d'argent d'avance pour une commande qui n'est pas arrivée.",

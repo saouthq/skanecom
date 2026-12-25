@@ -1,4 +1,5 @@
 import { chargeCadre } from "@/lib/boutique";
+import { refusFermee } from "@/lib/boutique-non-servie";
 import { supabase } from "@/lib/supabase";
 
 /* « Prévenez-moi de son retour » : la demande d'une déclinaison épuisée,
@@ -30,6 +31,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ boutiqu
     p_boutique_id: cadre.boutique.id, p_variante_id: variante, p_telephone: telephone, p_email: email,
   });
   if (error) {
+    // Suspendue ou fermée entre-temps : la page dit pourquoi, au lieu de « Réessayez » (alpha, console N126).
+    if (error.hint === "boutique") return reponse(await refusFermee(boutique, false), 409);
     if (error.hint && LISIBLES.has(error.hint)) return reponse({ ok: false, raison: error.hint, message: error.message }, 422);
     console.error(`demander_alerte_retour (${boutique}) : ${error.code} ${error.message}`);
     return reponse({ ok: false, raison: "serveur" }, 500);

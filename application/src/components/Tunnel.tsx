@@ -35,6 +35,7 @@ import {
   type Magasin,
   type ModeLivraison,
   type Raison,
+  type RefusCommande,
   type ReponseDevis,
   type ReponsePasser,
 } from "@/lib/commande";
@@ -221,6 +222,9 @@ export function Tunnel({
   const refConfirmer = useRef<HTMLButtonElement>(null);
   // Le numéro est refusé par la boutique : l'alerte propose de la joindre.
   const [bloque, setBloque] = useState(false);
+  // Elle a fermé pendant qu'il commandait (alpha, console N126) : par où la joindre.
+  const [joindre, setJoindre] = useState<{ href: string; texte: string }[]>([]);
+  const ditFermee = useRef<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
   // L'anti-robots (Turnstile, avec les clés de la plateforme) : sa zone vit dans le formulaire
   // (ControleRobot, plus bas), qui dépose ici de quoi demander le jeton au moment d'envoyer.
@@ -362,6 +366,13 @@ export function Tunnel({
         if (rep.ok) {
           setDevis(rep.devis);
           setDevisEnPanne(false);
+          // Elle a rouvert.
+          const dit = ditFermee.current;
+          if (dit) {
+            ditFermee.current = null;
+            setJoindre([]);
+            setAlerte((a) => (a === dit ? null : a));
+          }
           // Le stock a baissé depuis l'ajout (« Il n'en reste que 1 ») : au téléphone, le
           // récapitulatif replié le cachait jusqu'à l'envoi — il s'ouvre de lui-même.
           if (rep.devis.lignes.some(ligneManque)) setRecapOuvert(true);
@@ -375,6 +386,12 @@ export function Tunnel({
           // Le récapitulatif d'avant ne vaut plus (une quantité refusée…) : on ne le montre plus comme bon.
           setDevis(null);
           setMessagePanne({ raison: rep.raison, texte: rep.message });
+          // Fermée entre-temps : dit au récapitulatif, et tout de suite au-dessus du formulaire, avec par où la joindre.
+          if (rep.raison === "fermee") {
+            ditFermee.current = rep.message;
+            setJoindre(rep.joindre ?? []);
+            setAlerte(rep.message);
+          }
         }
       })
       .catch((e: unknown) => {
@@ -579,7 +596,7 @@ export function Tunnel({
     window.setTimeout(() => amene(refs.current.telephone), 0);
   }
 
-  function refus(raison: Raison, message: string) {
+  function refus({ raison, message, joindre: parOu }: RefusCommande) {
     focusAlerte.current = true;
     setAlerteStock(raison === "stock");
     switch (raison) {
@@ -628,6 +645,11 @@ export function Tunnel({
       case "quantite":
         // Au-delà des plafonds de la boutique : sa phrase (combien, quel article), le récapitulatif ouvert.
         setRecapOuvert(true);
+        return setAlerte(message);
+      case "fermee":
+        // Rien n'est parti, le panier reste : sa phrase, et par où la joindre (lib/boutique-non-servie.ts).
+        ditFermee.current = message;
+        setJoindre(parOu ?? []);
         return setAlerte(message);
       case "essais":
       case "passage":
@@ -698,6 +720,7 @@ export function Tunnel({
     setEnvoi(true);
     setAlerte(null);
     setBloque(false);
+    setJoindre([]);
     // Le compte n'est pas demandé : le numéro écrit compte, même s'il n'est pas celui du compte.
     const telephone = (compteObligatoire ? session?.telephone : null) ?? `+216${chiffresTelephone(champs.telephone)}`;
     // La clé ne change pas pour un renvoi à l'identique (réponse perdue) ; elle change si le client a corrigé son
@@ -770,7 +793,7 @@ export function Tunnel({
         router.push(rep.paiement === "indisponible" ? "/commande/merci?paiement=indisponible" : "/commande/merci");
         return; // le bouton reste en « envoi » jusqu'à la page suivante
       }
-      refus(rep.raison, rep.message);
+      refus(rep);
     } catch {
       // La réponse s'est perdue ; la commande, peut-être pas.
       if (typeof (await retrouveCommande(boutique)) === "object") {
@@ -782,6 +805,10 @@ export function Tunnel({
     }
     setEnvoi(false);
   }
+
+  const parOuJoindre = joindre.length ? (
+    <span className="tunnel-alerte-actions">{joindre.map((l) => <a key={l.href} className="lien-souligne" href={l.href} rel="noopener">{l.texte}</a>)}</span>
+  ) : null;
 
   if (devisNumero && devis === null) {
     // Le lien du devis ouvert sans session : la connexion, sur place ; le
@@ -799,6 +826,7 @@ export function Tunnel({
       <div className="listing-vide tunnel-vide">
         <h2>{t.devis.indisponible}</h2>
         <p>{messagePanne?.texte ?? t.commande.erreur}</p>
+        {parOuJoindre}
         <a className="btn btn-primaire" href="/compte#commandes">{t.devis.voirMesDevis}</a>
       </div>
     ) : (
@@ -810,6 +838,7 @@ export function Tunnel({
       <div className="listing-vide tunnel-vide">
         <h2>{t.commande.expressIndisponible}</h2>
         <p>{messagePanne?.texte ?? t.commande.erreur}</p>
+        {parOuJoindre}
         <a className="btn btn-primaire" href="/catalogue">{t.commande.expressRetour}</a>
       </div>
     ) : (
@@ -960,6 +989,7 @@ export function Tunnel({
                 {contact.telephone ? <a className="lien-souligne" href={contact.telephone}>{t.contact.appeler}</a> : null}
               </span>
             ) : null}
+            {parOuJoindre}
           </div>
         ) : null}
 
@@ -1474,7 +1504,7 @@ export function Tunnel({
       <Recap
         panier={fige ? lignesPanier : panierVu.lignes}
         devis={devis}
-        enPanne={devisEnPanne}
+        enPanne={devisEnPanne ? (messagePanne?.raison === "fermee" ? messagePanne.texte : t.commande.erreur) : null}
         ouvert={recapOuvert}
         onBascule={() => setRecapOuvert((o) => !o)}
         zone={zone}
@@ -1718,7 +1748,8 @@ function Recap({
 }: {
   panier: LignePanier[];
   devis: Devis | null;
-  enPanne: boolean;
+  /** Pourquoi le total ne se calcule pas. */
+  enPanne: string | null;
   ouvert: boolean;
   onBascule: () => void;
   zone: string | null;
@@ -1904,7 +1935,7 @@ function Recap({
             </div>
           </dl>
         ) : (
-          <p className="legende tunnel-calcul" aria-live="polite">{enPanne ? t.commande.erreur : t.commande.calcul}</p>
+          <p className="legende tunnel-calcul" aria-live="polite">{enPanne ?? t.commande.calcul}</p>
         )}
       </div>
     </aside>

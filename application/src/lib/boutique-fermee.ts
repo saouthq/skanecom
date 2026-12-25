@@ -1,5 +1,6 @@
 import { t } from "./i18n";
 import { formatePrix } from "./prix";
+import { typographie } from "./typographie";
 
 /* ============================================================================
    LA VITRINE FERMÉE, ET CE QU'UN CLIENT Y GARDE (alpha, clients N070, console
@@ -24,6 +25,18 @@ const GESTES = /^\/(suivi\/chercher|commande\/(annuler|dire|corriger|oublier)|co
 export function adresseDuClient(chemin: string, methode: string): boolean {
   const propre = chemin.length > 1 ? chemin.replace(/\/+$/, "") : chemin;
   return methode === "GET" || methode === "HEAD" ? PAGES.test(propre) : methode === "POST" && GESTES.test(propre);
+}
+
+/** Un geste envoyé par le code d'une page (fetch, en JSON), et pas par un formulaire : il attend une réponse qu'il sait lire,
+ *  jamais la page qui remplace la vitrine (alpha, console N126 : « Réessayez dans un instant »). */
+export const gesteDePage = (methode: string, type: string | null): boolean => methode === "POST" && (type ?? "").toLowerCase().startsWith("application/json");
+
+/** Ce que lit la page restée ouverte. `commande` : elle passait commande, on lui dit que rien n'est parti et que son panier est
+ *  gardé. Une boutique que la base ne connaît pas (ou plus de réponse) : la même phrase, sans nom ni numéro. */
+export function phraseFermee(etat: EtatFermee, nom: string | null, commande: boolean): string {
+  const x = t.fermee;
+  const qui = nom?.trim() || x.laBoutique;
+  return typographie(commande ? `${x.plusDeCommande[etat](qui)} ${etat === "fermee" ? x.rienCommande : x.panierGarde}` : `${x.titre[etat](qui)}. ${x.gesteImpossible}`);
 }
 
 /** Où en est une commande quand la vitrine est fermée : « la boutique vous appelle » promettait pour elle. null : la phrase

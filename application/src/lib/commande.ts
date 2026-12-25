@@ -149,7 +149,9 @@ export type Raison =
   // Audit du 07/12 (…_audit_abus) : trop de commandes d'un même visiteur dans l'heure, le passage
   // remis par le serveur absent ou déjà servi, une quantité au-delà des plafonds de la boutique ;
   // et, de la vitrine, l'anti-robots (Turnstile) qui n'a pas reconnu l'acheteur.
-  | "essais" | "passage" | "quantite" | "robot";
+  | "essais" | "passage" | "quantite" | "robot"
+  // La boutique vient d'être suspendue, fermée ou mise en pause (lib/boutique-non-servie.ts).
+  | "fermee";
 
 const RAISONS: Raison[] = [
   "boutique", "cle", "panier", "contact", "adresse", "compte", "stock", "total", "en_attente", "bloque", "paiement", "conditions", "retrait", "magasin",
@@ -160,10 +162,12 @@ export function raisonDe(indice: string | null | undefined): Raison {
   return RAISONS.includes(indice as Raison) ? (indice as Raison) : "inconnue";
 }
 
-export type ReponseDevis = { ok: true; devis: Devis } | { ok: false; raison: Raison; message: string };
+/** `joindre` : fermée entre-temps, par où la joindre (ou SkanEcom, suspendue pour fraude). */
+export type RefusCommande = { ok: false; raison: Raison; message: string; joindre?: { href: string; texte: string }[] };
+export type ReponseDevis = { ok: true; devis: Devis } | RefusCommande;
 export type ReponsePasser =
   | { ok: true; numero: string; /** Payer en ligne : la page de Konnect. */ payer?: string; paiement?: "indisponible" }
-  | { ok: false; raison: Raison; message: string };
+  | RefusCommande;
 
 export type LigneSuivie = {
   produit_nom: string;

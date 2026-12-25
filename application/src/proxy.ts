@@ -3,7 +3,8 @@ import { EN_TETE_CHEMIN, EN_TETE_GESTE } from "@/lib/console/suite";
 import { EN_TETE_PORTE, HOTE_CONSOLE, HOTE_GESTION, PORTES_SEPAREES, cheminDeGestion, type Porte } from "@/lib/console/portes";
 import { createServerClient } from "@supabase/ssr";
 import { hoteDe, resoudre } from "@/lib/annuaire";
-import { SEGMENT_FERMEE, adresseDuClient } from "@/lib/boutique-fermee";
+import { SEGMENT_FERMEE, adresseDuClient, gesteDePage, phraseFermee } from "@/lib/boutique-fermee";
+import type { RefusFermee } from "@/lib/boutique-non-servie";
 import { apercuValide, etatMaintenance, pageMaintenance } from "@/lib/maintenance";
 import { pagePrivee } from "@/lib/page-privee";
 import { echappe, htmlSobre } from "@/lib/page-sobre";
@@ -231,6 +232,11 @@ async function aiguiller(request: NextRequest): Promise<Response> {
           // Cette boutique seule est en pause, et elle avait ouvert : ses clients gardent leurs commandes.
           const garde = Boolean(b?.ouverte) && !m.plateforme;
           if (garde && adresseDuClient(pathname, request.method)) return pagesDuClient(request, resolution.slug);
+          // Une page restée ouverte : sa réponse, qu'elle sait lire, pas la page d'attente.
+          if (gesteDePage(request.method, request.headers.get("content-type"))) {
+            const refus: RefusFermee = { ok: false, raison: "fermee", message: phraseFermee("pause", b?.nom ?? m.noms?.[resolution.slug] ?? null, pathname.startsWith("/commande/")), joindre: [] };
+            return NextResponse.json(refus, { status: 503, headers: { "cache-control": "no-store" } });
+          }
           return pageMaintenance(b?.nom ?? m.noms?.[resolution.slug] ?? null, b?.message ?? m.plateforme?.message ?? null, b?.marque ?? m.marques?.[resolution.slug] ?? null, "entretien", garde);
         }
       }
@@ -276,8 +282,8 @@ async function aiguiller(request: NextRequest): Promise<Response> {
         return pagesDuClient(request, resolution.slug);
       }
       if (resolution.slug && (resolution.statut === "suspendue" || resolution.statut === "fermee")
-          && (request.method === "GET" || request.method === "HEAD")) {
-        const r = NextResponse.rewrite(new URL(`/_fermee/${resolution.slug}`, request.url));
+          && (request.method === "GET" || request.method === "HEAD" || gesteDePage(request.method, request.headers.get("content-type")))) {
+        const r = NextResponse.rewrite(new URL(`/_fermee/${resolution.slug}${request.method === "POST" && pathname.startsWith("/commande/") ? "?commande" : ""}`, request.url));
         r.headers.set("x-robots-tag", "noindex, nofollow");
         r.headers.set("content-security-policy", "frame-ancestors 'none'");
         r.headers.set("referrer-policy", "same-origin");
