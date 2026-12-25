@@ -27,7 +27,7 @@ reset role;
 update plateforme.boutiques set statut = 'fermee' where id = tests.id('A');
 set role anon;
 select is(public.boutique_non_servie('essai-a') - 'id', jsonb_build_object('slug', 'essai-a', 'nom', 'Essai A', 'statut', 'fermee',
-  'telephone', '71 000 000', 'whatsapp', null, 'email', 'contact@essai-a.tn', 'en_cours', true),
+  'telephone', '71 000 000', 'whatsapp', null, 'email', 'contact@essai-a.tn', 'en_cours', true, 'fraude', false, 'comptes', true),
   'fermée : de quoi la joindre, et une commande en cours');
 select is(public.suivre_commande(tests.id('A'), (select numero from la_commande), '20 000 001') ->> 'numero', (select numero from la_commande),
   'le client suit encore sa commande');

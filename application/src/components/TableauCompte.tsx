@@ -4,6 +4,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { Bouclier, Coeur, Coche, Fleche, Grille, Lot, Maison, Personne } from "./Icones";
 import { ResumeCommande, type CommandeMienne } from "./Compte";
 import type { Profil } from "./EspaceClient";
+import type { EtatFermee } from "@/lib/boutique-fermee";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
 import { telephoneLisible } from "@/lib/commande";
 import { t } from "@/lib/i18n";
@@ -113,7 +114,7 @@ function Sortie() {
 
 /* --- Le tableau de bord ------------------------------------------------------ */
 
-export function Accueil({ profil, commandes, erreur, reessayer, aller, motDePasse, attendu }: {
+export function Accueil({ profil, commandes, erreur, reessayer, aller, motDePasse, attendu, fermee = null }: {
   profil: Profil | null;
   commandes: CommandeMienne[] | null;
   erreur: boolean;
@@ -122,6 +123,8 @@ export function Accueil({ profil, commandes, erreur, reessayer, aller, motDePass
   motDePasse: boolean;
   /** Ce qui attend sa réponse, sous le bonjour (AttenduAuCompte). */
   attendu?: ReactNode;
+  /** La vitrine est fermée (lib/boutique-fermee.ts) : rien ne mène au catalogue. */
+  fermee?: EtatFermee | null;
 }) {
   const e = t.compte.espace;
   const client = profil?.client ?? null;
@@ -172,12 +175,12 @@ export function Accueil({ profil, commandes, erreur, reessayer, aller, motDePass
         ) : derniere ? (
           <a className="compte-carte compte-carte-lien" href="#commandes" data-statut={derniere.statut}
             onClick={(ev) => { ev.preventDefault(); aller("commandes"); }}>
-            <ResumeCommande c={derniere} />
+            <ResumeCommande c={derniere} fermee={fermee} />
           </a>
         ) : (
           <div className="compte-bloc-vide">
             <p>{t.compte.aucune}</p>
-            <a className="btn btn-primaire" href="/catalogue">{e.voirCatalogue}</a>
+            {fermee ? null : <a className="btn btn-primaire" href="/catalogue">{e.voirCatalogue}</a>}
           </div>
         )}
       </section>

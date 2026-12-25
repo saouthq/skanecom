@@ -37,7 +37,7 @@ import { creeTesteur } from "./testeur.mjs";
       (/partage/<photo>.jpg), un JPEG 1 200 × 630 gardé un an ; une vraie
       photo d'une autre boutique, un chemin qui remonte vers elle, une photo
       absente et un fichier qui n'est pas une image sont refusés.
-   9. Une boutique fermée puis suspendue (créée par ce parcours, base locale) :
+   9. Une boutique fermée puis suspendue (créée par ce parcours, base locale), ses clients gardent suivi et compte :
       sa page dit comment la joindre, et le suivi d'une commande passée
       (app/_fermee) ; puis elle est retirée.
   10. Les conseils (supabase/seed-conseils.sql, en lecture seule) : la liste
@@ -1011,12 +1011,12 @@ console.log("\n== 9. Une boutique fermée, puis suspendue : la joindre, suivre s
     verifie(/^[0-9a-f-]{36}$/.test(boutiqueId), `la boutique fermée est posée (${SLUG})`);
   });
 
-  await etape("toute adresse mène à sa page : la joindre, suivre sa commande", async () => {
+  await etape("toute adresse mène à sa page : la joindre, et ses deux portes", async () => {
     const reponse = await page.goto(`${F}/produit/une-piece`, { waitUntil: "networkidle" });
     verifie(reponse.status() === 404 && reponse.headers()["x-robots-tag"]?.includes("noindex"), `fermée : 404, jamais indexée (HTTP ${reponse.status()})`);
-    verifie((await page.locator("h1").innerText()) === "Atelier Nour est fermée", `le titre : « ${await page.locator("h1").innerText()} »`);
-    verifie((await page.locator("main").innerText()).includes("Celles déjà passées se suivent ici"), "une commande en cours : la page dit qu'elle se suit ici");
-    const contacts = page.locator(".contacts a");
+    verifie((await page.locator("h1").innerText()) === "Atelier Nour a fermé", `le titre : « ${await page.locator("h1").innerText()} »`);
+    verifie((await page.locator("main").innerText()).includes("Vos commandes déjà passées restent ici"), "ses commandes restent, c'est dit");
+    const contacts = page.locator("section .contacts a");
     verifie((await contacts.allInnerTexts()).join(" | ") === "Appeler le 71 340 200 | WhatsApp | bonjour@atelier-nour.exemple.tn", `de quoi la joindre : ${(await contacts.allInnerTexts()).join(" · ")}`);
     verifie(await page.locator('a[href="tel:+21671340200"]').count() === 1 && await page.locator('a[href="https://wa.me/21671340200"]').count() === 1,
       "le téléphone s'appelle d'un geste, le WhatsApp s'ouvre");
@@ -1025,48 +1025,59 @@ console.log("\n== 9. Une boutique fermée, puis suspendue : la joindre, suivre s
     t.couvre("GET", `/_fermee/${SLUG}`);
   });
 
-  await etape("le suivi : un mauvais téléphone, puis le bon", async () => {
-    await touche(page, page.getByLabel("Numéro de la commande"));
+  await etape("le suivi, comme avant : un mauvais téléphone, le bon, un message (alpha, clients N070)", async () => {
+    await touche(page, page.getByRole("link", { name: "Suivre ma commande" }));
+    await page.waitForURL(/\/suivi$/);
+    verifie(await page.getByRole("heading", { name: "Atelier Nour a fermé" }).count() === 1 && await page.locator('a[href="/catalogue"], a[href="/panier"]').count() === 0,
+      "la page dit qu'elle a fermé, et rien ne mène à acheter");
+    await touche(page, page.getByLabel("Numéro de commande"));
     await tape(page, NUMERO);
-    await touche(page, page.getByLabel("Téléphone de la commande"));
+    await touche(page, page.getByLabel("Téléphone"));
     await tape(page, "20 000 001");
     await touche(page, page.getByRole("button", { name: "Voir où elle en est" }));
-    await page.waitForLoadState("networkidle");
-    verifie((await page.locator("p.erreur[role=alert]").innerText()) === "Aucune commande ne correspond à ce numéro et à ce téléphone.", "un autre téléphone : aucune commande, c'est dit");
-    verifie(await page.getByLabel("Numéro de la commande").inputValue() === NUMERO, "le numéro saisi est gardé, pour corriger le téléphone");
-    await page.getByLabel("Téléphone de la commande").fill("");
-    await touche(page, page.getByLabel("Téléphone de la commande"));
+    verifie(await page.locator("[role=alert]").first().waitFor({ timeout: 8000 }).then(() => true, () => false), "un autre téléphone : aucune commande, c'est dit");
+    await page.getByLabel("Téléphone").fill("");
+    await touche(page, page.getByLabel("Téléphone"));
     await tape(page, lisible(TEL_CLIENTE));
     await touche(page, page.getByRole("button", { name: "Voir où elle en est" }));
-    await page.waitForLoadState("networkidle");
-    const bloc = page.locator("section[aria-labelledby=commande]");
-    const texte = (await bloc.innerText()).replace(/\s+/g, " ");
-    verifie(texte.includes(`Commande ${NUMERO}`) && texte.includes("Expédiée") && texte.includes("Aramex") && texte.includes("125,000 TND"),
-      `la commande se lit : « ${texte.slice(0, 180)} »`);
+    await page.getByText(NUMERO).first().waitFor({ timeout: 8000 });
+    const texte = (await page.locator("main").innerText()).replace(/\s+/g, " ");
+    verifie(texte.includes("la fermeture de la boutique ne l'arrête pas") && texte.includes("Aramex") && texte.includes("125,000"), `où elle en est, et ce qui l'attend : « ${texte.slice(0, 220)} »`);
     await capture(page, "cv-boutique-fermee-suivi");
-    t.couvre("POST", `/_fermee/${SLUG}`);
+    await touche(page, page.getByRole("button", { name: "Mon colis tarde, ou je l'ai manqué" }));
+    await page.getByRole("textbox").last().fill("Le colis est-il bien parti ?");
+    await touche(page, page.getByRole("button", { name: "Prévenir la boutique" }));
+    const recu = await attend(async () => sql(`select count(*) from public.commande_demandes where boutique_id = '${boutiqueId}' and genre = 'retard' and message = 'Le colis est-il bien parti ?'`) === "1", 8000);
+    verifie(recu, "son message arrive à la boutique");
   });
 
-  await etape("envoyé vide (à la main) : la page le dit, rien d'autre n'est accepté", async () => {
-    const r = await brut(HOTE_F, "POST", "/suivi", { entetes: { "content-type": "application/x-www-form-urlencoded" }, corps: "numero=&telephone=" });
-    const aide = r.texte.replace(/&#39;|&#x27;/g, "'");
-    verifie(r.status === 404 && aide.includes("Le numéro de la commande et le téléphone qui l'a passée sont attendus"),
-      `sans numéro ni téléphone : la phrase d'aide (HTTP ${r.status})`);
+  await etape("le compte s'ouvre ; commander, jamais", async () => {
+    await touche(page, page.getByRole("link", { name: "Mon compte" }));
+    await page.waitForURL(/\/compte/);
+    verifie(await page.getByRole("heading", { name: "Atelier Nour a fermé" }).count() === 1 && (await page.locator("main").innerText()).includes("si vous avez déjà commandé ici"),
+      "la connexion reste, et dit à qui part un code");
+    await capture(page, "cv-boutique-fermee-compte");
     const autre = await brut(HOTE_F, "POST", "/commande/passer", { entetes: { "content-type": "application/json" }, corps: "{}" });
-    verifie(autre.status === 404 && autre.texte.includes("Boutique fermée"), `une commande postée à une boutique fermée : refusée (HTTP ${autre.status})`);
+    verifie(autre.status === 404, `une commande postée à une boutique fermée : refusée (HTTP ${autre.status})`);
+    const panier = await page.goto(`${F}/panier`, { waitUntil: "networkidle" });
+    verifie(panier.status() === 404 && (await page.locator("h1").innerText()) === "Atelier Nour a fermé", "le panier mène à la page de fermeture");
   });
 
-  await etape("suspendue : momentanément fermée, 503, elle rouvre bientôt", async () => {
+  await etape("suspendue : fermée en ce moment, 503 ; pour fraude, SkanEcom et pas son numéro", async () => {
     sql(`update plateforme.boutiques set statut = 'suspendue' where id = '${boutiqueId}'`);
     // L'annuaire de la vitrine redemande une boutique non servie toutes les dix secondes.
     let r = null;
     const vu = await attend(async () => { r = await brut(HOTE_F, "GET", "/"); return r.status === 503; }, 25_000);
     verifie(vu && r.entetes["retry-after"] === "3600", `suspendue : 503, « revenez dans une heure » aux moteurs (retry-after ${r?.entetes["retry-after"]})`);
     const reponse = await page.goto(`${F}/`, { waitUntil: "networkidle" });
-    verifie(reponse.status() === 503 && (await page.locator("h1").innerText()) === "Atelier Nour est momentanément fermée"
-      && (await page.locator("main").innerText()).includes("Elle rouvre bientôt"), `« ${await page.locator("h1").innerText()} » — elle rouvre bientôt`);
-    verifie(await page.getByRole("button", { name: "Voir où elle en est" }).count() === 1, "le suivi reste proposé");
+    verifie(reponse.status() === 503 && (await page.locator("h1").innerText()) === "Atelier Nour est fermée en ce moment"
+      && !(await page.locator("main").innerText()).includes("rouvre bientôt"), `« ${await page.locator("h1").innerText()} » : elle ne promet pas de date`);
     await capture(page, "cv-boutique-suspendue");
+    sql(`update plateforme.boutiques set suspension_motif = 'securite' where id = '${boutiqueId}'`);
+    await page.goto(`${F}/`, { waitUntil: "networkidle" });
+    const fraude = await page.locator("main").innerText();
+    verifie(fraude.includes("Joindre SkanEcom") && fraude.includes("N'envoyez pas d'argent d'avance") && !fraude.includes("71 340 200"), "suspendue pour fraude : SkanEcom, une prudence, et pas le numéro de la boutique");
+    await capture(page, "cv-boutique-suspendue-fraude");
   });
 
   await etape("la boutique d'essai est retirée", async () => {

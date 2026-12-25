@@ -2207,6 +2207,55 @@ export const fr = {
     meConnecter: "Me connecter avec un code",
   },
 
+  /** La vitrine fermée, ce que ses clients gardent (lib/boutique-fermee.ts ; alpha, clients N070, console N106). */
+  fermee: {
+    titre: {
+      suspendue: (nom: string) => `${nom} est fermée en ce moment`,
+      fermee: (nom: string) => `${nom} a fermé`,
+      pause: (nom: string) => `${nom} fait une pause`,
+    },
+    achat: {
+      suspendue: "Elle ne prend pas de nouvelle commande.",
+      fermee: "Elle ne prend plus de commande.",
+      pause: "Son catalogue revient bientôt.",
+    },
+    reste: "Vos commandes déjà passées restent ici : vous les suivez, vous lui écrivez, et vous annulez ce qui peut encore l'être.",
+    /** Suspendue pour fraude : un fait, une prudence, et à qui parler. */
+    fraude: "SkanEcom, qui héberge cette boutique, l'a fermée le temps d'une vérification. N'envoyez pas d'argent d'avance pour une commande qui n'est pas arrivée.",
+    joindre: (nom: string) => `Joindre ${nom}`,
+    joindreSkanecom: "Joindre SkanEcom",
+    appeler: (numero: string) => `Appeler le ${numero}`,
+    whatsapp: "WhatsApp",
+    sansContact: "Elle n'a laissé ni numéro ni e-mail : écrivez-lui sous votre commande, elle reçoit votre message.",
+    sansContactFraude: "Écrivez votre message sous votre commande : il est gardé.",
+    suivre: "Suivre ma commande",
+    compte: "Mon compte",
+    navigation: "Vos commandes",
+    connexion: "Retrouver mes commandes",
+    /** Fermée pour de bon : un code ne part qu'à qui y a déjà commandé. */
+    code: "Un code part si vous avez déjà commandé ici avec ce numéro ou cet e-mail.",
+    /** À la place de « la boutique vous appelle », qui promettait pour elle. */
+    commande: {
+      recue: {
+        suspendue: "Pas encore confirmée. La boutique est fermée en ce moment : elle peut vous appeler plus tard que prévu.",
+        fermee: "Pas encore confirmée, et la boutique a fermé : sans nouvelle de sa part, ne l'attendez plus.",
+      },
+      confirmee: {
+        suspendue: "Confirmée, mais la boutique est fermée en ce moment : demandez-lui si elle part toujours.",
+        fermee: "Confirmée, mais la boutique a fermé depuis : demandez-lui si elle part toujours.",
+      },
+      expediee: {
+        suspendue: "En route : le colis est parti, la fermeture de la boutique ne l'arrête pas. Le livreur vous appelle avant de passer.",
+        fermee: "En route : le colis est parti, la fermeture de la boutique ne l'arrête pas. Le livreur vous appelle avant de passer.",
+      },
+      prete: {
+        suspendue: "Prête au magasin. La boutique est fermée en ce moment : appelez avant de venir.",
+        fermee: "Prête au magasin, mais la boutique a fermé : appelez avant de venir.",
+      },
+    } as Record<string, Partial<Record<string, string>>>,
+    dejaPayee: "Elle est déjà payée : si elle ne part pas, la boutique doit vous rembourser.",
+  },
+
   pages: {
     miseAJour: (date: string) => `Mise à jour le ${date}`,
     questionsAide: "Vous ne trouvez pas votre réponse ?",

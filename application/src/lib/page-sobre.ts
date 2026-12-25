@@ -24,6 +24,7 @@ a{color:inherit;text-underline-offset:3px}
 .bloc p:first-of-type{margin-top:0}
 .contacts{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.75rem}
 .contacts a{display:inline-flex;align-items:center;min-height:44px;padding:0 1rem;border:1px solid var(--trait);border-radius:999px;text-decoration:none;font-weight:500}
+nav.contacts{justify-content:center;margin-top:1.5rem}.contacts a.plein{background:var(--accent);border-color:var(--accent);color:var(--sur-accent)}
 label{display:block;margin-top:.875rem;font-size:.9rem;font-weight:500}
 input{display:block;width:100%;margin-top:.35rem;min-height:46px;padding:0 .875rem;border:1px solid var(--trait);border-radius:10px;background:var(--fond);color:var(--encre);font:inherit}
 input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--encre);outline-offset:2px}
