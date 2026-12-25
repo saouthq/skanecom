@@ -163,6 +163,8 @@ describe("lisBordereau : les numéros courts comptent, et rien ne se perd sans l
   });
   test("une ligne où un nombre reste sans être compris revient à l'écran, telle quelle", () => {
     expect(lisBordereau("KHE-2027-00030\n 36   Mohamed\t85,000 \nMerci", liste)).toEqual({ ...vide, trouves: ["KHE-2027-00030"], perdus: ["36 Mohamed 85,000"] });
+    // Des chiffres collés à des lettres : ni lus, ni passés sous silence.
+    expect(lisBordereau("KHE202700030\nx36", liste)).toEqual({ ...vide, perdus: ["KHE202700030", "x36"] });
   });
 });
 

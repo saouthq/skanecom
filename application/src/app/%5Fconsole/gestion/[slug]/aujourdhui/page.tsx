@@ -154,7 +154,6 @@ function ouverteDepuis(iso: string, maintenant: Date): string {
   return jour === JOUR_CLE.format(new Date(maintenant.getTime() - 86_400_000)) ? "hier" : JOUR_SEMAINE.format(new Date(iso));
 }
 
-/** « 35 min », « 2 h », « 3 jours » : depuis quand la plus ancienne attend. */
 /** « 19 h », « demain à 9 h » : quand rappeler celle qu'on vient d'essayer. */
 const HEURE = new Intl.DateTimeFormat("fr-FR", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Tunis" });
 const JOUR_CLE = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" });

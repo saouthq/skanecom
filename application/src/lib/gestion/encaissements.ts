@@ -195,7 +195,8 @@ export function lisBordereau(texte: string, liste: readonly string[]) {
     const lus = nombres.filter((n) => queDesNumeros || /^0\d{4,}$/.test(n));
     for (const n of lus) court(n, liste.filter((x) => rang(x) === Number(n)));
 
-    if (nombres.length && !entiers.length && !sansPrefixe && !lus.length) perdus.push(ligne.trim().replace(/\s+/g, " "));
+    // Des chiffres qu'on n'a pas su lire (« Colis 37 », « KHE202700031 ») : la ligne revient à l'écran.
+    if (/\d/.test(reste) && !entiers.length && !sansPrefixe && !lus.length) perdus.push(ligne.trim().replace(/\s+/g, " "));
   }
   return { trouves: [...trouves], courts: [...courts], inconnus: [...inconnus], ambigus: [...ambigus], perdus };
 }
