@@ -2693,8 +2693,9 @@ export const fr = {
     appelPrevu: (jour: string) => `Le ${jour}, la boutique a noté de vous rappeler.`,
     demande: {
       relance: (le: string) => `Le ${le}, vous avez relancé la boutique.`,
-      annulableDes: (moment: string) => `Sans réponse de sa part, vous pourrez annuler vous-même à partir du ${moment}.`,
-      annulableIci: "La boutique ne vous a pas répondu : vous pouvez l'annuler vous-même.",
+      // Sans compte (`seul` faux), l'annulation est une demande : la boutique rappelle avant (clients N062).
+      annulableDes: (moment: string, seul: boolean) => `Sans réponse de sa part, vous pourrez ${seul ? "annuler vous-même" : "demander l'annulation"} à partir du ${moment}.`,
+      annulableIci: (seul: boolean) => `La boutique ne vous a pas répondu : vous pouvez ${seul ? "l'annuler vous-même" : "demander l'annulation"}.`,
       non_recue: (le: string) => `Le ${le}, vous avez dit ne pas avoir reçu ce colis.`,
       retard: (le: string) => `Le ${le}, vous avez dit que ce colis tarde.`,
       echange: (piece: string, voulue: string | null, le: string) => `Le ${le}, vous avez demandé un échange : ${piece}${voulue ? `, contre ${voulue}` : ""}.`,
@@ -2719,7 +2720,7 @@ export const fr = {
       reponse: (boutique: string) => `Réponse ${deNom(boutique)}`,
     },
     dire: {
-      relance: { bouton: "La boutique tarde : la relancer", titre: "Relancer la boutique ?", texte: "Elle voit votre relance tout de suite, et vous appelle ou vous répond ici.", ensuite: "Sans réponse d'ici un jour, vous pourrez annuler vous-même.", mot: "Un mot pour la boutique", exemple: "J'attends votre appel depuis lundi, je réponds après 17 h…", envoyer: "Relancer la boutique" },
+      relance: { bouton: "La boutique tarde : la relancer", titre: "Relancer la boutique ?", texte: "Elle voit votre relance tout de suite, et vous appelle ou vous répond ici.", ensuite: (seul: boolean) => `Sans réponse d'ici un jour, vous pourrez ${seul ? "annuler vous-même" : "demander l'annulation"}.`, mot: "Un mot pour la boutique", exemple: "J'attends votre appel depuis lundi, je réponds après 17 h…", envoyer: "Relancer la boutique" },
       non_recue: { bouton: "Je n'ai pas reçu ce colis", titre: "Vous n'avez pas reçu ce colis ?", texte: "Dites-le à la boutique : elle verra avec le livreur.", mot: "Ce qu'il faut savoir", exemple: "Personne n'est passé, j'habite toujours à Gabès…", envoyer: "Prévenir la boutique" },
       retard: { bouton: "Mon colis tarde, ou je l'ai manqué", titre: "Votre colis tarde, ou vous étiez absent ?", texte: "Dites-le à la boutique : elle relancera le livreur, ou lui demandera de repasser.", mot: "Ce qu'il faut savoir", exemple: "Il est passé pendant mon absence ; je suis chez moi mardi après 14 h 30…", envoyer: "Prévenir la boutique" },
       /** Au suivi, la réponse ne se lit pas sous la commande (clients N062) : où elle arrivera. */

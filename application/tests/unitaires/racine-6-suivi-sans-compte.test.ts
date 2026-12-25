@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { effetDit, ouLaReponse, pourquoiPas, reponseFaite } from "@/lib/gestion/demandes-suivi";
+import { effetDit, ouLaReponse, phraseAnnulation, pourquoiPas, reponseFaite } from "@/lib/gestion/demandes-suivi";
 import { t } from "@/lib/i18n";
 import { contenuNotification } from "@/lib/notifications";
 import { phraseDemande, type DemandeDite } from "@/lib/suites";
@@ -33,6 +33,14 @@ describe("ce que l'équipe en lit", () => {
     expect(effetDit({ ok: true, total_millimes: 7000 })).toBe("Le total passe de 0,000 TND à 7,000 TND.");
     expect(effetDit({ ok: true, total_avant_millimes: 7000 })).toBe("Le total passe de 7,000 TND à 0,000 TND.");
     expect(pourquoiPas(undefined)).toStartWith("Elle ne s'applique pas telle quelle");
+  });
+  test("relancée sans réponse : il annule lui-même, ou le demande s'il n'a pas de compte", () => {
+    const relance = "2027-01-28T08:00:00Z";
+    const [avant, apres] = [new Date("2027-01-28T12:00:00Z"), new Date("2027-01-29T08:00:00Z")];
+    expect(phraseAnnulation(relance, true, avant)).toStartWith("Sans l'un ni l'autre, il pourra annuler lui-même ");
+    expect(phraseAnnulation(relance, true, apres)).toBe("Il peut maintenant annuler lui-même.");
+    expect(phraseAnnulation(relance, false, avant)).toStartWith("Sans l'un ni l'autre, il pourra demander l'annulation ");
+    expect(phraseAnnulation(relance, false, apres)).toBe("Il peut maintenant demander l'annulation.");
   });
   test("où le client lira la réponse : jamais un écran ou un e-mail qu'il n'a pas", () => {
     expect(ouLaReponse({ compte: true, courriel: true })).toBe("Il la lit sur sa commande, et la reçoit par e-mail.");

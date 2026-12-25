@@ -856,7 +856,7 @@ export default async function FicheCommande({
         ) : null}
         <DemandesClient demandes={demandes} action={action} peutRepondre={peut(role, CONFIRMER)} nomDe={nomDe} maintenant={maintenant}
           transporteur={f.transporteur} suivi={f.numero_suivi} echangeable={echangeable} auLivreur={auLivreur} telephone={f.contact.telephone} prenom={prenom}
-          aAppeler={aConfirmer} annuleSeul={aConfirmer && !(f.mode_paiement !== "cod" && f.statut_paiement === "paye") && !plusTard?.regle_millimes} />
+          aAppeler={aConfirmer} annulable={annulable} annuleSeul={aConfirmer && !(f.mode_paiement !== "cod" && f.statut_paiement === "paye") && !plusTard?.regle_millimes} />
         {fait ? (
           <p className="message message-succes bo-message" role="status">
             <span>

@@ -227,6 +227,11 @@ describe("courrielCommande — une demande de SAV qui avance (clients N050)", ()
     expect(c.texte).not.toContain("prise en charge");
   });
   test("deux gestes avant l'envoi : la dernière étape, tous les mots, chaque demande", () => {
+    // (chacune dit son étape : la première en charge, l'autre refusée, sans les confondre)
+    const deux = sav([{ ...d }, { ...d, sav: "SAV-00002", piece: "Rallonge", statut: "refusee", issue: "hors_garantie" }]).texte;
+    expect(deux).toMatch(/SAV-00001 : [^\n]*\n+Elle est prise en charge\. [^\n]*\n+Votre demande SAV-00002 : [^\n]*\n+Nous ne pouvons pas la prendre en charge : hors garantie/);
+    // Un mot écrit juste après la prise en charge : elle n'est pas « rouverte ».
+    expect(sav([{ ...d }, { ...d, avant: "en_cours", mot: "La pièce arrive jeudi." }]).sujet).toContain("est prise en charge");
     const c = sav([{ ...d, mot: "Un." }, { ...d, sav: "SAV-00002", piece: "Rallonge" }, { ...d, statut: "resolue", avant: "en_cours", issue: "echange", mot: "Deux." }]);
     expect(c.sujet).toContain("SAV-00001 est résolue");
     expect(c.texte).toContain("Votre demande SAV-00002 : Rallonge");

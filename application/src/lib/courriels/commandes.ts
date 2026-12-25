@@ -286,12 +286,16 @@ export function courrielCommande(m: Marque, e: CourrielDu, liens: { site: string
     // Deux gestes avant l'envoi : l'étape la plus récente de chaque demande, et tous les mots.
     const dernieres = detail.filter((d, i) => !detail.some((f, j) => j > i && f.sav === d.sav));
     const d = dernieres.at(-1) ?? {};
-    const avance = detail.some((f) => f.sav === d.sav && f.statut !== f.avant);
-    const etape = !avance ? "mot" : d.statut === "en_cours" && d.avant !== "nouvelle" ? "rouverte" : d.statut ?? "mot";
-    const issue = d.issue ? t.sav.issue[d.issue] ?? "" : "";
+    // Son dernier vrai pas : un mot écrit juste après la prise en charge ne la dit pas « rouverte ».
+    const etapeDe = (f: DetailCourriel) => {
+      const pas = detail.filter((g) => g.sav === f.sav && g.statut !== g.avant).at(-1);
+      return pas?.statut === "en_cours" && pas.avant !== "nouvelle" ? "rouverte" : pas?.statut ?? "mot";
+    };
+    const etape = etapeDe(d);
     return rendre(m, {
       sujet: x.sujet(d.sav ?? "", x.etapes[etape].court, marque), apercu: d.piece ?? "", titre: x.etapes[etape].titre,
-      paragraphes: [...dernieres.map((f) => x.demande(f.sav ?? "", f.piece ?? "", n)), x.etapes[etape].texte(issue)].filter(Boolean),
+      // Chacune avec son étape : l'une refusée et l'autre prise en charge ne se confondent pas.
+      paragraphes: dernieres.flatMap((f) => [x.demande(f.sav ?? "", f.piece ?? "", n), x.etapes[etapeDe(f)].texte(f.issue ? t.sav.issue[f.issue] ?? "" : "")]).filter(Boolean),
       ...commun, recapitulatif: undefined, encarts: mots(detail),
       ...(liens.site ? { bouton: { libelle: x.bouton, url: `${liens.site}/compte#mes-sav` } } : {}),
     });

@@ -1,7 +1,6 @@
 import { Icone } from "@/components/console/Icone";
-import { quandAVenir } from "@/lib/gestion/expiration";
 import { lienAppel, lienWhatsApp, quand, telephoneLisible } from "@/lib/gestion/libelles";
-import { effetDit, ouLaReponse, type EffetCorrection } from "@/lib/gestion/demandes-suivi";
+import { effetDit, ouLaReponse, phraseAnnulation, type EffetCorrection } from "@/lib/gestion/demandes-suivi";
 import { TITRE_SUJET, dejaPrevenu, pourquoiRien, recoitDesMessages, type EtatSujet, type Prevenir } from "@/lib/gestion/prevenir";
 
 /* ============================================================================
@@ -87,6 +86,8 @@ const EXEMPLE: Record<DemandeLue["genre"], string> = {
   a_annuler: "Je n'ai pas réussi à vous joindre : rappelez-nous pour que j'annule la commande.",
 };
 
+/** L'annulation demandée, et le colis parti entre-temps. */
+const tropTard = "La commande est déjà partie, ou prête au magasin : elle ne s'annule plus d'un geste. Dites-le au client.";
 /** Demandé au suivi sans compte : un geste l'applique, une fois le client rappelé (public.gestion_appliquer_demande). */
 const aAppliquer = (g: DemandeLue["genre"]) => g === "a_corriger" || g === "a_annuler";
 /** Un message, une correction : les lire suffit, y répondre est facultatif (public.gestion_demande_vue). */
@@ -112,17 +113,13 @@ export function CaseReponse({ id, courriel, compte = true, exemple, facultatif }
   );
 }
 
-/** Relancée, sans appel ni réponse un jour plus tard : le client annule lui-même (private.annulable_des). */
-function phraseAnnulation(relance: string, maintenant: Date): string {
-  const des = new Date(new Date(relance).getTime() + 86_400_000);
-  return des <= maintenant ? "Il peut maintenant annuler lui-même." : `Sans l'un ni l'autre, il pourra annuler lui-même ${quandAVenir(des.toISOString(), maintenant)}.`;
-}
-
 /** Ce que le client a dit de sa commande : en tête de la fiche tant qu'on ne lui a pas répondu. */
-export function DemandesClient({ demandes, action, peutRepondre, nomDe, maintenant, transporteur, suivi, echangeable, aAppeler, annuleSeul, auLivreur, telephone, prenom }: {
+export function DemandesClient({ demandes, action, peutRepondre, nomDe, maintenant, transporteur, suivi, echangeable, aAppeler, annuleSeul, annulable, auLivreur, telephone, prenom }: {
   demandes: DemandeLue[]; action: string; peutRepondre: boolean; nomDe: NomDe; maintenant: Date; transporteur: string | null; suivi: string | null; echangeable: boolean;
   /** Pas encore confirmée ; et rien de payé : relancé, le client annule lui-même un jour plus tard. */
   aAppeler: boolean; annuleSeul: boolean;
+  /** Pas encore partie : l'annulation demandée au suivi s'applique d'un geste. */
+  annulable: boolean;
   /** Livrée à domicile et pas encore partie : son message peut se recopier pour le livreur. */
   auLivreur: boolean;
   /** Celui de la commande : c'est lui qu'on rappelle avant d'appliquer ce qui vient du suivi. */
@@ -146,7 +143,7 @@ export function DemandesClient({ demandes, action, peutRepondre, nomDe, maintena
         {d.reponse ? <p className="bo-reponse"><b>Votre réponse</b> {d.reponse}</p> : null}
         {!d.traitee_le && aAppliquer(d.genre) ? (
           <p className="aide">
-            {d.effet ? <b>{effetDit(d.effet)} </b> : null}
+            {d.effet ? <b>{effetDit(d.effet)} </b> : d.genre === "a_annuler" && !annulable ? <b>{tropTard} </b> : null}
             Le numéro de la commande et un téléphone suffisent à l&apos;écrire, et d&apos;autres que {prenom} les connaissent : appelez le {telephoneLisible(telephone)} avant de changer quoi que ce soit.
           </p>
         ) : !d.traitee_le && d.voie === "suivi" ? (
@@ -159,7 +156,7 @@ export function DemandesClient({ demandes, action, peutRepondre, nomDe, maintena
             <input type="hidden" name="vue_le" value={d.cree_le} />
             {d.effet?.total_millimes !== undefined ? <input type="hidden" name="total" value={d.effet.total_millimes} /> : null}
             <a className="btn btn-primaire btn-petit" href={lienAppel(telephone)}><Icone nom="telephone" taille={14} /> Appeler {prenom}</a>
-            {d.effet?.ok === false ? null : (
+            {d.effet?.ok === false || (d.genre === "a_annuler" && !annulable) ? null : (
               <button type="submit" className="btn btn-second btn-petit"><Icone nom="coche" taille={14} /> {d.genre === "a_corriger" ? "Vérifié : appliquer la correction" : "Vérifié : annuler la commande"}</button>
             )}
           </form>
@@ -167,7 +164,7 @@ export function DemandesClient({ demandes, action, peutRepondre, nomDe, maintena
         {!d.traitee_le && d.genre === "relance" ? (
           <p className="aide">
             {aAppeler ? "Il attend toujours votre appel : appelez-le, ou répondez-lui ici." : "Sa commande est confirmée et n'est pas encore prête : dites-lui quand elle le sera."}
-            {annuleSeul ? ` ${phraseAnnulation(d.cree_le, maintenant)}` : ""}
+            {annuleSeul ? ` ${phraseAnnulation(d.cree_le, d.compte, maintenant)}` : ""}
           </p>
         ) : null}
         {!d.traitee_le && (d.genre === "non_recue" || d.genre === "retard") ? (

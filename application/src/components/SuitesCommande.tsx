@@ -26,6 +26,8 @@ export function LireSuites({ s, boutique, finie = false }: { s: SuitesClient; bo
   // Arrivée, ou annulée : où elle allait et à qui ne se redit plus ; les articles et le total, si.
   const changements = (s.changements ?? []).filter((c) => !finie || c.quoi === "articles");
   const demandes = s.demandes ?? [];
+  // Déjà demandée au suivi : on ne lui redit pas qu'il peut la demander.
+  const annulationDemandee = demandes.some((d) => d.genre === "a_annuler" && !d.traitee_le);
   if (!changements.length && !demandes.length && !s.facture && !s.appel_manque && !s.appel_prevu) return null;
   return (
     <div className="compte-suites">
@@ -33,7 +35,7 @@ export function LireSuites({ s, boutique, finie = false }: { s: SuitesClient; bo
       {s.facture ? <LireFacture f={s.facture} /> : null}
       {demandes.map((d, i) => (
         <div key={`d${i}`} className="compte-suite">
-          <p className="legende">{phraseDemande(d, s.annulable ? "ici" : s.annulable_des)}</p>
+          <p className="legende">{phraseDemande(d, annulationDemandee ? null : s.annulable ? "ici" : s.annulable_des, s.compte !== false)}</p>
           {d.genre === "message" && d.message ? <p className="compte-mot">« {d.message} »</p> : null}
           {d.reponse ? <ReponseBoutique texte={d.reponse} le={d.traitee_le} boutique={boutique} />
             : d.repondue ? <p>{t.suites.demande.repondue[s.reponse_ou ?? "boutique"]}</p> : null}
@@ -135,7 +137,7 @@ export function DireALaBoutique({ numero, telephone, lignes, s, surDemande, amor
   return (
     <form className="compte-dire-formulaire" aria-labelledby={`${id}-titre`} onSubmit={(e) => { e.preventDefault(); void dire(ouvert); }}>
       <p id={`${id}-titre`} className="compte-dire-titre">{f.titre}</p>
-      <p>{(s.reponse_ou ? x.auSuivi[ouvert]?.[s.reponse_ou] : undefined) ?? f.texte}{ouvert === "relance" && s.annulable_apres_relance && !s.annulable ? ` ${x.relance.ensuite}` : ""}</p>
+      <p>{(s.reponse_ou ? x.auSuivi[ouvert]?.[s.reponse_ou] : undefined) ?? f.texte}{ouvert === "relance" && s.annulable_apres_relance && !s.annulable ? ` ${x.relance.ensuite(s.compte !== false)}` : ""}</p>
       {ouvert === "echange" ? (
         <>
           {echangeables.length > 1 ? (

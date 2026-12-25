@@ -159,9 +159,13 @@ export default async function Merci({ params, searchParams }: {
   }
   const l = commande.livraison;
   // Tant que la boutique n'a pas confirmé, une faute se corrige ici même (N007, bêta H006) ; passé un jour, là où l'on prouve qui on est.
+  // Dans son compte, il la corrige lui-même ; au suivi, il le demande (clients N062).
+  const auCompte = cadre.reglages["compte.obligatoire"] !== false;
   const corriger = !commande.corrigeable ? null : discret ? (
     <p className="legende merci-corriger">
-      {t.corriger.uneFaute} <a className="lien-souligne" href={cadre.reglages["compte.obligatoire"] !== false ? "/compte#commandes" : "/suivi"}>{t.corriger.ouvrirSuivi}</a>
+      {t.corriger.uneFaute} <a className="lien-souligne" href={auCompte ? "/compte#commandes" : "/suivi"}>
+        {auCompte ? (retrait ? t.corriger.ouvrirNom : t.corriger.ouvrir) : retrait ? t.corriger.ouvrirNomSuivi : t.corriger.ouvrirSuivi}
+      </a>
     </p>
   ) : (
     <CorrigerApresAchat numero={commande.numero} retrait={retrait} adresse={champsDe({ nom: commande.contact.nom, telephone: commande.contact.telephone, recoit_nom: l.nom, recoit_telephone: l.telephone,

@@ -1,3 +1,4 @@
+import { quandAVenir } from "@/lib/gestion/expiration";
 import { formatePrix } from "@/lib/prix";
 
 /* ============================================================================
@@ -18,7 +19,7 @@ export type EffetCorrection = {
 const POURQUOI: Record<string, string> = {
   partie: "La commande est déjà partie : voyez la nouvelle adresse avec le livreur.",
   facturee: "Sa facture est déjà faite : elle ne se corrige plus ainsi.",
-  payee: "Elle est déjà payée, et la livraison à cette adresse n'a pas le même prix : voyez avec le client, puis corrigez-la vous-même.",
+  payee: "Elle est payée, ou se paie en ligne, et la livraison à cette adresse n'a pas le même prix : voyez avec le client, puis corrigez-la vous-même.",
   devis: "Elle vient d'un devis, au prix convenu, et cette adresse change les frais : voyez avec le client, puis corrigez-la vous-même.",
   echange: "C'est un échange, à retirer au magasin : il ne se fait pas livrer d'ici.",
   hors_zone: "Vous ne livrez pas ce gouvernorat.",
@@ -31,6 +32,14 @@ export function effetDit(e: EffetCorrection): string {
   if (e.inchangee) return "La commande porte déjà ce nom et cette adresse.";
   if (e.total_avant_millimes === e.total_millimes) return "Le total ne change pas.";
   return `Le total passe de ${formatePrix(e.total_avant_millimes ?? 0)} à ${formatePrix(e.total_millimes ?? 0)}.`;
+}
+
+/** Relancée, sans appel ni réponse un jour plus tard : le client l'annule lui-même (private.annulable_des) ;
+ *  sans compte, il le demande au suivi, et l'équipe le rappelle avant. */
+export function phraseAnnulation(relance: string, compte: boolean, maintenant: Date): string {
+  const des = new Date(new Date(relance).getTime() + 86_400_000);
+  const quoi = compte ? "annuler lui-même" : "demander l'annulation";
+  return des <= maintenant ? `Il peut maintenant ${quoi}.` : `Sans l'un ni l'autre, il pourra ${quoi} ${quandAVenir(des.toISOString(), maintenant)}.`;
 }
 
 /** Où le client lira la réponse : jamais un écran ou un e-mail promis à qui ne l'aura pas. */

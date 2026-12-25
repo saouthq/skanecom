@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { FERIES_FIXES, ecrisFermetures, estFerme, jourHegire, lisFermetures, periodeClaire, prochainesFetes } from "@/lib/jours";
 import { fenetreLivraison } from "@/lib/livraison";
+import { t } from "@/lib/i18n";
 import { motsDIci } from "@/lib/mots-dici";
 import { arretDeLEquipe, relancesDites } from "@/lib/console/attente";
 import { attendSonColis, boutiqueTarde, ditNonRecue, jourDit, momentDit, phraseChangement, phraseDemande, phraseEcartVersion, phraseFacture, phraseRendu, type DemandeDite } from "@/lib/suites";
@@ -56,6 +57,10 @@ describe("ce que le client lit sous sa commande", () => {
     const relance: DemandeDite = { genre: "relance", message: null, cree_le: "2027-01-04T08:00:00Z", traitee_le: null, issue: null, reponse: null, piece: null, voulue: null, echange: null };
     expect(phraseDemande(relance, "2027-01-05T08:05:00Z")).toBe("Le 4 janvier, vous avez relancé la boutique. Sans réponse de sa part, vous pourrez annuler vous-même à partir du 5 janvier à 9 h 05.");
     expect(phraseDemande(relance, "ici")).toBe("Le 4 janvier, vous avez relancé la boutique. La boutique ne vous a pas répondu : vous pouvez l'annuler vous-même.");
+    // Sans compte, il ne l'annule plus lui-même : il le demande (clients N062).
+    expect(phraseDemande(relance, "ici", false)).toBe("Le 4 janvier, vous avez relancé la boutique. La boutique ne vous a pas répondu : vous pouvez demander l'annulation.");
+    expect(phraseDemande(relance, "2027-01-05T08:05:00Z", false)).toEndWith("Sans réponse de sa part, vous pourrez demander l'annulation à partir du 5 janvier à 9 h 05.");
+    expect([t.suites.dire.relance.ensuite(true), t.suites.dire.relance.ensuite(false)]).toEqual(["Sans réponse d'ici un jour, vous pourrez annuler vous-même.", "Sans réponse d'ici un jour, vous pourrez demander l'annulation."]);
     expect(phraseDemande(relance)).toBe("Le 4 janvier, vous avez relancé la boutique. La boutique ne vous a pas encore répondu.");
     expect(phraseDemande({ ...relance, traitee_le: "2027-01-04T12:00:00Z" }, null)).toBe("Le 4 janvier, vous avez relancé la boutique.");
     expect(momentDit("2027-01-01T08:00:00Z")).toBe("1er janvier à 9 h");
