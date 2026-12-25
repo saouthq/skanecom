@@ -5,7 +5,7 @@ import { t } from "@/lib/i18n";
 import { previensEquipe } from "@/lib/prevenir-equipe";
 import { resteDe, type ReglementConvenu } from "@/lib/reglement";
 import { supabaseNavigateur } from "@/lib/supabase-navigateur";
-import { jourDit, momentDit, phraseChangement, phraseDemande, phraseEcartVersion, phraseFacture, type FactureDite, type GenreDemande, type SuitesClient } from "@/lib/suites";
+import { documentsOuvrables, jourDit, momentDit, phraseChangement, phraseDemande, phraseEcartVersion, phraseFacture, type FactureDite, type GenreDemande, type SuitesClient } from "@/lib/suites";
 
 /* ============================================================================
    CE QUI SUIT LA COMMANDE — sous « Mes commandes » et au suivi sans compte :
@@ -49,13 +49,13 @@ export function LireSuites({ s, boutique, finie = false }: { s: SuitesClient; bo
 function LireFacture({ f }: { f: FactureDite }) {
   const x = t.suites.facture;
   const documents = f.documents ?? [];
-  const liens = documents.filter((d) => d.jeton);
+  const liens = documentsOuvrables(f);
   return (
     <div className="compte-suite">
       <p className="legende">{phraseFacture(f)}{documents.length && !liens.length ? ` ${x.sansLien}` : ""}</p>
       {liens.length ? (
         <p className="compte-dire">
-          {liens.map((d) => <a key={d.numero} className="btn-lien" href={`/facture/${d.jeton}`}>{x.ouvrir(d.genre, liens.length > 1 ? d.numero : null)}</a>)}
+          {liens.map((d) => <a key={d.numero} className="btn-lien" href={`/facture/${d.jeton}`}>{x.ouvrir(d.genre, liens.length > 1 ? d.numero : null, d.annulee)}</a>)}
         </p>
       ) : null}
     </div>

@@ -22,6 +22,7 @@ const vraieBoutique = { ...(await import("@/lib/boutique")) };
 const vraiEnvoi = { ...(await import("@/lib/courriels/envoi")) };
 const vraiesPortes = { ...(await import("@/lib/console/portes")) };
 const { themeDeLaBoutique } = await import("@/lib/theme");
+const { t } = await import("@/lib/i18n");
 
 type Rpc = { nom: string; args: Record<string, unknown> };
 let rpcs: Rpc[] = [];
@@ -710,10 +711,20 @@ describe("ce qui suit la commande (…_demandes_client, …_client_prevenu, …_
     expect(texte.indexOf("Avant jeudi svp !")).toBeLessThan(texte.indexOf("12 rue de Marseille"));
     expect(courrielCommande(maymar, du("equipe_annulee", { note_client: "Avant jeudi svp !" }), liens).texte).not.toContain("Avant jeudi");
   });
-  test("la facture au nom d'une société, dite une fois la commande confirmée", () => {
+  test("la facture au nom d'une société, dite dès la commande reçue (alpha, clients N068)", () => {
     const facture = { societe: "Bâtiplus SARL", numero: null, remise_le: null };
     expect(courrielCommande(maymar, du("confirmee", { facture }), liens).texte).toContain("Facture demandée au nom de Bâtiplus SARL : la boutique vous la remet.");
-    expect(courrielCommande(maymar, du("recue", { facture }), liens).texte).not.toContain("Bâtiplus");
+    expect(courrielCommande(maymar, du("recue", { facture }), liens).texte).toContain("Facture demandée au nom de Bâtiplus SARL : la boutique vous la remet.");
+    expect(courrielCommande(maymar, du("annulee", { facture }), liens).texte).not.toContain("Bâtiplus");
+  });
+  test("la note qu'il a laissée lui est redite, à la réception et à la confirmation seulement (alpha, clients N068)", () => {
+    const lit = (ev: CourrielDu["evenement"]) => courrielCommande(maymar, du(ev, { note_client: "Je suis chez moi après 16 h.\n\nSonnez deux fois" }), liens).texte;
+    for (const ev of ["recue", "confirmee"] as const) expect(lit(ev)).toContain("Votre note :\nJe suis chez moi après 16 h.\nSonnez deux fois");
+    for (const ev of ["expediee", "livree", "annulee"] as const) expect(lit(ev)).not.toContain("après 16 h");
+  });
+  test("la date finit par un point, pas deux : « ven. 22 janv. » (alpha, clients N068)", () => {
+    expect(t.courriels.commande.prevue("entre le mer. 20 et le ven. 22 janv.")).toBe("Livraison prévue entre le mer. 20 et le ven. 22 janv.");
+    expect(t.courriels.commande.prevue("entre le mar. 4 et le jeu. 6 mai")).toBe("Livraison prévue entre le mar. 4 et le jeu. 6 mai.");
   });
   test("un échange se dit échange, à chaque étape, avec la pièce à rendre et rien à payer", () => {
     const e = { echange_de: "CMD-2026-00007", remise_millimes: 267000, total_millimes: 0, frais_livraison_millimes: 0, a_rendre: [{ nom: "Valise cabine", libelle: "Noir", quantite: 1 }, { nom: "Trousse", libelle: null, quantite: 2 }] };

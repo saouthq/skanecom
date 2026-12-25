@@ -173,7 +173,8 @@ function encarts(e: CourrielDu, site: string | null = null): NonNullable<Contenu
   if (e.evenement === "expediee" && !retrait && (c.transporteur || c.numero_suivi)) {
     sortie.push({ titre: tc().encartColis, lignes: [tc().colis(c.transporteur, c.numero_suivi)] });
   }
-  if (c.facture && ["confirmee", "expediee", "livree"].includes(e.evenement)) {
+  if (c.note_client && ["recue", "confirmee"].includes(e.evenement)) sortie.push({ titre: tc().encartVotreNote, lignes: c.note_client.split(/\n+/).filter((x) => x.trim()) });
+  if (c.facture && ["recue", "confirmee", "expediee", "livree"].includes(e.evenement)) {
     // Faite dans la boutique : elle s'ouvre par son lien.
     const jeton = c.facture.documents?.find((d) => d.numero === c.facture!.numero)?.jeton;
     const url = lienFacture(site, jeton ?? null);

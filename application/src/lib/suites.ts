@@ -99,6 +99,13 @@ export function phraseFacture(f: FactureDite): string {
   return f.remise_le ? x.remise(f.numero, f.societe, jourDit(f.remise_le)) : f.numero ? x.faite(f.numero, f.societe) : x.demandee(f.societe);
 }
 
+/** Ses documents qui s'ouvrent : la facture valable d'abord ; annulée, elle reste, après elle, et son lien le dit (alpha, clients N068). */
+export function documentsOuvrables(f: FactureDite): DocumentDit[] {
+  const liens = (f.documents ?? []).filter((d) => d.jeton);
+  const valable = (d: DocumentDit) => d.genre === "facture" && !d.annulee;
+  return [...liens.filter(valable), ...liens.filter((d) => !valable(d))];
+}
+
 /** « À vous rendre : 20,000 TND, en espèces, par le livreur. » ; remis, « Rendu : … ». */
 export function phraseRendu(r: RenduDit, retrait: boolean, fait: boolean): string {
   const x = t.suites.rendu;

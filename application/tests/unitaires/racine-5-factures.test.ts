@@ -3,8 +3,9 @@ import { readFileSync } from "node:fs";
 import { montantEnLettres, nombreEnLettres } from "@/lib/en-lettres";
 import { JETON_FACTURE, NUMERO_FACTURE, jourFacture, lienFacture, phrasePaiement, phraseRendu, sansTva, type ContenuFacture, type PaiementFacture } from "@/lib/factures";
 import { messageFacture } from "@/lib/gestion/factures";
+import { t } from "@/lib/i18n";
 import { cheminSansCle, pagePrivee } from "@/lib/page-privee";
-import { phraseFacture, type DocumentDit } from "@/lib/suites";
+import { documentsOuvrables, phraseFacture, type DocumentDit } from "@/lib/suites";
 
 /* La facture simple (migration …_facture_simple) : ce que la feuille, l'e-mail et le compte en disent. */
 const clair = (x: string | null) => (x ?? "").replace(/[\u00a0\u202f]/g, " ");
@@ -145,6 +146,12 @@ describe("ce que le client en lit sur sa commande", () => {
     const documents = [doc({ annulee: true }), doc({ numero: "AV-2026-0001", genre: "avoir" })];
     expect(phraseFacture({ societe: "Bâtiplus SARL", numero: "F-12", remise_le: null, documents })).toBe("Facture n° F-12, au nom de Bâtiplus SARL : la boutique vous la remet.");
     expect(phraseFacture({ societe: null, numero: "F-12", remise_le: null, documents })).toBe("Facture F-12.");
+  });
+  test("la facture valable d'abord ; l'annulée reste, et son lien le dit (alpha, clients N068)", () => {
+    const documents = [doc({ numero: "FA-2027-0004", annulee: true }), doc({ numero: "AV-2027-0003", genre: "avoir" }), doc({ numero: "FA-2027-0005" }), doc({ numero: "FA-2027-0009", jeton: undefined })];
+    const ordre = documentsOuvrables({ societe: null, numero: "FA-2027-0005", remise_le: null, documents });
+    expect(ordre.map((d) => t.suites.facture.ouvrir(d.genre, d.numero, d.annulee))).toEqual(["Ouvrir la facture FA-2027-0005", "Ouvrir la facture FA-2027-0004 (annulée)", "Ouvrir l'avoir AV-2027-0003"]);
+    expect(documentsOuvrables({ societe: "Bâtiplus SARL", numero: null, remise_le: null })).toEqual([]);
   });
   test("ni société, ni document : rien à dire", () => {
     expect(phraseFacture({ societe: null, numero: null, remise_le: null })).toBe("");

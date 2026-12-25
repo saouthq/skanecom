@@ -2527,9 +2527,12 @@ export const fr = {
         aVousRendre: "À vous rendre",
         rendu: "Rendu",
       },
-      prevue: (fenetre: string) => `Livraison prévue ${fenetre}.`,
+      /** « le ven. 22 janv. » finit déjà par un point (alpha, clients N068). */
+      prevue: (fenetre: string) => `Livraison prévue ${fenetre.replace(/\.$/, "")}.`,
       encartFacture: "Votre facture",
       encartNote: "La note du client",
+      /** Au client : ce qu'il a écrit en commandant, redit tel quel. */
+      encartVotreNote: "Votre note",
       equipeCorrigee: {
         sujet: (numero: string) => `Commande ${numero} : adresse corrigée par le client`,
         apercu: (qui: string) => `${qui} a corrigé son nom ou son adresse avant votre appel.`,
@@ -2660,7 +2663,8 @@ export const fr = {
       /** Faite dans la boutique (migration …_facture_simple) : elle s'ouvre par son lien. */
       prete: (numero: string, societe: string | null) => `Facture ${numero}${societe ? `, au nom ${deNom(societe)}` : ""}.`,
       annulee: (numero: string) => `La facture ${numero} est annulée par un avoir.`,
-      ouvrir: (genre: "facture" | "avoir", numero: string | null) => `${genre === "avoir" ? "Ouvrir l'avoir" : "Ouvrir la facture"}${numero ? ` ${numero}` : ""}`,
+      ouvrir: (genre: "facture" | "avoir", numero: string | null, annulee = false) =>
+        `${genre === "avoir" ? "Ouvrir l'avoir" : "Ouvrir la facture"}${numero ? ` ${numero}` : ""}${annulee ? " (annulée)" : ""}`,
       /** Au suivi sans compte : elle porte une adresse et un matricule, son lien ne s'y lit pas. */
       sansLien: "Elle se lit dans votre compte ; sinon, demandez son lien à la boutique.",
     },
