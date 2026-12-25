@@ -165,7 +165,7 @@ export default async function EncaissementsPage({
             <p className="tb-detail">
               {seulOnDoit ? "à déduire de leurs prochains colis" : colis ? `${colis} colis livré${colis > 1 ? "s" : ""}, pas encore reversé${colis > 1 ? "s" : ""}` : manque ? "tous les colis sont reversés" : "tout est reversé"}
               {colis && plusAncien >= 1 ? ` · le plus ancien il y a ${plusAncien} j` : ""}
-              {onDoit && !seulOnDoit ? <><br />et vous devez {formateMontant(onDoit)} à un autre livreur</> : null}
+              {onDoit && !seulOnDoit ? <><br />et vous devez {formateMontant(onDoit)} à {e.a_recevoir.length - doivent.length > 1 ? "d'autres livreurs" : "un autre livreur"}</> : null}
               {manque ? <><br /><b className="ec-retard"><a href="#t-versements">{colis ? "dont " : ""}{formateMontant(manque)}{colis ? " qui manquent" : " manquent"} sur {e.manque!.nombre > 1 ? `${e.manque!.nombre} versements` : "un versement"}</a></b></> : null}
             </p>
           </article>

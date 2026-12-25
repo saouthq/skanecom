@@ -2,20 +2,22 @@
 
 import { useId, useState } from "react";
 import { Icone } from "./Icone";
-import { ditMoisCorrige, ditMoisDeLivraison, type JourDeLivraison } from "@/lib/gestion/livree-le";
+import { ditDepart, ditMoisCorrige, ditMoisDeLivraison, type JourDeLivraison } from "@/lib/gestion/livree-le";
 
 /* ============================================================================
    « LIVRÉE LE » — le jour où le client l'a eue (…_livree_le.sql ; alpha,
    Mourad N088 : livrée le 30 janvier, cliquée le 1er février, la vente et sa
    TVA tombaient en février). Aujourd'hui est proposé : le plus souvent, un
-   seul geste comme avant. Un mois déjà fini se dit avant de valider.
+   seul geste comme avant. Un mois déjà fini se dit avant de valider ; un
+   départ noté plus tard que la livraison aussi, puisqu'il recule avec elle.
 
    Le champ : livree_le. Sans script, il s'envoie tel quel ; la base tient les
    mêmes bornes.
    ========================================================================== */
-export function LivreeLe({ min, max, retrait = false, nombre = 1, formulaire }: {
-  /** Le jour du départ ; rien pour un lot (la base laisse de côté un colis parti après). */
+export function LivreeLe({ min, partie, max, retrait = false, nombre = 1, formulaire }: {
+  /** Le jour de la commande, et celui où son départ est noté ; rien pour un lot (la base laisse de côté un colis parti après). */
   min?: string;
+  partie?: string;
   /** Aujourd'hui, à Tunis. */
   max: string;
   retrait?: boolean;
@@ -25,7 +27,7 @@ export function LivreeLe({ min, max, retrait = false, nombre = 1, formulaire }: 
 }) {
   const id = useId();
   const [jour, setJour] = useState(max);
-  const phrase = ditMoisDeLivraison(jour, max, nombre);
+  const phrase = [min ? ditDepart(jour, { min, max, partie }, retrait) : null, ditMoisDeLivraison(jour, max, nombre, min)].filter(Boolean).join(" ");
   return (
     <div className="jl">
       <div className="champ jl-champ">
@@ -39,11 +41,11 @@ export function LivreeLe({ min, max, retrait = false, nombre = 1, formulaire }: 
 }
 
 /** Notée le mauvais jour : il se corrige, tant que la facture qui le porte n'est pas faite. */
-export function CorrigerLivreeLe({ action, statut, jour, retrait }: { action: string; statut: string; jour: JourDeLivraison; retrait: boolean }) {
+export function CorrigerLivreeLe({ action, statut, jour, aujourdhui, retrait }: { action: string; statut: string; jour: JourDeLivraison; aujourdhui: string; retrait: boolean }) {
   const id = useId();
   const avant = jour.le ?? jour.max;
   const [choisi, setChoisi] = useState(avant);
-  const phrase = ditMoisCorrige(avant, choisi, jour.max);
+  const phrase = [ditDepart(choisi, jour, retrait), ditMoisCorrige(avant, choisi, jour, aujourdhui)].filter(Boolean).join(" ");
   return (
     <details className="bo-pli" id="jour-livraison">
       <summary><Icone nom="calendrier" /> Corriger le jour {retrait ? "du retrait" : "de la livraison"} <Icone nom="bas" className="bo-pli-chevron" /></summary>

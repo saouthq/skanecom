@@ -113,6 +113,8 @@ describe("ce que la facture dit du paiement", () => {
     expect(bas(`Merci de votre confiance. ${RIB}`, { paye: true })).toBe("Merci de votre confiance.");
     expect(bas("Exonérée de TVA. Paiement à 30 jours.\nÀ régler à M. Khelil.\nÀ bientôt !", { paye: true })).toBe("Exonérée de TVA. À bientôt !");
     for (const x of ["TVA payée par virement au Trésor.", "Tout retard de paiement par chèque est facturé.", "Nos conditions de paiement sont affichées au magasin.", "Paiements comptants acceptés."]) expect(bas(x, { paye: true })).toBe(x);
+    // Comment la boutique rend l'argent : ça ne sert qu'une fois payée.
+    for (const x of ["Les remboursements se font par virement sous 14 jours.", "Article remboursé par chèque.", "Garantie 1 an : gardez le reçu du chèque."]) expect(bas(`${RIB} ${x}`, { paye: true })).toBe(x);
     expect(bas("  ", { paye: true })).toBeNull();
     expect(bas(null, {})).toBeNull();
   });

@@ -24,8 +24,9 @@ export function VersementRecu({ v, slug, action, saisit, aujourdhui, nomDe }: {
   const manque = v.manque_millimes ?? 0;
   const nom = nomTransporteur(v.transporteur);
   const nonDits = (v.frais_colis_millimes ?? null) === null && !v.autres_frais_millimes;
-  // Ses frais dits plus tard entrent au mois du versement ; jamais notés, ce qu'il a retenu y comptait déjà.
-  const fini = nonDits ? null : moisFini(v.recu_le, aujourdhui);
+  // Ses frais dits plus tard entrent au mois du versement. Jamais notés, tout ce qu'il a retenu y comptait déjà : n'en dire
+  // qu'une partie en sort le reste, qui devient ce qu'il vous doit.
+  const fini = moisFini(v.recu_le, aujourdhui);
   return (
     <li className="ec-versement" data-annule={v.annule_le ? "" : undefined}>
       <div className="ec-versement-tete">
@@ -87,7 +88,8 @@ export function VersementRecu({ v, slug, action, saisit, aujourdhui, nomDe }: {
               <input id={`raison-${v.id}`} name="raison" maxLength={120} required placeholder={nonDits ? "ses frais par colis" : "retour d'un colis refusé"} />
             </div>
             <button type="submit" className="btn btn-second">Compter en frais</button>
-            {fini ? <p className="aide">Ils comptent au mois du versement, {fini} : « Ce que les livreurs ont gardé » y change.</p> : null}
+            {nonDits ? <p className="aide">Moins que ça ? Le reste devient « Il manque »{fini ? <>, et sort de « Ce que les livreurs ont gardé » de {fini}</> : null}.</p>
+              : fini ? <p className="aide">Ils comptent au mois du versement, {fini} : « Ce que les livreurs ont gardé » y change.</p> : null}
           </form>
         </details>
       ) : null}

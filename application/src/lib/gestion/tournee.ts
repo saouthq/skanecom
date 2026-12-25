@@ -157,6 +157,6 @@ export function bilanLot({ fait, n, ignorees, attendent, partis, recevoir }: { f
     fait_,
     cote.length ? `Laissée${cote.length > 1 ? "s" : ""} de côté (elle${cote.length > 1 ? "s avaient" : " avait"} bougé entre-temps, ou ne v${cote.length > 1 ? "ont" : "a"} pas au livreur) : ${cote.join(", ")}.` : null,
     pieces.length ? `Pas partie${pieces.length > 1 ? "s" : ""}, des pièces sont encore dans un autre magasin : ${pieces.join(", ")}.` : null,
-    apres.length ? `Toujours en route, partie${apres.length > 1 ? "s" : ""} après le jour choisi : ${apres.join(", ")}.` : null,
+    apres.length ? `Toujours en route, partie${apres.length > 1 ? "s" : ""} après le jour choisi : ${apres.join(", ")}. Un départ noté en retard se corrige depuis ${apres.length > 1 ? "leur" : "sa"} fiche.` : null,
   ].filter(Boolean).join(" ");
 }

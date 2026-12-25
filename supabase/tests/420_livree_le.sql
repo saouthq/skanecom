@@ -4,7 +4,7 @@
 begin;
 \ir outils.psql
 
-select plan(41);
+select plan(52);
 
 create function tests.indice(p_sql text) returns text
 language plpgsql as $$
@@ -42,7 +42,8 @@ end $$;
 select tests.connecte('proprio_a');
 select public.mouvement_stock(tests.id('A'), tests.id('variante_a'), 100, 'reception', 'Pour le jeu d''essai');
 reset role;
-select pg_temp.partie('a', 10), pg_temp.partie('b', 10), pg_temp.partie('c', 10), pg_temp.partie('d', 2), pg_temp.partie('pro', 10, 'domicile', 30), pg_temp.partie('retrait', 10, 'retrait'), pg_temp.partie('e', 10), pg_temp.partie('f', 10);
+select pg_temp.partie('a', 10), pg_temp.partie('b', 10), pg_temp.partie('c', 10), pg_temp.partie('d', 2), pg_temp.partie('pro', 10, 'domicile', 30), pg_temp.partie('retrait', 10, 'retrait'), pg_temp.partie('e', 10), pg_temp.partie('f', 10),
+  pg_temp.partie('tard', 6), pg_temp.partie('tard2', 6), pg_temp.partie('comptoir', 6, 'retrait');
 create function tests.aujourdhui_dit() returns text language sql security definer as $$ select private.jour_dit(private.jour_tunis()) $$;
 grant execute on all functions in schema tests to anon, authenticated, service_role;
 
@@ -50,10 +51,10 @@ grant execute on all functions in schema tests to anon, authenticated, service_r
 -- Une à une
 -- ---------------------------------------------------------------------
 select tests.connecte('prepa_a');
-select is(public.gestion_commande(tests.id('A'), tests.num('a')) -> 'jour_livraison', jsonb_build_object('min', tests.jour(10), 'max', tests.jour(0)),
-  'la fiche connaît les bornes du champ : du départ à aujourd''hui');
+select is(public.gestion_commande(tests.id('A'), tests.num('a')) -> 'jour_livraison', jsonb_build_object('min', tests.jour(11), 'max', tests.jour(0), 'partie', tests.jour(10)),
+  'la fiche connaît les bornes du champ : de la commande à aujourd''hui, et le jour de son départ');
 select is(tests.indice(format($$ select public.gestion_livrer(tests.id('A'), %L, 'expediee', %L) $$, tests.num('a'), tests.jour(-1))), 'jour', 'demain : refusé, une livraison ne se note pas d''avance');
-select is(tests.indice(format($$ select public.gestion_livrer(tests.id('A'), %L, 'expediee', %L) $$, tests.num('a'), tests.jour(11))), 'jour', 'avant le départ du colis : refusé');
+select is(tests.indice(format($$ select public.gestion_livrer(tests.id('A'), %L, 'expediee', %L) $$, tests.num('a'), tests.jour(12))), 'jour', 'avant la commande : refusé');
 select is((tests.cmd('a')).statut::text, 'expediee', '… et rien n''a bougé');
 select lives_ok(format($$ select public.gestion_livrer(tests.id('A'), %L, 'expediee', %L) $$, tests.num('a'), tests.jour(5)), 'livrée il y a cinq jours, notée aujourd''hui');
 select is(tests.le('a'), tests.jour(5), 'elle porte le jour de la livraison');
@@ -65,6 +66,19 @@ select is((tests.cmd('b')).livree_at, (tests.cmd('b')).expediee_at, 'partie à 1
 select lives_ok(format($$ select public.gestion_livrer(tests.id('A'), %L, 'expediee') $$, tests.num('c')), 'sans rien dire : aujourd''hui');
 select is((tests.cmd('c')).livree_at, now(), '… à l''instant');
 select is(tests.mot('c'), null, '… et rien de plus dans l''historique');
+
+-- Livrée samedi sans rien noter ; lundi, « Expédiée » puis « Livrée ». Le départ aussi a été noté en retard.
+reset role;
+update public.commandes set confirmee_at = now(), expediee_at = now() where id in (tests.id('tard'), tests.id('tard2'), tests.id('comptoir'));
+select tests.connecte('prepa_a');
+select is(public.gestion_commande(tests.id('A'), tests.num('tard')) -> 'jour_livraison', jsonb_build_object('min', tests.jour(7), 'max', tests.jour(0), 'partie', tests.jour(0)),
+  'partie notée aujourd''hui, commandée il y a sept jours : la fiche connaît les deux');
+select lives_ok(format($$ select public.gestion_livrer(tests.id('A'), %L, 'expediee', %L) $$, tests.num('tard'), tests.jour(3)), 'livrée il y a trois jours, son départ noté aujourd''hui');
+select is(tests.le('tard'), tests.jour(3), 'la vente compte au jour de la livraison');
+select ok((select c.expediee_at = c.livree_at and c.confirmee_at = c.livree_at and c.created_at < c.confirmee_at from tests.cmd('tard') c), '… le départ et la confirmation reculent avec elle, jamais avant la commande');
+select is((select count(*)::integer from public.commande_evenements where commande_id = tests.id('tard') and created_at < now() - interval '1 hour'), 0, '… et l''historique garde les moments des clics');
+select lives_ok(format($$ select public.gestion_livrer(tests.id('A'), %L, 'expediee', %L) $$, tests.num('comptoir'), tests.jour(7)), 'au comptoir : retirée le jour même de la commande, confirmée et prête notées aujourd''hui');
+select is((tests.cmd('comptoir')).livree_at, (tests.cmd('comptoir')).created_at, '… commandée à 15 h : jamais retirée avant');
 
 -- L'échéance du compte pro se compte du jour de la livraison.
 select lives_ok(format($$ select public.gestion_livrer(tests.id('A'), %L, 'expediee', %L) $$, tests.num('pro'), tests.jour(4)), 'un compte pro à 30 jours, livré il y a quatre jours');
@@ -83,6 +97,7 @@ select is(tests.indice(format($$ select public.gestion_livrer_lot(tests.id('A'),
 select is((select jsonb_build_object('faites', r -> 'faites', 'partis_apres', r -> 'partis_apres') from public.gestion_livrer_lot(tests.id('A'), array[tests.num('d'), tests.num('e')], tests.jour(4)) r),
   jsonb_build_object('faites', jsonb_build_array(tests.num('e')), 'partis_apres', jsonb_build_array(tests.num('d'))), 'le lot : celui qui est parti après ce jour-là est nommé, pas marqué');
 select is(tests.le('e'), tests.jour(4), '… l''autre porte le jour choisi');
+select is(public.gestion_livrer_lot(tests.id('A'), array[tests.num('tard2')], tests.jour(3)) -> 'partis_apres', jsonb_build_array(tests.num('tard2')), '… un départ noté aujourd''hui ne recule pas par lot : il est nommé, et se corrige depuis sa fiche');
 select is(jsonb_array_length(public.gestion_livrer_lot(tests.id('A'), array[tests.num('d')]) -> 'faites'), 1, 'sans jour : aujourd''hui, comme avant');
 
 -- ---------------------------------------------------------------------
@@ -97,7 +112,10 @@ reset role;
 select results_eq($$ select avant, apres from plateforme.journal_audit where boutique_id = tests.id('A') and action = 'commande.jour_livraison' $$,
   $$ values (jsonb_build_object('livree_le', tests.jour(4)), jsonb_build_object('livree_le', tests.jour(8))) $$, '… et le journal de la boutique garde qui l''a changé');
 select tests.connecte('proprio_a');
-select is(tests.indice(format($$ select public.gestion_corriger_livraison(tests.id('A'), %L, %L) $$, tests.num('pro'), tests.jour(11))), 'jour', 'pas avant le départ');
+select is(tests.indice(format($$ select public.gestion_corriger_livraison(tests.id('A'), %L, %L) $$, tests.num('pro'), tests.jour(12))), 'jour', 'pas avant la commande');
+select lives_ok(format($$ select public.gestion_livrer(tests.id('A'), %L, 'expediee') $$, tests.num('tard2')), 'livrée d''un clic, au jour du clic : le mauvais mois');
+select lives_ok(format($$ select public.gestion_corriger_livraison(tests.id('A'), %L, %L) $$, tests.num('tard2'), tests.jour(3)), '… elle se corrige, même avant le départ noté');
+select ok((select c.expediee_at = c.livree_at and c.confirmee_at = c.livree_at and c.cloturee_at = c.livree_at from tests.cmd('tard2') c) and tests.le('tard2') = tests.jour(3), '… et son départ recule aussi');
 select is(tests.indice(format($$ select public.gestion_corriger_livraison(tests.id('A'), %L, %L) $$, tests.num('pro'), tests.jour(-1))), 'jour', 'pas demain');
 select is(tests.indice(format($$ select public.gestion_corriger_livraison(tests.id('A'), %L, null) $$, tests.num('pro'))), 'jour', 'pas sans jour');
 select lives_ok(format($$ select public.gestion_corriger_livraison(tests.id('A'), %L, %L) $$, tests.num('pro'), tests.jour(8)), 'le même jour : rien à faire');

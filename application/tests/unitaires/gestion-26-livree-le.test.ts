@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ditMoisCorrige, ditMoisDeLivraison, jourSeul, moisFini } from "@/lib/gestion/livree-le";
+import { ditDepart, ditMoisCorrige, ditMoisDeLivraison, jourSeul, moisFini } from "@/lib/gestion/livree-le";
 
 // « Livrée le » (…_livree_le ; alpha, Mourad N088).
 describe("le jour de la livraison", () => {
@@ -16,14 +16,34 @@ describe("le jour de la livraison", () => {
     expect(ditMoisDeLivraison("2027-01-30", LE)).toBe("Janvier 2027 est fini : cette vente y comptera, avec sa TVA et sa marge. Si votre comptable a déjà ce mois, prévenez-le.");
     expect(ditMoisDeLivraison("2027-01-30", LE, 3)).toContain("ces ventes y compteront, avec leur TVA et leur marge");
     expect(ditMoisDeLivraison(LE, LE)).toBeNull();
+    // Hors des bornes : le navigateur ou la base refusera, l'écran ne promet rien.
+    expect(ditMoisDeLivraison("2027-01-20", LE, 1, "2027-01-28")).toBeNull();
+    expect(ditMoisDeLivraison("2027-01-28", LE, 1, "2027-01-28")).toStartWith("Janvier 2027 est fini");
+  });
+
+  // Livrée le samedi, « Expédiée » et « Livrée » cliquées le lundi : le départ aussi a été noté en retard.
+  test("avant le départ noté : il recule aussi, et ça se dit avant de valider", () => {
+    const bornes = { min: "2027-01-28", max: LE, partie: LE }, vu = new Date("2027-02-01T09:00:00Z");
+    expect(ditDepart("2027-01-30", bornes, false, vu)).toBe("Son départ est noté le 1er février : il passera aussi au 30 janvier.");
+    expect(ditDepart("2027-01-30", bornes, true, vu)).toBe("Sa confirmation est notée le 1er février : elle passera aussi au 30 janvier.");
+    expect(ditDepart(LE, bornes, false, vu)).toBeNull();
+    expect(ditDepart("2027-01-27", bornes, false, vu)).toBeNull();
+    expect(ditDepart("2027-01-30", { min: "2027-01-28", max: LE }, false, vu)).toBeNull();
+    expect(ditDepart("", bornes, false, vu)).toBeNull();
   });
 
   test("corrigée : la vente quitte un mois pour un autre, ou change seulement de jour", () => {
-    expect(ditMoisCorrige("2027-02-01", "2027-01-30", LE)).toBe("La vente passe de février 2027 à janvier 2027, avec sa TVA et sa marge. Janvier 2027 est fini, et ses chiffres changent. Si votre comptable a déjà ce mois, prévenez-le.");
-    expect(ditMoisCorrige("2027-01-30", "2027-02-01", LE)).toContain("La vente passe de janvier 2027 à février 2027");
-    expect(ditMoisCorrige("2027-01-30", "2027-01-28", LE)).toBeNull();
-    expect(ditMoisCorrige("2026-12-31", "2027-01-02", "2027-02-01")).toContain("Ces deux mois sont finis");
-    expect(ditMoisCorrige("2027-01-30", "", LE)).toBeNull();
+    const J = { min: "2026-12-30", max: LE };
+    expect(ditMoisCorrige("2027-02-01", "2027-01-30", J, LE)).toBe("La vente passe de février 2027 à janvier 2027, avec sa TVA et sa marge. Janvier 2027 est fini, et ses chiffres changent. Si votre comptable a déjà ce mois, prévenez-le.");
+    expect(ditMoisCorrige("2027-01-30", "2027-02-01", J, LE)).toContain("La vente passe de janvier 2027 à février 2027");
+    expect(ditMoisCorrige("2027-01-30", "2027-01-28", J, LE)).toBeNull();
+    expect(ditMoisCorrige("2026-12-31", "2027-01-02", J, LE)).toContain("Ces deux mois sont finis");
+    expect(ditMoisCorrige("2027-01-30", "", J, LE)).toBeNull();
+    // En tapant l'année : « La vente passe de février à avril. . est fini ».
+    expect(ditMoisCorrige("2027-02-01", "2027-04-30", J, LE)).toBeNull();
+    expect(ditMoisCorrige("2027-02-01", "2026-11-30", J, LE)).toBeNull();
+    // Le livreur a rendu son argent le 3 février : la borne est là, mais on est en mars, et février aussi est fini.
+    expect(ditMoisCorrige("2027-02-02", "2027-01-30", { min: "2027-01-28", max: "2027-02-03" }, "2027-03-02")).toContain("Ces deux mois sont finis");
   });
 
   test("notée après coup, l'heure n'est pas connue : le jour seul", () => {
@@ -32,5 +52,6 @@ describe("le jour de la livraison", () => {
     expect(jourSeul("2027-01-30T14:12:03Z", "2027-01-30T14:12:03Z", maintenant)).toBe("le 30 janvier"); // l'heure du départ
     expect(jourSeul("2027-02-01T08:15:00Z", "2027-01-29T08:00:00Z", maintenant)).toBeNull();
     expect(jourSeul("2027-02-01T08:15:00Z", null, maintenant)).toBeNull();
+    expect(jourSeul("2027-01-30T14:12:03Z", "2027-01-30T14:12:03.000Z", maintenant)).toBe("le 30 janvier"); // un départ qui recule prend l'heure de la livraison
   });
 });

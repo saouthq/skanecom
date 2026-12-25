@@ -793,7 +793,7 @@ export default async function FicheCommande({
             </span>
             <span className="bo-progression-texte">
               <span>{e.libelle}</span>
-              {e.quand ? <span className="discret">{(e.cle === "livree" && !f.sur_place ? jourSeul(e.quand, f.expediee_le, maintenant) : null) ?? quand(e.quand, maintenant)}</span>
+              {e.quand ? <span className="discret">{(f.sur_place || e.cle === "recue" ? null : jourSeul(e.quand, e.cle === "livree" ? f.expediee_le : f.livree_le, maintenant)) ?? quand(e.quand, maintenant)}</span>
                 /* L'étape surlignée est celle qui vient, pas l'état de la commande (la pastille le dit). */
                 : e.etat === "courant" ? <span className="discret">{e.cle === "livree" && f.statut === "expediee" ? (f.mode_livraison === "retrait" ? "attend le client" : "en route") : "à faire"}</span> : null}
             </span>
@@ -1131,7 +1131,7 @@ export default async function FicheCommande({
                       <input type="hidden" name="action" value="livrer" />
                       <input type="hidden" name="statut" value={f.statut} />
                       {rienAEncaisser || payeeEnLigne || plusTard ? null : <ChoixPayePar legende={`${prenom} paie`} />}
-                      <LivreeLe min={f.jour_livraison?.min} max={jourTunis()} retrait />
+                      <LivreeLe min={f.jour_livraison?.min} partie={f.jour_livraison?.partie} max={jourTunis()} retrait />
                       <div className="bo-boutons">
                         <button type="submit" className="btn btn-succes">
                           <Icone nom="coche" /> {rienAEncaisser || payeeEnLigne || plusTard ? "Retirée" : "Retirée et payée au comptoir"}
@@ -1262,7 +1262,7 @@ export default async function FicheCommande({
                     <form action={action} method="post" className="bo-retirer">
                       <input type="hidden" name="action" value="livrer" />
                       <input type="hidden" name="statut" value={f.statut} />
-                      <LivreeLe min={f.jour_livraison?.min} max={jourTunis()} />
+                      <LivreeLe min={f.jour_livraison?.min} partie={f.jour_livraison?.partie} max={jourTunis()} />
                       <div className="bo-boutons">
                         <button type="submit" className="btn btn-succes">
                           <Icone nom="coche" /> {payeeEnLigne || rienAEncaisser || plusTard ? "Livrée" : "Livrée, le livreur a encaissé"}
@@ -1317,7 +1317,7 @@ export default async function FicheCommande({
                       ? `${(retrait ? LIBELLES_ORIGINE_NON_RETRAIT : LIBELLES_ORIGINE_REFUS)[f.refus_origine ?? ""] ?? statut}${f.refus_commentaire ? ` : ${sansPoint(f.refus_commentaire)}` : ""}.${colisEnRetour || colisPerdu ? "" : " Le stock est revenu."}`
                       : `Motif : ${f.motif_annulation ? sansPoint(f.motif_annulation) : "non précisé"}. Le stock est revenu.`}
                 </p>
-                {f.statut === "livree" && f.jour_livraison && peut(role, REGLER) ? <CorrigerLivreeLe key={f.livree_le} action={action} statut={f.statut} jour={f.jour_livraison} retrait={retrait} /> : null}
+                {f.statut === "livree" && f.jour_livraison && peut(role, REGLER) ? <CorrigerLivreeLe key={f.livree_le} action={action} statut={f.statut} jour={f.jour_livraison} aujourdhui={jourTunis()} retrait={retrait} /> : null}
                 {/* Une carte notée en espèces, ou l'inverse : la caisse du soir ne tomberait pas juste (alpha, Mourad N071). */}
                 {f.statut === "livree" && retrait && !rienAEncaisser && !plusTard && !payeeEnLigne && role !== "lecture" ? (
                   <details className="bo-pli bo-pli-paye">

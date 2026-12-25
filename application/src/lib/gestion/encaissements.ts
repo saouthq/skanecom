@@ -131,10 +131,12 @@ export function argentDesLivreurs(groupes: Pick<GroupeARecevoir, "nombre" | "tot
   const colis = aRecevoir.reduce((n, g) => n + g.nombre, 0);
   if (!colis) return { nombre, titre: "Compte avec les livreurs", detail: `Vous leur devez ${montant(aRendre)} TND, à déduire de leurs prochains colis.`, alerte: false };
   const jours = aRecevoir.reduce((m, g) => Math.max(m, joursDepuis(g.plus_ancienne, maintenant)), 0);
-  const alerte = jours > 10;
+  const recevoir = somme(aRecevoir);
+  // Des colis qui se compensent (un échange) : rien à réclamer.
+  const alerte = jours > 10 && recevoir > 0;
   return {
-    nombre, titre: "Argent chez les livreurs", alerte,
-    detail: `${montant(somme(aRecevoir))} TND pour ${colis} colis livré${colis > 1 ? "s" : ""}`
+    nombre: colis, titre: "Argent chez les livreurs", alerte,
+    detail: `${montant(recevoir)} TND pour ${colis} colis livré${colis > 1 ? "s" : ""}`
       + (alerte ? ` · le plus ancien attend depuis ${jours} jours : réclamez le versement.` : " : à rapprocher au prochain versement.")
       + (aRendre ? ` Et vous devez ${montant(aRendre)} TND à ${dus.length > 1 ? "d'autres livreurs, à déduire de leurs" : "un autre livreur, à déduire de ses"} prochains colis.` : ""),
   };

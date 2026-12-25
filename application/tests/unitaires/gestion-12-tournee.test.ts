@@ -155,8 +155,8 @@ describe("le bilan d'un geste groupé", () => {
   });
   // Mourad N088 : le jour choisi pour le lot ne vaut que pour les colis déjà partis ce jour-là.
   test("partis après le jour choisi : toujours en route, et nommés", () => {
-    expect(bilanLot({ fait: "lot-livrer", n: "2", partis: "K-4" })).toBe("2 colis livrés. Toujours en route, partie après le jour choisi : K-4.");
-    expect(bilanLot({ fait: "lot-livrer", n: "0", partis: "K-4,K-5" })).toBe("Aucun colis marqué livré. Toujours en route, parties après le jour choisi : K-4, K-5.");
+    expect(bilanLot({ fait: "lot-livrer", n: "2", partis: "K-4" })).toBe("2 colis livrés. Toujours en route, partie après le jour choisi : K-4. Un départ noté en retard se corrige depuis sa fiche.");
+    expect(bilanLot({ fait: "lot-livrer", n: "0", partis: "K-4,K-5" })).toBe("Aucun colis marqué livré. Toujours en route, parties après le jour choisi : K-4, K-5. Un départ noté en retard se corrige depuis leur fiche.");
   });
   test("pas de geste : rien", () => expect(bilanLot({})).toBeNull());
 });

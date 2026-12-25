@@ -486,8 +486,15 @@ if (section("2")) {
     verifie((await page.locator(".bo-action").innerText()).includes("suivi TN77001"), "le numéro de suivi est gardé");
     const aujourdhui = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date());
     const jour = page.locator(".bo-action input[name=livree_le]");
-    verifie(await jour.inputValue() === aujourdhui && await jour.getAttribute("max") === aujourdhui && await jour.getAttribute("min") === aujourdhui,
-      "« Livrée le » : aujourd'hui proposé ; ni demain, ni avant le départ du colis (alpha, Mourad N088)");
+    verifie(await jour.inputValue() === aujourdhui && await jour.getAttribute("max") === aujourdhui,
+      "« Livrée le » : aujourd'hui proposé, jamais demain (alpha, Mourad N088)");
+    // Samedi, il a livré sans rien noter : lundi, « Expédiée » puis « Livrée ». Le départ recule avec la livraison, et l'écran le dit.
+    const commandee = await jour.getAttribute("min");
+    const dit = () => page.locator(".bo-action .jl-mois").innerText().catch(() => "");
+    verifie(commandee < aujourdhui && await dit() === "", `elle peut avoir été livrée dès le ${commandee}, le jour de la commande`);
+    await jour.fill(commandee);
+    verifie(/Son départ est noté le \d.+ : il passera aussi au \d/.test(await dit()), "avant le départ noté : l'écran prévient que le départ recule aussi");
+    await jour.fill(aujourdhui);
     await capture(page, "gestion-fiche-expediee");
     await envoie(page.getByRole("button", { name: /Livrée, le livreur a encaissé/ }));
     await page.waitForURL(/fait=livrer/);
@@ -521,7 +528,7 @@ if (section("2")) {
     };
     let champ = await ouvreLe();
     const avant = await champ.inputValue(), plusTot = await champ.getAttribute("min");
-    verifie(plusTot < avant, `livrée le ${avant}, partie le ${plusTot} : le jour peut reculer jusque-là`);
+    verifie(plusTot < avant, `livrée le ${avant}, commandée le ${plusTot} : le jour peut reculer jusque-là`);
     await champ.fill(plusTot);
     await capture(page, "gestion-jour-livraison", true);
     const taille = page.viewportSize();
@@ -4847,6 +4854,11 @@ if (section("9")) {
       `la barre dit ce que le livreur doit pour ${coches.length > 1 ? `les ${coches.length} colis cochés` : "le colis coché"} (${du.trim() || "rien"})`);
     verifie(await page.locator(".bo-lot input[name=livree_le]").inputValue() === new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date()), "« Livrées le » : aujourd'hui, à changer si Sami les a remises samedi (alpha, Mourad N088)");
     const livrer = page.getByRole("button", { name: /Marquer livrées, payées/ });
+    // Parties aujourd'hui : hier ne va à aucune. Elles restent en route, et la liste les nomme.
+    await page.locator(".bo-lot input[name=livree_le]").fill(new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tunis" }).format(new Date(Date.now() - 86_400_000)));
+    await t.envoie(page, livrer);
+    verifie(await attend(async () => /Aucun colis marqué livré\. Toujours en route, partie.+après le jour choisi : .+Un départ noté en retard se corrige depuis/.test(await message(page))), "le jour d'avant leur départ : aucune livrée, chacune nommée, et comment faire");
+    for (const x of coches) await page.locator(`.bo-coche input[value="${x}"]`).check();
     await t.envoie(page, livrer);
     verifie(await attend(async () => (await message(page)).includes(`${m - 1} colis livré`)), `le point du livreur : ${m - 1} colis livrés d'un geste`);
     verifie(await page.locator(".geste-reussite").count() === 0, "le bilan se lit une fois, pas deux");

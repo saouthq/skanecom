@@ -62,8 +62,12 @@ describe("argentDesLivreurs : la ligne d'Aujourd'hui", () => {
   test("quand c'est la boutique qui doit, rien ne se réclame", () => {
     expect(dit(g(1, -24_900, "01-10"))).toEqual({ nombre: 1, titre: "Compte avec les livreurs", alerte: false, detail: "Vous leur devez 24,900 TND, à déduire de leurs prochains colis." });
   });
+  // Un échange où il a rendu autant qu'il a touché : trois semaines après, il n'y a rien à réclamer.
+  test("des colis qui se compensent : rien à réclamer, même anciens", () => {
+    expect(dit(g(2, 0, "01-10"))).toMatchObject({ alerte: false, detail: "0,000 TND pour 2 colis livrés : à rapprocher au prochain versement." });
+  });
   test("l'un doit, à l'autre on doit : chacun son compte", () => {
-    expect(dit(g(1, 100_000, "02-01"), g(1, -24_900, "01-10"))).toMatchObject({ nombre: 2, alerte: false, detail: "100,000 TND pour 1 colis livré : à rapprocher au prochain versement. Et vous devez 24,900 TND à un autre livreur, à déduire de ses prochains colis." });
+    expect(dit(g(1, 100_000, "02-01"), g(1, -24_900, "01-10"))).toMatchObject({ nombre: 1, alerte: false, detail: "100,000 TND pour 1 colis livré : à rapprocher au prochain versement. Et vous devez 24,900 TND à un autre livreur, à déduire de ses prochains colis." });
     expect(dit(g(1, 100_000, "02-01"), g(1, -20_000, null), g(1, -4_900, null))?.detail).toEndWith("Et vous devez 24,900 TND à d'autres livreurs, à déduire de leurs prochains colis.");
   });
 });

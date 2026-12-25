@@ -117,8 +117,8 @@ export function dejaReglee(d: Pick<DocumentFacture, "contenu" | "total_millimes"
 const FIN_DE_PHRASE = /(?<=[.!?])(?<!(?:^|[^\p{L}])\p{Lu}\.)\s+(?=\p{Lu})|\s*\n+\s*/u;
 /** Dire comment la payer : un RIB, un chèque, un virement, ou « Règlement à… ». */
 const POUR_PAYER = /\b(?:RIB|IBAN)\b|virement|ch[èe]que|^(?:r[èe]glement|paiement|payable|à (?:payer|régler))(?!\p{L})/iu;
-/** Ce que la loi, ou le contrat, demande d'y lire même payée. */
-const A_GARDER = /(?<!\p{L})(?:TVA|taxes?|exon[ée]r|r[ée]gime|article|retenue|p[ée]nalit|retard|escompte)/iu;
+/** Ce que la loi, ou le contrat, demande d'y lire même payée ; et comment la boutique rend l'argent, qui ne sert qu'une fois payée. */
+const A_GARDER = /(?<!\p{L})(?:TVA|taxes?|exon[ée]r|r[ée]gime|article|retenue|p[ée]nalit|retard|escompte|rembours|rendu|garanti)/iu;
 
 /** La phrase au bas (réglage facture.mention), telle qu'on l'imprime. La facture de l'école disait « Payée à la livraison »
  *  et, dessous, « Règlement par chèque ou virement » (alpha, clients N078) : déjà réglée, elle ne dit plus comment la payer.
