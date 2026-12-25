@@ -9,8 +9,9 @@ import { enFond } from "@/lib/en-fond";
    MODIFIER UNE COMMANDE PAS ENCORE PARTIE — l'écran de la commande
    (ModifierCommande.tsx) envoie les lignes voulues : « simuler » rend le
    nouveau chiffrage sans rien écrire ; sinon, enregistré au total vu
-   (public.gestion_modifier_commande : stock rendu puis réservé, prix refait
-   par le calcul de la vitrine, journal tenu). Réponse JSON, toujours.
+   (public.gestion_modifier_commande : stock rendu puis réservé, ce qui était
+   commandé au prix convenu, le reste au prix du jour, journal tenu).
+   Réponse JSON, toujours.
    ========================================================================== */
 
 export const dynamic = "force-dynamic";
@@ -28,9 +29,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
   const corps = (await req.json().catch(() => null)) as { lignes?: unknown; simuler?: unknown; total?: unknown; ajustements?: unknown } | null;
   const lignes = Array.isArray(corps?.lignes)
     ? corps.lignes.flatMap((l) => {
-        const o = l as { variante_id?: unknown; quantite?: unknown };
+        const o = l as { ligne_id?: unknown; variante_id?: unknown; quantite?: unknown; prix?: unknown };
         const q = Number(o.quantite);
-        return typeof o.variante_id === "string" && Number.isInteger(q) && q > 0 && q <= 999 ? [{ variante_id: o.variante_id, quantite: q }] : [];
+        return typeof o.variante_id === "string" && Number.isInteger(q) && q > 0 && q <= 999 ? [{ variante_id: o.variante_id, quantite: q,
+          // La ligne d'avant qu'elle continue (elle en garde le prix), et le prix du jour s'il a été demandé.
+          ...(typeof o.ligne_id === "string" ? { ligne_id: o.ligne_id } : {}), ...(o.prix === "jour" ? { prix: "jour" } : {}) }] : [];
       })
     : [];
   const simuler = corps?.simuler !== false;

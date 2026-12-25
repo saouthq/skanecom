@@ -1,5 +1,5 @@
 import { nomsEquipe } from "@/lib/gestion/noms";
-import { ModifierCommande, type AjustementsLus, type LigneModifiable } from "./ModifierCommande";
+import { ModifierCommande, type AjustementsLus, type CodeLu, type LigneModifiable } from "./ModifierCommande";
 import { ModifierAdresse } from "./ModifierAdresse";
 import { ModifierContact } from "./ModifierContact";
 import { CarteEchange, EchangesFaits } from "./Echanges";
@@ -1423,8 +1423,8 @@ export default async function FicheCommande({
                 <div>
                   <h2 id="articles-titre" className="carte-titre-icone"><Icone nom="colis" /> Articles</h2>
                 </div>
-                {modifiable?.length ? <ModifierCommande key={`${modifiable.map((l) => `${l.variante_id}:${l.quantite}`).join(",")} ${f.frais_livraison_millimes} ${f.remise_millimes}`} slug={slug} numero={f.numero} lignes={modifiable}
-                  ajustements={(dm as { ajustements?: AjustementsLus | null }).ajustements}
+                {modifiable?.length ? <ModifierCommande key={`${modifiable.map((l) => l.ligne_id).join(",")} ${f.frais_livraison_millimes} ${f.remise_millimes}`} slug={slug} numero={f.numero} lignes={modifiable}
+                  ajustements={(dm as { ajustements?: AjustementsLus | null }).ajustements} code={(dm as { code?: CodeLu | null }).code}
                   factureIci={factureSimple?.en_cours} peutAnnulerFacture={peut(role, REGLER)} /> : null}
               </div>
               {f.lieu ? (
