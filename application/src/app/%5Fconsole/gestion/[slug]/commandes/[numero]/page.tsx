@@ -454,7 +454,7 @@ export default async function FicheCommande({
     .select("retractation_demandee_le, retractation_message, retractation_lignes, retractation_traitee_le, retractation_reponse, retractation_reponses, facture_remise_le")
     .eq("boutique_id", boutique.boutique_id).eq("numero", f.numero).maybeSingle();
   const retractation = lueRetractation as { retractation_demandee_le: string | null; retractation_message: string | null; retractation_lignes: { ligne_id: string; quantite: number }[] | null; retractation_traitee_le: string | null; retractation_reponse: string | null; retractation_reponses: { le: string; texte: string }[]; facture_remise_le: string | null } | null;
-  // La marge de la commande (réglage achats.suivi ; propriétaire et administrateur).
+  // La marge de la commande (réglage achats.suivi ; la direction, et la comptabilité si la boutique les lui ouvre).
   const achats = await etatAchats(sb, boutique.boutique_id);
   const [{ data: lueMarge }, horsTva] = achats.lisible
     ? await Promise.all([
@@ -1504,7 +1504,7 @@ export default async function FicheCommande({
                       {marge.lignes_sans_cout ? <span className="discret"> ({marge.lignes_sans_cout} sans prix d&apos;achat)</span> : null}
                       {marge.lignes_sans_tva && !horsTva ? (
                         <span className="bo-marge-tva discret">
-                          marge sur prix TTC{marge.lignes_sans_tva + marge.lignes_sans_cout < marge.lignes ? ` pour ${marge.lignes_sans_tva} article${marge.lignes_sans_tva > 1 ? "s" : ""}` : ""} : <Link href={lienReglages(slug, "tva")}>indiquez votre TVA</Link>
+                          marge sur prix TTC{marge.lignes_sans_tva + marge.lignes_sans_cout < marge.lignes ? ` pour ${marge.lignes_sans_tva} article${marge.lignes_sans_tva > 1 ? "s" : ""}` : ""}{ecranFerme(boutique, `/gestion/${slug}/reglages`) ? null : <> : <Link href={lienReglages(slug, "tva")}>indiquez votre TVA</Link></>}
                         </span>
                       ) : null}
                     </dt>

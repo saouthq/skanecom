@@ -10,7 +10,8 @@ import type { Membre, Role } from "@/lib/console/session";
 
    Trois rôles ont une liste d'écrans, tout le reste leur est fermé : la
    comptabilité, le magasin, et la préparation quand la boutique l'a limitée
-   (réglage equipe.preparation_restreinte). Un écran ajouté demain doit être
+   (réglage equipe.preparation_restreinte). La comptabilité a aussi les marges
+   quand la boutique les lui ouvre (equipe.comptable_achats). Un écran ajouté demain doit être
    rangé ici, ouvert ou fermé (tests/unitaires/gestion-18-roles le réclame) ;
    d'ici là, la base le leur refuse. Les autres rôles gardent leurs écrans :
    chacun a sa propre garde.
@@ -57,11 +58,11 @@ const ANCIENS: Record<string, string> = { accueil: "apparence", pages: "apparenc
 // ranger les rayons ou changer les prix n'est pas son affaire.
 const CATALOGUE_DU_MAGASIN = /^($|code$|reception$|arrivages$|[0-9a-f]{8}-[0-9a-f-]{27}$)/i;
 
-export type Porteur = Pick<Membre, "role" | "restreint">;
+export type Porteur = Pick<Membre, "role" | "restreint" | "lit_achats">;
 
 /** L'écran d'une adresse du backoffice, s'il est fermé à ce membre (le nom qu'en donne AvisReserve) ; sinon null. */
 export function ecranFerme(m: Porteur, chemin: string): string | null {
-  const liste = m.role === "comptable" ? ECRANS.comptable : m.role === "vendeur" ? ECRANS.vendeur
+  const liste = m.role === "comptable" ? [...ECRANS.comptable, ...(m.lit_achats ? ["marges"] : [])] : m.role === "vendeur" ? ECRANS.vendeur
     : m.role === "preparateur" && m.restreint ? ECRANS.preparation : null;
   if (!liste) return null;
   const [ecran = "", sous = ""] = chemin.split(/[?#]/)[0].replace(/^\/gestion\/[^/]+\/?/, "").split("/");

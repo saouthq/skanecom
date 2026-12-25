@@ -44,7 +44,7 @@ export const ROLES_EQUIPE = [
   { code: "confirmateur", aide: "Appelle les clients et confirme les commandes." },
   { code: "preparateur", aide: "Prépare et expédie les colis." },
   { code: "vendeur", aide: "Tient le magasin : vend au comptoir, prépare, remet les retraits et bouge le stock, sans ouvrir ni le fichier clients, ni les réglages, ni la vitrine." },
-  { code: "comptable", aide: "Lit les commandes, enregistre les encaissements et les règlements, sort les factures, les reçus et les exports, sans voir ni les prix d'achat, ni les marges, ni les réglages, ni la vitrine." },
+  { code: "comptable", aide: "Lit les commandes, enregistre les encaissements et les règlements, sort les factures, les reçus et les exports, sans voir ni les réglages, ni la vitrine, ni les prix d'achat et les marges (sauf si la boutique les lui ouvre, dans Réglages)." },
   { code: "lecture", aide: "Consulte, sans rien modifier." },
 ] as const;
 

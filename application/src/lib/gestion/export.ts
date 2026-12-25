@@ -114,7 +114,7 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
       { cle: "taux", titre: "TVA (%)", format: "nombre", si_remplie: true }, { cle: "ht", titre: "HT", format: "montant" }, { cle: "tva", titre: "Montant de TVA", format: "montant" },
       { cle: "ttc", titre: "TTC", format: "montant" }, { cle: "timbre", titre: "Timbre fiscal (à votre charge)", format: "montant", si_remplie: true }, { cle: "motif", titre: "Motif", si_remplie: true },
       // Le jour qui la fait entrer dans la TVA ; vide : pas encore livrée (…_factures_et_tva_du_mois).
-      { cle: "tva_le", titre: "Livrée ou rendue le (TVA)", format: "jour" },
+      { cle: "tva_le", titre: "Livrée ou rendue le (TVA)", format: "jour", si_remplie: true },
     ],
   },
   // Celui-là aussi demande une date, dans « Stock à une date » (…_stock_au.sql).

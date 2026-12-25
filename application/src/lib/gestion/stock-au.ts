@@ -9,7 +9,8 @@ import { dateFr } from "@/lib/dates";
    ========================================================================== */
 
 export type StockAu = {
-  le: string; achats: boolean; lieux: ChoixLieu[] | null; lieu: { id: string; nom: string } | null;
+  /** `achats_reserves` : la boutique suit ses achats, sans les montrer à ce rôle (equipe.comptable_achats). */
+  le: string; achats: boolean; achats_reserves?: boolean; lieux: ChoixLieu[] | null; lieu: { id: string; nom: string } | null;
   /** Le premier jour du journal du stock (null : pas encore de stock). */
   depuis: string | null;
   versions: number; pieces: number; a_vendre: number; promises: number; en_livraison: number;

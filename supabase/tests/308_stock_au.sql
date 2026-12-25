@@ -13,7 +13,7 @@ insert into plateforme.membres (boutique_id, user_id, role) values (tests.id('A'
 select set_config('skanecom.ecriture_stock', 'on', true);
 update public.variantes set stock = 0 where boutique_id = tests.id('A') and stock <> 0;
 delete from public.stock_mouvements where boutique_id = tests.id('A');
-insert into public.reglages (boutique_id, cle, valeur) values (tests.id('A'), 'achats.suivi', 'true');
+insert into public.reglages (boutique_id, cle, valeur) values (tests.id('A'), 'achats.suivi', 'true'), (tests.id('A'), 'equipe.comptable_achats', 'true');
 insert into public.categories (id, boutique_id, slug, nom_fr) values (tests.nouvel_id('rayon'), tests.id('A'), 'rayon-308', 'Visserie');
 insert into public.produits (id, boutique_id, slug, nom_fr, publie, categorie_id) values (tests.nouvel_id('p308'), tests.id('A'), 'vis-308', 'Vis', true, tests.id('rayon'));
 insert into public.variantes (id, boutique_id, produit_id, sku, options, prix_millimes, stock) values

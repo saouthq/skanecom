@@ -23,6 +23,11 @@ describe("les écrans d'un rôle", () => {
     for (const c of ["clients", "devis", "produits", "stock", "bordereaux", "reglages", "apparence", "marges", "equipe"]) expect(ferme("comptable", `/${c}/x`)).toBe(c);
     expect(ferme("comptable", "/pages")).toBe("apparence");
   });
+  test("les marges, à la comptabilité, quand la boutique les lui ouvre (alpha, Mourad N084)", () => {
+    expect(ecranFerme({ role: "comptable", lit_achats: true }, "/gestion/quinc/marges")).toBeNull();
+    expect(ecranFerme({ role: "comptable", lit_achats: true }, "/gestion/quinc/produits")).toBe("produits");
+    expect(ecranFerme({ role: "vendeur", lit_achats: true }, "/gestion/quinc/marges")).toBe("marges");
+  });
   test("le magasin : le comptoir, la préparation, le stock ; pas l'organisation du catalogue", () => {
     for (const c of ["", "/commandes/nouvelle", "/bordereaux", "/produits", "/produits?q=perceuse", "/produits/00000000-0000-4000-8003-000000000001", "/produits/00000000-0000-4000-8003-000000000001/action", "/produits/reception", "/produits/arrivages/nouveau", "/produits/code", "/stock/transfert"]) {
       expect(ferme("vendeur", c)).toBeNull();

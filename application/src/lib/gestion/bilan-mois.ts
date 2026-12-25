@@ -52,7 +52,7 @@ export function reservesDuMois(b: BilanMois, montant: (m: number) => string, ach
     ...(l.sans_frais ? [`${l.sans_frais} colis dont on ne sait pas ce que le livreur garde : dites-le en enregistrant son versement, l'écran s'en souvient.`] : []),
     ...(b.refusees ? [`${b.refusees} colis refusé${s(b.refusees)} ce mois-là : si le livreur vous fait payer le retour, ce n'est pas déduit.`] : []),
     ...(couvert !== null && b.ventes_millimes > 0 && couvert < b.ventes_millimes ? [`${montant(b.ventes_millimes - couvert)} de ventes sans prix d'achat connu : rien n'en est déduit.`] : []),
-    ...(b.achats_millimes === null ? [achats.actif && !achats.lisible ? "Les prix d'achat sont réservés à la direction : ils ne sont pas déduits." : "Les prix d'achat ne sont pas suivis : ils ne sont pas déduits."] : []),
+    ...(b.achats_millimes === null ? [achats.actif && !achats.lisible ? "Les prix d'achat sont réservés à la direction, qui peut vous les ouvrir dans Réglages : ils ne sont pas déduits." : "Les prix d'achat ne sont pas suivis : ils ne sont pas déduits."] : []),
     "Le loyer, les salaires, la publicité et l'emballage n'y sont pas.",
   ];
 }

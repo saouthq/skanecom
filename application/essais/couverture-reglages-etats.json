@@ -314,6 +314,17 @@
         ]
       }
     },
+    "equipe.comptable_achats": {
+      "effet": "la comptabilité lit les prix d'achat et les marges (stock à une date, mois en argent, Marges), ou non",
+      "etats": {
+        "non": [
+          "supabase/tests/365_comptable_et_prix_d_achat.sql » le stock à une date : aucune valeur d'achat"
+        ],
+        "oui": [
+          "supabase/tests/365_comptable_et_prix_d_achat.sql » allumé : le tableur a la valeur d'achat (10 × 41,200)"
+        ]
+      }
+    },
     "equipe.preparation_restreinte": {
       "effet": "la préparation ne lit plus le fichier clients ni les devis",
       "etats": {

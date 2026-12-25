@@ -5,6 +5,7 @@ import { Prix } from "@/components/Prix";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
+import { ecranFerme } from "@/lib/gestion/roles";
 import { etatAchats, libelleTaux, sansTva, tauxMarge, type EtatTva, type Marges } from "@/lib/gestion/achats";
 import { lienReglages } from "@/lib/gestion/reglages-ecrans";
 
@@ -38,6 +39,8 @@ export default async function PageMarges({ params }: { params: Promise<{ slug: s
   ]);
   if (error) throw new Error(`Marges illisibles : ${error.message}`);
   const m = data as Marges;
+  // La comptabilité, quand on les lui ouvre (equipe.comptable_achats), n'a ni les réglages ni les fiches : pas de lien fermé.
+  const dirige = ecranFerme(boutique, `/gestion/${slug}/reglages`) === null;
   // Les mois avant la première vente livrée ne disent rien : le tableau part de la première.
   const premier = m.mois.findIndex((x) => x.ventes > 0);
   const mois = (premier < 0 ? m.mois.slice(-1) : m.mois.slice(premier)).reverse();
@@ -95,7 +98,8 @@ export default async function PageMarges({ params }: { params: Promise<{ slug: s
             <span>
               <b>{sansTaux > 0 ? `${sansTaux.toLocaleString("fr-FR")} article${sansTaux > 1 ? "s" : ""} sans taux de TVA.` : "Des articles vendus n'ont pas de taux de TVA."}</b>{" "}
               Leur marge soustrait un prix d&apos;achat hors taxe d&apos;un prix de vente TTC : elle est trop belle.
-              {" "}<Link className="lien" href={lienReglages(slug, "tva")}>Choisir le taux de la boutique</Link>, ou <Link className="lien" href={`/gestion/${slug}/produits/saisie?manque=tva`}>celui de chaque article</Link>.
+              {" "}{dirige ? <><Link className="lien" href={lienReglages(slug, "tva")}>Choisir le taux de la boutique</Link>, ou <Link className="lien" href={`/gestion/${slug}/produits/saisie?manque=tva`}>celui de chaque article</Link>.</>
+                : "La direction peut donner un taux à la boutique, ou à chaque article."}
             </span>
           </p>
         ) : null}
@@ -147,7 +151,7 @@ export default async function PageMarges({ params }: { params: Promise<{ slug: s
             <ol className="mg-produits">
               {m.produits.map((p) => (
                 <li key={p.produit_id}>
-                  <Link href={`/gestion/${slug}/produits/${p.produit_id}`}>{p.produit}</Link>
+                  {dirige ? <Link href={`/gestion/${slug}/produits/${p.produit_id}`}>{p.produit}</Link> : <span>{p.produit}</span>}
                   <span className="discret tabular-nums">{p.pieces} vendue{p.pieces > 1 ? "s" : ""} · {libelleTaux(tauxMarge(p.base, p.base - p.marge))}{p.sans_tva && !horsTva ? " sur TTC" : ""}</span>
                   <b className="tabular-nums"><Prix millimes={p.marge} /></b>
                 </li>
@@ -156,7 +160,7 @@ export default async function PageMarges({ params }: { params: Promise<{ slug: s
           ) : <p className="discret">Aucune vente livrée au prix d&apos;achat connu ces 90 derniers jours.</p>}
         </section>
         {horsTva ? (
-          <p className="aide">Votre boutique ne s&apos;occupe pas de TVA : la marge est ce que vous vendez, moins ce que vous avez payé. Si cela change, <Link className="lien" href={lienReglages(slug, "tva")}>indiquez son taux</Link>.</p>
+          <p className="aide">Votre boutique ne s&apos;occupe pas de TVA : la marge est ce que vous vendez, moins ce que vous avez payé.{dirige ? <> Si cela change, <Link className="lien" href={lienReglages(slug, "tva")}>indiquez son taux</Link>.</> : null}</p>
         ) : null}
       </div>
     </>
