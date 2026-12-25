@@ -5,7 +5,7 @@ import { JournalReglements } from "./ReglementsDus";
 import { factureGarde } from "@/lib/gestion/facture-ou";
 import { formateMontant } from "@/lib/prix";
 import { direReglement } from "@/lib/reglement";
-import { CLASSES_ECHEANCE, etatEcheance, type ReglementDeCommande } from "@/lib/gestion/reglements";
+import { CLASSES_ECHEANCE, ditRappels, etatEcheance, type ReglementDeCommande } from "@/lib/gestion/reglements";
 
 /* ============================================================================
    LE RÈGLEMENT D'UNE COMMANDE (réglage paiement.echeance) — sur sa fiche : par
@@ -57,6 +57,7 @@ export function PanneauReglement({ r, numero, statut, jour, action, caisse, comm
             : <div><dt>Reste dû</dt><dd className="tabular-nums">{formateMontant(Math.max(0, reste))} TND</dd></div>}
         </dl>
       ) : null}
+      {r.rappels?.length ? <p className="aide">{ditRappels(r.rappels)}</p> : null}
       {r.reglements.length ? <JournalReglements reglements={r.reglements.map((x) => ({ ...x, client: null }))} commandes={commandes} action={caisse} saisit={saisit} nomDe={nomDe} /> : null}
       {r.a_echeance && !close && reste > 0 && saisit && r.moyen ? (
         <details className="bo-pli" open={statut === "livree" ? true : undefined}>

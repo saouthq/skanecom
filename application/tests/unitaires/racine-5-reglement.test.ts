@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { ECHEANCES, MOYENS, PAYE_PAR, aLaLivraison, choixDe, direReglement, ditPayePar, jourLong, libelleMoyen, lisReglement, ouEnEstLeReglement, ouEnEstSaCommande, parMoyen, resteDe } from "@/lib/reglement";
-import { CLASSES_ECHEANCE, MOTIFS_ANNULATION, PEUT_ACCORDER, aLuiEcrire, etatEcheance, messageRappel, messageReglement, parDate, quandPorter, type ClientQuiDoit, type CommandeDue } from "@/lib/gestion/reglements";
+import { CLASSES_ECHEANCE, MOTIFS_ANNULATION, PEUT_ACCORDER, aLuiEcrire, ditRappels, etatEcheance, messageRappel, messageReglement, parDate, quandPorter, type ClientQuiDoit, type CommandeDue } from "@/lib/gestion/reglements";
 import { JETON_DEVIS, STATUTS_LIEN, finProche } from "@/lib/devis-lien";
 import { cheminSansCle, pagePrivee } from "@/lib/page-privee";
 import { t } from "@/lib/i18n";
@@ -186,4 +186,11 @@ describe("ce que le client lit de son devis et de son règlement", () => {
     expect(t.lienDevis.chapo("22 décembre")).toContain("valables jusqu'au 22 décembre");
     expect(t.lienDevis.messageWhatsapp("DEV-1")).toContain("DEV-1");
   });
+});
+
+// Les e-mails partis seuls se lisent sur la fiche (…_rappel_echeance ; alpha, clients N080).
+test("les rappels envoyés, dans l'ordre", () => {
+  const r = { evenement: "echeance_bientot" as const, echeance: "2027-03-10", le: "2027-03-05T09:10:00Z" };
+  expect(ditRappels([r])).toBe("Échéance rappelée au client par e-mail le 5 mars 2027.");
+  expect(ditRappels([r, { ...r, evenement: "echeance_passee", le: "2027-03-11T09:10:00Z" }])).toBe("Échéance rappelée au client par e-mail le 5 mars 2027, puis le 11 mars 2027.");
 });

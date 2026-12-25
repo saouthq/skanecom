@@ -1,6 +1,7 @@
 import type { Role } from "@/lib/console/session";
 import type { Moyen, Reglement } from "@/lib/reglement";
 import { jourLong } from "@/lib/reglement";
+import { jourTunis } from "@/lib/jours";
 
 /* ============================================================================
    CE QUE DOIVENT LES CLIENTS PROFESSIONNELS (…_paiement_a_echeance.sql) : ce
@@ -45,7 +46,12 @@ export type ReglementDeCommande = {
   deduit_millimes: number; rendu_millimes: number;
   regle_millimes: number; reste_millimes: number | null; retard_jours: number | null;
   reglements: (ReglementRecu & { entier_millimes: number })[];
+  /** Les e-mails qui lui ont rappelé son échéance (…_rappel_echeance). */
+  rappels?: RappelEnvoye[];
 };
+export type RappelEnvoye = { evenement: "echeance_bientot" | "echeance_passee"; echeance: string | null; le: string };
+/** « Échéance rappelée au client par e-mail le 5 mars 2027, puis le 11 mars 2027. » */
+export const ditRappels = (rappels: RappelEnvoye[]): string => `Échéance rappelée au client par e-mail le ${rappels.map((r) => jourLong(jourTunis(new Date(r.le)))).join(", puis le ")}.`;
 /** Ce qu'un client doit, livré (private.du_par_client). */
 export type Du = { du_millimes: number; retard_millimes: number; commandes: number };
 

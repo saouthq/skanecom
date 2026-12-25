@@ -2691,6 +2691,22 @@ export const fr = {
         suite: "Vous pouvez nous écrire depuis votre commande, nous vous répondons.",
         dejaRecu: "Vous l'avez déjà reçue ? Ne tenez pas compte de cet e-mail.",
       },
+      /** Un client professionnel règle plus tard : sa date approche, ou elle est passée (réglage paiement.rappel_echeance_jours). */
+      echeance: {
+        bientot: {
+          sujet: (numero: string, jour: string, marque: string) => `À régler avant le ${jour} : commande ${numero} — ${marque}`,
+          titre: "Votre échéance approche",
+          texte: (numero: string, jour: string, reste: string, par: string) => `Votre commande ${numero} se règle ${par ? `${par} ` : ""}avant le ${jour}. Il reste ${reste} à régler.`,
+        },
+        passee: {
+          sujet: (numero: string, jour: string, marque: string) => `Échéance du ${jour} passée : commande ${numero} — ${marque}`,
+          titre: "Votre échéance est passée",
+          texte: (numero: string, jour: string, reste: string, par: string) => `Votre commande ${numero} devait être réglée ${par ? `${par} ` : ""}avant le ${jour}. Il reste ${reste} à régler.`,
+        },
+        facture: (numero: string) => `C'est la facture ${numero}.`,
+        delai: (telephone: string | null) => (telephone ? `Une question, ou besoin d'un délai ? Appelez-nous au ${telephone}.` : "Une question, ou besoin d'un délai ? Écrivez-nous."),
+        deja: "Vous venez de la régler ? Ne tenez pas compte de cet e-mail.",
+      },
       /** Revenue sans avoir été livrée, ou perdue (réglage commande.prevenir_echec). */
       nonLivree: {
         sujet: (numero: string, marque: string) => `Commande ${numero} non livrée — ${marque}`,

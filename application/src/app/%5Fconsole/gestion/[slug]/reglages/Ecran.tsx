@@ -1241,6 +1241,20 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                         aide="Vous l'accordez client par client, sur sa fiche, un devis ou une commande : comptant, à 30 ou 60 jours, à une date. Le livreur n'encaisse rien ; vous notez le chèque ou le virement reçu dans « Encaissements ». Rien ne change pour vos autres clients." />
                     ) : null}
                   </ul>
+                  {/* Le client lisait sa date dans l'e-mail de livraison, puis plus rien (alpha, clients N080) : éteint d'office. */}
+                  {echeance?.module_actif ? (
+                    <div className="champ rg-court rg-cible" id="rappel-echeance">
+                      <label htmlFor="rappel_echeance_jours">Rappeler l&apos;échéance par e-mail <span className="facultatif">jours avant</span></label>
+                      <span className="rg-unite">
+                        <input id="rappel_echeance_jours" name="paiement.rappel_echeance_jours" type="number" min={0} max={30} inputMode="numeric" defaultValue={Number(v("paiement.rappel_echeance_jours") ?? 0)} aria-describedby="rappel_echeance_aide" />
+                        <span>jours</span>
+                      </span>
+                      <span id="rappel_echeance_aide" className="aide">
+                        0 = aucun rappel. Sinon, le client qui règle plus tard reçoit un e-mail ce nombre de jours avant sa date, et un autre le lendemain si rien n&apos;est réglé. Jamais deux fois pour la même date.
+                        {v("commande.courriels_client") ? null : <> Les e-mails au client sont coupés pour l&apos;instant : rien ne partira avant de <a className="lien" href={lien("commandes")}>les allumer</a>.</>}
+                      </span>
+                    </div>
+                  ) : null}
                 </fieldset>
                 <Pied modifie={modifie} retour={retourDe("paiement")} />
               </form>
