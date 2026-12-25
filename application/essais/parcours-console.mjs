@@ -2838,7 +2838,8 @@ await etape("la galerie des e-mails, aux couleurs de la boutique choisie", async
   verifie((await page.locator(".crl-sujet").first().innerText()).includes("Quincaillerie du Sud"), "une autre boutique : son nom dans le sujet");
   await capture(page, "console-courriels-quincaillerie-telephone");
   // La boutique se choisit dans une liste (elle tient à trente boutiques) : la changer suffit.
-  await page.locator("#crl-boutique").selectOption({ label: "Dar Alia" });
+  // Une démonstration y est dite, comme partout dans la console.
+  await page.locator("#crl-boutique").selectOption({ label: "Dar Alia (démonstration)" });
   await page.waitForURL((u) => !u.searchParams.get("boutique")?.includes("quincaillerie"), { timeout: 10_000 }).catch(() => {});
   await page.locator(".crl-cadre").waitFor({ timeout: 15_000 }).catch(() => {});
   verifie((await page.locator(".crl-sujet").first().innerText()).includes("Dar Alia") && page.url().includes("vue=telephone"),
