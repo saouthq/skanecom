@@ -7,7 +7,10 @@
 -- Chaque comptage s'écrit maintenant, même juste : qui, quand, dans quel
 -- lieu, compté, attendu, et le prix d'achat de ce jour-là. La liste à
 -- compter dit « compté le 8 février par Bilel » ; la feuille d'inventaire
--- (la direction et la comptabilité) dit le compté, l'écart et la valeur.
+-- (la direction et la comptabilité) dit le compté, l'écart et la valeur. Au
+-- prix d'achat pour la direction ; la comptabilité ne le lit que si la
+-- boutique le lui ouvre (…_comptable_et_prix_d_achat) : sans cela, elle a
+-- les pièces et leur prix de vente.
 --
 -- Un compte refusé, parce que le stock a bougé pendant qu'on comptait
 -- (…_inventaire_ouvert), ne s'écrit pas : il est à refaire.
@@ -40,6 +43,8 @@ create table public.comptages (
   variante_id    uuid not null,
   -- Le lieu compté ; vide : toute la boutique (un seul stock).
   lieu_id        uuid,
+  -- Son nom ce jour-là : un magasin fermé puis retiré garde ses comptages à lui (lieu_id se vide).
+  lieu_nom       text check (char_length(lieu_nom) <= 80),
   -- Ce qu'on a trouvé sur l'étagère, et ce qui devait y être (à vendre et promis).
   compte         integer not null check (compte between 0 and 999999),
   attendu        integer not null,
@@ -66,8 +71,9 @@ create trigger comptages_boutique_immuable before update of boutique_id on publi
 create function private.note_comptage(p_boutique_id uuid, p_variante_id uuid, p_lieu_id uuid, p_compte integer, p_attendu integer, p_corrige integer, p_note text)
 returns void language plpgsql security definer set search_path = '' as $$
 begin
-  insert into public.comptages (boutique_id, variante_id, lieu_id, compte, attendu, corrige, achat_millimes, note, auteur_id)
-  values (p_boutique_id, p_variante_id, p_lieu_id, p_compte, p_attendu, p_corrige,
+  insert into public.comptages (boutique_id, variante_id, lieu_id, lieu_nom, compte, attendu, corrige, achat_millimes, note, auteur_id)
+  values (p_boutique_id, p_variante_id, p_lieu_id, (select left(x.nom, 80) from public.lieux_stock x where x.boutique_id = p_boutique_id and x.id = p_lieu_id),
+          p_compte, p_attendu, p_corrige,
           (select k.prix_achat_millimes from public.couts_variantes k where k.boutique_id = p_boutique_id and k.variante_id = p_variante_id),
           nullif(nullif(left(btrim(coalesce(p_note, '')), 300), ''), 'Inventaire'), auth.uid());
 end;
@@ -118,7 +124,7 @@ select pg_temp.retouche('public.gestion_inventaire_liste(uuid, uuid)',
 $a$, $b$      left join res on res.variante_id = v.id
       left join lateral (
         select jsonb_build_object('compte', x.compte, 'compte_le', x.compte_le, 'compte_par', (select u.email from auth.users u where u.id = x.auteur_id)) as dernier
-          from public.comptages x where x.boutique_id = v.boutique_id and x.variante_id = v.id and x.lieu_id is null
+          from public.comptages x where x.boutique_id = v.boutique_id and x.variante_id = v.id and x.lieu_id is null and x.lieu_nom is null
          order by x.compte_le desc limit 1) k on true
 $b$);
 
@@ -137,10 +143,13 @@ $b$);
 -- À deux dans le même rayon : l'écran demande de temps en temps si quelqu'un d'autre a enregistré.
 create function public.gestion_dernier_comptage(p_boutique_id uuid, p_lieu_id uuid default null)
 returns timestamptz language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_lieu uuid;
 begin
   perform private.catalogue_exige(p_boutique_id, private.roles_du_volet('catalogue'));
+  v_lieu := coalesce(private.mon_lieu(p_boutique_id), p_lieu_id);
   return (select max(x.compte_le) from public.comptages x
-           where x.boutique_id = p_boutique_id and x.lieu_id is not distinct from coalesce(private.mon_lieu(p_boutique_id), p_lieu_id));
+           where x.boutique_id = p_boutique_id and x.lieu_id is not distinct from v_lieu and (v_lieu is not null or x.lieu_nom is null));
 end;
 $$;
 revoke execute on function public.gestion_dernier_comptage(uuid, uuid) from public, anon;
@@ -149,17 +158,29 @@ grant  execute on function public.gestion_dernier_comptage(uuid, uuid) to authen
 -- ---------------------------------------------------------------------
 -- La feuille d'inventaire : du premier au dernier jour où l'on a compté
 -- ---------------------------------------------------------------------
+-- Qui y lit les prix d'achat : la direction ; la comptabilité si la boutique le règle. La règle de
+-- private.achats_lisibles (…_comptable_et_prix_d_achat) ; le réglage pas encore au catalogue : non.
+create function private.feuille_au_prix_d_achat(p_boutique_id uuid)
+returns boolean language plpgsql stable security definer set search_path = '' as $$
+begin
+  return private.achats_actif(p_boutique_id)
+     and (private.est_membre(p_boutique_id, '{proprietaire,admin}')
+          or (private.est_membre(p_boutique_id, '{comptable}') and coalesce((private.reglage(p_boutique_id, 'equipe.comptable_achats') #>> '{}')::boolean, false)));
+end;
+$$;
+revoke execute on function private.feuille_au_prix_d_achat(uuid) from public, anon, authenticated, service_role;
+
 -- Une ligne par version et par lieu : le dernier compte. L'écart additionne ce que les comptages d'avant ont
 -- corrigé dans la période ; « attendu » est donc ce que la boutique croyait avoir, sans aucun inventaire.
 create function private.feuille_inventaire(p_boutique_id uuid, p_de timestamptz, p_a timestamptz, p_lieu uuid)
-returns table (variante_id uuid, lieu_id uuid, compte integer, ecart integer, achat bigint, achat_date boolean, compte_le timestamptz, auteur_id uuid)
+returns table (variante_id uuid, lieu_id uuid, lieu_nom text, compte integer, ecart integer, achat bigint, achat_date boolean, compte_le timestamptz, auteur_id uuid)
 language sql stable security definer set search_path = '' as $$
-  select k.variante_id, k.lieu_id, k.compte, (k.corrections - k.corrige + k.compte - k.attendu)::integer,
+  select k.variante_id, k.lieu_id, k.lieu_nom, k.compte, (k.corrections - k.corrige + k.compte - k.attendu)::integer,
          coalesce(k.achat_millimes, cv.prix_achat_millimes), k.achat_millimes is not null, k.compte_le, k.auteur_id
-    from (select x.*, row_number() over w as rang, sum(x.corrige) over (partition by x.variante_id, x.lieu_id) as corrections
+    from (select x.*, row_number() over (l order by x.compte_le desc, x.id) as rang, sum(x.corrige) over l as corrections
             from public.comptages x
            where x.boutique_id = p_boutique_id and x.compte_le >= p_de and x.compte_le < p_a and (p_lieu is null or x.lieu_id = p_lieu)
-          window w as (partition by x.variante_id, x.lieu_id order by x.compte_le desc, x.id)) k
+          window l as (partition by x.variante_id, coalesce(x.lieu_id::text, x.lieu_nom))) k
     left join public.couts_variantes cv on cv.boutique_id = k.boutique_id and cv.variante_id = k.variante_id
    where k.rang = 1;
 $$;
@@ -169,7 +190,7 @@ create function private.lignes_feuille_inventaire(p_boutique_id uuid, p_du date,
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare
   v_fin    timestamptz := private.fin_du_jour(p_au);
-  v_achats boolean := private.achats_actif(p_boutique_id);
+  v_achats boolean := private.feuille_au_prix_d_achat(p_boutique_id);
 begin
   if p_du is null or p_du > p_au then
     raise exception 'Le premier jour vient avant le dernier' using errcode = 'check_violation', hint = 'date';
@@ -183,7 +204,7 @@ begin
                    else jsonb_build_object('valeur_ecart', q.ecart * q.vente) end
            order by q.rayon nulls last, q.nom, q.position, q.sku, q.lieu), '[]'::jsonb)
       from (select f.*, p.id as produit_id, coalesce(p.nom_fr, p.nom_ar) as nom, private.libelle_variante(p_boutique_id, p.id, v.options) as libelle, v.sku, v.code_barres, v.position,
-                   v.prix_millimes as vente, x.nom as lieu, (select u.email::text from auth.users u where u.id = f.auteur_id) as par,
+                   v.prix_millimes as vente, coalesce(x.nom, f.lieu_nom) as lieu, (select u.email::text from auth.users u where u.id = f.auteur_id) as par,
                    (select case when c.parent_id is null then '' else (select coalesce(r.nom_fr, r.nom_ar) || ' › ' from public.categories r where r.boutique_id = c.boutique_id and r.id = c.parent_id) end
                            || coalesce(c.nom_fr, c.nom_ar) from public.categories c where c.boutique_id = p_boutique_id and c.id = p.categorie_id) as rayon
               from private.feuille_inventaire(p_boutique_id, p_du::timestamp at time zone 'Africa/Tunis', v_fin, p_lieu) f
@@ -201,8 +222,10 @@ declare
   v_dernier date;
   v_du     date;
   v_au     date;
+  v_achats boolean;
 begin
   perform private.catalogue_exige(p_boutique_id, '{proprietaire,admin,comptable}');
+  v_achats := private.feuille_au_prix_d_achat(p_boutique_id);
   v_lieu := private.lieu_regarde(p_boutique_id, p_lieu);
   select (max(x.compte_le) at time zone 'Africa/Tunis')::date into v_dernier
     from public.comptages x where x.boutique_id = p_boutique_id and (v_lieu is null or x.lieu_id = v_lieu);
@@ -210,11 +233,12 @@ begin
   v_au := coalesce(p_au, p_du, v_dernier, (now() at time zone 'Africa/Tunis')::date);
   v_du := coalesce(p_du, v_au);
   return jsonb_build_object(
-    'du', v_du, 'au', v_au, 'achats', private.achats_actif(p_boutique_id), 'lieux', private.choix_lieux(p_boutique_id),
+    -- (suivis, mais pas pour ce rôle : l'écran le dit)
+    'du', v_du, 'au', v_au, 'achats', v_achats, 'achats_reserves', not v_achats and private.achats_actif(p_boutique_id), 'lieux', private.choix_lieux(p_boutique_id),
     'lieu', (select jsonb_build_object('id', x.id, 'nom', x.nom) from public.lieux_stock x where x.boutique_id = p_boutique_id and x.id = v_lieu),
     -- Les jours où l'on a compté, le plus récent d'abord.
     'jours', (select coalesce(jsonb_agg(jsonb_build_object('le', j.le, 'versions', j.versions) order by j.le desc), '[]'::jsonb)
-                from (select (x.compte_le at time zone 'Africa/Tunis')::date as le, count(distinct (x.variante_id, x.lieu_id))::integer as versions
+                from (select (x.compte_le at time zone 'Africa/Tunis')::date as le, count(distinct (x.variante_id, coalesce(x.lieu_id::text, x.lieu_nom)))::integer as versions
                         from public.comptages x where x.boutique_id = p_boutique_id and (v_lieu is null or x.lieu_id = v_lieu)
                        group by 1 order by 1 desc limit 8) j),
     'lignes', private.lignes_feuille_inventaire(p_boutique_id, v_du, v_au, v_lieu));

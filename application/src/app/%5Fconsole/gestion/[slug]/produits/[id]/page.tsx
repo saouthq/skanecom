@@ -15,7 +15,7 @@ import { formateMontant } from "@/lib/prix";
 import { texteBrut } from "@/lib/seo";
 import { paliersDe } from "@/lib/paliers";
 import { quand } from "@/lib/gestion/libelles";
-import { boutiqueSansTva, etatAchats, libelleTaux, margeArticle, type CoutChange } from "@/lib/gestion/achats";
+import { boutiqueSansTva, etatAchats, libelleTaux, margeArticle } from "@/lib/gestion/achats";
 import { voirSurVitrine } from "@/lib/gestion/regard";
 import { ouvrirPourEquipe } from "@/components/console/PremiersPas";
 import { TAUX_TVA, htDe, libelleTva } from "@/lib/tva";
@@ -137,14 +137,6 @@ export default async function FicheProduitBackoffice({
         .order("created_at", { ascending: false }).limit(30)
     : { data: null };
   const historiquePrix = (hp ?? []) as { variante_id: string; prix_avant: number | null; prix_apres: number; barre_avant: number | null; barre_apres: number | null; motif: string | null; created_at: string }[];
-  // Le prix d'achat a le sien, pour qui le voit : « aucun changement » s'écrivait juste après un arrivage plus cher (Nadia N111).
-  const { data: hc } = achats.lisible
-    ? await sb.rpc("gestion_couts_historique", { p_boutique_id: boutique.boutique_id, p_produit_id: f.id })
-    : { data: null };
-  const historique = [
-    ...historiquePrix.map((h) => ({ ...h, achat: false as const })),
-    ...((hc ?? []) as CoutChange[]).map((h) => ({ ...h, achat: true as const })),
-  ].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 30);
 
   const modifie = PEUT_MODIFIER.includes(boutique.role);
   const stocke = PEUT_STOCKER.includes(boutique.role);
@@ -1113,25 +1105,21 @@ export default async function FicheProduitBackoffice({
             <details className="carte carte-pli fp-histo" id="historique-prix">
               <summary>
                 <h2 className="carte-titre-icone"><Icone nom="horloge" /> Historique des prix</h2>
-                <span className="discret">{historique.length ? `${historique.length}${historique.length === 30 ? "+" : ""} changement${historique.length > 1 ? "s" : ""}` : "aucun changement"}</span>
+                <span className="discret">{historiquePrix.length ? `${historiquePrix.length}${historiquePrix.length === 30 ? "+" : ""} changement${historiquePrix.length > 1 ? "s" : ""}` : "aucun changement"}</span>
               </summary>
-              {historique.length ? (
+              {historiquePrix.length ? (
                 <ul className="fp-histo-liste" role="list">
-                  {historique.map((h, i) => (
+                  {historiquePrix.map((h, i) => (
                     <li key={i}>
                       <span className="fp-histo-quand discret">{quand(h.created_at, maintenant)}</span>
                       <span className="fp-histo-quoi">
                         {f.variantes.length > 1 ? <span className="fp-histo-var">{libelleDe.get(h.variante_id)}</span> : null}
-                        {h.achat ? (
-                          <span className="tabular-nums">
-                            prix d&apos;achat{h.apres === null ? " retiré : " : " : "}{h.avant !== null ? <><s className="discret"><Prix millimes={h.avant} /></s>{h.apres !== null ? " → " : null}</> : null}{h.apres !== null ? <b><Prix millimes={h.apres} /></b> : null}
-                          </span>
-                        ) : h.prix_avant !== h.prix_apres ? (
+                        {h.prix_avant !== h.prix_apres ? (
                           <span className="tabular-nums">
                             {h.prix_avant !== null ? <><s className="discret"><Prix millimes={h.prix_avant} /></s> → </> : null}<b><Prix millimes={h.prix_apres} /></b>
                           </span>
                         ) : null}
-                        {!h.achat && h.barre_avant !== h.barre_apres ? (
+                        {h.barre_avant !== h.barre_apres ? (
                           <span className="discret">prix barré : {h.barre_apres !== null ? <Prix millimes={h.barre_apres} /> : "retiré"}</span>
                         ) : null}
                         {h.motif ? <span className="discret">{h.motif}</span> : null}

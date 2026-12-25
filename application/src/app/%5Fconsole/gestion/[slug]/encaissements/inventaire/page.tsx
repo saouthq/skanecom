@@ -22,7 +22,8 @@ export const metadata: Metadata = { title: "Feuille d'inventaire" };
    (alpha, mourad N091) : pour chaque version, attendu, compté, écart, valeur
    au prix d'achat de ce jour-là, qui a compté. Un jour, ou plusieurs quand on
    s'y est pris à plusieurs fois. À l'écran, sur le papier, en tableur ; les
-   trois disent les mêmes lignes. La direction et la comptabilité.
+   trois disent les mêmes lignes. La direction, et la comptabilité : au prix
+   de vente, sauf si la boutique lui ouvre les prix d'achat.
    (…_comptages.sql)
    ========================================================================== */
 
@@ -71,7 +72,7 @@ export default async function PageFeuille({ params, searchParams }: {
         <EnTetePage
           avant={<Link href={`/gestion/${slug}/encaissements/stock`}><Icone nom="retour" taille={14} /> Stock à une date</Link>}
           titre="Feuille d'inventaire"
-          description="Ce que vous avez compté, l'écart avec ce que la boutique attendait, et ce que cela vaut : à donner à votre comptable."
+          description={`Ce ${boutique.role === "comptable" ? "que la boutique a" : "que vous avez"} compté, l'écart avec ce qu'elle attendait, et ce que cela vaut${boutique.role === "comptable" ? "" : " : à donner à votre comptable"}.`}
           actions={f.lignes.length ? (
             <>
               <a className="btn btn-second" href={`/gestion/${slug}/export/inventaire?${new URLSearchParams({ du: f.du, au: f.au, ...(ici ? { lieu: ici } : {}) })}`} download>
@@ -120,7 +121,8 @@ export default async function PageFeuille({ params, searchParams }: {
               <div><dt>En trop</dt><dd>{pl(s.trop, "pièce", "pièces")}{s.trop ? <span>{formateMontant(s.valeur_trop)} TND</span> : null}</dd></div>
             </dl>
             {s.sans_prix ? <p className="message message-attention" role="note"><span><b>{pl(s.sans_prix, "version n'a", "versions n'ont")} pas de prix d&apos;achat</b> : {s.sans_prix > 1 ? "leurs pièces sont comptées, pas leur valeur" : "ses pièces sont comptées, pas sa valeur"}.{boutique.role !== "comptable" ? <> <Link className="fi-ecran" href={`/gestion/${slug}/produits/saisie?manque=achat`}>Compléter les prix d&apos;achat</Link></> : null}</span></p> : null}
-            {!f.achats ? <p className="message message-attention" role="note"><span><b>Sans prix d&apos;achat, l&apos;inventaire est compté au prix de vente.</b> Votre comptable a besoin du prix d&apos;achat{horsTva ? "" : " hors taxe"}.</span></p> : null}
+            {f.achats_reserves ? <p className="message message-attention fi-ecran" role="note"><span><b>Au prix de vente : les prix d&apos;achat sont réservés à la direction.</b> Pour l&apos;inventaire au prix d&apos;achat, demandez-lui de vous les ouvrir, ou de vous envoyer le tableur.</span></p>
+            : !f.achats ? <p className="message message-attention" role="note"><span><b>Sans prix d&apos;achat, l&apos;inventaire est compté au prix de vente.</b> Votre comptable a besoin du prix d&apos;achat{horsTva ? "" : " hors taxe"}.</span></p> : null}
             <table className="fi-table">
               <caption className="sr-only">Les versions comptées {periode}</caption>
               <thead>

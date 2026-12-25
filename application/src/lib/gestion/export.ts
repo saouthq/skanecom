@@ -130,7 +130,7 @@ export const EXPORTS: Record<string, { titre: string; aide: string; colonnes: Co
   // La feuille d'inventaire : du premier au dernier jour où l'on a compté (…_comptages.sql).
   inventaire: {
     titre: "Feuille d'inventaire",
-    aide: "Une ligne par version comptée : attendu, compté, écart, et leur valeur au prix d'achat.",
+    aide: "Une ligne par version comptée : attendu, compté, écart, et leur valeur.",
     periode: true,
     colonnes: [
       { cle: "rayon", titre: "Rayon" }, { cle: "produit", titre: "Produit" }, { cle: "declinaison", titre: "Déclinaison" }, { cle: "reference", titre: "Référence" }, { cle: "code_barres", titre: "Code-barres" },

@@ -64,13 +64,14 @@ export function phraseCodeLu(code: string, article: { nom: string; rayon: string
 export type LigneFeuille = {
   rayon: string | null; produit_id: string; produit: string; declinaison: string | null; reference: string | null; code_barres: string | null; lieu: string | null;
   attendu: number; compte: number; ecart: number; compte_le: string; compte_par: string | null; vente: number; valeur_vente: number;
-  /** Prix d'achat hors taxe et valeurs, en millimes ; null : pas de prix d'achat. Absents si le suivi des achats est coupé. */
+  /** Prix d'achat hors taxe et valeurs, en millimes ; null : pas de prix d'achat. Absents si `achats` est faux. */
   achat?: number | null; valeur_achat?: number | null; prix_du_jour?: boolean;
-  /** L'écart au prix d'achat ; au prix de vente si le suivi des achats est coupé. */
+  /** L'écart au prix d'achat ; au prix de vente si `achats` est faux. */
   valeur_ecart: number | null;
 };
 export type FeuilleInventaire = {
-  du: string; au: string; achats: boolean; lieux: ChoixLieu[] | null; lieu: { id: string; nom: string } | null;
+  /** `achats` : la feuille est au prix d'achat. `achats_reserves` : la boutique les suit, mais ce rôle ne les lit pas. */
+  du: string; au: string; achats: boolean; achats_reserves: boolean; lieux: ChoixLieu[] | null; lieu: { id: string; nom: string } | null;
   jours: { le: string; versions: number }[]; lignes: LigneFeuille[];
 };
 export type SommeFeuille = {

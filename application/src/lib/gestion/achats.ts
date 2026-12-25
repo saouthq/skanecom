@@ -104,9 +104,6 @@ export function prixTapes(f: FormData): { variante_id: string; prix_achat: numbe
   return lus.some((l) => Number.isNaN(l.prix_achat ?? 0)) ? null : lus;
 }
 
-/** Un changement du prix d'achat, sur la fiche de l'article (gestion_couts_historique). */
-export type CoutChange = { variante_id: string; avant: number | null; apres: number | null; motif: string | null; created_at: string };
-
 const MESSAGES: Record<string, string> = {
   role: "Seuls le propriétaire et l'administrateur voient et changent les prix d'achat.",
   coupe: "Le suivi des achats est coupé : allumez-le dans Réglages → Stock et achats.",
