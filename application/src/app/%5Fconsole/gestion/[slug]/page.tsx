@@ -28,7 +28,7 @@ import { rappelEnvois, type EtatEnvois } from "@/lib/gestion/envois";
 import { PEUT_SAISIR } from "@/lib/gestion/saisie";
 import { jourArrivageCourt } from "@/lib/gestion/arrivages";
 import { BarreLot } from "@/components/console/BarreLot";
-import { attendEncore, debut, phraseAvant, type AvantDePartir } from "@/lib/gestion/avant-de-partir";
+import { dansLeLot, type AvantDePartir } from "@/lib/gestion/avant-de-partir";
 
 export const metadata: Metadata = { title: "Commandes" };
 
@@ -188,7 +188,7 @@ export default async function Commandes({
   const { data: ap } = geste === "expedier" && liste.commandes.length
     ? await sb.rpc("gestion_avant_de_partir", { p_boutique_id: boutique.boutique_id, p_numeros: liste.commandes.map((c) => c.numero) })
     : { data: null };
-  const avantDePartir = ((ap ?? []) as AvantDePartir[]).map((x) => ({ numero: x.numero, cle: x.cle, phrase: phraseAvant(x, maintenant), message: x.message ? debut(x.message.trim()) : null, attend: attendEncore(x) }));
+  const avantDePartir = dansLeLot((ap ?? []) as AvantDePartir[], maintenant);
   const transporteurHabituel = typeof transporteurRegle?.valeur === "string" ? transporteurRegle.valeur : "";
   const transporteursConnus = [...new Set([transporteurHabituel, ...((tu ?? []) as { transporteur: string | null }[]).map((t) => (t.transporteur ?? "").trim())].filter(Boolean))].slice(0, 12);
   // Entre magasins : ce que ce lieu doit envoyer à un autre, et ce qui arrive (…_envois_entre_magasins).

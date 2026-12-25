@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { arriveDepuis, attendEncore, debut, phraseAvant, type AvantDePartir } from "@/lib/gestion/avant-de-partir";
+import { arriveDepuis, attendEncore, dansLeLot, debut, phraseAvant, type AvantDePartir } from "@/lib/gestion/avant-de-partir";
 
 /* Avant d'expédier (alpha, clients N072) : Mongi avait posé une question, Karim demandé un appel, et leurs colis
    étaient partis sans un mot. L'écran le dit au-dessus du bouton, sans rien bloquer. */
@@ -52,5 +52,14 @@ describe("debut — le début d'un long message, coupé entre deux mots", () => 
   test("court, entier ; long, coupé", () => {
     expect(debut("Bonjour")).toBe("Bonjour");
     expect(debut("Bonjour, je voudrais une robe", 15)).toBe("Bonjour, je…");
+  });
+});
+
+describe("dansLeLot — vingt colis cochés, et une seule question", () => {
+  test("ce qui attend d'abord ; l'appel que le livreur lit sur l'étiquette n'y est pas", () => {
+    const livreur = karim({ cle: "a1", message: "Appelez avant de passer svp", au_livreur: true });
+    const appele = karim({ cle: "a2", appele_le: "2027-02-08T08:17:00Z" });
+    expect(dansLeLot([livreur, appele, x({ message: " Bonjour " })], LE_8).map((d) => [d.cle, d.message, d.attend])).toEqual([["d1", "Bonjour", true], ["a2", "Appelez-moi.", false]]);
+    expect(dansLeLot([x({ message: null })], LE_8)[0].message).toBeNull();
   });
 });

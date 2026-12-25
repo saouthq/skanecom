@@ -132,7 +132,7 @@ export function EcrireAuClient({ action, prenom, courriel, compte }: { action: s
 }
 
 /** Ce que le client a dit de sa commande : en tête de la fiche tant qu'on ne lui a pas répondu. */
-export function DemandesClient({ demandes, action, peutRepondre, peutAppliquer, nomDe, maintenant, transporteur, suivi, echangeable, aAppeler, annuleSeul, annulable, auLivreur, colisParti, telephone, prenom }: {
+export function DemandesClient({ demandes, action, peutRepondre, peutAppliquer, nomDe, maintenant, transporteur, suivi, echangeable, aAppeler, annuleSeul, annulable, auLivreur, colisParti, cadeau, telephone, prenom }: {
   demandes: DemandeLue[]; action: string;
   /** Le magasin répond aux clients de ses commandes ; corriger ou annuler, demandé au suivi, reste à ceux qui confirment. */
   peutRepondre: boolean; peutAppliquer: boolean;
@@ -143,6 +143,8 @@ export function DemandesClient({ demandes, action, peutRepondre, peutAppliquer, 
   annulable: boolean;
   /** Livrée à domicile : ce qu'il a dit peut se recopier pour le livreur ; colis parti, il faut aussi l'appeler. */
   auLivreur: boolean; colisParti: boolean;
+  /** L'étiquette d'un cadeau se tait : c'est la tournée qui le dit. */
+  cadeau: boolean;
   /** Celui de la commande : c'est lui qu'on rappelle avant d'appliquer ce qui vient du suivi. */
   telephone: string; prenom: string;
 }) {
@@ -202,7 +204,7 @@ export function DemandesClient({ demandes, action, peutRepondre, peutAppliquer, 
             {["message", "retard", "relance"].includes(d.genre) && d.message && auLivreur ? (
               <label className="bo-echange-case">
                 {colisParti ? <input type="hidden" name="parti" value="1" /> : null}
-                <input type="checkbox" name="au_livreur" value="1" /> Le dire aussi au livreur{colisParti ? ". Le colis est parti : appelez-le aussi." : " : imprimé sur le bordereau"}
+                <input type="checkbox" name="au_livreur" value="1" /> Le dire aussi au livreur{colisParti ? ". Le colis est parti : appelez-le aussi." : cadeau ? " : dans sa tournée, pas sur l'étiquette" : " : imprimé sur le bordereau"}
               </label>
             ) : null}
             <div className="bo-boutons">

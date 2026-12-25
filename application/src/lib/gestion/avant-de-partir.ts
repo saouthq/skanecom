@@ -50,3 +50,8 @@ export function arriveDepuis(tout: AvantDePartir[], vus: string[]): string | nul
 
 /** Un long message, dans la barre du lot : le début, entier sur la fiche. */
 export const debut = (message: string, max = 160): string => (message.length <= max ? message : `${message.slice(0, max).replace(/\s+\S*$/, "")}…`);
+
+/** La barre du lot : ce qui attend d'abord. Un appel que le livreur a sur son étiquette ne s'y redit pas, il cacherait le reste. */
+export const dansLeLot = (tout: AvantDePartir[], maintenant: Date) => tout.filter((x) => attendEncore(x) || !x.au_livreur)
+  .map((x) => ({ numero: x.numero, cle: x.cle, phrase: phraseAvant(x, maintenant), message: x.message ? debut(x.message.trim()) : null, attend: attendEncore(x) }))
+  .sort((a, b) => Number(b.attend) - Number(a.attend));
