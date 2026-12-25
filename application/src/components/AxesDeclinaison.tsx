@@ -4,7 +4,7 @@ import { couleurDeColoris } from "@/lib/coloris";
 import { formatePrix } from "@/lib/prix";
 import { prixApplique as prixDe, type PrixPro } from "@/lib/prix-pro";
 import { champ, t } from "@/lib/i18n";
-import { jourPrevu, precommandeDe, stockPourValeur, valeursAxe, type Produit } from "@/lib/catalogue";
+import { choixAvec, jourPrevu, precommandeDe, stockPourValeur, valeursAxe, type Produit } from "@/lib/catalogue";
 
 /* ============================================================================
    LES AXES D'UNE DÉCLINAISON — taille, couleur, contenance : un bouton par
@@ -41,20 +41,9 @@ export function AxesDeclinaison({ produit, choix, setChoix, prixPros, prevenirRe
       .sort()[0] ?? null;
 
   /* Un choix qui ne mène à aucune déclinaison (la cabine choisie, puis la Soute M dont la seule
-     taille est 66 cm) : la valeur touchée est gardée, les autres axes prennent la déclinaison la plus
-     proche — celle qui garde le plus des choix en cours, en stock d'abord. Jamais un bouton
-     « Ajouter » éteint sans qu'on sache pourquoi. */
-  const choisir = (cle: string, valeur: string) => setChoix((c) => {
-    const voulu = { ...c, [cle]: valeur };
-    const existe = produit.variantes.some((v) => produit.options.every((o) => !voulu[o.cle] || v.options?.[o.cle] === voulu[o.cle]));
-    if (existe) return voulu;
-    const candidates = produit.variantes.filter((v) => v.options?.[cle] === valeur);
-    if (candidates.length === 0) return voulu;
-    const note = (v: (typeof candidates)[number]) =>
-      produit.options.filter((o) => o.cle !== cle && v.options?.[o.cle] === c[o.cle]).length * 2 + (v.stock > 0 ? 1 : 0);
-    const meilleure = [...candidates].sort((a, b) => note(b) - note(a))[0];
-    return { ...voulu, ...Object.fromEntries(produit.options.map((o) => [o.cle, meilleure.options?.[o.cle] ?? voulu[o.cle]])) };
-  });
+     taille est 66 cm) mène à la plus proche (choixAvec). Jamais un bouton « Ajouter » éteint sans
+     qu'on sache pourquoi. */
+  const choisir = (cle: string, valeur: string) => setChoix((c) => choixAvec(produit, c, cle, valeur));
   /* Les valeurs d'un axe qui existent avec les choix des axes AU-DESSUS (le format choisi : ses
      seules tailles). La couleur garde toutes les siennes : une teinte d'une autre taille se voit,
      et la toucher change la taille. */
@@ -76,15 +65,13 @@ export function AxesDeclinaison({ produit, choix, setChoix, prixPros, prevenirRe
     /* Le prix par valeur, quand c'est CET axe qui le fait varier (une
        valise de 75 cm ne coûte pas celui d'une 55). Sur un axe qui ne
        change rien au prix (la couleur), on n'affiche rien. Le prix dit est
-       celui de la déclinaison qu'on obtiendrait avec les autres choix
-       gardés (la cabine noire, si le noir est choisi) — sinon le plus bas
-       de la valeur : jamais un prix qu'on ne paiera pas. */
+       celui de la version qu'on aura en touchant la valeur (choixAvec, le
+       calcul du bouton) : jamais un prix qu'on ne paiera pas. Un axe encore
+       à choisir : le plus bas de ce qui reste possible. */
     const prixParValeur = new Map<string, number>();
     for (const valeur of valeurs) {
-      const cible: Record<string, string | undefined> = { ...choix, [axe.cle]: valeur };
-      const exacte = produit.variantes.find((v) => produit.options.every((o) => v.options?.[o.cle] === cible[o.cle]));
-      if (exacte) { prixParValeur.set(valeur, prixDe(prixPros, exacte)); continue; }
-      const prix = produit.variantes.filter((v) => v.options?.[axe.cle] === valeur).map((v) => prixDe(prixPros, v));
+      const cible = choixAvec(produit, choix, axe.cle, valeur);
+      const prix = produit.variantes.filter((v) => produit.options.every((o) => !cible[o.cle] || v.options?.[o.cle] === cible[o.cle])).map((v) => prixDe(prixPros, v));
       if (prix.length > 0) prixParValeur.set(valeur, Math.min(...prix));
     }
     const axeFaitVarierLePrix = new Set(prixParValeur.values()).size > 1;

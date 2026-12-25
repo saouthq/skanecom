@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import type { Produit, Variante } from "@/lib/catalogue";
 import { t } from "@/lib/i18n";
 
@@ -13,6 +15,7 @@ process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??= "cle-anon-de-test";
 
 const { supabase } = await import("@/lib/supabase");
 const cat = await import("@/lib/catalogue");
+const { AxesDeclinaison } = await import("@/components/AxesDeclinaison");
 
 type Reponse = { data: unknown; error: { message: string } | null };
 type Chaine = [string, unknown[]][];
@@ -219,6 +222,37 @@ describe("stockPourValeur — le stock cumulé d'une valeur d'axe", () => {
 
   test("une valeur inconnue vaut 0", () => {
     expect(cat.stockPourValeur(p, "taille", "XXL")).toBe(0);
+  });
+});
+
+describe("choixAvec — ce qu'on aura en touchant une valeur (clients N065)", () => {
+  /* Escale Bagages : la Cabine existe en Marron (1 289,000) et en Angora (1 589,000), à 55 cm ; la Soute, en 66 et 82 cm. */
+  const v = (id: string, format: string, taille: string, couleur: string, prix_millimes: number, stock = 3) =>
+    variante({ id, prix_millimes, stock, options: { format, taille, couleur } });
+  const p = produit({
+    options: [{ cle: "format", label: "Format" }, { cle: "taille", label: "Taille" }, { cle: "couleur", label: "Couleur" }],
+    variantes: [v("cm", "Cabine", "55 cm", "Marron", 1289000), v("ca", "Cabine", "55 cm", "Angora", 1589000), v("s66", "Soute M", "66 cm", "Marron", 1489000), v("s82", "Soute L", "82 cm", "Angora", 1889000)],
+  });
+  test("une combinaison qui existe : la valeur touchée, rien d'autre ne bouge", () => {
+    expect(cat.choixAvec(p, { format: "Cabine", taille: "55 cm", couleur: "Marron" }, "couleur", "Angora")).toEqual({ format: "Cabine", taille: "55 cm", couleur: "Angora" });
+  });
+  test("sinon la plus proche : depuis Angora 82 cm, « Cabine » mène à Angora 55 cm, 1 589,000", () => {
+    const choix = cat.choixAvec(p, { format: "Soute L", taille: "82 cm", couleur: "Angora" }, "format", "Cabine");
+    expect(choix).toEqual({ format: "Cabine", taille: "55 cm", couleur: "Angora" });
+    expect(cat.trouveVariante(p, choix)!.prix_millimes).toBe(1589000);
+  });
+  test("à égalité, celle en stock ; une valeur qui n'existe pas laisse le choix tel quel", () => {
+    const q = { ...p, variantes: [v("cm", "Cabine", "55 cm", "Marron", 1289000, 0), v("cn", "Cabine", "50 cm", "Noir", 1300000), v("s82", "Soute L", "82 cm", "Angora", 1889000)] };
+    expect(cat.choixAvec(q, { format: "Soute L", taille: "82 cm", couleur: "Angora" }, "format", "Cabine")).toEqual({ format: "Cabine", taille: "50 cm", couleur: "Noir" });
+    expect(cat.choixAvec(p, { format: "Cabine", taille: "55 cm", couleur: "Marron" }, "format", "Malle")).toEqual({ format: "Malle", taille: "55 cm", couleur: "Marron" });
+  });
+  test("sous chaque valeur, le prix de cette version-là, pas le plus bas des autres couleurs", () => {
+    const html = renderToStaticMarkup(createElement(AxesDeclinaison, { produit: p, choix: { format: "Soute L", taille: "82 cm", couleur: "Angora" }, setChoix: () => {}, prixPros: {}, prevenirRetour: false }));
+    const bouton = html.match(/<span>Cabine<\/span><span class="prix-option">([^<]+)</)?.[1];
+    expect(bouton?.replace(/\s/g, " ")).toBe("1 589,000 TND");
+    // Un axe encore à choisir : le plus bas de ce qui reste possible.
+    const seul = renderToStaticMarkup(createElement(AxesDeclinaison, { produit: p, choix: {}, setChoix: () => {}, prixPros: {}, prevenirRetour: false }));
+    expect(seul.match(/<span>Cabine<\/span><span class="prix-option">([^<]+)</)?.[1].replace(/\s/g, " ")).toBe("1 289,000 TND");
   });
 });
 
