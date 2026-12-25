@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { compareClient, ficheARecopier, numeroMontre } from "@/lib/console/bon-client";
-import { lignesPaiement, ribLisible } from "@/lib/console/payer";
+import { aVirer, lignesPaiement, phraseAVirer, ribLisible, timbreDit, toutCompris } from "@/lib/console/payer";
 import { changementsJournal } from "@/lib/console/journal";
 
 /* La bonne fiche SkanFact (alpha, console N072, nadia N087), et où payer SkanEcom (console N073). */
@@ -79,4 +79,35 @@ describe("où payer SkanEcom", () => {
   test("au journal : l'ancien compte et le nouveau", () => {
     expect(changementsJournal({ action: "plateforme.paiement", cible: null, avant: {}, apres: P })).toEqual(["aucun → SkanEcom SARL, 10 006 0351835984788 31"]);
   });
+});
+
+describe("la somme à virer, timbre fiscal compris (console N090, nadia N096)", () => {
+  const PRO = { formule: "Pro", prix: 199_000, ttc: 236_810, periode: "mois" as const };
+  const NADIA = { formule: null, prix: 40_336, ttc: 48_000, ttc_fixe: true, periode: null };
+  test("un dinar par facture, et rien sur ce qui ne se facture pas", () => {
+    expect(aVirer(236_810)).toBe(237_810);
+    expect(aVirer(0)).toBe(0);
+  });
+  test("sur l'écran Abonnement : la facture de Khelil, et les 49 promis à Nadia", () => {
+    expect(timbreDit(PRO)).toBe("Avec le timbre fiscal de l'État (1,000 TND), chaque facture demande 237,810 TND.");
+    expect(timbreDit(NADIA)).toContain("chaque facture demande 49,000 TND");
+    expect(timbreDit({ prix: 49_000 })).toContain("59,310 TND");
+  });
+  test("facturée au trimestre : on dit le timbre, sans inventer la somme", () => {
+    expect(timbreDit({ ...PRO, periode: "trimestre" })).toBe("Le timbre fiscal de l'État (1,000 TND) s'ajoute à chaque facture.");
+    expect(phraseAVirer({ ...PRO, periode: "annee" })).toEndWith("(236,810 TND avec la TVA), plus 1,000 TND de timbre fiscal par facture");
+  });
+  test("l'invitation : le prix, puis ce qu'il faudra virer", () => {
+    expect(phraseAVirer(PRO)).toBe("Formule Pro, 199,000 TND HT par mois (236,810 TND avec la TVA), soit 237,810 TND à virer avec le timbre fiscal");
+    expect(phraseAVirer(NADIA)).toBe("Sur mesure, 48,000 TND TTC par mois (dont 40,336 TND HT), soit 49,000 TND à virer avec le timbre fiscal");
+  });
+  test("gratuit, ou prix pas fixé : pas de timbre", () => {
+    expect(timbreDit({ prix: 0, ttc: 0 })).toBeNull();
+    expect(timbreDit({ prix: null })).toBeNull();
+    expect(timbreDit(null)).toBeNull();
+    expect(phraseAVirer(null)).toBeNull();
+    expect(phraseAVirer({ formule: "Offerte", prix: 0 })).toBe("Formule Offerte, 0,000 TND HT par mois (0,000 TND avec la TVA)");
+    expect(toutCompris(0)).toBeNull();
+  });
+  test("à côté d'un prix hors taxe", () => expect(toutCompris(99_000)).toBe("118,810\u00a0TND à payer, TVA et timbre fiscal compris"));
 });

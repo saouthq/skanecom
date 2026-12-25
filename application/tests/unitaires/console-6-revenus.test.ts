@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { bilanRevenus, retardAujourdhui, slugsPourEquipe, type BoutiqueRevenus, type DonneesRevenus } from "@/lib/console/revenus";
+import { bilanRevenus, slugsPourEquipe, type BoutiqueRevenus, type DonneesRevenus } from "@/lib/console/revenus";
 import { MOT_OUVERTURE } from "@/lib/maintenance";
 
 /* Les revenus : ce que comptent les boutiques ouvertes au public, ce qui
@@ -36,17 +36,5 @@ describe("slugsPourEquipe", () => {
   test("seules les pages « Ouverture prochaine » ; une maintenance n'en est pas une", () => {
     expect([...slugsPourEquipe([{ slug: "a", message: MOT_OUVERTURE }, { slug: "b", message: "Inventaire" }, { slug: "c", message: null }])]).toEqual(["a"]);
     expect(slugsPourEquipe(null).size).toBe(0);
-  });
-});
-
-describe("retardAujourdhui", () => {
-  const le4 = Date.parse("2027-01-04T09:00:00Z");
-  test("lu il y a sept jours : les sept s'ajoutent", () => {
-    expect(retardAujourdhui({ retard: 21, lue_le: "2026-12-28T08:00:00Z" }, le4)).toBe(28);
-  });
-  test("lu aujourd'hui, ou aucun retard : rien ne change", () => {
-    expect(retardAujourdhui({ retard: 21, lue_le: "2027-01-04T07:00:00Z" }, le4)).toBe(21);
-    expect(retardAujourdhui({ retard: null, lue_le: "2026-12-28T08:00:00Z" }, le4)).toBeNull();
-    expect(retardAujourdhui({ retard: 3, lue_le: null }, le4)).toBe(3);
   });
 });

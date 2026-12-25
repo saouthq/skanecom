@@ -4,12 +4,12 @@ import { redirect } from "next/navigation";
 import { EnTetePage } from "@/components/console/Coquille";
 import { Icone } from "@/components/console/Icone";
 import { clientSession, exigeMembre } from "@/lib/console/session";
-import { GROUPES_DROITS, SANS_FORMULE, prixDit, ttcAbonnement, type Offre } from "@/lib/console/formules";
+import { GROUPES_DROITS, SANS_FORMULE, prixDit, type Offre } from "@/lib/console/formules";
 import { jourLisible, joursDepuis, montant } from "@/lib/console/skanfact";
 import { quand } from "@/lib/gestion/libelles";
 import { DIRECTION } from "@/lib/gestion/tableau";
 import { formateMontant } from "@/lib/prix";
-import { TIMBRE_DIT, ribLisible, type Paiement } from "@/lib/console/payer";
+import { ribLisible, timbreDit, toutCompris, type Paiement } from "@/lib/console/payer";
 import { BoutonCopier } from "@/components/console/BoutonCopier";
 import { Confirmation } from "@/components/console/Confirmation";
 import { PIECES, pieceDite, type GenrePiece, type Piece } from "@/lib/identite";
@@ -284,7 +284,7 @@ export default async function PageAbonnement({ params, searchParams }: {
               {prix ? (
                 <p className="ab-formule-prix"><b className="tabular-nums">{prix.montant}</b> <span className="discret">par mois, {prix.suite}</span></p>
               ) : null}
-              {prix && !a.demonstration ? <p className="aide">{TIMBRE_DIT}</p> : null}
+              {prix && !a.demonstration ? <p className="ab-a-virer">{timbreDit(a.offre ?? { prix: a.prix })}</p> : null}
               {a.formule?.description ? <p className="aide">{a.formule.description}</p> : null}
               {a.demonstration ? null : (
                 <p className="aide">
@@ -333,7 +333,8 @@ export default async function PageAbonnement({ params, searchParams }: {
               <ul className="ab-autres" role="list">
                 {a.formules.map((x) => (
                   <li key={x.nom}>
-                    <p className="ab-autre-tete"><b>{x.nom}</b> <span className="tabular-nums">{x.prix !== null ? `${formateMontant(x.prix)} TND HT par mois, ${formateMontant(x.ttc ?? ttcAbonnement(x.prix))} avec la TVA` : "prix sur demande"}</span></p>
+                    <p className="ab-autre-tete"><b>{x.nom}</b> <span className="tabular-nums">{x.prix !== null ? `${formateMontant(x.prix)} TND HT par mois` : "prix sur demande"}</span></p>
+                    {x.prix ? <p className="aide">{toutCompris(x.prix, x.ttc)}</p> : null}
                     <details>
                       <summary>{x.en_plus.length} fonction{x.en_plus.length > 1 ? "s" : ""} de plus</summary>
                       <ul className="ab-autre-plus">{x.en_plus.map((p) => <li key={p}>{p}</li>)}</ul>

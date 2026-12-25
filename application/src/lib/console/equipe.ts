@@ -62,7 +62,7 @@ export const DUREE_COOKIE_LIEN = 15 * 60;
 
 export type LienRemis = {
   email: string; lien: string; type: TypeLien; boutique: string; userId: string; emis: string;
-  /** Le propriétaire : sa formule et son prix, dits avec le lien (phraseOffre). */
+  /** Le propriétaire : sa formule, son prix et la somme à virer, dits avec le lien (phraseAVirer). */
   offre?: string | null;
 };
 

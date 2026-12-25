@@ -8,7 +8,7 @@ import { exigeAdmin } from "@/lib/console/session";
 import { montant } from "@/lib/console/skanfact";
 import { formateMontant } from "@/lib/prix";
 import { facturesDuMois, moisVoisin, type Echeance } from "@/lib/console/factures-du-mois";
-import { bilanRevenus, retardAujourdhui, slugsPourEquipe, type DonneesRevenus } from "@/lib/console/revenus";
+import { bilanRevenus, slugsPourEquipe, type DonneesRevenus } from "@/lib/console/revenus";
 import { CANAUX, coutDepassement, niveauQuota, nomMois, type DonneesConsommation } from "@/lib/console/consommation";
 
 export const metadata: Metadata = { title: "Revenus" };
@@ -105,7 +105,7 @@ export default async function Revenus() {
         <span>
           <b>Factures {/^[aeiouéâ]/i.test(nomMois(`${mois}-01`)) ? "d'" : "de "}{nomMois(`${mois}-01`)}</b>
           <span className="aide">
-            {fm.partent.n ? `${pluriel(fm.partent.n, "facture partira", "factures partiront")}, ${tnd(fm.partent.ttc)} TTC` : "Aucune facture ne partira"}
+            {fm.partent.n ? `${pluriel(fm.partent.n, "facture partira", "factures partiront")}, ${tnd(fm.partent.a_payer)} à payer, timbre compris` : "Aucune facture ne partira"}
             {fm.manquent.n ? ` ; ${pluriel(fm.manquent.n, "boutique payante n'en aura pas", "boutiques payantes n'en auront pas")}` : ""}.
           </span>
         </span>
@@ -175,7 +175,7 @@ export default async function Revenus() {
                         : (
                           <span className="rv-skanfact">
                             {dt(b.skanfact.reste)} à payer
-                            {b.skanfact.retard ? <span className="ui-etat ui-etat-point ui-etat-rouge">{retardAujourdhui(b.skanfact)} j de retard</span>
+                            {b.skanfact.retard ? <span className="ui-etat ui-etat-point ui-etat-rouge">{b.skanfact.retard} j de retard</span>
                               : !nul(b.skanfact.echu) ? <span className="ui-etat ui-etat-point ui-etat-ambre">{dt(b.skanfact.echu)} échu</span> : null}
                           </span>
                         )}

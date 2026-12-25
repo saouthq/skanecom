@@ -5,7 +5,8 @@ import { Icone } from "@/components/console/Icone";
 import { formateMontant } from "@/lib/prix";
 import { clientService } from "@/lib/console/service";
 import { exigeAdmin } from "@/lib/console/session";
-import { GROUPES_DROITS, SANS_FORMULE, ttcAbonnement, type DonneesFormules, type Formule } from "@/lib/console/formules";
+import { GROUPES_DROITS, SANS_FORMULE, type DonneesFormules, type Formule } from "@/lib/console/formules";
+import { toutCompris } from "@/lib/console/payer";
 import { RappelColonnes } from "@/components/console/RappelColonnes";
 
 export const metadata: Metadata = { title: "Formules" };
@@ -102,7 +103,7 @@ export default async function Formules({ searchParams }: { searchParams: Promise
                             defaultValue={f.prix === null ? "" : formateMontant(f.prix)} placeholder="Prix à fixer" aria-label={`Prix mensuel${f.neuve ? "" : ` de ${f.nom}`}, en TND`} />
                           <span>TND HT / mois</span>
                         </label>
-                        {f.prix !== null && !f.neuve ? <span className="aide fo-ttc">{formateMontant(ttcAbonnement(f.prix))} TND avec la TVA</span> : null}
+                        {f.prix !== null && !f.neuve ? <span className="aide fo-ttc">{toutCompris(f.prix)}</span> : null}
                         <textarea form={FORM} name={champ(f, "description")} defaultValue={f.description ?? ""} maxLength={300} rows={4}
                           aria-label={`Ce que dit la formule${f.neuve ? "" : ` ${f.nom}`}`} placeholder="En une phrase, pour qui" className="fo-description" />
                       </div>
@@ -110,7 +111,7 @@ export default async function Formules({ searchParams }: { searchParams: Promise
                       <div className="fo-tete-champs">
                         <b className="fo-nom-lu">{f.nom}</b>
                         <span className="fo-prix-lu">{f.prix === null ? "Prix à fixer" : <>{formateMontant(f.prix)} TND HT / mois</>}</span>
-                        {f.prix !== null ? <span className="aide">{formateMontant(ttcAbonnement(f.prix))} TND avec la TVA</span> : null}
+                        {f.prix !== null ? <span className="aide">{toutCompris(f.prix)}</span> : null}
                         {f.description ? <span className="aide">{f.description}</span> : null}
                       </div>
                     )}

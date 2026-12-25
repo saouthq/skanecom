@@ -55,7 +55,7 @@ select tests.connecte('proprio_a');
 select is(public.gestion_abonnement(tests.id('A')) #>> '{facturation,factures,0,numero}', 'F-2026-0042', 'ses factures à payer, lues');
 select ok(position('skanfact.example' in public.gestion_abonnement(tests.id('A'))::text) = 0,
   'aucun lien vers l''écran de SkanFact (l''entreprise SkanEcom y est seule)');
-select is((public.gestion_abonnement(tests.id('A')) #>> '{facturation,retard,jours}')::int, 31, 'le retard est dit');
+select is((public.gestion_abonnement(tests.id('A')) #>> '{facturation,retard,jours}')::int, (now() at time zone 'Africa/Tunis')::date - date '2026-09-05', 'le retard est dit, compté aujourd''hui');
 
 -- Ses envois du mois, face à ce qui est compris.
 reset role;

@@ -13,7 +13,7 @@
 -- 1. pendant une simulation, aucune file ne prend rien ;
 -- 2. ce qui attendait pour une démonstration est retiré ;
 -- 3. une ligne sans destinataire ne compte plus dans les dix : la file
---    continue jusqu'à dix vrais envois, ou deux mille lignes lues (au-delà,
+--    continue jusqu'à dix vrais envois, ou dix mille lignes lues (au-delà,
 --    l'appel serait trop long ; la suite est lue au tour suivant).
 -- =====================================================================
 
@@ -114,7 +114,7 @@ select pg_temp.retouche('public.courriels_commandes_file(uuid, integer)',
      for update skip locked
   loop
 $a$, $b$     order by e.id
-     limit 2000
+     limit 10000
      for update skip locked
   loop
     exit when jsonb_array_length(v_sortie) >= least(greatest(coalesce(p_limite, 10), 1), 50);
@@ -125,7 +125,7 @@ select pg_temp.retouche('public.messages_commandes_file(uuid, integer)',
      for update skip locked
   loop
 $a$, $b$     order by m.id
-     limit 2000
+     limit 10000
      for update skip locked
   loop
     exit when jsonb_array_length(v_sortie) >= least(greatest(coalesce(p_limite, 10), 1), 50);
@@ -136,7 +136,7 @@ select pg_temp.retouche('public.courriels_equipe_file(uuid, integer)',
      for update skip locked
   loop
 $a$, $b$     order by e.id
-     limit 2000
+     limit 10000
      for update skip locked
   loop
     exit when jsonb_array_length(v_sortie) >= least(greatest(coalesce(p_limite, 10), 1), 50);
@@ -145,7 +145,7 @@ select pg_temp.retouche('public.push_file(uuid, integer)',
   $a$     order by n.id limit least(greatest(coalesce(p_limite, 10), 1), 20)
      for update skip locked
   loop
-$a$, $b$     order by n.id limit 2000
+$a$, $b$     order by n.id limit 10000
      for update skip locked
   loop
     exit when jsonb_array_length(v_sortie) >= least(greatest(coalesce(p_limite, 10), 1), 20);

@@ -124,7 +124,7 @@ describe("ce que la page dit d'une fonction et du prix", () => {
     expect(site.reserveA([...formules, f("Reine", ["b"]), f("Vide", [])], ["b"])).toBe("Formules Pro, Complète et Reine");
   });
   test("combien ça coûte : le plus petit prix fixé, sinon quand on le dit", () => {
-    expect(site.reponsePrix([f("Pro", [], 99000), f("Essentiel", [], 49000), f("Libre", [])])).toStartWith(`À partir de ${site.prixFormule(49000)}, avec la formule Essentiel.`);
+    expect(site.reponsePrix([f("Pro", [], 99000), f("Essentiel", [], 49000), f("Libre", [])])).toStartWith(`À partir de ${site.prixFormule(49000)} (59,310\u00a0TND à payer, TVA et timbre fiscal compris), avec la formule Essentiel.`);
     expect(site.reponsePrix([f("Pro", [])])).toContain("au premier appel");
   });
 });
