@@ -7,6 +7,7 @@ import { verificationVitrine } from "@/lib/connexion-serveur";
 import { identiteLegale } from "@/lib/legal";
 import { contactDe } from "@/lib/contact";
 import { supabase } from "@/lib/supabase";
+import { phraseColis } from "@/lib/colis";
 import { t } from "@/lib/i18n";
 import { NUMERO_DEVIS } from "@/lib/commande";
 import { gouvernoratsOuSecours } from "@/lib/gouvernorats";
@@ -84,6 +85,7 @@ export default async function Commande({
         verification={await verificationVitrine(cadre)}
         rappel={cadre.livraison.rappel}
         cod={cadre.livraison.cod}
+        colis={phraseColis(cadre)}
         konnect={cadre.konnectActif}
         factureSociete={cadre.factureSociete}
         comptesPro={cadre.comptesPro}

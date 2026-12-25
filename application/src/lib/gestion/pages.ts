@@ -3,6 +3,7 @@ import { formatePrix } from "@/lib/prix";
 import { identiteLegale } from "@/lib/legal";
 import { texte } from "@/lib/theme";
 import { t } from "@/lib/i18n";
+import { refusDe, reponseColis } from "@/lib/colis";
 import { delaisEnClair } from "@/lib/delais";
 import { cadreDe, type Cadre, type CadreBrut } from "@/lib/boutique";
 import { aUnContact, contactDe } from "@/lib/contact";
@@ -70,7 +71,8 @@ export function modelesDePages(cadre: Cadre): Modele[] {
     livraison.cod ? `### Comment payer ?\n${t.produit.payezALaLivraisonTexte}` : null,
     delais ? `### Quels sont les délais de livraison ?\n${[delais, [livraison.frais, seuil ? `${seuil}.` : null].filter(Boolean).join(" ")].filter(Boolean).join(livraison.delais.partout ? " " : "\n\n")}` : null,
     livraison.cod && livraison.rappel ? `### Vous m'appelez avant d'expédier ?\n${t.produit.confirmationTelephoniqueTexte}` : null,
-    `### Puis-je refuser le colis ?\n${t.produit.refusPossibleTexte}`,
+    `### Puis-je refuser le colis ?\n${refusDe(cadre).texte}`,
+    reponseColis(cadre) ? `### ${t.colis.question}\n${reponseColis(cadre)}` : null,
     cadre.retrait ? `### Puis-je retirer ma commande au magasin ?\nOui, gratuitement, au magasin de ${cadre.retrait.ville} (${cadre.retrait.adresse}) : ${pret}.${cadre.retrait.horaires ? ` Horaires : ${cadre.retrait.horaires}.` : ""}` : null,
     `### Comment suivre ma commande ?\nAvec son numéro et votre téléphone, sur la page [Suivre ma commande](/suivi) — sans compte.`,
     // « Aucun mot sur l'annulation » (testeurs du 23/12, N014) : ce que ses réglages permettent.
@@ -85,7 +87,7 @@ export function modelesDePages(cadre: Cadre): Modele[] {
     livraison.cod && livraison.rappel ? t.produit.confirmationTelephoniqueTexte : null,
     cadre.retrait ? `## Retrait en magasin\nGratuit, au magasin de ${cadre.retrait.ville} (${cadre.retrait.adresse}) : ${pret}.` : null,
     livraison.cod ? `## Paiement\n${t.produit.payezALaLivraisonTexte}` : null,
-    `## Refus à la livraison\n${t.produit.refusPossibleTexte}`,
+    `## Refus à la livraison\n${reponseColis(cadre) ? [t.colis.question, reponseColis(cadre)].join(" ") : t.produit.refusPossibleTexte}`,
     `## Retours\n${[retour, retractation].filter(Boolean).join(" ")}`,
     "Le détail : les [conditions de vente](/conditions-de-vente).",
   ].filter(Boolean).join("\n\n");
@@ -98,7 +100,7 @@ export function modelesDePages(cadre: Cadre): Modele[] {
     [
       livraison.cod ? `- ${t.pied.paiementLivraison}, partout en Tunisie` : null,
       livraison.delai ? `- ${livraison.delai}` : null,
-      `- ${t.produit.refusPossible}`,
+      `- ${refusDe(cadre).titre}`,
       cadre.sav?.garantieMois ? `- ${t.annonce.garantie(cadre.sav.garantieMois)}` : null,
     ].filter(Boolean).join("\n"),
   ].join("\n\n");

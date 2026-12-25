@@ -1010,6 +1010,20 @@
     "legal.raison_sociale": {
       "libelle": "la raison sociale des mentions légales, des reçus et des factures (sans elle, la facture ne se fait pas : test 333)"
     },
+    "livraison.ouvrir_colis": {
+      "effet": "la réponse à « puis-je ouvrir le colis avant de payer ? », dite partout où la vitrine parle du refus (lib/colis.ts)",
+      "etats": {
+        "non_precise": [
+          "application/tests/unitaires/racine-6-ouvrir-colis.test.ts » non précisé : la vitrine dit exactement ce qu'elle disait"
+        ],
+        "oui": [
+          "application/tests/unitaires/racine-6-ouvrir-colis.test.ts » oui : devant le livreur, avant de payer"
+        ],
+        "non": [
+          "application/tests/unitaires/racine-6-ouvrir-colis.test.ts » non : on ne dit plus « si l'article ne convient pas, refusez-le », qu'on ne peut pas savoir ; le délai légal est dit"
+        ]
+      }
+    },
     "livraison.transporteur": {
       "libelle": "le nom du transporteur, recopié sur la commande et annoncé à l'acheteur"
     },

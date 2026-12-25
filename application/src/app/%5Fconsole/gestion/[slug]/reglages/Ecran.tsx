@@ -881,6 +881,16 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                         titre="La livraison offerte se juge après le code promo"
                         aide="Éteint : le seuil compte les articles avant la remise d'un code (310 TND d'articles, 20 TND de remise : livraison offerte dès 300). Allumé : il compte ce que le client paie (290 TND : la livraison est payée)." /> : null}
                     </ul>
+                    {/* La première question de qui n'a jamais acheté en ligne (alpha, clients N077) : la boutique seule sait y répondre. */}
+                    <Alternative
+                      nom="livraison.ouvrir_colis" legende="« Puis-je ouvrir le colis avant de payer ? »" valeur={String(v("livraison.ouvrir_colis") ?? "non_precise")}
+                      options={[
+                        { valeur: "non_precise", titre: "Non précisé", aide: "La vitrine n'en parle pas. Beaucoup de clients se posent la question avant leur première commande." },
+                        { valeur: "oui", titre: "Oui, devant le livreur", aide: "Le client ouvre, vérifie, puis paie. Mettez-vous d'accord avec votre livreur d'abord." },
+                        { valeur: "non", titre: "Non, une fois payé", aide: "Le client peut toujours refuser le colis sans l'ouvrir, et changer d'avis après l'avoir reçu." },
+                      ]}
+                    />
+                    <p className="aide">Votre réponse se lit sur la fiche de chaque article, au moment de commander, dans vos questions fréquentes, votre page Livraison et retours et vos conditions de vente.</p>
                   </fieldset>
                   <Pied modifie={modifie} retour={retourDe("livraison")} />
                 </form>

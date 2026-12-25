@@ -6,6 +6,7 @@ import { LettreInscription } from "./LettreInscription";
 import { MarqueGeante } from "./MarqueGeante";
 import { OuvrirDemonstration } from "./RubanDemonstration";
 import { OuvrirConsentementPub } from "./PixelsPub";
+import { refusDe } from "@/lib/colis";
 import { champ, t } from "@/lib/i18n";
 import { texte } from "@/lib/theme";
 import { lienConseil } from "@/lib/faits";
@@ -241,7 +242,7 @@ function PiedEditorial({ cadre }: { cadre: Cadre }) {
             <ul className="ed-pied-faits">
               {livraison.cod ? <li>{t.pied.paiementLivraison}</li> : null}
               {livraison.delai ? <li>{livraison.delai}</li> : null}
-              <li>{t.produit.refusPossible}</li>
+              <li>{refusDe(cadre).titre}</li>
               {/* L'échange seul se lisait comme « pas de remboursement » : le délai légal d'abord (alpha, clients N008). */}
               {cadre.echanges ? <li>{t.pied.retractation(identiteLegale(cadre).retractationJours)}</li> : null}
               {cadre.echanges ? <li>{cadre.echanges}</li> : null}
@@ -273,7 +274,7 @@ function PiedTechnique({ cadre }: { cadre: Cadre }) {
     livraison.titre ? { icone: <Camion taille={22} />, titre: livraison.titre, texte: livraison.frais ?? "" } : null,
     cadre.retrait ? { icone: <Magasin taille={22} />, titre: t.produit.retraitMagasin, texte: texteRetrait(cadre) } : null,
     cadre.sav?.garantieMois ? { icone: <Bouclier taille={22} />, titre: t.annonce.garantie(cadre.sav.garantieMois), texte: t.sav.garantieTexte } : null,
-    { icone: <Retour taille={22} />, titre: t.produit.refusPossible, texte: t.produit.refusPossibleTexte },
+    { icone: <Retour taille={22} />, ...refusDe(cadre) },
   ].filter((s) => s !== null)
     // Un site vitrine ne livre ni ne vend : il reste la garantie.
     .filter((s) => !cadre.siteVitrine || s.titre === (cadre.sav?.garantieMois ? t.annonce.garantie(cadre.sav.garantieMois) : null));

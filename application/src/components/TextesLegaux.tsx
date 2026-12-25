@@ -4,6 +4,7 @@ import { verificationDe } from "@/lib/connexion";
 import { formatePrix } from "@/lib/prix";
 import { poidsLisible } from "@/lib/caracteristiques";
 import { delaiDeZone, type Delai } from "@/lib/delais";
+import { phraseColis } from "@/lib/colis";
 import { t } from "@/lib/i18n";
 import { nomJuridique, identiteLegale, moyensDeContact, numeroLisible, type IdentiteLegale } from "@/lib/legal";
 import { magasinEnLigne } from "@/lib/magasins";
@@ -288,7 +289,8 @@ export function conditionsDeVente(cadre: Cadre): { intro: React.ReactNode; secti
         corps: (
           <>
             <p>
-              L&apos;acheteur peut refuser le colis à sa remise : il ne paie alors rien. La boutique peut ne plus accepter de
+              L&apos;acheteur peut refuser le colis à sa remise : il ne paie alors rien.{" "}
+              {phraseColis(cadre) ? `${cadre.livraison.ouvrirColis === "oui" ? t.colis.ouvrirClause : t.colis.fermePhrase} ` : ""}La boutique peut ne plus accepter de
               commandes en ligne d&apos;un numéro qui refuse ses colis de façon répétée, sans motif.
             </p>
             {cadre.retrait ? (

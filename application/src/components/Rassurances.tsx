@@ -1,5 +1,6 @@
 import { Billets, Bouclier, Camion, CarteBancaire, Magasin, Retour, Telephone } from "./Icones";
 import type { Cadre } from "@/lib/boutique";
+import { refusDe } from "@/lib/colis";
 import { t } from "@/lib/i18n";
 import { texteRetrait } from "@/lib/magasins";
 
@@ -29,6 +30,6 @@ export function rassurances(cadre: Cadre) {
     cadre.sav?.garantieMois
       ? { cle: "garantie", icone: <Bouclier />, titre: t.annonce.garantie(cadre.sav.garantieMois), texte: t.sav.garantieTexte }
       : null,
-    { cle: "refus", icone: <Retour />, titre: t.produit.refusPossible, texte: t.produit.refusPossibleTexte },
+    { cle: "refus", icone: <Retour />, ...refusDe(cadre) },
   ].filter((r) => r !== null);
 }

@@ -14,6 +14,7 @@ import { texte, type Section } from "@/lib/theme";
 import { urlFichier } from "@/lib/photos";
 import { lienConseil } from "@/lib/faits";
 import { texteRetrait } from "@/lib/magasins";
+import { refusDe } from "@/lib/colis";
 import { champ, t } from "@/lib/i18n";
 import { SectionContact, SectionEtapes, SectionServices } from "./SectionsVitrine";
 
@@ -239,7 +240,7 @@ export function servicesDe(cadre: Cadre, taille = 28): Service[] {
     livraison.titre ? { icone: <Camion taille={taille} />, titre: livraison.titre, texte: livraison.frais ?? "" } : null,
     conseil
       ? { icone: <Bulle taille={taille} />, titre: t.produit.conseil, texte: t.produit.conseilTexte, lien: conseil }
-      : { icone: <Retour taille={taille} />, titre: t.produit.refusPossible, texte: t.produit.refusPossibleTexte },
+      : { icone: <Retour taille={taille} />, ...refusDe(cadre) },
   ].filter((s) => s !== null);
 }
 

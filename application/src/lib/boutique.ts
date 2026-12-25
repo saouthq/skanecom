@@ -74,6 +74,9 @@ export type Cadre = {
     fermes: JoursFermes;
     cod: boolean;
     rappel: boolean;
+    /** Réglage `livraison.ouvrir_colis` : ouvrir le colis devant le livreur avant de payer ; `null` : la boutique n'a rien dit,
+     *  ou ne se fait pas payer à la livraison (lib/colis.ts). */
+    ouvrirColis: "oui" | "non" | null;
   };
   /** Un gouvernorat au moins n'est dans aucune zone : il paie le tarif fixe. */
   horsZone: boolean;
@@ -345,6 +348,7 @@ export function cadreDe(brut: CadreBrut, apercu = false, jour = jourTunis()): Ca
       fermes: { feries: reglage<boolean>(reglages, "livraison.jours_feries", true) !== false, fermetures: lisFermetures(reglages["livraison.jours_fermes"]) },
       cod: reglage(reglages, "paiement.cod_actif", true),
       rappel: reglage(reglages, "commande.mode_confirmation", "telephonique") === "telephonique",
+      ouvrirColis: reglage(reglages, "paiement.cod_actif", true) ? (["oui", "non"] as const).find((x) => x === reglages["livraison.ouvrir_colis"]) ?? null : null,
     },
     horsZone: brut.hors_zone === true,
     // `null` en base : la boutique n'a rien écrit ; son apparence, si. Une chaîne vide est une réponse.

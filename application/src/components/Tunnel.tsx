@@ -140,6 +140,7 @@ export function Tunnel({
   verification,
   rappel,
   cod,
+  colis = null,
   konnect = false,
   gouvernorats,
   retractationJours,
@@ -165,6 +166,8 @@ export function Tunnel({
   verification: Verification;
   rappel: boolean;
   cod: boolean;
+  /** Ce que la boutique répond à « puis-je ouvrir le colis avant de payer ? » ; `null` : elle n'a rien dit. */
+  colis?: string | null;
   /** Le paiement en ligne Konnect, si la boutique l'a branché et allumé. */
   konnect?: boolean;
   gouvernorats: Gouvernorat[];
@@ -1255,6 +1258,8 @@ export function Tunnel({
               <span className="tunnel-mode-corps">
                 <strong>{enRetrait ? t.commande.codRetrait : t.commande.cod}</strong>
                 <span className="legende">{devis?.total_millimes === 0 && devis.code?.applique ? t.commande.rienAPayer : enRetrait ? t.commande.codTexteRetrait : t.commande.codTexte}</span>
+                {/* La réponse à « puis-je ouvrir le colis ? », là où l'on décide de payer au livreur (réglage livraison.ouvrir_colis). */}
+                {colis && !enRetrait ? <span className="legende tunnel-colis">{colis}</span> : null}
               </span>
               <Billets taille={22} />
             </label>

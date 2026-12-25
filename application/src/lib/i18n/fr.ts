@@ -446,6 +446,21 @@ export const fr = {
     reference: (code: string) => `référence ${code}`,
   },
 
+  /** Ouvrir le colis avant de payer : la réponse de la boutique (réglage livraison.ouvrir_colis, lib/colis.ts). */
+  colis: {
+    question: "Puis-je ouvrir le colis avant de payer ?",
+    ouvrir: "Ouvrir le colis",
+    ouvrirTitre: "Ouvrez le colis avant de payer",
+    ouvrirTexte: "Devant le livreur. Si l'article ne convient pas, refusez-le : rien n'est dû.",
+    ouvrirPhrase: "Vous pouvez ouvrir le colis devant le livreur avant de payer.",
+    ouvrirClause: "Il peut ouvrir le colis devant le livreur avant de payer.",
+    ouvrirReponse: "Oui. Ouvrez-le devant le livreur, vérifiez l'article, puis payez. S'il ne convient pas, refusez-le : rien n'est dû.",
+    fermeTexte: "Vous pouvez refuser le colis sans l'ouvrir : rien n'est dû. Il s'ouvre une fois payé.",
+    fermePhrase: "Le colis s'ouvre une fois payé.",
+    fermeReponse: (jours: number) =>
+      `Non, le colis s'ouvre une fois payé. Vous pouvez le refuser à la remise sans l'ouvrir : rien n'est dû. Une fois reçu, vous avez encore ${jours} jours ouvrables pour changer d'avis et être remboursé.`,
+  },
+
   introuvable: {
     etiquette: "Page introuvable",
     titre: "Cette page n'existe pas.",
@@ -950,7 +965,7 @@ export const fr = {
     suiteReglement: "Règlement",
     suiteReglementTexte: (montant: string, comment: string) => `Vous réglez ${montant} à la boutique, ${comment}.`,
     suiteLivraison: "Livraison et paiement",
-    suiteLivraisonTexte: (montant: string) => `Vous réglez ${montant} en espèces au livreur. Vous pouvez refuser le colis à la remise.`,
+    suiteLivraisonTexte: (montant: string, colis?: string | null) => `Vous réglez ${montant} en espèces au livreur. ${colis ? `${colis} ` : ""}Vous pouvez refuser le colis à la remise.`,
     livreeA: "Livraison à",
     coordonneesMasquees: "Par discrétion, votre adresse et votre téléphone ne s'affichent plus ici un jour après la commande. Vous les retrouvez dans votre compte.",
     aRetirerA: "À retirer au magasin",
