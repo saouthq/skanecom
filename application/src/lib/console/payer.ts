@@ -60,5 +60,7 @@ export function prochaineFactureDite(o: Pick<Offre, "prochaine_le" | "convenue" 
   if (o?.premiere_passee) return `Votre première facture était prévue le ${jourEntier(o.premiere_passee)} : elle n'est pas encore partie. Vous n'avez rien à payer d'ici là ; SkanEcom vous écrit dès qu'elle part.`;
   if (!o?.prochaine_le) return "Aucune facture programmée pour l'instant : SkanEcom vous dira la date avant.";
   if (o.prochaine_le.slice(0, 10) < jour) return `Votre facture du ${jourEntier(o.prochaine_le)} n'est pas encore partie : SkanEcom vous écrit dès qu'elle l'est.`;
+  // Convenue pour aujourd'hui : elle part dans la journée, et on ne demande pas (alpha, console N112).
+  if (o.convenue && o.prochaine_le.slice(0, 10) === jour) return "Votre première facture est prévue pour aujourd'hui : SkanEcom vous écrit dès qu'elle part.";
   return `${o.convenue ? "Première" : "Prochaine"} facture le ${jourEntier(o.prochaine_le)}.`;
 }

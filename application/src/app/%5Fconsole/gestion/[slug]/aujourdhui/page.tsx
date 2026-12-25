@@ -84,6 +84,9 @@ type Etat = {
   direction: boolean;
   /** Ouverte au public depuis moins de trois jours : quand. */
   ouverte_le?: string | null;
+  /** Le rappel des commandes qui attendent, à proposer : personne n'a encore choisi, et celles-ci attendent depuis la veille
+   *  au moins (…_rappel_au_commercant). */
+  rappel?: { nombre: number } | null;
   /** Un client peut la joindre depuis la vitrine : téléphone, WhatsApp, e-mail ou formulaire (…_joindre_la_boutique). */
   joignable?: boolean;
   commandes: {
@@ -199,8 +202,8 @@ async function depasses(sb: Awaited<ReturnType<typeof clientSession>>, boutiqueI
 const pluriel = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`;
 const majuscule = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 
-export default async function Aujourdhui({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ erreur?: string }> }) {
-  const [{ slug }, { erreur }] = await Promise.all([params, searchParams]);
+export default async function Aujourdhui({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ erreur?: string; ok?: string }> }) {
+  const [{ slug }, { erreur, ok }] = await Promise.all([params, searchParams]);
   const { boutique } = await exigeMembre(slug);
   const sb = await clientSession();
   const confirme = CONFIRMER.includes(boutique.role);
@@ -458,6 +461,20 @@ export default async function Aujourdhui({ params, searchParams }: { params: Pro
       />
 
       {erreur ? <p className="message message-erreur" role="alert">{erreur.slice(0, 300)}</p> : null}
+      {ok ? <p className="message message-succes" role="status">{ok.slice(0, 300)}</p> : null}
+      {/* Des commandes attendent et rien ne le rappelle : la boutique d'avant ce réglage le découvre ici (alpha, console N121). */}
+      {e.rappel ? (
+        <form action={`${base}/aujourdhui/rappel`} method="post" className="message jd-option" role="note">
+          <span>
+            <b>{pluriel(e.rappel.nombre, "commande attend", "commandes attendent")} depuis plus d&apos;un jour ouvré.</b>{" "}
+            Voulez-vous un rappel par e-mail, une fois par jour, quand des commandes attendent depuis plus de 2 jours ouvrés ?
+          </span>
+          <span className="jd-option-gestes">
+            <button className="btn btn-petit" name="rappel" value="oui">Oui, me le rappeler</button>
+            <button className="btn btn-petit btn-fantome" name="rappel" value="non">Non merci</button>
+          </span>
+        </form>
+      ) : null}
       {options.map((o) => (
         <p key={o.libelle + (o.jusqu_au ?? "")} className="message jd-option" role="note">
           <span>

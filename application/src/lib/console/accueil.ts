@@ -1,4 +1,4 @@
-import type { LignePilotage, Vigilance } from "./pilotage";
+import { parGravite, type LignePilotage, type Vigilance } from "./pilotage";
 
 /* ============================================================================
    L'ACCUEIL DE LA CONSOLE — ce qu'on fait de la liste des boutiques et des
@@ -112,6 +112,27 @@ export const GROUPES_INFO_COURT: Record<string, string> = {
 
 export type GroupeInfo = { type: string; titre: string; signaux: Vigilance[] };
 
+/** Une ligne d'« À surveiller » : une boutique (null : la plateforme), ce qui presse le plus chez elle, et le reste, replié. */
+export type LigneSurveillee = { cle: string; premier: Vigilance; autres: Vigilance[] };
+
+/** Une ligne par boutique, la plus pressante d'abord : on lit les cinq premières, elles doivent parler de cinq
+ *  boutiques (alpha, console N125 : 27 lignes, dont six pour la même). */
+export function parBoutique(pressants: Vigilance[]): LigneSurveillee[] {
+  const lignes = new Map<string, LigneSurveillee>();
+  for (const v of [...pressants].sort(parGravite)) {
+    const cle = v.boutique?.id ?? "plateforme";
+    const l = lignes.get(cle);
+    if (l) l.autres.push(v); else lignes.set(cle, { cle, premier: v, autres: [] });
+  }
+  return [...lignes.values()];
+}
+
+/** Ce qui se replie sous la ligne d'une boutique : « et 5 autres, dont 2 urgents ». */
+export function autresDits(autres: Vigilance[]): string {
+  const n = autres.length, urgents = autres.filter((v) => v.niveau === "urgent").length;
+  return `et ${n} autre${n > 1 ? "s" : ""}${urgents === n ? (n > 1 ? ", urgents aussi" : ", urgent aussi") : urgents ? `, dont ${urgents} urgent${urgents > 1 ? "s" : ""}` : ""}`;
+}
+
 /** « À surveiller », rangé : ce qui presse (urgent, puis à surveiller), les
  *  informations par genre, et ce qu'on a reporté. Un signal reporté se tait
  *  jusqu'à la date dite — sauf s'il s'est aggravé depuis : il revient. */
@@ -137,7 +158,7 @@ export function rangeVigilances(signaux: Vigilance[], reportees: Reportee[]): {
   };
 }
 
-/** Le compteur de la navigation : ce qui presse, hors reporté ; rouge s'il y a de l'urgent. */
+/** Le compteur de la navigation : les lignes d'« À surveiller », hors reporté ; rouge s'il y a de l'urgent. */
 export function compteAlertes(pressants: Vigilance[]): { n: number; urgent: boolean } {
-  return { n: pressants.length, urgent: pressants.some((v) => v.niveau === "urgent") };
+  return { n: parBoutique(pressants).length, urgent: pressants.some((v) => v.niveau === "urgent") };
 }

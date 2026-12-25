@@ -4697,6 +4697,10 @@ table.cm-table td { padding-inline-start: .75rem; }
 .bo-sans-reponse { display: grid; gap: .625rem; margin-block-start: .875rem; padding: .75rem .875rem; border-radius: 10px; background: var(--ui-ambre-fond); color: #78350F; font-size: .875rem; line-height: 1.45; }
 .bo-sans-reponse p { margin: 0; }
 .jd-option { margin-block: 0 .75rem; }
+/* Le rappel des commandes qui attendent, proposé : la phrase, puis ses deux réponses. */
+form.jd-option { flex-wrap: wrap; align-items: center; }
+form.jd-option > span:first-child { flex: 1 1 18rem; }
+.jd-option-gestes { display: flex; flex-wrap: wrap; gap: .5rem; }
 .bo-option-fermee { margin-block-end: 1rem; }
 .bo-option-fermee p { margin: 0; }
 .bo-option-fermee .bo-boutons { margin-block-start: .625rem; align-items: center; }

@@ -73,6 +73,8 @@ export const SECTIONS: Record<string, { cle: string; genre: Genre }[]> = {
     { cle: "commande.relance_paniers", genre: "booleen" },
     { cle: "commande.courriels_client", genre: "booleen" },
     { cle: "commande.courriel_equipe", genre: "booleen" },
+    // Le rappel des commandes qui attendent (…_rappel_au_commercant).
+    { cle: "commande.rappel_equipe_jours", genre: "choix" },
     { cle: "commande.messages_client", genre: "choix" },
     // Ce que ces voies disent en plus (…_messages_en_plus) : éteints d'office.
     { cle: "commande.prevenir_retard", genre: "booleen" },
@@ -415,6 +417,7 @@ const LIBELLES_COURTS: Record<string, string> = {
   "commande.relance_paniers": "Relance des paniers",
   "commande.courriels_client": "E-mails au client",
   "commande.courriel_equipe": "E-mail à l'équipe",
+  "commande.rappel_equipe_jours": "Rappel des commandes qui attendent",
   "livraison.mode_frais": "Frais de livraison",
   "livraison.frais_fixes_millimes": "Tarif de livraison",
   "livraison.seuil_gratuite_millimes": "Livraison offerte dès",
@@ -511,6 +514,7 @@ function lisible(cle: string, v: unknown): string {
   if (cle === "commande.max_pieces") return Number(v) > 0 ? String(v) : "sans plafond";
   if (cle === "commande.expiration_heures") return Number(v) > 0 ? `après ${v} heure${Number(v) > 1 ? "s" : ""}` : "jamais";
   if (cle === "commande.echange_client_jours") return Number(v) > 0 ? `${v} jour${Number(v) > 1 ? "s" : ""} après la livraison` : "non";
+  if (cle === "commande.rappel_equipe_jours") return Number(v) > 0 ? `après ${v} jour${Number(v) > 1 ? "s ouvrés" : " ouvré"}` : "jamais";
   if (cle === "livraison.jours_fermes") return lisFermetures(v).map((f) => f.nom ?? f.du).join(", ") || "aucun";
   if (cle === "stock.seuil_alerte") return Number(v) > 0 ? `à ${v} pièce${Number(v) > 1 ? "s" : ""}` : "seulement quand il n'y en a plus";
   if (cle === "legal.retractation_jours") return `${v} jours ouvrables`;

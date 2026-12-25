@@ -5,7 +5,7 @@ import { clientService } from "@/lib/console/service";
 import { exigeAdmin } from "@/lib/console/session";
 import { LIBELLES_STATUT, POUR_EQUIPE, DONNEES_EFFACEES } from "@/lib/console/libelles";
 import { couleursDe, depuis, type LignePilotage, type Vigilance } from "@/lib/console/pilotage";
-import { GROUPES_INFO_COURT, STATUTS_FILTRE, TRIS, filtreBoutiques, lisFiltres, parametres, trieBoutiques } from "@/lib/console/accueil";
+import { autresDits, parBoutique, GROUPES_INFO_COURT, STATUTS_FILTRE, TRIS, filtreBoutiques, lisFiltres, parametres, trieBoutiques } from "@/lib/console/accueil";
 import { chargeAccueil } from "@/lib/console/accueil-serveur";
 import { formateMontant } from "@/lib/prix";
 import { EnTetePage } from "@/components/console/Coquille";
@@ -52,6 +52,20 @@ function PlusTard({ v, retour }: { v: Vigilance; retour: string }) {
   );
 }
 
+/** Un signal : toute la ligne y mène (le lien s'étire sur elle) ; « Plus tard » passe au-dessus. */
+function Signal({ v, nom, retour }: { v: Vigilance; /** Absent : on est déjà sous sa boutique. */ nom?: string; retour: string }) {
+  return (
+    <div className="pl-signal">
+      <Link href={v.href} className="pl-vigilance-lien">
+        <span className="pl-point" aria-hidden="true" />
+        <span>{nom ? <><b>{nom}</b> : {v.texte}</> : `${v.texte.charAt(0).toUpperCase()}${v.texte.slice(1)}`}</span>
+      </Link>
+      <PlusTard v={v} retour={retour} />
+      <Icone nom="droite" taille={14} />
+    </div>
+  );
+}
+
 export default async function Tableau({ searchParams }: { searchParams: Promise<{ vue?: string; q?: string; statut?: string; formule?: string; type?: string; tri?: string; ok?: string; erreur?: string; carte?: string }> }) {
   const { user } = await exigeAdmin();
   const p = await searchParams;
@@ -61,6 +75,7 @@ export default async function Tableau({ searchParams }: { searchParams: Promise<
     // Absente hors de l'aperçu : l'erreur la cache, rien d'autre.
     clientService().rpc("console_codes_apercu"),
   ]);
+  const surveillees = parBoutique(pressants);
   const f = lisFiltres(p, formules.formules.map((x) => x.code));
   const nomsFormules = new Map(formules.formules.map((x) => [x.code, x.nom]));
   const formuleDe = new Map(formules.boutiques.map((x) => [x.id, x.formule ? nomsFormules.get(x.formule) ?? x.formule : null]));
@@ -150,24 +165,27 @@ export default async function Tableau({ searchParams }: { searchParams: Promise<
 
           <section className="pl-vigilance" aria-labelledby="t-vigilance">
             <h2 id="t-vigilance" className="pl-vigilance-titre">
-              À surveiller{pressants.length ? <span className="pl-compte tabular-nums" data-urgent={pressants.some((v) => v.niveau === "urgent") ? "" : undefined}>{pressants.length}</span> : null}
+              À surveiller{surveillees.length ? <span className="pl-compte tabular-nums" data-urgent={pressants.some((v) => v.niveau === "urgent") ? "" : undefined}>{surveillees.length}</span> : null}
             </h2>
             {messageVigilance ? (
               "erreur" in messageVigilance
                 ? <p className="message message-erreur pl-vigilance-retour" role="alert">{messageVigilance.erreur}</p>
                 : <p className="message message-succes pl-vigilance-retour" role="status">{messageVigilance.ok}</p>
             ) : null}
-            {pressants.length ? (
+            {surveillees.length ? (
               <ul className="pl-vigilance-liste" role="list">
-                {pressants.map((v) => (
-                  <li key={v.cle} data-niveau={v.niveau}>
-                    {/* Toute la ligne mène au signal (le lien s'étire sur elle) ; « Plus tard » passe au-dessus. */}
-                    <Link href={v.href} className="pl-vigilance-lien">
-                      <span className="pl-point" aria-hidden="true" />
-                      <span><b>{v.boutique?.nom ?? "Plateforme"}</b> : {v.texte}</span>
-                    </Link>
-                    <PlusTard v={v} retour={ici} />
-                    <Icone nom="droite" taille={14} />
+                {/* Une boutique, une ligne : ce qui presse le plus chez elle, le reste replié (alpha, console N125). */}
+                {surveillees.map(({ cle, premier, autres }) => (
+                  <li key={cle} data-niveau={premier.niveau}>
+                    <Signal v={premier} nom={premier.boutique?.nom ?? "Plateforme"} retour={ici} />
+                    {autres.length ? (
+                      <details className="pl-autres">
+                        <summary><Icone nom="bas" taille={14} /> {autresDits(autres)}</summary>
+                        <ul role="list">
+                          {autres.map((v) => <li key={v.cle} data-niveau={v.niveau}><Signal v={v} retour={ici} /></li>)}
+                        </ul>
+                      </details>
+                    ) : null}
                   </li>
                 ))}
               </ul>

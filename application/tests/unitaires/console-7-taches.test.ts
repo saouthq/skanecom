@@ -290,7 +290,7 @@ describe("viderFiles — rien de dû", () => {
       indexnow: { faits: 0, echecs: 0, raison: null },
       search_console: { faits: 0, echecs: 0, raison: null },
     });
-    expect(rpcs.map((r) => r.fn)).toEqual(["soldes_terminer_dues", "commandes_expirer", "droits_prets_finir", "vitrines_du_jour", "fermetures_du_jour", "demonstrations_rafraichir", "commandes_retards_prevenir", "departs_a_rappeler", "factures_a_annoncer", "conditions_a_annoncer", "taches_noter", "taches_skanfact_dues", "taches_noter"]);
+    expect(rpcs.map((r) => r.fn)).toEqual(["soldes_terminer_dues", "commandes_expirer", "droits_prets_finir", "vitrines_du_jour", "fermetures_du_jour", "demonstrations_rafraichir", "commandes_retards_prevenir", "commandes_attente_rappeler", "departs_a_rappeler", "factures_a_annoncer", "conditions_a_annoncer", "taches_noter", "taches_skanfact_dues", "taches_noter"]);
     expect(notes().map((n) => n.p_tache)).toEqual(["courriels", "skanfact"]);
   });
 

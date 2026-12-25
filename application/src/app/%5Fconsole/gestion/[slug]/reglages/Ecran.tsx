@@ -574,6 +574,21 @@ export async function EcranReglages({ slug, groupe, messages }: { slug: string; 
                       { valeur: "1", titre: "Aussi par e-mail", aide: "Chaque commande passée sur la vitrine part au propriétaire et aux administrateurs, avec son contenu et le lien pour l'ouvrir. Une demande de service après-vente, de devis ou de compte professionnel aussi, et ce qu'un client dit de sa commande : pas reçue, en retard, un échange, une rétractation." },
                     ]}
                   />
+                  {r.has("commande.rappel_equipe_jours") ? (
+                    <div className="champ rg-cible" id="rappel-des-commandes">
+                      <label htmlFor="rappel_equipe_jours">Rappeler les commandes qui attendent</label>
+                      <Liste id="rappel_equipe_jours" name="commande.rappel_equipe_jours" className="entree" defaultValue={String(v("commande.rappel_equipe_jours") ?? "jamais")} aria-describedby="rappel_equipe_jours-aide">
+                        <option value="jamais">Jamais</option>
+                        <option value="1">Après 1 jour ouvré</option>
+                        <option value="2">Après 2 jours ouvrés (conseillé)</option>
+                        <option value="3">Après 3 jours ouvrés</option>
+                      </Liste>
+                      <span className="aide" id="rappel_equipe_jours-aide">
+                        Des commandes à confirmer que personne n&apos;a touchées : un e-mail au propriétaire et aux administrateurs, et une notification sur les téléphones qui les ont allumées, avec leur nombre, la somme et le lien.
+                        Une fois par jour au plus ; rien le week-end ni vos jours fermés (<a className="lien" href={lien("livraison", "livraison")}>Livraison</a>). Il s&apos;arrête dès que vous les avez appelées.
+                      </span>
+                    </div>
+                  ) : null}
                   <p className="aide rg-prevenir"><Icone nom="cloche" taille={14} /> Et sur votre téléphone, l&apos;application fermée : chacun l&apos;allume pour soi dans <Link href={`/gestion/${slug}/compte#prevenir`} className="lien">Mon compte</Link>.</p>
                   <Alternative
                     nom="commande.courriels_client" legende="Les e-mails au client" valeur={v("commande.courriels_client") ? "1" : "0"}

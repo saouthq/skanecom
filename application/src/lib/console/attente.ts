@@ -6,9 +6,11 @@ import { formateMontant } from "@/lib/prix";
    (private.commandes_en_attente), et quand le dire (alpha, clients N041 : cinq
    commandes, cinq jours, aucun appel, et l'accueil disait « à confirmer »).
 
-   Trois jours sans qu'une commande avance, c'est un arrêt : un vendredi soir se
-   rattrape le lundi sans alarmer personne. La surveillance de l'heure compte
-   pareil (private.surveillance_commandes) et l'écrit par e-mail.
+   Deux jours ouvrés sans qu'une commande avance, c'est un arrêt (console N121 : à
+   trois jours, le client avait déjà acheté ailleurs) : un vendredi soir se rattrape
+   le lundi sans alarmer personne. La base donne la limite (private.limite_muette),
+   la surveillance de l'heure la lit aussi (private.surveillance_commandes) et
+   l'écrit par e-mail.
    ========================================================================== */
 
 export type Attente = {
@@ -18,9 +20,15 @@ export type Attente = {
   dernier_geste?: string | null;
   /** Des clients ont relancé la boutique, et attendent encore (…_relance_boutique). */
   relances?: number;
+  /** Rien n'a bougé depuis cet instant : l'équipe est muette. Absent (la base d'avant) : trois jours. */
+  limite_muette?: string | null;
+  /** Ce que valent ses commandes à confirmer. */
+  a_confirmer_millimes?: number;
   /** De quoi comprendre un arrêt (private.equipe_joignable) : la dernière visite de l'équipe (null : jamais), ce qui
    *  la prévient d'une commande, un numéro sur la fiche. Absent : pas compté. */
-  equipe?: { vu_le: string | null; prevenue: boolean; numero: boolean };
+  equipe?: { vu_le: string | null; prevenue: boolean; numero: boolean;
+    /** Le rappel des commandes qui attendent : « jamais », ou son nombre de jours ouvrés ; et le dernier parti. */
+    rappel?: string; rappele_le?: string | null };
 } & Colis;
 
 /** Les colis partis chez le client (private.colis_en_route) : ce qu'ils doivent encore rapporter, et ceux qui dorment chez
@@ -61,20 +69,22 @@ export function resteAFinir(a: Attente): string | null {
   ].filter(Boolean).join(" et ") || null;
 }
 
-export const JOURS_ARRET = 3;
 const JOUR = 86_400_000;
 const LE = dateFr({ day: "numeric", month: "long", timeZone: "Africa/Tunis" });
+const le = (iso: string) => LE.format(new Date(iso)).replace(/^1 /, "1er ");
 const jours = (iso: string, maintenant: number) => Math.floor((maintenant - new Date(iso).getTime()) / JOUR);
 
 /** « 5 commandes à confirmer depuis 5 jours, 2 à préparer depuis 4 jours. Dernier geste de son équipe le 23 décembre.
  *  Sa fiche n'a aucun numéro où l'appeler » ;
- *  null : rien n'attend depuis trois jours, ou l'équipe travaille encore (une fabrication qui dure n'est pas un arrêt). */
+ *  null : rien n'attend depuis deux jours ouvrés, ou l'équipe travaille encore (une fabrication qui dure n'est pas un arrêt). */
 export function arretDeLEquipe(a: Attente, maintenant: number): string | null {
   const confirmer = a.a_confirmer > 0 && a.attente_depuis ? jours(a.attente_depuis, maintenant) : 0;
   const preparer = (a.a_preparer ?? 0) > 0 && a.preparer_depuis ? jours(a.preparer_depuis, maintenant) : 0;
-  const geste = a.dernier_geste ? jours(a.dernier_geste, maintenant) : Infinity;
-  // L'équipe a travaillé dans les trois jours : une commande oubliée se dit « à confirmer », pas « ne traite plus » (N082).
-  if (Math.max(confirmer, preparer) < JOURS_ARRET || geste < JOURS_ARRET) return null;
+  const limite = a.limite_muette ? new Date(a.limite_muette).getTime() : maintenant - 3 * JOUR;
+  const avant = (iso: string | null | undefined) => !!iso && new Date(iso).getTime() < limite;
+  // L'équipe a travaillé depuis : une commande oubliée se dit « à confirmer », pas « ne traite plus » (N082).
+  if (!((a.a_confirmer > 0 && avant(a.attente_depuis)) || ((a.a_preparer ?? 0) > 0 && avant(a.preparer_depuis)))
+    || (a.dernier_geste && !avant(a.dernier_geste))) return null;
   const quoi = [
     a.a_confirmer > 0 ? `${a.a_confirmer} commande${a.a_confirmer > 1 ? "s" : ""} à confirmer${confirmer >= 1 ? ` depuis ${confirmer} jour${confirmer > 1 ? "s" : ""}` : ""}` : null,
     (a.a_preparer ?? 0) > 0 ? `${a.a_preparer}${a.a_confirmer > 0 ? "" : ` commande${a.a_preparer! > 1 ? "s" : ""}`} à préparer${preparer >= 1 ? ` depuis ${preparer} jour${preparer > 1 ? "s" : ""}` : ""}` : null,
@@ -82,5 +92,7 @@ export function arretDeLEquipe(a: Attente, maintenant: number): string | null {
   ].filter(Boolean).join(", ");
   const causes = causesDeLArret(a);
   const pourquoi = causes.length ? `. ${causes[0].charAt(0).toUpperCase()}${causes.join(" ; ").slice(1)}` : "";
-  return `${quoi}. ${a.dernier_geste ? `Dernier geste de son équipe le ${LE.format(new Date(a.dernier_geste)).replace(/^1 /, "1er ")}` : "Son équipe n'a encore traité aucune commande"}${pourquoi}`;
+  // La boutique a déjà reçu son rappel : l'appeler, c'est la suite.
+  const rappel = a.equipe?.rappele_le ? `. Rappel envoyé le ${le(a.equipe.rappele_le)}` : "";
+  return `${quoi}. ${a.dernier_geste ? `Dernier geste de son équipe le ${le(a.dernier_geste)}` : "Son équipe n'a encore traité aucune commande"}${pourquoi}${rappel}`;
 }

@@ -47,6 +47,8 @@ type Facturation = {
   avis_recus?: boolean;
   /** La première facture convenue pour ce jour n'est jamais partie (console N112). */
   premiere_passee: string | null;
+  /** La même, dès trois jours avant (private.premiere_facture_due) ; absente d'une base d'avant. */
+  premiere_due?: string | null;
   courriels: string[]; contact: AQui | null; relances: RelanceGardee[];
 };
 
@@ -109,6 +111,11 @@ export default async function PageFacturation({ params, searchParams }: {
       {f.premiere_passee ? (
         <p className="message message-attention" role="note">
           <span><b>Sa première facture devait partir le {jourEntier(f.premiere_passee)}, et rien n&apos;est parti.</b> {f.lien ? "Créez son abonnement ci-dessous" : "Reliez-la à son client, puis créez son abonnement"}, ou <Link href={`/boutiques/${slug}/droits`}>convenez d&apos;une autre date</Link>. Le commerçant lit qu&apos;elle n&apos;est pas encore partie.</span>
+        </p>
+      ) : null}
+      {!f.premiere_passee && f.premiere_due ? (
+        <p className="message message-attention" role="note">
+          <span><b>Sa première facture est convenue pour le {jourEntier(f.premiere_due)}, et rien n&apos;est prêt.</b> {f.lien ? "Créez son abonnement ci-dessous" : "Reliez-la à son client, puis créez son abonnement"}, ou <Link href={`/boutiques/${slug}/droits`}>convenez d&apos;une autre date</Link>.</span>
         </p>
       ) : null}
       {messages.ok ? <p className="message message-succes" role="status">{messages.ok}</p> : null}
