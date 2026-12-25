@@ -74,6 +74,12 @@ export function ditMoisDeLivraison(jour: string, aujourdhui: string, nombre = 1,
   return `${majuscule(mois)} est fini : ${nombre > 1 ? "ces ventes y compteront, avec leur TVA et leur marge" : "cette vente y comptera, avec sa TVA et sa marge"}. ${PREVENIR}`;
 }
 
+/** « Refusée le » : le refus, et la course du livreur, comptent ce mois-là (alpha, Mourad N103). */
+export function ditMoisDuRefus(jour: string, aujourdhui: string, min?: string): string | null {
+  const mois = permis(jour, aujourdhui, min) ? moisFini(jour, aujourdhui) : null;
+  return mois ? `${majuscule(mois)} est fini : ce refus y comptera, avec la course du livreur. Le bilan de ce mois change.` : null;
+}
+
 /** Le jour corrigé : la vente quitte un mois pour un autre. Dans le même mois, seul le jour change. `aujourdhui` dit quels
  *  mois sont finis : le dernier jour permis, lui, peut être ancien (le jour où le livreur a rendu son argent). */
 export function ditMoisCorrige(avant: string, jour: string, { min, max }: Pick<JourDeLivraison, "min" | "max">, aujourdhui: string): string | null {

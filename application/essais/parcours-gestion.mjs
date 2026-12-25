@@ -549,6 +549,9 @@ if (section("2")) {
     await clic(page, page.getByLabel("Le client a refusé le colis"));
     await clic(page, page.locator("#commentaire"));
     await tape(page, "Ne voulait plus la valise");
+    // Le jour du refus, comme celui de la livraison (alpha, mourad N103).
+    const le = page.locator("input[name=refusee_le]");
+    verifie(await le.isVisible() && await le.inputValue() === await le.getAttribute("max"), `le jour du refus se dit, aujourd'hui proposé (${await le.inputValue()})`);
     await capture(page, "gestion-refus");
     await envoie(page.getByRole("button", { name: "Enregistrer le refus" }));
     await page.waitForURL(/fait=refuser/);

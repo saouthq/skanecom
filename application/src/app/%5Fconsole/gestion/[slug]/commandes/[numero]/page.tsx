@@ -35,7 +35,7 @@ import { phraseLignePrix, phraseSuitePrix, type LignePrixCasse } from "@/lib/con
 import { PEUT_ACCORDER, type ReglementDeCommande } from "@/lib/gestion/reglements";
 import { direReglement, ditPayePar, parMoyen, resteDe, type ReglementConvenu } from "@/lib/reglement";
 import { ChoixPayePar } from "@/components/console/ChoixPayePar";
-import { CorrigerLivreeLe, LivreeLe } from "@/components/console/JourLivraison";
+import { CorrigerLivreeLe, LivreeLe, RefuseeLe } from "@/components/console/JourLivraison";
 import { jourSeul, type JourDeLivraison } from "@/lib/gestion/livree-le";
 import { adresseSkanFact } from "@/lib/console/skanfact";
 import { clientSession, exigeMembre, type Role } from "@/lib/console/session";
@@ -867,7 +867,7 @@ export default async function FicheCommande({
             </span>
             <span className="bo-progression-texte">
               <span>{e.libelle}</span>
-              {e.quand ? <span className="discret">{(f.sur_place || e.cle === "recue" ? null : jourSeul(e.quand, e.cle === "livree" ? f.expediee_le : f.livree_le, maintenant)) ?? quand(e.quand, maintenant)}</span>
+              {e.quand ? <span className="discret">{(f.sur_place || e.cle === "recue" ? null : jourSeul(e.quand, e.cle === "livree" || e.cle === "refusee" ? f.expediee_le : f.livree_le ?? f.cloturee_le, maintenant)) ?? quand(e.quand, maintenant)}</span>
                 /* L'étape surlignée est celle qui vient, pas l'état de la commande (la pastille le dit). */
                 : e.etat === "courant" ? <span className="discret">{e.cle === "livree" && f.statut === "expediee" ? (f.mode_livraison === "retrait" ? "attend le client" : "en route") : "à faire"}</span> : null}
             </span>
@@ -1386,6 +1386,7 @@ export default async function FicheCommande({
                             </label>
                           ))}
                         </fieldset>
+                        <RefuseeLe min={f.jour_livraison?.min} partie={f.jour_livraison?.partie} max={jourTunis()} />
                         <div className="champ">
                           <label htmlFor="commentaire">
                             Commentaire <span className="facultatif">(facultatif)</span>

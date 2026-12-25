@@ -3,7 +3,7 @@
 import { useId, useMemo, useState } from "react";
 import { formateMontant, formatePrix } from "@/lib/prix";
 import { millimes } from "@/lib/console/import";
-import { compteDuVersement, ditFraisProposes, joursDepuis, numerosColles, refusDuVersement, SANS_ENCAISSER, type ColisARecevoir, type FraisProposes } from "@/lib/gestion/encaissements";
+import { compteDuVersement, ditFraisProposes, joursDepuis, numerosColles, refusDuVersement, ditSansEncaisser, type ColisARecevoir, type FraisProposes } from "@/lib/gestion/encaissements";
 import { moisFini } from "@/lib/gestion/livree-le";
 import { dateFr } from "@/lib/dates";
 
@@ -243,7 +243,7 @@ export function FormVersement({
                     <b className="tabular-nums">{c.numero}</b>
                     <span>{c.client}{c.ville ? ` · ${c.ville}` : ""}</span>
                   </span>
-                  <span className="ec-colis-quand">{SANS_ENCAISSER[c.motif ?? "echange"]}{c.livree_le ? <span className="discret"> · {JOUR.format(new Date(c.livree_le))}</span> : null}</span>
+                  <span className="ec-colis-quand">{ditSansEncaisser(c)}{c.livree_le ? <span className="discret"> · {JOUR.format(new Date(c.livree_le))}</span> : null}</span>
                   <span className="ec-colis-montant tabular-nums">{formateMontant(0)} <span className="discret">TND</span></span>
                 </label>
               </li>

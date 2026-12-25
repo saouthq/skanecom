@@ -19,12 +19,20 @@ export type ColisARecevoir = {
   suivi: string | null;
   /** Porté sans rien à encaisser (…_frais_par_colis) : pourquoi. */
   motif?: "refuse" | "annule" | "en_ligne" | "echeance" | "echange";
+  /** Refusé : le colis est revenu, ou encore dehors (« Colis revenu ») ; null, la boutique ne le suit pas. */
+  revenu?: boolean | null;
 };
 
 /** Pourquoi un colis porté ne rapporte rien : il se coche dans le versement si le livreur en compte la course. */
 export const SANS_ENCAISSER: Record<NonNullable<ColisARecevoir["motif"]>, string> = {
-  refuse: "refusé, rapporté", annule: "annulé en route", en_ligne: "déjà payée en ligne", echeance: "se règle plus tard", echange: "échange ou remplacement, sans rien à payer",
+  refuse: "refusé", annule: "annulé en route", en_ligne: "déjà payée en ligne", echeance: "se règle plus tard", echange: "échange ou remplacement, sans rien à payer",
 };
+
+/** « refusé, pas encore rapporté » : « rapporté » s'écrivait avant que le colis soit revenu (alpha, Mourad N103). */
+export function ditSansEncaisser(c: Pick<ColisARecevoir, "motif" | "revenu">): string {
+  const mot = SANS_ENCAISSER[c.motif ?? "echange"];
+  return c.revenu === true ? `${mot}, rapporté` : c.revenu === false ? `${mot}, pas encore rapporté` : mot;
+}
 
 export type GroupeARecevoir = {
   transporteur: string | null;

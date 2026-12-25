@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { Icone } from "./Icone";
-import { ditDepart, ditEcheance, ditEcheancePassee, ditMoisCorrige, ditMoisDeLivraison, type JourDeLivraison } from "@/lib/gestion/livree-le";
+import { ditDepart, ditEcheance, ditEcheancePassee, ditMoisCorrige, ditMoisDeLivraison, ditMoisDuRefus, type JourDeLivraison } from "@/lib/gestion/livree-le";
 
 /* ============================================================================
    « LIVRÉE LE » — le jour où le client l'a eue (…_livree_le.sql ; alpha,
@@ -36,6 +36,23 @@ export function LivreeLe({ min, partie, max, retrait = false, nombre = 1, formul
       <div className="champ jl-champ">
         <label htmlFor={`${id}-le`}>{retrait ? "Retirée le" : nombre > 1 || formulaire ? "Livrées le" : "Livrée le"}</label>
         <input id={`${id}-le`} type="date" name="livree_le" required min={min} max={max} value={jour} form={formulaire}
+               onChange={(e) => setJour(e.currentTarget.value)} aria-describedby={phrase ? `${id}-mois` : undefined} />
+      </div>
+      {phrase ? <p id={`${id}-mois`} className="jl-mois" role="status"><Icone nom="calendrier" taille={14} /> {phrase}</p> : null}
+    </div>
+  );
+}
+
+/** « Refusée le » : le jour où le client n'en a pas voulu, pas celui du clic (alpha, Mourad N103). Le colis peut revenir plus tard. */
+export function RefuseeLe({ min, partie, max }: { min?: string; partie?: string; max: string }) {
+  const id = useId();
+  const [jour, setJour] = useState(max);
+  const phrase = [min ? ditDepart(jour, { min, max, partie }, false, max) : null, ditMoisDuRefus(jour, max, min)].filter(Boolean).join(" ");
+  return (
+    <div className="jl">
+      <div className="champ jl-champ">
+        <label htmlFor={`${id}-le`}>Refusée le</label>
+        <input id={`${id}-le`} type="date" name="refusee_le" required min={min} max={max} value={jour}
                onChange={(e) => setJour(e.currentTarget.value)} aria-describedby={phrase ? `${id}-mois` : undefined} />
       </div>
       {phrase ? <p id={`${id}-mois`} className="jl-mois" role="status"><Icone nom="calendrier" taille={14} /> {phrase}</p> : null}

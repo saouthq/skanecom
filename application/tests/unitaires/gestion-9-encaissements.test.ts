@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { TRESORERIE, argentDesLivreurs, compteDuVersement, ditFraisProposes, ecartTrenteJours, etatVersement, joursDepuis, messageEncaissement, nomTransporteur, numerosColles, pasUnMontant, refusDuVersement } from "@/lib/gestion/encaissements";
+import { TRESORERIE, argentDesLivreurs, compteDuVersement, ditFraisProposes, ecartTrenteJours, etatVersement, joursDepuis, messageEncaissement, nomTransporteur, numerosColles, pasUnMontant, refusDuVersement, ditSansEncaisser } from "@/lib/gestion/encaissements";
 
 /* L'argent des livreurs : le nom d'un transporteur, l'ancienneté d'un colis
    à recevoir, qui tient la trésorerie, et les mots des refus. */
@@ -202,5 +202,17 @@ describe("le versement qui explique (alpha, Nadia N115)", () => {
   test("la même lecture pour un règlement", () => {
     expect(pasUnMontant("", "non", "x")).toBeNull();
     expect(pasUnMontant("12-5", "non", "un montant comme 12,500")).toBe("« 12-5 » n'est pas un montant : écrivez un montant comme 12,500.");
+  });
+});
+
+describe("un colis porté sans rien à encaisser (alpha, Mourad N103)", () => {
+  test("« rapporté » ne se dit que d'un colis revenu", () => {
+    expect(ditSansEncaisser({ motif: "refuse", revenu: true })).toBe("refusé, rapporté");
+    expect(ditSansEncaisser({ motif: "refuse", revenu: false })).toBe("refusé, pas encore rapporté");
+    expect(ditSansEncaisser({ motif: "refuse", revenu: null })).toBe("refusé");
+  });
+  test("les autres disent pourquoi, comme avant", () => {
+    expect(ditSansEncaisser({ motif: "en_ligne" })).toBe("déjà payée en ligne");
+    expect(ditSansEncaisser({})).toBe("échange ou remplacement, sans rien à payer");
   });
 });
