@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "@/components/ImageFichier";
-import { Bouclier, Calendrier, Camion, Coche, Coeur, Etiquette, Maison } from "./Icones";
+import { Billets, Bouclier, Calendrier, Camion, Coche, Coeur, Etiquette, Maison } from "./Icones";
 import { EspacePro } from "./EspacePro";
 import { AttenduAuCompte } from "./AttenduAuCompte";
 import { MesDevis } from "./MesDevis";
@@ -32,7 +32,7 @@ import type { MonAvis } from "@/lib/avis";
 import { nomPublic } from "@/lib/avis-communs";
 import type { EtatFermee } from "@/lib/boutique-fermee";
 import { livraisonPrevue, retardDe, type LivraisonPrevue } from "@/lib/livraison";
-import { attendSonColis, boutiqueTarde, jourDit, phraseConfirmation, phraseEtat, phraseRendu, statutDit, type AnnulationDite, type FaitsDits, type SuitesClient } from "@/lib/suites";
+import { attendSonColis, boutiqueTarde, jourDit, phraseConfirmation, phraseEtat, phraseRendu, quiRegle, rappelJePaie, statutDit, type AnnulationDite, type FaitsDits, type SuitesClient } from "@/lib/suites";
 import { PHOTOS_MAX, PhotosJointes, envoyerPhotos, usePhotosJointes, type EnvoiPhotos } from "./PhotosJointes";
 import { AnnulerMaCommande, DireALaBoutique, LireSuites, ReponseBoutique } from "./SuitesCommande";
 import { dateFr } from "@/lib/dates";
@@ -768,6 +768,10 @@ export function ResumeCommande({ c, recu = null, facture = null, fermee = null }
   const etat = phraseEtat(c, fermee);
   const prevue = livraisonPrevue(c.prevue);
   const retard = retardDe(c.prevue);
+  // (boutique fermée, colis pas parti : on ne lui réclame rien)
+  const vend = !fermee || fermee === "pause";
+  const aPayer = vend ? rappelJePaie(c) : null;
+  const aLaRemise = vend || c.statut === "expediee" ? quiRegle(c) : null;
   const confirmee = c.confirmation ? phraseConfirmation(c.confirmation, c.mode_livraison === "retrait") : null;
   const articles = c.lignes.reduce((n, l) => n + l.quantite, 0);
   const vignettes = c.lignes.slice(0, 3);
@@ -791,6 +795,8 @@ export function ResumeCommande({ c, recu = null, facture = null, fermee = null }
       <Frise statut={c.statut} retrait={retrait} />
       {etat ? <p className="compte-etat">{etat}</p> : null}
       {confirmee ? <p className="compte-confirmation legende">{confirmee}</p> : null}
+      {/* Un cadeau qu'il paie lui-même : ce qu'il lui reste à faire, avant que le colis parte. */}
+      {aPayer ? <p className="compte-precommande" data-a-payer=""><Billets taille={15} /> <span>{aPayer}</span></p> : null}
       {prevue ? <p className="compte-precommande"><Camion taille={15} /> {t.compte.prevue(prevue)}</p> : null}
       {retard && t.compte.enRetard[c.statut] ? <p className="compte-precommande" data-retard=""><Calendrier taille={15} /> <b>{t.compte.enRetard[c.statut](retard)}</b></p> : null}
       {c.attend_pieces && ["a_arbitrer", "recue", "confirmee"].includes(c.statut) ? (
@@ -807,7 +813,7 @@ export function ResumeCommande({ c, recu = null, facture = null, fermee = null }
         </span>
         <span className="compte-resume">
           <span>{c.lignes.map((l) => l.produit_nom).join(", ")}</span>
-          <span className="legende">{t.compte.articles(articles)} · {c.echange_de && c.total_millimes === 0 ? t.suites.rienAPayer : <Prix millimes={c.total_millimes} />}{c.payee_en_ligne ? ` · ${t.compte.payeeEnLigne}` : c.remboursee ? ` · ${t.compte.payeePuisRemboursee}` : c.reglement && c.total_millimes > 0 && !["annulee", "refusee"].includes(c.statut) ? ` · ${ouEnEstSaCommande(c.reglement, c.total_millimes, formatePrix)}` : null}</span>
+          <span className="legende">{t.compte.articles(articles)} · {c.echange_de && c.total_millimes === 0 ? t.suites.rienAPayer : <Prix millimes={c.total_millimes} />}{c.payee_en_ligne ? ` · ${t.compte.payeeEnLigne}` : c.remboursee ? ` · ${t.compte.payeePuisRemboursee}` : c.reglement && c.total_millimes > 0 && !["annulee", "refusee"].includes(c.statut) ? ` · ${ouEnEstSaCommande(c.reglement, c.total_millimes, formatePrix)}` : aLaRemise ? ` · ${aLaRemise}` : null}</span>
         </span>
       </div>
       <DetailCommande c={c} recu={recu} facture={facture} />

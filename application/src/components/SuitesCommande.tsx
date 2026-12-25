@@ -119,7 +119,7 @@ const DITS = ["relance", "non_recue", "retard", "plus_voulue", "message", "echan
 type GenreDit = (typeof DITS)[number];
 
 export function DireALaBoutique({ numero, telephone, lignes, s, surDemande, amorce = null }: {
-  numero: string; telephone?: string; lignes: LigneSuite[]; s: SuitesClient & { reglement?: ReglementConvenu | null; total_millimes?: number }; surDemande: () => void;
+  numero: string; telephone?: string; lignes: LigneSuite[]; s: SuitesClient & { reglement?: ReglementConvenu | null; total_millimes?: number; mode_livraison?: string }; surDemande: () => void;
   /** Le message ouvert d'avance, déjà commencé (« il me faut une facture… ») ; à remonter par sa clé. */
   amorce?: string | null;
 }) {
@@ -134,7 +134,8 @@ export function DireALaBoutique({ numero, telephone, lignes, s, surDemande, amor
   const [refus, setRefus] = useState<string | null>(null);
   const id = useId();
   const bouton = useRef<HTMLButtonElement>(null);
-  const x = t.suites.dire;
+  const mots = t.suites.dire;
+  const x = s.mode_livraison === "retrait" ? { ...mots, non_recue: { ...mots.non_recue, ...mots.non_retiree } } : mots;
   const peut = (s.peut_dire ?? []).filter((g): g is GenreDit => (DITS as readonly string[]).includes(g));
   if (peut.length === 0) return null;
 

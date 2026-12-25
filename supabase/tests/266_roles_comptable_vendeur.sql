@@ -30,7 +30,7 @@ reset role;
 create temp table disent_non as select unnest('{coquille,double_auth,modules_a_finir,commande_modifiable,geste_defaisable,retour_annulable,suspension}'::text[]) as f;
 -- (ses propres appareils à prévenir, …_notifications : chacun les siens)
 create temp table commun as select unnest('{acces_etat,achats_etat,annonces,aujourdhui,essayer_appareil,fermer_annonce,lieux,mes_appareils,noms_equipe,oublier_appareil,ouvrir_ticket,prevenir_appareil,regard,repondre_ticket,resoudre_ticket,ticket,tickets,tickets_etat,veille,vu}'::text[]) as f;
-create temp table commandes_lues as select unnest('{avant_de_partir,commande,commande_prix,demandes_commande,echange,echanges,echeance_commande,facturation,facture,facture_commande,facture_envoyee,facture_remise,faire_facture,liste_commandes,messages_commande,numeros_verifies,paye_par,prevenir,prise_en_charge,prochain_appel,reglement_commande,reprises,retours_commande,signes,skanfact_commande,skanfact_etat,sortie_caisse,suites,transporteur_branche}'::text[]) as f;
+create temp table commandes_lues as select unnest('{avant_de_partir,cadeaux_a_payer,commande,commande_prix,demandes_commande,echange,echanges,echeance_commande,facturation,facture,facture_commande,facture_envoyee,facture_remise,faire_facture,liste_commandes,messages_commande,numeros_verifies,paye_par,prevenir,prise_en_charge,prochain_appel,reglement_commande,reprises,retours_commande,signes,skanfact_commande,skanfact_etat,sortie_caisse,suites,transporteur_branche}'::text[]) as f;
 
 -- (un document joint à son propre ticket : 297)
 insert into commun values ('ticket_fichier');

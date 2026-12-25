@@ -187,6 +187,11 @@ describe("texteMessage — le SMS de chaque étape", () => {
   });
   test("confirmée", () => {
     expect(texteMessage(message({ evenement: "confirmee" }))).toBe("Maymar : commande CMD-2026-00042 confirmée. Nous la préparons.");
+    // Un cadeau qu'il paie lui-même : sans e-mail, ce SMS est le seul à le lui rappeler.
+    const cadeau = message({ evenement: "confirmee", commande: { je_paie: true } });
+    expect(texteMessage(cadeau)).toBe("Maymar : commande CMD-2026-00042 confirmée. Vous payez 189,000 TND avant l'envoi.");
+    expect(detailMessage(cadeau)).toBe("189,000 TND à payer avant l'envoi");
+    expect(detailMessage(message({ evenement: "confirmee" }))).toBe("");
   });
   test("expédiée : remise au livreur, avec le détail entre parenthèses", () => {
     const m = message({ evenement: "expediee", commande: { transporteur: "First Delivery", numero_suivi: "FD-778899" } });
@@ -290,6 +295,14 @@ describe("envoyerMessagesCommandes — un tour de la file", () => {
     expect(rpcs.find((r) => r.nom === "console_noter_envoi")?.args).toMatchObject({
       p_expediteur: "Maymar", p_boutique_id: "b-maymar", p_sujet: "Commande CMD-2026-00042 : confirmee", p_nature: "commande",
     });
+  });
+
+  test("la boutique répond encore pendant l'envoi : un tour de plus, aussitôt", async () => {
+    let tours = 0;
+    reponses.messages_commandes_file = () => ({ data: tours++ < 2 ? [message()] : [], error: null });
+    reponses.messages_commandes_noter = () => ({ data: tours === 1, error: null });
+    expect(await envoyerMessagesCommandes()).toBe(2);
+    expect(tours).toBe(2);
   });
 
   test("un SMS manqué reste dans la file, avec sa raison ; il n'est pas compté", async () => {

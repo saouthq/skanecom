@@ -9,11 +9,11 @@ import { numeroLisible } from "@/lib/legal";
 import { lienFacture } from "@/lib/factures";
 import { lienItineraire } from "@/lib/contact";
 import { magasinEnLigne, pretDans } from "@/lib/magasins";
-import { commentReglee, direReglement, jourLong, ouEnEstLeReglement, parMoyen, resteDe, type ReglementConvenu } from "@/lib/reglement";
+import { commentReglee, direReglement, jourLong, ouEnEstLeReglement, parMoyen, resteDe, resteEtDate, type ReglementConvenu } from "@/lib/reglement";
 import { partsEchange, sortiDe } from "@/lib/rendu";
 import type { Magasin } from "@/lib/commande";
 import { jourAnnonce, livraisonPrevue, type LivraisonPrevue } from "@/lib/livraison";
-import { aVerse, motifDit, phraseArgent, phraseAvoir, phraseFacture, phraseNonLivree, phraseRendu, phraseSIlArrive, type AnnulationDite, type FactureDite, type FaitsDits, type RenduDit } from "@/lib/suites";
+import { aVerse, motifDit, phraseArgent, phraseAvoir, phraseFacture, phraseNonLivree, phraseRendu, phraseSIlArrive, rappelJePaie, type AnnulationDite, type FactureDite, type FaitsDits, type RenduDit } from "@/lib/suites";
 import { envoyer } from "./envoi";
 import { marqueDeBoutique } from "./messages";
 import { rendre, type Contenu, type Courriel, type Marque } from "./modele";
@@ -177,8 +177,11 @@ function encarts(e: CourrielDu, site: string | null = null): NonNullable<Contenu
   } else if (e.evenement !== "annulee" && e.evenement !== "livree" && e.evenement !== "equipe_annulee") {
     // Il paie son cadeau lui-même : les mots de sa page de fin ; à l'équipe, ce qu'il a coché (clients N074).
     sortie.push({ titre: tc().encartPaiement, lignes: [c.reglement ? paiementPlusTard(c, c.reglement)
-      : c.je_paie ? (e.evenement.startsWith("equipe") ? tc().equipe.jePaie : t.cadeau.suiteJePaie)(total) : c.mode_paiement === "cod" ? (retrait ? tc().paiementCodRetrait : c.livraison?.nom ? tc().paiementCodAutrui : tc().paiementCod)(total) : tc().paiementEnLigne] });
+      : c.je_paie ? (e.evenement.startsWith("equipe") ? tc().equipe.jePaie(total) : rappelJePaie(c)!) : c.mode_paiement === "cod" ? (retrait ? tc().paiementCodRetrait : c.livraison?.nom ? tc().paiementCodAutrui : tc().paiementCod)(total) : tc().paiementEnLigne] });
   }
+  // Livrée à qui règle plus tard : la date, enfin connue (« 30 jours après la livraison » jusque-là).
+  const aRegler = e.evenement === "livree" ? resteEtDate(c.reglement, c.total_millimes, formatePrix) : null;
+  if (aRegler) sortie.push({ titre: tc().encartPaiement, lignes: [aRegler] });
   if (e.evenement === "expediee" && !retrait && (c.transporteur || c.numero_suivi)) {
     sortie.push({ titre: tc().encartColis, lignes: [tc().colis(c.transporteur, c.numero_suivi)] });
   }

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { typographie } from "@/lib/typographie";
-import { arriveDepuis, attendEncore, dansLeLot, debut, phraseAvant, quiRepond, type AvantDePartir } from "@/lib/gestion/avant-de-partir";
+import { arriveDepuis, attendEncore, dansLeLot, debut, lisAvantDePartir, phraseAvant, quiRepond, type AvantDePartir } from "@/lib/gestion/avant-de-partir";
 
 /* Avant d'expédier (alpha, clients N072) : Mongi avait posé une question, Karim demandé un appel, et leurs colis
    étaient partis sans un mot. L'écran le dit au-dessus du bouton, sans rien bloquer. */
@@ -32,6 +32,23 @@ describe("phraseAvant — qui, et ce qui attend", () => {
 describe("attendEncore — le bouton dit « quand même »", () => {
   test("un message ouvert, un appel que personne n'a noté ; pas ce qui est fait", () => {
     expect([x({}), karim(), karim({ appele_le: "2027-02-08T08:17:00Z" }), karim({ repondu_le: "2027-02-08T08:17:00Z" }), karim({ au_livreur: true })].map(attendEncore)).toEqual([true, true, false, false, false]);
+  });
+});
+
+describe("un cadeau que l'acheteur voulait payer lui-même, et rien n'est payé", () => {
+  const cadeau = (autre_recoit: boolean) => x({ numero: "CHE-2027-00050", nom: "Karim Ayadi", cle: "je_paie:CHE-2027-00050", genre: "je_paie", message: null, montant_millimes: 40_000, autre_recoit });
+  test("qui paierait à la porte, et combien ; le bouton dit « quand même »", () => {
+    expect(lit(cadeau(true))).toBe("Karim veut payer ce cadeau avant l'envoi, et aucun paiement n'est noté. Le livreur demandera 40,000 TND à la personne qui reçoit.");
+    expect(lit(cadeau(false))).toBe("Karim veut payer ce cadeau avant l'envoi, et aucun paiement n'est noté. Ce sera au livreur : 40,000 TND.");
+    expect(attendEncore(cadeau(true))).toBe(true);
+  });
+  test("ce que le client a écrit, puis ces cadeaux ; une base d'avant, sans la fonction : le reste s'affiche", async () => {
+    const appels: [string, object][] = [];
+    const base = (rend: Record<string, unknown>) => ({ rpc: async (nom: string, args: object) => { appels.push([nom, args]); return { data: rend[nom] ?? null }; } });
+    const lus = await lisAvantDePartir(base({ gestion_avant_de_partir: [x({})], gestion_cadeaux_a_payer: [cadeau(true)] }), "b", ["CHE-2027-00049", "CHE-2027-00050"]);
+    expect(lus.map((a) => a.genre)).toEqual(["message", "je_paie"]);
+    expect(appels).toEqual(["gestion_avant_de_partir", "gestion_cadeaux_a_payer"].map((n) => [n, { p_boutique_id: "b", p_numeros: ["CHE-2027-00049", "CHE-2027-00050"] }]));
+    expect(await lisAvantDePartir(base({}), "b", [])).toEqual([]);
   });
 });
 

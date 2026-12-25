@@ -232,6 +232,11 @@ describe("messageConfirmation — le message WhatsApp de confirmation", () => {
     expect(plusTard(0)).toContain("(1 article, rien à régler)");
   });
 
+  test("« c'est moi qui paie » : le message prêt ne parle pas d'un paiement à la livraison ; déjà payée, plus rien", () => {
+    expect(messageConfirmation({ ...base, jePaie: true })).toContain("(1 article, 189,000 TND à nous régler avant l'envoi)");
+    expect(messageConfirmation({ ...base, jePaie: true, plusTard: { reste_millimes: 0, comment: "" } })).toContain("(1 article, rien à régler)");
+  });
+
   test("un retrait sans ville (null) retombe sur le message de livraison", () => {
     expect(messageConfirmation({ ...base, retraitA: null })).toContain("à régler à la livraison");
   });

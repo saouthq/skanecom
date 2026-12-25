@@ -16,8 +16,10 @@ import { t } from "@/lib/i18n";
    avec le téléphone, il retrouve la commande sans compte.
    ========================================================================== */
 
-export function GarderCommande({ numero, retrait, confirmation, email, whatsapp }: {
+export function GarderCommande({ numero, recente, retrait, confirmation, email, whatsapp }: {
   numero: string;
+  /** Pas encore confirmée : son premier e-mail vient de partir. */
+  recente: boolean;
   /** Au magasin : c'est « prête » qu'il faut savoir, pas où en est le colis. */
   retrait: boolean;
   confirmation: ConfirmationCommande;
@@ -73,7 +75,7 @@ export function GarderCommande({ numero, retrait, confirmation, email, whatsapp 
       <p className="legende">{t.garder.aide} <a className="lien-souligne" href="/suivi">{t.suivi.titre}</a>.</p>
 
       {parti || confirmation.courriel === "connue" ? (
-        <p className="garder-part" role="status"><Enveloppe taille={16} /> <span>{t.garder.parEmail(parti ?? email)}</span></p>
+        <p className="garder-part" role="status"><Enveloppe taille={16} /> <span>{parti || recente ? t.garder.parEmail(parti ?? email) : t.garder.parEmailEnsuite(email)}</span></p>
       ) : null}
       {parMessage ? <p className="garder-part"><Coche taille={16} /> <span>{parMessage}</span></p> : null}
       {confirmation.courriel === "non" && !parMessage ? <p className="legende garder-rien">{t.garder.aucunMessage}</p> : null}

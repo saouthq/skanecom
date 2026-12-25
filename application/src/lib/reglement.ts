@@ -95,6 +95,13 @@ export function ouEnEstSaCommande(r: ReglementConvenu, totalMillimes: number, pr
   return reste < totalMillimes ? `reste ${prix(reste)} ${texte}` : texte;
 }
 
+/** Livrée, et pas encore réglée : « 236,000 TND à régler par chèque, avant le 24 janvier 2027. » La date n'existe qu'une fois la
+ *  commande livrée : son e-mail et sa page de fin la lui disent ce jour-là, comme son compte. null : plus rien, ou pas de date. */
+export function resteEtDate(r: ReglementConvenu | null | undefined, totalMillimes: number, prix: (millimes: number) => string): string | null {
+  const reste = r?.echeance_le ? resteDe(r, totalMillimes) : 0;
+  return reste > 0 ? `${prix(reste)} à régler ${parMoyen(r!.moyen)}, avant le ${jourLong(r!.echeance_le!)}.` : null;
+}
+
 /** Les champs reglement_moyen, reglement_delai et reglement_date d'un formulaire ; null : l'écran n'en parle pas. */
 export function lisReglement(f: { get(cle: string): unknown }): Reglement | null {
   const t = (cle: string) => String(f.get(cle) ?? "").trim();

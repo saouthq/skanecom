@@ -16,6 +16,7 @@ const avant = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
 process.env.NEXT_PUBLIC_SUPABASE_URL ??= "http://base-essai.invalid";
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??= "cle-anon-de-test";
 const { pageDeFin } = await import("@/lib/page-de-fin");
+const { quiRegle, rappelJePaie } = await import("@/lib/suites");
 afterAll(() => {
   for (const k of ENV) if (avant[k] === undefined) delete process.env[k];
 });
@@ -88,6 +89,29 @@ describe("un cadeau, et « c'est moi qui paie »", () => {
     expect(dit).toContainEqual(["Votre paiement", "Vous payez 40,000 TND avant l'envoi : passez à la boutique, ou attendez son appel pour convenir du moyen."]);
     expect(dit.at(-1)![1]).toBe("Une fois votre paiement reçu, le livreur remet le colis sans rien demander.");
     expect(etapes(suivie()).map(([t]) => t)).not.toContain("Votre paiement");
+    // Confirmée, l'appel est passé : on ne lui dit plus de l'attendre.
+    expect(etapes(suivie({ cadeau_je_paie: true, statut: "confirmee" }))).toContainEqual(["Votre paiement", "Vous payez 40,000 TND avant l'envoi : à la boutique, ou comme convenu avec elle. Rien de convenu ? Appelez-la."]);
+  });
+  test("livrée, à régler plus tard : la page de fin dit la date, comme le compte et l'e-mail", () => {
+    const fin = (reglement: object | null) => clair(pageDeFin(suivie({ statut: "livree", etat: { statut: "livree", mode_livraison: "domicile" }, reglement } as never), null, x as Parameters<typeof pageDeFin>[2]).etat ?? "");
+    expect(fin({ moyen: "virement", delai: 30, echeance_le: "2027-04-02" })).toBe("Livrée. Merci de votre confiance. 40,000 TND à régler par virement, avant le 2 avril 2027.");
+    expect(fin(null)).toBe("Livrée. Merci de votre confiance.");
+  });
+  test("au suivi, au compte et dans ses e-mails : ce qu'il lui reste à faire, et ce qui arrive sinon", () => {
+    const dit = (statut: string, plus: object = {}) => { const r = rappelJePaie({ statut, total_millimes: 40_000, je_paie: true, ...plus }); return r && clair(r); };
+    expect(dit("recue")).toBe("Vous payez 40,000 TND avant l'envoi : passez à la boutique, ou attendez son appel pour convenir du moyen.");
+    expect(dit("confirmee", { autre_recoit: true })).toEndWith("Rien de convenu ? Appelez-la. Sans votre paiement, le livreur le demande à la personne qui reçoit.");
+    expect(dit("confirmee")).toEndWith("Sinon, vous réglez au livreur.");
+    // Payée, partie, ou jamais cochée : la base ne le dit pas (private.dit_a_l_acheteur), l'écran non plus.
+    expect(dit("confirmee", { je_paie: false })).toBeNull();
+    expect(rappelJePaie({ total_millimes: 40_000 })).toBeNull();
+  });
+  test("à la remise : le suivi et le compte disent qui règle, comme l'e-mail et le SMS", () => {
+    const qui = (c: object) => quiRegle({ mode_livraison: "domicile", a_la_remise: true, ...c });
+    expect(qui({})).toBe("à régler au livreur");
+    expect(qui({ autre_recoit: true })).toBe("à régler par la personne qui reçoit");
+    expect(qui({ mode_livraison: "retrait" })).toBe("à régler au retrait");
+    expect(qui({ a_la_remise: false, autre_recoit: true })).toBeNull();
   });
   test("dans le tunnel : la somme quand on la connaît", () => {
     expect(fr.cadeau.jePaieComment("40,000 TND")).toStartWith("Vous payez 40,000 TND avant l'envoi : passez à la boutique, ou attendez son appel");

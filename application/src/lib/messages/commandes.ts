@@ -73,6 +73,8 @@ export function detailMessage(m: MessageDu): string {
     case "appel_manque": case "refusee": case "demande_suivi": return m.boutique.telephone ? numeroLisible(m.boutique.telephone) : "";
     // Pour qui n'a pas donné d'e-mail, c'est le seul message : il ne paie pas un colis annulé, et sait ce que devient son argent.
     case "annulee": return [phraseSIlArrive(c, c.annulation, true), phraseArgent(c, ARGENT), (c.avoir_revenu_millimes ?? 0) > 0 && !c.avoir_arrete ? `Les ${formatePrix(c.avoir_revenu_millimes!)} de votre avoir sont revenus dessus.` : null].filter(Boolean).join(" ");
+    // Un cadeau qu'il paie lui-même : c'est maintenant, plus à la remise.
+    case "confirmee": return c.je_paie ? `${formatePrix(c.total_millimes)} à payer avant l'envoi` : "";
     case "retard": return m.detail?.arrivee ? jourAnnonce(m.detail.arrivee) : "";
     case "reponse": {
       // (un paramètre de modèle WhatsApp ne porte pas de retour à la ligne)
@@ -117,7 +119,7 @@ export function texteMessage(m: MessageDu): string {
   }
   switch (m.evenement) {
     case "recue": return `${b} : commande ${n} reçue (${d}). Nous vous appelons pour la confirmer.`;
-    case "confirmee": return `${b} : commande ${n} confirmée. Nous la préparons.`;
+    case "confirmee": return `${b} : commande ${n} confirmée. ${m.commande.je_paie ? `Vous payez ${formatePrix(m.commande.total_millimes)} avant l'envoi.` : "Nous la préparons."}`;
     case "expediee": return m.commande.mode_livraison === "retrait"
       ? `${b} : commande ${n} prête. Vous pouvez venir la retirer${m.commande.magasin ? ` : ${m.commande.magasin.nom ?? m.commande.magasin.ville}` : ""}.`
       : `${b} : commande ${n} remise au livreur${d ? ` (${d})` : ""}.`;

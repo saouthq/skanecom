@@ -70,6 +70,8 @@ type Prochaine = {
   a_echeance?: boolean;
   /** Elle se payait à la remise, et il a déjà payé (…_il_a_deja_paye). */
   payee_avance?: boolean;
+  /** « C'est moi qui paie » : un cadeau que le client règle avant l'envoi, pas encore payé. */
+  je_paie?: boolean;
   /** À échéance : ce qui reste à régler, un acompte déjà ôté. */
   reste_millimes?: number | null;
   articles: number;
@@ -673,7 +675,7 @@ function ProchainAppel({ commande: c, appel, base, boutique, maintenant }: { com
     messageConfirmation({
       prenom, boutique, numero: c.numero, totalMillimes: c.total_millimes, articles: c.articles, ville: c.ville,
       retraitA: c.mode_livraison === "retrait" ? boutique : null,
-      payee: c.payee_en_ligne, plusTard: c.a_echeance ? { reste_millimes: c.reste_millimes ?? c.total_millimes, comment: c.payee_avance ? "à la boutique" : "comme convenu" } : null,
+      payee: c.payee_en_ligne, plusTard: c.a_echeance ? { reste_millimes: c.reste_millimes ?? c.total_millimes, comment: c.payee_avance ? "à la boutique" : "comme convenu" } : null, jePaie: c.je_paie,
     }),
   );
   const faits = [

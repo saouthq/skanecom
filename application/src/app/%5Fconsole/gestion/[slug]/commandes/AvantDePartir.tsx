@@ -14,9 +14,9 @@ export function AvantDePartir({ dits, maintenant, versDemande, repond }: {
     <div className="bo-avant" data-calme={dits.some(attendEncore) ? undefined : ""} role="note" aria-label="Avant de partir">
       {dits.map((x) => (
         <div key={x.cle}>
-          <p><Icone nom={x.genre === "appel" ? "telephone" : "message"} taille={14} /> <b>{phraseAvant(x, maintenant)}</b></p>
+          <p><Icone nom={x.genre === "appel" ? "telephone" : x.genre === "je_paie" ? "cadeau" : "message"} taille={14} /> <b>{phraseAvant(x, maintenant)}</b></p>
           {x.message ? <blockquote>« {x.message.trim()} »</blockquote> : null}
-          {!versDemande || x.genre === "appel" ? null
+          {!versDemande || x.genre === "appel" || x.genre === "je_paie" ? null
             : repond(x.genre) ? <a href={`#demande-${x.cle}`} className="lien">Lui répondre, ou « C&apos;est vu »</a> : <p>{quiRepond(x.genre)}</p>}
         </div>
       ))}
